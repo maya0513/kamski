@@ -1,0 +1,150 @@
+{
+  "11d5nxqutea": {
+    "reason": "直前に workDir を rm と mkdir で作り直すため outDir は常に空で、emptyOutDir の効果が観測できない",
+    "where": "src/build.ts:244:27 true -> false"
+  },
+  "145pu508nwx": {
+    "reason": "検証対象は ASCII の識別子のみで、u フラグの有無で一致結果は変わらない",
+    "where": "src/router.ts:20:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
+  },
+  "14ejzrrpukg": {
+    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
+    "where": "src/build.ts:191:5 \"// kamski build が生成する island エントリ。型検査は利用者プロジェクト側で行う。\" -> \"\""
+  },
+  "14lca23z89r": {
+    "reason": "fixture はパッケージ内にあり 'kamski' が自己参照で解決されるため、alias の有無が観測できない",
+    "where": "src/build.ts:355:14 { alias: args.alias } -> {}"
+  },
+  "15tyqxad61n": {
+    "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
+    "where": "src/build.ts:315:7 path === \"/\" -> false"
+  },
+  "18eyfovuaj4": {
+    "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
+    "where": "src/build.ts:315:21 { return join(outDir, \"index.html\"); } -> {}"
+  },
+  "1ba4tqditrd": {
+    "reason": "bin の入口行であり、テストから import されないのが正しい",
+    "where": "src/cli-entry.ts:10:31 process.argv.slice(2) -> process.argv"
+  },
+  "1do40mnp2jt": {
+    "reason": "fixture はパッケージ内にあり 'kamski' が自己参照で解決されるため、alias の有無が観測できない",
+    "where": "src/build.ts:378:14 { alias: args.alias } -> {}"
+  },
+  "1gg1oswwqjq": {
+    "reason": "workDir の親（アプリルート）は常に存在し mkdir は1階層のみのため、recursive と await の有無は観測できない",
+    "where": "src/build.ts:222:24 { recursive: true } -> {}"
+  },
+  "1h38lof2yao": {
+    "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
+    "where": "src/build.ts:377:55 \"preact\" -> \"\""
+  },
+  "1hl2ptuyav1": {
+    "reason": "await を外しても後続処理が書き込み完了を実質的に待つため、競合をテストで安定して観測できない",
+    "where": "src/build.ts:293:5 await writeFile(target, html) -> writeFile(target, html)"
+  },
+  "1juz5jyb4sy": {
+    "reason": "JSON.parse が生む値の範囲ではプリミティブは後続のフィールド検査でも同じく弾かれるため等価",
+    "where": "src/client.ts:26:7 typeof value !== \"object\" -> false"
+  },
+  "1th3b7bxqvi": {
+    "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
+    "where": "src/build.ts:315:16 \"/\" -> \"\""
+  },
+  "1thvd2ggfw4": {
+    "reason": "生成される文はすべてセミコロンで終端するため、改行なしで連結しても等価にパースされる",
+    "where": "src/build.ts:186:10 \"\\n\" -> \"\""
+  },
+  "1u3spxaqbh": {
+    "reason": "await を外しても後続処理が書き込み完了を実質的に待つため、競合をテストで安定して観測できない",
+    "where": "src/build.ts:371:3 await writeFile(loaderEntry, loaderEntrySource(args.framewo… -> writeFile(loaderEntry, loaderEntrySource(args.frameworkClie…"
+  },
+  "1uttpqp9eb2": {
+    "reason": "workDir の親（アプリルート）は常に存在し mkdir は1階層のみのため、recursive と await の有無は観測できない",
+    "where": "src/build.ts:222:37 true -> false"
+  },
+  "1xo4428jyjz": {
+    "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
+    "where": "src/build.ts:377:10 { jsx: { runtime: \"automatic\", importSource: \"preact\" } } -> {}"
+  },
+  "23kla76keps": {
+    "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
+    "where": "src/build.ts:248:10 { jsx: { importSource: \"preact\", runtime: \"automatic\" } } -> {}"
+  },
+  "24en7ccecei": {
+    "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
+    "where": "src/build.ts:354:17 { runtime: \"automatic\", importSource: \"preact\" } -> {}"
+  },
+  "24v8118nhnf": {
+    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
+    "where": "src/build.ts:141:5 \"// ページごとに props の型が異なるため、契約型への変換はこの集約点だけ unknown を経由する。\" -> \"\""
+  },
+  "25eyctjzo1o": {
+    "reason": "検証対象は ASCII の識別子のみで、u フラグの有無で一致結果は変わらない",
+    "where": "src/island.ts:111:29 /\\.(?:tsx|ts|jsx|js)$/u -> /\\.(?:tsx|ts|jsx|js)$/"
+  },
+  "2618fq1lqui": {
+    "reason": "await を外しても後続処理が書き込み完了を実質的に待つため、競合をテストで安定して観測できない",
+    "where": "src/build.ts:225:3 await writeFile( serverEntry, serverEntrySource({ appFile: … -> writeFile( serverEntry, serverEntrySource({ appFile: manife…"
+  },
+  "27ssvgkqpca": {
+    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
+    "where": "src/build.ts:102:5 \"// kamski build が生成するサーバエントリ。型検査は利用者プロジェクト側で行う。\" -> \"\""
+  },
+  "28ncs8eboh0": {
+    "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
+    "where": "src/build.ts:248:17 { importSource: \"preact\", runtime: \"automatic\" } -> {}"
+  },
+  "291w2u9zzgg": {
+    "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
+    "where": "src/build.ts:377:17 { runtime: \"automatic\", importSource: \"preact\" } -> {}"
+  },
+  "2c3l5svg859": {
+    "reason": "async 関数の戻り値として Promise を返すと採択されるため、await の有無は等価",
+    "where": "src/client.ts:111:24 await import( /* @vite-ignore */ src ) -> import( /* @vite-ignore */ src )"
+  },
+  "2c9f270j3bb": {
+    "reason": "workDir の親（アプリルート）は常に存在し mkdir は1階層のみのため、recursive と await の有無は観測できない",
+    "where": "src/build.ts:222:3 await mkdir(workDir, { recursive: true }) -> mkdir(workDir, { recursive: true })"
+  },
+  "2cvhvmz7856": {
+    "reason": "検証対象は ASCII の識別子のみで、u フラグの有無で一致結果は変わらない",
+    "where": "src/island.ts:110:54 /^.*\\//u -> /^.*\\//"
+  },
+  "bdes2x7bnf": {
+    "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
+    "where": "src/build.ts:354:10 { jsx: { runtime: \"automatic\", importSource: \"preact\" } } -> {}"
+  },
+  "ms8or8iqgz": {
+    "reason": "照合対象は ASCII の 'kamski' のみで、u フラグの有無で一致結果は変わらない",
+    "where": "src/build.ts:241:13 /^kamski$/u -> /^kamski$/"
+  },
+  "p34tiqo4t6": {
+    "reason": "i が len と等しい反復では両パターンともセグメントが undefined でランク差が常に 0 のため等価",
+    "where": "src/router.ts:143:19 i < len -> i <= len"
+  },
+  "piytexj707": {
+    "reason": "検証対象は ASCII の識別子のみで、u フラグの有無で一致結果は変わらない",
+    "where": "src/island.ts:103:21 /^[A-Za-z][A-Za-z0-9_-]*$/u -> /^[A-Za-z][A-Za-z0-9_-]*$/"
+  },
+  "ps1uvvvjlh": {
+    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
+    "where": "src/build.ts:182:5 \"// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。\" -> \"\""
+  },
+  "tci4up7dpi": {
+    "reason": "replace は左端の最長一致を置換するため、アンカーの有無で結果は変わらない",
+    "where": "src/island.ts:110:54 /^.*\\//u -> /.*\\//u"
+  },
+  "v6iaywho61": {
+    "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
+    "where": "src/build.ts:318:23 path.slice(1) -> path"
+  },
+  "w3lyxsv3gm": {
+    "reason": "await を外しても後続処理が書き込み完了を実質的に待つため、競合をテストで安定して観測できない",
+    "where": "src/build.ts:344:7 await writeFile(entry, islandEntrySource(join(args.islandsA… -> writeFile(entry, islandEntrySource(join(args.islandsAbs, fi…"
+  },
+  "wn1o29hs8x": {
+    "reason": "path.resolve('') と path.resolve('.') はどちらもカレントディレクトリを返し等価",
+    "where": "src/cli.ts:21:49 \".\" -> \"\""
+  }
+}

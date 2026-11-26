@@ -50,6 +50,29 @@ describe("serialize/deserialize roundtrip", () => {
     const decodedCyclic = roundtrip(cyclic) as Record<string, unknown>;
     expect(decodedCyclic.self).toBe(decodedCyclic);
   });
+  it("preserves shared references and cycles for arrays, Maps and Sets", () => {
+    const sharedArr = [1, 2],
+      decodedArr = roundtrip([sharedArr, sharedArr]) as unknown[][];
+    expect(decodedArr[0]).toBe(decodedArr[1]);
+    const cyclicArr: unknown[] = [1];
+    cyclicArr.push(cyclicArr);
+    const decodedCyclicArr = roundtrip(cyclicArr) as unknown[];
+    expect(decodedCyclicArr[1]).toBe(decodedCyclicArr);
+    const sharedMap = new Map([["k", 1]]),
+      decodedMap = roundtrip([sharedMap, sharedMap]) as Map<string, number>[];
+    expect(decodedMap[0]).toBe(decodedMap[1]);
+    const cyclicMap = new Map();
+    cyclicMap.set("self", cyclicMap);
+    const decodedCyclicMap = roundtrip(cyclicMap) as Map<string, unknown>;
+    expect(decodedCyclicMap.get("self")).toBe(decodedCyclicMap);
+    const sharedSet = new Set([1]),
+      decodedSet = roundtrip([sharedSet, sharedSet]) as Set<number>[];
+    expect(decodedSet[0]).toBe(decodedSet[1]);
+    const cyclicSet = new Set<unknown>();
+    cyclicSet.add(cyclicSet);
+    const decodedCyclicSet = roundtrip(cyclicSet) as Set<unknown>;
+    expect([...decodedCyclicSet][0]).toBe(decodedCyclicSet);
+  });
   it("roundtrips signals by value", () => {
     const decoded = roundtrip(signal(7));
     expect(decoded).toBeInstanceOf(Signal);
@@ -83,6 +106,90 @@ describe("serialize errors", () => {
     expect(() => serialize(deep, { maxDepth: 3 })).toThrow("max depth 3 exceeded");
     const text = serialize(deep);
     expect(() => deserialize(text, { maxDepth: 3 })).toThrow("max depth 3 exceeded");
+  });
+  it("enforces the exact max depth boundary on encode and decode", () => {
+    const nesters: Record<string, (levels: number) => unknown> = {
+      array: (levels) => {
+        let v: unknown = 0;
+        for (let i = 0; i < levels; i += 1) {
+          v = [v];
+        }
+        return v;
+      },
+      map: (levels) => {
+        let v: unknown = 0;
+        for (let i = 0; i < levels; i += 1) {
+          v = new Map([["x", v]]);
+        }
+        return v;
+      },
+      object: (levels) => {
+        let v: unknown = 0;
+        for (let i = 0; i < levels; i += 1) {
+          v = { x: v };
+        }
+        return v;
+      },
+      mapKey: (levels) => {
+        let v: unknown = 0;
+        for (let i = 0; i < levels; i += 1) {
+          v = new Map([[v, 1]]);
+        }
+        return v;
+      },
+      signal: (levels) => {
+        let v: unknown = 0;
+        for (let i = 0; i < levels; i += 1) {
+          v = signal(v);
+        }
+        return v;
+      },
+      set: (levels) => {
+        let v: unknown = 0;
+        for (let i = 0; i < levels; i += 1) {
+          v = new Set([v]);
+        }
+        return v;
+      },
+    };
+    for (const make of Object.values(nesters)) {
+      for (let levels = 1; levels <= 4; levels += 1) {
+        const v = make(levels);
+        expect(() => serialize(v, { maxDepth: levels })).not.toThrow();
+        expect(() => serialize(v, { maxDepth: levels - 1 })).toThrow(
+          `max depth ${levels - 1} exceeded`,
+        );
+        const text = serialize(v);
+        expect(() => deserialize(text, { maxDepth: levels })).not.toThrow();
+        expect(() => deserialize(text, { maxDepth: levels - 1 })).toThrow(
+          `max depth ${levels - 1} exceeded`,
+        );
+      }
+    }
+  });
+  it("rejects functions with a precise message and a named error", () => {
+    let caught: unknown;
+    try {
+      serialize(() => 1);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(SerializeError);
+    expect((caught as Error).name).toBe("SerializeError");
+    expect((caught as Error).message).toBe("not serializable: function");
+  });
+  it("decodes object properties as enumerable, writable and configurable", () => {
+    const decoded = roundtrip({ a: 1 }) as Record<string, unknown>;
+    expect(Object.getOwnPropertyDescriptor(decoded, "a")).toEqual({
+      configurable: true,
+      enumerable: true,
+      value: 1,
+      writable: true,
+    });
+    decoded.a = 2;
+    expect(decoded.a).toBe(2);
+    delete decoded.a;
+    expect("a" in decoded).toBe(false);
   });
   it("rejects unknown refs and invalid tags on decode", () => {
     expect(() => deserialize('{"$":"ref","id":99}')).toThrow("unknown ref id: 99");

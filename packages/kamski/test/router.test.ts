@@ -24,15 +24,21 @@ describe("parsePattern", () => {
   it("rejects invalid param names", () => {
     expect(() => parsePattern("/[1bad]")).toThrow("invalid param name");
     expect(() => parsePattern("/[...]")).toThrow("invalid param name");
+    expect(() => parsePattern("/[id!]")).toThrow("invalid param name");
+    expect(() => parsePattern("/[id x]")).toThrow("invalid param name");
   });
   it("rejects rest segments that are not last", () => {
     expect(() => parsePattern("/[...rest]/more")).toThrow("must be last");
   });
   it("rejects duplicate param names", () => {
     expect(() => parsePattern("/[id]/[id]")).toThrow("duplicate param name");
+    expect(() => parsePattern("/[id]/[...id]")).toThrow("duplicate param name");
   });
   it("rejects malformed segments", () => {
     expect(() => parsePattern("/foo[bar]")).toThrow("malformed segment");
+    expect(() => parsePattern("/abc]")).toThrow("malformed segment");
+    expect(() => parsePattern("/[abc")).toThrow("malformed segment");
+    expect(() => parsePattern("/[...abc")).toThrow("malformed segment");
   });
 });
 

@@ -25,6 +25,9 @@ describe("classifyRouteFile", () => {
     expect(classifyRouteFile("blog/_layout.tsx")).toEqual({ kind: "layout", pattern: "/blog" });
     expect(classifyRouteFile("_layout.tsx")).toEqual({ kind: "layout", pattern: "/" });
   });
+  it("collapses empty path segments", () => {
+    expect(classifyRouteFile("blog//post.tsx")).toEqual({ kind: "page", pattern: "/blog/post" });
+  });
   it("ignores non-page files and normalizes backslashes", () => {
     expect(classifyRouteFile("style.css")).toEqual({ kind: "ignored", pattern: "" });
     expect(classifyRouteFile(String.raw`blog\post.tsx`)).toEqual({
@@ -71,6 +74,11 @@ describe("buildRouteManifest", () => {
     expect(buildRouteManifest(["index.tsx"]).notfoundFile).toBeNull();
     expect(() => buildRouteManifest(["_404.tsx", "_404.ts"])).toThrow("multiple _404 files");
   });
+  it("does not mistake ignored files for the _404 page", () => {
+    const manifest = buildRouteManifest(["index.tsx", "notes.md", "style.css"]);
+    expect(manifest.notfoundFile).toBeNull();
+    expect(manifest.routes).toHaveLength(1);
+  });
   it("handles an empty file list", () => {
     expect(buildRouteManifest([])).toEqual({
       appFile: null,
@@ -109,6 +117,17 @@ describe("expandStaticPaths", () => {
     expect(() => expandStaticPaths("/f/[...p]", [{ params: { p: "x" } }])).toThrow(
       "must be an array",
     );
+  });
+  it("treats segments with unbalanced brackets as static text", () => {
+    expect(expandStaticPaths("/[abc", [{ params: {} }])).toEqual([
+      { params: {}, path: "/[abc", props: {} },
+    ]);
+    expect(expandStaticPaths("/[...abc", [{ params: {} }])).toEqual([
+      { params: {}, path: "/[...abc", props: {} },
+    ]);
+    expect(expandStaticPaths("/abc]", [{ params: {} }])).toEqual([
+      { params: {}, path: "/abc]", props: {} },
+    ]);
   });
   it("rejects the reserved params key inside props", () => {
     expect(() =>

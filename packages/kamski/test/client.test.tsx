@@ -46,6 +46,31 @@ describe("readPayload", () => {
     document.body.innerHTML = '<script data-kamski-payload>{"x":1}</script>';
     expect(() => readPayload(document)).toThrow("must be an array");
   });
+  it("rejects entries whose fields have the wrong type", () => {
+    const valid = { id: 0, name: "Counter", props: "{}", src: "/x.js", trigger: "load" };
+    const broken: Record<string, unknown>[] = [
+      { ...valid, id: "0" },
+      { ...valid, name: 7 },
+      { ...valid, src: null },
+      { ...valid, trigger: false },
+      { ...valid, props: 3 },
+      { id: 0, name: "Counter", src: "/x.js", trigger: "load" },
+      null as unknown as Record<string, unknown>,
+    ];
+    for (const entry of broken) {
+      document.body.innerHTML = `<script type="application/json" data-kamski-payload>${JSON.stringify([entry])}</script>`;
+      expect(() => readPayload(document)).toThrow("invalid kamski payload entry");
+    }
+  });
+  it("parses a payload surrounded by whitespace", () => {
+    const valid = { id: 0, name: "Counter", props: "{}", src: "/x.js", trigger: "load" };
+    document.body.innerHTML = `<script type="application/json" data-kamski-payload>\n  ${JSON.stringify([valid])}  \n</script>`;
+    expect(readPayload(document)).toHaveLength(1);
+  });
+  it("treats a whitespace-only payload script as an empty array", () => {
+    document.body.innerHTML = "<script data-kamski-payload>   </script>";
+    expect(readPayload(document)).toEqual([]);
+  });
   it("treats an empty payload script as an empty array", () => {
     document.body.innerHTML = "<script data-kamski-payload></script>";
     expect(readPayload(document)).toEqual([]);
@@ -112,6 +137,46 @@ describe("mountIslands", () => {
     await expect(mountIslands({ importModule: numberModule })).rejects.toThrow("not a component");
     await expect(mountIslands({ importModule: nullModule })).rejects.toThrow("no default export");
   });
+  it("throws when island props decode to null or an array", async () => {
+    setupPage("load", null);
+    await expect(mountIslands({ importModule: importCounter })).rejects.toThrow(
+      "island props must be an object",
+    );
+    setupPage("load", [1, 2]);
+    await expect(mountIslands({ importModule: importCounter })).rejects.toThrow(
+      "island props must be an object",
+    );
+  });
+  it("does not reject object-shaped component defaults as non-components", async () => {
+    setupPage("load", { initial: 1 });
+    let message = "";
+    try {
+      await mountIslands({
+        importModule: async () => {
+          await Promise.resolve();
+          return { default: {} };
+        },
+      });
+    } catch (error) {
+      ({ message } = error as Error);
+    }
+    expect(message).not.toContain("not a component");
+  });
+  it("hydrates load islands in place and renders only islands from scratch", async () => {
+    // 既存 DOM の属性は hydrate が信頼して残し、render は作り直す。
+    // SSR にコンポーネントが知らない属性を付けておくと経路が見分けられる。
+    const stale = '<button type="button" data-ssr="1">stale</button>';
+    setupPage("load", { initial: 8 }, { ssr: stale });
+    await mountIslands({ importModule: importCounter });
+    const hydrated = document.querySelector("button");
+    expect(hydrated?.textContent).toContain("count 8");
+    expect(hydrated?.dataset.ssr).toBe("1");
+    setupPage("only", { initial: 8 }, { ssr: stale });
+    await mountIslands({ importModule: importCounter });
+    const rendered = document.querySelector("button");
+    expect(rendered?.textContent).toContain("count 8");
+    expect(rendered?.dataset.ssr).toBeUndefined();
+  });
   it("returns 0 when the page has no payload", async () => {
     await expect(mountIslands({ importModule: importCounter })).resolves.toBe(0);
   });
@@ -165,12 +230,18 @@ describe("scheduleHydration", () => {
   });
   it("runs visible tasks when the element intersects", () => {
     let callback: IntersectionObserverCallback | undefined;
+    const observed: Element[] = [];
+    let disconnects = 0;
     class FakeObserver {
       constructor(cb: IntersectionObserverCallback) {
         callback = cb;
       }
-      observe(): void {}
-      disconnect(): void {}
+      observe(el: Element): void {
+        observed.push(el);
+      }
+      disconnect(): void {
+        disconnects += 1;
+      }
       unobserve(): void {}
       takeRecords(): IntersectionObserverEntry[] {
         return [];
@@ -185,11 +256,14 @@ describe("scheduleHydration", () => {
     if (callback === undefined) {
       throw new Error("observer not created");
     }
+    expect(observed).toEqual([document.body]);
     const entry = { isIntersecting: false } as IntersectionObserverEntry;
     callback([entry], {} as IntersectionObserver);
     expect(task).not.toHaveBeenCalled();
+    expect(disconnects).toBe(0);
     callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
     expect(task).toHaveBeenCalled();
+    expect(disconnects).toBe(1);
     vi.unstubAllGlobals();
   });
   it("runs media tasks immediately when matching, or on change", () => {
@@ -207,7 +281,8 @@ describe("scheduleHydration", () => {
     listeners.get("change")?.({ matches: false } as MediaQueryListEvent);
     expect(task).not.toHaveBeenCalled();
     listeners.get("change")?.({ matches: true } as MediaQueryListEvent);
-    expect(task).toHaveBeenCalled();
+    expect(task).toHaveBeenCalledTimes(1);
+    expect(listeners.has("change")).toBe(false);
     const task2 = vi.fn();
     mql.matches = true;
     scheduleHydration({ media: "(min-width: 1px)" }, document.body, task2);

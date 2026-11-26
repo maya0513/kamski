@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -20,7 +21,12 @@ const mini = join(here, "fixtures", "mini"),
   miniBad = join(here, "fixtures", "mini-bad"),
   miniPlain = join(here, "fixtures", "mini-plain"),
   miniEmptyConfig = join(here, "fixtures", "mini-empty-config"),
-  miniDupIslands = join(here, "fixtures", "mini-dup-islands");
+  miniDupIslands = join(here, "fixtures", "mini-dup-islands"),
+  miniTwoIslands = join(here, "fixtures", "mini-two-islands"),
+  miniMode = join(here, "fixtures", "mini-mode"),
+  miniAliasExtra = join(here, "fixtures", "mini-alias-extra"),
+  miniAliasMy = join(here, "fixtures", "mini-alias-my");
+const miniApi = join(here, "fixtures", "mini-api");
 
 describe("entry sources", () => {
   it("generates a server entry with an app shell", () => {
@@ -70,11 +76,20 @@ describe("entry sources", () => {
 describe("scanFiles and loadAppConfig", () => {
   it("scans recursively and returns sorted relative paths", async () => {
     const files = await scanFiles(join(mini, "routes"));
-    expect(files).toContain(join("blog", "[slug].tsx"));
-    expect(files).toContain("index.tsx");
+    expect(files).toEqual([
+      "_404.tsx",
+      "_app.tsx",
+      "about.tsx",
+      join("blog", "[slug].tsx"),
+      "index.tsx",
+      "live.tsx",
+    ]);
   });
   it("returns [] for a missing directory", async () => {
     expect(await scanFiles(join(mini, "nope"))).toEqual([]);
+  });
+  it("passes the production mode to function configs", async () => {
+    expect((await loadAppConfig(miniMode)).title).toBe("mode is production");
   });
   it("loads kamski.config.ts and falls back to defaults", async () => {
     expect((await loadAppConfig(mini)).title).toBe("mini");
@@ -173,6 +188,11 @@ describe("buildApp", () => {
     expect(result.written).toContain(join("dist", "robots.txt"));
     const robots = await readFile(join(app, "dist", "robots.txt"), "utf8");
     expect(robots).toContain("User-agent: *");
+
+    // 申告（written）ではなく、実際の出力先にファイルがあること。
+    expect(existsSync(join(app, "dist", "assets", "client.js"))).toBe(true);
+    expect(existsSync(join(app, "dist", "assets", "islands", "Counter.js"))).toBe(true);
+    expect(existsSync(join(app, "dist", "client.js"))).toBe(false);
   }, 60_000);
 
   it("builds an app without config, shell or islands", async () => {
@@ -192,6 +212,51 @@ describe("buildApp", () => {
   it("rejects dynamic routes without getStaticPaths", async () => {
     await expect(buildApp(await copyFixture(miniBad))).rejects.toThrow(
       "must export getStaticPaths",
+    );
+  }, 60_000);
+
+  it("builds .ts islands and emits a shared chunk for common code", async () => {
+    const app = await copyFixture(miniTwoIslands);
+    const result = await buildApp(app);
+    expect(result.written).toContain(join("dist", "assets", "islands", "Counter.js"));
+    expect(result.written).toContain(join("dist", "assets", "islands", "Plain.js"));
+    const shared = result.written.find((w) => /shared-[^/]+\.js$/u.test(w));
+    if (shared === undefined) {
+      throw new Error("shared chunk was not emitted");
+    }
+    expect(existsSync(join(app, shared))).toBe(true);
+    const home = await readFile(join(app, "dist", "index.html"), "utf8");
+    expect(home).toContain('data-kamski-island="Plain"');
+    expect(home).toContain("plain island");
+  }, 60_000);
+
+  it("rebuilds the same root and drops stale island assets", async () => {
+    const app = await copyFixture(miniTwoIslands);
+    await buildApp(app);
+    const stale = join(app, "dist", "assets", "islands", "Stale.js");
+    await writeFile(stale, "stale");
+    expect(existsSync(stale)).toBe(true);
+    // 2 回目は .kamski が残ったままのルートで動き、islands の出力先を空にする。
+    const result = await buildApp(app);
+    expect(result.written).toContain(join("dist", "assets", "islands", "Counter.js"));
+    expect(existsSync(stale)).toBe(false);
+    expect(existsSync(join(app, "dist", "assets", "islands", "Plain.js"))).toBe(true);
+  }, 120_000);
+
+  it("classifies api routes but never renders them as pages", async () => {
+    const app = await copyFixture(miniApi);
+    const result = await buildApp(app);
+    expect(result.written).toEqual([join("dist", "index.html")]);
+    const home = await readFile(join(app, "dist", "index.html"), "utf8");
+    expect(home).toContain("api app home");
+  }, 60_000);
+
+  it("does not let lookalike package names hijack the kamski alias", async () => {
+    await expect(buildApp(await copyFixture(miniAliasExtra))).rejects.toThrow(
+      'failed to resolve import "kamski-extra"',
+    );
+    await expect(buildApp(await copyFixture(miniAliasMy))).rejects.toThrow(
+      'failed to resolve import "my-kamski"',
     );
   }, 60_000);
 });

@@ -46,6 +46,12 @@ describe("islandNameFromFile", () => {
     expect(islandNameFromFile("Counter.tsx")).toBe("Counter");
     expect(islandNameFromFile("ui/Badge.ts")).toBe("Badge");
   });
+  it("derives the name from windows-style paths", () => {
+    expect(islandNameFromFile(String.raw`sub\Counter.tsx`)).toBe("Counter");
+  });
+  it("only strips an extension at the very end of the name", () => {
+    expect(() => islandNameFromFile("a.tsxb")).toThrow("invalid island file name");
+  });
   it("rejects names that are not valid identifiers-ish", () => {
     expect(() => islandNameFromFile("1bad.tsx")).toThrow("invalid island file name");
     expect(() => islandNameFromFile("bad name.tsx")).toThrow("invalid island file name");
@@ -86,6 +92,11 @@ describe("renderPage", () => {
   it("renders an island directly when there is no collector (client path)", () => {
     const html = renderToString(<CounterIsland initial={9} />);
     expect(html).toBe('<button type="button">count 9</button>');
+  });
+  it("accepts an explicitly undefined children prop", () => {
+    const props = { children: undefined, initial: 1 };
+    const page = renderPage(h(CounterIsland, props), { islandInfo });
+    expect(page.islands).toHaveLength(1);
   });
   it("rejects children passed to an island", () => {
     expect(() =>
@@ -133,6 +144,59 @@ describe("renderDocument", () => {
     expect(html).toContain('<html lang="ja">');
     expect(html).toContain("data-kamski-payload");
     expect(html).toContain('<script type="module" src="/assets/client.js"></script>');
+  });
+  it("emits the exact document when there are no islands", () => {
+    const html = renderDocument({ page: renderPage(<p>x</p>), title: "T" });
+    expect(html).toBe(
+      [
+        "<!doctype html>",
+        '<html lang="en">',
+        "<head>",
+        '<meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        "<title>T</title>",
+        "</head>",
+        "<body>",
+        "<p>x</p>",
+        "</body>",
+        "</html>",
+        "",
+      ].join("\n"),
+    );
+  });
+  it("emits the exact document with islands, escaping the payload", () => {
+    const entry = {
+      id: 0,
+      name: "Counter",
+      props: '{"$":"str","v":"</p>"}',
+      src: "/assets/islands/Counter.js",
+      trigger: "load",
+    };
+    const html = renderDocument({
+      loaderSrc: "/assets/client.js",
+      page: { bodyHtml: "<p>x</p>", islands: [entry] },
+      title: "T",
+    });
+    const payload = JSON.stringify([entry]).replaceAll("</", String.raw`<\/`);
+    expect(html).toBe(
+      [
+        "<!doctype html>",
+        '<html lang="en">',
+        "<head>",
+        '<meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        "<title>T</title>",
+        "</head>",
+        "<body>",
+        "<p>x</p>",
+        `<script type="application/json" data-kamski-payload>${payload}</script>`,
+        '<script type="module" src="/assets/client.js"></script>',
+        "</body>",
+        "</html>",
+        "",
+      ].join("\n"),
+    );
+    expect(payload).toContain(String.raw`<\/p>`);
   });
   it("requires loaderSrc when islands exist", () => {
     expect(() =>
