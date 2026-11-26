@@ -2,7 +2,9 @@
 
 kamski は小さな Web フレームワークである。JSX（Preact）コンポーネントを書き、デフォルトで静的 HTML を出力し、JavaScript は island のためだけに配信する。
 
-設計の背骨は2本ある。**出力モデルは Astro**（デフォルトで SSG、デフォルトでゼロ JS、動的ルートはビルド時に展開する）。**ファイル規約は Fresh**（`routes/` と `islands/`、特殊ファイル、ファイル名がそのまま同一性になる）。そして「コンパイラによる暗黙の変換なし」をどこまで貫けるかについては mizchi/sol（とその前身 mizchi/luna）を参考にしている。これらは差別化の相手ではなく、学ぶ相手である。良い答えを持っているところからは、その旨を明記して借りる。
+設計の進め方は、個々の決定をその都度検討し、先行するフレームワークが良い答えを持っているところからは、その旨を明記して借りる、というものである。Astro、Fresh、mizchi/sol（とその前身 mizchi/luna）は差別化の相手ではなく学ぶ相手であり、結果として似た形になる部分はあるが、組み合わせを先に決めて当てはめたものではない。
+
+借りたものの内訳を挙げると、出力モデル（デフォルトで SSG、デフォルトでゼロ JS、動的ルートはビルド時に展開する）は Astro から、ファイル規約（`routes/` と `islands/`、特殊ファイル、ファイル名がそのまま同一性になる）は Fresh から、「コンパイラによる暗黙の変換なし」の徹底は sol / luna からである。
 
 この文書は現在の設計をトピックごとに整理したもので、各判断には理由と、習った相手がある場合はその出典を併記する。
 
@@ -15,8 +17,8 @@ kamski は小さな Web フレームワークである。JSX（Preact）コン�
 - ルートは `routes/` 配下のファイルで決まる（Fresh 流）。ページ以外のもの（文書シェル、api、404）も同居するため、Astro の `src/pages/` ではなく `routes/` を採る。
 - パターンの綴りは `[name]`（1セグメント）と `[...name]`（残り全部）で、Astro/Fresh 共通の形。`index` ファイルはディレクトリそのものを指す。
 - 末尾スラッシュは区別しない。静的ホスティングが `index.html` を解決する実態に合わせた仕様で、テストで固定している。
-- 特殊ファイル：`_app`（文書シェル）、`_404`（404 ページ）、`_layout`、`_middleware`。v0.1 で実行されるのは `_app` と `_404` で、`_layout` と `_middleware` は manifest が分類するだけで、まだ適用しない。
-- 先頭が `api/` のパスは api ルートとして分類する（これも v0.1 では分類のみ）。パスの一部に `api` を含むだけのファイルは通常のページである。
+- 特殊ファイル：`_app`（文書シェル）、`_404`（404 ページ）、`_layout`、`_middleware`。実行されるのは `_app`、`_404`、`_layout` で、`_middleware` は manifest が分類するだけで、まだ適用しない。
+- 先頭が `api/` のパスは api ルートとして分類し、静的エンドポイントとして実行する。パスの一部に `api` を含むだけのファイルは通常のページである。
 - `_404` は `dist/404.html` として出力され、`_app` が適用される。
 
 ### ルートモジュールの契約
@@ -25,7 +27,7 @@ kamski は小さな Web フレームワークである。JSX（Preact）コン�
 
 - `getStaticPaths()` — 動的パターンでは必須。`{ params, props? }` の配列を返す（Astro 本家の契約）。rest パラメータは文字列の配列で渡す。
 - `title` — ページのタイトル。なければ設定の `title` にフォールバックする。文書（head を含む）の組み立て自体はフレームワークの仕事で、ページ側の関心事は export で受ける。head への要求が増えた場合は、仕組みを足すのではなく export を足す形で拡張する（現行は `title` のみ）。
-- `prerender = false` — SSG からのオプトアウト。v0.1 にはサーバランタイムがないため、このルートはスキップして報告する。ランタイムが来たときに利用側コードを変えずに済むよう、export 自体は今から存在する。
+- `prerender = false` — SSG からのオプトアウト。サーバランタイムがないため、このルートはスキップして報告する。ランタイムが来たときに利用側コードを変えずに済むよう、export 自体は今から存在する。
 
 ページコンポーネントは `{ ...props, params }` を受け取る。`params` はフレームワークの予約キーで、getStaticPaths の props に同名キーがあればビルドエラーにする。データの出所は「コンポーネント内コード」か「getStaticPaths の props」のどちらかであり、それ以外の取得フックは持たない。出所が1つであることが、静的ビルドの見通しを保つ。
 
@@ -35,13 +37,23 @@ kamski は小さな Web フレームワークである。JSX（Preact）コン�
 
 `_app` はページを `children` として受ける普通の Preact コンポーネントである。Fresh の `_app` は `Component` を受ける形だが、Preact では children が標準の合成方法であり、追加の抽象は要らない。文書（`<!doctype html>` から `</html>` まで）の組み立てはフレームワークが行い、`_app` はその内側のシェルである。
 
+### レイアウト（_layout）
+
+`_layout` は、それが置かれたディレクトリ配下の全ページを包む。通常の Preact コンポーネントで、ページを `children` として受け（`_app` と同じ合成規約）、ページと同じく `params` を受け取る（型は `LayoutProps`）。入れ子はディレクトリ階層そのもので、外側から内側へ順に包む。layout 独自のデータ取得フックは持たない（データの出所は1つのまま）。`_404` にはルートの layout が適用される。layout の中で island を使うこともでき、収集と配信はページ内の island と同じ仕組みで動く。
+
+### API ルート（静的エンドポイント）
+
+api ルートはページではなく、静的エンドポイントとしてビルド時に実行される。契約は名前付き export で、実行されるのは `GET` だけである。`GET` は `{ params, request }` を受け取り、Web 標準の `Response` を返す（Astro の静的エンドポイントの形）。動的パターンではページと同じ `getStaticPaths` で展開する。出力パスはパターンそのまま（`/api/hello` → `dist/api/hello`）で、`.json` が欲しい場合はルート名に付ける。
+
+静的ファイルに反映できるのは Response の body と Content-Type だけである。status と他の headers は表せないため、無視したことをビルド結果（`BuildResult.notes` と CLI 出力）で報告する。GET 以外のメソッドの export は将来のサーバ層のためのもので、静的ビルドでは実行せず、その旨を報告する。GET がない api ルートも、黙って落とさず報告する。`prerender = false` はページと同じくスキップして報告する。Request は具体パスから作り、静的実行で意味を持つのは URL だけである。
+
 ## island
 
 - island の境界は明示的なコード `defineIsland(component, { trigger })` であり（トリガーは必須）、JSX ディレクティブやコンパイラ変換ではない（Sol/Luna の「暗黙の変換なし」）。書いたものがそのまま動く。ビルドは `islands/` を走査し、island ごとにクライアントモジュールを生成する。
 - **island の同一性はファイル名**（拡張子を除いたもの）である。名前を文字列引数で二重に管理しないためで、対応するファイルのない island の SSR はエラーになり、サブディレクトリ違いの同名ファイルはビルドエラーになる。ファイル名は `[A-Za-z][A-Za-z0-9_-]*` に一致しなければならない。
 - SSR 時の登録は Preact context のコレクタ経由で、ラッパー要素は `<kamski-island data-kamski-island data-kamski-id data-kamski-src data-kamski-trigger>` で、モジュールの URL（`data-kamski-src`）が island の同一性になる。island の外側はすべて静的 HTML のままになる（Fresh の island 観）。
 - ハイドレーションのトリガーは Astro の語彙（load / idle / visible / media / only）を `trigger` オプションとして綴り直したもの。静的出力が背骨である以上、配信する JS をページの必要に応じて絞る語彙が要る。トリガーにデフォルトはなく、`defineIsland` で必ず明示する。デフォルトで JS が配信される方向に倒れる指定漏れを、型の段階で防ぐためである。
-- **v0.1 の island は children/slot を取らない。** children を渡すと、黙って落とすのではなく説明付きのエラーを投げる。slot は偶然の意味論ではなく、独自の設計ラウンドに値する。
+- **island は children/slot を取らない。** children を渡すと、黙って落とすのではなく説明付きのエラーを投げる。slot は偶然の意味論ではなく、独自の設計ラウンドに値する。
 - クライアント loader（`kamski/client` の `mountIslands`）はペイロードを読み、エントリごとに、その island 自身のモジュールを動的 import してから、トリガーに応じてハイドレーションをスケジュールする：load/only は即時、idle は `requestIdleCallback`（なければ200msタイマにフォールバック）、visible は `IntersectionObserver`、media は `matchMedia` と change リスナ。`only` の island はクライアント描画（`render`）、他は `hydrate`。load/only の完了と失敗は `mountIslands` の promise に返る。
 - island のコードは island ごとに1モジュール（`assets/islands/<名前>.js`）として出力され、実際に使われた island の分だけが作られる。loader 本体（`assets/client.js`）は island のコードを含まず、ペイロードの走査とモジュールの読み込みだけを行う（Luna の配信設計）。名前のレジストリは持たない。
 
@@ -68,10 +80,10 @@ island の props は `serializer.ts` のタグ付き JSON エンコーディン�
 
 ## バックエンドの境界（予約済み、未実装）
 
-方針として、v0.1 はサーバを作らない（Astro 流）。サーバが来ても利用側コードが壊れないよう、予約してあるのは以下だけである。
+方針として、サーバは作らない（Astro 流）。サーバが来ても利用側コードが壊れないよう、予約してあるのは以下だけである。
 
 - `prerender = false` が、将来ランタイムが配信すべきルートを示す。
-- manifest は api ルート、`_layout`、`_middleware` を分類する（Fresh の語彙）。v0.1 のビルドはこれらを実行しない。
+- manifest は `_middleware` を分類する（Fresh の語彙）。ビルドはまだ実行しない。api ルートの GET 以外のメソッドも、将来のランタイムが実行すべきものとして、export の形だけが予約されている。
 - アダプタは意図的にまだ設計しない。適応すべきランタイムが存在しないうちは、逃げ道は正直な設計にならない。
 - 将来サーバランタイムを足す場合は、SSG を土台の中に育てず、独立した層として分ける方向を採る（sol が SSG を mizchi/astra に切り分けた形）。静的出力の経路はそのまま残し、動的な経路は別レイヤが担う。
 
@@ -111,7 +123,7 @@ JSX ランタイムは `kamski/vite` プラグインとビルド自身の oxc �
 
 lines/functions/branches/statements の100%が `vite.config.ts` のハードゲート。除外は理由をそこに明記した3件のみ：`src/index.ts`（再 export だけの barrel）、`src/ts-reset.d.ts`（型のみ）、`src/cli-entry.ts`（プロセスエントリのシム。単体テストではなく、ビルドされた bin 経由の example ビルドでエンドツーエンドに検証される）。
 
-テストは91件：モジュールごとの単体テスト、serializer の fast-check 性質テスト、クライアント loader の happy-dom テスト、fixture アプリをビルドする統合テスト。fixture のビルドはテストごとにツリー内のコピーを作って実行する（共有 fixture のその場ビルドは並列実行で競合するため）。
+テストは129件：モジュールごとの単体テスト、serializer の fast-check 性質テスト、クライアント loader の happy-dom テスト、fixture アプリをビルドする統合テスト。fixture のビルドはテストごとにツリー内のコピーを作って実行する（共有 fixture のその場ビルドは並列実行で競合するため）。
 
 ### 証明
 
@@ -121,10 +133,10 @@ lines/functions/branches/statements の100%が `vite.config.ts` のハードゲ�
 
 フレームワークのホットパス（router、serializer、render）を mitata で計測する。結果と方法は `packages/kamski/bench/README.md`。計測が設計に返る例：`createRouter` はパターンを事前にパースする（router.match、45ルート：約30µs → 約2µs）。
 
-## v0.1 の制限
+## 現在の制限
 
 - SSG のみ。dev サーバ、HMR、ランタイムサーバはない。`prerender = false` のルートはスキップして報告される。
 - island に children/slot はない。
-- `_layout`、`_middleware`、api ルートは manifest が分類するが、ビルドはまだ適用・実行しない。
+- `_middleware` は manifest が分類するが、ビルドはまだ適用しない。api ルートで実行されるのは GET だけである。
 - Lean の証明は形式のモデルについてのもので、TS コードについてのものではない。
 - ベンチマークは単一マシンの開発時数値で、CI ゲートではない。

@@ -1,8 +1,8 @@
 # kamski
 
-小さな Web フレームワーク。JSX（Preact）コンポーネント、デフォルトで静的出力、JavaScript は island のためだけに配信する。Astro の形を借り、Fresh の流儀で Node/pnpm 上で動き、「コンパイラによる暗黙の変換なし」をどこまで貫けるかについては mizchi/sol を参考にしている。
+小さな Web フレームワーク。JSX（Preact）コンポーネント、デフォルトで静的出力、JavaScript は island のためだけに配信する。Node/pnpm 上で動く。個々の決定はその都度検討し、先行するフレームワーク（Astro、Fresh、mizchi/sol）が良い答えを持っているところからは、その旨を明記して借りている。
 
-v0.1 は SSG のみ。設計の根拠（Astro、Fresh、Sol/Luna、Vite+、そして serializer の Lean モデルから何を学んだか）は [docs/design.md](docs/design.md) にある。
+現状は SSG のみ。設計の根拠（Astro、Fresh、Sol/Luna、Vite+、そして serializer の Lean モデルから何を学んだか）は [docs/design.md](docs/design.md) にある。
 
 ## クイックスタート
 
@@ -34,14 +34,14 @@ function Counter(props: { initial: number; since: Date; tags: Map<string, string
   );
 }
 
-export default defineIsland(Counter);
+export default defineIsland(Counter, { trigger: "load" });
 ```
 
 ```sh
 kamski build   # -> dist/（island のないページは JavaScript を一切配信しない）
 ```
 
-設定が必要なら `kamski.config.ts` に置く（`defineConfig({ title, lang, routesDir, islandsDir, outDir, publicDir })`）。動的ルートは `getStaticPaths` を使う。完全なアプリは `examples/basic`、その他の形は `packages/kamski/test/fixtures` を参照。
+設定が必要なら `kamski.config.ts` に置く（`defineConfig({ title, lang, routesDir, islandsDir, outDir, publicDir })`）。動的ルートは `getStaticPaths` を使う。レイアウトは `routes/_layout.tsx`、静的エンドポイントは `routes/api/` に置く。完全なアプリは `examples/basic`、その他の形は `packages/kamski/test/fixtures` を参照。
 
 ## リポジトリ構成
 
