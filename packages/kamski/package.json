@@ -1,0 +1,49 @@
+{
+  "name": "kamski",
+  "version": "0.1.0",
+  "bin": {
+    "kamski": "./dist/cli-entry.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./build": {
+      "import": "./dist/build.js",
+      "types": "./dist/build.d.ts"
+    },
+    "./client": {
+      "import": "./dist/client.js",
+      "types": "./dist/client.d.ts"
+    },
+    "./package.json": "./package.json",
+    "./vite": {
+      "import": "./dist/vite.js",
+      "types": "./dist/vite.d.ts"
+    }
+  },
+  "dependencies": {
+    "preact-render-to-string": "^6.8.3",
+    "vite-plus": "^1.8.0"
+  },
+  "devDependencies": {
+    "@preact/signals": "^2.11.4",
+    "@total-typescript/ts-reset": "^0.6.1",
+    "@vitest/coverage-v8": "^5.1.1",
+    "fast-check": "^4.5.0",
+    "happy-dom": "^20.0.0",
+    "mitata": "^1.0.34",
+    "oxlint-tsgolint": "^7.0.2008",
+    "preact": "^11.2.0",
+    "typescript": "^7.0.2"
+  },
+  "peerDependencies": {
+    "@preact/signals": "^2.11.4",
+    "preact": "^11.2.0"
+  }
+}

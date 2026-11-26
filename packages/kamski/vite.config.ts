@@ -1,0 +1,169 @@
+import { defineConfig } from "vite-plus";
+
+export default defineConfig({
+  fmt: {
+    ignorePatterns: ["dist/**", "coverage/**", "test/fixtures/**"],
+  },
+  lint: {
+    ignorePatterns: ["dist/**", "coverage/**", "test/fixtures/**"],
+    options: { typeAware: true, typeCheck: true, denyWarnings: true },
+    // 強く設定する：Oxlint の全カテゴリを有効にする。個別の
+    // ルールを切るのは以下だけ（それぞれ理由付き）、または cli/build/
+    // Test の override 内だけ。docs/design.md（「lint 方針」）参照。
+    categories: {
+      correctness: "error",
+      suspicious: "error",
+      pedantic: "error",
+      perf: "error",
+      style: "error",
+      restriction: "error",
+      nursery: "error",
+    },
+    rules: {
+      "typescript/no-floating-promises": "error",
+      "typescript/no-misused-promises": "error",
+      "typescript/await-thenable": "error",
+      "typescript/method-signature-style": ["error", "method"],
+      // Off：strict + noUncheckedIndexedAccess の tsc が上位互換。
+      "no-undef": "off",
+      // Off：exactOptionalPropertyTypes の下では `undefined` は
+      // 第一級の値であり、リテラルを禁じても何も得られない。
+      "no-undefined": "off",
+      // Off：短い名前（i、e、el）は小さいスコープでは慣用的。
+      "id-length": "off",
+      // Off：テストと名前の付いたローカル式の中の数値リテラルは、
+      // 定数表にするより明確。
+      "no-magic-numbers": "off",
+      // Off：async/await そのものを禁じる。Promise チェーンの方が明確なわけではない。
+      "no-async-await": "off",
+      // Off：オプショナルチェーンは tsc が検査する慣用形。
+      "no-optional-chaining": "off",
+      // Off：オブジェクトの spread/rest は props と設定の慣用形。
+      "no-rest-spread-properties": "off",
+      // Off：すべてのパラメータに deep-readonly を強いる。DOM ノードや
+      // Preact の vnode は自身の型ですらそれを使っていない。
+      "prefer-readonly-parameter-types": "off",
+      // Off：関数宣言を意図的に使う。ルールのデフォルトは関数式を
+      // 求めるが、どちらが安全ということもない。
+      "func-style": "off",
+      // Off：モジュール内の宣言順は危険ではない。関数宣言は巻き上げ
+      // られ、ヘルパーは API の下に置くのが自然。
+      "no-use-before-define": "off",
+      // Off：メンバー／キーの順序はフォーマットの領分で、oxfmt が持つ。
+      "sort-imports": "off",
+      "sort-vars": "off",
+      "sort-keys": "off",
+      "one-var": "off",
+      // Off：小さい三項演算子は、このコードベースでは if/else の梯子より明確。
+      "no-ternary": "off",
+      // Off：null は利用する DOM/Preact の API 契約の一部。
+      "no-null": "off",
+      // Off：名前空間 import の教義は Node の名前付き import と衝突する。
+      "import-style": "off",
+      // Off ではなく予算化：実効ある複雑さの上限を保つ。
+      "max-statements": ["error", { max: 50 }],
+      "max-lines-per-function": ["error", { max: 150 }],
+      complexity: ["error", { max: 20 }],
+      "max-lines": ["error", { max: 400 }],
+    },
+    overrides: [
+      {
+        files: ["src/cli.ts"],
+        rules: {
+          // CLI の console はそのユーザーインターフェースそのもの。
+          "no-console": "off",
+        },
+      },
+      {
+        files: ["src/serializer.ts"],
+        rules: {
+          // Decode() は値 undefined を明示的に返さなければならない。
+          // ルールが求める裸の return は consistent-return が禁じる。
+          "unicorn/no-useless-undefined": "off",
+        },
+      },
+      {
+        files: ["src/client.ts"],
+        rules: {
+          // ハイドレーション境界は設計上動的：ペイロードの props は
+          // 実行時に検証され（isPayloadEntry、オブジェクト検査）、
+          // その後 never として型付けされた異種のコンポーネントに渡る。
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
+        files: ["src/build.ts"],
+        rules: {
+          // 生成されるエントリのソースには ${...} のリテラルコードが含まれる。
+          "no-template-curly-in-string": "off",
+          // Vite ビルドは逐次に実行しなければならない（作業ディレクトリを共有するため）。
+          "no-await-in-loop": "off",
+          // 設定の読み込みと生成されたサーバモジュールは動的な境界で、
+          // その形は契約で固定されている（loadAppConfig の
+          // LoadConfigFromFile についての注記を参照）。
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
+        files: ["test/**", "bench/**"],
+        rules: {
+          "typescript/no-unsafe-type-assertion": "off",
+          "typescript/no-unsafe-argument": "off",
+          "typescript/no-unsafe-assignment": "off",
+          "typescript/no-unsafe-call": "off",
+          "typescript/no-unsafe-member-access": "off",
+          "typescript/no-unsafe-return": "off",
+          "no-empty-function": "off",
+          "class-methods-use-this": "off",
+          "typescript/explicit-member-accessibility": "off",
+          "typescript/explicit-function-return-type": "off",
+          "typescript/strict-void-return": "off",
+          "typescript/dot-notation": "off",
+          "no-await-expression-member": "off",
+          "prefer-import-meta-properties": "off",
+          "init-declarations": "off",
+          "no-proto": "off",
+          "prefer-object-has-own": "off",
+          // Serializer のテストは意図的に `undefined` を round-trip する。
+          "no-useless-undefined": "off",
+        },
+      },
+    ],
+  },
+  pack: {
+    entry: [
+      "src/index.ts",
+      "src/client.ts",
+      "src/vite.ts",
+      "src/build.ts",
+      "src/cli.ts",
+      "src/cli-entry.ts",
+    ],
+    dts: true,
+    format: "esm",
+    fixedExtension: false,
+  },
+  run: {
+    tasks: {
+      build: { command: "vp pack" },
+      check: { command: "vp check" },
+      test: { command: "vp test --coverage" },
+      bench: {
+        command:
+          "node bench/router.bench.ts && node bench/serializer.bench.ts && node bench/render.bench.ts",
+      },
+    },
+  },
+  test: {
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.ts", "src/**/*.tsx"],
+      // Index.ts は再 export だけの barrel、ts-reset.d.ts は型のみ、
+      // Cli-entry.ts はプロセスエントリのシム（単体テストではなく、
+      // ビルドされた bin 経由でエンドツーエンドに exercised される）。
+      // いずれもカバーすべき実行時コードを含まない。
+      exclude: ["src/index.ts", "src/ts-reset.d.ts", "src/cli-entry.ts"],
+      thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },
+    },
+  },
+});

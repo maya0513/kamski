@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.kamski/
+coverage/
+.lake/
+*.tsbuildinfo
+
+# Test fixture copies
+packages/kamski/test/.tmp-*/
