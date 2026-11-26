@@ -7,3 +7,4 @@ coverage/
 
 # Test fixture copies
 packages/kamski/test/.tmp-*/
+.mutator/
