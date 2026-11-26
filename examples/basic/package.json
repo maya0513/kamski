@@ -1,0 +1,14 @@
+{
+  "dependencies": {
+    "@preact/signals": "^2.11.4",
+    "kamski": "workspace:*",
+    "preact": "^11.2.0"
+  },
+  "name": "@kamski-example/basic",
+  "private": true,
+  "scripts": {
+    "build": "kamski build"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

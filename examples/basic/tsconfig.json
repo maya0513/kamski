@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "exclude": [
+    "dist",
+    "node_modules"
+  ],
+  "extends": "../../tsconfig.base.json",
+  "include": [
+    "kamski.config.ts",
+    "routes",
+    "islands",
+    ".kamski"
+  ]
+}
