@@ -1,17 +1,23 @@
 /**
- * Kamski CLI。v0.1 が持つのは `build`（SSG）だけ。`dev` は Vite の
- * dev サーバ統合とともに来る。習った相手：Sol の CLI（表面全体が
- * new/dev/build）——表面は小さく保つ。
+ * Kamski CLI。持つのは `build`（SSG）と `dev`（dev サーバ）だけ。
+ * 習った相手：Sol の CLI（表面全体が new/dev/build）——表面は
+ * 小さく保つ。
  */
 import { resolve } from "node:path";
 import { buildApp } from "./build.ts";
+import { startDevServer } from "./dev.ts";
 
-export const USAGE = "usage: kamski build [root]";
+export const USAGE = "usage: kamski <build|dev> [root]";
 
 export async function main(argv: string[]): Promise<number> {
   const [command, root] = argv;
   if (command === undefined || command === "--help" || command === "-h") {
     console.log(USAGE);
+    return 0;
+  }
+  if (command === "dev") {
+    const server = await startDevServer(resolve(root ?? "."));
+    console.log(`dev server: http://localhost:${server.port}/`);
     return 0;
   }
   if (command !== "build") {

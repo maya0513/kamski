@@ -153,11 +153,23 @@ export interface ExpandedPath {
  * データの出所は getStaticPaths の props に一本化されている
  * （再選択 #5：handler は廃止）。
  */
+/**
+ * ページの head メタ情報（title と並ぶ任意の名前付き export）。
+ * 出すタグは固定対応だけであり、自動生成はしない：description は
+ * meta description と og:description に、image は og:image に、
+ * og:title は title から出る。
+ */
+export interface PageMeta {
+  description?: string;
+  image?: string;
+}
+
 export interface RouteModule {
   default: ComponentType<Record<string, unknown>>;
   getStaticPaths?(): StaticPath[] | Promise<StaticPath[]>;
   prerender?: boolean;
   title?: string;
+  meta?: PageMeta;
 }
 
 /**
@@ -278,26 +290,69 @@ function hasGetExport(mod: ApiModule): mod is ApiModule & Required<Pick<ApiModul
  * 報告する。Request は具体パスから作り、意味を持つのは URL だけ
  * である。
  */
-export async function executeApiRoute(mod: ApiModule, pattern: string): Promise<ApiExecution> {
+function apiPreamble(mod: ApiModule, pattern: string): { notes: string[] } | { skipped: true } {
   if (mod.prerender === false) {
-    return { endpoints: [], notes: [], pattern, skipped: true };
+    return { skipped: true };
   }
   const exportedMethods = API_METHODS.filter(
     (name) => typeof Reflect.get(mod, name) === "function",
   );
   if (!hasGetExport(mod)) {
     return {
-      endpoints: [],
       notes: [
         `api ${pattern}: no GET export; nothing was built (exported methods: ${exportedMethods.join(", ") || "none"})`,
       ],
-      pattern,
-      skipped: false,
     };
   }
-  const notes = exportedMethods
-    .filter((name) => name !== "GET")
-    .map((name) => `api ${pattern}: ${name} is not executed in a static build`);
+  return {
+    notes: exportedMethods
+      .filter((name) => name !== "GET")
+      .map((name) => `api ${pattern}: ${name} is not executed in a static build`),
+  };
+}
+
+async function executeApiPath(
+  mod: ApiModule & Required<Pick<ApiModule, "GET">>,
+  pattern: string,
+  concrete: { params: Record<string, string>; path: string },
+): Promise<{ endpoint: ApiEndpoint; notes: string[] }> {
+  const { params, path } = concrete;
+  const notes: string[] = [],
+    response = await mod.GET({
+      params,
+      request: new Request(new URL(path, "http://localhost")),
+    });
+  if (!(response instanceof Response)) {
+    throw new TypeError(`api route ${pattern} (${path}): GET must return a Response`);
+  }
+  if (response.status !== 200) {
+    notes.push(
+      `api ${path}: status ${response.status} cannot be represented in static output and was ignored`,
+    );
+  }
+  for (const name of response.headers.keys()) {
+    if (name !== "content-type") {
+      notes.push(
+        `api ${path}: header ${name} cannot be represented in static output and was ignored`,
+      );
+    }
+  }
+  const endpoint: ApiEndpoint = {
+    body: new Uint8Array(await response.arrayBuffer()),
+    contentType: response.headers.get("content-type"),
+    path,
+  };
+  return { endpoint, notes };
+}
+
+export async function executeApiRoute(mod: ApiModule, pattern: string): Promise<ApiExecution> {
+  const preamble = apiPreamble(mod, pattern);
+  if ("skipped" in preamble) {
+    return { endpoints: [], notes: [], pattern, skipped: true };
+  }
+  if (!hasGetExport(mod)) {
+    return { endpoints: [], notes: preamble.notes, pattern, skipped: false };
+  }
   let expanded: ExpandedPath[] = [{ params: {}, path: pattern, props: {} }];
   if (pattern.includes("[")) {
     if (mod.getStaticPaths === undefined) {
@@ -307,34 +362,11 @@ export async function executeApiRoute(mod: ApiModule, pattern: string): Promise<
   }
   const perPath = await Promise.all(
     expanded.map(async ({ params, path }) => {
-      const pathNotes: string[] = [],
-        response = await mod.GET({
-          params,
-          request: new Request(new URL(path, "http://localhost")),
-        });
-      if (!(response instanceof Response)) {
-        throw new TypeError(`api route ${pattern} (${path}): GET must return a Response`);
-      }
-      if (response.status !== 200) {
-        pathNotes.push(
-          `api ${path}: status ${response.status} cannot be represented in static output and was ignored`,
-        );
-      }
-      for (const name of response.headers.keys()) {
-        if (name !== "content-type") {
-          pathNotes.push(
-            `api ${path}: header ${name} cannot be represented in static output and was ignored`,
-          );
-        }
-      }
-      const endpoint: ApiEndpoint = {
-        body: new Uint8Array(await response.arrayBuffer()),
-        contentType: response.headers.get("content-type"),
-        path,
-      };
-      return { endpoint, notes: pathNotes };
+      const result = await executeApiPath(mod, pattern, { params, path });
+      return result;
     }),
   );
+  const notes = [...preamble.notes];
   for (const { notes: pathNotes } of perPath) {
     notes.push(...pathNotes);
   }
@@ -344,4 +376,25 @@ export async function executeApiRoute(mod: ApiModule, pattern: string): Promise<
     pattern,
     skipped: false,
   };
+}
+
+/**
+ * 1つの具体パスについてだけ API ルートを実行する（dev サーバ用）。
+ * 契約と報告は executeApiRoute と同一で、getStaticPaths による
+ * 展開をせず、渡された params で GET を1回だけ呼ぶ。
+ */
+export async function executeApiRouteAt(
+  mod: ApiModule,
+  pattern: string,
+  concrete: { params: Record<string, string>; path: string },
+): Promise<ApiExecution> {
+  const preamble = apiPreamble(mod, pattern);
+  if ("skipped" in preamble) {
+    return { endpoints: [], notes: [], pattern, skipped: true };
+  }
+  if (!hasGetExport(mod)) {
+    return { endpoints: [], notes: preamble.notes, pattern, skipped: false };
+  }
+  const { endpoint, notes } = await executeApiPath(mod, pattern, concrete);
+  return { endpoints: [endpoint], notes: [...preamble.notes, ...notes], pattern, skipped: false };
 }

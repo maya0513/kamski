@@ -19,7 +19,7 @@ import { pathToFileURL } from "node:url";
 import { loadConfigFromFile, build as viteBuild } from "vite-plus";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
-import { buildRouteManifest, type ApiExecution } from "./manifest.ts";
+import { buildRouteManifest, type ApiExecution, type PageMeta } from "./manifest.ts";
 import { islandEntrySource, loaderEntrySource, serverEntrySource } from "./entries.ts";
 
 export { islandEntrySource, loaderEntrySource, serverEntrySource } from "./entries.ts";
@@ -36,16 +36,30 @@ export interface BuildResult {
 interface RenderedRoute {
   path: string;
   title: string;
+  meta: PageMeta | undefined;
   page: RenderedPage;
 }
 
-interface ServerEntryModule {
+export interface ServerEntryModule {
   renderAll(
     config: KamskiConfig,
   ): Promise<
-    ({ path: string; title: string; page: RenderedPage } | { path: string; skipped: true })[]
+    (
+      | { path: string; title: string; meta: PageMeta | undefined; page: RenderedPage }
+      | { path: string; skipped: true }
+    )[]
   >;
+  renderRoute(
+    pattern: string,
+    pathname: string,
+    params: Record<string, string>,
+    config: KamskiConfig,
+  ): Promise<{ title: string; meta: PageMeta | undefined; page: RenderedPage } | { skipped: true }>;
   buildApiEndpoints(): Promise<ApiExecution[]>;
+  buildApiEndpointAt(
+    pattern: string,
+    concrete: { params: Record<string, string>; path: string },
+  ): Promise<ApiExecution>;
 }
 
 export async function loadAppConfig(root: string): Promise<KamskiConfig> {
@@ -187,6 +201,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
         lang: config.lang,
         page: route.page,
         title: route.title,
+        ...(route.meta === undefined ? {} : { meta: route.meta }),
         ...(loaderSrc === undefined ? {} : { loaderSrc }),
       }),
       target = outputPathFor(outDir, route.path);

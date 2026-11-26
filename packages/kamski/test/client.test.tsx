@@ -111,6 +111,40 @@ describe("mountIslands", () => {
     await Promise.resolve();
     expect(document.querySelector("button")?.textContent).toContain("count 4");
   });
+  it("keeps SSR children untouched while hydrating", async () => {
+    setupPage(
+      "load",
+      { initial: 3 },
+      {
+        ssr: '<button type="button" data-ssr="1">count 3</button><kamski-children><p class="kid">static</p></kamski-children>',
+      },
+    );
+    const el = document.querySelector("kamski-island");
+    const marker = el?.querySelector("kamski-children");
+    const kid = marker?.querySelector(".kid");
+    await expect(mountIslands({ importModule: importCounter })).resolves.toBe(1);
+    expect(el?.querySelector("kamski-children")).toBe(marker);
+    expect(marker?.querySelector(".kid")).toBe(kid);
+    expect(el?.lastElementChild).toBe(marker);
+    const button = el?.querySelector("button");
+    expect(button?.textContent).toContain("count 3");
+    expect(button?.dataset.ssr).toBe("1");
+  });
+  it("keeps SSR children when rendering an only island", async () => {
+    setupPage(
+      "only",
+      { initial: 8 },
+      {
+        ssr: '<kamski-children><p class="kid">static</p></kamski-children>',
+      },
+    );
+    const el = document.querySelector("kamski-island");
+    const marker = el?.querySelector("kamski-children");
+    await expect(mountIslands({ importModule: importCounter })).resolves.toBe(1);
+    expect(el?.querySelector("button")?.textContent).toContain("count 8");
+    expect(el?.querySelector("kamski-children")).toBe(marker);
+    expect(el?.lastElementChild).toBe(marker);
+  });
   it("renders an only island from scratch", async () => {
     setupPage("only", { initial: 8 }, { ssr: "" });
     await expect(mountIslands({ importModule: importCounter })).resolves.toBe(1);

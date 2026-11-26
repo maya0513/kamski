@@ -3,6 +3,18 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { main } from "../src/cli.ts";
 
+vi.mock("../src/dev.ts", () => ({
+  startDevServer: async () => {
+    await Promise.resolve();
+    return {
+      close: async () => {
+        await Promise.resolve();
+      },
+      port: 4321,
+    };
+  },
+}));
+
 const here = import.meta.dirname;
 const miniPlain = join(here, "fixtures", "mini-plain"),
   mini = join(here, "fixtures", "mini"),
@@ -23,7 +35,19 @@ describe("cli main", () => {
     expect(await main([])).toBe(0);
     expect(await main(["--help"])).toBe(0);
     expect(await main(["-h"])).toBe(0);
-    expect(log).toHaveBeenCalledWith("usage: kamski build [root]");
+    expect(log).toHaveBeenCalledWith("usage: kamski <build|dev> [root]");
+    log.mockRestore();
+  });
+  it("starts the dev server and prints its URL", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await main(["dev", miniPlain])).toBe(0);
+    expect(log).toHaveBeenCalledWith("dev server: http://localhost:4321/");
+    log.mockRestore();
+  });
+  it("starts the dev server for the current directory without a root", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await main(["dev"])).toBe(0);
+    expect(log).toHaveBeenCalledWith("dev server: http://localhost:4321/");
     log.mockRestore();
   });
   it("rejects unknown commands", async () => {

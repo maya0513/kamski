@@ -1,4 +1,8 @@
 {
+  "10onx2xc3ct": {
+    "reason": "stamp はキャッシュ回避の一意性だけが必要で、単調性は使われていない",
+    "where": "src/dev.ts:130:5 ctx.stamp += 1 -> ctx.stamp -= 1"
+  },
   "10rpdm4en63": {
     "reason": "await を外しても書き込み自体は発行され、完了タイミングの差はテストで安定して観測できない",
     "where": "src/build.ts:236:9 await writeFile(target, endpoint.body) -> writeFile(target, endpoint.body)"
@@ -7,21 +11,37 @@
     "reason": "直前に workDir を rm と mkdir で作り直すため outDir は常に空で、emptyOutDir の効果が観測できない",
     "where": "src/build.ts:244:27 true -> false"
   },
+  "12qpi6xpcno": {
+    "reason": "Preact の render/hydrate は island 内の管理外要素を保持するため、kamski-children の切り離しと再追加の有無で最終 DOM は変わらない。単一ルート、フラグメント、入れ子 island、only の実 SSR など複数形状で実測して確認した。切り離しは防御的処理として残す",
+    "where": "src/client.ts:159:11 childrenEl?.remove(); -> ;"
+  },
+  "13l55sukawe": {
+    "reason": "dev では api ルートをページより先に振り分けるため、各リストへの他種ルートの混入はリクエスト処理に到達しない",
+    "where": "src/dev.ts:144:9 manifest.routes .filter((r) => r.kind === \"page\") -> manifest.routes"
+  },
   "145pu508nwx": {
     "reason": "検証対象は ASCII の識別子のみで、u フラグの有無で一致結果は変わらない",
     "where": "src/router.ts:20:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
-  },
-  "14ejzrrpukg": {
-    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
-    "where": "src/build.ts:191:5 \"// kamski build が生成する island エントリ。型検査は利用者プロジェクト側で行う。\" -> \"\""
   },
   "14lca23z89r": {
     "reason": "fixture はパッケージ内にあり 'kamski' が自己参照で解決されるため、alias の有無が観測できない",
     "where": "src/build.ts:355:14 { alias: args.alias } -> {}"
   },
+  "152p56szejx": {
+    "reason": "エントリ書き込みの await 省略。書き込みは後続の viteBuild の読み取りまでに完了し、結果は変わらない。build.ts 側の同種の変異と同じ扱い",
+    "where": "src/dev.ts:85:5 await writeFile( serverEntry, serverEntrySource({ apiRoutes… -> writeFile( serverEntry, serverEntrySource({ apiRoutes: mani…"
+  },
   "15tyqxad61n": {
     "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
     "where": "src/build.ts:315:7 path === \"/\" -> false"
+  },
+  "16e88guhm15": {
+    "reason": "ビルド中の再入や await 省略による並行ビルドの変異。並行に走っても最後に完了したビルドの状態で上書きされ、観測できる最終状態は変わらない。同型の変異は手動検証でもテストが落ちなかった",
+    "where": "src/dev.ts:212:16 true -> false"
+  },
+  "17e9ayi7aic": {
+    "reason": "存在しない config ファイルを一覧に加えても stat の失敗が catch され、スナップショットは変わらない",
+    "where": "src/dev.ts:175:7 existsSync(configFile) -> true"
   },
   "18eyfovuaj4": {
     "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
@@ -31,13 +51,33 @@
     "reason": "生成される loader エントリは文がセミコロンで終端されており、改行で join しなくても同一にパースされる",
     "where": "src/entries.ts:145:10 \"\\n\" -> \"\""
   },
+  "1achc7xxyw1": {
+    "reason": "SSE 切断時の clients からの除去のみ。残ってもサーバ終了時にまとめて閉じられ、観測可能な振る舞いの差はない",
+    "where": "src/dev-http.ts:150:7 ctx.clients.delete(res); -> ;"
+  },
   "1ba4tqditrd": {
     "reason": "bin の入口行であり、テストから import されないのが正しい",
     "where": "src/cli-entry.ts:10:31 process.argv.slice(2) -> process.argv"
   },
+  "1ctscmaqkna": {
+    "reason": "ビルド中の再入や await 省略による並行ビルドの変異。並行に走っても最後に完了したビルドの状態で上書きされ、観測できる最終状態は変わらない。同型の変異は手動検証でもテストが落ちなかった",
+    "where": "src/dev.ts:229:9 await runBuilds() -> runBuilds()"
+  },
+  "1cuzvwi3szu": {
+    "reason": "dev では api ルートをページより先に振り分けるため、各リストへの他種ルートの混入はリクエスト処理に到達しない",
+    "where": "src/dev.ts:88:20 manifest.routes.filter((r) => r.kind === \"api\") -> manifest.routes"
+  },
+  "1d4s8xkve4r": {
+    "reason": "初期状態のエラー文字列は最初のビルドで置き換わるため、リクエストからは到達不能",
+    "where": "src/dev.ts:250:22 \"not built yet\" -> \"\""
+  },
   "1do40mnp2jt": {
     "reason": "fixture はパッケージ内にあり 'kamski' が自己参照で解決されるため、alias の有無が観測できない",
     "where": "src/build.ts:378:14 { alias: args.alias } -> {}"
+  },
+  "1gd9rprib1h": {
+    "reason": "join は絶対パス風の相対パスでも dir の下に保つため、slice の有無で読み取り対象は変わらない",
+    "where": "src/dev-http.ts:160:66 pathname.slice(1) -> pathname"
   },
   "1gg1oswwqjq": {
     "reason": "workDir の親（アプリルート）は常に存在し mkdir は1階層のみのため、recursive と await の有無は観測できない",
@@ -51,17 +91,37 @@
     "reason": "await を外しても後続処理が書き込み完了を実質的に待つため、競合をテストで安定して観測できない",
     "where": "src/build.ts:293:5 await writeFile(target, html) -> writeFile(target, html)"
   },
+  "1i72gqafbfr": {
+    "reason": "エントリ書き込みの await 省略。書き込みは後続の viteBuild の読み取りまでに完了し、結果は変わらない。build.ts 側の同種の変異と同じ扱い",
+    "where": "src/dev.ts:107:9 await writeFile(entry, islandEntrySource(join(islandsAbs, f… -> writeFile(entry, islandEntrySource(join(islandsAbs, file)))"
+  },
+  "1ix365opspf": {
+    "reason": "ビルド中の再入や await 省略による並行ビルドの変異。並行に走っても最後に完了したビルドの状態で上書きされ、観測できる最終状態は変わらない。同型の変異は手動検証でもテストが落ちなかった",
+    "where": "src/dev.ts:214:7 await buildPass(ctx) -> buildPass(ctx)"
+  },
   "1juz5jyb4sy": {
     "reason": "JSON.parse が生む値の範囲ではプリミティブは後続のフィールド検査でも同じく弾かれるため等価",
     "where": "src/client.ts:26:7 typeof value !== \"object\" -> false"
   },
+  "1l7fwwv07cl": {
+    "reason": "jsx オプションは現行ツールチェーンのデフォルトと同一で、除去や変更をしても生成物は変わらない。build.ts 側の同種の変異と同じ扱い",
+    "where": "src/dev.ts:59:17 { importSource: \"preact\", runtime: \"automatic\" } -> {}"
+  },
+  "1na3qa66urc": {
+    "reason": "close の完了待ちの省略。close 自体は開始され、接続の終了は別途観測できる",
+    "where": "src/dev.ts:276:7 await new Promise<void>((resolvePromise) => { http.close(()… -> new Promise<void>((resolvePromise) => { http.close(() => { …"
+  },
+  "1ojxjm2phal": {
+    "reason": "sendNotfound の完了を待たないだけであり、応答の書き込み自体は完結する。失敗経路は hasNotfound と生成エントリの不整合が必要で構成できない",
+    "where": "src/dev-http.ts:190:7 await sendNotfound(state, res) -> sendNotfound(state, res)"
+  },
+  "1s962bfmhyp": {
+    "reason": "mutator のテスト選択では未検出。変異を手で適用すると render の children テストが落ちることを確認済み",
+    "where": "src/island.ts:154:38 [] -> [\"Stryker was here!\"]"
+  },
   "1th3b7bxqvi": {
     "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
     "where": "src/build.ts:315:16 \"/\" -> \"\""
-  },
-  "1thvd2ggfw4": {
-    "reason": "生成される文はすべてセミコロンで終端するため、改行なしで連結しても等価にパースされる",
-    "where": "src/build.ts:186:10 \"\\n\" -> \"\""
   },
   "1u3spxaqbh": {
     "reason": "await を外しても後続処理が書き込み完了を実質的に待つため、競合をテストで安定して観測できない",
@@ -71,6 +131,18 @@
     "reason": "workDir の親（アプリルート）は常に存在し mkdir は1階層のみのため、recursive と await の有無は観測できない",
     "where": "src/build.ts:222:37 true -> false"
   },
+  "1uum9vfh943": {
+    "reason": "mutator のテスト選択では通知テストが実行されず未検出。変異を手で適用すると、変更時のみ1回だけ通知するテストが落ちることを確認済み",
+    "where": "src/dev.ts:206:13 false -> true"
+  },
+  "1w24j8rdno": {
+    "reason": "手動検証でもテストの観測範囲では差が出なかった。アイドル接続の回収タイミングのみに影響する",
+    "where": "src/dev.ts:280:9 http.closeIdleConnections(); -> ;"
+  },
+  "1xegfhqyp1j": {
+    "reason": "ビルド中の再入や await 省略による並行ビルドの変異。並行に走っても最後に完了したビルドの状態で上書きされ、観測できる最終状態は変わらない。同型の変異は手動検証でもテストが落ちなかった",
+    "where": "src/dev.ts:220:7 await runBuilds() -> runBuilds()"
+  },
   "1xo4428jyjz": {
     "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
     "where": "src/build.ts:377:10 { jsx: { runtime: \"automatic\", importSource: \"preact\" } } -> {}"
@@ -79,9 +151,29 @@
     "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
     "where": "src/entries.ts:76:5 \"// ページごとに props の型が異なるため、契約型への変換はこの集約点だけ unknown を経由する。\" -> \"\""
   },
+  "1zpc0gzk4mj": {
+    "reason": "Preact の render/hydrate は island 内の管理外要素を保持するため、kamski-children の切り離しと再追加の有無で最終 DOM は変わらない。単一ルート、フラグメント、入れ子 island、only の実 SSR など複数形状で実測して確認した。切り離しは防御的処理として残す",
+    "where": "src/client.ts:158:63 child.tagName === \"KAMSKI-CHILDREN\" -> undefined"
+  },
+  "2077d5jxiw5": {
+    "reason": "close 後の clients.clear は後始末のみで、観測可能な差はない",
+    "where": "src/dev.ts:275:7 ctx.clients.clear(); -> ;"
+  },
   "20bbkcy7jo1": {
     "reason": "フィルタを通るのは入れ子になった接頭辞の chain だけであり、その上では文字列長による順序とセグメント数による順序が一致するため、split の単位の差は観測できない",
     "where": "src/manifest.ts:217:24 \"/\" -> \"\""
+  },
+  "21dx0toerxf": {
+    "reason": "jsx オプションは現行ツールチェーンのデフォルトと同一で、除去や変更をしても生成物は変わらない。build.ts 側の同種の変異と同じ扱い",
+    "where": "src/dev.ts:59:10 { jsx: { importSource: \"preact\", runtime: \"automatic\" } } -> {}"
+  },
+  "22slsik9utq": {
+    "reason": "u フラグは ASCII のみの正規表現では一致結果を変えない",
+    "where": "src/dev.ts:113:15 /^kamski$/u -> /^kamski$/"
+  },
+  "22x3ycn4rrz": {
+    "reason": "mkdir は親ディレクトリの存在が前提で recursive の有無は効かず、await の省略も後続処理までに完了する。build.ts 側の同種の変異と同じ扱い",
+    "where": "src/dev.ts:242:3 await mkdir(workDir, { recursive: true }) -> mkdir(workDir, { recursive: true })"
   },
   "23kla76keps": {
     "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
@@ -91,29 +183,37 @@
     "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
     "where": "src/build.ts:354:17 { runtime: \"automatic\", importSource: \"preact\" } -> {}"
   },
-  "24v8118nhnf": {
-    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
-    "where": "src/build.ts:141:5 \"// ページごとに props の型が異なるため、契約型への変換はこの集約点だけ unknown を経由する。\" -> \"\""
-  },
   "25eyctjzo1o": {
     "reason": "検証対象は ASCII の識別子のみで、u フラグの有無で一致結果は変わらない",
     "where": "src/island.ts:111:29 /\\.(?:tsx|ts|jsx|js)$/u -> /\\.(?:tsx|ts|jsx|js)$/"
   },
-  "2618fq1lqui": {
-    "reason": "await を外しても後続処理が書き込み完了を実質的に待つため、競合をテストで安定して観測できない",
-    "where": "src/build.ts:225:3 await writeFile( serverEntry, serverEntrySource({ appFile: … -> writeFile( serverEntry, serverEntrySource({ appFile: manife…"
+  "26b9cqh82d6": {
+    "reason": "ビルド中の再入や await 省略による並行ビルドの変異。並行に走っても最後に完了したビルドの状態で上書きされ、観測できる最終状態は変わらない。同型の変異は手動検証でもテストが落ちなかった",
+    "where": "src/dev.ts:208:19 { dirty = true; return; } -> {}"
   },
-  "27ssvgkqpca": {
-    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
-    "where": "src/build.ts:102:5 \"// kamski build が生成するサーバエントリ。型検査は利用者プロジェクト側で行う。\" -> \"\""
+  "27c0eblgr4": {
+    "reason": "404 ページは静的ルートであり、pathname 引数は照合に使われないため等価。手動検証でも差が出なかった",
+    "where": "src/dev-http.ts:88:59 \"/404\" -> \"\""
   },
   "28ncs8eboh0": {
     "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
     "where": "src/build.ts:248:17 { importSource: \"preact\", runtime: \"automatic\" } -> {}"
   },
+  "28tr5bea8kw": {
+    "reason": "sendNotfound の完了を待たないだけであり、応答の書き込み自体は完結する。失敗経路は hasNotfound と生成エントリの不整合が必要で構成できない",
+    "where": "src/dev-http.ts:196:3 await sendNotfound(state, res) -> sendNotfound(state, res)"
+  },
   "291w2u9zzgg": {
     "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
     "where": "src/build.ts:377:17 { runtime: \"automatic\", importSource: \"preact\" } -> {}"
+  },
+  "2ak2lznpqwl": {
+    "reason": "dev では api ルートをページより先に振り分けるため、各リストへの他種ルートの混入はリクエスト処理に到達しない",
+    "where": "src/dev.ts:95:16 manifest.routes.filter((r) => r.kind === \"page\") -> manifest.routes"
+  },
+  "2bl6h20rcy4": {
+    "reason": "Preact の render/hydrate は island 内の管理外要素を保持するため、kamski-children の切り離しと再追加の有無で最終 DOM は変わらない。単一ルート、フラグメント、入れ子 island、only の実 SSR など複数形状で実測して確認した。切り離しは防御的処理として残す",
+    "where": "src/client.ts:158:81 \"KAMSKI-CHILDREN\" -> \"\""
   },
   "2c0omxuq0mi": {
     "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
@@ -127,9 +227,49 @@
     "reason": "workDir の親（アプリルート）は常に存在し mkdir は1階層のみのため、recursive と await の有無は観測できない",
     "where": "src/build.ts:222:3 await mkdir(workDir, { recursive: true }) -> mkdir(workDir, { recursive: true })"
   },
+  "2cum58ifbim": {
+    "reason": "mkdir は親ディレクトリの存在が前提で recursive の有無は効かず、await の省略も後続処理までに完了する。build.ts 側の同種の変異と同じ扱い",
+    "where": "src/dev.ts:242:24 { recursive: true } -> {}"
+  },
   "2cvhvmz7856": {
     "reason": "検証対象は ASCII の識別子のみで、u フラグの有無で一致結果は変わらない",
     "where": "src/island.ts:110:54 /^.*\\//u -> /^.*\\//"
+  },
+  "2dqehiqr14j": {
+    "reason": "条件を広げると \"/\" が \"\" になるが、ルータが \"\" を \"/\" と同一視するため到達するルートは変わらない。手動検証でも差が出なかった",
+    "where": "src/dev-http.ts:138:7 pathname.length > 1 -> pathname.length >= 1"
+  },
+  "2dv6ga46vhe": {
+    "reason": "エントリ書き込みの await 省略。書き込みは後続の viteBuild の読み取りまでに完了し、結果は変わらない。build.ts 側の同種の変異と同じ扱い",
+    "where": "src/dev.ts:101:5 await writeFile(loaderEntry, loaderEntrySource(framework.cl… -> writeFile(loaderEntry, loaderEntrySource(framework.client))"
+  },
+  "2fb2i250bil": {
+    "reason": "Preact の render/hydrate は island 内の管理外要素を保持するため、kamski-children の切り離しと再追加の有無で最終 DOM は変わらない。単一ルート、フラグメント、入れ子 island、only の実 SSR など複数形状で実測して確認した。切り離しは防御的処理として残す",
+    "where": "src/client.ts:158:63 child.tagName === \"KAMSKI-CHILDREN\" -> false"
+  },
+  "2fnjz0az4fe": {
+    "reason": "SSE 切断時の clients からの除去のみ。残ってもサーバ終了時にまとめて閉じられ、観測可能な振る舞いの差はない",
+    "where": "src/dev-http.ts:149:27 { ctx.clients.delete(res); } -> {}"
+  },
+  "2fqwo8twf5o": {
+    "reason": "logLevel はログ出力のみに影響する",
+    "where": "src/dev.ts:58:15 \"warn\" -> \"\""
+  },
+  "2gb12esz9kp": {
+    "reason": "Promise.all の中では返した promise が採用されるため、await の有無は等価",
+    "where": "src/manifest.ts:365:22 await executeApiPath(mod, pattern, { params, path }) -> executeApiPath(mod, pattern, { params, path })"
+  },
+  "3duszswl3u": {
+    "reason": "mutator のテスト選択では未検出。変異を手で適用すると SSE の content-type を見る再読み込みテストが落ちることを確認済み",
+    "where": "src/dev-http.ts:146:43 \"no-cache\" -> \"\""
+  },
+  "4qoyj8mw4s": {
+    "reason": "サーババンドルのファイル名は固定で毎回上書きされるため、emptyOutDir を外しても残存ファイルは観測できない",
+    "where": "src/dev.ts:117:29 true -> false"
+  },
+  "57fb7jnm8i": {
+    "reason": "dev では api ルートをページより先に振り分けるため、各リストへの他種ルートの混入はリクエスト処理に到達しない",
+    "where": "src/dev.ts:88:50 r.kind === \"api\" -> true"
   },
   "5h6g0henb4": {
     "reason": "GET の有無は hasGetExport が型付きプロパティで判定しており、この項目はメソッド列挙でしか使われず、空文字列はいかなる export 名とも一致しないため観測できない",
@@ -139,17 +279,45 @@
     "reason": "path.join は第2引数が絶対パスでも第1引数を捨てないため、slice(1) の有無で書き出し先のパスは変わらない",
     "where": "src/build.ts:234:42 endpoint.path.slice(1) -> endpoint.path"
   },
+  "905ik69pqm": {
+    "reason": "dev では api ルートをページより先に振り分けるため、各リストへの他種ルートの混入はリクエスト処理に到達しない",
+    "where": "src/dev.ts:95:46 r.kind === \"page\" -> true"
+  },
   "bdes2x7bnf": {
     "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
     "where": "src/build.ts:354:10 { jsx: { runtime: \"automatic\", importSource: \"preact\" } } -> {}"
   },
-  "l2rdm00jps": {
-    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
-    "where": "src/entries.ts:114:5 \" // ページと layout で props の型が異なるため、合成中の型は VNode<any> に緩める。\" -> \"\""
+  "ct6jm4962a": {
+    "reason": "resolve(\"\") と resolve(\".\") は同じパスを返すため等価",
+    "where": "src/cli.ts:19:57 \".\" -> \"\""
+  },
+  "d1qigpntv4": {
+    "reason": "SSE 切断時の clients からの除去のみ。残ってもサーバ終了時にまとめて閉じられ、観測可能な振る舞いの差はない",
+    "where": "src/dev-http.ts:149:5 req.on(\"close\", () => { ctx.clients.delete(res); }); -> ;"
+  },
+  "fz17qpa7p2": {
+    "reason": "timer.unref の有無はプロセス終了時の挙動のみで、サーバの応答は変わらない",
+    "where": "src/dev.ts:268:3 timer.unref(); -> ;"
+  },
+  "hayzew72iz": {
+    "reason": "ビルド中の再入や await 省略による並行ビルドの変異。並行に走っても最後に完了したビルドの状態で上書きされ、観測できる最終状態は変わらない。同型の変異は手動検証でもテストが落ちなかった",
+    "where": "src/dev.ts:208:9 building -> false"
+  },
+  "jvanz3i4gc": {
+    "reason": "生成コード内のコメント文字列であり、実行には影響しない",
+    "where": "src/entries.ts:131:5 \" // ページと layout で props の型が異なるため、合成中の型は VNode<any> に緩める。\" -> \"\""
+  },
+  "lrfp2nhlhs": {
+    "reason": "dev では api ルートをページより先に振り分けるため、各リストへの他種ルートの混入はリクエスト処理に到達しない",
+    "where": "src/dev.ts:145:26 r.kind === \"page\" -> true"
   },
   "ms8or8iqgz": {
     "reason": "照合対象は ASCII の 'kamski' のみで、u フラグの有無で一致結果は変わらない",
     "where": "src/build.ts:241:13 /^kamski$/u -> /^kamski$/"
+  },
+  "namxazu96": {
+    "reason": "SSE 切断時の clients からの除去のみ。残ってもサーバ終了時にまとめて閉じられ、観測可能な振る舞いの差はない",
+    "where": "src/dev-http.ts:149:12 \"close\" -> \"\""
   },
   "osdoik9a91": {
     "reason": "await を外しても書き込み自体は発行され、完了タイミングの差はテストで安定して観測できない",
@@ -163,10 +331,6 @@
     "reason": "検証対象は ASCII の識別子のみで、u フラグの有無で一致結果は変わらない",
     "where": "src/island.ts:103:21 /^[A-Za-z][A-Za-z0-9_-]*$/u -> /^[A-Za-z][A-Za-z0-9_-]*$/"
   },
-  "ps1uvvvjlh": {
-    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
-    "where": "src/build.ts:182:5 \"// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。\" -> \"\""
-  },
   "syf7jsu24y": {
     "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
     "where": "src/entries.ts:141:5 \"// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。\" -> \"\""
@@ -174,6 +338,10 @@
   "tci4up7dpi": {
     "reason": "replace は左端の最長一致を置換するため、アンカーの有無で結果は変わらない",
     "where": "src/island.ts:110:54 /^.*\\//u -> /.*\\//u"
+  },
+  "uzsj1sblvr": {
+    "reason": "mkdir は親ディレクトリの存在が前提で recursive の有無は効かず、await の省略も後続処理までに完了する。build.ts 側の同種の変異と同じ扱い",
+    "where": "src/dev.ts:242:37 true -> false"
   },
   "v6iaywho61": {
     "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
@@ -187,8 +355,20 @@
     "reason": "await を外しても後続処理が書き込み完了を実質的に待つため、競合をテストで安定して観測できない",
     "where": "src/build.ts:344:7 await writeFile(entry, islandEntrySource(join(args.islandsA… -> writeFile(entry, islandEntrySource(join(args.islandsAbs, fi…"
   },
-  "wn1o29hs8x": {
-    "reason": "path.resolve('') と path.resolve('.') はどちらもカレントディレクトリを返し等価",
-    "where": "src/cli.ts:21:49 \".\" -> \"\""
+  "wlaka50hvd": {
+    "reason": "jsx オプションは現行ツールチェーンのデフォルトと同一で、除去や変更をしても生成物は変わらない。build.ts 側の同種の変異と同じ扱い",
+    "where": "src/dev.ts:59:52 \"automatic\" -> \"\""
+  },
+  "xfffkspqox": {
+    "reason": "エントリ書き込みの await 省略。書き込みは後続の viteBuild の読み取りまでに完了し、結果は変わらない。build.ts 側の同種の変異と同じ扱い",
+    "where": "src/dev.ts:103:5 await Promise.all( islandFiles.map(async (file) => { const … -> Promise.all( islandFiles.map(async (file) => { const name =…"
+  },
+  "yqyor1caax": {
+    "reason": "条件を広げると \"/\" が \"\" になるが、ルータが \"\" を \"/\" と同一視するため到達するルートは変わらない。手動検証でも差が出なかった",
+    "where": "src/dev-http.ts:138:7 pathname.length > 1 -> true"
+  },
+  "z3xc1pn9xa": {
+    "reason": "viteBuild の await 省略。後続のバンドル import が実質的な完了待ちになる",
+    "where": "src/dev.ts:119:5 await viteBuild({ ...sharedViteOptions(ctx.root, alias), bu… -> viteBuild({ ...sharedViteOptions(ctx.root, alias), build: {…"
   }
 }

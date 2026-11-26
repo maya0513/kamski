@@ -152,10 +152,18 @@ export async function mountIslands(options?: MountIslandsOptions): Promise<numbe
               : await options.importModule(entry.src);
           const component = componentFromModule(mod, entry);
           const vnode = h(component, props as never);
+          // Children は SSR された静的 DOM であり、コンポーネントの
+          // 描画対象ではない。突き合わせの対象から外すため、いったん
+          // 取り外し、ハイドレーション後に末尾へ戻す。
+          const childrenEl = [...el.children].find((child) => child.tagName === "KAMSKI-CHILDREN");
+          childrenEl?.remove();
           if (triggerToString(trigger) === "only") {
             render(vnode, el);
           } else {
             hydrate(vnode, el);
+          }
+          if (childrenEl !== undefined) {
+            el.append(childrenEl);
           }
         })(),
       );

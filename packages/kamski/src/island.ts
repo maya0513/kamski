@@ -14,7 +14,13 @@
  * を避けるためで、ビルドがファイル名から名前を解決し、対応のない
  * island の描画はエラーにする。詳細は docs/design.md の再選択 #9。
  */
-import { type ComponentType, type FunctionComponent, createContext, h } from "preact";
+import {
+  type ComponentChildren,
+  type ComponentType,
+  type FunctionComponent,
+  createContext,
+  h,
+} from "preact";
 import { useContext } from "preact/hooks";
 import { serialize } from "./serializer.ts";
 
@@ -128,12 +134,14 @@ export function defineIsland<Props extends object>(
         // クライアント側（または素の描画）：コンポーネントを直接描画する。
         return h(component, props);
       }
-      if ("children" in props && props.children !== undefined) {
-        throw new Error(
-          "island children/slots are not supported in v0.1; pass serializable props only",
-        );
-      }
-      const { id, name, src } = collector.register(definition, props);
+      // Children はコンポーネントに props として渡さず、直列化の対象
+      // からも外す。SSR では island 要素の中に kamski-children 要素と
+      // して描かれる静的コンテンツであり、クライアントでは loader が
+      // その DOM をそのまま残す。名前付き slots は持たない。
+      const rest: Props & { children?: ComponentChildren } = { ...props };
+      const { children } = rest;
+      delete rest.children;
+      const { id, name, src } = collector.register(definition, rest);
       return h(
         "kamski-island",
         {
@@ -142,7 +150,8 @@ export function defineIsland<Props extends object>(
           "data-kamski-src": src,
           "data-kamski-trigger": triggerToString(trigger),
         },
-        h(component, props),
+        h(component, rest),
+        ...(children === undefined ? [] : [h("kamski-children", null, children)]),
       );
     },
     { definition },

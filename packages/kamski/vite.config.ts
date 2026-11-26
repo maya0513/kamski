@@ -75,6 +75,27 @@ export default defineConfig({
         },
       },
       {
+        files: ["src/dev.ts"],
+        rules: {
+          // Dev サーバのログはそのユーザーインターフェースそのもの（cli と同じ）。
+          "no-console": "off",
+          // 生成されたサーババンドルは動的な境界で、その形は契約で
+          // 固定されている（build の loadAppConfig と同じ事情）。
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
+        files: ["src/dev-http.ts"],
+        rules: {
+          // Api の notes と skipped の報告はサーバのコンソールへ出す。
+          "no-console": "off",
+          // Node の http サーバが必ず設定する値（url）の表明が境界に要る。
+          "typescript/no-unsafe-type-assertion": "off",
+          // 「!」はプロジェクト全体で禁止されているため、as の形を使う。
+          "typescript/non-nullable-type-assertion-style": "off",
+        },
+      },
+      {
         files: ["src/serializer.ts"],
         rules: {
           // Decode() は値 undefined を明示的に返さなければならない。
@@ -157,6 +178,7 @@ export default defineConfig({
       "src/client.ts",
       "src/vite.ts",
       "src/build.ts",
+      "src/dev.ts",
       "src/cli.ts",
       "src/cli-entry.ts",
     ],

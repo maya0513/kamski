@@ -18,10 +18,21 @@ const CounterIsland = defineIsland(Counter, { trigger: "load" }),
   IdleIsland = defineIsland(Counter, { trigger: "idle" }),
   MediaIsland = defineIsland(Counter, { trigger: { media: "(min-width: 600px)" } });
 
+function Echo(props: { label: string; children?: unknown }) {
+  return (
+    <div>
+      {props.label}:{props.children === undefined ? "no-children" : "has-children"}
+    </div>
+  );
+}
+
+const EchoIsland = defineIsland(Echo, { trigger: "load" });
+
 const islandInfo = new Map<object, { name: string; src: string }>([
   [CounterIsland.definition, { name: "Counter", src: "/assets/islands/Counter.js" }],
   [IdleIsland.definition, { name: "Idle", src: "/assets/islands/Idle.js" }],
   [MediaIsland.definition, { name: "Media", src: "/assets/islands/Media.js" }],
+  [EchoIsland.definition, { name: "Echo", src: "/assets/islands/Echo.js" }],
 ]);
 
 describe("triggers", () => {
@@ -98,10 +109,43 @@ describe("renderPage", () => {
     const page = renderPage(h(CounterIsland, props), { islandInfo });
     expect(page.islands).toHaveLength(1);
   });
-  it("rejects children passed to an island", () => {
-    expect(() =>
-      renderPage(h(CounterIsland, { initial: 1 }, h("span", null, "slot")), { islandInfo }),
-    ).toThrow("children/slots are not supported");
+  it("renders island children as static content in a kamski-children element", () => {
+    const page = renderPage(
+      <main>
+        <CounterIsland initial={3}>
+          <span>slot text</span>
+        </CounterIsland>
+      </main>,
+      { islandInfo },
+    );
+    expect(page.bodyHtml).toContain("<kamski-children><span>slot text</span></kamski-children>");
+    expect(page.bodyHtml).toContain("count 3");
+    expect(page.islands[0]?.props).not.toContain("slot");
+  });
+  it("does not render a kamski-children element when the island has no children", () => {
+    const page = renderPage(<CounterIsland initial={1} />, { islandInfo });
+    expect(page.bodyHtml).not.toContain("kamski-children");
+  });
+  it("does not pass children to the island component", () => {
+    const page = renderPage(
+      <EchoIsland label="x">
+        <span>child</span>
+      </EchoIsland>,
+      { islandInfo },
+    );
+    expect(page.bodyHtml).toContain("x:no-children");
+    expect(page.bodyHtml).toContain("<kamski-children><span>child</span></kamski-children>");
+  });
+  it("renders text children and islands nested inside children", () => {
+    const page = renderPage(
+      <CounterIsland initial={1}>
+        text <IdleIsland initial={2} />
+      </CounterIsland>,
+      { islandInfo },
+    );
+    expect(page.islands.map((i) => i.name)).toEqual(["Counter", "Idle"]);
+    expect(page.bodyHtml).toContain("<kamski-children>text <kamski-island");
+    expect(page.bodyHtml).toContain('data-kamski-island="Idle"');
   });
 });
 
@@ -197,6 +241,46 @@ describe("renderDocument", () => {
       ].join("\n"),
     );
     expect(payload).toContain(String.raw`<\/p>`);
+  });
+  it("emits the exact document with meta tags", () => {
+    const html = renderDocument({
+      meta: { description: "desc", image: "/og.png" },
+      page: renderPage(<p>x</p>),
+      title: "T",
+    });
+    expect(html).toBe(
+      [
+        "<!doctype html>",
+        '<html lang="en">',
+        "<head>",
+        '<meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        "<title>T</title>",
+        '<meta property="og:title" content="T">',
+        '<meta name="description" content="desc">',
+        '<meta property="og:description" content="desc">',
+        '<meta property="og:image" content="/og.png">',
+        "</head>",
+        "<body>",
+        "<p>x</p>",
+        "</body>",
+        "</html>",
+        "",
+      ].join("\n"),
+    );
+  });
+  it("emits only og:title for an empty meta and escapes meta values", () => {
+    const html = renderDocument({ meta: {}, page: renderPage(<p>x</p>), title: "T" });
+    expect(html).toContain('<meta property="og:title" content="T">');
+    expect(html).not.toContain("og:description");
+    expect(html).not.toContain("og:image");
+    const escaped = renderDocument({
+      meta: { description: 'a "quoted" desc' },
+      page: renderPage(<p>x</p>),
+      title: "T",
+    });
+    expect(escaped).toContain('<meta name="description" content="a &quot;quoted&quot; desc">');
+    expect(escaped).not.toContain("og:image");
   });
   it("requires loaderSrc when islands exist", () => {
     expect(() =>

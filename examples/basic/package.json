@@ -7,7 +7,8 @@
   "name": "@kamski-example/basic",
   "private": true,
   "scripts": {
-    "build": "kamski build"
+    "build": "kamski build",
+    "dev": "kamski dev"
   },
   "type": "module",
   "version": "0.1.0"

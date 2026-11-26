@@ -3,6 +3,7 @@ import {
   buildRouteManifest,
   classifyRouteFile,
   executeApiRoute,
+  executeApiRouteAt,
   expandStaticPaths,
   layoutPatternsFor,
 } from "../src/manifest.ts";
@@ -291,5 +292,70 @@ describe("executeApiRoute", () => {
     );
     expect(result.endpoints).toHaveLength(1);
     expect(new TextDecoder().decode(result.endpoints[0]?.body)).toBe('{"async":true}');
+  });
+});
+
+describe("executeApiRouteAt", () => {
+  it("executes GET once for the concrete path, with params and the request URL", async () => {
+    let seenUrl = "";
+    const result = await executeApiRouteAt(
+      {
+        GET: ({ params, request }) => {
+          seenUrl = request.url;
+          return Response.json({ id: params.id });
+        },
+      },
+      "/api/posts/[id]",
+      { params: { id: "7" }, path: "/api/posts/7" },
+    );
+    expect(seenUrl).toBe("http://localhost/api/posts/7");
+    expect(result.skipped).toBe(false);
+    expect(result.notes).toEqual([]);
+    expect(result.endpoints).toHaveLength(1);
+    expect(result.endpoints[0]?.path).toBe("/api/posts/7");
+    expect(result.endpoints[0]?.contentType).toBe("application/json");
+    expect(new TextDecoder().decode(result.endpoints[0]?.body)).toBe('{"id":"7"}');
+  });
+  it("combines the method notes with the per-path notes", async () => {
+    const result = await executeApiRouteAt(
+      {
+        GET: () => new Response("made", { headers: { "x-made": "1" }, status: 201 }),
+        POST: () => new Response("x"),
+      },
+      "/api/created",
+      { params: {}, path: "/api/created" },
+    );
+    expect(result.notes).toEqual([
+      "api /api/created: POST is not executed in a static build",
+      "api /api/created: status 201 cannot be represented in static output and was ignored",
+      "api /api/created: header x-made cannot be represented in static output and was ignored",
+    ]);
+    expect(new TextDecoder().decode(result.endpoints[0]?.body)).toBe("made");
+  });
+  it("reports a missing GET and skips prerender = false, like the static execution", async () => {
+    const noGet = await executeApiRouteAt({ POST: () => new Response("x") }, "/api/submit", {
+      params: {},
+      path: "/api/submit",
+    });
+    expect(noGet).toEqual({
+      endpoints: [],
+      notes: ["api /api/submit: no GET export; nothing was built (exported methods: POST)"],
+      pattern: "/api/submit",
+      skipped: false,
+    });
+    const off = await executeApiRouteAt(
+      { GET: () => new Response("x"), prerender: false },
+      "/api/off",
+      { params: {}, path: "/api/off" },
+    );
+    expect(off).toEqual({ endpoints: [], notes: [], pattern: "/api/off", skipped: true });
+  });
+  it("rejects a GET that does not return a Response", async () => {
+    await expect(
+      executeApiRouteAt({ GET: () => "text" as unknown as Response }, "/api/bad", {
+        params: {},
+        path: "/api/bad",
+      }),
+    ).rejects.toThrow("api route /api/bad (/api/bad): GET must return a Response");
   });
 });

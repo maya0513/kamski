@@ -14,6 +14,7 @@ import {
   type IslandInstance,
   createIslandCollector,
 } from "./island.ts";
+import type { PageMeta } from "./manifest.ts";
 
 export interface RenderedPage {
   bodyHtml: string;
@@ -38,6 +39,8 @@ export interface DocumentOptions {
   lang?: string;
   page: RenderedPage;
   loaderSrc?: string;
+  /** ページの meta export。タグへの固定対応は PageMeta の定義を参照。 */
+  meta?: PageMeta;
 }
 
 export function renderDocument(options: DocumentOptions): string {
@@ -50,6 +53,7 @@ export function renderDocument(options: DocumentOptions): string {
       '<meta charset="utf-8">',
       '<meta name="viewport" content="width=device-width, initial-scale=1">',
       `<title>${escapeText(options.title)}</title>`,
+      ...metaLines(options),
       "</head>",
       "<body>",
       page.bodyHtml,
@@ -66,6 +70,23 @@ export function renderDocument(options: DocumentOptions): string {
   }
   lines.push("</body>", "</html>", "");
   return lines.join("\n");
+}
+
+function metaLines(options: DocumentOptions): string[] {
+  if (options.meta === undefined) {
+    return [];
+  }
+  const lines: string[] = [`<meta property="og:title" content="${escapeAttr(options.title)}">`];
+  if (options.meta.description !== undefined) {
+    lines.push(
+      `<meta name="description" content="${escapeAttr(options.meta.description)}">`,
+      `<meta property="og:description" content="${escapeAttr(options.meta.description)}">`,
+    );
+  }
+  if (options.meta.image !== undefined) {
+    lines.push(`<meta property="og:image" content="${escapeAttr(options.meta.image)}">`);
+  }
+  return lines;
 }
 
 export function escapeText(text: string): string {
