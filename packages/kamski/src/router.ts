@@ -1,0 +1,164 @@
+/**
+ * ファイルベースルーティングの核。
+ *
+ * 習った相手：Fresh と Sol（ファイルベースルーティング、型付き
+ * パラメータ）と Astro（静的ルートが動的ルートに勝つ）。パターンは
+ * ファイル名の綴りを使う：[name] がパラメータ、[...name] が rest
+ * セグメント。
+ */
+export type RouteSegment =
+  | { kind: "static"; value: string }
+  | { kind: "param"; name: string }
+  | { kind: "rest"; name: string };
+
+export interface RouteMatch<T> {
+  value: T;
+  pattern: string;
+  params: Record<string, string>;
+}
+
+const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
+
+export function parsePattern(pattern: string): RouteSegment[] {
+  if (!pattern.startsWith("/")) {
+    throw new Error(`route pattern must start with /: ${pattern}`);
+  }
+  const rawSegments = pattern.split("/").filter((s) => s.length > 0),
+    segments: RouteSegment[] = [],
+    seen = new Set<string>();
+  for (const [index, raw] of rawSegments.entries()) {
+    if (raw.startsWith("[...") && raw.endsWith("]")) {
+      const name = raw.slice(4, -1);
+      assertParamName(name, pattern);
+      if (index !== rawSegments.length - 1) {
+        throw new Error(`rest segment must be last: ${pattern}`);
+      }
+      assertFresh(seen, name, pattern);
+      segments.push({ kind: "rest", name });
+    } else if (raw.startsWith("[") && raw.endsWith("]")) {
+      const name = raw.slice(1, -1);
+      assertParamName(name, pattern);
+      assertFresh(seen, name, pattern);
+      segments.push({ kind: "param", name });
+    } else if (raw.includes("[") || raw.includes("]")) {
+      throw new Error(`malformed segment ${raw} in pattern: ${pattern}`);
+    } else {
+      segments.push({ kind: "static", value: raw });
+    }
+  }
+  return segments;
+}
+
+function assertParamName(name: string, pattern: string): void {
+  if (!PARAM_NAME.test(name)) {
+    throw new Error(`invalid param name ${name} in pattern: ${pattern}`);
+  }
+}
+
+function assertFresh(seen: Set<string>, name: string, pattern: string): void {
+  if (seen.has(name)) {
+    throw new Error(`duplicate param name ${name} in pattern: ${pattern}`);
+  }
+  seen.add(name);
+}
+
+function splitPathname(pathname: string): string[] {
+  return pathname.split("/").filter((part) => part.length > 0);
+}
+
+function decode(part: string): string {
+  return decodeURIComponent(part);
+}
+
+function matchSegments(segments: RouteSegment[], parts: string[]): Record<string, string> | null {
+  const params: Record<string, string> = {};
+  let i = 0;
+  for (const segment of segments) {
+    if (segment.kind === "rest") {
+      params[segment.name] = parts
+        .slice(i)
+        .map((part) => decode(part))
+        .join("/");
+      return params;
+    }
+    const part = parts[i];
+    if (part === undefined) {
+      return null;
+    }
+    if (segment.kind === "static") {
+      if (part !== segment.value) {
+        return null;
+      }
+    } else {
+      params[segment.name] = decode(part);
+    }
+    i += 1;
+  }
+  return i === parts.length ? params : null;
+}
+
+export function matchPattern(pattern: string, pathname: string): Record<string, string> | null {
+  return matchSegments(parsePattern(pattern), splitPathname(pathname));
+}
+
+export function createRouter<T>(routes: { pattern: string; value: T }[]): Router<T> {
+  // パターンのパースはここで一度だけ行い、マッチのたびには行わない。
+  // Bench/router.bench.ts の計測で、リクエストごとの再パースが
+  // マッチ時間の大半を占めていた（変更前は45ルートで 24-30 µs）。
+  const prepared = routes
+    .map((route) => ({ ...route, segments: parsePattern(route.pattern) }))
+    .toSorted((x, y) => comparePatterns(x.pattern, y.pattern));
+  return {
+    match(pathname: string): RouteMatch<T> | null {
+      const parts = splitPathname(pathname);
+      for (const route of prepared) {
+        const params = matchSegments(route.segments, parts);
+        if (params !== null) {
+          return { params, pattern: route.pattern, value: route.value };
+        }
+      }
+      return null;
+    },
+  };
+}
+
+/** 具体度ランク：静的 > パラメータ > rest。セグメントごとに比較する。 */
+function segmentRank(segment: RouteSegment | undefined): number {
+  if (segment === undefined) {
+    return 1.5;
+  }
+  if (segment.kind === "static") {
+    return 3;
+  }
+  if (segment.kind === "param") {
+    return 2;
+  }
+  return 1;
+}
+
+export function comparePatterns(a: string, b: string): number {
+  const sa = parsePattern(a);
+  const sb = parsePattern(b);
+  const len = Math.max(sa.length, sb.length);
+  for (let i = 0; i < len; i += 1) {
+    const diff = segmentRank(sb[i]) - segmentRank(sa[i]);
+    if (diff !== 0) {
+      return diff;
+    }
+  }
+  if (a < b) {
+    return -1;
+  }
+  if (a > b) {
+    return 1;
+  }
+  return 0;
+}
+
+export function sortPatterns(patterns: string[]): string[] {
+  return patterns.toSorted(comparePatterns);
+}
+
+export interface Router<T> {
+  match(pathname: string): RouteMatch<T> | null;
+}

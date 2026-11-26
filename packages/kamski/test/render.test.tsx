@@ -1,0 +1,156 @@
+import { h } from "preact";
+import { renderToString } from "preact-render-to-string";
+import { describe, expect, it } from "vite-plus/test";
+import {
+  createIslandCollector,
+  defineIsland,
+  islandNameFromFile,
+  parseTrigger,
+  triggerToString,
+} from "../src/island.ts";
+import { escapeAttr, escapeText, renderDocument, renderPage } from "../src/render.ts";
+
+function Counter(props: { initial: number }) {
+  return <button type="button">count {props.initial}</button>;
+}
+
+const CounterIsland = defineIsland(Counter, { trigger: "load" }),
+  IdleIsland = defineIsland(Counter, { trigger: "idle" }),
+  MediaIsland = defineIsland(Counter, { trigger: { media: "(min-width: 600px)" } });
+
+const islandInfo = new Map<object, { name: string; src: string }>([
+  [CounterIsland.definition, { name: "Counter", src: "/assets/islands/Counter.js" }],
+  [IdleIsland.definition, { name: "Idle", src: "/assets/islands/Idle.js" }],
+  [MediaIsland.definition, { name: "Media", src: "/assets/islands/Media.js" }],
+]);
+
+describe("triggers", () => {
+  it("converts both ways", () => {
+    expect(triggerToString("load")).toBe("load");
+    expect(triggerToString({ media: "(hover)" })).toBe("media:(hover)");
+    expect(parseTrigger("visible")).toBe("visible");
+    expect(parseTrigger("media:(hover)")).toEqual({ media: "(hover)" });
+    expect(() => parseTrigger("whenever")).toThrow("unknown hydrate trigger");
+  });
+});
+
+describe("defineIsland", () => {
+  it("exposes its definition (identity comes from the file, not a name)", () => {
+    expect(CounterIsland.definition.component).toBe(Counter);
+    expect(CounterIsland.definition.trigger).toBe("load");
+  });
+});
+
+describe("islandNameFromFile", () => {
+  it("derives the name from the file name", () => {
+    expect(islandNameFromFile("Counter.tsx")).toBe("Counter");
+    expect(islandNameFromFile("ui/Badge.ts")).toBe("Badge");
+  });
+  it("rejects names that are not valid identifiers-ish", () => {
+    expect(() => islandNameFromFile("1bad.tsx")).toThrow("invalid island file name");
+    expect(() => islandNameFromFile("bad name.tsx")).toThrow("invalid island file name");
+  });
+});
+
+describe("renderPage", () => {
+  it("renders static pages without islands", () => {
+    const page = renderPage(<main>hello</main>);
+    expect(page.bodyHtml).toBe("<main>hello</main>");
+    expect(page.islands).toEqual([]);
+  });
+  it("wraps islands, renders their SSR html and collects serialized props", () => {
+    const page = renderPage(
+      <main>
+        <CounterIsland initial={5} />
+        <IdleIsland initial={1} />
+        <MediaIsland initial={2} />
+      </main>,
+      { islandInfo },
+    );
+    expect(page.bodyHtml).toContain("<kamski-island");
+    expect(page.bodyHtml).toContain('data-kamski-island="Counter"');
+    expect(page.bodyHtml).toContain('data-kamski-src="/assets/islands/Counter.js"');
+    expect(page.islands[0]?.src).toBe("/assets/islands/Counter.js");
+    expect(page.bodyHtml).toContain("count 5");
+    expect(page.islands.map((i) => i.name)).toEqual(["Counter", "Idle", "Media"]);
+    expect(page.islands.map((i) => i.trigger)).toEqual([
+      "load",
+      "idle",
+      "media:(min-width: 600px)",
+    ]);
+    expect(page.islands[0]?.id).toBe(0);
+  });
+  it("rejects islands that are not in the build's island map", () => {
+    expect(() => renderPage(<CounterIsland initial={1} />)).toThrow("not registered");
+  });
+  it("renders an island directly when there is no collector (client path)", () => {
+    const html = renderToString(<CounterIsland initial={9} />);
+    expect(html).toBe('<button type="button">count 9</button>');
+  });
+  it("rejects children passed to an island", () => {
+    expect(() =>
+      renderPage(h(CounterIsland, { initial: 1 }, h("span", null, "slot")), { islandInfo }),
+    ).toThrow("children/slots are not supported");
+  });
+});
+
+describe("collector", () => {
+  it("assigns sequential ids and resolves names", () => {
+    const defs = new Map<object, { name: string; src: string }>([
+      [CounterIsland.definition, { name: "Counter", src: "/assets/islands/Counter.js" }],
+      [IdleIsland.definition, { name: "Idle", src: "/assets/islands/Idle.js" }],
+    ]);
+    const collector = createIslandCollector((definition) => defs.get(definition));
+    expect(collector.register(CounterIsland.definition, {})).toEqual({
+      id: 0,
+      name: "Counter",
+      src: "/assets/islands/Counter.js",
+    });
+    expect(collector.register(IdleIsland.definition, { x: 1 })).toEqual({
+      id: 1,
+      name: "Idle",
+      src: "/assets/islands/Idle.js",
+    });
+    expect(collector.instances.map((i) => i.name)).toEqual(["Counter", "Idle"]);
+    expect(() => collector.register(MediaIsland.definition, {})).toThrow("not registered");
+  });
+});
+
+describe("renderDocument", () => {
+  it("emits a full document without scripts when there are no islands", () => {
+    const html = renderDocument({ page: renderPage(<p>x</p>), title: "T" });
+    expect(html).toContain("<title>T</title>");
+    expect(html).not.toContain("<script");
+    expect(html.startsWith("<!doctype html>")).toBe(true);
+  });
+  it("emits payload and loader when there are islands", () => {
+    const html = renderDocument({
+      lang: "ja",
+      loaderSrc: "/assets/client.js",
+      page: renderPage(<CounterIsland initial={1} />, { islandInfo }),
+      title: "T",
+    });
+    expect(html).toContain('<html lang="ja">');
+    expect(html).toContain("data-kamski-payload");
+    expect(html).toContain('<script type="module" src="/assets/client.js"></script>');
+  });
+  it("requires loaderSrc when islands exist", () => {
+    expect(() =>
+      renderDocument({
+        page: renderPage(<CounterIsland initial={1} />, { islandInfo }),
+        title: "T",
+      }),
+    ).toThrow("loaderSrc is required");
+  });
+  it("escapes title and attributes", () => {
+    const html = renderDocument({
+      lang: 'en"x',
+      page: renderPage(<p>x</p>),
+      title: "<b>&",
+    });
+    expect(html).toContain("<title>&lt;b&gt;&amp;</title>");
+    expect(html).toContain('<html lang="en&quot;x">');
+    expect(escapeText("a<b>c&d")).toBe("a&lt;b&gt;c&amp;d");
+    expect(escapeAttr('a"b')).toBe("a&quot;b");
+  });
+});
