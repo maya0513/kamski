@@ -6,7 +6,7 @@
  * getStaticPaths）。
  */
 import { comparePatterns } from "./router.ts";
-import type { ComponentType } from "preact";
+import type { ComponentChildren, ComponentType } from "preact";
 
 export type RouteFileKind =
   | "page"
@@ -125,6 +125,16 @@ export function buildRouteManifest(files: string[]): RouteManifest {
   };
 }
 
+/**
+ * _layout コンポーネントの props。包む内容は children で受け
+ * （_app と同じ合成規約）、ページと同じく params を受け取る。
+ * layout 独自のデータ取得フックは持たない。
+ */
+export interface LayoutProps {
+  children?: ComponentChildren;
+  params: Record<string, string>;
+}
+
 /** GetStaticPaths が返す1件分（Astro 本家の形）。 */
 export interface StaticPath {
   params: Record<string, string | string[]>;
@@ -195,4 +205,143 @@ export function expandStaticPaths(pattern: string, entries: StaticPath[]): Expan
     }
     return { path: `/${out.join("/")}`, params: concreteParams, props };
   });
+}
+
+/**
+ * ページパターンに適用される _layout のパターンを、外側から内側の
+ * 順で返す。layout のパターンは、それが置かれたディレクトリの
+ * パターンであり、セグメント境界で前方一致するものが適用される。
+ * 404（パターン "/404"）にはルートの layout だけが適用される。
+ */
+function patternDepth(pattern: string): number {
+  return pattern.split("/").filter((segment) => segment !== "").length;
+}
+
+export function layoutPatternsFor(layoutPatterns: string[], pattern: string): string[] {
+  return layoutPatterns
+    .filter(
+      (layoutPattern) =>
+        layoutPattern === "/" ||
+        pattern === layoutPattern ||
+        pattern.startsWith(`${layoutPattern}/`),
+    )
+    .toSorted((a, b) => patternDepth(a) - patternDepth(b));
+}
+
+/** API ルートの GET が受け取る文脈。 */
+export interface ApiContext {
+  params: Record<string, string>;
+  request: Request;
+}
+
+/**
+ * API ルートモジュールの契約。静的ビルドで実行されるのは GET だけで、
+ * Web 標準の Response を返す。他のメソッドの export は将来のサーバ
+ * 層のためのもので、静的ビルドでは実行されず報告される。
+ * getStaticPaths はページと同じ契約で、動的パターンを展開する。
+ */
+export interface ApiModule {
+  GET?(context: ApiContext): Promise<Response> | Response;
+  getStaticPaths?(): StaticPath[] | Promise<StaticPath[]>;
+  prerender?: boolean;
+  /** 他の HTTP メソッドの export もありうる。静的ビルドでは実行されない。 */
+  [key: string]: unknown;
+}
+
+/** 静的実行された api エンドポイント1件分の出力。 */
+export interface ApiEndpoint {
+  path: string;
+  contentType: string | null;
+  body: Uint8Array;
+}
+
+/** API ルート1件分の静的実行結果。 */
+export interface ApiExecution {
+  pattern: string;
+  /** 丸ごとスキップされたかどうか（prerender = false）。 */
+  skipped: boolean;
+  endpoints: ApiEndpoint[];
+  /** 静的出力に反映できなかったもの、実行しなかったものの報告。 */
+  notes: string[];
+}
+
+const API_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+
+function hasGetExport(mod: ApiModule): mod is ApiModule & Required<Pick<ApiModule, "GET">> {
+  return mod.GET !== undefined;
+}
+
+/**
+ * API ルートを静的に実行する。GET をビルド時に呼び、Response の
+ * body と Content-Type だけを出力に反映する。status と他の
+ * headers は静的ファイルでは表せないため、無視したことを notes で
+ * 報告する。Request は具体パスから作り、意味を持つのは URL だけ
+ * である。
+ */
+export async function executeApiRoute(mod: ApiModule, pattern: string): Promise<ApiExecution> {
+  if (mod.prerender === false) {
+    return { endpoints: [], notes: [], pattern, skipped: true };
+  }
+  const exportedMethods = API_METHODS.filter(
+    (name) => typeof Reflect.get(mod, name) === "function",
+  );
+  if (!hasGetExport(mod)) {
+    return {
+      endpoints: [],
+      notes: [
+        `api ${pattern}: no GET export; nothing was built (exported methods: ${exportedMethods.join(", ") || "none"})`,
+      ],
+      pattern,
+      skipped: false,
+    };
+  }
+  const notes = exportedMethods
+    .filter((name) => name !== "GET")
+    .map((name) => `api ${pattern}: ${name} is not executed in a static build`);
+  let expanded: ExpandedPath[] = [{ params: {}, path: pattern, props: {} }];
+  if (pattern.includes("[")) {
+    if (mod.getStaticPaths === undefined) {
+      throw new Error(`dynamic route ${pattern} must export getStaticPaths`);
+    }
+    expanded = expandStaticPaths(pattern, await mod.getStaticPaths());
+  }
+  const perPath = await Promise.all(
+    expanded.map(async ({ params, path }) => {
+      const pathNotes: string[] = [],
+        response = await mod.GET({
+          params,
+          request: new Request(new URL(path, "http://localhost")),
+        });
+      if (!(response instanceof Response)) {
+        throw new TypeError(`api route ${pattern} (${path}): GET must return a Response`);
+      }
+      if (response.status !== 200) {
+        pathNotes.push(
+          `api ${path}: status ${response.status} cannot be represented in static output and was ignored`,
+        );
+      }
+      for (const name of response.headers.keys()) {
+        if (name !== "content-type") {
+          pathNotes.push(
+            `api ${path}: header ${name} cannot be represented in static output and was ignored`,
+          );
+        }
+      }
+      const endpoint: ApiEndpoint = {
+        body: new Uint8Array(await response.arrayBuffer()),
+        contentType: response.headers.get("content-type"),
+        path,
+      };
+      return { endpoint, notes: pathNotes };
+    }),
+  );
+  for (const { notes: pathNotes } of perPath) {
+    notes.push(...pathNotes);
+  }
+  return {
+    endpoints: perPath.map(({ endpoint }) => endpoint),
+    notes,
+    pattern,
+    skipped: false,
+  };
 }

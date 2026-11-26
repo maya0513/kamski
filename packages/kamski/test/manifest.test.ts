@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { buildRouteManifest, classifyRouteFile, expandStaticPaths } from "../src/manifest.ts";
+import {
+  buildRouteManifest,
+  classifyRouteFile,
+  executeApiRoute,
+  expandStaticPaths,
+  layoutPatternsFor,
+} from "../src/manifest.ts";
 
 describe("classifyRouteFile", () => {
   it("classifies pages and index files", () => {
@@ -135,5 +141,155 @@ describe("expandStaticPaths", () => {
         { params: { slug: "a" }, props: { params: "collision" } },
       ]),
     ).toThrow("reserved key");
+  });
+});
+
+describe("layoutPatternsFor", () => {
+  it("returns prefix layouts on segment boundaries, outermost first", () => {
+    expect(layoutPatternsFor(["/blog", "/"], "/blog/post")).toEqual(["/", "/blog"]);
+    expect(layoutPatternsFor(["/", "/blog"], "/blog")).toEqual(["/", "/blog"]);
+    expect(layoutPatternsFor(["/a", "/a/b", "/"], "/a/b/c")).toEqual(["/", "/a", "/a/b"]);
+    expect(layoutPatternsFor(["/", "/blog"], "/about")).toEqual(["/"]);
+    expect(layoutPatternsFor(["/", "/blog"], "/blogroll")).toEqual(["/"]);
+    expect(layoutPatternsFor(["/"], "/404")).toEqual(["/"]);
+    expect(layoutPatternsFor(["/blog"], "/about")).toEqual([]);
+    expect(layoutPatternsFor([], "/")).toEqual([]);
+  });
+});
+
+describe("executeApiRoute", () => {
+  it("executes GET and reflects the body and content type", async () => {
+    const result = await executeApiRoute({ GET: () => Response.json({ ok: true }) }, "/api/hello");
+    expect(result.pattern).toBe("/api/hello");
+    expect(result.skipped).toBe(false);
+    expect(result.notes).toEqual([]);
+    expect(result.endpoints).toHaveLength(1);
+    expect(result.endpoints[0]?.path).toBe("/api/hello");
+    expect(result.endpoints[0]?.contentType).toBe("application/json");
+    expect(new TextDecoder().decode(result.endpoints[0]?.body)).toBe('{"ok":true}');
+  });
+
+  it("passes params and a request whose URL is the concrete path", async () => {
+    const seen: { params?: Record<string, string>; url?: string } = {};
+    const result = await executeApiRoute(
+      {
+        GET: (context) => {
+          seen.params = context.params;
+          seen.url = context.request.url;
+          return new Response("x");
+        },
+        getStaticPaths: () => [{ params: { id: "7" } }],
+      },
+      "/api/posts/[id]",
+    );
+    expect(seen.params).toEqual({ id: "7" });
+    expect(seen.url).toBe("http://localhost/api/posts/7");
+    expect(result.endpoints[0]?.path).toBe("/api/posts/7");
+    expect(result.endpoints[0]?.contentType).toBe("text/plain;charset=UTF-8");
+  });
+
+  it("reports a missing GET with the exported methods", async () => {
+    const postOnly = await executeApiRoute({ POST: () => new Response("x") }, "/api/submit");
+    expect(postOnly.endpoints).toEqual([]);
+    expect(postOnly.notes).toEqual([
+      "api /api/submit: no GET export; nothing was built (exported methods: POST)",
+    ]);
+    const empty = await executeApiRoute({}, "/api/legacy");
+    expect(empty.notes).toEqual([
+      "api /api/legacy: no GET export; nothing was built (exported methods: none)",
+    ]);
+  });
+
+  it("reports non-GET methods as not executed in a static build", async () => {
+    const result = await executeApiRoute(
+      { GET: () => new Response("ok"), POST: () => new Response("x") },
+      "/api/both",
+    );
+    expect(result.notes).toEqual(["api /api/both: POST is not executed in a static build"]);
+    expect(result.endpoints).toHaveLength(1);
+  });
+
+  it("reports status and non-content-type headers as ignored", async () => {
+    const result = await executeApiRoute(
+      {
+        GET: () =>
+          new Response("made", {
+            headers: { "content-type": "text/plain", "x-made": "yes" },
+            status: 201,
+          }),
+      },
+      "/api/created",
+    );
+    expect(result.notes).toEqual([
+      "api /api/created: status 201 cannot be represented in static output and was ignored",
+      "api /api/created: header x-made cannot be represented in static output and was ignored",
+    ]);
+    expect(result.endpoints[0]?.contentType).toBe("text/plain");
+    expect(new TextDecoder().decode(result.endpoints[0]?.body)).toBe("made");
+  });
+
+  it("skips prerender = false without executing GET", async () => {
+    const result = await executeApiRoute(
+      { GET: () => new Response("x"), prerender: false },
+      "/api/off",
+    );
+    expect(result).toEqual({ endpoints: [], notes: [], pattern: "/api/off", skipped: true });
+  });
+
+  it("requires getStaticPaths for dynamic patterns", async () => {
+    await expect(executeApiRoute({ GET: () => new Response("x") }, "/api/[id]")).rejects.toThrow(
+      "dynamic route /api/[id] must export getStaticPaths",
+    );
+  });
+
+  it("rejects a GET that does not return a Response", async () => {
+    await expect(
+      executeApiRoute({ GET: () => "text" as unknown as Response }, "/api/bad"),
+    ).rejects.toThrow("api route /api/bad (/api/bad): GET must return a Response");
+    await expect(
+      executeApiRoute({ GET: () => "text" as unknown as Response }, "/api/bad"),
+    ).rejects.toThrow(TypeError);
+  });
+
+  it("reports every non-GET method as not executed in a static build", async () => {
+    const methods = ["PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const;
+    const results = await Promise.all(
+      methods.map(async (method) => ({
+        method,
+        result: await executeApiRoute(
+          { [method]: () => new Response("x"), GET: () => new Response("ok") },
+          "/api/multi",
+        ),
+      })),
+    );
+    for (const { method, result } of results) {
+      expect(result.notes).toEqual([`api /api/multi: ${method} is not executed in a static build`]);
+    }
+  });
+
+  it("lists several exported methods when GET is missing", async () => {
+    const result = await executeApiRoute(
+      { POST: () => new Response("x"), PUT: () => new Response("x") },
+      "/api/multi",
+    );
+    expect(result.skipped).toBe(false);
+    expect(result.endpoints).toEqual([]);
+    expect(result.notes).toEqual([
+      "api /api/multi: no GET export; nothing was built (exported methods: POST, PUT)",
+    ]);
+  });
+
+  it("awaits an async GET before reading the response", async () => {
+    const result = await executeApiRoute(
+      {
+        GET: async () => {
+          await Promise.resolve();
+          return Response.json({ async: true });
+        },
+      },
+      "/api/async",
+    );
+    expect(result.endpoints).toHaveLength(1);
+    expect(new TextDecoder().decode(result.endpoints[0]?.body)).toBe('{"async":true}');
   });
 });

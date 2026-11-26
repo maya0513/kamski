@@ -27,14 +27,17 @@ const mini = join(here, "fixtures", "mini"),
   miniAliasExtra = join(here, "fixtures", "mini-alias-extra"),
   miniAliasMy = join(here, "fixtures", "mini-alias-my");
 const miniApi = join(here, "fixtures", "mini-api");
+const miniLayouts = join(here, "fixtures", "mini-layouts");
 
 describe("entry sources", () => {
   it("generates a server entry with an app shell", () => {
     const src = serverEntrySource({
+      apiRoutes: [],
       appFile: "_app.tsx",
       frameworkIndex: "/fw/index.ts",
       islandFiles: ["Counter.tsx"],
       islandsAbsDir: "/app/islands",
+      layouts: [],
       notfoundFile: "_404.tsx",
       pages: [{ pattern: "/", file: "index.tsx" }],
       root: "/app",
@@ -50,16 +53,37 @@ describe("entry sources", () => {
   });
   it("generates a server entry without an app shell", () => {
     const src = serverEntrySource({
+      apiRoutes: [],
       appFile: null,
       frameworkIndex: "/fw/index.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",
+      layouts: [],
       notfoundFile: null,
       pages: [],
       root: "/app",
       routesDir: "routes",
     });
-    expect(src).toContain("const content = vnode;");
+    expect(src).toContain("const wrapped = content;");
+  });
+  it("generates layout and api wiring in the server entry", () => {
+    const src = serverEntrySource({
+      apiRoutes: [{ pattern: "/api/hello", file: "api/hello.ts" }],
+      appFile: null,
+      frameworkIndex: "/fw/index.ts",
+      islandFiles: [],
+      islandsAbsDir: "/app/islands",
+      layouts: [{ pattern: "/", file: "_layout.tsx" }],
+      notfoundFile: null,
+      pages: [],
+      root: "/app",
+      routesDir: "routes",
+    });
+    expect(src).toContain('"/": Layout0 as unknown as ComponentType<LayoutProps>');
+    expect(src).toContain('const layoutPatterns: string[] = ["/"]');
+    expect(src).toContain('"/api/hello": api0 as unknown as ApiModule');
+    expect(src).toContain("buildApiEndpoints");
+    expect(src).toContain("layoutPatternsFor(layoutPatterns, pattern)");
   });
   it("generates a loader entry and per-island entries", () => {
     const loader = loaderEntrySource("/fw/client.ts");
@@ -151,8 +175,13 @@ async function checkFixture(fixture: string): Promise<string> {
 
 describe("generated entries", () => {
   it("type-check under the project compiler settings", async () => {
-    const results = await Promise.all([checkFixture(mini), checkFixture(miniPlain)]);
-    expect(results).toEqual(["", ""]);
+    const results = await Promise.all([
+      checkFixture(mini),
+      checkFixture(miniPlain),
+      checkFixture(miniLayouts),
+      checkFixture(miniApi),
+    ]);
+    expect(results).toEqual(["", "", "", ""]);
   }, 120_000);
 });
 
@@ -243,14 +272,6 @@ describe("buildApp", () => {
     expect(existsSync(join(app, "dist", "assets", "islands", "Plain.js"))).toBe(true);
   }, 120_000);
 
-  it("classifies api routes but never renders them as pages", async () => {
-    const app = await copyFixture(miniApi);
-    const result = await buildApp(app);
-    expect(result.written).toEqual([join("dist", "index.html")]);
-    const home = await readFile(join(app, "dist", "index.html"), "utf8");
-    expect(home).toContain("api app home");
-  }, 60_000);
-
   it("does not let lookalike package names hijack the kamski alias", async () => {
     await expect(buildApp(await copyFixture(miniAliasExtra))).rejects.toThrow(
       'failed to resolve import "kamski-extra"',
@@ -258,5 +279,84 @@ describe("buildApp", () => {
     await expect(buildApp(await copyFixture(miniAliasMy))).rejects.toThrow(
       'failed to resolve import "my-kamski"',
     );
+  }, 60_000);
+});
+
+describe("buildApp api routes", () => {
+  it("builds api routes as static endpoints, never as pages", async () => {
+    const app = await copyFixture(miniApi);
+    const result = await buildApp(app);
+    expect(result.written).toEqual([
+      join("dist", "api", "created"),
+      join("dist", "api", "hello"),
+      join("dist", "api", "posts", "1"),
+      join("dist", "api", "posts", "2"),
+      join("dist", "api", "raw"),
+      join("dist", "index.html"),
+    ]);
+    expect(result.skipped).toEqual(["/api/off"]);
+    const home = await readFile(join(app, "dist", "index.html"), "utf8");
+    expect(home).toContain("api app home");
+    const hello = await readFile(join(app, "dist", "api", "hello"), "utf8");
+    expect(hello).toBe('{"hello":"world"}');
+    const post2 = await readFile(join(app, "dist", "api", "posts", "2"), "utf8");
+    expect(post2).toBe('{"id":"2"}');
+    expect(result.endpoints).toEqual([
+      { contentType: "text/plain", file: join("dist", "api", "created"), path: "/api/created" },
+      {
+        contentType: "application/json",
+        file: join("dist", "api", "hello"),
+        path: "/api/hello",
+      },
+      {
+        contentType: "application/json",
+        file: join("dist", "api", "posts", "1"),
+        path: "/api/posts/1",
+      },
+      {
+        contentType: "application/json",
+        file: join("dist", "api", "posts", "2"),
+        path: "/api/posts/2",
+      },
+      { contentType: null, file: join("dist", "api", "raw"), path: "/api/raw" },
+    ]);
+    expect(result.notes).toEqual([
+      "api /api/created: status 201 cannot be represented in static output and was ignored",
+      "api /api/created: header x-made cannot be represented in static output and was ignored",
+      "api /api/legacy: no GET export; nothing was built (exported methods: none)",
+      "api /api/submit: no GET export; nothing was built (exported methods: POST)",
+    ]);
+  }, 60_000);
+});
+
+describe("buildApp layouts", () => {
+  it("applies layouts by directory, with params, including the 404 page", async () => {
+    const app = await copyFixture(miniLayouts);
+    const result = await buildApp(app);
+    expect(result.written).toContain(join("dist", "assets", "client.js"));
+    expect(result.written).toContain(join("dist", "assets", "islands", "Chip.js"));
+    const home = await readFile(join(app, "dist", "index.html"), "utf8");
+    expect(home).toContain('data-layout="root"');
+    expect(home).toContain('data-root-param="none"');
+    expect(home).not.toContain('data-layout="blog"');
+    expect(home).toContain("layout home");
+    expect(home).toContain('data-kamski-island="Chip"');
+    const about = await readFile(join(app, "dist", "about", "index.html"), "utf8");
+    expect(about).toContain('data-layout="root"');
+    expect(about).not.toContain('data-layout="blog"');
+    const blogIndex = await readFile(join(app, "dist", "blog", "index.html"), "utf8");
+    expect(blogIndex.indexOf('data-layout="root"')).toBeLessThan(
+      blogIndex.indexOf('data-layout="blog"'),
+    );
+    expect(blogIndex).toContain('data-blog-param="index"');
+    const post = await readFile(join(app, "dist", "blog", "hello", "index.html"), "utf8");
+    expect(post.indexOf('data-layout="root"')).toBeLessThan(post.indexOf('data-layout="blog"'));
+    expect(post).toContain('data-root-param="hello"');
+    expect(post).toContain('data-blog-param="hello"');
+    expect(post).toContain("layout post hello");
+    const notFound = await readFile(join(app, "dist", "404.html"), "utf8");
+    expect(notFound).toContain('data-layout="root"');
+    expect(notFound).not.toContain('data-layout="blog"');
+    expect(notFound).toContain("layout not found");
   }, 60_000);
 });

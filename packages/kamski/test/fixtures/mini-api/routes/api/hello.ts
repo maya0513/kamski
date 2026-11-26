@@ -1,1 +1,3 @@
-export const handler = "hello from api";
+export function GET() {
+  return Response.json({ hello: "world" });
+}

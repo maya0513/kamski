@@ -5,7 +5,8 @@ import { main } from "../src/cli.ts";
 
 const here = import.meta.dirname;
 const miniPlain = join(here, "fixtures", "mini-plain"),
-  mini = join(here, "fixtures", "mini");
+  mini = join(here, "fixtures", "mini"),
+  miniApi = join(here, "fixtures", "mini-api");
 
 async function copyFixture(src: string): Promise<string> {
   // Test/fixtures/<name> と同じ深さに置く：fixture の設定は相対パスで
@@ -47,6 +48,17 @@ describe("cli main", () => {
     expect(await main(["build", await copyFixture(mini)])).toBe(0);
     expect(log).toHaveBeenCalledWith("skipped (prerender = false): /live");
     expect(log).toHaveBeenCalledWith(expect.stringContaining("built"));
+    log.mockRestore();
+  }, 60_000);
+  it("reports api endpoints, notes and skipped api routes", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await main(["build", await copyFixture(miniApi)])).toBe(0);
+    expect(log).toHaveBeenCalledWith("api /api/hello (application/json)");
+    expect(log).toHaveBeenCalledWith("api /api/raw (no content type)");
+    expect(log).toHaveBeenCalledWith(
+      "api /api/submit: no GET export; nothing was built (exported methods: POST)",
+    );
+    expect(log).toHaveBeenCalledWith("skipped (prerender = false): /api/off");
     log.mockRestore();
   }, 60_000);
 });

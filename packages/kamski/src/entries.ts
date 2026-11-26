@@ -1,0 +1,155 @@
+/**
+ * ビルドが生成するエントリ（サーバ／loader／island ごと）のソース。
+ * 生成コードに @ts-nocheck は付けず、型検査は利用者プロジェクト側で
+ * 行う。型の例外は、集約点で unknown を経由する変換だけである。
+ */
+import { join } from "node:path";
+import { islandNameFromFile } from "./island.ts";
+
+export function serverEntrySource(args: {
+  root: string;
+  routesDir: string;
+  appFile: string | null;
+  notfoundFile: string | null;
+  pages: { pattern: string; file: string }[];
+  layouts: { pattern: string; file: string }[];
+  apiRoutes: { pattern: string; file: string }[];
+  islandFiles: string[];
+  islandsAbsDir: string;
+  frameworkIndex: string;
+}): string {
+  const lines: string[] = [
+    "// kamski build が生成するサーバエントリ。型検査は利用者プロジェクト側で行う。",
+    'import { h, type ComponentType, type VNode } from "preact";',
+    "import {",
+    "  executeApiRoute,",
+    "  expandStaticPaths,",
+    "  layoutPatternsFor,",
+    "  renderPage,",
+    "  type ApiExecution,",
+    "  type ApiModule,",
+    "  type ExpandedPath,",
+    "  type IslandInfo,",
+    "  type KamskiConfig,",
+    "  type LayoutProps,",
+    "  type RenderedPage,",
+    "  type RouteModule,",
+    `} from ${JSON.stringify(args.frameworkIndex)};`,
+  ];
+  if (args.appFile !== null) {
+    lines.push(
+      `import AppShell from ${JSON.stringify(join(args.root, args.routesDir, args.appFile))};`,
+    );
+  }
+  for (const [i, layout] of args.layouts.entries()) {
+    lines.push(
+      `import Layout${i} from ${JSON.stringify(join(args.root, args.routesDir, layout.file))};`,
+    );
+  }
+  for (const [i, route] of args.apiRoutes.entries()) {
+    lines.push(
+      `import * as api${i} from ${JSON.stringify(join(args.root, args.routesDir, route.file))};`,
+    );
+  }
+  const modules: { key: string; file: string }[] = args.pages.map((page) => ({
+    key: page.pattern,
+    file: page.file,
+  }));
+  if (args.notfoundFile !== null) {
+    modules.push({ key: "/404", file: args.notfoundFile });
+  }
+  for (const [i, mod] of modules.entries()) {
+    lines.push(
+      `import * as mod${i} from ${JSON.stringify(join(args.root, args.routesDir, mod.file))};`,
+    );
+  }
+  for (const [i, file] of args.islandFiles.entries()) {
+    lines.push(`import isl${i} from ${JSON.stringify(join(args.islandsAbsDir, file))};`);
+  }
+  lines.push(
+    "const islandInfo = new Map<object, IslandInfo>([",
+    ...args.islandFiles.map((file, i) => {
+      const name = islandNameFromFile(file);
+      return `  [isl${i}.definition, { name: ${JSON.stringify(name)}, src: ${JSON.stringify(`/assets/islands/${name}.js`)} }],`;
+    }),
+    "]);",
+    "// ページごとに props の型が異なるため、契約型への変換はこの集約点だけ unknown を経由する。",
+    "const modules: Record<string, RouteModule> = {",
+  );
+  for (const [i, mod] of modules.entries()) {
+    lines.push(`  ${JSON.stringify(mod.key)}: mod${i} as unknown as RouteModule,`);
+  }
+  lines.push(
+    "};",
+    "const layoutComponents: Record<string, ComponentType<LayoutProps>> = {",
+    ...args.layouts.map(
+      (layout, i) =>
+        `  ${JSON.stringify(layout.pattern)}: Layout${i} as unknown as ComponentType<LayoutProps>,`,
+    ),
+    "};",
+    `const layoutPatterns: string[] = ${JSON.stringify(args.layouts.map((l) => l.pattern))};`,
+    "const apiModules: Record<string, ApiModule> = {",
+    ...args.apiRoutes.map(
+      (route, i) => `  ${JSON.stringify(route.pattern)}: api${i} as unknown as ApiModule,`,
+    ),
+    "};",
+    "export async function renderAll(",
+    "  config: KamskiConfig,",
+    "): Promise<",
+    "  ({ path: string; title: string; page: RenderedPage } | { path: string; skipped: true })[]",
+    "> {",
+    "  const results: (",
+    "    | { path: string; title: string; page: RenderedPage }",
+    "    | { path: string; skipped: true }",
+    "  )[] = [];",
+    "  for (const [pattern, mod] of Object.entries(modules)) {",
+    "    if (mod.prerender === false) { results.push({ path: pattern, skipped: true }); continue; }",
+    "    let expanded: ExpandedPath[] = [{ path: pattern, params: {}, props: {} }];",
+    "    if (pattern.includes('[')) {",
+    "      if (mod.getStaticPaths === undefined) throw new Error(`dynamic route ${pattern} must export getStaticPaths`);",
+    "      expanded = expandStaticPaths(pattern, await mod.getStaticPaths());",
+    "    }",
+    "    const layoutChain = layoutPatternsFor(layoutPatterns, pattern).toReversed();",
+    "    for (const { path, params, props } of expanded) {",
+    "      // ページと layout で props の型が異なるため、合成中の型は VNode<any> に緩める。",
+    "      let content: VNode<any> = h(mod.default, { ...props, params });",
+    "      for (const layoutPattern of layoutChain) {",
+    "        content = h(layoutComponents[layoutPattern]!, { params }, content);",
+    "      }",
+    args.appFile === null
+      ? "      const wrapped = content;"
+      : "      const wrapped = h(AppShell, null, content);",
+    "      results.push({ path, title: mod.title ?? config.title, page: renderPage(wrapped, { islandInfo }) });",
+    "    }",
+    "  }",
+    "  return results;",
+    "}",
+    "export async function buildApiEndpoints(): Promise<ApiExecution[]> {",
+    "  const results: ApiExecution[] = [];",
+    "  for (const [pattern, mod] of Object.entries(apiModules)) {",
+    "    results.push(await executeApiRoute(mod, pattern));",
+    "  }",
+    "  return results;",
+    "}",
+    "",
+  );
+  return lines.join("\n");
+}
+
+export function loaderEntrySource(frameworkClient: string): string {
+  return [
+    "// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。",
+    `import { mountIslands } from ${JSON.stringify(frameworkClient)};`,
+    "await mountIslands();",
+    "",
+  ].join("\n");
+}
+
+export function islandEntrySource(islandAbsFile: string): string {
+  return [
+    "// kamski build が生成する island エントリ。型検査は利用者プロジェクト側で行う。",
+    `import def from ${JSON.stringify(islandAbsFile)};`,
+    "export default def.definition.component;",
+    "",
+  ].join("\n");
+}

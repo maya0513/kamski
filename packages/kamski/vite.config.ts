@@ -105,6 +105,27 @@ export default defineConfig({
         },
       },
       {
+        files: ["src/manifest.ts"],
+        rules: {
+          // API ルートの契約は HTTP メソッド名（GET 等）を大文字の
+          // 名前付き export とするため、コンストラクタと誤認する
+          // ルール（new-cap）の例外をメソッド名だけに限る。
+          "new-cap": [
+            "error",
+            {
+              capIsNewExceptions: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+            },
+          ],
+        },
+      },
+      {
+        files: ["src/entries.ts"],
+        rules: {
+          // 生成されるエントリのソースには ${...} のリテラルコードが含まれる。
+          "no-template-curly-in-string": "off",
+        },
+      },
+      {
         files: ["test/**", "bench/**"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",

@@ -19,12 +19,17 @@ import { pathToFileURL } from "node:url";
 import { loadConfigFromFile, build as viteBuild } from "vite-plus";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
-import { buildRouteManifest } from "./manifest.ts";
+import { buildRouteManifest, type ApiExecution } from "./manifest.ts";
+import { islandEntrySource, loaderEntrySource, serverEntrySource } from "./entries.ts";
+
+export { islandEntrySource, loaderEntrySource, serverEntrySource } from "./entries.ts";
 import { type RenderedPage, renderDocument } from "./render.ts";
 
 export interface BuildResult {
   written: string[];
   skipped: string[];
+  endpoints: { path: string; file: string; contentType: string | null }[];
+  notes: string[];
   outDir: string;
 }
 
@@ -40,6 +45,7 @@ interface ServerEntryModule {
   ): Promise<
     ({ path: string; title: string; page: RenderedPage } | { path: string; skipped: true })[]
   >;
+  buildApiEndpoints(): Promise<ApiExecution[]>;
 }
 
 export async function loadAppConfig(root: string): Promise<KamskiConfig> {
@@ -88,113 +94,6 @@ export function frameworkEntries(here: string = import.meta.dirname): {
   return { client, index };
 }
 
-export function serverEntrySource(args: {
-  root: string;
-  routesDir: string;
-  appFile: string | null;
-  notfoundFile: string | null;
-  pages: { pattern: string; file: string }[];
-  islandFiles: string[];
-  islandsAbsDir: string;
-  frameworkIndex: string;
-}): string {
-  const lines: string[] = [
-    "// kamski build が生成するサーバエントリ。型検査は利用者プロジェクト側で行う。",
-    'import { h } from "preact";',
-    "import {",
-    "  expandStaticPaths,",
-    "  renderPage,",
-    "  type ExpandedPath,",
-    "  type IslandInfo,",
-    "  type KamskiConfig,",
-    "  type RenderedPage,",
-    "  type RouteModule,",
-    `} from ${JSON.stringify(args.frameworkIndex)};`,
-  ];
-  if (args.appFile !== null) {
-    lines.push(
-      `import AppShell from ${JSON.stringify(join(args.root, args.routesDir, args.appFile))};`,
-    );
-  }
-  const modules: { key: string; file: string }[] = args.pages.map((page) => ({
-    key: page.pattern,
-    file: page.file,
-  }));
-  if (args.notfoundFile !== null) {
-    modules.push({ key: "/404", file: args.notfoundFile });
-  }
-  for (const [i, mod] of modules.entries()) {
-    lines.push(
-      `import * as mod${i} from ${JSON.stringify(join(args.root, args.routesDir, mod.file))};`,
-    );
-  }
-  for (const [i, file] of args.islandFiles.entries()) {
-    lines.push(`import isl${i} from ${JSON.stringify(join(args.islandsAbsDir, file))};`);
-  }
-  lines.push(
-    "const islandInfo = new Map<object, IslandInfo>([",
-    ...args.islandFiles.map((file, i) => {
-      const name = islandNameFromFile(file);
-      return `  [isl${i}.definition, { name: ${JSON.stringify(name)}, src: ${JSON.stringify(`/assets/islands/${name}.js`)} }],`;
-    }),
-    "]);",
-    "// ページごとに props の型が異なるため、契約型への変換はこの集約点だけ unknown を経由する。",
-    "const modules: Record<string, RouteModule> = {",
-  );
-  for (const [i, mod] of modules.entries()) {
-    lines.push(`  ${JSON.stringify(mod.key)}: mod${i} as unknown as RouteModule,`);
-  }
-  lines.push(
-    "};",
-    "export async function renderAll(",
-    "  config: KamskiConfig,",
-    "): Promise<",
-    "  ({ path: string; title: string; page: RenderedPage } | { path: string; skipped: true })[]",
-    "> {",
-    "  const results: (",
-    "    | { path: string; title: string; page: RenderedPage }",
-    "    | { path: string; skipped: true }",
-    "  )[] = [];",
-    "  for (const [pattern, mod] of Object.entries(modules)) {",
-    "    if (mod.prerender === false) { results.push({ path: pattern, skipped: true }); continue; }",
-    "    let expanded: ExpandedPath[] = [{ path: pattern, params: {}, props: {} }];",
-    "    if (pattern.includes('[')) {",
-    "      if (mod.getStaticPaths === undefined) throw new Error(`dynamic route ${pattern} must export getStaticPaths`);",
-    "      expanded = expandStaticPaths(pattern, await mod.getStaticPaths());",
-    "    }",
-    "    for (const { path, params, props } of expanded) {",
-    "      const vnode = h(mod.default, { ...props, params });",
-    args.appFile === null
-      ? "      const content = vnode;"
-      : "      const content = h(AppShell, null, vnode);",
-    "      results.push({ path, title: mod.title ?? config.title, page: renderPage(content, { islandInfo }) });",
-    "    }",
-    "  }",
-    "  return results;",
-    "}",
-    "",
-  );
-  return lines.join("\n");
-}
-
-export function loaderEntrySource(frameworkClient: string): string {
-  return [
-    "// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。",
-    `import { mountIslands } from ${JSON.stringify(frameworkClient)};`,
-    "await mountIslands();",
-    "",
-  ].join("\n");
-}
-
-export function islandEntrySource(islandAbsFile: string): string {
-  return [
-    "// kamski build が生成する island エントリ。型検査は利用者プロジェクト側で行う。",
-    `import def from ${JSON.stringify(islandAbsFile)};`,
-    "export default def.definition.component;",
-    "",
-  ].join("\n");
-}
-
 export async function buildApp(rootInput: string): Promise<BuildResult> {
   const root = resolve(rootInput),
     config = await loadAppConfig(root),
@@ -225,10 +124,12 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   await writeFile(
     serverEntry,
     serverEntrySource({
+      apiRoutes: manifest.routes.filter((r) => r.kind === "api"),
       appFile: manifest.appFile,
       frameworkIndex: framework.index,
       islandFiles,
       islandsAbsDir: islandsAbs,
+      layouts: manifest.layouts,
       notfoundFile: manifest.notfoundFile,
       pages,
       root,
@@ -296,6 +197,13 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   if (loaderSrc !== undefined) {
     written.push(relative(root, join(outDir, "assets", "client.js")));
   }
+  const { endpoints, notes } = await writeApiEndpoints({
+    outDir,
+    root,
+    serverModule,
+    skipped,
+    written,
+  });
   const publicAbs = join(root, config.publicDir);
   if (existsSync(publicAbs)) {
     const publicFiles = await scanFiles(publicAbs);
@@ -305,7 +213,37 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     }
   }
   const sortedWritten = written.toSorted();
-  return { outDir, skipped, written: sortedWritten };
+  return { endpoints, notes, outDir, skipped, written: sortedWritten };
+}
+
+async function writeApiEndpoints(args: {
+  serverModule: ServerEntryModule;
+  outDir: string;
+  root: string;
+  written: string[];
+  skipped: string[];
+}): Promise<{ endpoints: BuildResult["endpoints"]; notes: string[] }> {
+  const endpoints: BuildResult["endpoints"] = [];
+  const notes: string[] = [];
+  for (const execution of await args.serverModule.buildApiEndpoints()) {
+    if (execution.skipped) {
+      args.skipped.push(execution.pattern);
+    } else {
+      notes.push(...execution.notes);
+      for (const endpoint of execution.endpoints) {
+        const target = join(args.outDir, endpoint.path.slice(1));
+        await mkdir(dirname(target), { recursive: true });
+        await writeFile(target, endpoint.body);
+        args.written.push(relative(args.root, target));
+        endpoints.push({
+          contentType: endpoint.contentType,
+          file: relative(args.root, target),
+          path: endpoint.path,
+        });
+      }
+    }
+  }
+  return { endpoints: endpoints.toSorted((a, b) => a.path.localeCompare(b.path)), notes };
 }
 
 function outputPathFor(outDir: string, path: string): string {
