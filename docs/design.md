@@ -26,7 +26,8 @@ kamski は小さな Web フレームワークである。JSX（Preact）コン�
 ルートモジュールはデフォルト export（ページコンポーネント）を1つ持ち、任意で名前付き export を持つ。契約は `RouteModule` / `StaticPath` 型として `manifest.ts` に固定されている。
 
 - `getStaticPaths()` — 動的パターンでは必須。`{ params, props? }` の配列を返す（Astro 本家の契約）。rest パラメータは文字列の配列で渡す。
-- `title` — ページのタイトル。なければ設定の `title` にフォールバックする。文書（head を含む）の組み立て自体はフレームワークの仕事で、ページ側の関心事は export で受ける。head への要求が増えた場合は、仕組みを足すのではなく export を足す形で拡張する（現行は `title` のみ）。
+- `title` — ページのタイトル。なければ設定の `title` にフォールバックする。文書（head を含む）の組み立て自体はフレームワークの仕事で、ページ側の関心事は export で受ける。head への要求が増えた場合は、仕組みを足すのではなく export を足す形で拡張する（現行は `title` と `meta`）。
+- `meta` — head のメタ情報（`{ description?, image? }`）。出すタグは固定対応だけであり、指定した分だけ出す：description は meta description と og:description に、image は og:image に、og:title は title から出る。meta を export しないページには og タグを一切出さない。自動生成はしない。
 - `prerender = false` — SSG からのオプトアウト。サーバランタイムがないため、このルートはスキップして報告する。ランタイムが来たときに利用側コードを変えずに済むよう、export 自体は今から存在する。
 
 ページコンポーネントは `{ ...props, params }` を受け取る。`params` はフレームワークの予約キーで、getStaticPaths の props に同名キーがあればビルドエラーにする。データの出所は「コンポーネント内コード」か「getStaticPaths の props」のどちらかであり、それ以外の取得フックは持たない。出所が1つであることが、静的ビルドの見通しを保つ。
@@ -53,7 +54,7 @@ api ルートはページではなく、静的エンドポイントとしてビ�
 - **island の同一性はファイル名**（拡張子を除いたもの）である。名前を文字列引数で二重に管理しないためで、対応するファイルのない island の SSR はエラーになり、サブディレクトリ違いの同名ファイルはビルドエラーになる。ファイル名は `[A-Za-z][A-Za-z0-9_-]*` に一致しなければならない。
 - SSR 時の登録は Preact context のコレクタ経由で、ラッパー要素は `<kamski-island data-kamski-island data-kamski-id data-kamski-src data-kamski-trigger>` で、モジュールの URL（`data-kamski-src`）が island の同一性になる。island の外側はすべて静的 HTML のままになる（Fresh の island 観）。
 - ハイドレーションのトリガーは Astro の語彙（load / idle / visible / media / only）を `trigger` オプションとして綴り直したもの。静的出力が背骨である以上、配信する JS をページの必要に応じて絞る語彙が要る。トリガーにデフォルトはなく、`defineIsland` で必ず明示する。デフォルトで JS が配信される方向に倒れる指定漏れを、型の段階で防ぐためである。
-- **island は children/slot を取らない。** children を渡すと、黙って落とすのではなく説明付きのエラーを投げる。slot は偶然の意味論ではなく、独自の設計ラウンドに値する。
+- **island の children は静的コンテンツとして扱う。** children はコンポーネントに props として渡らず、直列化もされない。SSR では island 要素の中に `<kamski-children>` 要素として描かれ、クライアントでは loader がその DOM をいったん取り外してハイドレーションの突き合わせから外し、終わったら末尾に戻す。つまり children は「island の中に置かれた静的 HTML」であり、コンポーネントがその配置を選ぶことはできない。children の中に island を入れ子にすることはでき、同じ描画パスで収集される。名前付き slots は持たない（children 一本）。
 - クライアント loader（`kamski/client` の `mountIslands`）はペイロードを読み、エントリごとに、その island 自身のモジュールを動的 import してから、トリガーに応じてハイドレーションをスケジュールする：load/only は即時、idle は `requestIdleCallback`（なければ200msタイマにフォールバック）、visible は `IntersectionObserver`、media は `matchMedia` と change リスナ。`only` の island はクライアント描画（`render`）、他は `hydrate`。load/only の完了と失敗は `mountIslands` の promise に返る。
 - island のコードは island ごとに1モジュール（`assets/islands/<名前>.js`）として出力され、実際に使われた island の分だけが作られる。loader 本体（`assets/client.js`）は island のコードを含まず、ペイロードの走査とモジュールの読み込みだけを行う（Luna の配信設計）。名前のレジストリは持たない。
 
@@ -72,11 +73,19 @@ island の props は `serializer.ts` のタグ付き JSON エンコーディン�
 
 ## ビルドと出力
 
-- `kamski build [root]` が唯一の CLI コマンド（Sol の小さな CLI 表面）。ビルドは設定を読み、routes/ を走査して manifest を作り、Vite の SSR ビルドで全ルートを描画し、静的 HTML を書き出す。
+- CLI コマンドは `kamski build [root]` と `kamski dev [root]` の2つ（Sol の小さな CLI 表面）。ビルドは設定を読み、routes/ を走査して manifest を作り、Vite の SSR ビルドで全ルートを描画し、静的 HTML を書き出す。
 - island のないページにはスクリプトを一切出さない。クライアント loader は、実際に island を使ったページが1つでもある場合にだけ `assets/client.js` として出力される。「デフォルトでゼロ JS」は希望ではなく、テストされる性質である。
 - `public/` 配下のファイルはそのまま出力先へコピーする（Astro の規約）。出力モデルが背骨なので、静的アセットも Astro 側に寄せた。
 - 作業ファイルは `.kamski/` に生成され、出力先はデフォルトで `dist/`。
 - 生成エントリ（サーバ／loader／island ごと）に `@ts-nocheck` は付けない。生成コードも型検査の対象で、検査は利用者プロジェクト側で行う（プロジェクトの tsconfig の include に `.kamski` を加える。Astro や Next.js が生成物をプロジェクトの検査に乗せる形）。ページごとに異なる props の型を `RouteModule` の契約型へ寄せる変換は、生成コードの集約点でだけ `unknown` を経由し、それ以外に型の例外はない。生成エントリが実際に型検査を通ることは、fixture アプリに対するテストで保証する。
+
+### dev サーバ
+
+`kamski dev [root]` は、SSG と同じ生成エントリ・同じ描画経路を使い、リクエストごとに描画する dev サーバ（デフォルトは 127.0.0.1:5173）。
+
+- 描画はオンデマンドである。動的ルートは URL の params で描くため、`getStaticPaths` に列挙されていない params でも表示できる（列挙された params にはその props が使われる）。`prerender = false` のルートはビルドと同じく描かず、404 として扱い、その旨をコンソールに報告する。ビルドと dev で描画結果が食い違う経路は持たない。
+- api はビルドと同一の契約である。GET だけをその場で実行し、無視される status や headers、GET の不在は、静的ビルドと同じ文言でコンソールに報告する。他のメソッドは実行しない（将来のサーバ層の担当）。
+- 変更の検出はポーリング（300ms）で行い、検出したら通常のビルド（生成エントリ→Vite ビルド→バンドルの読み直し）を再実行する。Vite の dev サーバや rollup の watch に任せなかったのは、VM やコンテナで inotify が枯渇・不発になる環境では変更を取りこぼすことを実測したためで、小規模な SSG アプリではポーリングと再ビルドのコストは無視できる。ビルドが成功したら、開いているページへ SSE で知らせて再読み込みさせる（HMR ではなくフルリロード）。ビルドに失敗している間は、最後に成功した状態では配信せず、ページと api へのリクエストにエラーを返す。
 
 ## バックエンドの境界（予約済み、未実装）
 
@@ -123,7 +132,7 @@ JSX ランタイムは `kamski/vite` プラグインとビルド自身の oxc �
 
 lines/functions/branches/statements の100%が `vite.config.ts` のハードゲート。除外は理由をそこに明記した3件のみ：`src/index.ts`（再 export だけの barrel）、`src/ts-reset.d.ts`（型のみ）、`src/cli-entry.ts`（プロセスエントリのシム。単体テストではなく、ビルドされた bin 経由の example ビルドでエンドツーエンドに検証される）。
 
-テストは129件：モジュールごとの単体テスト、serializer の fast-check 性質テスト、クライアント loader の happy-dom テスト、fixture アプリをビルドする統合テスト。fixture のビルドはテストごとにツリー内のコピーを作って実行する（共有 fixture のその場ビルドは並列実行で競合するため）。
+テストは181件：モジュールごとの単体テスト、serializer の fast-check 性質テスト、クライアント loader の happy-dom テスト、fixture アプリをビルドする統合テスト、dev サーバを実際に立てるテスト。fixture のビルドはテストごとにツリー内のコピーを作って実行する（共有 fixture のその場ビルドは並列実行で競合するため）。
 
 ### 証明
 
@@ -135,8 +144,8 @@ lines/functions/branches/statements の100%が `vite.config.ts` のハードゲ�
 
 ## 現在の制限
 
-- SSG のみ。dev サーバ、HMR、ランタイムサーバはない。`prerender = false` のルートはスキップして報告される。
-- island に children/slot はない。
+- 出力は SSG のみで、ランタイムサーバはない。dev サーバはあるが開発用であり、HMR はなく再読み込みはフルリロードである。`prerender = false` のルートはスキップして報告される。
+- island の children は静的コンテンツのみであり、名前付き slots はない。
 - `_middleware` は manifest が分類するが、ビルドはまだ適用しない。api ルートで実行されるのは GET だけである。
 - Lean の証明は形式のモデルについてのもので、TS コードについてのものではない。
 - ベンチマークは単一マシンの開発時数値で、CI ゲートではない。
