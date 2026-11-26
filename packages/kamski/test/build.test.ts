@@ -1,0 +1,197 @@
+import { execFile } from "node:child_process";
+import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { promisify } from "node:util";
+import { describe, expect, it } from "vite-plus/test";
+import {
+  buildApp,
+  frameworkEntries,
+  islandEntrySource,
+  loadAppConfig,
+  loaderEntrySource,
+  scanFiles,
+  serverEntrySource,
+} from "../src/build.ts";
+
+const here = import.meta.dirname;
+const execFileAsync = promisify(execFile);
+const mini = join(here, "fixtures", "mini"),
+  miniBad = join(here, "fixtures", "mini-bad"),
+  miniPlain = join(here, "fixtures", "mini-plain"),
+  miniEmptyConfig = join(here, "fixtures", "mini-empty-config"),
+  miniDupIslands = join(here, "fixtures", "mini-dup-islands");
+
+describe("entry sources", () => {
+  it("generates a server entry with an app shell", () => {
+    const src = serverEntrySource({
+      appFile: "_app.tsx",
+      frameworkIndex: "/fw/index.ts",
+      islandFiles: ["Counter.tsx"],
+      islandsAbsDir: "/app/islands",
+      notfoundFile: "_404.tsx",
+      pages: [{ pattern: "/", file: "index.tsx" }],
+      root: "/app",
+      routesDir: "routes",
+    });
+    expect(src).toContain('"/404": mod1 as unknown as RouteModule');
+    expect(src).not.toContain("@ts-nocheck");
+    expect(src).toContain("config: KamskiConfig");
+    expect(src).toContain("islandInfo");
+    expect(src).toContain('{ name: "Counter", src: "/assets/islands/Counter.js" }');
+    expect(src).toContain("AppShell");
+    expect(src).toContain("renderAll");
+  });
+  it("generates a server entry without an app shell", () => {
+    const src = serverEntrySource({
+      appFile: null,
+      frameworkIndex: "/fw/index.ts",
+      islandFiles: [],
+      islandsAbsDir: "/app/islands",
+      notfoundFile: null,
+      pages: [],
+      root: "/app",
+      routesDir: "routes",
+    });
+    expect(src).toContain("const content = vnode;");
+  });
+  it("generates a loader entry and per-island entries", () => {
+    const loader = loaderEntrySource("/fw/client.ts");
+    expect(loader).toContain("mountIslands");
+    expect(loader).toContain("await mountIslands();");
+    expect(loader).not.toContain("@ts-nocheck");
+    const island = islandEntrySource("/app/islands/Counter.tsx");
+    expect(island).toContain("export default def.definition.component;");
+    expect(island).toContain("Counter.tsx");
+    expect(island).not.toContain("@ts-nocheck");
+  });
+});
+
+describe("scanFiles and loadAppConfig", () => {
+  it("scans recursively and returns sorted relative paths", async () => {
+    const files = await scanFiles(join(mini, "routes"));
+    expect(files).toContain(join("blog", "[slug].tsx"));
+    expect(files).toContain("index.tsx");
+  });
+  it("returns [] for a missing directory", async () => {
+    expect(await scanFiles(join(mini, "nope"))).toEqual([]);
+  });
+  it("loads kamski.config.ts and falls back to defaults", async () => {
+    expect((await loadAppConfig(mini)).title).toBe("mini");
+    expect((await loadAppConfig(miniPlain)).title).toBe("kamski app");
+    await expect(loadAppConfig(miniEmptyConfig)).rejects.toThrow("config must export");
+  });
+  it("resolves framework entries for src and dist layouts", async () => {
+    const fromSrc = frameworkEntries();
+    expect(fromSrc.index.endsWith("index.ts")).toBe(true);
+    expect(fromSrc.client.endsWith("client.ts")).toBe(true);
+    const distDir = await mkdtemp(join(tmpdir(), "kamski-fw-"));
+    await writeFile(join(distDir, "index.js"), "");
+    await writeFile(join(distDir, "client.js"), "");
+    const fromDist = frameworkEntries(distDir);
+    expect(fromDist.index.endsWith("index.js")).toBe(true);
+    expect(fromDist.client.endsWith("client.js")).toBe(true);
+    const mixedDir = await mkdtemp(join(tmpdir(), "kamski-fw-mix-"));
+    await writeFile(join(mixedDir, "index.js"), "");
+    await writeFile(join(mixedDir, "client.ts"), "");
+    const mixed = frameworkEntries(mixedDir);
+    expect(mixed.index.endsWith("index.js")).toBe(true);
+    expect(mixed.client.endsWith("client.ts")).toBe(true);
+  });
+});
+
+async function copyFixture(src: string): Promise<string> {
+  // Test/fixtures/<name> と同じ深さに置く：fixture の設定は相対パスで
+  // フレームワークのソースを import するため、コピーもツリー内に要る。
+  const dir = await mkdtemp(join(here, ".tmp-"));
+  const app = join(dir, "app");
+  await cp(src, app, { recursive: true });
+  return app;
+}
+
+async function checkFixture(fixture: string): Promise<string> {
+  const tscBin = join(here, "..", "node_modules", "typescript", "bin", "tsc");
+  const app = await copyFixture(fixture);
+  await buildApp(app);
+  const checkConfig = {
+    compilerOptions: { noEmit: true, types: [] },
+    extends: join(here, "..", "..", "..", "tsconfig.base.json"),
+    include: [".kamski/entry-*.tsx"],
+  };
+  const configPath = join(app, "tsconfig.kamski-check.json");
+  await writeFile(configPath, JSON.stringify(checkConfig));
+  const output = await execFileAsync(process.execPath, [tscBin, "-p", configPath]).then(
+    () => "",
+    (error: unknown) => {
+      const e = error as { stdout?: string; stderr?: string };
+      return (e.stdout ?? "") + (e.stderr ?? "");
+    },
+  );
+  // 生成エントリと利用者ファイル（app 配下）のエラーだけを見る。
+  // フレームワーク自身のソースの検査はパッケージ側のゲートの担当。
+  const appPrefix = `${relative(join(here, ".."), app)}/`;
+  const blocks = output.split(/^(?=\S.*\(\d+,\d+\): error TS)/mu);
+  return blocks.filter((block) => block.startsWith(appPrefix)).join("");
+}
+
+describe("generated entries", () => {
+  it("type-check under the project compiler settings", async () => {
+    const results = await Promise.all([checkFixture(mini), checkFixture(miniPlain)]);
+    expect(results).toEqual(["", ""]);
+  }, 120_000);
+});
+
+describe("buildApp", () => {
+  it("builds the mini app: SSG pages, island loader, skipped SSR route", async () => {
+    const app = await copyFixture(mini);
+    const result = await buildApp(app);
+    expect(result.skipped).toEqual(["/live"]);
+    expect(result.written).toContain(join("dist", "index.html"));
+    expect(result.written).toContain(join("dist", "assets", "client.js"));
+    expect(result.written).toContain(join("dist", "assets", "islands", "Counter.js"));
+    expect(result.written.some((w) => w.includes("Badge"))).toBe(false);
+
+    const home = await readFile(join(app, "dist", "index.html"), "utf8");
+    expect(home).toContain("<title>mini</title>");
+    expect(home).toContain('data-app="mini"');
+    expect(home).toContain('data-kamski-island="Counter"');
+    expect(home).toContain('data-kamski-src="/assets/islands/Counter.js"');
+    expect(home).toContain("count 3");
+    expect(home).toContain("/assets/client.js");
+
+    const about = await readFile(join(app, "dist", "about", "index.html"), "utf8");
+    expect(about).toContain("about mini");
+    expect(about).not.toContain("client.js");
+
+    const post = await readFile(join(app, "dist", "blog", "hello", "index.html"), "utf8");
+    expect(post).toContain("post hello props yes");
+
+    const notFound = await readFile(join(app, "dist", "404.html"), "utf8");
+    expect(notFound).toContain("mini not found");
+    expect(notFound).toContain('data-app="mini"');
+    expect(result.written).toContain(join("dist", "404.html"));
+    expect(result.written).toContain(join("dist", "robots.txt"));
+    const robots = await readFile(join(app, "dist", "robots.txt"), "utf8");
+    expect(robots).toContain("User-agent: *");
+  }, 60_000);
+
+  it("builds an app without config, shell or islands", async () => {
+    const plain = await copyFixture(miniPlain);
+    const result = await buildApp(plain);
+    expect(result.written).toEqual([join("dist", "index.html")]);
+    const html = await readFile(join(plain, "dist", "index.html"), "utf8");
+    expect(html).toContain("plain page");
+    expect(html).not.toContain("<script");
+  }, 60_000);
+
+  it("rejects duplicate island names across subdirectories", async () => {
+    const app = await copyFixture(miniDupIslands);
+    await expect(buildApp(app)).rejects.toThrow('duplicate island name "Counter"');
+  });
+
+  it("rejects dynamic routes without getStaticPaths", async () => {
+    await expect(buildApp(await copyFixture(miniBad))).rejects.toThrow(
+      "must export getStaticPaths",
+    );
+  }, 60_000);
+});
