@@ -1,0 +1,130 @@
+# kamski 設計メモ
+
+kamski は小さな Web フレームワークである。JSX（Preact）コンポーネントを書き、デフォルトで静的 HTML を出力し、JavaScript は island のためだけに配信する。
+
+設計の背骨は2本ある。**出力モデルは Astro**（デフォルトで SSG、デフォルトでゼロ JS、動的ルートはビルド時に展開する）。**ファイル規約は Fresh**（`routes/` と `islands/`、特殊ファイル、ファイル名がそのまま同一性になる）。そして「コンパイラによる暗黙の変換なし」をどこまで貫けるかについては mizchi/sol（とその前身 mizchi/luna）を参考にしている。これらは差別化の相手ではなく、学ぶ相手である。良い答えを持っているところからは、その旨を明記して借りる。
+
+この文書は現在の設計をトピックごとに整理したもので、各判断には理由と、習った相手がある場合はその出典を併記する。
+
+なお、UI の反応性については Preact（仮想 DOM）を採る。Luna の中核にある fine-grained reactivity（仮想 DOM を持たず、Signal から DOM を直接更新する）は、Preact を選んだ時点で習う範囲外とした。習うのは island の境界と配信の設計であり、描画エンジンではない。
+
+## ルーティングとルートモジュール
+
+### ファイル規約
+
+- ルートは `routes/` 配下のファイルで決まる（Fresh 流）。ページ以外のもの（文書シェル、api、404）も同居するため、Astro の `src/pages/` ではなく `routes/` を採る。
+- パターンの綴りは `[name]`（1セグメント）と `[...name]`（残り全部）で、Astro/Fresh 共通の形。`index` ファイルはディレクトリそのものを指す。
+- 末尾スラッシュは区別しない。静的ホスティングが `index.html` を解決する実態に合わせた仕様で、テストで固定している。
+- 特殊ファイル：`_app`（文書シェル）、`_404`（404 ページ）、`_layout`、`_middleware`。v0.1 で実行されるのは `_app` と `_404` で、`_layout` と `_middleware` は manifest が分類するだけで、まだ適用しない。
+- 先頭が `api/` のパスは api ルートとして分類する（これも v0.1 では分類のみ）。パスの一部に `api` を含むだけのファイルは通常のページである。
+- `_404` は `dist/404.html` として出力され、`_app` が適用される。
+
+### ルートモジュールの契約
+
+ルートモジュールはデフォルト export（ページコンポーネント）を1つ持ち、任意で名前付き export を持つ。契約は `RouteModule` / `StaticPath` 型として `manifest.ts` に固定されている。
+
+- `getStaticPaths()` — 動的パターンでは必須。`{ params, props? }` の配列を返す（Astro 本家の契約）。rest パラメータは文字列の配列で渡す。
+- `title` — ページのタイトル。なければ設定の `title` にフォールバックする。文書（head を含む）の組み立て自体はフレームワークの仕事で、ページ側の関心事は export で受ける。head への要求が増えた場合は、仕組みを足すのではなく export を足す形で拡張する（現行は `title` のみ）。
+- `prerender = false` — SSG からのオプトアウト。v0.1 にはサーバランタイムがないため、このルートはスキップして報告する。ランタイムが来たときに利用側コードを変えずに済むよう、export 自体は今から存在する。
+
+ページコンポーネントは `{ ...props, params }` を受け取る。`params` はフレームワークの予約キーで、getStaticPaths の props に同名キーがあればビルドエラーにする。データの出所は「コンポーネント内コード」か「getStaticPaths の props」のどちらかであり、それ以外の取得フックは持たない。出所が1つであることが、静的ビルドの見通しを保つ。
+
+フックを名前付き export にする形は、単一の設定オブジェクトにまとめる形より、ツリーシェイキング可能で grep しやすく、登録コードも要らないために選んだ。
+
+### 文書シェル（_app）
+
+`_app` はページを `children` として受ける普通の Preact コンポーネントである。Fresh の `_app` は `Component` を受ける形だが、Preact では children が標準の合成方法であり、追加の抽象は要らない。文書（`<!doctype html>` から `</html>` まで）の組み立てはフレームワークが行い、`_app` はその内側のシェルである。
+
+## island
+
+- island の境界は明示的なコード `defineIsland(component, { trigger })` であり（トリガーは必須）、JSX ディレクティブやコンパイラ変換ではない（Sol/Luna の「暗黙の変換なし」）。書いたものがそのまま動く。ビルドは `islands/` を走査し、island ごとにクライアントモジュールを生成する。
+- **island の同一性はファイル名**（拡張子を除いたもの）である。名前を文字列引数で二重に管理しないためで、対応するファイルのない island の SSR はエラーになり、サブディレクトリ違いの同名ファイルはビルドエラーになる。ファイル名は `[A-Za-z][A-Za-z0-9_-]*` に一致しなければならない。
+- SSR 時の登録は Preact context のコレクタ経由で、ラッパー要素は `<kamski-island data-kamski-island data-kamski-id data-kamski-src data-kamski-trigger>` で、モジュールの URL（`data-kamski-src`）が island の同一性になる。island の外側はすべて静的 HTML のままになる（Fresh の island 観）。
+- ハイドレーションのトリガーは Astro の語彙（load / idle / visible / media / only）を `trigger` オプションとして綴り直したもの。静的出力が背骨である以上、配信する JS をページの必要に応じて絞る語彙が要る。トリガーにデフォルトはなく、`defineIsland` で必ず明示する。デフォルトで JS が配信される方向に倒れる指定漏れを、型の段階で防ぐためである。
+- **v0.1 の island は children/slot を取らない。** children を渡すと、黙って落とすのではなく説明付きのエラーを投げる。slot は偶然の意味論ではなく、独自の設計ラウンドに値する。
+- クライアント loader（`kamski/client` の `mountIslands`）はペイロードを読み、エントリごとに、その island 自身のモジュールを動的 import してから、トリガーに応じてハイドレーションをスケジュールする：load/only は即時、idle は `requestIdleCallback`（なければ200msタイマにフォールバック）、visible は `IntersectionObserver`、media は `matchMedia` と change リスナ。`only` の island はクライアント描画（`render`）、他は `hydrate`。load/only の完了と失敗は `mountIslands` の promise に返る。
+- island のコードは island ごとに1モジュール（`assets/islands/<名前>.js`）として出力され、実際に使われた island の分だけが作られる。loader 本体（`assets/client.js`）は island のコードを含まず、ペイロードの走査とモジュールの読み込みだけを行う（Luna の配信設計）。名前のレジストリは持たない。
+
+## 直列化
+
+island の props は `serializer.ts` のタグ付き JSON エンコーディング（`{"$":"date","v":…}` など）で直列化し、JSON ペイロードの script タグとして文書に埋め込む。属性へのエンコード（Astro 式）は、props が大きい場合に長さと可読性で劣るため採らない。`</` をエスケープするので、props が script 要素を抜け出すことはない。
+
+- 直列化できるのは：プリミティブ（bigint と特殊な数 NaN、±Infinity、−0 を含む）、文字列、真偽値、Date、RegExp、素のオブジェクトと配列、Map、Set、内部の値が直列化可能な Preact Signal、そしてそれらの間の共有参照・循環参照（`id`/`ref` レコードで round-trip する）。このリストは Fresh の「直列化可能な props」から来ている。
+- 関数、シンボル、クラスインスタンスは `SerializeError` で拒否する。TS 側の鏡像が `Serializable<T>` 型で、型と実行時の両方で同じ境界を守る。
+- デコードは `Object.defineProperty` でプロパティを定義するため、`"__proto__"` キーはプロトタイプ汚染ではなく自前プロパティになる。fast-check の性質テストがこの性質と、`-0` を保存すべきことを検出した。
+- 形式を自前で持つのは、Lean のモデル（後述）と対応させるためと、Signal・−0・型付き拒否まで含めた境界を1箇所で管理するためである。devalue や superjson では、その全部は面倒を見切れない。
+
+### 深さの上限と Lean
+
+直列化は深さの上限 `maxDepth`（デフォルト512）を持ち、それより深いペイロードを拒否する。これは Lean のモデルから来た形である。素朴な再帰的 decode は Lean の終了性検査に落ち、明示的な fuel を与えて初めてモデルが通る。その制約が TypeScript 側の設計も決めた。証明の正確な範囲（TS コードについての証明ではなく、モデルの性質であること）は `proofs/README.md` にある。
+
+## ビルドと出力
+
+- `kamski build [root]` が唯一の CLI コマンド（Sol の小さな CLI 表面）。ビルドは設定を読み、routes/ を走査して manifest を作り、Vite の SSR ビルドで全ルートを描画し、静的 HTML を書き出す。
+- island のないページにはスクリプトを一切出さない。クライアント loader は、実際に island を使ったページが1つでもある場合にだけ `assets/client.js` として出力される。「デフォルトでゼロ JS」は希望ではなく、テストされる性質である。
+- `public/` 配下のファイルはそのまま出力先へコピーする（Astro の規約）。出力モデルが背骨なので、静的アセットも Astro 側に寄せた。
+- 作業ファイルは `.kamski/` に生成され、出力先はデフォルトで `dist/`。
+- 生成エントリ（サーバ／loader／island ごと）に `@ts-nocheck` は付けない。生成コードも型検査の対象で、検査は利用者プロジェクト側で行う（プロジェクトの tsconfig の include に `.kamski` を加える。Astro や Next.js が生成物をプロジェクトの検査に乗せる形）。ページごとに異なる props の型を `RouteModule` の契約型へ寄せる変換は、生成コードの集約点でだけ `unknown` を経由し、それ以外に型の例外はない。生成エントリが実際に型検査を通ることは、fixture アプリに対するテストで保証する。
+
+## バックエンドの境界（予約済み、未実装）
+
+方針として、v0.1 はサーバを作らない（Astro 流）。サーバが来ても利用側コードが壊れないよう、予約してあるのは以下だけである。
+
+- `prerender = false` が、将来ランタイムが配信すべきルートを示す。
+- manifest は api ルート、`_layout`、`_middleware` を分類する（Fresh の語彙）。v0.1 のビルドはこれらを実行しない。
+- アダプタは意図的にまだ設計しない。適応すべきランタイムが存在しないうちは、逃げ道は正直な設計にならない。
+- 将来サーバランタイムを足す場合は、SSG を土台の中に育てず、独立した層として分ける方向を採る（sol が SSG を mizchi/astra に切り分けた形）。静的出力の経路はそのまま残し、動的な経路は別レイヤが担う。
+
+## 設定
+
+設定は専用の `kamski.config.ts` 1本を正本とする（Sol/Astro の単一設定ファイルの形）。`defineConfig` ヘルパーで書く。素のオブジェクト export（Sol 式）ではなくヘルパーにするのは、TypeScript では型と補完が要るためである。
+
+項目はすべて任意：`routesDir`（`routes`）、`islandsDir`（`islands`）、`outDir`（`dist`）、`publicDir`（`public`）、`title`（`"kamski app"`）、`lang`（`"en"`）。ディレクトリ設定は空でない相対パスでなければならない（絶対パスは拒否）。設定がマシン間で移植可能であるため。
+
+## パッケージの形
+
+パッケージは `kamski` 1つで、サブパス export を持つ：`.`（serializer、island、render、config、manifest）、`./client`（ブラウザ loader）、`./vite`（Vite プラグイン）、`./build`（CLI が包む SSG ビルダ）。2つ目のパッケージが存在理由を稼ぐまでは1つに保つ。
+
+peer dependency は `preact` と `@preact/signals`（アプリが UI ランタイムを持つ。Astro/Fresh と同じ）。`preact-render-to-string` と `vite-plus` は通常の依存（フレームワーク内部でのみ使う）。preact を通常の依存に置くと、pnpm の厳密な解決でアプリ側のビルドが失敗する。その実測がこの形の根拠である。
+
+JSX ランタイムは `kamski/vite` プラグインとビルド自身の oxc オプションで Preact の automatic runtime に固定する（Fresh 2 の Vite プラグイン路線）。
+
+## ツールチェーン
+
+- mise：`node = "lts"`（26.13.1）、`pnpm = "latest"`（12.23.0）、`github:leanprover/elan = "latest"`。vite-plus は mise ではなく pnpm の依存として入れる。
+- Lean は mise → elan 経由。elan は Lean のツールチェーン管理ツール（rustup と同じ形）で、mise は入口、elan が管理者であり、バージョンの正本はプロジェクトの `lean-toolchain`（Lean 4.36.0）。apt の elan 4.1.2 は古く、sudo 必須で、プロジェクト単位に固定できないため不採用。
+- TypeScript 7.0.2 に厳格なフラグ集合（strict、noUncheckedIndexedAccess、exactOptionalPropertyTypes、verbatimModuleSyntax、noUncheckedSideEffectImports、noImplicitOverride など）と `@total-typescript/ts-reset`。言語バージョンの設定は ESNext（`module`/`moduleResolution` は Node のモジュール方式として NodeNext）。
+- Preact 11.2.0（現行メジャーは10ではなく11）、Signals 2.11.4。
+- Vite+（VoidZero）：`vite.config.ts` 1本に Vite、Vitest、Oxlint、Oxfmt、tsdown（`vp pack`）の設定を集約し、`vp run` をタスクランナー、`vp check` をフォーマット＋lint＋型チェックの単一ゲートとする。
+
+## 品質の仕組み
+
+### lint
+
+7カテゴリすべてを `error` にし、型感知 lint に加えて型チェック lint（`typeCheck: true` で本物の TS 診断が lint エラーになる）と `denyWarnings: true` を有効にする。逸脱はすべて `packages/kamski/vite.config.ts` のルールの隣に理由とともに書いてある。主なもの：
+
+- 理由を併記した少数の `off`（例：`no-undef` は tsc が上位互換、magic numbers は serializer/router ではノイズ、sort-* 系はフォーマッタと重複）。
+- 複雑さは禁止ではなく予算化：complexity ≤ 20、max-statements ≤ 50、max-lines-per-function ≤ 150、max-lines ≤ 400。
+- ファイル単位の override は境界が本当に違う場所だけ：`src/cli.ts` の console（CLI の UI そのもの）、`src/client.ts` と `src/build.ts` の型アサーション（実行時検証される動的境界）、テストとベンチの unsafe-* 緩和。
+
+### テストとカバレッジ
+
+lines/functions/branches/statements の100%が `vite.config.ts` のハードゲート。除外は理由をそこに明記した3件のみ：`src/index.ts`（再 export だけの barrel）、`src/ts-reset.d.ts`（型のみ）、`src/cli-entry.ts`（プロセスエントリのシム。単体テストではなく、ビルドされた bin 経由の example ビルドでエンドツーエンドに検証される）。
+
+テストは91件：モジュールごとの単体テスト、serializer の fast-check 性質テスト、クライアント loader の happy-dom テスト、fixture アプリをビルドする統合テスト。fixture のビルドはテストごとにツリー内のコピーを作って実行する（共有 fixture のその場ビルドは並列実行で競合するため）。
+
+### 証明
+
+`proofs/` に Lean のモデルと `decodeF_encode` の証明がある。主張はモデルの性質までで、TS 実装そのものの証明ではない。公理は `propext` と `Quot.sound` のみ（sorry なし）。詳細は `proofs/README.md`。
+
+### ベンチマーク
+
+フレームワークのホットパス（router、serializer、render）を mitata で計測する。結果と方法は `packages/kamski/bench/README.md`。計測が設計に返る例：`createRouter` はパターンを事前にパースする（router.match、45ルート：約30µs → 約2µs）。
+
+## v0.1 の制限
+
+- SSG のみ。dev サーバ、HMR、ランタイムサーバはない。`prerender = false` のルートはスキップして報告される。
+- island に children/slot はない。
+- `_layout`、`_middleware`、api ルートは manifest が分類するが、ビルドはまだ適用・実行しない。
+- Lean の証明は形式のモデルについてのもので、TS コードについてのものではない。
+- ベンチマークは単一マシンの開発時数値で、CI ゲートではない。

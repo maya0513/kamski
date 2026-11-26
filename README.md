@@ -1,1 +1,64 @@
 # kamski
+
+小さな Web フレームワーク。JSX（Preact）コンポーネント、デフォルトで静的出力、JavaScript は island のためだけに配信する。Astro の形を借り、Fresh の流儀で Node/pnpm 上で動き、「コンパイラによる暗黙の変換なし」をどこまで貫けるかについては mizchi/sol を参考にしている。
+
+v0.1 は SSG のみ。設計の根拠（Astro、Fresh、Sol/Luna、Vite+、そして serializer の Lean モデルから何を学んだか）は [docs/design.md](docs/design.md) にある。
+
+## クイックスタート
+
+```tsx
+// routes/index.tsx
+import Counter from "../islands/Counter.tsx";
+
+export default function Home() {
+  return (
+    <main>
+      <h1>hello</h1>
+      <Counter initial={5} since={new Date()} tags={new Map([["a", "b"]])} />
+    </main>
+  );
+}
+```
+
+```tsx
+// islands/Counter.tsx
+import { useSignal } from "@preact/signals";
+import { defineIsland } from "kamski";
+
+function Counter(props: { initial: number; since: Date; tags: Map<string, string> }) {
+  const count = useSignal(props.initial);
+  return (
+    <button type="button" onClick={() => (count.value += 1)}>
+      count {count.value}
+    </button>
+  );
+}
+
+export default defineIsland(Counter);
+```
+
+```sh
+kamski build   # -> dist/（island のないページは JavaScript を一切配信しない）
+```
+
+設定が必要なら `kamski.config.ts` に置く（`defineConfig({ title, lang, routesDir, islandsDir, outDir, publicDir })`）。動的ルートは `getStaticPaths` を使う。完全なアプリは `examples/basic`、その他の形は `packages/kamski/test/fixtures` を参照。
+
+## リポジトリ構成
+
+- `packages/kamski` — フレームワーク本体（serializer、island、SSG ビルド、CLI）、テスト（カバレッジ100%ゲート）、ベンチマーク
+- `examples/basic` — CLI 経由でエンドツーエンドにビルドできる小さなアプリ
+- `proofs` — serializer の Lean 4 モデルと round-trip 定理（証明の範囲は `proofs/README.md` に明記）
+- `docs/design.md` — 重要な判断とその出典のすべて
+
+## 開発
+
+ツールチェーン：mise（Node lts、pnpm latest、Lean 用に elan）、タスクランナーは pnpm 経由の Vite+。
+
+```sh
+mise install
+pnpm install
+pnpm --filter kamski exec vp check          # フォーマット + lint + 型
+pnpm --filter kamski exec vp test --coverage
+pnpm --filter kamski exec vp run bench
+cd proofs && lake build                      # ~/.elan/bin を PATH に通すこと
+```

@@ -1,0 +1,5 @@
+name = "kamski-proofs"
+version = "0.1.0"
+defaultTargets = ["KamskiProofs"]
+[[lean_lib]]
+name = "KamskiProofs"
