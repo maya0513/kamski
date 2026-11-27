@@ -7,14 +7,22 @@
  * クライアント資産。ビルドに失敗している間はページと api への
  * リクエストにエラーを返し、最後に成功した状態では配信しない。
  * ページには再読み込み用の SSE クライアントを差し込む（dev のみ）。
+ *
+ * HMR（v0.6）：ページには Vite の HMR クライアントも差し込む。
+ * island のモジュール（/assets/islands/<名前>.js）は組み込み Vite
+ * dev サーバが prefresh 付きで変換したものを返し、Vite が扱うパス
+ * （/@vite/client、/@fs/、/node_modules/ など）は Vite の
+ * middleware に委譲する。変換できない場合は従来の静的資産に落とす。
  */
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join } from "node:path";
+import type { TransformResult, ViteDevServer } from "vite-plus";
 import type { ServerEntryModule } from "./build.ts";
 import type { DevContext, DevState } from "./dev.ts";
 import { renderDocument } from "./render.ts";
 
+const VITE_CLIENT_SCRIPT = '<script type="module" src="/@vite/client"></script>';
 const RELOAD_PATH = "/__kamski/reload";
 const RELOAD_SCRIPT = `<script>new EventSource("${RELOAD_PATH}").addEventListener("message", () => { location.reload(); });</script>`;
 
@@ -77,7 +85,7 @@ function sendPage(args: {
       ...(rendered.meta === undefined ? {} : { meta: rendered.meta }),
     });
   res.writeHead(args.status, { "content-type": "text/html; charset=utf-8" });
-  res.end(html.replace("</body>", `${RELOAD_SCRIPT}</body>`));
+  res.end(html.replace("</body>", `${VITE_CLIENT_SCRIPT}${RELOAD_SCRIPT}</body>`));
 }
 
 async function sendNotfound(state: DevState, res: ServerResponse): Promise<void> {
@@ -91,6 +99,57 @@ async function sendNotfound(state: DevState, res: ServerResponse): Promise<void>
     return;
   }
   sendPage({ res, state, rendered, status: 404 });
+}
+
+/**
+ * Vite の middleware に処理を委ねる。Vite が応答を終えたら true、
+ * 対象外で next が呼ばれたら false を返す。
+ */
+async function delegateToVite(
+  ctx: DevContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+): Promise<boolean> {
+  // Listen 前に必ず代入される（dev.ts の起動順序）。
+  const vite = ctx.vite as ViteDevServer;
+  const wasHandled = await new Promise<boolean>((resolvePromise) => {
+    let settled = false;
+    const done = (handled: boolean): void => {
+      if (!settled) {
+        settled = true;
+        resolvePromise(handled);
+      }
+    };
+    res.on("finish", () => {
+      done(true);
+    });
+    vite.middlewares(req, res, () => {
+      done(false);
+    });
+  });
+  return wasHandled;
+}
+
+/**
+ * Island のエントリを Vite に変換させて返す（HMR 有効な形）。
+ * 変換できなければ false を返し、従来の静的資産の配信に落とす。
+ */
+async function serveIslandModule(
+  ctx: DevContext,
+  pathname: string,
+  res: ServerResponse,
+): Promise<boolean> {
+  const vite = ctx.vite as ViteDevServer,
+    name = pathname.slice("/assets/islands/".length, -".js".length),
+    entry = join(ctx.workDir, `entry-island-${name}.tsx`);
+  try {
+    const transformed = await vite.transformRequest(`/@fs/${entry}`);
+    res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+    res.end((transformed as TransformResult).code);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function handleApi(args: {
@@ -149,6 +208,22 @@ async function handleRequest(
     req.on("close", () => {
       ctx.clients.delete(res);
     });
+    return;
+  }
+  if (
+    (pathname.startsWith("/@") ||
+      pathname.startsWith("/node_modules/") ||
+      pathname.startsWith("/.kamski/") ||
+      pathname.startsWith(`/${ctx.config.islandsDir}/`)) &&
+    (await delegateToVite(ctx, req, res))
+  ) {
+    return;
+  }
+  if (
+    pathname.startsWith("/assets/islands/") &&
+    pathname.endsWith(".js") &&
+    (await serveIslandModule(ctx, pathname, res))
+  ) {
     return;
   }
   if (pathname.startsWith("/assets/")) {

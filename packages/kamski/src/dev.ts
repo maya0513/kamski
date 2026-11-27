@@ -6,14 +6,27 @@
  * コンテナで inotify が枯渇・不発になる環境では変更を取りこぼす
  * ことを実測したためで、小規模な SSG アプリではポーリングと
  * 再ビルドのコストは無視できる。リクエストへの応答は dev-http.ts。
+ *
+ * HMR（v0.6）：island のクライアントモジュールは、組み込みの Vite
+ * dev サーバ（middleware モード、監視はポーリング）が prefresh 付きで
+ * 配信し、コンポーネントの編集はフルリロードなしに反映される。
+ * island の中身だけの変更では SSE の再読み込み通知は送らず、SSR 用の
+ * バンドルだけを静かに作り直す。ルートや設定などの構造的な変更は
+ * 従来通り再ビルド＋フルリロードであり、HMR が適用できない場合の
+ * 安全網として残る。
  */
 import { existsSync } from "node:fs";
-import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { build as viteBuild } from "vite-plus";
+import prefresh from "@prefresh/vite";
+import {
+  build as viteBuild,
+  createServer as createViteServer,
+  type ViteDevServer,
+} from "vite-plus";
 import { frameworkEntries, loadAppConfig, scanFiles, type ServerEntryModule } from "./build.ts";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { createRequestHandler } from "./dev-http.ts";
@@ -52,6 +65,12 @@ export interface DevContext {
   status: { state: DevState } | { error: string };
   stamp: number;
   clients: Set<ServerResponse>;
+  /**
+   * 組み込み Vite dev サーバ。island モジュールの HMR 配信を担う。
+   * 起動の順序上、http サーバを作るまでは null で、listen の前に
+   * 必ず代入される（dev-http.ts は代入後にだけ呼ばれる）。
+   */
+  vite: ViteDevServer | null;
 }
 
 function sharedViteOptions(
@@ -68,7 +87,7 @@ function sharedViteOptions(
   };
 }
 
-async function buildPass(ctx: DevContext): Promise<void> {
+async function buildPass(ctx: DevContext, notify = true): Promise<void> {
   try {
     const config = await loadAppConfig(ctx.root);
     ctx.config = config;
@@ -96,6 +115,7 @@ async function buildPass(ctx: DevContext): Promise<void> {
         islandFiles,
         islandsAbsDir: islandsAbs,
         layouts: manifest.layouts,
+        middlewareFile: manifest.middlewareFiles.find((file) => !file.includes("/")) ?? null,
         notfoundFile: manifest.notfoundFile,
         pages: manifest.routes.filter((r) => r.kind === "page"),
         root: ctx.root,
@@ -108,6 +128,17 @@ async function buildPass(ctx: DevContext): Promise<void> {
         apiRoutes: manifest.routes.filter((r) => r.kind === "api"),
         pages: manifest.routes.filter((r) => r.kind === "page"),
       }),
+    );
+    const expectedEntries = new Set(
+        islandFiles.map((file) => `entry-island-${islandNameFromFile(file)}.tsx`),
+      ),
+      workDirFiles = await readdir(ctx.workDir);
+    await Promise.all(
+      workDirFiles
+        .filter((file) => file.startsWith("entry-island-") && !expectedEntries.has(file))
+        .map(async (file) => {
+          await rm(join(ctx.workDir, file));
+        }),
     );
     const loaderEntry = join(ctx.workDir, "entry-client.tsx");
     await writeFile(loaderEntry, loaderEntrySource(framework.client));
@@ -159,7 +190,9 @@ async function buildPass(ctx: DevContext): Promise<void> {
       ),
     };
     ctx.status = { state };
-    broadcastReload(ctx);
+    if (notify) {
+      broadcastReload(ctx);
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     ctx.status = { error: message };
@@ -212,33 +245,66 @@ function snapshotsEqual(a: Map<string, string>, b: Map<string, string>): boolean
   return true;
 }
 
+/**
+ * 変更の分類。ファイルの増減や islands/ の外の変更は「構造的」で、
+ * 再ビルド＋フルリロードになる。既存 island の中身だけの変更は
+ * HMR が担うため、再読み込み通知なしの再ビルドになる。
+ */
+function isIslandOnlyChange(
+  before: Map<string, string>,
+  after: Map<string, string>,
+  islandsPrefix: string,
+): boolean {
+  if (before.size !== after.size) {
+    return false;
+  }
+  let changed = false;
+  for (const [key, value] of before) {
+    if (after.get(key) !== value) {
+      if (!key.startsWith(islandsPrefix)) {
+        return false;
+      }
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 function createReloader(ctx: DevContext, initial: Map<string, string>): { poll(): Promise<void> } {
   let snapshot: Map<string, string> | null = initial,
     building = false,
-    dirty = false;
-  const runBuilds = async (): Promise<void> => {
+    dirty = false,
+    dirtyNotify = true;
+  const runBuilds = async (notify: boolean): Promise<void> => {
     if (building) {
       dirty = true;
+      dirtyNotify ||= notify;
       return;
     }
     building = true;
     try {
-      await buildPass(ctx);
+      await buildPass(ctx, notify);
     } finally {
       building = false;
     }
     if (dirty) {
       dirty = false;
-      await runBuilds();
+      const queuedNotify = dirtyNotify;
+      dirtyNotify = true;
+      await runBuilds(queuedNotify);
     }
   };
   return {
     async poll(): Promise<void> {
       const next = await snapshotSources(ctx);
       const changed = snapshot !== null && !snapshotsEqual(snapshot, next);
+      const islandOnly =
+        changed &&
+        snapshot !== null &&
+        isIslandOnlyChange(snapshot, next, `${join(ctx.root, ctx.config.islandsDir)}/`);
       snapshot = next;
       if (changed) {
-        await runBuilds();
+        await runBuilds(!islandOnly);
       }
     },
   };
@@ -260,10 +326,34 @@ export async function startDevServer(
     root,
     stamp: 0,
     status: { error: "not built yet" },
+    vite: null,
     workDir,
   };
   await buildPass(ctx);
   const http: Server = createServer(createRequestHandler(ctx));
+  const framework = frameworkEntries();
+  ctx.vite = await createViteServer({
+    appType: "custom",
+    configFile: false,
+    logLevel: "warn",
+    oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
+    plugins: [await prefresh()],
+    publicDir: false,
+    resolve: {
+      alias: [
+        { find: "kamski/client", replacement: framework.client },
+        { find: /^kamski$/u, replacement: framework.index },
+      ],
+    },
+    root,
+    server: {
+      hmr: { server: http },
+      middlewareMode: true,
+      // Inotify が枯渇する環境でも変更を取りこぼさないよう、Vite 側の
+      // 監視もポーリングにする（フレームワーク側のポーリングと同じ間隔）。
+      watch: { interval: POLL_MS, usePolling: true },
+    },
+  });
   await new Promise<void>((resolvePromise, rejectPromise) => {
     http.once("error", rejectPromise);
     http.listen(options?.port ?? 5173, "127.0.0.1", resolvePromise);
@@ -281,6 +371,7 @@ export async function startDevServer(
   return {
     close: async (): Promise<void> => {
       clearInterval(timer);
+      await (ctx.vite as ViteDevServer).close();
       for (const client of ctx.clients) {
         client.end();
       }

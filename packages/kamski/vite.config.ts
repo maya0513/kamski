@@ -79,6 +79,8 @@ export default defineConfig({
         rules: {
           // Dev サーバのログはそのユーザーインターフェースそのもの（cli と同じ）。
           "no-console": "off",
+          // 「!」はプロジェクト全体で禁止されているため、as の形を使う。
+          "typescript/non-nullable-type-assertion-style": "off",
           // 生成されたサーババンドルは動的な境界で、その形は契約で
           // 固定されている（build の loadAppConfig と同じ事情）。
           "typescript/no-unsafe-type-assertion": "off",
