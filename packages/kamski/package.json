@@ -29,6 +29,10 @@
       "import": "./dist/server.js",
       "types": "./dist/server.d.ts"
     },
+    "./cloudflare": {
+      "import": "./dist/cloudflare.js",
+      "types": "./dist/cloudflare.d.ts"
+    },
     "./package.json": "./package.json",
     "./vite": {
       "import": "./dist/vite.js",

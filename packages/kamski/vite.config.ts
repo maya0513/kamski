@@ -96,6 +96,13 @@ export default defineConfig({
         },
       },
       {
+        files: ["src/cloudflare.ts"],
+        rules: {
+          // 静的候補は順序に意味があるため、逐次に引く必要がある。
+          "no-await-in-loop": "off",
+        },
+      },
+      {
         files: ["src/dev-http.ts"],
         rules: {
           // Api の notes と skipped の報告はサーバのコンソールへ出す。
@@ -191,6 +198,7 @@ export default defineConfig({
       "src/build.ts",
       "src/dev.ts",
       "src/server.ts",
+      "src/cloudflare.ts",
       "src/cli.ts",
       "src/cli-entry.ts",
     ],

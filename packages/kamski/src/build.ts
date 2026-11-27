@@ -17,6 +17,7 @@ import { cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfigFromFile, build as viteBuild } from "vite-plus";
+import { writeCloudflareOutput } from "./cloudflare-files.ts";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
 import { buildRouteManifest, type ApiExecution, type PageMeta } from "./manifest.ts";
@@ -260,6 +261,14 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       written.push(relative(root, join(outDir, file)));
     }
   }
+  await writeCloudflareOutput({
+    apis: manifest.routes.filter((r) => r.kind === "api").map((r) => r.pattern),
+    config,
+    hasNotfound: manifest.notfoundFile !== null,
+    pages: pages.map((page) => page.pattern),
+    root,
+    workDir,
+  });
   const sortedWritten = written.toSorted();
   return { endpoints, notes, outDir, skipped, written: sortedWritten };
 }

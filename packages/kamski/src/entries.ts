@@ -4,6 +4,7 @@
  * 行う。型の例外は、集約点で unknown を経由する変換だけである。
  */
 import { join } from "node:path";
+import type { KamskiConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
 
 export function serverEntrySource(args: {
@@ -310,4 +311,44 @@ function paramsTypeFor(pattern: string): string {
     return "Record<string, never>";
   }
   return `{ ${names.map((name) => `${JSON.stringify(name)}: string`).join("; ")} }`;
+}
+
+export function workerEntrySource(args: {
+  frameworkCloudflare: string;
+  config: KamskiConfig;
+  pages: string[];
+  apis: string[];
+  hasNotfound: boolean;
+}): string {
+  return [
+    "// kamski build が生成する Cloudflare Workers エントリ。型検査は利用者プロジェクト側で行う。",
+    `import { createWorker } from ${JSON.stringify(args.frameworkCloudflare)};`,
+    'import * as entry from "../server/entry-server.js";',
+    "export default createWorker({",
+    `  apis: ${JSON.stringify(args.apis)},`,
+    `  config: ${JSON.stringify(args.config)},`,
+    "  entry,",
+    `  hasNotfound: ${args.hasNotfound},`,
+    `  pages: ${JSON.stringify(args.pages)},`,
+    "});",
+    "",
+  ].join("\n");
+}
+
+export function wranglerConfigSource(args: { name: string; assetsDir: string }): string {
+  return `${JSON.stringify(
+    {
+      assets: {
+        binding: "ASSETS",
+        directory: args.assetsDir,
+        html_handling: "none",
+        run_worker_first: true,
+      },
+      compatibility_date: "2025-01-01",
+      main: "worker.ts",
+      name: args.name,
+    },
+    null,
+    2,
+  )}\n`;
 }
