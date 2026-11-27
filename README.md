@@ -42,7 +42,7 @@ kamski build   # -> dist/（island のないページは JavaScript を一切配
 kamski dev     # dev サーバ（SSG と同じ描画経路でリクエストごとに描画し、変更で再読み込み）
 ```
 
-設定が必要なら `kamski.config.ts` に置く（`defineConfig({ title, lang, routesDir, islandsDir, outDir, publicDir })`）。動的ルートは `getStaticPaths` を使う。レイアウトは `routes/_layout.tsx`、静的エンドポイントは `routes/api/` に置く。ページの head には `title` と `meta` の export で関与する。完全なアプリは `examples/basic`、その他の形は `packages/kamski/test/fixtures` を参照。
+設定が必要なら `kamski.config.ts` に置く（`defineConfig({ title, lang, routesDir, islandsDir, outDir, publicDir })`）。動的ルートは `getStaticPaths` を使う。レイアウトは `routes/_layout.tsx`、静的エンドポイントは `routes/api/` に置く。ページの head には `title` と `meta` の export で関与する。Markdown ページは `routes/` に `.md` を置く（frontmatter が `title` / `meta` と、layout へ渡すデータを持つ）。layout への名前付きスロットはページ側の `<Slot name="...">` で提供し、ルートの型（`RoutePath` / `RouteParams`）は `.kamski/types.d.ts` に生成される。完全なアプリは `examples/basic`、その他の形は `packages/kamski/test/fixtures` を参照。
 
 ## リポジトリ構成
 
