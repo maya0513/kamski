@@ -28,6 +28,11 @@ const PAGE_EXTENSIONS = [".tsx", ".ts", ".jsx", ".js"];
 export function classifyRouteFile(relPath: string): ClassifiedRouteFile {
   const normalized = relPath.replaceAll("\\", "/"),
     base = normalized.slice(normalized.lastIndexOf("/") + 1);
+  if (base.endsWith(".md")) {
+    return base.startsWith("_") || normalized.startsWith("api/")
+      ? { kind: "ignored", pattern: "" }
+      : { kind: "page", pattern: patternFor(normalized, false) };
+  }
   if (!PAGE_EXTENSIONS.some((ext) => base.endsWith(ext))) {
     return { kind: "ignored", pattern: "" };
   }
@@ -50,7 +55,7 @@ export function classifyRouteFile(relPath: string): ClassifiedRouteFile {
 
 function patternFor(relPath: string, layout: boolean): string {
   let noExt = relPath;
-  for (const ext of PAGE_EXTENSIONS) {
+  for (const ext of [...PAGE_EXTENSIONS, ".md"]) {
     if (noExt.endsWith(ext)) {
       noExt = noExt.slice(0, -ext.length);
       break;
@@ -70,6 +75,8 @@ export interface RouteDefinition {
   pattern: string;
   file: string;
   kind: "page" | "api";
+  /** Markdown ページ（.md）かどうか。生成エントリでの合成方法が変わる。 */
+  markdown?: boolean;
 }
 
 export interface RouteManifest {
@@ -96,7 +103,12 @@ export function buildRouteManifest(files: string[]): RouteManifest {
         throw new Error(`duplicate route pattern ${pattern}: ${existing} and ${file}`);
       }
       seenPatterns.set(`${classified.kind}:${pattern}`, file);
-      routes.push({ pattern, file, kind: classified.kind });
+      const markdown = classified.kind === "page" && file.endsWith(".md");
+      if (markdown && pattern.includes("[")) {
+        throw new Error(`markdown routes cannot be dynamic: ${file} (${pattern})`);
+      }
+      const route = { pattern, file, kind: classified.kind };
+      routes.push(markdown ? { ...route, markdown: true } : route);
     } else if (classified.kind === "layout") {
       layouts.push({ pattern: classified.pattern, file });
     } else if (classified.kind === "app") {
@@ -128,11 +140,15 @@ export function buildRouteManifest(files: string[]): RouteManifest {
 /**
  * _layout コンポーネントの props。包む内容は children で受け
  * （_app と同じ合成規約）、ページと同じく params を受け取る。
+ * ページが <Slot name="..."> で提供した断片は slots に、ページの
+ * データ（Markdown では frontmatter 全体）は data に入る。
  * layout 独自のデータ取得フックは持たない。
  */
 export interface LayoutProps {
   children?: ComponentChildren;
   params: Record<string, string>;
+  slots: Record<string, ComponentChildren>;
+  data?: Record<string, unknown> | undefined;
 }
 
 /** GetStaticPaths が返す1件分（Astro 本家の形）。 */
@@ -170,6 +186,8 @@ export interface RouteModule {
   prerender?: boolean;
   title?: string;
   meta?: PageMeta;
+  /** ページのデータ。layout が props.data で受け取る（Markdown では frontmatter）。 */
+  data?: Record<string, unknown>;
 }
 
 /**
@@ -219,26 +237,7 @@ export function expandStaticPaths(pattern: string, entries: StaticPath[]): Expan
   });
 }
 
-/**
- * ページパターンに適用される _layout のパターンを、外側から内側の
- * 順で返す。layout のパターンは、それが置かれたディレクトリの
- * パターンであり、セグメント境界で前方一致するものが適用される。
- * 404（パターン "/404"）にはルートの layout だけが適用される。
- */
-function patternDepth(pattern: string): number {
-  return pattern.split("/").filter((segment) => segment !== "").length;
-}
-
-export function layoutPatternsFor(layoutPatterns: string[], pattern: string): string[] {
-  return layoutPatterns
-    .filter(
-      (layoutPattern) =>
-        layoutPattern === "/" ||
-        pattern === layoutPattern ||
-        pattern.startsWith(`${layoutPattern}/`),
-    )
-    .toSorted((a, b) => patternDepth(a) - patternDepth(b));
-}
+export { layoutPatternsFor } from "./router.ts";
 
 /** API ルートの GET が受け取る文脈。 */
 export interface ApiContext {

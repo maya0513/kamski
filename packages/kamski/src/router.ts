@@ -162,3 +162,24 @@ export function sortPatterns(patterns: string[]): string[] {
 export interface Router<T> {
   match(pathname: string): RouteMatch<T> | null;
 }
+
+/**
+ * ページパターンに適用される _layout のパターンを、外側から内側の
+ * 順で返す。layout のパターンは、それが置かれたディレクトリの
+ * パターンであり、セグメント境界で前方一致するものが適用される。
+ * 404（パターン "/404"）にはルートの layout だけが適用される。
+ */
+function patternDepth(pattern: string): number {
+  return pattern.split("/").filter((segment) => segment !== "").length;
+}
+
+export function layoutPatternsFor(layoutPatterns: string[], pattern: string): string[] {
+  return layoutPatterns
+    .filter(
+      (layoutPattern) =>
+        layoutPattern === "/" ||
+        pattern === layoutPattern ||
+        pattern.startsWith(`${layoutPattern}/`),
+    )
+    .toSorted((a, b) => patternDepth(a) - patternDepth(b));
+}

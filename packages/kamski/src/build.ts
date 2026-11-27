@@ -20,9 +20,19 @@ import { loadConfigFromFile, build as viteBuild } from "vite-plus";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
 import { buildRouteManifest, type ApiExecution, type PageMeta } from "./manifest.ts";
-import { islandEntrySource, loaderEntrySource, serverEntrySource } from "./entries.ts";
+import {
+  islandEntrySource,
+  loaderEntrySource,
+  routeTypesSource,
+  serverEntrySource,
+} from "./entries.ts";
 
-export { islandEntrySource, loaderEntrySource, serverEntrySource } from "./entries.ts";
+export {
+  islandEntrySource,
+  loaderEntrySource,
+  routeTypesSource,
+  serverEntrySource,
+} from "./entries.ts";
 import { type RenderedPage, renderDocument } from "./render.ts";
 
 export interface BuildResult {
@@ -148,6 +158,14 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       pages,
       root,
       routesDir: config.routesDir,
+    }),
+  );
+
+  await writeFile(
+    join(workDir, "types.d.ts"),
+    routeTypesSource({
+      apiRoutes: manifest.routes.filter((r) => r.kind === "api"),
+      pages,
     }),
   );
 

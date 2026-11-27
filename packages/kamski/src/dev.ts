@@ -17,7 +17,12 @@ import { build as viteBuild } from "vite-plus";
 import { frameworkEntries, loadAppConfig, scanFiles, type ServerEntryModule } from "./build.ts";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { createRequestHandler } from "./dev-http.ts";
-import { islandEntrySource, loaderEntrySource, serverEntrySource } from "./entries.ts";
+import {
+  islandEntrySource,
+  loaderEntrySource,
+  routeTypesSource,
+  serverEntrySource,
+} from "./entries.ts";
 import { islandNameFromFile } from "./island.ts";
 import { buildRouteManifest } from "./manifest.ts";
 import { createRouter, type Router } from "./router.ts";
@@ -95,6 +100,13 @@ async function buildPass(ctx: DevContext): Promise<void> {
         pages: manifest.routes.filter((r) => r.kind === "page"),
         root: ctx.root,
         routesDir: config.routesDir,
+      }),
+    );
+    await writeFile(
+      join(ctx.workDir, "types.d.ts"),
+      routeTypesSource({
+        apiRoutes: manifest.routes.filter((r) => r.kind === "api"),
+        pages: manifest.routes.filter((r) => r.kind === "page"),
       }),
     );
     const loaderEntry = join(ctx.workDir, "entry-client.tsx");

@@ -11,7 +11,7 @@ export function serverEntrySource(args: {
   routesDir: string;
   appFile: string | null;
   notfoundFile: string | null;
-  pages: { pattern: string; file: string }[];
+  pages: { pattern: string; file: string; markdown?: boolean }[];
   layouts: { pattern: string; file: string }[];
   apiRoutes: { pattern: string; file: string }[];
   islandFiles: string[];
@@ -22,10 +22,12 @@ export function serverEntrySource(args: {
     "// kamski build が生成するサーバエントリ。型検査は利用者プロジェクト側で行う。",
     'import { h, type ComponentType, type VNode } from "preact";',
     "import {",
+    "  composePage,",
     "  executeApiRoute,",
     "  executeApiRouteAt,",
     "  expandStaticPaths,",
     "  layoutPatternsFor,",
+    "  markdownRoute,",
     "  renderPage,",
     "  type ApiExecution,",
     "  type ApiModule,",
@@ -53,17 +55,24 @@ export function serverEntrySource(args: {
       `import * as api${i} from ${JSON.stringify(join(args.root, args.routesDir, route.file))};`,
     );
   }
-  const modules: { key: string; file: string }[] = args.pages.map((page) => ({
-    key: page.pattern,
-    file: page.file,
-  }));
+  const modules: { key: string; file: string; markdown?: boolean }[] = args.pages.map((page) =>
+    page.markdown === true
+      ? { key: page.pattern, file: page.file, markdown: true }
+      : { key: page.pattern, file: page.file },
+  );
   if (args.notfoundFile !== null) {
     modules.push({ key: "/404", file: args.notfoundFile });
   }
   for (const [i, mod] of modules.entries()) {
-    lines.push(
-      `import * as mod${i} from ${JSON.stringify(join(args.root, args.routesDir, mod.file))};`,
-    );
+    if (mod.markdown === true) {
+      lines.push(
+        `import mdSrc${i} from ${JSON.stringify(`${join(args.root, args.routesDir, mod.file)}?raw`)};`,
+      );
+    } else {
+      lines.push(
+        `import * as mod${i} from ${JSON.stringify(join(args.root, args.routesDir, mod.file))};`,
+      );
+    }
   }
   for (const [i, file] of args.islandFiles.entries()) {
     lines.push(`import isl${i} from ${JSON.stringify(join(args.islandsAbsDir, file))};`);
@@ -79,7 +88,11 @@ export function serverEntrySource(args: {
     "const modules: Record<string, RouteModule> = {",
   );
   for (const [i, mod] of modules.entries()) {
-    lines.push(`  ${JSON.stringify(mod.key)}: mod${i} as unknown as RouteModule,`);
+    lines.push(
+      mod.markdown === true
+        ? `  ${JSON.stringify(mod.key)}: markdownRoute(mdSrc${i}, ${JSON.stringify(mod.file)}),`
+        : `  ${JSON.stringify(mod.key)}: mod${i} as unknown as RouteModule,`,
+    );
   }
   lines.push(
     "};",
@@ -128,10 +141,11 @@ function renderFunctionsSource(hasAppShell: boolean): string[] {
     "  config: KamskiConfig,",
     "): { title: string; meta: PageMeta | undefined; page: RenderedPage } {",
     "  const layoutChain = layoutPatternsFor(layoutPatterns, pattern).toReversed();",
+    "  const composed = composePage(mod.default, { ...props, params }, layoutChain.length > 0);",
     "  // ページと layout で props の型が異なるため、合成中の型は VNode<any> に緩める。",
-    "  let content: VNode<any> = h(mod.default, { ...props, params });",
+    "  let content: VNode<any> = composed.content;",
     "  for (const layoutPattern of layoutChain) {",
-    "    content = h(layoutComponents[layoutPattern]!, { params }, content);",
+    "    content = h(layoutComponents[layoutPattern]!, { params, slots: composed.slots, data: mod.data }, content);",
     "  }",
     hasAppShell ? "  const wrapped = h(AppShell, null, content);" : "  const wrapped = content;",
     "  return {",
@@ -201,4 +215,56 @@ function renderFunctionsSource(hasAppShell: boolean): string[] {
     "}",
     "",
   ];
+}
+
+/**
+ * 利用者プロジェクト向けのルート型（.kamski/types.d.ts の中身）。
+ * パターンのリテラル型と、パターンごとの params の型を宣言する。
+ * `*.md?raw` の宣言もここに置く：生成エントリが Markdown のソースを
+ * 読むのに使い、利用者プロジェクトの型検査で解決できるようにする。
+ */
+export function routeTypesSource(args: {
+  pages: { pattern: string }[];
+  apiRoutes: { pattern: string }[];
+}): string {
+  return [
+    "// kamski build が生成するルート型。手で編集しない。",
+    'declare module "*.md?raw" {',
+    "  const source: string;",
+    "  export default source;",
+    "}",
+    "",
+    'declare module "kamski/routes" {',
+    `  export type RoutePath = ${unionOfPatterns(args.pages.map((page) => page.pattern))};`,
+    `  export type ApiPath = ${unionOfPatterns(args.apiRoutes.map((route) => route.pattern))};`,
+    "  export interface RouteParamsMap {",
+    ...args.pages.map(
+      (page) => `    ${JSON.stringify(page.pattern)}: ${paramsTypeFor(page.pattern)};`,
+    ),
+    "  }",
+    "  export type RouteParams<P extends RoutePath> = RouteParamsMap[P];",
+    "}",
+    "",
+  ].join("\n");
+}
+
+function unionOfPatterns(patterns: string[]): string {
+  return patterns.length === 0
+    ? "never"
+    : patterns.map((pattern) => JSON.stringify(pattern)).join(" | ");
+}
+
+function paramsTypeFor(pattern: string): string {
+  const names: string[] = [];
+  for (const segment of pattern.split("/")) {
+    if (segment.startsWith("[...") && segment.endsWith("]")) {
+      names.push(segment.slice(4, -1));
+    } else if (segment.startsWith("[") && segment.endsWith("]")) {
+      names.push(segment.slice(1, -1));
+    }
+  }
+  if (names.length === 0) {
+    return "Record<string, never>";
+  }
+  return `{ ${names.map((name) => `${JSON.stringify(name)}: string`).join("; ")} }`;
 }

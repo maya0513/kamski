@@ -1,10 +1,15 @@
+import { Slot } from "kamski";
 import Counter from "../islands/Counter.tsx";
 
 export const meta = { description: "kamski の基本例：island が1つあるホームページ" };
 
 export default function Home() {
   return (
-    <main>
+    <>
+      <Slot name="header">
+        <p>この行は、ページが layout の header へ渡した名前付きスロット。</p>
+      </Slot>
+      <main>
       <h1>kamski basic example</h1>
       <p>This page ships one island; everything else is static HTML.</p>
       <Counter
@@ -17,6 +22,7 @@ export default function Home() {
           され、ハイドレーションの後もそのまま残る。
         </p>
       </Counter>
-    </main>
+      </main>
+    </>
   );
 }
