@@ -111,7 +111,7 @@ island の props は `serializer.ts` のタグ付き JSON エンコーディン�
 v0.5 で、SSG とは独立した層としてサーバランタイムを足した（sol が SSG を別に切り分けた形と同じく、静的出力の経路はそのまま残し、動的な経路は別レイヤが担う）。
 
 - 核は環境に依存しない fetch ハンドラ（`src/runtime.ts`）である。`Request` を受けて `Response` を返し、Node の API（http／fs／path）は使わない。描画は SSG／dev と同じ生成エントリの `renderRuntimeRoute` を使い、二つ目の描画経路は作らない。リクエストをまたぐ状態はモジュールスコープに持たない（isolate が退役する環境でも壊れないため）。
-- アダプタが環境依存（listen、静的ファイルの解決、バインディング）を担う。実装済みは Node アダプタ（`src/server.ts`、`kamski/server` の `startServer`）だけであり、`kamski start [root]` はその薄い CLI ラッパである。デフォルトは 127.0.0.1:8080 で、dev の 5173 と同じくハードコードする（設定項目や CLI オプションは足さない）。起動時に SSG ビルドを行い、dist と生成エントリを用意してから配信する。
+- アダプタが環境依存（listen、静的ファイルの解決、バインディング）を担う。実装済みは Node アダプタ（`src/server.ts`、`kamski/server` の `startServer`）と Cloudflare Workers アダプタ（`src/cloudflare.ts`、`kamski/cloudflare` の `createWorker`）であり、`kamski start [root]` は Node アダプタの薄い CLI ラッパである。デフォルトは 127.0.0.1:8080 で、dev の 5173 と同じくハードコードする（設定項目や CLI オプションは足さない）。起動時に SSG ビルドを行い、dist と生成エントリを用意してから配信する。
 - 配信はハイブリッド静的優先である。GET／HEAD ではまず dist の静的成果物（prerender 済みページと静的 api の出力）を探し、あれば再描画しない。ランタイムが描くのは `prerender = false` のページだけであり、api は全メソッドを実行する（静的ビルドの意味は変えない：ビルドは従来通りスキップと報告を行う）。
 - ランタイムはリクエスト時に `kamski.config.ts` を読んだり routes/ を走査したりしない。ルートの合成は生成エントリ（ビルド時）に閉じている。Node アダプタの起動時のファイル作業は dev と同じくアダプタの責務である。
 - エラーは dev と同じく最小の 500（本文はエラーの中身）で、オーバーレイは持たない。
@@ -121,9 +121,15 @@ v0.5 で、SSG とは独立した層としてサーバランタイムを足し�
 
 `routes/_middleware`（直下のみ）の default export が middleware になる。契約は Fresh 流で、`(request, next)` を受け取る。`next()` を呼ばずに `Response` を返せば短絡し、`next()` の戻りの `Response` の headers を書き換えて返してもよい。適用範囲はランタイムの動的な処理（`prerender = false` ページと api）だけであり、静的成果物は middleware を通らない。middleware からページへ値を渡す仕組みは持たない（データの出所は1つのまま）。静的ビルドは `_middleware` を分類するが適用しない。
 
-### アダプタの境界と将来の環境
+### アダプタの境界と Cloudflare Workers
 
-Cloudflare Workers 向けアダプタはまだ実装していない。ただし境界は v0.5 で確定させた：核が fetch 形であり、静的解決がアダプタ側にあるため、Workers アダプタは「fetch エントリ＋静的アセット（Workers Assets）」として核に触らずに足せる。celld は Cloudflare Workers 互換（Workers／fetch は実装済み、Node 互換は部分的）なので、その Workers アダプタがそのまま動く見込みであり、celld 固有の対応は予定しない。ランタイムの核が Node API を使わないのは、この境界を守るためである。
+v0.7 で Cloudflare Workers アダプタを足した。v0.5 で確定させた境界の通り、核（`src/runtime.ts`）には一切手を入れていない。アダプタは「fetch エントリ＋静的アセット（Workers Assets）」であり、生成エントリと `createWorker` が核へ静的解決を注入する。
+
+- `kamski build` が `.kamski/cloudflare/` に Worker エントリ（`worker.ts`）と wrangler 形式の設定（`wrangler.jsonc`）を生成する。`kamski.config.ts` に項目は足さない。デプロイはフレームワークの仕事ではなく、生成物を wrangler 等で外部から行う（CLI に deploy は足さない。`kamski dev`／`kamski start` は Node 専用のまま）。
+- Worker エントリは、Vite がビルドしたサーババンドル（`.kamski/server/entry-server.js`）を取り込む。これは Node アダプタが読み込むのと同じ成果物であり、描画経路は1つのままである。生成エントリの TSX ソースを直接取り込む形にしなかったのは、wrangler／celld が使う esbuild が Vite の `?raw` 取り込み（Markdown ページ）を処理できないためで、実測で確認した判断である。
+- 静的解決は Workers Assets バインディング（`env.ASSETS.fetch`）越しに行い、候補の意味は Node と同じ（`[相対パス, 相対パス.html, 相対パス/index.html]`、`/` は `index.html`）。生成する wrangler 設定は `run_worker_first: true` と `html_handling: "none"` を指定する：静的ファイルもまず Worker を通し、候補探索と「静的成果物に middleware を適用しない」意味論を Node と揃えるためである。
+- 契約は Node と同一である。動的ページは `{ ...props, params, request }` を受け取る同期の純粋な関数のままで、`env`（バインディング）はページ・api・middleware には渡さない。アダプタ自身が `env` を使うのは ASSETS の解決だけである。アダプタの実行経路に Node API はない（celld の Node 互換が部分的であるため、これは互換条件である）。
+- 実環境の検証は celld で行った（2026-11-28、celld 0.6.3／RustFS 1.0.7／esbuild 0.28.2）。examples/basic の生成物をデプロイし、静的ホーム、`/live` のリクエストごと描画と middleware ヘッダ、POST `/api/echo` の 201 とカスタムヘッダ、`/teapot` の 418 短絡、静的 api 出力、候補探索（`/about`）、Markdown ページ、404 のすべてが Node と同じ応答になることを HTTP で確認した。生成した設定そのまま（`.kamski/cloudflare/wrangler.jsonc`）で `wrangler deploy --dry-run` も通る。celld との差異は2点：`celld deploy` は `assets.directory` がプロジェクト内にあることを要求するため、検証では設定をアプリ直下に置く形にパッケージした（wrangler は `../../dist` のままで受け付ける）。もう1点は上記の `?raw` で、これは celld でも wrangler でも同じ制約だった。
 
 ## 設定
 
@@ -133,7 +139,7 @@ Cloudflare Workers 向けアダプタはまだ実装していない。ただし�
 
 ## パッケージの形
 
-パッケージは `kamski` 1つで、サブパス export を持つ：`.`（serializer、island、render、config、manifest）、`./client`（ブラウザ loader）、`./vite`（Vite プラグイン）、`./build`（CLI が包む SSG ビルダ）、`./dev`（dev サーバ）、`./server`（Node ランタイムアダプタ。核である `./runtime` は内部モジュールで、利用者向けの export にはしない）。2つ目のパッケージが存在理由を稼ぐまでは1つに保つ。
+パッケージは `kamski` 1つで、サブパス export を持つ：`.`（serializer、island、render、config、manifest）、`./client`（ブラウザ loader）、`./vite`（Vite プラグイン）、`./build`（CLI が包む SSG ビルダ）、`./dev`（dev サーバ）、`./server`（Node ランタイムアダプタ）、`./cloudflare`（Cloudflare Workers アダプタ。核である `./runtime` は内部モジュールで、利用者向けの export にはしない）。2つ目のパッケージが存在理由を稼ぐまでは1つに保つ。
 
 peer dependency は `preact` と `@preact/signals`（アプリが UI ランタイムを持つ。Astro/Fresh と同じ）。`preact-render-to-string` と `vite-plus` は通常の依存（フレームワーク内部でのみ使う）。preact を通常の依存に置くと、pnpm の厳密な解決でアプリ側のビルドが失敗する。その実測がこの形の根拠である。
 
@@ -161,7 +167,7 @@ JSX ランタイムは `kamski/vite` プラグインとビルド自身の oxc �
 
 lines/functions/branches/statements の100%が `vite.config.ts` のハードゲート。除外は理由をそこに明記した3件のみ：`src/index.ts`（再 export だけの barrel）、`src/ts-reset.d.ts`（型のみ）、`src/cli-entry.ts`（プロセスエントリのシム。単体テストではなく、ビルドされた bin 経由の example ビルドでエンドツーエンドに検証される）。
 
-テストは285件：モジュールごとの単体テスト、serializer の fast-check 性質テスト、クライアント loader の happy-dom テスト、fixture アプリをビルドする統合テスト、dev サーバとランタイムサーバを実際に立てるテスト。fixture のビルドはテストごとにツリー内のコピーを作って実行する（共有 fixture のその場ビルドは並列実行で競合するため）。
+テストは316件：モジュールごとの単体テスト、serializer の fast-check 性質テスト、クライアント loader の happy-dom テスト、fixture アプリをビルドする統合テスト、dev サーバとランタイムサーバを実際に立てるテスト。Cloudflare アダプタには ASSETS バインディングを模した単体テストと、同じ fixture アプリを Node アダプタと Workers アダプタの両方に通して応答を比べるパリティテストがある。fixture のビルドはテストごとにツリー内のコピーを作って実行する（共有 fixture のその場ビルドは並列実行で競合するため）。
 
 ### 証明
 
@@ -173,7 +179,7 @@ lines/functions/branches/statements の100%が `vite.config.ts` のハードゲ�
 
 ## 現在の制限
 
-- ランタイムサーバは Node アダプタのみである。Cloudflare Workers 向けアダプタはまだなく、celld 対応もそのアダプタ待ちである。静的ビルドの出力は従来通り SSG のみで、`prerender = false` のルートはスキップして報告される。
+- ランタイムのアダプタは Node と Cloudflare Workers である。Workers では `env` のバインディングを利用者コード（ページ・api・middleware）へ公開しない（アダプタが ASSETS 解決に使うだけ）。デプロイはフレームワークの範囲外で、生成した `.kamski/cloudflare/` を wrangler 等で行う。静的ビルドの出力は従来通り SSG が基本で、`prerender = false` のルートはスキップして報告される。
 - HMR は island のクライアントモジュールだけが対象である。ページと layout の編集はフルリロードで反映され、HMR が適用できない場合はフルリロードに落ちる。
 - island の children は静的コンテンツのみであり、名前付き slots はない。
 - `_middleware` は routes/ 直下のものだけがランタイムで適用される。入れ子 middleware はない。静的ビルドでは api ルートで実行されるのは GET だけである（全メソッドの実行はランタイムだけ）。

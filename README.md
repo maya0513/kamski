@@ -2,7 +2,7 @@
 
 小さな Web フレームワーク。JSX（Preact）コンポーネント、デフォルトで静的出力、JavaScript は island のためだけに配信する。Node/pnpm 上で動く。個々の決定はその都度検討し、先行するフレームワーク（Astro、Fresh、mizchi/sol）が良い答えを持っているところからは、その旨を明記して借りている。
 
-出力は SSG が基本で、`prerender = false` のルートと全メソッドの api を担うランタイムサーバ（Node）が別レイヤとしてある。設計の根拠（Astro、Fresh、Sol/Luna、Vite+、そして serializer の Lean モデルから何を学んだか）は [docs/design.md](docs/design.md) にある。
+出力は SSG が基本で、`prerender = false` のルートと全メソッドの api を担うランタイムが別レイヤとしてある（アダプタは Node と Cloudflare Workers。ビルドが `.kamski/cloudflare/` に Worker エントリと wrangler 設定を生成し、デプロイは外部で行う）。設計の根拠（Astro、Fresh、Sol/Luna、Vite+、そして serializer の Lean モデルから何を学んだか）は [docs/design.md](docs/design.md) にある。
 
 ## クイックスタート
 

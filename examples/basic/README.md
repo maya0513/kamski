@@ -4,6 +4,8 @@ kamski の完全なアプリ例。ホームページには island が1つあり�
 
 `routes/live.tsx` は `prerender = false` のページで、ビルドでは出力されず、`kamski start` がリクエストごとに描く（ページは `request` を受け取る）。`routes/api/echo.ts` は GET が静的出力され、POST はランタイムでのみ実行される（201 と `x-example-echo` ヘッダ付きで本文を返す）。`routes/_middleware.ts` は `/teapot` を 418 で短絡し、それ以外では `x-example-middleware` ヘッダを付ける（静的成果物には適用されない）。
 
+ビルドは `.kamski/cloudflare/` に Cloudflare Workers 用のエントリと wrangler 設定も生成する（同じアプリが Workers でも Node と同じ契約で動き、celld で検証済み。デプロイ自体はフレームワークの範囲外）。
+
 ```sh
 pnpm install   # リポジトリルートで
 pnpm run build # -> dist/
