@@ -5,6 +5,7 @@ import { startDevServer } from "../src/dev.ts";
 
 const here = import.meta.dirname;
 const miniV03 = join(here, "fixtures", "mini-v03");
+const miniV04 = join(here, "fixtures", "mini-v04");
 
 async function until(check: () => boolean | Promise<boolean>, timeoutMs: number): Promise<boolean> {
   if (await check()) {
@@ -220,4 +221,33 @@ describe("dev server rebuild queueing", () => {
       await server.close();
     }
   }, 120_000);
+});
+
+describe("dev server v0.4 fixture", () => {
+  it("serves markdown pages and named slots like the build does", async () => {
+    const app = await copyFixture(miniV04);
+    const server = await startDevServer(app, { port: 0 });
+    try {
+      const guide = await fetch(`http://127.0.0.1:${server.port}/guide`);
+      expect(guide.status).toBe(200);
+      const guideHtml = await guide.text();
+      expect(guideHtml).toContain("<title>v04 guide</title>");
+      expect(guideHtml).toContain("<h1>Guide</h1>");
+      expect(guideHtml).toContain("<footer>by maya</footer>");
+      const home = await fetch(`http://127.0.0.1:${server.port}/`);
+      expect(home.status).toBe(200);
+      const homeHtml = await home.text();
+      expect(homeHtml).toContain("<header><span>v04 header slot</span></header>");
+      const types = await readFile(join(app, ".kamski", "types.d.ts"), "utf8");
+      expect(types).toContain('"/blog/[slug]": { "slug": string };');
+      expect(types).toContain('export type ApiPath = "/api/hello";');
+      const routePathLine = types
+        .split("\n")
+        .find((line) => line.includes("export type RoutePath"));
+      expect(routePathLine).toContain('"/guide"');
+      expect(routePathLine).not.toContain("/api/hello");
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
 });

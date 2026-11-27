@@ -61,8 +61,15 @@ describe("buildRouteManifest", () => {
       "/api/hello",
       "/blog/[slug]",
       "/about",
+      "/notes",
       "/",
     ]);
+    expect(manifest.routes.find((r) => r.pattern === "/notes")).toEqual({
+      file: "notes.md",
+      kind: "page",
+      markdown: true,
+      pattern: "/notes",
+    });
     expect(manifest.appFile).toBe("_app.tsx");
     expect(manifest.middlewareFiles).toEqual(["_middleware.ts"]);
     expect(manifest.layouts).toEqual([
@@ -82,7 +89,7 @@ describe("buildRouteManifest", () => {
     expect(() => buildRouteManifest(["_404.tsx", "_404.ts"])).toThrow("multiple _404 files");
   });
   it("does not mistake ignored files for the _404 page", () => {
-    const manifest = buildRouteManifest(["index.tsx", "notes.md", "style.css"]);
+    const manifest = buildRouteManifest(["index.tsx", "_404.md", "notes.txt", "style.css"]);
     expect(manifest.notfoundFile).toBeNull();
     expect(manifest.routes).toHaveLength(1);
   });
@@ -357,5 +364,14 @@ describe("executeApiRouteAt", () => {
         path: "/api/bad",
       }),
     ).rejects.toThrow("api route /api/bad (/api/bad): GET must return a Response");
+  });
+});
+
+describe("classifyRouteFile markdown", () => {
+  it("classifies markdown pages and ignores markdown outside pages", () => {
+    expect(classifyRouteFile("guide.md")).toEqual({ kind: "page", pattern: "/guide" });
+    expect(classifyRouteFile("blog/post.md")).toEqual({ kind: "page", pattern: "/blog/post" });
+    expect(classifyRouteFile("api/notes.md")).toEqual({ kind: "ignored", pattern: "" });
+    expect(classifyRouteFile("_draft.md")).toEqual({ kind: "ignored", pattern: "" });
   });
 });

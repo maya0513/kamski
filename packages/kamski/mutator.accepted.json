@@ -43,6 +43,10 @@
     "reason": "存在しない config ファイルを一覧に加えても stat の失敗が catch され、スナップショットは変わらない",
     "where": "src/dev.ts:175:7 existsSync(configFile) -> true"
   },
+  "17m5flxibez": {
+    "reason": "コロンのない行のキー代替値は、元の空文字列と同じく KEY_PATTERN で弾かれて同じエラーになるため等価",
+    "where": "src/markdown.ts:127:30 \"\" -> \"Stryker was here!\""
+  },
   "18eyfovuaj4": {
     "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
     "where": "src/build.ts:315:21 { return join(outDir, \"index.html\"); } -> {}"
@@ -58,6 +62,10 @@
   "1ba4tqditrd": {
     "reason": "bin の入口行であり、テストから import されないのが正しい",
     "where": "src/cli-entry.ts:10:31 process.argv.slice(2) -> process.argv"
+  },
+  "1bv1y4i50cw": {
+    "reason": "手動シミュレーションで既存テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
+    "where": "src/manifest.ts:106:24 classified.kind === \"page\" -> true"
   },
   "1ctscmaqkna": {
     "reason": "ビルド中の再入や await 省略による並行ビルドの変異。並行に走っても最後に完了したビルドの状態で上書きされ、観測できる最終状態は変わらない。同型の変異は手動検証でもテストが落ちなかった",
@@ -83,6 +91,10 @@
     "reason": "workDir の親（アプリルート）は常に存在し mkdir は1階層のみのため、recursive と await の有無は観測できない",
     "where": "src/build.ts:222:24 { recursive: true } -> {}"
   },
+  "1gm3i14rza1": {
+    "reason": "ループ範囲外の要素は undefined で --- と一致しないため、境界を広げても結果は同一",
+    "where": "src/markdown.ts:33:19 i < lines.length -> i <= lines.length"
+  },
   "1h38lof2yao": {
     "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
     "where": "src/build.ts:377:55 \"preact\" -> \"\""
@@ -107,6 +119,10 @@
     "reason": "jsx オプションは現行ツールチェーンのデフォルトと同一で、除去や変更をしても生成物は変わらない。build.ts 側の同種の変異と同じ扱い",
     "where": "src/dev.ts:59:17 { importSource: \"preact\", runtime: \"automatic\" } -> {}"
   },
+  "1ls80i64vsh": {
+    "reason": "手動シミュレーションで既存テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
+    "where": "src/slot.ts:66:10 typeof component === \"function\" -> true"
+  },
   "1na3qa66urc": {
     "reason": "close の完了待ちの省略。close 自体は開始され、接続の終了は別途観測できる",
     "where": "src/dev.ts:276:7 await new Promise<void>((resolvePromise) => { http.close(()… -> new Promise<void>((resolvePromise) => { http.close(() => { …"
@@ -118,6 +134,14 @@
   "1s962bfmhyp": {
     "reason": "mutator のテスト選択では未検出。変異を手で適用すると render の children テストが落ちることを確認済み",
     "where": "src/island.ts:154:38 [] -> [\"Stryker was here!\"]"
+  },
+  "1saahi40a07": {
+    "reason": "patternDepth は layout の前方一致チェーンの並べ替えにのみ使われ、入れ子の前方一致では文字数順とセグメント数順が一致するため等価。手動シミュレーションでもテストが通過した",
+    "where": "src/router.ts:173:24 \"/\" -> \"\""
+  },
+  "1ss3ymwzmo1": {
+    "reason": "types.d.ts の書き込み自体は実行され、内容は後続の読み取りで検証される。await の除去で変わるのはエラー伝播と完了順序のみで通常系では観測できない。build 側は手動シミュレーションでもテストが通過した",
+    "where": "src/build.ts:164:3 await writeFile( join(workDir, \"types.d.ts\"), routeTypesSou… -> writeFile( join(workDir, \"types.d.ts\"), routeTypesSource({ …"
   },
   "1th3b7bxqvi": {
     "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
@@ -175,6 +199,14 @@
     "reason": "mkdir は親ディレクトリの存在が前提で recursive の有無は効かず、await の省略も後続処理までに完了する。build.ts 側の同種の変異と同じ扱い",
     "where": "src/dev.ts:242:3 await mkdir(workDir, { recursive: true }) -> mkdir(workDir, { recursive: true })"
   },
+  "22yitpluqou": {
+    "reason": "手動シミュレーションで既存テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
+    "where": "src/markdown.ts:240:52 { return file ?? \"frontmatter\"; } -> { return \"xyzzy\"; }"
+  },
+  "23etrbp67uc": {
+    "reason": "手動シミュレーションで既存テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
+    "where": "src/markdown.ts:143:9 token.length < 2 -> false"
+  },
   "23kla76keps": {
     "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
     "where": "src/build.ts:248:10 { jsx: { importSource: \"preact\", runtime: \"automatic\" } } -> {}"
@@ -202,6 +234,10 @@
   "28tr5bea8kw": {
     "reason": "sendNotfound の完了を待たないだけであり、応答の書き込み自体は完結する。失敗経路は hasNotfound と生成エントリの不整合が必要で構成できない",
     "where": "src/dev-http.ts:196:3 await sendNotfound(state, res) -> sendNotfound(state, res)"
+  },
+  "28zb0aco3j0": {
+    "reason": "u フラグは Unicode プロパティやケース折り畳みを使わないパターンでは意味を持たないため等価",
+    "where": "src/markdown.ts:20:24 /^-?\\d+(?:\\.\\d+)?$/u -> /^-?\\d+(?:\\.\\d+)?$/"
   },
   "291w2u9zzgg": {
     "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
@@ -267,6 +303,10 @@
     "reason": "サーババンドルのファイル名は固定で毎回上書きされるため、emptyOutDir を外しても残存ファイルは観測できない",
     "where": "src/dev.ts:117:29 true -> false"
   },
+  "4u9gf8bl63": {
+    "reason": "手動シミュレーションで既存テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
+    "where": "src/slot.ts:69:60 { return typeof value === \"object\" && value !== null && \"ty… -> { return true; }"
+  },
   "57fb7jnm8i": {
     "reason": "dev では api ルートをページより先に振り分けるため、各リストへの他種ルートの混入はリクエスト処理に到達しない",
     "where": "src/dev.ts:88:50 r.kind === \"api\" -> true"
@@ -274,6 +314,14 @@
   "5h6g0henb4": {
     "reason": "GET の有無は hasGetExport が型付きプロパティで判定しており、この項目はメソッド列挙でしか使われず、空文字列はいかなる export 名とも一致しないため観測できない",
     "where": "src/manifest.ts:268:22 \"GET\" -> \"\""
+  },
+  "5jzbwsgeri": {
+    "reason": "スカラエントリの next は次の反復で常に追い越されるため skipUntil として観測できない。効くのはネスト時の next のみ",
+    "where": "src/markdown.ts:55:75 i + 1 -> i - 1"
+  },
+  "6yrp2809dv": {
+    "reason": "手動シミュレーションで既存テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
+    "where": "src/markdown.ts:240:52 { return file ?? \"frontmatter\"; } -> { return \"\"; }"
   },
   "7tqcv8wbm2": {
     "reason": "path.join は第2引数が絶対パスでも第1引数を捨てないため、slice(1) の有無で書き出し先のパスは変わらない",
@@ -295,6 +343,14 @@
     "reason": "SSE 切断時の clients からの除去のみ。残ってもサーバ終了時にまとめて閉じられ、観測可能な振る舞いの差はない",
     "where": "src/dev-http.ts:149:5 req.on(\"close\", () => { ctx.clients.delete(res); }); -> ;"
   },
+  "f3imhdug5b": {
+    "reason": "手動シミュレーションで既存テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
+    "where": "src/entries.ts:145:5 \" // ページと layout で props の型が異なるため、合成中の型は VNode<any> に緩める。\" -> \"\""
+  },
+  "fngjfql0dq": {
+    "reason": "スロットが1つだけの場合に Fragment で包んでも描画結果は同一で観測できない",
+    "where": "src/slot.ts:91:19 list.length === 1 -> false"
+  },
   "fz17qpa7p2": {
     "reason": "timer.unref の有無はプロセス終了時の挙動のみで、サーバの応答は変わらない",
     "where": "src/dev.ts:268:3 timer.unref(); -> ;"
@@ -307,6 +363,10 @@
     "reason": "生成コード内のコメント文字列であり、実行には影響しない",
     "where": "src/entries.ts:131:5 \" // ページと layout で props の型が異なるため、合成中の型は VNode<any> に緩める。\" -> \"\""
   },
+  "k2c6jwhd0l": {
+    "reason": "u フラグは Unicode プロパティやケース折り畳みを使わないパターンでは意味を持たないため等価",
+    "where": "src/markdown.ts:19:21 /^[A-Za-z][A-Za-z0-9_-]*$/u -> /^[A-Za-z][A-Za-z0-9_-]*$/"
+  },
   "lrfp2nhlhs": {
     "reason": "dev では api ルートをページより先に振り分けるため、各リストへの他種ルートの混入はリクエスト処理に到達しない",
     "where": "src/dev.ts:145:26 r.kind === \"page\" -> true"
@@ -318,6 +378,10 @@
   "namxazu96": {
     "reason": "SSE 切断時の clients からの除去のみ。残ってもサーバ終了時にまとめて閉じられ、観測可能な振る舞いの差はない",
     "where": "src/dev-http.ts:149:12 \"close\" -> \"\""
+  },
+  "nya1nbjea": {
+    "reason": "types.d.ts の書き込み自体は実行され、内容は後続の読み取りで検証される。await の除去で変わるのはエラー伝播と完了順序のみで通常系では観測できない。build 側は手動シミュレーションでもテストが通過した",
+    "where": "src/dev.ts:105:5 await writeFile( join(ctx.workDir, \"types.d.ts\"), routeType… -> writeFile( join(ctx.workDir, \"types.d.ts\"), routeTypesSourc…"
   },
   "osdoik9a91": {
     "reason": "await を外しても書き込み自体は発行され、完了タイミングの差はテストで安定して観測できない",
@@ -362,6 +426,10 @@
   "xfffkspqox": {
     "reason": "エントリ書き込みの await 省略。書き込みは後続の viteBuild の読み取りまでに完了し、結果は変わらない。build.ts 側の同種の変異と同じ扱い",
     "where": "src/dev.ts:103:5 await Promise.all( islandFiles.map(async (file) => { const … -> Promise.all( islandFiles.map(async (file) => { const name =…"
+  },
+  "xznh7mtnex": {
+    "reason": "catch を空にしても attempt() の戻り値は undefined のままで同一",
+    "where": "src/markdown.ts:167:13 { return undefined; } -> {}"
   },
   "yqyor1caax": {
     "reason": "条件を広げると \"/\" が \"\" になるが、ルータが \"\" を \"/\" と同一視するため到達するルートは変わらない。手動検証でも差が出なかった",

@@ -1,0 +1,210 @@
+import { h } from "preact";
+import { renderToString } from "preact-render-to-string";
+import { describe, expect, it } from "vite-plus/test";
+import { markdownRoute, parseFrontmatter, renderMarkdown } from "../src/markdown.ts";
+
+describe("parseFrontmatter", () => {
+  it("treats a source without frontmatter as all body", () => {
+    const { data, body } = parseFrontmatter("# Title\n\nbody\n");
+    expect(data).toEqual({});
+    expect(body).toBe("# Title\n\nbody\n");
+  });
+
+  it("parses scalars and one level of nesting", () => {
+    const source = [
+      "---",
+      "title: Hello",
+      "count: 42",
+      "ratio: 1.5",
+      "draft: false",
+      "meta:",
+      "  description: a guide",
+      "  image: /og.png",
+      "---",
+      "# Body",
+      "",
+    ].join("\n");
+    const { data, body } = parseFrontmatter(source);
+    expect(data).toEqual({
+      count: 42,
+      draft: false,
+      meta: { description: "a guide", image: "/og.png" },
+      ratio: 1.5,
+      title: "Hello",
+    });
+    expect(body).toBe("# Body\n");
+  });
+
+  it("parses quoted strings with escapes", () => {
+    const { data } = parseFrontmatter(
+      "---\ntitle: \"a \\\"quoted\\\" title\"\nsub: 'it''s'\n---\n",
+    );
+    expect(data).toEqual({ sub: "it's", title: 'a "quoted" title' });
+  });
+
+  it("parses true, skips blank lines, and resumes after a nested block", () => {
+    const source = [
+      "---",
+      "published: true",
+      "",
+      "meta:",
+      "  description: d",
+      "  ",
+      "title: after",
+      "---",
+      "body",
+    ].join("\n");
+    const { data, body } = parseFrontmatter(source);
+    expect(data).toEqual({ meta: { description: "d" }, published: true, title: "after" });
+    expect(body).toBe("body");
+  });
+
+  it("rejects a line indented deeper than the nested level", () => {
+    expect(() => parseFrontmatter("---\nmeta:\n  description: d\n   extra: x\n---\n")).toThrow(
+      "unexpected indentation",
+    );
+  });
+
+  it("rejects duplicate keys inside a nested block", () => {
+    expect(() => parseFrontmatter("---\nmeta:\n  description: a\n  description: b\n---\n")).toThrow(
+      'duplicate key "description"',
+    );
+  });
+
+  it("rejects an unclosed frontmatter block", () => {
+    expect(() => parseFrontmatter("---\ntitle: x\n")).toThrow("not closed");
+  });
+
+  it("rejects duplicate keys, with the file and line in the message", () => {
+    expect(() => parseFrontmatter("---\ntitle: a\ntitle: b\n---\n", "guide.md")).toThrow(
+      'duplicate key "title" (guide.md line 3)',
+    );
+  });
+
+  it("rejects a key without a value and unexpected indentation", () => {
+    expect(() => parseFrontmatter("---\ntitle:\n---\n")).toThrow('key "title" has no value');
+    expect(() => parseFrontmatter("---\n  title: x\n---\n")).toThrow("unexpected indentation");
+  });
+
+  it("rejects lines that are not key-value pairs", () => {
+    expect(() => parseFrontmatter("---\njust text\n---\n")).toThrow('expected "key: value"');
+    expect(() => parseFrontmatter("---\ntitle:x\n---\n")).toThrow('space after ":"');
+  });
+
+  it("rejects deeper nesting and list values", () => {
+    expect(() => parseFrontmatter("---\nmeta:\n  sub:\n---\n")).toThrow("nest at most one level");
+    expect(() => parseFrontmatter("---\ntags: [a, b]\n---\n")).toThrow("not supported");
+    expect(() => parseFrontmatter("---\ndata: {a: 1}\n---\n")).toThrow("not supported");
+  });
+
+  it("rejects unterminated quoted strings", () => {
+    expect(() => parseFrontmatter('---\ntitle: "abc\n---\n')).toThrow("invalid double-quoted");
+    expect(() => parseFrontmatter("---\ntitle: 'abc\n---\n")).toThrow("invalid single-quoted");
+  });
+});
+
+describe("renderMarkdown", () => {
+  it("renders GFM through marked", () => {
+    const html = renderMarkdown("# Hi\n\n| a |\n| - |\n| 1 |\n");
+    expect(html).toContain("<h1>Hi</h1>");
+    expect(html).toContain("<table>");
+  });
+});
+
+describe("markdownRoute", () => {
+  it("maps frontmatter onto the route module contract", () => {
+    const mod = markdownRoute(
+      "---\ntitle: Guide\nauthor: maya\nmeta:\n  description: d\n  image: /i.png\n---\n# Body\n",
+      "guide.md",
+    );
+    expect(mod.title).toBe("Guide");
+    expect(mod.meta).toEqual({ description: "d", image: "/i.png" });
+    expect(mod.data).toEqual({
+      author: "maya",
+      meta: { description: "d", image: "/i.png" },
+      title: "Guide",
+    });
+    expect(mod.prerender).toBeUndefined();
+    expect(renderToString(h(mod.default, {}))).toBe("<div><h1>Body</h1>\n</div>");
+  });
+
+  it("honors prerender = false and leaves meta unset without frontmatter", () => {
+    const mod = markdownRoute("---\nprerender: false\n---\n# Body\n");
+    expect(mod.prerender).toBe(false);
+    expect(mod.meta).toBeUndefined();
+    expect(mod.title).toBeUndefined();
+  });
+
+  it("rejects mistyped contract fields", () => {
+    expect(() => markdownRoute("---\ntitle: 42\n---\n")).toThrow("title must be a string");
+    expect(() => markdownRoute("---\nprerender: yes\n---\n")).toThrow(
+      "prerender must be a boolean",
+    );
+    expect(() => markdownRoute("---\nmeta: hello\n---\n")).toThrow("meta must be a map");
+    expect(() => markdownRoute("---\nmeta:\n  og: x\n---\n")).toThrow('unknown meta field "og"');
+    expect(() => markdownRoute("---\nmeta:\n  description: 3\n---\n")).toThrow(
+      "meta.description must be a string",
+    );
+  });
+});
+
+describe("frontmatter edge cases", () => {
+  it("rejects keys that do not start with a letter or carry trailing junk", () => {
+    expect(() => parseFrontmatter("---\n1abc: x\n---\n")).toThrow('expected "key: value"');
+    expect(() => parseFrontmatter("---\nabc!: x\n---\n")).toThrow('expected "key: value"');
+  });
+
+  it("rejects lines without a colon, naming the line", () => {
+    expect(() => parseFrontmatter("---\nhello\n---\n")).toThrow(
+      'expected "key: value", got "hello" (line 2)',
+    );
+  });
+
+  it("accepts one-letter keys", () => {
+    expect(parseFrontmatter("---\na: 1\n---\n").data).toEqual({ a: 1 });
+  });
+
+  it("parses multi-digit decimals and keeps alphanumeric scalars as strings", () => {
+    const { data } = parseFrontmatter("---\nprice: 1.55\ncode: a1\nver: 1a\n---\n");
+    expect(data).toEqual({ code: "a1", price: 1.55, ver: "1a" });
+  });
+
+  it("parses an empty single-quoted string", () => {
+    expect(parseFrontmatter("---\nempty: ''\n---\n").data).toEqual({ empty: "" });
+  });
+
+  it("tolerates trailing whitespace on entry lines", () => {
+    const { data } = parseFrontmatter("---\ntitle: hi \nother: x\t\n---\n");
+    expect(data).toEqual({ other: "x", title: "hi" });
+  });
+
+  it("skips whitespace-only lines, including tab-only lines inside nested blocks", () => {
+    const source = "---\ntitle: x\n   \nmeta:\n  description: d\n  \t\n  image: /i.png\n---\n";
+    expect(parseFrontmatter(source).data).toEqual({
+      meta: { description: "d", image: "/i.png" },
+      title: "x",
+    });
+  });
+
+  it("reports exact line numbers for errors inside nested blocks", () => {
+    const source = "---\nmeta:\n  description: a\n  description: b\n---\n";
+    expect(() => parseFrontmatter(source, "guide.md")).toThrow(
+      'duplicate key "description" (guide.md line 4)',
+    );
+  });
+
+  it("reports exact line numbers for indentation errors and file-less errors", () => {
+    expect(() => parseFrontmatter("---\ntitle: x\n  bad: y\n---\n", "guide.md")).toThrow(
+      "unexpected indentation (guide.md line 3)",
+    );
+    expect(() => parseFrontmatter("---\n1abc: x\n---\n")).toThrow(
+      'expected "key: value", got "1abc: x" (line 2)',
+    );
+  });
+
+  it("names the frontmatter placeholder in route errors without a file", () => {
+    expect(() => markdownRoute("---\ntitle: 42\n---\n")).toThrow(
+      "frontmatter: title must be a string (frontmatter)",
+    );
+  });
+});
