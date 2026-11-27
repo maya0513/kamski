@@ -17,6 +17,7 @@ export function serverEntrySource(args: {
   islandFiles: string[];
   islandsAbsDir: string;
   frameworkIndex: string;
+  middlewareFile?: string | null;
 }): string {
   const lines: string[] = [
     "// kamski build が生成するサーバエントリ。型検査は利用者プロジェクト側で行う。",
@@ -25,6 +26,7 @@ export function serverEntrySource(args: {
     "  composePage,",
     "  executeApiRoute,",
     "  executeApiRouteAt,",
+    "  executeRuntimeApi,",
     "  expandStaticPaths,",
     "  layoutPatternsFor,",
     "  markdownRoute,",
@@ -35,6 +37,7 @@ export function serverEntrySource(args: {
     "  type IslandInfo,",
     "  type KamskiConfig,",
     "  type LayoutProps,",
+    "  type Middleware,",
     "  type PageMeta,",
     "  type RenderedPage,",
     "  type RouteModule,",
@@ -43,6 +46,12 @@ export function serverEntrySource(args: {
   if (args.appFile !== null) {
     lines.push(
       `import AppShell from ${JSON.stringify(join(args.root, args.routesDir, args.appFile))};`,
+    );
+  }
+  const middlewareFile = args.middlewareFile ?? null;
+  if (middlewareFile !== null) {
+    lines.push(
+      `import middlewareFn from ${JSON.stringify(join(args.root, args.routesDir, middlewareFile))};`,
     );
   }
   for (const [i, layout] of args.layouts.entries()) {
@@ -108,6 +117,9 @@ export function serverEntrySource(args: {
       (route, i) => `  ${JSON.stringify(route.pattern)}: api${i} as unknown as ApiModule,`,
     ),
     "};",
+    middlewareFile === null
+      ? "export const middleware: Middleware | null = null;"
+      : "export const middleware: Middleware | null = middlewareFn as unknown as Middleware;",
     ...renderFunctionsSource(args.appFile !== null),
   );
   return lines.join("\n");
@@ -139,9 +151,10 @@ function renderFunctionsSource(hasAppShell: boolean): string[] {
     "  params: Record<string, string>,",
     "  props: Record<string, unknown>,",
     "  config: KamskiConfig,",
+    "  request?: Request,",
     "): { title: string; meta: PageMeta | undefined; page: RenderedPage } {",
     "  const layoutChain = layoutPatternsFor(layoutPatterns, pattern).toReversed();",
-    "  const composed = composePage(mod.default, { ...props, params }, layoutChain.length > 0);",
+    "  const composed = composePage(mod.default, { ...props, params, ...(request === undefined ? {} : { request }) }, layoutChain.length > 0);",
     "  // ページと layout で props の型が異なるため、合成中の型は VNode<any> に緩める。",
     "  let content: VNode<any> = composed.content;",
     "  for (const layoutPattern of layoutChain) {",
@@ -203,6 +216,36 @@ function renderFunctionsSource(hasAppShell: boolean): string[] {
     "    results.push(await executeApiRoute(mod, pattern));",
     "  }",
     "  return results;",
+    "}",
+    "export async function renderRuntimeRoute(",
+    "  pattern: string,",
+    "  pathname: string,",
+    "  params: Record<string, string>,",
+    "  request: Request,",
+    "  config: KamskiConfig,",
+    "): Promise<{ title: string; meta: PageMeta | undefined; page: RenderedPage } | { skipped: true }> {",
+    "  const mod = modules[pattern];",
+    "  if (mod === undefined) throw new Error(`unknown page pattern: ${pattern}`);",
+    "  if (mod.prerender !== false) return { skipped: true };",
+    "  let props: Record<string, unknown> = {};",
+    "  let routeParams = params;",
+    "  if (pattern.includes('[') && mod.getStaticPaths !== undefined) {",
+    "    const entry = expandStaticPaths(pattern, await mod.getStaticPaths()).find((e) => e.path === pathname);",
+    "    if (entry !== undefined) {",
+    "      props = entry.props;",
+    "      routeParams = entry.params;",
+    "    }",
+    "  }",
+    "  return renderOne(pattern, mod, routeParams, props, config, request);",
+    "}",
+    "export async function executeRuntimeApiAt(",
+    "  pattern: string,",
+    "  params: Record<string, string>,",
+    "  request: Request,",
+    "): Promise<Response | null> {",
+    "  const mod = apiModules[pattern];",
+    "  if (mod === undefined) throw new Error(`unknown api pattern: ${pattern}`);",
+    "  return executeRuntimeApi(mod, pattern, { params, request });",
     "}",
     "export async function buildApiEndpointAt(",
     "  pattern: string,",

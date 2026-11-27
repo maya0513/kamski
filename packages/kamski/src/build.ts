@@ -20,6 +20,7 @@ import { loadConfigFromFile, build as viteBuild } from "vite-plus";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
 import { buildRouteManifest, type ApiExecution, type PageMeta } from "./manifest.ts";
+import type { Middleware } from "./runtime-api.ts";
 import {
   islandEntrySource,
   loaderEntrySource,
@@ -70,6 +71,19 @@ export interface ServerEntryModule {
     pattern: string,
     concrete: { params: Record<string, string>; path: string },
   ): Promise<ApiExecution>;
+  renderRuntimeRoute(
+    pattern: string,
+    pathname: string,
+    params: Record<string, string>,
+    request: Request,
+    config: KamskiConfig,
+  ): Promise<{ title: string; meta: PageMeta | undefined; page: RenderedPage } | { skipped: true }>;
+  executeRuntimeApiAt(
+    pattern: string,
+    params: Record<string, string>,
+    request: Request,
+  ): Promise<Response | null>;
+  middleware: Middleware | null;
 }
 
 export async function loadAppConfig(root: string): Promise<KamskiConfig> {
@@ -154,6 +168,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       islandFiles,
       islandsAbsDir: islandsAbs,
       layouts: manifest.layouts,
+      middlewareFile: manifest.middlewareFiles.find((file) => !file.includes("/")) ?? null,
       notfoundFile: manifest.notfoundFile,
       pages,
       root,

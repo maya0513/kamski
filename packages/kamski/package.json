@@ -25,6 +25,10 @@
       "import": "./dist/dev.js",
       "types": "./dist/dev.d.ts"
     },
+    "./server": {
+      "import": "./dist/server.js",
+      "types": "./dist/server.d.ts"
+    },
     "./package.json": "./package.json",
     "./vite": {
       "import": "./dist/vite.js",

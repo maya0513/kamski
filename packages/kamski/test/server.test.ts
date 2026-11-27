@@ -1,0 +1,237 @@
+import { cp, mkdtemp } from "node:fs/promises";
+import { connect } from "node:net";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { buildApp } from "../src/build.ts";
+import { startServer, type RuntimeServer } from "../src/server.ts";
+
+const here = import.meta.dirname;
+const miniV05 = join(here, "fixtures", "mini-v05");
+
+async function copyFixture(src: string): Promise<string> {
+  const dir = await mkdtemp(join(here, ".tmp-"));
+  const app = join(dir, "app");
+  await cp(src, app, { recursive: true });
+  return app;
+}
+
+async function rawRequest(port: number, request: string): Promise<string> {
+  const data = await new Promise<string>((resolvePromise, rejectPromise) => {
+    const socket = connect(port, "127.0.0.1", () => {
+      socket.write(request);
+    });
+    let collected = "";
+    socket.on("data", (chunk) => {
+      collected += chunk.toString();
+      // 応答が届いたら少し待ってから閉じる（チャンクの途中では切らない）。
+      setTimeout(() => {
+        socket.destroy();
+        resolvePromise(collected);
+      }, 300);
+    });
+    socket.on("error", rejectPromise);
+    socket.setTimeout(3000, () => {
+      socket.destroy();
+      resolvePromise(collected);
+    });
+  });
+  return data;
+}
+
+describe("buildApp v0.5 fixture", () => {
+  it("skips the runtime page and the runtime api in the static build", async () => {
+    const result = await buildApp(await copyFixture(miniV05));
+    expect(result.skipped).toContain("/live");
+    expect(result.skipped).toContain("/users/[id]");
+    expect(result.skipped).toContain("/api/live");
+    expect(result.written).toContain("dist/index.html");
+    expect(result.written.some((file) => file.startsWith("dist/live"))).toBe(false);
+    expect(result.endpoints.map((endpoint) => endpoint.path)).toContain("/api/echo");
+    expect(result.notes).toContain("api /api/echo: POST is not executed in a static build");
+  }, 60_000);
+});
+
+describe("runtime server", () => {
+  let server: RuntimeServer;
+  let app = "";
+  let base = "";
+  beforeAll(async () => {
+    app = await copyFixture(miniV05);
+    server = await startServer(app, { port: 0 });
+    base = `http://127.0.0.1:${server.port}`;
+  }, 60_000);
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it("serves prerendered pages and public files from dist without middleware", async () => {
+    const res = await fetch(`${base}/`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-middleware")).toBeNull();
+    expect(await res.text()).toContain("<h1>v05 home</h1>");
+    const robots = await fetch(`${base}/robots.txt`);
+    expect(robots.status).toBe(200);
+    expect(robots.headers.get("content-type")).toContain("text/plain");
+    expect(await robots.text()).toBe("v05 robots\n");
+  });
+
+  it("renders prerender = false pages on demand with params and request", async () => {
+    const res = await fetch(`${base}/live`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-middleware")).toBe("applied");
+    expect(await res.text()).toContain("live page /live via GET");
+    const user = await fetch(`${base}/users/42`);
+    expect(user.status).toBe(200);
+    expect(await user.text()).toContain("user 42 via GET");
+    const known = await fetch(`${base}/users/7`);
+    expect(known.status).toBe(200);
+    // GetStaticPaths の props は、ランタイムでもそのままページへ渡る。
+    expect(await known.text()).toContain("user 7 name Ada via GET");
+    const about = await fetch(`${base}/about`);
+    expect(about.status).toBe(200);
+    expect(await about.text()).toContain("about mini-v05");
+    const trailed = await fetch(`${base}/live/`);
+    expect(trailed.status).toBe(200);
+    // ルーティングは末尾スラッシュを正規化するが、ページが受け取る
+    // Request は実際の URL のままである。
+    expect(await trailed.text()).toContain("live page /live/ via GET");
+  });
+
+  it("executes every api method in the runtime and honors the full Response", async () => {
+    const posted = await fetch(`${base}/api/echo`, { body: "hello runtime", method: "POST" });
+    expect(posted.status).toBe(201);
+    expect(posted.headers.get("x-echo")).toBe("yes");
+    expect(posted.headers.get("x-middleware")).toBe("applied");
+    expect(await posted.text()).toBe("hello runtime");
+    const put = await fetch(`${base}/api/echo`, { method: "PUT" });
+    expect(put.status).toBe(202);
+    expect(await put.text()).toBe("put accepted");
+    const submitted = await fetch(`${base}/api/submit`, { method: "POST" });
+    expect(submitted.status).toBe(200);
+    expect(await submitted.text()).toBe('{"submitted":true}');
+  });
+
+  it("serves the static GET api output from dist and runs prerender = false api live", async () => {
+    const res = await fetch(`${base}/api/echo`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-middleware")).toBeNull();
+    expect(await res.text()).toBe('{"method":"GET"}');
+    const live = await fetch(`${base}/api/live`);
+    expect(live.status).toBe(200);
+    expect(live.headers.get("x-middleware")).toBe("applied");
+    expect(await live.text()).toBe('{"custom":"","live":true,"url":"/api/live"}');
+  });
+
+  it("answers 404 through the 404 page for missing routes and unhandled methods", async () => {
+    const res = await fetch(`${base}/missing`);
+    expect(res.status).toBe(404);
+    expect(await res.text()).toContain("v05 not found");
+    const wrongMethod = await fetch(`${base}/api/submit`);
+    expect(wrongMethod.status).toBe(404);
+    expect(await wrongMethod.text()).toContain("v05 not found");
+  });
+
+  it("lets middleware short-circuit a path before routing", async () => {
+    const res = await fetch(`${base}/blocked`);
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe("blocked by middleware");
+  });
+
+  it("answers HEAD for a static page without a body", async () => {
+    const res = await fetch(`${base}/`, { method: "HEAD" });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("");
+  });
+
+  it("accepts array-valued headers", async () => {
+    const withCookies = await rawRequest(
+      server.port,
+      "GET /live HTTP/1.1\r\nHost: localhost\r\nSet-Cookie: a=1\r\nSet-Cookie: b=2\r\nConnection: close\r\n\r\n",
+    );
+    expect(withCookies).toContain("200");
+    expect(withCookies).toContain("live page /live via GET");
+  }, 15_000);
+
+  it("answers 500 when writing the response body fails", async () => {
+    const errorRes = await fetch(`${base}/fail-error`);
+    expect(errorRes.status).toBe(500);
+    expect(await errorRes.text()).toBe("stream boom");
+    const stringRes = await fetch(`${base}/fail-string`);
+    expect(stringRes.status).toBe(500);
+    expect(await stringRes.text()).toBe("string stream failure");
+  });
+
+  it("binds port 8080 by default and with empty options", async () => {
+    const plain = await startServer(app);
+    expect(plain.port).toBe(8080);
+    await plain.close();
+    const emptyOptions = await startServer(app, {});
+    expect(emptyOptions.port).toBe(8080);
+    await emptyOptions.close();
+  }, 60_000);
+
+  it("rejects when the port is already in use", async () => {
+    await expect(startServer(app, { port: server.port })).rejects.toThrow();
+  }, 60_000);
+});
+
+describe("runtime server files and headers", () => {
+  let server: RuntimeServer;
+  let base = "";
+  beforeAll(async () => {
+    server = await startServer(await copyFixture(miniV05), { port: 0 });
+    base = `http://127.0.0.1:${server.port}`;
+  }, 60_000);
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it("serves static files with the content type for their extension", async () => {
+    const cases: [string, string][] = [
+      ["/", "text/html; charset=utf-8"],
+      ["/robots.txt", "text/plain; charset=utf-8"],
+      ["/style.css", "text/css; charset=utf-8"],
+      ["/data.json", "application/json"],
+      ["/app.js", "text/javascript; charset=utf-8"],
+      ["/img.svg", "image/svg+xml"],
+      ["/pic.png", "image/png"],
+      ["/photo.jpg", "image/jpeg"],
+      ["/photo2.jpeg", "image/jpeg"],
+      ["/notes.md", "text/plain; charset=utf-8"],
+      ["/icon.ico", "image/x-icon"],
+      ["/blob.bin", "application/octet-stream"],
+    ];
+    await Promise.all(
+      cases.map(async ([path, type]) => {
+        const res = await fetch(`${base}${path}`);
+        expect(res.status).toBe(200);
+        expect(res.headers.get("content-type")).toBe(type);
+        await res.arrayBuffer();
+      }),
+    );
+  });
+
+  it("passes request headers to runtime api handlers, joining repeated ones", async () => {
+    const res = await fetch(`${base}/api/echo`, {
+      body: "hi",
+      headers: { "x-custom": "hello" },
+      method: "POST",
+    });
+    expect(res.status).toBe(201);
+    expect(res.headers.get("x-echo-custom")).toBe("hello");
+    const raw = await rawRequest(
+      server.port,
+      "POST /api/echo HTTP/1.1\r\n" +
+        "Host: 127.0.0.1\r\n" +
+        "Content-Length: 2\r\n" +
+        "set-cookie: x=1\r\n" +
+        "set-cookie: y=2\r\n" +
+        "Connection: close\r\n\r\n" +
+        "hi",
+    );
+    expect(raw).toContain("x-echo-cookie: x=1, y=2");
+    const live = await fetch(`${base}/api/live`, { headers: { "x-custom": "get" } });
+    expect(live.status).toBe(200);
+    expect(await live.text()).toContain('"custom":"get"');
+  });
+});

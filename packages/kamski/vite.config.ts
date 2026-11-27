@@ -85,6 +85,15 @@ export default defineConfig({
         },
       },
       {
+        files: ["src/server.ts"],
+        rules: {
+          // 生成されたサーババンドルと listen 後のアドレスは動的な
+          // 境界で、その形は契約で固定されている（dev と同じ事情）。
+          "typescript/no-unsafe-type-assertion": "off",
+          "typescript/non-nullable-type-assertion-style": "off",
+        },
+      },
+      {
         files: ["src/dev-http.ts"],
         rules: {
           // Api の notes と skipped の報告はサーバのコンソールへ出す。
@@ -179,6 +188,7 @@ export default defineConfig({
       "src/vite.ts",
       "src/build.ts",
       "src/dev.ts",
+      "src/server.ts",
       "src/cli.ts",
       "src/cli-entry.ts",
     ],

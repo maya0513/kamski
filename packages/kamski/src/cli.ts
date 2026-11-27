@@ -1,13 +1,14 @@
 /**
- * Kamski CLI。持つのは `build`（SSG）と `dev`（dev サーバ）だけ。
+ * Kamski CLI。持つのは `build`（SSG）と `dev`（dev サーバ）と `start`（ランタイム）だけ。
  * 習った相手：Sol の CLI（表面全体が new/dev/build）——表面は
  * 小さく保つ。
  */
 import { resolve } from "node:path";
 import { buildApp } from "./build.ts";
 import { startDevServer } from "./dev.ts";
+import { startServer } from "./server.ts";
 
-export const USAGE = "usage: kamski <build|dev> [root]";
+export const USAGE = "usage: kamski <build|dev|start> [root]";
 
 export async function main(argv: string[]): Promise<number> {
   const [command, root] = argv;
@@ -18,6 +19,11 @@ export async function main(argv: string[]): Promise<number> {
   if (command === "dev") {
     const server = await startDevServer(resolve(root ?? "."));
     console.log(`dev server: http://localhost:${server.port}/`);
+    return 0;
+  }
+  if (command === "start") {
+    const server = await startServer(resolve(root ?? "."));
+    console.log(`server: http://localhost:${server.port}/`);
     return 0;
   }
   if (command !== "build") {

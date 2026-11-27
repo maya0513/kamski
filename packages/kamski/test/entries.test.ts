@@ -31,9 +31,41 @@ describe("serverEntrySource markdown pages", () => {
   it("composes pages through composePage and passes slots and data to layouts", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain(
-      "composePage(mod.default, { ...props, params }, layoutChain.length > 0)",
+      "composePage(mod.default, { ...props, params, ...(request === undefined ? {} : { request }) }, layoutChain.length > 0)",
     );
     expect(source).toContain("{ params, slots: composed.slots, data: mod.data }");
+  });
+});
+
+describe("serverEntrySource runtime wiring", () => {
+  it("exports a null middleware and the runtime functions without a middleware file", () => {
+    const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
+    expect(source).toContain("export const middleware: Middleware | null = null;");
+    expect(source).toContain("export async function renderRuntimeRoute(");
+    expect(source).toContain("if (mod.prerender !== false) return { skipped: true };");
+    expect(source).toContain("export async function executeRuntimeApiAt(");
+    expect(source).toContain("return executeRuntimeApi(mod, pattern, { params, request });");
+    expect(source).toContain("...(request === undefined ? {} : { request })");
+  });
+
+  it("imports and re-exports the root middleware when a middleware file exists", () => {
+    const source = serverEntrySource({
+      apiRoutes: [],
+      appFile: null,
+      frameworkIndex: '"/fw/index.ts"',
+      islandFiles: [],
+      islandsAbsDir: "/app/islands",
+      layouts: [],
+      middlewareFile: "_middleware.ts",
+      notfoundFile: null,
+      pages: [{ pattern: "/", file: "index.tsx" }],
+      root: "/app",
+      routesDir: "routes",
+    });
+    expect(source).toContain('import middlewareFn from "/app/routes/_middleware.ts";');
+    expect(source).toContain(
+      "export const middleware: Middleware | null = middlewareFn as unknown as Middleware;",
+    );
   });
 });
 

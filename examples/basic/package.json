@@ -8,7 +8,8 @@
   "private": true,
   "scripts": {
     "build": "kamski build",
-    "dev": "kamski dev"
+    "dev": "kamski dev",
+    "start": "kamski start"
   },
   "type": "module",
   "version": "0.1.0"

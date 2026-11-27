@@ -1,0 +1,162 @@
+/**
+ * ランタイムの核：環境に依存しない fetch ハンドラ。Request を受けて
+ * Response を返す純粋な層で、Node の API（http／fs／path）は使わない。
+ * 描画は SSG／dev と同じ生成エントリ（renderRuntimeRoute）を使い、
+ * 静的ファイルの解決はアダプタが注入する resolveStatic に委ねる。
+ * 環境依存（listen、静的ファイル、バインディング）はアダプタ側の
+ * 責務であり、この核に Cloudflare Workers 向けアダプタを足すときも
+ * ここは触らない（celld は Workers 互換のため、そのまま動く）。
+ *
+ * 配信の規則（ハイブリッド静的優先）：
+ * - GET／HEAD ではまず静的成果物（dist）を探し、あれば再描画しない。
+ * - ランタイムが描くのは prerender = false のページだけであり、
+ *   api は全メソッドを実行し、Response をそのまま返す。
+ * - _middleware（ルートのみ）は動的な処理（ページと api）にだけ
+ *   適用される。静的成果物は middleware を通らない。
+ * リクエストをまたぐ状態はモジュールスコープに持たない（isolate が
+ * 退役する環境でも壊れないため）。
+ */
+import type { KamskiConfig } from "./config.ts";
+import type { PageMeta } from "./manifest.ts";
+import type { Middleware } from "./runtime-api.ts";
+import { type RenderedPage, renderDocument } from "./render.ts";
+import type { Router } from "./router.ts";
+
+export interface RuntimeRendered {
+  title: string;
+  meta: PageMeta | undefined;
+  page: RenderedPage;
+}
+
+/** 生成エントリがランタイム向けに公開する関数の形。 */
+export interface RuntimeEntry {
+  renderRuntimeRoute(
+    pattern: string,
+    pathname: string,
+    params: Record<string, string>,
+    request: Request,
+    config: KamskiConfig,
+  ): Promise<RuntimeRendered | { skipped: true }>;
+  renderRoute(
+    pattern: string,
+    pathname: string,
+    params: Record<string, string>,
+    config: KamskiConfig,
+  ): Promise<RuntimeRendered | { skipped: true }>;
+  executeRuntimeApiAt(
+    pattern: string,
+    params: Record<string, string>,
+    request: Request,
+  ): Promise<Response | null>;
+  middleware: Middleware | null;
+}
+
+export interface RuntimeApp {
+  config: KamskiConfig;
+  pages: Router<string>;
+  apis: Router<string>;
+  hasNotfound: boolean;
+  entry: RuntimeEntry;
+}
+
+/** 静的成果物の解決はアダプタの責務。なければ null を返す。 */
+export type StaticResolver = (pathname: string) => Promise<Response | null>;
+
+/** エラー応答の本文。Error でない throw は String 化する。 */
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function textResponse(status: number, body: string): Response {
+  return new Response(body, {
+    headers: { "content-type": "text/plain; charset=utf-8" },
+    status,
+  });
+}
+
+function documentResponse(app: RuntimeApp, status: number, rendered: RuntimeRendered): Response {
+  const html = renderDocument({
+    lang: app.config.lang,
+    loaderSrc: "/assets/client.js",
+    page: rendered.page,
+    title: rendered.title,
+    ...(rendered.meta === undefined ? {} : { meta: rendered.meta }),
+  });
+  return new Response(html, {
+    headers: { "content-type": "text/html; charset=utf-8" },
+    status,
+  });
+}
+
+async function notFoundResponse(app: RuntimeApp): Promise<Response> {
+  if (!app.hasNotfound) {
+    return textResponse(404, "not found");
+  }
+  const rendered = await app.entry.renderRoute("/404", "/404", {}, app.config);
+  if ("skipped" in rendered) {
+    return textResponse(404, "not found");
+  }
+  return documentResponse(app, 404, rendered);
+}
+
+export function createRuntimeHandler(
+  app: RuntimeApp,
+  resolveStatic: StaticResolver,
+): (request: Request) => Promise<Response> {
+  const dispatch = async (request: Request, pathname: string): Promise<Response> => {
+    const apiMatch = app.apis.match(pathname);
+    if (apiMatch !== null) {
+      const response = await app.entry.executeRuntimeApiAt(
+        apiMatch.pattern,
+        apiMatch.params,
+        request,
+      );
+      return response ?? (await notFoundResponse(app));
+    }
+    const pageMatch = app.pages.match(pathname);
+    if (pageMatch !== null) {
+      const rendered = await app.entry.renderRuntimeRoute(
+        pageMatch.pattern,
+        pathname,
+        pageMatch.params,
+        request,
+        app.config,
+      );
+      if ("skipped" in rendered) {
+        return notFoundResponse(app);
+      }
+      return documentResponse(app, 200, rendered);
+    }
+    return notFoundResponse(app);
+  };
+  return async (request: Request): Promise<Response> => {
+    try {
+      const url = new URL(request.url);
+      let { pathname } = url;
+      if (pathname.length > 1 && pathname.endsWith("/")) {
+        pathname = pathname.slice(0, -1);
+      }
+      if (request.method === "GET" || request.method === "HEAD") {
+        const staticResponse = await resolveStatic(pathname);
+        if (staticResponse !== null) {
+          return staticResponse;
+        }
+      }
+      const run = async (): Promise<Response> => {
+        const response = await dispatch(request, pathname);
+        return response;
+      };
+      const { middleware } = app.entry;
+      if (middleware === null) {
+        return await run();
+      }
+      const response: unknown = await middleware(request, run);
+      if (!(response instanceof Response)) {
+        throw new TypeError("middleware must return a Response");
+      }
+      return response;
+    } catch (error) {
+      return textResponse(500, errorMessage(error));
+    }
+  };
+}
