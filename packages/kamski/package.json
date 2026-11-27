@@ -1,6 +1,6 @@
 {
   "name": "kamski",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "bin": {
     "kamski": "./dist/cli-entry.js"
   },

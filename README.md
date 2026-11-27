@@ -2,7 +2,7 @@
 
 小さな Web フレームワーク。JSX（Preact）コンポーネント、デフォルトで静的出力、JavaScript は island のためだけに配信する。Node/pnpm 上で動く。個々の決定はその都度検討し、先行するフレームワーク（Astro、Fresh、mizchi/sol）が良い答えを持っているところからは、その旨を明記して借りている。
 
-現状の出力は SSG のみ（開発用に dev サーバがある）。設計の根拠（Astro、Fresh、Sol/Luna、Vite+、そして serializer の Lean モデルから何を学んだか）は [docs/design.md](docs/design.md) にある。
+出力は SSG が基本で、`prerender = false` のルートと全メソッドの api を担うランタイムサーバ（Node）が別レイヤとしてある。設計の根拠（Astro、Fresh、Sol/Luna、Vite+、そして serializer の Lean モデルから何を学んだか）は [docs/design.md](docs/design.md) にある。
 
 ## クイックスタート
 
@@ -39,10 +39,11 @@ export default defineIsland(Counter, { trigger: "load" });
 
 ```sh
 kamski build   # -> dist/（island のないページは JavaScript を一切配信しない）
-kamski dev     # dev サーバ（SSG と同じ描画経路でリクエストごとに描画し、変更で再読み込み）
+kamski dev     # dev サーバ（SSG と同じ描画経路でリクエストごとに描画。island の編集は HMR、他は再読み込み）
+kamski start   # ランタイム（dist を静的優先で配信し、prerender = false と全メソッドの api を実行。127.0.0.1:8080）
 ```
 
-設定が必要なら `kamski.config.ts` に置く（`defineConfig({ title, lang, routesDir, islandsDir, outDir, publicDir })`）。動的ルートは `getStaticPaths` を使う。レイアウトは `routes/_layout.tsx`、静的エンドポイントは `routes/api/` に置く。ページの head には `title` と `meta` の export で関与する。Markdown ページは `routes/` に `.md` を置く（frontmatter が `title` / `meta` と、layout へ渡すデータを持つ）。layout への名前付きスロットはページ側の `<Slot name="...">` で提供し、ルートの型（`RoutePath` / `RouteParams`）は `.kamski/types.d.ts` に生成される。完全なアプリは `examples/basic`、その他の形は `packages/kamski/test/fixtures` を参照。
+設定が必要なら `kamski.config.ts` に置く（`defineConfig({ title, lang, routesDir, islandsDir, outDir, publicDir })`）。動的ルートは `getStaticPaths` を使う。レイアウトは `routes/_layout.tsx`、静的エンドポイントは `routes/api/` に置く。ページの head には `title` と `meta` の export で関与する。Markdown ページは `routes/` に `.md` を置く（frontmatter が `title` / `meta` と、layout へ渡すデータを持つ）。`routes/_middleware.ts` はランタイムでのみ適用され（短絡と headers の書き換え）、ページへは値を渡さない。layout への名前付きスロットはページ側の `<Slot name="...">` で提供し、ルートの型（`RoutePath` / `RouteParams`）は `.kamski/types.d.ts` に生成される。完全なアプリは `examples/basic`、その他の形は `packages/kamski/test/fixtures` を参照。
 
 ## リポジトリ構成
 
