@@ -92,6 +92,8 @@ island の props は `serializer.ts` のタグ付き JSON エンコーディン�
 
 - CLI コマンドは `kamski build [root]`、`kamski dev [root]`、`kamski start [root]` の3つ（Sol の小さな CLI 表面）。ビルドは設定を読み、routes/ を走査して manifest を作り、Vite の SSR ビルドで全ルートを描画し、静的 HTML を書き出す。
 - island のないページにはスクリプトを一切出さない。クライアント loader は、実際に island を使ったページが1つでもある場合にだけ `assets/client.js` として出力される。「デフォルトでゼロ JS」は希望ではなく、テストされる性質である。
+- クライアント資産（loader と island）は lib 形式の1回の Vite ビルドで作る（v0.8）。以前は loader と island を別々のビルドで作っており、preact の実体が分かれて `@preact/signals` のフックが描画側に繋がらず、ハイドレーションが壊れ得た。lib 形式なのは、アプリ形式のビルドが落としてしまう island モジュールの default export を残すためでもある。
+- サーババンドル（生成エントリの SSR ビルド）では `@preact/signals` と `@preact/signals-core` を外部として扱い、バンドルへ取り込まない。取り込むと、ビルドプロセス側が読み込む実体と二重に preact の options を書き換え、island のないアプリの SSR が `Cycle detected` で落ちる（v0.8 のドッグフーディングで実測した）。preact と同じく、アプリ側が依存として持つことが前提である。
 - `public/` 配下のファイルはそのまま出力先へコピーする（Astro の規約）。出力モデルが背骨なので、静的アセットも Astro 側に寄せた。
 - 作業ファイルは `.kamski/` に生成され、出力先はデフォルトで `dist/`。
 - 型付きルート：ビルドと dev は `.kamski/types.d.ts` を生成し、`kamski/routes` モジュールとして `RoutePath`（ページパターンのリテラル型の和）、`ApiPath`、`RouteParamsMap`（パターンごとの params の型）と `RouteParams<P>` を宣言する。利用側は `RouteParams<"/blog/[slug]">` のようにパターンを指定して、そのルートの params の型を受け取る。生成エントリが Markdown のソースを読むための `*.md?raw` の宣言も同じファイルに置く。
@@ -105,6 +107,8 @@ island の props は `serializer.ts` のタグ付き JSON エンコーディン�
 - api はビルドと同一の契約である。GET だけをその場で実行し、無視される status や headers、GET の不在は、静的ビルドと同じ文言でコンソールに報告する。他のメソッドは実行しない（将来のサーバ層の担当）。
 - 変更の検出はポーリング（300ms）で行い、検出したら通常のビルド（生成エントリ→Vite ビルド→バンドルの読み直し）を再実行する。Vite の dev サーバや rollup の watch に任せなかったのは、VM やコンテナで inotify が枯渇・不発になる環境では変更を取りこぼすことを実測したためで、小規模な SSG アプリではポーリングと再ビルドのコストは無視できる。ビルドが成功したら、開いているページへ SSE で知らせて再読み込みさせる（HMR ではなくフルリロード）。ビルドに失敗している間は、最後に成功した状態では配信せず、ページと api へのリクエストにエラーを返す。
 - HMR（v0.6）：island のクライアントモジュールは、組み込みの Vite dev サーバ（middleware モード）が `@prefresh/vite`（prefresh）付きで配信する。ページには Vite の HMR クライアント（`/@vite/client`）を差し込み、island コンポーネントの編集は prefresh の通常の振る舞いの範囲で、フルリロードなしに状態を保ったまま反映される。独自の状態保存機構は作らない。Vite 側のファイル監視もポーリング（300ms）にし、inotify 枯渇環境でも変更を取りこぼさない。既存 island の中身だけの変更では、フレームワーク側は SSR 用バンドルを静かに作り直すだけで SSE の再読み込み通知は送らない。ルートや設定、ファイルの増減などの構造的な変更は従来通り再ビルド＋フルリロードであり、HMR が適用できない場合の安全網として残る。ページと layout は SSR で描かれるため、その編集は引き続きフルリロードで反映される。
+- v0.8 で、dev の loader も Vite のモジュールグラフから配信するようにした（`/@fs/` の生成エントリ）。ビルド済み loader（`/assets/client.js`）を配信すると、そのバンドル内の preact と Vite が island へ配信する preact が分かれ、`@preact/signals` のフックが繋がらず、dev でだけハイドレーションが壊れたためである。あわせて Vite の監視から `.kamski/`（生成物）を外した。再ビルドが生成エントリを書き直すたびに、受け手のないモジュール変更としてフルリロードが送られ、island の HMR が毎回負けていたためで、削除された island の資産は生成エントリの実在確認で配信を落とす。
+- HMR の状態保持は v0.8 で実ブラウザ（Playwright の Chromium、2026-11-28）で検証した。island のみの編集ではフルリロードされず、フックに保持した状態（`useState`）は保たれ、構造的な変更ではフルリロードに落ちた。ただし `useSignal` の値は prefresh の更新で初期値に戻る。`useSignal` は値を `useMemo` に保持する実装であり、素の Vite + prefresh でも同じ挙動になるため、フレームワーク側の欠陥ではない。
 
 ## ランタイム（サーバ層）
 
@@ -167,7 +171,7 @@ JSX ランタイムは `kamski/vite` プラグインとビルド自身の oxc �
 
 lines/functions/branches/statements の100%が `vite.config.ts` のハードゲート。除外は理由をそこに明記した3件のみ：`src/index.ts`（再 export だけの barrel）、`src/ts-reset.d.ts`（型のみ）、`src/cli-entry.ts`（プロセスエントリのシム。単体テストではなく、ビルドされた bin 経由の example ビルドでエンドツーエンドに検証される）。
 
-テストは316件：モジュールごとの単体テスト、serializer の fast-check 性質テスト、クライアント loader の happy-dom テスト、fixture アプリをビルドする統合テスト、dev サーバとランタイムサーバを実際に立てるテスト。Cloudflare アダプタには ASSETS バインディングを模した単体テストと、同じ fixture アプリを Node アダプタと Workers アダプタの両方に通して応答を比べるパリティテストがある。fixture のビルドはテストごとにツリー内のコピーを作って実行する（共有 fixture のその場ビルドは並列実行で競合するため）。
+テストは318件：モジュールごとの単体テスト、serializer の fast-check 性質テスト、クライアント loader の happy-dom テスト、fixture アプリをビルドする統合テスト、dev サーバとランタイムサーバを実際に立てるテスト。Cloudflare アダプタには ASSETS バインディングを模した単体テストと、同じ fixture アプリを Node アダプタと Workers アダプタの両方に通して応答を比べるパリティテストがある。fixture のビルドはテストごとにツリー内のコピーを作って実行する（共有 fixture のその場ビルドは並列実行で競合するため）。また、リポジトリ直下の `site/` で、この文書を正本として kamski 自身でドキュメントサイトをビルドし、ドッグフーディングとしている（サイトのページはこのファイルから生成され、コミットしない）。
 
 ### 証明
 
@@ -179,12 +183,15 @@ lines/functions/branches/statements の100%が `vite.config.ts` のハードゲ�
 
 ## 現在の制限
 
-- ランタイムのアダプタは Node と Cloudflare Workers である。Workers では `env` のバインディングを利用者コード（ページ・api・middleware）へ公開しない（アダプタが ASSETS 解決に使うだけ）。デプロイはフレームワークの範囲外で、生成した `.kamski/cloudflare/` を wrangler 等で行う。静的ビルドの出力は従来通り SSG が基本で、`prerender = false` のルートはスキップして報告される。
-- HMR は island のクライアントモジュールだけが対象である。ページと layout の編集はフルリロードで反映され、HMR が適用できない場合はフルリロードに落ちる。
-- island の children は静的コンテンツのみであり、名前付き slots はない。
-- `_middleware` は routes/ 直下のものだけがランタイムで適用される。入れ子 middleware はない。静的ビルドでは api ルートで実行されるのは GET だけである（全メソッドの実行はランタイムだけ）。
-- ページコンポーネントは同期の純粋な関数でなければならず、非同期コンポーネントは受け付けない。
-- Markdown ページは静的パターンのみで、動的パターンはビルドエラーになる。MDX はない。
+現在の制限に加えて、方針として作らないと決めたものもここに明記する。
+
+- ランタイムのアダプタは Node と Cloudflare Workers である。Workers では `env` のバインディングを利用者コード（ページ・api・middleware）へ公開しない（アダプタが ASSETS 解決に使うだけ）。これは未実装ではなく方針であり、公開はしない。バックエンドは kamski の範囲外として別に作る。デプロイはフレームワークの範囲外で、生成した `.kamski/cloudflare/` を wrangler 等で行う。静的ビルドの出力は従来通り SSG が基本で、`prerender = false` のルートはスキップして報告される。
+- HMR は island のクライアントモジュールだけが対象である。ページと layout の編集はフルリロードで反映され、HMR が適用できない場合はフルリロードに落ちる。また、`useSignal` の値は prefresh の更新で初期値に戻る（Vite + prefresh の通常の挙動）。
+- island の children は静的コンテンツのみであり、名前付き slots は必要になるまで作らない。
+- `_middleware` は routes/ 直下のものだけがランタイムで適用される。入れ子 middleware は作らない。静的ビルドでは api ルートで実行されるのは GET だけである（全メソッドの実行はランタイムだけ）。
+- ページコンポーネントは同期の純粋な関数でなければならず、非同期ページは作らない。
+- Markdown ページは静的パターンのみで、動的パターンはビルドエラーになる。動的 Markdown は作らない。MDX はない。
 - 名前付きスロットの回収はページが返すツリーの最上位だけであり、layout がある場合はページコンポーネントを直接呼ぶため、ページは props のみで決まる純粋な関数である必要がある。
+- sitemap／RSS は、サイト URL の設定が前提になるため、実需が出るまで作らない。
 - Lean の証明は形式のモデルについてのもので、TS コードについてのものではない。
 - ベンチマークは単一マシンの開発時数値で、CI ゲートではない。

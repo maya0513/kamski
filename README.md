@@ -49,6 +49,7 @@ kamski start   # ランタイム（dist を静的優先で配信し、prerender 
 
 - `packages/kamski` — フレームワーク本体（serializer、island、SSG ビルド、CLI）、テスト（カバレッジ100%ゲート）、ベンチマーク
 - `examples/basic` — CLI 経由でエンドツーエンドにビルドできる小さなアプリ
+- `site` — `docs/design.md` を正本として kamski 自身でビルドするドキュメントサイト（ドッグフーディング）
 - `proofs` — serializer の Lean 4 モデルと round-trip 定理（証明の範囲は `proofs/README.md` に明記）
 - `docs/design.md` — 重要な判断とその出典のすべて
 
