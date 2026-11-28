@@ -249,6 +249,18 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  site:
+    dependencies:
+      '@preact/signals':
+        specifier: ^2.11.4
+        version: 2.11.4(preact@11.2.0)
+      kamski:
+        specifier: workspace:*
+        version: link:../packages/kamski
+      preact:
+        specifier: ^11.2.0
+        version: 11.2.0(preact-render-to-string@6.8.3)
+
 packages:
 
   '@babel/code-frame@7.29.7':
