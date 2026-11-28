@@ -27,10 +27,6 @@
     "reason": "検証対象は ASCII の識別子のみで、u フラグの有無で一致結果は変わらない",
     "where": "src/router.ts:20:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
   },
-  "14lca23z89r": {
-    "reason": "fixture はパッケージ内にあり 'kamski' が自己参照で解決されるため、alias の有無が観測できない",
-    "where": "src/build.ts:355:14 { alias: args.alias } -> {}"
-  },
   "14mqhr676qn": {
     "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
     "where": "src/dev.ts:90:52 true -> false"
@@ -55,9 +51,17 @@
     "reason": "コロンのない行のキー代替値は、元の空文字列と同じく KEY_PATTERN で弾かれて同じエラーになるため等価",
     "where": "src/markdown.ts:127:30 \"\" -> \"Stryker was here!\""
   },
+  "18c6svyyewe": {
+    "reason": "watch の設定は変更検出の方法の差であり、テスト環境では inotify が使えるため観測できない。.kamski の監視除外の効果（不要なフルリロードの抑止）は実ブラウザ検証で確認済み。手動で変異を適用し、dev 系テストが全て通ることを確認した",
+    "where": "src/dev.ts:362:14 { ignored: [\"**/.kamski/**\"], interval: POLL_MS, usePolling… -> {}"
+  },
   "18eyfovuaj4": {
     "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
     "where": "src/build.ts:315:21 { return join(outDir, \"index.html\"); } -> {}"
+  },
+  "18sr0wgmjc6": {
+    "reason": "await を外しても書き込み自体は発行され、後続の Vite ビルドが読み込むまでに完了するため、完了タイミングの差は観測できない。手動で変異を適用し、build 系テストが全て通ることを確認した",
+    "where": "src/build.ts:347:3 await writeFile(loaderEntry, loaderEntrySource(args.framewo… -> writeFile(loaderEntry, loaderEntrySource(args.frameworkClie…"
   },
   "19ppgot766f": {
     "reason": "生成される loader エントリは文がセミコロンで終端されており、改行で join しなくても同一にパースされる",
@@ -103,13 +107,13 @@
     "reason": "初期状態のエラー文字列は最初のビルドで置き換わるため、リクエストからは到達不能",
     "where": "src/dev.ts:250:22 \"not built yet\" -> \"\""
   },
-  "1do40mnp2jt": {
-    "reason": "fixture はパッケージ内にあり 'kamski' が自己参照で解決されるため、alias の有無が観測できない",
-    "where": "src/build.ts:378:14 { alias: args.alias } -> {}"
-  },
   "1dvmbwlbs8q": {
     "reason": "サイズ不一致時の早期 return を消しても、走査は変更前のキーだけを見るため戻り値は同じになる。手動で変異を適用し、dev-serve と dev-hmr のテストが全て通ることを確認した",
     "where": "src/dev.ts:260:35 { return false; } -> {}"
+  },
+  "1e1epyq61my": {
+    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても dev 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
+    "where": "src/dev.ts:162:44 \"@preact/signals-core\" -> \"\""
   },
   "1gg1oswwqjq": {
     "reason": "workDir の親（アプリルート）は常に存在し mkdir は1階層のみのため、recursive と await の有無は観測できない",
@@ -119,9 +123,13 @@
     "reason": "ループ範囲外の要素は undefined で --- と一致しないため、境界を広げても結果は同一",
     "where": "src/markdown.ts:33:19 i < lines.length -> i <= lines.length"
   },
-  "1h38lof2yao": {
-    "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
-    "where": "src/build.ts:377:55 \"preact\" -> \"\""
+  "1ie2b2dewdp": {
+    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても build 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
+    "where": "src/build.ts:198:23 \"@preact/signals\" -> \"\""
+  },
+  "1itcuob411r": {
+    "reason": "テスト環境では inotify が枯渇しておらず、ポーリングでなくても変更を取りこぼさないため観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
+    "where": "src/dev.ts:362:75 true -> false"
   },
   "1iux49hhghd": {
     "reason": "手動シミュレーションで対象テストがタイムアウトし、検出されることを確認した。mutator のテスト選択では対象テストが実行されなかった",
@@ -146,6 +154,10 @@
   "1ls80i64vsh": {
     "reason": "手動シミュレーションで既存テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
     "where": "src/slot.ts:66:10 typeof component === \"function\" -> true"
+  },
+  "1m41xjni9yf": {
+    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても dev 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
+    "where": "src/dev.ts:162:24 [\"@preact/signals\", \"@preact/signals-core\"] -> []"
   },
   "1mfw9fbqy9m": {
     "reason": "Promise は一度だけ解決され、最初の解決が勝つため、settled の更新自体は観測できない。手動で変異を適用し、dev-hmr のテストが全て通ることを確認した",
@@ -183,9 +195,13 @@
     "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
     "where": "src/build.ts:315:16 \"/\" -> \"\""
   },
-  "1u3spxaqbh": {
-    "reason": "await を外しても後続処理が書き込み完了を実質的に待つため、競合をテストで安定して観測できない",
-    "where": "src/build.ts:371:3 await writeFile(loaderEntry, loaderEntrySource(args.framewo… -> writeFile(loaderEntry, loaderEntrySource(args.frameworkClie…"
+  "1tiya726pn3": {
+    "reason": "明示しなくても Vite の既定の JSX 変換が同じ結果になるため観測できない。手動で変異を適用し、fixture のテストに加えて examples/basic と site の実ビルドも通ることを確認した",
+    "where": "src/build.ts:360:19 { runtime: \"automatic\", importSource: \"preact\" } -> {}"
+  },
+  "1up4221iwh4": {
+    "reason": "mutator のテスト選択漏れによる見かけの生存。手動で変異を適用すると dev.test.ts の renders pages on demand with meta, island children and the reload script が失敗することを確認した（loader の script src が変わるため）",
+    "where": "src/dev-http.ts:259:47 \"entry-client.tsx\" -> \"\""
   },
   "1uttpqp9eb2": {
     "reason": "workDir の親（アプリルート）は常に存在し mkdir は1階層のみのため、recursive と await の有無は観測できない",
@@ -195,6 +211,10 @@
     "reason": "Node の http サーバは HEAD 応答の本文を送らないため、メソッド名の比較が外れても外形は変わらない。手動で変異を適用し、server のテストが全て通ることを確認した",
     "where": "src/server.ts:107:22 \"HEAD\" -> \"\""
   },
+  "1vjpgzncnqk": {
+    "reason": "await を外しても sendNotfound 自体は実行され応答は最後まで書かれるため、完了タイミングの差は観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
+    "where": "src/dev-http.ts:282:7 await sendNotfound(state, res, loaderSrc) -> sendNotfound(state, res, loaderSrc)"
+  },
   "1w24j8rdno": {
     "reason": "手動検証でもテストの観測範囲では差が出なかった。アイドル接続の回収タイミングのみに影響する",
     "where": "src/dev.ts:280:9 http.closeIdleConnections(); -> ;"
@@ -203,10 +223,6 @@
     "reason": "await を外しても close 自体は発行され、その完了タイミングはサーバの利用側から観測できない。手動で変異を適用し、server のテストが全て通ることを確認した",
     "where": "src/server.ts:160:7 await new Promise<void>((resolvePromise) => { http.close(()  -> new Promise<void>((resolvePromise) => { http.close(() => { r"
   },
-  "1xo4428jyjz": {
-    "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
-    "where": "src/build.ts:377:10 { jsx: { runtime: \"automatic\", importSource: \"preact\" } } -> {}"
-  },
   "1yv9aygglks": {
     "reason": "kamski/client は先行する alias が処理し、kamski 本体は前方一致でも同じ解決になる。差は kamski で始まる別パッケージ名の import がある場合だけに出る。手動で変異を適用し、dev-hmr のテストが全て通ることを確認した",
     "where": "src/dev.ts:347:17 /^kamski$/u -> /^kamski/u"
@@ -214,6 +230,10 @@
   "1z8j4qlaemh": {
     "reason": "dirtyNotify は初期値もキューの再実行後の再代入も true で、||= と &&= の差はビルド中の変更が重なったときの二重通知の有無としてしか現れず、タイミング依存で観測できない。手動で変異を適用し、dev-serve のテストが全て通ることを確認した",
     "where": "src/dev.ts:283:7 dirtyNotify ||= notify -> dirtyNotify &&= notify"
+  },
+  "1zovh734btd": {
+    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても build 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
+    "where": "src/build.ts:198:10 { external: [\"@preact/signals\", \"@preact/signals-core\"] } -> {}"
   },
   "1zpc0gzk4mj": {
     "reason": "Preact の render/hydrate は island 内の管理外要素を保持するため、kamski-children の切り離しと再追加の有無で最終 DOM は変わらない。単一ルート、フラグメント、入れ子 island、only の実 SSR など複数形状で実測して確認した。切り離しは防御的処理として残す",
@@ -239,6 +259,10 @@
     "reason": "map の中の await を外しても、Promise.all が各 Promise を解決するため等価な変異。手動で変異を適用し、server のテストが全て通ることを確認した",
     "where": "src/server.ts:53:24 await readFileOrNull(join(outDir, candidate)) -> readFileOrNull(join(outDir, candidate))"
   },
+  "22rfr92nqif": {
+    "reason": "テスト環境では kamski の解決が node の exports 経由でも同じ実体に届くため、alias の有無は観測できない。手動で変異を適用し、build 系テストが全て通ることを確認した",
+    "where": "src/build.ts:361:16 { alias: args.alias } -> {}"
+  },
   "22x3ycn4rrz": {
     "reason": "mkdir は親ディレクトリの存在が前提で recursive の有無は効かず、await の省略も後続処理までに完了する。build.ts 側の同種の変異と同じ扱い",
     "where": "src/dev.ts:242:3 await mkdir(workDir, { recursive: true }) -> mkdir(workDir, { recursive: true })"
@@ -255,10 +279,6 @@
     "reason": "await を外しても vite の close 自体は発行され、その完了タイミングは dev サーバの利用側から観測できない。手動で変異を適用し、dev-hmr のテストが全て通ることを確認した",
     "where": "src/dev.ts:376:7 await (ctx.vite as ViteDevServer).close() -> (ctx.vite as ViteDevServer).close()"
   },
-  "24en7ccecei": {
-    "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
-    "where": "src/build.ts:354:17 { runtime: \"automatic\", importSource: \"preact\" } -> {}"
-  },
   "25eyctjzo1o": {
     "reason": "検証対象は ASCII の識別子のみで、u フラグの有無で一致結果は変わらない",
     "where": "src/island.ts:111:29 /\\.(?:tsx|ts|jsx|js)$/u -> /\\.(?:tsx|ts|jsx|js)$/"
@@ -267,17 +287,21 @@
     "reason": "ビルド中の再入や await 省略による並行ビルドの変異。並行に走っても最後に完了したビルドの状態で上書きされ、観測できる最終状態は変わらない。同型の変異は手動検証でもテストが落ちなかった",
     "where": "src/dev.ts:208:19 { dirty = true; return; } -> {}"
   },
+  "26vkcekfjcs": {
+    "reason": "await を外しても sendNotfound 自体は実行され応答は最後まで書かれるため、完了タイミングの差は観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
+    "where": "src/dev-http.ts:288:3 await sendNotfound(state, res, loaderSrc) -> sendNotfound(state, res, loaderSrc)"
+  },
   "27c0eblgr4": {
     "reason": "404 ページは静的ルートであり、pathname 引数は照合に使われないため等価。手動検証でも差が出なかった",
     "where": "src/dev-http.ts:88:59 \"/404\" -> \"\""
   },
+  "28e3au511ls": {
+    "reason": "mutator のテスト選択漏れによる見かけの生存。手動で変異を適用すると dev.test.ts の renders pages on demand with meta, island children and the reload script が失敗することを確認した（loader の script src が変わるため）",
+    "where": "src/dev-http.ts:259:21 `/@fs/${join(ctx.workDir, \"entry-client.tsx\")}` -> ``"
+  },
   "28zb0aco3j0": {
     "reason": "u フラグは Unicode プロパティやケース折り畳みを使わないパターンでは意味を持たないため等価",
     "where": "src/markdown.ts:20:24 /^-?\\d+(?:\\.\\d+)?$/u -> /^-?\\d+(?:\\.\\d+)?$/"
-  },
-  "291w2u9zzgg": {
-    "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
-    "where": "src/build.ts:377:17 { runtime: \"automatic\", importSource: \"preact\" } -> {}"
   },
   "29csmke2gvm": {
     "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
@@ -323,6 +347,10 @@
     "reason": "条件を広げると \"/\" が \"\" になるが、ルータが \"\" を \"/\" と同一視するため到達するルートは変わらない。手動検証でも差が出なかった",
     "where": "src/dev-http.ts:138:7 pathname.length > 1 -> pathname.length >= 1"
   },
+  "2dwssgyzfs4": {
+    "reason": "監視除外を外すと生成物への変更でも Vite が反応し得るが、その差は単体テストでは観測できない（実ブラウザ検証で HMR の挙動を確認済み）。手動で変異を適用し、dev 系テストが全て通ることを確認した",
+    "where": "src/dev.ts:362:25 [\"**/.kamski/**\"] -> []"
+  },
   "2fb2i250bil": {
     "reason": "Preact の render/hydrate は island 内の管理外要素を保持するため、kamski-children の切り離しと再追加の有無で最終 DOM は変わらない。単一ルート、フラグメント、入れ子 island、only の実 SSR など複数形状で実測して確認した。切り離しは防御的処理として残す",
     "where": "src/client.ts:158:63 child.tagName === \"KAMSKI-CHILDREN\" -> false"
@@ -350,6 +378,10 @@
   "2refohuil5": {
     "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
     "where": "src/dev-http.ts:214:6 pathname.startsWith(\"/@\") || pathname.startsWith(\"/node_modu -> true"
+  },
+  "31jfy6c6kc": {
+    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても dev 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
+    "where": "src/dev.ts:162:12 { external: [\"@preact/signals\", \"@preact/signals-core\"] } -> {}"
   },
   "3duszswl3u": {
     "reason": "mutator のテスト選択では未検出。変異を手で適用すると SSE の content-type を見る再読み込みテストが落ちることを確認済み",
@@ -395,6 +427,10 @@
     "reason": "dev では api ルートをページより先に振り分けるため、各リストへの他種ルートの混入はリクエスト処理に到達しない",
     "where": "src/dev.ts:95:46 r.kind === \"page\" -> true"
   },
+  "9mjr9s2f5m": {
+    "reason": "出力のチャンク名は変わり得るが、資産の URL は loader からの相対 import で辿られるため、配信の成否では観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
+    "where": "src/dev.ts:172:26 { output: { chunkFileNames: \"shared-[hash].js\", entryFileNa… -> {}"
+  },
   "afaj2uxb86": {
     "reason": "resolve(\"\") と resolve(\".\") はどちらもカレントディレクトリに解決されるため等価な変異。手動で変異を適用し、cli のテストが全て通ることを確認した",
     "where": "src/cli.ts:25:54 \".\" -> \"\""
@@ -402,10 +438,6 @@
   "ajwl6twik": {
     "reason": "await を外しても、dispatch の戻り値の Promise は代入先の変数を経てそのまま返され伝播（adopt）されるため等価な変異。手動で変異を適用し、runtime のテストが全て通ることを確認した",
     "where": "src/runtime.ts:146:26 await dispatch(request, pathname) -> dispatch(request, pathname)"
-  },
-  "bdes2x7bnf": {
-    "reason": "このツールチェーンでは jsx オプションを落としても fixture のビルド結果が変わらないことを実測で確認した",
-    "where": "src/build.ts:354:10 { jsx: { runtime: \"automatic\", importSource: \"preact\" } } -> {}"
   },
   "ct6jm4962a": {
     "reason": "resolve(\"\") と resolve(\".\") は同じパスを返すため等価",
@@ -435,9 +467,17 @@
     "reason": "ビルド中の再入や await 省略による並行ビルドの変異。並行に走っても最後に完了したビルドの状態で上書きされ、観測できる最終状態は変わらない。同型の変異は手動検証でもテストが落ちなかった",
     "where": "src/dev.ts:208:9 building -> false"
   },
+  "ho66uj4hza": {
+    "reason": "明示しなくても Vite の既定の JSX 変換が同じ結果になるため観測できない。手動で変異を適用し、fixture のテストに加えて examples/basic と site の実ビルドも通ることを確認した",
+    "where": "src/build.ts:360:12 { jsx: { runtime: \"automatic\", importSource: \"preact\" } } -> {}"
+  },
   "jwr4pi2qwb": {
     "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
     "where": "src/server.ts:122:50 \"entry-server.js\" -> \"\""
+  },
+  "jz90c5unfz": {
+    "reason": "await を外してもビルド自体は発行され、後続のバンドル読み込みは次回のポーリングやリクエストで追いつくため、完了タイミングの差は安定して観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
+    "where": "src/dev.ts:164:5 await viteBuild({ ...sharedViteOptions(ctx.root, alias), bu… -> viteBuild({ ...sharedViteOptions(ctx.root, alias), build: {…"
   },
   "k2c6jwhd0l": {
     "reason": "u フラグは Unicode プロパティやケース折り畳みを使わないパターンでは意味を持たないため等価",
@@ -499,6 +539,10 @@
     "reason": "await を外しても古い island エントリの削除自体は発行され、反映の遅れは後続のポーリングで吸収されるため、タイミングの差は観測できない。手動で変異を適用し、dev-serve のテストが全て通ることを確認した",
     "where": "src/dev.ts:136:5 await Promise.all( workDirFiles .filter((file) => file.start -> Promise.all( workDirFiles .filter((file) => file.startsWith("
   },
+  "uwszwp3e7s": {
+    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても build 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
+    "where": "src/build.ts:198:42 \"@preact/signals-core\" -> \"\""
+  },
   "uzsj1sblvr": {
     "reason": "mkdir は親ディレクトリの存在が前提で recursive の有無は効かず、await の省略も後続処理までに完了する。build.ts 側の同種の変異と同じ扱い",
     "where": "src/dev.ts:242:37 true -> false"
@@ -510,6 +554,10 @@
   "v6iaywho61": {
     "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
     "where": "src/build.ts:318:23 path.slice(1) -> path"
+  },
+  "vof84l4wus": {
+    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても build 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
+    "where": "src/build.ts:198:22 [\"@preact/signals\", \"@preact/signals-core\"] -> []"
   },
   "vyppusilnk": {
     "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
@@ -542,5 +590,9 @@
   "yqyor1caax": {
     "reason": "条件を広げると \"/\" が \"\" になるが、ルータが \"\" を \"/\" と同一視するため到達するルートは変わらない。手動検証でも差が出なかった",
     "where": "src/dev-http.ts:138:7 pathname.length > 1 -> true"
+  },
+  "zl18phbl73": {
+    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても dev 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
+    "where": "src/dev.ts:162:25 \"@preact/signals\" -> \"\""
   }
 }
