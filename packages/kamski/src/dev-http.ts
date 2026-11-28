@@ -13,8 +13,13 @@
  * dev サーバが prefresh 付きで変換したものを返し、Vite が扱うパス
  * （/@vite/client、/@fs/、/node_modules/ など）は Vite の
  * middleware に委譲する。変換できない場合は従来の静的資産に落とす。
+ * loader も Vite のモジュールグラフから配信する（/@fs/ の生成
+ * エントリ）。ビルド済み資産の loader を読むと、そのバンドル内の
+ * preact と、Vite が配信する island 側の preact（依存の最適化側）
+ * で実体が2つになり、@preact/signals のフックが描画側に繋がらず
+ * ハイドレーションが壊れるためである。
  */
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import type { TransformResult, ViteDevServer } from "vite-plus";
@@ -75,11 +80,12 @@ function sendPage(args: {
   status: number;
   state: DevState;
   rendered: Rendered;
+  loaderSrc: string;
 }): void {
   const { res, state, rendered } = args,
     html = renderDocument({
       lang: state.config.lang,
-      loaderSrc: "/assets/client.js",
+      loaderSrc: args.loaderSrc,
       page: rendered.page,
       title: rendered.title,
       ...(rendered.meta === undefined ? {} : { meta: rendered.meta }),
@@ -88,7 +94,11 @@ function sendPage(args: {
   res.end(html.replace("</body>", `${VITE_CLIENT_SCRIPT}${RELOAD_SCRIPT}</body>`));
 }
 
-async function sendNotfound(state: DevState, res: ServerResponse): Promise<void> {
+async function sendNotfound(
+  state: DevState,
+  res: ServerResponse,
+  loaderSrc: string,
+): Promise<void> {
   if (!state.hasNotfound) {
     sendText(res, 404, "not found");
     return;
@@ -98,7 +108,7 @@ async function sendNotfound(state: DevState, res: ServerResponse): Promise<void>
     sendText(res, 404, "not found");
     return;
   }
-  sendPage({ res, state, rendered, status: 404 });
+  sendPage({ loaderSrc, res, state, rendered, status: 404 });
 }
 
 /**
@@ -142,7 +152,12 @@ async function serveIslandModule(
   const vite = ctx.vite as ViteDevServer,
     name = pathname.slice("/assets/islands/".length, -".js".length),
     entry = join(ctx.workDir, `entry-island-${name}.tsx`);
+  // Vite は .kamski/ を監視対象外にしているため、island が削除されて
+  // 生成エントリが消えてもモジュールグラフには変換結果が残り続ける。
+  // 実ファイルの有無を正とし、無い・変換できない island は従来の
+  // 静的資産の配信に落とす。
   try {
+    await access(entry);
     const transformed = await vite.transformRequest(`/@fs/${entry}`);
     res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
     res.end((transformed as TransformResult).code);
@@ -240,6 +255,8 @@ async function handleRequest(
     return;
   }
   const { state } = ctx.status;
+  // Loader は Vite のモジュールグラフから配信する（ファイル冒頭の注記）。
+  const loaderSrc = `/@fs/${join(ctx.workDir, "entry-client.tsx")}`;
   const apiMatch = state.apis.match(pathname);
   if (apiMatch !== null) {
     await handleApi({
@@ -262,13 +279,13 @@ async function handleRequest(
     );
     if ("skipped" in rendered) {
       console.log(`skipped (prerender = false): ${pageMatch.pattern}`);
-      await sendNotfound(state, res);
+      await sendNotfound(state, res, loaderSrc);
       return;
     }
-    sendPage({ res, state, rendered, status: 200 });
+    sendPage({ loaderSrc, res, state, rendered, status: 200 });
     return;
   }
-  await sendNotfound(state, res);
+  await sendNotfound(state, res, loaderSrc);
 }
 
 export function createRequestHandler(ctx: DevContext) {

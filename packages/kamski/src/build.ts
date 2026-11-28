@@ -192,6 +192,11 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   await viteBuild({
     build: { emptyOutDir: true, outDir: join(workDir, "server"), ssr: serverEntry },
     configFile: false,
+    // @preact/signals は preact と同じくアプリ側が供給する外部として
+    // 扱い、バンドルへ取り込まない。取り込むと、Node 側が読み込む実体と
+    // 二重に preact の options を書き換え、SSR が壊れる（Cycle detected）。
+    ssr: { external: ["@preact/signals", "@preact/signals-core"] },
+
     publicDir: false,
     logLevel: "warn",
     oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
@@ -242,9 +247,6 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, html);
     written.push(relative(root, target));
-  }
-  if (loaderSrc !== undefined) {
-    written.push(relative(root, join(outDir, "assets", "client.js")));
   }
   const { endpoints, notes } = await writeApiEndpoints({
     outDir,
@@ -337,48 +339,39 @@ async function buildClientAssets(args: ClientAssetsArgs): Promise<string> {
     if (args.usedIslandNames.has(name)) {
       const entry = join(args.workDir, `entry-island-${name}.tsx`);
       await writeFile(entry, islandEntrySource(join(args.islandsAbs, file)));
-      islandInputs[name] = entry;
+      islandInputs[`islands/${name}`] = entry;
     }
   }
-  const islandsOutDir = join(args.outDir, "assets", "islands");
-  const islandBuild = (await viteBuild({
-    root: args.root,
-    configFile: false,
-    publicDir: false,
-    logLevel: "warn",
-    oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
-    resolve: { alias: args.alias },
-    build: {
-      outDir: islandsOutDir,
-      emptyOutDir: true,
-      rolldownOptions: {
-        input: islandInputs,
-        output: { entryFileNames: "[name].js", chunkFileNames: "shared-[hash].js" },
-      },
-    },
-  })) as ViteBuildOutput;
-  for (const item of islandBuild.output) {
-    args.written.push(relative(args.root, join(islandsOutDir, item.fileName)));
-  }
-
-  // 小さな loader 本体（ペイロードを読み、モジュールを個別に読み込む）。
+  // Loader 本体（ペイロードを読み、モジュールを個別に読み込む）。
   const loaderEntry = join(args.workDir, "entry-client.tsx");
   await writeFile(loaderEntry, loaderEntrySource(args.frameworkClient));
-  await viteBuild({
-    root: args.root,
-    configFile: false,
-    publicDir: false,
-    logLevel: "warn",
-    oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
-    resolve: { alias: args.alias },
-    build: {
-      outDir: join(args.outDir, "assets"),
-      emptyOutDir: false,
-      rolldownOptions: {
-        input: loaderEntry,
-        output: { entryFileNames: "client.js" },
+  // Loader と island は1回の lib ビルドで作る。アプリ形式のビルドは
+  // Entry の export を落としてしまうため（island モジュールは default
+  // Export が本体）、lib 形式で export を残す。1回にまとめるのは、
+  // Preact を共有チャンクに1つだけ置くためでもある：loader と island
+  // で preact の実体が分かれると、@preact/signals のフックが描画側の
+  // 状態に繋がらず、ハイドレーションが壊れる。
+  const assetsDir = join(args.outDir, "assets"),
+    clientBuild = (await viteBuild({
+      root: args.root,
+      configFile: false,
+      publicDir: false,
+      logLevel: "warn",
+      oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
+      resolve: { alias: args.alias },
+      build: {
+        outDir: assetsDir,
+        emptyOutDir: true,
+        lib: { entry: { client: loaderEntry, ...islandInputs }, formats: ["es"] },
+        rolldownOptions: {
+          output: { entryFileNames: "[name].js", chunkFileNames: "shared-[hash].js" },
+        },
       },
-    },
-  });
+    })) as ViteBuildOutput[];
+  for (const built of clientBuild) {
+    for (const item of built.output) {
+      args.written.push(relative(args.root, join(assetsDir, item.fileName)));
+    }
+  }
   return "/assets/client.js";
 }

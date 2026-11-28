@@ -158,14 +158,18 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     await viteBuild({
       ...sharedViteOptions(ctx.root, alias),
       build: { emptyOutDir: true, outDir: join(ctx.workDir, "server"), ssr: serverEntry },
+      // サーバビルドの外部化は build.ts と同じ（@preact/signals を取り込まない）。
+      ssr: { external: ["@preact/signals", "@preact/signals-core"] },
     });
     await viteBuild({
       ...sharedViteOptions(ctx.root, alias),
       build: {
         emptyOutDir: true,
+        // 静的ビルドと同じく lib 形式で作る（entry の export を残し、
+        // Preact を共有チャンクに1つだけ置くため。build.ts 参照）。
+        lib: { entry: { client: loaderEntry, ...islandInputs }, formats: ["es"] },
         outDir: ctx.assetsDir,
         rolldownOptions: {
-          input: { client: loaderEntry, ...islandInputs },
           output: { chunkFileNames: "shared-[hash].js", entryFileNames: "[name].js" },
         },
       },
@@ -351,7 +355,11 @@ export async function startDevServer(
       middlewareMode: true,
       // Inotify が枯渇する環境でも変更を取りこぼさないよう、Vite 側の
       // 監視もポーリングにする（フレームワーク側のポーリングと同じ間隔）。
-      watch: { interval: POLL_MS, usePolling: true },
+      // .kamski/ はフレームワークの生成物（生成エントリやバンドル）の
+      // 置き場で、利用者のソースではない。監視に含めると、再ビルドが
+      // 生成エントリを書き直すたびに Vite が「受け手のないモジュール
+      // 変更」として full-reload を送り、island の HMR が毎回負ける。
+      watch: { ignored: ["**/.kamski/**"], interval: POLL_MS, usePolling: true },
     },
   });
   await new Promise<void>((resolvePromise, rejectPromise) => {

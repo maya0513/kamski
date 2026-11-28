@@ -50,7 +50,9 @@ describe("dev server", () => {
     expect(html).toContain('data-kamski-island="Inner"');
     expect(html).toContain("/__kamski/reload");
     expect(html.startsWith("<!doctype html>")).toBe(true);
-    expect(html).toContain('<script type="module" src="/assets/client.js"></script>');
+    expect(html).toMatch(
+      /<script type="module" src="\/@fs\/.*\.kamski\/entry-client\.tsx"><\/script>/u,
+    );
     const trailed = await fetch(`${base}/blog/one/`);
     expect(trailed.status).toBe(200);
     expect(await trailed.text()).toContain("post one / first post");
