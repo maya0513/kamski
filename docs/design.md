@@ -72,7 +72,7 @@ api ルートはページではなく、静的エンドポイントとしてビ�
 - SSR 時の登録は Preact context のコレクタ経由で、ラッパー要素は `<kamski-island data-kamski-island data-kamski-id data-kamski-src data-kamski-trigger>` で、モジュールの URL（`data-kamski-src`）が island の同一性になる。island の外側はすべて静的 HTML のままになる（Fresh の island 観）。
 - ハイドレーションのトリガーは Astro の語彙（load / idle / visible / media / only）を `trigger` オプションとして綴り直したもの。静的出力が背骨である以上、配信する JS をページの必要に応じて絞る語彙が要る。トリガーにデフォルトはなく、`defineIsland` で必ず明示する。デフォルトで JS が配信される方向に倒れる指定漏れを、型の段階で防ぐためである。
 - **island の children は静的コンテンツとして扱う。** children はコンポーネントに props として渡らず、直列化もされない。SSR では island 要素の中に `<kamski-children>` 要素として描かれ、クライアントでは loader がその DOM をいったん取り外してハイドレーションの突き合わせから外し、終わったら末尾に戻す。つまり children は「island の中に置かれた静的 HTML」であり、コンポーネントがその配置を選ぶことはできない。children の中に island を入れ子にすることはでき、同じ描画パスで収集される。名前付き slots は持たない（children 一本）。
-- クライアント loader（`kamski/client` の `mountIslands`）はペイロードを読み、エントリごとに、その island 自身のモジュールを動的 import してから、トリガーに応じてハイドレーションをスケジュールする：load/only は即時、idle は `requestIdleCallback`（なければ200msタイマにフォールバック）、visible は `IntersectionObserver`、media は `matchMedia` と change リスナ。`only` の island はクライアント描画（`render`）、他は `hydrate`。load/only の完了と失敗は `mountIslands` の promise に返る。
+- クライアント loader（`@kamski-js/frontend/client` の `mountIslands`）はペイロードを読み、エントリごとに、その island 自身のモジュールを動的 import してから、トリガーに応じてハイドレーションをスケジュールする：load/only は即時、idle は `requestIdleCallback`（なければ200msタイマにフォールバック）、visible は `IntersectionObserver`、media は `matchMedia` と change リスナ。`only` の island はクライアント描画（`render`）、他は `hydrate`。load/only の完了と失敗は `mountIslands` の promise に返る。
 - island のコードは island ごとに1モジュール（`assets/islands/<名前>.js`）として出力され、実際に使われた island の分だけが作られる。loader 本体（`assets/client.js`）は island のコードを含まず、ペイロードの走査とモジュールの読み込みだけを行う（Luna の配信設計）。名前のレジストリは持たない。
 
 ## 直列化
@@ -115,7 +115,7 @@ island の props は `serializer.ts` のタグ付き JSON エンコーディン�
 v0.5 で、SSG とは独立した層としてサーバランタイムを足した（sol が SSG を別に切り分けた形と同じく、静的出力の経路はそのまま残し、動的な経路は別レイヤが担う）。
 
 - 核は環境に依存しない fetch ハンドラ（`src/runtime.ts`）である。`Request` を受けて `Response` を返し、Node の API（http／fs／path）は使わない。描画は SSG／dev と同じ生成エントリの `renderRuntimeRoute` を使い、二つ目の描画経路は作らない。リクエストをまたぐ状態はモジュールスコープに持たない（isolate が退役する環境でも壊れないため）。
-- アダプタが環境依存（listen、静的ファイルの解決、バインディング）を担う。実装済みは Node アダプタ（`src/server.ts`、`kamski/server` の `startServer`）と Cloudflare Workers アダプタ（`src/cloudflare.ts`、`kamski/cloudflare` の `createWorker`）であり、`kamski start [root]` は Node アダプタの薄い CLI ラッパである。デフォルトは 127.0.0.1:8080 で、dev の 5173 と同じくハードコードする（設定項目や CLI オプションは足さない）。起動時に SSG ビルドを行い、dist と生成エントリを用意してから配信する。
+- アダプタが環境依存（listen、静的ファイルの解決、バインディング）を担う。実装済みは Node アダプタ（`src/server.ts`、`@kamski-js/frontend/server` の `startServer`）と Cloudflare Workers アダプタ（`src/cloudflare.ts`、`@kamski-js/frontend/cloudflare` の `createWorker`）であり、`kamski start [root]` は Node アダプタの薄い CLI ラッパである。デフォルトは 127.0.0.1:8080 で、dev の 5173 と同じくハードコードする（設定項目や CLI オプションは足さない）。起動時に SSG ビルドを行い、dist と生成エントリを用意してから配信する。
 - 配信はハイブリッド静的優先である。GET／HEAD ではまず dist の静的成果物（prerender 済みページと静的 api の出力）を探し、あれば再描画しない。ランタイムが描くのは `prerender = false` のページだけであり、api は全メソッドを実行する（静的ビルドの意味は変えない：ビルドは従来通りスキップと報告を行う）。
 - ランタイムはリクエスト時に `kamski.config.ts` を読んだり routes/ を走査したりしない。ルートの合成は生成エントリ（ビルド時）に閉じている。Node アダプタの起動時のファイル作業は dev と同じくアダプタの責務である。
 - エラーは dev と同じく最小の 500（本文はエラーの中身）で、オーバーレイは持たない。
@@ -143,11 +143,13 @@ v0.7 で Cloudflare Workers アダプタを足した。v0.5 で確定させた�
 
 ## パッケージの形
 
-パッケージは `kamski` 1つで、サブパス export を持つ：`.`（serializer、island、render、config、manifest）、`./client`（ブラウザ loader）、`./vite`（Vite プラグイン）、`./build`（CLI が包む SSG ビルダ）、`./dev`（dev サーバ）、`./server`（Node ランタイムアダプタ）、`./cloudflare`（Cloudflare Workers アダプタ。核である `./runtime` は内部モジュールで、利用者向けの export にはしない）。2つ目のパッケージが存在理由を稼ぐまでは1つに保つ。
+パッケージは長く `kamski` 1つだったが、v0.9 で2つになった。フロントエンド側は `@kamski-js/frontend`（`packages/frontend`）で、サブパス export を持つ：`.`（serializer、island、render、config、manifest）、`./client`（ブラウザ loader）、`./vite`（Vite プラグイン）、`./build`（CLI が包む SSG ビルダ）、`./dev`（dev サーバ）、`./server`（Node ランタイムアダプタ）、`./cloudflare`（Cloudflare Workers アダプタ。核である `./runtime` は内部モジュールで、利用者向けの export にはしない）。バックエンド側は `@kamski-js/backend`（`packages/backend`、private）で、設計は docs/backend-design.md に分けた。2つは部品として分かれており、バックエンドはフロントエンドの内部を import しない。
+
+名前について：npm の `@kamski` スコープは他者のユーザー名で使えないため、パッケージはオーガニゼーション `kamski-js` のスコープに置く。v0.8.0 で公開した素の `kamski` は、一般名の名前空間を占有しないため手放すことにした（フレームワークの呼び名と CLI の bin 名は kamski のまま）。
 
 peer dependency は `preact` と `@preact/signals`（アプリが UI ランタイムを持つ。Astro/Fresh と同じ）。`preact-render-to-string` と `vite-plus` は通常の依存（フレームワーク内部でのみ使う）。preact を通常の依存に置くと、pnpm の厳密な解決でアプリ側のビルドが失敗する。その実測がこの形の根拠である。
 
-JSX ランタイムは `kamski/vite` プラグインとビルド自身の oxc オプションで Preact の automatic runtime に固定する（Fresh 2 の Vite プラグイン路線）。
+JSX ランタイムは `@kamski-js/frontend/vite` プラグインとビルド自身の oxc オプションで Preact の automatic runtime に固定する（Fresh 2 の Vite プラグイン路線）。
 
 ## ツールチェーン
 
@@ -161,7 +163,7 @@ JSX ランタイムは `kamski/vite` プラグインとビルド自身の oxc �
 
 ### lint
 
-7カテゴリすべてを `error` にし、型感知 lint に加えて型チェック lint（`typeCheck: true` で本物の TS 診断が lint エラーになる）と `denyWarnings: true` を有効にする。逸脱はすべて `packages/kamski/vite.config.ts` のルールの隣に理由とともに書いてある。主なもの：
+7カテゴリすべてを `error` にし、型感知 lint に加えて型チェック lint（`typeCheck: true` で本物の TS 診断が lint エラーになる）と `denyWarnings: true` を有効にする。逸脱はすべて `packages/frontend/vite.config.ts` のルールの隣に理由とともに書いてある。主なもの：
 
 - 理由を併記した少数の `off`（例：`no-undef` は tsc が上位互換、magic numbers は serializer/router ではノイズ、sort-* 系はフォーマッタと重複）。
 - 複雑さは禁止ではなく予算化：complexity ≤ 20、max-statements ≤ 50、max-lines-per-function ≤ 150、max-lines ≤ 400。
@@ -179,13 +181,13 @@ lines/functions/branches/statements の100%が `vite.config.ts` のハードゲ�
 
 ### ベンチマーク
 
-フレームワークのホットパス（router、serializer、render）を mitata で計測する。結果と方法は `packages/kamski/bench/README.md`。計測が設計に返る例：`createRouter` はパターンを事前にパースする（router.match、45ルート：約30µs → 約2µs）。
+フレームワークのホットパス（router、serializer、render）を mitata で計測する。結果と方法は `packages/frontend/bench/README.md`。計測が設計に返る例：`createRouter` はパターンを事前にパースする（router.match、45ルート：約30µs → 約2µs）。
 
 ## 現在の制限
 
 現在の制限に加えて、方針として作らないと決めたものもここに明記する。
 
-- ランタイムのアダプタは Node と Cloudflare Workers である。Workers では `env` のバインディングを利用者コード（ページ・api・middleware）へ公開しない（アダプタが ASSETS 解決に使うだけ）。これは未実装ではなく方針であり、公開はしない。バックエンドは kamski の範囲外として別に作る。デプロイはフレームワークの範囲外で、生成した `.kamski/cloudflare/` を wrangler 等で行う。静的ビルドの出力は従来通り SSG が基本で、`prerender = false` のルートはスキップして報告される。
+- ランタイムのアダプタは Node と Cloudflare Workers である。Workers では `env` のバインディングを利用者コード（ページ・api・middleware）へ公開しない（アダプタが ASSETS 解決に使うだけ）。これは未実装ではなく方針であり、公開はしない。バックエンドは別コンポーネント（`@kamski-js/backend`）として作ったが、フロントエンドとの接続はまだ行っていない。デプロイはフレームワークの範囲外で、生成した `.kamski/cloudflare/` を wrangler 等で行う。静的ビルドの出力は従来通り SSG が基本で、`prerender = false` のルートはスキップして報告される。
 - HMR は island のクライアントモジュールだけが対象である。ページと layout の編集はフルリロードで反映され、HMR が適用できない場合はフルリロードに落ちる。また、`useSignal` の値は prefresh の更新で初期値に戻る（Vite + prefresh の通常の挙動）。
 - island の children は静的コンテンツのみであり、名前付き slots は必要になるまで作らない。
 - `_middleware` は routes/ 直下のものだけがランタイムで適用される。入れ子 middleware は作らない。静的ビルドでは api ルートで実行されるのは GET だけである（全メソッドの実行はランタイムだけ）。

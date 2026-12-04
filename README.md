@@ -23,7 +23,7 @@ export default function Home() {
 ```tsx
 // islands/Counter.tsx
 import { useSignal } from "@preact/signals";
-import { defineIsland } from "kamski";
+import { defineIsland } from "@kamski-js/frontend";
 
 function Counter(props: { initial: number; since: Date; tags: Map<string, string> }) {
   const count = useSignal(props.initial);
@@ -43,14 +43,15 @@ kamski dev     # dev サーバ（SSG と同じ描画経路でリクエストご�
 kamski start   # ランタイム（dist を静的優先で配信し、prerender = false と全メソッドの api を実行。127.0.0.1:8080）
 ```
 
-設定が必要なら `kamski.config.ts` に置く（`defineConfig({ title, lang, routesDir, islandsDir, outDir, publicDir })`）。動的ルートは `getStaticPaths` を使う。レイアウトは `routes/_layout.tsx`、静的エンドポイントは `routes/api/` に置く。ページの head には `title` と `meta` の export で関与する。Markdown ページは `routes/` に `.md` を置く（frontmatter が `title` / `meta` と、layout へ渡すデータを持つ）。`routes/_middleware.ts` はランタイムでのみ適用され（短絡と headers の書き換え）、ページへは値を渡さない。layout への名前付きスロットはページ側の `<Slot name="...">` で提供し、ルートの型（`RoutePath` / `RouteParams`）は `.kamski/types.d.ts` に生成される。完全なアプリは `examples/basic`、その他の形は `packages/kamski/test/fixtures` を参照。
+設定が必要なら `kamski.config.ts` に置く（`defineConfig({ title, lang, routesDir, islandsDir, outDir, publicDir })`）。動的ルートは `getStaticPaths` を使う。レイアウトは `routes/_layout.tsx`、静的エンドポイントは `routes/api/` に置く。ページの head には `title` と `meta` の export で関与する。Markdown ページは `routes/` に `.md` を置く（frontmatter が `title` / `meta` と、layout へ渡すデータを持つ）。`routes/_middleware.ts` はランタイムでのみ適用され（短絡と headers の書き換え）、ページへは値を渡さない。layout への名前付きスロットはページ側の `<Slot name="...">` で提供し、ルートの型（`RoutePath` / `RouteParams`）は `.kamski/types.d.ts` に生成される。完全なアプリは `examples/basic`、その他の形は `packages/frontend/test/fixtures` を参照。
 
 ## リポジトリ構成
 
-- `packages/kamski` — フレームワーク本体（serializer、island、SSG ビルド、CLI）、テスト（カバレッジ100%ゲート）、ベンチマーク
+- `packages/frontend` — フロントエンド側（`@kamski-js/frontend`。serializer、island、SSG ビルド、CLI）、テスト（カバレッジ100%ゲート）、ベンチマーク
+- `packages/backend` — バックエンド側（`@kamski-js/backend`、private。宣言スタイルのエンドポイント、自前バリデータ、静的ディスパッチ表）。設計は `docs/backend-design.md`
 - `examples/basic` — CLI 経由でエンドツーエンドにビルドできる小さなアプリ
 - `site` — `docs/design.md` を正本として kamski 自身でビルドするドキュメントサイト（ドッグフーディング）
-- `proofs` — serializer の Lean 4 モデルと round-trip 定理（証明の範囲は `proofs/README.md` に明記）
+- `proofs` — serializer とバックエンドの関所の Lean 4 モデルと証明（証明の範囲は `proofs/README.md` に明記）
 - `docs/design.md` — 重要な判断とその出典のすべて
 
 ## 開発
@@ -60,8 +61,8 @@ kamski start   # ランタイム（dist を静的優先で配信し、prerender 
 ```sh
 mise install
 pnpm install
-pnpm --filter kamski exec vp check          # フォーマット + lint + 型
-pnpm --filter kamski exec vp test --coverage
-pnpm --filter kamski exec vp run bench
+pnpm --filter @kamski-js/frontend exec vp check          # フォーマット + lint + 型
+pnpm --filter @kamski-js/frontend exec vp test --coverage
+pnpm --filter @kamski-js/frontend exec vp run bench
 cd proofs && lake build                      # ~/.elan/bin を PATH に通すこと
 ```

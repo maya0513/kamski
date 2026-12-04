@@ -3,7 +3,7 @@
   いないか。
 
   これはワイヤ形式の核となる考え方の*モデル*であり、
-  packages/kamski/src/serializer.ts の TypeScript コードについての
+  packages/frontend/src/serializer.ts の TypeScript コードについての
   証明ではない。
 
   - 値は木であり、エンコーディングはトークンの列（前置形）である。
