@@ -1,0 +1,190 @@
+import { defineConfig } from "vite-plus";
+
+export default defineConfig({
+  fmt: {
+    ignorePatterns: ["dist/**", "coverage/**", "test/fixtures/**", "examples/basic/.generated/**"],
+  },
+  lint: {
+    ignorePatterns: ["dist/**", "coverage/**", "test/fixtures/**", "examples/basic/.generated/**"],
+    options: { typeAware: true, typeCheck: true, denyWarnings: true },
+    // 強く設定する：Oxlint の全カテゴリを有効にする（本体 packages/kamski
+    // と同じ方針）。個別のルールを切るのは以下だけ（それぞれ理由付き）、
+    // または override 内だけ。
+    categories: {
+      correctness: "error",
+      suspicious: "error",
+      pedantic: "error",
+      perf: "error",
+      style: "error",
+      restriction: "error",
+      nursery: "error",
+    },
+    rules: {
+      "typescript/no-floating-promises": "error",
+      "typescript/no-misused-promises": "error",
+      "typescript/await-thenable": "error",
+      "typescript/method-signature-style": ["error", "method"],
+      // Off：strict + noUncheckedIndexedAccess の tsc が上位互換。
+      "no-undef": "off",
+      // Off：exactOptionalPropertyTypes の下では `undefined` は
+      // 第一級の値であり、リテラルを禁じても何も得られない。
+      "no-undefined": "off",
+      // Off：短い名前は小さいスコープでは慣用的。
+      "id-length": "off",
+      // Off：テストと名前の付いたローカル式の中の数値リテラルは、
+      // 定数表にするより明確。
+      "no-magic-numbers": "off",
+      // Off：async/await そのものを禁じる。Promise チェーンの方が明確なわけではない。
+      "no-async-await": "off",
+      // Off：オプショナルチェーンは tsc が検査する慣用形。
+      "no-optional-chaining": "off",
+      // Off：オブジェクトの spread/rest は設定と検証結果の慣用形。
+      "no-rest-spread-properties": "off",
+      // Off：すべてのパラメータに deep-readonly を強いる。
+      "prefer-readonly-parameter-types": "off",
+      // Off：関数宣言を意図的に使う。
+      "func-style": "off",
+      // Off：モジュール内の宣言順は危険ではない。
+      "no-use-before-define": "off",
+      // Off：メンバー／キーの順序はフォーマットの領分で、oxfmt が持つ。
+      "sort-imports": "off",
+      "sort-vars": "off",
+      "sort-keys": "off",
+      "one-var": "off",
+      // Off：小さい三項演算子は、このコードベースでは if/else の梯子より明確。
+      "no-ternary": "off",
+      // Off：null は検証対象の値そのもの（JSON の null）として使う。
+      "no-null": "off",
+      // Off：名前空間 import の教義は Node の名前付き import と衝突する。
+      "import-style": "off",
+      // Off ではなく予算化：実効ある複雑さの上限を保つ（本体と同じ値）。
+      "max-statements": ["error", { max: 50 }],
+      "max-lines-per-function": ["error", { max: 150 }],
+      complexity: ["error", { max: 20 }],
+      "max-lines": ["error", { max: 400 }],
+    },
+    overrides: [
+      {
+        files: ["src/endpoint.ts"],
+        rules: {
+          // 型の消去の境界：dispatcher が検証を通した input を組み立てる
+          // ことが契約であり、表明（unknown から InputOf<S> への変換）は
+          // このファイルの endpoint() の中に限る。
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
+        files: ["src/validator-composite.ts"],
+        rules: {
+          // 合成の境界：実行時の検査が型の根拠であり、表明は推論の
+          // 接続点（object の結果と union の一致値）に限る。
+          "typescript/no-unsafe-type-assertion": "off",
+          // 宣言マージ：v は const と型名前空間を同名で持ち、v.Infer を提供する。
+          // 名前空間は型だけに使い、実行時の値を持たない。
+          "no-redeclare": "off",
+          "typescript/no-namespace": "off",
+        },
+      },
+      {
+        files: ["src/context.ts"],
+        rules: {
+          // メモリ上のスタブは、非同期の契約（UsersStore）に対して
+          // 同期データで答えるのが仕事であり、await を含まない async
+          // がこのファイルでは正しい形。
+          "require-await": "off",
+          "typescript/require-await": "off",
+        },
+      },
+      {
+        files: ["src/build.ts"],
+        rules: {
+          // ファイル名の形は分割と照合で保証した後に読む（本体 build.ts
+          // と同じ事情）。
+          "typescript/no-unsafe-type-assertion": "off",
+          "typescript/non-nullable-type-assertion-style": "off",
+          // 発見は決定的な順序と、失敗したファイルの特定のために
+          // 逐次 import する。
+          "no-await-in-loop": "off",
+        },
+      },
+      {
+        files: ["src/node.ts"],
+        rules: {
+          // Node:http の境界では、method / url / address は Node が必ず設定
+          // する値であり、形は契約で固定されている。本体の server.ts と
+          // 同じ事情である。
+          "typescript/no-unsafe-type-assertion": "off",
+          "typescript/non-nullable-type-assertion-style": "off",
+        },
+      },
+      {
+        files: ["src/dispatch.ts"],
+        rules: {
+          // 長さを確認済みのパスセグメントの添字アクセスが境界に要る。
+          "typescript/no-unsafe-type-assertion": "off",
+          "typescript/non-nullable-type-assertion-style": "off",
+          // Requirement は宣言した順に逐次解決するのが契約であり、
+          // 並行化はしない。
+          "no-await-in-loop": "off",
+        },
+      },
+      {
+        files: ["examples/basic/main.ts"],
+        rules: {
+          // 起動ログはこの例のユーザーインターフェースそのもの。
+          "no-console": "off",
+        },
+      },
+      {
+        files: ["test/**", "examples/**"],
+        rules: {
+          "typescript/no-unsafe-type-assertion": "off",
+          "typescript/no-unsafe-argument": "off",
+          "typescript/no-unsafe-assignment": "off",
+          "typescript/no-unsafe-call": "off",
+          "typescript/no-unsafe-member-access": "off",
+          "typescript/no-unsafe-return": "off",
+          "no-empty-function": "off",
+          "class-methods-use-this": "off",
+          "typescript/explicit-member-accessibility": "off",
+          "typescript/explicit-function-return-type": "off",
+          "typescript/strict-void-return": "off",
+          "typescript/dot-notation": "off",
+          "no-await-expression-member": "off",
+          "prefer-import-meta-properties": "off",
+          "init-declarations": "off",
+          "no-proto": "off",
+          "prefer-object-has-own": "off",
+          "no-useless-undefined": "off",
+          // テストと例のスタブ／ハンドラは、非同期の形だけが必要で
+          // 中身は同期のことが多い。
+          "require-await": "off",
+          "typescript/require-await": "off",
+        },
+      },
+    ],
+  },
+  pack: {
+    entry: ["src/index.ts", "src/build.ts", "src/node.ts"],
+    dts: true,
+    format: "esm",
+    fixedExtension: false,
+  },
+  run: {
+    tasks: {
+      build: { command: "vp pack" },
+      check: { command: "vp check" },
+      test: { command: "vp test --coverage" },
+    },
+  },
+  test: {
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.ts"],
+      // Index.ts は再 export だけの barrel、ts-reset.d.ts は型のみ。
+      // いずれもカバーすべき実行時コードを含まない。
+      exclude: ["src/index.ts", "src/ts-reset.d.ts"],
+      thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },
+    },
+  },
+});
