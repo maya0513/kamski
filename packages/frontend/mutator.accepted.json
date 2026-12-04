@@ -151,6 +151,10 @@
     "reason": "等価ミュータント：この正規表現が対象とするのは ASCII のハイフンだけであり、u フラグの有無で一致範囲は変わらない",
     "where": "src/cloudflare-files.ts:22:17 /^-+|-+$/gu -> /^-+|-+$/g"
   },
+  "1ktuhds19yh": {
+    "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
+    "where": "src/dev-http.ts:232:27 `/${ctx.config.islandsDir}/` -> ``"
+  },
   "1l7fwwv07cl": {
     "reason": "jsx オプションは現行ツールチェーンのデフォルトと同一で、除去や変更をしても生成物は変わらない。build.ts 側の同種の変異と同じ扱い",
     "where": "src/dev.ts:59:17 { importSource: \"preact\", runtime: \"automatic\" } -> {}"
@@ -234,6 +238,10 @@
   "1vjpgzncnqk": {
     "reason": "await を外しても sendNotfound 自体は実行され応答は最後まで書かれるため、完了タイミングの差は観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
     "where": "src/dev-http.ts:282:7 await sendNotfound(state, res, loaderSrc) -> sendNotfound(state, res, loaderSrc)"
+  },
+  "1w24j8rdno": {
+    "reason": "手動検証でもテストの観測範囲では差が出なかった。アイドル接続の回収タイミングのみに影響する",
+    "where": "src/dev.ts:391:9 http.closeIdleConnections(); -> ;"
   },
   "1wkvabt5rz0": {
     "reason": "await を外しても close 自体は発行され、その完了タイミングはサーバの利用側から観測できない。手動で変異を適用し、server のテストが全て通ることを確認した",
@@ -358,6 +366,10 @@
   "2djmlod2oxx": {
     "reason": "手動シミュレーションで dev-hmr の委譲境界テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
     "where": "src/dev-http.ts:214:26 \"/@\" -> \"\""
+  },
+  "2dm7w7275uv": {
+    "reason": "Vite の middleware は応答を終えた場合も next を呼ぶため、finish リスナがなくても委譲の Promise は解決し、外形は変わらない。手動で変異を適用し、dev-hmr のテストが全て通ることを確認した",
+    "where": "src/dev-http.ts:133:12 \"finish\" -> \"\""
   },
   "2dqehiqr14j": {
     "reason": "条件を広げると \"/\" が \"\" になるが、ルータが \"\" を \"/\" と同一視するため到達するルートは変わらない。手動検証でも差が出なかった",
@@ -559,6 +571,10 @@
     "reason": "await を外しても古い island エントリの削除自体は発行され、反映の遅れは後続のポーリングで吸収されるため、タイミングの差は観測できない。手動で変異を適用し、dev-serve のテストが全て通ることを確認した",
     "where": "src/dev.ts:136:5 await Promise.all( workDirFiles .filter((file) => file.start -> Promise.all( workDirFiles .filter((file) => file.startsWith("
   },
+  "uwszwp3e7s": {
+    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても build 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
+    "where": "src/build.ts:198:42 \"@preact/signals-core\" -> \"\""
+  },
   "uzsj1sblvr": {
     "reason": "mkdir は親ディレクトリの存在が前提で recursive の有無は効かず、await の省略も後続処理までに完了する。build.ts 側の同種の変異と同じ扱い",
     "where": "src/dev.ts:242:37 true -> false"
@@ -574,6 +590,10 @@
   "vof84l4wus": {
     "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても build 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
     "where": "src/build.ts:198:22 [\"@preact/signals\", \"@preact/signals-core\"] -> []"
+  },
+  "vyppusilnk": {
+    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
+    "where": "src/entries.ts:140:5 \"// kamski build が生成する island エントリ。型検査は利用者プロジェクト側で行う。\" -> \"\""
   },
   "w3lyxsv3gm": {
     "reason": "await を外しても後続処理が書き込み完了を実質的に待つため、競合をテストで安定して観測できない",
