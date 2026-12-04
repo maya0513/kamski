@@ -1,0 +1,66 @@
+# kamski のバックエンド（packages/backend）
+
+kamski のバックエンド側コンポーネント。フロントエンド側（packages/kamski）とは部品として分かれており、そちらの内部は import しない。接続はまだ行っていない。このパッケージは private で、公開しない（npm 名は作業名のまま未確定）。
+
+核は fetch 形 `(Request) => Promise<Response>` で、核に Node API を入れない。運搬（Node の http で実際に listen する部分）は端に寄せてある。
+
+## 使い方の形
+
+エンドポイントはコードの中で宣言する。ファイルは「1エンドポイント1ファイル」の置き場として使うだけで、配置（ディレクトリやファイル名）に意味はない。
+
+```ts
+import { endpoint, v } from "backend";
+
+export default endpoint(
+  {
+    method: "GET",
+    path: "/users/[id]",
+    input: { params: v.object({ id: v.string() }) },
+    output: v.object({ id: v.string(), name: v.string() }),
+    auth: { requires: [currentUser] },
+  },
+  async (input, ctx, [user]) => {
+    const found = await ctx.db.users.get(input.params.id);
+    if (found === undefined) {
+      return json(404, { error: "user_not_found" }); // 業務エラーは Response を直接返す
+    }
+    return { id: found.id, name: found.name };
+  },
+);
+```
+
+- `input`（params / query / body の検証）は任意、`output`（応答スキーマ）の宣言は必須。ハンドラが返した値は必ず output で実行時検査し、合わなければ 500（中身は外に出さない）。
+- `auth` の宣言も必須。公開するものは `auth: "public"` を明示し、認証が要るものは requirement の列を宣言する。指定のないエンドポイントは作れない（既定で拒否）。
+- 依存は2つの現れ方をする。静的な依存（DB 等）は型付き ctx（第2引数）、リクエスト毎の値（認証ユーザー等）は requirement の解決値（第3引数）。どちらもハンドラの引数に現れる。
+- ハンドラが受け取る input は検証を通った値だけであり、型にはブランド（Validated）が付く。未検証の値をハンドラへ渡す経路は API の形として存在しない。
+- ミドルウェアは作らない。前処理は requirement と検証に寄せ、順序は dispatcher に固定してある。
+
+ビルド時に置き場のディレクトリを走査して宣言を集め、静的なディスパッチ表（データ）を生成する。実行時はその表を引く薄い dispatcher が、アクセス確認 → requirement 解決 → 入力検証 → ハンドラ → 応答検証の順に処理する。表がデータであることは、将来インフラ側のルーティング設定へ変換する余地を残すためでもある（変換自体はまだ行っていない）。
+
+## 構成
+
+- `src/validator.ts` / `src/validator-composite.ts`：自前の検証ライブラリ `v`（このバックエンド専用で、フロントエンド側とは共有しない）。部品は string / number / boolean / literal / null / optional / array / object / union と、クエリ専用の読み替え `v.coerce.number()`。宣言から検証後の型を導く（`v.Infer<typeof schema>`）ので、型は1回だけ書く。検証は例外を投げず、失敗は `{ path, code, message }` の列で返す。object の検証は宣言したキーだけを持つ新しい値を返す（宣言にないキーは落ちる。応答で秘密フィールドが漏れない性質はこれに支えられている）。
+- `src/endpoint.ts`：宣言 API（`endpoint` / `requirement` / `json`）。宣言の形は実行時にも検査し、auth の指定漏れや output の欠落は定義の瞬間に落とす。
+- `src/dispatch.ts`：静的な表と ctx から fetch 形ハンドラを作る dispatcher。表と宣言のアクセスが食い違う行は fail-closed で 403 にする。
+- `src/build.ts`：ビルド時の表生成（発見・重複検査・アクセス宣言の検査・表モジュールの生成）。
+- `src/path.ts`：宣言パス（`/users/[id]`）のセグメントへの解析。
+- `src/context.ts`：ctx の型とメモリ上のスタブ実装（v0 の仮実装）。
+- `src/node.ts`：Node で listen するための最小のアダプタ。フロントエンド側の server は流用せず、部品の独立を保つために自前で持つ。
+- `examples/basic/`：動作する例（health / echo / ユーザー作成・取得）。`main.ts` が表生成→起動までを行う。`demo-auth.ts` の requirement は枠のデモであり、本物の認証ではない（ヘッダの有無で通すだけ）。
+
+エラーの形（v0 の契約）：検証失敗は 400 `{ "error": "validation_failed", "issues": [...] }`（issues の path には出所 `params` / `query` / `body` が頭に付く）。該当なしは 404、例外は 500 `{ "error": "internal_error" }`、応答検証の失敗は 500 `{ "error": "response_validation_failed" }`。型付きのエラー定義は入れない。
+
+## 品質
+
+本体と同じ基準を課している：`vp check` クリーン、全テスト合格、カバレッジ100%（文・分岐・関数・行）。変異テスト（mutator）は差分モード・ローカル実行のみ。形式証明は段階1（型の規律：検証済み値へのブランド付け）と段階2（Lean 模型）で、模型と証明は `proofs/BackendProofs.lean` にある（検証を通った値はスキーマに適合すること＝関所の健全性と、ディスパッチの関所の契約を証明している。モデル化の範囲は同ファイルの冒頭と proofs/README.md に正直に書いてある）。
+
+## 未決定事項（v0 の範囲外）
+
+- パッケージ名：未確定。現在は private な作業名 `backend`。
+- 保存先：v0 はメモリ上のスタブのみ。SQLite を次の回の方向として考えているが、ctx の中身の確定と合わせて未決定。
+- トークン検証・セッションの方式：未決定。今回は認証の「枠と規則」（既定で拒否、public の明示、requirement の形）まで。
+- 応答の実行時検査を本番でも常時有効にするか：v0 は常時有効。性能との兼ね合いで見直す余地がある。
+- ハンドラが値を返した場合のステータスは 200 固定（201 等を返したい場合は Response を直接返す）。メソッド違いは 405 でなく 404。
+- クエリの繰り返しキーは最初の値を採用する。
+- 型付きクライアント（RPC）：v0 に含めない。input / output 宣言から導出できる形は維持してある。
+- requirement は「拒否できる値の生成」として auth の下に置いた。一般の（拒否しない）値の生成部品が必要かどうかは今後の検討。
