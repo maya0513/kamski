@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vite-plus/test";
+import { endpoint, isEndpoint, json, requirement, v } from "../src/index.ts";
+
+const output = v.object({ ok: v.boolean() });
+
+const okHandler = async (): Promise<{ ok: boolean }> => ({ ok: true });
+
+describe("endpoint declaration", () => {
+  it("records method, path, segments, input and access as declared", () => {
+    const params = v.object({ id: v.string() }),
+      ep = endpoint(
+        { auth: "public", input: { params }, method: "GET", output, path: "/users/[id]" },
+        async (): Promise<{ ok: boolean }> => ({ ok: true }),
+      );
+    expect(ep.method).toBe("GET");
+    expect(ep.path).toBe("/users/[id]");
+    expect(ep.segments).toEqual([
+      { kind: "static", value: "users" },
+      { kind: "param", name: "id" },
+    ]);
+    expect(ep.access).toEqual({ kind: "public" });
+    expect(ep.input.params).toBe(params);
+    expect(ep.output).toBe(output);
+    expect(isEndpoint(ep)).toBe(true);
+  });
+
+  it("defaults input to an empty spec and normalizes required access", () => {
+    const req = requirement<{ name: string }, unknown>("who", () => ({
+        ok: true,
+        value: { name: "n" },
+      })),
+      ep = endpoint(
+        { auth: { requires: [req] }, method: "DELETE", output, path: "/things/[id]" },
+        async (): Promise<{ ok: boolean }> => ({ ok: true }),
+      );
+    expect(ep.input).toEqual({});
+    expect(ep.access.kind).toBe("required");
+    if (ep.access.kind === "required") {
+      expect(ep.access.requires).toEqual([req]);
+    }
+  });
+
+  it("isEndpoint rejects everything else", () => {
+    expect(isEndpoint(null)).toBe(false);
+    expect(isEndpoint(undefined)).toBe(false);
+    expect(isEndpoint({})).toBe(false);
+    expect(isEndpoint("endpoint")).toBe(false);
+    expect(isEndpoint(42)).toBe(false);
+  });
+
+  it("passes input, ctx and resolved values to the handler untouched", async () => {
+    const ctx = { tag: "ctx" },
+      seen: unknown[] = [],
+      ep = endpoint(
+        { auth: "public", method: "POST", output, path: "/x" },
+        async (input, innerCtx, resolved): Promise<{ ok: boolean }> => {
+          seen.push(input, innerCtx, resolved);
+          return { ok: true };
+        },
+      ),
+      input = { body: { a: 1 }, params: {}, query: {} },
+      resolved = [{ name: "u" }];
+    await expect(ep.handler(input, ctx, resolved)).resolves.toEqual({ ok: true });
+    expect(seen[0]).toBe(input);
+    expect(seen[1]).toBe(ctx);
+    expect(seen[2]).toBe(resolved);
+  });
+});
+
+describe("endpoint declaration errors", () => {
+  it("rejects a missing or invalid auth declaration (default is deny)", () => {
+    const base = { method: "GET", output, path: "/x" };
+    expect(() => endpoint(base as never, okHandler)).toThrow("must declare auth");
+    expect(() => endpoint({ ...base, auth: "private" } as never, okHandler)).toThrow(
+      "must declare auth",
+    );
+    expect(() => endpoint({ ...base, auth: { requires: "nope" } } as never, okHandler)).toThrow(
+      "must declare auth",
+    );
+    expect(() => endpoint({ ...base, auth: null } as never, okHandler)).toThrow(
+      "must declare auth",
+    );
+  });
+
+  it("rejects a missing output schema and an invalid method", () => {
+    expect(() =>
+      endpoint({ auth: "public", method: "GET", path: "/x" } as never, okHandler),
+    ).toThrow("must declare an output schema");
+    expect(() =>
+      endpoint({ auth: "public", method: "FETCH", output, path: "/x" } as never, okHandler),
+    ).toThrow("method is invalid");
+    expect(() => endpoint(null as never, okHandler)).toThrow("options must be an object");
+    expect(() =>
+      endpoint({ auth: "public", method: "GET", output, path: 42 } as never, okHandler),
+    ).toThrow("path must be a string");
+  });
+
+  it("rejects malformed paths at declaration time", () => {
+    const base = { auth: "public" as const, method: "GET" as const, output };
+    expect(() => endpoint({ ...base, path: "users" }, okHandler)).toThrow("must start with");
+    expect(() => endpoint({ ...base, path: "/[1bad]" }, okHandler)).toThrow("invalid param name");
+    expect(() => endpoint({ ...base, path: "/[id]/[id]" }, okHandler)).toThrow(
+      "duplicate param name",
+    );
+    expect(() => endpoint({ ...base, path: "/foo[bar]" }, okHandler)).toThrow("malformed segment");
+  });
+});
+
+describe("requirement", () => {
+  it("keeps the name and resolves sync and async results", async () => {
+    const syncReq = requirement<number, unknown>("sync", () => ({ ok: true, value: 1 })),
+      asyncReq = requirement<number, unknown>("async", async () => ({ ok: true, value: 2 })),
+      request = new Request("http://localhost/");
+    expect(syncReq.name).toBe("sync");
+    await expect(syncReq.resolve(request, null)).resolves.toEqual({ ok: true, value: 1 });
+    await expect(asyncReq.resolve(request, null)).resolves.toEqual({ ok: true, value: 2 });
+  });
+});
+
+describe("json", () => {
+  it("builds a JSON response and maps undefined to null", async () => {
+    const res = json(201, { a: 1 });
+    expect(res.status).toBe(201);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    await expect(res.json()).resolves.toEqual({ a: 1 });
+    const empty = json(200, undefined);
+    await expect(empty.json()).resolves.toBeNull();
+  });
+});

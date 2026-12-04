@@ -1,0 +1,254 @@
+/**
+ * ディスパッチャ：fetch 形の核。
+ *
+ * 静的なディスパッチ表（ビルド時に宣言から生成されるデータ）を
+ * 引いて、対象のエンドポイントについて一方向に流す：
+ * アクセスの確認（fail-closed）→ requirement の解決 → 入力の検証
+ * （関所）→ ハンドラ → 応答の検査。全体共通の処理層は挟まない。
+ * 核は Node API を持たず、(Request) => Promise<Response> の形
+ * だけが通貨である。
+ *
+ * 失敗時の応答の形は固定である：入力の検証に失敗したら 400 で
+ * { error: "validation_failed", issues }、表と宣言のアクセスが
+ * 食い違う・不明な場合は 403、例外は 500。検証を通らなかった
+ * 入力はハンドラに一切渡らない（関所の契約）。
+ */
+import { json, type Endpoint } from "./endpoint.ts";
+import type { Segment } from "./path.ts";
+import type { Issue, Result, Schema } from "./validator.ts";
+
+export type { Segment } from "./path.ts";
+
+/**
+ * ディスパッチ表の1行（データ）。auth は宣言から写した文字列で、
+ * "public" | "required" のどちらでもない行は dispatcher が
+ * fail-closed で拒否する。表がデータであることは、将来インフラ
+ * 側のルーティング設定へ変換する余地を残すためでもある。
+ */
+export interface RouteEntry {
+  method: string;
+  path: string;
+  segments: readonly Segment[];
+  auth: string;
+  endpoint: Endpoint;
+}
+
+/** 表の1行の材料（route() へ渡す形）。生成コードはこの形で表を組み立てる。 */
+export interface RouteSpec {
+  method: string;
+  path: string;
+  segments: readonly Segment[];
+  auth: string;
+  endpoint: Endpoint;
+}
+
+/** 生成されたディスパッチ表が使う組み立て関数。 */
+export function route(spec: RouteSpec): RouteEntry {
+  return {
+    auth: spec.auth,
+    endpoint: spec.endpoint,
+    method: spec.method,
+    path: spec.path,
+    segments: spec.segments,
+  };
+}
+
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    // 壊れた % エンコーディングは、そのままの文字列として扱う。
+    return segment;
+  }
+}
+
+function splitPath(pathname: string): string[] {
+  return pathname
+    .split("/")
+    .filter((segment) => segment.length > 0)
+    .map((segment) => decodeSegment(segment));
+}
+
+function matchSegments(
+  pattern: readonly Segment[],
+  path: readonly string[],
+): Record<string, string> | null {
+  if (pattern.length !== path.length) {
+    return null;
+  }
+  const params: Record<string, string> = {};
+  for (const [index, segment] of pattern.entries()) {
+    // 長さが等しいことを確認済みなので、添字の先には必ず値がある。
+    const actual = path[index] as string;
+    if (segment.kind === "static") {
+      if (segment.value !== actual) {
+        return null;
+      }
+    } else {
+      params[segment.name] = actual;
+    }
+  }
+  return params;
+}
+
+/** クエリを検証用のオブジェクトにする。同じキーが複数あれば最初の一つ。 */
+function queryRecord(url: URL): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of url.searchParams) {
+    if (!Object.hasOwn(out, key)) {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+async function readJsonBody(request: Request): Promise<Result<unknown>> {
+  const text = await request.text();
+  if (text.trim() === "") {
+    return { ok: true, value: undefined };
+  }
+  try {
+    // JSON.parse の結果は、ts-reset により unknown として得られる。
+    return { ok: true, value: JSON.parse(text) };
+  } catch {
+    return {
+      ok: false,
+      issues: [
+        {
+          path: ["body"],
+          code: "invalid_json",
+          message: "body は正しい JSON でなければなりません",
+        },
+      ],
+    };
+  }
+}
+
+interface RawInput {
+  params: Record<string, string>;
+  query: Record<string, string>;
+  request: Request;
+}
+
+async function runEndpoint(entry: RouteEntry, raw: RawInput, ctx: unknown): Promise<Response> {
+  try {
+    return await runEndpointChecked(entry, raw, ctx);
+  } catch {
+    // 解決やハンドラの例外は、すべてここで 500 に倒す（requirement の解決を含む）。
+    return json(500, { error: "internal_error" });
+  }
+}
+
+async function readBodyValue(
+  schema: Schema<unknown> | undefined,
+  request: Request,
+  issues: Issue[],
+): Promise<{ value?: unknown; response?: Response }> {
+  if (schema === undefined) {
+    return {};
+  }
+  const parsed = await readJsonBody(request);
+  if (!parsed.ok) {
+    return { response: json(400, { error: "validation_failed", issues: parsed.issues }) };
+  }
+  const result = schema.runAt(parsed.value, ["body"]);
+  if (result.ok) {
+    return { value: result.value };
+  }
+  issues.push(...result.issues);
+  return {};
+}
+
+async function runEndpointChecked(
+  entry: RouteEntry,
+  raw: RawInput,
+  ctx: unknown,
+): Promise<Response> {
+  const { endpoint } = entry;
+  // 表（データ）と宣言のアクセスが食い違う行は、どちらも信用せず拒否する。
+  if (entry.auth !== endpoint.access.kind) {
+    return json(403, { error: "forbidden" });
+  }
+  const resolved: unknown[] = [];
+  if (endpoint.access.kind === "required") {
+    for (const req of endpoint.access.requires) {
+      const result = await req.resolve(raw.request, ctx);
+      if (!result.ok) {
+        return result.response;
+      }
+      resolved.push(result.value);
+    }
+  }
+  const spec = endpoint.input,
+    issues: Issue[] = [];
+  let paramsValue: unknown = {},
+    queryValue: unknown = {};
+  if (spec.params !== undefined) {
+    const result = spec.params.runAt(raw.params, ["params"]);
+    if (result.ok) {
+      paramsValue = result.value;
+    } else {
+      issues.push(...result.issues);
+    }
+  }
+  if (spec.query !== undefined) {
+    const result = spec.query.runAt(raw.query, ["query"]);
+    if (result.ok) {
+      queryValue = result.value;
+    } else {
+      issues.push(...result.issues);
+    }
+  }
+  const bodyOutcome = await readBodyValue(spec.body, raw.request, issues);
+  if (bodyOutcome.response !== undefined) {
+    return bodyOutcome.response;
+  }
+  if (issues.length > 0) {
+    return json(400, { error: "validation_failed", issues });
+  }
+  const value = await endpoint.handler(
+    { body: bodyOutcome.value, params: paramsValue, query: queryValue },
+    ctx,
+    resolved,
+  );
+  if (value instanceof Response) {
+    // 業務エラー等のためにハンドラが直接返した Response はそのまま通す。
+    return value;
+  }
+  const checked = endpoint.output.run(value);
+  if (!checked.ok) {
+    // 応答の形が宣言と違うのはサーバ側の欠陥であり、中身は外に出さない。
+    return json(500, { error: "response_validation_failed" });
+  }
+  return json(200, checked.value);
+}
+
+/**
+ * ディスパッチ表と ctx から fetch 形ハンドラを作る。ctx は
+ * dispatcher にとって不透明であり、そのまま requirement と
+ * ハンドラへ渡す。表の順序が優先順位であり、静的な区切りを
+ * 先に置くのはビルド時の生成（build.ts の並び替え）の仕事である。
+ */
+export function createDispatcher(
+  routes: readonly RouteEntry[],
+  ctx: unknown,
+): (request: Request) => Promise<Response> {
+  return async (request: Request): Promise<Response> => {
+    const url = new URL(request.url),
+      path = splitPath(url.pathname);
+    for (const entry of routes) {
+      if (entry.method === request.method) {
+        const params = matchSegments(entry.segments, path);
+        if (params !== null) {
+          const response = await runEndpoint(
+            entry,
+            { params, query: queryRecord(url), request },
+            ctx,
+          );
+          return response;
+        }
+      }
+    }
+    return json(404, { error: "not_found" });
+  };
+}
