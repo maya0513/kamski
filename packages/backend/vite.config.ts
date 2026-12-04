@@ -7,7 +7,7 @@ export default defineConfig({
   lint: {
     ignorePatterns: ["dist/**", "coverage/**", "test/fixtures/**", "examples/basic/.generated/**"],
     options: { typeAware: true, typeCheck: true, denyWarnings: true },
-    // 強く設定する：Oxlint の全カテゴリを有効にする（本体 packages/kamski
+    // 強く設定する：Oxlint の全カテゴリを有効にする（本体 packages/frontend
     // と同じ方針）。個別のルールを切るのは以下だけ（それぞれ理由付き）、
     // または override 内だけ。
     categories: {
