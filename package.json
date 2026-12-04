@@ -4,9 +4,9 @@
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "scripts": {
-    "build": "pnpm --filter kamski exec vp pack",
-    "check": "pnpm --filter kamski exec vp check",
-    "test": "pnpm --filter kamski exec vp test --coverage",
-    "bench": "pnpm --filter kamski exec vp run bench"
+    "build": "pnpm --filter @kamski-js/frontend exec vp pack",
+    "check": "pnpm --filter @kamski-js/frontend exec vp check",
+    "test": "pnpm --filter @kamski-js/frontend exec vp test --coverage",
+    "bench": "pnpm --filter @kamski-js/frontend exec vp run bench"
   }
 }

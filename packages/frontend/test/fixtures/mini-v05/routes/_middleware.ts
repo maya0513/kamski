@@ -1,0 +1,24 @@
+import type { Middleware } from "@kamski-js/frontend";
+
+const middleware: Middleware = async (request, next) => {
+  const url = new URL(request.url);
+  if (url.pathname === "/blocked") {
+    return new Response("blocked by middleware", { status: 403 });
+  }
+  if (url.pathname === "/fail-error" || url.pathname === "/fail-string") {
+    const failure: unknown =
+      url.pathname === "/fail-error" ? new Error("stream boom") : "string stream failure";
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.error(failure);
+        },
+      }),
+    );
+  }
+  const response = await next();
+  response.headers.set("x-middleware", "applied");
+  return response;
+};
+
+export default middleware;

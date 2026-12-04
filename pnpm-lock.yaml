@@ -187,12 +187,12 @@ importers:
 
   examples/basic:
     dependencies:
+      '@kamski-js/frontend':
+        specifier: workspace:*
+        version: link:../../packages/frontend
       '@preact/signals':
         specifier: ^2.11.4
         version: 2.11.4(preact@11.2.0)
-      kamski:
-        specifier: workspace:*
-        version: link:../../packages/kamski
       preact:
         specifier: ^11.2.0
         version: 11.2.0(preact-render-to-string@6.8.3)
@@ -221,7 +221,7 @@ importers:
         specifier: ^1.8.0
         version: 1.8.0(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(happy-dom@20.14.6)(oxlint-tsgolint@7.0.2008)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.10))(vitest@5.1.1)
 
-  packages/kamski:
+  packages/frontend:
     dependencies:
       '@babel/core':
         specifier: ^8.1.3
@@ -275,12 +275,12 @@ importers:
 
   site:
     dependencies:
+      '@kamski-js/frontend':
+        specifier: workspace:*
+        version: link:../packages/frontend
       '@preact/signals':
         specifier: ^2.11.4
         version: 2.11.4(preact@11.2.0)
-      kamski:
-        specifier: workspace:*
-        version: link:../packages/kamski
       preact:
         specifier: ^11.2.0
         version: 11.2.0(preact-render-to-string@6.8.3)

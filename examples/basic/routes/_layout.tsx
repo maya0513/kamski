@@ -1,4 +1,4 @@
-import type { LayoutProps } from "kamski";
+import type { LayoutProps } from "@kamski-js/frontend";
 
 export default function SiteLayout(props: LayoutProps) {
   return (

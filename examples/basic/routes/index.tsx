@@ -1,4 +1,4 @@
-import { Slot } from "kamski";
+import { Slot } from "@kamski-js/frontend";
 import Counter from "../islands/Counter.tsx";
 
 export const meta = { description: "kamski の基本例：island が1つあるホームページ" };

@@ -1,5 +1,5 @@
 import { useSignal } from "@preact/signals";
-import { defineIsland } from "kamski";
+import { defineIsland } from "@kamski-js/frontend";
 
 /**
  * island：SSR で静的 HTML になり、ブラウザでハイドレーションされる。

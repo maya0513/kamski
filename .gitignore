@@ -6,5 +6,5 @@ coverage/
 *.tsbuildinfo
 
 # Test fixture copies
-packages/kamski/test/.tmp-*/
+packages/frontend/test/.tmp-*/
 .mutator/

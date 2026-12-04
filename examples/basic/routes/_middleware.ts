@@ -1,4 +1,4 @@
-import type { Middleware } from "kamski";
+import type { Middleware } from "@kamski-js/frontend";
 
 const middleware: Middleware = async (request, next) => {
   const url = new URL(request.url);
