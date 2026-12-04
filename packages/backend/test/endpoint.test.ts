@@ -95,6 +95,17 @@ describe("endpoint declaration errors", () => {
     ).toThrow("path must be a string");
   });
 
+  it("accepts every supported method and rejects the empty method", () => {
+    for (const method of ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"] as const) {
+      expect(endpoint({ auth: "public", method, output, path: "/x" }, okHandler).method).toBe(
+        method,
+      );
+    }
+    expect(() =>
+      endpoint({ auth: "public", method: "", output, path: "/x" } as never, okHandler),
+    ).toThrow("method is invalid");
+  });
+
   it("rejects malformed paths at declaration time", () => {
     const base = { auth: "public" as const, method: "GET" as const, output };
     expect(() => endpoint({ ...base, path: "users" }, okHandler)).toThrow("must start with");
