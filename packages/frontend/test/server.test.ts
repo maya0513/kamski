@@ -171,6 +171,17 @@ describe("runtime server", () => {
     await emptyOptions.close();
   }, 60_000);
 
+  it("binds to the IPv4 loopback only", async () => {
+    const loopbackServer = await startServer(app, { port: 0 });
+    try {
+      const v4 = await fetch(`http://127.0.0.1:${loopbackServer.port}/`);
+      expect(v4.status).toBe(200);
+      await expect(fetch(`http://[::1]:${loopbackServer.port}/`)).rejects.toThrow();
+    } finally {
+      await loopbackServer.close();
+    }
+  }, 60_000);
+
   it("rejects when the port is already in use", async () => {
     await expect(startServer(app, { port: server.port })).rejects.toThrow();
   }, 60_000);

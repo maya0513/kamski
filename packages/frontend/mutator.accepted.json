@@ -327,9 +327,17 @@
     "reason": "u フラグは Unicode プロパティやケース折り畳みを使わないパターンでは意味を持たないため等価",
     "where": "src/markdown.ts:20:24 /^-?\\d+(?:\\.\\d+)?$/u -> /^-?\\d+(?:\\.\\d+)?$/"
   },
+  "297q9izxl9c": {
+    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない。手動で変異を適用し、entries と build のテストが全て通ることを確認した",
+    "where": "src/entries.ts:97:5 \"// ページごとに props の型が異なるため、契約型への変換はこの集約点だけ unknown を経由する。\" -> \"\""
+  },
   "29csmke2gvm": {
     "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
     "where": "src/dev.ts:109:5 await writeFile( serverEntry, serverEntrySource({ apiRoutes: -> writeFile( serverEntry, serverEntrySource({ apiRoutes: manif"
+  },
+  "29twzbvrr7n": {
+    "reason": "手動で変異を適用すると、listen の完了を待たずに address() を読んで TypeError になり、server のテストが失敗することを確認した。mutator の実行ではこの失敗が観測されなかった",
+    "where": "src/server.ts:152:3 await new Promise<void>((resolvePromise, rejectPromise) => … -> new Promise<void>((resolvePromise, rejectPromise) => { http…"
   },
   "2bl6h20rcy4": {
     "reason": "Preact の render/hydrate は island 内の管理外要素を保持するため、kamski-children の切り離しと再追加の有無で最終 DOM は変わらない。単一ルート、フラグメント、入れ子 island、only の実 SSR など複数形状で実測して確認した。切り離しは防御的処理として残す",
@@ -346,6 +354,10 @@
   "2c3l5svg859": {
     "reason": "async 関数の戻り値として Promise を返すと採択されるため、await の有無は等価",
     "where": "src/client.ts:111:24 await import( /* @vite-ignore */ src ) -> import( /* @vite-ignore */ src )"
+  },
+  "2c9f270j3bb": {
+    "reason": "workDir の親（アプリルート）は常に存在し mkdir は1階層のみのため、recursive と await の有無は観測できない",
+    "where": "src/build.ts:160:3 await mkdir(workDir, { recursive: true }) -> mkdir(workDir, { recursive: true })"
   },
   "2cum58ifbim": {
     "reason": "mkdir は親ディレクトリの存在が前提で recursive の有無は効かず、await の省略も後続処理までに完了する。build.ts 側の同種の変異と同じ扱い",
@@ -554,6 +566,10 @@
   "s3cmsdxx1h": {
     "reason": "キュー後の dirtyNotify の再初期化を false にしても、次のキューの通知は runBuilds の引数で決まるため、差は変更が三重に重なったタイミングでしか現れず観測できない。手動で変異を適用し、dev-serve のテストが全て通ることを確認した",
     "where": "src/dev.ts:295:21 true -> false"
+  },
+  "s3k1kuvcsl": {
+    "reason": "パターンは ASCII リテラルとエスケープだけで構成され、u フラグの有無でマッチ結果は変わらない。手動で変異を適用し、build 系テストが全て通ることを確認した",
+    "where": "src/build.ts:190:13 /^@kamski-js\\/frontend$/u -> /^@kamski-js\\/frontend$/"
   },
   "syf7jsu24y": {
     "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
