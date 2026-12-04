@@ -1,0 +1,22 @@
+{
+  "1cofzgk0eho": {
+    "reason": "Node の http サーバ自体が HEAD 応答のボディを送らないため、HEAD の早期終了を消しても生ソケットで観測する範囲で振る舞いは変わらない。手動で変異を適用し、全テストが通ることを確認した。分岐は fetch 形の意味論（HEAD にボディを持たせない）をアダプタ側で明示するために残す",
+    "where": "src/node.ts:53:30 { res.end(); return; } -> {}"
+  },
+  "1wqgtaf00xq": {
+    "reason": "await を外しても書き込み自体は発行され、完了タイミングの差はテストで安定して観測できない",
+    "where": "src/build.ts:164:3 await writeFile( options.outFile, routeTableSource(entries,… -> writeFile( options.outFile, routeTableSource(entries, resol…"
+  },
+  "20eafvovb1v": {
+    "reason": "Node の http サーバ自体が HEAD 応答のボディを送らないため、条件を false にしても生ソケットで観測する範囲で振る舞いは変わらない。手動で変異を適用し、全テストが通ることを確認した。分岐は fetch 形の意味論（HEAD にボディを持たせない）をアダプタ側で明示するために残す",
+    "where": "src/node.ts:53:7 req.method === \"HEAD\" -> false"
+  },
+  "21j2knl244g": {
+    "reason": "await を外しても、戻り値は Promise.all がそのまま受けて解決するため、発見結果と順序は変わらない。手動で変異を適用し、全テストが通ることを確認した",
+    "where": "src/build.ts:38:26 await scanFiles(full, base) -> scanFiles(full, base)"
+  },
+  "k6ikg2obti": {
+    "reason": "並び替えキーはファイルパスを含むため経路ごとに一意であり、重複は並び替えの前に弾かれる。キーが等しい組は存在しないので < と <= で結果は変わらない。手動で変異を適用し、全テストが通ることを確認した",
+    "where": "src/build.ts:123:38 sortKey(a) < sortKey(b) -> sortKey(a) <= sortKey(b)"
+  }
+}
