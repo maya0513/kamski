@@ -1,0 +1,231 @@
+import { request as httpRequest } from "node:http";
+import { connect } from "node:net";
+import { rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { buildRouteTable } from "../src/build.ts";
+import { createMemoryCtx } from "../src/context.ts";
+import { createDispatcher, type RouteEntry } from "../src/dispatch.ts";
+import { listen, type BackendServer } from "../src/node.ts";
+
+const here = dirname(fileURLToPath(import.meta.url)),
+  examplesDir = join(here, "..", "examples", "basic"),
+  generatedDir = join(examplesDir, ".generated");
+
+describe("example app over real HTTP", () => {
+  let server: BackendServer;
+  let base: string;
+
+  beforeAll(async () => {
+    const outFile = join(generatedDir, "routes.gen.ts");
+    await buildRouteTable({ endpointsDir: join(examplesDir, "endpoints"), outFile });
+    const table = (await import(pathToFileURL(outFile).href)) as { routes: RouteEntry[] };
+    server = await listen(createDispatcher(table.routes, createMemoryCtx()), { port: 0 });
+    base = `http://127.0.0.1:${server.port}`;
+  });
+
+  afterAll(async () => {
+    await server.close();
+    await rm(generatedDir, { force: true, recursive: true });
+  });
+
+  it("serves the public health endpoint", async () => {
+    const res = await fetch(`${base}/health`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    await expect(res.json()).resolves.toEqual({ status: "ok" });
+  });
+
+  it("runs the create -> authorized get flow, with auth required by default", async () => {
+    const created = await fetch(`${base}/users`, {
+      body: JSON.stringify({ age: 20, name: "aya" }),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+    expect(created.status).toBe(200);
+    await expect(created.json()).resolves.toEqual({ age: 20, id: "1", name: "aya" });
+
+    const unauthenticated = await fetch(`${base}/users/1`);
+    expect(unauthenticated.status).toBe(401);
+    await expect(unauthenticated.json()).resolves.toEqual({ error: "unauthorized" });
+
+    const authorized = await fetch(`${base}/users/1`, { headers: { "x-demo-user": "rin" } });
+    expect(authorized.status).toBe(200);
+    await expect(authorized.json()).resolves.toEqual({
+      age: 20,
+      id: "1",
+      name: "aya",
+      requestedBy: "rin",
+    });
+
+    const missing = await fetch(`${base}/users/999`, { headers: { "x-demo-user": "rin" } });
+    expect(missing.status).toBe(404);
+    await expect(missing.json()).resolves.toEqual({ error: "user_not_found" });
+  });
+
+  it("rejects invalid input with the fixed 400 shape", async () => {
+    const res = await fetch(`${base}/users`, {
+      body: JSON.stringify({ age: -1, name: "" }),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string; issues: { path: (string | number)[] }[] };
+    expect(body.error).toBe("validation_failed");
+    expect(body.issues.map((issue) => issue.path)).toEqual([
+      ["body", "age"],
+      ["body", "name"],
+    ]);
+  });
+
+  it("echoes with the optional repeat, and 404s unknown paths", async () => {
+    const echo = await fetch(`${base}/echo`, {
+      body: JSON.stringify({ message: "hi", repeat: 3 }),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+    await expect(echo.json()).resolves.toEqual({ length: 6, message: "hihihi" });
+    const missing = await fetch(`${base}/nope`);
+    expect(missing.status).toBe(404);
+    await expect(missing.json()).resolves.toEqual({ error: "not_found" });
+  });
+
+  it("answers HEAD without a body", async () => {
+    const res = await fetch(`${base}/health`, { method: "HEAD" });
+    expect(res.status).toBe(404);
+    await expect(res.text()).resolves.toBe("");
+  });
+});
+
+describe("listen edge cases", () => {
+  const servers: BackendServer[] = [];
+
+  afterAll(async () => {
+    await Promise.all(servers.map(async (server) => server.close()));
+  });
+
+  it("joins repeated headers and covers request bodies", async () => {
+    const server = await listen(
+      async (request) =>
+        Response.json({
+          method: request.method,
+          sc: request.headers.get("set-cookie"),
+          text: await request.text(),
+        }),
+      { port: 0 },
+    );
+    servers.push(server);
+    const result = await new Promise<{ body: string; status: number }>(
+      (resolvePromise, rejectPromise) => {
+        const req = httpRequest(
+          {
+            headers: { "content-type": "text/plain", "set-cookie": ["x=1", "y=2"] },
+            host: "127.0.0.1",
+            method: "POST",
+            path: "/submit",
+            port: server.port,
+          },
+          (res) => {
+            const chunks: Buffer[] = [];
+            res.on("data", (chunk: Buffer) => chunks.push(chunk));
+            res.on("end", () => {
+              resolvePromise({
+                body: Buffer.concat(chunks).toString("utf8"),
+                status: res.statusCode ?? 0,
+              });
+            });
+          },
+        );
+        req.on("error", rejectPromise);
+        req.end("hello");
+      },
+    );
+    expect(result.status).toBe(200);
+    expect(JSON.parse(result.body)).toEqual({ method: "POST", sc: "x=1, y=2", text: "hello" });
+  });
+
+  it("turns handler failures into plain 500 responses", async () => {
+    const nonError: unknown = "string-boom",
+      server = await listen(
+        async (request): Promise<Response> => {
+          if (new URL(request.url).pathname === "/error") {
+            throw new Error("boom");
+          }
+          // 非 Error の throw が 500 変換を通ることを確認するため、わざと文字列を投げる。
+          throw nonError;
+        },
+        { port: 0 },
+      );
+    servers.push(server);
+    const fromError = await fetch(`http://127.0.0.1:${server.port}/error`);
+    expect(fromError.status).toBe(500);
+    expect(fromError.headers.get("content-type")).toContain("text/plain");
+    await expect(fromError.text()).resolves.toBe("boom");
+    const fromString = await fetch(`http://127.0.0.1:${server.port}/other`);
+    expect(fromString.status).toBe(500);
+    await expect(fromString.text()).resolves.toBe("string-boom");
+  });
+
+  it("defaults to port 8080 when no options are given", async () => {
+    const server = await listen(async () => new Response("ok"));
+    servers.push(server);
+    expect(server.port).toBe(8080);
+    const res = await fetch(`http://127.0.0.1:${server.port}/anything`);
+    expect(res.status).toBe(200);
+    await expect(res.text()).resolves.toBe("ok");
+  });
+
+  it("rejects when the port is already taken", async () => {
+    const server = await listen(async () => new Response("ok"), { port: 0 });
+    servers.push(server);
+    await expect(listen(async () => new Response("ok"), { port: server.port })).rejects.toThrow();
+  });
+
+  it("stops accepting connections after close", async () => {
+    const server = await listen(async () => new Response("ok"), { port: 0 });
+    const before = await fetch(`http://127.0.0.1:${server.port}/`);
+    expect(before.status).toBe(200);
+    await server.close();
+    await expect(fetch(`http://127.0.0.1:${server.port}/`)).rejects.toThrow();
+  });
+
+  it("turns a failing response body into a plain 500 response", async () => {
+    const server = await listen(
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            pull: (controller) => {
+              controller.error(new Error("boom"));
+            },
+          }),
+        ),
+      { port: 0 },
+    );
+    servers.push(server);
+    const res = await fetch(`http://127.0.0.1:${server.port}/`);
+    expect(res.status).toBe(500);
+    await expect(res.text()).resolves.toBe("boom");
+  });
+
+  it("sends no body bytes for HEAD, visible on a raw socket", async () => {
+    const server = await listen(async () => Response.json({ ok: true }), { port: 0 });
+    servers.push(server);
+    const raw = await new Promise<string>((resolvePromise, rejectPromise) => {
+      const socket = connect(server.port, "127.0.0.1", () => {
+        socket.write("HEAD / HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\r\n");
+      });
+      const chunks: Buffer[] = [];
+      socket.on("data", (chunk: Buffer) => {
+        chunks.push(chunk);
+      });
+      socket.on("end", () => {
+        resolvePromise(Buffer.concat(chunks).toString("utf8"));
+      });
+      socket.on("error", rejectPromise);
+    });
+    const splitAt = raw.indexOf("\r\n\r\n");
+    expect(splitAt).toBeGreaterThan(0);
+    expect(raw.slice(splitAt + 4)).toBe("");
+  });
+});

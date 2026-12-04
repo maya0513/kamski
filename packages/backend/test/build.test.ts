@@ -1,0 +1,166 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vite-plus/test";
+import {
+  assertAccessDeclared,
+  buildRouteTable,
+  discoverEndpoints,
+  routeTableData,
+  routeTableSource,
+  type RouteTableEntry,
+} from "../src/build.ts";
+import { parsePath } from "../src/index.ts";
+
+const here = dirname(fileURLToPath(import.meta.url)),
+  fixtures = (name: string): string => join(here, "fixtures", name);
+
+describe("parsePath", () => {
+  it("parses root, static and param segments and ignores trailing slashes", () => {
+    expect(parsePath("/")).toEqual([]);
+    expect(parsePath("/users")).toEqual([{ kind: "static", value: "users" }]);
+    expect(parsePath("/users/")).toEqual([{ kind: "static", value: "users" }]);
+    expect(parsePath("/users/[id]/posts")).toEqual([
+      { kind: "static", value: "users" },
+      { kind: "param", name: "id" },
+      { kind: "static", value: "posts" },
+    ]);
+  });
+
+  it("rejects malformed paths", () => {
+    expect(() => parsePath("users")).toThrow("must start with");
+    expect(() => parsePath("/[1bad]")).toThrow("invalid param name");
+    expect(() => parsePath("/[]")).toThrow("invalid param name");
+    expect(() => parsePath("/[id]/[id]")).toThrow("duplicate param name");
+    expect(() => parsePath("/foo[bar]")).toThrow("malformed segment");
+    expect(() => parsePath("/[id")).toThrow("malformed segment");
+  });
+});
+
+describe("discoverEndpoints", () => {
+  it("collects declarations in file order and skips files without a default export", async () => {
+    const discovered = await discoverEndpoints(fixtures("endpoints-basic"));
+    expect(discovered.map((found) => found.file)).toEqual(["get-user.ts", "health.ts"]);
+    const health = discovered.find((found) => found.file === "health.ts"),
+      getUser = discovered.find((found) => found.file === "get-user.ts");
+    expect(health?.endpoint.method).toBe("GET");
+    expect(health?.endpoint.path).toBe("/health");
+    expect(health?.endpoint.access.kind).toBe("public");
+    expect(getUser?.endpoint.path).toBe("/users/[id]");
+    expect(getUser?.endpoint.access.kind).toBe("required");
+  });
+
+  it("recurses into subdirectories", async () => {
+    const discovered = await discoverEndpoints(fixtures("endpoints-nested"));
+    expect(discovered.map((found) => found.file)).toEqual(["sub/deep.ts"]);
+    expect(discovered[0]?.endpoint.path).toBe("/deep");
+  });
+
+  it("rejects a default export that is not an endpoint", async () => {
+    await expect(discoverEndpoints(fixtures("endpoints-bad"))).rejects.toThrow(
+      "default export is not an endpoint: not-endpoint.ts",
+    );
+  });
+
+  it("rejects a missing directory", async () => {
+    await expect(discoverEndpoints(fixtures("does-not-exist"))).rejects.toThrow();
+  });
+
+  it("ignores files that are not TypeScript modules", async () => {
+    const discovered = await discoverEndpoints(fixtures("endpoints-mixed"));
+    expect(discovered.map((found) => found.file)).toEqual(["hello.ts"]);
+    expect(discovered[0]?.endpoint.path).toBe("/mixed");
+  });
+});
+
+describe("routeTableData and the access check", () => {
+  it("builds sorted table data from declarations, static segments first", async () => {
+    const entries = routeTableData(await discoverEndpoints(fixtures("endpoints-basic")));
+    expect(entries.map((entry) => `${entry.method} ${entry.path} ${entry.auth}`)).toEqual([
+      "GET /health public",
+      "GET /users/[id] required",
+    ]);
+    expect(entries[0]?.segments).toEqual([{ kind: "static", value: "health" }]);
+    expect(() => {
+      assertAccessDeclared(entries);
+    }).not.toThrow();
+  });
+
+  it("rejects duplicate routes even when discovered from different files", async () => {
+    const discovered = await discoverEndpoints(fixtures("endpoints-dup"));
+    expect(discovered).toHaveLength(2);
+    expect(() => routeTableData(discovered)).toThrow("duplicate route: GET /same");
+  });
+
+  it("treats routes that differ only in a static segment value as distinct", async () => {
+    const entries = routeTableData(await discoverEndpoints(fixtures("endpoints-distinct")));
+    expect(entries.map((entry) => entry.path).toSorted()).toEqual(["/a/b", "/a/c", "/a=b"]);
+  });
+
+  it("keeps an already sorted table in the same order", async () => {
+    const entries = routeTableData(await discoverEndpoints(fixtures("endpoints-order")));
+    expect(entries.map((entry) => entry.path)).toEqual([
+      "/a/b/c",
+      "/a/b",
+      "/a/[x]/c",
+      "/a/[x]",
+      "/c",
+    ]);
+  });
+
+  it("assertAccessDeclared rejects entries without an access declaration", () => {
+    const entry: RouteTableEntry = {
+      auth: "public",
+      file: "x.ts",
+      method: "GET",
+      path: "/x",
+      segments: [{ kind: "static", value: "x" }],
+    };
+    expect(() => {
+      assertAccessDeclared([entry]);
+    }).not.toThrow();
+    const bad = { ...entry, auth: "none" } as unknown as RouteTableEntry;
+    expect(() => {
+      assertAccessDeclared([bad]);
+    }).toThrow("route has no access declaration");
+  });
+});
+
+describe("routeTableSource and buildRouteTable", () => {
+  it("generates a data table module importing the endpoint files", async () => {
+    const entries = routeTableData(await discoverEndpoints(fixtures("endpoints-basic"))),
+      source = routeTableSource(entries, "/abs/endpoints", "/abs/dispatch.ts");
+    expect(source).toContain("// backend build が生成するディスパッチ表");
+    expect(source).toContain('import { route, type RouteEntry } from "/abs/dispatch.ts";');
+    expect(source).toContain('import endpoint0 from "/abs/endpoints/health.ts";');
+    expect(source).toContain(
+      'route({ auth: "public", endpoint: endpoint0, method: "GET", path: "/health", segments: [{"kind":"static","value":"health"}] })',
+    );
+    expect(source).toContain(
+      'route({ auth: "required", endpoint: endpoint1, method: "GET", path: "/users/[id]", segments: [{"kind":"static","value":"users"},{"kind":"param","name":"id"}] })',
+    );
+    expect(source).toContain("];");
+    expect(source.endsWith("];\n")).toBe(true);
+  });
+
+  it("writes the table file and returns its data", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "backend-build-test-"));
+    try {
+      const outFile = join(dir, "a", "b", "routes.gen.ts"),
+        entries = await buildRouteTable({ endpointsDir: fixtures("endpoints-basic"), outFile });
+      expect(entries).toHaveLength(2);
+      const written = await readFile(outFile, "utf8");
+      expect(written).toContain("export const routes: RouteEntry[]");
+      expect(written).toContain("src/dispatch.ts");
+      await expect(
+        buildRouteTable({
+          endpointsDir: fixtures("endpoints-dup"),
+          outFile: join(dir, "dup.gen.ts"),
+        }),
+      ).rejects.toThrow("duplicate route");
+    } finally {
+      await rm(dir, { force: true, recursive: true });
+    }
+  });
+});
