@@ -1,4 +1,4 @@
-import { defineConfig } from "kamski-extra";
+import { defineConfig } from "@kamski-js/frontend-extra";
 
 const cfg = defineConfig({ title: "hijacked" });
 

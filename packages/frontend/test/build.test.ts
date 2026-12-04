@@ -279,10 +279,10 @@ describe("buildApp", () => {
 
   it("does not let lookalike package names hijack the kamski alias", async () => {
     await expect(buildApp(await copyFixture(miniAliasExtra))).rejects.toThrow(
-      'failed to resolve import "kamski-extra"',
+      'failed to resolve import "@kamski-js/frontend-extra"',
     );
     await expect(buildApp(await copyFixture(miniAliasMy))).rejects.toThrow(
-      'failed to resolve import "my-kamski"',
+      'failed to resolve import "x@kamski-js/frontend"',
     );
   }, 60_000);
 });

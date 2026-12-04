@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, readdir } from "node:fs/promises";
+import { cp, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
@@ -16,6 +16,15 @@ async function copyFixture(src: string): Promise<string> {
   await cp(src, app, { recursive: true });
   return app;
 }
+
+describe("buildApp jsx configuration", () => {
+  it("builds an app whose tsconfig does not configure jsx", async () => {
+    const app = await copyFixture(mini);
+    await writeFile(join(app, "tsconfig.json"), '{ "compilerOptions": { "noEmit": true } }\n');
+    const result = await buildApp(app);
+    expect(result.written).toContain(join("dist", "index.html"));
+  }, 60_000);
+});
 
 describe("buildApp client assets", () => {
   it("emits island modules with a default export and one shared preact chunk", async () => {

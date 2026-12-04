@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { startDevServer } from "../src/dev.ts";
@@ -6,6 +6,7 @@ import { startDevServer } from "../src/dev.ts";
 const here = import.meta.dirname;
 const miniV03 = join(here, "fixtures", "mini-v03");
 const miniV04 = join(here, "fixtures", "mini-v04");
+const miniTwoIslands = join(here, "fixtures", "mini-two-islands");
 
 async function until(check: () => boolean | Promise<boolean>, timeoutMs: number): Promise<boolean> {
   if (await check()) {
@@ -110,37 +111,53 @@ describe("dev server island assets", () => {
     }
   }, 90_000);
 
-  it("reports an unresolvable kamski-extra import with its name", async () => {
+  it("reports an unresolvable @kamski-js/frontend-extra import with its name", async () => {
     const app = await copyFixture(miniV03);
     await writeFile(
       join(app, "routes", "extra.tsx"),
-      'import "kamski-extra";\nexport default function Extra() { return <p>extra</p>; }\n',
+      'import "@kamski-js/frontend-extra";\nexport default function Extra() { return <p>extra</p>; }\n',
     );
     const server = await startDevServer(app, { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/extra`);
       expect(res.status).toBe(500);
-      expect(await res.text()).toContain('failed to resolve import "kamski-extra"');
+      expect(await res.text()).toContain('failed to resolve import "@kamski-js/frontend-extra"');
     } finally {
       await server.close();
     }
   }, 60_000);
 
-  it("does not let the kamski alias swallow names that only end with kamski", async () => {
+  it("does not let the kamski alias swallow names that only end with the package name", async () => {
     const app = await copyFixture(miniV03);
     await writeFile(
       join(app, "routes", "x.tsx"),
-      'import "xkamski";\nexport default function X() { return <p>x</p>; }\n',
+      'import "x@kamski-js/frontend";\nexport default function X() { return <p>x</p>; }\n',
     );
     const server = await startDevServer(app, { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/x`);
       expect(res.status).toBe(500);
-      expect(await res.text()).toContain('failed to resolve import "xkamski"');
+      expect(await res.text()).toContain('failed to resolve import "x@kamski-js/frontend"');
     } finally {
       await server.close();
     }
   }, 60_000);
+});
+
+describe("dev server build outputs", () => {
+  it("emits island entries and a shared chunk under their designed names", async () => {
+    const app = await copyFixture(miniTwoIslands);
+    const server = await startDevServer(app, { port: 0 });
+    try {
+      const assets = await readdir(join(app, ".kamski", "dev-assets"));
+      expect(assets).toContain("client.js");
+      expect(assets.some((name) => /^shared-.+\.js$/u.test(name))).toBe(true);
+      const islands = await readdir(join(app, ".kamski", "dev-assets", "islands"));
+      expect(islands).toEqual(["Counter.js", "Plain.js"]);
+    } finally {
+      await server.close();
+    }
+  }, 90_000);
 });
 
 describe("dev server binding", () => {

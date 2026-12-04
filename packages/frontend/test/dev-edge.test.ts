@@ -1,6 +1,6 @@
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev.ts";
 
 const here = import.meta.dirname;
@@ -64,8 +64,21 @@ describe("dev server edge cases", () => {
   });
 
   it("answers skipped api routes with 404", async () => {
-    const res = await fetch(`${base}/api/off`);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const res = await fetch(`${base}/api/off`);
+      expect(res.status).toBe(404);
+      expect(await res.text()).toBe("not found");
+      expect(log).toHaveBeenCalledWith("skipped (prerender = false): /api/off");
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("answers non-GET api requests with a plain 404", async () => {
+    const res = await fetch(`${base}/api/raw`, { method: "POST" });
     expect(res.status).toBe(404);
+    expect(await res.text()).toBe("not found");
   });
 
   it("serves api responses without a content type as-is", async () => {
