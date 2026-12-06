@@ -129,11 +129,20 @@ function componentFromModule(mod: unknown, entry: IslandPayloadEntry): Component
 export async function mountIslands(options?: MountIslandsOptions): Promise<number> {
   const root = options?.root ?? document;
   const payload = readPayload(root);
+  // 走査は一度だけにし、island 要素を id で引ける形にする。
+  // 以前は payload の件数だけ文書全体への querySelector を
+  // 繰り返しており、island の多いページでは走査が増えていた。
+  const elements = new Map<string, Element>();
+  for (const el of root.querySelectorAll<HTMLElement>("kamski-island")) {
+    // 識別子を持たない要素は "undefined" のキーに入るだけで、
+    // 数値の id しかない payload から引かれることはない。
+    elements.set(String(el.dataset.kamskiId), el);
+  }
   const immediate: Promise<void>[] = [];
   let scheduled = 0;
   for (const entry of payload) {
-    const el = root.querySelector(`kamski-island[data-kamski-id="${entry.id}"]`);
-    if (el === null) {
+    const el = elements.get(String(entry.id));
+    if (el === undefined) {
       throw new Error(`island element not found: ${entry.name}#${entry.id}`);
     }
     const trigger = parseTrigger(entry.trigger);
