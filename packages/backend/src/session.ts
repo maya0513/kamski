@@ -1,0 +1,231 @@
+/**
+ * セッションの部品：署名付き Cookie とセッション保存の受け皿。
+ *
+ * フレームワークが用意するのは「セッションという仕組みの部品」
+ * までであり、認証方式そのもの（パスワードの照合、外部 IdP との
+ * 連携）は利用側の仕事である。ここにあるのは：
+ *
+ * - 署名付き Cookie の発行と検証（HMAC-SHA256、WebCrypto）。
+ *   Cookie にはセッション id とその署名だけが入り、データ本体は
+ *   保存側（SessionStore）に置く。署名のない・壊れた Cookie は
+ *   「セッションなし」として扱う（fail-closed）。
+ * - SessionStore のインターフェースとメモリ実装。実保存先
+ *   （SQLite 等）はこのインターフェースで差し替える。
+ * - セッションを requirement として合成する形。エンドポイントは
+ *   auth: { requires: [manager.sessionRequirement()] } と宣言し、
+ *   解決値としてセッションを受け取る。
+ * - CSRF 対策も requirement である。セッション id から導いた
+ *   トークンを x-csrf-token ヘッダで照合する。Cookie セッションを
+ *   使う変更系エンドポイントが明示的に宣言するものであり、
+ *   dispatcher の処理順序には手を入れない。
+ */
+import { json, requirement, type Requirement } from "./endpoint.ts";
+
+/** セッション保存の受け皿。データは不透明な値として出し入れする。 */
+export interface SessionStore<T> {
+  get(id: string): Promise<T | undefined>;
+  set(id: string, data: T): Promise<void>;
+  delete(id: string): Promise<void>;
+}
+
+/** メモリ上の SessionStore。プロセスをまたがない仮の保存先である。 */
+export function createMemorySessionStore<T>(): SessionStore<T> {
+  const sessions = new Map<string, T>();
+  return {
+    delete: async (id: string): Promise<void> => {
+      sessions.delete(id);
+    },
+    get: async (id: string): Promise<T | undefined> => sessions.get(id),
+    set: async (id: string, data: T): Promise<void> => {
+      sessions.set(id, data);
+    },
+  };
+}
+
+/** 解決済みのセッション。id は Cookie と保存側を結ぶ鍵である。 */
+export interface Session<T> {
+  id: string;
+  data: T;
+}
+
+export interface SessionManagerOptions<T> {
+  store: SessionStore<T>;
+  /** 署名の鍵。空文字列は受け付けない。利用側が秘密として管理する。 */
+  secret: string;
+  /** Cookie の名前。既定は "kamski_session"。 */
+  cookieName?: string;
+  /** Cookie の Max-Age（秒）。保存側の寿命とは独立（ここでは付けない）。 */
+  ttlSeconds?: number;
+  /** Cookie に Secure を付けるか。既定は付けない（開発の http を妨げない）。 */
+  secure?: boolean;
+}
+
+export interface SessionManager<T> {
+  /** セッションを作り、保存して、Set-Cookie の値を返す。 */
+  createSession(data: T): Promise<{ session: Session<T>; setCookie: string }>;
+  /** リクエストの Cookie からセッションを読む。なければ null。 */
+  readSession(request: Request): Promise<Session<T> | null>;
+  /** 保存側のデータを差し替える（ログイン後の情報更新など）。 */
+  updateSession(id: string, data: T): Promise<void>;
+  /** セッションを消し、失効用の Set-Cookie の値を返す。 */
+  destroySession(request: Request): Promise<{ setCookie: string }>;
+  /** CSRF トークンを発行する（セッション id から導く）。 */
+  issueCsrfToken(sessionId: string): Promise<string>;
+  /** セッション必須の requirement。なければ 401 を返す。 */
+  sessionRequirement(): Requirement<Session<T>, unknown>;
+  /** CSRF 照合の requirement。セッション必須で、トークンが合わなければ 403。 */
+  csrfRequirement(): Requirement<true, unknown>;
+}
+
+const DEFAULT_COOKIE_NAME = "kamski_session";
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
+/** 長さと内容の両方を、早期終了せずに比べる（署名とトークンの照合用）。 */
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    // 長さが等しいことは確認済みであり、添字の先には必ず文字がある。
+    diff |= (a.codePointAt(i) as number) ^ (b.codePointAt(i) as number);
+  }
+  return diff === 0;
+}
+
+/** Cookie ヘッダを名前→値の対応にする。形の壊れた断片は読み飛ばす。 */
+export function parseCookies(request: Request): Map<string, string> {
+  const header = request.headers.get("cookie"),
+    cookies = new Map<string, string>();
+  if (header === null) {
+    return cookies;
+  }
+  for (const part of header.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq === -1) {
+      continue;
+    }
+    const name = part.slice(0, eq).trim();
+    if (name === "") {
+      continue;
+    }
+    cookies.set(name, part.slice(eq + 1).trim());
+  }
+  return cookies;
+}
+
+function serializeCookie(
+  name: string,
+  value: string,
+  options: { maxAge?: number; secure: boolean },
+): string {
+  const parts = [`${name}=${value}`, "Path=/", "HttpOnly", "SameSite=Lax"];
+  if (options.maxAge !== undefined) {
+    parts.push(`Max-Age=${options.maxAge}`);
+  }
+  if (options.secure) {
+    parts.push("Secure");
+  }
+  return parts.join("; ");
+}
+
+export function createSessionManager<T>(options: SessionManagerOptions<T>): SessionManager<T> {
+  if (options.secret.length === 0) {
+    throw new TypeError("session secret must not be empty");
+  }
+  const { store } = options,
+    cookieName = options.cookieName ?? DEFAULT_COOKIE_NAME,
+    secure = options.secure ?? false,
+    encoder = new TextEncoder();
+  let keyPromise: Promise<CryptoKey> | null = null;
+  const signingKey = (): Promise<CryptoKey> => {
+    keyPromise ??= crypto.subtle.importKey(
+      "raw",
+      encoder.encode(options.secret),
+      { hash: "SHA-256", name: "HMAC" },
+      false,
+      ["sign"],
+    );
+    return keyPromise;
+  };
+  const sign = async (payload: string): Promise<string> => {
+    const key = await signingKey(),
+      signature = await crypto.subtle.sign("HMAC", key, encoder.encode(payload));
+    return bytesToBase64Url(new Uint8Array(signature));
+  };
+  const verifiedSessionId = async (request: Request): Promise<string | null> => {
+    const value = parseCookies(request).get(cookieName);
+    if (value === undefined) {
+      return null;
+    }
+    const dot = value.lastIndexOf(".");
+    if (dot === -1) {
+      return null;
+    }
+    const id = value.slice(0, dot),
+      expected = await sign(id);
+    return timingSafeEqual(value.slice(dot + 1), expected) ? id : null;
+  };
+  const readSession = async (request: Request): Promise<Session<T> | null> => {
+    const id = await verifiedSessionId(request);
+    if (id === null) {
+      return null;
+    }
+    const data = await store.get(id);
+    return data === undefined ? null : { data, id };
+  };
+  const issueCsrfToken = async (sessionId: string): Promise<string> => sign(`csrf:${sessionId}`);
+  return {
+    createSession: async (data: T): Promise<{ session: Session<T>; setCookie: string }> => {
+      const id = crypto.randomUUID(),
+        signature = await sign(id);
+      await store.set(id, data);
+      return {
+        session: { data, id },
+        setCookie: serializeCookie(cookieName, `${id}.${signature}`, {
+          maxAge: options.ttlSeconds,
+          secure,
+        }),
+      };
+    },
+    csrfRequirement: (): Requirement<true, unknown> =>
+      requirement<true, unknown>("csrf", async (request) => {
+        const session = await readSession(request);
+        if (session === null) {
+          return { ok: false, response: json(401, { error: "unauthorized" }) };
+        }
+        const token = request.headers.get("x-csrf-token"),
+          expected = await issueCsrfToken(session.id);
+        if (token === null || !timingSafeEqual(token, expected)) {
+          return { ok: false, response: json(403, { error: "csrf_failed" }) };
+        }
+        return { ok: true, value: true as const };
+      }),
+    destroySession: async (request: Request): Promise<{ setCookie: string }> => {
+      const id = await verifiedSessionId(request);
+      if (id !== null) {
+        await store.delete(id);
+      }
+      return { setCookie: serializeCookie(cookieName, "", { maxAge: 0, secure }) };
+    },
+    issueCsrfToken,
+    readSession,
+    sessionRequirement: (): Requirement<Session<T>, unknown> =>
+      requirement<Session<T>, unknown>("session", async (request) => {
+        const session = await readSession(request);
+        return session === null
+          ? { ok: false, response: json(401, { error: "unauthorized" }) }
+          : { ok: true, value: session };
+      }),
+    updateSession: async (id: string, data: T): Promise<void> => {
+      await store.set(id, data);
+    },
+  };
+}

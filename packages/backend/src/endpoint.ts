@@ -50,8 +50,9 @@ type SchemaInput<X> =
       : I
     : SchemaOutput<X>;
 
-type SchemaOutputAt<S extends InputSpec, K extends "params" | "query" | "body"> =
-  K extends keyof S ? SchemaOutput<S[K]> : unknown;
+type SchemaOutputAt<S extends InputSpec, K extends "params" | "query" | "body"> = K extends keyof S
+  ? SchemaOutput<S[K]>
+  : unknown;
 
 /** ハンドラが受け取る入力。3つの場所とも、検証済みの値だけが入る。 */
 export interface InputOf<S extends InputSpec> {
