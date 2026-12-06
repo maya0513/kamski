@@ -43,3 +43,70 @@ describe("dispatchRequest (fallthrough for integrated handlers)", () => {
     expect(response).toBeNull();
   });
 });
+
+function entryOf(e: typeof healthEp): RouteEntry {
+  return route({
+    auth: e.access.kind,
+    endpoint: e,
+    method: e.method,
+    path: e.path,
+    segments: e.segments,
+  });
+}
+
+const paramFirstEp = endpoint(
+  {
+    auth: "public",
+    method: "GET",
+    output: v.object({ hit: v.literal("param") }),
+    path: "/[name]/b",
+  },
+  async (): Promise<{ hit: "param" }> => ({ hit: "param" }),
+);
+const staticFirstEp = endpoint(
+  {
+    auth: "public",
+    method: "GET",
+    output: v.object({ hit: v.literal("static") }),
+    path: "/a/b",
+  },
+  async (): Promise<{ hit: "static" }> => ({ hit: "static" }),
+);
+const rootEp = endpoint(
+  { auth: "public", method: "GET", output: v.object({ hit: v.literal("root") }), path: "/" },
+  async (): Promise<{ hit: "root" }> => ({ hit: "root" }),
+);
+
+describe("dispatchRequest route index (first-segment candidates)", () => {
+  it("keeps table order: a param-first row listed earlier wins over a static row", async () => {
+    const table = [entryOf(paramFirstEp), entryOf(staticFirstEp)];
+    const response = await dispatchRequest(table, null, new Request("http://localhost/a/b"));
+    await expect(response?.json()).resolves.toEqual({ hit: "param" });
+  });
+
+  it("keeps table order: a static row listed earlier wins over a param-first row", async () => {
+    const table = [entryOf(staticFirstEp), entryOf(paramFirstEp)];
+    const response = await dispatchRequest(table, null, new Request("http://localhost/a/b"));
+    await expect(response?.json()).resolves.toEqual({ hit: "static" });
+  });
+
+  it("falls back to param-first rows when the first segment is not in the index", async () => {
+    const table = [entryOf(healthEp), entryOf(paramFirstEp)];
+    const response = await dispatchRequest(table, null, new Request("http://localhost/zzz/b"));
+    await expect(response?.json()).resolves.toEqual({ hit: "param" });
+  });
+
+  it("returns null when a param matches but a later static segment does not", async () => {
+    const table = [entryOf(paramFirstEp), entryOf(staticFirstEp)];
+    const response = await dispatchRequest(table, null, new Request("http://localhost/a/c"));
+    expect(response).toBeNull();
+  });
+
+  it("serves the root row only for the root path", async () => {
+    const table = [entryOf(rootEp), entryOf(healthEp)];
+    const rootResponse = await dispatchRequest(table, null, new Request("http://localhost/"));
+    await expect(rootResponse?.json()).resolves.toEqual({ hit: "root" });
+    const missResponse = await dispatchRequest(table, null, new Request("http://localhost/zzz"));
+    expect(missResponse).toBeNull();
+  });
+});

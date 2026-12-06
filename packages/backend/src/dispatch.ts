@@ -53,9 +53,103 @@ export function route(spec: RouteSpec): RouteEntry {
   };
 }
 
+/**
+ * 表の索引：先頭セグメントで候補を絞るための内部構造。表の順序が
+ * 優先順位である契約は変えず、候補の列は元の順序を保つ。索引は
+ * 表（配列の同一性）ごとに一度だけ作って WeakMap に覚えるため、
+ * 生成された表がモジュールに常駐する使い方では初回だけの費用に
+ * なる。表は生成後に書き換わらない前提である（静的なデータ）。
+ */
+interface DispatchIndex {
+  /** 先頭が静的セグメントの行：その値 → 候補列（先頭がパラメータの行と、元の順序で混ぜ済み）。 */
+  byFirstSegment: Map<string, RouteEntry[]>;
+  /** 先頭がパラメータの行だけの列。先頭の値が索引にない要求では、この列が候補になる。 */
+  paramFirst: RouteEntry[];
+  /** セグメントを持たない行（"/"）だけの列。 */
+  root: RouteEntry[];
+}
+
+interface IndexedEntry {
+  order: number;
+  entry: RouteEntry;
+}
+
+const indexCache = new WeakMap<readonly RouteEntry[], DispatchIndex>();
+
+function mergeByOrder(a: readonly IndexedEntry[], b: readonly IndexedEntry[]): RouteEntry[] {
+  const merged: RouteEntry[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    // どちらも元の位置を持つため、添字の先には必ず値がある。
+    const x = a[i] as IndexedEntry;
+    const y = b[j] as IndexedEntry;
+    if (x.order < y.order) {
+      merged.push(x.entry);
+      i += 1;
+    } else {
+      merged.push(y.entry);
+      j += 1;
+    }
+  }
+  for (; i < a.length; i += 1) {
+    merged.push((a[i] as IndexedEntry).entry);
+  }
+  for (; j < b.length; j += 1) {
+    merged.push((b[j] as IndexedEntry).entry);
+  }
+  return merged;
+}
+
+function buildIndex(routes: readonly RouteEntry[]): DispatchIndex {
+  const staticFirst = new Map<string, IndexedEntry[]>(),
+    paramFirst: IndexedEntry[] = [],
+    root: RouteEntry[] = [];
+  for (const [order, entry] of routes.entries()) {
+    const [first] = entry.segments;
+    if (first === undefined) {
+      root.push(entry);
+    } else if (first.kind === "static") {
+      const list = staticFirst.get(first.value);
+      if (list === undefined) {
+        staticFirst.set(first.value, [{ entry, order }]);
+      } else {
+        list.push({ entry, order });
+      }
+    } else {
+      paramFirst.push({ entry, order });
+    }
+  }
+  const byFirstSegment = new Map<string, RouteEntry[]>();
+  for (const [value, list] of staticFirst) {
+    byFirstSegment.set(value, mergeByOrder(list, paramFirst));
+  }
+  return {
+    byFirstSegment,
+    paramFirst: paramFirst.map((indexed) => indexed.entry),
+    root,
+  };
+}
+
+function candidatesFor(
+  routes: readonly RouteEntry[],
+  path: readonly string[],
+): readonly RouteEntry[] {
+  let index = indexCache.get(routes);
+  if (index === undefined) {
+    index = buildIndex(routes);
+    indexCache.set(routes, index);
+  }
+  if (path.length === 0) {
+    return index.root;
+  }
+  // 長さが等しいことを確認済みではないが、path は空でないため先頭はある。
+  return index.byFirstSegment.get(path[0] as string) ?? index.paramFirst;
+}
+
 function decodeSegment(segment: string): string {
-  // "%" を含まないセグメントはデコードしても変わらないため、
-  // decodeURIComponent の呼び出し自体を省く（大半のパスが該当する）。
+  // "%" を含まないセグメントは、デコードしても変わらない。
+  // その場合は呼び出し自体を省く（大半のパスが該当する）。
   if (!segment.includes("%")) {
     return segment;
   }
@@ -81,9 +175,9 @@ function matchSegments(
   if (pattern.length !== path.length) {
     return null;
   }
-  // params は最初のパラメータに出会うまで確保しない。表の走査では
-  // 不一致で終わる行が大半であり、行ごとのオブジェクト確保が
-  // 積み上がっていた。
+  // パラメータの受け皿は、最初のパラメータに出会うまで確保
+  // しない。表の走査では不一致で終わる行が大半であり、行ごとの
+  // オブジェクト確保が積み上がっていた。
   let params: Record<string, string> | null = null;
   for (const [index, segment] of pattern.entries()) {
     // 長さが等しいことを確認済みなので、添字の先には必ず値がある。
@@ -252,7 +346,7 @@ export async function dispatchRequest(
   const url = new URL(request.url),
     path = splitPath(url.pathname);
   let pathMatched = false;
-  for (const entry of routes) {
+  for (const entry of candidatesFor(routes, path)) {
     const params = matchSegments(entry.segments, path);
     if (params !== null) {
       if (entry.method === request.method) {
