@@ -28,6 +28,7 @@ import { buildRouteManifest, type PageMeta } from "./manifest.ts";
 import type { Middleware } from "./runtime-api.ts";
 import type { RuntimeRenderResult } from "./runtime.ts";
 import {
+  clientModuleSource,
   islandEntrySource,
   loaderEntrySource,
   routeTypesSource,
@@ -35,6 +36,7 @@ import {
 } from "./entries.ts";
 
 export {
+  clientModuleSource,
   islandEntrySource,
   loaderEntrySource,
   routeTypesSource,
@@ -209,6 +211,21 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     pathToFileURL(join(workDir, "server", "entry-server.js")).href
   );
   const serverModule = serverModuleImport as ServerEntryModule;
+  if (serverModule.endpointList.length > 0) {
+    // 型付きクライアントは island のバンドルより前に生成する
+    // （island が import するため）。宣言の一覧は生成エントリが持つ。
+    await writeFile(
+      join(workDir, "client.ts"),
+      clientModuleSource({
+        endpoints: serverModule.endpointList.map((ep) => ({
+          absPath: join(backendInputs.endpointsAbsDir, ep.file),
+          key: `${ep.method} ${ep.path}`,
+          method: ep.method,
+          path: ep.path,
+        })),
+      }),
+    );
+  }
   const rendered = await serverModule.renderAll(config);
   const routes: RenderedRoute[] = [];
   const skipped: string[] = [];

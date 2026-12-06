@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { routeTypesSource, serverEntrySource } from "../src/entries.ts";
+import { clientModuleSource, routeTypesSource, serverEntrySource } from "../src/entries.ts";
 
 function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[]): string {
   return serverEntrySource({
@@ -151,6 +151,36 @@ describe("serverEntrySource load wiring", () => {
     expect(source).toContain("return resolveLoadOutcome(pattern, value);");
     expect(source).toContain("redirects cannot be represented in static output");
     expect(source).toContain("returned notFound(); the page was skipped in static output");
+  });
+});
+
+describe("clientModuleSource", () => {
+  it("generates a typed client with the declaration table as data and types by import", () => {
+    const source = clientModuleSource({
+      endpoints: [
+        { absPath: "/app/endpoints/health.ts", key: "GET /api/health", method: "GET", path: "/api/health" },
+        { absPath: "/app/endpoints/echo.ts", key: "POST /api/echo", method: "POST", path: "/api/echo" },
+      ],
+    });
+    expect(source).toContain(
+      'import { createApiClient, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
+    );
+    expect(source).toContain('import type endpoint0 from "/app/endpoints/health.ts";');
+    expect(source).toContain('import type endpoint1 from "/app/endpoints/echo.ts";');
+    expect(source).toContain('"GET /api/health": typeof endpoint0;');
+    expect(source).toContain('"POST /api/echo": typeof endpoint1;');
+    expect(source).toContain(
+      '{ key: "POST /api/echo", method: "POST", path: "/api/echo" },',
+    );
+    expect(source).toContain(
+      "export function createClient(options?: ApiClientOptions): ApiClient<EndpointMap> {",
+    );
+  });
+
+  it("generates an empty client for an app without endpoints", () => {
+    const source = clientModuleSource({ endpoints: [] });
+    expect(source).toContain("export interface EndpointMap {\n}");
+    expect(source).toContain("return createApiClient<EndpointMap>([");
   });
 });
 

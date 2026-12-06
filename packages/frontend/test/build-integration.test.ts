@@ -93,6 +93,10 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
     expect(existsSync(join(app, ".kamski", "cloudflare", "worker.ts"))).toBe(false);
     const home = await readFile(join(app, "dist", "index.html"), "utf8");
     expect(home).toContain("full home: hello from ctx");
+    const clientModule = await readFile(join(app, ".kamski", "client.ts"), "utf8");
+    expect(clientModule).toContain('"POST /api/echo": typeof endpoint0;');
+    expect(clientModule).toContain('"GET /api/health": typeof endpoint1;');
+    expect(clientModule).toContain("createApiClient<EndpointMap>");
   }, 60_000);
 
   it("rejects a page pattern that overlaps a GET endpoint path", async () => {

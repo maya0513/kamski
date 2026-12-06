@@ -34,6 +34,7 @@ import { collectBackendInputs } from "./backend-inputs.ts";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { createRequestHandler } from "./dev-http.ts";
 import {
+  clientModuleSource,
   islandEntrySource,
   loaderEntrySource,
   routeTypesSource,
@@ -171,6 +172,25 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       // サーバビルドの外部化は build.ts と同じ（@preact/signals を取り込まない）。
       ssr: { external: ["@preact/signals", "@preact/signals-core"] },
     });
+    ctx.stamp += 1;
+    const mod = (await import(
+      `${pathToFileURL(ctx.bundleFile).href}?t=${ctx.stamp}`
+    )) as ServerEntryModule;
+    if (mod.endpointList.length > 0) {
+      // 型付きクライアントはクライアント資産のビルドより前に生成する
+      // （island が import するため）。宣言の一覧は生成エントリが持つ。
+      await writeFile(
+        join(ctx.workDir, "client.ts"),
+        clientModuleSource({
+          endpoints: mod.endpointList.map((ep) => ({
+            absPath: join(backendInputs.endpointsAbsDir, ep.file),
+            key: `${ep.method} ${ep.path}`,
+            method: ep.method,
+            path: ep.path,
+          })),
+        }),
+      );
+    }
     await viteBuild({
       ...sharedViteOptions(ctx.root, alias),
       build: {
@@ -184,10 +204,6 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
         },
       },
     });
-    ctx.stamp += 1;
-    const mod = (await import(
-      `${pathToFileURL(ctx.bundleFile).href}?t=${ctx.stamp}`
-    )) as ServerEntryModule;
     const state: DevState = {
       config,
       hasNotfound: manifest.notfoundFile !== null,
