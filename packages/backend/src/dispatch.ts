@@ -224,31 +224,46 @@ async function runEndpointChecked(
 }
 
 /**
- * ディスパッチ表と ctx から fetch 形ハンドラを作る。ctx は
- * dispatcher にとって不透明であり、そのまま requirement と
- * ハンドラへ渡す。表の順序が優先順位であり、静的な区切りを
- * 先に置くのはビルド時の生成（build.ts の並び替え）の仕事である。
+ * ディスパッチ表と ctx から、一致したエンドポイントだけを実行する
+ * ハンドラを作る。一致しなければ null を返す（404 に倒さない）ため、
+ * 統合ハンドラ（本体 kamski のランタイム）が「次へ渡す」判断に使える。
+ * ctx は不透明であり、そのまま requirement とハンドラへ渡す。表の
+ * 順序が優先順位であり、静的な区切りを先に置くのはビルド時の生成
+ * （build.ts の並び替え）の仕事である。
+ */
+export async function dispatchRequest(
+  routes: readonly RouteEntry[],
+  ctx: unknown,
+  request: Request,
+): Promise<Response | null> {
+  const url = new URL(request.url),
+    path = splitPath(url.pathname);
+  for (const entry of routes) {
+    if (entry.method === request.method) {
+      const params = matchSegments(entry.segments, path);
+      if (params !== null) {
+        const response = await runEndpoint(
+          entry,
+          { params, query: queryRecord(url), request },
+          ctx,
+        );
+        return response;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * ディスパッチ表と ctx から fetch 形ハンドラを作る。一致しない要求は
+ * 404 { error: "not_found" } に倒す（単体で使う場合の契約）。
  */
 export function createDispatcher(
   routes: readonly RouteEntry[],
   ctx: unknown,
 ): (request: Request) => Promise<Response> {
   return async (request: Request): Promise<Response> => {
-    const url = new URL(request.url),
-      path = splitPath(url.pathname);
-    for (const entry of routes) {
-      if (entry.method === request.method) {
-        const params = matchSegments(entry.segments, path);
-        if (params !== null) {
-          const response = await runEndpoint(
-            entry,
-            { params, query: queryRecord(url), request },
-            ctx,
-          );
-          return response;
-        }
-      }
-    }
-    return json(404, { error: "not_found" });
+    const response = await dispatchRequest(routes, ctx, request);
+    return response ?? json(404, { error: "not_found" });
   };
 }

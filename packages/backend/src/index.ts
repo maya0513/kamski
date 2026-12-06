@@ -13,7 +13,7 @@ export type {
   RuntimeInputSpec,
   Validated,
 } from "./endpoint.ts";
-export { createDispatcher, route } from "./dispatch.ts";
+export { createDispatcher, dispatchRequest, route } from "./dispatch.ts";
 export type { RouteEntry, RouteSpec, Segment } from "./dispatch.ts";
 export { parsePath } from "./path.ts";
 export { createMemoryCtx } from "./context.ts";

@@ -6,12 +6,13 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   assertAccessDeclared,
   buildRouteTable,
+  createRouteEntries,
   discoverEndpoints,
   routeTableData,
   routeTableSource,
   type RouteTableEntry,
 } from "../src/build.ts";
-import { parsePath } from "../src/index.ts";
+import { createDispatcher, parsePath } from "../src/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url)),
   fixtures = (name: string): string => join(here, "fixtures", name);
@@ -124,6 +125,27 @@ describe("routeTableData and the access check", () => {
     expect(() => {
       assertAccessDeclared([bad]);
     }).toThrow("route has no access declaration");
+  });
+});
+
+describe("createRouteEntries", () => {
+  it("builds dispatcher-ready entries that keep the endpoint objects", async () => {
+    const discovered = await discoverEndpoints(fixtures("endpoints-basic")),
+      entries = createRouteEntries(discovered);
+    expect(entries.map((entry) => `${entry.method} ${entry.path} ${entry.auth}`)).toEqual([
+      "GET /health public",
+      "GET /users/[id] required",
+    ]);
+    const health = entries.find((entry) => entry.path === "/health");
+    expect(health?.endpoint).toBe(discovered.find((found) => found.file === "health.ts")?.endpoint);
+    const handler = createDispatcher(entries, null),
+      response = await handler(new Request("http://localhost/health"));
+    expect(response.status).toBe(200);
+  });
+
+  it("rejects duplicate routes like routeTableData does", async () => {
+    const discovered = await discoverEndpoints(fixtures("endpoints-dup"));
+    expect(() => createRouteEntries(discovered)).toThrow("duplicate route: GET /same");
   });
 });
 

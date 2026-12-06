@@ -11,6 +11,7 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { route, type RouteEntry } from "./dispatch.ts";
 import { isEndpoint, type Endpoint } from "./endpoint.ts";
 import type { Segment } from "./path.ts";
 
@@ -121,6 +122,30 @@ export function routeTableData(discovered: readonly DiscoveredEndpoint[]): Route
   assertNoDuplicates(entries);
   // キーにはファイル名まで含まれるため、同点は起きない（重複は先に落とす）。
   return entries.toSorted((a, b) => (sortKey(a) < sortKey(b) ? -1 : 1));
+}
+
+/**
+ * 発見した宣言から、dispatcher がそのまま使える表（RouteEntry の列）を
+ * 組み立てる。重複検査とアクセス宣言の検査は routeTableData と
+ * assertAccessDeclared に委ね、並び順もそちらに合わせる。本体 kamski の
+ * 生成エントリが、表モジュールをファイルとして経由せずにアプリへ
+ * 束ねるために使う（routeTableSource はファイル生成が必要な単体利用
+ * のためのもの）。
+ */
+export function createRouteEntries(discovered: readonly DiscoveredEndpoint[]): RouteEntry[] {
+  const data = routeTableData(discovered);
+  assertAccessDeclared(data);
+  const byFile = new Map(discovered.map((found) => [found.file, found.endpoint]));
+  return data.map((entry) =>
+    route({
+      auth: entry.auth,
+      // 対応は必ず存在する：entry.file は discovered の file そのもの。
+      endpoint: byFile.get(entry.file) as Endpoint,
+      method: entry.method,
+      path: entry.path,
+      segments: entry.segments,
+    }),
+  );
 }
 
 /** ディスパッチ表モジュールのソース。import は絶対パスで固定する。 */
