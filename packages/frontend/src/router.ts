@@ -67,14 +67,19 @@ function splitPathname(pathname: string): string[] {
 }
 
 function decode(part: string): string {
-  return decodeURIComponent(part);
+  // "%" を含まない部分はデコードしても変わらないため、呼び出しを省く。
+  return part.includes("%") ? decodeURIComponent(part) : part;
 }
 
 function matchSegments(segments: RouteSegment[], parts: string[]): Record<string, string> | null {
-  const params: Record<string, string> = {};
+  // params は最初のパラメータに出会うまで確保しない。router.match の
+  // 走査では不一致で終わるパターンが大半であり、パターンごとの
+  // オブジェクト確保が積み上がっていた。
+  let params: Record<string, string> | null = null;
   let i = 0;
   for (const segment of segments) {
     if (segment.kind === "rest") {
+      params ??= {};
       params[segment.name] = parts
         .slice(i)
         .map((part) => decode(part))
@@ -90,11 +95,12 @@ function matchSegments(segments: RouteSegment[], parts: string[]): Record<string
         return null;
       }
     } else {
+      params ??= {};
       params[segment.name] = decode(part);
     }
     i += 1;
   }
-  return i === parts.length ? params : null;
+  return i === parts.length ? (params ?? {}) : null;
 }
 
 export function matchPattern(pattern: string, pathname: string): Record<string, string> | null {
