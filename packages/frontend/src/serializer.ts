@@ -57,42 +57,6 @@ function encodeNumber(v: number): Encoded {
   return { $: "num", v };
 }
 
-type LeafResult = { leaf: Encoded } | { composite: object };
-
-function encodeLeaf(v: unknown, depth: number, encode: EncodeFn): LeafResult {
-  if (v === null) {
-    return { leaf: { $: "null" } };
-  }
-  if (v === undefined) {
-    return { leaf: { $: "undef" } };
-  }
-  if (typeof v === "number") {
-    return { leaf: encodeNumber(v) };
-  }
-  if (typeof v === "string") {
-    return { leaf: { $: "str", v } };
-  }
-  if (typeof v === "boolean") {
-    return { leaf: { $: "bool", v } };
-  }
-  if (typeof v === "bigint") {
-    return { leaf: { $: "bigint", v: v.toString() } };
-  }
-  if (typeof v === "function" || typeof v === "symbol") {
-    throw new SerializeError(`not serializable: ${typeof v}`);
-  }
-  if (v instanceof Date) {
-    return { leaf: { $: "date", v: v.toISOString() } };
-  }
-  if (v instanceof RegExp) {
-    return { leaf: { $: "regexp", v: [v.source, v.flags] } };
-  }
-  if (v instanceof Signal) {
-    return { leaf: { $: "signal", v: encode(v.value, depth + 1) } };
-  }
-  return { composite: v };
-}
-
 interface EncodeCtx {
   encode: EncodeFn;
   ids: Map<object, number>;
@@ -135,15 +99,44 @@ function encodeComposite(v: object, depth: number, ctx: EncodeCtx): Encoded {
 export function serialize(value: unknown, options?: SerializeOptions): string {
   const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
   const ids = new Map<object, number>();
+  // 葉の判定はここに直接書く。以前は判定結果をいったん包む
+  // オブジェクト（{ leaf } / { composite }）をノードごとに確保して
+  // おり、木全体で無駄な割当てになっていた。
   const encode: EncodeFn = (v, depth) => {
     if (depth > maxDepth) {
       throw new SerializeError(`max depth ${maxDepth} exceeded`);
     }
-    const result = encodeLeaf(v, depth, encode);
-    if ("leaf" in result) {
-      return result.leaf;
+    if (v === null) {
+      return { $: "null" };
     }
-    return encodeComposite(result.composite, depth, ctx);
+    if (v === undefined) {
+      return { $: "undef" };
+    }
+    if (typeof v === "number") {
+      return encodeNumber(v);
+    }
+    if (typeof v === "string") {
+      return { $: "str", v };
+    }
+    if (typeof v === "boolean") {
+      return { $: "bool", v };
+    }
+    if (typeof v === "bigint") {
+      return { $: "bigint", v: v.toString() };
+    }
+    if (typeof v === "function" || typeof v === "symbol") {
+      throw new SerializeError(`not serializable: ${typeof v}`);
+    }
+    if (v instanceof Date) {
+      return { $: "date", v: v.toISOString() };
+    }
+    if (v instanceof RegExp) {
+      return { $: "regexp", v: [v.source, v.flags] };
+    }
+    if (v instanceof Signal) {
+      return { $: "signal", v: encode(v.value, depth + 1) };
+    }
+    return encodeComposite(v, depth, ctx);
   };
   const ctx: EncodeCtx = { encode, ids };
   return JSON.stringify(encode(value, 0));
@@ -207,15 +200,21 @@ function decodeObject(
   const obj: Record<string, unknown> = {};
   ctx.refs.set(node.id, obj);
   for (const [key, val] of node.entries) {
-    // 代入ではなく defineProperty："__proto__" キーは新しい
-    // オブジェクトのプロトタイプを書き換えるのではなく、
-    // 自前プロパティにならなければならない。
-    Object.defineProperty(obj, key, {
-      configurable: true,
-      enumerable: true,
-      value: ctx.decode(val, depth + 1),
-      writable: true,
-    });
+    const decoded = ctx.decode(val, depth + 1);
+    if (key === "__proto__") {
+      // "__proto__" キーだけは代入ではなく defineProperty：代入すると
+      // 新しいオブジェクトのプロトタイプを書き換えてしまい、自前
+      // プロパティにならない。それ以外のキーは代入で同じ意味になり、
+      // defineProperty をキーごとに呼ぶより大幅に速い。
+      Object.defineProperty(obj, key, {
+        configurable: true,
+        enumerable: true,
+        value: decoded,
+        writable: true,
+      });
+    } else {
+      obj[key] = decoded;
+    }
   }
   return obj;
 }
