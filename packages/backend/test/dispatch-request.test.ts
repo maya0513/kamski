@@ -28,13 +28,14 @@ describe("dispatchRequest (fallthrough for integrated handlers)", () => {
     expect(response).toBeNull();
   });
 
-  it("returns null when the path matches but the method does not", async () => {
+  it("answers a JSON 404 when the path matches but the method does not", async () => {
     const response = await dispatchRequest(
       routes,
       null,
       new Request("http://localhost/health", { method: "POST" }),
     );
-    expect(response).toBeNull();
+    expect(response?.status).toBe(404);
+    await expect(response?.json()).resolves.toEqual({ error: "not_found" });
   });
 
   it("returns null for an empty table", async () => {

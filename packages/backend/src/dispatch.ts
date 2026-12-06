@@ -225,8 +225,12 @@ async function runEndpointChecked(
 
 /**
  * ディスパッチ表と ctx から、一致したエンドポイントだけを実行する
- * ハンドラを作る。一致しなければ null を返す（404 に倒さない）ため、
- * 統合ハンドラ（本体 kamski のランタイム）が「次へ渡す」判断に使える。
+ * ハンドラを作る。どの宣言パスにも一致しなければ null を返す
+ * （404 に倒さない）ため、統合ハンドラ（本体 kamski のランタイム）
+ * が「次へ渡す」判断に使える。ただし、宣言パスには一致したが
+ * メソッドが違う場合は、API の 404 として { error: "not_found" } の
+ * JSON を返す（405 ではなく 404、というバックエンドの決めに
+ * 従う。ページ側へ渡すと HTML の 404 になってしまうため）。
  * ctx は不透明であり、そのまま requirement とハンドラへ渡す。表の
  * 順序が優先順位であり、静的な区切りを先に置くのはビルド時の生成
  * （build.ts の並び替え）の仕事である。
@@ -238,10 +242,11 @@ export async function dispatchRequest(
 ): Promise<Response | null> {
   const url = new URL(request.url),
     path = splitPath(url.pathname);
+  let pathMatched = false;
   for (const entry of routes) {
-    if (entry.method === request.method) {
-      const params = matchSegments(entry.segments, path);
-      if (params !== null) {
+    const params = matchSegments(entry.segments, path);
+    if (params !== null) {
+      if (entry.method === request.method) {
         const response = await runEndpoint(
           entry,
           { params, query: queryRecord(url), request },
@@ -249,9 +254,10 @@ export async function dispatchRequest(
         );
         return response;
       }
+      pathMatched = true;
     }
   }
-  return null;
+  return pathMatched ? json(404, { error: "not_found" }) : null;
 }
 
 /**
