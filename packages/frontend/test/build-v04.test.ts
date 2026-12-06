@@ -48,7 +48,7 @@ describe("buildApp v0.4 fixture", () => {
     expect(types).toContain('declare module "@kamski-js/frontend/routes"');
     expect(types).toContain('"/blog/[slug]"');
     expect(types).toContain('"/blog/[slug]": { "slug": string };');
-    expect(types).toContain('export type ApiPath = "/api/hello";');
+    expect(types).not.toContain("ApiPath");
   }, 60_000);
 
   it("rejects a markdown page that collides with a component page", async () => {

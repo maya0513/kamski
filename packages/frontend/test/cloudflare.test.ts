@@ -31,9 +31,10 @@ function rendered(title: string, html: string) {
 
 function fakeEntry(overrides: Partial<RuntimeEntry> = {}): RuntimeEntry {
   return {
-    executeRuntimeApiAt: async (_pattern, _params, request) => {
+    executeBackend: async (request) => {
       await Promise.resolve();
-      return request.method === "POST"
+      const { pathname } = new URL(request.url);
+      return pathname === "/api/echo" && request.method === "POST"
         ? new Response("posted", { headers: { "x-api": "runtime" }, status: 201 })
         : null;
     },
@@ -77,7 +78,6 @@ function mockAssets(files: Record<string, string>, calls: string[]): WorkerAsset
 
 function fakeWorker(entry: RuntimeEntry, hasNotfound = true): Worker {
   return createWorker({
-    apis: ["/api/echo"],
     config,
     entry,
     hasNotfound,
@@ -88,13 +88,14 @@ function fakeWorker(entry: RuntimeEntry, hasNotfound = true): Worker {
 describe("workerEntrySource and wranglerConfigSource", () => {
   it("generates the exact worker entry source", () => {
     const source = workerEntrySource({
-      apis: ["/api/echo"],
       config: {
+        endpointsDir: "endpoints",
         islandsDir: "islands",
         lang: "en",
         outDir: "dist",
         publicDir: "public",
         routesDir: "routes",
+        serverFile: "kamski.server.ts",
         title: "t",
       },
       frameworkCloudflare: "/fw/cloudflare.ts",
@@ -107,8 +108,7 @@ describe("workerEntrySource and wranglerConfigSource", () => {
         'import { createWorker } from "/fw/cloudflare.ts";',
         'import * as entry from "../server/entry-server.js";',
         "export default createWorker({",
-        '  apis: ["/api/echo"],',
-        '  config: {"islandsDir":"islands","lang":"en","outDir":"dist","publicDir":"public","routesDir":"routes","title":"t"},',
+        '  config: {"endpointsDir":"endpoints","islandsDir":"islands","lang":"en","outDir":"dist","publicDir":"public","routesDir":"routes","serverFile":"kamski.server.ts","title":"t"},',
         "  entry,",
         "  hasNotfound: true,",
         '  pages: ["/","/live"],',
@@ -219,7 +219,7 @@ describe("createWorker (Cloudflare adapter)", () => {
     expect(await res.text()).toBe("not found");
   });
 
-  it("does not probe assets for POST and honors the full api Response", async () => {
+  it("does not probe assets for POST and honors the full endpoint Response", async () => {
     const calls: string[] = [];
     const worker = fakeWorker(fakeEntry());
     const res = await worker.fetch(new Request("http://localhost/api/echo", { method: "POST" }), {
@@ -298,11 +298,10 @@ describe("adapter parity (Node vs Cloudflare, same fixture app)", () => {
         },
       };
     worker = createWorker({
-      apis: manifest.routes.filter((r) => r.kind === "api").map((r) => r.pattern),
       config: appConfig,
       entry,
       hasNotfound: manifest.notfoundFile !== null,
-      pages: manifest.routes.filter((r) => r.kind === "page").map((r) => r.pattern),
+      pages: manifest.routes.map((r) => r.pattern),
     });
     // Env はテスト側で保持し、fetch の第2引数として渡す。
     workerEnv = { ASSETS: assets };
@@ -319,11 +318,6 @@ describe("adapter parity (Node vs Cloudflare, same fixture app)", () => {
       { method: "GET", path: "/live" },
       { method: "GET", path: "/users/7" },
       { method: "GET", path: "/users/42" },
-      { method: "GET", path: "/api/echo" },
-      { method: "GET", path: "/api/live", headers: { "x-custom": "get" } },
-      { method: "POST", path: "/api/echo", body: "hello runtime" },
-      { method: "PUT", path: "/api/echo" },
-      { method: "POST", path: "/api/submit" },
       { method: "GET", path: "/blocked" },
       { method: "GET", path: "/missing" },
     ];
@@ -345,7 +339,7 @@ describe("adapter parity (Node vs Cloudflare, same fixture app)", () => {
         workerEnv,
       );
       expect(workerRes.status).toBe(nodeRes.status);
-      for (const name of ["content-type", "x-middleware", "x-echo"]) {
+      for (const name of ["content-type", "x-middleware"]) {
         expect(workerRes.headers.get(name)).toBe(nodeRes.headers.get(name));
       }
       expect(await workerRes.text()).toBe(await nodeRes.text());

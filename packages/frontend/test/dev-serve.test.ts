@@ -257,7 +257,7 @@ describe("dev server v0.4 fixture", () => {
       expect(homeHtml).toContain("<header><span>v04 header slot</span></header>");
       const types = await readFile(join(app, ".kamski", "types.d.ts"), "utf8");
       expect(types).toContain('"/blog/[slug]": { "slug": string };');
-      expect(types).toContain('export type ApiPath = "/api/hello";');
+      expect(types).not.toContain("ApiPath");
       const routePathLine = types
         .split("\n")
         .find((line) => line.includes("export type RoutePath"));

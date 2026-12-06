@@ -1,5 +1,14 @@
+import { notFound } from "@kamski-js/frontend";
+
+const labels: Record<string, string> = { one: "first post" };
+
 export function getStaticPaths() {
-  return [{ params: { slug: "one" }, props: { label: "first post" } }];
+  return [{ params: { slug: "one" } }];
+}
+
+export function load({ params }: { params: { slug: string } }) {
+  const label = labels[params.slug];
+  return label === undefined ? notFound() : { label };
 }
 
 export default function Post(props: { label?: string; params: { slug: string } }) {

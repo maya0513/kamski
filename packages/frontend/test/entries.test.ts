@@ -3,9 +3,12 @@ import { routeTypesSource, serverEntrySource } from "../src/entries.ts";
 
 function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[]): string {
   return serverEntrySource({
-    apiRoutes: [],
     appFile: null,
-    frameworkIndex: '"/fw/index.ts"',
+    backendBuild: null,
+    backendDispatch: null,
+    endpointsAbsDir: "/app/endpoints",
+    endpointsFiles: [],
+    frameworkIndex: "/fw/index.ts",
     islandFiles: [],
     islandsAbsDir: "/app/islands",
     layouts: [],
@@ -13,6 +16,7 @@ function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[
     pages,
     root: "/app",
     routesDir: "routes",
+    serverFile: null,
   });
 }
 
@@ -43,16 +47,17 @@ describe("serverEntrySource runtime wiring", () => {
     expect(source).toContain("export const middleware: Middleware | null = null;");
     expect(source).toContain("export async function renderRuntimeRoute(");
     expect(source).toContain("if (mod.prerender !== false) return { skipped: true };");
-    expect(source).toContain("export async function executeRuntimeApiAt(");
-    expect(source).toContain("return executeRuntimeApi(mod, pattern, { params, request });");
     expect(source).toContain("...(request === undefined ? {} : { request })");
   });
 
   it("imports and re-exports the root middleware when a middleware file exists", () => {
     const source = serverEntrySource({
-      apiRoutes: [],
       appFile: null,
-      frameworkIndex: '"/fw/index.ts"',
+      backendBuild: null,
+      backendDispatch: null,
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: [],
+      frameworkIndex: "/fw/index.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",
       layouts: [],
@@ -61,6 +66,7 @@ describe("serverEntrySource runtime wiring", () => {
       pages: [{ pattern: "/", file: "index.tsx" }],
       root: "/app",
       routesDir: "routes",
+      serverFile: null,
     });
     expect(source).toContain('import middlewareFn from "/app/routes/_middleware.ts";');
     expect(source).toContain(
@@ -69,10 +75,88 @@ describe("serverEntrySource runtime wiring", () => {
   });
 });
 
+describe("serverEntrySource backend wiring", () => {
+  it("emits a null executeBackend and an empty endpoint list without endpoints", () => {
+    const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
+    expect(source).toContain(
+      "export const endpointList: { file: string; method: string; path: string }[] = [];",
+    );
+    expect(source).toContain(
+      "export async function executeBackend(_request: Request): Promise<Response | null> {",
+    );
+    expect(source).toContain("const sharedCtx: Record<string, unknown> = {};");
+    expect(source).toContain("endpointCount: endpointList.length,");
+    expect(source).toContain(
+      "hasLoad: Object.values(modules).some((mod) => mod.load !== undefined),",
+    );
+  });
+
+  it("wires endpoints, the shared ctx, and the conflict check when endpoints exist", () => {
+    const source = serverEntrySource({
+      appFile: null,
+      backendBuild: "/be/build.ts",
+      backendDispatch: "/be/dispatch.ts",
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: ["health.ts", "users.ts"],
+      frameworkIndex: "/fw/index.ts",
+      islandFiles: [],
+      islandsAbsDir: "/app/islands",
+      layouts: [],
+      notfoundFile: null,
+      pages: [{ pattern: "/", file: "index.tsx" }],
+      root: "/app",
+      routesDir: "routes",
+      serverFile: "/app/kamski.server.ts",
+    });
+    expect(source).toContain('import * as appServer from "/app/kamski.server.ts";');
+    expect(source).toContain(
+      'import { createRouteEntries, type DiscoveredEndpoint } from "/be/build.ts";',
+    );
+    expect(source).toContain('import { dispatchRequest } from "/be/dispatch.ts";');
+    expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
+    expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
+    expect(source).toContain('assertNoEndpointConflicts(["/"], backendRoutes);');
+    expect(source).toContain("return dispatchRequest(backendRoutes, await ensureCtx(), request);");
+    expect(source).toContain('throw new Error("kamski server file must export createCtx");');
+  });
+
+  it("rejects endpoints without backend modules", () => {
+    expect(() =>
+      serverEntrySource({
+        appFile: null,
+        backendBuild: null,
+        backendDispatch: null,
+        endpointsAbsDir: "/app/endpoints",
+        endpointsFiles: ["health.ts"],
+        frameworkIndex: "/fw/index.ts",
+        islandFiles: [],
+        islandsAbsDir: "/app/islands",
+        layouts: [],
+        notfoundFile: null,
+        pages: [],
+        root: "/app",
+        routesDir: "routes",
+        serverFile: null,
+      }),
+    ).toThrow("backend modules are required when endpoints exist");
+  });
+});
+
+describe("serverEntrySource load wiring", () => {
+  it("runs load through resolveLoadOutcome and reports static skips with notes", () => {
+    const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
+    expect(source).toContain(
+      "const value: unknown = await mod.load({ ctx: await ensureCtx(), params, request });",
+    );
+    expect(source).toContain("return resolveLoadOutcome(pattern, value);");
+    expect(source).toContain("redirects cannot be represented in static output");
+    expect(source).toContain("returned notFound(); the page was skipped in static output");
+  });
+});
+
 describe("routeTypesSource", () => {
   it("declares route paths and per-pattern params", () => {
     const source = routeTypesSource({
-      apiRoutes: [{ pattern: "/api/hello" }],
       pages: [{ pattern: "/" }, { pattern: "/blog/[slug]" }, { pattern: "/docs/[...rest]" }],
     });
     expect(source).toBe(
@@ -85,7 +169,6 @@ describe("routeTypesSource", () => {
         "",
         'declare module "@kamski-js/frontend/routes" {',
         '  export type RoutePath = "/" | "/blog/[slug]" | "/docs/[...rest]";',
-        '  export type ApiPath = "/api/hello";',
         "  export interface RouteParamsMap {",
         '    "/": Record<string, never>;',
         '    "/blog/[slug]": { "slug": string };',
@@ -99,16 +182,14 @@ describe("routeTypesSource", () => {
   });
 
   it("falls back to never for empty route sets", () => {
-    const source = routeTypesSource({ apiRoutes: [], pages: [] });
+    const source = routeTypesSource({ pages: [] });
     expect(source).toContain("export type RoutePath = never;");
-    expect(source).toContain("export type ApiPath = never;");
   });
 });
 
 describe("routeTypesSource malformed patterns", () => {
   it("joins multiple params and treats malformed segments as literals", () => {
     const source = routeTypesSource({
-      apiRoutes: [],
       pages: [
         { pattern: "/a/[x]/[y]" },
         { pattern: "/[...rest" },

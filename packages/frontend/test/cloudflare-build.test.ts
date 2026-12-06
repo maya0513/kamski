@@ -7,6 +7,7 @@ import { resolveConfig, type KamskiConfig } from "../src/config.ts";
 
 const here = import.meta.dirname;
 const miniV05 = join(here, "fixtures", "mini-v05");
+const miniCf = join(here, "fixtures", "mini-cf");
 const config: KamskiConfig = resolveConfig({ title: "cf test" });
 
 async function copyFixture(src: string): Promise<string> {
@@ -21,7 +22,6 @@ describe("writeCloudflareOutput", () => {
     const base = await mkdtemp(join(here, ".tmp-"));
     const workDir = join(base, "deep", ".kamski");
     await writeCloudflareOutput({
-      apis: ["/api/echo"],
       config,
       hasNotfound: false,
       pages: ["/"],
@@ -42,7 +42,6 @@ describe("writeCloudflareOutput", () => {
     await mkdir(join(workDir, "cloudflare", "worker.ts"), { recursive: true });
     await expect(
       writeCloudflareOutput({
-        apis: [],
         config,
         hasNotfound: false,
         pages: [],
@@ -58,7 +57,6 @@ describe("writeCloudflareOutput", () => {
     await mkdir(join(workDir, "cloudflare", "wrangler.jsonc"), { recursive: true });
     await expect(
       writeCloudflareOutput({
-        apis: [],
         config,
         hasNotfound: false,
         pages: [],
@@ -71,18 +69,14 @@ describe("writeCloudflareOutput", () => {
 
 describe("buildApp cloudflare generation", () => {
   it("generates the worker entry and wrangler config without changing dist output", async () => {
-    const app = await copyFixture(miniV05);
+    const app = await copyFixture(miniCf);
     const result = await buildApp(app);
     const workerSource = await readFile(join(app, ".kamski", "cloudflare", "worker.ts"), "utf8");
     expect(workerSource).toContain("createWorker");
     expect(workerSource).toContain('import * as entry from "../server/entry-server.js";');
     expect(workerSource).toContain('"/live"');
-    expect(workerSource).toContain('"/api/echo"');
-    expect(workerSource).toContain('"title":"mini-v05"');
+    expect(workerSource).toContain('"title":"mini-cf"');
     expect(workerSource).toContain("hasNotfound: true");
-    const apisMatch = /apis: (?<apis>\[[^\]]*\])/u.exec(workerSource);
-    const apis = JSON.parse(apisMatch?.groups?.apis ?? "[]") as string[];
-    expect(apis.toSorted()).toEqual(["/api/echo", "/api/live", "/api/submit"]);
     const wrangler = JSON.parse(
       await readFile(join(app, ".kamski", "cloudflare", "wrangler.jsonc"), "utf8"),
     ) as { name: string; main: string; assets: Record<string, unknown> };
@@ -96,6 +90,17 @@ describe("buildApp cloudflare generation", () => {
     });
     expect(result.written.every((file) => !file.includes("cloudflare"))).toBe(true);
     expect(result.written).toContain("dist/index.html");
+  }, 60_000);
+
+  it("skips worker output with a note for an app that uses load", async () => {
+    const app = await copyFixture(miniV05);
+    const result = await buildApp(app);
+    expect(result.notes).toContain(
+      "cloudflare output was skipped: apps using endpoints or load are not supported on Cloudflare Workers yet (Node only)",
+    );
+    await expect(
+      readFile(join(app, ".kamski", "cloudflare", "worker.ts"), "utf8"),
+    ).rejects.toThrow();
   }, 60_000);
 
   it("records hasNotfound: false for an app without a 404 page", async () => {

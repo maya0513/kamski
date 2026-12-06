@@ -4,11 +4,13 @@ import { defineConfig, resolveConfig } from "../src/config.ts";
 describe("resolveConfig", () => {
   it("returns the defaults", () => {
     expect(resolveConfig()).toEqual({
+      endpointsDir: "endpoints",
       islandsDir: "islands",
       lang: "en",
       outDir: "dist",
       publicDir: "public",
       routesDir: "routes",
+      serverFile: "kamski.server.ts",
       title: "kamski app",
     });
   });
@@ -24,6 +26,18 @@ describe("resolveConfig", () => {
   });
   it("rejects absolute directory settings", () => {
     expect(() => resolveConfig({ outDir: "/tmp/out" })).toThrow("must be a relative path");
+  });
+  it("validates the backend settings like the other paths", () => {
+    expect(resolveConfig({ endpointsDir: "api-endpoints" }).endpointsDir).toBe("api-endpoints");
+    expect(resolveConfig({ serverFile: "server.ts" }).serverFile).toBe("server.ts");
+    expect(() => resolveConfig({ endpointsDir: "" })).toThrow("endpointsDir must not be empty");
+    expect(() => resolveConfig({ endpointsDir: "/abs" })).toThrow(
+      "endpointsDir must be a relative path",
+    );
+    expect(() => resolveConfig({ serverFile: "" })).toThrow("serverFile must not be empty");
+    expect(() => resolveConfig({ serverFile: "/abs/server.ts" })).toThrow(
+      "serverFile must be a relative path",
+    );
   });
 });
 

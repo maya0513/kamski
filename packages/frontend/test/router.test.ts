@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  assertNoEndpointConflicts,
   comparePatterns,
   createRouter,
   matchPattern,
   parsePattern,
+  patternsOverlap,
   sortPatterns,
 } from "../src/router.ts";
 
@@ -97,5 +99,49 @@ describe("createRouter", () => {
   it("returns null when nothing matches", () => {
     const router = createRouter([{ pattern: "/a", value: 1 }]);
     expect(router.match("/nope")).toBeNull();
+  });
+});
+
+describe("patternsOverlap", () => {
+  it("compares static and param segments", () => {
+    expect(patternsOverlap("/about", "/about")).toBe(true);
+    expect(patternsOverlap("/about", "/other")).toBe(false);
+    expect(patternsOverlap("/users/[id]", "/users/new")).toBe(true);
+    expect(patternsOverlap("/users/[id]", "/users/[name]")).toBe(true);
+    expect(patternsOverlap("/users/[id]", "/posts/[id]")).toBe(false);
+    expect(patternsOverlap("/users", "/users/[id]")).toBe(false);
+    expect(patternsOverlap("/", "/")).toBe(true);
+    expect(patternsOverlap("/", "/about")).toBe(false);
+  });
+  it("treats a rest segment as overlapping everything below it", () => {
+    expect(patternsOverlap("/docs/[...rest]", "/docs/a/b")).toBe(true);
+    expect(patternsOverlap("/docs/a", "/docs/[...rest]")).toBe(true);
+    expect(patternsOverlap("/docs/[...rest]", "/blog/a")).toBe(false);
+    expect(patternsOverlap("/[...rest]", "/anything/at/all")).toBe(true);
+  });
+});
+
+describe("assertNoEndpointConflicts", () => {
+  it("rejects a GET endpoint that overlaps a page pattern", () => {
+    expect(() => {
+      assertNoEndpointConflicts(["/about"], [{ method: "GET", path: "/about" }]);
+    }).toThrow("route conflict: page /about overlaps endpoint GET /about");
+    expect(() => {
+      assertNoEndpointConflicts(["/users/[id]"], [{ method: "HEAD", path: "/users/new" }]);
+    }).toThrow("route conflict: page /users/[id] overlaps endpoint HEAD /users/new");
+  });
+  it("allows non-GET endpoints and non-overlapping paths to coexist with pages", () => {
+    expect(() => {
+      assertNoEndpointConflicts(["/about"], [{ method: "POST", path: "/about" }]);
+    }).not.toThrow();
+    expect(() => {
+      assertNoEndpointConflicts(["/about"], [{ method: "GET", path: "/api/about" }]);
+    }).not.toThrow();
+    expect(() => {
+      assertNoEndpointConflicts([], [{ method: "GET", path: "/about" }]);
+    }).not.toThrow();
+    expect(() => {
+      assertNoEndpointConflicts(["/about"], []);
+    }).not.toThrow();
   });
 });

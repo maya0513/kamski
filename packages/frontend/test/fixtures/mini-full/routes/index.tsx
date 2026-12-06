@@ -1,0 +1,9 @@
+import type { AppCtx } from "../kamski.server.ts";
+
+export function load({ ctx }: { ctx: AppCtx }) {
+  return { greeting: ctx.greeting };
+}
+
+export default function Home(props: { greeting: string }) {
+  return <h1>full home: {props.greeting}</h1>;
+}

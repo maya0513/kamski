@@ -1,5 +1,9 @@
 export function getStaticPaths() {
-  return [{ params: { slug: "hello" }, props: { fromHandler: "yes" } }];
+  return [{ params: { slug: "hello" } }];
+}
+
+export function load() {
+  return { fromHandler: "yes" };
 }
 
 export default function Post(props: { params: { slug: string }; fromHandler?: string }) {

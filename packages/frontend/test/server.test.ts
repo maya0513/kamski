@@ -7,6 +7,7 @@ import { startServer, type RuntimeServer } from "../src/server.ts";
 
 const here = import.meta.dirname;
 const miniV05 = join(here, "fixtures", "mini-v05");
+const miniFull = join(here, "fixtures", "mini-full");
 
 async function copyFixture(src: string): Promise<string> {
   const dir = await mkdtemp(join(here, ".tmp-"));
@@ -39,15 +40,13 @@ async function rawRequest(port: number, request: string): Promise<string> {
 }
 
 describe("buildApp v0.5 fixture", () => {
-  it("skips the runtime page and the runtime api in the static build", async () => {
+  it("skips the runtime pages in the static build", async () => {
     const result = await buildApp(await copyFixture(miniV05));
     expect(result.skipped).toContain("/live");
     expect(result.skipped).toContain("/users/[id]");
-    expect(result.skipped).toContain("/api/live");
     expect(result.written).toContain("dist/index.html");
     expect(result.written.some((file) => file.startsWith("dist/live"))).toBe(false);
-    expect(result.endpoints.map((endpoint) => endpoint.path)).toContain("/api/echo");
-    expect(result.notes).toContain("api /api/echo: POST is not executed in a static build");
+    expect(result.endpoints).toEqual([]);
   }, 60_000);
 });
 
@@ -85,7 +84,7 @@ describe("runtime server", () => {
     expect(await user.text()).toContain("user 42 via GET");
     const known = await fetch(`${base}/users/7`);
     expect(known.status).toBe(200);
-    // GetStaticPaths の props は、ランタイムでもそのままページへ渡る。
+    // Load が用意した props は、ランタイムでもそのままページへ渡る。
     expect(await known.text()).toContain("user 7 name Ada via GET");
     const about = await fetch(`${base}/about`);
     expect(about.status).toBe(200);
@@ -97,38 +96,10 @@ describe("runtime server", () => {
     expect(await trailed.text()).toContain("live page /live/ via GET");
   });
 
-  it("executes every api method in the runtime and honors the full Response", async () => {
-    const posted = await fetch(`${base}/api/echo`, { body: "hello runtime", method: "POST" });
-    expect(posted.status).toBe(201);
-    expect(posted.headers.get("x-echo")).toBe("yes");
-    expect(posted.headers.get("x-middleware")).toBe("applied");
-    expect(await posted.text()).toBe("hello runtime");
-    const put = await fetch(`${base}/api/echo`, { method: "PUT" });
-    expect(put.status).toBe(202);
-    expect(await put.text()).toBe("put accepted");
-    const submitted = await fetch(`${base}/api/submit`, { method: "POST" });
-    expect(submitted.status).toBe(200);
-    expect(await submitted.text()).toBe('{"submitted":true}');
-  });
-
-  it("serves the static GET api output from dist and runs prerender = false api live", async () => {
-    const res = await fetch(`${base}/api/echo`);
-    expect(res.status).toBe(200);
-    expect(res.headers.get("x-middleware")).toBeNull();
-    expect(await res.text()).toBe('{"method":"GET"}');
-    const live = await fetch(`${base}/api/live`);
-    expect(live.status).toBe(200);
-    expect(live.headers.get("x-middleware")).toBe("applied");
-    expect(await live.text()).toBe('{"custom":"","live":true,"url":"/api/live"}');
-  });
-
-  it("answers 404 through the 404 page for missing routes and unhandled methods", async () => {
+  it("answers 404 through the 404 page for missing routes", async () => {
     const res = await fetch(`${base}/missing`);
     expect(res.status).toBe(404);
     expect(await res.text()).toContain("v05 not found");
-    const wrongMethod = await fetch(`${base}/api/submit`);
-    expect(wrongMethod.status).toBe(404);
-    expect(await wrongMethod.text()).toContain("v05 not found");
   });
 
   it("lets middleware short-circuit a path before routing", async () => {
@@ -222,28 +193,83 @@ describe("runtime server files and headers", () => {
       }),
     );
   });
+});
 
-  it("passes request headers to runtime api handlers, joining repeated ones", async () => {
-    const res = await fetch(`${base}/api/echo`, {
-      body: "hi",
-      headers: { "x-custom": "hello" },
+describe("integrated server (endpoints + load + shared ctx)", () => {
+  let server: RuntimeServer;
+  let base = "";
+  beforeAll(async () => {
+    server = await startServer(await copyFixture(miniFull), { port: 0 });
+    base = `http://127.0.0.1:${server.port}`;
+  }, 60_000);
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it("serves the static home page rendered through load with ctx data", async () => {
+    const res = await fetch(`${base}/`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-middleware")).toBeNull();
+    expect(await res.text()).toContain("full home: hello from ctx");
+  });
+
+  it("serves public endpoints with ctx data and without middleware", async () => {
+    const res = await fetch(`${base}/api/health`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(res.headers.get("x-middleware")).toBeNull();
+    await expect(res.json()).resolves.toEqual({ greeting: "hello from ctx", status: "ok" });
+  });
+
+  it("validates endpoint input and answers 400 with issues", async () => {
+    const ok = await fetch(`${base}/api/echo`, {
+      body: JSON.stringify({ text: "hi" }),
+      headers: { "content-type": "application/json" },
       method: "POST",
     });
-    expect(res.status).toBe(201);
-    expect(res.headers.get("x-echo-custom")).toBe("hello");
-    const raw = await rawRequest(
-      server.port,
-      "POST /api/echo HTTP/1.1\r\n" +
-        "Host: 127.0.0.1\r\n" +
-        "Content-Length: 2\r\n" +
-        "set-cookie: x=1\r\n" +
-        "set-cookie: y=2\r\n" +
-        "Connection: close\r\n\r\n" +
-        "hi",
-    );
-    expect(raw).toContain("x-echo-cookie: x=1, y=2");
-    const live = await fetch(`${base}/api/live`, { headers: { "x-custom": "get" } });
-    expect(live.status).toBe(200);
-    expect(await live.text()).toContain('"custom":"get"');
+    expect(ok.status).toBe(200);
+    await expect(ok.json()).resolves.toEqual({ echo: "hi" });
+    const bad = await fetch(`${base}/api/echo`, {
+      body: JSON.stringify({ text: 1 }),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+    expect(bad.status).toBe(400);
+    const badBody = (await bad.json()) as { error: string; issues: unknown[] };
+    expect(badBody.error).toBe("validation_failed");
+    expect(badBody.issues).toHaveLength(1);
+    const notJson = await fetch(`${base}/api/echo`, { body: "{oops", method: "POST" });
+    expect(notJson.status).toBe(400);
+  });
+
+  it("rejects unauthenticated calls to a requirement-protected endpoint and accepts the token", async () => {
+    const denied = await fetch(`${base}/api/me`);
+    expect(denied.status).toBe(401);
+    await expect(denied.json()).resolves.toEqual({ error: "unauthorized" });
+    const allowed = await fetch(`${base}/api/me`, {
+      headers: { authorization: "Bearer secret-token" },
+    });
+    expect(allowed.status).toBe(200);
+    await expect(allowed.json()).resolves.toEqual({ id: "7", name: "Ada" });
+  });
+
+  it("answers a JSON 404 for a method mismatch on a declared endpoint path", async () => {
+    const res = await fetch(`${base}/api/health`, { method: "POST" });
+    expect(res.status).toBe(404);
+    expect(res.headers.get("content-type")).toContain("application/json");
+    await expect(res.json()).resolves.toEqual({ error: "not_found" });
+  });
+
+  it("renders load-driven dynamic pages per request and 404s unknown params", async () => {
+    const user = await fetch(`${base}/users/7`);
+    expect(user.status).toBe(200);
+    expect(user.headers.get("x-middleware")).toBe("applied");
+    expect(await user.text()).toContain("full user 7 name Ada");
+    const missing = await fetch(`${base}/users/42`);
+    expect(missing.status).toBe(404);
+    expect(await missing.text()).toContain("full not found");
+    const unknown = await fetch(`${base}/nope`);
+    expect(unknown.status).toBe(404);
+    expect(await unknown.text()).toContain("full not found");
   });
 });

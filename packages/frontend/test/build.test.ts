@@ -34,8 +34,11 @@ const miniV03 = join(here, "fixtures", "mini-v03");
 describe("entry sources", () => {
   it("generates a server entry with an app shell", () => {
     const src = serverEntrySource({
-      apiRoutes: [],
       appFile: "_app.tsx",
+      backendBuild: null,
+      backendDispatch: null,
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: [],
       frameworkIndex: "/fw/index.ts",
       islandFiles: ["Counter.tsx"],
       islandsAbsDir: "/app/islands",
@@ -44,6 +47,7 @@ describe("entry sources", () => {
       pages: [{ pattern: "/", file: "index.tsx" }],
       root: "/app",
       routesDir: "routes",
+      serverFile: null,
     });
     expect(src).toContain('"/404": mod1 as unknown as RouteModule');
     expect(src).not.toContain("@ts-nocheck");
@@ -55,8 +59,11 @@ describe("entry sources", () => {
   });
   it("generates a server entry without an app shell", () => {
     const src = serverEntrySource({
-      apiRoutes: [],
       appFile: null,
+      backendBuild: null,
+      backendDispatch: null,
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: [],
       frameworkIndex: "/fw/index.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",
@@ -65,13 +72,17 @@ describe("entry sources", () => {
       pages: [],
       root: "/app",
       routesDir: "routes",
+      serverFile: null,
     });
     expect(src).toContain("const wrapped = content;");
   });
-  it("generates layout and api wiring in the server entry", () => {
+  it("generates layout wiring in the server entry", () => {
     const src = serverEntrySource({
-      apiRoutes: [{ pattern: "/api/hello", file: "api/hello.ts" }],
       appFile: null,
+      backendBuild: null,
+      backendDispatch: null,
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: [],
       frameworkIndex: "/fw/index.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",
@@ -80,12 +91,10 @@ describe("entry sources", () => {
       pages: [],
       root: "/app",
       routesDir: "routes",
+      serverFile: null,
     });
     expect(src).toContain('"/": Layout0 as unknown as ComponentType<LayoutProps>');
     expect(src).toContain('const layoutPatterns: string[] = ["/"]');
-    expect(src).toContain('"/api/hello": api0 as unknown as ApiModule');
-    expect(src).toContain("buildApiEndpoints");
-    expect(src).toContain("buildApiEndpointAt");
     expect(src).toContain("renderRoute");
     expect(src).toContain("layoutPatternsFor(layoutPatterns, pattern)");
   });
@@ -183,10 +192,9 @@ describe("generated entries", () => {
       checkFixture(mini),
       checkFixture(miniPlain),
       checkFixture(miniLayouts),
-      checkFixture(miniApi),
       checkFixture(miniV03),
     ]);
-    expect(results).toEqual(["", "", "", "", ""]);
+    expect(results).toEqual(["", "", "", ""]);
   }, 120_000);
 });
 
@@ -287,50 +295,15 @@ describe("buildApp", () => {
   }, 60_000);
 });
 
-describe("buildApp api routes", () => {
-  it("builds api routes as static endpoints, never as pages", async () => {
+describe("buildApp routes/api rejection", () => {
+  it("rejects an app that still uses routes/api, guiding to endpoints", async () => {
     const app = await copyFixture(miniApi);
-    const result = await buildApp(app);
-    expect(result.written).toEqual([
-      join("dist", "api", "created"),
-      join("dist", "api", "hello"),
-      join("dist", "api", "posts", "1"),
-      join("dist", "api", "posts", "2"),
-      join("dist", "api", "raw"),
-      join("dist", "index.html"),
-    ]);
-    expect(result.skipped).toEqual(["/api/off"]);
-    const home = await readFile(join(app, "dist", "index.html"), "utf8");
-    expect(home).toContain("api app home");
-    const hello = await readFile(join(app, "dist", "api", "hello"), "utf8");
-    expect(hello).toBe('{"hello":"world"}');
-    const post2 = await readFile(join(app, "dist", "api", "posts", "2"), "utf8");
-    expect(post2).toBe('{"id":"2"}');
-    expect(result.endpoints).toEqual([
-      { contentType: "text/plain", file: join("dist", "api", "created"), path: "/api/created" },
-      {
-        contentType: "application/json",
-        file: join("dist", "api", "hello"),
-        path: "/api/hello",
-      },
-      {
-        contentType: "application/json",
-        file: join("dist", "api", "posts", "1"),
-        path: "/api/posts/1",
-      },
-      {
-        contentType: "application/json",
-        file: join("dist", "api", "posts", "2"),
-        path: "/api/posts/2",
-      },
-      { contentType: null, file: join("dist", "api", "raw"), path: "/api/raw" },
-    ]);
-    expect(result.notes).toEqual([
-      "api /api/created: status 201 cannot be represented in static output and was ignored",
-      "api /api/created: header x-made cannot be represented in static output and was ignored",
-      "api /api/legacy: no GET export; nothing was built (exported methods: none)",
-      "api /api/submit: no GET export; nothing was built (exported methods: POST)",
-    ]);
+    await expect(buildApp(app)).rejects.toThrow(
+      "routes/api is no longer supported: api/created.ts",
+    );
+    await expect(buildApp(app)).rejects.toThrow(
+      "move API routes to the endpoints directory as endpoint() declarations",
+    );
   }, 60_000);
 });
 
@@ -372,7 +345,6 @@ describe("buildApp v0.3 fixture", () => {
     const result = await buildApp(app);
     expect(result.written).toContain(join("dist", "assets", "islands", "Frame.js"));
     expect(result.written).toContain(join("dist", "assets", "islands", "Inner.js"));
-    expect(result.written).toContain(join("dist", "api", "hello"));
     expect(result.skipped).toEqual(["/live"]);
     const home = await readFile(join(app, "dist", "index.html"), "utf8");
     expect(home).toContain('<meta property="og:title" content="mini-v03">');
@@ -386,14 +358,15 @@ describe("buildApp v0.3 fixture", () => {
     expect(post).not.toContain("og:title");
   }, 60_000);
 
-  it("prefers getStaticPaths params over URL params in renderRoute", async () => {
+  it("runs load with the given params in renderRoute and reports notFound for unknown slugs", async () => {
     const app = await copyFixture(miniV03);
     await buildApp(app);
     const bundle = join(app, ".kamski", "server", "entry-server.js");
     const mod = (await import(bundle)) as ServerEntryModule;
     const config = await loadAppConfig(app);
-    const rendered = await mod.renderRoute("/blog/[slug]", "/blog/one", { slug: "WRONG" }, config);
+    const rendered = await mod.renderRoute("/blog/[slug]", "/blog/one", { slug: "one" }, config);
     expect(JSON.stringify(rendered)).toContain("post one / first post");
-    expect(JSON.stringify(rendered)).not.toContain("WRONG");
+    const missing = await mod.renderRoute("/blog/[slug]", "/blog/wrong", { slug: "wrong" }, config);
+    expect(missing).toEqual({ notfound: true });
   }, 60_000);
 });

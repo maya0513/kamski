@@ -5,6 +5,7 @@ import { startDevServer, type DevServer } from "../src/dev.ts";
 
 const here = import.meta.dirname;
 const miniV03 = join(here, "fixtures", "mini-v03");
+const miniFull = join(here, "fixtures", "mini-full");
 
 async function copyFixture(src: string): Promise<string> {
   // Test/fixtures/<name> と同じ深さに置く：fixture の設定は相対パスで
@@ -57,26 +58,17 @@ describe("dev server", () => {
     expect(trailed.status).toBe(200);
     expect(await trailed.text()).toContain("post one / first post");
   });
-  it("renders dynamic routes for params that getStaticPaths does not enumerate", async () => {
+  it("runs load for params that getStaticPaths does not enumerate", async () => {
+    // Load は列挙されていない params でも受け取って動く。この
+    // フィクスチャの load は未知の slug に notFound() を返す。
     const res = await fetch(`${base}/blog/anything`);
-    expect(res.status).toBe(200);
-    expect(await res.text()).toContain("post anything / no label");
+    expect(res.status).toBe(404);
+    expect(await res.text()).toContain("v03 not found");
   });
-  it("executes api GET on request and refuses other methods and POST-only routes", async () => {
-    const res = await fetch(`${base}/api/hello`);
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toContain("application/json");
-    expect(await res.text()).toBe('{"hello":"v03"}');
-    const posted = await fetch(`${base}/api/hello`, { method: "POST" });
-    expect(posted.status).toBe(404);
-    const submit = await fetch(`${base}/api/submit`);
-    expect(submit.status).toBe(404);
-    expect(await submit.text()).toBe("not found");
-  });
-  it("answers prerender = false pages and unknown paths with the 404 page", async () => {
+  it("serves prerender = false pages on demand and unknown paths with the 404 page", async () => {
     const live = await fetch(`${base}/live`);
-    expect(live.status).toBe(404);
-    expect(await live.text()).toContain("v03 not found");
+    expect(live.status).toBe(200);
+    expect(await live.text()).toContain("<p>live</p>");
     const missing = await fetch(`${base}/nope`);
     expect(missing.status).toBe(404);
     expect(await missing.text()).toContain("v03 not found");
@@ -218,4 +210,56 @@ describe("dev server reloads", () => {
     }, 30_000);
     expect(recovered).toBe(true);
   }, 90_000);
+});
+
+describe("dev server integrated app (endpoints + load + ctx)", () => {
+  let server: DevServer;
+  let base = "";
+  beforeAll(async () => {
+    server = await startDevServer(await copyFixture(miniFull), { port: 0 });
+    base = `http://127.0.0.1:${server.port}`;
+  }, 60_000);
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it("serves endpoints with ctx data and validates input", async () => {
+    const health = await fetch(`${base}/api/health`);
+    expect(health.status).toBe(200);
+    await expect(health.json()).resolves.toEqual({ greeting: "hello from ctx", status: "ok" });
+    const echo = await fetch(`${base}/api/echo`, {
+      body: JSON.stringify({ text: "dev" }),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+    expect(echo.status).toBe(200);
+    await expect(echo.json()).resolves.toEqual({ echo: "dev" });
+    const bad = await fetch(`${base}/api/echo`, {
+      body: JSON.stringify({}),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+    expect(bad.status).toBe(400);
+    const head = await fetch(`${base}/api/health`, { method: "HEAD" });
+    expect(head.status).toBe(404);
+    expect(await head.text()).toBe("");
+  });
+
+  it("serves load-driven dynamic pages and load redirects", async () => {
+    const home = await fetch(`${base}/`);
+    expect(home.status).toBe(200);
+    expect(await home.text()).toContain("full home: hello from ctx");
+    const user = await fetch(`${base}/users/7`);
+    expect(user.status).toBe(200);
+    expect(await user.text()).toContain("full user 7 name Ada");
+    const missing = await fetch(`${base}/users/42`);
+    expect(missing.status).toBe(404);
+    expect(await missing.text()).toContain("full not found");
+    const old = await fetch(`${base}/old`, { redirect: "manual" });
+    expect(old.status).toBe(302);
+    expect(old.headers.get("location")).toBe("/");
+    const hidden = await fetch(`${base}/hidden`);
+    expect(hidden.status).toBe(404);
+    expect(await hidden.text()).toContain("full not found");
+  });
 });

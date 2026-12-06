@@ -3,7 +3,11 @@ import type { RouteParams } from "@kamski-js/frontend/routes";
 type Params = RouteParams<"/blog/[slug]">;
 
 export function getStaticPaths() {
-  return [{ params: { slug: "one" } satisfies Params, props: { label: "first" } }];
+  return [{ params: { slug: "one" } satisfies Params }];
+}
+
+export function load() {
+  return { label: "first" };
 }
 
 export default function Post(props: { label: string; params: Params }) {

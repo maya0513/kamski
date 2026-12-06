@@ -1,6 +1,6 @@
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev.ts";
 
 const here = import.meta.dirname;
@@ -33,15 +33,6 @@ describe("dev server edge cases", () => {
   let base = "";
   beforeAll(async () => {
     const app = await copyFixture(miniV03);
-    await writeFile(
-      join(app, "routes", "api", "off.ts"),
-      "export const prerender = false;\n" +
-        "export function GET() { return Response.json({ off: true }); }\n",
-    );
-    await writeFile(
-      join(app, "routes", "api", "raw.ts"),
-      "export function GET() { return new Response(new Uint8Array([1, 2, 3])); }\n",
-    );
     await writeFile(join(app, "public", "data.bin"), new Uint8Array([0, 1, 2]));
     await writeFile(
       join(app, "routes", "boom.tsx"),
@@ -61,31 +52,6 @@ describe("dev server edge cases", () => {
   }, 60_000);
   afterAll(async () => {
     await server.close();
-  });
-
-  it("answers skipped api routes with 404", async () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    try {
-      const res = await fetch(`${base}/api/off`);
-      expect(res.status).toBe(404);
-      expect(await res.text()).toBe("not found");
-      expect(log).toHaveBeenCalledWith("skipped (prerender = false): /api/off");
-    } finally {
-      log.mockRestore();
-    }
-  });
-
-  it("answers non-GET api requests with a plain 404", async () => {
-    const res = await fetch(`${base}/api/raw`, { method: "POST" });
-    expect(res.status).toBe(404);
-    expect(await res.text()).toBe("not found");
-  });
-
-  it("serves api responses without a content type as-is", async () => {
-    const res = await fetch(`${base}/api/raw`);
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBeNull();
-    expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([1, 2, 3]);
   });
 
   it("serves public files with unknown extensions as octet streams", async () => {
@@ -229,17 +195,22 @@ describe("dev server broken inputs", () => {
     }
   }, 60_000);
 
-  it("answers 500 with the error message when an api route throws", async () => {
+  it("answers 500 with a JSON internal_error when an endpoint handler throws", async () => {
     const app = await copyFixture(miniV03);
+    await mkdir(join(app, "endpoints"), { recursive: true });
     await writeFile(
-      join(app, "routes", "api", "boom.ts"),
-      'export function GET() { throw new Error("api boom"); }\n',
+      join(app, "endpoints", "boom.ts"),
+      'import { endpoint, v } from "@kamski-js/backend";\n' +
+        "export default endpoint(\n" +
+        '  { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/api/boom" },\n' +
+        '  () => { throw new Error("endpoint boom"); },\n' +
+        ");\n",
     );
     const server = await startDevServer(app, { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/api/boom`);
       expect(res.status).toBe(500);
-      expect(await res.text()).toContain("api boom");
+      await expect(res.json()).resolves.toEqual({ error: "internal_error" });
     } finally {
       await server.close();
     }

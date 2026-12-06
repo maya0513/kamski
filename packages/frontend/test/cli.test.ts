@@ -30,7 +30,7 @@ vi.mock("../src/dev.ts", () => ({
 const here = import.meta.dirname;
 const miniPlain = join(here, "fixtures", "mini-plain"),
   mini = join(here, "fixtures", "mini"),
-  miniApi = join(here, "fixtures", "mini-api");
+  miniFull = join(here, "fixtures", "mini-full");
 
 async function copyFixture(src: string): Promise<string> {
   // Test/fixtures/<name> と同じ深さに置く：fixture の設定は相対パスで
@@ -98,15 +98,19 @@ describe("cli main", () => {
     expect(log).toHaveBeenCalledWith(expect.stringContaining("built"));
     log.mockRestore();
   }, 60_000);
-  it("reports api endpoints, notes and skipped api routes", async () => {
+  it("reports backend endpoints, notes and skipped routes for an integrated app", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    expect(await main(["build", await copyFixture(miniApi)])).toBe(0);
-    expect(log).toHaveBeenCalledWith("api /api/hello (application/json)");
-    expect(log).toHaveBeenCalledWith("api /api/raw (no content type)");
+    expect(await main(["build", await copyFixture(miniFull)])).toBe(0);
+    expect(log).toHaveBeenCalledWith("endpoint GET /api/health (health.ts)");
+    expect(log).toHaveBeenCalledWith("endpoint GET /api/me (me.ts)");
+    expect(log).toHaveBeenCalledWith("endpoint POST /api/echo (echo.ts)");
+    expect(log).toHaveBeenCalledWith("skipped (prerender = false): /users/[id]");
     expect(log).toHaveBeenCalledWith(
-      "api /api/submit: no GET export; nothing was built (exported methods: POST)",
+      "load for /old returned a redirect to /; redirects cannot be represented in static output, so the page was skipped",
     );
-    expect(log).toHaveBeenCalledWith("skipped (prerender = false): /api/off");
+    expect(log).toHaveBeenCalledWith(
+      "cloudflare output was skipped: apps using endpoints or load are not supported on Cloudflare Workers yet (Node only)",
+    );
     log.mockRestore();
   }, 60_000);
 });

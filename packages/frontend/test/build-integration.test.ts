@@ -1,0 +1,120 @@
+import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vite-plus/test";
+import { buildApp } from "../src/build.ts";
+import { collectBackendInputs, frameworkBackendPaths } from "../src/backend-inputs.ts";
+import { resolveConfig } from "../src/config.ts";
+
+const here = import.meta.dirname;
+const miniFull = join(here, "fixtures", "mini-full");
+const miniPlain = join(here, "fixtures", "mini-plain");
+
+async function copyFixture(src: string): Promise<string> {
+  const dir = await mkdtemp(join(here, ".tmp-"));
+  const app = join(dir, "app");
+  await cp(src, app, { recursive: true });
+  return app;
+}
+
+describe("frameworkBackendPaths", () => {
+  it("prefers the monorepo src layout", async () => {
+    const base = await mkdtemp(join(tmpdir(), "kamski-be-"));
+    const hereDir = join(base, "packages", "frontend", "src");
+    const backendSrc = join(base, "packages", "backend", "src");
+    await mkdir(backendSrc, { recursive: true });
+    await writeFile(join(backendSrc, "build.ts"), "");
+    const found = frameworkBackendPaths(hereDir);
+    expect(found?.build).toBe(join(base, "packages", "backend", "src", "build.ts"));
+    expect(found?.dispatch).toBe(join(base, "packages", "backend", "src", "dispatch.ts"));
+    expect(found?.index).toBe(join(base, "packages", "backend", "src", "index.ts"));
+  });
+
+  it("falls back to the dist layout in the installed @kamski-js/backend layout", async () => {
+    const base = await mkdtemp(join(tmpdir(), "kamski-be-"));
+    const hereDir = join(base, "node_modules", "@kamski-js", "frontend", "dist");
+    const backendDist = join(base, "node_modules", "@kamski-js", "backend", "dist");
+    await mkdir(backendDist, { recursive: true });
+    await writeFile(join(backendDist, "build.js"), "");
+    const found = frameworkBackendPaths(hereDir);
+    expect(found?.build).toBe(join(backendDist, "build.js"));
+    expect(found?.index).toBe(join(backendDist, "index.js"));
+  });
+
+  it("returns null when no backend package exists in either layout", async () => {
+    const base = await mkdtemp(join(tmpdir(), "kamski-be-"));
+    expect(frameworkBackendPaths(join(base, "a", "b", "c"))).toBeNull();
+  });
+});
+
+describe("collectBackendInputs", () => {
+  it("collects endpoint files and the server file", async () => {
+    const inputs = await collectBackendInputs(miniFull, resolveConfig({}));
+    expect(inputs.endpointsFiles).toEqual(["echo.ts", "health.ts", "me.ts"]);
+    expect(inputs.backend).not.toBeNull();
+    expect(inputs.serverFile).toBe(join(miniFull, "kamski.server.ts"));
+  });
+
+  it("returns an empty set for an app without endpoints or a server file", async () => {
+    const inputs = await collectBackendInputs(miniPlain, resolveConfig({}));
+    expect(inputs.endpointsFiles).toEqual([]);
+    expect(inputs.backend).toBeNull();
+    expect(inputs.serverFile).toBeNull();
+  });
+
+  it("fails explicitly when endpoints exist but the backend cannot be located", async () => {
+    const nowhere = join(tmpdir(), "kamski-no-backend-here", "a", "b");
+    await expect(collectBackendInputs(miniFull, resolveConfig({}), nowhere)).rejects.toThrow(
+      "endpoints require @kamski-js/backend, but the backend package could not be located",
+    );
+  });
+});
+
+describe("buildApp integrated app (endpoints + load + ctx)", () => {
+  it("builds static pages through load, lists endpoints, and skips Workers output with a note", async () => {
+    const app = await copyFixture(miniFull);
+    const result = await buildApp(app);
+    expect(result.endpoints).toEqual([
+      { file: "health.ts", method: "GET", path: "/api/health" },
+      { file: "me.ts", method: "GET", path: "/api/me" },
+      { file: "echo.ts", method: "POST", path: "/api/echo" },
+    ]);
+    expect(result.skipped.toSorted()).toEqual(["/hidden", "/old", "/users/[id]"]);
+    expect(result.notes).toContain(
+      "load for /old returned a redirect to /; redirects cannot be represented in static output, so the page was skipped",
+    );
+    expect(result.notes).toContain(
+      "load for /hidden returned notFound(); the page was skipped in static output",
+    );
+    expect(result.notes).toContain(
+      "cloudflare output was skipped: apps using endpoints or load are not supported on Cloudflare Workers yet (Node only)",
+    );
+    expect(existsSync(join(app, ".kamski", "cloudflare", "worker.ts"))).toBe(false);
+    const home = await readFile(join(app, "dist", "index.html"), "utf8");
+    expect(home).toContain("full home: hello from ctx");
+  }, 60_000);
+
+  it("rejects a page pattern that overlaps a GET endpoint path", async () => {
+    const app = await copyFixture(miniFull);
+    await writeFile(
+      join(app, "routes", "about.tsx"),
+      "export default function About() { return <p>about page</p>; }\n",
+    );
+    await writeFile(
+      join(app, "endpoints", "about.ts"),
+      [
+        'import { endpoint, v } from "@kamski-js/backend";',
+        "",
+        "export default endpoint(",
+        '  { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/about" },',
+        "  () => ({ ok: true }),",
+        ");",
+        "",
+      ].join("\n"),
+    );
+    await expect(buildApp(app)).rejects.toThrow(
+      "route conflict: page /about overlaps endpoint GET /about",
+    );
+  }, 60_000);
+});

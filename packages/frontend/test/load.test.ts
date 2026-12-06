@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  isNotFoundResult,
+  isPropsObject,
+  isRedirectResult,
+  notFound,
+  redirect,
+  resolveLoadOutcome,
+} from "../src/load.ts";
+
+describe("redirect and notFound results", () => {
+  it("builds a redirect result with a default 302 status", () => {
+    const result = redirect("/login");
+    expect(result.url).toBe("/login");
+    expect(result.status).toBe(302);
+    expect(isRedirectResult(result)).toBe(true);
+    expect(isNotFoundResult(result)).toBe(false);
+  });
+
+  it("accepts an explicit 3xx status", () => {
+    expect(redirect("/moved", 308).status).toBe(308);
+    expect(redirect("/moved", 300).status).toBe(300);
+    expect(redirect("/moved", 399).status).toBe(399);
+  });
+
+  it("rejects an empty url and non-3xx or non-integer statuses", () => {
+    expect(() => redirect("")).toThrow(new TypeError("redirect url must not be empty"));
+    expect(() => redirect("/x", 200)).toThrow("redirect status must be a 3xx integer: 200");
+    expect(() => redirect("/x", 404)).toThrow("redirect status must be a 3xx integer: 404");
+    expect(() => redirect("/x", 302.5)).toThrow("redirect status must be a 3xx integer: 302.5");
+  });
+
+  it("builds a notFound result", () => {
+    const result = notFound();
+    expect(isNotFoundResult(result)).toBe(true);
+    expect(isRedirectResult(result)).toBe(false);
+  });
+
+  it("does not mistake plain values for special results", () => {
+    expect(isRedirectResult(null)).toBe(false);
+    expect(isRedirectResult("redirect")).toBe(false);
+    expect(isRedirectResult({})).toBe(false);
+    expect(isNotFoundResult(undefined)).toBe(false);
+    expect(isNotFoundResult({ kamskiLoadResult: "other" })).toBe(false);
+  });
+});
+
+describe("isPropsObject", () => {
+  it("accepts plain objects and rejects null, arrays and scalars", () => {
+    expect(isPropsObject({})).toBe(true);
+    expect(isPropsObject({ a: 1 })).toBe(true);
+    expect(isPropsObject(null)).toBe(false);
+    expect(isPropsObject([])).toBe(false);
+    expect(isPropsObject("x")).toBe(false);
+    expect(isPropsObject(42)).toBe(false);
+    expect(isPropsObject(undefined)).toBe(false);
+  });
+});
+
+describe("resolveLoadOutcome", () => {
+  it("passes a plain props object through", () => {
+    expect(resolveLoadOutcome("/p", { a: 1 })).toEqual({ kind: "props", props: { a: 1 } });
+    expect(resolveLoadOutcome("/p", {})).toEqual({ kind: "props", props: {} });
+  });
+
+  it("classifies redirect and notFound results", () => {
+    expect(resolveLoadOutcome("/p", redirect("/login", 301))).toEqual({
+      kind: "redirect",
+      status: 301,
+      url: "/login",
+    });
+    expect(resolveLoadOutcome("/p", notFound())).toEqual({ kind: "notfound" });
+  });
+
+  it("rejects non-object results", () => {
+    for (const value of [null, undefined, 42, "text", [1, 2]]) {
+      expect(() => resolveLoadOutcome("/p", value)).toThrow(
+        new TypeError("load for /p must return a props object, redirect(), or notFound()"),
+      );
+    }
+  });
+
+  it("rejects the reserved keys params and request in props", () => {
+    expect(() => resolveLoadOutcome("/p", { params: {} })).toThrow(
+      'load for /p must not return the reserved keys "params" or "request" in props',
+    );
+    expect(() => resolveLoadOutcome("/p", { request: null })).toThrow(
+      'load for /p must not return the reserved keys "params" or "request" in props',
+    );
+  });
+});

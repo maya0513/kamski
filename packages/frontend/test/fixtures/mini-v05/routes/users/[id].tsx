@@ -1,7 +1,7 @@
 export const prerender = false;
 
-export function getStaticPaths() {
-  return [{ params: { id: "7" }, props: { name: "Ada" } }];
+export function load({ params }: { params: Record<string, string> }) {
+  return params.id === "7" ? { name: "Ada" } : {};
 }
 
 export default function User(props: {
