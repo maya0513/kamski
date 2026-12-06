@@ -331,6 +331,7 @@ async function buildClientAssets(args: ClientAssetsArgs): Promise<string> {
   // で preact の実体が分かれると、@preact/signals のフックが描画側の
   // 状態に繋がらず、ハイドレーションが壊れる。
   const assetsDir = join(args.outDir, "assets"),
+    frameworkDir = dirname(args.frameworkClient),
     clientBuild = (await viteBuild({
       root: args.root,
       configFile: false,
@@ -344,6 +345,21 @@ async function buildClientAssets(args: ClientAssetsArgs): Promise<string> {
         lib: { entry: { client: loaderEntry, ...islandInputs }, formats: ["es"] },
         rolldownOptions: {
           output: { entryFileNames: "[name].js", chunkFileNames: "shared-[hash].js" },
+          // フレームワーク自身のモジュールはトップレベルの副作用を
+          // 持たない（barrel が束ねる描画・Markdown 等も同じ）。その
+          // 前提をバンドラに伝えると、island が defineIsland
+          // だけを取り込んでも、サーバ専用の marked や
+          // 描画ライブラリがクライアント側へ混入しなくなる。
+          // 対象はフレームワークの置き場だけで、利用者の
+          // コードや依存パッケージ（@preact/signals のような副作用
+          // 前提のもの）は従来通りの扱いになる。
+          treeshake: {
+            moduleSideEffects: (id: string): boolean => {
+              const queryAt = id.indexOf("?"),
+                path = queryAt === -1 ? id : id.slice(0, queryAt);
+              return !path.startsWith(`${frameworkDir}/`);
+            },
+          },
         },
       },
     })) as ViteBuildOutput[];
