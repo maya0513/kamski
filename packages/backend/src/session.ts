@@ -82,20 +82,23 @@ const DEFAULT_COOKIE_NAME = "kamski_session";
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
+    binary += String.fromCodePoint(byte);
   }
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
-/** 長さと内容の両方を、早期終了せずに比べる（署名とトークンの照合用）。 */
+/**
+ * 長さと内容の両方を、早期終了せずに比べる（署名とトークンの
+ * 照合用）。長さが違う場合も短い側を 0 で埋めて最後まで走査し、
+ * 違いの数だけを数える。
+ */
 function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) {
-    return false;
-  }
-  let diff = 0;
-  for (let i = 0; i < a.length; i += 1) {
-    // 長さが等しいことは確認済みであり、添字の先には必ず文字がある。
-    diff |= (a.codePointAt(i) as number) ^ (b.codePointAt(i) as number);
+  let diff = a.length === b.length ? 0 : 1;
+  const length = Math.max(a.length, b.length);
+  for (let i = 0; i < length; i += 1) {
+    const x = i < a.length ? a.charCodeAt(i) : 0,
+      y = i < b.length ? b.charCodeAt(i) : 0;
+    diff += x === y ? 0 : 1;
   }
   return diff === 0;
 }
@@ -109,14 +112,12 @@ export function parseCookies(request: Request): Map<string, string> {
   }
   for (const part of header.split(";")) {
     const eq = part.indexOf("=");
-    if (eq === -1) {
-      continue;
+    if (eq !== -1) {
+      const name = part.slice(0, eq).trim();
+      if (name !== "") {
+        cookies.set(name, part.slice(eq + 1).trim());
+      }
     }
-    const name = part.slice(0, eq).trim();
-    if (name === "") {
-      continue;
-    }
-    cookies.set(name, part.slice(eq + 1).trim());
   }
   return cookies;
 }
@@ -124,7 +125,7 @@ export function parseCookies(request: Request): Map<string, string> {
 function serializeCookie(
   name: string,
   value: string,
-  options: { maxAge?: number; secure: boolean },
+  options: { maxAge: number | undefined; secure: boolean },
 ): string {
   const parts = [`${name}=${value}`, "Path=/", "HttpOnly", "SameSite=Lax"];
   if (options.maxAge !== undefined) {
@@ -143,20 +144,17 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
   const { store } = options,
     cookieName = options.cookieName ?? DEFAULT_COOKIE_NAME,
     secure = options.secure ?? false,
-    encoder = new TextEncoder();
-  let keyPromise: Promise<CryptoKey> | null = null;
-  const signingKey = (): Promise<CryptoKey> => {
-    keyPromise ??= crypto.subtle.importKey(
+    encoder = new TextEncoder(),
+    // 鍵の取り込みは生成時に一度だけ始める（署名のたびの仕事にしない）。
+    keyPromise = crypto.subtle.importKey(
       "raw",
       encoder.encode(options.secret),
       { hash: "SHA-256", name: "HMAC" },
       false,
       ["sign"],
     );
-    return keyPromise;
-  };
   const sign = async (payload: string): Promise<string> => {
-    const key = await signingKey(),
+    const key = await keyPromise,
       signature = await crypto.subtle.sign("HMAC", key, encoder.encode(payload));
     return bytesToBase64Url(new Uint8Array(signature));
   };
@@ -181,7 +179,8 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     const data = await store.get(id);
     return data === undefined ? null : { data, id };
   };
-  const issueCsrfToken = async (sessionId: string): Promise<string> => sign(`csrf:${sessionId}`);
+  const issueCsrfToken = async (sessionId: string): Promise<string> =>
+    await sign(`csrf:${sessionId}`);
   return {
     createSession: async (data: T): Promise<{ session: Session<T>; setCookie: string }> => {
       const id = crypto.randomUUID(),

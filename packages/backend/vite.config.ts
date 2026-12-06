@@ -96,6 +96,15 @@ export default defineConfig({
         },
       },
       {
+        files: ["src/session.ts"],
+        rules: {
+          // メモリ上の SessionStore スタブは context.ts のスタブと
+          // 同じ事情（非同期の契約に同期データで答えるのが仕事）。
+          "require-await": "off",
+          "typescript/require-await": "off",
+        },
+      },
+      {
         files: ["src/build.ts"],
         rules: {
           // ファイル名の形は分割と照合で保証した後に読む（本体 build.ts

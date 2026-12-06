@@ -73,9 +73,8 @@ describe("createSessionManager", () => {
     expect(setCookie).toContain("SameSite=Lax");
     expect(setCookie).not.toContain("Max-Age");
     expect(setCookie).not.toContain("Secure");
-    await expect(sessions.readSession(requestWithCookie(cookiePair(setCookie)))).resolves.toEqual(
-      session,
-    );
+    const request = requestWithCookie(cookiePair(setCookie));
+    await expect(sessions.readSession(request)).resolves.toEqual(session);
   });
 
   it("adds Max-Age and Secure when configured", async () => {
@@ -93,9 +92,8 @@ describe("createSessionManager", () => {
     });
     const { session, setCookie } = await sessions.createSession({ userId: "1" });
     expect(setCookie).toContain("my_session=");
-    await expect(sessions.readSession(requestWithCookie(cookiePair(setCookie)))).resolves.toEqual(
-      session,
-    );
+    const request = requestWithCookie(cookiePair(setCookie));
+    await expect(sessions.readSession(request)).resolves.toEqual(session);
   });
 
   it("returns null for missing, malformed, forged, and unknown sessions", async () => {
@@ -183,6 +181,16 @@ describe("session requirements", () => {
       null,
     );
     expect(wrongToken.ok).toBe(false);
+    // 長さの違うトークンも同じく落とす（短い側・長い側の両方）。
+    for (const bad of ["short", "x".repeat(100)]) {
+      const result = await req.resolve(
+        new Request("http://localhost/", {
+          headers: { cookie: pair, "x-csrf-token": bad },
+        }),
+        null,
+      );
+      expect(result.ok).toBe(false);
+    }
     const token = await sessions.issueCsrfToken(session.id),
       okResult = await req.resolve(
         new Request("http://localhost/", {
