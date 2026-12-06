@@ -131,6 +131,15 @@ export default defineConfig({
         },
       },
       {
+        files: ["src/api-client.ts"],
+        rules: {
+          // 型付きクライアントの境界：宣言から導いた型（ApiClient<Map>）
+          // と実行時の素の変換（ApiRequestInput）の接続はこのファイルの
+          // 中の1点だけであり、表明はそこに限る。
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
         files: ["src/build.ts"],
         rules: {
           // 生成されるエントリのソースには ${...} のリテラルコードが含まれる。

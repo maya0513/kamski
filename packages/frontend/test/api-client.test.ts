@@ -1,0 +1,188 @@
+import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
+import {
+  ApiError,
+  createApiClient,
+  ValidationError,
+  type ApiCallInput,
+  type ApiCallOutput,
+  type ApiFetch,
+  type ApiRequestInput,
+  type ApiRouteData,
+} from "../src/api-client.ts";
+
+const routes: ApiRouteData[] = [
+  { key: "GET /api/health", method: "GET", path: "/api/health" },
+  { key: "GET /api/users/[id]", method: "GET", path: "/api/users/[id]" },
+  { key: "POST /api/echo", method: "POST", path: "/api/echo" },
+];
+
+interface Captured {
+  url: string;
+  init: RequestInit;
+}
+
+function stubFetch(response: Response): { fetch: ApiFetch; calls: Captured[] } {
+  const calls: Captured[] = [];
+  return {
+    calls,
+    fetch: async (url, init) => {
+      calls.push({ init, url });
+      return response;
+    },
+  };
+}
+
+function jsonResponse(status: number, value: unknown): Response {
+  return new Response(JSON.stringify(value), {
+    headers: { "content-type": "application/json" },
+    status,
+  });
+}
+
+/** 実行時の検証が目的のテストでは、Map の型引数を素の形に寄せて呼ぶ。 */
+interface LooseClient {
+  request(key: string, input?: ApiRequestInput): Promise<unknown>;
+}
+
+function makeClient(options?: { fetch?: ApiFetch; baseUrl?: string; headers?: Record<string, string> }): LooseClient {
+  return createApiClient(routes, options) as unknown as LooseClient;
+}
+
+describe("createApiClient", () => {
+  it("calls a parameterless endpoint and returns the parsed JSON", async () => {
+    const { fetch, calls } = stubFetch(jsonResponse(200, { status: "ok" })),
+      client = makeClient({ fetch });
+    await expect(client.request("GET /api/health")).resolves.toEqual({ status: "ok" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe("/api/health");
+    expect(calls[0]?.init.method).toBe("GET");
+    expect(calls[0]?.init.body).toBeUndefined();
+  });
+
+  it("substitutes params, encodes them, and serializes the query", async () => {
+    const { fetch, calls } = stubFetch(jsonResponse(200, {})),
+      client = makeClient({ baseUrl: "http://api.example", fetch });
+    await client.request("GET /api/users/[id]", {
+      params: { id: "a/b" },
+      query: { n: 2, q: "x y", skip: undefined },
+    });
+    expect(calls[0]?.url).toBe("http://api.example/api/users/a%2Fb?n=2&q=x+y");
+  });
+
+  it("sends a JSON body with the declared headers", async () => {
+    const { fetch, calls } = stubFetch(jsonResponse(200, { echo: "hi" })),
+      client = makeClient({ fetch, headers: { authorization: "Bearer token" } });
+    await expect(client.request("POST /api/echo", { body: { text: "hi" } })).resolves.toEqual({
+      echo: "hi",
+    });
+    expect(calls[0]?.init.body).toBe(JSON.stringify({ text: "hi" }));
+    expect(calls[0]?.init.headers).toEqual({
+      authorization: "Bearer token",
+      "content-type": "application/json",
+    });
+  });
+
+  it("rejects an unknown key and a missing param before fetching", async () => {
+    const { fetch, calls } = stubFetch(jsonResponse(200, {})),
+      client = makeClient({ fetch });
+    await expect(client.request("GET /nope")).rejects.toThrow("unknown endpoint key");
+    await expect(client.request("GET /api/users/[id]", { params: {} })).rejects.toThrow(
+      'missing param "id"',
+    );
+    expect(calls).toHaveLength(0);
+  });
+
+  it("throws a ValidationError carrying the issues for a validation failure", async () => {
+    const failure = {
+        error: "validation_failed",
+        issues: [{ code: "too_short", message: "text は1文字以上", path: ["body", "text"] }],
+      },
+      { fetch } = stubFetch(jsonResponse(400, failure)),
+      client = makeClient({ fetch });
+    const error: unknown = await client.request("POST /api/echo", { body: { text: "" } }).then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(ValidationError);
+    expect(error).toBeInstanceOf(ApiError);
+    const validation = error as ValidationError;
+    expect(validation.status).toBe(400);
+    expect(validation.name).toBe("ValidationError");
+    expect(validation.message).toBe("api request failed with status 400");
+    expect(validation.issues).toEqual(failure.issues);
+    expect(validation.body).toEqual(failure);
+  });
+
+  it("throws a plain ApiError for other failure responses", async () => {
+    const { fetch } = stubFetch(jsonResponse(400, { error: "bad_request" })),
+      client = makeClient({ fetch });
+    const error: unknown = await client.request("GET /api/health").then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).not.toBeInstanceOf(ValidationError);
+    expect((error as ApiError).body).toEqual({ error: "bad_request" });
+
+    const textStub = stubFetch(new Response("boom", { status: 500 })),
+      textClient = makeClient({ fetch: textStub.fetch });
+    const textError: unknown = await textClient.request("GET /api/health").then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+    expect(textError).toBeInstanceOf(ApiError);
+    expect((textError as ApiError).status).toBe(500);
+    expect((textError as ApiError).name).toBe("ApiError");
+    expect((textError as ApiError).body).toBe("boom");
+  });
+
+  it("returns undefined for an empty success body and text for a non-JSON body", async () => {
+    const empty = stubFetch(new Response(null, { status: 204 })),
+      client = makeClient({ fetch: empty.fetch });
+    await expect(client.request("GET /api/health")).resolves.toBeUndefined();
+    const text = stubFetch(new Response("plain", { status: 200 })),
+      textClient = makeClient({ fetch: text.fetch });
+    await expect(textClient.request("GET /api/health")).resolves.toBe("plain");
+  });
+
+  it("uses globalThis.fetch when no fetch is injected", async () => {
+    const spy = vi.fn(async () => jsonResponse(200, { ok: true }));
+    vi.stubGlobal("fetch", spy);
+    try {
+      const client = makeClient();
+      await expect(client.request("GET /api/health")).resolves.toEqual({ ok: true });
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("api client types", () => {
+  interface FakeSchema<T, I = T> {
+    readonly _output?: T;
+    readonly _input?: I;
+  }
+  interface FakeEndpoint<S, O> {
+    readonly __types?: { input: S; output: O };
+  }
+
+  it("derives call input and output from the declaration shape", () => {
+    type Echo = FakeEndpoint<{ body: FakeSchema<{ text: string }> }, { echo: string }>;
+    expectTypeOf<ApiCallInput<Echo>>().toExtend<{ body: { text: string } }>();
+    expectTypeOf<{ body: { text: string } }>().toExtend<ApiCallInput<Echo>>();
+    expectTypeOf<ApiCallOutput<Echo>>().toEqualTypeOf<{ echo: string }>();
+  });
+
+  it("uses the input side of a coercing schema and drops undeclared positions", () => {
+    type Count = FakeEndpoint<{ query: FakeSchema<number, string> }, { ok: boolean }>;
+    expectTypeOf<ApiCallInput<Count>>().toEqualTypeOf<{ query: string }>();
+    type Health = FakeEndpoint<
+      { params?: FakeSchema<unknown>; query?: FakeSchema<unknown>; body?: FakeSchema<unknown> },
+      { ok: boolean }
+    >;
+    expectTypeOf<keyof ApiCallInput<Health>>().toEqualTypeOf<never>();
+    expectTypeOf<ApiCallOutput<Health>>().toEqualTypeOf<{ ok: boolean }>();
+    expectTypeOf<ApiCallOutput<{ unrelated: true }>>().toEqualTypeOf<unknown>();
+  });
+});

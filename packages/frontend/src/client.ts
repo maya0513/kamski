@@ -14,6 +14,8 @@ import { h, hydrate, render, type ComponentType } from "preact";
 import { parseTrigger, triggerToString, type HydrateTrigger } from "./island.ts";
 import { deserialize } from "./serializer.ts";
 
+export * from "./api-client.ts";
+
 export interface IslandPayloadEntry {
   id: number;
   name: string;
