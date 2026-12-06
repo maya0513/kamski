@@ -1,6 +1,6 @@
 # kamski バックエンド設計メモ
 
-kamski のバックエンド側コンポーネント（`packages/backend`、パッケージ名 `@kamski-js/backend`、private で npm 未公開）の設計メモ。フロントエンド側の設計メモ（docs/design.md）と並ぶ文書として置く。フロントエンド側（`packages/frontend`、`@kamski-js/frontend`）とは部品として分かれており、そちらの内部は import しない。接続はまだ行っていない。
+kamski のバックエンド側コンポーネント（`packages/backend`、パッケージ名 `@kamski-js/backend`、private で npm 未公開）の設計メモ。フロントエンド側の設計メモ（docs/design.md）と並ぶ文書として置く。フロントエンド側（`packages/frontend`、`@kamski-js/frontend`）とは部品として分かれており、そちらの内部は import しない。統合はフロントエンド側から行う：フロントのビルドが宣言を集めてディスパッチ表を組み立て、生成エントリが `kamski.server.ts` の `createCtx` を一度だけ呼んで、同じ ctx を dispatcher と全ページの `load` に渡す。実行時はフロントの統合ハンドラが、ディスパッチ表に一致する要求をエンドポイントへ渡し、一致しなければページ側へ進める。詳細は docs/design.md の「エンドポイント（バックエンド宣言との統合）」。
 
 核は fetch 形 `(Request) => Promise<Response>` で、核に Node API を入れない。運搬（Node の http で実際に listen する部分）は端に寄せてある。
 
@@ -37,15 +37,18 @@ export default endpoint(
 
 ビルド時に置き場のディレクトリを走査して宣言を集め、静的なディスパッチ表（データ）を生成する。実行時はその表を引く薄い dispatcher が、アクセス確認 → requirement 解決 → 入力検証 → ハンドラ → 応答検証の順に処理する。表がデータであることは、将来インフラ側のルーティング設定へ変換する余地を残すためでもある（変換自体はまだ行っていない）。
 
+統合のために dispatcher には2つの顔がある。`dispatchRequest(routes, ctx, request)` は、宣言パスに1つも一致しなければ `null` を返して呼び出し側（フロントの統合ハンドラ）へ処理を委ねる。ただし宣言パスに一致してメソッドだけが違う場合は、委ねずに API の 404（JSON `{ "error": "not_found" }`、405 ではない）を返す。単独で使う `createDispatcher` は `null` の場合に同じ JSON 404 を返すラッパである。発見した宣言から表の行を作る `createRouteEntries` も build 側の部品として公開しており、フロントの生成エントリがこれを使う。
+
 ## 構成
 
 - `src/validator.ts` / `src/validator-composite.ts`：自前の検証ライブラリ `v`（このバックエンド専用で、フロントエンド側とは共有しない）。部品は string / number / boolean / literal / null / optional / array / object / union と、クエリ専用の読み替え `v.coerce.number()`。宣言から検証後の型を導く（`v.Infer<typeof schema>`）ので、型は1回だけ書く。検証は例外を投げず、失敗は `{ path, code, message }` の列で返す。object の検証は宣言したキーだけを持つ新しい値を返す（宣言にないキーは落ちる。応答で秘密フィールドが漏れない性質はこれに支えられている）。
+- バリデータは自前実装のまま、生成するスキーマは **Standard Schema 規格に準拠**させる（決定）。各スキーマは `~standard` プロパティを持ち、`{ version: 1, vendor: "kamski", validate }` を備える。`validate(value)` は成功時に `{ value }`、失敗時に `{ issues }` を返し（同期）、issues は Standard Schema の形 `{ message, path? }`（path はキー列）へ対応づける。内部の Issue 形（`{ path, code, message }`、出所 prefix 付き）は dispatcher の 400 応答用に維持し、`~standard.validate` は prefix なしの素の検証として振る舞う。型レベルでは `~standard.types`（input / output）も付け、`v.Infer` と矛盾しない（入力と出力が違うのは `v.coerce.number()` だけで、input は string、output は number）。準拠に必要な追加以外、スキーマの種類や機能は増やさない。
 - `src/endpoint.ts`：宣言 API（`endpoint` / `requirement` / `json`）。宣言の形は実行時にも検査し、auth の指定漏れや output の欠落は定義の瞬間に落とす。
-- `src/dispatch.ts`：静的な表と ctx から fetch 形ハンドラを作る dispatcher。表と宣言のアクセスが食い違う行は fail-closed で 403 にする。
+- `src/dispatch.ts`：静的な表と ctx から fetch 形ハンドラを作る dispatcher。表と宣言のアクセスが食い違う行は fail-closed で 403 にする。統合用に `dispatchRequest`（一致しなければ `null`）も export する。
 - `src/build.ts`：ビルド時の表生成（発見・重複検査・アクセス宣言の検査・表モジュールの生成）。
 - `src/path.ts`：宣言パス（`/users/[id]`）のセグメントへの解析。
 - `src/context.ts`：ctx の型とメモリ上のスタブ実装（v0 の仮実装）。
-- `src/node.ts`：Node で listen するための最小のアダプタ。フロントエンド側の server は流用せず、部品の独立を保つために自前で持つ。
+- `src/node.ts`：Node で listen するための最小のアダプタ。フロントエンド側の server は流用せず、部品の独立を保つために自前で持つ。統合アプリの配信はフロント側の Node アダプタ1つが担い（サーバは2つ立てない）、こちらは backend 単独の例・利用のためのものとして残る。
 - `examples/basic/`：動作する例（health / echo / ユーザー作成・取得）。`main.ts` が表生成→起動までを行う。`demo-auth.ts` の requirement は枠のデモであり、本物の認証ではない（ヘッダの有無で通すだけ）。
 
 エラーの形（v0 の契約）：検証失敗は 400 `{ "error": "validation_failed", "issues": [...] }`（issues の path には出所 `params` / `query` / `body` が頭に付く）。該当なしは 404、例外は 500 `{ "error": "internal_error" }`、応答検証の失敗は 500 `{ "error": "response_validation_failed" }`。型付きのエラー定義は入れない。

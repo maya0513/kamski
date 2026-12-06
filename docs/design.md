@@ -18,7 +18,7 @@ kamski は小さな Web フレームワークである。JSX（Preact）コン�
 - パターンの綴りは `[name]`（1セグメント）と `[...name]`（残り全部）で、Astro/Fresh 共通の形。`index` ファイルはディレクトリそのものを指す。
 - 末尾スラッシュは区別しない。静的ホスティングが `index.html` を解決する実態に合わせた仕様で、テストで固定している。
 - 特殊ファイル：`_app`（文書シェル）、`_404`（404 ページ）、`_layout`、`_middleware`。`_middleware` は routes/ 直下のものだけがランタイムで適用される（入れ子は未対応）。静的ビルドは `_middleware` を分類するが適用しない。
-- 先頭が `api/` のパスは api ルートとして分類し、静的エンドポイントとして実行する。パスの一部に `api` を含むだけのファイルは通常のページである。
+- 先頭が `api/` のパスは、旧来の api ルートの置き場だった。API はバックエンドのエンドポイント宣言（`endpoints/`、後述）に一本化したため、`routes/api/` のファイルが残っていたら、移行先を案内するエラーでビルドを止める（黙ってページ扱いはしない）。パスの一部に `api` を含むだけのファイルは通常のページである。
 - `.md` ファイルもページになる（Markdown ページ）。同名のコンポーネントページと衝突したらビルドエラーにする。`api/` 配下と `_` で始まる `.md` はページとして扱わない。
 - `_404` は `dist/404.html` として出力され、`_app` が適用される。
 
@@ -26,12 +26,13 @@ kamski は小さな Web フレームワークである。JSX（Preact）コン�
 
 ルートモジュールはデフォルト export（ページコンポーネント）を1つ持ち、任意で名前付き export を持つ。契約は `RouteModule` / `StaticPath` 型として `manifest.ts` に固定されている。
 
-- `getStaticPaths()` — 動的パターンでは必須。`{ params, props? }` の配列を返す（Astro 本家の契約）。rest パラメータは文字列の配列で渡す。
+- `getStaticPaths()` — 動的パターンでは必須。担当はパスの列挙だけで、`{ params }` の配列を返す。rest パラメータは文字列の配列で渡す。かつては Astro 本家と同じく props も返せたが、データの供給は `load` に一本化したため、props を含むエントリは移行を案内するエラーにする（契約変更）。
 - `title` — ページのタイトル。なければ設定の `title` にフォールバックする。文書（head を含む）の組み立て自体はフレームワークの仕事で、ページ側の関心事は export で受ける。head への要求が増えた場合は、仕組みを足すのではなく export を足す形で拡張する（現行は `title` と `meta`）。
 - `meta` — head のメタ情報（`{ description?, image? }`）。出すタグは固定対応だけであり、指定した分だけ出す：description は meta description と og:description に、image は og:image に、og:title は title から出る。meta を export しないページには og タグを一切出さない。自動生成はしない。
-- `prerender = false` — SSG からのオプトアウト。静的ビルドではこのルートはスキップして報告し、ランタイム（`kamski start`）がリクエストごとに描く。ページは props として `{ ...props, params, request }` を受け取る（api と同じ形）。新しいデータ取得フックは足さない（データの出所は1つのまま）。ページは従来通り同期の純粋な関数であり、非同期コンポーネントは受け付けない（スロット回収の「直接1回呼ぶ」前提を保つため）。
+- `load` — データ取得の唯一の出所。サーバ側でのみ実行される非同期関数で、`{ params, request, ctx }` を受け取り、直列化可能な props（プレーンなオブジェクト）を返す。静的ページではビルド時に具体パスごとに実行され、`prerender = false` のページではリクエストごとに実行される。ページコンポーネント自体は従来通り同期の純粋な関数のままである（非同期なのは load だけ）。リダイレクトと 404 は、フレームワークが export する `redirect(url, status?)` / `notFound()` の専用の結果値で表す。静的ビルド時に表現できない結果（リダイレクト等）は、黙って通さずスキップして理由を報告する。props に予約キー（`params` / `request`）を含めることはできない。ctx はサーバ設定ファイル（後述）が用意する共有オブジェクトであり、エンドポイントに渡るものと同じである。
+- `prerender = false` — SSG からのオプトアウト。静的ビルドではこのルートはスキップして報告し、ランタイム（`kamski start`）と dev がリクエストごとに load → 描画を行う。列挙されていない params でも load は params を受けて動ける。ページは props として `{ ...props, params, request }` を受け取る。ページコンポーネントは同期の純粋な関数でなければならない（スロット回収の「直接1回呼ぶ」前提を保つため）。
 
-ページコンポーネントは `{ ...props, params }` を受け取る。`params` はフレームワークの予約キーで、getStaticPaths の props に同名キーがあればビルドエラーにする。データの出所は「コンポーネント内コード」か「getStaticPaths の props」のどちらかであり、それ以外の取得フックは持たない。出所が1つであることが、静的ビルドの見通しを保つ。
+ページコンポーネントは `{ ...props, params }` を受け取る。`params` はフレームワークの予約キーで、load の props に同名キーがあればエラーにする。データの出所は load の返した props に一本化されており、それ以外の取得フックは持たない。出所が1つであることが、静的ビルドとランタイムで同じ描画になることの根拠である。
 
 フックを名前付き export にする形は、単一の設定オブジェクトにまとめる形より、ツリーシェイキング可能で grep しやすく、登録コードも要らないために選んだ。
 
@@ -41,7 +42,7 @@ kamski は小さな Web フレームワークである。JSX（Preact）コン�
 
 ### レイアウト（_layout）
 
-`_layout` は、それが置かれたディレクトリ配下の全ページを包む。通常の Preact コンポーネントで、ページを `children` として受け（`_app` と同じ合成規約）、ページと同じく `params` を受け取る（型は `LayoutProps`）。入れ子はディレクトリ階層そのもので、外側から内側へ順に包む。layout 独自のデータ取得フックは持たない（データの出所は1つのまま）。`_404` にはルートの layout が適用される。layout の中で island を使うこともでき、収集と配信はページ内の island と同じ仕組みで動く。layout は children と params のほかに、ページが提供した名前付きスロット（`slots`）とページのデータ（`data`）を受け取る。
+`_layout` は、それが置かれたディレクトリ配下の全ページを包む。通常の Preact コンポーネントで、ページを `children` として受け（`_app` と同じ合成規約）、ページと同じく `params` を受け取る（型は `LayoutProps`）。入れ子はディレクトリ階層そのもので、外側から内側へ順に包む。layout 独自のデータ取得フックは持たない（データの出所は load の1つのまま）。`_404` にはルートの layout が適用される。layout の中で island を使うこともでき、収集と配信はページ内の island と同じ仕組みで動く。layout は children と params のほかに、ページが提供した名前付きスロット（`slots`）とページのデータ（`data`）を受け取る。
 
 ### 名前付きスロット
 
@@ -57,13 +58,16 @@ frontmatter は YAML 全体ではなく、検証できる小さな部分集合�
 
 動的パターン（`[slug].md` など）の Markdown ページは未対応で、ビルドエラーにする。JSX を埋め込む MDX は、コンパイラによる暗黙の変換を持たない方針のため採用しない。
 
-### API ルート（静的エンドポイント）
+### エンドポイント（バックエンド宣言との統合）
 
-api ルートはページではなく、静的エンドポイントとしてビルド時に実行される。契約は名前付き export で、実行されるのは `GET` だけである。`GET` は `{ params, request }` を受け取り、Web 標準の `Response` を返す（Astro の静的エンドポイントの形）。動的パターンではページと同じ `getStaticPaths` で展開する。出力パスはパターンそのまま（`/api/hello` → `dist/api/hello`）で、`.json` が欲しい場合はルート名に付ける。
+API は `routes/` ではなく、バックエンド（`@kamski-js/backend`）の宣言方式に一本化した。エンドポイントはアプリ直下の `endpoints/`（設定 `endpointsDir` で変更可能）に置き、各ファイルが `endpoint({ method, path, input?, output, auth }, handler)` の宣言を default export する。URL は宣言が持ち、自動 prefix は付けない。宣言の詳細（output と auth の必須、デフォルト拒否、検証の関所、静的なディスパッチ表）は docs/backend-design.md にある。
 
-静的ファイルに反映できるのは Response の body と Content-Type だけである。status と他の headers は表せないため、無視したことをビルド結果（`BuildResult.notes` と CLI 出力）で報告する。GET 以外のメソッドの export は将来のサーバ層のためのもので、静的ビルドでは実行せず、その旨を報告する。GET がない api ルートも、黙って落とさず報告する。`prerender = false` はページと同じくスキップして報告する。Request は具体パスから作り、静的実行で意味を持つのは URL だけである。
+統合の形：
 
-ランタイムでは扱いが変わる。全メソッド（GET／POST／PUT／PATCH／DELETE／HEAD／OPTIONS のうち export されたもの）が実行され、Response は status・headers・body のすべてがそのまま返される。api の `prerender = false` は「ランタイムが実行する」という指定として扱う。
+- ビルドはエンドポイントを発見し、生成エントリの中でディスパッチ表を組み立てる。ページのパターンと GET／HEAD エンドポイントの宣言パスが重なったら（パラメータ同士の重なりを含む）、実行時の優先順位でごまかさずビルドエラーにする。エンドポイント同士の重複は backend 側の検査が落とす。
+- 実行時は1つの統合ハンドラが、まずバックエンドのディスパッチ表に一致する要求をエンドポイントへ渡し、一致しなければ従来の静的優先ランタイム（静的成果物 → 動的ページ → 404）へ進む。ただし宣言パスに一致してメソッドだけが違う場合は、ページへ渡さず API の 404（JSON `{ error: "not_found" }`、405 ではない）を返す。`kamski start` はこの統合ハンドラを1つの Node アダプタで listen する（サーバは2つ立てない）。dev も同じ規則でエンドポイントと動的ページを配信する。
+- ctx はフロントとバックで共有する。アプリ直下のサーバ設定ファイル `kamski.server.ts`（設定 `serverFile` で変更可能）が `createCtx` を export し、生成エントリが起動後に一度だけ呼んで、エンドポイントの dispatcher と全ページの load に同じ ctx を渡す。サーバ設定ファイルが無いアプリでは ctx は空オブジェクト `{}` であり、エンドポイントも load も無い従来のフロントだけのアプリは従来通り動く。
+- 境界：load・エンドポイント・サーバ設定ファイルはサーバ側のコードであり、ブラウザ用バンドル（loader と island）には混入しない。load の props のうち island へ渡る分は、従来通り serializer の制約に従う。ブラウザからエンドポイントを呼ぶのは通常の `fetch` であり、型付き RPC のような自動のデータ転送は持たない（境界は HTTP）。
 
 ## island
 
@@ -96,16 +100,16 @@ island の props は `serializer.ts` のタグ付き JSON エンコーディン�
 - サーババンドル（生成エントリの SSR ビルド）では `@preact/signals` と `@preact/signals-core` を外部として扱い、バンドルへ取り込まない。取り込むと、ビルドプロセス側が読み込む実体と二重に preact の options を書き換え、island のないアプリの SSR が `Cycle detected` で落ちる（v0.8 のドッグフーディングで実測した）。preact と同じく、アプリ側が依存として持つことが前提である。
 - `public/` 配下のファイルはそのまま出力先へコピーする（Astro の規約）。出力モデルが背骨なので、静的アセットも Astro 側に寄せた。
 - 作業ファイルは `.kamski/` に生成され、出力先はデフォルトで `dist/`。
-- 型付きルート：ビルドと dev は `.kamski/types.d.ts` を生成し、`kamski/routes` モジュールとして `RoutePath`（ページパターンのリテラル型の和）、`ApiPath`、`RouteParamsMap`（パターンごとの params の型）と `RouteParams<P>` を宣言する。利用側は `RouteParams<"/blog/[slug]">` のようにパターンを指定して、そのルートの params の型を受け取る。生成エントリが Markdown のソースを読むための `*.md?raw` の宣言も同じファイルに置く。
+- 型付きルート：ビルドと dev は `.kamski/types.d.ts` を生成し、`kamski/routes` モジュールとして `RoutePath`（ページパターンのリテラル型の和）、`RouteParamsMap`（パターンごとの params の型）と `RouteParams<P>` を宣言する。利用側は `RouteParams<"/blog/[slug]">` のようにパターンを指定して、そのルートの params の型を受け取る。生成エントリが Markdown のソースを読むための `*.md?raw` の宣言も同じファイルに置く。
 - 生成エントリ（サーバ／loader／island ごと）に `@ts-nocheck` は付けない。生成コードも型検査の対象で、検査は利用者プロジェクト側で行う（プロジェクトの tsconfig の include に `.kamski` を加える。Astro や Next.js が生成物をプロジェクトの検査に乗せる形）。ページごとに異なる props の型を `RouteModule` の契約型へ寄せる変換は、生成コードの集約点でだけ `unknown` を経由し、それ以外に型の例外はない。生成エントリが実際に型検査を通ることは、fixture アプリに対するテストで保証する。
 
 ### dev サーバ
 
 `kamski dev [root]` は、SSG と同じ生成エントリ・同じ描画経路を使い、リクエストごとに描画する dev サーバ（デフォルトは 127.0.0.1:5173）。
 
-- 描画はオンデマンドである。動的ルートは URL の params で描くため、`getStaticPaths` に列挙されていない params でも表示できる（列挙された params にはその props が使われる）。`prerender = false` のルートはビルドと同じく描かず、404 として扱い、その旨をコンソールに報告する。ビルドと dev で描画結果が食い違う経路は持たない。
-- api はビルドと同一の契約である。GET だけをその場で実行し、無視される status や headers、GET の不在は、静的ビルドと同じ文言でコンソールに報告する。他のメソッドは実行しない（将来のサーバ層の担当）。
-- 変更の検出はポーリング（300ms）で行い、検出したら通常のビルド（生成エントリ→Vite ビルド→バンドルの読み直し）を再実行する。Vite の dev サーバや rollup の watch に任せなかったのは、VM やコンテナで inotify が枯渇・不発になる環境では変更を取りこぼすことを実測したためで、小規模な SSG アプリではポーリングと再ビルドのコストは無視できる。ビルドが成功したら、開いているページへ SSE で知らせて再読み込みさせる（HMR ではなくフルリロード）。ビルドに失敗している間は、最後に成功した状態では配信せず、ページと api へのリクエストにエラーを返す。
+- 描画はオンデマンドである。動的ルートは URL の params で描くため、`getStaticPaths` に列挙されていない params でも load が params を受けて表示できる。`prerender = false` のルートもランタイムと同じくリクエストごとに load → 描画する（統合後は SSG プレビュー専用の semantics は持たない）。load の redirect は Location で返し、notFound は 404 ページに倒す。
+- エンドポイントも dev で配信する。統合ハンドラと同じ規則（宣言に一致すればエンドポイント、しなければページ）で、エンドポイントのファイルと `kamski.server.ts` の変更も再ビルドの検出対象である。
+- 変更の検出はポーリング（300ms）で行い、検出したら通常のビルド（生成エントリ→Vite ビルド→バンドルの読み直し）を再実行する。Vite の dev サーバや rollup の watch に任せなかったのは、VM やコンテナで inotify が枯渇・不発になる環境では変更を取りこぼすことを実測したためで、小規模な SSG アプリではポーリングと再ビルドのコストは無視できる。ビルドが成功したら、開いているページへ SSE で知らせて再読み込みさせる（HMR ではなくフルリロード）。ビルドに失敗している間は、最後に成功した状態では配信せず、ページとエンドポイントへのリクエストにエラーを返す。
 - HMR（v0.6）：island のクライアントモジュールは、組み込みの Vite dev サーバ（middleware モード）が `@prefresh/vite`（prefresh）付きで配信する。ページには Vite の HMR クライアント（`/@vite/client`）を差し込み、island コンポーネントの編集は prefresh の通常の振る舞いの範囲で、フルリロードなしに状態を保ったまま反映される。独自の状態保存機構は作らない。Vite 側のファイル監視もポーリング（300ms）にし、inotify 枯渇環境でも変更を取りこぼさない。既存 island の中身だけの変更では、フレームワーク側は SSR 用バンドルを静かに作り直すだけで SSE の再読み込み通知は送らない。ルートや設定、ファイルの増減などの構造的な変更は従来通り再ビルド＋フルリロードであり、HMR が適用できない場合の安全網として残る。ページと layout は SSR で描かれるため、その編集は引き続きフルリロードで反映される。
 - v0.8 で、dev の loader も Vite のモジュールグラフから配信するようにした（`/@fs/` の生成エントリ）。ビルド済み loader（`/assets/client.js`）を配信すると、そのバンドル内の preact と Vite が island へ配信する preact が分かれ、`@preact/signals` のフックが繋がらず、dev でだけハイドレーションが壊れたためである。あわせて Vite の監視から `.kamski/`（生成物）を外した。再ビルドが生成エントリを書き直すたびに、受け手のないモジュール変更としてフルリロードが送られ、island の HMR が毎回負けていたためで、削除された island の資産は生成エントリの実在確認で配信を落とす。
 - HMR の状態保持は v0.8 で実ブラウザ（Playwright の Chromium、2026-11-28）で検証した。island のみの編集ではフルリロードされず、フックに保持した状態（`useState`）は保たれ、構造的な変更ではフルリロードに落ちた。ただし `useSignal` の値は prefresh の更新で初期値に戻る。`useSignal` は値を `useMemo` に保持する実装であり、素の Vite + prefresh でも同じ挙動になるため、フレームワーク側の欠陥ではない。
@@ -116,14 +120,14 @@ v0.5 で、SSG とは独立した層としてサーバランタイムを足し�
 
 - 核は環境に依存しない fetch ハンドラ（`src/runtime.ts`）である。`Request` を受けて `Response` を返し、Node の API（http／fs／path）は使わない。描画は SSG／dev と同じ生成エントリの `renderRuntimeRoute` を使い、二つ目の描画経路は作らない。リクエストをまたぐ状態はモジュールスコープに持たない（isolate が退役する環境でも壊れないため）。
 - アダプタが環境依存（listen、静的ファイルの解決、バインディング）を担う。実装済みは Node アダプタ（`src/server.ts`、`@kamski-js/frontend/server` の `startServer`）と Cloudflare Workers アダプタ（`src/cloudflare.ts`、`@kamski-js/frontend/cloudflare` の `createWorker`）であり、`kamski start [root]` は Node アダプタの薄い CLI ラッパである。デフォルトは 127.0.0.1:8080 で、dev の 5173 と同じくハードコードする（設定項目や CLI オプションは足さない）。起動時に SSG ビルドを行い、dist と生成エントリを用意してから配信する。
-- 配信はハイブリッド静的優先である。GET／HEAD ではまず dist の静的成果物（prerender 済みページと静的 api の出力）を探し、あれば再描画しない。ランタイムが描くのは `prerender = false` のページだけであり、api は全メソッドを実行する（静的ビルドの意味は変えない：ビルドは従来通りスキップと報告を行う）。
+- 配信は統合ハンドラの規則である。まずバックエンドのディスパッチ表に一致する要求をエンドポイントへ渡し（宣言パスに一致してメソッドだけが違う場合は JSON の 404）、次に GET／HEAD では dist の静的成果物を探し、あれば再描画しない。ランタイムが描くのは `prerender = false` のページだけであり、リクエストごとに load → 描画を行う。
 - ランタイムはリクエスト時に `kamski.config.ts` を読んだり routes/ を走査したりしない。ルートの合成は生成エントリ（ビルド時）に閉じている。Node アダプタの起動時のファイル作業は dev と同じくアダプタの責務である。
 - エラーは dev と同じく最小の 500（本文はエラーの中身）で、オーバーレイは持たない。
-- dev サーバは SSG のプレビューのままであり、ランタイムとは契約が違う：dev の api は GET のみで報告はビルドと同一、`prerender = false` は描かずに報告する。ランタイムの動作確認は `kamski start` で行う。
+- dev サーバも統合後は同じ規則で配信する（エンドポイントと `prerender = false`＋load のページを含む）。SSG プレビュー専用の semantics は廃止した。
 
 ### _middleware
 
-`routes/_middleware`（直下のみ）の default export が middleware になる。契約は Fresh 流で、`(request, next)` を受け取る。`next()` を呼ばずに `Response` を返せば短絡し、`next()` の戻りの `Response` の headers を書き換えて返してもよい。適用範囲はランタイムの動的な処理（`prerender = false` ページと api）だけであり、静的成果物は middleware を通らない。middleware からページへ値を渡す仕組みは持たない（データの出所は1つのまま）。静的ビルドは `_middleware` を分類するが適用しない。
+`routes/_middleware`（直下のみ）の default export が middleware になる。契約は Fresh 流で、`(request, next)` を受け取る。`next()` を呼ばずに `Response` を返せば短絡し、`next()` の戻りの `Response` の headers を書き換えて返してもよい。適用範囲はランタイムの動的なページ処理（`prerender = false` ページ）だけであり、静的成果物は middleware を通らない。バックエンドのエンドポイントにも適用しない（backend に middleware の概念はない）。middleware からページへ値を渡す仕組みは持たない（データの出所は load の1つのまま）。静的ビルドは `_middleware` を分類するが適用しない。
 
 ### アダプタの境界と Cloudflare Workers
 
@@ -132,18 +136,19 @@ v0.7 で Cloudflare Workers アダプタを足した。v0.5 で確定させた�
 - `kamski build` が `.kamski/cloudflare/` に Worker エントリ（`worker.ts`）と wrangler 形式の設定（`wrangler.jsonc`）を生成する。`kamski.config.ts` に項目は足さない。デプロイはフレームワークの仕事ではなく、生成物を wrangler 等で外部から行う（CLI に deploy は足さない。`kamski dev`／`kamski start` は Node 専用のまま）。
 - Worker エントリは、Vite がビルドしたサーババンドル（`.kamski/server/entry-server.js`）を取り込む。これは Node アダプタが読み込むのと同じ成果物であり、描画経路は1つのままである。生成エントリの TSX ソースを直接取り込む形にしなかったのは、wrangler／celld が使う esbuild が Vite の `?raw` 取り込み（Markdown ページ）を処理できないためで、実測で確認した判断である。
 - 静的解決は Workers Assets バインディング（`env.ASSETS.fetch`）越しに行い、候補の意味は Node と同じ（`[相対パス, 相対パス.html, 相対パス/index.html]`、`/` は `index.html`）。生成する wrangler 設定は `run_worker_first: true` と `html_handling: "none"` を指定する：静的ファイルもまず Worker を通し、候補探索と「静的成果物に middleware を適用しない」意味論を Node と揃えるためである。
-- 契約は Node と同一である。動的ページは `{ ...props, params, request }` を受け取る同期の純粋な関数のままで、`env`（バインディング）はページ・api・middleware には渡さない。アダプタ自身が `env` を使うのは ASSETS の解決だけである。アダプタの実行経路に Node API はない（celld の Node 互換が部分的であるため、これは互換条件である）。
-- 実環境の検証は celld で行った（実行エンジンは workerd。2026-11-28、celld 0.6.3／RustFS 1.0.7／esbuild 0.28.2）。examples/basic の生成物をデプロイし、静的ホーム、`/live` のリクエストごと描画と middleware ヘッダ、POST `/api/echo` の 201 とカスタムヘッダ、`/teapot` の 418 短絡、静的 api 出力、候補探索（`/about`）、Markdown ページ、404 のすべてが Node と同じ応答になることを HTTP で確認した。生成した設定そのまま（`.kamski/cloudflare/wrangler.jsonc`）で `wrangler deploy --dry-run` も通る。celld との差異は2点：`celld deploy` は `assets.directory` がプロジェクト内にあることを要求するため、検証では設定をアプリ直下に置く形にパッケージした（wrangler は `../../dist` のままで受け付ける）。もう1点は上記の `?raw` で、これは celld でも wrangler でも同じ制約だった。
+- 契約は Node と同一である。動的ページは `{ ...props, params, request }` を受け取る同期の純粋な関数のままで、`env`（バインディング）はページ・middleware には渡さない。
+- Workers 統合の範囲はフロントだけのアプリに限る。エンドポイントや load を使うアプリについては、バックエンド抜きの Worker 出力が黙って生成される状態を避けるため、ビルドは Worker 出力を作らず理由を報告する（Node 先行であり、Workers での統合は未対応）。アダプタ自身が `env` を使うのは ASSETS の解決だけである。アダプタの実行経路に Node API はない（celld の Node 互換が部分的であるため、これは互換条件である）。
+- 実環境の検証は celld で行った（実行エンジンは workerd。2026-11-28、celld 0.6.3／RustFS 1.0.7／esbuild 0.28.2）。examples/basic（当時は routes/api を持つ形）の生成物をデプロイし、静的ホーム、`/live` のリクエストごと描画と middleware ヘッダ、POST `/api/echo` の 201 とカスタムヘッダ、`/teapot` の 418 短絡、静的 api 出力、候補探索（`/about`）、Markdown ページ、404 のすべてが Node と同じ応答になることを HTTP で確認した。生成した設定そのまま（`.kamski/cloudflare/wrangler.jsonc`）で `wrangler deploy --dry-run` も通る。celld との差異は2点：`celld deploy` は `assets.directory` がプロジェクト内にあることを要求するため、検証では設定をアプリ直下に置く形にパッケージした（wrangler は `../../dist` のままで受け付ける）。もう1点は上記の `?raw` で、これは celld でも wrangler でも同じ制約だった。
 
 ## 設定
 
 設定は専用の `kamski.config.ts` 1本を正本とする（Sol/Astro の単一設定ファイルの形）。`defineConfig` ヘルパーで書く。素のオブジェクト export（Sol 式）ではなくヘルパーにするのは、TypeScript では型と補完が要るためである。
 
-項目はすべて任意：`routesDir`（`routes`）、`islandsDir`（`islands`）、`outDir`（`dist`）、`publicDir`（`public`）、`title`（`"kamski app"`）、`lang`（`"en"`）。ディレクトリ設定は空でない相対パスでなければならない（絶対パスは拒否）。設定がマシン間で移植可能であるため。
+項目はすべて任意：`routesDir`（`routes`）、`islandsDir`（`islands`）、`outDir`（`dist`）、`publicDir`（`public`）、`endpointsDir`（`endpoints`）、`serverFile`（`kamski.server.ts`）、`title`（`"kamski app"`）、`lang`（`"en"`）。ディレクトリ設定と serverFile は空でない相対パスでなければならない（絶対パスは拒否）。設定がマシン間で移植可能であるため。
 
 ## パッケージの形
 
-パッケージは長く `kamski` 1つだったが、v0.9 で2つになった。フロントエンド側は `@kamski-js/frontend`（`packages/frontend`）で、サブパス export を持つ：`.`（serializer、island、render、config、manifest）、`./client`（ブラウザ loader）、`./vite`（Vite プラグイン）、`./build`（CLI が包む SSG ビルダ）、`./dev`（dev サーバ）、`./server`（Node ランタイムアダプタ）、`./cloudflare`（Cloudflare Workers アダプタ。核である `./runtime` は内部モジュールで、利用者向けの export にはしない）。バックエンド側は `@kamski-js/backend`（`packages/backend`、private）で、設計は docs/backend-design.md に分けた。2つは部品として分かれており、バックエンドはフロントエンドの内部を import しない。
+パッケージは長く `kamski` 1つだったが、v0.9 で2つになった。フロントエンド側は `@kamski-js/frontend`（`packages/frontend`）で、サブパス export を持つ：`.`（serializer、island、render、config、manifest）、`./client`（ブラウザ loader）、`./vite`（Vite プラグイン）、`./build`（CLI が包む SSG ビルダ）、`./dev`（dev サーバ）、`./server`（Node ランタイムアダプタ）、`./cloudflare`（Cloudflare Workers アダプタ。核である `./runtime` は内部モジュールで、利用者向けの export にはしない）。バックエンド側は `@kamski-js/backend`（`packages/backend`、private）で、設計は docs/backend-design.md に分けた。2つは部品として分かれており、バックエンドはフロントエンドの内部を import しない。統合後はフロントエンドがバックエンドに依存する（`@kamski-js/frontend` の dependencies に `workspace:*` で入り、ビルドが宣言の組み立てと dispatcher を束ねる）。依存の向きは一方向のままである。
 
 名前について：npm の `@kamski` スコープは他者のユーザー名で使えないため、パッケージはオーガニゼーション `kamski-js` のスコープに置く。v0.8.0 で公開した素の `kamski` は、一般名の名前空間を占有しないため手放すことにした（フレームワークの呼び名と CLI の bin 名は kamski のまま）。
 
@@ -173,7 +178,7 @@ JSX ランタイムは `@kamski-js/frontend/vite` プラグインとビルド自
 
 lines/functions/branches/statements の100%が `vite.config.ts` のハードゲート。除外は理由をそこに明記した3件のみ：`src/index.ts`（再 export だけの barrel）、`src/ts-reset.d.ts`（型のみ）、`src/cli-entry.ts`（プロセスエントリのシム。単体テストではなく、ビルドされた bin 経由の example ビルドでエンドツーエンドに検証される）。
 
-テストは318件：モジュールごとの単体テスト、serializer の fast-check 性質テスト、クライアント loader の happy-dom テスト、fixture アプリをビルドする統合テスト、dev サーバとランタイムサーバを実際に立てるテスト。Cloudflare アダプタには ASSETS バインディングを模した単体テストと、同じ fixture アプリを Node アダプタと Workers アダプタの両方に通して応答を比べるパリティテストがある。fixture のビルドはテストごとにツリー内のコピーを作って実行する（共有 fixture のその場ビルドは並列実行で競合するため）。また、リポジトリ直下の `site/` で、この文書を正本として kamski 自身でドキュメントサイトをビルドし、ドッグフーディングとしている（サイトのページはこのファイルから生成され、コミットしない）。
+テストは335件：モジュールごとの単体テスト、serializer の fast-check 性質テスト、クライアント loader の happy-dom テスト、fixture アプリをビルドする統合テスト、dev サーバとランタイムサーバを実際に立てるテスト。Cloudflare アダプタには ASSETS バインディングを模した単体テストと、同じ fixture アプリを Node アダプタと Workers アダプタの両方に通して応答を比べるパリティテストがある。fixture のビルドはテストごとにツリー内のコピーを作って実行する（共有 fixture のその場ビルドは並列実行で競合するため）。また、リポジトリ直下の `site/` で、この文書を正本として kamski 自身でドキュメントサイトをビルドし、ドッグフーディングとしている（サイトのページはこのファイルから生成され、コミットしない）。
 
 ### 証明
 
@@ -187,11 +192,11 @@ lines/functions/branches/statements の100%が `vite.config.ts` のハードゲ�
 
 現在の制限に加えて、方針として作らないと決めたものもここに明記する。
 
-- ランタイムのアダプタは Node と Cloudflare Workers である。Workers では `env` のバインディングを利用者コード（ページ・api・middleware）へ公開しない（アダプタが ASSETS 解決に使うだけ）。これは未実装ではなく方針であり、公開はしない。バックエンドは別コンポーネント（`@kamski-js/backend`）として作ったが、フロントエンドとの接続はまだ行っていない。デプロイはフレームワークの範囲外で、生成した `.kamski/cloudflare/` を wrangler 等で行う。静的ビルドの出力は従来通り SSG が基本で、`prerender = false` のルートはスキップして報告される。
+- ランタイムのアダプタは Node と Cloudflare Workers である。Workers では `env` のバインディングを利用者コード（ページ・middleware）へ公開しない（アダプタが ASSETS 解決に使うだけ）。これは未実装ではなく方針であり、公開はしない。フロントとバックの統合は Node 先行であり、エンドポイントや load を使うアプリの Workers 出力は生成されない（理由は報告される）。デプロイはフレームワークの範囲外で、生成した `.kamski/cloudflare/` を wrangler 等で行う。静的ビルドの出力は従来通り SSG が基本で、`prerender = false` のルートはスキップして報告される。
 - HMR は island のクライアントモジュールだけが対象である。ページと layout の編集はフルリロードで反映され、HMR が適用できない場合はフルリロードに落ちる。また、`useSignal` の値は prefresh の更新で初期値に戻る（Vite + prefresh の通常の挙動）。
 - island の children は静的コンテンツのみであり、名前付き slots は必要になるまで作らない。
-- `_middleware` は routes/ 直下のものだけがランタイムで適用される。入れ子 middleware は作らない。静的ビルドでは api ルートで実行されるのは GET だけである（全メソッドの実行はランタイムだけ）。
-- ページコンポーネントは同期の純粋な関数でなければならず、非同期ページは作らない。
+- `_middleware` は routes/ 直下のものだけがランタイムで適用される。入れ子 middleware は作らない。バックエンドに middleware はない。
+- ページコンポーネントは同期の純粋な関数でなければならず、非同期ページは作らない（非同期なのは load だけ）。load のストリーミングや ISR は持たない。
 - Markdown ページは静的パターンのみで、動的パターンはビルドエラーになる。動的 Markdown は作らない。MDX はない。
 - 名前付きスロットの回収はページが返すツリーの最上位だけであり、layout がある場合はページコンポーネントを直接呼ぶため、ページは props のみで決まる純粋な関数である必要がある。
 - sitemap／RSS は、サイト URL の設定が前提になるため、実需が出るまで作らない。
