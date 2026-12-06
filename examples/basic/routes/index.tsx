@@ -1,9 +1,16 @@
 import { Slot } from "@kamski-js/frontend";
 import Counter from "../islands/Counter.tsx";
+import HealthCheck from "../islands/HealthCheck.tsx";
+import type { AppCtx } from "../kamski.server.ts";
 
 export const meta = { description: "kamski の基本例：island が1つあるホームページ" };
 
-export default function Home() {
+/** 静的ページでも load はビルド時に具体パスごとに実行され、ctx を受け取る。 */
+export function load({ ctx }: { ctx: AppCtx }) {
+  return { siteName: ctx.siteName };
+}
+
+export default function Home(props: { siteName: string }) {
   return (
     <>
       <Slot name="header">
@@ -11,7 +18,9 @@ export default function Home() {
       </Slot>
       <main>
       <h1>kamski basic example</h1>
-      <p>This page ships one island; everything else is static HTML.</p>
+      <p>site: {props.siteName}（load が ctx から渡した）</p>
+      <p>This page ships islands; everything else is static HTML.</p>
+      <HealthCheck />
       <Counter
         initial={5}
         since={new Date("2026-11-26T00:00:00.000Z")}
