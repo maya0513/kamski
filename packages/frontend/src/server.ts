@@ -43,8 +43,17 @@ async function readFileOrNull(path: string): Promise<Buffer | null> {
   }
 }
 
+interface StaticHit {
+  body: Uint8Array<ArrayBuffer>;
+  contentType: string;
+}
+
 function createStaticResolver(outDir: string): StaticResolver {
-  return async (pathname: string): Promise<Response | null> => {
+  // サーバ起動時にビルドされる dist は稼働中は変わらない。解決結果
+  // （当たらなかったことも含む）を pathname ごとに覚え、リクエスト
+  // ごとのファイル読み込み（候補最大3件の readFile）を避ける。
+  const cache = new Map<string, StaticHit | null>();
+  const probe = async (pathname: string): Promise<StaticHit | null> => {
     const rel = pathname === "/" ? "index.html" : pathname.slice(1),
       candidates = pathname === "/" ? [rel] : [rel, `${rel}.html`, join(rel, "index.html")],
       // Candidate は URL の pathname 由来であり、正規化で `..` は到達しない。
@@ -59,10 +68,22 @@ function createStaticResolver(outDir: string): StaticResolver {
       return null;
     }
     const candidate = candidates[hit] as string;
-    return new Response(new Uint8Array(bodies[hit] as Buffer), {
-      headers: {
-        "content-type": MIME_TYPES[extname(candidate)] ?? "application/octet-stream",
-      },
+    return {
+      body: new Uint8Array(bodies[hit] as Buffer),
+      contentType: MIME_TYPES[extname(candidate)] ?? "application/octet-stream",
+    };
+  };
+  return async (pathname: string): Promise<Response | null> => {
+    let hit = cache.get(pathname);
+    if (hit === undefined) {
+      hit = await probe(pathname);
+      cache.set(pathname, hit);
+    }
+    if (hit === null) {
+      return null;
+    }
+    return new Response(hit.body, {
+      headers: { "content-type": hit.contentType },
       status: 200,
     });
   };
@@ -108,7 +129,9 @@ async function writeResponse(
     res.end();
     return;
   }
-  res.end(Buffer.from(await response.arrayBuffer()));
+  // Buffer.from は ArrayBuffer を複製する。Uint8Array のビューで渡せば
+  // 複製なしに同じバイト列を書ける。
+  res.end(new Uint8Array(await response.arrayBuffer()));
 }
 
 export async function startServer(
