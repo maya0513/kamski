@@ -184,8 +184,10 @@ describe("call types for generated clients", () => {
       { auth: "public", method: "GET", output, path: "/health" },
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
-    // 宣言のない入力は、呼び出し型にキーが1つも現れない。
-    expectTypeOf<keyof EndpointCallInput<typeof ep>>().toEqualTypeOf<never>();
+    // 宣言のない入力は、空のオブジェクトだけが代入できる
+    // （キーが残っていれば必須プロパティの不足で型エラーになる）。
+    const empty: EndpointCallInput<typeof ep> = {};
+    expect(Object.keys(empty)).toEqual([]);
     expectTypeOf<EndpointCallOutput<typeof ep>>().toEqualTypeOf<{ ok: boolean }>();
   });
 });

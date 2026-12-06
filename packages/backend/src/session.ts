@@ -87,18 +87,20 @@ function bytesToBase64Url(bytes: Uint8Array): string {
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
+const textEncoder = new TextEncoder();
+
 /**
  * 長さと内容の両方を、早期終了せずに比べる（署名とトークンの
- * 照合用）。長さが違う場合も短い側を 0 で埋めて最後まで走査し、
- * 違いの数だけを数える。
+ * 照合用）。バイト列として比べ、長さが違う場合は足りない側が
+ * undefined として差に数えられる。
  */
 function timingSafeEqual(a: string, b: string): boolean {
-  let diff = a.length === b.length ? 0 : 1;
-  const length = Math.max(a.length, b.length);
+  const aBytes = textEncoder.encode(a),
+    bBytes = textEncoder.encode(b);
+  let diff = aBytes.length === bBytes.length ? 0 : 1;
+  const length = Math.max(aBytes.length, bBytes.length);
   for (let i = 0; i < length; i += 1) {
-    const x = i < a.length ? a.charCodeAt(i) : 0,
-      y = i < b.length ? b.charCodeAt(i) : 0;
-    diff += x === y ? 0 : 1;
+    diff += aBytes[i] === bBytes[i] ? 0 : 1;
   }
   return diff === 0;
 }
@@ -144,18 +146,17 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
   const { store } = options,
     cookieName = options.cookieName ?? DEFAULT_COOKIE_NAME,
     secure = options.secure ?? false,
-    encoder = new TextEncoder(),
     // 鍵の取り込みは生成時に一度だけ始める（署名のたびの仕事にしない）。
     keyPromise = crypto.subtle.importKey(
       "raw",
-      encoder.encode(options.secret),
+      textEncoder.encode(options.secret),
       { hash: "SHA-256", name: "HMAC" },
       false,
       ["sign"],
     );
   const sign = async (payload: string): Promise<string> => {
     const key = await keyPromise,
-      signature = await crypto.subtle.sign("HMAC", key, encoder.encode(payload));
+      signature = await crypto.subtle.sign("HMAC", key, textEncoder.encode(payload));
     return bytesToBase64Url(new Uint8Array(signature));
   };
   const verifiedSessionId = async (request: Request): Promise<string | null> => {
@@ -179,8 +180,10 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     const data = await store.get(id);
     return data === undefined ? null : { data, id };
   };
-  const issueCsrfToken = async (sessionId: string): Promise<string> =>
-    await sign(`csrf:${sessionId}`);
+  const issueCsrfToken = async (sessionId: string): Promise<string> => {
+    const token = await sign(`csrf:${sessionId}`);
+    return token;
+  };
   return {
     createSession: async (data: T): Promise<{ session: Session<T>; setCookie: string }> => {
       const id = crypto.randomUUID(),

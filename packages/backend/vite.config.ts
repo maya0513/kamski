@@ -138,6 +138,15 @@ export default defineConfig({
         },
       },
       {
+        files: ["test/endpoint.test.ts"],
+        rules: {
+          // 宣言のないエンドポイントの呼び出し入力が空の型に
+          // なること自体を検証するテストがあり、空の型への言及が
+          // このファイルでは意図したものである。
+          "typescript/no-generated-empty-object-type": "off",
+        },
+      },
+      {
         files: ["examples/basic/main.ts"],
         rules: {
           // 起動ログはこの例のユーザーインターフェースそのもの。

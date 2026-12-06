@@ -20,7 +20,7 @@ function manager(overrides?: { ttlSeconds?: number; secure?: boolean }): Session
 
 /** Set-Cookie の値から、リクエストに載せる Cookie ヘッダの断片を取り出す。 */
 function cookiePair(setCookie: string): string {
-  return setCookie.split(";")[0] as string;
+  return setCookie.slice(0, setCookie.indexOf(";"));
 }
 
 function requestWithCookie(pair: string | null): Request {
@@ -182,13 +182,17 @@ describe("session requirements", () => {
     );
     expect(wrongToken.ok).toBe(false);
     // 長さの違うトークンも同じく落とす（短い側・長い側の両方）。
-    for (const bad of ["short", "x".repeat(100)]) {
-      const result = await req.resolve(
-        new Request("http://localhost/", {
-          headers: { cookie: pair, "x-csrf-token": bad },
-        }),
-        null,
-      );
+    const badResults = await Promise.all(
+      ["short", "x".repeat(100)].map(async (bad) =>
+        req.resolve(
+          new Request("http://localhost/", {
+            headers: { cookie: pair, "x-csrf-token": bad },
+          }),
+          null,
+        ),
+      ),
+    );
+    for (const result of badResults) {
       expect(result.ok).toBe(false);
     }
     const token = await sessions.issueCsrfToken(session.id),
