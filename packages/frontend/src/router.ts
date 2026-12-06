@@ -72,9 +72,9 @@ function decode(part: string): string {
 }
 
 function matchSegments(segments: RouteSegment[], parts: string[]): Record<string, string> | null {
-  // params は最初のパラメータに出会うまで確保しない。router.match の
-  // 走査では不一致で終わるパターンが大半であり、パターンごとの
-  // オブジェクト確保が積み上がっていた。
+  // パラメータの受け皿は、最初のパラメータに出会うまで確保
+  // しない。ルータの走査では不一致で終わるパターンが大半で
+  // あり、パターンごとのオブジェクト確保が積み上がっていた。
   let params: Record<string, string> | null = null;
   let i = 0;
   for (const segment of segments) {

@@ -205,7 +205,7 @@ function decodeObject(
       // "__proto__" キーだけは代入ではなく defineProperty：代入すると
       // 新しいオブジェクトのプロトタイプを書き換えてしまい、自前
       // プロパティにならない。それ以外のキーは代入で同じ意味になり、
-      // defineProperty をキーごとに呼ぶより大幅に速い。
+      // キーごとに defineProperty を呼ぶより大幅に速い。
       Object.defineProperty(obj, key, {
         configurable: true,
         enumerable: true,

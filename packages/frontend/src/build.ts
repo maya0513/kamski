@@ -355,8 +355,7 @@ async function buildClientAssets(args: ClientAssetsArgs): Promise<string> {
           // 前提のもの）は従来通りの扱いになる。
           treeshake: {
             moduleSideEffects: (id: string): boolean => {
-              const queryAt = id.indexOf("?"),
-                path = queryAt === -1 ? id : id.slice(0, queryAt);
+              const path = id.replace(/\?.*$/u, "");
               return !path.startsWith(`${frameworkDir}/`);
             },
           },
