@@ -7,6 +7,14 @@
  * 検証済みの値、失敗なら間違いの場所（path）・種類（code）・
  * 説明（message）を持つ Issue の列を返す。
  *
+ * 実装は自前だが、スキーマは Standard Schema（v1）規格に準拠する：
+ * 各スキーマが `~standard`（version 1、vendor "kamski"、validate）
+ * を持ち、他の検証ライブラリと相互運用できる形にしてある。
+ * `~standard.validate` は出所 prefix を付けない素の検証であり、
+ * 内部の Issue（code と prefix 付き path を持つ形）は dispatcher の
+ * 400 応答用に別に維持する（ユーザーの決定：乗り換えはせず、
+ * 自前実装のまま規格にだけ合わせる）。
+ *
  * 設計の出所は docs の検証ライブラリ草案（v0）。部品は意図的に
  * 小さく絞ってあり、合成部品（optional / array / object / union）と
  * `v` 名前空間の組み立ては validator-composite.ts に置く（この
@@ -27,11 +35,41 @@ export interface Issue {
 export type Result<T> = { ok: true; value: T } | { ok: false; issues: Issue[] };
 
 /**
+ * Standard Schema（v1）の issue の形。内部の Issue から code を
+ * 落とし、path はキー列（文字列キーと配列の添字）として写す。
+ * ルート自体の失敗（path が空）では path を付けない。
+ */
+export interface StandardIssue {
+  readonly message: string;
+  readonly path?: readonly PathSegment[];
+}
+
+/** Standard Schema（v1）の validate の結果。成功は { value }、失敗は { issues }。 */
+export type StandardResult<T> =
+  | { readonly value: T }
+  | { readonly issues: readonly StandardIssue[] };
+
+/**
+ * Standard Schema（v1）の `~standard` プロパティの形。types は
+ * 型だけの情報であり、実行時のオブジェクトには現れない（規格通り
+ * 省略可能）。input と output が違うのは coerce.number だけであり、
+ * それ以外は input = output = T である。
+ */
+export interface StandardSchemaProps<Input, Output> {
+  readonly version: 1;
+  readonly vendor: "kamski";
+  readonly types?: { readonly input: Input; readonly output: Output };
+  validate(value: unknown): StandardResult<Output>;
+}
+
+/**
  * スキーマ：形の宣言。`_output` は型だけの幻のプロパティで、
  * 宣言から検証後の型を導く（Infer）ためにある。実行時には存在しない。
+ * `~standard` は Standard Schema 準拠の顔であり、実行時にも存在する。
  */
 export interface Schema<T> {
   readonly _output?: T;
+  readonly "~standard": StandardSchemaProps<T, T>;
   /** オブジェクトの中で「なくてもよいキー」かどうか。optional だけが true。 */
   readonly isOptional?: boolean;
   /** 値を検証する（path は空から始める公開入口）。 */
@@ -39,6 +77,15 @@ export interface Schema<T> {
   /** パスを引き継いで検証する内部入口。合成部品が子を呼ぶために使う。 */
   runAt(value: unknown, path: readonly PathSegment[]): Result<T>;
 }
+
+/**
+ * 入力と出力の型が違うスキーマ（coerce.number 用）。Schema<T> の
+ * 顔に加えて、`~standard.types` の input が入力側の型になる。
+ * Infer は Schema 側から従来通り output を取り出す。
+ */
+export type StandardSchema<T, I> = Schema<T> & {
+  readonly "~standard": StandardSchemaProps<I, T>;
+};
 
 /** 省略可能を表すスキーマ。optional で包んだ印で、object の中でキーの省略を許す。 */
 export interface OptionalSchema<T> extends Schema<T | undefined> {
@@ -50,9 +97,31 @@ export type Infer<S> = S extends Schema<infer T> ? T : never;
 
 type Check<T> = (value: unknown, path: readonly PathSegment[]) => Result<T>;
 
-/** 検査関数からスキーマを組み立てる。合成部品もこの土台を使う。 */
-export function makeSchema<T>(check: Check<T>): Schema<T> {
+/** 内部の Issue を Standard Schema の形に写す（code は落とす）。 */
+function toStandardIssue(issue: Issue): StandardIssue {
+  return issue.path.length === 0
+    ? { message: issue.message }
+    : { message: issue.message, path: [...issue.path] };
+}
+
+/**
+ * 検査関数からスキーマを組み立てる。合成部品もこの土台を使う。
+ * Standard Schema の validate はここで一度だけ用意し、素の検証
+ * （path は空から、prefix なし）として振る舞う。I は入力側の型で、
+ * 通常は T と同じであり、違うのは coerce.number（I = string）だけ
+ * である。types は型だけの情報なので、実行時の validate の中身は
+ * I によらず同じである。
+ */
+export function makeSchema<T, I = T>(check: Check<T>): StandardSchema<T, I> {
   return {
+    "~standard": {
+      validate: (value: unknown): StandardResult<T> => {
+        const result = check(value, []);
+        return result.ok ? { value: result.value } : { issues: result.issues.map(toStandardIssue) };
+      },
+      vendor: "kamski",
+      version: 1,
+    },
     run: (value: unknown): Result<T> => check(value, []),
     runAt: check,
   };
@@ -190,12 +259,14 @@ export function literal<V extends string | number | boolean>(expected: V): Schem
  * クエリ専用の読み替え。クエリの値は常に文字列であり、v.number は
  * "2" を数値として受け付けない（厳密にやる）。文字列から数値への
  * 読み替えはこの包みの中だけに閉じ込め、規則を散らばらせない。
+ * 入力（文字列）と出力（数値）の型が違うため、Standard Schema の
+ * types では input が string になる（このライブラリで唯一の例）。
  */
 export const coerce: {
-  number(options?: NumberOptions): Schema<number>;
+  number(options?: NumberOptions): StandardSchema<number, string>;
 } = {
-  number: (options: NumberOptions = {}): Schema<number> =>
-    makeSchema((value, path) => {
+  number: (options: NumberOptions = {}): StandardSchema<number, string> =>
+    makeSchema<number, string>((value, path) => {
       if (typeof value !== "string") {
         return failure(path, "not_a_string", `${fieldName(path)} は文字列でなければなりません`);
       }

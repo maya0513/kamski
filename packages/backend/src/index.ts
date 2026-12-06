@@ -20,5 +20,16 @@ export { createMemoryCtx } from "./context.ts";
 export type { BackendCtx, CreateUserInput, User, UsersStore } from "./context.ts";
 export { v } from "./validator-composite.ts";
 export { boolean, coerce, literal, nullSchema, number, string } from "./validator.ts";
-export type { Infer, Issue, OptionalSchema, PathSegment, Result, Schema } from "./validator.ts";
+export type {
+  Infer,
+  Issue,
+  OptionalSchema,
+  PathSegment,
+  Result,
+  Schema,
+  StandardIssue,
+  StandardResult,
+  StandardSchema,
+  StandardSchemaProps,
+} from "./validator.ts";
 export type { InferObject, Shape } from "./validator-composite.ts";
