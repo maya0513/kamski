@@ -2,9 +2,12 @@
  * ルート manifest：routes/ のファイル一覧をルート定義に変える。
  *
  * 習った相手：Fresh（routes/ の規約、_app / _layout / _middleware の
- * 特殊ファイル、api ルート）と Astro（動的ルートをビルド時に展開する
- * getStaticPaths）。
+ * 特殊ファイル）と Astro（動的ルートをビルド時に展開する
+ * getStaticPaths）。API は routes/ ではなくバックエンドのエンド
+ * ポイント宣言（endpoints/）に一本化したため、routes/api/ が残って
+ * いたら移行を案内するエラーで止める（黙ってページ扱いはしない）。
  */
+import type { LoadFunction } from "./load.ts";
 import { comparePatterns } from "./router.ts";
 import type { ComponentChildren, ComponentType } from "preact";
 
@@ -74,7 +77,7 @@ function patternFor(relPath: string, layout: boolean): string {
 export interface RouteDefinition {
   pattern: string;
   file: string;
-  kind: "page" | "api";
+  kind: "page";
   /** Markdown ページ（.md）かどうか。生成エントリでの合成方法が変わる。 */
   markdown?: boolean;
 }
@@ -96,18 +99,24 @@ export function buildRouteManifest(files: string[]): RouteManifest {
   const seenPatterns = new Map<string, string>();
   for (const file of files) {
     const classified = classifyRouteFile(file);
-    if (classified.kind === "page" || classified.kind === "api") {
+    if (classified.kind === "api") {
+      // 旧 routes/api は実行しない。移行先を案内して明示的に止める。
+      throw new Error(
+        `routes/api is no longer supported: ${file} — move API routes to the endpoints directory as endpoint() declarations from @kamski-js/backend`,
+      );
+    }
+    if (classified.kind === "page") {
       const { pattern } = classified;
-      const existing = seenPatterns.get(`${classified.kind}:${pattern}`);
+      const existing = seenPatterns.get(pattern);
       if (existing !== undefined) {
         throw new Error(`duplicate route pattern ${pattern}: ${existing} and ${file}`);
       }
-      seenPatterns.set(`${classified.kind}:${pattern}`, file);
-      const markdown = classified.kind === "page" && file.endsWith(".md");
+      seenPatterns.set(pattern, file);
+      const markdown = file.endsWith(".md");
       if (markdown && pattern.includes("[")) {
         throw new Error(`markdown routes cannot be dynamic: ${file} (${pattern})`);
       }
-      const route = { pattern, file, kind: classified.kind };
+      const route: RouteDefinition = { file, kind: "page", pattern };
       routes.push(markdown ? { ...route, markdown: true } : route);
     } else if (classified.kind === "layout") {
       layouts.push({ pattern: classified.pattern, file });
@@ -151,23 +160,20 @@ export interface LayoutProps {
   data?: Record<string, unknown> | undefined;
 }
 
-/** GetStaticPaths が返す1件分（Astro 本家の形）。 */
+/** GetStaticPaths が返す1件分。担当はパスの列挙だけであり、データ（props）は持たない。 */
 export interface StaticPath {
   params: Record<string, string | string[]>;
-  props?: Record<string, unknown>;
 }
 
 export interface ExpandedPath {
   path: string;
   params: Record<string, string>;
-  props: Record<string, unknown>;
 }
 
 /**
  * ルートモジュールの契約。default export がページコンポーネントで、
  * getStaticPaths / prerender / title は任意の名前付き export。
- * データの出所は getStaticPaths の props に一本化されている
- * （再選択 #5：handler は廃止）。
+ * データの出所は load の返した props に一本化されている。
  */
 /**
  * ページの head メタ情報（title と並ぶ任意の名前付き export）。
@@ -183,6 +189,8 @@ export interface PageMeta {
 export interface RouteModule {
   default: ComponentType<Record<string, unknown>>;
   getStaticPaths?(): StaticPath[] | Promise<StaticPath[]>;
+  /** サーバ側でのみ実行されるデータ取得。返した props がページの入力になる。 */
+  load?: LoadFunction;
   prerender?: boolean;
   title?: string;
   meta?: PageMeta;
@@ -192,17 +200,18 @@ export interface RouteModule {
 
 /**
  * 動的パターンを具体的なパスに展開する（Astro の getStaticPaths
- * 契約）。rest パラメータはセグメントの配列を取る。`params` は
- * フレームワークの予約キーなので、props に同名キーがあれば弾く
- * （再選択 #6）。
+ * 契約から、データの供給を除いたもの）。rest パラメータはセグメント
+ * の配列を取る。props を返す書き方は廃止したため、含まれていたら
+ * load への移行を案内して落とす。
  */
 export function expandStaticPaths(pattern: string, entries: StaticPath[]): ExpandedPath[] {
   return entries.map((entry) => {
-    const { params } = entry;
-    const props = entry.props ?? {};
-    if ("params" in props) {
-      throw new Error(`props must not contain the reserved key "params" (${pattern})`);
+    if ("props" in entry) {
+      throw new Error(
+        `getStaticPaths must not return props (${pattern}): move data loading to the page's load function`,
+      );
     }
+    const { params } = entry;
     const segments = pattern.split("/").filter((seg) => seg.length > 0);
     const out: string[] = [];
     const concreteParams: Record<string, string> = {};
@@ -233,167 +242,8 @@ export function expandStaticPaths(pattern: string, entries: StaticPath[]): Expan
         out.push(segment);
       }
     }
-    return { path: `/${out.join("/")}`, params: concreteParams, props };
+    return { params: concreteParams, path: `/${out.join("/")}` };
   });
 }
 
-export { layoutPatternsFor } from "./router.ts";
-
-/** API ルートの GET が受け取る文脈。 */
-export interface ApiContext {
-  params: Record<string, string>;
-  request: Request;
-}
-
-/**
- * API ルートモジュールの契約。静的ビルドで実行されるのは GET だけで、
- * Web 標準の Response を返す。他のメソッドの export は将来のサーバ
- * 層のためのもので、静的ビルドでは実行されず報告される。
- * getStaticPaths はページと同じ契約で、動的パターンを展開する。
- */
-export interface ApiModule {
-  GET?(context: ApiContext): Promise<Response> | Response;
-  getStaticPaths?(): StaticPath[] | Promise<StaticPath[]>;
-  prerender?: boolean;
-  /** 他の HTTP メソッドの export もありうる。静的ビルドでは実行されない。 */
-  [key: string]: unknown;
-}
-
-/** 静的実行された api エンドポイント1件分の出力。 */
-export interface ApiEndpoint {
-  path: string;
-  contentType: string | null;
-  body: Uint8Array;
-}
-
-/** API ルート1件分の静的実行結果。 */
-export interface ApiExecution {
-  pattern: string;
-  /** 丸ごとスキップされたかどうか（prerender = false）。 */
-  skipped: boolean;
-  endpoints: ApiEndpoint[];
-  /** 静的出力に反映できなかったもの、実行しなかったものの報告。 */
-  notes: string[];
-}
-
-const API_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
-
-function hasGetExport(mod: ApiModule): mod is ApiModule & Required<Pick<ApiModule, "GET">> {
-  return mod.GET !== undefined;
-}
-
-/**
- * API ルートを静的に実行する。GET をビルド時に呼び、Response の
- * body と Content-Type だけを出力に反映する。status と他の
- * headers は静的ファイルでは表せないため、無視したことを notes で
- * 報告する。Request は具体パスから作り、意味を持つのは URL だけ
- * である。
- */
-function apiPreamble(mod: ApiModule, pattern: string): { notes: string[] } | { skipped: true } {
-  if (mod.prerender === false) {
-    return { skipped: true };
-  }
-  const exportedMethods = API_METHODS.filter(
-    (name) => typeof Reflect.get(mod, name) === "function",
-  );
-  if (!hasGetExport(mod)) {
-    return {
-      notes: [
-        `api ${pattern}: no GET export; nothing was built (exported methods: ${exportedMethods.join(", ") || "none"})`,
-      ],
-    };
-  }
-  return {
-    notes: exportedMethods
-      .filter((name) => name !== "GET")
-      .map((name) => `api ${pattern}: ${name} is not executed in a static build`),
-  };
-}
-
-async function executeApiPath(
-  mod: ApiModule & Required<Pick<ApiModule, "GET">>,
-  pattern: string,
-  concrete: { params: Record<string, string>; path: string },
-): Promise<{ endpoint: ApiEndpoint; notes: string[] }> {
-  const { params, path } = concrete;
-  const notes: string[] = [],
-    response = await mod.GET({
-      params,
-      request: new Request(new URL(path, "http://localhost")),
-    });
-  if (!(response instanceof Response)) {
-    throw new TypeError(`api route ${pattern} (${path}): GET must return a Response`);
-  }
-  if (response.status !== 200) {
-    notes.push(
-      `api ${path}: status ${response.status} cannot be represented in static output and was ignored`,
-    );
-  }
-  for (const name of response.headers.keys()) {
-    if (name !== "content-type") {
-      notes.push(
-        `api ${path}: header ${name} cannot be represented in static output and was ignored`,
-      );
-    }
-  }
-  const endpoint: ApiEndpoint = {
-    body: new Uint8Array(await response.arrayBuffer()),
-    contentType: response.headers.get("content-type"),
-    path,
-  };
-  return { endpoint, notes };
-}
-
-export async function executeApiRoute(mod: ApiModule, pattern: string): Promise<ApiExecution> {
-  const preamble = apiPreamble(mod, pattern);
-  if ("skipped" in preamble) {
-    return { endpoints: [], notes: [], pattern, skipped: true };
-  }
-  if (!hasGetExport(mod)) {
-    return { endpoints: [], notes: preamble.notes, pattern, skipped: false };
-  }
-  let expanded: ExpandedPath[] = [{ params: {}, path: pattern, props: {} }];
-  if (pattern.includes("[")) {
-    if (mod.getStaticPaths === undefined) {
-      throw new Error(`dynamic route ${pattern} must export getStaticPaths`);
-    }
-    expanded = expandStaticPaths(pattern, await mod.getStaticPaths());
-  }
-  const perPath = await Promise.all(
-    expanded.map(async ({ params, path }) => {
-      const result = await executeApiPath(mod, pattern, { params, path });
-      return result;
-    }),
-  );
-  const notes = [...preamble.notes];
-  for (const { notes: pathNotes } of perPath) {
-    notes.push(...pathNotes);
-  }
-  return {
-    endpoints: perPath.map(({ endpoint }) => endpoint),
-    notes,
-    pattern,
-    skipped: false,
-  };
-}
-
-/**
- * 1つの具体パスについてだけ API ルートを実行する（dev サーバ用）。
- * 契約と報告は executeApiRoute と同一で、getStaticPaths による
- * 展開をせず、渡された params で GET を1回だけ呼ぶ。
- */
-export async function executeApiRouteAt(
-  mod: ApiModule,
-  pattern: string,
-  concrete: { params: Record<string, string>; path: string },
-): Promise<ApiExecution> {
-  const preamble = apiPreamble(mod, pattern);
-  if ("skipped" in preamble) {
-    return { endpoints: [], notes: [], pattern, skipped: true };
-  }
-  if (!hasGetExport(mod)) {
-    return { endpoints: [], notes: preamble.notes, pattern, skipped: false };
-  }
-  const { endpoint, notes } = await executeApiPath(mod, pattern, concrete);
-  return { endpoints: [endpoint], notes: [...preamble.notes, ...notes], pattern, skipped: false };
-}
+export { assertNoEndpointConflicts, layoutPatternsFor, patternsOverlap } from "./router.ts";

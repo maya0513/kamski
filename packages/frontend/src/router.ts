@@ -164,6 +164,58 @@ export interface Router<T> {
 }
 
 /**
+ * 2つのパターンが、同じ具体パスに一致しうるかどうか。静的セグメント
+ * 同士は値が一致する場合だけ重なり、パラメータは任意の1セグメントと
+ * 重なる。rest は残り全部（0個以上）と重なるため、rest に到達した
+ * 時点で重なりが確定する。ページとエンドポイントの競合検出に使う。
+ */
+export function patternsOverlap(a: string, b: string): boolean {
+  const sa = parsePattern(a),
+    sb = parsePattern(b);
+  let i = 0;
+  for (;;) {
+    const x = sa[i],
+      y = sb[i];
+    if (x === undefined && y === undefined) {
+      return true;
+    }
+    if (x?.kind === "rest" || y?.kind === "rest") {
+      return true;
+    }
+    if (x === undefined || y === undefined) {
+      return false;
+    }
+    if (x.kind === "static" && y.kind === "static" && x.value !== y.value) {
+      return false;
+    }
+    i += 1;
+  }
+}
+
+/**
+ * ページのパターンとエンドポイントの宣言パスの競合を落とす。ページが
+ * 応答するのは GET／HEAD だけであるため、競合になるのは GET／HEAD の
+ * エンドポイントだけである（他のメソッドはページと共存できる）。
+ * 実行時の優先順位でごまかさず、ビルド時に明示的に止める。
+ */
+export function assertNoEndpointConflicts(
+  pages: readonly string[],
+  endpoints: readonly { method: string; path: string }[],
+): void {
+  for (const endpoint of endpoints) {
+    if (endpoint.method === "GET" || endpoint.method === "HEAD") {
+      for (const pattern of pages) {
+        if (patternsOverlap(pattern, endpoint.path)) {
+          throw new Error(
+            `route conflict: page ${pattern} overlaps endpoint ${endpoint.method} ${endpoint.path}`,
+          );
+        }
+      }
+    }
+  }
+}
+
+/**
  * ページパターンに適用される _layout のパターンを、外側から内側の
  * 順で返す。layout のパターンは、それが置かれたディレクトリの
  * パターンであり、セグメント境界で前方一致するものが適用される。
