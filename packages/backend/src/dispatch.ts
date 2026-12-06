@@ -13,7 +13,7 @@
  * 食い違う・不明な場合は 403、例外は 500。検証を通らなかった
  * 入力はハンドラに一切渡らない（関所の契約）。
  */
-import { json, type Endpoint } from "./endpoint.ts";
+import { isMultipartBody, json, type Endpoint, type RuntimeInputSpec } from "./endpoint.ts";
 import type { Segment } from "./path.ts";
 import type { Issue, Result, Schema } from "./validator.ts";
 
@@ -205,8 +205,7 @@ function queryRecord(url: URL): Record<string, string> {
   return out;
 }
 
-async function readJsonBody(request: Request): Promise<Result<unknown>> {
-  const text = await request.text();
+function parseJsonText(text: string): Result<unknown> {
   if (text.trim() === "") {
     return { ok: true, value: undefined };
   }
@@ -227,15 +226,40 @@ async function readJsonBody(request: Request): Promise<Result<unknown>> {
   }
 }
 
+const bodyEncoder = new TextEncoder();
+
+/**
+ * 本文のサイズ上限の事前判定。Content-Length が宣言されていて
+ * 上限を超えるなら、本文を読まずに落とすための確認である。
+ * 宣言がない（chunked 等）場合は、読み終わった実量で判定する。
+ */
+function contentLengthExceeds(request: Request, limit: number): boolean {
+  const header = request.headers.get("content-length");
+  if (header === null) {
+    return false;
+  }
+  const length = Number(header);
+  return Number.isFinite(length) && length > limit;
+}
+
+function payloadTooLarge(): Response {
+  return json(413, { error: "payload_too_large" });
+}
+
 interface RawInput {
   params: Record<string, string>;
   query: Record<string, string>;
   request: Request;
 }
 
-async function runEndpoint(entry: RouteEntry, raw: RawInput, ctx: unknown): Promise<Response> {
+async function runEndpoint(
+  entry: RouteEntry,
+  raw: RawInput,
+  ctx: unknown,
+  maxBodyBytes: number,
+): Promise<Response> {
   try {
-    return await runEndpointChecked(entry, raw, ctx);
+    return await runEndpointChecked(entry, raw, ctx, maxBodyBytes);
   } catch {
     // 解決やハンドラの例外は、すべてここで 500 に倒す（requirement の解決を含む）。
     return json(500, { error: "internal_error" });
@@ -243,18 +267,79 @@ async function runEndpoint(entry: RouteEntry, raw: RawInput, ctx: unknown): Prom
 }
 
 async function readBodyValue(
-  schema: Schema<unknown> | undefined,
+  spec: RuntimeInputSpec["body"],
   request: Request,
   issues: Issue[],
+  maxBodyBytes: number,
 ): Promise<{ value?: unknown; response?: Response }> {
-  if (schema === undefined) {
+  if (spec === undefined) {
     return {};
   }
-  const parsed = await readJsonBody(request);
+  // サイズ上限は本文を読む場所（検証の段）で効かせる。関所の
+  // 順序（アクセス確認→requirement→検証）は変えない。
+  if (contentLengthExceeds(request, maxBodyBytes)) {
+    return { response: payloadTooLarge() };
+  }
+  if (isMultipartBody(spec)) {
+    return readMultipartValue(spec.schema, request, issues, maxBodyBytes);
+  }
+  const text = await request.text();
+  if (bodyEncoder.encode(text).length > maxBodyBytes) {
+    return { response: payloadTooLarge() };
+  }
+  const parsed = parseJsonText(text);
   if (!parsed.ok) {
     return { response: json(400, { error: "validation_failed", issues: parsed.issues }) };
   }
-  const result = schema.runAt(parsed.value, ["body"]);
+  const result = spec.runAt(parsed.value, ["body"]);
+  if (result.ok) {
+    return { value: result.value };
+  }
+  issues.push(...result.issues);
+  return {};
+}
+
+/**
+ * Multipart の本文を読む。フォームデータの項目（文字列か File）を
+ * レコードにし（同じ名前が複数あれば最初の一つ）、内側のスキーマ
+ * で検証する。実量（文字列のバイト数とファイルのサイズの合計）が
+ * 上限を超えたら 413 に倒す。
+ */
+async function readMultipartValue(
+  schema: Schema<unknown>,
+  request: Request,
+  issues: Issue[],
+  maxBodyBytes: number,
+): Promise<{ value?: unknown; response?: Response }> {
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return {
+      response: json(400, {
+        error: "validation_failed",
+        issues: [
+          {
+            path: ["body"],
+            code: "invalid_form_data",
+            message: "body は正しいフォームデータでなければなりません",
+          },
+        ],
+      }),
+    };
+  }
+  const record: Record<string, unknown> = {};
+  let totalBytes = 0;
+  for (const [name, value] of form.entries()) {
+    totalBytes += typeof value === "string" ? bodyEncoder.encode(value).length : value.size;
+    if (!Object.hasOwn(record, name)) {
+      record[name] = value;
+    }
+  }
+  if (totalBytes > maxBodyBytes) {
+    return { response: payloadTooLarge() };
+  }
+  const result = schema.runAt(record, ["body"]);
   if (result.ok) {
     return { value: result.value };
   }
@@ -266,6 +351,7 @@ async function runEndpointChecked(
   entry: RouteEntry,
   raw: RawInput,
   ctx: unknown,
+  maxBodyBytes: number,
 ): Promise<Response> {
   const { endpoint } = entry;
   // 表（データ）と宣言のアクセスが食い違う行は、どちらも信用せず拒否する。
@@ -302,7 +388,7 @@ async function runEndpointChecked(
       issues.push(...result.issues);
     }
   }
-  const bodyOutcome = await readBodyValue(spec.body, raw.request, issues);
+  const bodyOutcome = await readBodyValue(spec.body, raw.request, issues, maxBodyBytes);
   if (bodyOutcome.response !== undefined) {
     return bodyOutcome.response;
   }
@@ -338,12 +424,23 @@ async function runEndpointChecked(
  * 順序が優先順位であり、静的な区切りを先に置くのはビルド時の生成
  * （build.ts の並び替え）の仕事である。
  */
+/** Dispatcher の調整値。省略した項目は既定値になる。 */
+export interface DispatchOptions {
+  /** 本文のサイズ上限（バイト）。既定は DEFAULT_MAX_BODY_BYTES。 */
+  maxBodyBytes?: number;
+}
+
+/** 本文のサイズ上限の既定値（1 MB）。 */
+export const DEFAULT_MAX_BODY_BYTES = 1_000_000;
+
 export async function dispatchRequest(
   routes: readonly RouteEntry[],
   ctx: unknown,
   request: Request,
+  options?: DispatchOptions,
 ): Promise<Response | null> {
-  const url = new URL(request.url),
+  const maxBodyBytes = options?.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES,
+    url = new URL(request.url),
     path = splitPath(url.pathname);
   let pathMatched = false;
   for (const entry of candidatesFor(routes, path)) {
@@ -354,6 +451,7 @@ export async function dispatchRequest(
           entry,
           { params, query: queryRecord(url), request },
           ctx,
+          maxBodyBytes,
         );
         return response;
       }
@@ -370,9 +468,10 @@ export async function dispatchRequest(
 export function createDispatcher(
   routes: readonly RouteEntry[],
   ctx: unknown,
+  options?: DispatchOptions,
 ): (request: Request) => Promise<Response> {
   return async (request: Request): Promise<Response> => {
-    const response = await dispatchRequest(routes, ctx, request);
+    const response = await dispatchRequest(routes, ctx, request, options);
     return response ?? json(404, { error: "not_found" });
   };
 }

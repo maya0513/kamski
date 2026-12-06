@@ -259,6 +259,64 @@ export function literal<V extends string | number | boolean>(expected: V): Schem
 }
 
 /**
+ * ファイルの値（multipart の部品）。標準の File が持つ顔のうち、
+ * ハンドラが要る部分だけを切り取った構造であり、dispatcher が
+ * フォームデータから得た File がそのままこの形を満たす（ブラウザ
+ * 側の File も同じ形であるため、型付きクライアントの入力にもなる）。
+ */
+export interface FileValue {
+  readonly name: string;
+  readonly type: string;
+  readonly size: number;
+  arrayBuffer(): Promise<ArrayBuffer>;
+  text(): Promise<string>;
+}
+
+export interface FileOptions {
+  /** サイズの上限（バイト）。超過は検証の失敗として扱う。 */
+  maxSize?: number;
+  /** 許可する種別（MIME タイプ）の列。 */
+  types?: readonly string[];
+}
+
+function isFileValue(value: unknown): value is FileValue {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.name === "string" &&
+    typeof record.type === "string" &&
+    typeof record.size === "number" &&
+    typeof record.arrayBuffer === "function" &&
+    typeof record.text === "function"
+  );
+}
+
+export function file(options: FileOptions = {}): Schema<FileValue> {
+  return makeSchema((value, path) => {
+    if (!isFileValue(value)) {
+      return failure(path, "not_a_file", `${fieldName(path)} はファイルでなければなりません`);
+    }
+    if (options.maxSize !== undefined && value.size > options.maxSize) {
+      return failure(
+        path,
+        "file_too_large",
+        `${fieldName(path)} は ${options.maxSize} バイト以下でなければなりません`,
+      );
+    }
+    if (options.types !== undefined && !options.types.includes(value.type)) {
+      return failure(
+        path,
+        "invalid_file_type",
+        `${fieldName(path)} は許可された種別のファイルでなければなりません`,
+      );
+    }
+    return { ok: true, value };
+  });
+}
+
+/**
  * クエリ専用の読み替え。クエリの値は常に文字列であり、v.number は
  * "2" を数値として受け付けない（厳密にやる）。文字列から数値への
  * 読み替えはこの包みの中だけに閉じ込め、規則を散らばらせない。

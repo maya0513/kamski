@@ -29,14 +29,44 @@ export type Validated<T> = T & { readonly [validatedBrand]: true };
 
 export type Method = "DELETE" | "GET" | "HEAD" | "OPTIONS" | "PATCH" | "POST" | "PUT";
 
+/**
+ * Multipart として本文を受ける宣言の包み。内側のスキーマが、
+ * フォームデータから組み立てた値（文字列の項目と FileValue）を
+ * 検証する。JSON 本文と区別が付くよう、スキーマそのものではなく
+ * 専用の形で宣言する。
+ */
+export interface MultipartBody<S extends Schema<unknown>> {
+  readonly kamskiMultipart: true;
+  readonly schema: S;
+}
+
+/** 本文を multipart で受ける宣言を作る。 */
+export function multipart<S extends Schema<unknown>>(schema: S): MultipartBody<S> {
+  return { kamskiMultipart: true, schema };
+}
+
+/** 値が multipart の宣言かどうか（dispatcher が本文の読み方を選ぶ）。 */
+export function isMultipartBody(value: unknown): value is MultipartBody<Schema<unknown>> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { kamskiMultipart?: unknown }).kamskiMultipart === true
+  );
+}
+
 /** 入力の検証の宣言。ない場所は入力なしとして扱う。 */
 export interface InputSpec {
   params?: Schema<unknown>;
   query?: Schema<unknown>;
-  body?: Schema<unknown>;
+  body?: Schema<unknown> | MultipartBody<Schema<unknown>>;
 }
 
-type SchemaOutput<X> = NonNullable<X> extends Schema<infer T> ? T : unknown;
+type SchemaOutput<X> =
+  NonNullable<X> extends Schema<infer T>
+    ? T
+    : NonNullable<X> extends MultipartBody<Schema<infer T>>
+      ? T
+      : unknown;
 
 /**
  * スキーマの入力側の型。ほとんどのスキーマでは入力 = 出力だが、
@@ -132,7 +162,7 @@ export type RuntimeAccess =
 export interface RuntimeInputSpec {
   params?: Schema<unknown>;
   query?: Schema<unknown>;
-  body?: Schema<unknown>;
+  body?: Schema<unknown> | MultipartBody<Schema<unknown>>;
 }
 
 /** 実行時に組み立ててハンドラへ渡す入力（値は検証済み）。 */
