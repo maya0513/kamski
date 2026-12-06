@@ -283,13 +283,17 @@ function isFileValue(value: unknown): value is FileValue {
   if (typeof value !== "object" || value === null) {
     return false;
   }
-  const record = value as Record<string, unknown>;
   return (
-    typeof record.name === "string" &&
-    typeof record.type === "string" &&
-    typeof record.size === "number" &&
-    typeof record.arrayBuffer === "function" &&
-    typeof record.text === "function"
+    "name" in value &&
+    typeof value.name === "string" &&
+    "type" in value &&
+    typeof value.type === "string" &&
+    "size" in value &&
+    typeof value.size === "number" &&
+    "arrayBuffer" in value &&
+    typeof value.arrayBuffer === "function" &&
+    "text" in value &&
+    typeof value.text === "function"
   );
 }
 

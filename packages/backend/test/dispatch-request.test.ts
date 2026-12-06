@@ -25,28 +25,30 @@ const routes: RouteEntry[] = [
 
 describe("dispatchRequest (fallthrough for integrated handlers)", () => {
   it("returns the endpoint response when a route matches", async () => {
-    const response = await dispatchRequest(routes, null, new Request("http://localhost/health"));
+    const response = await dispatchRequest(routes, new Request("http://localhost/health"), {
+      ctx: null,
+    });
     expect(response?.status).toBe(200);
     await expect(response?.json()).resolves.toEqual({ status: "ok" });
   });
 
   it("returns null when no path matches, so the caller can fall through", async () => {
-    const response = await dispatchRequest(routes, null, new Request("http://localhost/nope"));
+    const response = await dispatchRequest(routes, new Request("http://localhost/nope"), {
+      ctx: null,
+    });
     expect(response).toBeNull();
   });
 
   it("answers a JSON 404 when the path matches but the method does not", async () => {
-    const response = await dispatchRequest(
-      routes,
-      null,
-      new Request("http://localhost/health", { method: "POST" }),
-    );
+    const response = await dispatchRequest(routes, new Request("http://localhost/health", {
+      method: "POST",
+    }), { ctx: null });
     expect(response?.status).toBe(404);
     await expect(response?.json()).resolves.toEqual({ error: "not_found" });
   });
 
   it("returns null for an empty table", async () => {
-    const response = await dispatchRequest([], null, new Request("http://localhost/health"));
+    const response = await dispatchRequest([], new Request("http://localhost/health"), { ctx: null });
     expect(response).toBeNull();
   });
 });
@@ -87,33 +89,33 @@ const rootEp = endpoint(
 describe("dispatchRequest route index (first-segment candidates)", () => {
   it("keeps table order: a param-first row listed earlier wins over a static row", async () => {
     const table = [entryOf(paramFirstEp), entryOf(staticFirstEp)];
-    const response = await dispatchRequest(table, null, new Request("http://localhost/a/b"));
+    const response = await dispatchRequest(table, new Request("http://localhost/a/b"), { ctx: null });
     await expect(response?.json()).resolves.toEqual({ hit: "param" });
   });
 
   it("keeps table order: a static row listed earlier wins over a param-first row", async () => {
     const table = [entryOf(staticFirstEp), entryOf(paramFirstEp)];
-    const response = await dispatchRequest(table, null, new Request("http://localhost/a/b"));
+    const response = await dispatchRequest(table, new Request("http://localhost/a/b"), { ctx: null });
     await expect(response?.json()).resolves.toEqual({ hit: "static" });
   });
 
   it("falls back to param-first rows when the first segment is not in the index", async () => {
     const table = [entryOf(healthEp), entryOf(paramFirstEp)];
-    const response = await dispatchRequest(table, null, new Request("http://localhost/zzz/b"));
+    const response = await dispatchRequest(table, new Request("http://localhost/zzz/b"), { ctx: null });
     await expect(response?.json()).resolves.toEqual({ hit: "param" });
   });
 
   it("returns null when a param matches but a later static segment does not", async () => {
     const table = [entryOf(paramFirstEp), entryOf(staticFirstEp)];
-    const response = await dispatchRequest(table, null, new Request("http://localhost/a/c"));
+    const response = await dispatchRequest(table, new Request("http://localhost/a/c"), { ctx: null });
     expect(response).toBeNull();
   });
 
   it("serves the root row only for the root path", async () => {
     const table = [entryOf(rootEp), entryOf(healthEp)];
-    const rootResponse = await dispatchRequest(table, null, new Request("http://localhost/"));
+    const rootResponse = await dispatchRequest(table, new Request("http://localhost/"), { ctx: null });
     await expect(rootResponse?.json()).resolves.toEqual({ hit: "root" });
-    const missResponse = await dispatchRequest(table, null, new Request("http://localhost/zzz"));
+    const missResponse = await dispatchRequest(table, new Request("http://localhost/zzz"), { ctx: null });
     expect(missResponse).toBeNull();
   });
 });

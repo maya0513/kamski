@@ -54,7 +54,7 @@ function PlainPage(): string {
 const renderedBenchPage = renderPage(h("main", null, h(PlainPage, null)));
 const entry: RuntimeEntry = {
   executeBackend: async (request: Request): Promise<Response | null> => {
-    const response = await dispatchRequest(routes, ctx, request);
+    const response = await dispatchRequest(routes, request, { ctx });
     return response;
   },
   middleware: null,

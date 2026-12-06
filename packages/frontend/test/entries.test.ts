@@ -116,7 +116,7 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
     expect(source).toContain('assertNoEndpointConflicts(["/"], backendRoutes);');
-    expect(source).toContain("return dispatchRequest(backendRoutes, await ensureCtx(), request);");
+    expect(source).toContain("return dispatchRequest(backendRoutes, request, { ctx: await ensureCtx() });");
     expect(source).toContain('throw new Error("kamski server file must export createCtx");');
   });
 

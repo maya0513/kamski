@@ -205,7 +205,7 @@ function backendSource(args: { pages: { pattern: string }[]; endpointsFiles: str
     "    path: found.endpoint.path,",
     "  }));",
     "export async function executeBackend(request: Request): Promise<Response | null> {",
-    "  return dispatchRequest(backendRoutes, await ensureCtx(), request);",
+    "  return dispatchRequest(backendRoutes, request, { ctx: await ensureCtx() });",
     "}",
   ];
 }

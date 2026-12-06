@@ -110,35 +110,35 @@ const missRequest = new Request("http://localhost/nope/nothing");
 
 group("dispatch", () => {
   bench("dispatch GET /health (public, output check)", async () => {
-    await dispatchRequest(routes, ctx, healthRequest);
+    await dispatchRequest(routes, healthRequest, { ctx });
   });
   bench("dispatch GET /users/1 (requirement + params + output check)", async () => {
-    await dispatchRequest(routes, ctx, userRequest);
+    await dispatchRequest(routes, userRequest, { ctx });
   });
   bench("dispatch POST /users (body validation + output check)", async () => {
     await dispatchRequest(
       routes,
-      ctx,
       new Request("http://localhost/users", {
         body: JSON.stringify({ age: 36, name: "Ada" }),
         headers: { "content-type": "application/json" },
         method: "POST",
       }),
+      { ctx },
     );
   });
   bench("dispatch POST /users invalid body (400)", async () => {
     await dispatchRequest(
       routes,
-      ctx,
       new Request("http://localhost/users", {
         body: JSON.stringify({ age: -1 }),
         headers: { "content-type": "application/json" },
         method: "POST",
       }),
+      { ctx },
     );
   });
   bench("dispatch miss (null, 12 routes)", async () => {
-    await dispatchRequest(routes, ctx, missRequest);
+    await dispatchRequest(routes, missRequest, { ctx });
   });
 });
 
