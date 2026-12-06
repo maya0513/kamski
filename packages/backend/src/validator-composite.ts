@@ -21,6 +21,7 @@ import {
   type Infer as SchemaInfer,
   type Issue,
   type OptionalSchema,
+  type PathSegment,
   type Result,
   type Schema,
 } from "./validator.ts";
@@ -42,8 +43,13 @@ export function array<S extends Schema<unknown>>(item: S): Schema<SchemaInfer<S>
     }
     const out: SchemaInfer<S>[] = [];
     const issues: Issue[] = [];
-    for (const [index, element] of value.entries()) {
-      const result = item.runAt(element, [...path, index]) as Result<SchemaInfer<S>>;
+    // 子の path は使い回す：push して子を呼び、戻ったら pop する。
+    // Issue 側は failure() が path を複製して持つため、同期的に進む
+    // 検証ではこの使い回しが見えることはない。
+    const childPath: PathSegment[] = [...path, 0];
+    for (let index = 0; index < value.length; index += 1) {
+      childPath[path.length] = index;
+      const result = item.runAt(value[index], childPath) as Result<SchemaInfer<S>>;
       if (result.ok) {
         out.push(result.value);
       } else {
@@ -71,6 +77,9 @@ export type InferObject<Sh extends Shape> = {
 };
 
 export function object<Sh extends Shape>(shape: Sh): Schema<InferObject<Sh>> {
+  // 宣言の走査は生成時に一度だけ行い、検証のたびに Object.entries
+  // を作り直さない。
+  const entries = Object.entries(shape);
   return makeSchema((value, path) => {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
       return failure(
@@ -83,9 +92,12 @@ export function object<Sh extends Shape>(shape: Sh): Schema<InferObject<Sh>> {
     const record = value as Record<string, unknown>,
       out: Record<string, unknown> = {},
       issues: Issue[] = [];
-    for (const [key, sub] of Object.entries(shape)) {
+    // 子の path は array と同じく使い回す（末尾の要素だけ差し替える）。
+    const childPath: PathSegment[] = [...path, ""];
+    for (const [key, sub] of entries) {
       if (Object.hasOwn(record, key)) {
-        const result = sub.runAt(record[key], [...path, key]);
+        childPath[path.length] = key;
+        const result = sub.runAt(record[key], childPath);
         if (result.ok) {
           // 結果が undefined なら「値がない」ことと同義なので、キー自体を残さない。
           if (result.value !== undefined) {
