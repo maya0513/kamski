@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { dispatchRequest, endpoint, route, v, type RouteEntry } from "../src/index.ts";
+import {
+  dispatchRequest,
+  endpoint,
+  route,
+  v,
+  type Endpoint,
+  type RouteEntry,
+} from "../src/index.ts";
 
 const healthEp = endpoint(
   { auth: "public", method: "GET", output: v.object({ status: v.literal("ok") }), path: "/health" },
@@ -44,7 +51,7 @@ describe("dispatchRequest (fallthrough for integrated handlers)", () => {
   });
 });
 
-function entryOf(e: typeof healthEp): RouteEntry {
+function entryOf(e: Endpoint): RouteEntry {
   return route({
     auth: e.access.kind,
     endpoint: e,

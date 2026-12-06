@@ -38,12 +38,44 @@ export interface InputSpec {
 
 type SchemaOutput<X> = NonNullable<X> extends Schema<infer T> ? T : unknown;
 
+/**
+ * スキーマの入力側の型。ほとんどのスキーマでは入力 = 出力だが、
+ * coerce.number だけは入力が文字列になる。その情報は `_input` の
+ * 幻のプロパティが運ぶ（持たないスキーマは入力 = 出力として扱う）。
+ */
+type SchemaInput<X> =
+  NonNullable<X> extends { readonly _input?: infer I }
+    ? unknown extends I
+      ? SchemaOutput<X>
+      : I
+    : SchemaOutput<X>;
+
+type SchemaOutputAt<S extends InputSpec, K extends "params" | "query" | "body"> =
+  K extends keyof S ? SchemaOutput<S[K]> : unknown;
+
 /** ハンドラが受け取る入力。3つの場所とも、検証済みの値だけが入る。 */
 export interface InputOf<S extends InputSpec> {
-  params: Validated<SchemaOutput<S["params"]>>;
-  query: Validated<SchemaOutput<S["query"]>>;
-  body: Validated<SchemaOutput<S["body"]>>;
+  params: Validated<SchemaOutputAt<S, "params">>;
+  query: Validated<SchemaOutputAt<S, "query">>;
+  body: Validated<SchemaOutputAt<S, "body">>;
 }
+
+/**
+ * 生成クライアントが送る入力の型。宣言した場所だけが現れ、値は
+ * ブランドなしの素の入力（検証はサーバ側の関所が行う）。coerce の
+ * ように入力と出力が違うスキーマでは、入力側の型になる。宣言の
+ * ない場所は、推論が InputSpec の制約に落ちて入力型が unknown に
+ * なるため、型から落とす（実行時に値が渡ることはない）。
+ */
+export type EndpointCallInput<E> =
+  E extends Endpoint<infer S, infer _O>
+    ? {
+        [K in keyof S as unknown extends SchemaInput<S[K]> ? never : K]: SchemaInput<S[K]>;
+      }
+    : never;
+
+/** 生成クライアントが受け取る出力の型（宣言の output の検証後の型）。 */
+export type EndpointCallOutput<E> = E extends Endpoint<infer _S, infer O> ? O : never;
 
 /** 値を生む requirement の解決結果。失敗は「返す Response」を伴う。 */
 export type RequirementResult<T> = { ok: true; value: T } | { ok: false; response: Response };
@@ -111,9 +143,16 @@ export interface EndpointInput {
 
 const endpointBrand: unique symbol = Symbol("kamski.backend.endpoint");
 
-/** 宣言済みエンドポイント。dispatcher と静的な表はこの形だけを見る。 */
-export interface Endpoint {
+/**
+ * 宣言済みエンドポイント。dispatcher と静的な表はこの形だけを見る。
+ * 型引数 S（input の宣言）と O（output の型）は実行時には消えるが、
+ * `__types` の幻のプロパティが運ぶため、生成クライアントが宣言から
+ * 呼び出しの型を導ける（EndpointCallInput / EndpointCallOutput）。
+ */
+export interface Endpoint<S extends InputSpec = InputSpec, O = unknown> {
   readonly [endpointBrand]: true;
+  /** 型だけの幻：宣言の input（S）と output の型（O）。実行時には存在しない。 */
+  readonly __types?: { input: S; output: O };
   readonly method: Method;
   readonly path: string;
   readonly segments: readonly Segment[];
@@ -199,7 +238,7 @@ export function endpoint<
     ctx: Ctx,
     resolved: ResolvedValues<R>,
   ) => Promise<O | Response> | O | Response,
-): Endpoint {
+): Endpoint<S, O> {
   assertDeclaration(options);
   const segments = parsePath(options.path);
   const access: RuntimeAccess =

@@ -1,6 +1,8 @@
 export { endpoint, isEndpoint, json, requirement } from "./endpoint.ts";
 export type {
   Endpoint,
+  EndpointCallInput,
+  EndpointCallOutput,
   EndpointInput,
   EndpointOptions,
   InputOf,

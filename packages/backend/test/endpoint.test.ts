@@ -1,5 +1,13 @@
-import { describe, expect, it } from "vite-plus/test";
-import { endpoint, isEndpoint, json, requirement, v } from "../src/index.ts";
+import { describe, expect, expectTypeOf, it } from "vite-plus/test";
+import {
+  endpoint,
+  isEndpoint,
+  json,
+  requirement,
+  v,
+  type EndpointCallInput,
+  type EndpointCallOutput,
+} from "../src/index.ts";
 
 const output = v.object({ ok: v.boolean() });
 
@@ -125,6 +133,60 @@ describe("requirement", () => {
     expect(syncReq.name).toBe("sync");
     await expect(syncReq.resolve(request, null)).resolves.toEqual({ ok: true, value: 1 });
     await expect(asyncReq.resolve(request, null)).resolves.toEqual({ ok: true, value: 2 });
+  });
+});
+
+describe("call types for generated clients", () => {
+  it("derives the call input and output from the declaration", () => {
+    const ep = endpoint(
+      {
+        auth: "public",
+        input: {
+          body: v.object({ text: v.string() }),
+          query: v.object({ n: v.coerce.number() }),
+        },
+        method: "POST",
+        output: v.object({ echo: v.string() }),
+        path: "/echo",
+      },
+      (input) => ({ echo: input.body.text }),
+    );
+    // InferObject は交差型で返るため、厳密同一ではなく相互の代入可能性で確かめる。
+    expectTypeOf<EndpointCallInput<typeof ep>>().toExtend<{
+      body: { text: string };
+      query: { n: number };
+    }>();
+    expectTypeOf<{
+      body: { text: string };
+      query: { n: number };
+    }>().toExtend<EndpointCallInput<typeof ep>>();
+    expectTypeOf<EndpointCallOutput<typeof ep>>().toEqualTypeOf<{ echo: string }>();
+  });
+
+  it("uses the input side of a bare coercing schema", () => {
+    const ep = endpoint(
+      {
+        auth: "public",
+        input: { query: v.coerce.number() },
+        method: "GET",
+        output,
+        path: "/count",
+      },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    // Query の位置に coerce.number を直接置いた場合、クライアントが
+    // 送るのは入力側（文字列）であり、検証後に数値になる。
+    expectTypeOf<EndpointCallInput<typeof ep>>().toEqualTypeOf<{ query: string }>();
+  });
+
+  it("drops undeclared input positions", () => {
+    const ep = endpoint(
+      { auth: "public", method: "GET", output, path: "/health" },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    // 宣言のない入力は、呼び出し型にキーが1つも現れない。
+    expectTypeOf<keyof EndpointCallInput<typeof ep>>().toEqualTypeOf<never>();
+    expectTypeOf<EndpointCallOutput<typeof ep>>().toEqualTypeOf<{ ok: boolean }>();
   });
 });
 

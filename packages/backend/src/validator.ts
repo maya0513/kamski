@@ -81,9 +81,12 @@ export interface Schema<T> {
 /**
  * 入力と出力の型が違うスキーマ（coerce.number 用）。Schema<T> の
  * 顔に加えて、`~standard.types` の input が入力側の型になる。
- * Infer は Schema 側から従来通り output を取り出す。
+ * Infer は Schema 側から従来通り output を取り出す。`_input` は
+ * 型だけの幻であり、入力側の型を1点から推論するためにある
+ * （`~standard` の交差型から推すと推論が never に潰れるため）。
  */
 export type StandardSchema<T, I> = Schema<T> & {
+  readonly _input?: I;
   readonly "~standard": StandardSchemaProps<I, T>;
 };
 
