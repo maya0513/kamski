@@ -213,7 +213,7 @@ export default defineConfig({
       test: { command: "vp test --coverage" },
       bench: {
         command:
-          "node bench/router.bench.ts && node bench/serializer.bench.ts && node bench/render.bench.ts",
+          "node bench/router.bench.ts && node bench/serializer.bench.ts && node bench/render.bench.ts && node bench/runtime.bench.ts",
       },
     },
   },
