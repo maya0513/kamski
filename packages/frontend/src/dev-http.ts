@@ -2,11 +2,13 @@
  * Dev サーバのリクエスト処理（dev.ts が起動と再ビルドを持つ）。
  *
  * 配信するもの：ページ（リクエスト時に描画。動的ルートは URL の
- * params で描く）、api（GET をその場で実行し、契約と報告は静的
- * ビルドと同一）、public/ のファイル、.kamski 配下にビルドした
- * クライアント資産。ビルドに失敗している間はページと api への
- * リクエストにエラーを返し、最後に成功した状態では配信しない。
- * ページには再読み込み用の SSE クライアントを差し込む（dev のみ）。
+ * params で描き、load と prerender = false のページはランタイムと
+ * 同じ規則で扱う）、バックエンドのエンドポイント（静的資産の後に
+ * 判定し、一致しなければページへ進む）、public/ のファイル、
+ * .kamski 配下にビルドしたクライアント資産。ビルドに失敗している
+ * 間はページとエンドポイントへのリクエストにエラーを返し、最後に
+ * 成功した状態では配信しない。ページには再読み込み用の SSE
+ * クライアントを差し込む（dev のみ）。
  *
  * HMR（v0.6）：ページには Vite の HMR クライアントも差し込む。
  * island のモジュール（/assets/islands/<名前>.js）は組み込み Vite
@@ -74,6 +76,7 @@ async function serveFile(res: ServerResponse, dir: string, rel: string): Promise
 }
 
 type Rendered = Extract<Awaited<ReturnType<ServerEntryModule["renderRoute"]>>, { page: unknown }>;
+type RenderOutcome = Awaited<ReturnType<ServerEntryModule["renderRoute"]>>;
 
 function sendPage(args: {
   res: ServerResponse;
@@ -104,11 +107,82 @@ async function sendNotfound(
     return;
   }
   const rendered = await state.module.renderRoute("/404", "/404", {}, state.config);
-  if ("skipped" in rendered) {
+  if (!("page" in rendered)) {
     sendText(res, 404, "not found");
     return;
   }
   sendPage({ loaderSrc, res, state, rendered, status: 404 });
+}
+
+/**
+ * 描画結果を応答に変える。応答を送ったら true、{ skipped: true }
+ * （prerender = false のページ）で何も送らなければ false を返す。
+ * load の redirect は Location ヘッダで返し、notFound は 404
+ * ページに倒す（ランタイムと同じ規則）。
+ */
+async function sendRenderOutcome(args: {
+  state: DevState;
+  res: ServerResponse;
+  loaderSrc: string;
+  outcome: RenderOutcome;
+}): Promise<boolean> {
+  const { state, res, loaderSrc, outcome } = args;
+  if ("page" in outcome) {
+    sendPage({ loaderSrc, rendered: outcome, res, state, status: 200 });
+    return true;
+  }
+  if ("redirect" in outcome) {
+    res.writeHead(outcome.redirect.status, { location: outcome.redirect.url });
+    res.end();
+    return true;
+  }
+  if ("notfound" in outcome) {
+    await sendNotfound(state, res, loaderSrc);
+    return true;
+  }
+  return false;
+}
+
+/** Node のリクエストを fetch 形に変える（server.ts の変換と同じ規則）。 */
+async function toFetchRequest(req: IncomingMessage, url: URL): Promise<Request> {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (Array.isArray(value)) {
+      headers.set(name, value.join(", "));
+    } else {
+      // Node の headers の値は string | string[] | undefined だが、
+      // 実在するヘッダの値は undefined にならない。
+      headers.set(name, value as string);
+    }
+  }
+  // Node の http サーバが受けたリクエストでは method は常に設定される。
+  const method = req.method as string;
+  if (method === "GET" || method === "HEAD") {
+    return new Request(url, { headers, method });
+  }
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(chunk as Buffer);
+  }
+  return new Request(url, { body: Buffer.concat(chunks), headers, method });
+}
+
+/** Fetch 形の応答を Node の応答へ書き写す（server.ts と同じ規則）。 */
+async function sendFetchResponse(
+  req: IncomingMessage,
+  res: ServerResponse,
+  response: Response,
+): Promise<void> {
+  const headers: Record<string, string> = {};
+  for (const [name, value] of response.headers) {
+    headers[name] = value;
+  }
+  res.writeHead(response.status, headers);
+  if (req.method === "HEAD") {
+    res.end();
+    return;
+  }
+  res.end(Buffer.from(await response.arrayBuffer()));
 }
 
 /**
@@ -167,38 +241,32 @@ async function serveIslandModule(
   }
 }
 
-async function handleApi(args: {
+async function handlePage(args: {
   state: DevState;
   pattern: string;
   params: Record<string, string>;
   pathname: string;
+  url: URL;
   req: IncomingMessage;
   res: ServerResponse;
+  loaderSrc: string;
 }): Promise<void> {
-  const { state, pathname, req, res } = args;
-  if (req.method !== "GET") {
-    sendText(res, 404, "not found");
+  const { state, pathname, req, url, res, loaderSrc } = args;
+  const outcome = await state.module.renderRoute(args.pattern, pathname, args.params, state.config);
+  if (await sendRenderOutcome({ loaderSrc, outcome, res, state })) {
     return;
   }
-  const execution = await state.module.buildApiEndpointAt(args.pattern, {
-    params: args.params,
-    path: pathname,
-  });
-  if (execution.skipped) {
-    console.log(`skipped (prerender = false): ${args.pattern}`);
-    sendText(res, 404, "not found");
-    return;
+  // Prerender = false のページはリクエスト（と load）で描く。
+  const runtimeOutcome = await state.module.renderRuntimeRoute(
+    args.pattern,
+    pathname,
+    args.params,
+    await toFetchRequest(req, url),
+    state.config,
+  );
+  if (!(await sendRenderOutcome({ loaderSrc, outcome: runtimeOutcome, res, state }))) {
+    await sendNotfound(state, res, loaderSrc);
   }
-  for (const note of execution.notes) {
-    console.log(note);
-  }
-  const [endpoint] = execution.endpoints;
-  if (endpoint === undefined) {
-    sendText(res, 404, "not found");
-    return;
-  }
-  res.writeHead(200, endpoint.contentType === null ? {} : { "content-type": endpoint.contentType });
-  res.end(endpoint.body);
 }
 
 async function handleRequest(
@@ -257,32 +325,25 @@ async function handleRequest(
   const { state } = ctx.status;
   // Loader は Vite のモジュールグラフから配信する（ファイル冒頭の注記）。
   const loaderSrc = `/@fs/${join(ctx.workDir, "entry-client.tsx")}`;
-  const apiMatch = state.apis.match(pathname);
-  if (apiMatch !== null) {
-    await handleApi({
-      params: apiMatch.params,
-      pathname,
-      pattern: apiMatch.pattern,
-      req,
-      res,
-      state,
-    });
+  // エンドポイントはページより先に判定し、一致しなければページへ
+  // 進む（_middleware は適用されない）。
+  const backendResponse = await state.module.executeBackend(await toFetchRequest(req, url));
+  if (backendResponse !== null) {
+    await sendFetchResponse(req, res, backendResponse);
     return;
   }
   const pageMatch = state.pages.match(pathname);
   if (pageMatch !== null) {
-    const rendered = await state.module.renderRoute(
-      pageMatch.pattern,
+    await handlePage({
+      loaderSrc,
+      params: pageMatch.params,
       pathname,
-      pageMatch.params,
-      state.config,
-    );
-    if ("skipped" in rendered) {
-      console.log(`skipped (prerender = false): ${pageMatch.pattern}`);
-      await sendNotfound(state, res, loaderSrc);
-      return;
-    }
-    sendPage({ loaderSrc, res, state, rendered, status: 200 });
+      pattern: pageMatch.pattern,
+      req,
+      res,
+      state,
+      url,
+    });
     return;
   }
   await sendNotfound(state, res, loaderSrc);

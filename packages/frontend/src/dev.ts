@@ -1,11 +1,14 @@
 /**
- * Dev サーバ：SSG と同じ生成エントリ・同じ描画経路を使い、リクエスト
- * ごとに描画する。変更の検出はポーリングで行い、検出したら通常の
- * ビルド（生成エントリ→Vite ビルド→バンドルの読み直し）を再実行する。
- * Vite の dev サーバや rollup の watch に任せなかったのは、VM や
- * コンテナで inotify が枯渇・不発になる環境では変更を取りこぼす
- * ことを実測したためで、小規模な SSG アプリではポーリングと
- * 再ビルドのコストは無視できる。リクエストへの応答は dev-http.ts。
+ * Dev サーバ：生成エントリ・描画経路はビルド／ランタイムと共有し、
+ * リクエストごとに描画する。エンドポイントと prerender = false の
+ * ページ（load を含む）もランタイムと同じ統合ハンドラの規則で
+ * 配信する（SSG プレビュー専用の semantics は持たない）。変更の
+ * 検出はポーリングで行い、検出したら通常のビルド（生成エントリ→
+ * Vite ビルド→バンドルの読み直し）を再実行する。Vite の dev サーバ
+ * や rollup の watch に任せなかったのは、VM やコンテナで inotify が
+ * 枯渇・不発になる環境では変更を取りこぼすことを実測したためで、
+ * 小規模なアプリではポーリングと再ビルドのコストは無視できる。
+ * リクエストへの応答は dev-http.ts。
  *
  * HMR（v0.6）：island のクライアントモジュールは、組み込みの Vite
  * dev サーバ（middleware モード、監視はポーリング）が prefresh 付きで
@@ -15,8 +18,7 @@
  * 従来通り再ビルド＋フルリロードであり、HMR が適用できない場合の
  * 安全網として残る。
  */
-import { existsSync } from "node:fs";
-import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
@@ -28,6 +30,7 @@ import {
   type ViteDevServer,
 } from "vite-plus";
 import { frameworkEntries, loadAppConfig, scanFiles, type ServerEntryModule } from "./build.ts";
+import { collectBackendInputs } from "./backend-inputs.ts";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { createRequestHandler } from "./dev-http.ts";
 import {
@@ -38,6 +41,7 @@ import {
 } from "./entries.ts";
 import { islandNameFromFile } from "./island.ts";
 import { buildRouteManifest } from "./manifest.ts";
+import { isIslandOnlyChange, snapshotSources, snapshotsEqual } from "./dev-watch.ts";
 import { createRouter, type Router } from "./router.ts";
 
 const POLL_MS = 300;
@@ -51,7 +55,6 @@ export interface DevState {
   config: KamskiConfig;
   module: ServerEntryModule;
   pages: Router<string>;
-  apis: Router<string>;
   hasNotfound: boolean;
 }
 
@@ -94,6 +97,7 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     const routesAbs = join(ctx.root, config.routesDir),
       islandsAbs = join(ctx.root, config.islandsDir),
       manifest = buildRouteManifest(await scanFiles(routesAbs)),
+      backendInputs = await collectBackendInputs(ctx.root, config),
       allIslandFiles = await scanFiles(islandsAbs),
       islandFiles = allIslandFiles.filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
     const seen = new Set<string>();
@@ -109,24 +113,27 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     await writeFile(
       serverEntry,
       serverEntrySource({
-        apiRoutes: manifest.routes.filter((r) => r.kind === "api"),
         appFile: manifest.appFile,
+        backendBuild: backendInputs.backend?.build ?? null,
+        backendDispatch: backendInputs.backend?.dispatch ?? null,
+        endpointsAbsDir: backendInputs.endpointsAbsDir,
+        endpointsFiles: backendInputs.endpointsFiles,
         frameworkIndex: framework.index,
         islandFiles,
         islandsAbsDir: islandsAbs,
         layouts: manifest.layouts,
         middlewareFile: manifest.middlewareFiles.find((file) => !file.includes("/")) ?? null,
         notfoundFile: manifest.notfoundFile,
-        pages: manifest.routes.filter((r) => r.kind === "page"),
+        pages: manifest.routes,
         root: ctx.root,
         routesDir: config.routesDir,
+        serverFile: backendInputs.serverFile,
       }),
     );
     await writeFile(
       join(ctx.workDir, "types.d.ts"),
       routeTypesSource({
-        apiRoutes: manifest.routes.filter((r) => r.kind === "api"),
-        pages: manifest.routes.filter((r) => r.kind === "page"),
+        pages: manifest.routes,
       }),
     );
     const expectedEntries = new Set(
@@ -151,10 +158,13 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
         islandInputs[`islands/${name}`] = entry;
       }),
     );
-    const alias = [
+    const alias: { find: string | RegExp; replacement: string }[] = [
       { find: "@kamski-js/frontend/client", replacement: framework.client },
       { find: /^@kamski-js\/frontend$/u, replacement: framework.index },
     ];
+    if (backendInputs.backend !== null) {
+      alias.push({ find: /^@kamski-js\/backend$/u, replacement: backendInputs.backend.index });
+    }
     await viteBuild({
       ...sharedViteOptions(ctx.root, alias),
       build: { emptyOutDir: true, outDir: join(ctx.workDir, "server"), ssr: serverEntry },
@@ -179,19 +189,10 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       `${pathToFileURL(ctx.bundleFile).href}?t=${ctx.stamp}`
     )) as ServerEntryModule;
     const state: DevState = {
-      apis: createRouter(
-        manifest.routes
-          .filter((r) => r.kind === "api")
-          .map((r) => ({ pattern: r.pattern, value: r.pattern })),
-      ),
       config,
       hasNotfound: manifest.notfoundFile !== null,
       module: mod,
-      pages: createRouter(
-        manifest.routes
-          .filter((r) => r.kind === "page")
-          .map((r) => ({ pattern: r.pattern, value: r.pattern })),
-      ),
+      pages: createRouter(manifest.routes.map((r) => ({ pattern: r.pattern, value: r.pattern }))),
     };
     ctx.status = { state };
     if (notify) {
@@ -208,70 +209,6 @@ function broadcastReload(ctx: DevContext): void {
   for (const client of ctx.clients) {
     client.write("data: reload\n\n");
   }
-}
-
-async function snapshotSources(ctx: DevContext): Promise<Map<string, string>> {
-  const snapshot = new Map<string, string>(),
-    dirs = [ctx.config.routesDir, ctx.config.islandsDir],
-    scanned = await Promise.all(
-      dirs.map(async (dir) => {
-        const files = await scanFiles(join(ctx.root, dir));
-        return files.map((file) => join(ctx.root, dir, file));
-      }),
-    ),
-    files = scanned.flat();
-  const configFile = join(ctx.root, "kamski.config.ts");
-  if (existsSync(configFile)) {
-    files.push(configFile);
-  }
-  await Promise.all(
-    files.map(async (file) => {
-      try {
-        const info = await stat(file);
-        snapshot.set(file, `${info.mtimeMs}:${info.size}`);
-      } catch {
-        // 走査と stat の間に消えたファイルは、次回のポーリングで差分になる。
-      }
-    }),
-  );
-  return snapshot;
-}
-
-function snapshotsEqual(a: Map<string, string>, b: Map<string, string>): boolean {
-  if (a.size !== b.size) {
-    return false;
-  }
-  for (const [key, value] of a) {
-    if (b.get(key) !== value) {
-      return false;
-    }
-  }
-  return true;
-}
-
-/**
- * 変更の分類。ファイルの増減や islands/ の外の変更は「構造的」で、
- * 再ビルド＋フルリロードになる。既存 island の中身だけの変更は
- * HMR が担うため、再読み込み通知なしの再ビルドになる。
- */
-function isIslandOnlyChange(
-  before: Map<string, string>,
-  after: Map<string, string>,
-  islandsPrefix: string,
-): boolean {
-  if (before.size !== after.size) {
-    return false;
-  }
-  let changed = false;
-  for (const [key, value] of before) {
-    if (after.get(key) !== value) {
-      if (!key.startsWith(islandsPrefix)) {
-        return false;
-      }
-      changed = true;
-    }
-  }
-  return changed;
 }
 
 function createReloader(ctx: DevContext, initial: Map<string, string>): { poll(): Promise<void> } {
