@@ -54,6 +54,11 @@ export function route(spec: RouteSpec): RouteEntry {
 }
 
 function decodeSegment(segment: string): string {
+  // "%" を含まないセグメントはデコードしても変わらないため、
+  // decodeURIComponent の呼び出し自体を省く（大半のパスが該当する）。
+  if (!segment.includes("%")) {
+    return segment;
+  }
   try {
     return decodeURIComponent(segment);
   } catch {
@@ -76,7 +81,10 @@ function matchSegments(
   if (pattern.length !== path.length) {
     return null;
   }
-  const params: Record<string, string> = {};
+  // params は最初のパラメータに出会うまで確保しない。表の走査では
+  // 不一致で終わる行が大半であり、行ごとのオブジェクト確保が
+  // 積み上がっていた。
+  let params: Record<string, string> | null = null;
   for (const [index, segment] of pattern.entries()) {
     // 長さが等しいことを確認済みなので、添字の先には必ず値がある。
     const actual = path[index] as string;
@@ -85,10 +93,11 @@ function matchSegments(
         return null;
       }
     } else {
+      params ??= {};
       params[segment.name] = actual;
     }
   }
-  return params;
+  return params ?? {};
 }
 
 /** クエリを検証用のオブジェクトにする。同じキーが複数あれば最初の一つ。 */
