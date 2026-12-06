@@ -35,7 +35,7 @@ export async function main(argv: string[]): Promise<number> {
     console.log(`built ${file}`);
   }
   for (const endpoint of result.endpoints) {
-    console.log(`api ${endpoint.path} (${endpoint.contentType ?? "no content type"})`);
+    console.log(`endpoint ${endpoint.method} ${endpoint.path} (${endpoint.file})`);
   }
   for (const pattern of result.skipped) {
     console.log(`skipped (prerender = false): ${pattern}`);

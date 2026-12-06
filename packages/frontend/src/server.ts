@@ -123,19 +123,10 @@ export async function startServer(
     entry = (await import(pathToFileURL(bundleFile).href)) as ServerEntryModule,
     handler = createRuntimeHandler(
       {
-        apis: createRouter(
-          manifest.routes
-            .filter((r) => r.kind === "api")
-            .map((r) => ({ pattern: r.pattern, value: r.pattern })),
-        ),
         config,
         entry,
         hasNotfound: manifest.notfoundFile !== null,
-        pages: createRouter(
-          manifest.routes
-            .filter((r) => r.kind === "page")
-            .map((r) => ({ pattern: r.pattern, value: r.pattern })),
-        ),
+        pages: createRouter(manifest.routes.map((r) => ({ pattern: r.pattern, value: r.pattern }))),
       },
       createStaticResolver(join(root, config.outDir)),
     );

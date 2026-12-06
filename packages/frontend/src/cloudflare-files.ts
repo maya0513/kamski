@@ -28,7 +28,6 @@ export async function writeCloudflareOutput(args: {
   root: string;
   config: KamskiConfig;
   pages: string[];
-  apis: string[];
   hasNotfound: boolean;
 }): Promise<void> {
   const dir = join(args.workDir, "cloudflare");
@@ -36,7 +35,6 @@ export async function writeCloudflareOutput(args: {
   await writeFile(
     join(dir, "worker.ts"),
     workerEntrySource({
-      apis: args.apis,
       config: args.config,
       frameworkCloudflare: frameworkCloudflarePath(),
       hasNotfound: args.hasNotfound,

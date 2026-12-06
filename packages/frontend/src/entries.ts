@@ -4,7 +4,6 @@
  * 行う。型の例外は、集約点で unknown を経由する変換だけである。
  */
 import { join } from "node:path";
-import type { KamskiConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
 
 export function serverEntrySource(args: {
@@ -14,30 +13,42 @@ export function serverEntrySource(args: {
   notfoundFile: string | null;
   pages: { pattern: string; file: string; markdown?: boolean }[];
   layouts: { pattern: string; file: string }[];
-  apiRoutes: { pattern: string; file: string }[];
   islandFiles: string[];
   islandsAbsDir: string;
   frameworkIndex: string;
   middlewareFile?: string | null;
+  /** Endpoints/ 配下の宣言ファイル（相対パス）。空ならバックエンドなし。 */
+  endpointsFiles: string[];
+  endpointsAbsDir: string;
+  /** バックエンドの build モジュール（createRouteEntries）の絶対パス。 */
+  backendBuild: string | null;
+  /** バックエンドの dispatch モジュール（dispatchRequest）の絶対パス。 */
+  backendDispatch: string | null;
+  /** サーバ設定ファイル（kamski.server.ts）の絶対パス。無ければ null。 */
+  serverFile: string | null;
 }): string {
+  if (
+    args.endpointsFiles.length > 0 &&
+    (args.backendBuild === null || args.backendDispatch === null)
+  ) {
+    throw new Error("backend modules are required when endpoints exist");
+  }
   const lines: string[] = [
     "// kamski build が生成するサーバエントリ。型検査は利用者プロジェクト側で行う。",
     'import { h, type ComponentType, type VNode } from "preact";',
     "import {",
+    "  assertNoEndpointConflicts,",
     "  composePage,",
-    "  executeApiRoute,",
-    "  executeApiRouteAt,",
-    "  executeRuntimeApi,",
     "  expandStaticPaths,",
     "  layoutPatternsFor,",
     "  markdownRoute,",
     "  renderPage,",
-    "  type ApiExecution,",
-    "  type ApiModule,",
+    "  resolveLoadOutcome,",
     "  type ExpandedPath,",
     "  type IslandInfo,",
     "  type KamskiConfig,",
     "  type LayoutProps,",
+    "  type LoadOutcome,",
     "  type Middleware,",
     "  type PageMeta,",
     "  type RenderedPage,",
@@ -55,14 +66,21 @@ export function serverEntrySource(args: {
       `import middlewareFn from ${JSON.stringify(join(args.root, args.routesDir, middlewareFile))};`,
     );
   }
+  if (args.serverFile !== null) {
+    lines.push(`import * as appServer from ${JSON.stringify(args.serverFile)};`);
+  }
+  if (args.endpointsFiles.length > 0) {
+    lines.push(
+      `import { createRouteEntries, type DiscoveredEndpoint } from ${JSON.stringify(args.backendBuild)};`,
+      `import { dispatchRequest } from ${JSON.stringify(args.backendDispatch)};`,
+    );
+    for (const [i, file] of args.endpointsFiles.entries()) {
+      lines.push(`import endpoint${i} from ${JSON.stringify(join(args.endpointsAbsDir, file))};`);
+    }
+  }
   for (const [i, layout] of args.layouts.entries()) {
     lines.push(
       `import Layout${i} from ${JSON.stringify(join(args.root, args.routesDir, layout.file))};`,
-    );
-  }
-  for (const [i, route] of args.apiRoutes.entries()) {
-    lines.push(
-      `import * as api${i} from ${JSON.stringify(join(args.root, args.routesDir, route.file))};`,
     );
   }
   const modules: { key: string; file: string; markdown?: boolean }[] = args.pages.map((page) =>
@@ -113,17 +131,83 @@ export function serverEntrySource(args: {
     ),
     "};",
     `const layoutPatterns: string[] = ${JSON.stringify(args.layouts.map((l) => l.pattern))};`,
-    "const apiModules: Record<string, ApiModule> = {",
-    ...args.apiRoutes.map(
-      (route, i) => `  ${JSON.stringify(route.pattern)}: api${i} as unknown as ApiModule,`,
-    ),
-    "};",
     middlewareFile === null
       ? "export const middleware: Middleware | null = null;"
       : "export const middleware: Middleware | null = middlewareFn as unknown as Middleware;",
+    ...ctxSource(args.serverFile !== null),
+    ...backendSource(args),
+    "export const features = {",
+    "  endpointCount: endpointList.length,",
+    "  hasLoad: Object.values(modules).some((mod) => mod.load !== undefined),",
+    "};",
     ...renderFunctionsSource(args.appFile !== null),
   );
   return lines.join("\n");
+}
+
+/**
+ * Ctx の用意。サーバ設定ファイルがある場合は、その createCtx を
+ * 起動後に一度だけ呼ぶ（結果はエンドポイントと全ページの load で
+ * 共有する）。無い場合は空のオブジェクトを共有する。
+ */
+function ctxSource(hasServerFile: boolean): string[] {
+  if (!hasServerFile) {
+    return [
+      "const sharedCtx: Record<string, unknown> = {};",
+      "async function ensureCtx(): Promise<unknown> {",
+      "  return sharedCtx;",
+      "}",
+    ];
+  }
+  return [
+    "const createCtxFactory: unknown = (appServer as { createCtx?: unknown }).createCtx;",
+    'if (typeof createCtxFactory !== "function") {',
+    '  throw new Error("kamski server file must export createCtx");',
+    "}",
+    "let ctxPromise: Promise<unknown> | null = null;",
+    "function ensureCtx(): Promise<unknown> {",
+    "  if (ctxPromise === null) {",
+    "    ctxPromise = Promise.resolve().then(() => (createCtxFactory as () => unknown)());",
+    "  }",
+    "  return ctxPromise;",
+    "}",
+  ];
+}
+
+/**
+ * バックエンドの組み立て。宣言からディスパッチ表を作り（重複と
+ * アクセス宣言の検査は backend 側の createRouteEntries が担う）、
+ * ページとの競合をここで落とす。executeBackend は統合ハンドラから
+ * 呼ばれ、一致しなければ null を返して次へ渡す。
+ */
+function backendSource(args: { pages: { pattern: string }[]; endpointsFiles: string[] }): string[] {
+  if (args.endpointsFiles.length === 0) {
+    return [
+      "export const endpointList: { file: string; method: string; path: string }[] = [];",
+      "export async function executeBackend(_request: Request): Promise<Response | null> {",
+      "  return null;",
+      "}",
+    ];
+  }
+  return [
+    "const discoveredEndpoints: DiscoveredEndpoint[] = [",
+    ...args.endpointsFiles.map(
+      (file, i) =>
+        `  { endpoint: endpoint${i} as unknown as DiscoveredEndpoint["endpoint"], file: ${JSON.stringify(file)} },`,
+    ),
+    "];",
+    "const backendRoutes = createRouteEntries(discoveredEndpoints);",
+    `assertNoEndpointConflicts(${JSON.stringify(args.pages.map((page) => page.pattern))}, backendRoutes);`,
+    "export const endpointList: { file: string; method: string; path: string }[] =",
+    "  discoveredEndpoints.map((found) => ({",
+    "    file: found.file,",
+    "    method: found.endpoint.method,",
+    "    path: found.endpoint.path,",
+    "  }));",
+    "export async function executeBackend(request: Request): Promise<Response | null> {",
+    "  return dispatchRequest(backendRoutes, await ensureCtx(), request);",
+    "}",
+  ];
 }
 
 export function loaderEntrySource(frameworkClient: string): string {
@@ -168,24 +252,75 @@ function renderFunctionsSource(hasAppShell: boolean): string[] {
     "    title: mod.title ?? config.title,",
     "  };",
     "}",
+    "async function runLoad(",
+    "  pattern: string,",
+    "  mod: RouteModule,",
+    "  params: Record<string, string>,",
+    "  request: Request,",
+    "): Promise<LoadOutcome> {",
+    "  if (mod.load === undefined) {",
+    '    return { kind: "props", props: {} };',
+    "  }",
+    "  const value: unknown = await mod.load({ ctx: await ensureCtx(), params, request });",
+    "  return resolveLoadOutcome(pattern, value);",
+    "}",
+    "function outcomeToResult(",
+    "  pattern: string,",
+    "  mod: RouteModule,",
+    "  params: Record<string, string>,",
+    "  outcome: LoadOutcome,",
+    "  config: KamskiConfig,",
+    "  request?: Request,",
+    "):",
+    "  | { title: string; meta: PageMeta | undefined; page: RenderedPage }",
+    "  | { redirect: { url: string; status: number } }",
+    "  | { notfound: true } {",
+    '  if (outcome.kind === "redirect") {',
+    "    return { redirect: { status: outcome.status, url: outcome.url } };",
+    "  }",
+    '  if (outcome.kind === "notfound") {',
+    "    return { notfound: true };",
+    "  }",
+    "  return renderOne(pattern, mod, params, outcome.props, config, request);",
+    "}",
     "export async function renderAll(",
     "  config: KamskiConfig,",
     "): Promise<",
-    "  ({ path: string; title: string; meta: PageMeta | undefined; page: RenderedPage } | { path: string; skipped: true })[]",
+    "  (",
+    "    | { path: string; title: string; meta: PageMeta | undefined; page: RenderedPage }",
+    "    | { path: string; skipped: true; note?: string }",
+    "  )[]",
     "> {",
     "  const results: (",
     "    | { path: string; title: string; meta: PageMeta | undefined; page: RenderedPage }",
-    "    | { path: string; skipped: true }",
+    "    | { path: string; skipped: true; note?: string }",
     "  )[] = [];",
     "  for (const [pattern, mod] of Object.entries(modules)) {",
     "    if (mod.prerender === false) { results.push({ path: pattern, skipped: true }); continue; }",
-    "    let expanded: ExpandedPath[] = [{ path: pattern, params: {}, props: {} }];",
+    "    let expanded: ExpandedPath[] = [{ params: {}, path: pattern }];",
     "    if (pattern.includes('[')) {",
     "      if (mod.getStaticPaths === undefined) throw new Error(`dynamic route ${pattern} must export getStaticPaths`);",
     "      expanded = expandStaticPaths(pattern, await mod.getStaticPaths());",
     "    }",
-    "    for (const { path, params, props } of expanded) {",
-    "      results.push({ path, ...renderOne(pattern, mod, params, props, config) });",
+    "    for (const { params, path } of expanded) {",
+    '      const outcome = await runLoad(pattern, mod, params, new Request(new URL(path, "http://localhost")));',
+    '      if (outcome.kind === "redirect") {',
+    "        results.push({",
+    "          note: `load for ${path} returned a redirect to ${outcome.url}; redirects cannot be represented in static output, so the page was skipped`,",
+    "          path,",
+    "          skipped: true,",
+    "        });",
+    "        continue;",
+    "      }",
+    '      if (outcome.kind === "notfound") {',
+    "        results.push({",
+    "          note: `load for ${path} returned notFound(); the page was skipped in static output`,",
+    "          path,",
+    "          skipped: true,",
+    "        });",
+    "        continue;",
+    "      }",
+    "      results.push({ path, ...renderOne(pattern, mod, params, outcome.props, config) });",
     "    }",
     "  }",
     "  return results;",
@@ -195,160 +330,38 @@ function renderFunctionsSource(hasAppShell: boolean): string[] {
     "  pathname: string,",
     "  params: Record<string, string>,",
     "  config: KamskiConfig,",
-    "): Promise<{ title: string; meta: PageMeta | undefined; page: RenderedPage } | { skipped: true }> {",
+    "): Promise<",
+    "  | { title: string; meta: PageMeta | undefined; page: RenderedPage }",
+    "  | { skipped: true }",
+    "  | { redirect: { url: string; status: number } }",
+    "  | { notfound: true }",
+    "> {",
     "  const mod = modules[pattern];",
     "  if (mod === undefined) throw new Error(`unknown page pattern: ${pattern}`);",
     "  if (mod.prerender === false) return { skipped: true };",
-    "  let props: Record<string, unknown> = {};",
-    "  let routeParams = params;",
-    "  if (pattern.includes('[')) {",
-    "    if (mod.getStaticPaths === undefined) throw new Error(`dynamic route ${pattern} must export getStaticPaths`);",
-    "    const entry = expandStaticPaths(pattern, await mod.getStaticPaths()).find((e) => e.path === pathname);",
-    "    if (entry !== undefined) {",
-    "      props = entry.props;",
-    "      routeParams = entry.params;",
-    "    }",
-    "  }",
-    "  return renderOne(pattern, mod, routeParams, props, config);",
-    "}",
-    "export async function buildApiEndpoints(): Promise<ApiExecution[]> {",
-    "  const results: ApiExecution[] = [];",
-    "  for (const [pattern, mod] of Object.entries(apiModules)) {",
-    "    results.push(await executeApiRoute(mod, pattern));",
-    "  }",
-    "  return results;",
+    '  const outcome = await runLoad(pattern, mod, params, new Request(new URL(pathname, "http://localhost")));',
+    "  return outcomeToResult(pattern, mod, params, outcome, config);",
     "}",
     "export async function renderRuntimeRoute(",
     "  pattern: string,",
-    "  pathname: string,",
+    "  _pathname: string,",
     "  params: Record<string, string>,",
     "  request: Request,",
     "  config: KamskiConfig,",
-    "): Promise<{ title: string; meta: PageMeta | undefined; page: RenderedPage } | { skipped: true }> {",
+    "): Promise<",
+    "  | { title: string; meta: PageMeta | undefined; page: RenderedPage }",
+    "  | { skipped: true }",
+    "  | { redirect: { url: string; status: number } }",
+    "  | { notfound: true }",
+    "> {",
     "  const mod = modules[pattern];",
     "  if (mod === undefined) throw new Error(`unknown page pattern: ${pattern}`);",
     "  if (mod.prerender !== false) return { skipped: true };",
-    "  let props: Record<string, unknown> = {};",
-    "  let routeParams = params;",
-    "  if (pattern.includes('[') && mod.getStaticPaths !== undefined) {",
-    "    const entry = expandStaticPaths(pattern, await mod.getStaticPaths()).find((e) => e.path === pathname);",
-    "    if (entry !== undefined) {",
-    "      props = entry.props;",
-    "      routeParams = entry.params;",
-    "    }",
-    "  }",
-    "  return renderOne(pattern, mod, routeParams, props, config, request);",
-    "}",
-    "export async function executeRuntimeApiAt(",
-    "  pattern: string,",
-    "  params: Record<string, string>,",
-    "  request: Request,",
-    "): Promise<Response | null> {",
-    "  const mod = apiModules[pattern];",
-    "  if (mod === undefined) throw new Error(`unknown api pattern: ${pattern}`);",
-    "  return executeRuntimeApi(mod, pattern, { params, request });",
-    "}",
-    "export async function buildApiEndpointAt(",
-    "  pattern: string,",
-    "  params: Record<string, string>,",
-    "  path: string,",
-    "): Promise<ApiExecution> {",
-    "  const mod = apiModules[pattern];",
-    "  if (mod === undefined) throw new Error(`unknown api pattern: ${pattern}`);",
-    "  return executeApiRouteAt(mod, pattern, { params, path });",
+    "  const outcome = await runLoad(pattern, mod, params, request);",
+    "  return outcomeToResult(pattern, mod, params, outcome, config, request);",
     "}",
     "",
   ];
 }
 
-/**
- * 利用者プロジェクト向けのルート型（.kamski/types.d.ts の中身）。
- * パターンのリテラル型と、パターンごとの params の型を宣言する。
- * `*.md?raw` の宣言もここに置く：生成エントリが Markdown のソースを
- * 読むのに使い、利用者プロジェクトの型検査で解決できるようにする。
- */
-export function routeTypesSource(args: {
-  pages: { pattern: string }[];
-  apiRoutes: { pattern: string }[];
-}): string {
-  return [
-    "// kamski build が生成するルート型。手で編集しない。",
-    'declare module "*.md?raw" {',
-    "  const source: string;",
-    "  export default source;",
-    "}",
-    "",
-    'declare module "@kamski-js/frontend/routes" {',
-    `  export type RoutePath = ${unionOfPatterns(args.pages.map((page) => page.pattern))};`,
-    `  export type ApiPath = ${unionOfPatterns(args.apiRoutes.map((route) => route.pattern))};`,
-    "  export interface RouteParamsMap {",
-    ...args.pages.map(
-      (page) => `    ${JSON.stringify(page.pattern)}: ${paramsTypeFor(page.pattern)};`,
-    ),
-    "  }",
-    "  export type RouteParams<P extends RoutePath> = RouteParamsMap[P];",
-    "}",
-    "",
-  ].join("\n");
-}
-
-function unionOfPatterns(patterns: string[]): string {
-  return patterns.length === 0
-    ? "never"
-    : patterns.map((pattern) => JSON.stringify(pattern)).join(" | ");
-}
-
-function paramsTypeFor(pattern: string): string {
-  const names: string[] = [];
-  for (const segment of pattern.split("/")) {
-    if (segment.startsWith("[...") && segment.endsWith("]")) {
-      names.push(segment.slice(4, -1));
-    } else if (segment.startsWith("[") && segment.endsWith("]")) {
-      names.push(segment.slice(1, -1));
-    }
-  }
-  if (names.length === 0) {
-    return "Record<string, never>";
-  }
-  return `{ ${names.map((name) => `${JSON.stringify(name)}: string`).join("; ")} }`;
-}
-
-export function workerEntrySource(args: {
-  frameworkCloudflare: string;
-  config: KamskiConfig;
-  pages: string[];
-  apis: string[];
-  hasNotfound: boolean;
-}): string {
-  return [
-    "// kamski build が生成する Cloudflare Workers エントリ。型検査は利用者プロジェクト側で行う。",
-    `import { createWorker } from ${JSON.stringify(args.frameworkCloudflare)};`,
-    'import * as entry from "../server/entry-server.js";',
-    "export default createWorker({",
-    `  apis: ${JSON.stringify(args.apis)},`,
-    `  config: ${JSON.stringify(args.config)},`,
-    "  entry,",
-    `  hasNotfound: ${args.hasNotfound},`,
-    `  pages: ${JSON.stringify(args.pages)},`,
-    "});",
-    "",
-  ].join("\n");
-}
-
-export function wranglerConfigSource(args: { name: string; assetsDir: string }): string {
-  return `${JSON.stringify(
-    {
-      assets: {
-        binding: "ASSETS",
-        directory: args.assetsDir,
-        html_handling: "none",
-        run_worker_first: true,
-      },
-      compatibility_date: "2025-01-01",
-      main: "worker.ts",
-      name: args.name,
-    },
-    null,
-    2,
-  )}\n`;
-}
+export { routeTypesSource, workerEntrySource, wranglerConfigSource } from "./entry-types.ts";

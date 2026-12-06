@@ -1,27 +1,32 @@
 /**
  * 静的ビルド：routes/ を走査し、prerender 可能なルートをすべて SSR で
  * HTML に描画し、クライアント loader は island を使うページがある
- * 場合にだけバンドルする。
+ * 場合にだけバンドルする。ページのデータは load（サーバ側でのみ
+ * 実行される）が具体パスごとに用意する。
  *
  * 習った相手：Astro（デフォルトで SSG、ルートごとの prerender
  * オプトアウト、getStaticPaths）、Fresh（islands/ を走査して
  * クライアントバンドルを作る）、Sol（CLI が統括する：
  * manifest → render → assets）。
  *
- * バックエンド方針（ユーザーと決めた Astro 流）：kamski はバック
- * エンドを持たない。ルートハンドラは Web 標準の Request を受け取り
- * props を返すだけ。それ以上はこの境界の向こう側のアプリの仕事。
+ * バックエンドは @kamski-js/backend のエンドポイント宣言
+ * （endpoints/）に一本化した。ビルドは宣言を発見して生成エントリへ
+ * 束ね、実行時は1つの統合ハンドラがエンドポイントとページを振り
+ * 分ける（runtime.ts）。サーバ設定ファイル（kamski.server.ts）の
+ * createCtx が用意する ctx は、エンドポイントと load で共有する。
  */
 import { existsSync } from "node:fs";
 import { cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfigFromFile, build as viteBuild } from "vite-plus";
+import { collectBackendInputs } from "./backend-inputs.ts";
 import { writeCloudflareOutput } from "./cloudflare-files.ts";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
-import { buildRouteManifest, type ApiExecution, type PageMeta } from "./manifest.ts";
+import { buildRouteManifest, type PageMeta } from "./manifest.ts";
 import type { Middleware } from "./runtime-api.ts";
+import type { RuntimeRenderResult } from "./runtime.ts";
 import {
   islandEntrySource,
   loaderEntrySource,
@@ -40,7 +45,8 @@ import { type RenderedPage, renderDocument } from "./render.ts";
 export interface BuildResult {
   written: string[];
   skipped: string[];
-  endpoints: { path: string; file: string; contentType: string | null }[];
+  /** バックエンドのエンドポイント宣言の一覧（method と宣言パスの順）。 */
+  endpoints: { file: string; method: string; path: string }[];
   notes: string[];
   outDir: string;
 }
@@ -58,7 +64,7 @@ export interface ServerEntryModule {
   ): Promise<
     (
       | { path: string; title: string; meta: PageMeta | undefined; page: RenderedPage }
-      | { path: string; skipped: true }
+      | { path: string; skipped: true; note?: string }
     )[]
   >;
   renderRoute(
@@ -66,24 +72,18 @@ export interface ServerEntryModule {
     pathname: string,
     params: Record<string, string>,
     config: KamskiConfig,
-  ): Promise<{ title: string; meta: PageMeta | undefined; page: RenderedPage } | { skipped: true }>;
-  buildApiEndpoints(): Promise<ApiExecution[]>;
-  buildApiEndpointAt(
-    pattern: string,
-    concrete: { params: Record<string, string>; path: string },
-  ): Promise<ApiExecution>;
+  ): Promise<RuntimeRenderResult>;
   renderRuntimeRoute(
     pattern: string,
     pathname: string,
     params: Record<string, string>,
     request: Request,
     config: KamskiConfig,
-  ): Promise<{ title: string; meta: PageMeta | undefined; page: RenderedPage } | { skipped: true }>;
-  executeRuntimeApiAt(
-    pattern: string,
-    params: Record<string, string>,
-    request: Request,
-  ): Promise<Response | null>;
+  ): Promise<RuntimeRenderResult>;
+  /** バックエンドのディスパッチ。一致しなければ null（次へ渡す）。 */
+  executeBackend(request: Request): Promise<Response | null>;
+  endpointList: { file: string; method: string; path: string }[];
+  features: { endpointCount: number; hasLoad: boolean };
   middleware: Middleware | null;
 }
 
@@ -143,7 +143,8 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     framework = frameworkEntries(),
     routeFiles = await scanFiles(routesAbs),
     manifest = buildRouteManifest(routeFiles),
-    pages = manifest.routes.filter((r) => r.kind === "page"),
+    pages = manifest.routes,
+    backendInputs = await collectBackendInputs(root, config),
     allIslandFiles = await scanFiles(islandsAbs),
     islandFiles = allIslandFiles.filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
 
@@ -163,8 +164,11 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   await writeFile(
     serverEntry,
     serverEntrySource({
-      apiRoutes: manifest.routes.filter((r) => r.kind === "api"),
       appFile: manifest.appFile,
+      backendBuild: backendInputs.backend?.build ?? null,
+      backendDispatch: backendInputs.backend?.dispatch ?? null,
+      endpointsAbsDir: backendInputs.endpointsAbsDir,
+      endpointsFiles: backendInputs.endpointsFiles,
       frameworkIndex: framework.index,
       islandFiles,
       islandsAbsDir: islandsAbs,
@@ -174,21 +178,19 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       pages,
       root,
       routesDir: config.routesDir,
+      serverFile: backendInputs.serverFile,
     }),
   );
 
-  await writeFile(
-    join(workDir, "types.d.ts"),
-    routeTypesSource({
-      apiRoutes: manifest.routes.filter((r) => r.kind === "api"),
-      pages,
-    }),
-  );
+  await writeFile(join(workDir, "types.d.ts"), routeTypesSource({ pages }));
 
-  const alias = [
+  const alias: { find: string | RegExp; replacement: string }[] = [
     { find: "@kamski-js/frontend/client", replacement: framework.client },
     { find: /^@kamski-js\/frontend$/u, replacement: framework.index },
   ];
+  if (backendInputs.backend !== null) {
+    alias.push({ find: /^@kamski-js\/backend$/u, replacement: backendInputs.backend.index });
+  }
   await viteBuild({
     build: { emptyOutDir: true, outDir: join(workDir, "server"), ssr: serverEntry },
     configFile: false,
@@ -210,9 +212,13 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   const rendered = await serverModule.renderAll(config);
   const routes: RenderedRoute[] = [];
   const skipped: string[] = [];
+  const notes: string[] = [];
   for (const item of rendered) {
     if ("skipped" in item) {
       skipped.push(item.path);
+      if (item.note !== undefined) {
+        notes.push(item.note);
+      }
     } else {
       routes.push(item);
     }
@@ -248,13 +254,6 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     await writeFile(target, html);
     written.push(relative(root, target));
   }
-  const { endpoints, notes } = await writeApiEndpoints({
-    outDir,
-    root,
-    serverModule,
-    skipped,
-    written,
-  });
   const publicAbs = join(root, config.publicDir);
   if (existsSync(publicAbs)) {
     const publicFiles = await scanFiles(publicAbs);
@@ -263,46 +262,26 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       written.push(relative(root, join(outDir, file)));
     }
   }
-  await writeCloudflareOutput({
-    apis: manifest.routes.filter((r) => r.kind === "api").map((r) => r.pattern),
-    config,
-    hasNotfound: manifest.notfoundFile !== null,
-    pages: pages.map((page) => page.pattern),
-    root,
-    workDir,
-  });
+  if (serverModule.features.endpointCount > 0 || serverModule.features.hasLoad) {
+    // Workers 統合は未対応である。バックエンド抜きの Worker 出力を
+    // 黙って作らず、理由を報告して出力自体を省く。
+    notes.push(
+      "cloudflare output was skipped: apps using endpoints or load are not supported on Cloudflare Workers yet (Node only)",
+    );
+  } else {
+    await writeCloudflareOutput({
+      config,
+      hasNotfound: manifest.notfoundFile !== null,
+      pages: pages.map((page) => page.pattern),
+      root,
+      workDir,
+    });
+  }
+  const endpoints = serverModule.endpointList.toSorted((a, b) =>
+    `${a.method} ${a.path}`.localeCompare(`${b.method} ${b.path}`),
+  );
   const sortedWritten = written.toSorted();
   return { endpoints, notes, outDir, skipped, written: sortedWritten };
-}
-
-async function writeApiEndpoints(args: {
-  serverModule: ServerEntryModule;
-  outDir: string;
-  root: string;
-  written: string[];
-  skipped: string[];
-}): Promise<{ endpoints: BuildResult["endpoints"]; notes: string[] }> {
-  const endpoints: BuildResult["endpoints"] = [];
-  const notes: string[] = [];
-  for (const execution of await args.serverModule.buildApiEndpoints()) {
-    if (execution.skipped) {
-      args.skipped.push(execution.pattern);
-    } else {
-      notes.push(...execution.notes);
-      for (const endpoint of execution.endpoints) {
-        const target = join(args.outDir, endpoint.path.slice(1));
-        await mkdir(dirname(target), { recursive: true });
-        await writeFile(target, endpoint.body);
-        args.written.push(relative(args.root, target));
-        endpoints.push({
-          contentType: endpoint.contentType,
-          file: relative(args.root, target),
-          path: endpoint.path,
-        });
-      }
-    }
-  }
-  return { endpoints: endpoints.toSorted((a, b) => a.path.localeCompare(b.path)), notes };
 }
 
 function outputPathFor(outDir: string, path: string): string {

@@ -5,10 +5,15 @@
  * 静的成果物は Workers Assets のバインディング（env.ASSETS）から
  * 引き、候補の順序は Node 版と同じ [rel, rel.html, rel/index.html]
  * （"/" は index.html のみ）。env はアダプタ自身が ASSETS を引く
- * ためだけに使い、ページ・api・middleware へは渡さない（バイン
+ * ためだけに使い、ページ・middleware へは渡さない（バイン
  * ディングを利用側コードへ公開しない）。実行経路に Node の API は
  * 使わない（celld の Node 互換は Partial であり、Workers の形に
  * 合わせることがそのまま celld 互換の条件になる）。
+ *
+ * Workers で配信できるのはフロントだけのアプリに限る。エンド
+ * ポイントや load を使うアプリの Worker 出力はビルドが作らない
+ * （build.ts が理由を報告して省く）ため、生成エントリの
+ * executeBackend は常に null を返す前提でよい。
  */
 import type { KamskiConfig } from "./config.ts";
 import { createRouter } from "./router.ts";
@@ -33,7 +38,6 @@ export interface WorkerEnv {
 export interface WorkerApp {
   config: KamskiConfig;
   pages: string[];
-  apis: string[];
   hasNotfound: boolean;
   entry: RuntimeEntry;
 }
@@ -63,7 +67,6 @@ function createAssetsResolver(assets: WorkerAssets | undefined, request: Request
 
 export function createWorker(app: WorkerApp): Worker {
   const runtimeApp: RuntimeApp = {
-    apis: createRouter(app.apis.map((pattern) => ({ pattern, value: pattern }))),
     config: app.config,
     entry: app.entry,
     hasNotfound: app.hasNotfound,

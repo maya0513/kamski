@@ -7,12 +7,15 @@
  * 責務であり、この核に Cloudflare Workers 向けアダプタを足すときも
  * ここは触らない（celld は Workers 互換のため、そのまま動く）。
  *
- * 配信の規則（ハイブリッド静的優先）：
- * - GET／HEAD ではまず静的成果物（dist）を探し、あれば再描画しない。
+ * 配信の規則（統合ハンドラ）：
+ * - まずバックエンドのディスパッチ表に一致する要求をエンドポイント
+ *   へ渡す。一致しなければ次へ進む（生成エントリの executeBackend が
+ *   null を返す）。エンドポイントに _middleware は適用されない。
+ * - GET／HEAD では次に静的成果物（dist）を探し、あれば再描画しない。
  * - ランタイムが描くのは prerender = false のページだけであり、
- *   api は全メソッドを実行し、Response をそのまま返す。
- * - _middleware（ルートのみ）は動的な処理（ページと api）にだけ
- *   適用される。静的成果物は middleware を通らない。
+ *   リクエストごとに load → 描画を行う。
+ * - _middleware（ルートのみ）は動的なページ処理にだけ適用される。
+ *   静的成果物は middleware を通らない。
  * リクエストをまたぐ状態はモジュールスコープに持たない（isolate が
  * 退役する環境でも壊れないため）。
  */
@@ -28,6 +31,13 @@ export interface RuntimeRendered {
   page: RenderedPage;
 }
 
+/** 生成エントリの描画関数の戻り値。load の結果値（redirect / notFound）を含む。 */
+export type RuntimeRenderResult =
+  | RuntimeRendered
+  | { skipped: true }
+  | { redirect: { url: string; status: number } }
+  | { notfound: true };
+
 /** 生成エントリがランタイム向けに公開する関数の形。 */
 export interface RuntimeEntry {
   renderRuntimeRoute(
@@ -36,25 +46,21 @@ export interface RuntimeEntry {
     params: Record<string, string>,
     request: Request,
     config: KamskiConfig,
-  ): Promise<RuntimeRendered | { skipped: true }>;
+  ): Promise<RuntimeRenderResult>;
   renderRoute(
     pattern: string,
     pathname: string,
     params: Record<string, string>,
     config: KamskiConfig,
-  ): Promise<RuntimeRendered | { skipped: true }>;
-  executeRuntimeApiAt(
-    pattern: string,
-    params: Record<string, string>,
-    request: Request,
-  ): Promise<Response | null>;
+  ): Promise<RuntimeRenderResult>;
+  /** バックエンドのディスパッチ。一致しなければ null（次へ渡す）。 */
+  executeBackend(request: Request): Promise<Response | null>;
   middleware: Middleware | null;
 }
 
 export interface RuntimeApp {
   config: KamskiConfig;
   pages: Router<string>;
-  apis: Router<string>;
   hasNotfound: boolean;
   entry: RuntimeEntry;
 }
@@ -88,12 +94,19 @@ function documentResponse(app: RuntimeApp, status: number, rendered: RuntimeRend
   });
 }
 
+function redirectResponse(result: { url: string; status: number }): Response {
+  return new Response(null, {
+    headers: { location: result.url },
+    status: result.status,
+  });
+}
+
 async function notFoundResponse(app: RuntimeApp): Promise<Response> {
   if (!app.hasNotfound) {
     return textResponse(404, "not found");
   }
   const rendered = await app.entry.renderRoute("/404", "/404", {}, app.config);
-  if ("skipped" in rendered) {
+  if (!("page" in rendered)) {
     return textResponse(404, "not found");
   }
   return documentResponse(app, 404, rendered);
@@ -104,15 +117,6 @@ export function createRuntimeHandler(
   resolveStatic: StaticResolver,
 ): (request: Request) => Promise<Response> {
   const dispatch = async (request: Request, pathname: string): Promise<Response> => {
-    const apiMatch = app.apis.match(pathname);
-    if (apiMatch !== null) {
-      const response = await app.entry.executeRuntimeApiAt(
-        apiMatch.pattern,
-        apiMatch.params,
-        request,
-      );
-      return response ?? (await notFoundResponse(app));
-    }
     const pageMatch = app.pages.match(pathname);
     if (pageMatch !== null) {
       const rendered = await app.entry.renderRuntimeRoute(
@@ -122,10 +126,13 @@ export function createRuntimeHandler(
         request,
         app.config,
       );
-      if ("skipped" in rendered) {
-        return notFoundResponse(app);
+      if ("page" in rendered) {
+        return documentResponse(app, 200, rendered);
       }
-      return documentResponse(app, 200, rendered);
+      if ("redirect" in rendered) {
+        return redirectResponse(rendered.redirect);
+      }
+      return notFoundResponse(app);
     }
     return notFoundResponse(app);
   };
@@ -135,6 +142,10 @@ export function createRuntimeHandler(
       let { pathname } = url;
       if (pathname.length > 1 && pathname.endsWith("/")) {
         pathname = pathname.slice(0, -1);
+      }
+      const backendResponse = await app.entry.executeBackend(request);
+      if (backendResponse !== null) {
+        return backendResponse;
       }
       if (request.method === "GET" || request.method === "HEAD") {
         const staticResponse = await resolveStatic(pathname);
