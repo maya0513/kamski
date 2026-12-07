@@ -242,6 +242,14 @@ function assertDeclaration(options: unknown): void {
       `endpoint ${raw.method} ${raw.path} must declare auth: "public" or { requires: [...] } (default is deny)`,
     );
   }
+  const requiresValue = (authValue as { requires?: unknown } | null)?.requires;
+  if (Array.isArray(requiresValue) && requiresValue.length === 0) {
+    // 空の requires は「認証が要ると宣言しながら何も要求しない」
+    // 状態であり、既定拒否の穴になるため定義時に落とす。
+    throw new TypeError(
+      `endpoint ${raw.method} ${raw.path} declares auth with an empty requires list: declare at least one requirement, or use "public"`,
+    );
+  }
 }
 
 /**

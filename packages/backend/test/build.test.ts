@@ -12,7 +12,7 @@ import {
   routeTableSource,
   type RouteTableEntry,
 } from "../src/build.ts";
-import { createDispatcher, parsePath } from "../src/index.ts";
+import { createDispatcher, endpoint, parsePath, v, type Endpoint } from "../src/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url)),
   fixtures = (name: string): string => join(here, "fixtures", name);
@@ -108,6 +108,17 @@ describe("routeTableData and the access check", () => {
       "/a/[x]",
       "/c",
     ]);
+  });
+
+  it("routeTableData rejects a required declaration with an empty requires list", () => {
+    const ep = endpoint(
+      { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/x" },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    const forged = { ...ep, access: { kind: "required", requires: [] } } as unknown as Endpoint;
+    expect(() => routeTableData([{ endpoint: forged, file: "x.ts" }])).toThrow(
+      "empty requires list",
+    );
   });
 
   it("assertAccessDeclared rejects entries without an access declaration", () => {

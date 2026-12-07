@@ -24,6 +24,27 @@ const routes: RouteEntry[] = [
 ];
 
 describe("dispatchRequest (fallthrough for integrated handlers)", () => {
+  it("fails closed when a required declaration has an empty requires list", async () => {
+    const forged: Endpoint = {
+      ...healthEp,
+      access: { kind: "required", requires: [] },
+    };
+    const forgedRoutes: RouteEntry[] = [
+      route({
+        auth: forged.access.kind,
+        endpoint: forged,
+        method: forged.method,
+        path: forged.path,
+        segments: forged.segments,
+      }),
+    ];
+    const response = await dispatchRequest(forgedRoutes, new Request("http://localhost/health"), {
+      ctx: null,
+    });
+    expect(response?.status).toBe(403);
+    await expect(response?.json()).resolves.toEqual({ error: "forbidden" });
+  });
+
   it("returns the endpoint response when a route matches", async () => {
     const response = await dispatchRequest(routes, new Request("http://localhost/health"), {
       ctx: null,

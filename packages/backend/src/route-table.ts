@@ -70,6 +70,15 @@ function sortKey(entry: RouteTableEntry): string {
 
 /** 発見した宣言から表のデータを作る。重複は落とし、並び替える。 */
 export function routeTableData(discovered: readonly DiscoveredEndpoint[]): RouteTableEntry[] {
+  for (const found of discovered) {
+    // 定義時検査（endpoint）と同じ規則を表側でも確認する：
+    // アクセスが required なのに requires が空の宣言は、既定拒否の穴として落とす。
+    if (found.endpoint.access.kind === "required" && found.endpoint.access.requires.length === 0) {
+      throw new Error(
+        `route declares auth with an empty requires list: ${found.endpoint.method} ${found.endpoint.path} (${found.file})`,
+      );
+    }
+  }
   const entries: RouteTableEntry[] = discovered.map((found) => ({
     auth: found.endpoint.access.kind,
     file: found.file,

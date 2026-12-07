@@ -103,6 +103,12 @@ describe("endpoint declaration errors", () => {
     ).toThrow("path must be a string");
   });
 
+  it("rejects an empty requires list (required must require something)", () => {
+    expect(() =>
+      endpoint({ auth: { requires: [] }, method: "GET", output, path: "/x" } as never, okHandler),
+    ).toThrow("empty requires list");
+  });
+
   it("accepts every supported method and rejects the empty method", () => {
     for (const method of ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"] as const) {
       expect(endpoint({ auth: "public", method, output, path: "/x" }, okHandler).method).toBe(

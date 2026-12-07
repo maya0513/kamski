@@ -197,6 +197,11 @@ async function runEndpointChecked(
   if (entry.auth !== endpoint.access.kind) {
     return json(403, { error: "forbidden" });
   }
+  // アクセスが required なのに requires が空の宣言は、定義時検査をすり抜けた
+  // 偽造であり、何も要求しないまま通すことはしない（fail-closed）。
+  if (endpoint.access.kind === "required" && endpoint.access.requires.length === 0) {
+    return json(403, { error: "forbidden" });
+  }
   const resolved: unknown[] = [];
   if (endpoint.access.kind === "required") {
     for (const req of endpoint.access.requires) {
