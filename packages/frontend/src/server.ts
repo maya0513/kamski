@@ -6,87 +6,19 @@
  * Cloudflare Workers アダプタは、核と生成エントリをそのまま使い、
  * 静的解決を Workers Assets に替えた別のアダプタとして足す。
  */
-import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { extname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "./build.ts";
 import { buildRouteManifest } from "./manifest.ts";
 import { createRouter } from "./router.ts";
-import { createRuntimeHandler, errorMessage, type StaticResolver } from "./runtime.ts";
+import { createRuntimeHandler, errorMessage } from "./runtime.ts";
+import { createStaticResolver } from "./static-files.ts";
 
 export interface RuntimeServer {
   port: number;
   close(): Promise<void>;
-}
-
-const MIME_TYPES: Record<string, string> = {
-  ".css": "text/css; charset=utf-8",
-  ".html": "text/html; charset=utf-8",
-  ".ico": "image/x-icon",
-  ".jpeg": "image/jpeg",
-  ".jpg": "image/jpeg",
-  ".js": "text/javascript; charset=utf-8",
-  ".json": "application/json",
-  ".md": "text/plain; charset=utf-8",
-  ".png": "image/png",
-  ".svg": "image/svg+xml",
-  ".txt": "text/plain; charset=utf-8",
-};
-
-async function readFileOrNull(path: string): Promise<Buffer | null> {
-  try {
-    return await readFile(path);
-  } catch {
-    return null;
-  }
-}
-
-interface StaticHit {
-  body: Uint8Array<ArrayBuffer>;
-  contentType: string;
-}
-
-function createStaticResolver(outDir: string): StaticResolver {
-  // サーバ起動時にビルドされる dist は稼働中は変わらない。解決結果
-  // （当たらなかったことも含む）を pathname ごとに覚え、リクエスト
-  // ごとのファイル読み込み（候補最大3件の readFile）を避ける。
-  const cache = new Map<string, StaticHit | null>();
-  const probe = async (pathname: string): Promise<StaticHit | null> => {
-    const rel = pathname === "/" ? "index.html" : pathname.slice(1),
-      candidates = pathname === "/" ? [rel] : [rel, `${rel}.html`, join(rel, "index.html")],
-      // Candidate は URL の pathname 由来であり、正規化で `..` は到達しない。
-      bodies = await Promise.all(
-        candidates.map(async (candidate) => {
-          const body = await readFileOrNull(join(outDir, candidate));
-          return body;
-        }),
-      ),
-      hit = candidates.findIndex((_, index) => bodies[index] !== null);
-    if (hit === -1) {
-      return null;
-    }
-    const candidate = candidates[hit] as string;
-    return {
-      body: new Uint8Array(bodies[hit] as Buffer),
-      contentType: MIME_TYPES[extname(candidate)] ?? "application/octet-stream",
-    };
-  };
-  return async (pathname: string): Promise<Response | null> => {
-    let hit = cache.get(pathname);
-    if (hit === undefined) {
-      hit = await probe(pathname);
-      cache.set(pathname, hit);
-    }
-    if (hit === null) {
-      return null;
-    }
-    return new Response(hit.body, {
-      headers: { "content-type": hit.contentType },
-      status: 200,
-    });
-  };
 }
 
 async function toRequest(req: IncomingMessage): Promise<Request> {
