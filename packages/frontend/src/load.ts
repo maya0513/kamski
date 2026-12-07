@@ -37,6 +37,19 @@ export type LoadResult = Record<string, unknown> | RedirectResult | NotFoundResu
 export type LoadFunction = (context: LoadContext) => Promise<LoadResult> | LoadResult;
 
 /**
+ * ページコンポーネントの props 型を、そのページの load の戻り値から
+ * 導く型ヘルパ。load が返す props オブジェクトの型だけを取り出し、
+ * 専用の結果値（redirect / notFound）は除く。書き方は足すだけで、
+ * 既存の手書き props 型はそのまま使える。
+ *
+ * 例：`function Page(props: LoadProps<typeof load>) { ... }`
+ */
+export type LoadProps<F extends LoadFunction> = Exclude<
+  Awaited<ReturnType<F>>,
+  RedirectResult | NotFoundResult
+>;
+
+/**
  * Load ページの明示キャッシュの宣言（prerender = false のページが
  * export する）。既定はキャッシュなしであり、宣言したページだけが
  * ランタイム内のメモリに結果を保持する。認証が絡む要求では宣言が

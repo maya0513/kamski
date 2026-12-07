@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import {
   isNotFoundResult,
   isPropsObject,
@@ -7,6 +7,8 @@ import {
   notFound,
   redirect,
   resolveLoadOutcome,
+  type LoadFunction,
+  type LoadProps,
   type PageCacheDeclaration,
 } from "../src/load.ts";
 
@@ -89,6 +91,34 @@ describe("resolveLoadOutcome", () => {
     expect(() => resolveLoadOutcome("/p", { request: null })).toThrow(
       'load for /p must not return the reserved keys "params" or "request" in props',
     );
+  });
+});
+
+const propsLoad = async (): Promise<{ name: string; count: number }> => {
+  await Promise.resolve();
+  return { count: 1, name: "Ada" };
+};
+
+const branchLoad = ():
+  | { name: string }
+  | ReturnType<typeof redirect>
+  | ReturnType<typeof notFound> => ({ name: "Ada" });
+
+const syncLoad = (): { ok: boolean } => ({ ok: true });
+
+describe("LoadProps", () => {
+  it("derives the props type from a load that always returns props", () => {
+    expectTypeOf<LoadProps<typeof propsLoad>>().toEqualTypeOf<{ name: string; count: number }>();
+  });
+
+  it("excludes the redirect and notFound results from the union", () => {
+    expectTypeOf<LoadProps<typeof branchLoad>>().toEqualTypeOf<{ name: string }>();
+  });
+
+  it("works with a synchronous load and stays assignable to LoadFunction", () => {
+    const asLoadFunction: LoadFunction = syncLoad;
+    expectTypeOf<LoadProps<typeof syncLoad>>().toEqualTypeOf<{ ok: boolean }>();
+    expect(asLoadFunction).toBe(syncLoad);
   });
 });
 
