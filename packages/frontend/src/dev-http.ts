@@ -3,8 +3,10 @@
  *
  * 配信するもの：ページ（リクエスト時に描画。動的ルートは URL の
  * params で描き、load と prerender = false のページはランタイムと
- * 同じ規則で扱う）、バックエンドのエンドポイント（静的資産の後に
- * 判定し、一致しなければページへ進む）、public/ のファイル、
+ * 同じ規則で扱う）、バックエンドのエンドポイント（静的資産や
+ * ページより先に判定し、一致しなければ次へ進む。ランタイムと
+ * 同じ順序であり、_middleware はページ処理にだけ適用される）、
+ * public/ のファイル、
  * .kamski 配下にビルドしたクライアント資産。ビルドに失敗している
  * 間はページとエンドポイントへのリクエストにエラーを返し、最後に
  * 成功した状態では配信しない。ページには再読み込み用の SSE
@@ -21,56 +23,19 @@
  * で実体が2つになり、@preact/signals のフックが描画側に繋がらず
  * ハイドレーションが壊れるためである。
  */
-import { access, readFile } from "node:fs/promises";
+import { access } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { extname, join } from "node:path";
+import { join } from "node:path";
 import type { TransformResult, ViteDevServer } from "vite-plus";
 import type { DevContext, DevState } from "./dev.ts";
-import { RELOAD_PATH, sendNotfound, sendPage, sendRenderOutcome } from "./dev-render.ts";
-
-const MIME_TYPES: Record<string, string> = {
-  ".css": "text/css; charset=utf-8",
-  ".html": "text/html; charset=utf-8",
-  ".ico": "image/x-icon",
-  ".jpeg": "image/jpeg",
-  ".jpg": "image/jpeg",
-  ".js": "text/javascript; charset=utf-8",
-  ".json": "application/json",
-  ".md": "text/plain; charset=utf-8",
-  ".png": "image/png",
-  ".svg": "image/svg+xml",
-  ".txt": "text/plain; charset=utf-8",
-  ".webp": "image/webp",
-  ".xml": "application/xml; charset=utf-8",
-};
-
-function sendText(res: ServerResponse, status: number, body: string): void {
-  res.writeHead(status, { "content-type": "text/plain; charset=utf-8" });
-  res.end(body);
-}
-
-async function readFileOrNull(path: string): Promise<Buffer | null> {
-  try {
-    return await readFile(path);
-  } catch {
-    return null;
-  }
-}
-
-async function serveFile(res: ServerResponse, dir: string, rel: string): Promise<boolean> {
-  // 引数 rel は URL の pathname 由来であり、正規化で `..` セグメントは到達しない。
-  // 絶対パスでも join は dir の下に保つため、dir の外は読まれない。
-  const target = join(dir, rel);
-  const body = await readFileOrNull(target);
-  if (body === null) {
-    return false;
-  }
-  res.writeHead(200, {
-    "content-type": MIME_TYPES[extname(target)] ?? "application/octet-stream",
-  });
-  res.end(body);
-  return true;
-}
+import {
+  RELOAD_PATH,
+  applyMiddleware,
+  notFoundResponse,
+  outcomeToResponse,
+  sendPage,
+} from "./dev-render.ts";
+import { sendText, serveAssets, serveGeneratedAndPublic } from "./dev-static.ts";
 
 /** Node のリクエストを fetch 形に変える（server.ts の変換と同じ規則）。 */
 async function toFetchRequest(req: IncomingMessage, url: URL): Promise<Request> {
@@ -189,53 +154,96 @@ async function handlePage(args: {
   pattern: string;
   params: Record<string, string>;
   pathname: string;
-  url: URL;
+  request: Request;
   req: IncomingMessage;
   res: ServerResponse;
   loaderSrc: string;
 }): Promise<void> {
-  const { state, pathname, req, url, res, loaderSrc } = args;
-  const outcome = await state.module.renderRoute(args.pattern, pathname, args.params, state.config);
-  if (await sendRenderOutcome({ loaderSrc, outcome, res, state })) {
-    return;
-  }
-  // Prerender = false のページはリクエスト（と load）で描く。
-  const runtimeOutcome = await state.module.renderRuntimeRoute(
-    args.pattern,
-    pathname,
-    args.params,
-    await toFetchRequest(req, url),
-    state.config,
-  );
-  if (!(await sendRenderOutcome({ loaderSrc, outcome: runtimeOutcome, res, state }))) {
-    await sendNotfound(state, res, loaderSrc);
-  }
+  const { state, pathname, request, res, loaderSrc } = args;
+  const run = async (): Promise<Response> => {
+    const rendered = await outcomeToResponse({
+      loaderSrc,
+      outcome: await state.module.renderRoute(args.pattern, pathname, args.params, state.config),
+      state,
+    });
+    if (rendered !== null) {
+      return rendered;
+    }
+    // Prerender = false のページはリクエスト（と load）で描く。
+    const runtimeRendered = await outcomeToResponse({
+      loaderSrc,
+      outcome: await state.module.renderRuntimeRoute(
+        args.pattern,
+        pathname,
+        args.params,
+        request,
+        state.config,
+      ),
+      state,
+    });
+    if (runtimeRendered !== null) {
+      return runtimeRendered;
+    }
+    return notFoundResponse(state, loaderSrc);
+  };
+  await sendFetchResponse(args.req, res, await applyMiddleware(state, request, run));
 }
 
-/** 生成画像とフィードを配信する。どちらにも当たらなければ false。 */
-async function serveGenerated(
-  ctx: DevContext,
-  pathname: string,
-  res: ServerResponse,
-): Promise<boolean> {
-  // 生成画像は staging（.kamski/images）から配信する（ビルドの dist/images と同じパス規則）。
+/**
+ * ビルド済みの状態がある場合の配信。判定の順序はランタイムと
+ * 同じである：エンドポイント → 静的資産 → ページ（_middleware
+ * 適用）。観測フックは dev では dispatcher 側だけが通知する
+ * （ランタイムとの相違として仕様に残す）。
+ */
+async function handleBuiltRequest(options: {
+  ctx: DevContext;
+  pathname: string;
+  req: IncomingMessage;
+  res: ServerResponse;
+  state: DevState;
+  url: URL;
+}): Promise<void> {
+  const { ctx, pathname, req, res, state, url } = options;
+  // Loader は Vite のモジュールグラフから配信する（ファイル冒頭の注記）。
+  const loaderSrc = `/@fs/${join(ctx.workDir, "entry-client.tsx")}`;
+  const request = await toFetchRequest(req, url);
+  // エンドポイントは静的資産やページより先に判定し、一致しなければ
+  // 次へ進む（ランタイムと同じ順序。_middleware は適用されない）。
+  const backendResponse = await state.module.executeBackend(request);
+  if (backendResponse !== null) {
+    await sendFetchResponse(req, res, backendResponse);
+    return;
+  }
+  if (await serveAssets(ctx, pathname, res)) {
+    return;
+  }
+  // 静的資産の配信は GET／HEAD だけ（ランタイムと同じ規則）。
   if (
-    pathname.startsWith("/images/") &&
-    (await serveFile(res, join(ctx.workDir, "images"), pathname.slice("/images/".length)))
+    (request.method === "GET" || request.method === "HEAD") &&
+    (await serveGeneratedAndPublic(ctx, pathname, res))
   ) {
-    return true;
+    return;
   }
-  // フィードは生成物が正であり、public の同名ファイルより優先する
-  // （ビルドが public の複写の後にフィードを書くのと同じ規則）。
-  if ("state" in ctx.status) {
-    const feedXml = ctx.status.state.feeds.get(pathname);
-    if (feedXml !== undefined) {
-      res.writeHead(200, { "content-type": "application/rss+xml; charset=utf-8" });
-      res.end(feedXml);
-      return true;
-    }
+  const pageMatch = state.pages.match(pathname);
+  if (pageMatch !== null) {
+    await handlePage({
+      loaderSrc,
+      params: pageMatch.params,
+      pathname,
+      pattern: pageMatch.pattern,
+      req,
+      request,
+      res,
+      state,
+    });
+    return;
   }
-  return false;
+  // 一致しないパスも _middleware で包んで 404 を返す（ランタイムと同じ規則）。
+  const runNotFound = async (): Promise<Response> => {
+    const response = await notFoundResponse(state, loaderSrc);
+    return response;
+  };
+  await sendFetchResponse(req, res, await applyMiddleware(state, request, runNotFound));
 }
 
 async function handleRequest(
@@ -278,47 +286,19 @@ async function handleRequest(
   ) {
     return;
   }
-  if (pathname.startsWith("/assets/")) {
-    if (!(await serveFile(res, ctx.assetsDir, pathname.slice("/assets/".length)))) {
-      sendText(res, 404, "not found");
-    }
+  if ("state" in ctx.status) {
+    await handleBuiltRequest({ ctx, pathname, req, res, state: ctx.status.state, url });
     return;
   }
-  if (await serveGenerated(ctx, pathname, res)) {
+  // ビルドが失敗している間は、最後に成功した生成物と public だけを
+  // 配信し、それ以外（ページとエンドポイント）にはエラーを返す。
+  if (await serveAssets(ctx, pathname, res)) {
     return;
   }
-  if (await serveFile(res, join(ctx.root, ctx.config.publicDir), pathname.slice(1))) {
+  if (await serveGeneratedAndPublic(ctx, pathname, res)) {
     return;
   }
-  if ("error" in ctx.status) {
-    sendText(res, 500, `kamski dev: build failed: ${ctx.status.error}`);
-    return;
-  }
-  const { state } = ctx.status;
-  // Loader は Vite のモジュールグラフから配信する（ファイル冒頭の注記）。
-  const loaderSrc = `/@fs/${join(ctx.workDir, "entry-client.tsx")}`;
-  // エンドポイントはページより先に判定し、一致しなければページへ
-  // 進む（_middleware は適用されない）。
-  const backendResponse = await state.module.executeBackend(await toFetchRequest(req, url));
-  if (backendResponse !== null) {
-    await sendFetchResponse(req, res, backendResponse);
-    return;
-  }
-  const pageMatch = state.pages.match(pathname);
-  if (pageMatch !== null) {
-    await handlePage({
-      loaderSrc,
-      params: pageMatch.params,
-      pathname,
-      pattern: pageMatch.pattern,
-      req,
-      res,
-      state,
-      url,
-    });
-    return;
-  }
-  await sendNotfound(state, res, loaderSrc);
+  sendText(res, 500, `kamski dev: build failed: ${ctx.status.error}`);
 }
 
 async function sendError(ctx: DevContext, res: ServerResponse, error: unknown): Promise<void> {

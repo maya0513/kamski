@@ -1,10 +1,14 @@
 /**
  * Dev サーバのページ描画の出口（dev-http.ts から分割）。
  *
- * 描画結果（ページ／ストリーム／redirect／notFound）を Node の
- * 応答に変える。ページには Vite の HMR クライアントと再読み込み
- * 用の SSE クライアントを差し込む（dev のみ）。ストリーミングの
- * 結果は、逐次表示より正しさを優先して読み切ってから返す。
+ * 描画結果（ページ／ストリーム／redirect／notFound）を Response に
+ * 変える。ページには Vite の HMR クライアントと再読み込み用の SSE
+ * クライアントを差し込む（dev のみ）。ストリーミングの結果は、
+ * 逐次表示より正しさを優先して読み切ってから返す。
+ *
+ * Response の形で返すのは、dev でも _middleware をランタイムと
+ * 同じ規則でページ処理に適用するためである（dev-http.ts が
+ * Request／Response の境界で受け渡す）。
  */
 import type { ServerResponse } from "node:http";
 import type { ServerEntryModule } from "./build.ts";
@@ -17,22 +21,14 @@ const VITE_CLIENT_SCRIPT = '<script type="module" src="/@vite/client"></script>'
 export const RELOAD_PATH = "/__kamski/reload";
 const RELOAD_SCRIPT = `<script>new EventSource("${RELOAD_PATH}").addEventListener("message", () => { location.reload(); });</script>`;
 
-function sendPlainNotFound(res: ServerResponse): void {
-  res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-  res.end("not found");
-}
-
 type Rendered = Extract<Awaited<ReturnType<ServerEntryModule["renderRoute"]>>, { page: unknown }>;
 type RenderOutcome = Awaited<ReturnType<ServerEntryModule["renderRoute"]>>;
 
-export function sendPage(args: {
-  res: ServerResponse;
-  status: number;
-  state: DevState;
-  rendered: Rendered;
-  loaderSrc: string;
-}): void {
-  const { res, state, rendered } = args,
+const HTML_HEADERS = { "content-type": "text/html; charset=utf-8" } as const;
+
+/** ページの HTML を組み立てる（dev 専用のスクリプト差し込みを含む）。 */
+function pageHtml(args: { state: DevState; rendered: Rendered; loaderSrc: string }): string {
+  const { state, rendered } = args,
     html = renderDocument({
       lang: state.config.lang,
       loaderSrc: args.loaderSrc,
@@ -45,40 +41,71 @@ export function sendPage(args: {
         navigation: state.config.clientNavigation === true,
       }),
     });
-  res.writeHead(args.status, { "content-type": "text/html; charset=utf-8" });
-  res.end(html.replace("</body>", `${VITE_CLIENT_SCRIPT}${RELOAD_SCRIPT}</body>`));
+  return html.replace("</body>", `${VITE_CLIENT_SCRIPT}${RELOAD_SCRIPT}</body>`);
 }
 
-export async function sendNotfound(
-  state: DevState,
-  res: ServerResponse,
-  loaderSrc: string,
-): Promise<void> {
-  if (!state.hasNotfound) {
-    sendPlainNotFound(res);
-    return;
-  }
-  const rendered = await state.module.renderRoute("/404", "/404", {}, state.config);
-  if (!("page" in rendered)) {
-    sendPlainNotFound(res);
-    return;
-  }
-  sendPage({ loaderSrc, res, state, rendered, status: 404 });
+export function sendPage(args: {
+  res: ServerResponse;
+  status: number;
+  state: DevState;
+  rendered: Rendered;
+  loaderSrc: string;
+}): void {
+  args.res.writeHead(args.status, HTML_HEADERS);
+  args.res.end(pageHtml(args));
 }
 
 /**
- * 描画結果を応答に変える。応答を送ったら true、{ skipped: true }
- * （prerender = false のページ）で何も送らなければ false を返す。
- * load の redirect は Location ヘッダで返し、notFound は 404
- * ページに倒す（ランタイムと同じ規則）。
+ * 404 の応答。_404 ページがあればそれを描き、無ければ（あるいは
+ * 描画結果がページでなければ）テキストの 404 に倒す（ランタイムと
+ * 同じ規則）。
  */
-export async function sendRenderOutcome(args: {
+export async function notFoundResponse(state: DevState, loaderSrc: string): Promise<Response> {
+  if (state.hasNotfound) {
+    const rendered = await state.module.renderRoute("/404", "/404", {}, state.config);
+    if ("page" in rendered) {
+      return new Response(pageHtml({ loaderSrc, rendered, state }), {
+        headers: HTML_HEADERS,
+        status: 404,
+      });
+    }
+  }
+  return new Response("not found", {
+    headers: { "content-type": "text/plain; charset=utf-8" },
+    status: 404,
+  });
+}
+
+/** _middleware をページ処理に適用する（ランタイムと同じ規則：404 も包む）。 */
+export async function applyMiddleware(
+  state: DevState,
+  request: Request,
+  run: () => Promise<Response>,
+): Promise<Response> {
+  const { middleware } = state.module;
+  if (middleware === null) {
+    return run();
+  }
+  const answered: unknown = await middleware(request, run);
+  if (!(answered instanceof Response)) {
+    throw new TypeError("middleware must return a Response");
+  }
+  return answered;
+}
+
+/**
+ * 描画結果を Response に変える。{ skipped: true }（prerender =
+ * false のページを renderRoute が返した場合）だけは null を返し、
+ * 呼び出し側が renderRuntimeRoute へ進む。load の redirect は
+ * Location ヘッダで返し、notFound は 404 ページに倒す（ランタイムと
+ * 同じ規則）。
+ */
+export async function outcomeToResponse(args: {
   state: DevState;
-  res: ServerResponse;
   loaderSrc: string;
   outcome: RenderOutcome;
-}): Promise<boolean> {
-  const { state, res, loaderSrc } = args;
+}): Promise<Response | null> {
+  const { state, loaderSrc } = args;
   let { outcome } = args;
   if ("stream" in outcome) {
     // Dev は逐次表示より正しさを優先し、読み切ってから通常の
@@ -86,17 +113,19 @@ export async function sendRenderOutcome(args: {
     outcome = await collectStreamResult(outcome.stream);
   }
   if ("page" in outcome) {
-    sendPage({ loaderSrc, rendered: outcome, res, state, status: 200 });
-    return true;
+    return new Response(pageHtml({ loaderSrc, rendered: outcome, state }), {
+      headers: HTML_HEADERS,
+      status: 200,
+    });
   }
   if ("redirect" in outcome) {
-    res.writeHead(outcome.redirect.status, { location: outcome.redirect.url });
-    res.end();
-    return true;
+    return new Response(null, {
+      headers: { location: outcome.redirect.url },
+      status: outcome.redirect.status,
+    });
   }
   if ("notfound" in outcome) {
-    await sendNotfound(state, res, loaderSrc);
-    return true;
+    return notFoundResponse(state, loaderSrc);
   }
-  return false;
+  return null;
 }

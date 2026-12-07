@@ -28,7 +28,7 @@ async function until(check: () => boolean | Promise<boolean>, timeoutMs: number)
 }
 
 describe("dev server with middleware files", () => {
-  it("generates the entry with a root middleware but does not apply it in dev", async () => {
+  it("generates the entry with a root middleware and applies it in dev", async () => {
     const app = await copyFixture(miniV03);
     await writeFile(
       join(app, "routes", "_middleware.ts"),
@@ -44,8 +44,8 @@ describe("dev server with middleware files", () => {
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/`);
       expect(res.status).toBe(200);
-      // Dev は SSG のプレビューであり、middleware は適用しない。
-      expect(res.headers.get("x-dev-middleware")).toBeNull();
+      // Dev でもランタイムと同じ規則で middleware を適用する。
+      expect(res.headers.get("x-dev-middleware")).toBe("applied");
       expect(await res.text()).toContain("<h1>v03 home</h1>");
       const entry = await readFile(join(app, ".kamski", "entry-server.tsx"), "utf8");
       expect(entry).toContain("middlewareFn as unknown as Middleware");
