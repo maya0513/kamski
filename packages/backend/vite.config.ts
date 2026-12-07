@@ -238,9 +238,13 @@ export default defineConfig({
   },
   run: {
     tasks: {
-      build: { command: "vp pack" },
-      check: { command: "vp check" },
-      test: { command: "vp test --coverage" },
+      // Build / check / test は package.json の scripts が正本であり、
+      // ここで同名タスクを定義するとタスクグラフの読み込み自体が
+      // 競合で落ちる。bench だけは scripts に無いためここで足す。
+      bench: {
+        command:
+          "node bench/body.bench.ts && node bench/dispatch.bench.ts && node bench/hooks.bench.ts && node bench/openapi.bench.ts && node bench/session.bench.ts && node bench/sse.bench.ts && node bench/validator.bench.ts",
+      },
     },
   },
   test: {
