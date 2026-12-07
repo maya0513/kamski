@@ -1,11 +1,3 @@
-/**
- * 型付きクライアントの生成モジュール（.kamski/client.ts）の
- * ソース生成。宣言の表（キー・method・path）は値として埋め込み、
- * 型は宣言ファイルへの type-only import で引く（実行時には
- * 消えるため、エンドポイントのモジュールがブラウザ側へ混入
- * することはない）。呼び出しの実行時の変換は
- * @kamski-js/frontend/client の createApiClient が持つ。
- */
 export function clientModuleSource(args: {
   endpoints: { key: string; method: string; path: string; absPath: string }[];
 }): string {

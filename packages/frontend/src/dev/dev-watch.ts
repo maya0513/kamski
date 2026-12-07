@@ -1,8 +1,3 @@
-/**
- * Dev サーバの変更検出（dev.ts から分割）：ソース一式のスナップ
- * ショットを取り、差分の有無と種類（island の中身だけか構造的か）
- * を判定する。ポーリング間隔や再ビルドの制御は dev.ts 側にある。
- */
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -35,11 +30,9 @@ export async function snapshotSources(ctx: DevContext): Promise<Map<string, stri
   }
   await Promise.all(
     files.map(async (file) => {
-      try {
-        const info = await stat(file);
+      const info = await stat(file).catch(() => null);
+      if (info !== null) {
         snapshot.set(file, `${info.mtimeMs}:${info.size}`);
-      } catch {
-        // 走査と stat の間に消えたファイルは、次回のポーリングで差分になる。
       }
     }),
   );
@@ -58,11 +51,6 @@ export function snapshotsEqual(a: Map<string, string>, b: Map<string, string>): 
   return true;
 }
 
-/**
- * 変更の分類。ファイルの増減や islands/ の外の変更は「構造的」で、
- * 再ビルド＋フルリロードになる。既存 island の中身だけの変更は
- * HMR が担うため、再読み込み通知なしの再ビルドになる。
- */
 export function isIslandOnlyChange(
   before: Map<string, string>,
   after: Map<string, string>,

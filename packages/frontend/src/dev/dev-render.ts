@@ -1,15 +1,3 @@
-/**
- * Dev サーバのページ描画の出口（dev-http.ts から分割）。
- *
- * 描画結果（ページ／ストリーム／redirect／notFound）を Response に
- * 変える。ページには Vite の HMR クライアントと再読み込み用の SSE
- * クライアントを差し込む（dev のみ）。ストリーミングの結果は、
- * 逐次表示より正しさを優先して読み切ってから返す。
- *
- * Response の形で返すのは、dev でも _middleware をランタイムと
- * 同じ規則でページ処理に適用するためである（dev-http.ts が
- * Request／Response の境界で受け渡す）。
- */
 import type { ServerResponse } from "node:http";
 import type { ServerEntryModule } from "../build/build.ts";
 import { navigationSpread } from "../build/build-helpers.ts";
@@ -26,7 +14,6 @@ type RenderOutcome = Awaited<ReturnType<ServerEntryModule["renderRoute"]>>;
 
 const HTML_HEADERS = { "content-type": "text/html; charset=utf-8" } as const;
 
-/** ページの HTML を組み立てる（dev 専用のスクリプト差し込みを含む）。 */
 function pageHtml(args: { state: DevState; rendered: Rendered; loaderSrc: string }): string {
   const { state, rendered } = args,
     html = renderDocument({
@@ -55,11 +42,6 @@ export function sendPage(args: {
   args.res.end(pageHtml(args));
 }
 
-/**
- * 404 の応答。_404 ページがあればそれを描き、無ければ（あるいは
- * 描画結果がページでなければ）テキストの 404 に倒す（ランタイムと
- * 同じ規則）。
- */
 export async function notFoundResponse(state: DevState, loaderSrc: string): Promise<Response> {
   if (state.hasNotfound) {
     const rendered = await state.module.renderRoute("/404", "/404", {}, state.config);
@@ -76,7 +58,6 @@ export async function notFoundResponse(state: DevState, loaderSrc: string): Prom
   });
 }
 
-/** _middleware をページ処理に適用する（ランタイムと同じ規則：404 も包む）。 */
 export async function applyMiddleware(
   state: DevState,
   request: Request,
@@ -93,13 +74,6 @@ export async function applyMiddleware(
   return answered;
 }
 
-/**
- * 描画結果を Response に変える。{ skipped: true }（prerender =
- * false のページを renderRoute が返した場合）だけは null を返し、
- * 呼び出し側が renderRuntimeRoute へ進む。load の redirect は
- * Location ヘッダで返し、notFound は 404 ページに倒す（ランタイムと
- * 同じ規則）。
- */
 export async function outcomeToResponse(args: {
   state: DevState;
   loaderSrc: string;
@@ -108,8 +82,6 @@ export async function outcomeToResponse(args: {
   const { state, loaderSrc } = args;
   let { outcome } = args;
   if ("stream" in outcome) {
-    // Dev は逐次表示より正しさを優先し、読み切ってから通常の
-    // ページとして返す（差し替えスクリプトは本文に残る）。
     outcome = await collectStreamResult(outcome.stream);
   }
   if ("page" in outcome) {

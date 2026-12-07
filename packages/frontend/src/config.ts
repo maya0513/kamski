@@ -1,49 +1,17 @@
-/**
- * プロジェクト設定：アプリルートの kamski.config.ts。
- *
- * 習った相手：Sol（sol.config.ts が素のオブジェクトを default
- * export する）と Astro（プロジェクトに設定ファイル1本）。すべてを
- * vite.config.ts に畳まず専用の kamski.config.ts にするようユーザー
- * が求めた。Vite+ 側の dev/build ツール設定は vite.config.ts が持つ。
- */
 export interface KamskiConfig {
   routesDir: string;
   islandsDir: string;
   outDir: string;
   publicDir: string;
-  /** バックエンドのエンドポイント宣言（endpoint()）を置くディレクトリ。 */
   endpointsDir: string;
-  /** RSS フィード宣言（feed()）を置くディレクトリ。 */
   feedsDir: string;
-  /** 最適化画像の元ファイルを置くディレクトリ。 */
   imagesDir: string;
-  /** サーバ設定ファイル（createCtx を export するモジュール）のパス。 */
   serverFile: string;
   title: string;
   lang: string;
-  /**
-   * サイトの基底 URL（絶対 URL）。設定すると、ビルド時に
-   * sitemap.xml を生成する（対象はプリレンダリングされたパス）。
-   * 末尾のスラッシュは解決時に取り除く。
-   */
   site?: string;
-  /**
-   * 画像最適化の設定。widths は変種の幅（px、正の整数）、quality は
-   * WebP／JPEG のエンコード品質（1〜100）、transformer は変換器
-   * モジュールへのアプリ相対パス（既定の WASM 変換器を差し替える）。
-   */
   images?: { widths?: number[]; quality?: number; transformer?: string };
-  /**
-   * CSR ナビゲーション（HTML 差し替え型の画面遷移）を有効にする。
-   * 既定は無効（通常の画面遷移）。有効にすると、クライアントの
-   * loader がリンククリックを横取りして本文を差し替える。
-   */
   clientNavigation?: boolean;
-  /**
-   * OpenAPI 文書の生成を有効にする（宣言がある場合だけ意味を持つ）。
-   * ビルド時に、エンドポイント宣言から生成した文書を outDir へ
-   * 書き出す。file は出力先（outDir 相対、既定は "openapi.json"）。
-   */
   openapi?: { title: string; version: string; file?: string };
 }
 
@@ -71,8 +39,6 @@ function assertRelativePath(label: string, value: string): void {
   if (value.startsWith("/")) {
     throw new Error(`kamski config: ${label} must be a relative path: ${value}`);
   }
-  // ".." の節を含む相対パスはアプリのルートの外を指すため、相対で
-  // あっても受け付けない（各ディレクトリ設定はルート配下が前提）。
   if (value.split("/").includes("..")) {
     throw new Error(`kamski config: ${label} must not contain ".." segments: ${value}`);
   }

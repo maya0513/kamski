@@ -1,22 +1,3 @@
-/-
-  kamski の serializer のモデル——何が証明されていて、何が証明されて
-  いないか。
-
-  これはワイヤ形式の核となる考え方の*モデル*であり、
-  packages/frontend/src/serializer.ts の TypeScript コードについての
-  証明ではない。
-
-  - 値は木であり、エンコーディングはトークンの列（前置形）である。
-  - デコードは fuel で制限される（decodeF は明示的な fuel を取る）。
-    これこそが、TS のデコーダが maxDepth で制限される理由である。
-    無制限の構造的再帰は Lean の終了性検査が拒否するものであり、
-    同じ上限が敵対的なペイロードによるスタックの際限ない増大も防ぐ。
-
-  証明したこと：任意の値 v と size v より大きい任意の fuel について、
-  v のエンコーディング（＋任意の後続トークン）をデコードすると、
-  v と未消費の後続トークンがそのまま返る。`#print axioms` が示す
-  依存公理は標準公理（propext、Quot.sound）のみで、`sorry` はない。
--/
 inductive Token where
   | nat : Nat -> Token
   | node : Token

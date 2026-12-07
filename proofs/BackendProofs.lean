@@ -1,41 +1,3 @@
-/-
-  kamski のバックエンドの検証の関所のモデル——何が証明されていて、
-  何が証明されていないか。
-
-  これは packages/backend の検証とディスパッチの核となる考え方の
-  *モデル*であり、TypeScript コードについての証明ではない。
-
-  - 値は JSON 風の木、スキーマは検証ライブラリ（v）の部品の形を
-    写したものである。検証は fuel で制限される（validateF）：
-    TS 側の検証が有限の入力に対して必ず止まることの、モデル側の
-    対応物である。
-  - オブジェクトの検証は、宣言したキーのみを持つ新しい値を返す
-    （宣言にないキーは落ちる）。TS 側の object 部品と同じ規則で、
-    「応答スキーマにないフィールドは外に出ない」の根拠である。
-  - オブジェクトのフィールド名は重ならないものとする（UniqueKeys）。
-    TS 側の shape は Record であり、キーの重複は表現できないため、
-    これは実態に合った仮定である。
-
-  証明したこと：
-  - validateF_sound：検証を通った値は、そのスキーマに適合する
-    （Conform）。検証を通らなかった入力が「適合した値」として
-    ハンドラに届くことは、モデルでは起きない。
-  - dispatch_gate：ディスパッチが値をハンドラへ進めるのは、
-    アクセスが public であるか requirement が許可された場合に
-    限られ、かつ進む値はスキーマに適合する。
-
-  モデル化していないもの（正直な範囲）：
-  - 数値は Int で表す（TS の number は浮動小数であり、int 部品と
-    min/max のモデル化である。通常の number の厳密な意味は扱わない）。
-  - 文字列の長さと pattern、クエリの読み替え（coerce）は扱わない
-    （sStr は任意の文字列を受け付けるものとしてモデル化する）。
-  - オブジェクトのキーの重複は、TS のオブジェクトには存在しない
-    ため、lookup は最初の一致を取るものとして抽象化する。
-  - リテラル（v.literal）は文字列リテラルとしてモデル化する
-    （TS 側は数値と真偽値のリテラルも持つが、関所の性質は変わらない）。
-  - `#print axioms` が示す依存公理は標準公理のみで、`sorry` はない。
--/
-
 inductive Value where
   | null : Value
   | bool : Bool -> Value
@@ -44,7 +6,6 @@ inductive Value where
   | arr : List Value -> Value
   | obj : List (String × Value) -> Value
 
-/-- スキーマ：検証ライブラリの部品の形。sObj の Bool は optional かどうか。 -/
 inductive Schema where
   | sNull : Schema
   | sBool : Schema
@@ -55,7 +16,6 @@ inductive Schema where
   | sObj : List (String × Schema × Bool) -> Schema
   | sUnion : List Schema -> Schema
 
-/-- オブジェクトのキーを引く（最初の一致）。 -/
 def lookup (key : String) : List (String × Value) -> Option Value
   | [] => none
   | (k, v) :: rest => if k = key then some v else lookup key rest
@@ -76,7 +36,6 @@ theorem lookup_none {entries : List (String × Value)} {name : String}
         | inl heq => exact hk (Prod.ext_iff.mp heq).1.symm
         | inr hmem => exact ih hrest v hmem
 
-/-- フィールド名が重ならないこと（TS の shape が Record であることの写し）。 -/
 inductive NoDupKeys : List (String × Schema × Bool) -> Prop where
   | nil : NoDupKeys []
   | cons {name : String} {s : Schema} {opt : Bool}
@@ -84,7 +43,6 @@ inductive NoDupKeys : List (String × Schema × Bool) -> Prop where
       (∀ sk ok, (name, sk, ok) ∉ rest) -> NoDupKeys rest ->
       NoDupKeys ((name, s, opt) :: rest)
 
-/-- スキーマの形の健全さ：中のオブジェクトすべてのフィールド名が重ならない。 -/
 inductive UniqueKeys : Schema -> Prop where
   | uNull : UniqueKeys .sNull
   | uBool : UniqueKeys .sBool
@@ -99,13 +57,8 @@ inductive UniqueKeys : Schema -> Prop where
   | uUnion {ss : List Schema} :
       (∀ s, s ∈ ss -> UniqueKeys s) -> UniqueKeys (.sUnion ss)
 
-/-
-  フィールド列の適合と値の適合は相互再帰のため mutual で宣言する。
--/
 mutual
 
-/-- フィールド列の適合：宣言した各フィールドが、出力の entries に
-    「適合する値として載っている」か「optional で載っていない」こと。 -/
 inductive FieldsConform : List (String × Schema × Bool) -> List (String × Value) -> Prop where
   | nil {entries : List (String × Value)} : FieldsConform [] entries
   | present {name : String} {s : Schema} {opt : Bool}
@@ -117,7 +70,6 @@ inductive FieldsConform : List (String × Schema × Bool) -> List (String × Val
       (∀ v, (name, v) ∉ entries) -> FieldsConform rest entries ->
       FieldsConform ((name, s, true) :: rest) entries
 
-/-- 適合：値がスキーマの宣言に合っていること（検証の通過の意味）。 -/
 inductive Conform : Schema -> Value -> Prop where
   | cNull : Conform .sNull .null
   | cBool (b : Bool) : Conform .sBool (.bool b)
@@ -138,10 +90,6 @@ inductive Conform : Schema -> Value -> Prop where
 
 end
 
-/--
-  フィールド列の適合は、先頭に別のキーの要素を足しても保たれる
-  （足すキーが列のどのフィールドとも重ならない場合）。
--/
 theorem FieldsConform_cons {name : String} {x : Value} :
     ∀ {fields : List (String × Schema × Bool)} {entries : List (String × Value)},
       FieldsConform fields entries ->
@@ -171,7 +119,6 @@ theorem FieldsConform_cons {name : String} {x : Value} :
                   | head => exact hk0 rfl
                   | tail _ hmem => exact ha v hmem
 
-/-- 数値の範囲検査（int 部品の min/max）。 -/
 def intOk (lo hi : Option Int) (n : Int) : Bool :=
   decide ((∀ m, lo = some m -> m ≤ n) ∧ ∀ m, hi = some m -> n ≤ m)
 
@@ -220,9 +167,6 @@ def validateUnion (validate : Schema -> Value -> Option Value) (v : Value) :
       | some v' => some v'
       | none => validateUnion validate v ss
 
-/-- 検証（fuel 制限つき）。成功すれば適合した新しい値を返す。
-    型の合わない組み合わせはすべて none（catch-all を使わず列挙する
-    ことで、各場合の方程式がそのまま証明に使える形になる）。 -/
 def validateF : Nat -> Schema -> Value -> Option Value
   | 0, _, _ => none
   | _fuel + 1, .sNull, .null => some .null
@@ -299,7 +243,6 @@ theorem validateList_sound {validate : Value -> Option Value} {s : Schema}
               | head => exact hval head x hv
               | tail _ hmem => exact ih ht v hmem
 
-/-- 出力に載るキーは、すべて入力にあったキーである（落下の裏側）。 -/
 theorem validateFields_keys {validate : Schema -> Value -> Option Value}
     {entries : List (String × Value)} :
     ∀ {fields out}, validateFields validate entries fields = some out ->
@@ -439,7 +382,6 @@ theorem validateUnion_sound {validate : Schema -> Value -> Option Value}
           subst h'
           exact ⟨s, List.Mem.head rest, hval s (hu s (List.Mem.head rest)) v x hv⟩
 
-/-- 関所の健全性：検証を通った値は、スキーマに適合する。 -/
 theorem validateF_sound : ∀ {fuel : Nat} {s : Schema} {v v' : Value},
     UniqueKeys s -> validateF fuel s v = some v' -> Conform s v' := by
   intro fuel
@@ -554,15 +496,10 @@ theorem validateF_sound : ∀ {fuel : Nat} {s : Schema} {v v' : Value},
                 (fun t ht x y hxy => ih ht hxy) hu' h
               exact Conform.cUnion hm hc
 
-/-- アクセスの宣言：public_ は明示、required は requirement の許可が要る。 -/
 inductive Access where
   | public_ : Access
   | required : Access
 
-/--
-  ディスパッチの関所（モデル）：アクセスの関門と検証の関所を通った
-  値だけが some として返る（＝ハンドラへ進む）。
--/
 def dispatchF (fuel : Nat) (access : Access) (granted : Bool) (s : Schema)
     (v : Value) : Option Value :=
   if (match access with
@@ -572,7 +509,6 @@ def dispatchF (fuel : Nat) (access : Access) (granted : Bool) (s : Schema)
   else
     none
 
-/-- 関所の契約：ハンドラへ進む値は、許可がある場合に限られ、適合している。 -/
 theorem dispatch_gate {fuel : Nat} {access : Access} {granted : Bool}
     {s : Schema} {v v' : Value}
     (hu : UniqueKeys s)

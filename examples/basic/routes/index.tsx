@@ -6,7 +6,6 @@ import type { AppCtx } from "../kamski.server.ts";
 
 export const meta = { description: "kamski の基本例：island が1つあるホームページ" };
 
-/** 静的ページでも load はビルド時に具体パスごとに実行され、ctx を受け取る。 */
 export function load({ ctx }: { ctx: AppCtx }) {
   return { siteName: ctx.siteName };
 }

@@ -1,23 +1,10 @@
-/**
- * SSE（Server-Sent Events）の土台：イベントの整形と、ストリームを
- * Response として返すための小さな部品。
- *
- * エンドポイントは Response を直接返せるため、SSE は「整形した
- * テキストを ReadableStream に流す Response」で足りる。ここが持つ
- * のは整形（formatSseEvent）と、非同期列・手動送信の2つの流し方
- * だけであり、再接続や購読管理のような応用は持たない。
- */
-
-/** SSE の1イベント。data は必須で、複数行は data: 行に割って送る。 */
 export interface SseEvent {
   data: string;
   event?: string;
   id?: string;
-  /** 再接続の間隔（ミリ秒）。クライアントへの指示として送る。 */
   retry?: number;
 }
 
-/** イベントを SSE のワイヤ形式（末尾の空行まで含む）に整形する。 */
 export function formatSseEvent(event: SseEvent): string {
   const lines: string[] = [];
   if (event.event !== undefined) {
@@ -44,11 +31,6 @@ function sseHeaders(): Headers {
   });
 }
 
-/**
- * 非同期列から SSE の Response を作る。列が終わればストリームも
- * 閉じる。列が例外を投げたらストリームはエラーで閉じる（読み手に
- * 失敗が伝わる）。
- */
 export function sseResponse(events: AsyncIterable<SseEvent>): Response {
   const iterator = events[Symbol.asyncIterator]();
   const stream = new ReadableStream<Uint8Array>({
@@ -67,14 +49,12 @@ export function sseResponse(events: AsyncIterable<SseEvent>): Response {
   return new Response(stream, { headers: sseHeaders() });
 }
 
-/** 手動でイベントを送る SSE ストリーム。send は close の後に呼ぶと例外。 */
 export interface SseStream {
   response: Response;
   send(event: SseEvent): void;
   close(): void;
 }
 
-/** 手動送信用の SSE ストリームを作る。送った順にそのまま流れる。 */
 export function createSseStream(): SseStream {
   let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
   let closed = false;

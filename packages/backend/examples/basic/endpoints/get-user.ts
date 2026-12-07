@@ -15,7 +15,6 @@ export default endpoint(
   async (input, ctx: BackendCtx, [user]) => {
     const found = await ctx.db.users.get(input.params.id);
     if (found === undefined) {
-      // 業務エラーは、ハンドラが Response を直接返して表す。
       return json(404, { error: "user_not_found" });
     }
     return { age: found.age, id: found.id, name: found.name, requestedBy: user.name };

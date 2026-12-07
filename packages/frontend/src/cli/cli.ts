@@ -1,15 +1,3 @@
-/**
- * Kamski CLI。持つのは `new`（雛形）と `build`（SSG）と `dev`
- * （dev サーバ）と `start`（ランタイム）だけ。
- * 習った相手：Sol の CLI（表面全体が new/dev/build）——表面は
- * 小さく保つ。
- *
- * コマンドごとのモジュールは、選ばれた時点で動的に読み込む。
- * build 系のモジュールは vite-plus（実測で約300ms の読み込み）を
- * 引き連れており、`new` や `--help` のような軽い呼び出しにまで
- * その費用を払わせないためである。vite-plus 自体も、バンドルが
- * 必要になる時点まで読み込まない（lazy-vite.ts を参照）。
- */
 import { resolve } from "node:path";
 import { scaffoldProject } from "./scaffold.ts";
 

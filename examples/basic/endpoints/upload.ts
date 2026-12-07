@@ -1,11 +1,5 @@
 import { endpoint, multipart, v } from "@kamski-js/backend";
 
-/**
- * Multipart 入力の例：ファイルは型付きの値（名前・種別・サイズ・
- * 内容）としてハンドラへ渡る。サイズ上限と種別はスキーマで宣言し、
- * 超過は検証エラー（400）になる。本文全体の上限は dispatcher の
- * 既定（1MB）が別に効く。
- */
 export default endpoint(
   {
     auth: "public",

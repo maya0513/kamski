@@ -1,11 +1,3 @@
-/**
- * ファイルベースルーティングの核。
- *
- * 習った相手：Fresh と Sol（ファイルベースルーティング、型付き
- * パラメータ）と Astro（静的ルートが動的ルートに勝つ）。パターンは
- * ファイル名の綴りを使う：[name] がパラメータ、[...name] が rest
- * セグメント。
- */
 export type RouteSegment =
   | { kind: "static"; value: string }
   | { kind: "param"; name: string }
@@ -63,12 +55,6 @@ function assertFresh(seen: Set<string>, name: string, pattern: string): void {
 }
 
 function splitPathname(pathname: string): string[] {
-  // 照合はデコード済みのセグメントで行う（バックエンドの照合と
-  // 同じ規則）。静的セグメントはデコード後の文字列と比較し、
-  // パラメータもデコード後の値を受け取る。
-  // 3段（split → filter → map）では中間の配列が2つできるため、
-  // 1回の走査で切り出しとデコードまで行う（結果は同じ。
-  // バックエンドの splitPath と同じ最適化。第3回チューニング）。
   const out: string[] = [];
   let start = 0;
   for (let i = 0; i <= pathname.length; i += 1) {
@@ -82,34 +68,23 @@ function splitPathname(pathname: string): string[] {
   return out;
 }
 
-/** 16進2桁を伴わない "%"：この形は decodeURIComponent が必ず例外にする。 */
 const INVALID_ESCAPE = /%(?![0-9A-Fa-f]{2})/u;
 
 function decode(part: string): string {
-  // "%" を含まない部分はデコードしても変わらないため、呼び出しを省く。
   if (!part.includes("%")) {
     return part;
   }
-  // 16進2桁を伴わない "%" がある時点でデコードは必ず失敗する。
-  // 例外を起こしてから拾うのではなく、先に判定してそのまま返す
-  // （結果は従来と同じ。バックエンドの decodeSegment と同じ規則・
-  // 同じ最適化。第3回チューニング）。
   if (INVALID_ESCAPE.test(part)) {
     return part;
   }
   try {
     return decodeURIComponent(part);
   } catch {
-    // 壊れた % エンコーディングは例外にせず、そのままの文字列
-    // として扱う（バックエンドの decodeSegment と同じ規則）。
     return part;
   }
 }
 
 function matchSegments(segments: RouteSegment[], parts: string[]): Record<string, string> | null {
-  // パラメータの受け皿は、最初のパラメータに出会うまで確保
-  // しない。ルータの走査では不一致で終わるパターンが大半で
-  // あり、パターンごとのオブジェクト確保が積み上がっていた。
   let params: Record<string, string> | null = null;
   let i = 0;
   for (const segment of segments) {
@@ -140,9 +115,6 @@ export function matchPattern(pattern: string, pathname: string): Record<string, 
 }
 
 export function createRouter<T>(routes: { pattern: string; value: T }[]): Router<T> {
-  // パターンのパースはここで一度だけ行い、マッチのたびには行わない。
-  // Bench/router.bench.ts の計測で、リクエストごとの再パースが
-  // マッチ時間の大半を占めていた（変更前は45ルートで 24-30 µs）。
   const prepared = routes
     .map((route) => ({ ...route, segments: parsePattern(route.pattern) }))
     .toSorted((x, y) => comparePatterns(x.pattern, y.pattern));
@@ -160,7 +132,6 @@ export function createRouter<T>(routes: { pattern: string; value: T }[]): Router
   };
 }
 
-/** 具体度ランク：静的 > パラメータ > rest。セグメントごとに比較する。 */
 function segmentRank(segment: RouteSegment | undefined): number {
   if (segment === undefined) {
     return 1.5;
@@ -201,12 +172,6 @@ export interface Router<T> {
   match(pathname: string): RouteMatch<T> | null;
 }
 
-/**
- * 2つのパターンが、同じ具体パスに一致しうるかどうか。静的セグメント
- * 同士は値が一致する場合だけ重なり、パラメータは任意の1セグメントと
- * 重なる。rest は残り全部（0個以上）と重なるため、rest に到達した
- * 時点で重なりが確定する。ページとエンドポイントの競合検出に使う。
- */
 export function patternsOverlap(a: string, b: string): boolean {
   const sa = parsePattern(a),
     sb = parsePattern(b);
@@ -230,12 +195,6 @@ export function patternsOverlap(a: string, b: string): boolean {
   }
 }
 
-/**
- * ページのパターンとエンドポイントの宣言パスの競合を落とす。ページが
- * 応答するのは GET／HEAD だけであるため、競合になるのは GET／HEAD の
- * エンドポイントだけである（他のメソッドはページと共存できる）。
- * 実行時の優先順位でごまかさず、ビルド時に明示的に止める。
- */
 export function assertNoEndpointConflicts(
   pages: readonly string[],
   endpoints: readonly { method: string; path: string }[],
@@ -253,12 +212,6 @@ export function assertNoEndpointConflicts(
   }
 }
 
-/**
- * ページパターンに適用される _layout のパターンを、外側から内側の
- * 順で返す。layout のパターンは、それが置かれたディレクトリの
- * パターンであり、セグメント境界で前方一致するものが適用される。
- * 404（パターン "/404"）にはルートの layout だけが適用される。
- */
 function patternDepth(pattern: string): number {
   return pattern.split("/").filter((segment) => segment !== "").length;
 }

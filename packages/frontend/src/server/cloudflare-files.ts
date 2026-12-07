@@ -1,8 +1,3 @@
-/**
- * ビルド時の Cloudflare 出力：.kamski/cloudflare/ へ Worker エントリと
- * wrangler 設定を生成する。実行時のアダプタ（cloudflare.ts）とは分け、
- * Node の API はこちら側にだけ置く（アダプタの実行経路には持ち込まない）。
- */
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -23,12 +18,6 @@ export function workerNameFor(root: string): string {
   return name === "" ? "kamski-app" : name;
 }
 
-/**
- * Workers 出力を書く。統合ハンドラの全体（エンドポイント、load、
- * ページ描画）が Workers でも動くため、アプリの形によらず常に出力
- * する（かつてはエンドポイントや load を使うアプリでは理由を
- * notes に残して省いていた）。
- */
 export async function writeCloudflareOutput(args: {
   workDir: string;
   root: string;

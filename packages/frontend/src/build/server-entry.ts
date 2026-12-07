@@ -1,8 +1,3 @@
-/**
- * ビルドが生成するエントリ（サーバ／loader／island ごと）のソース。
- * 生成コードに @ts-nocheck は付けず、型検査は利用者プロジェクト側で
- * 行う。型の例外は、集約点で unknown を経由する変換だけである。
- */
 import { join } from "node:path";
 import { backendSource, feedsSource, hooksSource, pageCacheSource } from "./build-helpers.ts";
 import { runtimeFunctionsSource } from "./entry-sources.ts";
@@ -13,7 +8,6 @@ interface ServerEntrySourceArgs {
   routesDir: string;
   appFile: string | null;
   notfoundFile: string | null;
-  /** _500 ページのファイル。無ければ null。 */
   errorFile: string | null;
   pages: { pattern: string; file: string; markdown?: boolean }[];
   layouts: { pattern: string; file: string }[];
@@ -21,27 +15,15 @@ interface ServerEntrySourceArgs {
   islandsAbsDir: string;
   frameworkInternal: string;
   middlewareFile?: string | null;
-  /** Endpoints/ 配下の宣言ファイル（相対パス）。空ならバックエンドなし。 */
   endpointsFiles: string[];
   endpointsAbsDir: string;
-  /** バックエンドの route-table モジュール（createRouteEntries）の絶対パス。 */
   backendRouteTable: string | null;
-  /** バックエンドの dispatch モジュール（dispatchRequest）の絶対パス。 */
   backendDispatch: string | null;
-  /** バックエンドの index モジュール（generateOpenApi）の絶対パス。 */
   backendIndex: string | null;
-  /** OpenAPI 生成の設定。有効な場合だけ backendIndex から生成関数を読む。 */
   openapi: { title: string; version: string } | null;
-  /** サーバ設定ファイル（kamski.server.ts）の絶対パス。無ければ null。 */
   serverFile: string | null;
-  /** Feeds/ 配下の宣言ファイル（相対パス）。空ならフィードなし。 */
   feedsFiles?: string[];
-  /** Feeds/ の絶対パス。省略時は root/feeds。 */
   feedsAbsDir?: string;
-  /**
-   * 生成済み画像マニフェスト（.kamski/images.ts）の絶対パス。
-   * 省略時は root/.kamski/images.ts（build／dev の置き場）。
-   */
   imagesManifestFile?: string;
 }
 
@@ -157,11 +139,9 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
   return lines.join("\n");
 }
 
-/** フィードと画像マニフェストの置き場を解決済みにした生成引数。 */
 type NormalizedServerEntrySourceArgs = ServerEntrySourceArgs &
   Required<Pick<ServerEntrySourceArgs, "feedsAbsDir" | "feedsFiles" | "imagesManifestFile">>;
 
-/** アプリ側モジュール（AppShell、middleware、サーバ設定、フィード等）の import 行。 */
 function appImportLines(args: NormalizedServerEntrySourceArgs): {
   lines: string[];
   middlewareFile: string | null;
@@ -196,17 +176,6 @@ function appImportLines(args: NormalizedServerEntrySourceArgs): {
   return { lines, middlewareFile };
 }
 
-/**
- * Ctx の用意。サーバ設定ファイルがある場合は、その createCtx を
- * 起動後に一度だけ呼ぶ（結果はエンドポイントと全ページの load で
- * 共有する）。無い場合は空のオブジェクトを共有する。
- * Workers では、アダプタが最初の要求の前に bindEnv で env
- * （bindings）を渡し、createCtx の引数として届く。Node では
- * bindEnv は呼ばれず、引数は undefined である。env が届くのは
- * サーバ設定ファイル（createCtx）だけであり、ページ・load・
- * island・middleware へは渡らない。ctx の実体はモジュールに
- * 保持されるため、Workers では isolate の寿命の間だけ生きる。
- */
 function ctxSource(hasServerFile: boolean): string[] {
   if (!hasServerFile) {
     return [
@@ -242,7 +211,6 @@ function ctxSource(hasServerFile: boolean): string[] {
   ];
 }
 
-/** 生成に必要なバックエンド側モジュールが揃っているかを先に落とす。 */
 function assertBackendReady(args: {
   endpointsFiles: string[];
   backendRouteTable: string | null;
@@ -261,7 +229,6 @@ function assertBackendReady(args: {
   }
 }
 
-/** エンドポイント宣言とバックエンド関数の import 行。宣言が無ければ空。 */
 function backendImportLines(args: {
   endpointsFiles: string[];
   endpointsAbsDir: string;

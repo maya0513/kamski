@@ -1,22 +1,9 @@
-/**
- * OpenAPI 生成：エンドポイント宣言と検証スキーマの内省情報から、
- * OpenAPI 3.1 の文書を作る。
- *
- * 変換は自前バリデータの現行の種類だけを対象とし、内省情報を持たない
- * スキーマに当たったら黙って落とさずエラーにする（宣言が文書から
- * 静かに消える事故を防ぐ）。coerce.number はワイヤ上は文字列である
- * ため { type: "string" } になり、ファイルは multipart の binary に
- * なる。optional は親（object の required / パラメータの required）
- * で表すため、それ自体は中身に素通しする。
- */
 import type { RouteEntry } from "../endpoints/dispatch.ts";
 import { isMultipartBody } from "../endpoints/endpoint.ts";
 import type { Schema, SchemaDescription } from "../validation/schema.ts";
 
-/** JSON Schema の断片（変換の出力）。 */
 export type JsonSchema = Record<string, unknown>;
 
-/** スキーマを JSON Schema へ変換する。内省情報がなければエラー。 */
 export function schemaToJsonSchema(schema: Schema<unknown>): JsonSchema {
   if (schema.description === undefined) {
     throw new Error(
@@ -68,7 +55,6 @@ function descriptionToJsonSchema(description: SchemaDescription): JsonSchema {
       };
     }
     case "coerce-number": {
-      // 読み替えはサーバ側の都合であり、ワイヤ上は文字列である。
       return { type: "string" };
     }
     case "boolean": {
@@ -144,17 +130,11 @@ const VALIDATION_ERROR_SCHEMA: JsonSchema = {
   type: "object",
 };
 
-/** OpenAPI 文書の基本情報。 */
 export interface OpenApiOptions {
   title: string;
   version: string;
 }
 
-/**
- * ディスパッチ表から OpenAPI 3.1 文書を作る。宣言パスは [id] 形式から
- * {id} 形式へ写す。応答は 200（output の形）と 400（検証失敗の固定形）
- * を必ず載せる。
- */
 export function generateOpenApi(
   routes: readonly RouteEntry[],
   options: OpenApiOptions,
@@ -162,8 +142,6 @@ export function generateOpenApi(
   const paths: Record<string, Record<string, unknown>> = {};
   for (const entry of routes) {
     const { endpoint } = entry;
-    // OpenAPI のパス式には rest の表現がないため、[...name] も
-    // 単一のパラメータ {name} に写す（残り全部を受ける意味は失われる）。
     const pathKey = entry.path
       .replaceAll(/\[\.\.\.(?<name>[^\]]+)\]/gu, "{$<name>}")
       .replaceAll(/\[(?<name>[^\]]+)\]/gu, "{$<name>}");

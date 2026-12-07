@@ -1,11 +1,3 @@
-/**
- * サーバ描画とドキュメントの組み立て。
- *
- * 習った相手：Astro（ページはデフォルトで静的 HTML、JavaScript は
- * そのページの island のためだけに配信する）と Sol（SSR の統括と
- * asset/loader の配線はフレームワークの仕事で、コンポーネントは
- * 素のまま）。
- */
 import { type VNode, h } from "preact";
 import { renderToString } from "preact-render-to-string";
 import { ImageContext, type ImageManifest } from "./image.ts";
@@ -23,9 +15,7 @@ export interface RenderedPage {
 }
 
 export interface RenderPageOptions {
-  /** Island の同一性解決表（islands/ のファイルからビルドが作る）。 */
   islandInfo?: ReadonlyMap<object, IslandInfo>;
-  /** 画像マニフェスト（ビルドが .kamski/images.ts に固定する）。 */
   imageManifest?: ImageManifest;
 }
 
@@ -48,28 +38,15 @@ export interface DocumentOptions {
   lang?: string;
   page: RenderedPage;
   loaderSrc?: string;
-  /**
-   * CSR ナビゲーション用のスクリプト。island の有無とは独立に
-   * 出力する（island のないページでも遷移の横取りが要るため）。
-   * 実体は loader と同じ資産であり、有効化は loader 側の生成で決まる。
-   */
   navigationSrc?: string;
-  /** ページの meta export。タグへの固定対応は PageMeta の定義を参照。 */
   meta?: PageMeta;
 }
 
 export interface DocumentParts {
-  /** Doctype から <body> 開きタグまで（末尾の改行を含む）。 */
   head: string;
-  /** </body> から文書末尾まで（先頭の改行を含む）。 */
   tail: string;
 }
 
-/**
- * ドキュメントを head と tail に割る。ストリーミング描画は
- * この head を先に流し、本文チャンクの後に tail を流す。
- * renderDocument の出力は head + bodyHtml + tail と一致する。
- */
 export function documentParts(options: DocumentOptions): DocumentParts {
   const { page } = options,
     lang = options.lang ?? "en",

@@ -1,11 +1,3 @@
-/**
- * パスの解析：宣言されたパス文字列（"/users/[id]"）を、ディスパッチ
- * 表で使うセグメント列に変える。本体 kamski の router の規約
- * （[name] がパラメータ、[...name] が rest セグメントで末尾だけに
- * 置ける）に揃えるが、backend は部品として独立のため、こちらに
- * 自前の小さな実装を持つ。
- */
-
 export type Segment =
   | { kind: "static"; value: string }
   | { kind: "param"; name: string }
@@ -42,12 +34,6 @@ function parseSegment(raw: string, path: string, names: Set<string>): Segment {
   return { kind: "static", value: raw };
 }
 
-/**
- * パスをセグメント列に変える。"/" は空の列。末尾のスラッシュは
- * 無視する。形が壊れているパス（先頭が "/" でない、パラメータ名が
- * 不正、同じパラメータの重複、括弧の対応漏れ）は例外で落とす：
- * 宣言時の誤りを、実行時ではなく定義の瞬間に検出するためである。
- */
 export function parsePath(path: string): Segment[] {
   if (!path.startsWith("/")) {
     throw new Error(`path must start with "/": ${path}`);

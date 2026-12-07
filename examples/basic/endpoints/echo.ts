@@ -1,6 +1,5 @@
 import { endpoint, v } from "@kamski-js/backend";
 
-/** 入力検証の例：body の text（1文字以上の文字列）が必須で、検証エラーは 400 になる。 */
 export default endpoint(
   {
     auth: "public",

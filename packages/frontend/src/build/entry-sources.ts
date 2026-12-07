@@ -1,16 +1,4 @@
-/**
- * 生成エントリのうち、型宣言（types.d.ts）と Cloudflare Workers の
- * 入口・wrangler 設定、クライアント側の loader / island エントリを
- * 組み立てる部分（entries.ts から分割）。
- * ルートの型は静的チェック用であり、実行時の経路とは独立している。
- */
 import type { KamskiConfig } from "../config.ts";
-/**
- * 利用者プロジェクト向けのルート型（.kamski/types.d.ts の中身）。
- * パターンのリテラル型と、パターンごとの params の型を宣言する。
- * `*.md?raw` の宣言もここに置く：生成エントリが Markdown のソースを
- * 読むのに使い、利用者プロジェクトの型検査で解決できるようにする。
- */
 export function routeTypesSource(args: { pages: { pattern: string }[] }): string {
   return [
     "// kamski build が生成するルート型。手で編集しない。",
@@ -83,9 +71,6 @@ export function loaderEntrySource(
     "// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。",
   ];
   if (options?.navigation === true) {
-    // CSR ナビゲーションの有効化は loader の生成で決める。ページ側の
-    // HTML は、island のないページにも同じ loader を指すスクリプトを
-    // 1つ置くだけでよい（renderDocument の navigationSrc）。
     lines.push(
       `import { installClientNavigation, mountIslands } from ${JSON.stringify(frameworkClient)};`,
       "installClientNavigation();",
@@ -129,12 +114,6 @@ export function wranglerConfigSource(args: { name: string; assetsDir: string }):
   )}\n`;
 }
 
-/**
- * 生成エントリの公開描画関数（renderAll / renderRoute /
- * renderRuntimeRoute）のソース。entries.ts の renderFunctionsSource
- * が作る内部関数（composeTree / renderOne / outcomeToResult /
- * outcomeToStream）の上に立つ。
- */
 export function runtimeFunctionsSource(): string[] {
   return [
     "export async function renderAll(",

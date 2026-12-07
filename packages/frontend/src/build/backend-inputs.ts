@@ -1,25 +1,8 @@
-/**
- * バックエンド統合の入力（build.ts から分割）：バックエンド
- * パッケージ（@kamski-js/backend）のモジュールの置き場の特定と、
- * アプリのエンドポイント宣言・サーバ設定ファイルの収集。build と
- * dev で同じ規則を使う。
- */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { KamskiConfig } from "../config.ts";
 import { scanFiles } from "./build.ts";
 
-/**
- * バックエンドパッケージ（@kamski-js/backend）のモジュールの置き場。
- * モノレポ内（packages/backend）と、node_modules へのインストール後
- * （@kamski-js/frontend の隣）の両方の配置を探す。生成エントリは
- * ここの route-table（宣言の検証と表の組み立て）と dispatch
- * （実行時のディスパッチ）を束ねる。route-table は Node 非依存の
- * モジュールであり、ビルド時に Node で動く build（発見とファイル
- * 生成）は生成エントリへ持ち込まない。ソース（src/*.ts）があれば
- * そちらを優先し、無ければ配布物（dist/*.js）を使う。見つからな
- * ければ null。
- */
 export function frameworkBackendPaths(here: string = join(import.meta.dirname, "..")): {
   dispatch: string;
   index: string;
@@ -48,12 +31,6 @@ export function frameworkBackendPaths(here: string = join(import.meta.dirname, "
   return null;
 }
 
-/**
- * アプリのバックエンド関係の入力（エンドポイント宣言ファイル、
- * サーバ設定ファイル、バックエンドモジュールの置き場）を集める。
- * エンドポイントがあるのにバックエンドが見つからない場合は、
- * 黙って外さず明示的に落とす。build と dev で同じ規則を使う。
- */
 export async function collectBackendInputs(
   root: string,
   config: KamskiConfig,

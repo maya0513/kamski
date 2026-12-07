@@ -1,17 +1,3 @@
-/**
- * ビルド時のディスパッチ表生成。置き場（ディレクトリ）を走査して
- * 各ファイルの default export（endpoint() の宣言）を集め、宣言の
- * 内容（method / path / auth）から表のデータを生成する。配置に
- * 意味は持たせない。default export がなければ読み飛ばし、
- * エンドポイントでなければ落とす。発見は宣言ファイルのトップ
- * レベルを実行する、という仕組み上の前提がある。生成される表は
- * データ＋参照であり、将来インフラ側の設定へ変換する余地を残す。
- * このファイルはビルド時に Node で動く（実行時の核は Node 非依存）。
- * 表の組み立てそのもの（宣言→データ→RouteEntry）は Node 非依存の
- * route-table.ts に置き、ここからは再 export する。生成エントリが
- * 束ねるのは route-table.ts の方であり、Node の API を実行時の
- * バンドルへ持ち込まない。
- */
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -46,10 +32,6 @@ async function scanFiles(dir: string, base: string): Promise<string[]> {
   return groups.flat();
 }
 
-/**
- * 置き場を走査して宣言を集める。読み込み順は相対パスの辞書順で
- * 決定的にする（表の並び替えは routeTableData が別途行う）。
- */
 export async function discoverEndpoints(endpointsDir: string): Promise<DiscoveredEndpoint[]> {
   const base = resolve(endpointsDir),
     scanned = await scanFiles(base, base),
@@ -68,7 +50,6 @@ export async function discoverEndpoints(endpointsDir: string): Promise<Discovere
   return discovered;
 }
 
-/** ディスパッチ表モジュールのソース。import は絶対パスで固定する。 */
 export function routeTableSource(
   entries: readonly RouteTableEntry[],
   endpointsDir: string,
@@ -94,11 +75,9 @@ export function routeTableSource(
 export interface BuildRouteTableOptions {
   endpointsDir: string;
   outFile: string;
-  /** 生成コードが import する dispatch モジュールのパス。既定はこのファイルと同じ場所の dispatch.ts。 */
   dispatchModule?: string;
 }
 
-/** 置き場を走査し、表を outFile に書く。表のデータを返す。 */
 export async function buildRouteTable(options: BuildRouteTableOptions): Promise<RouteTableEntry[]> {
   const discovered = await discoverEndpoints(options.endpointsDir),
     entries = routeTableData(discovered);

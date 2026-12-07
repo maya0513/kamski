@@ -1,12 +1,3 @@
-/**
- * Markdown ページ：routes/ に置いた .md ファイルをページにする。
- *
- * 習った相手：Astro（routes に .md を置くとページになり、frontmatter が
- * メタ情報を持つ）。ただし frontmatter の文法は YAML 全体ではなく、
- * 検証できる小さな部分集合（スカラと1段のマップだけ）に絞り、対応する
- * フィールドも title / meta / prerender と、layout へ渡す data に限る。
- * 変換は marked に任せ、独自の構文は足さない。
- */
 import { marked } from "marked";
 import { h, type ComponentType } from "preact";
 import type { PageMeta, RouteModule } from "../routing/manifest.ts";
@@ -19,11 +10,6 @@ export interface Frontmatter {
 const KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/u;
 const NUMBER_PATTERN = /^-?\d+(?:\.\d+)?$/u;
 
-/**
- * Frontmatter を本文と分ける。先頭が `---` の行でなければ frontmatter
- * なしとして全体を本文とする。文法の外にある書き方は、行番号つきの
- * エラーで止める（黙って解釈を変えない）。
- */
 export function parseFrontmatter(source: string, file?: string): Frontmatter {
   const lines = source.split("\n");
   if (lines[0] !== "---") {
@@ -71,19 +57,16 @@ function parseBlock(
   const data: Record<string, unknown> = {};
   let skipUntil = 0;
   for (const [i, raw] of lines.entries()) {
-    if (i >= skipUntil) {
-      if (raw.trim() === "") {
-        // 空行は読み飛ばす。
-      } else if (raw.startsWith(" ") || raw.startsWith("\t")) {
+    if (i >= skipUntil && raw.trim() !== "") {
+      if (raw.startsWith(" ") || raw.startsWith("\t")) {
         throw frontmatterError(file, firstLine + i, "unexpected indentation");
-      } else {
-        const entry = parseEntryAt(i, raw);
-        if (entry.key in data) {
-          throw frontmatterError(file, entry.lineNo, `duplicate key "${entry.key}"`);
-        }
-        data[entry.key] = entry.value;
-        skipUntil = entry.next;
       }
+      const entry = parseEntryAt(i, raw);
+      if (entry.key in data) {
+        throw frontmatterError(file, entry.lineNo, `duplicate key "${entry.key}"`);
+      }
+      data[entry.key] = entry.value;
+      skipUntil = entry.next;
     }
   }
   return data;
@@ -180,18 +163,10 @@ function frontmatterError(file: string | undefined, line: number, message: strin
   return new Error(`frontmatter: ${message} (${where})`);
 }
 
-/** Markdown 本文を HTML にする。GFM は marked のデフォルトどおり有効。 */
 export function renderMarkdown(body: string): string {
   return marked.parse(body, { async: false });
 }
 
-/**
- * Markdown ファイルの内容からルートモジュールを作る。生成エントリが
- * `?raw` で読み込んだソースを受け取る口で、title / meta / prerender は
- * frontmatter の同名フィールドから、data は frontmatter 全体になる。
- * 本文の HTML は div の中身としてそのまま出す（コンポーネントの戻り値
- * として HTML 文字列を返す手段が Preact にはないため）。
- */
 export function markdownRoute(source: string, file?: string): RouteModule {
   const { data, body } = parseFrontmatter(source, file);
   const html = renderMarkdown(body);

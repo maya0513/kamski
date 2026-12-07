@@ -1,28 +1,7 @@
-/**
- * 型付きクライアントの実行時の土台（ブラウザ側）。
- *
- * エンドポイントの宣言（@kamski-js/backend の endpoint()）が正本で
- * あり、ビルドが宣言から `.kamski/client.ts` を生成する。生成コード
- * は宣言の表（キー・method・path）と宣言から導いた型を持ち、HTTP
- * への変換（パスのパラメータ埋め込み、クエリの文字列化、JSON の
- * 送受信、エラーの型付け）はここに集約する。境界はあくまで HTTP
- * であり、サーバ側の関数を直接呼ぶ仕組みは作らない。
- *
- * 失敗の型付け：検証の失敗（400 で { error: "validation_failed",
- * issues }）は ValidationError、それ以外の失敗応答は ApiError と
- * して投げる。どちらも status と応答の body を保持する。
- */
-
 import type { Issue } from "@kamski-js/backend";
 
-/**
- * 検証の失敗1件。形の正本はバックエンドの Issue であり、これは
- * クライアント側で使ってきた名前の別名である（形を二重に
- * 定義しない）。
- */
 export type ValidationIssue = Issue;
 
-/** 失敗応答一般。status と、解釈済みの body（JSON か文字列か空）を保持する。 */
 export class ApiError extends Error {
   public readonly status: number;
   public readonly body: unknown;
@@ -35,7 +14,6 @@ export class ApiError extends Error {
   }
 }
 
-/** 検証の失敗（400）。issues に項目ごとの失敗が入る。 */
 export class ValidationError extends ApiError {
   public readonly issues: ValidationIssue[];
 
@@ -54,28 +32,20 @@ type SchemaInputOf<X> = X extends { readonly _input?: infer I }
     : I
   : SchemaOutputOf<X>;
 
-/**
- * エンドポイント宣言から導く、クライアントが送る入力の型。
- * backend の EndpointCallInput と同じ導出を、宣言の型の形
- * （__types の幻）だけから行う（パッケージ間の型の結合を持たない）。
- */
 export type ApiCallInput<E> = E extends { readonly __types?: { input: infer S } }
   ? {
       [K in keyof S as unknown extends SchemaInputOf<S[K]> ? never : K]: SchemaInputOf<S[K]>;
     }
   : Record<string, never>;
 
-/** エンドポイント宣言から導く、クライアントが受け取る出力の型。 */
 export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O } } ? O : unknown;
 
-/** 生成コードが渡す宣言の表の1行。キーは "<METHOD> <path>"。 */
 export interface ApiRouteData {
   key: string;
   method: string;
   path: string;
 }
 
-/** 実行時の素の入力。型付きの顔（ApiClient）の中側はこの形で扱う。 */
 export interface ApiRequestInput {
   params?: Record<string, unknown>;
   query?: Record<string, unknown>;
@@ -85,15 +55,11 @@ export interface ApiRequestInput {
 export type ApiFetch = (url: string, init: RequestInit) => Promise<Response>;
 
 export interface ApiClientOptions {
-  /** 送信先の接頭辞（同一オリジンなら不要）。末尾の "/" はそのままつながる。 */
   baseUrl?: string;
-  /** Fetch の差し替え（テスト用）。既定は globalThis.fetch。 */
   fetch?: ApiFetch;
-  /** 全リクエストに付けるヘッダ（認証トークン等）。 */
   headers?: Record<string, string>;
 }
 
-/** 型付きクライアント。キーは宣言の "<METHOD> <path>" である。 */
 export interface ApiClient<Map> {
   request<K extends keyof Map & string>(
     key: K,
@@ -101,12 +67,6 @@ export interface ApiClient<Map> {
   ): Promise<ApiCallOutput<Map[K]>>;
 }
 
-/**
- * パスとクエリの値の文字列化。スカラー（文字列・数値・真偽値・
- * bigint）だけを許し、それ以外は黙って "[object Object]" に
- * せず TypeError で落とす。クエリの配列は buildUrl が要素ごとに
- * この関数を通して繰り返しのキーへ展開する。
- */
 function scalarText(value: unknown, where: string): string {
   if (typeof value === "string") {
     return value;
@@ -126,8 +86,6 @@ function buildUrl(path: string, input: ApiRequestInput): string {
       if (value === undefined) {
         throw new Error(`missing param "${name}" for ${path}`);
       }
-      // Rest の値は "/" を含み、区切りは保ったまま部分ごとに
-      // 符号化する。空文字列は「残りなし」であり、節自体を落とす。
       const text = scalarText(value, `param "${name}"`);
       if (text !== "") {
         segments.push(
@@ -151,8 +109,6 @@ function buildUrl(path: string, input: ApiRequestInput): string {
   const query = new URLSearchParams();
   for (const [name, value] of Object.entries(input.query ?? {})) {
     if (Array.isArray(value)) {
-      // 配列として宣言されたクエリ項目は、繰り返しのキーとして送る
-      // （サーバ側は配列宣言のキーだけ全値を集める）。
       for (const item of value) {
         if (item !== undefined) {
           query.append(name, scalarText(item, `query "${name}"`));
@@ -172,7 +128,6 @@ function parseBody(text: string): unknown {
     return undefined;
   }
   try {
-    // JSON.parse の結果は、ts-reset により unknown として得られる。
     return JSON.parse(text);
   } catch {
     return text;
@@ -200,11 +155,6 @@ async function readResponse(response: Response): Promise<unknown> {
   return body;
 }
 
-/**
- * 宣言の表から型付きクライアントを作る。生成コード（.kamski/
- * client.ts）が Map の型引数と表を渡す場所であり、利用者が直接
- * 呼ぶこともできる（その場合 Map は自分で宣言する）。
- */
 export function createApiClient<Map>(
   routes: readonly ApiRouteData[],
   options?: ApiClientOptions,
@@ -229,7 +179,6 @@ export function createApiClient<Map>(
       if (route === undefined) {
         throw new Error(`unknown endpoint key: ${key}`);
       }
-      // 型の導出（宣言側）と実行時の素の変換の接続点はここだけである。
       const raw = (input ?? {}) as unknown as ApiRequestInput,
         headers: Record<string, string> = { ...options?.headers },
         init: RequestInit = { headers, method: route.method };

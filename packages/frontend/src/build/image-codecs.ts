@@ -1,29 +1,8 @@
-/**
- * 画像変換器の既定実装：WASM コーデック（@jsquash/*、Squoosh の
- * コーデックを WASM 化したもの）で PNG／JPEG／WebP の読み書きと
- * リサイズを行う。ネイティブ依存は持たない（WASM はプラット
- * フォーム非依存であり、ビルド時にだけ動く）。
- *
- * 変換器は差し替え可能な境界である。アプリは設定 images.transformer
- * で自前の変換器（例：sharp ベース）を指せる。既定実装のコーデックは
- * optionalDependencies であり、使う時点で動的 import する。入って
- * いなければ、黙って劣化させず導入方法を案内するエラーにする。
- *
- * Node ではコーデックの自動初期化が file: URL の fetch に依存して
- * 動かないため、WASM バイナリをファイルから読み、手動で初期化
- * する（wasm-bindgen 系はバイト列、emscripten 系はコンパイル済み
- * モジュールを init に渡す）。WebP のエンコーダは SIMD 版でなく
- * 通常版を使う（ビルド時にだけ動くため、初期化の分岐を増やして
- * まで速度を取る場所ではない）。Node には ImageData グローバルも
- * ないため、不足している場合に限り、このモジュールの責任で最小
- * の形を補う。
- */
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { DecodedImage, ImageFormat, ImageTransformer } from "../render/image.ts";
 
-/** ファイルパス（または名前）から画像形式を引く。対象外は null。 */
 export function imageFormatFromPath(path: string): ImageFormat | null {
   const lower = path.toLowerCase();
   if (lower.endsWith(".png")) {
@@ -75,14 +54,12 @@ function resolvePackageJson(packageName: string): string {
   }
 }
 
-/** パッケージ内のファイルを読む。パッケージが無ければ案内付きのエラーにする。 */
 export async function readCodecWasm(packageName: string, rel: string): Promise<Uint8Array> {
   const packageJson = resolvePackageJson(packageName);
   const bytes = await readFile(join(dirname(packageJson), rel));
   return bytes;
 }
 
-/** コーデックのモジュールを動的 import する。失敗は案内付きのエラーにする。 */
 export async function importCodecModule<T>(specifier: string, packageName: string): Promise<T> {
   try {
     return (await import(specifier)) as T;
@@ -231,7 +208,6 @@ async function loadResize(): Promise<ResizeModule> {
   return resize;
 }
 
-/** 既定の変換器。コーデックは初回利用時にだけ読み込み、初期化する。 */
 export const defaultImageTransformer: ImageTransformer = {
   async decode(data, format) {
     ensureImageData();

@@ -1,8 +1,3 @@
-/**
- * ビルドの出力補助：ページ本体以外の出力（sitemap、フィード、
- * 生成画像の写し）と、ページの出力パスの規則。build.ts 本体から
- * 切り出した、結果の書き出しだけを担う部品。
- */
 import { cp, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import type { collectBackendInputs } from "./backend-inputs.ts";
@@ -13,7 +8,6 @@ import type { buildRouteManifest } from "../routing/manifest.ts";
 import { renderDocument } from "../render/render.ts";
 import { renderSitemapXml } from "./sitemap.ts";
 
-/** ページの具体パスから出力ファイルのパスを引く。 */
 export function outputPathFor(outDir: string, path: string): string {
   if (path === "/404") {
     return join(outDir, "404.html");
@@ -27,10 +21,6 @@ export function outputPathFor(outDir: string, path: string): string {
   return join(outDir, path.slice(1), "index.html");
 }
 
-/**
- * Sitemap を書き出す。対象はプリレンダリングされた具体パスから
- * 404／500 を除いたもので、順序は描画結果の順序のままにする。
- */
 export async function writeSitemap(args: {
   site: string;
   paths: readonly string[];
@@ -43,11 +33,6 @@ export async function writeSitemap(args: {
   args.written.push(relative(args.root, target));
 }
 
-/**
- * フィードの XML を出力先へ書き出す。パスは宣言が持ち、重複は
- * 黙って上書きせずエラーにする（宣言同士の衝突は実行時の優先
- * 順位でごまかさない、という統合の規則と同じ）。
- */
 export async function writeFeedFiles(args: {
   feeds: readonly { path: string; xml: string }[];
   outDir: string;
@@ -74,7 +59,6 @@ export async function writeFeedFiles(args: {
   }
 }
 
-/** プリレンダリング済みページを HTML ファイルとして書き出す。 */
 export async function writeRenderedPages(args: {
   routes: readonly RenderedRoute[];
   config: KamskiConfig;
@@ -107,7 +91,6 @@ export async function writeRenderedPages(args: {
   args.written.push(...targets);
 }
 
-/** 生成画像（staging）を出力先へ写す。生成が無ければ何もしない。 */
 export async function copyGeneratedImages(args: {
   stagingDir: string;
   files: readonly string[];
@@ -124,12 +107,6 @@ export async function copyGeneratedImages(args: {
   }
 }
 
-/**
- * ページ以外の出力（生成画像、フィード、sitemap）をまとめて
- * 書き出す。public の複写の後に呼ぶ（フィードと sitemap は
- * フレームワークの生成物を正とし、public の同名ファイルより
- * 後に書く）。
- */
 export async function writeBuildExtras(args: {
   site: string | undefined;
   pagePaths: readonly string[];
@@ -164,7 +141,6 @@ export async function writeBuildExtras(args: {
   }
 }
 
-/** 生成サーバエントリとルート型ファイルを書き出す。書き出したエントリのパスを返す。 */
 export async function writeServerEntry(args: {
   root: string;
   workDir: string;

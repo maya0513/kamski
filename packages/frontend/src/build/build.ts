@@ -1,20 +1,3 @@
-/**
- * 静的ビルド：routes/ を走査し、prerender 可能なルートをすべて SSR で
- * HTML に描画し、クライアント loader は island を使うページがある
- * 場合にだけバンドルする。ページのデータは load（サーバ側でのみ
- * 実行される）が具体パスごとに用意する。
- *
- * 習った相手：Astro（デフォルトで SSG、ルートごとの prerender
- * オプトアウト、getStaticPaths）、Fresh（islands/ を走査して
- * クライアントバンドルを作る）、Sol（CLI が統括する：
- * manifest → render → assets）。
- *
- * バックエンドは @kamski-js/backend のエンドポイント宣言
- * （endpoints/）に一本化した。ビルドは宣言を発見して生成エントリへ
- * 束ね、実行時は1つの統合ハンドラがエンドポイントとページを振り
- * 分ける（runtime.ts）。サーバ設定ファイル（kamski.server.ts）の
- * createCtx が用意する ctx は、エンドポイントと load で共有する。
- */
 import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
@@ -52,7 +35,6 @@ export {
 export interface BuildResult {
   written: string[];
   skipped: string[];
-  /** バックエンドのエンドポイント宣言の一覧（method と宣言パスの順）。 */
   endpoints: { file: string; method: string; path: string }[];
   notes: string[];
   outDir: string;
@@ -73,18 +55,13 @@ export interface ServerEntryModule {
     request: Request,
     config: KamskiConfig,
   ): Promise<RuntimeRenderResult>;
-  /** バックエンドのディスパッチ。一致しなければ null（次へ渡す）。 */
   executeBackend(request: Request): Promise<Response | null>;
-  /** フィード宣言を実行し、出力パスと XML の組を返す。宣言が無ければ空。 */
   renderFeeds(): Promise<{ path: string; xml: string }[]>;
-  /** Workers アダプタが env を渡す窓口（生成エントリは常に export する）。 */
   bindEnv?(env: unknown): void;
   endpointList: { file: string; method: string; path: string }[];
   features: { endpointCount: number; hasLoad: boolean };
   middleware: Middleware | null;
-  /** サーバ設定ファイルが export した観測フック。無ければ null。 */
   hooks: DispatchHooks | null;
-  /** 設定で有効化した場合に生成された OpenAPI 文書。無ければ null。 */
   openApiDocument: Record<string, unknown> | null;
 }
 
@@ -95,26 +72,16 @@ export async function loadAppConfig(root: string): Promise<KamskiConfig> {
   }
   const { loadConfigFromFile } = await loadVite();
   const loaded = await loadConfigFromFile({ command: "build", mode: "production" }, configFile);
-  // LoadConfigFromFile が null を返すのは設定ファイルを解決できない
-  // 場合だけであり、存在する明示的な .ts パスでは代わりに例外を投げる
-  // （vite-plus 1.8 で実測：なし・空・不正のいずれも例外）。
-  // したがってここでは結果は非 null である。
   const { config } = loaded as { config: Partial<KamskiConfig> };
   return resolveConfig(config);
 }
 
-/** ビルド済みアプリの読み込み結果。Node / Bun アダプタの組み立てで共用する。 */
 export interface BuiltApp {
   config: KamskiConfig;
   entry: ServerEntryModule;
   manifest: RouteManifest;
 }
 
-/**
- * アプリをビルドし、設定・マニフェスト・生成エントリを読み込む。
- * アダプタ（server.ts / bun.ts）の組み立て手順の共通部分であり、
- * 違うのはその先（listen の仕方と静的解決）だけである。
- */
 export async function buildAndLoadApp(root: string): Promise<BuiltApp> {
   await buildApp(root);
   const config = await loadAppConfig(root),
@@ -141,7 +108,6 @@ export function frameworkEntries(here: string = join(import.meta.dirname, ".."))
   return { client, index, internal };
 }
 
-/** SSR エントリを1つ束ねる（サーバエントリと発見専用エントリで同じ設定を使う）。 */
 async function buildServerBundle(args: {
   alias: { find: string | RegExp; replacement: string }[];
   entry: string;
@@ -152,9 +118,6 @@ async function buildServerBundle(args: {
   await viteBuild({
     build: { emptyOutDir: true, outDir: args.outDir, ssr: args.entry },
     configFile: false,
-    // @preact/signals は preact と同じくアプリ側が供給する外部として
-    // 扱い、バンドルへ取り込まない。取り込むと、Node 側が読み込む実体と
-    // 二重に preact の options を書き換え、SSR が壊れる（Cycle detected）。
     ssr: { external: ["@preact/signals", "@preact/signals-core"] },
     publicDir: false,
     logLevel: "warn",
@@ -197,9 +160,6 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   await rm(workDir, { force: true, recursive: true });
   await mkdir(workDir, { recursive: true });
 
-  // 画像は生成エントリのバンドルより前に生成する（生成エントリが
-  // マニフェストを取り込むため）。変種は staging（.kamski/images）
-  // に置き、出力への写しはページ書き出しの後に行う。
   const images = await generateImages({
     config,
     frameworkInternal: framework.internal,
@@ -216,8 +176,6 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     alias.push({ find: /^@kamski-js\/backend$/u, replacement: backendInputs.backend.index });
   }
 
-  // 型付きクライアントはサーバエントリのバンドルより前に生成する
-  // （island が .kamski/client.ts を import するため）。
   await generateClientModuleEarly({
     buildBundle: async (entry, bundleOutDir) => {
       await buildServerBundle({ alias, entry, outDir: bundleOutDir, root });
@@ -250,7 +208,6 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
 
   const written: string[] = [];
   const usedIslandNames = new Set(routes.flatMap((r) => r.page.islands.map((i) => i.name)));
-  // CSR ナビゲーションが有効なら、island のないアプリでも loader が要る。
   const navigation = config.clientNavigation === true;
   const loaderSrc =
     usedIslandNames.size > 0 || navigation
@@ -323,7 +280,6 @@ interface ClientAssetsArgs {
   frameworkClient: string;
   alias: { find: string | RegExp; replacement: string }[];
   written: string[];
-  /** CSR ナビゲーションの有効化（loader に横取りを入れ込む）。 */
   navigation: boolean;
 }
 
@@ -332,7 +288,6 @@ interface ViteBuildOutput {
 }
 
 async function buildClientAssets(args: ClientAssetsArgs): Promise<string> {
-  // Island ごとのモジュール（使われている island の分だけ）。
   const islandInputs: Record<string, string> = {};
   for (const file of args.islandFiles) {
     const name = islandNameFromFile(file);
@@ -342,18 +297,11 @@ async function buildClientAssets(args: ClientAssetsArgs): Promise<string> {
       islandInputs[`islands/${name}`] = entry;
     }
   }
-  // Loader 本体（ペイロードを読み、モジュールを個別に読み込む）。
   const loaderEntry = join(args.workDir, "entry-client.tsx");
   await writeFile(
     loaderEntry,
     loaderEntrySource(args.frameworkClient, { navigation: args.navigation }),
   );
-  // Loader と island は1回の lib ビルドで作る。アプリ形式のビルドは
-  // Entry の export を落としてしまうため（island モジュールは default
-  // Export が本体）、lib 形式で export を残す。1回にまとめるのは、
-  // Preact を共有チャンクに1つだけ置くためでもある：loader と island
-  // で preact の実体が分かれると、@preact/signals のフックが描画側の
-  // 状態に繋がらず、ハイドレーションが壊れる。
   const { build: viteBuild } = await loadVite();
   const assetsDir = join(args.outDir, "assets"),
     frameworkDir = join(dirname(args.frameworkClient), ".."),
@@ -369,19 +317,7 @@ async function buildClientAssets(args: ClientAssetsArgs): Promise<string> {
         emptyOutDir: true,
         lib: { entry: { client: loaderEntry, ...islandInputs }, formats: ["es"] },
         rolldownOptions: {
-          // クライアント成果物はブラウザへ配信されるため最小化する
-          // （build.minify は lib 形式では効かないため、こちらで指定
-          // する。サーバエントリはスタックトレースの可読性を優先
-          // して最小化しない）。
           output: { entryFileNames: "[name].js", chunkFileNames: "shared-[hash].js", minify: true },
-          // フレームワーク自身のモジュールはトップレベルの副作用を
-          // 持たない（barrel が束ねる描画・Markdown 等も同じ）。その
-          // 前提をバンドラに伝えると、island が defineIsland
-          // だけを取り込んでも、サーバ専用の marked や
-          // 描画ライブラリがクライアント側へ混入しなくなる。
-          // 対象はフレームワークの置き場だけで、利用者の
-          // コードや依存パッケージ（@preact/signals のような副作用
-          // 前提のもの）は従来通りの扱いになる。
           treeshake: {
             moduleSideEffects: (id: string): boolean => {
               const path = id.replace(/\?.*$/u, "");

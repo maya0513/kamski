@@ -3,13 +3,6 @@ import type { AppCtx } from "../kamski.server.ts";
 
 export const prerender = false;
 
-/**
- * ストリーミング SSR の例：streaming を宣言した実行時ページでは、
- * ページの外側と境界のフォールバックが先に流れ、境界の中身は
- * 解決した時点で差し替えチャンクとして届く。ページ自体は同期の
- * 純粋関数のままで、非同期は境界のタスクの中だけにある。
- * ストリーミングページは cache を宣言してもキャッシュされない。
- */
 export const streaming = true;
 
 export function load({ ctx }: { ctx: AppCtx }) {

@@ -1,17 +1,3 @@
-/**
- * Bun アダプタ：ランタイムの核（runtime.ts の fetch ハンドラ）を
- * Bun.serve に載せる薄い層。Node アダプタ（server.ts）・Workers
- * アダプタ（cloudflare.ts）と対の形であり、違うのは入口と静的
- * 解決（Bun.file）だけである。入口の契約は他アダプタと揃える：
- * startBunServer は起動時に SSG ビルドを行い、生成エントリと
- * dist を用意してから配信する。createBunHandler は、組み立て
- * 済みのアプリと静的ディレクトリから fetch ハンドラだけを作る
- * （createWorker と同じ位置づけ）。
- *
- * Bun のグローバル（Bun.serve / Bun.file）は実行時にだけ存在
- * するため、globalThis から引く。Bun でない環境で import された
- * 場合は、サーブを始める時点で明示的に落とす。
- */
 import { join, resolve } from "node:path";
 import { buildAndLoadApp } from "../build/build.ts";
 import type { KamskiConfig } from "../config.ts";
@@ -24,14 +10,12 @@ export interface BunServer {
   close(): Promise<void>;
 }
 
-/** CreateBunHandler が受け取る、組み立て済みのアプリ（createWorker の WorkerApp と対）。 */
 export interface BunApp {
   config: KamskiConfig;
   pages: string[];
   hasNotfound: boolean;
   hasError: boolean;
   entry: RuntimeEntry;
-  /** 静的成果物の置き場（dist）。Bun.file で解決する。 */
   staticDir: string;
 }
 
@@ -62,7 +46,6 @@ function bunGlobal(): BunLike {
   return bun;
 }
 
-/** 組み立て済みのアプリから fetch ハンドラを作る。静的解決は Bun.file が担う。 */
 export function createBunHandler(app: BunApp): (request: Request) => Promise<Response> {
   const bun = bunGlobal();
   const runtimeApp: RuntimeApp = {
@@ -81,15 +64,12 @@ export function createBunHandler(app: BunApp): (request: Request) => Promise<Res
       }
       return new Uint8Array(await file.arrayBuffer());
     } catch {
-      // ディレクトリ等、存在しても読めないパスは「無い」と同じ扱い
-      // にする（Node の読み込みと同じ規則）。
       return null;
     }
   };
   return createRuntimeHandler(runtimeApp, createStaticResolver(app.staticDir, read));
 }
 
-/** Node アダプタの startServer と同じ入口：ビルドしてから Bun.serve で listen する。 */
 export async function startBunServer(
   rootInput: string,
   options?: { port?: number },

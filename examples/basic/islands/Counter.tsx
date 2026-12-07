@@ -1,11 +1,6 @@
 import { useSignal } from "@preact/signals";
 import { defineIsland } from "@kamski-js/frontend";
 
-/**
- * island：SSR で静的 HTML になり、ブラウザでハイドレーションされる。
- * props は kamski の serializer を通ってサーバ→クライアントの境界を
- * 越えるため、Date と Map が旅を生き延びる（docs/design.md 参照）。
- */
 function Counter(props: { initial: number; since: Date; tags: Map<string, string> }) {
   const count = useSignal(props.initial);
   return (

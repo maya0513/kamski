@@ -1,23 +1,3 @@
-/**
- * Dev サーバ：生成エントリ・描画経路はビルド／ランタイムと共有し、
- * リクエストごとに描画する。エンドポイントと prerender = false の
- * ページ（load を含む）もランタイムと同じ統合ハンドラの規則で
- * 配信する（SSG プレビュー専用の semantics は持たない）。変更の
- * 検出はポーリングで行い、検出したら通常のビルド（生成エントリ→
- * Vite ビルド→バンドルの読み直し）を再実行する。Vite の dev サーバ
- * や rollup の watch に任せなかったのは、VM やコンテナで inotify が
- * 枯渇・不発になる環境では変更を取りこぼすことを実測したためで、
- * 小規模なアプリではポーリングと再ビルドのコストは無視できる。
- * リクエストへの応答は dev-http.ts。
- *
- * HMR（v0.6）：island のクライアントモジュールは、組み込みの Vite
- * dev サーバ（middleware モード、監視はポーリング）が prefresh 付きで
- * 配信し、コンポーネントの編集はフルリロードなしに反映される。
- * island の中身だけの変更では SSE の再読み込み通知は送らず、SSR 用の
- * バンドルだけを静かに作り直す。ルートや設定などの構造的な変更は
- * 従来通り再ビルド＋フルリロードであり、HMR が適用できない場合の
- * 安全網として残る。
- */
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -64,7 +44,6 @@ export interface DevState {
   pages: Router<string>;
   hasNotfound: boolean;
   hasError: boolean;
-  /** フィードの出力（パス → XML）。再ビルドのたびに items を実行して作り直す。 */
   feeds: ReadonlyMap<string, string>;
 }
 
@@ -74,15 +53,9 @@ export interface DevContext {
   assetsDir: string;
   bundleFile: string;
   config: KamskiConfig;
-  /** 直近のビルドの成否。失敗時は最後に成功した状態では配信しない。 */
   status: { state: DevState } | { error: string };
   stamp: number;
   clients: Set<ServerResponse>;
-  /**
-   * 組み込み Vite dev サーバ。island モジュールの HMR 配信を担う。
-   * 起動の順序上、http サーバを作るまでは null で、listen の前に
-   * 必ず代入される（dev-http.ts は代入後にだけ呼ばれる）。
-   */
   vite: ViteDevServer | null;
 }
 
@@ -126,7 +99,6 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     }
     const framework = frameworkEntries(),
       serverEntry = join(ctx.workDir, "entry-server.tsx");
-    // 画像は生成エントリのバンドルより前に生成する（build.ts と同じ事情）。
     await generateImages({
       config,
       frameworkInternal: framework.internal,
@@ -198,8 +170,6 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     if (backendInputs.backend !== null) {
       alias.push({ find: /^@kamski-js\/backend$/u, replacement: backendInputs.backend.index });
     }
-    // 型付きクライアントはサーバエントリのバンドルより前に生成する
-    // （build.ts と同じ事情：island が .kamski/client.ts を import する）。
     await generateClientModuleEarly({
       buildBundle: async (entry, outDir) => {
         await viteBuild({
@@ -215,7 +185,6 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     await viteBuild({
       ...sharedViteOptions(ctx.root, alias),
       build: { emptyOutDir: true, outDir: join(ctx.workDir, "server"), ssr: serverEntry },
-      // サーバビルドの外部化は build.ts と同じ（@preact/signals を取り込まない）。
       ssr: { external: ["@preact/signals", "@preact/signals-core"] },
     });
     ctx.stamp += 1;
@@ -227,8 +196,6 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       ...sharedViteOptions(ctx.root, alias),
       build: {
         emptyOutDir: true,
-        // 静的ビルドと同じく lib 形式で作る（entry の export を残し、
-        // Preact を共有チャンクに1つだけ置くため。build.ts 参照）。
         lib: { entry: { client: loaderEntry, ...islandInputs }, formats: ["es"] },
         outDir: ctx.assetsDir,
         rolldownOptions: {
@@ -340,12 +307,6 @@ export async function startDevServer(
     server: {
       hmr: { server: http },
       middlewareMode: true,
-      // Inotify が枯渇する環境でも変更を取りこぼさないよう、Vite 側の
-      // 監視もポーリングにする（フレームワーク側のポーリングと同じ間隔）。
-      // .kamski/ はフレームワークの生成物（生成エントリやバンドル）の
-      // 置き場で、利用者のソースではない。監視に含めると、再ビルドが
-      // 生成エントリを書き直すたびに Vite が「受け手のないモジュール
-      // 変更」として full-reload を送り、island の HMR が毎回負ける。
       watch: { ignored: ["**/.kamski/**"], interval: POLL_MS, usePolling: true },
     },
   });
@@ -353,7 +314,6 @@ export async function startDevServer(
     http.once("error", rejectPromise);
     http.listen(options?.port ?? 5173, "127.0.0.1", resolvePromise);
   });
-  // アドレスは listen を終えた TCP サーバでは AddressInfo で確定する。
   const address = http.address() as AddressInfo,
     { port } = address,
     reloader = createReloader(ctx, await snapshotSources(ctx)),

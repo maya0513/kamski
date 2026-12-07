@@ -1,16 +1,3 @@
-/**
- * 直列化可能な props のエンコーディング：island の props として
- * サーバ→クライアントの境界を越えることが許される唯一の値たち。
- *
- * 習った相手：Fresh（その「Serializable types」のリスト：プリミ
- * ティブ、Date、RegExp、Map、Set、bigint、特殊な数、素のオブジェ
- * クト／配列、循環・共有参照、そして内部の値が直列化可能な Preact
- * Signal）。関数、シンボル、クラスインスタンスは拒否する。
- *
- * /proofs の Lean モデルに強制された設計上の注意：デコードは無制限の
- * 再帰ではなく明示的な fuel（maxDepth）で制限される。悪意ある
- * ペイロードがスタックを際限なく伸ばすことはできない。
- */
 import { Signal, signal } from "@preact/signals";
 
 export class SerializeError extends Error {
@@ -99,9 +86,6 @@ function encodeComposite(v: object, depth: number, ctx: EncodeCtx): Encoded {
 export function serialize(value: unknown, options?: SerializeOptions): string {
   const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
   const ids = new Map<object, number>();
-  // 葉の判定はここに直接書く。以前は判定結果をいったん包む
-  // オブジェクト（{ leaf } / { composite }）をノードごとに確保して
-  // おり、木全体で無駄な割当てになっていた。
   const encode: EncodeFn = (v, depth) => {
     if (depth > maxDepth) {
       throw new SerializeError(`max depth ${maxDepth} exceeded`);
@@ -202,10 +186,6 @@ function decodeObject(
   for (const [key, val] of node.entries) {
     const decoded = ctx.decode(val, depth + 1);
     if (key === "__proto__") {
-      // "__proto__" キーだけは代入ではなく defineProperty：代入すると
-      // 新しいオブジェクトのプロトタイプを書き換えてしまい、自前
-      // プロパティにならない。それ以外のキーは代入で同じ意味になり、
-      // キーごとに defineProperty を呼ぶより大幅に速い。
       Object.defineProperty(obj, key, {
         configurable: true,
         enumerable: true,
@@ -332,7 +312,6 @@ export function deserialize(text: string, options?: SerializeOptions): unknown {
   throw new SerializeError("invalid encoded value");
 }
 
-/** 実行時ルールの型レベルの鏡像。island の props のためのガード。 */
 export type Serializable<T> = T extends string | number | boolean | bigint | null | undefined
   ? T
   : T extends Date | RegExp

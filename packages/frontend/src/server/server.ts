@@ -1,11 +1,3 @@
-/**
- * Node アダプタ：ランタイムの核（runtime.ts の fetch ハンドラ）を
- * node:http に載せる薄い層。起動時に SSG ビルドを行い（dist と生成
- * エントリのバンドルを用意する）、静的成果物は dist から読む。
- * 環境依存はこのファイルに閉じ込め、核には持ち込まない。将来の
- * Cloudflare Workers アダプタは、核と生成エントリをそのまま使い、
- * 静的解決を Workers Assets に替えた別のアダプタとして足す。
- */
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
@@ -43,8 +35,6 @@ export async function startServer(
         response = await handler(request);
       await sendFetchResponse(req, res, response);
     })().catch(() => {
-      // ハンドラ自体の外で起きた失敗の受け皿。本文には例外の
-      // 中身を出さない（runtime.ts の errorResponse と同じ方針）。
       res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
       res.end("internal error");
     });

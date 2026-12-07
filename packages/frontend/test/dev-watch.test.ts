@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
@@ -49,6 +49,15 @@ describe("snapshotSources", () => {
     expect(keys).toContain(join(root, "kamski.config.ts"));
     // No server file exists in this fixture, so it is not watched.
     expect(keys).not.toContain(join(root, "kamski.server.ts"));
+  });
+
+  it("skips files that vanish before they can be inspected", async () => {
+    const root = await makeApp();
+    await symlink(join(root, "routes", "missing-target.tsx"), join(root, "routes", "gone.tsx"));
+    const snapshot = await snapshotSources(fakeCtx(root));
+    const keys = [...snapshot.keys()];
+    expect(keys).not.toContain(join(root, "routes", "gone.tsx"));
+    expect(keys).toContain(join(root, "routes", "index.tsx"));
   });
 
   it("detects changes in feed and image files as structural changes", async () => {

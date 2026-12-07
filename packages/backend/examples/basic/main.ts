@@ -1,8 +1,3 @@
-/**
- * 例アプリの起動点：endpoints/ の宣言からディスパッチ表を生成し、
- * メモリ上の ctx でディスパッチャを組み立て、Node アダプタで
- * listen する。フロントエンド（kamski 本体）との接続はしない。
- */
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildRouteTable } from "../../src/build/discovery.ts";

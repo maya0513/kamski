@@ -1,14 +1,3 @@
-/**
- * ビルド時の画像パイプライン：images/ の元画像を走査し、幅ごとの
- * 変種と WebP 変種を生成して、寸法と変種の一覧を生成マニフェスト
- * （.kamski/images.ts）に固定する。
- *
- * 静的優先の思想に合わせ、変換は実行時ではなくビルド時にだけ
- * 行う。生成物は staging（.kamski/images/）に置き、ビルドが
- * dist/images/ へ写す。dev は staging から直接配信する。変換その
- * ものは変換器（image-codecs.ts の契約）の向こう側であり、設定
- * images.transformer で差し替えられる。
- */
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -25,23 +14,14 @@ import type {
   ImageTransformer,
 } from "../render/image.ts";
 
-/** 既定の変種の幅（px）。元画像より大きい幅は生成しない。 */
 export const DEFAULT_IMAGE_WIDTHS: readonly number[] = [320, 640, 960, 1280];
 
-/** 既定のエンコード品質（WebP／JPEG）。 */
 export const DEFAULT_IMAGE_QUALITY = 80;
 
-/**
- * 変種キャッシュの世代。変換結果のバイト列に影響する実装（コーデック
- * の初期化や変種の組み立て方）を変えたら上げる。キャッシュのキーは
- * 元画像の内容・形式・幅・品質とこの世代から作るため、世代が違う
- * 過去の成果物が混ざることはない。
- */
 const IMAGE_CACHE_VERSION = "1";
 
 export interface GeneratedImages {
   manifest: ImageManifest;
-  /** Staging へ書いたファイル（staging 相対。"images/..." 始まり）。 */
   files: string[];
 }
 
@@ -60,10 +40,6 @@ function isTransformer(value: unknown): value is ImageTransformer {
   );
 }
 
-/**
- * 設定 images.transformer が指すアプリ提供の変換器を読み込む。
- * 契約（decode／resize／encode）を満たさなければ落とす。
- */
 export async function resolveImageTransformer(
   root: string,
   config: KamskiConfig,
@@ -72,8 +48,6 @@ export async function resolveImageTransformer(
   if (specifier === undefined) {
     return defaultImageTransformer;
   }
-  // 動的 import の結果（モジュール名前空間）の形はここで固定し、
-  // 取り出した候補そのものは isTransformer で実行時に検証する。
   const imported = (await import(pathToFileURL(join(root, specifier)).href)) as {
     default?: unknown;
     transformer?: unknown;
@@ -108,7 +82,6 @@ async function generateVariants(args: {
   stagingDir: string;
 }): Promise<{ entry: ImageManifestEntry; files: string[] }> {
   const { decoded, file, format, quality, stagingDir, transformer } = args;
-  // 変種の幅は、元より小さい設定幅と、元幅そのもの（最大の変種）。
   const targets = [...args.widths.filter((width) => width < decoded.width), decoded.width];
   const formats: ImageFormat[] = format === "webp" ? ["webp"] : ["webp", format];
   const targetImages = await Promise.all(
@@ -123,7 +96,6 @@ async function generateVariants(args: {
   const results = await Promise.all(
     pairs.map(async ({ image, targetFormat, width }) => {
       if (width === decoded.width && targetFormat === format) {
-        // 元画像そのものがこの変種である（ビルドが複写する）。
         return {
           file: null,
           variant: { format, src: `/images/${file}`, width },
@@ -150,7 +122,6 @@ async function generateVariants(args: {
   };
 }
 
-/** 変種キャッシュのキー（元画像の内容と変換条件の要約）。 */
 function imageCacheKey(args: {
   source: Uint8Array;
   format: ImageFormat;
@@ -165,17 +136,8 @@ function imageCacheKey(args: {
     .digest("hex");
 }
 
-/**
- * キャッシュの置き場。ビルドのたびに消える .kamski ではなく、
- * node_modules/.cache（Vite 等と同じ慣習）に置くことで、再ビルドで
- * 変換を丸ごと省けるようにする。node_modules の無い置き場では
- * キャッシュを使わない。
- */
 function imageCacheDir(root: string, transformer: ImageTransformer): string | null {
   if (transformer !== defaultImageTransformer) {
-    // 変換器が利用者提供の場合、その振る舞いはこちらでは要約できない
-    // （同じ入力から同じ出力が返る保証を持てない）ため、キャッシュは
-    // 既定の変換器のときだけ使う。
     return null;
   }
   return existsSync(join(root, "node_modules"))
@@ -188,7 +150,6 @@ interface ImageCacheMeta {
   files: string[];
 }
 
-/** キャッシュを読む。無い・壊れている・形が違う場合は null（= 生成し直す）。 */
 async function readImageCache(dir: string, key: string): Promise<ImageCacheMeta | null> {
   try {
     const meta: unknown = JSON.parse(await readFile(join(dir, key, "meta.json"), "utf8"));
@@ -217,7 +178,6 @@ async function readImageCache(dir: string, key: string): Promise<ImageCacheMeta 
   }
 }
 
-/** キャッシュの変種を staging へ写す。途中で失敗したら false（= 生成し直す）。 */
 async function copyImageCache(args: {
   dir: string;
   key: string;
@@ -238,16 +198,12 @@ async function copyImageCache(args: {
   }
 }
 
-/**
- * 生成した変種をキャッシュへ書く。キャッシュは最適化であり、
- * 書けなくても生成結果そのものは正しいため、失敗は握り潰す。
- */
 async function writeImageCache(args: {
   dir: string;
   key: string;
   stagingDir: string;
   generated: { entry: ImageManifestEntry; files: string[] };
-}): Promise<void> {
+}): Promise<boolean> {
   try {
     const entryDir = join(args.dir, args.key);
     await Promise.all(
@@ -261,17 +217,12 @@ async function writeImageCache(args: {
       join(entryDir, "meta.json"),
       `${JSON.stringify({ entry: args.generated.entry, files: args.generated.files })}\n`,
     );
+    return true;
   } catch {
-    // キャッシュに書けない環境（読み取り専用の node_modules 等）では
-    // 従来通りの生成だけが残る。
+    return false;
   }
 }
 
-/**
- * 画像を生成し、マニフェストファイルを書き出す。images/ が無い
- * アプリでは空のマニフェストだけを書く（生成エントリの import を
- * 常に解決できるようにするため）。
- */
 export async function generateImages(args: {
   root: string;
   config: KamskiConfig;
@@ -311,9 +262,6 @@ export async function generateImages(args: {
             stagingDir,
           }))
         ) {
-          // キャッシュが使えた場合は、デコードも変換も行わない
-          // （コーデックの初期化ごと省ける）。元画像の複写だけは
-          // 従来通り行う。
           const original = join(stagingDir, "images", file);
           await mkdir(dirname(original), { recursive: true });
           await copyFile(join(imagesAbs, file), original);

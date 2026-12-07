@@ -2,12 +2,6 @@ import { useSignal } from "@preact/signals";
 import { defineIsland } from "@kamski-js/frontend";
 import { createClient } from "../.kamski/client.ts";
 
-/**
- * island からエンドポイントを呼ぶ例：ビルド時に生成される型付き
- * クライアント（.kamski/client.ts）を使う。呼び出しの入力と出力は
- * エンドポイント宣言から型付けされ、検証エラーは型として扱える。
- * 境界は通常の HTTP のままである。
- */
 const client = createClient();
 
 function HealthCheck() {

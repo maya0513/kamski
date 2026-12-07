@@ -1,17 +1,7 @@
-/**
- * 雛形の生成（kamski new <name>）：最小プロジェクトを書き出す。
- *
- * テンプレートはパッケージ内に文字列として持つ（vp pack が dist
- * だけを配るため、テンプレートファイルは同梱できない）。生成物は
- * package.json、kamski.config.ts、ページ1つ、エンドポイント1つ、
- * kamski.server.ts の5点だけであり、依存の解決やインストールは
- * 行わない（利用者が pnpm install する）。
- */
 import { existsSync } from "node:fs";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-/** プロジェクト名の形。パスの区切りや相対指定を持ち込ませない。 */
 const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 
 function packageJsonSource(name: string): string {
@@ -85,7 +75,6 @@ const SERVER_FILE_SOURCE = [
   "",
 ].join("\n");
 
-/** 生成したファイルの相対パス一覧を返す。 */
 export async function scaffoldProject(name: string, parentDir: string): Promise<string[]> {
   if (!NAME_PATTERN.test(name) || name === "." || name === "..") {
     throw new Error(
