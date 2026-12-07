@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
@@ -210,5 +210,112 @@ describe("resolveImageTransformer", () => {
         ).rejects.toThrow(`images.transformer module ${file} must export a transformer`);
       }),
     );
+  });
+});
+
+async function makeCacheApp(): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), "kamski-images-cache-"));
+  await mkdir(join(root, "node_modules"), { recursive: true });
+  await mkdir(join(root, "images"), { recursive: true });
+  const png = await readFile(new URL("fixtures/mini-media/images/hero.png", import.meta.url));
+  await writeFile(join(root, "images", "hero.png"), png);
+  return root;
+}
+
+function cacheConfig(): KamskiConfig {
+  return resolveConfig({ images: { widths: [4] } });
+}
+
+async function cacheEntryDir(root: string): Promise<string> {
+  const base = join(root, "node_modules", ".cache", "kamski", "images"),
+    entries = await readdir(base);
+  expect(entries).toHaveLength(1);
+  return join(base, entries[0] ?? "");
+}
+
+describe("generateImages with the variant cache", () => {
+  it("reuses cached variants without decoding again", async () => {
+    const root = await makeCacheApp();
+    const first = await runGenerate(root, cacheConfig());
+    expect(first.files).toContain("images/hero-4w.webp");
+    const entryDir = await cacheEntryDir(root);
+    expect(existsSync(join(entryDir, "meta.json"))).toBe(true);
+    const firstVariant = await readFile(join(root, ".kamski", "images", "hero-4w.webp"));
+    // 2回目はキャッシュが使われ、デコード（と変換）が走らないことを、
+    // 既定の変換器の decode を失敗する実装に差し替えて証明する。
+    const descriptor = Object.getOwnPropertyDescriptor(defaultImageTransformer, "decode");
+    Object.defineProperty(defaultImageTransformer, "decode", {
+      value: async () => {
+        await Promise.reject(new Error("decode must not be called on a cache hit"));
+      },
+    });
+    try {
+      const second = await runGenerate(root, cacheConfig());
+      expect(second.manifest).toEqual(first.manifest);
+      expect(second.files).toEqual(first.files);
+    } finally {
+      if (descriptor !== undefined) {
+        Object.defineProperty(defaultImageTransformer, "decode", descriptor);
+      }
+    }
+    const secondVariant = await readFile(join(root, ".kamski", "images", "hero-4w.webp"));
+    expect(secondVariant).toEqual(firstVariant);
+  });
+
+  const corruptions: [string, string][] = [
+    ["not JSON", "not json"],
+    ["not an object", "42"],
+    ["entry is not an object", JSON.stringify({ entry: 1, files: [] })],
+    [
+      "width is not a number",
+      JSON.stringify({ entry: { height: 4, variants: [], width: "x" }, files: [] }),
+    ],
+    [
+      "height is not a number",
+      JSON.stringify({ entry: { height: "x", variants: [], width: 8 }, files: [] }),
+    ],
+    [
+      "variants is not an array",
+      JSON.stringify({ entry: { height: 4, variants: "x", width: 8 }, files: [] }),
+    ],
+    [
+      "files is not an array",
+      JSON.stringify({ entry: { height: 4, variants: [], width: 8 }, files: "x" }),
+    ],
+  ];
+  for (const [name, bad] of corruptions) {
+    it(`regenerates when the cache meta is malformed (${name})`, async () => {
+      const root = await makeCacheApp();
+      const first = await runGenerate(root, cacheConfig());
+      const metaFile = join(await cacheEntryDir(root), "meta.json");
+      await writeFile(metaFile, bad);
+      const again = await runGenerate(root, cacheConfig());
+      expect(again.manifest).toEqual(first.manifest);
+      expect(again.files).toEqual(first.files);
+    });
+  }
+
+  it("falls back to generation when a cached variant file is missing", async () => {
+    const root = await makeCacheApp();
+    const first = await runGenerate(root, cacheConfig());
+    const entryDir = await cacheEntryDir(root);
+    await rm(join(entryDir, "images", "hero-4w.webp"));
+    const second = await runGenerate(root, cacheConfig());
+    expect(second.manifest).toEqual(first.manifest);
+    const variant = await readFile(join(root, ".kamski", "images", "hero-4w.webp"));
+    expect(variant.length).toBeGreaterThan(0);
+  });
+
+  it("generates normally when the cache location is unusable", async () => {
+    const root = await makeCacheApp();
+    // キャッシュの置き場を通常ファイルで塞ぎ、その下への読み書きを
+    // すべて失敗させる。生成自体は従来通り成功しなければならない。
+    const cacheBase = join(root, "node_modules", ".cache", "kamski");
+    await mkdir(cacheBase, { recursive: true });
+    await writeFile(join(cacheBase, "images"), "occupied");
+    const result = await runGenerate(root, cacheConfig());
+    expect(result.files).toContain("images/hero-4w.webp");
+    const variant = await readFile(join(root, ".kamski", "images", "hero-4w.webp"));
+    expect(variant.length).toBeGreaterThan(0);
   });
 });
