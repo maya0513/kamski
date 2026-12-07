@@ -47,7 +47,7 @@ describe("cli main", () => {
     expect(await main([])).toBe(0);
     expect(await main(["--help"])).toBe(0);
     expect(await main(["-h"])).toBe(0);
-    expect(log).toHaveBeenCalledWith("usage: kamski <build|dev|start> [root]");
+    expect(log).toHaveBeenCalledWith("usage: kamski <build|dev|start> [root] | kamski new <name>");
     log.mockRestore();
   });
   it("starts the dev server and prints its URL", async () => {
@@ -73,6 +73,28 @@ describe("cli main", () => {
     expect(await main(["dev"])).toBe(0);
     expect(log).toHaveBeenCalledWith("dev server: http://localhost:4321/");
     log.mockRestore();
+  });
+  it("scaffolds a new project with kamski new", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {}),
+      cwd = process.cwd(),
+      parent = await mkdtemp(join(here, ".tmp-"));
+    process.chdir(parent);
+    try {
+      expect(await main(["new", "my-app"])).toBe(0);
+    } finally {
+      process.chdir(cwd);
+    }
+    expect(log).toHaveBeenCalledWith("created my-app/package.json");
+    expect(log).toHaveBeenCalledWith("done: cd my-app && pnpm install && pnpm dev");
+    log.mockRestore();
+  });
+  it("rejects kamski new without a name", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await main(["new"])).toBe(1);
+    expect(err).toHaveBeenCalledWith(
+      "kamski new requires a project name\nusage: kamski <build|dev|start> [root] | kamski new <name>",
+    );
+    err.mockRestore();
   });
   it("rejects unknown commands", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
