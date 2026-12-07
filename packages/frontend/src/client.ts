@@ -191,8 +191,8 @@ export function installClientNavigation(options?: ClientNavigationOptions): () =
       })
       .catch((error: unknown) => {
         // 失敗は navigate が false で返すため、ここに来るのは
-        // fallback 自体の例外だけである。受け先は残っていない
-        // ため、最後の受け皿としてコンソールに残す。
+        // 受け先である fallback 自体の例外だけである。受け先は
+        // 残っていないため、最後の受け皿としてコンソールに残す。
         console.error(error);
       });
   };
