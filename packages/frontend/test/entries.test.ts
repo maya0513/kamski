@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { clientModuleSource, routeTypesSource, serverEntrySource } from "../src/entries.ts";
+import { clientModuleSource } from "../src/client-module.ts";
+import { routeTypesSource, serverEntrySource } from "../src/entries.ts";
 
 function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[]): string {
   return serverEntrySource({
@@ -116,7 +117,9 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
     expect(source).toContain('assertNoEndpointConflicts(["/"], backendRoutes);');
-    expect(source).toContain("return dispatchRequest(backendRoutes, request, { ctx: await ensureCtx() });");
+    expect(source).toContain(
+      "return dispatchRequest(backendRoutes, request, { ctx: await ensureCtx() });",
+    );
     expect(source).toContain('throw new Error("kamski server file must export createCtx");');
   });
 
@@ -158,8 +161,18 @@ describe("clientModuleSource", () => {
   it("generates a typed client with the declaration table as data and types by import", () => {
     const source = clientModuleSource({
       endpoints: [
-        { absPath: "/app/endpoints/health.ts", key: "GET /api/health", method: "GET", path: "/api/health" },
-        { absPath: "/app/endpoints/echo.ts", key: "POST /api/echo", method: "POST", path: "/api/echo" },
+        {
+          absPath: "/app/endpoints/health.ts",
+          key: "GET /api/health",
+          method: "GET",
+          path: "/api/health",
+        },
+        {
+          absPath: "/app/endpoints/echo.ts",
+          key: "POST /api/echo",
+          method: "POST",
+          path: "/api/echo",
+        },
       ],
     });
     expect(source).toContain(
@@ -169,9 +182,7 @@ describe("clientModuleSource", () => {
     expect(source).toContain('import type endpoint1 from "/app/endpoints/echo.ts";');
     expect(source).toContain('"GET /api/health": typeof endpoint0;');
     expect(source).toContain('"POST /api/echo": typeof endpoint1;');
-    expect(source).toContain(
-      '{ key: "POST /api/echo", method: "POST", path: "/api/echo" },',
-    );
+    expect(source).toContain('{ key: "POST /api/echo", method: "POST", path: "/api/echo" },');
     expect(source).toContain(
       "export function createClient(options?: ApiClientOptions): ApiClient<EndpointMap> {",
     );

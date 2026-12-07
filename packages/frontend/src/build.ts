@@ -24,25 +24,25 @@ import { collectBackendInputs } from "./backend-inputs.ts";
 import { writeCloudflareOutput } from "./cloudflare-files.ts";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
-import { buildRouteManifest, type PageMeta } from "./manifest.ts";
+import { buildRouteManifest } from "./manifest.ts";
 import type { Middleware } from "./runtime-api.ts";
 import type { RuntimeRenderResult } from "./runtime.ts";
+import { partitionRendered, writeClientModule, type RenderAllItem } from "./build-helpers.ts";
 import {
-  clientModuleSource,
   islandEntrySource,
   loaderEntrySource,
   routeTypesSource,
   serverEntrySource,
 } from "./entries.ts";
 
+export { clientModuleSource } from "./client-module.ts";
 export {
-  clientModuleSource,
   islandEntrySource,
   loaderEntrySource,
   routeTypesSource,
   serverEntrySource,
 } from "./entries.ts";
-import { type RenderedPage, renderDocument } from "./render.ts";
+import { renderDocument } from "./render.ts";
 
 export interface BuildResult {
   written: string[];
@@ -53,22 +53,8 @@ export interface BuildResult {
   outDir: string;
 }
 
-interface RenderedRoute {
-  path: string;
-  title: string;
-  meta: PageMeta | undefined;
-  page: RenderedPage;
-}
-
 export interface ServerEntryModule {
-  renderAll(
-    config: KamskiConfig,
-  ): Promise<
-    (
-      | { path: string; title: string; meta: PageMeta | undefined; page: RenderedPage }
-      | { path: string; skipped: true; note?: string }
-    )[]
-  >;
+  renderAll(config: KamskiConfig): Promise<RenderAllItem[]>;
   renderRoute(
     pattern: string,
     pathname: string,
@@ -211,35 +197,10 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     pathToFileURL(join(workDir, "server", "entry-server.js")).href
   );
   const serverModule = serverModuleImport as ServerEntryModule;
-  if (serverModule.endpointList.length > 0) {
-    // 型付きクライアントは island のバンドルより前に生成する
-    // （island が import するため）。宣言の一覧は生成エントリが持つ。
-    await writeFile(
-      join(workDir, "client.ts"),
-      clientModuleSource({
-        endpoints: serverModule.endpointList.map((ep) => ({
-          absPath: join(backendInputs.endpointsAbsDir, ep.file),
-          key: `${ep.method} ${ep.path}`,
-          method: ep.method,
-          path: ep.path,
-        })),
-      }),
-    );
-  }
-  const rendered = await serverModule.renderAll(config);
-  const routes: RenderedRoute[] = [];
-  const skipped: string[] = [];
-  const notes: string[] = [];
-  for (const item of rendered) {
-    if ("skipped" in item) {
-      skipped.push(item.path);
-      if (item.note !== undefined) {
-        notes.push(item.note);
-      }
-    } else {
-      routes.push(item);
-    }
-  }
+  // 型付きクライアントは island のバンドルより前に生成する
+  // （island が import するため）。宣言の一覧は生成エントリが持つ。
+  await writeClientModule(workDir, serverModule.endpointList, backendInputs.endpointsAbsDir);
+  const { routes, skipped, notes } = partitionRendered(await serverModule.renderAll(config));
 
   const written: string[] = [];
   const usedIslandNames = new Set(routes.flatMap((r) => r.page.islands.map((i) => i.name)));

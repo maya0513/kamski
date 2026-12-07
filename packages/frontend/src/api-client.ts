@@ -22,10 +22,10 @@ export interface ValidationIssue {
 
 /** 失敗応答一般。status と、解釈済みの body（JSON か文字列か空）を保持する。 */
 export class ApiError extends Error {
-  readonly status: number;
-  readonly body: unknown;
+  public readonly status: number;
+  public readonly body: unknown;
 
-  constructor(status: number, body: unknown) {
+  public constructor(status: number, body: unknown) {
     super(`api request failed with status ${status}`);
     this.name = "ApiError";
     this.status = status;
@@ -35,9 +35,9 @@ export class ApiError extends Error {
 
 /** 検証の失敗（400）。issues に項目ごとの失敗が入る。 */
 export class ValidationError extends ApiError {
-  readonly issues: ValidationIssue[];
+  public readonly issues: ValidationIssue[];
 
-  constructor(issues: ValidationIssue[], body: unknown) {
+  public constructor(issues: ValidationIssue[], body: unknown) {
     super(400, body);
     this.name = "ValidationError";
     this.issues = issues;
@@ -46,28 +46,25 @@ export class ValidationError extends ApiError {
 
 type SchemaOutputOf<X> = X extends { readonly _output?: infer T } ? T : unknown;
 
-type SchemaInputOf<X> =
-  X extends { readonly _input?: infer I }
-    ? unknown extends I
-      ? SchemaOutputOf<X>
-      : I
-    : SchemaOutputOf<X>;
+type SchemaInputOf<X> = X extends { readonly _input?: infer I }
+  ? unknown extends I
+    ? SchemaOutputOf<X>
+    : I
+  : SchemaOutputOf<X>;
 
 /**
  * エンドポイント宣言から導く、クライアントが送る入力の型。
  * backend の EndpointCallInput と同じ導出を、宣言の型の形
  * （__types の幻）だけから行う（パッケージ間の型の結合を持たない）。
  */
-export type ApiCallInput<E> =
-  E extends { readonly __types?: { input: infer S } }
-    ? {
-        [K in keyof S as unknown extends SchemaInputOf<S[K]> ? never : K]: SchemaInputOf<S[K]>;
-      }
-    : Record<never, never>;
+export type ApiCallInput<E> = E extends { readonly __types?: { input: infer S } }
+  ? {
+      [K in keyof S as unknown extends SchemaInputOf<S[K]> ? never : K]: SchemaInputOf<S[K]>;
+    }
+  : Record<string, never>;
 
 /** エンドポイント宣言から導く、クライアントが受け取る出力の型。 */
-export type ApiCallOutput<E> =
-  E extends { readonly __types?: { output: infer O } } ? O : unknown;
+export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O } } ? O : unknown;
 
 /** 生成コードが渡す宣言の表の1行。キーは "<METHOD> <path>"。 */
 export interface ApiRouteData {
@@ -102,6 +99,21 @@ export interface ApiClient<Map> {
   ): Promise<ApiCallOutput<Map[K]>>;
 }
 
+/**
+ * パスとクエリの値の文字列化。スカラー（文字列・数値・真偽値・
+ * bigint）だけを許し、それ以外は黙って "[object Object]" に
+ * せず TypeError で落とす。
+ */
+function scalarText(value: unknown, where: string): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
+    return String(value);
+  }
+  throw new TypeError(`${where} must be a string, number, boolean, or bigint`);
+}
+
 function buildUrl(path: string, input: ApiRequestInput): string {
   const segments = path.split("/").map((segment) => {
     if (segment.startsWith("[") && segment.endsWith("]")) {
@@ -110,14 +122,14 @@ function buildUrl(path: string, input: ApiRequestInput): string {
       if (value === undefined) {
         throw new Error(`missing param "${name}" for ${path}`);
       }
-      return encodeURIComponent(String(value));
+      return encodeURIComponent(scalarText(value, `param "${name}"`));
     }
     return segment;
   });
   const query = new URLSearchParams();
   for (const [name, value] of Object.entries(input.query ?? {})) {
     if (value !== undefined) {
-      query.append(name, String(value));
+      query.append(name, scalarText(value, `query "${name}"`));
     }
   }
   const qs = query.toString(),
@@ -130,7 +142,8 @@ function parseBody(text: string): unknown {
     return undefined;
   }
   try {
-    return JSON.parse(text) as unknown;
+    // JSON.parse の結果は、ts-reset により unknown として得られる。
+    return JSON.parse(text);
   } catch {
     return text;
   }
@@ -171,7 +184,11 @@ export function createApiClient<Map>(
     byKey.set(route.key, route);
   }
   const doFetch: ApiFetch =
-      options?.fetch ?? ((url, init): Promise<Response> => globalThis.fetch(url, init)),
+      options?.fetch ??
+      (async (url, init): Promise<Response> => {
+        const response = await globalThis.fetch(url, init);
+        return response;
+      }),
     baseUrl = options?.baseUrl ?? "";
   const client: ApiClient<Map> = {
     request: async <K extends keyof Map & string>(
@@ -184,7 +201,7 @@ export function createApiClient<Map>(
       }
       // 型の導出（宣言側）と実行時の素の変換の接続点はここだけである。
       const raw = (input ?? {}) as unknown as ApiRequestInput,
-        headers: Record<string, string> = { ...(options?.headers ?? {}) },
+        headers: Record<string, string> = { ...options?.headers },
         init: RequestInit = { headers, method: route.method };
       if (raw.body !== undefined) {
         headers["content-type"] = "application/json";

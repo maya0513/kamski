@@ -137,6 +137,27 @@ export default defineConfig({
           // と実行時の素の変換（ApiRequestInput）の接続はこのファイルの
           // 中の1点だけであり、表明はそこに限る。
           "typescript/no-unsafe-type-assertion": "off",
+          // ApiError と ValidationError の継承関係そのものがこの
+          // モジュールの主題であり、2クラスを1ファイルに置く。
+          "max-classes-per-file": "off",
+        },
+      },
+      {
+        files: ["src/form.ts"],
+        rules: {
+          // 失敗の受け先である onError 自体の例外（二重障害）では
+          // 受け先が残らないため、最後の受け皿として console に
+          // 残すことがこのファイルの契約。
+          "no-console": "off",
+        },
+      },
+      {
+        files: ["test/api-client.test.ts"],
+        rules: {
+          // 入力のないエンドポイントの呼び出し型が空の型になる
+          // こと自体を検証するテストがあり、空の型への言及が
+          // このファイルでは意図したものである。
+          "typescript/no-generated-empty-object-type": "off",
         },
       },
       {

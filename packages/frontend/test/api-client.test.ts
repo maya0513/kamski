@@ -27,16 +27,14 @@ function stubFetch(response: Response): { fetch: ApiFetch; calls: Captured[] } {
     calls,
     fetch: async (url, init) => {
       calls.push({ init, url });
+      await Promise.resolve();
       return response;
     },
   };
 }
 
 function jsonResponse(status: number, value: unknown): Response {
-  return new Response(JSON.stringify(value), {
-    headers: { "content-type": "application/json" },
-    status,
-  });
+  return Response.json(value, { status });
 }
 
 /** 実行時の検証が目的のテストでは、Map の型引数を素の形に寄せて呼ぶ。 */
@@ -44,8 +42,13 @@ interface LooseClient {
   request(key: string, input?: ApiRequestInput): Promise<unknown>;
 }
 
-function makeClient(options?: { fetch?: ApiFetch; baseUrl?: string; headers?: Record<string, string> }): LooseClient {
-  return createApiClient(routes, options) as unknown as LooseClient;
+function makeClient(options?: {
+  fetch?: ApiFetch;
+  baseUrl?: string;
+  headers?: Record<string, string>;
+}): LooseClient {
+  const client: unknown = createApiClient(routes, options);
+  return client as LooseClient;
 }
 
 describe("createApiClient", () => {
@@ -67,6 +70,23 @@ describe("createApiClient", () => {
       query: { n: 2, q: "x y", skip: undefined },
     });
     expect(calls[0]?.url).toBe("http://api.example/api/users/a%2Fb?n=2&q=x+y");
+  });
+
+  it("serializes boolean and bigint values and rejects non-scalar values", async () => {
+    const { fetch, calls } = stubFetch(jsonResponse(200, {})),
+      client = makeClient({ fetch });
+    await client.request("GET /api/users/[id]", {
+      params: { id: 10n },
+      query: { flag: true },
+    });
+    expect(calls[0]?.url).toBe("/api/users/10?flag=true");
+    await expect(
+      client.request("GET /api/users/[id]", { params: { id: { nested: true } } }),
+    ).rejects.toThrow(TypeError);
+    await expect(
+      client.request("GET /api/users/[id]", { params: { id: "1" }, query: { bad: [1] } }),
+    ).rejects.toThrow(TypeError);
+    expect(calls).toHaveLength(1);
   });
 
   it("sends a JSON body with the declared headers", async () => {
@@ -101,7 +121,7 @@ describe("createApiClient", () => {
       client = makeClient({ fetch });
     const error: unknown = await client.request("POST /api/echo", { body: { text: "" } }).then(
       () => null,
-      (caught: unknown) => caught,
+      (error_: unknown) => error_,
     );
     expect(error).toBeInstanceOf(ValidationError);
     expect(error).toBeInstanceOf(ApiError);
@@ -118,7 +138,7 @@ describe("createApiClient", () => {
       client = makeClient({ fetch });
     const error: unknown = await client.request("GET /api/health").then(
       () => null,
-      (caught: unknown) => caught,
+      (error_: unknown) => error_,
     );
     expect(error).toBeInstanceOf(ApiError);
     expect(error).not.toBeInstanceOf(ValidationError);
@@ -128,12 +148,34 @@ describe("createApiClient", () => {
       textClient = makeClient({ fetch: textStub.fetch });
     const textError: unknown = await textClient.request("GET /api/health").then(
       () => null,
-      (caught: unknown) => caught,
+      (error_: unknown) => error_,
     );
     expect(textError).toBeInstanceOf(ApiError);
     expect((textError as ApiError).status).toBe(500);
     expect((textError as ApiError).name).toBe("ApiError");
     expect((textError as ApiError).body).toBe("boom");
+  });
+
+  it("throws a plain ApiError when a 400 body is not a validation failure object", async () => {
+    const textStub = stubFetch(new Response("bad", { status: 400 })),
+      textClient = makeClient({ fetch: textStub.fetch });
+    const textError: unknown = await textClient.request("GET /api/health").then(
+      () => null,
+      (error_: unknown) => error_,
+    );
+    expect(textError).toBeInstanceOf(ApiError);
+    expect(textError).not.toBeInstanceOf(ValidationError);
+    expect((textError as ApiError).body).toBe("bad");
+
+    const nullStub = stubFetch(jsonResponse(400, null)),
+      nullClient = makeClient({ fetch: nullStub.fetch });
+    const nullError: unknown = await nullClient.request("GET /api/health").then(
+      () => null,
+      (error_: unknown) => error_,
+    );
+    expect(nullError).toBeInstanceOf(ApiError);
+    expect(nullError).not.toBeInstanceOf(ValidationError);
+    expect((nullError as ApiError).body).toBeNull();
   });
 
   it("returns undefined for an empty success body and text for a non-JSON body", async () => {
@@ -146,7 +188,10 @@ describe("createApiClient", () => {
   });
 
   it("uses globalThis.fetch when no fetch is injected", async () => {
-    const spy = vi.fn(async () => jsonResponse(200, { ok: true }));
+    const spy = vi.fn(async () => {
+      await Promise.resolve();
+      return jsonResponse(200, { ok: true });
+    });
     vi.stubGlobal("fetch", spy);
     try {
       const client = makeClient();

@@ -33,8 +33,8 @@ import { frameworkEntries, loadAppConfig, scanFiles, type ServerEntryModule } fr
 import { collectBackendInputs } from "./backend-inputs.ts";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { createRequestHandler } from "./dev-http.ts";
+import { clientModuleSource } from "./client-module.ts";
 import {
-  clientModuleSource,
   islandEntrySource,
   loaderEntrySource,
   routeTypesSource,
