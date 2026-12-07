@@ -57,6 +57,10 @@ function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEntryModu
     hooks: null,
     middleware: null,
     openApiDocument: null,
+    renderFeeds: async () => {
+      await Promise.resolve();
+      return [];
+    },
     renderAll: async () => {
       await Promise.resolve();
       return [];
@@ -82,6 +86,7 @@ async function startFakeServer(
   const config = resolveConfig({});
   const state: DevState = {
     config,
+    feeds: new Map(),
     hasError,
     hasNotfound,
     module,

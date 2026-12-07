@@ -40,6 +40,8 @@ const MIME_TYPES: Record<string, string> = {
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".txt": "text/plain; charset=utf-8",
+  ".webp": "image/webp",
+  ".xml": "application/xml; charset=utf-8",
 };
 
 function sendText(res: ServerResponse, status: number, body: string): void {
@@ -210,6 +212,32 @@ async function handlePage(args: {
   }
 }
 
+/** 生成画像とフィードを配信する。どちらにも当たらなければ false。 */
+async function serveGenerated(
+  ctx: DevContext,
+  pathname: string,
+  res: ServerResponse,
+): Promise<boolean> {
+  // 生成画像は staging（.kamski/images）から配信する（ビルドの dist/images と同じパス規則）。
+  if (
+    pathname.startsWith("/images/") &&
+    (await serveFile(res, join(ctx.workDir, "images"), pathname.slice("/images/".length)))
+  ) {
+    return true;
+  }
+  // フィードは生成物が正であり、public の同名ファイルより優先する
+  // （ビルドが public の複写の後にフィードを書くのと同じ規則）。
+  if ("state" in ctx.status) {
+    const feedXml = ctx.status.state.feeds.get(pathname);
+    if (feedXml !== undefined) {
+      res.writeHead(200, { "content-type": "application/rss+xml; charset=utf-8" });
+      res.end(feedXml);
+      return true;
+    }
+  }
+  return false;
+}
+
 async function handleRequest(
   ctx: DevContext,
   req: IncomingMessage,
@@ -254,6 +282,9 @@ async function handleRequest(
     if (!(await serveFile(res, ctx.assetsDir, pathname.slice("/assets/".length)))) {
       sendText(res, 404, "not found");
     }
+    return;
+  }
+  if (await serveGenerated(ctx, pathname, res)) {
     return;
   }
   if (await serveFile(res, join(ctx.root, ctx.config.publicDir), pathname.slice(1))) {

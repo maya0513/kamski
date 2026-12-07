@@ -34,6 +34,7 @@ import { collectBackendInputs } from "./backend-inputs.ts";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { createRequestHandler } from "./dev-http.ts";
 import { generateClientModuleEarly } from "./build-helpers.ts";
+import { generateImages } from "./images.ts";
 import {
   islandEntrySource,
   loaderEntrySource,
@@ -58,6 +59,8 @@ export interface DevState {
   pages: Router<string>;
   hasNotfound: boolean;
   hasError: boolean;
+  /** フィードの出力（パス → XML）。再ビルドのたびに items を実行して作り直す。 */
+  feeds: ReadonlyMap<string, string>;
 }
 
 export interface DevContext {
@@ -92,6 +95,11 @@ function sharedViteOptions(
   };
 }
 
+async function scanFeedFiles(root: string, config: KamskiConfig): Promise<string[]> {
+  const files = await scanFiles(join(root, config.feedsDir));
+  return files.filter((file) => file.endsWith(".ts"));
+}
+
 async function buildPass(ctx: DevContext, notify = true): Promise<void> {
   try {
     const config = await loadAppConfig(ctx.root);
@@ -100,6 +108,7 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       islandsAbs = join(ctx.root, config.islandsDir),
       manifest = buildRouteManifest(await scanFiles(routesAbs)),
       backendInputs = await collectBackendInputs(ctx.root, config),
+      feedsFiles = await scanFeedFiles(ctx.root, config),
       allIslandFiles = await scanFiles(islandsAbs),
       islandFiles = allIslandFiles.filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
     const seen = new Set<string>();
@@ -112,6 +121,14 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     }
     const framework = frameworkEntries(),
       serverEntry = join(ctx.workDir, "entry-server.tsx");
+    // 画像は生成エントリのバンドルより前に生成する（build.ts と同じ事情）。
+    await generateImages({
+      config,
+      frameworkIndex: framework.index,
+      manifestFile: join(ctx.workDir, "images.ts"),
+      root: ctx.root,
+      stagingDir: ctx.workDir,
+    });
     await writeFile(
       serverEntry,
       serverEntrySource({
@@ -122,7 +139,10 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
         endpointsAbsDir: backendInputs.endpointsAbsDir,
         endpointsFiles: backendInputs.endpointsFiles,
         errorFile: manifest.errorFile,
+        feedsAbsDir: join(ctx.root, config.feedsDir),
+        feedsFiles,
         frameworkIndex: framework.index,
+        imagesManifestFile: join(ctx.workDir, "images.ts"),
         islandFiles,
         islandsAbsDir: islandsAbs,
         layouts: manifest.layouts,
@@ -197,6 +217,7 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     const mod = (await import(
       `${pathToFileURL(ctx.bundleFile).href}?t=${ctx.stamp}`
     )) as ServerEntryModule;
+    const feedOutputs = await mod.renderFeeds();
     await viteBuild({
       ...sharedViteOptions(ctx.root, alias),
       build: {
@@ -212,6 +233,7 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     });
     const state: DevState = {
       config,
+      feeds: new Map(feedOutputs.map((feed) => [feed.path, feed.xml])),
       hasError: manifest.errorFile !== null,
       hasNotfound: manifest.notfoundFile !== null,
       module: mod,

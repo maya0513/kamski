@@ -150,6 +150,13 @@ describe("dev server reloads", () => {
     controller.abort();
     await reading.catch(() => {});
     await writeFile(indexFile, original);
+    // 復元の再ビルドが終わるまで待つ（次のテストの「変更が無ければ
+    // 通知しない」検証に、復元分の通知が漏れないようにするため）。
+    const settled = await until(async () => {
+      const res = await fetch(`${base}/`);
+      return (await res.text()).includes("v03 home");
+    }, 30_000);
+    expect(settled).toBe(true);
   }, 60_000);
 
   it("notifies only when sources change, exactly once per rebuild", async () => {

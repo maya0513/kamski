@@ -11,7 +11,13 @@ import type { DevContext } from "./dev.ts";
 
 export async function snapshotSources(ctx: DevContext): Promise<Map<string, string>> {
   const snapshot = new Map<string, string>(),
-    dirs = [ctx.config.routesDir, ctx.config.islandsDir, ctx.config.endpointsDir],
+    dirs = [
+      ctx.config.routesDir,
+      ctx.config.islandsDir,
+      ctx.config.endpointsDir,
+      ctx.config.feedsDir,
+      ctx.config.imagesDir,
+    ],
     scanned = await Promise.all(
       dirs.map(async (dir) => {
         const files = await scanFiles(join(ctx.root, dir));
