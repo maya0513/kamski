@@ -3,8 +3,8 @@
  * StaticResolver の共通実装。候補の順序（[相対パス,
  * 相対パス.html, 相対パス/index.html]、"/" は index.html のみ）と
  * 解決結果のメモ化は全アダプタで同じであり、ファイル読み込みの
- * 方法だけがアダプタごとに違う（Node は fs、Bun は Bun.file、
- * Deno は Deno.readFile）。読み込み関数を差し替えられる形にして
+ * 方法だけがアダプタごとに違う（Node は fs、Bun は Bun.file）。
+ * 読み込み関数を差し替えられる形にして
  * ここに一本化する（以前は Node アダプタの中にだけあった）。
  */
 import { readFile } from "node:fs/promises";

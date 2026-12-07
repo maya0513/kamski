@@ -118,7 +118,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/bun.ts", "src/deno.ts"],
+        files: ["src/bun.ts"],
         rules: {
           // 生成されたサーババンドルと各ランタイムのグローバルは
           // 動的な境界で、その形は契約で固定されている
@@ -278,7 +278,6 @@ export default defineConfig({
       "src/server.ts",
       "src/cloudflare.ts",
       "src/bun.ts",
-      "src/deno.ts",
       "src/cli.ts",
       "src/cli-entry.ts",
     ],

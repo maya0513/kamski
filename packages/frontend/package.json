@@ -37,10 +37,6 @@
       "import": "./dist/bun.js",
       "types": "./dist/bun.d.ts"
     },
-    "./deno": {
-      "import": "./dist/deno.js",
-      "types": "./dist/deno.d.ts"
-    },
     "./package.json": "./package.json",
     "./vite": {
       "import": "./dist/vite.js",

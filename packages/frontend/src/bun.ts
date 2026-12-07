@@ -84,7 +84,7 @@ export function createBunHandler(app: BunApp): (request: Request) => Promise<Res
       return new Uint8Array(await file.arrayBuffer());
     } catch {
       // ディレクトリ等、存在しても読めないパスは「無い」と同じ扱い
-      // にする（Node／Deno の読み込みと同じ規則）。
+      // にする（Node の読み込みと同じ規則）。
       return null;
     }
   };
