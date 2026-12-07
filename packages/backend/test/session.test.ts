@@ -221,9 +221,11 @@ describe("session requirements", () => {
     // 署名キャッシュの上限（1024件）を超えるだけの別ペイロードを
     // 署名し、キャッシュの全消去を踏ませる。値は決定的なので、
     // 消去後も同じトークンが再計算で一致しなければならない。
+    const pending: Promise<string>[] = [];
     for (let i = 0; i < 1100; i += 1) {
-      await sessions.issueCsrfToken(`dummy-${i}`);
+      pending.push(sessions.issueCsrfToken(`dummy-${i}`));
     }
+    await Promise.all(pending);
     const req = sessions.csrfRequirement(),
       okResult = await req.resolve(
         new Request("http://localhost/", {

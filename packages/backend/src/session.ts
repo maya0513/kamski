@@ -158,15 +158,15 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
       ["sign"],
     );
   // 署名は (鍵, ペイロード) の決定的な関数であり、同じペイロードに
-  // 対する結果はマネージャの寿命の間は変わらない。検証（セッション
-  // id への署名）と CSRF トークンの導出は、同じセッションへの要求の
-  // たびに同じペイロードを署名するため、結果をマネージャ単位で
+  // 対する結果はマネージャの寿命の間は変わらない。検証（セッション id
+  // への署名）と CSRF トークンの導出は、同じセッションへの
+  // 要求のたびに同じペイロードを署名するため、結果をマネージャ単位で
   // 覚えて WebCrypto の往復（実測で要求あたりの下限になっていた）を
   // 省く。覚えるのは署名の文字列だけであり、保存側の読み取りは
   // 従来通り毎回行う（データの鮮度は落とさない）。件数には上限を
   // 設け、上限を超えたら丸ごと空にする（値は決定的なので、消えても
-  // 再計算で同じ結果になる）。署名の比較自体は従来通り
-  // timingSafeEqual で行い、キャッシュの有無で比較の方法は変えない。
+  // 再計算で同じ結果になる）。署名の比較自体は従来通り timingSafeEqual
+  // で行い、キャッシュの有無で比較の方法は変えない。
   const signCache = new Map<string, string>();
   const sign = async (payload: string): Promise<string> => {
     const cached = signCache.get(payload);
