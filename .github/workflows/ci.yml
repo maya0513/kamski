@@ -1,0 +1,52 @@
+name: CI
+
+# main への push と pull request で、ローカルゲートと同じ検証を回す。
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# 同じブランチの古い実行は打ち切る。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # pnpm の版はルート package.json の packageManager 指定に従う。
+      - uses: pnpm/action-setup@v4
+      # Node の版は mise.toml と同じく LTS を使う。
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint, format and type check
+        run: pnpm run check
+      # カバレッジの閾値（全指標100%）は各パッケージの vite.config.ts が強制する。
+      - name: Test with coverage
+        run: pnpm run test
+      - name: Pack both packages
+        run: pnpm run build
+      # site と examples のビルドは、pack 済みの CLI を使うため pack の後に置く。
+      - name: Build the site
+        run: pnpm --filter @kamski/site run build
+      - name: Build the example app
+        run: pnpm --filter @kamski-example/basic run build
+
+  # Lean の証明はツールチェーンの導入が重いため、別ジョブに分ける。
+  proofs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      # ツールチェーンの版は proofs/lean-toolchain の指定に従う。
+      - name: Build the proofs
+        working-directory: proofs
+        run: lake build
