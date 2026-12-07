@@ -298,6 +298,34 @@ export default defineConfig({
     },
   },
   test: {
+    projects: [
+      {
+        test: {
+          name: "node",
+          include: ["test/**/*.test.ts", "test/**/*.test.tsx"],
+          exclude: [
+            "test/client-navigation.test.ts",
+            "test/client.test.tsx",
+            "test/form.test.ts",
+            "test/stream-swap.test.tsx",
+            "test/stream.test.tsx",
+          ],
+        },
+      },
+      {
+        test: {
+          name: "dom",
+          include: [
+            "test/client-navigation.test.ts",
+            "test/client.test.tsx",
+            "test/form.test.ts",
+            "test/stream-swap.test.tsx",
+            "test/stream.test.tsx",
+          ],
+          environment: "happy-dom",
+        },
+      },
+    ],
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts", "src/**/*.tsx"],

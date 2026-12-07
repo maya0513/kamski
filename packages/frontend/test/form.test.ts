@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ValidationError } from "../src/client/api-client.ts";
 import { bindForm, validationIssuesByField, type FormValues } from "../src/client/form.ts";
