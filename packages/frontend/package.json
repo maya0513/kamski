@@ -1,6 +1,10 @@
 {
   "name": "@kamski-js/frontend",
   "version": "0.10.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/maya0513/kamski.git"
+  },
   "bin": {
     "kamski": "./dist/cli/cli-entry.js"
   },
