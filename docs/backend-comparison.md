@@ -5,7 +5,7 @@
 | 観点 | Express | Fastify | Hono | NestJS | Elysia | kamski バックエンド |
 |---|---|---|---|---|---|---|
 | 分類 | Web フレームワーク（バックエンド） | Web フレームワーク（バックエンド） | Web フレームワーク（バックエンド） | Web フレームワーク（バックエンド） | Web フレームワーク（バックエンド） | Web フレームワーク（kamski のバックエンド側） |
-| 現在の版 | 5 系 | 5 系 | 4 系 | 12 系 | 1 系 | 0.9.0（private、未公開） |
+| 現在の版 | 5 系 | 5 系 | 4 系 | 12 系 | 1 系 | 0.10.0（private、未公開） |
 | 成熟度 | 本番実績が最も厚い。Node の代表格として長く使われてきた | 本番実績が厚い。性能志向の本命として定着 | 採用が広い。エッジ実行環境の代表格 | 大規模・業務系の採用が厚い | Bun 圏で採用が広がりつつある、比較的新しい | 個人開発。実プロジェクト使用は限定的 |
 | 主な言語 | JavaScript（TypeScript は型定義経由） | JavaScript / TypeScript | TypeScript 前提 | TypeScript 前提（デコレータを多用） | TypeScript 前提 | TypeScript |
 | 実行基盤 | Node のみ | Node | Web 標準。Cloudflare Workers / Deno / Bun / Node 等のマルチランタイム | Node。下敷きに Express（既定）か Fastify を選ぶ | Bun が主対象 | 核は fetch 形で Node API を含まない。運搬は端のアダプタ（このパッケージでは Node の listen。統合時はフロントエンド側のアダプタが担う） |
@@ -38,4 +38,4 @@
 
 - 各フレームワークの版は 2026-12-05 に npm レジストリの latest で確認した（表では系のみ）。記述は各プロジェクトの公式ドキュメントに基づく。NestJS は 12 系としたが、アーキテクチャの骨格は 11 系までの公式ドキュメントで確認できる範囲に留めた。Elysia の主対象を Bun としたのは公式ドキュメントの前提に従った。
 - H3 / Nitro / Effect HttpApi は読み取りの中だけの先行事例としての言及で、詳細な確認はしていない。
-- kamski バックエンドの記述は packages/backend の実装と docs/backend-design.md に基づく（`@kamski-js/backend`、0.9.0、private、npm 未公開）。
+- kamski バックエンドの記述は packages/backend の実装と docs/backend-design.md に基づく（`@kamski-js/backend`、0.10.0、private、npm 未公開）。

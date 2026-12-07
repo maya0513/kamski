@@ -33,8 +33,8 @@ describe("scaffoldProject", () => {
       dev: "kamski dev",
       start: "kamski start",
     });
-    expect(pkg.dependencies["@kamski-js/frontend"]).toBe("^0.9.0");
-    expect(pkg.dependencies["@kamski-js/backend"]).toBe("^0.9.0");
+    expect(pkg.dependencies["@kamski-js/frontend"]).toBe("^0.10.0");
+    expect(pkg.dependencies["@kamski-js/backend"]).toBe("^0.10.0");
     const config = await readFile(join(parent, "my-app", "kamski.config.ts"), "utf8");
     expect(config).toContain('defineConfig({ title: "my-app" })');
     const page = await readFile(join(parent, "my-app", "routes", "index.tsx"), "utf8");
