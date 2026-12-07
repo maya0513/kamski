@@ -158,3 +158,91 @@ describe("dispatchRequest route index (first-segment candidates)", () => {
     expect(missResponse).toBeNull();
   });
 });
+
+const filesEp = endpoint(
+  {
+    auth: "public",
+    input: { params: v.object({ path: v.string() }) },
+    method: "GET",
+    output: v.object({ path: v.string() }),
+    path: "/files/[...path]",
+  },
+  async (input): Promise<{ path: string }> => ({ path: input.params.path }),
+);
+
+const catchAllEp = endpoint(
+  {
+    auth: "public",
+    input: { params: v.object({ all: v.string() }) },
+    method: "GET",
+    output: v.object({ all: v.string() }),
+    path: "/[...all]",
+  },
+  async (input): Promise<{ all: string }> => ({ all: input.params.all }),
+);
+
+describe("dispatchRequest rest segments", () => {
+  it("passes the remaining segments joined by / as one param", async () => {
+    const response = await dispatchRequest(
+      [entryOf(filesEp)],
+      new Request("http://localhost/files/a/b/c"),
+      {
+        ctx: null,
+      },
+    );
+    expect(response?.status).toBe(200);
+    await expect(response?.json()).resolves.toEqual({ path: "a/b/c" });
+  });
+
+  it("matches zero remaining segments as an empty string", async () => {
+    const response = await dispatchRequest(
+      [entryOf(filesEp)],
+      new Request("http://localhost/files"),
+      {
+        ctx: null,
+      },
+    );
+    expect(response?.status).toBe(200);
+    await expect(response?.json()).resolves.toEqual({ path: "" });
+  });
+
+  it("decodes each segment before joining", async () => {
+    const response = await dispatchRequest(
+      [entryOf(filesEp)],
+      new Request("http://localhost/files/a%20b/c"),
+      { ctx: null },
+    );
+    await expect(response?.json()).resolves.toEqual({ path: "a b/c" });
+  });
+
+  it("a rest-only path matches the root as well", async () => {
+    const table = [entryOf(catchAllEp)];
+    const root = await dispatchRequest(table, new Request("http://localhost/"), { ctx: null });
+    expect(root?.status).toBe(200);
+    await expect(root?.json()).resolves.toEqual({ all: "" });
+    const deep = await dispatchRequest(table, new Request("http://localhost/x/y"), { ctx: null });
+    await expect(deep?.json()).resolves.toEqual({ all: "x/y" });
+  });
+
+  it("keeps table order between a param route and a rest route", async () => {
+    const oneEp = endpoint(
+      {
+        auth: "public",
+        input: { params: v.object({ name: v.string() }) },
+        method: "GET",
+        output: v.object({ hit: v.string() }),
+        path: "/files/[name]",
+      },
+      async (input): Promise<{ hit: string }> => ({ hit: `one:${input.params.name}` }),
+    );
+    const table = [entryOf(oneEp), entryOf(filesEp)];
+    const single = await dispatchRequest(table, new Request("http://localhost/files/a"), {
+      ctx: null,
+    });
+    await expect(single?.json()).resolves.toEqual({ hit: "one:a" });
+    const deep = await dispatchRequest(table, new Request("http://localhost/files/a/b"), {
+      ctx: null,
+    });
+    await expect(deep?.json()).resolves.toEqual({ path: "a/b" });
+  });
+});

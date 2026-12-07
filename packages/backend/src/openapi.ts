@@ -162,7 +162,11 @@ export function generateOpenApi(
   const paths: Record<string, Record<string, unknown>> = {};
   for (const entry of routes) {
     const { endpoint } = entry;
-    const pathKey = entry.path.replaceAll(/\[(?<name>[^\]]+)\]/gu, "{$<name>}");
+    // OpenAPI のパス式には rest の表現がないため、[...name] も
+    // 単一のパラメータ {name} に写す（残り全部を受ける意味は失われる）。
+    const pathKey = entry.path
+      .replaceAll(/\[\.\.\.(?<name>[^\]]+)\]/gu, "{$<name>}")
+      .replaceAll(/\[(?<name>[^\]]+)\]/gu, "{$<name>}");
     const parameters = [
       ...parametersFrom(endpoint.input.params, "path"),
       ...parametersFrom(endpoint.input.query, "query"),

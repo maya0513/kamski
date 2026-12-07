@@ -149,6 +149,23 @@ const echoJson = endpoint(
 );
 
 describe("generateOpenApi", () => {
+  it("writes a rest segment as a single path parameter", () => {
+    const files = endpoint(
+      {
+        auth: "public",
+        input: { params: v.object({ path: v.string() }) },
+        method: "GET",
+        output: v.object({ ok: v.boolean() }),
+        path: "/files/[...path]",
+      },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    const doc = generateOpenApi([entryOf(files)], { title: "T", version: "0" }) as {
+      paths: Record<string, unknown>;
+    };
+    expect(Object.keys(doc.paths)).toEqual(["/files/{path}"]);
+  });
+
   it("builds an OpenAPI 3.1 document from the route table", () => {
     const doc = generateOpenApi([entryOf(getUser), entryOf(upload), entryOf(echoJson)], {
       title: "Test API",

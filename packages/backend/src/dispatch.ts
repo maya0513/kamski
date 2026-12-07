@@ -129,6 +129,11 @@ function buildIndex(routes: readonly RouteEntry[]): DispatchIndex {
       }
     } else {
       paramFirst.push({ entry, order });
+      if (first.kind === "rest") {
+        // Rest だけのパス（"/[...all]"）は残り0個として空のパス
+        // （"/"）にも一致するため、root の候補にも入れる。
+        root.push(entry);
+      }
     }
   }
   const byFirstSegment = new Map<string, RouteEntry[]>();

@@ -13,6 +13,7 @@ import {
 const routes: ApiRouteData[] = [
   { key: "GET /api/health", method: "GET", path: "/api/health" },
   { key: "GET /api/users/[id]", method: "GET", path: "/api/users/[id]" },
+  { key: "GET /api/files/[...path]", method: "GET", path: "/api/files/[...path]" },
   { key: "POST /api/echo", method: "POST", path: "/api/echo" },
 ];
 
@@ -70,6 +71,23 @@ describe("createApiClient", () => {
       query: { n: 2, q: "x y", skip: undefined },
     });
     expect(calls[0]?.url).toBe("http://api.example/api/users/a%2Fb?n=2&q=x+y");
+  });
+
+  it("expands a rest param keeping its slashes, and drops it when empty", async () => {
+    const urls: string[] = [];
+    const fetch: ApiFetch = async (url) => {
+      urls.push(url);
+      await Promise.resolve();
+      return jsonResponse(200, {});
+    };
+    const client = makeClient({ fetch });
+    await client.request("GET /api/files/[...path]", { params: { path: "a/b c" } });
+    expect(urls[0]).toBe("/api/files/a/b%20c");
+    await client.request("GET /api/files/[...path]", { params: { path: "" } });
+    expect(urls[1]).toBe("/api/files");
+    await expect(client.request("GET /api/files/[...path]", { params: {} })).rejects.toThrow(
+      'missing param "path"',
+    );
   });
 
   it("sends a JSON body with the declared headers", async () => {

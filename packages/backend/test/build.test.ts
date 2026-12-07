@@ -29,6 +29,21 @@ describe("parsePath", () => {
     ]);
   });
 
+  it("parses rest segments at the end of a path", () => {
+    expect(parsePath("/files/[...path]")).toEqual([
+      { kind: "static", value: "files" },
+      { kind: "rest", name: "path" },
+    ]);
+    expect(parsePath("/[...all]")).toEqual([{ kind: "rest", name: "all" }]);
+  });
+
+  it("rejects rest segments that are not last or are malformed", () => {
+    expect(() => parsePath("/[...a]/x")).toThrow("rest segment must be last");
+    expect(() => parsePath("/[...1bad]")).toThrow("invalid param name");
+    expect(() => parsePath("/[...]")).toThrow("invalid param name");
+    expect(() => parsePath("/[id]/[...id]")).toThrow("duplicate param name");
+  });
+
   it("rejects malformed paths", () => {
     expect(() => parsePath("users")).toThrow("must start with");
     expect(() => parsePath("/[1bad]")).toThrow("invalid param name");
@@ -108,6 +123,23 @@ describe("routeTableData and the access check", () => {
       "/a/[x]",
       "/c",
     ]);
+  });
+
+  it("treats a param route and a rest route on the same prefix as distinct, params first", () => {
+    const output = v.object({ ok: v.boolean() });
+    const param = endpoint(
+      { auth: "public", method: "GET", output, path: "/files/[name]" },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    const rest = endpoint(
+      { auth: "public", method: "GET", output, path: "/files/[...path]" },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    const entries = routeTableData([
+      { endpoint: rest, file: "rest.ts" },
+      { endpoint: param, file: "param.ts" },
+    ]);
+    expect(entries.map((entry) => entry.path)).toEqual(["/files/[name]", "/files/[...path]"]);
   });
 
   it("routeTableData rejects a required declaration with an empty requires list", () => {

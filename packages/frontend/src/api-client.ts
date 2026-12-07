@@ -115,17 +115,36 @@ function scalarText(value: unknown, where: string): string {
 }
 
 function buildUrl(path: string, input: ApiRequestInput): string {
-  const segments = path.split("/").map((segment) => {
-    if (segment.startsWith("[") && segment.endsWith("]")) {
+  const segments: string[] = [];
+  for (const segment of path.split("/")) {
+    if (segment.startsWith("[...") && segment.endsWith("]")) {
+      const name = segment.slice(4, -1),
+        value = input.params?.[name];
+      if (value === undefined) {
+        throw new Error(`missing param "${name}" for ${path}`);
+      }
+      // Rest の値は "/" を含み、区切りは保ったまま部分ごとに
+      // 符号化する。空文字列は「残りなし」であり、節自体を落とす。
+      const text = scalarText(value, `param "${name}"`);
+      if (text !== "") {
+        segments.push(
+          text
+            .split("/")
+            .map((part) => encodeURIComponent(part))
+            .join("/"),
+        );
+      }
+    } else if (segment.startsWith("[") && segment.endsWith("]")) {
       const name = segment.slice(1, -1),
         value = input.params?.[name];
       if (value === undefined) {
         throw new Error(`missing param "${name}" for ${path}`);
       }
-      return encodeURIComponent(scalarText(value, `param "${name}"`));
+      segments.push(encodeURIComponent(scalarText(value, `param "${name}"`)));
+    } else {
+      segments.push(segment);
     }
-    return segment;
-  });
+  }
   const query = new URLSearchParams();
   for (const [name, value] of Object.entries(input.query ?? {})) {
     if (value !== undefined) {

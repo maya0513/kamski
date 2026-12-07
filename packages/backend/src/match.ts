@@ -32,16 +32,23 @@ export function matchSegments(
   pattern: readonly Segment[],
   path: readonly string[],
 ): Record<string, string> | null {
-  if (pattern.length !== path.length) {
-    return null;
-  }
   // パラメータの受け皿は、最初のパラメータに出会うまで確保
   // しない。表の走査では不一致で終わる行が大半であり、行ごとの
   // オブジェクト確保が積み上がっていた。
   let params: Record<string, string> | null = null;
-  for (const [index, segment] of pattern.entries()) {
-    // 長さが等しいことを確認済みなので、添字の先には必ず値がある。
-    const actual = path[index] as string;
+  let i = 0;
+  for (const segment of pattern) {
+    if (segment.kind === "rest") {
+      // Rest は残り全部（0個以上）を "/" でつないだ1つの値になる
+      // （本体 router と同じ規則）。
+      params ??= {};
+      params[segment.name] = path.slice(i).join("/");
+      return params;
+    }
+    const actual = path[i];
+    if (actual === undefined) {
+      return null;
+    }
     if (segment.kind === "static") {
       if (segment.value !== actual) {
         return null;
@@ -50,8 +57,9 @@ export function matchSegments(
       params ??= {};
       params[segment.name] = actual;
     }
+    i += 1;
   }
-  return params ?? {};
+  return i === path.length ? (params ?? {}) : null;
 }
 
 /** クエリを検証用のオブジェクトにする。同じキーが複数あれば最初の一つ。 */

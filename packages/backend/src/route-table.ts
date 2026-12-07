@@ -25,8 +25,17 @@ export interface RouteTableEntry {
   file: string;
 }
 
+function signatureSegment(segment: Segment): string {
+  if (segment.kind === "static") {
+    return `=${segment.value}`;
+  }
+  // Rest はパラメータと署名を分ける：/files/[id] と /files/[...rest] は
+  // 別の宣言であり、重複として落としてはいけない。
+  return segment.kind === "rest" ? "*" : ":";
+}
+
 function signatureOf(entry: RouteTableEntry): string {
-  return `${entry.method} ${entry.segments.map((segment) => (segment.kind === "static" ? `=${segment.value}` : ":")).join("/")}`;
+  return `${entry.method} ${entry.segments.map((segment) => signatureSegment(segment)).join("/")}`;
 }
 
 function assertNoDuplicates(entries: readonly RouteTableEntry[]): void {
@@ -60,11 +69,16 @@ export function assertAccessDeclared(entries: readonly RouteTableEntry[]): void 
   }
 }
 
-/** 静的な区切りがパラメータより先に来る、決定的な並び替えのキー。 */
+function sortSegment(segment: Segment): string {
+  if (segment.kind === "static") {
+    return `a:${segment.value}`;
+  }
+  return segment.kind === "param" ? "b:" : "c:";
+}
+
+/** 具体度の並び替えのキー：静的 > パラメータ > rest（本体 router と同じ順序）。 */
 function sortKey(entry: RouteTableEntry): string {
-  const segments = entry.segments
-    .map((segment) => (segment.kind === "static" ? `a:${segment.value}` : "b:"))
-    .join("/");
+  const segments = entry.segments.map((segment) => sortSegment(segment)).join("/");
   return `${segments}|${entry.method}|${entry.path}|${entry.file}`;
 }
 
