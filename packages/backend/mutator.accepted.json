@@ -1,18 +1,18 @@
 {
   "172ffpg91z8": {
     "reason": "async 関数の末尾で runEndpoint の結果をそのまま return しており、await を外しても返る Promise は同じ値・同じ拒否で解決する（Promise の flatten）。try/catch も finally も介在しないため、観測できる差はない。手動で変異を適用し、全テストが通ることを確認した",
-    "where": "src/dispatch.ts:243:28 await runEndpoint( entry, { params, query: queryRecord(url)… -> runEndpoint( entry, { params, query: queryRecord(url), requ…"
+    "where": "src/endpoints/dispatch.ts:243:28 await runEndpoint( entry, { params, query: queryRecord(url)… -> runEndpoint( entry, { params, query: queryRecord(url), requ…"
   },
   "1cofzgk0eho": {
     "reason": "Node の http サーバ自体が HEAD 応答のボディを送らないため、HEAD の早期終了を消しても生ソケットで観測する範囲で振る舞いは変わらない。手動で変異を適用し、全テストが通ることを確認した。分岐は fetch 形の意味論（HEAD にボディを持たせない）をアダプタ側で明示するために残す",
-    "where": "src/node.ts:53:30 { res.end(); return; } -> {}"
+    "where": "src/server/node.ts:53:30 { res.end(); return; } -> {}"
   },
   "21j2knl244g": {
     "reason": "await を外しても、戻り値は Promise.all がそのまま受けて解決するため、発見結果と順序は変わらない。手動で変異を適用し、全テストが通ることを確認した",
-    "where": "src/build.ts:38:26 await scanFiles(full, base) -> scanFiles(full, base)"
+    "where": "src/build/discovery.ts:26:26 await scanFiles(full, base) -> scanFiles(full, base)"
   },
   "k6ikg2obti": {
     "reason": "並び替えキーはファイルパスを含むため経路ごとに一意であり、重複は並び替えの前に弾かれる。キーが等しい組は存在しないので < と <= で結果は変わらない。手動で変異を適用し、全テストが通ることを確認した",
-    "where": "src/build.ts:123:38 sortKey(a) < sortKey(b) -> sortKey(a) <= sortKey(b)"
+    "where": "src/build/discovery.ts:123:38 sortKey(a) < sortKey(b) -> sortKey(a) <= sortKey(b)"
   }
 }
