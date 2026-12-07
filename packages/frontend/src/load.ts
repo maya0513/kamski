@@ -12,10 +12,10 @@
  */
 
 /** Load が受け取る文脈。request はビルド時には具体パスから作られる。 */
-export interface LoadContext {
+export interface LoadContext<Ctx = unknown> {
   params: Record<string, string>;
   request: Request;
-  ctx: unknown;
+  ctx: Ctx;
 }
 
 /** Redirect() が返す、リダイレクトを表す専用の結果値。 */
@@ -33,8 +33,19 @@ export interface NotFoundResult {
 /** Load の戻り値：props か、専用の結果値のどちらか。 */
 export type LoadResult = Record<string, unknown> | RedirectResult | NotFoundResult;
 
-/** ページモジュールが export する load 関数の形。 */
-export type LoadFunction = (context: LoadContext) => Promise<LoadResult> | LoadResult;
+/**
+ * ページモジュールが export する load 関数の形。
+ *
+ * Ctx は共有 ctx の型であり、型引数で渡す：`LoadContext<AppCtx>`
+ * のように load の引数を注釈すると、ctx がその型で見える
+ * （エンドポイントのハンドラが ctx の型を注釈で渡すのと同じ
+ * 書き味）。型引数を付けなければ従来通り unknown であり、
+ * 生成エントリ側は LoadFunction（Ctx = unknown）として扱う
+ * （型の消去はエントリ側の1点で起きる）。
+ */
+export type LoadFunction<Ctx = unknown> = (
+  context: LoadContext<Ctx>,
+) => Promise<LoadResult> | LoadResult;
 
 /**
  * ページコンポーネントの props 型を、そのページの load の戻り値から
@@ -44,7 +55,7 @@ export type LoadFunction = (context: LoadContext) => Promise<LoadResult> | LoadR
  *
  * 例：`function Page(props: LoadProps<typeof load>) { ... }`
  */
-export type LoadProps<F extends LoadFunction> = Exclude<
+export type LoadProps<F extends LoadFunction<never>> = Exclude<
   Awaited<ReturnType<F>>,
   RedirectResult | NotFoundResult
 >;

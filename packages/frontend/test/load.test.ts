@@ -7,6 +7,7 @@ import {
   notFound,
   redirect,
   resolveLoadOutcome,
+  type LoadContext,
   type LoadFunction,
   type LoadProps,
   type PageCacheDeclaration,
@@ -119,6 +120,36 @@ describe("LoadProps", () => {
     const asLoadFunction: LoadFunction = syncLoad;
     expectTypeOf<LoadProps<typeof syncLoad>>().toEqualTypeOf<{ ok: boolean }>();
     expect(asLoadFunction).toBe(syncLoad);
+  });
+});
+
+interface AppCtx {
+  tenant: string;
+}
+
+const typedCtxLoad = async ({ ctx }: LoadContext<AppCtx>): Promise<{ tenant: string }> => {
+  await Promise.resolve();
+  return { tenant: ctx.tenant };
+};
+
+describe("load ctx typing", () => {
+  it("exposes ctx under the declared type and keeps LoadProps working", async () => {
+    expectTypeOf(typedCtxLoad).parameter(0).toEqualTypeOf<LoadContext<AppCtx>>();
+    expectTypeOf<LoadProps<typeof typedCtxLoad>>().toEqualTypeOf<{ tenant: string }>();
+    const outcome = resolveLoadOutcome(
+      "/typed",
+      await typedCtxLoad({
+        ctx: { tenant: "acme" },
+        params: {},
+        request: new Request("http://localhost/typed"),
+      }),
+    );
+    expect(outcome).toEqual({ kind: "props", props: { tenant: "acme" } });
+  });
+
+  it("keeps the untyped form as ctx: unknown", () => {
+    expectTypeOf<LoadContext["ctx"]>().toEqualTypeOf<unknown>();
+    expectTypeOf<LoadFunction>().parameter(0).toEqualTypeOf<LoadContext>();
   });
 });
 

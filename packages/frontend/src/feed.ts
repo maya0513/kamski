@@ -10,8 +10,8 @@
  */
 
 /** フィードの items 関数が受け取る文脈。load と同じ共有 ctx である。 */
-export interface FeedContext {
-  ctx: unknown;
+export interface FeedContext<Ctx = unknown> {
+  ctx: Ctx;
 }
 
 /** Items 関数が返すフィード項目1件。 */
@@ -37,10 +37,14 @@ export interface FeedDeclaration {
   language?: string;
 }
 
-/** フィード定義：宣言と items 関数の組。生成エントリが集める形。 */
-export interface FeedDefinition {
+/**
+ * フィード定義：宣言と items 関数の組。生成エントリが集める形。
+ * Ctx は共有 ctx の型であり、付けなければ従来通り unknown
+ * （生成エントリは FeedDefinition として扱う）。
+ */
+export interface FeedDefinition<Ctx = unknown> {
   declaration: FeedDeclaration;
-  items(context: FeedContext): Promise<FeedItem[]> | FeedItem[];
+  items(context: FeedContext<Ctx>): Promise<FeedItem[]> | FeedItem[];
 }
 
 function parseAbsoluteUrl(field: string, value: string): URL {
@@ -61,11 +65,15 @@ function assertAbsoluteUrl(field: string, value: string): void {
 /**
  * フィードを宣言する。宣言の不正は定義時に TypeError で落とす
  * （エンドポイント宣言が定義時に落とすのと同じ規則）。
+ *
+ * 共有 ctx の型は型引数で渡す：`feed<AppCtx>(宣言, items)` と
+ * 書くか、items の引数を `FeedContext<AppCtx>` で注釈すると、
+ * items の中では ctx がその型で見える（load と同じ書き味）。
  */
-export function feed(
+export function feed<Ctx = unknown>(
   declaration: FeedDeclaration,
-  items: (context: FeedContext) => Promise<FeedItem[]> | FeedItem[],
-): FeedDefinition {
+  items: (context: FeedContext<Ctx>) => Promise<FeedItem[]> | FeedItem[],
+): FeedDefinition<Ctx> {
   if (!declaration.path.startsWith("/") || !declaration.path.endsWith(".xml")) {
     throw new TypeError(`feed path must be an absolute path ending in .xml: ${declaration.path}`);
   }

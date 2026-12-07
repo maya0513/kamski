@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import {
   assertFeedDefinition,
   feed,
   renderFeed,
   renderFeedXml,
+  type FeedContext,
   type FeedDeclaration,
+  type FeedDefinition,
 } from "../src/feed.ts";
 
 const declaration: FeedDeclaration = {
@@ -21,6 +23,40 @@ async function asyncEmptyItems(): Promise<[]> {
   await Promise.resolve();
   return [];
 }
+
+interface FeedAppCtx {
+  blogTitle: string;
+}
+
+describe("feed ctx typing", () => {
+  it("delivers ctx under the type given by the type argument", async () => {
+    const definition = feed<FeedAppCtx>(declaration, async ({ ctx }) => {
+      await Promise.resolve();
+      return [{ link: "/hello", title: ctx.blogTitle }];
+    });
+    expectTypeOf(definition).toEqualTypeOf<FeedDefinition<FeedAppCtx>>();
+    const items = await definition.items({ ctx: { blogTitle: "typed blog" } });
+    expect(items).toEqual([{ link: "/hello", title: "typed blog" }]);
+    // 生成エントリの経路（assertFeedDefinition で消去して renderFeed）でも流れる。
+    const rendered = await renderFeed(assertFeedDefinition(definition, "blog.ts"), {
+      ctx: { blogTitle: "typed blog" },
+    });
+    expect(rendered.xml).toContain("typed blog");
+  });
+
+  it("infers the ctx type from an annotated items parameter", async () => {
+    const definition = feed(declaration, async ({ ctx }: FeedContext<FeedAppCtx>) => {
+      await Promise.resolve();
+      return [{ link: "/x", title: ctx.blogTitle }];
+    });
+    const items = await definition.items({ ctx: { blogTitle: "inferred" } });
+    expect(items).toEqual([{ link: "/x", title: "inferred" }]);
+  });
+
+  it("keeps the untyped form as ctx: unknown", () => {
+    expectTypeOf<FeedContext["ctx"]>().toEqualTypeOf<unknown>();
+  });
+});
 
 describe("feed declaration", () => {
   it("returns the declaration and the items function as a pair", async () => {
