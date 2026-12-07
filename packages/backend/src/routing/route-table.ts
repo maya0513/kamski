@@ -6,8 +6,8 @@
  * 走査やファイルへの書き出し（build.ts）はビルド時に Node でだけ
  * 動く。実行時の核に Node 依存を持ち込まないための分割である。
  */
-import { route, type RouteEntry } from "./dispatch.ts";
-import type { Endpoint } from "./endpoint.ts";
+import { route, type RouteEntry } from "../endpoints/dispatch.ts";
+import type { Endpoint } from "../endpoints/endpoint.ts";
 import type { Segment } from "./path.ts";
 
 /** 発見されたエンドポイントと、その置き場（相対パス）。 */

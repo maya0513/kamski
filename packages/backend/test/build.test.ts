@@ -11,7 +11,7 @@ import {
   routeTableData,
   routeTableSource,
   type RouteTableEntry,
-} from "../src/build.ts";
+} from "../src/build/build.ts";
 import { createDispatcher, endpoint, parsePath, v, type Endpoint } from "../src/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url)),
@@ -217,7 +217,7 @@ describe("routeTableSource and buildRouteTable", () => {
       expect(entries).toHaveLength(2);
       const written = await readFile(outFile, "utf8");
       expect(written).toContain("export const routes: RouteEntry[]");
-      expect(written).toContain("src/dispatch.ts");
+      expect(written).toContain("src/endpoints/dispatch.ts");
       await expect(
         buildRouteTable({
           endpointsDir: fixtures("endpoints-dup"),

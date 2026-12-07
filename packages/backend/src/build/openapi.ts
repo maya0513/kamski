@@ -9,9 +9,9 @@
  * なる。optional は親（object の required / パラメータの required）
  * で表すため、それ自体は中身に素通しする。
  */
-import type { RouteEntry } from "./dispatch.ts";
-import { isMultipartBody } from "./endpoint.ts";
-import type { Schema, SchemaDescription } from "./validator.ts";
+import type { RouteEntry } from "../endpoints/dispatch.ts";
+import { isMultipartBody } from "../endpoints/endpoint.ts";
+import type { Schema, SchemaDescription } from "../validation/validator.ts";
 
 /** JSON Schema の断片（変換の出力）。 */
 export type JsonSchema = Record<string, unknown>;

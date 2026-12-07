@@ -15,13 +15,13 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { isEndpoint } from "./endpoint.ts";
+import { isEndpoint } from "../endpoints/endpoint.ts";
 import {
   assertAccessDeclared,
   routeTableData,
   type DiscoveredEndpoint,
   type RouteTableEntry,
-} from "./route-table.ts";
+} from "../routing/route-table.ts";
 
 export {
   assertAccessDeclared,
@@ -29,7 +29,7 @@ export {
   routeTableData,
   type DiscoveredEndpoint,
   type RouteTableEntry,
-} from "./route-table.ts";
+} from "../routing/route-table.ts";
 
 async function scanFiles(dir: string, base: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true }),
@@ -104,7 +104,7 @@ export async function buildRouteTable(options: BuildRouteTableOptions): Promise<
     entries = routeTableData(discovered);
   assertAccessDeclared(entries);
   const dispatchModule =
-    options.dispatchModule ?? fileURLToPath(new URL("dispatch.ts", import.meta.url));
+    options.dispatchModule ?? fileURLToPath(new URL("../endpoints/dispatch.ts", import.meta.url));
   await mkdir(dirname(options.outFile), { recursive: true });
   await writeFile(
     options.outFile,

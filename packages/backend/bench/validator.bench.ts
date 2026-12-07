@@ -1,5 +1,5 @@
 import { bench, group, run } from "mitata";
-import { v } from "../src/validator-composite.ts";
+import { v } from "../src/validation/validator-composite.ts";
 
 /**
  * バリデータ単体のベンチ：dispatcher の関所（入力検証と応答検査）は

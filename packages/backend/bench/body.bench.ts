@@ -1,8 +1,8 @@
 import { bench, group, run } from "mitata";
 import { createMemoryCtx } from "../src/context.ts";
-import { dispatchRequest, route, type RouteEntry } from "../src/dispatch.ts";
-import { endpoint, multipart, type Endpoint } from "../src/endpoint.ts";
-import { v } from "../src/validator-composite.ts";
+import { dispatchRequest, route, type RouteEntry } from "../src/endpoints/dispatch.ts";
+import { endpoint, multipart, type Endpoint } from "../src/endpoints/endpoint.ts";
+import { v } from "../src/validation/validator-composite.ts";
 
 /**
  * 本文読み取りのベンチ（第2回チューニングで追加）：

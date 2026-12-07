@@ -9,7 +9,7 @@ import {
   type Endpoint,
   type RouteEntry,
 } from "../src/index.ts";
-import { makeSchema } from "../src/validator.ts";
+import { makeSchema } from "../src/validation/validator.ts";
 
 describe("schemaToJsonSchema", () => {
   it("converts the primitive kinds with their options", () => {

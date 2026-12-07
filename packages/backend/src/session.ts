@@ -19,7 +19,7 @@
  *   使う変更系エンドポイントが明示的に宣言するものであり、
  *   dispatcher の処理順序には手を入れない。
  */
-import { json, requirement, type Requirement } from "./endpoint.ts";
+import { json, requirement, type Requirement } from "./endpoints/endpoint.ts";
 
 /** セッション保存の受け皿。データは不透明な値として出し入れする。 */
 export interface SessionStore<T> {

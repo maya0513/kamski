@@ -1,9 +1,9 @@
 import { bench, group, run } from "mitata";
 import { createMemoryCtx } from "../src/context.ts";
-import { dispatchRequest, route, type RouteEntry } from "../src/dispatch.ts";
-import { endpoint, type Endpoint } from "../src/endpoint.ts";
+import { dispatchRequest, route, type RouteEntry } from "../src/endpoints/dispatch.ts";
+import { endpoint, type Endpoint } from "../src/endpoints/endpoint.ts";
 import { createMemorySessionStore, createSessionManager } from "../src/session.ts";
-import { v } from "../src/validator-composite.ts";
+import { v } from "../src/validation/validator-composite.ts";
 
 /**
  * セッション／CSRF のベンチ（第2回チューニングで追加）：

@@ -19,8 +19,8 @@
  * 業務エラーは型付きエラー定義ではなく、ハンドラが Response を
  * 直接返すことで表す。例外は dispatcher が 500 にする。
  */
-import { parsePath, type Segment } from "./path.ts";
-import type { Schema, SchemaDescription } from "./validator.ts";
+import { parsePath, type Segment } from "../routing/path.ts";
+import type { Schema, SchemaDescription } from "../validation/validator.ts";
 
 declare const validatedBrand: unique symbol;
 

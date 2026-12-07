@@ -4,11 +4,11 @@ import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
-import { buildRouteTable } from "../src/build.ts";
+import { buildRouteTable } from "../src/build/build.ts";
 import { createMemoryCtx } from "../src/context.ts";
 import { createSseStream, type SseStream } from "../src/index.ts";
-import { createDispatcher, type RouteEntry } from "../src/dispatch.ts";
-import { listen, type BackendServer } from "../src/node.ts";
+import { createDispatcher, type RouteEntry } from "../src/endpoints/dispatch.ts";
+import { listen, type BackendServer } from "../src/server/node.ts";
 
 const here = dirname(fileURLToPath(import.meta.url)),
   examplesDir = join(here, "..", "examples", "basic"),

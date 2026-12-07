@@ -65,7 +65,7 @@ export default defineConfig({
     },
     overrides: [
       {
-        files: ["src/endpoint.ts"],
+        files: ["src/endpoints/endpoint.ts"],
         rules: {
           // 型の消去の境界：dispatcher が検証を通した input を組み立てる
           // ことが契約であり、表明（unknown から InputOf<S> への変換）は
@@ -74,7 +74,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/openapi.ts"],
+        files: ["src/build/openapi.ts"],
         rules: {
           // SchemaDescription は閉じた union であり、switch は全 kind を
           // 型検査の保証のもとで尽くしているため、到達しない default は
@@ -92,7 +92,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/validator-composite.ts"],
+        files: ["src/validation/validator-composite.ts"],
         rules: {
           // 合成の境界：実行時の検査が型の根拠であり、表明は推論の
           // 接続点（object の結果と union の一致値）に限る。
@@ -123,7 +123,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/build.ts"],
+        files: ["src/build/build.ts"],
         rules: {
           // ファイル名の形は分割と照合で保証した後に読む（本体 build.ts
           // と同じ事情）。
@@ -135,7 +135,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/route-table.ts"],
+        files: ["src/routing/route-table.ts"],
         rules: {
           // 表のデータと宣言の対応は、同じ discovered から組み立てる
           // ことで保証される（build.ts から移した createRouteEntries
@@ -145,7 +145,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/node.ts"],
+        files: ["src/server/node.ts"],
         rules: {
           // Node:http の境界では、method / url / address は Node が必ず設定
           // する値であり、形は契約で固定されている。本体の server.ts と
@@ -166,7 +166,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/dispatch.ts"],
+        files: ["src/endpoints/dispatch.ts"],
         rules: {
           // 長さを確認済みのパスセグメントの添字アクセスが境界に要る。
           "typescript/no-unsafe-type-assertion": "off",
@@ -177,7 +177,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/match.ts"],
+        files: ["src/routing/match.ts"],
         rules: {
           // 長さを確認済みのパスセグメントの添字アクセスが境界に要る
           // （dispatcher から切り出した照合部品も同じ事情）。
@@ -231,7 +231,12 @@ export default defineConfig({
     ],
   },
   pack: {
-    entry: ["src/index.ts", "src/build.ts", "src/node.ts", "src/route-table.ts"],
+    entry: [
+      "src/index.ts",
+      "src/build/build.ts",
+      "src/server/node.ts",
+      "src/routing/route-table.ts",
+    ],
     dts: true,
     format: "esm",
     fixedExtension: false,

@@ -1,8 +1,8 @@
 import { bench, group, run } from "mitata";
-import { route, type RouteEntry } from "../src/dispatch.ts";
-import { endpoint, multipart, type Endpoint } from "../src/endpoint.ts";
-import { generateOpenApi } from "../src/openapi.ts";
-import { v } from "../src/validator-composite.ts";
+import { route, type RouteEntry } from "../src/endpoints/dispatch.ts";
+import { endpoint, multipart, type Endpoint } from "../src/endpoints/endpoint.ts";
+import { generateOpenApi } from "../src/build/openapi.ts";
+import { v } from "../src/validation/validator-composite.ts";
 
 /**
  * OpenAPI 生成のベンチ（第2回チューニングで追加）：

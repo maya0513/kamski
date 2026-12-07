@@ -23,12 +23,12 @@ import {
   requestSnapshot,
   type DispatchHooks,
   type RequestSnapshot,
-} from "./hooks.ts";
-import { arrayQueryKeys, matchSegments, queryRecord, splitPath } from "./match.ts";
-import type { Segment } from "./path.ts";
-import type { Issue } from "./validator.ts";
+} from "../server/hooks.ts";
+import { arrayQueryKeys, matchSegments, queryRecord, splitPath } from "../routing/match.ts";
+import type { Segment } from "../routing/path.ts";
+import type { Issue } from "../validation/validator.ts";
 
-export type { Segment } from "./path.ts";
+export type { Segment } from "../routing/path.ts";
 
 /**
  * ディスパッチ表の1行（データ）。auth は宣言から写した文字列で、

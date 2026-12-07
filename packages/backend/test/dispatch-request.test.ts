@@ -7,7 +7,7 @@ import {
   type Endpoint,
   type RouteEntry,
 } from "../src/index.ts";
-import { makeSchema } from "../src/validator.ts";
+import { makeSchema } from "../src/validation/validator.ts";
 
 const healthEp = endpoint(
   { auth: "public", method: "GET", output: v.object({ status: v.literal("ok") }), path: "/health" },

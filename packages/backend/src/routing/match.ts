@@ -4,7 +4,7 @@
  * エンコーディングはデコードせず、そのままの文字列として扱う。
  */
 import type { Segment } from "./path.ts";
-import type { Schema } from "./validator.ts";
+import type { Schema } from "../validation/validator.ts";
 
 /** 16進2桁を伴わない "%"：この形は decodeURIComponent が必ず例外にする。 */
 const INVALID_ESCAPE = /%(?![0-9A-Fa-f]{2})/u;
