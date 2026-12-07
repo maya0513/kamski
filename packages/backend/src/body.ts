@@ -32,6 +32,23 @@ function parseJsonText(text: string): Result<unknown> {
 const bodyEncoder = new TextEncoder();
 
 /**
+ * UTF-8 バイト長が上限を超えるかの判定。本文全体の再エンコードは、
+ * 文字数だけで決着する範囲では省く。1コードユニットは UTF-8 で
+ * 1〜3バイトになるため、文字数 > 上限なら確実に超過し、
+ * 文字数×3 ≦ 上限なら確実に範囲内である。その間にある場合だけ
+ * 実際にエンコードして測る（結果は従来と完全に同じになる）。
+ */
+function utf8LengthExceeds(text: string, limit: number): boolean {
+  if (text.length > limit) {
+    return true;
+  }
+  if (text.length * 3 <= limit) {
+    return false;
+  }
+  return bodyEncoder.encode(text).length > limit;
+}
+
+/**
  * 本文のサイズ上限の事前判定。Content-Length が宣言されていて
  * 上限を超えるなら、本文を読まずに落とすための確認である。
  * 宣言がない（chunked 等）場合は、読み終わった実量で判定する。
@@ -119,7 +136,7 @@ export async function readBodyValue(
     return readMultipartValue(spec.schema, request, maxBodyBytes);
   }
   const text = await request.text();
-  if (bodyEncoder.encode(text).length > maxBodyBytes) {
+  if (utf8LengthExceeds(text, maxBodyBytes)) {
     return { issues: [], response: payloadTooLarge() };
   }
   const parsed = parseJsonText(text);

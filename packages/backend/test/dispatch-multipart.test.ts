@@ -254,6 +254,31 @@ describe("body size limit", () => {
     expect(response.status).toBe(413);
   });
 
+  it("measures multibyte bodies exactly when the length alone cannot decide", async () => {
+    // {"text":"あああああ"} は16文字だが UTF-8 では26バイト。
+    // 上限20は「文字数 ≦ 上限 < 文字数×3」の範囲にあり、実測で落ちる。
+    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 20 });
+    const request = streamRequest("http://localhost/echo", JSON.stringify({ text: "あああああ" }), {
+      contentType: "application/json",
+      headers: { "content-length": "5" },
+    });
+    const response = await dispatch(request);
+    expect(response.status).toBe(413);
+    await expect(response.json()).resolves.toEqual({ error: "payload_too_large" });
+  });
+
+  it("accepts a multibyte body whose measured size fits the limit", async () => {
+    // 同じ本文（26バイト）でも上限30なら実測で範囲内に収まる。
+    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 30 });
+    const request = streamRequest("http://localhost/echo", JSON.stringify({ text: "あああああ" }), {
+      contentType: "application/json",
+      headers: { "content-length": "5" },
+    });
+    const response = await dispatch(request);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ text: "あああああ" });
+  });
+
   it("ignores a non-numeric Content-Length and reads the body", async () => {
     const dispatch = createDispatcher(routes, null, { maxBodyBytes: 1000 });
     const request = streamRequest("http://localhost/echo", JSON.stringify({ text: "ok" }), {
