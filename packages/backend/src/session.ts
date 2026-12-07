@@ -159,7 +159,21 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
       signature = await crypto.subtle.sign("HMAC", key, textEncoder.encode(payload));
     return bytesToBase64Url(new Uint8Array(signature));
   };
+  // 同一リクエストに対する署名検証は一度だけにする。ここで覚えるのは
+  // 「この Cookie の署名が正しいか」という、リクエストの間は変わらない
+  // 事実だけであり、保存側の読み取りは毎回行う（データの鮮度は落とさない）。
+  // セッションと CSRF のように requirement が重なる構成では、素朴には
+  // 署名検証（WebCrypto の HMAC）が要求のたびに繰り返されてしまう。
+  const verifiedIds = new WeakMap<Request, Promise<string | null>>();
   const verifiedSessionId = async (request: Request): Promise<string | null> => {
+    let pending = verifiedIds.get(request);
+    if (pending === undefined) {
+      pending = verifySessionId(request);
+      verifiedIds.set(request, pending);
+    }
+    return pending;
+  };
+  const verifySessionId = async (request: Request): Promise<string | null> => {
     const value = parseCookies(request).get(cookieName);
     if (value === undefined) {
       return null;
