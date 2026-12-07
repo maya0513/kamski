@@ -1,0 +1,196 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  assertFeedDefinition,
+  feed,
+  renderFeed,
+  renderFeedXml,
+  type FeedDeclaration,
+} from "../src/feed.ts";
+
+const declaration: FeedDeclaration = {
+  description: "posts about kamski",
+  language: "ja",
+  link: "https://example.com",
+  path: "/blog.xml",
+  title: "example blog",
+};
+
+const emptyItems = (): [] => [];
+
+async function asyncEmptyItems(): Promise<[]> {
+  await Promise.resolve();
+  return [];
+}
+
+describe("feed declaration", () => {
+  it("returns the declaration and the items function as a pair", async () => {
+    const definition = feed(declaration, asyncEmptyItems);
+    expect(definition.declaration).toBe(declaration);
+    await expect(definition.items({ ctx: null })).resolves.toEqual([]);
+  });
+
+  it("rejects paths that are not absolute .xml paths", () => {
+    expect(() => feed({ ...declaration, path: "blog.xml" }, emptyItems)).toThrow(
+      "feed path must be an absolute path ending in .xml: blog.xml",
+    );
+    expect(() => feed({ ...declaration, path: "/blog" }, emptyItems)).toThrow(
+      "feed path must be an absolute path ending in .xml: /blog",
+    );
+    expect(() => feed({ ...declaration, path: "/../blog.xml" }, emptyItems)).toThrow(
+      'feed path must not contain "..": /../blog.xml',
+    );
+  });
+
+  it("rejects an empty title and non-absolute or non-http(s) links", () => {
+    expect(() => feed({ ...declaration, title: "" }, emptyItems)).toThrow(
+      "feed title must not be empty",
+    );
+    expect(() => feed({ ...declaration, link: "/relative" }, emptyItems)).toThrow(
+      "feed link must be an absolute URL: /relative",
+    );
+    expect(() => feed({ ...declaration, link: "ftp://example.com" }, emptyItems)).toThrow(
+      "feed link must be an http(s) URL: ftp://example.com",
+    );
+  });
+});
+
+describe("renderFeedXml", () => {
+  it("renders the channel and items as RSS 2.0", () => {
+    const xml = renderFeedXml(declaration, [
+      {
+        date: new Date("2026-01-02T03:04:05Z"),
+        description: "the first post",
+        link: "/posts/first",
+        title: "first",
+      },
+      {
+        date: "2026-02-03T04:05:06Z",
+        guid: "urn:example:2",
+        link: "https://elsewhere.example.com/x",
+        title: "second & <third>",
+      },
+      { link: "/posts/third", title: "third" },
+    ]);
+    expect(xml).toBe(
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<rss version="2.0">',
+        "  <channel>",
+        "    <title>example blog</title>",
+        "    <link>https://example.com</link>",
+        "    <description>posts about kamski</description>",
+        "    <language>ja</language>",
+        "    <item>",
+        "      <title>first</title>",
+        "      <link>https://example.com/posts/first</link>",
+        '      <guid isPermaLink="true">https://example.com/posts/first</guid>',
+        "      <description>the first post</description>",
+        "      <pubDate>Fri, 02 Jan 2026 03:04:05 GMT</pubDate>",
+        "    </item>",
+        "    <item>",
+        "      <title>second &amp; &lt;third&gt;</title>",
+        "      <link>https://elsewhere.example.com/x</link>",
+        '      <guid isPermaLink="false">urn:example:2</guid>',
+        "      <pubDate>Tue, 03 Feb 2026 04:05:06 GMT</pubDate>",
+        "    </item>",
+        "    <item>",
+        "      <title>third</title>",
+        "      <link>https://example.com/posts/third</link>",
+        '      <guid isPermaLink="true">https://example.com/posts/third</guid>',
+        "    </item>",
+        "  </channel>",
+        "</rss>",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("renders an empty description and no language when they are omitted", () => {
+    const xml = renderFeedXml(
+      { link: "https://example.com", path: "/feed.xml", title: "bare" },
+      [],
+    );
+    expect(xml).toContain("<description></description>");
+    expect(xml).not.toContain("<language>");
+    expect(xml).not.toContain("<item>");
+  });
+
+  it("rejects an item date that does not parse", () => {
+    expect(() =>
+      renderFeedXml(declaration, [{ date: "not a date", link: "/x", title: "x" }]),
+    ).toThrow("feed item date is not a valid date: not a date");
+  });
+});
+
+describe("renderFeed", () => {
+  it("runs the items function with the shared ctx and returns path and xml", async () => {
+    const definition = feed(declaration, async ({ ctx }) => {
+      await Promise.resolve();
+      return [{ link: "/a", title: `ctx:${String(ctx)}` }];
+    });
+    const output = await renderFeed(definition, { ctx: "shared" });
+    expect(output.path).toBe("/blog.xml");
+    expect(output.xml).toContain("<title>ctx:shared</title>");
+  });
+
+  it("rejects an items result that is not an array", async () => {
+    const definition = {
+      declaration,
+      items: async (): Promise<never> => {
+        await Promise.resolve();
+        return "nope" as never;
+      },
+    };
+    await expect(renderFeed(definition, { ctx: null })).rejects.toThrow(
+      "feed items for /blog.xml must return an array",
+    );
+  });
+});
+
+describe("assertFeedDefinition", () => {
+  it("accepts the result of feed()", () => {
+    const definition = feed(declaration, () => []);
+    expect(assertFeedDefinition(definition, "blog.ts")).toEqual(definition);
+  });
+
+  it("accepts optional declaration fields left undefined", () => {
+    const value = {
+      declaration: { link: "https://example.com", path: "/f.xml", title: "t" },
+      items: () => [],
+    };
+    expect(assertFeedDefinition(value, "f.ts")).toEqual(value);
+  });
+
+  it("rejects values that are not feed definitions", () => {
+    const items = emptyItems;
+    const bad: unknown[] = [
+      null,
+      "feed",
+      {},
+      { items },
+      { declaration },
+      { declaration, items: "not a function" },
+      { declaration: null, items },
+      { declaration: "x", items },
+      { declaration: { title: "t", link: "https://example.com" }, items },
+      { declaration: { path: 1, title: "t", link: "https://example.com" }, items },
+      { declaration: { path: "/f.xml", link: "https://example.com" }, items },
+      { declaration: { path: "/f.xml", title: 2, link: "https://example.com" }, items },
+      { declaration: { path: "/f.xml", title: "t" }, items },
+      { declaration: { path: "/f.xml", title: "t", link: 3 }, items },
+      {
+        declaration: { description: 4, link: "https://example.com", path: "/f.xml", title: "t" },
+        items,
+      },
+      {
+        declaration: { language: 5, link: "https://example.com", path: "/f.xml", title: "t" },
+        items,
+      },
+    ];
+    for (const value of bad) {
+      expect(() => assertFeedDefinition(value, "bad.ts")).toThrow(
+        "feed file bad.ts must default-export the result of feed()",
+      );
+    }
+  });
+});

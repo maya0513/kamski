@@ -21,7 +21,9 @@ import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfigFromFile, build as viteBuild } from "vite-plus";
 import { collectBackendInputs } from "./backend-inputs.ts";
+import { writeBuildExtras, writeRenderedPages, writeServerEntry } from "./build-outputs.ts";
 import { writeCloudflareOutput } from "./cloudflare-files.ts";
+import { generateImages } from "./images.ts";
 import type { RuntimeHooks } from "./hooks.ts";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
@@ -31,8 +33,6 @@ import type { RuntimeRenderResult } from "./runtime.ts";
 import {
   copyPublicFiles,
   generateClientModuleEarly,
-  navigationSpread,
-  openapiArg,
   partitionRendered,
   scanFiles,
   writeOpenApiDocument,
@@ -40,12 +40,7 @@ import {
 } from "./build-helpers.ts";
 
 export { scanFiles } from "./build-helpers.ts";
-import {
-  islandEntrySource,
-  loaderEntrySource,
-  routeTypesSource,
-  serverEntrySource,
-} from "./entries.ts";
+import { islandEntrySource, loaderEntrySource } from "./entries.ts";
 
 export { clientModuleSource } from "./client-module.ts";
 export {
@@ -54,8 +49,6 @@ export {
   routeTypesSource,
   serverEntrySource,
 } from "./entries.ts";
-import { renderDocument } from "./render.ts";
-
 export interface BuildResult {
   written: string[];
   skipped: string[];
@@ -82,6 +75,8 @@ export interface ServerEntryModule {
   ): Promise<RuntimeRenderResult>;
   /** バックエンドのディスパッチ。一致しなければ null（次へ渡す）。 */
   executeBackend(request: Request): Promise<Response | null>;
+  /** フィード宣言を実行し、出力パスと XML の組を返す。宣言が無ければ空。 */
+  renderFeeds(): Promise<{ path: string; xml: string }[]>;
   /** Workers アダプタが env を渡す窓口（生成エントリは常に export する）。 */
   bindEnv?(env: unknown): void;
   endpointList: { file: string; method: string; path: string }[];
@@ -142,6 +137,11 @@ async function buildServerBundle(args: {
   });
 }
 
+async function scanFeedFiles(root: string, config: KamskiConfig): Promise<string[]> {
+  const files = await scanFiles(join(root, config.feedsDir));
+  return files.filter((file) => file.endsWith(".ts"));
+}
+
 export async function buildApp(rootInput: string): Promise<BuildResult> {
   const root = resolve(rootInput),
     config = await loadAppConfig(root),
@@ -154,6 +154,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     manifest = buildRouteManifest(routeFiles),
     pages = manifest.routes,
     backendInputs = await collectBackendInputs(root, config),
+    feedsFiles = await scanFeedFiles(root, config),
     allIslandFiles = await scanFiles(islandsAbs),
     islandFiles = allIslandFiles.filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
 
@@ -168,6 +169,17 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
 
   await rm(workDir, { force: true, recursive: true });
   await mkdir(workDir, { recursive: true });
+
+  // 画像は生成エントリのバンドルより前に生成する（生成エントリが
+  // マニフェストを取り込むため）。変種は staging（.kamski/images）
+  // に置き、出力への写しはページ書き出しの後に行う。
+  const images = await generateImages({
+    config,
+    frameworkIndex: framework.index,
+    manifestFile: join(workDir, "images.ts"),
+    root,
+    stagingDir: workDir,
+  });
 
   const alias: { find: string | RegExp; replacement: string }[] = [
     { find: "@kamski-js/frontend/client", replacement: framework.client },
@@ -188,32 +200,18 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     workDir,
   });
 
-  const serverEntry = join(workDir, "entry-server.tsx");
-  await writeFile(
-    serverEntry,
-    serverEntrySource({
-      appFile: manifest.appFile,
-      backendRouteTable: backendInputs.backend?.routeTable ?? null,
-      backendDispatch: backendInputs.backend?.dispatch ?? null,
-      backendIndex: backendInputs.backend?.index ?? null,
-      endpointsAbsDir: backendInputs.endpointsAbsDir,
-      endpointsFiles: backendInputs.endpointsFiles,
-      frameworkIndex: framework.index,
-      islandFiles,
-      islandsAbsDir: islandsAbs,
-      layouts: manifest.layouts,
-      errorFile: manifest.errorFile,
-      middlewareFile: manifest.middlewareFiles.find((file) => !file.includes("/")) ?? null,
-      notfoundFile: manifest.notfoundFile,
-      openapi: openapiArg(config),
-      pages,
-      root,
-      routesDir: config.routesDir,
-      serverFile: backendInputs.serverFile,
-    }),
-  );
-
-  await writeFile(join(workDir, "types.d.ts"), routeTypesSource({ pages }));
+  const serverEntry = await writeServerEntry({
+    backendInputs,
+    config,
+    feedsFiles,
+    framework,
+    islandFiles,
+    islandsAbs,
+    manifest,
+    pages,
+    root,
+    workDir,
+  });
 
   await buildServerBundle({ alias, entry: serverEntry, outDir: join(workDir, "server"), root });
   const serverModuleImport: unknown = await import(
@@ -221,6 +219,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   );
   const serverModule = serverModuleImport as ServerEntryModule;
   const { routes, skipped, notes } = partitionRendered(await serverModule.renderAll(config));
+  const feedOutputs = await serverModule.renderFeeds();
 
   const written: string[] = [];
   const usedIslandNames = new Set(routes.flatMap((r) => r.page.islands.map((i) => i.name)));
@@ -242,25 +241,26 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
         })
       : undefined;
 
-  for (const route of routes) {
-    const html = renderDocument({
-        lang: config.lang,
-        page: route.page,
-        title: route.title,
-        ...(route.meta === undefined ? {} : { meta: route.meta }),
-        ...(loaderSrc === undefined ? {} : { loaderSrc }),
-        ...navigationSpread({
-          islandCount: route.page.islands.length,
-          loaderSrc,
-          navigation,
-        }),
-      }),
-      target = outputPathFor(outDir, route.path);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, html);
-    written.push(relative(root, target));
-  }
+  await writeRenderedPages({
+    config,
+    loaderSrc,
+    navigation,
+    outDir,
+    root,
+    routes,
+    written,
+  });
   await copyPublicFiles({ outDir, publicDir: config.publicDir, root, written });
+  await writeBuildExtras({
+    feedOutputs,
+    imageFiles: images.files,
+    outDir,
+    pagePaths: routes.map((route) => route.path),
+    root,
+    site: config.site,
+    stagingDir: workDir,
+    written,
+  });
   await writeCloudflareOutput({
     config,
     hasError: manifest.errorFile !== null,
@@ -284,19 +284,6 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   );
   const sortedWritten = written.toSorted();
   return { endpoints, notes, outDir, skipped, written: sortedWritten };
-}
-
-function outputPathFor(outDir: string, path: string): string {
-  if (path === "/404") {
-    return join(outDir, "404.html");
-  }
-  if (path === "/500") {
-    return join(outDir, "500.html");
-  }
-  if (path === "/") {
-    return join(outDir, "index.html");
-  }
-  return join(outDir, path.slice(1), "index.html");
 }
 
 interface ClientAssetsArgs {

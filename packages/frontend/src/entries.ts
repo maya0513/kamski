@@ -4,11 +4,11 @@
  * 行う。型の例外は、集約点で unknown を経由する変換だけである。
  */
 import { join } from "node:path";
-import { backendSource, hooksSource, pageCacheSource } from "./build-helpers.ts";
+import { backendSource, feedsSource, hooksSource, pageCacheSource } from "./build-helpers.ts";
 import { runtimeFunctionsSource } from "./entry-types.ts";
 import { islandNameFromFile } from "./island.ts";
 
-export function serverEntrySource(args: {
+interface ServerEntrySourceArgs {
   root: string;
   routesDir: string;
   appFile: string | null;
@@ -34,12 +34,33 @@ export function serverEntrySource(args: {
   openapi: { title: string; version: string } | null;
   /** サーバ設定ファイル（kamski.server.ts）の絶対パス。無ければ null。 */
   serverFile: string | null;
-}): string {
+  /** Feeds/ 配下の宣言ファイル（相対パス）。空ならフィードなし。 */
+  feedsFiles?: string[];
+  /** Feeds/ の絶対パス。省略時は root/feeds。 */
+  feedsAbsDir?: string;
+  /**
+   * 生成済み画像マニフェスト（.kamski/images.ts）の絶対パス。
+   * 省略時は root/.kamski/images.ts（build／dev の置き場）。
+   */
+  imagesManifestFile?: string;
+}
+
+export function serverEntrySource(args: ServerEntrySourceArgs): string {
   assertBackendReady(args);
+  const feedsFiles = args.feedsFiles ?? [],
+    feedsAbsDir = args.feedsAbsDir ?? join(args.root, "feeds"),
+    imagesManifestFile = args.imagesManifestFile ?? join(args.root, ".kamski", "images.ts"),
+    normalized: NormalizedServerEntrySourceArgs = {
+      ...args,
+      feedsAbsDir,
+      feedsFiles,
+      imagesManifestFile,
+    };
   const lines: string[] = [
     "// kamski build が生成するサーバエントリ。型検査は利用者プロジェクト側で行う。",
     'import { h, type ComponentType, type VNode } from "preact";',
     "import {",
+    ...(feedsFiles.length > 0 ? ["  assertFeedDefinition,", "  renderFeed,"] : []),
     "  assertNoEndpointConflicts,",
     "  cacheKeyFor,",
     "  composePage,",
@@ -65,26 +86,8 @@ export function serverEntrySource(args: {
     "  type RuntimeStreamResult,",
     `} from ${JSON.stringify(args.frameworkIndex)};`,
   ];
-  if (args.appFile !== null) {
-    lines.push(
-      `import AppShell from ${JSON.stringify(join(args.root, args.routesDir, args.appFile))};`,
-    );
-  }
-  const middlewareFile = args.middlewareFile ?? null;
-  if (middlewareFile !== null) {
-    lines.push(
-      `import middlewareFn from ${JSON.stringify(join(args.root, args.routesDir, middlewareFile))};`,
-    );
-  }
-  if (args.serverFile !== null) {
-    lines.push(`import * as appServer from ${JSON.stringify(args.serverFile)};`);
-  }
-  lines.push(...backendImportLines(args));
-  for (const [i, layout] of args.layouts.entries()) {
-    lines.push(
-      `import Layout${i} from ${JSON.stringify(join(args.root, args.routesDir, layout.file))};`,
-    );
-  }
+  const { lines: importedLines, middlewareFile } = appImportLines(normalized);
+  lines.push(...importedLines);
   const modules: { key: string; file: string; markdown?: boolean }[] = args.pages.map((page) =>
     page.markdown === true
       ? { key: page.pattern, file: page.file, markdown: true }
@@ -142,6 +145,7 @@ export function serverEntrySource(args: {
     ...ctxSource(args.serverFile !== null),
     ...hooksSource(args.serverFile !== null),
     ...backendSource(args),
+    ...feedsSource(feedsFiles),
     ...pageCacheSource(),
     "export const features = {",
     "  endpointCount: endpointList.length,",
@@ -151,6 +155,45 @@ export function serverEntrySource(args: {
     ...runtimeFunctionsSource(),
   );
   return lines.join("\n");
+}
+
+/** フィードと画像マニフェストの置き場を解決済みにした生成引数。 */
+type NormalizedServerEntrySourceArgs = ServerEntrySourceArgs &
+  Required<Pick<ServerEntrySourceArgs, "feedsAbsDir" | "feedsFiles" | "imagesManifestFile">>;
+
+/** アプリ側モジュール（AppShell、middleware、サーバ設定、フィード等）の import 行。 */
+function appImportLines(args: NormalizedServerEntrySourceArgs): {
+  lines: string[];
+  middlewareFile: string | null;
+} {
+  const lines: string[] = [];
+  if (args.appFile !== null) {
+    lines.push(
+      `import AppShell from ${JSON.stringify(join(args.root, args.routesDir, args.appFile))};`,
+    );
+  }
+  const middlewareFile = args.middlewareFile ?? null;
+  if (middlewareFile !== null) {
+    lines.push(
+      `import middlewareFn from ${JSON.stringify(join(args.root, args.routesDir, middlewareFile))};`,
+    );
+  }
+  if (args.serverFile !== null) {
+    lines.push(`import * as appServer from ${JSON.stringify(args.serverFile)};`);
+  }
+  lines.push(
+    ...backendImportLines(args),
+    `import { imageManifest } from ${JSON.stringify(args.imagesManifestFile)};`,
+  );
+  for (const [i, file] of args.feedsFiles.entries()) {
+    lines.push(`import feed${i} from ${JSON.stringify(join(args.feedsAbsDir, file))};`);
+  }
+  for (const [i, layout] of args.layouts.entries()) {
+    lines.push(
+      `import Layout${i} from ${JSON.stringify(join(args.root, args.routesDir, layout.file))};`,
+    );
+  }
+  return { lines, middlewareFile };
 }
 
 /**
@@ -272,7 +315,7 @@ function renderFunctionsSource(hasAppShell: boolean): string[] {
     "  request?: Request,",
     "): Promise<{ title: string; meta: PageMeta | undefined; page: RenderedPage }> {",
     "  const composed = composeTree(pattern, mod, params, props, config, request);",
-    "  return { meta: composed.meta, page: await renderPageResolved(composed.node, { islandInfo }), title: composed.title };",
+    "  return { meta: composed.meta, page: await renderPageResolved(composed.node, { imageManifest, islandInfo }), title: composed.title };",
     "}",
     "async function runLoad(",
     "  pattern: string,",
@@ -324,7 +367,7 @@ function renderFunctionsSource(hasAppShell: boolean): string[] {
     "    return { notfound: true };",
     "  }",
     "  const composed = composeTree(pattern, mod, params, outcome.props, config, request);",
-    "  return { stream: { body: renderPageStream(composed.node, { islandInfo }), meta: composed.meta, title: composed.title } };",
+    "  return { stream: { body: renderPageStream(composed.node, { imageManifest, islandInfo }), meta: composed.meta, title: composed.title } };",
     "}",
     "",
   ];

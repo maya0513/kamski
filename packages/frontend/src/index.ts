@@ -1,5 +1,7 @@
 export * from "./serializer.ts";
 export * from "./island.ts";
+export * from "./image.ts";
+export * from "./feed.ts";
 export * from "./render.ts";
 export * from "./stream.ts";
 export * from "./config.ts";

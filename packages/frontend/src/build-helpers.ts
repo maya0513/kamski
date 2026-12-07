@@ -124,6 +124,30 @@ export function pageCacheSource(): string[] {
 }
 
 /**
+ * 生成エントリに差し込む、フィードの組み立て。宣言を集めて形を
+ * 検証し、共有 ctx で items を実行して XML を返す renderFeeds を
+ * 公開する。宣言が無ければ空の一覧を返すだけの形になる。
+ */
+export function feedsSource(feedsFiles: string[]): string[] {
+  if (feedsFiles.length === 0) {
+    return [
+      "export async function renderFeeds(): Promise<{ path: string; xml: string }[]> {",
+      "  return [];",
+      "}",
+    ];
+  }
+  return [
+    "const feedDefinitions = [",
+    ...feedsFiles.map((file, i) => `  assertFeedDefinition(feed${i}, ${JSON.stringify(file)}),`),
+    "];",
+    "export async function renderFeeds(): Promise<{ path: string; xml: string }[]> {",
+    "  const ctx = await ensureCtx();",
+    "  return Promise.all(feedDefinitions.map(async (definition) => renderFeed(definition, { ctx })));",
+    "}",
+  ];
+}
+
+/**
  * 生成エントリに差し込む、観測フックの用意。サーバ設定ファイルが
  * hooks を export していればそれを使い（オブジェクトでなければ
  * 落とす）、無ければ null。dispatcher へは executeBackend 経由で
