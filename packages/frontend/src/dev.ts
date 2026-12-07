@@ -116,7 +116,7 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       serverEntry,
       serverEntrySource({
         appFile: manifest.appFile,
-        backendBuild: backendInputs.backend?.build ?? null,
+        backendRouteTable: backendInputs.backend?.routeTable ?? null,
         backendDispatch: backendInputs.backend?.dispatch ?? null,
         backendIndex: backendInputs.backend?.index ?? null,
         endpointsAbsDir: backendInputs.endpointsAbsDir,

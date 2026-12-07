@@ -23,8 +23,8 @@ export function serverEntrySource(args: {
   /** Endpoints/ 配下の宣言ファイル（相対パス）。空ならバックエンドなし。 */
   endpointsFiles: string[];
   endpointsAbsDir: string;
-  /** バックエンドの build モジュール（createRouteEntries）の絶対パス。 */
-  backendBuild: string | null;
+  /** バックエンドの route-table モジュール（createRouteEntries）の絶対パス。 */
+  backendRouteTable: string | null;
   /** バックエンドの dispatch モジュール（dispatchRequest）の絶対パス。 */
   backendDispatch: string | null;
   /** バックエンドの index モジュール（generateOpenApi）の絶対パス。 */
@@ -181,14 +181,14 @@ function ctxSource(hasServerFile: boolean): string[] {
 /** 生成に必要なバックエンド側モジュールが揃っているかを先に落とす。 */
 function assertBackendReady(args: {
   endpointsFiles: string[];
-  backendBuild: string | null;
+  backendRouteTable: string | null;
   backendDispatch: string | null;
   backendIndex: string | null;
   openapi: { title: string; version: string } | null;
 }): void {
   if (
     args.endpointsFiles.length > 0 &&
-    (args.backendBuild === null || args.backendDispatch === null)
+    (args.backendRouteTable === null || args.backendDispatch === null)
   ) {
     throw new Error("backend modules are required when endpoints exist");
   }
@@ -201,7 +201,7 @@ function assertBackendReady(args: {
 function backendImportLines(args: {
   endpointsFiles: string[];
   endpointsAbsDir: string;
-  backendBuild: string | null;
+  backendRouteTable: string | null;
   backendDispatch: string | null;
   backendIndex: string | null;
   openapi: { title: string; version: string } | null;
@@ -210,7 +210,7 @@ function backendImportLines(args: {
     return [];
   }
   const lines = [
-    `import { createRouteEntries, type DiscoveredEndpoint } from ${JSON.stringify(args.backendBuild)};`,
+    `import { createRouteEntries, type DiscoveredEndpoint } from ${JSON.stringify(args.backendRouteTable)};`,
     `import { dispatchRequest } from ${JSON.stringify(args.backendDispatch)};`,
   ];
   if (args.openapi !== null) {

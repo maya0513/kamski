@@ -5,7 +5,7 @@ import { loaderEntrySource, routeTypesSource, serverEntrySource } from "../src/e
 function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[]): string {
   return serverEntrySource({
     appFile: null,
-    backendBuild: null,
+    backendRouteTable: null,
     backendDispatch: null,
     backendIndex: null,
     endpointsAbsDir: "/app/endpoints",
@@ -57,7 +57,7 @@ describe("serverEntrySource runtime wiring", () => {
   it("wires the server file hooks into the entry and the dispatcher call", () => {
     const withServer = serverEntrySource({
       appFile: null,
-      backendBuild: "/be/build.ts",
+      backendRouteTable: "/be/route-table.ts",
       backendDispatch: "/be/dispatch.ts",
       backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
@@ -83,7 +83,7 @@ describe("serverEntrySource runtime wiring", () => {
   it("generates the OpenAPI document in the entry when openapi is enabled", () => {
     const source = serverEntrySource({
       appFile: null,
-      backendBuild: "/be/build.ts",
+      backendRouteTable: "/be/route-table.ts",
       backendDispatch: "/be/dispatch.ts",
       backendIndex: "/be/index.ts",
       endpointsAbsDir: "/app/endpoints",
@@ -111,7 +111,7 @@ describe("serverEntrySource runtime wiring", () => {
     expect(() =>
       serverEntrySource({
         appFile: null,
-        backendBuild: "/be/build.ts",
+        backendRouteTable: "/be/route-table.ts",
         backendDispatch: "/be/dispatch.ts",
         backendIndex: null,
         endpointsAbsDir: "/app/endpoints",
@@ -134,7 +134,7 @@ describe("serverEntrySource runtime wiring", () => {
   it("registers the _500 page as the /500 module when an error file exists", () => {
     const source = serverEntrySource({
       appFile: null,
-      backendBuild: null,
+      backendRouteTable: null,
       backendDispatch: null,
       backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
@@ -170,7 +170,7 @@ describe("serverEntrySource runtime wiring", () => {
   it("imports and re-exports the root middleware when a middleware file exists", () => {
     const source = serverEntrySource({
       appFile: null,
-      backendBuild: null,
+      backendRouteTable: null,
       backendDispatch: null,
       backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
@@ -214,7 +214,7 @@ describe("serverEntrySource backend wiring", () => {
   it("wires endpoints, the shared ctx, and the conflict check when endpoints exist", () => {
     const source = serverEntrySource({
       appFile: null,
-      backendBuild: "/be/build.ts",
+      backendRouteTable: "/be/route-table.ts",
       backendDispatch: "/be/dispatch.ts",
       backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
@@ -233,7 +233,7 @@ describe("serverEntrySource backend wiring", () => {
     });
     expect(source).toContain('import * as appServer from "/app/kamski.server.ts";');
     expect(source).toContain(
-      'import { createRouteEntries, type DiscoveredEndpoint } from "/be/build.ts";',
+      'import { createRouteEntries, type DiscoveredEndpoint } from "/be/route-table.ts";',
     );
     expect(source).toContain('import { dispatchRequest } from "/be/dispatch.ts";');
     expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
@@ -247,7 +247,7 @@ describe("serverEntrySource backend wiring", () => {
     expect(() =>
       serverEntrySource({
         appFile: null,
-        backendBuild: null,
+        backendRouteTable: null,
         backendDispatch: null,
         backendIndex: null,
         endpointsAbsDir: "/app/endpoints",

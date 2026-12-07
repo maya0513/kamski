@@ -35,7 +35,7 @@ describe("entry sources", () => {
   it("generates a server entry with an app shell", () => {
     const src = serverEntrySource({
       appFile: "_app.tsx",
-      backendBuild: null,
+      backendRouteTable: null,
       backendDispatch: null,
       backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
@@ -63,7 +63,7 @@ describe("entry sources", () => {
   it("generates a server entry without an app shell", () => {
     const src = serverEntrySource({
       appFile: null,
-      backendBuild: null,
+      backendRouteTable: null,
       backendDispatch: null,
       backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
@@ -85,7 +85,7 @@ describe("entry sources", () => {
   it("generates layout wiring in the server entry", () => {
     const src = serverEntrySource({
       appFile: null,
-      backendBuild: null,
+      backendRouteTable: null,
       backendDispatch: null,
       backendIndex: null,
       endpointsAbsDir: "/app/endpoints",

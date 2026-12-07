@@ -13,32 +13,35 @@ import { scanFiles } from "./build.ts";
  * バックエンドパッケージ（@kamski-js/backend）のモジュールの置き場。
  * モノレポ内（packages/backend）と、node_modules へのインストール後
  * （@kamski-js/frontend の隣）の両方の配置を探す。生成エントリは
- * ここの build（宣言の検証と表の組み立て）と dispatch（実行時の
- * ディスパッチ）を束ねる。ソース（src/*.ts）があればそちらを優先し、
- * 無ければ配布物（dist/*.js）を使う。見つからなければ null。
+ * ここの route-table（宣言の検証と表の組み立て）と dispatch
+ * （実行時のディスパッチ）を束ねる。route-table は Node 非依存の
+ * モジュールであり、ビルド時に Node で動く build（発見とファイル
+ * 生成）は生成エントリへ持ち込まない。ソース（src/*.ts）があれば
+ * そちらを優先し、無ければ配布物（dist/*.js）を使う。見つからな
+ * ければ null。
  */
 export function frameworkBackendPaths(here: string = import.meta.dirname): {
-  build: string;
   dispatch: string;
   index: string;
+  routeTable: string;
 } | null {
   const candidates = [
     join(here, "..", "..", "backend"),
     join(here, "..", "..", "..", "@kamski-js", "backend"),
   ];
   for (const base of candidates) {
-    if (existsSync(join(base, "src", "build.ts"))) {
+    if (existsSync(join(base, "src", "route-table.ts"))) {
       return {
-        build: join(base, "src", "build.ts"),
         dispatch: join(base, "src", "dispatch.ts"),
         index: join(base, "src", "index.ts"),
+        routeTable: join(base, "src", "route-table.ts"),
       };
     }
-    if (existsSync(join(base, "dist", "build.js"))) {
+    if (existsSync(join(base, "dist", "route-table.js"))) {
       return {
-        build: join(base, "dist", "build.js"),
         dispatch: join(base, "dist", "dispatch.js"),
         index: join(base, "dist", "index.js"),
+        routeTable: join(base, "dist", "route-table.js"),
       };
     }
   }
@@ -58,7 +61,7 @@ export async function collectBackendInputs(
 ): Promise<{
   endpointsFiles: string[];
   endpointsAbsDir: string;
-  backend: { build: string; dispatch: string; index: string } | null;
+  backend: { dispatch: string; index: string; routeTable: string } | null;
   serverFile: string | null;
 }> {
   const endpointsAbsDir = join(root, config.endpointsDir),
