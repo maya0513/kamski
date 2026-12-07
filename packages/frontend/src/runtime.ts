@@ -109,11 +109,6 @@ export interface RuntimeApp {
 /** 静的成果物の解決はアダプタの責務。なければ null を返す。 */
 export type StaticResolver = (pathname: string) => Promise<Response | null>;
 
-/** エラー応答の本文。Error でない throw は String 化する。 */
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function textResponse(status: number, body: string): Response {
   return new Response(body, {
     headers: { "content-type": "text/plain; charset=utf-8" },
@@ -237,10 +232,12 @@ async function notFoundResponse(app: RuntimeApp): Promise<Response> {
 
 /**
  * 例外時の応答。_500 ページがあればそれを描き、無ければ（あるいは
- * _500 自体の描画が失敗したら）テキストの 500 に倒す。二重の失敗で
- * 例外を外へ漏らさないための受け皿である。
+ * _500 自体の描画が失敗したら）テキストの 500 に倒す。本文には
+ * 例外の中身を出さない（バックエンドの固定形と同じ方針であり、
+ * 中身は観測フックの onError で追える）。dev では開発支援として
+ * 例外を表示する（dev-http の sendError）。
  */
-async function errorResponse(app: RuntimeApp, error: unknown): Promise<Response> {
+async function errorResponse(app: RuntimeApp): Promise<Response> {
   if (app.hasError) {
     try {
       const rendered = await app.entry.renderRoute("/500", "/500", {}, app.config);
@@ -251,7 +248,7 @@ async function errorResponse(app: RuntimeApp, error: unknown): Promise<Response>
       // _500 の描画失敗はテキスト応答に倒す。
     }
   }
-  return textResponse(500, errorMessage(error));
+  return textResponse(500, "internal error");
 }
 
 export function createRuntimeHandler(
@@ -327,7 +324,7 @@ export function createRuntimeHandler(
       if (hooks !== null && snapshot !== null) {
         notifyError(hooks, snapshot, error);
       }
-      return errorResponse(app, error);
+      return errorResponse(app);
     }
   };
 }

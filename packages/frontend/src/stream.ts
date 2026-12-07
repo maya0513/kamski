@@ -235,10 +235,10 @@ function renderBoundaryContent(
       if (errorFallback !== undefined) {
         return renderOnce(h(Fragment, null, errorFallback), session);
       }
-      const message =
-        outcome.error instanceof Error ? outcome.error.message : String(outcome.error);
+      // 既定のエラー表示は例外の中身を出さない（実行時の 500 と
+      // 同じ方針）。中身を見せたい場合は errorFallback を渡す。
       return renderOnce(
-        h("div", { "data-kamski-async-error": String(record.id) }, message),
+        h("div", { "data-kamski-async-error": String(record.id) }, "internal error"),
         session,
       );
     }

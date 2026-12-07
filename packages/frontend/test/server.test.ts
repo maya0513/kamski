@@ -139,10 +139,10 @@ describe("runtime server", () => {
     const errorRes = await fetch(`${base}/fail-error`);
     expect(errorRes.status).toBe(500);
     expect(errorRes.headers.get("content-type")).toBe("text/plain; charset=utf-8");
-    expect(await errorRes.text()).toBe("stream boom");
+    expect(await errorRes.text()).toBe("internal error");
     const stringRes = await fetch(`${base}/fail-string`);
     expect(stringRes.status).toBe(500);
-    expect(await stringRes.text()).toBe("string stream failure");
+    expect(await stringRes.text()).toBe("internal error");
   });
 
   it("binds port 8080 by default and with empty options", async () => {

@@ -50,7 +50,7 @@ const noStatic = async (): Promise<Response | null> => {
 };
 
 describe("createRuntimeHandler errors", () => {
-  it("answers 500 with the message when rendering throws an Error", async () => {
+  it("answers 500 with a generic body when rendering throws an Error", async () => {
     const entry = fakeEntry({
       renderRuntimeRoute: async () => {
         await Promise.resolve();
@@ -60,10 +60,10 @@ describe("createRuntimeHandler errors", () => {
     const handler = createRuntimeHandler(fakeApp(entry), noStatic);
     const res = await handler(new Request("http://localhost/live"));
     expect(res.status).toBe(500);
-    expect(await res.text()).toBe("render boom");
+    expect(await res.text()).toBe("internal error");
   });
 
-  it("answers 500 with String(error) when rendering throws a non-Error", async () => {
+  it("answers 500 with a generic body when rendering throws a non-Error", async () => {
     const entry = fakeEntry({
       renderRuntimeRoute: async () => {
         await Promise.resolve();
@@ -74,7 +74,7 @@ describe("createRuntimeHandler errors", () => {
     const handler = createRuntimeHandler(fakeApp(entry), noStatic);
     const res = await handler(new Request("http://localhost/live"));
     expect(res.status).toBe(500);
-    expect(await res.text()).toBe("string failure");
+    expect(await res.text()).toBe("internal error");
   });
 
   it("renders the custom _500 page when the app has one", async () => {
@@ -115,7 +115,7 @@ describe("createRuntimeHandler errors", () => {
     const handler = createRuntimeHandler(app, noStatic);
     const res = await handler(new Request("http://localhost/live"));
     expect(res.status).toBe(500);
-    expect(await res.text()).toBe("render boom");
+    expect(await res.text()).toBe("internal error");
   });
 
   it("falls back to the text 500 when the _500 route skips rendering", async () => {
@@ -134,6 +134,6 @@ describe("createRuntimeHandler errors", () => {
     const handler = createRuntimeHandler(app, noStatic);
     const res = await handler(new Request("http://localhost/live"));
     expect(res.status).toBe(500);
-    expect(await res.text()).toBe("render boom");
+    expect(await res.text()).toBe("internal error");
   });
 });

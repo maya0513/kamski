@@ -212,7 +212,7 @@ describe("createRuntimeHandler", () => {
     const res = await handler(new Request("http://localhost/live"));
     expect(res.status).toBe(500);
     expect(res.headers.get("content-type")).toBe("text/plain; charset=utf-8");
-    expect(await res.text()).toBe("middleware must return a Response");
+    expect(await res.text()).toBe("internal error");
   });
 });
 

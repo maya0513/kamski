@@ -13,7 +13,7 @@ import { pathToFileURL } from "node:url";
 import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "./build.ts";
 import { buildRouteManifest } from "./manifest.ts";
 import { createRouter } from "./router.ts";
-import { createRuntimeHandler, errorMessage } from "./runtime.ts";
+import { createRuntimeHandler } from "./runtime.ts";
 import { createStaticResolver } from "./static-files.ts";
 
 export interface RuntimeServer {
@@ -111,9 +111,11 @@ export async function startServer(
       const request = await toRequest(req),
         response = await handler(request);
       await writeResponse(req, res, response);
-    })().catch((error: unknown) => {
+    })().catch(() => {
+      // ハンドラ自体の外で起きた失敗の受け皿。本文には例外の
+      // 中身を出さない（runtime.ts の errorResponse と同じ方針）。
       res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
-      res.end(errorMessage(error));
+      res.end("internal error");
     });
   });
   await new Promise<void>((resolvePromise, rejectPromise) => {

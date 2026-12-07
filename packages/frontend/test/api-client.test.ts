@@ -94,7 +94,7 @@ describe("createApiClient", () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, {})),
       client = makeClient({ fetch });
     await client.request("GET /api/health", {
-      query: { empty: [], n: [1, 2], tag: ["a", "b"] },
+      query: { empty: [], n: [1, 2], tag: ["a", undefined, "b"] },
     });
     expect(calls[0]?.url).toBe("/api/health?n=1&n=2&tag=a&tag=b");
   });

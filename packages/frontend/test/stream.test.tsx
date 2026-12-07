@@ -113,7 +113,8 @@ describe("renderPageResolved", () => {
       <AsyncBoundary fallback={<p>waiting</p>}>{failingTask(new Error("boom"))}</AsyncBoundary>,
     );
     expect(page.bodyHtml).toContain('data-kamski-async-error="0"');
-    expect(page.bodyHtml).toContain("boom");
+    expect(page.bodyHtml).toContain("internal error");
+    expect(page.bodyHtml).not.toContain("boom");
   });
 
   it("renders a static custom error fallback", async () => {
@@ -140,11 +141,12 @@ describe("renderPageResolved", () => {
     expect(page.bodyHtml).toContain("failed: boom");
   });
 
-  it("stringifies non-Error thrown values in the default display", async () => {
+  it("shows the generic text for non-Error thrown values in the default display", async () => {
     const page = await renderPageResolved(
       <AsyncBoundary fallback={<p>waiting</p>}>{failingTask("plain failure")}</AsyncBoundary>,
     );
-    expect(page.bodyHtml).toContain("plain failure");
+    expect(page.bodyHtml).toContain("internal error");
+    expect(page.bodyHtml).not.toContain("plain failure");
   });
 
   it("collects islands rendered inside boundary content", async () => {
@@ -165,7 +167,7 @@ describe("renderPageResolved", () => {
         <LoopBoundary />
       </div>,
     );
-    expect(page.bodyHtml).toContain("async boundary nesting exceeded");
+    expect(page.bodyHtml).toContain("internal error");
     expect(page.bodyHtml).toContain("data-kamski-async-error");
   });
 });
@@ -233,7 +235,7 @@ describe("renderPageStream", () => {
     );
     expect(chunks).toHaveLength(2);
     expect(chunks[1]).toContain('data-kamski-async-error="0"');
-    expect(chunks[1]).toContain("stream boom");
+    expect(chunks[1]).toContain("internal error");
   });
 
   it("streams nested boundaries after their parent patch", async () => {

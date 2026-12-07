@@ -102,7 +102,8 @@ describe("streaming pages in the mini-stream fixture", () => {
     const body = await response.text();
     expect(body).toContain("custom error display");
     expect(body).toContain('data-kamski-async-error="1"');
-    expect(body).toContain("default boom");
+    expect(body).toContain("internal error");
+    expect(body).not.toContain("default boom");
     expect(body).not.toContain("custom boom");
   });
 
