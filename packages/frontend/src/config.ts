@@ -71,6 +71,11 @@ function assertRelativePath(label: string, value: string): void {
   if (value.startsWith("/")) {
     throw new Error(`kamski config: ${label} must be a relative path: ${value}`);
   }
+  // ".." の節を含む相対パスはアプリのルートの外を指すため、相対で
+  // あっても受け付けない（各ディレクトリ設定はルート配下が前提）。
+  if (value.split("/").includes("..")) {
+    throw new Error(`kamski config: ${label} must not contain ".." segments: ${value}`);
+  }
 }
 
 function parseSiteUrl(site: string): URL {

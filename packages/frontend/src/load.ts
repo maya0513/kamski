@@ -144,8 +144,9 @@ export type LoadOutcome =
 /**
  * Load の戻り値を検証して LoadOutcome に変える。props はプレーンな
  * オブジェクトでなければならず、フレームワークの予約キー（params /
- * request）を含んではならない（ページの props で上書きされる側に
- * なるため、黙って消える値を作らない）。
+ * request / kamskiLoadResult）を含んではならない（ページの props で
+ * 上書きされる側になるため、黙って消える値を作らない。
+ * kamskiLoadResult は結果値の目印そのものでもある）。
  */
 export function resolveLoadOutcome(pattern: string, value: unknown): LoadOutcome {
   if (isRedirectResult(value)) {
@@ -159,9 +160,9 @@ export function resolveLoadOutcome(pattern: string, value: unknown): LoadOutcome
       `load for ${pattern} must return a props object, redirect(), or notFound()`,
     );
   }
-  if ("params" in value || "request" in value) {
+  if ("params" in value || "request" in value || "kamskiLoadResult" in value) {
     throw new Error(
-      `load for ${pattern} must not return the reserved keys "params" or "request" in props`,
+      `load for ${pattern} must not return the reserved keys "params", "request", or "kamskiLoadResult" in props`,
     );
   }
   return { kind: "props", props: value };

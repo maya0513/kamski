@@ -85,13 +85,12 @@ describe("resolveLoadOutcome", () => {
     }
   });
 
-  it("rejects the reserved keys params and request in props", () => {
-    expect(() => resolveLoadOutcome("/p", { params: {} })).toThrow(
-      'load for /p must not return the reserved keys "params" or "request" in props',
-    );
-    expect(() => resolveLoadOutcome("/p", { request: null })).toThrow(
-      'load for /p must not return the reserved keys "params" or "request" in props',
-    );
+  it("rejects the reserved keys params, request and kamskiLoadResult in props", () => {
+    const message =
+      'load for /p must not return the reserved keys "params", "request", or "kamskiLoadResult" in props';
+    expect(() => resolveLoadOutcome("/p", { params: {} })).toThrow(message);
+    expect(() => resolveLoadOutcome("/p", { request: null })).toThrow(message);
+    expect(() => resolveLoadOutcome("/p", { kamskiLoadResult: "props" })).toThrow(message);
   });
 });
 

@@ -50,6 +50,11 @@ describe("resolveConfig", () => {
     ).toThrow("openapi.file must be a relative path");
   });
   it("rejects empty directory settings", () => {
+    expect(() => resolveConfig({ routesDir: "../outside" })).toThrow(
+      'must not contain ".." segments',
+    );
+    expect(() => resolveConfig({ routesDir: "a/../b" })).toThrow('must not contain ".." segments');
+    expect(() => resolveConfig({ routesDir: "..foo/bar" })).not.toThrow();
     expect(() => resolveConfig({ routesDir: "" })).toThrow("must not be empty");
     expect(() => resolveConfig({ publicDir: "" })).toThrow("publicDir must not be empty");
   });
