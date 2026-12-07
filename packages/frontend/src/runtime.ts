@@ -30,8 +30,8 @@ import {
   notifyRequest,
   notifyResponse,
   requestSnapshot,
-  type RuntimeHooks,
-} from "./hooks.ts";
+  type DispatchHooks,
+} from "@kamski-js/backend";
 import type { PageMeta } from "./manifest.ts";
 import type { Middleware } from "./runtime-api.ts";
 import {
@@ -92,7 +92,7 @@ export interface RuntimeEntry {
    */
   bindEnv?(env: unknown): void;
   /** サーバ設定ファイルが export した観測フック。無ければ null。 */
-  hooks?: RuntimeHooks | null;
+  hooks?: DispatchHooks | null;
 }
 
 export interface RuntimeApp {
@@ -103,7 +103,7 @@ export interface RuntimeApp {
   hasError: boolean;
   entry: RuntimeEntry;
   /** 観測フック。エンドポイントが処理した要求は dispatcher 側が通知するため、ここでは扱わない。 */
-  hooks?: RuntimeHooks | null;
+  hooks?: DispatchHooks | null;
 }
 
 /** 静的成果物の解決はアダプタの責務。なければ null を返す。 */

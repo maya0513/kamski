@@ -25,6 +25,14 @@ export type {
   Segment,
 } from "./dispatch.ts";
 export { parsePath } from "./path.ts";
+export {
+  hasHookCallbacks,
+  notifyError,
+  notifyRequest,
+  notifyResponse,
+  requestSnapshot,
+  responseSnapshot,
+} from "./hooks.ts";
 export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "./hooks.ts";
 export { generateOpenApi, schemaToJsonSchema } from "./openapi.ts";
 export type { JsonSchema, OpenApiOptions } from "./openapi.ts";

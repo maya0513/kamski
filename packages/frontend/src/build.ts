@@ -24,7 +24,7 @@ import { collectBackendInputs } from "./backend-inputs.ts";
 import { writeBuildExtras, writeRenderedPages, writeServerEntry } from "./build-outputs.ts";
 import { writeCloudflareOutput } from "./cloudflare-files.ts";
 import { generateImages } from "./images.ts";
-import type { RuntimeHooks } from "./hooks.ts";
+import type { DispatchHooks } from "@kamski-js/backend";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
 import { buildRouteManifest } from "./manifest.ts";
@@ -83,7 +83,7 @@ export interface ServerEntryModule {
   features: { endpointCount: number; hasLoad: boolean };
   middleware: Middleware | null;
   /** サーバ設定ファイルが export した観測フック。無ければ null。 */
-  hooks: RuntimeHooks | null;
+  hooks: DispatchHooks | null;
   /** 設定で有効化した場合に生成された OpenAPI 文書。無ければ null。 */
   openApiDocument: Record<string, unknown> | null;
 }

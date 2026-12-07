@@ -1,6 +1,12 @@
 /**
  * 観測フック：要求・応答・例外の通知専用の部品。
  *
+ * 実装はこのファイルが唯一の正本であり、dispatcher（backend）と
+ * 統合ランタイム（frontend の runtime）の両方がここを使う。
+ * フックの形（DispatchHooks）は両者で共通である：アプリが
+ * kamski.server.ts から export した hooks が、エンドポイントの
+ * 要求では dispatcher から、それ以外ではランタイムから呼ばれる。
+ *
  * フックは処理を変えられない。戻り値は void であり、渡すのは
  * 凍結したスナップショット（ヘッダは複製）だけであるため、
  * フック側から要求や応答を書き換える経路はない。フックの例外は
@@ -20,7 +26,7 @@ export interface ResponseSnapshot {
   readonly headers: Headers;
 }
 
-/** Dispatcher の観測フック。すべて任意で、戻り値はない。 */
+/** 観測フック（dispatcher とランタイムで共通）。すべて任意で、戻り値はない。 */
 export interface DispatchHooks {
   onRequest?(request: RequestSnapshot): void;
   onResponse?(response: ResponseSnapshot, request: RequestSnapshot): void;

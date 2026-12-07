@@ -1,70 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
-import {
-  hasHookCallbacks,
-  notifyError,
-  notifyRequest,
-  notifyResponse,
-  requestSnapshot,
-  responseSnapshot,
-  type RequestSnapshot,
-  type ResponseSnapshot,
-  type RuntimeHooks,
-} from "../src/hooks.ts";
+import type {
+  DispatchHooks as RuntimeHooks,
+  RequestSnapshot,
+  ResponseSnapshot,
+} from "@kamski-js/backend";
 import { renderPage } from "../src/render.ts";
 import { createRouter } from "../src/router.ts";
 import { createRuntimeHandler, type RuntimeApp, type RuntimeEntry } from "../src/runtime.ts";
 import { h } from "preact";
-
-describe("hasHookCallbacks", () => {
-  it("is false for an empty hooks object and true when any callback exists", () => {
-    expect(hasHookCallbacks({})).toBe(false);
-    expect(hasHookCallbacks({ onRequest: () => {} })).toBe(true);
-    expect(hasHookCallbacks({ onResponse: () => {} })).toBe(true);
-    expect(hasHookCallbacks({ onError: () => {} })).toBe(true);
-  });
-});
-
-describe("snapshots", () => {
-  it("freezes snapshots and copies the headers", () => {
-    const request = new Request("http://localhost/x", {
-      headers: { "x-trace": "t1" },
-      method: "POST",
-    });
-    const snapshot = requestSnapshot(request);
-    expect(snapshot.method).toBe("POST");
-    expect(snapshot.url).toBe("http://localhost/x");
-    expect(Object.isFrozen(snapshot)).toBe(true);
-    snapshot.headers.set("x-trace", "forged");
-    expect(request.headers.get("x-trace")).toBe("t1");
-    const response = responseSnapshot(new Response("x", { status: 201 }));
-    expect(response.status).toBe(201);
-    expect(Object.isFrozen(response)).toBe(true);
-  });
-
-  it("swallows hook exceptions and tolerates missing hooks", () => {
-    const snapshot = requestSnapshot(new Request("http://localhost/x"));
-    const throwing: RuntimeHooks = {
-      onError: () => {
-        throw new Error("hook boom");
-      },
-      onRequest: () => {
-        throw new Error("hook boom");
-      },
-      onResponse: () => {
-        throw new Error("hook boom");
-      },
-    };
-    expect(() => {
-      notifyRequest(throwing, snapshot);
-      notifyResponse(throwing, snapshot, new Response("x"));
-      notifyError(throwing, snapshot, new Error("e"));
-      notifyRequest({}, snapshot);
-      notifyResponse({}, snapshot, new Response("x"));
-      notifyError({}, snapshot, new Error("e"));
-    }).not.toThrow();
-  });
-});
 
 const config: KamskiConfig = resolveConfig({ title: "hooks test" });
 
