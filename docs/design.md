@@ -209,17 +209,44 @@ JSX ランタイムは `@kamski-js/frontend/vite` プラグインとビルド自
 
 ### lint
 
-7カテゴリすべてを `error` にし、型感知 lint に加えて型チェック lint（`typeCheck: true` で本物の TS 診断が lint エラーになる）と `denyWarnings: true` を有効にする。逸脱はすべて `packages/frontend/vite.config.ts` のルールの隣に理由とともに書いてある。主なもの：
+7カテゴリすべてを `error` にし、型感知 lint に加えて型チェック lint（`typeCheck: true` で本物の TS 診断が lint エラーになる）と `denyWarnings: true` を有効にする。方針は両パッケージ共通であり、逸脱とその理由はすべてここに書く（設定ファイル側には理由を置かない）。
 
-- 理由を併記した少数の `off`（例：`no-undef` は tsc が上位互換、magic numbers は serializer/router ではノイズ、sort-* 系はフォーマッタと重複）。
-- 複雑さは禁止ではなく予算化：complexity ≤ 20、max-statements ≤ 50、max-lines-per-function ≤ 150、max-lines ≤ 400。
-- ファイル単位の override は境界が本当に違う場所だけ：`src/cli/cli.ts` の console（CLI の UI そのもの）、`src/client/client.ts` と `src/build/build.ts` の型アサーション（実行時検証される動的境界）、テストとベンチの unsafe-* 緩和。
+全体で切っているルールと理由：
+
+- `no-undef`：strict + noUncheckedIndexedAccess の tsc が上位互換。
+- `no-undefined`：exactOptionalPropertyTypes の下では `undefined` は第一級の値であり、リテラルを禁じても何も得られない。
+- `id-length`：短い名前は小さいスコープでは慣用的。
+- `no-magic-numbers`：テストと名前の付いたローカル式の中の数値リテラルは、定数表にするより明確。
+- `no-async-await`：async/await そのものを禁じるルールであり、Promise チェーンの方が明確なわけではない。
+- `no-optional-chaining`：オプショナルチェーンは tsc が検査する慣用形。
+- `no-rest-spread-properties`：オブジェクトの spread/rest は props・設定・検証結果の慣用形。
+- `prefer-readonly-parameter-types`：すべてのパラメータに deep-readonly を強いる。DOM ノードや Preact の vnode は自身の型ですらそれを使っていない。
+- `func-style`：関数宣言を意図的に使う。どちらが安全ということもない。
+- `no-use-before-define`：モジュール内の宣言順は危険ではない。関数宣言は巻き上げられ、ヘルパーは API の下に置くのが自然。
+- `sort-imports`、`sort-vars`、`sort-keys`、`one-var`：メンバー／キーの順序はフォーマットの領分で、oxfmt が持つ。
+- `no-ternary`：小さい三項演算子は、このコードベースでは if/else の梯子より明確。
+- `no-null`：null は利用する API 契約の一部（フロントエンドでは DOM/Preact、バックエンドでは検証対象の値そのものである JSON の null）。
+- `import-style`：名前空間 import の教義は Node の名前付き import と衝突する。
+
+複雑さは禁止ではなく予算化する（off ではなく、実効ある複雑さの上限を保つ）：complexity ≤ 20、max-statements ≤ 50、max-lines-per-function ≤ 150、max-lines ≤ 400。
+
+ファイル単位の override は境界が本当に違う場所だけに置く。理由のパターンは次の通り：
+
+- console の解禁（`no-console` off）は、console がそのままユーザーインターフェースである場所だけ：CLI（`src/cli/cli.ts`）、dev サーバのログ（`src/dev/dev.ts`、`src/dev/dev-http.ts` の notes と skipped の報告）。加えて、失敗の受け先自体が例外を投げる二重障害では受け先が残らないため、最後の受け皿として console に残す場所（`src/client/client.ts` の CSR ナビゲーションの fallback、`src/client/form.ts` の onError）。
+- 型アサーションの解禁（`typescript/no-unsafe-type-assertion` off）は、形が契約で固定され実行時に検証される動的な境界だけ：生成されたサーババンドルと設定の読み込み（`src/build/build.ts`、`src/dev/dev.ts`、`src/server/server.ts`、`src/server/bun.ts`）、発見専用エントリを束ねたモジュール（`src/build/build-helpers.ts`）、@jsquash コーデックの default export（`src/build/image-codecs.ts`）、実行時に `isTransformer` で検証するアプリ提供の変換器（`src/build/image-generation.ts`）、Node の http サーバが必ず設定する値（`src/dev/dev-http.ts`）、実行時に検証してから異種のコンポーネントへ渡るハイドレーションのペイロード（`src/client/client.ts`）、宣言から導いた型と実行時の素の変換の接続点（`src/client/api-client.ts`）。
+- `typescript/non-nullable-type-assertion-style` の解禁：「!」はプロジェクト全体で禁止されているため、表明が必要な境界では `as` の形を使う（`src/dev/dev.ts`、`src/server/server.ts`、`src/dev/dev-http.ts`）。
+- `no-await-in-loop` の解禁は、順序が契約である逐次処理だけ：応答本体のストリーミング書き込み（`src/server/server.ts`、`src/dev/dev-http.ts`）、静的候補の順序付き解決（`src/server/cloudflare.ts`）、ディレクトリ走査の決定的な順序（`src/build/build-helpers.ts`）、作業ディレクトリを共有する Vite ビルド（`src/build/build.ts`）。
+- `src/serializer.ts` の `unicorn/no-useless-undefined` off：decode は値 undefined を明示的に返さなければならず、ルールが求める裸の return は consistent-return が禁じる。
+- `src/client/api-client.ts` の `max-classes-per-file` off：ApiError と ValidationError の継承関係そのものがこのモジュールの主題であり、2クラスを1ファイルに置く。
+- `src/build/build.ts`、`src/build/server-entry.ts`、`src/build/entry-sources.ts` の `no-template-curly-in-string` off：生成されるエントリのソースには `${...}` のリテラルコードが含まれる。
+- `src/routing/manifest.ts` の `new-cap` 例外：API ルートの契約が HTTP メソッド名（GET 等）を大文字の名前付き export とするため、例外をメソッド名だけに限る。
+- テストとベンチの override は unsafe-* 系の緩和や明示的な型注釈の省略などに加え、検証対象そのものが理由になるものを含む：入力のないエンドポイントの呼び出し型が空の型になること自体を検証するテスト（`test/api-client.test.ts` の `typescript/no-generated-empty-object-type` off）、serializer のテストが意図的に `undefined` を round-trip すること（`no-useless-undefined` off）。
 
 ### テストとカバレッジ
 
-lines/functions/branches/statements の100%が `vite.config.ts` のハードゲート。除外は理由をそこに明記した5件のみ：`src/index.ts` と `src/internal.ts`（再 export だけの barrel）、`src/ts-reset.d.ts` と `src/routing/middleware.ts`（型のみ）、`src/cli/cli-entry.ts`（プロセスエントリのシム。単体テストではなく、ビルドされた bin 経由の example ビルドでエンドツーエンドに検証される）。
+lines/functions/branches/statements の100%が `vite.config.ts` のハードゲート。除外は次の5件のみ（いずれもカバーすべき実行時コードを含まない）：`src/index.ts` と `src/internal.ts`（再 export だけの barrel）、`src/ts-reset.d.ts` と `src/routing/middleware.ts`（型のみ）、`src/cli/cli-entry.ts`（プロセスエントリのシム。単体テストではなく、ビルドされた bin 経由の example ビルドでエンドツーエンドに検証される）。
 
-テストはモジュールごとの単体テスト、serializer の fast-check 性質テスト、クライアント loader の happy-dom テスト、fixture アプリをビルドする統合テスト、dev サーバとランタイムサーバを実際に立てるテスト。Cloudflare アダプタには ASSETS バインディングを模した単体テストと、同じ fixture アプリを Node アダプタと Workers アダプタの両方に通して応答を比べるパリティテストがある。fixture のビルドはテストごとにツリー内のコピーを作って実行する（共有 fixture のその場ビルドは並列実行で競合するため）。変異テスト（mutator）は常時ゲートには入れず、利用者の指示があったときにだけ実施する運用である（テスト100%と形式検証は常時必須）。また、リポジトリ直下の `site/` で、この文書を正本として kamski 自身でドキュメントサイトをビルドし、ドッグフーディングとしている（サイトのページはこのファイルから生成され、コミットしない）。
+テストはモジュールごとの単体テスト、serializer の fast-check 性質テスト、クライアント loader の happy-dom テスト、fixture アプリをビルドする統合テスト、dev サーバとランタイムサーバを実際に立てるテスト。Cloudflare アダプタには ASSETS バインディングを模した単体テストと、同じ fixture アプリを Node アダプタと Workers アダプタの両方に通して応答を比べるパリティテストがある。fixture のビルドはテストごとにツリー内のコピーを作って実行する（共有 fixture のその場ビルドは並列実行で競合するため）。変異テスト（mutator）は常時ゲートには入れず、利用者の指示があったときにだけ実施する運用である（テスト100%と形式検証は常時必須）。また、リポジトリ直下の `site/` で、この文書を正本として kamski 自身でドキュメントサイトをビルドし、ドッグフーディングとしている（サイトのページはこのファイルから生成され、コミットしない）。節の見出しから URL スラッグへの対応は `site/prepare.mjs` だけが持ち、対応のない節が増えると生成は止まる（冒頭部は目次ページになる）。
 
 ### 証明
 

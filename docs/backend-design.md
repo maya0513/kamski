@@ -62,7 +62,22 @@ export default endpoint(
 
 ## 品質
 
-本体と同じ基準を課している：`vp check` クリーン、全テスト合格、カバレッジ100%（文・分岐・関数・行）。変異テスト（mutator）は常時ゲートには入れず、利用者の指示があったときにだけ実施する（テスト100%と形式検証は常時必須）。形式証明は段階1（型の規律：検証済み値へのブランド付け）と段階2（Lean 模型）で、模型と証明は `proofs/BackendProofs.lean` にある（検証を通った値はスキーマに適合すること＝関所の健全性と、ディスパッチの関所の契約を証明している。モデル化の範囲は proofs/README.md に正直に書いてある）。
+本体と同じ基準を課している：`vp check` クリーン、全テスト合格、カバレッジ100%（文・分岐・関数・行）。変異テスト（mutator）は常時ゲートには入れず、利用者の指示があったときにだけ実施する（テスト100%と形式検証は常時必須）。
+
+lint の逸脱は本体と共通の方針（docs/design.md の「lint」）に従い、バックエンド固有の override は次の理由による：
+
+- `src/endpoints/endpoint.ts` の `typescript/no-unsafe-type-assertion` off：型の消去の境界。dispatcher が検証を通した input を組み立てることが契約であり、表明（unknown から InputOf<S> への変換）は endpoint() の中に限る。
+- `src/validation/composite.ts` の `typescript/no-unsafe-type-assertion` off：合成の境界。実行時の検査が型の根拠であり、表明は推論の接続点（object の結果と union の一致値）に限る。あわせて `no-redeclare` と `typescript/no-namespace` off：v は const と型名前空間を同名で持ち v.Infer を提供する（名前空間は型だけに使い、実行時の値を持たない）。
+- `src/build/openapi.ts` の `default-case` と `typescript/consistent-return` off：SchemaDescription は閉じた union であり、switch は全 kind を型検査の保証のもとで尽くしているため、到達しない default は置かず、関数の終わりにも到達しない。
+- `src/memory-ctx.ts` と `src/session.ts` の `require-await` off：メモリ上のスタブは、非同期の契約に対して同期データで答えるのが仕事であり、await を含まない async がこのファイルでは正しい形。
+- 形が契約で固定された境界での型アサーションの解禁：`src/build/discovery.ts`（ファイル名の形は分割と照合で保証した後に読む）、`src/routing/route-table.ts`（表のデータと宣言の対応は、同じ discovered から組み立てることで保証される）、`src/server/node.ts`（Node:http の境界では method / url / address は Node が必ず設定する値）、`src/endpoints/dispatch.ts` と `src/routing/match.ts`（長さを確認済みのパスセグメントの添字アクセスが境界に要る）。
+- `no-await-in-loop` の解禁は、順序が契約である逐次処理だけ：発見は決定的な順序と失敗したファイルの特定のために逐次 import し、requirement は宣言した順に逐次解決し（並行化はしない）、応答本体のストリーミング書き込みはチャンクの順序が契約であるため逐次に行う。
+- `examples/basic/main.ts` の `no-console` off：起動ログはこの例のユーザーインターフェースそのもの。
+- テスト側の解禁：`test/openapi.test.ts` と `test/node.test.ts` の `typescript/non-nullable-type-assertion-style` off（存在を確認済みのパスや、ハンドラが用意したストリームを as で取り出す形が素直であり、「!」への書き換えは行わない）、`test/endpoint.test.ts` の `typescript/no-generated-empty-object-type` off（宣言のないエンドポイントの呼び出し入力が空の型になること自体を検証する）。
+
+カバレッジの除外は `src/index.ts`（再 export だけの barrel）と `src/ts-reset.d.ts`（型のみ）の2件で、いずれもカバーすべき実行時コードを含まない。
+
+`vp run` のタスクは package.json の scripts が正本であり、`vite.config.ts` で同名タスクを定義するとタスクグラフの読み込み自体が競合で落ちる。そのため `vite.config.ts` の run.tasks には、scripts に無い bench だけを足す。形式証明は段階1（型の規律：検証済み値へのブランド付け）と段階2（Lean 模型）で、模型と証明は `proofs/BackendProofs.lean` にある（検証を通った値はスキーマに適合すること＝関所の健全性と、ディスパッチの関所の契約を証明している。モデル化の範囲は proofs/README.md に正直に書いてある）。
 
 模型と実装の対応関係：モデルの `validateF` の fuel は、TS 側の検証が有限の入力に対して必ず止まることの、モデル側の対応物である。モデルのオブジェクト検証が「宣言したキーだけを持つ新しい値を返す」規則は TS 側の object 部品と同じであり、「応答スキーマにないフィールドは外に出ない」性質の根拠はこの対応にある。オブジェクトのキーの lookup は最初の一致を取るものとして抽象化している（TS のオブジェクトにはキーの重複が存在しないため）。フィールド名が重ならないこと（UniqueKeys）の仮定は、TS 側の shape が Record でありキーの重複を表現できないことに対応する。
 
