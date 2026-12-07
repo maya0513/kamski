@@ -1,0 +1,152 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { ValidationError } from "../src/api-client.ts";
+import { bindForm, validationIssuesByField, type FormValues } from "../src/form.ts";
+
+function setupForm(): HTMLFormElement {
+  document.body.innerHTML = [
+    "<form>",
+    '<input name="text" value="hello">',
+    '<input name="text" value="second">',
+    '<input name="title" value="T">',
+    '<p data-kamski-error-for="text"></p>',
+    '<p data-kamski-error-for="title"></p>',
+    "</form>",
+  ].join("");
+  const form = document.querySelector("form");
+  if (!(form instanceof HTMLFormElement)) {
+    throw new TypeError("form element missing");
+  }
+  return form;
+}
+
+async function flush(): Promise<void> {
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
+function submit(form: HTMLFormElement): boolean {
+  return form.dispatchEvent(new Event("submit", { cancelable: true }));
+}
+
+afterEach(() => {
+  document.body.innerHTML = "";
+  vi.restoreAllMocks();
+});
+
+describe("validationIssuesByField", () => {
+  it("groups messages by the last path segment", () => {
+    const byField = validationIssuesByField([
+      { code: "too_small", message: "短すぎます", path: ["body", "text"] },
+      { code: "invalid_type", message: "文字列でなければなりません", path: ["body", "text"] },
+      { code: "too_big", message: "大きすぎます", path: ["body", "items", 2] },
+      { code: "invalid_json", message: "本文が壊れています", path: [] },
+    ]);
+    expect(byField).toEqual({
+      "": ["本文が壊れています"],
+      "2": ["大きすぎます"],
+      text: ["短すぎます", "文字列でなければなりません"],
+    });
+  });
+});
+
+describe("bindForm", () => {
+  it("collects values (first wins) and reports success", async () => {
+    const form = setupForm();
+    const onSubmit = vi.fn((_values: FormValues): void => undefined);
+    const onError = vi.fn();
+    const onSuccess = vi.fn();
+    bindForm(form, { onError, onSubmit, onSuccess });
+    expect(submit(form)).toBe(false);
+    await flush();
+    expect(onSubmit).toHaveBeenCalledWith({ text: "hello", title: "T" });
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("shows validation failures per field", async () => {
+    const form = setupForm();
+    const issues = [
+      { code: "too_small", message: "入力してください", path: ["body", "text"] },
+      { code: "too_small", message: "短すぎます", path: ["body", "text"] },
+    ];
+    const onSubmit = vi.fn((): void => {
+      throw new ValidationError(issues, { error: "validation_failed", issues });
+    });
+    const onError = vi.fn();
+    const onSuccess = vi.fn();
+    bindForm(form, { onError, onSubmit, onSuccess });
+    submit(form);
+    await flush();
+    const container = document.querySelector('[data-kamski-error-for="text"]');
+    expect(container?.textContent).toBe("入力してください 短すぎます");
+    const input = document.querySelector('input[name="text"]');
+    expect(input?.getAttribute("aria-invalid")).toBe("true");
+    const titleContainer = document.querySelector('[data-kamski-error-for="title"]');
+    expect(titleContainer?.textContent).toBe("");
+    expect(onError).not.toHaveBeenCalled();
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it("clears the previous validation display on the next submit", async () => {
+    const form = setupForm();
+    const issues = [{ code: "too_small", message: "入力してください", path: ["body", "text"] }];
+    let failing = true;
+    const onSubmit = vi.fn((): void => {
+      if (failing) {
+        throw new ValidationError(issues, { error: "validation_failed", issues });
+      }
+    });
+    bindForm(form, { onError: vi.fn(), onSubmit });
+    submit(form);
+    await flush();
+    const container = document.querySelector('[data-kamski-error-for="text"]');
+    expect(container?.textContent).toBe("入力してください");
+    failing = false;
+    submit(form);
+    await flush();
+    expect(container?.textContent).toBe("");
+    const input = document.querySelector('input[name="text"]');
+    expect(input?.hasAttribute("aria-invalid")).toBe(false);
+  });
+
+  it("passes non-validation failures to onError", async () => {
+    const form = setupForm();
+    const failure = new Error("network down");
+    const onSubmit = vi.fn((): void => {
+      throw failure;
+    });
+    const onError = vi.fn();
+    bindForm(form, { onError, onSubmit });
+    submit(form);
+    await flush();
+    expect(onError).toHaveBeenCalledWith(failure);
+  });
+
+  it("leaves a trace on the console when onError itself throws", async () => {
+    const form = setupForm();
+    const failure = new Error("handler broke");
+    const onSubmit = vi.fn((): void => {
+      throw new Error("network down");
+    });
+    const onError = vi.fn((): void => {
+      throw failure;
+    });
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    bindForm(form, { onError, onSubmit });
+    submit(form);
+    await flush();
+    expect(consoleSpy).toHaveBeenCalledWith(failure);
+  });
+
+  it("stops handling submits after unbind", async () => {
+    const form = setupForm();
+    const onSubmit = vi.fn();
+    const unbind = bindForm(form, { onError: vi.fn(), onSubmit });
+    unbind();
+    submit(form);
+    await flush();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});

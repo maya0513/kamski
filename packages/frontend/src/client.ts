@@ -15,6 +15,7 @@ import { parseTrigger, triggerToString, type HydrateTrigger } from "./island.ts"
 import { deserialize } from "./serializer.ts";
 
 export * from "./api-client.ts";
+export * from "./form.ts";
 
 export interface IslandPayloadEntry {
   id: number;
