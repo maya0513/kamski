@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
 import {
+  hasHookCallbacks,
   notifyError,
   notifyRequest,
   notifyResponse,
@@ -14,6 +15,15 @@ import { renderPage } from "../src/render.ts";
 import { createRouter } from "../src/router.ts";
 import { createRuntimeHandler, type RuntimeApp, type RuntimeEntry } from "../src/runtime.ts";
 import { h } from "preact";
+
+describe("hasHookCallbacks", () => {
+  it("is false for an empty hooks object and true when any callback exists", () => {
+    expect(hasHookCallbacks({})).toBe(false);
+    expect(hasHookCallbacks({ onRequest: () => {} })).toBe(true);
+    expect(hasHookCallbacks({ onResponse: () => {} })).toBe(true);
+    expect(hasHookCallbacks({ onError: () => {} })).toBe(true);
+  });
+});
 
 describe("snapshots", () => {
   it("freezes snapshots and copies the headers", () => {

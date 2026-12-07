@@ -32,6 +32,17 @@ export interface RuntimeHooks {
   onError?(error: unknown, request: RequestSnapshot): void;
 }
 
+/**
+ * フックに実際のコールバックが1つでもあるか。空のフックオブジェクトが
+ * 渡されただけなら、スナップショット（ヘッダの複製）を作る価値がない
+ * ため、呼び出し側はこれを見て生成自体を省く。
+ */
+export function hasHookCallbacks(hooks: RuntimeHooks): boolean {
+  return (
+    hooks.onRequest !== undefined || hooks.onResponse !== undefined || hooks.onError !== undefined
+  );
+}
+
 /** 要求のスナップショットを作る（凍結済み、ヘッダは複製）。 */
 export function requestSnapshot(request: Request): RequestSnapshot {
   return Object.freeze({

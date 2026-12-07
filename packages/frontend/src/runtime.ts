@@ -22,6 +22,7 @@
 import { navigationSpread } from "./build-helpers.ts";
 import type { KamskiConfig } from "./config.ts";
 import {
+  hasHookCallbacks,
   notifyError,
   notifyRequest,
   notifyResponse,
@@ -176,7 +177,8 @@ export function createRuntimeHandler(
   };
   return async (request: Request): Promise<Response> => {
     const hooks = app.hooks ?? null,
-      snapshot = hooks === null ? null : requestSnapshot(request);
+      // コールバックのないフックではスナップショットを作らない（通知先がない）。
+      snapshot = hooks === null || !hasHookCallbacks(hooks) ? null : requestSnapshot(request);
     try {
       const url = new URL(request.url);
       let { pathname } = url;
