@@ -28,6 +28,7 @@ function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEntryModu
         : new Response("backend", { headers: { "x-seen": seen }, status: 200 });
     },
     features: { endpointCount: 0, hasLoad: false },
+    hooks: null,
     middleware: null,
     renderAll: async () => {
       await Promise.resolve();

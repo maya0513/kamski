@@ -149,6 +149,7 @@ export async function startServer(
         config,
         entry,
         hasNotfound: manifest.notfoundFile !== null,
+        hooks: entry.hooks,
         pages: createRouter(manifest.routes.map((r) => ({ pattern: r.pattern, value: r.pattern }))),
       },
       createStaticResolver(join(root, config.outDir)),

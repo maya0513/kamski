@@ -22,6 +22,7 @@ import { pathToFileURL } from "node:url";
 import { loadConfigFromFile, build as viteBuild } from "vite-plus";
 import { collectBackendInputs } from "./backend-inputs.ts";
 import { writeCloudflareOutput } from "./cloudflare-files.ts";
+import type { RuntimeHooks } from "./hooks.ts";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
 import { buildRouteManifest } from "./manifest.ts";
@@ -78,6 +79,8 @@ export interface ServerEntryModule {
   endpointList: { file: string; method: string; path: string }[];
   features: { endpointCount: number; hasLoad: boolean };
   middleware: Middleware | null;
+  /** サーバ設定ファイルが export した観測フック。無ければ null。 */
+  hooks: RuntimeHooks | null;
 }
 
 export async function loadAppConfig(root: string): Promise<KamskiConfig> {

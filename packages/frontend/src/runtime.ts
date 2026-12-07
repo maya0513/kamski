@@ -21,6 +21,13 @@
  */
 import { navigationSpread } from "./build-helpers.ts";
 import type { KamskiConfig } from "./config.ts";
+import {
+  notifyError,
+  notifyRequest,
+  notifyResponse,
+  requestSnapshot,
+  type RuntimeHooks,
+} from "./hooks.ts";
 import type { PageMeta } from "./manifest.ts";
 import type { Middleware } from "./runtime-api.ts";
 import { type RenderedPage, renderDocument } from "./render.ts";
@@ -64,6 +71,8 @@ export interface RuntimeApp {
   pages: Router<string>;
   hasNotfound: boolean;
   entry: RuntimeEntry;
+  /** 観測フック。エンドポイントが処理した要求は dispatcher 側が通知するため、ここでは扱わない。 */
+  hooks?: RuntimeHooks | null;
 }
 
 /** 静的成果物の解決はアダプタの責務。なければ null を返す。 */
@@ -145,6 +154,8 @@ export function createRuntimeHandler(
     return notFoundResponse(app);
   };
   return async (request: Request): Promise<Response> => {
+    const hooks = app.hooks ?? null,
+      snapshot = hooks === null ? null : requestSnapshot(request);
     try {
       const url = new URL(request.url);
       let { pathname } = url;
@@ -153,28 +164,40 @@ export function createRuntimeHandler(
       }
       const backendResponse = await app.entry.executeBackend(request);
       if (backendResponse !== null) {
+        // エンドポイントが処理した要求の観測は dispatcher 側の担当。
         return backendResponse;
       }
+      if (hooks !== null && snapshot !== null) {
+        notifyRequest(hooks, snapshot);
+      }
+      let response: Response | null = null;
       if (request.method === "GET" || request.method === "HEAD") {
-        const staticResponse = await resolveStatic(pathname);
-        if (staticResponse !== null) {
-          return staticResponse;
+        response = await resolveStatic(pathname);
+      }
+      if (response === null) {
+        const run = async (): Promise<Response> => {
+          const answered = await dispatch(request, pathname);
+          return answered;
+        };
+        const { middleware } = app.entry;
+        if (middleware === null) {
+          response = await run();
+        } else {
+          const answered: unknown = await middleware(request, run);
+          if (!(answered instanceof Response)) {
+            throw new TypeError("middleware must return a Response");
+          }
+          response = answered;
         }
       }
-      const run = async (): Promise<Response> => {
-        const response = await dispatch(request, pathname);
-        return response;
-      };
-      const { middleware } = app.entry;
-      if (middleware === null) {
-        return await run();
-      }
-      const response: unknown = await middleware(request, run);
-      if (!(response instanceof Response)) {
-        throw new TypeError("middleware must return a Response");
+      if (hooks !== null && snapshot !== null) {
+        notifyResponse(hooks, snapshot, response);
       }
       return response;
     } catch (error) {
+      if (hooks !== null && snapshot !== null) {
+        notifyError(hooks, snapshot, error);
+      }
       return textResponse(500, errorMessage(error));
     }
   };

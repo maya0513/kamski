@@ -4,6 +4,7 @@ export * from "./render.ts";
 export * from "./config.ts";
 export * from "./load.ts";
 export * from "./page-cache.ts";
+export * from "./hooks.ts";
 export * from "./manifest.ts";
 export * from "./slot.ts";
 export * from "./markdown.ts";

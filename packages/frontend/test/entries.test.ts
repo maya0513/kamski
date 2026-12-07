@@ -51,6 +51,31 @@ describe("serverEntrySource runtime wiring", () => {
     expect(source).toContain("...(request === undefined ? {} : { request })");
   });
 
+  it("wires the server file hooks into the entry and the dispatcher call", () => {
+    const withServer = serverEntrySource({
+      appFile: null,
+      backendBuild: "/be/build.ts",
+      backendDispatch: "/be/dispatch.ts",
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: ["health.ts"],
+      frameworkIndex: "/fw/index.ts",
+      islandFiles: [],
+      islandsAbsDir: "/app/islands",
+      layouts: [],
+      notfoundFile: null,
+      pages: [{ pattern: "/", file: "index.tsx" }],
+      root: "/app",
+      routesDir: "routes",
+      serverFile: "/app/kamski.server.ts",
+    });
+    expect(withServer).toContain(
+      'throw new Error("kamski server file hooks must be an object");',
+    );
+    expect(withServer).toContain("...(hooks === null ? {} : { hooks }),");
+    const withoutServer = entryWith([{ pattern: "/", file: "index.tsx" }]);
+    expect(withoutServer).toContain("export const hooks: RuntimeHooks | null = null;");
+  });
+
   it("wires the declared page cache into the runtime renderer", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain(
@@ -130,7 +155,7 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
     expect(source).toContain('assertNoEndpointConflicts(["/"], backendRoutes);');
     expect(source).toContain(
-      "return dispatchRequest(backendRoutes, request, { ctx: await ensureCtx() });",
+      "return dispatchRequest(backendRoutes, request, {",
     );
     expect(source).toContain('throw new Error("kamski server file must export createCtx");');
   });

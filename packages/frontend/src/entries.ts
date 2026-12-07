@@ -58,6 +58,7 @@ export function serverEntrySource(args: {
     "  type PageMeta,",
     "  type RenderedPage,",
     "  type RouteModule,",
+    "  type RuntimeHooks,",
     `} from ${JSON.stringify(args.frameworkIndex)};`,
   ];
   if (args.appFile !== null) {
@@ -140,6 +141,7 @@ export function serverEntrySource(args: {
       ? "export const middleware: Middleware | null = null;"
       : "export const middleware: Middleware | null = middlewareFn as unknown as Middleware;",
     ...ctxSource(args.serverFile !== null),
+    ...hooksSource(args.serverFile !== null),
     ...backendSource(args),
     ...pageCacheSource(),
     "export const features = {",
@@ -181,6 +183,25 @@ function ctxSource(hasServerFile: boolean): string[] {
 }
 
 /**
+ * 観測フックの用意。サーバ設定ファイルが hooks を export していれば
+ * それを使い（オブジェクトでなければ落とす）、無ければ null。
+ * dispatcher へは executeBackend 経由で渡り、ランタイムへは
+ * この export 自体が渡る。
+ */
+function hooksSource(hasServerFile: boolean): string[] {
+  if (!hasServerFile) {
+    return ["export const hooks: RuntimeHooks | null = null;"];
+  }
+  return [
+    "const hooksExport: unknown = (appServer as { hooks?: unknown }).hooks;",
+    'if (hooksExport !== undefined && (typeof hooksExport !== "object" || hooksExport === null)) {',
+    '  throw new Error("kamski server file hooks must be an object");',
+    "}",
+    "export const hooks: RuntimeHooks | null = (hooksExport ?? null) as RuntimeHooks | null;",
+  ];
+}
+
+/**
  * バックエンドの組み立て。宣言からディスパッチ表を作り（重複と
  * アクセス宣言の検査は backend 側の createRouteEntries が担う）、
  * ページとの競合をここで落とす。executeBackend は統合ハンドラから
@@ -211,7 +232,10 @@ function backendSource(args: { pages: { pattern: string }[]; endpointsFiles: str
     "    path: found.endpoint.path,",
     "  }));",
     "export async function executeBackend(request: Request): Promise<Response | null> {",
-    "  return dispatchRequest(backendRoutes, request, { ctx: await ensureCtx() });",
+    "  return dispatchRequest(backendRoutes, request, {",
+    "    ctx: await ensureCtx(),",
+    "    ...(hooks === null ? {} : { hooks }),",
+    "  });",
     "}",
   ];
 }
