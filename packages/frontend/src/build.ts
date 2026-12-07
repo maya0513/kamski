@@ -19,7 +19,6 @@ import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { loadConfigFromFile, build as viteBuild } from "vite-plus";
 import { collectBackendInputs } from "./backend-inputs.ts";
 import { writeBuildExtras, writeRenderedPages, writeServerEntry } from "./build-outputs.ts";
 import { writeCloudflareOutput } from "./cloudflare-files.ts";
@@ -27,6 +26,7 @@ import { generateImages } from "./images.ts";
 import type { DispatchHooks } from "@kamski-js/backend";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
+import { loadVite } from "./lazy-vite.ts";
 import { buildRouteManifest, type RouteManifest } from "./manifest.ts";
 import type { Middleware } from "./runtime-api.ts";
 import type { RuntimeRenderResult } from "./runtime.ts";
@@ -93,6 +93,7 @@ export async function loadAppConfig(root: string): Promise<KamskiConfig> {
   if (!existsSync(configFile)) {
     return resolveConfig();
   }
+  const { loadConfigFromFile } = await loadVite();
   const loaded = await loadConfigFromFile({ command: "build", mode: "production" }, configFile);
   // LoadConfigFromFile が null を返すのは設定ファイルを解決できない
   // 場合だけであり、存在する明示的な .ts パスでは代わりに例外を投げる
@@ -147,6 +148,7 @@ async function buildServerBundle(args: {
   outDir: string;
   root: string;
 }): Promise<void> {
+  const { build: viteBuild } = await loadVite();
   await viteBuild({
     build: { emptyOutDir: true, outDir: args.outDir, ssr: args.entry },
     configFile: false,
@@ -352,6 +354,7 @@ async function buildClientAssets(args: ClientAssetsArgs): Promise<string> {
   // Preact を共有チャンクに1つだけ置くためでもある：loader と island
   // で preact の実体が分かれると、@preact/signals のフックが描画側の
   // 状態に繋がらず、ハイドレーションが壊れる。
+  const { build: viteBuild } = await loadVite();
   const assetsDir = join(args.outDir, "assets"),
     frameworkDir = dirname(args.frameworkClient),
     clientBuild = (await viteBuild({

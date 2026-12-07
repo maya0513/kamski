@@ -3,12 +3,15 @@
  * （dev サーバ）と `start`（ランタイム）だけ。
  * 習った相手：Sol の CLI（表面全体が new/dev/build）——表面は
  * 小さく保つ。
+ *
+ * コマンドごとのモジュールは、選ばれた時点で動的に読み込む。
+ * build 系のモジュールは vite-plus（実測で約300ms の読み込み）を
+ * 引き連れており、`new` や `--help` のような軽い呼び出しにまで
+ * その費用を払わせないためである。vite-plus 自体も、バンドルが
+ * 必要になる時点まで読み込まない（lazy-vite.ts を参照）。
  */
 import { resolve } from "node:path";
-import { buildApp } from "./build.ts";
-import { startDevServer } from "./dev.ts";
 import { scaffoldProject } from "./scaffold.ts";
-import { startServer } from "./server.ts";
 
 export const USAGE = "usage: kamski <build|dev|start> [root] | kamski new <name>";
 
@@ -31,11 +34,13 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (command === "dev") {
+    const { startDevServer } = await import("./dev.ts");
     const server = await startDevServer(resolve(root ?? "."));
     console.log(`dev server: http://localhost:${server.port}/`);
     return 0;
   }
   if (command === "start") {
+    const { startServer } = await import("./server.ts");
     const server = await startServer(resolve(root ?? "."));
     console.log(`server: http://localhost:${server.port}/`);
     return 0;
@@ -44,6 +49,7 @@ export async function main(argv: string[]): Promise<number> {
     console.error(`unknown command: ${command}\n${USAGE}`);
     return 1;
   }
+  const { buildApp } = await import("./build.ts");
   const result = await buildApp(resolve(root ?? "."));
   for (const file of result.written) {
     console.log(`built ${file}`);
