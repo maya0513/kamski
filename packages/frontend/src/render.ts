@@ -49,10 +49,22 @@ export interface DocumentOptions {
   meta?: PageMeta;
 }
 
-export function renderDocument(options: DocumentOptions): string {
+export interface DocumentParts {
+  /** Doctype から <body> 開きタグまで（末尾の改行を含む）。 */
+  head: string;
+  /** </body> から文書末尾まで（先頭の改行を含む）。 */
+  tail: string;
+}
+
+/**
+ * ドキュメントを head と tail に割る。ストリーミング描画は
+ * この head を先に流し、本文チャンクの後に tail を流す。
+ * renderDocument の出力は head + bodyHtml + tail と一致する。
+ */
+export function documentParts(options: DocumentOptions): DocumentParts {
   const { page } = options,
     lang = options.lang ?? "en",
-    lines: string[] = [
+    headLines: string[] = [
       "<!doctype html>",
       `<html lang="${escapeAttr(lang)}">`,
       "<head>",
@@ -62,23 +74,28 @@ export function renderDocument(options: DocumentOptions): string {
       ...metaLines(options),
       "</head>",
       "<body>",
-      page.bodyHtml,
-    ];
+    ],
+    tailLines: string[] = [];
   if (page.islands.length > 0) {
     if (options.loaderSrc === undefined) {
       throw new Error("loaderSrc is required when the page has islands");
     }
     const payload = JSON.stringify(page.islands).replaceAll("</", String.raw`<\/`);
-    lines.push(
+    tailLines.push(
       `<script type="application/json" data-kamski-payload>${payload}</script>`,
       `<script type="module" src="${escapeAttr(options.loaderSrc)}"></script>`,
     );
   }
   if (options.navigationSrc !== undefined) {
-    lines.push(`<script type="module" src="${escapeAttr(options.navigationSrc)}"></script>`);
+    tailLines.push(`<script type="module" src="${escapeAttr(options.navigationSrc)}"></script>`);
   }
-  lines.push("</body>", "</html>", "");
-  return lines.join("\n");
+  tailLines.push("</body>", "</html>", "");
+  return { head: `${headLines.join("\n")}\n`, tail: `\n${tailLines.join("\n")}` };
+}
+
+export function renderDocument(options: DocumentOptions): string {
+  const parts = documentParts(options);
+  return parts.head + options.page.bodyHtml + parts.tail;
 }
 
 function metaLines(options: DocumentOptions): string[] {

@@ -206,6 +206,12 @@ export interface RouteModule {
   load?: LoadFunction;
   /** Load ページの明示キャッシュの宣言。prerender = false のページだけに効く。 */
   cache?: PageCacheDeclaration;
+  /**
+   * ストリーミング SSR のオプトイン。prerender = false の実行時
+   * ページでのみ意味を持ち、AsyncBoundary の解決を待たずに
+   * 外側から流す。静的ビルドでは常に解決済み HTML になる。
+   */
+  streaming?: boolean;
   prerender?: boolean;
   title?: string;
   meta?: PageMeta;

@@ -139,7 +139,12 @@ export function installClientNavigation(options?: ClientNavigationOptions): () =
   const fetchHtml =
       options?.fetchHtml ??
       (async (url: string): Promise<string> => {
-        const response = await globalThis.fetch(url);
+        // 遷移では差し替え用スクリプトを実行できないため、
+        // ストリーミングページにも完了した HTML を要求する。
+        // ヘッダ名は生成エントリ側の判定と対になっている。
+        const response = await globalThis.fetch(url, {
+          headers: { "x-kamski-navigation": "1" },
+        });
         if (!response.ok) {
           throw new Error(`navigation fetch failed: ${response.status}`);
         }

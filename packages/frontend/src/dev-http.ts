@@ -25,14 +25,8 @@ import { access, readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import type { TransformResult, ViteDevServer } from "vite-plus";
-import type { ServerEntryModule } from "./build.ts";
-import { navigationSpread } from "./build-helpers.ts";
 import type { DevContext, DevState } from "./dev.ts";
-import { renderDocument } from "./render.ts";
-
-const VITE_CLIENT_SCRIPT = '<script type="module" src="/@vite/client"></script>';
-const RELOAD_PATH = "/__kamski/reload";
-const RELOAD_SCRIPT = `<script>new EventSource("${RELOAD_PATH}").addEventListener("message", () => { location.reload(); });</script>`;
+import { RELOAD_PATH, sendNotfound, sendPage, sendRenderOutcome } from "./dev-render.ts";
 
 const MIME_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
@@ -74,79 +68,6 @@ async function serveFile(res: ServerResponse, dir: string, rel: string): Promise
   });
   res.end(body);
   return true;
-}
-
-type Rendered = Extract<Awaited<ReturnType<ServerEntryModule["renderRoute"]>>, { page: unknown }>;
-type RenderOutcome = Awaited<ReturnType<ServerEntryModule["renderRoute"]>>;
-
-function sendPage(args: {
-  res: ServerResponse;
-  status: number;
-  state: DevState;
-  rendered: Rendered;
-  loaderSrc: string;
-}): void {
-  const { res, state, rendered } = args,
-    html = renderDocument({
-      lang: state.config.lang,
-      loaderSrc: args.loaderSrc,
-      page: rendered.page,
-      title: rendered.title,
-      ...(rendered.meta === undefined ? {} : { meta: rendered.meta }),
-      ...navigationSpread({
-        islandCount: rendered.page.islands.length,
-        loaderSrc: args.loaderSrc,
-        navigation: state.config.clientNavigation === true,
-      }),
-    });
-  res.writeHead(args.status, { "content-type": "text/html; charset=utf-8" });
-  res.end(html.replace("</body>", `${VITE_CLIENT_SCRIPT}${RELOAD_SCRIPT}</body>`));
-}
-
-async function sendNotfound(
-  state: DevState,
-  res: ServerResponse,
-  loaderSrc: string,
-): Promise<void> {
-  if (!state.hasNotfound) {
-    sendText(res, 404, "not found");
-    return;
-  }
-  const rendered = await state.module.renderRoute("/404", "/404", {}, state.config);
-  if (!("page" in rendered)) {
-    sendText(res, 404, "not found");
-    return;
-  }
-  sendPage({ loaderSrc, res, state, rendered, status: 404 });
-}
-
-/**
- * 描画結果を応答に変える。応答を送ったら true、{ skipped: true }
- * （prerender = false のページ）で何も送らなければ false を返す。
- * load の redirect は Location ヘッダで返し、notFound は 404
- * ページに倒す（ランタイムと同じ規則）。
- */
-async function sendRenderOutcome(args: {
-  state: DevState;
-  res: ServerResponse;
-  loaderSrc: string;
-  outcome: RenderOutcome;
-}): Promise<boolean> {
-  const { state, res, loaderSrc, outcome } = args;
-  if ("page" in outcome) {
-    sendPage({ loaderSrc, rendered: outcome, res, state, status: 200 });
-    return true;
-  }
-  if ("redirect" in outcome) {
-    res.writeHead(outcome.redirect.status, { location: outcome.redirect.url });
-    res.end();
-    return true;
-  }
-  if ("notfound" in outcome) {
-    await sendNotfound(state, res, loaderSrc);
-    return true;
-  }
-  return false;
 }
 
 /** Node のリクエストを fetch 形に変える（server.ts の変換と同じ規則）。 */

@@ -14,6 +14,9 @@
  * - GET／HEAD では次に静的成果物（dist）を探し、あれば再描画しない。
  * - ランタイムが描くのは prerender = false のページだけであり、
  *   リクエストごとに load → 描画を行う。
+ * - streaming = true のページは境界の解決を待たずに流し始める
+ *   （ページキャッシュは通らない。CSR ナビゲーションの要求には
+ *   生成エントリが解決済み HTML を返す）。
  * - _middleware（ルートのみ）は動的なページ処理にだけ適用される。
  *   静的成果物は middleware を通らない。
  * リクエストをまたぐ状態はモジュールスコープに持たない（isolate が
@@ -31,7 +34,13 @@ import {
 } from "./hooks.ts";
 import type { PageMeta } from "./manifest.ts";
 import type { Middleware } from "./runtime-api.ts";
-import { type RenderedPage, renderDocument } from "./render.ts";
+import {
+  type DocumentOptions,
+  type RenderedPage,
+  documentParts,
+  renderDocument,
+} from "./render.ts";
+import type { IslandInstance } from "./island.ts";
 import type { Router } from "./router.ts";
 
 export interface RuntimeRendered {
@@ -40,9 +49,20 @@ export interface RuntimeRendered {
   page: RenderedPage;
 }
 
+/**
+ * ストリーミング描画の結果。本文はチャンクの非同期列であり、
+ * 列の完了時の戻り値がページ全体の island 一覧になる。
+ */
+export interface RuntimeStreamResult {
+  title: string;
+  meta: PageMeta | undefined;
+  body: AsyncGenerator<string, IslandInstance[], undefined>;
+}
+
 /** 生成エントリの描画関数の戻り値。load の結果値（redirect / notFound）を含む。 */
 export type RuntimeRenderResult =
   | RuntimeRendered
+  | { stream: RuntimeStreamResult }
   | { skipped: true }
   | { redirect: { url: string; status: number } }
   | { notfound: true };
@@ -129,6 +149,81 @@ function redirectResponse(result: { url: string; status: number }): Response {
   });
 }
 
+/**
+ * ストリーミング応答。最初のチャンクを引いてから Response を作る
+ * ため、境界の外の即時失敗は通常の 500 に倒れる（SSE と同じ規則）。
+ * ドキュメントの tail（island ペイロードと loader）は、island の
+ * 全体が確定する最後に流す。
+ */
+async function streamDocumentResponse(
+  app: RuntimeApp,
+  result: RuntimeStreamResult,
+): Promise<Response> {
+  const { body } = result,
+    first = await body.next();
+  const encoder = new TextEncoder(),
+    documentOptions = (islands: IslandInstance[]): DocumentOptions => ({
+      lang: app.config.lang,
+      loaderSrc: "/assets/client.js",
+      page: { bodyHtml: "", islands },
+      title: result.title,
+      ...(result.meta === undefined ? {} : { meta: result.meta }),
+      // CSR ナビゲーションが有効で island のないページには、横取り
+      // 専用のスクリプトタグが要る（documentResponse と同じ規則）。
+      ...navigationSpread({
+        islandCount: islands.length,
+        loaderSrc: "/assets/client.js",
+        navigation: app.config.clientNavigation === true,
+      }),
+    }),
+    { head } = documentParts(documentOptions([]));
+  let headSent = false,
+    firstPending: string | null = null,
+    finished = false,
+    finalIslands: IslandInstance[] = [];
+  if (first.done === true) {
+    finished = true;
+    finalIslands = first.value;
+  } else {
+    firstPending = first.value;
+  }
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller): Promise<void> {
+      if (!headSent) {
+        headSent = true;
+        controller.enqueue(encoder.encode(head));
+        return;
+      }
+      if (firstPending !== null) {
+        const chunk = firstPending;
+        firstPending = null;
+        controller.enqueue(encoder.encode(chunk));
+        return;
+      }
+      if (finished) {
+        controller.close();
+        return;
+      }
+      const next = await body.next();
+      if (next.done === true) {
+        finished = true;
+        finalIslands = next.value;
+        const { tail } = documentParts(documentOptions(finalIslands));
+        controller.enqueue(encoder.encode(tail));
+        return;
+      }
+      controller.enqueue(encoder.encode(next.value));
+    },
+    async cancel(): Promise<void> {
+      await body.return([]);
+    },
+  });
+  return new Response(stream, {
+    headers: { "content-type": "text/html; charset=utf-8" },
+    status: 200,
+  });
+}
+
 async function notFoundResponse(app: RuntimeApp): Promise<Response> {
   if (!app.hasNotfound) {
     return textResponse(404, "not found");
@@ -173,6 +268,9 @@ export function createRuntimeHandler(
         request,
         app.config,
       );
+      if ("stream" in rendered) {
+        return streamDocumentResponse(app, rendered.stream);
+      }
       if ("page" in rendered) {
         return documentResponse(app, 200, rendered);
       }

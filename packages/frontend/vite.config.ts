@@ -209,7 +209,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/entries.ts"],
+        files: ["src/entries.ts", "src/entry-types.ts"],
         rules: {
           // 生成されるエントリのソースには ${...} のリテラルコードが含まれる。
           "no-template-curly-in-string": "off",
