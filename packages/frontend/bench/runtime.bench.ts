@@ -74,6 +74,7 @@ const entry: RuntimeEntry = {
 const app: RuntimeApp = {
   config: DEFAULT_CONFIG,
   entry,
+  hasError: false,
   hasNotfound: false,
   pages: createRouter([
     { pattern: "/live", value: "/live" },

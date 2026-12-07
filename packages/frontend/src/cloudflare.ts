@@ -39,6 +39,7 @@ export interface WorkerApp {
   config: KamskiConfig;
   pages: string[];
   hasNotfound: boolean;
+  hasError: boolean;
   entry: RuntimeEntry;
 }
 
@@ -69,6 +70,7 @@ export function createWorker(app: WorkerApp): Worker {
   const runtimeApp: RuntimeApp = {
     config: app.config,
     entry: app.entry,
+    hasError: app.hasError,
     hasNotfound: app.hasNotfound,
     pages: createRouter(app.pages.map((pattern) => ({ pattern, value: pattern }))),
   };

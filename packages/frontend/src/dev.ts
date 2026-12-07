@@ -57,6 +57,7 @@ export interface DevState {
   module: ServerEntryModule;
   pages: Router<string>;
   hasNotfound: boolean;
+  hasError: boolean;
 }
 
 export interface DevContext {
@@ -120,6 +121,7 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
         backendIndex: backendInputs.backend?.index ?? null,
         endpointsAbsDir: backendInputs.endpointsAbsDir,
         endpointsFiles: backendInputs.endpointsFiles,
+        errorFile: manifest.errorFile,
         frameworkIndex: framework.index,
         islandFiles,
         islandsAbsDir: islandsAbs,
@@ -211,6 +213,7 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     });
     const state: DevState = {
       config,
+      hasError: manifest.errorFile !== null,
       hasNotfound: manifest.notfoundFile !== null,
       module: mod,
       pages: createRouter(manifest.routes.map((r) => ({ pattern: r.pattern, value: r.pattern }))),

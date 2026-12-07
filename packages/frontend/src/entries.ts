@@ -12,6 +12,8 @@ export function serverEntrySource(args: {
   routesDir: string;
   appFile: string | null;
   notfoundFile: string | null;
+  /** _500 ページのファイル。無ければ null。 */
+  errorFile: string | null;
   pages: { pattern: string; file: string; markdown?: boolean }[];
   layouts: { pattern: string; file: string }[];
   islandFiles: string[];
@@ -87,6 +89,9 @@ export function serverEntrySource(args: {
   );
   if (args.notfoundFile !== null) {
     modules.push({ key: "/404", file: args.notfoundFile });
+  }
+  if (args.errorFile !== null) {
+    modules.push({ key: "/500", file: args.errorFile });
   }
   for (const [i, mod] of modules.entries()) {
     if (mod.markdown === true) {

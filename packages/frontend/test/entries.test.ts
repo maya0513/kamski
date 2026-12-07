@@ -10,6 +10,7 @@ function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[
     backendIndex: null,
     endpointsAbsDir: "/app/endpoints",
     endpointsFiles: [],
+    errorFile: null,
     frameworkIndex: "/fw/index.ts",
     islandFiles: [],
     islandsAbsDir: "/app/islands",
@@ -61,6 +62,7 @@ describe("serverEntrySource runtime wiring", () => {
       backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
       endpointsFiles: ["health.ts"],
+      errorFile: null,
       frameworkIndex: "/fw/index.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",
@@ -72,9 +74,7 @@ describe("serverEntrySource runtime wiring", () => {
       routesDir: "routes",
       serverFile: "/app/kamski.server.ts",
     });
-    expect(withServer).toContain(
-      'throw new Error("kamski server file hooks must be an object");',
-    );
+    expect(withServer).toContain('throw new Error("kamski server file hooks must be an object");');
     expect(withServer).toContain("...(hooks === null ? {} : { hooks }),");
     const withoutServer = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(withoutServer).toContain("export const hooks: RuntimeHooks | null = null;");
@@ -88,6 +88,7 @@ describe("serverEntrySource runtime wiring", () => {
       backendIndex: "/be/index.ts",
       endpointsAbsDir: "/app/endpoints",
       endpointsFiles: ["health.ts"],
+      errorFile: null,
       frameworkIndex: "/fw/index.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",
@@ -115,6 +116,7 @@ describe("serverEntrySource runtime wiring", () => {
         backendIndex: null,
         endpointsAbsDir: "/app/endpoints",
         endpointsFiles: ["health.ts"],
+        errorFile: null,
         frameworkIndex: "/fw/index.ts",
         islandFiles: [],
         islandsAbsDir: "/app/islands",
@@ -127,6 +129,30 @@ describe("serverEntrySource runtime wiring", () => {
         serverFile: null,
       }),
     ).toThrow("backend index module is required when openapi is enabled with endpoints");
+  });
+
+  it("registers the _500 page as the /500 module when an error file exists", () => {
+    const source = serverEntrySource({
+      appFile: null,
+      backendBuild: null,
+      backendDispatch: null,
+      backendIndex: null,
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: [],
+      errorFile: "_500.tsx",
+      frameworkIndex: "/fw/index.ts",
+      islandFiles: [],
+      islandsAbsDir: "/app/islands",
+      layouts: [],
+      notfoundFile: null,
+      openapi: null,
+      pages: [{ pattern: "/", file: "index.tsx" }],
+      root: "/app",
+      routesDir: "routes",
+      serverFile: null,
+    });
+    expect(source).toContain('"/500": mod1 as unknown as RouteModule,');
+    expect(source).toContain('import * as mod1 from "/app/routes/_500.tsx";');
   });
 
   it("wires the declared page cache into the runtime renderer", () => {
@@ -149,6 +175,7 @@ describe("serverEntrySource runtime wiring", () => {
       backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
       endpointsFiles: [],
+      errorFile: null,
       frameworkIndex: "/fw/index.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",
@@ -192,6 +219,7 @@ describe("serverEntrySource backend wiring", () => {
       backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
       endpointsFiles: ["health.ts", "users.ts"],
+      errorFile: null,
       frameworkIndex: "/fw/index.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",
@@ -211,9 +239,7 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
     expect(source).toContain('assertNoEndpointConflicts(["/"], backendRoutes);');
-    expect(source).toContain(
-      "return dispatchRequest(backendRoutes, request, {",
-    );
+    expect(source).toContain("return dispatchRequest(backendRoutes, request, {");
     expect(source).toContain('throw new Error("kamski server file must export createCtx");');
   });
 
@@ -226,6 +252,7 @@ describe("serverEntrySource backend wiring", () => {
         backendIndex: null,
         endpointsAbsDir: "/app/endpoints",
         endpointsFiles: ["health.ts"],
+        errorFile: null,
         frameworkIndex: "/fw/index.ts",
         islandFiles: [],
         islandsAbsDir: "/app/islands",

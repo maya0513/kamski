@@ -47,11 +47,16 @@ function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEntryModu
   };
 }
 
-async function startFakeServer(module: ServerEntryModule, hasNotfound = false): Promise<Server> {
+async function startFakeServer(
+  module: ServerEntryModule,
+  hasNotfound = false,
+  hasError = false,
+): Promise<Server> {
   const root = await mkdtemp(join(tmpdir(), "kamski-dev-http-"));
   const config = resolveConfig({});
   const state: DevState = {
     config,
+    hasError,
     hasNotfound,
     module,
     pages: createRouter([{ pattern: "/live", value: "/live" }]),
@@ -130,6 +135,142 @@ describe("createRequestHandler with a fake entry module", () => {
     );
     expect(raw).toContain("200");
     expect(raw).toContain("x-seen: a=1, b=2");
+  });
+});
+
+describe("createRequestHandler error page", () => {
+  it("renders the _500 page when rendering throws and the app has one", async () => {
+    const module = fakeModule({
+      renderRoute: async (pattern) => {
+        await Promise.resolve();
+        return pattern === "/500"
+          ? {
+              meta: undefined,
+              page: renderPage(h("main", null, "dev-error-body")),
+              title: "err",
+            }
+          : { skipped: true };
+      },
+      renderRuntimeRoute: async () => {
+        await Promise.resolve();
+        throw new Error("dev render boom");
+      },
+    });
+    const server = await startFakeServer(module, false, true);
+    try {
+      const res = await fetch(`http://127.0.0.1:${portOf(server)}/live`);
+      expect(res.status).toBe(500);
+      expect(await res.text()).toContain("dev-error-body");
+    } finally {
+      await new Promise<void>((resolvePromise) => {
+        server.close(() => {
+          resolvePromise();
+        });
+      });
+    }
+  });
+
+  it("answers a text 500 when the _500 route skips rendering", async () => {
+    const module = fakeModule({
+      renderRuntimeRoute: async () => {
+        await Promise.resolve();
+        throw new Error("dev render boom");
+      },
+    });
+    const server = await startFakeServer(module, false, true);
+    try {
+      const res = await fetch(`http://127.0.0.1:${portOf(server)}/live`);
+      expect(res.status).toBe(500);
+      expect(await res.text()).toBe("dev render boom");
+    } finally {
+      await new Promise<void>((resolvePromise) => {
+        server.close(() => {
+          resolvePromise();
+        });
+      });
+    }
+  });
+
+  it("answers a text 500 when the _500 page itself throws", async () => {
+    const module = fakeModule({
+      renderRoute: async (pattern) => {
+        await Promise.resolve();
+        if (pattern === "/500") {
+          throw new Error("error page boom");
+        }
+        return { skipped: true };
+      },
+      renderRuntimeRoute: async () => {
+        await Promise.resolve();
+        throw new Error("dev render boom");
+      },
+    });
+    const server = await startFakeServer(module, false, true);
+    try {
+      const res = await fetch(`http://127.0.0.1:${portOf(server)}/live`);
+      expect(res.status).toBe(500);
+      expect(await res.text()).toBe("dev render boom");
+    } finally {
+      await new Promise<void>((resolvePromise) => {
+        server.close(() => {
+          resolvePromise();
+        });
+      });
+    }
+  });
+
+  it("answers a text 500 when rendering throws and the app has no _500 page", async () => {
+    const module = fakeModule({
+      renderRuntimeRoute: async () => {
+        await Promise.resolve();
+        throw new Error("dev render boom");
+      },
+    });
+    const server = await startFakeServer(module);
+    try {
+      const res = await fetch(`http://127.0.0.1:${portOf(server)}/live`);
+      expect(res.status).toBe(500);
+      expect(await res.text()).toBe("dev render boom");
+    } finally {
+      await new Promise<void>((resolvePromise) => {
+        server.close(() => {
+          resolvePromise();
+        });
+      });
+    }
+  });
+});
+
+describe("createRequestHandler without a built state", () => {
+  it("answers a text 500 when handling fails before any build state exists", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-dev-http-"));
+    const config = resolveConfig({});
+    const ctx: DevContext = {
+      assetsDir: join(root, "assets"),
+      bundleFile: join(root, "bundle.js"),
+      clients: new Set(),
+      config,
+      root,
+      stamp: 0,
+      status: { error: "build failed" },
+      vite: null,
+      workDir: join(root, ".kamski"),
+    };
+    const server = createServer(createRequestHandler(ctx));
+    await new Promise<void>((resolvePromise) => {
+      server.listen(0, "127.0.0.1", resolvePromise);
+    });
+    try {
+      const res = await fetch(`http://127.0.0.1:${portOf(server)}/@vite/client`);
+      expect(res.status).toBe(500);
+      expect(await res.text()).toContain("Cannot read properties of null");
+    } finally {
+      await new Promise<void>((resolvePromise) => {
+        server.close(() => {
+          resolvePromise();
+        });
+      });
+    }
   });
 });
 

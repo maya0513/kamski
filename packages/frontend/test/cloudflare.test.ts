@@ -80,6 +80,7 @@ function fakeWorker(entry: RuntimeEntry, hasNotfound = true): Worker {
   return createWorker({
     config,
     entry,
+    hasError: false,
     hasNotfound,
     pages: ["/live", "/static"],
   });
@@ -99,6 +100,7 @@ describe("workerEntrySource and wranglerConfigSource", () => {
         title: "t",
       },
       frameworkCloudflare: "/fw/cloudflare.ts",
+      hasError: true,
       hasNotfound: true,
       pages: ["/", "/live"],
     });
@@ -110,6 +112,7 @@ describe("workerEntrySource and wranglerConfigSource", () => {
         "export default createWorker({",
         '  config: {"endpointsDir":"endpoints","islandsDir":"islands","lang":"en","outDir":"dist","publicDir":"public","routesDir":"routes","serverFile":"kamski.server.ts","title":"t"},',
         "  entry,",
+        "  hasError: true,",
         "  hasNotfound: true,",
         '  pages: ["/","/live"],',
         "});",
@@ -300,6 +303,7 @@ describe("adapter parity (Node vs Cloudflare, same fixture app)", () => {
     worker = createWorker({
       config: appConfig,
       entry,
+      hasError: manifest.errorFile !== null,
       hasNotfound: manifest.notfoundFile !== null,
       pages: manifest.routes.map((r) => r.pattern),
     });

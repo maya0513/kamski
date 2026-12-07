@@ -23,6 +23,7 @@ describe("writeCloudflareOutput", () => {
     const workDir = join(base, "deep", ".kamski");
     await writeCloudflareOutput({
       config,
+      hasError: false,
       hasNotfound: false,
       pages: ["/"],
       root: "/x/My App",
@@ -43,6 +44,7 @@ describe("writeCloudflareOutput", () => {
     await expect(
       writeCloudflareOutput({
         config,
+        hasError: false,
         hasNotfound: false,
         pages: [],
         root: "/x/app",
@@ -58,6 +60,7 @@ describe("writeCloudflareOutput", () => {
     await expect(
       writeCloudflareOutput({
         config,
+        hasError: false,
         hasNotfound: false,
         pages: [],
         root: "/x/app",

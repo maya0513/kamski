@@ -22,6 +22,9 @@ describe("classifyRouteFile", () => {
     expect(classifyRouteFile("blog/api/x.ts").kind).toBe("page");
     expect(classifyRouteFile("apiary.ts").kind).toBe("page");
   });
+  it("classifies the _500 page", () => {
+    expect(classifyRouteFile("_500.tsx")).toEqual({ kind: "error", pattern: "" });
+  });
   it("classifies the _404 page", () => {
     expect(classifyRouteFile("_404.tsx")).toEqual({ kind: "notfound", pattern: "" });
   });
@@ -88,6 +91,11 @@ describe("buildRouteManifest", () => {
       "move API routes to the endpoints directory",
     );
   });
+  it("records the _500 file and rejects duplicates", () => {
+    expect(buildRouteManifest(["_500.tsx", "index.tsx"]).errorFile).toBe("_500.tsx");
+    expect(buildRouteManifest(["index.tsx"]).errorFile).toBeNull();
+    expect(() => buildRouteManifest(["_500.tsx", "_500.ts"])).toThrow("multiple _500 files");
+  });
   it("records the _404 file and rejects duplicates", () => {
     expect(buildRouteManifest(["_404.tsx", "index.tsx"]).notfoundFile).toBe("_404.tsx");
     expect(buildRouteManifest(["index.tsx"]).notfoundFile).toBeNull();
@@ -101,6 +109,7 @@ describe("buildRouteManifest", () => {
   it("handles an empty file list", () => {
     expect(buildRouteManifest([])).toEqual({
       appFile: null,
+      errorFile: null,
       layouts: [],
       middlewareFiles: [],
       notfoundFile: null,

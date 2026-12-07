@@ -70,6 +70,8 @@ export interface RuntimeApp {
   config: KamskiConfig;
   pages: Router<string>;
   hasNotfound: boolean;
+  /** _500 ページがあるか。例外時にカスタム 500 を描くために使う。 */
+  hasError: boolean;
   entry: RuntimeEntry;
   /** 観測フック。エンドポイントが処理した要求は dispatcher 側が通知するため、ここでは扱わない。 */
   hooks?: RuntimeHooks | null;
@@ -127,6 +129,25 @@ async function notFoundResponse(app: RuntimeApp): Promise<Response> {
     return textResponse(404, "not found");
   }
   return documentResponse(app, 404, rendered);
+}
+
+/**
+ * 例外時の応答。_500 ページがあればそれを描き、無ければ（あるいは
+ * _500 自体の描画が失敗したら）テキストの 500 に倒す。二重の失敗で
+ * 例外を外へ漏らさないための受け皿である。
+ */
+async function errorResponse(app: RuntimeApp, error: unknown): Promise<Response> {
+  if (app.hasError) {
+    try {
+      const rendered = await app.entry.renderRoute("/500", "/500", {}, app.config);
+      if ("page" in rendered) {
+        return documentResponse(app, 500, rendered);
+      }
+    } catch {
+      // _500 の描画失敗はテキスト応答に倒す。
+    }
+  }
+  return textResponse(500, errorMessage(error));
 }
 
 export function createRuntimeHandler(
@@ -198,7 +219,7 @@ export function createRuntimeHandler(
       if (hooks !== null && snapshot !== null) {
         notifyError(hooks, snapshot, error);
       }
-      return textResponse(500, errorMessage(error));
+      return errorResponse(app, error);
     }
   };
 }

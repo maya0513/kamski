@@ -35,6 +35,7 @@ export async function writeCloudflareOrNote(args: {
   config: KamskiConfig;
   pages: string[];
   hasNotfound: boolean;
+  hasError: boolean;
   notes: string[];
 }): Promise<void> {
   if (args.features.endpointCount > 0 || args.features.hasLoad) {
@@ -52,6 +53,7 @@ export async function writeCloudflareOutput(args: {
   config: KamskiConfig;
   pages: string[];
   hasNotfound: boolean;
+  hasError: boolean;
 }): Promise<void> {
   const dir = join(args.workDir, "cloudflare");
   await mkdir(dir, { recursive: true });
@@ -60,6 +62,7 @@ export async function writeCloudflareOutput(args: {
     workerEntrySource({
       config: args.config,
       frameworkCloudflare: frameworkCloudflarePath(),
+      hasError: args.hasError,
       hasNotfound: args.hasNotfound,
       pages: args.pages,
     }),

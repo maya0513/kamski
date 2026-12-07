@@ -355,13 +355,31 @@ async function handleRequest(
   await sendNotfound(state, res, loaderSrc);
 }
 
+async function sendError(ctx: DevContext, res: ServerResponse, error: unknown): Promise<void> {
+  // _500 ページがあればそれを描き、無ければ（あるいは描画自体が
+  // 失敗したら）テキストの 500 に倒す（ランタイムと同じ規則）。
+  const state = "state" in ctx.status ? ctx.status.state : null;
+  if (state?.hasError === true) {
+    try {
+      const rendered = await state.module.renderRoute("/500", "/500", {}, state.config);
+      if ("page" in rendered) {
+        sendPage({ loaderSrc: "/assets/client.js", res, state, rendered, status: 500 });
+        return;
+      }
+    } catch {
+      // _500 の描画失敗はテキスト応答に倒す。
+    }
+  }
+  sendText(res, 500, error instanceof Error ? error.message : String(error));
+}
+
 export function createRequestHandler(ctx: DevContext) {
   // リクエスト処理のエラーはここで一括して 500 にする。
   return (req: IncomingMessage, res: ServerResponse): void => {
-    handleRequest(ctx, req, res).catch((error: unknown) => {
+    handleRequest(ctx, req, res).catch(async (error: unknown) => {
       // 応答ヘッダ送信後の処理はメモリ上のデータだけで同期的に throw しないため、
       // ここに来る時点でヘッダは常に未送信である。
-      sendText(res, 500, error instanceof Error ? error.message : String(error));
+      await sendError(ctx, res, error);
     });
   };
 }

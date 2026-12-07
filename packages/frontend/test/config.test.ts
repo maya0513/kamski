@@ -43,9 +43,9 @@ describe("resolveConfig", () => {
     expect(() => resolveConfig({ openapi: { file: "", title: "API", version: "1" } })).toThrow(
       "openapi.file must be a relative path",
     );
-    expect(() => resolveConfig({ openapi: { file: "/abs.json", title: "API", version: "1" } })).toThrow(
-      "openapi.file must be a relative path",
-    );
+    expect(() =>
+      resolveConfig({ openapi: { file: "/abs.json", title: "API", version: "1" } }),
+    ).toThrow("openapi.file must be a relative path");
   });
   it("rejects empty directory settings", () => {
     expect(() => resolveConfig({ routesDir: "" })).toThrow("must not be empty");

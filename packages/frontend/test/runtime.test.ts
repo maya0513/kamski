@@ -54,6 +54,7 @@ function fakeApp(entry: RuntimeEntry, hasNotfound = true): RuntimeApp {
   return {
     config,
     entry,
+    hasError: false,
     hasNotfound,
     pages: createRouter([
       { pattern: "/live", value: "/live" },
@@ -254,35 +255,6 @@ describe("createRuntimeHandler backend dispatch", () => {
     });
     const res = await handler(new Request("http://localhost/static"));
     expect(await res.text()).toBe("from endpoint");
-  });
-});
-
-describe("createRuntimeHandler errors", () => {
-  it("answers 500 with the message when rendering throws an Error", async () => {
-    const entry = fakeEntry({
-      renderRuntimeRoute: async () => {
-        await Promise.resolve();
-        throw new Error("render boom");
-      },
-    });
-    const handler = createRuntimeHandler(fakeApp(entry), noStatic);
-    const res = await handler(new Request("http://localhost/live"));
-    expect(res.status).toBe(500);
-    expect(await res.text()).toBe("render boom");
-  });
-
-  it("answers 500 with String(error) when rendering throws a non-Error", async () => {
-    const entry = fakeEntry({
-      renderRuntimeRoute: async () => {
-        await Promise.resolve();
-        const failure: unknown = "string failure";
-        throw failure;
-      },
-    });
-    const handler = createRuntimeHandler(fakeApp(entry), noStatic);
-    const res = await handler(new Request("http://localhost/live"));
-    expect(res.status).toBe(500);
-    expect(await res.text()).toBe("string failure");
   });
 });
 

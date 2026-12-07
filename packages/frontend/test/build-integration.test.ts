@@ -123,6 +123,19 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
   }, 60_000);
 });
 
+describe("buildApp error pages", () => {
+  it("writes the custom _404 and _500 pages as 404.html and 500.html", async () => {
+    const app = await copyFixture(join(here, "fixtures", "mini-error"));
+    const result = await buildApp(app);
+    expect(result.written).toContain("dist/404.html");
+    expect(result.written).toContain("dist/500.html");
+    const errorPage = await readFile(join(app, "dist", "500.html"), "utf8");
+    expect(errorPage).toContain("mini-error custom 500");
+    const notfoundPage = await readFile(join(app, "dist", "404.html"), "utf8");
+    expect(notfoundPage).toContain("mini-error custom 404");
+  }, 60_000);
+});
+
 describe("buildApp openapi output", () => {
   it("writes dist/openapi.json generated from the declarations when enabled", async () => {
     const app = await copyFixture(join(here, "fixtures", "mini-openapi"));

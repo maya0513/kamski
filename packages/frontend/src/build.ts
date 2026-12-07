@@ -159,6 +159,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       islandFiles,
       islandsAbsDir: islandsAbs,
       layouts: manifest.layouts,
+      errorFile: manifest.errorFile,
       middlewareFile: manifest.middlewareFiles.find((file) => !file.includes("/")) ?? null,
       notfoundFile: manifest.notfoundFile,
       openapi: openapiArg(config),
@@ -243,6 +244,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   await writeCloudflareOrNote({
     config,
     features: serverModule.features,
+    hasError: manifest.errorFile !== null,
     hasNotfound: manifest.notfoundFile !== null,
     notes,
     pages: pages.map((page) => page.pattern),
@@ -269,6 +271,9 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
 function outputPathFor(outDir: string, path: string): string {
   if (path === "/404") {
     return join(outDir, "404.html");
+  }
+  if (path === "/500") {
+    return join(outDir, "500.html");
   }
   if (path === "/") {
     return join(outDir, "index.html");

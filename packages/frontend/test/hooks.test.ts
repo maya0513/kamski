@@ -63,9 +63,7 @@ function fakeEntry(overrides: Partial<RuntimeEntry> = {}): RuntimeEntry {
     executeBackend: async (request) => {
       await Promise.resolve();
       const { pathname } = new URL(request.url);
-      return pathname === "/api/echo"
-        ? new Response("posted", { status: 201 })
-        : null;
+      return pathname === "/api/echo" ? new Response("posted", { status: 201 }) : null;
     },
     middleware: null,
     renderRoute: async () => {
@@ -87,6 +85,7 @@ function fakeApp(entry: RuntimeEntry, hooks: RuntimeHooks | null): RuntimeApp {
   return {
     config,
     entry,
+    hasError: false,
     hasNotfound: false,
     hooks,
     pages: createRouter([

@@ -148,6 +148,7 @@ export async function startServer(
       {
         config,
         entry,
+        hasError: manifest.errorFile !== null,
         hasNotfound: manifest.notfoundFile !== null,
         hooks: entry.hooks,
         pages: createRouter(manifest.routes.map((r) => ({ pattern: r.pattern, value: r.pattern }))),

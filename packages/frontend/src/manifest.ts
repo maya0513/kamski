@@ -18,6 +18,7 @@ export type RouteFileKind =
   | "app"
   | "middleware"
   | "notfound"
+  | "error"
   | "ignored";
 
 export interface ClassifiedRouteFile {
@@ -50,6 +51,9 @@ export function classifyRouteFile(relPath: string): ClassifiedRouteFile {
   }
   if (base.startsWith("_404.")) {
     return { kind: "notfound", pattern: "" };
+  }
+  if (base.startsWith("_500.")) {
+    return { kind: "error", pattern: "" };
   }
   const pattern = patternFor(normalized, false),
     kind: RouteFileKind = normalized.startsWith("api/") ? "api" : "page";
@@ -87,6 +91,8 @@ export interface RouteManifest {
   layouts: { pattern: string; file: string }[];
   appFile: string | null;
   notfoundFile: string | null;
+  /** _500 ページ（例外時のカスタム 500）。無ければ null。 */
+  errorFile: string | null;
   middlewareFiles: string[];
 }
 
@@ -96,6 +102,7 @@ export function buildRouteManifest(files: string[]): RouteManifest {
     middlewareFiles: string[] = [];
   let appFile: string | null = null;
   let notfoundFile: string | null = null;
+  let errorFile: string | null = null;
   const seenPatterns = new Map<string, string>();
   for (const file of files) {
     const classified = classifyRouteFile(file);
@@ -132,6 +139,11 @@ export function buildRouteManifest(files: string[]): RouteManifest {
         throw new Error(`multiple _404 files: ${notfoundFile} and ${file}`);
       }
       notfoundFile = file;
+    } else if (classified.kind === "error") {
+      if (errorFile !== null) {
+        throw new Error(`multiple _500 files: ${errorFile} and ${file}`);
+      }
+      errorFile = file;
     }
   }
   const sortedRoutes = routes.toSorted((a, b) => comparePatterns(a.pattern, b.pattern));
@@ -141,6 +153,7 @@ export function buildRouteManifest(files: string[]): RouteManifest {
     routes: sortedRoutes,
     layouts: sortedLayouts,
     appFile,
+    errorFile,
     notfoundFile,
     middlewareFiles: sortedMiddleware,
   };
