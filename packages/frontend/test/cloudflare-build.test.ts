@@ -6,7 +6,7 @@ import { writeCloudflareOutput } from "../src/server/cloudflare-files.ts";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
 
 const here = import.meta.dirname;
-const miniV05 = join(here, "fixtures", "mini-v05");
+const miniStatic = join(here, "fixtures", "mini-static");
 const miniCf = join(here, "fixtures", "mini-cf");
 const config: KamskiConfig = resolveConfig({ title: "cf test" });
 
@@ -96,7 +96,7 @@ describe("buildApp cloudflare generation", () => {
   }, 60_000);
 
   it("generates worker output for an app that uses load", async () => {
-    const app = await copyFixture(miniV05);
+    const app = await copyFixture(miniStatic);
     const result = await buildApp(app);
     expect(result.notes).not.toContain(
       "cloudflare output was skipped: apps using endpoints or load are not supported on Cloudflare Workers yet (Node only)",

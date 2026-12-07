@@ -29,7 +29,7 @@ const mini = join(here, "fixtures", "mini"),
   miniAliasMy = join(here, "fixtures", "mini-alias-my");
 const miniApi = join(here, "fixtures", "mini-api");
 const miniLayouts = join(here, "fixtures", "mini-layouts");
-const miniV03 = join(here, "fixtures", "mini-v03");
+const miniNested = join(here, "fixtures", "mini-nested");
 
 describe("entry sources", () => {
   it("generates a server entry with an app shell", () => {
@@ -211,7 +211,7 @@ describe("generated entries", () => {
       checkFixture(mini),
       checkFixture(miniPlain),
       checkFixture(miniLayouts),
-      checkFixture(miniV03),
+      checkFixture(miniNested),
     ]);
     expect(results).toEqual(["", "", "", ""]);
   }, 120_000);
@@ -358,14 +358,14 @@ describe("buildApp layouts", () => {
 
 describe("buildApp v0.3 fixture", () => {
   it("emits meta tags and island children, and builds both islands", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     const result = await buildApp(app);
     expect(result.written).toContain(join("dist", "assets", "islands", "Frame.js"));
     expect(result.written).toContain(join("dist", "assets", "islands", "Inner.js"));
     expect(result.skipped).toEqual(["/live"]);
     const home = await readFile(join(app, "dist", "index.html"), "utf8");
-    expect(home).toContain('<meta property="og:title" content="mini-v03">');
-    expect(home).toContain('<meta name="description" content="v03 home">');
+    expect(home).toContain('<meta property="og:title" content="mini-nested">');
+    expect(home).toContain('<meta name="description" content="nested home">');
     expect(home).toContain('<meta property="og:image" content="/og.png">');
     expect(home).toContain("<kamski-children><p>static child</p>");
     expect(home).toContain('data-kamski-island="Inner"');
@@ -376,7 +376,7 @@ describe("buildApp v0.3 fixture", () => {
   }, 60_000);
 
   it("runs load with the given params in renderRoute and reports notFound for unknown slugs", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     await buildApp(app);
     const bundle = join(app, ".kamski", "server", "entry-server.js");
     const mod = (await import(bundle)) as ServerEntryModule;

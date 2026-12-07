@@ -15,7 +15,7 @@ import type { Middleware } from "../src/routing/middleware.ts";
 import { startServer, type RuntimeServer } from "../src/server/server.ts";
 
 const here = import.meta.dirname;
-const miniV05 = join(here, "fixtures", "mini-v05");
+const miniStatic = join(here, "fixtures", "mini-static");
 const config: KamskiConfig = resolveConfig({ title: "cf test" });
 
 async function copyFixture(src: string): Promise<string> {
@@ -295,7 +295,7 @@ describe("adapter parity (Node vs Cloudflare, same fixture app)", () => {
   let workerEnv: { ASSETS: WorkerAssets };
   let base = "";
   beforeAll(async () => {
-    const app = await copyFixture(miniV05);
+    const app = await copyFixture(miniStatic);
     await buildApp(app);
     server = await startServer(app, { port: 0 });
     base = `http://127.0.0.1:${server.port}`;

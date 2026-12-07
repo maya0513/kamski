@@ -1,3 +1,3 @@
 import { defineConfig } from "../../../src/config.ts";
 
-export default defineConfig({ title: "mini-v05" });
+export default defineConfig({ title: "mini-static" });

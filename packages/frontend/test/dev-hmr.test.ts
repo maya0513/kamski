@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
 
 const here = import.meta.dirname;
-const miniV03 = join(here, "fixtures", "mini-v03");
+const miniNested = join(here, "fixtures", "mini-nested");
 
 async function copyFixture(src: string): Promise<string> {
   const dir = await mkdtemp(join(here, ".tmp-"));
@@ -29,7 +29,7 @@ async function until(check: () => boolean | Promise<boolean>, timeoutMs: number)
 
 describe("dev server with middleware files", () => {
   it("generates the entry with a root middleware and applies it in dev", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     await writeFile(
       join(app, "routes", "_middleware.ts"),
       'import type { Middleware } from "@kamski-js/frontend";\n' +
@@ -45,7 +45,7 @@ describe("dev server with middleware files", () => {
       const res = await fetch(`http://127.0.0.1:${server.port}/`);
       expect(res.status).toBe(200);
       expect(res.headers.get("x-dev-middleware")).toBe("applied");
-      expect(await res.text()).toContain("<h1>v03 home</h1>");
+      expect(await res.text()).toContain("<h1>nested home</h1>");
       const entry = await readFile(join(app, ".kamski", "entry-server.tsx"), "utf8");
       expect(entry).toContain("middlewareFn as unknown as Middleware");
     } finally {
@@ -54,7 +54,7 @@ describe("dev server with middleware files", () => {
   }, 60_000);
 
   it("ignores a nested middleware file when generating the entry", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     await mkdir(join(app, "routes", "blog"), { recursive: true });
     await writeFile(
       join(app, "routes", "blog", "_middleware.ts"),
@@ -80,7 +80,7 @@ describe("dev server HMR", () => {
   let app = "";
   let base = "";
   beforeAll(async () => {
-    app = await copyFixture(miniV03);
+    app = await copyFixture(miniNested);
     server = await startDevServer(app, { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
@@ -124,7 +124,7 @@ describe("dev server HMR", () => {
   it("falls through to normal handling for Vite paths the middleware does not own", async () => {
     const res = await fetch(`${base}/@does-not-exist`);
     expect(res.status).toBe(404);
-    expect(await res.text()).toContain("v03 not found");
+    expect(await res.text()).toContain("nested not found");
   });
 
   it("applies island edits through HMR without a full reload notification", async () => {
@@ -172,7 +172,7 @@ describe("dev server HMR", () => {
 
 describe("dev server Vite delegation boundaries", () => {
   it("serves the generated entry under /.kamski/ through Vite", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     const server = await startDevServer(app, { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/.kamski/entry-server.tsx`);
@@ -184,45 +184,45 @@ describe("dev server Vite delegation boundaries", () => {
   }, 60_000);
 
   it("does not serve route source files that are outside the delegated prefixes", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     const server = await startDevServer(app, { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/routes/_layout.tsx`);
       expect(res.status).toBe(404);
-      expect(await res.text()).toContain("v03 not found");
+      expect(await res.text()).toContain("nested not found");
     } finally {
       await server.close();
     }
   }, 60_000);
 
   it("falls through to normal handling for a missing island module", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     const server = await startDevServer(app, { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/islands/Ghost.tsx`, {
         signal: AbortSignal.timeout(15_000),
       });
       expect(res.status).toBe(404);
-      expect(await res.text()).toContain("v03 not found");
+      expect(await res.text()).toContain("nested not found");
     } finally {
       await server.close();
     }
   }, 60_000);
 
   it("only treats /assets/islands/*.js paths as island modules", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     const server = await startDevServer(app, { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/0123456789abcdeFrame.js`);
       expect(res.status).toBe(404);
-      expect(await res.text()).toContain("v03 not found");
+      expect(await res.text()).toContain("nested not found");
     } finally {
       await server.close();
     }
   }, 60_000);
 
   it("resolves kamski to the framework source and uses the preact jsx runtime", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     const server = await startDevServer(app, { port: 0 });
     try {
       const mod = await (await fetch(`http://127.0.0.1:${server.port}/islands/Frame.tsx`)).text();
@@ -234,7 +234,7 @@ describe("dev server Vite delegation boundaries", () => {
   }, 60_000);
 
   it("accepts HMR websocket upgrades on the dev port", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     const server = await startDevServer(app, { port: 0 });
     try {
       const head = await new Promise<string>((resolvePromise, rejectPromise) => {
@@ -270,7 +270,7 @@ describe("dev server Vite delegation boundaries", () => {
   }, 60_000);
 
   it("broadcasts a reload when a page file is added", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     const server = await startDevServer(app, { port: 0 });
     const base = `http://127.0.0.1:${server.port}`;
     const controller = new AbortController();

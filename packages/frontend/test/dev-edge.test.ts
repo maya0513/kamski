@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
 
 const here = import.meta.dirname;
-const miniV03 = join(here, "fixtures", "mini-v03");
+const miniNested = join(here, "fixtures", "mini-nested");
 
 async function copyFixture(src: string): Promise<string> {
   const dir = await mkdtemp(join(here, ".tmp-"));
@@ -30,7 +30,7 @@ describe("dev server edge cases", () => {
   let server: DevServer;
   let base = "";
   beforeAll(async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     await writeFile(join(app, "public", "data.bin"), new Uint8Array([0, 1, 2]));
     await writeFile(
       join(app, "routes", "boom.tsx"),
@@ -81,7 +81,7 @@ describe("dev server without config or a 404 page", () => {
   let server: DevServer;
   let base = "";
   beforeAll(async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     await rm(join(app, "kamski.config.ts"));
     await rm(join(app, "routes", "_404.tsx"));
     server = await startDevServer(app, { port: 0 });
@@ -96,7 +96,7 @@ describe("dev server without config or a 404 page", () => {
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain("<title>kamski app</title>");
-    expect(html).toContain("v03 home");
+    expect(html).toContain("nested home");
   });
 
   it("answers a plain 404 for unknown paths", async () => {
@@ -111,7 +111,7 @@ describe("dev server file changes", () => {
   let base = "";
   let app = "";
   beforeAll(async () => {
-    app = await copyFixture(miniV03);
+    app = await copyFixture(miniNested);
     server = await startDevServer(app, { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
@@ -139,11 +139,11 @@ describe("dev server file changes", () => {
     const indexFile = join(app, "routes", "index.tsx");
     const original = await readFile(indexFile, "utf8");
     try {
-      await writeFile(indexFile, original.replace("v03 home", "inflight one"));
+      await writeFile(indexFile, original.replace("nested home", "inflight one"));
       await new Promise((resolvePromise) => {
         setTimeout(resolvePromise, 400);
       });
-      await writeFile(indexFile, original.replace("v03 home", "inflight two"));
+      await writeFile(indexFile, original.replace("nested home", "inflight two"));
       const applied = await until(async () => {
         const res = await fetch(`${base}/`);
         return (await res.text()).includes("inflight two");
@@ -157,7 +157,7 @@ describe("dev server file changes", () => {
 
 describe("dev server broken inputs", () => {
   it("reports a non-error thrown while loading islands as the build error", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     await writeFile(
       join(app, "islands", "Explode.ts"),
       'import { h } from "preact";\n' +
@@ -177,7 +177,7 @@ describe("dev server broken inputs", () => {
   }, 60_000);
 
   it("reports duplicate island names as the build error", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     await mkdir(join(app, "islands", "sub"), { recursive: true });
     await writeFile(
       join(app, "islands", "sub", "Frame.tsx"),
@@ -194,7 +194,7 @@ describe("dev server broken inputs", () => {
   }, 60_000);
 
   it("answers 500 with a JSON internal_error when an endpoint handler throws", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     await mkdir(join(app, "endpoints"), { recursive: true });
     await writeFile(
       join(app, "endpoints", "boom.ts"),
@@ -215,7 +215,7 @@ describe("dev server broken inputs", () => {
   }, 60_000);
 
   it("starts with a broken config as the build error and recovers when fixed", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     const configFile = join(app, "kamski.config.ts");
     await writeFile(configFile, 'throw new Error("dev config boom");\n');
     const server = await startDevServer(app, { port: 0 });
@@ -242,7 +242,7 @@ describe("dev server broken inputs", () => {
 
 describe("dev server lifecycle", () => {
   it("listens on port 5173 by default", async () => {
-    const server = await startDevServer(await copyFixture(miniV03));
+    const server = await startDevServer(await copyFixture(miniNested));
     try {
       expect(server.port).toBe(5173);
     } finally {
@@ -251,9 +251,9 @@ describe("dev server lifecycle", () => {
   }, 60_000);
 
   it("rejects when the port is already in use", async () => {
-    const first = await startDevServer(await copyFixture(miniV03), { port: 0 });
+    const first = await startDevServer(await copyFixture(miniNested), { port: 0 });
     try {
-      const second = startDevServer(await copyFixture(miniV03), { port: first.port });
+      const second = startDevServer(await copyFixture(miniNested), { port: first.port });
       const outcome = await Promise.race([
         second.then(
           () => "resolved",
@@ -273,21 +273,21 @@ describe("dev server lifecycle", () => {
   }, 60_000);
 
   it("restarts on the same app directory", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     const first = await startDevServer(app, { port: 0 });
     await first.close();
     const second = await startDevServer(app, { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${second.port}/`);
       expect(res.status).toBe(200);
-      expect(await res.text()).toContain("v03 home");
+      expect(await res.text()).toContain("nested home");
     } finally {
       await second.close();
     }
   }, 60_000);
 
   it("ends reload streams when the server closes", async () => {
-    const server = await startDevServer(await copyFixture(miniV03), { port: 0 });
+    const server = await startDevServer(await copyFixture(miniNested), { port: 0 });
     const controller = new AbortController();
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/__kamski/reload`, {
@@ -318,7 +318,7 @@ describe("dev server lifecycle", () => {
 
 describe("dev server rebuild queueing", () => {
   it("keeps serving when source polling fails", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     const server = await startDevServer(app, { port: 0 });
     try {
       await rm(join(app, "routes"), { force: true, recursive: true });

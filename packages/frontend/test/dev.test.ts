@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
 
 const here = import.meta.dirname;
-const miniV03 = join(here, "fixtures", "mini-v03");
+const miniNested = join(here, "fixtures", "mini-nested");
 const miniFull = join(here, "fixtures", "mini-full");
 
 async function copyFixture(src: string): Promise<string> {
@@ -31,7 +31,7 @@ describe("dev server", () => {
   let server: DevServer;
   let base = "";
   beforeAll(async () => {
-    server = await startDevServer(await copyFixture(miniV03), { port: 0 });
+    server = await startDevServer(await copyFixture(miniNested), { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
   afterAll(async () => {
@@ -43,8 +43,8 @@ describe("dev server", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/html");
     const html = await res.text();
-    expect(html).toContain("<h1>v03 home</h1>");
-    expect(html).toContain('<meta name="description" content="v03 home">');
+    expect(html).toContain("<h1>nested home</h1>");
+    expect(html).toContain('<meta name="description" content="nested home">');
     expect(html).toContain("<kamski-children><p>static child</p>");
     expect(html).toContain('data-kamski-island="Inner"');
     expect(html).toContain("/__kamski/reload");
@@ -59,7 +59,7 @@ describe("dev server", () => {
   it("runs load for params that getStaticPaths does not enumerate", async () => {
     const res = await fetch(`${base}/blog/anything`);
     expect(res.status).toBe(404);
-    expect(await res.text()).toContain("v03 not found");
+    expect(await res.text()).toContain("nested not found");
   });
   it("serves prerender = false pages on demand and unknown paths with the 404 page", async () => {
     const live = await fetch(`${base}/live`);
@@ -67,7 +67,7 @@ describe("dev server", () => {
     expect(await live.text()).toContain("<p>live</p>");
     const missing = await fetch(`${base}/nope`);
     expect(missing.status).toBe(404);
-    expect(await missing.text()).toContain("v03 not found");
+    expect(await missing.text()).toContain("nested not found");
   });
   it("builds every island asset, including plain .ts islands", async () => {
     const badge = await fetch(`${base}/assets/islands/Badge.js`);
@@ -104,7 +104,7 @@ describe("dev server reloads", () => {
   let app = "";
   let base = "";
   beforeAll(async () => {
-    app = await copyFixture(miniV03);
+    app = await copyFixture(miniNested);
     server = await startDevServer(app, { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
@@ -135,10 +135,10 @@ describe("dev server reloads", () => {
       };
       await step();
     })();
-    await writeFile(indexFile, original.replace("v03 home", "v03 edited"));
+    await writeFile(indexFile, original.replace("nested home", "nested edited"));
     const rebuilt = await until(async () => {
       const res = await fetch(`${base}/`);
-      return (await res.text()).includes("v03 edited");
+      return (await res.text()).includes("nested edited");
     }, 30_000);
     expect(rebuilt).toBe(true);
     const notified = await until(() => received.includes("data: reload"), 10_000);
@@ -148,7 +148,7 @@ describe("dev server reloads", () => {
     await writeFile(indexFile, original);
     const settled = await until(async () => {
       const res = await fetch(`${base}/`);
-      return (await res.text()).includes("v03 home");
+      return (await res.text()).includes("nested home");
     }, 30_000);
     expect(settled).toBe(true);
   }, 60_000);
@@ -183,7 +183,7 @@ describe("dev server reloads", () => {
       setTimeout(resolvePromise, 1300);
     });
     expect(received).not.toContain("data: reload");
-    await writeFile(indexFile, original.replace("v03 home", "v03 once"));
+    await writeFile(indexFile, original.replace("nested home", "nested once"));
     const notified = await until(() => received.includes("data: reload"), 30_000);
     expect(notified).toBe(true);
     await new Promise((resolvePromise) => {
@@ -207,7 +207,7 @@ describe("dev server reloads", () => {
     await writeFile(indexFile, original);
     const recovered = await until(async () => {
       const res = await fetch(`${base}/`);
-      return res.status === 200 && (await res.text()).includes("v03 home");
+      return res.status === 200 && (await res.text()).includes("nested home");
     }, 30_000);
     expect(recovered).toBe(true);
   }, 90_000);

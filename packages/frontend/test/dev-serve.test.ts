@@ -4,8 +4,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { startDevServer } from "../src/dev/dev.ts";
 
 const here = import.meta.dirname;
-const miniV03 = join(here, "fixtures", "mini-v03");
-const miniV04 = join(here, "fixtures", "mini-v04");
+const miniNested = join(here, "fixtures", "mini-nested");
+const miniMarkdown = join(here, "fixtures", "mini-markdown");
 const miniTwoIslands = join(here, "fixtures", "mini-two-islands");
 
 async function until(check: () => boolean | Promise<boolean>, timeoutMs: number): Promise<boolean> {
@@ -30,7 +30,7 @@ async function copyFixture(src: string): Promise<string> {
 
 describe("dev server content types", () => {
   it("serves public files with the content type for their extension", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     await rm(join(app, "routes", "_404.tsx"));
     const files: [string, string][] = [
       ["style.css", "text/css; charset=utf-8"],
@@ -69,13 +69,13 @@ describe("dev server content types", () => {
   }, 60_000);
 
   it("ignores files in islands/ that are not TypeScript modules", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     await writeFile(join(app, "islands", "notes.txt"), "not code\n");
     const server = await startDevServer(app, { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/`);
       expect(res.status).toBe(200);
-      expect(await res.text()).toContain("v03 home");
+      expect(await res.text()).toContain("nested home");
     } finally {
       await server.close();
     }
@@ -84,7 +84,7 @@ describe("dev server content types", () => {
 
 describe("dev server island assets", () => {
   it("stops serving the asset of a deleted island", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     const islandFile = join(app, "islands", "Temp.tsx");
     await writeFile(
       islandFile,
@@ -109,7 +109,7 @@ describe("dev server island assets", () => {
   }, 90_000);
 
   it("reports an unresolvable @kamski-js/frontend-extra import with its name", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     await writeFile(
       join(app, "routes", "extra.tsx"),
       'import "@kamski-js/frontend-extra";\nexport default function Extra() { return <p>extra</p>; }\n',
@@ -125,7 +125,7 @@ describe("dev server island assets", () => {
   }, 60_000);
 
   it("does not let the kamski alias swallow names that only end with the package name", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     await writeFile(
       join(app, "routes", "x.tsx"),
       'import "x@kamski-js/frontend";\nexport default function X() { return <p>x</p>; }\n',
@@ -159,7 +159,7 @@ describe("dev server build outputs", () => {
 
 describe("dev server binding", () => {
   it("binds to the IPv4 loopback only", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     const server = await startDevServer(app, { port: 0 });
     try {
       const v4 = await fetch(`http://127.0.0.1:${server.port}/`);
@@ -173,7 +173,7 @@ describe("dev server binding", () => {
 
 describe("dev server rebuild queueing", () => {
   it("stops rebuilding after queued edits are applied", async () => {
-    const app = await copyFixture(miniV03);
+    const app = await copyFixture(miniNested);
     await writeFile(
       join(app, "islands", "Slow.ts"),
       'import { h } from "preact";\n' +
@@ -207,11 +207,11 @@ describe("dev server rebuild queueing", () => {
     })();
     const reloads = (): number => received.split("data: reload").length - 1;
     try {
-      await writeFile(indexFile, original.replace("v03 home", "queued one"));
+      await writeFile(indexFile, original.replace("nested home", "queued one"));
       await new Promise((resolvePromise) => {
         setTimeout(resolvePromise, 900);
       });
-      await writeFile(indexFile, original.replace("v03 home", "queued two"));
+      await writeFile(indexFile, original.replace("nested home", "queued two"));
       const applied = await until(async () => {
         const res = await fetch(`${base}/`);
         return (await res.text()).includes("queued two");
@@ -238,19 +238,19 @@ describe("dev server rebuild queueing", () => {
 
 describe("dev server v0.4 fixture", () => {
   it("serves markdown pages and named slots like the build does", async () => {
-    const app = await copyFixture(miniV04);
+    const app = await copyFixture(miniMarkdown);
     const server = await startDevServer(app, { port: 0 });
     try {
       const guide = await fetch(`http://127.0.0.1:${server.port}/guide`);
       expect(guide.status).toBe(200);
       const guideHtml = await guide.text();
-      expect(guideHtml).toContain("<title>v04 guide</title>");
+      expect(guideHtml).toContain("<title>markdown guide</title>");
       expect(guideHtml).toContain("<h1>Guide</h1>");
       expect(guideHtml).toContain("<footer>by maya</footer>");
       const home = await fetch(`http://127.0.0.1:${server.port}/`);
       expect(home.status).toBe(200);
       const homeHtml = await home.text();
-      expect(homeHtml).toContain("<header><span>v04 header slot</span></header>");
+      expect(homeHtml).toContain("<header><span>markdown header slot</span></header>");
       const types = await readFile(join(app, ".kamski", "types.d.ts"), "utf8");
       expect(types).toContain('"/blog/[slug]": { "slug": string };');
       expect(types).not.toContain("ApiPath");

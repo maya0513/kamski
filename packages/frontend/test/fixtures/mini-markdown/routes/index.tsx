@@ -4,9 +4,9 @@ export default function Home() {
   return (
     <>
       <Slot name="header">
-        <span>v04 header slot</span>
+        <span>markdown header slot</span>
       </Slot>
-      <h1>v04 home</h1>
+      <h1>markdown home</h1>
     </>
   );
 }

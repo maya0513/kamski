@@ -6,7 +6,7 @@ import { buildApp } from "../src/build/build.ts";
 import { startServer, type RuntimeServer } from "../src/server/server.ts";
 
 const here = import.meta.dirname;
-const miniV05 = join(here, "fixtures", "mini-v05");
+const miniStatic = join(here, "fixtures", "mini-static");
 const miniFull = join(here, "fixtures", "mini-full");
 
 async function copyFixture(src: string): Promise<string> {
@@ -40,7 +40,7 @@ async function rawRequest(port: number, request: string): Promise<string> {
 
 describe("buildApp v0.5 fixture", () => {
   it("skips the runtime pages in the static build", async () => {
-    const result = await buildApp(await copyFixture(miniV05));
+    const result = await buildApp(await copyFixture(miniStatic));
     expect(result.skipped).toContain("/live");
     expect(result.skipped).toContain("/users/[id]");
     expect(result.written).toContain("dist/index.html");
@@ -54,7 +54,7 @@ describe("runtime server", () => {
   let app = "";
   let base = "";
   beforeAll(async () => {
-    app = await copyFixture(miniV05);
+    app = await copyFixture(miniStatic);
     server = await startServer(app, { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
@@ -66,11 +66,11 @@ describe("runtime server", () => {
     const res = await fetch(`${base}/`);
     expect(res.status).toBe(200);
     expect(res.headers.get("x-middleware")).toBeNull();
-    expect(await res.text()).toContain("<h1>v05 home</h1>");
+    expect(await res.text()).toContain("<h1>static home</h1>");
     const robots = await fetch(`${base}/robots.txt`);
     expect(robots.status).toBe(200);
     expect(robots.headers.get("content-type")).toContain("text/plain");
-    expect(await robots.text()).toBe("v05 robots\n");
+    expect(await robots.text()).toBe("static robots\n");
   });
 
   it("renders prerender = false pages on demand with params and request", async () => {
@@ -86,7 +86,7 @@ describe("runtime server", () => {
     expect(await known.text()).toContain("user 7 name Ada via GET");
     const about = await fetch(`${base}/about`);
     expect(about.status).toBe(200);
-    expect(await about.text()).toContain("about mini-v05");
+    expect(await about.text()).toContain("about mini-static");
     const trailed = await fetch(`${base}/live/`);
     expect(trailed.status).toBe(200);
     expect(await trailed.text()).toContain("live page /live/ via GET");
@@ -95,7 +95,7 @@ describe("runtime server", () => {
   it("answers 404 through the 404 page for missing routes", async () => {
     const res = await fetch(`${base}/missing`);
     expect(res.status).toBe(404);
-    expect(await res.text()).toContain("v05 not found");
+    expect(await res.text()).toContain("static not found");
   });
 
   it("lets middleware short-circuit a path before routing", async () => {
@@ -170,7 +170,7 @@ describe("runtime server files and headers", () => {
   let server: RuntimeServer;
   let base = "";
   beforeAll(async () => {
-    server = await startServer(await copyFixture(miniV05), { port: 0 });
+    server = await startServer(await copyFixture(miniStatic), { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
   afterAll(async () => {
