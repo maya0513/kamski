@@ -37,6 +37,10 @@
       "import": "./dist/bun.js",
       "types": "./dist/bun.d.ts"
     },
+    "./internal": {
+      "import": "./dist/internal.js",
+      "types": "./dist/internal.d.ts"
+    },
     "./package.json": "./package.json",
     "./vite": {
       "import": "./dist/vite.js",

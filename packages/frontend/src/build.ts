@@ -105,14 +105,18 @@ export async function loadAppConfig(root: string): Promise<KamskiConfig> {
 export function frameworkEntries(here: string = import.meta.dirname): {
   index: string;
   client: string;
+  internal: string;
 } {
   const index = existsSync(join(here, "index.ts"))
       ? join(here, "index.ts")
       : join(here, "index.js"),
     client = existsSync(join(here, "client.ts"))
       ? join(here, "client.ts")
-      : join(here, "client.js");
-  return { client, index };
+      : join(here, "client.js"),
+    internal = existsSync(join(here, "internal.ts"))
+      ? join(here, "internal.ts")
+      : join(here, "internal.js");
+  return { client, index, internal };
 }
 
 /** SSR エントリを1つ束ねる（サーバエントリと発見専用エントリで同じ設定を使う）。 */
@@ -175,7 +179,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   // に置き、出力への写しはページ書き出しの後に行う。
   const images = await generateImages({
     config,
-    frameworkIndex: framework.index,
+    frameworkInternal: framework.internal,
     manifestFile: join(workDir, "images.ts"),
     root,
     stagingDir: workDir,

@@ -19,7 +19,7 @@ interface ServerEntrySourceArgs {
   layouts: { pattern: string; file: string }[];
   islandFiles: string[];
   islandsAbsDir: string;
-  frameworkIndex: string;
+  frameworkInternal: string;
   middlewareFile?: string | null;
   /** Endpoints/ 配下の宣言ファイル（相対パス）。空ならバックエンドなし。 */
   endpointsFiles: string[];
@@ -84,7 +84,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     "  type RouteModule,",
     "  type RuntimeHooks,",
     "  type RuntimeStreamResult,",
-    `} from ${JSON.stringify(args.frameworkIndex)};`,
+    `} from ${JSON.stringify(args.frameworkInternal)};`,
   ];
   const { lines: importedLines, middlewareFile } = appImportLines(normalized);
   lines.push(...importedLines);

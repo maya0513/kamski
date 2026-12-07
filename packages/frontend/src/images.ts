@@ -150,7 +150,7 @@ export async function generateImages(args: {
   config: KamskiConfig;
   stagingDir: string;
   manifestFile: string;
-  frameworkIndex: string;
+  frameworkInternal: string;
 }): Promise<GeneratedImages> {
   const { config, root, stagingDir } = args;
   const imagesAbs = join(root, config.imagesDir);
@@ -194,7 +194,7 @@ export async function generateImages(args: {
     args.manifestFile,
     [
       "// kamski build が生成する画像マニフェスト。手で編集しない。",
-      `import type { ImageManifest } from ${JSON.stringify(args.frameworkIndex)};`,
+      `import type { ImageManifest } from ${JSON.stringify(args.frameworkInternal)};`,
       `export const imageManifest: ImageManifest = ${JSON.stringify(manifest, null, 2)};`,
       "",
     ].join("\n"),

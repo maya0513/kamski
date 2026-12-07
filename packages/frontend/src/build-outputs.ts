@@ -173,7 +173,7 @@ export async function writeServerEntry(args: {
   pages: ReturnType<typeof buildRouteManifest>["routes"];
   backendInputs: Awaited<ReturnType<typeof collectBackendInputs>>;
   feedsFiles: string[];
-  framework: { index: string };
+  framework: { index: string; internal: string };
   islandFiles: string[];
   islandsAbs: string;
 }): Promise<string> {
@@ -189,7 +189,7 @@ export async function writeServerEntry(args: {
       endpointsFiles: args.backendInputs.endpointsFiles,
       feedsAbsDir: join(args.root, args.config.feedsDir),
       feedsFiles: args.feedsFiles,
-      frameworkIndex: args.framework.index,
+      frameworkInternal: args.framework.internal,
       imagesManifestFile: join(args.workDir, "images.ts"),
       islandFiles: args.islandFiles,
       islandsAbsDir: args.islandsAbs,

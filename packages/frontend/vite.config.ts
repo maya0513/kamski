@@ -271,6 +271,7 @@ export default defineConfig({
   pack: {
     entry: [
       "src/index.ts",
+      "src/internal.ts",
       "src/client.ts",
       "src/vite.ts",
       "src/build.ts",
@@ -300,12 +301,18 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts", "src/**/*.tsx"],
-      // Index.ts は再 export だけの barrel、ts-reset.d.ts と
-      // Runtime-api.ts は型のみ、cli-entry.ts はプロセスエントリの
-      // シム（単体テストではなく、ビルドされた bin 経由でエンド
-      // ツーエンドに exercised される）。
-      // いずれもカバーすべき実行時コードを含まない。
-      exclude: ["src/index.ts", "src/ts-reset.d.ts", "src/cli-entry.ts", "src/runtime-api.ts"],
+      // Barrel（index.ts と internal.ts は再 export だけ）、型のみの
+      // ファイル（ts-reset.d.ts と runtime-api.ts）、プロセスエントリの
+      // シム（cli-entry.ts は単体テストではなく、ビルドされた bin 経由で
+      // エンドツーエンドに exercised される）は、いずれもカバーすべき
+      // 実行時コードを含まない。
+      exclude: [
+        "src/index.ts",
+        "src/internal.ts",
+        "src/ts-reset.d.ts",
+        "src/cli-entry.ts",
+        "src/runtime-api.ts",
+      ],
       thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },
     },
   },

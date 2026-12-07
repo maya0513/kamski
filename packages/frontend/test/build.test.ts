@@ -43,7 +43,7 @@ describe("entry sources", () => {
       errorFile: null,
       feedsAbsDir: "/app/feeds",
       feedsFiles: [],
-      frameworkIndex: "/fw/index.ts",
+      frameworkInternal: "/fw/internal.ts",
       imagesManifestFile: "/app/.kamski/images.ts",
       islandFiles: ["Counter.tsx"],
       islandsAbsDir: "/app/islands",
@@ -74,7 +74,7 @@ describe("entry sources", () => {
       errorFile: null,
       feedsAbsDir: "/app/feeds",
       feedsFiles: [],
-      frameworkIndex: "/fw/index.ts",
+      frameworkInternal: "/fw/internal.ts",
       imagesManifestFile: "/app/.kamski/images.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",
@@ -99,7 +99,7 @@ describe("entry sources", () => {
       errorFile: null,
       feedsAbsDir: "/app/feeds",
       feedsFiles: [],
-      frameworkIndex: "/fw/index.ts",
+      frameworkInternal: "/fw/internal.ts",
       imagesManifestFile: "/app/.kamski/images.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",
@@ -155,12 +155,15 @@ describe("scanFiles and loadAppConfig", () => {
     const fromSrc = frameworkEntries();
     expect(fromSrc.index.endsWith("index.ts")).toBe(true);
     expect(fromSrc.client.endsWith("client.ts")).toBe(true);
+    expect(fromSrc.internal.endsWith("internal.ts")).toBe(true);
     const distDir = await mkdtemp(join(tmpdir(), "kamski-fw-"));
     await writeFile(join(distDir, "index.js"), "");
     await writeFile(join(distDir, "client.js"), "");
+    await writeFile(join(distDir, "internal.js"), "");
     const fromDist = frameworkEntries(distDir);
     expect(fromDist.index.endsWith("index.js")).toBe(true);
     expect(fromDist.client.endsWith("client.js")).toBe(true);
+    expect(fromDist.internal.endsWith("internal.js")).toBe(true);
     const mixedDir = await mkdtemp(join(tmpdir(), "kamski-fw-mix-"));
     await writeFile(join(mixedDir, "index.js"), "");
     await writeFile(join(mixedDir, "client.ts"), "");

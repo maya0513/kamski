@@ -58,7 +58,7 @@ async function runGenerate(
   const staging = join(root, ".kamski");
   const result = await generateImages({
     config,
-    frameworkIndex: "/fw/index.ts",
+    frameworkInternal: "/fw/internal.ts",
     manifestFile: join(staging, "images.ts"),
     root,
     stagingDir: staging,

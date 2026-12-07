@@ -124,7 +124,7 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     // 画像は生成エントリのバンドルより前に生成する（build.ts と同じ事情）。
     await generateImages({
       config,
-      frameworkIndex: framework.index,
+      frameworkInternal: framework.internal,
       manifestFile: join(ctx.workDir, "images.ts"),
       root: ctx.root,
       stagingDir: ctx.workDir,
@@ -141,7 +141,7 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
         errorFile: manifest.errorFile,
         feedsAbsDir: join(ctx.root, config.feedsDir),
         feedsFiles,
-        frameworkIndex: framework.index,
+        frameworkInternal: framework.internal,
         imagesManifestFile: join(ctx.workDir, "images.ts"),
         islandFiles,
         islandsAbsDir: islandsAbs,
