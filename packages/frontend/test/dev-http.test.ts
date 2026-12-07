@@ -22,6 +22,31 @@ function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEntryModu
     endpointList: [],
     executeBackend: async (request) => {
       await Promise.resolve();
+      const { pathname } = new URL(request.url);
+      if (pathname === "/api/chunked") {
+        const encoder = new TextEncoder();
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start: (controller): void => {
+              controller.enqueue(encoder.encode("chunk-one/"));
+              controller.enqueue(encoder.encode("chunk-two"));
+              controller.close();
+            },
+          }),
+        );
+      }
+      if (pathname === "/api/blank") {
+        return new Response(null, { status: 204 });
+      }
+      if (pathname === "/api/blank-stream") {
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start: (controller): void => {
+              controller.close();
+            },
+          }),
+        );
+      }
       const seen = request.headers.get("set-cookie");
       return seen === null
         ? null
@@ -135,6 +160,18 @@ describe("createRequestHandler with a fake entry module", () => {
     );
     expect(raw).toContain("200");
     expect(raw).toContain("x-seen: a=1, b=2");
+  });
+
+  it("streams multi-chunk backend bodies and ends empty ones cleanly", async () => {
+    const chunked = await fetch(`http://127.0.0.1:${portOf(server)}/api/chunked`);
+    expect(chunked.status).toBe(200);
+    expect(await chunked.text()).toBe("chunk-one/chunk-two");
+    const blank = await fetch(`http://127.0.0.1:${portOf(server)}/api/blank`);
+    expect(blank.status).toBe(204);
+    expect(await blank.text()).toBe("");
+    const blankStream = await fetch(`http://127.0.0.1:${portOf(server)}/api/blank-stream`);
+    expect(blankStream.status).toBe(200);
+    expect(await blankStream.text()).toBe("");
   });
 });
 

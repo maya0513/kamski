@@ -5,6 +5,30 @@ const middleware: Middleware = async (request, next) => {
   if (url.pathname === "/blocked") {
     return new Response("blocked by middleware", { status: 403 });
   }
+  if (url.pathname === "/blank") {
+    return new Response(null, { status: 204 });
+  }
+  if (url.pathname === "/blank-stream") {
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.close();
+        },
+      }),
+    );
+  }
+  if (url.pathname === "/chunked") {
+    const encoder = new TextEncoder();
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(encoder.encode("chunk-one/"));
+          controller.enqueue(encoder.encode("chunk-two"));
+          controller.close();
+        },
+      }),
+    );
+  }
   if (url.pathname === "/fail-error" || url.pathname === "/fail-string") {
     const failure: unknown =
       url.pathname === "/fail-error" ? new Error("stream boom") : "string stream failure";

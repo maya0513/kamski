@@ -108,6 +108,18 @@ describe("runtime server", () => {
     expect(await res.text()).toBe("blocked by middleware");
   });
 
+  it("streams multi-chunk bodies and ends empty bodies cleanly", async () => {
+    const chunked = await fetch(`${base}/chunked`);
+    expect(chunked.status).toBe(200);
+    expect(await chunked.text()).toBe("chunk-one/chunk-two");
+    const blankStream = await fetch(`${base}/blank-stream`);
+    expect(blankStream.status).toBe(200);
+    expect(await blankStream.text()).toBe("");
+    const blank = await fetch(`${base}/blank`);
+    expect(blank.status).toBe(204);
+    expect(await blank.text()).toBe("");
+  });
+
   it("answers HEAD for a static page without a body", async () => {
     const res = await fetch(`${base}/`, { method: "HEAD" });
     expect(res.status).toBe(200);

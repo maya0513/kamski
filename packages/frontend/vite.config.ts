@@ -93,6 +93,9 @@ export default defineConfig({
           // 境界で、その形は契約で固定されている（dev と同じ事情）。
           "typescript/no-unsafe-type-assertion": "off",
           "typescript/non-nullable-type-assertion-style": "off",
+          // 応答本体のストリーミング書き込みは、チャンクの順序が
+          // 契約であるため逐次に行う。
+          "no-await-in-loop": "off",
         },
       },
       {
@@ -119,6 +122,9 @@ export default defineConfig({
           "typescript/no-unsafe-type-assertion": "off",
           // 「!」はプロジェクト全体で禁止されているため、as の形を使う。
           "typescript/non-nullable-type-assertion-style": "off",
+          // 応答本体のストリーミング書き込みは、チャンクの順序が
+          // 契約であるため逐次に行う（server.ts と同じ事情）。
+          "no-await-in-loop": "off",
         },
       },
       {
@@ -262,11 +268,12 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts", "src/**/*.tsx"],
-      // Index.ts は再 export だけの barrel、ts-reset.d.ts は型のみ、
-      // Cli-entry.ts はプロセスエントリのシム（単体テストではなく、
-      // ビルドされた bin 経由でエンドツーエンドに exercised される）。
+      // Index.ts は再 export だけの barrel、ts-reset.d.ts と
+      // Runtime-api.ts は型のみ、cli-entry.ts はプロセスエントリの
+      // シム（単体テストではなく、ビルドされた bin 経由でエンド
+      // ツーエンドに exercised される）。
       // いずれもカバーすべき実行時コードを含まない。
-      exclude: ["src/index.ts", "src/ts-reset.d.ts", "src/cli-entry.ts"],
+      exclude: ["src/index.ts", "src/ts-reset.d.ts", "src/cli-entry.ts", "src/runtime-api.ts"],
       thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },
     },
   },

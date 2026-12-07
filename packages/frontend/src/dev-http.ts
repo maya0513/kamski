@@ -183,12 +183,26 @@ async function sendFetchResponse(
   for (const [name, value] of response.headers) {
     headers[name] = value;
   }
-  res.writeHead(response.status, headers);
-  if (req.method === "HEAD") {
+  if (req.method === "HEAD" || response.body === null) {
+    res.writeHead(response.status, headers);
     res.end();
     return;
   }
-  res.end(Buffer.from(await response.arrayBuffer()));
+  // 最初のチャンクまではヘッダを送らない（server.ts と同じ規則）。以後はストリームのまま流す。
+  const reader = response.body.getReader();
+  const first = await reader.read();
+  res.writeHead(response.status, headers);
+  if (!first.done) {
+    res.write(first.value);
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      res.write(value);
+    }
+  }
+  res.end();
 }
 
 /**
