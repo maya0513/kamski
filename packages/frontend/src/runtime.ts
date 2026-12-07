@@ -106,8 +106,15 @@ export interface RuntimeApp {
   hooks?: DispatchHooks | null;
 }
 
-/** 静的成果物の解決はアダプタの責務。なければ null を返す。 */
-export type StaticResolver = (pathname: string) => Promise<Response | null>;
+/**
+ * 静的成果物の解決はアダプタの責務。なければ null を返す。
+ * 要求も一緒に渡す：Workers のように候補 URL を要求の URL から
+ * 組むアダプタでも、リゾルバ（とハンドラ）をリクエストごとに
+ * 作り直さずに済むようにするためである（第3回チューニング：
+ * ハンドラの毎回構築は、クロージャごとのフィードバックが
+ * 冷えたままになる費用が実測された）。
+ */
+export type StaticResolver = (pathname: string, request: Request) => Promise<Response | null>;
 
 function textResponse(status: number, body: string): Response {
   return new Response(body, {
@@ -298,7 +305,7 @@ export function createRuntimeHandler(
       }
       let response: Response | null = null;
       if (request.method === "GET" || request.method === "HEAD") {
-        response = await resolveStatic(pathname);
+        response = await resolveStatic(pathname, request);
       }
       if (response === null) {
         const run = async (): Promise<Response> => {

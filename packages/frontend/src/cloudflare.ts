@@ -56,8 +56,8 @@ export interface Worker {
   fetch(request: Request, env: WorkerEnv): Promise<Response>;
 }
 
-function createAssetsResolver(assets: WorkerAssets | undefined, request: Request): StaticResolver {
-  return async (pathname: string): Promise<Response | null> => {
+function createAssetsResolver(assets?: WorkerAssets): StaticResolver {
+  return async (pathname: string, request: Request): Promise<Response | null> => {
     if (assets === undefined) {
       return null;
     }
@@ -83,12 +83,29 @@ export function createWorker(app: WorkerApp): Worker {
     hooks: app.entry.hooks ?? null,
     pages: createRouter(app.pages.map((pattern) => ({ pattern, value: pattern }))),
   };
+  // ハンドラは ASSETS バインディングの同一性ごとに一度だけ作る。
+  // 以前はリクエストごとに createRuntimeHandler とリゾルバを
+  // 構築しており、作りたてのクロージャは型フィードバックが
+  // 冷えた状態から始まるため、実測で1リクエストの1〜3割の
+  // 費用になっていた（第3回チューニング）。バインディングが
+  // 変われば別のハンドラになるため応答の意味は従来と変わらず、
+  // 候補 URL はリゾルバが受け取るその要求の URL から組む。
+  const handlers = new WeakMap<WorkerAssets, (request: Request) => Promise<Response>>(),
+    noAssetsHandler = createRuntimeHandler(runtimeApp, createAssetsResolver());
   return {
     async fetch(request: Request, env: WorkerEnv): Promise<Response> {
       // 生成エントリへ env を渡す。届け先は createCtx だけであり、
       // 受け付けは生成エントリ側で最初の1回だけのため、毎回でよい。
       app.entry.bindEnv?.(env);
-      const handler = createRuntimeHandler(runtimeApp, createAssetsResolver(env.ASSETS, request));
+      const assets = env.ASSETS;
+      if (assets === undefined) {
+        return noAssetsHandler(request);
+      }
+      let handler = handlers.get(assets);
+      if (handler === undefined) {
+        handler = createRuntimeHandler(runtimeApp, createAssetsResolver(assets));
+        handlers.set(assets, handler);
+      }
       const response = await handler(request);
       return response;
     },
