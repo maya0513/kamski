@@ -16,10 +16,13 @@
  * 自前実装のまま規格にだけ合わせる）。
  *
  * 設計の出所は docs の検証ライブラリ草案（v0）。部品は意図的に
- * 小さく絞ってあり、合成部品（optional / array / object / union）と
- * `v` 名前空間の組み立ては validator-composite.ts に置く（この
- * ファイルは土台とプリミティブだけを持ち、循環を避ける）。
+ * 小さく絞ってあり、合成部品と `v` 名前空間の組み立ては
+ * validator-composite.ts に置く（循環を避ける）。
  */
+
+import type { SchemaDescription } from "./schema-description.ts";
+
+export type { SchemaDescription } from "./schema-description.ts";
 
 /** Issue の path の要素。オブジェクトのキーは文字列、配列の添字は数値。 */
 export type PathSegment = string | number;
@@ -72,6 +75,8 @@ export interface Schema<T> {
   readonly "~standard": StandardSchemaProps<T, T>;
   /** オブジェクトの中で「なくてもよいキー」かどうか。optional だけが true。 */
   readonly isOptional?: boolean;
+  /** 内省情報（OpenAPI 生成用）。手書きスキーマ等では欠けることがある。 */
+  readonly description?: SchemaDescription;
   /** 値を検証する（path は空から始める公開入口）。 */
   run(value: unknown): Result<T>;
   /** パスを引き継いで検証する内部入口。合成部品が子を呼ぶために使う。 */
@@ -115,7 +120,10 @@ function toStandardIssue(issue: Issue): StandardIssue {
  * である。types は型だけの情報なので、実行時の validate の中身は
  * I によらず同じである。
  */
-export function makeSchema<T, I = T>(check: Check<T>): StandardSchema<T, I> {
+export function makeSchema<T, I = T>(
+  check: Check<T>,
+  description?: SchemaDescription,
+): StandardSchema<T, I> {
   return {
     "~standard": {
       validate: (value: unknown): StandardResult<T> => {
@@ -125,6 +133,7 @@ export function makeSchema<T, I = T>(check: Check<T>): StandardSchema<T, I> {
       vendor: "kamski",
       version: 1,
     },
+    ...(description === undefined ? {} : { description }),
     run: (value: unknown): Result<T> => check(value, []),
     runAt: check,
   };
@@ -152,7 +161,8 @@ export interface StringOptions {
 }
 
 export function string(options: StringOptions = {}): Schema<string> {
-  return makeSchema((value, path) => {
+  return makeSchema(
+    (value, path) => {
     if (typeof value !== "string") {
       return failure(path, "not_a_string", `${fieldName(path)} は文字列でなければなりません`);
     }
@@ -181,8 +191,15 @@ export function string(options: StringOptions = {}): Schema<string> {
         return failure(path, "pattern_mismatch", `${fieldName(path)} は形式が正しくありません`);
       }
     }
-    return { ok: true, value };
-  });
+      return { ok: true, value };
+    },
+    {
+      kind: "string",
+      ...(options.minLength === undefined ? {} : { minLength: options.minLength }),
+      ...(options.maxLength === undefined ? {} : { maxLength: options.maxLength }),
+      ...(options.pattern === undefined ? {} : { pattern: options.pattern.source }),
+    },
+  );
 }
 
 export interface NumberOptions {
@@ -217,6 +234,16 @@ function checkNumber(
   return { ok: true, value };
 }
 
+/** 数値系の内省情報（number と coerce.number が共用する）。 */
+function numberDescription(kind: "number" | "coerce-number", options: NumberOptions): SchemaDescription {
+  return {
+    kind,
+    ...(options.int === undefined ? {} : { int: options.int }),
+    ...(options.min === undefined ? {} : { min: options.min }),
+    ...(options.max === undefined ? {} : { max: options.max }),
+  };
+}
+
 export function number(options: NumberOptions = {}): Schema<number> {
   return makeSchema((value, path) => {
     // NaN は typeof が "number" だが、値としては数値の形をしていない。
@@ -224,38 +251,47 @@ export function number(options: NumberOptions = {}): Schema<number> {
       return failure(path, "not_a_number", `${fieldName(path)} は数値でなければなりません`);
     }
     return checkNumber(value, options, path);
-  });
+  }, numberDescription("number", options));
 }
 
 export function boolean(): Schema<boolean> {
-  return makeSchema((value, path) => {
-    if (typeof value !== "boolean") {
-      return failure(path, "not_a_boolean", `${fieldName(path)} は真偽値でなければなりません`);
-    }
-    return { ok: true, value };
-  });
+  return makeSchema(
+    (value, path) => {
+      if (typeof value !== "boolean") {
+        return failure(path, "not_a_boolean", `${fieldName(path)} は真偽値でなければなりません`);
+      }
+      return { ok: true, value };
+    },
+    { kind: "boolean" },
+  );
 }
 
 export function nullSchema(): Schema<null> {
-  return makeSchema((value, path) => {
-    if (value !== null) {
-      return failure(path, "not_null", `${fieldName(path)} は null でなければなりません`);
-    }
-    return { ok: true, value };
-  });
+  return makeSchema(
+    (value, path) => {
+      if (value !== null) {
+        return failure(path, "not_null", `${fieldName(path)} は null でなければなりません`);
+      }
+      return { ok: true, value };
+    },
+    { kind: "null" },
+  );
 }
 
 export function literal<V extends string | number | boolean>(expected: V): Schema<V> {
-  return makeSchema((value, path) => {
-    if (value !== expected) {
-      return failure(
-        path,
-        "not_a_literal",
-        `${fieldName(path)} は ${JSON.stringify(expected)} でなければなりません`,
-      );
-    }
-    return { ok: true, value: expected };
-  });
+  return makeSchema(
+    (value, path) => {
+      if (value !== expected) {
+        return failure(
+          path,
+          "not_a_literal",
+          `${fieldName(path)} は ${JSON.stringify(expected)} でなければなりません`,
+        );
+      }
+      return { ok: true, value: expected };
+    },
+    { kind: "literal", value: expected },
+  );
 }
 
 /**
@@ -298,26 +334,33 @@ function isFileValue(value: unknown): value is FileValue {
 }
 
 export function file(options: FileOptions = {}): Schema<FileValue> {
-  return makeSchema((value, path) => {
-    if (!isFileValue(value)) {
-      return failure(path, "not_a_file", `${fieldName(path)} はファイルでなければなりません`);
-    }
-    if (options.maxSize !== undefined && value.size > options.maxSize) {
-      return failure(
-        path,
-        "file_too_large",
-        `${fieldName(path)} は ${options.maxSize} バイト以下でなければなりません`,
-      );
-    }
-    if (options.types !== undefined && !options.types.includes(value.type)) {
-      return failure(
-        path,
-        "invalid_file_type",
-        `${fieldName(path)} は許可された種別のファイルでなければなりません`,
-      );
-    }
-    return { ok: true, value };
-  });
+  return makeSchema(
+    (value, path) => {
+      if (!isFileValue(value)) {
+        return failure(path, "not_a_file", `${fieldName(path)} はファイルでなければなりません`);
+      }
+      if (options.maxSize !== undefined && value.size > options.maxSize) {
+        return failure(
+          path,
+          "file_too_large",
+          `${fieldName(path)} は ${options.maxSize} バイト以下でなければなりません`,
+        );
+      }
+      if (options.types !== undefined && !options.types.includes(value.type)) {
+        return failure(
+          path,
+          "invalid_file_type",
+          `${fieldName(path)} は許可された種別のファイルでなければなりません`,
+        );
+      }
+      return { ok: true, value };
+    },
+    {
+      kind: "file",
+      ...(options.maxSize === undefined ? {} : { maxSize: options.maxSize }),
+      ...(options.types === undefined ? {} : { types: options.types }),
+    },
+  );
 }
 
 /**
@@ -331,18 +374,21 @@ export const coerce: {
   number(options?: NumberOptions): StandardSchema<number, string>;
 } = {
   number: (options: NumberOptions = {}): StandardSchema<number, string> =>
-    makeSchema<number, string>((value, path) => {
-      if (typeof value !== "string") {
-        return failure(path, "not_a_string", `${fieldName(path)} は文字列でなければなりません`);
-      }
-      const trimmed = value.trim();
-      if (trimmed === "") {
-        return failure(path, "not_a_number", `${fieldName(path)} は数値でなければなりません`);
-      }
-      const parsed = Number(trimmed);
-      if (!Number.isFinite(parsed)) {
-        return failure(path, "not_a_number", `${fieldName(path)} は数値でなければなりません`);
-      }
-      return checkNumber(parsed, options, path);
-    }),
+    makeSchema<number, string>(
+      (value, path) => {
+        if (typeof value !== "string") {
+          return failure(path, "not_a_string", `${fieldName(path)} は文字列でなければなりません`);
+        }
+        const trimmed = value.trim();
+        if (trimmed === "") {
+          return failure(path, "not_a_number", `${fieldName(path)} は数値でなければなりません`);
+        }
+        const parsed = Number(trimmed);
+        if (!Number.isFinite(parsed)) {
+          return failure(path, "not_a_number", `${fieldName(path)} は数値でなければなりません`);
+        }
+        return checkNumber(parsed, options, path);
+      },
+      numberDescription("coerce-number", options),
+    ),
 };

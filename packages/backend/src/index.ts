@@ -26,6 +26,8 @@ export type {
 } from "./dispatch.ts";
 export { parsePath } from "./path.ts";
 export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "./hooks.ts";
+export { generateOpenApi, schemaToJsonSchema } from "./openapi.ts";
+export type { JsonSchema, OpenApiOptions } from "./openapi.ts";
 export { createMemoryCtx } from "./context.ts";
 export { createMemorySessionStore, createSessionManager, parseCookies } from "./session.ts";
 export type { Session, SessionManager, SessionManagerOptions, SessionStore } from "./session.ts";
@@ -41,6 +43,7 @@ export type {
   PathSegment,
   Result,
   Schema,
+  SchemaDescription,
   StandardIssue,
   StandardResult,
   StandardSchema,

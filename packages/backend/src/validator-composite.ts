@@ -25,15 +25,19 @@ import {
   type PathSegment,
   type Result,
   type Schema,
+  type SchemaDescription,
 } from "./validator.ts";
 
 export function optional<S extends Schema<unknown>>(schema: S): OptionalSchema<SchemaInfer<S>> {
-  const base = makeSchema<SchemaInfer<S> | undefined>((value, path) => {
-    if (value === undefined) {
-      return { ok: true, value: undefined };
-    }
-    return schema.runAt(value, path) as Result<SchemaInfer<S> | undefined>;
-  });
+  const base = makeSchema<SchemaInfer<S> | undefined>(
+    (value, path) => {
+      if (value === undefined) {
+        return { ok: true, value: undefined };
+      }
+      return schema.runAt(value, path) as Result<SchemaInfer<S> | undefined>;
+    },
+    schema.description === undefined ? undefined : { inner: schema.description, kind: "optional" },
+  );
   return { ...base, isOptional: true };
 }
 
@@ -58,7 +62,7 @@ export function array<S extends Schema<unknown>>(item: S): Schema<SchemaInfer<S>
       }
     }
     return issues.length > 0 ? { ok: false, issues } : { ok: true, value: out };
-  });
+  }, item.description === undefined ? undefined : { item: item.description, kind: "array" });
 }
 
 /** オブジェクトの形の宣言（キーからスキーマへの対応）。 */
@@ -77,10 +81,29 @@ export type InferObject<Sh extends Shape> = {
   [K in keyof Sh as Sh[K] extends OptionalSchema<unknown> ? never : K]: SchemaInfer<Sh[K]>;
 };
 
+/**
+ * Object の内省情報を組み立てる。子の全員が持っている場合だけ
+ * object 全体も持つ（欠けた子があれば持たない。変換側が黙って
+ * 落とさずエラーにするため）。
+ */
+function objectDescription(
+  entries: readonly [string, Schema<unknown>][],
+): SchemaDescription | undefined {
+  const shape: Record<string, SchemaDescription> = {};
+  for (const [key, sub] of entries) {
+    if (sub.description === undefined) {
+      return undefined;
+    }
+    shape[key] = sub.description;
+  }
+  return { kind: "object", shape };
+}
+
 export function object<Sh extends Shape>(shape: Sh): Schema<InferObject<Sh>> {
   // 宣言の走査は生成時に一度だけ行い、検証のたびに Object.entries
   // を作り直さない。
   const entries = Object.entries(shape);
+  const description = objectDescription(entries);
   return makeSchema((value, path) => {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
       return failure(
@@ -112,21 +135,33 @@ export function object<Sh extends Shape>(shape: Sh): Schema<InferObject<Sh>> {
       }
     }
     return issues.length > 0 ? { ok: false, issues } : { ok: true, value: out as InferObject<Sh> };
-  });
+  }, description);
 }
 
 export function union<Ss extends readonly Schema<unknown>[]>(
   schemas: readonly [...Ss],
 ): Schema<SchemaInfer<Ss[number]>> {
-  return makeSchema((value, path) => {
-    for (const schema of schemas) {
-      const result = schema.runAt(value, path);
-      if (result.ok) {
-        return { ok: true, value: result.value as SchemaInfer<Ss[number]> };
-      }
+  const options: SchemaDescription[] = [];
+  let describable = true;
+  for (const schema of schemas) {
+    if (schema.description === undefined) {
+      describable = false;
+      break;
     }
-    return failure(path, "no_union_match", `${fieldName(path)} はいずれの形式にも一致しません`);
-  });
+    options.push(schema.description);
+  }
+  return makeSchema(
+    (value, path) => {
+      for (const schema of schemas) {
+        const result = schema.runAt(value, path);
+        if (result.ok) {
+          return { ok: true, value: result.value as SchemaInfer<Ss[number]> };
+        }
+      }
+      return failure(path, "no_union_match", `${fieldName(path)} はいずれの形式にも一致しません`);
+    },
+    describable ? { kind: "union", options } : undefined,
+  );
 }
 
 /**

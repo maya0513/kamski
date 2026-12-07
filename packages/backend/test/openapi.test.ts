@@ -1,0 +1,271 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  endpoint,
+  generateOpenApi,
+  multipart,
+  route,
+  schemaToJsonSchema,
+  v,
+  type Endpoint,
+  type RouteEntry,
+} from "../src/index.ts";
+import { makeSchema } from "../src/validator.ts";
+
+describe("schemaToJsonSchema", () => {
+  it("converts the primitive kinds with their options", () => {
+    const constrained = v.string({ maxLength: 5, minLength: 2, pattern: /^a+$/u });
+    expect(schemaToJsonSchema(constrained)).toEqual({
+      maxLength: 5,
+      minLength: 2,
+      pattern: "^a+$",
+      type: "string",
+    });
+    expect(schemaToJsonSchema(v.string())).toEqual({ type: "string" });
+    const ranged = v.number({ int: true, max: 10, min: 1 });
+    expect(schemaToJsonSchema(ranged)).toEqual({
+      maximum: 10,
+      minimum: 1,
+      type: "integer",
+    });
+    expect(schemaToJsonSchema(v.number())).toEqual({ type: "number" });
+    expect(schemaToJsonSchema(v.boolean())).toEqual({ type: "boolean" });
+    expect(schemaToJsonSchema(v.null())).toEqual({ type: "null" });
+    expect(schemaToJsonSchema(v.literal("ok"))).toEqual({ const: "ok" });
+    expect(schemaToJsonSchema(v.file({ maxSize: 100, types: ["text/plain"] }))).toEqual({
+      format: "binary",
+      type: "string",
+    });
+  });
+
+  it("converts coerce.number to the wire shape (a string)", () => {
+    expect(schemaToJsonSchema(v.coerce.number({ int: true }))).toEqual({ type: "string" });
+  });
+
+  it("converts composite kinds and derives required keys from optionality", () => {
+    const numbers = v.array(v.number());
+    expect(schemaToJsonSchema(numbers)).toEqual({
+      items: { type: "number" },
+      type: "array",
+    });
+    const userSchema = v.object({
+      id: v.coerce.number(),
+      name: v.string(),
+      nick: v.optional(v.string()),
+    });
+    expect(schemaToJsonSchema(userSchema)).toEqual({
+      properties: {
+        id: { type: "string" },
+        name: { type: "string" },
+        nick: { type: "string" },
+      },
+      required: ["id", "name"],
+      type: "object",
+    });
+    const allOptional = v.object({ only: v.optional(v.boolean()) });
+    expect(schemaToJsonSchema(allOptional)).toEqual({
+      properties: { only: { type: "boolean" } },
+      type: "object",
+    });
+    const either = v.union([v.literal("a"), v.number()]);
+    expect(schemaToJsonSchema(either)).toEqual({
+      anyOf: [{ const: "a" }, { type: "number" }],
+    });
+    const maybeText = v.optional(v.string());
+    expect(schemaToJsonSchema(maybeText)).toEqual({ type: "string" });
+  });
+
+  it("throws for a schema without a description instead of dropping it", () => {
+    const bare = makeSchema((value) => ({ ok: true, value }));
+    expect(bare.description).toBeUndefined();
+    expect(() => schemaToJsonSchema(bare)).toThrow(
+      "OpenAPI generation requires every schema to carry a description",
+    );
+    const wrapped = v.object({ bare });
+    expect(wrapped.description).toBeUndefined();
+    expect(() => schemaToJsonSchema(wrapped)).toThrow(
+      "OpenAPI generation requires every schema to carry a description",
+    );
+    const unioned = v.union([v.string(), bare]);
+    expect(unioned.description).toBeUndefined();
+    expect(() => schemaToJsonSchema(unioned)).toThrow(
+      "OpenAPI generation requires every schema to carry a description",
+    );
+    expect(v.optional(bare).description).toBeUndefined();
+    expect(v.array(bare).description).toBeUndefined();
+  });
+});
+
+function entryOf(e: Endpoint): RouteEntry {
+  return route({
+    auth: e.access.kind,
+    endpoint: e,
+    method: e.method,
+    path: e.path,
+    segments: e.segments,
+  });
+}
+
+const userParams = v.object({ id: v.coerce.number({ int: true }) });
+const userQuery = v.object({ verbose: v.optional(v.literal("1")) });
+
+const getUser = endpoint(
+  {
+    auth: "public",
+    input: {
+      params: userParams,
+      query: userQuery,
+    },
+    method: "GET",
+    output: v.object({ name: v.string() }),
+    path: "/users/[id]",
+  },
+  async (): Promise<{ name: string }> => ({ name: "Ada" }),
+);
+
+const uploadBody = multipart(v.object({ caption: v.string(), photo: v.file({ maxSize: 1000 }) }));
+
+const upload = endpoint(
+  {
+    auth: "public",
+    input: {
+      body: uploadBody,
+    },
+    method: "POST",
+    output: v.object({ saved: v.boolean() }),
+    path: "/upload",
+  },
+  async (): Promise<{ saved: boolean }> => ({ saved: true }),
+);
+
+const echoJson = endpoint(
+  {
+    auth: "public",
+    input: { body: v.object({ text: v.string() }) },
+    method: "POST",
+    output: v.object({ echoed: v.string() }),
+    path: "/echo",
+  },
+  async (): Promise<{ echoed: string }> => ({ echoed: "x" }),
+);
+
+describe("generateOpenApi", () => {
+  it("builds an OpenAPI 3.1 document from the route table", () => {
+    const doc = generateOpenApi([entryOf(getUser), entryOf(upload), entryOf(echoJson)], {
+      title: "Test API",
+      version: "1.2.3",
+    }) as {
+      info: unknown;
+      openapi: string;
+      paths: Record<string, Record<string, Record<string, unknown>>>;
+    };
+    expect(doc.openapi).toBe("3.1.0");
+    expect(doc.info).toEqual({ title: "Test API", version: "1.2.3" });
+    const user = doc.paths["/users/{id}"]?.get as Record<string, unknown>;
+    expect(user.parameters).toEqual([
+      { in: "path", name: "id", required: true, schema: { type: "string" } },
+      { in: "query", name: "verbose", required: false, schema: { const: "1" } },
+    ]);
+    const responses = user.responses as Record<string, Record<string, unknown>>;
+    const okContent = responses["200"]?.content as Record<string, { schema: unknown }>;
+    expect(okContent["application/json"]?.schema).toEqual({
+      properties: { name: { type: "string" } },
+      required: ["name"],
+      type: "object",
+    });
+    const badContent = responses["400"]?.content as Record<string, { schema: unknown }>;
+    const badSchema = badContent["application/json"]?.schema;
+    expect(badSchema).toMatchObject({
+      properties: { error: { const: "validation_failed" } },
+    });
+    const uploadOp = doc.paths["/upload"]?.post as Record<string, unknown>;
+    const uploadRequestBody = uploadOp.requestBody as {
+      content: Record<string, { schema: unknown }>;
+      required: boolean;
+    };
+    expect(uploadRequestBody.required).toBe(true);
+    expect(uploadRequestBody.content["multipart/form-data"]?.schema).toEqual({
+      properties: {
+        caption: { type: "string" },
+        photo: { format: "binary", type: "string" },
+      },
+      required: ["caption", "photo"],
+      type: "object",
+    });
+    const echoOp = doc.paths["/echo"]?.post as Record<string, unknown>;
+    const echoBody = echoOp.requestBody as { content: Record<string, { schema: unknown }> };
+    expect(echoBody.content["application/json"]?.schema).toEqual({
+      properties: { text: { type: "string" } },
+      required: ["text"],
+      type: "object",
+    });
+  });
+
+  it("omits parameters and requestBody when the endpoint declares no input", () => {
+    const doc = generateOpenApi([entryOf(getUser)], { title: "T", version: "0" }) as {
+      paths: Record<string, Record<string, Record<string, unknown>>>;
+    };
+    const health = endpoint(
+      { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/health" },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    const withHealth = generateOpenApi([entryOf(health)], { title: "T", version: "0" }) as {
+      paths: Record<string, Record<string, Record<string, unknown>>>;
+    };
+    const op = withHealth.paths["/health"]?.get as Record<string, unknown>;
+    expect(op).not.toHaveProperty("parameters");
+    expect(op).not.toHaveProperty("requestBody");
+    expect(doc.paths["/users/{id}"]).toBeDefined();
+  });
+
+  it("throws when a params schema carries no description", () => {
+    const bare = makeSchema((value) => ({ ok: true, value }));
+    const weird = endpoint(
+      {
+        auth: "public",
+        input: { params: bare },
+        method: "GET",
+        output: v.object({}),
+        path: "/bare",
+      },
+      async (): Promise<Record<string, never>> => ({}),
+    );
+    expect(() => generateOpenApi([entryOf(weird)], { title: "T", version: "0" })).toThrow(
+      "OpenAPI generation requires every schema to carry a description",
+    );
+  });
+
+  it("merges operations that share a path across methods", () => {
+    const create = endpoint(
+      {
+        auth: "public",
+        input: { body: v.object({ name: v.string() }) },
+        method: "POST",
+        output: v.object({ name: v.string() }),
+        path: "/users/[id]",
+      },
+      async (): Promise<{ name: string }> => ({ name: "Ada" }),
+    );
+    const doc = generateOpenApi([entryOf(getUser), entryOf(create)], {
+      title: "T",
+      version: "0",
+    }) as { paths: Record<string, Record<string, unknown>> };
+    const item = doc.paths["/users/{id}"];
+    expect(Object.keys(item ?? {}).toSorted()).toEqual(["get", "post"]);
+  });
+
+  it("throws when a params schema is not an object schema", () => {
+    const weird = endpoint(
+      {
+        auth: "public",
+        input: { params: v.string() },
+        method: "GET",
+        output: v.object({}),
+        path: "/weird",
+      },
+      async (): Promise<Record<string, never>> => ({}),
+    );
+    expect(() => generateOpenApi([entryOf(weird)], { title: "T", version: "0" })).toThrow(
+      "OpenAPI generation requires an object schema for path parameters",
+    );
+  });
+});

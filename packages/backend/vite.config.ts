@@ -74,6 +74,24 @@ export default defineConfig({
         },
       },
       {
+        files: ["src/openapi.ts"],
+        rules: {
+          // SchemaDescription は閉じた union であり、switch は全 kind を
+          // 型検査の保証のもとで尽くしているため、到達しない default は
+          // 置かず、関数の終わりにも到達しない。
+          "default-case": "off",
+          "typescript/consistent-return": "off",
+        },
+      },
+      {
+        files: ["test/openapi.test.ts"],
+        rules: {
+          // 生成文書の走査では、存在を確認済みのパスを as で取り出す
+          // 形が素直であり、! への書き換えは行わない。
+          "typescript/non-nullable-type-assertion-style": "off",
+        },
+      },
+      {
         files: ["src/validator-composite.ts"],
         rules: {
           // 合成の境界：実行時の検査が型の根拠であり、表明は推論の
