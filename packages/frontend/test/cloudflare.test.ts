@@ -3,16 +3,16 @@ import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { h } from "preact";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "../src/build.ts";
-import { createWorker, type Worker, type WorkerAssets } from "../src/cloudflare.ts";
-import { frameworkCloudflarePath, workerNameFor } from "../src/cloudflare-files.ts";
+import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "../src/build/build.ts";
+import { createWorker, type Worker, type WorkerAssets } from "../src/server/cloudflare.ts";
+import { frameworkCloudflarePath, workerNameFor } from "../src/server/cloudflare-files.ts";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
-import { workerEntrySource, wranglerConfigSource } from "../src/entries.ts";
-import { buildRouteManifest } from "../src/manifest.ts";
-import { renderPage } from "../src/render.ts";
-import type { RuntimeEntry } from "../src/runtime.ts";
-import type { Middleware } from "../src/runtime-api.ts";
-import { startServer, type RuntimeServer } from "../src/server.ts";
+import { workerEntrySource, wranglerConfigSource } from "../src/build/entries.ts";
+import { buildRouteManifest } from "../src/routing/manifest.ts";
+import { renderPage } from "../src/render/render.ts";
+import type { RuntimeEntry } from "../src/routing/runtime.ts";
+import type { Middleware } from "../src/routing/runtime-api.ts";
+import { startServer, type RuntimeServer } from "../src/server/server.ts";
 
 const here = import.meta.dirname;
 const miniV05 = join(here, "fixtures", "mini-v05");
@@ -148,7 +148,7 @@ describe("workerEntrySource and wranglerConfigSource", () => {
     expect(frameworkCloudflarePath(withTs)).toBe(join(withTs, "cloudflare.ts"));
     const withoutTs = await mkdtemp(join(here, ".tmp-"));
     expect(frameworkCloudflarePath(withoutTs)).toBe(join(withoutTs, "cloudflare.js"));
-    expect(frameworkCloudflarePath()).toBe(join(here, "..", "src", "cloudflare.ts"));
+    expect(frameworkCloudflarePath()).toBe(join(here, "..", "src", "server", "cloudflare.ts"));
   });
 
   it("derives wrangler worker names from the project directory", () => {

@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import type { AsyncBoundaryTask } from "../src/stream.ts";
+import type { AsyncBoundaryTask } from "../src/render/stream.ts";
 
 /** Await を含むタスク（lint の require-await 対策を兼ねる）。 */
 export function taskOf(content: ComponentChildren): AsyncBoundaryTask {

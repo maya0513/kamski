@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { scaffoldProject } from "../src/scaffold.ts";
+import { scaffoldProject } from "../src/cli/scaffold.ts";
 
 async function tempParent(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "kamski-scaffold-"));

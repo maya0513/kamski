@@ -6,8 +6,8 @@
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import type { KamskiConfig } from "./config.ts";
-import { workerEntrySource, wranglerConfigSource } from "./entries.ts";
+import type { KamskiConfig } from "../config.ts";
+import { workerEntrySource, wranglerConfigSource } from "../build/entries.ts";
 
 export function frameworkCloudflarePath(here: string = import.meta.dirname): string {
   return existsSync(join(here, "cloudflare.ts"))

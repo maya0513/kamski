@@ -11,7 +11,7 @@ import {
   type LoadFunction,
   type LoadProps,
   type PageCacheDeclaration,
-} from "../src/load.ts";
+} from "../src/routing/load.ts";
 
 describe("redirect and notFound results", () => {
   it("builds a redirect result with a default 302 status", () => {

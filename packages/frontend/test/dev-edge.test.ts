@@ -1,7 +1,7 @@
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { startDevServer, type DevServer } from "../src/dev.ts";
+import { startDevServer, type DevServer } from "../src/dev/dev.ts";
 
 const here = import.meta.dirname;
 const miniV03 = join(here, "fixtures", "mini-v03");

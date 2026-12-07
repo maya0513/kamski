@@ -9,7 +9,7 @@
  */
 import { marked } from "marked";
 import { h, type ComponentType } from "preact";
-import type { PageMeta, RouteModule } from "./manifest.ts";
+import type { PageMeta, RouteModule } from "../routing/manifest.ts";
 
 export interface Frontmatter {
   data: Record<string, unknown>;

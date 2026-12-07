@@ -2,8 +2,8 @@ import { cp, mkdtemp } from "node:fs/promises";
 import { connect } from "node:net";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { buildApp } from "../src/build.ts";
-import { startServer, type RuntimeServer } from "../src/server.ts";
+import { buildApp } from "../src/build/build.ts";
+import { startServer, type RuntimeServer } from "../src/server/server.ts";
 
 const here = import.meta.dirname;
 const miniV05 = join(here, "fixtures", "mini-v05");

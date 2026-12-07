@@ -3,11 +3,11 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import type { ServerEntryModule } from "../src/build.ts";
+import type { ServerEntryModule } from "../src/build/build.ts";
 import { resolveConfig } from "../src/config.ts";
-import { createRequestHandler } from "../src/dev-http.ts";
-import type { DevContext, DevState } from "../src/dev.ts";
-import { createRouter } from "../src/router.ts";
+import { createRequestHandler } from "../src/dev/dev-http.ts";
+import type { DevContext, DevState } from "../src/dev/dev.ts";
+import { createRouter } from "../src/routing/router.ts";
 
 /**
  * Dev-http の生成物配信（フィードと生成画像）の単体検証。生成

@@ -21,7 +21,7 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import type { DecodedImage, ImageFormat, ImageTransformer } from "./image.ts";
+import type { DecodedImage, ImageFormat, ImageTransformer } from "../render/image.ts";
 
 /** ファイルパス（または名前）から画像形式を引く。対象外は null。 */
 export function imageFormatFromPath(path: string): ImageFormat | null {

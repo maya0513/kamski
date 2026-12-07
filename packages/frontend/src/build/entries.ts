@@ -6,7 +6,7 @@
 import { join } from "node:path";
 import { backendSource, feedsSource, hooksSource, pageCacheSource } from "./build-helpers.ts";
 import { runtimeFunctionsSource } from "./entry-types.ts";
-import { islandNameFromFile } from "./island.ts";
+import { islandNameFromFile } from "../render/island.ts";
 
 interface ServerEntrySourceArgs {
   root: string;

@@ -8,7 +8,7 @@ import {
   type ApiFetch,
   type ApiRequestInput,
   type ApiRouteData,
-} from "../src/api-client.ts";
+} from "../src/client/api-client.ts";
 
 const routes: ApiRouteData[] = [
   { key: "GET /api/health", method: "GET", path: "/api/health" },

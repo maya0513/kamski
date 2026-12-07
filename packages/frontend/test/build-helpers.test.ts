@@ -10,7 +10,7 @@ import {
   openapiArg,
   writeClientModule,
   writeOpenApiDocument,
-} from "../src/build-helpers.ts";
+} from "../src/build/build-helpers.ts";
 import { resolveConfig } from "../src/config.ts";
 
 describe("navigationSpread", () => {

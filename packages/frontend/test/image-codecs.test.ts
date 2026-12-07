@@ -4,8 +4,8 @@ import {
   imageFormatFromPath,
   importCodecModule,
   readCodecWasm,
-} from "../src/image-codecs.ts";
-import type { DecodedImage } from "../src/image.ts";
+} from "../src/build/image-codecs.ts";
+import type { DecodedImage } from "../src/render/image.ts";
 
 function solidImage(width: number, height: number): DecodedImage {
   const data = new Uint8ClampedArray(width * height * 4);

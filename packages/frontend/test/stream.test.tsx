@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 import { h } from "preact";
 import { describe, expect, it } from "vite-plus/test";
-import { defineIsland } from "../src/island.ts";
-import { documentParts, renderDocument, renderPage } from "../src/render.ts";
-import type { RuntimeStreamResult } from "../src/runtime.ts";
+import { defineIsland } from "../src/render/island.ts";
+import { documentParts, renderDocument, renderPage } from "../src/render/render.ts";
+import type { RuntimeStreamResult } from "../src/routing/runtime.ts";
 import {
   ASYNC_SWAP_SCRIPT,
   AsyncBoundary,
   collectStreamResult,
   renderPageResolved,
   renderPageStream,
-} from "../src/stream.ts";
+} from "../src/render/stream.ts";
 import { collectChunks, failingTask, taskOf } from "./stream-helpers.ts";
 
 async function delay(ms: number): Promise<void> {

@@ -7,7 +7,7 @@ import {
   type FeedContext,
   type FeedDeclaration,
   type FeedDefinition,
-} from "../src/feed.ts";
+} from "../src/build/feed.ts";
 
 const declaration: FeedDeclaration = {
   description: "posts about kamski",

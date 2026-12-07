@@ -15,7 +15,7 @@ import {
   type IslandInstance,
   createIslandCollector,
 } from "./island.ts";
-import type { PageMeta } from "./manifest.ts";
+import type { PageMeta } from "../routing/manifest.ts";
 
 export interface RenderedPage {
   bodyHtml: string;

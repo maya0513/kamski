@@ -1,9 +1,9 @@
 import { Component, Fragment, h, type ComponentChildren, type VNode } from "preact";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vite-plus/test";
-import type { LayoutProps } from "../src/manifest.ts";
-import { renderPage } from "../src/render.ts";
-import { Slot, composePage } from "../src/slot.ts";
+import type { LayoutProps } from "../src/routing/manifest.ts";
+import { renderPage } from "../src/render/render.ts";
+import { Slot, composePage } from "../src/render/slot.ts";
 
 function text(node: ComponentChildren): string {
   return renderToString(h(Fragment, null, node));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { renderSitemapXml } from "../src/sitemap.ts";
+import { renderSitemapXml } from "../src/build/sitemap.ts";
 
 describe("renderSitemapXml", () => {
   it("renders an empty urlset when there are no paths", () => {

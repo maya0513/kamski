@@ -7,10 +7,10 @@ import { cp, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import type { collectBackendInputs } from "./backend-inputs.ts";
 import { navigationSpread, openapiArg, type RenderedRoute } from "./build-helpers.ts";
-import type { KamskiConfig } from "./config.ts";
+import type { KamskiConfig } from "../config.ts";
 import { routeTypesSource, serverEntrySource } from "./entries.ts";
-import type { buildRouteManifest } from "./manifest.ts";
-import { renderDocument } from "./render.ts";
+import type { buildRouteManifest } from "../routing/manifest.ts";
+import { renderDocument } from "../render/render.ts";
 import { renderSitemapXml } from "./sitemap.ts";
 
 /** ページの具体パスから出力ファイルのパスを引く。 */

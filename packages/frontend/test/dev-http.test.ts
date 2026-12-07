@@ -4,13 +4,13 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import type { ServerEntryModule } from "../src/build.ts";
+import type { ServerEntryModule } from "../src/build/build.ts";
 import { resolveConfig } from "../src/config.ts";
-import { createRequestHandler } from "../src/dev-http.ts";
-import type { DevContext, DevState } from "../src/dev.ts";
-import { renderPage } from "../src/render.ts";
-import { AsyncBoundary, renderPageStream } from "../src/stream.ts";
-import { createRouter } from "../src/router.ts";
+import { createRequestHandler } from "../src/dev/dev-http.ts";
+import type { DevContext, DevState } from "../src/dev/dev.ts";
+import { renderPage } from "../src/render/render.ts";
+import { AsyncBoundary, renderPageStream } from "../src/render/stream.ts";
+import { createRouter } from "../src/routing/router.ts";
 import { h } from "preact";
 
 /**

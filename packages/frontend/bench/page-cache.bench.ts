@@ -1,5 +1,5 @@
 import { bench, group, run } from "mitata";
-import { PageCache, cacheKeyFor, requestMayUseCache } from "../src/page-cache.ts";
+import { PageCache, cacheKeyFor, requestMayUseCache } from "../src/routing/page-cache.ts";
 
 /**
  * ページキャッシュのベンチ（第2回チューニングで追加）：

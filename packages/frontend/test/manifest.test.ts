@@ -5,7 +5,7 @@ import {
   expandStaticPaths,
   layoutPatternsFor,
   type StaticPath,
-} from "../src/manifest.ts";
+} from "../src/routing/manifest.ts";
 
 describe("classifyRouteFile", () => {
   it("classifies pages and index files", () => {

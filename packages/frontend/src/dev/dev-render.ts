@@ -11,11 +11,11 @@
  * Request／Response の境界で受け渡す）。
  */
 import type { ServerResponse } from "node:http";
-import type { ServerEntryModule } from "./build.ts";
-import { navigationSpread } from "./build-helpers.ts";
+import type { ServerEntryModule } from "../build/build.ts";
+import { navigationSpread } from "../build/build-helpers.ts";
 import type { DevState } from "./dev.ts";
-import { renderDocument } from "./render.ts";
-import { collectStreamResult } from "./stream.ts";
+import { renderDocument } from "../render/render.ts";
+import { collectStreamResult } from "../render/stream.ts";
 
 const VITE_CLIENT_SCRIPT = '<script type="module" src="/@vite/client"></script>';
 export const RELOAD_PATH = "/__kamski/reload";

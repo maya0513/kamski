@@ -1,8 +1,8 @@
 import { h } from "preact";
 import { render as renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vite-plus/test";
-import { Image, type ImageManifest } from "../src/image.ts";
-import { renderPage } from "../src/render.ts";
+import { Image, type ImageManifest } from "../src/render/image.ts";
+import { renderPage } from "../src/render/render.ts";
 
 const manifest: ImageManifest = {
   "hero.png": {

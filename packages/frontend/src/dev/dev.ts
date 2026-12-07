@@ -29,22 +29,27 @@ import {
   createServer as createViteServer,
   type ViteDevServer,
 } from "vite-plus";
-import { frameworkEntries, loadAppConfig, scanFiles, type ServerEntryModule } from "./build.ts";
-import { collectBackendInputs } from "./backend-inputs.ts";
-import { type KamskiConfig, resolveConfig } from "./config.ts";
+import {
+  frameworkEntries,
+  loadAppConfig,
+  scanFiles,
+  type ServerEntryModule,
+} from "../build/build.ts";
+import { collectBackendInputs } from "../build/backend-inputs.ts";
+import { type KamskiConfig, resolveConfig } from "../config.ts";
 import { createRequestHandler } from "./dev-http.ts";
-import { generateClientModuleEarly } from "./build-helpers.ts";
-import { generateImages } from "./images.ts";
+import { generateClientModuleEarly } from "../build/build-helpers.ts";
+import { generateImages } from "../build/images.ts";
 import {
   islandEntrySource,
   loaderEntrySource,
   routeTypesSource,
   serverEntrySource,
-} from "./entries.ts";
-import { islandNameFromFile } from "./island.ts";
-import { buildRouteManifest } from "./manifest.ts";
+} from "../build/entries.ts";
+import { islandNameFromFile } from "../render/island.ts";
+import { buildRouteManifest } from "../routing/manifest.ts";
 import { isIslandOnlyChange, snapshotSources, snapshotsEqual } from "./dev-watch.ts";
-import { createRouter, type Router } from "./router.ts";
+import { createRouter, type Router } from "../routing/router.ts";
 
 const POLL_MS = 300;
 

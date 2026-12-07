@@ -7,7 +7,7 @@ import {
   parsePattern,
   patternsOverlap,
   sortPatterns,
-} from "../src/router.ts";
+} from "../src/routing/router.ts";
 
 describe("parsePattern", () => {
   it("parses root", () => {

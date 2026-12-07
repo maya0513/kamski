@@ -3,10 +3,10 @@ import { cp, mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { h } from "preact";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { createBunHandler, startBunServer, type BunApp } from "../src/bun.ts";
+import { createBunHandler, startBunServer, type BunApp } from "../src/server/bun.ts";
 import { resolveConfig } from "../src/config.ts";
-import { renderPage } from "../src/render.ts";
-import type { RuntimeEntry } from "../src/runtime.ts";
+import { renderPage } from "../src/render/render.ts";
+import type { RuntimeEntry } from "../src/routing/runtime.ts";
 
 const here = import.meta.dirname;
 const globals = globalThis as Record<string, unknown>;

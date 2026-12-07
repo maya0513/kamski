@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { promisify } from "node:util";
@@ -14,7 +14,7 @@ import {
   scanFiles,
   serverEntrySource,
   type ServerEntryModule,
-} from "../src/build.ts";
+} from "../src/build/build.ts";
 
 const here = import.meta.dirname;
 const execFileAsync = promisify(execFile);
@@ -158,7 +158,8 @@ describe("scanFiles and loadAppConfig", () => {
     expect(fromSrc.internal.endsWith("internal.ts")).toBe(true);
     const distDir = await mkdtemp(join(tmpdir(), "kamski-fw-"));
     await writeFile(join(distDir, "index.js"), "");
-    await writeFile(join(distDir, "client.js"), "");
+    await mkdir(join(distDir, "client"), { recursive: true });
+    await writeFile(join(distDir, "client", "client.js"), "");
     await writeFile(join(distDir, "internal.js"), "");
     const fromDist = frameworkEntries(distDir);
     expect(fromDist.index.endsWith("index.js")).toBe(true);
@@ -166,7 +167,8 @@ describe("scanFiles and loadAppConfig", () => {
     expect(fromDist.internal.endsWith("internal.js")).toBe(true);
     const mixedDir = await mkdtemp(join(tmpdir(), "kamski-fw-mix-"));
     await writeFile(join(mixedDir, "index.js"), "");
-    await writeFile(join(mixedDir, "client.ts"), "");
+    await mkdir(join(mixedDir, "client"), { recursive: true });
+    await writeFile(join(mixedDir, "client", "client.ts"), "");
     const mixed = frameworkEntries(mixedDir);
     expect(mixed.index.endsWith("index.js")).toBe(true);
     expect(mixed.client.endsWith("client.ts")).toBe(true);

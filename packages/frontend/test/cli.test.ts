@@ -1,9 +1,9 @@
 import { cp, mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { main } from "../src/cli.ts";
+import { main } from "../src/cli/cli.ts";
 
-vi.mock("../src/server.ts", () => ({
+vi.mock("../src/server/server.ts", () => ({
   startServer: async () => {
     await Promise.resolve();
     return {
@@ -15,7 +15,7 @@ vi.mock("../src/server.ts", () => ({
   },
 }));
 
-vi.mock("../src/dev.ts", () => ({
+vi.mock("../src/dev/dev.ts", () => ({
   startDevServer: async () => {
     await Promise.resolve();
     return {

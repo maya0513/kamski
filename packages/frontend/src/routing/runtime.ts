@@ -22,8 +22,8 @@
  * リクエストをまたぐ状態はモジュールスコープに持たない（isolate が
  * 退役する環境でも壊れないため）。
  */
-import { navigationSpread } from "./build-helpers.ts";
-import type { KamskiConfig } from "./config.ts";
+import { navigationSpread } from "../build/build-helpers.ts";
+import type { KamskiConfig } from "../config.ts";
 import {
   hasHookCallbacks,
   notifyError,
@@ -39,8 +39,8 @@ import {
   type RenderedPage,
   documentParts,
   renderDocument,
-} from "./render.ts";
-import type { IslandInstance } from "./island.ts";
+} from "../render/render.ts";
+import type { IslandInstance } from "../render/island.ts";
 import type { Router } from "./router.ts";
 
 export interface RuntimeRendered {

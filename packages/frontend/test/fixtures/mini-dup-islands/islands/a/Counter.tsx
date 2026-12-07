@@ -1,4 +1,4 @@
-import { defineIsland } from "../../../../../src/island.ts";
+import { defineIsland } from "../../../../../src/render/island.ts";
 
 function Counter() {
   return <span>a</span>;

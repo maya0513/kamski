@@ -1,6 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vite-plus/test";
-import { ASYNC_SWAP_SCRIPT, AsyncBoundary, asyncSwap, renderPageStream } from "../src/stream.ts";
+import {
+  ASYNC_SWAP_SCRIPT,
+  AsyncBoundary,
+  asyncSwap,
+  renderPageStream,
+} from "../src/render/stream.ts";
 import { taskOf, collectChunks } from "./stream-helpers.ts";
 
 describe("asyncSwap and ASYNC_SWAP_SCRIPT", () => {

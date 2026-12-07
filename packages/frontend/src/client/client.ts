@@ -11,8 +11,8 @@
  * デコードされる（Fresh）。
  */
 import { h, hydrate, render, type ComponentType } from "preact";
-import { parseTrigger, triggerToString, type HydrateTrigger } from "./island.ts";
-import { deserialize } from "./serializer.ts";
+import { parseTrigger, triggerToString, type HydrateTrigger } from "../render/island.ts";
+import { deserialize } from "../serializer.ts";
 
 export * from "./api-client.ts";
 export * from "./form.ts";

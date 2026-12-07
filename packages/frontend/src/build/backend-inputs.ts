@@ -6,7 +6,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { KamskiConfig } from "./config.ts";
+import type { KamskiConfig } from "../config.ts";
 import { scanFiles } from "./build.ts";
 
 /**
@@ -20,7 +20,7 @@ import { scanFiles } from "./build.ts";
  * そちらを優先し、無ければ配布物（dist/*.js）を使う。見つからな
  * ければ null。
  */
-export function frameworkBackendPaths(here: string = import.meta.dirname): {
+export function frameworkBackendPaths(here: string = join(import.meta.dirname, "..")): {
   dispatch: string;
   index: string;
   routeTable: string;
@@ -30,18 +30,18 @@ export function frameworkBackendPaths(here: string = import.meta.dirname): {
     join(here, "..", "..", "..", "@kamski-js", "backend"),
   ];
   for (const base of candidates) {
-    if (existsSync(join(base, "src", "route-table.ts"))) {
+    if (existsSync(join(base, "src", "routing", "route-table.ts"))) {
       return {
-        dispatch: join(base, "src", "dispatch.ts"),
+        dispatch: join(base, "src", "endpoints", "dispatch.ts"),
         index: join(base, "src", "index.ts"),
-        routeTable: join(base, "src", "route-table.ts"),
+        routeTable: join(base, "src", "routing", "route-table.ts"),
       };
     }
-    if (existsSync(join(base, "dist", "route-table.js"))) {
+    if (existsSync(join(base, "dist", "routing", "route-table.js"))) {
       return {
-        dispatch: join(base, "dist", "dispatch.js"),
+        dispatch: join(base, "dist", "endpoints", "dispatch.js"),
         index: join(base, "dist", "index.js"),
-        routeTable: join(base, "dist", "route-table.js"),
+        routeTable: join(base, "dist", "routing", "route-table.js"),
       };
     }
   }

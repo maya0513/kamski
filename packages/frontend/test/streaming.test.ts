@@ -3,16 +3,16 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { h } from "preact";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
-import { renderPage } from "../src/render.ts";
-import { createRouter } from "../src/router.ts";
+import { renderPage } from "../src/render/render.ts";
+import { createRouter } from "../src/routing/router.ts";
 import {
   createRuntimeHandler,
   type RuntimeApp,
   type RuntimeEntry,
   type RuntimeStreamResult,
-} from "../src/runtime.ts";
-import { startServer, type RuntimeServer } from "../src/server.ts";
-import type { IslandInstance } from "../src/island.ts";
+} from "../src/routing/runtime.ts";
+import { startServer, type RuntimeServer } from "../src/server/server.ts";
+import type { IslandInstance } from "../src/render/island.ts";
 
 const here = import.meta.dirname;
 const miniStream = join(here, "fixtures", "mini-stream");

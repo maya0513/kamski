@@ -9,10 +9,10 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
-import { buildAndLoadApp } from "./build.ts";
-import { createRouter } from "./router.ts";
+import { buildAndLoadApp } from "../build/build.ts";
+import { createRouter } from "../routing/router.ts";
 import { sendFetchResponse, toFetchRequest } from "@kamski-js/backend/node";
-import { createRuntimeHandler } from "./runtime.ts";
+import { createRuntimeHandler } from "../routing/runtime.ts";
 import { createStaticResolver } from "./static-files.ts";
 
 export interface RuntimeServer {

@@ -9,14 +9,14 @@ import {
 import { bench, group, run } from "mitata";
 import { h } from "preact";
 import { DEFAULT_CONFIG } from "../src/config.ts";
-import { renderPage } from "../src/render.ts";
-import { createRouter } from "../src/router.ts";
+import { renderPage } from "../src/render/render.ts";
+import { createRouter } from "../src/routing/router.ts";
 import {
   createRuntimeHandler,
   type RuntimeApp,
   type RuntimeEntry,
   type StaticResolver,
-} from "../src/runtime.ts";
+} from "../src/routing/runtime.ts";
 
 /**
  * 統合ハンドラのベンチ：1リクエストは「バックエンドの表引き →

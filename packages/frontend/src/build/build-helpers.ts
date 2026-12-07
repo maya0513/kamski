@@ -8,9 +8,9 @@ import { cp, readdir, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { clientModuleSource } from "./client-module.ts";
-import type { KamskiConfig } from "./config.ts";
-import type { PageMeta } from "./manifest.ts";
-import type { RenderedPage } from "./render.ts";
+import type { KamskiConfig } from "../config.ts";
+import type { PageMeta } from "../routing/manifest.ts";
+import type { RenderedPage } from "../render/render.ts";
 
 /** 描画できたルート1件（renderAll の成功側）。 */
 export interface RenderedRoute {

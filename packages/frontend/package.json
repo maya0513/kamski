@@ -2,7 +2,7 @@
   "name": "@kamski-js/frontend",
   "version": "0.9.0",
   "bin": {
-    "kamski": "./dist/cli-entry.js"
+    "kamski": "./dist/cli/cli-entry.js"
   },
   "files": [
     "dist"
@@ -14,28 +14,28 @@
       "types": "./dist/index.d.ts"
     },
     "./build": {
-      "import": "./dist/build.js",
-      "types": "./dist/build.d.ts"
+      "import": "./dist/build/build.js",
+      "types": "./dist/build/build.d.ts"
     },
     "./client": {
-      "import": "./dist/client.js",
-      "types": "./dist/client.d.ts"
+      "import": "./dist/client/client.js",
+      "types": "./dist/client/client.d.ts"
     },
     "./dev": {
-      "import": "./dist/dev.js",
-      "types": "./dist/dev.d.ts"
+      "import": "./dist/dev/dev.js",
+      "types": "./dist/dev/dev.d.ts"
     },
     "./server": {
-      "import": "./dist/server.js",
-      "types": "./dist/server.d.ts"
+      "import": "./dist/server/server.js",
+      "types": "./dist/server/server.d.ts"
     },
     "./cloudflare": {
-      "import": "./dist/cloudflare.js",
-      "types": "./dist/cloudflare.d.ts"
+      "import": "./dist/server/cloudflare.js",
+      "types": "./dist/server/cloudflare.d.ts"
     },
     "./bun": {
-      "import": "./dist/bun.js",
-      "types": "./dist/bun.d.ts"
+      "import": "./dist/server/bun.js",
+      "types": "./dist/server/bun.d.ts"
     },
     "./internal": {
       "import": "./dist/internal.js",

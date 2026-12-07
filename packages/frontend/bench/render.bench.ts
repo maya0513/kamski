@@ -2,8 +2,8 @@ import { useSignal } from "@preact/signals";
 import { bench, group, run } from "mitata";
 import { type ComponentChildren, h } from "preact";
 import { renderToString } from "preact-render-to-string";
-import { defineIsland } from "../src/island.ts";
-import { renderDocument, renderPage } from "../src/render.ts";
+import { defineIsland } from "../src/render/island.ts";
+import { renderDocument, renderPage } from "../src/render/render.ts";
 
 function Counter(props: { initial: number }): ComponentChildren {
   const count = useSignal(props.initial);

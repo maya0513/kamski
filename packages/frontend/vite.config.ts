@@ -68,14 +68,14 @@ export default defineConfig({
     },
     overrides: [
       {
-        files: ["src/cli.ts"],
+        files: ["src/cli/cli.ts"],
         rules: {
           // CLI の console はそのユーザーインターフェースそのもの。
           "no-console": "off",
         },
       },
       {
-        files: ["src/dev.ts"],
+        files: ["src/dev/dev.ts"],
         rules: {
           // Dev サーバのログはそのユーザーインターフェースそのもの（cli と同じ）。
           "no-console": "off",
@@ -87,7 +87,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/server.ts"],
+        files: ["src/server/server.ts"],
         rules: {
           // 生成されたサーババンドルと listen 後のアドレスは動的な
           // 境界で、その形は契約で固定されている（dev と同じ事情）。
@@ -99,7 +99,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/build-helpers.ts"],
+        files: ["src/build/build-helpers.ts"],
         rules: {
           // 走査はディレクトリを再帰的に逐次たどる（決定的な
           // 順序と比較的安価な IO のため、並行化しない）。
@@ -111,14 +111,14 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/cloudflare.ts"],
+        files: ["src/server/cloudflare.ts"],
         rules: {
           // 静的候補は順序に意味があるため、逐次に引く必要がある。
           "no-await-in-loop": "off",
         },
       },
       {
-        files: ["src/bun.ts"],
+        files: ["src/server/bun.ts"],
         rules: {
           // 生成されたサーババンドルと各ランタイムのグローバルは
           // 動的な境界で、その形は契約で固定されている
@@ -127,7 +127,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/image-codecs.ts"],
+        files: ["src/build/image-codecs.ts"],
         rules: {
           // @jsquash のコーデックモジュールは動的 import と手動
           // 初期化の境界であり、default export の形は各パッケージ
@@ -136,7 +136,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/images.ts"],
+        files: ["src/build/images.ts"],
         rules: {
           // アプリ提供の変換器モジュールは動的 import で読み、
           // 取り出した候補は isTransformer で実行時に検証する
@@ -145,7 +145,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/dev-http.ts"],
+        files: ["src/dev/dev-http.ts"],
         rules: {
           // Api の notes と skipped の報告はサーバのコンソールへ出す。
           "no-console": "off",
@@ -167,7 +167,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/client.ts"],
+        files: ["src/client/client.ts"],
         rules: {
           // ハイドレーション境界は設計上動的：ペイロードの props は
           // 実行時に検証され（isPayloadEntry、オブジェクト検査）、
@@ -179,7 +179,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/api-client.ts"],
+        files: ["src/client/api-client.ts"],
         rules: {
           // 型付きクライアントの境界：宣言から導いた型（ApiClient<Map>）
           // と実行時の素の変換（ApiRequestInput）の接続はこのファイルの
@@ -191,7 +191,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/form.ts"],
+        files: ["src/client/form.ts"],
         rules: {
           // 失敗の受け先である onError 自体の例外（二重障害）では
           // 受け先が残らないため、最後の受け皿として console に
@@ -209,7 +209,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/build.ts"],
+        files: ["src/build/build.ts"],
         rules: {
           // 生成されるエントリのソースには ${...} のリテラルコードが含まれる。
           "no-template-curly-in-string": "off",
@@ -222,7 +222,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/manifest.ts"],
+        files: ["src/routing/manifest.ts"],
         rules: {
           // API ルートの契約は HTTP メソッド名（GET 等）を大文字の
           // 名前付き export とするため、コンストラクタと誤認する
@@ -236,7 +236,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/entries.ts", "src/entry-types.ts"],
+        files: ["src/build/entries.ts", "src/build/entry-types.ts"],
         rules: {
           // 生成されるエントリのソースには ${...} のリテラルコードが含まれる。
           "no-template-curly-in-string": "off",
@@ -272,15 +272,15 @@ export default defineConfig({
     entry: [
       "src/index.ts",
       "src/internal.ts",
-      "src/client.ts",
+      "src/client/client.ts",
       "src/vite.ts",
-      "src/build.ts",
-      "src/dev.ts",
-      "src/server.ts",
-      "src/cloudflare.ts",
-      "src/bun.ts",
-      "src/cli.ts",
-      "src/cli-entry.ts",
+      "src/build/build.ts",
+      "src/dev/dev.ts",
+      "src/server/server.ts",
+      "src/server/cloudflare.ts",
+      "src/server/bun.ts",
+      "src/cli/cli.ts",
+      "src/cli/cli-entry.ts",
     ],
     dts: true,
     format: "esm",
@@ -310,8 +310,8 @@ export default defineConfig({
         "src/index.ts",
         "src/internal.ts",
         "src/ts-reset.d.ts",
-        "src/cli-entry.ts",
-        "src/runtime-api.ts",
+        "src/cli/cli-entry.ts",
+        "src/routing/runtime-api.ts",
       ],
       thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },
     },

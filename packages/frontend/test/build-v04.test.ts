@@ -3,7 +3,7 @@ import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vite-plus/test";
-import { buildApp } from "../src/build.ts";
+import { buildApp } from "../src/build/build.ts";
 
 const here = import.meta.dirname;
 const execFileAsync = promisify(execFile);

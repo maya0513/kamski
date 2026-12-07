@@ -25,7 +25,7 @@ import {
 } from "./island.ts";
 import { ImageContext, type ImageManifest } from "./image.ts";
 import type { RenderedPage } from "./render.ts";
-import type { RuntimeStreamResult } from "./runtime.ts";
+import type { RuntimeStreamResult } from "../routing/runtime.ts";
 
 /** 境界の入れ子の深さの上限（自己再帰するタスクへの歯止め）。 */
 const MAX_GENERATION = 100;

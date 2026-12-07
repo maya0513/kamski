@@ -15,7 +15,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { scanFiles } from "./build-helpers.ts";
-import type { KamskiConfig } from "./config.ts";
+import type { KamskiConfig } from "../config.ts";
 import { defaultImageTransformer, imageFormatFromPath } from "./image-codecs.ts";
 import type {
   DecodedImage,
@@ -23,7 +23,7 @@ import type {
   ImageManifest,
   ImageManifestEntry,
   ImageTransformer,
-} from "./image.ts";
+} from "../render/image.ts";
 
 /** 既定の変種の幅（px）。元画像より大きい幅は生成しない。 */
 export const DEFAULT_IMAGE_WIDTHS: readonly number[] = [320, 640, 960, 1280];

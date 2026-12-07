@@ -9,7 +9,7 @@
  */
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
-import type { StaticResolver } from "./runtime.ts";
+import type { StaticResolver } from "../routing/runtime.ts";
 
 export const MIME_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",

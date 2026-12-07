@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 import { h } from "preact";
-import type { ServerEntryModule } from "../src/build.ts";
+import type { ServerEntryModule } from "../src/build/build.ts";
 import { resolveConfig } from "../src/config.ts";
-import { createRequestHandler } from "../src/dev-http.ts";
-import type { DevContext, DevState } from "../src/dev.ts";
-import { renderPage } from "../src/render.ts";
-import { createRouter } from "../src/router.ts";
+import { createRequestHandler } from "../src/dev/dev-http.ts";
+import type { DevContext, DevState } from "../src/dev/dev.ts";
+import { renderPage } from "../src/render/render.ts";
+import { createRouter } from "../src/routing/router.ts";
 
 /**
  * Dev とランタイムの配信規則の一致の検証：エンドポイントの判定

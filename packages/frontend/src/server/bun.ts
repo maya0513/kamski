@@ -13,10 +13,10 @@
  * 場合は、サーブを始める時点で明示的に落とす。
  */
 import { join, resolve } from "node:path";
-import { buildAndLoadApp } from "./build.ts";
-import type { KamskiConfig } from "./config.ts";
-import { createRouter } from "./router.ts";
-import { createRuntimeHandler, type RuntimeApp, type RuntimeEntry } from "./runtime.ts";
+import { buildAndLoadApp } from "../build/build.ts";
+import type { KamskiConfig } from "../config.ts";
+import { createRouter } from "../routing/router.ts";
+import { createRuntimeHandler, type RuntimeApp, type RuntimeEntry } from "../routing/runtime.ts";
 import { createStaticResolver } from "./static-files.ts";
 
 export interface BunServer {

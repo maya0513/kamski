@@ -21,15 +21,15 @@ import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { collectBackendInputs } from "./backend-inputs.ts";
 import { writeBuildExtras, writeRenderedPages, writeServerEntry } from "./build-outputs.ts";
-import { writeCloudflareOutput } from "./cloudflare-files.ts";
+import { writeCloudflareOutput } from "../server/cloudflare-files.ts";
 import { generateImages } from "./images.ts";
 import type { DispatchHooks } from "@kamski-js/backend";
-import { type KamskiConfig, resolveConfig } from "./config.ts";
-import { islandNameFromFile } from "./island.ts";
+import { type KamskiConfig, resolveConfig } from "../config.ts";
+import { islandNameFromFile } from "../render/island.ts";
 import { loadVite } from "./lazy-vite.ts";
-import { buildRouteManifest, type RouteManifest } from "./manifest.ts";
-import type { Middleware } from "./runtime-api.ts";
-import type { RuntimeRenderResult } from "./runtime.ts";
+import { buildRouteManifest, type RouteManifest } from "../routing/manifest.ts";
+import type { Middleware } from "../routing/runtime-api.ts";
+import type { RuntimeRenderResult } from "../routing/runtime.ts";
 import {
   copyPublicFiles,
   generateClientModuleEarly,
@@ -124,7 +124,7 @@ export async function buildAndLoadApp(root: string): Promise<BuiltApp> {
   return { config, entry, manifest };
 }
 
-export function frameworkEntries(here: string = import.meta.dirname): {
+export function frameworkEntries(here: string = join(import.meta.dirname, "..")): {
   index: string;
   client: string;
   internal: string;
@@ -132,9 +132,9 @@ export function frameworkEntries(here: string = import.meta.dirname): {
   const index = existsSync(join(here, "index.ts"))
       ? join(here, "index.ts")
       : join(here, "index.js"),
-    client = existsSync(join(here, "client.ts"))
-      ? join(here, "client.ts")
-      : join(here, "client.js"),
+    client = existsSync(join(here, "client", "client.ts"))
+      ? join(here, "client", "client.ts")
+      : join(here, "client", "client.js"),
     internal = existsSync(join(here, "internal.ts"))
       ? join(here, "internal.ts")
       : join(here, "internal.js");
@@ -356,7 +356,7 @@ async function buildClientAssets(args: ClientAssetsArgs): Promise<string> {
   // 状態に繋がらず、ハイドレーションが壊れる。
   const { build: viteBuild } = await loadVite();
   const assetsDir = join(args.outDir, "assets"),
-    frameworkDir = dirname(args.frameworkClient),
+    frameworkDir = join(dirname(args.frameworkClient), ".."),
     clientBuild = (await viteBuild({
       root: args.root,
       configFile: false,

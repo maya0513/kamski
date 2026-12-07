@@ -7,8 +7,8 @@ import {
   islandNameFromFile,
   parseTrigger,
   triggerToString,
-} from "../src/island.ts";
-import { escapeAttr, escapeText, renderDocument, renderPage } from "../src/render.ts";
+} from "../src/render/island.ts";
+import { escapeAttr, escapeText, renderDocument, renderPage } from "../src/render/render.ts";
 
 function Counter(props: { initial: number }) {
   return <button type="button">count {props.initial}</button>;

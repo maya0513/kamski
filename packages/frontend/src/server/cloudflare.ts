@@ -18,14 +18,14 @@
  * セッション保存やページキャッシュのようなメモリ上の状態は
  * isolate を跨がない（isolate が退役すれば消える）。
  */
-import type { KamskiConfig } from "./config.ts";
-import { createRouter } from "./router.ts";
+import type { KamskiConfig } from "../config.ts";
+import { createRouter } from "../routing/router.ts";
 import {
   createRuntimeHandler,
   type RuntimeApp,
   type RuntimeEntry,
   type StaticResolver,
-} from "./runtime.ts";
+} from "../routing/runtime.ts";
 
 /** Workers Assets バインディングの、静的解決に使う部分だけの形。 */
 export interface WorkerAssets {

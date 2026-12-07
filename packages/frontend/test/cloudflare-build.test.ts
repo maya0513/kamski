@@ -1,8 +1,8 @@
 import { cp, mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { buildApp } from "../src/build.ts";
-import { writeCloudflareOutput } from "../src/cloudflare-files.ts";
+import { buildApp } from "../src/build/build.ts";
+import { writeCloudflareOutput } from "../src/server/cloudflare-files.ts";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
 
 const here = import.meta.dirname;

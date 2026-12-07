@@ -1,5 +1,5 @@
 import { bench, group, run } from "mitata";
-import { createRouter, matchPattern } from "../src/router.ts";
+import { createRouter, matchPattern } from "../src/routing/router.ts";
 
 const routes = [
   { pattern: "/", value: "home" },

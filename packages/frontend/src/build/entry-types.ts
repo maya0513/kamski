@@ -4,7 +4,7 @@
  * 組み立てる部分（entries.ts から分割）。
  * ルートの型は静的チェック用であり、実行時の経路とは独立している。
  */
-import type { KamskiConfig } from "./config.ts";
+import type { KamskiConfig } from "../config.ts";
 /**
  * 利用者プロジェクト向けのルート型（.kamski/types.d.ts の中身）。
  * パターンのリテラル型と、パターンごとの params の型を宣言する。

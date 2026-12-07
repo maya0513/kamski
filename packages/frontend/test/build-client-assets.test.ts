@@ -2,7 +2,7 @@ import { cp, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
-import { buildApp } from "../src/build.ts";
+import { buildApp } from "../src/build/build.ts";
 
 const here = import.meta.dirname;
 const mini = join(here, "fixtures", "mini");

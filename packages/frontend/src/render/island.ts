@@ -22,7 +22,7 @@ import {
   h,
 } from "preact";
 import { useContext } from "preact/hooks";
-import { serialize } from "./serializer.ts";
+import { serialize } from "../serializer.ts";
 
 export type HydrateTrigger = "load" | "idle" | "visible" | "only" | { media: string };
 

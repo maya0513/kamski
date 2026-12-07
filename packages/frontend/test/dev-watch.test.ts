@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig } from "../src/config.ts";
-import type { DevContext } from "../src/dev.ts";
-import { isIslandOnlyChange, snapshotSources, snapshotsEqual } from "../src/dev-watch.ts";
+import type { DevContext } from "../src/dev/dev.ts";
+import { isIslandOnlyChange, snapshotSources, snapshotsEqual } from "../src/dev/dev-watch.ts";
 
 async function makeApp(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "kamski-dev-watch-"));

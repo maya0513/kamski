@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
-import { renderPage } from "../src/render.ts";
-import { createRouter } from "../src/router.ts";
-import { createRuntimeHandler, type RuntimeApp, type RuntimeEntry } from "../src/runtime.ts";
-import type { Middleware } from "../src/runtime-api.ts";
+import { renderPage } from "../src/render/render.ts";
+import { createRouter } from "../src/routing/router.ts";
+import {
+  createRuntimeHandler,
+  type RuntimeApp,
+  type RuntimeEntry,
+} from "../src/routing/runtime.ts";
+import type { Middleware } from "../src/routing/runtime-api.ts";
 import { h } from "preact";
 
 const config: KamskiConfig = resolveConfig({ title: "runtime test" });

@@ -34,13 +34,13 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (command === "dev") {
-    const { startDevServer } = await import("./dev.ts");
+    const { startDevServer } = await import("../dev/dev.ts");
     const server = await startDevServer(resolve(root ?? "."));
     console.log(`dev server: http://localhost:${server.port}/`);
     return 0;
   }
   if (command === "start") {
-    const { startServer } = await import("./server.ts");
+    const { startServer } = await import("../server/server.ts");
     const server = await startServer(resolve(root ?? "."));
     console.log(`server: http://localhost:${server.port}/`);
     return 0;
@@ -49,7 +49,7 @@ export async function main(argv: string[]): Promise<number> {
     console.error(`unknown command: ${command}\n${USAGE}`);
     return 1;
   }
-  const { buildApp } = await import("./build.ts");
+  const { buildApp } = await import("../build/build.ts");
   const result = await buildApp(resolve(root ?? "."));
   for (const file of result.written) {
     console.log(`built ${file}`);

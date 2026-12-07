@@ -1,9 +1,9 @@
 import { bench, group, run } from "mitata";
 import { h } from "preact";
-import { createWorker, type WorkerApp } from "../src/cloudflare.ts";
+import { createWorker, type WorkerApp } from "../src/server/cloudflare.ts";
 import { DEFAULT_CONFIG } from "../src/config.ts";
-import { renderPage } from "../src/render.ts";
-import type { RuntimeEntry } from "../src/runtime.ts";
+import { renderPage } from "../src/render/render.ts";
+import type { RuntimeEntry } from "../src/routing/runtime.ts";
 
 /**
  * Workers アダプタのベンチ：生成 Worker の fetch 1リクエスト
