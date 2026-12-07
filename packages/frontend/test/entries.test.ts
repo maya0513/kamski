@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { clientModuleSource } from "../src/client-module.ts";
-import { routeTypesSource, serverEntrySource } from "../src/entries.ts";
+import { loaderEntrySource, routeTypesSource, serverEntrySource } from "../src/entries.ts";
 
 function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[]): string {
   return serverEntrySource({
@@ -154,6 +154,29 @@ describe("serverEntrySource load wiring", () => {
     expect(source).toContain("return resolveLoadOutcome(pattern, value);");
     expect(source).toContain("redirects cannot be represented in static output");
     expect(source).toContain("returned notFound(); the page was skipped in static output");
+  });
+});
+
+describe("loaderEntrySource", () => {
+  it("mounts islands only by default", () => {
+    const source = loaderEntrySource("/fw/client.ts");
+    expect(source).toContain('import { mountIslands } from "/fw/client.ts";');
+    expect(source).toContain("await mountIslands();");
+    expect(source).not.toContain("installClientNavigation");
+  });
+
+  it("installs client navigation when enabled", () => {
+    const source = loaderEntrySource("/fw/client.ts", { navigation: true });
+    expect(source).toContain(
+      'import { installClientNavigation, mountIslands } from "/fw/client.ts";',
+    );
+    expect(source).toContain("installClientNavigation();");
+    expect(source).toContain("await mountIslands();");
+  });
+
+  it("treats navigation: false like the default", () => {
+    const source = loaderEntrySource("/fw/client.ts", { navigation: false });
+    expect(source).not.toContain("installClientNavigation");
   });
 });
 

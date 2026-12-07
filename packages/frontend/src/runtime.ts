@@ -19,6 +19,7 @@
  * リクエストをまたぐ状態はモジュールスコープに持たない（isolate が
  * 退役する環境でも壊れないため）。
  */
+import { navigationSpread } from "./build-helpers.ts";
 import type { KamskiConfig } from "./config.ts";
 import type { PageMeta } from "./manifest.ts";
 import type { Middleware } from "./runtime-api.ts";
@@ -87,6 +88,13 @@ function documentResponse(app: RuntimeApp, status: number, rendered: RuntimeRend
     page: rendered.page,
     title: rendered.title,
     ...(rendered.meta === undefined ? {} : { meta: rendered.meta }),
+    // CSR ナビゲーションが有効で island のないページには、横取り
+    // 専用のスクリプトタグが要る（island のあるページは loader が担う）。
+    ...navigationSpread({
+      islandCount: rendered.page.islands.length,
+      loaderSrc: "/assets/client.js",
+      navigation: app.config.clientNavigation === true,
+    }),
   });
   return new Response(html, {
     headers: { "content-type": "text/html; charset=utf-8" },

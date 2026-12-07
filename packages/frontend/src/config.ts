@@ -17,6 +17,12 @@ export interface KamskiConfig {
   serverFile: string;
   title: string;
   lang: string;
+  /**
+   * CSR ナビゲーション（HTML 差し替え型の画面遷移）を有効にする。
+   * 既定は無効（通常の画面遷移）。有効にすると、クライアントの
+   * loader がリンククリックを横取りして本文を差し替える。
+   */
+  clientNavigation?: boolean;
 }
 
 export const DEFAULT_CONFIG: KamskiConfig = {

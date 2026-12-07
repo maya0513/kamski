@@ -110,6 +110,139 @@ export interface MountIslandsOptions {
   importModule?(src: string): Promise<unknown>;
 }
 
+export type NavigationFetchHtml = (url: string) => Promise<string>;
+export type NavigationRemount = (url: string) => void;
+export type NavigationFallback = (url: string) => void;
+
+export interface ClientNavigationOptions {
+  /** 遷移先の HTML を取得する（テストで差し替えられるよう注入可能にする）。 */
+  fetchHtml?: NavigationFetchHtml;
+  /** 差し替え後に新しいページの island を目覚めさせる処理。 */
+  remount?: NavigationRemount;
+  /** 差し替えに失敗したときの通常遷移への逃げ道。 */
+  fallback?: NavigationFallback;
+}
+
+/**
+ * CSR ナビゲーション（Sol 式の HTML 差し替え）を有効にする。
+ * 設定（clientNavigation）で有効にしたアプリの loader だけが
+ * これを呼ぶ。無効なアプリでは従来の通常遷移のままである。
+ *
+ * 横取りするのは、同一オリジンへの通常の左クリックだけである
+ * （修飾キー・別タブ・ダウンロード・別オリジン・同一ページ内は
+ * ブラウザの定石通り素通し）。遷移は HTML を取得して本文を
+ * 差し替え、履歴を更新し、新しい island をハイドレーション
+ * する。取得や差し替えに失敗したら通常遷移（fallback）に倒す。
+ * 戻り値は無効化の関数。
+ */
+export function installClientNavigation(options?: ClientNavigationOptions): () => void {
+  const fetchHtml =
+      options?.fetchHtml ??
+      (async (url: string): Promise<string> => {
+        const response = await globalThis.fetch(url);
+        if (!response.ok) {
+          throw new Error(`navigation fetch failed: ${response.status}`);
+        }
+        const text = await response.text();
+        return text;
+      }),
+    fallback =
+      options?.fallback ??
+      ((url: string): void => {
+        globalThis.location.assign(url);
+      }),
+    remount =
+      options?.remount ??
+      ((url: string): void => {
+        mountIslands().then(undefined, () => {
+          // 差し替え自体は済んでいるため、island の目覚めに
+          // 失敗したら通常遷移で読み直す。
+          fallback(url);
+        });
+      });
+  const navigate = async (url: string, push: boolean): Promise<boolean> => {
+    try {
+      const html = await fetchHtml(url),
+        doc = new DOMParser().parseFromString(html, "text/html");
+      // Parser が作るスクリプトは実行されないが、外向きのものは
+      // 差し替え後の文書に持ち込まない（loader は現在の文書の
+      // ものが既に動いている）。ペイロード（src なし）は残す。
+      for (const script of doc.querySelectorAll("script[src]")) {
+        script.remove();
+      }
+      document.title = doc.title;
+      document.body.replaceWith(doc.body);
+      if (push) {
+        globalThis.history.pushState(null, "", url);
+      }
+      globalThis.scrollTo(0, 0);
+      remount(url);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const startNavigation = (url: string, push: boolean): void => {
+    navigate(url, push)
+      .then((ok) => {
+        if (!ok) {
+          fallback(url);
+        }
+      })
+      .catch((error: unknown) => {
+        // 失敗は navigate が false で返すため、ここに来るのは
+        // fallback 自体の例外だけである。受け先は残っていない
+        // ため、最後の受け皿としてコンソールに残す。
+        console.error(error);
+      });
+  };
+  const onClick = (event: MouseEvent): void => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    const { target } = event;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    const anchor = target.closest<HTMLAnchorElement>("a[href]");
+    if (anchor === null || anchor.hasAttribute("download")) {
+      return;
+    }
+    const targetAttr = anchor.getAttribute("target");
+    if (targetAttr !== null && targetAttr !== "_self") {
+      return;
+    }
+    const url = new URL(anchor.href),
+      here = globalThis.location;
+    if (url.origin !== here.origin) {
+      return;
+    }
+    if (url.pathname === here.pathname && url.search === here.search) {
+      // 同一ページ（ハッシュだけの移動を含む）はブラウザに任せる。
+      return;
+    }
+    event.preventDefault();
+    startNavigation(`${url.pathname}${url.search}${url.hash}`, true);
+  };
+  const onPopState = (): void => {
+    const here = globalThis.location;
+    startNavigation(`${here.pathname}${here.search}${here.hash}`, false);
+  };
+  document.addEventListener("click", onClick);
+  globalThis.addEventListener("popstate", onPopState);
+  return (): void => {
+    document.removeEventListener("click", onClick);
+    globalThis.removeEventListener("popstate", onPopState);
+  };
+}
+
 async function defaultImportModule(src: string): Promise<unknown> {
   const mod: unknown = await import(
     /* @vite-ignore */

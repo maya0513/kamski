@@ -43,6 +43,23 @@ export function partitionRendered(rendered: readonly RenderAllItem[]): {
 }
 
 /**
+ * CSR ナビゲーションのスクリプトを文書に足す条件の振り分け。
+ * 有効化されていて、island のないページ（loader が出ないページ）
+ * のときだけ navigationSrc を渡す。build・runtime・dev の3か所が
+ * 同じ規則を使う。
+ */
+export function navigationSpread(args: {
+  navigation: boolean;
+  loaderSrc: string | undefined;
+  islandCount: number;
+}): { navigationSrc?: string } {
+  if (args.navigation && args.loaderSrc !== undefined && args.islandCount === 0) {
+    return { navigationSrc: args.loaderSrc };
+  }
+  return {};
+}
+
+/**
  * 型付きクライアント（.kamski/client.ts）を書き出す。
  * エンドポイントのないアプリでは生成しない。
  */

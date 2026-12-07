@@ -27,7 +27,12 @@ import { islandNameFromFile } from "./island.ts";
 import { buildRouteManifest } from "./manifest.ts";
 import type { Middleware } from "./runtime-api.ts";
 import type { RuntimeRenderResult } from "./runtime.ts";
-import { partitionRendered, writeClientModule, type RenderAllItem } from "./build-helpers.ts";
+import {
+  navigationSpread,
+  partitionRendered,
+  writeClientModule,
+  type RenderAllItem,
+} from "./build-helpers.ts";
 import {
   islandEntrySource,
   loaderEntrySource,
@@ -204,8 +209,10 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
 
   const written: string[] = [];
   const usedIslandNames = new Set(routes.flatMap((r) => r.page.islands.map((i) => i.name)));
+  // CSR ナビゲーションが有効なら、island のないアプリでも loader が要る。
+  const navigation = config.clientNavigation === true;
   const loaderSrc =
-    usedIslandNames.size > 0
+    usedIslandNames.size > 0 || navigation
       ? await buildClientAssets({
           root,
           workDir,
@@ -216,6 +223,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
           frameworkClient: framework.client,
           alias,
           written,
+          navigation,
         })
       : undefined;
 
@@ -226,6 +234,11 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
         title: route.title,
         ...(route.meta === undefined ? {} : { meta: route.meta }),
         ...(loaderSrc === undefined ? {} : { loaderSrc }),
+        ...navigationSpread({
+          islandCount: route.page.islands.length,
+          loaderSrc,
+          navigation,
+        }),
       }),
       target = outputPathFor(outDir, route.path);
     await mkdir(dirname(target), { recursive: true });
@@ -282,6 +295,8 @@ interface ClientAssetsArgs {
   frameworkClient: string;
   alias: { find: string | RegExp; replacement: string }[];
   written: string[];
+  /** CSR ナビゲーションの有効化（loader に横取りを入れ込む）。 */
+  navigation: boolean;
 }
 
 interface ViteBuildOutput {
@@ -301,7 +316,10 @@ async function buildClientAssets(args: ClientAssetsArgs): Promise<string> {
   }
   // Loader 本体（ペイロードを読み、モジュールを個別に読み込む）。
   const loaderEntry = join(args.workDir, "entry-client.tsx");
-  await writeFile(loaderEntry, loaderEntrySource(args.frameworkClient));
+  await writeFile(
+    loaderEntry,
+    loaderEntrySource(args.frameworkClient, { navigation: args.navigation }),
+  );
   // Loader と island は1回の lib ビルドで作る。アプリ形式のビルドは
   // Entry の export を落としてしまうため（island モジュールは default
   // Export が本体）、lib 形式で export を残す。1回にまとめるのは、

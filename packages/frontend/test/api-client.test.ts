@@ -72,23 +72,6 @@ describe("createApiClient", () => {
     expect(calls[0]?.url).toBe("http://api.example/api/users/a%2Fb?n=2&q=x+y");
   });
 
-  it("serializes boolean and bigint values and rejects non-scalar values", async () => {
-    const { fetch, calls } = stubFetch(jsonResponse(200, {})),
-      client = makeClient({ fetch });
-    await client.request("GET /api/users/[id]", {
-      params: { id: 10n },
-      query: { flag: true },
-    });
-    expect(calls[0]?.url).toBe("/api/users/10?flag=true");
-    await expect(
-      client.request("GET /api/users/[id]", { params: { id: { nested: true } } }),
-    ).rejects.toThrow(TypeError);
-    await expect(
-      client.request("GET /api/users/[id]", { params: { id: "1" }, query: { bad: [1] } }),
-    ).rejects.toThrow(TypeError);
-    expect(calls).toHaveLength(1);
-  });
-
   it("sends a JSON body with the declared headers", async () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, { echo: "hi" })),
       client = makeClient({ fetch, headers: { authorization: "Bearer token" } });
@@ -156,28 +139,6 @@ describe("createApiClient", () => {
     expect((textError as ApiError).body).toBe("boom");
   });
 
-  it("throws a plain ApiError when a 400 body is not a validation failure object", async () => {
-    const textStub = stubFetch(new Response("bad", { status: 400 })),
-      textClient = makeClient({ fetch: textStub.fetch });
-    const textError: unknown = await textClient.request("GET /api/health").then(
-      () => null,
-      (error_: unknown) => error_,
-    );
-    expect(textError).toBeInstanceOf(ApiError);
-    expect(textError).not.toBeInstanceOf(ValidationError);
-    expect((textError as ApiError).body).toBe("bad");
-
-    const nullStub = stubFetch(jsonResponse(400, null)),
-      nullClient = makeClient({ fetch: nullStub.fetch });
-    const nullError: unknown = await nullClient.request("GET /api/health").then(
-      () => null,
-      (error_: unknown) => error_,
-    );
-    expect(nullError).toBeInstanceOf(ApiError);
-    expect(nullError).not.toBeInstanceOf(ValidationError);
-    expect((nullError as ApiError).body).toBeNull();
-  });
-
   it("returns undefined for an empty success body and text for a non-JSON body", async () => {
     const empty = stubFetch(new Response(null, { status: 204 })),
       client = makeClient({ fetch: empty.fetch });
@@ -200,6 +161,47 @@ describe("createApiClient", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("createApiClient edge cases", () => {
+  it("serializes boolean and bigint values and rejects non-scalar values", async () => {
+    const { fetch, calls } = stubFetch(jsonResponse(200, {})),
+      client = makeClient({ fetch });
+    await client.request("GET /api/users/[id]", {
+      params: { id: 10n },
+      query: { flag: true },
+    });
+    expect(calls[0]?.url).toBe("/api/users/10?flag=true");
+    await expect(
+      client.request("GET /api/users/[id]", { params: { id: { nested: true } } }),
+    ).rejects.toThrow(TypeError);
+    await expect(
+      client.request("GET /api/users/[id]", { params: { id: "1" }, query: { bad: [1] } }),
+    ).rejects.toThrow(TypeError);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("throws a plain ApiError when a 400 body is not a validation failure object", async () => {
+    const textStub = stubFetch(new Response("bad", { status: 400 })),
+      textClient = makeClient({ fetch: textStub.fetch });
+    const textError: unknown = await textClient.request("GET /api/health").then(
+      () => null,
+      (error_: unknown) => error_,
+    );
+    expect(textError).toBeInstanceOf(ApiError);
+    expect(textError).not.toBeInstanceOf(ValidationError);
+    expect((textError as ApiError).body).toBe("bad");
+
+    const nullStub = stubFetch(jsonResponse(400, null)),
+      nullClient = makeClient({ fetch: nullStub.fetch });
+    const nullError: unknown = await nullClient.request("GET /api/health").then(
+      () => null,
+      (error_: unknown) => error_,
+    );
+    expect(nullError).toBeInstanceOf(ApiError);
+    expect(nullError).not.toBeInstanceOf(ValidationError);
+    expect((nullError as ApiError).body).toBeNull();
   });
 });
 

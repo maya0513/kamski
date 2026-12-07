@@ -1,0 +1,281 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { installClientNavigation } from "../src/client.ts";
+
+const nextHtml = [
+  "<!doctype html><html><head><title>Next</title></head><body>",
+  "<main>next page</main>",
+  '<script src="/assets/client.js"></script>',
+  '<script type="application/json" data-kamski-payload>[]</script>',
+  "</body></html>",
+].join("");
+
+function setupLink(href: string, extra = ""): HTMLAnchorElement {
+  document.body.innerHTML = `<main>current</main><a href="${href}"${extra}>go</a>`;
+  const anchor = document.querySelector("a");
+  if (!(anchor instanceof HTMLAnchorElement)) {
+    throw new TypeError("anchor missing");
+  }
+  return anchor;
+}
+
+function click(el: Element, init: MouseEventInit = {}): MouseEvent {
+  const event = new MouseEvent("click", { bubbles: true, cancelable: true, ...init });
+  el.dispatchEvent(event);
+  return event;
+}
+
+async function flush(): Promise<void> {
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
+function spies(html: string = nextHtml) {
+  return {
+    fallback: vi.fn(),
+    fetchHtml: vi.fn(async (): Promise<string> => {
+      await Promise.resolve();
+      return html;
+    }),
+    remount: vi.fn(),
+  };
+}
+
+function preventDefault(event: Event): void {
+  event.preventDefault();
+}
+
+/**
+ * 横取りしないクリックの検証用。happy-dom は preventDefault
+ * されなかったクリックで実際に画面遷移してしまい、以降の
+ * テストの location を汚すため、横取り側の後に安全側の
+ * リスナを置いて既定の遷移だけを止める（横取り側の判定は
+ * 先に走るので、検証したい分岐はそのまま通る）。
+ */
+function installGuarded(parts: ReturnType<typeof spies>): () => void {
+  const uninstall = installClientNavigation(parts);
+  document.addEventListener("click", preventDefault);
+  return (): void => {
+    document.removeEventListener("click", preventDefault);
+    uninstall();
+  };
+}
+
+afterEach(() => {
+  document.body.innerHTML = "";
+  vi.restoreAllMocks();
+});
+
+describe("installClientNavigation", () => {
+  beforeEach(() => {
+    globalThis.history.pushState(null, "", "/");
+    document.title = "Start";
+  });
+
+  it("swaps the body, updates title and history, and remounts", async () => {
+    const anchor = setupLink("/next?x=1#frag"),
+      parts = spies(),
+      uninstall = installClientNavigation(parts);
+    const event = click(anchor);
+    expect(event.defaultPrevented).toBe(true);
+    await flush();
+    expect(parts.fetchHtml).toHaveBeenCalledWith("/next?x=1#frag");
+    expect(document.title).toBe("Next");
+    expect(document.body.querySelector("main")?.textContent).toBe("next page");
+    expect(document.body.querySelector("script[src]")).toBeNull();
+    expect(document.body.querySelector("script[data-kamski-payload]")).not.toBeNull();
+    expect(globalThis.location.pathname).toBe("/next");
+    expect(globalThis.location.search).toBe("?x=1");
+    expect(parts.remount).toHaveBeenCalledWith("/next?x=1#frag");
+    expect(parts.fallback).not.toHaveBeenCalled();
+    uninstall();
+  });
+
+  it("navigates on popstate without pushing a new entry", async () => {
+    setupLink("/unused");
+    const parts = spies(),
+      uninstall = installClientNavigation(parts);
+    globalThis.history.pushState(null, "", "/target");
+    globalThis.dispatchEvent(new PopStateEvent("popstate"));
+    await flush();
+    expect(parts.fetchHtml).toHaveBeenCalledWith("/target");
+    expect(document.body.querySelector("main")?.textContent).toBe("next page");
+    expect(globalThis.location.pathname).toBe("/target");
+    uninstall();
+  });
+
+  it("falls back to a full navigation when fetching fails", async () => {
+    const anchor = setupLink("/broken"),
+      parts = spies();
+    parts.fetchHtml.mockRejectedValue(new Error("offline"));
+    const uninstall = installClientNavigation(parts);
+    click(anchor);
+    await flush();
+    expect(parts.fallback).toHaveBeenCalledWith("/broken");
+    expect(document.body.querySelector("main")?.textContent).toBe("current");
+    uninstall();
+  });
+
+  it("leaves modified and non-left clicks to the browser", async () => {
+    const anchor = setupLink("/next"),
+      parts = spies(),
+      uninstall = installGuarded(parts);
+    click(anchor, { ctrlKey: true });
+    click(anchor, { metaKey: true });
+    click(anchor, { shiftKey: true });
+    click(anchor, { altKey: true });
+    click(anchor, { button: 2 });
+    await flush();
+    expect(parts.fetchHtml).not.toHaveBeenCalled();
+    uninstall();
+  });
+
+  it("leaves prevented, non-anchor, and document clicks alone", async () => {
+    const anchor = setupLink("/next"),
+      parts = spies();
+    document.addEventListener("click", preventDefault);
+    const uninstall = installClientNavigation(parts);
+    click(anchor);
+    document.removeEventListener("click", preventDefault);
+    const span = document.createElement("span");
+    document.body.append(span);
+    click(span);
+    document.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    await flush();
+    expect(parts.fetchHtml).not.toHaveBeenCalled();
+    uninstall();
+  });
+
+  it("leaves download, other-target, cross-origin, and same-page links alone", async () => {
+    const parts = spies(),
+      uninstall = installGuarded(parts);
+    click(setupLink("/next", " download"));
+    click(setupLink("/next", ' target="_blank"'));
+    click(setupLink("https://example.com/next"));
+    click(setupLink("/"));
+    click(setupLink("#section"));
+    await flush();
+    expect(parts.fetchHtml).not.toHaveBeenCalled();
+    uninstall();
+  });
+
+  it("honors target=_self links", async () => {
+    const anchor = setupLink("/next", ' target="_self"'),
+      parts = spies(),
+      uninstall = installClientNavigation(parts);
+    click(anchor);
+    await flush();
+    expect(parts.fetchHtml).toHaveBeenCalledWith("/next");
+    uninstall();
+  });
+});
+
+describe("installClientNavigation defaults", () => {
+  beforeEach(() => {
+    globalThis.history.pushState(null, "", "/");
+    document.title = "Start";
+  });
+
+  it("uses the global fetch by default and falls back on a failure status", async () => {
+    const anchor = setupLink("/next"),
+      parts = spies();
+    const fetchSpy = vi.fn(async (): Promise<Response> => {
+      await Promise.resolve();
+      return new Response(nextHtml, { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+    const uninstall = installClientNavigation({
+      fallback: parts.fallback,
+      remount: parts.remount,
+    });
+    click(anchor);
+    await flush();
+    expect(document.body.querySelector("main")?.textContent).toBe("next page");
+    fetchSpy.mockImplementation(async (): Promise<Response> => {
+      await Promise.resolve();
+      return new Response("no", { status: 404 });
+    });
+    click(setupLink("/missing"));
+    await flush();
+    expect(parts.fallback).toHaveBeenCalledWith("/missing");
+    uninstall();
+    vi.unstubAllGlobals();
+  });
+
+  it("remounts with the default remount and falls back when an island is missing", async () => {
+    const anchor = setupLink("/next"),
+      parts = spies();
+    const uninstall = installClientNavigation({
+      fallback: parts.fallback,
+      fetchHtml: parts.fetchHtml,
+    });
+    click(anchor);
+    await flush();
+    expect(parts.fallback).not.toHaveBeenCalled();
+    const brokenHtml = [
+      "<!doctype html><html><head><title>Broken</title></head><body>",
+      "<main>no island element</main>",
+      '<script type="application/json" data-kamski-payload>[{"id":0,"name":"Counter","src":"/x.js","trigger":"load","props":"{}"}]</script>',
+      "</body></html>",
+    ].join("");
+    parts.fetchHtml.mockResolvedValue(brokenHtml);
+    click(setupLink("/broken-island"));
+    await flush();
+    expect(parts.fallback).toHaveBeenCalledWith("/broken-island");
+    uninstall();
+  });
+
+  it("assigns the current location by default when navigation fails", async () => {
+    const anchor = setupLink("/next"),
+      realLocation = globalThis.location,
+      assign = vi.fn(),
+      parts = spies();
+    parts.fetchHtml.mockRejectedValue(new Error("offline"));
+    vi.stubGlobal("location", {
+      assign,
+      hash: "",
+      origin: realLocation.origin,
+      pathname: "/",
+      search: "",
+    });
+    try {
+      const uninstall = installClientNavigation({
+        fetchHtml: parts.fetchHtml,
+        remount: parts.remount,
+      });
+      click(anchor);
+      await flush();
+      expect(assign).toHaveBeenCalledWith("/next");
+      uninstall();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("leaves a trace on the console when the fallback itself throws", async () => {
+    const anchor = setupLink("/next"),
+      failure = new Error("assign broke"),
+      parts = spies();
+    parts.fetchHtml.mockRejectedValue(new Error("offline"));
+    parts.fallback.mockImplementation((): void => {
+      throw failure;
+    });
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const uninstall = installClientNavigation(parts);
+    click(anchor);
+    await flush();
+    expect(consoleSpy).toHaveBeenCalledWith(failure);
+    uninstall();
+  });
+
+  it("stops intercepting after uninstall", async () => {
+    const anchor = setupLink("/next"),
+      parts = spies(),
+      uninstall = installClientNavigation(parts);
+    uninstall();
+    click(anchor);
+    await flush();
+    expect(parts.fetchHtml).not.toHaveBeenCalled();
+  });
+});

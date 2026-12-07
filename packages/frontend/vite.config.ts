@@ -128,6 +128,9 @@ export default defineConfig({
           // 実行時に検証され（isPayloadEntry、オブジェクト検査）、
           // その後 never として型付けされた異種のコンポーネントに渡る。
           "typescript/no-unsafe-type-assertion": "off",
+          // CSR ナビゲーションの fallback 自体の例外（二重障害）では
+          // 受け先が残らないため、最後の受け皿として console に残す。
+          "no-console": "off",
         },
       },
       {

@@ -196,6 +196,25 @@ describe("renderDocument", () => {
     expect(html).toContain("data-kamski-payload");
     expect(html).toContain('<script type="module" src="/assets/client.js"></script>');
   });
+  it("emits the navigation script even without islands", () => {
+    const html = renderDocument({
+      navigationSrc: "/assets/client.js",
+      page: renderPage(<p>x</p>),
+      title: "T",
+    });
+    expect(html).toContain('<script type="module" src="/assets/client.js"></script>');
+    expect(html).not.toContain("data-kamski-payload");
+  });
+  it("emits both scripts when a page has islands and navigation", () => {
+    const html = renderDocument({
+      loaderSrc: "/assets/client.js",
+      navigationSrc: "/assets/client.js",
+      page: renderPage(<CounterIsland initial={1} />, { islandInfo }),
+      title: "T",
+    });
+    const scripts = html.match(/<script type="module"/gu) ?? [];
+    expect(scripts).toHaveLength(2);
+  });
   it("emits the exact document when there are no islands", () => {
     const html = renderDocument({ page: renderPage(<p>x</p>), title: "T" });
     expect(html).toBe(

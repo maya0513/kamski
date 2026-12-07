@@ -39,6 +39,12 @@ export interface DocumentOptions {
   lang?: string;
   page: RenderedPage;
   loaderSrc?: string;
+  /**
+   * CSR ナビゲーション用のスクリプト。island の有無とは独立に
+   * 出力する（island のないページでも遷移の横取りが要るため）。
+   * 実体は loader と同じ資産であり、有効化は loader 側の生成で決まる。
+   */
+  navigationSrc?: string;
   /** ページの meta export。タグへの固定対応は PageMeta の定義を参照。 */
   meta?: PageMeta;
 }
@@ -67,6 +73,9 @@ export function renderDocument(options: DocumentOptions): string {
       `<script type="application/json" data-kamski-payload>${payload}</script>`,
       `<script type="module" src="${escapeAttr(options.loaderSrc)}"></script>`,
     );
+  }
+  if (options.navigationSrc !== undefined) {
+    lines.push(`<script type="module" src="${escapeAttr(options.navigationSrc)}"></script>`);
   }
   lines.push("</body>", "</html>", "");
   return lines.join("\n");

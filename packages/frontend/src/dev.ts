@@ -149,7 +149,10 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
         }),
     );
     const loaderEntry = join(ctx.workDir, "entry-client.tsx");
-    await writeFile(loaderEntry, loaderEntrySource(framework.client));
+    await writeFile(
+      loaderEntry,
+      loaderEntrySource(framework.client, { navigation: config.clientNavigation === true }),
+    );
     const islandInputs: Record<string, string> = {};
     await Promise.all(
       islandFiles.map(async (file) => {

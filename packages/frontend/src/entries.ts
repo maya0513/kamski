@@ -210,13 +210,31 @@ function backendSource(args: { pages: { pattern: string }[]; endpointsFiles: str
   ];
 }
 
-export function loaderEntrySource(frameworkClient: string): string {
-  return [
+export function loaderEntrySource(
+  frameworkClient: string,
+  options?: { navigation?: boolean },
+): string {
+  const lines = [
     "// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。",
-    `import { mountIslands } from ${JSON.stringify(frameworkClient)};`,
-    "await mountIslands();",
-    "",
-  ].join("\n");
+  ];
+  if (options?.navigation === true) {
+    // CSR ナビゲーションの有効化は loader の生成で決める。ページ側の
+    // HTML は、island のないページにも同じ loader を指すスクリプトを
+    // 1つ置くだけでよい（renderDocument の navigationSrc）。
+    lines.push(
+      `import { installClientNavigation, mountIslands } from ${JSON.stringify(frameworkClient)};`,
+      "installClientNavigation();",
+      "await mountIslands();",
+      "",
+    );
+  } else {
+    lines.push(
+      `import { mountIslands } from ${JSON.stringify(frameworkClient)};`,
+      "await mountIslands();",
+      "",
+    );
+  }
+  return lines.join("\n");
 }
 
 export function islandEntrySource(islandAbsFile: string): string {

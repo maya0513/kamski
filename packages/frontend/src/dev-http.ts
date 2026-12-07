@@ -26,6 +26,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import type { TransformResult, ViteDevServer } from "vite-plus";
 import type { ServerEntryModule } from "./build.ts";
+import { navigationSpread } from "./build-helpers.ts";
 import type { DevContext, DevState } from "./dev.ts";
 import { renderDocument } from "./render.ts";
 
@@ -92,6 +93,11 @@ function sendPage(args: {
       page: rendered.page,
       title: rendered.title,
       ...(rendered.meta === undefined ? {} : { meta: rendered.meta }),
+      ...navigationSpread({
+        islandCount: rendered.page.islands.length,
+        loaderSrc: args.loaderSrc,
+        navigation: state.config.clientNavigation === true,
+      }),
     });
   res.writeHead(args.status, { "content-type": "text/html; charset=utf-8" });
   res.end(html.replace("</body>", `${VITE_CLIENT_SCRIPT}${RELOAD_SCRIPT}</body>`));
