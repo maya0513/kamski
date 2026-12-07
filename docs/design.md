@@ -31,6 +31,7 @@ kamski は小さな Web フレームワークである。JSX（Preact）コン�
 - `meta` — head のメタ情報（`{ description?, image? }`）。出すタグは固定対応だけであり、指定した分だけ出す：description は meta description と og:description に、image は og:image に、og:title は title から出る。meta を export しないページには og タグを一切出さない。自動生成はしない。
 - `load` — データ取得の唯一の出所。サーバ側でのみ実行される非同期関数で、`{ params, request, ctx }` を受け取り、直列化可能な props（プレーンなオブジェクト）を返す。静的ページではビルド時に具体パスごとに実行され、`prerender = false` のページではリクエストごとに実行される。ページコンポーネント自体は従来通り同期の純粋な関数のままである（非同期なのは load だけ）。リダイレクトと 404 は、フレームワークが export する `redirect(url, status?)` / `notFound()` の専用の結果値で表す。静的ビルド時に表現できない結果（リダイレクト等）は、黙って通さずスキップして理由を報告する。props に予約キー（`params` / `request`）を含めることはできない。ctx はサーバ設定ファイル（後述）が用意する共有オブジェクトであり、エンドポイントに渡るものと同じである。ページコンポーネントの props 型は、型ヘルパ `LoadProps<typeof load>` で load の戻り値から導ける（redirect / notFound の結果値は型から除かれる）。手書きの props 型も従来通り使え、追加の形である。
 - `cache` — `prerender = false` のページが任意で export する明示キャッシュの宣言（`{ ttl, tags? }`）。契約は「ランタイム（サーバ層）」の該当項にある。
+- `streaming = true` — ストリーミング SSR のオプトイン。`prerender = false` の実行時ページでのみ意味を持つ。契約は「ストリーミング SSR（非同期境界）」の節にある。
 - `prerender = false` — SSG からのオプトアウト。静的ビルドではこのルートはスキップして報告し、ランタイム（`kamski start`）と dev がリクエストごとに load → 描画を行う。列挙されていない params でも load は params を受けて動ける。ページは props として `{ ...props, params, request }` を受け取る。ページコンポーネントは同期の純粋な関数でなければならない（スロット回収の「直接1回呼ぶ」前提を保つため）。
 
 ページコンポーネントは `{ ...props, params }` を受け取る。`params` はフレームワークの予約キーで、load の props に同名キーがあればエラーにする。データの出所は load の返した props に一本化されており、それ以外の取得フックは持たない。出所が1つであることが、静的ビルドとランタイムで同じ描画になることの根拠である。
@@ -142,9 +143,24 @@ v0.7 で Cloudflare Workers アダプタを足した。v0.5 で確定させた�
 - `kamski build` が `.kamski/cloudflare/` に Worker エントリ（`worker.ts`）と wrangler 形式の設定（`wrangler.jsonc`）を生成する。`kamski.config.ts` に項目は足さない。デプロイはフレームワークの仕事ではなく、生成物を wrangler 等で外部から行う（CLI に deploy は足さない。`kamski dev`／`kamski start` は Node 専用のまま）。
 - Worker エントリは、Vite がビルドしたサーババンドル（`.kamski/server/entry-server.js`）を取り込む。これは Node アダプタが読み込むのと同じ成果物であり、描画経路は1つのままである。生成エントリの TSX ソースを直接取り込む形にしなかったのは、wrangler／celld が使う esbuild が Vite の `?raw` 取り込み（Markdown ページ）を処理できないためで、実測で確認した判断である。
 - 静的解決は Workers Assets バインディング（`env.ASSETS.fetch`）越しに行い、候補の意味は Node と同じ（`[相対パス, 相対パス.html, 相対パス/index.html]`、`/` は `index.html`）。生成する wrangler 設定は `run_worker_first: true` と `html_handling: "none"` を指定する：静的ファイルもまず Worker を通し、候補探索と「静的成果物に middleware を適用しない」意味論を Node と揃えるためである。
-- 契約は Node と同一である。動的ページは `{ ...props, params, request }` を受け取る同期の純粋な関数のままで、`env`（バインディング）はページ・middleware には渡さない。
-- Workers 統合の範囲はフロントだけのアプリに限る。エンドポイントや load を使うアプリについては、バックエンド抜きの Worker 出力が黙って生成される状態を避けるため、ビルドは Worker 出力を作らず理由を報告する（Node 先行であり、Workers での統合は未対応）。アダプタ自身が `env` を使うのは ASSETS の解決だけである。アダプタの実行経路に Node API はない（celld の Node 互換が部分的であるため、これは互換条件である）。
+- 契約は Node と同一である。動的ページは `{ ...props, params, request }` を受け取る同期の純粋な関数のままで、`env`（バインディング）はページ・load・island・middleware には渡さない。
+- Workers でも統合ハンドラがそのまま動く（2026-12-07）。エンドポイントや load を使うアプリでも Worker 出力は常に生成され、生成エントリがバックエンドのディスパッチ・load の実行・ページ描画・静的アセット配信を担う。以前はエンドポイント／load を使うアプリでは出力を明示的にスキップしていたが、その制限は解消した。生成エントリがバックエンドの経路表を組む純粋なモジュール（`route-table`）を直接取り込む形にしたため、Node 専用モジュールへの依存はバンドルに残らない。
+- `env` の届く先はサーバ設定ファイルの境界だけである。アダプタは要求ごとに生成エントリの `bindEnv(env)` を呼び、生成エントリは最初の呼び出しだけを受け付けて、`createCtx` の第1引数として渡す。Node では `bindEnv` は呼ばれず引数は `undefined` であり、引数なしで書かれた既存の `createCtx()` はそのまま動く。ctx はモジュールに保持されるため、Worker では isolate の寿命の間だけ生きる。メモリ実装のセッション保存や load ページキャッシュも同じであり、isolate を跨がない（永続化が要る場合は外部の保存先を ctx 経由で差し込む）。アダプタ自身が `env` を使うのは ASSETS の解決と `bindEnv` の受け渡しだけである。アダプタの実行経路に Node API はない（celld の Node 互換が部分的であるため、これは互換条件である）。
 - 実環境の検証は celld で行った（実行エンジンは workerd。2026-11-28、celld 0.6.3／RustFS 1.0.7／esbuild 0.28.2）。examples/basic（当時は routes/api を持つ形）の生成物をデプロイし、静的ホーム、`/live` のリクエストごと描画と middleware ヘッダ、POST `/api/echo` の 201 とカスタムヘッダ、`/teapot` の 418 短絡、静的 api 出力、候補探索（`/about`）、Markdown ページ、404 のすべてが Node と同じ応答になることを HTTP で確認した。生成した設定そのまま（`.kamski/cloudflare/wrangler.jsonc`）で `wrangler deploy --dry-run` も通る。celld との差異は2点：`celld deploy` は `assets.directory` がプロジェクト内にあることを要求するため、検証では設定をアプリ直下に置く形にパッケージした（wrangler は `../../dist` のままで受け付ける）。もう1点は上記の `?raw` で、これは celld でも wrangler でも同じ制約だった。
+- 統合後の検証（2026-12-07、同じく celld／workerd）：examples/basic の生成物を workerd で動かし、Node のスモークと同等の29項目を確認した。静的ページ、load ページ、エンドポイント、認証 requirement、バリデーション、セッション／CSRF、multipart、ボディ上限の 413、load ページキャッシュ（Cookie での迂回を含む）、SSE のストリーミング、OpenAPI、dispatcher の 500 がすべて Node と同じ応答になった。`env` の vars に入れた値は `createCtx` に届き、エンドポイントの応答に反映されることも確認した。
+
+### ストリーミング SSR（非同期境界）
+
+ページコンポーネントは同期の純粋関数のままに保ち、非同期は明示的な境界の中にだけ置く（Sol の `ServerNode::async_` と同じ考え方）。フレームワークが提供する `AsyncBoundary` コンポーネントがその境界であり、中身は children ではなくタスク関数（`() => Promise<ComponentChildren>`）で受ける。タスクの中だけが非同期のデータ取得と描画を行い、外側は従来通り同期で描かれる。境界には `fallback`（解決まで出す内容）と `errorFallback`（例外時に出す内容。値、または例外を受け取る関数）を渡せる。
+
+- 有効化はページ単位の明示オプトイン（`export const streaming = true`）であり、`prerender = false` の実行時ページでのみ意味を持つ。ストリーミングでは、まず外側と境界のフォールバックを含む HTML を流し、境界が解決するたびに差し替えチャンク（隠し要素＋インラインスクリプトで目印区間を差し替える）を続けて流す（out-of-order streaming）。解決順は宣言順ではなく完了順であり、入れ子の境界は親の後に続く。island は境界の中にも置け、ページ全体の island ペイロードはストリームの最後（ドキュメントの tail）にまとめて流れる。名前付きスロットとも共存する（境界はスロットの中にも置ける）。
+- 静的ビルドでは、ストリーミング指定の有無にかかわらず境界を全て解決した最終 HTML を書き出す。境界のないページ、オプトインしていない実行時ページは従来通り一括で描く。
+- エラーの規則：境界内の例外はページ全体の 500 にはならず、境界のエラー表示に倒れる。`errorFallback` がなければ、例外メッセージを含む既定の表示（`data-kamski-async-error` 属性付き）になる。境界の外の例外は従来通り 500 ページである。ストリーミング応答でも最初のチャンクを引いてから応答を作るため、外側の即時失敗は通常の 500 に倒せる（SSE と同じ規則）。
+- キャッシュとの関係：ストリーミングページは `cache` を宣言してもページキャッシュの対象にしない（部分的に描いた HTML を保存する意味がなく、境界のタスクは要求ごとに走るべきものであるため）。
+- CSR ナビゲーションとの関係：ナビゲーションの取得は `x-kamski-navigation` ヘッダを付け、生成エントリはその要求にはストリーミングではなく解決済み HTML を返す。差し替えは innerHTML／DOMParser 経由であり、差し替え用スクリプトを実行できないためである。
+- dev サーバは逐次表示より正しさを優先し、ストリームを読み切ってから通常のページとして返す（差し替えスクリプトは本文に残るため、ブラウザ側でも境界は差し替わる）。
+- 入れ子の深さには上限（100世代）があり、超えた境界はエラー表示に倒れる（自己再帰するタスクへの歯止め）。境界のフォールバック内にあった境界は、外側が解決した時点で目印ごと破棄され、中身は描かれない。
+- 制限：差し替えはインラインスクリプトに依存するため、CSP でインラインスクリプトを禁止する配信では境界が差し替わらない（フォールバックが残る）。スクリプトの nonce 対応は持たない。クライアント描画の文脈（サーバ描画の外）では境界はフォールバックだけを描く。
 
 ## 設定
 
@@ -200,11 +216,11 @@ lines/functions/branches/statements の100%が `vite.config.ts` のハードゲ�
 
 現在の制限に加えて、方針として作らないと決めたものもここに明記する。
 
-- ランタイムのアダプタは Node と Cloudflare Workers である。Workers では `env` のバインディングを利用者コード（ページ・middleware）へ公開しない（アダプタが ASSETS 解決に使うだけ）。これは未実装ではなく方針であり、公開はしない。フロントとバックの統合は Node 先行であり、エンドポイントや load を使うアプリの Workers 出力は生成されない（理由は報告される）。デプロイはフレームワークの範囲外で、生成した `.kamski/cloudflare/` を wrangler 等で行う。静的ビルドの出力は従来通り SSG が基本で、`prerender = false` のルートはスキップして報告される。
+- ランタイムのアダプタは Node と Cloudflare Workers である。Workers でも統合ハンドラはそのまま動く。`env` のバインディングはサーバ設定ファイル（`createCtx`）にだけ渡し、利用者コード（ページ・load・island・middleware）へは公開しない。これは未実装ではなく方針であり、公開はしない。ctx とメモリ実装の状態（セッション保存、ページキャッシュ）は isolate を跨がない。デプロイはフレームワークの範囲外で、生成した `.kamski/cloudflare/` を wrangler 等で行う。静的ビルドの出力は従来通り SSG が基本で、`prerender = false` のルートはスキップして報告される。
 - HMR は island のクライアントモジュールだけが対象である。ページと layout の編集はフルリロードで反映され、HMR が適用できない場合はフルリロードに落ちる。また、`useSignal` の値は prefresh の更新で初期値に戻る（Vite + prefresh の通常の挙動）。
 - island の children は静的コンテンツのみであり、名前付き slots は必要になるまで作らない。
 - `_middleware` は routes/ 直下のものだけがランタイムで適用される。入れ子 middleware は作らない。バックエンドに middleware はない。
-- ページコンポーネントは同期の純粋な関数でなければならず、非同期ページは作らない（非同期なのは load だけ）。load のストリーミングや ISR は持たない。
+- ページコンポーネントは同期の純粋な関数でなければならず、非同期ページは作らない（非同期なのは load と `AsyncBoundary` のタスクの中だけ）。ISR は持たない。ストリーミング SSR の差し替えはインラインスクリプト依存であり、CSP の nonce 対応は持たない。
 - Markdown ページは静的パターンのみで、動的パターンはビルドエラーになる。動的 Markdown は作らない。MDX はない。
 - 名前付きスロットの回収はページが返すツリーの最上位だけであり、layout がある場合はページコンポーネントを直接呼ぶため、ページは props のみで決まる純粋な関数である必要がある。
 - sitemap／RSS は、サイト URL の設定が前提になるため、実需が出るまで作らない。
