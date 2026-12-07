@@ -107,13 +107,31 @@ island の props は `serializer.ts` のタグ付き JSON エンコーディン�
 - 型付きルート：ビルドと dev は `.kamski/types.d.ts` を生成し、`kamski/routes` モジュールとして `RoutePath`（ページパターンのリテラル型の和）、`RouteParamsMap`（パターンごとの params の型）と `RouteParams<P>` を宣言する。利用側は `RouteParams<"/blog/[slug]">` のようにパターンを指定して、そのルートの params の型を受け取る。生成エントリが Markdown のソースを読むための `*.md?raw` の宣言も同じファイルに置く。
 - 生成エントリ（サーバ／loader／island ごと）に `@ts-nocheck` は付けない。生成コードも型検査の対象で、検査は利用者プロジェクト側で行う（プロジェクトの tsconfig の include に `.kamski` を加える。Astro や Next.js が生成物をプロジェクトの検査に乗せる形）。ページごとに異なる props の型を `RouteModule` の契約型へ寄せる変換は、生成コードの集約点でだけ `unknown` を経由し、それ以外に型の例外はない。生成エントリが実際に型検査を通ることは、fixture アプリに対するテストで保証する。
 
+### 画像の最適化（ビルド時）
+
+静的優先の思想に合わせ、画像の変換は実行時ではなくビルド時にだけ行う（Astro の Image と同じ判断）。
+
+- 元画像は `images/`（設定 `imagesDir`）に置く。ビルドは対応形式（PNG／JPEG／WebP）のファイルを走査し、幅ごとの変種と WebP 変種を生成して `.kamski/images/`（staging）に置き、寸法と変種の一覧を生成マニフェスト（`.kamski/images.ts`）に固定する。出力時には staging から `dist/images/` へ写す。元画像そのものも `dist/images/` に複写される（最大幅・元形式の変種は生成せず複写を指す）。
+- 変種の幅は設定 `images.widths`（既定は 320／640／960／1280）の中で元画像より小さいものと、元幅そのもの。拡大はしない。形式は WebP と元形式（元が WebP なら WebP のみ）。品質は設定 `images.quality`（既定 80、WebP／JPEG のエンコード品質）。
+- ページからは `Image` コンポーネント（`@kamski-js/frontend` の export）で使う。サーバ描画ではマニフェストを context 経由で受け取り、WebP 変種があれば `<picture>`（webp の `<source>` と元形式の srcset を持つ `<img>`）を、なければ `<img>` の srcset を出す。寸法（width／height 属性）はマニフェストから付け、既定の `loading` は `"lazy"`。`widths` で srcset の幅を絞れる。マニフェストに無い `src` は黙って壊れた画像を出さずエラーにする。サーバ描画の外（クライアント側の island 内など、マニフェストが届かない文脈）では元画像への素の `<img>` に倒れる。
+- 変換器は差し替え可能な境界である（`ImageTransformer`：decode／resize／encode）。既定実装は WASM コーデック（`@jsquash/png`／`@jsquash/jpeg`／`@jsquash/webp`／`@jsquash/resize`、Squoosh のコーデック）であり、ネイティブ依存は持たない。WASM はプラットフォーム非依存で、ビルド時にだけ動くため、sharp のようなネイティブ依存を持ち込む理由がない、という判断である。コーデックは optionalDependencies として置き、使う時点で動的 import する（入っていなければ黙って劣化させず、導入方法を案内するエラーにする）。Node ではコーデックの自動初期化（file: URL の fetch）と `ImageData` グローバルが使えないため、WASM バイナリをファイルから読んで手動で初期化し、`ImageData` は不足時に最小の形を補う。WebP エンコーダは SIMD 版でなく通常版を使う（ビルド時にだけ動くため、初期化分岐を増やしてまで速度を取る場所ではない）。
+- アプリは設定 `images.transformer` で自前の変換器モジュール（例：sharp ベース）を指せる。モジュールはアプリ相対パスで、`transformer` 名前付き export か default export が契約（decode／resize／encode の3関数）を満たすこと。読み込みは通常の動的 import で行うため、モジュールは Node が直接読める形（素の JS、または型を取り除くだけで読める TS）である必要がある。契約を満たさなければビルドエラーにする。
+
+### sitemap と RSS（ビルド時）
+
+どちらも実行時に描く経路は作らず、ビルド時に静的ファイルとして書き出す。出力は public/ の複写より後に書く（フレームワークの生成物が正であり、public の同名ファイルより優先する）。
+
+- sitemap：設定 `site`（サイトの基底 URL、絶対 URL。末尾スラッシュは解決時に取り除く）がある場合だけ `dist/sitemap.xml` を生成する。対象はプリレンダリングされた具体パスから `/404` と `/500` を除いたもので、順序は描画結果の順序のまま。`prerender = false` の実行時ページは含めない。`site` が無ければ生成しない（public に置いた sitemap.xml はそのまま出る）。
+- RSS：フィード宣言は `feeds/`（設定 `feedsDir`）に置き、`feed()` の宣言を default export する。形はエンドポイント宣言や load と揃えた「宣言＋非同期の items 関数」であり、items は load と同じ共有 ctx を受け取る。宣言は出力パス（`/` 始まりで `.xml` 終わり）・タイトル・チャンネルの link（絶対 URL）を持ち、不正は定義時に TypeError で落とす。出力は RSS 2.0 で、項目の link はチャンネルの link から解決し、guid は無ければ解決済み link（isPermaLink="true"）、date は RFC 822 の pubDate になる。フィード同士で出力パスが重なれば黙って上書きせずビルドエラーにする。dev では再ビルドのたびに items を実行し直し、生成 XML を public より優先して配信する。
+
 ### dev サーバ
 
 `kamski dev [root]` は、SSG と同じ生成エントリ・同じ描画経路を使い、リクエストごとに描画する dev サーバ（デフォルトは 127.0.0.1:5173）。
 
 - 描画はオンデマンドである。動的ルートは URL の params で描くため、`getStaticPaths` に列挙されていない params でも load が params を受けて表示できる。`prerender = false` のルートもランタイムと同じくリクエストごとに load → 描画する（統合後は SSG プレビュー専用の semantics は持たない）。load の redirect は Location で返し、notFound は 404 ページに倒す。
 - エンドポイントも dev で配信する。統合ハンドラと同じ規則（宣言に一致すればエンドポイント、しなければページ）で、エンドポイントのファイルと `kamski.server.ts` の変更も再ビルドの検出対象である。
-- 変更の検出はポーリング（300ms）で行い、検出したら通常のビルド（生成エントリ→Vite ビルド→バンドルの読み直し）を再実行する。Vite の dev サーバや rollup の watch に任せなかったのは、VM やコンテナで inotify が枯渇・不発になる環境では変更を取りこぼすことを実測したためで、小規模な SSG アプリではポーリングと再ビルドのコストは無視できる。ビルドが成功したら、開いているページへ SSE で知らせて再読み込みさせる（HMR ではなくフルリロード）。ビルドに失敗している間は、最後に成功した状態では配信せず、ページとエンドポイントへのリクエストにエラーを返す。
+- 変更の検出はポーリング（300ms）で行い、検出したら通常のビルド（生成エントリ→Vite ビルド→バンドルの読み直し）を再実行する。Vite の dev サーバや rollup の watch に任せなかったのは、VM やコンテナで inotify が枯渇・不発になる環境では変更を取りこぼすことを実測したためで、小規模な SSG アプリではポーリングと再ビルドのコストは無視できる。ビルドが成功したら、開いているページへ SSE で知らせて再読み込みさせる（HMR ではなくフルリロード）。ビルドに失敗している間は、最後に成功した状態では配信せず、ページとエンドポイントへのリクエストにエラーを返す。検出対象は routes／islands／endpoints に加えて feeds と images であり、フィード宣言や元画像の変更も再ビルド（フィードの再描画・画像の再生成）とフルリロードに乗る。ページと layout の反映はこの自動リロードが契約であり、状態保存型のページ HMR は持たない（対象は island だけ、上記 HMR の項）。
+- dev でもフィードと生成画像を配信する。フィードは再ビルド時に生成した XML を（public の同名ファイルより優先して）返し、生成画像は staging（`.kamski/images/`）から `/images/` で返す（ビルドの `dist/images/` と同じパス規則）。
 - HMR（v0.6）：island のクライアントモジュールは、組み込みの Vite dev サーバ（middleware モード）が `@prefresh/vite`（prefresh）付きで配信する。ページには Vite の HMR クライアント（`/@vite/client`）を差し込み、island コンポーネントの編集は prefresh の通常の振る舞いの範囲で、フルリロードなしに状態を保ったまま反映される。独自の状態保存機構は作らない。Vite 側のファイル監視もポーリング（300ms）にし、inotify 枯渇環境でも変更を取りこぼさない。既存 island の中身だけの変更では、フレームワーク側は SSR 用バンドルを静かに作り直すだけで SSE の再読み込み通知は送らない。ルートや設定、ファイルの増減などの構造的な変更は従来通り再ビルド＋フルリロードであり、HMR が適用できない場合の安全網として残る。ページと layout は SSR で描かれるため、その編集は引き続きフルリロードで反映される。
 - v0.8 で、dev の loader も Vite のモジュールグラフから配信するようにした（`/@fs/` の生成エントリ）。ビルド済み loader（`/assets/client.js`）を配信すると、そのバンドル内の preact と Vite が island へ配信する preact が分かれ、`@preact/signals` のフックが繋がらず、dev でだけハイドレーションが壊れたためである。あわせて Vite の監視から `.kamski/`（生成物）を外した。再ビルドが生成エントリを書き直すたびに、受け手のないモジュール変更としてフルリロードが送られ、island の HMR が毎回負けていたためで、削除された island の資産は生成エントリの実在確認で配信を落とす。
 - HMR の状態保持は v0.8 で実ブラウザ（Playwright の Chromium、2026-11-28）で検証した。island のみの編集ではフルリロードされず、フックに保持した状態（`useState`）は保たれ、構造的な変更ではフルリロードに落ちた。ただし `useSignal` の値は prefresh の更新で初期値に戻る。`useSignal` は値を `useMemo` に保持する実装であり、素の Vite + prefresh でも同じ挙動になるため、フレームワーク側の欠陥ではない。
@@ -123,7 +141,7 @@ island の props は `serializer.ts` のタグ付き JSON エンコーディン�
 v0.5 で、SSG とは独立した層としてサーバランタイムを足した（sol が SSG を別に切り分けた形と同じく、静的出力の経路はそのまま残し、動的な経路は別レイヤが担う）。
 
 - 核は環境に依存しない fetch ハンドラ（`src/runtime.ts`）である。`Request` を受けて `Response` を返し、Node の API（http／fs／path）は使わない。描画は SSG／dev と同じ生成エントリの `renderRuntimeRoute` を使い、二つ目の描画経路は作らない。リクエストをまたぐ状態はモジュールスコープに持たない（isolate が退役する環境でも壊れないため）。
-- アダプタが環境依存（listen、静的ファイルの解決、バインディング）を担う。実装済みは Node アダプタ（`src/server.ts`、`@kamski-js/frontend/server` の `startServer`）と Cloudflare Workers アダプタ（`src/cloudflare.ts`、`@kamski-js/frontend/cloudflare` の `createWorker`）であり、`kamski start [root]` は Node アダプタの薄い CLI ラッパである。デフォルトは 127.0.0.1:8080 で、dev の 5173 と同じくハードコードする（設定項目や CLI オプションは足さない）。起動時に SSG ビルドを行い、dist と生成エントリを用意してから配信する。
+- アダプタが環境依存（listen、静的ファイルの解決、バインディング）を担う。実装済みは Node アダプタ（`src/server.ts`、`@kamski-js/frontend/server` の `startServer`）、Cloudflare Workers アダプタ（`src/cloudflare.ts`、`@kamski-js/frontend/cloudflare` の `createWorker`）、Bun アダプタ（`src/bun.ts`、`@kamski-js/frontend/bun` の `startBunServer`／`createBunHandler`）と Deno アダプタ（`src/deno.ts`、`@kamski-js/frontend/deno` の `startDenoServer`／`createDenoHandler`）であり、`kamski start [root]` は Node アダプタの薄い CLI ラッパである。デフォルトは 127.0.0.1:8080 で、dev の 5173 と同じくハードコードする（設定項目や CLI オプションは足さない）。起動時に SSG ビルドを行い、dist と生成エントリを用意してから配信する。Bun／Deno は統合ハンドラが fetch 形であることを利用する薄い層で、入口契約（ビルドしてから listen、戻り値は `{ port, close() }`）と静的解決の候補規則は他アダプタと同一であり、違うのは静的ファイルの読み込み（Bun.file／Deno.readFile）と serve の呼び方だけである。ランタイムのグローバル（`Bun`／`Deno`）は実行時にだけ存在するため globalThis から引き、無い環境でサーブを始めようとすれば明示的に落とす。静的解決の共通実装は `src/static-files.ts` に一本化した（候補順序と解決結果のメモ化は全アダプタ共通で、読み込み方法だけが違う）。
 - 配信は統合ハンドラの規則である。まずバックエンドのディスパッチ表に一致する要求をエンドポイントへ渡し（宣言パスに一致してメソッドだけが違う場合は JSON の 404）、次に GET／HEAD では dist の静的成果物を探し、あれば再描画しない。ランタイムが描くのは `prerender = false` のページだけであり、リクエストごとに load → 描画を行う。
 - ランタイムはリクエスト時に `kamski.config.ts` を読んだり routes/ を走査したりしない。ルートの合成は生成エントリ（ビルド時）に閉じている。Node アダプタの起動時のファイル作業は dev と同じくアダプタの責務である。
 - エラー：アプリが `routes/_500` を置けば、load やページ描画の例外に対する 500 応答にそのページを使う（ビルドは `dist/500.html` も出す。カスタム 404 の `routes/_404` と対の仕組み）。_500 自体が失敗するか置かれていなければ、従来通り最小の 500（本文はエラーの中身）に倒す。オーバーレイは持たない。dev も同じ規則で _500 を試す。
@@ -166,13 +184,13 @@ v0.7 で Cloudflare Workers アダプタを足した。v0.5 で確定させた�
 
 設定は専用の `kamski.config.ts` 1本を正本とする（Sol/Astro の単一設定ファイルの形）。`defineConfig` ヘルパーで書く。素のオブジェクト export（Sol 式）ではなくヘルパーにするのは、TypeScript では型と補完が要るためである。
 
-項目はすべて任意：`routesDir`（`routes`）、`islandsDir`（`islands`）、`outDir`（`dist`）、`publicDir`（`public`）、`endpointsDir`（`endpoints`）、`serverFile`（`kamski.server.ts`）、`title`（`"kamski app"`）、`lang`（`"en"`）、`clientNavigation`（`false`）、`openapi`（未設定）。ディレクトリ設定と serverFile は空でない相対パスでなければならない（絶対パスは拒否）。設定がマシン間で移植可能であるため。
+項目はすべて任意：`routesDir`（`routes`）、`islandsDir`（`islands`）、`outDir`（`dist`）、`publicDir`（`public`）、`endpointsDir`（`endpoints`）、`feedsDir`（`feeds`）、`imagesDir`（`images`）、`serverFile`（`kamski.server.ts`）、`title`（`"kamski app"`）、`lang`（`"en"`）、`clientNavigation`（`false`）、`openapi`（未設定）、`site`（未設定。絶対 URL。設定すると sitemap を生成する）、`images`（未設定。`widths`／`quality`／`transformer`）。ディレクトリ設定と serverFile は空でない相対パスでなければならない（絶対パスは拒否）。設定がマシン間で移植可能であるため。`site` は http(s) の絶対 URL でなければならず、末尾のスラッシュは解決時に取り除く。`images.widths` は正の整数、`images.quality` は 1〜100 の整数、`images.transformer` は空でない相対パスでなければならず、不正は解決時に落とす。
 
 `clientNavigation: true` は CSR ナビゲーション（Sol 式の HTML 差し替え）を有効化する明示のオプトインである。有効なアプリでは、ローダが同一オリジンの通常リンクのクリックを横取りし、新しいページの HTML を取得して本文を差し替え、履歴を更新し、新しい island をハイドレーションする。対象外のクリック（修飾キー、別タブ指定、ダウンロード、外部オリジン等）は通常遷移のままにし、取得や差し替えに失敗した場合も通常遷移へ倒す。無効なアプリでは従来の通常遷移だけであり、ローダ自体が出力されない（island のないページでは loader の script がこのためだけに付く）。
 
 ## パッケージの形
 
-パッケージは長く `kamski` 1つだったが、v0.9 で2つになった。フロントエンド側は `@kamski-js/frontend`（`packages/frontend`）で、サブパス export を持つ：`.`（serializer、island、render、config、manifest）、`./client`（ブラウザ loader）、`./vite`（Vite プラグイン）、`./build`（CLI が包む SSG ビルダ）、`./dev`（dev サーバ）、`./server`（Node ランタイムアダプタ）、`./cloudflare`（Cloudflare Workers アダプタ。核である `./runtime` は内部モジュールで、利用者向けの export にはしない）。バックエンド側は `@kamski-js/backend`（`packages/backend`、private）で、設計は docs/backend-design.md に分けた。2つは部品として分かれており、バックエンドはフロントエンドの内部を import しない。統合後はフロントエンドがバックエンドに依存する（`@kamski-js/frontend` の dependencies に `workspace:*` で入り、ビルドが宣言の組み立てと dispatcher を束ねる）。依存の向きは一方向のままである。
+パッケージは長く `kamski` 1つだったが、v0.9 で2つになった。フロントエンド側は `@kamski-js/frontend`（`packages/frontend`）で、サブパス export を持つ：`.`（serializer、island、render、config、manifest、画像コンポーネント、フィード宣言）、`./client`（ブラウザ loader）、`./vite`（Vite プラグイン）、`./build`（CLI が包む SSG ビルダ）、`./dev`（dev サーバ）、`./server`（Node ランタイムアダプタ）、`./cloudflare`（Cloudflare Workers アダプタ）、`./bun`（Bun アダプタ）、`./deno`（Deno アダプタ。核である `./runtime` は内部モジュールで、利用者向けの export にはしない）。バックエンド側は `@kamski-js/backend`（`packages/backend`、private）で、設計は docs/backend-design.md に分けた。2つは部品として分かれており、バックエンドはフロントエンドの内部を import しない。統合後はフロントエンドがバックエンドに依存する（`@kamski-js/frontend` の dependencies に `workspace:*` で入り、ビルドが宣言の組み立てと dispatcher を束ねる）。依存の向きは一方向のままである。画像の既定変換器のコーデック（`@jsquash/png`／`@jsquash/jpeg`／`@jsquash/webp`／`@jsquash/resize`）は optionalDependencies であり、画像最適化を使わないアプリには入らない。
 
 名前について：npm の `@kamski` スコープは他者のユーザー名で使えないため、パッケージはオーガニゼーション `kamski-js` のスコープに置く。v0.8.0 で公開した素の `kamski` は、一般名の名前空間を占有しないため手放すことにした（フレームワークの呼び名と CLI の bin 名は kamski のまま）。
 
@@ -216,13 +234,13 @@ lines/functions/branches/statements の100%が `vite.config.ts` のハードゲ�
 
 現在の制限に加えて、方針として作らないと決めたものもここに明記する。
 
-- ランタイムのアダプタは Node と Cloudflare Workers である。Workers でも統合ハンドラはそのまま動く。`env` のバインディングはサーバ設定ファイル（`createCtx`）にだけ渡し、利用者コード（ページ・load・island・middleware）へは公開しない。これは未実装ではなく方針であり、公開はしない。ctx とメモリ実装の状態（セッション保存、ページキャッシュ）は isolate を跨がない。デプロイはフレームワークの範囲外で、生成した `.kamski/cloudflare/` を wrangler 等で行う。静的ビルドの出力は従来通り SSG が基本で、`prerender = false` のルートはスキップして報告される。
+- ランタイムのアダプタは Node、Cloudflare Workers、Bun、Deno である。Workers でも統合ハンドラはそのまま動く。`env` のバインディングはサーバ設定ファイル（`createCtx`）にだけ渡し、利用者コード（ページ・load・island・middleware）へは公開しない。これは未実装ではなく方針であり、公開はしない。ctx とメモリ実装の状態（セッション保存、ページキャッシュ）は isolate を跨がない。デプロイはフレームワークの範囲外で、生成した `.kamski/cloudflare/` を wrangler 等で行う。静的ビルドの出力は従来通り SSG が基本で、`prerender = false` のルートはスキップして報告される。Bun／Deno アダプタの起動入口（`startBunServer`／`startDenoServer`）は SSG ビルドまで含み、ビルドは Vite（Node 向けツール）をそのランタイムの Node 互換機能の上で回す。実機スモーク（Bun 1.4.5／Deno 2.9.8）ではビルド込みの起動と配信の両方が動くことを確認したが、保証の中心は配信であり、ビルドが通るかは各ランタイムの Node 互換の範囲に依存する（通らなければ Node でビルドした成果物をハンドラで配信する）。Deno では読み取りとネットの許可が要る。
 - HMR は island のクライアントモジュールだけが対象である。ページと layout の編集はフルリロードで反映され、HMR が適用できない場合はフルリロードに落ちる。また、`useSignal` の値は prefresh の更新で初期値に戻る（Vite + prefresh の通常の挙動）。
 - island の children は静的コンテンツのみであり、名前付き slots は必要になるまで作らない。
 - `_middleware` は routes/ 直下のものだけがランタイムで適用される。入れ子 middleware は作らない。バックエンドに middleware はない。
 - ページコンポーネントは同期の純粋な関数でなければならず、非同期ページは作らない（非同期なのは load と `AsyncBoundary` のタスクの中だけ）。ISR は持たない。ストリーミング SSR の差し替えはインラインスクリプト依存であり、CSP の nonce 対応は持たない。
 - Markdown ページは静的パターンのみで、動的パターンはビルドエラーになる。動的 Markdown は作らない。MDX はない。
 - 名前付きスロットの回収はページが返すツリーの最上位だけであり、layout がある場合はページコンポーネントを直接呼ぶため、ページは props のみで決まる純粋な関数である必要がある。
-- sitemap／RSS は、サイト URL の設定が前提になるため、実需が出るまで作らない。
+- sitemap は `site` 設定時のみ、プリレンダリングされたパスだけを対象に生成する（実行時ページは含めない）。RSS はビルド時（と dev の再ビルド時）の生成のみで、実行時に描く経路は作らない。画像の最適化もビルド時のみで、対応形式は PNG／JPEG／WebP に限る（AVIF は扱わない。変種の形式は WebP と元形式だけであり、拡大はしない）。
 - Lean の証明は形式のモデルについてのもので、TS コードについてのものではない。
 - ベンチマークは単一マシンの開発時数値で、CI ゲートではない。

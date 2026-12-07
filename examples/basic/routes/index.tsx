@@ -1,4 +1,4 @@
-import { Slot } from "@kamski-js/frontend";
+import { Image, Slot } from "@kamski-js/frontend";
 import Counter from "../islands/Counter.tsx";
 import EchoForm from "../islands/EchoForm.tsx";
 import HealthCheck from "../islands/HealthCheck.tsx";
@@ -20,6 +20,7 @@ export default function Home(props: { siteName: string }) {
       <main>
       <h1>kamski basic example</h1>
       <p>site: {props.siteName}（load が ctx から渡した）</p>
+      <Image alt="グラデーションのヒーロー画像" loading="eager" src="hero.png" />
       <p>This page ships islands; everything else is static HTML.</p>
       <HealthCheck />
       <EchoForm />
