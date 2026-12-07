@@ -9,12 +9,12 @@
       "types": "./dist/index.d.ts"
     },
     "./build": {
-      "import": "./dist/build.js",
-      "types": "./dist/build.d.ts"
+      "import": "./dist/build/build.js",
+      "types": "./dist/build/build.d.ts"
     },
     "./node": {
-      "import": "./dist/node.js",
-      "types": "./dist/node.d.ts"
+      "import": "./dist/server/node.js",
+      "types": "./dist/server/node.d.ts"
     },
     "./package.json": "./package.json"
   },
