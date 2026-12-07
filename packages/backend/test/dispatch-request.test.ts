@@ -7,6 +7,7 @@ import {
   type Endpoint,
   type RouteEntry,
 } from "../src/index.ts";
+import { makeSchema } from "../src/validator.ts";
 
 const healthEp = endpoint(
   { auth: "public", method: "GET", output: v.object({ status: v.literal("ok") }), path: "/health" },
@@ -244,5 +245,74 @@ describe("dispatchRequest rest segments", () => {
       ctx: null,
     });
     await expect(deep?.json()).resolves.toEqual({ path: "a/b" });
+  });
+});
+
+const coercedNumbers = v.array(v.coerce.number());
+const numbers = v.array(v.number());
+const searchQuery = v.object({
+  n: v.optional(coercedNumbers),
+  q: v.string(),
+  tag: v.array(v.string()),
+});
+const searchOutput = v.object({
+  n: v.optional(numbers),
+  q: v.string(),
+  tag: v.array(v.string()),
+});
+const searchEp = endpoint(
+  {
+    auth: "public",
+    input: { query: searchQuery },
+    method: "GET",
+    output: searchOutput,
+    path: "/search",
+  },
+  async (input): Promise<{ n?: number[]; q: string; tag: string[] }> => input.query,
+);
+
+describe("dispatchRequest array query values", () => {
+  it("collects every value for array-declared keys and keeps first-wins elsewhere", async () => {
+    const response = await dispatchRequest(
+      [entryOf(searchEp)],
+      new Request("http://localhost/search?q=first&q=second&tag=a&tag=b&n=1&n=2"),
+      { ctx: null },
+    );
+    expect(response?.status).toBe(200);
+    await expect(response?.json()).resolves.toEqual({ n: [1, 2], q: "first", tag: ["a", "b"] });
+  });
+
+  it("wraps a single value for an array-declared key", async () => {
+    const response = await dispatchRequest(
+      [entryOf(searchEp)],
+      new Request("http://localhost/search?q=x&tag=only"),
+      { ctx: null },
+    );
+    expect(response?.status).toBe(200);
+    await expect(response?.json()).resolves.toEqual({ q: "x", tag: ["only"] });
+  });
+
+  it("keeps first-wins for every key when the schema has no description", async () => {
+    const rawQuery = makeSchema<{ tag: string }>((value) => ({
+      ok: true,
+      value: value as { tag: string },
+    }));
+    const rawEp = endpoint(
+      {
+        auth: "public",
+        input: { query: rawQuery },
+        method: "GET",
+        output: v.object({ tag: v.string() }),
+        path: "/raw",
+      },
+      async (input): Promise<{ tag: string }> => ({ tag: input.query.tag }),
+    );
+    const response = await dispatchRequest(
+      [entryOf(rawEp)],
+      new Request("http://localhost/raw?tag=a&tag=b"),
+      { ctx: null },
+    );
+    expect(response?.status).toBe(200);
+    await expect(response?.json()).resolves.toEqual({ tag: "a" });
   });
 });

@@ -4,6 +4,7 @@
  * エンコーディングはデコードせず、そのままの文字列として扱う。
  */
 import type { Segment } from "./path.ts";
+import type { Schema } from "./validator.ts";
 
 function decodeSegment(segment: string): string {
   // "%" を含まないセグメントは、デコードしても変わらない。
@@ -62,11 +63,47 @@ export function matchSegments(
   return i === path.length ? (params ?? {}) : null;
 }
 
-/** クエリを検証用のオブジェクトにする。同じキーが複数あれば最初の一つ。 */
-export function queryRecord(url: URL): Record<string, string> {
-  const out: Record<string, string> = {};
+const NO_ARRAY_KEYS: ReadonlySet<string> = new Set();
+
+/**
+ * クエリのスキーマで配列として宣言されたキーの集合（optional で
+ * 包んだ配列も含む）。内省情報を持たないスキーマ（手書き等）では
+ * 空になり、その場合は全キーが「最初の値」の規則に倒れる。
+ */
+export function arrayQueryKeys(schema: Schema<unknown>): ReadonlySet<string> {
+  const { description } = schema;
+  if (description?.kind !== "object") {
+    return NO_ARRAY_KEYS;
+  }
+  const keys = new Set<string>();
+  for (const [key, field] of Object.entries(description.shape)) {
+    const inner = field.kind === "optional" ? field.inner : field;
+    if (inner.kind === "array") {
+      keys.add(key);
+    }
+  }
+  return keys.size === 0 ? NO_ARRAY_KEYS : keys;
+}
+
+/**
+ * クエリを検証用のオブジェクトにする。配列として宣言されたキー
+ * だけは繰り返しの全値を集め（1つだけでも配列にする）、それ
+ * 以外のキーは同じキーが複数あれば最初の一つ（従来の規則）。
+ */
+export function queryRecord(
+  url: URL,
+  arrayKeys: ReadonlySet<string> = NO_ARRAY_KEYS,
+): Record<string, string | string[]> {
+  const out: Record<string, string | string[]> = {};
   for (const [key, value] of url.searchParams) {
-    if (!Object.hasOwn(out, key)) {
+    if (arrayKeys.has(key)) {
+      const existing = out[key];
+      if (Array.isArray(existing)) {
+        existing.push(value);
+      } else {
+        out[key] = [value];
+      }
+    } else if (!Object.hasOwn(out, key)) {
       out[key] = value;
     }
   }

@@ -102,7 +102,8 @@ export interface ApiClient<Map> {
 /**
  * パスとクエリの値の文字列化。スカラー（文字列・数値・真偽値・
  * bigint）だけを許し、それ以外は黙って "[object Object]" に
- * せず TypeError で落とす。
+ * せず TypeError で落とす。クエリの配列は buildUrl が要素ごとに
+ * この関数を通して繰り返しのキーへ展開する。
  */
 function scalarText(value: unknown, where: string): string {
   if (typeof value === "string") {
@@ -147,7 +148,15 @@ function buildUrl(path: string, input: ApiRequestInput): string {
   }
   const query = new URLSearchParams();
   for (const [name, value] of Object.entries(input.query ?? {})) {
-    if (value !== undefined) {
+    if (Array.isArray(value)) {
+      // 配列として宣言されたクエリ項目は、繰り返しのキーとして送る
+      // （サーバ側は配列宣言のキーだけ全値を集める）。
+      for (const item of value) {
+        if (item !== undefined) {
+          query.append(name, scalarText(item, `query "${name}"`));
+        }
+      }
+    } else if (value !== undefined) {
       query.append(name, scalarText(value, `query "${name}"`));
     }
   }

@@ -90,6 +90,15 @@ describe("createApiClient", () => {
     );
   });
 
+  it("serializes array query values as repeated keys", async () => {
+    const { fetch, calls } = stubFetch(jsonResponse(200, {})),
+      client = makeClient({ fetch });
+    await client.request("GET /api/health", {
+      query: { empty: [], n: [1, 2], tag: ["a", "b"] },
+    });
+    expect(calls[0]?.url).toBe("/api/health?n=1&n=2&tag=a&tag=b");
+  });
+
   it("sends a JSON body with the declared headers", async () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, { echo: "hi" })),
       client = makeClient({ fetch, headers: { authorization: "Bearer token" } });
@@ -195,7 +204,10 @@ describe("createApiClient edge cases", () => {
       client.request("GET /api/users/[id]", { params: { id: { nested: true } } }),
     ).rejects.toThrow(TypeError);
     await expect(
-      client.request("GET /api/users/[id]", { params: { id: "1" }, query: { bad: [1] } }),
+      client.request("GET /api/users/[id]", {
+        params: { id: "1" },
+        query: { bad: [{ nested: true }] },
+      }),
     ).rejects.toThrow(TypeError);
     expect(calls).toHaveLength(1);
   });

@@ -24,7 +24,7 @@ import {
   type DispatchHooks,
   type RequestSnapshot,
 } from "./hooks.ts";
-import { matchSegments, queryRecord, splitPath } from "./match.ts";
+import { arrayQueryKeys, matchSegments, queryRecord, splitPath } from "./match.ts";
 import type { Segment } from "./path.ts";
 import type { Issue } from "./validator.ts";
 
@@ -165,12 +165,12 @@ function candidatesFor(
 
 interface RawInput {
   params: Record<string, string>;
-  query: Record<string, string>;
+  query: Record<string, string | string[]>;
   request: Request;
 }
 
 /** クエリの宣言がないエンドポイントに渡す空のレコード（検証段では読まれない）。 */
-const EMPTY_QUERY: Record<string, string> = {};
+const EMPTY_QUERY: Record<string, string | string[]> = {};
 
 /** 1件の実行に必要な不透明な文脈と調整値。引数の数を増やさずに渡す。 */
 interface EndpointRun {
@@ -315,7 +315,10 @@ export async function dispatchRequest(
             params,
             // クエリのレコード化は、query の宣言があるエンドポイントだけが使う。
             // 宣言がなければ走査自体を省く（値は検証段でしか読まれない）。
-            query: entry.endpoint.input.query === undefined ? EMPTY_QUERY : queryRecord(url),
+            query:
+              entry.endpoint.input.query === undefined
+                ? EMPTY_QUERY
+                : queryRecord(url, arrayQueryKeys(entry.endpoint.input.query)),
             request,
           },
           {
