@@ -6,10 +6,20 @@
 import type { Segment } from "./path.ts";
 import type { Schema } from "./validator.ts";
 
+/** 16進2桁を伴わない "%"：この形は decodeURIComponent が必ず例外にする。 */
+const INVALID_ESCAPE = /%(?![0-9A-Fa-f]{2})/u;
+
 function decodeSegment(segment: string): string {
   // "%" を含まないセグメントは、デコードしても変わらない。
   // その場合は呼び出し自体を省く（大半のパスが該当する）。
   if (!segment.includes("%")) {
+    return segment;
+  }
+  // 16進2桁を伴わない "%" がある時点でデコードは必ず失敗する。
+  // 例外を起こしてから拾うのではなく、先に判定してそのまま返す
+  // （結果は従来と同じ。壊れた URL を送る相手が例外のコストを
+  // こちらに負わせる形になっていた。第3回チューニング）。
+  if (INVALID_ESCAPE.test(segment)) {
     return segment;
   }
   try {
