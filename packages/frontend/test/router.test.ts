@@ -53,6 +53,17 @@ describe("matchPattern", () => {
       slug: "hello world",
     });
   });
+  it("compares static segments after decoding, like the backend matcher", () => {
+    expect(matchPattern("/café", "/caf%C3%A9")).toEqual({});
+    expect(matchPattern("/café/[id]", "/caf%C3%A9/x")).toEqual({ id: "x" });
+  });
+  it("treats a malformed percent encoding as the raw string instead of throwing", () => {
+    expect(matchPattern("/blog/[slug]", "/blog/%E0%A4%A")).toEqual({ slug: "%E0%A4%A" });
+    expect(matchPattern("/%E0%A4%A", "/%E0%A4%A")).toEqual({});
+    expect(matchPattern("/files/[...path]", "/files/%E0%A4%A/b")).toEqual({
+      path: "%E0%A4%A/b",
+    });
+  });
   it("matches rest segments including empty", () => {
     expect(matchPattern("/files/[...path]", "/files/a/b.txt")).toEqual({ path: "a/b.txt" });
     expect(matchPattern("/files/[...path]", "/files")).toEqual({ path: "" });

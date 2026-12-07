@@ -63,12 +63,27 @@ function assertFresh(seen: Set<string>, name: string, pattern: string): void {
 }
 
 function splitPathname(pathname: string): string[] {
-  return pathname.split("/").filter((part) => part.length > 0);
+  // 照合はデコード済みのセグメントで行う（バックエンドの照合と
+  // 同じ規則）。静的セグメントはデコード後の文字列と比較し、
+  // パラメータもデコード後の値を受け取る。
+  return pathname
+    .split("/")
+    .filter((part) => part.length > 0)
+    .map((part) => decode(part));
 }
 
 function decode(part: string): string {
   // "%" を含まない部分はデコードしても変わらないため、呼び出しを省く。
-  return part.includes("%") ? decodeURIComponent(part) : part;
+  if (!part.includes("%")) {
+    return part;
+  }
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    // 壊れた % エンコーディングは例外にせず、そのままの文字列
+    // として扱う（バックエンドの decodeSegment と同じ規則）。
+    return part;
+  }
 }
 
 function matchSegments(segments: RouteSegment[], parts: string[]): Record<string, string> | null {
@@ -80,10 +95,7 @@ function matchSegments(segments: RouteSegment[], parts: string[]): Record<string
   for (const segment of segments) {
     if (segment.kind === "rest") {
       params ??= {};
-      params[segment.name] = parts
-        .slice(i)
-        .map((part) => decode(part))
-        .join("/");
+      params[segment.name] = parts.slice(i).join("/");
       return params;
     }
     const part = parts[i];
@@ -96,7 +108,7 @@ function matchSegments(segments: RouteSegment[], parts: string[]): Record<string
       }
     } else {
       params ??= {};
-      params[segment.name] = decode(part);
+      params[segment.name] = part;
     }
     i += 1;
   }
