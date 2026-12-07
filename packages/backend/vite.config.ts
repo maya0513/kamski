@@ -135,6 +135,16 @@ export default defineConfig({
         },
       },
       {
+        files: ["src/route-table.ts"],
+        rules: {
+          // 表のデータと宣言の対応は、同じ discovered から組み立てる
+          // ことで保証される（build.ts から移した createRouteEntries
+          // の事情）。
+          "typescript/no-unsafe-type-assertion": "off",
+          "typescript/non-nullable-type-assertion-style": "off",
+        },
+      },
+      {
         files: ["src/node.ts"],
         rules: {
           // Node:http の境界では、method / url / address は Node が必ず設定
@@ -221,7 +231,7 @@ export default defineConfig({
     ],
   },
   pack: {
-    entry: ["src/index.ts", "src/build.ts", "src/node.ts"],
+    entry: ["src/index.ts", "src/build.ts", "src/node.ts", "src/route-table.ts"],
     dts: true,
     format: "esm",
     fixedExtension: false,
