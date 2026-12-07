@@ -6,6 +6,7 @@
 import { existsSync } from "node:fs";
 import { cp, readdir, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
 import { clientModuleSource } from "./client-module.ts";
 import type { KamskiConfig } from "./config.ts";
 import type { PageMeta } from "./manifest.ts";
@@ -133,7 +134,7 @@ export function hooksSource(hasServerFile: boolean): string[] {
     return ["export const hooks: RuntimeHooks | null = null;"];
   }
   return [
-    "const hooksExport: unknown = (appServer as { hooks?: unknown }).hooks;",
+    'const hooksExport: unknown = Reflect.get(appServer, "hooks");',
     'if (hooksExport !== undefined && (typeof hooksExport !== "object" || hooksExport === null)) {',
     '  throw new Error("kamski server file hooks must be an object");',
     "}",
@@ -215,6 +216,60 @@ export async function writeOpenApiDocument(args: {
   const target = join(args.outDir, args.file ?? "openapi.json");
   await writeFile(target, `${JSON.stringify(args.document, null, 2)}\n`);
   args.written.push(relative(args.root, target));
+}
+
+/**
+ * 発見専用エントリのソース：エンドポイント宣言だけを import し、
+ * { file, method, path } の一覧を export する。
+ */
+export function discoveryEntrySource(
+  endpointsFiles: readonly string[],
+  endpointsAbsDir: string,
+): string {
+  const lines = endpointsFiles.map(
+    (file, i) => `import endpoint${i} from ${JSON.stringify(join(endpointsAbsDir, file))};`,
+  );
+  lines.push("export const endpointList = [");
+  for (const [i, file] of endpointsFiles.entries()) {
+    lines.push(
+      `  { file: ${JSON.stringify(file)}, method: endpoint${i}.method, path: endpoint${i}.path },`,
+    );
+  }
+  lines.push("];");
+  return `${lines.join("\n")}\n`;
+}
+
+/** 発見専用エントリを束ねたモジュールの形。 */
+export interface DiscoveryModule {
+  endpointList: { file: string; method: string; path: string }[];
+}
+
+/** SSR バンドルを1つ作る関数の形（build と dev で組み立て方が違う）。 */
+export type SsrBundleBuilder = (entry: string, outDir: string) => Promise<void>;
+
+/**
+ * 型付きクライアントを、サーバエントリのバンドルより前に生成する。
+ * 完全なサーバエントリは island を含み、island は生成済みの
+ * クライアント（.kamski/client.ts）を import するため、宣言の
+ * 一覧は発見専用の小さなエントリを先に束ねて得る必要がある。
+ * エンドポイントのないアプリでは何もしない。
+ */
+export async function generateClientModuleEarly(args: {
+  workDir: string;
+  endpointsFiles: readonly string[];
+  endpointsAbsDir: string;
+  buildBundle: SsrBundleBuilder;
+}): Promise<void> {
+  if (args.endpointsFiles.length === 0) {
+    return;
+  }
+  const entry = join(args.workDir, "entry-discovery.ts");
+  await writeFile(entry, discoveryEntrySource(args.endpointsFiles, args.endpointsAbsDir));
+  const outDir = join(args.workDir, "discovery");
+  await args.buildBundle(entry, outDir);
+  const mod: unknown = await import(pathToFileURL(join(outDir, "entry-discovery.js")).href);
+  const { endpointList } = mod as DiscoveryModule;
+  await writeClientModule(args.workDir, endpointList, args.endpointsAbsDir);
 }
 
 /**

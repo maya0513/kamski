@@ -30,11 +30,11 @@ import type { Middleware } from "./runtime-api.ts";
 import type { RuntimeRenderResult } from "./runtime.ts";
 import {
   copyPublicFiles,
+  generateClientModuleEarly,
   navigationSpread,
   openapiArg,
   partitionRendered,
   scanFiles,
-  writeClientModule,
   writeOpenApiDocument,
   type RenderAllItem,
 } from "./build-helpers.ts";
@@ -118,6 +118,28 @@ export function frameworkEntries(here: string = import.meta.dirname): {
   return { client, index };
 }
 
+/** SSR エントリを1つ束ねる（サーバエントリと発見専用エントリで同じ設定を使う）。 */
+async function buildServerBundle(args: {
+  alias: { find: string | RegExp; replacement: string }[];
+  entry: string;
+  outDir: string;
+  root: string;
+}): Promise<void> {
+  await viteBuild({
+    build: { emptyOutDir: true, outDir: args.outDir, ssr: args.entry },
+    configFile: false,
+    // @preact/signals は preact と同じくアプリ側が供給する外部として
+    // 扱い、バンドルへ取り込まない。取り込むと、Node 側が読み込む実体と
+    // 二重に preact の options を書き換え、SSR が壊れる（Cycle detected）。
+    ssr: { external: ["@preact/signals", "@preact/signals-core"] },
+    publicDir: false,
+    logLevel: "warn",
+    oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
+    resolve: { alias: args.alias },
+    root: args.root,
+  });
+}
+
 export async function buildApp(rootInput: string): Promise<BuildResult> {
   const root = resolve(rootInput),
     config = await loadAppConfig(root),
@@ -144,6 +166,25 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
 
   await rm(workDir, { force: true, recursive: true });
   await mkdir(workDir, { recursive: true });
+
+  const alias: { find: string | RegExp; replacement: string }[] = [
+    { find: "@kamski-js/frontend/client", replacement: framework.client },
+    { find: /^@kamski-js\/frontend$/u, replacement: framework.index },
+  ];
+  if (backendInputs.backend !== null) {
+    alias.push({ find: /^@kamski-js\/backend$/u, replacement: backendInputs.backend.index });
+  }
+
+  // 型付きクライアントはサーバエントリのバンドルより前に生成する
+  // （island が .kamski/client.ts を import するため）。
+  await generateClientModuleEarly({
+    buildBundle: async (entry, bundleOutDir) => {
+      await buildServerBundle({ alias, entry, outDir: bundleOutDir, root });
+    },
+    endpointsAbsDir: backendInputs.endpointsAbsDir,
+    endpointsFiles: backendInputs.endpointsFiles,
+    workDir,
+  });
 
   const serverEntry = join(workDir, "entry-server.tsx");
   await writeFile(
@@ -172,34 +213,11 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
 
   await writeFile(join(workDir, "types.d.ts"), routeTypesSource({ pages }));
 
-  const alias: { find: string | RegExp; replacement: string }[] = [
-    { find: "@kamski-js/frontend/client", replacement: framework.client },
-    { find: /^@kamski-js\/frontend$/u, replacement: framework.index },
-  ];
-  if (backendInputs.backend !== null) {
-    alias.push({ find: /^@kamski-js\/backend$/u, replacement: backendInputs.backend.index });
-  }
-  await viteBuild({
-    build: { emptyOutDir: true, outDir: join(workDir, "server"), ssr: serverEntry },
-    configFile: false,
-    // @preact/signals は preact と同じくアプリ側が供給する外部として
-    // 扱い、バンドルへ取り込まない。取り込むと、Node 側が読み込む実体と
-    // 二重に preact の options を書き換え、SSR が壊れる（Cycle detected）。
-    ssr: { external: ["@preact/signals", "@preact/signals-core"] },
-
-    publicDir: false,
-    logLevel: "warn",
-    oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
-    resolve: { alias },
-    root,
-  });
+  await buildServerBundle({ alias, entry: serverEntry, outDir: join(workDir, "server"), root });
   const serverModuleImport: unknown = await import(
     pathToFileURL(join(workDir, "server", "entry-server.js")).href
   );
   const serverModule = serverModuleImport as ServerEntryModule;
-  // 型付きクライアントは island のバンドルより前に生成する
-  // （island が import するため）。宣言の一覧は生成エントリが持つ。
-  await writeClientModule(workDir, serverModule.endpointList, backendInputs.endpointsAbsDir);
   const { routes, skipped, notes } = partitionRendered(await serverModule.renderAll(config));
 
   const written: string[] = [];

@@ -33,7 +33,7 @@ import { frameworkEntries, loadAppConfig, scanFiles, type ServerEntryModule } fr
 import { collectBackendInputs } from "./backend-inputs.ts";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { createRequestHandler } from "./dev-http.ts";
-import { clientModuleSource } from "./client-module.ts";
+import { generateClientModuleEarly } from "./build-helpers.ts";
 import {
   islandEntrySource,
   loaderEntrySource,
@@ -173,6 +173,20 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     if (backendInputs.backend !== null) {
       alias.push({ find: /^@kamski-js\/backend$/u, replacement: backendInputs.backend.index });
     }
+    // 型付きクライアントはサーバエントリのバンドルより前に生成する
+    // （build.ts と同じ事情：island が .kamski/client.ts を import する）。
+    await generateClientModuleEarly({
+      buildBundle: async (entry, outDir) => {
+        await viteBuild({
+          ...sharedViteOptions(ctx.root, alias),
+          build: { emptyOutDir: true, outDir, ssr: entry },
+          ssr: { external: ["@preact/signals", "@preact/signals-core"] },
+        });
+      },
+      endpointsAbsDir: backendInputs.endpointsAbsDir,
+      endpointsFiles: backendInputs.endpointsFiles,
+      workDir: ctx.workDir,
+    });
     await viteBuild({
       ...sharedViteOptions(ctx.root, alias),
       build: { emptyOutDir: true, outDir: join(ctx.workDir, "server"), ssr: serverEntry },
@@ -183,21 +197,6 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     const mod = (await import(
       `${pathToFileURL(ctx.bundleFile).href}?t=${ctx.stamp}`
     )) as ServerEntryModule;
-    if (mod.endpointList.length > 0) {
-      // 型付きクライアントはクライアント資産のビルドより前に生成する
-      // （island が import するため）。宣言の一覧は生成エントリが持つ。
-      await writeFile(
-        join(ctx.workDir, "client.ts"),
-        clientModuleSource({
-          endpoints: mod.endpointList.map((ep) => ({
-            absPath: join(backendInputs.endpointsAbsDir, ep.file),
-            key: `${ep.method} ${ep.path}`,
-            method: ep.method,
-            path: ep.path,
-          })),
-        }),
-      );
-    }
     await viteBuild({
       ...sharedViteOptions(ctx.root, alias),
       build: {

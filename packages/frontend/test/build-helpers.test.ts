@@ -1,8 +1,16 @@
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { navigationSpread, openapiArg, writeOpenApiDocument } from "../src/build-helpers.ts";
+import {
+  discoveryEntrySource,
+  generateClientModuleEarly,
+  navigationSpread,
+  openapiArg,
+  writeClientModule,
+  writeOpenApiDocument,
+} from "../src/build-helpers.ts";
 import { resolveConfig } from "../src/config.ts";
 
 describe("navigationSpread", () => {
@@ -28,6 +36,62 @@ describe("navigationSpread", () => {
     expect(navigationSpread({ islandCount: 0, loaderSrc: undefined, navigation: true })).toEqual(
       {},
     );
+  });
+});
+
+describe("discoveryEntrySource", () => {
+  it("imports each declaration and lists its file, method and path", () => {
+    const source = discoveryEntrySource(["health.ts", "users.ts"], "/app/endpoints");
+    expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
+    expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
+    expect(source).toContain(
+      '{ file: "health.ts", method: endpoint0.method, path: endpoint0.path },',
+    );
+    expect(source).toContain(
+      '{ file: "users.ts", method: endpoint1.method, path: endpoint1.path },',
+    );
+  });
+
+  it("produces an empty list for no declarations", () => {
+    expect(discoveryEntrySource([], "/app/endpoints")).toBe("export const endpointList = [\n];\n");
+  });
+});
+
+describe("writeClientModule", () => {
+  it("writes nothing when the endpoint list is empty", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
+    await writeClientModule(workDir, [], "/app/endpoints");
+    expect(existsSync(join(workDir, "client.ts"))).toBe(false);
+  });
+
+  it("writes the typed client module for the discovered endpoints", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
+    await writeClientModule(
+      workDir,
+      [{ file: "health.ts", method: "GET", path: "/api/health" }],
+      "/app/endpoints",
+    );
+    const source = await readFile(join(workDir, "client.ts"), "utf8");
+    expect(source).toContain('"GET /api/health"');
+    expect(source).toContain("/app/endpoints/health.ts");
+  });
+});
+
+describe("generateClientModuleEarly", () => {
+  it("does not build a discovery bundle when the app has no endpoints", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
+    let built = false;
+    await generateClientModuleEarly({
+      buildBundle: async () => {
+        built = true;
+        await Promise.resolve();
+      },
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: [],
+      workDir,
+    });
+    expect(built).toBe(false);
+    expect(existsSync(join(workDir, "client.ts"))).toBe(false);
   });
 });
 

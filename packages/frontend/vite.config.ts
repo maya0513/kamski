@@ -104,6 +104,10 @@ export default defineConfig({
           // 走査はディレクトリを再帰的に逐次たどる（決定的な
           // 順序と比較的安価な IO のため、並行化しない）。
           "no-await-in-loop": "off",
+          // 発見専用エントリを束ねたモジュールは動的 import で
+          // 読み、その形は生成側（discoveryEntrySource）で固定
+          // されている（build.ts の生成エントリと同じ事情）。
+          "typescript/no-unsafe-type-assertion": "off",
         },
       },
       {

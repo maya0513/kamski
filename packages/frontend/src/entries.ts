@@ -164,7 +164,7 @@ function ctxSource(hasServerFile: boolean): string[] {
     ];
   }
   return [
-    "const createCtxFactory: unknown = (appServer as { createCtx?: unknown }).createCtx;",
+    'const createCtxFactory: unknown = Reflect.get(appServer, "createCtx");',
     'if (typeof createCtxFactory !== "function") {',
     '  throw new Error("kamski server file must export createCtx");',
     "}",
