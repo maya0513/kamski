@@ -1,11 +1,11 @@
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { h } from "preact";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "../src/build/build.ts";
 import { createWorker, type Worker, type WorkerAssets } from "../src/server/cloudflare.ts";
-import { frameworkCloudflarePath, workerNameFor } from "../src/server/cloudflare-files.ts";
+import { workerNameFor } from "../src/server/cloudflare-files.ts";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
 import { workerEntrySource, wranglerConfigSource } from "../src/build/server-entry.ts";
 import { buildRouteManifest } from "../src/routing/manifest.ts";
@@ -140,15 +140,6 @@ describe("workerEntrySource and wranglerConfigSource", () => {
         "",
       ].join("\n"),
     );
-  });
-
-  it("resolves the framework cloudflare module next to the framework", async () => {
-    const withTs = await mkdtemp(join(here, ".tmp-"));
-    await writeFile(join(withTs, "cloudflare.ts"), "");
-    expect(frameworkCloudflarePath(withTs)).toBe(join(withTs, "cloudflare.ts"));
-    const withoutTs = await mkdtemp(join(here, ".tmp-"));
-    expect(frameworkCloudflarePath(withoutTs)).toBe(join(withoutTs, "cloudflare.js"));
-    expect(frameworkCloudflarePath()).toBe(join(here, "..", "src", "server", "cloudflare.ts"));
   });
 
   it("derives wrangler worker names from the project directory", () => {

@@ -5,9 +5,18 @@ import type { KamskiConfig } from "../config.ts";
 import { workerEntrySource, wranglerConfigSource } from "../build/server-entry.ts";
 
 export function frameworkCloudflarePath(here: string = import.meta.dirname): string {
-  return existsSync(join(here, "cloudflare.ts"))
-    ? join(here, "cloudflare.ts")
-    : join(here, "cloudflare.js");
+  if (existsSync(join(here, "cloudflare.ts"))) {
+    return join(here, "cloudflare.ts");
+  }
+  if (existsSync(join(here, "cloudflare.js"))) {
+    return join(here, "cloudflare.js");
+  }
+  if (existsSync(join(here, "index.ts")) || existsSync(join(here, "index.js"))) {
+    return existsSync(join(here, "server", "cloudflare.ts"))
+      ? join(here, "server", "cloudflare.ts")
+      : join(here, "server", "cloudflare.js");
+  }
+  return join(here, "cloudflare.js");
 }
 
 export function workerNameFor(root: string): string {

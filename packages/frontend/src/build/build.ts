@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { collectBackendInputs } from "./backend-inputs.ts";
+import { collectBackendInputs, frameworkDir } from "./backend-inputs.ts";
 import { writeBuildExtras, writeRenderedPages, writeServerEntry } from "./build-outputs.ts";
 import { writeCloudflareOutput } from "../server/cloudflare-files.ts";
 import { generateImages } from "./image-generation.ts";
@@ -91,7 +91,7 @@ export async function buildAndLoadApp(root: string): Promise<BuiltApp> {
   return { config, entry, manifest };
 }
 
-export function frameworkEntries(here: string = join(import.meta.dirname, "..")): {
+export function frameworkEntries(here: string = frameworkDir()): {
   index: string;
   client: string;
   internal: string;
@@ -304,7 +304,7 @@ async function buildClientAssets(args: ClientAssetsArgs): Promise<string> {
   );
   const { build: viteBuild } = await loadVite();
   const assetsDir = join(args.outDir, "assets"),
-    frameworkDir = join(dirname(args.frameworkClient), ".."),
+    frameworkRoot = join(dirname(args.frameworkClient), ".."),
     clientBuild = (await viteBuild({
       root: args.root,
       configFile: false,
@@ -321,7 +321,7 @@ async function buildClientAssets(args: ClientAssetsArgs): Promise<string> {
           treeshake: {
             moduleSideEffects: (id: string): boolean => {
               const path = id.replace(/\?.*$/u, "");
-              return !path.startsWith(`${frameworkDir}/`);
+              return !path.startsWith(`${frameworkRoot}/`);
             },
           },
         },

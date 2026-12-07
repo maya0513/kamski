@@ -5,7 +5,11 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "../src/build/build.ts";
-import { collectBackendInputs, frameworkBackendPaths } from "../src/build/backend-inputs.ts";
+import {
+  collectBackendInputs,
+  frameworkBackendPaths,
+  frameworkDir,
+} from "../src/build/backend-inputs.ts";
 import { createWorker, type WorkerAssets } from "../src/server/cloudflare.ts";
 import { resolveConfig } from "../src/config.ts";
 import { buildRouteManifest } from "../src/routing/manifest.ts";
@@ -20,6 +24,34 @@ async function copyFixture(src: string): Promise<string> {
   await cp(src, app, { recursive: true });
   return app;
 }
+
+describe("frameworkDir", () => {
+  it("finds the source root above a nested module directory", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-dir-src-"));
+    await writeFile(join(root, "index.ts"), "");
+    const nested = join(root, "build");
+    await mkdir(nested, { recursive: true });
+    expect(frameworkDir(nested)).toBe(root);
+    expect(frameworkDir(root)).toBe(root);
+  });
+
+  it("finds the dist root by its index and client entries", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-dir-dist-"));
+    await writeFile(join(root, "index.js"), "");
+    await mkdir(join(root, "client"), { recursive: true });
+    await writeFile(join(root, "client", "client.js"), "");
+    const nested = join(root, "build");
+    await mkdir(nested, { recursive: true });
+    expect(frameworkDir(nested)).toBe(root);
+  });
+
+  it("returns the start directory when no framework root is found", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-dir-none-"));
+    const nested = join(root, "a", "b", "c", "d", "e");
+    await mkdir(nested, { recursive: true });
+    expect(frameworkDir(nested)).toBe(nested);
+  });
+});
 
 describe("frameworkBackendPaths", () => {
   it("prefers the monorepo src layout", async () => {

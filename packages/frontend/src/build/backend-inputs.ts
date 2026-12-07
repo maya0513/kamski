@@ -3,7 +3,21 @@ import { join } from "node:path";
 import type { KamskiConfig } from "../config.ts";
 import { scanFiles } from "./build.ts";
 
-export function frameworkBackendPaths(here: string = join(import.meta.dirname, "..")): {
+export function frameworkDir(start: string = import.meta.dirname): string {
+  let dir = start;
+  for (let i = 0; i < 4; i += 1) {
+    if (existsSync(join(dir, "index.ts"))) {
+      return dir;
+    }
+    if (existsSync(join(dir, "index.js")) && existsSync(join(dir, "client", "client.js"))) {
+      return dir;
+    }
+    dir = join(dir, "..");
+  }
+  return start;
+}
+
+export function frameworkBackendPaths(here: string = frameworkDir()): {
   dispatch: string;
   index: string;
   routeTable: string;
