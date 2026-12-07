@@ -1,6 +1,6 @@
 # 用語解説（比較表と kamski の文脈で使うもの）
 
-比較表（comparison.md）と kamski の説明に出てくる用語の解説。
+比較表（frontend-comparison.md）と kamski の説明に出てくる用語の解説。
 
 ## 描画と配信
 
