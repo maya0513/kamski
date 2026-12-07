@@ -25,6 +25,7 @@ export type {
   Segment,
 } from "./dispatch.ts";
 export { parsePath } from "./path.ts";
+export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "./hooks.ts";
 export { createMemoryCtx } from "./context.ts";
 export { createMemorySessionStore, createSessionManager, parseCookies } from "./session.ts";
 export type { Session, SessionManager, SessionManagerOptions, SessionStore } from "./session.ts";

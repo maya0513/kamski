@@ -138,6 +138,15 @@ export default defineConfig({
         },
       },
       {
+        files: ["src/match.ts"],
+        rules: {
+          // 長さを確認済みのパスセグメントの添字アクセスが境界に要る
+          // （dispatcher から切り出した照合部品も同じ事情）。
+          "typescript/no-unsafe-type-assertion": "off",
+          "typescript/non-nullable-type-assertion-style": "off",
+        },
+      },
+      {
         files: ["test/endpoint.test.ts"],
         rules: {
           // 宣言のないエンドポイントの呼び出し入力が空の型に

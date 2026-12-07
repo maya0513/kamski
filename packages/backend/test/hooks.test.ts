@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  createDispatcher,
+  dispatchRequest,
+  endpoint,
+  route,
+  v,
+  type DispatchHooks,
+  type Endpoint,
+  type RequestSnapshot,
+  type ResponseSnapshot,
+  type RouteEntry,
+} from "../src/index.ts";
+
+const healthEp = endpoint(
+  { auth: "public", method: "GET", output: v.object({ status: v.literal("ok") }), path: "/health" },
+  async (): Promise<{ status: "ok" }> => ({ status: "ok" }),
+);
+
+const boomEp = endpoint(
+  { auth: "public", method: "GET", output: v.object({}), path: "/boom" },
+  async (): Promise<Record<string, never>> => {
+    throw new Error("handler boom");
+  },
+);
+
+function entryOf(e: Endpoint): RouteEntry {
+  return route({
+    auth: e.access.kind,
+    endpoint: e,
+    method: e.method,
+    path: e.path,
+    segments: e.segments,
+  });
+}
+
+const routes: RouteEntry[] = [entryOf(healthEp), entryOf(boomEp)];
+
+function first<T>(list: readonly T[]): T {
+  const [item] = list;
+  if (item === undefined) {
+    throw new Error("expected at least one recorded entry");
+  }
+  return item;
+}
+
+interface Recorded {
+  requests: RequestSnapshot[];
+  responses: { response: ResponseSnapshot; request: RequestSnapshot }[];
+  errors: { error: unknown; request: RequestSnapshot }[];
+}
+
+function recorder(): { hooks: DispatchHooks; recorded: Recorded } {
+  const recorded: Recorded = { errors: [], requests: [], responses: [] };
+  const hooks: DispatchHooks = {
+    onError: (error, request) => {
+      recorded.errors.push({ error, request });
+    },
+    onRequest: (request) => {
+      recorded.requests.push(request);
+    },
+    onResponse: (response, request) => {
+      recorded.responses.push({ request, response });
+    },
+  };
+  return { hooks, recorded };
+}
+
+describe("dispatch hooks", () => {
+  it("notifies request and response for a handled endpoint", async () => {
+    const { hooks, recorded } = recorder();
+    const response = await dispatchRequest(
+      routes,
+      new Request("http://localhost/health", { headers: { "x-trace": "t1" } }),
+      { ctx: null, hooks },
+    );
+    expect(response?.status).toBe(200);
+    expect(recorded.requests).toHaveLength(1);
+    expect(first(recorded.requests).method).toBe("GET");
+    expect(first(recorded.requests).url).toBe("http://localhost/health");
+    expect(first(recorded.requests).headers.get("x-trace")).toBe("t1");
+    expect(recorded.responses).toHaveLength(1);
+    expect(first(recorded.responses).response.status).toBe(200);
+    expect(first(recorded.responses).request).toBe(recorded.requests[0]);
+    expect(recorded.errors).toHaveLength(0);
+  });
+
+  it("hands out frozen snapshots whose headers are copies", async () => {
+    const { hooks, recorded } = recorder();
+    const request = new Request("http://localhost/health", { headers: { "x-trace": "t1" } });
+    await dispatchRequest(routes, request, { ctx: null, hooks });
+    const snapshot = first(recorded.requests);
+    expect(Object.isFrozen(snapshot)).toBe(true);
+    snapshot.headers.set("x-trace", "forged");
+    expect(request.headers.get("x-trace")).toBe("t1");
+  });
+
+  it("notifies onError and still answers 500 when the handler throws", async () => {
+    const { hooks, recorded } = recorder();
+    const response = await dispatchRequest(routes, new Request("http://localhost/boom"), {
+      ctx: null,
+      hooks,
+    });
+    expect(response?.status).toBe(500);
+    expect(recorded.errors).toHaveLength(1);
+    expect(first(recorded.errors).error).toBeInstanceOf(Error);
+    expect((first(recorded.errors).error as Error).message).toBe("handler boom");
+    expect(first(recorded.responses).response.status).toBe(500);
+  });
+
+  it("does not notify when no path matches (fallthrough stays silent)", async () => {
+    const { hooks, recorded } = recorder();
+    const response = await dispatchRequest(routes, new Request("http://localhost/nope"), {
+      ctx: null,
+      hooks,
+    });
+    expect(response).toBeNull();
+    expect(recorded.requests).toHaveLength(0);
+    expect(recorded.responses).toHaveLength(0);
+  });
+
+  it("notifies for the method-mismatch JSON 404", async () => {
+    const { hooks, recorded } = recorder();
+    const response = await dispatchRequest(
+      routes,
+      new Request("http://localhost/health", { method: "POST" }),
+      { ctx: null, hooks },
+    );
+    expect(response?.status).toBe(404);
+    expect(recorded.requests).toHaveLength(1);
+    expect(first(recorded.responses).response.status).toBe(404);
+  });
+
+  it("notifies for the standalone dispatcher's own 404", async () => {
+    const { hooks, recorded } = recorder();
+    const handler = createDispatcher(routes, null, { hooks });
+    const response = await handler(new Request("http://localhost/nope"));
+    expect(response.status).toBe(404);
+    expect(recorded.requests).toHaveLength(1);
+    expect(first(recorded.responses).response.status).toBe(404);
+  });
+
+  it("swallows hook exceptions so observation never breaks dispatch", async () => {
+    const hooks: DispatchHooks = {
+      onError: () => {
+        throw new Error("hook boom");
+      },
+      onRequest: () => {
+        throw new Error("hook boom");
+      },
+      onResponse: () => {
+        throw new Error("hook boom");
+      },
+    };
+    const ok = await dispatchRequest(routes, new Request("http://localhost/health"), {
+      ctx: null,
+      hooks,
+    });
+    expect(ok?.status).toBe(200);
+    const failed = await dispatchRequest(routes, new Request("http://localhost/boom"), {
+      ctx: null,
+      hooks,
+    });
+    expect(failed?.status).toBe(500);
+  });
+
+  it("works when only some hooks are provided", async () => {
+    const seen: number[] = [];
+    const hooks: DispatchHooks = {
+      onResponse: (response) => {
+        seen.push(response.status);
+      },
+    };
+    const response = await dispatchRequest(routes, new Request("http://localhost/health"), {
+      ctx: null,
+      hooks,
+    });
+    expect(response?.status).toBe(200);
+    expect(seen).toEqual([200]);
+    const empty = await dispatchRequest(routes, new Request("http://localhost/health"), {
+      ctx: null,
+      hooks: {},
+    });
+    expect(empty?.status).toBe(200);
+  });
+});

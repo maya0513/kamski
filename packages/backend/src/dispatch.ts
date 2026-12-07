@@ -15,6 +15,15 @@
  */
 import { readBodyValue } from "./body.ts";
 import { json, type Endpoint } from "./endpoint.ts";
+import {
+  notifyError,
+  notifyRequest,
+  notifyResponse,
+  requestSnapshot,
+  type DispatchHooks,
+  type RequestSnapshot,
+} from "./hooks.ts";
+import { matchSegments, queryRecord, splitPath } from "./match.ts";
 import type { Segment } from "./path.ts";
 import type { Issue } from "./validator.ts";
 
@@ -148,64 +157,6 @@ function candidatesFor(
   return index.byFirstSegment.get(path[0] as string) ?? index.paramFirst;
 }
 
-function decodeSegment(segment: string): string {
-  // "%" を含まないセグメントは、デコードしても変わらない。
-  // その場合は呼び出し自体を省く（大半のパスが該当する）。
-  if (!segment.includes("%")) {
-    return segment;
-  }
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    // 壊れた % エンコーディングは、そのままの文字列として扱う。
-    return segment;
-  }
-}
-
-function splitPath(pathname: string): string[] {
-  return pathname
-    .split("/")
-    .filter((segment) => segment.length > 0)
-    .map((segment) => decodeSegment(segment));
-}
-
-function matchSegments(
-  pattern: readonly Segment[],
-  path: readonly string[],
-): Record<string, string> | null {
-  if (pattern.length !== path.length) {
-    return null;
-  }
-  // パラメータの受け皿は、最初のパラメータに出会うまで確保
-  // しない。表の走査では不一致で終わる行が大半であり、行ごとの
-  // オブジェクト確保が積み上がっていた。
-  let params: Record<string, string> | null = null;
-  for (const [index, segment] of pattern.entries()) {
-    // 長さが等しいことを確認済みなので、添字の先には必ず値がある。
-    const actual = path[index] as string;
-    if (segment.kind === "static") {
-      if (segment.value !== actual) {
-        return null;
-      }
-    } else {
-      params ??= {};
-      params[segment.name] = actual;
-    }
-  }
-  return params ?? {};
-}
-
-/** クエリを検証用のオブジェクトにする。同じキーが複数あれば最初の一つ。 */
-function queryRecord(url: URL): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [key, value] of url.searchParams) {
-    if (!Object.hasOwn(out, key)) {
-      out[key] = value;
-    }
-  }
-  return out;
-}
-
 interface RawInput {
   params: Record<string, string>;
   query: Record<string, string>;
@@ -216,13 +167,18 @@ interface RawInput {
 interface EndpointRun {
   ctx: unknown;
   maxBodyBytes: number;
+  hooks: DispatchHooks | undefined;
+  snapshot: RequestSnapshot | null;
 }
 
 async function runEndpoint(entry: RouteEntry, raw: RawInput, run: EndpointRun): Promise<Response> {
   try {
     return await runEndpointChecked(entry, raw, run);
-  } catch {
+  } catch (error) {
     // 解決やハンドラの例外は、すべてここで 500 に倒す（requirement の解決を含む）。
+    if (run.hooks !== undefined && run.snapshot !== null) {
+      notifyError(run.hooks, run.snapshot, error);
+    }
     return json(500, { error: "internal_error" });
   }
 }
@@ -308,6 +264,8 @@ async function runEndpointChecked(
 export interface DispatchOptions {
   /** 本文のサイズ上限（バイト）。既定は DEFAULT_MAX_BODY_BYTES。 */
   maxBodyBytes?: number;
+  /** 観測フック。dispatcher が実際に処理した要求についてだけ呼ばれる。 */
+  hooks?: DispatchHooks;
 }
 
 /** 1件の振り分けの実行条件。ctx は必須で、調整値は任意である。 */
@@ -323,28 +281,46 @@ export async function dispatchRequest(
   request: Request,
   options: DispatchRequestOptions,
 ): Promise<Response | null> {
-  const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES,
+  const { hooks } = options,
+    maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES,
     url = new URL(request.url),
-    path = splitPath(url.pathname);
+    path = splitPath(url.pathname),
+    snapshot = hooks === undefined ? null : requestSnapshot(request);
   let pathMatched = false;
   for (const entry of candidatesFor(routes, path)) {
     const params = matchSegments(entry.segments, path);
     if (params !== null) {
       if (entry.method === request.method) {
+        if (hooks !== undefined && snapshot !== null) {
+          notifyRequest(hooks, snapshot);
+        }
         const response = await runEndpoint(
           entry,
           { params, query: queryRecord(url), request },
           {
             ctx: options.ctx,
+            hooks,
             maxBodyBytes,
+            snapshot,
           },
         );
+        if (hooks !== undefined && snapshot !== null) {
+          notifyResponse(hooks, snapshot, response);
+        }
         return response;
       }
       pathMatched = true;
     }
   }
-  return pathMatched ? json(404, { error: "not_found" }) : null;
+  if (!pathMatched) {
+    return null;
+  }
+  const response = json(404, { error: "not_found" });
+  if (hooks !== undefined && snapshot !== null) {
+    notifyRequest(hooks, snapshot);
+    notifyResponse(hooks, snapshot, response);
+  }
+  return response;
 }
 
 /**
@@ -358,6 +334,18 @@ export function createDispatcher(
 ): (request: Request) => Promise<Response> {
   return async (request: Request): Promise<Response> => {
     const response = await dispatchRequest(routes, request, { ...options, ctx });
-    return response ?? json(404, { error: "not_found" });
+    if (response !== null) {
+      return response;
+    }
+    // 一致しなかった要求の 404 は、このハンドラ自身が処理したことに
+    // なるため、観測フックもここで一巡させる。
+    const fallback = json(404, { error: "not_found" }),
+      dispatchHooks = options?.hooks;
+    if (dispatchHooks !== undefined) {
+      const snapshot = requestSnapshot(request);
+      notifyRequest(dispatchHooks, snapshot);
+      notifyResponse(dispatchHooks, snapshot, fallback);
+    }
+    return fallback;
   };
 }
