@@ -153,6 +153,13 @@ async function copyMiniApp(): Promise<string> {
   return app;
 }
 
+async function copyFixtureApp(name: string): Promise<string> {
+  const dir = await mkdtemp(join(here, ".tmp-bun-app-"));
+  const app = join(dir, "app");
+  await cp(join(here, "fixtures", name), app, { recursive: true });
+  return app;
+}
+
 describe("startBunServer", () => {
   it("builds the app and serves it through Bun.serve", async () => {
     const fake = installFakeBun();
@@ -168,6 +175,22 @@ describe("startBunServer", () => {
     expect(await home.text()).toContain("mini home");
     await server.close();
     expect(fake.stopped).toBe(true);
+  }, 60_000);
+
+  it("serves the custom error and notfound pages of the built app", async () => {
+    const fake = installFakeBun();
+    const server = await startBunServer(await copyFixtureApp("mini-throw"), { port: 0 });
+    const { served } = fake;
+    if (served === null) {
+      throw new Error("serve was not called");
+    }
+    const failure = await served.fetch(new Request("http://localhost/"));
+    expect(failure.status).toBe(500);
+    expect(await failure.text()).toContain("mini-throw custom 500");
+    const missing = await served.fetch(new Request("http://localhost/nope"));
+    expect(missing.status).toBe(404);
+    expect(await missing.text()).toContain("mini-throw custom 404");
+    await server.close();
   }, 60_000);
 
   it("defaults the port to 8080", async () => {

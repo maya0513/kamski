@@ -24,6 +24,14 @@ describe("frameworkCloudflarePath", () => {
     await writeFile(join(root, "server", "cloudflare.ts"), "");
     expect(frameworkCloudflarePath(root)).toBe(join(root, "server", "cloudflare.ts"));
   });
+  it("prefers a sibling cloudflare.js over the server directory module", async () => {
+    const dir = await mkdtemp(join(here, ".tmp-"));
+    await writeFile(join(dir, "cloudflare.js"), "");
+    await writeFile(join(dir, "index.ts"), "");
+    await mkdir(join(dir, "server"), { recursive: true });
+    await writeFile(join(dir, "server", "cloudflare.ts"), "");
+    expect(frameworkCloudflarePath(dir)).toBe(join(dir, "cloudflare.js"));
+  });
   it("prefers an existing sibling module in the given directory", async () => {
     const dir = await mkdtemp(join(here, ".tmp-"));
     await writeFile(join(dir, "cloudflare.js"), "");

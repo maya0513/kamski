@@ -98,6 +98,42 @@ describe("installClientNavigation", () => {
     uninstall();
   });
 
+  it("does not push a history entry for popstate navigation", async () => {
+    setupLink("/unused");
+    const parts = spies(),
+      uninstall = installClientNavigation(parts);
+    const pushSpy = vi.spyOn(globalThis.history, "pushState");
+    globalThis.history.pushState(null, "", "/target");
+    pushSpy.mockClear();
+    globalThis.dispatchEvent(new PopStateEvent("popstate"));
+    await flush();
+    expect(parts.fetchHtml).toHaveBeenCalledWith("/target");
+    expect(pushSpy).not.toHaveBeenCalled();
+    uninstall();
+  });
+
+  it("navigates when only the search part of the URL changes", async () => {
+    globalThis.history.pushState(null, "", "/?a=1");
+    const anchor = setupLink("/?a=2"),
+      parts = spies(),
+      uninstall = installClientNavigation(parts);
+    click(anchor);
+    await flush();
+    expect(parts.fetchHtml).toHaveBeenCalledWith("/?a=2");
+    uninstall();
+  });
+
+  it("stops handling popstate after uninstall", async () => {
+    setupLink("/unused");
+    const parts = spies(),
+      uninstall = installClientNavigation(parts);
+    uninstall();
+    globalThis.history.pushState(null, "", "/target");
+    globalThis.dispatchEvent(new PopStateEvent("popstate"));
+    await flush();
+    expect(parts.fetchHtml).not.toHaveBeenCalled();
+  });
+
   it("falls back to a full navigation when fetching fails", async () => {
     const anchor = setupLink("/broken"),
       parts = spies();
@@ -192,6 +228,29 @@ describe("installClientNavigation defaults", () => {
     click(setupLink("/missing"));
     await flush();
     expect(parts.fallback).toHaveBeenCalledWith("/missing");
+    uninstall();
+    vi.unstubAllGlobals();
+  });
+
+  it("sends the navigation header with the default fetch and scrolls to the top", async () => {
+    const anchor = setupLink("/next"),
+      parts = spies();
+    const fetchSpy = vi.fn(async (): Promise<Response> => {
+      await Promise.resolve();
+      return new Response(nextHtml, { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+    const scrollSpy = vi.spyOn(globalThis, "scrollTo").mockImplementation(() => undefined);
+    const uninstall = installClientNavigation({
+      fallback: parts.fallback,
+      remount: parts.remount,
+    });
+    click(anchor);
+    await flush();
+    expect(fetchSpy).toHaveBeenCalledWith("/next", {
+      headers: { "x-kamski-navigation": "1" },
+    });
+    expect(scrollSpy).toHaveBeenCalledWith(0, 0);
     uninstall();
     vi.unstubAllGlobals();
   });

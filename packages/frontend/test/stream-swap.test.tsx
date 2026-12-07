@@ -66,6 +66,19 @@ describe("asyncSwap and ASYNC_SWAP_SCRIPT", () => {
     expect(document.querySelector("#kamski-async-src-6")).toBeNull();
   });
 
+  it("keeps siblings after the end marker and removes both markers", () => {
+    document.body.innerHTML =
+      `<span data-kamski-async-start="7" hidden></span><p>waiting</p><span data-kamski-async-end="7" hidden></span><p>after</p>` +
+      `<div hidden id="kamski-async-src-7"><p>done</p></div>`;
+    asyncSwap(7);
+    expect(document.body.textContent).toContain("done");
+    expect(document.body.textContent).toContain("after");
+    expect(document.body.textContent).not.toContain("waiting");
+    expect(document.body.querySelector("[data-kamski-async-start]")).toBeNull();
+    expect(document.body.querySelector("[data-kamski-async-end]")).toBeNull();
+    expect(document.querySelector("#kamski-async-src-7")).toBeNull();
+  });
+
   it("swaps content even when the end marker is missing", () => {
     document.body.innerHTML =
       `<div><span data-kamski-async-start="4" hidden></span>text<p>fb</p></div>` +

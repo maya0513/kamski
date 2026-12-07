@@ -27,6 +27,18 @@ describe("serialize/deserialize roundtrip", () => {
     expect(decoded.__proto__).toEqual({ polluted: true });
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
+  it("decodes __proto__ with a full data descriptor and an untouched prototype", () => {
+    const value = JSON.parse('{"__proto__":{"polluted":true}}') as Record<string, unknown>,
+      decoded = roundtrip(value) as Record<string, unknown>;
+    expect(Object.getOwnPropertyDescriptor(decoded, "__proto__")).toEqual({
+      configurable: true,
+      enumerable: true,
+      value: { polluted: true },
+      writable: true,
+    });
+    expect(Object.getPrototypeOf(decoded)).toBe(Object.prototype);
+    expect(Object.keys(decoded)).toEqual(["__proto__"]);
+  });
   it("roundtrips Date and RegExp", () => {
     const date = new Date("2026-11-26T00:00:00.000Z");
     expect(roundtrip(date)).toEqual(date);

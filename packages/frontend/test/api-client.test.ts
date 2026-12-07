@@ -234,6 +234,95 @@ describe("createApiClient edge cases", () => {
   });
 });
 
+function literalClient(): { client: LooseClient; calls: Captured[] } {
+  const calls: Captured[] = [];
+  const fetch: ApiFetch = async (url, init) => {
+    calls.push({ init, url });
+    await Promise.resolve();
+    return jsonResponse(200, {});
+  };
+  const client = createApiClient(
+    [
+      { key: "GET /x/[id", method: "GET", path: "/x/[id" },
+      { key: "GET /x/id]", method: "GET", path: "/x/id]" },
+      { key: "GET /x/[...path", method: "GET", path: "/x/[...path" },
+    ],
+    { fetch },
+  ) as unknown as LooseClient;
+  return { calls, client };
+}
+
+describe("createApiClient literal segments and error shapes", () => {
+  it("treats bracket-like segments that are not full params as literals", async () => {
+    const { client, calls } = literalClient();
+    await client.request("GET /x/[id", { params: {} });
+    expect(calls[0]?.url).toBe("/x/[id");
+    await client.request("GET /x/id]", { params: {} });
+    expect(calls[1]?.url).toBe("/x/id]");
+    await client.request("GET /x/[...path", { params: { path: "a" } });
+    expect(calls[2]?.url).toBe("/x/[...path");
+  });
+
+  it("names the failing position in scalar conversion errors", async () => {
+    const { fetch } = stubFetch(jsonResponse(200, {})),
+      client = makeClient({ fetch });
+    await expect(
+      client.request("GET /api/users/[id]", { params: { id: { nested: true } } }),
+    ).rejects.toThrow('param "id" must be a string, number, boolean, or bigint');
+    await expect(
+      client.request("GET /api/files/[...path]", { params: { path: { nested: true } } }),
+    ).rejects.toThrow('param "path" must be a string, number, boolean, or bigint');
+    await expect(
+      client.request("GET /api/health", { query: { bad: { nested: true } } }),
+    ).rejects.toThrow('query "bad" must be a string, number, boolean, or bigint');
+    await expect(
+      client.request("GET /api/health", { query: { bad: [{ nested: true }] } }),
+    ).rejects.toThrow('query "bad" must be a string, number, boolean, or bigint');
+  });
+
+  it("requires both the error marker and an issues array for a ValidationError", async () => {
+    const noIssues = stubFetch(jsonResponse(400, { error: "validation_failed", issues: "nope" })),
+      noIssuesClient = makeClient({ fetch: noIssues.fetch });
+    const first: unknown = await noIssuesClient.request("GET /api/health").then(
+      () => null,
+      (error_: unknown) => error_,
+    );
+    expect(first).toBeInstanceOf(ApiError);
+    expect(first).not.toBeInstanceOf(ValidationError);
+
+    const otherError = stubFetch(jsonResponse(400, { error: "other", issues: [] })),
+      otherClient = makeClient({ fetch: otherError.fetch });
+    const second: unknown = await otherClient.request("GET /api/health").then(
+      () => null,
+      (error_: unknown) => error_,
+    );
+    expect(second).toBeInstanceOf(ApiError);
+    expect(second).not.toBeInstanceOf(ValidationError);
+
+    const wrongStatus = stubFetch(
+        jsonResponse(422, {
+          error: "validation_failed",
+          issues: [{ code: "x", message: "m", path: [] }],
+        }),
+      ),
+      wrongStatusClient = makeClient({ fetch: wrongStatus.fetch });
+    const third: unknown = await wrongStatusClient.request("GET /api/health").then(
+      () => null,
+      (error_: unknown) => error_,
+    );
+    expect(third).toBeInstanceOf(ApiError);
+    expect(third).not.toBeInstanceOf(ValidationError);
+    expect((third as ApiError).status).toBe(422);
+  });
+
+  it("sends no content-type header when the request has no body", async () => {
+    const { fetch, calls } = stubFetch(jsonResponse(200, {})),
+      client = makeClient({ fetch });
+    await client.request("GET /api/health");
+    expect(calls[0]?.init.headers).toEqual({});
+  });
+});
+
 describe("api client types", () => {
   interface FakeSchema<T, I = T> {
     readonly _output?: T;

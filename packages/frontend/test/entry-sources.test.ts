@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vite-plus/test";
-import { clientModuleSource } from "../src/build/client-module.ts";
 import { loaderEntrySource, serverEntrySource } from "../src/build/server-entry.ts";
 
 function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[]): string {
@@ -309,42 +308,27 @@ describe("loaderEntrySource", () => {
     const source = loaderEntrySource("/fw/client.ts", { navigation: false });
     expect(source).not.toContain("installClientNavigation");
   });
-});
 
-describe("clientModuleSource", () => {
-  it("generates a typed client with the declaration table as data and types by import", () => {
-    const source = clientModuleSource({
-      endpoints: [
-        {
-          absPath: "/app/endpoints/health.ts",
-          key: "GET /api/health",
-          method: "GET",
-          path: "/api/health",
-        },
-        {
-          absPath: "/app/endpoints/echo.ts",
-          key: "POST /api/echo",
-          method: "POST",
-          path: "/api/echo",
-        },
-      ],
-    });
-    expect(source).toContain(
-      'import { createApiClient, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
-    );
-    expect(source).toContain('import type endpoint0 from "/app/endpoints/health.ts";');
-    expect(source).toContain('import type endpoint1 from "/app/endpoints/echo.ts";');
-    expect(source).toContain('"GET /api/health": typeof endpoint0;');
-    expect(source).toContain('"POST /api/echo": typeof endpoint1;');
-    expect(source).toContain('{ key: "POST /api/echo", method: "POST", path: "/api/echo" },');
-    expect(source).toContain(
-      "export function createClient(options?: ApiClientOptions): ApiClient<EndpointMap> {",
+  it("produces the exact default source", () => {
+    expect(loaderEntrySource("/fw/client.ts")).toBe(
+      [
+        "// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。",
+        'import { mountIslands } from "/fw/client.ts";',
+        "await mountIslands();",
+        "",
+      ].join("\n"),
     );
   });
 
-  it("generates an empty client for an app without endpoints", () => {
-    const source = clientModuleSource({ endpoints: [] });
-    expect(source).toContain("export interface EndpointMap {\n}");
-    expect(source).toContain("return createApiClient<EndpointMap>([");
+  it("produces the exact navigation source", () => {
+    expect(loaderEntrySource("/fw/client.ts", { navigation: true })).toBe(
+      [
+        "// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。",
+        'import { installClientNavigation, mountIslands } from "/fw/client.ts";',
+        "installClientNavigation();",
+        "await mountIslands();",
+        "",
+      ].join("\n"),
+    );
   });
 });

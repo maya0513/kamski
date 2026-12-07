@@ -38,4 +38,10 @@ describe("renderSitemapXml", () => {
     const xml = renderSitemapXml("https://example.com", ["/search?a=1&b=<2>"]);
     expect(xml).toContain("<loc>https://example.com/search?a=1&amp;b=&lt;2&gt;</loc>");
   });
+
+  it("escapes double quotes in URLs", () => {
+    const xml = renderSitemapXml("https://example.com", ['/a"b']);
+    expect(xml).toContain("<loc>https://example.com/a&quot;b</loc>");
+    expect(xml).not.toContain('a"b');
+  });
 });

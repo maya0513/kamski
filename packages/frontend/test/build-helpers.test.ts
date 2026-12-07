@@ -4,14 +4,60 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  backendSource,
   discoveryEntrySource,
   generateClientModuleEarly,
   navigationSpread,
   openapiArg,
+  pageCacheSource,
+  partitionRendered,
   writeClientModule,
   writeOpenApiDocument,
 } from "../src/build/build-helpers.ts";
 import { resolveConfig } from "../src/config.ts";
+
+describe("partitionRendered", () => {
+  it("keeps the note of a skipped item and drops skipped items without one", () => {
+    const result = partitionRendered([
+      { note: "prerender disabled", path: "/draft", skipped: true },
+      { path: "/plain", skipped: true },
+    ]);
+    expect(result).toEqual({
+      notes: ["prerender disabled"],
+      routes: [],
+      skipped: ["/draft", "/plain"],
+    });
+  });
+});
+
+describe("pageCacheSource", () => {
+  it("produces the exact page cache wiring lines", () => {
+    expect(pageCacheSource()).toEqual([
+      "const pageCacheDecls = new Map<string, { ttlMs: number; tags: string[] }>();",
+      "for (const [pattern, mod] of Object.entries(modules)) {",
+      "  if (mod.cache !== undefined) {",
+      "    pageCacheDecls.set(pattern, normalizePageCache(pattern, mod.cache));",
+      "  }",
+      "}",
+      "const pageCache = new PageCache<{ title: string; meta: PageMeta | undefined; page: RenderedPage }>();",
+      "export function invalidatePageCache(tags: string[]): void {",
+      "  pageCache.invalidateTags(tags);",
+      "}",
+    ]);
+  });
+});
+
+describe("backendSource", () => {
+  it("produces the exact no-endpoints lines", () => {
+    expect(backendSource({ endpointsFiles: [], openapi: null, pages: [] })).toEqual([
+      "export const endpointList: { file: string; method: string; path: string }[] = [];",
+      "export const openApiDocument: Record<string, unknown> | null = null;",
+      "export async function executeBackend(_request: Request): Promise<Response | null> {",
+      "  return null;",
+      "}",
+    ]);
+  });
+});
 
 describe("navigationSpread", () => {
   it("passes the loader as the navigation source for island-less pages when enabled", () => {

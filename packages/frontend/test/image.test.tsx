@@ -72,6 +72,21 @@ describe("Image with a manifest", () => {
     expect(html).toContain('class="wide"');
   });
 
+  it("puts sizes on both the source element and the img element", () => {
+    const html = renderImage({
+      alt: "hero",
+      class: "wide",
+      sizes: "(max-width: 600px) 100vw",
+      src: "hero.png",
+    });
+    const sourceTag = /<source[^>]*>/u.exec(html)?.[0] ?? "";
+    const imgTag = /<img[^>]*>/u.exec(html)?.[0] ?? "";
+    expect(sourceTag).toContain('sizes="(max-width: 600px) 100vw"');
+    expect(imgTag).toContain('sizes="(max-width: 600px) 100vw"');
+    expect(imgTag).toContain('class="wide"');
+    expect(imgTag).toContain('src="/images/hero.png"');
+  });
+
   it("filters the srcset by the requested widths", () => {
     const html = renderImage({ alt: "hero", src: "hero.png", widths: [4] });
     expect(html).toContain('srcset="/images/hero-4w.webp 4w"');

@@ -45,6 +45,38 @@ describe("scaffoldProject", () => {
     expect(server).toContain("export function createCtx()");
   });
 
+  it("writes the exact template contents", async () => {
+    const parent = await tempParent();
+    await scaffoldProject("my-app", parent);
+    const root = join(parent, "my-app");
+    const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+    expect(pkg).toEqual({
+      dependencies: {
+        "@kamski-js/backend": "^0.10.0",
+        "@kamski-js/frontend": "^0.10.0",
+        "@preact/signals": "^2.11.4",
+        preact: "^11.2.0",
+      },
+      name: "my-app",
+      private: true,
+      scripts: { build: "kamski build", dev: "kamski dev", start: "kamski start" },
+      type: "module",
+      version: "0.1.0",
+    });
+    await expect(readFile(join(root, "kamski.config.ts"), "utf8")).resolves.toBe(
+      'import { defineConfig } from "@kamski-js/frontend";\n\nexport default defineConfig({ title: "my-app" });\n',
+    );
+    await expect(readFile(join(root, "routes", "index.tsx"), "utf8")).resolves.toBe(
+      "export default function Home() {\n  return (\n    <main>\n      <h1>Welcome to kamski</h1>\n      <p>Edit routes/index.tsx to start building.</p>\n    </main>\n  );\n}\n",
+    );
+    await expect(readFile(join(root, "endpoints", "health.ts"), "utf8")).resolves.toBe(
+      'import { endpoint, v } from "@kamski-js/backend";\n\nexport default endpoint(\n  {\n    auth: "public",\n    method: "GET",\n    output: v.object({ status: v.literal("ok") }),\n    path: "/api/health",\n  },\n  () => ({ status: "ok" as const }),\n);\n',
+    );
+    await expect(readFile(join(root, "kamski.server.ts"), "utf8")).resolves.toBe(
+      "/**\n * サーバ設定ファイル。createCtx が用意したオブジェクトが、\n * エンドポイントとページの load に同じものとして渡る。\n */\nexport function createCtx(): Record<string, unknown> {\n  return {};\n}\n",
+    );
+  });
+
   it("accepts an existing empty directory", async () => {
     const parent = await tempParent();
     await mkdir(join(parent, "empty-app"));

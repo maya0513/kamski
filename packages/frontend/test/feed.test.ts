@@ -87,6 +87,11 @@ describe("feed declaration", () => {
       "feed link must be an http(s) URL: ftp://example.com",
     );
   });
+
+  it("accepts both http and https links", () => {
+    expect(() => feed({ ...declaration, link: "http://example.com" }, emptyItems)).not.toThrow();
+    expect(() => feed({ ...declaration, link: "https://example.com" }, emptyItems)).not.toThrow();
+  });
 });
 
 describe("renderFeedXml", () => {
@@ -155,6 +160,12 @@ describe("renderFeedXml", () => {
       renderFeedXml(declaration, [{ date: "not a date", link: "/x", title: "x" }]),
     ).toThrow("feed item date is not a valid date: not a date");
   });
+
+  it("escapes double quotes in titles", () => {
+    const xml = renderFeedXml(declaration, [{ link: "/x", title: 'a "quoted" title' }]);
+    expect(xml).toContain("<title>a &quot;quoted&quot; title</title>");
+    expect(xml).not.toContain('"quoted"');
+  });
 });
 
 describe("renderFeed", () => {
@@ -191,6 +202,20 @@ describe("assertFeedDefinition", () => {
   it("accepts optional declaration fields left undefined", () => {
     const value = {
       declaration: { link: "https://example.com", path: "/f.xml", title: "t" },
+      items: () => [],
+    };
+    expect(assertFeedDefinition(value, "f.ts")).toEqual(value);
+  });
+
+  it("accepts optional declaration fields present but explicitly undefined", () => {
+    const value = {
+      declaration: {
+        description: undefined,
+        language: undefined,
+        link: "https://example.com",
+        path: "/f.xml",
+        title: "t",
+      },
       items: () => [],
     };
     expect(assertFeedDefinition(value, "f.ts")).toEqual(value);

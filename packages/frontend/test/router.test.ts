@@ -124,9 +124,11 @@ describe("patternsOverlap", () => {
     expect(patternsOverlap("/users", "/users/[id]")).toBe(false);
     expect(patternsOverlap("/", "/")).toBe(true);
     expect(patternsOverlap("/", "/about")).toBe(false);
+    expect(patternsOverlap("/about", "/")).toBe(false);
   });
   it("treats a rest segment as overlapping everything below it", () => {
     expect(patternsOverlap("/docs/[...rest]", "/docs/a/b")).toBe(true);
+    expect(patternsOverlap("/docs/a/b", "/docs/[...rest]")).toBe(true);
     expect(patternsOverlap("/docs/a", "/docs/[...rest]")).toBe(true);
     expect(patternsOverlap("/docs/[...rest]", "/blog/a")).toBe(false);
     expect(patternsOverlap("/[...rest]", "/anything/at/all")).toBe(true);

@@ -89,6 +89,35 @@ describe("bindForm", () => {
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
+  it("marks only the failing field as invalid", async () => {
+    const form = setupForm();
+    const issues = [{ code: "too_small", message: "入力してください", path: ["body", "text"] }];
+    const onSubmit = vi.fn((): void => {
+      throw new ValidationError(issues, { error: "validation_failed", issues });
+    });
+    bindForm(form, { onError: vi.fn(), onSubmit });
+    submit(form);
+    await flush();
+    expect(document.querySelector('input[name="text"]')?.getAttribute("aria-invalid")).toBe("true");
+    expect(document.querySelector('input[name="title"]')?.hasAttribute("aria-invalid")).toBe(false);
+  });
+
+  it("shows validation failures from an asynchronously rejecting submit", async () => {
+    const form = setupForm();
+    const issues = [{ code: "too_small", message: "入力してください", path: ["body", "text"] }];
+    const onSubmit = vi.fn(async (): Promise<void> => {
+      await Promise.resolve();
+      throw new ValidationError(issues, { error: "validation_failed", issues });
+    });
+    const onError = vi.fn();
+    bindForm(form, { onError, onSubmit });
+    submit(form);
+    await flush();
+    const container = document.querySelector('[data-kamski-error-for="text"]');
+    expect(container?.textContent).toBe("入力してください");
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it("clears the previous validation display on the next submit", async () => {
     const form = setupForm();
     const issues = [{ code: "too_small", message: "入力してください", path: ["body", "text"] }];
