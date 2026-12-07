@@ -8,7 +8,9 @@ import { v } from "../src/validator-composite.ts";
  * ディスパッチのベンチ：統合ハンドラ経由でも単体でも、エンドポイント
  * への要求はすべてこの表引きと関所を通る。ケースは examples/basic の
  * 形（公開の health、requirement 付きのユーザー取得、body 検証付きの
- * 作成）を、表の行数を現実的な規模（12行）にして再現する。
+ * 作成）を、表の行数を現実的な規模（14行）にして再現する。
+ * rest セグメントと配列クエリのケースは第3回チューニングで追加した
+ * （新しい照合規則のコストを継続して見るため）。
  */
 
 interface BenchUser {
@@ -74,6 +76,34 @@ const createUser = endpoint(
   },
 );
 
+const getFile = endpoint(
+  {
+    auth: "public",
+    input: { params: v.object({ path: v.string() }) },
+    method: "GET",
+    output: v.object({ path: v.string() }),
+    path: "/files/[...path]",
+  },
+  (input): { path: string } => ({ path: input.params.path }),
+);
+
+const tagList = v.array(v.string());
+const search = endpoint(
+  {
+    auth: "public",
+    input: {
+      query: v.object({
+        q: v.string(),
+        tag: v.optional(tagList),
+      }),
+    },
+    method: "GET",
+    output: v.object({ ok: v.literal(true) }),
+    path: "/search",
+  },
+  (): { ok: true } => ({ ok: true }),
+);
+
 function entryOf(e: Endpoint): RouteEntry {
   return route({
     auth: e.access.kind,
@@ -84,7 +114,7 @@ function entryOf(e: Endpoint): RouteEntry {
   });
 }
 
-// 対象3件に、形の違うダミー9件を足して12行の表にする（走査コストを現実的に）。
+// 対象5件に、形の違うダミー9件を足して14行の表にする（走査コストを現実的に）。
 const fillers: RouteEntry[] = Array.from({ length: 9 }, (_, i) => {
   const filler = endpoint(
     {
@@ -97,7 +127,14 @@ const fillers: RouteEntry[] = Array.from({ length: 9 }, (_, i) => {
   );
   return entryOf(filler);
 });
-const routes: RouteEntry[] = [...fillers, entryOf(health), entryOf(getUser), entryOf(createUser)];
+const routes: RouteEntry[] = [
+  ...fillers,
+  entryOf(health),
+  entryOf(getUser),
+  entryOf(createUser),
+  entryOf(getFile),
+  entryOf(search),
+];
 
 const ctx = createMemoryCtx();
 await ctx.db.users.create({ age: 36, name: "Ada" });
@@ -107,6 +144,9 @@ const userRequest = new Request("http://localhost/users/1", {
   headers: { "x-bench-user": "bench" },
 });
 const missRequest = new Request("http://localhost/nope/nothing");
+const fileRequest = new Request("http://localhost/files/a/b/c");
+const searchRequest = new Request("http://localhost/search?q=x&tag=a&tag=b&tag=c");
+const malformedRequest = new Request("http://localhost/%zz");
 
 group("dispatch", () => {
   bench("dispatch GET /health (public, output check)", async () => {
@@ -137,8 +177,17 @@ group("dispatch", () => {
       { ctx },
     );
   });
-  bench("dispatch miss (null, 12 routes)", async () => {
+  bench("dispatch miss (null, 14 routes)", async () => {
     await dispatchRequest(routes, missRequest, { ctx });
+  });
+  bench("dispatch GET /files/a/b/c (rest hit)", async () => {
+    await dispatchRequest(routes, fileRequest, { ctx });
+  });
+  bench("dispatch GET /search (array query)", async () => {
+    await dispatchRequest(routes, searchRequest, { ctx });
+  });
+  bench("dispatch GET /%zz (malformed %, miss)", async () => {
+    await dispatchRequest(routes, malformedRequest, { ctx });
   });
 });
 
