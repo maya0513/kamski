@@ -1,5 +1,6 @@
 import { Slot } from "@kamski-js/frontend";
 import Counter from "../islands/Counter.tsx";
+import EchoForm from "../islands/EchoForm.tsx";
 import HealthCheck from "../islands/HealthCheck.tsx";
 import type { AppCtx } from "../kamski.server.ts";
 
@@ -21,6 +22,7 @@ export default function Home(props: { siteName: string }) {
       <p>site: {props.siteName}（load が ctx から渡した）</p>
       <p>This page ships islands; everything else is static HTML.</p>
       <HealthCheck />
+      <EchoForm />
       <Counter
         initial={5}
         since={new Date("2026-11-26T00:00:00.000Z")}
