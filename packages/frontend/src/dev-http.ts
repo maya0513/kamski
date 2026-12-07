@@ -35,63 +35,8 @@ import {
   outcomeToResponse,
   sendPage,
 } from "./dev-render.ts";
+import { sendFetchResponse, toFetchRequest } from "@kamski-js/backend/node";
 import { sendText, serveAssets, serveGeneratedAndPublic } from "./dev-static.ts";
-
-/** Node のリクエストを fetch 形に変える（server.ts の変換と同じ規則）。 */
-async function toFetchRequest(req: IncomingMessage, url: URL): Promise<Request> {
-  const headers = new Headers();
-  for (const [name, value] of Object.entries(req.headers)) {
-    if (Array.isArray(value)) {
-      headers.set(name, value.join(", "));
-    } else {
-      // Node の headers の値は string | string[] | undefined だが、
-      // 実在するヘッダの値は undefined にならない。
-      headers.set(name, value as string);
-    }
-  }
-  // Node の http サーバが受けたリクエストでは method は常に設定される。
-  const method = req.method as string;
-  if (method === "GET" || method === "HEAD") {
-    return new Request(url, { headers, method });
-  }
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(chunk as Buffer);
-  }
-  return new Request(url, { body: Buffer.concat(chunks), headers, method });
-}
-
-/** Fetch 形の応答を Node の応答へ書き写す（server.ts と同じ規則）。 */
-async function sendFetchResponse(
-  req: IncomingMessage,
-  res: ServerResponse,
-  response: Response,
-): Promise<void> {
-  const headers: Record<string, string> = {};
-  for (const [name, value] of response.headers) {
-    headers[name] = value;
-  }
-  if (req.method === "HEAD" || response.body === null) {
-    res.writeHead(response.status, headers);
-    res.end();
-    return;
-  }
-  // 最初のチャンクまではヘッダを送らない（server.ts と同じ規則）。以後はストリームのまま流す。
-  const reader = response.body.getReader();
-  const first = await reader.read();
-  res.writeHead(response.status, headers);
-  if (!first.done) {
-    res.write(first.value);
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      res.write(value);
-    }
-  }
-  res.end();
-}
 
 /**
  * Vite の middleware に処理を委ねる。Vite が応答を終えたら true、
@@ -201,12 +146,11 @@ async function handleBuiltRequest(options: {
   req: IncomingMessage;
   res: ServerResponse;
   state: DevState;
-  url: URL;
 }): Promise<void> {
-  const { ctx, pathname, req, res, state, url } = options;
+  const { ctx, pathname, req, res, state } = options;
   // Loader は Vite のモジュールグラフから配信する（ファイル冒頭の注記）。
   const loaderSrc = `/@fs/${join(ctx.workDir, "entry-client.tsx")}`;
-  const request = await toFetchRequest(req, url);
+  const request = await toFetchRequest(req);
   // エンドポイントは静的資産やページより先に判定し、一致しなければ
   // 次へ進む（ランタイムと同じ順序。_middleware は適用されない）。
   const backendResponse = await state.module.executeBackend(request);
@@ -287,7 +231,7 @@ async function handleRequest(
     return;
   }
   if ("state" in ctx.status) {
-    await handleBuiltRequest({ ctx, pathname, req, res, state: ctx.status.state, url });
+    await handleBuiltRequest({ ctx, pathname, req, res, state: ctx.status.state });
     return;
   }
   // ビルドが失敗している間は、最後に成功した生成物と public だけを

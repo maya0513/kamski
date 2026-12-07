@@ -6,83 +6,20 @@
  * Cloudflare Workers アダプタは、核と生成エントリをそのまま使い、
  * 静的解決を Workers Assets に替えた別のアダプタとして足す。
  */
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "./build.ts";
 import { buildRouteManifest } from "./manifest.ts";
 import { createRouter } from "./router.ts";
+import { sendFetchResponse, toFetchRequest } from "@kamski-js/backend/node";
 import { createRuntimeHandler } from "./runtime.ts";
 import { createStaticResolver } from "./static-files.ts";
 
 export interface RuntimeServer {
   port: number;
   close(): Promise<void>;
-}
-
-async function toRequest(req: IncomingMessage): Promise<Request> {
-  const headers = new Headers();
-  for (const [name, value] of Object.entries(req.headers)) {
-    if (Array.isArray(value)) {
-      headers.set(name, value.join(", "));
-    } else {
-      // Node の headers の値は string | string[] | undefined だが、
-      // 実在するヘッダの値は undefined にならない。
-      headers.set(name, value as string);
-    }
-  }
-  // Node の http サーバが受けたリクエストでは method は常に設定される。
-  const method = req.method as string;
-  if (method === "GET" || method === "HEAD") {
-    return new Request(`http://localhost${req.url as string}`, { headers, method });
-  }
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    chunks.push(chunk as Buffer);
-  }
-  return new Request(`http://localhost${req.url as string}`, {
-    body: Buffer.concat(chunks),
-    headers,
-    method,
-  });
-}
-
-async function writeResponse(
-  req: IncomingMessage,
-  res: ServerResponse,
-  response: Response,
-): Promise<void> {
-  res.statusCode = response.status;
-  for (const [name, value] of response.headers) {
-    res.setHeader(name, value);
-  }
-  if (req.method === "HEAD") {
-    res.end();
-    return;
-  }
-  if (response.body === null) {
-    res.end();
-    return;
-  }
-  // 最初のチャンクを読むまではヘッダを送らない。本体が即座に
-  // 失敗した場合は、呼び出し側が 500 にできる契約を保つためで
-  // ある。最初のチャンクが届いたらヘッダと一緒に書き、以後は
-  // ストリームのまま流す（SSE のような長い応答を全読み込み
-  // しないため）。
-  const reader = response.body.getReader();
-  const first = await reader.read();
-  if (!first.done) {
-    res.write(first.value);
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      res.write(value);
-    }
-  }
-  res.end();
 }
 
 export async function startServer(
@@ -108,9 +45,9 @@ export async function startServer(
     );
   const http: Server = createServer((req, res) => {
     (async (): Promise<void> => {
-      const request = await toRequest(req),
+      const request = await toFetchRequest(req),
         response = await handler(request);
-      await writeResponse(req, res, response);
+      await sendFetchResponse(req, res, response);
     })().catch(() => {
       // ハンドラ自体の外で起きた失敗の受け皿。本文には例外の
       // 中身を出さない（runtime.ts の errorResponse と同じ方針）。

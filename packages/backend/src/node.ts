@@ -2,9 +2,11 @@
  * Node アダプタ：fetch 形ハンドラ（dispatch の核）を node:http に
  * 載せる薄い層。環境依存はこのファイルに閉じ込め、核には持ち込まない。
  *
- * 変換の型は本体 kamski の server.ts と同じだが、backend は
- * フロントエンドとは部品として分割するため、本体の内部は
- * import せず、こちらに独立に持つ。
+ * Node ↔ fetch の変換（toFetchRequest / sendFetchResponse）は
+ * ここが唯一の正本であり、本体 kamski の Node アダプタと dev
+ * サーバも "@kamski-js/backend/node" から同じ実装を使う
+ * （backend は依存を持たない土台側であり、変換の置き場として
+ * 依存の向きに逆らわないため）。
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -14,7 +16,8 @@ export interface BackendServer {
   close(): Promise<void>;
 }
 
-async function toRequest(req: IncomingMessage): Promise<Request> {
+/** Node のリクエストを fetch 形に変える。GET／HEAD では本文を読まない。 */
+export async function toFetchRequest(req: IncomingMessage): Promise<Request> {
   const headers = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {
     if (Array.isArray(value)) {
@@ -41,7 +44,8 @@ async function toRequest(req: IncomingMessage): Promise<Request> {
   });
 }
 
-async function writeResponse(
+/** Fetch 形の応答を Node の応答へ書き写す（本文はストリームのまま流す）。 */
+export async function sendFetchResponse(
   req: IncomingMessage,
   res: ServerResponse,
   response: Response,
@@ -85,9 +89,9 @@ export async function listen(
 ): Promise<BackendServer> {
   const http: Server = createServer((req, res) => {
     (async (): Promise<void> => {
-      const request = await toRequest(req),
+      const request = await toFetchRequest(req),
         response = await handler(request);
-      await writeResponse(req, res, response);
+      await sendFetchResponse(req, res, response);
     })().catch((error: unknown) => {
       res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
       res.end(error instanceof Error ? error.message : String(error));
