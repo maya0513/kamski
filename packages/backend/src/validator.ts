@@ -163,34 +163,34 @@ export interface StringOptions {
 export function string(options: StringOptions = {}): Schema<string> {
   return makeSchema(
     (value, path) => {
-    if (typeof value !== "string") {
-      return failure(path, "not_a_string", `${fieldName(path)} は文字列でなければなりません`);
-    }
-    if (options.minLength !== undefined && value.length < options.minLength) {
-      return failure(
-        path,
-        "too_short",
-        `${fieldName(path)} は ${options.minLength} 文字以上でなければなりません`,
-      );
-    }
-    if (options.maxLength !== undefined && value.length > options.maxLength) {
-      return failure(
-        path,
-        "too_long",
-        `${fieldName(path)} は ${options.maxLength} 文字以下でなければなりません`,
-      );
-    }
-    // パターンは lastIndex の状態を持つため、0 に戻してから使い、元の位置へ戻す。
-    const { pattern } = options;
-    if (pattern !== undefined) {
-      const savedLastIndex = pattern.lastIndex;
-      pattern.lastIndex = 0;
-      const matches = pattern.test(value);
-      pattern.lastIndex = savedLastIndex;
-      if (!matches) {
-        return failure(path, "pattern_mismatch", `${fieldName(path)} は形式が正しくありません`);
+      if (typeof value !== "string") {
+        return failure(path, "not_a_string", `${fieldName(path)} は文字列でなければなりません`);
       }
-    }
+      if (options.minLength !== undefined && value.length < options.minLength) {
+        return failure(
+          path,
+          "too_short",
+          `${fieldName(path)} は ${options.minLength} 文字以上でなければなりません`,
+        );
+      }
+      if (options.maxLength !== undefined && value.length > options.maxLength) {
+        return failure(
+          path,
+          "too_long",
+          `${fieldName(path)} は ${options.maxLength} 文字以下でなければなりません`,
+        );
+      }
+      // パターンは lastIndex の状態を持つため、0 に戻してから使い、元の位置へ戻す。
+      const { pattern } = options;
+      if (pattern !== undefined) {
+        const savedLastIndex = pattern.lastIndex;
+        pattern.lastIndex = 0;
+        const matches = pattern.test(value);
+        pattern.lastIndex = savedLastIndex;
+        if (!matches) {
+          return failure(path, "pattern_mismatch", `${fieldName(path)} は形式が正しくありません`);
+        }
+      }
       return { ok: true, value };
     },
     {
@@ -235,7 +235,10 @@ function checkNumber(
 }
 
 /** 数値系の内省情報（number と coerce.number が共用する）。 */
-function numberDescription(kind: "number" | "coerce-number", options: NumberOptions): SchemaDescription {
+function numberDescription(
+  kind: "number" | "coerce-number",
+  options: NumberOptions,
+): SchemaDescription {
   return {
     kind,
     ...(options.int === undefined ? {} : { int: options.int }),
@@ -245,13 +248,16 @@ function numberDescription(kind: "number" | "coerce-number", options: NumberOpti
 }
 
 export function number(options: NumberOptions = {}): Schema<number> {
-  return makeSchema((value, path) => {
-    // NaN は typeof が "number" だが、値としては数値の形をしていない。
-    if (typeof value !== "number" || Number.isNaN(value)) {
-      return failure(path, "not_a_number", `${fieldName(path)} は数値でなければなりません`);
-    }
-    return checkNumber(value, options, path);
-  }, numberDescription("number", options));
+  return makeSchema(
+    (value, path) => {
+      // NaN は typeof が "number" だが、値としては数値の形をしていない。
+      if (typeof value !== "number" || Number.isNaN(value)) {
+        return failure(path, "not_a_number", `${fieldName(path)} は数値でなければなりません`);
+      }
+      return checkNumber(value, options, path);
+    },
+    numberDescription("number", options),
+  );
 }
 
 export function boolean(): Schema<boolean> {

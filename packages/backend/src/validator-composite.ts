@@ -42,27 +42,30 @@ export function optional<S extends Schema<unknown>>(schema: S): OptionalSchema<S
 }
 
 export function array<S extends Schema<unknown>>(item: S): Schema<SchemaInfer<S>[]> {
-  return makeSchema((value, path) => {
-    if (!Array.isArray(value)) {
-      return failure(path, "not_an_array", `${fieldName(path)} は配列でなければなりません`);
-    }
-    const out: SchemaInfer<S>[] = [];
-    const issues: Issue[] = [];
-    // 子の path は使い回す：push して子を呼び、戻ったら pop する。
-    // Issue 側は failure() が path を複製して持つため、同期的に進む
-    // 検証ではこの使い回しが見えることはない。
-    const childPath: PathSegment[] = [...path, 0];
-    for (let index = 0; index < value.length; index += 1) {
-      childPath[path.length] = index;
-      const result = item.runAt(value[index], childPath) as Result<SchemaInfer<S>>;
-      if (result.ok) {
-        out.push(result.value);
-      } else {
-        issues.push(...result.issues);
+  return makeSchema(
+    (value, path) => {
+      if (!Array.isArray(value)) {
+        return failure(path, "not_an_array", `${fieldName(path)} は配列でなければなりません`);
       }
-    }
-    return issues.length > 0 ? { ok: false, issues } : { ok: true, value: out };
-  }, item.description === undefined ? undefined : { item: item.description, kind: "array" });
+      const out: SchemaInfer<S>[] = [];
+      const issues: Issue[] = [];
+      // 子の path は使い回す：push して子を呼び、戻ったら pop する。
+      // Issue 側は failure() が path を複製して持つため、同期的に進む
+      // 検証ではこの使い回しが見えることはない。
+      const childPath: PathSegment[] = [...path, 0];
+      for (let index = 0; index < value.length; index += 1) {
+        childPath[path.length] = index;
+        const result = item.runAt(value[index], childPath) as Result<SchemaInfer<S>>;
+        if (result.ok) {
+          out.push(result.value);
+        } else {
+          issues.push(...result.issues);
+        }
+      }
+      return issues.length > 0 ? { ok: false, issues } : { ok: true, value: out };
+    },
+    item.description === undefined ? undefined : { item: item.description, kind: "array" },
+  );
 }
 
 /** オブジェクトの形の宣言（キーからスキーマへの対応）。 */
