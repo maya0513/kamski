@@ -369,7 +369,11 @@ async function buildClientAssets(args: ClientAssetsArgs): Promise<string> {
         emptyOutDir: true,
         lib: { entry: { client: loaderEntry, ...islandInputs }, formats: ["es"] },
         rolldownOptions: {
-          output: { entryFileNames: "[name].js", chunkFileNames: "shared-[hash].js" },
+          // クライアント成果物はブラウザへ配信されるため最小化する
+          // （build.minify は lib 形式では効かないため、こちらで指定
+          // する。サーバエントリはスタックトレースの可読性を優先
+          // して最小化しない）。
+          output: { entryFileNames: "[name].js", chunkFileNames: "shared-[hash].js", minify: true },
           // フレームワーク自身のモジュールはトップレベルの副作用を
           // 持たない（barrel が束ねる描画・Markdown 等も同じ）。その
           // 前提をバンドラに伝えると、island が defineIsland
