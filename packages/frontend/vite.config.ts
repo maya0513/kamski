@@ -118,6 +118,33 @@ export default defineConfig({
         },
       },
       {
+        files: ["src/bun.ts", "src/deno.ts"],
+        rules: {
+          // 生成されたサーババンドルと各ランタイムのグローバルは
+          // 動的な境界で、その形は契約で固定されている
+          // （server.ts と同じ事情）。
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
+        files: ["src/image-codecs.ts"],
+        rules: {
+          // @jsquash のコーデックモジュールは動的 import と手動
+          // 初期化の境界であり、default export の形は各パッケージ
+          // の契約で固定されている。
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
+        files: ["src/images.ts"],
+        rules: {
+          // アプリ提供の変換器モジュールは動的 import で読み、
+          // 取り出した候補は isTransformer で実行時に検証する
+          // （build-helpers.ts の発見専用エントリと同じ事情）。
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
         files: ["src/dev-http.ts"],
         rules: {
           // Api の notes と skipped の報告はサーバのコンソールへ出す。
@@ -250,6 +277,8 @@ export default defineConfig({
       "src/dev.ts",
       "src/server.ts",
       "src/cloudflare.ts",
+      "src/bun.ts",
+      "src/deno.ts",
       "src/cli.ts",
       "src/cli-entry.ts",
     ],

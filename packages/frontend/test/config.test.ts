@@ -5,6 +5,8 @@ describe("resolveConfig", () => {
   it("returns the defaults", () => {
     expect(resolveConfig()).toEqual({
       endpointsDir: "endpoints",
+      feedsDir: "feeds",
+      imagesDir: "images",
       islandsDir: "islands",
       lang: "en",
       outDir: "dist",
@@ -53,6 +55,66 @@ describe("resolveConfig", () => {
   });
   it("rejects absolute directory settings", () => {
     expect(() => resolveConfig({ outDir: "/tmp/out" })).toThrow("must be a relative path");
+  });
+  it("validates feedsDir and imagesDir like the other directory settings", () => {
+    expect(resolveConfig({ feedsDir: "rss" }).feedsDir).toBe("rss");
+    expect(resolveConfig({ imagesDir: "assets-src" }).imagesDir).toBe("assets-src");
+    expect(() => resolveConfig({ feedsDir: "" })).toThrow("feedsDir must not be empty");
+    expect(() => resolveConfig({ feedsDir: "/abs" })).toThrow("feedsDir must be a relative path");
+    expect(() => resolveConfig({ imagesDir: "" })).toThrow("imagesDir must not be empty");
+    expect(() => resolveConfig({ imagesDir: "/abs" })).toThrow("imagesDir must be a relative path");
+  });
+  it("normalizes the site URL and rejects non-absolute or non-http(s) values", () => {
+    expect(resolveConfig().site).toBeUndefined();
+    expect(resolveConfig({ site: "https://example.com" }).site).toBe("https://example.com");
+    expect(resolveConfig({ site: "https://example.com/" }).site).toBe("https://example.com");
+    expect(resolveConfig({ site: "https://example.com/blog//" }).site).toBe(
+      "https://example.com/blog",
+    );
+    expect(resolveConfig({ site: "http://localhost:8080" }).site).toBe("http://localhost:8080");
+    expect(() => resolveConfig({ site: "example.com" })).toThrow(
+      "site must be an absolute URL: example.com",
+    );
+    expect(() => resolveConfig({ site: "/relative" })).toThrow("site must be an absolute URL");
+    expect(() => resolveConfig({ site: "ftp://example.com" })).toThrow(
+      "site must be an http(s) URL: ftp://example.com",
+    );
+  });
+  it("validates the image optimization settings", () => {
+    expect(resolveConfig().images).toBeUndefined();
+    expect(resolveConfig({ images: {} }).images).toEqual({});
+    expect(resolveConfig({ images: { quality: 1, widths: [100] } }).images).toEqual({
+      quality: 1,
+      widths: [100],
+    });
+    expect(resolveConfig({ images: { quality: 100 } }).images?.quality).toBe(100);
+    expect(resolveConfig({ images: { transformer: "tools/sharp.ts" } }).images?.transformer).toBe(
+      "tools/sharp.ts",
+    );
+    expect(() => resolveConfig({ images: { widths: [0] } })).toThrow(
+      "images.widths must be positive integers: 0",
+    );
+    expect(() => resolveConfig({ images: { widths: [-320] } })).toThrow(
+      "images.widths must be positive integers",
+    );
+    expect(() => resolveConfig({ images: { widths: [320.5] } })).toThrow(
+      "images.widths must be positive integers",
+    );
+    expect(() => resolveConfig({ images: { quality: 0 } })).toThrow(
+      "images.quality must be an integer from 1 to 100: 0",
+    );
+    expect(() => resolveConfig({ images: { quality: 101 } })).toThrow(
+      "images.quality must be an integer from 1 to 100",
+    );
+    expect(() => resolveConfig({ images: { quality: 50.5 } })).toThrow(
+      "images.quality must be an integer from 1 to 100",
+    );
+    expect(() => resolveConfig({ images: { transformer: "" } })).toThrow(
+      "images.transformer must be a relative path",
+    );
+    expect(() => resolveConfig({ images: { transformer: "/abs/sharp.ts" } })).toThrow(
+      "images.transformer must be a relative path: /abs/sharp.ts",
+    );
   });
   it("validates the backend settings like the other paths", () => {
     expect(resolveConfig({ endpointsDir: "api-endpoints" }).endpointsDir).toBe("api-endpoints");

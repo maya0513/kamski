@@ -33,6 +33,14 @@
       "import": "./dist/cloudflare.js",
       "types": "./dist/cloudflare.d.ts"
     },
+    "./bun": {
+      "import": "./dist/bun.js",
+      "types": "./dist/bun.d.ts"
+    },
+    "./deno": {
+      "import": "./dist/deno.js",
+      "types": "./dist/deno.d.ts"
+    },
     "./package.json": "./package.json",
     "./vite": {
       "import": "./dist/vite.js",
@@ -63,5 +71,11 @@
   "peerDependencies": {
     "@preact/signals": "^2.11.4",
     "preact": "^11.2.0"
+  },
+  "optionalDependencies": {
+    "@jsquash/jpeg": "^1.6.0",
+    "@jsquash/png": "^3.1.1",
+    "@jsquash/resize": "^2.1.1",
+    "@jsquash/webp": "^1.5.0"
   }
 }

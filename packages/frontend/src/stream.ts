@@ -23,6 +23,7 @@ import {
   type IslandInfo,
   type IslandInstance,
 } from "./island.ts";
+import { ImageContext, type ImageManifest } from "./image.ts";
 import type { RenderedPage } from "./render.ts";
 import type { RuntimeStreamResult } from "./runtime.ts";
 
@@ -175,17 +176,21 @@ export const ASYNC_SWAP_SCRIPT = `<script>globalThis.__kamskiAsync=${asyncSwap.t
 export interface StreamRenderOptions {
   /** Island の同一性解決表（islands/ のファイルからビルドが作る）。 */
   islandInfo?: ReadonlyMap<object, IslandInfo>;
+  /** 画像マニフェスト（ビルドが .kamski/images.ts に固定する）。 */
+  imageManifest?: ImageManifest;
 }
 
 interface RenderSession {
   islands: IslandCollector;
   async: AsyncCollector;
+  images: ImageManifest;
 }
 
 function createSession(options?: StreamRenderOptions): RenderSession {
   const info = options?.islandInfo;
   return {
     async: createAsyncCollector(),
+    images: options?.imageManifest ?? {},
     islands: createIslandCollector((definition) => info?.get(definition)),
   };
 }
@@ -194,7 +199,11 @@ function renderOnce<P>(node: VNode<P>, session: RenderSession): string {
   const wrapped = h(
     IslandContext.Provider,
     { value: session.islands },
-    h(AsyncContext.Provider, { value: session.async }, node),
+    h(
+      AsyncContext.Provider,
+      { value: session.async },
+      h(ImageContext.Provider, { value: session.images }, node),
+    ),
   );
   return renderToString(wrapped);
 }

@@ -8,6 +8,7 @@
  */
 import { type VNode, h } from "preact";
 import { renderToString } from "preact-render-to-string";
+import { ImageContext, type ImageManifest } from "./image.ts";
 import {
   IslandContext,
   type IslandInfo,
@@ -24,12 +25,20 @@ export interface RenderedPage {
 export interface RenderPageOptions {
   /** Island の同一性解決表（islands/ のファイルからビルドが作る）。 */
   islandInfo?: ReadonlyMap<object, IslandInfo>;
+  /** 画像マニフェスト（ビルドが .kamski/images.ts に固定する）。 */
+  imageManifest?: ImageManifest;
 }
+
+const EMPTY_IMAGE_MANIFEST: ImageManifest = {};
 
 export function renderPage<P>(node: VNode<P>, options?: RenderPageOptions): RenderedPage {
   const info = options?.islandInfo,
     collector = createIslandCollector((definition) => info?.get(definition)),
-    wrapped = h(IslandContext.Provider, { value: collector }, node),
+    wrapped = h(
+      IslandContext.Provider,
+      { value: collector },
+      h(ImageContext.Provider, { value: options?.imageManifest ?? EMPTY_IMAGE_MANIFEST }, node),
+    ),
     bodyHtml = renderToString(wrapped);
   return { bodyHtml, islands: collector.instances };
 }

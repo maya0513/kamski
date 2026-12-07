@@ -91,6 +91,8 @@ describe("workerEntrySource and wranglerConfigSource", () => {
     const source = workerEntrySource({
       config: {
         endpointsDir: "endpoints",
+        feedsDir: "feeds",
+        imagesDir: "images",
         islandsDir: "islands",
         lang: "en",
         outDir: "dist",
@@ -110,7 +112,7 @@ describe("workerEntrySource and wranglerConfigSource", () => {
         'import { createWorker } from "/fw/cloudflare.ts";',
         'import * as entry from "../server/entry-server.js";',
         "export default createWorker({",
-        '  config: {"endpointsDir":"endpoints","islandsDir":"islands","lang":"en","outDir":"dist","publicDir":"public","routesDir":"routes","serverFile":"kamski.server.ts","title":"t"},',
+        '  config: {"endpointsDir":"endpoints","feedsDir":"feeds","imagesDir":"images","islandsDir":"islands","lang":"en","outDir":"dist","publicDir":"public","routesDir":"routes","serverFile":"kamski.server.ts","title":"t"},',
         "  entry,",
         "  hasError: true,",
         "  hasNotfound: true,",
