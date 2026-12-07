@@ -3,6 +3,7 @@ import {
   endpoint,
   isEndpoint,
   json,
+  multipart,
   requirement,
   v,
   type EndpointCallInput,
@@ -118,6 +119,38 @@ describe("endpoint declaration errors", () => {
     expect(() =>
       endpoint({ auth: "public", method: "", output, path: "/x" } as never, okHandler),
     ).toThrow("method is invalid");
+  });
+
+  it("rejects v.coerce outside query at declaration time", () => {
+    const base = { auth: "public" as const, method: "GET" as const, output, path: "/x" };
+    expect(() =>
+      endpoint({ ...base, input: { params: v.object({ n: v.coerce.number() }) } }, okHandler),
+    ).toThrow("uses v.coerce in params");
+    expect(() => endpoint({ ...base, input: { params: v.coerce.number() } }, okHandler)).toThrow(
+      "uses v.coerce in params",
+    );
+    expect(() =>
+      endpoint({ ...base, input: { body: v.object({ n: v.coerce.number() }) } }, okHandler),
+    ).toThrow("uses v.coerce in body");
+    const coerceField = v.optional(v.coerce.number());
+    const nestedBody = v.array(v.object({ n: coerceField }));
+    expect(() => endpoint({ ...base, input: { body: nestedBody } }, okHandler)).toThrow(
+      "uses v.coerce in body",
+    );
+    const multipartBody = multipart(v.object({ n: v.coerce.number() }));
+    expect(() => endpoint({ ...base, input: { body: multipartBody } }, okHandler)).toThrow(
+      "uses v.coerce in body",
+    );
+    const unionBody = v.union([v.object({ n: v.coerce.number() }), v.object({ s: v.string() })]);
+    expect(() => endpoint({ ...base, input: { body: unionBody } }, okHandler)).toThrow(
+      "uses v.coerce in body",
+    );
+    const plainUnion = v.union([v.object({ n: v.number() }), v.object({ s: v.string() })]);
+    expect(() => endpoint({ ...base, input: { body: plainUnion } }, okHandler)).not.toThrow();
+    // Query では従来通り使える。
+    expect(() =>
+      endpoint({ ...base, input: { query: v.object({ n: v.coerce.number() }) } }, okHandler),
+    ).not.toThrow();
   });
 
   it("rejects malformed paths at declaration time", () => {

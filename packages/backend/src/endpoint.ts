@@ -20,7 +20,7 @@
  * 直接返すことで表す。例外は dispatcher が 500 にする。
  */
 import { parsePath, type Segment } from "./path.ts";
-import type { Schema } from "./validator.ts";
+import type { Schema, SchemaDescription } from "./validator.ts";
 
 declare const validatedBrand: unique symbol;
 
@@ -193,6 +193,48 @@ export interface Endpoint<S extends InputSpec = InputSpec, O = unknown> {
   handler(input: EndpointInput, ctx: unknown, resolved: readonly unknown[]): Promise<unknown>;
 }
 
+/** スキーマの内省情報をたどり、coerce が含まれているかを調べる。 */
+function containsCoerce(description: SchemaDescription | undefined): boolean {
+  if (description === undefined) {
+    return false;
+  }
+  if (description.kind === "coerce-number") {
+    return true;
+  }
+  if (description.kind === "array") {
+    return containsCoerce(description.item);
+  }
+  if (description.kind === "optional") {
+    return containsCoerce(description.inner);
+  }
+  if (description.kind === "object") {
+    return Object.values(description.shape).some((field) => containsCoerce(field));
+  }
+  if (description.kind === "union") {
+    return description.options.some((option) => containsCoerce(option));
+  }
+  return false;
+}
+
+/**
+ * Coerce の配置検査：coerce は「文字列で届く入力を数値として読む」
+ * ための部品であり、届き方が文字列に限られる query 専用である。
+ * Params と body に置いた宣言は定義時に落とす（文書の契約との
+ * 整合）。内省情報を持たないスキーマ（手書き等）はたどれず、
+ * 検査の対象外になる。
+ */
+function assertCoercePlacement(
+  where: "body" | "params",
+  schema: Schema<unknown> | undefined,
+  options: { method: string; path: string },
+): void {
+  if (schema !== undefined && containsCoerce(schema.description)) {
+    throw new TypeError(
+      `endpoint ${options.method} ${options.path} uses v.coerce in ${where}: v.coerce is only supported in query`,
+    );
+  }
+}
+
 /** 値が宣言済みエンドポイントかどうか（ビルド時の発見で使う）。 */
 export function isEndpoint(value: unknown): value is Endpoint {
   return (
@@ -279,6 +321,10 @@ export function endpoint<
   ) => Promise<O | Response> | O | Response,
 ): Endpoint<S, O> {
   assertDeclaration(options);
+  assertCoercePlacement("params", options.input?.params, options);
+  const bodyOption = options.input?.body,
+    bodySchema = isMultipartBody(bodyOption) ? bodyOption.schema : bodyOption;
+  assertCoercePlacement("body", bodySchema, options);
   const segments = parsePath(options.path);
   const access: RuntimeAccess =
     options.auth === "public"

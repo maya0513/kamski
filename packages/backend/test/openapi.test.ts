@@ -105,8 +105,11 @@ function entryOf(e: Endpoint): RouteEntry {
   });
 }
 
-const userParams = v.object({ id: v.coerce.number({ int: true }) });
-const userQuery = v.object({ verbose: v.optional(v.literal("1")) });
+const userParams = v.object({ id: v.number() });
+const userQuery = v.object({
+  limit: v.coerce.number({ int: true }),
+  verbose: v.optional(v.literal("1")),
+});
 
 const getUser = endpoint(
   {
@@ -179,7 +182,8 @@ describe("generateOpenApi", () => {
     expect(doc.info).toEqual({ title: "Test API", version: "1.2.3" });
     const user = doc.paths["/users/{id}"]?.get as Record<string, unknown>;
     expect(user.parameters).toEqual([
-      { in: "path", name: "id", required: true, schema: { type: "string" } },
+      { in: "path", name: "id", required: true, schema: { type: "number" } },
+      { in: "query", name: "limit", required: true, schema: { type: "string" } },
       { in: "query", name: "verbose", required: false, schema: { const: "1" } },
     ]);
     const responses = user.responses as Record<string, Record<string, unknown>>;
