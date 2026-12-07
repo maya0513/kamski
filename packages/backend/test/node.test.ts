@@ -3,9 +3,10 @@ import { connect } from "node:net";
 import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { buildRouteTable } from "../src/build.ts";
 import { createMemoryCtx } from "../src/context.ts";
+import { createSseStream, type SseStream } from "../src/index.ts";
 import { createDispatcher, type RouteEntry } from "../src/dispatch.ts";
 import { listen, type BackendServer } from "../src/node.ts";
 
@@ -227,5 +228,64 @@ describe("listen edge cases", () => {
     const splitAt = raw.indexOf("\r\n\r\n");
     expect(splitAt).toBeGreaterThan(0);
     expect(raw.slice(splitAt + 4)).toBe("");
+  });
+});
+
+describe("listen streaming", () => {
+  const servers: BackendServer[] = [];
+
+  afterAll(async () => {
+    await Promise.all(servers.map(async (server) => server.close()));
+  });
+
+  it("streams SSE responses chunk by chunk and ends empty responses cleanly", async () => {
+    const holder: { stream: SseStream | null } = { stream: null };
+    const server = await listen(
+      async (request): Promise<Response> => {
+        const { pathname } = new URL(request.url);
+        if (pathname === "/empty") {
+          return new Response(null, { status: 204 });
+        }
+        if (pathname === "/blank") {
+          return new Response(
+            new ReadableStream<Uint8Array>({
+              start: (controller): void => {
+                controller.close();
+              },
+            }),
+          );
+        }
+        holder.stream = createSseStream();
+        return holder.stream.response;
+      },
+      { port: 0 },
+    );
+    servers.push(server);
+    const empty = await fetch(`http://127.0.0.1:${server.port}/empty`);
+    expect(empty.status).toBe(204);
+    await expect(empty.text()).resolves.toBe("");
+    const blank = await fetch(`http://127.0.0.1:${server.port}/blank`);
+    expect(blank.status).toBe(200);
+    await expect(blank.text()).resolves.toBe("");
+    const pending = fetch(`http://127.0.0.1:${server.port}/events`);
+    // ハンドラは要求の到着で走るため、応答を待たずにストリームが用意される。
+    await vi.waitFor(() => {
+      expect(holder.stream).not.toBeNull();
+    });
+    const stream = holder.stream as SseStream;
+    stream.send({ data: "first" });
+    const res = await pending;
+    expect(res.headers.get("content-type")).toBe("text/event-stream; charset=utf-8");
+    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+    const decoder = new TextDecoder();
+    const first = await reader.read();
+    // 最初のイベントは、ストリームを閉じる前に届く（全読み込みでない）。
+    expect(decoder.decode(first.value)).toBe("data: first\n\n");
+    stream.send({ data: "second" });
+    const second = await reader.read();
+    expect(decoder.decode(second.value)).toBe("data: second\n\n");
+    stream.close();
+    const end = await reader.read();
+    expect(end.done).toBe(true);
   });
 });

@@ -54,7 +54,28 @@ async function writeResponse(
     res.end();
     return;
   }
-  res.end(Buffer.from(await response.arrayBuffer()));
+  if (response.body === null) {
+    res.end();
+    return;
+  }
+  // 最初のチャンクを読むまではヘッダを送らない。本体が即座に
+  // 失敗した場合は、呼び出し側が 500 にできる契約を保つためで
+  // ある。最初のチャンクが届いたらヘッダと一緒に書き、以後は
+  // ストリームのまま流す（SSE のような長い応答を全読み込み
+  // しないため）。
+  const reader = response.body.getReader();
+  const first = await reader.read();
+  if (!first.done) {
+    res.write(first.value);
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      res.write(value);
+    }
+  }
+  res.end();
 }
 
 /** Fetch 形ハンドラを 127.0.0.1 で listen する。port 0 は自動割り当て。 */

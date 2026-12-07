@@ -142,6 +142,17 @@ export default defineConfig({
           // 同じ事情である。
           "typescript/no-unsafe-type-assertion": "off",
           "typescript/non-nullable-type-assertion-style": "off",
+          // 応答本体のストリーミング書き込みは、チャンクの順序が
+          // 契約であるため逐次に行う。
+          "no-await-in-loop": "off",
+        },
+      },
+      {
+        files: ["test/node.test.ts"],
+        rules: {
+          // ハンドラが用意したストリームをテスト側で取り出す箇所では、
+          // 存在を確認したうえでの as が素直な形である。
+          "typescript/non-nullable-type-assertion-style": "off",
         },
       },
       {

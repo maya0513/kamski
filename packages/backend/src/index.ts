@@ -28,6 +28,8 @@ export { parsePath } from "./path.ts";
 export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "./hooks.ts";
 export { generateOpenApi, schemaToJsonSchema } from "./openapi.ts";
 export type { JsonSchema, OpenApiOptions } from "./openapi.ts";
+export { createSseStream, formatSseEvent, sseResponse } from "./sse.ts";
+export type { SseEvent, SseStream } from "./sse.ts";
 export { createMemoryCtx } from "./context.ts";
 export { createMemorySessionStore, createSessionManager, parseCookies } from "./session.ts";
 export type { Session, SessionManager, SessionManagerOptions, SessionStore } from "./session.ts";
