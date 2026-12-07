@@ -9,6 +9,7 @@ import { resolveConfig } from "../src/config.ts";
 import { createRequestHandler } from "../src/dev-http.ts";
 import type { DevContext, DevState } from "../src/dev.ts";
 import { renderPage } from "../src/render.ts";
+import { AsyncBoundary, renderPageStream } from "../src/stream.ts";
 import { createRouter } from "../src/router.ts";
 import { h } from "preact";
 
@@ -330,6 +331,43 @@ describe("createRequestHandler notfound page", () => {
       const res = await fetch(`http://127.0.0.1:${portOf(server)}/live`);
       expect(res.status).toBe(404);
       expect(await res.text()).toContain("nf-body");
+    } finally {
+      await new Promise<void>((resolvePromise) => {
+        server.close(() => {
+          resolvePromise();
+        });
+      });
+    }
+  });
+
+  it("collects a streaming result into a full page in dev", async () => {
+    const module = fakeModule({
+      renderRuntimeRoute: async () => {
+        await Promise.resolve();
+        return {
+          stream: {
+            body: renderPageStream(
+              h(AsyncBoundary, {
+                children: async () => {
+                  await Promise.resolve();
+                  return h("p", null, "dev streamed content");
+                },
+                fallback: h("p", null, "dev stream waiting"),
+              }),
+            ),
+            meta: undefined,
+            title: "dev stream",
+          },
+        };
+      },
+    });
+    const server = await startFakeServer(module);
+    try {
+      const res = await fetch(`http://127.0.0.1:${portOf(server)}/live`);
+      expect(res.status).toBe(200);
+      const body = await res.text();
+      expect(body).toContain("dev stream waiting");
+      expect(body).toContain("dev streamed content");
     } finally {
       await new Promise<void>((resolvePromise) => {
         server.close(() => {

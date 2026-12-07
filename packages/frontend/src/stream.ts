@@ -132,11 +132,45 @@ export function AsyncBoundary(props: AsyncBoundaryProps): VNode {
 }
 
 /**
- * 境界の差し替えを行うブラウザ側の小さな関数。ストリーミングの
- * 最初のチャンクに一度だけ載せ、後の差し替えチャンクが呼ぶ。
- * 目印が見つからない場合（差し替え済みの文書など）は静かに諦める。
+ * 境界の差し替えを行うブラウザ側の関数。ストリーミングの最初の
+ * チャンクにスクリプトとして載せるため、自己完結でなければなら
+ * ない（モジュール内の他の値や関数を参照しない）。目印が見つから
+ * ない場合（差し替え済みの文書など）は静かに諦める。
  */
-export const ASYNC_SWAP_SCRIPT = `<script>globalThis.__kamskiAsync=function(id){var src=document.getElementById("kamski-async-src-"+id);var start=document.querySelector('[data-kamski-async-start="'+id+'"]');if(src===null||start===null){if(src!==null){src.remove();}return;}var parent=start.parentNode;var isEnd=function(n){return n!==null&&n.nodeType===1&&n.getAttribute("data-kamski-async-end")===String(id);};var node=start.nextSibling;while(node!==null&&!isEnd(node)){var next=node.nextSibling;parent.removeChild(node);node=next;}while(src.firstChild!==null){parent.insertBefore(src.firstChild,node);}start.remove();if(node!==null){node.remove();}src.remove();};</script>`;
+export function asyncSwap(id: number): void {
+  const src = document.querySelector(`#kamski-async-src-${id}`),
+    start = document.querySelector(`[data-kamski-async-start="${id}"]`);
+  if (src === null || start === null) {
+    src?.remove();
+    return;
+  }
+  const isEnd = (node: ChildNode | null): boolean =>
+    node instanceof HTMLElement && node.dataset.kamskiAsyncEnd === String(id);
+  let node: ChildNode | null = start.nextSibling;
+  while (node !== null && !isEnd(node)) {
+    const next: ChildNode | null = node.nextSibling;
+    node.remove();
+    node = next;
+  }
+  // 終了目印があればその手前へ、無ければ開始目印の直後から順に差し込む。
+  let anchor: ChildNode = start,
+    child: ChildNode | null = src.firstChild;
+  while (child !== null) {
+    if (node === null) {
+      anchor.after(child);
+      anchor = child;
+    } else {
+      node.before(child);
+    }
+    child = src.firstChild;
+  }
+  start.remove();
+  node?.remove();
+  src.remove();
+}
+
+/** AsyncSwap をブラウザに渡すスクリプト（最初のチャンクに一度だけ載せる）。 */
+export const ASYNC_SWAP_SCRIPT = `<script>globalThis.__kamskiAsync=${asyncSwap.toString()};</script>`;
 
 export interface StreamRenderOptions {
   /** Island の同一性解決表（islands/ のファイルからビルドが作る）。 */
@@ -238,9 +272,10 @@ async function resolveRemaining(
   for (const { outcome, record } of settled) {
     outcomes.set(record.id, outcome);
   }
-  // 内側の境界から置き換える。外側のフォールバック内にあった
-  // 境界は、外側の置き換えで目印ごと消える（中身は破棄される）。
-  for (const { outcome, record } of settled.toReversed()) {
+  // 外側の境界から置き換える。外側のフォールバック内にあった
+  // 境界は、外側の置き換えで目印ごと消えるため、中身は破棄される
+  // （substituteBoundary が目印なしを検めて何もしない）。
+  for (const { outcome, record } of settled) {
     next = substituteBoundary(next, record, renderBoundaryContent(record, outcome, session));
   }
   return resolveRemaining(next, session, outcomes);
