@@ -1,7 +1,7 @@
 name = "kamski-proofs"
 version = "0.1.0"
-defaultTargets = ["KamskiProofs", "BackendProofs"]
+defaultTargets = ["SerializerProofs", "BackendProofs"]
 [[lean_lib]]
-name = "KamskiProofs"
+name = "SerializerProofs"
 [[lean_lib]]
 name = "BackendProofs"

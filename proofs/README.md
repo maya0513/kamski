@@ -2,7 +2,7 @@
 
 kamski の核を小さく形式化したモデルと定理が2つある：
 
-- serializer のモデル（`KamskiProofs.lean`）：値のエンコードをデコードすると元の値に戻る（`decodeF_encode`）。
+- serializer のモデル（`SerializerProofs.lean`）：値のエンコードをデコードすると元の値に戻る（`decodeF_encode`）。
 - バックエンドの検証とディスパッチの関所のモデル（`BackendProofs.lean`）：検証を通った値はスキーマに適合する（`validateF_sound`）。ディスパッチが値をハンドラへ進めるのは、アクセスが public か許可がある場合に限られ、進む値は適合している（`dispatch_gate`）。
 
 ビルド：
