@@ -4,7 +4,7 @@
  * 行う。型の例外は、集約点で unknown を経由する変換だけである。
  */
 import { join } from "node:path";
-import { pageCacheSource } from "./build-helpers.ts";
+import { backendSource, hooksSource, pageCacheSource } from "./build-helpers.ts";
 import { islandNameFromFile } from "./island.ts";
 
 export function serverEntrySource(args: {
@@ -25,15 +25,14 @@ export function serverEntrySource(args: {
   backendBuild: string | null;
   /** バックエンドの dispatch モジュール（dispatchRequest）の絶対パス。 */
   backendDispatch: string | null;
+  /** バックエンドの index モジュール（generateOpenApi）の絶対パス。 */
+  backendIndex: string | null;
+  /** OpenAPI 生成の設定。有効な場合だけ backendIndex から生成関数を読む。 */
+  openapi: { title: string; version: string } | null;
   /** サーバ設定ファイル（kamski.server.ts）の絶対パス。無ければ null。 */
   serverFile: string | null;
 }): string {
-  if (
-    args.endpointsFiles.length > 0 &&
-    (args.backendBuild === null || args.backendDispatch === null)
-  ) {
-    throw new Error("backend modules are required when endpoints exist");
-  }
+  assertBackendReady(args);
   const lines: string[] = [
     "// kamski build が生成するサーバエントリ。型検査は利用者プロジェクト側で行う。",
     'import { h, type ComponentType, type VNode } from "preact";',
@@ -75,15 +74,7 @@ export function serverEntrySource(args: {
   if (args.serverFile !== null) {
     lines.push(`import * as appServer from ${JSON.stringify(args.serverFile)};`);
   }
-  if (args.endpointsFiles.length > 0) {
-    lines.push(
-      `import { createRouteEntries, type DiscoveredEndpoint } from ${JSON.stringify(args.backendBuild)};`,
-      `import { dispatchRequest } from ${JSON.stringify(args.backendDispatch)};`,
-    );
-    for (const [i, file] of args.endpointsFiles.entries()) {
-      lines.push(`import endpoint${i} from ${JSON.stringify(join(args.endpointsAbsDir, file))};`);
-    }
-  }
+  lines.push(...backendImportLines(args));
   for (const [i, layout] of args.layouts.entries()) {
     lines.push(
       `import Layout${i} from ${JSON.stringify(join(args.root, args.routesDir, layout.file))};`,
@@ -182,62 +173,48 @@ function ctxSource(hasServerFile: boolean): string[] {
   ];
 }
 
-/**
- * 観測フックの用意。サーバ設定ファイルが hooks を export していれば
- * それを使い（オブジェクトでなければ落とす）、無ければ null。
- * dispatcher へは executeBackend 経由で渡り、ランタイムへは
- * この export 自体が渡る。
- */
-function hooksSource(hasServerFile: boolean): string[] {
-  if (!hasServerFile) {
-    return ["export const hooks: RuntimeHooks | null = null;"];
+/** 生成に必要なバックエンド側モジュールが揃っているかを先に落とす。 */
+function assertBackendReady(args: {
+  endpointsFiles: string[];
+  backendBuild: string | null;
+  backendDispatch: string | null;
+  backendIndex: string | null;
+  openapi: { title: string; version: string } | null;
+}): void {
+  if (
+    args.endpointsFiles.length > 0 &&
+    (args.backendBuild === null || args.backendDispatch === null)
+  ) {
+    throw new Error("backend modules are required when endpoints exist");
   }
-  return [
-    "const hooksExport: unknown = (appServer as { hooks?: unknown }).hooks;",
-    'if (hooksExport !== undefined && (typeof hooksExport !== "object" || hooksExport === null)) {',
-    '  throw new Error("kamski server file hooks must be an object");',
-    "}",
-    "export const hooks: RuntimeHooks | null = (hooksExport ?? null) as RuntimeHooks | null;",
-  ];
+  if (args.openapi !== null && args.endpointsFiles.length > 0 && args.backendIndex === null) {
+    throw new Error("backend index module is required when openapi is enabled with endpoints");
+  }
 }
 
-/**
- * バックエンドの組み立て。宣言からディスパッチ表を作り（重複と
- * アクセス宣言の検査は backend 側の createRouteEntries が担う）、
- * ページとの競合をここで落とす。executeBackend は統合ハンドラから
- * 呼ばれ、一致しなければ null を返して次へ渡す。
- */
-function backendSource(args: { pages: { pattern: string }[]; endpointsFiles: string[] }): string[] {
+/** エンドポイント宣言とバックエンド関数の import 行。宣言が無ければ空。 */
+function backendImportLines(args: {
+  endpointsFiles: string[];
+  endpointsAbsDir: string;
+  backendBuild: string | null;
+  backendDispatch: string | null;
+  backendIndex: string | null;
+  openapi: { title: string; version: string } | null;
+}): string[] {
   if (args.endpointsFiles.length === 0) {
-    return [
-      "export const endpointList: { file: string; method: string; path: string }[] = [];",
-      "export async function executeBackend(_request: Request): Promise<Response | null> {",
-      "  return null;",
-      "}",
-    ];
+    return [];
   }
-  return [
-    "const discoveredEndpoints: DiscoveredEndpoint[] = [",
-    ...args.endpointsFiles.map(
-      (file, i) =>
-        `  { endpoint: endpoint${i} as unknown as DiscoveredEndpoint["endpoint"], file: ${JSON.stringify(file)} },`,
-    ),
-    "];",
-    "const backendRoutes = createRouteEntries(discoveredEndpoints);",
-    `assertNoEndpointConflicts(${JSON.stringify(args.pages.map((page) => page.pattern))}, backendRoutes);`,
-    "export const endpointList: { file: string; method: string; path: string }[] =",
-    "  discoveredEndpoints.map((found) => ({",
-    "    file: found.file,",
-    "    method: found.endpoint.method,",
-    "    path: found.endpoint.path,",
-    "  }));",
-    "export async function executeBackend(request: Request): Promise<Response | null> {",
-    "  return dispatchRequest(backendRoutes, request, {",
-    "    ctx: await ensureCtx(),",
-    "    ...(hooks === null ? {} : { hooks }),",
-    "  });",
-    "}",
+  const lines = [
+    `import { createRouteEntries, type DiscoveredEndpoint } from ${JSON.stringify(args.backendBuild)};`,
+    `import { dispatchRequest } from ${JSON.stringify(args.backendDispatch)};`,
   ];
+  if (args.openapi !== null) {
+    lines.push(`import { generateOpenApi } from ${JSON.stringify(args.backendIndex)};`);
+  }
+  for (const [i, file] of args.endpointsFiles.entries()) {
+    lines.push(`import endpoint${i} from ${JSON.stringify(join(args.endpointsAbsDir, file))};`);
+  }
+  return lines;
 }
 
 function renderFunctionsSource(hasAppShell: boolean): string[] {

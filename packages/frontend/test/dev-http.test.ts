@@ -30,6 +30,7 @@ function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEntryModu
     features: { endpointCount: 0, hasLoad: false },
     hooks: null,
     middleware: null,
+    openApiDocument: null,
     renderAll: async () => {
       await Promise.resolve();
       return [];

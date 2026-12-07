@@ -122,3 +122,27 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
     );
   }, 60_000);
 });
+
+describe("buildApp openapi output", () => {
+  it("writes dist/openapi.json generated from the declarations when enabled", async () => {
+    const app = await copyFixture(join(here, "fixtures", "mini-openapi"));
+    const result = await buildApp(app);
+    expect(result.written).toContain("dist/openapi.json");
+    const doc = JSON.parse(await readFile(join(app, "dist", "openapi.json"), "utf8")) as {
+      info: { title: string; version: string };
+      openapi: string;
+      paths: Record<string, unknown>;
+    };
+    expect(doc.openapi).toBe("3.1.0");
+    expect(doc.info).toEqual({ title: "mini-openapi", version: "0.1.0" });
+    expect(Object.keys(doc.paths)).toEqual(["/api/health"]);
+  }, 60_000);
+
+  it("notes the skip when openapi is enabled but the app has no endpoints", async () => {
+    const app = await copyFixture(join(here, "fixtures", "mini-openapi-plain"));
+    const result = await buildApp(app);
+    expect(result.written).not.toContain("dist/openapi.json");
+    expect(result.notes).toContain("openapi output was skipped: the app has no endpoints");
+    expect(existsSync(join(app, "dist", "openapi.json"))).toBe(false);
+  }, 60_000);
+});

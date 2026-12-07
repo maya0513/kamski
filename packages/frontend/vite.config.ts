@@ -96,6 +96,14 @@ export default defineConfig({
         },
       },
       {
+        files: ["src/build-helpers.ts"],
+        rules: {
+          // 走査はディレクトリを再帰的に逐次たどる（決定的な
+          // 順序と比較的安価な IO のため、並行化しない）。
+          "no-await-in-loop": "off",
+        },
+      },
+      {
         files: ["src/cloudflare.ts"],
         rules: {
           // 静的候補は順序に意味があるため、逐次に引く必要がある。

@@ -7,6 +7,7 @@ function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[
     appFile: null,
     backendBuild: null,
     backendDispatch: null,
+    backendIndex: null,
     endpointsAbsDir: "/app/endpoints",
     endpointsFiles: [],
     frameworkIndex: "/fw/index.ts",
@@ -14,6 +15,7 @@ function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[
     islandsAbsDir: "/app/islands",
     layouts: [],
     notfoundFile: null,
+    openapi: null,
     pages,
     root: "/app",
     routesDir: "routes",
@@ -56,6 +58,7 @@ describe("serverEntrySource runtime wiring", () => {
       appFile: null,
       backendBuild: "/be/build.ts",
       backendDispatch: "/be/dispatch.ts",
+      backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
       endpointsFiles: ["health.ts"],
       frameworkIndex: "/fw/index.ts",
@@ -63,6 +66,7 @@ describe("serverEntrySource runtime wiring", () => {
       islandsAbsDir: "/app/islands",
       layouts: [],
       notfoundFile: null,
+      openapi: null,
       pages: [{ pattern: "/", file: "index.tsx" }],
       root: "/app",
       routesDir: "routes",
@@ -74,6 +78,55 @@ describe("serverEntrySource runtime wiring", () => {
     expect(withServer).toContain("...(hooks === null ? {} : { hooks }),");
     const withoutServer = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(withoutServer).toContain("export const hooks: RuntimeHooks | null = null;");
+  });
+
+  it("generates the OpenAPI document in the entry when openapi is enabled", () => {
+    const source = serverEntrySource({
+      appFile: null,
+      backendBuild: "/be/build.ts",
+      backendDispatch: "/be/dispatch.ts",
+      backendIndex: "/be/index.ts",
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: ["health.ts"],
+      frameworkIndex: "/fw/index.ts",
+      islandFiles: [],
+      islandsAbsDir: "/app/islands",
+      layouts: [],
+      notfoundFile: null,
+      openapi: { title: "My API", version: "1.0.0" },
+      pages: [{ pattern: "/", file: "index.tsx" }],
+      root: "/app",
+      routesDir: "routes",
+      serverFile: null,
+    });
+    expect(source).toContain('import { generateOpenApi } from "/be/index.ts";');
+    expect(source).toContain(
+      'generateOpenApi(backendRoutes, {"title":"My API","version":"1.0.0"});',
+    );
+    const disabled = entryWith([{ pattern: "/", file: "index.tsx" }]);
+    expect(disabled).toContain(
+      "export const openApiDocument: Record<string, unknown> | null = null;",
+    );
+    expect(() =>
+      serverEntrySource({
+        appFile: null,
+        backendBuild: "/be/build.ts",
+        backendDispatch: "/be/dispatch.ts",
+        backendIndex: null,
+        endpointsAbsDir: "/app/endpoints",
+        endpointsFiles: ["health.ts"],
+        frameworkIndex: "/fw/index.ts",
+        islandFiles: [],
+        islandsAbsDir: "/app/islands",
+        layouts: [],
+        notfoundFile: null,
+        openapi: { title: "My API", version: "1.0.0" },
+        pages: [{ pattern: "/", file: "index.tsx" }],
+        root: "/app",
+        routesDir: "routes",
+        serverFile: null,
+      }),
+    ).toThrow("backend index module is required when openapi is enabled with endpoints");
   });
 
   it("wires the declared page cache into the runtime renderer", () => {
@@ -93,6 +146,7 @@ describe("serverEntrySource runtime wiring", () => {
       appFile: null,
       backendBuild: null,
       backendDispatch: null,
+      backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
       endpointsFiles: [],
       frameworkIndex: "/fw/index.ts",
@@ -101,6 +155,7 @@ describe("serverEntrySource runtime wiring", () => {
       layouts: [],
       middlewareFile: "_middleware.ts",
       notfoundFile: null,
+      openapi: null,
       pages: [{ pattern: "/", file: "index.tsx" }],
       root: "/app",
       routesDir: "routes",
@@ -134,6 +189,7 @@ describe("serverEntrySource backend wiring", () => {
       appFile: null,
       backendBuild: "/be/build.ts",
       backendDispatch: "/be/dispatch.ts",
+      backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
       endpointsFiles: ["health.ts", "users.ts"],
       frameworkIndex: "/fw/index.ts",
@@ -141,6 +197,7 @@ describe("serverEntrySource backend wiring", () => {
       islandsAbsDir: "/app/islands",
       layouts: [],
       notfoundFile: null,
+      openapi: null,
       pages: [{ pattern: "/", file: "index.tsx" }],
       root: "/app",
       routesDir: "routes",
@@ -166,6 +223,7 @@ describe("serverEntrySource backend wiring", () => {
         appFile: null,
         backendBuild: null,
         backendDispatch: null,
+        backendIndex: null,
         endpointsAbsDir: "/app/endpoints",
         endpointsFiles: ["health.ts"],
         frameworkIndex: "/fw/index.ts",
@@ -173,6 +231,7 @@ describe("serverEntrySource backend wiring", () => {
         islandsAbsDir: "/app/islands",
         layouts: [],
         notfoundFile: null,
+        openapi: null,
         pages: [],
         root: "/app",
         routesDir: "routes",

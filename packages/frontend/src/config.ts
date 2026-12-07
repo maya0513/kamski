@@ -23,6 +23,12 @@ export interface KamskiConfig {
    * loader がリンククリックを横取りして本文を差し替える。
    */
   clientNavigation?: boolean;
+  /**
+   * OpenAPI 文書の生成を有効にする（宣言がある場合だけ意味を持つ）。
+   * ビルド時に、エンドポイント宣言から生成した文書を outDir へ
+   * 書き出す。file は出力先（outDir 相対、既定は "openapi.json"）。
+   */
+  openapi?: { title: string; version: string; file?: string };
 }
 
 export const DEFAULT_CONFIG: KamskiConfig = {
@@ -55,6 +61,18 @@ export function resolveConfig(partial?: Partial<KamskiConfig>): KamskiConfig {
   }
   if (merged.serverFile.startsWith("/")) {
     throw new Error(`kamski config: serverFile must be a relative path: ${merged.serverFile}`);
+  }
+  if (merged.openapi !== undefined) {
+    if (merged.openapi.title.length === 0) {
+      throw new Error("kamski config: openapi.title must not be empty");
+    }
+    if (merged.openapi.version.length === 0) {
+      throw new Error("kamski config: openapi.version must not be empty");
+    }
+    const file = merged.openapi.file ?? "openapi.json";
+    if (file.length === 0 || file.startsWith("/")) {
+      throw new Error(`kamski config: openapi.file must be a relative path: ${file}`);
+    }
   }
   return merged;
 }

@@ -23,6 +23,29 @@ export function workerNameFor(root: string): string {
   return name === "" ? "kamski-app" : name;
 }
 
+/**
+ * Workers 出力の振り分け。エンドポイントや load を使うアプリは
+ * Workers 統合が未対応であるため、バックエンド抜きの Worker 出力を
+ * 黙って作らず、理由を notes に残して出力自体を省く。
+ */
+export async function writeCloudflareOrNote(args: {
+  features: { endpointCount: number; hasLoad: boolean };
+  workDir: string;
+  root: string;
+  config: KamskiConfig;
+  pages: string[];
+  hasNotfound: boolean;
+  notes: string[];
+}): Promise<void> {
+  if (args.features.endpointCount > 0 || args.features.hasLoad) {
+    args.notes.push(
+      "cloudflare output was skipped: apps using endpoints or load are not supported on Cloudflare Workers yet (Node only)",
+    );
+    return;
+  }
+  await writeCloudflareOutput(args);
+}
+
 export async function writeCloudflareOutput(args: {
   workDir: string;
   root: string;

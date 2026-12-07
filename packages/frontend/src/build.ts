@@ -16,12 +16,12 @@
  * createCtx が用意する ctx は、エンドポイントと load で共有する。
  */
 import { existsSync } from "node:fs";
-import { cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfigFromFile, build as viteBuild } from "vite-plus";
 import { collectBackendInputs } from "./backend-inputs.ts";
-import { writeCloudflareOutput } from "./cloudflare-files.ts";
+import { writeCloudflareOrNote } from "./cloudflare-files.ts";
 import type { RuntimeHooks } from "./hooks.ts";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
@@ -29,11 +29,17 @@ import { buildRouteManifest } from "./manifest.ts";
 import type { Middleware } from "./runtime-api.ts";
 import type { RuntimeRenderResult } from "./runtime.ts";
 import {
+  copyPublicFiles,
   navigationSpread,
+  openapiArg,
   partitionRendered,
+  scanFiles,
   writeClientModule,
+  writeOpenApiDocument,
   type RenderAllItem,
 } from "./build-helpers.ts";
+
+export { scanFiles } from "./build-helpers.ts";
 import {
   islandEntrySource,
   loaderEntrySource,
@@ -81,6 +87,8 @@ export interface ServerEntryModule {
   middleware: Middleware | null;
   /** サーバ設定ファイルが export した観測フック。無ければ null。 */
   hooks: RuntimeHooks | null;
+  /** 設定で有効化した場合に生成された OpenAPI 文書。無ければ null。 */
+  openApiDocument: Record<string, unknown> | null;
 }
 
 export async function loadAppConfig(root: string): Promise<KamskiConfig> {
@@ -95,25 +103,6 @@ export async function loadAppConfig(root: string): Promise<KamskiConfig> {
   // したがってここでは結果は非 null である。
   const { config } = loaded as { config: Partial<KamskiConfig> };
   return resolveConfig(config);
-}
-
-export async function scanFiles(dir: string): Promise<string[]> {
-  if (!existsSync(dir)) {
-    return [];
-  }
-  const entries = await readdir(dir, { withFileTypes: true }),
-    files: string[] = [];
-  for (const entry of entries) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      for (const sub of await scanFiles(full)) {
-        files.push(join(entry.name, sub));
-      }
-    } else {
-      files.push(entry.name);
-    }
-  }
-  return files.toSorted();
 }
 
 export function frameworkEntries(here: string = import.meta.dirname): {
@@ -163,6 +152,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       appFile: manifest.appFile,
       backendBuild: backendInputs.backend?.build ?? null,
       backendDispatch: backendInputs.backend?.dispatch ?? null,
+      backendIndex: backendInputs.backend?.index ?? null,
       endpointsAbsDir: backendInputs.endpointsAbsDir,
       endpointsFiles: backendInputs.endpointsFiles,
       frameworkIndex: framework.index,
@@ -171,6 +161,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       layouts: manifest.layouts,
       middlewareFile: manifest.middlewareFiles.find((file) => !file.includes("/")) ?? null,
       notfoundFile: manifest.notfoundFile,
+      openapi: openapiArg(config),
       pages,
       root,
       routesDir: config.routesDir,
@@ -248,27 +239,24 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     await writeFile(target, html);
     written.push(relative(root, target));
   }
-  const publicAbs = join(root, config.publicDir);
-  if (existsSync(publicAbs)) {
-    const publicFiles = await scanFiles(publicAbs);
-    await cp(publicAbs, outDir, { recursive: true });
-    for (const file of publicFiles) {
-      written.push(relative(root, join(outDir, file)));
-    }
-  }
-  if (serverModule.features.endpointCount > 0 || serverModule.features.hasLoad) {
-    // Workers 統合は未対応である。バックエンド抜きの Worker 出力を
-    // 黙って作らず、理由を報告して出力自体を省く。
-    notes.push(
-      "cloudflare output was skipped: apps using endpoints or load are not supported on Cloudflare Workers yet (Node only)",
-    );
-  } else {
-    await writeCloudflareOutput({
-      config,
-      hasNotfound: manifest.notfoundFile !== null,
-      pages: pages.map((page) => page.pattern),
+  await copyPublicFiles({ outDir, publicDir: config.publicDir, root, written });
+  await writeCloudflareOrNote({
+    config,
+    features: serverModule.features,
+    hasNotfound: manifest.notfoundFile !== null,
+    notes,
+    pages: pages.map((page) => page.pattern),
+    root,
+    workDir,
+  });
+  if (config.openapi !== undefined) {
+    await writeOpenApiDocument({
+      document: serverModule.openApiDocument,
+      file: config.openapi.file,
+      notes,
+      outDir,
       root,
-      workDir,
+      written,
     });
   }
   const endpoints = serverModule.endpointList.toSorted((a, b) =>
