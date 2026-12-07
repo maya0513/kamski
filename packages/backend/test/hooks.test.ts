@@ -3,6 +3,7 @@ import {
   createDispatcher,
   dispatchRequest,
   endpoint,
+  hasHookCallbacks,
   route,
   v,
   type DispatchHooks,
@@ -182,5 +183,45 @@ describe("dispatch hooks", () => {
       hooks: {},
     });
     expect(empty?.status).toBe(200);
+  });
+});
+
+describe("dispatch hooks with a single callback", () => {
+  it("notifies onRequest when it is the only hook provided", async () => {
+    const seen: string[] = [];
+    const hooks: DispatchHooks = {
+      onRequest: (request) => {
+        seen.push(request.url);
+      },
+    };
+    const response = await dispatchRequest(routes, new Request("http://localhost/health"), {
+      ctx: null,
+      hooks,
+    });
+    expect(response?.status).toBe(200);
+    expect(seen).toEqual(["http://localhost/health"]);
+  });
+
+  it("notifies onError when it is the only hook provided", async () => {
+    const seen: unknown[] = [];
+    const hooks: DispatchHooks = {
+      onError: (error) => {
+        seen.push(error);
+      },
+    };
+    const response = await dispatchRequest(routes, new Request("http://localhost/boom"), {
+      ctx: null,
+      hooks,
+    });
+    expect(response?.status).toBe(500);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toBeInstanceOf(Error);
+  });
+
+  it("hasHookCallbacks reports whether any callback is present", () => {
+    expect(hasHookCallbacks({})).toBe(false);
+    expect(hasHookCallbacks({ onRequest: () => undefined })).toBe(true);
+    expect(hasHookCallbacks({ onResponse: () => undefined })).toBe(true);
+    expect(hasHookCallbacks({ onError: () => undefined })).toBe(true);
   });
 });

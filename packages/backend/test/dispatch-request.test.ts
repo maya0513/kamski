@@ -113,6 +113,24 @@ const rootEp = endpoint(
   { auth: "public", method: "GET", output: v.object({ hit: v.literal("root") }), path: "/" },
   async (): Promise<{ hit: "root" }> => ({ hit: "root" }),
 );
+const staticListEp = endpoint(
+  {
+    auth: "public",
+    method: "GET",
+    output: v.object({ hit: v.literal("static") }),
+    path: "/users/list",
+  },
+  async (): Promise<{ hit: "static" }> => ({ hit: "static" }),
+);
+const paramProfileEp = endpoint(
+  {
+    auth: "public",
+    method: "GET",
+    output: v.object({ hit: v.literal("param") }),
+    path: "/[name]/profile",
+  },
+  async (): Promise<{ hit: "param" }> => ({ hit: "param" }),
+);
 
 describe("dispatchRequest route index (first-segment candidates)", () => {
   it("keeps table order: a param-first row listed earlier wins over a static row", async () => {
@@ -129,6 +147,14 @@ describe("dispatchRequest route index (first-segment candidates)", () => {
       ctx: null,
     });
     await expect(response?.json()).resolves.toEqual({ hit: "static" });
+  });
+
+  it("reaches a param-first row merged after the static rows for its first segment", async () => {
+    const table = [entryOf(staticListEp), entryOf(paramProfileEp)];
+    const response = await dispatchRequest(table, new Request("http://localhost/users/profile"), {
+      ctx: null,
+    });
+    await expect(response?.json()).resolves.toEqual({ hit: "param" });
   });
 
   it("falls back to param-first rows when the first segment is not in the index", async () => {

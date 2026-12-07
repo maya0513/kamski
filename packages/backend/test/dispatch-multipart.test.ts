@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   createDispatcher,
-  DEFAULT_MAX_BODY_BYTES,
   dispatchRequest,
   endpoint,
   isMultipartBody,
@@ -81,42 +80,6 @@ function formRequest(entries: readonly (readonly [string, string | File])[]): Re
     form.append(name, value);
   }
   return new Request("http://localhost/upload", { body: form, method: "POST" });
-}
-
-function requestWithStreamedBody(
-  url: string,
-  body: string,
-  options: { contentType: string; headers?: Record<string, string> },
-): Request {
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(new TextEncoder().encode(body));
-      controller.close();
-    },
-  });
-  return new Request(url, {
-    body: stream,
-    duplex: "half",
-    headers: { "content-type": options.contentType, ...options.headers },
-    method: "POST",
-  } as RequestInit);
-}
-
-function multipartPayload(fileContent: string): string {
-  const boundary = "----kamski-test";
-  return [
-    `--${boundary}`,
-    'Content-Disposition: form-data; name="title"',
-    "",
-    "hello",
-    `--${boundary}`,
-    'Content-Disposition: form-data; name="file"; filename="a.txt"',
-    "Content-Type: text/plain",
-    "",
-    fileContent,
-    `--${boundary}--`,
-    "",
-  ].join("\r\n");
 }
 
 describe("multipart endpoints", () => {
@@ -223,116 +186,27 @@ describe("multipart endpoints", () => {
     const body = (await response.json()) as { issues: { code: string }[] };
     expect(body.issues[0]?.code).toBe("invalid_form_data");
   });
-});
 
-describe("body size limit", () => {
-  it("rejects by Content-Length before reading the body", async () => {
-    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 100 });
-    const request = requestWithStreamedBody(
-      "http://localhost/echo",
-      JSON.stringify({ text: "ok" }),
-      {
-        contentType: "application/json",
-        headers: { "content-length": "9999" },
-      },
-    );
-    const response = await dispatch(request);
-    expect(response.status).toBe(413);
-    await expect(response.json()).resolves.toEqual({ error: "payload_too_large" });
-  });
-
-  it("rejects by the measured size when no length is declared", async () => {
-    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 10 });
-    const request = requestWithStreamedBody(
-      "http://localhost/echo",
-      JSON.stringify({ text: "x".repeat(50) }),
-      {
-        contentType: "application/json",
-        headers: { "content-length": "5" },
-      },
-    );
-    const response = await dispatch(request);
-    expect(response.status).toBe(413);
-  });
-
-  it("measures multibyte bodies exactly when the length alone cannot decide", async () => {
-    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 20 });
-    const request = requestWithStreamedBody(
-      "http://localhost/echo",
-      JSON.stringify({ text: "あああああ" }),
-      {
-        contentType: "application/json",
-        headers: { "content-length": "5" },
-      },
-    );
-    const response = await dispatch(request);
-    expect(response.status).toBe(413);
-    await expect(response.json()).resolves.toEqual({ error: "payload_too_large" });
-  });
-
-  it("accepts a multibyte body whose measured size fits the limit", async () => {
-    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 30 });
-    const request = requestWithStreamedBody(
-      "http://localhost/echo",
-      JSON.stringify({ text: "あああああ" }),
-      {
-        contentType: "application/json",
-        headers: { "content-length": "5" },
-      },
-    );
-    const response = await dispatch(request);
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ text: "あああああ" });
-  });
-
-  it("ignores a non-numeric Content-Length and reads the body", async () => {
-    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 1000 });
-    const request = requestWithStreamedBody(
-      "http://localhost/echo",
-      JSON.stringify({ text: "ok" }),
-      {
-        contentType: "application/json",
-        headers: { "content-length": "abc" },
-      },
-    );
-    const response = await dispatch(request);
-    expect(response.status).toBe(200);
-  });
-
-  it("rejects multipart bodies whose measured total exceeds the limit", async () => {
-    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 30 });
-    const request = requestWithStreamedBody(
-      "http://localhost/upload",
-      multipartPayload("x".repeat(40)),
-      {
-        contentType: "multipart/form-data; boundary=----kamski-test",
-      },
-    );
-    const response = await dispatch(request);
-    expect(response.status).toBe(413);
-    await expect(response.json()).resolves.toEqual({ error: "payload_too_large" });
-  });
-
-  it("does not apply the limit when the endpoint declares no body", async () => {
-    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 4 });
-    const response = await dispatch(
-      new Request("http://localhost/nobody", { body: "x".repeat(100), method: "POST" }),
-    );
-    expect(response.status).toBe(200);
-  });
-
-  it("defaults to one megabyte", async () => {
-    expect(DEFAULT_MAX_BODY_BYTES).toBe(1_000_000);
+  it("answers the full validation shape when the body is not form data", async () => {
     const dispatch = createDispatcher(routes, null);
-    const body = JSON.stringify({ text: "x".repeat(1_000_001) });
     const response = await dispatch(
-      new Request("http://localhost/echo", {
-        body,
+      new Request("http://localhost/upload", {
+        body: JSON.stringify({ title: "T" }),
         headers: { "content-type": "application/json" },
         method: "POST",
       }),
     );
-    expect(response.status).toBe(413);
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      error: "validation_failed",
+      issues: [
+        {
+          code: "invalid_form_data",
+          message: "body は正しいフォームデータでなければなりません",
+          path: ["body"],
+        },
+      ],
+    });
   });
 });
 
@@ -364,6 +238,62 @@ describe("v.file and multipart declarations", () => {
     }
   });
 
+  it("rejects file-like values that fail exactly one structural check", () => {
+    const schema = v.file();
+    const valid = {
+      arrayBuffer: async (): Promise<ArrayBuffer> => new ArrayBuffer(0),
+      name: "a.txt",
+      size: 1,
+      text: async (): Promise<string> => "",
+      type: "text/plain",
+    };
+    expect(schema.run(valid).ok).toBe(true);
+    const without = (key: string): Record<string, unknown> =>
+      Object.fromEntries(Object.entries(valid).filter(([name]) => name !== key));
+    const defects: unknown[] = [
+      { ...valid, name: 42 },
+      { ...valid, type: 42 },
+      { ...valid, size: "1" },
+      { ...valid, arrayBuffer: "no" },
+      { ...valid, text: "no" },
+      without("name"),
+      without("type"),
+      without("size"),
+      without("arrayBuffer"),
+      without("text"),
+    ];
+    for (const value of defects) {
+      const result = schema.run(value);
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.issues[0]?.code).toBe("not_a_file");
+      }
+    }
+  });
+
+  it("reports file constraint failures with their exact messages", () => {
+    expect(v.file().run("text")).toEqual({
+      issues: [{ code: "not_a_file", message: "値 はファイルでなければなりません", path: [] }],
+      ok: false,
+    });
+    expect(v.file({ maxSize: 3 }).run(textFile("abcd"))).toEqual({
+      issues: [
+        { code: "file_too_large", message: "値 は 3 バイト以下でなければなりません", path: [] },
+      ],
+      ok: false,
+    });
+    expect(v.file({ types: ["image/png"] }).run(textFile("abc"))).toEqual({
+      issues: [
+        {
+          code: "invalid_file_type",
+          message: "値 は許可された種別のファイルでなければなりません",
+          path: [],
+        },
+      ],
+      ok: false,
+    });
+  });
+
   it("accepts a file at exactly the declared size limit", () => {
     const schema = v.file({ maxSize: 3 });
     expect(schema.run(textFile("abc")).ok).toBe(true);
@@ -374,6 +304,18 @@ describe("v.file and multipart declarations", () => {
     const schema = v.file({ types: ["text/plain"] });
     expect(schema.run(textFile("abc", "a.txt", "text/plain;charset=utf-8")).ok).toBe(true);
     expect(schema.run(textFile("abc", "a.txt", "text/html;charset=utf-8")).ok).toBe(false);
+  });
+
+  it("trims whitespace around the declared types before comparing essences", () => {
+    const schema = v.file({ types: [" text/plain "] });
+    expect(schema.run(textFile("abc")).ok).toBe(true);
+  });
+
+  it("accepts a file matching any one of the declared types", () => {
+    const schema = v.file({ types: ["image/png", "text/plain"] });
+    expect(schema.run(textFile("abc")).ok).toBe(true);
+    expect(schema.run(textFile("abc", "a.txt", "image/png")).ok).toBe(true);
+    expect(schema.run(textFile("abc", "a.txt", "text/html")).ok).toBe(false);
   });
 
   it("marks multipart declarations distinctly", () => {

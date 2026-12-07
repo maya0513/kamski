@@ -41,6 +41,21 @@ describe("schemaToJsonSchema", () => {
     expect(schemaToJsonSchema(v.coerce.number({ int: true }))).toEqual({ type: "string" });
   });
 
+  it("omits the unset bound entirely for one-sided number ranges", () => {
+    expect(schemaToJsonSchema(v.number({ min: 1 }))).toStrictEqual({
+      minimum: 1,
+      type: "number",
+    });
+    expect(schemaToJsonSchema(v.number({ max: 5 }))).toStrictEqual({
+      maximum: 5,
+      type: "number",
+    });
+  });
+
+  it("omits unset string options entirely", () => {
+    expect(schemaToJsonSchema(v.string())).toStrictEqual({ type: "string" });
+  });
+
   it("converts composite kinds and derives required keys from optionality", () => {
     const numbers = v.array(v.number());
     expect(schemaToJsonSchema(numbers)).toEqual({
@@ -150,6 +165,29 @@ const echoJson = endpoint(
   },
   async (): Promise<{ echoed: string }> => ({ echoed: "x" }),
 );
+
+const validationErrorSchema = {
+  properties: {
+    error: { const: "validation_failed" },
+    issues: {
+      items: {
+        properties: {
+          code: { type: "string" },
+          message: { type: "string" },
+          path: {
+            items: { anyOf: [{ type: "string" }, { type: "number" }] },
+            type: "array",
+          },
+        },
+        required: ["path", "code", "message"],
+        type: "object",
+      },
+      type: "array",
+    },
+  },
+  required: ["error", "issues"],
+  type: "object",
+};
 
 describe("generateOpenApi", () => {
   it("writes a rest segment as a single path parameter", () => {
@@ -288,5 +326,19 @@ describe("generateOpenApi", () => {
     expect(() => generateOpenApi([entryOf(weird)], { title: "T", version: "0" })).toThrow(
       "OpenAPI generation requires an object schema for path parameters",
     );
+  });
+});
+
+describe("generateOpenApi fixed responses", () => {
+  it("describes the fixed responses and the full validation error schema", () => {
+    const doc = generateOpenApi([entryOf(getUser)], { title: "T", version: "0" }) as {
+      paths: Record<string, Record<string, Record<string, unknown>>>;
+    };
+    const op = doc.paths["/users/{id}"]?.get as Record<string, unknown>;
+    const responses = op.responses as Record<string, Record<string, unknown>>;
+    expect(responses["200"]?.description).toBe("OK");
+    expect(responses["400"]?.description).toBe("Validation failed");
+    const content = responses["400"]?.content as Record<string, { schema: unknown }>;
+    expect(content["application/json"]?.schema).toEqual(validationErrorSchema);
   });
 });

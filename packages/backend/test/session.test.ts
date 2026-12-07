@@ -1,9 +1,11 @@
+import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vite-plus/test";
 import {
   createMemorySessionStore,
   createSessionManager,
   parseCookies,
   type SessionManager,
+  type SessionStore,
 } from "../src/index.ts";
 
 interface Data {
@@ -24,6 +26,43 @@ function cookiePair(setCookie: string): string {
 
 function requestWithCookie(pair: string | null): Request {
   return new Request("http://localhost/", pair === null ? {} : { headers: { cookie: pair } });
+}
+
+function gatedStore(): {
+  store: SessionStore<Data>;
+  close(): void;
+  open(): void;
+} {
+  const inner = createMemorySessionStore<Data>();
+  let gate: Promise<void> = Promise.resolve(),
+    release: (() => void) | undefined;
+  return {
+    close: (): void => {
+      gate = new Promise<void>((resolvePromise) => {
+        release = resolvePromise;
+      });
+    },
+    open: (): void => {
+      release?.();
+    },
+    store: {
+      delete: async (id: string): Promise<void> => {
+        await gate;
+        await inner.delete(id);
+      },
+      get: async (id: string): Promise<Data | undefined> => inner.get(id),
+      set: async (id: string, data: Data): Promise<void> => {
+        await gate;
+        await inner.set(id, data);
+      },
+    },
+  };
+}
+
+async function tick(): Promise<void> {
+  return new Promise<void>((resolvePromise) => {
+    setTimeout(resolvePromise, 20);
+  });
 }
 
 describe("createMemorySessionStore", () => {
@@ -116,6 +155,24 @@ describe("createSessionManager", () => {
     await expect(stranger.readSession(requestWithCookie(pair))).resolves.toBeNull();
   });
 
+  it("rejects a signature that is one character short of the valid one", async () => {
+    const sessions = manager(),
+      { setCookie } = await sessions.createSession({ userId: "7" }),
+      pair = cookiePair(setCookie),
+      truncated = pair.slice(0, -1);
+    await expect(sessions.readSession(requestWithCookie(truncated))).resolves.toBeNull();
+  });
+
+  it("reads a session stored under a one-character id from a hand-signed cookie", async () => {
+    const store = createMemorySessionStore<Data>();
+    await store.set("a", { userId: "9" });
+    const sessions = createSessionManager<Data>({ secret: "test-secret", store }),
+      signature = createHmac("sha256", "test-secret").update("a").digest("base64url");
+    await expect(
+      sessions.readSession(requestWithCookie(`kamski_session=a.${signature}`)),
+    ).resolves.toEqual({ data: { userId: "9" }, id: "a" });
+  });
+
   it("updates and destroys sessions", async () => {
     const sessions = manager(),
       { session, setCookie } = await sessions.createSession({ userId: "7" }),
@@ -132,6 +189,51 @@ describe("createSessionManager", () => {
     await expect(sessions.destroySession(requestWithCookie(null))).resolves.toEqual({
       setCookie: expired,
     });
+  });
+
+  it("does not settle createSession until the store write settles", async () => {
+    const gated = gatedStore(),
+      sessions = createSessionManager<Data>({ secret: "test-secret", store: gated.store });
+    gated.close();
+    let settled = false;
+    const pending = sessions.createSession({ userId: "7" }).then(() => {
+      settled = true;
+    });
+    await tick();
+    expect(settled).toBe(false);
+    gated.open();
+    await pending;
+    expect(settled).toBe(true);
+  });
+
+  it("does not settle updateSession or destroySession until the store settles", async () => {
+    const gated = gatedStore(),
+      sessions = createSessionManager<Data>({ secret: "test-secret", store: gated.store }),
+      { session, setCookie } = await sessions.createSession({ userId: "7" }),
+      request = requestWithCookie(cookiePair(setCookie));
+    gated.close();
+    let updateSettled = false;
+    const updating = sessions.updateSession(session.id, { userId: "8" }).then(() => {
+      updateSettled = true;
+    });
+    await tick();
+    expect(updateSettled).toBe(false);
+    gated.open();
+    await updating;
+    await expect(sessions.readSession(request)).resolves.toEqual({
+      data: { userId: "8" },
+      id: session.id,
+    });
+    gated.close();
+    let destroySettled = false;
+    const destroying = sessions.destroySession(request).then(() => {
+      destroySettled = true;
+    });
+    await tick();
+    expect(destroySettled).toBe(false);
+    gated.open();
+    await destroying;
+    await expect(sessions.readSession(request)).resolves.toBeNull();
   });
 });
 
@@ -164,6 +266,7 @@ describe("session requirements", () => {
     expect(noSession.ok).toBe(false);
     if (!noSession.ok) {
       expect(noSession.response.status).toBe(401);
+      await expect(noSession.response.json()).resolves.toEqual({ error: "unauthorized" });
     }
     const noToken = await req.resolve(requestWithCookie(pair), null);
     expect(noToken.ok).toBe(false);
@@ -207,6 +310,13 @@ describe("session requirements", () => {
       b = await sessions.issueCsrfToken("id-b");
     expect(a).not.toBe(b);
     expect(a).toMatch(/^[A-Za-z0-9_-]+$/u);
+  });
+
+  it("issues CSRF tokens as the base64url HMAC of the signed payload", async () => {
+    const sessions = manager(),
+      token = await sessions.issueCsrfToken("session-0"),
+      expected = createHmac("sha256", "test-secret").update("csrf:session-0").digest("base64url");
+    expect(token).toBe(expected);
   });
 
   it("keeps verifying after the sign cache overflows and is cleared", async () => {

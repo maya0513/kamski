@@ -42,6 +42,7 @@ describe("parsePath", () => {
     expect(() => parsePath("/[...1bad]")).toThrow("invalid param name");
     expect(() => parsePath("/[...]")).toThrow("invalid param name");
     expect(() => parsePath("/[id]/[...id]")).toThrow("duplicate param name");
+    expect(() => parsePath("/[...foo")).toThrow("malformed segment");
   });
 
   it("rejects malformed paths", () => {
@@ -142,6 +143,40 @@ describe("routeTableData and the access check", () => {
     expect(entries.map((entry) => entry.path)).toEqual(["/files/[name]", "/files/[...path]"]);
   });
 
+  it("treats the root route and a single param route as distinct", () => {
+    const output = v.object({ ok: v.boolean() });
+    const root = endpoint(
+      { auth: "public", method: "GET", output, path: "/" },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    const param = endpoint(
+      { auth: "public", method: "GET", output, path: "/[name]" },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    const entries = routeTableData([
+      { endpoint: param, file: "param.ts" },
+      { endpoint: root, file: "root.ts" },
+    ]);
+    expect(entries.map((entry) => entry.path).toSorted()).toEqual(["/", "/[name]"]);
+  });
+
+  it("orders routes segment by segment, so a deeper static route precedes a longer value", () => {
+    const output = v.object({ ok: v.boolean() });
+    const deeper = endpoint(
+      { auth: "public", method: "GET", output, path: "/x/A" },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    const longer = endpoint(
+      { auth: "public", method: "GET", output, path: "/xA" },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    const entries = routeTableData([
+      { endpoint: longer, file: "longer.ts" },
+      { endpoint: deeper, file: "deeper.ts" },
+    ]);
+    expect(entries.map((entry) => entry.path)).toEqual(["/x/A", "/xA"]);
+  });
+
   it("routeTableData rejects a required declaration with an empty requires list", () => {
     const ep = endpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/x" },
@@ -190,6 +225,17 @@ describe("createRouteEntries", () => {
     const discovered = await discoverEndpoints(fixtures("endpoints-dup"));
     expect(() => createRouteEntries(discovered)).toThrow("duplicate route: GET /same");
   });
+
+  it("rejects a discovered endpoint whose access kind is not a declaration", () => {
+    const ep = endpoint(
+      { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/x" },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    const forged = { ...ep, access: { kind: "none" } } as unknown as Endpoint;
+    expect(() => createRouteEntries([{ endpoint: forged, file: "x.ts" }])).toThrow(
+      "route has no access declaration",
+    );
+  });
 });
 
 describe("routeTableSource and buildRouteTable", () => {
@@ -207,6 +253,12 @@ describe("routeTableSource and buildRouteTable", () => {
     );
     expect(source).toContain("];");
     expect(source.endsWith("];\n")).toBe(true);
+  });
+
+  it("separates the imports from the routes with a blank line", async () => {
+    const entries = routeTableData(await discoverEndpoints(fixtures("endpoints-basic"))),
+      source = routeTableSource(entries, "/abs/endpoints", "/abs/dispatch.ts");
+    expect(source).toContain("\n\nexport const routes: RouteEntry[] = [");
   });
 
   it("writes the table file and returns its data", async () => {

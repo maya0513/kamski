@@ -228,6 +228,34 @@ describe("v.union", () => {
   });
 });
 
+describe("schema descriptions", () => {
+  it("carries exactly the declared options, with no keys for unset options", () => {
+    expect(v.string().description).toStrictEqual({ kind: "string" });
+    expect(v.string({ minLength: 2 }).description).toStrictEqual({
+      kind: "string",
+      minLength: 2,
+    });
+    expect(v.number().description).toStrictEqual({ kind: "number" });
+    expect(v.number({ int: true, max: 5, min: 1 }).description).toStrictEqual({
+      int: true,
+      kind: "number",
+      max: 5,
+      min: 1,
+    });
+    expect(v.file().description).toStrictEqual({ kind: "file" });
+    expect(v.file({ maxSize: 10 }).description).toStrictEqual({ kind: "file", maxSize: 10 });
+    expect(v.file({ types: ["text/plain"] }).description).toStrictEqual({
+      kind: "file",
+      types: ["text/plain"],
+    });
+    expect(v.file({ maxSize: 10, types: ["text/plain"] }).description).toStrictEqual({
+      kind: "file",
+      maxSize: 10,
+      types: ["text/plain"],
+    });
+  });
+});
+
 describe("properties", () => {
   const schema = v.object({
     name: v.string({ minLength: 1 }),

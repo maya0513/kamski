@@ -121,6 +121,22 @@ describe("endpoint declaration errors", () => {
     ).toThrow("method is invalid");
   });
 
+  it("rejects v.coerce in one field of a multi-field params or body object", () => {
+    const base = { auth: "public" as const, method: "GET" as const, output, path: "/x" };
+    expect(() =>
+      endpoint(
+        { ...base, input: { params: v.object({ n: v.coerce.number(), slug: v.string() }) } },
+        okHandler,
+      ),
+    ).toThrow("uses v.coerce in params");
+    expect(() =>
+      endpoint(
+        { ...base, input: { body: v.object({ slug: v.string(), n: v.coerce.number() }) } },
+        okHandler,
+      ),
+    ).toThrow("uses v.coerce in body");
+  });
+
   it("rejects v.coerce outside query at declaration time", () => {
     const base = { auth: "public" as const, method: "GET" as const, output, path: "/x" };
     expect(() =>
