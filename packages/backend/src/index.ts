@@ -34,8 +34,8 @@ export { createSseStream, formatSseEvent, sseResponse } from "./sse.ts";
 export type { SseEvent, SseStream } from "./sse.ts";
 export { createMemorySessionStore, createSessionManager, parseCookies } from "./session.ts";
 export type { Session, SessionManager, SessionManagerOptions, SessionStore } from "./session.ts";
-export { v } from "./validator-composite.ts";
-export { boolean, coerce, file, literal, nullSchema, number, string } from "./validator.ts";
+export { file, v } from "./validator-composite.ts";
+export { boolean, coerce, literal, nullSchema, number, string } from "./validator.ts";
 export type {
   FileOptions,
   FileValue,

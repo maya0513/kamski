@@ -1,5 +1,5 @@
 /**
- * 検証ライブラリの合成部品（optional / array / object / union）と、
+ * 検証ライブラリの合成部品（optional / array / object / union / file）と、
  * 部品全体を束ねる `v` 名前空間の組み立て。
  *
  * 土台とプリミティブは validator.ts にあり、こちらはそれにだけ
@@ -13,7 +13,6 @@ import {
   coerce,
   failure,
   fieldName,
-  file,
   literal,
   makeSchema,
   nullSchema,
@@ -25,6 +24,8 @@ import {
   type PathSegment,
   type Result,
   type Schema,
+  type FileOptions,
+  type FileValue,
   type SchemaDescription,
 } from "./validator.ts";
 
@@ -172,6 +173,69 @@ export function union<Ss extends readonly Schema<unknown>[]>(
  * `v.null` は nullSchema の別名（null は識別子にできないため、
  * オブジェクトのプロパティとしてだけこの名前を持つ）。
  */
+function isFileValue(value: unknown): value is FileValue {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  return (
+    "name" in value &&
+    typeof value.name === "string" &&
+    "type" in value &&
+    typeof value.type === "string" &&
+    "size" in value &&
+    typeof value.size === "number" &&
+    "arrayBuffer" in value &&
+    typeof value.arrayBuffer === "function" &&
+    "text" in value &&
+    typeof value.text === "function"
+  );
+}
+
+/**
+ * MIME タイプの本質部分（パラメータを除いたもの）を返す。ランタイム
+ * によっては File の type にパラメータが付く（例：Bun はテキストに
+ * "text/plain;charset=utf-8" を返す）ため、種別の比較は本質部分で
+ * 行い、ランタイム差で受理・拒否が変わらないようにする。
+ */
+function mimeEssence(type: string): string {
+  const semicolon = type.indexOf(";");
+  const essence = semicolon === -1 ? type : type.slice(0, semicolon);
+  return essence.trim().toLowerCase();
+}
+
+export function file(options: FileOptions = {}): Schema<FileValue> {
+  return makeSchema(
+    (value, path) => {
+      if (!isFileValue(value)) {
+        return failure(path, "not_a_file", `${fieldName(path)} はファイルでなければなりません`);
+      }
+      if (options.maxSize !== undefined && value.size > options.maxSize) {
+        return failure(
+          path,
+          "file_too_large",
+          `${fieldName(path)} は ${options.maxSize} バイト以下でなければなりません`,
+        );
+      }
+      if (
+        options.types !== undefined &&
+        !options.types.some((allowed) => mimeEssence(allowed) === mimeEssence(value.type))
+      ) {
+        return failure(
+          path,
+          "invalid_file_type",
+          `${fieldName(path)} は許可された種別のファイルでなければなりません`,
+        );
+      }
+      return { ok: true, value };
+    },
+    {
+      kind: "file",
+      ...(options.maxSize === undefined ? {} : { maxSize: options.maxSize }),
+      ...(options.types === undefined ? {} : { types: options.types }),
+    },
+  );
+}
+
 export const v = {
   array,
   boolean,

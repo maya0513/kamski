@@ -356,6 +356,12 @@ describe("v.file and multipart declarations", () => {
     expect(schema.run(textFile("abcd")).ok).toBe(false);
   });
 
+  it("compares file types by MIME essence, ignoring parameters", () => {
+    const schema = v.file({ types: ["text/plain"] });
+    expect(schema.run(textFile("abc", "a.txt", "text/plain;charset=utf-8")).ok).toBe(true);
+    expect(schema.run(textFile("abc", "a.txt", "text/html;charset=utf-8")).ok).toBe(false);
+  });
+
   it("marks multipart declarations distinctly", () => {
     const schema = v.object({ title: v.string() });
     const wrapped = multipart(schema);

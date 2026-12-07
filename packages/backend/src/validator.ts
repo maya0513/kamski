@@ -321,54 +321,6 @@ export interface FileOptions {
   types?: readonly string[];
 }
 
-function isFileValue(value: unknown): value is FileValue {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  return (
-    "name" in value &&
-    typeof value.name === "string" &&
-    "type" in value &&
-    typeof value.type === "string" &&
-    "size" in value &&
-    typeof value.size === "number" &&
-    "arrayBuffer" in value &&
-    typeof value.arrayBuffer === "function" &&
-    "text" in value &&
-    typeof value.text === "function"
-  );
-}
-
-export function file(options: FileOptions = {}): Schema<FileValue> {
-  return makeSchema(
-    (value, path) => {
-      if (!isFileValue(value)) {
-        return failure(path, "not_a_file", `${fieldName(path)} はファイルでなければなりません`);
-      }
-      if (options.maxSize !== undefined && value.size > options.maxSize) {
-        return failure(
-          path,
-          "file_too_large",
-          `${fieldName(path)} は ${options.maxSize} バイト以下でなければなりません`,
-        );
-      }
-      if (options.types !== undefined && !options.types.includes(value.type)) {
-        return failure(
-          path,
-          "invalid_file_type",
-          `${fieldName(path)} は許可された種別のファイルでなければなりません`,
-        );
-      }
-      return { ok: true, value };
-    },
-    {
-      kind: "file",
-      ...(options.maxSize === undefined ? {} : { maxSize: options.maxSize }),
-      ...(options.types === undefined ? {} : { types: options.types }),
-    },
-  );
-}
-
 /**
  * クエリ専用の読み替え。クエリの値は常に文字列であり、v.number は
  * "2" を数値として受け付けない（厳密にやる）。文字列から数値への
