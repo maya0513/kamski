@@ -121,11 +121,15 @@ export function islandNameFromFile(relPath: string): string {
   return name;
 }
 
+/**
+ * Island を定義する。第2引数を省略した場合の開始条件は "load"
+ * （即時）であり、従来の明示指定と同じ結果になる。
+ */
 export function defineIsland<Props extends object>(
   component: ComponentType<Props>,
-  options: { trigger: HydrateTrigger },
+  options?: { trigger?: HydrateTrigger },
 ): IslandComponent<Props> {
-  const { trigger } = options;
+  const trigger = options?.trigger ?? "load";
   const definition: IslandDefinition<Props> = { component, trigger };
   const Island = Object.assign(
     (props: Props) => {

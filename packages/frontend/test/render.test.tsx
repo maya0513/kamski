@@ -50,6 +50,13 @@ describe("defineIsland", () => {
     expect(CounterIsland.definition.component).toBe(Counter);
     expect(CounterIsland.definition.trigger).toBe("load");
   });
+
+  it("defaults the trigger to load when options are omitted", () => {
+    const DefaultIsland = defineIsland(Counter);
+    expect(DefaultIsland.definition.trigger).toBe("load");
+    const EmptyOptionsIsland = defineIsland(Counter, {});
+    expect(EmptyOptionsIsland.definition.trigger).toBe("load");
+  });
 });
 
 describe("islandNameFromFile", () => {
