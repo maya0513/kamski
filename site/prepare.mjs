@@ -1,6 +1,3 @@
-// docs/design.md を正本として、このサイトの Markdown ページを生成する。
-// design.md の ## 節ごとに1ページを作り、冒頭部からは目次ページを作る。
-// 生成物（routes/*.md）はコミットしない（.gitignore 済み）。
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,8 +5,6 @@ import { fileURLToPath } from "node:url";
 const siteDir = dirname(fileURLToPath(import.meta.url));
 const source = await readFile(join(siteDir, "..", "docs", "design.md"), "utf8");
 
-// 節の見出しから URL のスラッグへの対応はここだけに置く。
-// design.md に新しい節が増えたら、ここに足さない限り生成を止める。
 const slugs = new Map([
   ["ルーティングとルートモジュール", "routing"],
   ["island", "islands"],
@@ -60,7 +55,6 @@ for (const section of sections) {
   );
 }
 
-// 冒頭部（# タイトル行を除く）を目次ページにする。
 const intro = prelude.filter((line) => !line.startsWith("# "));
 const index = [
   "---",
@@ -76,7 +70,6 @@ const index = [
 ];
 await writeFile(join(routesDir, "index.md"), index.join("\n"));
 
-// 節が消えた場合に生成ページが残らないよう、生成対象外の .md を消す。
 for (const file of await readdir(routesDir)) {
   if (file.endsWith(".md") && !generated.has(file)) {
     await rm(join(routesDir, file));
