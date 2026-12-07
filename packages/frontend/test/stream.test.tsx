@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { h } from "preact";
 import { describe, expect, it } from "vite-plus/test";
 import { defineIsland } from "../src/render/island.ts";

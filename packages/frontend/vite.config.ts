@@ -1,12 +1,18 @@
 import { defineConfig } from "vite-plus";
 
+// Vite 本体・Vitest・Oxlint・Oxfmt・tsdown の設定はこの1本に集約する。
+// 方針の詳細と逸脱の理由は docs/design.md の「品質の仕組み」に置き、
+// ここには各設定の要点だけを書く。
 export default defineConfig({
   fmt: {
+    // 生成物と fixture は整形しない（fixture は入力データとしてそのまま保つ）。
     ignorePatterns: ["dist/**", "coverage/**", "test/fixtures/**"],
   },
   lint: {
     ignorePatterns: ["dist/**", "coverage/**", "test/fixtures/**"],
+    // 型感知に加えて型チェック自体も lint の一部にし、警告は残さない。
     options: { typeAware: true, typeCheck: true, denyWarnings: true },
+    // 全カテゴリを error にそろえ、切るルールは rules と overrides だけに限る。
     categories: {
       correctness: "error",
       suspicious: "error",
@@ -17,10 +23,13 @@ export default defineConfig({
       nursery: "error",
     },
     rules: {
+      // Promise の取りこぼしと誤用は型で検出する。
       "typescript/no-floating-promises": "error",
       "typescript/no-misused-promises": "error",
       "typescript/await-thenable": "error",
       "typescript/method-signature-style": ["error", "method"],
+      // ここから先は意図的に切るルール。tsc が上位互換になるもの、
+      // フォーマッタの領分のもの、慣用と衝突するものに限る（理由は design.md）。
       "no-undef": "off",
       "no-undefined": "off",
       "id-length": "off",
@@ -38,19 +47,23 @@ export default defineConfig({
       "no-ternary": "off",
       "no-null": "off",
       "import-style": "off",
+      // 複雑さは禁止ではなく上限で抑える。
       "max-statements": ["error", { max: 50 }],
       "max-lines-per-function": ["error", { max: 150 }],
       complexity: ["error", { max: 20 }],
       "max-lines": ["error", { max: 400 }],
     },
+    // ファイル単位の逸脱は、境界の事情が本当に違う場所だけに置く。
     overrides: [
       {
+        // CLI の console 出力は利用者への表示そのもの。
         files: ["src/cli/cli.ts"],
         rules: {
           "no-console": "off",
         },
       },
       {
+        // 開発サーバのログも表示そのもの。生成バンドルの読み込みは動的境界のため型表明も解く。
         files: ["src/dev/dev.ts"],
         rules: {
           "no-console": "off",
@@ -59,6 +72,7 @@ export default defineConfig({
         },
       },
       {
+        // 生成バンドルの形は契約で固定される動的境界。応答の書き込みは順序が要るため逐次にする。
         files: ["src/server/server.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
@@ -67,6 +81,7 @@ export default defineConfig({
         },
       },
       {
+        // 走査は決定的な順序のため逐次。発見用エントリの形は生成側で固定される。
         files: ["src/build/build-helpers.ts"],
         rules: {
           "no-await-in-loop": "off",
@@ -74,30 +89,35 @@ export default defineConfig({
         },
       },
       {
+        // 静的候補は優先順に引くため逐次に解決する。
         files: ["src/server/cloudflare.ts"],
         rules: {
           "no-await-in-loop": "off",
         },
       },
       {
+        // ランタイムのグローバルは動的境界のため型表明を解く。
         files: ["src/server/bun.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
         },
       },
       {
+        // コーデックの default export の形は各パッケージの契約で固定される。
         files: ["src/build/image-codecs.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
         },
       },
       {
+        // アプリ提供の変換器は読み込み後に実行時検証するため、取り出しは型表明でよい。
         files: ["src/build/image-generation.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
         },
       },
       {
+        // 報告はコンソールが受け先。Node が必ず設定する値と逐次書き込みのための解禁。
         files: ["src/dev/dev-http.ts"],
         rules: {
           "no-console": "off",
@@ -107,12 +127,14 @@ export default defineConfig({
         },
       },
       {
+        // デコードは undefined を値として明示的に返す必要がある。
         files: ["src/serializer.ts"],
         rules: {
           "unicorn/no-useless-undefined": "off",
         },
       },
       {
+        // ペイロードは実行時検証の後に渡る動的境界。二重障害時の最後の受け皿として console を使う。
         files: ["src/client/client.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
@@ -120,6 +142,8 @@ export default defineConfig({
         },
       },
       {
+        // 宣言由来の型と実行時の変換の接続点はこのファイルの1か所だけ。
+        // エラー型2つは継承関係そのものが主題のため同居させる。
         files: ["src/client/api-client.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
@@ -127,18 +151,22 @@ export default defineConfig({
         },
       },
       {
+        // 失敗の受け先自体の例外では、最後の受け皿として console に残す。
         files: ["src/client/form.ts"],
         rules: {
           "no-console": "off",
         },
       },
       {
+        // 入力なしの呼び出し型が空の型になること自体を検証するテスト。
         files: ["test/api-client.test.ts"],
         rules: {
           "typescript/no-generated-empty-object-type": "off",
         },
       },
       {
+        // 生成ソースには ${...} のリテラルが入る。ビルドは作業ディレクトリを共有するため逐次。
+        // 設定の読み込みは動的境界。
         files: ["src/build/build.ts"],
         rules: {
           "no-template-curly-in-string": "off",
@@ -147,6 +175,7 @@ export default defineConfig({
         },
       },
       {
+        // ルートの契約がメソッド名を大文字の名前付き export にするため、その名前だけ例外にする。
         files: ["src/routing/manifest.ts"],
         rules: {
           "new-cap": [
@@ -158,12 +187,14 @@ export default defineConfig({
         },
       },
       {
+        // 生成されるエントリのソースには ${...} のリテラルコードが含まれる。
         files: ["src/build/server-entry.ts", "src/build/entry-sources.ts"],
         rules: {
           "no-template-curly-in-string": "off",
         },
       },
       {
+        // テストと bench は検証対象を素直に書くため、unsafe 系と明示型の規律を緩める。
         files: ["test/**", "bench/**"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
@@ -188,6 +219,7 @@ export default defineConfig({
       },
     ],
   },
+  // 配布する入口の一覧。package.json のサブパス export と対応する。
   pack: {
     entry: [
       "src/index.ts",
@@ -218,37 +250,11 @@ export default defineConfig({
     },
   },
   test: {
-    projects: [
-      {
-        test: {
-          name: "node",
-          include: ["test/**/*.test.ts", "test/**/*.test.tsx"],
-          exclude: [
-            "test/client-navigation.test.ts",
-            "test/client.test.tsx",
-            "test/form.test.ts",
-            "test/stream-swap.test.tsx",
-            "test/stream.test.tsx",
-          ],
-        },
-      },
-      {
-        test: {
-          name: "dom",
-          include: [
-            "test/client-navigation.test.ts",
-            "test/client.test.tsx",
-            "test/form.test.ts",
-            "test/stream-swap.test.tsx",
-            "test/stream.test.tsx",
-          ],
-          environment: "happy-dom",
-        },
-      },
-    ],
+    // DOM が要るテストは、各ファイル冒頭の @vitest-environment ディレクティブで指定する。
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts", "src/**/*.tsx"],
+      // 実行時コードを持たないファイルだけを除外する（barrel、型のみ、プロセスエントリのシム）。
       exclude: [
         "src/index.ts",
         "src/internal.ts",
@@ -256,6 +262,7 @@ export default defineConfig({
         "src/cli/cli-entry.ts",
         "src/routing/middleware.ts",
       ],
+      // 全指標100%を下回ったら落とす。
       thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },
     },
   },

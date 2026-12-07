@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { useSignal } from "@preact/signals";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { mountIslands, readPayload, scheduleHydration } from "../src/client/client.ts";
