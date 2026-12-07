@@ -1,5 +1,4 @@
 import {
-  createMemoryCtx,
   dispatchRequest,
   endpoint,
   parsePath,
@@ -45,7 +44,8 @@ const routes: RouteEntry[] = [
     segments: parsePath(health.path),
   }),
 ];
-const ctx = createMemoryCtx();
+// Ctx は health エンドポイントでは使われないため、空でよい。
+const ctx = {};
 
 function PlainPage(): string {
   return "plain";

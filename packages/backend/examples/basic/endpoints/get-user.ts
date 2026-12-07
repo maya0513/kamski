@@ -1,4 +1,5 @@
-import { endpoint, json, v, type BackendCtx } from "../../../src/index.ts";
+import type { BackendCtx } from "../../../src/context.ts";
+import { endpoint, json, v } from "../../../src/index.ts";
 import { demoUser } from "../demo-auth.ts";
 
 const params = v.object({ id: v.string({ minLength: 1 }) });
