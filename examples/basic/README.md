@@ -5,12 +5,12 @@ kamski の統合されたアプリ例。1つのアプリ・1つの設定・1つ�
 - ホームページ（`routes/index.tsx`）は静的ページで、`load` がビルド時に ctx から site 名を用意する。island は2つ（`Counter`：props に `Date` と `Map` が境界を越えて直列化される例、`HealthCheck`：ブラウザから `/api/health` を fetch する例）。`meta` export で description を出し、Counter には children として静的コンテンツを渡している（props にはならない）。全ページは `routes/_layout.tsx` に包まれる。
 - `/about` は island なし（JavaScript を一切配信しない）。`/blog/[slug]` は `getStaticPaths` でパスを列挙し、データは `load` が用意する（getStaticPaths の担当は列挙だけ）。
 - `/live` と `/users/[id]` は `prerender = false` のページで、ビルドでは出力されず、`kamski start` がリクエストごとに `load` → 描画を行う。`/users/[id]` の load は ctx の users から引き、未知の id には `notFound()` を返す。列挙されていない params でも load は動く。
-- エンドポイントは `endpoints/` の宣言（`endpoint()`）が正本である：`GET /api/health`（公開、ctx を読む）、`POST /api/echo`（入力検証あり、失敗は 400）、`GET /api/me`（認証 requirement 付き、`Authorization: Bearer demo-token` が必要）。旧来の `routes/api` は廃止された。
+- エンドポイントは `endpoints/` の宣言（`endpoint()`）が正本である：`GET /api/health`（公開、ctx を読む）、`POST /api/echo`（入力検証あり、失敗は 400）、`GET /api/me`（認証 requirement 付き、`Authorization: Bearer demo-token` が必要）。ページ側の `routes/api` は持たない。
 - `kamski.server.ts` の `createCtx` が用意する ctx は、エンドポイントと全ページの load で共有される。
 - `routes/_middleware.ts` はページ応答への介入だけを行う（`/teapot` を 418 で短絡し、それ以外では `x-example-middleware` ヘッダを付ける）。エンドポイントには適用されない。静的成果物にも適用されない。
 - `routes/_404.tsx` が404ページになり、`public/` のファイル（robots.txt）はそのまま配信される。API の 404（宣言パスへのメソッド不一致など）は JSON で返る。
 
-Cloudflare Workers 統合は未対応である：エンドポイントや load を使うこのアプリでは、Worker 出力は生成されず、ビルドが理由を報告する（Node 先行）。
+Cloudflare Workers 向けの出力（`.kamski/cloudflare/`）も生成され、エンドポイントと load を含めて Node と同じ規則で動く。
 
 ```sh
 pnpm install   # リポジトリルートで

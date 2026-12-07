@@ -13,10 +13,7 @@ kamski のバックエンド側コンポーネント `@kamski-js/backend`（priv
 - セッション（署名付き Cookie）と CSRF は requirement として合成できる部品を用意した。型付きクライアントはフロントエンド側が宣言から生成する（`.kamski/client.ts`）。
 - 観測フック（`hooks`）の実装はこのパッケージが正本で、フロントエンドの統合ハンドラも同じ部品を使う。
 
-## 破壊的変更（2026-12-07 のリファクタリング）
-
-- v0 の ctx スタブ（`BackendCtx` / `User` / `UsersStore` / `CreateUserInput` / `createMemoryCtx`）は公開面（index）から外した。`src/context.ts` に内部モジュールとして残るが、利用者向けの API ではない。
-- 表の行の型は `RouteEntry` に一本化し、`RouteSpec` は廃止した（`route()` は `RouteEntry` を受ける）。
+- ctx のメモリ上のスタブ（`BackendCtx` / `User` / `UsersStore` / `CreateUserInput` / `createMemoryCtx`、`src/memory-ctx.ts`）は内部モジュールであり、公開面（index）には含めない。表の行の型は `RouteEntry` で、`route()` は `RouteEntry` を受ける。
 
 ## 動かし方
 

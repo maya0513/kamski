@@ -40,7 +40,7 @@ export default defineIsland(Counter, { trigger: "load" });
 ```sh
 kamski build   # -> dist/（island のないページは JavaScript を一切配信しない）
 kamski dev     # dev サーバ（SSG と同じ描画経路でリクエストごとに描画。island の編集は HMR、他は再読み込み）
-kamski start   # ランタイム（dist を静的優先で配信し、prerender = false と全メソッドの api を実行。127.0.0.1:8080）
+kamski start   # ランタイム（dist を静的優先で配信し、prerender = false とエンドポイントを実行。127.0.0.1:8080）
 ```
 
 設定が必要なら `kamski.config.ts` に置く（`defineConfig({ title, lang, routesDir, islandsDir, outDir, publicDir })`）。動的ルートは `getStaticPaths` を使う。レイアウトは `routes/_layout.tsx`、API はアプリ直下の `endpoints/` にバックエンドの宣言（`endpoint(...)` の default export）で置き、宣言から型付きクライアントが `.kamski/client.ts` に生成される。ページの head には `title` と `meta` の export で関与する。Markdown ページは `routes/` に `.md` を置く（frontmatter が `title` / `meta` と、layout へ渡すデータを持つ）。`routes/_middleware.ts` はランタイムでのみ適用され（短絡と headers の書き換え）、ページへは値を渡さない。layout への名前付きスロットはページ側の `<Slot name="...">` で提供し、ルートの型（`RoutePath` / `RouteParams`）は `.kamski/types.d.ts` に生成される。完全なアプリは `examples/basic`、その他の形は `packages/frontend/test/fixtures` を参照。

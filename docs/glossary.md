@@ -1,6 +1,6 @@
 # 用語解説（比較表と kamski の文脈で使うもの）
 
-比較表（comparison.md）と kamski の説明に出てくる用語の解説。2026-11-28 時点。
+比較表（comparison.md）と kamski の説明に出てくる用語の解説。
 
 ## 描画と配信
 
@@ -9,16 +9,16 @@
 - **静的優先ハイブリッド**：基本は SSG で作り、作れないページだけ SSR に逃がす混ぜ方。kamski の描画モデルで、`prerender = false` のページだけがランタイム描画になり、API はエンドポイント宣言が担う。
 - **prerender（プリレンダー）**：「事前に描いておく」こと。`prerender = false` は「このページは事前に作らず、リクエスト時に描く」という印。
 - **オンデマンド描画**：リクエストが来てから描くこと。SSR とほぼ同義で、Astro ではページ単位でこれを選べる。
-- **ストリーミング SSR**：HTML を全部組み立て終わる前に、できた部分から順に送る SSR。重い部分を待たずに表示を始められる。kamski は持たない。
+- **ストリーミング SSR**：HTML を全部組み立て終わる前に、できた部分から順に送る SSR。重い部分を待たずに表示を始められる。kamski では `AsyncBoundary` とページ単位の明示オプトインで使う。
 - **アダプタ**：フレームワークの核を、実行する場所（Node、Cloudflare Workers 等）の作法に合わせる薄い変換層。核が同じでもアダプタを替えれば載せる場所を替えられる。
-- **ランタイム**：この文脈では2つの意味がある。(1) プログラムを実行する環境そのもの（Node、Deno、workerd 等）。(2) kamski の文脈では、ビルド後に残ってリクエストを処理する側の仕組み（`src/runtime.ts` の核＋アダプタ）を指すことが多い。
+- **ランタイム**：この文脈では2つの意味がある。(1) プログラムを実行する環境そのもの（Node、Deno、workerd 等）。(2) kamski の文脈では、ビルド後に残ってリクエストを処理する側の仕組み（`src/routing/runtime.ts` の核＋アダプタ）を指すことが多い。
 
 ## island と状態
 
 - **island（アイランド）アーキテクチャ**：ページ全体は静的 HTML にし、対話が必要な部品だけを「島」として JavaScript で動かす設計。島がなければ JS はゼロになる。
 - **ハイドレーション**：サーバが作った静的 HTML に、ブラウザ側で JavaScript の振る舞い（クリックへの反応など）を後付けで結び付けること。島はハイドレーションされて初めて触れるようになる。
 - **モジュール単位の読み込み**：island ごとに独立した JS ファイルとして読み込む方式。ページ全体の大きなバンドル1本にしないので、島の追加や変更の影響が島の中に閉じる。Luna と kamski の方式。
-- **トリガ**：island をいつ読み込んで有効化するかの指定（読み込み時、暇な時、見えた時など）。kamski では指定が必須。
+- **トリガ**：island をいつ読み込んで有効化するかの指定（読み込み時、暇な時、見えた時など）。kamski では既定が load で、指定は省略できる。
 - **仮想DOM（Virtual DOM）**：画面の構造を JavaScript のオブジェクトで持ち、差分だけ実 DOM に反映する仕組み。Preact と React の方式。Luna はこれを持たず、信号で直接 DOM を更新する。
 - **signals（シグナル）**：値の入れ物で、値が変わるとそれを使っている表示だけが自動で更新される仕組み。@preact/signals や Luna が採用する、細かい単位の反応（fine-grained reactivity）の道具。
 - **useSignal**：Preact のコンポーネント内で signal を作るためのフック（関数）。kamski の island の状態保持によく使われる。
@@ -35,7 +35,7 @@
 - **Content Collections / Content Layer**：Astro の仕組みで、Markdown 等のコンテンツを集まりとして管理し、frontmatter の形をスキーマで検証して型を付けるもの。
 - **スロット（slot）**：レイアウト側に空けておく差し込み口。ページ側の中身をはめ込む場所で、kamski には名前付きスロット（`name` で指定する差し込み口）がある。
 - **レイアウト**：ヘッダーやナビなど、全ページ共通の外枠の部品。中身（スロット）だけがページごとに入れ替わる。
-- **エンドポイント**：HTML ではなくデータ（主に JSON）を返す URL。kamski ではバックエンドの宣言方式に一本化しており、`endpoints/` に置く `endpoint()` 宣言が URL と検証と認証を持つ。旧来の `routes/api/` は廃止され、残っていたら移行を案内するエラーになる。
+- **エンドポイント**：HTML ではなくデータ（主に JSON）を返す URL。kamski ではバックエンドの宣言方式に一本化しており、`endpoints/` に置く `endpoint()` 宣言が URL と検証と認証を持つ。ページ側の `routes/api/` は持たず、残っていたら移行を案内するエラーになる。
 - **load**：ページのデータを用意する非同期関数。サーバ側でのみ実行され、`{ params, request, ctx }` を受け取ってページへ渡す props を返す。kamski ではデータの出所は load に一本化されており、ページコンポーネント自体は同期の純粋な関数のまま。
 - **middleware（ミドルウェア）**：ページ処理の前後に挟まる共通処理。認証の確認やヘッダの付け替え、特定パスへの短絡応答などに使う。kamski ではルート直下の単一ファイルのみで、ページへ値を渡せず、エンドポイントにも適用しない。
 
@@ -69,7 +69,7 @@
 - **astra**：mizchi の静的サイト生成パッケージ。Sol から SSG の役割が分離されてここに入った。ドキュメントサイト向き。
 - **Mars**：mizchi の、Hono に影響を受けた MoonBit の HTTP フレームワーク。Sol のサーバ基盤。
 - **Cloudflare Workers**：Cloudflare のエッジ実行サービス。`export default { fetch }` の形でプログラムを置き、世界中の拠点で動かす。実行エンジンの実体は workerd。
-- **workerd**：Workers の実行エンジンのオープンソース実装。Cloudflare 本番もこれで動き、wrangler のローカル実行や celld もこれを使う。kamski の実行検証はすべて workerd の上で行った。
+- **workerd**：Workers の実行エンジンのオープンソース実装。Cloudflare 本番もこれで動き、wrangler のローカル実行や celld もこれを使う。kamski の実行検証は workerd の上で行う。
 - **Workers Assets**：Workers に静的ファイルを同梱して配信する仕組み。`env.ASSETS` というバインディング経由で Worker から引く。kamski の Cloudflare アダプタが静的解決に使う。
 - **celld**：Cloudflare Workers / Durable Objects のセルフホスト実装（Deno チームの Ryan Dahl ら）。自分の機械で workerd を使った Workers 互換の環境を動かせる。kamski は互換先として検証に使っている。
 - **wrangler**：Cloudflare 公式の CLI。Workers の開発・デプロイに使う。
