@@ -24,13 +24,14 @@ jobs:
           node-version: lts/*
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # frontend の型検査とテストは backend の dist（型と実体）を参照するため、pack を先に行う。
+      - name: Pack both packages
+        run: pnpm run build
       - name: Lint, format and type check
         run: pnpm run check
       # カバレッジの閾値（全指標100%）は各パッケージの vite.config.ts が強制する。
       - name: Test with coverage
         run: pnpm run test
-      - name: Pack both packages
-        run: pnpm run build
       # site と examples のビルドは、pack 済みの CLI を使うため pack の後に置く。
       - name: Build the site
         run: pnpm --filter @kamski/site run build
