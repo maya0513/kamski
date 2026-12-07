@@ -86,11 +86,29 @@ export function matchSegments(
 const NO_ARRAY_KEYS: ReadonlySet<string> = new Set();
 
 /**
+ * 結果のメモ（arrayQueryKeys 用）。スキーマは宣言時に作られる
+ * 不変の値であり、同じスキーマへの問い合わせ結果は変わらない
+ * ため、スキーマの同一性ごとに一度だけ内省する（dispatch の
+ * たびに形を走査し直す費用をなくす。第3回チューニング）。
+ */
+const arrayKeysCache = new WeakMap<Schema<unknown>, ReadonlySet<string>>();
+
+/**
  * クエリのスキーマで配列として宣言されたキーの集合（optional で
  * 包んだ配列も含む）。内省情報を持たないスキーマ（手書き等）では
  * 空になり、その場合は全キーが「最初の値」の規則に倒れる。
  */
 export function arrayQueryKeys(schema: Schema<unknown>): ReadonlySet<string> {
+  const cached = arrayKeysCache.get(schema);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const keys = computeArrayQueryKeys(schema);
+  arrayKeysCache.set(schema, keys);
+  return keys;
+}
+
+function computeArrayQueryKeys(schema: Schema<unknown>): ReadonlySet<string> {
   const { description } = schema;
   if (description?.kind !== "object") {
     return NO_ARRAY_KEYS;
