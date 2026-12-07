@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { serverEntrySource } from "../src/build/entries.ts";
+import { serverEntrySource } from "../src/build/server-entry.ts";
 
 function entryWithFeeds(feedsFiles: string[]): string {
   return serverEntrySource({

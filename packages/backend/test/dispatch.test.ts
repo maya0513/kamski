@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createMemoryCtx } from "../src/context.ts";
+import { createMemoryCtx } from "../src/memory-ctx.ts";
 import {
   createDispatcher,
   endpoint,

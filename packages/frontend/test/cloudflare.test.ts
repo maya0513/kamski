@@ -7,11 +7,11 @@ import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "../s
 import { createWorker, type Worker, type WorkerAssets } from "../src/server/cloudflare.ts";
 import { frameworkCloudflarePath, workerNameFor } from "../src/server/cloudflare-files.ts";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
-import { workerEntrySource, wranglerConfigSource } from "../src/build/entries.ts";
+import { workerEntrySource, wranglerConfigSource } from "../src/build/server-entry.ts";
 import { buildRouteManifest } from "../src/routing/manifest.ts";
 import { renderPage } from "../src/render/render.ts";
 import type { RuntimeEntry } from "../src/routing/runtime.ts";
-import type { Middleware } from "../src/routing/runtime-api.ts";
+import type { Middleware } from "../src/routing/middleware.ts";
 import { startServer, type RuntimeServer } from "../src/server/server.ts";
 
 const here = import.meta.dirname;

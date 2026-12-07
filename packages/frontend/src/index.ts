@@ -40,7 +40,7 @@ export {
 } from "./render/stream.ts";
 export { Slot, type SlotProps } from "./render/slot.ts";
 export { type LayoutProps, type PageMeta, type StaticPath } from "./routing/manifest.ts";
-export type { Middleware } from "./routing/runtime-api.ts";
+export type { Middleware } from "./routing/middleware.ts";
 // 観測フックの型は backend が正本（実装も backend の hooks）。
 // RuntimeHooks は frontend 側で使ってきた別名として残す。
 export type {

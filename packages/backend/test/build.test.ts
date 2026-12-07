@@ -11,7 +11,7 @@ import {
   routeTableData,
   routeTableSource,
   type RouteTableEntry,
-} from "../src/build/build.ts";
+} from "../src/build/discovery.ts";
 import { createDispatcher, endpoint, parsePath, v, type Endpoint } from "../src/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url)),

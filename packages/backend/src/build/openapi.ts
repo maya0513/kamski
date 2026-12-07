@@ -11,7 +11,7 @@
  */
 import type { RouteEntry } from "../endpoints/dispatch.ts";
 import { isMultipartBody } from "../endpoints/endpoint.ts";
-import type { Schema, SchemaDescription } from "../validation/validator.ts";
+import type { Schema, SchemaDescription } from "../validation/schema.ts";
 
 /** JSON Schema の断片（変換の出力）。 */
 export type JsonSchema = Record<string, unknown>;

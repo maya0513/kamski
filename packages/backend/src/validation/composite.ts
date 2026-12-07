@@ -27,7 +27,7 @@ import {
   type FileOptions,
   type FileValue,
   type SchemaDescription,
-} from "./validator.ts";
+} from "./schema.ts";
 
 export function optional<S extends Schema<unknown>>(schema: S): OptionalSchema<SchemaInfer<S>> {
   const base = makeSchema<SchemaInfer<S> | undefined>(

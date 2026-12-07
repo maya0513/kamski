@@ -1,4 +1,4 @@
-import type { BackendCtx } from "../../../src/context.ts";
+import type { BackendCtx } from "../../../src/memory-ctx.ts";
 import { endpoint, json, v } from "../../../src/index.ts";
 import { demoUser } from "../demo-auth.ts";
 

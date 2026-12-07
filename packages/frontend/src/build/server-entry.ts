@@ -5,7 +5,7 @@
  */
 import { join } from "node:path";
 import { backendSource, feedsSource, hooksSource, pageCacheSource } from "./build-helpers.ts";
-import { runtimeFunctionsSource } from "./entry-types.ts";
+import { runtimeFunctionsSource } from "./entry-sources.ts";
 import { islandNameFromFile } from "../render/island.ts";
 
 interface ServerEntrySourceArgs {
@@ -379,4 +379,4 @@ export {
   routeTypesSource,
   workerEntrySource,
   wranglerConfigSource,
-} from "./entry-types.ts";
+} from "./entry-sources.ts";

@@ -33,7 +33,7 @@ import {
   type DispatchHooks,
 } from "@kamski-js/backend";
 import type { PageMeta } from "./manifest.ts";
-import type { Middleware } from "./runtime-api.ts";
+import type { Middleware } from "./middleware.ts";
 import {
   type DocumentOptions,
   type RenderedPage,

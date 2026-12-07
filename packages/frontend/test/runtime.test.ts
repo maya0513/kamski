@@ -7,7 +7,7 @@ import {
   type RuntimeApp,
   type RuntimeEntry,
 } from "../src/routing/runtime.ts";
-import type { Middleware } from "../src/routing/runtime-api.ts";
+import type { Middleware } from "../src/routing/middleware.ts";
 import { h } from "preact";
 
 const config: KamskiConfig = resolveConfig({ title: "runtime test" });

@@ -136,7 +136,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/build/images.ts"],
+        files: ["src/build/image-generation.ts"],
         rules: {
           // アプリ提供の変換器モジュールは動的 import で読み、
           // 取り出した候補は isTransformer で実行時に検証する
@@ -236,7 +236,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/build/entries.ts", "src/build/entry-types.ts"],
+        files: ["src/build/server-entry.ts", "src/build/entry-sources.ts"],
         rules: {
           // 生成されるエントリのソースには ${...} のリテラルコードが含まれる。
           "no-template-curly-in-string": "off",
@@ -302,7 +302,7 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**/*.ts", "src/**/*.tsx"],
       // Barrel（index.ts と internal.ts は再 export だけ）、型のみの
-      // ファイル（ts-reset.d.ts と runtime-api.ts）、プロセスエントリの
+      // ファイル（ts-reset.d.ts と middleware.ts）、プロセスエントリの
       // シム（cli-entry.ts は単体テストではなく、ビルドされた bin 経由で
       // エンドツーエンドに exercised される）は、いずれもカバーすべき
       // 実行時コードを含まない。
@@ -311,7 +311,7 @@ export default defineConfig({
         "src/internal.ts",
         "src/ts-reset.d.ts",
         "src/cli/cli-entry.ts",
-        "src/routing/runtime-api.ts",
+        "src/routing/middleware.ts",
       ],
       thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },
     },

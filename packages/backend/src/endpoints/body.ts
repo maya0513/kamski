@@ -1,5 +1,5 @@
 import { isMultipartBody, json, type RuntimeInputSpec } from "./endpoint.ts";
-import type { Issue, Result, Schema } from "../validation/validator.ts";
+import type { Issue, Result, Schema } from "../validation/schema.ts";
 
 /** 本文の読み取り結果。検証の論点は issues に集め、即時応答は response に分ける。 */
 export interface BodyOutcome {

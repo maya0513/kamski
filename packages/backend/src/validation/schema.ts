@@ -20,9 +20,9 @@
  * validator-composite.ts に置く（循環を避ける）。
  */
 
-import type { SchemaDescription } from "./schema-description.ts";
+import type { SchemaDescription } from "./description.ts";
 
-export type { SchemaDescription } from "./schema-description.ts";
+export type { SchemaDescription } from "./description.ts";
 
 /** Issue の path の要素。オブジェクトのキーは文字列、配列の添字は数値。 */
 export type PathSegment = string | number;

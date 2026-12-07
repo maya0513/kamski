@@ -9,8 +9,8 @@
       "types": "./dist/index.d.ts"
     },
     "./build": {
-      "import": "./dist/build/build.js",
-      "types": "./dist/build/build.d.ts"
+      "import": "./dist/build/discovery.js",
+      "types": "./dist/build/discovery.d.ts"
     },
     "./node": {
       "import": "./dist/server/node.js",

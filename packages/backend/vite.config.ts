@@ -92,7 +92,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/validation/validator-composite.ts"],
+        files: ["src/validation/composite.ts"],
         rules: {
           // 合成の境界：実行時の検査が型の根拠であり、表明は推論の
           // 接続点（object の結果と union の一致値）に限る。
@@ -104,7 +104,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/context.ts"],
+        files: ["src/memory-ctx.ts"],
         rules: {
           // メモリ上のスタブは、非同期の契約（UsersStore）に対して
           // 同期データで答えるのが仕事であり、await を含まない async
@@ -123,7 +123,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["src/build/build.ts"],
+        files: ["src/build/discovery.ts"],
         rules: {
           // ファイル名の形は分割と照合で保証した後に読む（本体 build.ts
           // と同じ事情）。
@@ -233,7 +233,7 @@ export default defineConfig({
   pack: {
     entry: [
       "src/index.ts",
-      "src/build/build.ts",
+      "src/build/discovery.ts",
       "src/server/node.ts",
       "src/routing/route-table.ts",
     ],

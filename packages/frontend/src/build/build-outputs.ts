@@ -8,7 +8,7 @@ import { dirname, join, relative } from "node:path";
 import type { collectBackendInputs } from "./backend-inputs.ts";
 import { navigationSpread, openapiArg, type RenderedRoute } from "./build-helpers.ts";
 import type { KamskiConfig } from "../config.ts";
-import { routeTypesSource, serverEntrySource } from "./entries.ts";
+import { routeTypesSource, serverEntrySource } from "./server-entry.ts";
 import type { buildRouteManifest } from "../routing/manifest.ts";
 import { renderDocument } from "../render/render.ts";
 import { renderSitemapXml } from "./sitemap.ts";

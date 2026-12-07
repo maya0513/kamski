@@ -26,7 +26,7 @@ import {
 } from "../server/hooks.ts";
 import { arrayQueryKeys, matchSegments, queryRecord, splitPath } from "../routing/match.ts";
 import type { Segment } from "../routing/path.ts";
-import type { Issue } from "../validation/validator.ts";
+import type { Issue } from "../validation/schema.ts";
 
 export type { Segment } from "../routing/path.ts";
 

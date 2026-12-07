@@ -1,8 +1,8 @@
 import { bench, group, run } from "mitata";
-import { createMemoryCtx } from "../src/context.ts";
+import { createMemoryCtx } from "../src/memory-ctx.ts";
 import { dispatchRequest, route, type RouteEntry } from "../src/endpoints/dispatch.ts";
 import { endpoint, json, requirement, type Endpoint } from "../src/endpoints/endpoint.ts";
-import { v } from "../src/validation/validator-composite.ts";
+import { v } from "../src/validation/composite.ts";
 
 /**
  * ディスパッチのベンチ：統合ハンドラ経由でも単体でも、エンドポイント

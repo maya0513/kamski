@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { clientModuleSource } from "../src/build/client-module.ts";
-import { loaderEntrySource, routeTypesSource, serverEntrySource } from "../src/build/entries.ts";
+import { loaderEntrySource, serverEntrySource } from "../src/build/server-entry.ts";
 
 function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[]): string {
   return serverEntrySource({
@@ -346,55 +346,5 @@ describe("clientModuleSource", () => {
     const source = clientModuleSource({ endpoints: [] });
     expect(source).toContain("export interface EndpointMap {\n}");
     expect(source).toContain("return createApiClient<EndpointMap>([");
-  });
-});
-
-describe("routeTypesSource", () => {
-  it("declares route paths and per-pattern params", () => {
-    const source = routeTypesSource({
-      pages: [{ pattern: "/" }, { pattern: "/blog/[slug]" }, { pattern: "/docs/[...rest]" }],
-    });
-    expect(source).toBe(
-      [
-        "// kamski build が生成するルート型。手で編集しない。",
-        'declare module "*.md?raw" {',
-        "  const source: string;",
-        "  export default source;",
-        "}",
-        "",
-        'declare module "@kamski-js/frontend/routes" {',
-        '  export type RoutePath = "/" | "/blog/[slug]" | "/docs/[...rest]";',
-        "  export interface RouteParamsMap {",
-        '    "/": Record<string, never>;',
-        '    "/blog/[slug]": { "slug": string };',
-        '    "/docs/[...rest]": { "rest": string };',
-        "  }",
-        "  export type RouteParams<P extends RoutePath> = RouteParamsMap[P];",
-        "}",
-        "",
-      ].join("\n"),
-    );
-  });
-
-  it("falls back to never for empty route sets", () => {
-    const source = routeTypesSource({ pages: [] });
-    expect(source).toContain("export type RoutePath = never;");
-  });
-});
-
-describe("routeTypesSource malformed patterns", () => {
-  it("joins multiple params and treats malformed segments as literals", () => {
-    const source = routeTypesSource({
-      pages: [
-        { pattern: "/a/[x]/[y]" },
-        { pattern: "/[...rest" },
-        { pattern: "/[abc" },
-        { pattern: "/abc]" },
-      ],
-    });
-    expect(source).toContain('"/a/[x]/[y]": { "x": string; "y": string };');
-    expect(source).toContain('"/[...rest": Record<string, never>;');
-    expect(source).toContain('"/[abc": Record<string, never>;');
-    expect(source).toContain('"/abc]": Record<string, never>;');
   });
 });

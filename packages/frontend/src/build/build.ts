@@ -22,13 +22,13 @@ import { pathToFileURL } from "node:url";
 import { collectBackendInputs } from "./backend-inputs.ts";
 import { writeBuildExtras, writeRenderedPages, writeServerEntry } from "./build-outputs.ts";
 import { writeCloudflareOutput } from "../server/cloudflare-files.ts";
-import { generateImages } from "./images.ts";
+import { generateImages } from "./image-generation.ts";
 import type { DispatchHooks } from "@kamski-js/backend";
 import { type KamskiConfig, resolveConfig } from "../config.ts";
 import { islandNameFromFile } from "../render/island.ts";
 import { loadVite } from "./lazy-vite.ts";
 import { buildRouteManifest, type RouteManifest } from "../routing/manifest.ts";
-import type { Middleware } from "../routing/runtime-api.ts";
+import type { Middleware } from "../routing/middleware.ts";
 import type { RuntimeRenderResult } from "../routing/runtime.ts";
 import {
   copyPublicFiles,
@@ -40,7 +40,7 @@ import {
 } from "./build-helpers.ts";
 
 export { scanFiles } from "./build-helpers.ts";
-import { islandEntrySource, loaderEntrySource } from "./entries.ts";
+import { islandEntrySource, loaderEntrySource } from "./server-entry.ts";
 
 export { clientModuleSource } from "./client-module.ts";
 export {
@@ -48,7 +48,7 @@ export {
   loaderEntrySource,
   routeTypesSource,
   serverEntrySource,
-} from "./entries.ts";
+} from "./server-entry.ts";
 export interface BuildResult {
   written: string[];
   skipped: string[];

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
 import { defaultImageTransformer } from "../src/build/image-codecs.ts";
-import { generateImages, resolveImageTransformer } from "../src/build/images.ts";
+import { generateImages, resolveImageTransformer } from "../src/build/image-generation.ts";
 
 // 寸法をファイル内容（"WxH"）に埋め込む偽の変換器。decode はそれを
 // 読み、encode は形式と寸法と品質をそのままバイト列にする。

@@ -5,8 +5,8 @@
  */
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { buildRouteTable } from "../../src/build/build.ts";
-import { createMemoryCtx } from "../../src/context.ts";
+import { buildRouteTable } from "../../src/build/discovery.ts";
+import { createMemoryCtx } from "../../src/memory-ctx.ts";
 import { createDispatcher, type RouteEntry } from "../../src/endpoints/dispatch.ts";
 import { listen } from "../../src/server/node.ts";
 

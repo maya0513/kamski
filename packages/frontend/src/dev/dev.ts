@@ -39,13 +39,13 @@ import { collectBackendInputs } from "../build/backend-inputs.ts";
 import { type KamskiConfig, resolveConfig } from "../config.ts";
 import { createRequestHandler } from "./dev-http.ts";
 import { generateClientModuleEarly } from "../build/build-helpers.ts";
-import { generateImages } from "../build/images.ts";
+import { generateImages } from "../build/image-generation.ts";
 import {
   islandEntrySource,
   loaderEntrySource,
   routeTypesSource,
   serverEntrySource,
-} from "../build/entries.ts";
+} from "../build/server-entry.ts";
 import { islandNameFromFile } from "../render/island.ts";
 import { buildRouteManifest } from "../routing/manifest.ts";
 import { isIslandOnlyChange, snapshotSources, snapshotsEqual } from "./dev-watch.ts";

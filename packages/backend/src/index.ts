@@ -51,8 +51,8 @@ export { createSseStream, formatSseEvent, sseResponse } from "./sse.ts";
 export type { SseEvent, SseStream } from "./sse.ts";
 export { createMemorySessionStore, createSessionManager, parseCookies } from "./session.ts";
 export type { Session, SessionManager, SessionManagerOptions, SessionStore } from "./session.ts";
-export { file, v } from "./validation/validator-composite.ts";
-export { boolean, coerce, literal, nullSchema, number, string } from "./validation/validator.ts";
+export { file, v } from "./validation/composite.ts";
+export { boolean, coerce, literal, nullSchema, number, string } from "./validation/schema.ts";
 export type {
   FileOptions,
   FileValue,
@@ -67,5 +67,5 @@ export type {
   StandardResult,
   StandardSchema,
   StandardSchemaProps,
-} from "./validation/validator.ts";
-export type { InferObject, Shape } from "./validation/validator-composite.ts";
+} from "./validation/schema.ts";
+export type { InferObject, Shape } from "./validation/composite.ts";
