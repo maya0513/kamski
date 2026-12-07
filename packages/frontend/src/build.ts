@@ -27,7 +27,7 @@ import { generateImages } from "./images.ts";
 import type { DispatchHooks } from "@kamski-js/backend";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
-import { buildRouteManifest } from "./manifest.ts";
+import { buildRouteManifest, type RouteManifest } from "./manifest.ts";
 import type { Middleware } from "./runtime-api.ts";
 import type { RuntimeRenderResult } from "./runtime.ts";
 import {
@@ -100,6 +100,27 @@ export async function loadAppConfig(root: string): Promise<KamskiConfig> {
   // したがってここでは結果は非 null である。
   const { config } = loaded as { config: Partial<KamskiConfig> };
   return resolveConfig(config);
+}
+
+/** ビルド済みアプリの読み込み結果。Node / Bun アダプタの組み立てで共用する。 */
+export interface BuiltApp {
+  config: KamskiConfig;
+  entry: ServerEntryModule;
+  manifest: RouteManifest;
+}
+
+/**
+ * アプリをビルドし、設定・マニフェスト・生成エントリを読み込む。
+ * アダプタ（server.ts / bun.ts）の組み立て手順の共通部分であり、
+ * 違うのはその先（listen の仕方と静的解決）だけである。
+ */
+export async function buildAndLoadApp(root: string): Promise<BuiltApp> {
+  await buildApp(root);
+  const config = await loadAppConfig(root),
+    manifest = buildRouteManifest(await scanFiles(join(root, config.routesDir))),
+    bundleFile = join(root, ".kamski", "server", "entry-server.js"),
+    entry = (await import(pathToFileURL(bundleFile).href)) as ServerEntryModule;
+  return { config, entry, manifest };
 }
 
 export function frameworkEntries(here: string = import.meta.dirname): {

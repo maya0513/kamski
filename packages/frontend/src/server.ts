@@ -9,9 +9,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "./build.ts";
-import { buildRouteManifest } from "./manifest.ts";
+import { buildAndLoadApp } from "./build.ts";
 import { createRouter } from "./router.ts";
 import { sendFetchResponse, toFetchRequest } from "@kamski-js/backend/node";
 import { createRuntimeHandler } from "./runtime.ts";
@@ -27,11 +25,7 @@ export async function startServer(
   options?: { port?: number },
 ): Promise<RuntimeServer> {
   const root = resolve(rootInput);
-  await buildApp(root);
-  const config = await loadAppConfig(root),
-    manifest = buildRouteManifest(await scanFiles(join(root, config.routesDir))),
-    bundleFile = join(root, ".kamski", "server", "entry-server.js"),
-    entry = (await import(pathToFileURL(bundleFile).href)) as ServerEntryModule,
+  const { config, entry, manifest } = await buildAndLoadApp(root),
     handler = createRuntimeHandler(
       {
         config,

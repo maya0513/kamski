@@ -13,10 +13,8 @@
  * 場合は、サーブを始める時点で明示的に落とす。
  */
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "./build.ts";
+import { buildAndLoadApp } from "./build.ts";
 import type { KamskiConfig } from "./config.ts";
-import { buildRouteManifest } from "./manifest.ts";
 import { createRouter } from "./router.ts";
 import { createRuntimeHandler, type RuntimeApp, type RuntimeEntry } from "./runtime.ts";
 import { createStaticResolver } from "./static-files.ts";
@@ -98,11 +96,7 @@ export async function startBunServer(
 ): Promise<BunServer> {
   const bun = bunGlobal();
   const root = resolve(rootInput);
-  await buildApp(root);
-  const config = await loadAppConfig(root),
-    manifest = buildRouteManifest(await scanFiles(join(root, config.routesDir))),
-    bundleFile = join(root, ".kamski", "server", "entry-server.js"),
-    entry = (await import(pathToFileURL(bundleFile).href)) as ServerEntryModule,
+  const { config, entry, manifest } = await buildAndLoadApp(root),
     handler = createBunHandler({
       config,
       entry,
