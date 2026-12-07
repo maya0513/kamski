@@ -7,9 +7,9 @@ kamski のフロントエンド側コンポーネント `@kamski-js/frontend`。
 ## 要点
 
 - 出力は SSG が基本。`prerender = false` のページとエンドポイントはランタイムが担い、アダプタは Node（`./server`）、Cloudflare Workers（`./cloudflare`）、Bun（`./bun`）がある。
-- データの出所はサーバ側でのみ実行される `load` の1つに一本化されている。ページコンポーネントは同期の純粋な関数のままであり、非同期は `load` と `AsyncBoundary` の中だけにある。
+- データの出所はサーバ側でのみ実行される `load` の1つに一本化されている。ページコンポーネントは同期の純粋な関数のままである。
 - API はバックエンドの宣言（アプリ直下の `endpoints/`）に一本化され、宣言から型付きクライアント（`.kamski/client.ts`）を生成する。
-- 公開面は `.`（利用者向け）とサブパス（`./client`、`./server`、`./cloudflare`、`./bun`、`./build`、`./dev`、`./vite`）に分かれる。生成コードが import する内部部品は `./internal` サブパスに分離してあり、利用者向けの API ではない。
+- 公開面は `.`（利用者向け）とサブパス（`./client`、`./server`、`./cloudflare`、`./bun`、`./build`、`./dev`、`./vite`）に分かれる。生成コードが import する内部部品は `./internal` に分離してあり、利用者向けの API ではない。
 
 ## 動かし方
 
