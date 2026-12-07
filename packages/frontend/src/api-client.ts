@@ -13,12 +13,14 @@
  * して投げる。どちらも status と応答の body を保持する。
  */
 
-/** 検証の失敗1件（バックエンドの Issue と同じ形）。 */
-export interface ValidationIssue {
-  path: (string | number)[];
-  code: string;
-  message: string;
-}
+import type { Issue } from "@kamski-js/backend";
+
+/**
+ * 検証の失敗1件。形の正本はバックエンドの Issue であり、これは
+ * クライアント側で使ってきた名前の別名である（形を二重に
+ * 定義しない）。
+ */
+export type ValidationIssue = Issue;
 
 /** 失敗応答一般。status と、解釈済みの body（JSON か文字列か空）を保持する。 */
 export class ApiError extends Error {

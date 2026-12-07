@@ -35,6 +35,7 @@ export type { Segment } from "./path.ts";
  * "public" | "required" のどちらでもない行は dispatcher が
  * fail-closed で拒否する。表がデータであることは、将来インフラ
  * 側のルーティング設定へ変換する余地を残すためでもある。
+ * 生成コードは route() にこの形を渡して表を組み立てる。
  */
 export interface RouteEntry {
   method: string;
@@ -44,17 +45,8 @@ export interface RouteEntry {
   endpoint: Endpoint;
 }
 
-/** 表の1行の材料（route() へ渡す形）。生成コードはこの形で表を組み立てる。 */
-export interface RouteSpec {
-  method: string;
-  path: string;
-  segments: readonly Segment[];
-  auth: string;
-  endpoint: Endpoint;
-}
-
 /** 生成されたディスパッチ表が使う組み立て関数。 */
-export function route(spec: RouteSpec): RouteEntry {
+export function route(spec: RouteEntry): RouteEntry {
   return {
     auth: spec.auth,
     endpoint: spec.endpoint,

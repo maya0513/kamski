@@ -17,13 +17,7 @@ export type {
   Validated,
 } from "./endpoint.ts";
 export { createDispatcher, DEFAULT_MAX_BODY_BYTES, dispatchRequest, route } from "./dispatch.ts";
-export type {
-  DispatchOptions,
-  DispatchRequestOptions,
-  RouteEntry,
-  RouteSpec,
-  Segment,
-} from "./dispatch.ts";
+export type { DispatchOptions, DispatchRequestOptions, RouteEntry, Segment } from "./dispatch.ts";
 export { parsePath } from "./path.ts";
 export {
   hasHookCallbacks,
