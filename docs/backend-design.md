@@ -37,18 +37,25 @@ export default endpoint(
 
 ビルド時に置き場のディレクトリを走査して宣言を集め、静的なディスパッチ表（データ）を生成する。実行時はその表を引く薄い dispatcher が、アクセス確認 → requirement 解決 → 入力検証 → ハンドラ → 応答検証の順に処理する。表がデータであることは、将来インフラ側のルーティング設定へ変換する余地を残すためでもある（変換自体はまだ行っていない）。
 
-統合のために dispatcher には2つの顔がある。`dispatchRequest(routes, ctx, request)` は、宣言パスに1つも一致しなければ `null` を返して呼び出し側（フロントの統合ハンドラ）へ処理を委ねる。ただし宣言パスに一致してメソッドだけが違う場合は、委ねずに API の 404（JSON `{ "error": "not_found" }`、405 ではない）を返す。単独で使う `createDispatcher` は `null` の場合に同じ JSON 404 を返すラッパである。発見した宣言から表の行を作る `createRouteEntries` も build 側の部品として公開しており、フロントの生成エントリがこれを使う。
+統合のために dispatcher には2つの顔がある。`dispatchRequest(routes, request, { ctx, ... })` は、宣言パスに1つも一致しなければ `null` を返して呼び出し側（フロントの統合ハンドラ）へ処理を委ねる。ただし宣言パスに一致してメソッドだけが違う場合は、委ねずに API の 404（JSON `{ "error": "not_found" }`、405 ではない）を返す。単独で使う `createDispatcher(routes, ctx, options?)` は `null` の場合に同じ JSON 404 を返すラッパである。発見した宣言から表の行を作る `createRouteEntries` も build 側の部品として公開しており、フロントの生成エントリがこれを使う。
+
+本文の読み取りには上限がある。dispatcher の `maxBodyBytes`（既定 1,000,000 バイト、オプションで変更可）を超える本文は、検証以前に 413 `{ "error": "payload_too_large" }` を返す（Content-Length があれば先に落とし、JSON は読み取り後にも数える。検査の位置は本文読み取りの段の中であり、関所の順序は変わらない）。入力方式として multipart も選べる：`input.body` に `multipart(v.object({...}))` を宣言すると `request.formData()` で読み、ファイル項目は `v.file({ maxSize?, types? })` で宣言する。ファイルは型付きの値（`name` / `type` / `size` / `arrayBuffer()` / `text()` を持つ `FileValue`、Web の File の構造的部分集合）としてハンドラへ渡り、サイズ超過・種別不一致は検証エラー（`file_too_large` / `invalid_file_type`）になる。フォームデータ自体が読めない場合は `invalid_form_data` の検証エラーである。
 
 ## 構成
 
 - `src/validator.ts` / `src/validator-composite.ts`：自前の検証ライブラリ `v`（このバックエンド専用で、フロントエンド側とは共有しない）。部品は string / number / boolean / literal / null / optional / array / object / union と、クエリ専用の読み替え `v.coerce.number()`。宣言から検証後の型を導く（`v.Infer<typeof schema>`）ので、型は1回だけ書く。検証は例外を投げず、失敗は `{ path, code, message }` の列で返す。object の検証は宣言したキーだけを持つ新しい値を返す（宣言にないキーは落ちる。応答で秘密フィールドが漏れない性質はこれに支えられている）。
 - バリデータは自前実装のまま、生成するスキーマは **Standard Schema 規格に準拠**させる（決定）。各スキーマは `~standard` プロパティを持ち、`{ version: 1, vendor: "kamski", validate }` を備える。`validate(value)` は成功時に `{ value }`、失敗時に `{ issues }` を返し（同期）、issues は Standard Schema の形 `{ message, path? }`（path はキー列）へ対応づける。内部の Issue 形（`{ path, code, message }`、出所 prefix 付き）は dispatcher の 400 応答用に維持し、`~standard.validate` は prefix なしの素の検証として振る舞う。型レベルでは `~standard.types`（input / output）も付け、`v.Infer` と矛盾しない（入力と出力が違うのは `v.coerce.number()` だけで、input は string、output は number）。準拠に必要な追加以外、スキーマの種類や機能は増やさない。
-- `src/endpoint.ts`：宣言 API（`endpoint` / `requirement` / `json`）。宣言の形は実行時にも検査し、auth の指定漏れや output の欠落は定義の瞬間に落とす。
+- `src/endpoint.ts`：宣言 API（`endpoint` / `requirement` / `json` / `multipart`）。宣言の形は実行時にも検査し、auth の指定漏れや output の欠落は定義の瞬間に落とす。
 - `src/dispatch.ts`：静的な表と ctx から fetch 形ハンドラを作る dispatcher。表と宣言のアクセスが食い違う行は fail-closed で 403 にする。統合用に `dispatchRequest`（一致しなければ `null`）も export する。
+- `src/body.ts`：本文の読み取り（JSON / multipart、上限の検査）。dispatcher から切り出してある。
+- `src/session.ts`：セッション部品。署名付き Cookie（WebCrypto の HMAC-SHA256、検証はタイミング安全な比較で、欠落・改竄・未知の id はすべて失敗に倒す）と、保存のインターフェース＋メモリ実装（`createMemorySessionStore`）、`createSessionManager`（発行・読み取り・更新・破棄と Cookie の直列化）。セッション読み取りは `sessionRequirement()`（無ければ 401）、CSRF は `csrfRequirement()`（セッションが無ければ 401、トークンが `x-csrf-token` ヘッダに無ければ・合わなければ 403 `{ "error": "csrf_failed" }`）として requirement の形で合成する。CSRF トークンは `issueCsrfToken(sessionId)` がセッション id への署名として発行する。関所の順序そのものは変えていない（どちらも requirement であり、Lean 模型の対象範囲は変わらない）。認証方式そのもの（ログインの手続き等）はアプリの仕事であり、部品はここまで。
+- `src/hooks.ts`：観測フックの受け口（dispatcher の `hooks` オプション）。詳細はフロント側の設計メモ（観測フック）と同じ形で、通知専用。
+- `src/openapi.ts`：宣言とスキーマから OpenAPI 3.1 文書を生成する（`generateOpenApi`）。スキーマは各コンストラクタが持つ内部の記述（`description`）から JSON Schema へ変換する。記述を持たない手書きスキーマは黙って落とさず明示エラーにする。`v.coerce.number()` はワイヤ形式（文字列）として、ファイルは `multipart/form-data` の binary として表す。応答は 200（output）と 400（検証エラーの固定形）を出す。
+- `src/sse.ts`：SSE の土台。`formatSseEvent`（イベントの整形）、`sseResponse`（非同期列から `text/event-stream` の Response を作る）、`createSseStream`（手動送信用）。エンドポイントが Response を直接返す経路に乗り、アダプタは本体をストリーミングのまま流す（後述）。
 - `src/build.ts`：ビルド時の表生成（発見・重複検査・アクセス宣言の検査・表モジュールの生成）。
 - `src/path.ts`：宣言パス（`/users/[id]`）のセグメントへの解析。
 - `src/context.ts`：ctx の型とメモリ上のスタブ実装（v0 の仮実装）。
-- `src/node.ts`：Node で listen するための最小のアダプタ。フロントエンド側の server は流用せず、部品の独立を保つために自前で持つ。統合アプリの配信はフロント側の Node アダプタ1つが担い（サーバは2つ立てない）、こちらは backend 単独の例・利用のためのものとして残る。
+- `src/node.ts`：Node で listen するための最小のアダプタ。フロントエンド側の server は流用せず、部品の独立を保つために自前で持つ。統合アプリの配信はフロント側の Node アダプタ1つが担い（サーバは2つ立てない）、こちらは backend 単独の例・利用のためのものとして残る。応答本体は全読み込みせずストリームのまま書く。ただし最初のチャンクを読むまではヘッダを送らない：本体が即座に失敗した場合は、呼び出し側が 500（プレーン）にできる契約を保つためである（フロント側のアダプタも同じ規則）。
 - `examples/basic/`：動作する例（health / echo / ユーザー作成・取得）。`main.ts` が表生成→起動までを行う。`demo-auth.ts` の requirement は枠のデモであり、本物の認証ではない（ヘッダの有無で通すだけ）。
 
 エラーの形（v0 の契約）：検証失敗は 400 `{ "error": "validation_failed", "issues": [...] }`（issues の path には出所 `params` / `query` / `body` が頭に付く）。該当なしは 404、例外は 500 `{ "error": "internal_error" }`、応答検証の失敗は 500 `{ "error": "response_validation_failed" }`。型付きのエラー定義は入れない。
@@ -59,10 +66,10 @@ export default endpoint(
 
 ## 未決定事項（v0 の範囲外）
 
-- 保存先：v0 はメモリ上のスタブのみ。SQLite を次の回の方向として考えているが、ctx の中身の確定と合わせて未決定。
-- トークン検証・セッションの方式：未決定。今回は認証の「枠と規則」（既定で拒否、public の明示、requirement の形）まで。
+- 保存先：v0 はメモリ上のスタブのみ。SQLite を次の回の方向として考えているが、ctx の中身の確定と合わせて未決定。セッション保存も当面はメモリ実装のみ（インターフェースは差し替え可能にしてある）。
+- 認証方式そのもの：セッション部品（署名付き Cookie・保存・requirement・CSRF）は用意したが、ログイン手続きやトークン検証の方式はアプリ／ライブラリの仕事として残す。
 - 応答の実行時検査を本番でも常時有効にするか：v0 は常時有効。性能との兼ね合いで見直す余地がある。
 - ハンドラが値を返した場合のステータスは 200 固定（201 等を返したい場合は Response を直接返す）。メソッド違いは 405 でなく 404。
 - クエリの繰り返しキーは最初の値を採用する。
-- 型付きクライアント（RPC）：v0 に含めない。input / output 宣言から導出できる形は維持してある。
+- 型付きクライアント：フロント側で生成する形で実装した（宣言から `.kamski/client.ts` を生成。詳細は docs/design.md）。backend 側の変更は、宣言に型の幻（`__types`）を持たせ、スキーマの入力型（`_input`）を公開したことだけであり、境界は HTTP のままである。
 - requirement は「拒否できる値の生成」として auth の下に置いた。一般の（拒否しない）値の生成部品が必要かどうかは今後の検討。

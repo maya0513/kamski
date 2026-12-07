@@ -29,7 +29,8 @@ kamski は小さな Web フレームワークである。JSX（Preact）コン�
 - `getStaticPaths()` — 動的パターンでは必須。担当はパスの列挙だけで、`{ params }` の配列を返す。rest パラメータは文字列の配列で渡す。かつては Astro 本家と同じく props も返せたが、データの供給は `load` に一本化したため、props を含むエントリは移行を案内するエラーにする（契約変更）。
 - `title` — ページのタイトル。なければ設定の `title` にフォールバックする。文書（head を含む）の組み立て自体はフレームワークの仕事で、ページ側の関心事は export で受ける。head への要求が増えた場合は、仕組みを足すのではなく export を足す形で拡張する（現行は `title` と `meta`）。
 - `meta` — head のメタ情報（`{ description?, image? }`）。出すタグは固定対応だけであり、指定した分だけ出す：description は meta description と og:description に、image は og:image に、og:title は title から出る。meta を export しないページには og タグを一切出さない。自動生成はしない。
-- `load` — データ取得の唯一の出所。サーバ側でのみ実行される非同期関数で、`{ params, request, ctx }` を受け取り、直列化可能な props（プレーンなオブジェクト）を返す。静的ページではビルド時に具体パスごとに実行され、`prerender = false` のページではリクエストごとに実行される。ページコンポーネント自体は従来通り同期の純粋な関数のままである（非同期なのは load だけ）。リダイレクトと 404 は、フレームワークが export する `redirect(url, status?)` / `notFound()` の専用の結果値で表す。静的ビルド時に表現できない結果（リダイレクト等）は、黙って通さずスキップして理由を報告する。props に予約キー（`params` / `request`）を含めることはできない。ctx はサーバ設定ファイル（後述）が用意する共有オブジェクトであり、エンドポイントに渡るものと同じである。
+- `load` — データ取得の唯一の出所。サーバ側でのみ実行される非同期関数で、`{ params, request, ctx }` を受け取り、直列化可能な props（プレーンなオブジェクト）を返す。静的ページではビルド時に具体パスごとに実行され、`prerender = false` のページではリクエストごとに実行される。ページコンポーネント自体は従来通り同期の純粋な関数のままである（非同期なのは load だけ）。リダイレクトと 404 は、フレームワークが export する `redirect(url, status?)` / `notFound()` の専用の結果値で表す。静的ビルド時に表現できない結果（リダイレクト等）は、黙って通さずスキップして理由を報告する。props に予約キー（`params` / `request`）を含めることはできない。ctx はサーバ設定ファイル（後述）が用意する共有オブジェクトであり、エンドポイントに渡るものと同じである。ページコンポーネントの props 型は、型ヘルパ `LoadProps<typeof load>` で load の戻り値から導ける（redirect / notFound の結果値は型から除かれる）。手書きの props 型も従来通り使え、追加の形である。
+- `cache` — `prerender = false` のページが任意で export する明示キャッシュの宣言（`{ ttl, tags? }`）。契約は「ランタイム（サーバ層）」の該当項にある。
 - `prerender = false` — SSG からのオプトアウト。静的ビルドではこのルートはスキップして報告し、ランタイム（`kamski start`）と dev がリクエストごとに load → 描画を行う。列挙されていない params でも load は params を受けて動ける。ページは props として `{ ...props, params, request }` を受け取る。ページコンポーネントは同期の純粋な関数でなければならない（スロット回収の「直接1回呼ぶ」前提を保つため）。
 
 ページコンポーネントは `{ ...props, params }` を受け取る。`params` はフレームワークの予約キーで、load の props に同名キーがあればエラーにする。データの出所は load の返した props に一本化されており、それ以外の取得フックは持たない。出所が1つであることが、静的ビルドとランタイムで同じ描画になることの根拠である。
@@ -67,14 +68,16 @@ API は `routes/` ではなく、バックエンド（`@kamski-js/backend`）の
 - ビルドはエンドポイントを発見し、生成エントリの中でディスパッチ表を組み立てる。ページのパターンと GET／HEAD エンドポイントの宣言パスが重なったら（パラメータ同士の重なりを含む）、実行時の優先順位でごまかさずビルドエラーにする。エンドポイント同士の重複は backend 側の検査が落とす。
 - 実行時は1つの統合ハンドラが、まずバックエンドのディスパッチ表に一致する要求をエンドポイントへ渡し、一致しなければ従来の静的優先ランタイム（静的成果物 → 動的ページ → 404）へ進む。ただし宣言パスに一致してメソッドだけが違う場合は、ページへ渡さず API の 404（JSON `{ error: "not_found" }`、405 ではない）を返す。`kamski start` はこの統合ハンドラを1つの Node アダプタで listen する（サーバは2つ立てない）。dev も同じ規則でエンドポイントと動的ページを配信する。
 - ctx はフロントとバックで共有する。アプリ直下のサーバ設定ファイル `kamski.server.ts`（設定 `serverFile` で変更可能）が `createCtx` を export し、生成エントリが起動後に一度だけ呼んで、エンドポイントの dispatcher と全ページの load に同じ ctx を渡す。サーバ設定ファイルが無いアプリでは ctx は空オブジェクト `{}` であり、エンドポイントも load も無い従来のフロントだけのアプリは従来通り動く。
-- 境界：load・エンドポイント・サーバ設定ファイルはサーバ側のコードであり、ブラウザ用バンドル（loader と island）には混入しない。load の props のうち island へ渡る分は、従来通り serializer の制約に従う。ブラウザからエンドポイントを呼ぶのは通常の `fetch` であり、型付き RPC のような自動のデータ転送は持たない（境界は HTTP）。
+- 境界：load・エンドポイント・サーバ設定ファイルはサーバ側のコードであり、ブラウザ用バンドル（loader と island）には混入しない。load の props のうち island へ渡る分は、従来通り serializer の制約に従う。ブラウザからエンドポイントを呼ぶ境界は HTTP のままである。その上で、宣言から型付きクライアントを生成する：ビルド（と dev）は `.kamski/client.ts` を書き出し、`createClient()` が返すクライアントの `request("POST /api/echo", { body })` のような呼び出しが、宣言の input スキーマから入力型を、output から戻り型を受け取る。検証エラーの 400 は `ValidationError`（issues を保持）として型で扱える。生成はサーバエントリのバンドルより前に行う（island がクライアントを import するため、宣言の一覧は発見専用の小さなエントリを先に束ねて得る）。サーバ側モジュールがクライアントバンドルへ漏れることはない（生成物は宣言のデータと型だけを持つ）。
+- フォーム送信ヘルパ（`@kamski-js/frontend/client` の `bindForm`）は、この型付きクライアントの上に薄く乗る island 専用の部品である。送信→呼び出し→検証エラーの項目別表示（`data-kamski-error-for="<項目>"` の要素へメッセージを入れ、入力に `aria-invalid` を付ける）までを担い、検証以外の失敗は必須の `onError` へ渡す（握りつぶさない）。ページのデータ取得（load）とは二重化しない。
+- OpenAPI：設定 `openapi: { title, version, file? }` を有効にすると、ビルド時に宣言とスキーマから OpenAPI 3.1 文書を生成し、出力先（既定 `dist/openapi.json`）へ書き出す。エンドポイントのないアプリではファイルを作らず、理由を notes に残す。変換の規則は docs/backend-design.md（`src/openapi.ts`）。
 
 ## island
 
-- island の境界は明示的なコード `defineIsland(component, { trigger })` であり（トリガーは必須）、JSX ディレクティブやコンパイラ変換ではない（Sol/Luna の「暗黙の変換なし」）。書いたものがそのまま動く。ビルドは `islands/` を走査し、island ごとにクライアントモジュールを生成する。
+- island の境界は明示的なコード `defineIsland(component, options?)` であり、JSX ディレクティブやコンパイラ変換ではない（Sol/Luna の「暗黙の変換なし」）。書いたものがそのまま動く。ビルドは `islands/` を走査し、island ごとにクライアントモジュールを生成する。
 - **island の同一性はファイル名**（拡張子を除いたもの）である。名前を文字列引数で二重に管理しないためで、対応するファイルのない island の SSR はエラーになり、サブディレクトリ違いの同名ファイルはビルドエラーになる。ファイル名は `[A-Za-z][A-Za-z0-9_-]*` に一致しなければならない。
 - SSR 時の登録は Preact context のコレクタ経由で、ラッパー要素は `<kamski-island data-kamski-island data-kamski-id data-kamski-src data-kamski-trigger>` で、モジュールの URL（`data-kamski-src`）が island の同一性になる。island の外側はすべて静的 HTML のままになる（Fresh の island 観）。
-- ハイドレーションのトリガーは Astro の語彙（load / idle / visible / media / only）を `trigger` オプションとして綴り直したもの。静的出力が背骨である以上、配信する JS をページの必要に応じて絞る語彙が要る。トリガーにデフォルトはなく、`defineIsland` で必ず明示する。デフォルトで JS が配信される方向に倒れる指定漏れを、型の段階で防ぐためである。
+- ハイドレーションのトリガーは Astro の語彙（load / idle / visible / media / only）を `trigger` オプションとして綴り直したもの。静的出力が背骨である以上、配信する JS をページの必要に応じて絞る語彙が要る。当初は「デフォルトなし・必ず明示」だったが、利用側の実態（大半は load）に対して儀式が勝ちすぎたため、`defineIsland(component)` とオプション自体を省略できる形に変えた（既定は `load`、破壊的変更として記録）。条件を満たすまで island の JS は読み込まれない、という配信側の性質は変わらない。
 - **island の children は静的コンテンツとして扱う。** children はコンポーネントに props として渡らず、直列化もされない。SSR では island 要素の中に `<kamski-children>` 要素として描かれ、クライアントでは loader がその DOM をいったん取り外してハイドレーションの突き合わせから外し、終わったら末尾に戻す。つまり children は「island の中に置かれた静的 HTML」であり、コンポーネントがその配置を選ぶことはできない。children の中に island を入れ子にすることはでき、同じ描画パスで収集される。名前付き slots は持たない（children 一本）。
 - クライアント loader（`@kamski-js/frontend/client` の `mountIslands`）はペイロードを読み、エントリごとに、その island 自身のモジュールを動的 import してから、トリガーに応じてハイドレーションをスケジュールする：load/only は即時、idle は `requestIdleCallback`（なければ200msタイマにフォールバック）、visible は `IntersectionObserver`、media は `matchMedia` と change リスナ。`only` の island はクライアント描画（`render`）、他は `hydrate`。load/only の完了と失敗は `mountIslands` の promise に返る。
 - island のコードは island ごとに1モジュール（`assets/islands/<名前>.js`）として出力され、実際に使われた island の分だけが作られる。loader 本体（`assets/client.js`）は island のコードを含まず、ペイロードの走査とモジュールの読み込みだけを行う（Luna の配信設計）。名前のレジストリは持たない。
@@ -94,7 +97,7 @@ island の props は `serializer.ts` のタグ付き JSON エンコーディン�
 
 ## ビルドと出力
 
-- CLI コマンドは `kamski build [root]`、`kamski dev [root]`、`kamski start [root]` の3つ（Sol の小さな CLI 表面）。ビルドは設定を読み、routes/ を走査して manifest を作り、Vite の SSR ビルドで全ルートを描画し、静的 HTML を書き出す。
+- CLI コマンドは `kamski build [root]`、`kamski dev [root]`、`kamski start [root]` と `kamski new <name>` の4つ（Sol の小さな CLI 表面）。`new` は最小プロジェクト（package.json、`kamski.config.ts`、ページ1つ、エンドポイント1つ、`kamski.server.ts`）を生成する。テンプレートはパッケージ内に文字列として持ち、名前の検証（パスの区切りや相対指定の拒否）と、既存の空でないディレクトリへの上書き拒否を行う。依存のインストールは行わない。ビルドは設定を読み、routes/ を走査して manifest を作り、Vite の SSR ビルドで全ルートを描画し、静的 HTML を書き出す。
 - island のないページにはスクリプトを一切出さない。クライアント loader は、実際に island を使ったページが1つでもある場合にだけ `assets/client.js` として出力される。「デフォルトでゼロ JS」は希望ではなく、テストされる性質である。
 - クライアント資産（loader と island）は lib 形式の1回の Vite ビルドで作る（v0.8）。以前は loader と island を別々のビルドで作っており、preact の実体が分かれて `@preact/signals` のフックが描画側に繋がらず、ハイドレーションが壊れ得た。lib 形式なのは、アプリ形式のビルドが落としてしまう island モジュールの default export を残すためでもある。
 - サーババンドル（生成エントリの SSR ビルド）では `@preact/signals` と `@preact/signals-core` を外部として扱い、バンドルへ取り込まない。取り込むと、ビルドプロセス側が読み込む実体と二重に preact の options を書き換え、island のないアプリの SSR が `Cycle detected` で落ちる（v0.8 のドッグフーディングで実測した）。preact と同じく、アプリ側が依存として持つことが前提である。
@@ -122,7 +125,10 @@ v0.5 で、SSG とは独立した層としてサーバランタイムを足し�
 - アダプタが環境依存（listen、静的ファイルの解決、バインディング）を担う。実装済みは Node アダプタ（`src/server.ts`、`@kamski-js/frontend/server` の `startServer`）と Cloudflare Workers アダプタ（`src/cloudflare.ts`、`@kamski-js/frontend/cloudflare` の `createWorker`）であり、`kamski start [root]` は Node アダプタの薄い CLI ラッパである。デフォルトは 127.0.0.1:8080 で、dev の 5173 と同じくハードコードする（設定項目や CLI オプションは足さない）。起動時に SSG ビルドを行い、dist と生成エントリを用意してから配信する。
 - 配信は統合ハンドラの規則である。まずバックエンドのディスパッチ表に一致する要求をエンドポイントへ渡し（宣言パスに一致してメソッドだけが違う場合は JSON の 404）、次に GET／HEAD では dist の静的成果物を探し、あれば再描画しない。ランタイムが描くのは `prerender = false` のページだけであり、リクエストごとに load → 描画を行う。
 - ランタイムはリクエスト時に `kamski.config.ts` を読んだり routes/ を走査したりしない。ルートの合成は生成エントリ（ビルド時）に閉じている。Node アダプタの起動時のファイル作業は dev と同じくアダプタの責務である。
-- エラーは dev と同じく最小の 500（本文はエラーの中身）で、オーバーレイは持たない。
+- エラー：アプリが `routes/_500` を置けば、load やページ描画の例外に対する 500 応答にそのページを使う（ビルドは `dist/500.html` も出す。カスタム 404 の `routes/_404` と対の仕組み）。_500 自体が失敗するか置かれていなければ、従来通り最小の 500（本文はエラーの中身）に倒す。オーバーレイは持たない。dev も同じ規則で _500 を試す。
+- load ページの明示キャッシュ：`prerender = false` のページは `cache = { ttl（秒）, tags? }` を宣言できる。宣言したページだけが、描画結果をランタイム内のメモリに保持し、TTL の間は load を再実行しない（キーはルートパターン＋パス）。既定はキャッシュなし。安全側の規則として、Authorization / Cookie ヘッダのある要求では宣言があってもキャッシュを使わず、保存もしない（認証が絡むページを共有キャッシュへ入れないため）。再検証は TTL 切れで load を再実行する単純な形であり、タグによる無効化は生成エントリが export する `invalidatePageCache(tags)` で行う。
+- 観測フック：`kamski.server.ts` は `hooks`（`onRequest` / `onResponse` / `onError`）を export できる。フックは要求と応答のスナップショット（凍結したコピー）を受け取る通知専用であり、戻り値で処理を変える経路は型にも実装にもない。統合ハンドラと dispatcher の両方から呼ばれるが、1つの要求への通知は処理した層から1回だけである（エンドポイントの要求は dispatcher 側、ページと静的は統合ハンドラ側）。フックの例外は握りつぶす（観測が本体を壊さない）。dev では dispatcher 側のフックだけが生成エントリ経由で効く。
+- 応答のストリーミング：Node アダプタ（server）と dev は、応答本体を全読み込みせずストリームのまま書く（SSE のような長い応答のため）。ただし最初のチャンクを読むまではヘッダを送らない。本体が即座に失敗した場合に 500 へ倒せる契約を保つためであり、backend 側のアダプタも同じ規則である。
 - dev サーバも統合後は同じ規則で配信する（エンドポイントと `prerender = false`＋load のページを含む）。SSG プレビュー専用の semantics は廃止した。
 
 ### _middleware
@@ -144,7 +150,9 @@ v0.7 で Cloudflare Workers アダプタを足した。v0.5 で確定させた�
 
 設定は専用の `kamski.config.ts` 1本を正本とする（Sol/Astro の単一設定ファイルの形）。`defineConfig` ヘルパーで書く。素のオブジェクト export（Sol 式）ではなくヘルパーにするのは、TypeScript では型と補完が要るためである。
 
-項目はすべて任意：`routesDir`（`routes`）、`islandsDir`（`islands`）、`outDir`（`dist`）、`publicDir`（`public`）、`endpointsDir`（`endpoints`）、`serverFile`（`kamski.server.ts`）、`title`（`"kamski app"`）、`lang`（`"en"`）。ディレクトリ設定と serverFile は空でない相対パスでなければならない（絶対パスは拒否）。設定がマシン間で移植可能であるため。
+項目はすべて任意：`routesDir`（`routes`）、`islandsDir`（`islands`）、`outDir`（`dist`）、`publicDir`（`public`）、`endpointsDir`（`endpoints`）、`serverFile`（`kamski.server.ts`）、`title`（`"kamski app"`）、`lang`（`"en"`）、`clientNavigation`（`false`）、`openapi`（未設定）。ディレクトリ設定と serverFile は空でない相対パスでなければならない（絶対パスは拒否）。設定がマシン間で移植可能であるため。
+
+`clientNavigation: true` は CSR ナビゲーション（Sol 式の HTML 差し替え）を有効化する明示のオプトインである。有効なアプリでは、ローダが同一オリジンの通常リンクのクリックを横取りし、新しいページの HTML を取得して本文を差し替え、履歴を更新し、新しい island をハイドレーションする。対象外のクリック（修飾キー、別タブ指定、ダウンロード、外部オリジン等）は通常遷移のままにし、取得や差し替えに失敗した場合も通常遷移へ倒す。無効なアプリでは従来の通常遷移だけであり、ローダ自体が出力されない（island のないページでは loader の script がこのためだけに付く）。
 
 ## パッケージの形
 
