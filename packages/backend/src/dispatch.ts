@@ -16,6 +16,7 @@
 import { readBodyValue } from "./body.ts";
 import { json, type Endpoint } from "./endpoint.ts";
 import {
+  hasHookCallbacks,
   notifyError,
   notifyRequest,
   notifyResponse,
@@ -163,6 +164,9 @@ interface RawInput {
   request: Request;
 }
 
+/** クエリの宣言がないエンドポイントに渡す空のレコード（検証段では読まれない）。 */
+const EMPTY_QUERY: Record<string, string> = {};
+
 /** 1件の実行に必要な不透明な文脈と調整値。引数の数を増やさずに渡す。 */
 interface EndpointRun {
   ctx: unknown;
@@ -285,7 +289,8 @@ export async function dispatchRequest(
     maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES,
     url = new URL(request.url),
     path = splitPath(url.pathname),
-    snapshot = hooks === undefined ? null : requestSnapshot(request);
+    // コールバックのないフックではスナップショットを作らない（通知先がない）。
+    snapshot = hooks === undefined || !hasHookCallbacks(hooks) ? null : requestSnapshot(request);
   let pathMatched = false;
   for (const entry of candidatesFor(routes, path)) {
     const params = matchSegments(entry.segments, path);
@@ -296,7 +301,13 @@ export async function dispatchRequest(
         }
         const response = await runEndpoint(
           entry,
-          { params, query: queryRecord(url), request },
+          {
+            params,
+            // クエリのレコード化は、query の宣言があるエンドポイントだけが使う。
+            // 宣言がなければ走査自体を省く（値は検証段でしか読まれない）。
+            query: entry.endpoint.input.query === undefined ? EMPTY_QUERY : queryRecord(url),
+            request,
+          },
           {
             ctx: options.ctx,
             hooks,
@@ -341,7 +352,7 @@ export function createDispatcher(
     // なるため、観測フックもここで一巡させる。
     const fallback = json(404, { error: "not_found" }),
       dispatchHooks = options?.hooks;
-    if (dispatchHooks !== undefined) {
+    if (dispatchHooks !== undefined && hasHookCallbacks(dispatchHooks)) {
       const snapshot = requestSnapshot(request);
       notifyRequest(dispatchHooks, snapshot);
       notifyResponse(dispatchHooks, snapshot, fallback);
