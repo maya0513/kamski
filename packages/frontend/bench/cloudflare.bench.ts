@@ -5,16 +5,6 @@ import { DEFAULT_CONFIG } from "../src/config.ts";
 import { renderPage } from "../src/render/render.ts";
 import type { RuntimeEntry } from "../src/routing/runtime.ts";
 
-/**
- * Workers アダプタのベンチ：生成 Worker の fetch 1リクエスト
- * （bindEnv → ハンドラ → 静的解決は ASSETS スタブ）を測る。
- * 第3回チューニングで、ハンドラ構築を「ASSETS バインディング
- * ごとに1回」へ移したため、その経路の継続計測として追加した。
- * 実 ASSETS は isolate 外のバインディングであり、ここでは
- * メモリ上のスタブで核とアダプタの上乗せ分だけを見る
- * （runtime.bench.ts の静的スタブと同じ考え方）。
- */
-
 function PlainPage(): string {
   return "plain";
 }

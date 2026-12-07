@@ -4,12 +4,6 @@ import { endpoint, multipart, type Endpoint } from "../src/endpoints/endpoint.ts
 import { generateOpenApi } from "../src/build/openapi.ts";
 import { v } from "../src/validation/composite.ts";
 
-/**
- * OpenAPI 生成のベンチ（第2回チューニングで追加）：
- * ビルド時に表の全行を内省情報から変換する処理であり、
- * ビルド時間への寄与を見るためのもの（実行時経路ではない）。
- */
-
 function entryOf(e: Endpoint): RouteEntry {
   return route({
     auth: e.access.kind,

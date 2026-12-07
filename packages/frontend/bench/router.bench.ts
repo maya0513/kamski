@@ -21,8 +21,6 @@ group("router", () => {
   bench("router.match static (45 routes)", () => router.match("/blog/post-39"));
   bench("router.match param (45 routes)", () => router.match("/blog/hello"));
   bench("router.match miss (45 routes)", () => router.match("/nope/nothing"));
-  // 全体照合（rest を含む）と、壊れた % エンコーディングの素通し
-  // （照合規則の統一で入った経路）は第3回チューニングで追加。
   bench("router.match rest (45 routes)", () => router.match("/docs/a/b/c"));
   bench("router.match malformed % (miss)", () => router.match("/%zz"));
 });

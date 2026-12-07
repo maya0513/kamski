@@ -18,14 +18,6 @@ import {
   type StaticResolver,
 } from "../src/routing/runtime.ts";
 
-/**
- * 統合ハンドラのベンチ：1リクエストは「バックエンドの表引き →
- * 静的解決 → 動的ページ描画」の順に流れる。その各段と、全部を
- * 落ちる 404 を測る。静的解決はここではメモリ上のスタブ（実 fs の
- * 読みは server の E2E 計測で別に見る）であり、このベンチが見て
- * いるのは核（runtime.ts）の上乗せ分である。
- */
-
 const health = endpoint(
   {
     auth: "public",
@@ -44,7 +36,6 @@ const routes: RouteEntry[] = [
     segments: parsePath(health.path),
   }),
 ];
-// Ctx は health エンドポイントでは使われないため、空でよい。
 const ctx = {};
 
 function PlainPage(): string {

@@ -5,14 +5,6 @@ import { endpoint, type Endpoint } from "../src/endpoints/endpoint.ts";
 import { createMemorySessionStore, createSessionManager } from "../src/session.ts";
 import { v } from "../src/validation/composite.ts";
 
-/**
- * セッション／CSRF のベンチ（第2回チューニングで追加）：
- * 署名付き Cookie の検証は WebCrypto の HMAC を通るため、
- * requirement として合成したときの上乗せを通常の dispatch と
- * 並べて見る。CSRF は readSession（署名検証）＋トークン導出
- * （もう1回の署名）の2段になる。
- */
-
 const manager = createSessionManager<{ name: string }>({
   secret: "bench-secret-bench-secret",
   store: createMemorySessionStore(),
@@ -54,9 +46,6 @@ function entryOf(e: Endpoint): RouteEntry {
 const routes: RouteEntry[] = [entryOf(profile), entryOf(update)];
 const ctx = createMemoryCtx();
 
-// 実リクエストは毎回新しい Request オブジェクトになるため、
-// ベンチでも毎回作り直す（署名検証のメモ化が「同一リクエスト内の
-// 繰り返し」だけに効く、という前提を崩さないため）。
 const profileRequest = (): Request =>
   new Request("http://localhost/profile", {
     headers: { cookie: cookieHeader },

@@ -4,14 +4,6 @@ import { dispatchRequest, route, type RouteEntry } from "../src/endpoints/dispat
 import { endpoint, multipart, type Endpoint } from "../src/endpoints/endpoint.ts";
 import { v } from "../src/validation/composite.ts";
 
-/**
- * 本文読み取りのベンチ（第2回チューニングで追加）：
- * JSON の本文は「読み取り→サイズ検査（バイト長）→JSON.parse→検証」
- * を通る。サイズ検査が本文全体の再エンコードになっているかを
- * 大きめの本文で見る。multipart はプラットフォームの formData
- * 解析が支配的なはずであり、その内訳の確認用。
- */
-
 const echoText = endpoint(
   {
     auth: "public",

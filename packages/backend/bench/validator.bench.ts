@@ -1,12 +1,6 @@
 import { bench, group, run } from "mitata";
 import { v } from "../src/validation/composite.ts";
 
-/**
- * バリデータ単体のベンチ：dispatcher の関所（入力検証と応答検査）は
- * どちらもこの run を通る。平らなオブジェクト、入れ子＋配列、union、
- * 失敗時（issues の組み立て）の4つの形を見る。
- */
-
 const flatBody = v.object({
   age: v.number({ int: true, min: 0 }),
   name: v.string({ minLength: 1 }),

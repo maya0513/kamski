@@ -4,15 +4,6 @@ import { dispatchRequest, route, type RouteEntry } from "../src/endpoints/dispat
 import { endpoint, json, requirement, type Endpoint } from "../src/endpoints/endpoint.ts";
 import { v } from "../src/validation/composite.ts";
 
-/**
- * ディスパッチのベンチ：統合ハンドラ経由でも単体でも、エンドポイント
- * への要求はすべてこの表引きと関所を通る。ケースは examples/basic の
- * 形（公開の health、requirement 付きのユーザー取得、body 検証付きの
- * 作成）を、表の行数を現実的な規模（14行）にして再現する。
- * rest セグメントと配列クエリのケースは第3回チューニングで追加した
- * （新しい照合規則のコストを継続して見るため）。
- */
-
 interface BenchUser {
   name: string;
 }
@@ -114,7 +105,6 @@ function entryOf(e: Endpoint): RouteEntry {
   });
 }
 
-// 対象5件に、形の違うダミー9件を足して14行の表にする（走査コストを現実的に）。
 const fillers: RouteEntry[] = Array.from({ length: 9 }, (_, i) => {
   const filler = endpoint(
     {

@@ -5,14 +5,6 @@ import { endpoint, type Endpoint } from "../src/endpoints/endpoint.ts";
 import type { DispatchHooks } from "../src/server/hooks.ts";
 import { v } from "../src/validation/composite.ts";
 
-/**
- * 観測フックのベンチ（第2回チューニングで追加）：
- * 「フック未登録時にほぼゼロ」を確認する。未登録（undefined）、
- * 空のオブジェクト、実際に呼ばれるフックあり、の3段で比べる。
- * 空オブジェクトでもスナップショット（Headers の複製）が作られる
- * なら、その費用がここに出る。
- */
-
 const health = endpoint(
   {
     auth: "public",
