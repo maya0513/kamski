@@ -95,15 +95,14 @@ describe("buildApp cloudflare generation", () => {
     expect(result.written).toContain("dist/index.html");
   }, 60_000);
 
-  it("skips worker output with a note for an app that uses load", async () => {
+  it("generates worker output for an app that uses load", async () => {
     const app = await copyFixture(miniV05);
     const result = await buildApp(app);
-    expect(result.notes).toContain(
+    expect(result.notes).not.toContain(
       "cloudflare output was skipped: apps using endpoints or load are not supported on Cloudflare Workers yet (Node only)",
     );
-    await expect(
-      readFile(join(app, ".kamski", "cloudflare", "worker.ts"), "utf8"),
-    ).rejects.toThrow();
+    const workerSource = await readFile(join(app, ".kamski", "cloudflare", "worker.ts"), "utf8");
+    expect(workerSource).toContain("createWorker");
   }, 60_000);
 
   it("records hasNotfound: false for an app without a 404 page", async () => {

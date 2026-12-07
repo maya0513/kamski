@@ -153,11 +153,20 @@ export function serverEntrySource(args: {
  * Ctx の用意。サーバ設定ファイルがある場合は、その createCtx を
  * 起動後に一度だけ呼ぶ（結果はエンドポイントと全ページの load で
  * 共有する）。無い場合は空のオブジェクトを共有する。
+ * Workers では、アダプタが最初の要求の前に bindEnv で env
+ * （bindings）を渡し、createCtx の引数として届く。Node では
+ * bindEnv は呼ばれず、引数は undefined である。env が届くのは
+ * サーバ設定ファイル（createCtx）だけであり、ページ・load・
+ * island・middleware へは渡らない。ctx の実体はモジュールに
+ * 保持されるため、Workers では isolate の寿命の間だけ生きる。
  */
 function ctxSource(hasServerFile: boolean): string[] {
   if (!hasServerFile) {
     return [
       "const sharedCtx: Record<string, unknown> = {};",
+      "export function bindEnv(_env: unknown): void {",
+      "  // サーバ設定ファイルがないアプリでは、env の受け手がいない。",
+      "}",
       "async function ensureCtx(): Promise<unknown> {",
       "  return sharedCtx;",
       "}",
@@ -168,10 +177,18 @@ function ctxSource(hasServerFile: boolean): string[] {
     'if (typeof createCtxFactory !== "function") {',
     '  throw new Error("kamski server file must export createCtx");',
     "}",
+    "let workerEnv: unknown;",
+    "let envBound = false;",
+    "export function bindEnv(env: unknown): void {",
+    "  if (!envBound) {",
+    "    envBound = true;",
+    "    workerEnv = env;",
+    "  }",
+    "}",
     "let ctxPromise: Promise<unknown> | null = null;",
     "function ensureCtx(): Promise<unknown> {",
     "  if (ctxPromise === null) {",
-    "    ctxPromise = Promise.resolve().then(() => (createCtxFactory as () => unknown)());",
+    "    ctxPromise = Promise.resolve().then(() => (createCtxFactory as (env: unknown) => unknown)(workerEnv));",
     "  }",
     "  return ctxPromise;",
     "}",

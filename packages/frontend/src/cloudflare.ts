@@ -4,16 +4,19 @@
  * （server.ts）と対の形であり、違うのは入口と静的解決だけである。
  * 静的成果物は Workers Assets のバインディング（env.ASSETS）から
  * 引き、候補の順序は Node 版と同じ [rel, rel.html, rel/index.html]
- * （"/" は index.html のみ）。env はアダプタ自身が ASSETS を引く
- * ためだけに使い、ページ・middleware へは渡さない（バイン
- * ディングを利用側コードへ公開しない）。実行経路に Node の API は
- * 使わない（celld の Node 互換は Partial であり、Workers の形に
- * 合わせることがそのまま celld 互換の条件になる）。
+ * （"/" は index.html のみ）。実行経路に Node の API は使わない
+ * （celld の Node 互換は Partial であり、Workers の形に合わせる
+ * ことがそのまま celld 互換の条件になる）。
  *
- * Workers で配信できるのはフロントだけのアプリに限る。エンド
- * ポイントや load を使うアプリの Worker 出力はビルドが作らない
- * （build.ts が理由を報告して省く）ため、生成エントリの
- * executeBackend は常に null を返す前提でよい。
+ * 統合ハンドラの全体（エンドポイントのディスパッチ、load、ページ
+ * 描画）がそのまま Workers でも動く。env（bindings）の届け先は
+ * サーバ設定ファイルの createCtx だけであり、アダプタは fetch の
+ * たびに生成エントリの bindEnv へ env を渡す（受け付けは最初の
+ * 1回だけ）。ページ・load・island・middleware へ env は渡らない
+ * （バインディングを利用側コードへ公開しない、という決定は不変）。
+ * createCtx の結果は isolate 内のモジュールに保持されるため、
+ * セッション保存やページキャッシュのようなメモリ上の状態は
+ * isolate を跨がない（isolate が退役すれば消える）。
  */
 import type { KamskiConfig } from "./config.ts";
 import { createRouter } from "./router.ts";
@@ -29,9 +32,14 @@ export interface WorkerAssets {
   fetch(request: Request): Promise<Response>;
 }
 
-/** アダプタが受け取る env。使うのは ASSETS だけである。 */
+/**
+ * アダプタが受け取る env。アダプタ自身が使うのは ASSETS だけで、
+ * それ以外の bindings は生成エントリの bindEnv 経由で createCtx
+ * へ届く（ページや load へは渡らない）。
+ */
 export interface WorkerEnv {
   ASSETS?: WorkerAssets;
+  [binding: string]: unknown;
 }
 
 /** 生成エントリが createWorker へ渡すアプリの形（server.ts の組み立てと対）。 */
@@ -72,10 +80,14 @@ export function createWorker(app: WorkerApp): Worker {
     entry: app.entry,
     hasError: app.hasError,
     hasNotfound: app.hasNotfound,
+    hooks: app.entry.hooks ?? null,
     pages: createRouter(app.pages.map((pattern) => ({ pattern, value: pattern }))),
   };
   return {
     async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+      // 生成エントリへ env を渡す。届け先は createCtx だけであり、
+      // 受け付けは生成エントリ側で最初の1回だけのため、毎回でよい。
+      app.entry.bindEnv?.(env);
       const handler = createRuntimeHandler(runtimeApp, createAssetsResolver(env.ASSETS, request));
       const response = await handler(request);
       return response;

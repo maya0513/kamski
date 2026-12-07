@@ -205,6 +205,7 @@ describe("serverEntrySource backend wiring", () => {
       "export async function executeBackend(_request: Request): Promise<Response | null> {",
     );
     expect(source).toContain("const sharedCtx: Record<string, unknown> = {};");
+    expect(source).toContain("export function bindEnv(_env: unknown): void {");
     expect(source).toContain("endpointCount: endpointList.length,");
     expect(source).toContain(
       "hasLoad: Object.values(modules).some((mod) => mod.load !== undefined),",
@@ -241,6 +242,10 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain('assertNoEndpointConflicts(["/"], backendRoutes);');
     expect(source).toContain("return dispatchRequest(backendRoutes, request, {");
     expect(source).toContain('throw new Error("kamski server file must export createCtx");');
+    expect(source).toContain("export function bindEnv(env: unknown): void {");
+    expect(source).toContain(
+      "ctxPromise = Promise.resolve().then(() => (createCtxFactory as (env: unknown) => unknown)(workerEnv));",
+    );
   });
 
   it("rejects endpoints without backend modules", () => {

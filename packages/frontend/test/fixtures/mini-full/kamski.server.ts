@@ -4,9 +4,9 @@ export interface AppCtx {
   users: Map<string, { id: string; name: string }>;
 }
 
-export function createCtx(): AppCtx {
+export function createCtx(env?: { GREETING?: string }): AppCtx {
   return {
-    greeting: "hello from ctx",
+    greeting: env?.GREETING ?? "hello from ctx",
     token: "secret-token",
     users: new Map([["7", { id: "7", name: "Ada" }]]),
   };

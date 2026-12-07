@@ -160,6 +160,32 @@ describe("workerEntrySource and wranglerConfigSource", () => {
 });
 
 describe("createWorker (Cloudflare adapter)", () => {
+  it("passes env through bindEnv and notifies the entry hooks", async () => {
+    const seen: unknown[] = [],
+      events: string[] = [],
+      worker = fakeWorker(
+        fakeEntry({
+          bindEnv: (env) => {
+            seen.push(env);
+          },
+          hooks: {
+            onRequest: (request) => {
+              events.push(`request ${request.method}`);
+            },
+            onResponse: (response) => {
+              events.push(`response ${response.status}`);
+            },
+          },
+        }),
+      );
+    const env = { ASSETS: mockAssets({}, []), GREETING: "hi" };
+    const res = await worker.fetch(new Request("http://localhost/live"), env);
+    await worker.fetch(new Request("http://localhost/live"), env);
+    expect(res.status).toBe(200);
+    expect(seen).toEqual([env, env]);
+    expect(events).toEqual(["request GET", "response 200", "request GET", "response 200"]);
+  });
+
   it("serves a static asset on the first candidate without dynamic handling", async () => {
     const calls: string[] = [];
     const worker = fakeWorker(fakeEntry({ middleware: headerMiddleware }));

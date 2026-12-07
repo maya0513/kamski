@@ -21,7 +21,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfigFromFile, build as viteBuild } from "vite-plus";
 import { collectBackendInputs } from "./backend-inputs.ts";
-import { writeCloudflareOrNote } from "./cloudflare-files.ts";
+import { writeCloudflareOutput } from "./cloudflare-files.ts";
 import type { RuntimeHooks } from "./hooks.ts";
 import { type KamskiConfig, resolveConfig } from "./config.ts";
 import { islandNameFromFile } from "./island.ts";
@@ -82,6 +82,8 @@ export interface ServerEntryModule {
   ): Promise<RuntimeRenderResult>;
   /** バックエンドのディスパッチ。一致しなければ null（次へ渡す）。 */
   executeBackend(request: Request): Promise<Response | null>;
+  /** Workers アダプタが env を渡す窓口（生成エントリは常に export する）。 */
+  bindEnv?(env: unknown): void;
   endpointList: { file: string; method: string; path: string }[];
   features: { endpointCount: number; hasLoad: boolean };
   middleware: Middleware | null;
@@ -259,12 +261,10 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     written.push(relative(root, target));
   }
   await copyPublicFiles({ outDir, publicDir: config.publicDir, root, written });
-  await writeCloudflareOrNote({
+  await writeCloudflareOutput({
     config,
-    features: serverModule.features,
     hasError: manifest.errorFile !== null,
     hasNotfound: manifest.notfoundFile !== null,
-    notes,
     pages: pages.map((page) => page.pattern),
     root,
     workDir,

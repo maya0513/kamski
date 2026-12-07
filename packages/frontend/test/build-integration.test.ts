@@ -2,10 +2,13 @@ import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
-import { buildApp } from "../src/build.ts";
+import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "../src/build.ts";
 import { collectBackendInputs, frameworkBackendPaths } from "../src/backend-inputs.ts";
+import { createWorker, type WorkerAssets } from "../src/cloudflare.ts";
 import { resolveConfig } from "../src/config.ts";
+import { buildRouteManifest } from "../src/manifest.ts";
 
 const here = import.meta.dirname;
 const miniFull = join(here, "fixtures", "mini-full");
@@ -72,7 +75,7 @@ describe("collectBackendInputs", () => {
 });
 
 describe("buildApp integrated app (endpoints + load + ctx)", () => {
-  it("builds static pages through load, lists endpoints, and skips Workers output with a note", async () => {
+  it("builds static pages through load, lists endpoints, and generates the Workers output", async () => {
     const app = await copyFixture(miniFull);
     const result = await buildApp(app);
     expect(result.endpoints).toEqual([
@@ -87,16 +90,67 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
     expect(result.notes).toContain(
       "load for /hidden returned notFound(); the page was skipped in static output",
     );
-    expect(result.notes).toContain(
-      "cloudflare output was skipped: apps using endpoints or load are not supported on Cloudflare Workers yet (Node only)",
-    );
-    expect(existsSync(join(app, ".kamski", "cloudflare", "worker.ts"))).toBe(false);
+    expect(existsSync(join(app, ".kamski", "cloudflare", "worker.ts"))).toBe(true);
     const home = await readFile(join(app, "dist", "index.html"), "utf8");
     expect(home).toContain("full home: hello from ctx");
     const clientModule = await readFile(join(app, ".kamski", "client.ts"), "utf8");
     expect(clientModule).toContain('"POST /api/echo": typeof endpoint0;');
     expect(clientModule).toContain('"GET /api/health": typeof endpoint1;');
     expect(clientModule).toContain("createApiClient<EndpointMap>");
+  }, 60_000);
+
+  it("serves endpoints and runtime load pages through the worker adapter, with env passed to createCtx", async () => {
+    const app = await copyFixture(miniFull);
+    await buildApp(app);
+    const config = await loadAppConfig(app);
+    const manifest = buildRouteManifest(await scanFiles(join(app, config.routesDir)));
+    // ビルドでは BuildApp が同じモジュールを読み込み済みで、
+    // 描画（renderAll）が ctx を先に作ってしまう。
+    // Workers の isolate ではモジュールが新規に読み込まれる
+    // ため、テストでも読み直して初期状態にする。
+    const entry = (await import(
+      `${pathToFileURL(join(app, ".kamski", "server", "entry-server.js")).href}?worker=1`
+    )) as ServerEntryModule;
+    const worker = createWorker({
+      config,
+      entry,
+      hasError: manifest.errorFile !== null,
+      hasNotfound: manifest.notfoundFile !== null,
+      pages: manifest.routes.map((route) => route.pattern),
+    });
+    const assets: WorkerAssets = {
+      fetch: async (request: Request) => {
+        const path = new URL(request.url).pathname.slice(1);
+        const body = await readFile(join(app, "dist", path)).catch(() => null);
+        return body === null
+          ? new Response("asset not found", { status: 404 })
+          : new Response(body, { status: 200 });
+      },
+    };
+    const health = await worker.fetch(new Request("http://localhost/api/health"), {
+      ASSETS: assets,
+      GREETING: "hello from worker env",
+    });
+    expect(health.status).toBe(200);
+    expect(await health.json()).toEqual({ greeting: "hello from worker env", status: "ok" });
+    // 最初の bind が勝つ。ctx は isolate の中で一度だけ作られる。
+    const again = await worker.fetch(new Request("http://localhost/api/health"), {
+      ASSETS: assets,
+      GREETING: "changed",
+    });
+    expect(await again.json()).toEqual({ greeting: "hello from worker env", status: "ok" });
+    const user = await worker.fetch(new Request("http://localhost/users/7"), {
+      ASSETS: assets,
+      GREETING: "hello from worker env",
+    });
+    expect(user.status).toBe(200);
+    expect(await user.text()).toContain("full user 7 name Ada");
+    const home = await worker.fetch(new Request("http://localhost/"), {
+      ASSETS: assets,
+      GREETING: "hello from worker env",
+    });
+    expect(home.status).toBe(200);
+    expect(await home.text()).toContain("full home: hello from ctx");
   }, 60_000);
 
   it("rejects a page pattern that overlaps a GET endpoint path", async () => {

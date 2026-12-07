@@ -130,9 +130,6 @@ describe("cli main", () => {
     expect(log).toHaveBeenCalledWith(
       "load for /old returned a redirect to /; redirects cannot be represented in static output, so the page was skipped",
     );
-    expect(log).toHaveBeenCalledWith(
-      "cloudflare output was skipped: apps using endpoints or load are not supported on Cloudflare Workers yet (Node only)",
-    );
     log.mockRestore();
   }, 60_000);
 });

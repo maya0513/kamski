@@ -65,6 +65,14 @@ export interface RuntimeEntry {
   /** バックエンドのディスパッチ。一致しなければ null（次へ渡す）。 */
   executeBackend(request: Request): Promise<Response | null>;
   middleware: Middleware | null;
+  /**
+   * Workers アダプタが env（bindings）を渡す窓口。生成エントリは
+   * 最初の呼び出しだけを受け付け、createCtx の引数として届ける。
+   * Node アダプタは呼ばない（createCtx の引数は undefined）。
+   */
+  bindEnv?(env: unknown): void;
+  /** サーバ設定ファイルが export した観測フック。無ければ null。 */
+  hooks?: RuntimeHooks | null;
 }
 
 export interface RuntimeApp {
