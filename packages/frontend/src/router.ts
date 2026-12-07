@@ -66,15 +66,35 @@ function splitPathname(pathname: string): string[] {
   // 照合はデコード済みのセグメントで行う（バックエンドの照合と
   // 同じ規則）。静的セグメントはデコード後の文字列と比較し、
   // パラメータもデコード後の値を受け取る。
-  return pathname
-    .split("/")
-    .filter((part) => part.length > 0)
-    .map((part) => decode(part));
+  // 3段（split → filter → map）では中間の配列が2つできるため、
+  // 1回の走査で切り出しとデコードまで行う（結果は同じ。
+  // バックエンドの splitPath と同じ最適化。第3回チューニング）。
+  const out: string[] = [];
+  let start = 0;
+  for (let i = 0; i <= pathname.length; i += 1) {
+    if (i === pathname.length || pathname[i] === "/") {
+      if (i > start) {
+        out.push(decode(pathname.slice(start, i)));
+      }
+      start = i + 1;
+    }
+  }
+  return out;
 }
+
+/** 16進2桁を伴わない "%"：この形は decodeURIComponent が必ず例外にする。 */
+const INVALID_ESCAPE = /%(?![0-9A-Fa-f]{2})/u;
 
 function decode(part: string): string {
   // "%" を含まない部分はデコードしても変わらないため、呼び出しを省く。
   if (!part.includes("%")) {
+    return part;
+  }
+  // 16進2桁を伴わない "%" がある時点でデコードは必ず失敗する。
+  // 例外を起こしてから拾うのではなく、先に判定してそのまま返す
+  // （結果は従来と同じ。バックエンドの decodeSegment と同じ規則・
+  // 同じ最適化。第3回チューニング）。
+  if (INVALID_ESCAPE.test(part)) {
     return part;
   }
   try {
