@@ -38,7 +38,6 @@ function jsonResponse(status: number, value: unknown): Response {
   return Response.json(value, { status });
 }
 
-/** 実行時の検証が目的のテストでは、Map の型引数を素の形に寄せて呼ぶ。 */
 interface LooseClient {
   request(key: string, input?: ApiRequestInput): Promise<unknown>;
 }

@@ -24,7 +24,6 @@ async function rawRequest(port: number, request: string): Promise<string> {
     let collected = "";
     socket.on("data", (chunk) => {
       collected += chunk.toString();
-      // 応答が届いたら少し待ってから閉じる（チャンクの途中では切らない）。
       setTimeout(() => {
         socket.destroy();
         resolvePromise(collected);
@@ -84,15 +83,12 @@ describe("runtime server", () => {
     expect(await user.text()).toContain("user 42 via GET");
     const known = await fetch(`${base}/users/7`);
     expect(known.status).toBe(200);
-    // Load が用意した props は、ランタイムでもそのままページへ渡る。
     expect(await known.text()).toContain("user 7 name Ada via GET");
     const about = await fetch(`${base}/about`);
     expect(about.status).toBe(200);
     expect(await about.text()).toContain("about mini-v05");
     const trailed = await fetch(`${base}/live/`);
     expect(trailed.status).toBe(200);
-    // ルーティングは末尾スラッシュを正規化するが、ページが受け取る
-    // Request は実際の URL のままである。
     expect(await trailed.text()).toContain("live page /live/ via GET");
   });
 

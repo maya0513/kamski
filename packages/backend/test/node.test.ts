@@ -146,14 +146,13 @@ describe("listen edge cases", () => {
     expect(JSON.parse(result.body)).toEqual({ method: "POST", sc: "x=1, y=2", text: "hello" });
   });
 
-  it("turns handler failures into plain 500 responses", async () => {
+  it("turns handler failures, including non-Error throws, into plain 500 responses", async () => {
     const nonError: unknown = "string-boom",
       server = await listen(
         async (request): Promise<Response> => {
           if (new URL(request.url).pathname === "/error") {
             throw new Error("boom");
           }
-          // 非 Error の throw が 500 変換を通ることを確認するため、わざと文字列を投げる。
           throw nonError;
         },
         { port: 0 },
@@ -268,7 +267,6 @@ describe("listen streaming", () => {
     expect(blank.status).toBe(200);
     await expect(blank.text()).resolves.toBe("");
     const pending = fetch(`http://127.0.0.1:${server.port}/events`);
-    // ハンドラは要求の到着で走るため、応答を待たずにストリームが用意される。
     await vi.waitFor(() => {
       expect(holder.stream).not.toBeNull();
     });
@@ -279,7 +277,6 @@ describe("listen streaming", () => {
     const reader = (res.body as ReadableStream<Uint8Array>).getReader();
     const decoder = new TextDecoder();
     const first = await reader.read();
-    // 最初のイベントは、ストリームを閉じる前に届く（全読み込みでない）。
     expect(decoder.decode(first.value)).toBe("data: first\n\n");
     stream.send({ data: "second" });
     const second = await reader.read();

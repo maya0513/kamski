@@ -26,7 +26,6 @@ const islandInfo = new Map([
   [NoteIsland.definition, { name: "Note", src: "/assets/islands/Note.js" }],
 ]);
 
-/** 自分自身を境界の中に描く再帰コンポーネント（世代上限の検証用）。 */
 function LoopBoundary() {
   return (
     <AsyncBoundary fallback={<p>waiting</p>}>

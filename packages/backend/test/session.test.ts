@@ -18,7 +18,6 @@ function manager(overrides?: { ttlSeconds?: number; secure?: boolean }): Session
   });
 }
 
-/** Set-Cookie の値から、リクエストに載せる Cookie ヘッダの断片を取り出す。 */
 function cookiePair(setCookie: string): string {
   return setCookie.slice(0, setCookie.indexOf(";"));
 }
@@ -114,7 +113,6 @@ describe("createSessionManager", () => {
       secret: "test-secret",
       store: createMemorySessionStore<Data>(),
     });
-    // 署名は正しいが保存側にない id は、セッションとして扱わない。
     await expect(stranger.readSession(requestWithCookie(pair))).resolves.toBeNull();
   });
 
@@ -131,7 +129,6 @@ describe("createSessionManager", () => {
     expect(expired).toContain("kamski_session=;");
     expect(expired).toContain("Max-Age=0");
     await expect(sessions.readSession(request)).resolves.toBeNull();
-    // Cookie がなくても失効用の応答は返る（保存側には触れない）。
     await expect(sessions.destroySession(requestWithCookie(null))).resolves.toEqual({
       setCookie: expired,
     });
@@ -181,7 +178,6 @@ describe("session requirements", () => {
       null,
     );
     expect(wrongToken.ok).toBe(false);
-    // 長さの違うトークンも同じく落とす（短い側・長い側の両方）。
     const badResults = await Promise.all(
       ["short", "x".repeat(100)].map(async (bad) =>
         req.resolve(
@@ -218,9 +214,6 @@ describe("session requirements", () => {
       { session, setCookie } = await sessions.createSession({ userId: "7" }),
       pair = cookiePair(setCookie),
       token = await sessions.issueCsrfToken(session.id);
-    // 署名キャッシュの上限（1024件）を超えるだけの別ペイロードを
-    // 署名し、キャッシュの全消去を踏ませる。値は決定的なので、
-    // 消去後も同じトークンが再計算で一致しなければならない。
     const pending: Promise<string>[] = [];
     for (let i = 0; i < 1100; i += 1) {
       pending.push(sessions.issueCsrfToken(`dummy-${i}`));

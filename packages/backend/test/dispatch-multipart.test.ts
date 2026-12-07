@@ -83,8 +83,7 @@ function formRequest(entries: readonly (readonly [string, string | File])[]): Re
   return new Request("http://localhost/upload", { body: form, method: "POST" });
 }
 
-/** Content-Length を付けずに本文を流すリクエスト（実量判定の検証用）。 */
-function streamRequest(
+function requestWithStreamedBody(
   url: string,
   body: string,
   options: { contentType: string; headers?: Record<string, string> },
@@ -228,13 +227,15 @@ describe("multipart endpoints", () => {
 
 describe("body size limit", () => {
   it("rejects by Content-Length before reading the body", async () => {
-    // 本文そのものは上限未満でも、宣言された長さが超えていれば
-    // 読まずに落とす（事前判定だけが 413 にできるケース）。
     const dispatch = createDispatcher(routes, null, { maxBodyBytes: 100 });
-    const request = streamRequest("http://localhost/echo", JSON.stringify({ text: "ok" }), {
-      contentType: "application/json",
-      headers: { "content-length": "9999" },
-    });
+    const request = requestWithStreamedBody(
+      "http://localhost/echo",
+      JSON.stringify({ text: "ok" }),
+      {
+        contentType: "application/json",
+        headers: { "content-length": "9999" },
+      },
+    );
     const response = await dispatch(request);
     expect(response.status).toBe(413);
     await expect(response.json()).resolves.toEqual({ error: "payload_too_large" });
@@ -242,7 +243,7 @@ describe("body size limit", () => {
 
   it("rejects by the measured size when no length is declared", async () => {
     const dispatch = createDispatcher(routes, null, { maxBodyBytes: 10 });
-    const request = streamRequest(
+    const request = requestWithStreamedBody(
       "http://localhost/echo",
       JSON.stringify({ text: "x".repeat(50) }),
       {
@@ -255,25 +256,30 @@ describe("body size limit", () => {
   });
 
   it("measures multibyte bodies exactly when the length alone cannot decide", async () => {
-    // {"text":"あああああ"} は16文字だが UTF-8 では26バイト。
-    // 上限20は「文字数 ≦ 上限 < 文字数×3」の範囲にあり、実測で落ちる。
     const dispatch = createDispatcher(routes, null, { maxBodyBytes: 20 });
-    const request = streamRequest("http://localhost/echo", JSON.stringify({ text: "あああああ" }), {
-      contentType: "application/json",
-      headers: { "content-length": "5" },
-    });
+    const request = requestWithStreamedBody(
+      "http://localhost/echo",
+      JSON.stringify({ text: "あああああ" }),
+      {
+        contentType: "application/json",
+        headers: { "content-length": "5" },
+      },
+    );
     const response = await dispatch(request);
     expect(response.status).toBe(413);
     await expect(response.json()).resolves.toEqual({ error: "payload_too_large" });
   });
 
   it("accepts a multibyte body whose measured size fits the limit", async () => {
-    // 同じ本文（26バイト）でも上限30なら実測で範囲内に収まる。
     const dispatch = createDispatcher(routes, null, { maxBodyBytes: 30 });
-    const request = streamRequest("http://localhost/echo", JSON.stringify({ text: "あああああ" }), {
-      contentType: "application/json",
-      headers: { "content-length": "5" },
-    });
+    const request = requestWithStreamedBody(
+      "http://localhost/echo",
+      JSON.stringify({ text: "あああああ" }),
+      {
+        contentType: "application/json",
+        headers: { "content-length": "5" },
+      },
+    );
     const response = await dispatch(request);
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ text: "あああああ" });
@@ -281,19 +287,27 @@ describe("body size limit", () => {
 
   it("ignores a non-numeric Content-Length and reads the body", async () => {
     const dispatch = createDispatcher(routes, null, { maxBodyBytes: 1000 });
-    const request = streamRequest("http://localhost/echo", JSON.stringify({ text: "ok" }), {
-      contentType: "application/json",
-      headers: { "content-length": "abc" },
-    });
+    const request = requestWithStreamedBody(
+      "http://localhost/echo",
+      JSON.stringify({ text: "ok" }),
+      {
+        contentType: "application/json",
+        headers: { "content-length": "abc" },
+      },
+    );
     const response = await dispatch(request);
     expect(response.status).toBe(200);
   });
 
   it("rejects multipart bodies whose measured total exceeds the limit", async () => {
     const dispatch = createDispatcher(routes, null, { maxBodyBytes: 30 });
-    const request = streamRequest("http://localhost/upload", multipartPayload("x".repeat(40)), {
-      contentType: "multipart/form-data; boundary=----kamski-test",
-    });
+    const request = requestWithStreamedBody(
+      "http://localhost/upload",
+      multipartPayload("x".repeat(40)),
+      {
+        contentType: "multipart/form-data; boundary=----kamski-test",
+      },
+    );
     const response = await dispatch(request);
     expect(response.status).toBe(413);
     await expect(response.json()).resolves.toEqual({ error: "payload_too_large" });

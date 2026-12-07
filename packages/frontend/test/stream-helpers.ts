@@ -1,7 +1,6 @@
 import type { ComponentChildren } from "preact";
 import type { AsyncBoundaryTask } from "../src/render/stream.ts";
 
-/** Await を含むタスク（lint の require-await 対策を兼ねる）。 */
 export function taskOf(content: ComponentChildren): AsyncBoundaryTask {
   return async () => {
     await Promise.resolve();
@@ -9,7 +8,6 @@ export function taskOf(content: ComponentChildren): AsyncBoundaryTask {
   };
 }
 
-/** 非同期に失敗するタスク。 */
 export function failingTask(error: unknown): AsyncBoundaryTask {
   return async () => {
     await Promise.resolve();

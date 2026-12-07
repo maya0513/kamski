@@ -147,7 +147,7 @@ describe("v.object", () => {
     address: v.object({ zip: v.string({ pattern: /^\d{3}$/u }) }),
   });
 
-  it("accepts conforming values and strips undeclared keys", () => {
+  it("accepts conforming values, strips undeclared keys, and drops optional keys set to undefined", () => {
     expect(
       schema.run({ name: "aya", age: 20, address: { zip: "100", extra: 1 }, secret: "x" }),
     ).toEqual({ ok: true, value: { name: "aya", age: 20, address: { zip: "100" } } });
@@ -155,7 +155,6 @@ describe("v.object", () => {
       ok: true,
       value: { name: "aya", age: 20, nick: "a", address: { zip: "100" } },
     });
-    // 省略可能なキーが undefined で存在する場合は、結果にキーを残さない。
     expect(
       schema.run({ name: "aya", age: 20, nick: undefined, address: { zip: "100" } }),
     ).toStrictEqual({
@@ -205,7 +204,6 @@ describe("v.object", () => {
       nick?: string;
       address: { zip: string };
     }
-    // 双方向に代入できることで、推論された型が期待と一致することを確かめる。
     const forward: Expected = null as unknown as Infer<typeof schema>,
       backward: Infer<typeof schema> = null as unknown as Expected,
       viaNamespace: v.Infer<typeof schema> = null as unknown as Infer<typeof schema>,

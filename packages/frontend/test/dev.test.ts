@@ -8,8 +8,6 @@ const miniV03 = join(here, "fixtures", "mini-v03");
 const miniFull = join(here, "fixtures", "mini-full");
 
 async function copyFixture(src: string): Promise<string> {
-  // Test/fixtures/<name> と同じ深さに置く：fixture の設定は相対パスで
-  // フレームワークのソースを import するため、コピーもツリー内に要る。
   const dir = await mkdtemp(join(here, ".tmp-"));
   const app = join(dir, "app");
   await cp(src, app, { recursive: true });
@@ -59,8 +57,6 @@ describe("dev server", () => {
     expect(await trailed.text()).toContain("post one / first post");
   });
   it("runs load for params that getStaticPaths does not enumerate", async () => {
-    // Load は列挙されていない params でも受け取って動く。この
-    // フィクスチャの load は未知の slug に notFound() を返す。
     const res = await fetch(`${base}/blog/anything`);
     expect(res.status).toBe(404);
     expect(await res.text()).toContain("v03 not found");
@@ -150,8 +146,6 @@ describe("dev server reloads", () => {
     controller.abort();
     await reading.catch(() => {});
     await writeFile(indexFile, original);
-    // 復元の再ビルドが終わるまで待つ（次のテストの「変更が無ければ
-    // 通知しない」検証に、復元分の通知が漏れないようにするため）。
     const settled = await until(async () => {
       const res = await fetch(`${base}/`);
       return (await res.text()).includes("v03 home");

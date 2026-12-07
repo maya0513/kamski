@@ -47,7 +47,6 @@ describe("snapshotSources", () => {
     expect(keys).toContain(join(root, "feeds", "blog.ts"));
     expect(keys).toContain(join(root, "images", "hero.png"));
     expect(keys).toContain(join(root, "kamski.config.ts"));
-    // No server file exists in this fixture, so it is not watched.
     expect(keys).not.toContain(join(root, "kamski.server.ts"));
   });
 
@@ -83,9 +82,7 @@ describe("snapshotSources", () => {
     await writeFile(join(root, "islands", "Counter.tsx"), "island v2 changed");
     const after = await snapshotSources(ctx);
     expect(isIslandOnlyChange(before, after, join(root, "islands"))).toBe(true);
-    // No change at all is not an island-only change either.
     expect(isIslandOnlyChange(before, before, join(root, "islands"))).toBe(false);
-    // A size difference (file added) is structural.
     const bigger = new Map([...after, [join(root, "routes", "new.tsx"), "0:0"]]);
     expect(isIslandOnlyChange(after, bigger, join(root, "islands"))).toBe(false);
   });

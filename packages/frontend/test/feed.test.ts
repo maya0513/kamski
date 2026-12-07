@@ -37,7 +37,6 @@ describe("feed ctx typing", () => {
     expectTypeOf(definition).toEqualTypeOf<FeedDefinition<FeedAppCtx>>();
     const items = await definition.items({ ctx: { blogTitle: "typed blog" } });
     expect(items).toEqual([{ link: "/hello", title: "typed blog" }]);
-    // 生成エントリの経路（assertFeedDefinition で消去して renderFeed）でも流れる。
     const rendered = await renderFeed(assertFeedDefinition(definition, "blog.ts"), {
       ctx: { blogTitle: "typed blog" },
     });

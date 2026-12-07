@@ -45,13 +45,6 @@ function preventDefault(event: Event): void {
   event.preventDefault();
 }
 
-/**
- * 横取りしないクリックの検証用。happy-dom は preventDefault
- * されなかったクリックで実際に画面遷移してしまい、以降の
- * テストの location を汚すため、横取り側の後に安全側の
- * リスナを置いて既定の遷移だけを止める（横取り側の判定は
- * 先に走るので、検証したい分岐はそのまま通る）。
- */
 function installGuarded(parts: ReturnType<typeof spies>): () => void {
   const uninstall = installClientNavigation(parts);
   document.addEventListener("click", preventDefault);

@@ -9,8 +9,6 @@ const mini = join(here, "fixtures", "mini");
 const miniPlain = join(here, "fixtures", "mini-plain");
 
 async function copyFixture(src: string): Promise<string> {
-  // Test/fixtures/<name> と同じ深さに置く：fixture の設定は相対パスで
-  // フレームワークのソースを import するため、コピーもツリー内に要る。
   const dir = await mkdtemp(join(here, ".tmp-"));
   const app = join(dir, "app");
   await cp(src, app, { recursive: true });
@@ -31,17 +29,12 @@ describe("buildApp client assets", () => {
     const app = await copyFixture(mini);
     await buildApp(app);
 
-    // Island モジュールは loader が import できる形（default export が
-    // コンポーネント）でなければならない。アプリ形式のビルドは entry の
-    // Export を落とすため、lib 形式で作られていることの回帰テスト。
     const islandPath = join(app, "dist", "assets", "islands", "Counter.js");
     const islandModule = (await import(pathToFileURL(islandPath).href)) as {
       default?: unknown;
     };
     expect(typeof islandModule.default).toBe("function");
 
-    // Loader と island は preact の実体を共有しなければならない
-    // （分かれると @preact/signals のフックが描画側に繋がらない）。
     const assetFiles = await readdir(join(app, "dist", "assets"));
     const sharedChunk = assetFiles.find(
       (file) => file.startsWith("shared-") && file.endsWith(".js"),
@@ -67,9 +60,6 @@ describe("buildApp client assets", () => {
       }),
     );
     const bundle = parts.join("\n");
-    // サーババンドルでは @preact/signals を外部として扱う。
-    // バンドルへ取り込むと Node 側の実体と二重に preact の options を
-    // 書き換え、SSR が Cycle detected で落ちる（island のないアプリ）。
     expect(bundle).toContain('from "@preact/signals"');
     expect(bundle).not.toContain("ReactiveTextNode");
   }, 60_000);

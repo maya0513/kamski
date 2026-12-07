@@ -147,7 +147,6 @@ describe("endpoint declaration errors", () => {
     );
     const plainUnion = v.union([v.object({ n: v.number() }), v.object({ s: v.string() })]);
     expect(() => endpoint({ ...base, input: { body: plainUnion } }, okHandler)).not.toThrow();
-    // Query では従来通り使える。
     expect(() =>
       endpoint({ ...base, input: { query: v.object({ n: v.coerce.number() }) } }, okHandler),
     ).not.toThrow();
@@ -190,7 +189,6 @@ describe("call types for generated clients", () => {
       },
       (input) => ({ echo: input.body.text }),
     );
-    // InferObject は交差型で返るため、厳密同一ではなく相互の代入可能性で確かめる。
     expectTypeOf<EndpointCallInput<typeof ep>>().toExtend<{
       body: { text: string };
       query: { n: number };
@@ -213,8 +211,6 @@ describe("call types for generated clients", () => {
       },
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
-    // Query の位置に coerce.number を直接置いた場合、クライアントが
-    // 送るのは入力側（文字列）であり、検証後に数値になる。
     expectTypeOf<EndpointCallInput<typeof ep>>().toEqualTypeOf<{ query: string }>();
   });
 
@@ -223,8 +219,6 @@ describe("call types for generated clients", () => {
       { auth: "public", method: "GET", output, path: "/health" },
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
-    // 宣言のない入力は、空のオブジェクトだけが代入できる
-    // （キーが残っていれば必須プロパティの不足で型エラーになる）。
     const empty: EndpointCallInput<typeof ep> = {};
     expect(Object.keys(empty)).toEqual([]);
     expectTypeOf<EndpointCallOutput<typeof ep>>().toEqualTypeOf<{ ok: boolean }>();

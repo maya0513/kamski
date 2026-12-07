@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { v, type Schema, type StandardSchema } from "../src/index.ts";
 
-/**
- * Standard Schema（v1）準拠の検証。内部の Issue 形（{path, code,
- * message}、出所 prefix 付き）は dispatcher 用に残し、~standard は
- * prefix なしの素の検証として振る舞うことを確認する。
- */
 describe("standard schema props", () => {
   const schemas: [string, Schema<unknown>][] = [
     ["string", v.string()],
@@ -26,7 +21,6 @@ describe("standard schema props", () => {
       expect(standard.version, name).toBe(1);
       expect(standard.vendor, name).toBe("kamski");
       expect(typeof standard.validate, name).toBe("function");
-      // Types は型だけの情報であり、実行時のオブジェクトには現れない。
       expect(standard.types, name).toBeUndefined();
     }
   });
@@ -108,7 +102,6 @@ describe("standard validate for coerce.number", () => {
     const schema: StandardSchema<number, string> = v.coerce.number();
     const types: { input: string; output: number } | undefined = schema["~standard"].types;
     expect(types).toBeUndefined();
-    // V.Infer は従来通り output 側を取り出す。
     const inferred: v.Infer<typeof schema> = 1;
     expect(inferred).toBe(1);
   });

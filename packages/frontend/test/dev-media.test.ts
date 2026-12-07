@@ -74,8 +74,6 @@ describe("dev server with feeds and images (mini-media)", () => {
   it("regenerates image variants when a source image changes", async () => {
     const wide = await readFile(join(miniMedia, "images-alt", "hero.png"));
     await writeFile(join(app, "images", "hero.png"), wide);
-    // ページの srcset が新しいマニフェストに切り替わるまで待つ
-    // （staging の生成物は再ビルドの途中で先に現れるため）。
     const updated = await until(async () => {
       const res = await fetch(`${base}/`);
       return (await res.text()).includes("/images/hero-12w.webp 12w");

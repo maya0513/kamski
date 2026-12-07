@@ -7,8 +7,6 @@ import { resolveConfig, type KamskiConfig } from "../src/config.ts";
 import { defaultImageTransformer } from "../src/build/image-codecs.ts";
 import { generateImages, resolveImageTransformer } from "../src/build/image-generation.ts";
 
-// 寸法をファイル内容（"WxH"）に埋め込む偽の変換器。decode はそれを
-// 読み、encode は形式と寸法と品質をそのままバイト列にする。
 const FAKE_TRANSFORMER = `
 function parseSize(text) {
   const [width, height] = text.split("x").map(Number);
@@ -241,8 +239,6 @@ describe("generateImages with the variant cache", () => {
     const entryDir = await cacheEntryDir(root);
     expect(existsSync(join(entryDir, "meta.json"))).toBe(true);
     const firstVariant = await readFile(join(root, ".kamski", "images", "hero-4w.webp"));
-    // 2回目はキャッシュが使われ、デコード（と変換）が走らないことを、
-    // 既定の変換器の decode を失敗する実装に差し替えて証明する。
     const descriptor = Object.getOwnPropertyDescriptor(defaultImageTransformer, "decode");
     Object.defineProperty(defaultImageTransformer, "decode", {
       value: async () => {
@@ -308,8 +304,6 @@ describe("generateImages with the variant cache", () => {
 
   it("generates normally when the cache location is unusable", async () => {
     const root = await makeCacheApp();
-    // キャッシュの置き場を通常ファイルで塞ぎ、その下への読み書きを
-    // すべて失敗させる。生成自体は従来通り成功しなければならない。
     const cacheBase = join(root, "node_modules", ".cache", "kamski");
     await mkdir(cacheBase, { recursive: true });
     await writeFile(join(cacheBase, "images"), "occupied");

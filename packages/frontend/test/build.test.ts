@@ -176,8 +176,6 @@ describe("scanFiles and loadAppConfig", () => {
 });
 
 async function copyFixture(src: string): Promise<string> {
-  // Test/fixtures/<name> と同じ深さに置く：fixture の設定は相対パスで
-  // フレームワークのソースを import するため、コピーもツリー内に要る。
   const dir = await mkdtemp(join(here, ".tmp-"));
   const app = join(dir, "app");
   await cp(src, app, { recursive: true });
@@ -202,8 +200,6 @@ async function checkFixture(fixture: string): Promise<string> {
       return (e.stdout ?? "") + (e.stderr ?? "");
     },
   );
-  // 生成エントリと利用者ファイル（app 配下）のエラーだけを見る。
-  // フレームワーク自身のソースの検査はパッケージ側のゲートの担当。
   const appPrefix = `${relative(join(here, ".."), app)}/`;
   const blocks = output.split(/^(?=\S.*\(\d+,\d+\): error TS)/mu);
   return blocks.filter((block) => block.startsWith(appPrefix)).join("");
@@ -254,7 +250,6 @@ describe("buildApp", () => {
     const robots = await readFile(join(app, "dist", "robots.txt"), "utf8");
     expect(robots).toContain("User-agent: *");
 
-    // 申告（written）ではなく、実際の出力先にファイルがあること。
     expect(existsSync(join(app, "dist", "assets", "client.js"))).toBe(true);
     expect(existsSync(join(app, "dist", "assets", "islands", "Counter.js"))).toBe(true);
     expect(existsSync(join(app, "dist", "client.js"))).toBe(false);
@@ -301,7 +296,6 @@ describe("buildApp", () => {
     const stale = join(app, "dist", "assets", "islands", "Stale.js");
     await writeFile(stale, "stale");
     expect(existsSync(stale)).toBe(true);
-    // 2 回目は .kamski が残ったままのルートで動き、islands の出力先を空にする。
     const result = await buildApp(app);
     expect(result.written).toContain(join("dist", "assets", "islands", "Counter.js"));
     expect(existsSync(stale)).toBe(false);

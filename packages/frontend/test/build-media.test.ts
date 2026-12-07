@@ -78,7 +78,7 @@ describe("buildApp with site, feeds, and images (mini-media)", () => {
     );
   }, 60_000);
 
-  it("writes no sitemap when site is not configured", async () => {
+  it("does not generate a sitemap of its own when site is not configured", async () => {
     const app = await copyFixture(miniMedia);
     await writeFile(
       join(app, "kamski.config.ts"),
@@ -91,7 +91,6 @@ describe("buildApp with site, feeds, and images (mini-media)", () => {
     );
     await buildApp(app);
     expect(existsSync(join(app, "dist", "sitemap.xml"))).toBe(true);
-    // Without site, the framework generates no sitemap of its own.
     const sitemap = await readFile(join(app, "dist", "sitemap.xml"), "utf8");
     expect(sitemap).toContain("public decoy sitemap");
     const feedXml = await readFile(join(app, "dist", "blog.xml"), "utf8");

@@ -63,8 +63,6 @@ describe("matchPattern", () => {
     expect(matchPattern("/files/[...path]", "/files/%E0%A4%A/b")).toEqual({
       path: "%E0%A4%A/b",
     });
-    // 16進としては正しいが UTF-8 として壊れているエスケープも、
-    // 例外にせずそのままの文字列として扱う。
     expect(matchPattern("/blog/[slug]", "/blog/%E0%A4")).toEqual({ slug: "%E0%A4" });
   });
   it("matches rest segments including empty", () => {

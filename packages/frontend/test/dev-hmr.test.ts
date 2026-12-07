@@ -44,7 +44,6 @@ describe("dev server with middleware files", () => {
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/`);
       expect(res.status).toBe(200);
-      // Dev でもランタイムと同じ規則で middleware を適用する。
       expect(res.headers.get("x-dev-middleware")).toBe("applied");
       expect(await res.text()).toContain("<h1>v03 home</h1>");
       const entry = await readFile(join(app, ".kamski", "entry-server.tsx"), "utf8");
@@ -108,7 +107,6 @@ describe("dev server HMR", () => {
     const entry = await fetch(`${base}/assets/islands/Frame.js`);
     expect(entry.status).toBe(200);
     expect(entry.headers.get("content-type")).toContain("javascript");
-    // エントリは Vite が書き換えた island モジュールへの import を含む。
     expect(await entry.text()).toContain('"/islands/Frame.tsx"');
     const res = await fetch(`${base}/islands/Frame.tsx`);
     expect(res.status).toBe(200);
@@ -153,19 +151,16 @@ describe("dev server HMR", () => {
       const islandFile = join(app, "islands", "Frame.tsx");
       const original = await readFile(islandFile, "utf8");
       await writeFile(islandFile, original.replace("frame", "framed"));
-      // SSR は静かに作り直され、新しい island の中身が反映される。
       const ssrUpdated = await until(async () => {
         const res = await fetch(`${base}/`);
         return (await res.text()).includes("framed outer");
       }, 30_000);
       expect(ssrUpdated).toBe(true);
-      // Vite 側も変換済みモジュールに新しい中身を返す（HMR の配線）。
       const moduleRes = await fetch(`${base}/@fs/${islandFile}`);
       expect(moduleRes.status).toBe(200);
       const code = await moduleRes.text();
       expect(code).toContain("framed");
       expect(code).toContain("__PREFRESH__");
-      // フルリロードの通知は来ていない。
       expect(received).not.toContain("data: reload");
       await writeFile(islandFile, original);
     } finally {

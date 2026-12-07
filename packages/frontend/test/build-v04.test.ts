@@ -10,8 +10,6 @@ const execFileAsync = promisify(execFile);
 const miniV04 = join(here, "fixtures", "mini-v04");
 
 async function copyFixture(src: string): Promise<string> {
-  // Test/fixtures/<name> と同じ深さに置く：fixture の設定は相対パスで
-  // フレームワークのソースを import するため、コピーもツリー内に要る。
   const dir = await mkdtemp(join(here, ".tmp-"));
   const app = join(dir, "app");
   await cp(src, app, { recursive: true });

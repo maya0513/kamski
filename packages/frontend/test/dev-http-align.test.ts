@@ -11,11 +11,6 @@ import type { DevContext, DevState } from "../src/dev/dev.ts";
 import { renderPage } from "../src/render/render.ts";
 import { createRouter } from "../src/routing/router.ts";
 
-/**
- * Dev とランタイムの配信規則の一致の検証：エンドポイントの判定
- * 順序と、_middleware のページ処理への適用を、偽の生成エントリで
- * 直接確かめる（dev-http.test.ts と同じ手法）。
- */
 function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEntryModule {
   return {
     endpointList: [],
@@ -204,7 +199,6 @@ describe("dev delivery rules aligned with the runtime", () => {
     const only = await fetch(`http://127.0.0.1:${portOf(server)}/only.txt`);
     expect(only.status).toBe(200);
     expect(await only.text()).toBe("public-only");
-    // 静的配信は GET／HEAD だけ：HEAD は配信し、POST はページ側へ落ちて 404。
     const head = await fetch(`http://127.0.0.1:${portOf(server)}/only.txt`, { method: "HEAD" });
     expect(head.status).toBe(200);
     const post = await fetch(`http://127.0.0.1:${portOf(server)}/only.txt`, { method: "POST" });

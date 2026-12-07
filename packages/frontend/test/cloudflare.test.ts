@@ -326,7 +326,6 @@ describe("adapter parity (Node vs Cloudflare, same fixture app)", () => {
       hasNotfound: manifest.notfoundFile !== null,
       pages: manifest.routes.map((r) => r.pattern),
     });
-    // Env はテスト側で保持し、fetch の第2引数として渡す。
     workerEnv = { ASSETS: assets };
   }, 120_000);
   afterAll(async () => {

@@ -13,11 +13,6 @@ import { AsyncBoundary, renderPageStream } from "../src/render/stream.ts";
 import { createRouter } from "../src/routing/router.ts";
 import { h } from "preact";
 
-/**
- * Dev-http の単体検証：生成エントリの代わりに偽のモジュールを差し、
- * 実 dev サーバでは作りにくい結果の組み合わせ（両方の描画関数が
- * skipped を返す等）を直接作る。
- */
 function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEntryModule {
   return {
     endpointList: [],

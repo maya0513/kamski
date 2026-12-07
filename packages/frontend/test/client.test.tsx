@@ -196,8 +196,6 @@ describe("mountIslands", () => {
     expect(message).not.toContain("not a component");
   });
   it("hydrates load islands in place and renders only islands from scratch", async () => {
-    // 既存 DOM の属性は hydrate が信頼して残し、render は作り直す。
-    // SSR にコンポーネントが知らない属性を付けておくと経路が見分けられる。
     const stale = '<button type="button" data-ssr="1">stale</button>';
     setupPage("load", { initial: 8 }, { ssr: stale });
     await mountIslands({ importModule: importCounter });

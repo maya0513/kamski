@@ -135,15 +135,11 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
     expect(clientModule).toContain("createApiClient<EndpointMap>");
   }, 60_000);
 
-  it("serves endpoints and runtime load pages through the worker adapter, with env passed to createCtx", async () => {
+  it("serves endpoints and runtime load pages through the worker adapter, with env passed to createCtx on the first bind only", async () => {
     const app = await copyFixture(miniFull);
     await buildApp(app);
     const config = await loadAppConfig(app);
     const manifest = buildRouteManifest(await scanFiles(join(app, config.routesDir)));
-    // ビルドでは BuildApp が同じモジュールを読み込み済みで、
-    // 描画（renderAll）が ctx を先に作ってしまう。
-    // Workers の isolate ではモジュールが新規に読み込まれる
-    // ため、テストでも読み直して初期状態にする。
     const entry = (await import(
       `${pathToFileURL(join(app, ".kamski", "server", "entry-server.js")).href}?worker=1`
     )) as ServerEntryModule;
@@ -169,7 +165,6 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
     });
     expect(health.status).toBe(200);
     expect(await health.json()).toEqual({ greeting: "hello from worker env", status: "ok" });
-    // 最初の bind が勝つ。ctx は isolate の中で一度だけ作られる。
     const again = await worker.fetch(new Request("http://localhost/api/health"), {
       ASSETS: assets,
       GREETING: "changed",

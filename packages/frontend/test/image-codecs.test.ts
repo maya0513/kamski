@@ -38,7 +38,6 @@ describe("defaultImageTransformer (WASM codecs)", () => {
     const source = solidImage(4, 3);
     const encoded = await defaultImageTransformer.encode(source, "png", 80);
     expect(encoded).toBeInstanceOf(Uint8Array);
-    // PNG signature (137, 80, 78, 71).
     expect(encoded[0]).toBe(137);
     expect(encoded[1]).toBe(80);
     expect(encoded[2]).toBe(78);
@@ -52,7 +51,6 @@ describe("defaultImageTransformer (WASM codecs)", () => {
   it("round-trips JPEG and WebP with matching dimensions", async () => {
     const source = solidImage(6, 4);
     const jpeg = await defaultImageTransformer.encode(source, "jpeg", 90);
-    // JPEG SOI marker (255, 216).
     expect(jpeg[0]).toBe(255);
     expect(jpeg[1]).toBe(216);
     const decodedJpeg = await defaultImageTransformer.decode(jpeg, "jpeg");
@@ -89,7 +87,6 @@ describe("defaultImageTransformer (WASM codecs)", () => {
     expect(valid.width).toBe(1);
     expect(valid.colorSpace).toBe("srgb");
     expect(() => new ImageDataCtor(new Uint8ClampedArray(3), 1, 1)).toThrow(RangeError);
-    // A second transformer call keeps the same constructor (no re-install).
     await defaultImageTransformer.encode(solidImage(1, 1), "png", 80);
     expect((globalThis as { ImageData?: unknown }).ImageData).toBe(before);
   });
@@ -110,7 +107,6 @@ describe("codec loading failures", () => {
   it("reads a real codec wasm through the package layout", async () => {
     const bytes = await readCodecWasm("@jsquash/png", "codec/pkg/squoosh_png_bg.wasm");
     expect(bytes.length).toBeGreaterThan(1000);
-    // WASM magic (0, 97, 115, 109).
     expect(bytes[0]).toBe(0);
     expect(bytes[1]).toBe(97);
     expect(bytes[2]).toBe(115);

@@ -22,8 +22,6 @@ async function until(check: () => boolean | Promise<boolean>, timeoutMs: number)
 }
 
 async function copyFixture(src: string): Promise<string> {
-  // Test/fixtures/<name> と同じ深さに置く：fixture の設定は相対パスで
-  // フレームワークのソースを import するため、コピーもツリー内に要る。
   const dir = await mkdtemp(join(here, ".tmp-"));
   const app = join(dir, "app");
   await cp(src, app, { recursive: true });
@@ -33,7 +31,6 @@ async function copyFixture(src: string): Promise<string> {
 describe("dev server content types", () => {
   it("serves public files with the content type for their extension", async () => {
     const app = await copyFixture(miniV03);
-    // _404 があるとプレーンな 404 にならないため、このコピーでは外す。
     await rm(join(app, "routes", "_404.tsx"));
     const files: [string, string][] = [
       ["style.css", "text/css; charset=utf-8"],
@@ -177,7 +174,6 @@ describe("dev server binding", () => {
 describe("dev server rebuild queueing", () => {
   it("stops rebuilding after queued edits are applied", async () => {
     const app = await copyFixture(miniV03);
-    // 読み込みに時間のかかる island を置き、ビルド中の編集を再現する。
     await writeFile(
       join(app, "islands", "Slow.ts"),
       'import { h } from "preact";\n' +

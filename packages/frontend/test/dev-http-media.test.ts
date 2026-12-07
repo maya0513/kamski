@@ -9,11 +9,6 @@ import { createRequestHandler } from "../src/dev/dev-http.ts";
 import type { DevContext, DevState } from "../src/dev/dev.ts";
 import { createRouter } from "../src/routing/router.ts";
 
-/**
- * Dev-http の生成物配信（フィードと生成画像）の単体検証。生成
- * フィードは public の同名ファイルより優先され、生成画像は
- * staging（.kamski/images）から配信される。
- */
 function fakeModule(): ServerEntryModule {
   return {
     endpointList: [],

@@ -7,8 +7,6 @@ const here = import.meta.dirname;
 const miniV03 = join(here, "fixtures", "mini-v03");
 
 async function copyFixture(src: string): Promise<string> {
-  // Test/fixtures/<name> と同じ深さに置く：fixture の設定は相対パスで
-  // フレームワークのソースを import するため、コピーもツリー内に要る。
   const dir = await mkdtemp(join(here, ".tmp-"));
   const app = join(dir, "app");
   await cp(src, app, { recursive: true });
@@ -313,9 +311,7 @@ describe("dev server lifecycle", () => {
       expect(ended).toBe(true);
     } finally {
       controller.abort();
-      await server.close().catch(() => {
-        // すでに閉じている場合は何もしない。
-      });
+      await server.close().catch(() => {});
     }
   }, 60_000);
 });
@@ -325,13 +321,11 @@ describe("dev server rebuild queueing", () => {
     const app = await copyFixture(miniV03);
     const server = await startDevServer(app, { port: 0 });
     try {
-      // Routes を通常ファイルに置き換えると、走査が ENOTDIR で失敗する。
       await rm(join(app, "routes"), { force: true, recursive: true });
       await writeFile(join(app, "routes"), "not a directory\n");
       await new Promise((resolvePromise) => {
         setTimeout(resolvePromise, 1200);
       });
-      // ポーリングが失敗しても、読み込み済みのモジュールで描画は続く。
       const res = await fetch(`http://127.0.0.1:${server.port}/`);
       expect(res.status).toBe(200);
     } finally {
