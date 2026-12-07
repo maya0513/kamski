@@ -1,0 +1,56 @@
+name: Release
+
+# 版タグ（v*）の push と手動実行のときだけ動く。通常の push / pull request では発火しない。
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+# リリースは同じ対象で二重に走らせず、途中で打ち切らない。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    # npm の trusted publishing (OIDC) には id-token: write が要る。長期トークンは使わない。
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      # pnpm の版はルート package.json の packageManager 指定に従う。
+      - uses: pnpm/action-setup@v6
+      # Node の版は mise.toml と同じく LTS を使う。
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # タグと両パッケージの version が一致しない場合は、公開せずにここで失敗させる。
+      # 手動実行（タグなし）では、両パッケージの version が互いに一致することだけを確認する。
+      - name: Verify the release version
+        run: node .github/scripts/check-release-version.mjs "${{ github.ref_type == 'tag' && github.ref_name || '' }}"
+      # frontend の型検査とテストは backend の dist（型と実体）を参照するため、pack を先に行う。
+      - name: Pack both packages
+        run: pnpm run build
+      - name: Lint, format and type check
+        run: pnpm run check
+      # カバレッジの閾値（全指標100%）は各パッケージの vite.config.ts が強制する。
+      - name: Test with coverage
+        run: pnpm run test
+      # site と examples のビルドは、pack 済みの CLI を使うため pack の後に置く。
+      - name: Build the site
+        run: pnpm --filter @kamski/site run build
+      - name: Build the example app
+        run: pnpm --filter @kamski-example/basic run build
+      # frontend は backend に依存するため、backend から先に公開する。
+      # 認証は trusted publishing (OIDC) で、pnpm がトークン交換と provenance の付与を行う。
+      - name: Publish @kamski-js/backend
+        run: pnpm --filter @kamski-js/backend publish --access public --no-git-checks
+      - name: Publish @kamski-js/frontend
+        run: pnpm --filter @kamski-js/frontend publish --access public --no-git-checks
