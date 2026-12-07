@@ -98,8 +98,7 @@ describe("matching and the validation gate", () => {
     await expect(decoded.json()).resolves.toEqual({ id: "a b" });
     const malformed = await call("/users/%E0%A4%A");
     await expect(malformed.json()).resolves.toEqual({ id: "%E0%A4%A" });
-    // 16進としては正しいが UTF-8 として壊れているエスケープも、
-    // 例外にせずそのままの文字列として扱う。
+    // 16進としては正しいが UTF-8 として壊れているエスケープも、例外にせずそのままの文字列として扱う。
     const brokenUtf8 = await call("/users/%E0%A4");
     await expect(brokenUtf8.json()).resolves.toEqual({ id: "%E0%A4" });
     const bad = await call("/users/a");
