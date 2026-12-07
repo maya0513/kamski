@@ -79,6 +79,9 @@ export interface SessionManager<T> {
 
 const DEFAULT_COOKIE_NAME = "kamski_session";
 
+/** 署名キャッシュの上限件数。超えたら丸ごと空にする（下記の sign を参照）。 */
+const SIGN_CACHE_LIMIT = 1024;
+
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) {
@@ -154,10 +157,30 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
       false,
       ["sign"],
     );
+  // 署名は (鍵, ペイロード) の決定的な関数であり、同じペイロードに
+  // 対する結果はマネージャの寿命の間は変わらない。検証（セッション
+  // id への署名）と CSRF トークンの導出は、同じセッションへの要求の
+  // たびに同じペイロードを署名するため、結果をマネージャ単位で
+  // 覚えて WebCrypto の往復（実測で要求あたりの下限になっていた）を
+  // 省く。覚えるのは署名の文字列だけであり、保存側の読み取りは
+  // 従来通り毎回行う（データの鮮度は落とさない）。件数には上限を
+  // 設け、上限を超えたら丸ごと空にする（値は決定的なので、消えても
+  // 再計算で同じ結果になる）。署名の比較自体は従来通り
+  // timingSafeEqual で行い、キャッシュの有無で比較の方法は変えない。
+  const signCache = new Map<string, string>();
   const sign = async (payload: string): Promise<string> => {
+    const cached = signCache.get(payload);
+    if (cached !== undefined) {
+      return cached;
+    }
     const key = await keyPromise,
-      signature = await crypto.subtle.sign("HMAC", key, textEncoder.encode(payload));
-    return bytesToBase64Url(new Uint8Array(signature));
+      signature = await crypto.subtle.sign("HMAC", key, textEncoder.encode(payload)),
+      result = bytesToBase64Url(new Uint8Array(signature));
+    if (signCache.size >= SIGN_CACHE_LIMIT) {
+      signCache.clear();
+    }
+    signCache.set(payload, result);
+    return result;
   };
   // 同一リクエストに対する署名検証は一度だけにする。ここで覚えるのは
   // 「この Cookie の署名が正しいか」という、リクエストの間は変わらない

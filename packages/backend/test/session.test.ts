@@ -212,4 +212,29 @@ describe("session requirements", () => {
     expect(a).not.toBe(b);
     expect(a).toMatch(/^[A-Za-z0-9_-]+$/u);
   });
+
+  it("keeps verifying after the sign cache overflows and is cleared", async () => {
+    const sessions = manager(),
+      { session, setCookie } = await sessions.createSession({ userId: "7" }),
+      pair = cookiePair(setCookie),
+      token = await sessions.issueCsrfToken(session.id);
+    // 署名キャッシュの上限（1024件）を超えるだけの別ペイロードを
+    // 署名し、キャッシュの全消去を踏ませる。値は決定的なので、
+    // 消去後も同じトークンが再計算で一致しなければならない。
+    for (let i = 0; i < 1100; i += 1) {
+      await sessions.issueCsrfToken(`dummy-${i}`);
+    }
+    const req = sessions.csrfRequirement(),
+      okResult = await req.resolve(
+        new Request("http://localhost/", {
+          headers: { cookie: pair, "x-csrf-token": token },
+        }),
+        null,
+      );
+    expect(okResult).toEqual({ ok: true, value: true });
+    await expect(sessions.readSession(requestWithCookie(pair))).resolves.toEqual({
+      data: { userId: "7" },
+      id: session.id,
+    });
+  });
 });
