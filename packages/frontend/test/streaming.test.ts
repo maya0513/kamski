@@ -11,7 +11,7 @@ import {
   type RuntimeEntry,
   type RuntimeStreamResult,
 } from "../src/routing/runtime.ts";
-import { startServer, type RuntimeServer } from "../src/server/server.ts";
+import { startServer, type RuntimeServer } from "../src/server/node.ts";
 import type { IslandInstance } from "../src/render/island.ts";
 
 const here = import.meta.dirname;

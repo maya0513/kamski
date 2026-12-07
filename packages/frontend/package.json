@@ -26,8 +26,8 @@
       "types": "./dist/dev/dev.d.ts"
     },
     "./server": {
-      "import": "./dist/server/server.js",
-      "types": "./dist/server/server.d.ts"
+      "import": "./dist/server/node.js",
+      "types": "./dist/server/node.d.ts"
     },
     "./cloudflare": {
       "import": "./dist/server/cloudflare.js",

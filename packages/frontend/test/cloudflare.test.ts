@@ -12,7 +12,7 @@ import { buildRouteManifest } from "../src/routing/manifest.ts";
 import { renderPage } from "../src/render/render.ts";
 import type { RuntimeEntry } from "../src/routing/runtime.ts";
 import type { Middleware } from "../src/routing/middleware.ts";
-import { startServer, type RuntimeServer } from "../src/server/server.ts";
+import { startServer, type RuntimeServer } from "../src/server/node.ts";
 
 const here = import.meta.dirname;
 const miniStatic = join(here, "fixtures", "mini-static");

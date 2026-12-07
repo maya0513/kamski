@@ -73,7 +73,7 @@ export default defineConfig({
       },
       {
         // 生成バンドルの形は契約で固定される動的境界。応答の書き込みは順序が要るため逐次にする。
-        files: ["src/server/server.ts"],
+        files: ["src/server/node.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
           "typescript/non-nullable-type-assertion-style": "off",
@@ -228,7 +228,7 @@ export default defineConfig({
       "src/vite.ts",
       "src/build/build.ts",
       "src/dev/dev.ts",
-      "src/server/server.ts",
+      "src/server/node.ts",
       "src/server/cloudflare.ts",
       "src/server/bun.ts",
       "src/cli/cli.ts",

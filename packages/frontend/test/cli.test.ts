@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { main } from "../src/cli/cli.ts";
 
-vi.mock("../src/server/server.ts", () => ({
+vi.mock("../src/server/node.ts", () => ({
   startServer: async () => {
     await Promise.resolve();
     return {

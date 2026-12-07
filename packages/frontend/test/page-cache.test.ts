@@ -2,7 +2,7 @@ import { cp, mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { cacheKeyFor, PageCache, requestMayUseCache } from "../src/routing/page-cache.ts";
-import { startServer, type RuntimeServer } from "../src/server/server.ts";
+import { startServer, type RuntimeServer } from "../src/server/node.ts";
 
 describe("PageCache", () => {
   it("returns stored values until the ttl expires", () => {

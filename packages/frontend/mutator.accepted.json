@@ -9,7 +9,7 @@
   },
   "11a2gjposwi": {
     "reason": "path.join は先頭にスラッシュのある相対パスも outDir 配下へ結合するため、slice を外しても静的ファイルの解決先は変わらない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/server.ts:48:51 pathname.slice(1) -> pathname"
+    "where": "src/server/node.ts:48:51 pathname.slice(1) -> pathname"
   },
   "12kddi7aswd": {
     "reason": "Vite dev サーバが変換するモジュールは、先に buildPass のバンドル（同一エイリアスで、そちらはテストで担保済み）を通過しており、接頭辞付きの類似名がこのエイリアスに到達する経路はない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
@@ -25,7 +25,7 @@
   },
   "13l9bf1ncqs": {
     "reason": "ランタイムのディスパッチは api を先に判定するため、ページ用ルータに api ルートが混ざっても到達しない。手動で変異を適用し、server と runtime のテストが全て通ることを確認した",
-    "where": "src/server/server.ts:135:11 manifest.routes .filter((r) => r.kind === \"page\") -> manifest.routes"
+    "where": "src/server/node.ts:135:11 manifest.routes .filter((r) => r.kind === \"page\") -> manifest.routes"
   },
   "1411yrl2y8l": {
     "reason": "テスト選択の漏れによる見かけの生存：変異を手で適用すると cloudflare.test.ts の3件（root の候補探索とパリティ2件）が失敗することを確認済み",
@@ -85,7 +85,7 @@
   },
   "1as8bjo63cn": {
     "reason": "静的候補を常に3つにしても、実ファイルがある場合は先頭の候補で一致し、外れた候補は読み取りに失敗するだけで、解決結果は変わらない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/server.ts:49:20 pathname === \"/\" -> false"
+    "where": "src/server/node.ts:49:20 pathname === \"/\" -> false"
   },
   "1ba4tqditrd": {
     "reason": "bin の入口行であり、テストから import されないのが正しい",
@@ -97,11 +97,11 @@
   },
   "1bpfkwdbgh3": {
     "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/server/server.ts:122:29 \".kamski\" -> \"\""
+    "where": "src/server/node.ts:122:29 \".kamski\" -> \"\""
   },
   "1bu9vdm4po5": {
     "reason": "比較対象を空文字列にしても、通常の pathname では一致せず、条件を false にした変異と同じ結果になるため等価。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/server.ts:49:33 \"/\" -> \"\""
+    "where": "src/server/node.ts:49:33 \"/\" -> \"\""
   },
   "1bv1y4i50cw": {
     "reason": "手動シミュレーションで既存テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
@@ -233,7 +233,7 @@
   },
   "1v7loktnj10": {
     "reason": "Node の http サーバは HEAD 応答の本文を送らないため、メソッド名の比較が外れても外形は変わらない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/server.ts:107:22 \"HEAD\" -> \"\""
+    "where": "src/server/node.ts:107:22 \"HEAD\" -> \"\""
   },
   "1vjpgzncnqk": {
     "reason": "await を外しても sendNotfound 自体は実行され応答は最後まで書かれるため、完了タイミングの差は観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
@@ -245,7 +245,7 @@
   },
   "1wkvabt5rz0": {
     "reason": "await を外しても close 自体は発行され、その完了タイミングはサーバの利用側から観測できない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/server.ts:50:7 await new Promise<void>((resolvePromise) => { http.close(()  -> new Promise<void>((resolvePromise) => { http.close(() => { r"
+    "where": "src/server/node.ts:50:7 await new Promise<void>((resolvePromise) => { http.close(()  -> new Promise<void>((resolvePromise) => { http.close(() => { r"
   },
   "1z8j4qlaemh": {
     "reason": "dirtyNotify は初期値もキューの再実行後の再代入も true で、||= と &&= の差はビルド中の変更が重なったときの二重通知の有無としてしか現れず、タイミング依存で観測できない。手動で変異を適用し、dev-serve のテストが全て通ることを確認した",
@@ -277,7 +277,7 @@
   },
   "215532nnrtk": {
     "reason": "パス結合の空セグメントは join で無視されるため、バンドルのパスは変わらない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/server.ts:122:40 \".kamski\", \"server\", \"entry-server.js\" -> \".kamski\", \"\", \"entry-server.js\""
+    "where": "src/server/node.ts:122:40 \".kamski\", \"server\", \"entry-server.js\" -> \".kamski\", \"\", \"entry-server.js\""
   },
   "21dx0toerxf": {
     "reason": "jsx オプションは現行ツールチェーンのデフォルトと同一で、除去や変更をしても生成物は変わらない。build.ts 側の同種の変異と同じ扱い",
@@ -285,7 +285,7 @@
   },
   "21tb5pngs9j": {
     "reason": "map の中の await を外しても、Promise.all が各 Promise を解決するため等価な変異。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/server.ts:53:24 await readFileOrNull(join(outDir, candidate)) -> readFileOrNull(join(outDir, candidate))"
+    "where": "src/server/node.ts:53:24 await readFileOrNull(join(outDir, candidate)) -> readFileOrNull(join(outDir, candidate))"
   },
   "22rfr92nqif": {
     "reason": "テスト環境では kamski の解決が node の exports 経由でも同じ実体に届くため、alias の有無は観測できない。手動で変異を適用し、build 系テストが全て通ることを確認した",
@@ -337,7 +337,7 @@
   },
   "29twzbvrr7n": {
     "reason": "手動で変異を適用すると、listen の完了を待たずに address() を読んで TypeError になり、server のテストが失敗することを確認した。mutator の実行ではこの失敗が観測されなかった",
-    "where": "src/server/server.ts:42:3 await new Promise<void>((resolvePromise, rejectPromise) => … -> new Promise<void>((resolvePromise, rejectPromise) => { http…"
+    "where": "src/server/node.ts:42:3 await new Promise<void>((resolvePromise, rejectPromise) => … -> new Promise<void>((resolvePromise, rejectPromise) => { http…"
   },
   "2bl6h20rcy4": {
     "reason": "Preact の render/hydrate は island 内の管理外要素を保持するため、kamski-children の切り離しと再追加の有無で最終 DOM は変わらない。単一ルート、フラグメント、入れ子 island、only の実 SSR など複数形状で実測して確認した。切り離しは防御的処理として残す",
@@ -417,7 +417,7 @@
   },
   "2qzjoe3p2l": {
     "reason": "Node の http サーバは HEAD 応答の本文を送らないため、早期 return のブロックを消しても外形は変わらない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/server.ts:107:30 { res.end(); return; } -> {}"
+    "where": "src/server/node.ts:107:30 { res.end(); return; } -> {}"
   },
   "2refohuil5": {
     "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
@@ -437,7 +437,7 @@
   },
   "3u4mhlg516": {
     "reason": "404 ページが無いアプリではエントリに \"/404\" モジュールが登録されず、renderRoute が skipped を返すため、平の 404 に落ちて振る舞いは変わらない。手動で変異を適用し、server と runtime のテストが全て通ることを確認した",
-    "where": "src/server/server.ts:26:22 manifest.notfoundFile !== null -> true"
+    "where": "src/server/node.ts:26:22 manifest.notfoundFile !== null -> true"
   },
   "4bi9ce39wq": {
     "reason": "dirtyNotify の初期値は、初回のビルド中にもう一度変更が重なる窓でしか効かず、その差はタイミング依存で安定して観測できない。手動で変異を適用し、dev-serve のテストが全て通ることを確認した",
@@ -445,7 +445,7 @@
   },
   "57q0iacd6r": {
     "reason": "ランタイムのディスパッチは api を先に判定するため、ページ用ルータに api ルートが混ざっても到達しない。手動で変異を適用し、server と runtime のテストが全て通ることを確認した",
-    "where": "src/server/server.ts:136:28 r.kind === \"page\" -> true"
+    "where": "src/server/node.ts:136:28 r.kind === \"page\" -> true"
   },
   "5h6g0henb4": {
     "reason": "GET の有無は hasGetExport が型付きプロパティで判定しており、この項目はメソッド列挙でしか使われず、空文字列はいかなる export 名とも一致しないため観測できない",
@@ -517,7 +517,7 @@
   },
   "jwr4pi2qwb": {
     "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/server/server.ts:122:50 \"entry-server.js\" -> \"\""
+    "where": "src/server/node.ts:122:50 \"entry-server.js\" -> \"\""
   },
   "jz90c5unfz": {
     "reason": "await を外してもビルド自体は発行され、後続のバンドル読み込みは次回のポーリングやリクエストで追いつくため、完了タイミングの差は安定して観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
@@ -529,7 +529,7 @@
   },
   "mljot0svs3": {
     "reason": "Node の http サーバは HEAD 応答の本文を送らないため、writeResponse の早期 return を消しても外形は変わらない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/server.ts:107:7 req.method === \"HEAD\" -> false"
+    "where": "src/server/node.ts:107:7 req.method === \"HEAD\" -> false"
   },
   "namxazu96": {
     "reason": "SSE 切断時の clients からの除去のみ。残ってもサーバ終了時にまとめて閉じられ、観測可能な振る舞いの差はない",
@@ -597,7 +597,7 @@
   },
   "v0zm8zplg5": {
     "reason": "`.html` 候補を空文字列にしても、その候補はディレクトリの読み取りで失敗し、他の候補による解決結果は変わらない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/server.ts:49:53 `${rel}.html` -> ``"
+    "where": "src/server/node.ts:49:53 `${rel}.html` -> ``"
   },
   "v6iaywho61": {
     "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",

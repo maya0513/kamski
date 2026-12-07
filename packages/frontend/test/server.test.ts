@@ -3,7 +3,7 @@ import { connect } from "node:net";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
-import { startServer, type RuntimeServer } from "../src/server/server.ts";
+import { startServer, type RuntimeServer } from "../src/server/node.ts";
 
 const here = import.meta.dirname;
 const miniStatic = join(here, "fixtures", "mini-static");

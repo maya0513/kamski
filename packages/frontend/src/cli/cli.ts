@@ -28,7 +28,7 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (command === "start") {
-    const { startServer } = await import("../server/server.ts");
+    const { startServer } = await import("../server/node.ts");
     const server = await startServer(resolve(root ?? "."));
     console.log(`server: http://localhost:${server.port}/`);
     return 0;
