@@ -52,8 +52,8 @@ describe("scaffoldProject", () => {
     const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     expect(pkg).toEqual({
       dependencies: {
-        "@kamski-js/backend": "^0.10.0",
-        "@kamski-js/frontend": "^0.10.0",
+        "@kamski-js/backend": "^0.10.1",
+        "@kamski-js/frontend": "^0.10.1",
         "@preact/signals": "^2.11.4",
         preact: "^11.2.0",
       },
