@@ -4,6 +4,7 @@
  * 行う。型の例外は、集約点で unknown を経由する変換だけである。
  */
 import { join } from "node:path";
+import { pageCacheSource } from "./build-helpers.ts";
 import { islandNameFromFile } from "./island.ts";
 
 export function serverEntrySource(args: {
@@ -38,11 +39,15 @@ export function serverEntrySource(args: {
     'import { h, type ComponentType, type VNode } from "preact";',
     "import {",
     "  assertNoEndpointConflicts,",
+    "  cacheKeyFor,",
     "  composePage,",
     "  expandStaticPaths,",
     "  layoutPatternsFor,",
     "  markdownRoute,",
+    "  normalizePageCache,",
+    "  PageCache,",
     "  renderPage,",
+    "  requestMayUseCache,",
     "  resolveLoadOutcome,",
     "  type ExpandedPath,",
     "  type IslandInfo,",
@@ -136,6 +141,7 @@ export function serverEntrySource(args: {
       : "export const middleware: Middleware | null = middlewareFn as unknown as Middleware;",
     ...ctxSource(args.serverFile !== null),
     ...backendSource(args),
+    ...pageCacheSource(),
     "export const features = {",
     "  endpointCount: endpointList.length,",
     "  hasLoad: Object.values(modules).some((mod) => mod.load !== undefined),",
@@ -208,42 +214,6 @@ function backendSource(args: { pages: { pattern: string }[]; endpointsFiles: str
     "  return dispatchRequest(backendRoutes, request, { ctx: await ensureCtx() });",
     "}",
   ];
-}
-
-export function loaderEntrySource(
-  frameworkClient: string,
-  options?: { navigation?: boolean },
-): string {
-  const lines = [
-    "// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。",
-  ];
-  if (options?.navigation === true) {
-    // CSR ナビゲーションの有効化は loader の生成で決める。ページ側の
-    // HTML は、island のないページにも同じ loader を指すスクリプトを
-    // 1つ置くだけでよい（renderDocument の navigationSrc）。
-    lines.push(
-      `import { installClientNavigation, mountIslands } from ${JSON.stringify(frameworkClient)};`,
-      "installClientNavigation();",
-      "await mountIslands();",
-      "",
-    );
-  } else {
-    lines.push(
-      `import { mountIslands } from ${JSON.stringify(frameworkClient)};`,
-      "await mountIslands();",
-      "",
-    );
-  }
-  return lines.join("\n");
-}
-
-export function islandEntrySource(islandAbsFile: string): string {
-  return [
-    "// kamski build が生成する island エントリ。型検査は利用者プロジェクト側で行う。",
-    `import def from ${JSON.stringify(islandAbsFile)};`,
-    "export default def.definition.component;",
-    "",
-  ].join("\n");
 }
 
 function renderFunctionsSource(hasAppShell: boolean): string[] {
@@ -375,6 +345,18 @@ function renderFunctionsSource(hasAppShell: boolean): string[] {
     "  const mod = modules[pattern];",
     "  if (mod === undefined) throw new Error(`unknown page pattern: ${pattern}`);",
     "  if (mod.prerender !== false) return { skipped: true };",
+    "  const cacheDecl = pageCacheDecls.get(pattern);",
+    "  if (cacheDecl !== undefined && requestMayUseCache(request)) {",
+    "    const key = cacheKeyFor(pattern, _pathname);",
+    "    const hit = pageCache.get(key, Date.now());",
+    "    if (hit !== undefined) return hit;",
+    "    const outcome = await runLoad(pattern, mod, params, request);",
+    "    const result = outcomeToResult(pattern, mod, params, outcome, config, request);",
+    '    if ("page" in result) {',
+    "      pageCache.set(key, result, { now: Date.now(), tags: cacheDecl.tags, ttlMs: cacheDecl.ttlMs });",
+    "    }",
+    "    return result;",
+    "  }",
     "  const outcome = await runLoad(pattern, mod, params, request);",
     "  return outcomeToResult(pattern, mod, params, outcome, config, request);",
     "}",
@@ -382,4 +364,10 @@ function renderFunctionsSource(hasAppShell: boolean): string[] {
   ];
 }
 
-export { routeTypesSource, workerEntrySource, wranglerConfigSource } from "./entry-types.ts";
+export {
+  islandEntrySource,
+  loaderEntrySource,
+  routeTypesSource,
+  workerEntrySource,
+  wranglerConfigSource,
+} from "./entry-types.ts";

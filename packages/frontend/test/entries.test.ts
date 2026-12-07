@@ -51,6 +51,18 @@ describe("serverEntrySource runtime wiring", () => {
     expect(source).toContain("...(request === undefined ? {} : { request })");
   });
 
+  it("wires the declared page cache into the runtime renderer", () => {
+    const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
+    expect(source).toContain(
+      "pageCacheDecls.set(pattern, normalizePageCache(pattern, mod.cache));",
+    );
+    expect(source).toContain("export function invalidatePageCache(tags: string[]): void {");
+    expect(source).toContain("if (cacheDecl !== undefined && requestMayUseCache(request)) {");
+    expect(source).toContain(
+      "pageCache.set(key, result, { now: Date.now(), tags: cacheDecl.tags, ttlMs: cacheDecl.ttlMs });",
+    );
+  });
+
   it("imports and re-exports the root middleware when a middleware file exists", () => {
     const source = serverEntrySource({
       appFile: null,

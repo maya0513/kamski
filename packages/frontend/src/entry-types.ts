@@ -1,6 +1,7 @@
 /**
  * 生成エントリのうち、型宣言（types.d.ts）と Cloudflare Workers の
- * 入口・wrangler 設定を組み立てる部分（entries.ts から分割）。
+ * 入口・wrangler 設定、クライアント側の loader / island エントリを
+ * 組み立てる部分（entries.ts から分割）。
  * ルートの型は静的チェック用であり、実行時の経路とは独立している。
  */
 import type { KamskiConfig } from "./config.ts";
@@ -68,6 +69,42 @@ export function workerEntrySource(args: {
     `  hasNotfound: ${args.hasNotfound},`,
     `  pages: ${JSON.stringify(args.pages)},`,
     "});",
+    "",
+  ].join("\n");
+}
+
+export function loaderEntrySource(
+  frameworkClient: string,
+  options?: { navigation?: boolean },
+): string {
+  const lines = [
+    "// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。",
+  ];
+  if (options?.navigation === true) {
+    // CSR ナビゲーションの有効化は loader の生成で決める。ページ側の
+    // HTML は、island のないページにも同じ loader を指すスクリプトを
+    // 1つ置くだけでよい（renderDocument の navigationSrc）。
+    lines.push(
+      `import { installClientNavigation, mountIslands } from ${JSON.stringify(frameworkClient)};`,
+      "installClientNavigation();",
+      "await mountIslands();",
+      "",
+    );
+  } else {
+    lines.push(
+      `import { mountIslands } from ${JSON.stringify(frameworkClient)};`,
+      "await mountIslands();",
+      "",
+    );
+  }
+  return lines.join("\n");
+}
+
+export function islandEntrySource(islandAbsFile: string): string {
+  return [
+    "// kamski build が生成する island エントリ。型検査は利用者プロジェクト側で行う。",
+    `import def from ${JSON.stringify(islandAbsFile)};`,
+    "export default def.definition.component;",
     "",
   ].join("\n");
 }

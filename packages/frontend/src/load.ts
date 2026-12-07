@@ -36,6 +36,52 @@ export type LoadResult = Record<string, unknown> | RedirectResult | NotFoundResu
 /** ページモジュールが export する load 関数の形。 */
 export type LoadFunction = (context: LoadContext) => Promise<LoadResult> | LoadResult;
 
+/**
+ * Load ページの明示キャッシュの宣言（prerender = false のページが
+ * export する）。既定はキャッシュなしであり、宣言したページだけが
+ * ランタイム内のメモリに結果を保持する。認証が絡む要求では宣言が
+ * あっても使わない（requestMayUseCache が安全側の規則を持つ）。
+ */
+export interface PageCacheDeclaration {
+  /** 保持期間（秒）。正の有限数でなければならない。 */
+  ttl: number;
+  /** 無効化のタグ。invalidatePageCache に渡してまとめて消せる。 */
+  tags?: string[];
+}
+
+/** 検証済みのキャッシュ宣言（生成エントリの内部表現）。 */
+export interface NormalizedPageCache {
+  ttlMs: number;
+  tags: string[];
+}
+
+/**
+ * キャッシュ宣言を検証して内部表現に変える。不正な宣言は、
+ * 起動時（生成エントリの読み込み時）に TypeError で落とす。
+ */
+export function normalizePageCache(
+  pattern: string,
+  declaration: PageCacheDeclaration,
+): NormalizedPageCache {
+  if (
+    typeof declaration.ttl !== "number" ||
+    !Number.isFinite(declaration.ttl) ||
+    declaration.ttl <= 0
+  ) {
+    throw new TypeError(`cache for ${pattern} must declare a positive finite ttl in seconds`);
+  }
+  const tags = declaration.tags ?? [];
+  if (!Array.isArray(tags)) {
+    throw new TypeError(`cache for ${pattern} must declare tags as an array of strings`);
+  }
+  for (const tag of tags) {
+    if (typeof tag !== "string" || tag.length === 0) {
+      throw new TypeError(`cache for ${pattern} must use non-empty string tags`);
+    }
+  }
+  return { tags: [...tags], ttlMs: declaration.ttl * 1000 };
+}
+
 /** リダイレクトの結果値を作る。status は 3xx でなければならない。 */
 export function redirect(url: string, status = 302): RedirectResult {
   if (url.length === 0) {

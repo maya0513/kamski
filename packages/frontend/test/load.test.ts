@@ -3,9 +3,11 @@ import {
   isNotFoundResult,
   isPropsObject,
   isRedirectResult,
+  normalizePageCache,
   notFound,
   redirect,
   resolveLoadOutcome,
+  type PageCacheDeclaration,
 } from "../src/load.ts";
 
 describe("redirect and notFound results", () => {
@@ -87,5 +89,37 @@ describe("resolveLoadOutcome", () => {
     expect(() => resolveLoadOutcome("/p", { request: null })).toThrow(
       'load for /p must not return the reserved keys "params" or "request" in props',
     );
+  });
+});
+
+describe("normalizePageCache", () => {
+  it("converts a valid declaration to milliseconds and copies the tags", () => {
+    const tags = ["numbers"];
+    const normalized = normalizePageCache("/cached", { tags, ttl: 60 });
+    expect(normalized).toEqual({ tags: ["numbers"], ttlMs: 60_000 });
+    expect(normalized.tags).not.toBe(tags);
+    expect(normalizePageCache("/cached", { ttl: 0.5 })).toEqual({ tags: [], ttlMs: 500 });
+  });
+
+  it("rejects a non-positive or non-finite ttl", () => {
+    for (const ttl of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, "60"]) {
+      const declaration = { ttl } as unknown as PageCacheDeclaration;
+      expect(() => normalizePageCache("/cached", declaration)).toThrow(
+        new TypeError("cache for /cached must declare a positive finite ttl in seconds"),
+      );
+    }
+  });
+
+  it("rejects tags that are not an array of non-empty strings", () => {
+    const notArray = { tags: "numbers", ttl: 60 } as unknown as PageCacheDeclaration;
+    expect(() => normalizePageCache("/cached", notArray)).toThrow(
+      new TypeError("cache for /cached must declare tags as an array of strings"),
+    );
+    for (const tags of [[""], [42], [null]]) {
+      const declaration = { tags, ttl: 60 } as unknown as PageCacheDeclaration;
+      expect(() => normalizePageCache("/cached", declaration)).toThrow(
+        new TypeError("cache for /cached must use non-empty string tags"),
+      );
+    }
   });
 });

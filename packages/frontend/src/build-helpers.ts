@@ -60,6 +60,26 @@ export function navigationSpread(args: {
 }
 
 /**
+ * 生成エントリに差し込む、load ページの明示キャッシュの配線。
+ * 宣言の検証はエントリの読み込み時に行い（不正な宣言は起動時に
+ * 落ちる）、無効化の窓口として invalidatePageCache を公開する。
+ */
+export function pageCacheSource(): string[] {
+  return [
+    "const pageCacheDecls = new Map<string, { ttlMs: number; tags: string[] }>();",
+    "for (const [pattern, mod] of Object.entries(modules)) {",
+    "  if (mod.cache !== undefined) {",
+    "    pageCacheDecls.set(pattern, normalizePageCache(pattern, mod.cache));",
+    "  }",
+    "}",
+    "const pageCache = new PageCache<{ title: string; meta: PageMeta | undefined; page: RenderedPage }>();",
+    "export function invalidatePageCache(tags: string[]): void {",
+    "  pageCache.invalidateTags(tags);",
+    "}",
+  ];
+}
+
+/**
  * 型付きクライアント（.kamski/client.ts）を書き出す。
  * エンドポイントのないアプリでは生成しない。
  */

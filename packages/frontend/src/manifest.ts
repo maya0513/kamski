@@ -7,7 +7,7 @@
  * ポイント宣言（endpoints/）に一本化したため、routes/api/ が残って
  * いたら移行を案内するエラーで止める（黙ってページ扱いはしない）。
  */
-import type { LoadFunction } from "./load.ts";
+import type { LoadFunction, PageCacheDeclaration } from "./load.ts";
 import { comparePatterns } from "./router.ts";
 import type { ComponentChildren, ComponentType } from "preact";
 
@@ -191,6 +191,8 @@ export interface RouteModule {
   getStaticPaths?(): StaticPath[] | Promise<StaticPath[]>;
   /** サーバ側でのみ実行されるデータ取得。返した props がページの入力になる。 */
   load?: LoadFunction;
+  /** Load ページの明示キャッシュの宣言。prerender = false のページだけに効く。 */
+  cache?: PageCacheDeclaration;
   prerender?: boolean;
   title?: string;
   meta?: PageMeta;
