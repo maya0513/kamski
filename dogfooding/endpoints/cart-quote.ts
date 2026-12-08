@@ -23,13 +23,7 @@ export default endpoint(
     path: "/api/cart/quote",
   },
   (input, ctx: AppCtx) => {
-    const lines: {
-      lineTotal: number;
-      name: string;
-      qty: number;
-      slug: string;
-      unitPrice: number;
-    }[] = [];
+    const lines: v.Infer<typeof quoteLineOutput>[] = [];
     let total = 0;
     for (const item of input.body.items) {
       const product = ctx.products.find((entry) => entry.slug === item.slug);
