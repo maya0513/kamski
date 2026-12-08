@@ -186,9 +186,10 @@ describe("createSessionManager", () => {
     expect(expired).toContain("kamski_session=;");
     expect(expired).toContain("Max-Age=0");
     await expect(sessions.readSession(request)).resolves.toBeNull();
-    await expect(sessions.destroySession(requestWithCookie(null))).resolves.toEqual({
-      setCookie: expired,
-    });
+    const cleared = await sessions.destroySession(requestWithCookie(null));
+    expect(cleared.setCookie).toBe(expired);
+    expect(cleared.csrfSetCookie).toContain("kamski_csrf=;");
+    expect(cleared.csrfSetCookie).toContain("Max-Age=0");
   });
 
   it("does not settle createSession until the store write settles", async () => {
@@ -341,5 +342,48 @@ describe("session requirements", () => {
       data: { userId: "7" },
       id: session.id,
     });
+  });
+});
+
+describe("the CSRF cookie issued with a session", () => {
+  it("carries the session's CSRF token in a JS-readable cookie", async () => {
+    const sessions = manager({ ttlSeconds: 600 }),
+      { csrfSetCookie, session } = await sessions.createSession({ userId: "7" }),
+      token = await sessions.issueCsrfToken(session.id);
+    expect(csrfSetCookie.startsWith(`kamski_csrf=${token};`)).toBe(true);
+    expect(csrfSetCookie).toContain("Path=/");
+    expect(csrfSetCookie).toContain("SameSite=Lax");
+    expect(csrfSetCookie).toContain("Max-Age=600");
+    expect(csrfSetCookie).not.toContain("HttpOnly");
+    expect(csrfSetCookie).not.toContain("Secure");
+  });
+
+  it("marks the CSRF cookie Secure with the secure option, like the session cookie", async () => {
+    const sessions = manager({ secure: true }),
+      { csrfSetCookie, setCookie } = await sessions.createSession({ userId: "7" });
+    expect(csrfSetCookie).toContain("Secure");
+    expect(setCookie).toContain("Secure");
+  });
+
+  it("uses a custom csrfCookieName when one is configured", async () => {
+    const sessions = createSessionManager<Data>({
+      csrfCookieName: "app_csrf",
+      secret: "test-secret",
+      store: createMemorySessionStore<Data>(),
+    });
+    const { csrfSetCookie, session } = await sessions.createSession({ userId: "7" }),
+      token = await sessions.issueCsrfToken(session.id);
+    expect(csrfSetCookie.startsWith(`app_csrf=${token};`)).toBe(true);
+    const { csrfSetCookie: cleared } = await sessions.destroySessionById(session.id);
+    expect(cleared.startsWith("app_csrf=;")).toBe(true);
+  });
+
+  it("is cleared when the session is destroyed by id", async () => {
+    const sessions = manager(),
+      { session } = await sessions.createSession({ userId: "7" }),
+      { csrfSetCookie } = await sessions.destroySessionById(session.id);
+    expect(csrfSetCookie).toContain("kamski_csrf=;");
+    expect(csrfSetCookie).toContain("Max-Age=0");
+    expect(csrfSetCookie).not.toContain("HttpOnly");
   });
 });

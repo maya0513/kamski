@@ -135,8 +135,13 @@ describe("destroying the session from an endpoint handler", () => {
       ),
       response = await dispatch(postLogout(pair));
     expect(response.status).toBe(200);
-    expect(response.headers.getSetCookie()).toHaveLength(1);
-    expect(response.headers.getSetCookie()[0]).toContain("Max-Age=0");
+    const cleared = response.headers.getSetCookie();
+    expect(cleared).toHaveLength(2);
+    expect(cleared.filter((value) => value.includes("kamski_session=;"))).toHaveLength(1);
+    expect(cleared.filter((value) => value.includes("kamski_csrf=;"))).toHaveLength(1);
+    for (const value of cleared) {
+      expect(value).toContain("Max-Age=0");
+    }
   });
 
   it("attaches the clearing cookie even when the handler then throws", async () => {

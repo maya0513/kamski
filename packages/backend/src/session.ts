@@ -37,22 +37,27 @@ export interface SessionManagerOptions<T> {
   store: SessionStore<T>;
   secret: string;
   cookieName?: string;
+  csrfCookieName?: string;
   ttlSeconds?: number;
   secure?: boolean;
 }
 
 export interface SessionManager<T> {
-  createSession(data: T): Promise<{ session: Session<T>; setCookie: string }>;
+  createSession(
+    data: T,
+  ): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }>;
   readSession(request: Request): Promise<Session<T> | null>;
   updateSession(id: string, data: T): Promise<void>;
-  destroySession(request: Request): Promise<{ setCookie: string }>;
-  destroySessionById(id: string): Promise<{ setCookie: string }>;
+  destroySession(request: Request): Promise<{ setCookie: string; csrfSetCookie: string }>;
+  destroySessionById(id: string): Promise<{ setCookie: string; csrfSetCookie: string }>;
   issueCsrfToken(sessionId: string): Promise<string>;
   sessionRequirement(): Requirement<SessionContext<T>, unknown>;
   csrfRequirement(): Requirement<true, unknown>;
 }
 
 const DEFAULT_COOKIE_NAME = "kamski_session";
+
+const DEFAULT_CSRF_COOKIE_NAME = "kamski_csrf";
 
 const SIGN_CACHE_LIMIT = 1024;
 
@@ -98,9 +103,13 @@ export function parseCookies(request: Request): Map<string, string> {
 function serializeCookie(
   name: string,
   value: string,
-  options: { maxAge: number | undefined; secure: boolean },
+  options: { httpOnly?: boolean; maxAge: number | undefined; secure: boolean },
 ): string {
-  const parts = [`${name}=${value}`, "Path=/", "HttpOnly", "SameSite=Lax"];
+  const parts = [`${name}=${value}`, "Path=/"];
+  if (options.httpOnly !== false) {
+    parts.push("HttpOnly");
+  }
+  parts.push("SameSite=Lax");
   if (options.maxAge !== undefined) {
     parts.push(`Max-Age=${options.maxAge}`);
   }
@@ -116,6 +125,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
   }
   const { store } = options,
     cookieName = options.cookieName ?? DEFAULT_COOKIE_NAME,
+    csrfCookieName = options.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME,
     secure = options.secure ?? false,
     keyPromise = crypto.subtle.importKey(
       "raw",
@@ -169,20 +179,36 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     const data = await store.get(id);
     return data === undefined ? null : { data, id };
   };
-  const destroySessionById = async (id: string): Promise<{ setCookie: string }> => {
-    await store.delete(id);
-    return { setCookie: serializeCookie(cookieName, "", { maxAge: 0, secure }) };
-  };
   const issueCsrfToken = async (sessionId: string): Promise<string> => {
     const token = await sign(`csrf:${sessionId}`);
     return token;
   };
+  const csrfCookieFor = async (sessionId: string): Promise<string> =>
+    serializeCookie(csrfCookieName, await issueCsrfToken(sessionId), {
+      httpOnly: false,
+      maxAge: options.ttlSeconds,
+      secure,
+    });
+  const clearedCsrfCookie = (): string =>
+    serializeCookie(csrfCookieName, "", { httpOnly: false, maxAge: 0, secure });
+  const destroySessionById = async (
+    id: string,
+  ): Promise<{ setCookie: string; csrfSetCookie: string }> => {
+    await store.delete(id);
+    return {
+      csrfSetCookie: clearedCsrfCookie(),
+      setCookie: serializeCookie(cookieName, "", { maxAge: 0, secure }),
+    };
+  };
   return {
-    createSession: async (data: T): Promise<{ session: Session<T>; setCookie: string }> => {
+    createSession: async (
+      data: T,
+    ): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }> => {
       const id = crypto.randomUUID(),
         signature = await sign(id);
       await store.set(id, data);
       return {
+        csrfSetCookie: await csrfCookieFor(id),
         session: { data, id },
         setCookie: serializeCookie(cookieName, `${id}.${signature}`, {
           maxAge: options.ttlSeconds,
@@ -203,12 +229,17 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
         }
         return { ok: true, value: true as const };
       }),
-    destroySession: async (request: Request): Promise<{ setCookie: string }> => {
+    destroySession: async (
+      request: Request,
+    ): Promise<{ setCookie: string; csrfSetCookie: string }> => {
       const id = await verifiedSessionId(request);
       if (id !== null) {
         return destroySessionById(id);
       }
-      return { setCookie: serializeCookie(cookieName, "", { maxAge: 0, secure }) };
+      return {
+        csrfSetCookie: clearedCsrfCookie(),
+        setCookie: serializeCookie(cookieName, "", { maxAge: 0, secure }),
+      };
     },
     destroySessionById,
     issueCsrfToken,
@@ -225,8 +256,9 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
             return;
           }
           destroyed = true;
-          const { setCookie } = await destroySessionById(session.id);
+          const { csrfSetCookie, setCookie } = await destroySessionById(session.id);
           queueResponseSetCookie(request, setCookie);
+          queueResponseSetCookie(request, csrfSetCookie);
         };
         return { ok: true, value: { data: session.data, destroy, id: session.id } };
       }),
