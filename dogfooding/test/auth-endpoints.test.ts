@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { sessions } from "../sessions.ts";
 import { call, logIn, makeApp } from "./helpers.ts";
 
 describe("login and session endpoints", () => {
@@ -84,12 +83,12 @@ describe("profile endpoint", () => {
 
   it("tolerates a session whose user record is gone", async () => {
     const app = makeApp();
-    const { session, setCookie } = await sessions.createSession({
+    const { session, setCookie } = await app.ctx.sessions.createSession({
       name: "Ghost",
       role: "member",
       userId: "u-ghost",
     });
-    const csrf = await sessions.issueCsrfToken(session.id);
+    const csrf = await app.ctx.sessions.issueCsrfToken(session.id);
     const response = await call(app, "POST", "/api/profile", {
       body: { name: "Ghost Renamed" },
       cookie: setCookie.split(";")[0] as string,
