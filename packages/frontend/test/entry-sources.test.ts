@@ -162,7 +162,8 @@ describe("serverEntrySource runtime wiring", () => {
     expect(source).toContain(
       "pageCacheDecls.set(pattern, normalizePageCache(pattern, mod.cache));",
     );
-    expect(source).toContain("export function invalidatePageCache(tags: string[]): void {");
+    expect(source).toContain('import { pageCache } from "/app/.kamski/page-cache.ts";');
+    expect(source).toContain('export { invalidatePageCache } from "/app/.kamski/page-cache.ts";');
     expect(source).toContain("if (cacheDecl !== undefined && requestMayUseCache(request)) {");
     expect(source).toContain(
       "pageCache.set(key, result, { now: Date.now(), tags: cacheDecl.tags, ttlMs: cacheDecl.ttlMs });",

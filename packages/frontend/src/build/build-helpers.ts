@@ -111,7 +111,19 @@ export function navigationSpread(args: {
   return {};
 }
 
-export function pageCacheSource(): string[] {
+export function pageCacheModuleSource(frameworkInternal: string): string {
+  return [
+    "// kamski build が生成するページキャッシュの共有モジュール。手で編集しないこと。",
+    `import { PageCache, type PageMeta, type RenderedPage } from ${JSON.stringify(frameworkInternal)};`,
+    "export const pageCache = new PageCache<{ title: string; meta: PageMeta | undefined; page: RenderedPage }>();",
+    "export function invalidatePageCache(tags: string[]): void {",
+    "  pageCache.invalidateTags(tags);",
+    "}",
+    "",
+  ].join("\n");
+}
+
+export function pageCacheSource(pageCacheFile: string): string[] {
   return [
     "const pageCacheDecls = new Map<string, { ttlMs: number; tags: string[] }>();",
     "for (const [pattern, mod] of Object.entries(modules)) {",
@@ -119,10 +131,8 @@ export function pageCacheSource(): string[] {
     "    pageCacheDecls.set(pattern, normalizePageCache(pattern, mod.cache));",
     "  }",
     "}",
-    "const pageCache = new PageCache<{ title: string; meta: PageMeta | undefined; page: RenderedPage }>();",
-    "export function invalidatePageCache(tags: string[]): void {",
-    "  pageCache.invalidateTags(tags);",
-    "}",
+    `import { pageCache } from ${JSON.stringify(pageCacheFile)};`,
+    `export { invalidatePageCache } from ${JSON.stringify(pageCacheFile)};`,
   ];
 }
 

@@ -1,0 +1,16 @@
+import { endpoint, v } from "@kamski-js/backend";
+import { invalidatePageCache } from "../.kamski/page-cache.ts";
+
+export default endpoint(
+  {
+    auth: "public",
+    input: { body: v.object({ tag: v.string({ minLength: 1 }) }) },
+    method: "POST",
+    output: v.object({ ok: v.literal(true) }),
+    path: "/api/invalidate",
+  },
+  (input) => {
+    invalidatePageCache([input.body.tag]);
+    return { ok: true as const };
+  },
+);

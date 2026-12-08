@@ -10,6 +10,7 @@ import {
   generateClientModuleEarly,
   navigationSpread,
   openapiArg,
+  pageCacheModuleSource,
   pageCacheSource,
   partitionRendered,
   writeClientModule,
@@ -63,18 +64,32 @@ describe("assertNoPublicSsrCollisions", () => {
 
 describe("pageCacheSource", () => {
   it("produces the exact page cache wiring lines", () => {
-    expect(pageCacheSource()).toEqual([
+    expect(pageCacheSource("/app/.kamski/page-cache.ts")).toEqual([
       "const pageCacheDecls = new Map<string, { ttlMs: number; tags: string[] }>();",
       "for (const [pattern, mod] of Object.entries(modules)) {",
       "  if (mod.cache !== undefined) {",
       "    pageCacheDecls.set(pattern, normalizePageCache(pattern, mod.cache));",
       "  }",
       "}",
-      "const pageCache = new PageCache<{ title: string; meta: PageMeta | undefined; page: RenderedPage }>();",
-      "export function invalidatePageCache(tags: string[]): void {",
-      "  pageCache.invalidateTags(tags);",
-      "}",
+      'import { pageCache } from "/app/.kamski/page-cache.ts";',
+      'export { invalidatePageCache } from "/app/.kamski/page-cache.ts";',
     ]);
+  });
+});
+
+describe("pageCacheModuleSource", () => {
+  it("produces the shared page cache module holding the cache instance", () => {
+    expect(pageCacheModuleSource("/fw/internal.ts")).toBe(
+      [
+        "// kamski build が生成するページキャッシュの共有モジュール。手で編集しないこと。",
+        'import { PageCache, type PageMeta, type RenderedPage } from "/fw/internal.ts";',
+        "export const pageCache = new PageCache<{ title: string; meta: PageMeta | undefined; page: RenderedPage }>();",
+        "export function invalidatePageCache(tags: string[]): void {",
+        "  pageCache.invalidateTags(tags);",
+        "}",
+        "",
+      ].join("\n"),
+    );
   });
 });
 

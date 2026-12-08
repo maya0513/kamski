@@ -106,3 +106,32 @@ describe("cached load pages over HTTP", () => {
     expect(await second.text()).toContain("plain count 4");
   });
 });
+
+const miniCacheInvalidate = join(here, "fixtures", "mini-cache-invalidate");
+
+describe("page cache invalidation from app code over HTTP", () => {
+  let server: RuntimeServer;
+  let base = "";
+  beforeAll(async () => {
+    server = await startServer(await copyFixture(miniCacheInvalidate), { port: 0 });
+    base = `http://127.0.0.1:${server.port}`;
+  }, 60_000);
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it("re-renders the cached page after an endpoint invalidates its tag", async () => {
+    const first = await fetch(`${base}/cached`);
+    expect(await first.text()).toContain("cached count 1");
+    const second = await fetch(`${base}/cached`);
+    expect(await second.text()).toContain("cached count 1");
+    const invalidated = await fetch(`${base}/api/invalidate`, {
+      body: JSON.stringify({ tag: "numbers" }),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+    expect(invalidated.status).toBe(200);
+    const third = await fetch(`${base}/cached`);
+    expect(await third.text()).toContain("cached count 2");
+  });
+});

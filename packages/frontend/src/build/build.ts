@@ -17,6 +17,7 @@ import {
   assertNoPublicSsrCollisions,
   copyPublicFiles,
   generateClientModuleEarly,
+  pageCacheModuleSource,
   partitionRendered,
   scanFiles,
   writeOpenApiDocument,
@@ -161,6 +162,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
 
   await rm(workDir, { force: true, recursive: true });
   await mkdir(workDir, { recursive: true });
+  await writeFile(join(workDir, "page-cache.ts"), pageCacheModuleSource(framework.internal));
 
   const images = await generateImages({
     config,
