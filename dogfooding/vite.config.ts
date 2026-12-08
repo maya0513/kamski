@@ -17,7 +17,7 @@ export default defineConfig({
         "lib/**/*.ts",
         "routes/**/*.ts",
         "routes/**/*.tsx",
-        "tools/generate-images.ts",
+        "tools/**/*.ts",
       ],
       exclude: [".kamski/**", "dist/**", "test/**"],
       thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },

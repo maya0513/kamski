@@ -110,4 +110,11 @@ describe("image generation tool", () => {
     expect(hero.readUInt32BE(16)).toBe(1600);
     expect(hero.readUInt32BE(20)).toBe(900);
   });
+
+  it("regenerates the app images through the CLI entry", async () => {
+    await import("../tools/run-generate-images.ts");
+    const hero = readFileSync(join("images", "hero.png"));
+    expect(hero.readUInt32BE(16)).toBe(1600);
+    expect(hero.readUInt32BE(20)).toBe(900);
+  });
 });

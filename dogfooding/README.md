@@ -44,7 +44,8 @@ standard stack (Vitest via vite-plus, v8 coverage, happy-dom for island
 tests). The gate is the same as the packages': **100% statements, branches,
 functions, and lines** over the app code — pages, endpoints, islands,
 `kamski.server.ts`, the seed data module, the auth requirement, the feed,
-and the image tool — enforced by the thresholds in `vite.config.ts`.
+and the image tool including its CLI entry — enforced by the thresholds
+in `vite.config.ts`.
 Generated code (`.kamski/`) and the test files themselves are excluded.
 
 Endpoint tests run the real endpoint declarations through the backend

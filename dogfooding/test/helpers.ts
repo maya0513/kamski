@@ -75,9 +75,9 @@ export async function logIn(app: TestApp, email: string, password: string): Prom
   if (response.status !== 200) {
     throw new Error(`login failed with status ${response.status}`);
   }
-  const setCookies = response.headers.getSetCookie(),
-    sessionCookie = setCookies.find((value) => value.startsWith("saurus_session=")),
-    csrfCookie = setCookies.find((value) => value.startsWith("kamski_csrf="));
+  const setCookies = response.headers.getSetCookie();
+  const sessionCookie = setCookies.find((value) => value.startsWith("saurus_session="));
+  const csrfCookie = setCookies.find((value) => value.startsWith("kamski_csrf="));
   if (sessionCookie === undefined || csrfCookie === undefined) {
     throw new Error("login response did not set both the session and CSRF cookies");
   }

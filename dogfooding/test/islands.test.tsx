@@ -20,7 +20,6 @@ import { makeApp } from "./helpers.ts";
 
 beforeEach(() => {
   localStorage.clear();
-  sessionStorage.clear();
   clearCookies();
   clearCart();
 });
