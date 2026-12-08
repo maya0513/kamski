@@ -6,6 +6,8 @@ export function getStaticPaths() {
   return [{ params: { slug: "one" } }];
 }
 
+export const mode = "ssg";
+
 export function load({ params }: { params: { slug: string } }) {
   const label = labels[params.slug];
   return label === undefined ? notFound() : { label };

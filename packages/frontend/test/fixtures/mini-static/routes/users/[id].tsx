@@ -1,4 +1,4 @@
-export const prerender = false;
+export const mode = "ssr";
 
 export function load({ params }: { params: Record<string, string> }) {
   return params.id === "7" ? { name: "Ada" } : {};

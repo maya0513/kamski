@@ -52,7 +52,7 @@ describe("serverEntrySource runtime wiring", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain("export const middleware: Middleware | null = null;");
     expect(source).toContain("export async function renderRuntimeRoute(");
-    expect(source).toContain("if (mod.prerender !== false) return { skipped: true };");
+    expect(source).toContain('if (mod.mode !== "ssr") return { skipped: true };');
     expect(source).toContain("...(request === undefined ? {} : { request })");
   });
 
@@ -330,5 +330,13 @@ describe("loaderEntrySource", () => {
         "",
       ].join("\n"),
     );
+  });
+});
+
+describe("serverEntrySource declaration validation", () => {
+  it("validates every page module's declarations when the entry loads", () => {
+    const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
+    expect(source).toContain("assertRouteModuleDeclarations,");
+    expect(source).toContain("assertRouteModuleDeclarations(pattern, mod);");
   });
 });

@@ -2,6 +2,8 @@ export function getStaticPaths() {
   return [{ params: { slug: "hello-kamski" } }, { params: { slug: "why-islands" } }];
 }
 
+export const mode = "ssg";
+
 export function load() {
   return { from: "load" };
 }

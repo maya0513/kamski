@@ -2,6 +2,8 @@ export function getStaticPaths() {
   return [{ params: { slug: "hello" } }];
 }
 
+export const mode = "ssg";
+
 export function load() {
   return { fromHandler: "yes" };
 }

@@ -1,6 +1,6 @@
 import { AsyncBoundary } from "@kamski-js/frontend";
 
-export const prerender = false;
+export const mode = "ssr";
 export const streaming = true;
 
 export default function Broken() {

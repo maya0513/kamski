@@ -32,7 +32,12 @@ export {
   type AsyncErrorFallback,
 } from "./render/stream.ts";
 export { Slot, type SlotProps } from "./render/slot.ts";
-export { type LayoutProps, type PageMeta, type StaticPath } from "./routing/manifest.ts";
+export {
+  type LayoutProps,
+  type PageMeta,
+  type RenderMode,
+  type StaticPath,
+} from "./routing/manifest.ts";
 export type { Middleware } from "./routing/middleware.ts";
 export type {
   DispatchHooks,

@@ -6,6 +6,8 @@ import type { AppCtx } from "../kamski.server.ts";
 
 export const meta = { description: "kamski の基本例：island が1つあるホームページ" };
 
+export const mode = "ssg";
+
 export function load({ ctx }: { ctx: AppCtx }) {
   return { siteName: ctx.siteName };
 }

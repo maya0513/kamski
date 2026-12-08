@@ -1,7 +1,7 @@
 import { AsyncBoundary } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 
-export const prerender = false;
+export const mode = "ssr";
 export const streaming = true;
 
 export const cache = { tags: ["stream"], ttl: 60 };

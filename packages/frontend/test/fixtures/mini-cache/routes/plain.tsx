@@ -1,6 +1,6 @@
 import type { AppCtx } from "../kamski.server.ts";
 
-export const prerender = false;
+export const mode = "ssr";
 
 export function load({ ctx }: { ctx: AppCtx }) {
   ctx.count += 1;

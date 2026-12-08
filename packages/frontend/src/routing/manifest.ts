@@ -167,16 +167,43 @@ export interface PageMeta {
   image?: string;
 }
 
+export type RenderMode = "ssg" | "ssr";
+
 export interface RouteModule {
   default: ComponentType<Record<string, unknown>>;
   getStaticPaths?(): StaticPath[] | Promise<StaticPath[]>;
   load?: LoadFunction;
   cache?: PageCacheDeclaration;
   streaming?: boolean;
-  prerender?: boolean;
+  mode?: RenderMode;
   title?: string;
   meta?: PageMeta;
   data?: Record<string, unknown>;
+}
+
+export function assertRouteModuleDeclarations(
+  pattern: string,
+  mod: RouteModule & { prerender?: unknown },
+): void {
+  if (mod.prerender !== undefined) {
+    throw new Error(
+      `page ${pattern} exports prerender, which is no longer supported: declare mode ("ssg" or "ssr") instead`,
+    );
+  }
+  const declaredMode: unknown = mod.mode;
+  if (declaredMode !== undefined && declaredMode !== "ssg" && declaredMode !== "ssr") {
+    throw new Error(`page ${pattern} must declare mode as "ssg" or "ssr"`);
+  }
+  if ((pattern === "/404" || pattern === "/500") && mod.mode === "ssr") {
+    throw new Error(
+      `page ${pattern} must not declare mode "ssr": error pages are always rendered through the static path`,
+    );
+  }
+  if (mod.load !== undefined && mod.mode === undefined) {
+    throw new Error(
+      `page ${pattern} has a load function but no mode declaration: declare mode ("ssg" or "ssr") so it is explicit when load runs`,
+    );
+  }
 }
 
 export function expandStaticPaths(pattern: string, entries: StaticPath[]): ExpandedPath[] {

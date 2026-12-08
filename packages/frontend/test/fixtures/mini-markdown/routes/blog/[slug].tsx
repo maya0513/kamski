@@ -6,6 +6,8 @@ export function getStaticPaths() {
   return [{ params: { slug: "one" } satisfies Params }];
 }
 
+export const mode = "ssg";
+
 export function load() {
   return { label: "first" };
 }

@@ -183,10 +183,15 @@ export function markdownRoute(source: string, file?: string): RouteModule {
     mod.meta = pageMetaFrom(data.meta, file);
   }
   if (data.prerender !== undefined) {
-    if (typeof data.prerender !== "boolean") {
-      throw new TypeError(`frontmatter: prerender must be a boolean (${whereOf(file)})`);
+    throw new Error(
+      `frontmatter: prerender is no longer supported; declare mode instead (${whereOf(file)})`,
+    );
+  }
+  if (data.mode !== undefined) {
+    if (data.mode !== "ssg" && data.mode !== "ssr") {
+      throw new TypeError(`frontmatter: mode must be "ssg" or "ssr" (${whereOf(file)})`);
     }
-    mod.prerender = data.prerender;
+    mod.mode = data.mode;
   }
   return mod;
 }

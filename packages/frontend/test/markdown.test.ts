@@ -124,21 +124,22 @@ describe("markdownRoute", () => {
       meta: { description: "d", image: "/i.png" },
       title: "Guide",
     });
-    expect(mod.prerender).toBeUndefined();
+    expect(mod.mode).toBeUndefined();
     expect(renderToString(h(mod.default, {}))).toBe("<div><h1>Body</h1>\n</div>");
   });
 
-  it("honors prerender = false and leaves meta unset without frontmatter", () => {
-    const mod = markdownRoute("---\nprerender: false\n---\n# Body\n");
-    expect(mod.prerender).toBe(false);
+  it("honors mode = ssr and leaves meta unset without frontmatter", () => {
+    const mod = markdownRoute("---\nmode: ssr\n---\n# Body\n");
+    expect(mod.mode).toBe("ssr");
     expect(mod.meta).toBeUndefined();
     expect(mod.title).toBeUndefined();
   });
 
   it("rejects mistyped contract fields", () => {
     expect(() => markdownRoute("---\ntitle: 42\n---\n")).toThrow("title must be a string");
-    expect(() => markdownRoute("---\nprerender: yes\n---\n")).toThrow(
-      "prerender must be a boolean",
+    expect(() => markdownRoute("---\nmode: yes\n---\n")).toThrow('mode must be "ssg" or "ssr"');
+    expect(() => markdownRoute("---\nprerender: false\n---\n")).toThrow(
+      "prerender is no longer supported",
     );
     expect(() => markdownRoute("---\nmeta: hello\n---\n")).toThrow("meta must be a map");
     expect(() => markdownRoute("---\nmeta:\n  og: x\n---\n")).toThrow('unknown meta field "og"');

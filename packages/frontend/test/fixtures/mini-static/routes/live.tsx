@@ -1,4 +1,4 @@
-export const prerender = false;
+export const mode = "ssr";
 
 export default function Live(props: { request: Request }) {
   const url = new URL(props.request.url);

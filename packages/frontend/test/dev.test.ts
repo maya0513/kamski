@@ -61,7 +61,7 @@ describe("dev server", () => {
     expect(res.status).toBe(404);
     expect(await res.text()).toContain("nested not found");
   });
-  it("serves prerender = false pages on demand and unknown paths with the 404 page", async () => {
+  it("serves ssr pages on demand and unknown paths with the 404 page", async () => {
     const live = await fetch(`${base}/live`);
     expect(live.status).toBe(200);
     expect(await live.text()).toContain("<p>live</p>");

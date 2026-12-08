@@ -40,11 +40,6 @@ describe("dev server edge cases", () => {
       join(app, "routes", "boomstr.tsx"),
       'export default function BoomStr() { throw "boom string"; }\n',
     );
-    await writeFile(
-      join(app, "routes", "_404.tsx"),
-      "export const prerender = false;\n" +
-        "export default function NotFound() { return <h1>never rendered</h1>; }\n",
-    );
     server = await startDevServer(app, { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
@@ -68,12 +63,6 @@ describe("dev server edge cases", () => {
     const res = await fetch(`${base}/boomstr`);
     expect(res.status).toBe(500);
     expect(await res.text()).toBe("boom string");
-  });
-
-  it("answers a plain 404 when the 404 page itself is prerender = false", async () => {
-    const res = await fetch(`${base}/nope`);
-    expect(res.status).toBe(404);
-    expect(await res.text()).toBe("not found");
   });
 });
 
@@ -332,4 +321,28 @@ describe("dev server rebuild queueing", () => {
       await server.close();
     }
   }, 60_000);
+});
+
+describe("dev server with an ssr 404 page", () => {
+  let server: DevServer;
+  let base = "";
+  beforeAll(async () => {
+    const app = await copyFixture(miniNested);
+    await writeFile(
+      join(app, "routes", "_404.tsx"),
+      'export const mode = "ssr";\n' +
+        "export default function NotFound() { return <h1>never rendered</h1>; }\n",
+    );
+    server = await startDevServer(app, { port: 0 });
+    base = `http://127.0.0.1:${server.port}`;
+  }, 60_000);
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it("reports the declaration as a build error instead of serving pages", async () => {
+    const res = await fetch(`${base}/nope`);
+    expect(res.status).toBe(500);
+    expect(await res.text()).toContain('must not declare mode "ssr"');
+  });
 });

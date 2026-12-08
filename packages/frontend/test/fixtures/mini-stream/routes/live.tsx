@@ -1,7 +1,7 @@
 import { AsyncBoundary } from "@kamski-js/frontend";
 import Note from "../islands/Note.tsx";
 
-export const prerender = false;
+export const mode = "ssr";
 export const streaming = true;
 
 async function delay(ms: number): Promise<void> {

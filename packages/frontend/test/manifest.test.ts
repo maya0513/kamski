@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  assertRouteModuleDeclarations,
   buildRouteManifest,
   classifyRouteFile,
   expandStaticPaths,
   layoutPatternsFor,
+  type RouteModule,
   type StaticPath,
 } from "../src/routing/manifest.ts";
 
@@ -178,5 +180,65 @@ describe("classifyRouteFile markdown", () => {
     expect(classifyRouteFile("blog/post.md")).toEqual({ kind: "page", pattern: "/blog/post" });
     expect(classifyRouteFile("api/notes.md")).toEqual({ kind: "ignored", pattern: "" });
     expect(classifyRouteFile("_draft.md")).toEqual({ kind: "ignored", pattern: "" });
+  });
+});
+
+const Page = (): null => null;
+
+const stubLoad = async (): Promise<Record<string, never>> => {
+  await Promise.resolve();
+  return {};
+};
+
+function routeModule(overrides: Partial<RouteModule> = {}): RouteModule {
+  return { default: Page, ...overrides };
+}
+
+describe("assertRouteModuleDeclarations", () => {
+  it("accepts pages whose declarations are in order", () => {
+    expect(() => {
+      assertRouteModuleDeclarations("/", routeModule());
+    }).not.toThrow();
+    expect(() => {
+      assertRouteModuleDeclarations("/", routeModule({ load: stubLoad, mode: "ssg" }));
+    }).not.toThrow();
+    expect(() => {
+      assertRouteModuleDeclarations("/live", routeModule({ load: stubLoad, mode: "ssr" }));
+    }).not.toThrow();
+    expect(() => {
+      assertRouteModuleDeclarations("/live", routeModule({ mode: "ssr" }));
+    }).not.toThrow();
+    expect(() => {
+      assertRouteModuleDeclarations("/404", routeModule({ load: stubLoad, mode: "ssg" }));
+    }).not.toThrow();
+  });
+
+  it("rejects a load function without a mode declaration", () => {
+    expect(() => {
+      assertRouteModuleDeclarations("/live", routeModule({ load: stubLoad }));
+    }).toThrow("page /live has a load function but no mode declaration");
+  });
+
+  it("rejects the removed prerender export with migration guidance", () => {
+    const legacy = { default: Page, prerender: false } as RouteModule;
+    expect(() => {
+      assertRouteModuleDeclarations("/live", legacy);
+    }).toThrow("exports prerender, which is no longer supported");
+  });
+
+  it("rejects a mode value outside the two modes", () => {
+    const bogus = { default: Page, mode: "auto" } as unknown as RouteModule;
+    expect(() => {
+      assertRouteModuleDeclarations("/live", bogus);
+    }).toThrow('must declare mode as "ssg" or "ssr"');
+  });
+
+  it("rejects ssr error pages", () => {
+    expect(() => {
+      assertRouteModuleDeclarations("/404", routeModule({ mode: "ssr" }));
+    }).toThrow('must not declare mode "ssr"');
+    expect(() => {
+      assertRouteModuleDeclarations("/500", routeModule({ mode: "ssr" }));
+    }).toThrow('must not declare mode "ssr"');
   });
 });

@@ -44,6 +44,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     "import {",
     ...(feedsFiles.length > 0 ? ["  assertFeedDefinition,", "  renderFeed,"] : []),
     "  assertNoEndpointConflicts,",
+    "  assertRouteModuleDeclarations,",
     "  cacheKeyFor,",
     "  composePage,",
     "  expandStaticPaths,",
@@ -114,6 +115,9 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
   }
   lines.push(
     "};",
+    "for (const [pattern, mod] of Object.entries(modules)) {",
+    "  assertRouteModuleDeclarations(pattern, mod);",
+    "}",
     "const layoutComponents: Record<string, ComponentType<LayoutProps>> = {",
     ...args.layouts.map(
       (layout, i) =>

@@ -1,7 +1,7 @@
 import { notFound } from "@kamski-js/frontend";
 import type { AppCtx } from "../../kamski.server.ts";
 
-export const prerender = false;
+export const mode = "ssr";
 
 export function load({ ctx, params }: { ctx: AppCtx; params: Record<string, string> }) {
   const user = ctx.users.get(params.id);

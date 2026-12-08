@@ -62,7 +62,7 @@ describe("runtime server", () => {
     await server.close();
   });
 
-  it("serves prerendered pages and public files from dist without middleware", async () => {
+  it("serves ssg pages and public files from dist without middleware", async () => {
     const res = await fetch(`${base}/`);
     expect(res.status).toBe(200);
     expect(res.headers.get("x-middleware")).toBeNull();
@@ -73,7 +73,7 @@ describe("runtime server", () => {
     expect(await robots.text()).toBe("static robots\n");
   });
 
-  it("renders prerender = false pages on demand with params and request", async () => {
+  it("renders ssr pages on demand with params and request", async () => {
     const res = await fetch(`${base}/live`);
     expect(res.status).toBe(200);
     expect(res.headers.get("x-middleware")).toBe("applied");

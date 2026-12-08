@@ -109,7 +109,7 @@ describe("createRuntimeHandler", () => {
     expect(await res.text()).toBe("posted");
   });
 
-  it("renders prerender = false pages with their meta", async () => {
+  it("renders ssr pages with their meta", async () => {
     const handler = createRuntimeHandler(fakeApp(fakeEntry()), noStatic);
     const res = await handler(new Request("http://localhost/live"));
     expect(res.status).toBe(200);
@@ -129,7 +129,7 @@ describe("createRuntimeHandler", () => {
     expect(html).not.toContain("og:title");
   });
 
-  it("falls back to the 404 page for prerendered pages and unknown paths", async () => {
+  it("falls back to the 404 page for ssg pages and unknown paths", async () => {
     const handler = createRuntimeHandler(fakeApp(fakeEntry()), noStatic);
     const skipped = await handler(new Request("http://localhost/static"));
     expect(skipped.status).toBe(404);

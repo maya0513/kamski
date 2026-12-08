@@ -46,7 +46,7 @@ export async function main(argv: string[]): Promise<number> {
     console.log(`endpoint ${endpoint.method} ${endpoint.path} (${endpoint.file})`);
   }
   for (const pattern of result.skipped) {
-    console.log(`skipped (prerender = false): ${pattern}`);
+    console.log(`skipped (mode = "ssr"): ${pattern}`);
   }
   for (const note of result.notes) {
     console.log(note);

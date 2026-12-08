@@ -1,7 +1,7 @@
 import type { LoadProps } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 
-export const prerender = false;
+export const mode = "ssr";
 
 export const cache = { tags: ["visits"], ttl: 60 };
 

@@ -19,11 +19,11 @@ import { resolveConfig } from "../src/config.ts";
 describe("partitionRendered", () => {
   it("keeps the note of a skipped item and drops skipped items without one", () => {
     const result = partitionRendered([
-      { note: "prerender disabled", path: "/draft", skipped: true },
+      { note: "redirect at build time", path: "/draft", skipped: true },
       { path: "/plain", skipped: true },
     ]);
     expect(result).toEqual({
-      notes: ["prerender disabled"],
+      notes: ["redirect at build time"],
       routes: [],
       skipped: ["/draft", "/plain"],
     });
