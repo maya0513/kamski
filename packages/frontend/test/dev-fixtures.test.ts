@@ -52,4 +52,21 @@ describe("dev server fixture apps", () => {
       expect(await res.text()).toContain("mini-throw custom 500");
     });
   }, 60_000);
+
+  it("answers a throwing middleware with the app's custom error page", async () => {
+    const app = await copyFixture("mini-throw-middleware");
+    await withDevServer(app, async (server) => {
+      const res = await fetch(`http://127.0.0.1:${server.port}/`);
+      expect(res.status).toBe(500);
+      expect(await res.text()).toContain("mini-throw-middleware custom 500");
+    });
+  }, 60_000);
+
+  it("keeps client navigation out of the loader entry when it is not enabled", async () => {
+    const app = await copyFixture("mini-throw");
+    await withDevServer(app, async () => {
+      const entry = await readFile(join(app, ".kamski", "entry-client.tsx"), "utf8");
+      expect(entry).not.toContain("installClientNavigation");
+    });
+  }, 60_000);
 });
