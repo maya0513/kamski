@@ -297,7 +297,10 @@ describe("generateOpenApi", () => {
     const create = endpoint(
       {
         auth: "public",
-        input: { body: v.object({ name: v.string() }) },
+        input: {
+          body: v.object({ name: v.string() }),
+          params: v.object({ id: v.string() }),
+        },
         method: "POST",
         output: v.object({ name: v.string() }),
         path: "/users/[id]",

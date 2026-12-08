@@ -163,6 +163,66 @@ function assertCoercePlacement(
   }
 }
 
+export type ParamsDeclarationProblem =
+  | { kind: "undeclared"; names: string[] }
+  | { kind: "not-object"; names: string[] }
+  | { extra: string[]; kind: "mismatch"; missing: string[] };
+
+export function paramsDeclarationProblem(
+  segments: readonly Segment[],
+  schema: Schema<unknown> | undefined,
+): ParamsDeclarationProblem | null {
+  const pathNames: string[] = [];
+  for (const segment of segments) {
+    if (segment.kind !== "static") {
+      pathNames.push(segment.name);
+    }
+  }
+  if (schema === undefined) {
+    return pathNames.length === 0 ? null : { kind: "undeclared", names: pathNames };
+  }
+  const { description } = schema;
+  if (description === undefined || description.kind !== "object") {
+    return pathNames.length === 0 ? null : { kind: "not-object", names: pathNames };
+  }
+  const declaredNames = Object.keys(description.shape),
+    missing = pathNames.filter((name) => !declaredNames.includes(name)),
+    extra = declaredNames.filter((name) => !pathNames.includes(name));
+  return missing.length === 0 && extra.length === 0
+    ? null
+    : { extra, kind: "mismatch", missing };
+}
+
+export function describeParamsProblem(problem: ParamsDeclarationProblem): string {
+  if (problem.kind === "undeclared") {
+    return `does not declare its path parameters in input.params: ${problem.names.join(", ")}`;
+  }
+  if (problem.kind === "not-object") {
+    return `must declare input.params as an object schema naming its path parameters: ${problem.names.join(", ")}`;
+  }
+  const details: string[] = [];
+  if (problem.missing.length > 0) {
+    details.push(`not declared: ${problem.missing.join(", ")}`);
+  }
+  if (problem.extra.length > 0) {
+    details.push(`not in the path: ${problem.extra.join(", ")}`);
+  }
+  return `declares input.params that do not match its path parameters (${details.join("; ")})`;
+}
+
+function assertParamsDeclaration(
+  segments: readonly Segment[],
+  schema: Schema<unknown> | undefined,
+  options: { method: string; path: string },
+): void {
+  const problem = paramsDeclarationProblem(segments, schema);
+  if (problem !== null) {
+    throw new TypeError(
+      `endpoint ${options.method} ${options.path} ${describeParamsProblem(problem)}`,
+    );
+  }
+}
+
 export function isEndpoint(value: unknown): value is Endpoint {
   return (
     typeof value === "object" &&
@@ -234,6 +294,7 @@ export function endpoint<
     bodySchema = isMultipartBody(bodyOption) ? bodyOption.schema : bodyOption;
   assertCoercePlacement("body", bodySchema, options);
   const segments = parsePath(options.path);
+  assertParamsDeclaration(segments, options.input?.params, options);
   const access: RuntimeAccess =
     options.auth === "public"
       ? { kind: "public" }

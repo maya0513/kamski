@@ -1,5 +1,9 @@
 import { route, type RouteEntry } from "../endpoints/dispatch.ts";
-import type { Endpoint } from "../endpoints/endpoint.ts";
+import {
+  describeParamsProblem,
+  paramsDeclarationProblem,
+  type Endpoint,
+} from "../endpoints/endpoint.ts";
 import type { Segment } from "./path.ts";
 
 export interface DiscoveredEndpoint {
@@ -69,6 +73,15 @@ export function routeTableData(discovered: readonly DiscoveredEndpoint[]): Route
     if (found.endpoint.access.kind === "required" && found.endpoint.access.requires.length === 0) {
       throw new Error(
         `route declares auth with an empty requires list: ${found.endpoint.method} ${found.endpoint.path} (${found.file})`,
+      );
+    }
+    const problem = paramsDeclarationProblem(
+      found.endpoint.segments,
+      found.endpoint.input.params,
+    );
+    if (problem !== null) {
+      throw new Error(
+        `route params do not match the path parameters: ${found.endpoint.method} ${found.endpoint.path} (${found.file}): ${describeParamsProblem(problem)}`,
       );
     }
   }

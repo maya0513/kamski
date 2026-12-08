@@ -1,5 +1,5 @@
 import { readBodyValue } from "./body.ts";
-import { json, type Endpoint } from "./endpoint.ts";
+import { json, paramsDeclarationProblem, type Endpoint } from "./endpoint.ts";
 import {
   hasHookCallbacks,
   notifyError,
@@ -154,6 +154,9 @@ async function runEndpointChecked(
     return json(403, { error: "forbidden" });
   }
   if (endpoint.access.kind === "required" && endpoint.access.requires.length === 0) {
+    return json(403, { error: "forbidden" });
+  }
+  if (paramsDeclarationProblem(endpoint.segments, endpoint.input.params) !== null) {
     return json(403, { error: "forbidden" });
   }
   const resolved: unknown[] = [];

@@ -54,6 +54,17 @@ describe("dispatchRequest (fallthrough for integrated handlers)", () => {
     await expect(response?.json()).resolves.toEqual({ status: "ok" });
   });
 
+  it("fails closed when the declaration does not declare its path parameters", async () => {
+    const forged: Endpoint = { ...paramFirstEp, input: {} };
+    const response = await dispatchRequest(
+      [entryOf(forged)],
+      new Request("http://localhost/x/b"),
+      { ctx: null },
+    );
+    expect(response?.status).toBe(403);
+    await expect(response?.json()).resolves.toEqual({ error: "forbidden" });
+  });
+
   it("returns null when no path matches, so the caller can fall through", async () => {
     const response = await dispatchRequest(routes, new Request("http://localhost/nope"), {
       ctx: null,
@@ -94,6 +105,7 @@ function entryOf(e: Endpoint): RouteEntry {
 const paramFirstEp = endpoint(
   {
     auth: "public",
+    input: { params: v.object({ name: v.string() }) },
     method: "GET",
     output: v.object({ hit: v.literal("param") }),
     path: "/[name]/b",
@@ -125,6 +137,7 @@ const staticListEp = endpoint(
 const paramProfileEp = endpoint(
   {
     auth: "public",
+    input: { params: v.object({ name: v.string() }) },
     method: "GET",
     output: v.object({ hit: v.literal("param") }),
     path: "/[name]/profile",

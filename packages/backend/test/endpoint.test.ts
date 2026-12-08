@@ -9,6 +9,7 @@ import {
   type EndpointCallInput,
   type EndpointCallOutput,
 } from "../src/index.ts";
+import { makeSchema } from "../src/validation/schema.ts";
 
 const output = v.object({ ok: v.boolean() });
 
@@ -39,7 +40,7 @@ describe("endpoint declaration", () => {
         value: { name: "n" },
       })),
       ep = endpoint(
-        { auth: { requires: [req] }, method: "DELETE", output, path: "/things/[id]" },
+        { auth: { requires: [req] }, method: "DELETE", output, path: "/things" },
         async (): Promise<{ ok: boolean }> => ({ ok: true }),
       );
     expect(ep.input).toEqual({});
@@ -169,6 +170,78 @@ describe("endpoint declaration errors", () => {
     expect(() => endpoint({ ...base, input: { body: plainUnion } }, okHandler)).not.toThrow();
     expect(() =>
       endpoint({ ...base, input: { query: v.object({ n: v.coerce.number() }) } }, okHandler),
+    ).not.toThrow();
+  });
+
+  it("rejects a parameterized path without a params declaration", () => {
+    const base = { auth: "public" as const, method: "GET" as const, output };
+    expect(() => endpoint({ ...base, path: "/users/[id]" }, okHandler)).toThrow(
+      "does not declare its path parameters in input.params: id",
+    );
+    expect(() => endpoint({ ...base, path: "/files/[...path]" }, okHandler)).toThrow(
+      "does not declare its path parameters in input.params: path",
+    );
+    expect(() => endpoint({ ...base, path: "/[a]/[b]" }, okHandler)).toThrow(
+      "does not declare its path parameters in input.params: a, b",
+    );
+  });
+
+  it("rejects params declarations that do not match the path parameters", () => {
+    const base = { auth: "public" as const, method: "GET" as const, output };
+    expect(() =>
+      endpoint(
+        { ...base, input: { params: v.object({ name: v.string() }) }, path: "/users/[id]" },
+        okHandler,
+      ),
+    ).toThrow("do not match its path parameters (not declared: id; not in the path: name)");
+    expect(() =>
+      endpoint(
+        { ...base, input: { params: v.object({ id: v.string() }) }, path: "/users/[id]/[slug]" },
+        okHandler,
+      ),
+    ).toThrow("do not match its path parameters (not declared: slug)");
+    expect(() =>
+      endpoint(
+        {
+          ...base,
+          input: { params: v.object({ extra: v.string(), id: v.string() }) },
+          path: "/users/[id]",
+        },
+        okHandler,
+      ),
+    ).toThrow("do not match its path parameters (not in the path: extra)");
+    expect(() =>
+      endpoint(
+        { ...base, input: { params: v.object({ id: v.string() }) }, path: "/users" },
+        okHandler,
+      ),
+    ).toThrow("do not match its path parameters (not in the path: id)");
+  });
+
+  it("rejects a params schema that cannot name the path parameters", () => {
+    const base = { auth: "public" as const, method: "GET" as const, output };
+    expect(() =>
+      endpoint({ ...base, input: { params: v.string() }, path: "/users/[id]" }, okHandler),
+    ).toThrow("must declare input.params as an object schema naming its path parameters: id");
+    const handwritten = makeSchema<Record<string, string>>((value) => ({
+      ok: true,
+      value: value as Record<string, string>,
+    }));
+    expect(() =>
+      endpoint({ ...base, input: { params: handwritten }, path: "/users/[id]" }, okHandler),
+    ).toThrow("must declare input.params as an object schema naming its path parameters: id");
+  });
+
+  it("accepts params declarations that name exactly the path parameters", () => {
+    const base = { auth: "public" as const, method: "GET" as const, output };
+    expect(() =>
+      endpoint(
+        { ...base, input: { params: v.object({ path: v.string() }) }, path: "/files/[...path]" },
+        okHandler,
+      ),
+    ).not.toThrow();
+    expect(() =>
+      endpoint({ ...base, input: { params: v.object({}) }, path: "/users" }, okHandler),
     ).not.toThrow();
   });
 

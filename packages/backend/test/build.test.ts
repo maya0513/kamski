@@ -129,11 +129,23 @@ describe("routeTableData and the access check", () => {
   it("treats a param route and a rest route on the same prefix as distinct, params first", () => {
     const output = v.object({ ok: v.boolean() });
     const param = endpoint(
-      { auth: "public", method: "GET", output, path: "/files/[name]" },
+      {
+        auth: "public",
+        input: { params: v.object({ name: v.string() }) },
+        method: "GET",
+        output,
+        path: "/files/[name]",
+      },
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
     const rest = endpoint(
-      { auth: "public", method: "GET", output, path: "/files/[...path]" },
+      {
+        auth: "public",
+        input: { params: v.object({ path: v.string() }) },
+        method: "GET",
+        output,
+        path: "/files/[...path]",
+      },
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
     const entries = routeTableData([
@@ -150,7 +162,13 @@ describe("routeTableData and the access check", () => {
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
     const param = endpoint(
-      { auth: "public", method: "GET", output, path: "/[name]" },
+      {
+        auth: "public",
+        input: { params: v.object({ name: v.string() }) },
+        method: "GET",
+        output,
+        path: "/[name]",
+      },
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
     const entries = routeTableData([
@@ -175,6 +193,23 @@ describe("routeTableData and the access check", () => {
       { endpoint: deeper, file: "deeper.ts" },
     ]);
     expect(entries.map((entry) => entry.path)).toEqual(["/x/A", "/xA"]);
+  });
+
+  it("routeTableData rejects an endpoint whose params do not match its path", () => {
+    const ep = endpoint(
+      {
+        auth: "public",
+        input: { params: v.object({ id: v.string() }) },
+        method: "GET",
+        output: v.object({ ok: v.boolean() }),
+        path: "/users/[id]",
+      },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    const forged = { ...ep, input: {} } as unknown as Endpoint;
+    expect(() => routeTableData([{ endpoint: forged, file: "get-user.ts" }])).toThrow(
+      "route params do not match the path parameters: GET /users/[id] (get-user.ts)",
+    );
   });
 
   it("routeTableData rejects a required declaration with an empty requires list", () => {
