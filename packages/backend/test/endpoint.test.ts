@@ -99,6 +99,10 @@ describe("endpoint declaration errors", () => {
       endpoint({ auth: "public", method: "FETCH", output, path: "/x" } as never, okHandler),
     ).toThrow("method is invalid");
     expect(() => endpoint(null as never, okHandler)).toThrow("options must be an object");
+    expect(() => endpoint("nope" as never, okHandler)).toThrow("options must be an object");
+    expect(() =>
+      endpoint({ auth: "public", method: "GET", output: {}, path: "/x" } as never, okHandler),
+    ).toThrow("must declare an output schema");
     expect(() =>
       endpoint({ auth: "public", method: "GET", output, path: 42 } as never, okHandler),
     ).toThrow("path must be a string");
