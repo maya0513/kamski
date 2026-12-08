@@ -121,6 +121,45 @@ describe("runtime observability hooks", () => {
     expect(recorded.responses).toHaveLength(0);
   });
 
+  it("passes the entry ctx to every hook by identity", async () => {
+    const ctx = { tag: "app-ctx" };
+    const seen: unknown[] = [];
+    const hooks: RuntimeHooks = {
+      onError: (_error, _request, innerCtx) => {
+        seen.push(innerCtx);
+      },
+      onRequest: (_request, innerCtx) => {
+        seen.push(innerCtx);
+      },
+      onResponse: (_response, _request, innerCtx) => {
+        seen.push(innerCtx);
+      },
+    };
+    const entry = fakeEntry({
+      getCtx: async () => {
+        await Promise.resolve();
+        return ctx;
+      },
+    });
+    const handler = createRuntimeHandler(fakeApp(entry, hooks), noStatic);
+    expect((await handler(new Request("http://localhost/live"))).status).toBe(200);
+    expect((await handler(new Request("http://localhost/boom"))).status).toBe(500);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((entry2) => entry2 === ctx)).toBe(true);
+  });
+
+  it("passes undefined ctx when the entry exposes none", async () => {
+    const seen: unknown[] = [];
+    const hooks: RuntimeHooks = {
+      onRequest: (_request, innerCtx) => {
+        seen.push(innerCtx);
+      },
+    };
+    const handler = createRuntimeHandler(fakeApp(fakeEntry(), hooks), noStatic);
+    expect((await handler(new Request("http://localhost/live"))).status).toBe(200);
+    expect(seen).toEqual([undefined]);
+  });
+
   it("stays silent when hooks are null or absent", async () => {
     const withNull = createRuntimeHandler(fakeApp(fakeEntry(), null), noStatic);
     expect((await withNull(new Request("http://localhost/live"))).status).toBe(200);

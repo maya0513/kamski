@@ -196,6 +196,9 @@ function ctxSource(hasServerFile: boolean): string[] {
       "async function ensureCtx(): Promise<unknown> {",
       "  return sharedCtx;",
       "}",
+      "export async function getCtx(): Promise<unknown> {",
+      "  return ensureCtx();",
+      "}",
     ];
   }
   return [
@@ -217,6 +220,9 @@ function ctxSource(hasServerFile: boolean): string[] {
     "    ctxPromise = Promise.resolve().then(() => (createCtxFactory as (env: unknown) => unknown)(workerEnv));",
     "  }",
     "  return ctxPromise;",
+    "}",
+    "export async function getCtx(): Promise<unknown> {",
+    "  return ensureCtx();",
     "}",
   ];
 }

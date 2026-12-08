@@ -7,6 +7,7 @@ import {
   notifyResponse,
   requestSnapshot,
   type DispatchHooks,
+  type RequestSnapshot,
 } from "@kamski-js/backend";
 import type { PageMeta } from "./manifest.ts";
 import type { Middleware } from "./middleware.ts";
@@ -53,6 +54,7 @@ export interface RuntimeEntry {
     config: KamskiConfig,
   ): Promise<RuntimeRenderResult>;
   executeBackend(request: Request): Promise<Response | null>;
+  getCtx?(): Promise<unknown>;
   middleware: Middleware | null;
   bindEnv?(env: unknown): void;
   hooks?: DispatchHooks | null;
@@ -68,6 +70,10 @@ export interface RuntimeApp {
 }
 
 export type StaticResolver = (pathname: string, request: Request) => Promise<Response | null>;
+
+function hookCtx(app: RuntimeApp, snapshot: RequestSnapshot | null): Promise<unknown> | undefined {
+  return snapshot === null ? undefined : app.entry.getCtx?.();
+}
 
 function textResponse(status: number, body: string): Response {
   return new Response(body, {
@@ -228,7 +234,9 @@ export function createRuntimeHandler(
   return async (request: Request): Promise<Response> => {
     const hooks = app.hooks ?? null,
       snapshot = hooks === null || !hasHookCallbacks(hooks) ? null : requestSnapshot(request);
+    let ctx: unknown = null;
     try {
+      ctx = await hookCtx(app, snapshot);
       const url = new URL(request.url);
       let { pathname } = url;
       if (pathname.length > 1 && pathname.endsWith("/")) {
@@ -239,7 +247,7 @@ export function createRuntimeHandler(
         return backendResponse;
       }
       if (hooks !== null && snapshot !== null) {
-        notifyRequest(hooks, snapshot);
+        notifyRequest(hooks, { ctx, snapshot });
       }
       let response: Response | null = null;
       if (request.method === "GET" || request.method === "HEAD") {
@@ -262,12 +270,12 @@ export function createRuntimeHandler(
         }
       }
       if (hooks !== null && snapshot !== null) {
-        notifyResponse(hooks, snapshot, response);
+        notifyResponse(hooks, { ctx, response, snapshot });
       }
       return response;
     } catch (error) {
       if (hooks !== null && snapshot !== null) {
-        notifyError(hooks, snapshot, error);
+        notifyError(hooks, { ctx, error, snapshot });
       }
       return errorResponse(app);
     }
