@@ -244,3 +244,15 @@ describe("buildApp openapi output", () => {
     expect(existsSync(join(app, "dist", "openapi.json"))).toBe(false);
   }, 60_000);
 });
+
+describe("buildApp mode declaration errors", () => {
+  it("rejects getStaticPaths on an ssr page", async () => {
+    const app = await copyFixture(join(here, "fixtures", "mini-ssr-paths"));
+    await expect(buildApp(app)).rejects.toThrow('exports getStaticPaths but declares mode "ssr"');
+  }, 60_000);
+
+  it("rejects cache on an ssg page", async () => {
+    const app = await copyFixture(join(here, "fixtures", "mini-ssg-cache"));
+    await expect(buildApp(app)).rejects.toThrow('declares cache but is not an "ssr" page');
+  }, 60_000);
+});

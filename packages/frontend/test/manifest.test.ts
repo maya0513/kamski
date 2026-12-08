@@ -190,6 +190,11 @@ const stubLoad = async (): Promise<Record<string, never>> => {
   return {};
 };
 
+const stubGetStaticPaths = async (): Promise<{ params: Record<string, string> }[]> => {
+  await Promise.resolve();
+  return [];
+};
+
 function routeModule(overrides: Partial<RouteModule> = {}): RouteModule {
   return { default: Page, ...overrides };
 }
@@ -231,6 +236,39 @@ describe("assertRouteModuleDeclarations", () => {
     expect(() => {
       assertRouteModuleDeclarations("/live", bogus);
     }).toThrow('must declare mode as "ssg" or "ssr"');
+  });
+
+  it("accepts mode-specific declarations on the matching mode", () => {
+    expect(() => {
+      assertRouteModuleDeclarations(
+        "/blog/[slug]",
+        routeModule({ getStaticPaths: stubGetStaticPaths, load: stubLoad, mode: "ssg" }),
+      );
+    }).not.toThrow();
+    expect(() => {
+      assertRouteModuleDeclarations(
+        "/live",
+        routeModule({ cache: { ttl: 60 }, load: stubLoad, mode: "ssr" }),
+      );
+    }).not.toThrow();
+  });
+
+  it("rejects getStaticPaths on an ssr page", () => {
+    expect(() => {
+      assertRouteModuleDeclarations(
+        "/live",
+        routeModule({ getStaticPaths: stubGetStaticPaths, mode: "ssr" }),
+      );
+    }).toThrow('exports getStaticPaths but declares mode "ssr"');
+  });
+
+  it("rejects cache on an ssg page, declared or not", () => {
+    expect(() => {
+      assertRouteModuleDeclarations("/cached", routeModule({ cache: { ttl: 60 }, mode: "ssg" }));
+    }).toThrow('declares cache but is not an "ssr" page');
+    expect(() => {
+      assertRouteModuleDeclarations("/cached", routeModule({ cache: { ttl: 60 } }));
+    }).toThrow('declares cache but is not an "ssr" page');
   });
 
   it("rejects ssr error pages", () => {

@@ -204,6 +204,16 @@ export function assertRouteModuleDeclarations(
       `page ${pattern} has a load function but no mode declaration: declare mode ("ssg" or "ssr") so it is explicit when load runs`,
     );
   }
+  if (mod.mode === "ssr" && mod.getStaticPaths !== undefined) {
+    throw new Error(
+      `page ${pattern} exports getStaticPaths but declares mode "ssr": getStaticPaths only applies to "ssg" pages`,
+    );
+  }
+  if (mod.mode !== "ssr" && mod.cache !== undefined) {
+    throw new Error(
+      `page ${pattern} declares cache but is not an "ssr" page: cache only applies to "ssr" pages`,
+    );
+  }
 }
 
 export function expandStaticPaths(pattern: string, entries: StaticPath[]): ExpandedPath[] {
