@@ -295,18 +295,6 @@ importers:
         specifier: ^1.5.0
         version: 1.5.0
 
-  site:
-    dependencies:
-      '@kamski-js/frontend':
-        specifier: workspace:*
-        version: link:../packages/frontend
-      '@preact/signals':
-        specifier: ^2.11.4
-        version: 2.11.4(preact@11.2.0)
-      preact:
-        specifier: ^11.2.0
-        version: 11.2.0(preact-render-to-string@6.8.3)
-
 packages:
 
   '@babel/code-frame@7.29.7':
