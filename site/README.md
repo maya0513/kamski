@@ -1,17 +1,17 @@
-# kamski ドキュメントサイト
+# kamski documentation site
 
-kamski 自身でビルドする、kamski の設計ドキュメントのサイトです（ドッグフーディング）。置き場所が `examples/` ではなくリポジトリ直下の `site/` なのは、利用者向けの例ではなくプロジェクト自身のサイトだからです。
+The site for kamski's design documentation, built with kamski itself (dogfooding). It sits in `site/` directly under the repository root rather than in `examples/` because it is not an example for users but the project's own site.
 
-## 正本と生成の仕組み
+## Source of truth and the generation mechanism
 
-内容の正本は [`docs/design.md`](../docs/design.md) で、このサイト側に本文は持ちません。`prepare.mjs` が design.md を読み、冒頭部と目次から `routes/index.md` を、`##` 節ごとに `routes/<スラッグ>.md` を生成します。生成した `routes/*.md` はコミットしません（`site/.gitignore`）。節の見出しとスラッグの対応は `prepare.mjs` の `slugs` だけにあり、design.md に未知の節が増えると生成はエラーで止まります。手書きなのはレイアウト（`routes/_layout.tsx`）と 404 ページだけです。
+The source of truth for the content is [`docs/design.md`](../docs/design.md); this site holds no body text of its own. `prepare.mjs` reads design.md and generates `routes/index.md` from the prelude and the table of contents, and `routes/<slug>.md` for each `##` section. The generated `routes/*.md` are not committed (`site/.gitignore`). The correspondence between section headings and slugs lives only in the `slugs` in `prepare.mjs`; when an unknown section is added to design.md, generation stops with an error. The only hand-written parts are the layout (`routes/_layout.tsx`) and the 404 page.
 
-## 動かし方
+## Running it
 
-リポジトリのルートで依存を入れてから（`pnpm install`）、このディレクトリで実行します。
+After installing the dependencies at the repository root (`pnpm install`), run these in this directory.
 
-- ビルド: `pnpm build`（ページ生成 → `kamski build`）
-- 本番サーバ（Node アダプタ）: `pnpm start`（127.0.0.1:8080）
-- 開発サーバ: `pnpm dev`（127.0.0.1:5173）
+- Build: `pnpm build` (page generation → `kamski build`)
+- Production server (Node adapter): `pnpm start` (127.0.0.1:8080)
+- Development server: `pnpm dev` (127.0.0.1:5173)
 
-ビルドすると Cloudflare Workers 向けの成果物も `.kamski/cloudflare/` に生成されます。デプロイはフレームワークの範囲外で、wrangler や celld 等で行います。
+Building also generates the Cloudflare Workers output under `.kamski/cloudflare/`. Deployment is outside the framework's scope and is done with wrangler, celld, or the like.

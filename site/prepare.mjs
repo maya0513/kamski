@@ -6,22 +6,23 @@ const siteDir = dirname(fileURLToPath(import.meta.url));
 const source = await readFile(join(siteDir, "..", "docs", "design.md"), "utf8");
 
 const slugs = new Map([
-  ["ルーティングとルートモジュール", "routing"],
-  ["island", "islands"],
-  ["直列化", "serialization"],
-  ["ビルドと出力", "build"],
-  ["ランタイム（サーバ層）", "runtime"],
-  ["設定", "config"],
-  ["パッケージの形", "package"],
-  ["ツールチェーン", "toolchain"],
-  ["品質の仕組み", "quality"],
-  ["現在の制限", "limitations"],
+  ["Routing and route modules", "routing"],
+  ["Islands", "islands"],
+  ["Serialization", "serialization"],
+  ["Build and output", "build"],
+  ["Runtime (the server layer)", "runtime"],
+  ["Backend", "backend"],
+  ["Configuration", "config"],
+  ["Package shape", "package"],
+  ["Toolchain", "toolchain"],
+  ["Quality", "quality"],
+  ["Current limitations", "limitations"],
 ]);
 
 const lines = source.split("\n");
 const firstSection = lines.findIndex((line) => line.startsWith("## "));
 if (firstSection < 0) {
-  throw new Error("docs/design.md に ## 節が見つかりません");
+  throw new Error("no ## section found in docs/design.md");
 }
 const prelude = lines.slice(0, firstSection);
 const sections = [];
@@ -42,13 +43,13 @@ for (const section of sections) {
   const slug = slugs.get(section.heading);
   if (slug === undefined) {
     throw new Error(
-      `未知の節「${section.heading}」: site/prepare.mjs の slugs に対応を足してください`,
+      `unknown section "${section.heading}": add a mapping to slugs in site/prepare.mjs`,
     );
   }
   const file = `${slug}.md`;
   generated.add(file);
   toc.push(`- [${section.heading}](/${slug})`);
-  const body = [...section.body, "", "---", "", "[目次へ戻る](/)"];
+  const body = [...section.body, "", "---", "", "[Back to contents](/)"];
   await writeFile(
     join(routesDir, file),
     `---\ntitle: "${section.heading}"\n---\n\n${body.join("\n")}`,
@@ -58,15 +59,15 @@ for (const section of sections) {
 const intro = prelude.filter((line) => !line.startsWith("# "));
 const index = [
   "---",
-  'title: "kamski 設計メモ"',
+  'title: "kamski design notes"',
   "---",
   "",
   ...intro,
-  "## 目次",
+  "## Contents",
   "",
   ...toc,
   "",
-  "このサイトは `docs/design.md` から生成され、kamski 自身でビルドされています。",
+  "This site is generated from `docs/design.md` and built with kamski itself.",
 ];
 await writeFile(join(routesDir, "index.md"), index.join("\n"));
 
