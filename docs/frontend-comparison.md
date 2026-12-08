@@ -6,7 +6,7 @@ A comparison as of 2026-12-08. All four are web frameworks, but their foundation
 |---|---|---|---|---|
 | Category | Web framework | Web framework | Web framework | Web framework |
 | Current version | 7 line (released 2026-06) | 2 line (2.0 in 2025, Vite integration at the entrance) | 0.22 line (experimental, API changes) | 0.10.1 |
-| Maturity | Thick production record, commercial support and a huge integration ecosystem | Officially from Deno. Production adoptions exist; at the stable-release stage | Experimental stage. The author's personal development | Personal development. Real-project use is only the documentation site |
+| Maturity | Thick production record, commercial support and a huge integration ecosystem | Officially from Deno. Production adoptions exist; at the stable-release stage | Experimental stage. The author's personal development | Personal development. Not yet used in a real project |
 | Main language | TypeScript (.astro notation) | TypeScript | MoonBit (plus a TS/JSX authoring surface) | TypeScript |
 | Runtime foundation | Node / various adapters | Deno | MoonBit → JS / Wasm, the Mars server foundation | Node, build is Vite |
 | Positioning | Content-driven sites are the main battlefield; the server side is also possible | SSR full-stack for Deno, edge-leaning | SSR-first full-stack | Full-stack. A small framework that treats page rendering and endpoints as one app |

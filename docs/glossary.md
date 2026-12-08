@@ -56,7 +56,7 @@ Explanations of the terms that appear in the comparison tables (frontend-compari
 - **Coverage**: how much of the code the tests pass through (statements, branches, functions, lines). kamski makes 100% on every metric a completion condition.
 - **Mutation testing**: a technique for measuring the strength of tests by deliberately introducing small changes (mutations) into a program and seeing whether the tests notice (fail). A change that passes unnoticed is a "surviving mutant". kamski runs mizchi's mutator locally, in diff mode (targeting only the changes), when instructed.
 - **Formal verification**: guaranteeing properties by mathematical proof rather than by tests. In kamski, the model of the serializer (the part that converts data into a transmittable form) is verified in Lean.
-- **Dogfooding**: trying out a tool you made in your own real work. In kamski, building its own documentation site with kamski is this.
+- **Dogfooding**: trying out a tool you made in your own real work.
 - **Dry run**: an execution that only checks whether the procedure goes through, without actually performing it. `wrangler deploy --dry-run` checks only the correctness of the configuration and output, without deploying.
 
 ## Proper nouns in the neighborhood

@@ -50,7 +50,6 @@ Configuration, when needed, lives in `kamski.config.ts` (`defineConfig`). Dynami
 - `packages/frontend` — the frontend side (`@kamski-js/frontend`: serializer, islands, build, CLI), tests (with a 100% coverage gate), benchmarks
 - `packages/backend` — the backend side (`@kamski-js/backend`: declaration-style endpoints, a purpose-built validator, a static dispatch table). The design is in the "Backend" section of `docs/design.md`
 - `examples/basic` — a small app that builds end to end through the CLI
-- `site` — the documentation site, built with kamski itself from `docs/design.md` as the source of truth (dogfooding)
 - `proofs` — Lean 4 models and proofs for the serializer and the backend gate (the scope of the proofs is stated in `proofs/README.md`)
 - `docs/design.md` — the design essentials and the reasoning behind the decisions
 
