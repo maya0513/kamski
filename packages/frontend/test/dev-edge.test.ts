@@ -346,3 +346,29 @@ describe("dev server with an ssr 404 page", () => {
     expect(await res.text()).toContain('must not declare mode "ssr"');
   });
 });
+
+describe("dev server with a 404 page whose load reports notFound", () => {
+  let server: DevServer;
+  let base = "";
+  beforeAll(async () => {
+    const app = await copyFixture(miniNested);
+    await writeFile(
+      join(app, "routes", "_404.tsx"),
+      'import { notFound } from "@kamski-js/frontend";\n' +
+        'export const mode = "ssg";\n' +
+        "export function load() { return notFound(); }\n" +
+        "export default function NotFound() { return <h1>never rendered</h1>; }\n",
+    );
+    server = await startDevServer(app, { port: 0 });
+    base = `http://127.0.0.1:${server.port}`;
+  }, 60_000);
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it("falls back to the plain 404 when the 404 page does not render", async () => {
+    const res = await fetch(`${base}/nope`);
+    expect(res.status).toBe(404);
+    expect(await res.text()).toBe("not found");
+  });
+});
