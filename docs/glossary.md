@@ -1,6 +1,6 @@
 # Glossary (terms as used in the comparison tables and in kamski's context)
 
-Explanations of the terms that appear in the comparison tables (frontend-comparison.md) and in descriptions of kamski.
+Explanations of the terms that appear in the comparison tables (comparison.md) and in descriptions of kamski.
 
 ## Rendering and delivery
 

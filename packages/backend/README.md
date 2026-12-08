@@ -2,7 +2,7 @@
 
 kamski's backend-side component, `@kamski-js/backend`. It is the part in charge of endpoint declaration, validation, and dispatch. Its main path is being used from the frontend's (`@kamski-js/frontend`) integrated handler, but it can also be used standalone as a part. This package has no dependencies and does not import the frontend's internals (the dependency direction is one-way, frontend → backend).
 
-The design details are in the "Backend" section of [docs/design.md](../../docs/design.md), and the comparison with other frameworks is in [docs/backend-comparison.md](../../docs/backend-comparison.md).
+The design details are in the "Backend" section of [docs/design.md](../../docs/design.md), and the comparison with other frameworks is in [docs/comparison.md](../../docs/comparison.md#backend-comparison).
 
 ## Essentials
 
