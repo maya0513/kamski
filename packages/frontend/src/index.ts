@@ -17,13 +17,17 @@ export {
 export {
   notFound,
   redirect,
+  requireSession,
   type LoadContext,
   type LoadFunction,
   type LoadProps,
   type LoadResult,
   type NotFoundResult,
   type PageCacheDeclaration,
+  type PageSession,
   type RedirectResult,
+  type SessionGuardResult,
+  type SessionReader,
 } from "./routing/load.ts";
 export {
   AsyncBoundary,

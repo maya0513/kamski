@@ -6,12 +6,56 @@ import {
   normalizePageCache,
   notFound,
   redirect,
+  requireSession,
   resolveLoadOutcome,
   type LoadContext,
   type LoadFunction,
   type LoadProps,
   type PageCacheDeclaration,
+  type SessionReader,
 } from "../src/routing/load.ts";
+
+describe("requireSession", () => {
+  const request = new Request("http://localhost/account");
+
+  it("returns the session when the reader finds one", async () => {
+    const reader: SessionReader<{ name: string }> = {
+      readSession: async () => ({ data: { name: "rin" }, id: "s1" }),
+    };
+    const result = await requireSession(reader, request, "/login");
+    expect(result).toEqual({ ok: true, session: { data: { name: "rin" }, id: "s1" } });
+  });
+
+  it("returns a redirect result for load to return when there is no session", async () => {
+    const reader: SessionReader<{ name: string }> = {
+      readSession: async () => null,
+    };
+    const result = await requireSession(reader, request, "/login");
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(isRedirectResult(result.redirect)).toBe(true);
+      expect(result.redirect.url).toBe("/login");
+      expect(result.redirect.status).toBe(302);
+      expect(resolveLoadOutcome("/account", result.redirect)).toEqual({
+        kind: "redirect",
+        status: 302,
+        url: "/login",
+      });
+    }
+  });
+
+  it("passes the request it was given to the reader", async () => {
+    let seen: Request | null = null;
+    const reader: SessionReader<unknown> = {
+      readSession: async (given: Request) => {
+        seen = given;
+        return null;
+      },
+    };
+    await requireSession(reader, request, "/login");
+    expect(seen).toBe(request);
+  });
+});
 
 describe("redirect and notFound results", () => {
   it("builds a redirect result with a default 302 status", () => {

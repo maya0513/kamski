@@ -72,6 +72,31 @@ export function notFound(): NotFoundResult {
   return { kamskiLoadResult: "notfound" };
 }
 
+export interface PageSession<T> {
+  id: string;
+  data: T;
+}
+
+export interface SessionReader<T> {
+  readSession(request: Request): Promise<PageSession<T> | null>;
+}
+
+export type SessionGuardResult<T> =
+  | { ok: true; session: PageSession<T> }
+  | { ok: false; redirect: RedirectResult };
+
+export async function requireSession<T>(
+  reader: SessionReader<T>,
+  request: Request,
+  redirectTo: string,
+): Promise<SessionGuardResult<T>> {
+  const session = await reader.readSession(request);
+  if (session === null) {
+    return { ok: false, redirect: redirect(redirectTo) };
+  }
+  return { ok: true, session };
+}
+
 export function isRedirectResult(value: unknown): value is RedirectResult {
   return isPropsObject(value) && value.kamskiLoadResult === "redirect";
 }
