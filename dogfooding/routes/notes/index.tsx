@@ -1,12 +1,19 @@
-import { articles } from "../../data.ts";
+import type { LoadProps } from "@kamski-js/frontend";
+import type { AppCtx } from "../../kamski.server.ts";
 
-export default function NotesIndex() {
+export const mode = "ssg";
+
+export function load({ ctx }: { ctx: AppCtx }) {
+  return { articles: ctx.articles };
+}
+
+export default function NotesIndex(props: LoadProps<typeof load>) {
   return (
     <main>
       <h1>Field notes</h1>
       <p>Dispatches from the dig sites and the prep lab, published as static pages.</p>
       <ul>
-        {articles.map((article) => (
+        {props.articles.map((article) => (
           <li key={article.slug}>
             <a href={`/notes/${article.slug}`}>{article.title}</a> — {article.date}
             <br />

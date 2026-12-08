@@ -14,7 +14,7 @@ import CartPage from "../routes/cart.tsx";
 import HomePage, { load as homeLoad } from "../routes/index.tsx";
 import LivePage, { CrewSection, WeatherSection, load as liveLoad } from "../routes/live.tsx";
 import LoginPage from "../routes/login.tsx";
-import NotesIndexPage from "../routes/notes/index.tsx";
+import NotesIndexPage, { load as notesLoad } from "../routes/notes/index.tsx";
 import ResearchPage from "../routes/research.tsx";
 import ShopIndexPage, { load as shopLoad } from "../routes/shop/index.tsx";
 import ProductPage, { load as productLoad } from "../routes/shop/[slug].tsx";
@@ -38,7 +38,9 @@ describe("home page", () => {
 
 describe("notes pages", () => {
   it("renders the article index", () => {
-    const html = renderToString(<NotesIndexPage />);
+    const ctx = createCtx();
+    const props = loadProps(notesLoad({ ctx }));
+    const html = renderToString(<NotesIndexPage {...props} />);
     expect(html).toContain("How to read a bonebed");
     expect(html).toContain("/notes.xml");
   });
