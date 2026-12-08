@@ -202,6 +202,7 @@ export default defineConfig({
       "src/build/discovery.ts",
       "src/server/node.ts",
       "src/routing/route-table.ts",
+      "src/testing.ts",
     ],
     dts: true,
     format: "esm",
