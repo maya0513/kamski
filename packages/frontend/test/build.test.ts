@@ -23,6 +23,7 @@ const mini = join(here, "fixtures", "mini"),
   miniPlain = join(here, "fixtures", "mini-plain"),
   miniEmptyConfig = join(here, "fixtures", "mini-empty-config"),
   miniDupIslands = join(here, "fixtures", "mini-dup-islands"),
+  miniIslandHelper = join(here, "fixtures", "mini-island-helper"),
   miniTwoIslands = join(here, "fixtures", "mini-two-islands"),
   miniMode = join(here, "fixtures", "mini-mode"),
   miniAliasExtra = join(here, "fixtures", "mini-alias-extra"),
@@ -267,6 +268,11 @@ describe("buildApp", () => {
   it("rejects duplicate island names across subdirectories", async () => {
     const app = await copyFixture(miniDupIslands);
     await expect(buildApp(app)).rejects.toThrow('duplicate island name "Counter"');
+  });
+
+  it("rejects island files without a default export", async () => {
+    const app = await copyFixture(miniIslandHelper);
+    await expect(buildApp(app)).rejects.toThrow('island file "format.ts" has no default export');
   });
 
   it("rejects dynamic routes without getStaticPaths", async () => {

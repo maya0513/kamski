@@ -14,6 +14,7 @@ import { buildRouteManifest, type RenderMode, type RouteManifest } from "../rout
 import type { Middleware } from "../routing/middleware.ts";
 import type { RuntimeRenderResult } from "../routing/runtime.ts";
 import {
+  assertIslandDefaultExports,
   assertNoPublicSsrCollisions,
   copyPublicFiles,
   generateClientModuleEarly,
@@ -159,6 +160,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     }
     seenIslandNames.add(name);
   }
+  await assertIslandDefaultExports({ files: islandFiles, islandsAbs });
 
   await rm(workDir, { force: true, recursive: true });
   await mkdir(workDir, { recursive: true });

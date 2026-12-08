@@ -182,6 +182,22 @@ describe("dev server broken inputs", () => {
     }
   }, 60_000);
 
+  it("reports island files without a default export as the build error", async () => {
+    const app = await copyFixture(miniNested);
+    await writeFile(
+      join(app, "islands", "format.ts"),
+      "export function formatLabel(value: string): string {\n  return value.toUpperCase();\n}\n",
+    );
+    const server = await startDevServer(app, { port: 0 });
+    try {
+      const res = await fetch(`http://127.0.0.1:${server.port}/`);
+      expect(res.status).toBe(500);
+      expect(await res.text()).toContain('island file "format.ts" has no default export');
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+
   it("answers 500 with a JSON internal_error when an endpoint handler throws", async () => {
     const app = await copyFixture(miniNested);
     await mkdir(join(app, "endpoints"), { recursive: true });

@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { cp, readdir, writeFile } from "node:fs/promises";
+import { cp, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { clientModuleSource } from "./client-module.ts";
@@ -71,6 +71,30 @@ export function partitionRendered(rendered: readonly RenderAllItem[]): {
     }
   }
   return { notes, routes, skipped };
+}
+
+const defaultExportPatterns = [
+  /^\s*export\s+default\b/mu,
+  /^\s*export\s*\{[^}]*\bas\s+default\s*[,}]/mu,
+  /^\s*export\s*\{[^}]*\bdefault\s*(?:\}|,[^}]*\})\s*from\b/mu,
+];
+
+export function islandFileHasDefaultExport(source: string): boolean {
+  return defaultExportPatterns.some((pattern) => pattern.test(source));
+}
+
+export async function assertIslandDefaultExports(args: {
+  files: readonly string[];
+  islandsAbs: string;
+}): Promise<void> {
+  for (const file of args.files) {
+    const source = await readFile(join(args.islandsAbs, file), "utf8");
+    if (!islandFileHasDefaultExport(source)) {
+      throw new Error(
+        `island file "${file}" has no default export: every file under islands/ is treated as an island and must default-export its defineIsland(...) result; move helper modules outside islands/`,
+      );
+    }
+  }
 }
 
 export function assertNoPublicSsrCollisions(

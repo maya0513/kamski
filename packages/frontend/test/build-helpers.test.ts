@@ -1,13 +1,15 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  assertIslandDefaultExports,
   assertNoPublicSsrCollisions,
   backendSource,
   discoveryEntrySource,
   generateClientModuleEarly,
+  islandFileHasDefaultExport,
   navigationSpread,
   openapiArg,
   pageCacheModuleSource,
@@ -59,6 +61,43 @@ describe("assertNoPublicSsrCollisions", () => {
     expect(() => {
       assertNoPublicSsrCollisions(["docs/index.html"], { "/docs": "ssr" });
     }).toThrow("public file docs/index.html is served at /docs");
+  });
+});
+
+describe("islandFileHasDefaultExport", () => {
+  it("accepts the default-export forms island files use", () => {
+    expect(islandFileHasDefaultExport("export default defineIsland(Counter);\n")).toBe(true);
+    expect(islandFileHasDefaultExport("export default function Counter() {}\n")).toBe(true);
+    expect(islandFileHasDefaultExport("const x = 1;\nexport { x as default };\n")).toBe(true);
+    expect(islandFileHasDefaultExport('export { default } from "./Counter.tsx";\n')).toBe(true);
+    expect(islandFileHasDefaultExport('export { other, default } from "./Counter.tsx";\n')).toBe(
+      true,
+    );
+    expect(islandFileHasDefaultExport('export { default, other } from "./Counter.tsx";\n')).toBe(
+      true,
+    );
+    expect(islandFileHasDefaultExport('export { x as default } from "./impl.ts";\n')).toBe(true);
+  });
+
+  it("rejects files without a default export", () => {
+    expect(islandFileHasDefaultExport("export function formatLabel() {}\n")).toBe(false);
+    expect(islandFileHasDefaultExport("export const x = 1;\n")).toBe(false);
+    expect(islandFileHasDefaultExport('export { default as Label } from "./x.ts";\n')).toBe(false);
+    expect(islandFileHasDefaultExport("const x = 1;\n")).toBe(false);
+  });
+});
+
+describe("assertIslandDefaultExports", () => {
+  it("passes files with a default export and names the first one without", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "kamski-islands-"));
+    await writeFile(join(dir, "Counter.tsx"), "export default defineIsland(Counter);\n");
+    await writeFile(join(dir, "format.ts"), "export function formatLabel() {}\n");
+    await expect(
+      assertIslandDefaultExports({ files: ["Counter.tsx"], islandsAbs: dir }),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertIslandDefaultExports({ files: ["Counter.tsx", "format.ts"], islandsAbs: dir }),
+    ).rejects.toThrow('island file "format.ts" has no default export');
   });
 });
 

@@ -18,7 +18,7 @@ import {
 import { collectBackendInputs } from "../build/backend-inputs.ts";
 import { type KamskiConfig, resolveConfig } from "../config.ts";
 import { createRequestHandler } from "./dev-http.ts";
-import { generateClientModuleEarly } from "../build/build-helpers.ts";
+import { assertIslandDefaultExports, generateClientModuleEarly } from "../build/build-helpers.ts";
 import { generateImages } from "../build/image-generation.ts";
 import {
   islandEntrySource,
@@ -97,6 +97,7 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       }
       seen.add(name);
     }
+    await assertIslandDefaultExports({ files: islandFiles, islandsAbs });
     const framework = frameworkEntries(),
       serverEntry = join(ctx.workDir, "entry-server.tsx");
     await generateImages({
