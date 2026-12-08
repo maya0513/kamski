@@ -1,9 +1,11 @@
 import { endpoint, v } from "@kamski-js/backend";
 import { sessions } from "../sessions.ts";
 
+const sessionReq = sessions.sessionRequirement();
+
 export default endpoint(
   {
-    auth: { requires: [sessions.sessionRequirement(), sessions.csrfRequirement()] },
+    auth: { requires: [sessionReq, sessions.csrfRequirement(sessionReq)] },
     input: { body: v.object({ name: v.string({ minLength: 1 }) }) },
     method: "POST",
     output: v.object({ name: v.string() }),

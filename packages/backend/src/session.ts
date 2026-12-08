@@ -3,6 +3,7 @@ import {
   queueResponseSetCookie,
   requirement,
   type Requirement,
+  type RequirementResult,
 } from "./endpoints/endpoint.ts";
 
 export interface SessionStore<T> {
@@ -52,7 +53,9 @@ export interface SessionManager<T> {
   destroySessionById(id: string): Promise<{ setCookie: string; csrfSetCookie: string }>;
   issueCsrfToken(sessionId: string): Promise<string>;
   sessionRequirement(): Requirement<SessionContext<T>, unknown>;
-  csrfRequirement(): Requirement<true, unknown>;
+  csrfRequirement(
+    session: Requirement<SessionContext<T>, unknown>,
+  ): Requirement<true, unknown>;
 }
 
 const DEFAULT_COOKIE_NAME = "kamski_session";
@@ -216,19 +219,21 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
         }),
       };
     },
-    csrfRequirement: (): Requirement<true, unknown> =>
-      requirement<true, unknown>("csrf", async (request) => {
-        const session = await readSession(request);
-        if (session === null) {
-          return { ok: false, response: json(401, { error: "unauthorized" }) };
-        }
-        const token = request.headers.get("x-csrf-token"),
-          expected = await issueCsrfToken(session.id);
-        if (token === null || !timingSafeEqual(token, expected)) {
-          return { ok: false, response: json(403, { error: "csrf_failed" }) };
-        }
-        return { ok: true, value: true as const };
-      }),
+    csrfRequirement: (
+      sessionReq: Requirement<SessionContext<T>, unknown>,
+    ): Requirement<true, unknown> =>
+      requirement(
+        "csrf",
+        [sessionReq],
+        async (request, _ctx, [session]): Promise<RequirementResult<true>> => {
+          const token = request.headers.get("x-csrf-token"),
+            expected = await issueCsrfToken(session.id);
+          if (token === null || !timingSafeEqual(token, expected)) {
+            return { ok: false, response: json(403, { error: "csrf_failed" }) };
+          }
+          return { ok: true, value: true };
+        },
+      ),
     destroySession: async (
       request: Request,
     ): Promise<{ setCookie: string; csrfSetCookie: string }> => {

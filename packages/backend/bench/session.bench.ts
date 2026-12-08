@@ -13,9 +13,11 @@ const { session, setCookie } = await manager.createSession({ name: "Ada" });
 const cookieHeader = (setCookie.split(";")[0] ?? "").trim();
 const csrfToken = await manager.issueCsrfToken(session.id);
 
+const sessionReq = manager.sessionRequirement();
+
 const profile = endpoint(
   {
-    auth: { requires: [manager.sessionRequirement()] },
+    auth: { requires: [sessionReq] },
     method: "GET",
     output: v.object({ name: v.string() }),
     path: "/profile",
@@ -25,7 +27,7 @@ const profile = endpoint(
 
 const update = endpoint(
   {
-    auth: { requires: [manager.sessionRequirement(), manager.csrfRequirement()] },
+    auth: { requires: [sessionReq, manager.csrfRequirement(sessionReq)] },
     input: { body: v.object({ name: v.string({ minLength: 1 }) }) },
     method: "POST",
     output: v.object({ name: v.string() }),

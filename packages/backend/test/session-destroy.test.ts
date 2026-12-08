@@ -81,7 +81,7 @@ describe("the session context resolved by sessionRequirement", () => {
       req = sessions.sessionRequirement(),
       { session, setCookie } = await sessions.createSession({ userId: "7" }),
       pair = cookiePair(setCookie),
-      result = await req.resolve(requestWithCookie(pair), null);
+      result = await req.resolve(requestWithCookie(pair), null, []);
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value.id).toBe(session.id);
