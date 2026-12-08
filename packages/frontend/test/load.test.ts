@@ -20,7 +20,10 @@ describe("requireSession", () => {
 
   it("returns the session when the reader finds one", async () => {
     const reader: SessionReader<{ name: string }> = {
-      readSession: async () => ({ data: { name: "rin" }, id: "s1" }),
+      readSession: async () => {
+        await Promise.resolve();
+        return { data: { name: "rin" }, id: "s1" };
+      },
     };
     const result = await requireSession(reader, request, "/login");
     expect(result).toEqual({ ok: true, session: { data: { name: "rin" }, id: "s1" } });
@@ -28,7 +31,10 @@ describe("requireSession", () => {
 
   it("returns a redirect result for load to return when there is no session", async () => {
     const reader: SessionReader<{ name: string }> = {
-      readSession: async () => null,
+      readSession: async () => {
+        await Promise.resolve();
+        return null;
+      },
     };
     const result = await requireSession(reader, request, "/login");
     expect(result.ok).toBe(false);
@@ -48,6 +54,7 @@ describe("requireSession", () => {
     let seen: Request | null = null;
     const reader: SessionReader<unknown> = {
       readSession: async (given: Request) => {
+        await Promise.resolve();
         seen = given;
         return null;
       },
