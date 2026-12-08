@@ -1,52 +1,52 @@
-# パフォーマンス特性と計測方法
+# Performance characteristics and how they are measured
 
-kamski の現在の性能特性と、その測り方。数値は開発用 ThinkPad（Node 26）で現在の実装を測ったもので、単一マシンの開発時数値であり CI ゲートではない。
+kamski's current performance characteristics, and how they are measured. The numbers were measured on the development ThinkPad (Node 26) with the current implementation; they are single-machine development-time numbers and are not a CI gate.
 
-## 計測方法と注意
+## Measurement method and cautions
 
-- マイクロベンチは mitata で、`packages/frontend/bench/` と `packages/backend/bench/` にある。リポジトリルートで `pnpm bench` を実行すると両パッケージのベンチが走る。各ベンチの内容は各パッケージの `bench/README.md` にある。
-- このマシンでは CPU クロックが 0.85〜3.0 GHz の範囲で変動し、並行作業の有無でも絶対値が大きく動く。絶対値は「桁と形」の目安に留め、変更の効果は変更前後を近接して取った A/B の比率で判断する。
-- mitata のグループ比較は、グループの実行順の偏りで見かけの差を作ることがある。僅差の比較では、2変種を交互のブロックで回す交互ブロック計測を併用する。
-- HTTP の E2E スループットはこのマシンではばらつきが大きく（同一経路でも ±30% 以上）、微差の検証には使えない。配信経路の検証は部品単体の A/B で行う。
+- The microbenchmarks use mitata and live in `packages/frontend/bench/` and `packages/backend/bench/`. Running `pnpm bench` at the repository root runs both packages' benches. What each bench covers is in each package's `bench/README.md`.
+- On this machine the CPU clock varies in the 0.85–3.0 GHz range, and absolute values move substantially with whether other work runs in parallel. Treat absolute values as a guide to "order of magnitude and shape", and judge the effect of a change by the ratio of an A/B taken close together, before and after.
+- mitata's group comparisons can manufacture apparent differences through bias in the groups' execution order. For close comparisons, interleaved-block measurement, running the two variants in alternating blocks, is used alongside.
+- HTTP end-to-end throughput varies widely on this machine (over ±30% even on the same path) and cannot be used to verify small differences. Verification of delivery paths is done by A/B of the individual parts.
 
-## 現在の性能特性
+## Current performance characteristics
 
-### 照合とディスパッチ
+### Matching and dispatch
 
-- ディスパッチ表は先頭セグメントの索引で候補を絞り、候補の列は元の表の順序を保つ（「表の順序が優先順位」の契約はそのまま）。パスの分割とデコードは1回の走査で行う。壊れた % エンコーディングは事前判定で素通しし、例外コストを負わない。
-- 配列として集めるクエリキーはスキーマの形から決まるため、スキーマ同一性ごとのメモ化で内省は一度だけである。
-- 現在値の目安（約3 GHz、45ルート／12行の表）：`router.match` 静的 約0.80 µs／パラメータ 約0.78 µs／ミス 約0.56 µs。dispatch は GET /health 約4.4 µs、ミス 約0.72 µs。統合ハンドラの静的ヒットは 約5.0 µs。
-- POST の費用の大半はプラットフォーム側（undici の Request 生成・本文読み・Response 生成）であり、フレームワーク側の関所と照合は 1〜3 µs の桁である。
+- The dispatch table narrows candidates by an index on the first segment, and the candidate list preserves the original table's order (the contract "the table's order is the priority" stands). Path splitting and decoding happen in a single pass. Broken % encodings are passed through by a pre-check, so no exception cost is paid.
+- Query keys that are collected as arrays are determined by the schema's shape, so introspection happens only once, through memoization per schema identity.
+- Current guide values (at about 3 GHz, a table of 45 routes / 12 rows): `router.match` about 0.80 µs static / about 0.78 µs parameterized / about 0.56 µs miss. dispatch is about 4.4 µs for GET /health, about 0.72 µs for a miss. A static hit in the integrated handler is about 5.0 µs.
+- Most of POST's cost is on the platform side (undici's Request construction, body reading, Response construction); the framework-side gate and matching are in the 1–3 µs range.
 
-### 検証と直列化
+### Validation and serialization
 
-- バリデータはスキーマ生成時に宣言の走査結果を事前計算して使い回す。平らなオブジェクトで 0.15〜0.50 µs、入れ子＋配列×10 で約2.1 µs、Standard Schema の `validate` で約0.14 µs（いずれも目安）。
-- シリアライザは rich ペイロードの round-trip で約93 µs（約3 GHz）。描画全体では preact-render-to-string が支配的で、フレームワーク側の上乗せは island 収集と props の直列化に限られる。
+- The validator precomputes the results of scanning declarations at schema construction time and reuses them. A flat object is 0.15–0.50 µs, nesting plus an array of 10 is about 2.1 µs, and Standard Schema's `validate` is about 0.14 µs (all guide values).
+- The serializer's round-trip for a rich payload is about 93 µs (at about 3 GHz). Across rendering as a whole, preact-render-to-string dominates, and the framework's addition is limited to island collection and props serialization.
 
-### セッションとフック
+### Sessions and hooks
 
-- 署名は (鍵, ペイロード) の決定的な関数のため、結果をマネージャ単位でメモ化する（上限1,024件）。署名検証の結果も Request 単位でメモ化する（保存側の読み取りは毎回行う）。`readSession`（新規要求）は約11.8 µs（約1.3 GHz）。
-- 残る下限はプラットフォーム費用である：WebCrypto の `crypto.subtle.sign` が約31 µs/op、暗号サブシステムの初期化がプロセスあたり初回 約13.5 ms。
-- 観測フックは、コールバックが1つもなければスナップショットを作らないため、上乗せはほぼ0である。
+- A signature is a deterministic function of (key, payload), so results are memoized per manager (cap 1,024 entries). Signature verification results are also memoized per Request (the storage side is read every time). `readSession` (a new request) is about 11.8 µs (at about 1.3 GHz).
+- The remaining floor is platform cost: WebCrypto's `crypto.subtle.sign` is about 31 µs/op, and the crypto subsystem's initialization is about 13.5 ms once per process.
+- Observation hooks make no snapshot when no callback is registered, so their addition is nearly zero.
 
-### 静的配信とキャッシュ
+### Static serving and caches
 
-- 静的ファイルの解決結果（外れを含む）は pathname ごとにメモ化する（dist は稼働中は変わらないため）。load ページキャッシュのヒットは 4〜9 ns の桁。
-- OpenAPI 生成は12行の表で約18 µs であり、ビルド時処理として無視できる。
+- Static file resolution results (including misses) are memoized per pathname (because dist does not change while running). A load page-cache hit is in the 4–9 ns range.
+- OpenAPI generation is about 18 µs for a 12-row table, negligible as build-time processing.
 
-### ビルドと成果物
+### Builds and output
 
-- examples/basic のビルド内訳（コールド、約1.4秒）：画像生成 約600 ms、プロセス起動 約410 ms（うち vite-plus の読み込み 約290 ms）、Vite ビルド最大3回の合計 約190 ms、生成サーバの読み込み 約110 ms。バンドラ呼び出しは支配的ではない。
-- 画像変種は `node_modules/.cache/kamski/images/` にキャッシュし、ウォーム時の再ビルドは約650 ms（生成物はコールド時とバイト単位で同一）。利用者提供の変換器と、node_modules の無いアプリではキャッシュを使わない。
-- クライアント成果物は rolldown の `output.minify` で最小化する（lib 形式のビルドでは `build.minify` が効かないため）。examples/basic のクライアント JS は約31 KB（gzip 約12 KB）。サーバ側の生成物は最小化しない：バイト数よりスタックトレースの可読性を優先する。
+- The breakdown of an examples/basic build (cold, about 1.4 s): image generation about 600 ms, process startup about 410 ms (of which loading vite-plus about 290 ms), up to three Vite builds totaling about 190 ms, loading the generated server about 110 ms. Bundler invocations are not dominant.
+- Image variants are cached in `node_modules/.cache/kamski/images/`; a warm rebuild is about 650 ms (the output is byte-identical to a cold build). The cache is not used for user-provided transformers or for apps without node_modules.
+- Client output is minified with rolldown's `output.minify` (because in a lib-format build `build.minify` does not take effect). examples/basic's client JS is about 31 KB (about 12 KB gzipped). Server-side output is not minified: readability of stack traces is preferred over byte count.
 
-## 残っているボトルネック
+## Remaining bottlenecks
 
-- コールドビルドの画像変換（約600 ms）と、vite-plus／設定の読み込み（約290 ms）。画像変換を速くするにはネイティブ依存のコーデックが要り、現状はキャッシュで代替している。
-- WebCrypto の署名そのものの費用と初回初期化は、Web 標準の暗号 API を使う限りプラットフォーム側に残る。
+- Cold-build image conversion (about 600 ms) and vite-plus/config loading (about 290 ms). Making image conversion faster would require codecs with native dependencies; at present the cache substitutes for it.
+- The cost of WebCrypto signing itself, and its first-time initialization, remain on the platform side as long as the Web-standard crypto API is used.
 
-## 採っていない最適化
+## Optimizations not taken
 
-- サーバ成果物の最小化：可読性を優先する。
-- `moduleSideEffects: false` の全面適用：依存パッケージの副作用を落とす危険があるため、フレームワーク自身のモジュールに限定する。
-- 統合ハンドラの URL 二重パースの解消：実測 約0.1〜0.2 µs で、生成エントリの契約変更に見合わない。
+- Minifying server output: readability is preferred.
+- Applying `moduleSideEffects: false` across the board: it risks dropping side effects of dependency packages, so it is limited to the framework's own modules.
+- Removing the integrated handler's double URL parse: measured at about 0.1–0.2 µs, which does not justify changing the generated entry's contract.

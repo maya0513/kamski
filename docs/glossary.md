@@ -1,75 +1,75 @@
-# 用語解説（比較表と kamski の文脈で使うもの）
+# Glossary (terms as used in the comparison tables and in kamski's context)
 
-比較表（frontend-comparison.md）と kamski の説明に出てくる用語の解説。
+Explanations of the terms that appear in the comparison tables (frontend-comparison.md) and in descriptions of kamski.
 
-## 描画と配信
+## Rendering and delivery
 
-- **SSG（静的サイト生成）**：ビルド時にページを HTML ファイルとして全部作ってしまう方式。配信はファイルを置くだけで速くて安いが、内容はビルド時点のものになる。
-- **SSR（サーバサイドレンダリング）**：リクエストが来るたびにサーバで HTML を組み立てる方式。その時点のデータやリクエスト内容を反映できる代わりに、リクエストごとにサーバの計算が要る。
-- **描画モード**：ページごとに SSG と SSR のどちらで描くかを選ぶ、kamski の描画の単位。`export const mode = "ssg"` または `"ssr"` で宣言する。`load` を持つページでは宣言が必須で、無印はビルドエラーになる（フレームワークに書き手の意図を推測させないため）。`load` を持たないページは無印で SSG になる。設定に全体の既定値は持たせない。API はどちらのモードでもエンドポイント宣言が担う。
-- **オンデマンド描画**：リクエストが来てから描くこと。SSR とほぼ同義で、Astro ではページ単位でこれを選べる。
-- **ストリーミング SSR**：HTML を全部組み立て終わる前に、できた部分から順に送る SSR。重い部分を待たずに表示を始められる。kamski では `AsyncBoundary` とページ単位の明示オプトインで使う。
-- **アダプタ**：フレームワークの核を、実行する場所（Node、Cloudflare Workers 等）の作法に合わせる薄い変換層。核が同じでもアダプタを替えれば載せる場所を替えられる。
-- **ランタイム**：この文脈では2つの意味がある。(1) プログラムを実行する環境そのもの（Node、Deno、workerd 等）。(2) kamski の文脈では、ビルド後に残ってリクエストを処理する側の仕組み（`src/routing/runtime.ts` の核＋アダプタ）を指すことが多い。
+- **SSG (static site generation)**: a scheme where every page is made into an HTML file at build time. Delivery is just placing files, so it is fast and cheap, but the content is whatever it was at build time.
+- **SSR (server-side rendering)**: a scheme where the server assembles the HTML each time a request arrives. It can reflect the data and the request at that moment, at the cost of server computation per request.
+- **Rendering mode**: kamski's unit of rendering, where each page chooses SSG or SSR. Declared with `export const mode = "ssg"` or `"ssr"`. On a page that has a `load`, the declaration is mandatory and its absence is a build error (so that the framework does not guess the author's intent). A page without `load` and without a declaration is SSG. The config holds no global default. In either mode, the API is carried by endpoint declarations.
+- **On-demand rendering**: rendering after a request arrives. Nearly synonymous with SSR; in Astro it can be chosen per page.
+- **Streaming SSR**: SSR that sends the parts of the HTML as they are ready, before the whole is assembled. Display can start without waiting for the heavy parts. In kamski it is used with `AsyncBoundary` and an explicit per-page opt-in.
+- **Adapter**: a thin conversion layer that fits the framework's core to the conventions of the place it runs (Node, Cloudflare Workers, etc.). With the same core, changing the adapter changes where it runs.
+- **Runtime**: in this context the word has two senses. (1) The environment that runs programs itself (Node, Deno, workerd, etc.). (2) In kamski's context, it often means the side of the machinery that remains after the build and processes requests (the core in `src/routing/runtime.ts` plus the adapters).
 
-## island と状態
+## Islands and state
 
-- **island（アイランド）アーキテクチャ**：ページ全体は静的 HTML にし、対話が必要な部品だけを「島」として JavaScript で動かす設計。島がなければ JS はゼロになる。
-- **ハイドレーション**：サーバが作った静的 HTML に、ブラウザ側で JavaScript の振る舞い（クリックへの反応など）を後付けで結び付けること。島はハイドレーションされて初めて触れるようになる。
-- **モジュール単位の読み込み**：island ごとに独立した JS ファイルとして読み込む方式。ページ全体の大きなバンドル1本にしないので、島の追加や変更の影響が島の中に閉じる。Luna と kamski の方式。
-- **トリガ**：island をいつ読み込んで有効化するかの指定（読み込み時、暇な時、見えた時など）。kamski では既定が load で、指定は省略できる。
-- **仮想DOM（Virtual DOM）**：画面の構造を JavaScript のオブジェクトで持ち、差分だけ実 DOM に反映する仕組み。Preact と React の方式。Luna はこれを持たず、信号で直接 DOM を更新する。
-- **signals（シグナル）**：値の入れ物で、値が変わるとそれを使っている表示だけが自動で更新される仕組み。@preact/signals や Luna が採用する、細かい単位の反応（fine-grained reactivity）の道具。
-- **useSignal**：Preact のコンポーネント内で signal を作るためのフック（関数）。kamski の island の状態保持によく使われる。
-- **フック（Hooks）**：コンポーネント関数の中で状態や副作用を使うための決まった形の関数群（useState、useSignal 等）。
-- **server islands**：Astro の機能で、ページの大半は静的のまま、一部の部品だけをサーバで遅れて描く仕組み。個人ごとに違う部品を静的ページに混ぜるためにある。
-- **Partials（部分描画）**：Fresh の仕組みで、ページ全体ではなく一部だけをサーバで描き直して差し替えること。
+- **Island architecture**: a design where the page as a whole is static HTML and only the parts that need interaction are made to move with JavaScript, as "islands". With no islands, the JS is zero.
+- **Hydration**: attaching JavaScript behavior (reactions to clicks and the like) afterwards, in the browser, to the static HTML the server made. An island becomes touchable only once it is hydrated.
+- **Per-module loading**: a scheme where each island is loaded as an independent JS file. Because there is no single large bundle for the whole page, the impact of adding or changing an island stays inside the island. Luna's and kamski's way.
+- **Trigger**: the specification of when an island is loaded and activated (on load, when idle, when it comes into view, etc.). In kamski the default is load, and the specification can be omitted.
+- **Virtual DOM**: a mechanism that holds the screen's structure as JavaScript objects and reflects only the differences into the real DOM. Preact's and React's way. Luna does not have one and updates the DOM directly with signals.
+- **Signals**: containers of values where, when a value changes, only the displays using it are updated automatically. The tool of fine-grained reactivity adopted by @preact/signals and Luna.
+- **useSignal**: a hook (function) for making a signal inside a Preact component. Often used to hold state in kamski's islands.
+- **Hooks**: the family of fixed-shape functions for using state and side effects inside a component function (useState, useSignal, etc.).
+- **Server islands**: an Astro feature where most of a page stays static and only some parts are rendered late, on the server. It exists to mix per-person parts into a static page.
+- **Partials**: a Fresh mechanism for re-rendering and replacing only part of a page on the server, rather than the whole page.
 
-## ページとルーティング
+## Pages and routing
 
-- **ファイルベースルーティング**：フォルダとファイルの置き場所そのものが URL の構造になる方式。`routes/blog/[slug].tsx` が `/blog/何か` に対応する、という具合。
-- **型付きルート**：URL の文字列やパラメータの型を自動生成し、存在しないパスや型の違うパラメータを型検査で落とせるようにすること。kamski は `.kamski/types.d.ts` に生成する。
-- **frontmatter（フロントマター）**：Markdown ファイルの先頭に `---` で囲んで書く設定欄。タイトル等のメタデータを置く場所。
-- **MDX**：Markdown の中に JSX の部品を埋め込める拡張記法。kamski は対応しない（.md のみ）と決めている。
-- **Content Collections / Content Layer**：Astro の仕組みで、Markdown 等のコンテンツを集まりとして管理し、frontmatter の形をスキーマで検証して型を付けるもの。
-- **スロット（slot）**：レイアウト側に空けておく差し込み口。ページ側の中身をはめ込む場所で、kamski には名前付きスロット（`name` で指定する差し込み口）がある。
-- **レイアウト**：ヘッダーやナビなど、全ページ共通の外枠の部品。中身（スロット）だけがページごとに入れ替わる。
-- **エンドポイント**：HTML ではなくデータ（主に JSON）を返す URL。kamski ではバックエンドの宣言方式に一本化しており、`endpoints/` に置く `endpoint()` 宣言が URL と検証と認証を持つ。ページ側の `routes/api/` は持たず、残っていたら移行を案内するエラーになる。
-- **load**：ページのデータを用意する非同期関数。サーバ側でのみ実行され、`{ params, request, ctx }` を受け取ってページへ渡す props を返す。kamski ではデータの出所は load に一本化されており、ページコンポーネント自体は同期の純粋な関数のまま。
-- **middleware（ミドルウェア）**：ページ処理の前後に挟まる共通処理。認証の確認やヘッダの付け替え、特定パスへの短絡応答などに使う。kamski ではルート直下の単一ファイルのみで、ページへ値を渡せず、エンドポイントにも適用しない。
+- **File-based routing**: a scheme where the placement of folders and files itself becomes the URL structure — `routes/blog/[slug].tsx` corresponds to `/blog/<something>`.
+- **Typed routes**: generating the types of URL strings and parameters automatically, so that nonexistent paths and wrongly typed parameters can be dropped by type checking. kamski generates them into `.kamski/types.d.ts`.
+- **Frontmatter**: the settings block written at the top of a Markdown file, surrounded by `---`. Where metadata such as the title is placed.
+- **MDX**: an extended notation that lets JSX parts be embedded in Markdown. kamski has decided not to support it (.md only).
+- **Content Collections / Content Layer**: Astro's mechanisms for managing content such as Markdown as collections, validating the frontmatter shape with schemas and attaching types.
+- **Slot**: an opening left on the layout side, a place where the page side's content is fitted in. kamski has named slots (openings specified by `name`).
+- **Layout**: the part for the outer frame common to all pages, such as the header and navigation. Only the contents (the slots) change per page.
+- **Endpoint**: a URL that returns data (mainly JSON) rather than HTML. In kamski this is unified on the backend's declaration style: an `endpoint()` declaration placed in `endpoints/` carries the URL, validation, and authentication. Pages have no `routes/api/`; if one remains, it is an error that points at the migration path.
+- **load**: an async function that prepares a page's data. It runs only on the server, receives `{ params, request, ctx }`, and returns the props to pass to the page. In kamski, data has exactly one source, `load`, and the page component itself stays a synchronous pure function.
+- **Middleware**: common processing inserted before and after page handling. Used for things like checking authentication, rewriting headers, and short-circuit responses to specific paths. In kamski it is a single file directly under the routes root only; it cannot pass values to pages and does not apply to endpoints.
 
-## サーバとデータ
+## Servers and data
 
-- **fetch 形（の核）**：リクエストを Web 標準の `Request` オブジェクトで受け取り、`Response` を返す関数の形。Node 固有の形に依存しないため、Workers 等にも載せ替えやすい。kamski のランタイム核と Fresh の handler はこの系譜。
-- **handler（ハンドラ）**：リクエストを受けて処理し、応答を返す関数の総称。Fresh ではページと同じファイルに handler を書き、そこでデータを取得してページへ渡すのが基本形。
-- **Server Actions / Actions**：クライアントから型付きで呼び出せるサーバ側の関数を、フレームワークが自動で通信に変える仕組み。フォーム送信や更新処理を書くためのもの。Astro と Sol が持ち、kamski は持たない。
-- **セッション**：ログイン状態などを「同じ人の一連のアクセス」としてサーバ側で覚えておく仕組み。普通は Cookie とサーバ側の保存場所の組み合わせで作る。
-- **バインディング / env**：Cloudflare Workers で、KV や D1 等の外部サービスをプログラムから触るための接続口。`env` という引数経由で渡される。kamski はアダプタ内部で静的ファイル解決にだけ使い、利用者のコードには渡さない。
-- **KV / D1 / R2**：Cloudflare の保存サービス群。KV は単純なキー・値保存、D1 は SQLite 系のデータベース、R2 はファイル保存。
-- **バックエンド**：データの保存・取得、認証、業務ロジックなど、データを持つサーバ側の仕組み全般。kamski のランタイム（描いて返す係）とは別物である。
+- **Fetch-shaped (core)**: the shape of a function that receives a request as a Web-standard `Request` object and returns a `Response`. Because it does not depend on Node-specific shapes, it can be carried over to Workers and the like. kamski's runtime core and Fresh's handler are of this lineage.
+- **Handler**: a general name for a function that receives a request, processes it, and returns a response. In Fresh, the basic form is to write a handler in the same file as the page and fetch the data there to pass to the page.
+- **Server Actions / Actions**: a mechanism where the framework automatically turns server-side functions that the client can call in a typed way into communication. For writing form submissions and update processing. Astro and Sol have them; kamski does not.
+- **Session**: a mechanism for remembering, on the server side, that accesses are "a series by the same person", such as a logged-in state. Usually made from a combination of a cookie and a storage place on the server side.
+- **Bindings / env**: in Cloudflare Workers, the connection points for touching external services such as KV and D1 from a program. Passed via the `env` argument. kamski uses them inside the adapter only for static file resolution and does not pass them to user code.
+- **KV / D1 / R2**: Cloudflare's storage services. KV is simple key-value storage, D1 is a SQLite-family database, R2 is file storage.
+- **Backend**: the whole server-side machinery that holds data — storage and retrieval of data, authentication, business logic. A different thing from kamski's runtime (the part in charge of rendering and returning).
 
-## 開発と検証
+## Development and verification
 
-- **HMR（ホットモジュールリプレースメント）**：開発中にコードを書き換えたとき、ページ全体を再読み込みせず、変わったモジュールだけを差し替えて反映する仕組み。作業中の状態（入力内容やカウンタ）が消えないのが利点。
-- **prefresh**：Preact 向けの HMR 実装。Vite の HMR と組み合わせて、Preact のコンポーネントの差し替えと状態保持を行う。kamski の dev が使う。
-- **Vite middlewareMode**：Vite を単独の dev サーバとしてではなく、別のサーバの中に組み込む動かし方。kamski の dev は自前サーバに Vite をこの形で載せている。
-- **カバレッジ**：テストがコードのどれだけの割合を通ったか（文・分岐・関数・行）。kamski は全項目100%を完了条件にしている。
-- **変異テスト（mutation testing）**：プログラムにわざと小さな改変（変異）を入れ、テストがそれに気付く（失敗する）かで、テストの強さを測る手法。気付かず通ってしまった改変が「生存ミュータント」。kamski は mizchi 製の mutator を差分モード（変更分だけ対象）で手元実行する。
-- **形式検証**：テストではなく数学的な証明で性質を保証すること。kamski ではシリアライザ（データを送れる形に変換する部分）の模型を Lean で検証している。
-- **ドッグフーディング**：作った道具を自分自身の実作業に使ってみること。kamski では自分のドキュメントサイトを kamski で作ることがこれに当たる。
-- **dry-run**：実際には実行せず、手順が通るかだけを確認する実行。`wrangler deploy --dry-run` はデプロイせずに設定と成果物の正しさだけ確かめる。
+- **HMR (hot module replacement)**: a mechanism that, when code is rewritten during development, reflects it by replacing only the changed modules, without reloading the whole page. The advantage is that the state of work in progress (input contents, counters) is not lost.
+- **prefresh**: an HMR implementation for Preact. Combined with Vite's HMR, it performs replacement of Preact components and state preservation. Used by kamski's dev.
+- **Vite middlewareMode**: a way of running Vite not as a standalone dev server but embedded inside another server. kamski's dev mounts Vite in this form on its own server.
+- **Coverage**: how much of the code the tests pass through (statements, branches, functions, lines). kamski makes 100% on every metric a completion condition.
+- **Mutation testing**: a technique for measuring the strength of tests by deliberately introducing small changes (mutations) into a program and seeing whether the tests notice (fail). A change that passes unnoticed is a "surviving mutant". kamski runs mizchi's mutator locally, in diff mode (targeting only the changes), when instructed.
+- **Formal verification**: guaranteeing properties by mathematical proof rather than by tests. In kamski, the model of the serializer (the part that converts data into a transmittable form) is verified in Lean.
+- **Dogfooding**: trying out a tool you made in your own real work. In kamski, building its own documentation site with kamski is this.
+- **Dry run**: an execution that only checks whether the procedure goes through, without actually performing it. `wrangler deploy --dry-run` checks only the correctness of the configuration and output, without deploying.
 
-## 周辺の固有名詞
+## Proper nouns in the neighborhood
 
-- **Preact**：React の軽量な互換ライブラリ（約3KB）。仮想DOMと Hooks を持ち、Fresh と kamski の UI の土台。
-- **Deno**：Node とは別の JavaScript/TypeScript 実行環境。Fresh の土台で、celld の作者 Ryan Dahl が作った。
-- **MoonBit**：クラウド／エッジ向けに設計されたプログラミング言語。Sol と Luna の実装言語で、型が強く、JS や Wasm にコンパイルされる。
-- **Luna**：mizchi の UI ライブラリ。仮想DOMなし、signals で直接 DOM を更新する。Sol の土台。
-- **astra**：mizchi の静的サイト生成パッケージ。Sol から SSG の役割が分離されてここに入った。ドキュメントサイト向き。
-- **Mars**：mizchi の、Hono に影響を受けた MoonBit の HTTP フレームワーク。Sol のサーバ基盤。
-- **Cloudflare Workers**：Cloudflare のエッジ実行サービス。`export default { fetch }` の形でプログラムを置き、世界中の拠点で動かす。実行エンジンの実体は workerd。
-- **workerd**：Workers の実行エンジンのオープンソース実装。Cloudflare 本番もこれで動き、wrangler のローカル実行や celld もこれを使う。kamski の実行検証は workerd の上で行う。
-- **Workers Assets**：Workers に静的ファイルを同梱して配信する仕組み。`env.ASSETS` というバインディング経由で Worker から引く。kamski の Cloudflare アダプタが静的解決に使う。
-- **celld**：Cloudflare Workers / Durable Objects のセルフホスト実装（Deno チームの Ryan Dahl ら）。自分の機械で workerd を使った Workers 互換の環境を動かせる。kamski は互換先として検証に使っている。
-- **wrangler**：Cloudflare 公式の CLI。Workers の開発・デプロイに使う。
-- **JSR**：Deno 系のパッケージ登録所（npm の Deno 版に当たる）。Fresh はここから配られる。
+- **Preact**: a lightweight React-compatible library (about 3 KB). It has a virtual DOM and Hooks, and is the UI foundation of Fresh and kamski.
+- **Deno**: a JavaScript/TypeScript runtime distinct from Node. Fresh's foundation, made by Ryan Dahl, the author of celld.
+- **MoonBit**: a programming language designed for the cloud/edge. The implementation language of Sol and Luna; strongly typed, and compiles to JS and Wasm.
+- **Luna**: mizchi's UI library. No virtual DOM; it updates the DOM directly with signals. Sol's foundation.
+- **astra**: mizchi's static site generation package. The SSG role was separated out of Sol and went into this. Suited to documentation sites.
+- **Mars**: mizchi's MoonBit HTTP framework, influenced by Hono. Sol's server foundation.
+- **Cloudflare Workers**: Cloudflare's edge execution service. Programs are placed in the shape of `export default { fetch }` and run at locations around the world. The execution engine's substance is workerd.
+- **workerd**: the open-source implementation of the Workers execution engine. Cloudflare production also runs on it, and wrangler's local execution and celld use it too. kamski's runtime verification is done on workerd.
+- **Workers Assets**: a mechanism for bundling static files with a Worker and serving them. Pulled from a Worker through the `env.ASSETS` binding. Used by kamski's Cloudflare adapter for static resolution.
+- **celld**: a self-hosted implementation of Cloudflare Workers / Durable Objects (by Ryan Dahl and others of the Deno team). It lets you run a Workers-compatible environment using workerd on your own machine. kamski uses it as a compatibility target for verification.
+- **wrangler**: Cloudflare's official CLI. Used for Workers development and deployment.
+- **JSR**: the Deno-family package registry (the counterpart of npm for Deno). Fresh is distributed from here.

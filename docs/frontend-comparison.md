@@ -1,40 +1,40 @@
-# Astro / Fresh / mizchi/sol / kamski 比較表
+# Astro / Fresh / mizchi/sol / kamski comparison table
 
-2026-12-08 時点の現状での比較。4つとも Web フレームワークだが、土台と射程が違う。kamski との関係で言うと、Astro は骨格の、Fresh は Node／パッケージ運用の作法の、Sol は層の分離の思想の、それぞれ参照先である。なお Preact は比較対象ではなく、Fresh と kamski の双方が部品として使っている UI ライブラリとして各所に登場する。
+A comparison as of 2026-12-08. All four are web frameworks, but their foundations and reach differ. In relation to kamski: Astro is the reference for the skeleton, Fresh for the conventions of Node/package operation, and Sol for the philosophy of layer separation. Preact is not a comparison target; it appears throughout as the UI library that both Fresh and kamski use as a part.
 
-| 観点 | Astro | Fresh | mizchi/sol | kamski |
+| Aspect | Astro | Fresh | mizchi/sol | kamski |
 |---|---|---|---|---|
-| 分類 | Web フレームワーク | Web フレームワーク | Web フレームワーク | Web フレームワーク |
-| 現在の版 | 7 系（2026-06 リリース） | 2 系（2.0 が 2025 年、Vite 統合が入り口） | 0.22 系（実験的、API 変更あり） | 0.10.1 |
-| 成熟度 | 本番実績が厚い、商用サポートと巨大な統合エコシステム | Deno 公式。本番採用例もあり安定版の段階 | 実験段階。作者の個人開発 | 個人開発。実プロジェクト使用はドキュメントサイトのみ |
-| 主な言語 | TypeScript（.astro 記法） | TypeScript | MoonBit（＋ TS/JSX の書き手面） | TypeScript |
-| 実行基盤 | Node / 各種アダプタ | Deno | MoonBit → JS / Wasm、Mars サーバ基盤 | Node、ビルドは Vite |
-| 位置づけ | コンテンツ駆動サイトが主戦場、サーバ側も可 | Deno のための SSR フルスタック、エッジ寄り | SSR-first のフルスタック | フルスタック。ページ描画とエンドポイントを1つのアプリとして扱う小さいフレームワーク |
-| 描画モデル | 静的が既定、ページ単位でオンデマンド描画、server islands | SSR が主（リクエストごとに描く）。静的化は限定的 | SSR が主、SSG は姉妹パッケージ astra に分離 | ページごとに SSG／SSR の2モード。`load` を持つページは `mode` 宣言が必須で、SSR ページとエンドポイントはランタイムが担う |
-| island | 中核概念。`client:*` 指示でハイドレーション時期を指定 | 中核概念。`islands/` 置き場の部品だけが JS を送る | 中核概念。Luna のモジュール単位ローダで読み込み | 中核概念。モジュール単位で読み込み、トリガは省略可（既定 load） |
-| island の状態 | UI フレームワーク側に委ねる（混在可） | Preact ＋ @preact/signals | Luna の fine-grained signals、仮想DOMなし | Preact ＋ @preact/signals |
-| UI フレームワーク混在 | 可（React / Vue / Svelte / Solid / Preact 等） | Preact に固定 | Luna に固定 | Preact に固定 |
-| ページの書き方 | .astro（サーバ側スクリプト＋テンプレート） | TSX。ページと handler を同じファイルに書く | MoonBit、または TSX（Luna） | TSX（Preact の関数コンポーネント、同期・純粋関数） |
-| ルーティング | ファイルベース | ファイルベース | ファイルベース | ファイルベース、型付きルートを生成 |
-| Markdown | Content Collections / Content Layer、MDX 可、スキーマ検証 | 本体には持たない | astra 側で Markdown サイト | .md ページのみ（MDX なし、frontmatter は制限した部分集合） |
-| データ取得 | コンポーネント内 fetch、Actions、DB まで公式に持つ | handler がリクエストごとに取得してページへ渡すのが基本形 | Server Actions（CSRF 対策付き）、middleware | `load` が唯一のデータ出所（サーバ側・非同期）。ページは props の純粋関数。API はバックエンドのエンドポイント宣言 |
-| middleware | あり（多段・適用範囲の指定可） | あり（連鎖し、ctx.state でページへ値を渡せる） | あり | ルート直下の単一ファイルのみ。ページへ値を渡さない。入れ子は作らないと決定済み |
-| ストリーミング SSR | あり | 部分描画（Partials）等の仕組みあり | あり | あり（`AsyncBoundary` とページ単位の明示オプトイン） |
-| サーバアクション | あり（Actions） | なし（フォーム処理は handler で受ける形） | あり（Server Actions、CSRF 対策付き） | なし（フォーム送信は `load` が受け、`bindForm` で検証する） |
-| ランタイムの形 | アダプタ方式（Node / Cloudflare / Vercel / Netlify 等多数） | Deno が動く場所（Deno Deploy、Docker 等）。fetch / Web 標準寄り | Mars 上。Cloudflare Workers 向けスタータあり | fetch 形の核＋薄いアダプタ（Node、Cloudflare Workers、Bun）。celld（workerd）で互換検証済み |
-| 設定 | astro.config（defineConfig） | 2 系では設定ファイルを持たず、コード（App の組み立て）と vite.config.ts に寄せる | sol.config.ts に素のオブジェクトを default export（推奨形） | kamski.config.ts（defineConfig） |
-| dev / HMR | Vite ベース、dev ツールバー等が厚い | 2 系で Vite 統合、HMR あり | 独自 CLI（sol） | Vite middlewareMode ＋ prefresh。island のみの変更は HMR、構造変更はフルリロード。実ブラウザで状態保持を検証済み |
-| 型と検証の特徴 | コンテンツのスキーマ検証、型付きルート等 | Deno の型検査が土台 | MoonBit の型システム自体が土台 | テストカバレッジ100%をゲート化、変異テストは mutator（mizchi 製）差分モードで指示時に実施、シリアライザとバックエンド関所の模型の形式検証 |
-| エコシステム | 統合（integrations）が公式・非公式に多数、sitemap / RSS / 画像最適化等 | Deno / JSR のエコシステム、プラグイン方式 | Luna エコシステム内（luna / astra / mars） | なし（単体で完結する範囲のみ） |
+| Category | Web framework | Web framework | Web framework | Web framework |
+| Current version | 7 line (released 2026-06) | 2 line (2.0 in 2025, Vite integration at the entrance) | 0.22 line (experimental, API changes) | 0.10.1 |
+| Maturity | Thick production record, commercial support and a huge integration ecosystem | Officially from Deno. Production adoptions exist; at the stable-release stage | Experimental stage. The author's personal development | Personal development. Real-project use is only the documentation site |
+| Main language | TypeScript (.astro notation) | TypeScript | MoonBit (plus a TS/JSX authoring surface) | TypeScript |
+| Runtime foundation | Node / various adapters | Deno | MoonBit → JS / Wasm, the Mars server foundation | Node, build is Vite |
+| Positioning | Content-driven sites are the main battlefield; the server side is also possible | SSR full-stack for Deno, edge-leaning | SSR-first full-stack | Full-stack. A small framework that treats page rendering and endpoints as one app |
+| Rendering model | Static by default, on-demand rendering per page, server islands | SSR is primary (rendered per request). Static-ization is limited | SSR is primary; SSG is separated into the sister package astra | Two modes per page, SSG / SSR. A page with `load` must declare `mode`; SSR pages and endpoints are carried by the runtime |
+| Islands | A core concept. Hydration timing is specified with `client:*` directives | A core concept. Only parts placed in `islands/` send JS | A core concept. Loaded by Luna's per-module loader | A core concept. Loaded per module; the trigger can be omitted (default load) |
+| Island state | Left to the UI framework side (mixing allowed) | Preact + @preact/signals | Luna's fine-grained signals, no virtual DOM | Preact + @preact/signals |
+| Mixing UI frameworks | Allowed (React / Vue / Svelte / Solid / Preact, etc.) | Fixed to Preact | Fixed to Luna | Fixed to Preact |
+| How pages are written | .astro (server-side script + template) | TSX. Page and handler are written in the same file | MoonBit, or TSX (Luna) | TSX (Preact function components, synchronous pure functions) |
+| Routing | File-based | File-based | File-based | File-based, generates typed routes |
+| Markdown | Content Collections / Content Layer, MDX allowed, schema validation | Not in the main body | Markdown sites on the astra side | .md pages only (no MDX, frontmatter is a restricted subset) |
+| Data fetching | fetch inside components, Actions, holds up to a DB officially | The basic form is the handler fetching per request and passing to the page | Server Actions (with CSRF measures), middleware | `load` is the only data source (server-side, async). Pages are pure functions of props. The API is the backend's endpoint declarations |
+| Middleware | Yes (multi-stage, scope can be specified) | Yes (chains, can pass values to pages via ctx.state) | Yes | A single file directly under the routes root only. Does not pass values to pages. Nesting decided not to be built |
+| Streaming SSR | Yes | Mechanisms such as partial rendering (Partials) | Yes | Yes (`AsyncBoundary` and an explicit per-page opt-in) |
+| Server actions | Yes (Actions) | No (form handling is received by handlers) | Yes (Server Actions, with CSRF measures) | No (form submissions are received by `load` and validated with `bindForm`) |
+| Runtime shape | Adapter style (many: Node / Cloudflare / Vercel / Netlify, etc.) | Places where Deno runs (Deno Deploy, Docker, etc.). Fetch / Web-standard leaning | On Mars. A starter for Cloudflare Workers exists | A fetch-shaped core plus thin adapters (Node, Cloudflare Workers, Bun). Compatibility verified on celld (workerd) |
+| Configuration | astro.config (defineConfig) | In the 2 line, no config file; leans on code (App assembly) and vite.config.ts | A plain object default-exported in sol.config.ts (the recommended shape) | kamski.config.ts (defineConfig) |
+| dev / HMR | Vite-based, a thick dev toolbar etc. | Vite integration in the 2 line, HMR present | Its own CLI (sol) | Vite middlewareMode + prefresh. Island-only changes are HMR; structural changes are full reloads. State preservation verified in a real browser |
+| Type and verification features | Content schema validation, typed routes, etc. | Deno's type checking is the foundation | The MoonBit type system itself is the foundation | A 100% test coverage gate; mutation testing with mutator (by mizchi) in diff mode when instructed; formal verification of the models of the serializer and the backend gate |
+| Ecosystem | Many integrations, official and unofficial: sitemap / RSS / image optimization, etc. | The Deno / JSR ecosystem, a plugin style | Inside the Luna ecosystem (luna / astra / mars) | None (only the range that completes standalone) |
 
-## 読み取り
+## Reading
 
-- **Astro と kamski** は island とデフォルトでゼロ JS という骨格が同じで、規模が正反対にある。Astro は全部入りで広げ続け、kamski はデータ取得を load の1つに絞り、アクションを持たないことを明示して小さいままにしている。
-- **Fresh と kamski** は部品の顔ぶれが近いが、描画の重心が逆である。Fresh はリクエストごとに描くのが基本、kamski はページごとに SSG／SSR を宣言で選ぶ形で、データ取得は load に一本化している。kamski が Fresh から学んだのは Node／pnpm 前提のパッケージと CLI の作法である。
-- **Sol と kamski** は「描画と API の層を分ける」「island をモジュール単位で読む」判断が共通する。違いは土台で、Sol は MoonBit の型とコンパイルを土台にフルスタックまで行き、kamski は TypeScript のまま、バックエンドを別パッケージの宣言方式に分けた。
-- kamski の立ち位置は、Astro の骨格を Sol の分離の思想で切り直し、Fresh の作法で Node に載せ、検証の厚さで個性を出している段階。実績とエコシステムでは Astro に遠く及ばないが、それは不足というより意図した範囲である。
+- **Astro and kamski** share the skeleton of islands and zero JS by default, and sit at opposite extremes of scale. Astro is all-inclusive and keeps widening; kamski narrows data fetching to the single source `load`, states explicitly that it has no actions, and stays small.
+- **Fresh and kamski** have a similar cast of parts, but the center of gravity of rendering is reversed. Fresh renders per request as its basis; kamski chooses SSG/SSR per page by declaration, and unifies data fetching on `load`. What kamski learned from Fresh is the making of packages and a CLI on the premise of Node/pnpm.
+- **Sol and kamski** share the judgments of "separating the rendering and API layers" and "loading islands per module". The difference is the foundation: Sol goes to full-stack on the foundation of MoonBit's types and compilation; kamski stays in TypeScript and split the backend into a separate package's declaration style.
+- kamski's position at this stage: Astro's skeleton re-cut with Sol's philosophy of separation, mounted on Node by Fresh's conventions, with its character in the thickness of verification. In record and ecosystem it is far behind Astro, but that is an intended range rather than a shortfall.
 
-## 出典メモ
+## Source notes
 
-- Astro、Fresh、Sol/Luna/astra の記述は各プロジェクトの公開ドキュメント（2026年時点）と、kamski の設計過程で確認した事実に基づく。Fresh は 2 系の構成で記述し、1 系とは混ぜていない。Sol は実験的プロジェクトであり、記述は変わりやすい。
-- kamski の記述は 0.10.1 時点の docs/design.md と実装に基づく。
+- The descriptions of Astro, Fresh, and Sol/Luna/astra are based on each project's public documentation (as of 2026) and on facts confirmed during kamski's design process. Fresh is described in its 2-line configuration and is not mixed with the 1 line. Sol is an experimental project, and its descriptions are liable to change.
+- The descriptions of kamski are based on docs/design.md and the implementation as of 0.10.1.
