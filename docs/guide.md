@@ -1,0 +1,136 @@
+# Guide
+
+A task-oriented walkthrough of building an app with kamski: installing, creating an app, writing pages, loading data, declaring endpoints, and deploying. For the design and the reasoning behind it, see [design.md](design.md) (the backend is covered in its "Backend" section).
+
+## Install and create an app
+
+kamski runs on Node with pnpm. The CLI ships with the frontend package:
+
+```sh
+pnpm add -D @kamski-js/frontend @kamski-js/backend
+```
+
+To scaffold a minimal project:
+
+```sh
+kamski new my-app
+```
+
+`kamski new` writes a minimal project (the templates are strings inside the package; it does not install dependencies). The generated project contains a static home page and one SSR page (`routes/now.tsx`), so both rendering modes are visible from the start.
+
+The three commands you use day to day:
+
+```sh
+kamski dev     # dev server (127.0.0.1:5173): renders per request, endpoints included
+kamski build   # writes dist/ (plus the Workers output under .kamski/cloudflare/)
+kamski start   # runtime (127.0.0.1:8080): serves dist, SSR pages, and endpoints
+```
+
+Configuration is optional. When you need it, put a single `kamski.config.ts` at the app root and write it with the `defineConfig` helper. Directory names (`routesDir`, `islandsDir`, `endpointsDir`, and so on), the site title, and feature opt-ins such as `clientNavigation` and `openapi` live there. There is no config-level default for the rendering mode — that is deliberate (see below).
+
+## Pages and rendering modes
+
+Pages are files under `routes/`. The file path is the URL pattern: `[name]` matches one segment, `[...name]` matches the rest, and an `index` file stands for its directory. A page is a Preact component — a synchronous pure function of its props.
+
+Each page renders in one of two modes:
+
+- **SSG** — rendered at build time into static HTML in `dist/`.
+- **SSR** — rendered per request by the runtime (Node, Bun, or Cloudflare Workers).
+
+The mode is declared on the page itself:
+
+```tsx
+export const mode = "ssr";
+```
+
+The rule: **a page that has a `load` function must declare its mode**; without a declaration the build fails. A page without `load` and without a declaration is SSG. The framework does not guess the author's intent, and there is no global default in the config — the same stance as the backend's mandatory `output`/`auth` declarations.
+
+Markdown files in `routes/` are pages too. Their frontmatter accepts a small, validated subset (scalars and one level of maps), and `title` / `meta` / `mode` in frontmatter connect to the same route-module contract.
+
+Special files:
+
+- `routes/_layout.tsx` — wraps every page under its directory; receives named slots and the page's `data`.
+- `routes/_app.tsx` — the shell inside the document the framework assembles.
+- `routes/_404.tsx` / `routes/_500.tsx` — the 404 and 500 pages. Both are always rendered at build time.
+- `routes/_middleware.ts` — at the routes root only; applies to dynamic page handling and unmatched 404s, never to static output or endpoints.
+
+## Loading data with `load`
+
+`load` is the single source of page data. It is an async, server-only function that receives `{ params, request, ctx }` and returns serializable props:
+
+```tsx
+export const mode = "ssg";
+
+export async function load({ params, ctx }) {
+  const post = await ctx.db.posts.get(params.slug);
+  if (post === undefined) return notFound();
+  return { post };
+}
+
+export default function PostPage(props) {
+  return <article>{props.post.title}</article>;
+}
+```
+
+- On an SSG page, `load` runs at build time, once per concrete path. It runs with a synthetic request (`http://localhost`), so real request headers and cookies are not visible.
+- On an SSR page, `load` runs per request with the real request.
+- Dynamic SSG routes enumerate their concrete paths with `getStaticPaths()`, which returns `{ params }` entries only — data supply is `load`'s job.
+- Redirects and 404s are expressed with the dedicated result values `redirect(url, status?)` and `notFound()`.
+- `ctx` is shared with the backend: if the app root has a `kamski.server.ts` exporting `createCtx`, the generated entry calls it once at startup and passes the same `ctx` to every `load` and every endpoint handler. Without a server file, `ctx` is `{}`.
+
+An SSR page can also declare an explicit render cache, `export const cache = { ttl, tags? }` (seconds). Requests carrying an `Authorization` or `Cookie` header never use or populate the cache.
+
+## Islands
+
+Interactivity is confined to islands. An island is a component registered explicitly with `defineIsland`, placed under `islands/`; its identity is its file name.
+
+```tsx
+import { defineIsland } from "@kamski-js/frontend";
+
+function Counter(props: { initial: number }) {
+  // ...
+}
+
+export default defineIsland(Counter, { trigger: "load" });
+```
+
+Pages without islands ship no JavaScript at all. Island props cross the server/client boundary through kamski's tagged-JSON serializer, which handles `Date`, `RegExp`, `Map`, `Set`, bigints, special numbers, signals, and shared/cyclic references — and rejects functions, symbols, and class instances. Island children are treated as static content. Hydration triggers (`load`, `idle`, `visible`, `media`, `only`) are declared per island; the default is `load`.
+
+## Endpoints
+
+The API is declared with the backend package, not with page routes. Endpoint declarations live under `endpoints/` at the app root, one endpoint per file by convention (placement carries no routing meaning; the declaration carries the URL):
+
+```ts
+import { endpoint, v } from "@kamski-js/backend";
+
+export default endpoint(
+  {
+    method: "GET",
+    path: "/api/users/[id]",
+    input: { params: v.object({ id: v.string() }) },
+    output: v.object({ id: v.string(), name: v.string() }),
+    auth: "public",
+  },
+  async (input, ctx) => {
+    const user = await ctx.db.users.get(input.params.id);
+    return { id: user.id, name: user.name };
+  },
+);
+```
+
+- `output` and `auth` declarations are mandatory. An endpoint with no `auth` cannot be defined (default deny); public endpoints say `auth: "public"` explicitly.
+- Input (params / query / body) is validated at runtime, and the handler's return value is checked against `output` at runtime. Validation failures are a 400 with structured issues; response validation failures are a 500.
+- Dependencies arrive as handler arguments: static dependencies (database handles and the like) through the typed `ctx`, per-request values (such as the authenticated user) as requirement resolution values.
+- At build time the declarations are collected into a static dispatch table. At runtime one integrated handler checks the dispatch table first, then static output, then dynamic pages, then 404. A path that matches a declaration with a different method returns the API's JSON 404 (not a 405, not the HTML 404).
+- The build also generates a typed client into `.kamski/client.ts` from the declarations, and — with `openapi: { title, version }` in the config — an OpenAPI 3.1 document (default `dist/openapi.json`).
+
+Sessions (signed cookies) and CSRF protection are available as requirements from the backend package (`sessionRequirement()`, `csrfRequirement()`); the login procedure itself is the app's job.
+
+## Deploying
+
+- **Static only**: an app with no SSR pages and no endpoints can be hosted as the plain files in `dist/`.
+- **Node**: `kamski start` builds and serves the app (static output, SSR pages, endpoints) on 127.0.0.1:8080. Programmatically, the adapter is `@kamski-js/frontend/server` (`startServer`).
+- **Bun**: `@kamski-js/frontend/bun` (`startBunServer` / `createBunHandler`).
+- **Cloudflare Workers**: every build also writes a Worker entry and a wrangler configuration under `.kamski/cloudflare/`. Deployment itself is outside the framework — deploy the generated output with wrangler or an equivalent tool. On Workers, `ctx` and in-memory state (sessions, page cache) live only for the isolate's lifetime.
+
+A complete working app is in `examples/basic` in the repository.
