@@ -120,7 +120,7 @@ async function handleBuiltRequest(options: {
     return;
   }
   const pageMatch = state.pages.match(pathname);
-  if (pageMatch !== null) {
+  if (pageMatch !== null && (request.method === "GET" || request.method === "HEAD")) {
     await handlePage({
       loaderSrc,
       params: pageMatch.params,

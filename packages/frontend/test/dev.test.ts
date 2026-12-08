@@ -69,6 +69,11 @@ describe("dev server", () => {
     expect(missing.status).toBe(404);
     expect(await missing.text()).toContain("nested not found");
   });
+  it("answers 404 for POST to a page instead of rendering it", async () => {
+    const res = await fetch(`${base}/live`, { method: "POST" });
+    expect(res.status).toBe(404);
+    expect(await res.text()).toContain("nested not found");
+  });
   it("builds every island asset, including plain .ts islands", async () => {
     const badge = await fetch(`${base}/assets/islands/Badge.js`);
     expect(badge.status).toBe(200);

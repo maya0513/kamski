@@ -98,6 +98,15 @@ describe("runtime server", () => {
     expect(await res.text()).toContain("static not found");
   });
 
+  it("answers 404 for POST to pages of both modes", async () => {
+    const ssr = await fetch(`${base}/live`, { method: "POST" });
+    expect(ssr.status).toBe(404);
+    expect(await ssr.text()).toContain("static not found");
+    const ssg = await fetch(`${base}/about`, { method: "POST" });
+    expect(ssg.status).toBe(404);
+    expect(await ssg.text()).toContain("static not found");
+  });
+
   it("lets middleware short-circuit a path before routing", async () => {
     const res = await fetch(`${base}/blocked`);
     expect(res.status).toBe(403);

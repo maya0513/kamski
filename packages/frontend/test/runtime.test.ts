@@ -325,3 +325,23 @@ describe("createRuntimeHandler paths and documents", () => {
     expect(await res.text()).toContain('<script type="module" src="/assets/client.js"></script>');
   });
 });
+
+describe("createRuntimeHandler methods", () => {
+  it("answers 404 for non-GET/HEAD methods on pages of both modes", async () => {
+    const handler = createRuntimeHandler(fakeApp(fakeEntry()), noStatic);
+    const postedSsr = await handler(new Request("http://localhost/live", { method: "POST" }));
+    expect(postedSsr.status).toBe(404);
+    expect(await postedSsr.text()).toContain("nf-body");
+    const postedSsg = await handler(new Request("http://localhost/static", { method: "POST" }));
+    expect(postedSsg.status).toBe(404);
+    expect(await postedSsg.text()).toContain("nf-body");
+    const deleted = await handler(new Request("http://localhost/live", { method: "DELETE" }));
+    expect(deleted.status).toBe(404);
+  });
+
+  it("still renders pages for HEAD requests", async () => {
+    const handler = createRuntimeHandler(fakeApp(fakeEntry()), noStatic);
+    const res = await handler(new Request("http://localhost/live", { method: "HEAD" }));
+    expect(res.status).toBe(200);
+  });
+});

@@ -200,6 +200,9 @@ export function createRuntimeHandler(
   resolveStatic: StaticResolver,
 ): (request: Request) => Promise<Response> {
   const dispatch = async (request: Request, pathname: string): Promise<Response> => {
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return notFoundResponse(app);
+    }
     const pageMatch = app.pages.match(pathname);
     if (pageMatch !== null) {
       const rendered = await app.entry.renderRuntimeRoute(
