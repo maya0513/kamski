@@ -1,6 +1,7 @@
 {
   "name": "@kamski-js/frontend",
   "version": "0.10.1",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/maya0513/kamski.git"
