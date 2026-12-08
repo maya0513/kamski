@@ -26,15 +26,6 @@ export default endpoint(
     path: "/api/orders",
   },
   (_input, ctx: AppCtx, [session]) => ({
-    orders: ctx.orders
-      .filter((order) => order.userId === session.data.userId)
-      .map((order) => ({
-        address: order.address,
-        id: order.id,
-        lines: order.lines,
-        placedAt: order.placedAt,
-        total: order.total,
-        userName: order.userName,
-      })),
+    orders: ctx.orders.filter((order) => order.userId === session.data.userId),
   }),
 );

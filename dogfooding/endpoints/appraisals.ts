@@ -38,11 +38,6 @@ export default endpoint(
     };
     ctx.nextAppraisalSeq += 1;
     ctx.appraisals.push(appraisal);
-    return {
-      id: appraisal.id,
-      photoName: appraisal.photoName,
-      photoSize: appraisal.photoSize,
-      receivedAt: appraisal.receivedAt,
-    };
+    return appraisal;
   },
 );

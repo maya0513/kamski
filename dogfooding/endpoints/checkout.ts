@@ -54,13 +54,6 @@ export default endpoint(
     };
     ctx.nextOrderSeq += 1;
     ctx.orders.push(order);
-    return {
-      address: order.address,
-      id: order.id,
-      lines: order.lines,
-      placedAt: order.placedAt,
-      total: order.total,
-      userName: order.userName,
-    };
+    return order;
   },
 );
