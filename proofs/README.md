@@ -1,19 +1,19 @@
-# 証明（Lean 4）
+# Proofs (Lean 4)
 
-kamski の核を小さく形式化したモデルと定理が2つある：
+There are two small formalized models of kamski's core, with theorems:
 
-- serializer のモデル（`SerializerProofs.lean`）：値のエンコードをデコードすると元の値に戻る（`decodeF_encode`）。
-- バックエンドの検証とディスパッチの関所のモデル（`BackendProofs.lean`）：検証を通った値はスキーマに適合する（`validateF_sound`）。ディスパッチが値をハンドラへ進めるのは、アクセスが public か許可がある場合に限られ、進む値は適合している（`dispatch_gate`）。
+- The serializer model (`SerializerProofs.lean`): decoding an encoded value returns the original value (`decodeF_encode`).
+- The model of the backend's validation and dispatch gate (`BackendProofs.lean`): a value that passed validation conforms to the schema (`validateF_sound`). A value is advanced by dispatch to a handler only when access is public or permitted, and the value that advances conforms (`dispatch_gate`).
 
-ビルド：
+Build:
 
 ```sh
-export PATH="$HOME/.elan/bin:$PATH"   # elan の shim はここにある
+export PATH="$HOME/.elan/bin:$PATH"   # the elan shims are here
 lake build
 ```
 
-ツールチェーンは Lean 4.36.0 で、`lean-toolchain` で固定している。導入は elan 経由（mise が elan を入れ、elan が実ツールチェーンを管理し、`lean-toolchain` がバージョンの正本になる）。
+The toolchain is Lean 4.36.0, pinned by `lean-toolchain`. Installation is via elan (mise installs elan, elan manages the actual toolchain, and `lean-toolchain` is the source of truth for the version).
 
-範囲について正直に書くと：これは*モデル*（木構造の値、トークン列、fuel で制限したデコード）の性質の証明であり、TypeScript 実装そのものの正しさの証明ではない。ただし設計への帰結は本物で、モデルの fuel 上限こそが、`packages/frontend/src/serializer.ts` の `deserialize` が `maxDepth` を取る理由である。`#print axioms decodeF_encode` の結果は標準公理（propext、Quot.sound）のみで、`sorry` はどこにもない。
+To be honest about the scope: these are proofs of properties of the *models* (tree-structured values, token sequences, fuel-bounded decoding), not proofs of the correctness of the TypeScript implementation itself. But the consequences for the design are real: it is the models' fuel bound that is the reason `deserialize` in `packages/frontend/src/serializer.ts` takes a `maxDepth`. The result of `#print axioms decodeF_encode` is only the standard axioms (propext, Quot.sound), and there is no `sorry` anywhere.
 
-バックエンド側のモデルについても範囲は同じである：packages/backend の TypeScript 実装そのものの証明ではなく、検証とディスパッチの考え方のモデルである。数値は Int で表し、文字列の長さと pattern、クエリの読み替え（coerce）は扱わない。フィールド名が重ならないこと（UniqueKeys）を仮定するが、これは TS 側の shape が Record でありキーの重複を表現できないことに対応する。`#print axioms` が示す依存公理は `validateF_sound` / `dispatch_gate` とも propext のみで、`sorry` はない。
+The scope is the same for the backend model: it is a model of the thinking behind validation and dispatch, not a proof of the TypeScript implementation in packages/backend. Numbers are represented as Int; string lengths and patterns and query reinterpretation (coerce) are not treated. It assumes that field names do not overlap (UniqueKeys), which corresponds to the fact that the TypeScript shape is a Record and cannot express key duplication. The dependent axioms `#print axioms` shows are propext only, for both `validateF_sound` and `dispatch_gate`, and there is no `sorry`.

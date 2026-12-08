@@ -1,12 +1,12 @@
-# ベンチマーク
+# Benchmarks
 
-実行は `vp run bench`（または `node bench/<name>.bench.ts`）。ランナーは [mitata](https://github.com/evanwashere/mitata)。ベンチ対象は、フレームワークがリクエスト／ページごとに実際に行う処理から決めている。
+Run with `vp run bench` (or `node bench/<name>.bench.ts`). The runner is [mitata](https://github.com/evanwashere/mitata). The bench targets are decided from the processing the framework actually performs per request / per page.
 
-- **router** — パターンマッチは動的リクエストすべての経路上にある。rest を含む全体照合と、壊れた % エンコーディングの素通しのケースを含む
-- **serializer** — island の props はすべてこれを2回通る（サーバでエンコード、ブラウザでデコード）
-- **render** — SSR が製品そのもの。ベースラインは素の `preact-render-to-string` で、フレームワークの上乗せ分が見えるようにしている
-- **runtime** — 統合ハンドラの1リクエスト（バックエンドの表引き → 静的解決 → 動的ページ描画）の各段。静的解決はメモリ上のスタブで、核の上乗せ分だけを見る
-- **page-cache** — load ページの明示キャッシュの引き当てと、安全側の規則（認証ヘッダの確認）の費用を見る
-- **cloudflare** — Workers アダプタの fetch 1リクエストを見る。実 ASSETS は isolate 外のバインディングであり、ここではメモリ上のスタブで核とアダプタの上乗せ分だけを見る
+- **router** — pattern matching is on the path of every dynamic request. Includes a full match containing a rest segment and the pass-through case for broken % encodings
+- **serializer** — every island's props pass through this twice (encoded on the server, decoded in the browser)
+- **render** — SSR is the product itself. The baseline is plain `preact-render-to-string`, so the framework's addition is visible
+- **runtime** — each stage of one request through the integrated handler (backend table lookup → static resolution → dynamic page rendering). Static resolution uses an in-memory stub, so only the core's addition is seen
+- **page-cache** — looks at the cost of a load page's explicit cache lookup and of the safety-side rule (checking the authentication headers)
+- **cloudflare** — looks at one fetch request through the Workers adapter. The real ASSETS is a binding outside the isolate; here an in-memory stub is used so only the core's and adapter's additions are seen
 
-現在の性能特性と計測方法は `docs/performance.md` にある。共有マシンでは実行ごとに ±50% 程度ぶれるので、小数ではなく桁と形で比較すること。
+The current performance characteristics and measurement method are in `docs/performance.md`. On a shared machine the numbers swing by about ±50% per run, so compare by order of magnitude and shape, not by decimals.

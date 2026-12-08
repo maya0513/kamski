@@ -1,13 +1,13 @@
-# ベンチマーク
+# Benchmarks
 
-実行は `node bench/<name>.bench.ts`。ランナーは mitata。
+Run with `node bench/<name>.bench.ts`. The runner is mitata.
 
-- **dispatch** — エンドポイントへの要求はすべて静的なディスパッチ表の引き当てと関所（アクセス確認 → requirement → 検証 → ハンドラ → 応答検査）を通る。ケースは examples/basic の形を、対象5件に形の違うダミー9件を足した14行の表で再現する（走査コストを現実的にするため）
-- **validator** — 関所の入力検証と応答検査はどちらもスキーマの `run` を通るため、その単体コストを見る。平らなオブジェクト、入れ子＋配列、union、失敗時（issues の組み立て）の4つの形を見る
-- **session** — 署名付き Cookie の検証と、セッション／CSRF requirement を合成した dispatch の上乗せを見る。ベンチでは実リクエストに合わせ、毎回新しい Request を作る（署名検証のメモ化が同一リクエスト内の繰り返しだけに効く、という前提を崩さないため）
-- **body** — 本文の読み取り（サイズ検査を含む JSON、multipart）の費用を見る。サイズ検査が本文全体の再エンコードになっていないかを大きめの本文で見る
-- **hooks** — 観測フック未登録・空・登録ありの3段で、フックの上乗せを見る
-- **openapi** — ビルド時の OpenAPI 生成の費用を見る（実行時経路ではない）
-- **sse** — SSE のイベント整形と、ストリームへ100件流す費用を見る。ここではフレームワーク側の上乗せだけを測る
+- **dispatch** — every request to an endpoint passes through the static dispatch table lookup and the gate (access check → requirement → validation → handler → response check). The cases reproduce the shape of examples/basic in a 14-row table: the 5 target rows plus 9 dummies of different shapes (to make the scanning cost realistic)
+- **validator** — both the gate's input validation and response checking pass through the schema's `run`, so their unit cost is measured. Four shapes are looked at: a flat object, nesting plus an array, a union, and the failure case (issue assembly)
+- **session** — looks at the addition of signed-cookie verification and of a dispatch composing the session/CSRF requirements. To match real requests, the bench builds a new Request each time (so as not to break the premise that the signature verification memoization is effective only for repetitions within the same request)
+- **body** — looks at the cost of body reading (JSON including the size check, multipart). A larger body is used to see that the size check does not become a re-encoding of the whole body
+- **hooks** — looks at the observation hooks' addition in three stages: unregistered, empty, and registered
+- **openapi** — looks at the cost of build-time OpenAPI generation (not a runtime path)
+- **sse** — looks at the cost of SSE event formatting and of streaming 100 events into a stream. Only the framework-side addition is measured here
 
-数値は共有マシンでは実行ごとにぶれるため、桁と形で比較すること（フロント側 bench/README.md の注意と同じ）。
+The numbers swing per run on a shared machine, so compare by order of magnitude and shape (the same caution as in the frontend's bench/README.md).

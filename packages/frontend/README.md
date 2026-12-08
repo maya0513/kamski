@@ -1,21 +1,21 @@
-# kamski のフロントエンド（packages/frontend）
+# kamski frontend (packages/frontend)
 
-kamski のフロントエンド側コンポーネント `@kamski-js/frontend`。JSX（Preact）コンポーネントでページを描画し、JavaScript は island のためだけに配信する。バックエンド（`@kamski-js/backend`）のエンドポイント宣言と統合され、1つのアプリとしてビルド・配信できる。
+kamski's frontend-side component, `@kamski-js/frontend`. It renders pages with JSX (Preact) components and ships JavaScript only for islands. Integrated with the backend's (`@kamski-js/backend`) endpoint declarations, it can be built and served as one app.
 
-設計の詳細は [docs/design.md](../../docs/design.md) にある。
+The design details are in [docs/design.md](../../docs/design.md).
 
-## 要点
+## Essentials
 
-- 描画はページごとに SSG／SSR の2モード。`load` を持つページは `mode` 宣言が必須で、SSR のページとエンドポイントはランタイムが担い、アダプタは Node（`./server`）、Cloudflare Workers（`./cloudflare`）、Bun（`./bun`）がある。
-- データの出所はサーバ側でのみ実行される `load` の1つに一本化されている。ページコンポーネントは同期の純粋な関数のままである。
-- API はバックエンドの宣言（アプリ直下の `endpoints/`）に一本化され、宣言から型付きクライアント（`.kamski/client.ts`）を生成する。
-- 公開面は `.`（利用者向け）とサブパス（`./client`、`./server`、`./cloudflare`、`./bun`、`./build`、`./dev`、`./vite`）に分かれる。生成コードが import する内部部品は `./internal` に分離してあり、利用者向けの API ではない。
+- Rendering has two modes per page, SSG / SSR. A page with a `load` must declare its `mode`; SSR pages and endpoints are carried by the runtime, and the adapters are Node (`./server`), Cloudflare Workers (`./cloudflare`), and Bun (`./bun`).
+- Data has exactly one source: `load`, which runs only on the server. Page components stay synchronous pure functions.
+- The API is unified on the backend's declarations (under `endpoints/` at the app root), and a typed client (`.kamski/client.ts`) is generated from the declarations.
+- The public surface is split into `.` (user-facing) and the subpaths (`./client`, `./server`, `./cloudflare`, `./bun`, `./build`, `./dev`, `./vite`). The internal parts that generated code imports are separated into `./internal` and are not a user-facing API.
 
-## 動かし方
+## Working on it
 
 ```sh
-pnpm install   # リポジトリルートで
+pnpm install   # at the repository root
 cd packages/frontend
-pnpm exec vp check            # フォーマット + lint + 型
-pnpm exec vp test --coverage  # 全テスト（カバレッジ100%ゲート）
+pnpm exec vp check            # format + lint + types
+pnpm exec vp test --coverage  # all tests (100% coverage gate)
 ```
