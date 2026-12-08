@@ -12,7 +12,14 @@ import {
   routeTableSource,
   type RouteTableEntry,
 } from "../src/build/discovery.ts";
-import { createDispatcher, endpoint, parsePath, requirement, v, type Endpoint } from "../src/index.ts";
+import {
+  createDispatcher,
+  endpoint,
+  parsePath,
+  requirement,
+  v,
+  type Endpoint,
+} from "../src/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url)),
   fixtures = (name: string): string => join(here, "fixtures", name);
@@ -212,26 +219,6 @@ describe("routeTableData and the access check", () => {
     );
   });
 
-  it("routeTableData rejects an endpoint whose requirement dependencies are not satisfied", () => {
-    const base = requirement<number, unknown>("base", () => ({ ok: true, value: 1 })),
-      dependent = requirement(
-        "dependent",
-        [base],
-        (_request, _ctx, [value]) => ({ ok: true, value }),
-      ),
-      ep = endpoint(
-        { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/x" },
-        async (): Promise<{ ok: boolean }> => ({ ok: true }),
-      ),
-      forged = {
-        ...ep,
-        access: { kind: "required", requires: [dependent] },
-      } as unknown as Endpoint;
-    expect(() => routeTableData([{ endpoint: forged, file: "x.ts" }])).toThrow(
-      'route requirement dependencies are not satisfied: GET /x (x.ts): the requirement "dependent" depends on "base", which is not listed in auth.requires',
-    );
-  });
-
   it("routeTableData rejects a required declaration with an empty requires list", () => {
     const ep = endpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/x" },
@@ -258,6 +245,27 @@ describe("routeTableData and the access check", () => {
     expect(() => {
       assertAccessDeclared([bad]);
     }).toThrow("route has no access declaration");
+  });
+});
+
+describe("routeTableData requirement dependencies", () => {
+  it("rejects an endpoint whose requirement dependencies are not satisfied", () => {
+    const base = requirement<number, unknown>("base", () => ({ ok: true, value: 1 })),
+      dependent = requirement("dependent", [base], (_request, _ctx, [value]) => ({
+        ok: true,
+        value,
+      })),
+      ep = endpoint(
+        { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/x" },
+        async (): Promise<{ ok: boolean }> => ({ ok: true }),
+      ),
+      forged = {
+        ...ep,
+        access: { kind: "required", requires: [dependent] },
+      } as unknown as Endpoint;
+    expect(() => routeTableData([{ endpoint: forged, file: "x.ts" }])).toThrow(
+      'route requirement dependencies are not satisfied: GET /x (x.ts): the requirement "dependent" depends on "base", which is not listed in auth.requires',
+    );
   });
 });
 
