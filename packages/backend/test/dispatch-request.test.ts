@@ -56,11 +56,9 @@ describe("dispatchRequest (fallthrough for integrated handlers)", () => {
 
   it("fails closed when the declaration does not declare its path parameters", async () => {
     const forged: Endpoint = { ...paramFirstEp, input: {} };
-    const response = await dispatchRequest(
-      [entryOf(forged)],
-      new Request("http://localhost/x/b"),
-      { ctx: null },
-    );
+    const response = await dispatchRequest([entryOf(forged)], new Request("http://localhost/x/b"), {
+      ctx: null,
+    });
     expect(response?.status).toBe(403);
     await expect(response?.json()).resolves.toEqual({ error: "forbidden" });
   });

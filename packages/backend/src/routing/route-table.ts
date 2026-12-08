@@ -75,10 +75,7 @@ export function routeTableData(discovered: readonly DiscoveredEndpoint[]): Route
         `route declares auth with an empty requires list: ${found.endpoint.method} ${found.endpoint.path} (${found.file})`,
       );
     }
-    const problem = paramsDeclarationProblem(
-      found.endpoint.segments,
-      found.endpoint.input.params,
-    );
+    const problem = paramsDeclarationProblem(found.endpoint.segments, found.endpoint.input.params);
     if (problem !== null) {
       throw new Error(
         `route params do not match the path parameters: ${found.endpoint.method} ${found.endpoint.path} (${found.file}): ${describeParamsProblem(problem)}`,
