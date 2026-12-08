@@ -1,6 +1,6 @@
 # kamski のバックエンド（packages/backend）
 
-kamski のバックエンド側コンポーネント `@kamski-js/backend`（private、npm 未公開）。エンドポイントの宣言・検証・ディスパッチを担う部品であり、フロントエンド（`@kamski-js/frontend`）の統合ハンドラから使われるのが主経路だが、部品として単独でも使える。このパッケージは依存を持たず、フロントエンドの内部は import しない（依存の向きはフロントエンド → バックエンドの一方向）。
+kamski のバックエンド側コンポーネント `@kamski-js/backend`。エンドポイントの宣言・検証・ディスパッチを担う部品であり、フロントエンド（`@kamski-js/frontend`）の統合ハンドラから使われるのが主経路だが、部品として単独でも使える。このパッケージは依存を持たず、フロントエンドの内部は import しない（依存の向きはフロントエンド → バックエンドの一方向）。
 
 設計の詳細は [docs/backend-design.md](../../docs/backend-design.md)、他フレームワークとの比較は [docs/backend-comparison.md](../../docs/backend-comparison.md) にある。
 

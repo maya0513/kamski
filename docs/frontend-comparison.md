@@ -9,8 +9,8 @@
 | 成熟度 | 本番実績が厚い、商用サポートと巨大な統合エコシステム | Deno 公式。本番採用例もあり安定版の段階 | 実験段階。作者の個人開発 | 個人開発。実プロジェクト使用はドキュメントサイトのみ |
 | 主な言語 | TypeScript（.astro 記法） | TypeScript | MoonBit（＋ TS/JSX の書き手面） | TypeScript |
 | 実行基盤 | Node / 各種アダプタ | Deno | MoonBit → JS / Wasm、Mars サーバ基盤 | Node、ビルドは Vite |
-| 位置づけ | コンテンツ駆動サイトが主戦場、サーバ側も可 | Deno のための SSR フルスタック、エッジ寄り | SSR-first のフルスタック | 静的優先。SSG とランタイムを分離した小さいフレームワーク |
-| 描画モデル | 静的が既定、ページ単位でオンデマンド描画、server islands | SSR が主（リクエストごとに描く）。静的化は限定的 | SSR が主、SSG は姉妹パッケージ astra に分離 | 静的優先ハイブリッド。`prerender = false` のページとエンドポイントだけランタイムが担う |
+| 位置づけ | コンテンツ駆動サイトが主戦場、サーバ側も可 | Deno のための SSR フルスタック、エッジ寄り | SSR-first のフルスタック | フルスタック。ページ描画とエンドポイントを1つのアプリとして扱う小さいフレームワーク |
+| 描画モデル | 静的が既定、ページ単位でオンデマンド描画、server islands | SSR が主（リクエストごとに描く）。静的化は限定的 | SSR が主、SSG は姉妹パッケージ astra に分離 | ページごとに SSG／SSR の2モード。`load` を持つページは `mode` 宣言が必須で、SSR ページとエンドポイントはランタイムが担う |
 | island | 中核概念。`client:*` 指示でハイドレーション時期を指定 | 中核概念。`islands/` 置き場の部品だけが JS を送る | 中核概念。Luna のモジュール単位ローダで読み込み | 中核概念。モジュール単位で読み込み、トリガは省略可（既定 load） |
 | island の状態 | UI フレームワーク側に委ねる（混在可） | Preact ＋ @preact/signals | Luna の fine-grained signals、仮想DOMなし | Preact ＋ @preact/signals |
 | UI フレームワーク混在 | 可（React / Vue / Svelte / Solid / Preact 等） | Preact に固定 | Luna に固定 | Preact に固定 |
@@ -29,9 +29,9 @@
 
 ## 読み取り
 
-- **Astro と kamski** は静的優先＋island という骨格が同じで、規模が正反対にある。Astro は全部入りで広げ続け、kamski はデータ取得を load の1つに絞り、アクションを持たないことを明示して小さいままにしている。
-- **Fresh と kamski** は部品の顔ぶれが近いが、描画の重心が逆である。Fresh はリクエストごとに描くのが基本、kamski はビルド時に静的化するのが基本で、データ取得は load に一本化している。kamski が Fresh から学んだのは Node／pnpm 前提のパッケージと CLI の作法である。
-- **Sol と kamski** は「SSG とランタイムを分ける」「island をモジュール単位で読む」判断が共通する。違いは土台で、Sol は MoonBit の型とコンパイルを土台にフルスタックまで行き、kamski は TypeScript のまま、バックエンドを別パッケージの宣言方式に分けた。
+- **Astro と kamski** は island とデフォルトでゼロ JS という骨格が同じで、規模が正反対にある。Astro は全部入りで広げ続け、kamski はデータ取得を load の1つに絞り、アクションを持たないことを明示して小さいままにしている。
+- **Fresh と kamski** は部品の顔ぶれが近いが、描画の重心が逆である。Fresh はリクエストごとに描くのが基本、kamski はページごとに SSG／SSR を宣言で選ぶ形で、データ取得は load に一本化している。kamski が Fresh から学んだのは Node／pnpm 前提のパッケージと CLI の作法である。
+- **Sol と kamski** は「描画と API の層を分ける」「island をモジュール単位で読む」判断が共通する。違いは土台で、Sol は MoonBit の型とコンパイルを土台にフルスタックまで行き、kamski は TypeScript のまま、バックエンドを別パッケージの宣言方式に分けた。
 - kamski の立ち位置は、Astro の骨格を Sol の分離の思想で切り直し、Fresh の作法で Node に載せ、検証の厚さで個性を出している段階。実績とエコシステムでは Astro に遠く及ばないが、それは不足というより意図した範囲である。
 
 ## 出典メモ

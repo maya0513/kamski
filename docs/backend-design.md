@@ -1,6 +1,6 @@
 # kamski バックエンド設計メモ
 
-kamski のバックエンド側コンポーネント（`packages/backend`、パッケージ名 `@kamski-js/backend`、private で npm 未公開）の設計メモ。フロントエンド側（docs/design.md）とは部品として分かれており、そちらの内部は import しない。統合はフロントエンド側から行う：フロントのビルドが宣言を集めてディスパッチ表を組み立て、生成エントリが `kamski.server.ts` の `createCtx` を一度だけ呼んで、同じ ctx を dispatcher と全ページの `load` に渡す。
+kamski のバックエンド側コンポーネント（`packages/backend`、パッケージ名 `@kamski-js/backend`）の設計メモ。フロントエンド側（docs/design.md）とは部品として分かれており、そちらの内部は import しない。統合はフロントエンド側から行う：フロントのビルドが宣言を集めてディスパッチ表を組み立て、生成エントリが `kamski.server.ts` の `createCtx` を一度だけ呼んで、同じ ctx を dispatcher と全ページの `load` に渡す。
 
 核は fetch 形 `(Request) => Promise<Response>` で、核に Node API を入れない。運搬（Node の http で実際に listen する部分）は端に寄せてある。振る舞いの詳細はテストが正本であり、ここには判断と理由を置く。
 

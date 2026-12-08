@@ -1,8 +1,8 @@
 # kamski
 
-小さな Web フレームワーク。JSX（Preact）コンポーネント、デフォルトで静的出力、JavaScript は island のためだけに配信する。Node/pnpm 上で動く。個々の決定はその都度検討し、先行するフレームワーク（Astro、Fresh、mizchi/sol）が良い答えを持っているところからは、その旨を明記して借りている。
+小さなフルスタック Web フレームワーク。JSX（Preact）コンポーネントでページを書き、描画はページごとに SSG／SSR の2モード、JavaScript は island のためだけに配信する。Node/pnpm 上で動く。個々の決定はその都度検討し、先行するフレームワーク（Astro、Fresh、mizchi/sol）が良い答えを持っているところからは、その旨を明記して借りている。
 
-出力は SSG が基本で、`prerender = false` のルートとエンドポイントはランタイムが担う（アダプタは Node、Cloudflare Workers、Bun）。API はバックエンドのエンドポイント宣言に一本化されており、ページ側の api ルートは持たない。設計は [docs/design.md](docs/design.md) にある。
+ページは `mode` 宣言で SSG（ビルド時に描く）か SSR（リクエストごとに描く）かを選び、`load` を持つページでは宣言が必須になる。SSR のページとエンドポイントはランタイムが担う（アダプタは Node、Cloudflare Workers、Bun）。API はバックエンドのエンドポイント宣言に一本化されており、ページ側の api ルートは持たない。設計は [docs/design.md](docs/design.md) にある。
 
 ## クイックスタート
 
@@ -40,15 +40,15 @@ export default defineIsland(Counter, { trigger: "load" });
 ```sh
 kamski build   # -> dist/（island のないページは JavaScript を一切配信しない）
 kamski dev     # dev サーバ（リクエストごとに描画。island の編集は HMR、他は再読み込み）
-kamski start   # ランタイム（dist を静的優先で配信し、prerender = false とエンドポイントを実行。127.0.0.1:8080）
+kamski start   # ランタイム（dist の静的成果物と SSR ページ、エンドポイントを実行。127.0.0.1:8080）
 ```
 
 設定が必要なら `kamski.config.ts` に置く（`defineConfig`）。動的ルートは `getStaticPaths` でパスを列挙し、データは `load` が用意する。レイアウトは `routes/_layout.tsx`、API はアプリ直下の `endpoints/` にエンドポイント宣言で置き、宣言から型付きクライアントが `.kamski/client.ts` に生成される。Markdown ページは `routes/` に `.md` を置く。ルートの型は `.kamski/types.d.ts` に生成される。完全なアプリは `examples/basic`、その他の形は `packages/frontend/test/fixtures` を参照。
 
 ## リポジトリ構成
 
-- `packages/frontend` — フロントエンド側（`@kamski-js/frontend`。serializer、island、SSG ビルド、CLI）、テスト（カバレッジ100%ゲート）、ベンチマーク
-- `packages/backend` — バックエンド側（`@kamski-js/backend`、private。宣言スタイルのエンドポイント、自前バリデータ、静的ディスパッチ表）。設計は `docs/backend-design.md`
+- `packages/frontend` — フロントエンド側（`@kamski-js/frontend`。serializer、island、ビルド、CLI）、テスト（カバレッジ100%ゲート）、ベンチマーク
+- `packages/backend` — バックエンド側（`@kamski-js/backend`。宣言スタイルのエンドポイント、自前バリデータ、静的ディスパッチ表）。設計は `docs/backend-design.md`
 - `examples/basic` — CLI 経由でエンドツーエンドにビルドできる小さなアプリ
 - `site` — `docs/design.md` を正本として kamski 自身でビルドするドキュメントサイト（ドッグフーディング）
 - `proofs` — serializer とバックエンドの関所の Lean 4 モデルと証明（証明の範囲は `proofs/README.md` に明記）
