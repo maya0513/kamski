@@ -161,7 +161,14 @@ export default defineConfig({
       },
       {
         // ブラウザの Cookie の振る舞いを再現するため、テストでは document.cookie を直接読み書きする。
-        files: ["test/api-client-dom.test.ts"],
+        files: ["test/api-client-dom.test.ts", "test/testing-dom.test.ts"],
+        rules: {
+          "unicorn/no-document-cookie": "off",
+        },
+      },
+      {
+        // CSRF トークンの Cookie を document.cookie へ写し取るのが、このテスト支援モジュールの仕組みそのもの。
+        files: ["src/testing.ts"],
         rules: {
           "unicorn/no-document-cookie": "off",
         },
@@ -249,6 +256,7 @@ export default defineConfig({
       "src/server/bun.ts",
       "src/cli/cli.ts",
       "src/cli/cli-entry.ts",
+      "src/testing.ts",
     ],
     dts: true,
     format: "esm",

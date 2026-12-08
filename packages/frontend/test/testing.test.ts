@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vite-plus/test";
+import { notFound, redirect } from "../src/routing/load.ts";
+import {
+  isNotFoundResult,
+  isRedirectResult,
+  loadProps,
+  mirrorCsrfCookie,
+  resolveLoadOutcome,
+} from "../src/testing.ts";
+
+describe("load result guards", () => {
+  it("recognizes redirect and not-found results", () => {
+    expect(isRedirectResult(redirect("/login"))).toBe(true);
+    expect(isRedirectResult(notFound())).toBe(false);
+    expect(isRedirectResult({})).toBe(false);
+    expect(isRedirectResult(null)).toBe(false);
+    expect(isRedirectResult("redirect")).toBe(false);
+    expect(isNotFoundResult(notFound())).toBe(true);
+    expect(isNotFoundResult(redirect("/login"))).toBe(false);
+    expect(isNotFoundResult(null)).toBe(false);
+  });
+
+  it("loadProps returns the props object itself", () => {
+    const props = { title: "Field notes" };
+    expect(loadProps(props)).toBe(props);
+  });
+
+  it("loadProps throws for a redirect result", () => {
+    expect(() => loadProps(redirect("/login", 301))).toThrow(
+      new TypeError("load returned a redirect to /login instead of props"),
+    );
+  });
+
+  it("loadProps throws for a not-found result", () => {
+    expect(() => loadProps(notFound())).toThrow(
+      new TypeError("load returned notFound() instead of props"),
+    );
+  });
+
+  it("resolveLoadOutcome classifies every result kind", () => {
+    expect(resolveLoadOutcome("/specimens/[slug]", { slug: "rex" })).toEqual({
+      kind: "props",
+      props: { slug: "rex" },
+    });
+    expect(resolveLoadOutcome("/account", redirect("/login"))).toEqual({
+      kind: "redirect",
+      status: 302,
+      url: "/login",
+    });
+    expect(resolveLoadOutcome("/specimens/[slug]", notFound())).toEqual({ kind: "notfound" });
+  });
+});
+
+async function csrfResponse(): Promise<Response> {
+  await Promise.resolve();
+  const response = new Response("ok");
+  response.headers.append("set-cookie", "kamski_csrf=abc; Path=/");
+  return response;
+}
+
+describe("mirrorCsrfCookie without a document", () => {
+  it("passes the response through untouched", async () => {
+    const response = await mirrorCsrfCookie(csrfResponse)("http://localhost/api/me", {});
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("ok");
+  });
+});
