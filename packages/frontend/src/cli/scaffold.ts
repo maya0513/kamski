@@ -43,6 +43,25 @@ const INDEX_PAGE_SOURCE = [
   "    <main>",
   "      <h1>Welcome to kamski</h1>",
   "      <p>Edit routes/index.tsx to start building.</p>",
+  '      <p>Open <a href="/now">/now</a> for a page rendered on the server.</p>',
+  "    </main>",
+  "  );",
+  "}",
+  "",
+].join("\n");
+
+const NOW_PAGE_SOURCE = [
+  'export const mode = "ssr";',
+  "",
+  "export function load() {",
+  "  return { now: new Date().toISOString() };",
+  "}",
+  "",
+  "export default function Now(props: { data: { now: string } }) {",
+  "  return (",
+  "    <main>",
+  "      <h1>Now</h1>",
+  "      <p>Rendered on the server at {props.data.now}</p>",
   "    </main>",
   "  );",
   "}",
@@ -92,6 +111,7 @@ export async function scaffoldProject(name: string, parentDir: string): Promise<
     { path: "package.json", source: packageJsonSource(name) },
     { path: "kamski.config.ts", source: configSource(name) },
     { path: join("routes", "index.tsx"), source: INDEX_PAGE_SOURCE },
+    { path: join("routes", "now.tsx"), source: NOW_PAGE_SOURCE },
     { path: join("endpoints", "health.ts"), source: HEALTH_ENDPOINT_SOURCE },
     { path: "kamski.server.ts", source: SERVER_FILE_SOURCE },
   ];

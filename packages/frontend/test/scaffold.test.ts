@@ -10,13 +10,14 @@ async function tempParent(): Promise<string> {
 }
 
 describe("scaffoldProject", () => {
-  it("writes the five minimal project files", async () => {
+  it("writes the six minimal project files", async () => {
     const parent = await tempParent();
     const written = await scaffoldProject("my-app", parent);
     expect(written).toEqual([
       "package.json",
       "kamski.config.ts",
       join("routes", "index.tsx"),
+      join("routes", "now.tsx"),
       join("endpoints", "health.ts"),
       "kamski.server.ts",
     ]);
@@ -39,6 +40,8 @@ describe("scaffoldProject", () => {
     expect(config).toContain('defineConfig({ title: "my-app" })');
     const page = await readFile(join(parent, "my-app", "routes", "index.tsx"), "utf8");
     expect(page).toContain("Welcome to kamski");
+    const now = await readFile(join(parent, "my-app", "routes", "now.tsx"), "utf8");
+    expect(now).toContain('export const mode = "ssr";');
     const endpoint = await readFile(join(parent, "my-app", "endpoints", "health.ts"), "utf8");
     expect(endpoint).toContain('path: "/api/health"');
     const server = await readFile(join(parent, "my-app", "kamski.server.ts"), "utf8");
@@ -67,7 +70,10 @@ describe("scaffoldProject", () => {
       'import { defineConfig } from "@kamski-js/frontend";\n\nexport default defineConfig({ title: "my-app" });\n',
     );
     await expect(readFile(join(root, "routes", "index.tsx"), "utf8")).resolves.toBe(
-      "export default function Home() {\n  return (\n    <main>\n      <h1>Welcome to kamski</h1>\n      <p>Edit routes/index.tsx to start building.</p>\n    </main>\n  );\n}\n",
+      'export default function Home() {\n  return (\n    <main>\n      <h1>Welcome to kamski</h1>\n      <p>Edit routes/index.tsx to start building.</p>\n      <p>Open <a href="/now">/now</a> for a page rendered on the server.</p>\n    </main>\n  );\n}\n',
+    );
+    await expect(readFile(join(root, "routes", "now.tsx"), "utf8")).resolves.toBe(
+      'export const mode = "ssr";\n\nexport function load() {\n  return { now: new Date().toISOString() };\n}\n\nexport default function Now(props: { data: { now: string } }) {\n  return (\n    <main>\n      <h1>Now</h1>\n      <p>Rendered on the server at {props.data.now}</p>\n    </main>\n  );\n}\n',
     );
     await expect(readFile(join(root, "endpoints", "health.ts"), "utf8")).resolves.toBe(
       'import { endpoint, v } from "@kamski-js/backend";\n\nexport default endpoint(\n  {\n    auth: "public",\n    method: "GET",\n    output: v.object({ status: v.literal("ok") }),\n    path: "/api/health",\n  },\n  () => ({ status: "ok" as const }),\n);\n',
@@ -80,7 +86,7 @@ describe("scaffoldProject", () => {
   it("accepts an existing empty directory", async () => {
     const parent = await tempParent();
     await mkdir(join(parent, "empty-app"));
-    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(5);
+    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(6);
   });
 
   it("refuses a non-empty existing directory", async () => {
