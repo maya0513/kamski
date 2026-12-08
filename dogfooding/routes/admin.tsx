@@ -1,14 +1,15 @@
-import { redirect, type LoadProps } from "@kamski-js/frontend";
+import { redirect, requireSession, type LoadProps } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 import AdminActions from "../islands/AdminActions.tsx";
 
 export const mode = "ssr";
 
 export async function load({ ctx, request }: { ctx: AppCtx; request: Request }) {
-  const session = await ctx.sessions.readSession(request);
-  if (session === null) {
-    return redirect("/login");
+  const guard = await requireSession(ctx.sessions, request, "/login");
+  if (!guard.ok) {
+    return guard.redirect;
   }
+  const session = guard.session;
   if (session.data.role !== "admin") {
     return redirect("/");
   }
