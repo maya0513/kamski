@@ -5,7 +5,7 @@ import { CartWidget } from "../islands/CartWidget.tsx";
 import { DigFeed } from "../islands/DigFeed.tsx";
 import { DigRadio } from "../islands/DigRadio.tsx";
 import { FieldNote } from "../islands/FieldNote.tsx";
-import { apiClient, clearCsrfToken, readCsrfToken, writeCsrfToken } from "../lib/api.ts";
+import { apiClient } from "../lib/api.ts";
 import { entryValue, textValue } from "../lib/form-values.ts";
 import {
   addToCart,
@@ -15,12 +15,13 @@ import {
   refreshCart,
   setCartQty,
 } from "../lib/cart-store.ts";
-import { flush, installFetch, mount } from "./dom-helpers.ts";
+import { clearCookies, flush, installFetch, mount } from "./dom-helpers.ts";
 import { makeApp } from "./helpers.ts";
 
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  clearCookies();
   clearCart();
 });
 
@@ -63,15 +64,16 @@ describe("cart store", () => {
     ]);
   });
 
-  it("announces changes with a window event", () => {
-    const seen: string[] = [];
-    const listener = (): void => {
-      seen.push("changed");
-    };
-    window.addEventListener("saurus-cart-changed", listener);
+  it("notifies subscribers of the shared signal when the cart changes", () => {
+    const seen: number[] = [];
+    const unsubscribe = cartLines.subscribe(() => {
+      seen.push(cartCount());
+    });
     addToCart("plush-trex");
-    window.removeEventListener("saurus-cart-changed", listener);
-    expect(seen).toEqual(["changed"]);
+    addToCart("plush-trex");
+    unsubscribe();
+    addToCart("field-guide");
+    expect(seen).toEqual([0, 1, 2]);
   });
 
   it("recovers from corrupt storage", () => {
@@ -109,22 +111,11 @@ describe("form value helper", () => {
 });
 
 describe("api client helper", () => {
-  it("round-trips the CSRF token through session storage", () => {
-    expect(readCsrfToken()).toBeNull();
-    writeCsrfToken("token-1");
-    expect(readCsrfToken()).toBe("token-1");
-    clearCsrfToken();
-    expect(readCsrfToken()).toBeNull();
-  });
-
-  it("calls the API with and without a CSRF header", async () => {
+  it("calls the API through the generated client", async () => {
     const app = makeApp();
     const jar = installFetch(app);
-    const anonymous = await apiClient().request("GET /api/health");
-    expect(anonymous.status).toBe("ok");
-    writeCsrfToken("token-2");
-    const withToken = await apiClient().request("GET /api/health");
-    expect(withToken.status).toBe("ok");
+    const health = await apiClient().request("GET /api/health");
+    expect(health.status).toBe("ok");
     expect(jar.cookie()).toBe("");
   });
 });

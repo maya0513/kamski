@@ -1,7 +1,7 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { bindForm } from "@kamski-js/frontend/client";
+import { bindForm, readCsrfToken } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { apiClient, clearCsrfToken, readCsrfToken, writeCsrfToken } from "../lib/api.ts";
+import { apiClient, clearCsrfCookie } from "../lib/api.ts";
 import { textValue } from "../lib/form-values.ts";
 
 export function LoginForm() {
@@ -21,7 +21,6 @@ export function LoginForm() {
             password: textValue(values, "password"),
           },
         });
-        writeCsrfToken(output.csrf);
         setSignedIn(true);
         setMessage(`Signed in as ${output.name} (${output.role}).`);
       },
@@ -33,11 +32,10 @@ export function LoginForm() {
       await apiClient().request("POST /api/logout");
     } catch {
       setMessage("Sign out failed on the server; your local token was cleared anyway.");
-      clearCsrfToken();
+      clearCsrfCookie();
       setSignedIn(false);
       return;
     }
-    clearCsrfToken();
     setSignedIn(false);
     setMessage("Signed out.");
   };

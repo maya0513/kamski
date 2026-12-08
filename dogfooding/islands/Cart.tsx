@@ -1,9 +1,9 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { bindForm } from "@kamski-js/frontend/client";
+import { bindForm, readCsrfToken } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { apiClient, readCsrfToken } from "../lib/api.ts";
+import { apiClient } from "../lib/api.ts";
 import { textValue } from "../lib/form-values.ts";
-import { cartLines, clearCart, refreshCart, setCartQty } from "../lib/cart-store.ts";
+import { cartLines, clearCart, setCartQty } from "../lib/cart-store.ts";
 
 interface QuoteLine {
   lineTotal: number;
@@ -32,7 +32,6 @@ export function Cart() {
   const [signedIn] = useState(() => readCsrfToken() !== null);
 
   const loadQuote = async (): Promise<void> => {
-    refreshCart();
     const items = cartLines.value.map((line) => ({ qty: line.qty, slug: line.slug }));
     if (items.length === 0) {
       setQuote({ lines: [], total: 0 });

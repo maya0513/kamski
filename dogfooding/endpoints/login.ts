@@ -11,7 +11,7 @@ export default endpoint(
       }),
     },
     method: "POST",
-    output: v.object({ csrf: v.string(), name: v.string(), role: v.string() }),
+    output: v.object({ name: v.string(), role: v.string() }),
     path: "/api/login",
   },
   async (input, ctx: AppCtx) => {
@@ -19,12 +19,14 @@ export default endpoint(
     if (user === undefined || user.password !== input.body.password) {
       return json(401, { error: "invalid_credentials" });
     }
-    const { session, setCookie } = await ctx.sessions.createSession({
+    const { csrfSetCookie, setCookie } = await ctx.sessions.createSession({
       name: user.name,
       role: user.role,
       userId: user.id,
     });
-    const csrf = await ctx.sessions.issueCsrfToken(session.id);
-    return withResponse({ csrf, name: user.name, role: user.role }, { setCookie });
+    return withResponse(
+      { name: user.name, role: user.role },
+      { setCookie: [setCookie, csrfSetCookie] },
+    );
   },
 );

@@ -1,6 +1,6 @@
 import { render, type VNode } from "preact";
 import { vi } from "vitest";
-import { readSetCookie, directSession, type TestApp } from "./helpers.ts";
+import { directSession, type TestApp } from "./helpers.ts";
 
 export interface FetchJar {
   fetchStub(url: string, init?: RequestInit): Promise<Response>;
@@ -8,29 +8,49 @@ export interface FetchJar {
   adoptCookie(cookie: string): void;
 }
 
+const CSRF_COOKIE_NAME = "kamski_csrf";
+
 export function installFetch(app: TestApp): FetchJar {
-  let cookie = "";
+  const jar = new Map<string, string>();
+  const cookieHeader = (): string =>
+    [...jar.entries()].map(([name, value]) => `${name}=${value}`).join("; ");
   const fetchStub = async (url: string, init?: RequestInit): Promise<Response> => {
     const headers = new Headers(init?.headers);
     const request = new Request(new URL(url, "http://localhost"), { ...init, headers });
-    if (cookie !== "" && !headers.has("cookie")) {
-      request.headers.set("cookie", cookie);
+    const stored = cookieHeader();
+    if (stored !== "" && !headers.has("cookie")) {
+      request.headers.set("cookie", stored);
     }
     const response = await app.dispatch(request);
-    const setCookie = readSetCookie(response);
-    if (setCookie !== null) {
-      cookie = setCookie.split(";")[0] as string;
+    for (const setCookie of response.headers.getSetCookie()) {
+      const pair = setCookie.split(";")[0] as string,
+        eq = pair.indexOf("="),
+        name = pair.slice(0, eq),
+        value = pair.slice(eq + 1);
+      if (value === "" || /max-age=0/i.test(setCookie)) {
+        jar.delete(name);
+      } else {
+        jar.set(name, value);
+      }
+      if (name === CSRF_COOKIE_NAME) {
+        document.cookie = setCookie;
+      }
     }
     return response;
   };
   vi.stubGlobal("fetch", fetchStub);
   return {
     adoptCookie: (value: string) => {
-      cookie = value;
+      const eq = value.indexOf("=");
+      jar.set(value.slice(0, eq), value.slice(eq + 1));
     },
-    cookie: () => cookie,
+    cookie: cookieHeader,
     fetchStub,
   };
+}
+
+export function clearCookies(): void {
+  document.cookie = `${CSRF_COOKIE_NAME}=; Max-Age=0; Path=/`;
 }
 
 export async function flush(): Promise<void> {
@@ -84,5 +104,5 @@ export function fieldError(container: HTMLElement, field: string): string {
 export async function seedSignedInState(jar: FetchJar, app: TestApp, email: string): Promise<void> {
   const { cookie, csrf } = await directSession(app, email);
   jar.adoptCookie(cookie);
-  sessionStorage.setItem("saurus-csrf", csrf);
+  document.cookie = `${CSRF_COOKIE_NAME}=${csrf}; Path=/`;
 }

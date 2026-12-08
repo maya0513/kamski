@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { readCsrfToken } from "@kamski-js/frontend/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { specimens } from "../data.ts";
 import { AdminActions } from "../islands/AdminActions.tsx";
@@ -7,8 +8,9 @@ import { Cart } from "../islands/Cart.tsx";
 import { LoginForm } from "../islands/LoginForm.tsx";
 import { ProfileForm } from "../islands/ProfileForm.tsx";
 import { SpecimenFilter } from "../islands/SpecimenFilter.tsx";
-import { clearCart } from "../lib/cart-store.ts";
+import { clearCart, refreshCart } from "../lib/cart-store.ts";
 import {
+  clearCookies,
   fieldError,
   flush,
   installFetch,
@@ -22,6 +24,7 @@ import { makeApp } from "./helpers.ts";
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  clearCookies();
   clearCart();
 });
 
@@ -31,6 +34,7 @@ afterEach(() => {
 
 function seedCart(lines: { qty: number; slug: string }[]): void {
   localStorage.setItem("saurus-cart", JSON.stringify(lines));
+  refreshCart();
 }
 
 function buttonByText(container: HTMLElement, text: string): HTMLButtonElement {
@@ -144,7 +148,7 @@ describe("Cart island", () => {
 });
 
 describe("LoginForm island", () => {
-  it("signs in and stores the CSRF token", async () => {
+  it("signs in and receives the CSRF token cookie", async () => {
     const app = makeApp();
     installFetch(app);
     const { container } = mount(<LoginForm />);
@@ -159,7 +163,7 @@ describe("LoginForm island", () => {
     submitForm(container);
     await flush();
     expect(container.textContent).toContain("Signed in as Ada Kaseki (admin).");
-    expect(sessionStorage.getItem("saurus-csrf")).not.toBeNull();
+    expect(readCsrfToken()).not.toBeNull();
   });
 
   it("signs out when a session exists", async () => {
@@ -171,7 +175,7 @@ describe("LoginForm island", () => {
     buttonByText(container, "Sign out").click();
     await flush();
     expect(container.textContent).toContain("Signed out.");
-    expect(sessionStorage.getItem("saurus-csrf")).toBeNull();
+    expect(readCsrfToken()).toBeNull();
   });
 
   it("reports bad credentials", async () => {
@@ -218,7 +222,7 @@ describe("LoginForm island", () => {
     buttonByText(container, "Sign out").click();
     await flush();
     expect(container.textContent).toContain("Sign out failed on the server");
-    expect(sessionStorage.getItem("saurus-csrf")).toBeNull();
+    expect(readCsrfToken()).toBeNull();
   });
 });
 

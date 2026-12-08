@@ -83,9 +83,9 @@ LOGIN_BODY="$(curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: appl
   -d '{"email":"ada@saurus.example","password":"amber"}')"
 echo "$LOGIN_BODY" | grep -qF '"role":"admin"'
 report $? "admin login returns the admin role"
-CSRF="$(echo "$LOGIN_BODY" | sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p')"
+CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
 [ -n "$CSRF" ]
-report $? "login issued a CSRF token"
+report $? "login issued a CSRF token cookie"
 body_has '"id":"u-ada"' "$BASE/api/me" -b "$JAR"
 status_is 403 "$BASE/api/orders" -b "$JAR" -X POST -H "content-type: application/json" \
   -d '{"name":"Ada","address":"1 Fossil Way","items":[{"slug":"plush-trex","qty":1}]}'
@@ -123,7 +123,7 @@ curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" 
 status_is 302 "$BASE/admin" -b "$JAR"
 curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
   -d '{"email":"ada@saurus.example","password":"amber"}' >"$WORK/login.json"
-CSRF="$(sed -n 's/.*"csrf":"\([^"]*\)".*/\1/p' "$WORK/login.json")"
+CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
 body_has "Admin dashboard" "$BASE/admin" -b "$JAR"
 body_has "Requests seen" "$BASE/admin" -b "$JAR"
 

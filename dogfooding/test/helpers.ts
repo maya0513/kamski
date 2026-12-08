@@ -94,14 +94,6 @@ export function authedRequest(path: string, cookie: string): Request {
   return request;
 }
 
-export function readSetCookie(response: Response): string | null {
-  const values = response.headers.getSetCookie();
-  if (values.length > 0) {
-    return values[0] as string;
-  }
-  return response.headers.get("set-cookie");
-}
-
 export interface LoggedIn {
   cookie: string;
   csrf: string;
@@ -112,12 +104,16 @@ export async function logIn(app: TestApp, email: string, password: string): Prom
   if (response.status !== 200) {
     throw new Error(`login failed with status ${response.status}`);
   }
-  const setCookie = readSetCookie(response);
-  if (setCookie === null) {
-    throw new Error("login response carried no set-cookie header");
+  const setCookies = response.headers.getSetCookie(),
+    sessionCookie = setCookies.find((value) => value.startsWith("saurus_session=")),
+    csrfCookie = setCookies.find((value) => value.startsWith("kamski_csrf="));
+  if (sessionCookie === undefined || csrfCookie === undefined) {
+    throw new Error("login response did not set both the session and CSRF cookies");
   }
-  const body = (await response.json()) as { csrf: string };
-  return { cookie: setCookie.split(";")[0] as string, csrf: body.csrf };
+  return {
+    cookie: sessionCookie.split(";")[0] as string,
+    csrf: (csrfCookie.split(";")[0] as string).slice("kamski_csrf=".length),
+  };
 }
 
 export async function directSession(app: TestApp, email: string): Promise<LoggedIn> {
@@ -125,11 +121,13 @@ export async function directSession(app: TestApp, email: string): Promise<Logged
   if (user === undefined) {
     throw new Error(`unknown seed user ${email}`);
   }
-  const { session, setCookie } = await app.ctx.sessions.createSession({
+  const { csrfSetCookie, setCookie } = await app.ctx.sessions.createSession({
     name: user.name,
     role: user.role,
     userId: user.id,
   });
-  const csrf = await app.ctx.sessions.issueCsrfToken(session.id);
-  return { cookie: setCookie.split(";")[0] as string, csrf };
+  return {
+    cookie: setCookie.split(";")[0] as string,
+    csrf: (csrfSetCookie.split(";")[0] as string).slice("kamski_csrf=".length),
+  };
 }

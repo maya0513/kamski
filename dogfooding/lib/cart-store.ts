@@ -1,3 +1,4 @@
+import { sharedState } from "@kamski-js/frontend/client";
 import { signal } from "@preact/signals";
 
 export interface CartLine {
@@ -6,9 +7,8 @@ export interface CartLine {
 }
 
 const STORAGE_KEY = "saurus-cart";
-export const cartChangedEvent = "saurus-cart-changed";
 
-export const cartLines = signal<CartLine[]>(loadInitial());
+export const cartLines = sharedState("saurus-cart-lines", () => signal<CartLine[]>(loadInitial()));
 
 function loadInitial(): CartLine[] {
   try {
@@ -39,7 +39,6 @@ export function refreshCart(): void {
 function persist(lines: CartLine[]): void {
   cartLines.value = lines;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
-  window.dispatchEvent(new CustomEvent(cartChangedEvent));
 }
 
 export function addToCart(slug: string): void {
