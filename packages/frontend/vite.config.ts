@@ -144,10 +144,26 @@ export default defineConfig({
       {
         // 宣言由来の型と実行時の変換の接続点はこのファイルの1か所だけ。
         // エラー型2つは継承関係そのものが主題のため同居させる。
+        // CSRF トークンの読み取りは document.cookie が仕組みそのもの。
         files: ["src/client/api-client.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
           "max-classes-per-file": "off",
+          "unicorn/no-document-cookie": "off",
+        },
+      },
+      {
+        // ページ単位のレジストリは globalThis 上の動的境界で、形はこのモジュールが固定する。
+        files: ["src/client/shared-state.ts"],
+        rules: {
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
+        // ブラウザの Cookie の振る舞いを再現するため、テストでは document.cookie を直接読み書きする。
+        files: ["test/api-client-dom.test.ts"],
+        rules: {
+          "unicorn/no-document-cookie": "off",
         },
       },
       {

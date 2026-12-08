@@ -24,13 +24,19 @@ export class ValidationError extends ApiError {
   }
 }
 
-type SchemaOutputOf<X> = X extends { readonly _output?: infer T } ? T : unknown;
+type SchemaOutputOf<X> = X extends { readonly kamskiMultipart: true; readonly schema?: infer S }
+  ? SchemaOutputOf<S>
+  : X extends { readonly _output?: infer T }
+    ? T
+    : unknown;
 
-type SchemaInputOf<X> = X extends { readonly _input?: infer I }
-  ? unknown extends I
-    ? SchemaOutputOf<X>
-    : I
-  : SchemaOutputOf<X>;
+type SchemaInputOf<X> = X extends { readonly kamskiMultipart: true; readonly schema?: infer S }
+  ? SchemaInputOf<S>
+  : X extends { readonly _input?: infer I }
+    ? unknown extends I
+      ? SchemaOutputOf<X>
+      : I
+    : SchemaOutputOf<X>;
 
 export type ApiCallInput<E> = E extends { readonly __types?: { input: infer S } }
   ? {
@@ -44,6 +50,7 @@ export interface ApiRouteData {
   key: string;
   method: string;
   path: string;
+  multipart?: boolean;
 }
 
 export interface ApiRequestInput {
@@ -58,6 +65,7 @@ export interface ApiClientOptions {
   baseUrl?: string;
   fetch?: ApiFetch;
   headers?: Record<string, string>;
+  csrfCookieName?: string;
 }
 
 export interface ApiClient<Map> {
@@ -134,7 +142,7 @@ function parseBody(text: string): unknown {
   }
 }
 
-function isValidationFailure(
+export function isValidationFailure(
   body: unknown,
 ): body is { error: "validation_failed"; issues: ValidationIssue[] } {
   if (typeof body !== "object" || body === null) {
@@ -142,6 +150,66 @@ function isValidationFailure(
   }
   const record = body as Record<string, unknown>;
   return record.error === "validation_failed" && Array.isArray(record.issues);
+}
+
+const DEFAULT_CSRF_COOKIE_NAME = "kamski_csrf";
+
+export function readCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE_NAME): string | null {
+  if (typeof document === "undefined") {
+    return null;
+  }
+  const prefix = `${cookieName}=`;
+  for (const part of document.cookie.split(";")) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      const value = trimmed.slice(prefix.length);
+      return value === "" ? null : value;
+    }
+  }
+  return null;
+}
+
+function formFieldText(value: unknown, name: string): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
+    return String(value);
+  }
+  throw new TypeError(`body field "${name}" must be a string, number, boolean, bigint, or file`);
+}
+
+function appendFormValue(data: FormData, name: string, value: unknown): void {
+  if (value instanceof Blob) {
+    data.append(name, value);
+    return;
+  }
+  data.append(name, formFieldText(value, name));
+}
+
+function appendFormField(data: FormData, name: string, value: unknown): void {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (item !== undefined) {
+        appendFormValue(data, name, item);
+      }
+    }
+    return;
+  }
+  appendFormValue(data, name, value);
+}
+
+function buildFormData(body: unknown): FormData {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new TypeError("a multipart request body must be an object of fields");
+  }
+  const data = new FormData();
+  for (const [name, value] of Object.entries(body)) {
+    if (value !== undefined) {
+      appendFormField(data, name, value);
+    }
+  }
+  return data;
 }
 
 async function readResponse(response: Response): Promise<unknown> {
@@ -182,9 +250,19 @@ export function createApiClient<Map>(
       const raw = (input ?? {}) as unknown as ApiRequestInput,
         headers: Record<string, string> = { ...options?.headers },
         init: RequestInit = { headers, method: route.method };
+      if (headers["x-csrf-token"] === undefined) {
+        const csrfToken = readCsrfToken(options?.csrfCookieName);
+        if (csrfToken !== null) {
+          headers["x-csrf-token"] = csrfToken;
+        }
+      }
       if (raw.body !== undefined) {
-        headers["content-type"] = "application/json";
-        init.body = JSON.stringify(raw.body);
+        if (route.multipart === true) {
+          init.body = buildFormData(raw.body);
+        } else {
+          headers["content-type"] = "application/json";
+          init.body = JSON.stringify(raw.body);
+        }
       }
       const response = await doFetch(`${baseUrl}${buildUrl(route.path, raw)}`, init);
       return (await readResponse(response)) as ApiCallOutput<Map[K]>;

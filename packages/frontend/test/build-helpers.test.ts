@@ -175,11 +175,12 @@ describe("discoveryEntrySource", () => {
     const source = discoveryEntrySource(["health.ts", "users.ts"], "/app/endpoints");
     expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
+    expect(source).toContain('import { isMultipartBody } from "@kamski-js/backend";');
     expect(source).toContain(
-      '{ file: "health.ts", method: endpoint0.method, path: endpoint0.path },',
+      '{ file: "health.ts", method: endpoint0.method, multipart: isMultipartBody(endpoint0.input.body), path: endpoint0.path },',
     );
     expect(source).toContain(
-      '{ file: "users.ts", method: endpoint1.method, path: endpoint1.path },',
+      '{ file: "users.ts", method: endpoint1.method, multipart: isMultipartBody(endpoint1.input.body), path: endpoint1.path },',
     );
   });
 
@@ -199,12 +200,26 @@ describe("writeClientModule", () => {
     const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
     await writeClientModule(
       workDir,
-      [{ file: "health.ts", method: "GET", path: "/api/health" }],
+      [{ file: "health.ts", method: "GET", multipart: false, path: "/api/health" }],
       "/app/endpoints",
     );
     const source = await readFile(join(workDir, "client.ts"), "utf8");
     expect(source).toContain('"GET /api/health"');
     expect(source).toContain("/app/endpoints/health.ts");
+    expect(source).not.toContain("multipart");
+  });
+
+  it("marks multipart endpoints in the generated route data", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
+    await writeClientModule(
+      workDir,
+      [{ file: "upload.ts", method: "POST", multipart: true, path: "/api/upload" }],
+      "/app/endpoints",
+    );
+    const source = await readFile(join(workDir, "client.ts"), "utf8");
+    expect(source).toContain(
+      '{ key: "POST /api/upload", method: "POST", path: "/api/upload", multipart: true }',
+    );
   });
 });
 

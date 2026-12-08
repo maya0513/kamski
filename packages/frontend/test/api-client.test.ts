@@ -339,6 +339,21 @@ describe("api client types", () => {
     expectTypeOf<ApiCallOutput<Echo>>().toEqualTypeOf<{ echo: string }>();
   });
 
+  it("unwraps a multipart body declaration to the inner schema's fields", () => {
+    interface FakeMultipart<S> {
+      readonly kamskiMultipart: true;
+      readonly schema: S;
+    }
+    type Upload = FakeEndpoint<
+      { body: FakeMultipart<FakeSchema<{ photo: File; title: string }>> },
+      { id: string }
+    >;
+    expectTypeOf<ApiCallInput<Upload>>().toEqualTypeOf<{
+      body: { photo: File; title: string };
+    }>();
+    expectTypeOf<ApiCallOutput<Upload>>().toEqualTypeOf<{ id: string }>();
+  });
+
   it("uses the input side of a coercing schema and drops undeclared positions", () => {
     type Count = FakeEndpoint<{ query: FakeSchema<number, string> }, { ok: boolean }>;
     expectTypeOf<ApiCallInput<Count>>().toEqualTypeOf<{ query: string }>();
