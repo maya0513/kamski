@@ -1,11 +1,15 @@
 import { endpoint, v } from "@kamski-js/backend";
 import type { AppCtx } from "../kamski.server.ts";
 
+const eraSchema = v.union([v.literal("Triassic"), v.literal("Jurassic"), v.literal("Cretaceous")]);
+
+const dietSchema = v.union([v.literal("herbivore"), v.literal("carnivore"), v.literal("omnivore")]);
+
 export const specimenOutput = v.object({
   accent: v.string(),
   blurb: v.string(),
-  diet: v.string(),
-  era: v.string(),
+  diet: dietSchema,
+  era: eraSchema,
   foundYear: v.number(),
   image: v.string(),
   latin: v.string(),
@@ -16,16 +20,12 @@ export const specimenOutput = v.object({
   weightKg: v.number(),
 });
 
-const eraSchema = v.union([v.literal("Triassic"), v.literal("Jurassic"), v.literal("Cretaceous")]);
-
 export default endpoint(
   {
     auth: "public",
     input: {
       query: v.object({
-        diet: v.optional(
-          v.union([v.literal("herbivore"), v.literal("carnivore"), v.literal("omnivore")]),
-        ),
+        diet: v.optional(dietSchema),
         era: v.optional(v.array(eraSchema)),
         maxLength: v.optional(v.coerce.number()),
         q: v.optional(v.string()),

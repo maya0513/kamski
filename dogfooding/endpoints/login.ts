@@ -1,4 +1,5 @@
 import { endpoint, json, v, withResponse } from "@kamski-js/backend";
+import { roleSchema } from "../auth.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export default endpoint(
@@ -11,7 +12,7 @@ export default endpoint(
       }),
     },
     method: "POST",
-    output: v.object({ name: v.string(), role: v.string() }),
+    output: v.object({ name: v.string(), role: roleSchema }),
     path: "/api/login",
   },
   async (input, ctx: AppCtx) => {

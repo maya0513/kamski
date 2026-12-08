@@ -1,5 +1,7 @@
-import { json, requirement } from "@kamski-js/backend";
+import { json, requirement, v } from "@kamski-js/backend";
 import { sessions } from "./sessions.ts";
+
+export const roleSchema = v.union([v.literal("admin"), v.literal("member")]);
 
 export const sessionRequirement = sessions.sessionRequirement();
 

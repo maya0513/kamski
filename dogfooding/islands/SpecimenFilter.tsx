@@ -11,7 +11,7 @@ const ERAS: Era[] = ["Triassic", "Jurassic", "Cretaceous"];
 
 export function SpecimenFilter(props: SpecimenFilterProps) {
   const [selectedEras, setSelectedEras] = useState<Era[]>([]);
-  const [diet, setDiet] = useState("any");
+  const [diet, setDiet] = useState<Diet | "any">("any");
   const [maxLength, setMaxLength] = useState("");
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Specimen[]>(props.specimens);
@@ -28,7 +28,7 @@ export function SpecimenFilter(props: SpecimenFilterProps) {
     try {
       const query: { diet?: Diet; era?: Era[]; maxLength?: number; q?: string } = {};
       if (diet !== "any") {
-        query.diet = diet as Diet;
+        query.diet = diet;
       }
       if (selectedEras.length > 0) {
         query.era = selectedEras;
@@ -40,7 +40,7 @@ export function SpecimenFilter(props: SpecimenFilterProps) {
         query.q = q;
       }
       const output = await apiClient().request("GET /api/specimens", { query });
-      setResults(output.items as Specimen[]);
+      setResults(output.items);
       setError("");
     } catch {
       setError("The catalog search failed. Please try again.");
@@ -68,7 +68,9 @@ export function SpecimenFilter(props: SpecimenFilterProps) {
             Diet{" "}
             <select
               value={diet}
-              onChange={(event) => setDiet((event.target as HTMLSelectElement).value)}
+              onChange={(event) =>
+                setDiet((event.target as HTMLSelectElement).value as Diet | "any")
+              }
             >
               <option value="any">any</option>
               <option value="herbivore">herbivore</option>
