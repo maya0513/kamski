@@ -86,17 +86,55 @@ export type RequirementResult<T> = { ok: true; value: T } | { ok: false; respons
 
 export interface Requirement<T, Ctx> {
   readonly name: string;
-  resolve(request: Request, ctx: Ctx): Promise<RequirementResult<T>>;
+  readonly dependsOn: readonly Requirement<unknown, Ctx>[];
+  resolve(
+    request: Request,
+    ctx: Ctx,
+    resolved: readonly unknown[],
+  ): Promise<RequirementResult<T>>;
 }
 
-export function requirement<T, Ctx>(
+type RequirementResolver<T, Ctx> = (
+  request: Request,
+  ctx: Ctx,
+) => Promise<RequirementResult<T>> | RequirementResult<T>;
+
+type DependentRequirementResolver<T, Ctx, D extends readonly Requirement<unknown, Ctx>[]> = (
+  request: Request,
+  ctx: Ctx,
+  resolved: ResolvedValues<D>,
+) => Promise<RequirementResult<T>> | RequirementResult<T>;
+
+export function requirement<
+  T,
+  Ctx,
+  const D extends readonly Requirement<unknown, Ctx>[] = readonly [],
+>(
   name: string,
-  resolve: (request: Request, ctx: Ctx) => Promise<RequirementResult<T>> | RequirementResult<T>,
+  depsOrResolve: D | RequirementResolver<T, Ctx>,
+  resolve?: DependentRequirementResolver<T, Ctx, D>,
 ): Requirement<T, Ctx> {
+  if (typeof depsOrResolve === "function") {
+    const resolver = depsOrResolve as RequirementResolver<T, Ctx>;
+    return {
+      dependsOn: [],
+      name,
+      resolve: async (request: Request, ctx: Ctx): Promise<RequirementResult<T>> => {
+        const result = await resolver(request, ctx);
+        return result;
+      },
+    };
+  }
+  const dependent = resolve as DependentRequirementResolver<T, Ctx, D>;
   return {
+    dependsOn: [...depsOrResolve],
     name,
-    resolve: async (request: Request, ctx: Ctx): Promise<RequirementResult<T>> => {
-      const result = await resolve(request, ctx);
+    resolve: async (
+      request: Request,
+      ctx: Ctx,
+      resolved: readonly unknown[],
+    ): Promise<RequirementResult<T>> => {
+      const result = await dependent(request, ctx, resolved as ResolvedValues<D>);
       return result;
     },
   };
@@ -281,6 +319,51 @@ export function describeParamsProblem(problem: ParamsDeclarationProblem): string
   return `declares input.params that do not match its path parameters (${details.join("; ")})`;
 }
 
+export type RequirementDependencyProblem =
+  | { dependency: string; kind: "missing"; requirement: string }
+  | { dependency: string; kind: "order"; requirement: string }
+  | { kind: "duplicate"; name: string };
+
+export function requirementDependenciesProblem(
+  requires: readonly Requirement<unknown, unknown>[],
+): RequirementDependencyProblem | null {
+  const firstIndex = new Map<Requirement<unknown, unknown>, number>();
+  for (const [index, req] of requires.entries()) {
+    if (!firstIndex.has(req)) {
+      firstIndex.set(req, index);
+    }
+  }
+  const seen = new Set<Requirement<unknown, unknown>>(),
+    seenNames = new Set<string>();
+  for (const [index, req] of requires.entries()) {
+    if (seen.has(req) || seenNames.has(req.name)) {
+      return { kind: "duplicate", name: req.name };
+    }
+    seen.add(req);
+    seenNames.add(req.name);
+    for (const dep of req.dependsOn) {
+      const depIndex = firstIndex.get(dep);
+      if (depIndex === undefined) {
+        return { dependency: dep.name, kind: "missing", requirement: req.name };
+      }
+      if (depIndex >= index) {
+        return { dependency: dep.name, kind: "order", requirement: req.name };
+      }
+    }
+  }
+  return null;
+}
+
+export function describeRequirementProblem(problem: RequirementDependencyProblem): string {
+  if (problem.kind === "duplicate") {
+    return `lists the requirement "${problem.name}" more than once in auth.requires: a requirement may appear only once`;
+  }
+  if (problem.kind === "missing") {
+    return `the requirement "${problem.requirement}" depends on "${problem.dependency}", which is not listed in auth.requires`;
+  }
+  return `the requirement "${problem.requirement}" depends on "${problem.dependency}", which does not appear before it in auth.requires: a dependency must be listed before the requirement that uses it`;
+}
+
 function assertParamsDeclaration(
   segments: readonly Segment[],
   schema: Schema<unknown> | undefined,
@@ -372,6 +455,14 @@ export function endpoint<
     options.auth === "public"
       ? { kind: "public" }
       : { kind: "required", requires: options.auth.requires };
+  if (access.kind === "required") {
+    const problem = requirementDependenciesProblem(access.requires);
+    if (problem !== null) {
+      throw new TypeError(
+        `endpoint ${options.method} ${options.path} ${describeRequirementProblem(problem)}`,
+      );
+    }
+  }
   return {
     [endpointBrand]: true,
     access,

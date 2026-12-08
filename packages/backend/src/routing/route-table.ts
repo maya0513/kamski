@@ -1,7 +1,9 @@
 import { route, type RouteEntry } from "../endpoints/dispatch.ts";
 import {
   describeParamsProblem,
+  describeRequirementProblem,
   paramsDeclarationProblem,
+  requirementDependenciesProblem,
   type Endpoint,
 } from "../endpoints/endpoint.ts";
 import type { Segment } from "./path.ts";
@@ -80,6 +82,14 @@ export function routeTableData(discovered: readonly DiscoveredEndpoint[]): Route
       throw new Error(
         `route params do not match the path parameters: ${found.endpoint.method} ${found.endpoint.path} (${found.file}): ${describeParamsProblem(problem)}`,
       );
+    }
+    if (found.endpoint.access.kind === "required") {
+      const dependencyProblem = requirementDependenciesProblem(found.endpoint.access.requires);
+      if (dependencyProblem !== null) {
+        throw new Error(
+          `route requirement dependencies are not satisfied: ${found.endpoint.method} ${found.endpoint.path} (${found.file}): ${describeRequirementProblem(dependencyProblem)}`,
+        );
+      }
     }
   }
   const entries: RouteTableEntry[] = discovered.map((found) => ({

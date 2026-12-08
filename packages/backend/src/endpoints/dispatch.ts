@@ -4,8 +4,10 @@ import {
   isWithResponse,
   json,
   paramsDeclarationProblem,
+  requirementDependenciesProblem,
   takeQueuedSetCookies,
   type Endpoint,
+  type Requirement,
 } from "./endpoint.ts";
 import {
   hasHookCallbacks,
@@ -178,13 +180,22 @@ async function runEndpointChecked(
   if (paramsDeclarationProblem(endpoint.segments, endpoint.input.params) !== null) {
     return json(403, { error: "forbidden" });
   }
+  if (
+    endpoint.access.kind === "required" &&
+    requirementDependenciesProblem(endpoint.access.requires) !== null
+  ) {
+    return json(403, { error: "forbidden" });
+  }
   const resolved: unknown[] = [];
   if (endpoint.access.kind === "required") {
+    const values = new Map<Requirement<unknown, unknown>, unknown>();
     for (const req of endpoint.access.requires) {
-      const result = await req.resolve(raw.request, run.ctx);
+      const depValues = req.dependsOn.map((dep) => values.get(dep));
+      const result = await req.resolve(raw.request, run.ctx, depValues);
       if (!result.ok) {
         return result.response;
       }
+      values.set(req, result.value);
       resolved.push(result.value);
     }
   }
