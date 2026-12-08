@@ -17,8 +17,8 @@ function packageJsonSource(name: string): string {
         start: "kamski start",
       },
       dependencies: {
-        "@kamski-js/backend": "^0.10.1",
-        "@kamski-js/frontend": "^0.10.1",
+        "@kamski-js/backend": "^0.11.0",
+        "@kamski-js/frontend": "^0.11.0",
         "@preact/signals": "^2.11.4",
         preact: "^11.2.0",
       },
