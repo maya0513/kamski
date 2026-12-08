@@ -1,7 +1,7 @@
 import { defineConfig } from "vite-plus";
 
 // Vite 本体・Vitest・Oxlint・Oxfmt・tsdown の設定はこの1本に集約する。
-// リント方針は frontend と共通で、詳細は docs/design.md と docs/backend-design.md に置き、
+// リント方針は frontend と共通で、詳細は docs/design.md（Backend の節を含む）に置き、
 // ここには各設定の要点だけを書く。
 export default defineConfig({
   fmt: {

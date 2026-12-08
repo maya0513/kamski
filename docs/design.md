@@ -1,228 +1,316 @@
-# kamski 設計メモ
+# kamski design notes
 
-kamski は小さなフルスタック Web フレームワークである。JSX（Preact）コンポーネントでページを書き、描画はページごとに SSG（ビルド時に描く）と SSR（リクエストごとに描く）の2モードから選ぶ。API はバックエンドのエンドポイント宣言が担い、JavaScript は island のためだけに配信する。
+kamski is a small full-stack web framework. Pages are written as JSX (Preact) components, and each page picks one of two rendering modes: SSG (rendered at build time) or SSR (rendered per request). The backend's endpoint declarations carry the API, and JavaScript is shipped only for islands.
 
-設計は、個々の決定をその都度検討し、先行するフレームワークが良い答えを持っているところからは、その旨を明記して借りる、という進め方で作ってきた。出力モデル（island とデフォルトでゼロ JS）は Astro から、ファイル規約は Fresh から、「コンパイラによる暗黙の変換なし」の徹底は mizchi/sol（と前身の luna）から借りている。UI の反応性は Preact（仮想 DOM）を採り、Luna の fine-grained reactivity は習う範囲外とした。
+The design was built by examining each decision on its own terms and, where a preceding framework already had a good answer, borrowing it and saying so. The output model (islands, zero JS by default) comes from Astro, the file conventions from Fresh, and the insistence on no implicit compiler transformations from mizchi/sol (and its predecessor luna). For UI reactivity kamski uses Preact (a virtual DOM); Luna's fine-grained reactivity is outside what it sets out to learn.
 
-この文書は現在の設計の要点を整理したものである。振る舞いと契約の詳細はテストが正本であり、ここにはテストで表現できない判断と理由を置く。
+This document collects the essentials of the current design. The details of behavior and contracts live in the tests, which are the source of truth; what belongs here is the judgment and reasoning that tests cannot express.
 
-## ルーティングとルートモジュール
+## Routing and route modules
 
-### ファイル規約
+### File conventions
 
-- ルートは `routes/` 配下のファイルで決まる（Fresh 流）。パターンの綴りは `[name]`（1セグメント）と `[...name]`（残り全部）。`index` ファイルはディレクトリそのものを指す。末尾スラッシュは区別しない。
-- 特殊ファイル：`_app`（文書シェル）、`_404`（404 ページ、`dist/404.html` として出力）、`_layout`、`_middleware`（routes/ 直下のものだけが対象。入れ子は未対応）。
-- API はバックエンドのエンドポイント宣言（`endpoints/`、後述）が担い、ページ側に api ルートは持たない。`routes/api/` のファイルが残っていたら、移行先を案内するエラーでビルドを止める。
-- `.md` ファイルもページになる（Markdown ページ）。同名のコンポーネントページと衝突したらビルドエラーにする。`api/` 配下と `_` で始まる `.md` はページとして扱わない。
+- Routes are determined by files under `routes/` (the Fresh way). Patterns are spelled `[name]` (one segment) and `[...name]` (the rest). An `index` file stands for its directory. A trailing slash makes no difference.
+- Special files: `_app` (the document shell), `_404` (the 404 page, emitted as `dist/404.html`), `_layout`, `_middleware` (only the one directly under `routes/`; nesting is not supported).
+- The API is carried by the backend's endpoint declarations (`endpoints/`, below); pages have no API routes. If files remain under `routes/api/`, the build stops with an error that points at the migration path.
+- `.md` files are pages too (Markdown pages). A collision with a component page of the same name is a build error. `.md` files under `api/` or starting with `_` are not treated as pages.
 
-### ルートモジュールの契約
+### The route module contract
 
-ルートモジュールはデフォルト export（ページコンポーネント）を1つ持ち、任意で名前付き export を持つ。契約は `RouteModule` / `StaticPath` 型として `src/routing/manifest.ts` に固定されている。フックを名前付き export にする形は、ツリーシェイキング可能で grep しやすく、登録コードも要らないために選んだ。
+A route module has one default export (the page component) and may have named exports. The contract is fixed as the `RouteModule` / `StaticPath` types in `src/routing/manifest.ts`. Hooks as named exports were chosen because they are tree-shakeable, greppable, and need no registration code.
 
-- `mode` — 描画モードの宣言（`export const mode = "ssg"` または `"ssr"`）。`load` を持つページでは必須であり、宣言がなければビルドエラーになる。フレームワークが書き手の意図を推測しないという原則によるもので、設定に描画モードの既定値は持たせない（バックエンドの `output`／`auth` の宣言必須と同じ考え方）。`load` を持たないページは無印で SSG になる。SSR ページは静的ビルドではスキップして報告し、ランタイムと dev がリクエストごとに load → 描画を行う。`_404` と `_500` は常にビルド時に描かれるページであり、`mode = "ssr"` の宣言はビルドエラーにする。
-- `getStaticPaths()` — 動的パターンでは必須。担当はパスの列挙だけで、`{ params }` の配列を返す。データの供給は `load` の担当であり、props を含むエントリは移行を案内するエラーにする。`mode = "ssr"` のページに書かれていたらビルドエラーにする（黙って無視しない）。
-- `title` / `meta` — head への関与はこの2つの export で受ける（なければ設定の `title` にフォールバック）。出すタグは固定対応だけ（description、og:title、og:image、og:description）で、自動生成はしない。head への要求が増えた場合は、仕組みではなく export を足す形で拡張する。
-- `load` — データ取得の唯一の出所。サーバ側でのみ実行される非同期関数で、`{ params, request, ctx }` を受け取り、直列化可能な props を返す。SSG ページではビルド時に具体パスごとに、SSR ページではリクエストごとに実行される。SSG の load はビルド時に合成リクエスト（`http://localhost`）で実行され、実リクエストのヘッダや Cookie は見えない。ランタイムが `_404` を描くときも load に実リクエストは渡らない（描画はビルド時と同じ経路で行う）。リダイレクトと 404 は `redirect(url, status?)` / `notFound()` の専用の結果値で表す。静的ビルド時に表現できない結果は、黙って通さずスキップして理由を報告する。props に予約キー（`params` / `request` / `kamskiLoadResult`）は使えない。ctx の型は `LoadContext<Ctx>` 等の型引数で付けられる（付けなければ `unknown`）。ページの props 型は `LoadProps<typeof load>` で導ける。
-- `cache` — `mode = "ssr"` のページの明示キャッシュ宣言（`{ ttl, tags? }`）。SSG ページに書かれていたらビルドエラーにする（黙って無視しない）。契約は「ランタイム（サーバ層）」の該当項にある。
-- `streaming = true` — ストリーミング SSR のオプトイン。契約は「ストリーミング SSR（非同期境界）」の項にある。
+- `mode` — the rendering mode declaration (`export const mode = "ssg"` or `"ssr"`). It is mandatory on pages that have a `load`; without a declaration the build fails. This follows the principle that the framework does not guess the author's intent, and the config holds no default rendering mode (the same thinking as the backend's mandatory `output`/`auth` declarations). A page without `load` and without a declaration is SSG. SSR pages are skipped, with a report, in the static build; the runtime and dev render them per request as load → render. `_404` and `_500` are always rendered at build time, and declaring `mode = "ssr"` on them is a build error.
+- `getStaticPaths()` — required on dynamic patterns. Its only job is enumerating paths, returning an array of `{ params }`. Data supply is `load`'s job; entries that carry props are an error that points at the migration path. Writing it on a `mode = "ssr"` page is a build error (it is not silently ignored).
+- `title` / `meta` — these two exports are how a page takes part in the head (falling back to the config's `title`). The tags emitted are a fixed mapping only (description, og:title, og:image, og:description); nothing is generated automatically. If the demands on the head grow, the extension shape is to add exports, not mechanisms.
+- `load` — the single source of data. An async function that runs only on the server, receives `{ params, request, ctx }`, and returns serializable props. On SSG pages it runs at build time, once per concrete path; on SSR pages it runs per request. An SSG `load` runs with a synthetic request (`http://localhost`), so the headers and cookies of a real request are not visible. When the runtime renders `_404`, the real request is not passed to `load` either (rendering goes through the same path as at build time). Redirects and 404s are expressed with the dedicated result values `redirect(url, status?)` / `notFound()`. A result that cannot be expressed in a static build is not passed through silently: the page is skipped and the reason is reported. Reserved keys (`params` / `request` / `kamskiLoadResult`) cannot be used in props. The type of `ctx` can be supplied with type arguments such as `LoadContext<Ctx>` (otherwise it is `unknown`). A page's props type can be derived with `LoadProps<typeof load>`.
+- `cache` — an explicit cache declaration for `mode = "ssr"` pages (`{ ttl, tags? }`). Writing it on an SSG page is a build error (it is not silently ignored). The contract is in the "Runtime (the server layer)" section.
+- `streaming = true` — the opt-in to streaming SSR. The contract is in the "Streaming SSR (async boundaries)" section.
 
-ページコンポーネントは `{ ...props, params }` を受け取る同期の純粋な関数でなければならない。データの出所が load の1つであることが、静的ビルドとランタイムで同じ描画になることの根拠である。
+A page component must be a synchronous pure function that receives `{ ...props, params }`. That data has exactly one source, `load`, is what guarantees that the static build and the runtime render the same way.
 
-### 文書シェルとレイアウト
+### Document shell and layouts
 
-`_app` と `_layout` はどちらもページを `children` として受ける通常の Preact コンポーネントである。文書（`<!doctype html>` から `</html>` まで）の組み立てはフレームワークが行い、`_app` はその内側のシェルである。`_layout` は置かれたディレクトリ配下の全ページを包み（入れ子はディレクトリ階層そのもの）、ページと同じく `params` を受け取る。layout 独自のデータ取得フックは持たない。layout はページが提供した名前付きスロット（`slots`）とページのデータ（`data`）も受け取る。`_404` にはルートの layout が適用される。
+`_app` and `_layout` are both ordinary Preact components that receive the page as `children`. Assembling the document (from `<!doctype html>` to `</html>`) is the framework's job; `_app` is the shell inside it. `_layout` wraps every page under the directory it sits in (nesting is the directory hierarchy itself) and, like a page, receives `params`. Layouts have no data-loading hook of their own. A layout also receives the named slots the page provided (`slots`) and the page's data (`data`). The root layout applies to `_404`.
 
-### 名前付きスロット
+### Named slots
 
-ページは `<Slot name="...">` で、layout の特定の位置へ渡す断片を提供できる。回収されるのはページが返すツリーの最上位にある Slot だけで、layout が描かなかったスロットの中身は出力されない（Astro の slot と同じ意味論）。同じ名前の Slot が複数あれば出現順に連結する。回収にコンパイラは使わず、フレームワークがページコンポーネントを直接呼んでツリーから取り出すため、ページは props のみで決まる純粋な関数でなければならない。layout がないページでは Slot はその場で children を描く通常のコンポーネントとして振る舞う。
+A page can provide fragments for specific positions in the layout with `<Slot name="...">`. Only Slots at the top level of the tree the page returns are collected, and the content of a slot the layout does not render is not emitted (the same semantics as Astro's slots). Multiple Slots with the same name are concatenated in order of appearance. Collection uses no compiler: the framework calls the page component directly and takes the Slots out of the tree, which is why a page must be a pure function of its props alone. On a page with no layout, a Slot behaves as an ordinary component that renders its children in place.
 
-### Markdown ページ
+### Markdown pages
 
-`routes/` の `.md` はページになる（Astro の Markdown ページ）。変換は marked に任せ（GFM はデフォルトで有効）、独自の構文は足さない。frontmatter は検証できる小さな部分集合（スカラと1段だけのマップ）だけを認め、文法の外の書き方は行番号つきのエラーで止める。`title` / `meta` / `mode` はルートモジュールの同名の契約に接続し、frontmatter 全体はモジュールの `data` になる。動的パターンの Markdown ページは未対応でビルドエラーにする。MDX は、コンパイラによる暗黙の変換を持たない方針のため採用しない。
+A `.md` file in `routes/` is a page (Astro's Markdown pages). Conversion is left to marked (GFM is on by default) and no syntax of its own is added. Frontmatter accepts only a small, validatable subset (scalars and one level of maps); anything outside the grammar stops the build with an error carrying a line number. `title` / `meta` / `mode` connect to the route module contract of the same names, and the whole frontmatter becomes the module's `data`. Markdown pages with dynamic patterns are not supported and are a build error. MDX is not adopted, because of the policy of having no implicit compiler transformations.
 
-### エンドポイント（バックエンド宣言との統合）
+### Endpoints (integration with the backend declarations)
 
-API はバックエンド（`@kamski-js/backend`）の宣言方式に一本化した。エンドポイントはアプリ直下の `endpoints/`（設定 `endpointsDir`）に置き、各ファイルが `endpoint({ method, path, input?, output, auth }, handler)` の宣言を default export する。URL は宣言が持ち、自動 prefix は付けない。宣言の詳細は docs/backend-design.md にある。
+The API is unified on the backend's (`@kamski-js/backend`) declaration style. Endpoints are placed under `endpoints/` at the app root (config `endpointsDir`), and each file default-exports an `endpoint({ method, path, input?, output, auth }, handler)` declaration. The declaration carries the URL; no automatic prefix is added. The details of declarations are in the "Backend" section of this document.
 
-- ビルドはエンドポイントを発見し、生成エントリの中でディスパッチ表を組み立てる。ページのパターンと GET／HEAD エンドポイントの宣言パスが重なったら、実行時の優先順位でごまかさずビルドエラーにする。
-- 実行時は1つの統合ハンドラが、まずディスパッチ表に一致する要求をエンドポイントへ渡し、一致しなければ統合ランタイム（静的成果物 → 動的ページ → 404）へ進む。宣言パスに一致してメソッドだけが違う場合は、ページへ渡さず API の 404（JSON `{ error: "not_found" }`、405 ではない）を返す。dev も同じ規則で配信する。
-- ctx はフロントとバックで共有する。アプリ直下の `kamski.server.ts`（設定 `serverFile`）が `createCtx` を export し、生成エントリが起動後に一度だけ呼んで、エンドポイントと全ページの load に同じ ctx を渡す。無いアプリでは ctx は `{}` である。
-- 境界：load・エンドポイント・サーバ設定ファイルはサーバ側のコードであり、ブラウザ用バンドルには混入しない。ブラウザからエンドポイントを呼ぶ境界は HTTP のままである。その上で、宣言から型付きクライアントを生成する：ビルド（と dev）は `.kamski/client.ts` を書き出し、`createClient()` の呼び出しが宣言の input スキーマから入力型を、output から戻り型を受け取る。検証エラーの 400 は `ValidationError`（issues を保持）として型で扱える。
-- フォーム送信ヘルパ（`@kamski-js/frontend/client` の `bindForm`）は、型付きクライアントの上に薄く乗る island 専用の部品である。送信→呼び出し→検証エラーの項目別表示までを担い、検証以外の失敗は必須の `onError` へ渡す（握りつぶさない）。
-- OpenAPI：設定 `openapi: { title, version, file? }` を有効にすると、ビルド時に宣言とスキーマから OpenAPI 3.1 文書を生成して書き出す（既定 `dist/openapi.json`）。
+- The build discovers the endpoints and assembles the dispatch table inside the generated entry. If a page pattern and the declared path of a GET/HEAD endpoint overlap, the build fails rather than papering over it with runtime precedence.
+- At runtime, one integrated handler first passes requests that match the dispatch table to the endpoints; if nothing matches, it proceeds to the integrated runtime (static output → dynamic pages → 404). If a declared path matches but only the method differs, it returns the API's 404 (JSON `{ error: "not_found" }`, not a 405) instead of passing the request to the pages. Dev serves by the same rules.
+- `ctx` is shared between the frontend and the backend. `kamski.server.ts` at the app root (config `serverFile`) exports `createCtx`; the generated entry calls it once after startup and passes the same `ctx` to the endpoints and to every page's `load`. In an app without one, `ctx` is `{}`.
+- Boundaries: `load`, endpoints, and the server file are server-side code and never leak into the browser bundle. The boundary for calling endpoints from the browser stays HTTP. On top of that, a typed client is generated from the declarations: the build (and dev) writes `.kamski/client.ts`, and `createClient()` calls receive their input types from the declarations' input schemas and their return types from the outputs. A validation-failure 400 can be handled in types as a `ValidationError` (which carries the issues).
+- The form submission helper (`bindForm` in `@kamski-js/frontend/client`) is an island-only component that sits thinly on top of the typed client. It covers submit → call → per-field display of validation errors, and passes failures other than validation to the mandatory `onError` (they are not swallowed).
+- OpenAPI: with `openapi: { title, version, file? }` enabled in the config, the build generates an OpenAPI 3.1 document from the declarations and schemas and writes it out (default `dist/openapi.json`).
 
-## island
+## Islands
 
-- island の境界は明示的なコード `defineIsland(component, options?)` であり、JSX ディレクティブやコンパイラ変換ではない（Sol/Luna の「暗黙の変換なし」）。ビルドは `islands/` を走査し、island ごとにクライアントモジュールを生成する。
-- **island の同一性はファイル名**（拡張子を除いたもの）である。対応するファイルのない island の SSR はエラーになり、サブディレクトリ違いの同名ファイルはビルドエラーになる。ファイル名は `[A-Za-z][A-Za-z0-9_-]*` に一致しなければならない。
-- SSR 時の登録は Preact context のコレクタ経由で、ラッパー要素は `<kamski-island …>`、モジュールの URL が island の同一性になる。island の外側はすべて静的 HTML のままである。
-- ハイドレーションのトリガーは Astro の語彙（load / idle / visible / media / only）を `trigger` オプションとして綴り直したもの。既定は `load` で、オプション自体を省略できる。条件を満たすまで island の JS は読み込まれない。
-- **island の children は静的コンテンツとして扱う。** props として渡らず、直列化もされない。SSR では island 要素の中に描かれ、クライアントでは loader がその DOM をハイドレーションの突き合わせから外して末尾に戻す。children の中に island を入れ子にすることはできる。名前付き slots は持たない（children 一本）。
-- クライアント loader（`@kamski-js/frontend/client` の `mountIslands`）はペイロードを読み、island 自身のモジュールを動的 import してから、トリガーに応じてハイドレーションをスケジュールする。`only` の island はクライアント描画（`render`）、他は `hydrate`。
-- island のコードは island ごとに1モジュール（`assets/islands/<名前>.js`）として出力され、実際に使われた分だけが作られる。loader 本体（`assets/client.js`）は island のコードを含まない。名前のレジストリは持たない。
+- The island boundary is explicit code, `defineIsland(component, options?)` — not a JSX directive or a compiler transformation (Sol/Luna's "no implicit transformations"). The build scans `islands/` and generates a client module per island.
+- **An island's identity is its file name** (without the extension). SSR of an island with no corresponding file is an error, and same-named files in different subdirectories are a build error. File names must match `[A-Za-z][A-Za-z0-9_-]*`.
+- Registration during SSR goes through a Preact context collector; the wrapper element is `<kamski-island …>`, and the module URL is the island's identity. Everything outside an island stays static HTML.
+- Hydration triggers are Astro's vocabulary (load / idle / visible / media / only) respelled as the `trigger` option. The default is `load`, and the option itself can be omitted. An island's JS is not loaded until its condition is met.
+- **An island's children are treated as static content.** They are not passed as props and are not serialized. In SSR they are rendered inside the island element; on the client, the loader takes that DOM out of the hydration reconciliation and moves it to the end. Islands can be nested inside children. Islands have no named slots (children only).
+- The client loader (`mountIslands` in `@kamski-js/frontend/client`) reads the payload, dynamically imports the island's own module, and then schedules hydration according to the trigger. An `only` island is client-rendered (`render`); the others are hydrated (`hydrate`).
+- Island code is emitted as one module per island (`assets/islands/<name>.js`), and only for islands actually used. The loader itself (`assets/client.js`) does not contain island code. There is no name registry.
 
-## 直列化
+## Serialization
 
-island の props は `serializer.ts` のタグ付き JSON エンコーディングで直列化し、JSON ペイロードの script タグとして文書に埋め込む。`</` をエスケープするので、props が script 要素を抜け出すことはない。
+Island props are serialized with the tagged JSON encoding in `serializer.ts` and embedded in the document as a JSON payload in a script tag. `</` is escaped, so props cannot break out of the script element.
 
-- 直列化できるのは：プリミティブ（bigint と特殊な数 NaN、±Infinity、−0 を含む）、文字列、真偽値、Date、RegExp、素のオブジェクトと配列、Map、Set、内部の値が直列化可能な Preact Signal、そしてそれらの間の共有参照・循環参照（`id`/`ref` レコードで round-trip する）。このリストは Fresh の「直列化可能な props」から来ている。
-- 関数、シンボル、クラスインスタンスは `SerializeError` で拒否する。TS 側の鏡像が `Serializable<T>` 型で、型と実行時の両方で同じ境界を守る。
-- デコードは `Object.defineProperty` でプロパティを定義するため、`"__proto__"` キーはプロトタイプ汚染ではなく自前プロパティになる。
-- 形式を自前で持つのは、Lean のモデル（後述）と対応させるためと、Signal・−0・型付き拒否まで含めた境界を1箇所で管理するためである。
+- What can be serialized: primitives (including bigint and the special numbers NaN, ±Infinity, −0), strings, booleans, Date, RegExp, plain objects and arrays, Map, Set, Preact Signals whose inner values are serializable, and shared and cyclic references among them (which round-trip as `id`/`ref` records). This list comes from Fresh's "serializable props".
+- Functions, symbols, and class instances are rejected with a `SerializeError`. The TypeScript mirror is the `Serializable<T>` type, and the same boundary is held at the type level and at runtime.
+- Decoding defines properties with `Object.defineProperty`, so a `"__proto__"` key becomes an own property rather than prototype pollution.
+- The format is kept in-house so that it can be matched against the Lean model (below) and so that the boundary — Signals, −0, and typed rejection included — is managed in one place.
 
-### 深さの上限と Lean
+### Depth limits and Lean
 
-直列化は深さの上限 `maxDepth`（デフォルト512）を持ち、それより深いペイロードを拒否する。これは Lean のモデルから来た形である。素朴な再帰的 decode は Lean の終了性検査に落ち、明示的な fuel を与えて初めてモデルが通る。その制約が TypeScript 側の設計も決めた。証明の正確な範囲は `proofs/README.md` にある。
+Serialization has a depth limit, `maxDepth` (default 512), and rejects deeper payloads. This shape came from the Lean model. A naive recursive decode fails Lean's termination checker, and the model only goes through once it is given explicit fuel. That constraint also decided the TypeScript design. The exact scope of the proofs is in `proofs/README.md`.
 
-## ビルドと出力
+## Build and output
 
-- CLI コマンドは `kamski build [root]`、`kamski dev [root]`、`kamski start [root]` と `kamski new <name>` の4つ。`new` は最小プロジェクトを生成する（テンプレートはパッケージ内に文字列として持ち、依存のインストールは行わない）。ビルドは設定を読み、routes/ を走査して manifest を作り、生成エントリを Vite でビルドして、SSG ページを描画して静的 HTML を書き出し、SSR ページはスキップして報告する。
-- island のないページにはスクリプトを一切出さない。クライアント loader は、実際に island を使ったページがある場合にだけ `assets/client.js` として出力される。「デフォルトでゼロ JS」はテストされる性質である。
-- クライアント資産（loader と island）は lib 形式の1回の Vite ビルドで作る。別々のビルドで作ると preact の実体が分かれてハイドレーションが壊れ得たためである。
-- サーババンドルでは `@preact/signals` と `@preact/signals-core` を外部として扱い、バンドルへ取り込まない。取り込むと実体が二重になり、island のないアプリの SSR が `Cycle detected` で落ちる（実測で確認した判断）。
-- `public/` 配下のファイルはそのまま出力先へコピーする（Astro の規約）。`public/` のファイルが SSR ページと同じパスで配信される場合はビルドエラーにする（静的ファイルがページを黙って覆い隠さないため）。作業ファイルは `.kamski/` に生成され、出力先はデフォルトで `dist/`。
-- 型付きルート：ビルドと dev は `.kamski/types.d.ts` を生成し、`RoutePath` / `RouteParamsMap` / `RouteParams<P>` を宣言する。
-- 生成エントリに `@ts-nocheck` は付けない。生成コードも型検査の対象であり、検査は利用者プロジェクト側で行う。生成エントリが型検査を通ることは、fixture アプリに対するテストで保証する。
+- There are four CLI commands: `kamski build [root]`, `kamski dev [root]`, `kamski start [root]`, and `kamski new <name>`. `new` generates a minimal project (the templates are held as strings inside the package, and it does not install dependencies). The build reads the config, scans `routes/` to build the manifest, builds the generated entry with Vite, renders the SSG pages and writes static HTML, and skips SSR pages with a report.
+- Pages without islands emit no scripts at all. The client loader is emitted as `assets/client.js` only when some page actually uses an island. "Zero JS by default" is a tested property.
+- Client assets (the loader and the islands) are made in a single lib-format Vite build. Making them in separate builds could split the Preact instance and break hydration.
+- In the server bundle, `@preact/signals` and `@preact/signals-core` are treated as externals and not bundled in. Bundling them would duplicate the instance, and SSR of an app without islands would fail with `Cycle detected` (a judgment confirmed by measurement).
+- Files under `public/` are copied to the output as they are (Astro's convention). If a file in `public/` would be served at the same path as an SSR page, the build fails (so that a static file does not silently cover a page). Working files are generated under `.kamski/`, and the output destination defaults to `dist/`.
+- Typed routes: the build and dev generate `.kamski/types.d.ts`, declaring `RoutePath` / `RouteParamsMap` / `RouteParams<P>`.
+- No `@ts-nocheck` is attached to the generated entry. Generated code is also subject to type checking, and the checking happens on the user project's side. That the generated entry passes type checking is guaranteed by tests against fixture apps.
 
-### 画像の最適化（ビルド時）
+### Image optimization (build time)
 
-画像の変換は実行時ではなくビルド時にだけ行う（Astro の Image と同じ判断）。元画像は `images/`（設定 `imagesDir`）に置く。ビルドは対応形式（PNG／JPEG／WebP）を走査し、幅ごとの変種（設定 `images.widths`、既定 320／640／960／1280 のうち元画像より小さいものと元幅。拡大はしない）と WebP 変種を生成して `dist/images/` へ出し、寸法と変種の一覧を生成マニフェスト（`.kamski/images.ts`）に固定する。ページからは `Image` コンポーネントで使い、マニフェストに無い `src` はエラーにする。変換器は差し替え可能な境界（`ImageTransformer`）で、既定実装は WASM コーデック（`@jsquash/*`、optionalDependencies、使う時点で動的 import）であり、ネイティブ依存は持たない。アプリは設定 `images.transformer` で自前の変換器を指せる。
+Images are transformed at build time only, never at runtime (the same judgment as Astro's Image). Source images go in `images/` (config `imagesDir`). The build scans the supported formats (PNG / JPEG / WebP) and generates per-width variants (config `images.widths`: of the defaults 320 / 640 / 960 / 1280, those smaller than the source image, plus the source width; there is no upscaling) and WebP variants into `dist/images/`, fixing the dimensions and variant list in a generated manifest (`.kamski/images.ts`). Pages use the `Image` component, and a `src` that is not in the manifest is an error. The transformer is a replaceable boundary (`ImageTransformer`); the default implementation uses WASM codecs (`@jsquash/*`, optionalDependencies, dynamically imported at the point of use) and has no native dependencies. An app can point config `images.transformer` at its own transformer.
 
-### sitemap と RSS（ビルド時）
+### Sitemap and RSS (build time)
 
-どちらも実行時に描く経路は作らず、ビルド時に静的ファイルとして書き出す（public/ の複写より後に書くため、生成物が同名の public ファイルより優先する）。
+Neither is given a runtime rendering path; both are written out as static files at build time (they are written after the `public/` copy, so generated files win over a same-named public file).
 
-- sitemap：設定 `site` がある場合だけ `dist/sitemap.xml` を生成する。対象は SSG で描画された具体パスから `/404` と `/500` を除いたもの。
-- RSS：フィード宣言は `feeds/`（設定 `feedsDir`）に置き、`feed()` の宣言を default export する。items は load と同じ共有 ctx を受け取る非同期関数である。出力は RSS 2.0。フィード同士で出力パスが重なればビルドエラーにする。dev では再ビルドのたびに items を実行し直し、生成 XML を public より優先して配信する。
+- Sitemap: `dist/sitemap.xml` is generated only when the config has `site`. Its targets are the concrete paths rendered by SSG, minus `/404` and `/500`.
+- RSS: feed declarations go in `feeds/` (config `feedsDir`) and default-export a `feed()` declaration. `items` is an async function that receives the same shared `ctx` as `load`. The output is RSS 2.0. If two feeds' output paths collide, the build fails. In dev, `items` is re-run on every rebuild and the generated XML is served ahead of public files.
 
-### dev サーバ
+### Dev server
 
-`kamski dev [root]` は、ビルドと同じ生成エントリ・同じ描画経路を使い、リクエストごとに描画する dev サーバ（デフォルトは 127.0.0.1:5173）。
+`kamski dev [root]` is a dev server (default 127.0.0.1:5173) that uses the same generated entry and the same rendering path as the build, and renders per request.
 
-- 描画はオンデマンドで、エンドポイントも dev で配信する（統合ハンドラと同じ規則）。ビルドに失敗している間は、最後に成功した状態では配信せず、エラーを返す。
-- 変更の検出はポーリング（300ms）で行い、検出したら通常のビルドを再実行する。Vite の watch に任せなかったのは、VM やコンテナで inotify が枯渇・不発になる環境では変更を取りこぼすことを実測したためである。成功したら開いているページへ SSE で知らせてフルリロードさせる。ページと layout の反映はこの自動リロードが契約であり、状態保存型のページ HMR は持たない。
-- HMR：island のクライアントモジュールだけは、組み込みの Vite dev サーバ（middleware モード）が `@prefresh/vite` 付きで配信し、フルリロードなしに反映される。ただし `useSignal` の値は prefresh の更新で初期値に戻る（素の Vite + prefresh でも同じ挙動）。dev の loader は Vite のモジュールグラフから配信する（ビルド済み loader では preact の実体が分かれて dev でだけハイドレーションが壊れるため）。
+- Rendering is on demand, and endpoints are served in dev too (by the same rules as the integrated handler). While the build is failing, it returns an error rather than serving the last successful state.
+- Change detection is by polling (300 ms); on detection it re-runs the ordinary build. Vite's watch was not relied on because, in environments where inotify is exhausted or does not fire (VMs, containers), changes were measurably missed. On success it notifies open pages over SSE and has them fully reload. Reflecting page and layout edits by this automatic reload is the contract; there is no state-preserving page HMR.
+- HMR: island client modules alone are served by the embedded Vite dev server (middleware mode) with `@prefresh/vite`, and are reflected without a full reload. However, `useSignal` values are reset to their initial values by a prefresh update (the same behavior as plain Vite + prefresh). The dev loader is served from Vite's module graph (with a built loader, the Preact instance would split and hydration would break only in dev).
 
-## ランタイム（サーバ層）
+## Runtime (the server layer)
 
-サーバランタイムは、ビルドが書き出した静的成果物の配信と、SSR ページ・エンドポイントの実行時処理を1つの統合ハンドラで担う層である。
+The server runtime is the layer that, with one integrated handler, serves the static output the build wrote and handles SSR pages and endpoints at request time.
 
-- 核は環境に依存しない fetch ハンドラ（`src/routing/runtime.ts`）である。`Request` を受けて `Response` を返し、Node の API は使わない。描画はビルド／dev と同じ生成エントリを使い、二つ目の描画経路は作らない。リクエストをまたぐ状態はモジュールスコープに持たない。
-- アダプタが環境依存（listen、静的ファイルの解決、バインディング）を担う。実装済みは Node（`@kamski-js/frontend/server` の `startServer`）、Cloudflare Workers（`./cloudflare` の `createWorker`）、Bun（`./bun` の `startBunServer`／`createBunHandler`）であり、`kamski start [root]` は Node アダプタの薄い CLI ラッパである。デフォルトは 127.0.0.1:8080 で、dev の 5173 と同じくハードコードする。起動時にビルドを行ってから配信する。サーバ起動関数の名前はパッケージごとに意味が違うため統一しない：バックエンドの `listen` は fetch ハンドラを Node の http に載せるだけの部品であり、フロントエンドの `startServer` 等はビルド込みでアプリを起動する入口である。
-- 配信は統合ハンドラの規則である（エンドポイント → 静的成果物 → 動的ページ → 404）。ランタイムが描くのは `mode = "ssr"` のページだけであり、リクエスト時に設定を読んだり routes/ を走査したりしない（ルートの合成は生成エントリに閉じている）。
-- ページは GET／HEAD の資源であり、それ以外のメソッドでページのパスへ来た要求には、SSG／SSR のどちらのページでも 404 を返す（dev も同じ規則）。
-- エラー：アプリが `routes/_500` を置けば、load やページ描画の例外に対する 500 応答にそのページを使う。_500 自体が失敗するか置かれていなければ最小の 500 に倒し、本文には例外の中身を出さず固定の文言（`internal error`）だけを返す（例外の詳細は観測フックで追える）。dev は開発支援として例外の中身を表示する。
-- load ページの明示キャッシュ：`mode = "ssr"` のページは `cache = { ttl（秒）, tags? }` を宣言できる。宣言したページだけが描画結果をメモリに保持し、TTL の間は load を再実行しない。安全側の規則として、Authorization / Cookie ヘッダのある要求では宣言があってもキャッシュを使わず、保存もしない。タグによる無効化は生成エントリが export する `invalidatePageCache(tags)` で行う。
-- 観測フック：`kamski.server.ts` は `hooks`（`onRequest` / `onResponse` / `onError`）を export できる。フックは要求と応答のスナップショット（凍結したコピー）を受け取る通知専用であり、戻り値で処理を変える経路はない。フックの例外は握りつぶす（観測が本体を壊さない）。dev では dispatcher 側のフックだけが効く。
-- 応答のストリーミング：Node アダプタと dev は、応答本体をストリームのまま書く。ただし最初のチャンクを読むまではヘッダを送らない（本体が即座に失敗した場合に 500 へ倒せる契約を保つため）。
+- The core is an environment-independent fetch handler (`src/routing/runtime.ts`). It takes a `Request` and returns a `Response`, and uses no Node APIs. Rendering uses the same generated entry as the build and dev; no second rendering path is made. No state is held in module scope across requests.
+- Adapters carry the environment dependence (listening, static file resolution, bindings). Implemented are Node (`startServer` in `@kamski-js/frontend/server`), Cloudflare Workers (`createWorker` in `./cloudflare`), and Bun (`startBunServer` / `createBunHandler` in `./bun`); `kamski start [root]` is a thin CLI wrapper over the Node adapter. The default is 127.0.0.1:8080, hardcoded like dev's 5173. It builds at startup and then serves. The server-start function names are not unified, because their meaning differs per package: the backend's `listen` is just a part that mounts a fetch handler on Node's http, while the frontend's `startServer` and friends are entry points that start an app, build included.
+- Serving follows the integrated handler's rules (endpoints → static output → dynamic pages → 404). The runtime renders only `mode = "ssr"` pages, and does not read the config or scan `routes/` at request time (route composition is closed inside the generated entry).
+- Pages are GET/HEAD resources: a request with any other method to a page's path gets a 404, for SSG and SSR pages alike (dev follows the same rule).
+- Errors: if the app places `routes/_500`, that page is used for the 500 response to exceptions in `load` or page rendering. If `_500` itself fails or is absent, it falls back to a minimal 500 whose body carries only a fixed message (`internal error`) and no exception details (exception details can be followed through the observation hooks). Dev shows exception details as a development aid.
+- Explicit cache for load pages: a `mode = "ssr"` page can declare `cache = { ttl (seconds), tags? }`. Only pages that declare it keep their render result in memory and skip re-running `load` for the TTL. As a safety-side rule, requests with an `Authorization` or `Cookie` header neither use nor populate the cache even when it is declared. Invalidation by tag is done with the `invalidatePageCache(tags)` the generated entry exports.
+- Observation hooks: `kamski.server.ts` can export `hooks` (`onRequest` / `onResponse` / `onError`). Hooks are notification-only: they receive snapshots of the request and response (frozen copies), and there is no path by which a return value changes processing. Hook exceptions are swallowed (observation must not break the body of the work). In dev, only the dispatcher's hooks take effect.
+- Response streaming: the Node adapter and dev write the response body as a stream. However, headers are not sent until the first chunk is read (to preserve the contract that a body failing immediately can still fall back to a 500).
 
 ### _middleware
 
-`routes/_middleware`（直下のみ）の default export が middleware になる。契約は Fresh 流で、`(request, next)` を受け取る。`next()` を呼ばずに `Response` を返せば短絡し、`next()` の戻りの `Response` の headers を書き換えて返してもよい。適用範囲はランタイムの動的なページ処理と、どのページにも一致しない場合の 404 であり、静的成果物とエンドポイントには適用しない。dev でも同じ範囲である。middleware からページへ値を渡す仕組みは持たない（データの出所は load の1つのまま）。静的ビルドは `_middleware` を分類するが適用しない。
+The default export of `routes/_middleware` (directly under `routes/` only) becomes the middleware. The contract is the Fresh way: it receives `(request, next)`. Returning a `Response` without calling `next()` short-circuits; rewriting the headers of the `Response` that `next()` returns and returning that is also fine. Its scope is the runtime's dynamic page handling and the 404 when no page matches; it does not apply to static output or endpoints. Dev has the same scope. There is no mechanism for passing values from middleware to a page (data has exactly one source, `load`). The static build classifies `_middleware` but does not apply it.
 
-### アダプタの境界と Cloudflare Workers
+### Adapter boundaries and Cloudflare Workers
 
-Cloudflare Workers アダプタは核（`src/routing/runtime.ts`）には手を入れず、「fetch エントリ＋静的アセット（Workers Assets）」として核へ静的解決を注入する。
+The Cloudflare Workers adapter does not touch the core (`src/routing/runtime.ts`); it injects static resolution into the core as a "fetch entry + static assets (Workers Assets)".
 
-- `kamski build` が `.kamski/cloudflare/` に Worker エントリ（`worker.ts`）と wrangler 形式の設定（`wrangler.jsonc`）を生成する。`kamski.config.ts` に項目は足さない。デプロイはフレームワークの仕事ではなく、生成物を wrangler 等で外部から行う。
-- Worker エントリは、Vite がビルドしたサーババンドル（`.kamski/server/entry-server.js`）を取り込む（Node アダプタが読み込むのと同じ成果物であり、描画経路は1つのまま）。静的解決は Workers Assets バインディング（`env.ASSETS.fetch`）越しに行う。生成する wrangler 設定は `run_worker_first: true` と `html_handling: "none"` を指定する（静的ファイルもまず Worker を通し、意味論を Node と揃えるため）。
-- 契約は Node と同一である。`env`（バインディング）はページ・load・island・middleware には渡さない。`env` の届く先はサーバ設定ファイルの境界だけであり、アダプタは要求ごとに生成エントリの `bindEnv(env)` を呼び、生成エントリは最初の呼び出しだけを受け付けて `createCtx` の第1引数として渡す。Node では引数は `undefined` である。ctx はモジュールに保持されるため、Worker では isolate の寿命の間だけ生きる。メモリ実装のセッション保存やページキャッシュも isolate を跨がない。
-- 実環境の検証は celld（実行エンジンは workerd）で行い、主要な機能が Node と同じ応答になることを HTTP で確認している。生成した設定そのままで `wrangler deploy --dry-run` も通る。
+- `kamski build` generates a Worker entry (`worker.ts`) and a wrangler-format configuration (`wrangler.jsonc`) under `.kamski/cloudflare/`. Nothing is added to `kamski.config.ts`. Deployment is not the framework's job; the generated output is deployed from outside with wrangler or the like.
+- The Worker entry takes in the server bundle Vite built (`.kamski/server/entry-server.js`) — the same output the Node adapter loads, so the rendering path stays one. Static resolution goes through the Workers Assets binding (`env.ASSETS.fetch`). The generated wrangler configuration specifies `run_worker_first: true` and `html_handling: "none"` (so that static files also pass through the Worker first, aligning the semantics with Node).
+- The contract is identical to Node's. `env` (bindings) is not passed to pages, `load`, islands, or middleware. The only place `env` reaches is the server file boundary: the adapter calls the generated entry's `bindEnv(env)` per request, and the generated entry accepts only the first call and passes it as the first argument to `createCtx`. On Node the argument is `undefined`. Because `ctx` is held in the module, on Workers it lives only for the isolate's lifetime. The in-memory session store and the page cache do not cross isolates either.
+- Verification in a real environment is done on celld (the execution engine is workerd), confirming over HTTP that the main features respond the same as on Node. The generated configuration as-is also passes `wrangler deploy --dry-run`.
 
-### ストリーミング SSR（非同期境界）
+### Streaming SSR (async boundaries)
 
-ページコンポーネントは同期の純粋関数のままに保ち、非同期は明示的な境界の中にだけ置く（Sol の `ServerNode::async_` と同じ考え方）。フレームワークが提供する `AsyncBoundary` コンポーネントがその境界であり、中身は children ではなくタスク関数（`() => Promise<ComponentChildren>`）で受ける。境界には `fallback`（解決まで出す内容）と `errorFallback`（例外時に出す内容）を渡せる。
+Page components stay synchronous pure functions, and asynchrony is placed only inside explicit boundaries (the same thinking as Sol's `ServerNode::async_`). The framework's `AsyncBoundary` component is that boundary, and it receives its content not as children but as a task function (`() => Promise<ComponentChildren>`). A boundary can be given a `fallback` (content shown until it resolves) and an `errorFallback` (content shown on exception).
 
-- 有効化はページ単位の明示オプトイン（`export const streaming = true`）であり、`mode = "ssr"` のページでのみ意味を持つ。外側とフォールバックを含む HTML を先に流し、境界が解決するたびに差し替えチャンクを続けて流す（解決順は完了順）。island は境界の中にも置け、名前付きスロットとも共存する。
-- 静的ビルドでは、ストリーミング指定の有無にかかわらず境界を全て解決した最終 HTML を書き出す。
-- エラーの規則：境界内の例外はページ全体の 500 にはならず、境界のエラー表示に倒れる（`errorFallback` がなければ例外の中身を出さない既定の表示）。境界の外の例外は 500 ページである。
-- ストリーミングページは `cache` を宣言してもページキャッシュの対象にしない。CSR ナビゲーションの取得には生成エントリが解決済み HTML を返す（差し替え用スクリプトは innerHTML 経由で実行できないため）。dev サーバはストリームを読み切ってから通常のページとして返す（正しさ優先）。入れ子の深さには上限（100世代）があり、超えた境界はエラー表示に倒れる。差し替えはインラインスクリプトに依存するため、CSP でインラインスクリプトを禁止する配信では境界が差し替わらない（nonce 対応は持たない）。
+- Enablement is an explicit per-page opt-in (`export const streaming = true`) and is meaningful only on `mode = "ssr"` pages. The HTML, outer parts and fallbacks included, is streamed first, and replacement chunks are streamed as each boundary resolves (in completion order). Islands can be placed inside boundaries, and it coexists with named slots.
+- In a static build, the final HTML with all boundaries resolved is written out regardless of the streaming setting.
+- Error rules: an exception inside a boundary does not become a whole-page 500; it falls to the boundary's error display (if there is no `errorFallback`, a default display that does not expose the exception's contents). Exceptions outside boundaries are a 500 page.
+- A streaming page is not made a target of the page cache even if it declares `cache`. Fetches by CSR navigation get the resolved HTML from the generated entry (replacement scripts cannot run through innerHTML). The dev server reads the stream to the end and returns it as an ordinary page (correctness first). Nesting depth has a cap (100 generations); a boundary that exceeds it falls to the error display. Because replacement depends on inline scripts, under a delivery that forbids inline scripts by CSP the boundaries are not replaced (there is no nonce support).
 
-## 設定
+## Backend
 
-設定は専用の `kamski.config.ts` 1本を正本とする（Sol/Astro の単一設定ファイルの形）。`defineConfig` ヘルパーで書く。素のオブジェクト export ではなくヘルパーにするのは、TypeScript では型と補完が要るためである。
+The backend-side component (`packages/backend`, package name `@kamski-js/backend`). It is a separate part from the frontend side and does not import the frontend's internals. Integration is done from the frontend side: the frontend's build collects the declarations and assembles the dispatch table, and the generated entry calls `kamski.server.ts`'s `createCtx` once and passes the same `ctx` to the dispatcher and to every page's `load`.
 
-項目はすべて任意：`routesDir`（`routes`）、`islandsDir`（`islands`）、`outDir`（`dist`）、`publicDir`（`public`）、`endpointsDir`（`endpoints`）、`feedsDir`（`feeds`）、`imagesDir`（`images`）、`serverFile`（`kamski.server.ts`）、`title`（`"kamski app"`）、`lang`（`"en"`）、`clientNavigation`（`false`）、`openapi`（未設定）、`site`（未設定。絶対 URL。設定すると sitemap を生成する）、`images`（未設定。`widths`／`quality`／`transformer`）。ディレクトリ設定と serverFile は空でない相対パスでなければならず、絶対パスと `..` の節を含むパスは拒否する。`site` は http(s) の絶対 URL でなければならず、末尾のスラッシュは解決時に取り除く。`images.widths` は正の整数、`images.quality` は 1〜100 の整数でなければならず、不正は解決時に落とす。
+The core is fetch-shaped, `(Request) => Promise<Response>`, and no Node APIs are put into the core. Transport (the part that actually listens on Node's http) is pushed to the edge.
 
-`clientNavigation: true` は CSR ナビゲーション（HTML 差し替え型の画面遷移）を有効化する明示のオプトインである。有効なアプリでは、ローダが同一オリジンの通常リンクのクリックを横取りし、新しいページの HTML を取得して本文を差し替え、履歴を更新し、新しい island をハイドレーションする。対象外のクリックと、取得や差し替えの失敗は通常遷移に倒す。
+### The shape of usage
 
-## パッケージの形
+Endpoints are declared in code. Files are used only as a place to put them — "one endpoint per file" — and placement carries no meaning.
 
-パッケージは2つに分かれている。フロントエンド側は `@kamski-js/frontend`（`packages/frontend`）で、サブパス export を持つ：`.`（利用者向けの面）、`./client`（ブラウザ loader）、`./vite`（Vite プラグイン）、`./build`（CLI が包むビルド本体）、`./dev`（dev サーバ）、`./server`（Node アダプタ）、`./cloudflare`（Workers アダプタ）、`./bun`（Bun アダプタ）、`./internal`（生成コードが import する内部部品の面。利用者向けの API ではない）。バックエンド側は `@kamski-js/backend`（`packages/backend`）で、設計は docs/backend-design.md に分けた。両パッケージとも npm に公開している。バックエンドはフロントエンドの内部を import せず、統合後はフロントエンドがバックエンドに依存する一方向である。画像の既定変換器のコーデック（`@jsquash/*`）は optionalDependencies であり、画像最適化を使わないアプリには入らない。
+```ts
+import { endpoint, v } from "@kamski-js/backend";
 
-名前について：npm の `@kamski` スコープは他者のユーザー名で使えないため、パッケージはオーガニゼーション `kamski-js` のスコープに置く。フレームワークの呼び名と CLI の bin 名は kamski のままである。
+export default endpoint(
+  {
+    method: "GET",
+    path: "/users/[id]",
+    input: { params: v.object({ id: v.string() }) },
+    output: v.object({ id: v.string(), name: v.string() }),
+    auth: { requires: [currentUser] },
+  },
+  async (input, ctx, [user]) => {
+    const found = await ctx.db.users.get(input.params.id);
+    if (found === undefined) {
+      return json(404, { error: "user_not_found" }); // business errors return a Response directly
+    }
+    return { id: found.id, name: found.name };
+  },
+);
+```
 
-peer dependency は `preact` と `@preact/signals`（アプリが UI ランタイムを持つ。Astro/Fresh と同じ）。`preact-render-to-string` と `vite-plus` は通常の依存（フレームワーク内部でのみ使う）。JSX ランタイムは `@kamski-js/frontend/vite` プラグインとビルド自身の oxc オプションで Preact の automatic runtime に固定する。
+- `input` (validation of params / query / body) is optional; declaring `output` (the response schema) is mandatory. The value a handler returns is always checked at runtime against `output`, and if it does not match, the result is a 500 (the contents are not exposed).
+- The `auth` declaration is also mandatory. What is public states `auth: "public"` explicitly, and what needs authentication declares a list of requirements. An endpoint with no specification cannot be created (default deny). An empty `requires` is also dropped at the moment of definition (because it would be a hole in default deny).
+- Dependencies appear in two ways. Static dependencies (a DB, etc.) go through the typed `ctx` (the second argument); per-request values (the authenticated user, etc.) are requirement resolution values (the third argument). Both appear in the handler's arguments.
+- The `input` a handler receives contains only values that passed validation, and its type carries a brand (Validated).
+- No middleware is built. Preprocessing is leaned on requirements and validation, and the order is fixed in the dispatcher.
 
-## ツールチェーン
+At build time, the placement directory is scanned to collect the declarations and a static dispatch table (data) is generated. At runtime, a thin dispatcher that looks the table up processes requests in the order: access check → requirement resolution → input validation → handler → response validation.
 
-- mise：Node（lts）、pnpm（latest）、Lean 用に elan。バージョンの固定は各所のファイル（`mise.toml`、`lean-toolchain` 等）が正本。
-- TypeScript に厳格なフラグ集合（strict、noUncheckedIndexedAccess、exactOptionalPropertyTypes、verbatimModuleSyntax 等）と `@total-typescript/ts-reset`。
-- Preact と `@preact/signals`（版は package.json が正本）。
-- Vite+（VoidZero）：`vite.config.ts` 1本に Vite、Vitest、Oxlint、Oxfmt、tsdown（`vp pack`）の設定を集約し、`vp run` をタスクランナー、`vp check` をフォーマット＋lint＋型チェックの単一ゲートとする。
+For integration, the dispatcher has two faces. `dispatchRequest(routes, request, { ctx, ... })` returns `null` when no declared path matches at all, delegating to the caller (the frontend's integrated handler). However, when a declared path matches and only the method differs, it does not delegate; it returns the API's 404 (JSON `{ "error": "not_found" }`, not a 405). `createDispatcher(routes, ctx, options?)`, used standalone, is a wrapper that returns the same JSON 404 for the `null` case.
 
-## 品質の仕組み
+Body reading has a limit. A body exceeding the dispatcher's `maxBodyBytes` (default 1,000,000 bytes) gets a 413 `{ "error": "payload_too_large" }` before validation. JSON bodies are read as JSON without looking at the Content-Type. Multipart can also be chosen as the input form: declaring `input.body` as `multipart(v.object({...}))` reads with `request.formData()`, and file fields are declared with `v.file({ maxSize?, types? })`. Files are passed to the handler as typed values (`FileValue`), and size excesses and type mismatches are validation errors.
 
-### コメント
+The shape of errors: validation failure is 400 `{ "error": "validation_failed", "issues": [...] }` (the issues' paths are prefixed with their source, `params` / `query` / `body`). No match is 404, exceptions are 500 `{ "error": "internal_error" }`, and response validation failure is 500 `{ "error": "response_validation_failed" }`. No typed error definitions are introduced.
 
-ソース、テスト、bench にはコメントを書かない。意図や契約はテストの名前と検証で表現し、利用者に必要な説明はこの文書に置く。例外は2つだけある。config ファイル（`vite.config.ts`、`mutator.config.ts`、アプリの `kamski.config.ts` 等）には、設定の理由を簡潔なコメントで書いてよい（詳細な理由はこの節に置く）。もう1つは Vitest の `@vitest-environment` ディレクティブで、これはコメント形式でしか書けない機能する指定であり、shebang と同じくコメントとして数えない。
+### Structure
 
-### lint
+- `src/validation/`: the in-house validation library `v` (for this backend only; it is not shared with the frontend side). The parts are string / number / boolean / literal / null / optional / array / object / union, plus the query-only reinterpretation `v.coerce.number()` (a declaration placed in params / body is a definition-time error). For repeated query keys, only keys declared with an array schema collect all values; otherwise the first value is taken. The post-validation type is derived from the declaration (`v.Infer<typeof schema>`). Validation does not throw; failures are returned as a list of `{ path, code, message }`. Object validation returns a new value holding only the declared keys (the property that secret fields do not leak in responses rests on this).
+- The validator's schemas **conform to the Standard Schema specification** (a decision). Each schema carries `~standard` (`{ version: 1, vendor: "kamski", validate }` and the type-level `types`), and `validate(value)` synchronously returns `{ value }` on success and `{ issues }` on failure. The internal Issue shape is kept for the dispatcher's 400 responses. Beyond what conformance requires, the kinds and features of schemas are not expanded.
+- `src/endpoints/endpoint.ts`: the declaration API (`endpoint` / `requirement` / `json` / `multipart`). The shape of a declaration is also checked at runtime, and a missing `auth` specification or a missing `output` is dropped at the moment of definition.
+- `src/endpoints/dispatch.ts`: the dispatcher, which builds a fetch-shaped handler from the static table and `ctx`. Rows where the table and the declaration's access disagree are made 403, fail-closed.
+- `src/endpoints/body.ts`: body reading (JSON / multipart, limit checking).
+- `src/session.ts`: the session parts. Signed cookies (WebCrypto HMAC-SHA256, timing-safe comparison; missing, tampered, and unknown ids all fall to failure), a storage interface plus an in-memory implementation, and `createSessionManager`. Reading is composed in the form of requirements: `sessionRequirement()` (401 if there is none) and `csrfRequirement()` (401 if there is no session, 403 `{ "error": "csrf_failed" }` on token mismatch). The authentication method itself (the login procedure and so on) is the app's job; the parts go this far.
+- `src/server/hooks.ts`: the implementation of the observation hooks and the source of truth for their types. The frontend's integrated handler also uses this implementation (because the dependency direction is one-way, the source of truth is placed in the backend). Notification only; there is no path by which a return value changes processing.
+- `src/build/openapi.ts`: generates an OpenAPI 3.1 document from the declarations and schemas (`generateOpenApi`). Schemas are converted to JSON Schema from the internal descriptions each constructor holds, and a hand-written schema without a description is an explicit error.
+- `src/sse.ts`: the SSE foundation (`formatSseEvent` / `sseResponse` / `createSseStream`). It rides on the path where an endpoint returns a Response directly.
+- `src/build/discovery.ts`: build-time table generation (discovery, duplicate checks, access declaration checks, generation of the table module). Because discovery imports the declaration modules, the top-level code of endpoint files is executed at build time (do not place top-level processing with side effects). The type of a table row is `RouteEntry`.
+- `src/routing/path.ts`: parsing of declared paths. Like pages, `[...name]` (the rest, limited to the last segment) can be used, and the matching rules are unified with the page side.
+- `src/memory-ctx.ts`: an in-memory stub implementation of `ctx` (a placeholder). An internal module that is not included in the public surface (the index).
+- `src/server/node.ts`: the minimal adapter for listening on Node. The source of truth for Node ↔ fetch conversion (`toFetchRequest` / `sendFetchResponse`) is here, and the frontend's adapters also use the same implementation via the `./node` subpath. Serving of integrated apps is carried by the one Node adapter on the frontend side; this `listen` is for using the backend standalone. The response body is written as a stream, but headers are not sent until the first chunk is read (to preserve the contract that a body failing immediately can be made a 500).
+- `examples/basic/`: a working example (health / echo / user creation and retrieval). The requirement in `demo-auth.ts` is a frame demo, not real authentication.
 
-7カテゴリすべてを `error` にし、型感知 lint に加えて型チェック lint（`typeCheck: true` で本物の TS 診断が lint エラーになる）と `denyWarnings: true` を有効にする。方針は両パッケージ共通であり、逸脱とその理由はすべてここに書く。設定ファイル側には、理由の要点だけをコメントで置く。
+### Quality
 
-全体で切っているルールと理由：
+The same standards as the frontend side are imposed: `vp check` clean, all tests passing, 100% coverage (statements, branches, functions, lines). Mutation testing (mutator) is not put in the always-on gate; it is run only when the user instructs it.
 
-- `no-undef`：strict + noUncheckedIndexedAccess の tsc が上位互換。
-- `no-undefined`：exactOptionalPropertyTypes の下では `undefined` は第一級の値であり、リテラルを禁じても何も得られない。
-- `id-length`：短い名前は小さいスコープでは慣用的。
-- `no-magic-numbers`：テストと名前の付いたローカル式の中の数値リテラルは、定数表にするより明確。
-- `no-async-await`：async/await そのものを禁じるルールであり、Promise チェーンの方が明確なわけではない。
-- `no-optional-chaining`：オプショナルチェーンは tsc が検査する慣用形。
-- `no-rest-spread-properties`：オブジェクトの spread/rest は props・設定・検証結果の慣用形。
-- `prefer-readonly-parameter-types`：すべてのパラメータに deep-readonly を強いる。DOM ノードや Preact の vnode は自身の型ですらそれを使っていない。
-- `func-style`：関数宣言を意図的に使う。どちらが安全ということもない。
-- `no-use-before-define`：モジュール内の宣言順は危険ではない。関数宣言は巻き上げられ、ヘルパーは API の下に置くのが自然。
-- `sort-imports`、`sort-vars`、`sort-keys`、`one-var`：メンバー／キーの順序はフォーマットの領分で、oxfmt が持つ。
-- `no-ternary`：小さい三項演算子は、このコードベースでは if/else の梯子より明確。
-- `no-null`：null は利用する API 契約の一部（フロントエンドでは DOM/Preact、バックエンドでは検証対象の値そのものである JSON の null）。
-- `import-style`：名前空間 import の教義は Node の名前付き import と衝突する。
+Lint deviations follow the policy in the "Lint" subsection under "Quality" in this document; the reasons for the backend-specific overrides are as follows:
 
-複雑さは禁止ではなく予算化する：complexity ≤ 20、max-statements ≤ 50、max-lines-per-function ≤ 150、max-lines ≤ 400。
+- Type assertions are allowed only at boundaries whose shape is fixed by contract: `src/endpoints/endpoint.ts` (assembling the validated input is the contract, and assertions are confined inside `endpoint()`), `src/validation/composite.ts` (runtime checks are the ground of the types, and assertions are confined to the junction points of inference; also allowing the declaration merging by which `v` holds a const and a type namespace under the same name), `src/build/discovery.ts`, `src/routing/route-table.ts`, `src/server/node.ts` (values at the Node:http boundary), and `src/endpoints/dispatch.ts` and `src/routing/match.ts` (index access on segments whose lengths have been confirmed).
+- `default-case` and `typescript/consistent-return` off in `src/build/openapi.ts`: schema descriptions are a closed union, and the switch exhausts every kind, so no unreachable default is placed.
+- `require-await` off in `src/memory-ctx.ts` and `src/session.ts`: answering an async contract with synchronous data is the job, and an async function containing no await is the correct shape.
+- `no-await-in-loop` is allowed only for sequential processing where order is the contract: declaration discovery (deterministic order and identification of the failure point), resolution of requirements in declaration order, and streaming writes of response bodies.
+- `no-console` off in `examples/basic/main.ts`: the startup log is this example's user interface itself. The allowances on the test side (taking confirmed values out with `as`, verifying that a type becomes empty) follow the same thinking as the frontend side.
 
-ファイル単位の override は境界が本当に違う場所だけに置く。理由のパターンは次の通り：
+The coverage exclusions are two: `src/index.ts` (a barrel) and `src/ts-reset.d.ts` (types only); neither contains runtime code that should be covered.
 
-- console の解禁（`no-console` off）は、console がそのままユーザーインターフェースである場所だけ：CLI、dev サーバのログ。加えて、失敗の受け先自体が例外を投げる二重障害では最後の受け皿として console に残す場所（CSR ナビゲーションの fallback、フォームの onError）。
-- 型アサーションの解禁（`typescript/no-unsafe-type-assertion` off）は、形が契約で固定され実行時に検証される動的な境界だけ：生成されたサーババンドルと設定の読み込み、発見専用エントリ、@jsquash コーデックの default export、実行時に検証するアプリ提供の変換器、Node の http サーバが必ず設定する値、実行時に検証してから渡るハイドレーションのペイロード、宣言から導いた型と実行時の変換の接続点。バックエンド固有分は docs/backend-design.md にある。
-- `typescript/non-nullable-type-assertion-style` の解禁：「!」はプロジェクト全体で禁止されているため、表明が必要な境界では `as` の形を使う。
-- `no-await-in-loop` の解禁は、順序が契約である逐次処理だけ：応答本体のストリーミング書き込み、静的候補の順序付き解決、ディレクトリ走査、作業ディレクトリを共有する Vite ビルド。バックエンド側は宣言の発見と requirement の解決も同じ事情である。
-- その他の個別解禁：`src/serializer.ts` の `unicorn/no-useless-undefined` off（decode は undefined を明示的に返さなければならない）、`src/client/api-client.ts` の `max-classes-per-file` off（エラー型2つの継承関係が主題）、生成エントリのソースに `${...}` のリテラルが入る場所の `no-template-curly-in-string` off、`src/routing/manifest.ts` の `new-cap` 例外（メソッド名だけに限る）。
-- テストとベンチの override は unsafe-* 系の緩和や明示的な型注釈の省略などに加え、検証対象そのものが理由になるものを含む（空の型になること自体を検証するテスト等）。
+The `vp run` tasks take package.json's scripts as the source of truth; defining a same-named task in `vite.config.ts` makes the task graph loading itself fall over in a race. So run.tasks adds only bench, which is not in scripts (this point is also placed in a comment in the backend's `vite.config.ts`).
 
-### テストとカバレッジ
+Formal verification is in stage 1 (type discipline: branding of validated values) and stage 2 (the Lean model); the model and proofs are in `proofs/BackendProofs.lean`. The correspondence between model and implementation: the fuel of the model's `validateF` is the counterpart of the fact that the TypeScript validation always terminates for finite input. The model's object-validation rule, "return a new value holding only the declared keys", is the same as the TypeScript object part, and the ground of the property "fields not in the response schema do not go out" is in this correspondence. The assumption that field names do not overlap (UniqueKeys) corresponds to the fact that the TypeScript shape is a Record and cannot express key duplication. The scope of the modeling is written in proofs/README.md.
 
-lines/functions/branches/statements の100%が `vite.config.ts` のハードゲート。除外は次の5件のみ（いずれもカバーすべき実行時コードを含まない）：`src/index.ts` と `src/internal.ts`（再 export だけの barrel）、`src/ts-reset.d.ts` と `src/routing/middleware.ts`（型のみ）、`src/cli/cli-entry.ts`（プロセスエントリのシム。ビルドされた bin 経由でエンドツーエンドに検証される）。
+### Undecided matters
 
-テストはモジュールごとの単体テスト、serializer の fast-check 性質テスト、クライアント loader の happy-dom テスト（ファイル冒頭の `@vitest-environment` ディレクティブで指定）、fixture アプリをビルドする統合テスト、dev サーバとランタイムサーバを実際に立てるテスト、Node アダプタと Workers アダプタのパリティテストがある。変異テスト（mutator）は常時ゲートには入れず、利用者の指示があったときにだけ実施する運用である（テスト100%と形式検証は常時必須）。また、リポジトリ直下の `site/` で、この文書を正本として kamski 自身でドキュメントサイトをビルドし、ドッグフーディングとしている。節の見出しから URL スラッグへの対応は `site/prepare.mjs` だけが持ち、対応のない節が増えると生成は止まる。
+- Storage: at present only an in-memory stub. SQLite is a candidate, but it is undecided, together with fixing the contents of `ctx`. Session storage is also only the in-memory implementation for now (the interface is replaceable).
+- The authentication method itself: the session parts are provided, but the login procedure and the token verification method are left as the app's/library's job.
+- Whether to keep runtime response checking always on in production: at present it is always on. There is room to reconsider it in balance with performance.
+- When a handler returns a value, the status is fixed at 200 (for 201 and the like, return a Response directly). A method mismatch is a 404, not a 405.
+- Requirements are placed under auth as "the generation of values that can refuse". Whether a general part for generating values (that does not refuse) is needed is for future consideration.
 
-### 証明
+## Configuration
 
-`proofs/` に Lean のモデルと証明がある。主張はモデルの性質までで、TS 実装そのものの証明ではない。詳細は `proofs/README.md`。
+Configuration has a single source of truth: one dedicated `kamski.config.ts` (the single-config-file shape of Sol/Astro). It is written with the `defineConfig` helper. A helper rather than a plain object export, because TypeScript needs the types and completion.
 
-### ベンチマーク
+All items are optional: `routesDir` (`routes`), `islandsDir` (`islands`), `outDir` (`dist`), `publicDir` (`public`), `endpointsDir` (`endpoints`), `feedsDir` (`feeds`), `imagesDir` (`images`), `serverFile` (`kamski.server.ts`), `title` (`"kamski app"`), `lang` (`"en"`), `clientNavigation` (`false`), `openapi` (unset), `site` (unset; an absolute URL; setting it generates the sitemap), `images` (unset; `widths` / `quality` / `transformer`). Directory settings and `serverFile` must be non-empty relative paths; absolute paths and paths containing `..` segments are rejected. `site` must be an absolute http(s) URL, and a trailing slash is removed at resolution time. `images.widths` must be positive integers and `images.quality` an integer from 1 to 100; invalid values fail at resolution time.
 
-フレームワークのホットパス（router、serializer、render 等）を mitata で計測する。計測方法は各パッケージの `bench/README.md`、現在の特性と数値は docs/performance.md。
+`clientNavigation: true` is an explicit opt-in that enables CSR navigation (HTML-swapping screen transitions). In an app where it is enabled, the loader intercepts clicks on ordinary same-origin links, fetches the new page's HTML and swaps the body, updates the history, and hydrates the new islands. Clicks outside the target set, and failures to fetch or swap, fall back to ordinary navigation.
 
-## 現在の制限
+## Package shape
 
-現在の制限に加えて、方針として作らないと決めたものもここに明記する。
+There are two packages. The frontend side is `@kamski-js/frontend` (`packages/frontend`), with subpath exports: `.` (the user-facing surface), `./client` (the browser loader), `./vite` (the Vite plugin), `./build` (the build body the CLI wraps), `./dev` (the dev server), `./server` (the Node adapter), `./cloudflare` (the Workers adapter), `./bun` (the Bun adapter), `./internal` (the surface of internal parts that generated code imports; not a user-facing API). The backend side is `@kamski-js/backend` (`packages/backend`); its design is in the "Backend" section of this document. Both packages are published on npm. The backend does not import the frontend's internals; after integration the dependency is one-way, frontend → backend. The default image transformer's codecs (`@jsquash/*`) are optionalDependencies, so they are not installed into apps that do not use image optimization.
 
-- ランタイムのアダプタは Node、Cloudflare Workers、Bun である。`env` のバインディングはサーバ設定ファイル（`createCtx`）にだけ渡し、利用者コード（ページ・load・island・middleware）へは公開しない（未実装ではなく方針）。ctx とメモリ実装の状態（セッション保存、ページキャッシュ）は isolate を跨がない。デプロイはフレームワークの範囲外で、生成した `.kamski/cloudflare/` を wrangler 等で行う。
-- HMR は island のクライアントモジュールだけが対象である。ページと layout の編集はフルリロードで反映される。また、`useSignal` の値は prefresh の更新で初期値に戻る（Vite + prefresh の通常の挙動）。
-- island の children は静的コンテンツのみであり、名前付き slots は必要になるまで作らない。
-- `_middleware` は routes/ 直下のものだけがランタイムで適用される。入れ子 middleware は作らない。バックエンドに middleware はない。
-- ページコンポーネントは同期の純粋な関数でなければならず、非同期ページは作らない（非同期なのは load と `AsyncBoundary` のタスクの中だけ）。ISR は持たない。ストリーミング SSR の差し替えはインラインスクリプト依存であり、CSP の nonce 対応は持たない。
-- Markdown ページは静的パターンのみで、動的パターンはビルドエラーになる。MDX はない。
-- sitemap は `site` 設定時のみ、SSG で描画されたパスだけを対象に生成する。RSS はビルド時（と dev の再ビルド時）の生成のみ。画像の最適化もビルド時のみで、対応形式は PNG／JPEG／WebP に限る（拡大はしない）。
-- Lean の証明は形式のモデルについてのもので、TS コードについてのものではない。
-- ベンチマークは単一マシンの開発時数値で、CI ゲートではない。
+On names: the npm `@kamski` scope is unavailable (it is another user's name), so the packages are placed in the `kamski-js` organization scope. The framework's name and the CLI's bin name remain kamski.
+
+The peer dependencies are `preact` and `@preact/signals` (the app owns the UI runtime; the same as Astro/Fresh). `preact-render-to-string` and `vite-plus` are ordinary dependencies (used only inside the framework). The JSX runtime is fixed to Preact's automatic runtime, by the `@kamski-js/frontend/vite` plugin and the build's own oxc options.
+
+## Toolchain
+
+- mise: Node (LTS), pnpm (latest), elan for Lean. The version pins live in their respective files (`mise.toml`, `lean-toolchain`, and so on), which are the source of truth.
+- A strict set of TypeScript flags (strict, noUncheckedIndexedAccess, exactOptionalPropertyTypes, verbatimModuleSyntax, etc.) and `@total-typescript/ts-reset`.
+- Preact and `@preact/signals` (versions: package.json is the source of truth).
+- Vite+ (VoidZero): one `vite.config.ts` gathers the configuration for Vite, Vitest, Oxlint, Oxfmt, and tsdown (`vp pack`); `vp run` is the task runner and `vp check` is the single gate for format + lint + type checking.
+
+## Quality
+
+### Comments
+
+No comments are written in source, tests, or benches. Intent and contracts are expressed in test names and assertions, and explanations users need are placed in this document. There are exactly two exceptions. Config files (`vite.config.ts`, `mutator.config.ts`, an app's `kamski.config.ts`, etc.) may carry concise comments giving the reasons for settings (the detailed reasons are placed in this section). The other is Vitest's `@vitest-environment` directive, which can only be written in comment form and is a functional specification; like a shebang, it is not counted as a comment.
+
+### Lint
+
+All 7 categories are set to `error`; in addition to type-aware lint, type-checking lint (`typeCheck: true`, where real TS diagnostics become lint errors) and `denyWarnings: true` are enabled. The policy is common to both packages, and every deviation and its reason is written here. On the config file side, only the gist of the reason is placed in a comment.
+
+Rules turned off globally, and why:
+
+- `no-undef`: tsc with strict + noUncheckedIndexedAccess is a superset.
+- `no-undefined`: under exactOptionalPropertyTypes, `undefined` is a first-class value, and forbidding the literal gains nothing.
+- `id-length`: short names are idiomatic in small scopes.
+- `no-magic-numbers`: numeric literals in tests and named local expressions are clearer than a table of constants.
+- `no-async-await`: a rule that forbids async/await itself; Promise chains are not thereby clearer.
+- `no-optional-chaining`: optional chaining is an idiom tsc checks.
+- `no-rest-spread-properties`: object spread/rest is the idiom for props, config, and validation results.
+- `prefer-readonly-parameter-types`: forces deep-readonly on every parameter. DOM nodes and Preact vnodes do not use it even in their own types.
+- `func-style`: function declarations are used deliberately. Neither is safer.
+- `no-use-before-define`: declaration order inside a module is not dangerous. Function declarations are hoisted, and placing helpers below the API is natural.
+- `sort-imports`, `sort-vars`, `sort-keys`, `one-var`: member/key ordering is formatting's territory, and oxfmt owns it.
+- `no-ternary`: small ternaries are clearer in this codebase than if/else ladders.
+- `no-null`: null is part of the API contracts in use (in the frontend, DOM/Preact; in the backend, JSON's null, which is the very thing being validated).
+- `import-style`: the namespace-import doctrine conflicts with Node's named imports.
+
+Complexity is budgeted, not banned: complexity ≤ 20, max-statements ≤ 50, max-lines-per-function ≤ 150, max-lines ≤ 400.
+
+Per-file overrides are placed only where the boundary genuinely differs. The patterns of reasons are:
+
+- Console allowed (`no-console` off) only where console is itself the user interface: the CLI and the dev server's logs. In addition, places that keep console as the last resort in a double failure, where the failure's destination itself throws (the CSR navigation fallback, a form's onError).
+- Type assertions allowed (`typescript/no-unsafe-type-assertion` off) only at dynamic boundaries whose shape is fixed by contract and validated at runtime: the generated server bundle and config loading, discovery-only entries, the default export of the @jsquash codecs, app-provided transformers that are validated at runtime, values Node's http server always sets, hydration payloads that are crossed after runtime validation, and the junction points between types derived from declarations and runtime conversions. The backend-specific ones are in the "Backend" section.
+- `typescript/non-nullable-type-assertion-style` allowed: because `!` is banned project-wide, where an assertion is needed at a boundary the `as` form is used.
+- `no-await-in-loop` allowed only for sequential processing where order is the contract: streaming writes of response bodies, ordered resolution of static candidates, directory scans, and Vite builds that share a working directory. On the backend side, declaration discovery and requirement resolution are in the same situation.
+- Other individual allowances: `unicorn/no-useless-undefined` off in `src/serializer.ts` (decode must return undefined explicitly), `max-classes-per-file` off in `src/client/api-client.ts` (the inheritance relation of the two error types is the subject), `no-template-curly-in-string` off where the generated entry's source contains literal `${...}`, and a `new-cap` exception in `src/routing/manifest.ts` (limited to method names only).
+- Overrides for tests and benches include, beyond relaxations of the unsafe-* family and omissions of explicit type annotations, ones where the thing being verified is itself the reason (a test that verifies a type becomes empty, etc.).
+
+### Tests and coverage
+
+100% of lines/functions/branches/statements is a hard gate in `vite.config.ts`. There are only five exclusions (none of which contains runtime code that should be covered): `src/index.ts` and `src/internal.ts` (barrels of re-exports only), `src/ts-reset.d.ts` and `src/routing/middleware.ts` (types only), `src/cli/cli-entry.ts` (the process-entry shim; verified end to end through the built bin).
+
+The tests include per-module unit tests, fast-check property tests for the serializer, happy-dom tests for the client loader (selected by the `@vitest-environment` directive at the top of the file), integration tests that build fixture apps, tests that actually start the dev server and the runtime server, and parity tests for the Node and Workers adapters. Mutation testing (mutator) is not put in the always-on gate; it is run only when the user instructs it (100% tests and formal verification are always mandatory). Also, in `site/` at the repository root, the documentation site is built with kamski itself, from this document as the source of truth, as dogfooding. The mapping from section headings to URL slugs is held only by `site/prepare.mjs`, and generation stops when a section has no mapping.
+
+### Proofs
+
+In `proofs/` there are Lean models and proofs. The claims extend to properties of the models, not to proofs of the TypeScript implementation itself. Details are in `proofs/README.md`.
+
+### Benchmarks
+
+The framework's hot paths (router, serializer, render, etc.) are measured with mitata. The measurement method is in each package's `bench/README.md`, and the current characteristics and numbers are in docs/performance.md.
+
+## Current limitations
+
+In addition to the current limitations, things that were decided, as policy, not to build are also stated here.
+
+- The runtime adapters are Node, Cloudflare Workers, and Bun. `env` bindings are passed only to the server file (`createCtx`) and are not exposed to user code (pages, `load`, islands, middleware) — this is policy, not an unimplemented item. `ctx` and in-memory state (the session store, the page cache) do not cross isolates. Deployment is outside the framework's scope and is done with wrangler or the like on the generated `.kamski/cloudflare/`.
+- HMR targets island client modules only. Page and layout edits are reflected by full reload. Also, `useSignal` values are reset to their initial values by a prefresh update (the normal behavior of Vite + prefresh).
+- Island children are static content only, and named slots will not be built until they are needed.
+- `_middleware` is applied at runtime only for the one directly under `routes/`. Nested middleware will not be built. The backend has no middleware.
+- Page components must be synchronous pure functions, and async pages will not be built (asynchrony exists only in `load` and inside `AsyncBoundary` tasks). There is no ISR. Streaming SSR replacement depends on inline scripts, and there is no CSP nonce support.
+- Markdown pages are static patterns only; dynamic patterns are a build error. There is no MDX.
+- The sitemap is generated only when `site` is configured, and targets only paths rendered by SSG. RSS is generated only at build time (and at dev rebuilds). Image optimization is also build-time only, and the supported formats are limited to PNG / JPEG / WebP (no upscaling).
+- The Lean proofs are about models of the form, not about the TypeScript code.
+- Benchmarks are development-time numbers on a single machine, and are not a CI gate.
