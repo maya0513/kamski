@@ -1,4 +1,8 @@
-import { createDispatcher, route, type RouteEntry } from "@kamski-js/backend";
+import {
+  createTestClient,
+  type TestClient,
+  type TestRequestOptions,
+} from "@kamski-js/backend/testing";
 import { createCtx, hooks, type AppCtx } from "../kamski.server.ts";
 import adminInvalidate from "../endpoints/admin-invalidate.ts";
 import appraisals from "../endpoints/appraisals.ts";
@@ -34,31 +38,17 @@ const declarations = [
 
 export interface TestApp {
   ctx: AppCtx;
+  client: TestClient;
   dispatch(request: Request): Promise<Response>;
 }
 
 export function makeApp(): TestApp {
   const ctx = createCtx();
-  const routes: RouteEntry[] = declarations.map((declaration) =>
-    route({
-      auth: declaration.access.kind,
-      endpoint: declaration,
-      method: declaration.method,
-      path: declaration.path,
-      segments: declaration.segments,
-    }),
-  );
-  const dispatch = createDispatcher(routes, ctx, { hooks });
-  return { ctx, dispatch };
+  const client = createTestClient(declarations, { ctx, hooks });
+  return { client, ctx, dispatch: client.dispatch };
 }
 
-export interface CallOptions {
-  body?: unknown;
-  cookie?: string;
-  csrf?: string;
-  formData?: FormData;
-  headers?: Record<string, string>;
-}
+export type CallOptions = TestRequestOptions;
 
 export async function call(
   app: TestApp,
@@ -66,26 +56,7 @@ export async function call(
   path: string,
   options: CallOptions = {},
 ): Promise<Response> {
-  const headers = new Headers(options.headers);
-  let body: BodyInit | undefined;
-  if (options.formData !== undefined) {
-    body = options.formData;
-  } else if (options.body !== undefined) {
-    headers.set("content-type", "application/json");
-    body = JSON.stringify(options.body);
-  }
-  if (options.csrf !== undefined) {
-    headers.set("x-csrf-token", options.csrf);
-  }
-  const init: RequestInit = { headers, method };
-  if (body !== undefined) {
-    init.body = body;
-  }
-  const request = new Request(`http://localhost${path}`, init);
-  if (options.cookie !== undefined) {
-    request.headers.set("cookie", options.cookie);
-  }
-  return app.dispatch(request);
+  return app.client.request(method, path, options);
 }
 
 export function authedRequest(path: string, cookie: string): Request {

@@ -1,3 +1,4 @@
+import { mirrorCsrfCookie } from "@kamski-js/frontend/testing";
 import { render, type VNode } from "preact";
 import { vi } from "vitest";
 import { directSession, type TestApp } from "./helpers.ts";
@@ -11,40 +12,13 @@ export interface FetchJar {
 const CSRF_COOKIE_NAME = "kamski_csrf";
 
 export function installFetch(app: TestApp): FetchJar {
-  const jar = new Map<string, string>();
-  const cookieHeader = (): string =>
-    [...jar.entries()].map(([name, value]) => `${name}=${value}`).join("; ");
-  const fetchStub = async (url: string, init?: RequestInit): Promise<Response> => {
-    const headers = new Headers(init?.headers);
-    const request = new Request(new URL(url, "http://localhost"), { ...init, headers });
-    const stored = cookieHeader();
-    if (stored !== "" && !headers.has("cookie")) {
-      request.headers.set("cookie", stored);
-    }
-    const response = await app.dispatch(request);
-    for (const setCookie of response.headers.getSetCookie()) {
-      const pair = setCookie.split(";")[0] as string,
-        eq = pair.indexOf("="),
-        name = pair.slice(0, eq),
-        value = pair.slice(eq + 1);
-      if (value === "" || /max-age=0/i.test(setCookie)) {
-        jar.delete(name);
-      } else {
-        jar.set(name, value);
-      }
-      if (name === CSRF_COOKIE_NAME) {
-        document.cookie = setCookie;
-      }
-    }
-    return response;
-  };
+  const fetchStub = mirrorCsrfCookie(app.client.fetch);
   vi.stubGlobal("fetch", fetchStub);
   return {
     adoptCookie: (value: string) => {
-      const eq = value.indexOf("=");
-      jar.set(value.slice(0, eq), value.slice(eq + 1));
+      app.client.setCookie(value);
     },
-    cookie: cookieHeader,
+    cookie: () => app.client.cookieHeader(),
     fetchStub,
   };
 }
