@@ -9,6 +9,7 @@ import {
   type EndpointCallInput,
   type EndpointCallOutput,
 } from "../src/index.ts";
+import { queueResponseSetCookie, takeQueuedSetCookies } from "../src/endpoints/endpoint.ts";
 import { makeSchema } from "../src/validation/schema.ts";
 
 const output = v.object({ ok: v.boolean() });
@@ -173,6 +174,18 @@ describe("endpoint declaration errors", () => {
     ).not.toThrow();
   });
 
+  it("rejects malformed paths at declaration time", () => {
+    const base = { auth: "public" as const, method: "GET" as const, output };
+    expect(() => endpoint({ ...base, path: "users" }, okHandler)).toThrow("must start with");
+    expect(() => endpoint({ ...base, path: "/[1bad]" }, okHandler)).toThrow("invalid param name");
+    expect(() => endpoint({ ...base, path: "/[id]/[id]" }, okHandler)).toThrow(
+      "duplicate param name",
+    );
+    expect(() => endpoint({ ...base, path: "/foo[bar]" }, okHandler)).toThrow("malformed segment");
+  });
+});
+
+describe("endpoint params declarations", () => {
   it("rejects a parameterized path without a params declaration", () => {
     const base = { auth: "public" as const, method: "GET" as const, output };
     expect(() => endpoint({ ...base, path: "/users/[id]" }, okHandler)).toThrow(
@@ -244,16 +257,6 @@ describe("endpoint declaration errors", () => {
       endpoint({ ...base, input: { params: v.object({}) }, path: "/users" }, okHandler),
     ).not.toThrow();
   });
-
-  it("rejects malformed paths at declaration time", () => {
-    const base = { auth: "public" as const, method: "GET" as const, output };
-    expect(() => endpoint({ ...base, path: "users" }, okHandler)).toThrow("must start with");
-    expect(() => endpoint({ ...base, path: "/[1bad]" }, okHandler)).toThrow("invalid param name");
-    expect(() => endpoint({ ...base, path: "/[id]/[id]" }, okHandler)).toThrow(
-      "duplicate param name",
-    );
-    expect(() => endpoint({ ...base, path: "/foo[bar]" }, okHandler)).toThrow("malformed segment");
-  });
 });
 
 describe("requirement", () => {
@@ -315,6 +318,19 @@ describe("call types for generated clients", () => {
     const empty: EndpointCallInput<typeof ep> = {};
     expect(Object.keys(empty)).toEqual([]);
     expectTypeOf<EndpointCallOutput<typeof ep>>().toEqualTypeOf<{ ok: boolean }>();
+  });
+});
+
+describe("queued response set cookies", () => {
+  it("returns the cookies queued for a request once, in order", () => {
+    const request = new Request("http://localhost/"),
+      other = new Request("http://localhost/");
+    expect(takeQueuedSetCookies(request)).toEqual([]);
+    queueResponseSetCookie(request, "a=; Max-Age=0");
+    queueResponseSetCookie(request, "b=; Max-Age=0");
+    expect(takeQueuedSetCookies(other)).toEqual([]);
+    expect(takeQueuedSetCookies(request)).toEqual(["a=; Max-Age=0", "b=; Max-Age=0"]);
+    expect(takeQueuedSetCookies(request)).toEqual([]);
   });
 });
 

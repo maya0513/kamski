@@ -1,4 +1,9 @@
-import { json, requirement, type Requirement } from "./endpoints/endpoint.ts";
+import {
+  json,
+  queueResponseSetCookie,
+  requirement,
+  type Requirement,
+} from "./endpoints/endpoint.ts";
 
 export interface SessionStore<T> {
   get(id: string): Promise<T | undefined>;
@@ -24,6 +29,10 @@ export interface Session<T> {
   data: T;
 }
 
+export interface SessionContext<T> extends Session<T> {
+  destroy(): Promise<void>;
+}
+
 export interface SessionManagerOptions<T> {
   store: SessionStore<T>;
   secret: string;
@@ -37,8 +46,9 @@ export interface SessionManager<T> {
   readSession(request: Request): Promise<Session<T> | null>;
   updateSession(id: string, data: T): Promise<void>;
   destroySession(request: Request): Promise<{ setCookie: string }>;
+  destroySessionById(id: string): Promise<{ setCookie: string }>;
   issueCsrfToken(sessionId: string): Promise<string>;
-  sessionRequirement(): Requirement<Session<T>, unknown>;
+  sessionRequirement(): Requirement<SessionContext<T>, unknown>;
   csrfRequirement(): Requirement<true, unknown>;
 }
 
@@ -159,6 +169,10 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     const data = await store.get(id);
     return data === undefined ? null : { data, id };
   };
+  const destroySessionById = async (id: string): Promise<{ setCookie: string }> => {
+    await store.delete(id);
+    return { setCookie: serializeCookie(cookieName, "", { maxAge: 0, secure }) };
+  };
   const issueCsrfToken = async (sessionId: string): Promise<string> => {
     const token = await sign(`csrf:${sessionId}`);
     return token;
@@ -192,18 +206,29 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     destroySession: async (request: Request): Promise<{ setCookie: string }> => {
       const id = await verifiedSessionId(request);
       if (id !== null) {
-        await store.delete(id);
+        return destroySessionById(id);
       }
       return { setCookie: serializeCookie(cookieName, "", { maxAge: 0, secure }) };
     },
+    destroySessionById,
     issueCsrfToken,
     readSession,
-    sessionRequirement: (): Requirement<Session<T>, unknown> =>
-      requirement<Session<T>, unknown>("session", async (request) => {
+    sessionRequirement: (): Requirement<SessionContext<T>, unknown> =>
+      requirement<SessionContext<T>, unknown>("session", async (request) => {
         const session = await readSession(request);
-        return session === null
-          ? { ok: false, response: json(401, { error: "unauthorized" }) }
-          : { ok: true, value: session };
+        if (session === null) {
+          return { ok: false, response: json(401, { error: "unauthorized" }) };
+        }
+        let destroyed = false;
+        const destroy = async (): Promise<void> => {
+          if (destroyed) {
+            return;
+          }
+          destroyed = true;
+          const { setCookie } = await destroySessionById(session.id);
+          queueResponseSetCookie(request, setCookie);
+        };
+        return { ok: true, value: { data: session.data, destroy, id: session.id } };
       }),
     updateSession: async (id: string, data: T): Promise<void> => {
       await store.set(id, data);

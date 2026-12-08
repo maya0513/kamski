@@ -83,6 +83,23 @@ export function requirement<T, Ctx>(
   };
 }
 
+const queuedSetCookies = new WeakMap<Request, string[]>();
+
+export function queueResponseSetCookie(request: Request, setCookie: string): void {
+  const queued = queuedSetCookies.get(request);
+  if (queued === undefined) {
+    queuedSetCookies.set(request, [setCookie]);
+  } else {
+    queued.push(setCookie);
+  }
+}
+
+export function takeQueuedSetCookies(request: Request): readonly string[] {
+  const queued = queuedSetCookies.get(request) ?? [];
+  queuedSetCookies.delete(request);
+  return queued;
+}
+
 export type ResolvedValues<R extends readonly Requirement<unknown, never>[]> = {
   [K in keyof R]: R[K] extends Requirement<infer T, never> ? T : never;
 };
@@ -182,15 +199,13 @@ export function paramsDeclarationProblem(
     return pathNames.length === 0 ? null : { kind: "undeclared", names: pathNames };
   }
   const { description } = schema;
-  if (description === undefined || description.kind !== "object") {
+  if (description?.kind !== "object") {
     return pathNames.length === 0 ? null : { kind: "not-object", names: pathNames };
   }
   const declaredNames = Object.keys(description.shape),
     missing = pathNames.filter((name) => !declaredNames.includes(name)),
     extra = declaredNames.filter((name) => !pathNames.includes(name));
-  return missing.length === 0 && extra.length === 0
-    ? null
-    : { extra, kind: "mismatch", missing };
+  return missing.length === 0 && extra.length === 0 ? null : { extra, kind: "mismatch", missing };
 }
 
 export function describeParamsProblem(problem: ParamsDeclarationProblem): string {

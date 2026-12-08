@@ -1,5 +1,5 @@
 import { readBodyValue } from "./body.ts";
-import { json, paramsDeclarationProblem, type Endpoint } from "./endpoint.ts";
+import { json, paramsDeclarationProblem, takeQueuedSetCookies, type Endpoint } from "./endpoint.ts";
 import {
   hasHookCallbacks,
   notifyError,
@@ -134,6 +134,18 @@ interface EndpointRun {
 }
 
 async function runEndpoint(entry: RouteEntry, raw: RawInput, run: EndpointRun): Promise<Response> {
+  const response = await runEndpointGuarded(entry, raw, run);
+  for (const setCookie of takeQueuedSetCookies(raw.request)) {
+    response.headers.append("set-cookie", setCookie);
+  }
+  return response;
+}
+
+async function runEndpointGuarded(
+  entry: RouteEntry,
+  raw: RawInput,
+  run: EndpointRun,
+): Promise<Response> {
   try {
     return await runEndpointChecked(entry, raw, run);
   } catch (error) {

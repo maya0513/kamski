@@ -50,7 +50,13 @@ export type { JsonSchema, OpenApiOptions } from "./build/openapi.ts";
 export { createSseStream, formatSseEvent, sseResponse } from "./sse.ts";
 export type { SseEvent, SseStream } from "./sse.ts";
 export { createMemorySessionStore, createSessionManager, parseCookies } from "./session.ts";
-export type { Session, SessionManager, SessionManagerOptions, SessionStore } from "./session.ts";
+export type {
+  Session,
+  SessionContext,
+  SessionManager,
+  SessionManagerOptions,
+  SessionStore,
+} from "./session.ts";
 export { file, v } from "./validation/composite.ts";
 export { boolean, coerce, literal, nullSchema, number, string } from "./validation/schema.ts";
 export type {
