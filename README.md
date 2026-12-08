@@ -1,10 +1,10 @@
 # kamski
 
-小さなフルスタック Web フレームワーク。JSX（Preact）コンポーネントでページを書き、描画はページごとに SSG／SSR の2モード、JavaScript は island のためだけに配信する。Node/pnpm 上で動く。個々の決定はその都度検討し、先行するフレームワーク（Astro、Fresh、mizchi/sol）が良い答えを持っているところからは、その旨を明記して借りている。
+A small full-stack web framework. Pages are written as JSX (Preact) components, each page picks one of two rendering modes — SSG (rendered at build time) or SSR (rendered per request) — and JavaScript is shipped only for islands. It runs on Node/pnpm. Each design decision was examined on its own terms; where a preceding framework (Astro, Fresh, mizchi/sol) already had a good answer, kamski borrows it and says so.
 
-ページは `mode` 宣言で SSG（ビルド時に描く）か SSR（リクエストごとに描く）かを選び、`load` を持つページでは宣言が必須になる。SSR のページとエンドポイントはランタイムが担う（アダプタは Node、Cloudflare Workers、Bun）。API はバックエンドのエンドポイント宣言に一本化されており、ページ側の api ルートは持たない。設計は [docs/design.md](docs/design.md) にある。
+A page declares its mode with `mode`; pages that have a `load` function must declare it. SSR pages and endpoints are served by the runtime (adapters for Node, Cloudflare Workers, and Bun). The API surface is unified on the backend's endpoint declarations — pages do not have API routes. The design is documented in [docs/design.md](docs/design.md), and a task-oriented walkthrough is in [docs/guide.md](docs/guide.md).
 
-## クイックスタート
+## Quick start
 
 ```tsx
 // routes/index.tsx
@@ -38,31 +38,35 @@ export default defineIsland(Counter, { trigger: "load" });
 ```
 
 ```sh
-kamski build   # -> dist/（island のないページは JavaScript を一切配信しない）
-kamski dev     # dev サーバ（リクエストごとに描画。island の編集は HMR、他は再読み込み）
-kamski start   # ランタイム（dist の静的成果物と SSR ページ、エンドポイントを実行。127.0.0.1:8080）
+kamski build   # -> dist/ (pages without islands ship no JavaScript at all)
+kamski dev     # dev server (renders per request; island edits are HMR, everything else reloads)
+kamski start   # runtime (serves the static output in dist plus SSR pages and endpoints; 127.0.0.1:8080)
 ```
 
-設定が必要なら `kamski.config.ts` に置く（`defineConfig`）。動的ルートは `getStaticPaths` でパスを列挙し、データは `load` が用意する。レイアウトは `routes/_layout.tsx`、API はアプリ直下の `endpoints/` にエンドポイント宣言で置き、宣言から型付きクライアントが `.kamski/client.ts` に生成される。Markdown ページは `routes/` に `.md` を置く。ルートの型は `.kamski/types.d.ts` に生成される。完全なアプリは `examples/basic`、その他の形は `packages/frontend/test/fixtures` を参照。
+Configuration, when needed, lives in `kamski.config.ts` (`defineConfig`). Dynamic routes enumerate their paths with `getStaticPaths`, and data is prepared by `load`. Layouts are `routes/_layout.tsx`. The API is declared as endpoint declarations under `endpoints/` at the app root, and a typed client is generated from the declarations into `.kamski/client.ts`. Markdown pages are `.md` files placed in `routes/`. Route types are generated into `.kamski/types.d.ts`. A complete app is in `examples/basic`; other shapes are in `packages/frontend/test/fixtures`.
 
-## リポジトリ構成
+## Repository layout
 
-- `packages/frontend` — フロントエンド側（`@kamski-js/frontend`。serializer、island、ビルド、CLI）、テスト（カバレッジ100%ゲート）、ベンチマーク
-- `packages/backend` — バックエンド側（`@kamski-js/backend`。宣言スタイルのエンドポイント、自前バリデータ、静的ディスパッチ表）。設計は `docs/backend-design.md`
-- `examples/basic` — CLI 経由でエンドツーエンドにビルドできる小さなアプリ
-- `site` — `docs/design.md` を正本として kamski 自身でビルドするドキュメントサイト（ドッグフーディング）
-- `proofs` — serializer とバックエンドの関所の Lean 4 モデルと証明（証明の範囲は `proofs/README.md` に明記）
-- `docs/design.md` — 設計の要点と判断の理由
+- `packages/frontend` — the frontend side (`@kamski-js/frontend`: serializer, islands, build, CLI), tests (with a 100% coverage gate), benchmarks
+- `packages/backend` — the backend side (`@kamski-js/backend`: declaration-style endpoints, a purpose-built validator, a static dispatch table). The design is in the "Backend" section of `docs/design.md`
+- `examples/basic` — a small app that builds end to end through the CLI
+- `site` — the documentation site, built with kamski itself from `docs/design.md` as the source of truth (dogfooding)
+- `proofs` — Lean 4 models and proofs for the serializer and the backend gate (the scope of the proofs is stated in `proofs/README.md`)
+- `docs/design.md` — the design essentials and the reasoning behind the decisions
 
-## 開発
+## Development
 
-ツールチェーン：mise（Node lts、pnpm latest、Lean 用に elan）、タスクランナーは pnpm 経由の Vite+。
+Toolchain: mise (Node LTS, pnpm latest, elan for Lean). The task runner is Vite+ via pnpm.
 
 ```sh
 mise install
 pnpm install
-pnpm --filter @kamski-js/frontend exec vp check          # フォーマット + lint + 型
+pnpm --filter @kamski-js/frontend exec vp check          # format + lint + types
 pnpm --filter @kamski-js/frontend exec vp test --coverage
 pnpm --filter @kamski-js/frontend exec vp run bench
-cd proofs && lake build                      # ~/.elan/bin を PATH に通すこと
+cd proofs && lake build                      # make sure ~/.elan/bin is on PATH
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
