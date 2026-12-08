@@ -1,5 +1,11 @@
 import { parsePath, type Segment } from "../routing/path.ts";
-import type { Schema, SchemaDescription } from "../validation/schema.ts";
+import {
+  assertCoercePlacement,
+  assertParamsDeclaration,
+  describeRequirementProblem,
+  requirementDependenciesProblem,
+} from "./declaration-checks.ts";
+import type { Schema } from "../validation/schema.ts";
 
 declare const validatedBrand: unique symbol;
 
@@ -87,11 +93,7 @@ export type RequirementResult<T> = { ok: true; value: T } | { ok: false; respons
 export interface Requirement<T, Ctx> {
   readonly name: string;
   readonly dependsOn: readonly Requirement<unknown, Ctx>[];
-  resolve(
-    request: Request,
-    ctx: Ctx,
-    resolved: readonly unknown[],
-  ): Promise<RequirementResult<T>>;
+  resolve(request: Request, ctx: Ctx, resolved: readonly unknown[]): Promise<RequirementResult<T>>;
 }
 
 type RequirementResolver<T, Ctx> = (
@@ -105,6 +107,25 @@ type DependentRequirementResolver<T, Ctx, D extends readonly Requirement<unknown
   resolved: ResolvedValues<D>,
 ) => Promise<RequirementResult<T>> | RequirementResult<T>;
 
+function dependentRequirement<T, Ctx, D extends readonly Requirement<unknown, Ctx>[]>(
+  name: string,
+  dependsOn: D,
+  resolve: DependentRequirementResolver<T, Ctx, D>,
+): Requirement<T, Ctx> {
+  return {
+    dependsOn: [...dependsOn],
+    name,
+    resolve: async (
+      request: Request,
+      ctx: Ctx,
+      resolved: readonly unknown[],
+    ): Promise<RequirementResult<T>> => {
+      const result = await resolve(request, ctx, resolved as ResolvedValues<D>);
+      return result;
+    },
+  };
+}
+
 export function requirement<
   T,
   Ctx,
@@ -115,7 +136,7 @@ export function requirement<
   resolve?: DependentRequirementResolver<T, Ctx, D>,
 ): Requirement<T, Ctx> {
   if (typeof depsOrResolve === "function") {
-    const resolver = depsOrResolve as RequirementResolver<T, Ctx>;
+    const resolver = depsOrResolve;
     return {
       dependsOn: [],
       name,
@@ -125,19 +146,12 @@ export function requirement<
       },
     };
   }
-  const dependent = resolve as DependentRequirementResolver<T, Ctx, D>;
-  return {
-    dependsOn: [...depsOrResolve],
-    name,
-    resolve: async (
-      request: Request,
-      ctx: Ctx,
-      resolved: readonly unknown[],
-    ): Promise<RequirementResult<T>> => {
-      const result = await dependent(request, ctx, resolved as ResolvedValues<D>);
-      return result;
-    },
-  };
+  if (resolve === undefined) {
+    throw new TypeError(
+      `requirement "${name}" declares dependencies but no resolver: pass the resolver as the third argument`,
+    );
+  }
+  return dependentRequirement(name, depsOrResolve, resolve);
 }
 
 const queuedSetCookies = new WeakMap<Request, string[]>();
@@ -240,142 +254,14 @@ export interface Endpoint<S extends InputSpec = InputSpec, O = unknown> {
   handler(input: EndpointInput, ctx: unknown, resolved: readonly unknown[]): Promise<unknown>;
 }
 
-function containsCoerce(description: SchemaDescription | undefined): boolean {
-  if (description === undefined) {
-    return false;
-  }
-  if (description.kind === "coerce-number") {
-    return true;
-  }
-  if (description.kind === "array") {
-    return containsCoerce(description.item);
-  }
-  if (description.kind === "optional") {
-    return containsCoerce(description.inner);
-  }
-  if (description.kind === "object") {
-    return Object.values(description.shape).some((field) => containsCoerce(field));
-  }
-  if (description.kind === "union") {
-    return description.options.some((option) => containsCoerce(option));
-  }
-  return false;
-}
-
-function assertCoercePlacement(
-  where: "body" | "params",
-  schema: Schema<unknown> | undefined,
-  options: { method: string; path: string },
-): void {
-  if (schema !== undefined && containsCoerce(schema.description)) {
-    throw new TypeError(
-      `endpoint ${options.method} ${options.path} uses v.coerce in ${where}: v.coerce is only supported in query`,
-    );
-  }
-}
-
-export type ParamsDeclarationProblem =
-  | { kind: "undeclared"; names: string[] }
-  | { kind: "not-object"; names: string[] }
-  | { extra: string[]; kind: "mismatch"; missing: string[] };
-
-export function paramsDeclarationProblem(
-  segments: readonly Segment[],
-  schema: Schema<unknown> | undefined,
-): ParamsDeclarationProblem | null {
-  const pathNames: string[] = [];
-  for (const segment of segments) {
-    if (segment.kind !== "static") {
-      pathNames.push(segment.name);
-    }
-  }
-  if (schema === undefined) {
-    return pathNames.length === 0 ? null : { kind: "undeclared", names: pathNames };
-  }
-  const { description } = schema;
-  if (description?.kind !== "object") {
-    return pathNames.length === 0 ? null : { kind: "not-object", names: pathNames };
-  }
-  const declaredNames = Object.keys(description.shape),
-    missing = pathNames.filter((name) => !declaredNames.includes(name)),
-    extra = declaredNames.filter((name) => !pathNames.includes(name));
-  return missing.length === 0 && extra.length === 0 ? null : { extra, kind: "mismatch", missing };
-}
-
-export function describeParamsProblem(problem: ParamsDeclarationProblem): string {
-  if (problem.kind === "undeclared") {
-    return `does not declare its path parameters in input.params: ${problem.names.join(", ")}`;
-  }
-  if (problem.kind === "not-object") {
-    return `must declare input.params as an object schema naming its path parameters: ${problem.names.join(", ")}`;
-  }
-  const details: string[] = [];
-  if (problem.missing.length > 0) {
-    details.push(`not declared: ${problem.missing.join(", ")}`);
-  }
-  if (problem.extra.length > 0) {
-    details.push(`not in the path: ${problem.extra.join(", ")}`);
-  }
-  return `declares input.params that do not match its path parameters (${details.join("; ")})`;
-}
-
-export type RequirementDependencyProblem =
-  | { dependency: string; kind: "missing"; requirement: string }
-  | { dependency: string; kind: "order"; requirement: string }
-  | { kind: "duplicate"; name: string };
-
-export function requirementDependenciesProblem(
-  requires: readonly Requirement<unknown, unknown>[],
-): RequirementDependencyProblem | null {
-  const firstIndex = new Map<Requirement<unknown, unknown>, number>();
-  for (const [index, req] of requires.entries()) {
-    if (!firstIndex.has(req)) {
-      firstIndex.set(req, index);
-    }
-  }
-  const seen = new Set<Requirement<unknown, unknown>>(),
-    seenNames = new Set<string>();
-  for (const [index, req] of requires.entries()) {
-    if (seen.has(req) || seenNames.has(req.name)) {
-      return { kind: "duplicate", name: req.name };
-    }
-    seen.add(req);
-    seenNames.add(req.name);
-    for (const dep of req.dependsOn) {
-      const depIndex = firstIndex.get(dep);
-      if (depIndex === undefined) {
-        return { dependency: dep.name, kind: "missing", requirement: req.name };
-      }
-      if (depIndex >= index) {
-        return { dependency: dep.name, kind: "order", requirement: req.name };
-      }
-    }
-  }
-  return null;
-}
-
-export function describeRequirementProblem(problem: RequirementDependencyProblem): string {
-  if (problem.kind === "duplicate") {
-    return `lists the requirement "${problem.name}" more than once in auth.requires: a requirement may appear only once`;
-  }
-  if (problem.kind === "missing") {
-    return `the requirement "${problem.requirement}" depends on "${problem.dependency}", which is not listed in auth.requires`;
-  }
-  return `the requirement "${problem.requirement}" depends on "${problem.dependency}", which does not appear before it in auth.requires: a dependency must be listed before the requirement that uses it`;
-}
-
-function assertParamsDeclaration(
-  segments: readonly Segment[],
-  schema: Schema<unknown> | undefined,
-  options: { method: string; path: string },
-): void {
-  const problem = paramsDeclarationProblem(segments, schema);
-  if (problem !== null) {
-    throw new TypeError(
-      `endpoint ${options.method} ${options.path} ${describeParamsProblem(problem)}`,
-    );
-  }
-}
+export {
+  describeParamsProblem,
+  describeRequirementProblem,
+  paramsDeclarationProblem,
+  requirementDependenciesProblem,
+  type ParamsDeclarationProblem,
+  type RequirementDependencyProblem,
+} from "./declaration-checks.ts";
 
 export function isEndpoint(value: unknown): value is Endpoint {
   return (

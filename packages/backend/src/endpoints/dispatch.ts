@@ -188,7 +188,7 @@ async function runEndpointChecked(
   }
   const resolved: unknown[] = [];
   if (endpoint.access.kind === "required") {
-    const values = new Map<Requirement<unknown, unknown>, unknown>();
+    const values = new Map<Requirement<unknown, unknown>>();
     for (const req of endpoint.access.requires) {
       const depValues = req.dependsOn.map((dep) => values.get(dep));
       const result = await req.resolve(raw.request, run.ctx, depValues);

@@ -53,9 +53,7 @@ export interface SessionManager<T> {
   destroySessionById(id: string): Promise<{ setCookie: string; csrfSetCookie: string }>;
   issueCsrfToken(sessionId: string): Promise<string>;
   sessionRequirement(): Requirement<SessionContext<T>, unknown>;
-  csrfRequirement(
-    session: Requirement<SessionContext<T>, unknown>,
-  ): Requirement<true, unknown>;
+  csrfRequirement(session: Requirement<SessionContext<T>, unknown>): Requirement<true, unknown>;
 }
 
 const DEFAULT_COOKIE_NAME = "kamski_session";
