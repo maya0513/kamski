@@ -43,9 +43,7 @@ jobs:
       # カバレッジの閾値（全指標100%）は各パッケージの vite.config.ts が強制する。
       - name: Test with coverage
         run: pnpm run test
-      # site と examples のビルドは、pack 済みの CLI を使うため pack の後に置く。
-      - name: Build the site
-        run: pnpm --filter @kamski/site run build
+      # examples のビルドは、pack 済みの CLI を使うため pack の後に置く。
       - name: Build the example app
         run: pnpm --filter @kamski-example/basic run build
       # frontend は backend に依存するため、backend から先に公開する。
