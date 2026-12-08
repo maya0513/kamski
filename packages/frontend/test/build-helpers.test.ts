@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  assertNoPublicSsrCollisions,
   backendSource,
   discoveryEntrySource,
   generateClientModuleEarly,
@@ -27,6 +28,36 @@ describe("partitionRendered", () => {
       routes: [],
       skipped: ["/draft", "/plain"],
     });
+  });
+});
+
+describe("assertNoPublicSsrCollisions", () => {
+  it("accepts files that do not sit on an ssr page path", () => {
+    expect(() => {
+      assertNoPublicSsrCollisions(["robots.txt", "about.html", "docs/index.html"], {
+        "/": "ssr",
+        "/about": "ssg",
+        "/live": "ssr",
+      });
+    }).not.toThrow();
+    expect(() => {
+      assertNoPublicSsrCollisions([], { "/live": "ssr" });
+    }).not.toThrow();
+  });
+
+  it("rejects a file served at the path of an ssr page", () => {
+    expect(() => {
+      assertNoPublicSsrCollisions(["live.html"], { "/live": "ssr" });
+    }).toThrow("public file live.html is served at /live");
+    expect(() => {
+      assertNoPublicSsrCollisions(["live"], { "/live": "ssr" });
+    }).toThrow("public file live is served at /live");
+    expect(() => {
+      assertNoPublicSsrCollisions(["index.html"], { "/": "ssr" });
+    }).toThrow("public file index.html is served at /");
+    expect(() => {
+      assertNoPublicSsrCollisions(["docs/index.html"], { "/docs": "ssr" });
+    }).toThrow("public file docs/index.html is served at /docs");
   });
 });
 

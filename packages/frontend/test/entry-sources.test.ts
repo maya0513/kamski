@@ -339,4 +339,10 @@ describe("serverEntrySource declaration validation", () => {
     expect(source).toContain("assertRouteModuleDeclarations,");
     expect(source).toContain("assertRouteModuleDeclarations(pattern, mod);");
   });
+
+  it("exports the effective mode of every page", () => {
+    const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
+    expect(source).toContain("export const pageModes: Record<string, RenderMode> = {};");
+    expect(source).toContain('pageModes[pattern] = mod.mode ?? "ssg";');
+  });
 });

@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { clientModuleSource } from "./client-module.ts";
 import type { KamskiConfig } from "../config.ts";
-import type { PageMeta } from "../routing/manifest.ts";
+import type { PageMeta, RenderMode } from "../routing/manifest.ts";
 import type { RenderedPage } from "../render/render.ts";
 
 export interface RenderedRoute {
@@ -71,6 +71,33 @@ export function partitionRendered(rendered: readonly RenderAllItem[]): {
     }
   }
   return { notes, routes, skipped };
+}
+
+export function assertNoPublicSsrCollisions(
+  publicFiles: readonly string[],
+  pageModes: Readonly<Record<string, RenderMode>>,
+): void {
+  for (const file of publicFiles) {
+    const pathname = publicFilePathname(file);
+    if (pageModes[pathname] === "ssr") {
+      throw new Error(
+        `public file ${file} is served at ${pathname}, which is also the path of an SSR page: the file would shadow the page, so rename the file or the page`,
+      );
+    }
+  }
+}
+
+function publicFilePathname(file: string): string {
+  if (file === "index.html") {
+    return "/";
+  }
+  if (file.endsWith("/index.html")) {
+    return `/${file.slice(0, -"/index.html".length)}`;
+  }
+  if (file.endsWith(".html")) {
+    return `/${file.slice(0, -".html".length)}`;
+  }
+  return `/${file}`;
 }
 
 export function navigationSpread(args: {

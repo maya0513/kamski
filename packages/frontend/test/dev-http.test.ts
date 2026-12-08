@@ -15,6 +15,7 @@ import { h } from "preact";
 
 function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEntryModule {
   return {
+    pageModes: {},
     endpointList: [],
     executeBackend: async (request) => {
       await Promise.resolve();

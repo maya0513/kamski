@@ -11,6 +11,7 @@ import { createRouter } from "../src/routing/router.ts";
 
 function fakeModule(): ServerEntryModule {
   return {
+    pageModes: {},
     endpointList: [],
     executeBackend: async () => {
       await Promise.resolve();

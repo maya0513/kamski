@@ -10,10 +10,11 @@ import type { DispatchHooks } from "@kamski-js/backend";
 import { type KamskiConfig, resolveConfig } from "../config.ts";
 import { islandNameFromFile } from "../render/island.ts";
 import { loadVite } from "./lazy-vite.ts";
-import { buildRouteManifest, type RouteManifest } from "../routing/manifest.ts";
+import { buildRouteManifest, type RenderMode, type RouteManifest } from "../routing/manifest.ts";
 import type { Middleware } from "../routing/middleware.ts";
 import type { RuntimeRenderResult } from "../routing/runtime.ts";
 import {
+  assertNoPublicSsrCollisions,
   copyPublicFiles,
   generateClientModuleEarly,
   partitionRendered,
@@ -41,6 +42,7 @@ export interface BuildResult {
 }
 
 export interface ServerEntryModule {
+  pageModes: Record<string, RenderMode>;
   renderAll(config: KamskiConfig): Promise<RenderAllItem[]>;
   renderRoute(
     pattern: string,
@@ -203,6 +205,10 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     pathToFileURL(join(workDir, "server", "entry-server.js")).href
   );
   const serverModule = serverModuleImport as ServerEntryModule;
+  assertNoPublicSsrCollisions(
+    await scanFiles(join(root, config.publicDir)),
+    serverModule.pageModes,
+  );
   const { routes, skipped, notes } = partitionRendered(await serverModule.renderAll(config));
   const feedOutputs = await serverModule.renderFeeds();
 

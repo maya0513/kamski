@@ -255,4 +255,9 @@ describe("buildApp mode declaration errors", () => {
     const app = await copyFixture(join(here, "fixtures", "mini-ssg-cache"));
     await expect(buildApp(app)).rejects.toThrow('declares cache but is not an "ssr" page');
   }, 60_000);
+
+  it("rejects a public file served at the path of an ssr page", async () => {
+    const app = await copyFixture(join(here, "fixtures", "mini-public-ssr"));
+    await expect(buildApp(app)).rejects.toThrow("public file live.html is served at /live");
+  }, 60_000);
 });

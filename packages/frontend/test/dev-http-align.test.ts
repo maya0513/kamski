@@ -13,6 +13,7 @@ import { createRouter } from "../src/routing/router.ts";
 
 function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEntryModule {
   return {
+    pageModes: {},
     endpointList: [],
     executeBackend: async () => {
       await Promise.resolve();
