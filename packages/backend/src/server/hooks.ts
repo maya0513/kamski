@@ -9,10 +9,10 @@ export interface ResponseSnapshot {
   readonly headers: Headers;
 }
 
-export interface DispatchHooks {
-  onRequest?(request: RequestSnapshot): void;
-  onResponse?(response: ResponseSnapshot, request: RequestSnapshot): void;
-  onError?(error: unknown, request: RequestSnapshot): void;
+export interface DispatchHooks<Ctx = unknown> {
+  onRequest?(request: RequestSnapshot, ctx: Ctx): void;
+  onResponse?(response: ResponseSnapshot, request: RequestSnapshot, ctx: Ctx): void;
+  onError?(error: unknown, request: RequestSnapshot, ctx: Ctx): void;
 }
 
 export function hasHookCallbacks(hooks: DispatchHooks): boolean {
@@ -42,24 +42,33 @@ function safely(call: () => void): boolean {
   }
 }
 
-export function notifyRequest(hooks: DispatchHooks, snapshot: RequestSnapshot): void {
+export interface RequestNotice {
+  snapshot: RequestSnapshot;
+  ctx: unknown;
+}
+
+export interface ResponseNotice extends RequestNotice {
+  response: Response;
+}
+
+export interface ErrorNotice extends RequestNotice {
+  error: unknown;
+}
+
+export function notifyRequest(hooks: DispatchHooks, notice: RequestNotice): void {
   safely(() => {
-    hooks.onRequest?.(snapshot);
+    hooks.onRequest?.(notice.snapshot, notice.ctx);
   });
 }
 
-export function notifyResponse(
-  hooks: DispatchHooks,
-  snapshot: RequestSnapshot,
-  response: Response,
-): void {
+export function notifyResponse(hooks: DispatchHooks, notice: ResponseNotice): void {
   safely(() => {
-    hooks.onResponse?.(responseSnapshot(response), snapshot);
+    hooks.onResponse?.(responseSnapshot(notice.response), notice.snapshot, notice.ctx);
   });
 }
 
-export function notifyError(hooks: DispatchHooks, snapshot: RequestSnapshot, error: unknown): void {
+export function notifyError(hooks: DispatchHooks, notice: ErrorNotice): void {
   safely(() => {
-    hooks.onError?.(error, snapshot);
+    hooks.onError?.(notice.error, notice.snapshot, notice.ctx);
   });
 }

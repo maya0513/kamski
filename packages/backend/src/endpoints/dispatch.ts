@@ -1,5 +1,12 @@
 import { readBodyValue } from "./body.ts";
-import { json, paramsDeclarationProblem, takeQueuedSetCookies, type Endpoint } from "./endpoint.ts";
+import {
+  isRawOutput,
+  isWithResponse,
+  json,
+  paramsDeclarationProblem,
+  takeQueuedSetCookies,
+  type Endpoint,
+} from "./endpoint.ts";
 import {
   hasHookCallbacks,
   notifyError,
@@ -150,7 +157,7 @@ async function runEndpointGuarded(
     return await runEndpointChecked(entry, raw, run);
   } catch (error) {
     if (run.hooks !== undefined && run.snapshot !== null) {
-      notifyError(run.hooks, run.snapshot, error);
+      notifyError(run.hooks, { ctx: run.ctx, error, snapshot: run.snapshot });
     }
     return json(500, { error: "internal_error" });
   }
@@ -214,14 +221,31 @@ async function runEndpointChecked(
     run.ctx,
     resolved,
   );
+  return valueResponse(endpoint.output, value);
+}
+
+function valueResponse(output: Endpoint["output"], value: unknown): Response {
+  if (isRawOutput(output)) {
+    return value instanceof Response ? value : json(500, { error: "response_validation_failed" });
+  }
   if (value instanceof Response) {
     return value;
   }
-  const checked = endpoint.output.run(value);
+  const wrapped = isWithResponse(value) ? value : null,
+    checked = output.run(wrapped === null ? value : wrapped.value);
   if (!checked.ok) {
     return json(500, { error: "response_validation_failed" });
   }
-  return json(200, checked.value);
+  const response = json(200, checked.value);
+  if (wrapped !== null) {
+    for (const [name, headerValue] of Object.entries(wrapped.headers)) {
+      response.headers.set(name, headerValue);
+    }
+    for (const setCookie of wrapped.setCookies) {
+      response.headers.append("set-cookie", setCookie);
+    }
+  }
+  return response;
 }
 
 export interface DispatchOptions {
@@ -251,7 +275,7 @@ export async function dispatchRequest(
     if (params !== null) {
       if (entry.method === request.method) {
         if (hooks !== undefined && snapshot !== null) {
-          notifyRequest(hooks, snapshot);
+          notifyRequest(hooks, { ctx: options.ctx, snapshot });
         }
         const response = await runEndpoint(
           entry,
@@ -271,7 +295,7 @@ export async function dispatchRequest(
           },
         );
         if (hooks !== undefined && snapshot !== null) {
-          notifyResponse(hooks, snapshot, response);
+          notifyResponse(hooks, { ctx: options.ctx, response, snapshot });
         }
         return response;
       }
@@ -283,8 +307,8 @@ export async function dispatchRequest(
   }
   const response = json(404, { error: "not_found" });
   if (hooks !== undefined && snapshot !== null) {
-    notifyRequest(hooks, snapshot);
-    notifyResponse(hooks, snapshot, response);
+    notifyRequest(hooks, { ctx: options.ctx, snapshot });
+    notifyResponse(hooks, { ctx: options.ctx, response, snapshot });
   }
   return response;
 }
@@ -303,8 +327,8 @@ export function createDispatcher(
       dispatchHooks = options?.hooks;
     if (dispatchHooks !== undefined && hasHookCallbacks(dispatchHooks)) {
       const snapshot = requestSnapshot(request);
-      notifyRequest(dispatchHooks, snapshot);
-      notifyResponse(dispatchHooks, snapshot, fallback);
+      notifyRequest(dispatchHooks, { ctx, snapshot });
+      notifyResponse(dispatchHooks, { ctx, response: fallback, snapshot });
     }
     return fallback;
   };

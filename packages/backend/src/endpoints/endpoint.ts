@@ -24,6 +24,25 @@ export function isMultipartBody(value: unknown): value is MultipartBody<Schema<u
   );
 }
 
+const rawOutputBrand: unique symbol = Symbol("kamski.backend.rawOutput");
+
+export interface RawOutput {
+  readonly [rawOutputBrand]: true;
+  readonly contentType: string;
+}
+
+export function raw(contentType: string): RawOutput {
+  return { [rawOutputBrand]: true, contentType };
+}
+
+export function isRawOutput(value: unknown): value is RawOutput {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { [rawOutputBrand]?: unknown })[rawOutputBrand] === true
+  );
+}
+
 export interface InputSpec {
   params?: Schema<unknown>;
   query?: Schema<unknown>;
@@ -100,6 +119,43 @@ export function takeQueuedSetCookies(request: Request): readonly string[] {
   return queued;
 }
 
+const withResponseBrand: unique symbol = Symbol("kamski.backend.withResponse");
+
+export interface ResponseExtras {
+  headers?: Readonly<Record<string, string>>;
+  setCookie?: string | readonly string[];
+}
+
+export interface WithResponse<O> {
+  readonly [withResponseBrand]: true;
+  readonly value: O;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly setCookies: readonly string[];
+}
+
+export function withResponse<O>(value: O, extras: ResponseExtras = {}): WithResponse<O> {
+  const setCookies: string[] = [];
+  if (typeof extras.setCookie === "string") {
+    setCookies.push(extras.setCookie);
+  } else if (extras.setCookie !== undefined) {
+    setCookies.push(...extras.setCookie);
+  }
+  return {
+    [withResponseBrand]: true,
+    headers: extras.headers ?? {},
+    setCookies,
+    value,
+  };
+}
+
+export function isWithResponse(value: unknown): value is WithResponse<unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { [withResponseBrand]?: unknown })[withResponseBrand] === true
+  );
+}
+
 export type ResolvedValues<R extends readonly Requirement<unknown, never>[]> = {
   [K in keyof R]: R[K] extends Requirement<infer T, never> ? T : never;
 };
@@ -112,7 +168,7 @@ export interface EndpointOptions<
   method: Method;
   path: string;
   input?: S;
-  output: Schema<O>;
+  output: Schema<O> | RawOutput;
   auth: "public" | { requires: R };
 }
 
@@ -141,7 +197,7 @@ export interface Endpoint<S extends InputSpec = InputSpec, O = unknown> {
   readonly path: string;
   readonly segments: readonly Segment[];
   readonly input: RuntimeInputSpec;
-  readonly output: Schema<unknown>;
+  readonly output: Schema<unknown> | RawOutput;
   readonly access: RuntimeAccess;
   handler(input: EndpointInput, ctx: unknown, resolved: readonly unknown[]): Promise<unknown>;
 }
@@ -260,18 +316,20 @@ function assertDeclaration(options: unknown): void {
   if (typeof options !== "object" || options === null) {
     throw new TypeError("endpoint options must be an object");
   }
-  const raw = options as Record<string, unknown>;
-  if (typeof raw.method !== "string" || !METHODS.has(raw.method)) {
-    throw new TypeError(`endpoint method is invalid: ${String(raw.method)}`);
+  const declared = options as Record<string, unknown>;
+  if (typeof declared.method !== "string" || !METHODS.has(declared.method)) {
+    throw new TypeError(`endpoint method is invalid: ${String(declared.method)}`);
   }
-  if (typeof raw.path !== "string") {
+  if (typeof declared.path !== "string") {
     throw new TypeError("endpoint path must be a string");
   }
-  const output = raw.output as { run?: unknown } | undefined;
-  if (output === undefined || typeof output.run !== "function") {
-    throw new TypeError(`endpoint ${raw.method} ${raw.path} must declare an output schema`);
+  const output = declared.output as { run?: unknown } | undefined;
+  if (output === undefined || (typeof output.run !== "function" && !isRawOutput(output))) {
+    throw new TypeError(
+      `endpoint ${declared.method} ${declared.path} must declare an output schema or a raw output`,
+    );
   }
-  const authValue: unknown = raw.auth;
+  const authValue: unknown = declared.auth;
   const authIsValid =
     authValue === "public" ||
     (typeof authValue === "object" &&
@@ -279,13 +337,13 @@ function assertDeclaration(options: unknown): void {
       Array.isArray((authValue as { requires?: unknown }).requires));
   if (!authIsValid) {
     throw new TypeError(
-      `endpoint ${raw.method} ${raw.path} must declare auth: "public" or { requires: [...] } (default is deny)`,
+      `endpoint ${declared.method} ${declared.path} must declare auth: "public" or { requires: [...] } (default is deny)`,
     );
   }
   const requiresValue = (authValue as { requires?: unknown } | null)?.requires;
   if (Array.isArray(requiresValue) && requiresValue.length === 0) {
     throw new TypeError(
-      `endpoint ${raw.method} ${raw.path} declares auth with an empty requires list: declare at least one requirement, or use "public"`,
+      `endpoint ${declared.method} ${declared.path} declares auth with an empty requires list: declare at least one requirement, or use "public"`,
     );
   }
 }
@@ -301,7 +359,7 @@ export function endpoint<
     input: InputOf<S>,
     ctx: Ctx,
     resolved: ResolvedValues<R>,
-  ) => Promise<O | Response> | O | Response,
+  ) => Promise<O | Response | WithResponse<O>> | O | Response | WithResponse<O>,
 ): Endpoint<S, O> {
   assertDeclaration(options);
   assertCoercePlacement("params", options.input?.params, options);

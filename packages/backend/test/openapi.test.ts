@@ -3,6 +3,7 @@ import {
   endpoint,
   generateOpenApi,
   multipart,
+  raw,
   route,
   schemaToJsonSchema,
   v,
@@ -329,6 +330,25 @@ describe("generateOpenApi", () => {
     expect(() => generateOpenApi([entryOf(weird)], { title: "T", version: "0" })).toThrow(
       "OpenAPI generation requires an object schema for path parameters",
     );
+  });
+});
+
+describe("generateOpenApi raw outputs", () => {
+  it("describes a raw output with its media type and no JSON schema", () => {
+    const feed = endpoint(
+      { auth: "public", method: "GET", output: raw("text/event-stream"), path: "/feed" },
+      async (): Promise<Response> => new Response(""),
+    );
+    const doc = generateOpenApi([entryOf(feed)], { title: "T", version: "0" }) as {
+      paths: Record<string, Record<string, Record<string, unknown>>>;
+    };
+    const operation = doc.paths["/feed"]?.get as Record<string, unknown>;
+    const responses = operation.responses as Record<string, Record<string, unknown>>;
+    const ok = responses["200"] as { content: Record<string, unknown>; description: string };
+    expect(ok.description).toBe("OK");
+    expect(Object.keys(ok.content)).toEqual(["text/event-stream"]);
+    expect(ok.content["text/event-stream"]).toEqual({});
+    expect(responses["400"]).toBeDefined();
   });
 });
 

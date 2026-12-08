@@ -186,6 +186,45 @@ describe("dispatch hooks", () => {
   });
 });
 
+describe("dispatch hooks ctx", () => {
+  it("passes the dispatch ctx to every callback by identity", async () => {
+    const ctx = { tag: "app-ctx" };
+    const seen: unknown[] = [];
+    const hooks: DispatchHooks = {
+      onError: (_error, _request, innerCtx) => {
+        seen.push(innerCtx);
+      },
+      onRequest: (_request, innerCtx) => {
+        seen.push(innerCtx);
+      },
+      onResponse: (_response, _request, innerCtx) => {
+        seen.push(innerCtx);
+      },
+    };
+    const ok = await dispatchRequest(routes, new Request("http://localhost/health"), {
+      ctx,
+      hooks,
+    });
+    expect(ok?.status).toBe(200);
+    const failed = await dispatchRequest(routes, new Request("http://localhost/boom"), {
+      ctx,
+      hooks,
+    });
+    expect(failed?.status).toBe(500);
+    const mismatch = await dispatchRequest(
+      routes,
+      new Request("http://localhost/health", { method: "POST" }),
+      { ctx, hooks },
+    );
+    expect(mismatch?.status).toBe(404);
+    const handler = createDispatcher(routes, ctx, { hooks });
+    const missing = await handler(new Request("http://localhost/nope"));
+    expect(missing.status).toBe(404);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((entry) => entry === ctx)).toBe(true);
+  });
+});
+
 describe("dispatch hooks with a single callback", () => {
   it("notifies onRequest when it is the only hook provided", async () => {
     const seen: string[] = [];

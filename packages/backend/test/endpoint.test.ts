@@ -2,10 +2,14 @@ import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import {
   endpoint,
   isEndpoint,
+  isRawOutput,
+  isWithResponse,
   json,
   multipart,
+  raw,
   requirement,
   v,
+  withResponse,
   type EndpointCallInput,
   type EndpointCallOutput,
 } from "../src/index.ts";
@@ -331,6 +335,50 @@ describe("queued response set cookies", () => {
     expect(takeQueuedSetCookies(other)).toEqual([]);
     expect(takeQueuedSetCookies(request)).toEqual(["a=; Max-Age=0", "b=; Max-Age=0"]);
     expect(takeQueuedSetCookies(request)).toEqual([]);
+  });
+});
+
+describe("withResponse", () => {
+  it("wraps a value with no extras by default", () => {
+    const wrapped = withResponse({ ok: true });
+    expect(isWithResponse(wrapped)).toBe(true);
+    expect(wrapped.value).toEqual({ ok: true });
+    expect(wrapped.headers).toEqual({});
+    expect(wrapped.setCookies).toEqual([]);
+    expect(isWithResponse({ ok: true })).toBe(false);
+    expect(isWithResponse(null)).toBe(false);
+  });
+
+  it("collects headers and a single cookie", () => {
+    const wrapped = withResponse("x", { headers: { "x-a": "1" }, setCookie: "sid=1; Path=/" });
+    expect(wrapped.headers).toEqual({ "x-a": "1" });
+    expect(wrapped.setCookies).toEqual(["sid=1; Path=/"]);
+  });
+
+  it("copies a list of cookies", () => {
+    const cookies = ["a=1", "b=2"];
+    const wrapped = withResponse("x", { setCookie: cookies });
+    cookies.push("c=3");
+    expect(wrapped.setCookies).toEqual(["a=1", "b=2"]);
+  });
+});
+
+describe("raw output", () => {
+  it("marks a media type as a raw output declaration", () => {
+    const declared = raw("text/event-stream");
+    expect(isRawOutput(declared)).toBe(true);
+    expect(declared.contentType).toBe("text/event-stream");
+    expect(isRawOutput(v.string())).toBe(false);
+    expect(isRawOutput(null)).toBe(false);
+  });
+
+  it("lets an endpoint declare a raw output instead of a schema", () => {
+    const ep = endpoint(
+      { auth: "public", method: "GET", output: raw("text/plain"), path: "/feed" },
+      async (): Promise<Response> => new Response("hi"),
+    );
+    expect(isEndpoint(ep)).toBe(true);
+    expect(isRawOutput(ep.output)).toBe(true);
   });
 });
 

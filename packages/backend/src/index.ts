@@ -2,9 +2,13 @@ export {
   endpoint,
   isEndpoint,
   isMultipartBody,
+  isRawOutput,
+  isWithResponse,
   json,
   multipart,
+  raw,
   requirement,
+  withResponse,
 } from "./endpoints/endpoint.ts";
 export type {
   Endpoint,
@@ -16,12 +20,15 @@ export type {
   InputSpec,
   Method,
   MultipartBody,
+  RawOutput,
   Requirement,
   RequirementResult,
   ResolvedValues,
+  ResponseExtras,
   RuntimeAccess,
   RuntimeInputSpec,
   Validated,
+  WithResponse,
 } from "./endpoints/endpoint.ts";
 export {
   createDispatcher,

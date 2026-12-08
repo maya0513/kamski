@@ -1,5 +1,5 @@
 import type { RouteEntry } from "../endpoints/dispatch.ts";
-import { isMultipartBody } from "../endpoints/endpoint.ts";
+import { isMultipartBody, isRawOutput } from "../endpoints/endpoint.ts";
 import type { Schema, SchemaDescription } from "../validation/schema.ts";
 
 export type JsonSchema = Record<string, unknown>;
@@ -161,10 +161,12 @@ export function generateOpenApi(
       operation.requestBody = { content: { [media]: { schema } }, required: true };
     }
     operation.responses = {
-      "200": {
-        content: { "application/json": { schema: schemaToJsonSchema(endpoint.output) } },
-        description: "OK",
-      },
+      "200": isRawOutput(endpoint.output)
+        ? { content: { [endpoint.output.contentType]: {} }, description: "OK" }
+        : {
+            content: { "application/json": { schema: schemaToJsonSchema(endpoint.output) } },
+            description: "OK",
+          },
       "400": {
         content: { "application/json": { schema: VALIDATION_ERROR_SCHEMA } },
         description: "Validation failed",
