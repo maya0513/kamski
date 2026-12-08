@@ -1,9 +1,9 @@
 import { endpoint, v } from "@kamski-js/backend";
-import { sessions } from "../sessions.ts";
+import { csrfRequirement, sessionRequirement } from "../auth.ts";
 
 export default endpoint(
   {
-    auth: { requires: [sessions.sessionRequirement(), sessions.csrfRequirement()] },
+    auth: { requires: [sessionRequirement, csrfRequirement] },
     method: "POST",
     output: v.object({ ok: v.literal(true) }),
     path: "/api/logout",

@@ -1,9 +1,9 @@
 import { endpoint, v } from "@kamski-js/backend";
-import { sessions } from "../sessions.ts";
+import { sessionRequirement } from "../auth.ts";
 
 export default endpoint(
   {
-    auth: { requires: [sessions.sessionRequirement()] },
+    auth: { requires: [sessionRequirement] },
     method: "GET",
     output: v.object({ id: v.string(), name: v.string(), role: v.string() }),
     path: "/api/me",

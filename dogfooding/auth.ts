@@ -1,14 +1,14 @@
-import { json, requirement, type Session } from "@kamski-js/backend";
-import type { AppCtx } from "./kamski.server.ts";
-import type { SessionData } from "./sessions.ts";
+import { json, requirement } from "@kamski-js/backend";
+import { sessions } from "./sessions.ts";
 
-export const adminRequirement = requirement<Session<SessionData>, AppCtx>(
+export const sessionRequirement = sessions.sessionRequirement();
+
+export const csrfRequirement = sessions.csrfRequirement(sessionRequirement);
+
+export const adminRequirement = requirement(
   "admin",
-  async (request, ctx) => {
-    const session = await ctx.sessions.readSession(request);
-    if (session === null) {
-      return { ok: false, response: json(401, { error: "unauthorized" }) };
-    }
+  [sessionRequirement],
+  async (_request, _ctx, [session]) => {
     if (session.data.role !== "admin") {
       return { ok: false, response: json(403, { error: "forbidden" }) };
     }

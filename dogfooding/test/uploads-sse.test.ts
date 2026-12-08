@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adminRequirement } from "../auth.ts";
+import { adminRequirement, sessionRequirement } from "../auth.ts";
 import { authedRequest, call, logIn, makeApp } from "./helpers.ts";
 
 function appraisalForm(fields: {
@@ -117,11 +117,12 @@ describe("dig event stream endpoint", () => {
 });
 
 describe("admin requirement in isolation", () => {
-  it("rejects requests without a session", async () => {
+  it("rejects requests without a session at the session requirement it depends on", async () => {
     const app = makeApp();
-    const result = await adminRequirement.resolve(
+    const result = await sessionRequirement.resolve(
       new Request("http://localhost/api/admin/cache/invalidate", { method: "POST" }),
       app.ctx,
+      [],
     );
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -132,13 +133,33 @@ describe("admin requirement in isolation", () => {
   it("rejects members and accepts admins", async () => {
     const app = makeApp();
     const kenji = await logIn(app, "kenji@saurus.example", "fern");
-    const memberResult = await adminRequirement.resolve(authedRequest("/x", kenji.cookie), app.ctx);
+    const kenjiSession = await sessionRequirement.resolve(
+      authedRequest("/x", kenji.cookie),
+      app.ctx,
+      [],
+    );
+    expect(kenjiSession.ok).toBe(true);
+    const memberResult = await adminRequirement.resolve(
+      authedRequest("/x", kenji.cookie),
+      app.ctx,
+      kenjiSession.ok ? [kenjiSession.value] : [],
+    );
     expect(memberResult.ok).toBe(false);
     if (!memberResult.ok) {
       expect(memberResult.response.status).toBe(403);
     }
     const ada = await logIn(app, "ada@saurus.example", "amber");
-    const adminResult = await adminRequirement.resolve(authedRequest("/x", ada.cookie), app.ctx);
+    const adaSession = await sessionRequirement.resolve(
+      authedRequest("/x", ada.cookie),
+      app.ctx,
+      [],
+    );
+    expect(adaSession.ok).toBe(true);
+    const adminResult = await adminRequirement.resolve(
+      authedRequest("/x", ada.cookie),
+      app.ctx,
+      adaSession.ok ? [adaSession.value] : [],
+    );
     expect(adminResult.ok).toBe(true);
     if (adminResult.ok) {
       expect(adminResult.value.data.role).toBe("admin");

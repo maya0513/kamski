@@ -1,6 +1,6 @@
 import { endpoint, v } from "@kamski-js/backend";
 import type { AppCtx } from "../kamski.server.ts";
-import { sessions } from "../sessions.ts";
+import { sessionRequirement } from "../auth.ts";
 
 export const orderLineOutput = v.object({
   name: v.string(),
@@ -20,7 +20,7 @@ export const orderOutput = v.object({
 
 export default endpoint(
   {
-    auth: { requires: [sessions.sessionRequirement()] },
+    auth: { requires: [sessionRequirement] },
     method: "GET",
     output: v.object({ orders: v.array(orderOutput) }),
     path: "/api/orders",

@@ -1,13 +1,13 @@
 import { endpoint, json, v } from "@kamski-js/backend";
 import type { Order, Product } from "../data.ts";
 import type { AppCtx } from "../kamski.server.ts";
-import { sessions } from "../sessions.ts";
+import { csrfRequirement, sessionRequirement } from "../auth.ts";
 import { cartItemSchema } from "./cart-quote.ts";
 import { orderOutput } from "./orders.ts";
 
 export default endpoint(
   {
-    auth: { requires: [sessions.sessionRequirement(), sessions.csrfRequirement()] },
+    auth: { requires: [sessionRequirement, csrfRequirement] },
     input: {
       body: v.object({
         address: v.string({ minLength: 1 }),

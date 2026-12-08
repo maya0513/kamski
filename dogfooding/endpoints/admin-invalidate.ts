@@ -1,12 +1,11 @@
 import { endpoint, v } from "@kamski-js/backend";
 import { invalidatePageCache } from "../.kamski/page-cache.ts";
-import { adminRequirement } from "../auth.ts";
-import { sessions } from "../sessions.ts";
+import { adminRequirement, csrfRequirement, sessionRequirement } from "../auth.ts";
 
 export default endpoint(
   {
     auth: {
-      requires: [sessions.sessionRequirement(), sessions.csrfRequirement(), adminRequirement],
+      requires: [sessionRequirement, csrfRequirement, adminRequirement],
     },
     input: { body: v.object({ tag: v.string({ minLength: 1 }) }) },
     method: "POST",
