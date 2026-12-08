@@ -37,7 +37,13 @@ export async function sendFetchResponse(
 ): Promise<void> {
   res.statusCode = response.status;
   for (const [name, value] of response.headers) {
-    res.setHeader(name, value);
+    if (name !== "set-cookie") {
+      res.setHeader(name, value);
+    }
+  }
+  const setCookies = response.headers.getSetCookie();
+  if (setCookies.length > 0) {
+    res.setHeader("set-cookie", setCookies);
   }
   if (req.method === "HEAD") {
     res.end();

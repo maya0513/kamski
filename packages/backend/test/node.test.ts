@@ -146,6 +146,22 @@ describe("listen edge cases", () => {
     expect(JSON.parse(result.body)).toEqual({ method: "POST", sc: "x=1, y=2", text: "hello" });
   });
 
+  it("writes each set-cookie as its own response header", async () => {
+    const server = await listen(
+      async () => {
+        const headers = new Headers({ "content-type": "text/plain" });
+        headers.append("set-cookie", "first=1; Path=/; HttpOnly");
+        headers.append("set-cookie", "second=2; Path=/");
+        return new Response("ok", { headers });
+      },
+      { port: 0 },
+    );
+    servers.push(server);
+    const res = await fetch(`http://127.0.0.1:${server.port}/cookies`);
+    expect(res.status).toBe(200);
+    expect(res.headers.getSetCookie()).toEqual(["first=1; Path=/; HttpOnly", "second=2; Path=/"]);
+  });
+
   it("turns handler failures, including non-Error throws, into plain 500 responses", async () => {
     const nonError: unknown = "string-boom",
       server = await listen(
