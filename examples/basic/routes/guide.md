@@ -2,15 +2,15 @@
 title: guide
 author: maya
 meta:
-  description: kamski の基本例：Markdown ページ
+  description: A basic kamski example — a Markdown page
 ---
 
 # guide
 
-このページは routes/guide.md から生成された Markdown ページ。
-frontmatter の author は、layout が props.data で受け取って footer に出す。
+This page is a Markdown page generated from routes/guide.md.
+The layout receives the frontmatter's author via props.data and renders it in the footer.
 
-| 機能 | 出所 |
+| Feature | Source |
 | - | - |
-| Markdown ページ | routes/guide.md |
-| 表 | GFM（marked） |
+| Markdown page | routes/guide.md |
+| Table | GFM (marked) |
