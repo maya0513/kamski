@@ -98,6 +98,17 @@ Pages without islands ship no JavaScript at all. Island props cross the server/c
 
 Every file under `islands/` is treated as an island and must default-export its `defineIsland(...)` result. A file without a default export fails the build with an error naming the file. Keep helper modules shared between islands outside `islands/` (for example in `lib/`).
 
+State held in a module is not shared between islands: each island is bundled as its own entry point, so a signal or variable in a module imported by two islands is not one shared instance as far as the framework's contract goes. To share state between islands on the same page, use `sharedState(name, create)` from `@kamski-js/frontend/client` — one named value per page, created by the first island that asks for it:
+
+```ts
+import { sharedState } from "@kamski-js/frontend/client";
+import { signal } from "@preact/signals";
+
+export const cartLines = sharedState("cart-lines", () => signal<CartLine[]>([]));
+```
+
+Every island that asks for `"cart-lines"` receives the same signal. Keeping state across page loads (for example in localStorage) is a separate concern and stays the app's job.
+
 ## Endpoints
 
 The API is declared with the backend package, not with page routes. Endpoint declarations live under `endpoints/` at the app root, one endpoint per file by convention (placement carries no routing meaning; the declaration carries the URL):
@@ -125,9 +136,11 @@ export default endpoint(
 - Input (params / query / body) is validated at runtime, and the handler's return value is checked against `output` at runtime. Validation failures are a 400 with structured issues; response validation failures are a 500.
 - Dependencies arrive as handler arguments: static dependencies (database handles and the like) through the typed `ctx`, per-request values (such as the authenticated user) as requirement resolution values.
 - At build time the declarations are collected into a static dispatch table. At runtime one integrated handler checks the dispatch table first, then static output, then dynamic pages, then 404. A path that matches a declaration with a different method returns the API's JSON 404 (not a 405, not the HTML 404).
-- The build also generates a typed client into `.kamski/client.ts` from the declarations, and — with `openapi: { title, version }` in the config — an OpenAPI 3.1 document (default `dist/openapi.json`).
+- The build also generates a typed client into `.kamski/client.ts` from the declarations, and — with `openapi: { title, version }` in the config — an OpenAPI 3.1 document (default `dist/openapi.json`). For an endpoint whose body is declared with `multipart(...)`, the client sends the body as `FormData` instead of JSON: file fields are attached as files and the remaining fields in text form, so uploads go through the same typed call as everything else.
 
 Sessions (signed cookies) and CSRF protection are available as requirements from the backend package (`sessionRequirement()`, `csrfRequirement()`); the login procedure itself is the app's job. The session value a handler receives from `sessionRequirement()` carries `destroy()`: calling it ends the session, and the clearing cookie is attached to the response automatically, whatever the handler returns — that is how a logout endpoint is written.
+
+CSRF uses the double-submit pattern, and the client half is built in. When a session is created, the session manager issues the CSRF token as a second cookie (`kamski_csrf`) that JavaScript can read, next to the HttpOnly session cookie; a login endpoint returns both cookies with the session (for example via `withResponse`). The generated client reads the token cookie on every request and sends it as the `x-csrf-token` header automatically — no token handling in app code. Islands that need to know whether a visitor is signed in can read the same cookie with `readCsrfToken()` from `@kamski-js/frontend/client`; treat it as a display hint, since the server still enforces authentication on every request. Destroying the session clears both cookies.
 
 ## Deploying
 
