@@ -96,6 +96,8 @@ export default defineIsland(Counter, { trigger: "load" });
 
 Pages without islands ship no JavaScript at all. Island props cross the server/client boundary through kamski's tagged-JSON serializer, which handles `Date`, `RegExp`, `Map`, `Set`, bigints, special numbers, signals, and shared/cyclic references — and rejects functions, symbols, and class instances. Island children are treated as static content. Hydration triggers (`load`, `idle`, `visible`, `media`, `only`) are declared per island; the default is `load`.
 
+Every file under `islands/` is treated as an island and must default-export its `defineIsland(...)` result. A file without a default export fails the build with an error naming the file. Keep helper modules shared between islands outside `islands/` (for example in `lib/`).
+
 ## Endpoints
 
 The API is declared with the backend package, not with page routes. Endpoint declarations live under `endpoints/` at the app root, one endpoint per file by convention (placement carries no routing meaning; the declaration carries the URL):
@@ -119,12 +121,13 @@ export default endpoint(
 ```
 
 - `output` and `auth` declarations are mandatory. An endpoint with no `auth` cannot be defined (default deny); public endpoints say `auth: "public"` explicitly.
+- Path parameters are part of the declaration: a path containing `[id]` or `[...path]` must declare exactly those names in `input.params` as an object schema. A mismatch in either direction is an error when the endpoint is defined.
 - Input (params / query / body) is validated at runtime, and the handler's return value is checked against `output` at runtime. Validation failures are a 400 with structured issues; response validation failures are a 500.
 - Dependencies arrive as handler arguments: static dependencies (database handles and the like) through the typed `ctx`, per-request values (such as the authenticated user) as requirement resolution values.
 - At build time the declarations are collected into a static dispatch table. At runtime one integrated handler checks the dispatch table first, then static output, then dynamic pages, then 404. A path that matches a declaration with a different method returns the API's JSON 404 (not a 405, not the HTML 404).
 - The build also generates a typed client into `.kamski/client.ts` from the declarations, and — with `openapi: { title, version }` in the config — an OpenAPI 3.1 document (default `dist/openapi.json`).
 
-Sessions (signed cookies) and CSRF protection are available as requirements from the backend package (`sessionRequirement()`, `csrfRequirement()`); the login procedure itself is the app's job.
+Sessions (signed cookies) and CSRF protection are available as requirements from the backend package (`sessionRequirement()`, `csrfRequirement()`); the login procedure itself is the app's job. The session value a handler receives from `sessionRequirement()` carries `destroy()`: calling it ends the session, and the clearing cookie is attached to the response automatically, whatever the handler returns — that is how a logout endpoint is written.
 
 ## Deploying
 
