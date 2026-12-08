@@ -142,6 +142,32 @@ Sessions (signed cookies) and CSRF protection are available as requirements from
 
 CSRF uses the double-submit pattern, and the client half is built in. When a session is created, the session manager issues the CSRF token as a second cookie (`kamski_csrf`) that JavaScript can read, next to the HttpOnly session cookie; a login endpoint returns both cookies with the session (for example via `withResponse`). The generated client reads the token cookie on every request and sends it as the `x-csrf-token` header automatically — no token handling in app code. Islands that need to know whether a visitor is signed in can read the same cookie with `readCsrfToken()` from `@kamski-js/frontend/client`; treat it as a display hint, since the server still enforces authentication on every request. Destroying the session clears both cookies.
 
+## Testing
+
+Both packages ship a testing subpath, so an app's tests run against the framework's own machinery instead of hand-assembled internals.
+
+For endpoints, `createTestClient` from `@kamski-js/backend/testing` builds the dispatch table from the endpoint declarations themselves and serves it in-process. The client keeps a cookie jar, so login, session, and CSRF flows run exactly as they would over HTTP:
+
+```ts
+import { createTestClient } from "@kamski-js/backend/testing";
+
+const client = createTestClient([login, me], { ctx });
+await client.request("POST", "/api/login", { body: { email, password } });
+const me = await client.request("GET", "/api/me");
+```
+
+`request(method, path, { body, formData, headers, cookie, csrf })` covers the common call shapes. `client.fetch` is a fetch-shaped function over the same jar: pass it to the generated client (`createClient({ fetch: client.fetch })`) to exercise client code against the real dispatcher. Each client has its own jar, so several signed-in users are several clients over one `ctx`.
+
+For pages, a `load` result is props, a redirect, or a not-found. `@kamski-js/frontend/testing` exports the guards `isRedirectResult` / `isNotFoundResult` and `loadProps(result)`, which returns the props or throws when the load redirected or answered not-found:
+
+```ts
+import { loadProps } from "@kamski-js/frontend/testing";
+
+const props = loadProps(await load({ params, request, ctx }));
+```
+
+In DOM tests, wrap the test client's fetch with `mirrorCsrfCookie` from the same subpath before stubbing it in as the global `fetch`. The wrapper mirrors the CSRF token cookie into `document.cookie`, as a browser would, so the generated client picks the token up by itself.
+
 ## Deploying
 
 - **Static only**: an app with no SSR pages and no endpoints can be hosted as the plain files in `dist/`.
