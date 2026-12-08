@@ -1,4 +1,4 @@
-import { endpoint, json, v } from "@kamski-js/backend";
+import { endpoint, json, v, withResponse } from "@kamski-js/backend";
 import type { AppCtx } from "../kamski.server.ts";
 
 export default endpoint(
@@ -25,9 +25,6 @@ export default endpoint(
       userId: user.id,
     });
     const csrf = await ctx.sessions.issueCsrfToken(session.id);
-    return new Response(JSON.stringify({ csrf, name: user.name, role: user.role }), {
-      headers: { "content-type": "application/json", "set-cookie": setCookie },
-      status: 200,
-    });
+    return withResponse({ csrf, name: user.name, role: user.role }, { setCookie });
   },
 );

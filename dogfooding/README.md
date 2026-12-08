@@ -78,3 +78,13 @@ Kept deliberately ordinary, and consistent with the repository:
   default-export one; a file without a default export fails the build with
   a framework diagnostic naming the file. Shared island helpers live in
   `lib/`.
+- The observation hooks receive the app `ctx`, so the hook counters and
+  the response log live on `ctx` (`hookStats` / `responseLog`) and the
+  admin page reads them from its `load`; there is no module-level
+  observation state.
+- The login endpoint returns a plain value wrapped in
+  `withResponse(value, { setCookie })`, so the session cookie is attached
+  to the validated 200 response without hand-building a `Response`.
+- The dig events endpoint declares `output: raw("text/event-stream")`;
+  the generated OpenAPI document lists that media type for it instead of
+  a JSON schema.

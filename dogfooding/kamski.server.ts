@@ -14,8 +14,16 @@ import {
 } from "./data.ts";
 import { sessions, type SessionData } from "./sessions.ts";
 
+export interface HookStats {
+  requests: number;
+  responses: number;
+  errors: number;
+}
+
 export interface AppCtx {
   sessions: SessionManager<SessionData>;
+  hookStats: HookStats;
+  responseLog: string[];
   users: User[];
   specimens: Specimen[];
   products: Product[];
@@ -29,6 +37,8 @@ export interface AppCtx {
 
 export function createCtx(): AppCtx {
   return {
+    hookStats: { errors: 0, requests: 0, responses: 0 },
+    responseLog: [],
     sessions,
     users: users.map((user) => ({ ...user })),
     specimens: specimens.map((specimen) => ({ ...specimen })),
@@ -42,33 +52,23 @@ export function createCtx(): AppCtx {
   };
 }
 
-export interface HookStats {
-  requests: number;
-  responses: number;
-  errors: number;
-}
-
-export const hookStats: HookStats = { errors: 0, requests: 0, responses: 0 };
-
-export const responseLog: string[] = [];
-
-function logLine(line: string): void {
-  responseLog.unshift(line);
-  if (responseLog.length > 30) {
-    responseLog.pop();
+function logLine(ctx: AppCtx, line: string): void {
+  ctx.responseLog.unshift(line);
+  if (ctx.responseLog.length > 30) {
+    ctx.responseLog.pop();
   }
 }
 
-export const hooks: RuntimeHooks = {
-  onError: (_error, request) => {
-    hookStats.errors += 1;
-    logLine(`ERROR ${request.method} ${new URL(request.url).pathname}`);
+export const hooks: RuntimeHooks<AppCtx> = {
+  onError: (_error, request, ctx) => {
+    ctx.hookStats.errors += 1;
+    logLine(ctx, `ERROR ${request.method} ${new URL(request.url).pathname}`);
   },
-  onRequest: () => {
-    hookStats.requests += 1;
+  onRequest: (_request, ctx) => {
+    ctx.hookStats.requests += 1;
   },
-  onResponse: (response, request) => {
-    hookStats.responses += 1;
-    logLine(`${request.method} ${new URL(request.url).pathname} -> ${response.status}`);
+  onResponse: (response, request, ctx) => {
+    ctx.hookStats.responses += 1;
+    logLine(ctx, `${request.method} ${new URL(request.url).pathname} -> ${response.status}`);
   },
 };

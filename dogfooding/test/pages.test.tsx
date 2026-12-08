@@ -18,7 +18,7 @@ function isNotFoundResult(value: unknown): value is NotFoundResult {
     (value as { kamskiLoadResult?: unknown }).kamskiLoadResult === "notfound"
   );
 }
-import { createCtx } from "../kamski.server.ts";
+import { createCtx, hooks } from "../kamski.server.ts";
 import NotFoundPage from "../routes/_404.tsx";
 import ErrorPage from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";
@@ -226,6 +226,11 @@ describe("admin page", () => {
 
   it("renders the dashboard for admins", async () => {
     const app = makeApp();
+    hooks.onResponse?.(
+      new Response(null, { status: 200 }),
+      new Request("http://localhost/api/health"),
+      app.ctx,
+    );
     const ada = await directSession(app, "ada@saurus.example");
     const result = await adminLoad({
       ctx: app.ctx,
@@ -238,6 +243,7 @@ describe("admin page", () => {
     const html = renderToString(<AdminPage {...result} />);
     expect(html).toContain("Admin dashboard");
     expect(html).toContain("Observation hooks");
+    expect(html).toContain("GET /api/health -> 200");
   });
 });
 

@@ -1,5 +1,5 @@
 import { redirect, type LoadProps } from "@kamski-js/frontend";
-import { hookStats, responseLog, type AppCtx } from "../kamski.server.ts";
+import type { AppCtx } from "../kamski.server.ts";
 import AdminActions from "../islands/AdminActions.tsx";
 
 export const mode = "ssr";
@@ -14,12 +14,12 @@ export async function load({ ctx, request }: { ctx: AppCtx; request: Request }) 
   }
   return {
     appraisals: ctx.appraisals.length,
-    errors: hookStats.errors,
-    log: [...responseLog],
+    errors: ctx.hookStats.errors,
+    log: [...ctx.responseLog],
     orders: ctx.orders.length,
     products: ctx.products.length,
-    requests: hookStats.requests,
-    responses: hookStats.responses,
+    requests: ctx.hookStats.requests,
+    responses: ctx.hookStats.responses,
     specimens: ctx.specimens.length,
     users: ctx.users.length,
   };

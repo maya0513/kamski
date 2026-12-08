@@ -1,4 +1,4 @@
-import { endpoint, sseResponse, v } from "@kamski-js/backend";
+import { endpoint, raw, sseResponse } from "@kamski-js/backend";
 
 const FINDS = [
   "a tyrannosaurus tooth",
@@ -32,7 +32,7 @@ export default endpoint(
   {
     auth: "public",
     method: "GET",
-    output: v.string(),
+    output: raw("text/event-stream"),
     path: "/api/dig/events",
   },
   () => sseResponse(discoveries()),

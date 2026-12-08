@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { products as seedProducts } from "../data.ts";
 import config from "../kamski.config.ts";
-import { createCtx, hookStats, hooks, responseLog } from "../kamski.server.ts";
+import { createCtx, hooks } from "../kamski.server.ts";
 import notesFeed from "../feeds/notes.ts";
 import { encodePng, generateImages, patternPixels } from "../tools/generate-images.ts";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -34,34 +34,39 @@ describe("createCtx", () => {
 });
 
 describe("observation hooks", () => {
-  beforeEach(() => {
-    hookStats.requests = 0;
-    hookStats.responses = 0;
-    hookStats.errors = 0;
-    responseLog.length = 0;
-  });
-
-  it("counts requests, responses, and errors and logs lines", () => {
+  it("counts requests, responses, and errors on the ctx it is handed", () => {
+    const ctx = createCtx();
     const request = new Request("http://localhost/api/health?x=1");
-    hooks.onRequest?.(request);
-    hooks.onRequest?.(request);
-    expect(hookStats.requests).toBe(2);
-    hooks.onResponse?.(new Response(null, { status: 200 }), request);
-    expect(hookStats.responses).toBe(1);
-    expect(responseLog[0]).toBe("GET /api/health -> 200");
+    hooks.onRequest?.(request, ctx);
+    hooks.onRequest?.(request, ctx);
+    expect(ctx.hookStats.requests).toBe(2);
+    hooks.onResponse?.(new Response(null, { status: 200 }), request, ctx);
+    expect(ctx.hookStats.responses).toBe(1);
+    expect(ctx.responseLog[0]).toBe("GET /api/health -> 200");
     const error = new Error("boom");
-    hooks.onError?.(error, request);
-    expect(hookStats.errors).toBe(1);
-    expect(responseLog[0]).toBe("ERROR GET /api/health");
+    hooks.onError?.(error, request, ctx);
+    expect(ctx.hookStats.errors).toBe(1);
+    expect(ctx.responseLog[0]).toBe("ERROR GET /api/health");
   });
 
   it("keeps only the newest thirty log lines", () => {
+    const ctx = createCtx();
     const request = new Request("http://localhost/api/health");
     for (let i = 0; i < 35; i += 1) {
-      hooks.onResponse?.(new Response(null, { status: 200 + i }), request);
+      hooks.onResponse?.(new Response(null, { status: 200 + i }), request, ctx);
     }
-    expect(responseLog).toHaveLength(30);
-    expect(responseLog[0]).toBe("GET /api/health -> 234");
+    expect(ctx.responseLog).toHaveLength(30);
+    expect(ctx.responseLog[0]).toBe("GET /api/health -> 234");
+  });
+
+  it("keeps observation state separate between ctx instances", () => {
+    const first = createCtx();
+    const second = createCtx();
+    const request = new Request("http://localhost/api/health");
+    hooks.onRequest?.(request, first);
+    expect(first.hookStats.requests).toBe(1);
+    expect(second.hookStats.requests).toBe(0);
+    expect(second.responseLog).toEqual([]);
   });
 });
 
