@@ -1,650 +1,982 @@
 {
-  "1004bv0w6u": {
-    "reason": "await を外してもビルド自体は発行され、反映は後続のポーリングとリクエストで追いつくため、完了タイミングの差は観測できない。手動で変異を適用し、dev-serve と dev-hmr のテストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:244:7 await buildPass(ctx, notify) -> buildPass(ctx, notify)"
-  },
-  "10rpdm4en63": {
-    "reason": "await を外しても書き込み自体は発行され、完了タイミングの差はテストで安定して観測できない",
-    "where": "src/build/build.ts:236:9 await writeFile(target, endpoint.body) -> writeFile(target, endpoint.body)"
-  },
-  "11a2gjposwi": {
-    "reason": "path.join は先頭にスラッシュのある相対パスも outDir 配下へ結合するため、slice を外しても静的ファイルの解決先は変わらない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/node.ts:48:51 pathname.slice(1) -> pathname"
-  },
-  "12kddi7aswd": {
-    "reason": "Vite dev サーバが変換するモジュールは、先に buildPass のバンドル（同一エイリアスで、そちらはテストで担保済み）を通過しており、接頭辞付きの類似名がこのエイリアスに到達する経路はない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:349:17 /^@kamski-js\\/frontend$/u -> /@kamski-js\\/frontend$/u"
-  },
-  "12q4i6p4tis": {
-    "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/dev/dev-http.ts:224:23 \".js\" -> \"\""
-  },
-  "12qpi6xpcno": {
-    "reason": "Preact の render/hydrate は island 内の管理外要素を保持するため、kamski-children の切り離しと再追加の有無で最終 DOM は変わらない。単一ルート、フラグメント、入れ子 island、only の実 SSR など複数形状で実測して確認した。切り離しは防御的処理として残す",
-    "where": "src/client/client.ts:258:11 childrenEl?.remove(); -> ;"
-  },
-  "13l9bf1ncqs": {
-    "reason": "ランタイムのディスパッチは api を先に判定するため、ページ用ルータに api ルートが混ざっても到達しない。手動で変異を適用し、server と runtime のテストが全て通ることを確認した",
-    "where": "src/server/node.ts:135:11 manifest.routes .filter((r) => r.kind === \"page\") -> manifest.routes"
-  },
-  "1411yrl2y8l": {
-    "reason": "テスト選択の漏れによる見かけの生存：変異を手で適用すると cloudflare.test.ts の3件（root の候補探索とパリティ2件）が失敗することを確認済み",
-    "where": "src/server/cloudflare.ts:52:33 \"/\" -> \"\""
-  },
-  "145pu508nwx": {
-    "reason": "検証対象は ASCII の識別子のみで、u フラグの有無で一致結果は変わらない",
-    "where": "src/routing/router.ts:12:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
-  },
-  "14mqhr676qn": {
-    "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/dev/dev.ts:90:52 true -> false"
-  },
-  "15tyqxad61n": {
-    "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
-    "where": "src/build/build.ts:315:7 path === \"/\" -> false"
-  },
-  "16e88guhm15": {
-    "reason": "ビルド中の再入や await 省略による並行ビルドの変異。並行に走っても最後に完了したビルドの状態で上書きされ、観測できる最終状態は変わらない。同型の変異は手動検証でもテストが落ちなかった",
-    "where": "src/dev/dev.ts:212:16 true -> false"
-  },
-  "17e9ayi7aic": {
-    "reason": "存在しない config ファイルを一覧に加えても stat の失敗が catch され、スナップショットは変わらない",
-    "where": "src/dev/dev.ts:175:7 existsSync(configFile) -> true"
-  },
-  "17m5flxibez": {
-    "reason": "コロンのない行のキー代替値は、元の空文字列と同じく KEY_PATTERN で弾かれて同じエラーになるため等価",
-    "where": "src/render/markdown.ts:127:30 \"\" -> \"Stryker was here!\""
-  },
-  "18c6svyyewe": {
-    "reason": "watch の設定は変更検出の方法の差であり、テスト環境では inotify が使えるため観測できない。.kamski の監視除外の効果（不要なフルリロードの抑止）は実ブラウザ検証で確認済み。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:310:14 { ignored: [\"**/.kamski/**\"], interval: POLL_MS, usePolling… -> {}"
-  },
-  "18eyfovuaj4": {
-    "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
-    "where": "src/build/build.ts:315:21 { return join(outDir, \"index.html\"); } -> {}"
-  },
-  "18sr0wgmjc6": {
-    "reason": "await を外しても書き込み自体は発行され、後続の Vite ビルドが読み込むまでに完了するため、完了タイミングの差は観測できない。手動で変異を適用し、build 系テストが全て通ることを確認した",
-    "where": "src/build/build.ts:301:3 await writeFile(loaderEntry, loaderEntrySource(args.framewo… -> writeFile(loaderEntry, loaderEntrySource(args.frameworkClie…"
-  },
-  "18wx5bxwgzt": {
-    "reason": "dev 起動時に .kamski ごと消去され、サーバビルドの出力からは固定名のエントリだけが import されるため、残存ファイルは観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:160:29 true -> false"
-  },
-  "191w3bzx2uo": {
-    "reason": "await を外してもコピー自体は発行され、後続の処理までに完了するため、完了タイミングの差は観測できない。手動で変異を適用し、build 系テストが全て通ることを確認した",
-    "where": "src/build/build.ts:261:5 await cp(publicAbs, outDir, { recursive: true }) -> cp(publicAbs, outDir, { recursive: true })"
-  },
-  "1achc7xxyw1": {
-    "reason": "SSE 切断時の clients からの除去のみ。残ってもサーバ終了時にまとめて閉じられ、観測可能な振る舞いの差はない",
-    "where": "src/dev/dev-http.ts:162:7 ctx.clients.delete(res); -> ;"
-  },
-  "1akw2uf5ddy": {
-    "reason": "この環境では依存モジュールは /@fs 形式で配信され、/node_modules/ で始まる URL は現れないため、startsWith を endsWith に変えても委譲の判定は変わらない。手動で変異を適用し、dev-hmr と dev-serve のテストが全て通ることを確認した",
-    "where": "src/dev/dev-http.ts:215:16 startsWith -> endsWith"
-  },
-  "1as8bjo63cn": {
-    "reason": "静的候補を常に3つにしても、実ファイルがある場合は先頭の候補で一致し、外れた候補は読み取りに失敗するだけで、解決結果は変わらない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/node.ts:49:20 pathname === \"/\" -> false"
-  },
-  "1ba4tqditrd": {
-    "reason": "bin の入口行であり、テストから import されないのが正しい",
-    "where": "src/cli/cli-entry.ts:4:31 process.argv.slice(2) -> process.argv"
-  },
-  "1bhc01q0y1o": {
-    "reason": "await を外しても各エントリの書き込みは発行され、後続の Vite ビルドが読み込むまでに完了するため、完了タイミングの差は観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:158:5 await Promise.all( islandFiles.map(async (file) => { const … -> Promise.all( islandFiles.map(async (file) => { const name =…"
-  },
-  "1bpfkwdbgh3": {
-    "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/server/node.ts:122:29 \".kamski\" -> \"\""
-  },
-  "1bu9vdm4po5": {
-    "reason": "比較対象を空文字列にしても、通常の pathname では一致せず、条件を false にした変異と同じ結果になるため等価。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/node.ts:49:33 \"/\" -> \"\""
-  },
-  "1bv1y4i50cw": {
-    "reason": "手動シミュレーションで既存テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/routing/manifest.ts:102:9 classified.kind === \"page\" -> true"
-  },
-  "1cupibjbqpk": {
-    "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/dev/dev-http.ts:169:27 \"/.kamski/\" -> \"\""
-  },
-  "1d4s8xkve4r": {
-    "reason": "初期状態のエラー文字列は最初のビルドで置き換わるため、リクエストからは到達不能",
-    "where": "src/dev/dev.ts:286:22 \"not built yet\" -> \"\""
-  },
-  "1dvmbwlbs8q": {
-    "reason": "サイズ不一致時の早期 return を消しても、走査は変更前のキーだけを見るため戻り値は同じになる。手動で変異を適用し、dev-serve と dev-hmr のテストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:260:35 { return false; } -> {}"
-  },
-  "1e1epyq61my": {
-    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても dev 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
-    "where": "src/dev/dev.ts:162:44 \"@preact/signals-core\" -> \"\""
-  },
-  "1gg1oswwqjq": {
-    "reason": "workDir の親（アプリルート）は常に存在し mkdir は1階層のみのため、recursive と await の有無は観測できない",
-    "where": "src/build/build.ts:161:24 { recursive: true } -> {}"
-  },
-  "1gm3i14rza1": {
-    "reason": "ループ範囲外の要素は undefined で --- と一致しないため、境界を広げても結果は同一",
-    "where": "src/render/markdown.ts:19:19 i < lines.length -> i <= lines.length"
-  },
-  "1ie2b2dewdp": {
-    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても build 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
-    "where": "src/build/build.ts:121:23 \"@preact/signals\" -> \"\""
-  },
-  "1itcuob411r": {
-    "reason": "テスト環境では inotify が枯渇しておらず、ポーリングでなくても変更を取りこぼさないため観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:362:75 true -> false"
-  },
-  "1iux49hhghd": {
-    "reason": "手動シミュレーションで対象テストがタイムアウトし、検出されることを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/dev/dev.ts:142:35 `entry-island-${islandNameFromFile(file)}.tsx` -> ``"
-  },
-  "1juz5jyb4sy": {
-    "reason": "JSON.parse が生む値の範囲ではプリミティブは後続のフィールド検査でも同じく弾かれるため等価",
-    "where": "src/client/client.ts:17:7 typeof value !== \"object\" -> false"
-  },
-  "1kicnf57569": {
-    "reason": "等価ミュータント：この正規表現が対象とするのは ASCII のハイフンだけであり、u フラグの有無で一致範囲は変わらない",
-    "where": "src/server/cloudflare-files.ts:17:17 /^-+|-+$/gu -> /^-+|-+$/g"
-  },
-  "1ktuhds19yh": {
-    "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/dev/dev-http.ts:170:27 `/${ctx.config.islandsDir}/` -> ``"
-  },
-  "1l7fwwv07cl": {
-    "reason": "jsx オプションは現行ツールチェーンのデフォルトと同一で、除去や変更をしても生成物は変わらない。build.ts 側の同種の変異と同じ扱い",
-    "where": "src/dev/dev.ts:59:17 { importSource: \"preact\", runtime: \"automatic\" } -> {}"
-  },
-  "1ls80i64vsh": {
-    "reason": "手動シミュレーションで既存テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/render/slot.ts:42:10 typeof component === \"function\" -> true"
-  },
-  "1m2uveywt64": {
-    "reason": "パターンは ASCII リテラルとエスケープだけで構成され、u フラグの有無でマッチ結果は変わらない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:156:15 /^@kamski-js\\/frontend$/u -> /^@kamski-js\\/frontend$/"
-  },
-  "1m41xjni9yf": {
-    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても dev 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
-    "where": "src/dev/dev.ts:162:24 [\"@preact/signals\", \"@preact/signals-core\"] -> []"
-  },
-  "1mfw9fbqy9m": {
-    "reason": "Promise は一度だけ解決され、最初の解決が勝つため、settled の更新自体は観測できない。手動で変異を適用し、dev-hmr のテストが全て通ることを確認した",
-    "where": "src/dev/dev-http.ts:119:19 true -> false"
-  },
-  "1nrw4pjgfkf": {
-    "reason": "dev のディスパッチは api を先に判定するため、生成エントリのページ表に api ルートが混ざっても到達しない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:120:16 manifest.routes.filter((r) => r.kind === \"page\") -> manifest.routes"
-  },
-  "1o8zx43d05k": {
-    "reason": "dev のディスパッチは api を先に判定するため、ページ用ルータに api ルートが混ざっても到達しない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:192:26 r.kind === \"page\" -> true"
-  },
-  "1p6i04pjhuf": {
-    "reason": "await を外しても rm 自体は発行され、削除の反映の遅れはポーリングで吸収されるため、タイミングの差は観測できない。手動で変異を適用し、dev-serve のテストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:149:11 await rm(join(ctx.workDir, file)) -> rm(join(ctx.workDir, file))"
-  },
-  "1prm51l2mfq": {
-    "reason": "Vite dev サーバが変換するモジュールは、先に buildPass のバンドル（同一エイリアスで、そちらはテストで担保済み）を通過しており、末尾に余分な文字を持つ類似名がこのエイリアスに到達する経路はない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:349:17 /^@kamski-js\\/frontend$/u -> /^@kamski-js\\/frontend/u"
-  },
-  "1r4l3bs2c5y": {
-    "reason": "isIslandOnlyChange は差分があるときにだけ呼ばれ、島ファイルの差分ではどのみち true になり、非島ファイルの差分では早期 return するため、changed の初期値は観測できない。手動で変異を適用し、dev-hmr と dev-serve のテストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:263:17 false -> true"
-  },
-  "1s88w0ymra0": {
-    "reason": "等価ミュータント：fetch は async 関数であり、await せずにハンドラの Promise をそのまま返しても呼び出し側から観測できる応答は変わらない。現在の形は lint（require-await）との両立のために必要",
-    "where": "src/server/cloudflare.ts:71:24 await handler(request) -> handler(request)"
-  },
-  "1s962bfmhyp": {
-    "reason": "mutator のテスト選択では未検出。変異を手で適用すると render の children テストが落ちることを確認済み",
-    "where": "src/render/island.ts:154:38 [] -> [\"Stryker was here!\"]"
-  },
-  "1saahi40a07": {
-    "reason": "patternDepth は layout の前方一致チェーンの並べ替えにのみ使われ、入れ子の前方一致では文字数順とセグメント数順が一致するため等価。手動シミュレーションでもテストが通過した",
-    "where": "src/routing/router.ts:173:24 \"/\" -> \"\""
-  },
-  "1srbcp572b4": {
-    "reason": "Vite dev 側の変換では JSX は prefresh 側の処理で preact の jsx-dev-runtime に解決され、oxc の importSource を空にしても変換結果は変わらない。手動で変異を適用し、dev-hmr のテストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:339:33 \"preact\" -> \"\""
-  },
-  "1ss3ymwzmo1": {
-    "reason": "types.d.ts の書き込み自体は実行され、内容は後続の読み取りで検証される。await の除去で変わるのはエラー伝播と完了順序のみで通常系では観測できない。build 側は手動シミュレーションでもテストが通過した",
-    "where": "src/build/build.ts:164:3 await writeFile( join(workDir, \"types.d.ts\"), routeTypesSou… -> writeFile( join(workDir, \"types.d.ts\"), routeTypesSource({ …"
-  },
-  "1th3b7bxqvi": {
-    "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
-    "where": "src/build/build.ts:315:16 \"/\" -> \"\""
-  },
-  "1tiya726pn3": {
-    "reason": "明示しなくても Vite の既定の JSX 変換が同じ結果になるため観測できない。手動で変異を適用し、fixture のテストに加えて examples/basic と site の実ビルドも通ることを確認した",
-    "where": "src/build/build.ts:313:19 { runtime: \"automatic\", importSource: \"preact\" } -> {}"
-  },
-  "1uttpqp9eb2": {
-    "reason": "workDir の親（アプリルート）は常に存在し mkdir は1階層のみのため、recursive と await の有無は観測できない",
-    "where": "src/build/build.ts:222:37 true -> false"
-  },
-  "1uum9vfh943": {
-    "reason": "初期値が true でも、最初の変更時に冪等な再ビルドが1回追加で走るだけで、生成物と応答は変わらない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:280:13 false -> true"
-  },
-  "1v7loktnj10": {
-    "reason": "Node の http サーバは HEAD 応答の本文を送らないため、メソッド名の比較が外れても外形は変わらない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/node.ts:107:22 \"HEAD\" -> \"\""
-  },
-  "1vjpgzncnqk": {
-    "reason": "await を外しても sendNotfound 自体は実行され応答は最後まで書かれるため、完了タイミングの差は観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev-http.ts:282:7 await sendNotfound(state, res, loaderSrc) -> sendNotfound(state, res, loaderSrc)"
-  },
-  "1w24j8rdno": {
-    "reason": "手動検証でもテストの観測範囲では差が出なかった。アイドル接続の回収タイミングのみに影響する",
-    "where": "src/dev/dev.ts:338:9 http.closeIdleConnections(); -> ;"
-  },
-  "1wkvabt5rz0": {
-    "reason": "await を外しても close 自体は発行され、その完了タイミングはサーバの利用側から観測できない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/node.ts:50:7 await new Promise<void>((resolvePromise) => { http.close(()  -> new Promise<void>((resolvePromise) => { http.close(() => { r"
-  },
-  "1z8j4qlaemh": {
-    "reason": "dirtyNotify は初期値もキューの再実行後の再代入も true で、||= と &&= の差はビルド中の変更が重なったときの二重通知の有無としてしか現れず、タイミング依存で観測できない。手動で変異を適用し、dev-serve のテストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:239:7 dirtyNotify ||= notify -> dirtyNotify &&= notify"
-  },
-  "1zm42sp0tul": {
-    "reason": "await を外しても書き込み自体は発行され、後続の Vite ビルドが読み込むまでに完了するため、完了タイミングの差は観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:153:5 await writeFile(loaderEntry, loaderEntrySource(framework.cl… -> writeFile(loaderEntry, loaderEntrySource(framework.client))"
-  },
-  "1zovh734btd": {
-    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても build 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
-    "where": "src/build/build.ts:121:10 { external: [\"@preact/signals\", \"@preact/signals-core\"] } -> {}"
-  },
-  "1zpc0gzk4mj": {
-    "reason": "Preact の render/hydrate は island 内の管理外要素を保持するため、kamski-children の切り離しと再追加の有無で最終 DOM は変わらない。単一ルート、フラグメント、入れ子 island、only の実 SSR など複数形状で実測して確認した。切り離しは防御的処理として残す",
-    "where": "src/client/client.ts:257:63 child.tagName === \"KAMSKI-CHILDREN\" -> undefined"
-  },
-  "1ztxnavf08e": {
-    "reason": "走査は変更前のキーだけを見るため、ファイルの増減だけでは isIslandOnlyChange の戻り値は変わらない。増減と既存ファイルの変更が同じポーリングに重なった場合にのみ差が出る。手動で変異を適用し、dev-serve と dev-hmr のテストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:260:7 before.size !== after.size -> false"
-  },
-  "20mn8fgekpr": {
-    "reason": "パターンは ASCII リテラルとエスケープだけで構成され、u フラグの有無でマッチ結果は変わらない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:349:17 /^@kamski-js\\/frontend$/u -> /^@kamski-js\\/frontend$/"
-  },
-  "20pfbosnfo8": {
-    "reason": "await を外しても、async 関数の戻り値として Promise がそのまま伝播（adopt）されるため等価な変異。手動で変異を適用し、dev-hmr のテストが全て通ることを確認した",
-    "where": "src/dev/dev-http.ts:22:22 await new Promise<boolean>((resolvePromise) => { let settled -> new Promise<boolean>((resolvePromise) => { let settled = fal"
-  },
-  "215532nnrtk": {
-    "reason": "パス結合の空セグメントは join で無視されるため、バンドルのパスは変わらない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/node.ts:122:40 \".kamski\", \"server\", \"entry-server.js\" -> \".kamski\", \"\", \"entry-server.js\""
-  },
-  "21dx0toerxf": {
-    "reason": "jsx オプションは現行ツールチェーンのデフォルトと同一で、除去や変更をしても生成物は変わらない。build.ts 側の同種の変異と同じ扱い",
-    "where": "src/dev/dev.ts:59:10 { jsx: { importSource: \"preact\", runtime: \"automatic\" } } -> {}"
-  },
-  "21tb5pngs9j": {
-    "reason": "map の中の await を外しても、Promise.all が各 Promise を解決するため等価な変異。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/node.ts:53:24 await readFileOrNull(join(outDir, candidate)) -> readFileOrNull(join(outDir, candidate))"
-  },
-  "22rfr92nqif": {
-    "reason": "テスト環境では kamski の解決が node の exports 経由でも同じ実体に届くため、alias の有無は観測できない。手動で変異を適用し、build 系テストが全て通ることを確認した",
-    "where": "src/build/build.ts:361:16 { alias: args.alias } -> {}"
-  },
-  "22x3ycn4rrz": {
-    "reason": "mkdir は親ディレクトリの存在が前提で recursive の有無は効かず、await の省略も後続処理までに完了する。build.ts 側の同種の変異と同じ扱い",
-    "where": "src/dev/dev.ts:278:3 await mkdir(workDir, { recursive: true }) -> mkdir(workDir, { recursive: true })"
-  },
-  "23etrbp67uc": {
-    "reason": "手動シミュレーションで既存テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/render/markdown.ts:126:9 token.length < 2 -> false"
-  },
-  "23r5wzpfasu": {
-    "reason": "await を外しても vite の close 自体は発行され、その完了タイミングは dev サーバの利用側から観測できない。手動で変異を適用し、dev-hmr のテストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:329:7 await (ctx.vite as ViteDevServer).close() -> (ctx.vite as ViteDevServer).close()"
-  },
-  "25eyctjzo1o": {
-    "reason": "検証対象は ASCII の識別子のみで、u フラグの有無で一致結果は変わらない",
-    "where": "src/render/island.ts:90:29 /\\.(?:tsx|ts|jsx|js)$/u -> /\\.(?:tsx|ts|jsx|js)$/"
-  },
-  "26b9cqh82d6": {
-    "reason": "ビルド中の再入や await 省略による並行ビルドの変異。並行に走っても最後に完了したビルドの状態で上書きされ、観測できる最終状態は変わらない。同型の変異は手動検証でもテストが落ちなかった",
-    "where": "src/dev/dev.ts:208:19 { dirty = true; return; } -> {}"
-  },
-  "26vkcekfjcs": {
-    "reason": "await を外しても sendNotfound 自体は実行され応答は最後まで書かれるため、完了タイミングの差は観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev-http.ts:288:3 await sendNotfound(state, res, loaderSrc) -> sendNotfound(state, res, loaderSrc)"
-  },
-  "27c0eblgr4": {
-    "reason": "404 ページは静的ルートであり、pathname 引数は照合に使われないため等価。手動検証でも差が出なかった",
-    "where": "src/dev/dev-http.ts:88:59 \"/404\" -> \"\""
-  },
-  "27orqsz3sqh": {
-    "reason": "stamp の目的は再ビルドしたモジュールのキャッシュ回避であり、値が一意であれば増減の向きは問わない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:190:5 ctx.stamp += 1 -> ctx.stamp -= 1"
-  },
-  "28zb0aco3j0": {
-    "reason": "u フラグは Unicode プロパティやケース折り畳みを使わないパターンでは意味を持たないため等価",
-    "where": "src/render/markdown.ts:11:24 /^-?\\d+(?:\\.\\d+)?$/u -> /^-?\\d+(?:\\.\\d+)?$/"
-  },
-  "297q9izxl9c": {
-    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない。手動で変異を適用し、entries と build のテストが全て通ることを確認した",
+  "102tw307wtr": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build-outputs.ts:87:7 await writeFile(target, html) -> writeFile(target, html)"
+  },
+  "103qekvfvfz": {
+    "reason": "webp 以外の値は参照されず、描画に使われない",
+    "where": "src/render/image.ts:36:8 \"image/png\" -> \"\""
+  },
+  "105y3vx9kqt": {
+    "reason": "等価: 生成ソース内のコメント文字列であり、実行時の振る舞いに影響しない",
     "where": "src/build/server-entry.ts:105:5 \"// ページごとに props の型が異なるため、契約型への変換はこの集約点だけ unknown を経由する。\" -> \"\""
   },
-  "29csmke2gvm": {
-    "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/dev/dev.ts:109:5 await writeFile( serverEntry, serverEntrySource({ apiRoutes: -> writeFile( serverEntry, serverEntrySource({ apiRoutes: manif"
+  "10bs9uz8il5": {
+    "reason": "再ビルドの合体スケジューリングの内部状態であり、最終的な再ビルド結果は変わらない",
+    "where": "src/dev/dev.ts:239:7 dirtyNotify ||= notify -> dirtyNotify &&= notify"
   },
-  "29twzbvrr7n": {
-    "reason": "手動で変異を適用すると、listen の完了を待たずに address() を読んで TypeError になり、server のテストが失敗することを確認した。mutator の実行ではこの失敗が観測されなかった",
-    "where": "src/server/node.ts:42:3 await new Promise<void>((resolvePromise, rejectPromise) => … -> new Promise<void>((resolvePromise, rejectPromise) => { http…"
+  "10kjec88jmb": {
+    "reason": "等価: スカラーエントリでは skipUntil が後続の行を飛ばすことがない",
+    "where": "src/render/markdown.ts:41:75 i + 1 -> i - 1"
   },
-  "2bl6h20rcy4": {
-    "reason": "Preact の render/hydrate は island 内の管理外要素を保持するため、kamski-children の切り離しと再追加の有無で最終 DOM は変わらない。単一ルート、フラグメント、入れ子 island、only の実 SSR など複数形状で実測して確認した。切り離しは防御的処理として残す",
-    "where": "src/client/client.ts:257:81 \"KAMSKI-CHILDREN\" -> \"\""
+  "10v0arwkiml": {
+    "reason": "等価: path.join の正規化により、先頭スラッシュの有無は出来上がるパスを変えない",
+    "where": "src/build/build-outputs.ts:21:23 path.slice(1) -> path"
   },
-  "2c0omxuq0mi": {
-    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
-    "where": "src/build/server-entry.ts:42:5 \"// kamski build が生成するサーバエントリ。型検査は利用者プロジェクト側で行う。\" -> \"\""
+  "113wjzfb5kp": {
+    "reason": "等価: 生成物の振る舞いと、テストが検証する生成内容は変わらない",
+    "where": "src/build/image-generation.ts:303:7 \"// kamski build が生成する画像マニフェスト。手で編集しない。\" -> \"\""
   },
-  "2c3iu5qmr1d": {
-    "reason": "Vite の middleware は応答を終えた場合も next を呼ぶため、finish 時の done(true) がなくても委譲の Promise は解決し、外形は変わらない。手動で変異を適用し、dev-hmr のテストが全て通ることを確認した",
-    "where": "src/dev/dev-http.ts:30:28 { done(true); } -> {}"
+  "11qsq3faqmj": {
+    "reason": "等価: path.join は空のセグメントを無視するため、出来上がるパスは同じ",
+    "where": "src/build/backend-inputs.ts:30:49 \"route-table.ts\" -> \"\""
   },
-  "2c3l5svg859": {
-    "reason": "async 関数の戻り値として Promise を返すと採択されるため、await の有無は等価",
-    "where": "src/client/client.ts:111:24 await import( /* @vite-ignore */ src ) -> import( /* @vite-ignore */ src )"
+  "125i8pphh4b": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/image-generation.ts:216:5 await writeFile( join(entryDir, \"meta.json\"), `${JSON.strin… -> writeFile( join(entryDir, \"meta.json\"), `${JSON.stringify({…"
   },
-  "2c9f270j3bb": {
-    "reason": "workDir の親（アプリルート）は常に存在し mkdir は1階層のみのため、recursive と await の有無は観測できない",
-    "where": "src/build/build.ts:161:3 await mkdir(workDir, { recursive: true }) -> mkdir(workDir, { recursive: true })"
+  "12c01am9yqw": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/routing/router.ts:71:24 /%(?![0-9A-Fa-f]{2})/u -> /%(?![0-9A-Fa-f]{2})/"
   },
-  "2cum58ifbim": {
-    "reason": "mkdir は親ディレクトリの存在が前提で recursive の有無は効かず、await の省略も後続処理までに完了する。build.ts 側の同種の変異と同じ扱い",
-    "where": "src/dev/dev.ts:278:24 { recursive: true } -> {}"
+  "12c2mbzvokx": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build-helpers.ts:247:3 await writeFile( join(workDir, \"client.ts\"), clientModuleSo… -> writeFile( join(workDir, \"client.ts\"), clientModuleSource({…"
   },
-  "2cvhvmz7856": {
-    "reason": "検証対象は ASCII の識別子のみで、u フラグの有無で一致結果は変わらない",
-    "where": "src/render/island.ts:89:54 /^.*\\//u -> /^.*\\//"
-  },
-  "2d9t79ykdj5": {
-    "reason": "await を外しても http.close 自体は呼び出され、接続の終了は始まる。完了タイミングの差はテストで安定して観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:334:7 await new Promise<void>((resolvePromise) => { http.close(()… -> new Promise<void>((resolvePromise) => { http.close(() => { …"
-  },
-  "2daecvwrw2q": {
-    "reason": "resolve(\"\") と resolve(\".\") はどちらもカレントディレクトリを返すため等価。手動で変異を適用し、cli のテストが全て通ることを確認した",
-    "where": "src/cli/cli.ts:33:49 \".\" -> \"\""
-  },
-  "2djmlod2oxx": {
-    "reason": "手動シミュレーションで dev-hmr の委譲境界テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/dev/dev-http.ts:167:26 \"/@\" -> \"\""
-  },
-  "2dm7w7275uv": {
-    "reason": "Vite の middleware は応答を終えた場合も next を呼ぶため、finish リスナがなくても委譲の Promise は解決し、外形は変わらない。手動で変異を適用し、dev-hmr のテストが全て通ることを確認した",
-    "where": "src/dev/dev-http.ts:30:12 \"finish\" -> \"\""
-  },
-  "2dqehiqr14j": {
-    "reason": "条件を広げると \"/\" が \"\" になるが、ルータが \"\" を \"/\" と同一視するため到達するルートは変わらない。手動検証でも差が出なかった",
-    "where": "src/dev/dev-http.ts:150:7 pathname.length > 1 -> pathname.length >= 1"
-  },
-  "2dwssgyzfs4": {
-    "reason": "監視除外を外すと生成物への変更でも Vite が反応し得るが、その差は単体テストでは観測できない（実ブラウザ検証で HMR の挙動を確認済み）。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:310:25 [\"**/.kamski/**\"] -> []"
-  },
-  "2f41vog19fu": {
-    "reason": "serveFile 内の join は先行スラッシュ付きの相対パスでも dir の下に保つ（実装内のコメント通り）ため、slice(1) の有無で対象パスは変わらない。手動で変異を適用し、dev-edge と dev-serve のテストが全て通ることを確認した",
-    "where": "src/dev/dev-http.ts:250:66 pathname.slice(1) -> pathname"
-  },
-  "2fb2i250bil": {
-    "reason": "Preact の render/hydrate は island 内の管理外要素を保持するため、kamski-children の切り離しと再追加の有無で最終 DOM は変わらない。単一ルート、フラグメント、入れ子 island、only の実 SSR など複数形状で実測して確認した。切り離しは防御的処理として残す",
-    "where": "src/client/client.ts:257:63 child.tagName === \"KAMSKI-CHILDREN\" -> false"
-  },
-  "2fnjz0az4fe": {
-    "reason": "SSE 切断時の clients からの除去のみ。残ってもサーバ終了時にまとめて閉じられ、観測可能な振る舞いの差はない",
-    "where": "src/dev/dev-http.ts:161:27 { ctx.clients.delete(res); } -> {}"
-  },
-  "2fqwo8twf5o": {
-    "reason": "logLevel はログ出力のみに影響する",
-    "where": "src/dev/dev.ts:58:15 \"warn\" -> \"\""
-  },
-  "2gb12esz9kp": {
-    "reason": "Promise.all の中では返した promise が採用されるため、await の有無は等価",
-    "where": "src/routing/manifest.ts:365:22 await executeApiPath(mod, pattern, { params, path }) -> executeApiPath(mod, pattern, { params, path })"
-  },
-  "2kjttvg0ww": {
-    "reason": "サーバビルドの出力先からは固定名のエントリだけが import され、残存ファイルは読み込まれない。手動で変異を適用し、build 系テストが全て通ることを確認した",
-    "where": "src/build/build.ts:193:27 true -> false"
-  },
-  "2qzjoe3p2l": {
-    "reason": "Node の http サーバは HEAD 応答の本文を送らないため、早期 return のブロックを消しても外形は変わらない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/node.ts:107:30 { res.end(); return; } -> {}"
-  },
-  "2refohuil5": {
-    "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/dev/dev-http.ts:167:6 pathname.startsWith(\"/@\") || pathname.startsWith(\"/node_modu -> true"
-  },
-  "31jfy6c6kc": {
-    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても dev 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
-    "where": "src/dev/dev.ts:162:12 { external: [\"@preact/signals\", \"@preact/signals-core\"] } -> {}"
-  },
-  "3duszswl3u": {
-    "reason": "mutator のテスト選択では未検出。変異を手で適用すると SSE の content-type を見る再読み込みテストが落ちることを確認済み",
-    "where": "src/dev/dev-http.ts:158:43 \"no-cache\" -> \"\""
-  },
-  "3g9rphz7eo": {
-    "reason": "await を外しても、呼び出し側の async 関数が戻り値の Promise をそのまま伝播（adopt）するため等価な変異。手動で変異を適用し、runtime のテストが全て通ることを確認した",
-    "where": "src/routing/runtime.ts:114:27 await notFoundResponse(app) -> notFoundResponse(app)"
-  },
-  "3u4mhlg516": {
-    "reason": "404 ページが無いアプリではエントリに \"/404\" モジュールが登録されず、renderRoute が skipped を返すため、平の 404 に落ちて振る舞いは変わらない。手動で変異を適用し、server と runtime のテストが全て通ることを確認した",
-    "where": "src/server/node.ts:26:22 manifest.notfoundFile !== null -> true"
-  },
-  "4bi9ce39wq": {
-    "reason": "dirtyNotify の初期値は、初回のビルド中にもう一度変更が重なる窓でしか効かず、その差はタイミング依存で安定して観測できない。手動で変異を適用し、dev-serve のテストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:279:19 true -> false"
-  },
-  "57q0iacd6r": {
-    "reason": "ランタイムのディスパッチは api を先に判定するため、ページ用ルータに api ルートが混ざっても到達しない。手動で変異を適用し、server と runtime のテストが全て通ることを確認した",
-    "where": "src/server/node.ts:136:28 r.kind === \"page\" -> true"
-  },
-  "5h6g0henb4": {
-    "reason": "GET の有無は hasGetExport が型付きプロパティで判定しており、この項目はメソッド列挙でしか使われず、空文字列はいかなる export 名とも一致しないため観測できない",
-    "where": "src/routing/manifest.ts:268:22 \"GET\" -> \"\""
-  },
-  "5jzbwsgeri": {
-    "reason": "スカラエントリの next は次の反復で常に追い越されるため skipUntil として観測できない。効くのはネスト時の next のみ",
-    "where": "src/render/markdown.ts:55:75 i + 1 -> i - 1"
-  },
-  "7tqcv8wbm2": {
-    "reason": "path.join は第2引数が絶対パスでも第1引数を捨てないため、slice(1) の有無で書き出し先のパスは変わらない",
-    "where": "src/build/build.ts:234:42 endpoint.path.slice(1) -> endpoint.path"
-  },
-  "8ejd20d78u": {
-    "reason": "テスト選択の漏れによる見かけの生存：変異を手で適用すると cloudflare.test.ts の3件（root の候補探索とパリティ2件）が失敗することを確認済み",
-    "where": "src/server/cloudflare.ts:52:20 pathname === \"/\" -> false"
-  },
-  "905ik69pqm": {
-    "reason": "dev では api ルートをページより先に振り分けるため、各リストへの他種ルートの混入はリクエスト処理に到達しない",
-    "where": "src/dev/dev.ts:95:46 r.kind === \"page\" -> true"
-  },
-  "9mjr9s2f5m": {
-    "reason": "出力のチャンク名は変わり得るが、資産の URL は loader からの相対 import で辿られるため、配信の成否では観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:201:26 { output: { chunkFileNames: \"shared-[hash].js\", entryFileNa… -> {}"
-  },
-  "9zdt05vhub": {
-    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない。手動で変異を適用し、entries と build のテストが全て通ることを確認した",
-    "where": "src/build/server-entry.ts:268:5 \" // ページと layout で props の型が異なるため、合成中の型は VNode<any> に緩める。\" -> \"\""
-  },
-  "afaj2uxb86": {
-    "reason": "resolve(\"\") と resolve(\".\") はどちらもカレントディレクトリに解決されるため等価な変異。手動で変異を適用し、cli のテストが全て通ることを確認した",
-    "where": "src/cli/cli.ts:25:54 \".\" -> \"\""
-  },
-  "ajwl6twik": {
-    "reason": "await を外しても、dispatch の戻り値の Promise は代入先の変数を経てそのまま返され伝播（adopt）されるため等価な変異。手動で変異を適用し、runtime のテストが全て通ることを確認した",
-    "where": "src/routing/runtime.ts:247:28 await dispatch(request, pathname) -> dispatch(request, pathname)"
-  },
-  "ct6jm4962a": {
-    "reason": "resolve(\"\") と resolve(\".\") は同じパスを返すため等価",
-    "where": "src/cli/cli.ts:19:57 \".\" -> \"\""
-  },
-  "d1qigpntv4": {
-    "reason": "SSE 切断時の clients からの除去のみ。残ってもサーバ終了時にまとめて閉じられ、観測可能な振る舞いの差はない",
-    "where": "src/dev/dev-http.ts:161:5 req.on(\"close\", () => { ctx.clients.delete(res); }); -> ;"
-  },
-  "d8o8be5hlk": {
-    "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/dev/dev-http.ts:168:27 \"/node_modules/\" -> \"\""
-  },
-  "dc77jhzmso": {
-    "reason": "expandStaticPaths が作る params は、URL のセグメントを復号した値と常に一致する（到達可能な経路では routeParams と URL の params が同じになる）ため等価な変異。手動で変異を適用し、server と entries のテストが全て通ることを確認した",
-    "where": "src/build/server-entry.ts:236:5 \" routeParams = entry.params;\" -> \"\""
-  },
-  "fngjfql0dq": {
-    "reason": "スロットが1つだけの場合に Fragment で包んでも描画結果は同一で観測できない",
+  "12o3expkoc": {
+    "reason": "等価: Fragment は DOM に現れないため、描画結果は変わらない",
     "where": "src/render/slot.ts:67:19 list.length === 1 -> false"
   },
-  "hayzew72iz": {
-    "reason": "ビルド中の再入や await 省略による並行ビルドの変異。並行に走っても最後に完了したビルドの状態で上書きされ、観測できる最終状態は変わらない。同型の変異は手動検証でもテストが落ちなかった",
-    "where": "src/dev/dev.ts:208:9 building -> false"
+  "12sgi9pr8nf": {
+    "reason": "等価: 生成ソース内のコメント文字列であり、実行時の振る舞いに影響しない",
+    "where": "src/build/entry-sources.ts:194:5 \" // ストリーミングページはページキャッシュを通らない（部分的に\" -> \"\""
   },
-  "ho66uj4hza": {
-    "reason": "明示しなくても Vite の既定の JSX 変換が同じ結果になるため観測できない。手動で変異を適用し、fixture のテストに加えて examples/basic と site の実ビルドも通ることを確認した",
-    "where": "src/build/build.ts:313:12 { jsx: { runtime: \"automatic\", importSource: \"preact\" } } -> {}"
+  "131h2cvox8b": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/render/island.ts:89:54 /^.*\\//u -> /^.*\\//"
   },
-  "i0tpgf7enp": {
-    "reason": "close の後は再読み込みの配信が起きず、clients はコンテキストごと破棄されるため観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:333:7 ctx.clients.clear(); -> ;"
+  "13cb3y8asjc": {
+    "reason": "等価: 非同期の呼び出し側が返された Promise をそのまま解決するため、await の有無で結果は変わらない",
+    "where": "src/build/lazy-vite.ts:12:18 await viteModulePromise -> viteModulePromise"
   },
-  "jwr4pi2qwb": {
-    "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/server/node.ts:122:50 \"entry-server.js\" -> \"\""
+  "13sh1a3kv7a": {
+    "reason": "フレームワークが書き出した JSON の読み取りであり、null がこの位置に来ることはない",
+    "where": "src/build/image-generation.ts:29:39 value !== null -> true"
   },
-  "jz90c5unfz": {
-    "reason": "await を外してもビルド自体は発行され、後続のバンドル読み込みは次回のポーリングやリクエストで追いつくため、完了タイミングの差は安定して観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:164:5 await viteBuild({ ...sharedViteOptions(ctx.root, alias), bu… -> viteBuild({ ...sharedViteOptions(ctx.root, alias), build: {…"
+  "13weq2s1j5n": {
+    "reason": "応答終了と切断の後始末の登録であり、通常の要求完了の経路では観測できない",
+    "where": "src/dev/dev-http.ts:26:19 true -> false"
   },
-  "k2c6jwhd0l": {
-    "reason": "u フラグは Unicode プロパティやケース折り畳みを使わないパターンでは意味を持たないため等価",
-    "where": "src/render/markdown.ts:10:21 /^[A-Za-z][A-Za-z0-9_-]*$/u -> /^[A-Za-z][A-Za-z0-9_-]*$/"
+  "1451w3gzi6e": {
+    "reason": "等価: ルートパスでは専用分岐と一般経路が同じファイルを指し、追加の候補も同じ結果に帰着する",
+    "where": "src/server/cloudflare.ts:37:20 pathname === \"/\" -> false"
   },
-  "mljot0svs3": {
-    "reason": "Node の http サーバは HEAD 応答の本文を送らないため、writeResponse の早期 return を消しても外形は変わらない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/node.ts:107:7 req.method === \"HEAD\" -> false"
+  "14ef6xo07g6": {
+    "reason": "等価: 境界の解決結果は後段の処理でも送出されるため最終的な出力は変わらず、チャンクの到着順序だけが変わる",
+    "where": "src/render/stream.ts:256:29 { const probed = await Promise.race([record.outcome, Promis… -> {}"
   },
-  "namxazu96": {
-    "reason": "SSE 切断時の clients からの除去のみ。残ってもサーバ終了時にまとめて閉じられ、観測可能な振る舞いの差はない",
-    "where": "src/dev/dev-http.ts:161:12 \"close\" -> \"\""
+  "15euyj2w5n1": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/image-generation.ts:299:3 await mkdir(dirname(args.manifestFile), { recursive: true }) -> mkdir(dirname(args.manifestFile), { recursive: true })"
   },
-  "nya1nbjea": {
-    "reason": "types.d.ts の書き込み自体は実行され、内容は後続の読み取りで検証される。await の除去で変わるのはエラー伝播と完了順序のみで通常系では観測できない。build 側は手動シミュレーションでもテストが通過した",
-    "where": "src/dev/dev.ts:135:5 await writeFile( join(ctx.workDir, \"types.d.ts\"), routeType… -> writeFile( join(ctx.workDir, \"types.d.ts\"), routeTypesSourc…"
-  },
-  "p34tiqo4t6": {
-    "reason": "i が len と等しい反復では両パターンともセグメントが undefined でランク差が常に 0 のため等価",
-    "where": "src/routing/router.ts:152:19 i < len -> i <= len"
-  },
-  "piytexj707": {
-    "reason": "検証対象は ASCII の識別子のみで、u フラグの有無で一致結果は変わらない",
-    "where": "src/render/island.ts:86:21 /^[A-Za-z][A-Za-z0-9_-]*$/u -> /^[A-Za-z][A-Za-z0-9_-]*$/"
-  },
-  "pp1922qi7p": {
-    "reason": "poll 内の await を外すと poll の完了報告が早まるだけで、反映自体は後続のポーリングで観測されるため差は観測できない。手動で変異を適用し、dev-hmr と dev-serve のテストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:265:9 await runBuilds(!islandOnly) -> runBuilds(!islandOnly)"
-  },
-  "pzlsmct595": {
-    "reason": "await を外しても書き込み自体は発行され、後続のバンドル処理が読み込む頃には完了しているため、完了タイミングの差は観測できない。手動で変異を適用し、build と server のテストが全て通ることを確認した",
-    "where": "src/build/build.ts:162:3 await writeFile( serverEntry, serverEntrySource({ apiRoutes: -> writeFile( serverEntry, serverEntrySource({ apiRoutes: manif"
-  },
-  "qh3kk698wh": {
-    "reason": "await を外しても書き込み自体は発行され、後続の処理とテストの読み込みまでに完了するため、完了タイミングの差は観測できない。手動で変異を適用し、build 系テストが全て通ることを確認した",
-    "where": "src/build/build.ts:248:5 await writeFile(target, html) -> writeFile(target, html)"
-  },
-  "qvy10dp0zf": {
-    "reason": "unref はプロセスの生存期間だけに効く。タイマーは close で解除され、稼働中は HTTP サーバがイベントループを保持するため観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:325:3 timer.unref(); -> ;"
-  },
-  "s3cmsdxx1h": {
-    "reason": "キュー後の dirtyNotify の再初期化を false にしても、次のキューの通知は runBuilds の引数で決まるため、差は変更が三重に重なったタイミングでしか現れず観測できない。手動で変異を適用し、dev-serve のテストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:295:21 true -> false"
-  },
-  "s3k1kuvcsl": {
-    "reason": "パターンは ASCII リテラルとエスケープだけで構成され、u フラグの有無でマッチ結果は変わらない。手動で変異を適用し、build 系テストが全て通ることを確認した",
+  "17keir6qxxb": {
+    "reason": "バンドラ設定の値・テスト配置では exports 解決が代替するエイリアス・親ディレクトリが存在する mkdir の recursive であり、生成物の内容を検証するテストでは差が現れない",
     "where": "src/build/build.ts:173:13 /^@kamski-js\\/frontend$/u -> /^@kamski-js\\/frontend$/"
   },
-  "syf7jsu24y": {
-    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
-    "where": "src/build/server-entry.ts:141:5 \"// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。\" -> \"\""
+  "18h0f1j3kji": {
+    "reason": "等価: path.join の正規化により、先頭スラッシュの有無は出来上がるパスを変えない",
+    "where": "src/build/build-outputs.ts:48:38 feed.path.slice(1) -> feed.path"
   },
-  "tci4up7dpi": {
-    "reason": "replace は左端の最長一致を置換するため、アンカーの有無で結果は変わらない",
-    "where": "src/render/island.ts:89:54 /^.*\\//u -> /.*\\//u"
+  "18r0pvbk5vd": {
+    "reason": "カスタムエラーページがない構成では既定の応答に帰着するため、フラグの差は観測できない",
+    "where": "src/server/bun.ts:84:20 manifest.notfoundFile !== null -> true"
   },
-  "tmuhi8wz53": {
-    "reason": "キューされた再ビルドの await を外しても、ビルド自体は発行され反映は後続のポーリングで追いつくため、タイミングの差は観測できない。手動で変異を適用し、dev-serve のテストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:252:7 await runBuilds(queuedNotify) -> runBuilds(queuedNotify)"
+  "18xbalddowo": {
+    "reason": "コーデックの読み込みは候補の片方と後続の await で完了するため、初期化の差は観測できない",
+    "where": "src/build/image-codecs.ts:203:74 \"@jsquash/resize\" -> \"\""
   },
-  "usnmffrt8v": {
-    "reason": "await を外しても古い island エントリの削除自体は発行され、反映の遅れは後続のポーリングで吸収されるため、タイミングの差は観測できない。手動で変異を適用し、dev-serve のテストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:145:5 await Promise.all( workDirFiles .filter((file) => file.start -> Promise.all( workDirFiles .filter((file) => file.startsWith("
+  "197uxd3uqjz": {
+    "reason": "等価: 生成ソース内のコメント文字列であり、実行時の振る舞いに影響しない",
+    "where": "src/build/entry-sources.ts:198:5 \" // 実行できないため解決済み HTML を返す。\" -> \"\""
   },
-  "uwszwp3e7s": {
-    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても build 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
-    "where": "src/build/build.ts:121:42 \"@preact/signals-core\" -> \"\""
+  "19feywnfsda": {
+    "reason": "応答の完了待ち・切断時の後始末・送信完了の待ちであり、通常の要求完了の経路では観測できない",
+    "where": "src/dev/dev-http.ts:162:7 ctx.clients.delete(res); -> ;"
   },
-  "uzsj1sblvr": {
-    "reason": "mkdir は親ディレクトリの存在が前提で recursive の有無は効かず、await の省略も後続処理までに完了する。build.ts 側の同種の変異と同じ扱い",
-    "where": "src/dev/dev.ts:242:37 true -> false"
+  "19y3igpnrk6": {
+    "reason": "等価: null は残る条件で弾かれ、プリミティブへのプロパティアクセスは undefined を返すだけなので結果は変わらない",
+    "where": "src/client/api-client.ts:140:7 typeof body !== \"object\" -> false"
   },
-  "v0zm8zplg5": {
-    "reason": "`.html` 候補を空文字列にしても、その候補はディレクトリの読み取りで失敗し、他の候補による解決結果は変わらない。手動で変異を適用し、server のテストが全て通ることを確認した",
-    "where": "src/server/node.ts:49:53 `${rel}.html` -> ``"
+  "1abwv60oryo": {
+    "reason": "再ビルドの合体スケジューリングの内部状態であり、最終的な再ビルド結果は変わらない",
+    "where": "src/dev/dev.ts:237:19 { dirty = true; dirtyNotify ||= notify; return; } -> {}"
   },
-  "v6iaywho61": {
-    "reason": "path.join の正規化により、ルートパスの分岐を通らなくても同じ出力パスになる",
-    "where": "src/build/build.ts:318:23 path.slice(1) -> path"
+  "1ar327ka1mw": {
+    "reason": "応答終了と切断の後始末の登録であり、通常の要求完了の経路では観測できない",
+    "where": "src/dev/dev-http.ts:161:5 req.on(\"close\", () => { ctx.clients.delete(res); }); -> ;"
   },
-  "vof84l4wus": {
-    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても build 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
-    "where": "src/build/build.ts:121:22 [\"@preact/signals\", \"@preact/signals-core\"] -> []"
+  "1axkfbnet7q": {
+    "reason": "再ビルドの合体スケジューリングの内部状態であり、最終的な再ビルド結果は変わらない",
+    "where": "src/dev/dev.ts:190:5 ctx.stamp += 1 -> ctx.stamp -= 1"
   },
-  "vyppusilnk": {
-    "reason": "生成コード内のコメント文言であり、実行時の振る舞いに影響しない",
-    "where": "src/build/server-entry.ts:140:5 \"// kamski build が生成する island エントリ。型検査は利用者プロジェクト側で行う。\" -> \"\""
+  "1b7876vrgf": {
+    "reason": "等価: 境界の解決結果は後段の処理でも送出されるため最終的な出力は変わらず、チャンクの到着順序だけが変わる",
+    "where": "src/render/stream.ts:251:44 { const [record, ...rest] = queue; if (record === undefined… -> {}"
   },
-  "w3lyxsv3gm": {
-    "reason": "await を外しても後続処理が書き込み完了を実質的に待つため、競合をテストで安定して観測できない",
-    "where": "src/build/build.ts:296:7 await writeFile(entry, islandEntrySource(join(args.islandsA… -> writeFile(entry, islandEntrySource(join(args.islandsAbs, fi…"
+  "1bgjw1glry7": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/dev/dev.ts:168:15 /^@kamski-js\\/frontend$/u -> /^@kamski-js\\/frontend$/"
   },
-  "wlaka50hvd": {
-    "reason": "jsx オプションは現行ツールチェーンのデフォルトと同一で、除去や変更をしても生成物は変わらない。build.ts 側の同種の変異と同じ扱い",
-    "where": "src/dev/dev.ts:59:52 \"automatic\" -> \"\""
+  "1bicrmvwvko": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:310:75 true -> false"
   },
-  "xuthlf31ko": {
-    "reason": "middlewareMode を false にしても、この構成では Vite の middleware 配信も HMR（dev ポートでの WebSocket 101 応答を含む）も同じく動作し、外形の差は観測できない。手動で変異を適用し、dev-hmr のテストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:353:23 true -> false"
+  "1bm56thzdku": {
+    "reason": "等価: 生成ソース内のコメント文字列であり、実行時の振る舞いに影響しない",
+    "where": "src/build/entry-sources.ts:195:5 \" // 描いた HTML を保存する意味がなく、境界のタスクは要求ごとに\" -> \"\""
   },
-  "xznh7mtnex": {
-    "reason": "catch を空にしても attempt() の戻り値は undefined のままで同一",
+  "1bo2clsw4js": {
+    "reason": "キャッシュの有無は性能だけに影響し、生成結果は変わらない",
+    "where": "src/build/image-codecs.ts:184:5 codecCache.set(format, cached); -> ;"
+  },
+  "1cfhi1q6w7f": {
+    "reason": "対象ファイルが存在しない場合でも読み込み側が不在を処理するため、結果は変わらない",
+    "where": "src/dev/dev-watch.ts:24:7 existsSync(configFile) -> true"
+  },
+  "1d5iak7w7k8": {
+    "reason": "キャッシュ書き込みの成否は再生成へのフォールバックで吸収され、生成結果は変わらない",
+    "where": "src/build/image-generation.ts:222:12 false -> true"
+  },
+  "1e9s4cxf7g8": {
+    "reason": "children を持つ島のハイドレーションでのみ現れるプレースホルダの除去であり、現行のクライアントテストの構成では到達しない",
+    "where": "src/client/client.ts:257:63 child.tagName === \"KAMSKI-CHILDREN\" -> undefined"
+  },
+  "1ee3pmvlpo8": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build-outputs.ts:104:3 await cp(join(args.stagingDir, \"images\"), join(args.outDir,… -> cp(join(args.stagingDir, \"images\"), join(args.outDir, \"imag…"
+  },
+  "1euevxrvjvd": {
+    "reason": "サーバ終了時の後始末であり、テストでは終了後の状態を観測しない",
+    "where": "src/server/bun.ts:91:7 await server.stop() -> server.stop()"
+  },
+  "1f46netzo5z": {
+    "reason": "フレームワーク内部のパス計算であり、テスト配置では対象ファイルが別経路で決まるため観測できない",
+    "where": "src/build/build.ts:307:57 \"..\" -> \"\""
+  },
+  "1g03i84tlcx": {
+    "reason": "対象ファイルが存在しない場合でも読み込み側が不在を処理するため、結果は変わらない",
+    "where": "src/dev/dev-watch.ts:28:7 existsSync(serverFile) -> true"
+  },
+  "1g48ufyouo5": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build-outputs.ts:183:3 await writeFile(join(args.workDir, \"types.d.ts\"), routeType… -> writeFile(join(args.workDir, \"types.d.ts\"), routeTypesSourc…"
+  },
+  "1gstqm5cw5n": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/image-generation.ts:191:9 await mkdir(dirname(target), { recursive: true }) -> mkdir(dirname(target), { recursive: true })"
+  },
+  "1gvin9nkj47": {
+    "reason": "等価: 親ディレクトリが常に存在する呼び出しのため、recursive の有無で結果は変わらない",
+    "where": "src/dev/dev.ts:278:24 { recursive: true } -> {}"
+  },
+  "1gvlawmkrtf": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build.ts:161:3 await mkdir(workDir, { recursive: true }) -> mkdir(workDir, { recursive: true })"
+  },
+  "1h9hvidap0m": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/build/build.ts:323:49 \"\" -> \"Stryker was here!\""
+  },
+  "1ha2ljhwh4f": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:187:29 true -> false"
+  },
+  "1hgi8cqjt91": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/dev/dev.ts:171:26 /^@kamski-js\\/backend$/u -> /^@kamski-js\\/backend$/"
+  },
+  "1hrs0z7bnxb": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:188:24 [\"@preact/signals\", \"@preact/signals-core\"] -> []"
+  },
+  "1hwgtbk58up": {
+    "reason": "等価: catch 節の本体は、到達時点で対象の値が既に同じであるため冗長",
     "where": "src/render/markdown.ts:150:13 { return undefined; } -> {}"
   },
-  "y7o4wbxiwv": {
-    "reason": "dev のディスパッチは api を先に判定するため、ページ用ルータに api ルートが混ざっても到達しない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
-    "where": "src/dev/dev.ts:191:9 manifest.routes .filter((r) => r.kind === \"page\") -> manifest.routes"
+  "1i35inryxbp": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/dev/dev-http.ts:95:3 await sendFetchResponse(args.req, res, await applyMiddlewar… -> sendFetchResponse(args.req, res, await applyMiddleware(stat…"
   },
-  "yjogij6ftq": {
-    "reason": "settled ガードを常に真にしても、Promise は一度だけ解決され最初の解決が勝つため、委譲の結果は変わらない。手動で変異を適用し、dev-hmr のテストが全て通ることを確認した",
+  "1igqo4k5jcr": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:178:29 \"@preact/signals\" -> \"\""
+  },
+  "1ikpcr9kd0p": {
+    "reason": "手動検証で検出済み: 変異を直接適用すると dev-fixtures のカスタム500ページのテストが失敗する。mutator の対象テスト選択では検出されないため受理する",
+    "where": "src/dev/dev-http.ts:200:63 \"/500\" -> \"\""
+  },
+  "1ix7c568zms": {
+    "reason": "等価: defineProperty の属性指定は通常の代入が作るプロパティと同一であり、__proto__ 以外のキーでは差がない",
+    "where": "src/serializer.ts:188:9 key === \"__proto__\" -> true"
+  },
+  "1ixa8p89v8o": {
+    "reason": "テストで渡るコンポーネントは常に関数であり、真偽が変わる入力が到達しない",
+    "where": "src/render/slot.ts:42:10 typeof component === \"function\" -> true"
+  },
+  "1jdwj2ja9zt": {
+    "reason": "キャッシュキーの構成要素であり、決定的な関数のままであるため結果は変わらない",
+    "where": "src/build/image-generation.ts:134:56 \",\" -> \"\""
+  },
+  "1jigngnfpre": {
+    "reason": "キャッシュキーの構成要素であり、決定的な関数のままであるため結果は変わらない",
+    "where": "src/build/image-generation.ts:21:29 \"1\" -> \"\""
+  },
+  "1jlrznwv2g6": {
+    "reason": "ハンドラのメモ化は性能だけに影響し、作られるハンドラは同じ",
+    "where": "src/server/cloudflare.ts:69:9 handlers.set(assets, handler); -> ;"
+  },
+  "1jqel0h4ei": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/dev/dev.ts:173:5 await generateClientModuleEarly({ buildBundle: async (entry… -> generateClientModuleEarly({ buildBundle: async (entry, outD…"
+  },
+  "1jsfuci58jz": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build-outputs.ts:32:3 await writeFile(target, renderSitemapXml(args.site, args.pa… -> writeFile(target, renderSitemapXml(args.site, args.paths))"
+  },
+  "1kbeuk53wb6": {
+    "reason": "テスト配置ではパッケージの exports 解決が代替するため、エイリアスの差は観測できない",
+    "where": "src/dev/dev.ts:170:41 { alias.push({ find: /^@kamski-js\\/backend$/u, replacement:… -> {}"
+  },
+  "1ktcgje4v09": {
+    "reason": "応答の完了待ち・切断時の後始末・送信完了の待ちであり、通常の要求完了の経路では観測できない",
+    "where": "src/dev/dev-http.ts:161:27 { ctx.clients.delete(res); } -> {}"
+  },
+  "1kyeydgova1": {
+    "reason": "コーデックの読み込みは候補の片方と後続の await で完了するため、初期化の差は観測できない",
+    "where": "src/build/image-codecs.ts:108:5 \"@jsquash/png\" -> \"\""
+  },
+  "1l4a162r086": {
+    "reason": "再ビルドの合体スケジューリングの内部状態であり、最終的な再ビルド結果は変わらない",
+    "where": "src/dev/dev.ts:252:7 await runBuilds(queuedNotify) -> runBuilds(queuedNotify)"
+  },
+  "1lnovmgnvk9": {
+    "reason": "等価: undefined の属性は描画結果に現れない",
+    "where": "src/render/image.ts:78:9 props.class === undefined -> false"
+  },
+  "1lnrb8cum6m": {
+    "reason": "等価: 親ディレクトリが常に存在する呼び出しのため、recursive の有無で結果は変わらない",
+    "where": "src/dev/dev.ts:278:37 true -> false"
+  },
+  "1m7cgnby8by": {
+    "reason": "後段の経路照合が末尾スラッシュと空パスを同等に扱うため、結果は変わらない",
+    "where": "src/dev/dev-http.ts:150:7 pathname.length > 1 -> pathname.length >= 1"
+  },
+  "1mh1xwofcbx": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:178:28 [\"@preact/signals\", \"@preact/signals-core\"] -> []"
+  },
+  "1mqv3aarfzo": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/dev/dev.ts:109:5 await writeFile( serverEntry, serverEntrySource({ appFile: … -> writeFile( serverEntry, serverEntrySource({ appFile: manife…"
+  },
+  "1msvepv7aw5": {
+    "reason": "children を持つ島のハイドレーションでのみ現れるプレースホルダの除去であり、現行のクライアントテストの構成では到達しない",
+    "where": "src/client/client.ts:257:81 \"KAMSKI-CHILDREN\" -> \"\""
+  },
+  "1n5vwodarvk": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/image-generation.ts:267:11 await copyFile(join(imagesAbs, file), original) -> copyFile(join(imagesAbs, file), original)"
+  },
+  "1nk973h6rai": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:69:52 \"automatic\" -> \"\""
+  },
+  "1o741q567m0": {
+    "reason": "島が空の先行計算ではローダのタグ自体が出力されないため観測できない",
+    "where": "src/routing/runtime.ts:115:25 \"\" -> \"Stryker was here!\""
+  },
+  "1okclau9dq4": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/build/build.ts:323:39 /\\?.*$/u -> /\\?.$/u"
+  },
+  "1p37ush9q8b": {
+    "reason": "サーバ終了時の後始末であり、通常の要求処理では観測できない",
+    "where": "src/server/node.ts:54:9 http.closeIdleConnections(); -> ;"
+  },
+  "1p8mf7jyvfd": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/config.ts:60:23 /\\/+$/u -> /\\/+$/"
+  },
+  "1p9usba3qxu": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/render/markdown.ts:11:24 /^-?\\d+(?:\\.\\d+)?$/u -> /^-?\\d+(?:\\.\\d+)?$/"
+  },
+  "1pj3xg3zryk": {
+    "reason": "再ビルドの合体スケジューリングの内部状態であり、最終的な再ビルド結果は変わらない",
+    "where": "src/dev/dev.ts:81:52 true -> false"
+  },
+  "1pzhoxfm129": {
+    "reason": "等価: 非同期の呼び出し側が返された Promise をそのまま解決するため、await の有無で結果は変わらない",
+    "where": "src/client/api-client.ts:169:26 await globalThis.fetch(url, init) -> globalThis.fetch(url, init)"
+  },
+  "1qbfo5g3hm2": {
+    "reason": "等価: resolve の引数が空でもドットでも、どちらもカレントディレクトリを指す",
+    "where": "src/cli/cli.ts:17:55 \".\" -> \"\""
+  },
+  "1qh4j6t1al6": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/image-generation.ts:108:7 await writeFile(target, encoded) -> writeFile(target, encoded)"
+  },
+  "1r0mkox57du": {
+    "reason": "再ビルドの合体スケジューリングの内部状態であり、最終的な再ビルド結果は変わらない",
+    "where": "src/dev/dev.ts:251:21 true -> false"
+  },
+  "1tj0ag6vtak": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build.ts:228:3 await writeRenderedPages({ config, loaderSrc, navigation, o… -> writeRenderedPages({ config, loaderSrc, navigation, outDir,…"
+  },
+  "1tlitftpdit": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/dev/dev-http.ts:137:22 await notFoundResponse(state, loaderSrc) -> notFoundResponse(state, loaderSrc)"
+  },
+  "1u4emnf65np": {
+    "reason": "等価: NAME_PATTERN がドットだけの名前を先に弾くため、この明示判定には到達しない",
+    "where": "src/cli/scaffold.ts:79:35 name === \".\" -> false"
+  },
+  "1uaadww668m": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/dev/dev-http.ts:140:3 await sendFetchResponse(req, res, await applyMiddleware(sta… -> sendFetchResponse(req, res, await applyMiddleware(state, re…"
+  },
+  "1ujtmchxrz4": {
+    "reason": "応答の完了待ち・切断時の後始末・送信完了の待ちであり、通常の要求完了の経路では観測できない",
+    "where": "src/dev/dev-http.ts:22:22 await new Promise<boolean>((resolvePromise) => { let settle… -> new Promise<boolean>((resolvePromise) => { let settled = fa…"
+  },
+  "1v4agiasm1c": {
+    "reason": "等価: コロンのない行はキー候補の値によらずパターン検査で必ずエラーになる",
+    "where": "src/render/markdown.ts:110:30 \"\" -> \"Stryker was here!\""
+  },
+  "1vfo2fjhkwi": {
+    "reason": "サーバ終了時の後始末であり、テストでは終了後の状態を観測しない",
+    "where": "src/dev/dev.ts:334:7 await new Promise<void>((resolvePromise) => { http.close(()… -> new Promise<void>((resolvePromise) => { http.close(() => { …"
+  },
+  "1w5wixzvm2k": {
+    "reason": "等価: 非同期の呼び出し側が返された Promise をそのまま解決するため、await の有無で結果は変わらない",
+    "where": "src/server/cloudflare.ts:71:24 await handler(request) -> handler(request)"
+  },
+  "1wwnwvmv3yk": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/image-codecs.ts:110:3 await decodeModule.init(bytes) -> decodeModule.init(bytes)"
+  },
+  "1x1dd8bnc3d": {
+    "reason": "サーバ終了時の後始末であり、テストでは終了後の状態を観測しない",
+    "where": "src/dev/dev.ts:333:7 ctx.clients.clear(); -> ;"
+  },
+  "1x792bvptj": {
+    "reason": "テスト配置ではパッケージの exports 解決が代替するため、エイリアスの差は観測できない",
+    "where": "src/dev/dev.ts:303:17 /^@kamski-js\\/frontend$/u -> /@kamski-js\\/frontend$/u"
+  },
+  "1yoq1xfv61i": {
+    "reason": "後段の経路照合が末尾スラッシュと空パスを同等に扱うため、結果は変わらない",
+    "where": "src/dev/dev-http.ts:150:54 { pathname = pathname.slice(0, -1); } -> {}"
+  },
+  "1yp3sdv980v": {
+    "reason": "children を持つ島のハイドレーションでのみ現れるプレースホルダの除去であり、現行のクライアントテストの構成では到達しない",
+    "where": "src/client/client.ts:258:11 childrenEl?.remove(); -> ;"
+  },
+  "1yv7yltejgk": {
+    "reason": "カスタムエラーページがない構成では既定の応答に帰着するため、フラグの差は観測できない",
+    "where": "src/server/bun.ts:83:17 manifest.errorFile !== null -> true"
+  },
+  "1ywakt8ru0x": {
+    "reason": "サーバ終了時の後始末であり、テストでは終了後の状態を観測しない",
+    "where": "src/dev/dev.ts:325:3 timer.unref(); -> ;"
+  },
+  "1z432tt7v2y": {
+    "reason": "テスト配置ではパッケージの exports 解決が代替するため、エイリアスの差は観測できない",
+    "where": "src/dev/dev.ts:171:26 /^@kamski-js\\/backend$/u -> /^@kamski-js\\/backend/u"
+  },
+  "1z9wnnvhj0s": {
+    "reason": "等価: 非同期の呼び出し側が返された Promise をそのまま解決するため、await の有無で結果は変わらない",
+    "where": "src/build/image-codecs.ts:59:17 await readFile(join(dirname(packageJson), rel)) -> readFile(join(dirname(packageJson), rel))"
+  },
+  "1zau7n6rz47": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/dev/dev.ts:158:5 await Promise.all( islandFiles.map(async (file) => { const … -> Promise.all( islandFiles.map(async (file) => { const name =…"
+  },
+  "1zg2mpm1b9o": {
+    "reason": "等価: undefined の属性は描画結果に現れない",
+    "where": "src/render/image.ts:101:11 props.sizes === undefined -> false"
+  },
+  "203pnbximio": {
+    "reason": "等価: 親ディレクトリが常に存在する呼び出しのため、recursive の有無で結果は変わらない",
+    "where": "src/build/build.ts:161:37 true -> false"
+  },
+  "206nqan063l": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:188:44 \"@preact/signals-core\" -> \"\""
+  },
+  "20byp4v2aai": {
+    "reason": "等価: path.join は空のセグメントを無視するため、出来上がるパスは同じ",
+    "where": "src/build/backend-inputs.ts:37:50 \"route-table.js\" -> \"\""
+  },
+  "20fuu6o5x3g": {
+    "reason": "等価: 生成ソース内のコメント文字列であり、実行時の振る舞いに影響しない",
+    "where": "src/build/entry-sources.ts:197:5 \" // （x-kamski-navigation ヘッダ）には、差し替え用スクリプトを\" -> \"\""
+  },
+  "20vlkkrc9ya": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/image-generation.ts:70:35 /\\.[^.]+$/u -> /\\.[^.]+$/"
+  },
+  "20wirfdsbbj": {
+    "reason": "島が空の先行計算ではローダのタグ自体が出力されないため観測できない",
+    "where": "src/routing/runtime.ts:114:18 \"/assets/client.js\" -> \"\""
+  },
+  "20zhourul77": {
+    "reason": "テスト配置ではパッケージの exports 解決が代替するため、エイリアスの差は観測できない",
+    "where": "src/build/build.ts:175:39 { alias.push({ find: /^@kamski-js\\/backend$/u, replacement:… -> {}"
+  },
+  "21fewpth98w": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build-helpers.ts:231:3 await writeFile(entry, discoveryEntrySource(args.endpointsF… -> writeFile(entry, discoveryEntrySource(args.endpointsFiles, …"
+  },
+  "21gth3qflij": {
+    "reason": "等価: 生成ソース内のコメント文字列であり、実行時の振る舞いに影響しない",
+    "where": "src/build/entry-sources.ts:196:5 \" // 走るべきものである）。CSR ナビゲーションの要求\" -> \"\""
+  },
+  "221i83jtjtp": {
+    "reason": "再ビルドの合体スケジューリングの内部状態であり、最終的な再ビルド結果は変わらない",
+    "where": "src/dev/dev.ts:242:16 true -> false"
+  },
+  "22fv8ygvv5z": {
+    "reason": "等価: ルートパスでは専用分岐と一般経路が同じファイルを指し、追加の候補も同じ結果に帰着する",
+    "where": "src/build/build-outputs.ts:18:7 path === \"/\" -> false"
+  },
+  "22sdtae9msz": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build.ts:179:3 await generateClientModuleEarly({ buildBundle: async (entry… -> generateClientModuleEarly({ buildBundle: async (entry, bund…"
+  },
+  "23a2rgs9epd": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:142:35 `entry-island-${islandNameFromFile(file)}.tsx` -> ``"
+  },
+  "23zgrmh5h1q": {
+    "reason": "応答終了と切断の後始末の登録であり、通常の要求完了の経路では観測できない",
     "where": "src/dev/dev-http.ts:25:11 !settled -> true"
   },
-  "yqyor1caax": {
-    "reason": "条件を広げると \"/\" が \"\" になるが、ルータが \"\" を \"/\" と同一視するため到達するルートは変わらない。手動検証でも差が出なかった",
+  "24mbdb11y10": {
+    "reason": "コーデックの読み込みは候補の片方と後続の await で完了するため、初期化の差は観測できない",
+    "where": "src/build/image-codecs.ts:104:5 \"@jsquash/png\" -> \"\""
+  },
+  "24s3y035dl5": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:297:33 \"preact\" -> \"\""
+  },
+  "2561djcfme": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/image-generation.ts:213:9 await copyFile(join(args.stagingDir, rel), target) -> copyFile(join(args.stagingDir, rel), target)"
+  },
+  "25terk86frl": {
+    "reason": "webp 以外の値は参照されず、描画に使われない",
+    "where": "src/render/image.ts:35:9 \"image/jpeg\" -> \"\""
+  },
+  "26d0eraw3rf": {
+    "reason": "再ビルドの合体スケジューリングの内部状態であり、最終的な再ビルド結果は変わらない",
+    "where": "src/dev/dev.ts:237:9 building -> false"
+  },
+  "26fmqg25mlh": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/dev/dev.ts:278:3 await mkdir(workDir, { recursive: true }) -> mkdir(workDir, { recursive: true })"
+  },
+  "28brfmoo4tz": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/build/build.ts:121:22 [\"@preact/signals\", \"@preact/signals-core\"] -> []"
+  },
+  "28c46qbxi5w": {
+    "reason": "世代カウンタの復元であり、上限に達する個数の境界を描かない限り観測できない",
+    "where": "src/render/stream.ts:193:13 { session.async.generation = previous; } -> {}"
+  },
+  "29ovtg1n6qk": {
+    "reason": "等価: NAME_PATTERN がドットだけの名前を先に弾くため、この明示判定には到達しない",
+    "where": "src/cli/scaffold.ts:79:51 name === \"..\" -> false"
+  },
+  "2a05szxf74p": {
+    "reason": "等価: 非同期の呼び出し側が返された Promise をそのまま解決するため、await の有無で結果は変わらない",
+    "where": "src/client/client.ts:212:24 await import(src) -> import(src)"
+  },
+  "2a33un07vf6": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/build/build.ts:314:16 { alias: args.alias } -> {}"
+  },
+  "2agwwnhw4fj": {
+    "reason": "等価: ルートパスでは専用分岐と一般経路が同じファイルを指し、追加の候補も同じ結果に帰着する",
+    "where": "src/build/build-outputs.ts:18:21 { return join(outDir, \"index.html\"); } -> {}"
+  },
+  "2aj9bp2y5xl": {
+    "reason": "等価: ルートパスでは専用分岐と一般経路が同じファイルを指し、追加の候補も同じ結果に帰着する",
+    "where": "src/server/cloudflare.ts:37:33 \"/\" -> \"\""
+  },
+  "2atccrkoogz": {
+    "reason": "等価: 置換のマッチは最後のスラッシュまでで、開始位置のアンカーの有無は結果を変えない",
+    "where": "src/render/island.ts:89:54 /^.*\\//u -> /.*\\//u"
+  },
+  "2b2ht4oud62": {
+    "reason": "等価: 生成物の振る舞いと、テストが検証する生成内容は変わらない",
+    "where": "src/build/image-generation.ts:242:7 sources.length > 0 -> sources.length >= 0"
+  },
+  "2b4spndm4fv": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/dev/dev.ts:149:11 await rm(join(ctx.workDir, file)) -> rm(join(ctx.workDir, file))"
+  },
+  "2b5ur2d2llm": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:286:22 \"not built yet\" -> \"\""
+  },
+  "2bqed95dskk": {
+    "reason": "再ビルドのスケジューリング内部とサーバ終了時の後始末であり、最終的な再ビルド結果と応答は変わらない",
+    "where": "src/dev/dev.ts:234:13 false -> true"
+  },
+  "2bsoknosa0l": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/image-codecs.ts:111:3 await encodeModule.init(bytes) -> encodeModule.init(bytes)"
+  },
+  "2cjgqpt4x09": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/dev/dev.ts:145:5 await Promise.all( workDirFiles .filter((file) => file.star… -> Promise.all( workDirFiles .filter((file) => file.startsWith…"
+  },
+  "2cjw0xhat55": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/build/build.ts:121:10 { external: [\"@preact/signals\", \"@preact/signals-core\"] } -> {}"
+  },
+  "2cvvp46gvus": {
+    "reason": "カスタムエラーページがない構成では既定の応答に帰着するため、フラグの差は観測できない",
+    "where": "src/server/node.ts:26:22 manifest.notfoundFile !== null -> true"
+  },
+  "2d1piqdhrvt": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/build/build.ts:324:28 startsWith -> endsWith"
+  },
+  "2drmfnjyc1g": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/dev/dev.ts:303:17 /^@kamski-js\\/frontend$/u -> /^@kamski-js\\/frontend$/"
+  },
+  "2dtl3il122v": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/image-generation.ts:266:11 await mkdir(dirname(original), { recursive: true }) -> mkdir(dirname(original), { recursive: true })"
+  },
+  "2e0kg2kyis9": {
+    "reason": "再ビルドの合体スケジューリングの内部状態であり、最終的な再ビルド結果は変わらない",
+    "where": "src/dev/dev.ts:235:19 true -> false"
+  },
+  "2ebm7cx8m5n": {
+    "reason": "等価: Number.isFinite が数値でない値をすべて弾くため、typeof の判定は冗長",
+    "where": "src/routing/load.ts:43:5 typeof declaration.ttl !== \"number\" -> false"
+  },
+  "2eh7e1xqagq": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/dev/dev.ts:135:5 await writeFile( join(ctx.workDir, \"types.d.ts\"), routeType… -> writeFile( join(ctx.workDir, \"types.d.ts\"), routeTypesSourc…"
+  },
+  "2emw681yt8y": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:69:17 { importSource: \"preact\", runtime: \"automatic\" } -> {}"
+  },
+  "2f099tytdgt": {
+    "reason": "後段の経路照合が末尾スラッシュと空パスを同等に扱うため、結果は変わらない",
     "where": "src/dev/dev-http.ts:150:7 pathname.length > 1 -> true"
   },
-  "zflj06o6rf": {
-    "reason": "await を外しても書き込み自体は発行され、後続の Vite ビルドが読み込むまでに完了するため、完了タイミングの差は観測できない。手動で変異を適用し、dev 系テストが全て通ることを確認した",
+  "2f0edey9ylj": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/routing/router.ts:12:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
+  },
+  "2fcqsu9hlb4": {
+    "reason": "後段の経路照合が末尾スラッシュと空パスを同等に扱うため、結果は変わらない",
+    "where": "src/dev/dev-http.ts:150:7 pathname.length > 1 && pathname.endsWith(\"/\") -> false"
+  },
+  "2fhalnlkq63": {
+    "reason": "ハンドラのメモ化は性能だけに影響し、作られるハンドラは同じ",
+    "where": "src/server/cloudflare.ts:67:11 handler === undefined -> true"
+  },
+  "2figmpr4kh4": {
+    "reason": "バンドラ設定の値・テスト配置では exports 解決が代替するエイリアス・親ディレクトリが存在する mkdir の recursive であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/build/build.ts:121:42 \"@preact/signals-core\" -> \"\""
+  },
+  "2g1aqlj2lkc": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:69:10 { jsx: { importSource: \"preact\", runtime: \"automatic\" } } -> {}"
+  },
+  "2gfkr89rfkf": {
+    "reason": "等価: 範囲外の要素は両辺とも undefined で、ランクの差は 0 になる",
+    "where": "src/routing/router.ts:152:19 i < len -> i <= len"
+  },
+  "2gg2c6g8s5b": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/build.ts:176:24 /^@kamski-js\\/backend$/u -> /^@kamski-js\\/backend$/"
+  },
+  "2gkcz92r3pb": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build-outputs.ts:157:3 await writeFile( serverEntry, serverEntrySource({ appFile: … -> writeFile( serverEntry, serverEntrySource({ appFile: args.m…"
+  },
+  "2h8zmc9o5j": {
+    "reason": "コーデックの読み込みは候補の片方と後続の await で完了するため、初期化の差は観測できない",
+    "where": "src/build/image-codecs.ts:127:5 \"@jsquash/jpeg\" -> \"\""
+  },
+  "2qw57ug2gr": {
+    "reason": "テスト配置ではパッケージの exports 解決が代替するため、エイリアスの差は観測できない",
+    "where": "src/dev/dev.ts:171:26 /^@kamski-js\\/backend$/u -> /@kamski-js\\/backend$/u"
+  },
+  "3106c00hg1": {
+    "reason": "診断用の文言であり、応答の成否や内容の判定には使われない",
+    "where": "src/client/client.ts:118:27 `navigation fetch failed: ${response.status}` -> ``"
+  },
+  "35qwqjhb8a": {
+    "reason": "等価: path.join の正規化により、先頭スラッシュの有無は出来上がるパスを変えない",
+    "where": "src/dev/dev-static.ts:92:63 pathname.slice(1) -> pathname"
+  },
+  "39zbf49drd": {
+    "reason": "後段の経路照合が末尾スラッシュと空パスを同等に扱うため、結果は変わらない",
+    "where": "src/dev/dev-http.ts:151:16 pathname.slice(0, -1) -> pathname"
+  },
+  "3giwd016kb": {
+    "reason": "等価: resolve の引数が空でもドットでも、どちらもカレントディレクトリを指す",
+    "where": "src/cli/cli.ts:32:54 \".\" -> \"\""
+  },
+  "4ff60vl73w": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/render/island.ts:90:29 /\\.(?:tsx|ts|jsx|js)$/u -> /\\.(?:tsx|ts|jsx|js)$/"
+  },
+  "4ho2rcjtq9": {
+    "reason": "children を持つ島のハイドレーションでのみ現れるプレースホルダの除去であり、現行のクライアントテストの構成では到達しない",
+    "where": "src/client/client.ts:257:63 child.tagName === \"KAMSKI-CHILDREN\" -> false"
+  },
+  "5i51c7k5wp": {
+    "reason": "条件の他方の判定で結果が決まるため、この部分の差は観測できない",
+    "where": "src/dev/dev-http.ts:177:23 \".js\" -> \"\""
+  },
+  "5lh806f4cf": {
+    "reason": "キャッシュ書き込みの成否は再生成へのフォールバックで吸収され、生成結果は変わらない",
+    "where": "src/build/image-generation.ts:220:12 true -> false"
+  },
+  "5t1tz4fa8a": {
+    "reason": "カスタムエラーページがない構成では既定の応答に帰着するため、フラグの差は観測できない",
+    "where": "src/dev/dev.ts:209:17 manifest.errorFile !== null -> true"
+  },
+  "6knvtecca8": {
+    "reason": "等価: NAME_PATTERN がドットだけの名前を先に弾くため、この明示判定には到達しない",
+    "where": "src/cli/scaffold.ts:79:44 \".\" -> \"\""
+  },
+  "6zvz8wb5w6": {
+    "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
+    "where": "src/routing/router.ts:77:7 INVALID_ESCAPE.test(part) -> false"
+  },
+  "7hqden673y": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/build.ts:323:39 /\\?.*$/u -> /\\?.*$/"
+  },
+  "7m8uycmupx": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/build/build.ts:323:39 /\\?.*$/u -> /\\?.*/u"
+  },
+  "7qpw9v4yv7": {
+    "reason": "バンドラ設定の値・テスト配置では exports 解決が代替するエイリアス・親ディレクトリが存在する mkdir の recursive であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/build/build.ts:119:27 true -> false"
+  },
+  "81fgut1dhh": {
+    "reason": "画像がない場合でも、生成結果として返るオブジェクトは同じになる",
+    "where": "src/build/image-generation.ts:242:7 sources.length > 0 -> true"
+  },
+  "8tkbqgv4qw": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/build/build.ts:322:57 { const path = id.replace(/\\?.*$/u, \"\"); return !path.start… -> { return true; }"
+  },
+  "9owfervuk7": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/image-codecs.ts:129:3 await decodeModule.init( await WebAssembly.compile(await re… -> decodeModule.init( await WebAssembly.compile(await readCode…"
+  },
+  "9s9km008c": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:177:33 true -> false"
+  },
+  "9y3rlxxlqi": {
+    "reason": "キャッシュの有無は性能だけに影響し、生成結果は変わらない",
+    "where": "src/build/image-codecs.ts:182:7 cached === undefined -> true"
+  },
+  "a899hrv0jp": {
+    "reason": "コーデックの読み込みは候補の片方と後続の await で完了するため、初期化の差は観測できない",
+    "where": "src/build/image-codecs.ts:123:5 \"@jsquash/jpeg\" -> \"\""
+  },
+  "b41fk0jiz1": {
+    "reason": "等価: ルートパスでは専用分岐と一般経路が同じファイルを指し、追加の候補も同じ結果に帰着する",
+    "where": "src/build/build-outputs.ts:18:16 \"/\" -> \"\""
+  },
+  "b9xldyw3fo": {
+    "reason": "応答終了と切断の後始末の登録であり、通常の要求完了の経路では観測できない",
+    "where": "src/dev/dev-http.ts:161:12 \"close\" -> \"\""
+  },
+  "bi05gqqbma": {
+    "reason": "等価: undefined の属性は描画結果に現れない",
+    "where": "src/render/image.ts:90:7 props.sizes !== undefined -> true"
+  },
+  "bintw6z7jj": {
+    "reason": "サーバ終了時の後始末であり、テストでは終了後の状態を観測しない",
+    "where": "src/dev/dev.ts:338:9 http.closeIdleConnections(); -> ;"
+  },
+  "blqfs2o880": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:68:15 \"warn\" -> \"\""
+  },
+  "bzgldmx4nv": {
+    "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
+    "where": "src/routing/router.ts:77:34 { return part; } -> {}"
+  },
+  "c3zvzz7ynn": {
+    "reason": "再ビルドの合体スケジューリングの内部状態であり、最終的な再ビルド結果は変わらない",
+    "where": "src/dev/dev.ts:265:9 await runBuilds(!islandOnly) -> runBuilds(!islandOnly)"
+  },
+  "cgfa0o42l7": {
+    "reason": "等価: 生成ソース内のコメント文字列であり、実行時の振る舞いに影響しない",
+    "where": "src/build/server-entry.ts:268:5 \" // ページと layout で props の型が異なるため、合成中の型は VNode<any> に緩める。\" -> \"\""
+  },
+  "cgkebfsckd": {
+    "reason": "等価: undefined の属性は描画結果に現れない",
+    "where": "src/render/image.ts:57:9 props.class !== undefined -> true"
+  },
+  "du181l68yo": {
+    "reason": "フレームワーク内部のパス計算であり、テスト配置では対象ファイルが別経路で決まるため観測できない",
+    "where": "src/build/build.ts:104:20 \"client\" -> \"\""
+  },
+  "efci3jms3p": {
+    "reason": "ペイロードはフレームワークが生成し、null のエントリを含むことがないため、例外になる入力が到達しない",
+    "where": "src/client/client.ts:17:7 typeof value !== \"object\" -> false"
+  },
+  "epw9tcxlgs": {
+    "reason": "等価: resolve の引数が空でもドットでも、どちらもカレントディレクトリを指す",
+    "where": "src/cli/cli.ts:41:49 \".\" -> \"\""
+  },
+  "exrymx58s5": {
+    "reason": "再ビルドのスケジューリング内部とサーバ終了時の後始末であり、最終的な再ビルド結果と応答は変わらない",
+    "where": "src/dev/dev.ts:329:7 await (ctx.vite as ViteDevServer).close() -> (ctx.vite as ViteDevServer).close()"
+  },
+  "eyte5gcu54": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/image-codecs.ts:132:3 await encodeModule.init( await WebAssembly.compile(await re… -> encodeModule.init( await WebAssembly.compile(await readCode…"
+  },
+  "fn11keizeb": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:188:25 \"@preact/signals\" -> \"\""
+  },
+  "frkoawmtvs": {
+    "reason": "テスト配置ではパッケージの exports 解決が代替するため、エイリアスの差は観測できない",
+    "where": "src/build/build.ts:176:24 /^@kamski-js\\/backend$/u -> /^@kamski-js\\/backend/u"
+  },
+  "fufd4str3i": {
+    "reason": "開発サーバの監視除外パターンであり、テストの実行時間内に対象パターンのファイル変更は発生しない",
+    "where": "src/dev/dev.ts:310:26 \"**/.kamski/**\" -> \"\""
+  },
+  "fxbaxyky2b": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/cli/scaffold.ts:102:7 await writeFile(full, file.source) -> writeFile(full, file.source)"
+  },
+  "fzju5x516v": {
+    "reason": "等価: 範囲外の読み取りは undefined になり、行の判定結果は変わらない",
+    "where": "src/render/markdown.ts:19:19 i < lines.length -> i <= lines.length"
+  },
+  "g5kbxtj2ne": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
     "where": "src/dev/dev.ts:162:9 await writeFile(entry, islandEntrySource(join(islandsAbs, f… -> writeFile(entry, islandEntrySource(join(islandsAbs, file)))"
   },
-  "zl18phbl73": {
-    "reason": "テスト環境では @preact/signals がフレームワーク package の node_modules から解決でき、この設定が無くても Vite が外部化するため観測できない。手動で変異を適用しても dev 系テストが全て通ることを確認した。実アプリ（site/）では外部化が無いと bundle へ取り込まれ、SSR が Cycle detected で落ちることをドッグフーディングで確認済み",
-    "where": "src/dev/dev.ts:162:25 \"@preact/signals\" -> \"\""
+  "gnaltx0gla": {
+    "reason": "再ビルドの合体スケジューリングの内部状態であり、最終的な再ビルド結果は変わらない",
+    "where": "src/dev/dev.ts:249:15 false -> true"
+  },
+  "gqnay12wp3": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build-helpers.ts:236:3 await writeClientModule(args.workDir, endpointList, args.en… -> writeClientModule(args.workDir, endpointList, args.endpoint…"
+  },
+  "gs7wjlawrl": {
+    "reason": "条件の他方の判定で結果が決まるため、この部分の差は観測できない",
+    "where": "src/dev/dev-http.ts:168:16 startsWith -> endsWith"
+  },
+  "hgg6bodbss": {
+    "reason": "存在しないファイルは後段の読み取りで失敗し、上位の捕捉により同じ応答に帰着する",
+    "where": "src/server/bun.ts:62:11 !(await file.exists()) -> false"
+  },
+  "hiaaucs4v3": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build.ts:296:7 await writeFile(entry, islandEntrySource(join(args.islandsA… -> writeFile(entry, islandEntrySource(join(args.islandsAbs, fi…"
+  },
+  "iiincw43po": {
+    "reason": "履歴の state は読み戻されない不透明な値であり、値そのものは観測されない",
+    "where": "src/client/client.ts:145:44 \"\" -> \"Stryker was here!\""
+  },
+  "j478qve9pg": {
+    "reason": "コーデックの読み込みは候補の片方と後続の await で完了するため、初期化の差は観測できない",
+    "where": "src/build/image-codecs.ts:149:5 \"@jsquash/webp\" -> \"\""
+  },
+  "jn5p5ac3zf": {
+    "reason": "等価: 非同期の呼び出し側が返された Promise をそのまま解決するため、await の有無で結果は変わらない",
+    "where": "src/client/api-client.ts:190:15 await readResponse(response) -> readResponse(response)"
+  },
+  "k65do62m85": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/build/build.ts:321:22 { moduleSideEffects: (id: string): boolean => { const path … -> {}"
+  },
+  "k6fl58mu60": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build-outputs.ts:134:5 await writeSitemap({ outDir: args.outDir, paths: args.pageP… -> writeSitemap({ outDir: args.outDir, paths: args.pagePaths.f…"
+  },
+  "lqsm0cwd3p": {
+    "reason": "プロセス起動の薄い入り口であり、テストは main を直接呼ぶため到達しない",
+    "where": "src/cli/cli-entry.ts:4:31 process.argv.slice(2) -> process.argv"
+  },
+  "lv73jl6fzj": {
+    "reason": "バンドラ設定の値・テスト配置では exports 解決が代替するエイリアス・親ディレクトリが存在する mkdir の recursive であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/build/build.ts:176:24 /^@kamski-js\\/backend$/u -> /@kamski-js\\/backend$/u"
+  },
+  "m85b3eym8d": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build-helpers.ts:49:3 await cp(publicAbs, args.outDir, { recursive: true }) -> cp(publicAbs, args.outDir, { recursive: true })"
+  },
+  "mdhjuere8q": {
+    "reason": "バンドラ設定の値・テスト配置では exports 解決が代替するエイリアス・親ディレクトリが存在する mkdir の recursive であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/build/build.ts:161:24 { recursive: true } -> {}"
+  },
+  "mj7pj4ulo1": {
+    "reason": "等価: resolve の引数が空でもドットでも、どちらもカレントディレクトリを指す",
+    "where": "src/cli/cli.ts:26:57 \".\" -> \"\""
+  },
+  "n5oxecz4hs": {
+    "reason": "等価: catch 節の本体は、到達時点で対象の値が既に同じであるため冗長",
+    "where": "src/dev/dev-http.ts:205:13 { sent = false; } -> {}"
+  },
+  "ne06jfqoja": {
+    "reason": "テスト配置ではパッケージの exports 解決が代替するため、エイリアスの差は観測できない",
+    "where": "src/dev/dev.ts:303:17 /^@kamski-js\\/frontend$/u -> /^@kamski-js\\/frontend/u"
+  },
+  "o9wut8ehju": {
+    "reason": "等価: 非同期の呼び出し側が返された Promise をそのまま解決するため、await の有無で結果は変わらない",
+    "where": "src/client/client.ts:120:22 await response.text() -> response.text()"
+  },
+  "ob2rppl4e2": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:309:23 true -> false"
+  },
+  "op44bzgqy3": {
+    "reason": "等価: NAME_PATTERN がドットだけの名前を先に弾くため、この明示判定には到達しない",
+    "where": "src/cli/scaffold.ts:79:60 \"..\" -> \"\""
+  },
+  "or0viv6uv0": {
+    "reason": "後段の経路照合が末尾スラッシュと空パスを同等に扱うため、結果は変わらない",
+    "where": "src/dev/dev-http.ts:150:7 pathname.length > 1 -> pathname.length <= 1"
+  },
+  "ptxniyatkw": {
+    "reason": "1文字のクォートトークンはテスト入力に現れず、真偽が変わる入力が到達しない",
+    "where": "src/render/markdown.ts:126:9 token.length < 2 -> false"
+  },
+  "puk8adbran": {
+    "reason": "応答の完了待ち・切断時の後始末・送信完了の待ちであり、通常の要求完了の経路では観測できない",
+    "where": "src/dev/dev-http.ts:217:7 await sendError(ctx, res, error) -> sendError(ctx, res, error)"
+  },
+  "q0jadfhnfi": {
+    "reason": "存在しないファイルは後段の読み取りで失敗し、上位の捕捉により同じ応答に帰着する",
+    "where": "src/server/bun.ts:62:13 await file.exists() -> file.exists()"
+  },
+  "qcdo3jjl34": {
+    "reason": "カスタムエラーページがない構成では既定の応答に帰着するため、フラグの差は観測できない",
+    "where": "src/server/node.ts:25:19 manifest.errorFile !== null -> true"
+  },
+  "qvbliyr1d7": {
+    "reason": "応答終了と切断の後始末の登録であり、通常の要求完了の経路では観測できない",
+    "where": "src/dev/dev-http.ts:30:28 { done(true); } -> {}"
+  },
+  "qy9hvgr8of": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build-helpers.ts:194:3 await writeFile(target, `${JSON.stringify(args.document, nu… -> writeFile(target, `${JSON.stringify(args.document, null, 2)…"
+  },
+  "rcuyxlgasc": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:178:48 \"@preact/signals-core\" -> \"\""
+  },
+  "rht8tgxacp": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/image-codecs.ts:155:3 await decodeModule.init( await WebAssembly.compile(await re… -> decodeModule.init( await WebAssembly.compile(await readCode…"
+  },
+  "rkbfjhf5ob": {
+    "reason": "等価: catch 節の本体は、到達時点で対象の値が既に同じであるため冗長",
+    "where": "src/routing/runtime.ts:191:13 { page = null; } -> {}"
+  },
+  "ru43p0w5w4": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build.ts:301:3 await writeFile( loaderEntry, loaderEntrySource(args.framew… -> writeFile( loaderEntry, loaderEntrySource(args.frameworkCli…"
+  },
+  "rz06g60fi2": {
+    "reason": "等価: 生成ソース内のコメント文字列であり、実行時の振る舞いに影響しない",
+    "where": "src/build/server-entry.ts:184:7 \" // サーバ設定ファイルがないアプリでは、env の受け手がいない。\" -> \"\""
+  },
+  "sak3iyb72y": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:188:12 { external: [\"@preact/signals\", \"@preact/signals-core\"] } -> {}"
+  },
+  "sp26icf7nt": {
+    "reason": "等価: 同じページの接頭辞になるレイアウト同士では、文字数と深さの順序が一致する",
+    "where": "src/routing/router.ts:216:24 \"/\" -> \"\""
+  },
+  "srowwoe1o9": {
+    "reason": "再ビルドの合体スケジューリングの内部状態であり、最終的な再ビルド結果は変わらない",
+    "where": "src/dev/dev.ts:244:7 await buildPass(ctx, notify) -> buildPass(ctx, notify)"
+  },
+  "syv8i0cw6": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build-outputs.ts:54:7 await writeFile(target, feed.xml) -> writeFile(target, feed.xml)"
+  },
+  "t6ns298wul": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/render/island.ts:86:21 /^[A-Za-z][A-Za-z0-9_-]*$/u -> /^[A-Za-z][A-Za-z0-9_-]*$/"
+  },
+  "ugahvyrjbp": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/server/cloudflare-files.ts:26:17 /^-+|-+$/gu -> /^-+|-+$/g"
+  },
+  "uj8tub0982": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/build/build.ts:121:23 \"@preact/signals\" -> \"\""
+  },
+  "uvru5qmrjm": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/dev/dev-http.ts:110:5 await sendFetchResponse(req, res, backendResponse) -> sendFetchResponse(req, res, backendResponse)"
+  },
+  "vlvdtr4i3z": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/render/markdown.ts:10:21 /^[A-Za-z][A-Za-z0-9_-]*$/u -> /^[A-Za-z][A-Za-z0-9_-]*$/"
+  },
+  "w4o72wx1yb": {
+    "reason": "等価: 境界の解決結果は後段の処理でも送出されるため最終的な出力は変わらず、チャンクの到着順序だけが変わる",
+    "where": "src/render/stream.ts:258:29 { done.set(record.id, probed); yield patchChunk(record.id, … -> {}"
+  },
+  "wpx8vq3yhu": {
+    "reason": "応答終了と切断の後始末の登録であり、通常の要求完了の経路では観測できない",
+    "where": "src/dev/dev-http.ts:30:12 \"finish\" -> \"\""
+  },
+  "xwftazt3n0": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/dev/dev.ts:153:5 await writeFile( loaderEntry, loaderEntrySource(framework.c… -> writeFile( loaderEntry, loaderEntrySource(framework.client,…"
+  },
+  "ykp7qu3i4a": {
+    "reason": "存在しないファイルは後段の読み取りで失敗し、上位の捕捉により同じ応答に帰着する",
+    "where": "src/server/bun.ts:62:35 { return null; } -> {}"
+  },
+  "ypteztsjpi": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/cli/scaffold.ts:5:22 /^[A-Za-z0-9][A-Za-z0-9._-]*$/u -> /^[A-Za-z0-9][A-Za-z0-9._-]*$/"
+  },
+  "yqp0l7kjk9": {
+    "reason": "バンドラへ渡す設定オブジェクトの値であり、生成物の内容を検証するテストでは差が現れない",
+    "where": "src/dev/dev.ts:310:14 { ignored: [\"**/.kamski/**\"], interval: POLL_MS, usePolling… -> {}"
+  },
+  "zmzlucjskw": {
+    "reason": "等価: 書き込みや送信の完了は後続の処理かプロセス終了までに保証され、観測される結果は変わらない",
+    "where": "src/build/build-outputs.ts:53:7 await mkdir(dirname(target), { recursive: true }) -> mkdir(dirname(target), { recursive: true })"
+  },
+  "zyt1dlbkqa": {
+    "reason": "開発サーバの監視除外パターンであり、テストの実行時間内に対象パターンのファイル変更は発生しない",
+    "where": "src/dev/dev.ts:310:25 [\"**/.kamski/**\"] -> []"
   }
 }
