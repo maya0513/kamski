@@ -1,5 +1,12 @@
 export function clientModuleSource(args: {
-  endpoints: { key: string; method: string; path: string; absPath: string; multipart: boolean }[];
+  endpoints: {
+    key: string;
+    method: string;
+    path: string;
+    absPath: string;
+    multipart: boolean;
+    fields?: Record<string, { array?: boolean; required?: boolean }>;
+  }[];
 }): string {
   const lines: string[] = [
     "// kamski build が生成する型付きクライアント。手で編集しないこと。",
@@ -19,7 +26,7 @@ export function clientModuleSource(args: {
     "  return createApiClient<EndpointMap>([",
     ...args.endpoints.map(
       (ep) =>
-        `    { key: ${JSON.stringify(ep.key)}, method: ${JSON.stringify(ep.method)}, path: ${JSON.stringify(ep.path)}${ep.multipart ? ", multipart: true" : ""} },`,
+        `    { key: ${JSON.stringify(ep.key)}, method: ${JSON.stringify(ep.method)}, path: ${JSON.stringify(ep.path)}${ep.multipart ? ", multipart: true" : ""}${ep.fields === undefined ? "" : `, bodyFields: ${JSON.stringify(ep.fields)}`} },`,
     ),
     "  ], options);",
     "}",

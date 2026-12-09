@@ -264,12 +264,12 @@ export function discoveryEntrySource(
     (file, i) => `import endpoint${i} from ${JSON.stringify(join(endpointsAbsDir, file))};`,
   );
   if (endpointsFiles.length > 0) {
-    lines.push('import { isMultipartBody } from "@kamski-js/backend";');
+    lines.push('import { bodyFieldShapes, isMultipartBody } from "@kamski-js/backend";');
   }
   lines.push("export const endpointList = [");
   for (const [i, file] of endpointsFiles.entries()) {
     lines.push(
-      `  { file: ${JSON.stringify(file)}, method: endpoint${i}.method, multipart: isMultipartBody(endpoint${i}.input.body), path: endpoint${i}.path },`,
+      `  { fields: bodyFieldShapes(endpoint${i}.input.body), file: ${JSON.stringify(file)}, method: endpoint${i}.method, multipart: isMultipartBody(endpoint${i}.input.body), path: endpoint${i}.path },`,
     );
   }
   lines.push("];");
@@ -277,7 +277,13 @@ export function discoveryEntrySource(
 }
 
 export interface DiscoveryModule {
-  endpointList: { file: string; method: string; multipart: boolean; path: string }[];
+  endpointList: {
+    file: string;
+    method: string;
+    multipart: boolean;
+    path: string;
+    fields?: Record<string, { array?: boolean; required?: boolean }>;
+  }[];
 }
 
 export type SsrBundleBuilder = (entry: string, outDir: string) => Promise<void>;
@@ -302,7 +308,13 @@ export async function generateClientModuleEarly(args: {
 
 export async function writeClientModule(
   workDir: string,
-  endpointList: readonly { file: string; method: string; multipart: boolean; path: string }[],
+  endpointList: readonly {
+    file: string;
+    method: string;
+    multipart: boolean;
+    path: string;
+    fields?: Record<string, { array?: boolean; required?: boolean }>;
+  }[],
   endpointsAbsDir: string,
 ): Promise<void> {
   if (endpointList.length === 0) {
@@ -313,6 +325,7 @@ export async function writeClientModule(
     clientModuleSource({
       endpoints: endpointList.map((ep) => ({
         absPath: join(endpointsAbsDir, ep.file),
+        ...(ep.fields === undefined ? {} : { fields: ep.fields }),
         key: `${ep.method} ${ep.path}`,
         method: ep.method,
         multipart: ep.multipart,

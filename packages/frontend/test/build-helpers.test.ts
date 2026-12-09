@@ -175,12 +175,14 @@ describe("discoveryEntrySource", () => {
     const source = discoveryEntrySource(["health.ts", "users.ts"], "/app/endpoints");
     expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
-    expect(source).toContain('import { isMultipartBody } from "@kamski-js/backend";');
     expect(source).toContain(
-      '{ file: "health.ts", method: endpoint0.method, multipart: isMultipartBody(endpoint0.input.body), path: endpoint0.path },',
+      'import { bodyFieldShapes, isMultipartBody } from "@kamski-js/backend";',
     );
     expect(source).toContain(
-      '{ file: "users.ts", method: endpoint1.method, multipart: isMultipartBody(endpoint1.input.body), path: endpoint1.path },',
+      '{ fields: bodyFieldShapes(endpoint0.input.body), file: "health.ts", method: endpoint0.method, multipart: isMultipartBody(endpoint0.input.body), path: endpoint0.path },',
+    );
+    expect(source).toContain(
+      '{ fields: bodyFieldShapes(endpoint1.input.body), file: "users.ts", method: endpoint1.method, multipart: isMultipartBody(endpoint1.input.body), path: endpoint1.path },',
     );
   });
 
@@ -219,6 +221,27 @@ describe("writeClientModule", () => {
     const source = await readFile(join(workDir, "client.ts"), "utf8");
     expect(source).toContain(
       '{ key: "POST /api/upload", method: "POST", path: "/api/upload", multipart: true }',
+    );
+  });
+
+  it("carries body field shapes into the generated route data", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
+    await writeClientModule(
+      workDir,
+      [
+        {
+          fields: { tags: { array: true, required: true }, title: { required: true } },
+          file: "upload.ts",
+          method: "POST",
+          multipart: true,
+          path: "/api/upload",
+        },
+      ],
+      "/app/endpoints",
+    );
+    const source = await readFile(join(workDir, "client.ts"), "utf8");
+    expect(source).toContain(
+      'bodyFields: {"tags":{"array":true,"required":true},"title":{"required":true}}',
     );
   });
 });
