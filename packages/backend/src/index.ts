@@ -1,6 +1,7 @@
 export {
   bodyFieldShapes,
   endpoint,
+  hasUndescribedBody,
   isEndpoint,
   isMultipartBody,
   isRawOutput,

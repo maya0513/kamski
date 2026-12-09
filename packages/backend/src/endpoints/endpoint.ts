@@ -270,6 +270,7 @@ export {
   bodyFieldShapes,
   describeParamsProblem,
   describeRequirementProblem,
+  hasUndescribedBody,
   paramsDeclarationProblem,
   requirementDependenciesProblem,
   type BodyFieldShape,

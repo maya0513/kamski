@@ -2,6 +2,7 @@ import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import {
   createDispatcher,
   endpoint,
+  hasUndescribedBody,
   multipart,
   raw,
   route,
@@ -260,5 +261,21 @@ describe("call input types follow the transport", () => {
     expectTypeOf<{
       body: { len?: string; scores: string[]; title: string };
     }>().toExtend<EndpointCallInput<typeof ep>>();
+  });
+});
+
+describe("hasUndescribedBody", () => {
+  it("is false for described bodies and for no body", () => {
+    expect(hasUndescribedBody(undefined)).toBe(false);
+    expect(hasUndescribedBody(v.string())).toBe(false);
+    expect(hasUndescribedBody(v.object({ title: v.string() }))).toBe(false);
+    expect(hasUndescribedBody(multipart(v.object({ title: v.string() })))).toBe(false);
+  });
+
+  it("is true when the body schema carries no description", () => {
+    const handWritten = makeSchema(() => ({ ok: true, value: {} }));
+    expect(hasUndescribedBody(handWritten)).toBe(true);
+    expect(hasUndescribedBody(multipart(handWritten))).toBe(true);
+    expect(hasUndescribedBody(v.object({ title: handWritten }))).toBe(true);
   });
 });

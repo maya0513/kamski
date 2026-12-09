@@ -185,6 +185,16 @@ export interface BodyFieldShape {
   required?: boolean;
 }
 
+export function hasUndescribedBody(
+  body: Schema<unknown> | MultipartBody<Schema<unknown>> | undefined,
+): boolean {
+  if (body === undefined) {
+    return false;
+  }
+  const schema = isMultipartBody(body) ? body.schema : body;
+  return schema.description === undefined;
+}
+
 export function bodyFieldShapes(
   body: Schema<unknown> | MultipartBody<Schema<unknown>> | undefined,
 ): Record<string, BodyFieldShape> | undefined {
