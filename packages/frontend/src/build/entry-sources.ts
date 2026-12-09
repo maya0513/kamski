@@ -120,18 +120,51 @@ export function islandEntrySource(islandAbsFile: string): string {
   ].join("\n");
 }
 
-export function wranglerConfigSource(args: { name: string; assetsDir: string }): string {
+export function cloudflareConfigSource(args: { name: string }): string {
+  return [
+    "// kamski build が生成する cf 用設定。手で編集しない。",
+    'import { bindings, defineConfig } from "cf/config";',
+    "",
+    "export default defineConfig({",
+    "\tworker: {",
+    `\t\tname: ${JSON.stringify(args.name)},`,
+    '\t\tcompatibilityDate: "2025-01-01",',
+    '\t\tentrypoint: "worker.ts",',
+    "\t\tassets: {",
+    '\t\t\thtmlHandling: "none",',
+    "\t\t\trunWorkerFirst: true,",
+    "\t\t},",
+    "\t\tenv: {",
+    "\t\t\tASSETS: bindings.assets(),",
+    "\t\t},",
+    "\t},",
+    "});",
+    "",
+  ].join("\n");
+}
+
+export function wranglerConfigSource(args: { assetsDir: string }): string {
+  return [
+    "// kamski build が生成する wrangler 用設定。手で編集しない。",
+    'import { defineWranglerConfig } from "wrangler/experimental-config";',
+    "",
+    "export default defineWranglerConfig({",
+    `\tassetsDirectory: ${JSON.stringify(args.assetsDir)},`,
+    "});",
+    "",
+  ].join("\n");
+}
+
+export function cloudflarePackageJsonSource(args: { name: string }): string {
   return `${JSON.stringify(
     {
-      assets: {
-        binding: "ASSETS",
-        directory: args.assetsDir,
-        html_handling: "none",
-        run_worker_first: true,
-      },
-      compatibility_date: "2025-01-01",
-      main: "worker.ts",
       name: args.name,
+      private: true,
+      type: "module",
+      devDependencies: {
+        cf: "^1.0.0",
+        wrangler: "^4.172.1",
+      },
     },
     null,
     2,

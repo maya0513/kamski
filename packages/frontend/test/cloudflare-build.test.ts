@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
@@ -18,7 +19,7 @@ async function copyFixture(src: string): Promise<string> {
 }
 
 describe("writeCloudflareOutput", () => {
-  it("creates the output directory recursively and writes both files", async () => {
+  it("creates the output directory recursively and writes the worker and cf files", async () => {
     const base = await mkdtemp(join(here, ".tmp-"));
     const workDir = join(base, "deep", ".kamski");
     await writeCloudflareOutput({
@@ -31,10 +32,21 @@ describe("writeCloudflareOutput", () => {
     });
     const workerSource = await readFile(join(workDir, "cloudflare", "worker.ts"), "utf8");
     expect(workerSource).toContain("hasNotfound: false");
-    const wrangler = JSON.parse(
-      await readFile(join(workDir, "cloudflare", "wrangler.jsonc"), "utf8"),
-    ) as { name: string };
-    expect(wrangler.name).toBe("my-app");
+    const cfConfig = await readFile(join(workDir, "cloudflare", "cloudflare.config.ts"), "utf8");
+    expect(cfConfig).toContain('name: "my-app"');
+    expect(cfConfig).toContain("ASSETS: bindings.assets()");
+    const wranglerConfig = await readFile(
+      join(workDir, "cloudflare", "wrangler.config.ts"),
+      "utf8",
+    );
+    expect(wranglerConfig).toContain('assetsDirectory: "../../dist"');
+    const pkg = JSON.parse(await readFile(join(workDir, "cloudflare", "package.json"), "utf8")) as {
+      name: string;
+      devDependencies: Record<string, string>;
+    };
+    expect(pkg.name).toBe("my-app");
+    expect(pkg.devDependencies).toEqual({ cf: "^1.0.0", wrangler: "^4.172.1" });
+    expect(existsSync(join(workDir, "cloudflare", "wrangler.jsonc"))).toBe(false);
   });
 
   it("rejects when the worker entry cannot be written", async () => {
@@ -53,10 +65,10 @@ describe("writeCloudflareOutput", () => {
     ).rejects.toThrow();
   });
 
-  it("rejects when the wrangler config cannot be written", async () => {
+  it("rejects when the cloudflare config cannot be written", async () => {
     const base = await mkdtemp(join(here, ".tmp-"));
     const workDir = join(base, ".kamski");
-    await mkdir(join(workDir, "cloudflare", "wrangler.jsonc"), { recursive: true });
+    await mkdir(join(workDir, "cloudflare", "cloudflare.config.ts"), { recursive: true });
     await expect(
       writeCloudflareOutput({
         config,
@@ -71,7 +83,7 @@ describe("writeCloudflareOutput", () => {
 });
 
 describe("buildApp cloudflare generation", () => {
-  it("generates the worker entry and wrangler config without changing dist output", async () => {
+  it("generates the worker entry and cf config without changing dist output", async () => {
     const app = await copyFixture(miniCf);
     const result = await buildApp(app);
     const workerSource = await readFile(join(app, ".kamski", "cloudflare", "worker.ts"), "utf8");
@@ -85,17 +97,24 @@ describe("buildApp cloudflare generation", () => {
     expect(entryTypes).toContain(
       'export const renderRuntimeRoute: ServerEntryModule["renderRuntimeRoute"];',
     );
-    const wrangler = JSON.parse(
-      await readFile(join(app, ".kamski", "cloudflare", "wrangler.jsonc"), "utf8"),
-    ) as { name: string; main: string; assets: Record<string, unknown> };
-    expect(wrangler.name).toBe("app");
-    expect(wrangler.main).toBe("worker.ts");
-    expect(wrangler.assets).toEqual({
-      binding: "ASSETS",
-      directory: "../../dist",
-      html_handling: "none",
-      run_worker_first: true,
-    });
+    const cfConfig = await readFile(
+      join(app, ".kamski", "cloudflare", "cloudflare.config.ts"),
+      "utf8",
+    );
+    expect(cfConfig).toContain('name: "app"');
+    expect(cfConfig).toContain('entrypoint: "worker.ts"');
+    expect(cfConfig).toContain("runWorkerFirst: true");
+    const wranglerConfig = await readFile(
+      join(app, ".kamski", "cloudflare", "wrangler.config.ts"),
+      "utf8",
+    );
+    expect(wranglerConfig).toContain('assetsDirectory: "../../dist"');
+    const cfPkg = JSON.parse(
+      await readFile(join(app, ".kamski", "cloudflare", "package.json"), "utf8"),
+    ) as { name: string; devDependencies: Record<string, string> };
+    expect(cfPkg.name).toBe("app");
+    expect(cfPkg.devDependencies).toEqual({ cf: "^1.0.0", wrangler: "^4.172.1" });
+    expect(existsSync(join(app, ".kamski", "cloudflare", "wrangler.jsonc"))).toBe(false);
     expect(result.written.every((file) => !file.includes("cloudflare"))).toBe(true);
     expect(result.written).toContain("dist/index.html");
   }, 60_000);

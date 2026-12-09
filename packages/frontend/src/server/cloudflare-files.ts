@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { KamskiConfig } from "../config.ts";
+import { cloudflareConfigSource, cloudflarePackageJsonSource } from "../build/entry-sources.ts";
 import { workerEntrySource, wranglerConfigSource } from "../build/server-entry.ts";
 
 export function frameworkCloudflarePath(here: string = import.meta.dirname): string {
@@ -47,11 +48,11 @@ export async function writeCloudflareOutput(args: {
       pages: args.pages,
     }),
   );
+  const name = workerNameFor(args.root);
+  await writeFile(join(dir, "cloudflare.config.ts"), cloudflareConfigSource({ name }));
   await writeFile(
-    join(dir, "wrangler.jsonc"),
-    wranglerConfigSource({
-      assetsDir: `../../${args.config.outDir}`,
-      name: workerNameFor(args.root),
-    }),
+    join(dir, "wrangler.config.ts"),
+    wranglerConfigSource({ assetsDir: `../../${args.config.outDir}` }),
   );
+  await writeFile(join(dir, "package.json"), cloudflarePackageJsonSource({ name }));
 }

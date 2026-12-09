@@ -7,7 +7,7 @@ import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "../s
 import { createWorker, type Worker, type WorkerAssets } from "../src/server/cloudflare.ts";
 import { workerNameFor } from "../src/server/cloudflare-files.ts";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
-import { workerEntrySource, wranglerConfigSource } from "../src/build/server-entry.ts";
+import { workerEntrySource } from "../src/build/server-entry.ts";
 import { buildRouteManifest } from "../src/routing/manifest.ts";
 import { renderPage } from "../src/render/render.ts";
 import type { RuntimeEntry } from "../src/routing/runtime.ts";
@@ -86,7 +86,7 @@ function fakeWorker(entry: RuntimeEntry, hasNotfound = true): Worker {
   });
 }
 
-describe("workerEntrySource and wranglerConfigSource", () => {
+describe("workerEntrySource and workerNameFor", () => {
   it("generates the exact worker entry source", () => {
     const source = workerEntrySource({
       config: {
@@ -118,25 +118,6 @@ describe("workerEntrySource and wranglerConfigSource", () => {
         "  hasNotfound: true,",
         '  pages: ["/","/live"],',
         "});",
-        "",
-      ].join("\n"),
-    );
-  });
-
-  it("generates the exact wrangler config", () => {
-    expect(wranglerConfigSource({ assetsDir: "../../dist", name: "app" })).toBe(
-      [
-        "{",
-        '  "assets": {',
-        '    "binding": "ASSETS",',
-        '    "directory": "../../dist",',
-        '    "html_handling": "none",',
-        '    "run_worker_first": true',
-        "  },",
-        '  "compatibility_date": "2025-01-01",',
-        '  "main": "worker.ts",',
-        '  "name": "app"',
-        "}",
         "",
       ].join("\n"),
     );
