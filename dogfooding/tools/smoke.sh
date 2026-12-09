@@ -163,5 +163,28 @@ status_is 404 "$BASE/definitely-not-here"
 status_is 200 "$BASE/images/amber-pendant-320w.webp"
 status_is 404 "$BASE/shop" -X POST
 
+# Restart persistence: the SQLite session store keeps the session across a restart
+curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
+  -d '{"email":"ada@saurus.example","password":"amber"}' >/dev/null
+body_has '"id":"u-ada"' "$BASE/api/me" -b "$JAR"
+kill "$SERVER_PID" 2>/dev/null || true
+pkill -f "cli-entry.js start" 2>/dev/null || true
+for _ in $(seq 1 40); do
+  curl -sf "$BASE/api/health" >/dev/null 2>&1 || break
+  sleep 0.25
+done
+curl -sf "$BASE/api/health" >/dev/null 2>&1
+[ $? -ne 0 ]
+report $? "server stopped for the restart check"
+./node_modules/.bin/kamski start >>"$SERVER_LOG" 2>&1 &
+SERVER_PID=$!
+for _ in $(seq 1 60); do
+  if curl -sf "$BASE/api/health" >/dev/null 2>&1; then
+    break
+  fi
+  sleep 0.25
+done
+body_has '"id":"u-ada"' "$BASE/api/me" -b "$JAR"
+
 echo "smoke: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
