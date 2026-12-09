@@ -116,16 +116,6 @@ describe("v.coerce placement follows the transport", () => {
     ).toThrow("declares v.file in body");
   });
 
-  it("leaves hand-written schemas, which carry no description, to runtime validation", () => {
-    const handwritten = makeSchema<Record<string, string>>((value) => ({
-      ok: true,
-      value: value as Record<string, string>,
-    }));
-    const base = { auth: "public" as const, method: "POST" as const, output, path: "/x" };
-    expect(() => endpoint({ ...base, input: { body: handwritten } }, okHandler)).not.toThrow();
-    expect(() => endpoint({ ...base, input: { query: handwritten } }, okHandler)).not.toThrow();
-  });
-
   it("converts coerced path params before the handler runs", async () => {
     const page = endpoint(
       {
@@ -145,6 +135,55 @@ describe("v.coerce placement follows the transport", () => {
     const body = (await notNumeric.json()) as { issues: { code: string; path: string[] }[] };
     expect(body.issues[0]?.path).toEqual(["params", "page"]);
     expect(body.issues[0]?.code).toBe("not_a_number");
+  });
+});
+
+describe("hand-written schemas at declaration positions", () => {
+  it("rejects hand-written schemas that carry no description at positions with declaration rules", () => {
+    const handwritten = makeSchema<{ ok: boolean }>((value) => ({
+      ok: true,
+      value: value as { ok: boolean },
+    }));
+    const base = { auth: "public" as const, method: "POST" as const, output, path: "/x" };
+    expect(() => endpoint({ ...base, input: { body: handwritten } }, okHandler)).toThrow(
+      "endpoint POST /x declares its JSON body schema without a description",
+    );
+    expect(() => endpoint({ ...base, input: { query: handwritten } }, okHandler)).toThrow(
+      "endpoint POST /x declares its query schema without a description",
+    );
+    expect(() => endpoint({ ...base, output: handwritten }, okHandler)).toThrow(
+      "endpoint POST /x declares its output schema without a description",
+    );
+    expect(() => endpoint({ ...base, input: { params: handwritten } }, okHandler)).toThrow(
+      "endpoint POST /x declares its params schema without a description",
+    );
+  });
+
+  it("verifies hand-written schemas that carry a description instead of waving them through", () => {
+    const described = makeSchema<{ ok: boolean }>(
+      (value) => ({ ok: true, value: value as { ok: boolean } }),
+      { kind: "object", shape: { ok: { kind: "boolean" } } },
+    );
+    const base = { auth: "public" as const, method: "POST" as const, output, path: "/x" };
+    expect(() => endpoint({ ...base, input: { body: described } }, okHandler)).not.toThrow();
+    const describedCoerce = makeSchema<{ ok: boolean }>(
+      (value) => ({ ok: true, value: value as { ok: boolean } }),
+      { kind: "object", shape: { ok: { kind: "coerce-boolean" } } },
+    );
+    expect(() => endpoint({ ...base, input: { body: describedCoerce } }, okHandler)).toThrow(
+      "uses v.coerce in a JSON body",
+    );
+  });
+
+  it("still accepts a hand-written schema in a multipart body, which has no placement rules", () => {
+    const handwritten = makeSchema<{ ok: boolean }>((value) => ({
+      ok: true,
+      value: value as { ok: boolean },
+    }));
+    const base = { auth: "public" as const, method: "POST" as const, output, path: "/x" };
+    expect(() =>
+      endpoint({ ...base, input: { body: multipart(handwritten) } }, okHandler),
+    ).not.toThrow();
   });
 });
 

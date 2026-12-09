@@ -283,16 +283,17 @@ describe("generateOpenApi", () => {
 
   it("throws when a params schema carries no description", () => {
     const bare = makeSchema((value) => ({ ok: true, value }));
-    const weird = endpoint(
+    const declared = endpoint(
       {
         auth: "public",
-        input: { params: bare },
+        input: { params: v.object({}) },
         method: "GET",
         output: v.object({}),
         path: "/bare",
       },
       async (): Promise<Record<string, never>> => ({}),
     );
+    const weird: Endpoint = { ...declared, input: { params: bare } };
     expect(() => generateOpenApi([entryOf(weird)], { title: "T", version: "0" })).toThrow(
       "OpenAPI generation requires every schema to carry a description",
     );

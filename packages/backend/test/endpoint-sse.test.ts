@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { endpoint, isEndpoint, isSseOutput, raw, sse, v } from "../src/index.ts";
+import { makeSchema } from "../src/validation/schema.ts";
 
 const discovery = v.object({ find: v.string() }),
   tick = v.string(),
@@ -58,6 +59,23 @@ describe("sse output", () => {
         noEvents,
       ),
     ).toThrow('sse event "bogus" that is not a schema');
+  });
+
+  it("rejects an sse event schema that carries no description", () => {
+    const bare = makeSchema((value) => ({ ok: true, value }));
+    expect(() =>
+      endpoint(
+        { auth: "public", method: "GET", output: sse({ tick: bare }), path: "/events" },
+        noEvents,
+      ),
+    ).toThrow('endpoint GET /events declares sse event "tick" with a schema without a description');
+    const described = makeSchema((value) => ({ ok: true, value }), { kind: "string" });
+    expect(() =>
+      endpoint(
+        { auth: "public", method: "GET", output: sse({ tick: described }), path: "/events" },
+        noEvents,
+      ),
+    ).not.toThrow();
   });
 
   it("rejects coerce and file schemas in sse events", () => {

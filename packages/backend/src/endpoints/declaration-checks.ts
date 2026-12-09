@@ -97,6 +97,20 @@ export function describeRequirementProblem(problem: RequirementDependencyProblem
   return `the requirement "${problem.requirement}" depends on "${problem.dependency}", which does not appear before it in auth.requires: a dependency must be listed before the requirement that uses it`;
 }
 
+function describedSchema(
+  subject: string,
+  schema: Schema<unknown>,
+  options: { method: string; path: string },
+): SchemaDescription {
+  const { description } = schema;
+  if (description === undefined) {
+    throw new TypeError(
+      `endpoint ${options.method} ${options.path} declares ${subject} without a description: the declaration rules for this position cannot be verified without a description; build the schema with the v.* builders or pass a description to makeSchema`,
+    );
+  }
+  return description;
+}
+
 export function assertParamsDeclaration(
   segments: readonly Segment[],
   schema: Schema<unknown> | undefined,
@@ -108,12 +122,12 @@ export function assertParamsDeclaration(
       `endpoint ${options.method} ${options.path} ${describeParamsProblem(problem)}`,
     );
   }
+  if (schema !== undefined) {
+    describedSchema("its params schema", schema, options);
+  }
 }
 
-function containsCoerce(description: SchemaDescription | undefined): boolean {
-  if (description === undefined) {
-    return false;
-  }
+function containsCoerce(description: SchemaDescription): boolean {
   if (description.kind === "coerce-number" || description.kind === "coerce-boolean") {
     return true;
   }
@@ -137,7 +151,15 @@ export function assertCoercePlacement(
   schema: Schema<unknown> | undefined,
   options: { method: string; path: string },
 ): void {
-  if (schema === undefined || !containsCoerce(schema.description)) {
+  if (schema === undefined) {
+    return;
+  }
+  const description = describedSchema(
+    where === "body" ? "its JSON body schema" : "its output schema",
+    schema,
+    options,
+  );
+  if (!containsCoerce(description)) {
     return;
   }
   if (where === "body") {
@@ -177,7 +199,15 @@ export function assertFilePlacement(
   schema: Schema<unknown> | undefined,
   options: { method: string; path: string },
 ): void {
-  if (schema !== undefined && containsFile(schema.description)) {
+  if (schema === undefined) {
+    return;
+  }
+  if (where === "body") {
+    describedSchema("its JSON body schema", schema, options);
+  } else if (where === "query") {
+    describedSchema("its query schema", schema, options);
+  }
+  if (containsFile(schema.description)) {
     throw new TypeError(
       `endpoint ${options.method} ${options.path} declares v.file in ${where}: v.file is only supported in a multipart body`,
     );
@@ -205,6 +235,7 @@ export function assertSseDeclaration(
         `endpoint ${options.method} ${options.path} declares sse event "${name}" that is not a schema`,
       );
     }
+    describedSchema(`sse event "${name}" with a schema`, schema, options);
     assertCoercePlacement("output", schema, options);
     assertFilePlacement("events", schema, options);
   }

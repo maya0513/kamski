@@ -334,16 +334,17 @@ describe("dispatchRequest array query values", () => {
       ok: true,
       value: value as { tag: string },
     }));
-    const rawEp = endpoint(
+    const declared = endpoint(
       {
         auth: "public",
-        input: { query: rawQuery },
+        input: { query: v.object({ tag: v.string() }) },
         method: "GET",
         output: v.object({ tag: v.string() }),
         path: "/raw",
       },
       async (input): Promise<{ tag: string }> => ({ tag: input.query.tag }),
     );
+    const rawEp: Endpoint = { ...declared, input: { query: rawQuery } };
     const response = await dispatchRequest(
       [entryOf(rawEp)],
       new Request("http://localhost/raw?tag=a&tag=b"),
