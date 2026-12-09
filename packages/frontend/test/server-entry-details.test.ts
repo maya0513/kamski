@@ -209,7 +209,7 @@ describe("clientModuleSource", () => {
       ],
     });
     expect(source).toContain(
-      'import { createApiClient, type ApiCallInput, type ApiCallOutput, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
+      'import { createApiClient, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
     );
     expect(source).toContain('import type endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import type endpoint1 from "/app/endpoints/echo.ts";');
@@ -217,7 +217,28 @@ describe("clientModuleSource", () => {
     expect(source).toContain('"POST /api/echo": typeof endpoint1;');
     expect(source).toContain('{ key: "POST /api/echo", method: "POST", path: "/api/echo" },');
     expect(source).toContain(
+      "export type Events = { [K in keyof EndpointMap]: ApiCallEvents<EndpointMap[K]> };",
+    );
+    expect(source).toContain(
       "export function createClient(options?: ApiClientOptions): ApiClient<EndpointMap> {",
+    );
+  });
+
+  it("marks sse endpoints in the generated route data", () => {
+    const source = clientModuleSource({
+      endpoints: [
+        {
+          absPath: "/app/endpoints/events.ts",
+          key: "GET /api/events",
+          method: "GET",
+          multipart: false,
+          path: "/api/events",
+          sse: true,
+        },
+      ],
+    });
+    expect(source).toContain(
+      '{ key: "GET /api/events", method: "GET", path: "/api/events", sse: true },',
     );
   });
 
@@ -242,7 +263,7 @@ describe("clientModuleSource", () => {
     expect(source).toBe(
       [
         "// kamski build が生成する型付きクライアント。手で編集しないこと。",
-        'import { createApiClient, type ApiCallInput, type ApiCallOutput, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
+        'import { createApiClient, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
         'import type endpoint0 from "/app/endpoints/health.ts";',
         "",
         "export interface EndpointMap {",
@@ -252,6 +273,8 @@ describe("clientModuleSource", () => {
         "export type Inputs = { [K in keyof EndpointMap]: ApiCallInput<EndpointMap[K]> };",
         "",
         "export type Outputs = { [K in keyof EndpointMap]: ApiCallOutput<EndpointMap[K]> };",
+        "",
+        "export type Events = { [K in keyof EndpointMap]: ApiCallEvents<EndpointMap[K]> };",
         "",
         "export function createClient(options?: ApiClientOptions): ApiClient<EndpointMap> {",
         "  return createApiClient<EndpointMap>([",

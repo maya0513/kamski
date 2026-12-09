@@ -152,22 +152,11 @@ describe("navigationSpread", () => {
     ).toEqual({ navigationSrc: "/assets/client.js" });
   });
 
-  it("stays empty when navigation is disabled", () => {
-    expect(
-      navigationSpread({ islandCount: 0, loaderSrc: "/assets/client.js", navigation: false }),
-    ).toEqual({});
-  });
-
-  it("stays empty for pages with islands (the loader script covers them)", () => {
-    expect(
-      navigationSpread({ islandCount: 2, loaderSrc: "/assets/client.js", navigation: true }),
-    ).toEqual({});
-  });
-
-  it("stays empty when no loader was built", () => {
-    expect(navigationSpread({ islandCount: 0, loaderSrc: undefined, navigation: true })).toEqual(
-      {},
-    );
+  it("stays empty when navigation is disabled, islands exist, or no loader was built", () => {
+    const base = { islandCount: 0, loaderSrc: "/assets/client.js", navigation: true };
+    expect(navigationSpread({ ...base, navigation: false })).toEqual({});
+    expect(navigationSpread({ ...base, islandCount: 2 })).toEqual({});
+    expect(navigationSpread({ ...base, loaderSrc: undefined })).toEqual({});
   });
 });
 
@@ -177,13 +166,13 @@ describe("discoveryEntrySource", () => {
     expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
     expect(source).toContain(
-      'import { bodyFieldShapes, hasUndescribedBody, isMultipartBody } from "@kamski-js/backend";',
+      'import { bodyFieldShapes, hasUndescribedBody, isMultipartBody, isSseOutput } from "@kamski-js/backend";',
     );
     expect(source).toContain(
-      '{ fields: bodyFieldShapes(endpoint0.input.body), file: "health.ts", method: endpoint0.method, multipart: isMultipartBody(endpoint0.input.body), path: endpoint0.path, undescribedBody: hasUndescribedBody(endpoint0.input.body) },',
+      '{ fields: bodyFieldShapes(endpoint0.input.body), file: "health.ts", method: endpoint0.method, multipart: isMultipartBody(endpoint0.input.body), path: endpoint0.path, sse: isSseOutput(endpoint0.output), undescribedBody: hasUndescribedBody(endpoint0.input.body) },',
     );
     expect(source).toContain(
-      '{ fields: bodyFieldShapes(endpoint1.input.body), file: "users.ts", method: endpoint1.method, multipart: isMultipartBody(endpoint1.input.body), path: endpoint1.path, undescribedBody: hasUndescribedBody(endpoint1.input.body) },',
+      '{ fields: bodyFieldShapes(endpoint1.input.body), file: "users.ts", method: endpoint1.method, multipart: isMultipartBody(endpoint1.input.body), path: endpoint1.path, sse: isSseOutput(endpoint1.output), undescribedBody: hasUndescribedBody(endpoint1.input.body) },',
     );
   });
 
@@ -203,7 +192,7 @@ describe("writeClientModule", () => {
     const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
     await writeClientModule(
       workDir,
-      [{ file: "health.ts", method: "GET", multipart: false, path: "/api/health" }],
+      [{ file: "health.ts", method: "GET", multipart: false, path: "/api/health", sse: false }],
       "/app/endpoints",
     );
     const source = await readFile(join(workDir, "client.ts"), "utf8");
@@ -212,16 +201,22 @@ describe("writeClientModule", () => {
     expect(source).not.toContain("multipart");
   });
 
-  it("marks multipart endpoints in the generated route data", async () => {
+  it("marks multipart and sse endpoints in the generated route data", async () => {
     const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
     await writeClientModule(
       workDir,
-      [{ file: "upload.ts", method: "POST", multipart: true, path: "/api/upload" }],
+      [
+        { file: "upload.ts", method: "POST", multipart: true, path: "/api/upload", sse: false },
+        { file: "events.ts", method: "GET", multipart: false, path: "/api/events", sse: true },
+      ],
       "/app/endpoints",
     );
     const source = await readFile(join(workDir, "client.ts"), "utf8");
     expect(source).toContain(
       '{ key: "POST /api/upload", method: "POST", path: "/api/upload", multipart: true }',
+    );
+    expect(source).toContain(
+      '{ key: "GET /api/events", method: "GET", path: "/api/events", sse: true }',
     );
   });
 
@@ -236,6 +231,7 @@ describe("writeClientModule", () => {
           method: "POST",
           multipart: true,
           path: "/api/upload",
+          sse: false,
         },
       ],
       "/app/endpoints",
@@ -256,6 +252,7 @@ describe("writeClientModule", () => {
           method: "POST",
           multipart: false,
           path: "/api/custom",
+          sse: false,
           undescribedBody: true,
         },
       ],
@@ -349,39 +346,49 @@ describe("assertDiscoveryModule", () => {
   it("accepts a discovery module with well-formed entries", () => {
     const mod = {
       endpointList: [
-        { file: "a.ts", method: "GET", multipart: false, path: "/a", undescribedBody: false },
+        {
+          file: "a.ts",
+          method: "GET",
+          multipart: false,
+          path: "/a",
+          sse: true,
+          undescribedBody: false,
+        },
       ],
     };
     expect(assertDiscoveryModule(mod)).toBe(mod);
     expect(assertDiscoveryModule({ endpointList: [] }).endpointList).toEqual([]);
   });
 
-  it("rejects a module that is not an object", () => {
-    expect(() => assertDiscoveryModule(null)).toThrow(
-      "kamski endpoint discovery produced an invalid module",
-    );
-    expect(() => assertDiscoveryModule("x")).toThrow(
-      "kamski endpoint discovery produced an invalid module",
-    );
-  });
-
-  it("rejects a missing or non-array endpoint list", () => {
-    expect(() => assertDiscoveryModule({})).toThrow(
-      "kamski endpoint discovery produced an invalid endpoint list",
-    );
-    expect(() => assertDiscoveryModule({ endpointList: {} })).toThrow(
-      "kamski endpoint discovery produced an invalid endpoint list",
-    );
+  it("rejects non-object modules and missing or non-array endpoint lists", () => {
+    for (const bad of [null, "x"]) {
+      expect(() => assertDiscoveryModule(bad)).toThrow(
+        "kamski endpoint discovery produced an invalid module",
+      );
+    }
+    for (const bad of [{}, { endpointList: {} }]) {
+      expect(() => assertDiscoveryModule(bad)).toThrow(
+        "kamski endpoint discovery produced an invalid endpoint list",
+      );
+    }
   });
 
   it("rejects entries with malformed fields", () => {
-    const entry = { file: "a.ts", method: "GET", multipart: false, path: "/a" };
+    const entry = {
+      file: "a.ts",
+      method: "GET",
+      multipart: false,
+      path: "/a",
+      sse: false,
+      undescribedBody: false,
+    };
     for (const bad of [
       null,
       { ...entry, file: 1 },
       { ...entry, method: 2 },
       { ...entry, path: 3 },
       { ...entry, multipart: "no" },
+      { ...entry, sse: "no" },
       { ...entry, undescribedBody: "no" },
     ]) {
       expect(() => assertDiscoveryModule({ endpointList: [bad] })).toThrow(

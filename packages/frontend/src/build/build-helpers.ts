@@ -272,13 +272,13 @@ export function discoveryEntrySource(
   );
   if (endpointsFiles.length > 0) {
     lines.push(
-      'import { bodyFieldShapes, hasUndescribedBody, isMultipartBody } from "@kamski-js/backend";',
+      'import { bodyFieldShapes, hasUndescribedBody, isMultipartBody, isSseOutput } from "@kamski-js/backend";',
     );
   }
   lines.push("export const endpointList = [");
   for (const [i, file] of endpointsFiles.entries()) {
     lines.push(
-      `  { fields: bodyFieldShapes(endpoint${i}.input.body), file: ${JSON.stringify(file)}, method: endpoint${i}.method, multipart: isMultipartBody(endpoint${i}.input.body), path: endpoint${i}.path, undescribedBody: hasUndescribedBody(endpoint${i}.input.body) },`,
+      `  { fields: bodyFieldShapes(endpoint${i}.input.body), file: ${JSON.stringify(file)}, method: endpoint${i}.method, multipart: isMultipartBody(endpoint${i}.input.body), path: endpoint${i}.path, sse: isSseOutput(endpoint${i}.output), undescribedBody: hasUndescribedBody(endpoint${i}.input.body) },`,
     );
   }
   lines.push("];");
@@ -291,6 +291,7 @@ export interface DiscoveryModule {
     method: string;
     multipart: boolean;
     path: string;
+    sse: boolean;
     fields?: Record<string, { array?: boolean; kind?: string; required?: boolean }>;
     undescribedBody: boolean;
   }[];
@@ -312,6 +313,7 @@ export function assertDiscoveryModule(value: unknown): DiscoveryModule {
       typeof (item as { method?: unknown }).method !== "string" ||
       typeof (item as { path?: unknown }).path !== "string" ||
       typeof (item as { multipart?: unknown }).multipart !== "boolean" ||
+      typeof (item as { sse?: unknown }).sse !== "boolean" ||
       typeof (item as { undescribedBody?: unknown }).undescribedBody !== "boolean"
     ) {
       throw new Error("kamski endpoint discovery produced an invalid endpoint entry");
@@ -347,6 +349,7 @@ export async function writeClientModule(
     method: string;
     multipart: boolean;
     path: string;
+    sse: boolean;
     fields?: Record<string, { array?: boolean; kind?: string; required?: boolean }>;
     undescribedBody?: boolean;
   }[],
@@ -362,6 +365,7 @@ export async function writeClientModule(
         absPath: join(endpointsAbsDir, ep.file),
         ...(ep.fields === undefined ? {} : { fields: ep.fields }),
         ...(ep.undescribedBody === true ? { formUnavailable: true } : {}),
+        ...(ep.sse ? { sse: true } : {}),
         key: `${ep.method} ${ep.path}`,
         method: ep.method,
         multipart: ep.multipart,
