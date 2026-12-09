@@ -1,28 +1,15 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { readCsrfToken } from "@kamski-js/frontend/client";
+import { readCsrfToken, type ApiCallOutput } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { EndpointMap } from "../.kamski/client.ts";
 import { apiClient } from "../lib/api.ts";
 import { cartLines, clearCart, setCartQty } from "../lib/cart-store.ts";
 
 const formControls = apiClient().form("POST /api/orders");
 
-interface QuoteLine {
-  lineTotal: number;
-  name: string;
-  qty: number;
-  slug: string;
-  unitPrice: number;
-}
+type Quote = ApiCallOutput<EndpointMap["POST /api/cart/quote"]>;
 
-interface Quote {
-  lines: QuoteLine[];
-  total: number;
-}
-
-interface PlacedOrder {
-  id: string;
-  total: number;
-}
+type PlacedOrder = ApiCallOutput<EndpointMap["POST /api/orders"]>;
 
 export function Cart() {
   const formRef = useRef<HTMLFormElement>(null);
@@ -73,7 +60,7 @@ export function Cart() {
           },
         });
         clearCart();
-        setPlaced({ id: order.id, total: order.total });
+        setPlaced(order);
         setQuote({ lines: [], total: 0 });
         setMessage("");
       },
