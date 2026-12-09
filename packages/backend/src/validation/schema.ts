@@ -244,8 +244,26 @@ export interface FileOptions {
 }
 
 export const coerce: {
+  boolean(): StandardSchema<boolean, string>;
   number(options?: NumberOptions): StandardSchema<number, string>;
 } = {
+  boolean: (): StandardSchema<boolean, string> =>
+    makeSchema<boolean, string>(
+      (value, path) => {
+        if (typeof value !== "string") {
+          return failure(path, "not_a_string", `${fieldName(path)} は文字列でなければなりません`);
+        }
+        const trimmed = value.trim();
+        if (trimmed === "true" || trimmed === "on") {
+          return { ok: true, value: true };
+        }
+        if (trimmed === "false" || trimmed === "off") {
+          return { ok: true, value: false };
+        }
+        return failure(path, "not_a_boolean", `${fieldName(path)} は真偽値でなければなりません`);
+      },
+      { kind: "coerce-boolean" },
+    ),
   number: (options: NumberOptions = {}): StandardSchema<number, string> =>
     makeSchema<number, string>(
       (value, path) => {

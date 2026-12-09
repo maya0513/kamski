@@ -5,6 +5,7 @@ export type SchemaDescription =
   | { kind: "null" }
   | { kind: "literal"; value: string | number | boolean }
   | { kind: "file"; maxSize?: number; types?: readonly string[] }
+  | { kind: "coerce-boolean" }
   | { kind: "coerce-number"; int?: boolean; min?: number; max?: number }
   | { kind: "optional"; inner: SchemaDescription }
   | { kind: "array"; item: SchemaDescription }

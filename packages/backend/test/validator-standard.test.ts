@@ -13,6 +13,7 @@ describe("standard schema props", () => {
     ["object", v.object({ name: v.string() })],
     ["union", v.union([v.string(), v.number()])],
     ["coerce.number", v.coerce.number()],
+    ["coerce.boolean", v.coerce.boolean()],
   ];
 
   it("every schema carries ~standard with version 1 and vendor kamski", () => {
@@ -104,5 +105,22 @@ describe("standard validate for coerce.number", () => {
     expect(types).toBeUndefined();
     const inferred: v.Infer<typeof schema> = 1;
     expect(inferred).toBe(1);
+  });
+});
+
+describe("standard validate for coerce.boolean", () => {
+  it("accepts strings and returns booleans (input and output differ)", () => {
+    expect(v.coerce.boolean()["~standard"].validate("on")).toEqual({ value: true });
+    expect(v.coerce.boolean()["~standard"].validate("off")).toEqual({ value: false });
+    const failed = v.coerce.boolean()["~standard"].validate(true);
+    expect("issues" in failed).toBe(true);
+  });
+
+  it("exposes input string and output boolean in the types", () => {
+    const schema: StandardSchema<boolean, string> = v.coerce.boolean();
+    const types: { input: string; output: boolean } | undefined = schema["~standard"].types;
+    expect(types).toBeUndefined();
+    const inferred: v.Infer<typeof schema> = false;
+    expect(inferred).toBe(false);
   });
 });

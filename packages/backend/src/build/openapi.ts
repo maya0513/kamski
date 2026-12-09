@@ -57,6 +57,9 @@ function descriptionToJsonSchema(description: SchemaDescription): JsonSchema {
     case "coerce-number": {
       return { type: "string" };
     }
+    case "coerce-boolean": {
+      return { type: "string" };
+    }
     case "boolean": {
       return { type: "boolean" };
     }

@@ -42,6 +42,10 @@ describe("schemaToJsonSchema", () => {
     expect(schemaToJsonSchema(v.coerce.number({ int: true }))).toEqual({ type: "string" });
   });
 
+  it("converts coerce.boolean to the wire shape (a string)", () => {
+    expect(schemaToJsonSchema(v.coerce.boolean())).toEqual({ type: "string" });
+  });
+
   it("omits the unset bound entirely for one-sided number ranges", () => {
     expect(schemaToJsonSchema(v.number({ min: 1 }))).toStrictEqual({
       minimum: 1,

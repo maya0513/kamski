@@ -112,6 +112,31 @@ describe("v.coerce.number", () => {
   });
 });
 
+describe("v.coerce.boolean", () => {
+  it("reads the strings form controls deliver for a boolean", () => {
+    expect(v.coerce.boolean().run("true")).toEqual({ ok: true, value: true });
+    expect(v.coerce.boolean().run("on")).toEqual({ ok: true, value: true });
+    expect(v.coerce.boolean().run("false")).toEqual({ ok: true, value: false });
+    expect(v.coerce.boolean().run("off")).toEqual({ ok: true, value: false });
+    expect(v.coerce.boolean().run(" true ")).toEqual({ ok: true, value: true });
+    expect(v.coerce.boolean().description).toStrictEqual({ kind: "coerce-boolean" });
+  });
+
+  it("rejects every other string and non-string input", () => {
+    for (const bad of ["", " ", "1", "0", "yes", "TRUE", "checked"]) {
+      expect(v.coerce.boolean().run(bad)).toEqual({
+        ok: false,
+        issues: [{ path: [], code: "not_a_boolean", message: "値 は真偽値でなければなりません" }],
+      });
+    }
+    expect(v.coerce.boolean().run(true)).toEqual({
+      ok: false,
+      issues: [{ path: [], code: "not_a_string", message: "値 は文字列でなければなりません" }],
+    });
+    expect(v.coerce.boolean().run(1).ok).toBe(false);
+  });
+});
+
 describe("v.optional / v.array", () => {
   it("optional passes undefined through and delegates otherwise", () => {
     const schema = v.optional(v.string());
