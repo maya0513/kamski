@@ -32,7 +32,8 @@
   "scripts": {
     "build": "vp pack",
     "check": "vp check",
-    "test": "vp test --coverage"
+    "test": "vp test --coverage",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@mizchi/mutator": "^0.5.5",
