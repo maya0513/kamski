@@ -9,7 +9,8 @@
     "images": "node tools/run-generate-images.ts",
     "smoke": "bash tools/smoke.sh",
     "start": "kamski start",
-    "test": "kamski build && vp test --coverage"
+    "test": "kamski build && vp test --coverage",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@kamski-js/backend": "workspace:*",
