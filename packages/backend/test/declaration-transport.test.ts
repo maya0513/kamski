@@ -266,16 +266,18 @@ describe("call input types follow the transport", () => {
 
 describe("hasUndescribedBody", () => {
   it("is false for described bodies and for no body", () => {
+    const described = v.object({ title: v.string() });
     expect(hasUndescribedBody(undefined)).toBe(false);
     expect(hasUndescribedBody(v.string())).toBe(false);
-    expect(hasUndescribedBody(v.object({ title: v.string() }))).toBe(false);
-    expect(hasUndescribedBody(multipart(v.object({ title: v.string() })))).toBe(false);
+    expect(hasUndescribedBody(described)).toBe(false);
+    expect(hasUndescribedBody(multipart(described))).toBe(false);
   });
 
   it("is true when the body schema carries no description", () => {
-    const handWritten = makeSchema(() => ({ ok: true, value: {} }));
+    const handWritten = makeSchema(() => ({ ok: true, value: {} })),
+      wrapped = v.object({ title: handWritten });
     expect(hasUndescribedBody(handWritten)).toBe(true);
     expect(hasUndescribedBody(multipart(handWritten))).toBe(true);
-    expect(hasUndescribedBody(v.object({ title: handWritten }))).toBe(true);
+    expect(hasUndescribedBody(wrapped)).toBe(true);
   });
 });
