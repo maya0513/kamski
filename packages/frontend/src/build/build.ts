@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { collectBackendInputs, frameworkDir } from "./backend-inputs.ts";
 import { writeBuildExtras, writeRenderedPages, writeServerEntry } from "./build-outputs.ts";
-import { writeCloudflareOutput } from "../server/cloudflare-files.ts";
+import { prepareWorkDir, writeCloudflareOutput } from "../server/cloudflare-files.ts";
 import { generateImages } from "./image-generation.ts";
 import type { DispatchHooks } from "@kamski-js/backend";
 import { type KamskiConfig, resolveConfig } from "../config.ts";
@@ -213,8 +213,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   }
   await assertIslandDefaultExports({ files: islandFiles, islandsAbs });
 
-  await rm(workDir, { force: true, recursive: true });
-  await mkdir(workDir, { recursive: true });
+  const cloudflareStash = await prepareWorkDir(workDir);
   await writeFile(join(workDir, "page-cache.ts"), pageCacheModuleSource(framework.internal));
 
   const images = await generateImages({
@@ -314,6 +313,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     hasNotfound: manifest.notfoundFile !== null,
     pages: pages.map((page) => page.pattern),
     root,
+    stash: cloudflareStash,
     workDir,
   });
   if (config.openapi !== undefined) {

@@ -1,9 +1,14 @@
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
-import { writeCloudflareOutput } from "../src/server/cloudflare-files.ts";
+import {
+  prepareWorkDir,
+  restoreCloudflareState,
+  stashCloudflareDir,
+  writeCloudflareOutput,
+} from "../src/server/cloudflare-files.ts";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
 
 const here = import.meta.dirname;
@@ -134,5 +139,96 @@ describe("buildApp cloudflare generation", () => {
     await buildApp(app);
     const workerSource = await readFile(join(app, ".kamski", "cloudflare", "worker.ts"), "utf8");
     expect(workerSource).toContain("hasNotfound: false");
+  }, 60_000);
+});
+
+async function seedCloudflareDir(workDir: string): Promise<string> {
+  const dir = join(workDir, "cloudflare");
+  await mkdir(join(dir, "node_modules"), { recursive: true });
+  await writeFile(join(dir, "worker.ts"), "STALE");
+  await writeFile(join(dir, "package-lock.json"), "{}");
+  await writeFile(join(dir, "node_modules", "marker.txt"), "installed");
+  return dir;
+}
+
+describe("cloudflare tool state preservation", () => {
+  it("returns null when there is nothing to stash", async () => {
+    const base = await mkdtemp(join(here, ".tmp-"));
+    const workDir = join(base, ".kamski");
+    await mkdir(workDir, { recursive: true });
+    expect(await stashCloudflareDir(workDir)).toBeNull();
+    expect(await prepareWorkDir(workDir)).toBeNull();
+  });
+
+  it("restores tool state around regeneration without reviving stale generated files", async () => {
+    const base = await mkdtemp(join(here, ".tmp-"));
+    const workDir = join(base, ".kamski");
+    const dir = await seedCloudflareDir(workDir);
+    const stash = await stashCloudflareDir(workDir);
+    expect(stash).not.toBeNull();
+    expect(existsSync(dir)).toBe(false);
+    await writeCloudflareOutput({
+      config,
+      hasError: false,
+      hasNotfound: false,
+      pages: ["/"],
+      root: "/x/app",
+      stash,
+      workDir,
+    });
+    const workerSource = await readFile(join(dir, "worker.ts"), "utf8");
+    expect(workerSource).not.toBe("STALE");
+    expect(workerSource).toContain("createWorker");
+    expect(await readFile(join(dir, "package-lock.json"), "utf8")).toBe("{}");
+    expect(await readFile(join(dir, "node_modules", "marker.txt"), "utf8")).toBe("installed");
+    expect(existsSync(join(base, ".kamski-cloudflare-stash"))).toBe(false);
+  });
+
+  it("reuses a stash left behind by an interrupted run", async () => {
+    const base = await mkdtemp(join(here, ".tmp-"));
+    const workDir = join(base, ".kamski");
+    await seedCloudflareDir(workDir);
+    const first = await stashCloudflareDir(workDir);
+    const second = await stashCloudflareDir(workDir);
+    expect(second).toBe(first);
+    await restoreCloudflareState(workDir, second);
+    expect(await readFile(join(workDir, "cloudflare", "node_modules", "marker.txt"), "utf8")).toBe(
+      "installed",
+    );
+  });
+
+  it("replaces an older stash when a newer cloudflare dir exists", async () => {
+    const base = await mkdtemp(join(here, ".tmp-"));
+    const workDir = join(base, ".kamski");
+    const dir = await seedCloudflareDir(workDir);
+    await stashCloudflareDir(workDir);
+    await mkdir(join(dir, "node_modules"), { recursive: true });
+    await writeFile(join(dir, "node_modules", "marker.txt"), "newer");
+    const stash = await stashCloudflareDir(workDir);
+    await restoreCloudflareState(workDir, stash);
+    expect(await readFile(join(dir, "node_modules", "marker.txt"), "utf8")).toBe("newer");
+  });
+
+  it("treats a null or emptied stash as nothing to restore", async () => {
+    const base = await mkdtemp(join(here, ".tmp-"));
+    const workDir = join(base, ".kamski");
+    await restoreCloudflareState(workDir, null);
+    const stash = join(base, ".kamski-cloudflare-stash");
+    await mkdir(stash, { recursive: true });
+    await restoreCloudflareState(workDir, stash);
+    expect(existsSync(stash)).toBe(false);
+    expect(existsSync(join(workDir, "cloudflare"))).toBe(false);
+  });
+
+  it("keeps installed cf tooling across a rebuild", async () => {
+    const app = await copyFixture(miniCf);
+    await buildApp(app);
+    const dir = join(app, ".kamski", "cloudflare");
+    await mkdir(join(dir, "node_modules"), { recursive: true });
+    await writeFile(join(dir, "node_modules", "marker.txt"), "installed");
+    await buildApp(app);
+    expect(await readFile(join(dir, "node_modules", "marker.txt"), "utf8")).toBe("installed");
+    expect(existsSync(join(dir, "cloudflare.config.ts"))).toBe(true);
+    expect(existsSync(join(app, ".kamski-cloudflare-stash"))).toBe(false);
   }, 60_000);
 });

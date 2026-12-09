@@ -1,4 +1,4 @@
-import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { readdir, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
@@ -32,6 +32,7 @@ import {
   serverEntrySource,
   serverEntryTypesSource,
 } from "../build/server-entry.ts";
+import { prepareWorkDir, restoreCloudflareState } from "../server/cloudflare-files.ts";
 import { islandNameFromFile } from "../render/island.ts";
 import { buildRouteManifest } from "../routing/manifest.ts";
 import { isIslandOnlyChange, snapshotSources, snapshotsEqual } from "./dev-watch.ts";
@@ -287,8 +288,8 @@ export async function startDevServer(
 ): Promise<DevServer> {
   const root = resolve(rootInput),
     workDir = join(root, ".kamski");
-  await rm(workDir, { force: true, recursive: true });
-  await mkdir(workDir, { recursive: true });
+  const cloudflareStash = await prepareWorkDir(workDir);
+  await restoreCloudflareState(workDir, cloudflareStash);
   const ctx: DevContext = {
     assetsDir: join(workDir, "dev-assets"),
     bundleFile: join(workDir, "server", "entry-server.js"),

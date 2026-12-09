@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { cp, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import type { KamskiConfig } from "../config.ts";
 import { cloudflareConfigSource, cloudflarePackageJsonSource } from "../build/entry-sources.ts";
 import { workerEntrySource, wranglerConfigSource } from "../build/server-entry.ts";
@@ -28,6 +28,56 @@ export function workerNameFor(root: string): string {
   return name === "" ? "kamski-app" : name;
 }
 
+const GENERATED_CLOUDFLARE_FILES = new Set([
+  "cloudflare.config.ts",
+  "package.json",
+  "worker.ts",
+  "wrangler.config.ts",
+]);
+
+function cloudflareStashDir(workDir: string): string {
+  return join(dirname(workDir), ".kamski-cloudflare-stash");
+}
+
+export async function stashCloudflareDir(workDir: string): Promise<string | null> {
+  const dir = join(workDir, "cloudflare");
+  const stash = cloudflareStashDir(workDir);
+  if (!existsSync(dir)) {
+    return existsSync(join(stash, "cloudflare")) ? stash : null;
+  }
+  await rm(stash, { force: true, recursive: true });
+  await mkdir(stash, { recursive: true });
+  await rename(dir, join(stash, "cloudflare"));
+  return stash;
+}
+
+export async function restoreCloudflareState(workDir: string, stash: string | null): Promise<void> {
+  if (stash === null) {
+    return;
+  }
+  const from = join(stash, "cloudflare");
+  if (existsSync(from)) {
+    const dir = join(workDir, "cloudflare");
+    await mkdir(dir, { recursive: true });
+    const entries = await readdir(from);
+    await Promise.all(
+      entries
+        .filter((entry) => !GENERATED_CLOUDFLARE_FILES.has(entry))
+        .map(async (entry) => {
+          await cp(join(from, entry), join(dir, entry), { recursive: true });
+        }),
+    );
+  }
+  await rm(stash, { force: true, recursive: true });
+}
+
+export async function prepareWorkDir(workDir: string): Promise<string | null> {
+  const stash = await stashCloudflareDir(workDir);
+  await rm(workDir, { force: true, recursive: true });
+  await mkdir(workDir, { recursive: true });
+  return stash;
+}
+
 export async function writeCloudflareOutput(args: {
   workDir: string;
   root: string;
@@ -35,6 +85,7 @@ export async function writeCloudflareOutput(args: {
   pages: string[];
   hasNotfound: boolean;
   hasError: boolean;
+  stash?: string | null;
 }): Promise<void> {
   const dir = join(args.workDir, "cloudflare");
   await mkdir(dir, { recursive: true });
@@ -55,4 +106,5 @@ export async function writeCloudflareOutput(args: {
     wranglerConfigSource({ assetsDir: `../../${args.config.outDir}` }),
   );
   await writeFile(join(dir, "package.json"), cloudflarePackageJsonSource({ name }));
+  await restoreCloudflareState(args.workDir, args.stash ?? null);
 }
