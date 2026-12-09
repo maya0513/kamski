@@ -1,0 +1,5 @@
+{
+  "name": "mini-ssg-cache",
+  "private": true,
+  "type": "module"
+}

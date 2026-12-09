@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vite-plus/test";
@@ -67,6 +67,10 @@ describe("buildApp markdown fixture", () => {
   it("type-checks the generated entries and route types", async () => {
     const tscBin = join(here, "..", "node_modules", "typescript", "bin", "tsc");
     const app = await copyFixture(miniMarkdown);
+    const scope = join(app, "node_modules", "@kamski-js");
+    await mkdir(scope, { recursive: true });
+    await symlink(join(here, "..", "..", "frontend"), join(scope, "frontend"), "dir");
+    await symlink(join(here, "..", "..", "backend"), join(scope, "backend"), "dir");
     await buildApp(app);
     const checkConfig = {
       compilerOptions: { noEmit: true, types: [] },
