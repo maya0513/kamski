@@ -32,9 +32,6 @@ jobs:
       # カバレッジの閾値（全指標100%）は各パッケージの vite.config.ts が強制する。
       - name: Test with coverage
         run: pnpm run test
-      # examples のビルドは、pack 済みの CLI を使うため pack の後に置く。
-      - name: Build the example app
-        run: pnpm --filter @kamski-example/basic run build
 
   # ドッグフーディング用アプリは、フレームワークを使う側の回帰ゲートとして別ジョブで回す。
   dogfooding:

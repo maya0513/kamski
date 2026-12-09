@@ -1,4 +1,4 @@
-import { json, requirement } from "../../src/index.ts";
+import { json, requirement } from "../../../src/index.ts";
 
 export interface DemoUser {
   name: string;

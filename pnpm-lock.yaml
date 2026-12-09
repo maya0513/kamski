@@ -219,21 +219,6 @@ importers:
         specifier: ^5.1.1
         version: 5.1.1(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(happy-dom@20.14.6)(vite@8.3.8(@types/node@26.6.10))
 
-  examples/basic:
-    dependencies:
-      '@kamski-js/backend':
-        specifier: workspace:*
-        version: link:../../packages/backend
-      '@kamski-js/frontend':
-        specifier: workspace:*
-        version: link:../../packages/frontend
-      '@preact/signals':
-        specifier: ^2.11.4
-        version: 2.11.4(preact@11.2.0)
-      preact:
-        specifier: ^11.2.0
-        version: 11.2.0(preact-render-to-string@6.8.3)
-
   packages/backend:
     devDependencies:
       '@mizchi/mutator':

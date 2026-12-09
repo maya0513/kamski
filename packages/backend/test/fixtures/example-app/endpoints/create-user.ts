@@ -1,5 +1,5 @@
-import type { BackendCtx } from "../../../src/memory-ctx.ts";
-import { endpoint, v } from "../../../src/index.ts";
+import type { BackendCtx } from "../../../../src/memory-ctx.ts";
+import { endpoint, v } from "../../../../src/index.ts";
 
 const body = v.object({
   age: v.number({ int: true, min: 0 }),

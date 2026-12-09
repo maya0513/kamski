@@ -1,4 +1,4 @@
-import { endpoint, v } from "../../../src/index.ts";
+import { endpoint, v } from "../../../../src/index.ts";
 
 export default endpoint(
   {

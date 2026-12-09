@@ -1,4 +1,4 @@
-import { endpoint, v } from "../../../src/index.ts";
+import { endpoint, v } from "../../../../src/index.ts";
 
 const body = v.object({
   message: v.string({ minLength: 1 }),

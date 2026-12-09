@@ -5,11 +5,11 @@ import { defineConfig } from "vite-plus";
 // ここには各設定の要点だけを書く。
 export default defineConfig({
   fmt: {
-    // 生成物、fixture、生成済みの例は整形しない。
-    ignorePatterns: ["dist/**", "coverage/**", "test/fixtures/**", "examples/basic/.generated/**"],
+    // 生成物と fixture は整形しない。
+    ignorePatterns: ["dist/**", "coverage/**", "test/fixtures/**"],
   },
   lint: {
-    ignorePatterns: ["dist/**", "coverage/**", "test/fixtures/**", "examples/basic/.generated/**"],
+    ignorePatterns: ["dist/**", "coverage/**", "test/fixtures/**"],
     // 型感知に加えて型チェック自体も lint の一部にし、警告は残さない。
     options: { typeAware: true, typeCheck: true, denyWarnings: true },
     // 全カテゴリを error にそろえ、切るルールは rules と overrides だけに限る。
@@ -161,15 +161,8 @@ export default defineConfig({
         },
       },
       {
-        // 起動ログはこの例の表示そのもの。
-        files: ["examples/basic/main.ts"],
-        rules: {
-          "no-console": "off",
-        },
-      },
-      {
-        // テストと例は、非同期の形だけ借りるスタブ等を素直に書くため規律を緩める。
-        files: ["test/**", "examples/**"],
+        // テストは、非同期の形だけ借りるスタブ等を素直に書くため規律を緩める。
+        files: ["test/**"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
           "typescript/no-unsafe-argument": "off",

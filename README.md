@@ -43,13 +43,12 @@ kamski dev     # dev server (renders per request; island edits are HMR, everythi
 kamski start   # runtime (serves the static output in dist plus SSR pages and endpoints; 127.0.0.1:8080)
 ```
 
-Configuration, when needed, lives in `kamski.config.ts` (`defineConfig`). Dynamic routes enumerate their paths with `getStaticPaths`, and data is prepared by `load`. Layouts are `routes/_layout.tsx`. The API is declared as endpoint declarations under `endpoints/` at the app root, and a typed client is generated from the declarations into `.kamski/client.ts`. Markdown pages are `.md` files placed in `routes/`. Route types are generated into `.kamski/types.d.ts`. A complete app is in `examples/basic`; other shapes are in `packages/frontend/test/fixtures`.
+Configuration, when needed, lives in `kamski.config.ts` (`defineConfig`). Dynamic routes enumerate their paths with `getStaticPaths`, and data is prepared by `load`. Layouts are `routes/_layout.tsx`. The API is declared as endpoint declarations under `endpoints/` at the app root, and a typed client is generated from the declarations into `.kamski/client.ts`. Markdown pages are `.md` files placed in `routes/`. Route types are generated into `.kamski/types.d.ts`. App shapes are in `packages/frontend/test/fixtures`.
 
 ## Repository layout
 
 - `packages/frontend` — the frontend side (`@kamski-js/frontend`: serializer, islands, build, CLI), tests (with a 100% coverage gate), benchmarks
 - `packages/backend` — the backend side (`@kamski-js/backend`: declaration-style endpoints, a purpose-built validator, a static dispatch table)
-- `examples/basic` — a small app that builds end to end through the CLI
 - `proofs` — Lean 4 models and proofs for the serializer and the backend gate (the scope of the proofs is stated in `proofs/README.md`)
 
 ## Development

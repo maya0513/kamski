@@ -36,9 +36,8 @@ kamski's current performance characteristics, and how they are measured. The num
 
 ### Builds and output
 
-- The breakdown of an examples/basic build (cold, about 1.4 s): image generation about 600 ms, process startup about 410 ms (of which loading vite-plus about 290 ms), up to three Vite builds totaling about 190 ms, loading the generated server about 110 ms. Bundler invocations are not dominant.
 - Image variants are cached in `node_modules/.cache/kamski/images/`; a warm rebuild is about 650 ms (the output is byte-identical to a cold build). The cache is not used for user-provided transformers or for apps without node_modules.
-- Client output is minified with rolldown's `output.minify` (because in a lib-format build `build.minify` does not take effect). examples/basic's client JS is about 31 KB (about 12 KB gzipped). Server-side output is not minified: readability of stack traces is preferred over byte count.
+- Client output is minified with rolldown's `output.minify` (because in a lib-format build `build.minify` does not take effect). Server-side output is not minified: readability of stack traces is preferred over byte count.
 
 ## Remaining bottlenecks
 

@@ -11,8 +11,8 @@ import { createDispatcher, type RouteEntry } from "../src/endpoints/dispatch.ts"
 import { listen, type BackendServer } from "../src/server/node.ts";
 
 const here = dirname(fileURLToPath(import.meta.url)),
-  examplesDir = join(here, "..", "examples", "basic"),
-  generatedDir = join(examplesDir, ".generated");
+  fixtureDir = join(here, "fixtures", "example-app"),
+  generatedDir = join(fixtureDir, ".generated");
 
 describe("example app over real HTTP", () => {
   let server: BackendServer;
@@ -20,7 +20,7 @@ describe("example app over real HTTP", () => {
 
   beforeAll(async () => {
     const outFile = join(generatedDir, "routes.gen.ts");
-    await buildRouteTable({ endpointsDir: join(examplesDir, "endpoints"), outFile });
+    await buildRouteTable({ endpointsDir: join(fixtureDir, "endpoints"), outFile });
     const table = (await import(pathToFileURL(outFile).href)) as { routes: RouteEntry[] };
     server = await listen(createDispatcher(table.routes, createMemoryCtx()), { port: 0 });
     base = `http://127.0.0.1:${server.port}`;

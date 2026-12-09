@@ -20,5 +20,4 @@ pnpm install   # at the repository root
 cd packages/backend
 pnpm exec vp check            # format + lint + types
 pnpm exec vp test --coverage  # all tests (100% coverage gate)
-PORT=18080 node examples/basic/main.ts   # run the example (health / echo / user creation and retrieval)
 ```
