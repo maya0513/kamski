@@ -5,16 +5,24 @@ import { authedRequest, call, logIn, makeApp } from "./helpers.ts";
 function appraisalForm(fields: {
   contact?: string;
   fossilName?: string;
+  lengthCm?: string;
   note?: string;
   photo?: File;
   submitter?: string;
+  willingToLend?: string;
 }): FormData {
   const data = new FormData();
   data.set("submitter", fields.submitter ?? "Rin Sato");
   data.set("contact", fields.contact ?? "rin@example.org");
   data.set("fossilName", fields.fossilName ?? "a very round dinosaur");
+  if (fields.lengthCm !== undefined) {
+    data.set("lengthCm", fields.lengthCm);
+  }
   if (fields.note !== undefined) {
     data.set("note", fields.note);
+  }
+  if (fields.willingToLend !== undefined) {
+    data.set("willingToLend", fields.willingToLend);
   }
   data.set(
     "photo",
@@ -35,6 +43,77 @@ describe("appraisal upload endpoint", () => {
     expect(body.photoSize).toBe(4);
     expect(app.ctx.appraisals).toHaveLength(1);
     expect(app.ctx.appraisals[0]?.note).toBe("");
+  });
+
+  it("coerces a numeric length and a lending consent from form strings", async () => {
+    const app = makeApp();
+    const response = await call(app, "POST", "/api/appraisals", {
+      formData: appraisalForm({ lengthCm: "45.5", willingToLend: "on" }),
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { lengthCm: number | null; willingToLend: boolean };
+    expect(body.lengthCm).toBe(45.5);
+    expect(body.willingToLend).toBe(true);
+    expect(app.ctx.appraisals[0]?.lengthCm).toBe(45.5);
+    expect(app.ctx.appraisals[0]?.willingToLend).toBe(true);
+  });
+
+  it("records an unknown length and no lending consent when they are absent", async () => {
+    const app = makeApp();
+    const response = await call(app, "POST", "/api/appraisals", { formData: appraisalForm({}) });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { lengthCm: number | null; willingToLend: boolean };
+    expect(body.lengthCm).toBeNull();
+    expect(body.willingToLend).toBe(false);
+    expect(app.ctx.appraisals[0]?.lengthCm).toBeNull();
+    expect(app.ctx.appraisals[0]?.willingToLend).toBe(false);
+  });
+
+  it("accepts an explicit false for the lending consent", async () => {
+    const app = makeApp();
+    const response = await call(app, "POST", "/api/appraisals", {
+      formData: appraisalForm({ willingToLend: "false" }),
+    });
+    expect(response.status).toBe(200);
+    expect(app.ctx.appraisals[0]?.willingToLend).toBe(false);
+  });
+
+  it("rejects a non-numeric length", async () => {
+    const app = makeApp();
+    const response = await call(app, "POST", "/api/appraisals", {
+      formData: appraisalForm({ lengthCm: "abc" }),
+    });
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { issues: { path: string[] }[] };
+    expect(body.issues.some((issue) => issue.path.includes("lengthCm"))).toBe(true);
+  });
+
+  it("rejects a blank length instead of treating it as absent", async () => {
+    const app = makeApp();
+    const response = await call(app, "POST", "/api/appraisals", {
+      formData: appraisalForm({ lengthCm: "" }),
+    });
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { issues: { path: string[] }[] };
+    expect(body.issues.some((issue) => issue.path.includes("lengthCm"))).toBe(true);
+  });
+
+  it("rejects a negative length", async () => {
+    const app = makeApp();
+    const response = await call(app, "POST", "/api/appraisals", {
+      formData: appraisalForm({ lengthCm: "-3" }),
+    });
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects an unrecognised lending consent", async () => {
+    const app = makeApp();
+    const response = await call(app, "POST", "/api/appraisals", {
+      formData: appraisalForm({ willingToLend: "maybe" }),
+    });
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { issues: { path: string[] }[] };
+    expect(body.issues.some((issue) => issue.path.includes("willingToLend"))).toBe(true);
   });
 
   it("stores the optional note when given", async () => {

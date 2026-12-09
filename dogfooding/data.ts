@@ -65,11 +65,13 @@ export interface Appraisal {
   submitter: string;
   contact: string;
   fossilName: string;
+  lengthCm: number | null;
   note: string;
   photoName: string;
   photoSize: number;
   photoType: string;
   receivedAt: string;
+  willingToLend: boolean;
 }
 
 export const specimens: Specimen[] = [

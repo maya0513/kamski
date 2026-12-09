@@ -107,6 +107,15 @@ report $? "SSE stream emits more than one event"
 # Area 5: appraisal upload
 body_has '"id":"appraisal-1"' "$BASE/api/appraisals" -X POST \
   -F "submitter=Rin Sato" -F "contact=rin@example.org" -F "fossilName=a tooth" \
+  -F "lengthCm=45" -F "willingToLend=on" \
+  -F "photo=@images/field-guide.png;type=image/png"
+body_has '"lengthCm":45' "$BASE/api/appraisals" -X POST \
+  -F "submitter=Rin Sato" -F "contact=rin@example.org" -F "fossilName=a tooth" \
+  -F "lengthCm=45" -F "willingToLend=on" \
+  -F "photo=@images/field-guide.png;type=image/png"
+body_has '"willingToLend":true' "$BASE/api/appraisals" -X POST \
+  -F "submitter=Rin Sato" -F "contact=rin@example.org" -F "fossilName=a tooth" \
+  -F "lengthCm=45" -F "willingToLend=on" \
   -F "photo=@images/field-guide.png;type=image/png"
 status_is 400 "$BASE/api/appraisals" -X POST \
   -F "submitter=Rin Sato" -F "contact=rin@example.org" -F "fossilName=a tooth" \
