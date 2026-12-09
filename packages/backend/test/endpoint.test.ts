@@ -1,10 +1,12 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import {
+  bodyFieldShapes,
   endpoint,
   isEndpoint,
   isRawOutput,
   isWithResponse,
   json,
+  multipart,
   raw,
   requirement,
   v,
@@ -343,5 +345,35 @@ describe("json", () => {
     await expect(res.json()).resolves.toEqual({ a: 1 });
     const empty = json(200, undefined);
     await expect(empty.json()).resolves.toBeNull();
+  });
+});
+
+describe("bodyFieldShapes", () => {
+  it("reports required and array flags from an object body declaration", () => {
+    const photos = v.array(v.file()),
+      tags = v.optional(v.array(v.string())),
+      body = v.object({
+        name: v.string(),
+        note: v.optional(v.string()),
+        photos,
+        tags,
+      });
+    expect(bodyFieldShapes(body)).toEqual({
+      name: { required: true },
+      note: {},
+      photos: { array: true, required: true },
+      tags: { array: true },
+    });
+  });
+
+  it("unwraps a multipart body declaration", () => {
+    const inner = v.object({ title: v.string() });
+    expect(bodyFieldShapes(multipart(inner))).toEqual({ title: { required: true } });
+  });
+
+  it("returns undefined without an object body declaration", () => {
+    expect(bodyFieldShapes(undefined)).toBeUndefined();
+    expect(bodyFieldShapes(v.string())).toBeUndefined();
+    expect(bodyFieldShapes(makeSchema(() => ({ ok: true, value: {} })))).toBeUndefined();
   });
 });

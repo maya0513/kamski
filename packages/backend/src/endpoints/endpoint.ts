@@ -265,10 +265,12 @@ export interface Endpoint<S extends InputSpec = InputSpec, O = unknown> {
 }
 
 export {
+  bodyFieldShapes,
   describeParamsProblem,
   describeRequirementProblem,
   paramsDeclarationProblem,
   requirementDependenciesProblem,
+  type BodyFieldShape,
   type ParamsDeclarationProblem,
   type RequirementDependencyProblem,
 } from "./declaration-checks.ts";

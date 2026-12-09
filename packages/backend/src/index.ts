@@ -1,4 +1,5 @@
 export {
+  bodyFieldShapes,
   endpoint,
   isEndpoint,
   isMultipartBody,
@@ -11,6 +12,7 @@ export {
   withResponse,
 } from "./endpoints/endpoint.ts";
 export type {
+  BodyFieldShape,
   Endpoint,
   EndpointCallInput,
   EndpointCallOutput,
@@ -69,6 +71,7 @@ export { boolean, coerce, literal, nullSchema, number, string } from "./validati
 export type {
   FileOptions,
   FileValue,
+  FileValueBrand,
   Infer,
   Issue,
   OptionalSchema,

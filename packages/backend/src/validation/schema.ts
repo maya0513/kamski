@@ -230,12 +230,17 @@ export function literal<V extends string | number | boolean>(expected: V): Schem
   );
 }
 
+declare const fileValueBrand: unique symbol;
+
+export type FileValueBrand = typeof fileValueBrand;
+
 export interface FileValue {
   readonly name: string;
   readonly type: string;
   readonly size: number;
   arrayBuffer(): Promise<ArrayBuffer>;
   text(): Promise<string>;
+  readonly [fileValueBrand]?: true;
 }
 
 export interface FileOptions {

@@ -1,6 +1,6 @@
 import type { Segment } from "../routing/path.ts";
 import type { Schema, SchemaDescription } from "../validation/schema.ts";
-import type { Requirement } from "./endpoint.ts";
+import { isMultipartBody, type MultipartBody, type Requirement } from "./endpoint.ts";
 
 export type ParamsDeclarationProblem =
   | { kind: "undeclared"; names: string[] }
@@ -177,4 +177,29 @@ export function assertFilePlacement(
       `endpoint ${options.method} ${options.path} declares v.file in ${where}: v.file is only supported in a multipart body`,
     );
   }
+}
+
+export interface BodyFieldShape {
+  array?: boolean;
+  required?: boolean;
+}
+
+export function bodyFieldShapes(
+  body: Schema<unknown> | MultipartBody<Schema<unknown>> | undefined,
+): Record<string, BodyFieldShape> | undefined {
+  const schema = isMultipartBody(body) ? body.schema : body,
+    description = schema?.description;
+  if (description?.kind !== "object") {
+    return undefined;
+  }
+  const shapes: Record<string, BodyFieldShape> = {};
+  for (const [key, field] of Object.entries(description.shape)) {
+    const optional = field.kind === "optional",
+      inner = optional ? field.inner : field;
+    shapes[key] = {
+      ...(inner.kind === "array" ? { array: true } : {}),
+      ...(optional ? {} : { required: true }),
+    };
+  }
+  return shapes;
 }
