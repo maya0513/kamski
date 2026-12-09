@@ -1,8 +1,11 @@
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
+import { buildApp } from "../src/build/build.ts";
 import { scaffoldProject } from "../src/cli/scaffold.ts";
+
+const here = import.meta.dirname;
 
 async function tempParent(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "kamski-scaffold-"));
@@ -10,7 +13,7 @@ async function tempParent(): Promise<string> {
 }
 
 describe("scaffoldProject", () => {
-  it("writes the six minimal project files", async () => {
+  it("writes the minimal project files", async () => {
     const parent = await tempParent();
     const written = await scaffoldProject("my-app", parent);
     expect(written).toEqual([
@@ -18,6 +21,7 @@ describe("scaffoldProject", () => {
       "kamski.config.ts",
       join("routes", "index.tsx"),
       join("routes", "now.tsx"),
+      join("routes", "posts", "[slug].tsx"),
       join("endpoints", "health.ts"),
       "kamski.server.ts",
     ]);
@@ -70,23 +74,42 @@ describe("scaffoldProject", () => {
       'import { defineConfig } from "@kamski-js/frontend";\n\nexport default defineConfig({ title: "my-app" });\n',
     );
     await expect(readFile(join(root, "routes", "index.tsx"), "utf8")).resolves.toBe(
-      'export default function Home() {\n  return (\n    <main>\n      <h1>Welcome to kamski</h1>\n      <p>Edit routes/index.tsx to start building.</p>\n      <p>Open <a href="/now">/now</a> for a page rendered on the server.</p>\n    </main>\n  );\n}\n',
+      'export default function Home() {\n  return (\n    <main>\n      <h1>Welcome to kamski</h1>\n      <p>Edit routes/index.tsx to start building.</p>\n      <p>Open <a href="/now">/now</a> for a page rendered on the server.</p>\n      <p>Open <a href="/posts/hello">/posts/hello</a> for a page enumerated from ctx at build time.</p>\n    </main>\n  );\n}\n',
     );
     await expect(readFile(join(root, "routes", "now.tsx"), "utf8")).resolves.toBe(
-      'export const mode = "ssr";\n\nexport function load() {\n  return { now: new Date().toISOString() };\n}\n\nexport default function Now(props: { data: { now: string } }) {\n  return (\n    <main>\n      <h1>Now</h1>\n      <p>Rendered on the server at {props.data.now}</p>\n    </main>\n  );\n}\n',
+      'export const mode = "ssr";\n\nexport function load() {\n  return { now: new Date().toISOString() };\n}\n\nexport default function Now(props: { now: string }) {\n  return (\n    <main>\n      <h1>Now</h1>\n      <p>Rendered on the server at {props.now}</p>\n    </main>\n  );\n}\n',
+    );
+    await expect(readFile(join(root, "routes", "posts", "[slug].tsx"), "utf8")).resolves.toBe(
+      'import { notFound, type LoadContext, type StaticPathsContext } from "@kamski-js/frontend";\nimport type { AppCtx, Post } from "../../kamski.server.ts";\n\nexport const mode = "ssg";\n\nexport function getStaticPaths({ ctx }: StaticPathsContext<AppCtx>) {\n  return ctx.posts.map((post) => ({ params: { slug: post.slug } }));\n}\n\nexport function load({ ctx, params }: LoadContext<AppCtx>) {\n  const post = ctx.posts.find((candidate) => candidate.slug === params.slug);\n  return post === undefined ? notFound() : { post };\n}\n\nexport default function PostPage(props: { post: Post }) {\n  return (\n    <main>\n      <h1>{props.post.title}</h1>\n      <p>{props.post.body}</p>\n    </main>\n  );\n}\n',
     );
     await expect(readFile(join(root, "endpoints", "health.ts"), "utf8")).resolves.toBe(
       'import { endpoint, v } from "@kamski-js/backend";\n\nexport default endpoint(\n  {\n    auth: "public",\n    method: "GET",\n    output: v.object({ status: v.literal("ok") }),\n    path: "/api/health",\n  },\n  () => ({ status: "ok" as const }),\n);\n',
     );
     await expect(readFile(join(root, "kamski.server.ts"), "utf8")).resolves.toBe(
-      "/**\n * サーバ設定ファイル。createCtx が用意したオブジェクトが、\n * エンドポイントとページの load に同じものとして渡る。\n */\nexport function createCtx(): Record<string, unknown> {\n  return {};\n}\n",
+      '/**\n * サーバ設定ファイル。createCtx が用意したオブジェクトが、\n * エンドポイントとページの load に同じものとして渡る。\n *\n * createCtx はビルド時にも実行されるため、軽く安全に保つこと。\n * 重い処理や秘密情報への接触は、ctx の値の背後に遅延させる。\n */\nexport interface Post {\n  body: string;\n  slug: string;\n  title: string;\n}\n\nexport interface AppCtx {\n  loadSecret: () => string;\n  posts: Post[];\n}\n\nexport function createCtx(): AppCtx {\n  return {\n    loadSecret: () => process.env.APP_SECRET ?? "",\n    posts: [\n      { body: "First post.", slug: "hello", title: "Hello" },\n      { body: "Another entry.", slug: "second", title: "Second post" },\n    ],\n  };\n}\n',
     );
+  });
+
+  it("builds a scaffolded project and enumerates the post pages from ctx", async () => {
+    const parent = await mkdtemp(join(here, ".tmp-"));
+    await scaffoldProject("my-app", parent);
+    const root = join(parent, "my-app");
+    const scope = join(root, "node_modules", "@kamski-js");
+    await mkdir(scope, { recursive: true });
+    await symlink(join(here, "..", "..", "frontend"), join(scope, "frontend"), "dir");
+    await symlink(join(here, "..", "..", "backend"), join(scope, "backend"), "dir");
+    const result = await buildApp(root);
+    expect(result.written).toContain(join("dist", "posts", "hello", "index.html"));
+    expect(result.written).toContain(join("dist", "posts", "second", "index.html"));
+    const hello = await readFile(join(root, "dist", "posts", "hello", "index.html"), "utf8");
+    expect(hello).toContain("Hello");
+    expect(hello).toContain("First post.");
   });
 
   it("accepts an existing empty directory", async () => {
     const parent = await tempParent();
     await mkdir(join(parent, "empty-app"));
-    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(6);
+    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(7);
   });
 
   it("refuses a non-empty existing directory", async () => {
