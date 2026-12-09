@@ -1,4 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
+import { assertFilePlacement } from "../src/endpoints/declaration-checks.ts";
 import {
   createDispatcher,
   endpoint,
@@ -157,6 +158,16 @@ describe("hand-written schemas at declaration positions", () => {
     expect(() => endpoint({ ...base, input: { params: handwritten } }, okHandler)).toThrow(
       "endpoint POST /x declares its params schema without a description",
     );
+  });
+
+  it("requires a description for a JSON body schema in the file placement check itself", () => {
+    const handwritten = makeSchema<{ ok: boolean }>((value) => ({
+      ok: true,
+      value: value as { ok: boolean },
+    }));
+    expect(() => {
+      assertFilePlacement("body", handwritten, { method: "POST", path: "/x" });
+    }).toThrow("endpoint POST /x declares its JSON body schema without a description");
   });
 
   it("verifies hand-written schemas that carry a description instead of waving them through", () => {
