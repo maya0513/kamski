@@ -1,18 +1,18 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { bindForm, readCsrfToken, type FormValuesOf } from "@kamski-js/frontend/client";
+import { readCsrfToken } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { EndpointMap } from "../.kamski/client.ts";
 import { apiClient, clearCsrfCookie } from "../lib/api.ts";
 
-type LoginValues = FormValuesOf<EndpointMap["POST /api/login"]>;
+const formControls = apiClient().form("POST /api/login");
 
 export function LoginForm() {
   const formRef = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState("");
   const [signedIn, setSignedIn] = useState(() => readCsrfToken() !== null);
+  const fields = formControls.fields;
 
   useEffect(() => {
-    return bindForm<LoginValues>(formRef.current as HTMLFormElement, {
+    return formControls.bind(formRef.current as HTMLFormElement, {
       onError: () => {
         setMessage("Sign in failed. Check your email and password.");
       },
@@ -47,16 +47,16 @@ export function LoginForm() {
       <form ref={formRef}>
         <p>
           <label>
-            Email <input name="email" type="email" />
+            Email <input name={fields.email.name} type="email" />
           </label>
         </p>
-        <p data-kamski-error-for="email" />
+        <p data-kamski-error-for={fields.email.errorFor} />
         <p>
           <label>
-            Password <input name="password" type="password" />
+            Password <input name={fields.password.name} type="password" />
           </label>
         </p>
-        <p data-kamski-error-for="password" />
+        <p data-kamski-error-for={fields.password.errorFor} />
         <button type="submit">Sign in</button>
       </form>
       {message !== "" ? <p role="status">{message}</p> : null}

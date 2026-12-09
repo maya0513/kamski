@@ -1,10 +1,8 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { bindForm, type FormValuesOf } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { EndpointMap } from "../.kamski/client.ts";
 import { apiClient } from "../lib/api.ts";
 
-type ProfileValues = FormValuesOf<EndpointMap["POST /api/profile"]>;
+const formControls = apiClient().form("POST /api/profile");
 
 export interface ProfileFormProps {
   name: string;
@@ -13,9 +11,10 @@ export interface ProfileFormProps {
 export function ProfileForm(props: ProfileFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState("");
+  const fields = formControls.fields;
 
   useEffect(() => {
-    return bindForm<ProfileValues>(formRef.current as HTMLFormElement, {
+    return formControls.bind(formRef.current as HTMLFormElement, {
       onError: () => {
         setMessage("Could not save your profile.");
       },
@@ -34,10 +33,10 @@ export function ProfileForm(props: ProfileFormProps) {
     <form ref={formRef}>
       <p>
         <label>
-          Display name <input name="name" type="text" defaultValue={props.name} />
+          Display name <input name={fields.name.name} type="text" defaultValue={props.name} />
         </label>
       </p>
-      <p data-kamski-error-for="name" />
+      <p data-kamski-error-for={fields.name.errorFor} />
       <button type="submit">Save profile</button>
       {message !== "" ? <p role="status">{message}</p> : null}
     </form>

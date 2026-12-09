@@ -1,11 +1,10 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { bindForm, readCsrfToken, type FormValuesOf } from "@kamski-js/frontend/client";
+import { readCsrfToken } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { EndpointMap } from "../.kamski/client.ts";
 import { apiClient } from "../lib/api.ts";
 import { cartLines, clearCart, setCartQty } from "../lib/cart-store.ts";
 
-type CheckoutValues = FormValuesOf<EndpointMap["POST /api/orders"]>;
+const formControls = apiClient().form("POST /api/orders");
 
 interface QuoteLine {
   lineTotal: number;
@@ -32,6 +31,7 @@ export function Cart() {
   const [message, setMessage] = useState("");
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
   const [signedIn] = useState(() => readCsrfToken() !== null);
+  const fields = formControls.fields;
 
   const loadQuote = async (): Promise<void> => {
     const items = cartLines.value.map((line) => ({ qty: line.qty, slug: line.slug }));
@@ -58,7 +58,8 @@ export function Cart() {
     if (form === null) {
       return undefined;
     }
-    return bindForm<CheckoutValues>(form, {
+    return formControls.bind(form, {
+      externalFields: ["items"],
       onError: () => {
         setMessage("Checkout failed. Your cart may exceed the stock on hand.");
       },
@@ -121,16 +122,16 @@ export function Cart() {
         <form ref={formRef}>
           <p>
             <label>
-              Name <input name="name" type="text" />
+              Name <input name={fields.name.name} type="text" />
             </label>
           </p>
-          <p data-kamski-error-for="name" />
+          <p data-kamski-error-for={fields.name.errorFor} />
           <p>
             <label>
-              Address <input name="address" type="text" />
+              Address <input name={fields.address.name} type="text" />
             </label>
           </p>
-          <p data-kamski-error-for="address" />
+          <p data-kamski-error-for={fields.address.errorFor} />
           <button type="submit">Place order</button>
           {message !== "" ? <p role="alert">{message}</p> : null}
         </form>
