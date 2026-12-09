@@ -209,6 +209,46 @@ describe("renderPageStream", () => {
     expect(chunks[1]).toContain("__kamskiAsync(0)");
   });
 
+  it("puts the script nonce on the swap script and every patch script", async () => {
+    const gen = renderPageStream(
+      <div>
+        <AsyncBoundary fallback={<p>waiting</p>}>{taskOf(<p>done</p>)}</AsyncBoundary>
+      </div>,
+      { scriptNonce: "nonce-value" },
+    );
+    const first = await gen.next();
+    expect(first.done).toBe(false);
+    expect(first.value).toContain('<script nonce="nonce-value">globalThis.__kamskiAsync=function');
+    expect(first.value).not.toContain(ASYNC_SWAP_SCRIPT);
+    const { chunks } = await collectChunks(gen);
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0]).toContain('<script nonce="nonce-value">globalThis.__kamskiAsync(0)</script>');
+  });
+
+  it("escapes the script nonce as an attribute value", async () => {
+    const { chunks } = await collectChunks(
+      renderPageStream(
+        <AsyncBoundary fallback={<p>waiting</p>}>{taskOf(<p>done</p>)}</AsyncBoundary>,
+        { scriptNonce: 'a"b<c' },
+      ),
+    );
+    expect(chunks[0]).toContain('<script nonce="a&quot;b&lt;c">globalThis.__kamskiAsync=');
+    expect(chunks[1]).toContain(
+      '<script nonce="a&quot;b&lt;c">globalThis.__kamskiAsync(0)</script>',
+    );
+  });
+
+  it("emits the plain scripts when no script nonce is given", async () => {
+    const { chunks } = await collectChunks(
+      renderPageStream(
+        <AsyncBoundary fallback={<p>waiting</p>}>{taskOf(<p>done</p>)}</AsyncBoundary>,
+      ),
+    );
+    expect(chunks[0]).toContain(ASYNC_SWAP_SCRIPT);
+    expect(chunks[1]).toContain("<script>globalThis.__kamskiAsync(0)</script>");
+    expect(chunks.join("")).not.toContain("nonce=");
+  });
+
   it("drains boundaries that settled together in declaration order", async () => {
     const { chunks } = await collectChunks(
       renderPageStream(

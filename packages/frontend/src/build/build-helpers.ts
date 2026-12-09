@@ -200,6 +200,19 @@ export function hooksSource(hasServerFile: boolean): string[] {
   ];
 }
 
+export function cspNonceSource(hasServerFile: boolean): string[] {
+  if (!hasServerFile) {
+    return ["const cspNonce: ((request: Request) => string | undefined) | null = null;"];
+  }
+  return [
+    'const cspNonceExport: unknown = Reflect.get(appServer, "cspNonce");',
+    'if (cspNonceExport !== undefined && typeof cspNonceExport !== "function") {',
+    '  throw new Error("kamski server file cspNonce must be a function");',
+    "}",
+    "const cspNonce: ((request: Request) => string | undefined) | null = (cspNonceExport ?? null) as ((request: Request) => string | undefined) | null;",
+  ];
+}
+
 export function backendSource(args: {
   pages: { pattern: string }[];
   endpointsFiles: string[];

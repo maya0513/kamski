@@ -30,6 +30,26 @@ function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[
   });
 }
 
+const serverFileEntryArgs = {
+  appFile: null,
+  backendRouteTable: "/be/route-table.ts",
+  backendDispatch: "/be/dispatch.ts",
+  backendIndex: null,
+  endpointsAbsDir: "/app/endpoints",
+  endpointsFiles: ["health.ts"],
+  errorFile: null,
+  frameworkInternal: "/fw/internal.ts",
+  islandFiles: [],
+  islandsAbsDir: "/app/islands",
+  layouts: [],
+  notfoundFile: null,
+  openapi: null,
+  pages: [{ pattern: "/", file: "index.tsx" }],
+  root: "/app",
+  routesDir: "routes",
+  serverFile: "/app/kamski.server.ts",
+};
+
 describe("serverEntrySource markdown pages", () => {
   it("imports markdown sources raw and synthesizes modules with markdownRoute", () => {
     const source = entryWith([
@@ -61,25 +81,7 @@ describe("serverEntrySource runtime wiring", () => {
   });
 
   it("wires the server file hooks into the entry and the dispatcher call", () => {
-    const withServer = serverEntrySource({
-      appFile: null,
-      backendRouteTable: "/be/route-table.ts",
-      backendDispatch: "/be/dispatch.ts",
-      backendIndex: null,
-      endpointsAbsDir: "/app/endpoints",
-      endpointsFiles: ["health.ts"],
-      errorFile: null,
-      frameworkInternal: "/fw/internal.ts",
-      islandFiles: [],
-      islandsAbsDir: "/app/islands",
-      layouts: [],
-      notfoundFile: null,
-      openapi: null,
-      pages: [{ pattern: "/", file: "index.tsx" }],
-      root: "/app",
-      routesDir: "routes",
-      serverFile: "/app/kamski.server.ts",
-    });
+    const withServer = serverEntrySource(serverFileEntryArgs);
     expect(withServer).toContain('throw new Error("kamski server file hooks must be an object");');
     expect(withServer).toContain("...(hooks === null ? {} : { hooks }),");
     const withoutServer = entryWith([{ pattern: "/", file: "index.tsx" }]);
@@ -367,6 +369,26 @@ describe("serverEntryTypesSource", () => {
     expect(source).toContain("export function invalidatePageCache(tags: string[]): void;");
     expect(source).toContain(
       'export const renderRuntimeRoute: ServerEntryModule["renderRuntimeRoute"];',
+    );
+  });
+});
+
+describe("serverEntrySource cspNonce wiring", () => {
+  it("wires the server file cspNonce into the streaming render", () => {
+    const withServer = serverEntrySource(serverFileEntryArgs);
+    expect(withServer).toContain(
+      'throw new Error("kamski server file cspNonce must be a function");',
+    );
+    expect(withServer).toContain(
+      "const scriptNonce = cspNonce === null ? undefined : cspNonce(request);",
+    );
+    expect(withServer).toContain("...(scriptNonce === undefined ? {} : { scriptNonce })");
+    const withoutServer = entryWith([{ pattern: "/", file: "index.tsx" }]);
+    expect(withoutServer).toContain(
+      "const cspNonce: ((request: Request) => string | undefined) | null = null;",
+    );
+    expect(withoutServer).toContain(
+      "const scriptNonce = cspNonce === null ? undefined : cspNonce(request);",
     );
   });
 });

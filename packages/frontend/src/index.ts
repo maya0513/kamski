@@ -34,6 +34,7 @@ export {
   type AsyncBoundaryProps,
   type AsyncBoundaryTask,
   type AsyncErrorFallback,
+  type CspNonce,
 } from "./render/stream.ts";
 export { Slot, type SlotProps } from "./render/slot.ts";
 export {

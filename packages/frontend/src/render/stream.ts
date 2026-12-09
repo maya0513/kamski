@@ -9,7 +9,7 @@ import {
   type IslandInstance,
 } from "./island.ts";
 import { ImageContext, type ImageManifest } from "./image.ts";
-import type { RenderedPage } from "./render.ts";
+import { escapeAttr, type RenderedPage } from "./render.ts";
 import type { RuntimeStreamResult } from "../routing/runtime.ts";
 
 const MAX_GENERATION = 100;
@@ -129,15 +129,27 @@ export function asyncSwap(id: number): void {
 
 export const ASYNC_SWAP_SCRIPT = `<script>globalThis.__kamskiAsync=${asyncSwap.toString()};</script>`;
 
+export type CspNonce = (request: Request) => string | undefined;
+
+function nonceAttribute(nonce: string | undefined): string {
+  return nonce === undefined ? "" : ` nonce="${escapeAttr(nonce)}"`;
+}
+
+function asyncSwapScript(nonce: string | undefined): string {
+  return `<script${nonceAttribute(nonce)}>globalThis.__kamskiAsync=${asyncSwap.toString()};</script>`;
+}
+
 export interface StreamRenderOptions {
   islandInfo?: ReadonlyMap<object, IslandInfo>;
   imageManifest?: ImageManifest;
+  scriptNonce?: string;
 }
 
 interface RenderSession {
   islands: IslandCollector;
   async: AsyncCollector;
   images: ImageManifest;
+  nonce: string | undefined;
 }
 
 function createSession(options?: StreamRenderOptions): RenderSession {
@@ -146,6 +158,7 @@ function createSession(options?: StreamRenderOptions): RenderSession {
     async: createAsyncCollector(),
     images: options?.imageManifest ?? {},
     islands: createIslandCollector((definition) => info?.get(definition)),
+    nonce: options?.scriptNonce,
   };
 }
 
@@ -238,8 +251,8 @@ export async function renderPageResolved<P>(
   return { bodyHtml: html, islands: session.islands.instances };
 }
 
-function patchChunk(id: number, contentHtml: string): string {
-  return `<div hidden id="kamski-async-src-${id}">${contentHtml}</div><script>globalThis.__kamskiAsync(${id})</script>`;
+function patchChunk(id: number, contentHtml: string, nonce: string | undefined): string {
+  return `<div hidden id="kamski-async-src-${id}">${contentHtml}</div><script${nonceAttribute(nonce)}>globalThis.__kamskiAsync(${id})</script>`;
 }
 
 const PENDING: unique symbol = Symbol("kamski.asyncPending");
@@ -257,7 +270,7 @@ async function* drainSettled(
     const probed = await Promise.race([record.outcome, Promise.resolve(PENDING)]);
     if (probed !== PENDING) {
       done.set(record.id, probed);
-      yield patchChunk(record.id, renderBoundaryContent(record, probed, session));
+      yield patchChunk(record.id, renderBoundaryContent(record, probed, session), session.nonce);
     }
   }
   yield* drainSettled(session, rest, done);
@@ -275,7 +288,11 @@ async function* streamRemaining(
     pending.map(async (record) => ({ outcome: await record.outcome, record })),
   );
   done.set(first.record.id, first.outcome);
-  yield patchChunk(first.record.id, renderBoundaryContent(first.record, first.outcome, session));
+  yield patchChunk(
+    first.record.id,
+    renderBoundaryContent(first.record, first.outcome, session),
+    session.nonce,
+  );
   yield* drainSettled(session, pending, done);
   yield* streamRemaining(session, done);
 }
@@ -286,7 +303,7 @@ export async function* renderPageStream<P>(
 ): AsyncGenerator<string, IslandInstance[], undefined> {
   const session = createSession(options),
     html = renderOnce(node, session);
-  yield session.async.records.length > 0 ? ASYNC_SWAP_SCRIPT + html : html;
+  yield session.async.records.length > 0 ? asyncSwapScript(session.nonce) + html : html;
   yield* streamRemaining(session, new Map());
   return session.islands.instances;
 }

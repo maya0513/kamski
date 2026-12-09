@@ -1,5 +1,11 @@
 import { join } from "node:path";
-import { backendSource, feedsSource, hooksSource, pageCacheSource } from "./build-helpers.ts";
+import {
+  backendSource,
+  cspNonceSource,
+  feedsSource,
+  hooksSource,
+  pageCacheSource,
+} from "./build-helpers.ts";
 import { runtimeFunctionsSource } from "./entry-sources.ts";
 import { islandNameFromFile } from "../render/island.ts";
 
@@ -158,6 +164,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
         ]),
     ...ctxSource(args.serverFile !== null),
     ...hooksSource(args.serverFile !== null),
+    ...cspNonceSource(args.serverFile !== null),
     ...backendSource(args),
     ...feedsSource(feedsFiles),
     ...pageCacheSource(join(args.root, ".kamski", "page-cache.ts")),
@@ -376,7 +383,8 @@ function renderFunctionsSource(hasAppShell: boolean): string[] {
     "    return { notfound: true };",
     "  }",
     "  const composed = composeTree(pattern, mod, params, outcome.props, config, request);",
-    "  return { stream: { body: renderPageStream(composed.node, { imageManifest, islandInfo }), meta: composed.meta, title: composed.title } };",
+    "  const scriptNonce = cspNonce === null ? undefined : cspNonce(request);",
+    "  return { stream: { body: renderPageStream(composed.node, { imageManifest, islandInfo, ...(scriptNonce === undefined ? {} : { scriptNonce }) }), meta: composed.meta, title: composed.title } };",
     "}",
     "",
   ];
