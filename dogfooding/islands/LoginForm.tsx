@@ -1,8 +1,10 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { bindForm, readCsrfToken } from "@kamski-js/frontend/client";
+import { bindForm, readCsrfToken, type FormValuesOf } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { EndpointMap } from "../.kamski/client.ts";
 import { apiClient, clearCsrfCookie } from "../lib/api.ts";
-import { textValue } from "../lib/form-values.ts";
+
+type LoginValues = FormValuesOf<EndpointMap["POST /api/login"]>;
 
 export function LoginForm() {
   const formRef = useRef<HTMLFormElement>(null);
@@ -10,15 +12,15 @@ export function LoginForm() {
   const [signedIn, setSignedIn] = useState(() => readCsrfToken() !== null);
 
   useEffect(() => {
-    return bindForm(formRef.current as HTMLFormElement, {
+    return bindForm<LoginValues>(formRef.current as HTMLFormElement, {
       onError: () => {
         setMessage("Sign in failed. Check your email and password.");
       },
       onSubmit: async (values) => {
         const output = await apiClient().request("POST /api/login", {
           body: {
-            email: textValue(values, "email"),
-            password: textValue(values, "password"),
+            email: values.email,
+            password: values.password,
           },
         });
         setSignedIn(true);

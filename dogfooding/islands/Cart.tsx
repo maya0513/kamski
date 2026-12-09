@@ -1,9 +1,11 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { bindForm, readCsrfToken } from "@kamski-js/frontend/client";
+import { bindForm, readCsrfToken, type FormValuesOf } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { EndpointMap } from "../.kamski/client.ts";
 import { apiClient } from "../lib/api.ts";
-import { textValue } from "../lib/form-values.ts";
 import { cartLines, clearCart, setCartQty } from "../lib/cart-store.ts";
+
+type CheckoutValues = FormValuesOf<EndpointMap["POST /api/orders"]>;
 
 interface QuoteLine {
   lineTotal: number;
@@ -56,7 +58,7 @@ export function Cart() {
     if (form === null) {
       return undefined;
     }
-    return bindForm(form, {
+    return bindForm<CheckoutValues>(form, {
       onError: () => {
         setMessage("Checkout failed. Your cart may exceed the stock on hand.");
       },
@@ -64,9 +66,9 @@ export function Cart() {
         const items = cartLines.value.map((line) => ({ qty: line.qty, slug: line.slug }));
         const order = await apiClient().request("POST /api/orders", {
           body: {
-            address: textValue(values, "address"),
+            address: values.address,
             items,
-            name: textValue(values, "name"),
+            name: values.name,
           },
         });
         clearCart();

@@ -1,8 +1,10 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { bindForm } from "@kamski-js/frontend/client";
+import { bindForm, type FormValuesOf } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { EndpointMap } from "../.kamski/client.ts";
 import { apiClient } from "../lib/api.ts";
-import { entryValue, textValue } from "../lib/form-values.ts";
+
+type AppraisalValues = FormValuesOf<EndpointMap["POST /api/appraisals"]>;
 
 interface AppraisalResult {
   id: string;
@@ -16,18 +18,18 @@ export function AppraisalForm() {
   const [result, setResult] = useState<AppraisalResult | null>(null);
 
   useEffect(() => {
-    return bindForm(formRef.current as HTMLFormElement, {
+    return bindForm<AppraisalValues>(formRef.current as HTMLFormElement, {
       onError: () => {
         setMessage("The appraisal could not be submitted. Please try again.");
       },
       onSubmit: async (values) => {
         const output = await apiClient().request("POST /api/appraisals", {
           body: {
-            contact: textValue(values, "contact"),
-            fossilName: textValue(values, "fossilName"),
-            note: textValue(values, "note"),
-            photo: entryValue(values, "photo") as File,
-            submitter: textValue(values, "submitter"),
+            contact: values.contact,
+            fossilName: values.fossilName,
+            note: values.note,
+            photo: values.photo,
+            submitter: values.submitter,
           },
         });
         setResult(output);

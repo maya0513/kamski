@@ -6,7 +6,6 @@ import { DigFeed } from "../islands/DigFeed.tsx";
 import { DigRadio } from "../islands/DigRadio.tsx";
 import { FieldNote } from "../islands/FieldNote.tsx";
 import { apiClient } from "../lib/api.ts";
-import { entryValue, textValue } from "../lib/form-values.ts";
 import {
   addToCart,
   cartCount,
@@ -94,18 +93,6 @@ describe("cart store", () => {
     );
     refreshCart();
     expect(cartLines.value).toEqual([{ qty: 2, slug: "plush-trex" }]);
-  });
-});
-
-describe("form value helper", () => {
-  it("returns strings as-is and everything else as empty", () => {
-    const file = new File(["x"], "x.txt");
-    expect(textValue({ name: "Ada" }, "name")).toBe("Ada");
-    expect(textValue({ photo: file }, "photo")).toBe("");
-    expect(textValue({}, "missing")).toBe("");
-    expect(entryValue({ name: "Ada" }, "name")).toBe("Ada");
-    expect(entryValue({ photo: file }, "photo")).toBe(file);
-    expect(entryValue({}, "missing")).toBe("");
   });
 });
 

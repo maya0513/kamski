@@ -1,8 +1,10 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { bindForm } from "@kamski-js/frontend/client";
+import { bindForm, type FormValuesOf } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { EndpointMap } from "../.kamski/client.ts";
 import { apiClient } from "../lib/api.ts";
-import { textValue } from "../lib/form-values.ts";
+
+type ProfileValues = FormValuesOf<EndpointMap["POST /api/profile"]>;
 
 export interface ProfileFormProps {
   name: string;
@@ -13,7 +15,7 @@ export function ProfileForm(props: ProfileFormProps) {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    return bindForm(formRef.current as HTMLFormElement, {
+    return bindForm<ProfileValues>(formRef.current as HTMLFormElement, {
       onError: () => {
         setMessage("Could not save your profile.");
       },
@@ -22,7 +24,7 @@ export function ProfileForm(props: ProfileFormProps) {
       },
       onSubmit: async (values) => {
         await apiClient().request("POST /api/profile", {
-          body: { name: textValue(values, "name") },
+          body: { name: values.name },
         });
       },
     });
