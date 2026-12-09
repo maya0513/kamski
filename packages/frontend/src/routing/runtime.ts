@@ -11,12 +11,8 @@ import {
 } from "@kamski-js/backend";
 import type { PageMeta } from "./manifest.ts";
 import type { Middleware } from "./middleware.ts";
-import {
-  type DocumentOptions,
-  type RenderedPage,
-  documentParts,
-  renderDocument,
-} from "../render/render.ts";
+import { type RenderedPage, renderDocument } from "../render/render.ts";
+import { streamDocumentResponse } from "../render/stream-document.ts";
 import type { IslandInstance } from "../render/island.ts";
 import type { Router } from "./router.ts";
 
@@ -108,73 +104,6 @@ function redirectResponse(result: { url: string; status: number }): Response {
   });
 }
 
-async function streamDocumentResponse(
-  app: RuntimeApp,
-  result: RuntimeStreamResult,
-): Promise<Response> {
-  const { body } = result,
-    first = await body.next();
-  const encoder = new TextEncoder(),
-    documentOptions = (islands: IslandInstance[]): DocumentOptions => ({
-      lang: app.config.lang,
-      loaderSrc: "/assets/client.js",
-      page: { bodyHtml: "", islands },
-      title: result.title,
-      ...(result.meta === undefined ? {} : { meta: result.meta }),
-      ...navigationSpread({
-        islandCount: islands.length,
-        loaderSrc: "/assets/client.js",
-        navigation: app.config.clientNavigation === true,
-      }),
-    }),
-    { head } = documentParts(documentOptions([]));
-  let headSent = false,
-    firstPending: string | null = null,
-    finished = false,
-    finalIslands: IslandInstance[] = [];
-  if (first.done === true) {
-    finished = true;
-    finalIslands = first.value;
-  } else {
-    firstPending = first.value;
-  }
-  const stream = new ReadableStream<Uint8Array>({
-    async pull(controller): Promise<void> {
-      if (!headSent) {
-        headSent = true;
-        controller.enqueue(encoder.encode(head));
-        return;
-      }
-      if (firstPending !== null) {
-        const chunk = firstPending;
-        firstPending = null;
-        controller.enqueue(encoder.encode(chunk));
-        return;
-      }
-      if (finished) {
-        controller.close();
-        return;
-      }
-      const next = await body.next();
-      if (next.done === true) {
-        finished = true;
-        finalIslands = next.value;
-        const { tail } = documentParts(documentOptions(finalIslands));
-        controller.enqueue(encoder.encode(tail));
-        return;
-      }
-      controller.enqueue(encoder.encode(next.value));
-    },
-    async cancel(): Promise<void> {
-      await body.return([]);
-    },
-  });
-  return new Response(stream, {
-    headers: { "content-type": "text/html; charset=utf-8" },
-    status: 200,
-  });
-}
-
 async function notFoundResponse(app: RuntimeApp): Promise<Response> {
   if (!app.hasNotfound) {
     return textResponse(404, "not found");
@@ -219,7 +148,11 @@ export function createRuntimeHandler(
         app.config,
       );
       if ("stream" in rendered) {
-        return streamDocumentResponse(app, rendered.stream);
+        return streamDocumentResponse(rendered.stream, {
+          lang: app.config.lang,
+          loaderSrc: "/assets/client.js",
+          navigation: app.config.clientNavigation === true,
+        });
       }
       if ("page" in rendered) {
         return documentResponse(app, 200, rendered);
