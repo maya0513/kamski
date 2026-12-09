@@ -386,6 +386,7 @@ export {
   islandEntrySource,
   loaderEntrySource,
   routeTypesSource,
+  serverEntryTypesSource,
   workerEntrySource,
   wranglerConfigSource,
 } from "./entry-sources.ts";

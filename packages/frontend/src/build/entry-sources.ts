@@ -63,6 +63,30 @@ export function workerEntrySource(args: {
   ].join("\n");
 }
 
+export function serverEntryTypesSource(frameworkInternal: string): string {
+  return [
+    "// kamski build が生成するサーバエントリの型宣言。手で編集しない。",
+    `import type { RuntimeEntry, ServerEntryModule } from ${JSON.stringify(frameworkInternal)};`,
+    "",
+    'export const bindEnv: NonNullable<ServerEntryModule["bindEnv"]>;',
+    'export const endpointList: ServerEntryModule["endpointList"];',
+    'export const enumerateStaticPaths: ServerEntryModule["enumerateStaticPaths"];',
+    'export const executeBackend: ServerEntryModule["executeBackend"];',
+    'export const features: ServerEntryModule["features"];',
+    'export const getCtx: NonNullable<RuntimeEntry["getCtx"]>;',
+    'export const hooks: ServerEntryModule["hooks"];',
+    "export function invalidatePageCache(tags: string[]): void;",
+    'export const middleware: ServerEntryModule["middleware"];',
+    'export const openApiDocument: ServerEntryModule["openApiDocument"];',
+    'export const pageModes: ServerEntryModule["pageModes"];',
+    'export const renderAll: ServerEntryModule["renderAll"];',
+    'export const renderFeeds: ServerEntryModule["renderFeeds"];',
+    'export const renderRoute: ServerEntryModule["renderRoute"];',
+    'export const renderRuntimeRoute: ServerEntryModule["renderRuntimeRoute"];',
+    "",
+  ].join("\n");
+}
+
 export function loaderEntrySource(
   frameworkClient: string,
   options?: { navigation?: boolean },

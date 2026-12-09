@@ -30,6 +30,7 @@ import {
   loaderEntrySource,
   routeTypesSource,
   serverEntrySource,
+  serverEntryTypesSource,
 } from "../build/server-entry.ts";
 import { islandNameFromFile } from "../render/island.ts";
 import { buildRouteManifest } from "../routing/manifest.ts";
@@ -194,6 +195,10 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       build: { emptyOutDir: true, outDir: join(ctx.workDir, "server"), ssr: serverEntry },
       ssr: { external: ["@preact/signals", "@preact/signals-core"] },
     });
+    await writeFile(
+      join(ctx.workDir, "server", "entry-server.d.ts"),
+      serverEntryTypesSource(framework.internal),
+    );
     ctx.stamp += 1;
     const mod = assertServerEntryModule(
       await import(`${pathToFileURL(ctx.bundleFile).href}?t=${ctx.stamp}`),

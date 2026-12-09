@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import { loaderEntrySource, serverEntrySource } from "../src/build/server-entry.ts";
+import {
+  loaderEntrySource,
+  serverEntrySource,
+  serverEntryTypesSource,
+} from "../src/build/server-entry.ts";
 
 function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[]): string {
   return serverEntrySource({
@@ -344,5 +348,25 @@ describe("serverEntrySource declaration validation", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain("export const pageModes: Record<string, RenderMode> = {};");
     expect(source).toContain('pageModes[pattern] = mod.mode ?? "ssg";');
+  });
+});
+
+describe("serverEntryTypesSource", () => {
+  it("declares every bundle export from the framework entry contracts", () => {
+    const source = serverEntryTypesSource("/fw/internal.js");
+    expect(source).toContain(
+      'import type { RuntimeEntry, ServerEntryModule } from "/fw/internal.js";',
+    );
+    expect(source).toContain('export const bindEnv: NonNullable<ServerEntryModule["bindEnv"]>;');
+    expect(source).toContain(
+      'export const enumerateStaticPaths: ServerEntryModule["enumerateStaticPaths"];',
+    );
+    expect(source).toContain('export const executeBackend: ServerEntryModule["executeBackend"];');
+    expect(source).toContain('export const getCtx: NonNullable<RuntimeEntry["getCtx"]>;');
+    expect(source).toContain('export const hooks: ServerEntryModule["hooks"];');
+    expect(source).toContain("export function invalidatePageCache(tags: string[]): void;");
+    expect(source).toContain(
+      'export const renderRuntimeRoute: ServerEntryModule["renderRuntimeRoute"];',
+    );
   });
 });

@@ -80,6 +80,11 @@ describe("buildApp cloudflare generation", () => {
     expect(workerSource).toContain('"/live"');
     expect(workerSource).toContain('"title":"mini-cf"');
     expect(workerSource).toContain("hasNotfound: true");
+    const entryTypes = await readFile(join(app, ".kamski", "server", "entry-server.d.ts"), "utf8");
+    expect(entryTypes).toContain("ServerEntryModule");
+    expect(entryTypes).toContain(
+      'export const renderRuntimeRoute: ServerEntryModule["renderRuntimeRoute"];',
+    );
     const wrangler = JSON.parse(
       await readFile(join(app, ".kamski", "cloudflare", "wrangler.jsonc"), "utf8"),
     ) as { name: string; main: string; assets: Record<string, unknown> };

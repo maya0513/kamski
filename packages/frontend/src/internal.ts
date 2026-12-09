@@ -17,4 +17,5 @@ export * from "./routing/manifest.ts";
 export * from "./render/slot.ts";
 export * from "./render/markdown.ts";
 export type * from "./routing/middleware.ts";
-export type { RuntimeStreamResult } from "./routing/runtime.ts";
+export type { RuntimeEntry, RuntimeStreamResult } from "./routing/runtime.ts";
+export type { ServerEntryModule } from "./build/build.ts";

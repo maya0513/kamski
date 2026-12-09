@@ -298,12 +298,14 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   await copyPublicFiles({ outDir, publicDir: config.publicDir, root, written });
   await writeBuildExtras({
     feedOutputs,
+    frameworkInternal: framework.internal,
     imageFiles: images.files,
     outDir,
     pagePaths: routes.map((route) => route.path),
     root,
     site: config.site,
     stagingDir: workDir,
+    workDir,
     written,
   });
   await writeCloudflareOutput({

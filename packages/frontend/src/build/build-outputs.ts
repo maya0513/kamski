@@ -3,7 +3,7 @@ import { dirname, join, relative } from "node:path";
 import type { collectBackendInputs } from "./backend-inputs.ts";
 import { navigationSpread, openapiArg, type RenderedRoute } from "./build-helpers.ts";
 import type { KamskiConfig } from "../config.ts";
-import { routeTypesSource, serverEntrySource } from "./server-entry.ts";
+import { routeTypesSource, serverEntrySource, serverEntryTypesSource } from "./server-entry.ts";
 import type { buildRouteManifest } from "../routing/manifest.ts";
 import { renderDocument } from "../render/render.ts";
 import { renderSitemapXml } from "./sitemap.ts";
@@ -116,7 +116,13 @@ export async function writeBuildExtras(args: {
   outDir: string;
   root: string;
   written: string[];
+  workDir: string;
+  frameworkInternal: string;
 }): Promise<void> {
+  await writeFile(
+    join(args.workDir, "server", "entry-server.d.ts"),
+    serverEntryTypesSource(args.frameworkInternal),
+  );
   await copyGeneratedImages({
     files: args.imageFiles,
     outDir: args.outDir,
