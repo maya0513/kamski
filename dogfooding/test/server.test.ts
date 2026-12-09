@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { products as seedProducts } from "../data.ts";
 import config from "../kamski.config.ts";
-import { createCtx, hooks } from "../kamski.server.ts";
+import { createCtx, cspNonce, hooks } from "../kamski.server.ts";
+import { nonceFor } from "../lib/csp.ts";
 import notesFeed from "../feeds/notes.ts";
 import { encodePng, generateImages, patternPixels } from "../tools/generate-images.ts";
 import { mkdtempSync, readFileSync } from "node:fs";
@@ -67,6 +68,16 @@ describe("observation hooks", () => {
     expect(first.hookStats.requests).toBe(1);
     expect(second.hookStats.requests).toBe(0);
     expect(second.responseLog).toEqual([]);
+  });
+});
+
+describe("cspNonce", () => {
+  it("hands the framework the same per-request nonce the middleware stamps", () => {
+    const request = new Request("http://localhost/live");
+    const first = cspNonce(request);
+    expect(first).toBe(nonceFor(request));
+    expect(cspNonce(request)).toBe(first);
+    expect(cspNonce(new Request("http://localhost/live"))).not.toBe(first);
   });
 });
 

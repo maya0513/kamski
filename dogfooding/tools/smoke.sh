@@ -98,6 +98,14 @@ status_is 401 "$BASE/api/me" -b "$JAR"
 
 # Area 4: live dig (streaming SSR + SSE)
 body_has "Crew on site" "$BASE/live"
+LIVE_HEADERS="$(curl -s -D - -o "$WORK/live.html" "$BASE/live")"
+NONCE="$(echo "$LIVE_HEADERS" | grep -i "^content-security-policy:" | sed -E "s/.*'nonce-([^']+)'.*/\1/" | tr -d '\r')"
+[ -n "$NONCE" ]
+report $? "live page is served with a nonce content security policy"
+grep -qF "<script nonce=\"$NONCE\">globalThis.__kamskiAsync=" "$WORK/live.html"
+report $? "live page swap script carries the CSP nonce"
+grep -qF "<script nonce=\"$NONCE\">globalThis.__kamskiAsync(0)</script>" "$WORK/live.html"
+report $? "live page patch script carries the CSP nonce"
 SSE_OUT="$(curl -sN --max-time 4 "$BASE/api/dig/events" || true)"
 echo "$SSE_OUT" | grep -q "event: discovery"
 report $? "SSE stream emits discovery events"

@@ -1,5 +1,6 @@
 import type { SessionManager } from "@kamski-js/backend";
-import type { RuntimeHooks } from "@kamski-js/frontend";
+import type { CspNonce, RuntimeHooks } from "@kamski-js/frontend";
+import { nonceFor } from "./lib/csp.ts";
 import {
   articles,
   products,
@@ -68,3 +69,5 @@ export const hooks: RuntimeHooks<AppCtx> = {
     logLine(ctx, `${request.method} ${new URL(request.url).pathname} -> ${response.status}`);
   },
 };
+
+export const cspNonce: CspNonce = (request) => nonceFor(request);

@@ -7,6 +7,7 @@ import NotFoundPage from "../routes/_404.tsx";
 import ErrorPage from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";
 import middleware from "../routes/_middleware.ts";
+import { nonceFor } from "../lib/csp.ts";
 import AccountPage, { load as accountLoad } from "../routes/account.tsx";
 import AdminPage, { load as adminLoad } from "../routes/admin.tsx";
 import AppraisalPage from "../routes/appraisal.tsx";
@@ -269,6 +270,21 @@ describe("middleware", () => {
       async () => new Response("ok"),
     );
     expect(response.headers.get("x-saurus-institute")).toBe("dogfooding");
+    expect(response.headers.get("content-security-policy")).toBeNull();
     expect(await response.text()).toBe("ok");
+  });
+
+  it("serves HTML responses under a script CSP keyed to the request nonce", async () => {
+    const request = new Request("http://localhost/live");
+    const response = await middleware(
+      request,
+      async () =>
+        new Response("<html></html>", {
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+    );
+    expect(response.headers.get("content-security-policy")).toBe(
+      `script-src 'self' 'nonce-${nonceFor(request)}'`,
+    );
   });
 });
