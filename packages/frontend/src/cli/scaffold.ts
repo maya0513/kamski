@@ -15,6 +15,7 @@ function packageJsonSource(name: string): string {
         build: "kamski build",
         dev: "kamski dev",
         start: "kamski start",
+        typecheck: "tsc --noEmit",
       },
       dependencies: {
         "@kamski-js/backend": "^0.11.0",
@@ -22,11 +23,38 @@ function packageJsonSource(name: string): string {
         "@preact/signals": "^2.11.4",
         preact: "^11.2.0",
       },
+      devDependencies: {
+        "@types/node": "^26.6.10",
+        typescript: "^7.0.2",
+      },
     },
     null,
     2,
   )}\n`;
 }
+
+const TSCONFIG_SOURCE = `${JSON.stringify(
+  {
+    compilerOptions: {
+      allowImportingTsExtensions: true,
+      exactOptionalPropertyTypes: true,
+      jsx: "react-jsx",
+      jsxImportSource: "preact",
+      lib: ["ESNext", "DOM", "DOM.Iterable"],
+      module: "ESNext",
+      moduleResolution: "bundler",
+      noEmit: true,
+      noUncheckedIndexedAccess: true,
+      skipLibCheck: true,
+      strict: true,
+      target: "ESNext",
+      types: ["node"],
+    },
+    include: ["*.ts", "*.tsx", "routes/**/*", "endpoints/**/*", "islands/**/*", ".kamski/**/*"],
+  },
+  null,
+  2,
+)}\n`;
 
 function configSource(name: string): string {
   return [
@@ -156,6 +184,7 @@ export async function scaffoldProject(name: string, parentDir: string): Promise<
   }
   const files: { path: string; source: string }[] = [
     { path: "package.json", source: packageJsonSource(name) },
+    { path: "tsconfig.json", source: TSCONFIG_SOURCE },
     { path: "kamski.config.ts", source: configSource(name) },
     { path: join("routes", "index.tsx"), source: INDEX_PAGE_SOURCE },
     { path: join("routes", "now.tsx"), source: NOW_PAGE_SOURCE },

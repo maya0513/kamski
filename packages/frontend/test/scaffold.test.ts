@@ -18,6 +18,7 @@ describe("scaffoldProject", () => {
     const written = await scaffoldProject("my-app", parent);
     expect(written).toEqual([
       "package.json",
+      "tsconfig.json",
       "kamski.config.ts",
       join("routes", "index.tsx"),
       join("routes", "now.tsx"),
@@ -30,6 +31,7 @@ describe("scaffoldProject", () => {
       private: boolean;
       scripts: Record<string, string>;
       dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
     };
     expect(pkg.name).toBe("my-app");
     expect(pkg.private).toBe(true);
@@ -37,7 +39,9 @@ describe("scaffoldProject", () => {
       build: "kamski build",
       dev: "kamski dev",
       start: "kamski start",
+      typecheck: "tsc --noEmit",
     });
+    expect(pkg.devDependencies).toEqual({ "@types/node": "^26.6.10", typescript: "^7.0.2" });
     expect(pkg.dependencies["@kamski-js/frontend"]).toBe("^0.11.0");
     expect(pkg.dependencies["@kamski-js/backend"]).toBe("^0.11.0");
     const config = await readFile(join(parent, "my-app", "kamski.config.ts"), "utf8");
@@ -64,11 +68,36 @@ describe("scaffoldProject", () => {
         "@preact/signals": "^2.11.4",
         preact: "^11.2.0",
       },
+      devDependencies: { "@types/node": "^26.6.10", typescript: "^7.0.2" },
       name: "my-app",
       private: true,
-      scripts: { build: "kamski build", dev: "kamski dev", start: "kamski start" },
+      scripts: {
+        build: "kamski build",
+        dev: "kamski dev",
+        start: "kamski start",
+        typecheck: "tsc --noEmit",
+      },
       type: "module",
       version: "0.1.0",
+    });
+    const tsconfig: unknown = JSON.parse(await readFile(join(root, "tsconfig.json"), "utf8"));
+    expect(tsconfig).toEqual({
+      compilerOptions: {
+        allowImportingTsExtensions: true,
+        exactOptionalPropertyTypes: true,
+        jsx: "react-jsx",
+        jsxImportSource: "preact",
+        lib: ["ESNext", "DOM", "DOM.Iterable"],
+        module: "ESNext",
+        moduleResolution: "bundler",
+        noEmit: true,
+        noUncheckedIndexedAccess: true,
+        skipLibCheck: true,
+        strict: true,
+        target: "ESNext",
+        types: ["node"],
+      },
+      include: ["*.ts", "*.tsx", "routes/**/*", "endpoints/**/*", "islands/**/*", ".kamski/**/*"],
     });
     await expect(readFile(join(root, "kamski.config.ts"), "utf8")).resolves.toBe(
       'import { defineConfig } from "@kamski-js/frontend";\n\nexport default defineConfig({ title: "my-app" });\n',
@@ -109,7 +138,7 @@ describe("scaffoldProject", () => {
   it("accepts an existing empty directory", async () => {
     const parent = await tempParent();
     await mkdir(join(parent, "empty-app"));
-    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(7);
+    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(8);
   });
 
   it("refuses a non-empty existing directory", async () => {
