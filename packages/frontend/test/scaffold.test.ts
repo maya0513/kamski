@@ -49,8 +49,8 @@ describe("scaffoldProject", () => {
       typescript: "^7.0.2",
       wrangler: "^4.172.1",
     });
-    expect(pkg.dependencies["@kamski-js/frontend"]).toBe("^0.12.0");
-    expect(pkg.dependencies["@kamski-js/backend"]).toBe("^0.12.0");
+    expect(pkg.dependencies["@kamski-js/frontend"]).toBe("^0.13.0");
+    expect(pkg.dependencies["@kamski-js/backend"]).toBe("^0.13.0");
     const config = await readFile(join(parent, "my-app", "kamski.config.ts"), "utf8");
     expect(config).toContain('defineConfig({ title: "my-app" })');
     const page = await readFile(join(parent, "my-app", "routes", "index.tsx"), "utf8");
@@ -113,8 +113,8 @@ describe("scaffoldProject template contents", () => {
     const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     expect(pkg).toEqual({
       dependencies: {
-        "@kamski-js/backend": "^0.12.0",
-        "@kamski-js/frontend": "^0.12.0",
+        "@kamski-js/backend": "^0.13.0",
+        "@kamski-js/frontend": "^0.13.0",
         "@preact/signals": "^2.11.4",
         preact: "^11.2.0",
       },
