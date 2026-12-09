@@ -375,6 +375,93 @@ describe("AppraisalForm island", () => {
     expect(app.ctx.appraisals).toHaveLength(1);
   });
 
+  it("records the measured length and the lending consent", async () => {
+    const app = makeApp();
+    installFetch(app);
+    const { container } = mount(<AppraisalForm />);
+    await flush();
+    fillTextFields(container);
+    const length = container.querySelector<HTMLInputElement>('input[name="lengthCm"]');
+    const willing = container.querySelector<HTMLInputElement>('input[name="willingToLend"]');
+    if (length === null || willing === null) {
+      throw new Error("appraisal form missing");
+    }
+    setValue(length, "120");
+    willing.click();
+    setPhoto(
+      container,
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "find.png", { type: "image/png" }),
+    );
+    submitForm(container);
+    await flush();
+    expect(container.textContent).toContain("Received as appraisal-1: find.png (4 bytes)");
+    expect(app.ctx.appraisals[0]?.lengthCm).toBe(120);
+    expect(app.ctx.appraisals[0]?.willingToLend).toBe(true);
+  });
+
+  it("leaves the length unknown and the consent off when not provided", async () => {
+    const app = makeApp();
+    installFetch(app);
+    const { container } = mount(<AppraisalForm />);
+    await flush();
+    fillTextFields(container);
+    setPhoto(
+      container,
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "find.png", { type: "image/png" }),
+    );
+    submitForm(container);
+    await flush();
+    expect(container.textContent).toContain("Received as appraisal-1: find.png (4 bytes)");
+    expect(app.ctx.appraisals[0]?.lengthCm).toBeNull();
+    expect(app.ctx.appraisals[0]?.willingToLend).toBe(false);
+  });
+
+  it("submits when the optional fields are not in the markup at all", async () => {
+    const app = makeApp();
+    installFetch(app);
+    const { container } = mount(<AppraisalForm />);
+    await flush();
+    fillTextFields(container);
+    const length = container.querySelector<HTMLInputElement>('input[name="lengthCm"]');
+    const note = container.querySelector<HTMLInputElement>('input[name="note"]');
+    if (length === null || note === null) {
+      throw new Error("appraisal form missing");
+    }
+    length.remove();
+    note.remove();
+    setPhoto(
+      container,
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "find.png", { type: "image/png" }),
+    );
+    submitForm(container);
+    await flush();
+    expect(container.textContent).toContain("Received as appraisal-1: find.png (4 bytes)");
+    expect(app.ctx.appraisals[0]?.note).toBe("");
+    expect(app.ctx.appraisals[0]?.lengthCm).toBeNull();
+    expect(app.ctx.appraisals[0]?.willingToLend).toBe(false);
+  });
+
+  it("shows the length error for an out-of-range length", async () => {
+    const app = makeApp();
+    installFetch(app);
+    const { container } = mount(<AppraisalForm />);
+    await flush();
+    fillTextFields(container);
+    const length = container.querySelector<HTMLInputElement>('input[name="lengthCm"]');
+    if (length === null) {
+      throw new Error("appraisal form missing");
+    }
+    setValue(length, "-5");
+    setPhoto(
+      container,
+      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "find.png", { type: "image/png" }),
+    );
+    submitForm(container);
+    await flush();
+    expect(fieldError(container, "lengthCm")).not.toBe("");
+    expect(app.ctx.appraisals).toHaveLength(0);
+  });
+
   it("shows the photo error for an oversized file", async () => {
     const app = makeApp();
     installFetch(app);

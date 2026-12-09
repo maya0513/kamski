@@ -1,14 +1,12 @@
 import { defineIsland } from "@kamski-js/frontend";
+import type { ApiCallOutput } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { EndpointMap } from "../.kamski/client.ts";
 import { apiClient } from "../lib/api.ts";
 
 const formControls = apiClient().form("POST /api/appraisals");
 
-interface AppraisalResult {
-  id: string;
-  photoName: string;
-  photoSize: number;
-}
+type AppraisalResult = ApiCallOutput<EndpointMap["POST /api/appraisals"]>;
 
 export function AppraisalForm() {
   const formRef = useRef<HTMLFormElement>(null);
@@ -26,9 +24,13 @@ export function AppraisalForm() {
           body: {
             contact: values.contact,
             fossilName: values.fossilName,
-            note: values.note,
             photo: values.photo,
             submitter: values.submitter,
+            ...(values.note === undefined ? {} : { note: values.note }),
+            ...(values.lengthCm === undefined || values.lengthCm === ""
+              ? {}
+              : { lengthCm: Number(values.lengthCm) }),
+            ...(values.willingToLend === undefined ? {} : { willingToLend: true }),
           },
         });
         setResult(output);
@@ -60,6 +62,13 @@ export function AppraisalForm() {
         <p data-kamski-error-for={fields.fossilName.errorFor} />
         <p>
           <label>
+            Approximate length (cm, if you know it){" "}
+            <input name={fields.lengthCm.name} type="number" min="0" step="0.1" />
+          </label>
+        </p>
+        <p data-kamski-error-for={fields.lengthCm.errorFor} />
+        <p>
+          <label>
             Notes <input name={fields.note.name} type="text" />
           </label>
         </p>
@@ -70,6 +79,13 @@ export function AppraisalForm() {
           </label>
         </p>
         <p data-kamski-error-for={fields.photo.errorFor} />
+        <p>
+          <label>
+            <input name={fields.willingToLend.name} type="checkbox" /> I would be willing to lend it
+            to the institute for display
+          </label>
+        </p>
+        <p data-kamski-error-for={fields.willingToLend.errorFor} />
         <button type="submit">Request appraisal</button>
         {message !== "" ? <p role="alert">{message}</p> : null}
       </form>
