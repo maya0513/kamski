@@ -1,6 +1,11 @@
 import type { Segment } from "../routing/path.ts";
 import type { Schema, SchemaDescription } from "../validation/schema.ts";
-import { isMultipartBody, type MultipartBody, type Requirement } from "./endpoint.ts";
+import {
+  isMultipartBody,
+  type MultipartBody,
+  type Requirement,
+  type SseOutput,
+} from "./endpoint.ts";
 
 export type ParamsDeclarationProblem =
   | { kind: "undeclared"; names: string[] }
@@ -168,7 +173,7 @@ function containsFile(description: SchemaDescription | undefined): boolean {
 }
 
 export function assertFilePlacement(
-  where: "body" | "params" | "query",
+  where: "body" | "events" | "params" | "query",
   schema: Schema<unknown> | undefined,
   options: { method: string; path: string },
 ): void {
@@ -176,6 +181,32 @@ export function assertFilePlacement(
     throw new TypeError(
       `endpoint ${options.method} ${options.path} declares v.file in ${where}: v.file is only supported in a multipart body`,
     );
+  }
+}
+
+export function assertSseDeclaration(
+  output: SseOutput,
+  options: { method: string; path: string },
+): void {
+  if (options.method !== "GET") {
+    throw new TypeError(
+      `endpoint ${options.method} ${options.path} declares sse events: sse endpoints must use GET, because clients subscribe with EventSource`,
+    );
+  }
+  const entries = Object.entries(output.events);
+  if (entries.length === 0) {
+    throw new TypeError(
+      `endpoint ${options.method} ${options.path} declares sse with no events: declare at least one event schema`,
+    );
+  }
+  for (const [name, schema] of entries) {
+    if (typeof (schema as { run?: unknown }).run !== "function") {
+      throw new TypeError(
+        `endpoint ${options.method} ${options.path} declares sse event "${name}" that is not a schema`,
+      );
+    }
+    assertCoercePlacement("output", schema, options);
+    assertFilePlacement("events", schema, options);
   }
 }
 

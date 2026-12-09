@@ -1,8 +1,26 @@
+import type { Issue, Schema } from "./validation/schema.ts";
+
 export interface SseEvent {
   data: string;
   event?: string;
   id?: string;
   retry?: number;
+}
+
+export class SseEventValidationError extends Error {
+  public readonly event: string | null;
+  public readonly issues: Issue[];
+
+  public constructor(event: string | null, issues: Issue[]) {
+    super(
+      event === null
+        ? `an sse event failed validation and was dropped: ${issues.map((issue) => issue.message).join("; ")}`
+        : `sse event "${event}" failed validation and was dropped: ${issues.map((issue) => issue.message).join("; ")}`,
+    );
+    this.name = "SseEventValidationError";
+    this.event = event;
+    this.issues = issues;
+  }
 }
 
 export function formatSseEvent(event: SseEvent): string {
@@ -47,6 +65,103 @@ export function sseResponse(events: AsyncIterable<SseEvent>): Response {
     },
   });
   return new Response(stream, { headers: sseHeaders() });
+}
+
+interface SseEventCandidate {
+  event?: unknown;
+  data?: unknown;
+  id?: unknown;
+  retry?: unknown;
+}
+
+function checkedSseEvent(
+  events: Record<string, Schema<unknown>>,
+  item: unknown,
+  onInvalidEvent: (error: SseEventValidationError) => void,
+): SseEvent | null {
+  if (typeof item !== "object" || item === null) {
+    onInvalidEvent(
+      new SseEventValidationError(null, [
+        { code: "not_an_event", message: "イベントはオブジェクトでなければなりません", path: [] },
+      ]),
+    );
+    return null;
+  }
+  const candidate = item as SseEventCandidate;
+  if (typeof candidate.event !== "string") {
+    onInvalidEvent(
+      new SseEventValidationError(null, [
+        {
+          code: "invalid_event_name",
+          message: "イベント名は文字列でなければなりません",
+          path: ["event"],
+        },
+      ]),
+    );
+    return null;
+  }
+  const name = candidate.event,
+    schema = Object.hasOwn(events, name) ? events[name] : undefined;
+  if (schema === undefined) {
+    onInvalidEvent(
+      new SseEventValidationError(name, [
+        {
+          code: "undeclared_event",
+          message: `${name} は宣言されていないイベントです`,
+          path: ["event"],
+        },
+      ]),
+    );
+    return null;
+  }
+  if (candidate.id !== undefined && typeof candidate.id !== "string") {
+    onInvalidEvent(
+      new SseEventValidationError(name, [
+        { code: "invalid_id", message: "id は文字列でなければなりません", path: ["id"] },
+      ]),
+    );
+    return null;
+  }
+  if (candidate.retry !== undefined && typeof candidate.retry !== "number") {
+    onInvalidEvent(
+      new SseEventValidationError(name, [
+        { code: "invalid_retry", message: "retry は数値でなければなりません", path: ["retry"] },
+      ]),
+    );
+    return null;
+  }
+  const result = schema.run(candidate.data);
+  if (!result.ok) {
+    onInvalidEvent(new SseEventValidationError(name, result.issues));
+    return null;
+  }
+  return {
+    data: stringifyEventData(result.value),
+    event: name,
+    ...(candidate.id === undefined ? {} : { id: candidate.id }),
+    ...(candidate.retry === undefined ? {} : { retry: candidate.retry }),
+  };
+}
+
+function stringifyEventData(value: unknown): string {
+  const serialized: unknown = JSON.stringify(value);
+  return typeof serialized === "string" ? serialized : "null";
+}
+
+export function typedSseResponse(
+  events: Record<string, Schema<unknown>>,
+  source: AsyncIterable<unknown>,
+  onInvalidEvent: (error: SseEventValidationError) => void,
+): Response {
+  async function* validated(): AsyncGenerator<SseEvent> {
+    for await (const item of source) {
+      const event = checkedSseEvent(events, item, onInvalidEvent);
+      if (event !== null) {
+        yield event;
+      }
+    }
+  }
+  return sseResponse(validated());
 }
 
 export interface SseStream {

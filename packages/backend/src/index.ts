@@ -5,11 +5,13 @@ export {
   isEndpoint,
   isMultipartBody,
   isRawOutput,
+  isSseOutput,
   isWithResponse,
   json,
   multipart,
   raw,
   requirement,
+  sse,
   withResponse,
 } from "./endpoints/endpoint.ts";
 export type {
@@ -30,6 +32,9 @@ export type {
   ResponseExtras,
   RuntimeAccess,
   RuntimeInputSpec,
+  SseEndpointOptions,
+  SseEventOf,
+  SseOutput,
   Validated,
   WithResponse,
 } from "./endpoints/endpoint.ts";
@@ -57,7 +62,13 @@ export {
 export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "./server/hooks.ts";
 export { generateOpenApi, schemaToJsonSchema } from "./build/openapi.ts";
 export type { JsonSchema, OpenApiOptions } from "./build/openapi.ts";
-export { createSseStream, formatSseEvent, sseResponse } from "./sse.ts";
+export {
+  createSseStream,
+  formatSseEvent,
+  SseEventValidationError,
+  sseResponse,
+  typedSseResponse,
+} from "./sse.ts";
 export type { SseEvent, SseStream } from "./sse.ts";
 export { createMemorySessionStore, createSessionManager, parseCookies } from "./session.ts";
 export type {

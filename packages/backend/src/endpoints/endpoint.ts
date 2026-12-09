@@ -3,10 +3,11 @@ import {
   assertCoercePlacement,
   assertFilePlacement,
   assertParamsDeclaration,
+  assertSseDeclaration,
   describeRequirementProblem,
   requirementDependenciesProblem,
 } from "./declaration-checks.ts";
-import type { Schema } from "../validation/schema.ts";
+import type { Infer, Schema } from "../validation/schema.ts";
 import type { Requirement, ResolvedValues } from "./requirements.ts";
 
 export { requirement } from "./requirements.ts";
@@ -53,6 +54,37 @@ export function isRawOutput(value: unknown): value is RawOutput {
     (value as { [rawOutputBrand]?: unknown })[rawOutputBrand] === true
   );
 }
+
+const sseOutputBrand: unique symbol = Symbol("kamski.backend.sseOutput");
+
+export interface SseOutput<
+  E extends Record<string, Schema<unknown>> = Record<string, Schema<unknown>>,
+> {
+  readonly [sseOutputBrand]: true;
+  readonly contentType: "text/event-stream";
+  readonly events: E;
+}
+
+export function sse<E extends Record<string, Schema<unknown>>>(events: E): SseOutput<E> {
+  return { [sseOutputBrand]: true, contentType: "text/event-stream", events };
+}
+
+export function isSseOutput(value: unknown): value is SseOutput {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { [sseOutputBrand]?: unknown })[sseOutputBrand] === true
+  );
+}
+
+export type SseEventOf<E extends Record<string, Schema<unknown>>> = {
+  [K in keyof E & string]: {
+    data: Infer<E[K]>;
+    event: K;
+    id?: string;
+    retry?: number;
+  };
+}[keyof E & string];
 
 export interface InputSpec {
   params?: Schema<unknown>;
@@ -161,6 +193,18 @@ export interface EndpointOptions<
   auth: "public" | { requires: R };
 }
 
+export interface SseEndpointOptions<
+  S extends InputSpec,
+  E extends Record<string, Schema<unknown>>,
+  R extends readonly Requirement<unknown, never>[],
+> {
+  method: Method;
+  path: string;
+  input?: S;
+  output: SseOutput<E>;
+  auth: "public" | { requires: R };
+}
+
 export type RuntimeAccess =
   | { kind: "public" }
   | { kind: "required"; requires: readonly Requirement<unknown, unknown>[] };
@@ -186,7 +230,7 @@ export interface Endpoint<S extends InputSpec = InputSpec, O = unknown> {
   readonly path: string;
   readonly segments: readonly Segment[];
   readonly input: RuntimeInputSpec;
-  readonly output: Schema<unknown> | RawOutput;
+  readonly output: Schema<unknown> | RawOutput | SseOutput;
   readonly access: RuntimeAccess;
   handler(input: EndpointInput, ctx: unknown, resolved: readonly unknown[]): Promise<unknown>;
 }
@@ -233,9 +277,12 @@ function assertDeclaration(options: unknown): void {
     throw new TypeError("endpoint path must be a string");
   }
   const output = declared.output as { run?: unknown } | undefined;
-  if (output === undefined || (typeof output.run !== "function" && !isRawOutput(output))) {
+  if (
+    output === undefined ||
+    (typeof output.run !== "function" && !isRawOutput(output) && !isSseOutput(output))
+  ) {
     throw new TypeError(
-      `endpoint ${declared.method} ${declared.path} must declare an output schema or a raw output`,
+      `endpoint ${declared.method} ${declared.path} must declare an output schema, a raw output, or an sse output`,
     );
   }
   const authValue: unknown = declared.auth;
@@ -259,6 +306,19 @@ function assertDeclaration(options: unknown): void {
 
 export function endpoint<
   S extends InputSpec,
+  E extends Record<string, Schema<unknown>>,
+  Ctx,
+  const R extends readonly Requirement<unknown, Ctx>[],
+>(
+  options: SseEndpointOptions<S, E, R>,
+  handler: (
+    input: InputOf<S>,
+    ctx: Readonly<Ctx>,
+    resolved: ResolvedValues<R>,
+  ) => AsyncIterable<SseEventOf<E>> | Promise<AsyncIterable<SseEventOf<E>>>,
+): Endpoint<S, SseOutput<E>>;
+export function endpoint<
+  S extends InputSpec,
   O,
   Ctx,
   const R extends readonly Requirement<unknown, Ctx>[],
@@ -269,7 +329,22 @@ export function endpoint<
     ctx: Readonly<Ctx>,
     resolved: ResolvedValues<R>,
   ) => Promise<O | Response | WithResponse<O>> | O | Response | WithResponse<O>,
-): Endpoint<S, O> {
+): Endpoint<S, O>;
+export function endpoint(
+  options:
+    | EndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[]>
+    | SseEndpointOptions<
+        InputSpec,
+        Record<string, Schema<unknown>>,
+        readonly Requirement<unknown, never>[]
+      >,
+  handler: (...args: never[]) => unknown,
+): Endpoint {
+  const callHandler = handler as (
+    input: EndpointInput,
+    ctx: unknown,
+    resolved: readonly unknown[],
+  ) => unknown;
   assertDeclaration(options);
   assertFilePlacement("params", options.input?.params, options);
   assertFilePlacement("query", options.input?.query, options);
@@ -279,7 +354,9 @@ export function endpoint<
     assertCoercePlacement("body", bodySchema, options);
     assertFilePlacement("body", bodySchema, options);
   }
-  if (!isRawOutput(options.output)) {
+  if (isSseOutput(options.output)) {
+    assertSseDeclaration(options.output, options);
+  } else if (!isRawOutput(options.output)) {
     assertCoercePlacement("output", options.output, options);
   }
   const segments = parsePath(options.path);
@@ -304,11 +381,7 @@ export function endpoint<
       ctx: unknown,
       resolved: readonly unknown[],
     ): Promise<unknown> => {
-      const value = await handler(
-        input as InputOf<S>,
-        ctx as Readonly<Ctx>,
-        resolved as ResolvedValues<R>,
-      );
+      const value = await callHandler(input, ctx, resolved);
       return value;
     },
     input: options.input ?? {},

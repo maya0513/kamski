@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createSseStream, formatSseEvent, sseResponse } from "../src/index.ts";
+import {
+  createSseStream,
+  formatSseEvent,
+  SseEventValidationError,
+  sseResponse,
+  typedSseResponse,
+  v,
+} from "../src/index.ts";
 
 describe("formatSseEvent", () => {
   it("formats a data-only event", () => {
@@ -81,5 +88,144 @@ describe("createSseStream", () => {
     expect(() => {
       stream.send({ data: "late" });
     }).toThrow("cannot send to a closed SSE stream");
+  });
+});
+
+async function* source(items: readonly unknown[]): AsyncGenerator {
+  for (const item of items) {
+    yield item;
+  }
+}
+
+describe("typedSseResponse", () => {
+  const events = {
+    discovery: v.object({ find: v.string(), sector: v.string() }),
+    tick: v.number(),
+  };
+
+  it("serializes validated events as JSON and strips undeclared keys", async () => {
+    const invalid: SseEventValidationError[] = [],
+      response = typedSseResponse(
+        events,
+        source([
+          { data: { find: "a tooth", sector: "Sector 7", secret: "no" }, event: "discovery" },
+          { data: 3, event: "tick" },
+        ]),
+        (error) => {
+          invalid.push(error);
+        },
+      );
+    expect(response.headers.get("content-type")).toBe("text/event-stream; charset=utf-8");
+    await expect(readAll(response)).resolves.toBe(
+      'event: discovery\ndata: {"find":"a tooth","sector":"Sector 7"}\n\nevent: tick\ndata: 3\n\n',
+    );
+    expect(invalid).toEqual([]);
+  });
+
+  it("passes id and retry through to the wire", async () => {
+    const response = typedSseResponse(
+      events,
+      source([{ data: 1, event: "tick", id: "9", retry: 250 }]),
+      () => {},
+    );
+    await expect(readAll(response)).resolves.toBe("event: tick\nid: 9\nretry: 250\ndata: 1\n\n");
+  });
+
+  it("drops an event that fails validation, reports it, and keeps streaming", async () => {
+    const invalid: SseEventValidationError[] = [],
+      response = typedSseResponse(
+        events,
+        source([
+          { data: { find: "a tooth", sector: "Sector 7" }, event: "discovery" },
+          { data: { find: 42, sector: "Sector 7" }, event: "discovery" },
+          { data: { find: "a claw", sector: "Sector 9" }, event: "discovery" },
+        ]),
+        (error) => {
+          invalid.push(error);
+        },
+      ),
+      text = await readAll(response);
+    expect(text).toContain("a tooth");
+    expect(text).not.toContain("42");
+    expect(text).toContain("a claw");
+    expect(invalid).toHaveLength(1);
+    const [error] = invalid;
+    expect(error).toBeInstanceOf(SseEventValidationError);
+    expect(error?.name).toBe("SseEventValidationError");
+    expect(error?.event).toBe("discovery");
+    expect(error?.issues[0]?.path).toEqual(["find"]);
+    expect(error?.message).toContain('sse event "discovery" failed validation and was dropped');
+  });
+
+  it("drops undeclared event names, including names inherited from Object.prototype", async () => {
+    const invalid: SseEventValidationError[] = [],
+      response = typedSseResponse(
+        events,
+        source([
+          { data: {}, event: "mystery" },
+          { data: 1, event: "toString" },
+        ]),
+        (error) => {
+          invalid.push(error);
+        },
+      );
+    await expect(readAll(response)).resolves.toBe("");
+    expect(invalid).toHaveLength(2);
+    expect(invalid[0]?.event).toBe("mystery");
+    expect(invalid[0]?.issues).toEqual([
+      {
+        code: "undeclared_event",
+        message: "mystery は宣言されていないイベントです",
+        path: ["event"],
+      },
+    ]);
+    expect(invalid[1]?.issues[0]?.code).toBe("undeclared_event");
+  });
+
+  it("drops non-object items and non-string event names and keeps streaming", async () => {
+    const invalid: SseEventValidationError[] = [],
+      response = typedSseResponse(
+        events,
+        source(["text", null, { data: 1 }, { data: 1, event: 7 }, { data: 2, event: "tick" }]),
+        (error) => {
+          invalid.push(error);
+        },
+      );
+    await expect(readAll(response)).resolves.toBe("event: tick\ndata: 2\n\n");
+    expect(invalid.map((error) => error.issues[0]?.code)).toEqual([
+      "not_an_event",
+      "not_an_event",
+      "invalid_event_name",
+      "invalid_event_name",
+    ]);
+    expect(invalid.every((error) => error.event === null)).toBe(true);
+    expect(invalid[0]?.message).toContain("an sse event failed validation and was dropped");
+  });
+
+  it("drops events whose id or retry has the wrong type", async () => {
+    const invalid: SseEventValidationError[] = [],
+      response = typedSseResponse(
+        events,
+        source([
+          { data: 1, event: "tick", id: 5 },
+          { data: 1, event: "tick", retry: "250" },
+          { data: 1, event: "tick" },
+        ]),
+        (error) => {
+          invalid.push(error);
+        },
+      );
+    await expect(readAll(response)).resolves.toBe("event: tick\ndata: 1\n\n");
+    expect(invalid.map((error) => error.issues[0]?.code)).toEqual(["invalid_id", "invalid_retry"]);
+    expect(invalid.map((error) => error.event)).toEqual(["tick", "tick"]);
+  });
+
+  it("serializes an absent optional payload as null", async () => {
+    const response = typedSseResponse(
+      { ping: v.optional(v.string()) },
+      source([{ event: "ping" }]),
+      () => {},
+    );
+    await expect(readAll(response)).resolves.toBe("event: ping\ndata: null\n\n");
   });
 });

@@ -1,5 +1,11 @@
 import type { RouteEntry } from "../endpoints/dispatch.ts";
-import { isMultipartBody, isRawOutput } from "../endpoints/endpoint.ts";
+import {
+  isMultipartBody,
+  isRawOutput,
+  isSseOutput,
+  type RawOutput,
+  type SseOutput,
+} from "../endpoints/endpoint.ts";
 import type { Schema, SchemaDescription } from "../validation/schema.ts";
 
 export type JsonSchema = Record<string, unknown>;
@@ -133,6 +139,35 @@ const VALIDATION_ERROR_SCHEMA: JsonSchema = {
   type: "object",
 };
 
+function sseEventsSchema(output: SseOutput): JsonSchema {
+  return {
+    oneOf: Object.entries(output.events).map(([name, schema]) => ({
+      properties: {
+        data: schemaToJsonSchema(schema),
+        event: { const: name },
+      },
+      required: ["data", "event"],
+      type: "object",
+    })),
+  };
+}
+
+function okResponse(output: Schema<unknown> | RawOutput | SseOutput): Record<string, unknown> {
+  if (isSseOutput(output)) {
+    return {
+      content: { "text/event-stream": { schema: sseEventsSchema(output) } },
+      description: "OK",
+    };
+  }
+  if (isRawOutput(output)) {
+    return { content: { [output.contentType]: {} }, description: "OK" };
+  }
+  return {
+    content: { "application/json": { schema: schemaToJsonSchema(output) } },
+    description: "OK",
+  };
+}
+
 export interface OpenApiOptions {
   title: string;
   version: string;
@@ -164,12 +199,7 @@ export function generateOpenApi(
       operation.requestBody = { content: { [media]: { schema } }, required: true };
     }
     operation.responses = {
-      "200": isRawOutput(endpoint.output)
-        ? { content: { [endpoint.output.contentType]: {} }, description: "OK" }
-        : {
-            content: { "application/json": { schema: schemaToJsonSchema(endpoint.output) } },
-            description: "OK",
-          },
+      "200": okResponse(endpoint.output),
       "400": {
         content: { "application/json": { schema: VALIDATION_ERROR_SCHEMA } },
         description: "Validation failed",

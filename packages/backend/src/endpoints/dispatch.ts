@@ -1,6 +1,7 @@
 import { readBodyValue } from "./body.ts";
 import {
   isRawOutput,
+  isSseOutput,
   isWithResponse,
   json,
   paramsDeclarationProblem,
@@ -9,6 +10,7 @@ import {
   type Endpoint,
   type Requirement,
 } from "./endpoint.ts";
+import { typedSseResponse, type SseEventValidationError } from "../sse.ts";
 import {
   hasHookCallbacks,
   notifyError,
@@ -232,10 +234,31 @@ async function runEndpointChecked(
     run.ctx,
     resolved,
   );
-  return valueResponse(endpoint.output, value);
+  return valueResponse(endpoint.output, value, (error) => {
+    if (run.hooks !== undefined && run.snapshot !== null) {
+      notifyError(run.hooks, { ctx: run.ctx, error, snapshot: run.snapshot });
+    }
+  });
 }
 
-function valueResponse(output: Endpoint["output"], value: unknown): Response {
+function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { [Symbol.asyncIterator]?: unknown })[Symbol.asyncIterator] === "function"
+  );
+}
+
+function valueResponse(
+  output: Endpoint["output"],
+  value: unknown,
+  onInvalidSseEvent: (error: SseEventValidationError) => void,
+): Response {
+  if (isSseOutput(output)) {
+    return isAsyncIterable(value)
+      ? typedSseResponse(output.events, value, onInvalidSseEvent)
+      : json(500, { error: "response_validation_failed" });
+  }
   if (isRawOutput(output)) {
     return value instanceof Response ? value : json(500, { error: "response_validation_failed" });
   }
