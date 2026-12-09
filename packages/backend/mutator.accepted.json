@@ -1,27 +1,23 @@
 {
-  "114v3ypskc2": {
-    "reason": "等価: 置換パターンは parsePath で ASCII に制限されたパラメータ名に対するもので、u フラグの有無は一致結果を変えない",
-    "where": "src/build/openapi.ts:146:19 /\\[\\.\\.\\.(?<name>[^\\]]+)\\]/gu -> /\\[\\.\\.\\.(?<name>[^\\]]+)\\]/g"
-  },
   "127ugjufi4i": {
     "reason": "等価: timingSafeEqual は長さの差を diff の初期値に含み、ループは最大長まで走査する。長さ一致の事前判定を常に真にしても、max を min にしても、上限を <= にしても、長さが異なる場合は初期 diff=1 が残り、同じ長さの場合は全バイトを比較するため、比較結果は変わらない",
     "where": "src/session.ts:62:14 aBytes.length === bBytes.length -> true"
+  },
+  "12txelujx7q": {
+    "reason": "等価: ブランドの symbol はモジュール非公開で、オブジェクトでない値がそのプロパティを持つことはできない。typeof の条件は到達不能な防御であり、判定結果は変わらない",
+    "where": "src/endpoints/endpoint.ts:52:5 typeof value === \"object\" -> true"
+  },
+  "13qftlp8gp3": {
+    "reason": "等価: 共有の空集合の代わりに新しい空集合を返しても、呼び出し側は has() でしか使わないため観測できない",
+    "where": "src/routing/match.ts:89:10 keys.size === 0 -> false"
   },
   "14umbis882j": {
     "reason": "等価: リクエスト内での検証結果の再利用に過ぎず、検証結果自体は変わらない。メモの有無は観測できない",
     "where": "src/session.ts:137:7 verifiedIds.set(request, pending); -> ;"
   },
-  "15jaxllheu7": {
-    "reason": "等価: UTF-8 バイト長は文字列長以上であり、3 倍以下なら必ず上限以下になるため、早期判定は encode して数える本体の判定と常に一致する。content-length が欠落した場合は Number(null)=0 で上限を超えず、本体の判定に落ちても結果は同じ",
-    "where": "src/endpoints/body.ts:33:7 text.length > limit -> false"
-  },
   "15vpr9tlgg": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/match.ts:7:31 { return segment; } -> {}"
-  },
-  "17pxjsank2m": {
-    "reason": "等価: param 始まりの経路は空パスに一致しないため、先頭が param の経路を root に加える条件を常に真にしても、空パスの候補は変わらない",
-    "where": "src/endpoints/dispatch.ts:90:11 first.kind === \"rest\" -> true"
   },
   "18tb5mtyz1p": {
     "reason": "等価: セグメント署名は重複検出の等値比較にのみ使われる。マーカーの表記を変えても署名の分割（どの経路同士が等しいか）は保存されるため、検出結果は変わらない",
@@ -31,61 +27,41 @@
     "reason": "等価: ルートインデックスの再構築とキャッシュは性能のみに影響し、返る候補集合は変わらない",
     "where": "src/endpoints/dispatch.ts:113:5 indexCache.set(routes, index); -> ;"
   },
+  "18zy73wnvem": {
+    "reason": "等価: スキーマごとの配列キー集合は決定的に再計算でき、呼び出し側は返された集合を has() でしか使わない。キャッシュの有無は観測できない",
+    "where": "src/routing/match.ts:69:29 { return cached; } -> {}"
+  },
   "1ck8cs9kwc": {
     "reason": "等価: ドットを含まない値は秘密鍵なしには署名検証を通らないため、早期 return を消しても検証失敗で同じく null を返す",
     "where": "src/session.ts:147:9 dot === -1 -> false"
+  },
+  "1dopt6eex5l": {
+    "reason": "観測不能: インポートした鍵はクロージャ内に閉じ、exportKey はどこからも呼ばれないため、extractable の値は外部から観測できない",
+    "where": "src/session.ts:135:7 false -> true"
+  },
+  "1dwc0qo1f8z": {
+    "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない。途中に try/catch や値による分岐はない",
+    "where": "src/endpoints/requirements.ts:67:24 await resolver(request, ctx) -> resolver(request, ctx)"
+  },
+  "1eqjrvrkopn": {
+    "reason": "等価: ブランドの symbol はモジュール非公開で、オブジェクトでない値がそのプロパティを持つことはできない。typeof の条件は到達不能な防御であり、判定結果は変わらない",
+    "where": "src/endpoints/endpoint.ts:178:5 typeof value === \"object\" -> true"
   },
   "1guhouyltcp": {
     "reason": "等価: object スキーマの childPath 初期値は、問題を記録する前に必ずキーで上書きされるため、初期値の文字列は観測されない",
     "where": "src/validation/composite.ts:97:48 \"\" -> \"Stryker was here!\""
   },
-  "1imqy5i4hhy": {
-    "reason": "等価: 呼び出し側は map の結果を Promise.all で受けるため、await を外しても返した Promise がそのまま解決され、発見結果と順序は変わらない",
-    "where": "src/build/discovery.ts:26:26 await scanFiles(full, base) -> scanFiles(full, base)"
-  },
-  "1iopbb5ep8f": {
-    "reason": "等価: safely の戻り値は呼び出し側（notifyRequest 等）で一切使われていないため、成功時に true の代わりに false を返しても観測できる振る舞いは変わらない",
-    "where": "src/server/hooks.ts:39:12 true -> false"
-  },
-  "1iz6xdz1zil": {
-    "reason": "到達不能: discoverEndpoints は brand チェック済みの endpoint() 生成物のみを返し access.kind は常に有効なため、buildRouteTable 経由では assertAccessDeclared が失敗することはない",
-    "where": "src/build/discovery.ts:84:3 assertAccessDeclared(entries); -> ;"
-  },
-  "1jn7qmm4wxr": {
-    "reason": "等価: Node の HTTP サーバ自体が HEAD 応答のボディを送らないため、先行して応答を終える処理と結果は変わらない",
-    "where": "src/server/node.ts:42:22 \"HEAD\" -> \"\""
-  },
   "1jrgp0nxxyi": {
     "reason": "等価: rest は常に最終セグメントであり、後続のキー文字は | (124) で c (99) より大きいため、c: プレフィックスを消してもセグメント間の順序は変わらない",
     "where": "src/routing/route-table.ts:59:44 \"c:\" -> \"\""
-  },
-  "1jvhmxsigm3": {
-    "reason": "等価: セグメント署名は重複検出の等値比較にのみ使われる。マーカーの表記を変えても署名の分割（どの経路同士が等しいか）は保存されるため、検出結果は変わらない",
-    "where": "src/routing/route-table.ts:22:36 \"*\" -> \"\""
-  },
-  "1ktwleelojm": {
-    "reason": "サーバ終了時の後始末であり、テストでは終了後の状態を観測しない",
-    "where": "src/server/node.ts:90:9 http.closeIdleConnections(); -> ;"
   },
   "1mzxt6m18e": {
     "reason": "等価: timingSafeEqual は長さの差を diff の初期値に含み、ループは最大長まで走査する。長さ一致の事前判定を常に真にしても、max を min にしても、上限を <= にしても、長さが異なる場合は初期 diff=1 が残り、同じ長さの場合は全バイトを比較するため、比較結果は変わらない",
     "where": "src/session.ts:64:19 i < length -> i <= length"
   },
-  "1nqfiau0oj4": {
-    "reason": "等価: パターンは改行文字（\\r, \\n）のみを対象とし unicode プロパティに依存しないため、u フラグの有無で一致結果は変わらない",
-    "where": "src/sse.ts:19:39 /\\r\\n|\\r|\\n/u -> /\\r\\n|\\r|\\n/"
-  },
-  "1p4nncbccl3": {
-    "reason": "サーバ終了時の後始末であり、テストでは終了後の状態を観測しない",
-    "where": "src/server/node.ts:86:7 await new Promise<void>((resolvePromise) => { http.close(()… -> new Promise<void>((resolvePromise) => { http.close(() => { …"
-  },
   "1plqmxxlhzh": {
     "reason": "等価: パラメータ名のパターンは ASCII 文字クラスのみで構成され、u フラグの有無は一致結果を変えない",
     "where": "src/routing/path.ts:6:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
-  },
-  "1pzf2kleu72": {
-    "reason": "等価: safely の戻り値は呼び出し側で一切使われていないため、false と true の違いは観測できない",
-    "where": "src/server/hooks.ts:41:12 false -> true"
   },
   "1pzxlbh6q5q": {
     "reason": "等価: mimeEssence の結果は比較の両辺に同じ変換がかかるため、toLowerCase を toUpperCase に変えても等値比較の結果は変わらない",
@@ -99,29 +75,17 @@
     "reason": "等価: hooks スナップショットは作られるが、全ての使用箇所が hooks の有無でガードされているため、ゲートを常に偽にしても振る舞いは変わらず性能のみの差",
     "where": "src/endpoints/dispatch.ts:232:16 hooks === undefined || !hasHookCallbacks(hooks) -> false"
   },
-  "1retwe4zb2k": {
-    "reason": "等価: 置換パターンは parsePath で ASCII に制限されたパラメータ名に対するもので、u フラグの有無は一致結果を変えない",
-    "where": "src/build/openapi.ts:147:19 /\\[(?<name>[^\\]]+)\\]/gu -> /\\[(?<name>[^\\]]+)\\]/g"
-  },
-  "1taiwjtmoj9": {
-    "reason": "等価: 非同期ラッパが返された Promise をそのまま解決するため、await の有無で結果は変わらない",
-    "where": "src/endpoints/endpoint.ts:249:21 await handler(input as InputOf<S>, ctx as Ctx, resolved as … -> handler(input as InputOf<S>, ctx as Ctx, resolved as Resolv…"
-  },
   "1tjcaac8jwb": {
     "reason": "等価: UTF-8 バイト長は文字列長以上であり、3 倍以下なら必ず上限以下になるため、早期判定は encode して数える本体の判定と常に一致する。content-length が欠落した場合は Number(null)=0 で上限を超えず、本体の判定に落ちても結果は同じ",
     "where": "src/endpoints/body.ts:44:24 { return false; } -> {}"
   },
-  "1wmz28nv5ug": {
-    "reason": "等価: 配列クエリキーのメモ化に過ぎない。再計算しても返る集合の内容は同一で、空集合を共有定数と新規生成で返す違いも queryRecord 経由では区別できない",
-    "where": "src/routing/match.ts:89:10 keys.size === 0 -> false"
+  "1u0oxlem1ly": {
+    "reason": "等価: パターンは ASCII の文字クラスと先読みだけで、u フラグの有無は一致結果を変えない",
+    "where": "src/routing/match.ts:4:24 /%(?![0-9A-Fa-f]{2})/u -> /%(?![0-9A-Fa-f]{2})/"
   },
-  "1wyk3wgx0rw": {
-    "reason": "等価: 非同期ラッパが返された Promise をそのまま解決するため、await の有無で結果は変わらない",
-    "where": "src/endpoints/endpoint.ts:80:22 await resolve(request, ctx) -> resolve(request, ctx)"
-  },
-  "1y353xovev2": {
-    "reason": "等価: Node の HTTP サーバー自体が HEAD 応答のボディを送らないため、早期 return のブロックを消しても観測できる振る舞いは変わらない",
-    "where": "src/server/node.ts:42:30 { res.end(); return; } -> {}"
+  "1xgm504l6py": {
+    "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない。途中に try/catch や値による分岐はない",
+    "where": "src/endpoints/body.ts:66:18 await readChunks(body.getReader(), { chunks: [], limit, tot… -> readChunks(body.getReader(), { chunks: [], limit, total: 0 …"
   },
   "1ybsx1qpqbj": {
     "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
@@ -135,14 +99,6 @@
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/match.ts:7:25 \"%\" -> \"\""
   },
-  "23y0bvfm90q": {
-    "reason": "等価: writeFile 自体は発行されており、await を外しても完了タイミングの差は観測できない",
-    "where": "src/build/discovery.ts:88:3 await writeFile( options.outFile, routeTableSource(entries,… -> writeFile( options.outFile, routeTableSource(entries, resol…"
-  },
-  "2447t0i8ynw": {
-    "reason": "等価: UTF-8 バイト長は文字列長以上であり、3 倍以下なら必ず上限以下になるため、早期判定は encode して数える本体の判定と常に一致する。content-length が欠落した場合は Number(null)=0 で上限を超えず、本体の判定に落ちても結果は同じ",
-    "where": "src/endpoints/body.ts:36:7 text.length * 3 <= limit -> false"
-  },
   "249xsq42v9l": {
     "reason": "等価: async 関数は返した Promise を平坦化するため、await を外しても issueCsrfToken の結果は変わらない",
     "where": "src/session.ts:163:19 await sign(`csrf:${sessionId}`) -> sign(`csrf:${sessionId}`)"
@@ -152,8 +108,8 @@
     "where": "src/session.ts:126:45 { signCache.clear(); } -> {}"
   },
   "26bffih225p": {
-    "reason": "等価: UTF-8 バイト長は文字列長以上であり、3 倍以下なら必ず上限以下になるため、早期判定は encode して数える本体の判定と常に一致する。content-length が欠落した場合は Number(null)=0 で上限を超えず、本体の判定に落ちても結果は同じ",
-    "where": "src/endpoints/body.ts:44:7 header === null -> false"
+    "reason": "等価: header が null のとき Number(null) は 0 で、limit が非負なら 0 > limit は偽となり、本来の return false と一致する。header がある場合は条件自体が偽で変わらない",
+    "where": "src/endpoints/body.ts:39:7 header === null -> false"
   },
   "26nnkcftgeh": {
     "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
@@ -163,10 +119,6 @@
     "reason": "等価: rest セグメントは最終位置でなければならず、後続セグメントの解析前に parsePath が例外を投げるため、この names.add が重複検出に使われることはない",
     "where": "src/routing/path.ts:17:5 names.add(name); -> ;"
   },
-  "2ek5mju592i": {
-    "reason": "等価: UTF-8 バイト長は文字列長の 3 倍以下に必ず収まるため、境界で早期判定を外れても encode して数える本体の判定が同じ結果を返す。高速化の事前判定に過ぎない",
-    "where": "src/endpoints/body.ts:36:7 text.length * 3 <= limit -> text.length * 3 < limit"
-  },
   "2eml2s0fteq": {
     "reason": "等価: sortKey はメソッド・パス・ファイルを含み、重複は宣言時に弾かれるため等しいキーの組は存在しない。< と <= で並び替え結果は変わらない",
     "where": "src/routing/route-table.ts:83:38 sortKey(a) < sortKey(b) -> sortKey(a) <= sortKey(b)"
@@ -174,6 +126,10 @@
   "2wyuuf62rz": {
     "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
     "where": "src/session.ts:127:7 signCache.clear(); -> ;"
+  },
+  "3y5o8rw5ws": {
+    "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない。途中に try/catch や値による分岐はない",
+    "where": "src/endpoints/requirements.ts:37:22 await resolve(request, ctx, resolved as ResolvedValues<D>) -> resolve(request, ctx, resolved as ResolvedValues<D>)"
   },
   "4kcxlnh6em": {
     "reason": "等価: timingSafeEqual は長さの差を diff の初期値に含み、ループは最大長まで走査する。長さ一致の事前判定を常に真にしても、max を min にしても、上限を <= にしても、長さが異なる場合は初期 diff=1 が残り、同じ長さの場合は全バイトを比較するため、比較結果は変わらない",
@@ -191,30 +147,6 @@
     "reason": "等価: ドットを含まない値は秘密鍵なしには署名検証を通らないため、早期 return を消しても検証失敗で同じく null を返す",
     "where": "src/session.ts:147:21 { return null; } -> {}"
   },
-  "andcy2ygka": {
-    "reason": "等価: ルートインデックスの再構築とキャッシュは性能のみに影響し、返る候補集合は変わらない",
-    "where": "src/endpoints/dispatch.ts:111:7 index === undefined -> true"
-  },
-  "cdbxi6p8y6": {
-    "reason": "等価: 配列クエリキーのメモ化に過ぎない。再計算しても返る集合の内容は同一で、空集合を共有定数と新規生成で返す違いも queryRecord 経由では区別できない",
-    "where": "src/routing/match.ts:73:3 arrayKeysCache.set(schema, keys); -> ;"
-  },
-  "eijuebqd72": {
-    "reason": "等価: importKey の鍵は外部へ export されず署名と検証にのみ使うため、extractable の値は観測できない",
-    "where": "src/session.ts:114:7 false -> true"
-  },
-  "i6f26kam3e": {
-    "reason": "等価: UTF-8 バイト長は文字列長以上であり、3 倍以下なら必ず上限以下になるため、早期判定は encode して数える本体の判定と常に一致する。content-length が欠落した場合は Number(null)=0 で上限を超えず、本体の判定に落ちても結果は同じ",
-    "where": "src/endpoints/body.ts:33:28 { return true; } -> {}"
-  },
-  "k5d8g0aroa": {
-    "reason": "等価: 配列クエリキーのメモ化に過ぎない。再計算しても返る集合の内容は同一で、空集合を共有定数と新規生成で返す違いも queryRecord 経由では区別できない",
-    "where": "src/routing/match.ts:69:29 { return cached; } -> {}"
-  },
-  "leqqiz574v": {
-    "reason": "等価: order は一意なインデックスであり等しい組は存在しないため、< を <= に変えてもマージ順は変わらない",
-    "where": "src/endpoints/dispatch.ts:56:9 x.order < y.order -> x.order <= y.order"
-  },
   "n7eb4e52s0": {
     "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
     "where": "src/session.ts:120:31 { return cached; } -> {}"
@@ -223,24 +155,16 @@
     "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
     "where": "src/session.ts:126:9 signCache.size >= SIGN_CACHE_LIMIT -> signCache.size < SIGN_CACHE_LIMIT"
   },
-  "rg5migg6wz": {
-    "reason": "等価: Node の HTTP サーバ自体が HEAD 応答のボディを送らないため、先行して応答を終える処理と結果は変わらない",
-    "where": "src/server/node.ts:42:7 req.method === \"HEAD\" -> false"
-  },
-  "u5qrzgbqbs": {
-    "reason": "等価: UTF-8 バイト長は文字列長以上であり、3 倍以下なら必ず上限以下になるため、早期判定は encode して数える本体の判定と常に一致する。content-length が欠落した場合は Number(null)=0 で上限を超えず、本体の判定に落ちても結果は同じ",
-    "where": "src/endpoints/body.ts:36:33 { return false; } -> {}"
-  },
   "wb5dljvo52": {
     "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
     "where": "src/session.ts:126:9 signCache.size >= SIGN_CACHE_LIMIT -> false"
   },
+  "wc2ygcann": {
+    "reason": "等価: スキーマごとの配列キー集合は決定的に再計算でき、呼び出し側は返された集合を has() でしか使わない。キャッシュの有無は観測できない",
+    "where": "src/routing/match.ts:73:3 arrayKeysCache.set(schema, keys); -> ;"
+  },
   "yqtut0d1ao": {
     "reason": "等価: リクエスト内での検証結果の再利用に過ぎず、検証結果自体は変わらない。メモの有無は観測できない",
     "where": "src/session.ts:135:9 pending === undefined -> true"
-  },
-  "zillw29p20": {
-    "reason": "等価: iterator.return はどちらの場合も呼び出され、await の有無は完了タイミングの差に過ぎず観測できない",
-    "where": "src/sse.ts:38:7 await iterator.return?.() -> iterator.return?.()"
   }
 }
