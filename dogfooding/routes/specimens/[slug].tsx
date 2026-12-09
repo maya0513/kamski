@@ -1,4 +1,10 @@
-import { Image, notFound, type LoadProps, type StaticPathsContext } from "@kamski-js/frontend";
+import {
+  Image,
+  notFound,
+  type LoadContext,
+  type LoadProps,
+  type StaticPathsContext,
+} from "@kamski-js/frontend";
 import type { AppCtx } from "../../kamski.server.ts";
 
 export const mode = "ssg";
@@ -7,7 +13,7 @@ export function getStaticPaths({ ctx }: StaticPathsContext<AppCtx>) {
   return ctx.specimens.map((specimen) => ({ params: { slug: specimen.slug } }));
 }
 
-export function load({ ctx, params }: { ctx: AppCtx; params: Record<string, string> }) {
+export function load({ ctx, params }: LoadContext<AppCtx>) {
   const specimen = ctx.specimens.find((entry) => entry.slug === params.slug);
   if (specimen === undefined) {
     return notFound();

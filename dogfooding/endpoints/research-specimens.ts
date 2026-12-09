@@ -20,7 +20,7 @@ export default endpoint(
     }),
     path: "/api/research/specimens",
   },
-  (input, ctx: AppCtx) => {
+  (input, ctx: Readonly<AppCtx>) => {
     const page = input.query.page ?? 1;
     const perPage = input.query.perPage ?? 3;
     const start = (page - 1) * perPage;

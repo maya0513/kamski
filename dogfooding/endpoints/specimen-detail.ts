@@ -10,7 +10,7 @@ export default endpoint(
     output: specimenOutput,
     path: "/api/specimens/[slug]",
   },
-  (input, ctx: AppCtx) => {
+  (input, ctx: Readonly<AppCtx>) => {
     const specimen = ctx.specimens.find((entry) => entry.slug === input.params.slug);
     if (specimen === undefined) {
       return json(404, { error: "specimen_not_found" });

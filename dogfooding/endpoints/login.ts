@@ -15,7 +15,7 @@ export default endpoint(
     output: v.object({ name: v.string(), role: roleSchema }),
     path: "/api/login",
   },
-  async (input, ctx: AppCtx) => {
+  async (input, ctx: Readonly<AppCtx>) => {
     const user = ctx.users.find((entry) => entry.email === input.body.email);
     if (user === undefined || user.password !== input.body.password) {
       return json(401, { error: "invalid_credentials" });

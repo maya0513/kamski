@@ -21,12 +21,12 @@ import ProductPage, { load as productLoad } from "../routes/shop/[slug].tsx";
 import SpecimensIndexPage, { load as specimensLoad } from "../routes/specimens/index.tsx";
 import SpecimenPage, { getStaticPaths, load as specimenLoad } from "../routes/specimens/[slug].tsx";
 import StatusPage, { load as statusLoad } from "../routes/status.tsx";
-import { authedRequest, call, directSession, makeApp } from "./helpers.ts";
+import { authedRequest, call, directSession, loadContext, makeApp } from "./helpers.ts";
 
 describe("home page", () => {
   it("loads featured content and renders it", () => {
     const ctx = createCtx();
-    const props = loadProps(homeLoad({ ctx }));
+    const props = loadProps(homeLoad(loadContext({ ctx })));
     expect(props.featuredSpecimens).toHaveLength(3);
     expect(props.featuredProducts.map((product) => product.slug)).not.toContain("skeleton-model");
     const html = renderToString(<HomePage {...props} />);
@@ -39,7 +39,7 @@ describe("home page", () => {
 describe("notes pages", () => {
   it("renders the article index", () => {
     const ctx = createCtx();
-    const props = loadProps(notesLoad({ ctx }));
+    const props = loadProps(notesLoad(loadContext({ ctx })));
     const html = renderToString(<NotesIndexPage {...props} />);
     expect(html).toContain("How to read a bonebed");
     expect(html).toContain("/notes.xml");
@@ -55,7 +55,7 @@ describe("specimen pages", () => {
 
   it("renders a specimen detail page", () => {
     const ctx = createCtx();
-    const props = loadProps(specimenLoad({ ctx, params: { slug: "triceratops" } }));
+    const props = loadProps(specimenLoad(loadContext({ ctx, params: { slug: "triceratops" } })));
     const html = renderToString(<SpecimenPage {...props} />);
     expect(html).toContain("Triceratops horridus");
     expect(html).toContain("Lance Formation, Wyoming");
@@ -63,13 +63,13 @@ describe("specimen pages", () => {
 
   it("answers notFound for an unknown specimen", () => {
     const ctx = createCtx();
-    const result = specimenLoad({ ctx, params: { slug: "mosasaurus" } });
+    const result = specimenLoad(loadContext({ ctx, params: { slug: "mosasaurus" } }));
     expect(isNotFoundResult(result)).toBe(true);
   });
 
   it("renders the catalog page with the filter island", () => {
     const ctx = createCtx();
-    const props = loadProps(specimensLoad({ ctx }));
+    const props = loadProps(specimensLoad(loadContext({ ctx })));
     const html = renderToString(<SpecimensIndexPage {...props} />);
     expect(html).toContain("Specimen catalog");
     expect(html).toContain("Coelophysis");
@@ -79,7 +79,7 @@ describe("specimen pages", () => {
 describe("shop pages", () => {
   it("renders the shop index with stock states", () => {
     const ctx = createCtx();
-    const props = loadProps(shopLoad({ ctx }));
+    const props = loadProps(shopLoad(loadContext({ ctx })));
     const html = renderToString(<ShopIndexPage {...props} />);
     expect(html).toContain("Triceratops skeleton model");
     expect(html).toContain("Out of stock");
@@ -88,17 +88,21 @@ describe("shop pages", () => {
 
   it("renders a product page with live stock", () => {
     const ctx = createCtx();
-    const props = loadProps(productLoad({ ctx, params: { slug: "plush-trex" } }));
+    const props = loadProps(productLoad(loadContext({ ctx, params: { slug: "plush-trex" } })));
     const html = renderToString(<ProductPage {...props} />);
     expect(html).toContain("14 available");
   });
 
   it("renders the out-of-stock branch and notFound for unknown products", () => {
     const ctx = createCtx();
-    const soldOut = loadProps(productLoad({ ctx, params: { slug: "skeleton-model" } }));
+    const soldOut = loadProps(
+      productLoad(loadContext({ ctx, params: { slug: "skeleton-model" } })),
+    );
     const html = renderToString(<ProductPage {...soldOut} />);
     expect(html).toContain("out of stock");
-    expect(isNotFoundResult(productLoad({ ctx, params: { slug: "real-dinosaur" } }))).toBe(true);
+    expect(
+      isNotFoundResult(productLoad(loadContext({ ctx, params: { slug: "real-dinosaur" } }))),
+    ).toBe(true);
   });
 });
 
@@ -127,10 +131,12 @@ describe("shell pages", () => {
 describe("account page", () => {
   it("redirects anonymous visitors to the login page", async () => {
     const app = makeApp();
-    const result = await accountLoad({
-      ctx: app.ctx,
-      request: new Request("http://localhost/account"),
-    });
+    const result = await accountLoad(
+      loadContext({
+        ctx: app.ctx,
+        request: new Request("http://localhost/account"),
+      }),
+    );
     expect(isRedirectResult(result)).toBe(true);
     if (isRedirectResult(result)) {
       expect(result.url).toBe("/login");
@@ -141,10 +147,12 @@ describe("account page", () => {
     const app = makeApp();
     const { cookie } = await directSession(app, "kenji@saurus.example");
     const result = loadProps(
-      await accountLoad({
-        ctx: app.ctx,
-        request: authedRequest("/account", cookie),
-      }),
+      await accountLoad(
+        loadContext({
+          ctx: app.ctx,
+          request: authedRequest("/account", cookie),
+        }),
+      ),
     );
     expect(result.name).toBe("Kenji Mori");
     const html = renderToString(<AccountPage {...result} />);
@@ -160,10 +168,12 @@ describe("account page", () => {
       csrf: ada.csrf,
     });
     const result = loadProps(
-      await accountLoad({
-        ctx: app.ctx,
-        request: authedRequest("/account", ada.cookie),
-      }),
+      await accountLoad(
+        loadContext({
+          ctx: app.ctx,
+          request: authedRequest("/account", ada.cookie),
+        }),
+      ),
     );
     const html = renderToString(<AccountPage {...result} />);
     expect(html).toContain("order-1");
@@ -174,16 +184,20 @@ describe("account page", () => {
 describe("admin page", () => {
   it("redirects anonymous visitors and members", async () => {
     const app = makeApp();
-    const anonymous = await adminLoad({
-      ctx: app.ctx,
-      request: new Request("http://localhost/admin"),
-    });
+    const anonymous = await adminLoad(
+      loadContext({
+        ctx: app.ctx,
+        request: new Request("http://localhost/admin"),
+      }),
+    );
     expect(isRedirectResult(anonymous)).toBe(true);
     const kenji = await directSession(app, "kenji@saurus.example");
-    const member = await adminLoad({
-      ctx: app.ctx,
-      request: authedRequest("/admin", kenji.cookie),
-    });
+    const member = await adminLoad(
+      loadContext({
+        ctx: app.ctx,
+        request: authedRequest("/admin", kenji.cookie),
+      }),
+    );
     expect(isRedirectResult(member)).toBe(true);
     if (isRedirectResult(member)) {
       expect(member.url).toBe("/");
@@ -199,10 +213,12 @@ describe("admin page", () => {
     );
     const ada = await directSession(app, "ada@saurus.example");
     const result = loadProps(
-      await adminLoad({
-        ctx: app.ctx,
-        request: authedRequest("/admin", ada.cookie),
-      }),
+      await adminLoad(
+        loadContext({
+          ctx: app.ctx,
+          request: authedRequest("/admin", ada.cookie),
+        }),
+      ),
     );
     expect(result.specimens).toBe(9);
     const html = renderToString(<AdminPage {...result} />);
@@ -215,9 +231,9 @@ describe("admin page", () => {
 describe("status page", () => {
   it("counts visitors through its load", () => {
     const ctx = createCtx();
-    const first = loadProps(statusLoad({ ctx }));
+    const first = loadProps(statusLoad(loadContext({ ctx })));
     expect(first.visitors).toBe(1);
-    const second = loadProps(statusLoad({ ctx }));
+    const second = loadProps(statusLoad(loadContext({ ctx })));
     expect(second.visitors).toBe(2);
     const html = renderToString(<StatusPage {...second} />);
     expect(html).toContain("Visitor counter: 2");
@@ -227,7 +243,7 @@ describe("status page", () => {
 describe("live page", () => {
   it("renders the shell and resolves both streamed sections", async () => {
     const ctx = createCtx();
-    const props = loadProps(liveLoad({ ctx }));
+    const props = loadProps(liveLoad(loadContext({ ctx })));
     expect(props.specimenCount).toBe(9);
     const html = renderToString(<LivePage {...props} />);
     expect(html).toContain("Live from Sector 7");

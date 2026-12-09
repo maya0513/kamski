@@ -1,9 +1,9 @@
-import { Image, type LoadProps } from "@kamski-js/frontend";
+import { Image, type LoadContext, type LoadProps } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const mode = "ssg";
 
-export function load({ ctx }: { ctx: AppCtx }) {
+export function load({ ctx }: LoadContext<AppCtx>) {
   return {
     articles: ctx.articles,
     featuredProducts: ctx.products.filter((product) => product.stock > 0).slice(0, 3),

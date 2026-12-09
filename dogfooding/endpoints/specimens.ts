@@ -35,7 +35,7 @@ export default endpoint(
     output: v.object({ items: v.array(specimenOutput), total: v.number() }),
     path: "/api/specimens",
   },
-  (input, ctx: AppCtx) => {
+  (input, ctx: Readonly<AppCtx>) => {
     const { diet, era, maxLength, q } = input.query;
     const items = ctx.specimens.filter((specimen) => {
       if (era !== undefined && !era.includes(specimen.era)) {

@@ -1,10 +1,10 @@
-import { requireSession, type LoadProps } from "@kamski-js/frontend";
+import { requireSession, type LoadContext, type LoadProps } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 import ProfileForm from "../islands/ProfileForm.tsx";
 
 export const mode = "ssr";
 
-export async function load({ ctx, request }: { ctx: AppCtx; request: Request }) {
+export async function load({ ctx, request }: LoadContext<AppCtx>) {
   const guard = await requireSession(ctx.sessions, request, "/login");
   if (!guard.ok) {
     return guard.redirect;

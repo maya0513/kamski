@@ -1,10 +1,10 @@
-import { Image, notFound, type LoadProps } from "@kamski-js/frontend";
+import { Image, notFound, type LoadContext, type LoadProps } from "@kamski-js/frontend";
 import type { AppCtx } from "../../kamski.server.ts";
 import AddToCart from "../../islands/AddToCart.tsx";
 
 export const mode = "ssr";
 
-export function load({ ctx, params }: { ctx: AppCtx; params: Record<string, string> }) {
+export function load({ ctx, params }: LoadContext<AppCtx>) {
   const product = ctx.products.find((entry) => entry.slug === params.slug);
   if (product === undefined) {
     return notFound();

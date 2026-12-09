@@ -1,10 +1,10 @@
-import type { LoadProps } from "@kamski-js/frontend";
+import type { LoadContext, LoadProps } from "@kamski-js/frontend";
 import type { AppCtx } from "../../kamski.server.ts";
 import SpecimenFilter from "../../islands/SpecimenFilter.tsx";
 
 export const mode = "ssg";
 
-export function load({ ctx }: { ctx: AppCtx }) {
+export function load({ ctx }: LoadContext<AppCtx>) {
   return { specimens: ctx.specimens };
 }
 

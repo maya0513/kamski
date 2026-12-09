@@ -30,9 +30,7 @@ export interface AppCtx {
   articles: Article[];
   orders: Order[];
   appraisals: Appraisal[];
-  digVisitors: number;
-  nextOrderSeq: number;
-  nextAppraisalSeq: number;
+  counters: { digVisitors: number; nextAppraisalSeq: number; nextOrderSeq: number };
 }
 
 export function createCtx(): AppCtx {
@@ -46,9 +44,7 @@ export function createCtx(): AppCtx {
     articles: articles.map((article) => ({ ...article })),
     orders: [],
     appraisals: [],
-    digVisitors: 0,
-    nextOrderSeq: 1,
-    nextAppraisalSeq: 1,
+    counters: { digVisitors: 0, nextAppraisalSeq: 1, nextOrderSeq: 1 },
   };
 }
 

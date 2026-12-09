@@ -12,7 +12,7 @@ export default endpoint(
     }),
     path: "/api/health",
   },
-  (_input, ctx: AppCtx) => ({
+  (_input, ctx: Readonly<AppCtx>) => ({
     products: ctx.products.length,
     specimens: ctx.specimens.length,
     status: "ok" as const,

@@ -24,11 +24,11 @@ export default endpoint(
     }),
     path: "/api/appraisals",
   },
-  (input, ctx: AppCtx) => {
+  (input, ctx: Readonly<AppCtx>) => {
     const appraisal = {
       contact: input.body.contact,
       fossilName: input.body.fossilName,
-      id: `appraisal-${ctx.nextAppraisalSeq}`,
+      id: `appraisal-${ctx.counters.nextAppraisalSeq}`,
       note: input.body.note ?? "",
       photoName: input.body.photo.name,
       photoSize: input.body.photo.size,
@@ -36,7 +36,7 @@ export default endpoint(
       receivedAt: new Date().toISOString(),
       submitter: input.body.submitter,
     };
-    ctx.nextAppraisalSeq += 1;
+    ctx.counters.nextAppraisalSeq += 1;
     ctx.appraisals.push(appraisal);
     return appraisal;
   },

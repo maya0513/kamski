@@ -19,7 +19,7 @@ export default endpoint(
     output: orderOutput,
     path: "/api/orders",
   },
-  (input, ctx: AppCtx, [session]) => {
+  (input, ctx: Readonly<AppCtx>, [session]) => {
     if (input.body.items.length === 0) {
       return json(400, { error: "empty_cart" });
     }
@@ -45,14 +45,14 @@ export default endpoint(
     }
     const order: Order = {
       address: input.body.address,
-      id: `order-${ctx.nextOrderSeq}`,
+      id: `order-${ctx.counters.nextOrderSeq}`,
       lines,
       placedAt: new Date().toISOString(),
       total,
       userId: session.data.userId,
       userName: input.body.name,
     };
-    ctx.nextOrderSeq += 1;
+    ctx.counters.nextOrderSeq += 1;
     ctx.orders.push(order);
     return order;
   },

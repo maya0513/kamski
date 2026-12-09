@@ -25,7 +25,7 @@ export default endpoint(
     output: v.object({ orders: v.array(orderOutput) }),
     path: "/api/orders",
   },
-  (_input, ctx: AppCtx, [session]) => ({
+  (_input, ctx: Readonly<AppCtx>, [session]) => ({
     orders: ctx.orders.filter((order) => order.userId === session.data.userId),
   }),
 );

@@ -1,10 +1,10 @@
-import { Image, type LoadProps } from "@kamski-js/frontend";
+import { Image, type LoadContext, type LoadProps } from "@kamski-js/frontend";
 import type { AppCtx } from "../../kamski.server.ts";
 import AddToCart from "../../islands/AddToCart.tsx";
 
 export const mode = "ssg";
 
-export function load({ ctx }: { ctx: AppCtx }) {
+export function load({ ctx }: LoadContext<AppCtx>) {
   return { products: ctx.products };
 }
 

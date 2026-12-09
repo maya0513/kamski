@@ -10,7 +10,7 @@ export default endpoint(
     output: v.object({ name: v.string() }),
     path: "/api/profile",
   },
-  async (input, ctx: AppCtx, [session]) => {
+  async (input, ctx: Readonly<AppCtx>, [session]) => {
     await ctx.sessions.updateSession(session.id, { ...session.data, name: input.body.name });
     const user = ctx.users.find((entry) => entry.id === session.data.userId);
     if (user !== undefined) {

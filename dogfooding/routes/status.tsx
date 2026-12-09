@@ -1,13 +1,13 @@
-import type { LoadProps } from "@kamski-js/frontend";
+import type { LoadContext, LoadProps } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const mode = "ssr";
 
 export const cache = { tags: ["park-status"], ttl: 300 };
 
-export function load({ ctx }: { ctx: AppCtx }) {
-  ctx.digVisitors += 1;
-  return { openTrenches: 3, visitors: ctx.digVisitors };
+export function load({ ctx }: LoadContext<AppCtx>) {
+  ctx.counters.digVisitors += 1;
+  return { openTrenches: 3, visitors: ctx.counters.digVisitors };
 }
 
 export default function Status(props: LoadProps<typeof load>) {

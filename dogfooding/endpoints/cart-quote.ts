@@ -22,7 +22,7 @@ export default endpoint(
     output: v.object({ lines: v.array(quoteLineOutput), total: v.number() }),
     path: "/api/cart/quote",
   },
-  (input, ctx: AppCtx) => {
+  (input, ctx: Readonly<AppCtx>) => {
     const lines: v.Infer<typeof quoteLineOutput>[] = [];
     let total = 0;
     for (const item of input.body.items) {

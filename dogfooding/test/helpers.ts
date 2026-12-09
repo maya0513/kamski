@@ -3,6 +3,7 @@ import {
   type TestClient,
   type TestRequestOptions,
 } from "@kamski-js/backend/testing";
+import type { LoadContext } from "@kamski-js/frontend";
 import { createCtx, hooks, type AppCtx } from "../kamski.server.ts";
 import adminInvalidate from "../endpoints/admin-invalidate.ts";
 import appraisals from "../endpoints/appraisals.ts";
@@ -46,6 +47,18 @@ export function makeApp(): TestApp {
   const ctx = createCtx();
   const client = createTestClient(declarations, { ctx, hooks });
   return { client, ctx, dispatch: client.dispatch };
+}
+
+export function loadContext(partial: {
+  ctx: AppCtx;
+  params?: Record<string, string>;
+  request?: Request;
+}): LoadContext<AppCtx> {
+  return {
+    ctx: partial.ctx,
+    params: partial.params ?? {},
+    request: partial.request ?? new Request("http://localhost/"),
+  };
 }
 
 export type CallOptions = TestRequestOptions;

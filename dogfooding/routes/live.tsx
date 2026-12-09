@@ -1,4 +1,4 @@
-import { AsyncBoundary, type LoadProps } from "@kamski-js/frontend";
+import { AsyncBoundary, type LoadContext, type LoadProps } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 import DigFeed from "../islands/DigFeed.tsx";
 import DigRadio from "../islands/DigRadio.tsx";
@@ -8,7 +8,7 @@ export const mode = "ssr";
 
 export const streaming = true;
 
-export function load({ ctx }: { ctx: AppCtx }) {
+export function load({ ctx }: LoadContext<AppCtx>) {
   return { specimenCount: ctx.specimens.length };
 }
 
