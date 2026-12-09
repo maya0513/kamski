@@ -10,6 +10,13 @@ import {
   outcomeToResponse,
   sendPage,
 } from "./dev-render.ts";
+import {
+  hasHookCallbacks,
+  notifyError,
+  notifyRequest,
+  notifyResponse,
+  requestSnapshot,
+} from "@kamski-js/backend";
 import { sendFetchResponse, toFetchRequest } from "@kamski-js/backend/node";
 import { sendText, serveAssets, serveGeneratedAndPublic } from "./dev-static.ts";
 
@@ -62,11 +69,9 @@ async function handlePage(args: {
   params: Record<string, string>;
   pathname: string;
   request: Request;
-  req: IncomingMessage;
-  res: ServerResponse;
   loaderSrc: string;
-}): Promise<void> {
-  const { state, pathname, request, res, loaderSrc } = args;
+}): Promise<Response> {
+  const { state, pathname, request, loaderSrc } = args;
   const run = async (): Promise<Response> => {
     const rendered = await outcomeToResponse({
       loaderSrc,
@@ -92,7 +97,37 @@ async function handlePage(args: {
     }
     return notFoundResponse(state, loaderSrc);
   };
-  await sendFetchResponse(args.req, res, await applyMiddleware(state, request, run));
+  const response = await applyMiddleware(state, request, run);
+  return response;
+}
+
+async function producePageWithHooks(args: {
+  state: DevState;
+  request: Request;
+  produce(): Promise<Response>;
+}): Promise<Response> {
+  const { state, request } = args,
+    { hooks } = state.module,
+    snapshot = hooks === null || !hasHookCallbacks(hooks) ? null : requestSnapshot(request);
+  let hookCtx: unknown = null;
+  try {
+    if (snapshot !== null) {
+      hookCtx = await state.module.getCtx?.();
+    }
+    if (hooks !== null && snapshot !== null) {
+      notifyRequest(hooks, { ctx: hookCtx, snapshot });
+    }
+    const response = await args.produce();
+    if (hooks !== null && snapshot !== null) {
+      notifyResponse(hooks, { ctx: hookCtx, response, snapshot });
+    }
+    return response;
+  } catch (error) {
+    if (hooks !== null && snapshot !== null) {
+      notifyError(hooks, { ctx: hookCtx, error, snapshot });
+    }
+    throw error;
+  }
 }
 
 async function handleBuiltRequest(options: {
@@ -119,25 +154,28 @@ async function handleBuiltRequest(options: {
   ) {
     return;
   }
-  const pageMatch = state.pages.match(pathname);
-  if (pageMatch !== null && (request.method === "GET" || request.method === "HEAD")) {
-    await handlePage({
-      loaderSrc,
-      params: pageMatch.params,
-      pathname,
-      pattern: pageMatch.pattern,
-      req,
-      request,
-      res,
-      state,
-    });
-    return;
-  }
-  const runNotFound = async (): Promise<Response> => {
-    const response = await notFoundResponse(state, loaderSrc);
+  const producePageResponse = async (): Promise<Response> => {
+    const pageMatch = state.pages.match(pathname);
+    if (pageMatch !== null && (request.method === "GET" || request.method === "HEAD")) {
+      const response = await handlePage({
+        loaderSrc,
+        params: pageMatch.params,
+        pathname,
+        pattern: pageMatch.pattern,
+        request,
+        state,
+      });
+      return response;
+    }
+    const runNotFound = async (): Promise<Response> => {
+      const response = await notFoundResponse(state, loaderSrc);
+      return response;
+    };
+    const response = await applyMiddleware(state, request, runNotFound);
     return response;
   };
-  await sendFetchResponse(req, res, await applyMiddleware(state, request, runNotFound));
+  const response = await producePageWithHooks({ produce: producePageResponse, request, state });
+  await sendFetchResponse(req, res, response);
 }
 
 async function handleRequest(

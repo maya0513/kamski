@@ -1,5 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { connect } from "node:net";
+import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -345,7 +346,7 @@ describe("createRequestHandler notfound page", () => {
     }
   });
 
-  it("collects a streaming result into a full page in dev", async () => {
+  it("streams a page progressively in dev instead of collecting it", async () => {
     const module = fakeModule({
       renderRuntimeRoute: async () => {
         await Promise.resolve();
@@ -354,7 +355,7 @@ describe("createRequestHandler notfound page", () => {
             body: renderPageStream(
               h(AsyncBoundary, {
                 children: async () => {
-                  await Promise.resolve();
+                  await sleep(60);
                   return h("p", null, "dev streamed content");
                 },
                 fallback: h("p", null, "dev stream waiting"),
@@ -370,9 +371,18 @@ describe("createRequestHandler notfound page", () => {
     try {
       const res = await fetch(`http://127.0.0.1:${portOf(server)}/live`);
       expect(res.status).toBe(200);
-      const body = await res.text();
-      expect(body).toContain("dev stream waiting");
-      expect(body).toContain("dev streamed content");
+      const decoder = new TextDecoder();
+      let received = "",
+        shellArrivedFirst = false;
+      for await (const chunk of res.body as AsyncIterable<Uint8Array>) {
+        received += decoder.decode(chunk, { stream: true });
+        if (received.includes("dev stream waiting") && !received.includes("dev streamed content")) {
+          shellArrivedFirst = true;
+        }
+      }
+      expect(shellArrivedFirst).toBe(true);
+      expect(received).toContain("dev streamed content");
+      expect(received).toContain("/@vite/client");
     } finally {
       await new Promise<void>((resolvePromise) => {
         server.close(() => {

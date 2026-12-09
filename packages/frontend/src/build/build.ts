@@ -65,6 +65,7 @@ export interface ServerEntryModule {
     config: KamskiConfig,
   ): Promise<RuntimeRenderResult>;
   executeBackend(request: Request): Promise<Response | null>;
+  getCtx?(): Promise<unknown>;
   renderFeeds(): Promise<{ path: string; xml: string }[]>;
   enumerateStaticPaths(): Promise<Record<string, ExpandedPath[]>>;
   bindEnv?(env: unknown): void;

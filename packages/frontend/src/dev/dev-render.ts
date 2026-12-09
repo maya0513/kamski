@@ -3,7 +3,7 @@ import type { ServerEntryModule } from "../build/build.ts";
 import { navigationSpread } from "../routing/navigation.ts";
 import type { DevState } from "./dev.ts";
 import { renderDocument } from "../render/render.ts";
-import { collectStreamResult } from "../render/stream.ts";
+import { streamDocumentResponse } from "../render/stream-document.ts";
 
 const VITE_CLIENT_SCRIPT = '<script type="module" src="/@vite/client"></script>';
 export const RELOAD_PATH = "/__kamski/reload";
@@ -79,10 +79,16 @@ export async function outcomeToResponse(args: {
   loaderSrc: string;
   outcome: RenderOutcome;
 }): Promise<Response | null> {
-  const { state, loaderSrc } = args;
-  let { outcome } = args;
+  const { state, loaderSrc, outcome } = args;
   if ("stream" in outcome) {
-    outcome = await collectStreamResult(outcome.stream);
+    const response = await streamDocumentResponse(outcome.stream, {
+      lang: state.config.lang,
+      loaderSrc,
+      navigation: state.config.clientNavigation === true,
+      transformTail: (tail) =>
+        tail.replace("</body>", `${VITE_CLIENT_SCRIPT}${RELOAD_SCRIPT}</body>`),
+    });
+    return response;
   }
   if ("page" in outcome) {
     return new Response(pageHtml({ loaderSrc, rendered: outcome, state }), {
