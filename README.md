@@ -43,7 +43,7 @@ kamski dev     # dev server (renders per request; island edits are HMR, everythi
 kamski start   # runtime (serves the static output in dist plus SSR pages and endpoints; 127.0.0.1:8080)
 ```
 
-Configuration, when needed, lives in `kamski.config.ts` (`defineConfig`). Dynamic routes enumerate their paths with `getStaticPaths`, and data is prepared by `load`. Layouts are `routes/_layout.tsx`. The API is declared as endpoint declarations under `endpoints/` at the app root, and a typed client is generated from the declarations into `.kamski/client.ts`. Markdown pages are `.md` files placed in `routes/`. Route types are generated into `.kamski/types.d.ts`. App shapes are in `packages/frontend/test/fixtures`.
+Configuration, when needed, lives in `kamski.config.ts` (`defineConfig`). Dynamic routes enumerate their paths with `getStaticPaths`, and data is prepared by `load`. Layouts are `routes/_layout.tsx`. The API is declared as endpoint declarations under `endpoints/` at the app root, and a typed client is generated from the declarations into `.kamski/client.ts`. Shared state for endpoints and `load` is created by `createCtx` in `kamski.server.ts` at the app root. `createCtx` also runs at build time (for example while paths are enumerated), so it must stay cheap and safe to run anywhere: defer heavy work and secret access behind lazy values inside the returned object. The framework freezes that object and hands it to consumers as a read-only view. Markdown pages are `.md` files placed in `routes/`. Route types are generated into `.kamski/types.d.ts`. App shapes are in `packages/frontend/test/fixtures`.
 
 ## Repository layout
 
