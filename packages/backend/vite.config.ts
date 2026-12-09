@@ -63,6 +63,13 @@ export default defineConfig({
         },
       },
       {
+        // 依存解決済みの値を宣言順のタプルとして組み立てるのが契約であり、型の表明はこの境界に限る。
+        files: ["src/endpoints/requirements.ts"],
+        rules: {
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
         // 閉じた union の switch は全分岐を尽くすため、到達しない default は置かない。
         files: ["src/build/openapi.ts"],
         rules: {
@@ -72,7 +79,7 @@ export default defineConfig({
       },
       {
         // 確認済みの値を取り出す形にする（! は全体で禁止のため as を使う）。
-        files: ["test/openapi.test.ts"],
+        files: ["test/openapi.test.ts", "test/openapi-sse.test.ts"],
         rules: {
           "typescript/non-nullable-type-assertion-style": "off",
         },
