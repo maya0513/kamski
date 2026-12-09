@@ -90,6 +90,7 @@ Kept deliberately ordinary, and consistent with the repository:
 - The login endpoint returns a plain value wrapped in
   `withResponse(value, { setCookie })`, so the session cookie is attached
   to the validated 200 response without hand-building a `Response`.
-- The dig events endpoint declares `output: raw("text/event-stream")`;
-  the generated OpenAPI document lists that media type for it instead of
-  a JSON schema.
+- The dig events endpoint declares its stream as typed events,
+  `output: sse({ discovery })`; the generated OpenAPI document records
+  the declared events as a `oneOf` envelope schema under
+  `text/event-stream`.
