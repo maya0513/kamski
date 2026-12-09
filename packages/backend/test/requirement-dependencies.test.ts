@@ -110,6 +110,17 @@ describe("requirement dependencies in endpoint declarations", () => {
     ).toThrow('endpoint GET /twice lists the requirement "base" more than once in auth.requires');
   });
 
+  it("reports the duplicate when a dependent sits between the two listings", () => {
+    expect(() =>
+      endpoint(
+        { auth: { requires: [base, dependent, base] }, method: "GET", output, path: "/sandwich" },
+        okHandler,
+      ),
+    ).toThrow(
+      'endpoint GET /sandwich lists the requirement "base" more than once in auth.requires',
+    );
+  });
+
   it("rejects two requirements that share a name", () => {
     const namesake = requirement<number, unknown>("base", () => ({ ok: true, value: 2 }));
     expect(() =>

@@ -127,6 +127,33 @@ describe("declared sse endpoints", () => {
     await expect(response.json()).resolves.toEqual({ error: "response_validation_failed" });
   });
 
+  it("fails with response_validation_failed when the handler returns null", async () => {
+    const ep = endpoint(
+        { auth: "public", method: "GET", output: sse(events), path: "/events" },
+        (async (): Promise<null> => null) as never,
+      ),
+      handler = createDispatcher([entryOf(ep)], null),
+      response = await handler(new Request("http://localhost/events"));
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({ error: "response_validation_failed" });
+  });
+
+  it("fails with response_validation_failed when the handler returns a function carrying an async iterator", async () => {
+    const carrier = Object.assign(() => null, {
+      async *[Symbol.asyncIterator]() {
+        yield { data: { find: 42, sector: "Sector 7" }, event: "discovery" };
+      },
+    });
+    const ep = endpoint(
+        { auth: "public", method: "GET", output: sse(events), path: "/events" },
+        (async () => carrier) as never,
+      ),
+      handler = createDispatcher([entryOf(ep)], null),
+      response = await handler(new Request("http://localhost/events"));
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({ error: "response_validation_failed" });
+  });
+
   it("still runs requirements before streaming", async () => {
     const deny = requirement<never, unknown>("deny", () => ({
         ok: false,

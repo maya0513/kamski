@@ -115,6 +115,36 @@ describe("v.coerce placement follows the transport", () => {
     expect(() =>
       endpoint({ ...base, input: { body: optionalFileBody }, path: "/x" }, okHandler),
     ).toThrow("declares v.file in body");
+    const arrayFileBody = v.object({ f: v.array(v.file()) });
+    expect(() =>
+      endpoint({ ...base, input: { body: arrayFileBody }, path: "/x" }, okHandler),
+    ).toThrow("declares v.file in body");
+    const unionFileBody = v.object({ f: v.union([v.file(), v.string()]) });
+    expect(() =>
+      endpoint({ ...base, input: { body: unionFileBody }, path: "/x" }, okHandler),
+    ).toThrow("declares v.file in body");
+  });
+
+  it("joins multiple names in params problem messages", () => {
+    const base = { auth: "public" as const, method: "GET" as const, output };
+    expect(() =>
+      endpoint({ ...base, input: { params: v.string() }, path: "/users/[id]/[slug]" }, okHandler),
+    ).toThrow("must declare input.params as an object schema naming its path parameters: id, slug");
+    expect(() =>
+      endpoint({ ...base, input: { params: v.object({}) }, path: "/users/[id]/[slug]" }, okHandler),
+    ).toThrow("do not match its path parameters (not declared: id, slug)");
+    expect(() =>
+      endpoint(
+        {
+          ...base,
+          input: {
+            params: v.object({ id: v.string(), other: v.string(), stray: v.string() }),
+          },
+          path: "/users/[id]",
+        },
+        okHandler,
+      ),
+    ).toThrow("do not match its path parameters (not in the path: other, stray)");
   });
 
   it("converts coerced path params before the handler runs", async () => {
