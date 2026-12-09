@@ -48,7 +48,7 @@ describe("notes pages", () => {
 
 describe("specimen pages", () => {
   it("expands one static path per specimen", () => {
-    const paths = getStaticPaths();
+    const paths = getStaticPaths({ ctx: createCtx() });
     expect(paths).toHaveLength(9);
     expect(paths[0]).toEqual({ params: { slug: "tyrannosaurus" } });
   });
