@@ -213,6 +213,7 @@ describe("dev server reloads", () => {
     try {
       await syncedCycle(original.replace("nested home", "nested probe"), "nested probe");
       await syncedCycle(original, "nested home");
+      await settledCount();
       received = "";
       const spurious = await until(() => received.includes("data: reload"), 1500);
       expect(spurious).toBe(false);
