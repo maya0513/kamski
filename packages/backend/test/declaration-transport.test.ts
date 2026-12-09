@@ -1,0 +1,243 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  createDispatcher,
+  endpoint,
+  multipart,
+  raw,
+  route,
+  v,
+  type Endpoint,
+  type RouteEntry,
+} from "../src/index.ts";
+import { makeSchema } from "../src/validation/schema.ts";
+
+const output = v.object({ ok: v.boolean() });
+
+const multipartBody = multipart(
+  v.object({ flag: v.coerce.boolean(), n: v.coerce.number(), photo: v.file() }),
+);
+
+const okHandler = async (): Promise<{ ok: boolean }> => ({ ok: true });
+
+function entryOf(e: Endpoint): RouteEntry {
+  return route({
+    auth: e.access.kind,
+    endpoint: e,
+    method: e.method,
+    path: e.path,
+    segments: e.segments,
+  });
+}
+
+describe("v.coerce placement follows the transport", () => {
+  it("accepts v.coerce where the transport delivers strings: query, params and multipart bodies", () => {
+    const base = { auth: "public" as const, output };
+    expect(() =>
+      endpoint(
+        {
+          ...base,
+          input: { query: v.object({ n: v.coerce.number() }) },
+          method: "GET",
+          path: "/x",
+        },
+        okHandler,
+      ),
+    ).not.toThrow();
+    expect(() =>
+      endpoint(
+        {
+          ...base,
+          input: { params: v.object({ n: v.coerce.number(), slug: v.string() }) },
+          method: "GET",
+          path: "/x/[slug]/[n]",
+        },
+        okHandler,
+      ),
+    ).not.toThrow();
+    expect(() =>
+      endpoint({ ...base, input: { body: multipartBody }, method: "POST", path: "/x" }, okHandler),
+    ).not.toThrow();
+  });
+
+  it("rejects v.coerce in a JSON body at declaration time", () => {
+    const base = { auth: "public" as const, method: "GET" as const, output, path: "/x" };
+    expect(() =>
+      endpoint(
+        { ...base, input: { body: v.object({ slug: v.string(), n: v.coerce.number() }) } },
+        okHandler,
+      ),
+    ).toThrow("uses v.coerce in a JSON body");
+    expect(() => endpoint({ ...base, input: { body: v.coerce.number() } }, okHandler)).toThrow(
+      "uses v.coerce in a JSON body",
+    );
+    const coerceField = v.optional(v.coerce.number());
+    const nestedBody = v.array(v.object({ n: coerceField }));
+    expect(() => endpoint({ ...base, input: { body: nestedBody } }, okHandler)).toThrow(
+      "uses v.coerce in a JSON body",
+    );
+    const unionBody = v.union([v.object({ n: v.coerce.boolean() }), v.object({ s: v.string() })]);
+    expect(() => endpoint({ ...base, input: { body: unionBody } }, okHandler)).toThrow(
+      "uses v.coerce in a JSON body",
+    );
+    const plainUnion = v.union([v.object({ n: v.number() }), v.object({ s: v.string() })]);
+    expect(() => endpoint({ ...base, input: { body: plainUnion } }, okHandler)).not.toThrow();
+  });
+
+  it("rejects v.coerce in an output schema at declaration time", () => {
+    const base = { auth: "public" as const, method: "GET" as const, path: "/x" };
+    expect(() => endpoint({ ...base, output: v.coerce.number() }, async () => 1)).toThrow(
+      "uses v.coerce in output",
+    );
+    expect(() =>
+      endpoint({ ...base, output: v.object({ n: v.coerce.boolean() }) }, async () => ({ n: true })),
+    ).toThrow("uses v.coerce in output");
+    expect(() => endpoint({ ...base, output: raw("text/plain") }, okHandler)).not.toThrow();
+  });
+
+  it("rejects v.file outside a multipart body at declaration time", () => {
+    const base = { auth: "public" as const, method: "POST" as const, output };
+    expect(() =>
+      endpoint(
+        { ...base, input: { params: v.object({ f: v.file() }) }, path: "/x/[f]" },
+        okHandler,
+      ),
+    ).toThrow("declares v.file in params");
+    expect(() =>
+      endpoint({ ...base, input: { query: v.object({ f: v.file() }) }, path: "/x" }, okHandler),
+    ).toThrow("declares v.file in query");
+    expect(() =>
+      endpoint({ ...base, input: { body: v.object({ f: v.file() }) }, path: "/x" }, okHandler),
+    ).toThrow("declares v.file in body");
+    const optionalFileBody = v.object({ f: v.optional(v.file()) });
+    expect(() =>
+      endpoint({ ...base, input: { body: optionalFileBody }, path: "/x" }, okHandler),
+    ).toThrow("declares v.file in body");
+  });
+
+  it("leaves hand-written schemas, which carry no description, to runtime validation", () => {
+    const handwritten = makeSchema<Record<string, string>>((value) => ({
+      ok: true,
+      value: value as Record<string, string>,
+    }));
+    const base = { auth: "public" as const, method: "POST" as const, output, path: "/x" };
+    expect(() => endpoint({ ...base, input: { body: handwritten } }, okHandler)).not.toThrow();
+    expect(() => endpoint({ ...base, input: { query: handwritten } }, okHandler)).not.toThrow();
+  });
+
+  it("converts coerced path params before the handler runs", async () => {
+    const page = endpoint(
+      {
+        auth: "public",
+        input: { params: v.object({ page: v.coerce.number({ int: true, min: 1 }) }) },
+        method: "GET",
+        output: v.object({ page: v.number() }),
+        path: "/pages/[page]",
+      },
+      async (input): Promise<{ page: number }> => ({ page: input.params.page }),
+    );
+    const dispatch = createDispatcher([entryOf(page)], null);
+    const ok = await dispatch(new Request("http://localhost/pages/2"));
+    await expect(ok.json()).resolves.toEqual({ page: 2 });
+    const notNumeric = await dispatch(new Request("http://localhost/pages/abc"));
+    expect(notNumeric.status).toBe(400);
+    const body = (await notNumeric.json()) as { issues: { code: string; path: string[] }[] };
+    expect(body.issues[0]?.path).toEqual(["params", "page"]);
+    expect(body.issues[0]?.code).toBe("not_a_number");
+  });
+});
+
+const optionalCoerceBoolean = v.optional(v.coerce.boolean());
+
+const surveyBody = multipart(
+  v.object({
+    agree: v.coerce.boolean(),
+    count: v.coerce.number({ int: true, min: 1 }),
+    subscribe: optionalCoerceBoolean,
+  }),
+);
+
+const surveyOutput = v.object({
+  agree: v.boolean(),
+  count: v.number(),
+  subscribe: v.optional(v.boolean()),
+});
+
+const survey = endpoint(
+  {
+    auth: "public",
+    input: { body: surveyBody },
+    method: "POST",
+    output: surveyOutput,
+    path: "/survey",
+  },
+  (input) => ({
+    agree: input.body.agree,
+    count: input.body.count,
+    ...(input.body.subscribe === undefined ? {} : { subscribe: input.body.subscribe }),
+  }),
+);
+
+function surveyRequest(entries: readonly (readonly [string, string])[]): Request {
+  const form = new FormData();
+  for (const [name, value] of entries) {
+    form.append(name, value);
+  }
+  return new Request("http://localhost/survey", { body: form, method: "POST" });
+}
+
+describe("multipart endpoints with coerced scalar fields", () => {
+  const dispatch = createDispatcher([entryOf(survey)], null);
+
+  it("converts numeric and boolean strings before the handler runs", async () => {
+    const response = await dispatch(
+      surveyRequest([
+        ["count", "3"],
+        ["agree", "on"],
+        ["subscribe", "false"],
+      ]),
+    );
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ agree: true, count: 3, subscribe: false });
+  });
+
+  it("leaves an absent optional coerced field undefined instead of inventing a value", async () => {
+    const response = await dispatch(
+      surveyRequest([
+        ["count", "1"],
+        ["agree", "true"],
+      ]),
+    );
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ agree: true, count: 1 });
+  });
+
+  it("rejects strings the coercion does not accept", async () => {
+    const badNumber = await dispatch(
+      surveyRequest([
+        ["count", "three"],
+        ["agree", "true"],
+      ]),
+    );
+    expect(badNumber.status).toBe(400);
+    const badBoolean = await dispatch(
+      surveyRequest([
+        ["count", "1"],
+        ["agree", "yes"],
+      ]),
+    );
+    expect(badBoolean.status).toBe(400);
+    const body = (await badBoolean.json()) as {
+      issues: { code: string; path: (string | number)[] }[];
+    };
+    expect(body.issues[0]).toMatchObject({ code: "not_a_boolean", path: ["body", "agree"] });
+  });
+
+  it("reports a missing required coerced field as required, never as a default", async () => {
+    const response = await dispatch(surveyRequest([["count", "1"]]));
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as {
+      issues: { code: string; path: (string | number)[] }[];
+    };
+    expect(body.issues[0]).toMatchObject({ code: "required", path: ["body", "agree"] });
+  });
+});

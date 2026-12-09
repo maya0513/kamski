@@ -1,6 +1,7 @@
 import { parsePath, type Segment } from "../routing/path.ts";
 import {
   assertCoercePlacement,
+  assertFilePlacement,
   assertParamsDeclaration,
   describeRequirementProblem,
   requirementDependenciesProblem,
@@ -340,10 +341,17 @@ export function endpoint<
   ) => Promise<O | Response | WithResponse<O>> | O | Response | WithResponse<O>,
 ): Endpoint<S, O> {
   assertDeclaration(options);
-  assertCoercePlacement("params", options.input?.params, options);
+  assertFilePlacement("params", options.input?.params, options);
+  assertFilePlacement("query", options.input?.query, options);
   const bodyOption = options.input?.body,
     bodySchema = isMultipartBody(bodyOption) ? bodyOption.schema : bodyOption;
-  assertCoercePlacement("body", bodySchema, options);
+  if (!isMultipartBody(bodyOption)) {
+    assertCoercePlacement("body", bodySchema, options);
+    assertFilePlacement("body", bodySchema, options);
+  }
+  if (!isRawOutput(options.output)) {
+    assertCoercePlacement("output", options.output, options);
+  }
   const segments = parsePath(options.path);
   assertParamsDeclaration(segments, options.input?.params, options);
   const access: RuntimeAccess =

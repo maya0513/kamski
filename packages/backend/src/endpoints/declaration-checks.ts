@@ -109,7 +109,7 @@ function containsCoerce(description: SchemaDescription | undefined): boolean {
   if (description === undefined) {
     return false;
   }
-  if (description.kind === "coerce-number") {
+  if (description.kind === "coerce-number" || description.kind === "coerce-boolean") {
     return true;
   }
   if (description.kind === "array") {
@@ -128,13 +128,53 @@ function containsCoerce(description: SchemaDescription | undefined): boolean {
 }
 
 export function assertCoercePlacement(
-  where: "body" | "params",
+  where: "body" | "output",
   schema: Schema<unknown> | undefined,
   options: { method: string; path: string },
 ): void {
-  if (schema !== undefined && containsCoerce(schema.description)) {
+  if (schema === undefined || !containsCoerce(schema.description)) {
+    return;
+  }
+  if (where === "body") {
     throw new TypeError(
-      `endpoint ${options.method} ${options.path} uses v.coerce in ${where}: v.coerce is only supported in query`,
+      `endpoint ${options.method} ${options.path} uses v.coerce in a JSON body: v.coerce is only supported where the transport delivers strings (query, params, or a multipart body)`,
+    );
+  }
+  throw new TypeError(
+    `endpoint ${options.method} ${options.path} uses v.coerce in output: v.coerce converts values that arrive as strings and has no role in an output schema`,
+  );
+}
+
+function containsFile(description: SchemaDescription | undefined): boolean {
+  if (description === undefined) {
+    return false;
+  }
+  if (description.kind === "file") {
+    return true;
+  }
+  if (description.kind === "array") {
+    return containsFile(description.item);
+  }
+  if (description.kind === "optional") {
+    return containsFile(description.inner);
+  }
+  if (description.kind === "object") {
+    return Object.values(description.shape).some((field) => containsFile(field));
+  }
+  if (description.kind === "union") {
+    return description.options.some((option) => containsFile(option));
+  }
+  return false;
+}
+
+export function assertFilePlacement(
+  where: "body" | "params" | "query",
+  schema: Schema<unknown> | undefined,
+  options: { method: string; path: string },
+): void {
+  if (schema !== undefined && containsFile(schema.description)) {
+    throw new TypeError(
+      `endpoint ${options.method} ${options.path} declares v.file in ${where}: v.file is only supported in a multipart body`,
     );
   }
 }
