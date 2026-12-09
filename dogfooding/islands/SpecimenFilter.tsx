@@ -1,7 +1,10 @@
 import { defineIsland } from "@kamski-js/frontend";
 import { useState } from "preact/hooks";
+import type { Inputs } from "../.kamski/client.ts";
 import type { Diet, Era, Specimen } from "../data.ts";
 import { apiClient } from "../lib/api.ts";
+
+type SpecimenQuery = Inputs["GET /api/specimens"]["query"];
 
 export interface SpecimenFilterProps {
   specimens: Specimen[];
@@ -26,7 +29,7 @@ export function SpecimenFilter(props: SpecimenFilterProps) {
   const apply = async (event: Event): Promise<void> => {
     event.preventDefault();
     try {
-      const query: { diet?: Diet; era?: Era[]; maxLength?: number; q?: string } = {};
+      const query: SpecimenQuery = {};
       if (diet !== "any") {
         query.diet = diet;
       }
@@ -34,7 +37,7 @@ export function SpecimenFilter(props: SpecimenFilterProps) {
         query.era = selectedEras;
       }
       if (maxLength !== "") {
-        query.maxLength = Number(maxLength);
+        query.maxLength = maxLength;
       }
       if (q !== "") {
         query.q = q;

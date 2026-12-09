@@ -1,12 +1,11 @@
 import { defineIsland } from "@kamski-js/frontend";
-import type { ApiCallOutput } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { EndpointMap } from "../.kamski/client.ts";
+import type { Outputs } from "../.kamski/client.ts";
 import { apiClient } from "../lib/api.ts";
 
 const formControls = apiClient().form("POST /api/appraisals");
 
-type AppraisalResult = ApiCallOutput<EndpointMap["POST /api/appraisals"]>;
+type AppraisalResult = Outputs["POST /api/appraisals"];
 
 export function AppraisalForm() {
   const formRef = useRef<HTMLFormElement>(null);
@@ -20,19 +19,7 @@ export function AppraisalForm() {
         setMessage("The appraisal could not be submitted. Please try again.");
       },
       onSubmit: async (values) => {
-        const output = await apiClient().request("POST /api/appraisals", {
-          body: {
-            contact: values.contact,
-            fossilName: values.fossilName,
-            photo: values.photo,
-            submitter: values.submitter,
-            ...(values.note === undefined ? {} : { note: values.note }),
-            ...(values.lengthCm === undefined || values.lengthCm === ""
-              ? {}
-              : { lengthCm: Number(values.lengthCm) }),
-            ...(values.willingToLend === undefined ? {} : { willingToLend: true }),
-          },
-        });
+        const output = await apiClient().request("POST /api/appraisals", { body: values });
         setResult(output);
         setMessage("");
       },

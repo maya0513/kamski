@@ -1,6 +1,16 @@
 {
   "compilerOptions": { "noEmit": true },
-  "exclude": ["dist", "node_modules"],
+  "exclude": ["dist", "node_modules", ".kamski/cloudflare"],
   "extends": "../tsconfig.base.json",
-  "include": ["*.ts", "routes", "islands", "lib", "endpoints", "feeds", "tools", "test", ".kamski"]
+  "include": [
+    "*.ts",
+    "routes",
+    "islands",
+    "lib",
+    "endpoints",
+    "feeds",
+    "tools",
+    "test",
+    ".kamski/**/*"
+  ]
 }
