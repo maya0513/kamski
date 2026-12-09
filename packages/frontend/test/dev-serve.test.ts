@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { startDevServer } from "../src/dev/dev.ts";
@@ -206,27 +206,54 @@ describe("dev server rebuild queueing", () => {
       await step();
     })();
     const reloads = (): number => received.split("data: reload").length - 1;
+    const writeSource = async (content: string): Promise<void> => {
+      const tmp = join(app, "index.write-tmp");
+      await writeFile(tmp, content);
+      await rename(tmp, indexFile);
+    };
+    const serves = async (text: string): Promise<boolean> => {
+      const res = await fetch(`${base}/`);
+      return (await res.text()).includes(text);
+    };
+    const syncedCycle = async (content: string, text: string): Promise<void> => {
+      const before = reloads();
+      await writeSource(content);
+      const synced = await until(async () => (await serves(text)) && reloads() > before, 60_000);
+      expect(synced).toBe(true);
+    };
+    const settledCount = async (): Promise<number> => {
+      let previous = reloads();
+      const stable = await until(async () => {
+        await new Promise((resolvePromise) => {
+          setTimeout(resolvePromise, 250);
+        });
+        const current = reloads();
+        const isStable = current === previous;
+        previous = current;
+        return isStable;
+      }, 10_000);
+      expect(stable).toBe(true);
+      return previous;
+    };
     try {
-      await writeFile(indexFile, original.replace("nested home", "queued one"));
-      await new Promise((resolvePromise) => {
-        setTimeout(resolvePromise, 900);
-      });
-      await writeFile(indexFile, original.replace("nested home", "queued two"));
-      const applied = await until(async () => {
-        const res = await fetch(`${base}/`);
-        return (await res.text()).includes("queued two");
-      }, 60_000);
+      const entryFile = join(app, ".kamski", "entry-server.tsx");
+      const initialEntry = await stat(entryFile);
+      await writeSource(original.replace("nested home", "queued one"));
+      const building = await until(async () => {
+        const current = await stat(entryFile);
+        return current.mtimeMs !== initialEntry.mtimeMs;
+      }, 30_000);
+      expect(building).toBe(true);
+      await writeSource(original.replace("nested home", "queued two"));
+      const applied = await until(
+        async () => (await serves("queued two")) && reloads() >= 1,
+        60_000,
+      );
       expect(applied).toBe(true);
-      const notified = await until(() => received.includes("data: reload"), 30_000);
-      expect(notified).toBe(true);
-      await new Promise((resolvePromise) => {
-        setTimeout(resolvePromise, 4000);
-      });
-      const settled = reloads();
-      await new Promise((resolvePromise) => {
-        setTimeout(resolvePromise, 5000);
-      });
-      expect(reloads()).toBe(settled);
+      await syncedCycle(original, "nested home");
+      const settled = await settledCount();
+      await syncedCycle(original.replace("nested home", "queued probe"), "queued probe");
+      expect(await settledCount()).toBe(settled + 1);
     } finally {
       controller.abort();
       await reading.catch(() => {});

@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
@@ -180,24 +180,52 @@ describe("dev server reloads", () => {
       };
       await step();
     })();
-    await new Promise((resolvePromise) => {
-      setTimeout(resolvePromise, 900);
-    });
-    received = "";
-    await new Promise((resolvePromise) => {
-      setTimeout(resolvePromise, 1300);
-    });
-    expect(received).not.toContain("data: reload");
-    await writeFile(indexFile, original.replace("nested home", "nested once"));
-    const notified = await until(() => received.includes("data: reload"), 30_000);
-    expect(notified).toBe(true);
-    await new Promise((resolvePromise) => {
-      setTimeout(resolvePromise, 1500);
-    });
-    expect(received.split("data: reload").length - 1).toBe(1);
-    controller.abort();
-    await reading.catch(() => {});
-    await writeFile(indexFile, original);
+    const reloads = (): number => received.split("data: reload").length - 1;
+    const writeSource = async (content: string): Promise<void> => {
+      const tmp = join(app, "index.write-tmp");
+      await writeFile(tmp, content);
+      await rename(tmp, indexFile);
+    };
+    const serves = async (text: string): Promise<boolean> => {
+      const res = await fetch(`${base}/`);
+      return (await res.text()).includes(text);
+    };
+    const syncedCycle = async (content: string, text: string): Promise<void> => {
+      const before = reloads();
+      await writeSource(content);
+      const synced = await until(async () => (await serves(text)) && reloads() > before, 30_000);
+      expect(synced).toBe(true);
+    };
+    const settledCount = async (): Promise<number> => {
+      let previous = reloads();
+      const stable = await until(async () => {
+        await new Promise((resolvePromise) => {
+          setTimeout(resolvePromise, 250);
+        });
+        const current = reloads();
+        const isStable = current === previous;
+        previous = current;
+        return isStable;
+      }, 10_000);
+      expect(stable).toBe(true);
+      return previous;
+    };
+    try {
+      await syncedCycle(original.replace("nested home", "nested probe"), "nested probe");
+      await syncedCycle(original, "nested home");
+      received = "";
+      const spurious = await until(() => received.includes("data: reload"), 1500);
+      expect(spurious).toBe(false);
+      await writeSource(original.replace("nested home", "nested once"));
+      const notified = await until(() => reloads() >= 1, 30_000);
+      expect(notified).toBe(true);
+      await syncedCycle(original, "nested home");
+      expect(await settledCount()).toBe(2);
+    } finally {
+      controller.abort();
+      await reading.catch(() => {});
+      await writeFile(indexFile, original);
+    }
   }, 90_000);
 
   it("answers 500 while the build is broken and recovers after a fix", async () => {

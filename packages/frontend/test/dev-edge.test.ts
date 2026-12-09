@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
@@ -127,12 +127,21 @@ describe("dev server file changes", () => {
   it("applies edits made while a rebuild is running", async () => {
     const indexFile = join(app, "routes", "index.tsx");
     const original = await readFile(indexFile, "utf8");
+    const writeSource = async (content: string): Promise<void> => {
+      const tmp = join(app, "index.write-tmp");
+      await writeFile(tmp, content);
+      await rename(tmp, indexFile);
+    };
     try {
-      await writeFile(indexFile, original.replace("nested home", "inflight one"));
-      await new Promise((resolvePromise) => {
-        setTimeout(resolvePromise, 400);
-      });
-      await writeFile(indexFile, original.replace("nested home", "inflight two"));
+      const entryFile = join(app, ".kamski", "entry-server.tsx");
+      const initialEntry = await stat(entryFile);
+      await writeSource(original.replace("nested home", "inflight one"));
+      const building = await until(async () => {
+        const current = await stat(entryFile);
+        return current.mtimeMs !== initialEntry.mtimeMs;
+      }, 30_000);
+      expect(building).toBe(true);
+      await writeSource(original.replace("nested home", "inflight two"));
       const applied = await until(async () => {
         const res = await fetch(`${base}/`);
         return (await res.text()).includes("inflight two");
