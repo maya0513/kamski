@@ -57,7 +57,7 @@ Explanations of the terms that appear in the comparison tables (comparison.md) a
 - **Mutation testing**: a technique for measuring the strength of tests by deliberately introducing small changes (mutations) into a program and seeing whether the tests notice (fail). A change that passes unnoticed is a "surviving mutant". kamski runs mizchi's mutator locally, in diff mode (targeting only the changes), when instructed.
 - **Formal verification**: guaranteeing properties by mathematical proof rather than by tests. In kamski, the model of the serializer (the part that converts data into a transmittable form) is verified in Lean.
 - **Dogfooding**: trying out a tool you made in your own real work.
-- **Dry run**: an execution that only checks whether the procedure goes through, without actually performing it. `wrangler deploy --dry-run` checks only the correctness of the configuration and output, without deploying.
+- **Dry run**: an execution that only checks whether the procedure goes through, without actually performing it. `cf build --dry-run` checks only the correctness of the configuration and output, without building.
 
 ## Proper nouns in the neighborhood
 
@@ -71,5 +71,6 @@ Explanations of the terms that appear in the comparison tables (comparison.md) a
 - **workerd**: the open-source implementation of the Workers execution engine. Cloudflare production also runs on it, and wrangler's local execution and celld use it too. kamski's runtime verification is done on workerd.
 - **Workers Assets**: a mechanism for bundling static files with a Worker and serving them. Pulled from a Worker through the `env.ASSETS` binding. Used by kamski's Cloudflare adapter for static resolution.
 - **celld**: a self-hosted implementation of Cloudflare Workers / Durable Objects (by Ryan Dahl and others of the Deno team). It lets you run a Workers-compatible environment using workerd on your own machine. kamski uses it as a compatibility target for verification.
-- **wrangler**: Cloudflare's official CLI. Used for Workers development and deployment.
+- **cf**: Cloudflare's official CLI (1.0, the successor to wrangler as the standard CLI). kamski generates a `cloudflare.config.ts` for the Worker it builds, and `cf build` / `cf dev` / `cf deploy` drive it.
+- **wrangler**: Cloudflare's Workers dev server and bundler. It now runs underneath cf; kamski's generated Cloudflare output is driven through cf.
 - **JSR**: the Deno-family package registry (the counterpart of npm for Deno). Fresh is distributed from here.
