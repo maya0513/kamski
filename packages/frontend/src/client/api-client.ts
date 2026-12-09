@@ -1,4 +1,4 @@
-import type { Issue } from "@kamski-js/backend";
+import type { Infer, Issue, Schema, SseOutput } from "@kamski-js/backend";
 import { createFormControls, type FormControls, type FormValuesOf } from "./form.ts";
 
 export type ValidationIssue = Issue;
@@ -45,7 +45,45 @@ export type ApiCallInput<E> = E extends { readonly __types?: { input: infer S } 
     }
   : Record<string, never>;
 
-export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O } } ? O : unknown;
+export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O } }
+  ? O extends SseOutput
+    ? never
+    : O
+  : unknown;
+
+type SseEventMapOf<E> = E extends { readonly __types?: { output: infer O } }
+  ? O extends SseOutput<infer Ev>
+    ? Ev
+    : never
+  : never;
+
+export type ApiCallEvents<E> =
+  SseEventMapOf<E> extends Record<string, Schema<unknown>>
+    ? { [K in keyof SseEventMapOf<E>]: Infer<SseEventMapOf<E>[K]> }
+    : never;
+
+export type SseHandlersOf<E> = {
+  [K in keyof ApiCallEvents<E>]?: (data: ApiCallEvents<E>[K]) => void;
+} & { onError?(error: unknown): void };
+
+type SseKeyOf<Map> = {
+  [K in keyof Map]: ApiCallEvents<Map[K]> extends never ? never : K;
+}[keyof Map] &
+  string;
+
+export interface SseSubscription {
+  close(): void;
+}
+
+export type SseListener = (event: MessageEvent<string>) => void;
+
+export interface ApiEventSource {
+  addEventListener(type: string, listener: SseListener): void;
+  removeEventListener(type: string, listener: SseListener): void;
+  close(): void;
+}
+
+export type ApiEventSourceFactory = (url: string) => ApiEventSource;
 
 export interface ApiBodyField {
   array?: boolean;
@@ -58,6 +96,7 @@ export interface ApiRouteData {
   method: string;
   path: string;
   multipart?: boolean;
+  sse?: boolean;
   bodyFields?: Record<string, ApiBodyField>;
   formUnavailable?: boolean;
 }
@@ -75,6 +114,7 @@ export interface ApiClientOptions {
   fetch?: ApiFetch;
   headers?: Record<string, string>;
   csrfCookieName?: string;
+  eventSource?: ApiEventSourceFactory;
 }
 
 export interface ApiClient<Map> {
@@ -83,6 +123,11 @@ export interface ApiClient<Map> {
     input?: ApiCallInput<Map[K]>,
   ): Promise<ApiCallOutput<Map[K]>>;
   form<K extends keyof Map & string>(key: K): FormControls<FormValuesOf<Map[K]>>;
+  subscribe<K extends SseKeyOf<Map>>(
+    key: K,
+    handlers: SseHandlersOf<Map[K]>,
+    input?: ApiCallInput<Map[K]>,
+  ): SseSubscription;
 }
 
 function scalarText(value: unknown, where: string): string {
@@ -255,6 +300,8 @@ export function createApiClient<Map>(
         return response;
       }),
     baseUrl = options?.baseUrl ?? "";
+  const openEventSource: ApiEventSourceFactory =
+    options?.eventSource ?? ((url: string): ApiEventSource => new EventSource(url));
   const client: ApiClient<Map> = {
     form: <K extends keyof Map & string>(key: K): FormControls<FormValuesOf<Map[K]>> => {
       const route = byKey.get(key);
@@ -276,6 +323,11 @@ export function createApiClient<Map>(
       if (route === undefined) {
         throw new Error(`unknown endpoint key: ${key}`);
       }
+      if (route.sse === true) {
+        throw new Error(
+          `endpoint ${key} is a server-sent events endpoint: use subscribe() instead of request()`,
+        );
+      }
       const raw = (input ?? {}) as unknown as ApiRequestInput,
         headers: Record<string, string> = { ...options?.headers },
         init: RequestInit = { headers, method: route.method };
@@ -295,6 +347,50 @@ export function createApiClient<Map>(
       }
       const response = await doFetch(`${baseUrl}${buildUrl(route.path, raw)}`, init);
       return (await readResponse(response)) as ApiCallOutput<Map[K]>;
+    },
+    subscribe: <K extends SseKeyOf<Map>>(
+      key: K,
+      handlers: SseHandlersOf<Map[K]>,
+      input?: ApiCallInput<Map[K]>,
+    ): SseSubscription => {
+      const route = byKey.get(key);
+      if (route === undefined) {
+        throw new Error(`unknown endpoint key: ${key}`);
+      }
+      if (route.sse !== true) {
+        throw new Error(
+          `endpoint ${key} is not a server-sent events endpoint: use request() instead`,
+        );
+      }
+      const source = openEventSource(`${baseUrl}${buildUrl(route.path, input ?? {})}`),
+        registered: { listener: SseListener; type: string }[] = [],
+        onSourceError = (event: MessageEvent<string>): void => {
+          handlers.onError?.(event);
+        };
+      source.addEventListener("error", onSourceError);
+      registered.push({ listener: onSourceError, type: "error" });
+      for (const [name, handler] of Object.entries(handlers)) {
+        if (name !== "onError" && typeof handler === "function") {
+          const listener = (event: MessageEvent<string>): void => {
+            try {
+              const data: unknown = JSON.parse(event.data);
+              handler(data);
+            } catch (error) {
+              handlers.onError?.(error);
+            }
+          };
+          source.addEventListener(name, listener);
+          registered.push({ listener, type: name });
+        }
+      }
+      return {
+        close(): void {
+          for (const entry of registered) {
+            source.removeEventListener(entry.type, entry.listener);
+          }
+          source.close();
+        },
+      };
     },
   };
   return client;
