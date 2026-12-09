@@ -54,10 +54,13 @@ function resolvePackageJson(packageName: string): string {
   }
 }
 
-export async function readCodecWasm(packageName: string, rel: string): Promise<Uint8Array> {
+export async function readCodecWasm(
+  packageName: string,
+  rel: string,
+): Promise<Uint8Array<ArrayBuffer>> {
   const packageJson = resolvePackageJson(packageName);
   const bytes = await readFile(join(dirname(packageJson), rel));
-  return bytes;
+  return new Uint8Array(bytes);
 }
 
 export async function importCodecModule<T>(specifier: string, packageName: string): Promise<T> {
