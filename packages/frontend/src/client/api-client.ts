@@ -59,6 +59,7 @@ export interface ApiRouteData {
   path: string;
   multipart?: boolean;
   bodyFields?: Record<string, ApiBodyField>;
+  formUnavailable?: boolean;
 }
 
 export interface ApiRequestInput {
@@ -252,6 +253,11 @@ export function createApiClient<Map>(
       const route = byKey.get(key);
       if (route === undefined) {
         throw new Error(`unknown endpoint key: ${key}`);
+      }
+      if (route.formUnavailable === true) {
+        throw new Error(
+          `form controls are unavailable for ${key}: the endpoint body schema cannot be described`,
+        );
       }
       return createFormControls<FormValuesOf<Map[K]>>(route.bodyFields);
     },

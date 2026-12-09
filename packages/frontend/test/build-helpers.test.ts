@@ -177,13 +177,13 @@ describe("discoveryEntrySource", () => {
     expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
     expect(source).toContain(
-      'import { bodyFieldShapes, isMultipartBody } from "@kamski-js/backend";',
+      'import { bodyFieldShapes, hasUndescribedBody, isMultipartBody } from "@kamski-js/backend";',
     );
     expect(source).toContain(
-      '{ fields: bodyFieldShapes(endpoint0.input.body), file: "health.ts", method: endpoint0.method, multipart: isMultipartBody(endpoint0.input.body), path: endpoint0.path },',
+      '{ fields: bodyFieldShapes(endpoint0.input.body), file: "health.ts", method: endpoint0.method, multipart: isMultipartBody(endpoint0.input.body), path: endpoint0.path, undescribedBody: hasUndescribedBody(endpoint0.input.body) },',
     );
     expect(source).toContain(
-      '{ fields: bodyFieldShapes(endpoint1.input.body), file: "users.ts", method: endpoint1.method, multipart: isMultipartBody(endpoint1.input.body), path: endpoint1.path },',
+      '{ fields: bodyFieldShapes(endpoint1.input.body), file: "users.ts", method: endpoint1.method, multipart: isMultipartBody(endpoint1.input.body), path: endpoint1.path, undescribedBody: hasUndescribedBody(endpoint1.input.body) },',
     );
   });
 
@@ -243,6 +243,27 @@ describe("writeClientModule", () => {
     const source = await readFile(join(workDir, "client.ts"), "utf8");
     expect(source).toContain(
       'bodyFields: {"tags":{"array":true,"required":true},"title":{"required":true}}',
+    );
+  });
+
+  it("marks endpoints whose body cannot be described as form-unavailable", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
+    await writeClientModule(
+      workDir,
+      [
+        {
+          file: "custom.ts",
+          method: "POST",
+          multipart: false,
+          path: "/api/custom",
+          undescribedBody: true,
+        },
+      ],
+      "/app/endpoints",
+    );
+    const source = await readFile(join(workDir, "client.ts"), "utf8");
+    expect(source).toContain(
+      '{ key: "POST /api/custom", method: "POST", path: "/api/custom", formUnavailable: true }',
     );
   });
 });
@@ -327,7 +348,9 @@ describe("writeOpenApiDocument", () => {
 describe("assertDiscoveryModule", () => {
   it("accepts a discovery module with well-formed entries", () => {
     const mod = {
-      endpointList: [{ file: "a.ts", method: "GET", multipart: false, path: "/a" }],
+      endpointList: [
+        { file: "a.ts", method: "GET", multipart: false, path: "/a", undescribedBody: false },
+      ],
     };
     expect(assertDiscoveryModule(mod)).toBe(mod);
     expect(assertDiscoveryModule({ endpointList: [] }).endpointList).toEqual([]);
@@ -359,6 +382,7 @@ describe("assertDiscoveryModule", () => {
       { ...entry, method: 2 },
       { ...entry, path: 3 },
       { ...entry, multipart: "no" },
+      { ...entry, undescribedBody: "no" },
     ]) {
       expect(() => assertDiscoveryModule({ endpointList: [bad] })).toThrow(
         "kamski endpoint discovery produced an invalid endpoint entry",

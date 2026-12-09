@@ -39,4 +39,14 @@ describe("createApiClient form controls", () => {
       "unknown endpoint key: POST /api/nope",
     );
   });
+
+  it("throws for an endpoint whose body schema cannot be described", () => {
+    const client: unknown = createApiClient(
+      [{ formUnavailable: true, key: "POST /api/custom", method: "POST", path: "/api/custom" }],
+      { fetch: okFetch },
+    );
+    expect(() => (client as LooseFormClient).form("POST /api/custom")).toThrow(
+      "form controls are unavailable for POST /api/custom: the endpoint body schema cannot be described",
+    );
+  });
 });

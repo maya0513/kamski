@@ -6,6 +6,7 @@ export function clientModuleSource(args: {
     absPath: string;
     multipart: boolean;
     fields?: Record<string, { array?: boolean; kind?: string; required?: boolean }>;
+    formUnavailable?: boolean;
   }[];
 }): string {
   const lines: string[] = [
@@ -30,7 +31,7 @@ export function clientModuleSource(args: {
     "  return createApiClient<EndpointMap>([",
     ...args.endpoints.map(
       (ep) =>
-        `    { key: ${JSON.stringify(ep.key)}, method: ${JSON.stringify(ep.method)}, path: ${JSON.stringify(ep.path)}${ep.multipart ? ", multipart: true" : ""}${ep.fields === undefined ? "" : `, bodyFields: ${JSON.stringify(ep.fields)}`} },`,
+        `    { key: ${JSON.stringify(ep.key)}, method: ${JSON.stringify(ep.method)}, path: ${JSON.stringify(ep.path)}${ep.multipart ? ", multipart: true" : ""}${ep.fields === undefined ? "" : `, bodyFields: ${JSON.stringify(ep.fields)}`}${ep.formUnavailable === true ? ", formUnavailable: true" : ""} },`,
     ),
     "  ], options);",
     "}",
