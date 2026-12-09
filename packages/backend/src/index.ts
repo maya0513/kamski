@@ -73,6 +73,7 @@ export type {
   FileValue,
   FileValueBrand,
   Infer,
+  InferInput,
   Issue,
   OptionalSchema,
   PathSegment,
@@ -84,4 +85,4 @@ export type {
   StandardSchema,
   StandardSchemaProps,
 } from "./validation/schema.ts";
-export type { InferObject, Shape } from "./validation/composite.ts";
+export type { InferInputObject, InferObject, Shape } from "./validation/composite.ts";

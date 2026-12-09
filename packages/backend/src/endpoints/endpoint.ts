@@ -64,11 +64,13 @@ type SchemaOutput<X> =
       : unknown;
 
 type SchemaInput<X> =
-  NonNullable<X> extends { readonly _input?: infer I }
-    ? unknown extends I
-      ? SchemaOutput<X>
-      : I
-    : SchemaOutput<X>;
+  NonNullable<X> extends MultipartBody<infer S>
+    ? SchemaInput<S>
+    : NonNullable<X> extends { readonly _input?: infer I }
+      ? unknown extends I
+        ? SchemaOutput<X>
+        : I
+      : SchemaOutput<X>;
 
 type SchemaOutputAt<S extends InputSpec, K extends "params" | "query" | "body"> = K extends keyof S
   ? SchemaOutput<S[K]>

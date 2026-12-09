@@ -42,11 +42,17 @@ export type StandardSchema<T, I> = Schema<T> & {
   readonly "~standard": StandardSchemaProps<I, T>;
 };
 
-export interface OptionalSchema<T> extends Schema<T | undefined> {
+export interface OptionalSchema<T, I = T> extends StandardSchema<T | undefined, I | undefined> {
   readonly isOptional: true;
 }
 
 export type Infer<S> = S extends Schema<infer T> ? T : never;
+
+export type InferInput<S> = S extends { readonly _input?: infer I }
+  ? unknown extends I
+    ? Infer<S>
+    : I
+  : Infer<S>;
 
 type Check<T> = (value: unknown, path: readonly PathSegment[]) => Result<T>;
 

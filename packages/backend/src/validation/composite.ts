@@ -9,18 +9,22 @@ import {
   number,
   string,
   type Infer as SchemaInfer,
+  type InferInput as SchemaInferInput,
   type Issue,
   type OptionalSchema,
   type PathSegment,
   type Result,
   type Schema,
+  type StandardSchema,
   type FileOptions,
   type FileValue,
   type SchemaDescription,
 } from "./schema.ts";
 
-export function optional<S extends Schema<unknown>>(schema: S): OptionalSchema<SchemaInfer<S>> {
-  const base = makeSchema<SchemaInfer<S> | undefined>(
+export function optional<S extends Schema<unknown>>(
+  schema: S,
+): OptionalSchema<SchemaInfer<S>, SchemaInferInput<S>> {
+  const base = makeSchema<SchemaInfer<S> | undefined, SchemaInferInput<S> | undefined>(
     (value, path) => {
       if (value === undefined) {
         return { ok: true, value: undefined };
@@ -32,8 +36,10 @@ export function optional<S extends Schema<unknown>>(schema: S): OptionalSchema<S
   return { ...base, isOptional: true };
 }
 
-export function array<S extends Schema<unknown>>(item: S): Schema<SchemaInfer<S>[]> {
-  return makeSchema(
+export function array<S extends Schema<unknown>>(
+  item: S,
+): StandardSchema<SchemaInfer<S>[], SchemaInferInput<S>[]> {
+  return makeSchema<SchemaInfer<S>[], SchemaInferInput<S>[]>(
     (value, path) => {
       if (!Array.isArray(value)) {
         return failure(path, "not_an_array", `${fieldName(path)} は配列でなければなりません`);
@@ -67,6 +73,15 @@ export type InferObject<Sh extends Shape> = {
   [K in keyof Sh as Sh[K] extends OptionalSchema<unknown> ? never : K]: SchemaInfer<Sh[K]>;
 };
 
+export type InferInputObject<Sh extends Shape> = {
+  [K in keyof Sh as Sh[K] extends OptionalSchema<unknown> ? K : never]?: Exclude<
+    SchemaInferInput<Sh[K]>,
+    undefined
+  >;
+} & {
+  [K in keyof Sh as Sh[K] extends OptionalSchema<unknown> ? never : K]: SchemaInferInput<Sh[K]>;
+};
+
 function objectDescription(
   entries: readonly [string, Schema<unknown>][],
 ): SchemaDescription | undefined {
@@ -80,10 +95,12 @@ function objectDescription(
   return { kind: "object", shape };
 }
 
-export function object<Sh extends Shape>(shape: Sh): Schema<InferObject<Sh>> {
+export function object<Sh extends Shape>(
+  shape: Sh,
+): StandardSchema<InferObject<Sh>, InferInputObject<Sh>> {
   const entries = Object.entries(shape);
   const description = objectDescription(entries);
-  return makeSchema((value, path) => {
+  return makeSchema<InferObject<Sh>, InferInputObject<Sh>>((value, path) => {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
       return failure(
         path,
@@ -116,7 +133,7 @@ export function object<Sh extends Shape>(shape: Sh): Schema<InferObject<Sh>> {
 
 export function union<Ss extends readonly Schema<unknown>[]>(
   schemas: readonly [...Ss],
-): Schema<SchemaInfer<Ss[number]>> {
+): StandardSchema<SchemaInfer<Ss[number]>, SchemaInferInput<Ss[number]>> {
   const options: SchemaDescription[] = [];
   let describable = true;
   for (const schema of schemas) {
@@ -126,7 +143,7 @@ export function union<Ss extends readonly Schema<unknown>[]>(
     }
     options.push(schema.description);
   }
-  return makeSchema(
+  return makeSchema<SchemaInfer<Ss[number]>, SchemaInferInput<Ss[number]>>(
     (value, path) => {
       for (const schema of schemas) {
         const result = schema.runAt(value, path);

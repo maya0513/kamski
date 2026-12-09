@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import {
   createDispatcher,
   endpoint,
@@ -7,6 +7,7 @@ import {
   route,
   v,
   type Endpoint,
+  type EndpointCallInput,
   type RouteEntry,
 } from "../src/index.ts";
 import { makeSchema } from "../src/validation/schema.ts";
@@ -239,5 +240,25 @@ describe("multipart endpoints with coerced scalar fields", () => {
       issues: { code: string; path: (string | number)[] }[];
     };
     expect(body.issues[0]).toMatchObject({ code: "required", path: ["body", "agree"] });
+  });
+});
+
+describe("call input types follow the transport", () => {
+  it("propagates input types through optional, array, and multipart wrappers", () => {
+    const inner = v.object({
+        len: v.optional(v.coerce.number()),
+        scores: v.array(v.coerce.number()),
+        title: v.string(),
+      }),
+      ep = endpoint(
+        { auth: "public", input: { body: multipart(inner) }, method: "POST", output, path: "/w" },
+        okHandler,
+      );
+    expectTypeOf<EndpointCallInput<typeof ep>>().toExtend<{
+      body: { len?: string; scores: string[]; title: string };
+    }>();
+    expectTypeOf<{
+      body: { len?: string; scores: string[]; title: string };
+    }>().toExtend<EndpointCallInput<typeof ep>>();
   });
 });

@@ -246,11 +246,11 @@ describe("call types for generated clients", () => {
     );
     expectTypeOf<EndpointCallInput<typeof ep>>().toExtend<{
       body: { text: string };
-      query: { n: number };
+      query: { n: string };
     }>();
     expectTypeOf<{
       body: { text: string };
-      query: { n: number };
+      query: { n: string };
     }>().toExtend<EndpointCallInput<typeof ep>>();
     expectTypeOf<EndpointCallOutput<typeof ep>>().toEqualTypeOf<{ echo: string }>();
   });
