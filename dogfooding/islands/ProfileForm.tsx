@@ -22,9 +22,7 @@ export function ProfileForm(props: ProfileFormProps) {
         setMessage("Profile saved.");
       },
       onSubmit: async (values) => {
-        await apiClient().request("POST /api/profile", {
-          body: { name: values.name },
-        });
+        await apiClient().request("POST /api/profile", { body: values });
       },
     });
   }, []);

@@ -17,12 +17,7 @@ export function LoginForm() {
         setMessage("Sign in failed. Check your email and password.");
       },
       onSubmit: async (values) => {
-        const output = await apiClient().request("POST /api/login", {
-          body: {
-            email: values.email,
-            password: values.password,
-          },
-        });
+        const output = await apiClient().request("POST /api/login", { body: values });
         setSignedIn(true);
         setMessage(`Signed in as ${output.name} (${output.role}).`);
       },
