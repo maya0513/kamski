@@ -278,6 +278,7 @@ export default defineConfig({
   },
   test: {
     // DOM が要るテストは、各ファイル冒頭の @vitest-environment ディレクティブで指定する。
+    globalSetup: ["./test/global-setup.ts"],
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts", "src/**/*.tsx"],
