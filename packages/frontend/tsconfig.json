@@ -1,8 +1,24 @@
 {
   "compilerOptions": {
     "noEmit": true,
-    "rootDir": "."
+    "rootDir": ".",
+    "paths": {
+      "@kamski-js/frontend": ["./src/index.ts"]
+    }
   },
   "extends": "../../tsconfig.base.json",
-  "include": ["src", "test", "bench", "vite.config.ts"]
+  "include": ["src", "test", "bench", "vite.config.ts"],
+  "exclude": [
+    // Negative fixtures: their imports are unresolvable by design, and the
+    // build tests assert that resolution fails.
+    "test/fixtures/mini-alias-extra",
+    "test/fixtures/mini-alias-my",
+    // These files import modules that only exist in an app's generated
+    // .kamski directory; they are type-checked in that generated context
+    // by the build tests instead.
+    "test/fixtures/mini-cache-invalidate/endpoints/invalidate.ts",
+    "test/fixtures/mini-markdown/routes/blog/[slug].tsx",
+    // Transient copies made by the build tests; the originals are checked.
+    "test/.tmp-*"
+  ]
 }

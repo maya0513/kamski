@@ -7,7 +7,7 @@ export function getStaticPaths({ ctx }: StaticPathsContext<AppCtx>) {
   return ctx.names.map((name) => ({ params: { name } }));
 }
 
-export function load({ ctx, params }: { ctx: AppCtx; params: Record<string, string> }) {
+export function load({ ctx, params }: { ctx: AppCtx; params: { name: string } }) {
   return { label: ctx.names.includes(params.name) ? `member ${params.name}` : "unknown" };
 }
 

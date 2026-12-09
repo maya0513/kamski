@@ -3,7 +3,7 @@ import type { AppCtx } from "../../kamski.server.ts";
 
 export const mode = "ssr";
 
-export function load({ ctx, params }: { ctx: AppCtx; params: Record<string, string> }) {
+export function load({ ctx, params }: { ctx: AppCtx; params: { id: string } }) {
   const user = ctx.users.get(params.id);
   return user === undefined ? notFound() : { name: user.name };
 }
