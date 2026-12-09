@@ -10,7 +10,12 @@ import type { DispatchHooks } from "@kamski-js/backend";
 import { type KamskiConfig, resolveConfig } from "../config.ts";
 import { islandNameFromFile } from "../render/island.ts";
 import { loadVite } from "./lazy-vite.ts";
-import { buildRouteManifest, type RenderMode, type RouteManifest } from "../routing/manifest.ts";
+import {
+  buildRouteManifest,
+  type ExpandedPath,
+  type RenderMode,
+  type RouteManifest,
+} from "../routing/manifest.ts";
 import type { Middleware } from "../routing/middleware.ts";
 import type { RuntimeRenderResult } from "../routing/runtime.ts";
 import {
@@ -61,6 +66,7 @@ export interface ServerEntryModule {
   ): Promise<RuntimeRenderResult>;
   executeBackend(request: Request): Promise<Response | null>;
   renderFeeds(): Promise<{ path: string; xml: string }[]>;
+  enumerateStaticPaths(): Promise<Record<string, ExpandedPath[]>>;
   bindEnv?(env: unknown): void;
   endpointList: { file: string; method: string; path: string }[];
   features: { endpointCount: number; hasLoad: boolean };
@@ -91,8 +97,53 @@ export async function buildAndLoadApp(root: string): Promise<BuiltApp> {
   const config = await loadAppConfig(root),
     manifest = buildRouteManifest(await scanFiles(join(root, config.routesDir))),
     bundleFile = join(root, ".kamski", "server", "entry-server.js"),
-    entry = (await import(pathToFileURL(bundleFile).href)) as ServerEntryModule;
+    entry = assertServerEntryModule(await import(pathToFileURL(bundleFile).href));
   return { config, entry, manifest };
+}
+
+const SERVER_ENTRY_FUNCTIONS = [
+  "renderAll",
+  "renderRoute",
+  "renderRuntimeRoute",
+  "executeBackend",
+  "renderFeeds",
+  "enumerateStaticPaths",
+] as const;
+
+export function assertServerEntryModule(value: unknown): ServerEntryModule {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("kamski server entry must be an object");
+  }
+  const entry = value as Record<string, unknown>;
+  for (const name of SERVER_ENTRY_FUNCTIONS) {
+    if (typeof entry[name] !== "function") {
+      throw new TypeError(
+        `kamski server entry is missing the ${name} function: the generated entry does not match this version of the framework`,
+      );
+    }
+  }
+  if (entry.bindEnv !== undefined && typeof entry.bindEnv !== "function") {
+    throw new Error("kamski server entry bindEnv must be a function");
+  }
+  if (typeof entry.pageModes !== "object" || entry.pageModes === null) {
+    throw new Error("kamski server entry pageModes must be an object");
+  }
+  if (!Array.isArray(entry.endpointList)) {
+    throw new TypeError("kamski server entry endpointList must be an array");
+  }
+  if (typeof entry.features !== "object" || entry.features === null) {
+    throw new Error("kamski server entry features must be an object");
+  }
+  if (entry.middleware !== null && typeof entry.middleware !== "function") {
+    throw new Error("kamski server entry middleware must be a function or null");
+  }
+  if (entry.hooks !== null && typeof entry.hooks !== "object") {
+    throw new Error("kamski server entry hooks must be an object or null");
+  }
+  if (entry.openApiDocument !== null && typeof entry.openApiDocument !== "object") {
+    throw new Error("kamski server entry openApiDocument must be an object or null");
+  }
+  return value as ServerEntryModule;
 }
 
 export function frameworkEntries(here: string = frameworkDir()): {
@@ -208,7 +259,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   const serverModuleImport: unknown = await import(
     pathToFileURL(join(workDir, "server", "entry-server.js")).href
   );
-  const serverModule = serverModuleImport as ServerEntryModule;
+  const serverModule = assertServerEntryModule(serverModuleImport);
   assertNoPublicSsrCollisions(
     await scanFiles(join(root, config.publicDir)),
     serverModule.pageModes,

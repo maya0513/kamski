@@ -7,8 +7,8 @@ export const streaming = true;
 export const cache = { tags: ["stream"], ttl: 60 };
 
 export function load({ ctx }: { ctx: AppCtx }) {
-  ctx.count += 1;
-  return { n: ctx.count };
+  ctx.counter.count += 1;
+  return { n: ctx.counter.count };
 }
 
 export default function Cached(props: { n: number }) {

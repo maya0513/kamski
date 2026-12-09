@@ -1,7 +1,7 @@
 export interface AppCtx {
-  count: number;
+  counter: { count: number };
 }
 
 export function createCtx(): AppCtx {
-  return { count: 0 };
+  return { counter: { count: 0 } };
 }

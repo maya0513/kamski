@@ -1,6 +1,8 @@
 export const mode = "ssr";
 
-export function getStaticPaths() {
+import { type StaticPathsContext } from "@kamski-js/frontend";
+
+export function getStaticPaths(_context: StaticPathsContext) {
   return [{ params: { id: "1" } }];
 }
 

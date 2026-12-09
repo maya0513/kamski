@@ -1,15 +1,16 @@
-import { notFound } from "@kamski-js/frontend";
+import { notFound, type LoadContext, type StaticPathsContext } from "@kamski-js/frontend";
 
 const labels: Record<string, string> = { one: "first post" };
 
-export function getStaticPaths() {
+export function getStaticPaths(_context: StaticPathsContext) {
   return [{ params: { slug: "one" } }];
 }
 
 export const mode = "ssg";
 
-export function load({ params }: { params: { slug: string } }) {
-  const label = labels[params.slug];
+export function load({ params }: LoadContext) {
+  const slug = params.slug;
+  const label = slug === undefined ? undefined : labels[slug];
   return label === undefined ? notFound() : { label };
 }
 

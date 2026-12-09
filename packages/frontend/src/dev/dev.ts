@@ -10,6 +10,7 @@ import {
   type ViteDevServer,
 } from "vite-plus";
 import {
+  assertServerEntryModule,
   frameworkEntries,
   loadAppConfig,
   scanFiles,
@@ -194,9 +195,10 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       ssr: { external: ["@preact/signals", "@preact/signals-core"] },
     });
     ctx.stamp += 1;
-    const mod = (await import(
-      `${pathToFileURL(ctx.bundleFile).href}?t=${ctx.stamp}`
-    )) as ServerEntryModule;
+    const mod = assertServerEntryModule(
+      await import(`${pathToFileURL(ctx.bundleFile).href}?t=${ctx.stamp}`),
+    );
+    await mod.enumerateStaticPaths();
     const feedOutputs = await mod.renderFeeds();
     await viteBuild({
       ...sharedViteOptions(ctx.root, alias),

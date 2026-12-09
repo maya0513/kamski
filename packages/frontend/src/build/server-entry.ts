@@ -53,6 +53,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     "  normalizePageCache,",
     "  renderPageResolved,",
     "  renderPageStream,",
+    "  routeModule,",
     "  requestMayUseCache,",
     "  resolveLoadOutcome,",
     "  type ExpandedPath,",
@@ -96,6 +97,13 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
   for (const [i, file] of args.islandFiles.entries()) {
     lines.push(`import isl${i} from ${JSON.stringify(join(args.islandsAbsDir, file))};`);
   }
+  for (const [i, file] of args.islandFiles.entries()) {
+    lines.push(
+      `if ((typeof isl${i} !== "object" && typeof isl${i} !== "function") || isl${i} === null || typeof isl${i}.definition !== "object" || isl${i}.definition === null || typeof isl${i}.definition.component !== "function") {`,
+      `  throw new Error(\`island file "${file}" must default-export the result of defineIsland(...)\`);`,
+      "}",
+    );
+  }
   lines.push(
     "const islandInfo = new Map<object, IslandInfo>([",
     ...args.islandFiles.map((file, i) => {
@@ -103,14 +111,14 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
       return `  [isl${i}.definition, { name: ${JSON.stringify(name)}, src: ${JSON.stringify(`/assets/islands/${name}.js`)} }],`;
     }),
     "]);",
-    "// ページごとに props の型が異なるため、契約型への変換はこの集約点だけ unknown を経由する。",
+    "// 集約は routeModule を通す。load と getStaticPaths はアプリの Ctx で型検査され、残りの宣言は読み込み時に検証される。",
     "const modules: Record<string, RouteModule> = {",
   );
   for (const [i, mod] of modules.entries()) {
     lines.push(
       mod.markdown === true
         ? `  ${JSON.stringify(mod.key)}: markdownRoute(mdSrc${i}, ${JSON.stringify(mod.file)}),`
-        : `  ${JSON.stringify(mod.key)}: mod${i} as unknown as RouteModule,`,
+        : `  ${JSON.stringify(mod.key)}: routeModule<AppCtx>(mod${i}),`,
     );
   }
   lines.push(
@@ -125,15 +133,29 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     "  }",
     "}",
     "const layoutComponents: Record<string, ComponentType<LayoutProps>> = {",
-    ...args.layouts.map(
-      (layout, i) =>
-        `  ${JSON.stringify(layout.pattern)}: Layout${i} as unknown as ComponentType<LayoutProps>,`,
-    ),
+    ...args.layouts.map((layout, i) => `  ${JSON.stringify(layout.pattern)}: Layout${i},`),
     "};",
+    "for (const [pattern, component] of Object.entries(layoutComponents)) {",
+    '  if (typeof component !== "function") {',
+    "    throw new Error(`layout ${pattern} must default-export a component function`);",
+    "  }",
+    "}",
     `const layoutPatterns: string[] = ${JSON.stringify(args.layouts.map((l) => l.pattern))};`,
-    middlewareFile === null
-      ? "export const middleware: Middleware | null = null;"
-      : "export const middleware: Middleware | null = middlewareFn as unknown as Middleware;",
+    ...(middlewareFile === null
+      ? ["export const middleware: Middleware | null = null;"]
+      : [
+          'if (typeof middlewareFn !== "function") {',
+          '  throw new Error("middleware file must default-export a function");',
+          "}",
+          "export const middleware: Middleware | null = middlewareFn;",
+        ]),
+    ...(args.appFile === null
+      ? []
+      : [
+          'if (typeof AppShell !== "function") {',
+          `  throw new Error(\`app file "${args.appFile}" must default-export a component function\`);`,
+          "}",
+        ]),
     ...ctxSource(args.serverFile !== null),
     ...hooksSource(args.serverFile !== null),
     ...backendSource(args),
@@ -189,19 +211,21 @@ function appImportLines(args: NormalizedServerEntrySourceArgs): {
 function ctxSource(hasServerFile: boolean): string[] {
   if (!hasServerFile) {
     return [
-      "const sharedCtx: Record<string, unknown> = {};",
+      "export type AppCtx = Record<string, unknown>;",
+      "const sharedCtx: AppCtx = Object.freeze({});",
       "export function bindEnv(_env: unknown): void {",
       "  // サーバ設定ファイルがないアプリでは、env の受け手がいない。",
       "}",
-      "async function ensureCtx(): Promise<unknown> {",
+      "async function ensureCtx(): Promise<AppCtx> {",
       "  return sharedCtx;",
       "}",
-      "export async function getCtx(): Promise<unknown> {",
+      "export async function getCtx(): Promise<AppCtx> {",
       "  return ensureCtx();",
       "}",
     ];
   }
   return [
+    "export type AppCtx = Awaited<ReturnType<typeof appServer.createCtx>>;",
     'const createCtxFactory: unknown = Reflect.get(appServer, "createCtx");',
     'if (typeof createCtxFactory !== "function") {',
     '  throw new Error("kamski server file must export createCtx");',
@@ -214,14 +238,16 @@ function ctxSource(hasServerFile: boolean): string[] {
     "    workerEnv = env;",
     "  }",
     "}",
-    "let ctxPromise: Promise<unknown> | null = null;",
-    "function ensureCtx(): Promise<unknown> {",
+    "let ctxPromise: Promise<AppCtx> | null = null;",
+    "function ensureCtx(): Promise<AppCtx> {",
     "  if (ctxPromise === null) {",
-    "    ctxPromise = Promise.resolve().then(() => (createCtxFactory as (env: unknown) => unknown)(workerEnv));",
+    "    ctxPromise = Promise.resolve()",
+    "      .then(() => (createCtxFactory as (env: unknown) => unknown)(workerEnv))",
+    "      .then((created) => Object.freeze(created) as AppCtx);",
     "  }",
     "  return ctxPromise;",
     "}",
-    "export async function getCtx(): Promise<unknown> {",
+    "export async function getCtx(): Promise<AppCtx> {",
     "  return ensureCtx();",
     "}",
   ];

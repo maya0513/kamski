@@ -1,4 +1,6 @@
-export function getStaticPaths() {
+import { type StaticPathsContext } from "@kamski-js/frontend";
+
+export function getStaticPaths(_context: StaticPathsContext) {
   return [{ params: { slug: "hello" } }];
 }
 

@@ -1,8 +1,9 @@
 import type { RouteParams } from "@kamski-js/frontend/routes";
+import { type StaticPathsContext } from "@kamski-js/frontend";
 
 type Params = RouteParams<"/blog/[slug]">;
 
-export function getStaticPaths() {
+export function getStaticPaths(_context: StaticPathsContext) {
   return [{ params: { slug: "one" } satisfies Params }];
 }
 

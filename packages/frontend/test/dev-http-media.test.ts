@@ -25,6 +25,10 @@ function fakeModule(): ServerEntryModule {
       await Promise.resolve();
       return [];
     },
+    enumerateStaticPaths: async () => {
+      await Promise.resolve();
+      return {};
+    },
     renderFeeds: async () => {
       await Promise.resolve();
       return [];

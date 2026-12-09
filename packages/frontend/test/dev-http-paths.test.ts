@@ -24,6 +24,10 @@ function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEntryModu
     hooks: null,
     middleware: null,
     openApiDocument: null,
+    enumerateStaticPaths: async () => {
+      await Promise.resolve();
+      return {};
+    },
     renderFeeds: async () => {
       await Promise.resolve();
       return [];

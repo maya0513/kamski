@@ -181,14 +181,22 @@ export function feedsSource(feedsFiles: string[]): string[] {
 
 export function hooksSource(hasServerFile: boolean): string[] {
   if (!hasServerFile) {
-    return ["export const hooks: RuntimeHooks | null = null;"];
+    return ["export const hooks: RuntimeHooks<AppCtx> | null = null;"];
   }
   return [
     'const hooksExport: unknown = Reflect.get(appServer, "hooks");',
-    'if (hooksExport !== undefined && (typeof hooksExport !== "object" || hooksExport === null)) {',
-    '  throw new Error("kamski server file hooks must be an object");',
+    "if (hooksExport !== undefined) {",
+    '  if (typeof hooksExport !== "object" || hooksExport === null) {',
+    '    throw new Error("kamski server file hooks must be an object");',
+    "  }",
+    '  for (const key of ["onRequest", "onResponse", "onError"]) {',
+    "    const member: unknown = Reflect.get(hooksExport, key);",
+    '    if (member !== undefined && typeof member !== "function") {',
+    '      throw new Error("kamski server file hooks." + key + " must be a function");',
+    "    }",
+    "  }",
     "}",
-    "export const hooks: RuntimeHooks | null = (hooksExport ?? null) as RuntimeHooks | null;",
+    "export const hooks: RuntimeHooks<AppCtx> | null = (hooksExport ?? null) as RuntimeHooks<AppCtx> | null;",
   ];
 }
 
@@ -209,8 +217,7 @@ export function backendSource(args: {
   return [
     "const discoveredEndpoints: DiscoveredEndpoint[] = [",
     ...args.endpointsFiles.map(
-      (file, i) =>
-        `  { endpoint: endpoint${i} as unknown as DiscoveredEndpoint["endpoint"], file: ${JSON.stringify(file)} },`,
+      (file, i) => `  { endpoint: endpoint${i}, file: ${JSON.stringify(file)} },`,
     ),
     "];",
     "const backendRoutes = createRouteEntries(discoveredEndpoints);",
@@ -286,6 +293,29 @@ export interface DiscoveryModule {
   }[];
 }
 
+export function assertDiscoveryModule(value: unknown): DiscoveryModule {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("kamski endpoint discovery produced an invalid module");
+  }
+  const list: unknown = (value as { endpointList?: unknown }).endpointList;
+  if (!Array.isArray(list)) {
+    throw new TypeError("kamski endpoint discovery produced an invalid endpoint list");
+  }
+  for (const item of list) {
+    if (
+      typeof item !== "object" ||
+      item === null ||
+      typeof (item as { file?: unknown }).file !== "string" ||
+      typeof (item as { method?: unknown }).method !== "string" ||
+      typeof (item as { path?: unknown }).path !== "string" ||
+      typeof (item as { multipart?: unknown }).multipart !== "boolean"
+    ) {
+      throw new Error("kamski endpoint discovery produced an invalid endpoint entry");
+    }
+  }
+  return value as DiscoveryModule;
+}
+
 export type SsrBundleBuilder = (entry: string, outDir: string) => Promise<void>;
 
 export async function generateClientModuleEarly(args: {
@@ -302,7 +332,7 @@ export async function generateClientModuleEarly(args: {
   const outDir = join(args.workDir, "discovery");
   await args.buildBundle(entry, outDir);
   const mod: unknown = await import(pathToFileURL(join(outDir, "entry-discovery.js")).href);
-  const { endpointList } = mod as DiscoveryModule;
+  const { endpointList } = assertDiscoveryModule(mod);
   await writeClientModule(args.workDir, endpointList, args.endpointsAbsDir);
 }
 

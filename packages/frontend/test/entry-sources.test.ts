@@ -35,7 +35,7 @@ describe("serverEntrySource markdown pages", () => {
     expect(source).toContain('import mdSrc0 from "/app/routes/guide.md?raw";');
     expect(source).toContain('"/guide": markdownRoute(mdSrc0, "guide.md"),');
     expect(source).toContain('import * as mod1 from "/app/routes/index.tsx";');
-    expect(source).toContain('"/": mod1 as unknown as RouteModule,');
+    expect(source).toContain('"/": routeModule<AppCtx>(mod1),');
   });
 
   it("composes pages through composePage and passes slots and data to layouts", () => {
@@ -79,7 +79,7 @@ describe("serverEntrySource runtime wiring", () => {
     expect(withServer).toContain('throw new Error("kamski server file hooks must be an object");');
     expect(withServer).toContain("...(hooks === null ? {} : { hooks }),");
     const withoutServer = entryWith([{ pattern: "/", file: "index.tsx" }]);
-    expect(withoutServer).toContain("export const hooks: RuntimeHooks | null = null;");
+    expect(withoutServer).toContain("export const hooks: RuntimeHooks<AppCtx> | null = null;");
   });
 
   it("generates the OpenAPI document in the entry when openapi is enabled", () => {
@@ -153,7 +153,7 @@ describe("serverEntrySource runtime wiring", () => {
       routesDir: "routes",
       serverFile: null,
     });
-    expect(source).toContain('"/500": mod1 as unknown as RouteModule,');
+    expect(source).toContain('"/500": routeModule<AppCtx>(mod1),');
     expect(source).toContain('import * as mod1 from "/app/routes/_500.tsx";');
   });
 
@@ -192,9 +192,7 @@ describe("serverEntrySource runtime wiring", () => {
       serverFile: null,
     });
     expect(source).toContain('import middlewareFn from "/app/routes/_middleware.ts";');
-    expect(source).toContain(
-      "export const middleware: Middleware | null = middlewareFn as unknown as Middleware;",
-    );
+    expect(source).toContain("export const middleware: Middleware | null = middlewareFn;");
   });
 });
 
@@ -207,7 +205,7 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain(
       "export async function executeBackend(_request: Request): Promise<Response | null> {",
     );
-    expect(source).toContain("const sharedCtx: Record<string, unknown> = {};");
+    expect(source).toContain("const sharedCtx: AppCtx = Object.freeze({});");
     expect(source).toContain("export function bindEnv(_env: unknown): void {");
     expect(source).toContain("endpointCount: endpointList.length,");
     expect(source).toContain(
@@ -246,9 +244,7 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain("return dispatchRequest(backendRoutes, request, {");
     expect(source).toContain('throw new Error("kamski server file must export createCtx");');
     expect(source).toContain("export function bindEnv(env: unknown): void {");
-    expect(source).toContain(
-      "ctxPromise = Promise.resolve().then(() => (createCtxFactory as (env: unknown) => unknown)(workerEnv));",
-    );
+    expect(source).toContain("ctxPromise = Promise.resolve()");
   });
 
   it("rejects endpoints without backend modules", () => {
@@ -282,7 +278,9 @@ describe("serverEntrySource load wiring", () => {
     expect(source).toContain(
       "const value: unknown = await mod.load({ ctx: await ensureCtx(), params, request });",
     );
-    expect(source).toContain("await mod.getStaticPaths({ ctx: await ensureCtx() })");
+    expect(source).toContain(
+      "return expandStaticPaths(pattern, await mod.getStaticPaths({ ctx: await ensureCtx() }));",
+    );
     expect(source).toContain("return resolveLoadOutcome(pattern, value);");
     expect(source).toContain("redirects cannot be represented in static output");
     expect(source).toContain("returned notFound(); the page was skipped in static output");

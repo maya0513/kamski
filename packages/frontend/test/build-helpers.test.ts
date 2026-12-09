@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  assertDiscoveryModule,
   assertIslandDefaultExports,
   assertNoPublicSsrCollisions,
   backendSource,
@@ -320,5 +321,48 @@ describe("writeOpenApiDocument", () => {
     });
     expect(written).toEqual([]);
     expect(notes).toEqual(["openapi output was skipped: the app has no endpoints"]);
+  });
+});
+
+describe("assertDiscoveryModule", () => {
+  it("accepts a discovery module with well-formed entries", () => {
+    const mod = {
+      endpointList: [{ file: "a.ts", method: "GET", multipart: false, path: "/a" }],
+    };
+    expect(assertDiscoveryModule(mod)).toBe(mod);
+    expect(assertDiscoveryModule({ endpointList: [] }).endpointList).toEqual([]);
+  });
+
+  it("rejects a module that is not an object", () => {
+    expect(() => assertDiscoveryModule(null)).toThrow(
+      "kamski endpoint discovery produced an invalid module",
+    );
+    expect(() => assertDiscoveryModule("x")).toThrow(
+      "kamski endpoint discovery produced an invalid module",
+    );
+  });
+
+  it("rejects a missing or non-array endpoint list", () => {
+    expect(() => assertDiscoveryModule({})).toThrow(
+      "kamski endpoint discovery produced an invalid endpoint list",
+    );
+    expect(() => assertDiscoveryModule({ endpointList: {} })).toThrow(
+      "kamski endpoint discovery produced an invalid endpoint list",
+    );
+  });
+
+  it("rejects entries with malformed fields", () => {
+    const entry = { file: "a.ts", method: "GET", multipart: false, path: "/a" };
+    for (const bad of [
+      null,
+      { ...entry, file: 1 },
+      { ...entry, method: 2 },
+      { ...entry, path: 3 },
+      { ...entry, multipart: "no" },
+    ]) {
+      expect(() => assertDiscoveryModule({ endpointList: [bad] })).toThrow(
+        "kamski endpoint discovery produced an invalid endpoint entry",
+      );
+    }
   });
 });

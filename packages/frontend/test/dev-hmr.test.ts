@@ -47,7 +47,7 @@ describe("dev server with middleware files", () => {
       expect(res.headers.get("x-dev-middleware")).toBe("applied");
       expect(await res.text()).toContain("<h1>nested home</h1>");
       const entry = await readFile(join(app, ".kamski", "entry-server.tsx"), "utf8");
-      expect(entry).toContain("middlewareFn as unknown as Middleware");
+      expect(entry).toContain("export const middleware: Middleware | null = middlewareFn;");
     } finally {
       await server.close();
     }

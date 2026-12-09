@@ -56,7 +56,7 @@ describe("entry sources", () => {
       routesDir: "routes",
       serverFile: null,
     });
-    expect(src).toContain('"/404": mod1 as unknown as RouteModule');
+    expect(src).toContain('"/404": routeModule<AppCtx>(mod1)');
     expect(src).not.toContain("@ts-nocheck");
     expect(src).toContain("config: KamskiConfig");
     expect(src).toContain("islandInfo");
@@ -112,7 +112,7 @@ describe("entry sources", () => {
       routesDir: "routes",
       serverFile: null,
     });
-    expect(src).toContain('"/": Layout0 as unknown as ComponentType<LayoutProps>');
+    expect(src).toContain('"/": Layout0,');
     expect(src).toContain('const layoutPatterns: string[] = ["/"]');
     expect(src).toContain("renderRoute");
     expect(src).toContain("layoutPatternsFor(layoutPatterns, pattern)");
