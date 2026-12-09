@@ -7,7 +7,7 @@ kamski's frontend-side component, `@kamski-js/frontend`. It renders pages with J
 - Rendering has two modes per page, SSG / SSR. A page with a `load` must declare its `mode`; SSR pages and endpoints are carried by the runtime, and the adapters are Node (`./server`), Cloudflare Workers (`./cloudflare`), and Bun (`./bun`).
 - Data has exactly one source: `load`, which runs only on the server. Page components stay synchronous pure functions.
 - The API is unified on the backend's declarations (under `endpoints/` at the app root), and a typed client (`.kamski/client.ts`) is generated from the declarations.
-- The public surface is split into `.` (user-facing) and the subpaths (`./client`, `./server`, `./cloudflare`, `./bun`, `./build`, `./dev`, `./vite`). The internal parts that generated code imports are separated into `./internal` and are not a user-facing API.
+- The public surface is split into `.` (user-facing) and the subpaths (`./client`, `./server`, `./cloudflare`, `./bun`, `./build`, `./dev`, `./testing`, `./vite`). The internal parts that generated code imports are separated into `./internal` and are not a user-facing API.
 
 ## Working on it
 
