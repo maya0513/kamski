@@ -54,7 +54,7 @@ describe("frameworkDir", () => {
 });
 
 describe("frameworkBackendPaths", () => {
-  it("prefers the monorepo src layout", async () => {
+  it("finds the monorepo src layout when no dist is present", async () => {
     const base = await mkdtemp(join(tmpdir(), "kamski-be-"));
     const hereDir = join(base, "packages", "frontend", "src");
     const backendSrc = join(base, "packages", "backend", "src");

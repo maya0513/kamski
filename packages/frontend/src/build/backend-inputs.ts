@@ -27,18 +27,18 @@ export function frameworkBackendPaths(here: string = frameworkDir()): {
     join(here, "..", "..", "..", "@kamski-js", "backend"),
   ];
   for (const base of candidates) {
+    if (existsSync(join(base, "dist", "routing", "route-table.js"))) {
+      return {
+        dispatch: join(base, "dist", "index.js"),
+        index: join(base, "dist", "index.js"),
+        routeTable: join(base, "dist", "routing", "route-table.js"),
+      };
+    }
     if (existsSync(join(base, "src", "routing", "route-table.ts"))) {
       return {
         dispatch: join(base, "src", "endpoints", "dispatch.ts"),
         index: join(base, "src", "index.ts"),
         routeTable: join(base, "src", "routing", "route-table.ts"),
-      };
-    }
-    if (existsSync(join(base, "dist", "routing", "route-table.js"))) {
-      return {
-        dispatch: join(base, "dist", "endpoints", "dispatch.js"),
-        index: join(base, "dist", "index.js"),
-        routeTable: join(base, "dist", "routing", "route-table.js"),
       };
     }
   }

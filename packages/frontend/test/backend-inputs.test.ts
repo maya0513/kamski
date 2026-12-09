@@ -66,6 +66,21 @@ describe("frameworkBackendPaths", () => {
     });
   });
 
+  it("prefers the compiled backend when source and dist are both present", async () => {
+    const root = await tempRoot(),
+      here = join(root, "pkg", "frontend"),
+      backend = join(root, "backend");
+    await mkdir(join(backend, "src", "routing"), { recursive: true });
+    await writeFile(join(backend, "src", "routing", "route-table.ts"), "");
+    await mkdir(join(backend, "dist", "routing"), { recursive: true });
+    await writeFile(join(backend, "dist", "routing", "route-table.js"), "");
+    expect(frameworkBackendPaths(here)).toEqual({
+      dispatch: join(backend, "dist", "index.js"),
+      index: join(backend, "dist", "index.js"),
+      routeTable: join(backend, "dist", "routing", "route-table.js"),
+    });
+  });
+
   it("finds a compiled backend under the @kamski-js scope three levels up", async () => {
     const root = await tempRoot(),
       here = join(root, "a", "b", "c"),
@@ -73,7 +88,7 @@ describe("frameworkBackendPaths", () => {
     await mkdir(join(backend, "dist", "routing"), { recursive: true });
     await writeFile(join(backend, "dist", "routing", "route-table.js"), "");
     expect(frameworkBackendPaths(here)).toEqual({
-      dispatch: join(backend, "dist", "endpoints", "dispatch.js"),
+      dispatch: join(backend, "dist", "index.js"),
       index: join(backend, "dist", "index.js"),
       routeTable: join(backend, "dist", "routing", "route-table.js"),
     });
