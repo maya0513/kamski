@@ -1,6 +1,18 @@
-import { ValidationError, type ValidationIssue } from "./api-client.ts";
+import type { FileValue } from "@kamski-js/backend";
+import { ValidationError, type ApiCallInput, type ValidationIssue } from "./api-client.ts";
 
 export type FormValues = Record<string, FormDataEntryValue>;
+
+export type FormFieldValue<T> = T extends FileValue
+  ? File
+  : T extends readonly (infer U)[]
+    ? FormFieldValue<U>
+    : string;
+
+export type FormValuesOf<E> =
+  ApiCallInput<E> extends { body: infer B }
+    ? { [K in keyof B]: FormFieldValue<B[K]> }
+    : Record<string, never>;
 
 export function validationIssuesByField(
   issues: readonly ValidationIssue[],
@@ -54,18 +66,21 @@ function showValidationErrors(form: HTMLFormElement, issues: readonly Validation
   }
 }
 
-export interface BindFormOptions {
-  onSubmit(values: FormValues): Promise<void> | void;
+export interface BindFormOptions<Values = FormValues> {
+  onSubmit(values: Values): Promise<void> | void;
   onError(error: unknown): void;
   onSuccess?(): void;
 }
 
-export function bindForm(form: HTMLFormElement, options: BindFormOptions): () => void {
+export function bindForm<Values = FormValues>(
+  form: HTMLFormElement,
+  options: BindFormOptions<Values>,
+): () => void {
   const run = async (event: Event): Promise<void> => {
     event.preventDefault();
     clearValidationErrors(form);
     try {
-      await options.onSubmit(collectFormValues(form));
+      await options.onSubmit(collectFormValues(form) as unknown as Values);
     } catch (error) {
       if (error instanceof ValidationError) {
         showValidationErrors(form, error.issues);

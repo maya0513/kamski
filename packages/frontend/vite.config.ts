@@ -174,9 +174,11 @@ export default defineConfig({
       },
       {
         // 失敗の受け先自体の例外では、最後の受け皿として console に残す。
+        // フォーム値の型付けは宣言由来の型と実行時の収集の接続点で、型表明はそこの1か所に限る。
         files: ["src/client/form.ts"],
         rules: {
           "no-console": "off",
+          "typescript/no-unsafe-type-assertion": "off",
         },
       },
       {

@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
+import type { FileValue } from "@kamski-js/backend";
 import { ValidationError } from "../src/client/api-client.ts";
-import { bindForm, validationIssuesByField, type FormValues } from "../src/client/form.ts";
+import {
+  bindForm,
+  validationIssuesByField,
+  type FormValues,
+  type FormValuesOf,
+} from "../src/client/form.ts";
 
 function setupForm(): HTMLFormElement {
   document.body.innerHTML = [
@@ -177,5 +183,69 @@ describe("bindForm", () => {
     submit(form);
     await flush();
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe("form value types", () => {
+  interface FakeSchema<T, I = T> {
+    readonly _output?: T;
+    readonly _input?: I;
+  }
+  interface FakeEndpoint<S, O> {
+    readonly __types?: { input: S; output: O };
+  }
+  interface FakeMultipart<S> {
+    readonly kamskiMultipart: true;
+    readonly schema: S;
+  }
+
+  it("maps file fields to File and text fields to string, keeping optional fields optional", () => {
+    type Appraisal = FakeEndpoint<
+      { body: FakeSchema<{ note?: string; photo: FileValue; title: string }> },
+      { id: string }
+    >;
+    expectTypeOf<FormValuesOf<Appraisal>>().toEqualTypeOf<{
+      note?: string;
+      photo: File;
+      title: string;
+    }>();
+  });
+
+  it("unwraps a multipart body declaration before mapping its fields", () => {
+    type Upload = FakeEndpoint<
+      { body: FakeMultipart<FakeSchema<{ photo: FileValue; title: string }>> },
+      { id: string }
+    >;
+    expectTypeOf<FormValuesOf<Upload>>().toEqualTypeOf<{ photo: File; title: string }>();
+  });
+
+  it("maps numbers and booleans to the raw strings a form delivers", () => {
+    type Mixed = FakeEndpoint<
+      {
+        body: FakeSchema<
+          { age: number; agree: boolean; count: number },
+          { age: number; agree: boolean; count: string }
+        >;
+      },
+      { ok: boolean }
+    >;
+    expectTypeOf<FormValuesOf<Mixed>>().toEqualTypeOf<{
+      age: string;
+      agree: string;
+      count: string;
+    }>();
+  });
+
+  it("maps array fields to a single entry value, matching first-entry collection", () => {
+    type WithArrays = FakeEndpoint<
+      { body: FakeSchema<{ photos: FileValue[]; tags: string[] }> },
+      { ok: boolean }
+    >;
+    expectTypeOf<FormValuesOf<WithArrays>>().toEqualTypeOf<{ photos: File; tags: string }>();
+  });
+
+  it("has no fields for an endpoint without a body", () => {
+    type Health = FakeEndpoint<Record<string, never>, { ok: boolean }>;
+    expectTypeOf<FormValuesOf<Health>>().toEqualTypeOf<Record<string, never>>();
   });
 });
