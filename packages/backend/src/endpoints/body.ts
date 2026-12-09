@@ -1,4 +1,5 @@
 import { isMultipartBody, json, type RuntimeInputSpec } from "./endpoint.ts";
+import { arrayFieldKeys } from "../routing/match.ts";
 import type { Issue, Result, Schema } from "../validation/schema.ts";
 
 export interface BodyOutcome {
@@ -81,11 +82,19 @@ async function readMultipartValue(
       }),
     };
   }
-  const record: Record<string, unknown> = {};
+  const arrayKeys = arrayFieldKeys(schema),
+    record: Record<string, unknown> = {};
   let totalBytes = 0;
   for (const [name, value] of form.entries()) {
     totalBytes += typeof value === "string" ? bodyEncoder.encode(value).length : value.size;
-    if (!Object.hasOwn(record, name)) {
+    if (arrayKeys.has(name)) {
+      const existing = record[name];
+      if (Array.isArray(existing)) {
+        existing.push(value);
+      } else {
+        record[name] = [value];
+      }
+    } else if (!Object.hasOwn(record, name)) {
       record[name] = value;
     }
   }

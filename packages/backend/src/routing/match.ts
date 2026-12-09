@@ -64,17 +64,17 @@ const NO_ARRAY_KEYS: ReadonlySet<string> = new Set();
 
 const arrayKeysCache = new WeakMap<Schema<unknown>, ReadonlySet<string>>();
 
-export function arrayQueryKeys(schema: Schema<unknown>): ReadonlySet<string> {
+export function arrayFieldKeys(schema: Schema<unknown>): ReadonlySet<string> {
   const cached = arrayKeysCache.get(schema);
   if (cached !== undefined) {
     return cached;
   }
-  const keys = computeArrayQueryKeys(schema);
+  const keys = computeArrayFieldKeys(schema);
   arrayKeysCache.set(schema, keys);
   return keys;
 }
 
-function computeArrayQueryKeys(schema: Schema<unknown>): ReadonlySet<string> {
+function computeArrayFieldKeys(schema: Schema<unknown>): ReadonlySet<string> {
   const { description } = schema;
   if (description?.kind !== "object") {
     return NO_ARRAY_KEYS;
