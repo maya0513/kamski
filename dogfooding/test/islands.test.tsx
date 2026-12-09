@@ -160,6 +160,14 @@ class FakeEventSource {
     this.listeners.set(type, existing);
   }
 
+  public removeEventListener(type: string, listener: (event: MessageEvent<string>) => void): void {
+    const existing = this.listeners.get(type) ?? [];
+    this.listeners.set(
+      type,
+      existing.filter((candidate) => candidate !== listener),
+    );
+  }
+
   public close(): void {
     this.closed = true;
   }

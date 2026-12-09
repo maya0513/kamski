@@ -1,23 +1,20 @@
 import { defineIsland } from "@kamski-js/frontend";
 import { useEffect, useState } from "preact/hooks";
+import type { Events } from "../.kamski/client.ts";
+import { apiClient } from "../lib/api.ts";
 
-interface Discovery {
-  find: string;
-  sector: string;
-  when: string;
-}
+type Discovery = Events["GET /api/dig/events"]["discovery"];
 
 export function DigFeed() {
   const [events, setEvents] = useState<Discovery[]>([]);
   useEffect(() => {
-    const source = new EventSource("/api/dig/events");
-    const onDiscovery = (event: MessageEvent<string>): void => {
-      const parsed = JSON.parse(event.data) as Discovery;
-      setEvents((current) => [parsed, ...current].slice(0, 5));
-    };
-    source.addEventListener("discovery", onDiscovery);
+    const subscription = apiClient().subscribe("GET /api/dig/events", {
+      discovery: (data) => {
+        setEvents((current) => [data, ...current].slice(0, 5));
+      },
+    });
     return () => {
-      source.close();
+      subscription.close();
     };
   }, []);
   return (
