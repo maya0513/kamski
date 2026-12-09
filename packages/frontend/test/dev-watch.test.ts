@@ -33,6 +33,7 @@ function fakeCtx(root: string): DevContext {
     stamp: 0,
     status: { error: "not built" },
     vite: null,
+    workersVariants: 0,
     workDir: join(root, ".kamski"),
   };
 }

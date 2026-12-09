@@ -78,6 +78,7 @@ async function startFakeServer(
     stamp: 0,
     status: { state },
     vite: (options.vite ?? null) as DevContext["vite"],
+    workersVariants: 0,
     workDir,
   };
   const server = createServer(createRequestHandler(ctx));

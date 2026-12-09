@@ -69,6 +69,7 @@ async function startServer(withState: boolean): Promise<{ server: Server; root: 
     stamp: 0,
     status: withState ? { state } : { error: "build failed" },
     vite: null,
+    workersVariants: 0,
     workDir,
   };
   const server = createServer(createRequestHandler(ctx));

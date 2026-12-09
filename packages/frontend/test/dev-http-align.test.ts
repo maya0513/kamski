@@ -85,6 +85,7 @@ async function startFakeServer(
     stamp: 0,
     status: { state },
     vite: null,
+    workersVariants: 0,
     workDir: join(root, ".kamski"),
   };
   const server = createServer(createRequestHandler(ctx));
@@ -109,6 +110,7 @@ async function startBrokenServer(): Promise<Server> {
     stamp: 0,
     status: { error: "broken build" },
     vite: null,
+    workersVariants: 0,
     workDir: join(root, ".kamski"),
   };
   const server = createServer(createRequestHandler(ctx));
