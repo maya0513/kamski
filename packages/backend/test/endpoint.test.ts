@@ -349,26 +349,33 @@ describe("json", () => {
 });
 
 describe("bodyFieldShapes", () => {
-  it("reports required and array flags from an object body declaration", () => {
-    const photos = v.array(v.file()),
+  it("reports required, array, and kind from an object body declaration", () => {
+    const aliases = v.array(v.optional(v.string())),
+      photos = v.array(v.file()),
       tags = v.optional(v.array(v.string())),
       body = v.object({
+        aliases,
+        len: v.optional(v.coerce.number()),
         name: v.string(),
         note: v.optional(v.string()),
         photos,
         tags,
       });
     expect(bodyFieldShapes(body)).toEqual({
-      name: { required: true },
-      note: {},
-      photos: { array: true, required: true },
-      tags: { array: true },
+      aliases: { array: true, kind: "string", required: true },
+      len: { kind: "coerce-number" },
+      name: { kind: "string", required: true },
+      note: { kind: "string" },
+      photos: { array: true, kind: "file", required: true },
+      tags: { array: true, kind: "string" },
     });
   });
 
   it("unwraps a multipart body declaration", () => {
     const inner = v.object({ title: v.string() });
-    expect(bodyFieldShapes(multipart(inner))).toEqual({ title: { required: true } });
+    expect(bodyFieldShapes(multipart(inner))).toEqual({
+      title: { kind: "string", required: true },
+    });
   });
 
   it("returns undefined without an object body declaration", () => {
