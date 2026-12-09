@@ -13,7 +13,9 @@ function packageJsonSource(name: string): string {
       type: "module",
       scripts: {
         build: "kamski build",
+        "build:workers": "cd .kamski/cloudflare && cf build",
         dev: "kamski dev",
+        "dev:workers": "cd .kamski/cloudflare && cf dev",
         start: "kamski start",
         typecheck: "tsc --noEmit",
       },
@@ -25,6 +27,7 @@ function packageJsonSource(name: string): string {
       },
       devDependencies: {
         "@types/node": "^26.6.10",
+        cf: "^1.0.0",
         typescript: "^7.0.2",
       },
     },

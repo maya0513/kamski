@@ -37,11 +37,17 @@ describe("scaffoldProject", () => {
     expect(pkg.private).toBe(true);
     expect(pkg.scripts).toEqual({
       build: "kamski build",
+      "build:workers": "cd .kamski/cloudflare && cf build",
       dev: "kamski dev",
+      "dev:workers": "cd .kamski/cloudflare && cf dev",
       start: "kamski start",
       typecheck: "tsc --noEmit",
     });
-    expect(pkg.devDependencies).toEqual({ "@types/node": "^26.6.10", typescript: "^7.0.2" });
+    expect(pkg.devDependencies).toEqual({
+      "@types/node": "^26.6.10",
+      cf: "^1.0.0",
+      typescript: "^7.0.2",
+    });
     expect(pkg.dependencies["@kamski-js/frontend"]).toBe("^0.12.0");
     expect(pkg.dependencies["@kamski-js/backend"]).toBe("^0.12.0");
     const config = await readFile(join(parent, "my-app", "kamski.config.ts"), "utf8");
@@ -56,6 +62,49 @@ describe("scaffoldProject", () => {
     expect(server).toContain("export function createCtx()");
   });
 
+  it("builds a scaffolded project and enumerates the post pages from ctx", async () => {
+    const parent = await mkdtemp(join(here, ".tmp-"));
+    await scaffoldProject("my-app", parent);
+    const root = join(parent, "my-app");
+    const scope = join(root, "node_modules", "@kamski-js");
+    await mkdir(scope, { recursive: true });
+    await symlink(join(here, "..", "..", "frontend"), join(scope, "frontend"), "dir");
+    await symlink(join(here, "..", "..", "backend"), join(scope, "backend"), "dir");
+    const result = await buildApp(root);
+    expect(result.written).toContain(join("dist", "posts", "hello", "index.html"));
+    expect(result.written).toContain(join("dist", "posts", "second", "index.html"));
+    const hello = await readFile(join(root, "dist", "posts", "hello", "index.html"), "utf8");
+    expect(hello).toContain("Hello");
+    expect(hello).toContain("First post.");
+  });
+
+  it("accepts an existing empty directory", async () => {
+    const parent = await tempParent();
+    await mkdir(join(parent, "empty-app"));
+    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(8);
+  });
+
+  it("refuses a non-empty existing directory", async () => {
+    const parent = await tempParent();
+    await mkdir(join(parent, "taken"));
+    await writeFile(join(parent, "taken", "keep.txt"), "x");
+    await expect(scaffoldProject("taken", parent)).rejects.toThrow(
+      "directory already exists and is not empty",
+    );
+  });
+
+  it("rejects names that could escape the parent directory", async () => {
+    const parent = await tempParent();
+    const names = ["", ".", "..", "../evil", "a/b", String.raw`a\b`, "-leading", "white space"];
+    await Promise.all(
+      names.map(async (name) => {
+        await expect(scaffoldProject(name, parent)).rejects.toThrow("invalid project name");
+      }),
+    );
+  });
+});
+
+describe("scaffoldProject template contents", () => {
   it("writes the exact template contents", async () => {
     const parent = await tempParent();
     await scaffoldProject("my-app", parent);
@@ -68,12 +117,14 @@ describe("scaffoldProject", () => {
         "@preact/signals": "^2.11.4",
         preact: "^11.2.0",
       },
-      devDependencies: { "@types/node": "^26.6.10", typescript: "^7.0.2" },
+      devDependencies: { "@types/node": "^26.6.10", cf: "^1.0.0", typescript: "^7.0.2" },
       name: "my-app",
       private: true,
       scripts: {
         build: "kamski build",
+        "build:workers": "cd .kamski/cloudflare && cf build",
         dev: "kamski dev",
+        "dev:workers": "cd .kamski/cloudflare && cf dev",
         start: "kamski start",
         typecheck: "tsc --noEmit",
       },
@@ -116,47 +167,6 @@ describe("scaffoldProject", () => {
     );
     await expect(readFile(join(root, "kamski.server.ts"), "utf8")).resolves.toBe(
       '/**\n * サーバ設定ファイル。createCtx が用意したオブジェクトが、\n * エンドポイントとページの load に同じものとして渡る。\n *\n * createCtx はビルド時にも実行されるため、軽く安全に保つこと。\n * 重い処理や秘密情報への接触は、ctx の値の背後に遅延させる。\n */\nexport interface Post {\n  body: string;\n  slug: string;\n  title: string;\n}\n\nexport interface AppCtx {\n  loadSecret: () => string;\n  posts: Post[];\n}\n\nexport function createCtx(): AppCtx {\n  return {\n    loadSecret: () => process.env.APP_SECRET ?? "",\n    posts: [\n      { body: "First post.", slug: "hello", title: "Hello" },\n      { body: "Another entry.", slug: "second", title: "Second post" },\n    ],\n  };\n}\n',
-    );
-  });
-
-  it("builds a scaffolded project and enumerates the post pages from ctx", async () => {
-    const parent = await mkdtemp(join(here, ".tmp-"));
-    await scaffoldProject("my-app", parent);
-    const root = join(parent, "my-app");
-    const scope = join(root, "node_modules", "@kamski-js");
-    await mkdir(scope, { recursive: true });
-    await symlink(join(here, "..", "..", "frontend"), join(scope, "frontend"), "dir");
-    await symlink(join(here, "..", "..", "backend"), join(scope, "backend"), "dir");
-    const result = await buildApp(root);
-    expect(result.written).toContain(join("dist", "posts", "hello", "index.html"));
-    expect(result.written).toContain(join("dist", "posts", "second", "index.html"));
-    const hello = await readFile(join(root, "dist", "posts", "hello", "index.html"), "utf8");
-    expect(hello).toContain("Hello");
-    expect(hello).toContain("First post.");
-  });
-
-  it("accepts an existing empty directory", async () => {
-    const parent = await tempParent();
-    await mkdir(join(parent, "empty-app"));
-    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(8);
-  });
-
-  it("refuses a non-empty existing directory", async () => {
-    const parent = await tempParent();
-    await mkdir(join(parent, "taken"));
-    await writeFile(join(parent, "taken", "keep.txt"), "x");
-    await expect(scaffoldProject("taken", parent)).rejects.toThrow(
-      "directory already exists and is not empty",
-    );
-  });
-
-  it("rejects names that could escape the parent directory", async () => {
-    const parent = await tempParent();
-    const names = ["", ".", "..", "../evil", "a/b", String.raw`a\b`, "-leading", "white space"];
-    await Promise.all(
-      names.map(async (name) => {
-        await expect(scaffoldProject(name, parent)).rejects.toThrow("invalid project name");
-      }),
     );
   });
 });
