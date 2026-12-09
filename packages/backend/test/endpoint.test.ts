@@ -276,7 +276,7 @@ describe("call types for generated clients", () => {
     );
     const empty: EndpointCallInput<typeof ep> = {};
     expect(Object.keys(empty)).toEqual([]);
-    expectTypeOf<EndpointCallOutput<typeof ep>>().toEqualTypeOf<{ ok: boolean }>();
+    expectTypeOf<EndpointCallOutput<typeof ep>>().branded.toEqualTypeOf<{ ok: boolean }>();
   });
 });
 
