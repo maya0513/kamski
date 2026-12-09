@@ -8,6 +8,7 @@
     "dev": "kamski dev",
     "images": "node tools/run-generate-images.ts",
     "smoke": "bash tools/smoke.sh",
+    "smoke:workerd": "bash tools/smoke-workerd.sh",
     "start": "kamski start",
     "test": "kamski build && vp test --coverage",
     "typecheck": "tsc --noEmit"

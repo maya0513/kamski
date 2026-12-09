@@ -54,6 +54,8 @@ jobs:
         run: pnpm --filter @kamski-dogfooding/saurus run test
       - name: Smoke test the dogfooding app
         run: pnpm --filter @kamski-dogfooding/saurus run smoke
+      - name: Smoke test the generated Worker on workerd
+        run: pnpm --filter @kamski-dogfooding/saurus run smoke:workerd
 
   # Lean の証明はツールチェーンの導入が重いため、別ジョブに分ける。
   proofs:

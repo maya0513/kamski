@@ -16,6 +16,7 @@ pnpm --filter @kamski-dogfooding/saurus run build
 pnpm --filter @kamski-dogfooding/saurus run start   # http://127.0.0.1:8080
 pnpm --filter @kamski-dogfooding/saurus run test    # unit/integration tests, 100% coverage gate
 pnpm --filter @kamski-dogfooding/saurus run smoke   # HTTP smoke against kamski start
+pnpm --filter @kamski-dogfooding/saurus run smoke:workerd   # workerd smoke against the generated Worker
 pnpm --filter @kamski-dogfooding/saurus run images  # regenerate the synthetic images
 ```
 
@@ -52,7 +53,10 @@ Endpoint tests run the real endpoint declarations through the backend
 dispatcher in-process; island tests stub `fetch` into the same dispatcher,
 so islands, the generated client, and the endpoints are exercised together.
 The HTTP smoke script (`tools/smoke.sh`) is a separate, coarser check
-against a started server.
+against a started server. A second smoke script (`tools/smoke-workerd.sh`)
+bundles the generated Cloudflare Worker and boots it on a real workerd
+process with no `nodejs_compat`, covering the runtime-only failures the
+Node-side tests cannot see.
 
 ## Tech choices
 
