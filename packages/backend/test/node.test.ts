@@ -177,10 +177,10 @@ describe("listen edge cases", () => {
     const fromError = await fetch(`http://127.0.0.1:${server.port}/error`);
     expect(fromError.status).toBe(500);
     expect(fromError.headers.get("content-type")).toContain("text/plain");
-    await expect(fromError.text()).resolves.toBe("boom");
+    await expect(fromError.text()).resolves.toBe("internal error");
     const fromString = await fetch(`http://127.0.0.1:${server.port}/other`);
     expect(fromString.status).toBe(500);
-    await expect(fromString.text()).resolves.toBe("string-boom");
+    await expect(fromString.text()).resolves.toBe("internal error");
   });
 
   it("defaults to port 8080 when no options are given", async () => {
@@ -221,7 +221,7 @@ describe("listen edge cases", () => {
     servers.push(server);
     const res = await fetch(`http://127.0.0.1:${server.port}/`);
     expect(res.status).toBe(500);
-    await expect(res.text()).resolves.toBe("boom");
+    await expect(res.text()).resolves.toBe("internal error");
   });
 
   it("sends no body bytes for HEAD, visible on a raw socket", async () => {

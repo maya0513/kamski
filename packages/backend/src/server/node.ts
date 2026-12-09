@@ -77,9 +77,9 @@ export async function listen(
       const request = await toFetchRequest(req),
         response = await handler(request);
       await sendFetchResponse(req, res, response);
-    })().catch((error: unknown) => {
+    })().catch(() => {
       res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
-      res.end(error instanceof Error ? error.message : String(error));
+      res.end("internal error");
     });
   });
   await new Promise<void>((resolvePromise, rejectPromise) => {
