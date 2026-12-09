@@ -49,6 +49,7 @@ export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O 
 
 export interface ApiBodyField {
   array?: boolean;
+  kind?: string;
   required?: boolean;
 }
 

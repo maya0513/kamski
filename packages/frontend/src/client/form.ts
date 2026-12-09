@@ -47,6 +47,7 @@ export function validationIssuesByField(
 export interface FormFieldBinding {
   readonly name: string;
   readonly errorFor: string;
+  readonly kind?: string;
 }
 
 export type FormFields<Values> = Readonly<Record<keyof Values & string, FormFieldBinding>>;
@@ -68,18 +69,21 @@ type CollectedValues = Record<string, FormDataEntryValue | FormDataEntryValue[]>
 function collectFormValues(
   form: HTMLFormElement,
   arrayFields?: ReadonlySet<string>,
+  blankOmittedFields?: ReadonlySet<string>,
 ): CollectedValues {
   const values: CollectedValues = {};
   for (const [name, value] of new FormData(form).entries()) {
-    if (arrayFields?.has(name) === true) {
-      const existing = values[name];
-      if (Array.isArray(existing)) {
-        existing.push(value);
-      } else {
-        values[name] = [value];
+    if (blankOmittedFields?.has(name) !== true || value !== "") {
+      if (arrayFields?.has(name) === true) {
+        const existing = values[name];
+        if (Array.isArray(existing)) {
+          existing.push(value);
+        } else {
+          values[name] = [value];
+        }
+      } else if (!Object.hasOwn(values, name)) {
+        values[name] = value;
       }
-    } else if (!Object.hasOwn(values, name)) {
-      values[name] = value;
     }
   }
   return values;
@@ -148,6 +152,25 @@ function arrayFieldNames(
   return names;
 }
 
+function blankOmittedFieldNames(
+  bodyFields: Record<string, ApiBodyField> | undefined,
+): ReadonlySet<string> | undefined {
+  if (bodyFields === undefined) {
+    return undefined;
+  }
+  const names = new Set<string>();
+  for (const [name, field] of Object.entries(bodyFields)) {
+    if (
+      field.array !== true &&
+      field.required !== true &&
+      (field.kind === "coerce-number" || field.kind === "coerce-boolean")
+    ) {
+      names.add(name);
+    }
+  }
+  return names;
+}
+
 function bindFormInternal<Values>(
   form: HTMLFormElement,
   options: BindFormOptions<Values>,
@@ -156,12 +179,15 @@ function bindFormInternal<Values>(
   if (bodyFields !== undefined) {
     warnMissingRequiredFields(form, bodyFields, options.externalFields);
   }
-  const arrayFields = arrayFieldNames(bodyFields);
+  const arrayFields = arrayFieldNames(bodyFields),
+    blankOmittedFields = blankOmittedFieldNames(bodyFields);
   const run = async (event: Event): Promise<void> => {
     event.preventDefault();
     clearValidationErrors(form);
     try {
-      await options.onSubmit(collectFormValues(form, arrayFields) as unknown as Values);
+      await options.onSubmit(
+        collectFormValues(form, arrayFields, blankOmittedFields) as unknown as Values,
+      );
     } catch (error) {
       if (error instanceof ValidationError) {
         showValidationErrors(form, error.issues);
@@ -195,8 +221,12 @@ export function createFormControls<Values>(
 ): FormControls<Values> {
   const fields: Record<string, FormFieldBinding> = {};
   if (bodyFields !== undefined) {
-    for (const name of Object.keys(bodyFields)) {
-      fields[name] = { errorFor: name, name };
+    for (const [name, field] of Object.entries(bodyFields)) {
+      fields[name] = {
+        errorFor: name,
+        ...(field.kind === undefined ? {} : { kind: field.kind }),
+        name,
+      };
     }
   }
   return {
