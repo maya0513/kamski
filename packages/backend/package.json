@@ -23,6 +23,10 @@
       "import": "./dist/server/node.js",
       "types": "./dist/server/node.d.ts"
     },
+    "./sqlite": {
+      "import": "./dist/sqlite/store.js",
+      "types": "./dist/sqlite/store.d.ts"
+    },
     "./testing": {
       "import": "./dist/testing.js",
       "types": "./dist/testing.d.ts"

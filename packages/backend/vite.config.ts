@@ -111,6 +111,15 @@ export default defineConfig({
         },
       },
       {
+        // 非同期の契約への同期実装であり、読み戻す値はこのストア自身が直列化したものなので、型の表明は直列化の境界に限る。
+        files: ["src/sqlite/store.ts"],
+        rules: {
+          "require-await": "off",
+          "typescript/require-await": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
         // 発見は順序の決定性と失敗箇所の特定のため逐次 import する。宣言の形は契約で固定される。
         files: ["src/build/discovery.ts"],
         rules: {
@@ -202,6 +211,7 @@ export default defineConfig({
       "src/build/discovery.ts",
       "src/server/node.ts",
       "src/routing/route-table.ts",
+      "src/sqlite/store.ts",
       "src/testing.ts",
     ],
     dts: true,

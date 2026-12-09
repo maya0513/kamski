@@ -1,0 +1,66 @@
+import type { SessionStore } from "../session.ts";
+import { openSqliteDriver } from "./driver.ts";
+
+export interface SqliteSessionStoreOptions {
+  path: string;
+  ttlSeconds?: number;
+}
+
+export interface SqliteSessionStore<T> extends SessionStore<T> {
+  close(): void;
+}
+
+const BUSY_TIMEOUT_MS = 5000;
+
+export function createSqliteSessionStore<T>(
+  options: SqliteSessionStoreOptions,
+): SqliteSessionStore<T> {
+  const driver = openSqliteDriver(options.path);
+  driver.exec("PRAGMA journal_mode = WAL");
+  driver.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+  driver.exec(
+    "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER)",
+  );
+  const select = driver.prepare("SELECT data, expires_at FROM sessions WHERE id = ?"),
+    upsert = driver.prepare(
+      "INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at",
+    ),
+    remove = driver.prepare("DELETE FROM sessions WHERE id = ?"),
+    sweep = driver.prepare("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at <= ?"),
+    ttlMs = options.ttlSeconds === undefined ? undefined : options.ttlSeconds * 1000;
+  return {
+    close: (): void => {
+      driver.close();
+    },
+    delete: async (id: string): Promise<void> => {
+      remove.run(id);
+    },
+    get: async (id: string): Promise<T | undefined> => {
+      const row = select.get(id);
+      if (row === undefined) {
+        return undefined;
+      }
+      const expiresAt = row.expires_at;
+      if (typeof expiresAt === "number" && expiresAt <= Date.now()) {
+        remove.run(id);
+        return undefined;
+      }
+      const { data } = row;
+      if (typeof data !== "string") {
+        remove.run(id);
+        return undefined;
+      }
+      try {
+        return JSON.parse(data) as T;
+      } catch {
+        remove.run(id);
+        return undefined;
+      }
+    },
+    set: async (id: string, data: T): Promise<void> => {
+      const now = Date.now();
+      sweep.run(now);
+      upsert.run(id, JSON.stringify(data), ttlMs === undefined ? null : now + ttlMs);
+    },
+  };
+}
