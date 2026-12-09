@@ -181,6 +181,7 @@ export function assertFilePlacement(
 
 export interface BodyFieldShape {
   array?: boolean;
+  kind?: string;
   required?: boolean;
 }
 
@@ -196,8 +197,14 @@ export function bodyFieldShapes(
   for (const [key, field] of Object.entries(description.shape)) {
     const optional = field.kind === "optional",
       inner = optional ? field.inner : field;
+    let kind: string = inner.kind;
+    if (inner.kind === "array") {
+      const { item } = inner;
+      kind = item.kind === "optional" ? item.inner.kind : item.kind;
+    }
     shapes[key] = {
       ...(inner.kind === "array" ? { array: true } : {}),
+      kind,
       ...(optional ? {} : { required: true }),
     };
   }
