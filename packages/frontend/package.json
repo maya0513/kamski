@@ -63,6 +63,7 @@
     "@prefresh/vite": "^4.0.1",
     "marked": "^18.3.0",
     "preact-render-to-string": "^6.8.3",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
     "vite-plus": "^1.8.0"
   },
   "devDependencies": {
