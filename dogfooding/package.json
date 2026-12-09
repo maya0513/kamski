@@ -20,10 +20,12 @@
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.1.1",
+    "cf": "^1.0.0",
     "happy-dom": "^20.0.0",
     "preact-render-to-string": "^6.8.3",
     "typescript": "^7.0.2",
     "vite-plus": "^1.8.0",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "wrangler": "^4.172.1"
   }
 }
