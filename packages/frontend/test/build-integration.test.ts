@@ -208,6 +208,18 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
   }, 60_000);
 });
 
+describe("buildApp getStaticPaths ctx", () => {
+  it("enumerates dynamic paths from the same ctx that load reads", async () => {
+    const app = await copyFixture(join(here, "fixtures", "mini-static-ctx"));
+    const result = await buildApp(app);
+    expect(result.skipped).toEqual([]);
+    const ada = await readFile(join(app, "dist", "ada", "index.html"), "utf8");
+    expect(ada).toContain("member ada");
+    const grace = await readFile(join(app, "dist", "grace", "index.html"), "utf8");
+    expect(grace).toContain("member grace");
+  }, 60_000);
+});
+
 describe("buildApp error pages", () => {
   it("writes the custom _404 and _500 pages as 404.html and 500.html", async () => {
     const app = await copyFixture(join(here, "fixtures", "mini-error"));

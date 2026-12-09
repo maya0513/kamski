@@ -157,6 +157,14 @@ export interface StaticPath {
   params: Record<string, string | string[]>;
 }
 
+export interface StaticPathsContext<Ctx = unknown> {
+  ctx: Ctx;
+}
+
+export type StaticPathsFunction<Ctx = unknown> = (
+  context: StaticPathsContext<Ctx>,
+) => StaticPath[] | Promise<StaticPath[]>;
+
 export interface ExpandedPath {
   path: string;
   params: Record<string, string>;
@@ -171,7 +179,7 @@ export type RenderMode = "ssg" | "ssr";
 
 export interface RouteModule {
   default: ComponentType<Record<string, unknown>>;
-  getStaticPaths?(): StaticPath[] | Promise<StaticPath[]>;
+  getStaticPaths?: StaticPathsFunction;
   load?: LoadFunction;
   cache?: PageCacheDeclaration;
   streaming?: boolean;

@@ -282,6 +282,7 @@ describe("serverEntrySource load wiring", () => {
     expect(source).toContain(
       "const value: unknown = await mod.load({ ctx: await ensureCtx(), params, request });",
     );
+    expect(source).toContain("await mod.getStaticPaths({ ctx: await ensureCtx() })");
     expect(source).toContain("return resolveLoadOutcome(pattern, value);");
     expect(source).toContain("redirects cannot be represented in static output");
     expect(source).toContain("returned notFound(); the page was skipped in static output");

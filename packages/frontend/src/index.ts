@@ -41,6 +41,8 @@ export {
   type PageMeta,
   type RenderMode,
   type StaticPath,
+  type StaticPathsContext,
+  type StaticPathsFunction,
 } from "./routing/manifest.ts";
 export type { Middleware } from "./routing/middleware.ts";
 export type {
