@@ -99,12 +99,12 @@ export interface Requirement<T, Ctx> {
 
 type RequirementResolver<T, Ctx> = (
   request: Request,
-  ctx: Ctx,
+  ctx: Readonly<Ctx>,
 ) => Promise<RequirementResult<T>> | RequirementResult<T>;
 
 type DependentRequirementResolver<T, Ctx, D extends readonly Requirement<unknown, Ctx>[]> = (
   request: Request,
-  ctx: Ctx,
+  ctx: Readonly<Ctx>,
   resolved: ResolvedValues<D>,
 ) => Promise<RequirementResult<T>> | RequirementResult<T>;
 
@@ -338,7 +338,7 @@ export function endpoint<
   options: EndpointOptions<S, O, R>,
   handler: (
     input: InputOf<S>,
-    ctx: Ctx,
+    ctx: Readonly<Ctx>,
     resolved: ResolvedValues<R>,
   ) => Promise<O | Response | WithResponse<O>> | O | Response | WithResponse<O>,
 ): Endpoint<S, O> {
@@ -376,7 +376,11 @@ export function endpoint<
       ctx: unknown,
       resolved: readonly unknown[],
     ): Promise<unknown> => {
-      const value = await handler(input as InputOf<S>, ctx as Ctx, resolved as ResolvedValues<R>);
+      const value = await handler(
+        input as InputOf<S>,
+        ctx as Readonly<Ctx>,
+        resolved as ResolvedValues<R>,
+      );
       return value;
     },
     input: options.input ?? {},
