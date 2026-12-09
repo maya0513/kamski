@@ -1,0 +1,55 @@
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import type { SessionStore } from "../src/index.ts";
+
+export interface SessionStoreContractData {
+  userId: string;
+}
+
+export interface SessionStoreHandle {
+  cleanup(): void;
+  store: SessionStore<SessionStoreContractData>;
+}
+
+export function describeSessionStoreContract(label: string, make: () => SessionStoreHandle): void {
+  describe(label, () => {
+    let handle: SessionStoreHandle;
+    beforeEach(() => {
+      handle = make();
+    });
+    afterEach(() => {
+      handle.cleanup();
+    });
+
+    it("stores, reads, and deletes values", async () => {
+      const { store } = handle;
+      await expect(store.get("a")).resolves.toBeUndefined();
+      await store.set("a", { userId: "7" });
+      await expect(store.get("a")).resolves.toEqual({ userId: "7" });
+      await store.delete("a");
+      await expect(store.get("a")).resolves.toBeUndefined();
+    });
+
+    it("overwrites the value stored under an existing id", async () => {
+      const { store } = handle;
+      await store.set("a", { userId: "7" });
+      await store.set("a", { userId: "8" });
+      await expect(store.get("a")).resolves.toEqual({ userId: "8" });
+    });
+
+    it("keeps the values of different ids independent", async () => {
+      const { store } = handle;
+      await store.set("a", { userId: "7" });
+      await store.set("b", { userId: "9" });
+      await expect(store.get("a")).resolves.toEqual({ userId: "7" });
+      await expect(store.get("b")).resolves.toEqual({ userId: "9" });
+      await store.delete("a");
+      await expect(store.get("b")).resolves.toEqual({ userId: "9" });
+    });
+
+    it("deleting an unknown id does not fail", async () => {
+      const { store } = handle;
+      await expect(store.delete("missing")).resolves.toBeUndefined();
+      await expect(store.get("missing")).resolves.toBeUndefined();
+    });
+  });
+}

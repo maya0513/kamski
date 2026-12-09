@@ -7,6 +7,10 @@ import {
   type SessionManager,
   type SessionStore,
 } from "../src/index.ts";
+import {
+  describeSessionStoreContract,
+  type SessionStoreContractData,
+} from "./session-store-contract.ts";
 
 interface Data {
   userId: string;
@@ -65,16 +69,10 @@ async function tick(): Promise<void> {
   });
 }
 
-describe("createMemorySessionStore", () => {
-  it("stores, reads, and deletes values", async () => {
-    const store = createMemorySessionStore<Data>();
-    await expect(store.get("a")).resolves.toBeUndefined();
-    await store.set("a", { userId: "7" });
-    await expect(store.get("a")).resolves.toEqual({ userId: "7" });
-    await store.delete("a");
-    await expect(store.get("a")).resolves.toBeUndefined();
-  });
-});
+describeSessionStoreContract("createMemorySessionStore", () => ({
+  cleanup: () => {},
+  store: createMemorySessionStore<SessionStoreContractData>(),
+}));
 
 describe("parseCookies", () => {
   it("parses pairs, trims spaces, and skips malformed fragments", () => {
