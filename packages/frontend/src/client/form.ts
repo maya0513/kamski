@@ -1,17 +1,30 @@
-import type { FileValue } from "@kamski-js/backend";
-import { ValidationError, type ApiCallInput, type ValidationIssue } from "./api-client.ts";
+import type { FileValue, FileValueBrand } from "@kamski-js/backend";
+import {
+  ValidationError,
+  type ApiBodyField,
+  type ApiCallInput,
+  type ValidationIssue,
+} from "./api-client.ts";
 
 export type FormValues = Record<string, FormDataEntryValue>;
 
-export type FormFieldValue<T> = T extends FileValue
-  ? File
-  : T extends readonly (infer U)[]
-    ? FormFieldValue<U>
+export type FormFieldValue<T> = T extends readonly (infer U)[]
+  ? FormFieldValue<U>[]
+  : T extends FileValue
+    ? FileValueBrand extends keyof T
+      ? File
+      : string
     : string;
 
 export type FormValuesOf<E> =
   ApiCallInput<E> extends { body: infer B }
-    ? { [K in keyof B]: FormFieldValue<B[K]> }
+    ? B extends FileValue
+      ? Record<string, never>
+      : B extends readonly unknown[]
+        ? Record<string, never>
+        : B extends object
+          ? { [K in keyof B]: FormFieldValue<B[K]> }
+          : Record<string, never>
     : Record<string, never>;
 
 export function validationIssuesByField(
@@ -31,10 +44,41 @@ export function validationIssuesByField(
   return byField;
 }
 
-function collectFormValues(form: HTMLFormElement): FormValues {
-  const values: FormValues = {};
+export interface FormFieldBinding {
+  readonly name: string;
+  readonly errorFor: string;
+}
+
+export type FormFields<Values> = Readonly<Record<keyof Values & string, FormFieldBinding>>;
+
+export interface BindFormOptions<Values = FormValues> {
+  onSubmit(values: Values): Promise<void> | void;
+  onError(error: unknown): void;
+  onSuccess?(): void;
+  externalFields?: readonly (keyof Values & string)[];
+}
+
+export interface FormControls<Values> {
+  readonly fields: FormFields<Values>;
+  bind(form: HTMLFormElement, options: BindFormOptions<Values>): () => void;
+}
+
+type CollectedValues = Record<string, FormDataEntryValue | FormDataEntryValue[]>;
+
+function collectFormValues(
+  form: HTMLFormElement,
+  arrayFields?: ReadonlySet<string>,
+): CollectedValues {
+  const values: CollectedValues = {};
   for (const [name, value] of new FormData(form).entries()) {
-    if (!Object.hasOwn(values, name)) {
+    if (arrayFields?.has(name) === true) {
+      const existing = values[name];
+      if (Array.isArray(existing)) {
+        existing.push(value);
+      } else {
+        values[name] = [value];
+      }
+    } else if (!Object.hasOwn(values, name)) {
       values[name] = value;
     }
   }
@@ -66,21 +110,58 @@ function showValidationErrors(form: HTMLFormElement, issues: readonly Validation
   }
 }
 
-export interface BindFormOptions<Values = FormValues> {
-  onSubmit(values: Values): Promise<void> | void;
-  onError(error: unknown): void;
-  onSuccess?(): void;
+function warnMissingRequiredFields(
+  form: HTMLFormElement,
+  bodyFields: Record<string, ApiBodyField>,
+  externalFields: readonly string[] | undefined,
+): void {
+  const missing: string[] = [];
+  for (const [name, field] of Object.entries(bodyFields)) {
+    if (
+      field.required === true &&
+      externalFields?.includes(name) !== true &&
+      form.elements.namedItem(name) === null
+    ) {
+      missing.push(name);
+    }
+  }
+  if (missing.length > 0) {
+    const list = missing.map((name) => `"${name}"`).join(", ");
+    console.warn(
+      `kamski: the form does not provide required field(s) ${list} declared by the endpoint; their submitted values will be undefined unless they are supplied outside the form`,
+    );
+  }
 }
 
-export function bindForm<Values = FormValues>(
+function arrayFieldNames(
+  bodyFields: Record<string, ApiBodyField> | undefined,
+): ReadonlySet<string> | undefined {
+  if (bodyFields === undefined) {
+    return undefined;
+  }
+  const names = new Set<string>();
+  for (const [name, field] of Object.entries(bodyFields)) {
+    if (field.array === true) {
+      names.add(name);
+    }
+  }
+  return names;
+}
+
+function bindFormInternal<Values>(
   form: HTMLFormElement,
   options: BindFormOptions<Values>,
+  bodyFields?: Record<string, ApiBodyField>,
 ): () => void {
+  if (bodyFields !== undefined) {
+    warnMissingRequiredFields(form, bodyFields, options.externalFields);
+  }
+  const arrayFields = arrayFieldNames(bodyFields);
   const run = async (event: Event): Promise<void> => {
     event.preventDefault();
     clearValidationErrors(form);
     try {
-      await options.onSubmit(collectFormValues(form) as unknown as Values);
+      await options.onSubmit(collectFormValues(form, arrayFields) as unknown as Values);
     } catch (error) {
       if (error instanceof ValidationError) {
         showValidationErrors(form, error.issues);
@@ -99,5 +180,27 @@ export function bindForm<Values = FormValues>(
   form.addEventListener("submit", listener);
   return (): void => {
     form.removeEventListener("submit", listener);
+  };
+}
+
+export function bindForm<Values = FormValues>(
+  form: HTMLFormElement,
+  options: BindFormOptions<Values>,
+): () => void {
+  return bindFormInternal(form, options);
+}
+
+export function createFormControls<Values>(
+  bodyFields: Record<string, ApiBodyField> | undefined,
+): FormControls<Values> {
+  const fields: Record<string, FormFieldBinding> = {};
+  if (bodyFields !== undefined) {
+    for (const name of Object.keys(bodyFields)) {
+      fields[name] = { errorFor: name, name };
+    }
+  }
+  return {
+    bind: (form, options) => bindFormInternal(form, options, bodyFields),
+    fields: fields as FormFields<Values>,
   };
 }

@@ -4,6 +4,7 @@ import type { FileValue } from "@kamski-js/backend";
 import { ValidationError } from "../src/client/api-client.ts";
 import {
   bindForm,
+  createFormControls,
   validationIssuesByField,
   type FormValues,
   type FormValuesOf,
@@ -16,6 +17,23 @@ function setupForm(): HTMLFormElement {
     '<input name="text" value="second">',
     '<input name="title" value="T">',
     '<p data-kamski-error-for="text"></p>',
+    '<p data-kamski-error-for="title"></p>',
+    "</form>",
+  ].join("");
+  const form = document.querySelector("form");
+  if (!(form instanceof HTMLFormElement)) {
+    throw new TypeError("form element missing");
+  }
+  return form;
+}
+
+function setupArrayForm(): HTMLFormElement {
+  document.body.innerHTML = [
+    "<form>",
+    '<input name="title" value="T">',
+    '<input name="title" value="second">',
+    '<input name="tags" value="a">',
+    '<input name="tags" value="b">',
     '<p data-kamski-error-for="title"></p>',
     "</form>",
   ].join("");
@@ -236,16 +254,99 @@ describe("form value types", () => {
     }>();
   });
 
-  it("maps array fields to a single entry value, matching first-entry collection", () => {
+  it("maps array fields to arrays of entry values, matching declaration-aware collection", () => {
     type WithArrays = FakeEndpoint<
       { body: FakeSchema<{ photos: FileValue[]; tags: string[] }> },
       { ok: boolean }
     >;
-    expectTypeOf<FormValuesOf<WithArrays>>().toEqualTypeOf<{ photos: File; tags: string }>();
+    expectTypeOf<FormValuesOf<WithArrays>>().toEqualTypeOf<{ photos: File[]; tags: string[] }>();
+  });
+
+  it("does not mistake a file-shaped object field for a file field", () => {
+    interface FileShaped {
+      name: string;
+      type: string;
+      size: number;
+      arrayBuffer(): Promise<ArrayBuffer>;
+      text(): Promise<string>;
+    }
+    type WithLookalike = FakeEndpoint<
+      { body: FakeSchema<{ doc: FileShaped; title: string }> },
+      { ok: boolean }
+    >;
+    expectTypeOf<FormValuesOf<WithLookalike>>().toEqualTypeOf<{ doc: string; title: string }>();
   });
 
   it("has no fields for an endpoint without a body", () => {
     type Health = FakeEndpoint<Record<string, never>, { ok: boolean }>;
     expectTypeOf<FormValuesOf<Health>>().toEqualTypeOf<Record<string, never>>();
+  });
+
+  it("has no fields for a non-object body", () => {
+    type TextBody = FakeEndpoint<{ body: FakeSchema<string> }, { ok: boolean }>;
+    expectTypeOf<FormValuesOf<TextBody>>().toEqualTypeOf<Record<string, never>>();
+    type ArrayBody = FakeEndpoint<{ body: FakeSchema<string[]> }, { ok: boolean }>;
+    expectTypeOf<FormValuesOf<ArrayBody>>().toEqualTypeOf<Record<string, never>>();
+    type FileBody = FakeEndpoint<{ body: FakeSchema<FileValue> }, { ok: boolean }>;
+    expectTypeOf<FormValuesOf<FileBody>>().toEqualTypeOf<Record<string, never>>();
+  });
+});
+
+describe("createFormControls", () => {
+  it("exposes field bindings named by the declaration", () => {
+    const controls = createFormControls({ photo: { required: true }, title: { required: true } });
+    expect(controls.fields).toEqual({
+      photo: { errorFor: "photo", name: "photo" },
+      title: { errorFor: "title", name: "title" },
+    });
+  });
+
+  it("has no fields without declaration metadata", () => {
+    const controls = createFormControls(undefined);
+    expect(controls.fields).toEqual({});
+  });
+
+  it("collects every entry for array fields and the first entry for scalar fields", async () => {
+    const form = setupArrayForm();
+    const controls = createFormControls({
+      tags: { array: true, required: true },
+      title: { required: true },
+    });
+    const onSubmit = vi.fn((_values: unknown): void => undefined);
+    controls.bind(form, { onError: vi.fn(), onSubmit });
+    submit(form);
+    await flush();
+    expect(onSubmit).toHaveBeenCalledWith({ tags: ["a", "b"], title: "T" });
+  });
+
+  it("warns when a required field is missing from the form", () => {
+    const form = setupArrayForm();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const controls = createFormControls({
+      photo: { required: true },
+      title: { required: true },
+    });
+    controls.bind(form, { onError: vi.fn(), onSubmit: vi.fn() });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain('"photo"');
+  });
+
+  it("does not warn for required fields supplied outside the form", () => {
+    const form = setupArrayForm();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const controls = createFormControls<{ items: string[]; title: string }>({
+      items: { array: true, required: true },
+      title: { required: true },
+    });
+    controls.bind(form, { externalFields: ["items"], onError: vi.fn(), onSubmit: vi.fn() });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("does not warn when every required field is present", () => {
+    const form = setupArrayForm();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const controls = createFormControls({ tags: { array: true }, title: { required: true } });
+    controls.bind(form, { onError: vi.fn(), onSubmit: vi.fn() });
+    expect(warn).not.toHaveBeenCalled();
   });
 });

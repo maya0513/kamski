@@ -1,4 +1,5 @@
 import type { Issue } from "@kamski-js/backend";
+import { createFormControls, type FormControls, type FormValuesOf } from "./form.ts";
 
 export type ValidationIssue = Issue;
 
@@ -46,11 +47,17 @@ export type ApiCallInput<E> = E extends { readonly __types?: { input: infer S } 
 
 export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O } } ? O : unknown;
 
+export interface ApiBodyField {
+  array?: boolean;
+  required?: boolean;
+}
+
 export interface ApiRouteData {
   key: string;
   method: string;
   path: string;
   multipart?: boolean;
+  bodyFields?: Record<string, ApiBodyField>;
 }
 
 export interface ApiRequestInput {
@@ -73,6 +80,7 @@ export interface ApiClient<Map> {
     key: K,
     input?: ApiCallInput<Map[K]>,
   ): Promise<ApiCallOutput<Map[K]>>;
+  form<K extends keyof Map & string>(key: K): FormControls<FormValuesOf<Map[K]>>;
 }
 
 function scalarText(value: unknown, where: string): string {
@@ -239,6 +247,13 @@ export function createApiClient<Map>(
       }),
     baseUrl = options?.baseUrl ?? "";
   const client: ApiClient<Map> = {
+    form: <K extends keyof Map & string>(key: K): FormControls<FormValuesOf<Map[K]>> => {
+      const route = byKey.get(key);
+      if (route === undefined) {
+        throw new Error(`unknown endpoint key: ${key}`);
+      }
+      return createFormControls<FormValuesOf<Map[K]>>(route.bodyFields);
+    },
     request: async <K extends keyof Map & string>(
       key: K,
       input?: ApiCallInput<Map[K]>,
