@@ -190,34 +190,43 @@ describe("body size limit", () => {
     await expect(response.json()).resolves.toEqual({ text: "x".repeat(89) });
   });
 
-  it("accepts a multipart body whose measured total is exactly the limit", async () => {
-    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 30 });
-    const request = requestWithStreamedBody(
-      "http://localhost/upload",
-      multipartPayload("x".repeat(25)),
-      {
-        contentType: "multipart/form-data; boundary=----kamski-test",
+  it("rejects a JSON body whose decoded text exceeds the limit the raw bytes fit", async () => {
+    const head = new TextEncoder().encode('{"text":"');
+    const tail = new TextEncoder().encode('"}');
+    const content = new Uint8Array(100).fill(233);
+    const raw = new Uint8Array(head.length + content.length + tail.length);
+    raw.set(head, 0);
+    raw.set(content, head.length);
+    raw.set(tail, head.length + content.length);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(raw);
+        controller.close();
       },
-    );
-    const response = await dispatch(request);
-    expect(response.status).toBe(200);
-    const body = (await response.json()) as { size: number; title: string };
-    expect(body.title).toBe("hello");
-    expect(body.size).toBe(25);
-  });
-
-  it("rejects multipart bodies whose measured total exceeds the limit", async () => {
-    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 30 });
-    const request = requestWithStreamedBody(
-      "http://localhost/upload",
-      multipartPayload("x".repeat(40)),
-      {
-        contentType: "multipart/form-data; boundary=----kamski-test",
-      },
-    );
+    });
+    const request = new Request("http://localhost/echo", {
+      body: stream,
+      duplex: "half",
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    } as RequestInit);
+    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 200 });
     const response = await dispatch(request);
     expect(response.status).toBe(413);
     await expect(response.json()).resolves.toEqual({ error: "payload_too_large" });
+  });
+
+  it("rejects a JSON request that carries no body as a validation failure", async () => {
+    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 100 });
+    const response = await dispatch(
+      new Request("http://localhost/echo", {
+        headers: { "content-type": "application/json" },
+        method: "POST",
+      }),
+    );
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { error: string };
+    expect(body.error).toBe("validation_failed");
   });
 
   it("does not apply the limit when the endpoint declares no body", async () => {
@@ -240,5 +249,133 @@ describe("body size limit", () => {
       }),
     );
     expect(response.status).toBe(413);
+  });
+});
+
+describe("multipart body size limit", () => {
+  it("accepts a multipart body whose byte size is exactly the limit", async () => {
+    const payload = multipartPayload("x".repeat(25));
+    const limit = new TextEncoder().encode(payload).length;
+    const dispatch = createDispatcher(routes, null, { maxBodyBytes: limit });
+    const request = requestWithStreamedBody("http://localhost/upload", payload, {
+      contentType: "multipart/form-data; boundary=----kamski-test",
+    });
+    const response = await dispatch(request);
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { size: number; title: string };
+    expect(body.title).toBe("hello");
+    expect(body.size).toBe(25);
+  });
+
+  it("rejects multipart bodies whose byte size exceeds the limit", async () => {
+    const payload = multipartPayload("x".repeat(25));
+    const limit = new TextEncoder().encode(payload).length - 1;
+    const dispatch = createDispatcher(routes, null, { maxBodyBytes: limit });
+    const request = requestWithStreamedBody("http://localhost/upload", payload, {
+      contentType: "multipart/form-data; boundary=----kamski-test",
+    });
+    const response = await dispatch(request);
+    expect(response.status).toBe(413);
+    await expect(response.json()).resolves.toEqual({ error: "payload_too_large" });
+  });
+
+  it("rejects a multipart body by Content-Length before parsing it", async () => {
+    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 100 });
+    const request = requestWithStreamedBody(
+      "http://localhost/upload",
+      multipartPayload("x".repeat(25)),
+      {
+        contentType: "multipart/form-data; boundary=----kamski-test",
+        headers: { "content-length": "9999" },
+      },
+    );
+    const response = await dispatch(request);
+    expect(response.status).toBe(413);
+    await expect(response.json()).resolves.toEqual({ error: "payload_too_large" });
+  });
+
+  it("stops reading a multipart body without Content-Length once it passes the limit", async () => {
+    let pulls = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        controller.enqueue(new Uint8Array(1000).fill(0x61));
+      },
+    });
+    const request = new Request("http://localhost/upload", {
+      body: stream,
+      duplex: "half",
+      headers: { "content-type": "multipart/form-data; boundary=----kamski-test" },
+      method: "POST",
+    } as RequestInit);
+    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 5000 });
+    const response = await dispatch(request);
+    expect(response.status).toBe(413);
+    await expect(response.json()).resolves.toEqual({ error: "payload_too_large" });
+    expect(pulls).toBeLessThan(20);
+  });
+
+  it("rejects a multipart body whose decoded fields exceed the limit the raw body fits", async () => {
+    const boundary = "----kamski-test";
+    const head = new TextEncoder().encode(
+      `--${boundary}\r\nContent-Disposition: form-data; name="title"\r\n\r\n`,
+    );
+    const tail = new TextEncoder().encode(`\r\n--${boundary}--\r\n`);
+    const content = new Uint8Array(100).fill(233);
+    const raw = new Uint8Array(head.length + content.length + tail.length);
+    raw.set(head, 0);
+    raw.set(content, head.length);
+    raw.set(tail, head.length + content.length);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(raw);
+        controller.close();
+      },
+    });
+    const request = new Request("http://localhost/upload", {
+      body: stream,
+      duplex: "half",
+      headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+      method: "POST",
+    } as RequestInit);
+    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 200 });
+    const response = await dispatch(request);
+    expect(response.status).toBe(413);
+    await expect(response.json()).resolves.toEqual({ error: "payload_too_large" });
+  });
+
+  it("rejects a multipart request that carries no body as invalid form data", async () => {
+    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 100 });
+    const response = await dispatch(
+      new Request("http://localhost/upload", {
+        headers: { "content-type": "multipart/form-data; boundary=----kamski-test" },
+        method: "POST",
+      }),
+    );
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { error: string; issues: { code: string }[] };
+    expect(body.error).toBe("validation_failed");
+    expect(body.issues[0]?.code).toBe("invalid_form_data");
+  });
+
+  it("rejects a multipart body sent without a content type as invalid form data", async () => {
+    const dispatch = createDispatcher(routes, null, { maxBodyBytes: 1000 });
+    const payload = multipartPayload("x".repeat(25));
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(payload));
+        controller.close();
+      },
+    });
+    const request = new Request("http://localhost/upload", {
+      body: stream,
+      duplex: "half",
+      method: "POST",
+    } as RequestInit);
+    const response = await dispatch(request);
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { error: string; issues: { code: string }[] };
+    expect(body.error).toBe("validation_failed");
+    expect(body.issues[0]?.code).toBe("invalid_form_data");
   });
 });

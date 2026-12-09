@@ -31,12 +31,6 @@ function parseJsonText(text: string): Result<unknown> {
 const bodyEncoder = new TextEncoder();
 
 function utf8LengthExceeds(text: string, limit: number): boolean {
-  if (text.length > limit) {
-    return true;
-  }
-  if (text.length * 3 <= limit) {
-    return false;
-  }
   return bodyEncoder.encode(text).length > limit;
 }
 
@@ -53,6 +47,48 @@ function payloadTooLarge(): Response {
   return json(413, { error: "payload_too_large" });
 }
 
+type CappedBody =
+  | { kind: "bytes"; bytes: Uint8Array<ArrayBuffer> }
+  | { kind: "exceeded" }
+  | { kind: "unavailable" };
+
+interface ChunkSink {
+  chunks: Uint8Array[];
+  total: number;
+  limit: number;
+}
+
+async function readBodyCapped(request: Request, limit: number): Promise<CappedBody> {
+  const { body } = request;
+  if (body === null) {
+    return { kind: "unavailable" };
+  }
+  const capped = await readChunks(body.getReader(), { chunks: [], limit, total: 0 });
+  return capped;
+}
+
+async function readChunks(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  sink: ChunkSink,
+): Promise<CappedBody> {
+  const step = await reader.read();
+  if (step.done) {
+    const bytes = new Uint8Array(sink.total);
+    let offset = 0;
+    for (const chunk of sink.chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return { bytes, kind: "bytes" };
+  }
+  sink.total += step.value.byteLength;
+  if (sink.total > sink.limit) {
+    return { kind: "exceeded" };
+  }
+  sink.chunks.push(step.value);
+  return readChunks(reader, sink);
+}
+
 async function readFormData(request: Request): Promise<FormData | null> {
   try {
     return await request.formData();
@@ -61,12 +97,27 @@ async function readFormData(request: Request): Promise<FormData | null> {
   }
 }
 
+function formDataRequest(request: Request, bytes: Uint8Array<ArrayBuffer>): Request {
+  const headers = new Headers();
+  const contentType = request.headers.get("content-type");
+  if (contentType !== null) {
+    headers.set("content-type", contentType);
+  }
+  return new Request(request.url, { body: bytes, headers, method: request.method });
+}
+
 async function readMultipartValue(
   schema: Schema<unknown>,
   request: Request,
   maxBodyBytes: number,
 ): Promise<BodyOutcome> {
-  const form = await readFormData(request);
+  const capped = await readBodyCapped(request, maxBodyBytes);
+  if (capped.kind === "exceeded") {
+    return { issues: [], response: payloadTooLarge() };
+  }
+  const form = await readFormData(
+    capped.kind === "bytes" ? formDataRequest(request, capped.bytes) : request,
+  );
   if (form === null) {
     return {
       issues: [],
@@ -122,7 +173,12 @@ export async function readBodyValue(
   if (isMultipartBody(spec)) {
     return readMultipartValue(spec.schema, request, maxBodyBytes);
   }
-  const text = await request.text();
+  const capped = await readBodyCapped(request, maxBodyBytes);
+  if (capped.kind === "exceeded") {
+    return { issues: [], response: payloadTooLarge() };
+  }
+  const text =
+    capped.kind === "bytes" ? new TextDecoder().decode(capped.bytes) : await request.text();
   if (utf8LengthExceeds(text, maxBodyBytes)) {
     return { issues: [], response: payloadTooLarge() };
   }
