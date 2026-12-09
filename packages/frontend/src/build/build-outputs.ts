@@ -2,9 +2,17 @@ import { cp, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import type { collectBackendInputs } from "./backend-inputs.ts";
 import { openapiArg, type RenderedRoute } from "./build-helpers.ts";
+import { loadVite } from "./lazy-vite.ts";
 import { navigationSpread } from "../routing/navigation.ts";
+import { islandNameFromFile } from "../render/island.ts";
 import type { KamskiConfig } from "../config.ts";
-import { routeTypesSource, serverEntrySource, serverEntryTypesSource } from "./server-entry.ts";
+import {
+  islandEntrySource,
+  loaderEntrySource,
+  routeTypesSource,
+  serverEntrySource,
+  serverEntryTypesSource,
+} from "./server-entry.ts";
 import type { buildRouteManifest } from "../routing/manifest.ts";
 import { renderDocument } from "../render/render.ts";
 import { renderSitemapXml } from "./sitemap.ts";
@@ -189,4 +197,69 @@ export async function writeServerEntry(args: {
   );
   await writeFile(join(args.workDir, "types.d.ts"), routeTypesSource({ pages: args.pages }));
   return serverEntry;
+}
+
+export interface ClientAssetsArgs {
+  root: string;
+  workDir: string;
+  outDir: string;
+  islandFiles: string[];
+  islandsAbs: string;
+  usedIslandNames: Set<string>;
+  frameworkClient: string;
+  alias: { find: string | RegExp; replacement: string }[];
+  written: string[];
+  navigation: boolean;
+}
+
+export interface ViteBuildOutput {
+  output: { fileName: string }[];
+}
+
+export async function buildClientAssets(args: ClientAssetsArgs): Promise<string> {
+  const islandInputs: Record<string, string> = {};
+  for (const file of args.islandFiles) {
+    const name = islandNameFromFile(file);
+    if (args.usedIslandNames.has(name)) {
+      const entry = join(args.workDir, `entry-island-${name}.tsx`);
+      await writeFile(entry, islandEntrySource(join(args.islandsAbs, file)));
+      islandInputs[`islands/${name}`] = entry;
+    }
+  }
+  const loaderEntry = join(args.workDir, "entry-client.tsx");
+  await writeFile(
+    loaderEntry,
+    loaderEntrySource(args.frameworkClient, { navigation: args.navigation }),
+  );
+  const { build: viteBuild } = await loadVite();
+  const assetsDir = join(args.outDir, "assets"),
+    frameworkRoot = join(dirname(args.frameworkClient), ".."),
+    clientBuild = (await viteBuild({
+      root: args.root,
+      configFile: false,
+      publicDir: false,
+      logLevel: "warn",
+      oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
+      resolve: { alias: args.alias },
+      build: {
+        outDir: assetsDir,
+        emptyOutDir: true,
+        lib: { entry: { client: loaderEntry, ...islandInputs }, formats: ["es"] },
+        rolldownOptions: {
+          output: { entryFileNames: "[name].js", chunkFileNames: "shared-[hash].js", minify: true },
+          treeshake: {
+            moduleSideEffects: (id: string): boolean => {
+              const path = id.replace(/\?.*$/u, "");
+              return !path.startsWith(`${frameworkRoot}/`);
+            },
+          },
+        },
+      },
+    })) as ViteBuildOutput[];
+  for (const built of clientBuild) {
+    for (const item of built.output) {
+      args.written.push(relative(args.root, join(assetsDir, item.fileName)));
+    }
+  }
+  return "/assets/client.js";
 }

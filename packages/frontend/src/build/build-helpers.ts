@@ -3,6 +3,7 @@ import { cp, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { clientModuleSource } from "./client-module.ts";
+import { islandNameFromFile } from "../render/island.ts";
 import type { KamskiConfig } from "../config.ts";
 import type { PageMeta, RenderMode } from "../routing/manifest.ts";
 import type { RenderedPage } from "../render/render.ts";
@@ -81,6 +82,17 @@ const defaultExportPatterns = [
 
 export function islandFileHasDefaultExport(source: string): boolean {
   return defaultExportPatterns.some((pattern) => pattern.test(source));
+}
+
+export function assertUniqueIslandNames(files: readonly string[]): void {
+  const seen = new Set<string>();
+  for (const file of files) {
+    const name = islandNameFromFile(file);
+    if (seen.has(name)) {
+      throw new Error(`duplicate island name "${name}" (from ${file})`);
+    }
+    seen.add(name);
+  }
 }
 
 export async function assertIslandDefaultExports(args: {

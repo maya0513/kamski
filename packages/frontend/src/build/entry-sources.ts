@@ -47,11 +47,12 @@ export function workerEntrySource(args: {
   pages: string[];
   hasNotfound: boolean;
   hasError: boolean;
+  entryModule?: string;
 }): string {
   return [
     "// kamski build が生成する Cloudflare Workers エントリ。型検査は利用者プロジェクト側で行う。",
     `import { createWorker } from ${JSON.stringify(args.frameworkCloudflare)};`,
-    'import * as entry from "../server/entry-server.js";',
+    `import * as entry from ${JSON.stringify(args.entryModule ?? "../server/entry-server.js")};`,
     "export default createWorker({",
     `  config: ${JSON.stringify(args.config)},`,
     "  entry,",

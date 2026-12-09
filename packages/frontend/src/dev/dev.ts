@@ -17,10 +17,12 @@ import {
   type ServerEntryModule,
 } from "../build/build.ts";
 import { collectBackendInputs } from "../build/backend-inputs.ts";
+import { prepareWorkersVariants } from "../build/workers-variants.ts";
 import { type KamskiConfig, resolveConfig } from "../config.ts";
 import { createRequestHandler } from "./dev-http.ts";
 import {
   assertIslandDefaultExports,
+  assertUniqueIslandNames,
   generateClientModuleEarly,
   pageCacheModuleSource,
 } from "../build/build-helpers.ts";
@@ -64,6 +66,7 @@ export interface DevContext {
   stamp: number;
   clients: Set<ServerResponse>;
   vite: ViteDevServer | null;
+  workersVariants: number;
 }
 
 function sharedViteOptions(
@@ -85,6 +88,11 @@ async function scanFeedFiles(root: string, config: KamskiConfig): Promise<string
   return files.filter((file) => file.endsWith(".ts"));
 }
 
+async function prepareVariantChecks(ctx: DevContext, config: KamskiConfig): Promise<void> {
+  const pairs = await prepareWorkersVariants({ config, root: ctx.root, workDir: ctx.workDir });
+  ctx.workersVariants = pairs.length;
+}
+
 async function buildPass(ctx: DevContext, notify = true): Promise<void> {
   try {
     const config = await loadAppConfig(ctx.root);
@@ -96,15 +104,9 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       feedsFiles = await scanFeedFiles(ctx.root, config),
       allIslandFiles = await scanFiles(islandsAbs),
       islandFiles = allIslandFiles.filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
-    const seen = new Set<string>();
-    for (const file of islandFiles) {
-      const name = islandNameFromFile(file);
-      if (seen.has(name)) {
-        throw new Error(`duplicate island name "${name}" (from ${file})`);
-      }
-      seen.add(name);
-    }
+    assertUniqueIslandNames(islandFiles);
     await assertIslandDefaultExports({ files: islandFiles, islandsAbs });
+    await prepareVariantChecks(ctx, config);
     const framework = frameworkEntries(),
       serverEntry = join(ctx.workDir, "entry-server.tsx");
     await writeFile(join(ctx.workDir, "page-cache.ts"), pageCacheModuleSource(framework.internal));
@@ -141,12 +143,7 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
         serverFile: backendInputs.serverFile,
       }),
     );
-    await writeFile(
-      join(ctx.workDir, "types.d.ts"),
-      routeTypesSource({
-        pages: manifest.routes,
-      }),
-    );
+    await writeFile(join(ctx.workDir, "types.d.ts"), routeTypesSource({ pages: manifest.routes }));
     const expectedEntries = new Set(
         islandFiles.map((file) => `entry-island-${islandNameFromFile(file)}.tsx`),
       ),
@@ -300,8 +297,14 @@ export async function startDevServer(
     status: { error: "not built yet" },
     vite: null,
     workDir,
+    workersVariants: 0,
   };
   await buildPass(ctx);
+  if (ctx.workersVariants > 0) {
+    console.log(
+      `kamski dev: ${ctx.workersVariants} workers variant(s) found; dev always uses the default module graph, so variants take effect only in the Workers build`,
+    );
+  }
   const http: Server = createServer(createRequestHandler(ctx));
   const framework = frameworkEntries();
   ctx.vite = await createViteServer({

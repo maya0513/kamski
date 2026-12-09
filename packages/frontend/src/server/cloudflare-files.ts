@@ -86,6 +86,7 @@ export async function writeCloudflareOutput(args: {
   hasNotfound: boolean;
   hasError: boolean;
   stash?: string | null;
+  workersBundle?: boolean;
 }): Promise<void> {
   const dir = join(args.workDir, "cloudflare");
   await mkdir(dir, { recursive: true });
@@ -93,6 +94,10 @@ export async function writeCloudflareOutput(args: {
     join(dir, "worker.ts"),
     workerEntrySource({
       config: args.config,
+      entryModule:
+        args.workersBundle === true
+          ? "../server/entry-server.workers.js"
+          : "../server/entry-server.js",
       frameworkCloudflare: frameworkCloudflarePath(),
       hasError: args.hasError,
       hasNotfound: args.hasNotfound,

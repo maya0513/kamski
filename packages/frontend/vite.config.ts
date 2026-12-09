@@ -199,6 +199,14 @@ export default defineConfig({
         },
       },
       {
+        // 生成エントリの書き出しは作業ディレクトリを共有するため逐次。Vite のビルド結果は形が固定される動的境界。
+        files: ["src/build/build-outputs.ts"],
+        rules: {
+          "no-await-in-loop": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
         // ルートの契約がメソッド名を大文字の名前付き export にするため、その名前だけ例外にする。
         // ページモジュールの集約点では、props がページごとに異なる default の変換が1か所だけ残る。
         files: ["src/routing/manifest.ts"],

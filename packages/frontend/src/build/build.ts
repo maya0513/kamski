@@ -1,14 +1,28 @@
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import { dirname, join, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import type { Plugin } from "vite-plus";
 import { collectBackendInputs, frameworkDir } from "./backend-inputs.ts";
-import { writeBuildExtras, writeRenderedPages, writeServerEntry } from "./build-outputs.ts";
+import {
+  buildClientAssets,
+  writeBuildExtras,
+  writeRenderedPages,
+  writeServerEntry,
+  type ViteBuildOutput,
+} from "./build-outputs.ts";
+import {
+  assertWorkersBundleFreeOfNodeBuiltins,
+  buildWorkersVariantBundle,
+  moduleRecorderPlugin,
+  prepareWorkersVariants,
+  unusedVariantNotes,
+  type WorkersVariantPair,
+} from "./workers-variants.ts";
 import { prepareWorkDir, writeCloudflareOutput } from "../server/cloudflare-files.ts";
 import { generateImages } from "./image-generation.ts";
 import type { DispatchHooks } from "@kamski-js/backend";
 import { type KamskiConfig, resolveConfig } from "../config.ts";
-import { islandNameFromFile } from "../render/island.ts";
 import { loadVite } from "./lazy-vite.ts";
 import {
   buildRouteManifest,
@@ -21,6 +35,7 @@ import type { RuntimeRenderResult } from "../routing/runtime.ts";
 import {
   assertIslandDefaultExports,
   assertNoPublicSsrCollisions,
+  assertUniqueIslandNames,
   copyPublicFiles,
   generateClientModuleEarly,
   pageCacheModuleSource,
@@ -31,7 +46,6 @@ import {
 } from "./build-helpers.ts";
 
 export { scanFiles } from "./build-helpers.ts";
-import { islandEntrySource, loaderEntrySource } from "./server-entry.ts";
 
 export { clientModuleSource } from "./client-module.ts";
 export {
@@ -169,18 +183,67 @@ async function buildServerBundle(args: {
   entry: string;
   outDir: string;
   root: string;
-}): Promise<void> {
+  emptyOutDir?: boolean;
+  plugins?: Plugin[];
+}): Promise<string[]> {
   const { build: viteBuild } = await loadVite();
-  await viteBuild({
-    build: { emptyOutDir: true, outDir: args.outDir, ssr: args.entry },
+  const built = await viteBuild({
+    build: { emptyOutDir: args.emptyOutDir ?? true, outDir: args.outDir, ssr: args.entry },
     configFile: false,
     ssr: { external: ["@preact/signals", "@preact/signals-core"] },
     publicDir: false,
     logLevel: "warn",
     oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
+    ...(args.plugins === undefined ? {} : { plugins: args.plugins }),
     resolve: { alias: args.alias },
     root: args.root,
   });
+  const outputs = [built].flat() as ViteBuildOutput[];
+  return outputs.flatMap((output) => output.output.map((item) => item.fileName));
+}
+
+async function buildServerBundles(args: {
+  alias: { find: string | RegExp; replacement: string }[];
+  frameworkInternal: string;
+  root: string;
+  serverEntry: string;
+  variantPairs: readonly WorkersVariantPair[];
+  workDir: string;
+}): Promise<{ usedModules: Set<string>; workersBundle: boolean }> {
+  const usedModules = new Set<string>(),
+    serverDir = join(args.workDir, "server"),
+    mainBundleFiles = await buildServerBundle({
+      alias: args.alias,
+      entry: args.serverEntry,
+      outDir: serverDir,
+      plugins: [moduleRecorderPlugin(usedModules)],
+      root: args.root,
+    });
+  const workersBundleFiles =
+    args.variantPairs.length === 0
+      ? null
+      : await buildWorkersVariantBundle({
+          buildBundle: async (entry, plugins, emptyOutDir) => {
+            const files = await buildServerBundle({
+              alias: args.alias,
+              emptyOutDir,
+              entry,
+              outDir: serverDir,
+              plugins,
+              root: args.root,
+            });
+            return files;
+          },
+          entry: args.serverEntry,
+          frameworkInternal: args.frameworkInternal,
+          pairs: args.variantPairs,
+          workDir: args.workDir,
+        });
+  await assertWorkersBundleFreeOfNodeBuiltins({
+    bundleDir: serverDir,
+    files: workersBundleFiles ?? mainBundleFiles,
+  });
+  return { usedModules, workersBundle: workersBundleFiles !== null };
 }
 
 async function scanFeedFiles(root: string, config: KamskiConfig): Promise<string[]> {
@@ -204,18 +267,12 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     allIslandFiles = await scanFiles(islandsAbs),
     islandFiles = allIslandFiles.filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
 
-  const seenIslandNames = new Set<string>();
-  for (const file of islandFiles) {
-    const name = islandNameFromFile(file);
-    if (seenIslandNames.has(name)) {
-      throw new Error(`duplicate island name "${name}" (from ${file})`);
-    }
-    seenIslandNames.add(name);
-  }
+  assertUniqueIslandNames(islandFiles);
   await assertIslandDefaultExports({ files: islandFiles, islandsAbs });
 
   const cloudflareStash = await prepareWorkDir(workDir);
   await writeFile(join(workDir, "page-cache.ts"), pageCacheModuleSource(framework.internal));
+  const variantPairs = await prepareWorkersVariants({ config, root, workDir });
 
   const images = await generateImages({
     config,
@@ -255,7 +312,14 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     workDir,
   });
 
-  await buildServerBundle({ alias, entry: serverEntry, outDir: join(workDir, "server"), root });
+  const { usedModules, workersBundle } = await buildServerBundles({
+    alias,
+    frameworkInternal: framework.internal,
+    root,
+    serverEntry,
+    variantPairs,
+    workDir,
+  });
   const serverModuleImport: unknown = await import(
     pathToFileURL(join(workDir, "server", "entry-server.js")).href
   );
@@ -265,6 +329,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     serverModule.pageModes,
   );
   const { routes, skipped, notes } = partitionRendered(await serverModule.renderAll(config));
+  notes.push(...unusedVariantNotes(variantPairs, usedModules));
   const feedOutputs = await serverModule.renderFeeds();
 
   const written: string[] = [];
@@ -316,6 +381,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     root,
     stash: cloudflareStash,
     workDir,
+    workersBundle,
   });
   if (config.openapi !== undefined) {
     await writeOpenApiDocument({
@@ -330,71 +396,5 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   const endpoints = serverModule.endpointList.toSorted((a, b) =>
     `${a.method} ${a.path}`.localeCompare(`${b.method} ${b.path}`),
   );
-  const sortedWritten = written.toSorted();
-  return { endpoints, notes, outDir, skipped, written: sortedWritten };
-}
-
-interface ClientAssetsArgs {
-  root: string;
-  workDir: string;
-  outDir: string;
-  islandFiles: string[];
-  islandsAbs: string;
-  usedIslandNames: Set<string>;
-  frameworkClient: string;
-  alias: { find: string | RegExp; replacement: string }[];
-  written: string[];
-  navigation: boolean;
-}
-
-interface ViteBuildOutput {
-  output: { fileName: string }[];
-}
-
-async function buildClientAssets(args: ClientAssetsArgs): Promise<string> {
-  const islandInputs: Record<string, string> = {};
-  for (const file of args.islandFiles) {
-    const name = islandNameFromFile(file);
-    if (args.usedIslandNames.has(name)) {
-      const entry = join(args.workDir, `entry-island-${name}.tsx`);
-      await writeFile(entry, islandEntrySource(join(args.islandsAbs, file)));
-      islandInputs[`islands/${name}`] = entry;
-    }
-  }
-  const loaderEntry = join(args.workDir, "entry-client.tsx");
-  await writeFile(
-    loaderEntry,
-    loaderEntrySource(args.frameworkClient, { navigation: args.navigation }),
-  );
-  const { build: viteBuild } = await loadVite();
-  const assetsDir = join(args.outDir, "assets"),
-    frameworkRoot = join(dirname(args.frameworkClient), ".."),
-    clientBuild = (await viteBuild({
-      root: args.root,
-      configFile: false,
-      publicDir: false,
-      logLevel: "warn",
-      oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
-      resolve: { alias: args.alias },
-      build: {
-        outDir: assetsDir,
-        emptyOutDir: true,
-        lib: { entry: { client: loaderEntry, ...islandInputs }, formats: ["es"] },
-        rolldownOptions: {
-          output: { entryFileNames: "[name].js", chunkFileNames: "shared-[hash].js", minify: true },
-          treeshake: {
-            moduleSideEffects: (id: string): boolean => {
-              const path = id.replace(/\?.*$/u, "");
-              return !path.startsWith(`${frameworkRoot}/`);
-            },
-          },
-        },
-      },
-    })) as ViteBuildOutput[];
-  for (const built of clientBuild) {
-    for (const item of built.output) {
-      args.written.push(relative(args.root, join(assetsDir, item.fileName)));
-    }
-  }
-  return "/assets/client.js";
+  return { endpoints, notes, outDir, skipped, written: written.toSorted() };
 }
