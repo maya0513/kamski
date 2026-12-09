@@ -29,6 +29,7 @@ function packageJsonSource(name: string): string {
         "@types/node": "^26.6.10",
         cf: "^1.0.0",
         typescript: "^7.0.2",
+        wrangler: "^4.172.1",
       },
     },
     null,

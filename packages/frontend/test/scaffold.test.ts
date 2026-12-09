@@ -47,6 +47,7 @@ describe("scaffoldProject", () => {
       "@types/node": "^26.6.10",
       cf: "^1.0.0",
       typescript: "^7.0.2",
+      wrangler: "^4.172.1",
     });
     expect(pkg.dependencies["@kamski-js/frontend"]).toBe("^0.12.0");
     expect(pkg.dependencies["@kamski-js/backend"]).toBe("^0.12.0");
@@ -117,7 +118,12 @@ describe("scaffoldProject template contents", () => {
         "@preact/signals": "^2.11.4",
         preact: "^11.2.0",
       },
-      devDependencies: { "@types/node": "^26.6.10", cf: "^1.0.0", typescript: "^7.0.2" },
+      devDependencies: {
+        "@types/node": "^26.6.10",
+        cf: "^1.0.0",
+        typescript: "^7.0.2",
+        wrangler: "^4.172.1",
+      },
       name: "my-app",
       private: true,
       scripts: {
