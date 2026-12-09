@@ -1,7 +1,9 @@
+export type ReadonlyCtx<Ctx> = unknown extends Ctx ? Ctx : Readonly<Ctx>;
+
 export interface LoadContext<Ctx = unknown> {
   params: Record<string, string>;
   request: Request;
-  ctx: Ctx;
+  ctx: ReadonlyCtx<Ctx>;
 }
 
 export interface RedirectResult {

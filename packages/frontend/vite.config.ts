@@ -200,8 +200,10 @@ export default defineConfig({
       },
       {
         // ルートの契約がメソッド名を大文字の名前付き export にするため、その名前だけ例外にする。
+        // ページモジュールの集約点では、props がページごとに異なる default の変換が1か所だけ残る。
         files: ["src/routing/manifest.ts"],
         rules: {
+          "typescript/no-unsafe-type-assertion": "off",
           "new-cap": [
             "error",
             {

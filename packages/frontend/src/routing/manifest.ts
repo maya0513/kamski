@@ -1,4 +1,4 @@
-import type { LoadFunction, PageCacheDeclaration } from "./load.ts";
+import type { LoadFunction, PageCacheDeclaration, ReadonlyCtx } from "./load.ts";
 import { comparePatterns } from "./router.ts";
 import type { ComponentChildren, ComponentType } from "preact";
 
@@ -158,7 +158,7 @@ export interface StaticPath {
 }
 
 export interface StaticPathsContext<Ctx = unknown> {
-  ctx: Ctx;
+  ctx: ReadonlyCtx<Ctx>;
 }
 
 export type StaticPathsFunction<Ctx = unknown> = (
@@ -189,6 +189,22 @@ export interface RouteModule {
   data?: Record<string, unknown>;
 }
 
+export interface RouteModuleInput<Ctx = unknown> {
+  default: ComponentType<never>;
+  getStaticPaths?: StaticPathsFunction<Ctx>;
+  load?: LoadFunction<Ctx>;
+  cache?: PageCacheDeclaration;
+  streaming?: boolean;
+  mode?: RenderMode;
+  title?: string;
+  meta?: PageMeta;
+  data?: object;
+}
+
+export function routeModule<Ctx = unknown>(input: RouteModuleInput<Ctx>): RouteModule {
+  return input as unknown as RouteModule;
+}
+
 export function assertRouteModuleDeclarations(
   pattern: string,
   mod: RouteModule & { prerender?: unknown },
@@ -198,6 +214,7 @@ export function assertRouteModuleDeclarations(
       `page ${pattern} exports prerender, which is no longer supported: declare mode ("ssg" or "ssr") instead`,
     );
   }
+  assertRouteModuleKinds(pattern, mod);
   const declaredMode: unknown = mod.mode;
   if (declaredMode !== undefined && declaredMode !== "ssg" && declaredMode !== "ssr") {
     throw new Error(`page ${pattern} must declare mode as "ssg" or "ssr"`);
@@ -222,6 +239,48 @@ export function assertRouteModuleDeclarations(
       `page ${pattern} declares cache but is not an "ssr" page: cache only applies to "ssr" pages`,
     );
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function assertObjectField(pattern: string, name: string, value: unknown): void {
+  if (value !== undefined && !isRecord(value)) {
+    throw new Error(`page ${pattern} must declare ${name} as an object`);
+  }
+}
+
+function assertRouteModuleKinds(pattern: string, mod: RouteModule): void {
+  if (typeof mod.default !== "function") {
+    throw new TypeError(`page ${pattern} must default-export a component function`);
+  }
+  if (mod.load !== undefined && typeof mod.load !== "function") {
+    throw new Error(`page ${pattern} must export load as a function`);
+  }
+  if (mod.getStaticPaths !== undefined && typeof mod.getStaticPaths !== "function") {
+    throw new Error(`page ${pattern} must export getStaticPaths as a function`);
+  }
+  if (mod.streaming !== undefined && typeof mod.streaming !== "boolean") {
+    throw new Error(`page ${pattern} must declare streaming as a boolean`);
+  }
+  if (mod.title !== undefined && typeof mod.title !== "string") {
+    throw new Error(`page ${pattern} must declare title as a string`);
+  }
+  const meta: unknown = mod.meta;
+  if (meta !== undefined) {
+    if (!isRecord(meta)) {
+      throw new Error(`page ${pattern} must declare meta as an object`);
+    }
+    if (meta.description !== undefined && typeof meta.description !== "string") {
+      throw new Error(`page ${pattern} must declare meta.description as a string`);
+    }
+    if (meta.image !== undefined && typeof meta.image !== "string") {
+      throw new Error(`page ${pattern} must declare meta.image as a string`);
+    }
+  }
+  assertObjectField(pattern, "data", mod.data);
+  assertObjectField(pattern, "cache", mod.cache);
 }
 
 export function expandStaticPaths(pattern: string, entries: StaticPath[]): ExpandedPath[] {

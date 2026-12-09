@@ -1,5 +1,7 @@
+import type { ReadonlyCtx } from "../routing/load.ts";
+
 export interface FeedContext<Ctx = unknown> {
-  ctx: Ctx;
+  ctx: ReadonlyCtx<Ctx>;
 }
 
 export interface FeedItem {
