@@ -124,17 +124,6 @@ function publicFilePathname(file: string): string {
   return `/${file}`;
 }
 
-export function navigationSpread(args: {
-  navigation: boolean;
-  loaderSrc: string | undefined;
-  islandCount: number;
-}): { navigationSrc?: string } {
-  if (args.navigation && args.loaderSrc !== undefined && args.islandCount === 0) {
-    return { navigationSrc: args.loaderSrc };
-  }
-  return {};
-}
-
 export function pageCacheModuleSource(frameworkInternal: string): string {
   return [
     "// kamski build が生成するページキャッシュの共有モジュール。手で編集しないこと。",

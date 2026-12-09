@@ -1,4 +1,4 @@
-import { navigationSpread } from "../build/build-helpers.ts";
+import { navigationSpread } from "./navigation.ts";
 import type { KamskiConfig } from "../config.ts";
 import {
   hasHookCallbacks,

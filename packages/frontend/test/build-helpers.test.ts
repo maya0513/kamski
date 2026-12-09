@@ -11,7 +11,6 @@ import {
   discoveryEntrySource,
   generateClientModuleEarly,
   islandFileHasDefaultExport,
-  navigationSpread,
   openapiArg,
   pageCacheModuleSource,
   pageCacheSource,
@@ -19,6 +18,7 @@ import {
   writeClientModule,
   writeOpenApiDocument,
 } from "../src/build/build-helpers.ts";
+import { navigationSpread } from "../src/routing/navigation.ts";
 import { resolveConfig } from "../src/config.ts";
 
 describe("partitionRendered", () => {

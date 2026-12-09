@@ -1,6 +1,6 @@
 import type { ServerResponse } from "node:http";
 import type { ServerEntryModule } from "../build/build.ts";
-import { navigationSpread } from "../build/build-helpers.ts";
+import { navigationSpread } from "../routing/navigation.ts";
 import type { DevState } from "./dev.ts";
 import { renderDocument } from "../render/render.ts";
 import { collectStreamResult } from "../render/stream.ts";
