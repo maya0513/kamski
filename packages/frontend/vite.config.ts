@@ -1,7 +1,6 @@
 import { defineConfig } from "vite-plus";
 
 // Vite 本体・Vitest・Oxlint・Oxfmt・tsdown の設定はこの1本に集約する。
-// 方針の詳細と逸脱の理由は docs/design.md の「品質の仕組み」に置き、
 // ここには各設定の要点だけを書く。
 export default defineConfig({
   fmt: {
@@ -29,7 +28,7 @@ export default defineConfig({
       "typescript/await-thenable": "error",
       "typescript/method-signature-style": ["error", "method"],
       // ここから先は意図的に切るルール。tsc が上位互換になるもの、
-      // フォーマッタの領分のもの、慣用と衝突するものに限る（理由は design.md）。
+      // フォーマッタの領分のもの、慣用と衝突するものに限る。
       "no-undef": "off",
       "no-undefined": "off",
       "id-length": "off",

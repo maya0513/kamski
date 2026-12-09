@@ -2,7 +2,7 @@
 
 A small full-stack web framework. Pages are written as JSX (Preact) components, each page picks one of two rendering modes — SSG (rendered at build time) or SSR (rendered per request) — and JavaScript is shipped only for islands. It runs on Node/pnpm. Each design decision was examined on its own terms; where a preceding framework (Astro, Fresh, mizchi/sol) already had a good answer, kamski borrows it and says so.
 
-A page declares its mode with `mode`; pages that have a `load` function must declare it. SSR pages and endpoints are served by the runtime (adapters for Node, Cloudflare Workers, and Bun). The API surface is unified on the backend's endpoint declarations — pages do not have API routes. The design is documented in [docs/design.md](docs/design.md), and a task-oriented walkthrough is in [docs/guide.md](docs/guide.md).
+A page declares its mode with `mode`; pages that have a `load` function must declare it. SSR pages and endpoints are served by the runtime (adapters for Node, Cloudflare Workers, and Bun). The API surface is unified on the backend's endpoint declarations — pages do not have API routes.
 
 ## Quick start
 
@@ -48,10 +48,9 @@ Configuration, when needed, lives in `kamski.config.ts` (`defineConfig`). Dynami
 ## Repository layout
 
 - `packages/frontend` — the frontend side (`@kamski-js/frontend`: serializer, islands, build, CLI), tests (with a 100% coverage gate), benchmarks
-- `packages/backend` — the backend side (`@kamski-js/backend`: declaration-style endpoints, a purpose-built validator, a static dispatch table). The design is in the "Backend" section of `docs/design.md`
+- `packages/backend` — the backend side (`@kamski-js/backend`: declaration-style endpoints, a purpose-built validator, a static dispatch table)
 - `examples/basic` — a small app that builds end to end through the CLI
 - `proofs` — Lean 4 models and proofs for the serializer and the backend gate (the scope of the proofs is stated in `proofs/README.md`)
-- `docs/design.md` — the design essentials and the reasoning behind the decisions
 
 ## Development
 

@@ -2,8 +2,6 @@
 
 kamski's frontend-side component, `@kamski-js/frontend`. It renders pages with JSX (Preact) components and ships JavaScript only for islands. Integrated with the backend's (`@kamski-js/backend`) endpoint declarations, it can be built and served as one app.
 
-The design details are in [docs/design.md](../../docs/design.md).
-
 ## Essentials
 
 - Rendering has two modes per page, SSG / SSR. A page with a `load` must declare its `mode`; SSR pages and endpoints are carried by the runtime, and the adapters are Node (`./server`), Cloudflare Workers (`./cloudflare`), and Bun (`./bun`).

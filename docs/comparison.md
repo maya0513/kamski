@@ -41,7 +41,7 @@ All four are web frameworks, but their foundations and reach differ. In relation
 ### Source notes
 
 - The descriptions of Astro, Fresh, and Sol/Luna/astra are based on each project's public documentation (as of 2026) and on facts confirmed during kamski's design process. Fresh is described in its 2-line configuration and is not mixed with the 1 line. Sol is an experimental project, and its descriptions are liable to change.
-- The descriptions of kamski are based on docs/design.md and the implementation as of 0.11.0.
+- The descriptions of kamski are based on the implementation as of 0.11.0.
 
 ## Backend comparison
 
@@ -83,4 +83,4 @@ All six are server-side web frameworks, but they put the processing model in dif
 
 - Each framework's version was confirmed on 2026-12-05 as the latest on the npm registry (the table gives only the line). The descriptions are based on each project's official documentation. NestJS is given as the 12 line, but the architecture's skeleton was kept within what can be confirmed in the official documentation up to the 11 line. Elysia's main target being Bun follows the premise of its official documentation.
 - H3 / Nitro / Effect HttpApi are mentions as preceding examples within the reading only; no detailed confirmation was done.
-- The descriptions of the kamski backend are based on the implementation in packages/backend and the "Backend" section of docs/design.md (`@kamski-js/backend`, 0.11.0).
+- The descriptions of the kamski backend are based on the implementation in packages/backend (`@kamski-js/backend`, 0.11.0).
