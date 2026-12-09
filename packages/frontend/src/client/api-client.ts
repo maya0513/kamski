@@ -179,6 +179,13 @@ export function readCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE_NAME): st
   return null;
 }
 
+export function clearCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE_NAME): void {
+  if (typeof document === "undefined") {
+    return;
+  }
+  document.cookie = `${cookieName}=; Max-Age=0; Path=/`;
+}
+
 function formFieldText(value: unknown, name: string): string {
   if (typeof value === "string") {
     return value;

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
+  clearCsrfToken,
   createApiClient,
   readCsrfToken,
   type ApiFetch,
@@ -74,6 +75,30 @@ describe("readCsrfToken", () => {
     expect(readCsrfToken("app_csrf")).toBeNull();
     document.cookie = "app_csrf=tok; Path=/";
     expect(readCsrfToken("app_csrf")).toBe("tok");
+    expect(readCsrfToken()).toBeNull();
+  });
+});
+
+describe("clearCsrfToken", () => {
+  it("clears the token stored under the default cookie name", () => {
+    document.cookie = "kamski_csrf=token-123; Path=/";
+    clearCsrfToken();
+    expect(readCsrfToken()).toBeNull();
+  });
+
+  it("clears only the named cookie when a custom name is given", () => {
+    document.cookie = "kamski_csrf=default-tok; Path=/";
+    document.cookie = "app_csrf=custom-tok; Path=/";
+    clearCsrfToken("app_csrf");
+    expect(readCsrfToken("app_csrf")).toBeNull();
+    expect(readCsrfToken()).toBe("default-tok");
+  });
+
+  it("leaves other cookies in place", () => {
+    document.cookie = "other=zzz; Path=/";
+    document.cookie = "kamski_csrf=abc; Path=/";
+    clearCsrfToken();
+    expect(document.cookie).toContain("other=zzz");
     expect(readCsrfToken()).toBeNull();
   });
 });

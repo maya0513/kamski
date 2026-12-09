@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  clearCsrfToken,
   createApiClient,
   isValidationFailure,
   readCsrfToken,
@@ -126,6 +127,13 @@ describe("CSRF handling without a document", () => {
   it("readCsrfToken returns null when no document exists", () => {
     expect(readCsrfToken()).toBeNull();
     expect(readCsrfToken("app_csrf")).toBeNull();
+  });
+
+  it("clearCsrfToken does nothing when no document exists", () => {
+    expect(() => {
+      clearCsrfToken();
+      clearCsrfToken("app_csrf");
+    }).not.toThrow();
   });
 
   it("sends no CSRF header when no token can be read", async () => {
