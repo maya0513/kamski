@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vite-plus/test";
-import { endpoint, requirement, v } from "../src/index.ts";
+import { describe, expect, expectTypeOf, it } from "vite-plus/test";
+import { endpoint, requirement, v, type Requirement } from "../src/index.ts";
 
 const output = v.object({ ok: v.boolean() });
 
@@ -8,7 +8,7 @@ const okHandler = async (): Promise<{ ok: boolean }> => ({ ok: true });
 describe("requirement dependency values", () => {
   it("rejects a dependency list given without a resolver", () => {
     const base = requirement<number, unknown>("base", () => ({ ok: true, value: 1 }));
-    expect(() => requirement("broken", [base])).toThrow(
+    expect(() => requirement("broken", [base] as never)).toThrow(
       'requirement "broken" declares dependencies but no resolver: pass the resolver as the third argument',
     );
   });
@@ -26,6 +26,24 @@ describe("requirement dependency values", () => {
       ok: true,
       value: "x7",
     });
+  });
+});
+
+describe("requirement typing", () => {
+  it("infers the dependency values in the dependent form, with no explicit type arguments", () => {
+    const base = requirement<number, unknown>("base", () => ({ ok: true, value: 1 })),
+      dependent = requirement("dependent", [base], (_request, _ctx, [value]) => {
+        expectTypeOf(value).toEqualTypeOf<number>();
+        return { ok: true, value };
+      });
+    expectTypeOf(dependent).toEqualTypeOf<Requirement<number, unknown>>();
+  });
+
+  it("makes explicit type arguments on the dependent form a compile error", () => {
+    const b = requirement<number, unknown>("b", () => ({ ok: true, value: 1 }));
+    // @ts-expect-error: the dependent form is inference-only
+    const d = requirement<number, unknown>("d", [b], (_r, _c, [n]) => ({ ok: true, value: n }));
+    expect(d.name).toBe("d");
   });
 });
 
