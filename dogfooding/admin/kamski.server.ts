@@ -1,0 +1,54 @@
+import type { SessionManager } from "@kamski-js/backend";
+import type { RuntimeHooks } from "@kamski-js/frontend";
+import { records, users, type ConsoleRecord, type User } from "./data.ts";
+import { bindSessionEnv, sessions, type SessionData } from "./sessions.ts";
+
+export { pageCacheStore } from "./page-cache-store.ts";
+
+export interface HookStats {
+  errors: number;
+  requests: number;
+  responses: number;
+}
+
+export interface AppCtx {
+  counters: { statusViews: number };
+  hookStats: HookStats;
+  records: ConsoleRecord[];
+  responseLog: string[];
+  sessions: SessionManager<SessionData>;
+  users: User[];
+}
+
+export function createCtx(env?: unknown): AppCtx {
+  bindSessionEnv(env);
+  return {
+    counters: { statusViews: 0 },
+    hookStats: { errors: 0, requests: 0, responses: 0 },
+    records: records.map((record) => ({ ...record })),
+    responseLog: [],
+    sessions,
+    users: users.map((user) => ({ ...user })),
+  };
+}
+
+function logLine(ctx: AppCtx, line: string): void {
+  ctx.responseLog.unshift(line);
+  if (ctx.responseLog.length > 30) {
+    ctx.responseLog.pop();
+  }
+}
+
+export const hooks: RuntimeHooks<AppCtx> = {
+  onError: (_error, request, ctx) => {
+    ctx.hookStats.errors += 1;
+    logLine(ctx, `ERROR ${request.method} ${new URL(request.url).pathname}`);
+  },
+  onRequest: (_request, ctx) => {
+    ctx.hookStats.requests += 1;
+  },
+  onResponse: (response, request, ctx) => {
+    ctx.hookStats.responses += 1;
+    logLine(ctx, `${request.method} ${new URL(request.url).pathname} -> ${response.status}`);
+  },
+};

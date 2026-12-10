@@ -1,0 +1,79 @@
+login_as() {
+  curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
+    -d "{\"email\":\"$1\",\"password\":\"$2\"}"
+}
+csrf_token() {
+  awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR"
+}
+status_generated_at() {
+  curl -s "$BASE/status" | grep -o "Generated at: [0-9]*" | grep -o "[0-9]*"
+}
+
+body_has "Admin Console" /
+body_has "Access review" /records
+body_has "Admin Console API" /openapi.json
+body_has "/api/admin/cache/invalidate" /openapi.json
+body_has '"status":"ok"' /api/health
+body_has '"total":9' "/api/records?page=2&perPage=4"
+body_has '"id":"record-5"' "/api/records?page=2&perPage=4"
+body_has '"total":5' "/api/records?status=active"
+body_has '"title":"Escalation contacts"' /api/records/record-4
+status_is 404 /api/records/record-99
+status_is 400 "/api/records?page=0"
+
+status_is 302 /admin
+status_is 302 /account
+status_is 401 /api/me
+status_is 401 /api/admin/stats
+status_is 401 /api/admin/cache/invalidate -X POST -H "content-type: application/json" \
+  -d '{"tag":"console-status"}'
+
+FIRST="$(status_generated_at)"
+SECOND="$(status_generated_at)"
+[ -n "$FIRST" ] && [ "$FIRST" = "$SECOND" ]
+report $? "status page is served from the page cache ($FIRST = $SECOND)"
+
+MEMBER_LOGIN="$(login_as member@console.example paper-plane)"
+echo "$MEMBER_LOGIN" | grep -qF '"role":"member"'
+report $? "member login returns the member role"
+CSRF="$(csrf_token)"
+[ -n "$CSRF" ]
+report $? "login issued a CSRF token cookie"
+body_has '"id":"u-member"' /api/me -b "$JAR"
+status_is 200 /account -b "$JAR"
+status_is 302 /admin -b "$JAR"
+status_is 403 /api/admin/stats -b "$JAR"
+status_is 403 /api/admin/cache/invalidate -b "$JAR" -X POST \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" \
+  -d '{"tag":"console-status"}'
+
+ADMIN_LOGIN="$(login_as admin@console.example harbor-light)"
+echo "$ADMIN_LOGIN" | grep -qF '"role":"admin"'
+report $? "admin login returns the admin role"
+CSRF="$(csrf_token)"
+body_has '"id":"u-admin"' /api/me -b "$JAR"
+body_has "Admin dashboard" /admin -b "$JAR"
+body_has "Observation hooks" /admin -b "$JAR"
+body_has "Requests seen" /admin -b "$JAR"
+body_has '"records":9' /api/admin/stats -b "$JAR"
+status_is 403 /api/admin/cache/invalidate -b "$JAR" -X POST \
+  -H "content-type: application/json" -d '{"tag":"console-status"}'
+body_has '"ok":true' /api/admin/cache/invalidate -b "$JAR" -X POST \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" \
+  -d '{"tag":"console-status"}'
+THIRD="$(status_generated_at)"
+[ -n "$THIRD" ] && [ "$THIRD" != "$FIRST" ]
+report $? "cache invalidation regenerates the status page ($FIRST -> $THIRD)"
+
+restart_server
+body_has '"id":"u-admin"' /api/me -b "$JAR"
+status_is 200 /admin -b "$JAR"
+AFTER_RESTART="$(status_generated_at)"
+[ "$AFTER_RESTART" = "$THIRD" ]
+report $? "page cache survives the restart without regenerating ($THIRD = $AFTER_RESTART)"
+
+CSRF="$(csrf_token)"
+status_is 200 /api/logout -b "$JAR" -c "$JAR" -X POST -H "x-csrf-token: $CSRF"
+status_is 401 /api/me -b "$JAR"
+status_is 404 /definitely-not-here
+body_has "404" /definitely-not-here
