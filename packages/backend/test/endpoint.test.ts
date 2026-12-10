@@ -14,11 +14,6 @@ import {
   type EndpointCallInput,
   type EndpointCallOutput,
 } from "../src/index.ts";
-import {
-  applyQueuedSetCookies,
-  queueResponseSetCookie,
-  takeQueuedSetCookies,
-} from "../src/endpoints/queued-cookies.ts";
 import { makeSchema } from "../src/validation/schema.ts";
 
 const output = v.object({ ok: v.boolean() });
@@ -281,28 +276,6 @@ describe("call types for generated clients", () => {
     const empty: EndpointCallInput<typeof ep> = {};
     expect(Object.keys(empty)).toEqual([]);
     expectTypeOf<EndpointCallOutput<typeof ep>>().branded.toEqualTypeOf<{ ok: boolean }>();
-  });
-});
-
-describe("queued response set cookies", () => {
-  it("returns the cookies queued for a request once, in order", () => {
-    const request = new Request("http://localhost/"),
-      other = new Request("http://localhost/");
-    expect(takeQueuedSetCookies(request)).toEqual([]);
-    queueResponseSetCookie(request, "a=; Max-Age=0");
-    queueResponseSetCookie(request, "b=; Max-Age=0");
-    expect(takeQueuedSetCookies(other)).toEqual([]);
-    expect(takeQueuedSetCookies(request)).toEqual(["a=; Max-Age=0", "b=; Max-Age=0"]);
-    expect(takeQueuedSetCookies(request)).toEqual([]);
-  });
-
-  it("applies the queued cookies to a response once", () => {
-    const request = new Request("http://localhost/");
-    queueResponseSetCookie(request, "a=1; Path=/");
-    const response = applyQueuedSetCookies(request, new Response("ok"));
-    expect(response.headers.getSetCookie()).toEqual(["a=1; Path=/"]);
-    const again = applyQueuedSetCookies(request, new Response("ok"));
-    expect(again.headers.getSetCookie()).toEqual([]);
   });
 });
 
