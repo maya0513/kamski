@@ -5,13 +5,12 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { resolveConfig } from "../src/config.ts";
 import type { DevContext } from "../src/dev/dev.ts";
-import { sendText, serveGeneratedAndPublic } from "../src/dev/dev-static.ts";
-
-function mockRes() {
-  const writeHead = vi.fn(),
-    end = vi.fn();
-  return { end, res: { end, writeHead } as unknown as ServerResponse, writeHead };
-}
+import {
+  devAssetsResponse,
+  devGeneratedAndPublicResponse,
+  sendText,
+  textResponse,
+} from "../src/dev/dev-static.ts";
 
 function fakeCtx(root: string, workDir: string): DevContext {
   return {
@@ -27,29 +26,35 @@ function fakeCtx(root: string, workDir: string): DevContext {
   } as unknown as DevContext;
 }
 
-describe("sendText", () => {
+describe("sendText and textResponse", () => {
   it("writes the plain text content type header", () => {
-    const { res, writeHead, end } = mockRes();
-    sendText(res, 418, "teapot");
+    const writeHead = vi.fn(),
+      end = vi.fn();
+    sendText({ end, writeHead } as unknown as ServerResponse, 418, "teapot");
     expect(writeHead).toHaveBeenCalledWith(418, {
       "content-type": "text/plain; charset=utf-8",
     });
     expect(end).toHaveBeenCalledWith("teapot");
   });
+
+  it("builds a plain text Response", async () => {
+    const response = textResponse(404, "not found");
+    expect(response.status).toBe(404);
+    expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(await response.text()).toBe("not found");
+  });
 });
 
-describe("serveGeneratedAndPublic", () => {
+describe("devGeneratedAndPublicResponse", () => {
   it("serves public xml files with the xml content type", async () => {
     const root = await mkdtemp(join(tmpdir(), "kamski-devstatic-")),
       workDir = join(root, ".kamski");
     await mkdir(join(root, "public"), { recursive: true });
     await writeFile(join(root, "public", "data.xml"), "<doc/>");
-    const { res, writeHead } = mockRes();
-    const served = await serveGeneratedAndPublic(fakeCtx(root, workDir), "/data.xml", res);
-    expect(served).toBe(true);
-    expect(writeHead).toHaveBeenCalledWith(200, {
-      "content-type": "application/xml; charset=utf-8",
-    });
+    const response = await devGeneratedAndPublicResponse(fakeCtx(root, workDir), "/data.xml");
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get("content-type")).toBe("application/xml; charset=utf-8");
+    expect(await response?.text()).toBe("<doc/>");
   });
 
   it("does not serve generated images for paths outside the images prefix", async () => {
@@ -58,9 +63,25 @@ describe("serveGeneratedAndPublic", () => {
     await mkdir(join(workDir, "images"), { recursive: true });
     await writeFile(join(workDir, "images", "cat.png"), "png-bytes");
     await mkdir(join(root, "public"), { recursive: true });
-    const { res, writeHead } = mockRes();
-    const served = await serveGeneratedAndPublic(fakeCtx(root, workDir), "/abcdefgcat.png", res);
-    expect(served).toBe(false);
-    expect(writeHead).not.toHaveBeenCalled();
+    const response = await devGeneratedAndPublicResponse(fakeCtx(root, workDir), "/abcdefgcat.png");
+    expect(response).toBeNull();
+  });
+});
+
+describe("devAssetsResponse", () => {
+  it("serves asset files and answers a plain 404 for missing ones", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-devstatic-")),
+      workDir = join(root, ".kamski");
+    await mkdir(join(root, "assets"), { recursive: true });
+    await writeFile(join(root, "assets", "client.js"), "export {};");
+    const ctx = fakeCtx(root, workDir);
+    const hit = await devAssetsResponse(ctx, "/assets/client.js");
+    expect(hit?.status).toBe(200);
+    expect(hit?.headers.get("content-type")).toBe("text/javascript; charset=utf-8");
+    expect(await hit?.text()).toBe("export {};");
+    const miss = await devAssetsResponse(ctx, "/assets/missing.js");
+    expect(miss?.status).toBe(404);
+    expect(await miss?.text()).toBe("not found");
+    expect(await devAssetsResponse(ctx, "/style.css")).toBeNull();
   });
 });

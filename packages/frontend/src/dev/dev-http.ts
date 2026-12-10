@@ -18,7 +18,7 @@ import {
   requestSnapshot,
 } from "@kamski-js/backend";
 import { sendFetchResponse, toFetchRequest } from "@kamski-js/backend/node";
-import { sendText, serveAssets, serveGeneratedAndPublic } from "./dev-static.ts";
+import { devAssetsResponse, devGeneratedAndPublicResponse, sendText } from "./dev-static.ts";
 
 async function delegateToVite(
   ctx: DevContext,
@@ -101,7 +101,7 @@ async function handlePage(args: {
   return response;
 }
 
-async function producePageWithHooks(args: {
+async function produceWithHooks(args: {
   state: DevState;
   request: Request;
   produce(): Promise<Response>;
@@ -145,16 +145,17 @@ async function handleBuiltRequest(options: {
     await sendFetchResponse(req, res, backendResponse);
     return;
   }
-  if (await serveAssets(ctx, pathname, res)) {
-    return;
-  }
-  if (
-    (request.method === "GET" || request.method === "HEAD") &&
-    (await serveGeneratedAndPublic(ctx, pathname, res))
-  ) {
-    return;
-  }
-  const producePageResponse = async (): Promise<Response> => {
+  const produceResponse = async (): Promise<Response> => {
+    const asset = await devAssetsResponse(ctx, pathname);
+    if (asset !== null) {
+      return asset;
+    }
+    if (request.method === "GET" || request.method === "HEAD") {
+      const generatedOrPublic = await devGeneratedAndPublicResponse(ctx, pathname);
+      if (generatedOrPublic !== null) {
+        return generatedOrPublic;
+      }
+    }
     const pageMatch = state.pages.match(pathname);
     if (pageMatch !== null && (request.method === "GET" || request.method === "HEAD")) {
       const response = await handlePage({
@@ -174,7 +175,7 @@ async function handleBuiltRequest(options: {
     const response = await applyMiddleware(state, request, runNotFound);
     return response;
   };
-  const response = await producePageWithHooks({ produce: producePageResponse, request, state });
+  const response = await produceWithHooks({ produce: produceResponse, request, state });
   await sendFetchResponse(req, res, response);
 }
 
@@ -221,10 +222,14 @@ async function handleRequest(
     await handleBuiltRequest({ ctx, pathname, req, res, state: ctx.status.state });
     return;
   }
-  if (await serveAssets(ctx, pathname, res)) {
+  const asset = await devAssetsResponse(ctx, pathname);
+  if (asset !== null) {
+    await sendFetchResponse(req, res, asset);
     return;
   }
-  if (await serveGeneratedAndPublic(ctx, pathname, res)) {
+  const generatedOrPublic = await devGeneratedAndPublicResponse(ctx, pathname);
+  if (generatedOrPublic !== null) {
+    await sendFetchResponse(req, res, generatedOrPublic);
     return;
   }
   sendText(res, 500, `kamski dev: build failed: ${ctx.status.error}`);

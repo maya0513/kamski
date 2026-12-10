@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { cp, mkdtemp } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -85,8 +85,12 @@ function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEntryModu
   };
 }
 
-async function startFakeServer(module: ServerEntryModule): Promise<Server> {
+async function startFakeServer(
+  module: ServerEntryModule,
+  setup?: (root: string) => Promise<void>,
+): Promise<Server> {
   const root = await mkdtemp(join(tmpdir(), "kamski-dev-hooks-"));
+  await setup?.(root);
   const config = resolveConfig({});
   const state: DevState = {
     config,
@@ -225,6 +229,39 @@ describe("dev page hooks with a fake entry module", () => {
       expect(calls.map((call) => call.kind)).toEqual(["request", "response"]);
       expect(calls[0]?.url).toBe("/other");
       expect(calls[1]?.status).toBe(404);
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  it("fires hooks for static files and missing assets in dev", async () => {
+    const calls: RecordedHook[] = [];
+    const module = fakeModule({ hooks: recordingHooks(calls) });
+    const server = await startFakeServer(module, async (root) => {
+      await mkdir(join(root, "public"), { recursive: true });
+      await writeFile(join(root, "public", "style.css"), "body { color: red; }");
+      await mkdir(join(root, "assets"), { recursive: true });
+      await writeFile(join(root, "assets", "client.js"), "export {};");
+    });
+    try {
+      const css = await fetch(`http://127.0.0.1:${portOf(server)}/style.css`);
+      expect(css.status).toBe(200);
+      expect(css.headers.get("content-type")).toBe("text/css; charset=utf-8");
+      expect(await css.text()).toBe("body { color: red; }");
+      const js = await fetch(`http://127.0.0.1:${portOf(server)}/assets/client.js`);
+      expect(js.status).toBe(200);
+      expect(await js.text()).toBe("export {};");
+      const missing = await fetch(`http://127.0.0.1:${portOf(server)}/assets/missing.js`);
+      expect(missing.status).toBe(404);
+      expect(await missing.text()).toBe("not found");
+      expect(calls).toEqual([
+        { ctx: undefined, kind: "request", url: "/style.css" },
+        { ctx: undefined, kind: "response", status: 200, url: "/style.css" },
+        { ctx: undefined, kind: "request", url: "/assets/client.js" },
+        { ctx: undefined, kind: "response", status: 200, url: "/assets/client.js" },
+        { ctx: undefined, kind: "request", url: "/assets/missing.js" },
+        { ctx: undefined, kind: "response", status: 404, url: "/assets/missing.js" },
+      ]);
     } finally {
       await closeServer(server);
     }

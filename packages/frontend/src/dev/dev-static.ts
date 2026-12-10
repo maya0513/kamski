@@ -1,93 +1,72 @@
-import { readFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import type { DevContext } from "./dev.ts";
-
-const MIME_TYPES: Record<string, string> = {
-  ".css": "text/css; charset=utf-8",
-  ".html": "text/html; charset=utf-8",
-  ".ico": "image/x-icon",
-  ".jpeg": "image/jpeg",
-  ".jpg": "image/jpeg",
-  ".js": "text/javascript; charset=utf-8",
-  ".json": "application/json",
-  ".md": "text/plain; charset=utf-8",
-  ".png": "image/png",
-  ".svg": "image/svg+xml",
-  ".txt": "text/plain; charset=utf-8",
-  ".webp": "image/webp",
-  ".xml": "application/xml; charset=utf-8",
-};
+import { MIME_TYPES, readFileOrNull } from "../server/static-files.ts";
 
 export function sendText(res: ServerResponse, status: number, body: string): void {
   res.writeHead(status, { "content-type": "text/plain; charset=utf-8" });
   res.end(body);
 }
 
-async function readFileOrNull(path: string): Promise<Buffer | null> {
-  try {
-    return await readFile(path);
-  } catch {
+export function textResponse(status: number, body: string): Response {
+  return new Response(body, {
+    headers: { "content-type": "text/plain; charset=utf-8" },
+    status,
+  });
+}
+
+async function fileResponse(dir: string, rel: string): Promise<Response | null> {
+  const target = join(dir, rel),
+    body = await readFileOrNull(target);
+  if (body === null) {
     return null;
   }
-}
-
-async function serveFile(res: ServerResponse, dir: string, rel: string): Promise<boolean> {
-  const target = join(dir, rel);
-  const body = await readFileOrNull(target);
-  if (body === null) {
-    return false;
-  }
-  res.writeHead(200, {
-    "content-type": MIME_TYPES[extname(target)] ?? "application/octet-stream",
+  return new Response(new Uint8Array(body), {
+    headers: { "content-type": MIME_TYPES[extname(target)] ?? "application/octet-stream" },
+    status: 200,
   });
-  res.end(body);
-  return true;
 }
 
-async function serveGenerated(
-  ctx: DevContext,
-  pathname: string,
-  res: ServerResponse,
-): Promise<boolean> {
-  if (
-    pathname.startsWith("/images/") &&
-    (await serveFile(res, join(ctx.workDir, "images"), pathname.slice("/images/".length)))
-  ) {
-    return true;
+async function generatedResponse(ctx: DevContext, pathname: string): Promise<Response | null> {
+  if (pathname.startsWith("/images/")) {
+    const image = await fileResponse(
+      join(ctx.workDir, "images"),
+      pathname.slice("/images/".length),
+    );
+    if (image !== null) {
+      return image;
+    }
   }
   if ("state" in ctx.status) {
     const feedXml = ctx.status.state.feeds.get(pathname);
     if (feedXml !== undefined) {
-      res.writeHead(200, { "content-type": "application/rss+xml; charset=utf-8" });
-      res.end(feedXml);
-      return true;
+      return new Response(feedXml, {
+        headers: { "content-type": "application/rss+xml; charset=utf-8" },
+        status: 200,
+      });
     }
   }
-  return false;
+  return null;
 }
 
-export async function serveAssets(
+export async function devAssetsResponse(
   ctx: DevContext,
   pathname: string,
-  res: ServerResponse,
-): Promise<boolean> {
+): Promise<Response | null> {
   if (!pathname.startsWith("/assets/")) {
-    return false;
+    return null;
   }
-  if (!(await serveFile(res, ctx.assetsDir, pathname.slice("/assets/".length)))) {
-    sendText(res, 404, "not found");
-  }
-  return true;
+  const asset = await fileResponse(ctx.assetsDir, pathname.slice("/assets/".length));
+  return asset ?? textResponse(404, "not found");
 }
 
-export async function serveGeneratedAndPublic(
+export async function devGeneratedAndPublicResponse(
   ctx: DevContext,
   pathname: string,
-  res: ServerResponse,
-): Promise<boolean> {
-  if (await serveGenerated(ctx, pathname, res)) {
-    return true;
+): Promise<Response | null> {
+  const generated = await generatedResponse(ctx, pathname);
+  if (generated !== null) {
+    return generated;
   }
-  return serveFile(res, join(ctx.root, ctx.config.publicDir), pathname.slice(1));
+  return fileResponse(join(ctx.root, ctx.config.publicDir), pathname.slice(1));
 }
