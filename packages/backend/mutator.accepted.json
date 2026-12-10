@@ -147,6 +147,10 @@
     "reason": "等価: ドットを含まない値は秘密鍵なしには署名検証を通らないため、早期 return を消しても検証失敗で同じく null を返す",
     "where": "src/session.ts:147:21 { return null; } -> {}"
   },
+  "gaojongih0": {
+    "reason": "等価: 同一インスタンスの重複掲載は名前の重複として seenNames が必ず検出する。Requirement.name は readonly な通常プロパティで requirement() が生成するため、同一インスタンスが別の名前で現れることはなく、seen による同一性判定は名前判定に包含される。seen.add を消しても判定結果は変わらない。前回全件実行での killed は無関係なテストの負荷時失敗による判定汚染で、単独再実行（--only）では Survived を確認した",
+    "where": "src/endpoints/declaration-checks.ts:75:5 seen.add(req); -> ;"
+  },
   "n7eb4e52s0": {
     "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
     "where": "src/session.ts:120:31 { return cached; } -> {}"
