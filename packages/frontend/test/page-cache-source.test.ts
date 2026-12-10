@@ -30,13 +30,18 @@ describe("pageCacheSource", () => {
     );
   });
 
-  it("keeps dev on the memory store while still validating the declaration", () => {
+  it("resolves the declared store in dev behind a per-build key prefix", () => {
     const lines = pageCacheSource("/app/.kamski/page-cache.ts", {
       dev: true,
       hasServerFile: true,
     });
     expect(lines).toContain("  assertPageCacheStoreDeclaration(pageCacheStoreDeclaration);");
-    expect(lines.join("\n")).not.toContain("resolvePageCacheStore");
+    expect(lines).toContain(
+      'const devPageCachePrefix = "dev:" + Date.now().toString(36) + ":" + Math.random().toString(36).slice(2) + ":";',
+    );
+    expect(lines).toContain(
+      "      bindPageCacheStore(createPrefixedPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv), devPageCachePrefix));",
+    );
     expect(lines).toContain("  return currentPageCacheStore();");
   });
 });

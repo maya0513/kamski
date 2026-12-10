@@ -125,3 +125,22 @@ export function resolvePageCacheStore(declaration: unknown, env: unknown): PageC
   }
   return store;
 }
+
+export function createPrefixedPageCacheStore(
+  store: PageCacheStore,
+  prefix: string,
+): PageCacheStore {
+  return {
+    get: async (key: string): Promise<CachedPage | undefined> => store.get(`${prefix}${key}`),
+    invalidateTags: async (tags: readonly string[]): Promise<void> => {
+      await store.invalidateTags(tags);
+    },
+    set: async (
+      key: string,
+      value: CachedPage,
+      options: { ttlMs: number; tags: readonly string[] },
+    ): Promise<void> => {
+      await store.set(`${prefix}${key}`, value, options);
+    },
+  };
+}

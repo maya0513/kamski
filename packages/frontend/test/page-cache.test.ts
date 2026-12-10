@@ -1,15 +1,16 @@
-import { cp, mkdtemp } from "node:fs/promises";
+import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import {
   assertPageCacheStoreDeclaration,
   cacheKeyFor,
   createMemoryPageCacheStore,
+  createPrefixedPageCacheStore,
   PageCache,
   requestMayUseCache,
   resolvePageCacheStore,
 } from "../src/routing/page-cache.ts";
-import { startDevServer, type DevServer } from "../src/dev/dev.ts";
+import { startDevServer } from "../src/dev/dev.ts";
 import { startServer, type RuntimeServer } from "../src/server/node.ts";
 
 describe("PageCache", () => {
@@ -201,22 +202,107 @@ describe("declared page cache store", () => {
   }, 60_000);
 });
 
-describe("page cache in dev", () => {
-  let server: DevServer;
-  let base = "";
-  beforeAll(async () => {
-    server = await startDevServer(await copyFixture(miniCacheStore), { port: 0 });
-    base = `http://127.0.0.1:${server.port}`;
-  }, 60_000);
-  afterAll(async () => {
-    await server.close();
+describe("prefixed page cache store", () => {
+  it("prefixes keys and forwards tag invalidation unchanged", async () => {
+    const seen: string[] = [];
+    const backing = createMemoryPageCacheStore();
+    const recording = {
+      get: async (key: string) => {
+        seen.push(`get ${key}`);
+        const hit = await backing.get(key);
+        return hit;
+      },
+      invalidateTags: async (tags: readonly string[]): Promise<void> => {
+        seen.push(`invalidate ${tags.join(",")}`);
+        await backing.invalidateTags(tags);
+      },
+      set: async (
+        key: string,
+        value: Parameters<typeof backing.set>[1],
+        options: Parameters<typeof backing.set>[2],
+      ): Promise<void> => {
+        seen.push(`set ${key}`);
+        await backing.set(key, value, options);
+      },
+    };
+    const store = createPrefixedPageCacheStore(recording, "dev:build:");
+    const page = {
+      meta: undefined,
+      page: { bodyHtml: "<p>x</p>", islands: [] },
+      title: "x",
+    } as Parameters<typeof store.set>[1];
+    await store.set("/cached\n/cached", page, { tags: ["numbers"], ttlMs: 60_000 });
+    expect(await store.get("/cached\n/cached")).toEqual(page);
+    await store.invalidateTags(["numbers"]);
+    expect(await store.get("/cached\n/cached")).toBeUndefined();
+    expect(seen).toEqual([
+      "set dev:build:/cached\n/cached",
+      "get dev:build:/cached\n/cached",
+      "invalidate numbers",
+      "get dev:build:/cached\n/cached",
+    ]);
   });
+});
 
-  it("serves from the memory store without resolving the declared store", async () => {
-    const first = await fetch(`${base}/cached`);
-    expect(first.status).toBe(200);
-    expect(await first.text()).toContain("cached count 1");
-    const second = await fetch(`${base}/cached`);
-    expect(await second.text()).toContain("cached count 1");
-  });
+function devSetKeys(): string[] {
+  const holder = globalThis as { kamskiDevCacheStore?: { setKeys: string[] } };
+  return holder.kamskiDevCacheStore?.setKeys ?? [];
+}
+
+describe("page cache in dev", () => {
+  it("resolves the declared store in dev and surfaces its failure", async () => {
+    const server = await startDevServer(await copyFixture(miniCacheStore), { port: 0 });
+    try {
+      const res = await fetch(`http://127.0.0.1:${server.port}/cached`);
+      expect(res.status).toBe(500);
+      expect(await res.text()).toContain("the declared page cache store factory was resolved");
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+
+  it("uses the declared store in dev and hides it behind a fresh prefix after an edit", async () => {
+    const holder = globalThis as {
+      kamskiDevCacheLoads?: number;
+      kamskiDevCacheStore?: { setKeys: string[] };
+    };
+    delete holder.kamskiDevCacheLoads;
+    delete holder.kamskiDevCacheStore;
+    const app = await copyFixture(join(here, "fixtures", "mini-cache-dev-store"));
+    const server = await startDevServer(app, { port: 0 });
+    const base = `http://127.0.0.1:${server.port}`;
+    try {
+      const first = await fetch(`${base}/cached`);
+      expect(first.status).toBe(200);
+      expect(await first.text()).toContain("cached count 1");
+      const second = await fetch(`${base}/cached`);
+      expect(await second.text()).toContain("cached count 1");
+      expect(devSetKeys()).toHaveLength(1);
+      expect(devSetKeys()[0]).toMatch(/^dev:[^:]+:[^:]+:\/cached\n\/cached$/u);
+      const routeFile = join(app, "routes", "cached.tsx");
+      const original = await readFile(routeFile, "utf8");
+      await writeFile(routeFile, original.replace("cached count", "edited count"));
+      const untilEdited = async (attemptsLeft: number): Promise<boolean> => {
+        const res = await fetch(`${base}/cached`);
+        if ((await res.text()).includes("edited count 2")) {
+          return true;
+        }
+        if (attemptsLeft <= 0) {
+          return false;
+        }
+        await new Promise((resolvePromise) => {
+          setTimeout(resolvePromise, 250);
+        });
+        return untilEdited(attemptsLeft - 1);
+      };
+      expect(await untilEdited(120)).toBe(true);
+      const keys = devSetKeys();
+      expect(keys).toHaveLength(2);
+      expect(keys[1]).not.toBe(keys[0]);
+    } finally {
+      await server.close();
+      delete holder.kamskiDevCacheLoads;
+      delete holder.kamskiDevCacheStore;
+    }
+  }, 90_000);
 });

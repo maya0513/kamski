@@ -29,18 +29,8 @@ interface ServerEntrySourceArgs {
   imagesManifestFile?: string;
 }
 
-export function serverEntrySource(args: ServerEntrySourceArgs): string {
-  assertBackendReady(args);
-  const feedsFiles = args.feedsFiles ?? [],
-    feedsAbsDir = args.feedsAbsDir ?? join(args.root, "feeds"),
-    imagesManifestFile = args.imagesManifestFile ?? join(args.root, ".kamski", "images.ts"),
-    normalized: NormalizedServerEntrySourceArgs = {
-      ...args,
-      feedsAbsDir,
-      feedsFiles,
-      imagesManifestFile,
-    };
-  const lines: string[] = [
+function frameworkImportLines(args: ServerEntrySourceArgs, feedsFiles: string[]): string[] {
+  return [
     "// kamski build が生成するサーバエントリ。型検査は利用者プロジェクト側で行う。",
     'import { h, type ComponentType, type VNode } from "preact";',
     "import {",
@@ -50,6 +40,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     "  assertRouteModuleDeclarations,",
     "  cacheKeyFor,",
     "  composePage,",
+    "  createPrefixedPageCacheStore,",
     "  expandStaticPaths,",
     "  layoutPatternsFor,",
     "  markdownRoute,",
@@ -75,6 +66,20 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     "  type RuntimeStreamResult,",
     `} from ${JSON.stringify(args.frameworkInternal)};`,
   ];
+}
+
+export function serverEntrySource(args: ServerEntrySourceArgs): string {
+  assertBackendReady(args);
+  const feedsFiles = args.feedsFiles ?? [],
+    feedsAbsDir = args.feedsAbsDir ?? join(args.root, "feeds"),
+    imagesManifestFile = args.imagesManifestFile ?? join(args.root, ".kamski", "images.ts"),
+    normalized: NormalizedServerEntrySourceArgs = {
+      ...args,
+      feedsAbsDir,
+      feedsFiles,
+      imagesManifestFile,
+    };
+  const lines: string[] = frameworkImportLines(args, feedsFiles);
   const { lines: importedLines, middlewareFile } = appImportLines(normalized);
   lines.push(...importedLines);
   const modules: { key: string; file: string; markdown?: boolean }[] = args.pages.map((page) =>

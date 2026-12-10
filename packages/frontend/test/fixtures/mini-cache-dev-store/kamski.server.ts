@@ -1,0 +1,40 @@
+interface DevStoreState {
+  entries: Map<string, { tags: readonly string[]; value: unknown }>;
+  setKeys: string[];
+}
+
+function state(): DevStoreState {
+  const holder = globalThis as { kamskiDevCacheStore?: DevStoreState };
+  holder.kamskiDevCacheStore ??= { entries: new Map(), setKeys: [] };
+  return holder.kamskiDevCacheStore;
+}
+
+export interface AppCtx {
+  greeting: string;
+}
+
+export function createCtx(): AppCtx {
+  return { greeting: "hello" };
+}
+
+export function pageCacheStore() {
+  const backing = state();
+  return {
+    get: async (key: string) => backing.entries.get(key)?.value,
+    invalidateTags: async (tags: readonly string[]): Promise<void> => {
+      for (const [key, entry] of backing.entries) {
+        if (entry.tags.some((tag) => tags.includes(tag))) {
+          backing.entries.delete(key);
+        }
+      }
+    },
+    set: async (
+      key: string,
+      value: unknown,
+      options: { ttlMs: number; tags: readonly string[] },
+    ): Promise<void> => {
+      backing.setKeys.push(key);
+      backing.entries.set(key, { tags: options.tags, value });
+    },
+  };
+}

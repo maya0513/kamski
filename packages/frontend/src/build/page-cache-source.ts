@@ -44,24 +44,22 @@ export function pageCacheSource(
     "  assertPageCacheStoreDeclaration(pageCacheStoreDeclaration);",
     "}",
   );
-  if (options.dev === true) {
-    lines.push(
-      "// dev では宣言された保存先を使わず、メモリ内のストアだけを使う。",
-      "// 編集が即座に反映されることが dev の前提であり、永続化された",
-      "// ページが再構築や再起動をまたいで残るとその前提が崩れるため。",
-      "function ensurePageCacheStore(): PageCacheStore {",
-      "  return currentPageCacheStore();",
-      "}",
-    );
-    return lines;
-  }
+  const bindLine =
+    options.dev === true
+      ? "      bindPageCacheStore(createPrefixedPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv), devPageCachePrefix));"
+      : "      bindPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv));";
   lines.push(
     "let pageCacheStoreResolved = false;",
+    ...(options.dev === true
+      ? [
+          'const devPageCachePrefix = "dev:" + Date.now().toString(36) + ":" + Math.random().toString(36).slice(2) + ":";',
+        ]
+      : []),
     "function ensurePageCacheStore(): PageCacheStore {",
     "  if (!pageCacheStoreResolved) {",
     "    pageCacheStoreResolved = true;",
     "    if (pageCacheStoreDeclaration !== undefined) {",
-    "      bindPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv));",
+    bindLine,
     "    }",
     "  }",
     "  return currentPageCacheStore();",
