@@ -1,0 +1,20 @@
+import { endpoint, json, v } from "@kamski-js/backend";
+import type { AppCtx } from "../kamski.server.ts";
+import { productOutput } from "./products.ts";
+
+export default endpoint(
+  {
+    auth: "public",
+    input: { params: v.object({ slug: v.string({ minLength: 1 }) }) },
+    method: "GET",
+    output: productOutput,
+    path: "/api/products/[slug]",
+  },
+  (input, ctx: Readonly<AppCtx>) => {
+    const product = ctx.products.find((entry) => entry.slug === input.params.slug);
+    if (product === undefined) {
+      return json(404, { error: "product_not_found" });
+    }
+    return product;
+  },
+);
