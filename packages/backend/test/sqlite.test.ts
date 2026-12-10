@@ -93,7 +93,10 @@ describe("createSqliteSessionStore persistence", () => {
       await first.set("a", { userId: "7" });
       first.close();
       const second = createSqliteSessionStore<Data>({ path });
-      await expect(second.get("a")).resolves.toEqual({ userId: "7" });
+      await expect(second.get("a")).resolves.toEqual({
+        data: { userId: "7" },
+        expiresAt: undefined,
+      });
       second.close();
     } finally {
       rmSync(dir, { force: true, recursive: true });
@@ -104,7 +107,7 @@ describe("createSqliteSessionStore persistence", () => {
     const temp = tempStore<Data>(),
       other = createSqliteSessionStore<Data>({ path: temp.path });
     await temp.store.set("a", { userId: "7" });
-    await expect(other.get("a")).resolves.toEqual({ userId: "7" });
+    await expect(other.get("a")).resolves.toEqual({ data: { userId: "7" }, expiresAt: undefined });
     await other.delete("a");
     await expect(temp.store.get("a")).resolves.toBeUndefined();
     other.close();
@@ -115,12 +118,12 @@ describe("createSqliteSessionStore persistence", () => {
     const temp = tempStore<Data>();
     await temp.store.set("a", { userId: "7" });
     const first = await temp.store.get("a");
-    expect(first).toEqual({ userId: "7" });
+    expect(first).toEqual({ data: { userId: "7" }, expiresAt: undefined });
     if (first !== undefined) {
-      first.userId = "mutated";
+      first.data.userId = "mutated";
     }
     const second = await temp.store.get("a");
-    expect(second).toEqual({ userId: "7" });
+    expect(second).toEqual({ data: { userId: "7" }, expiresAt: undefined });
     expect(second).not.toBe(first);
     temp.cleanup();
   });
@@ -152,7 +155,10 @@ describe("createSqliteSessionStore expiry", () => {
       expect(expiry).toBeGreaterThan(Date.now());
       expect(expiry).toBeLessThanOrEqual(Date.now() + 3600 * 1000);
     }
-    await expect(temp.store.get("a")).resolves.toEqual({ userId: "7" });
+    await expect(temp.store.get("a")).resolves.toEqual({
+      data: { userId: "7" },
+      expiresAt: expiry,
+    });
     temp.cleanup();
   });
 
@@ -160,7 +166,10 @@ describe("createSqliteSessionStore expiry", () => {
     const temp = tempStore<Data>();
     await temp.store.set("a", { userId: "7" });
     expect(storedExpiry(temp.path, "a")).toBeNull();
-    await expect(temp.store.get("a")).resolves.toEqual({ userId: "7" });
+    await expect(temp.store.get("a")).resolves.toEqual({
+      data: { userId: "7" },
+      expiresAt: undefined,
+    });
     temp.cleanup();
   });
 
@@ -196,11 +205,17 @@ describe("createSqliteSessionStore schema versioning", () => {
       );
       db.close();
       const store = createSqliteSessionStore<Data>({ path });
-      await expect(store.get("a")).resolves.toEqual({ userId: "7" });
+      await expect(store.get("a")).resolves.toEqual({
+        data: { userId: "7" },
+        expiresAt: undefined,
+      });
       expect(schemaVersion(path)).toBe(1);
       store.close();
       const reopened = createSqliteSessionStore<Data>({ path });
-      await expect(reopened.get("a")).resolves.toEqual({ userId: "7" });
+      await expect(reopened.get("a")).resolves.toEqual({
+        data: { userId: "7" },
+        expiresAt: undefined,
+      });
       reopened.close();
     } finally {
       rmSync(dir, { force: true, recursive: true });
@@ -264,7 +279,10 @@ describe("createSqliteSessionStore sharing", () => {
       other = createSqliteSessionStore<Data>({ path: temp.path });
     await temp.store.set("a", { userId: "7" });
     await other.set("a", { userId: "8" });
-    await expect(temp.store.get("a")).resolves.toEqual({ userId: "8" });
+    await expect(temp.store.get("a")).resolves.toEqual({
+      data: { userId: "8" },
+      expiresAt: undefined,
+    });
     await temp.store.set("a", { userId: "9" }, { ttlSeconds: 0 });
     await expect(other.get("a")).resolves.toBeUndefined();
     await other.set("b", { userId: "1" });
@@ -294,12 +312,15 @@ describe("createSqliteSessionStore sharing", () => {
       ].join("\n"),
     );
     execFileSync(process.execPath, [script, temp.path, "write"]);
-    await expect(temp.store.get("child")).resolves.toEqual({ userId: "42" });
+    await expect(temp.store.get("child")).resolves.toEqual({
+      data: { userId: "42" },
+      expiresAt: undefined,
+    });
     await temp.store.set("parent", { userId: "7" });
     const read = execFileSync(process.execPath, [script, temp.path, "read"], {
       encoding: "utf8",
     });
-    expect(JSON.parse(read)).toEqual({ userId: "7" });
+    expect(JSON.parse(read)).toEqual({ data: { userId: "7" } });
     temp.cleanup();
   });
 });
@@ -347,7 +368,10 @@ describe("createSqliteSessionStore database settings", () => {
     }
     await temp.store.set("a", { userId: "7" });
     await exited;
-    await expect(temp.store.get("a")).resolves.toEqual({ userId: "7" });
+    await expect(temp.store.get("a")).resolves.toEqual({
+      data: { userId: "7" },
+      expiresAt: undefined,
+    });
     temp.cleanup();
   });
 });

@@ -91,7 +91,7 @@ describe("the csrf requirement", () => {
     const inner = createMemorySessionStore<Data>(),
       counting: SessionStore<Data> = {
         delete: async (id: string): Promise<void> => inner.delete(id),
-        get: async (id: string): Promise<Data | undefined> => {
+        get: async (id: string) => {
           reads += 1;
           return inner.get(id);
         },

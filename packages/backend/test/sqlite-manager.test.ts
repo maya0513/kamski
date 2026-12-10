@@ -178,7 +178,7 @@ describe("the session manager on the sqlite store", () => {
     let reads = 0;
     const counting: SessionStore<Data> = {
         delete: async (id: string): Promise<void> => temp.store.delete(id),
-        get: async (id: string): Promise<Data | undefined> => {
+        get: async (id: string) => {
           reads += 1;
           return temp.store.get(id);
         },

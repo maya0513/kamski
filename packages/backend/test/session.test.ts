@@ -54,7 +54,7 @@ function gatedStore(): {
         await gate;
         await inner.delete(id);
       },
-      get: async (id: string): Promise<Data | undefined> => inner.get(id),
+      get: async (id: string) => inner.get(id),
       set: async (id: string, data: Data, options): Promise<void> => {
         await gate;
         await inner.set(id, data, options);
@@ -85,8 +85,11 @@ describe("createMemorySessionStore expiry sweep", () => {
       await store.set("b", { userId: "9" });
       now.mockReturnValue(1000);
       await expect(store.get("a")).resolves.toBeUndefined();
-      await expect(store.get("b")).resolves.toEqual({ userId: "9" });
-      await expect(store.get("c")).resolves.toEqual({ userId: "8" });
+      await expect(store.get("b")).resolves.toEqual({
+        data: { userId: "9" },
+        expiresAt: undefined,
+      });
+      await expect(store.get("c")).resolves.toEqual({ data: { userId: "8" }, expiresAt: 11_000 });
     } finally {
       now.mockRestore();
     }
@@ -203,6 +206,24 @@ describe("createSessionManager", () => {
     await expect(
       sessions.readSession(requestWithCookie(`kamski_session=a.${signature}`)),
     ).resolves.toEqual({ data: { userId: "9" }, id: "a" });
+  });
+
+  it("returns null when the store reports an already expired entry", async () => {
+    const store: SessionStore<Data> = {
+        delete: async (): Promise<void> => {},
+        get: async () => ({ data: { userId: "9" }, expiresAt: 1000 }),
+        set: async (): Promise<void> => {},
+      },
+      sessions = createSessionManager<Data>({ secret: "test-secret", store }),
+      signature = createHmac("sha256", "test-secret").update("a").digest("base64url"),
+      now = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      await expect(
+        sessions.readSession(requestWithCookie(`kamski_session=a.${signature}`)),
+      ).resolves.toBeNull();
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it("updates and destroys sessions", async () => {

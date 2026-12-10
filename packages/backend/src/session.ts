@@ -10,8 +10,13 @@ export interface SessionStoreSetOptions {
   ttlSeconds?: number | undefined;
 }
 
+export interface SessionStoreEntry<T> {
+  data: T;
+  expiresAt: number | undefined;
+}
+
 export interface SessionStore<T> {
-  get(id: string): Promise<T | undefined>;
+  get(id: string): Promise<SessionStoreEntry<T> | undefined>;
   set(id: string, data: T, options?: SessionStoreSetOptions): Promise<void>;
   delete(id: string): Promise<void>;
 }
@@ -22,7 +27,7 @@ export function createMemorySessionStore<T>(): SessionStore<T> {
     delete: async (id: string): Promise<void> => {
       sessions.delete(id);
     },
-    get: async (id: string): Promise<T | undefined> => {
+    get: async (id: string): Promise<SessionStoreEntry<T> | undefined> => {
       const entry = sessions.get(id);
       if (entry === undefined) {
         return undefined;
@@ -31,7 +36,7 @@ export function createMemorySessionStore<T>(): SessionStore<T> {
         sessions.delete(id);
         return undefined;
       }
-      return entry.data;
+      return { data: entry.data, expiresAt: entry.expiresAt };
     },
     set: async (id: string, data: T, options?: SessionStoreSetOptions): Promise<void> => {
       const now = Date.now();
@@ -143,6 +148,10 @@ function serializeCookie(
   return parts.join("; ");
 }
 
+function isExpired<T>(entry: SessionStoreEntry<T>): boolean {
+  return entry.expiresAt !== undefined && entry.expiresAt <= Date.now();
+}
+
 export function createSessionManager<T>(options: SessionManagerOptions<T>): SessionManager<T> {
   if (options.secret.length === 0) {
     throw new TypeError("session secret must not be empty");
@@ -200,8 +209,8 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     if (id === null) {
       return null;
     }
-    const data = await store.get(id);
-    return data === undefined ? null : { data, id };
+    const entry = await store.get(id);
+    return entry === undefined || isExpired(entry) ? null : { data: entry.data, id };
   };
   const issueCsrfToken = async (sessionId: string): Promise<string> => {
     const token = await sign(`csrf:${sessionId}`);

@@ -1,4 +1,4 @@
-import type { SessionStore, SessionStoreSetOptions } from "./session.ts";
+import type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "./session.ts";
 
 export interface KvNamespaceLike {
   get(key: string): Promise<string | null>;
@@ -27,7 +27,7 @@ export function createKvSessionStore<T>(
     delete: async (id: string): Promise<void> => {
       await kv.delete(keyFor(id));
     },
-    get: async (id: string): Promise<T | undefined> => {
+    get: async (id: string): Promise<SessionStoreEntry<T> | undefined> => {
       const raw = await kv.get(keyFor(id));
       if (raw === null) {
         return undefined;
@@ -40,7 +40,7 @@ export function createKvSessionStore<T>(
         await kv.delete(keyFor(id));
         return undefined;
       }
-      return envelope.data;
+      return { data: envelope.data, expiresAt: envelope.expiresAt };
     },
     set: async (id: string, data: T, setOptions?: SessionStoreSetOptions): Promise<void> => {
       const ttlSeconds = setOptions?.ttlSeconds;

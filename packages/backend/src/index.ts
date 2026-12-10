@@ -79,6 +79,7 @@ export type {
   SessionManager,
   SessionManagerOptions,
   SessionStore,
+  SessionStoreEntry,
   SessionStoreSetOptions,
 } from "./session.ts";
 export { file, v } from "./validation/composite.ts";

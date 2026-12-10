@@ -3,6 +3,7 @@ import {
   createSessionManager,
   type KvNamespaceLike,
   type SessionStore,
+  type SessionStoreEntry,
   type SessionStoreSetOptions,
 } from "@kamski-js/backend";
 import type { Role } from "./data.ts";
@@ -26,7 +27,8 @@ function requireBound(): SessionStore<SessionData> {
 
 export const sessionStore: SessionStore<SessionData> = {
   delete: async (id: string): Promise<void> => requireBound().delete(id),
-  get: async (id: string): Promise<SessionData | undefined> => requireBound().get(id),
+  get: async (id: string): Promise<SessionStoreEntry<SessionData> | undefined> =>
+    requireBound().get(id),
   set: async (id: string, data: SessionData, options?: SessionStoreSetOptions): Promise<void> =>
     requireBound().set(id, data, options),
 };
