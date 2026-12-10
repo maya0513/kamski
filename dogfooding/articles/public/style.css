@@ -1,0 +1,33 @@
+body {
+  font-family: system-ui, sans-serif;
+  margin: 2rem auto;
+  max-width: 52rem;
+  padding: 0 1rem;
+  line-height: 1.5;
+}
+nav {
+  display: flex;
+  gap: 1rem;
+  border-bottom: 1px solid #ccc;
+  padding-bottom: 0.5rem;
+}
+label {
+  display: block;
+  margin: 0.75rem 0;
+}
+input,
+select,
+textarea {
+  display: block;
+  margin-top: 0.25rem;
+}
+img {
+  max-width: 100%;
+  height: auto;
+}
+footer {
+  border-top: 1px solid #ccc;
+  margin-top: 2rem;
+  padding-top: 0.5rem;
+  color: #555;
+}
