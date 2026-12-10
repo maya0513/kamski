@@ -1,4 +1,8 @@
-import { createMemorySessionStore, createSessionManager } from "@kamski-js/backend";
+import {
+  createMemorySessionStore,
+  createSessionManager,
+  type SessionManager,
+} from "@kamski-js/backend";
 import { h } from "preact";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { resolveConfig } from "../src/config.ts";
@@ -26,10 +30,7 @@ function appWith(entry: RuntimeEntry): RuntimeApp {
   };
 }
 
-function entryReadingSession(
-  read: (request: Request) => Promise<unknown>,
-  fail: boolean,
-): RuntimeEntry {
+function entryReadingSession(sessions: SessionManager<Data> | null, fail: boolean): RuntimeEntry {
   return {
     executeBackend: async () => {
       await Promise.resolve();
@@ -41,7 +42,9 @@ function entryReadingSession(
       return { skipped: true };
     },
     renderRuntimeRoute: async (...args) => {
-      await read(args[3]);
+      if (sessions !== null) {
+        await sessions.readSession(args[3]);
+      }
       if (fail) {
         throw new Error("render failed");
       }
@@ -71,10 +74,7 @@ describe("queued session cookies on page responses", () => {
     try {
       const { setCookie } = await sessions.createSession({ userId: "7" }),
         pair = setCookie.slice(0, setCookie.indexOf(";")),
-        handler = createRuntimeHandler(
-          appWith(entryReadingSession(async (request) => sessions.readSession(request), false)),
-          noStatic,
-        );
+        handler = createRuntimeHandler(appWith(entryReadingSession(sessions, false)), noStatic);
       now.mockReturnValue(T0 + 2000 * 1000);
       const response = await handler(
         new Request("http://localhost/account", { headers: { cookie: pair } }),
@@ -102,10 +102,7 @@ describe("queued session cookies on page responses", () => {
     try {
       const { setCookie } = await sessions.createSession({ userId: "7" }),
         pair = setCookie.slice(0, setCookie.indexOf(";")),
-        handler = createRuntimeHandler(
-          appWith(entryReadingSession(async (request) => sessions.readSession(request), true)),
-          noStatic,
-        );
+        handler = createRuntimeHandler(appWith(entryReadingSession(sessions, true)), noStatic);
       now.mockReturnValue(T0 + 2000 * 1000);
       const response = await handler(
         new Request("http://localhost/account", { headers: { cookie: pair } }),
@@ -119,10 +116,7 @@ describe("queued session cookies on page responses", () => {
   });
 
   it("sets no cookie on a page response without a session read", async () => {
-    const handler = createRuntimeHandler(
-      appWith(entryReadingSession(async () => Promise.resolve(null), false)),
-      noStatic,
-    );
+    const handler = createRuntimeHandler(appWith(entryReadingSession(null, false)), noStatic);
     const response = await handler(new Request("http://localhost/account"));
     expect(response.status).toBe(200);
     expect(response.headers.get("set-cookie")).toBeNull();
