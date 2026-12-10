@@ -117,7 +117,8 @@ function parseEnvelope(raw: string): Envelope | undefined {
     if (
       typeof envelope.expiresAt !== "number" ||
       !Array.isArray(envelope.tags) ||
-      typeof envelope.value !== "object"
+      typeof envelope.value !== "object" ||
+      (envelope.value as unknown) === null
     ) {
       return undefined;
     }
