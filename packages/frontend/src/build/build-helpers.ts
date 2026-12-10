@@ -136,31 +136,6 @@ function publicFilePathname(file: string): string {
   return `/${file}`;
 }
 
-export function pageCacheModuleSource(frameworkInternal: string): string {
-  return [
-    "// kamski build が生成するページキャッシュの共有モジュール。手で編集しないこと。",
-    `import { PageCache, type PageMeta, type RenderedPage } from ${JSON.stringify(frameworkInternal)};`,
-    "export const pageCache = new PageCache<{ title: string; meta: PageMeta | undefined; page: RenderedPage }>();",
-    "export function invalidatePageCache(tags: string[]): void {",
-    "  pageCache.invalidateTags(tags);",
-    "}",
-    "",
-  ].join("\n");
-}
-
-export function pageCacheSource(pageCacheFile: string): string[] {
-  return [
-    "const pageCacheDecls = new Map<string, { ttlMs: number; tags: string[] }>();",
-    "for (const [pattern, mod] of Object.entries(modules)) {",
-    "  if (mod.cache !== undefined) {",
-    "    pageCacheDecls.set(pattern, normalizePageCache(pattern, mod.cache));",
-    "  }",
-    "}",
-    `import { pageCache } from ${JSON.stringify(pageCacheFile)};`,
-    `export { invalidatePageCache } from ${JSON.stringify(pageCacheFile)};`,
-  ];
-}
-
 export function feedsSource(feedsFiles: string[]): string[] {
   if (feedsFiles.length === 0) {
     return [
@@ -246,6 +221,7 @@ export function backendSource(args: {
       ? "export const openApiDocument: Record<string, unknown> | null = null;"
       : `export const openApiDocument: Record<string, unknown> | null = generateOpenApi(backendRoutes, ${JSON.stringify(args.openapi)});`,
     "export async function executeBackend(request: Request): Promise<Response | null> {",
+    "  ensurePageCacheStore();",
     "  return dispatchRequest(backendRoutes, request, {",
     "    ctx: await ensureCtx(),",
     "    ...(hooks === null ? {} : { hooks }),",

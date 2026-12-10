@@ -54,6 +54,10 @@
     "./vite": {
       "import": "./dist/vite.js",
       "types": "./dist/vite.d.ts"
+    },
+    "./sqlite": {
+      "import": "./dist/sqlite/store.js",
+      "types": "./dist/sqlite/store.d.ts"
     }
   },
   "scripts": {

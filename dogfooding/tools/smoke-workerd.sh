@@ -148,7 +148,11 @@ else
   report 1 "dig events keep streaming ($EVENT_COUNT events)"
 fi
 
-echo "== kv session survives a workerd restart =="
+echo "== kv page cache and session survive a workerd restart =="
+STATUS_FIRST="$(curl -s "$BASE/status" | grep -o "Visitor counter: [0-9]*" | grep -o "[0-9]*")"
+STATUS_SECOND="$(curl -s "$BASE/status" | grep -o "Visitor counter: [0-9]*" | grep -o "[0-9]*")"
+[ -n "$STATUS_FIRST" ] && [ "$STATUS_FIRST" = "$STATUS_SECOND" ]
+report $? "park status is served from the kv page cache ($STATUS_FIRST = $STATUS_SECOND)"
 JAR="$WORK/cookies.txt"
 curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
   -d '{"email":"ada@saurus.example","password":"amber"}' >/dev/null
@@ -174,6 +178,9 @@ case "$ME_AFTER" in
   *'"id":"u-ada"'*) report 0 "session survives the workerd restart through kv" ;;
   *) report 1 "session survives the workerd restart through kv" ;;
 esac
+STATUS_AFTER="$(curl -s "$BASE/status" | grep -o "Visitor counter: [0-9]*" | grep -o "[0-9]*")"
+[ "$STATUS_AFTER" = "$STATUS_FIRST" ]
+report $? "page cache survives the workerd restart through kv ($STATUS_FIRST = $STATUS_AFTER)"
 
 echo "workerd smoke: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

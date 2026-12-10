@@ -9,8 +9,8 @@ export default endpoint(
     output: v.object({ ok: v.literal(true) }),
     path: "/api/invalidate",
   },
-  (input) => {
-    invalidatePageCache([input.body.tag]);
+  async (input) => {
+    await invalidatePageCache([input.body.tag]);
     return { ok: true as const };
   },
 );

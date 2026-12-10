@@ -30,12 +30,12 @@ import {
   assertUniqueIslandNames,
   copyPublicFiles,
   generateClientModuleEarly,
-  pageCacheModuleSource,
   partitionRendered,
   scanFiles,
   writeOpenApiDocument,
   type RenderAllItem,
 } from "./build-helpers.ts";
+import { pageCacheModuleSource } from "./page-cache-source.ts";
 
 export { scanFiles } from "./build-helpers.ts";
 export { frameworkEntries } from "./server-bundle.ts";
@@ -76,6 +76,7 @@ export interface ServerEntryModule {
   renderFeeds(): Promise<{ path: string; xml: string }[]>;
   enumerateStaticPaths(): Promise<Record<string, ExpandedPath[]>>;
   bindEnv?(env: unknown): void;
+  invalidatePageCache?(tags: string[]): Promise<void>;
   endpointList: { file: string; method: string; path: string }[];
   features: { endpointCount: number; hasLoad: boolean };
   middleware: Middleware | null;

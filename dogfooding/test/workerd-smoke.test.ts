@@ -54,6 +54,7 @@ describe("workerd smoke preparation", () => {
     expect(config).toContain('address = "127.0.0.1:8799"');
     expect(config).toContain(join(appRoot, "dist"));
     expect(config).toContain('( name = "SESSIONS", kvNamespace = "kv-sessions" )');
+    expect(config).toContain('( name = "PAGE_CACHE", kvNamespace = "kv-page_cache" )');
     expect(config).toContain(join("/tmp/smoke-work", "kv-data"));
     expect(config).not.toContain("nodejs_compat");
   });

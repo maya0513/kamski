@@ -185,6 +185,9 @@ for _ in $(seq 1 60); do
   sleep 0.25
 done
 body_has '"id":"u-ada"' "$BASE/api/me" -b "$JAR"
+AFTER_RESTART="$(curl -s "$BASE/status" | grep -o "Visitor counter: [0-9]*" | grep -o "[0-9]*")"
+[ "$AFTER_RESTART" = "$THIRD" ]
+report $? "page cache survives the restart without re-running load ($THIRD = $AFTER_RESTART)"
 
 echo "smoke: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

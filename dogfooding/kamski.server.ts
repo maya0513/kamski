@@ -15,6 +15,8 @@ import {
 } from "./data.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./sessions.ts";
 
+export { pageCacheStore } from "./page-cache-store.ts";
+
 export interface HookStats {
   requests: number;
   responses: number;

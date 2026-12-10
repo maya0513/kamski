@@ -1,7 +1,15 @@
 import { cp, mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { cacheKeyFor, PageCache, requestMayUseCache } from "../src/routing/page-cache.ts";
+import {
+  assertPageCacheStoreDeclaration,
+  cacheKeyFor,
+  createMemoryPageCacheStore,
+  PageCache,
+  requestMayUseCache,
+  resolvePageCacheStore,
+} from "../src/routing/page-cache.ts";
+import { startDevServer, type DevServer } from "../src/dev/dev.ts";
 import { startServer, type RuntimeServer } from "../src/server/node.ts";
 
 describe("PageCache", () => {
@@ -133,5 +141,71 @@ describe("page cache invalidation from app code over HTTP", () => {
     expect(invalidated.status).toBe(200);
     const third = await fetch(`${base}/cached`);
     expect(await third.text()).toContain("cached count 2");
+  });
+});
+
+describe("page cache store declarations", () => {
+  it("accepts a store instance and a factory", () => {
+    const store = createMemoryPageCacheStore();
+    expect(() => {
+      assertPageCacheStoreDeclaration(store);
+    }).not.toThrow();
+    expect(() => {
+      assertPageCacheStoreDeclaration(() => store);
+    }).not.toThrow();
+    expect(resolvePageCacheStore(store, undefined)).toBe(store);
+    expect(resolvePageCacheStore((env: unknown) => (env === "x" ? store : store), "x")).toBe(store);
+  });
+
+  it("rejects declarations that are neither a store nor a factory", () => {
+    for (const bad of [undefined, null, 42, {}, { get: () => undefined }]) {
+      expect(() => {
+        assertPageCacheStoreDeclaration(bad);
+      }).toThrow("pageCacheStore must be a page cache store");
+    }
+    expect(() => resolvePageCacheStore(() => ({}), undefined)).toThrow(
+      "pageCacheStore must resolve to a page cache store",
+    );
+  });
+});
+
+const miniCacheStore = join(here, "fixtures", "mini-cache-store");
+const miniCacheBadStore = join(here, "fixtures", "mini-cache-bad-store");
+
+describe("declared page cache store", () => {
+  it("resolves the factory in production and surfaces its failure", async () => {
+    const server = await startServer(await copyFixture(miniCacheStore), { port: 0 });
+    try {
+      const res = await fetch(`http://127.0.0.1:${server.port}/cached`);
+      expect(res.status).toBe(500);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+
+  it("rejects a malformed declaration when the entry loads", async () => {
+    await expect(startServer(await copyFixture(miniCacheBadStore), { port: 0 })).rejects.toThrow(
+      "pageCacheStore must be a page cache store",
+    );
+  }, 60_000);
+});
+
+describe("page cache in dev", () => {
+  let server: DevServer;
+  let base = "";
+  beforeAll(async () => {
+    server = await startDevServer(await copyFixture(miniCacheStore), { port: 0 });
+    base = `http://127.0.0.1:${server.port}`;
+  }, 60_000);
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it("serves from the memory store without resolving the declared store", async () => {
+    const first = await fetch(`${base}/cached`);
+    expect(first.status).toBe(200);
+    expect(await first.text()).toContain("cached count 1");
+    const second = await fetch(`${base}/cached`);
+    expect(await second.text()).toContain("cached count 1");
   });
 });

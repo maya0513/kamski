@@ -55,6 +55,25 @@ export default defineConfig({
     // ファイル単位の逸脱は、境界の事情が本当に違う場所だけに置く。
     overrides: [
       {
+        // 非同期の契約への同期実装であり、読み戻す値はこのストア自身が直列化したものなので、型の表明は直列化の境界に限る。
+        files: ["src/sqlite/store.ts", "src/routing/page-cache-kv.ts"],
+        rules: {
+          "require-await": "off",
+          "typescript/require-await": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+          "no-await-in-loop": "off",
+        },
+      },
+      {
+        // メモリ実装も非同期の契約への同期実装である。
+        files: ["src/routing/page-cache.ts"],
+        rules: {
+          "require-await": "off",
+          "typescript/require-await": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
         // CLI の console 出力は利用者への表示そのもの。
         files: ["src/cli/cli.ts"],
         rules: {
@@ -268,6 +287,7 @@ export default defineConfig({
       "src/cli/cli.ts",
       "src/cli/cli-entry.ts",
       "src/testing.ts",
+      "src/sqlite/store.ts",
     ],
     dts: true,
     format: "esm",

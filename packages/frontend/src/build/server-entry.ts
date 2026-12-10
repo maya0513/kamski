@@ -1,12 +1,7 @@
 import { join } from "node:path";
-import {
-  backendSource,
-  cspNonceSource,
-  feedsSource,
-  hooksSource,
-  pageCacheSource,
-} from "./build-helpers.ts";
-import { runtimeFunctionsSource } from "./entry-sources.ts";
+import { backendSource, cspNonceSource, feedsSource, hooksSource } from "./build-helpers.ts";
+import { pageCacheSource } from "./page-cache-source.ts";
+import { ctxSource, runtimeFunctionsSource } from "./entry-sources.ts";
 import { islandNameFromFile } from "../render/island.ts";
 
 interface ServerEntrySourceArgs {
@@ -28,6 +23,7 @@ interface ServerEntrySourceArgs {
   backendIndex: string | null;
   openapi: { title: string; version: string } | null;
   serverFile: string | null;
+  dev?: boolean | undefined;
   feedsFiles?: string[];
   feedsAbsDir?: string;
   imagesManifestFile?: string;
@@ -50,6 +46,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     "import {",
     ...(feedsFiles.length > 0 ? ["  assertFeedDefinition,", "  renderFeed,"] : []),
     "  assertNoEndpointConflicts,",
+    "  assertPageCacheStoreDeclaration,",
     "  assertRouteModuleDeclarations,",
     "  cacheKeyFor,",
     "  composePage,",
@@ -61,6 +58,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     "  renderPageStream,",
     "  routeModule,",
     "  requestMayUseCache,",
+    "  resolvePageCacheStore,",
     "  resolveLoadOutcome,",
     "  type ExpandedPath,",
     "  type IslandInfo,",
@@ -68,6 +66,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     "  type LayoutProps,",
     "  type LoadOutcome,",
     "  type Middleware,",
+    "  type PageCacheStore,",
     "  type PageMeta,",
     "  type RenderedPage,",
     "  type RenderMode,",
@@ -167,7 +166,10 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     ...cspNonceSource(args.serverFile !== null),
     ...backendSource(args),
     ...feedsSource(feedsFiles),
-    ...pageCacheSource(join(args.root, ".kamski", "page-cache.ts")),
+    ...pageCacheSource(join(args.root, ".kamski", "page-cache.ts"), {
+      dev: args.dev,
+      hasServerFile: args.serverFile !== null,
+    }),
     "export const features = {",
     "  endpointCount: endpointList.length,",
     "  hasLoad: Object.values(modules).some((mod) => mod.load !== undefined),",
@@ -213,51 +215,6 @@ function appImportLines(args: NormalizedServerEntrySourceArgs): {
     );
   }
   return { lines, middlewareFile };
-}
-
-function ctxSource(hasServerFile: boolean): string[] {
-  if (!hasServerFile) {
-    return [
-      "export type AppCtx = Record<string, unknown>;",
-      "const sharedCtx: AppCtx = Object.freeze({});",
-      "export function bindEnv(_env: unknown): void {",
-      "  // サーバ設定ファイルがないアプリでは、env の受け手がいない。",
-      "}",
-      "async function ensureCtx(): Promise<AppCtx> {",
-      "  return sharedCtx;",
-      "}",
-      "export async function getCtx(): Promise<AppCtx> {",
-      "  return ensureCtx();",
-      "}",
-    ];
-  }
-  return [
-    "export type AppCtx = Awaited<ReturnType<typeof appServer.createCtx>>;",
-    'const createCtxFactory: unknown = Reflect.get(appServer, "createCtx");',
-    'if (typeof createCtxFactory !== "function") {',
-    '  throw new Error("kamski server file must export createCtx");',
-    "}",
-    "let workerEnv: unknown;",
-    "let envBound = false;",
-    "export function bindEnv(env: unknown): void {",
-    "  if (!envBound) {",
-    "    envBound = true;",
-    "    workerEnv = env;",
-    "  }",
-    "}",
-    "let ctxPromise: Promise<AppCtx> | null = null;",
-    "function ensureCtx(): Promise<AppCtx> {",
-    "  if (ctxPromise === null) {",
-    "    ctxPromise = Promise.resolve()",
-    "      .then(() => (createCtxFactory as (env: unknown) => unknown)(workerEnv))",
-    "      .then((created) => Object.freeze(created) as AppCtx);",
-    "  }",
-    "  return ctxPromise;",
-    "}",
-    "export async function getCtx(): Promise<AppCtx> {",
-    "  return ensureCtx();",
-    "}",
-  ];
 }
 
 function assertBackendReady(args: {

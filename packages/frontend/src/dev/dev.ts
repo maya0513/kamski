@@ -30,8 +30,8 @@ import {
   assertIslandDefaultExports,
   assertUniqueIslandNames,
   generateClientModuleEarly,
-  pageCacheModuleSource,
 } from "../build/build-helpers.ts";
+import { pageCacheModuleSource } from "../build/page-cache-source.ts";
 import { generateImages } from "../build/image-generation.ts";
 import {
   islandEntrySource,
@@ -147,6 +147,7 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
         root: ctx.root,
         routesDir: config.routesDir,
         serverFile: backendInputs.serverFile,
+        dev: true,
       }),
     );
     await writeFile(join(ctx.workDir, "types.d.ts"), routeTypesSource({ pages: manifest.routes }));

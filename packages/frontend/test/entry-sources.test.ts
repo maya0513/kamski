@@ -168,11 +168,13 @@ describe("serverEntrySource runtime wiring", () => {
     expect(source).toContain(
       "pageCacheDecls.set(pattern, normalizePageCache(pattern, mod.cache));",
     );
-    expect(source).toContain('import { pageCache } from "/app/.kamski/page-cache.ts";');
-    expect(source).toContain('export { invalidatePageCache } from "/app/.kamski/page-cache.ts";');
+    expect(source).toContain(
+      'import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache } from "/app/.kamski/page-cache.ts";',
+    );
+    expect(source).toContain("export { invalidatePageCache };");
     expect(source).toContain("if (cacheDecl !== undefined && requestMayUseCache(request)) {");
     expect(source).toContain(
-      "pageCache.set(key, result, { now: Date.now(), tags: cacheDecl.tags, ttlMs: cacheDecl.ttlMs });",
+      "await ensurePageCacheStore().set(key, result, { tags: cacheDecl.tags, ttlMs: cacheDecl.ttlMs });",
     );
   });
 
@@ -366,7 +368,7 @@ describe("serverEntryTypesSource", () => {
     expect(source).toContain('export const executeBackend: ServerEntryModule["executeBackend"];');
     expect(source).toContain('export const getCtx: NonNullable<RuntimeEntry["getCtx"]>;');
     expect(source).toContain('export const hooks: ServerEntryModule["hooks"];');
-    expect(source).toContain("export function invalidatePageCache(tags: string[]): void;");
+    expect(source).toContain("export function invalidatePageCache(tags: string[]): Promise<void>;");
     expect(source).toContain(
       'export const renderRuntimeRoute: ServerEntryModule["renderRuntimeRoute"];',
     );

@@ -1,3 +1,6 @@
+import type { PageMeta } from "./manifest.ts";
+import type { RenderedPage } from "../render/render.ts";
+
 interface CacheEntry<T> {
   value: T;
   expiresAt: number;
@@ -51,4 +54,74 @@ export function cacheKeyFor(pattern: string, pathname: string): string {
 
 export function requestMayUseCache(request: Request): boolean {
   return request.headers.get("authorization") === null && request.headers.get("cookie") === null;
+}
+
+export interface CachedPage {
+  title: string;
+  meta: PageMeta | undefined;
+  page: RenderedPage;
+}
+
+export interface PageCacheStore {
+  get(key: string): Promise<CachedPage | undefined>;
+  set(
+    key: string,
+    value: CachedPage,
+    options: { ttlMs: number; tags: readonly string[] },
+  ): Promise<void>;
+  invalidateTags(tags: readonly string[]): Promise<void>;
+}
+
+export type PageCacheStoreDeclaration = PageCacheStore | ((env: unknown) => PageCacheStore);
+
+export function createMemoryPageCacheStore(): PageCacheStore {
+  const cache = new PageCache<CachedPage>();
+  return {
+    get: async (key: string): Promise<CachedPage | undefined> => cache.get(key, Date.now()),
+    invalidateTags: async (tags: readonly string[]): Promise<void> => {
+      cache.invalidateTags(tags);
+    },
+    set: async (
+      key: string,
+      value: CachedPage,
+      options: { ttlMs: number; tags: readonly string[] },
+    ): Promise<void> => {
+      cache.set(key, value, { now: Date.now(), tags: options.tags, ttlMs: options.ttlMs });
+    },
+  };
+}
+
+function isPageCacheStore(value: unknown): value is PageCacheStore {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.get === "function" &&
+    typeof candidate.set === "function" &&
+    typeof candidate.invalidateTags === "function"
+  );
+}
+
+export function assertPageCacheStoreDeclaration(declaration: unknown): void {
+  if (typeof declaration === "function" || isPageCacheStore(declaration)) {
+    return;
+  }
+  throw new Error(
+    "kamski server file pageCacheStore must be a page cache store (get/set/invalidateTags) or a function returning one",
+  );
+}
+
+export function resolvePageCacheStore(declaration: unknown, env: unknown): PageCacheStore {
+  assertPageCacheStoreDeclaration(declaration);
+  const store =
+    typeof declaration === "function"
+      ? (declaration as (env: unknown) => unknown)(env)
+      : declaration;
+  if (!isPageCacheStore(store)) {
+    throw new Error(
+      "kamski server file pageCacheStore must resolve to a page cache store (get/set/invalidateTags)",
+    );
+  }
+  return store;
 }

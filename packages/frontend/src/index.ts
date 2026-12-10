@@ -52,3 +52,10 @@ export type {
   RequestSnapshot,
   ResponseSnapshot,
 } from "@kamski-js/backend";
+export {
+  createMemoryPageCacheStore,
+  type CachedPage,
+  type PageCacheStore,
+  type PageCacheStoreDeclaration,
+} from "./routing/page-cache.ts";
+export { createKvPageCacheStore, type KvPageCacheStoreOptions } from "./routing/page-cache-kv.ts";

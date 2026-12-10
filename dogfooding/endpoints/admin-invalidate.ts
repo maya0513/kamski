@@ -12,8 +12,8 @@ export default endpoint(
     output: v.object({ ok: v.literal(true), tag: v.string() }),
     path: "/api/admin/cache/invalidate",
   },
-  (input) => {
-    invalidatePageCache([input.body.tag]);
+  async (input) => {
+    await invalidatePageCache([input.body.tag]);
     return { ok: true as const, tag: input.body.tag };
   },
 );
