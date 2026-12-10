@@ -56,7 +56,11 @@ export default defineConfig({
     overrides: [
       {
         // 非同期の契約への同期実装であり、読み戻す値はこのストア自身が直列化したものなので、型の表明は直列化の境界に限る。
-        files: ["src/sqlite/store.ts", "src/routing/page-cache-kv.ts"],
+        files: [
+          "src/sqlite/store.ts",
+          "src/routing/page-cache-kv.ts",
+          "src/routing/page-cache-d1.ts",
+        ],
         rules: {
           "require-await": "off",
           "typescript/require-await": "off",
@@ -268,6 +272,8 @@ export default defineConfig({
           "no-proto": "off",
           "prefer-object-has-own": "off",
           "no-useless-undefined": "off",
+          "require-await": "off",
+          "typescript/require-await": "off",
         },
       },
     ],

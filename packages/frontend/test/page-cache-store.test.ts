@@ -9,7 +9,9 @@ import {
   type CachedPage,
   type PageCacheStore,
 } from "../src/routing/page-cache.ts";
+import { createD1PageCacheStore } from "../src/routing/page-cache-d1.ts";
 import { createKvPageCacheStore } from "../src/routing/page-cache-kv.ts";
+import { createD1Compat } from "./d1-compat.ts";
 import { createSqlitePageCacheStore, type SqlitePageCacheStore } from "../src/sqlite/store.ts";
 
 function page(title: string): CachedPage {
@@ -136,6 +138,16 @@ describePageCacheStoreContract("createKvPageCacheStore", () => ({
   cleanup: () => {},
   store: createKvPageCacheStore(fakeKv().kv),
 }));
+
+describePageCacheStoreContract("createD1PageCacheStore", () => {
+  const compat = createD1Compat();
+  return {
+    cleanup: () => {
+      compat.close();
+    },
+    store: createD1PageCacheStore(compat.db),
+  };
+});
 
 describe("createKvPageCacheStore", () => {
   it("does not extend a short ttl to the kv minimum", async () => {

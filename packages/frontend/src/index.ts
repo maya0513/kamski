@@ -58,4 +58,5 @@ export {
   type PageCacheStore,
   type PageCacheStoreDeclaration,
 } from "./routing/page-cache.ts";
+export { createD1PageCacheStore } from "./routing/page-cache-d1.ts";
 export { createKvPageCacheStore, type KvPageCacheStoreOptions } from "./routing/page-cache-kv.ts";

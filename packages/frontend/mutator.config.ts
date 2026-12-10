@@ -15,6 +15,7 @@ export default defineConfig({
     "src/build/page-cache-source.ts",
     "src/build/workers-variants.ts",
     "src/routing/page-cache-kv.ts",
+    "src/routing/page-cache-d1.ts",
     "src/routing/page-cache.ts",
     "src/routing/router.ts",
     "src/serializer.ts",
