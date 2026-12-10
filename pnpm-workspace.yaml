@@ -1,6 +1,6 @@
 packages:
   - "packages/*"
-  - "dogfooding"
+  - "dogfooding/*"
 allowBuilds:
   esbuild: true
   workerd: true

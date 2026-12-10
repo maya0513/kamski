@@ -1,11 +1,10 @@
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { prepareWorkerdSmoke } from "./workerd-smoke.ts";
 
-const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const workDir = process.argv[2];
-const port = process.argv[3];
-if (workDir === undefined || port === undefined) {
-  throw new Error("usage: run-workerd-smoke.ts <work-dir> <port>");
+const appRoot = process.argv[2];
+const workDir = process.argv[3];
+const port = process.argv[4];
+if (appRoot === undefined || workDir === undefined || port === undefined) {
+  throw new Error("usage: run-workerd-smoke.ts <app-root> <work-dir> <port>");
 }
-console.log(await prepareWorkerdSmoke(appRoot, workDir, port));
+console.log(await prepareWorkerdSmoke(resolve(appRoot), workDir, port));

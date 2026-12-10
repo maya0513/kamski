@@ -47,15 +47,28 @@ jobs:
       # アプリのビルドとテストは pack 済みの CLI と型を使うため、pack の後に置く。
       - name: Pack both packages
         run: pnpm run build
-      - name: Build the dogfooding app
-        run: pnpm --filter @kamski-dogfooding/saurus run build
-      # アプリ側のカバレッジ閾値（全指標100%）は dogfooding/vite.config.ts が強制する。
-      - name: Test the dogfooding app with coverage
-        run: pnpm --filter @kamski-dogfooding/saurus run test
-      - name: Smoke test the dogfooding app
-        run: pnpm --filter @kamski-dogfooding/saurus run smoke
-      - name: Smoke test the generated Worker on workerd
-        run: pnpm --filter @kamski-dogfooding/saurus run smoke:workerd
+      # celld はリポジトリの mise.toml で宣言し、mise 経由で用意する。
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: github:denoland/celld
+      # 6つのドッグフーディングアプリを順に回す。
+      - name: Build, test and smoke the dogfooding apps
+        run: |
+          for app in articles catalog shop live upload admin; do
+            echo "=== dogfooding/$app ==="
+            pnpm --filter "@kamski-dogfooding/$app" run build
+            pnpm --filter "@kamski-dogfooding/$app" run typecheck
+            pnpm --filter "@kamski-dogfooding/$app" run test
+            pnpm --filter "@kamski-dogfooding/$app" run smoke
+            pnpm --filter "@kamski-dogfooding/$app" run smoke:workerd
+          done
+      # celld スモークは代表3アプリ（KVなし／KVあり）で回す。
+      - name: Smoke test representative apps on celld
+        run: |
+          for app in articles shop admin; do
+            echo "=== dogfooding/$app on celld ==="
+            pnpm --filter "@kamski-dogfooding/$app" run smoke:celld
+          done
 
   # Lean の証明はツールチェーンの導入が重いため、別ジョブに分ける。
   proofs:

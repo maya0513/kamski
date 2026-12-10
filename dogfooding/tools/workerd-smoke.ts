@@ -77,6 +77,17 @@ const config :Workerd.Config = (
       )
     ),
     ( name = "assets",
+      worker = (
+        modules = [
+          ( name = "assets-proxy", esModule = embed "assets-proxy.mjs" )
+        ],
+        compatibilityDate = "${compatibilityDate}",
+        bindings = [
+          ( name = "DISK", service = "assets-disk" )
+        ]
+      )
+    ),
+    ( name = "assets-disk",
       disk = ( path = "${join(appRoot, "dist")}", writable = false )
     )${kvServices.length === 0 ? "" : `,\n${kvServices.join(",\n")},\n    ( name = "kv-disk", disk = ( path = "${join(workDir, "kv-data")}", writable = true ) )`}
   ],
@@ -102,6 +113,26 @@ export async function prepareWorkerdSmoke(
   });
   await bundle.write({ file: join(workDir, "worker-bundle.mjs"), format: "esm" });
   mkdirSync(join(workDir, "kv-data"), { recursive: true });
+  writeFileSync(
+    join(workDir, "assets-proxy.mjs"),
+    [
+      "export default {",
+      "  async fetch(request, env) {",
+      "    const response = await env.DISK.fetch(request);",
+      "    const type = response.headers.get('content-type') ?? '';",
+      "    if (type.includes('application/json')) {",
+      "      const body = await response.text();",
+      "      if (body.startsWith('[{') && body.includes('\"name\"')) {",
+      "        return new Response('not found', { status: 404 });",
+      "      }",
+      "      return new Response(body, { status: response.status, headers: response.headers });",
+      "    }",
+      "    return response;",
+      "  },",
+      "};",
+      "",
+    ].join("\n"),
+  );
   writeFileSync(join(workDir, "config.capnp"), renderWorkerdConfig(appRoot, port, workDir));
   return resolveWorkerdBin(appRoot);
 }

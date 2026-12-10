@@ -1,96 +1,84 @@
-# Saurus Institute — kamski dogfooding app
+# kamski dogfooding apps
 
-A fictional dinosaur research institute and park, built as a real application
-on the kamski framework in this repository. It exists to exercise the
-framework the way an outside user would: every feature area below maps to
-framework capabilities that the packages' own fixtures only touch in
-isolation.
+Six small, fictional applications built on the kamski framework in this
+repository. Each one is a separate workspace project that exercises a
+different slice of the framework the way an outside user would, so the
+framework's features are covered in combination, not only in the packages'
+own fixtures.
 
-The institute is invented. So are the dinosaurs' opinions.
+## The apps
 
-## Running it
+| App         | Domain            | Framework features                                                                 | Sessions / page cache                                        |
+| ----------- | ----------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `articles/` | Field Notes       | SSG, Markdown pages, RSS feed, sitemap, image optimization, layout, custom 404/500, client navigation. No endpoints and no server file: the frontend-only shape | none                                                         |
+| `catalog/`  | Product Catalog   | Dynamic SSG routes with `getStaticPaths` through ctx, `load`, query validation (array / union / coerce), `input.params`, typed client island, images | none                                                         |
+| `shop/`     | Corner Shop       | SSR `load`, cart island with `sharedState`, typed client, `client.form` checkout with per-field errors, session/CSRF, orders, page cache with tag invalidation | SQLite session + SQLite page cache on Node, KV variants on Workers |
+| `live/`     | Live Board        | Typed SSE (`sse(...)` + generated client `subscribe`), streaming SSR with `AsyncBoundary`, hydration triggers (idle / visible / media), CSP nonce | in-memory session, no variants: the plain shape on Workers too |
+| `upload/`   | Photo Desk        | Multipart bodies, `v.file` size/type validation, `v.coerce` fields, form controls with per-field errors, session/CSRF | SQLite session on Node, KV session variant on Workers, no page cache |
+| `admin/`    | Admin Console     | Endpoint declarations with three auth layers (public / session / admin requirement), OpenAPI generation, pagination, page cache + tag invalidation, observation hooks, `requireSession` page guard | SQLite session + SQLite page cache on Node, KV variants on Workers |
+
+The Cloudflare output shapes are covered across the set: no KV bindings
+(`articles`, `catalog`, `live`), one KV binding (`upload`), and two KV
+bindings (`shop`, `admin`).
+
+## Running
+
+From the repository root:
 
 ```sh
-pnpm install          # from the repository root
-pnpm --filter @kamski-dogfooding/saurus run build
-pnpm --filter @kamski-dogfooding/saurus run start   # http://127.0.0.1:8080
-pnpm --filter @kamski-dogfooding/saurus run test    # unit/integration tests, 100% coverage gate
-pnpm --filter @kamski-dogfooding/saurus run smoke   # HTTP smoke against kamski start
-pnpm --filter @kamski-dogfooding/saurus run smoke:workerd   # workerd smoke against the generated Worker
-pnpm --filter @kamski-dogfooding/saurus run images  # regenerate the synthetic images
+pnpm install
+pnpm --filter @kamski-dogfooding/shop run build
+pnpm --filter @kamski-dogfooding/shop run start        # http://127.0.0.1:8080
+pnpm --filter @kamski-dogfooding/shop run test         # tests, 100% coverage gate
+pnpm --filter @kamski-dogfooding/shop run smoke        # HTTP smoke against kamski start
+pnpm --filter @kamski-dogfooding/shop run smoke:workerd
+pnpm --filter @kamski-dogfooding/shop run smoke:celld
 ```
 
-Demo accounts (seeded in `data.ts`): `ada@saurus.example` / `amber`
-(administrator) and `kenji@saurus.example` / `fern` (member). All state is
-in-memory; restarting the server resets orders, appraisals, stock, and
-sessions.
+Swap `shop` for any app name. Demo accounts, where an app has login, are in
+that app's README and on its login page. All domains, people, and data are
+invented. Product and order state is in-memory except where a store above
+says otherwise.
 
-## What exercises what
+## Tests and smokes
 
-| Area                   | Pages and endpoints                                                                                               | Framework features                                                                                                                                                                                                                           |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Field notes            | `routes/notes/*` (Markdown), `feeds/notes.ts`                                                                     | Markdown SSG pages, RSS feed generation, sitemap (via `site` config)                                                                                                                                                                         |
-| Specimen catalog       | `routes/specimens/*`, `endpoints/specimens.ts`, `endpoints/specimen-detail.ts`, `endpoints/research-specimens.ts` | Dynamic SSG routes with `getStaticPaths`, `load`, image optimization (`Image`), query validation with arrays and `v.coerce`, declared `input.params`, pagination                                                                             |
-| Shop                   | `routes/shop/*`, `routes/cart.tsx`, `endpoints/cart-quote.ts`, `endpoints/checkout.ts`, `endpoints/orders.ts`     | SSR pages with `load`, islands, the generated typed client (`.kamski/client.ts`), declaration-driven form controls with per-field errors, stock handling with direct error responses                                                         |
-| Accounts               | `routes/login.tsx`, `routes/account.tsx`, `endpoints/login.ts`, `logout.ts`, `me.ts`, `profile.ts`                | Session manager (signed cookies), `sessionRequirement` / `csrfRequirement`, default-deny endpoint auth, SSR `load` reading the session and redirecting                                                                                       |
-| Live dig               | `routes/live.tsx`, `endpoints/dig-events.ts`                                                                      | Streaming SSR with `AsyncBoundary`, SSE via declared typed events (`sse(...)` and the generated client's `subscribe`), island hydration triggers (`idle`, `visible`, media query)                                                            |
-| Appraisal              | `routes/appraisal.tsx`, `endpoints/appraisals.ts`                                                                 | Multipart bodies, `v.file` size/type validation, `v.coerce` number/boolean fields, per-field error display through the generated client's form controls + `ValidationError`                                                                  |
-| Research API and admin | `routes/research.tsx`, `routes/admin.tsx`, `routes/status.tsx`, `endpoints/admin-invalidate.ts`, `auth.ts`        | OpenAPI generation (`openapi` config, `/openapi.json`), a custom `requirement` for the admin role, SSR page cache with tags, tag invalidation imported from the generated `.kamski/page-cache.ts`, observation `hooks` in `kamski.server.ts` |
-| Shell                  | `routes/_layout.tsx`, `routes/_middleware.ts`, `routes/_404.tsx`, `routes/_500.tsx`                               | Layouts, middleware (redirect + header), custom error pages, client-side navigation (`clientNavigation`)                                                                                                                                     |
+Each app carries its own Vitest suite with the repository's standard gate:
+**100% statements, branches, functions, and lines** over the app code,
+enforced by the thresholds in the app's `vite.config.ts`. Workers variant
+files (`*.workers.ts`) are excluded from coverage and are verified by the
+variant type assertions, the workerd smoke, and the celld smoke instead.
 
-## Tests and coverage
+The smoke harness is shared in `tools/` and parameterized per app:
 
-The app carries its own test suite (`test/`), run with the repository's
-standard stack (Vitest via vite-plus, v8 coverage, happy-dom for island
-tests). The gate is the same as the packages': **100% statements, branches,
-functions, and lines** over the app code — pages, endpoints, islands,
-`kamski.server.ts`, the seed data module, the auth requirement, the feed,
-and the image tool including its CLI entry — enforced by the thresholds
-in `vite.config.ts`.
-Generated code (`.kamski/`) and the test files themselves are excluded.
+- `tools/smoke-http.sh` boots the app with `kamski start` and sources the
+  app's `smoke/http-checks.sh`.
+- `tools/smoke-workerd.sh` bundles the generated Cloudflare Worker, boots it
+  on a real workerd process with no `nodejs_compat`, and sources
+  `smoke/workerd-checks.sh`. The ASSETS binding is served from `dist`
+  through a small proxy that answers 404 for directory listings, matching
+  the real assets binding closely enough for clean URLs.
+- `tools/smoke-celld.sh` boots the generated Worker on
+  [celld](https://github.com/denoland/celld), a self-hosted
+  Workers/Durable Objects runtime, and sources `smoke/celld-checks.sh`
+  when present.
 
-Endpoint tests run the real endpoint declarations through the backend
-dispatcher in-process; island tests stub `fetch` into the same dispatcher,
-so islands, the generated client, and the endpoints are exercised together.
-The HTTP smoke script (`tools/smoke.sh`) is a separate, coarser check
-against a started server. A second smoke script (`tools/smoke-workerd.sh`)
-bundles the generated Cloudflare Worker and boots it on a real workerd
-process with no `nodejs_compat`, covering the runtime-only failures the
-Node-side tests cannot see.
+## celld
 
-## Tech choices
+celld is declared in the repository `mise.toml`
+(`"github:denoland/celld" = "0.6.3"`); run `mise install` in the repository
+root to provide it. The smoke resolves the binary through mise, so no
+global installation is involved.
 
-Kept deliberately ordinary, and consistent with the repository:
+celld deploys from a wrangler-style config, while kamski generates
+`cloudflare.config.ts` plus `wrangler.config.ts` for cf. That format gap is
+bridged on the smoke side only: `tools/celld-config.mjs` reads the
+generated `cloudflare.config.ts` (compatibility date and KV bindings) and
+writes a temporary `wrangler.celld.jsonc` in the app directory pointing at
+the generated Worker entry and `dist` assets. The framework's generated
+output is not changed for celld. The temporary config and celld's local
+state (`.celld/`) are removed when the smoke finishes.
 
-- Tests: Vitest (via vite-plus, the repo's toolchain) with `@vitest/coverage-v8`; DOM tests in happy-dom — the same versions the packages use.
-- Rendering in tests: `preact-render-to-string`, the same renderer the framework itself uses.
-- Styling: one hand-written stylesheet (`public/style.css`). No CSS framework, no preprocessor — the app is a pre-design skeleton.
-- Images: synthetic PNGs generated by a dependency-free Node script (`tools/generate-images.ts`, `node:zlib` only) so the framework's image variants build from local files. No external assets, no image libraries.
-- No other runtime dependencies beyond the framework packages, Preact, and `@preact/signals`.
-
-## Framework behavior this app relies on
-
-- Endpoint path parameters must be declared in `input.params`; the
-  framework rejects a declaration that does not match the path parameters,
-  so this app declares them (for example in
-  `endpoints/specimen-detail.ts`).
-- The logout endpoint destroys the caller's session through the resolved
-  session value's `destroy()`; the dispatcher attaches the clearing cookie
-  to the response. Endpoint handlers never receive the `Request`, so
-  session destruction is offered on the resolved value rather than through
-  `destroySession(request)`.
-- Every file under `islands/` is treated as an island and must
-  default-export one; a file without a default export fails the build with
-  a framework diagnostic naming the file. Shared island helpers live in
-  `lib/`.
-- The observation hooks receive the app `ctx`, so the hook counters and
-  the response log live on `ctx` (`hookStats` / `responseLog`) and the
-  admin page reads them from its `load`; there is no module-level
-  observation state.
-- The login endpoint returns a plain value wrapped in
-  `withResponse(value, { setCookie })`, so the session cookie is attached
-  to the validated 200 response without hand-building a `Response`.
-- The dig events endpoint declares its stream as typed events,
-  `output: sse({ discovery })`; the generated OpenAPI document records
-  the declared events as a `oneOf` envelope schema under
-  `text/event-stream`.
+Verified on celld 0.6.3: the frontend-only app with no KV (`articles`) and
+the KV apps (`shop`, `admin`), including login sessions and page cache
+surviving a celld restart on the same local state. CI runs the celld smoke
+for those three representative apps, providing celld through mise.

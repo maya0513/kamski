@@ -2,3 +2,4 @@
 node = "lts"
 pnpm = "latest"
 "github:leanprover/elan" = "latest"
+"github:denoland/celld" = "0.6.3"

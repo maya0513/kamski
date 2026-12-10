@@ -185,14 +185,214 @@ importers:
 
   .: {}
 
-  dogfooding:
+  dogfooding/admin:
     dependencies:
       '@kamski-js/backend':
         specifier: workspace:*
-        version: link:../packages/backend
+        version: link:../../packages/backend
       '@kamski-js/frontend':
         specifier: workspace:*
-        version: link:../packages/frontend
+        version: link:../../packages/frontend
+      '@preact/signals':
+        specifier: ^2.11.4
+        version: 2.11.4(preact@11.2.0)
+      preact:
+        specifier: ^11.2.0
+        version: 11.2.0(preact-render-to-string@6.8.3)
+    devDependencies:
+      '@vitest/coverage-v8':
+        specifier: ^5.1.1
+        version: 5.1.1(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/ui@5.1.1)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))(vitest@5.1.1)
+      cf:
+        specifier: ^1.0.0
+        version: 1.0.0(@types/node@26.6.10)
+      happy-dom:
+        specifier: ^20.0.0
+        version: 20.14.6
+      preact-render-to-string:
+        specifier: ^6.8.3
+        version: 6.8.3(preact@11.2.0)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vite-plus:
+        specifier: ^1.8.0
+        version: 1.8.0(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@20.14.6)(oxlint-tsgolint@7.0.2008)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))(vitest@5.1.1)
+      vitest:
+        specifier: ^5.1.1
+        version: 5.1.1(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(happy-dom@20.14.6)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))
+      wrangler:
+        specifier: ^4.172.1
+        version: 4.172.1(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))(vitest@5.1.1)
+
+  dogfooding/articles:
+    dependencies:
+      '@kamski-js/backend':
+        specifier: workspace:*
+        version: link:../../packages/backend
+      '@kamski-js/frontend':
+        specifier: workspace:*
+        version: link:../../packages/frontend
+      '@preact/signals':
+        specifier: ^2.11.4
+        version: 2.11.4(preact@11.2.0)
+      preact:
+        specifier: ^11.2.0
+        version: 11.2.0(preact-render-to-string@6.8.3)
+    devDependencies:
+      '@vitest/coverage-v8':
+        specifier: ^5.1.1
+        version: 5.1.1(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/ui@5.1.1)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))(vitest@5.1.1)
+      cf:
+        specifier: ^1.0.0
+        version: 1.0.0(@types/node@26.6.10)
+      happy-dom:
+        specifier: ^20.0.0
+        version: 20.14.6
+      preact-render-to-string:
+        specifier: ^6.8.3
+        version: 6.8.3(preact@11.2.0)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vite-plus:
+        specifier: ^1.8.0
+        version: 1.8.0(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@20.14.6)(oxlint-tsgolint@7.0.2008)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))(vitest@5.1.1)
+      vitest:
+        specifier: ^5.1.1
+        version: 5.1.1(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(happy-dom@20.14.6)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))
+      wrangler:
+        specifier: ^4.172.1
+        version: 4.172.1(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))(vitest@5.1.1)
+
+  dogfooding/catalog:
+    dependencies:
+      '@kamski-js/backend':
+        specifier: workspace:*
+        version: link:../../packages/backend
+      '@kamski-js/frontend':
+        specifier: workspace:*
+        version: link:../../packages/frontend
+      '@preact/signals':
+        specifier: ^2.11.4
+        version: 2.11.4(preact@11.2.0)
+      preact:
+        specifier: ^11.2.0
+        version: 11.2.0(preact-render-to-string@6.8.3)
+    devDependencies:
+      '@vitest/coverage-v8':
+        specifier: ^5.1.1
+        version: 5.1.1(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/ui@5.1.1)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))(vitest@5.1.1)
+      cf:
+        specifier: ^1.0.0
+        version: 1.0.0(@types/node@26.6.10)
+      happy-dom:
+        specifier: ^20.0.0
+        version: 20.14.6
+      preact-render-to-string:
+        specifier: ^6.8.3
+        version: 6.8.3(preact@11.2.0)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vite-plus:
+        specifier: ^1.8.0
+        version: 1.8.0(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@20.14.6)(oxlint-tsgolint@7.0.2008)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))(vitest@5.1.1)
+      vitest:
+        specifier: ^5.1.1
+        version: 5.1.1(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(happy-dom@20.14.6)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))
+      wrangler:
+        specifier: ^4.172.1
+        version: 4.172.1(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))(vitest@5.1.1)
+
+  dogfooding/live:
+    dependencies:
+      '@kamski-js/backend':
+        specifier: workspace:*
+        version: link:../../packages/backend
+      '@kamski-js/frontend':
+        specifier: workspace:*
+        version: link:../../packages/frontend
+      '@preact/signals':
+        specifier: ^2.11.4
+        version: 2.11.4(preact@11.2.0)
+      preact:
+        specifier: ^11.2.0
+        version: 11.2.0(preact-render-to-string@6.8.3)
+    devDependencies:
+      '@vitest/coverage-v8':
+        specifier: ^5.1.1
+        version: 5.1.1(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/ui@5.1.1)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))(vitest@5.1.1)
+      cf:
+        specifier: ^1.0.0
+        version: 1.0.0(@types/node@26.6.10)
+      happy-dom:
+        specifier: ^20.0.0
+        version: 20.14.6
+      preact-render-to-string:
+        specifier: ^6.8.3
+        version: 6.8.3(preact@11.2.0)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vite-plus:
+        specifier: ^1.8.0
+        version: 1.8.0(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@20.14.6)(oxlint-tsgolint@7.0.2008)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))(vitest@5.1.1)
+      vitest:
+        specifier: ^5.1.1
+        version: 5.1.1(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(happy-dom@20.14.6)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))
+      wrangler:
+        specifier: ^4.172.1
+        version: 4.172.1(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))(vitest@5.1.1)
+
+  dogfooding/shop:
+    dependencies:
+      '@kamski-js/backend':
+        specifier: workspace:*
+        version: link:../../packages/backend
+      '@kamski-js/frontend':
+        specifier: workspace:*
+        version: link:../../packages/frontend
+      '@preact/signals':
+        specifier: ^2.11.4
+        version: 2.11.4(preact@11.2.0)
+      preact:
+        specifier: ^11.2.0
+        version: 11.2.0(preact-render-to-string@6.8.3)
+    devDependencies:
+      '@vitest/coverage-v8':
+        specifier: ^5.1.1
+        version: 5.1.1(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/ui@5.1.1)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))(vitest@5.1.1)
+      cf:
+        specifier: ^1.0.0
+        version: 1.0.0(@types/node@26.6.10)
+      happy-dom:
+        specifier: ^20.0.0
+        version: 20.14.6
+      preact-render-to-string:
+        specifier: ^6.8.3
+        version: 6.8.3(preact@11.2.0)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vite-plus:
+        specifier: ^1.8.0
+        version: 1.8.0(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(esbuild@0.28.2)(happy-dom@20.14.6)(oxlint-tsgolint@7.0.2008)(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))(vitest@5.1.1)
+      vitest:
+        specifier: ^5.1.1
+        version: 5.1.1(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(happy-dom@20.14.6)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))
+      wrangler:
+        specifier: ^4.172.1
+        version: 4.172.1(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))(vitest@5.1.1)
+
+  dogfooding/upload:
+    dependencies:
+      '@kamski-js/backend':
+        specifier: workspace:*
+        version: link:../../packages/backend
+      '@kamski-js/frontend':
+        specifier: workspace:*
+        version: link:../../packages/frontend
       '@preact/signals':
         specifier: ^2.11.4
         version: 2.11.4(preact@11.2.0)
@@ -2830,18 +3030,6 @@ packages:
     engines: {node: '>=22.12.0'}
     hasBin: true
 
-  ws@8.23.0:
-    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
-    engines: {node: '>=10.0.0'}
-    peerDependencies:
-      bufferutil: ^4.0.1
-      utf-8-validate: '>=5.0.2'
-    peerDependenciesMeta:
-      bufferutil:
-        optional: true
-      utf-8-validate:
-        optional: true
-
   ws@8.23.1:
     resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
@@ -3963,7 +4151,7 @@ snapshots:
       sirv: 3.0.2
       tinyrainbow: 3.2.0
       vitest: 5.1.1(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@26.6.10)(esbuild@0.28.2)(typescript@7.0.2))(happy-dom@20.14.6)
-      ws: 8.23.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - '@vitest/browser-preview'
       - '@vitest/coverage-v8'
@@ -3984,7 +4172,7 @@ snapshots:
       sirv: 3.0.2
       tinyrainbow: 3.2.0
       vitest: 5.1.1(@types/node@26.6.10)(@vitest/browser-preview@5.1.1)(@vitest/browser@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(happy-dom@20.14.6)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2))
-      ws: 8.23.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - '@vitest/browser-preview'
       - '@vitest/coverage-v8'
@@ -4240,7 +4428,7 @@ snapshots:
       '@cloudflare/build-output-utils': 1.0.0
       '@cloudflare/config': 1.0.0
       '@cloudflare/runtime-types': 1.0.0(@types/node@26.6.10)
-      miniflare: 5.20261207.0(@types/node@26.6.10)
+      miniflare: 5.20261207.1(@types/node@26.6.10)
     transitivePeerDependencies:
       - '@types/node'
       - bufferutil
@@ -4423,7 +4611,7 @@ snapshots:
       buffer-image-size: 0.6.4
       entities: 7.0.1
       whatwg-mimetype: 3.0.0
-      ws: 8.23.0
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -5054,8 +5242,6 @@ snapshots:
       - utf-8-validate
       - vite
       - vitest
-
-  ws@8.23.0: {}
 
   ws@8.23.1: {}
 
