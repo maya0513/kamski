@@ -1,7 +1,9 @@
 import {
-  createMemorySessionStore,
+  createKvSessionStore,
   createSessionManager,
+  type KvNamespaceLike,
   type SessionStore,
+  type SessionStoreSetOptions,
 } from "@kamski-js/backend";
 import type { Role } from "./data.ts";
 
@@ -11,7 +13,39 @@ export interface SessionData {
   role: Role;
 }
 
-export const sessionStore: SessionStore<SessionData> = createMemorySessionStore<SessionData>();
+let bound: SessionStore<SessionData> | undefined;
+
+function requireBound(): SessionStore<SessionData> {
+  if (bound === undefined) {
+    throw new Error(
+      "the SESSIONS kv binding is not bound: declare cloudflare.kvBindings in kamski.config.ts and let createCtx receive the worker env",
+    );
+  }
+  return bound;
+}
+
+export const sessionStore: SessionStore<SessionData> = {
+  delete: async (id: string): Promise<void> => requireBound().delete(id),
+  get: async (id: string): Promise<SessionData | undefined> => requireBound().get(id),
+  set: async (id: string, data: SessionData, options?: SessionStoreSetOptions): Promise<void> =>
+    requireBound().set(id, data, options),
+};
+
+export function bindSessionEnv(env: unknown): void {
+  if (bound !== undefined) {
+    return;
+  }
+  const kv =
+    typeof env === "object" && env !== null
+      ? (env as { SESSIONS?: KvNamespaceLike }).SESSIONS
+      : undefined;
+  if (kv === undefined) {
+    throw new Error(
+      "the SESSIONS kv binding is missing from the worker env: declare cloudflare.kvBindings in kamski.config.ts",
+    );
+  }
+  bound = createKvSessionStore<SessionData>(kv);
+}
 
 export const sessions = createSessionManager<SessionData>({
   cookieName: "saurus_session",

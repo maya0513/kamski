@@ -141,3 +141,25 @@ describe("defineConfig", () => {
     expect(defineConfig().title).toBe("kamski app");
   });
 });
+
+describe("resolveConfig cloudflare", () => {
+  it("keeps cloudflare kv bindings off unless configured and validates their names", () => {
+    expect(resolveConfig().cloudflare).toBeUndefined();
+    expect(resolveConfig({ cloudflare: {} }).cloudflare).toEqual({});
+    expect(
+      resolveConfig({ cloudflare: { kvBindings: ["SESSIONS", "PAGE_CACHE"] } }).cloudflare,
+    ).toEqual({ kvBindings: ["SESSIONS", "PAGE_CACHE"] });
+    expect(() => resolveConfig({ cloudflare: { kvBindings: ["1BAD"] } })).toThrow(
+      "cloudflare.kvBindings entries must be binding names",
+    );
+    expect(() => resolveConfig({ cloudflare: { kvBindings: ["has-dash"] } })).toThrow(
+      "cloudflare.kvBindings entries must be binding names",
+    );
+    expect(() => resolveConfig({ cloudflare: { kvBindings: ["ASSETS"] } })).toThrow(
+      "must not contain ASSETS",
+    );
+    expect(() => resolveConfig({ cloudflare: { kvBindings: ["A", "A"] } })).toThrow(
+      "contains a duplicate: A",
+    );
+  });
+});

@@ -6,4 +6,5 @@ export default defineConfig({
   site: "https://saurus.example",
   clientNavigation: true,
   openapi: { title: "Saurus Institute API", version: "0.1.0" },
+  cloudflare: { kvBindings: ["SESSIONS"] },
 });

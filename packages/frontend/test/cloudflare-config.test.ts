@@ -31,6 +31,14 @@ describe("generated cf config sources", () => {
     );
   });
 
+  it("declares kv bindings only when configured", () => {
+    const source = cloudflareConfigSource({ kvBindings: ["SESSIONS", "PAGE_CACHE"], name: "app" });
+    expect(source).toContain("\t\t\tASSETS: bindings.assets(),");
+    expect(source).toContain("\t\t\tSESSIONS: bindings.kv(),");
+    expect(source).toContain("\t\t\tPAGE_CACHE: bindings.kv(),");
+    expect(cloudflareConfigSource({ name: "app" })).not.toContain("bindings.kv()");
+  });
+
   it("generates the exact wrangler config", () => {
     expect(wranglerConfigSource({ assetsDir: "../../dist" })).toBe(
       [

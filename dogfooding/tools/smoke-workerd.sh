@@ -76,19 +76,22 @@ if ! WORKERD_BIN="$(node tools/run-workerd-smoke.ts "$WORK" "$PORT" | tail -n 1)
   echo "workerd smoke: $PASS passed, $FAIL failed"
   exit 1
 fi
-"$WORKERD_BIN" serve "$WORK/config.capnp" >"$WORK/workerd.log" 2>&1 &
-WPID=$!
-UP=0
-for _ in $(seq 1 80); do
-  if ! kill -0 "$WPID" 2>/dev/null; then
-    break
-  fi
-  if curl -s -o /dev/null --max-time 2 "$BASE/"; then
-    UP=1
-    break
-  fi
-  sleep 0.25
-done
+boot_workerd() {
+  "$WORKERD_BIN" serve --experimental "$WORK/config.capnp" >>"$WORK/workerd.log" 2>&1 &
+  WPID=$!
+  UP=0
+  for _ in $(seq 1 80); do
+    if ! kill -0 "$WPID" 2>/dev/null; then
+      break
+    fi
+    if curl -s -o /dev/null --max-time 2 "$BASE/"; then
+      UP=1
+      break
+    fi
+    sleep 0.25
+  done
+}
+boot_workerd
 if [ "$UP" -eq 1 ]; then
   report 0 "workerd boots the generated Worker"
 else
@@ -144,6 +147,33 @@ if [ "$EVENT_COUNT" -ge 2 ]; then
 else
   report 1 "dig events keep streaming ($EVENT_COUNT events)"
 fi
+
+echo "== kv session survives a workerd restart =="
+JAR="$WORK/cookies.txt"
+curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
+  -d '{"email":"ada@saurus.example","password":"amber"}' >/dev/null
+ME_BEFORE="$(curl -s -b "$JAR" "$BASE/api/me")"
+case "$ME_BEFORE" in
+  *'"id":"u-ada"'*) report 0 "login session reads back through kv" ;;
+  *) report 1 "login session reads back through kv" ;;
+esac
+kill "$WPID" 2>/dev/null
+for _ in $(seq 1 40); do
+  curl -s -o /dev/null --max-time 2 "$BASE/" || break
+  sleep 0.25
+done
+boot_workerd
+if [ "$UP" -eq 1 ]; then
+  report 0 "workerd reboots on the same kv storage"
+else
+  report 1 "workerd reboots on the same kv storage"
+  cat "$WORK/workerd.log"
+fi
+ME_AFTER="$(curl -s -b "$JAR" "$BASE/api/me")"
+case "$ME_AFTER" in
+  *'"id":"u-ada"'*) report 0 "session survives the workerd restart through kv" ;;
+  *) report 1 "session survives the workerd restart through kv" ;;
+esac
 
 echo "workerd smoke: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

@@ -13,6 +13,7 @@ export interface KamskiConfig {
   images?: { widths?: number[]; quality?: number; transformer?: string };
   clientNavigation?: boolean;
   openapi?: { title: string; version: string; file?: string };
+  cloudflare?: { kvBindings?: string[] };
 }
 
 export const DEFAULT_CONFIG: KamskiConfig = {
@@ -93,6 +94,26 @@ function validateOpenApi(openapi: NonNullable<KamskiConfig["openapi"]>): void {
   }
 }
 
+function validateCloudflare(cloudflare: NonNullable<KamskiConfig["cloudflare"]>): void {
+  const seen = new Set<string>();
+  for (const name of cloudflare.kvBindings ?? []) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) {
+      throw new Error(
+        `kamski config: cloudflare.kvBindings entries must be binding names (letters, digits, and underscores, not starting with a digit): ${name}`,
+      );
+    }
+    if (name === "ASSETS") {
+      throw new Error(
+        "kamski config: cloudflare.kvBindings must not contain ASSETS, which is reserved for static assets",
+      );
+    }
+    if (seen.has(name)) {
+      throw new Error(`kamski config: cloudflare.kvBindings contains a duplicate: ${name}`);
+    }
+    seen.add(name);
+  }
+}
+
 export function resolveConfig(partial?: Partial<KamskiConfig>): KamskiConfig {
   const merged: KamskiConfig = { ...DEFAULT_CONFIG, ...partial };
   for (const key of [
@@ -115,6 +136,9 @@ export function resolveConfig(partial?: Partial<KamskiConfig>): KamskiConfig {
   }
   if (merged.openapi !== undefined) {
     validateOpenApi(merged.openapi);
+  }
+  if (merged.cloudflare !== undefined) {
+    validateCloudflare(merged.cloudflare);
   }
   return merged;
 }

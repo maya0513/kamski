@@ -23,3 +23,5 @@ export const sessions = createSessionManager<SessionData>({
   store: sessionStore,
   ttlSeconds: 3600,
 });
+
+export function bindSessionEnv(_env: unknown): void {}

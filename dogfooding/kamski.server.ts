@@ -13,7 +13,7 @@ import {
   type Specimen,
   type User,
 } from "./data.ts";
-import { sessions, type SessionData } from "./sessions.ts";
+import { bindSessionEnv, sessions, type SessionData } from "./sessions.ts";
 
 export interface HookStats {
   requests: number;
@@ -34,7 +34,8 @@ export interface AppCtx {
   counters: { digVisitors: number; nextAppraisalSeq: number; nextOrderSeq: number };
 }
 
-export function createCtx(): AppCtx {
+export function createCtx(env?: unknown): AppCtx {
+  bindSessionEnv(env);
   return {
     hookStats: { errors: 0, requests: 0, responses: 0 },
     responseLog: [],

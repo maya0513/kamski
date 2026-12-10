@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -41,12 +41,26 @@ export function readCompatibilityDate(generatedConfig: string): string {
   return compatibilityDate;
 }
 
-export function renderWorkerdConfig(appRoot: string, port: string): string {
+export function readKvBindings(generatedConfig: string): string[] {
+  return [
+    ...generatedConfig.matchAll(/^\t\t\t([A-Za-z_][A-Za-z0-9_]*): bindings\.kv\(\),$/gmu),
+  ].map((match) => match[1] as string);
+}
+
+export function renderWorkerdConfig(appRoot: string, port: string, workDir: string): string {
   const generatedConfig = readFileSync(
     join(appRoot, ".kamski", "cloudflare", "cloudflare.config.ts"),
     "utf8",
   );
-  const compatibilityDate = readCompatibilityDate(generatedConfig);
+  const compatibilityDate = readCompatibilityDate(generatedConfig),
+    kvBindings = readKvBindings(generatedConfig),
+    bindingLines = kvBindings.map(
+      (name) => `          ( name = "${name}", kvNamespace = "kv-${name.toLowerCase()}" )`,
+    ),
+    kvServices = kvBindings.map(
+      (name) =>
+        `    ( name = "kv-${name.toLowerCase()}", bucket = ( localDisk = "kv-disk", path = "${name.toLowerCase()}" ) )`,
+    );
   return `using Workerd = import "/workerd/workerd.capnp";
 
 const config :Workerd.Config = (
@@ -58,13 +72,13 @@ const config :Workerd.Config = (
         ],
         compatibilityDate = "${compatibilityDate}",
         bindings = [
-          ( name = "ASSETS", service = "assets" )
+          ( name = "ASSETS", service = "assets" )${bindingLines.length === 0 ? "" : `,\n${bindingLines.join(",\n")}`}
         ]
       )
     ),
     ( name = "assets",
       disk = ( path = "${join(appRoot, "dist")}", writable = false )
-    )
+    )${kvServices.length === 0 ? "" : `,\n${kvServices.join(",\n")},\n    ( name = "kv-disk", disk = ( path = "${join(workDir, "kv-data")}", writable = true ) )`}
   ],
   sockets = [
     ( name = "http", address = "127.0.0.1:${port}", http = (), service = "main" )
@@ -87,6 +101,7 @@ export async function prepareWorkerdSmoke(
     logLevel: "warn",
   });
   await bundle.write({ file: join(workDir, "worker-bundle.mjs"), format: "esm" });
-  writeFileSync(join(workDir, "config.capnp"), renderWorkerdConfig(appRoot, port));
+  mkdirSync(join(workDir, "kv-data"), { recursive: true });
+  writeFileSync(join(workDir, "config.capnp"), renderWorkerdConfig(appRoot, port, workDir));
   return resolveWorkerdBin(appRoot);
 }

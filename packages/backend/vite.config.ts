@@ -120,6 +120,13 @@ export default defineConfig({
         },
       },
       {
+        // KV から読み戻す値はこのストア自身が直列化した封筒なので、型の表明は直列化の境界に限る。
+        files: ["src/kv.ts"],
+        rules: {
+          "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
         // 発見は順序の決定性と失敗箇所の特定のため逐次 import する。宣言の形は契約で固定される。
         files: ["src/build/discovery.ts"],
         rules: {

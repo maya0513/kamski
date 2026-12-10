@@ -70,6 +70,8 @@ export {
   typedSseResponse,
 } from "./sse.ts";
 export type { SseEvent, SseStream } from "./sse.ts";
+export { createKvSessionStore } from "./kv.ts";
+export type { KvNamespaceLike, KvSessionStoreOptions } from "./kv.ts";
 export { createMemorySessionStore, createSessionManager, parseCookies } from "./session.ts";
 export type {
   Session,
