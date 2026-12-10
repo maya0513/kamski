@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -58,6 +59,16 @@ function insertRawRow(path: string, id: string, data: string | Uint8Array): void
   const db = new DatabaseSync(path);
   try {
     db.prepare("INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, NULL)").run(id, data);
+  } finally {
+    db.close();
+  }
+}
+
+function schemaVersion(path: string): unknown {
+  const db = new DatabaseSync(path);
+  try {
+    return db.prepare("SELECT version FROM kamski_schema_versions WHERE name = ?").get("sessions")
+      ?.version;
   } finally {
     db.close();
   }
@@ -160,6 +171,135 @@ describe("createSqliteSessionStore expiry", () => {
     await expect(temp.store.get("blob")).resolves.toBeUndefined();
     await expect(temp.store.get("broken")).resolves.toBeUndefined();
     expect(storedIds(temp.path)).toEqual([]);
+    temp.cleanup();
+  });
+});
+
+describe("createSqliteSessionStore schema versioning", () => {
+  it("records the schema version in a fresh database", () => {
+    const temp = tempStore<Data>();
+    expect(schemaVersion(temp.path)).toBe(1);
+    temp.cleanup();
+  });
+
+  it("migrates an unversioned database and keeps its rows", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kamski-sqlite-"));
+    try {
+      const path = join(dir, "sessions.db"),
+        db = new DatabaseSync(path);
+      db.exec(
+        "CREATE TABLE sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER)",
+      );
+      db.prepare("INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, NULL)").run(
+        "a",
+        JSON.stringify({ userId: "7" }),
+      );
+      db.close();
+      const store = createSqliteSessionStore<Data>({ path });
+      await expect(store.get("a")).resolves.toEqual({ userId: "7" });
+      expect(schemaVersion(path)).toBe(1);
+      store.close();
+      const reopened = createSqliteSessionStore<Data>({ path });
+      await expect(reopened.get("a")).resolves.toEqual({ userId: "7" });
+      reopened.close();
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  it("refuses a database whose schema version is newer than supported", () => {
+    const temp = tempStore<Data>();
+    temp.store.close();
+    const db = new DatabaseSync(temp.path);
+    db.prepare("UPDATE kamski_schema_versions SET version = 99 WHERE name = ?").run("sessions");
+    db.close();
+    expect(() => createSqliteSessionStore<Data>({ path: temp.path })).toThrow(
+      'kamski sqlite schema "sessions" is at version 99, newer than the supported version 1',
+    );
+    rmSync(join(temp.path, ".."), { force: true, recursive: true });
+  });
+
+  it("refuses an unreadable schema version", () => {
+    const temp = tempStore<Data>();
+    temp.store.close();
+    const db = new DatabaseSync(temp.path);
+    db.prepare("UPDATE kamski_schema_versions SET version = ? WHERE name = ?").run(
+      "one",
+      "sessions",
+    );
+    db.close();
+    expect(() => createSqliteSessionStore<Data>({ path: temp.path })).toThrow(
+      'kamski sqlite schema "sessions" has an unreadable version: one',
+    );
+    rmSync(join(temp.path, ".."), { force: true, recursive: true });
+  });
+
+  it("rolls back and rethrows when migration cannot proceed", () => {
+    const dir = mkdtempSync(join(tmpdir(), "kamski-sqlite-"));
+    try {
+      const path = join(dir, "sessions.db"),
+        db = new DatabaseSync(path);
+      db.exec("CREATE TABLE kamski_schema_versions (label TEXT)");
+      db.close();
+      expect(() => createSqliteSessionStore<Data>({ path })).toThrow();
+      const check = new DatabaseSync(path);
+      try {
+        const tables = check
+          .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+          .all()
+          .map((row) => row.name as string);
+        expect(tables).toEqual(["kamski_schema_versions"]);
+      } finally {
+        check.close();
+      }
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+});
+
+describe("createSqliteSessionStore sharing", () => {
+  it("makes overwrites and deletes visible to another instance, last write winning", async () => {
+    const temp = tempStore<Data>(),
+      other = createSqliteSessionStore<Data>({ path: temp.path });
+    await temp.store.set("a", { userId: "7" });
+    await other.set("a", { userId: "8" });
+    await expect(temp.store.get("a")).resolves.toEqual({ userId: "8" });
+    await temp.store.set("a", { userId: "9" }, { ttlSeconds: 0 });
+    await expect(other.get("a")).resolves.toBeUndefined();
+    await other.set("b", { userId: "1" });
+    await temp.store.delete("b");
+    await expect(other.get("b")).resolves.toBeUndefined();
+    other.close();
+    temp.cleanup();
+  });
+
+  it("shares the file with another process", async () => {
+    const temp = tempStore<Data>(),
+      dir = join(temp.path, ".."),
+      storeModule = new URL("../src/sqlite/store.ts", import.meta.url).href,
+      script = join(dir, "child.mjs");
+    writeFileSync(
+      script,
+      [
+        `import { createSqliteSessionStore } from ${JSON.stringify(storeModule)};`,
+        "const store = createSqliteSessionStore({ path: process.argv[2] });",
+        'if (process.argv[3] === "write") {',
+        '  await store.set("child", { userId: "42" });',
+        "} else {",
+        '  process.stdout.write(JSON.stringify(await store.get("parent")));',
+        "}",
+        "store.close();",
+        "",
+      ].join("\n"),
+    );
+    execFileSync(process.execPath, [script, temp.path, "write"]);
+    await expect(temp.store.get("child")).resolves.toEqual({ userId: "42" });
+    await temp.store.set("parent", { userId: "7" });
+    const read = execFileSync(process.execPath, [script, temp.path, "read"], {
+      encoding: "utf8",
+    });
+    expect(JSON.parse(read)).toEqual({ userId: "7" });
     temp.cleanup();
   });
 });

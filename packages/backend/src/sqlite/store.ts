@@ -1,5 +1,6 @@
 import type { SessionStore, SessionStoreSetOptions } from "../session.ts";
 import { openSqliteDriver } from "./driver.ts";
+import { migrateSqliteSchema } from "./schema.ts";
 
 export interface SqliteSessionStoreOptions {
   path: string;
@@ -17,9 +18,11 @@ export function createSqliteSessionStore<T>(
   const driver = openSqliteDriver(options.path);
   driver.exec("PRAGMA journal_mode = WAL");
   driver.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
-  driver.exec(
-    "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER)",
-  );
+  migrateSqliteSchema(driver, "sessions", [
+    [
+      "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER)",
+    ],
+  ]);
   const select = driver.prepare("SELECT data, expires_at FROM sessions WHERE id = ?"),
     upsert = driver.prepare(
       "INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at",
