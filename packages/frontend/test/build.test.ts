@@ -230,7 +230,7 @@ describe("buildApp", () => {
     expect(result.written).toContain(join("dist", "index.html"));
     expect(result.written).toContain(join("dist", "assets", "client.js"));
     expect(result.written).toContain(join("dist", "assets", "islands", "Counter.js"));
-    expect(result.written.some((w) => w.includes("Badge"))).toBe(false);
+    expect(result.written).toContain(join("dist", "assets", "islands", "Badge.js"));
 
     const home = await readFile(join(app, "dist", "index.html"), "utf8");
     expect(home).toContain("<title>mini</title>");

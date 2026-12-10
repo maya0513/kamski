@@ -205,7 +205,6 @@ export interface ClientAssetsArgs {
   outDir: string;
   islandFiles: string[];
   islandsAbs: string;
-  usedIslandNames: Set<string>;
   frameworkClient: string;
   alias: { find: string | RegExp; replacement: string }[];
   written: string[];
@@ -220,11 +219,9 @@ export async function buildClientAssets(args: ClientAssetsArgs): Promise<string>
   const islandInputs: Record<string, string> = {};
   for (const file of args.islandFiles) {
     const name = islandNameFromFile(file);
-    if (args.usedIslandNames.has(name)) {
-      const entry = join(args.workDir, `entry-island-${name}.tsx`);
-      await writeFile(entry, islandEntrySource(join(args.islandsAbs, file)));
-      islandInputs[`islands/${name}`] = entry;
-    }
+    const entry = join(args.workDir, `entry-island-${name}.tsx`);
+    await writeFile(entry, islandEntrySource(join(args.islandsAbs, file)));
+    islandInputs[`islands/${name}`] = entry;
   }
   const loaderEntry = join(args.workDir, "entry-client.tsx");
   await writeFile(

@@ -242,17 +242,15 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   const feedOutputs = await serverModule.renderFeeds();
 
   const written: string[] = [];
-  const usedIslandNames = new Set(routes.flatMap((r) => r.page.islands.map((i) => i.name)));
   const navigation = config.clientNavigation === true;
   const loaderSrc =
-    usedIslandNames.size > 0 || navigation
+    islandFiles.length > 0 || navigation
       ? await buildClientAssets({
           root,
           workDir,
           outDir,
           islandFiles,
           islandsAbs,
-          usedIslandNames,
           frameworkClient: framework.client,
           alias,
           written,
