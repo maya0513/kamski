@@ -1,0 +1,25 @@
+status_is 200 /
+body_has "Live Board" /
+body_has "Loading the crew roster" /
+body_has "Crew on site" /
+body_has "Site conditions" /
+body_has "The legacy feed is unavailable" /
+status_is 301 /home
+status_is 404 /no-such-page
+HEADERS="$(curl -s --max-time 15 -D - -o "$WORK/page.html" "$BASE/")"
+NONCE="$(printf '%s' "$HEADERS" | grep -i "^content-security-policy:" | sed -E "s/.*'nonce-([^']+)'.*/\1/" | tr -d '\r')"
+[ -n "$NONCE" ]
+report $? "board page is served with a nonce content security policy"
+grep -qF "<script nonce=\"$NONCE\">globalThis.__kamskiAsync=" "$WORK/page.html"
+report $? "streaming swap script carries the CSP nonce"
+grep -qF "nonce=\"$NONCE\"" "$WORK/page.html"
+report $? "CSP nonce in the header matches a script nonce in the page"
+SSE_OUT="$(curl -sN --max-time 4 "$BASE/api/board/events" || true)"
+printf '%s' "$SSE_OUT" | grep -q "event: update"
+report $? "SSE stream emits update events"
+printf '%s' "$SSE_OUT" | grep -q "event: status"
+report $? "SSE stream emits status events"
+[ "$(printf '%s' "$SSE_OUT" | grep -c "event: update")" -ge 2 ]
+report $? "SSE stream emits more than one update event"
+printf '%s' "$SSE_OUT" | grep -q '"openTasks":14'
+report $? "SSE status event carries the open task count"

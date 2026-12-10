@@ -1,0 +1,21 @@
+import { endpoint, v, withResponse } from "@kamski-js/backend";
+import type { AppCtx } from "../kamski.server.ts";
+
+export default endpoint(
+  {
+    auth: "public",
+    input: { body: v.object({ displayName: v.string({ minLength: 1 }) }) },
+    method: "POST",
+    output: v.object({ displayName: v.string() }),
+    path: "/api/display-name",
+  },
+  async (input, ctx: Readonly<AppCtx>) => {
+    const { csrfSetCookie, setCookie } = await ctx.sessions.createSession({
+      displayName: input.body.displayName,
+    });
+    return withResponse(
+      { displayName: input.body.displayName },
+      { setCookie: [setCookie, csrfSetCookie] },
+    );
+  },
+);

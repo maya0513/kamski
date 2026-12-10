@@ -1,0 +1,84 @@
+import { AsyncBoundary, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import BoardFeed from "../islands/BoardFeed.tsx";
+import CompactPanel from "../islands/CompactPanel.tsx";
+import DisplayNameForm from "../islands/DisplayNameForm.tsx";
+import NoticePanel from "../islands/NoticePanel.tsx";
+import type { AppCtx } from "../kamski.server.ts";
+
+export const mode = "ssr";
+
+export const streaming = true;
+
+export async function load({ ctx, request }: LoadContext<AppCtx>) {
+  const session = await ctx.sessions.readSession(request);
+  return {
+    displayName: session?.data.displayName ?? "",
+    openTasks: ctx.zones.reduce((total, zone) => total + zone.openTasks, 0),
+    zoneCount: ctx.zones.length,
+  };
+}
+
+async function sleep(ms: number): Promise<void> {
+  await new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+export async function RosterSection() {
+  await sleep(600);
+  return (
+    <section>
+      <h2>Crew on site</h2>
+      <p>
+        Twelve operators, three spotters, and one cook are on site today. This section is slow
+        because the roster lives in a system from 1998.
+      </p>
+    </section>
+  );
+}
+
+export async function ConditionsSection() {
+  await sleep(120);
+  return (
+    <section>
+      <h2>Site conditions</h2>
+      <p>Clear, 21°C, wind from the northwest. A good day to move pallets.</p>
+    </section>
+  );
+}
+
+export async function LegacySection(): Promise<never> {
+  await sleep(60);
+  throw new Error("the legacy roster feed is offline");
+}
+
+export function legacyErrorFallback(error: unknown) {
+  const detail = error instanceof Error ? error.message : "unknown error";
+  return <p>The legacy feed is unavailable ({detail}). The board carries on without it.</p>;
+}
+
+export default function BoardPage(props: LoadProps<typeof load>) {
+  return (
+    <main>
+      <h1>Live Board</h1>
+      {props.displayName !== "" ? (
+        <p>Welcome back, {props.displayName}.</p>
+      ) : (
+        <p>Set a display name and the board will remember you on this device.</p>
+      )}
+      <p>
+        The board covers {props.zoneCount} zones with {props.openTasks} open tasks. This page
+        streams: slow sections arrive when they are ready.
+      </p>
+      <AsyncBoundary fallback={<p>Loading the crew roster…</p>}>{RosterSection}</AsyncBoundary>
+      <AsyncBoundary fallback={<p>Loading site conditions…</p>}>{ConditionsSection}</AsyncBoundary>
+      <AsyncBoundary errorFallback={legacyErrorFallback} fallback={<p>Loading the legacy feed…</p>}>
+        {LegacySection}
+      </AsyncBoundary>
+      <BoardFeed />
+      <DisplayNameForm initialName={props.displayName} />
+      <NoticePanel note="The north gate closes at 18:00 this week. Photograph the seal before you lock up." />
+      <CompactPanel />
+    </main>
+  );
+}
