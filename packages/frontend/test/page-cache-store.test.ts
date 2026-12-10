@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { KvNamespaceLike } from "@kamski-js/backend";
 import {
   createMemoryPageCacheStore,
@@ -50,6 +50,22 @@ function describePageCacheStoreContract(label: string, make: () => StoreHandle):
       await expect(store.get("a")).resolves.toBeUndefined();
     });
 
+    it("expires exactly at the ttl boundary and removes the page permanently", async () => {
+      const { store } = handle,
+        now = vi.spyOn(Date, "now").mockReturnValue(1000);
+      try {
+        await store.set("a", page("one"), { tags: [], ttlMs: 2000 });
+        now.mockReturnValue(2999);
+        await expect(store.get("a")).resolves.toEqual(page("one"));
+        now.mockReturnValue(3000);
+        await expect(store.get("a")).resolves.toBeUndefined();
+        now.mockReturnValue(1000);
+        await expect(store.get("a")).resolves.toBeUndefined();
+      } finally {
+        now.mockRestore();
+      }
+    });
+
     it("invalidates by tag and keeps other pages", async () => {
       const { store } = handle;
       await store.set("a", page("one"), { tags: ["numbers"], ttlMs: 60_000 });
@@ -66,9 +82,12 @@ function describePageCacheStoreContract(label: string, make: () => StoreHandle):
     it("replaces tags when a page is overwritten", async () => {
       const { store } = handle;
       await store.set("a", page("one"), { tags: ["old"], ttlMs: 60_000 });
+      await store.set("b", page("other"), { tags: ["old"], ttlMs: 60_000 });
+      await store.set("a", page("two"), { tags: ["new"], ttlMs: 60_000 });
       await store.set("a", page("two"), { tags: ["new"], ttlMs: 60_000 });
       await store.invalidateTags(["old"]);
       await expect(store.get("a")).resolves.toEqual(page("two"));
+      await expect(store.get("b")).resolves.toBeUndefined();
       await store.invalidateTags(["new"]);
       await expect(store.get("a")).resolves.toBeUndefined();
     });

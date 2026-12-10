@@ -24,6 +24,7 @@ describe("pageCacheSource", () => {
       'const pageCacheStoreDeclaration: unknown = Reflect.get(appServer, "pageCacheStore");',
     );
     expect(lines).toContain("  assertPageCacheStoreDeclaration(pageCacheStoreDeclaration);");
+    expect(lines).toContain("    pageCacheStoreResolved = true;");
     expect(lines).toContain(
       "      bindPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv));",
     );

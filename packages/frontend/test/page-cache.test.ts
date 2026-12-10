@@ -158,11 +158,22 @@ describe("page cache store declarations", () => {
   });
 
   it("rejects declarations that are neither a store nor a factory", () => {
-    for (const bad of [undefined, null, 42, {}, { get: () => undefined }]) {
+    const partials = [
+      { get: () => undefined, set: () => undefined },
+      { get: () => undefined, invalidateTags: () => undefined },
+      { set: () => undefined, invalidateTags: () => undefined },
+      { get: 1, set: () => undefined, invalidateTags: () => undefined },
+      { get: () => undefined, set: 1, invalidateTags: () => undefined },
+      { get: () => undefined, set: () => undefined, invalidateTags: 1 },
+    ];
+    for (const bad of [undefined, null, 42, {}, { get: () => undefined }, ...partials]) {
       expect(() => {
         assertPageCacheStoreDeclaration(bad);
       }).toThrow("pageCacheStore must be a page cache store");
     }
+    expect(() => resolvePageCacheStore(42, undefined)).toThrow(
+      "pageCacheStore must be a page cache store (get/set/invalidateTags) or a function returning one",
+    );
     expect(() => resolvePageCacheStore(() => ({}), undefined)).toThrow(
       "pageCacheStore must resolve to a page cache store",
     );

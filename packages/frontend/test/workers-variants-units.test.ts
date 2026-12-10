@@ -37,6 +37,15 @@ function configSource(options: Record<string, string>): string {
   return `import { defineConfig } from ${JSON.stringify(join(here, "..", "src", "config.ts"))};\nexport default defineConfig({ ${entries} });\n`;
 }
 
+function checkPair(baseRelative: string): WorkersVariantPair {
+  return {
+    base: join("/app", baseRelative),
+    baseRelative,
+    variant: join("/app", baseRelative.replace(/\.ts$/u, ".workers.ts")),
+    variantRelative: baseRelative.replace(/\.ts$/u, ".workers.ts"),
+  };
+}
+
 const kernelPair: WorkersVariantPair = {
   base: "/app/lib/kernel.ts",
   baseRelative: "lib/kernel.ts",
@@ -61,6 +70,38 @@ describe("scanWorkersVariants", () => {
       variant: join(root, "lib", "a.workers.tsx"),
       variantRelative: "lib/a.workers.tsx",
     });
+  });
+
+  it("ignores files whose workers infix is not the final extension", async () => {
+    const root = await makeTempApp({
+      "lib/fake.workers.ts.bak": "export const fake = 1;\n",
+      "lib/fake.workers.tsx.map": "export const fake = 1;\n",
+      "lib/ok.ts": "export const ok = 1;\n",
+      "lib/ok.workers.ts": "export const ok = 2;\n",
+    });
+    const pairs = await scanWorkersVariants({ config: await loadAppConfig(root), root });
+    expect(pairs.map((pair) => pair.baseRelative)).toEqual(["lib/ok.ts"]);
+  });
+
+  it("skips a dist directory even when it is not the output directory", async () => {
+    const root = await makeTempApp({
+      "dist/orphan.workers.ts": "export const orphan = 1;\n",
+      "lib/ok.ts": "export const ok = 1;\n",
+      "lib/ok.workers.ts": "export const ok = 2;\n",
+    });
+    const config = { ...(await loadAppConfig(root)), outDir: "build-output" };
+    const pairs = await scanWorkersVariants({ config, root });
+    expect(pairs.map((pair) => pair.baseRelative)).toEqual(["lib/ok.ts"]);
+  });
+
+  it("derives the base path from the final workers infix only", async () => {
+    const root = await makeTempApp({
+      "lib.workers.ts/kernel.ts": "export const kernel = 1;\n",
+      "lib.workers.ts/kernel.workers.ts": "export const kernel = 2;\n",
+    });
+    const pairs = await scanWorkersVariants({ config: await loadAppConfig(root), root });
+    expect(pairs.map((pair) => pair.baseRelative)).toEqual(["lib.workers.ts/kernel.ts"]);
+    expect(pairs.map((pair) => pair.variantRelative)).toEqual(["lib.workers.ts/kernel.workers.ts"]);
   });
 
   it("skips node_modules, dist, dot directories and the work dir", async () => {
@@ -160,8 +201,10 @@ describe("workersVariantPlugin", () => {
     expect(plugin.enforce).toBe("pre");
     const resolveId = plugin.resolveId as unknown as ResolveIdHook;
     const options = { attributes: {}, custom: {}, isEntry: false };
+    let seenOptions: unknown;
     const context: FakeResolveContext = {
-      resolve: async (source) => {
+      resolve: async (source, _importer, resolveOptions) => {
+        seenOptions = resolveOptions;
         await Promise.resolve();
         if (source === "./kernel.ts") {
           return { id: "/app/lib/kernel.ts" };
@@ -188,11 +231,13 @@ describe("workersVariantPlugin", () => {
       resolveId.call(context, "./missing.ts", "/app/kamski.server.ts", options),
     ).resolves.toBeNull();
     await expect(resolveId.call(context, "./kernel.ts", undefined, options)).resolves.toBeNull();
+    expect(seenOptions).toEqual({ ...options, skipSelf: true });
   });
 
   it("records module ids without their query strings", () => {
     const used = new Set<string>();
     const plugin = moduleRecorderPlugin(used);
+    expect(plugin.name).toBe("kamski-module-recorder");
     const transform = plugin.transform as TransformHook;
     expect(transform("code", "/app/lib/kernel.ts")).toBeNull();
     expect(transform("code", "/app/lib/other.ts?import")).toBeNull();
@@ -219,11 +264,25 @@ describe("findNodeSpecifiers", () => {
     ]);
   });
 
+  it("allows varied whitespace in import-shaped specifiers", () => {
+    const source = [
+      'import { hostname } from  "node:os";',
+      'const crypto = await import(  "node:crypto");',
+      'const util = require  (  "node:util");',
+      'import\t"node:fs";',
+    ].join("\n");
+    expect(findNodeSpecifiers(source)).toEqual(["node:crypto", "node:fs", "node:os", "node:util"]);
+  });
+
   it("ignores plain strings and property names that merely contain node:", () => {
     const source = [
       'const label = "node:os is a builtin";',
       "const wrapped = { node: wrapped };",
       'import { jsx } from "preact/jsx-runtime";',
+      'const importx = "node:os";',
+      'importx"node:os";',
+      'const requirex = requirex("node:util");',
+      'const fromage = "node:path";',
     ].join("\n");
     expect(findNodeSpecifiers(source)).toEqual([]);
   });
@@ -254,6 +313,7 @@ describe("variant check files", () => {
     expect(source).toContain('import * as workersModule from "/app/lib/kernel.workers.ts";');
     expect(source).toContain("const baseMatchesWorkers: typeof workersModule = baseModule;");
     expect(source).toContain("const workersMatchesBase: typeof baseModule = workersModule;");
+    expect(source).toContain("export { baseMatchesWorkers, workersMatchesBase };");
   });
 
   it("writes nothing for no pairs, disambiguates name collisions and clears stale files", async () => {
@@ -278,6 +338,22 @@ describe("variant check files", () => {
     await writeFile(join(dir, "stale.ts"), "export {};\n");
     await writeVariantCheckFiles({ pairs: [first], workDir });
     expect((await readdir(dir)).toSorted()).toEqual(["a-b.ts"]);
+  });
+
+  it("disambiguates a third collision and collapses separator runs in names", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "kamski-checks-"));
+    await writeVariantCheckFiles({
+      pairs: [checkPair("a/b.ts"), checkPair("a-b.ts"), checkPair("a--b.ts")],
+      workDir,
+    });
+    expect((await readdir(join(workDir, "variant-checks"))).toSorted()).toEqual([
+      "a-b-2.ts",
+      "a-b-3.ts",
+      "a-b.ts",
+    ]);
+    const dotted = await mkdtemp(join(tmpdir(), "kamski-checks-"));
+    await writeVariantCheckFiles({ pairs: [checkPair("a.ts/b.ts")], workDir: dotted });
+    expect(await readdir(join(dotted, "variant-checks"))).toEqual(["a-ts-b.ts"]);
   });
 
   it("notes only the pairs whose base never entered the graph", () => {

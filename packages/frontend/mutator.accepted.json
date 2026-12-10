@@ -7,6 +7,18 @@
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/router.ts:74:22 \"%\" -> \"\""
   },
+  "14eetaxb9pn": {
+    "reason": "等価: 生成コード内のコメント文字列であり、実行時の振る舞いに影響しない",
+    "where": "src/build/workers-variants.ts:133:5 型表明ファイルのコメント文字列 -> \"\""
+  },
+  "1bir7qeujx3": {
+    "reason": "等価: catch ブロックを空にしても関数は暗黙に undefined を返す",
+    "where": "src/routing/page-cache-kv.ts:126:11 { return undefined; } -> {}"
+  },
+  "1cqgjflcfyd": {
+    "reason": "等価: 生成コード内のコメント文字列であり、実行時の振る舞いに影響しない",
+    "where": "src/build/page-cache-source.ts:51:7 dev コメント文字列 -> \"\""
+  },
   "1ix7c568zms": {
     "reason": "等価: defineProperty の属性指定は通常の代入が作るプロパティと同一であり、__proto__ 以外のキーでは差がない",
     "where": "src/serializer.ts:188:9 key === \"__proto__\" -> true"
@@ -15,9 +27,45 @@
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/router.ts:74:7 !part.includes(\"%\") -> false"
   },
+  "1shvh6hrhsd": {
+    "reason": "等価: catch ブロックを空にしても関数は暗黙に undefined を返す",
+    "where": "src/routing/page-cache-kv.ts:137:11 { return undefined; } -> {}"
+  },
+  "1tqswtwgeix": {
+    "reason": "等価: スカラーは後段の封筒判定で、null はプロパティ参照の例外を catch して、どちらも undefined になる",
+    "where": "src/routing/page-cache-kv.ts:113:56 { return undefined; } -> {}"
+  },
+  "1z5jraiehec": {
+    "reason": "等価: async コールバックが返す Promise は外側の Promise に採用されるため、await の有無で結果も順序も変わらない",
+    "where": "src/build/workers-variants.ts:37:29 await collectVariantFiles(full, outDirAbs) -> await 除去"
+  },
+  "1zals2gfp0t": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/workers-variants.ts:79:34 /\\.workers\\.(?<ext>ts|tsx)$/u -> u フラグなし"
+  },
+  "29lvy7i096s": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/workers-variants.ts:15:22 /\\.workers\\.(?:ts|tsx)$/u -> u フラグなし"
+  },
+  "2auujekolmd": {
+    "reason": "等価: スカラーは後段の封筒判定で、null はプロパティ参照の例外を catch して、どちらも undefined になる",
+    "where": "src/routing/page-cache-kv.ts:113:9 typeof parsed !== \"object\" || parsed === null -> false"
+  },
+  "2bjjg2js4wu": {
+    "reason": "等価: スカラーは後段の封筒判定で、null はプロパティ参照の例外を catch して、どちらも undefined になる",
+    "where": "src/routing/page-cache-kv.ts:113:9 typeof parsed !== \"object\" -> false"
+  },
+  "2cblfi60n4k": {
+    "reason": "等価: 生成コード内のコメント文字列であり、実行時の振る舞いに影響しない",
+    "where": "src/build/page-cache-source.ts:49:7 dev コメント文字列 -> \"\""
+  },
   "2f0edey9ylj": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/router.ts:12:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
+  },
+  "2gfe3630tik": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/workers-variants.ts:144:70 /[^a-zA-Z0-9]+/gu -> u フラグなし"
   },
   "2gfkr89rfkf": {
     "reason": "等価: 範囲外の要素は両辺とも undefined で、ランクの差は 0 になる",
@@ -31,12 +79,32 @@
     "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
     "where": "src/routing/router.ts:77:34 { return part; } -> {}"
   },
+  "h4gdy2d408": {
+    "reason": "等価: 生成コード内のコメント文字列であり、実行時の振る舞いに影響しない",
+    "where": "src/build/page-cache-source.ts:50:7 dev コメント文字列 -> \"\""
+  },
   "huj2w4isy5": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/router.ts:74:28 { return part; } -> {}"
   },
+  "iok56rro52": {
+    "reason": "等価: スカラーは後段の封筒判定で、null はプロパティ参照の例外を catch して、どちらも undefined になる",
+    "where": "src/routing/page-cache-kv.ts:113:39 parsed === null -> false"
+  },
+  "k665kd4bmb": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/workers-variants.ts:144:37 /\\.(?:ts|tsx)$/u -> u フラグなし"
+  },
+  "mjoehkxzwn": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/workers-variants.ts:17:21 NODE_IMPORT の u フラグ除去"
+  },
   "sp26icf7nt": {
     "reason": "等価: 同じページの接頭辞になるレイアウト同士では、文字数と深さの順序が一致する",
     "where": "src/routing/router.ts:216:24 \"/\" -> \"\""
+  },
+  "vi3ptapo6i": {
+    "reason": "等価: スカラーは後段の封筒判定で、null はプロパティ参照の例外を catch して、どちらも undefined になる",
+    "where": "src/routing/page-cache-kv.ts:113:9 || -> &&"
   }
 }
