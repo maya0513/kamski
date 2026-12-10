@@ -2,6 +2,7 @@ import { cp, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from "nod
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { startDevServer } from "../src/dev/dev.ts";
+import { devTestState } from "../src/dev/dev-test-state.ts";
 
 const here = import.meta.dirname;
 const miniNested = join(here, "fixtures", "mini-nested");
@@ -206,6 +207,8 @@ describe("dev server rebuild queueing", () => {
       await step();
     })();
     const reloads = (): number => received.split("data: reload").length - 1;
+    const state = devTestState(server),
+      baseBroadcasts = state.broadcasts;
     const writeSource = async (content: string): Promise<void> => {
       const tmp = join(app, "index.write-tmp");
       await writeFile(tmp, content);
@@ -215,25 +218,23 @@ describe("dev server rebuild queueing", () => {
       const res = await fetch(`${base}/`);
       return (await res.text()).includes(text);
     };
-    const syncedCycle = async (content: string, text: string): Promise<void> => {
-      const before = reloads();
-      await writeSource(content);
-      const synced = await until(async () => (await serves(text)) && reloads() > before, 60_000);
-      expect(synced).toBe(true);
-    };
     const settledCount = async (): Promise<number> => {
-      let previous = reloads();
-      const stable = await until(async () => {
-        await new Promise((resolvePromise) => {
-          setTimeout(resolvePromise, 250);
-        });
-        const current = reloads();
-        const isStable = current === previous;
-        previous = current;
-        return isStable;
-      }, 10_000);
-      expect(stable).toBe(true);
-      return previous;
+      const settled = await until(
+        () => !state.building && !state.dirty && reloads() === state.broadcasts - baseBroadcasts,
+        60_000,
+      );
+      expect(settled).toBe(true);
+      return state.broadcasts;
+    };
+    const syncedCycle = async (content: string, text: string): Promise<void> => {
+      const before = state.broadcasts;
+      await writeSource(content);
+      const synced = await until(
+        async () => (await serves(text)) && state.broadcasts > before,
+        60_000,
+      );
+      expect(synced).toBe(true);
+      await settledCount();
     };
     try {
       const entryFile = join(app, ".kamski", "entry-server.tsx");

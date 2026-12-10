@@ -21,6 +21,12 @@ import { prepareWorkersVariants } from "../build/workers-variants.ts";
 import { type KamskiConfig, resolveConfig } from "../config.ts";
 import { createRequestHandler } from "./dev-http.ts";
 import {
+  createDevTestState,
+  noteDevBroadcast,
+  registerDevTestState,
+  type DevTestState,
+} from "./dev-test-state.ts";
+import {
   assertIslandDefaultExports,
   assertUniqueIslandNames,
   generateClientModuleEarly,
@@ -234,12 +240,17 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
 }
 
 function broadcastReload(ctx: DevContext): void {
+  noteDevBroadcast(ctx);
   for (const client of ctx.clients) {
     client.write("data: reload\n\n");
   }
 }
 
-function createReloader(ctx: DevContext, initial: Map<string, string>): { poll(): Promise<void> } {
+function createReloader(
+  ctx: DevContext,
+  initial: Map<string, string>,
+  state: DevTestState,
+): { poll(): Promise<void> } {
   let snapshot: Map<string, string> | null = initial,
     building = false,
     dirty = false,
@@ -247,17 +258,21 @@ function createReloader(ctx: DevContext, initial: Map<string, string>): { poll()
   const runBuilds = async (notify: boolean): Promise<void> => {
     if (building) {
       dirty = true;
+      state.dirty = true;
       dirtyNotify ||= notify;
       return;
     }
     building = true;
+    state.building = true;
     try {
       await buildPass(ctx, notify);
     } finally {
       building = false;
+      state.building = false;
     }
     if (dirty) {
       dirty = false;
+      state.dirty = false;
       const queuedNotify = dirtyNotify;
       dirtyNotify = true;
       await runBuilds(queuedNotify);
@@ -265,15 +280,22 @@ function createReloader(ctx: DevContext, initial: Map<string, string>): { poll()
   };
   return {
     async poll(): Promise<void> {
-      const next = await snapshotSources(ctx);
-      const changed = snapshot !== null && !snapshotsEqual(snapshot, next);
-      const islandOnly =
-        changed &&
-        snapshot !== null &&
-        isIslandOnlyChange(snapshot, next, `${join(ctx.root, ctx.config.islandsDir)}/`);
-      snapshot = next;
-      if (changed) {
-        await runBuilds(!islandOnly);
+      try {
+        const next = await snapshotSources(ctx);
+        const changed = snapshot !== null && !snapshotsEqual(snapshot, next);
+        const islandOnly =
+          changed &&
+          snapshot !== null &&
+          isIslandOnlyChange(snapshot, next, `${join(ctx.root, ctx.config.islandsDir)}/`);
+        snapshot = next;
+        if (changed) {
+          await runBuilds(!islandOnly);
+        }
+      } catch (error) {
+        state.pollFailures += 1;
+        throw error;
+      } finally {
+        state.polls += 1;
       }
     },
   };
@@ -333,14 +355,15 @@ export async function startDevServer(
   });
   const address = http.address() as AddressInfo,
     { port } = address,
-    reloader = createReloader(ctx, await snapshotSources(ctx)),
+    testState = createDevTestState(),
+    reloader = createReloader(ctx, await snapshotSources(ctx), testState),
     timer = setInterval(() => {
       reloader.poll().catch((error: unknown) => {
         console.error("kamski dev: source polling failed", error);
       });
     }, POLL_MS);
   timer.unref();
-  return {
+  const server: DevServer = {
     close: async (): Promise<void> => {
       clearInterval(timer);
       await (ctx.vite as ViteDevServer).close();
@@ -357,4 +380,6 @@ export async function startDevServer(
     },
     port,
   };
+  registerDevTestState(server, ctx, testState);
+  return server;
 }

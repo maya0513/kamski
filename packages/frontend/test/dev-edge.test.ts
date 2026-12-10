@@ -2,6 +2,7 @@ import { cp, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
+import { devTestState } from "../src/dev/dev-test-state.ts";
 
 const here = import.meta.dirname;
 const miniNested = join(here, "fixtures", "mini-nested");
@@ -335,11 +336,11 @@ describe("dev server rebuild queueing", () => {
     const app = await copyFixture(miniNested);
     const server = await startDevServer(app, { port: 0 });
     try {
+      const state = devTestState(server),
+        failuresBefore = state.pollFailures;
       await rm(join(app, "routes"), { force: true, recursive: true });
       await writeFile(join(app, "routes"), "not a directory\n");
-      await new Promise((resolvePromise) => {
-        setTimeout(resolvePromise, 1200);
-      });
+      expect(await until(() => state.pollFailures >= failuresBefore + 2, 30_000)).toBe(true);
       const res = await fetch(`http://127.0.0.1:${server.port}/`);
       expect(res.status).toBe(200);
     } finally {
