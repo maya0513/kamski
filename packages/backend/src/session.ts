@@ -62,6 +62,10 @@ export interface SessionContext<T> extends Session<T> {
   destroy(): Promise<void>;
 }
 
+export interface SlidingExpirationOptions {
+  renewWithinSeconds?: number | undefined;
+}
+
 export interface SessionManagerOptions<T> {
   store: SessionStore<T>;
   secret: string;
@@ -69,6 +73,7 @@ export interface SessionManagerOptions<T> {
   csrfCookieName?: string;
   ttlSeconds?: number;
   secure?: boolean;
+  slidingExpiration?: boolean | SlidingExpirationOptions | undefined;
 }
 
 export interface SessionManager<T> {
@@ -152,23 +157,39 @@ function isExpired<T>(entry: SessionStoreEntry<T>): boolean {
   return entry.expiresAt !== undefined && entry.expiresAt <= Date.now();
 }
 
-export function createSessionManager<T>(options: SessionManagerOptions<T>): SessionManager<T> {
-  if (options.secret.length === 0) {
-    throw new TypeError("session secret must not be empty");
+function resolveRenewWithinMs<T>(options: SessionManagerOptions<T>): number | undefined {
+  const sliding = options.slidingExpiration;
+  if (sliding === undefined || sliding === false) {
+    return undefined;
   }
-  const { store } = options,
-    cookieName = options.cookieName ?? DEFAULT_COOKIE_NAME,
-    csrfCookieName = options.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME,
-    secure = options.secure ?? false,
-    keyPromise = crypto.subtle.importKey(
+  const { ttlSeconds } = options;
+  if (ttlSeconds === undefined || !Number.isFinite(ttlSeconds) || ttlSeconds <= 0) {
+    throw new TypeError("slidingExpiration requires a positive ttlSeconds");
+  }
+  const renewWithinSeconds =
+    sliding === true ? ttlSeconds / 2 : (sliding.renewWithinSeconds ?? ttlSeconds / 2);
+  if (
+    !Number.isFinite(renewWithinSeconds) ||
+    renewWithinSeconds <= 0 ||
+    renewWithinSeconds >= ttlSeconds
+  ) {
+    throw new TypeError(
+      "slidingExpiration renewWithinSeconds must be greater than 0 and less than ttlSeconds",
+    );
+  }
+  return renewWithinSeconds * 1000;
+}
+
+function createSigner(secret: string): (payload: string) => Promise<string> {
+  const keyPromise = crypto.subtle.importKey(
       "raw",
-      textEncoder.encode(options.secret),
+      textEncoder.encode(secret),
       { hash: "SHA-256", name: "HMAC" },
       false,
       ["sign"],
-    );
-  const signCache = new Map<string, string>();
-  const sign = async (payload: string): Promise<string> => {
+    ),
+    signCache = new Map<string, string>();
+  return async (payload: string): Promise<string> => {
     const cached = signCache.get(payload);
     if (cached !== undefined) {
       return cached;
@@ -182,6 +203,19 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     signCache.set(payload, result);
     return result;
   };
+}
+
+export function createSessionManager<T>(options: SessionManagerOptions<T>): SessionManager<T> {
+  if (options.secret.length === 0) {
+    throw new TypeError("session secret must not be empty");
+  }
+  const { store } = options,
+    cookieName = options.cookieName ?? DEFAULT_COOKIE_NAME,
+    csrfCookieName = options.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME,
+    secure = options.secure ?? false,
+    renewWithinMs = resolveRenewWithinMs(options),
+    sign = createSigner(options.secret),
+    renewedRequests = new WeakSet<Request>();
   const verifiedIds = new WeakMap<Request, Promise<string | null>>();
   const verifiedSessionId = async (request: Request): Promise<string | null> => {
     let pending = verifiedIds.get(request);
@@ -204,14 +238,6 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
       expected = await sign(id);
     return timingSafeEqual(value.slice(dot + 1), expected) ? id : null;
   };
-  const readSession = async (request: Request): Promise<Session<T> | null> => {
-    const id = await verifiedSessionId(request);
-    if (id === null) {
-      return null;
-    }
-    const entry = await store.get(id);
-    return entry === undefined || isExpired(entry) ? null : { data: entry.data, id };
-  };
   const issueCsrfToken = async (sessionId: string): Promise<string> => {
     const token = await sign(`csrf:${sessionId}`);
     return token;
@@ -222,6 +248,33 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
       maxAge: options.ttlSeconds,
       secure,
     });
+  const sessionCookieFor = async (sessionId: string): Promise<string> =>
+    serializeCookie(cookieName, `${sessionId}.${await sign(sessionId)}`, {
+      maxAge: options.ttlSeconds,
+      secure,
+    });
+  const readSession = async (request: Request): Promise<Session<T> | null> => {
+    const id = await verifiedSessionId(request);
+    if (id === null) {
+      return null;
+    }
+    const entry = await store.get(id);
+    if (entry === undefined || isExpired(entry)) {
+      return null;
+    }
+    if (
+      renewWithinMs !== undefined &&
+      entry.expiresAt !== undefined &&
+      entry.expiresAt - Date.now() <= renewWithinMs &&
+      !renewedRequests.has(request)
+    ) {
+      renewedRequests.add(request);
+      await store.set(id, entry.data, { ttlSeconds: options.ttlSeconds });
+      queueResponseSetCookie(request, await sessionCookieFor(id));
+      queueResponseSetCookie(request, await csrfCookieFor(id));
+    }
+    return { data: entry.data, id };
+  };
   const clearedCsrfCookie = (): string =>
     serializeCookie(csrfCookieName, "", { httpOnly: false, maxAge: 0, secure });
   const destroySessionById = async (
@@ -237,16 +290,12 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     createSession: async (
       data: T,
     ): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }> => {
-      const id = crypto.randomUUID(),
-        signature = await sign(id);
+      const id = crypto.randomUUID();
       await store.set(id, data, { ttlSeconds: options.ttlSeconds });
       return {
         csrfSetCookie: await csrfCookieFor(id),
         session: { data, id },
-        setCookie: serializeCookie(cookieName, `${id}.${signature}`, {
-          maxAge: options.ttlSeconds,
-          secure,
-        }),
+        setCookie: await sessionCookieFor(id),
       };
     },
     csrfRequirement: (

@@ -81,6 +81,7 @@ export type {
   SessionStore,
   SessionStoreEntry,
   SessionStoreSetOptions,
+  SlidingExpirationOptions,
 } from "./session.ts";
 export { file, v } from "./validation/composite.ts";
 export { boolean, coerce, literal, nullSchema, number, string } from "./validation/schema.ts";

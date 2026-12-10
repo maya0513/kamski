@@ -45,6 +45,8 @@ kamski start   # runtime (serves the static output in dist plus SSR pages and en
 
 Configuration, when needed, lives in `kamski.config.ts` (`defineConfig`). Dynamic routes enumerate their paths with `getStaticPaths`, and data is prepared by `load`. Layouts are `routes/_layout.tsx`. The API is declared as endpoint declarations under `endpoints/` at the app root, and a typed client is generated from the declarations into `.kamski/client.ts`. Shared state for endpoints and `load` is created by `createCtx` in `kamski.server.ts` at the app root. `createCtx` also runs at build time (for example while paths are enumerated), so it must stay cheap and safe to run anywhere: defer heavy work and secret access behind lazy values inside the returned object. The framework freezes that object and hands it to consumers as a read-only view. Markdown pages are `.md` files placed in `routes/`. Route types are generated into `.kamski/types.d.ts`. App shapes are in `packages/frontend/test/fixtures`.
 
+Sessions are managed with `createSessionManager` from `@kamski-js/backend` over a `SessionStore` (memory, SQLite, or KV); a store read returns the data with its expiry. With a positive `ttlSeconds`, `slidingExpiration: true` opts into sliding expiration: reading a session whose remaining lifetime is at most half the ttl extends it by the full ttl and reissues the session and CSRF cookies (same session id); `slidingExpiration: { renewWithinSeconds }` sets that threshold explicitly.
+
 ## Repository layout
 
 - `packages/frontend` — the frontend side (`@kamski-js/frontend`: serializer, islands, build, CLI), tests (with a 100% coverage gate), benchmarks
