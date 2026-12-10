@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { call, logIn, makeApp } from "./helpers.ts";
 
 describe("health endpoint", () => {
@@ -95,6 +95,32 @@ describe("login and session endpoints", () => {
     const me = await call(app, "GET", "/api/me", { cookie });
     expect(me.status).toBe(200);
     expect(await me.json()).toEqual({ id: "u-mina", name: "Mina Sato", role: "admin" });
+  });
+
+  it("renews the session and CSRF cookies once half the session lifetime has passed", async () => {
+    const app = makeApp(),
+      t0 = 1_700_000_000_000,
+      now = vi.spyOn(Date, "now").mockReturnValue(t0);
+    try {
+      const { cookie, csrf } = await logIn(app, "mina@corner-shop.example", "awning");
+      const fresh = await call(app, "GET", "/api/me", { cookie });
+      expect(fresh.status).toBe(200);
+      expect(fresh.headers.get("set-cookie")).toBeNull();
+      now.mockReturnValue(t0 + 1800 * 1000);
+      const renewed = await call(app, "GET", "/api/me", { cookie });
+      expect(renewed.status).toBe(200);
+      const cookies = renewed.headers.getSetCookie();
+      expect(cookies).toHaveLength(2);
+      expect(cookies[0]).toContain(`${cookie};`);
+      expect(cookies[0]).toContain("Max-Age=3600");
+      expect(cookies[1]).toContain(`kamski_csrf=${csrf};`);
+      expect(cookies[1]).toContain("Max-Age=3600");
+      now.mockReturnValue(t0 + (1800 + 3599) * 1000);
+      const stillValid = await call(app, "GET", "/api/me", { cookie });
+      expect(stillValid.status).toBe(200);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it("rejects /api/me without a session", async () => {

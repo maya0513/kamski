@@ -52,6 +52,7 @@ export function bindSessionEnv(env: unknown): void {
 export const sessions = createSessionManager<SessionData>({
   cookieName: "corner_shop_session",
   secret: "corner-shop-demo-secret-awning-ledger-42",
+  slidingExpiration: true,
   store: sessionStore,
   ttlSeconds: 3600,
 });
