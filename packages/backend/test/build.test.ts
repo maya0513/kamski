@@ -186,6 +186,31 @@ describe("routeTableData and the access check", () => {
     ]);
     expect(entries.map((entry) => entry.path).toSorted()).toEqual(["/", "/[name]"]);
   });
+});
+
+describe("routeTableData route identity and access check", () => {
+  it("treats the root route and a rest-only route as distinct", () => {
+    const output = v.object({ ok: v.boolean() });
+    const root = endpoint(
+      { auth: "public", method: "GET", output, path: "/" },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    const rest = endpoint(
+      {
+        auth: "public",
+        input: { params: v.object({ all: v.string() }) },
+        method: "GET",
+        output,
+        path: "/[...all]",
+      },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    const entries = routeTableData([
+      { endpoint: rest, file: "rest.ts" },
+      { endpoint: root, file: "root.ts" },
+    ]);
+    expect(entries.map((entry) => entry.path).toSorted()).toEqual(["/", "/[...all]"]);
+  });
 
   it("orders routes segment by segment, so a deeper static route precedes a longer value", () => {
     const output = v.object({ ok: v.boolean() });

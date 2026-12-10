@@ -25,6 +25,7 @@ describe("sse output", () => {
     expect(isSseOutput(v.string())).toBe(false);
     expect(isSseOutput(raw("text/event-stream"))).toBe(false);
     expect(isSseOutput(null)).toBe(false);
+    expect(isSseOutput(undefined)).toBe(false);
   });
 
   it("lets an endpoint declare an sse output and records it", () => {

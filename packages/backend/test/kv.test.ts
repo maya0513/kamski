@@ -90,3 +90,91 @@ describe("createKvSessionStore", () => {
     expect(entries.size).toBe(0);
   });
 });
+
+interface GatedKv {
+  entries: Map<string, string>;
+  kv: KvNamespaceLike;
+  release(): void;
+}
+
+function gatedKv(): GatedKv {
+  const entries = new Map<string, string>(),
+    releases: (() => void)[] = [],
+    wait = async (): Promise<void> =>
+      new Promise<void>((resolvePromise) => {
+        releases.push(resolvePromise);
+      });
+  return {
+    entries,
+    kv: {
+      delete: async (key: string): Promise<void> => {
+        await wait();
+        entries.delete(key);
+      },
+      get: async (key: string): Promise<string | null> => entries.get(key) ?? null,
+      put: async (key: string, value: string): Promise<void> => {
+        await wait();
+        entries.set(key, value);
+      },
+    },
+    release: (): void => {
+      releases.shift()?.();
+    },
+  };
+}
+
+async function expectPending(promise: Promise<unknown>): Promise<void> {
+  let settled = false;
+  const observed = promise.then(() => {
+    settled = true;
+  });
+  expect(observed).toBeInstanceOf(Promise);
+  await new Promise<void>((resolvePromise) => {
+    setTimeout(resolvePromise, 0);
+  });
+  expect(settled).toBe(false);
+}
+
+describe("createKvSessionStore awaiting kv operations", () => {
+  it("does not settle set or delete until kv settles", async () => {
+    const gated = gatedKv(),
+      store = createKvSessionStore<{ userId: string }>(gated.kv),
+      setting = store.set("a", { userId: "7" });
+    await expectPending(setting);
+    gated.release();
+    await setting;
+    const deleting = store.delete("a");
+    await expectPending(deleting);
+    gated.release();
+    await deleting;
+    expect(gated.entries.size).toBe(0);
+  });
+
+  it("does not settle cleanup of an unreadable value until kv settles", async () => {
+    const gated = gatedKv(),
+      store = createKvSessionStore<{ userId: string }>(gated.kv);
+    gated.entries.set("session:a", "{not json");
+    const getting = store.get("a");
+    await expectPending(getting);
+    gated.release();
+    await expect(getting).resolves.toBeUndefined();
+    expect(gated.entries.size).toBe(0);
+  });
+
+  it("deletes an existing value for a zero or negative ttl and waits for kv", async () => {
+    const gated = gatedKv(),
+      store = createKvSessionStore<{ userId: string }>(gated.kv);
+    gated.entries.set("session:a", JSON.stringify({ data: { userId: "7" } }));
+    const zero = store.set("a", { userId: "8" }, { ttlSeconds: 0 });
+    await expectPending(zero);
+    gated.release();
+    await zero;
+    expect(gated.entries.size).toBe(0);
+    gated.entries.set("session:a", JSON.stringify({ data: { userId: "7" } }));
+    const negative = store.set("a", { userId: "8" }, { ttlSeconds: -1 });
+    await expectPending(negative);
+    gated.release();
+    await negative;
+    expect(gated.entries.size).toBe(0);
+  });
+});

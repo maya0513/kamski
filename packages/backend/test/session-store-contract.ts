@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { SessionStore } from "../src/index.ts";
 
 export interface SessionStoreContractData {
@@ -56,6 +56,34 @@ export function describeSessionStoreContract(label: string, make: () => SessionS
       const { store } = handle;
       await store.set("a", { userId: "7" }, { ttlSeconds: 3600 });
       await expect(store.get("a")).resolves.toEqual({ userId: "7" });
+    });
+
+    it("expires exactly at the ttl boundary", async () => {
+      const { store } = handle,
+        now = vi.spyOn(Date, "now").mockReturnValue(1000);
+      try {
+        await store.set("a", { userId: "7" }, { ttlSeconds: 2 });
+        now.mockReturnValue(2999);
+        await expect(store.get("a")).resolves.toEqual({ userId: "7" });
+        now.mockReturnValue(3000);
+        await expect(store.get("a")).resolves.toBeUndefined();
+      } finally {
+        now.mockRestore();
+      }
+    });
+
+    it("removes an expired value permanently", async () => {
+      const { store } = handle,
+        now = vi.spyOn(Date, "now").mockReturnValue(1000);
+      try {
+        await store.set("a", { userId: "7" }, { ttlSeconds: 1 });
+        now.mockReturnValue(2000);
+        await expect(store.get("a")).resolves.toBeUndefined();
+        now.mockReturnValue(1000);
+        await expect(store.get("a")).resolves.toBeUndefined();
+      } finally {
+        now.mockRestore();
+      }
     });
 
     it("replaces the expiry when a value is overwritten", async () => {

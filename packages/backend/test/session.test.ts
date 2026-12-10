@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   createMemorySessionStore,
   createSessionManager,
@@ -74,6 +74,25 @@ describeSessionStoreContract("createMemorySessionStore", () => ({
   store: createMemorySessionStore<SessionStoreContractData>(),
 }));
 
+describe("createMemorySessionStore expiry sweep", () => {
+  it("sweeps expired entries when another value is set", async () => {
+    const store = createMemorySessionStore<Data>(),
+      now = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      await store.set("a", { userId: "7" }, { ttlSeconds: 1 });
+      await store.set("c", { userId: "8" }, { ttlSeconds: 10 });
+      now.mockReturnValue(2000);
+      await store.set("b", { userId: "9" });
+      now.mockReturnValue(1000);
+      await expect(store.get("a")).resolves.toBeUndefined();
+      await expect(store.get("b")).resolves.toEqual({ userId: "9" });
+      await expect(store.get("c")).resolves.toEqual({ userId: "8" });
+    } finally {
+      now.mockRestore();
+    }
+  });
+});
+
 describe("parseCookies", () => {
   it("parses pairs, trims spaces, and skips malformed fragments", () => {
     const request = new Request("http://localhost/", {
@@ -124,6 +143,14 @@ describe("createSessionManager", () => {
     const sessions = manager({ ttlSeconds: 0 }),
       { setCookie } = await sessions.createSession({ userId: "7" }),
       request = requestWithCookie(cookiePair(setCookie));
+    await expect(sessions.readSession(request)).resolves.toBeNull();
+  });
+
+  it("applies the manager ttl when updating a session", async () => {
+    const sessions = manager({ ttlSeconds: 0 }),
+      { session, setCookie } = await sessions.createSession({ userId: "7" });
+    await sessions.updateSession(session.id, { userId: "8" });
+    const request = requestWithCookie(cookiePair(setCookie));
     await expect(sessions.readSession(request)).resolves.toBeNull();
   });
 
@@ -196,7 +223,9 @@ describe("createSessionManager", () => {
     expect(cleared.csrfSetCookie).toContain("kamski_csrf=;");
     expect(cleared.csrfSetCookie).toContain("Max-Age=0");
   });
+});
 
+describe("createSessionManager store settling", () => {
   it("does not settle createSession until the store write settles", async () => {
     const gated = gatedStore(),
       sessions = createSessionManager<Data>({ secret: "test-secret", store: gated.store });

@@ -39,6 +39,10 @@
     "reason": "観測不能: インポートした鍵はクロージャ内に閉じ、exportKey はどこからも呼ばれないため、extractable の値は外部から観測できない",
     "where": "src/session.ts:135:7 false -> true"
   },
+  "1duraqzquod": {
+    "reason": "等価: 非文字列 data の早期削除を消しても、直後の JSON.parse が失敗して catch 側で同じ行を削除し undefined を返すため観測結果は変わらない",
+    "where": "src/sqlite/store.ts:33:24 { driver.close(); } -> {}"
+  },
   "1dwc0qo1f8z": {
     "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない。途中に try/catch や値による分岐はない",
     "where": "src/endpoints/requirements.ts:67:24 await resolver(request, ctx) -> resolver(request, ctx)"
@@ -91,9 +95,17 @@
     "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
     "where": "src/session.ts:126:9 signCache.size >= SIGN_CACHE_LIMIT -> true"
   },
+  "1z5s40t0o0b": {
+    "reason": "等価: JSON.parse の catch ブロックを空にしても関数は暗黙に undefined を返し、壊れた値の扱いは変わらない",
+    "where": "src/kv.ts:75:11 { return undefined; } -> {}"
+  },
   "21oj3bs28d3": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/match.ts:10:7 INVALID_ESCAPE.test(segment) -> false"
+  },
+  "22gzf1f8j3s": {
+    "reason": "等価: 非文字列 data の早期削除を消しても、直後の JSON.parse が失敗して catch 側で同じ行を削除し undefined を返すため観測結果は変わらない",
+    "where": "src/sqlite/store.ts:34:7 driver.close(); -> ;"
   },
   "22ky5iy1ns1": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
@@ -147,9 +159,17 @@
     "reason": "等価: ドットを含まない値は秘密鍵なしには署名検証を通らないため、早期 return を消しても検証失敗で同じく null を返す",
     "where": "src/session.ts:147:21 { return null; } -> {}"
   },
+  "andcy2ygka": {
+    "reason": "等価: ルートインデックスのキャッシュ有無は性能のみに影響し、毎回再構築しても返る候補集合は変わらない",
+    "where": "src/endpoints/dispatch.ts:122:7 index === undefined -> true"
+  },
   "gaojongih0": {
     "reason": "等価: 同一インスタンスの重複掲載は名前の重複として seenNames が必ず検出する。Requirement.name は readonly な通常プロパティで requirement() が生成するため、同一インスタンスが別の名前で現れることはなく、seen による同一性判定は名前判定に包含される。seen.add を消しても判定結果は変わらない。前回全件実行での killed は無関係なテストの負荷時失敗による判定汚染で、単独再実行（--only）では Survived を確認した",
     "where": "src/endpoints/declaration-checks.ts:75:5 seen.add(req); -> ;"
+  },
+  "iszrmyf2o8": {
+    "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない",
+    "where": "src/endpoints/endpoint.ts:384:21 await callHandler(input, ctx, resolved) -> callHandler(input, ctx, resolved)"
   },
   "n7eb4e52s0": {
     "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
