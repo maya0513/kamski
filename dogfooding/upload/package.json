@@ -1,0 +1,32 @@
+{
+  "name": "@kamski-dogfooding/upload",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "kamski build",
+    "dev": "kamski dev",
+    "smoke": "bash ../tools/smoke-http.sh",
+    "smoke:celld": "bash ../tools/smoke-celld.sh 9915",
+    "smoke:workerd": "bash ../tools/smoke-workerd.sh 8815",
+    "start": "kamski start",
+    "test": "kamski build && vp test --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kamski-js/backend": "workspace:*",
+    "@kamski-js/frontend": "workspace:*",
+    "@preact/signals": "^2.11.4",
+    "preact": "^11.2.0"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.1",
+    "cf": "^1.0.0",
+    "happy-dom": "^20.0.0",
+    "preact-render-to-string": "^6.8.3",
+    "typescript": "^7.0.2",
+    "vite-plus": "^1.8.0",
+    "vitest": "^5.1.1",
+    "wrangler": "^4.172.1"
+  }
+}
