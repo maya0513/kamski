@@ -1,8 +1,8 @@
-import type { Plugin } from "vite-plus";
+import type { Plugin, UserConfig } from "vite-plus";
 
 export function kamskiPlugin(): Plugin {
   return {
-    config() {
+    config(): UserConfig {
       return {
         oxc: {
           jsx: {

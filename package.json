@@ -2,7 +2,7 @@
   "name": "kamski-workspace",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.28.0",
   "scripts": {
     "build": "pnpm --filter @kamski-js/frontend exec vp pack && pnpm --filter @kamski-js/backend exec vp pack",
     "check": "pnpm --filter @kamski-js/frontend exec vp check && pnpm --filter @kamski-js/backend exec vp check",

@@ -44,10 +44,10 @@ describe("scaffoldProject", () => {
       typecheck: "tsc --noEmit",
     });
     expect(pkg.devDependencies).toEqual({
-      "@types/node": "^26.6.10",
-      cf: "^1.0.0",
+      "@types/node": "^26.6.12",
+      cf: "^1.1.0",
       typescript: "^7.0.2",
-      wrangler: "^4.172.1",
+      wrangler: "^4.173.1",
     });
     expect(pkg.dependencies["@kamski-js/frontend"]).toBe("^0.13.0");
     expect(pkg.dependencies["@kamski-js/backend"]).toBe("^0.13.0");
@@ -115,14 +115,14 @@ describe("scaffoldProject template contents", () => {
       dependencies: {
         "@kamski-js/backend": "^0.13.0",
         "@kamski-js/frontend": "^0.13.0",
-        "@preact/signals": "^2.11.4",
-        preact: "^11.2.0",
+        "@preact/signals": "^2.12.0",
+        preact: "^11.3.0",
       },
       devDependencies: {
-        "@types/node": "^26.6.10",
-        cf: "^1.0.0",
+        "@types/node": "^26.6.12",
+        cf: "^1.1.0",
         typescript: "^7.0.2",
-        wrangler: "^4.172.1",
+        wrangler: "^4.173.1",
       },
       name: "my-app",
       private: true,

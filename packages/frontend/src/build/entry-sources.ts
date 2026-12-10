@@ -167,8 +167,8 @@ export function cloudflarePackageJsonSource(args: { name: string }): string {
       private: true,
       type: "module",
       devDependencies: {
-        cf: "^1.0.0",
-        wrangler: "^4.172.1",
+        cf: "^1.1.0",
+        wrangler: "^4.173.1",
       },
     },
     null,

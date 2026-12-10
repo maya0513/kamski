@@ -40,13 +40,13 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@mizchi/mutator": "^0.5.5",
+    "@mizchi/mutator": "^0.5.8",
     "@total-typescript/ts-reset": "^0.6.1",
-    "@types/node": "^26.6.10",
-    "@vitest/coverage-v8": "^5.1.1",
-    "fast-check": "^4.5.0",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "fast-check": "^4.11.0",
     "mitata": "^1.0.34",
     "typescript": "^7.0.2",
-    "vite-plus": "^1.8.0"
+    "vite-plus": "^1.10.0"
   }
 }

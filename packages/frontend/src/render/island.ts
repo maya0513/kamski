@@ -61,7 +61,7 @@ export function createIslandCollector(resolveInfo?: IslandInfoResolver): IslandC
   const instances: IslandInstance[] = [];
   return {
     instances,
-    register(definition, props) {
+    register(definition, props): { id: number; name: string; src: string } {
       const info = resolveInfo?.(definition);
       if (info === undefined) {
         throw new Error(

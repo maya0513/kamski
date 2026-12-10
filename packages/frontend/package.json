@@ -64,25 +64,25 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@babel/core": "^8.1.3",
+    "@babel/core": "^8.1.5",
     "@kamski-js/backend": "workspace:*",
     "@prefresh/babel-plugin": "^0.5.4",
-    "@prefresh/vite": "^4.0.1",
-    "marked": "^18.3.0",
-    "preact-render-to-string": "^6.8.3",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "vite-plus": "^1.8.0"
+    "@prefresh/vite": "^4.0.2",
+    "marked": "^18.4.1",
+    "preact-render-to-string": "^6.8.4",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "vite-plus": "^1.10.0"
   },
   "devDependencies": {
-    "@mizchi/mutator": "^0.5.5",
-    "@preact/signals": "^2.11.4",
+    "@mizchi/mutator": "^0.5.8",
+    "@preact/signals": "^2.12.0",
     "@total-typescript/ts-reset": "^0.6.1",
-    "@vitest/coverage-v8": "^5.1.1",
-    "fast-check": "^4.5.0",
-    "happy-dom": "^20.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "fast-check": "^4.11.0",
+    "happy-dom": "^21.0.4",
     "mitata": "^1.0.34",
-    "oxlint-tsgolint": "^7.0.2008",
-    "preact": "^11.2.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "preact": "^11.3.0",
     "typescript": "^7.0.2"
   },
   "peerDependencies": {

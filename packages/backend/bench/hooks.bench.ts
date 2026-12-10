@@ -54,3 +54,6 @@ group("hooks", () => {
 });
 
 await run();
+if (hookCalls === 0) {
+  throw new Error("hooks bench never fired a hook");
+}

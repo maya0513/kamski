@@ -93,7 +93,7 @@ export function workersVariantPlugin(pairs: readonly WorkersVariantPair[]): Plug
   return {
     enforce: "pre",
     name: "kamski-workers-variants",
-    async resolveId(source, importer, options) {
+    async resolveId(source, importer, options): Promise<string | null> {
       if (importer === undefined) {
         return null;
       }
@@ -109,7 +109,7 @@ export function workersVariantPlugin(pairs: readonly WorkersVariantPair[]): Plug
 export function moduleRecorderPlugin(used: Set<string>): Plugin {
   return {
     name: "kamski-module-recorder",
-    transform(_code, id) {
+    transform(_code, id): null {
       used.add(stripQuery(id));
       return null;
     },

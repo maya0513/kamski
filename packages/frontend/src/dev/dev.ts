@@ -345,7 +345,7 @@ export async function startDevServer(
     },
     root,
     server: {
-      hmr: { server: http },
+      ws: { server: http },
       middlewareMode: true,
       watch: { ignored: ["**/.kamski/**"], interval: POLL_MS, usePolling: true },
     },

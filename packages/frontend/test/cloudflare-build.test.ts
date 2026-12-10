@@ -50,7 +50,7 @@ describe("writeCloudflareOutput", () => {
       devDependencies: Record<string, string>;
     };
     expect(pkg.name).toBe("my-app");
-    expect(pkg.devDependencies).toEqual({ cf: "^1.0.0", wrangler: "^4.172.1" });
+    expect(pkg.devDependencies).toEqual({ cf: "^1.1.0", wrangler: "^4.173.1" });
     expect(existsSync(join(workDir, "cloudflare", "wrangler.jsonc"))).toBe(false);
   });
 
@@ -118,7 +118,7 @@ describe("buildApp cloudflare generation", () => {
       await readFile(join(app, ".kamski", "cloudflare", "package.json"), "utf8"),
     ) as { name: string; devDependencies: Record<string, string> };
     expect(cfPkg.name).toBe("app");
-    expect(cfPkg.devDependencies).toEqual({ cf: "^1.0.0", wrangler: "^4.172.1" });
+    expect(cfPkg.devDependencies).toEqual({ cf: "^1.1.0", wrangler: "^4.173.1" });
     expect(existsSync(join(app, ".kamski", "cloudflare", "wrangler.jsonc"))).toBe(false);
     expect(result.written.every((file) => !file.includes("cloudflare"))).toBe(true);
     expect(result.written).toContain("dist/index.html");
