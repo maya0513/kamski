@@ -107,7 +107,11 @@ export async function writeCloudflareOutput(args: {
   const name = workerNameFor(args.root);
   await writeFile(
     join(dir, "cloudflare.config.ts"),
-    cloudflareConfigSource({ kvBindings: args.config.cloudflare?.kvBindings, name }),
+    cloudflareConfigSource({
+      d1Bindings: args.config.cloudflare?.d1Bindings,
+      kvBindings: args.config.cloudflare?.kvBindings,
+      name,
+    }),
   );
   await writeFile(
     join(dir, "wrangler.config.ts"),

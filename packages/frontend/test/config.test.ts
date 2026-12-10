@@ -162,4 +162,25 @@ describe("resolveConfig cloudflare", () => {
       "contains a duplicate: A",
     );
   });
+
+  it("keeps cloudflare d1 bindings off unless configured and validates their names", () => {
+    expect(
+      resolveConfig({ cloudflare: { d1Bindings: ["DB"], kvBindings: ["SESSIONS"] } }).cloudflare,
+    ).toEqual({ d1Bindings: ["DB"], kvBindings: ["SESSIONS"] });
+    expect(() => resolveConfig({ cloudflare: { d1Bindings: ["1BAD"] } })).toThrow(
+      "cloudflare.d1Bindings entries must be binding names",
+    );
+    expect(() => resolveConfig({ cloudflare: { d1Bindings: ["has-dash"] } })).toThrow(
+      "cloudflare.d1Bindings entries must be binding names",
+    );
+    expect(() => resolveConfig({ cloudflare: { d1Bindings: ["ASSETS"] } })).toThrow(
+      "cloudflare.d1Bindings must not contain ASSETS",
+    );
+    expect(() => resolveConfig({ cloudflare: { d1Bindings: ["DB", "DB"] } })).toThrow(
+      "cloudflare.d1Bindings contains a duplicate: DB",
+    );
+    expect(() => resolveConfig({ cloudflare: { d1Bindings: ["DB"], kvBindings: ["DB"] } })).toThrow(
+      "cloudflare.d1Bindings contains a name also declared in cloudflare.kvBindings: DB",
+    );
+  });
 });

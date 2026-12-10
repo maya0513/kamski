@@ -13,7 +13,7 @@ export interface KamskiConfig {
   images?: { widths?: number[]; quality?: number; transformer?: string };
   clientNavigation?: boolean;
   openapi?: { title: string; version: string; file?: string };
-  cloudflare?: { kvBindings?: string[] };
+  cloudflare?: { kvBindings?: string[]; d1Bindings?: string[] };
 }
 
 export const DEFAULT_CONFIG: KamskiConfig = {
@@ -94,24 +94,39 @@ function validateOpenApi(openapi: NonNullable<KamskiConfig["openapi"]>): void {
   }
 }
 
-function validateCloudflare(cloudflare: NonNullable<KamskiConfig["cloudflare"]>): void {
+function validateBindingNames(
+  label: "kvBindings" | "d1Bindings",
+  names: readonly string[],
+  taken: ReadonlySet<string>,
+): Set<string> {
   const seen = new Set<string>();
-  for (const name of cloudflare.kvBindings ?? []) {
+  for (const name of names) {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) {
       throw new Error(
-        `kamski config: cloudflare.kvBindings entries must be binding names (letters, digits, and underscores, not starting with a digit): ${name}`,
+        `kamski config: cloudflare.${label} entries must be binding names (letters, digits, and underscores, not starting with a digit): ${name}`,
       );
     }
     if (name === "ASSETS") {
       throw new Error(
-        "kamski config: cloudflare.kvBindings must not contain ASSETS, which is reserved for static assets",
+        `kamski config: cloudflare.${label} must not contain ASSETS, which is reserved for static assets`,
       );
     }
     if (seen.has(name)) {
-      throw new Error(`kamski config: cloudflare.kvBindings contains a duplicate: ${name}`);
+      throw new Error(`kamski config: cloudflare.${label} contains a duplicate: ${name}`);
+    }
+    if (taken.has(name)) {
+      throw new Error(
+        `kamski config: cloudflare.${label} contains a name also declared in cloudflare.kvBindings: ${name}`,
+      );
     }
     seen.add(name);
   }
+  return seen;
+}
+
+function validateCloudflare(cloudflare: NonNullable<KamskiConfig["cloudflare"]>): void {
+  const kvNames = validateBindingNames("kvBindings", cloudflare.kvBindings ?? [], new Set());
+  validateBindingNames("d1Bindings", cloudflare.d1Bindings ?? [], kvNames);
 }
 
 export function resolveConfig(partial?: Partial<KamskiConfig>): KamskiConfig {

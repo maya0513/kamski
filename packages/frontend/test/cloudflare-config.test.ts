@@ -39,6 +39,17 @@ describe("generated cf config sources", () => {
     expect(cloudflareConfigSource({ name: "app" })).not.toContain("bindings.kv()");
   });
 
+  it("declares d1 bindings only when configured", () => {
+    const source = cloudflareConfigSource({
+      d1Bindings: ["DB"],
+      kvBindings: ["SESSIONS"],
+      name: "app",
+    });
+    expect(source).toContain("\t\t\tSESSIONS: bindings.kv(),");
+    expect(source).toContain("\t\t\tDB: bindings.d1(),");
+    expect(cloudflareConfigSource({ name: "app" })).not.toContain("bindings.d1()");
+  });
+
   it("generates the exact wrangler config", () => {
     expect(wranglerConfigSource({ assetsDir: "../../dist" })).toBe(
       [

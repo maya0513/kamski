@@ -124,6 +124,7 @@ export function islandEntrySource(islandAbsFile: string): string {
 export function cloudflareConfigSource(args: {
   name: string;
   kvBindings?: string[] | undefined;
+  d1Bindings?: string[] | undefined;
 }): string {
   return [
     "// kamski build が生成する cf 用設定。手で編集しない。",
@@ -141,6 +142,7 @@ export function cloudflareConfigSource(args: {
     "\t\tenv: {",
     "\t\t\tASSETS: bindings.assets(),",
     ...(args.kvBindings ?? []).map((name) => `\t\t\t${name}: bindings.kv(),`),
+    ...(args.d1Bindings ?? []).map((name) => `\t\t\t${name}: bindings.d1(),`),
     "\t\t},",
     "\t},",
     "});",
