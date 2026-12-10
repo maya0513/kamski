@@ -1,0 +1,38 @@
+import { redirect, requireSession, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import type { AppCtx } from "../kamski.server.ts";
+import AdminActions from "../islands/AdminActions.tsx";
+
+export const mode = "ssr";
+
+export async function load({ ctx, request }: LoadContext<AppCtx>) {
+  const guard = await requireSession(ctx.sessions, request, "/login");
+  if (!guard.ok) {
+    return guard.redirect;
+  }
+  const session = guard.session;
+  if (session.data.role !== "admin") {
+    return redirect("/");
+  }
+  return {
+    orders: ctx.orders.length,
+    products: ctx.products.length,
+    users: ctx.users.length,
+  };
+}
+
+export default function Admin(props: LoadProps<typeof load>) {
+  return (
+    <main>
+      <h1>Admin dashboard</h1>
+      <section>
+        <h2>Collections</h2>
+        <ul>
+          <li>Products: {props.products}</li>
+          <li>Users: {props.users}</li>
+          <li>Orders: {props.orders}</li>
+        </ul>
+      </section>
+      <AdminActions />
+    </main>
+  );
+}

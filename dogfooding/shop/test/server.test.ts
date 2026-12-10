@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { products as seedProducts } from "../data.ts";
+import config from "../kamski.config.ts";
+import { createCtx, pageCacheStore } from "../kamski.server.ts";
+import { bindSessionEnv, sessionStore } from "../sessions.ts";
+
+describe("app config", () => {
+  it("declares the site, client navigation, OpenAPI, and KV bindings", () => {
+    expect(config.title).toBe("Corner Shop");
+    expect(config.site).toBe("https://corner-shop.example");
+    expect(config.clientNavigation).toBe(true);
+    expect(config.openapi?.title).toBe("Corner Shop API");
+    expect(config.cloudflare?.kvBindings).toEqual(["SESSIONS", "PAGE_CACHE"]);
+  });
+});
+
+describe("createCtx", () => {
+  it("copies the seed data so apps cannot mutate the seeds", () => {
+    const ctx = createCtx();
+    expect(ctx.products).toHaveLength(6);
+    expect(ctx.users).toHaveLength(2);
+    expect(ctx.orders).toEqual([]);
+    expect(ctx.counters).toEqual({ noticeVisitors: 0, nextOrderSeq: 1 });
+    const first = ctx.products[0];
+    if (first === undefined) {
+      throw new Error("expected a product");
+    }
+    first.stock = 999;
+    expect(seedProducts[0]?.stock).toBe(14);
+    const other = createCtx();
+    expect(other.products[0]?.stock).toBe(14);
+  });
+});
+
+describe("storage declarations", () => {
+  it("binds no env on Node and reads the SQLite session store", async () => {
+    expect(bindSessionEnv(undefined)).toBeUndefined();
+    expect(await sessionStore.get("no-such-session")).toBeUndefined();
+  });
+
+  it("declares a SQLite page cache store on the same database file", async () => {
+    if (typeof pageCacheStore !== "function") {
+      throw new Error("expected a page cache store declaration function");
+    }
+    const store = pageCacheStore(undefined);
+    await store.invalidateTags(["test-only-tag"]);
+    expect(store).toBeDefined();
+  });
+});

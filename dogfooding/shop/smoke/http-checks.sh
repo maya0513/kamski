@@ -1,0 +1,50 @@
+body_has "Corner Shop" /
+body_has "Canvas tote bag" /products
+body_has "14 available" /products/canvas-tote
+body_has "out of stock" /products/wooden-stool
+status_is 404 /products/no-such-product
+body_has '"status":"ok"' /api/health
+curl -s -X POST "$BASE/api/cart/quote" -H "content-type: application/json" \
+  -d '{"items":[{"slug":"canvas-tote","qty":2}]}' | grep -qF '"total":4800'
+report $? "cart quote prices two tote bags at 4800"
+status_is 302 /account
+status_is 401 /api/login -X POST -H "content-type: application/json" \
+  -d '{"email":"mina@corner-shop.example","password":"wrong"}'
+curl -s -c "$WORK/member.jar" -X POST "$BASE/api/login" -H "content-type: application/json" \
+  -d '{"email":"ren@corner-shop.example","password":"basket"}' >/dev/null
+MEMBER_CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$WORK/member.jar")"
+status_is 403 /api/admin/cache/invalidate -b "$WORK/member.jar" -X POST \
+  -H "content-type: application/json" -H "x-csrf-token: $MEMBER_CSRF" \
+  -d '{"tag":"shop-notice"}'
+LOGIN_BODY="$(curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
+  -d '{"email":"mina@corner-shop.example","password":"awning"}')"
+echo "$LOGIN_BODY" | grep -qF '"role":"admin"'
+report $? "admin login returns the admin role"
+CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
+[ -n "$CSRF" ]
+report $? "login issued a CSRF token cookie"
+body_has '"id":"u-mina"' /api/me -b "$JAR"
+status_is 403 /api/orders -b "$JAR" -X POST -H "content-type: application/json" \
+  -d '{"name":"Mina","address":"1 Corner Lane","items":[{"slug":"canvas-tote","qty":1}]}'
+body_has '"id":"order-1"' /api/orders -b "$JAR" -X POST \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" \
+  -d '{"name":"Mina","address":"1 Corner Lane","items":[{"slug":"canvas-tote","qty":1}]}'
+body_has "order-1" /account -b "$JAR"
+body_has '"ok":true' /api/admin/cache/invalidate -b "$JAR" -X POST \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" -d '{"tag":"shop-notice"}'
+FIRST="$(curl -s "$BASE/notice" | grep -o "Notice counter: [0-9]*" | grep -o "[0-9]*")"
+body_has '"ok":true' /api/admin/cache/invalidate -b "$JAR" -X POST \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" -d '{"tag":"shop-notice"}'
+SECOND="$(curl -s "$BASE/notice" | grep -o "Notice counter: [0-9]*" | grep -o "[0-9]*")"
+[ -n "$FIRST" ] && [ -n "$SECOND" ] && [ "$SECOND" != "$FIRST" ]
+report $? "cache invalidation moves the notice counter ($FIRST -> $SECOND)"
+THIRD="$(curl -s "$BASE/notice" | grep -o "Notice counter: [0-9]*" | grep -o "[0-9]*")"
+[ "$THIRD" = "$SECOND" ]
+report $? "notice page is served from the page cache ($SECOND = $THIRD)"
+restart_server
+body_has '"id":"u-mina"' /api/me -b "$JAR"
+AFTER_RESTART="$(curl -s "$BASE/notice" | grep -o "Notice counter: [0-9]*" | grep -o "[0-9]*")"
+[ "$AFTER_RESTART" = "$SECOND" ]
+report $? "page cache survives the restart without re-running load ($SECOND = $AFTER_RESTART)"
+status_is 200 /api/logout -b "$JAR" -c "$JAR" -X POST -H "x-csrf-token: $CSRF"
+status_is 401 /api/me -b "$JAR"

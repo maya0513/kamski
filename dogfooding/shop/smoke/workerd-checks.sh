@@ -1,0 +1,42 @@
+shop_counter() {
+  curl -s --max-time 15 "$BASE/notice" | grep -o "Notice counter: [0-9]*" | grep -o "[0-9]*"
+}
+shop_invalidate() {
+  curl -s --max-time 15 -b "$JAR" -X POST -H "content-type: application/json" \
+    -H "x-csrf-token: $CSRF" -d '{"tag":"shop-notice"}' \
+    "$BASE/api/admin/cache/invalidate" | grep -qF '"ok":true'
+  report $? "admin invalidates the shop-notice tag"
+}
+body_has "Corner Shop" /
+body_has "Canvas tote bag" /products
+body_has "14 available" /products/canvas-tote
+status_is 404 /products/no-such-product
+LOGIN_BODY="$(curl -s --max-time 15 -c "$JAR" -X POST -H "content-type: application/json" \
+  -d '{"email":"mina@corner-shop.example","password":"awning"}' "$BASE/api/login")"
+echo "$LOGIN_BODY" | grep -qF '"role":"admin"'
+report $? "admin login returns the admin role"
+CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
+[ -n "$CSRF" ]
+report $? "login issued a CSRF token cookie"
+curl -s --max-time 15 -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-mina"'
+report $? "KV session identifies the admin"
+curl -s --max-time 15 -b "$JAR" -X POST -H "content-type: application/json" \
+  -H "x-csrf-token: $CSRF" \
+  -d '{"name":"Mina","address":"1 Corner Lane","items":[{"slug":"canvas-tote","qty":1}]}' \
+  "$BASE/api/orders" | grep -qF '"id":"order-1"'
+report $? "checkout places order-1"
+shop_invalidate
+FIRST="$(shop_counter)"
+shop_invalidate
+SECOND="$(shop_counter)"
+[ -n "$FIRST" ] && [ -n "$SECOND" ] && [ "$SECOND" != "$FIRST" ]
+report $? "cache invalidation moves the notice counter ($FIRST -> $SECOND)"
+THIRD="$(shop_counter)"
+[ "$THIRD" = "$SECOND" ]
+report $? "notice page is served from the KV page cache ($SECOND = $THIRD)"
+restart_workerd
+curl -s --max-time 15 -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-mina"'
+report $? "KV session survives the workerd restart"
+AFTER_RESTART="$(shop_counter)"
+[ "$AFTER_RESTART" = "$SECOND" ]
+report $? "KV page cache survives the restart without re-running load ($SECOND = $AFTER_RESTART)"
