@@ -120,8 +120,8 @@ export default defineConfig({
         },
       },
       {
-        // KV から読み戻す値はこのストア自身が直列化した封筒なので、型の表明は直列化の境界に限る。
-        files: ["src/kv.ts"],
+        // KV/D1 から読み戻す値はこのストア自身が直列化したものなので、型の表明は直列化の境界に限る。
+        files: ["src/kv.ts", "src/d1.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
         },
