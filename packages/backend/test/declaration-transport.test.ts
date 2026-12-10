@@ -342,6 +342,23 @@ describe("call input types follow the transport", () => {
       body: { len?: string; scores: string[]; title: string };
     }>().toExtend<EndpointCallInput<typeof ep>>();
   });
+
+  it("types both coerced query fields as the strings the transport delivers", () => {
+    const ep = endpoint(
+      {
+        auth: "public",
+        input: { query: v.object({ flag: v.coerce.boolean(), n: v.coerce.number() }) },
+        method: "GET",
+        output,
+        path: "/flags",
+      },
+      okHandler,
+    );
+    expectTypeOf<EndpointCallInput<typeof ep>>().toExtend<{
+      query: { flag: string; n: string };
+    }>();
+    expectTypeOf<{ query: { flag: string; n: string } }>().toExtend<EndpointCallInput<typeof ep>>();
+  });
 });
 
 describe("hasUndescribedBody", () => {
