@@ -63,8 +63,8 @@ else
   echo "celld smoke: $PASS passed, $FAIL failed"
   exit 1
 fi
-KV_BINDINGS="$(node ../tools/celld-config.mjs "$APP_ROOT")"
-echo "celld kv bindings: ${KV_BINDINGS:-none}"
+BINDINGS="$(node ../tools/celld-config.mjs "$APP_ROOT")"
+echo "celld bindings: $BINDINGS"
 CELLD_ESBUILD="$(node ../tools/resolve-esbuild.mjs "$APP_ROOT")"
 export CELLD_ESBUILD
 boot_celld() {

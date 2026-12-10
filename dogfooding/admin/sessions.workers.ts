@@ -1,7 +1,7 @@
 import {
-  createKvSessionStore,
+  createD1SessionStore,
   createSessionManager,
-  type KvNamespaceLike,
+  type D1DatabaseLike,
   type SessionStore,
   type SessionStoreEntry,
   type SessionStoreSetOptions,
@@ -19,7 +19,7 @@ let bound: SessionStore<SessionData> | undefined;
 function requireBound(): SessionStore<SessionData> {
   if (bound === undefined) {
     throw new Error(
-      "the SESSIONS kv binding is not bound: declare cloudflare.kvBindings in kamski.config.ts and let createCtx receive the worker env",
+      "the DB d1 binding is not bound: declare cloudflare.d1Bindings in kamski.config.ts and let createCtx receive the worker env",
     );
   }
   return bound;
@@ -37,16 +37,14 @@ export function bindSessionEnv(env: unknown): void {
   if (bound !== undefined) {
     return;
   }
-  const kv =
-    typeof env === "object" && env !== null
-      ? (env as { SESSIONS?: KvNamespaceLike }).SESSIONS
-      : undefined;
-  if (kv === undefined) {
+  const db =
+    typeof env === "object" && env !== null ? (env as { DB?: D1DatabaseLike }).DB : undefined;
+  if (db === undefined) {
     throw new Error(
-      "the SESSIONS kv binding is missing from the worker env: declare cloudflare.kvBindings in kamski.config.ts",
+      "the DB d1 binding is missing from the worker env: declare cloudflare.d1Bindings in kamski.config.ts",
     );
   }
-  bound = createKvSessionStore<SessionData>(kv);
+  bound = createD1SessionStore<SessionData>(db);
 }
 
 export const sessions = createSessionManager<SessionData>({

@@ -13,6 +13,9 @@ const compatibilityDate = /compatibilityDate: "([^"]+)"/.exec(generated)?.[1] ??
 const kvBindings = [...generated.matchAll(/^\t\t\t([A-Za-z_][A-Za-z0-9_]*): bindings\.kv\(\),$/gmu)].map(
   (match) => match[1],
 );
+const d1Bindings = [...generated.matchAll(/^\t\t\t([A-Za-z_][A-Za-z0-9_]*): bindings\.d1\(\),$/gmu)].map(
+  (match) => match[1],
+);
 const config = {
   name: `kamski-dogfooding-${basename(appRoot)}`,
   main: ".kamski/cloudflare/worker.ts",
@@ -27,6 +30,11 @@ const config = {
     binding,
     id: `${binding.toLowerCase().replaceAll("_", "-")}-local`,
   })),
+  d1_databases: d1Bindings.map((binding) => ({
+    binding,
+    database_name: `${binding.toLowerCase().replaceAll("_", "-")}-local`,
+    database_id: `${binding.toLowerCase().replaceAll("_", "-")}-local`,
+  })),
 };
 writeFileSync(join(appRoot, "wrangler.celld.jsonc"), `${JSON.stringify(config, null, 2)}\n`);
-console.log(kvBindings.join(","));
+console.log(`kv=${kvBindings.join(",") || "none"} d1=${d1Bindings.join(",") || "none"}`);

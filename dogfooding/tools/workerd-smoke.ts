@@ -47,6 +47,12 @@ export function readKvBindings(generatedConfig: string): string[] {
   ].map((match) => match[1] as string);
 }
 
+export function readD1Bindings(generatedConfig: string): string[] {
+  return [
+    ...generatedConfig.matchAll(/^\t\t\t([A-Za-z_][A-Za-z0-9_]*): bindings\.d1\(\),$/gmu),
+  ].map((match) => match[1] as string);
+}
+
 export function renderWorkerdConfig(appRoot: string, port: string, workDir: string): string {
   const generatedConfig = readFileSync(
     join(appRoot, ".kamski", "cloudflare", "cloudflare.config.ts"),
@@ -54,13 +60,44 @@ export function renderWorkerdConfig(appRoot: string, port: string, workDir: stri
   );
   const compatibilityDate = readCompatibilityDate(generatedConfig),
     kvBindings = readKvBindings(generatedConfig),
-    bindingLines = kvBindings.map(
-      (name) => `          ( name = "${name}", kvNamespace = "kv-${name.toLowerCase()}" )`,
-    ),
+    d1Bindings = readD1Bindings(generatedConfig),
+    bindingLines = [
+      ...kvBindings.map(
+        (name) => `          ( name = "${name}", kvNamespace = "kv-${name.toLowerCase()}" )`,
+      ),
+      ...d1Bindings.map(
+        (name) =>
+          `          ( name = "${name}", wrapped = ( moduleName = "cloudflare-internal:d1-api", innerBindings = [ ( name = "fetcher", service = ( name = "d1", props = ( json = "{\\"database\\": \\"${name.toLowerCase()}\\"}" ) ) ) ] ) )`,
+      ),
+    ],
     kvServices = kvBindings.map(
       (name) =>
         `    ( name = "kv-${name.toLowerCase()}", bucket = ( localDisk = "kv-disk", path = "${name.toLowerCase()}" ) )`,
-    );
+    ),
+    d1Services =
+      d1Bindings.length === 0
+        ? []
+        : [
+            `    ( name = "d1",
+      worker = (
+        modules = [ ( name = "d1", bundled = "/workerd/d1.js" ) ],
+        compatibilityDate = "${compatibilityDate}",
+        bindings = [ ( name = "DATABASE", durableObjectNamespace = "D1Database" ) ],
+        durableObjectNamespaces = [ ( className = "D1Database", uniqueKey = "kamski-d1", enableSql = true ) ],
+        durableObjectStorage = ( localDisk = "d1-disk" )
+      )
+    )`,
+            `    ( name = "d1-disk", disk = ( path = "${join(workDir, "d1-data")}", writable = true ) )`,
+          ],
+    extraServices = [
+      ...kvServices,
+      ...(kvServices.length === 0
+        ? []
+        : [
+            `    ( name = "kv-disk", disk = ( path = "${join(workDir, "kv-data")}", writable = true ) )`,
+          ]),
+      ...d1Services,
+    ];
   return `using Workerd = import "/workerd/workerd.capnp";
 
 const config :Workerd.Config = (
@@ -89,7 +126,7 @@ const config :Workerd.Config = (
     ),
     ( name = "assets-disk",
       disk = ( path = "${join(appRoot, "dist")}", writable = false )
-    )${kvServices.length === 0 ? "" : `,\n${kvServices.join(",\n")},\n    ( name = "kv-disk", disk = ( path = "${join(workDir, "kv-data")}", writable = true ) )`}
+    )${extraServices.length === 0 ? "" : `,\n${extraServices.join(",\n")}`}
   ],
   sockets = [
     ( name = "http", address = "127.0.0.1:${port}", http = (), service = "main" )
@@ -113,6 +150,7 @@ export async function prepareWorkerdSmoke(
   });
   await bundle.write({ file: join(workDir, "worker-bundle.mjs"), format: "esm" });
   mkdirSync(join(workDir, "kv-data"), { recursive: true });
+  mkdirSync(join(workDir, "d1-data"), { recursive: true });
   writeFileSync(
     join(workDir, "assets-proxy.mjs"),
     [

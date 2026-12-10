@@ -4,13 +4,14 @@ import config from "../kamski.config.ts";
 import { createCtx, hooks, pageCacheStore } from "../kamski.server.ts";
 
 describe("app config", () => {
-  it("declares the title, OpenAPI document, and KV bindings", () => {
+  it("declares the title, OpenAPI document, and D1 bindings", () => {
     expect(config.title).toBe("Admin Console");
     expect(config.site).toBe("https://admin-console.example");
     expect(config.clientNavigation).toBe(true);
     expect(config.openapi?.title).toBe("Admin Console API");
     expect(config.openapi?.version).toBe("0.1.0");
-    expect(config.cloudflare?.kvBindings).toEqual(["SESSIONS", "PAGE_CACHE"]);
+    expect(config.cloudflare?.d1Bindings).toEqual(["DB"]);
+    expect(config.cloudflare?.kvBindings).toBeUndefined();
   });
 });
 

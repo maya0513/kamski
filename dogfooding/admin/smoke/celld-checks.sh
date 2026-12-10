@@ -11,7 +11,7 @@ status_is 401 /api/admin/stats
 FIRST="$(status_generated_at)"
 SECOND="$(status_generated_at)"
 [ -n "$FIRST" ] && [ "$FIRST" = "$SECOND" ]
-report $? "status page is served from the KV page cache ($FIRST = $SECOND)"
+report $? "status page is served from the D1 page cache ($FIRST = $SECOND)"
 
 curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
   -d '{"email":"admin@console.example","password":"harbor-light"}' >"$WORK/admin-login.json"
@@ -19,20 +19,20 @@ grep -qF '"role":"admin"' "$WORK/admin-login.json"
 report $? "admin login works on celld"
 CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
 curl -s -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-admin"'
-report $? "KV session identifies the admin on celld"
+report $? "D1 session identifies the admin on celld"
 curl -s -b "$JAR" "$BASE/admin" | grep -qF "Observation hooks"
 report $? "admin dashboard renders hook statistics on celld"
 curl -s -b "$JAR" -X POST "$BASE/api/admin/cache/invalidate" \
   -H "content-type: application/json" -H "x-csrf-token: $CSRF" \
   -d '{"tag":"console-status"}' | grep -qF '"ok":true'
-report $? "admin invalidates the KV page cache tag on celld"
+report $? "admin invalidates the D1 page cache tag on celld"
 THIRD="$(status_generated_at)"
 [ -n "$THIRD" ] && [ "$THIRD" != "$FIRST" ]
 report $? "cache invalidation regenerates the status page ($FIRST -> $THIRD)"
 
 restart_celld
 curl -s -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-admin"'
-report $? "KV session survives the celld restart"
+report $? "D1 session survives the celld restart"
 AFTER_RESTART="$(status_generated_at)"
 [ "$AFTER_RESTART" = "$THIRD" ]
-report $? "KV page cache survives the celld restart ($THIRD = $AFTER_RESTART)"
+report $? "D1 page cache survives the celld restart ($THIRD = $AFTER_RESTART)"

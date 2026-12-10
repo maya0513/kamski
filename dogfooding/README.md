@@ -15,11 +15,11 @@ own fixtures.
 | `shop/`     | Corner Shop       | SSR `load`, cart island with `sharedState`, typed client, `client.form` checkout with per-field errors, session/CSRF, orders, page cache with tag invalidation | SQLite session + SQLite page cache on Node, KV variants on Workers |
 | `live/`     | Live Board        | Typed SSE (`sse(...)` + generated client `subscribe`), streaming SSR with `AsyncBoundary`, hydration triggers (idle / visible / media), CSP nonce | in-memory session, no variants: the plain shape on Workers too |
 | `upload/`   | Photo Desk        | Multipart bodies, `v.file` size/type validation, `v.coerce` fields, form controls with per-field errors, session/CSRF | SQLite session on Node, KV session variant on Workers, no page cache |
-| `admin/`    | Admin Console     | Endpoint declarations with three auth layers (public / session / admin requirement), OpenAPI generation, pagination, page cache + tag invalidation, observation hooks, `requireSession` page guard | SQLite session + SQLite page cache on Node, KV variants on Workers |
+| `admin/`    | Admin Console     | Endpoint declarations with three auth layers (public / session / admin requirement), OpenAPI generation, pagination, page cache + tag invalidation, observation hooks, `requireSession` page guard | SQLite session + SQLite page cache on Node, D1 variants on Workers |
 
-The Cloudflare output shapes are covered across the set: no KV bindings
-(`articles`, `catalog`, `live`), one KV binding (`upload`), and two KV
-bindings (`shop`, `admin`).
+The Cloudflare output shapes are covered across the set: no bindings
+(`articles`, `catalog`, `live`), one KV binding (`upload`), two KV bindings
+(`shop`), and one D1 binding shared by both stores (`admin`).
 
 ## Running
 
@@ -56,7 +56,10 @@ The smoke harness is shared in `tools/` and parameterized per app:
   on a real workerd process with no `nodejs_compat`, and sources
   `smoke/workerd-checks.sh`. The ASSETS binding is served from `dist`
   through a small proxy that answers 404 for directory listings, matching
-  the real assets binding closely enough for clean URLs.
+  the real assets binding closely enough for clean URLs. KV bindings are
+  served from a local disk bucket, and D1 bindings from workerd's bundled
+  `/workerd/d1.js` database worker over a SQLite-backed Durable Object on a
+  local disk, so both survive the smoke's workerd restart.
 - `tools/smoke-celld.sh` boots the generated Worker on
   [celld](https://github.com/denoland/celld), a self-hosted
   Workers/Durable Objects runtime, and sources `smoke/celld-checks.sh`
@@ -72,13 +75,13 @@ global installation is involved.
 celld deploys from a wrangler-style config, while kamski generates
 `cloudflare.config.ts` plus `wrangler.config.ts` for cf. That format gap is
 bridged on the smoke side only: `tools/celld-config.mjs` reads the
-generated `cloudflare.config.ts` (compatibility date and KV bindings) and
+generated `cloudflare.config.ts` (compatibility date and KV/D1 bindings) and
 writes a temporary `wrangler.celld.jsonc` in the app directory pointing at
 the generated Worker entry and `dist` assets. The framework's generated
 output is not changed for celld. The temporary config and celld's local
 state (`.celld/`) are removed when the smoke finishes.
 
-Verified on celld 0.6.3: the frontend-only app with no KV (`articles`) and
-the KV apps (`shop`, `admin`), including login sessions and page cache
-surviving a celld restart on the same local state. CI runs the celld smoke
+Verified on celld 0.6.3: the frontend-only app with no bindings
+(`articles`), the KV app (`shop`), and the D1 app (`admin`), including login
+sessions and page cache surviving a celld restart on the same local state. CI runs the celld smoke
 for those three representative apps, providing celld through mise.

@@ -43,14 +43,15 @@ Sessions and the page cache are variant pairs, selected by the build target:
 
 | Store                              | Node (`*.ts`)                 | Workers (`*.workers.ts`) |
 | ---------------------------------- | ----------------------------- | ------------------------ |
-| Sessions (`sessions.ts`)           | SQLite at `.data/sessions.db` | KV binding `SESSIONS`    |
-| Page cache (`page-cache-store.ts`) | SQLite at `.data/sessions.db` | KV binding `PAGE_CACHE`  |
+| Sessions (`sessions.ts`)           | SQLite at `.data/sessions.db` | D1 binding `DB`          |
+| Page cache (`page-cache-store.ts`) | SQLite at `.data/sessions.db` | D1 binding `DB`          |
 
-`kamski.config.ts` declares `cloudflare.kvBindings: ["SESSIONS", "PAGE_CACHE"]`,
-and `createCtx` receives the worker env so the Workers session variant can
-bind its KV namespace. Because both stores persist, a session and a cached
-status page survive a server restart on Node, a workerd restart on KV, and a
-celld restart on KV; the smoke scripts check exactly that.
+`kamski.config.ts` declares `cloudflare.d1Bindings: ["DB"]`, and `createCtx`
+receives the worker env so the Workers session variant can bind its D1
+database; both Workers stores share that one database, as the Node variants
+share one SQLite file. Because both stores persist, a session and a cached
+status page survive a server restart on Node, a workerd restart on D1, and a
+celld restart on D1; the smoke scripts check exactly that.
 
 ## Tests and coverage
 

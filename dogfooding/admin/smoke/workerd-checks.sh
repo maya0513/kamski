@@ -13,7 +13,7 @@ status_is 401 /api/admin/stats
 FIRST="$(status_generated_at)"
 SECOND="$(status_generated_at)"
 [ -n "$FIRST" ] && [ "$FIRST" = "$SECOND" ]
-report $? "status page is served from the KV page cache ($FIRST = $SECOND)"
+report $? "status page is served from the D1 page cache ($FIRST = $SECOND)"
 
 curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
   -d '{"email":"member@console.example","password":"paper-plane"}' >"$WORK/member-login.json"
@@ -34,7 +34,7 @@ CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
 [ -n "$CSRF" ]
 report $? "login issued a CSRF token cookie"
 curl -s -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-admin"'
-report $? "KV session identifies the admin"
+report $? "D1 session identifies the admin"
 curl -s -b "$JAR" "$BASE/admin" | grep -qF "Admin dashboard"
 report $? "admin dashboard renders on workerd"
 curl -s -b "$JAR" "$BASE/api/admin/stats" | grep -qF '"records":9'
@@ -42,17 +42,17 @@ report $? "admin stats respond on workerd"
 curl -s -b "$JAR" -X POST "$BASE/api/admin/cache/invalidate" \
   -H "content-type: application/json" -H "x-csrf-token: $CSRF" \
   -d '{"tag":"console-status"}' | grep -qF '"ok":true'
-report $? "admin invalidates the KV page cache tag"
+report $? "admin invalidates the D1 page cache tag"
 THIRD="$(status_generated_at)"
 [ -n "$THIRD" ] && [ "$THIRD" != "$FIRST" ]
 report $? "cache invalidation regenerates the status page ($FIRST -> $THIRD)"
 
 restart_workerd
 curl -s -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-admin"'
-report $? "KV session survives the workerd restart"
+report $? "D1 session survives the workerd restart"
 ADMIN_CODE="$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$BASE/admin")"
 [ "$ADMIN_CODE" = "200" ]
 report $? "admin dashboard still reachable after restart (got $ADMIN_CODE)"
 AFTER_RESTART="$(status_generated_at)"
 [ "$AFTER_RESTART" = "$THIRD" ]
-report $? "KV page cache survives the workerd restart ($THIRD = $AFTER_RESTART)"
+report $? "D1 page cache survives the workerd restart ($THIRD = $AFTER_RESTART)"
