@@ -19,10 +19,10 @@ interface TempStore<T> {
   store: SqliteSessionStore<T>;
 }
 
-function tempStore<T>(ttlSeconds?: number): TempStore<T> {
+function tempStore<T>(): TempStore<T> {
   const dir = mkdtempSync(join(tmpdir(), "kamski-sqlite-")),
     path = join(dir, "sessions.db"),
-    store = createSqliteSessionStore<T>(ttlSeconds === undefined ? { path } : { path, ttlSeconds });
+    store = createSqliteSessionStore<T>({ path });
   return {
     cleanup: (): void => {
       store.close();
@@ -117,24 +117,24 @@ describe("createSqliteSessionStore persistence", () => {
 
 describe("createSqliteSessionStore expiry", () => {
   it("expires a value once its ttl has passed and removes the row on get", async () => {
-    const temp = tempStore<Data>(0);
-    await temp.store.set("a", { userId: "7" });
+    const temp = tempStore<Data>();
+    await temp.store.set("a", { userId: "7" }, { ttlSeconds: 0 });
     await expect(temp.store.get("a")).resolves.toBeUndefined();
     expect(storedIds(temp.path)).toEqual([]);
     temp.cleanup();
   });
 
   it("sweeps expired rows when a new value is set", async () => {
-    const temp = tempStore<Data>(0);
-    await temp.store.set("a", { userId: "7" });
+    const temp = tempStore<Data>();
+    await temp.store.set("a", { userId: "7" }, { ttlSeconds: 0 });
     await temp.store.set("b", { userId: "9" });
     expect(storedIds(temp.path)).toEqual(["b"]);
     temp.cleanup();
   });
 
   it("stamps an expiry from the ttl and keeps the value until then", async () => {
-    const temp = tempStore<Data>(3600);
-    await temp.store.set("a", { userId: "7" });
+    const temp = tempStore<Data>();
+    await temp.store.set("a", { userId: "7" }, { ttlSeconds: 3600 });
     const expiry = storedExpiry(temp.path, "a");
     expect(typeof expiry).toBe("number");
     if (typeof expiry === "number") {

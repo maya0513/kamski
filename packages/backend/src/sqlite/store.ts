@@ -1,9 +1,8 @@
-import type { SessionStore } from "../session.ts";
+import type { SessionStore, SessionStoreSetOptions } from "../session.ts";
 import { openSqliteDriver } from "./driver.ts";
 
 export interface SqliteSessionStoreOptions {
   path: string;
-  ttlSeconds?: number;
 }
 
 export interface SqliteSessionStore<T> extends SessionStore<T> {
@@ -26,8 +25,7 @@ export function createSqliteSessionStore<T>(
       "INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at",
     ),
     remove = driver.prepare("DELETE FROM sessions WHERE id = ?"),
-    sweep = driver.prepare("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at <= ?"),
-    ttlMs = options.ttlSeconds === undefined ? undefined : options.ttlSeconds * 1000;
+    sweep = driver.prepare("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at <= ?");
   return {
     close: (): void => {
       driver.close();
@@ -57,10 +55,14 @@ export function createSqliteSessionStore<T>(
         return undefined;
       }
     },
-    set: async (id: string, data: T): Promise<void> => {
+    set: async (id: string, data: T, setOptions?: SessionStoreSetOptions): Promise<void> => {
       const now = Date.now();
       sweep.run(now);
-      upsert.run(id, JSON.stringify(data), ttlMs === undefined ? null : now + ttlMs);
+      upsert.run(
+        id,
+        JSON.stringify(data),
+        setOptions?.ttlSeconds === undefined ? null : now + setOptions.ttlSeconds * 1000,
+      );
     },
   };
 }

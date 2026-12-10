@@ -15,7 +15,6 @@ mkdirSync(dirname(dbPath), { recursive: true });
 
 export const sessionStore: SessionStore<SessionData> = createSqliteSessionStore<SessionData>({
   path: dbPath,
-  ttlSeconds: 3600,
 });
 
 export const sessions = createSessionManager<SessionData>({

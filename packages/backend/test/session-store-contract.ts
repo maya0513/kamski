@@ -46,6 +46,27 @@ export function describeSessionStoreContract(label: string, make: () => SessionS
       await expect(store.get("b")).resolves.toEqual({ userId: "9" });
     });
 
+    it("expires a value once the ttl given to set has passed", async () => {
+      const { store } = handle;
+      await store.set("a", { userId: "7" }, { ttlSeconds: 0 });
+      await expect(store.get("a")).resolves.toBeUndefined();
+    });
+
+    it("keeps a value until the ttl given to set passes", async () => {
+      const { store } = handle;
+      await store.set("a", { userId: "7" }, { ttlSeconds: 3600 });
+      await expect(store.get("a")).resolves.toEqual({ userId: "7" });
+    });
+
+    it("replaces the expiry when a value is overwritten", async () => {
+      const { store } = handle;
+      await store.set("a", { userId: "7" }, { ttlSeconds: 0 });
+      await store.set("a", { userId: "8" });
+      await expect(store.get("a")).resolves.toEqual({ userId: "8" });
+      await store.set("a", { userId: "9" }, { ttlSeconds: 0 });
+      await expect(store.get("a")).resolves.toBeUndefined();
+    });
+
     it("deleting an unknown id does not fail", async () => {
       const { store } = handle;
       await expect(store.delete("missing")).resolves.toBeUndefined();

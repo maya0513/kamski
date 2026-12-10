@@ -182,7 +182,8 @@ describe("the session manager on the sqlite store", () => {
           reads += 1;
           return temp.store.get(id);
         },
-        set: async (id: string, data: Data): Promise<void> => temp.store.set(id, data),
+        set: async (id: string, data: Data, options): Promise<void> =>
+          temp.store.set(id, data, options),
       },
       sessions = createSessionManager<Data>({ secret: "test-secret", store: counting }),
       sessionReq = sessions.sessionRequirement(),

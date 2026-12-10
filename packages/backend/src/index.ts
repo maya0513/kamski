@@ -77,6 +77,7 @@ export type {
   SessionManager,
   SessionManagerOptions,
   SessionStore,
+  SessionStoreSetOptions,
 } from "./session.ts";
 export { file, v } from "./validation/composite.ts";
 export { boolean, coerce, literal, nullSchema, number, string } from "./validation/schema.ts";

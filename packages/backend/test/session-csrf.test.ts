@@ -95,7 +95,7 @@ describe("the csrf requirement", () => {
           reads += 1;
           return inner.get(id);
         },
-        set: async (id: string, data: Data): Promise<void> => inner.set(id, data),
+        set: async (id: string, data: Data, options): Promise<void> => inner.set(id, data, options),
       },
       sessions = createSessionManager<Data>({ secret: "test-secret", store: counting }),
       sessionReq = sessions.sessionRequirement(),

@@ -55,9 +55,9 @@ function gatedStore(): {
         await inner.delete(id);
       },
       get: async (id: string): Promise<Data | undefined> => inner.get(id),
-      set: async (id: string, data: Data): Promise<void> => {
+      set: async (id: string, data: Data, options): Promise<void> => {
         await gate;
-        await inner.set(id, data);
+        await inner.set(id, data, options);
       },
     },
   };
@@ -118,6 +118,13 @@ describe("createSessionManager", () => {
       { setCookie } = await sessions.createSession({ userId: "7" });
     expect(setCookie).toContain("Max-Age=3600");
     expect(setCookie).toContain("Secure");
+  });
+
+  it("expires the stored session once the manager ttl has passed", async () => {
+    const sessions = manager({ ttlSeconds: 0 }),
+      { setCookie } = await sessions.createSession({ userId: "7" }),
+      request = requestWithCookie(cookiePair(setCookie));
+    await expect(sessions.readSession(request)).resolves.toBeNull();
   });
 
   it("honors a custom cookie name", async () => {

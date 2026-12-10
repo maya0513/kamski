@@ -6,21 +6,44 @@ import {
   type RequirementResult,
 } from "./endpoints/endpoint.ts";
 
+export interface SessionStoreSetOptions {
+  ttlSeconds?: number | undefined;
+}
+
 export interface SessionStore<T> {
   get(id: string): Promise<T | undefined>;
-  set(id: string, data: T): Promise<void>;
+  set(id: string, data: T, options?: SessionStoreSetOptions): Promise<void>;
   delete(id: string): Promise<void>;
 }
 
 export function createMemorySessionStore<T>(): SessionStore<T> {
-  const sessions = new Map<string, T>();
+  const sessions = new Map<string, { data: T; expiresAt: number | undefined }>();
   return {
     delete: async (id: string): Promise<void> => {
       sessions.delete(id);
     },
-    get: async (id: string): Promise<T | undefined> => sessions.get(id),
-    set: async (id: string, data: T): Promise<void> => {
-      sessions.set(id, data);
+    get: async (id: string): Promise<T | undefined> => {
+      const entry = sessions.get(id);
+      if (entry === undefined) {
+        return undefined;
+      }
+      if (entry.expiresAt !== undefined && entry.expiresAt <= Date.now()) {
+        sessions.delete(id);
+        return undefined;
+      }
+      return entry.data;
+    },
+    set: async (id: string, data: T, options?: SessionStoreSetOptions): Promise<void> => {
+      const now = Date.now();
+      for (const [key, entry] of sessions) {
+        if (entry.expiresAt !== undefined && entry.expiresAt <= now) {
+          sessions.delete(key);
+        }
+      }
+      sessions.set(id, {
+        data,
+        expiresAt: options?.ttlSeconds === undefined ? undefined : now + options.ttlSeconds * 1000,
+      });
     },
   };
 }
@@ -207,7 +230,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     ): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }> => {
       const id = crypto.randomUUID(),
         signature = await sign(id);
-      await store.set(id, data);
+      await store.set(id, data, { ttlSeconds: options.ttlSeconds });
       return {
         csrfSetCookie: await csrfCookieFor(id),
         session: { data, id },
@@ -266,7 +289,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
         return { ok: true, value: { data: session.data, destroy, id: session.id } };
       }),
     updateSession: async (id: string, data: T): Promise<void> => {
-      await store.set(id, data);
+      await store.set(id, data, { ttlSeconds: options.ttlSeconds });
     },
   };
 }
