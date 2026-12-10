@@ -11,6 +11,7 @@ import {
   sendPage,
 } from "./dev-render.ts";
 import {
+  applyQueuedSetCookies,
   hasHookCallbacks,
   notifyError,
   notifyRequest,
@@ -176,7 +177,7 @@ async function handleBuiltRequest(options: {
     return response;
   };
   const response = await produceWithHooks({ produce: produceResponse, request, state });
-  await sendFetchResponse(req, res, response);
+  await sendFetchResponse(req, res, applyQueuedSetCookies(request, response));
 }
 
 async function handleRequest(

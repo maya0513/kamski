@@ -6,10 +6,10 @@ import {
   json,
   paramsDeclarationProblem,
   requirementDependenciesProblem,
-  takeQueuedSetCookies,
   type Endpoint,
   type Requirement,
 } from "./endpoint.ts";
+import { applyQueuedSetCookies } from "./queued-cookies.ts";
 import { typedSseResponse, type SseEventValidationError } from "../sse.ts";
 import {
   hasHookCallbacks,
@@ -146,10 +146,7 @@ interface EndpointRun {
 
 async function runEndpoint(entry: RouteEntry, raw: RawInput, run: EndpointRun): Promise<Response> {
   const response = await runEndpointGuarded(entry, raw, run);
-  for (const setCookie of takeQueuedSetCookies(raw.request)) {
-    response.headers.append("set-cookie", setCookie);
-  }
-  return response;
+  return applyQueuedSetCookies(raw.request, response);
 }
 
 async function runEndpointGuarded(

@@ -14,6 +14,7 @@ export {
   sse,
   withResponse,
 } from "./endpoints/endpoint.ts";
+export { applyQueuedSetCookies } from "./endpoints/queued-cookies.ts";
 export type {
   BodyFieldShape,
   Endpoint,

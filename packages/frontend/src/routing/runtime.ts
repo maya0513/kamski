@@ -1,6 +1,7 @@
 import { navigationSpread } from "./navigation.ts";
 import type { KamskiConfig } from "../config.ts";
 import {
+  applyQueuedSetCookies,
   hasHookCallbacks,
   notifyError,
   notifyRequest,
@@ -177,7 +178,7 @@ export function createRuntimeHandler(
       }
       const backendResponse = await app.entry.executeBackend(request);
       if (backendResponse !== null) {
-        return backendResponse;
+        return applyQueuedSetCookies(request, backendResponse);
       }
       if (hooks !== null && snapshot !== null) {
         notifyRequest(hooks, { ctx, snapshot });
@@ -202,6 +203,7 @@ export function createRuntimeHandler(
           response = answered;
         }
       }
+      response = applyQueuedSetCookies(request, response);
       if (hooks !== null && snapshot !== null) {
         notifyResponse(hooks, { ctx, response, snapshot });
       }
@@ -210,7 +212,7 @@ export function createRuntimeHandler(
       if (hooks !== null && snapshot !== null) {
         notifyError(hooks, { ctx, error, snapshot });
       }
-      return errorResponse(app);
+      return applyQueuedSetCookies(request, await errorResponse(app));
     }
   };
 }

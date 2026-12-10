@@ -127,23 +127,6 @@ export type EndpointCallInput<E> =
 
 export type EndpointCallOutput<E> = E extends Endpoint<infer _S, infer O> ? O : never;
 
-const queuedSetCookies = new WeakMap<Request, string[]>();
-
-export function queueResponseSetCookie(request: Request, setCookie: string): void {
-  const queued = queuedSetCookies.get(request);
-  if (queued === undefined) {
-    queuedSetCookies.set(request, [setCookie]);
-  } else {
-    queued.push(setCookie);
-  }
-}
-
-export function takeQueuedSetCookies(request: Request): readonly string[] {
-  const queued = queuedSetCookies.get(request) ?? [];
-  queuedSetCookies.delete(request);
-  return queued;
-}
-
 const withResponseBrand: unique symbol = Symbol("kamski.backend.withResponse");
 
 export interface ResponseExtras {

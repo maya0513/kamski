@@ -14,7 +14,7 @@ import {
   type SessionManagerOptions,
   type SessionStore,
 } from "../src/index.ts";
-import { takeQueuedSetCookies } from "../src/endpoints/endpoint.ts";
+import { takeQueuedSetCookies } from "../src/endpoints/queued-cookies.ts";
 
 interface Data {
   userId: string;

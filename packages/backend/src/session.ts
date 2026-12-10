@@ -1,10 +1,10 @@
 import {
   json,
-  queueResponseSetCookie,
   requirement,
   type Requirement,
   type RequirementResult,
 } from "./endpoints/endpoint.ts";
+import { queueResponseSetCookie } from "./endpoints/queued-cookies.ts";
 
 export interface SessionStoreSetOptions {
   ttlSeconds?: number | undefined;

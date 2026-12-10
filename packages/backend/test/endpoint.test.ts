@@ -14,7 +14,11 @@ import {
   type EndpointCallInput,
   type EndpointCallOutput,
 } from "../src/index.ts";
-import { queueResponseSetCookie, takeQueuedSetCookies } from "../src/endpoints/endpoint.ts";
+import {
+  applyQueuedSetCookies,
+  queueResponseSetCookie,
+  takeQueuedSetCookies,
+} from "../src/endpoints/queued-cookies.ts";
 import { makeSchema } from "../src/validation/schema.ts";
 
 const output = v.object({ ok: v.boolean() });
@@ -290,6 +294,15 @@ describe("queued response set cookies", () => {
     expect(takeQueuedSetCookies(other)).toEqual([]);
     expect(takeQueuedSetCookies(request)).toEqual(["a=; Max-Age=0", "b=; Max-Age=0"]);
     expect(takeQueuedSetCookies(request)).toEqual([]);
+  });
+
+  it("applies the queued cookies to a response once", () => {
+    const request = new Request("http://localhost/");
+    queueResponseSetCookie(request, "a=1; Path=/");
+    const response = applyQueuedSetCookies(request, new Response("ok"));
+    expect(response.headers.getSetCookie()).toEqual(["a=1; Path=/"]);
+    const again = applyQueuedSetCookies(request, new Response("ok"));
+    expect(again.headers.getSetCookie()).toEqual([]);
   });
 });
 
