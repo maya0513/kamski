@@ -10,6 +10,8 @@ It exercises the real-time surface of the framework:
   generated client's `subscribe`.
 - Streaming SSR (`routes/index.tsx` with `streaming = true` and
   `AsyncBoundary` fallback and error fallback sections).
+- A crash drill page (`routes/crash.tsx`) whose SSR `load` always throws,
+  so the custom 500 page is exercised over HTTP in the smokes.
 - Island hydration triggers: `idle` (`BoardFeed`), `visible`
   (`NoticePanel`), a media query (`CompactPanel`), and `load`
   (`DisplayNameForm`).

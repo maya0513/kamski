@@ -5,6 +5,8 @@ body_has "Crew on site" /
 body_has "Site conditions" /
 body_has "The legacy feed is unavailable" /
 status_is 404 /no-such-page
+status_is 500 /crash
+body_has "500 — the board fell over" /crash
 HEADERS="$(curl -s --max-time 15 -D - -o "$WORK/page.html" "$BASE/")"
 NONCE="$(printf '%s' "$HEADERS" | grep -i "^content-security-policy:" | sed -E "s/.*'nonce-([^']+)'.*/\1/" | tr -d '\r')"
 [ -n "$NONCE" ]

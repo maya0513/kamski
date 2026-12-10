@@ -6,6 +6,7 @@ import { createCtx } from "../kamski.server.ts";
 import NotFoundPage from "../routes/_404.tsx";
 import ErrorPage from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";
+import CrashPage, { load as crashLoad } from "../routes/crash.tsx";
 import BoardPage, {
   ConditionsSection,
   LegacySection,
@@ -73,6 +74,11 @@ describe("shell pages", () => {
     expect(html).toContain("Live Board");
     expect(html).toContain("Inside");
     expect(html).toContain("/style.css");
+  });
+
+  it("fails the crash drill load and renders its unreachable page", () => {
+    expect(() => crashLoad()).toThrow("the crash drill page always fails");
+    expect(renderToString(<CrashPage />)).toContain("Crash drill");
   });
 
   it("renders the 404 and 500 pages", () => {
