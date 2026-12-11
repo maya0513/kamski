@@ -120,21 +120,21 @@ async function loadPngCodec(): Promise<Codec> {
   };
 }
 
-async function loadJpegCodec(): Promise<Codec> {
+async function loadEmscriptenCodec(
+  packageName: string,
+  decodeWasm: string,
+  encodeWasm: string,
+): Promise<Codec> {
   const decodeModule = await importCodecModule<EmscriptenModule>(
-    "@jsquash/jpeg/decode.js",
-    "@jsquash/jpeg",
+    `${packageName}/decode.js`,
+    packageName,
   );
   const encodeModule = await importCodecModule<EmscriptenModule>(
-    "@jsquash/jpeg/encode.js",
-    "@jsquash/jpeg",
+    `${packageName}/encode.js`,
+    packageName,
   );
-  await decodeModule.init(
-    await WebAssembly.compile(await readCodecWasm("@jsquash/jpeg", "codec/dec/mozjpeg_dec.wasm")),
-  );
-  await encodeModule.init(
-    await WebAssembly.compile(await readCodecWasm("@jsquash/jpeg", "codec/enc/mozjpeg_enc.wasm")),
-  );
+  await decodeModule.init(await WebAssembly.compile(await readCodecWasm(packageName, decodeWasm)));
+  await encodeModule.init(await WebAssembly.compile(await readCodecWasm(packageName, encodeWasm)));
   const decode = decodeModule.default as Codec["decode"];
   const encode = encodeModule.default as (
     data: ImageDataLike,
@@ -146,30 +146,22 @@ async function loadJpegCodec(): Promise<Codec> {
   };
 }
 
+async function loadJpegCodec(): Promise<Codec> {
+  const codec = await loadEmscriptenCodec(
+    "@jsquash/jpeg",
+    "codec/dec/mozjpeg_dec.wasm",
+    "codec/enc/mozjpeg_enc.wasm",
+  );
+  return codec;
+}
+
 async function loadWebpCodec(): Promise<Codec> {
-  const decodeModule = await importCodecModule<EmscriptenModule>(
-    "@jsquash/webp/decode.js",
+  const codec = await loadEmscriptenCodec(
     "@jsquash/webp",
+    "codec/dec/webp_dec.wasm",
+    "codec/enc/webp_enc.wasm",
   );
-  const encodeModule = await importCodecModule<EmscriptenModule>(
-    "@jsquash/webp/encode.js",
-    "@jsquash/webp",
-  );
-  await decodeModule.init(
-    await WebAssembly.compile(await readCodecWasm("@jsquash/webp", "codec/dec/webp_dec.wasm")),
-  );
-  await encodeModule.init(
-    await WebAssembly.compile(await readCodecWasm("@jsquash/webp", "codec/enc/webp_enc.wasm")),
-  );
-  const decode = decodeModule.default as Codec["decode"];
-  const encode = encodeModule.default as (
-    data: ImageDataLike,
-    options: { quality: number },
-  ) => Promise<ArrayBuffer | Uint8Array>;
-  return {
-    decode,
-    encode: async (data, quality) => new Uint8Array(await encode(data, { quality })),
-  };
+  return codec;
 }
 
 const codecLoaders: Record<ImageFormat, () => Promise<Codec>> = {

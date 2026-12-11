@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { backendSource, cspNonceSource, feedsSource, hooksSource } from "./build-helpers.ts";
+import { backendSource, cspNonceSource, feedsSource, hooksSource } from "./generated-sources.ts";
 import { pageCacheSource } from "./page-cache-source.ts";
 import { ctxSource, runtimeFunctionsSource } from "./entry-sources.ts";
 import { islandNameFromFile } from "../render/island.ts";

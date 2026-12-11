@@ -7,8 +7,6 @@ import {
   assertDiscoveryModule,
   assertIslandDefaultExports,
   assertNoPublicSsrCollisions,
-  backendSource,
-  discoveryEntrySource,
   generateClientModuleEarly,
   islandFileHasDefaultExport,
   openapiArg,
@@ -16,6 +14,7 @@ import {
   writeClientModule,
   writeOpenApiDocument,
 } from "../src/build/build-helpers.ts";
+import { backendSource, discoveryEntrySource } from "../src/build/generated-sources.ts";
 import { navigationSpread } from "../src/routing/navigation.ts";
 import { resolveConfig } from "../src/config.ts";
 

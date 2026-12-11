@@ -1,6 +1,6 @@
 import { h } from "preact";
 import { describe, expect, it } from "vite-plus/test";
-import { backendSource } from "../src/build/build-helpers.ts";
+import { backendSource } from "../src/build/generated-sources.ts";
 import { serverEntrySource } from "../src/build/server-entry.ts";
 import { defineIsland } from "../src/render/island.ts";
 import { renderPage } from "../src/render/render.ts";

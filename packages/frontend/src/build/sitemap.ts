@@ -1,10 +1,4 @@
-function escapeXml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
+import { escapeXml } from "./xml.ts";
 
 export function renderSitemapXml(site: string, paths: readonly string[]): string {
   const lines = [

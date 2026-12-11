@@ -1,4 +1,5 @@
 import type { ReadonlyCtx } from "../routing/load.ts";
+import { escapeXml } from "./xml.ts";
 
 export interface FeedContext<Ctx = unknown> {
   ctx: ReadonlyCtx<Ctx>;
@@ -93,14 +94,6 @@ export function assertFeedDefinition(value: unknown, file: string): FeedDefiniti
     throw new Error(`feed file ${file} must default-export the result of feed()`);
   }
   return { declaration, items };
-}
-
-function escapeXml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
 }
 
 function formatPubDate(date: Date): string {
