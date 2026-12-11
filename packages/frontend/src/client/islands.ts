@@ -160,17 +160,13 @@ function parseIslandTrigger(entry: IslandPayloadEntry): HydrateTrigger {
 export async function mountIslands(options?: MountIslandsOptions): Promise<number> {
   const root = options?.root ?? document;
   const payload = readPayload(root);
-  const elements = new Map<string, Element>();
-  for (const el of root.querySelectorAll<HTMLElement>("kamski-island")) {
-    elements.set(String(el.dataset.kamskiId), el);
-  }
   const allProps = await decodeIslandProps(payload);
   const immediate: Promise<void>[] = [];
   const deferred: [HydrateTrigger, Element, () => void][] = [];
   let scheduled = 0;
   for (const [index, entry] of payload.entries()) {
-    const el = elements.get(String(entry.id));
-    if (el === undefined) {
+    const el = root.querySelector(`kamski-island[data-kamski-id="${entry.id}"]`);
+    if (el === null) {
       throw new Error(`island element not found: ${entry.name}#${entry.id}`);
     }
     const trigger = parseIslandTrigger(entry);

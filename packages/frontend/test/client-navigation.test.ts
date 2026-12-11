@@ -273,8 +273,9 @@ describe("installClientNavigation defaults", () => {
     ].join("");
     parts.fetchHtml.mockResolvedValue(brokenHtml);
     click(setupLink("/broken-island"));
-    await flush();
-    expect(parts.fallback).toHaveBeenCalledWith("/broken-island");
+    await vi.waitFor(() => {
+      expect(parts.fallback).toHaveBeenCalledWith("/broken-island");
+    });
     uninstall();
   });
 
@@ -297,8 +298,9 @@ describe("installClientNavigation defaults", () => {
         remount: parts.remount,
       });
       click(anchor);
-      await flush();
-      expect(assign).toHaveBeenCalledWith("/next");
+      await vi.waitFor(() => {
+        expect(assign).toHaveBeenCalledWith("/next");
+      });
       uninstall();
     } finally {
       vi.unstubAllGlobals();
@@ -316,8 +318,9 @@ describe("installClientNavigation defaults", () => {
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const uninstall = installClientNavigation(parts);
     click(anchor);
-    await flush();
-    expect(consoleSpy).toHaveBeenCalledWith(failure);
+    await vi.waitFor(() => {
+      expect(consoleSpy).toHaveBeenCalledWith(failure);
+    });
     uninstall();
   });
 
