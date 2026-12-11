@@ -5,20 +5,20 @@ export class SerializeError extends Error {
 }
 
 type Encoded =
-  | { $: "null" }
-  | { $: "undef" }
-  | { $: "num"; v: number | "NaN" | "Infinity" | "-Infinity" | "-0" }
-  | { $: "str"; v: string }
-  | { $: "bool"; v: boolean }
-  | { $: "bigint"; v: string }
-  | { $: "date"; v: string }
-  | { $: "regexp"; v: [string, string] }
-  | { $: "ref"; id: number }
-  | { $: "arr"; id: number; items: Encoded[] }
-  | { $: "obj"; id: number; entries: [string, Encoded][] }
-  | { $: "map"; id: number; entries: [Encoded, Encoded][] }
-  | { $: "set"; id: number; items: Encoded[] }
-  | { $: "signal"; v: Encoded };
+  | ["null"]
+  | ["undef"]
+  | ["num", number | "NaN" | "Infinity" | "-Infinity" | "-0"]
+  | ["str", string]
+  | ["bool", boolean]
+  | ["bigint", string]
+  | ["date", string]
+  | ["regexp", string, string]
+  | ["ref", number]
+  | ["arr", number, Encoded[]]
+  | ["obj", number, [string, Encoded][]]
+  | ["map", number, [Encoded, Encoded][]]
+  | ["set", number, Encoded[]]
+  | ["signal", Encoded];
 
 export interface SerializeOptions {
   maxDepth?: number;
@@ -26,109 +26,100 @@ export interface SerializeOptions {
 
 const DEFAULT_MAX_DEPTH = 512;
 
-type EncodeFn = (v: unknown, depth: number) => Encoded;
-
 function encodeNumber(v: number): Encoded {
   if (Object.is(v, -0)) {
-    return { $: "num", v: "-0" };
+    return ["num", "-0"];
   }
   if (Number.isNaN(v)) {
-    return { $: "num", v: "NaN" };
+    return ["num", "NaN"];
   }
   if (v === Infinity) {
-    return { $: "num", v: "Infinity" };
+    return ["num", "Infinity"];
   }
   if (v === -Infinity) {
-    return { $: "num", v: "-Infinity" };
+    return ["num", "-Infinity"];
   }
-  return { $: "num", v };
-}
-
-interface EncodeCtx {
-  encode: EncodeFn;
-  ids: Map<object, number>;
-}
-
-function encodeComposite(v: object, depth: number, ctx: EncodeCtx): Encoded {
-  const { encode, ids } = ctx;
-  const existing = ids.get(v);
-  if (existing !== undefined) {
-    return { $: "ref", id: existing };
-  }
-  const id = ids.size;
-  ids.set(v, id);
-  if (Array.isArray(v)) {
-    return { $: "arr", id, items: v.map((item) => encode(item, depth + 1)) };
-  }
-  if (v instanceof Map) {
-    return {
-      $: "map",
-      entries: [...v.entries()].map((e): [Encoded, Encoded] => [
-        encode(e[0], depth + 1),
-        encode(e[1], depth + 1),
-      ]),
-      id,
-    };
-  }
-  if (v instanceof Set) {
-    return { $: "set", id, items: [...v.values()].map((item) => encode(item, depth + 1)) };
-  }
-  if (isPlainObject(v)) {
-    return {
-      $: "obj",
-      entries: Object.entries(v).map((e): [string, Encoded] => [e[0], encode(e[1], depth + 1)]),
-      id,
-    };
-  }
-  throw new SerializeError(`not serializable: ${Object.prototype.toString.call(v)}`);
-}
-
-export function serialize(value: unknown, options?: SerializeOptions): string {
-  const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
-  const ids = new Map<object, number>();
-  const encode: EncodeFn = (v, depth) => {
-    if (depth > maxDepth) {
-      throw new SerializeError(`max depth ${maxDepth} exceeded`);
-    }
-    if (v === null) {
-      return { $: "null" };
-    }
-    if (v === undefined) {
-      return { $: "undef" };
-    }
-    if (typeof v === "number") {
-      return encodeNumber(v);
-    }
-    if (typeof v === "string") {
-      return { $: "str", v };
-    }
-    if (typeof v === "boolean") {
-      return { $: "bool", v };
-    }
-    if (typeof v === "bigint") {
-      return { $: "bigint", v: v.toString() };
-    }
-    if (typeof v === "function" || typeof v === "symbol") {
-      throw new SerializeError(`not serializable: ${typeof v}`);
-    }
-    if (v instanceof Date) {
-      return { $: "date", v: v.toISOString() };
-    }
-    if (v instanceof RegExp) {
-      return { $: "regexp", v: [v.source, v.flags] };
-    }
-    if (v instanceof Signal) {
-      return { $: "signal", v: encode(v.value, depth + 1) };
-    }
-    return encodeComposite(v, depth, ctx);
-  };
-  const ctx: EncodeCtx = { encode, ids };
-  return JSON.stringify(encode(value, 0));
+  return ["num", v];
 }
 
 function isPlainObject(v: object): v is Record<string, unknown> {
   const proto: unknown = Object.getPrototypeOf(v);
   return proto === Object.prototype || proto === null;
+}
+
+export function serialize(value: unknown, options?: SerializeOptions): string {
+  const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
+  const ids = new Map<object, number>();
+  const encode = (v: unknown, depth: number): Encoded => {
+    if (depth > maxDepth) {
+      throw new SerializeError(`max depth ${maxDepth} exceeded`);
+    }
+    if (v === null) {
+      return ["null"];
+    }
+    if (v === undefined) {
+      return ["undef"];
+    }
+    const type = typeof v;
+    if (type === "number") {
+      return encodeNumber(v as number);
+    }
+    if (type === "string") {
+      return ["str", v as string];
+    }
+    if (type === "boolean") {
+      return ["bool", v as boolean];
+    }
+    if (type === "bigint") {
+      return ["bigint", (v as bigint).toString()];
+    }
+    if (type === "function" || type === "symbol") {
+      throw new SerializeError(`not serializable: ${type}`);
+    }
+    if (v instanceof Date) {
+      return ["date", v.toISOString()];
+    }
+    if (v instanceof RegExp) {
+      return ["regexp", v.source, v.flags];
+    }
+    if (v instanceof Signal) {
+      return ["signal", encode(v.value, depth + 1)];
+    }
+    const existing = ids.get(v as object);
+    if (existing !== undefined) {
+      return ["ref", existing];
+    }
+    const id = ids.size;
+    ids.set(v as object, id);
+    if (Array.isArray(v)) {
+      return ["arr", id, v.map((item) => encode(item, depth + 1))];
+    }
+    if (v instanceof Map) {
+      return [
+        "map",
+        id,
+        [...v.entries()].map((e): [Encoded, Encoded] => [
+          encode(e[0], depth + 1),
+          encode(e[1], depth + 1),
+        ]),
+      ];
+    }
+    if (v instanceof Set) {
+      return ["set", id, [...v.values()].map((item) => encode(item, depth + 1))];
+    }
+    if (isPlainObject(v as object)) {
+      return [
+        "obj",
+        id,
+        Object.entries(v as Record<string, unknown>).map((e): [string, Encoded] => [
+          e[0],
+          encode(e[1], depth + 1),
+        ]),
+      ];
+    }
+    throw new SerializeError(`not serializable: ${Object.prototype.toString.call(v)}`);
+  };
+  return JSON.stringify(encode(value, 0));
 }
 
 function decodeNumber(v: number | "NaN" | "Infinity" | "-Infinity" | "-0"): number {
@@ -147,169 +138,170 @@ function decodeNumber(v: number | "NaN" | "Infinity" | "-Infinity" | "-0"): numb
   return v;
 }
 
-type DecodeFn = (node: Encoded, depth: number) => unknown;
-
-type ContainerEncoded = Extract<Encoded, { $: "ref" | "arr" | "obj" | "map" | "set" }>;
-
-interface DecodeCtx {
-  decode: DecodeFn;
-  refs: Map<number, unknown>;
+function checkedId(id: unknown): number {
+  if (typeof id !== "number" || !Number.isInteger(id) || id < 0) {
+    throw new SerializeError("invalid encoded value");
+  }
+  return id;
 }
 
-function decodeRef(node: Extract<ContainerEncoded, { $: "ref" }>, ctx: DecodeCtx): unknown {
-  if (!ctx.refs.has(node.id)) {
-    throw new SerializeError(`unknown ref id: ${node.id}`);
+function checkedItems<T>(items: unknown): T[] {
+  if (!Array.isArray(items)) {
+    throw new SerializeError("invalid encoded value");
   }
-  return ctx.refs.get(node.id);
-}
-
-function decodeArray(
-  node: Extract<ContainerEncoded, { $: "arr" }>,
-  depth: number,
-  ctx: DecodeCtx,
-): unknown {
-  const arr: unknown[] = [];
-  ctx.refs.set(node.id, arr);
-  for (const item of node.items) {
-    arr.push(ctx.decode(item, depth + 1));
-  }
-  return arr;
-}
-
-function decodeObject(
-  node: Extract<ContainerEncoded, { $: "obj" }>,
-  depth: number,
-  ctx: DecodeCtx,
-): unknown {
-  const obj: Record<string, unknown> = {};
-  ctx.refs.set(node.id, obj);
-  for (const [key, val] of node.entries) {
-    const decoded = ctx.decode(val, depth + 1);
-    if (key === "__proto__") {
-      Object.defineProperty(obj, key, {
-        configurable: true,
-        enumerable: true,
-        value: decoded,
-        writable: true,
-      });
-    } else {
-      obj[key] = decoded;
-    }
-  }
-  return obj;
-}
-
-function decodeMap(
-  node: Extract<ContainerEncoded, { $: "map" }>,
-  depth: number,
-  ctx: DecodeCtx,
-): unknown {
-  const map = new Map();
-  ctx.refs.set(node.id, map);
-  for (const [k, val] of node.entries) {
-    map.set(ctx.decode(k, depth + 1), ctx.decode(val, depth + 1));
-  }
-  return map;
-}
-
-function decodeSet(
-  node: Extract<ContainerEncoded, { $: "set" }>,
-  depth: number,
-  ctx: DecodeCtx,
-): unknown {
-  const set = new Set();
-  ctx.refs.set(node.id, set);
-  for (const item of node.items) {
-    set.add(ctx.decode(item, depth + 1));
-  }
-  return set;
-}
-
-function decodeContainer(node: ContainerEncoded, depth: number, ctx: DecodeCtx): unknown {
-  if (node.$ === "ref") {
-    return decodeRef(node, ctx);
-  }
-  if (node.$ === "arr") {
-    return decodeArray(node, depth, ctx);
-  }
-  if (node.$ === "obj") {
-    return decodeObject(node, depth, ctx);
-  }
-  if (node.$ === "map") {
-    return decodeMap(node, depth, ctx);
-  }
-  return decodeSet(node, depth, ctx);
-}
-
-const ENCODED_TAGS: ReadonlySet<string> = new Set([
-  "null",
-  "undef",
-  "num",
-  "str",
-  "bool",
-  "bigint",
-  "date",
-  "regexp",
-  "ref",
-  "arr",
-  "obj",
-  "map",
-  "set",
-  "signal",
-]);
-
-function isEncoded(value: unknown): value is Encoded {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "$" in value &&
-    typeof value.$ === "string" &&
-    ENCODED_TAGS.has(value.$)
-  );
+  return items as T[];
 }
 
 export function deserialize(text: string, options?: SerializeOptions): unknown {
   const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
   const parsed: unknown = JSON.parse(text);
-  const refs = new Map<number>();
-  const decode: DecodeFn = (node, depth) => {
+  const root = Array.isArray(parsed) ? (parsed as Encoded) : legacyToEncoded(parsed, 0, maxDepth);
+  const refs: unknown[] = [];
+  const decode = (node: Encoded, depth: number): unknown => {
     if (depth > maxDepth) {
       throw new SerializeError(`max depth ${maxDepth} exceeded`);
     }
-    if (node.$ === "null") {
-      return null;
+    if (!Array.isArray(node)) {
+      throw new SerializeError("invalid encoded value");
     }
-    if (node.$ === "undef") {
-      return undefined;
+    switch (node[0]) {
+      case "null":
+        return null;
+      case "undef":
+        return undefined;
+      case "num":
+        return decodeNumber(node[1]);
+      case "str":
+      case "bool":
+        return node[1];
+      case "bigint":
+        return BigInt(node[1]);
+      case "date":
+        return new Date(node[1]);
+      case "regexp":
+        return new RegExp(node[1], node[2]);
+      case "signal":
+        return signal(decode(node[1], depth + 1));
+      case "ref": {
+        const found = refs[checkedId(node[1])];
+        if (found === undefined) {
+          throw new SerializeError(`unknown ref id: ${node[1]}`);
+        }
+        return found;
+      }
+      case "arr": {
+        const arr: unknown[] = [];
+        refs[checkedId(node[1])] = arr;
+        for (const item of checkedItems<Encoded>(node[2])) {
+          arr.push(decode(item, depth + 1));
+        }
+        return arr;
+      }
+      case "obj": {
+        const obj: Record<string, unknown> = {};
+        refs[checkedId(node[1])] = obj;
+        for (const entry of checkedItems<[string, Encoded]>(node[2])) {
+          const decoded = decode(entry[1], depth + 1);
+          if (entry[0] === "__proto__") {
+            Object.defineProperty(obj, entry[0], {
+              configurable: true,
+              enumerable: true,
+              value: decoded,
+              writable: true,
+            });
+          } else {
+            obj[entry[0]] = decoded;
+          }
+        }
+        return obj;
+      }
+      case "map": {
+        const map = new Map();
+        refs[checkedId(node[1])] = map;
+        for (const entry of checkedItems<[Encoded, Encoded]>(node[2])) {
+          map.set(decode(entry[0], depth + 1), decode(entry[1], depth + 1));
+        }
+        return map;
+      }
+      case "set": {
+        const set = new Set();
+        refs[checkedId(node[1])] = set;
+        for (const item of checkedItems<Encoded>(node[2])) {
+          set.add(decode(item, depth + 1));
+        }
+        return set;
+      }
+      default:
+        throw new SerializeError("invalid encoded value");
     }
-    if (node.$ === "num") {
-      return decodeNumber(node.v);
-    }
-    if (node.$ === "str") {
-      return node.v;
-    }
-    if (node.$ === "bool") {
-      return node.v;
-    }
-    if (node.$ === "bigint") {
-      return BigInt(node.v);
-    }
-    if (node.$ === "date") {
-      return new Date(node.v);
-    }
-    if (node.$ === "regexp") {
-      return new RegExp(node.v[0], node.v[1]);
-    }
-    if (node.$ === "signal") {
-      return signal(decode(node.v, depth + 1));
-    }
-    return decodeContainer(node, depth, ctx);
   };
-  const ctx: DecodeCtx = { decode, refs };
-  if (isEncoded(parsed)) {
-    return decode(parsed, 0);
+  return decode(root, 0);
+}
+
+interface LegacyEncoded {
+  $: string;
+  v?: unknown;
+  id?: unknown;
+  items?: unknown;
+  entries?: unknown;
+}
+
+function legacyToEncoded(value: unknown, depth: number, maxDepth: number): Encoded {
+  if (depth > maxDepth) {
+    throw new SerializeError(`max depth ${maxDepth} exceeded`);
   }
-  throw new SerializeError("invalid encoded value");
+  if (typeof value !== "object" || value === null || !("$" in value)) {
+    throw new SerializeError("invalid encoded value");
+  }
+  const node = value as LegacyEncoded;
+  switch (node.$) {
+    case "null":
+      return ["null"];
+    case "undef":
+      return ["undef"];
+    case "num":
+      return ["num", node.v as number];
+    case "str":
+      return ["str", node.v as string];
+    case "bool":
+      return ["bool", node.v as boolean];
+    case "bigint":
+      return ["bigint", node.v as string];
+    case "date":
+      return ["date", node.v as string];
+    case "regexp": {
+      const pair = checkedItems<string>(node.v);
+      return ["regexp", pair[0] as string, pair[1] as string];
+    }
+    case "ref":
+      return ["ref", node.id as number];
+    case "arr":
+      return ["arr", node.id as number, checkedItems(node.items).map((item) => legacyToEncoded(item, depth + 1, maxDepth))];
+    case "obj":
+      return [
+        "obj",
+        node.id as number,
+        checkedItems<[string, unknown]>(node.entries).map((entry): [string, Encoded] => [
+          entry[0],
+          legacyToEncoded(entry[1], depth + 1, maxDepth),
+        ]),
+      ];
+    case "map":
+      return [
+        "map",
+        node.id as number,
+        checkedItems<[unknown, unknown]>(node.entries).map((entry): [Encoded, Encoded] => [
+          legacyToEncoded(entry[0], depth + 1, maxDepth),
+          legacyToEncoded(entry[1], depth + 1, maxDepth),
+        ]),
+      ];
+    case "set":
+      return ["set", node.id as number, checkedItems(node.items).map((item) => legacyToEncoded(item, depth + 1, maxDepth))];
+    case "signal":
+      return ["signal", legacyToEncoded(node.v, depth + 1, maxDepth)];
+    default:
+      throw new SerializeError("invalid encoded value");
+  }
 }
 
 export type Serializable<T> = T extends string | number | boolean | bigint | null | undefined

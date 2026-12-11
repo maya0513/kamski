@@ -206,5 +206,52 @@ describe("serialize errors", () => {
   it("rejects unknown refs and invalid tags on decode", () => {
     expect(() => deserialize('{"$":"ref","id":99}')).toThrow("unknown ref id: 99");
     expect(() => deserialize('{"$":"bogus"}')).toThrow("invalid encoded value");
+    expect(() => deserialize('["ref",99]')).toThrow("unknown ref id: 99");
+    expect(() => deserialize('["bogus"]')).toThrow("invalid encoded value");
+    expect(() => deserialize('["ref","__proto__"]')).toThrow("invalid encoded value");
+    expect(() => deserialize('["arr",0,{}]')).toThrow("invalid encoded value");
+    expect(() => deserialize("42")).toThrow("invalid encoded value");
+    expect(() => deserialize('["arr",0,[42]]')).toThrow("invalid encoded value");
+  });
+  it("decodes the previous object-tagged format", () => {
+    const legacy = JSON.stringify({
+      $: "obj",
+      entries: [
+        ["nothing", { $: "null" }],
+        ["missing", { $: "undef" }],
+        ["count", { $: "num", v: 3 }],
+        ["negZero", { $: "num", v: "-0" }],
+        ["name", { $: "str", v: "x" }],
+        ["flag", { $: "bool", v: true }],
+        ["big", { $: "bigint", v: "10" }],
+        ["when", { $: "date", v: "2026-11-26T00:00:00.000Z" }],
+        ["pattern", { $: "regexp", v: ["ab+c", "i"] }],
+        ["list", { $: "arr", id: 1, items: [{ $: "num", v: 1 }] }],
+        ["again", { $: "ref", id: 1 }],
+        ["lookup", { $: "map", id: 2, entries: [[{ $: "str", v: "k" }, { $: "num", v: 2 }]] }],
+        ["tags", { $: "set", id: 3, items: [{ $: "str", v: "a" }] }],
+        ["sig", { $: "signal", v: { $: "num", v: 5 } }],
+      ],
+      id: 0,
+    });
+    const decoded = deserialize(legacy) as Record<string, unknown>;
+    expect(decoded.nothing).toBeNull();
+    expect(decoded.missing).toBeUndefined();
+    expect(decoded.count).toBe(3);
+    expect(Object.is(decoded.negZero, -0)).toBe(true);
+    expect(decoded.name).toBe("x");
+    expect(decoded.flag).toBe(true);
+    expect(decoded.big).toBe(10n);
+    expect(decoded.when).toEqual(new Date("2026-11-26T00:00:00.000Z"));
+    expect(decoded.pattern).toEqual(/ab+c/i);
+    expect(decoded.list).toEqual([1]);
+    expect(decoded.again).toBe(decoded.list);
+    expect(decoded.lookup).toEqual(new Map([["k", 2]]));
+    expect(decoded.tags).toEqual(new Set(["a"]));
+    expect((decoded.sig as Signal<number>).value).toBe(5);
+    expect(() => deserialize('{"$":"arr","id":0,"items":{}}')).toThrow("invalid encoded value");
+    expect(() =>
+      deserialize('{"$":"signal","v":{"$":"signal","v":{"$":"null"}}}', { maxDepth: 1 }),
+    ).toThrow("max depth 1 exceeded");
   });
 });
