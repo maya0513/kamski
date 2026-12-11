@@ -72,6 +72,9 @@ export function createStaticResolver(
           status: 200,
         });
   return (pathname: string): Promise<Response | null> | Response | null => {
+    if (pathname === "/_headers" || pathname === "/_redirects") {
+      return null;
+    }
     const hit = cache.get(pathname);
     if (hit !== undefined) {
       return respond(hit);

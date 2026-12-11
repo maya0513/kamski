@@ -45,4 +45,15 @@ describe("createStaticResolver", () => {
     expect(second?.status).toBe(200);
     expect(paths.length).toBe(callsAfterFirst);
   });
+
+  it("does not serve the platform _headers or _redirects files", async () => {
+    const { read, paths } = readerFor({
+        [join(outDir, "_headers")]: "/*\n\tX-Frame-Options: DENY\n",
+        [join(outDir, "_redirects")]: "/old /new 301\n",
+      }),
+      resolve = createStaticResolver(outDir, read);
+    expect(await resolve("/_headers", requestFor("/_headers"))).toBeNull();
+    expect(await resolve("/_redirects", requestFor("/_redirects"))).toBeNull();
+    expect(paths).toEqual([]);
+  });
 });

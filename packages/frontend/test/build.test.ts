@@ -216,7 +216,11 @@ describe("buildApp", () => {
   it("builds an app without config, shell or islands", async () => {
     const plain = await copyFixture("mini-plain");
     const result = await buildApp(plain);
-    expect(result.written).toEqual([join("dist", "index.html")]);
+    expect(result.written).toEqual([join("dist", "_headers"), join("dist", "index.html")]);
+    const headers = await readFile(join(plain, "dist", "_headers"), "utf8");
+    expect(headers).toContain("/*\n\tReferrer-Policy: same-origin");
+    expect(headers).toContain("/*.html\n\tX-Frame-Options: SAMEORIGIN");
+    expect(headers).toContain("/*.svg\n\tContent-Security-Policy: sandbox");
     const html = await readFile(join(plain, "dist", "index.html"), "utf8");
     expect(html).toContain("plain page");
     expect(html).not.toContain("<script");

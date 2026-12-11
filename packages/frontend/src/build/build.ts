@@ -7,6 +7,7 @@ import { loadBuiltApp } from "./load-built-app.ts";
 import { buildServerBundles } from "./server-bundle.ts";
 import { assertServerEntryModule, type ServerEntryModule } from "./server-entry-module.ts";
 import { prepareBuildInputs } from "./prepare-build.ts";
+import { writeStaticHeadersFile } from "./headers-file.ts";
 import { prepareWorkDir, writeCloudflareOutput } from "../server/cloudflare-files.ts";
 import type { KamskiConfig } from "../config.ts";
 import { buildRouteManifest, type RouteManifest } from "../routing/manifest.ts";
@@ -120,6 +121,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     written,
   });
   await copyPublicFiles({ outDir, publicDir: config.publicDir, root, written });
+  await writeStaticHeadersFile({ outDir, publicDir: config.publicDir, root, written });
   await writeOutDirExtras({
     feedOutputs,
     imageFiles: images.files,
