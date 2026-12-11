@@ -278,12 +278,10 @@ async function* streamRemaining(session: RenderSession): AsyncGenerator<string, 
         notify?.();
       });
     }
-    if (drained >= settled.length) {
-      await new Promise<void>((resolve) => {
-        notify = resolve;
-      });
-      notify = null;
-    }
+    await new Promise<void>((resolve) => {
+      notify = resolve;
+    });
+    notify = null;
     while (drained < settled.length) {
       const next = settled[drained] as SettledBoundary;
       drained += 1;

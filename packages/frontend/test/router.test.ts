@@ -126,6 +126,14 @@ describe("createRouter", () => {
     expect(router.match("/blog/a/b")?.value).toBe("blog-rest");
     expect(router.match("/news/edit")?.value).toBe("param-edit");
   });
+  it("falls through to param-first routes when the static list does not match", () => {
+    const router = createRouter([
+      { pattern: "/[slug]/edit", value: "param-edit" },
+      { pattern: "/blog/about", value: "blog-about" },
+    ]);
+    expect(router.match("/blog/edit")?.value).toBe("param-edit");
+    expect(router.match("/blog/about")?.value).toBe("blog-about");
+  });
   it("matches root and rest-first routes at the root path", () => {
     const router = createRouter([
       { pattern: "/[...rest]", value: "rest" },
