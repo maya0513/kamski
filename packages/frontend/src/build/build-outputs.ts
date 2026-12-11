@@ -1,10 +1,11 @@
-import { cp, mkdir, writeFile } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
+import { cp, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import type { BackendInputs } from "./backend-inputs.ts";
 import type { FeedOutput } from "./feed.ts";
 import type { FrameworkAlias, FrameworkEntries } from "./framework-paths.ts";
 import type { OpenApiOptions } from "@kamski-js/backend";
-import type { RenderedRoute } from "./build-helpers.ts";
+import { stripQuery, type RenderedRoute } from "./build-helpers.ts";
+import { recordWritten, writeTrackedFile } from "./write-file.ts";
 import { baseViteOptions, type ViteBuildOutput } from "./server-bundle.ts";
 import { loadVite } from "./lazy-vite.ts";
 import { navigationSpread } from "../routing/navigation.ts";
@@ -17,11 +18,8 @@ import { renderDocument } from "../render/render.ts";
 import { renderSitemapXml } from "./sitemap.ts";
 
 function outputPathFor(outDir: string, path: string): string {
-  if (path === "/404") {
-    return join(outDir, "404.html");
-  }
-  if (path === "/500") {
-    return join(outDir, "500.html");
+  if (path === "/404" || path === "/500") {
+    return join(outDir, `${path.slice(1)}.html`);
   }
   if (path === "/") {
     return join(outDir, "index.html");
@@ -36,9 +34,12 @@ export async function writeSitemap(args: {
   root: string;
   written: string[];
 }): Promise<void> {
-  const target = join(args.outDir, "sitemap.xml");
-  await writeFile(target, renderSitemapXml(args.site, args.paths));
-  args.written.push(relative(args.root, target));
+  await writeTrackedFile({
+    content: renderSitemapXml(args.site, args.paths),
+    root: args.root,
+    target: join(args.outDir, "sitemap.xml"),
+    written: args.written,
+  });
 }
 
 export async function writeFeedFiles(args: {
@@ -54,17 +55,15 @@ export async function writeFeedFiles(args: {
     }
     seen.add(feed.path);
     const target = join(args.outDir, feed.path.slice(1));
-    return { feed, target, written: relative(args.root, target) };
+    return { feed, target };
   });
-  await Promise.all(
+  const writtenFeeds = await Promise.all(
     targets.map(async ({ feed, target }) => {
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, feed.xml);
+      const recorded = await writeTrackedFile({ content: feed.xml, root: args.root, target });
+      return recorded;
     }),
   );
-  for (const target of targets) {
-    args.written.push(target.written);
-  }
+  args.written.push(...writtenFeeds);
 }
 
 export async function writeRenderedPages(args: {
@@ -91,9 +90,8 @@ export async function writeRenderedPages(args: {
           }),
         }),
         target = outputPathFor(args.outDir, route.path);
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, html);
-      return relative(args.root, target);
+      const recorded = await writeTrackedFile({ content: html, root: args.root, target });
+      return recorded;
     }),
   );
   args.written.push(...targets);
@@ -110,9 +108,11 @@ async function copyGeneratedImages(args: {
     return;
   }
   await cp(join(args.workDir, "images"), join(args.outDir, "images"), { recursive: true });
-  for (const file of args.files) {
-    args.written.push(relative(args.root, join(args.outDir, file)));
-  }
+  recordWritten(
+    args.written,
+    args.root,
+    args.files.map((file) => join(args.outDir, file)),
+  );
 }
 
 export async function writeOutDirExtras(args: {
@@ -252,10 +252,8 @@ export async function bundleClientAssets(args: {
           ...(args.minify
             ? {
                 treeshake: {
-                  moduleSideEffects: (id: string): boolean => {
-                    const path = id.replace(/\?.*$/u, "");
-                    return !path.startsWith(`${frameworkRoot}/`);
-                  },
+                  moduleSideEffects: (id: string): boolean =>
+                    !stripQuery(id).startsWith(`${frameworkRoot}/`),
                 },
               }
             : {}),
@@ -263,11 +261,11 @@ export async function bundleClientAssets(args: {
       },
     })) as ViteBuildOutput[];
   if (args.written !== undefined) {
-    for (const built of clientBuild) {
-      for (const item of built.output) {
-        args.written.push(relative(args.root, join(args.outDir, item.fileName)));
-      }
-    }
+    recordWritten(
+      args.written,
+      args.root,
+      clientBuild.flatMap((built) => built.output.map((item) => join(args.outDir, item.fileName))),
+    );
   }
 }
 

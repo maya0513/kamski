@@ -2,8 +2,12 @@ import { existsSync } from "node:fs";
 import { cp, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { KamskiConfig } from "../config.ts";
-import { cloudflareConfigSource, cloudflarePackageJsonSource } from "../build/entry-sources.ts";
-import { workerEntrySource, wranglerConfigSource } from "../build/server-entry.ts";
+import {
+  cloudflareConfigSource,
+  cloudflarePackageJsonSource,
+  workerEntrySource,
+  wranglerConfigSource,
+} from "../build/entry-sources.ts";
 
 export function frameworkCloudflarePath(here: string = import.meta.dirname): string {
   if (existsSync(join(here, "cloudflare.ts"))) {

@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
-import { cp, readFile, readdir, writeFile } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { cp, readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
 import { islandNameFromFile } from "../render/island.ts";
+import { recordWritten, writeTrackedFile } from "./write-file.ts";
 import type { KamskiConfig } from "../config.ts";
 import type { PageMeta, RenderMode } from "../routing/manifest.ts";
 import type { RenderedPage } from "../render/render.ts";
@@ -57,9 +58,11 @@ export async function copyPublicFiles(args: {
   }
   const publicFiles = await scanFiles(publicAbs);
   await cp(publicAbs, args.outDir, { recursive: true });
-  for (const file of publicFiles) {
-    args.written.push(relative(args.root, join(args.outDir, file)));
-  }
+  recordWritten(
+    args.written,
+    args.root,
+    publicFiles.map((file) => join(args.outDir, file)),
+  );
 }
 
 export function partitionRendered(rendered: readonly RenderAllItem[]): {
@@ -169,7 +172,15 @@ export async function writeOpenApiDocument(args: {
     args.notes.push("openapi output was skipped: the app has no endpoints");
     return;
   }
-  const target = join(args.outDir, args.file ?? "openapi.json");
-  await writeFile(target, `${JSON.stringify(args.document, null, 2)}\n`);
-  args.written.push(relative(args.root, target));
+  await writeTrackedFile({
+    content: `${JSON.stringify(args.document, null, 2)}\n`,
+    root: args.root,
+    target: join(args.outDir, args.file ?? "openapi.json"),
+    written: args.written,
+  });
+}
+
+export function stripQuery(id: string): string {
+  const at = id.indexOf("?");
+  return at === -1 ? id : id.slice(0, at);
 }

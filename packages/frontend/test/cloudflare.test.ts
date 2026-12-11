@@ -7,7 +7,7 @@ import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "../s
 import { createWorker, type Worker, type WorkerAssets } from "../src/server/cloudflare.ts";
 import { workerNameFor } from "../src/server/cloudflare-files.ts";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
-import { workerEntrySource } from "../src/build/server-entry.ts";
+import { workerEntrySource } from "../src/build/entry-sources.ts";
 import { buildRouteManifest } from "../src/routing/manifest.ts";
 import { renderPage } from "../src/render/render.ts";
 import type { RuntimeEntry } from "../src/routing/runtime.ts";

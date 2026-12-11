@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
+import { writeFileWithDirs } from "../build/write-file.ts";
 import { dirname, join } from "node:path";
 
 const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
@@ -238,9 +239,7 @@ export async function scaffoldProject(name: string, parentDir: string): Promise<
   ];
   await Promise.all(
     files.map(async (file) => {
-      const full = join(target, file.path);
-      await mkdir(join(full, ".."), { recursive: true });
-      await writeFile(full, file.source);
+      await writeFileWithDirs(join(target, file.path), file.source);
     }),
   );
   return files.map((file) => file.path);

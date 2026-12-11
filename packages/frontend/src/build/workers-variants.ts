@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import type { Plugin } from "vite-plus";
 import type { KamskiConfig } from "../config.ts";
+import { stripQuery } from "./build-helpers.ts";
 
 export interface WorkersVariantPair {
   base: string;
@@ -17,11 +18,6 @@ const NODE_IMPORT = /(?:\bfrom\s+|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']node:[
 
 function toPosix(path: string): string {
   return path.split(sep).join("/");
-}
-
-function stripQuery(id: string): string {
-  const at = id.indexOf("?");
-  return at === -1 ? id : id.slice(0, at);
 }
 
 async function collectVariantFiles(dir: string, outDirAbs: string): Promise<string[]> {

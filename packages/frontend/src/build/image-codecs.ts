@@ -146,28 +146,24 @@ async function loadEmscriptenCodec(
   };
 }
 
-async function loadJpegCodec(): Promise<Codec> {
-  const codec = await loadEmscriptenCodec(
-    "@jsquash/jpeg",
-    "codec/dec/mozjpeg_dec.wasm",
-    "codec/enc/mozjpeg_enc.wasm",
-  );
-  return codec;
-}
-
-async function loadWebpCodec(): Promise<Codec> {
-  const codec = await loadEmscriptenCodec(
-    "@jsquash/webp",
-    "codec/dec/webp_dec.wasm",
-    "codec/enc/webp_enc.wasm",
-  );
-  return codec;
-}
-
 const codecLoaders: Record<ImageFormat, () => Promise<Codec>> = {
-  jpeg: loadJpegCodec,
+  jpeg: async () => {
+    const codec = await loadEmscriptenCodec(
+      "@jsquash/jpeg",
+      "codec/dec/mozjpeg_dec.wasm",
+      "codec/enc/mozjpeg_enc.wasm",
+    );
+    return codec;
+  },
   png: loadPngCodec,
-  webp: loadWebpCodec,
+  webp: async () => {
+    const codec = await loadEmscriptenCodec(
+      "@jsquash/webp",
+      "codec/dec/webp_dec.wasm",
+      "codec/enc/webp_enc.wasm",
+    );
+    return codec;
+  },
 };
 
 const codecCache = new Map<ImageFormat, Promise<Codec>>();

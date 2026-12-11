@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  loaderEntrySource,
-  serverEntrySource,
-  serverEntryTypesSource,
-} from "../src/build/server-entry.ts";
+import { loaderEntrySource, serverEntryTypesSource } from "../src/build/entry-sources.ts";
+import { serverEntrySource } from "../src/build/server-entry.ts";
 
 function entryWith(
   pages: { pattern: string; file: string; markdown?: boolean }[],
