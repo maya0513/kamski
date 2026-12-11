@@ -241,9 +241,23 @@ export async function bundleClientAssets(args: {
           formats: ["es"],
         },
         rolldownOptions: {
+          preserveEntrySignatures: "allow-extension",
           output: {
             entryFileNames: "[name].js",
             chunkFileNames: "shared-[hash].js",
+            codeSplitting: {
+              groups: [
+                {
+                  name: "shared",
+                  test: (id: string): boolean =>
+                    stripQuery(id).startsWith(`${frameworkRoot}/`) &&
+                    /(?:^|\/)(?:islands?|serializer-(?:decode|format))(?:-[^/]*)?\.(?:ts|js)$/u.test(
+                      stripQuery(id),
+                    ),
+                  includeDependenciesRecursively: false,
+                },
+              ],
+            },
             ...(args.minify ? { minify: true } : {}),
           },
           ...(args.minify

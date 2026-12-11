@@ -130,4 +130,46 @@ describe("mountIslands diagnostics", () => {
     expect(new SignalDeserializeError()).toBeInstanceOf(SerializeError);
     expect(new SignalDeserializeError().name).toBe("SignalDeserializeError");
   });
+  it("hydrates island props written in the legacy object-tagged format", async () => {
+    document.body.innerHTML = [
+      '<kamski-island data-kamski-island="Counter" data-kamski-id="0"><button type="button">count 3</button></kamski-island>',
+      `<script type="application/json" data-kamski-payload>${JSON.stringify([
+        {
+          id: 0,
+          name: "Counter",
+          props: JSON.stringify({
+            $: "obj",
+            entries: [["initial", { $: "num", v: 3 }]],
+            id: 0,
+          }),
+          src: "/assets/islands/Counter.js",
+          trigger: "load",
+        },
+      ])}</script>`,
+    ].join("");
+    await expect(mountIslands({ importModule: importCounter })).resolves.toBe(1);
+    expect(document.body.textContent).toContain("count 3");
+  });
+
+  it("names the island when legacy island props are invalid", async () => {
+    document.body.innerHTML = [
+      '<kamski-island data-kamski-island="Counter" data-kamski-id="0"></kamski-island>',
+      `<script type="application/json" data-kamski-payload>${JSON.stringify([
+        {
+          id: 0,
+          name: "Counter",
+          props: JSON.stringify({ $: "bogus" }),
+          src: "/assets/islands/Counter.js",
+          trigger: "load",
+        },
+      ])}</script>`,
+    ].join("");
+    const error: unknown = await mountIslands({ importModule: importCounter }).then(
+      () => null,
+      (error_: unknown) => error_,
+    );
+    expect(error).toBeInstanceOf(SerializeError);
+    expect((error as Error).message).toBe("island props could not be deserialized: Counter#0");
+    expect(((error as Error).cause as Error).message).toBe("invalid encoded value");
+  });
 });

@@ -1,4 +1,4 @@
-export { SerializeError, SignalDeserializeError } from "../serializer.ts";
+export { SerializeError, SignalDeserializeError } from "../serializer-format.ts";
 
 export {
   ApiError,

@@ -5,7 +5,8 @@ import {
   type HydrateTrigger,
   type IslandInstance,
 } from "../render/island.ts";
-import { deserialize, SerializeError, SignalDeserializeError } from "../serializer.ts";
+import { decodeEncoded } from "../serializer-decode.ts";
+import { DEFAULT_MAX_DEPTH, SerializeError, SignalDeserializeError } from "../serializer-format.ts";
 
 export type IslandPayloadEntry = IslandInstance;
 
@@ -118,33 +119,65 @@ function componentFromModule(mod: unknown, entry: IslandPayloadEntry): Component
   return component as ComponentType<never>;
 }
 
-function decodeEntryProps(
-  entry: IslandPayloadEntry,
-  createSignal: ((value: unknown) => unknown) | undefined,
-  wrapSignalErrors: boolean,
-): unknown {
+function propsError(entry: IslandPayloadEntry, error: unknown): SerializeError {
+  return new SerializeError(`island props could not be deserialized: ${entry.name}#${entry.id}`, {
+    cause: error,
+  });
+}
+
+async function prepareEntryProps(
+  payload: IslandPayloadEntry[],
+): Promise<{ entry: IslandPayloadEntry; root: unknown }[]> {
+  const prepared = payload.map((entry) => {
+    try {
+      const root: unknown = JSON.parse(entry.props);
+      return { entry, root };
+    } catch (error) {
+      throw propsError(entry, error);
+    }
+  });
+  const legacy = prepared.filter(
+    ({ root }) => typeof root === "object" && root !== null && !Array.isArray(root),
+  );
+  if (legacy.length > 0) {
+    const { legacyToEncoded } = await import("../serializer-legacy.ts");
+    for (const item of legacy) {
+      try {
+        item.root = legacyToEncoded(item.root, 0, DEFAULT_MAX_DEPTH);
+      } catch (error) {
+        throw propsError(item.entry, error);
+      }
+    }
+  }
+  return prepared;
+}
+
+function decodePrepared(args: {
+  entry: IslandPayloadEntry;
+  root: unknown;
+  createSignal: ((value: unknown) => unknown) | undefined;
+  wrapSignalErrors: boolean;
+}): unknown {
   try {
-    const decoded: unknown = deserialize(entry.props, { createSignal });
-    return decoded;
+    return decodeEncoded(args.root, { createSignal: args.createSignal });
   } catch (error) {
-    if (error instanceof SignalDeserializeError && !wrapSignalErrors) {
+    if (error instanceof SignalDeserializeError && !args.wrapSignalErrors) {
       throw error;
     }
-    throw new SerializeError(`island props could not be deserialized: ${entry.name}#${entry.id}`, {
-      cause: error,
-    });
+    throw propsError(args.entry, error);
   }
 }
 
 async function decodeIslandProps(
   payload: IslandPayloadEntry[],
 ): Promise<Record<string, unknown>[]> {
+  const prepared = await prepareEntryProps(payload);
   const decodeAll = (
     createSignal: ((value: unknown) => unknown) | undefined,
     wrapSignalErrors: boolean,
   ): Record<string, unknown>[] =>
-    payload.map((entry) => {
-      const decoded = decodeEntryProps(entry, createSignal, wrapSignalErrors);
+    prepared.map(({ entry, root }) => {
+      const decoded = decodePrepared({ createSignal, entry, root, wrapSignalErrors });
       if (typeof decoded !== "object" || decoded === null || Array.isArray(decoded)) {
         throw new TypeError(`island props must be an object: ${entry.name}#${entry.id}`);
       }
