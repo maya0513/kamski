@@ -205,23 +205,23 @@ describe("scaffoldProject template contents", () => {
   });
 });
 
-describe("ownPackageVersion", () => {
-  async function tree(innerPackageJson: string | null): Promise<string> {
-    const parent = await tempParent();
-    await writeFile(
-      join(parent, "package.json"),
-      JSON.stringify({ name: "@kamski-js/frontend", version: "9.9.9" }),
-    );
-    const start = join(parent, "dist", "cli");
-    await mkdir(start, { recursive: true });
-    if (innerPackageJson !== null) {
-      await writeFile(join(parent, "dist", "package.json"), innerPackageJson);
-    }
-    return start;
+async function versionTree(innerPackageJson: string | null): Promise<string> {
+  const parent = await tempParent();
+  await writeFile(
+    join(parent, "package.json"),
+    JSON.stringify({ name: "@kamski-js/frontend", version: "9.9.9" }),
+  );
+  const start = join(parent, "dist", "cli");
+  await mkdir(start, { recursive: true });
+  if (innerPackageJson !== null) {
+    await writeFile(join(parent, "dist", "package.json"), innerPackageJson);
   }
+  return start;
+}
 
+describe("ownPackageVersion", () => {
   it("finds the package version from a nested directory", async () => {
-    expect(ownPackageVersion(await tree(null))).toBe("9.9.9");
+    expect(ownPackageVersion(await versionTree(null))).toBe("9.9.9");
   });
 
   it("skips package.json files that are not this package", async () => {
@@ -233,9 +233,11 @@ describe("ownPackageVersion", () => {
       "42",
       "null",
     ];
-    for (const inner of cases) {
-      expect(ownPackageVersion(await tree(inner))).toBe("9.9.9");
-    }
+    await Promise.all(
+      cases.map(async (inner) => {
+        expect(ownPackageVersion(await versionTree(inner))).toBe("9.9.9");
+      }),
+    );
   });
 
   it("throws when no matching package.json exists up to the root", async () => {

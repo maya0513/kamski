@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 
@@ -17,7 +16,7 @@ export function ownPackageVersion(startDir: string): string {
         "name" in parsed &&
         "version" in parsed
       ) {
-        const { name, version } = parsed as { name: unknown; version: unknown };
+        const { name, version } = parsed;
         if (name === "@kamski-js/frontend" && typeof version === "string") {
           return version;
         }
@@ -225,7 +224,7 @@ export async function scaffoldProject(name: string, parentDir: string): Promise<
       throw new Error(`directory already exists and is not empty: ${target}`);
     }
   }
-  const version = ownPackageVersion(dirname(fileURLToPath(import.meta.url)));
+  const version = ownPackageVersion(import.meta.dirname);
   const files: { path: string; source: string }[] = [
     { path: "package.json", source: packageJsonSource(name, version) },
     { path: "tsconfig.json", source: TSCONFIG_SOURCE },
