@@ -2,7 +2,8 @@ import { createServer, type Server } from "node:http";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, describe, expect, it, vi } from "vite-plus/test";
+import { createMemorySessionStore, createSessionManager } from "@kamski-js/backend";
 import { h } from "preact";
 import type { ServerEntryModule } from "../src/build/build.ts";
 import { resolveConfig } from "../src/config.ts";
@@ -10,6 +11,7 @@ import { createRequestHandler } from "../src/dev/dev-http.ts";
 import type { DevContext, DevState } from "../src/dev/dev.ts";
 import { renderPage } from "../src/render/render.ts";
 import { createRouter } from "../src/routing/router.ts";
+import { createRuntimeHandler, type RuntimeApp } from "../src/routing/runtime.ts";
 
 function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEntryModule {
   return {
@@ -210,5 +212,207 @@ describe("dev delivery rules aligned with the runtime", () => {
     expect(head.status).toBe(200);
     const post = await fetch(`http://127.0.0.1:${portOf(server)}/only.txt`, { method: "POST" });
     expect(post.status).toBe(404);
+  });
+});
+
+interface HookRecorder {
+  calls: string[];
+  hooks: NonNullable<ServerEntryModule["hooks"]>;
+}
+
+function ctxLabel(ctx: unknown): string {
+  if (ctx === undefined) {
+    return "undefined";
+  }
+  if (ctx === null) {
+    return "null";
+  }
+  return (ctx as { tag: string }).tag;
+}
+
+function hookRecorder(): HookRecorder {
+  const calls: string[] = [];
+  return {
+    calls,
+    hooks: {
+      onError: (error, _request, ctx) => {
+        calls.push(
+          `error:${error instanceof Error ? error.message : String(error)}:ctx=${ctxLabel(ctx)}`,
+        );
+      },
+      onRequest: (_request, ctx) => {
+        calls.push(`request:ctx=${ctxLabel(ctx)}`);
+      },
+      onResponse: (response, _request, ctx) => {
+        calls.push(
+          `response:${response.status}:ctx=${ctxLabel(ctx)}:set-cookie=${response.headers.get("set-cookie") !== null}`,
+        );
+      },
+    },
+  };
+}
+
+interface Observed {
+  body: string;
+  calls: string[];
+  status: number;
+}
+
+async function observeBoth(
+  setup: (recorder: HookRecorder) => Promise<{
+    headers?: Record<string, string>;
+    overrides: Partial<ServerEntryModule>;
+  }>,
+): Promise<{ dev: Observed; runtime: Observed }> {
+  const devRecorder = hookRecorder(),
+    devSetup = await setup(devRecorder),
+    devModule = fakeModule({ hooks: devRecorder.hooks, ...devSetup.overrides }),
+    server = await startFakeServer(devModule),
+    devRes = await fetch(`http://127.0.0.1:${portOf(server)}/live`, {
+      headers: devSetup.headers,
+    }),
+    dev: Observed = { body: await devRes.text(), calls: devRecorder.calls, status: devRes.status };
+  const runtimeRecorder = hookRecorder(),
+    runtimeSetup = await setup(runtimeRecorder),
+    runtimeModule = fakeModule({ hooks: runtimeRecorder.hooks, ...runtimeSetup.overrides }),
+    app: RuntimeApp = {
+      config: resolveConfig({}),
+      entry: {
+        executeBackend: runtimeModule.executeBackend,
+        getCtx: runtimeModule.getCtx,
+        hooks: runtimeModule.hooks,
+        middleware: runtimeModule.middleware,
+        renderRoute: runtimeModule.renderRoute,
+        renderRuntimeRoute: runtimeModule.renderRuntimeRoute,
+      },
+      hasError: false,
+      hasNotfound: false,
+      hooks: runtimeModule.hooks,
+      pages: createRouter([
+        { pattern: "/live", value: "/live" },
+        { pattern: "/blocked", value: "/blocked" },
+      ]),
+    },
+    handler = createRuntimeHandler(app, async () => {
+      await Promise.resolve();
+      return null;
+    }),
+    runtimeRes = await handler(
+      new Request("http://localhost/live", { headers: runtimeSetup.headers }),
+    ),
+    runtime: Observed = {
+      body: await runtimeRes.text(),
+      calls: runtimeRecorder.calls,
+      status: runtimeRes.status,
+    };
+  return { dev, runtime };
+}
+
+describe("dev hooks aligned with the runtime", () => {
+  it("fails before the backend when getCtx throws, with an undefined ctx on error", async () => {
+    const { dev, runtime } = await observeBoth(async (recorder) => {
+      await Promise.resolve();
+      return {
+        overrides: {
+          executeBackend: async () => {
+            await Promise.resolve();
+            recorder.calls.push("backend");
+            return new Response("backend-body");
+          },
+          getCtx: async () => {
+            await Promise.resolve();
+            throw new Error("ctx boom");
+          },
+        },
+      };
+    });
+    expect(dev.status).toBe(500);
+    expect(runtime.status).toBe(500);
+    expect(dev.calls).toEqual(["error:ctx boom:ctx=undefined"]);
+    expect(runtime.calls).toEqual(dev.calls);
+  });
+
+  it("notifies onError once when the backend throws", async () => {
+    const { dev, runtime } = await observeBoth(async () => {
+      await Promise.resolve();
+      return {
+        overrides: {
+          executeBackend: async () => {
+            await Promise.resolve();
+            throw new Error("backend boom");
+          },
+          getCtx: async () => {
+            await Promise.resolve();
+            return { tag: "app-ctx" };
+          },
+        },
+      };
+    });
+    expect(dev.status).toBe(500);
+    expect(runtime.status).toBe(500);
+    expect(dev.calls).toEqual(["error:backend boom:ctx=app-ctx"]);
+    expect(runtime.calls).toEqual(dev.calls);
+  });
+
+  it("notifies onRequest then onError when page rendering throws", async () => {
+    const { dev, runtime } = await observeBoth(async () => {
+      await Promise.resolve();
+      return {
+        overrides: {
+          getCtx: async () => {
+            await Promise.resolve();
+            return { tag: "app-ctx" };
+          },
+          renderRuntimeRoute: async () => {
+            await Promise.resolve();
+            throw new Error("render boom");
+          },
+        },
+      };
+    });
+    expect(dev.status).toBe(500);
+    expect(runtime.status).toBe(500);
+    expect(dev.calls).toEqual(["request:ctx=app-ctx", "error:render boom:ctx=app-ctx"]);
+    expect(runtime.calls).toEqual(dev.calls);
+  });
+
+  it("lets onResponse see queued set-cookie headers", async () => {
+    const t0 = 1_700_000_000_000,
+      now = vi.spyOn(Date, "now").mockReturnValue(t0);
+    try {
+      const { dev, runtime } = await observeBoth(async () => {
+        now.mockReturnValue(t0);
+        const manager = createSessionManager<{ userId: string }>({
+          secret: "align-secret-0123456789abcdef",
+          slidingExpiration: true,
+          store: createMemorySessionStore<{ userId: string }>(),
+          ttlSeconds: 3600,
+        });
+        const { setCookie } = await manager.createSession({ userId: "7" });
+        now.mockReturnValue(t0 + 2000 * 1000);
+        return {
+          headers: { cookie: setCookie.slice(0, setCookie.indexOf(";")) },
+          overrides: {
+            renderRuntimeRoute: async (...args) => {
+              await manager.readSession(args[3]);
+              return {
+                meta: undefined,
+                page: renderPage(h("main", null, "live-body")),
+                title: "live",
+              };
+            },
+          },
+        };
+      });
+      expect(dev.status).toBe(200);
+      expect(runtime.status).toBe(200);
+      expect(dev.calls).toEqual([
+        "request:ctx=undefined",
+        "response:200:ctx=undefined:set-cookie=true",
+      ]);
+      expect(runtime.calls).toEqual(dev.calls);
+    } finally {
+      now.mockRestore();
+    }
   });
 });

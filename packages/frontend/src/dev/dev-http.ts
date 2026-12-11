@@ -10,16 +10,10 @@ import {
   notFoundResponse,
   outcomeToResponse,
 } from "./dev-render.ts";
-import {
-  applyQueuedSetCookies,
-  hasHookCallbacks,
-  notifyError,
-  notifyRequest,
-  notifyResponse,
-  requestSnapshot,
-} from "@kamski-js/backend";
+import { applyQueuedSetCookies } from "@kamski-js/backend";
 import { sendFetchResponse, toFetchRequest } from "@kamski-js/backend/node";
 import { textResponse } from "../routing/page-response.ts";
+import { withHooks } from "../routing/with-hooks.ts";
 import { devAssetsResponse, devGeneratedAndPublicResponse, sendText } from "./dev-static.ts";
 
 function devLoaderSrc(ctx: DevContext): string {
@@ -107,35 +101,6 @@ async function handlePage(args: {
   return response;
 }
 
-async function produceWithHooks(args: {
-  state: DevState;
-  request: Request;
-  produce(): Promise<Response>;
-}): Promise<Response> {
-  const { state, request } = args,
-    { hooks } = state.module,
-    snapshot = hooks === null || !hasHookCallbacks(hooks) ? null : requestSnapshot(request);
-  let hookCtx: unknown = null;
-  try {
-    if (snapshot !== null) {
-      hookCtx = await state.module.getCtx?.();
-    }
-    if (hooks !== null && snapshot !== null) {
-      notifyRequest(hooks, { ctx: hookCtx, snapshot });
-    }
-    const response = await args.produce();
-    if (hooks !== null && snapshot !== null) {
-      notifyResponse(hooks, { ctx: hookCtx, response, snapshot });
-    }
-    return response;
-  } catch (error) {
-    if (hooks !== null && snapshot !== null) {
-      notifyError(hooks, { ctx: hookCtx, error, snapshot });
-    }
-    throw error;
-  }
-}
-
 interface RequestHolder {
   request: Request | undefined;
 }
@@ -152,11 +117,6 @@ async function handleBuiltRequest(options: {
   const loaderSrc = devLoaderSrc(ctx);
   const request = await toFetchRequest(req);
   holder.request = request;
-  const backendResponse = await state.module.executeBackend(request);
-  if (backendResponse !== null) {
-    await sendFetchResponse(req, res, applyQueuedSetCookies(request, backendResponse));
-    return;
-  }
   const produceResponse = async (): Promise<Response> => {
     const asset = await devAssetsResponse(ctx, pathname);
     if (asset !== null) {
@@ -187,8 +147,17 @@ async function handleBuiltRequest(options: {
     const response = await applyMiddleware(state, request, runNotFound);
     return response;
   };
-  const response = await produceWithHooks({ produce: produceResponse, request, state });
-  await sendFetchResponse(req, res, applyQueuedSetCookies(request, response));
+  const response = await withHooks({
+    entry: state.module,
+    errorResponse: async (error) => {
+      const answered = await errorResponse({ error, loaderSrc, state });
+      return answered;
+    },
+    hooks: state.module.hooks,
+    produce: produceResponse,
+    request,
+  });
+  await sendFetchResponse(req, res, response);
 }
 
 async function handleRequest(args: {

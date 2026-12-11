@@ -1,14 +1,5 @@
 import type { KamskiConfig } from "../config.ts";
-import {
-  applyQueuedSetCookies,
-  hasHookCallbacks,
-  notifyError,
-  notifyRequest,
-  notifyResponse,
-  requestSnapshot,
-  type DispatchHooks,
-  type RequestSnapshot,
-} from "@kamski-js/backend";
+import type { DispatchHooks } from "@kamski-js/backend";
 import type { PageMeta } from "./manifest.ts";
 import type { Middleware } from "./middleware.ts";
 import {
@@ -21,6 +12,7 @@ import {
 import type { RenderedPage } from "../render/render.ts";
 import type { IslandInstance } from "../render/island.ts";
 import { createRouter, type Router } from "./router.ts";
+import { withHooks } from "./with-hooks.ts";
 
 export interface RuntimeRendered {
   title: string;
@@ -72,10 +64,6 @@ export interface RuntimeApp {
 }
 
 export type StaticResolver = (pathname: string, request: Request) => Promise<Response | null>;
-
-function hookCtx(app: RuntimeApp, snapshot: RequestSnapshot | null): Promise<unknown> | undefined {
-  return snapshot === null ? undefined : app.entry.getCtx?.();
-}
 
 export function createRuntimeApp(args: {
   config: KamskiConfig;
@@ -145,52 +133,39 @@ export function createRuntimeHandler(
     return notFoundResponse(app);
   };
   return async (request: Request): Promise<Response> => {
-    const hooks = app.hooks ?? null,
-      snapshot = hooks === null || !hasHookCallbacks(hooks) ? null : requestSnapshot(request);
-    let ctx: unknown = null;
-    try {
-      ctx = await hookCtx(app, snapshot);
-      const url = new URL(request.url);
-      let { pathname } = url;
-      if (pathname.length > 1 && pathname.endsWith("/")) {
-        pathname = pathname.slice(0, -1);
-      }
-      const backendResponse = await app.entry.executeBackend(request);
-      if (backendResponse !== null) {
-        return applyQueuedSetCookies(request, backendResponse);
-      }
-      if (hooks !== null && snapshot !== null) {
-        notifyRequest(hooks, { ctx, snapshot });
-      }
-      let response: Response | null = null;
-      if (request.method === "GET" || request.method === "HEAD") {
-        response = await resolveStatic(pathname, request);
-      }
-      if (response === null) {
-        const run = async (): Promise<Response> => {
-          const answered = await dispatch(request, pathname);
-          return answered;
-        };
-        response = await applyMiddleware(app.entry.middleware, request, run);
-      }
-      response = applyQueuedSetCookies(request, response);
-      if (hooks !== null && snapshot !== null) {
-        notifyResponse(hooks, { ctx, response, snapshot });
-      }
-      return response;
-    } catch (error) {
-      if (hooks !== null && snapshot !== null) {
-        notifyError(hooks, { ctx, error, snapshot });
-      }
-      return applyQueuedSetCookies(
-        request,
-        await errorResponse({
+    const response = await withHooks({
+      entry: app.entry,
+      errorResponse: async () => {
+        const answered = await errorResponse({
           ...pageOptions(app),
           fallbackText: "internal error",
           hasError: app.hasError,
           renderer: app.entry,
-        }),
-      );
-    }
+        });
+        return answered;
+      },
+      hooks: app.hooks ?? null,
+      produce: async () => {
+        const url = new URL(request.url);
+        let { pathname } = url;
+        if (pathname.length > 1 && pathname.endsWith("/")) {
+          pathname = pathname.slice(0, -1);
+        }
+        let answered: Response | null = null;
+        if (request.method === "GET" || request.method === "HEAD") {
+          answered = await resolveStatic(pathname, request);
+        }
+        if (answered === null) {
+          const run = async (): Promise<Response> => {
+            const dispatched = await dispatch(request, pathname);
+            return dispatched;
+          };
+          answered = await applyMiddleware(app.entry.middleware, request, run);
+        }
+        return answered;
+      },
+      request,
+    });
+    return response;
   };
 }
