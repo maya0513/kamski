@@ -8,9 +8,6 @@ function entryWith(
 ): string {
   return serverEntrySource({
     appFile: null,
-    backendRouteTable: null,
-    backendDispatch: null,
-    backendIndex: null,
     endpointsAbsDir: "/app/endpoints",
     endpointsFiles: [],
     errorFile: null,
@@ -34,9 +31,6 @@ function entryWith(
 
 const serverFileEntryArgs = {
   appFile: null,
-  backendRouteTable: "/be/route-table.ts",
-  backendDispatch: "/be/dispatch.ts",
-  backendIndex: null,
   endpointsAbsDir: "/app/endpoints",
   endpointsFiles: ["health.ts"],
   errorFile: null,
@@ -93,16 +87,13 @@ describe("serverEntrySource runtime wiring", () => {
 
   it("generates the OpenAPI document in the entry when openapi is enabled", () => {
     const openapiArgs = {
-      backendDispatch: "/be/dispatch.ts",
-      backendRouteTable: "/be/route-table.ts",
       endpointsFiles: ["health.ts"],
       openapi: { title: "My API", version: "1.0.0" },
     };
     const source = entryWith([{ pattern: "/", file: "index.tsx" }], {
       ...openapiArgs,
-      backendIndex: "/be/index.ts",
     });
-    expect(source).toContain('import { generateOpenApi } from "/be/index.ts";');
+    expect(source).toContain('import { generateOpenApi } from "@kamski-js/backend";');
     expect(source).toContain(
       'generateOpenApi(backendRoutes, {"title":"My API","version":"1.0.0"});',
     );
@@ -110,9 +101,6 @@ describe("serverEntrySource runtime wiring", () => {
     expect(disabled).toContain(
       "export const openApiDocument: Record<string, unknown> | null = null;",
     );
-    expect(() =>
-      entryWith([{ pattern: "/", file: "index.tsx" }], { ...openapiArgs, backendIndex: null }),
-    ).toThrow("backend index module is required when openapi is enabled with endpoints");
   });
 
   it("registers the _500 page as the /500 module when an error file exists", () => {
@@ -165,9 +153,6 @@ describe("serverEntrySource backend wiring", () => {
   it("wires endpoints, the shared ctx, and the conflict check when endpoints exist", () => {
     const source = serverEntrySource({
       appFile: null,
-      backendRouteTable: "/be/route-table.ts",
-      backendDispatch: "/be/dispatch.ts",
-      backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
       endpointsFiles: ["health.ts", "users.ts"],
       errorFile: null,
@@ -185,9 +170,9 @@ describe("serverEntrySource backend wiring", () => {
     });
     expect(source).toContain('import * as appServer from "/app/kamski.server.ts";');
     expect(source).toContain(
-      'import { createRouteEntries, type DiscoveredEndpoint } from "/be/route-table.ts";',
+      'import { createRouteEntries, type DiscoveredEndpoint } from "@kamski-js/backend/internal";',
     );
-    expect(source).toContain('import { dispatchRequest } from "/be/dispatch.ts";');
+    expect(source).toContain('import { dispatchRequest } from "@kamski-js/backend";');
     expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
     expect(source).toContain('assertNoEndpointConflicts(["/"], backendRoutes);');
@@ -197,30 +182,6 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain("ctxPromise = Promise.resolve()");
   });
 
-  it("rejects endpoints without backend modules", () => {
-    expect(() =>
-      serverEntrySource({
-        appFile: null,
-        backendRouteTable: null,
-        backendDispatch: null,
-        backendIndex: null,
-        endpointsAbsDir: "/app/endpoints",
-        endpointsFiles: ["health.ts"],
-        errorFile: null,
-        frameworkInternal: "/fw/internal.ts",
-        pageCacheFile: "/app/.kamski/page-cache.ts",
-        islandFiles: [],
-        islandsAbsDir: "/app/islands",
-        layouts: [],
-        notfoundFile: null,
-        openapi: null,
-        pages: [],
-        root: "/app",
-        routesDir: "routes",
-        serverFile: null,
-      }),
-    ).toThrow("backend modules are required when endpoints exist");
-  });
 });
 
 describe("serverEntrySource load wiring", () => {

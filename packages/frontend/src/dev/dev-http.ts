@@ -10,7 +10,7 @@ import {
   notFoundResponse,
   outcomeToResponse,
 } from "./dev-render.ts";
-import { applyQueuedSetCookies } from "@kamski-js/backend";
+import { applyQueuedSetCookies } from "@kamski-js/backend/internal";
 import { sendFetchResponse, toFetchRequest } from "@kamski-js/backend/node";
 import { textResponse } from "../routing/page-response.ts";
 import { withHooks } from "../routing/with-hooks.ts";

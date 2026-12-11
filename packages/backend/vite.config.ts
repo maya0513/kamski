@@ -227,7 +227,7 @@ export default defineConfig({
       "src/index.ts",
       "src/build/discovery.ts",
       "src/server/node.ts",
-      "src/routing/route-table.ts",
+      "src/internal.ts",
       "src/sqlite/store.ts",
       "src/testing.ts",
     ],
@@ -250,7 +250,7 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**/*.ts"],
       // バレルと型のみのファイルは実行時コードを持たないため除外する。
-      exclude: ["src/index.ts", "src/ts-reset.d.ts"],
+      exclude: ["src/index.ts", "src/internal.ts", "src/ts-reset.d.ts"],
       // 全指標100%を下回ったら落とす。
       thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },
     },

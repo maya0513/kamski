@@ -2,7 +2,6 @@ import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import {
   createDispatcher,
   endpoint,
-  hasUndescribedBody,
   makeSchema,
   multipart,
   raw,
@@ -12,6 +11,7 @@ import {
   type EndpointCallInput,
   type RouteEntry,
 } from "../src/index.ts";
+import { hasUndescribedBody } from "../src/internal.ts";
 
 const output = v.object({ ok: v.boolean() });
 

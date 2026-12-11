@@ -33,9 +33,6 @@ interface ServerEntrySourceArgs {
   middlewareFile?: string | null;
   endpointsFiles: string[];
   endpointsAbsDir: string;
-  backendRouteTable: string | null;
-  backendDispatch: string | null;
-  backendIndex: string | null;
   openapi: OpenApiOptions | null;
   serverFile: string | null;
   dev?: boolean | undefined;
@@ -85,7 +82,6 @@ function frameworkImportLines(args: ServerEntrySourceArgs, feedsFiles: string[])
 }
 
 export function serverEntrySource(args: ServerEntrySourceArgs): string {
-  assertBackendReady(args);
   const feedsFiles = args.feedsFiles ?? [],
     feedsAbsDir = args.feedsAbsDir ?? join(args.root, "feeds"),
     imagesManifestFile = args.imagesManifestFile ?? join(args.root, ".kamski", "images.ts"),
@@ -174,41 +170,20 @@ function appImportLines(args: NormalizedServerEntrySourceArgs): {
   return { lines, middlewareFile };
 }
 
-function assertBackendReady(args: {
-  endpointsFiles: string[];
-  backendRouteTable: string | null;
-  backendDispatch: string | null;
-  backendIndex: string | null;
-  openapi: OpenApiOptions | null;
-}): void {
-  if (
-    args.endpointsFiles.length > 0 &&
-    (args.backendRouteTable === null || args.backendDispatch === null)
-  ) {
-    throw new Error("backend modules are required when endpoints exist");
-  }
-  if (args.openapi !== null && args.endpointsFiles.length > 0 && args.backendIndex === null) {
-    throw new Error("backend index module is required when openapi is enabled with endpoints");
-  }
-}
-
 function backendImportLines(args: {
   endpointsFiles: string[];
   endpointsAbsDir: string;
-  backendRouteTable: string | null;
-  backendDispatch: string | null;
-  backendIndex: string | null;
   openapi: OpenApiOptions | null;
 }): string[] {
   if (args.endpointsFiles.length === 0) {
     return [];
   }
   const lines = [
-    `import { createRouteEntries, type DiscoveredEndpoint } from ${JSON.stringify(args.backendRouteTable)};`,
-    `import { dispatchRequest } from ${JSON.stringify(args.backendDispatch)};`,
+    'import { createRouteEntries, type DiscoveredEndpoint } from "@kamski-js/backend/internal";',
+    'import { dispatchRequest } from "@kamski-js/backend";',
   ];
   if (args.openapi !== null) {
-    lines.push(`import { generateOpenApi } from ${JSON.stringify(args.backendIndex)};`);
+    lines.push('import { generateOpenApi } from "@kamski-js/backend";');
   }
   for (const [i, file] of args.endpointsFiles.entries()) {
     lines.push(`import endpoint${i} from ${JSON.stringify(join(args.endpointsAbsDir, file))};`);

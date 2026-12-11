@@ -35,9 +35,6 @@ const miniNested = join(here, "fixtures", "mini-nested");
 function entrySourceWith(overrides: Partial<Parameters<typeof serverEntrySource>[0]> = {}): string {
   return serverEntrySource({
     appFile: null,
-    backendRouteTable: null,
-    backendDispatch: null,
-    backendIndex: null,
     endpointsAbsDir: "/app/endpoints",
     endpointsFiles: [],
     errorFile: null,

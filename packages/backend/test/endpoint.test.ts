@@ -1,6 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import {
-  bodyFieldShapes,
   endpoint,
   isEndpoint,
   isRawOutput,
@@ -14,6 +13,7 @@ import {
   type EndpointCallInput,
   type EndpointCallOutput,
 } from "../src/index.ts";
+import { bodyFieldShapes } from "../src/internal.ts";
 import { makeSchema } from "../src/validation/schema.ts";
 
 const output = v.object({ ok: v.boolean() });

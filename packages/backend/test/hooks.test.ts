@@ -3,7 +3,6 @@ import {
   createDispatcher,
   dispatchRequest,
   endpoint,
-  hasHookCallbacks,
   route,
   v,
   type DispatchHooks,
@@ -12,6 +11,7 @@ import {
   type ResponseSnapshot,
   type RouteEntry,
 } from "../src/index.ts";
+import { hasHookCallbacks } from "../src/internal.ts";
 
 const healthEp = endpoint(
   { auth: "public", method: "GET", output: v.object({ status: v.literal("ok") }), path: "/health" },

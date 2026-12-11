@@ -168,9 +168,6 @@ export async function writeServerEntry(args: {
     serverEntry,
     serverEntrySource({
       appFile: args.manifest.appFile,
-      backendRouteTable: args.backendInputs.backend?.routeTable ?? null,
-      backendDispatch: args.backendInputs.backend?.dispatch ?? null,
-      backendIndex: args.backendInputs.backend?.index ?? null,
       endpointsAbsDir: args.backendInputs.endpointsAbsDir,
       endpointsFiles: args.backendInputs.endpointsFiles,
       feedsAbsDir: join(args.root, args.config.feedsDir),

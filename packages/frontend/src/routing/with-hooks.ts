@@ -6,7 +6,7 @@ import {
   notifyResponse,
   requestSnapshot,
   type DispatchHooks,
-} from "@kamski-js/backend";
+} from "@kamski-js/backend/internal";
 
 export interface HookedEntry {
   executeBackend(request: Request): Promise<Response | null>;

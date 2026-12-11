@@ -83,7 +83,7 @@ export async function prepareBuildInputs(args: {
     root,
     stagingDir: workDir,
   });
-  const alias = frameworkAlias(framework, backendInputs.backend?.index ?? null);
+  const alias = frameworkAlias(framework, backendInputs.backend);
   await generateClientModuleEarly({
     buildBundle: async (entry, bundleOutDir) => {
       await buildServerBundle({ alias, entry, outDir: bundleOutDir, root });

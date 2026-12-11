@@ -55,15 +55,10 @@ describe("frameworkBackendPaths", () => {
     const base = await mkdtemp(join(tmpdir(), "kamski-be-"));
     const hereDir = join(base, "packages", "frontend", "src");
     const backendSrc = join(base, "packages", "backend", "src");
-    await mkdir(join(backendSrc, "routing"), { recursive: true });
-    await writeFile(join(backendSrc, "routing", "route-table.ts"), "");
+    await mkdir(backendSrc, { recursive: true });
+    await writeFile(join(backendSrc, "internal.ts"), "");
     const found = frameworkBackendPaths(hereDir);
-    expect(found?.routeTable).toBe(
-      join(base, "packages", "backend", "src", "routing", "route-table.ts"),
-    );
-    expect(found?.dispatch).toBe(
-      join(base, "packages", "backend", "src", "endpoints", "dispatch.ts"),
-    );
+    expect(found?.internal).toBe(join(base, "packages", "backend", "src", "internal.ts"));
     expect(found?.index).toBe(join(base, "packages", "backend", "src", "index.ts"));
   });
 
@@ -71,10 +66,10 @@ describe("frameworkBackendPaths", () => {
     const base = await mkdtemp(join(tmpdir(), "kamski-be-"));
     const hereDir = join(base, "node_modules", "@kamski-js", "frontend", "dist");
     const backendDist = join(base, "node_modules", "@kamski-js", "backend", "dist");
-    await mkdir(join(backendDist, "routing"), { recursive: true });
-    await writeFile(join(backendDist, "routing", "route-table.js"), "");
+    await mkdir(backendDist, { recursive: true });
+    await writeFile(join(backendDist, "internal.js"), "");
     const found = frameworkBackendPaths(hereDir);
-    expect(found?.routeTable).toBe(join(backendDist, "routing", "route-table.js"));
+    expect(found?.internal).toBe(join(backendDist, "internal.js"));
     expect(found?.index).toBe(join(backendDist, "index.js"));
   });
 

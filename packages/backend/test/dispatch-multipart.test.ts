@@ -4,13 +4,13 @@ import {
   createDispatcher,
   dispatchRequest,
   endpoint,
-  isMultipartBody,
   multipart,
   route,
   v,
   type Endpoint,
   type RouteEntry,
 } from "../src/index.ts";
+import { isMultipartBody } from "../src/internal.ts";
 
 function entryOf(e: Endpoint): RouteEntry {
   return route({

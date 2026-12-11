@@ -6,9 +6,6 @@ import { serverEntrySource } from "../src/build/server-entry.ts";
 function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[]): string {
   return serverEntrySource({
     appFile: null,
-    backendRouteTable: null,
-    backendDispatch: null,
-    backendIndex: null,
     endpointsAbsDir: "/app/endpoints",
     endpointsFiles: [],
     errorFile: null,
@@ -42,11 +39,10 @@ describe("islandEntrySource", () => {
   });
 });
 
-describe("serverEntrySource backend readiness", () => {
-  it("rejects endpoints when exactly one backend module is missing", () => {
+describe("serverEntrySource backend imports", () => {
+  it("imports the route table builder through the backend internal subpath", () => {
     const base = {
       appFile: null,
-      backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
       endpointsFiles: ["health.ts"],
       errorFile: null,
@@ -62,25 +58,19 @@ describe("serverEntrySource backend readiness", () => {
       routesDir: "routes",
       serverFile: null,
     };
-    expect(() =>
-      serverEntrySource({
-        ...base,
-        backendDispatch: null,
-        backendRouteTable: "/be/route-table.ts",
-      }),
-    ).toThrow("backend modules are required when endpoints exist");
-    expect(() =>
-      serverEntrySource({ ...base, backendDispatch: "/be/dispatch.ts", backendRouteTable: null }),
-    ).toThrow("backend modules are required when endpoints exist");
+    const source = serverEntrySource(base);
+    expect(source).toContain(
+      'import { createRouteEntries, type DiscoveredEndpoint } from "@kamski-js/backend/internal";',
+    );
+    expect(source).toContain('import { dispatchRequest } from "@kamski-js/backend";');
+    expect(source).not.toContain("route-table");
   });
 
-  it("does not require the backend index without openapi or without endpoints", () => {
-    const base = {
+  it("omits backend imports when there are no endpoints", () => {
+    const source = serverEntrySource({
       appFile: null,
-      backendDispatch: "/be/dispatch.ts",
-      backendIndex: null,
-      backendRouteTable: "/be/route-table.ts",
       endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: [],
       errorFile: null,
       frameworkInternal: "/fw/internal.ts",
       pageCacheFile: "/app/.kamski/page-cache.ts",
@@ -88,21 +78,13 @@ describe("serverEntrySource backend readiness", () => {
       islandsAbsDir: "/app/islands",
       layouts: [],
       notfoundFile: null,
+      openapi: { title: "My API", version: "1.0.0" },
       pages: [{ file: "index.tsx", pattern: "/" }],
       root: "/app",
       routesDir: "routes",
       serverFile: null,
-    };
-    expect(() =>
-      serverEntrySource({ ...base, endpointsFiles: ["health.ts"], openapi: null }),
-    ).not.toThrow();
-    expect(() =>
-      serverEntrySource({
-        ...base,
-        endpointsFiles: [],
-        openapi: { title: "My API", version: "1.0.0" },
-      }),
-    ).not.toThrow();
+    });
+    expect(source).not.toContain("@kamski-js/backend");
   });
 });
 
@@ -120,9 +102,6 @@ describe("serverEntrySource generated text details", () => {
   it("imports the feed helpers only when feeds exist and resolves feeds from the default directory", () => {
     const withFeeds = serverEntrySource({
       appFile: null,
-      backendRouteTable: null,
-      backendDispatch: null,
-      backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
       endpointsFiles: [],
       errorFile: null,
@@ -149,9 +128,6 @@ describe("serverEntrySource generated text details", () => {
   it("marks the environment as bound inside bindEnv for apps with a server file", () => {
     const source = serverEntrySource({
       appFile: null,
-      backendRouteTable: null,
-      backendDispatch: null,
-      backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
       endpointsFiles: [],
       errorFile: null,
@@ -173,9 +149,6 @@ describe("serverEntrySource generated text details", () => {
   it("does not import generateOpenApi when openapi is disabled", () => {
     const source = serverEntrySource({
       appFile: null,
-      backendRouteTable: "/be/route-table.ts",
-      backendDispatch: "/be/dispatch.ts",
-      backendIndex: "/be/index.ts",
       endpointsAbsDir: "/app/endpoints",
       endpointsFiles: ["health.ts"],
       errorFile: null,

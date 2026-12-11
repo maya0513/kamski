@@ -4,9 +4,6 @@ import { serverEntrySource } from "../src/build/server-entry.ts";
 function entryWithFeeds(feedsFiles: string[]): string {
   return serverEntrySource({
     appFile: null,
-    backendRouteTable: null,
-    backendDispatch: null,
-    backendIndex: null,
     endpointsAbsDir: "/app/endpoints",
     endpointsFiles: [],
     errorFile: null,
@@ -47,9 +44,6 @@ describe("serverEntrySource feed wiring", () => {
   it("defaults the feeds directory and the manifest path from the root", () => {
     const source = serverEntrySource({
       appFile: null,
-      backendRouteTable: null,
-      backendDispatch: null,
-      backendIndex: null,
       endpointsAbsDir: "/app/endpoints",
       endpointsFiles: [],
       errorFile: null,

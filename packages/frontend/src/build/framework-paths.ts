@@ -16,9 +16,8 @@ export function frameworkDir(start: string = import.meta.dirname): string {
 }
 
 export interface FrameworkBackendPaths {
-  dispatch: string;
   index: string;
-  routeTable: string;
+  internal: string;
 }
 
 export function frameworkBackendPaths(here: string = frameworkDir()): FrameworkBackendPaths | null {
@@ -27,18 +26,16 @@ export function frameworkBackendPaths(here: string = frameworkDir()): FrameworkB
     join(here, "..", "..", "..", "@kamski-js", "backend"),
   ];
   for (const base of candidates) {
-    if (existsSync(join(base, "dist", "routing", "route-table.js"))) {
+    if (existsSync(join(base, "dist", "internal.js"))) {
       return {
-        dispatch: join(base, "dist", "index.js"),
         index: join(base, "dist", "index.js"),
-        routeTable: join(base, "dist", "routing", "route-table.js"),
+        internal: join(base, "dist", "internal.js"),
       };
     }
-    if (existsSync(join(base, "src", "routing", "route-table.ts"))) {
+    if (existsSync(join(base, "src", "internal.ts"))) {
       return {
-        dispatch: join(base, "src", "endpoints", "dispatch.ts"),
         index: join(base, "src", "index.ts"),
-        routeTable: join(base, "src", "routing", "route-table.ts"),
+        internal: join(base, "src", "internal.ts"),
       };
     }
   }
@@ -71,14 +68,17 @@ export interface FrameworkAlias {
 
 export function frameworkAlias(
   framework: Pick<FrameworkEntries, "client" | "index">,
-  backendIndex: string | null,
+  backend: FrameworkBackendPaths | null,
 ): FrameworkAlias[] {
   const alias: FrameworkAlias[] = [
     { find: "@kamski-js/frontend/client", replacement: framework.client },
     { find: /^@kamski-js\/frontend$/u, replacement: framework.index },
   ];
-  if (backendIndex !== null) {
-    alias.push({ find: /^@kamski-js\/backend$/u, replacement: backendIndex });
+  if (backend !== null) {
+    alias.push(
+      { find: /^@kamski-js\/backend$/u, replacement: backend.index },
+      { find: /^@kamski-js\/backend\/internal$/u, replacement: backend.internal },
+    );
   }
   return alias;
 }

@@ -16,9 +16,6 @@ describe("serverEntrySource without feed files", () => {
   it("emits no feed wiring when feedsFiles is omitted", () => {
     const source = serverEntrySource({
       appFile: null,
-      backendDispatch: null,
-      backendIndex: null,
-      backendRouteTable: null,
       endpointsAbsDir: "/app/endpoints",
       endpointsFiles: [],
       errorFile: null,

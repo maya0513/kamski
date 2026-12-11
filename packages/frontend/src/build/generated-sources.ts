@@ -105,7 +105,7 @@ export function discoveryEntrySource(
   );
   if (endpointsFiles.length > 0) {
     lines.push(
-      'import { bodyFieldShapes, hasUndescribedBody, isMultipartBody, isSseOutput } from "@kamski-js/backend";',
+      'import { bodyFieldShapes, hasUndescribedBody, isMultipartBody, isSseOutput } from "@kamski-js/backend/internal";',
     );
   }
   lines.push("export const endpointList = [");

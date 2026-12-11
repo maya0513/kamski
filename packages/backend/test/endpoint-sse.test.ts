@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { endpoint, isEndpoint, isSseOutput, raw, sse, v } from "../src/index.ts";
+import { endpoint, isEndpoint, raw, sse, v } from "../src/index.ts";
+import { isSseOutput } from "../src/internal.ts";
 import { makeSchema } from "../src/validation/schema.ts";
 
 const discovery = v.object({ find: v.string() }),

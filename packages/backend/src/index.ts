@@ -1,11 +1,7 @@
 export {
-  bodyFieldShapes,
   endpoint,
-  hasUndescribedBody,
   isEndpoint,
-  isMultipartBody,
   isRawOutput,
-  isSseOutput,
   isWithResponse,
   json,
   multipart,
@@ -14,7 +10,6 @@ export {
   sse,
   withResponse,
 } from "./endpoints/endpoint.ts";
-export { applyQueuedSetCookies } from "./endpoints/queued-cookies.ts";
 export type {
   BodyFieldShape,
   Endpoint,
@@ -52,14 +47,6 @@ export type {
   Segment,
 } from "./endpoints/dispatch.ts";
 export { parsePath } from "./routing/path.ts";
-export {
-  hasHookCallbacks,
-  notifyError,
-  notifyRequest,
-  notifyResponse,
-  requestSnapshot,
-  responseSnapshot,
-} from "./server/hooks.ts";
 export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "./server/hooks.ts";
 export { generateOpenApi, schemaToJsonSchema } from "./build/openapi.ts";
 export type { JsonSchema, OpenApiOptions } from "./build/openapi.ts";

@@ -19,6 +19,10 @@
       "import": "./dist/build/discovery.js",
       "types": "./dist/build/discovery.d.ts"
     },
+    "./internal": {
+      "import": "./dist/internal.js",
+      "types": "./dist/internal.d.ts"
+    },
     "./node": {
       "import": "./dist/server/node.js",
       "types": "./dist/server/node.d.ts"

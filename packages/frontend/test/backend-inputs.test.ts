@@ -54,12 +54,11 @@ describe("frameworkBackendPaths", () => {
     const root = await tempRoot(),
       here = join(root, "pkg", "frontend"),
       backend = join(root, "backend");
-    await mkdir(join(backend, "src", "routing"), { recursive: true });
-    await writeFile(join(backend, "src", "routing", "route-table.ts"), "");
+    await mkdir(join(backend, "src"), { recursive: true });
+    await writeFile(join(backend, "src", "internal.ts"), "");
     expect(frameworkBackendPaths(here)).toEqual({
-      dispatch: join(backend, "src", "endpoints", "dispatch.ts"),
       index: join(backend, "src", "index.ts"),
-      routeTable: join(backend, "src", "routing", "route-table.ts"),
+      internal: join(backend, "src", "internal.ts"),
     });
   });
 
@@ -67,14 +66,13 @@ describe("frameworkBackendPaths", () => {
     const root = await tempRoot(),
       here = join(root, "pkg", "frontend"),
       backend = join(root, "backend");
-    await mkdir(join(backend, "src", "routing"), { recursive: true });
-    await writeFile(join(backend, "src", "routing", "route-table.ts"), "");
-    await mkdir(join(backend, "dist", "routing"), { recursive: true });
-    await writeFile(join(backend, "dist", "routing", "route-table.js"), "");
+    await mkdir(join(backend, "src"), { recursive: true });
+    await writeFile(join(backend, "src", "internal.ts"), "");
+    await mkdir(join(backend, "dist"), { recursive: true });
+    await writeFile(join(backend, "dist", "internal.js"), "");
     expect(frameworkBackendPaths(here)).toEqual({
-      dispatch: join(backend, "dist", "index.js"),
       index: join(backend, "dist", "index.js"),
-      routeTable: join(backend, "dist", "routing", "route-table.js"),
+      internal: join(backend, "dist", "internal.js"),
     });
   });
 
@@ -82,12 +80,11 @@ describe("frameworkBackendPaths", () => {
     const root = await tempRoot(),
       here = join(root, "a", "b", "c"),
       backend = join(root, "@kamski-js", "backend");
-    await mkdir(join(backend, "dist", "routing"), { recursive: true });
-    await writeFile(join(backend, "dist", "routing", "route-table.js"), "");
+    await mkdir(join(backend, "dist"), { recursive: true });
+    await writeFile(join(backend, "dist", "internal.js"), "");
     expect(frameworkBackendPaths(here)).toEqual({
-      dispatch: join(backend, "dist", "index.js"),
       index: join(backend, "dist", "index.js"),
-      routeTable: join(backend, "dist", "routing", "route-table.js"),
+      internal: join(backend, "dist", "internal.js"),
     });
   });
 });
@@ -101,10 +98,10 @@ describe("collectBackendInputs", () => {
     await mkdir(endpointsDir, { recursive: true });
     await writeFile(join(endpointsDir, "a.ts"), "");
     await writeFile(join(endpointsDir, "b.md"), "");
-    await mkdir(join(backend, "src", "routing"), { recursive: true });
-    await writeFile(join(backend, "src", "routing", "route-table.ts"), "");
+    await mkdir(join(backend, "src"), { recursive: true });
+    await writeFile(join(backend, "src", "internal.ts"), "");
     const inputs = await collectBackendInputs(root, resolveConfig(), here);
     expect(inputs.endpointsFiles).toEqual(["a.ts"]);
-    expect(inputs.backend?.routeTable).toBe(join(backend, "src", "routing", "route-table.ts"));
+    expect(inputs.backend?.internal).toBe(join(backend, "src", "internal.ts"));
   });
 });
