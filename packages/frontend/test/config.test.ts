@@ -37,13 +37,13 @@ describe("resolveConfig", () => {
       resolveConfig({ openapi: { file: "spec.json", title: "API", version: "1" } }).openapi?.file,
     ).toBe("spec.json");
     expect(() => resolveConfig({ openapi: { title: "", version: "1" } })).toThrow(
-      "openapi.title must not be empty",
+      "openapi.title must be a non-empty string",
     );
     expect(() => resolveConfig({ openapi: { title: "API", version: "" } })).toThrow(
-      "openapi.version must not be empty",
+      "openapi.version must be a non-empty string",
     );
     expect(() => resolveConfig({ openapi: { file: "", title: "API", version: "1" } })).toThrow(
-      "openapi.file must be a relative path",
+      "openapi.file must not be empty",
     );
     expect(() =>
       resolveConfig({ openapi: { file: "/abs.json", title: "API", version: "1" } }),
@@ -115,7 +115,7 @@ describe("resolveConfig", () => {
       "images.quality must be an integer from 1 to 100",
     );
     expect(() => resolveConfig({ images: { transformer: "" } })).toThrow(
-      "images.transformer must be a relative path",
+      "images.transformer must not be empty",
     );
     expect(() => resolveConfig({ images: { transformer: "/abs/sharp.ts" } })).toThrow(
       "images.transformer must be a relative path: /abs/sharp.ts",
@@ -182,5 +182,93 @@ describe("resolveConfig cloudflare", () => {
     expect(() => resolveConfig({ cloudflare: { d1Bindings: ["DB"], kvBindings: ["DB"] } })).toThrow(
       "cloudflare.d1Bindings contains a name also declared in cloudflare.kvBindings: DB",
     );
+  });
+});
+
+describe("resolveConfig strict validation", () => {
+  it("rejects unknown keys at every level", () => {
+    expect(() => resolveConfig({ titel: "typo" } as never)).toThrow("unknown key: titel");
+    expect(() => resolveConfig({ images: { width: [100] } } as never)).toThrow(
+      "unknown key: images.width",
+    );
+    expect(() =>
+      resolveConfig({ openapi: { title: "A", version: "1", path: "x" } } as never),
+    ).toThrow("unknown key: openapi.path");
+    expect(() => resolveConfig({ cloudflare: { kv: [] } } as never)).toThrow(
+      "unknown key: cloudflare.kv",
+    );
+  });
+  it("rejects a config that is not an object", () => {
+    expect(() => resolveConfig("nope" as never)).toThrow("config must be an object");
+    expect(() => resolveConfig(null as never)).toThrow("config must be an object");
+    expect(() => resolveConfig([] as never)).toThrow("config must be an object");
+  });
+  it("validates title, lang, and clientNavigation types", () => {
+    expect(() => resolveConfig({ title: "" })).toThrow("title must be a non-empty string");
+    expect(() => resolveConfig({ title: 42 } as never)).toThrow("title must be a non-empty string");
+    expect(() => resolveConfig({ lang: "" })).toThrow("lang must be a non-empty string");
+    expect(() => resolveConfig({ lang: null } as never)).toThrow("lang must be a non-empty string");
+    expect(() => resolveConfig({ clientNavigation: "yes" } as never)).toThrow(
+      "clientNavigation must be a boolean",
+    );
+    expect(() => resolveConfig({ site: 42 } as never)).toThrow("site must be an absolute URL: 42");
+  });
+  it("validates nested object and array types", () => {
+    expect(() => resolveConfig({ images: "x" } as never)).toThrow("images must be an object");
+    expect(() => resolveConfig({ images: { widths: 100 } } as never)).toThrow(
+      "images.widths must be an array",
+    );
+    expect(() => resolveConfig({ images: { widths: "100" } } as never)).toThrow(
+      "images.widths must be an array",
+    );
+    expect(() => resolveConfig({ openapi: "x" } as never)).toThrow("openapi must be an object");
+    expect(() => resolveConfig({ openapi: { title: 1, version: "1" } } as never)).toThrow(
+      "openapi.title must be a non-empty string",
+    );
+    expect(() => resolveConfig({ cloudflare: [] } as never)).toThrow(
+      "cloudflare must be an object",
+    );
+    expect(() => resolveConfig({ cloudflare: { kvBindings: "SESSIONS" } } as never)).toThrow(
+      "cloudflare.kvBindings must be an array",
+    );
+    expect(() => resolveConfig({ cloudflare: { d1Bindings: "DB" } } as never)).toThrow(
+      "cloudflare.d1Bindings must be an array",
+    );
+    expect(() => resolveConfig({ cloudflare: { kvBindings: [42] } } as never)).toThrow(
+      "cloudflare.kvBindings entries must be binding names",
+    );
+  });
+  it("applies relative-path validation to transformer and openapi file", () => {
+    expect(() => resolveConfig({ images: { transformer: "../outside.ts" } })).toThrow(
+      'images.transformer must not contain ".." segments',
+    );
+    expect(() =>
+      resolveConfig({ openapi: { file: "../outside.json", title: "A", version: "1" } }),
+    ).toThrow('openapi.file must not contain ".." segments');
+    expect(() => resolveConfig({ images: { transformer: 42 } } as never)).toThrow(
+      "images.transformer must be a string",
+    );
+    expect(() => resolveConfig({ routesDir: 42 } as never)).toThrow("routesDir must be a string");
+  });
+  it("normalizes directory and file paths", () => {
+    const config = resolveConfig({
+      islandsDir: "./islands/",
+      routesDir: "./src//routes/",
+      serverFile: "./kamski.server.ts",
+      images: { transformer: "./tools//sharp.ts" },
+      openapi: { file: "./spec/openapi.json", title: "A", version: "1" },
+    });
+    expect(config.islandsDir).toBe("islands");
+    expect(config.routesDir).toBe("src/routes");
+    expect(config.serverFile).toBe("kamski.server.ts");
+    expect(config.images?.transformer).toBe("tools/sharp.ts");
+    expect(config.openapi?.file).toBe("spec/openapi.json");
+    expect(() => resolveConfig({ islandsDir: "./" })).toThrow("islandsDir must not be empty");
+    expect(() => resolveConfig({ islandsDir: "." })).toThrow("islandsDir must not be empty");
+  });
+  it("does not mutate the caller's nested objects", () => {
+    const images = { transformer: "./tools/sharp.ts" };
+    resolveConfig({ images });
+    expect(images.transformer).toBe("./tools/sharp.ts");
   });
 });

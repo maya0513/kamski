@@ -16,7 +16,7 @@ export interface KamskiConfig {
   cloudflare?: { kvBindings?: string[]; d1Bindings?: string[] };
 }
 
-export const DEFAULT_CONFIG: KamskiConfig = {
+const DEFAULT_CONFIG: KamskiConfig = {
   endpointsDir: "endpoints",
   feedsDir: "feeds",
   imagesDir: "images",
@@ -29,13 +29,59 @@ export const DEFAULT_CONFIG: KamskiConfig = {
   title: "kamski app",
 };
 
+const CONFIG_KEYS = new Set([
+  "routesDir",
+  "islandsDir",
+  "outDir",
+  "publicDir",
+  "endpointsDir",
+  "feedsDir",
+  "imagesDir",
+  "serverFile",
+  "title",
+  "lang",
+  "site",
+  "images",
+  "clientNavigation",
+  "openapi",
+  "cloudflare",
+]);
+
 export function defineConfig(partial?: Partial<KamskiConfig>): KamskiConfig {
   return resolveConfig(partial);
 }
 
-function assertRelativePath(label: string, value: string): void {
-  if (value.length === 0) {
-    throw new Error(`kamski config: ${label} must not be empty`);
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function assertRecord(label: string, value: unknown): asserts value is Record<string, unknown> {
+  if (!isRecord(value)) {
+    throw new Error(`kamski config: ${label} must be an object`);
+  }
+}
+
+function assertKnownKeys(
+  label: string,
+  value: Record<string, unknown>,
+  known: ReadonlySet<string>,
+): void {
+  for (const key of Object.keys(value)) {
+    if (!known.has(key)) {
+      throw new Error(`kamski config: unknown key: ${label}${key}`);
+    }
+  }
+}
+
+function assertNonEmptyString(label: string, value: unknown): asserts value is string {
+  if (typeof value !== "string" || value.length === 0) {
+    throw new Error(`kamski config: ${label} must be a non-empty string`);
+  }
+}
+
+function normalizeRelativePath(label: string, value: unknown): string {
+  if (typeof value !== "string") {
+    throw new Error(`kamski config: ${label} must be a string`);
   }
   if (value.startsWith("/")) {
     throw new Error(`kamski config: ${label} must be a relative path: ${value}`);
@@ -43,6 +89,14 @@ function assertRelativePath(label: string, value: string): void {
   if (value.split("/").includes("..")) {
     throw new Error(`kamski config: ${label} must not contain ".." segments: ${value}`);
   }
+  const normalized = value
+    .split("/")
+    .filter((segment) => segment !== "" && segment !== ".")
+    .join("/");
+  if (normalized.length === 0) {
+    throw new Error(`kamski config: ${label} must not be empty`);
+  }
+  return normalized;
 }
 
 function parseSiteUrl(site: string): URL {
@@ -53,7 +107,10 @@ function parseSiteUrl(site: string): URL {
   }
 }
 
-function normalizeSite(site: string): string {
+function normalizeSite(site: unknown): string {
+  if (typeof site !== "string") {
+    throw new Error(`kamski config: site must be an absolute URL: ${String(site)}`);
+  }
   const url = parseSiteUrl(site);
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error(`kamski config: site must be an http(s) URL: ${site}`);
@@ -61,7 +118,13 @@ function normalizeSite(site: string): string {
   return site.replace(/\/+$/u, "");
 }
 
-function validateImages(images: NonNullable<KamskiConfig["images"]>): void {
+function validateImages(value: unknown): NonNullable<KamskiConfig["images"]> {
+  assertRecord("images", value);
+  const images = { ...value } as NonNullable<KamskiConfig["images"]>;
+  assertKnownKeys("images.", images, new Set(["widths", "quality", "transformer"]));
+  if (images.widths !== undefined && !Array.isArray(images.widths)) {
+    throw new Error("kamski config: images.widths must be an array");
+  }
   for (const width of images.widths ?? []) {
     if (!Number.isInteger(width) || width <= 0) {
       throw new Error(`kamski config: images.widths must be positive integers: ${width}`);
@@ -74,36 +137,36 @@ function validateImages(images: NonNullable<KamskiConfig["images"]>): void {
     }
   }
   if (images.transformer !== undefined) {
-    const { transformer } = images;
-    if (transformer.length === 0 || transformer.startsWith("/")) {
-      throw new Error(`kamski config: images.transformer must be a relative path: ${transformer}`);
-    }
+    images.transformer = normalizeRelativePath("images.transformer", images.transformer);
   }
+  return images;
 }
 
-function validateOpenApi(openapi: NonNullable<KamskiConfig["openapi"]>): void {
-  if (openapi.title.length === 0) {
-    throw new Error("kamski config: openapi.title must not be empty");
+function validateOpenApi(value: unknown): NonNullable<KamskiConfig["openapi"]> {
+  assertRecord("openapi", value);
+  const openapi = { ...value } as NonNullable<KamskiConfig["openapi"]>;
+  assertKnownKeys("openapi.", openapi, new Set(["title", "version", "file"]));
+  assertNonEmptyString("openapi.title", openapi.title);
+  assertNonEmptyString("openapi.version", openapi.version);
+  if (openapi.file !== undefined) {
+    openapi.file = normalizeRelativePath("openapi.file", openapi.file);
   }
-  if (openapi.version.length === 0) {
-    throw new Error("kamski config: openapi.version must not be empty");
-  }
-  const file = openapi.file ?? "openapi.json";
-  if (file.length === 0 || file.startsWith("/")) {
-    throw new Error(`kamski config: openapi.file must be a relative path: ${file}`);
-  }
+  return openapi;
 }
 
 function validateBindingNames(
   label: "kvBindings" | "d1Bindings",
-  names: readonly string[],
+  names: readonly string[] | undefined,
   taken: ReadonlySet<string>,
 ): Set<string> {
+  if (names !== undefined && !Array.isArray(names)) {
+    throw new Error(`kamski config: cloudflare.${label} must be an array`);
+  }
   const seen = new Set<string>();
-  for (const name of names) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) {
+  for (const name of names ?? []) {
+    if (typeof name !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) {
       throw new Error(
-        `kamski config: cloudflare.${label} entries must be binding names (letters, digits, and underscores, not starting with a digit): ${name}`,
+        `kamski config: cloudflare.${label} entries must be binding names (letters, digits, and underscores, not starting with a digit): ${String(name)}`,
       );
     }
     if (name === "ASSETS") {
@@ -124,12 +187,20 @@ function validateBindingNames(
   return seen;
 }
 
-function validateCloudflare(cloudflare: NonNullable<KamskiConfig["cloudflare"]>): void {
-  const kvNames = validateBindingNames("kvBindings", cloudflare.kvBindings ?? [], new Set());
-  validateBindingNames("d1Bindings", cloudflare.d1Bindings ?? [], kvNames);
+function validateCloudflare(value: unknown): NonNullable<KamskiConfig["cloudflare"]> {
+  assertRecord("cloudflare", value);
+  const cloudflare = { ...value } as NonNullable<KamskiConfig["cloudflare"]>;
+  assertKnownKeys("cloudflare.", cloudflare, new Set(["kvBindings", "d1Bindings"]));
+  const kvNames = validateBindingNames("kvBindings", cloudflare.kvBindings, new Set());
+  validateBindingNames("d1Bindings", cloudflare.d1Bindings, kvNames);
+  return cloudflare;
 }
 
 export function resolveConfig(partial?: Partial<KamskiConfig>): KamskiConfig {
+  if (partial !== undefined) {
+    assertRecord("config", partial);
+    assertKnownKeys("", partial, CONFIG_KEYS);
+  }
   const merged: KamskiConfig = { ...DEFAULT_CONFIG, ...partial };
   for (const key of [
     "routesDir",
@@ -139,21 +210,26 @@ export function resolveConfig(partial?: Partial<KamskiConfig>): KamskiConfig {
     "endpointsDir",
     "feedsDir",
     "imagesDir",
+    "serverFile",
   ] as const) {
-    assertRelativePath(key, merged[key]);
+    merged[key] = normalizeRelativePath(key, merged[key]);
   }
-  assertRelativePath("serverFile", merged.serverFile);
+  assertNonEmptyString("title", merged.title);
+  assertNonEmptyString("lang", merged.lang);
+  if (merged.clientNavigation !== undefined && typeof merged.clientNavigation !== "boolean") {
+    throw new Error("kamski config: clientNavigation must be a boolean");
+  }
   if (merged.site !== undefined) {
     merged.site = normalizeSite(merged.site);
   }
   if (merged.images !== undefined) {
-    validateImages(merged.images);
+    merged.images = validateImages(merged.images);
   }
   if (merged.openapi !== undefined) {
-    validateOpenApi(merged.openapi);
+    merged.openapi = validateOpenApi(merged.openapi);
   }
   if (merged.cloudflare !== undefined) {
-    validateCloudflare(merged.cloudflare);
+    merged.cloudflare = validateCloudflare(merged.cloudflare);
   }
   return merged;
 }
