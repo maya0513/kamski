@@ -1,7 +1,8 @@
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Plugin } from "vite-plus";
 import type { FrameworkAlias } from "./framework-paths.ts";
-import type { ViteBuildOutput } from "./build-outputs.ts";
+import { serverEntryTypesSource } from "./entry-sources.ts";
 import { loadVite } from "./lazy-vite.ts";
 import {
   assertWorkersBundleFreeOfNodeBuiltins,
@@ -9,6 +10,26 @@ import {
   moduleRecorderPlugin,
   type WorkersVariantPair,
 } from "./workers-variants.ts";
+
+export interface ViteBuildOutput {
+  output: { fileName: string }[];
+}
+
+export async function writeServerEntryTypes(args: {
+  serverDir: string;
+  frameworkInternal: string;
+  workers: boolean;
+}): Promise<void> {
+  const source = serverEntryTypesSource(args.frameworkInternal),
+    names = args.workers
+      ? ["entry-server.d.ts", "entry-server.workers.d.ts"]
+      : ["entry-server.d.ts"];
+  await Promise.all(
+    names.map(async (name) => {
+      await writeFile(join(args.serverDir, name), source);
+    }),
+  );
+}
 
 export function baseViteOptions(root: string, alias: FrameworkAlias[]): Record<string, unknown> {
   return {
@@ -73,10 +94,14 @@ export async function buildServerBundles(args: {
             return files;
           },
           entry: args.serverEntry,
-          frameworkInternal: args.frameworkInternal,
           pairs: args.variantPairs,
           workDir: args.workDir,
         });
+  await writeServerEntryTypes({
+    frameworkInternal: args.frameworkInternal,
+    serverDir,
+    workers: workersBundleFiles !== null,
+  });
   await assertWorkersBundleFreeOfNodeBuiltins({
     bundleDir: serverDir,
     files: workersBundleFiles ?? mainBundleFiles,

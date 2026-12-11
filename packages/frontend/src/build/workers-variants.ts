@@ -3,7 +3,6 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import type { Plugin } from "vite-plus";
 import type { KamskiConfig } from "../config.ts";
-import { serverEntryTypesSource } from "./server-entry.ts";
 
 export interface WorkersVariantPair {
   base: string;
@@ -187,17 +186,12 @@ export async function prepareWorkersVariants(args: {
 export async function buildWorkersVariantBundle(args: {
   buildBundle(entry: string, plugins: Plugin[], emptyOutDir: boolean): Promise<readonly string[]>;
   entry: string;
-  frameworkInternal: string;
   pairs: readonly WorkersVariantPair[];
   workDir: string;
 }): Promise<readonly string[]> {
   const workersEntry = join(args.workDir, "entry-server.workers.tsx");
   await writeFile(workersEntry, await readFile(args.entry, "utf8"));
   const files = await args.buildBundle(workersEntry, [workersVariantPlugin(args.pairs)], false);
-  await writeFile(
-    join(args.workDir, "server", "entry-server.workers.d.ts"),
-    serverEntryTypesSource(args.frameworkInternal),
-  );
   return files;
 }
 

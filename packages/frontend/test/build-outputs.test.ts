@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { writeBuildExtras, writeFeedFiles, writeSitemap } from "../src/build/build-outputs.ts";
+import { writeFeedFiles, writeOutDirExtras, writeSitemap } from "../src/build/build-outputs.ts";
 
 describe("writeSitemap", () => {
   it("records the written sitemap path and writes the document", async () => {
@@ -33,7 +33,7 @@ describe("writeFeedFiles", () => {
   });
 });
 
-describe("writeBuildExtras", () => {
+describe("writeOutDirExtras", () => {
   it("excludes the 404 and 500 pages from the sitemap", async () => {
     const root = await mkdtemp(join(tmpdir(), "kamski-outputs-")),
       outDir = join(root, "dist"),
@@ -41,20 +41,16 @@ describe("writeBuildExtras", () => {
       written: string[] = [];
     await mkdir(outDir, { recursive: true });
     await mkdir(join(workDir, "server"), { recursive: true });
-    await writeBuildExtras({
+    await writeOutDirExtras({
       feedOutputs: [],
-      frameworkInternal: "/fw/internal.js",
       imageFiles: [],
       outDir,
       pagePaths: ["/", "/about", "/404", "/500"],
       root,
       site: "https://example.com",
-      stagingDir: join(root, "staging"),
       workDir,
       written,
     });
-    const entryTypes = await readFile(join(workDir, "server", "entry-server.d.ts"), "utf8");
-    expect(entryTypes).toContain('from "/fw/internal.js"');
     const xml = await readFile(join(outDir, "sitemap.xml"), "utf8");
     expect(xml).toContain("<loc>https://example.com/</loc>");
     expect(xml).toContain("<loc>https://example.com/about</loc>");

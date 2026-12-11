@@ -1,7 +1,6 @@
 import { readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { build as viteBuild } from "vite-plus";
 import { assertServerEntryModule, loadAppConfig } from "../build/build.ts";
 import { frameworkAlias, frameworkEntries } from "../build/framework-paths.ts";
 import {
@@ -11,17 +10,16 @@ import {
   scanFiles,
   scanIslandFiles,
 } from "../build/build-helpers.ts";
-import { writeServerEntry } from "../build/build-outputs.ts";
+import {
+  bundleClientAssets,
+  writeClientEntries,
+  writeServerEntry,
+} from "../build/build-outputs.ts";
 import { generateClientModuleEarly } from "../build/client-module.ts";
 import { collectBackendInputs } from "../build/backend-inputs.ts";
 import { generateImages } from "../build/image-generation.ts";
 import { pageCacheModuleSource } from "../build/page-cache-source.ts";
-import { baseViteOptions } from "../build/server-bundle.ts";
-import {
-  islandEntrySource,
-  loaderEntrySource,
-  serverEntryTypesSource,
-} from "../build/server-entry.ts";
+import { buildServerBundle, writeServerEntryTypes } from "../build/server-bundle.ts";
 import { prepareWorkersVariants } from "../build/workers-variants.ts";
 import type { KamskiConfig } from "../config.ts";
 import { islandNameFromFile } from "../render/island.ts";
@@ -82,58 +80,46 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
           await rm(join(ctx.workDir, file));
         }),
     );
-    const loaderEntry = join(ctx.workDir, "entry-client.tsx");
-    await writeFile(
-      loaderEntry,
-      loaderEntrySource(framework.client, { navigation: config.clientNavigation === true }),
-    );
-    const islandInputs: Record<string, string> = {};
-    await Promise.all(
-      islandFiles.map(async (file) => {
-        const name = islandNameFromFile(file),
-          entry = join(ctx.workDir, `entry-island-${name}.tsx`);
-        await writeFile(entry, islandEntrySource(join(islandsAbs, file)));
-        islandInputs[`islands/${name}`] = entry;
-      }),
-    );
+    const entries = await writeClientEntries({
+      frameworkClient: framework.client,
+      islandFiles,
+      islandsAbs,
+      navigation: config.clientNavigation === true,
+      workDir: ctx.workDir,
+    });
     const alias = frameworkAlias(framework, backendInputs.backend?.index ?? null);
     await generateClientModuleEarly({
       buildBundle: async (entry, outDir) => {
-        await viteBuild({
-          ...baseViteOptions(ctx.root, alias),
-          build: { emptyOutDir: true, outDir, ssr: entry },
-          ssr: { external: ["@preact/signals", "@preact/signals-core"] },
-        });
+        await buildServerBundle({ alias, entry, outDir, root: ctx.root });
       },
       endpointsAbsDir: backendInputs.endpointsAbsDir,
       endpointsFiles: backendInputs.endpointsFiles,
       workDir: ctx.workDir,
     });
-    await viteBuild({
-      ...baseViteOptions(ctx.root, alias),
-      build: { emptyOutDir: true, outDir: join(ctx.workDir, "server"), ssr: serverEntry },
-      ssr: { external: ["@preact/signals", "@preact/signals-core"] },
+    await buildServerBundle({
+      alias,
+      entry: serverEntry,
+      outDir: join(ctx.workDir, "server"),
+      root: ctx.root,
     });
-    await writeFile(
-      join(ctx.workDir, "server", "entry-server.d.ts"),
-      serverEntryTypesSource(framework.internal),
-    );
+    await writeServerEntryTypes({
+      frameworkInternal: framework.internal,
+      serverDir: join(ctx.workDir, "server"),
+      workers: false,
+    });
     ctx.stamp += 1;
     const mod = assertServerEntryModule(
       await import(`${pathToFileURL(ctx.bundleFile).href}?t=${ctx.stamp}`),
     );
     await mod.enumerateStaticPaths();
     const feedOutputs = await mod.renderFeeds();
-    await viteBuild({
-      ...baseViteOptions(ctx.root, alias),
-      build: {
-        emptyOutDir: true,
-        lib: { entry: { client: loaderEntry, ...islandInputs }, formats: ["es"] },
-        outDir: ctx.assetsDir,
-        rolldownOptions: {
-          output: { chunkFileNames: "shared-[hash].js", entryFileNames: "[name].js" },
-        },
-      },
+    await bundleClientAssets({
+      alias,
+      entries,
+      frameworkClient: framework.client,
+      minify: false,
+      outDir: ctx.assetsDir,
+      root: ctx.root,
     });
     const state: DevState = {
       config,

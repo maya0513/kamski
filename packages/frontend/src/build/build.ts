@@ -4,8 +4,9 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { collectBackendInputs } from "./backend-inputs.ts";
 import {
-  buildClientAssets,
-  writeBuildExtras,
+  bundleClientAssets,
+  writeClientEntries,
+  writeOutDirExtras,
   writeRenderedPages,
   writeServerEntry,
 } from "./build-outputs.ts";
@@ -239,20 +240,26 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
 
   const written: string[] = [];
   const navigation = config.clientNavigation === true;
-  const loaderSrc =
-    islandFiles.length > 0 || navigation
-      ? await buildClientAssets({
-          root,
-          workDir,
-          outDir,
-          islandFiles,
-          islandsAbs,
-          frameworkClient: framework.client,
-          alias,
-          written,
-          navigation,
-        })
-      : undefined;
+  let loaderSrc: string | undefined;
+  if (islandFiles.length > 0 || navigation) {
+    const entries = await writeClientEntries({
+      frameworkClient: framework.client,
+      islandFiles,
+      islandsAbs,
+      navigation,
+      workDir,
+    });
+    await bundleClientAssets({
+      alias,
+      entries,
+      frameworkClient: framework.client,
+      minify: true,
+      outDir: join(outDir, "assets"),
+      root,
+      written,
+    });
+    loaderSrc = "/assets/client.js";
+  }
 
   await writeRenderedPages({
     config,
@@ -264,15 +271,13 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     written,
   });
   await copyPublicFiles({ outDir, publicDir: config.publicDir, root, written });
-  await writeBuildExtras({
+  await writeOutDirExtras({
     feedOutputs,
-    frameworkInternal: framework.internal,
     imageFiles: images.files,
     outDir,
     pagePaths: routes.map((route) => route.path),
     root,
     site: config.site,
-    stagingDir: workDir,
     workDir,
     written,
   });

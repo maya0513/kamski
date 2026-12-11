@@ -122,10 +122,9 @@ describe("workers variant file writing", () => {
     ]);
   });
 
-  it("waits for the entry write, bundle build, and declaration write", async () => {
+  it("waits for the entry write and bundle build", async () => {
     fsState.calls.length = 0;
     fsState.arm("writeFile:/work/entry-server.workers.tsx");
-    fsState.arm("writeFile:/work/server/entry-server.workers.d.ts");
     const { promise: buildGate, resolve: releaseBuild } = Promise.withResolvers<undefined>(),
       built: unknown[][] = [];
     const building = buildWorkersVariantBundle({
@@ -135,7 +134,6 @@ describe("workers variant file writing", () => {
         return ["entry-server.workers.js"];
       },
       entry: "/work/entry-server.tsx",
-      frameworkInternal: "/fw/internal.ts",
       pairs: [pair],
       workDir: "/work",
     });
@@ -146,14 +144,7 @@ describe("workers variant file writing", () => {
     expect(built).toHaveLength(1);
     expect(built[0]?.[0]).toBe("/work/entry-server.workers.tsx");
     expect(built[0]?.[2]).toBe(false);
-    expect(
-      fsState.calls.some(
-        (call) => call[0] === "writeFile" && call[1] === "/work/server/entry-server.workers.d.ts",
-      ),
-    ).toBe(false);
     releaseBuild(undefined);
-    await expectPending(building);
-    release("writeFile:/work/server/entry-server.workers.d.ts");
     await expect(building).resolves.toEqual(["entry-server.workers.js"]);
     expect(fsState.calls).toContainEqual([
       "writeFile",
