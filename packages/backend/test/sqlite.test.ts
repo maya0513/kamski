@@ -129,6 +129,38 @@ describe("createSqliteSessionStore persistence", () => {
   });
 });
 
+describe("createSqliteSessionStore parent directory", () => {
+  it("creates missing parent directories", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kamski-sqlite-"));
+    try {
+      const path = join(dir, "nested", "deeper", "sessions.db"),
+        store = createSqliteSessionStore<Data>({ path });
+      await store.set("a", { userId: "7" });
+      await expect(store.get("a")).resolves.toEqual({
+        data: { userId: "7" },
+        expiresAt: undefined,
+      });
+      store.close();
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  it("accepts in-memory paths without creating directories", async () => {
+    await Promise.all(
+      [":memory:", "file::memory:"].map(async (path) => {
+        const store = createSqliteSessionStore<Data>({ path });
+        await store.set("a", { userId: "7" });
+        await expect(store.get("a")).resolves.toEqual({
+          data: { userId: "7" },
+          expiresAt: undefined,
+        });
+        store.close();
+      }),
+    );
+  });
+});
+
 describe("createSqliteSessionStore expiry", () => {
   it("expires a value once its ttl has passed and removes the row on get", async () => {
     const temp = tempStore<Data>();

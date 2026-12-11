@@ -255,6 +255,32 @@ describe("createSqlitePageCacheStore persistence", () => {
   });
 });
 
+describe("createSqlitePageCacheStore parent directory", () => {
+  it("creates missing parent directories", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kamski-page-cache-"));
+    try {
+      const path = join(dir, "nested", "deeper", "cache.db"),
+        store = createSqlitePageCacheStore({ path });
+      await store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
+      await expect(store.get("a")).resolves.toEqual(cachedPage("one"));
+      store.close();
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  it("accepts in-memory paths without creating directories", async () => {
+    await Promise.all(
+      [":memory:", "file::memory:"].map(async (path) => {
+        const store = createSqlitePageCacheStore({ path });
+        await store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
+        await expect(store.get("a")).resolves.toEqual(cachedPage("one"));
+        store.close();
+      }),
+    );
+  });
+});
+
 describe("createSqlitePageCacheStore failures", () => {
   it("rolls back and rethrows when a write fails midway", async () => {
     const temp = tempStore(),

@@ -1,3 +1,5 @@
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 export type SqliteParam = string | number | null;
@@ -14,6 +16,9 @@ export interface SqliteDriver {
 }
 
 export function openSqliteDriver(path: string): SqliteDriver {
+  if (path !== ":memory:" && !path.startsWith("file:")) {
+    mkdirSync(dirname(path), { recursive: true });
+  }
   const db = new DatabaseSync(path);
   return {
     close: (): void => {

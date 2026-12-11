@@ -1,7 +1,6 @@
 import { createSessionManager, type SessionStore } from "@kamski-js/backend";
 import { createSqliteSessionStore } from "@kamski-js/backend/sqlite";
-import { mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type { Role } from "./data.ts";
 
 export interface SessionData {
@@ -11,7 +10,6 @@ export interface SessionData {
 }
 
 const dbPath = join(process.cwd(), ".data", "sessions.db");
-mkdirSync(dirname(dbPath), { recursive: true });
 
 export const sessionStore: SessionStore<SessionData> = createSqliteSessionStore<SessionData>({
   path: dbPath,
