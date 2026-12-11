@@ -1,7 +1,7 @@
 import type { ServerEntryModule } from "../build/build.ts";
 import {
   applyMiddleware as applyMiddlewareShared,
-  documentResponse,
+  errorResponse as errorResponseShared,
   notFoundResponse as notFoundResponseShared,
   outcomeToResponse as outcomeToResponseShared,
   type PageResponseOptions,
@@ -12,7 +12,6 @@ const VITE_CLIENT_SCRIPT = '<script type="module" src="/@vite/client"></script>'
 export const RELOAD_PATH = "/__kamski/reload";
 const RELOAD_SCRIPT = `<script>new EventSource("${RELOAD_PATH}").addEventListener("message", () => { location.reload(); });</script>`;
 
-type Rendered = Extract<Awaited<ReturnType<ServerEntryModule["renderRoute"]>>, { page: unknown }>;
 type RenderOutcome = Awaited<ReturnType<ServerEntryModule["renderRoute"]>>;
 
 function devPageOptions(state: DevState, loaderSrc: string): PageResponseOptions {
@@ -24,27 +23,11 @@ function devPageOptions(state: DevState, loaderSrc: string): PageResponseOptions
   };
 }
 
-export function pageResponse(args: {
-  status: number;
-  state: DevState;
-  rendered: Rendered;
-  loaderSrc: string;
-}): Response {
-  return documentResponse({
-    ...devPageOptions(args.state, args.loaderSrc),
-    rendered: args.rendered,
-    status: args.status,
-  });
-}
-
 export async function notFoundResponse(state: DevState, loaderSrc: string): Promise<Response> {
   const response = await notFoundResponseShared({
     ...devPageOptions(state, loaderSrc),
     hasNotfound: state.hasNotfound,
-    render404: async () => {
-      const rendered = await state.module.renderRoute("/404", "/404", {}, state.config);
-      return rendered;
-    },
+    renderer: state.module,
   });
   return response;
 }
@@ -67,10 +50,21 @@ export async function outcomeToResponse(args: {
     ...devPageOptions(args.state, args.loaderSrc),
     hasNotfound: args.state.hasNotfound,
     outcome: args.outcome,
-    render404: async () => {
-      const rendered = await args.state.module.renderRoute("/404", "/404", {}, args.state.config);
-      return rendered;
-    },
+    renderer: args.state.module,
+  });
+  return response;
+}
+
+export async function errorResponse(args: {
+  state: DevState;
+  loaderSrc: string;
+  error: unknown;
+}): Promise<Response> {
+  const response = await errorResponseShared({
+    ...devPageOptions(args.state, args.loaderSrc),
+    fallbackText: args.error instanceof Error ? args.error.message : String(args.error),
+    hasError: args.state.hasError,
+    renderer: args.state.module,
   });
   return response;
 }

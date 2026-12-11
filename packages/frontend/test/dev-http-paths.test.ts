@@ -209,7 +209,7 @@ describe("createRequestHandler path handling", () => {
 });
 
 describe("createRequestHandler error page details", () => {
-  it("renders the /500 route with the client loader when rendering throws", async () => {
+  it("renders the /500 route with the dev loader when rendering throws", async () => {
     const calls: string[] = [];
     const module = fakeModule({
       renderRoute: async (pattern) => {
@@ -240,13 +240,14 @@ describe("createRequestHandler error page details", () => {
         throw new Error("dev render boom");
       },
     });
-    const { server, port } = await startFakeServer(module, { hasError: true });
+    const { server, port, workDir } = await startFakeServer(module, { hasError: true });
     try {
       const res = await fetch(`http://127.0.0.1:${port}/live`);
       expect(res.status).toBe(500);
       const html = await res.text();
       expect(html).toContain("dev-error-body");
-      expect(html).toContain('src="/assets/client.js"');
+      expect(html).toContain(`src="/@fs/${join(workDir, "entry-client.tsx")}"`);
+      expect(html).not.toContain('src="/assets/client.js"');
       expect(calls).toEqual(["/live", "/500"]);
     } finally {
       await closeServer(server);

@@ -6,9 +6,9 @@ import type { DevContext, DevState } from "./dev-context.ts";
 import {
   RELOAD_PATH,
   applyMiddleware,
+  errorResponse,
   notFoundResponse,
   outcomeToResponse,
-  pageResponse,
 } from "./dev-render.ts";
 import {
   applyQueuedSetCookies,
@@ -21,6 +21,10 @@ import {
 import { sendFetchResponse, toFetchRequest } from "@kamski-js/backend/node";
 import { textResponse } from "../routing/page-response.ts";
 import { devAssetsResponse, devGeneratedAndPublicResponse, sendText } from "./dev-static.ts";
+
+function devLoaderSrc(ctx: DevContext): string {
+  return `/@fs/${join(ctx.workDir, "entry-client.tsx")}`;
+}
 
 async function delegateToVite(
   ctx: DevContext,
@@ -145,7 +149,7 @@ async function handleBuiltRequest(options: {
   state: DevState;
 }): Promise<void> {
   const { ctx, holder, pathname, req, res, state } = options;
-  const loaderSrc = `/@fs/${join(ctx.workDir, "entry-client.tsx")}`;
+  const loaderSrc = devLoaderSrc(ctx);
   const request = await toFetchRequest(req);
   holder.request = request;
   const backendResponse = await state.module.executeBackend(request);
@@ -258,23 +262,10 @@ async function sendError(args: {
     return;
   }
   const state = "state" in ctx.status ? ctx.status.state : null;
-  let response: Response | null = null;
-  if (state?.hasError === true) {
-    try {
-      const rendered = await state.module.renderRoute("/500", "/500", {}, state.config);
-      if ("page" in rendered) {
-        response = pageResponse({
-          loaderSrc: "/assets/client.js",
-          rendered,
-          state,
-          status: 500,
-        });
-      }
-    } catch {
-      response = null;
-    }
-  }
-  response ??= textResponse(500, error instanceof Error ? error.message : String(error));
+  let response =
+    state === null
+      ? textResponse(500, error instanceof Error ? error.message : String(error))
+      : await errorResponse({ error, loaderSrc: devLoaderSrc(ctx), state });
   if (holder.request !== undefined) {
     response = applyQueuedSetCookies(holder.request, response);
   }

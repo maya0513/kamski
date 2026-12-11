@@ -13,10 +13,9 @@ import type { PageMeta } from "./manifest.ts";
 import type { Middleware } from "./middleware.ts";
 import {
   applyMiddleware,
-  documentResponse,
+  errorResponse,
   notFoundResponse as notFoundPageResponse,
   outcomeToResponse,
-  textResponse,
   type PageResponseOptions,
 } from "./page-response.ts";
 import type { RenderedPage } from "../render/render.ts";
@@ -111,27 +110,9 @@ async function notFoundResponse(app: RuntimeApp): Promise<Response> {
   const response = await notFoundPageResponse({
     ...pageOptions(app),
     hasNotfound: app.hasNotfound,
-    render404: async () => {
-      const rendered = await app.entry.renderRoute("/404", "/404", {}, app.config);
-      return rendered;
-    },
+    renderer: app.entry,
   });
   return response;
-}
-
-async function errorResponse(app: RuntimeApp): Promise<Response> {
-  let page: Response | null = null;
-  if (app.hasError) {
-    try {
-      const rendered = await app.entry.renderRoute("/500", "/500", {}, app.config);
-      if ("page" in rendered) {
-        page = documentResponse({ ...pageOptions(app), rendered, status: 500 });
-      }
-    } catch {
-      page = null;
-    }
-  }
-  return page ?? textResponse(500, "internal error");
 }
 
 export function createRuntimeHandler(
@@ -155,10 +136,7 @@ export function createRuntimeHandler(
         ...pageOptions(app),
         hasNotfound: app.hasNotfound,
         outcome: rendered,
-        render404: async () => {
-          const notFound = await app.entry.renderRoute("/404", "/404", {}, app.config);
-          return notFound;
-        },
+        renderer: app.entry,
       });
       if (response !== null) {
         return response;
@@ -204,7 +182,15 @@ export function createRuntimeHandler(
       if (hooks !== null && snapshot !== null) {
         notifyError(hooks, { ctx, error, snapshot });
       }
-      return applyQueuedSetCookies(request, await errorResponse(app));
+      return applyQueuedSetCookies(
+        request,
+        await errorResponse({
+          ...pageOptions(app),
+          fallbackText: "internal error",
+          hasError: app.hasError,
+          renderer: app.entry,
+        }),
+      );
     }
   };
 }

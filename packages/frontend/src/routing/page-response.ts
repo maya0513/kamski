@@ -11,6 +11,15 @@ export interface PageResponseOptions {
   transformHtml?: ((html: string) => string) | undefined;
 }
 
+export interface PageRenderer {
+  renderRoute(
+    pattern: string,
+    pathname: string,
+    params: Record<string, string>,
+    config: KamskiConfig,
+  ): Promise<RuntimeRenderResult>;
+}
+
 export function textResponse(status: number, body: string): Response {
   return new Response(body, {
     headers: { "content-type": "text/plain; charset=utf-8" },
@@ -43,11 +52,11 @@ export function documentResponse(
 export async function notFoundResponse(
   options: PageResponseOptions & {
     hasNotfound: boolean;
-    render404(): Promise<RuntimeRenderResult>;
+    renderer: PageRenderer;
   },
 ): Promise<Response> {
   if (options.hasNotfound) {
-    const rendered = await options.render404();
+    const rendered = await options.renderer.renderRoute("/404", "/404", {}, options.config);
     if ("page" in rendered) {
       return documentResponse({ ...options, rendered, status: 404 });
     }
@@ -55,11 +64,32 @@ export async function notFoundResponse(
   return textResponse(404, "not found");
 }
 
+export async function errorResponse(
+  options: PageResponseOptions & {
+    fallbackText: string;
+    hasError: boolean;
+    renderer: PageRenderer;
+  },
+): Promise<Response> {
+  let page: Response | null = null;
+  if (options.hasError) {
+    try {
+      const rendered = await options.renderer.renderRoute("/500", "/500", {}, options.config);
+      if ("page" in rendered) {
+        page = documentResponse({ ...options, rendered, status: 500 });
+      }
+    } catch {
+      page = null;
+    }
+  }
+  return page ?? textResponse(500, options.fallbackText);
+}
+
 export async function outcomeToResponse(
   options: PageResponseOptions & {
     outcome: RuntimeRenderResult;
     hasNotfound: boolean;
-    render404(): Promise<RuntimeRenderResult>;
+    renderer: PageRenderer;
   },
 ): Promise<Response | null> {
   const { config, loaderSrc, outcome } = options;
