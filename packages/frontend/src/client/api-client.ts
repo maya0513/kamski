@@ -1,121 +1,41 @@
-import type { Infer, Issue, Schema, SseOutput } from "@kamski-js/backend";
+import { ApiError, isValidationFailure, ValidationError } from "./api-error.ts";
+import type {
+  ApiCallInput,
+  ApiCallOutput,
+  ApiClientOptions,
+  ApiEventSource,
+  ApiEventSourceFactory,
+  ApiFetch,
+  ApiRequestInput,
+  ApiRouteData,
+  SseHandlersOf,
+  SseKeyOf,
+  SseListener,
+  SseSubscription,
+} from "./api-types.ts";
 import { createFormControls, type FormControls, type FormValuesOf } from "./form.ts";
 
-export type ValidationIssue = Issue;
-
-export class ApiError extends Error {
-  public readonly status: number;
-  public readonly body: unknown;
-
-  public constructor(status: number, body: unknown) {
-    super(`api request failed with status ${status}`);
-    this.name = "ApiError";
-    this.status = status;
-    this.body = body;
-  }
-}
-
-export class ValidationError extends ApiError {
-  public readonly issues: ValidationIssue[];
-
-  public constructor(issues: ValidationIssue[], body: unknown) {
-    super(400, body);
-    this.name = "ValidationError";
-    this.issues = issues;
-  }
-}
-
-type SchemaOutputOf<X> = X extends { readonly kamskiMultipart: true; readonly schema?: infer S }
-  ? SchemaOutputOf<S>
-  : X extends { readonly _output?: infer T }
-    ? T
-    : unknown;
-
-type SchemaInputOf<X> = X extends { readonly kamskiMultipart: true; readonly schema?: infer S }
-  ? SchemaInputOf<S>
-  : X extends { readonly _input?: infer I }
-    ? unknown extends I
-      ? SchemaOutputOf<X>
-      : I
-    : SchemaOutputOf<X>;
-
-export type ApiCallInput<E> = E extends { readonly __types?: { input: infer S } }
-  ? {
-      [K in keyof S as unknown extends SchemaInputOf<S[K]> ? never : K]: SchemaInputOf<S[K]>;
-    }
-  : Record<string, never>;
-
-export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O } }
-  ? O extends SseOutput
-    ? never
-    : O
-  : unknown;
-
-type SseEventMapOf<E> = E extends { readonly __types?: { output: infer O } }
-  ? O extends SseOutput<infer Ev>
-    ? Ev
-    : never
-  : never;
-
-export type ApiCallEvents<E> =
-  SseEventMapOf<E> extends Record<string, Schema<unknown>>
-    ? { [K in keyof SseEventMapOf<E>]: Infer<SseEventMapOf<E>[K]> }
-    : never;
-
-export type SseHandlersOf<E> = {
-  [K in keyof ApiCallEvents<E>]?: (data: ApiCallEvents<E>[K]) => void;
-} & { onError?(error: unknown): void };
-
-type SseKeyOf<Map> = {
-  [K in keyof Map]: ApiCallEvents<Map[K]> extends never ? never : K;
-}[keyof Map] &
-  string;
-
-export interface SseSubscription {
-  close(): void;
-}
-
-export type SseListener = (event: MessageEvent<string>) => void;
-
-export interface ApiEventSource {
-  addEventListener(type: string, listener: SseListener): void;
-  removeEventListener(type: string, listener: SseListener): void;
-  close(): void;
-}
-
-export type ApiEventSourceFactory = (url: string) => ApiEventSource;
-
-export interface ApiBodyField {
-  array?: boolean;
-  kind?: string;
-  required?: boolean;
-}
-
-export interface ApiRouteData {
-  key: string;
-  method: string;
-  path: string;
-  multipart?: boolean;
-  sse?: boolean;
-  bodyFields?: Record<string, ApiBodyField>;
-  formUnavailable?: boolean;
-}
-
-export interface ApiRequestInput {
-  params?: Record<string, unknown>;
-  query?: Record<string, unknown>;
-  body?: unknown;
-}
-
-export type ApiFetch = (url: string, init: RequestInit) => Promise<Response>;
-
-export interface ApiClientOptions {
-  baseUrl?: string;
-  fetch?: ApiFetch;
-  headers?: Record<string, string>;
-  csrfCookieName?: string;
-  eventSource?: ApiEventSourceFactory;
-}
+export {
+  ApiError,
+  isValidationFailure,
+  ValidationError,
+  type ValidationIssue,
+} from "./api-error.ts";
+export type {
+  ApiBodyField,
+  ApiCallEvents,
+  ApiCallInput,
+  ApiCallOutput,
+  ApiClientOptions,
+  ApiEventSource,
+  ApiEventSourceFactory,
+  ApiFetch,
+  ApiRequestInput,
+  ApiRouteData,
+  SseHandlersOf,
+  SseListener,
+  SseSubscription,
+} from "./api-types.ts";
 
 export interface ApiClient<Map> {
   request<K extends keyof Map & string>(
@@ -130,14 +50,26 @@ export interface ApiClient<Map> {
   ): SseSubscription;
 }
 
-function scalarText(value: unknown, where: string): string {
+function scalarText(
+  value: unknown,
+  where: string,
+  kinds = "string, number, boolean, or bigint",
+): string {
   if (typeof value === "string") {
     return value;
   }
   if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
     return String(value);
   }
-  throw new TypeError(`${where} must be a string, number, boolean, or bigint`);
+  throw new TypeError(`${where} must be a ${kinds}`);
+}
+
+function paramValue(input: ApiRequestInput, name: string, path: string): unknown {
+  const value = input.params?.[name];
+  if (value === undefined) {
+    throw new Error(`missing param "${name}" for ${path}`);
+  }
+  return value;
 }
 
 function buildUrl(path: string, input: ApiRequestInput): string {
@@ -145,11 +77,7 @@ function buildUrl(path: string, input: ApiRequestInput): string {
   for (const segment of path.split("/")) {
     if (segment.startsWith("[...") && segment.endsWith("]")) {
       const name = segment.slice(4, -1),
-        value = input.params?.[name];
-      if (value === undefined) {
-        throw new Error(`missing param "${name}" for ${path}`);
-      }
-      const text = scalarText(value, `param "${name}"`);
+        text = scalarText(paramValue(input, name, path), `param "${name}"`);
       if (text !== "") {
         segments.push(
           text
@@ -160,11 +88,8 @@ function buildUrl(path: string, input: ApiRequestInput): string {
       }
     } else if (segment.startsWith("[") && segment.endsWith("]")) {
       const name = segment.slice(1, -1),
-        value = input.params?.[name];
-      if (value === undefined) {
-        throw new Error(`missing param "${name}" for ${path}`);
-      }
-      segments.push(encodeURIComponent(scalarText(value, `param "${name}"`)));
+        text = scalarText(paramValue(input, name, path), `param "${name}"`);
+      segments.push(encodeURIComponent(text));
     } else {
       segments.push(segment);
     }
@@ -197,16 +122,6 @@ function parseBody(text: string): unknown {
   }
 }
 
-export function isValidationFailure(
-  body: unknown,
-): body is { error: "validation_failed"; issues: ValidationIssue[] } {
-  if (typeof body !== "object" || body === null) {
-    return false;
-  }
-  const record = body as Record<string, unknown>;
-  return record.error === "validation_failed" && Array.isArray(record.issues);
-}
-
 const DEFAULT_CSRF_COOKIE_NAME = "kamski_csrf";
 
 export function readCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE_NAME): string | null {
@@ -231,22 +146,15 @@ export function clearCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE_NAME): v
   document.cookie = `${cookieName}=; Max-Age=0; Path=/`;
 }
 
-function formFieldText(value: unknown, name: string): string {
-  if (typeof value === "string") {
-    return value;
-  }
-  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
-    return String(value);
-  }
-  throw new TypeError(`body field "${name}" must be a string, number, boolean, bigint, or file`);
-}
-
 function appendFormValue(data: FormData, name: string, value: unknown): void {
   if (value instanceof Blob) {
     data.append(name, value);
     return;
   }
-  data.append(name, formFieldText(value, name));
+  data.append(
+    name,
+    scalarText(value, `body field "${name}"`, "string, number, boolean, bigint, or file"),
+  );
 }
 
 function appendFormField(data: FormData, name: string, value: unknown): void {

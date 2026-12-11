@@ -165,13 +165,20 @@ export default defineConfig({
       },
       {
         // 宣言由来の型と実行時の変換の接続点はこのファイルの1か所だけ。
-        // エラー型2つは継承関係そのものが主題のため同居させる。
         // CSRF トークンの読み取りは document.cookie が仕組みそのもの。
         files: ["src/client/api-client.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
-          "max-classes-per-file": "off",
           "unicorn/no-document-cookie": "off",
+        },
+      },
+      {
+        // エラー型2つは継承関係そのものが主題のため同居させる。
+        // 検証失敗の応答形の判定は動的境界のため型表明を解く。
+        files: ["src/client/api-error.ts"],
+        rules: {
+          "max-classes-per-file": "off",
+          "typescript/no-unsafe-type-assertion": "off",
         },
       },
       {
@@ -323,6 +330,7 @@ export default defineConfig({
         "src/ts-reset.d.ts",
         "src/cli/cli-entry.ts",
         "src/routing/middleware.ts",
+        "src/client/api-types.ts",
       ],
       // 全指標100%を下回ったら落とす。
       thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },

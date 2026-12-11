@@ -1,10 +1,6 @@
 import type { FileValue, FileValueBrand } from "@kamski-js/backend";
-import {
-  ValidationError,
-  type ApiBodyField,
-  type ApiCallInput,
-  type ValidationIssue,
-} from "./api-client.ts";
+import { ValidationError, type ValidationIssue } from "./api-error.ts";
+import type { ApiBodyField, ApiCallInput } from "./api-types.ts";
 
 export type FormValues = Record<string, FormDataEntryValue>;
 
@@ -137,34 +133,16 @@ function warnMissingRequiredFields(
   }
 }
 
-function arrayFieldNames(
+function fieldNamesWhere(
   bodyFields: Record<string, ApiBodyField> | undefined,
+  include: (field: ApiBodyField) => boolean,
 ): ReadonlySet<string> | undefined {
   if (bodyFields === undefined) {
     return undefined;
   }
   const names = new Set<string>();
   for (const [name, field] of Object.entries(bodyFields)) {
-    if (field.array === true) {
-      names.add(name);
-    }
-  }
-  return names;
-}
-
-function blankOmittedFieldNames(
-  bodyFields: Record<string, ApiBodyField> | undefined,
-): ReadonlySet<string> | undefined {
-  if (bodyFields === undefined) {
-    return undefined;
-  }
-  const names = new Set<string>();
-  for (const [name, field] of Object.entries(bodyFields)) {
-    if (
-      field.array !== true &&
-      field.required !== true &&
-      (field.kind === "coerce-number" || field.kind === "coerce-boolean")
-    ) {
+    if (include(field)) {
       names.add(name);
     }
   }
@@ -179,8 +157,14 @@ function bindFormInternal<Values>(
   if (bodyFields !== undefined) {
     warnMissingRequiredFields(form, bodyFields, options.externalFields);
   }
-  const arrayFields = arrayFieldNames(bodyFields),
-    blankOmittedFields = blankOmittedFieldNames(bodyFields);
+  const arrayFields = fieldNamesWhere(bodyFields, (field) => field.array === true),
+    blankOmittedFields = fieldNamesWhere(
+      bodyFields,
+      (field) =>
+        field.array !== true &&
+        field.required !== true &&
+        (field.kind === "coerce-number" || field.kind === "coerce-boolean"),
+    );
   const run = async (event: Event): Promise<void> => {
     event.preventDefault();
     clearValidationErrors(form);

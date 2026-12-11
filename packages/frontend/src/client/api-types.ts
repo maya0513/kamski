@@ -1,0 +1,93 @@
+import type { Infer, Schema, SseOutput } from "@kamski-js/backend";
+
+type SchemaOutputOf<X> = X extends { readonly kamskiMultipart: true; readonly schema?: infer S }
+  ? SchemaOutputOf<S>
+  : X extends { readonly _output?: infer T }
+    ? T
+    : unknown;
+
+type SchemaInputOf<X> = X extends { readonly kamskiMultipart: true; readonly schema?: infer S }
+  ? SchemaInputOf<S>
+  : X extends { readonly _input?: infer I }
+    ? unknown extends I
+      ? SchemaOutputOf<X>
+      : I
+    : SchemaOutputOf<X>;
+
+export type ApiCallInput<E> = E extends { readonly __types?: { input: infer S } }
+  ? {
+      [K in keyof S as unknown extends SchemaInputOf<S[K]> ? never : K]: SchemaInputOf<S[K]>;
+    }
+  : Record<string, never>;
+
+export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O } }
+  ? O extends SseOutput
+    ? never
+    : O
+  : unknown;
+
+type SseEventMapOf<E> = E extends { readonly __types?: { output: infer O } }
+  ? O extends SseOutput<infer Ev>
+    ? Ev
+    : never
+  : never;
+
+export type ApiCallEvents<E> =
+  SseEventMapOf<E> extends Record<string, Schema<unknown>>
+    ? { [K in keyof SseEventMapOf<E>]: Infer<SseEventMapOf<E>[K]> }
+    : never;
+
+export type SseHandlersOf<E> = {
+  [K in keyof ApiCallEvents<E>]?: (data: ApiCallEvents<E>[K]) => void;
+} & { onError?(error: unknown): void };
+
+export type SseKeyOf<Map> = {
+  [K in keyof Map]: ApiCallEvents<Map[K]> extends never ? never : K;
+}[keyof Map] &
+  string;
+
+export interface SseSubscription {
+  close(): void;
+}
+
+export type SseListener = (event: MessageEvent<string>) => void;
+
+export interface ApiEventSource {
+  addEventListener(type: string, listener: SseListener): void;
+  removeEventListener(type: string, listener: SseListener): void;
+  close(): void;
+}
+
+export type ApiEventSourceFactory = (url: string) => ApiEventSource;
+
+export interface ApiBodyField {
+  array?: boolean;
+  kind?: string;
+  required?: boolean;
+}
+
+export interface ApiRouteData {
+  key: string;
+  method: string;
+  path: string;
+  multipart?: boolean;
+  sse?: boolean;
+  bodyFields?: Record<string, ApiBodyField>;
+  formUnavailable?: boolean;
+}
+
+export interface ApiRequestInput {
+  params?: Record<string, unknown>;
+  query?: Record<string, unknown>;
+  body?: unknown;
+}
+
+export type ApiFetch = (url: string, init: RequestInit) => Promise<Response>;
+
+export interface ApiClientOptions {
+  baseUrl?: string;
+  fetch?: ApiFetch;
+  headers?: Record<string, string>;
+  csrfCookieName?: string;
+  eventSource?: ApiEventSourceFactory;
+}
