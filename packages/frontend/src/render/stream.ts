@@ -261,31 +261,33 @@ interface SettledBoundary {
 }
 
 async function* streamRemaining(session: RenderSession): AsyncGenerator<string, void, undefined> {
-  const done = new Set<number>(),
-    attached = new Set<number>(),
-    settled: SettledBoundary[] = [];
-  let notify: (() => void) | null = null;
+  const settled: SettledBoundary[] = [];
+  let notify: (() => void) | null = null,
+    attached = 0,
+    done = 0,
+    drained = 0;
   for (;;) {
-    const pending = session.async.records.filter((record) => !done.has(record.id));
-    if (pending.length === 0) {
+    if (done >= session.async.records.length) {
       return;
     }
-    for (const record of pending) {
-      if (!attached.has(record.id)) {
-        attached.add(record.id);
-        void record.outcome.then((outcome) => {
-          settled.push({ outcome, record });
-          notify?.();
-        });
-      }
+    while (attached < session.async.records.length) {
+      const record = session.async.records[attached] as BoundaryRecord;
+      attached += 1;
+      void record.outcome.then((outcome) => {
+        settled.push({ outcome, record });
+        notify?.();
+      });
     }
-    await new Promise<void>((resolve) => {
-      notify = resolve;
-    });
-    notify = null;
-    while (settled.length > 0) {
-      const next = settled.shift() as SettledBoundary;
-      done.add(next.record.id);
+    if (drained >= settled.length) {
+      await new Promise<void>((resolve) => {
+        notify = resolve;
+      });
+      notify = null;
+    }
+    while (drained < settled.length) {
+      const next = settled[drained] as SettledBoundary;
+      drained += 1;
+      done += 1;
       yield patchChunk(
         next.record.id,
         renderBoundaryContent(next.record, next.outcome, session),
