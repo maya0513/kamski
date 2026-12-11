@@ -1,11 +1,7 @@
 import type { Segment } from "../routing/path.ts";
 import type { Schema, SchemaDescription } from "../validation/schema.ts";
-import {
-  isMultipartBody,
-  type MultipartBody,
-  type Requirement,
-  type SseOutput,
-} from "./endpoint.ts";
+import { isMultipartBody, type MultipartBody, type SseOutput } from "./outputs.ts";
+import type { Requirement } from "./requirements.ts";
 
 export type ParamsDeclarationProblem =
   | { kind: "undeclared"; names: string[] }
@@ -127,24 +123,34 @@ export function assertParamsDeclaration(
   }
 }
 
-function containsCoerce(description: SchemaDescription): boolean {
-  if (description.kind === "coerce-number" || description.kind === "coerce-boolean") {
+function descriptionContains(
+  description: SchemaDescription | undefined,
+  kinds: ReadonlySet<string>,
+): boolean {
+  if (description === undefined) {
+    return false;
+  }
+  if (kinds.has(description.kind)) {
     return true;
   }
   if (description.kind === "array") {
-    return containsCoerce(description.item);
+    return descriptionContains(description.item, kinds);
   }
   if (description.kind === "optional") {
-    return containsCoerce(description.inner);
+    return descriptionContains(description.inner, kinds);
   }
   if (description.kind === "object") {
-    return Object.values(description.shape).some((field) => containsCoerce(field));
+    return Object.values(description.shape).some((field) => descriptionContains(field, kinds));
   }
   if (description.kind === "union") {
-    return description.options.some((option) => containsCoerce(option));
+    return description.options.some((option) => descriptionContains(option, kinds));
   }
   return false;
 }
+
+const COERCE_KINDS: ReadonlySet<string> = new Set(["coerce-boolean", "coerce-number"]);
+
+const FILE_KINDS: ReadonlySet<string> = new Set(["file"]);
 
 export function assertCoercePlacement(
   where: "body" | "output",
@@ -159,7 +165,7 @@ export function assertCoercePlacement(
     schema,
     options,
   );
-  if (!containsCoerce(description)) {
+  if (!descriptionContains(description, COERCE_KINDS)) {
     return;
   }
   if (where === "body") {
@@ -170,28 +176,6 @@ export function assertCoercePlacement(
   throw new TypeError(
     `endpoint ${options.method} ${options.path} uses v.coerce in output: v.coerce converts values that arrive as strings and has no role in an output schema`,
   );
-}
-
-function containsFile(description: SchemaDescription | undefined): boolean {
-  if (description === undefined) {
-    return false;
-  }
-  if (description.kind === "file") {
-    return true;
-  }
-  if (description.kind === "array") {
-    return containsFile(description.item);
-  }
-  if (description.kind === "optional") {
-    return containsFile(description.inner);
-  }
-  if (description.kind === "object") {
-    return Object.values(description.shape).some((field) => containsFile(field));
-  }
-  if (description.kind === "union") {
-    return description.options.some((option) => containsFile(option));
-  }
-  return false;
 }
 
 export function assertFilePlacement(
@@ -207,7 +191,7 @@ export function assertFilePlacement(
   } else if (where === "query") {
     describedSchema("its query schema", schema, options);
   }
-  if (containsFile(schema.description)) {
+  if (descriptionContains(schema.description, FILE_KINDS)) {
     throw new TypeError(
       `endpoint ${options.method} ${options.path} declares v.file in ${where}: v.file is only supported in a multipart body`,
     );
