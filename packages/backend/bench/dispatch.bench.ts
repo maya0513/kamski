@@ -95,6 +95,48 @@ const search = endpoint(
   (): { ok: true } => ({ ok: true }),
 );
 
+const heavyItem = v.object({
+  id: v.number({ int: true, min: 0 }),
+  label: v.string({ minLength: 1 }),
+  price: v.number({ min: 0 }),
+  tags: v.array(v.string()),
+});
+const heavyAddress = v.object({ city: v.string(), zip: v.string({ minLength: 3 }) });
+const heavyCustomer = v.object({
+  address: heavyAddress,
+  name: v.string({ minLength: 1 }),
+});
+const heavyBodySchema = v.object({
+  customer: heavyCustomer,
+  items: v.array(heavyItem),
+  note: v.optional(v.string()),
+});
+const heavyParams = v.object({ shopId: v.string({ minLength: 1 }) });
+const dryRun = v.optional(v.coerce.boolean());
+const heavyQuery = v.object({ dryRun });
+const heavyOrder = endpoint(
+  {
+    auth: "public",
+    input: { body: heavyBodySchema, params: heavyParams, query: heavyQuery },
+    method: "POST",
+    output: v.object({ count: v.number({ int: true }), total: v.number() }),
+    path: "/shops/[shopId]/orders",
+  },
+  (input) => ({
+    count: input.body.items.length,
+    total: input.body.items.reduce((sum, item) => sum + item.price, 0),
+  }),
+);
+const heavyBody = JSON.stringify({
+  customer: { address: { city: "Kyoto", zip: "600-8001" }, name: "Ada" },
+  items: Array.from({ length: 50 }, (_, i) => ({
+    id: i,
+    label: `item-${i}`,
+    price: i * 100,
+    tags: ["a", "b", "c"],
+  })),
+});
+
 function entryOf(e: Endpoint): RouteEntry {
   return route({
     auth: e.access.kind,
@@ -109,6 +151,7 @@ const fillers: RouteEntry[] = Array.from({ length: 9 }, (_, i) => {
   const filler = endpoint(
     {
       auth: "public",
+      input: { params: v.object({ id: v.string() }) },
       method: "GET",
       output: v.object({ status: v.literal("ok") }),
       path: `/filler-${i}/[id]`,
@@ -124,6 +167,7 @@ const routes: RouteEntry[] = [
   entryOf(createUser),
   entryOf(getFile),
   entryOf(search),
+  entryOf(heavyOrder),
 ];
 
 const ctx = createMemoryCtx();
@@ -167,7 +211,7 @@ group("dispatch", () => {
       { ctx },
     );
   });
-  bench("dispatch miss (null, 14 routes)", async () => {
+  bench("dispatch miss (null, 15 routes)", async () => {
     await dispatchRequest(routes, missRequest, { ctx });
   });
   bench("dispatch GET /files/a/b/c (rest hit)", async () => {
@@ -175,6 +219,17 @@ group("dispatch", () => {
   });
   bench("dispatch GET /search (array query)", async () => {
     await dispatchRequest(routes, searchRequest, { ctx });
+  });
+  bench("dispatch POST /shops/1/orders (heavy validation, 50 items)", async () => {
+    await dispatchRequest(
+      routes,
+      new Request("http://localhost/shops/1/orders?dryRun=true", {
+        body: heavyBody,
+        headers: { "content-type": "application/json" },
+        method: "POST",
+      }),
+      { ctx },
+    );
   });
   bench("dispatch GET /%zz (malformed %, miss)", async () => {
     await dispatchRequest(routes, malformedRequest, { ctx });

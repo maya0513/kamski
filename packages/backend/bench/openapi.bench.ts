@@ -69,6 +69,7 @@ const fillers: RouteEntry[] = Array.from({ length: 8 }, (_, i) => {
   const filler = endpoint(
     {
       auth: "public",
+      input: { params: v.object({ id: v.string() }) },
       method: "GET",
       output: v.object({ status: v.literal("ok") }),
       path: `/filler-${i}/[id]`,

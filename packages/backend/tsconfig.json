@@ -2,5 +2,5 @@
   "compilerOptions": { "noEmit": true, "rootDir": "." },
   "exclude": ["test/fixtures/example-app/.generated", "dist", "coverage"],
   "extends": "../../tsconfig.base.json",
-  "include": ["src", "test", "vite.config.ts"]
+  "include": ["src", "test", "bench", "vite.config.ts"]
 }

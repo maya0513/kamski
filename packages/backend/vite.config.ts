@@ -184,8 +184,8 @@ export default defineConfig({
         },
       },
       {
-        // テストは、非同期の形だけ借りるスタブ等を素直に書くため規律を緩める。
-        files: ["test/**"],
+        // テストと bench は、非同期の形だけ借りるスタブ等を素直に書くため規律を緩める。
+        files: ["test/**", "bench/**"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
           "typescript/no-unsafe-argument": "off",
@@ -231,7 +231,7 @@ export default defineConfig({
       // ベンチだけ scripts に無いためここで足す。
       bench: {
         command:
-          "node bench/body.bench.ts && node bench/dispatch.bench.ts && node bench/hooks.bench.ts && node bench/openapi.bench.ts && node bench/session.bench.ts && node bench/sse.bench.ts && node bench/validator.bench.ts",
+          "node bench/body.bench.ts && node bench/dispatch.bench.ts && node bench/hooks.bench.ts && node bench/openapi.bench.ts && node bench/session.bench.ts && node bench/session-store.bench.ts && node bench/sse.bench.ts && node bench/validator.bench.ts",
       },
     },
   },
