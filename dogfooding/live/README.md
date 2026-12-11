@@ -1,5 +1,7 @@
 # Live Board
 
+
+Demo accounts and the session secret are fictional and published in this repository; do not deploy this app as-is.
 A kamski dogfooding application: a fictional work-site live board. See
 `../README.md` for the full matrix.
 

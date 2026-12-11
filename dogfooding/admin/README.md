@@ -1,5 +1,7 @@
 # Admin Console — kamski dogfooding app
 
+
+Demo accounts and the session secret are fictional and published in this repository; do not deploy this app as-is.
 A fictional operations console built as a real application on the kamski
 framework in this repository. It exercises the management and API surface:
 endpoint declarations with three authorization layers, OpenAPI generation,

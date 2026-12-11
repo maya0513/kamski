@@ -7,6 +7,9 @@ on:
   pull_request:
 
 # 同じブランチの古い実行は打ち切る。
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -78,10 +81,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install elan
-        run: |
-          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: elan
       # ツールチェーンの版は proofs/lean-toolchain の指定に従う。
       - name: Build the proofs
         working-directory: proofs

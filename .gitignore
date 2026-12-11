@@ -8,3 +8,7 @@ coverage/
 # Test fixture copies
 packages/frontend/test/.tmp-*/
 .mutator/
+.env*
+!.env.example
+.dev.vars*
+.kamski-cloudflare-stash/

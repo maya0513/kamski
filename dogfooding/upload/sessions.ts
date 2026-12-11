@@ -17,7 +17,7 @@ export const sessionStore: SessionStore<SessionData> = createSqliteSessionStore<
 
 export const sessions = createSessionManager<SessionData>({
   cookieName: "photodesk_session",
-  secret: "photodesk-demo-secret-lantern-42",
+  secret: "photodesk-demo-secret-lantern-420",
   store: sessionStore,
   ttlSeconds: 3600,
 });

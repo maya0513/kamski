@@ -1,5 +1,7 @@
 # Corner Shop
 
+
+Demo accounts and the session secret are fictional and published in this repository; do not deploy this app as-is.
 A kamski dogfooding application: a fictional neighborhood general store.
 See `../README.md` for the full matrix.
 

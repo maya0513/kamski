@@ -29,7 +29,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       # タグと両パッケージの version が一致しない場合は、公開せずにここで失敗させる。
       # 手動実行（タグなし）では、両パッケージの version が互いに一致することだけを確認する。
