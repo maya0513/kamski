@@ -138,6 +138,12 @@ export default defineConfig({
       },
     },
     {
+      files: ["src/client/jsx-runtime.ts"],
+      rules: {
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
       // ページ単位のレジストリは globalThis 上の動的境界で、形はこのモジュールが固定する。
       files: ["src/client/shared-state.ts"],
       rules: {
@@ -250,6 +256,7 @@ export default defineConfig({
     "src/client/shared-state.ts",
     "src/client/hydration.ts",
     "src/client/frontend.ts",
+    "src/client/jsx-runtime.ts",
     "src/serializer-legacy.ts",
     "src/serializer-format.ts",
     "src/vite.ts",

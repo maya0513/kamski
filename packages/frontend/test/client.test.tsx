@@ -4,6 +4,7 @@ import { h, render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { mountIslands, readPayload } from "../src/client/client.ts";
 import { defineIsland } from "../src/client/frontend.ts";
+import { Fragment, jsx, jsxDEV, jsxs } from "../src/client/jsx-runtime.ts";
 import { Counter, importCounter, setupPage } from "./client-helpers.tsx";
 
 afterEach(() => {
@@ -258,5 +259,25 @@ describe("client defineIsland", () => {
     }
     render(h(Island, { initial: 2 }), host);
     expect(host.textContent).toContain("count 2");
+  });
+});
+
+describe("client jsx runtime", () => {
+  it("creates vnodes through h with key and children handling", () => {
+    const plain = jsx("p", { children: "hi" });
+    expect(plain.type).toBe("p");
+    expect(plain.props).toEqual({ children: "hi" });
+    const keyed = jsxs("li", { children: "x" }, "k1");
+    expect(keyed.key).toBe("k1");
+    const nullProps = jsxDEV("br", null);
+    expect(nullProps.type).toBe("br");
+    const keyedNull = jsx("br", null, 7);
+    expect(keyedNull.key).toBe(7);
+    const frag = jsx(Fragment, { children: "f" });
+    expect(frag.type).toBe(Fragment);
+    const ref = { current: null };
+    const withRef = jsx("div", { ref });
+    expect(withRef.ref).toBe(ref);
+    expect(withRef.props).toEqual({});
   });
 });

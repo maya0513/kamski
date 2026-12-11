@@ -241,6 +241,10 @@ export async function bundleClientAssets(args: {
         find: /^@kamski-js\/frontend$/u,
         replacement: clientEntrySibling(args.frameworkClient, "frontend"),
       },
+      {
+        find: /^preact\/jsx-(?:dev-)?runtime$/u,
+        replacement: clientEntrySibling(args.frameworkClient, "jsx-runtime"),
+      },
       ...args.alias,
     ],
     clientBuild = (await viteBuild({
