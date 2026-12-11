@@ -80,7 +80,9 @@ describe("createMemorySessionStore expiry sweep", () => {
       now = vi.spyOn(Date, "now").mockReturnValue(1000);
     try {
       await store.set("a", { userId: "7" }, { ttlSeconds: 1 });
+      await store.set("d", { userId: "10" });
       await store.set("c", { userId: "8" }, { ttlSeconds: 10 });
+      await store.set("e", { userId: "11" }, { ttlSeconds: 20 });
       now.mockReturnValue(2000);
       await store.set("b", { userId: "9" });
       now.mockReturnValue(1000);

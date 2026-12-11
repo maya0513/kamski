@@ -19,6 +19,10 @@ describe("formatSseEvent", () => {
     );
   });
 
+  it("splits multi-line data without optional fields", () => {
+    expect(formatSseEvent({ data: "a\nb" })).toBe("data: a\ndata: b\n\n");
+  });
+
   it("keeps empty data as one empty data line", () => {
     expect(formatSseEvent({ data: "" })).toBe("data: \n\n");
   });
