@@ -1,4 +1,3 @@
-import { navigationSpread } from "./navigation.ts";
 import type { KamskiConfig } from "../config.ts";
 import {
   applyQueuedSetCookies,
@@ -12,10 +11,17 @@ import {
 } from "@kamski-js/backend";
 import type { PageMeta } from "./manifest.ts";
 import type { Middleware } from "./middleware.ts";
-import { type RenderedPage, renderDocument } from "../render/render.ts";
-import { streamDocumentResponse } from "../render/stream-document.ts";
+import {
+  applyMiddleware,
+  documentResponse,
+  notFoundResponse as notFoundPageResponse,
+  outcomeToResponse,
+  textResponse,
+  type PageResponseOptions,
+} from "./page-response.ts";
+import type { RenderedPage } from "../render/render.ts";
 import type { IslandInstance } from "../render/island.ts";
-import type { Router } from "./router.ts";
+import { createRouter, type Router } from "./router.ts";
 
 export interface RuntimeRendered {
   title: string;
@@ -72,48 +78,45 @@ function hookCtx(app: RuntimeApp, snapshot: RequestSnapshot | null): Promise<unk
   return snapshot === null ? undefined : app.entry.getCtx?.();
 }
 
-function textResponse(status: number, body: string): Response {
-  return new Response(body, {
-    headers: { "content-type": "text/plain; charset=utf-8" },
-    status,
-  });
+export function createRuntimeApp(args: {
+  config: KamskiConfig;
+  entry: RuntimeEntry;
+  hasError: boolean;
+  hasNotfound: boolean;
+  pages: readonly string[];
+}): RuntimeApp {
+  return {
+    config: args.config,
+    entry: args.entry,
+    hasError: args.hasError,
+    hasNotfound: args.hasNotfound,
+    hooks: args.entry.hooks ?? null,
+    pages: createRouter(args.pages.map((pattern) => ({ pattern, value: pattern }))),
+  };
 }
 
-function documentResponse(app: RuntimeApp, status: number, rendered: RuntimeRendered): Response {
-  const html = renderDocument({
-    lang: app.config.lang,
-    loaderSrc: "/assets/client.js",
-    page: rendered.page,
-    title: rendered.title,
-    ...(rendered.meta === undefined ? {} : { meta: rendered.meta }),
-    ...navigationSpread({
-      islandCount: rendered.page.islands.length,
-      loaderSrc: "/assets/client.js",
-      navigation: app.config.clientNavigation === true,
-    }),
-  });
-  return new Response(html, {
-    headers: { "content-type": "text/html; charset=utf-8" },
-    status,
-  });
+export function staticFileCandidates(pathname: string): string[] {
+  if (pathname === "/") {
+    return ["index.html"];
+  }
+  const rel = pathname.slice(1);
+  return [rel, `${rel}.html`, `${rel}/index.html`];
 }
 
-function redirectResponse(result: { url: string; status: number }): Response {
-  return new Response(null, {
-    headers: { location: result.url },
-    status: result.status,
-  });
+function pageOptions(app: RuntimeApp): PageResponseOptions {
+  return { config: app.config, loaderSrc: "/assets/client.js" };
 }
 
 async function notFoundResponse(app: RuntimeApp): Promise<Response> {
-  if (!app.hasNotfound) {
-    return textResponse(404, "not found");
-  }
-  const rendered = await app.entry.renderRoute("/404", "/404", {}, app.config);
-  if (!("page" in rendered)) {
-    return textResponse(404, "not found");
-  }
-  return documentResponse(app, 404, rendered);
+  const response = await notFoundPageResponse({
+    ...pageOptions(app),
+    hasNotfound: app.hasNotfound,
+    render404: async () => {
+      const rendered = await app.entry.renderRoute("/404", "/404", {}, app.config);
+      return rendered;
+    },
+  });
+  return response;
 }
 
 async function errorResponse(app: RuntimeApp): Promise<Response> {
@@ -122,7 +125,7 @@ async function errorResponse(app: RuntimeApp): Promise<Response> {
     try {
       const rendered = await app.entry.renderRoute("/500", "/500", {}, app.config);
       if ("page" in rendered) {
-        page = documentResponse(app, 500, rendered);
+        page = documentResponse({ ...pageOptions(app), rendered, status: 500 });
       }
     } catch {
       page = null;
@@ -148,20 +151,18 @@ export function createRuntimeHandler(
         request,
         app.config,
       );
-      if ("stream" in rendered) {
-        return streamDocumentResponse(rendered.stream, {
-          lang: app.config.lang,
-          loaderSrc: "/assets/client.js",
-          navigation: app.config.clientNavigation === true,
-        });
+      const response = await outcomeToResponse({
+        ...pageOptions(app),
+        hasNotfound: app.hasNotfound,
+        outcome: rendered,
+        render404: async () => {
+          const notFound = await app.entry.renderRoute("/404", "/404", {}, app.config);
+          return notFound;
+        },
+      });
+      if (response !== null) {
+        return response;
       }
-      if ("page" in rendered) {
-        return documentResponse(app, 200, rendered);
-      }
-      if ("redirect" in rendered) {
-        return redirectResponse(rendered.redirect);
-      }
-      return notFoundResponse(app);
     }
     return notFoundResponse(app);
   };
@@ -192,16 +193,7 @@ export function createRuntimeHandler(
           const answered = await dispatch(request, pathname);
           return answered;
         };
-        const { middleware } = app.entry;
-        if (middleware === null) {
-          response = await run();
-        } else {
-          const answered: unknown = await middleware(request, run);
-          if (!(answered instanceof Response)) {
-            throw new TypeError("middleware must return a Response");
-          }
-          response = answered;
-        }
+        response = await applyMiddleware(app.entry.middleware, request, run);
       }
       response = applyQueuedSetCookies(request, response);
       if (hooks !== null && snapshot !== null) {

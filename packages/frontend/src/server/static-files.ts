@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
-import type { StaticResolver } from "../routing/runtime.ts";
+import { staticFileCandidates, type StaticResolver } from "../routing/runtime.ts";
 
 export const MIME_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
@@ -39,8 +39,7 @@ export function createStaticResolver(
 ): StaticResolver {
   const cache = new Map<string, StaticHit | null>();
   const probe = async (pathname: string): Promise<StaticHit | null> => {
-    const rel = pathname === "/" ? "index.html" : pathname.slice(1),
-      candidates = pathname === "/" ? [rel] : [rel, `${rel}.html`, join(rel, "index.html")],
+    const candidates = staticFileCandidates(pathname),
       attempts = await Promise.all(
         candidates.map(async (candidate) => {
           const body = await read(join(outDir, candidate));

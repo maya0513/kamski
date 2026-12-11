@@ -1,18 +1,12 @@
 import type { ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import type { DevContext } from "./dev.ts";
+import { textResponse } from "../routing/page-response.ts";
 import { MIME_TYPES, readFileOrNull } from "../server/static-files.ts";
 
 export function sendText(res: ServerResponse, status: number, body: string): void {
   res.writeHead(status, { "content-type": "text/plain; charset=utf-8" });
   res.end(body);
-}
-
-export function textResponse(status: number, body: string): Response {
-  return new Response(body, {
-    headers: { "content-type": "text/plain; charset=utf-8" },
-    status,
-  });
 }
 
 async function fileResponse(dir: string, rel: string): Promise<Response | null> {

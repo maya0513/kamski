@@ -1,8 +1,8 @@
 import type { KamskiConfig } from "../config.ts";
-import { createRouter } from "../routing/router.ts";
 import {
+  createRuntimeApp,
   createRuntimeHandler,
-  type RuntimeApp,
+  staticFileCandidates,
   type RuntimeEntry,
   type StaticResolver,
 } from "../routing/runtime.ts";
@@ -33,8 +33,7 @@ function createAssetsResolver(assets?: WorkerAssets): StaticResolver {
     if (assets === undefined) {
       return null;
     }
-    const rel = pathname === "/" ? "index.html" : pathname.slice(1),
-      candidates = pathname === "/" ? [rel] : [rel, `${rel}.html`, `${rel}/index.html`];
+    const candidates = staticFileCandidates(pathname);
     for (const candidate of candidates) {
       const response = await assets.fetch(new Request(new URL(`/${candidate}`, request.url)));
       if (response.status !== 404) {
@@ -46,14 +45,13 @@ function createAssetsResolver(assets?: WorkerAssets): StaticResolver {
 }
 
 export function createWorker(app: WorkerApp): Worker {
-  const runtimeApp: RuntimeApp = {
+  const runtimeApp = createRuntimeApp({
     config: app.config,
     entry: app.entry,
     hasError: app.hasError,
     hasNotfound: app.hasNotfound,
-    hooks: app.entry.hooks ?? null,
-    pages: createRouter(app.pages.map((pattern) => ({ pattern, value: pattern }))),
-  };
+    pages: app.pages,
+  });
   const handlers = new WeakMap<WorkerAssets, (request: Request) => Promise<Response>>(),
     noAssetsHandler = createRuntimeHandler(runtimeApp, createAssetsResolver());
   return {

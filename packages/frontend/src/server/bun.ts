@@ -1,8 +1,7 @@
 import { join, resolve } from "node:path";
 import { buildAndLoadApp } from "../build/build.ts";
 import type { KamskiConfig } from "../config.ts";
-import { createRouter } from "../routing/router.ts";
-import { createRuntimeHandler, type RuntimeApp, type RuntimeEntry } from "../routing/runtime.ts";
+import { createRuntimeApp, createRuntimeHandler, type RuntimeEntry } from "../routing/runtime.ts";
 import { createStaticResolver } from "./static-files.ts";
 
 export interface BunServer {
@@ -48,14 +47,13 @@ function bunGlobal(): BunLike {
 
 export function createBunHandler(app: BunApp): (request: Request) => Promise<Response> {
   const bun = bunGlobal();
-  const runtimeApp: RuntimeApp = {
+  const runtimeApp = createRuntimeApp({
     config: app.config,
     entry: app.entry,
     hasError: app.hasError,
     hasNotfound: app.hasNotfound,
-    hooks: app.entry.hooks ?? null,
-    pages: createRouter(app.pages.map((pattern) => ({ pattern, value: pattern }))),
-  };
+    pages: app.pages,
+  });
   const read = async (path: string): Promise<Uint8Array | null> => {
     try {
       const file = bun.file(path);

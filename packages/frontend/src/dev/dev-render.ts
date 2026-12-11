@@ -1,8 +1,12 @@
 import type { ServerEntryModule } from "../build/build.ts";
-import { navigationSpread } from "../routing/navigation.ts";
+import {
+  applyMiddleware as applyMiddlewareShared,
+  documentResponse,
+  notFoundResponse as notFoundResponseShared,
+  outcomeToResponse as outcomeToResponseShared,
+  type PageResponseOptions,
+} from "../routing/page-response.ts";
 import type { DevState } from "./dev.ts";
-import { renderDocument } from "../render/render.ts";
-import { streamDocumentResponse } from "../render/stream-document.ts";
 
 const VITE_CLIENT_SCRIPT = '<script type="module" src="/@vite/client"></script>';
 export const RELOAD_PATH = "/__kamski/reload";
@@ -11,23 +15,13 @@ const RELOAD_SCRIPT = `<script>new EventSource("${RELOAD_PATH}").addEventListene
 type Rendered = Extract<Awaited<ReturnType<ServerEntryModule["renderRoute"]>>, { page: unknown }>;
 type RenderOutcome = Awaited<ReturnType<ServerEntryModule["renderRoute"]>>;
 
-const HTML_HEADERS = { "content-type": "text/html; charset=utf-8" } as const;
-
-function pageHtml(args: { state: DevState; rendered: Rendered; loaderSrc: string }): string {
-  const { state, rendered } = args,
-    html = renderDocument({
-      lang: state.config.lang,
-      loaderSrc: args.loaderSrc,
-      page: rendered.page,
-      title: rendered.title,
-      ...(rendered.meta === undefined ? {} : { meta: rendered.meta }),
-      ...navigationSpread({
-        islandCount: rendered.page.islands.length,
-        loaderSrc: args.loaderSrc,
-        navigation: state.config.clientNavigation === true,
-      }),
-    });
-  return html.replace("</body>", `${VITE_CLIENT_SCRIPT}${RELOAD_SCRIPT}</body>`);
+function devPageOptions(state: DevState, loaderSrc: string): PageResponseOptions {
+  return {
+    config: state.config,
+    loaderSrc,
+    transformHtml: (html: string): string =>
+      html.replace("</body>", `${VITE_CLIENT_SCRIPT}${RELOAD_SCRIPT}</body>`),
+  };
 }
 
 export function pageResponse(args: {
@@ -36,20 +30,23 @@ export function pageResponse(args: {
   rendered: Rendered;
   loaderSrc: string;
 }): Response {
-  return new Response(pageHtml(args), { headers: HTML_HEADERS, status: args.status });
+  return documentResponse({
+    ...devPageOptions(args.state, args.loaderSrc),
+    rendered: args.rendered,
+    status: args.status,
+  });
 }
 
 export async function notFoundResponse(state: DevState, loaderSrc: string): Promise<Response> {
-  if (state.hasNotfound) {
-    const rendered = await state.module.renderRoute("/404", "/404", {}, state.config);
-    if ("page" in rendered) {
-      return pageResponse({ loaderSrc, rendered, state, status: 404 });
-    }
-  }
-  return new Response("not found", {
-    headers: { "content-type": "text/plain; charset=utf-8" },
-    status: 404,
+  const response = await notFoundResponseShared({
+    ...devPageOptions(state, loaderSrc),
+    hasNotfound: state.hasNotfound,
+    render404: async () => {
+      const rendered = await state.module.renderRoute("/404", "/404", {}, state.config);
+      return rendered;
+    },
   });
+  return response;
 }
 
 export async function applyMiddleware(
@@ -57,15 +54,8 @@ export async function applyMiddleware(
   request: Request,
   run: () => Promise<Response>,
 ): Promise<Response> {
-  const { middleware } = state.module;
-  if (middleware === null) {
-    return run();
-  }
-  const answered: unknown = await middleware(request, run);
-  if (!(answered instanceof Response)) {
-    throw new TypeError("middleware must return a Response");
-  }
-  return answered;
+  const response = await applyMiddlewareShared(state.module.middleware, request, run);
+  return response;
 }
 
 export async function outcomeToResponse(args: {
@@ -73,28 +63,14 @@ export async function outcomeToResponse(args: {
   loaderSrc: string;
   outcome: RenderOutcome;
 }): Promise<Response | null> {
-  const { state, loaderSrc, outcome } = args;
-  if ("stream" in outcome) {
-    const response = await streamDocumentResponse(outcome.stream, {
-      lang: state.config.lang,
-      loaderSrc,
-      navigation: state.config.clientNavigation === true,
-      transformTail: (tail) =>
-        tail.replace("</body>", `${VITE_CLIENT_SCRIPT}${RELOAD_SCRIPT}</body>`),
-    });
-    return response;
-  }
-  if ("page" in outcome) {
-    return pageResponse({ loaderSrc, rendered: outcome, state, status: 200 });
-  }
-  if ("redirect" in outcome) {
-    return new Response(null, {
-      headers: { location: outcome.redirect.url },
-      status: outcome.redirect.status,
-    });
-  }
-  if ("notfound" in outcome) {
-    return notFoundResponse(state, loaderSrc);
-  }
-  return null;
+  const response = await outcomeToResponseShared({
+    ...devPageOptions(args.state, args.loaderSrc),
+    hasNotfound: args.state.hasNotfound,
+    outcome: args.outcome,
+    render404: async () => {
+      const rendered = await args.state.module.renderRoute("/404", "/404", {}, args.state.config);
+      return rendered;
+    },
+  });
+  return response;
 }

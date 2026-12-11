@@ -9,8 +9,8 @@ import {
   devAssetsResponse,
   devGeneratedAndPublicResponse,
   sendText,
-  textResponse,
 } from "../src/dev/dev-static.ts";
+import { textResponse } from "../src/routing/page-response.ts";
 
 function fakeCtx(root: string, workDir: string): DevContext {
   return {

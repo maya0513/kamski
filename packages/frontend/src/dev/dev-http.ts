@@ -19,12 +19,8 @@ import {
   requestSnapshot,
 } from "@kamski-js/backend";
 import { sendFetchResponse, toFetchRequest } from "@kamski-js/backend/node";
-import {
-  devAssetsResponse,
-  devGeneratedAndPublicResponse,
-  sendText,
-  textResponse,
-} from "./dev-static.ts";
+import { textResponse } from "../routing/page-response.ts";
+import { devAssetsResponse, devGeneratedAndPublicResponse, sendText } from "./dev-static.ts";
 
 async function delegateToVite(
   ctx: DevContext,
