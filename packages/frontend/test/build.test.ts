@@ -32,29 +32,40 @@ const miniApi = join(here, "fixtures", "mini-api");
 const miniLayouts = join(here, "fixtures", "mini-layouts");
 const miniNested = join(here, "fixtures", "mini-nested");
 
+function entrySourceWith(overrides: Partial<Parameters<typeof serverEntrySource>[0]> = {}): string {
+  return serverEntrySource({
+    appFile: null,
+    backendRouteTable: null,
+    backendDispatch: null,
+    backendIndex: null,
+    endpointsAbsDir: "/app/endpoints",
+    endpointsFiles: [],
+    errorFile: null,
+    feedsAbsDir: "/app/feeds",
+    feedsFiles: [],
+    frameworkInternal: "/fw/internal.ts",
+    pageCacheFile: "/app/.kamski/page-cache.ts",
+    imagesManifestFile: "/app/.kamski/images.ts",
+    islandFiles: [],
+    islandsAbsDir: "/app/islands",
+    layouts: [],
+    notfoundFile: null,
+    openapi: null,
+    pages: [],
+    root: "/app",
+    routesDir: "routes",
+    serverFile: null,
+    ...overrides,
+  });
+}
+
 describe("entry sources", () => {
   it("generates a server entry with an app shell", () => {
-    const src = serverEntrySource({
+    const src = entrySourceWith({
       appFile: "_app.tsx",
-      backendRouteTable: null,
-      backendDispatch: null,
-      backendIndex: null,
-      endpointsAbsDir: "/app/endpoints",
-      endpointsFiles: [],
-      errorFile: null,
-      feedsAbsDir: "/app/feeds",
-      feedsFiles: [],
-      frameworkInternal: "/fw/internal.ts",
-      imagesManifestFile: "/app/.kamski/images.ts",
       islandFiles: ["Counter.tsx"],
-      islandsAbsDir: "/app/islands",
-      layouts: [],
       notfoundFile: "_404.tsx",
-      openapi: null,
       pages: [{ pattern: "/", file: "index.tsx" }],
-      root: "/app",
-      routesDir: "routes",
-      serverFile: null,
     });
     expect(src).toContain('"/404": routeModule<AppCtx>(mod1)');
     expect(src).not.toContain("@ts-nocheck");
@@ -65,53 +76,11 @@ describe("entry sources", () => {
     expect(src).toContain("renderAll");
   });
   it("generates a server entry without an app shell", () => {
-    const src = serverEntrySource({
-      appFile: null,
-      backendRouteTable: null,
-      backendDispatch: null,
-      backendIndex: null,
-      endpointsAbsDir: "/app/endpoints",
-      endpointsFiles: [],
-      errorFile: null,
-      feedsAbsDir: "/app/feeds",
-      feedsFiles: [],
-      frameworkInternal: "/fw/internal.ts",
-      imagesManifestFile: "/app/.kamski/images.ts",
-      islandFiles: [],
-      islandsAbsDir: "/app/islands",
-      layouts: [],
-      notfoundFile: null,
-      openapi: null,
-      pages: [],
-      root: "/app",
-      routesDir: "routes",
-      serverFile: null,
-    });
+    const src = entrySourceWith();
     expect(src).toContain("const wrapped = content;");
   });
   it("generates layout wiring in the server entry", () => {
-    const src = serverEntrySource({
-      appFile: null,
-      backendRouteTable: null,
-      backendDispatch: null,
-      backendIndex: null,
-      endpointsAbsDir: "/app/endpoints",
-      endpointsFiles: [],
-      errorFile: null,
-      feedsAbsDir: "/app/feeds",
-      feedsFiles: [],
-      frameworkInternal: "/fw/internal.ts",
-      imagesManifestFile: "/app/.kamski/images.ts",
-      islandFiles: [],
-      islandsAbsDir: "/app/islands",
-      layouts: [{ pattern: "/", file: "_layout.tsx" }],
-      notfoundFile: null,
-      openapi: null,
-      pages: [],
-      root: "/app",
-      routesDir: "routes",
-      serverFile: null,
-    });
+    const src = entrySourceWith({ layouts: [{ pattern: "/", file: "_layout.tsx" }] });
     expect(src).toContain('"/": Layout0,');
     expect(src).toContain('const layoutPatterns: string[] = ["/"]');
     expect(src).toContain("renderRoute");

@@ -277,6 +277,7 @@ export default defineConfig({
         // 生成されるエントリのソースには ${...} のリテラルコードが含まれる。
         files: [
           "src/build/server-entry.ts",
+          "src/build/generated-sources.ts",
           "src/build/entry-sources.ts",
           "src/build/runtime-source.ts",
         ],

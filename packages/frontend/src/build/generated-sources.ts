@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { OpenApiOptions } from "@kamski-js/backend";
+import { islandNameFromFile } from "../render/island.ts";
 
 export function feedsSource(feedsFiles: string[]): string[] {
   if (feedsFiles.length === 0) {
@@ -115,4 +116,106 @@ export function discoveryEntrySource(
   }
   lines.push("];");
   return `${lines.join("\n")}\n`;
+}
+
+export interface ServerModuleRef {
+  key: string;
+  file: string;
+  markdown?: boolean;
+}
+
+export function moduleImportLines(args: {
+  modules: readonly ServerModuleRef[];
+  root: string;
+  routesDir: string;
+}): string[] {
+  return args.modules.map((mod, i) =>
+    mod.markdown === true
+      ? `import mdSrc${i} from ${JSON.stringify(`${join(args.root, args.routesDir, mod.file)}?raw`)};`
+      : `import * as mod${i} from ${JSON.stringify(join(args.root, args.routesDir, mod.file))};`,
+  );
+}
+
+export function islandImportLines(islandFiles: readonly string[], islandsAbsDir: string): string[] {
+  return islandFiles.map(
+    (file, i) => `import isl${i} from ${JSON.stringify(join(islandsAbsDir, file))};`,
+  );
+}
+
+export function islandValidationLines(islandFiles: readonly string[]): string[] {
+  return islandFiles.flatMap((file, i) => [
+    `if ((typeof isl${i} !== "object" && typeof isl${i} !== "function") || isl${i} === null || typeof isl${i}.definition !== "object" || isl${i}.definition === null || typeof isl${i}.definition.component !== "function") {`,
+    `  throw new Error(\`island file "${file}" must default-export the result of defineIsland(...)\`);`,
+    "}",
+  ]);
+}
+
+export function islandInfoLines(islandFiles: readonly string[]): string[] {
+  return [
+    "const islandInfo = new Map<object, IslandInfo>([",
+    ...islandFiles.map((file, i) => {
+      const name = islandNameFromFile(file);
+      return `  [isl${i}.definition, { name: ${JSON.stringify(name)}, src: ${JSON.stringify(`/assets/islands/${name}.js`)} }],`;
+    }),
+    "]);",
+  ];
+}
+
+export function modulesRecordLines(modules: readonly ServerModuleRef[]): string[] {
+  return [
+    "// 集約は routeModule を通す。load と getStaticPaths はアプリの Ctx で型検査され、残りの宣言は読み込み時に検証される。",
+    "const modules: Record<string, RouteModule> = {",
+    ...modules.map((mod, i) =>
+      mod.markdown === true
+        ? `  ${JSON.stringify(mod.key)}: markdownRoute(mdSrc${i}, ${JSON.stringify(mod.file)}),`
+        : `  ${JSON.stringify(mod.key)}: routeModule<AppCtx>(mod${i}),`,
+    ),
+    "};",
+    "for (const [pattern, mod] of Object.entries(modules)) {",
+    "  assertRouteModuleDeclarations(pattern, mod);",
+    "}",
+    "export const pageModes: Record<string, RenderMode> = {};",
+    "for (const [pattern, mod] of Object.entries(modules)) {",
+    '  if (pattern !== "/404" && pattern !== "/500") {',
+    '    pageModes[pattern] = mod.mode ?? "ssg";',
+    "  }",
+    "}",
+  ];
+}
+
+export function layoutLines(layouts: readonly { pattern: string }[]): string[] {
+  return [
+    "const layoutComponents: Record<string, ComponentType<LayoutProps>> = {",
+    ...layouts.map((layout, i) => `  ${JSON.stringify(layout.pattern)}: Layout${i},`),
+    "};",
+    "for (const [pattern, component] of Object.entries(layoutComponents)) {",
+    '  if (typeof component !== "function") {',
+    "    throw new Error(`layout ${pattern} must default-export a component function`);",
+    "  }",
+    "}",
+    `const layoutPatterns: string[] = ${JSON.stringify(layouts.map((l) => l.pattern))};`,
+  ];
+}
+
+export function middlewareLines(hasMiddleware: boolean): string[] {
+  if (!hasMiddleware) {
+    return ["export const middleware: Middleware | null = null;"];
+  }
+  return [
+    'if (typeof middlewareFn !== "function") {',
+    '  throw new Error("middleware file must default-export a function");',
+    "}",
+    "export const middleware: Middleware | null = middlewareFn;",
+  ];
+}
+
+export function appShellLines(appFile: string | null): string[] {
+  if (appFile === null) {
+    return [];
+  }
+  return [
+    'if (typeof AppShell !== "function") {',
+    `  throw new Error(\`app file "${appFile}" must default-export a component function\`);`,
+    "}",
+  ];
 }

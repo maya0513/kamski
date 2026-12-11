@@ -1,9 +1,22 @@
 import { join } from "node:path";
-import { backendSource, cspNonceSource, feedsSource, hooksSource } from "./generated-sources.ts";
+import {
+  appShellLines,
+  backendSource,
+  cspNonceSource,
+  feedsSource,
+  hooksSource,
+  islandImportLines,
+  islandInfoLines,
+  islandValidationLines,
+  layoutLines,
+  middlewareLines,
+  moduleImportLines,
+  modulesRecordLines,
+  type ServerModuleRef,
+} from "./generated-sources.ts";
 import { pageCacheSource } from "./page-cache-source.ts";
 import { ctxSource } from "./entry-sources.ts";
 import { renderFunctionsSource, runtimeFunctionsSource } from "./runtime-source.ts";
-import { islandNameFromFile } from "../render/island.ts";
 import type { OpenApiOptions } from "@kamski-js/backend";
 
 interface ServerEntrySourceArgs {
@@ -29,6 +42,7 @@ interface ServerEntrySourceArgs {
   feedsFiles?: string[];
   feedsAbsDir?: string;
   imagesManifestFile?: string;
+  pageCacheFile: string;
 }
 
 function frameworkImportLines(args: ServerEntrySourceArgs, feedsFiles: string[]): string[] {
@@ -81,10 +95,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
       feedsFiles,
       imagesManifestFile,
     };
-  const lines: string[] = frameworkImportLines(args, feedsFiles);
-  const { lines: importedLines, middlewareFile } = appImportLines(normalized);
-  lines.push(...importedLines);
-  const modules: { key: string; file: string; markdown?: boolean }[] = args.pages.map((page) =>
+  const modules: ServerModuleRef[] = args.pages.map((page) =>
     page.markdown === true
       ? { key: page.pattern, file: page.file, markdown: true }
       : { key: page.pattern, file: page.file },
@@ -95,85 +106,24 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
   if (args.errorFile !== null) {
     modules.push({ key: "/500", file: args.errorFile });
   }
-  for (const [i, mod] of modules.entries()) {
-    if (mod.markdown === true) {
-      lines.push(
-        `import mdSrc${i} from ${JSON.stringify(`${join(args.root, args.routesDir, mod.file)}?raw`)};`,
-      );
-    } else {
-      lines.push(
-        `import * as mod${i} from ${JSON.stringify(join(args.root, args.routesDir, mod.file))};`,
-      );
-    }
-  }
-  for (const [i, file] of args.islandFiles.entries()) {
-    lines.push(`import isl${i} from ${JSON.stringify(join(args.islandsAbsDir, file))};`);
-  }
-  for (const [i, file] of args.islandFiles.entries()) {
-    lines.push(
-      `if ((typeof isl${i} !== "object" && typeof isl${i} !== "function") || isl${i} === null || typeof isl${i}.definition !== "object" || isl${i}.definition === null || typeof isl${i}.definition.component !== "function") {`,
-      `  throw new Error(\`island file "${file}" must default-export the result of defineIsland(...)\`);`,
-      "}",
-    );
-  }
-  lines.push(
-    "const islandInfo = new Map<object, IslandInfo>([",
-    ...args.islandFiles.map((file, i) => {
-      const name = islandNameFromFile(file);
-      return `  [isl${i}.definition, { name: ${JSON.stringify(name)}, src: ${JSON.stringify(`/assets/islands/${name}.js`)} }],`;
-    }),
-    "]);",
-    "// 集約は routeModule を通す。load と getStaticPaths はアプリの Ctx で型検査され、残りの宣言は読み込み時に検証される。",
-    "const modules: Record<string, RouteModule> = {",
-  );
-  for (const [i, mod] of modules.entries()) {
-    lines.push(
-      mod.markdown === true
-        ? `  ${JSON.stringify(mod.key)}: markdownRoute(mdSrc${i}, ${JSON.stringify(mod.file)}),`
-        : `  ${JSON.stringify(mod.key)}: routeModule<AppCtx>(mod${i}),`,
-    );
-  }
-  lines.push(
-    "};",
-    "for (const [pattern, mod] of Object.entries(modules)) {",
-    "  assertRouteModuleDeclarations(pattern, mod);",
-    "}",
-    "export const pageModes: Record<string, RenderMode> = {};",
-    "for (const [pattern, mod] of Object.entries(modules)) {",
-    '  if (pattern !== "/404" && pattern !== "/500") {',
-    '    pageModes[pattern] = mod.mode ?? "ssg";',
-    "  }",
-    "}",
-    "const layoutComponents: Record<string, ComponentType<LayoutProps>> = {",
-    ...args.layouts.map((layout, i) => `  ${JSON.stringify(layout.pattern)}: Layout${i},`),
-    "};",
-    "for (const [pattern, component] of Object.entries(layoutComponents)) {",
-    '  if (typeof component !== "function") {',
-    "    throw new Error(`layout ${pattern} must default-export a component function`);",
-    "  }",
-    "}",
-    `const layoutPatterns: string[] = ${JSON.stringify(args.layouts.map((l) => l.pattern))};`,
-    ...(middlewareFile === null
-      ? ["export const middleware: Middleware | null = null;"]
-      : [
-          'if (typeof middlewareFn !== "function") {',
-          '  throw new Error("middleware file must default-export a function");',
-          "}",
-          "export const middleware: Middleware | null = middlewareFn;",
-        ]),
-    ...(args.appFile === null
-      ? []
-      : [
-          'if (typeof AppShell !== "function") {',
-          `  throw new Error(\`app file "${args.appFile}" must default-export a component function\`);`,
-          "}",
-        ]),
+  const { lines: importedLines, middlewareFile } = appImportLines(normalized);
+  const lines: string[] = [
+    ...frameworkImportLines(args, feedsFiles),
+    ...importedLines,
+    ...moduleImportLines({ modules, root: args.root, routesDir: args.routesDir }),
+    ...islandImportLines(args.islandFiles, args.islandsAbsDir),
+    ...islandValidationLines(args.islandFiles),
+    ...islandInfoLines(args.islandFiles),
+    ...modulesRecordLines(modules),
+    ...layoutLines(args.layouts),
+    ...middlewareLines(middlewareFile !== null),
+    ...appShellLines(args.appFile),
     ...ctxSource(args.serverFile !== null),
     ...hooksSource(args.serverFile !== null),
     ...cspNonceSource(args.serverFile !== null),
     ...backendSource(args),
     ...feedsSource(feedsFiles),
-    ...pageCacheSource(join(args.root, ".kamski", "page-cache.ts"), {
+    ...pageCacheSource(args.pageCacheFile, {
       dev: args.dev,
       hasServerFile: args.serverFile !== null,
     }),
@@ -183,7 +133,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     "};",
     ...renderFunctionsSource(args.appFile !== null),
     ...runtimeFunctionsSource(),
-  );
+  ];
   return lines.join("\n");
 }
 

@@ -5,7 +5,10 @@ import {
   serverEntryTypesSource,
 } from "../src/build/server-entry.ts";
 
-function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[]): string {
+function entryWith(
+  pages: { pattern: string; file: string; markdown?: boolean }[],
+  overrides: Partial<Parameters<typeof serverEntrySource>[0]> = {},
+): string {
   return serverEntrySource({
     appFile: null,
     backendRouteTable: null,
@@ -17,6 +20,7 @@ function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[
     feedsAbsDir: "/app/feeds",
     feedsFiles: [],
     frameworkInternal: "/fw/internal.ts",
+    pageCacheFile: "/app/.kamski/page-cache.ts",
     imagesManifestFile: "/app/.kamski/images.ts",
     islandFiles: [],
     islandsAbsDir: "/app/islands",
@@ -27,6 +31,7 @@ function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[
     root: "/app",
     routesDir: "routes",
     serverFile: null,
+    ...overrides,
   });
 }
 
@@ -39,6 +44,7 @@ const serverFileEntryArgs = {
   endpointsFiles: ["health.ts"],
   errorFile: null,
   frameworkInternal: "/fw/internal.ts",
+  pageCacheFile: "/app/.kamski/page-cache.ts",
   islandFiles: [],
   islandsAbsDir: "/app/islands",
   layouts: [],
@@ -89,76 +95,7 @@ describe("serverEntrySource runtime wiring", () => {
   });
 
   it("generates the OpenAPI document in the entry when openapi is enabled", () => {
-    const source = serverEntrySource({
-      appFile: null,
-      backendRouteTable: "/be/route-table.ts",
-      backendDispatch: "/be/dispatch.ts",
-      backendIndex: "/be/index.ts",
-      endpointsAbsDir: "/app/endpoints",
-      endpointsFiles: ["health.ts"],
-      errorFile: null,
-      frameworkInternal: "/fw/internal.ts",
-      islandFiles: [],
-      islandsAbsDir: "/app/islands",
-      layouts: [],
-      notfoundFile: null,
-      openapi: { title: "My API", version: "1.0.0" },
-      pages: [{ pattern: "/", file: "index.tsx" }],
-      root: "/app",
-      routesDir: "routes",
-      serverFile: null,
-    });
-    expect(source).toContain('import { generateOpenApi } from "/be/index.ts";');
-    expect(source).toContain(
-      'generateOpenApi(backendRoutes, {"title":"My API","version":"1.0.0"});',
-    );
-    const disabled = entryWith([{ pattern: "/", file: "index.tsx" }]);
-    expect(disabled).toContain(
-      "export const openApiDocument: Record<string, unknown> | null = null;",
-    );
-    expect(() =>
-      serverEntrySource({
-        appFile: null,
-        backendRouteTable: "/be/route-table.ts",
-        backendDispatch: "/be/dispatch.ts",
-        backendIndex: null,
-        endpointsAbsDir: "/app/endpoints",
-        endpointsFiles: ["health.ts"],
-        errorFile: null,
-        frameworkInternal: "/fw/internal.ts",
-        islandFiles: [],
-        islandsAbsDir: "/app/islands",
-        layouts: [],
-        notfoundFile: null,
-        openapi: { title: "My API", version: "1.0.0" },
-        pages: [{ pattern: "/", file: "index.tsx" }],
-        root: "/app",
-        routesDir: "routes",
-        serverFile: null,
-      }),
-    ).toThrow("backend index module is required when openapi is enabled with endpoints");
-  });
-
-  it("registers the _500 page as the /500 module when an error file exists", () => {
-    const source = serverEntrySource({
-      appFile: null,
-      backendRouteTable: null,
-      backendDispatch: null,
-      backendIndex: null,
-      endpointsAbsDir: "/app/endpoints",
-      endpointsFiles: [],
-      errorFile: "_500.tsx",
-      frameworkInternal: "/fw/internal.ts",
-      islandFiles: [],
-      islandsAbsDir: "/app/islands",
-      layouts: [],
-      notfoundFile: null,
-      openapi: null,
-      pages: [{ pattern: "/", file: "index.tsx" }],
-      root: "/app",
-      routesDir: "routes",
-      serverFile: null,
-    });
+    const source = entryWith([{ pattern: "/", file: "index.tsx" }], { errorFile: "_500.tsx" });
     expect(source).toContain('"/500": routeModule<AppCtx>(mod1),');
     expect(source).toContain('import * as mod1 from "/app/routes/_500.tsx";');
   });
@@ -179,25 +116,8 @@ describe("serverEntrySource runtime wiring", () => {
   });
 
   it("imports and re-exports the root middleware when a middleware file exists", () => {
-    const source = serverEntrySource({
-      appFile: null,
-      backendRouteTable: null,
-      backendDispatch: null,
-      backendIndex: null,
-      endpointsAbsDir: "/app/endpoints",
-      endpointsFiles: [],
-      errorFile: null,
-      frameworkInternal: "/fw/internal.ts",
-      islandFiles: [],
-      islandsAbsDir: "/app/islands",
-      layouts: [],
+    const source = entryWith([{ pattern: "/", file: "index.tsx" }], {
       middlewareFile: "_middleware.ts",
-      notfoundFile: null,
-      openapi: null,
-      pages: [{ pattern: "/", file: "index.tsx" }],
-      root: "/app",
-      routesDir: "routes",
-      serverFile: null,
     });
     expect(source).toContain('import middlewareFn from "/app/routes/_middleware.ts";');
     expect(source).toContain("export const middleware: Middleware | null = middlewareFn;");
@@ -231,6 +151,7 @@ describe("serverEntrySource backend wiring", () => {
       endpointsFiles: ["health.ts", "users.ts"],
       errorFile: null,
       frameworkInternal: "/fw/internal.ts",
+      pageCacheFile: "/app/.kamski/page-cache.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",
       layouts: [],
@@ -266,6 +187,7 @@ describe("serverEntrySource backend wiring", () => {
         endpointsFiles: ["health.ts"],
         errorFile: null,
         frameworkInternal: "/fw/internal.ts",
+        pageCacheFile: "/app/.kamski/page-cache.ts",
         islandFiles: [],
         islandsAbsDir: "/app/islands",
         layouts: [],

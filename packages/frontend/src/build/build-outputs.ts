@@ -195,6 +195,7 @@ export async function writeServerEntry(args: {
       middlewareFile: args.manifest.middlewareFiles.find((file) => !file.includes("/")) ?? null,
       notfoundFile: args.manifest.notfoundFile,
       openapi: args.openapi,
+      pageCacheFile: join(args.workDir, "page-cache.ts"),
       pages: args.pages,
       root: args.root,
       routesDir: args.config.routesDir,
