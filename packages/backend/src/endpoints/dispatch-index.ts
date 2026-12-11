@@ -1,6 +1,6 @@
 import type { RouteEntry } from "./route-entry.ts";
 
-interface DispatchIndex {
+export interface DispatchIndex {
   byFirstSegment: Map<string, RouteEntry[]>;
   paramFirst: RouteEntry[];
   root: RouteEntry[];
@@ -70,15 +70,19 @@ function buildIndex(routes: readonly RouteEntry[]): DispatchIndex {
   };
 }
 
-export function candidatesFor(
-  routes: readonly RouteEntry[],
-  path: readonly string[],
-): readonly RouteEntry[] {
+export function dispatchIndexFor(routes: readonly RouteEntry[]): DispatchIndex {
   let index = indexCache.get(routes);
   if (index === undefined) {
     index = buildIndex(routes);
     indexCache.set(routes, index);
   }
+  return index;
+}
+
+export function candidatesFromIndex(
+  index: DispatchIndex,
+  path: readonly string[],
+): readonly RouteEntry[] {
   if (path.length === 0) {
     return index.root;
   }

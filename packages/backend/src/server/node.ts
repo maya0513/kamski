@@ -28,7 +28,6 @@ const HOP_BY_HOP = new Set([
 ]);
 
 export async function toFetchRequest(req: IncomingMessage): Promise<Request> {
-  await Promise.resolve();
   const url = req.url as string;
   if (!url.startsWith("/") || url.startsWith("//")) {
     throw new TypeError("only origin-form request targets are supported");

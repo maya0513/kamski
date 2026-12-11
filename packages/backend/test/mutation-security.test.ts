@@ -55,7 +55,7 @@ describe("mutation security body and dispatch", () => {
         headers: { "content-type": "application/json" },
         method: "POST",
       } as RequestInit),
-      4,
+      { arrayKeys: new Set(), maxBodyBytes: 4 },
     );
     expect(outcome.response?.status).toBe(413);
     expect(cancelled).toBe(true);
@@ -76,7 +76,7 @@ describe("mutation security body and dispatch", () => {
     const outcome = await readBodyValue(
       multipart(schema),
       new Request("http://localhost/upload", { body: form, method: "POST" }),
-      10_000,
+      { arrayKeys: new Set(["tags"]), maxBodyBytes: 10_000 },
     );
     expect(outcome.value).toEqual({ name: "a", tags: ["x", "y"] });
     expect(Object.getOwnPropertyDescriptor(captured, "name")).toMatchObject({

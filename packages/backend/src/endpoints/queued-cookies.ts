@@ -33,15 +33,12 @@ export function takeQueuedSetCookies(request: Request): readonly string[] {
   return queued;
 }
 
-export function applyQueuedSetCookies(request: Request, response: Response): Response {
-  const queued = takeQueuedSetCookies(request);
-  if (queued.length === 0) {
-    return response;
-  }
+export function withMutatedHeaders(
+  response: Response,
+  mutate: (headers: Headers) => void,
+): Response {
   try {
-    for (const setCookie of queued) {
-      response.headers.append("set-cookie", setCookie);
-    }
+    mutate(response.headers);
     return response;
   } catch {
     const headers = new Headers(response.headers);
@@ -52,13 +49,23 @@ export function applyQueuedSetCookies(request: Request, response: Response): Res
         headers.append("set-cookie", setCookie);
       }
     }
-    for (const setCookie of queued) {
-      headers.append("set-cookie", setCookie);
-    }
+    mutate(headers);
     return new Response(response.body, {
       headers,
       status: response.status,
       statusText: response.statusText,
     });
   }
+}
+
+export function applyQueuedSetCookies(request: Request, response: Response): Response {
+  const queued = takeQueuedSetCookies(request);
+  if (queued.length === 0) {
+    return response;
+  }
+  return withMutatedHeaders(response, (headers) => {
+    for (const setCookie of queued) {
+      headers.append("set-cookie", setCookie);
+    }
+  });
 }

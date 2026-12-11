@@ -39,37 +39,37 @@ function assertSseRetry(retry: number | undefined): void {
   }
 }
 
+function ssePrefix(
+  event: string | undefined,
+  id: string | undefined,
+  retry: number | undefined,
+): string {
+  let out = "";
+  if (event !== undefined) {
+    out += `event: ${event}\n`;
+  }
+  if (id !== undefined) {
+    out += `id: ${id}\n`;
+  }
+  if (retry !== undefined) {
+    out += `retry: ${retry}\n`;
+  }
+  return out;
+}
+
 export function formatSseEvent(event: SseEvent): string {
   assertSseField("event", event.event);
   assertSseField("id", event.id);
   assertSseRetry(event.retry);
+  const prefix = ssePrefix(event.event, event.id, event.retry);
   if (!LINE_BREAK.test(event.data)) {
-    let out = "";
-    if (event.event !== undefined) {
-      out += `event: ${event.event}\n`;
-    }
-    if (event.id !== undefined) {
-      out += `id: ${event.id}\n`;
-    }
-    if (event.retry !== undefined) {
-      out += `retry: ${event.retry}\n`;
-    }
-    return `${out}data: ${event.data}\n\n`;
+    return `${prefix}data: ${event.data}\n\n`;
   }
   const lines: string[] = [];
-  if (event.event !== undefined) {
-    lines.push(`event: ${event.event}`);
-  }
-  if (event.id !== undefined) {
-    lines.push(`id: ${event.id}`);
-  }
-  if (event.retry !== undefined) {
-    lines.push(`retry: ${event.retry}`);
-  }
   for (const line of event.data.split(/\r\n|\r|\n/u)) {
     lines.push(`data: ${line}`);
   }
-  return `${lines.join("\n")}\n\n`;
+  return `${prefix}${lines.join("\n")}\n\n`;
 }
 
 const encoder = new TextEncoder();
@@ -118,56 +118,57 @@ interface SseEventCandidate {
   retry?: unknown;
 }
 
+type InvalidEventListener = ((error: SseEventValidationError) => void) | undefined;
+
+function invalidChunk(
+  onInvalidEvent: InvalidEventListener,
+  event: string | null,
+  issue: Issue,
+): null {
+  if (onInvalidEvent !== undefined) {
+    onInvalidEvent(new SseEventValidationError(event, [issue]));
+  }
+  return null;
+}
+
 function checkedSseChunk(
   events: Record<string, Schema<unknown>>,
   item: unknown,
-  onInvalidEvent: (error: SseEventValidationError) => void,
+  onInvalidEvent: InvalidEventListener,
 ): string | null {
   if (typeof item !== "object" || item === null) {
-    onInvalidEvent(
-      new SseEventValidationError(null, [
-        { code: "not_an_event", message: "イベントはオブジェクトでなければなりません", path: [] },
-      ]),
-    );
-    return null;
+    return invalidChunk(onInvalidEvent, null, {
+      code: "not_an_event",
+      message: "イベントはオブジェクトでなければなりません",
+      path: [],
+    });
   }
   const candidate = item as SseEventCandidate;
   if (typeof candidate.event !== "string") {
-    onInvalidEvent(
-      new SseEventValidationError(null, [
-        {
-          code: "invalid_event_name",
-          message: "イベント名は文字列でなければなりません",
-          path: ["event"],
-        },
-      ]),
-    );
-    return null;
+    return invalidChunk(onInvalidEvent, null, {
+      code: "invalid_event_name",
+      message: "イベント名は文字列でなければなりません",
+      path: ["event"],
+    });
   }
   const name = candidate.event,
     schema = Object.hasOwn(events, name) ? events[name] : undefined;
   if (schema === undefined) {
-    onInvalidEvent(
-      new SseEventValidationError(name, [
-        {
-          code: "undeclared_event",
-          message: `${name} は宣言されていないイベントです`,
-          path: ["event"],
-        },
-      ]),
-    );
-    return null;
+    return invalidChunk(onInvalidEvent, name, {
+      code: "undeclared_event",
+      message: `${name} は宣言されていないイベントです`,
+      path: ["event"],
+    });
   }
   if (
     candidate.id !== undefined &&
     (typeof candidate.id !== "string" || UNSAFE_FIELD.test(candidate.id))
   ) {
-    onInvalidEvent(
-      new SseEventValidationError(name, [
-        { code: "invalid_id", message: "id は文字列でなければなりません", path: ["id"] },
-      ]),
-    );
-    return null;
+    return invalidChunk(onInvalidEvent, name, {
+      code: "invalid_id",
+      message: "id は文字列でなければなりません",
+      path: ["id"],
+    });
   }
   if (
     candidate.retry !== undefined &&
@@ -175,26 +176,21 @@ function checkedSseChunk(
       !Number.isInteger(candidate.retry) ||
       candidate.retry < 0)
   ) {
-    onInvalidEvent(
-      new SseEventValidationError(name, [
-        { code: "invalid_retry", message: "retry は数値でなければなりません", path: ["retry"] },
-      ]),
-    );
-    return null;
+    return invalidChunk(onInvalidEvent, name, {
+      code: "invalid_retry",
+      message: "retry は数値でなければなりません",
+      path: ["retry"],
+    });
   }
   const result = schema.run(candidate.data);
   if (!result.ok) {
-    onInvalidEvent(new SseEventValidationError(name, result.issues));
+    if (onInvalidEvent !== undefined) {
+      onInvalidEvent(new SseEventValidationError(name, result.issues));
+    }
     return null;
   }
-  let out = `event: ${name}\n`;
-  if (candidate.id !== undefined) {
-    out += `id: ${candidate.id}\n`;
-  }
-  if (candidate.retry !== undefined) {
-    out += `retry: ${candidate.retry}\n`;
-  }
-  return `${out}data: ${stringifyEventData(result.value)}\n\n`;
+  const prefix = ssePrefix(name, candidate.id, candidate.retry);
+  return `${prefix}data: ${stringifyEventData(result.value)}\n\n`;
 }
 
 function stringifyEventData(value: unknown): string {
@@ -205,7 +201,7 @@ function stringifyEventData(value: unknown): string {
 export function typedSseResponse(
   events: Record<string, Schema<unknown>>,
   source: AsyncIterable<unknown>,
-  onInvalidEvent: (error: SseEventValidationError) => void,
+  onInvalidEvent?: (error: SseEventValidationError) => void,
 ): Response {
   return streamEvents(source[Symbol.asyncIterator](), (item) =>
     checkedSseChunk(events, item, onInvalidEvent),

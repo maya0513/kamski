@@ -260,3 +260,19 @@ describe("typedSseResponse", () => {
     await expect(readAll(response)).resolves.toBe("event: ping\ndata: null\n\n");
   });
 });
+
+describe("typedSseResponse without a listener", () => {
+  it("drops invalid events", async () => {
+    const response = typedSseResponse(
+      { tick: v.number() },
+      source([
+        null,
+        { data: 1, event: 42 },
+        { data: 1, event: "mystery" },
+        { data: "x", event: "tick" },
+        { data: 2, event: "tick" },
+      ]),
+    );
+    await expect(readAll(response)).resolves.toBe("event: tick\ndata: 2\n\n");
+  });
+});

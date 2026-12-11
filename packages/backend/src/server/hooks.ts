@@ -38,28 +38,58 @@ function maskedHeaders(source: Headers): Headers {
   return headers;
 }
 
-function maskedUrl(raw: string): string {
-  try {
-    const url = new URL(raw);
-    url.username = "";
-    url.password = "";
+const SENSITIVE_QUERY_KEY = /token|secret|password|key|auth|session/iu;
+
+function maskedUrl(raw: string, parsed: URL | undefined): string {
+  let url = parsed;
+  if (url === undefined) {
+    try {
+      url = new URL(raw);
+    } catch {
+      return raw;
+    }
+  }
+  const hasUserInfo = url.username !== "" || url.password !== "";
+  let hasSensitiveKey = false;
+  if (url.search !== "") {
     for (const key of url.searchParams.keys()) {
-      if (/token|secret|password|key|auth|session/iu.test(key)) {
-        url.searchParams.set(key, "[redacted]");
+      if (SENSITIVE_QUERY_KEY.test(key)) {
+        hasSensitiveKey = true;
+        break;
       }
     }
-    return url.toString();
-  } catch {
+  }
+  if (!hasUserInfo && !hasSensitiveKey) {
     return raw;
   }
+  const masked = new URL(raw);
+  masked.username = "";
+  masked.password = "";
+  for (const key of masked.searchParams.keys()) {
+    if (SENSITIVE_QUERY_KEY.test(key)) {
+      masked.searchParams.set(key, "[redacted]");
+    }
+  }
+  return masked.toString();
 }
 
-export function requestSnapshot(request: Request): RequestSnapshot {
+export function requestSnapshot(request: Request, parsedUrl?: URL): RequestSnapshot {
   return Object.freeze({
     headers: maskedHeaders(request.headers),
     method: request.method,
-    url: maskedUrl(request.url),
+    url: maskedUrl(request.url, parsedUrl),
   });
+}
+
+export interface SnapshotState {
+  request: Request;
+  snapshot: RequestSnapshot | null;
+  url: URL;
+}
+
+export function snapshotOf(state: SnapshotState): RequestSnapshot {
+  state.snapshot ??= requestSnapshot(state.request, state.url);
+  return state.snapshot;
 }
 
 export function responseSnapshot(response: Response): ResponseSnapshot {
@@ -89,6 +119,9 @@ function safely(call: () => void): boolean {
 }
 
 export function notifyRequest(hooks: DispatchHooks, notice: RequestNotice): void {
+  if (hooks.onRequest === undefined) {
+    return;
+  }
   safely(() => {
     hooks.onRequest?.(notice.snapshot, notice.ctx);
   });
@@ -104,6 +137,9 @@ export function notifyResponse(hooks: DispatchHooks, notice: ResponseNotice): vo
 }
 
 export function notifyError(hooks: DispatchHooks, notice: ErrorNotice): void {
+  if (hooks.onError === undefined) {
+    return;
+  }
   safely(() => {
     hooks.onError?.(notice.error, notice.snapshot, notice.ctx);
   });

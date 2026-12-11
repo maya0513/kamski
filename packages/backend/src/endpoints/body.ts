@@ -1,6 +1,6 @@
 import { isMultipartBody, json, type RuntimeInputSpec } from "./endpoint.ts";
-import { arrayFieldKeys } from "../routing/match.ts";
-import type { Issue, Result, Schema } from "../validation/schema.ts";
+import { mediaEssence } from "../media-type.ts";
+import { setOwn, type Issue, type Result, type Schema } from "../validation/schema.ts";
 
 export interface BodyOutcome {
   value?: unknown;
@@ -126,11 +126,17 @@ function formDataRequest(request: Request, bytes: Uint8Array<ArrayBuffer>): Requ
   });
 }
 
+export interface BodyLimits {
+  arrayKeys: ReadonlySet<string>;
+  maxBodyBytes: number;
+}
+
 async function readMultipartValue(
   schema: Schema<unknown>,
   request: Request,
-  maxBodyBytes: number,
+  limits: BodyLimits,
 ): Promise<BodyOutcome> {
+  const { arrayKeys, maxBodyBytes } = limits;
   const capped = await readBodyCapped(request, maxBodyBytes);
   if (capped.kind === "exceeded") {
     return { issues: NO_ISSUES, response: payloadTooLarge() };
@@ -153,49 +159,35 @@ async function readMultipartValue(
       }),
     };
   }
-  const arrayKeys = arrayFieldKeys(schema),
-    record: Record<string, unknown> = {};
-  let totalBytes = 0;
+  const record: Record<string, unknown> = {};
+  let upperBytes = 0;
   for (const [name, value] of form.entries()) {
-    totalBytes += typeof value === "string" ? bodyEncoder.encode(value).length : value.size;
+    upperBytes += typeof value === "string" ? value.length * 3 : value.size;
     if (arrayKeys.has(name)) {
       const existing = record[name];
       if (Array.isArray(existing)) {
         existing.push(value);
       } else {
-        Object.defineProperty(record, name, {
-          configurable: true,
-          enumerable: true,
-          value: [value],
-          writable: true,
-        });
+        setOwn(record, name, [value]);
       }
     } else if (!Object.hasOwn(record, name)) {
-      Object.defineProperty(record, name, {
-        configurable: true,
-        enumerable: true,
-        value,
-        writable: true,
-      });
+      setOwn(record, name, value);
     }
   }
-  if (totalBytes > maxBodyBytes) {
-    return { issues: NO_ISSUES, response: payloadTooLarge() };
+  if (upperBytes > maxBodyBytes) {
+    let totalBytes = 0;
+    for (const [, value] of form.entries()) {
+      totalBytes += typeof value === "string" ? bodyEncoder.encode(value).length : value.size;
+    }
+    if (totalBytes > maxBodyBytes) {
+      return { issues: NO_ISSUES, response: payloadTooLarge() };
+    }
   }
   const result = schema.runAt(record, BODY_PATH);
   if (result.ok) {
     return { issues: NO_ISSUES, value: result.value };
   }
   return { issues: result.issues };
-}
-
-function mediaType(request: Request): string {
-  const header = request.headers.get("content-type");
-  if (header === null) {
-    return "";
-  }
-  const semi = header.indexOf(";");
-  return (semi === -1 ? header : header.slice(0, semi)).trim().toLowerCase();
 }
 
 function unsupportedMediaType(): Response {
@@ -205,8 +197,9 @@ function unsupportedMediaType(): Response {
 export async function readBodyValue(
   spec: RuntimeInputSpec["body"],
   request: Request,
-  maxBodyBytes: number,
+  limits: BodyLimits,
 ): Promise<BodyOutcome> {
+  const { maxBodyBytes } = limits;
   if (spec === undefined) {
     return { issues: NO_ISSUES };
   }
@@ -214,12 +207,12 @@ export async function readBodyValue(
     return { issues: NO_ISSUES, response: payloadTooLarge() };
   }
   if (isMultipartBody(spec)) {
-    if (mediaType(request) !== "multipart/form-data") {
+    if (mediaEssence(request.headers.get("content-type")) !== "multipart/form-data") {
       return { issues: NO_ISSUES, response: unsupportedMediaType() };
     }
-    return readMultipartValue(spec.schema, request, maxBodyBytes);
+    return readMultipartValue(spec.schema, request, limits);
   }
-  const type = mediaType(request);
+  const type = mediaEssence(request.headers.get("content-type"));
   if (type !== "" && type !== "application/json" && !/^[^/]+\/[^/]+\+json$/u.test(type)) {
     return { issues: NO_ISSUES, response: unsupportedMediaType() };
   }

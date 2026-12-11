@@ -124,9 +124,7 @@ describe("security hardening coverage", () => {
       } as RequestInit),
     );
     expect(untyped.status).toBe(415);
-    await expect(
-      createDispatcher([], null, { maxBodyBytes: 0 })(new Request("http://localhost/")),
-    ).rejects.toThrow("positive integer");
+    expect(() => createDispatcher([], null, { maxBodyBytes: 0 })).toThrow("positive integer");
     const wrapped = endpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/wrapped" },
       async () => withResponse({ ok: true }, { headers: { "Content-Type": "text/html" } }),

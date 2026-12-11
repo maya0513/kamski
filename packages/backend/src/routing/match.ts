@@ -5,7 +5,7 @@ const INVALID_ESCAPE = /%(?![0-9A-Fa-f]{2})/u;
 
 function hasControl(value: string): boolean {
   for (let i = 0; i < value.length; i += 1) {
-    const code = value.codePointAt(i) as number;
+    const code = value.charCodeAt(i);
     if (code < 32 || code === 127) {
       return true;
     }
@@ -49,11 +49,12 @@ export function matchSegments(
   let i = 0;
   for (const segment of pattern) {
     if (segment.kind === "rest") {
-      if (path.slice(i).some((part) => hasControl(part))) {
+      const rest = path.slice(i);
+      if (rest.some((part) => hasControl(part))) {
         return null;
       }
       params ??= Object.create(null) as Record<string, string>;
-      params[segment.name] = path.slice(i).join("/");
+      params[segment.name] = rest.join("/");
       return params;
     }
     const actual = path[i];
@@ -78,19 +79,7 @@ export function matchSegments(
 
 const NO_ARRAY_KEYS: ReadonlySet<string> = new Set();
 
-const arrayKeysCache = new WeakMap<Schema<unknown>, ReadonlySet<string>>();
-
 export function arrayFieldKeys(schema: Schema<unknown>): ReadonlySet<string> {
-  const cached = arrayKeysCache.get(schema);
-  if (cached !== undefined) {
-    return cached;
-  }
-  const keys = computeArrayFieldKeys(schema);
-  arrayKeysCache.set(schema, keys);
-  return keys;
-}
-
-function computeArrayFieldKeys(schema: Schema<unknown>): ReadonlySet<string> {
   const { description } = schema;
   if (description?.kind !== "object") {
     return NO_ARRAY_KEYS;

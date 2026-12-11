@@ -9,7 +9,7 @@ import {
   type ResponseSnapshot,
   type RouteEntry,
 } from "../src/index.ts";
-import { hasHookCallbacks } from "../src/internal.ts";
+import { hasHookCallbacks, notifyError, notifyRequest, requestSnapshot } from "../src/internal.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 
 const healthEp = endpoint(
@@ -117,6 +117,7 @@ describe("dispatch hooks", () => {
       { ctx: null, hooks },
     );
     expect(response?.status).toBe(404);
+    expect(response?.headers.get("x-content-type-options")).toBe("nosniff");
     expect(recorded.requests).toHaveLength(1);
     expect(first(recorded.responses).response.status).toBe(404);
   });
@@ -126,6 +127,7 @@ describe("dispatch hooks", () => {
     const handler = createDispatcher(routes, null, { hooks });
     const response = await handler(new Request("http://localhost/nope"));
     expect(response.status).toBe(404);
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(recorded.requests).toHaveLength(1);
     expect(first(recorded.responses).response.status).toBe(404);
   });
@@ -246,10 +248,39 @@ describe("dispatch hooks with a single callback", () => {
     expect(seen[0]).toBeInstanceOf(Error);
   });
 
+  it("creates the snapshot for an onError-only hook when the handler throws", async () => {
+    const seen: string[] = [];
+    const hooks: DispatchHooks = {
+      onError: (_error, request) => {
+        seen.push(request.url);
+      },
+    };
+    const response = await dispatchRequest(routes, new Request("http://localhost/boom?ok=1"), {
+      ctx: null,
+      hooks,
+    });
+    expect(response?.status).toBe(500);
+    expect(seen).toEqual(["http://localhost/boom?ok=1"]);
+  });
+
   it("hasHookCallbacks reports whether any callback is present", () => {
     expect(hasHookCallbacks({})).toBe(false);
     expect(hasHookCallbacks({ onRequest: () => undefined })).toBe(true);
     expect(hasHookCallbacks({ onResponse: () => undefined })).toBe(true);
     expect(hasHookCallbacks({ onError: () => undefined })).toBe(true);
+    const snapshot = requestSnapshot(new Request("http://localhost/health?ok=1"));
+    expect(snapshot.url).toBe("http://localhost/health?ok=1");
+    const passwordOnly = requestSnapshot({
+      headers: new Headers(),
+      method: "GET",
+      url: "http://:pass@localhost/path",
+    } as Request);
+    expect(passwordOnly.url).not.toContain("pass");
+    expect(() => {
+      notifyRequest({}, { ctx: null, snapshot });
+    }).not.toThrow();
+    expect(() => {
+      notifyError({}, { ctx: null, error: new Error("x"), snapshot });
+    }).not.toThrow();
   });
 });

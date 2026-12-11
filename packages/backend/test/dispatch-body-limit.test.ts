@@ -249,6 +249,20 @@ describe("multipart body size limit", () => {
     expect(body.size).toBe(25);
   });
 
+  it("accepts a multipart body whose field upper bound exceeds the limit it fits", async () => {
+    const payload = multipartPayload("x".repeat(25)).replace("hello", "x".repeat(200));
+    const limit = new TextEncoder().encode(payload).length;
+    const dispatch = createDispatcher(routes, null, { maxBodyBytes: limit });
+    const request = requestWithStreamedBody("http://localhost/upload", payload, {
+      contentType: "multipart/form-data; boundary=----kamski-test",
+    });
+    const response = await dispatch(request);
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { size: number; title: string };
+    expect(body.title).toHaveLength(200);
+    expect(body.size).toBe(25);
+  });
+
   it("rejects multipart bodies whose byte size exceeds the limit", async () => {
     const payload = multipartPayload("x".repeat(25));
     const limit = new TextEncoder().encode(payload).length - 1;

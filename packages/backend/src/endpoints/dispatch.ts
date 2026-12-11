@@ -1,6 +1,7 @@
 import { readBodyValue } from "./body.ts";
-import { candidatesFor } from "./dispatch-index.ts";
+import { candidatesFromIndex, dispatchIndexFor, type DispatchIndex } from "./dispatch-index.ts";
 import {
+  isMultipartBody,
   isRawOutput,
   isSseOutput,
   isWithResponse,
@@ -9,20 +10,22 @@ import {
   requirementDependenciesProblem,
   type Endpoint,
   type Requirement,
+  type SseOutput,
 } from "./endpoint.ts";
-import { applyQueuedSetCookies } from "./queued-cookies.ts";
+import { applyQueuedSetCookies, withMutatedHeaders } from "./queued-cookies.ts";
+import { mediaEssence } from "../media-type.ts";
 import { typedSseResponse } from "../sse.ts";
 import {
-  hasHookCallbacks,
   notifyError,
   notifyRequest,
   notifyResponse,
-  requestSnapshot,
+  snapshotOf,
   type DispatchHooks,
   type RequestSnapshot,
+  type SnapshotState,
 } from "../server/hooks.ts";
 import { arrayFieldKeys, matchSegments, queryRecord, splitPath } from "../routing/match.ts";
-import type { Issue, Result } from "../validation/schema.ts";
+import { appendIssues, type Issue, type Result, type Schema } from "../validation/schema.ts";
 import type { RouteEntry } from "./route-entry.ts";
 
 export type { Segment } from "../routing/path.ts";
@@ -44,22 +47,29 @@ interface RawInput {
   request: Request;
 }
 
-const EMPTY_QUERY: Record<string, string | string[]> = {};
-
-const PARAMS_PATH: readonly string[] = Object.freeze(["params"]);
-
-const QUERY_PATH: readonly string[] = Object.freeze(["query"]);
-
-interface EndpointRun {
-  ctx: unknown;
-  maxBodyBytes: number;
-  hooks: DispatchHooks | undefined;
-  snapshot: RequestSnapshot | null;
-}
+const EMPTY_QUERY: Record<string, string | string[]> = {},
+  EMPTY_KEYS: ReadonlySet<string> = new Set(),
+  EMPTY_DEPS: readonly unknown[] = Object.freeze([]),
+  PARAMS_PATH: readonly string[] = Object.freeze(["params"]),
+  QUERY_PATH: readonly string[] = Object.freeze(["query"]);
 
 interface DeclarationState {
-  ok: boolean;
+  bodyArrayKeys: ReadonlySet<string>;
   hasDeps: boolean;
+  ok: boolean;
+  outputKind: "raw" | "schema" | "sse";
+  queryArrayKeys: ReadonlySet<string>;
+  rawEssence: string | null;
+  required: boolean;
+}
+
+interface EndpointRun {
+  arrayKeys: ReadonlySet<string>;
+  ctx: unknown;
+  declarations: DeclarationState;
+  hooks: DispatchHooks | undefined;
+  maxBodyBytes: number;
+  snapshotState: SnapshotState;
 }
 
 const declarationCache = new WeakMap<Endpoint, DeclarationState>();
@@ -69,39 +79,59 @@ function declarationState(endpoint: Endpoint): DeclarationState {
   if (cached !== undefined) {
     return cached;
   }
-  const requires = endpoint.access.kind === "required" ? endpoint.access.requires : [];
+  const required = endpoint.access.kind === "required",
+    requires = endpoint.access.kind === "required" ? endpoint.access.requires : [];
   let ok = true;
-  if (endpoint.access.kind === "required" && requires.length === 0) {
+  if (required && requires.length === 0) {
     ok = false;
   } else if (paramsDeclarationProblem(endpoint.segments, endpoint.input.params) !== null) {
     ok = false;
-  } else if (
-    endpoint.access.kind === "required" &&
-    requirementDependenciesProblem(requires) !== null
-  ) {
+  } else if (required && requirementDependenciesProblem(requires) !== null) {
     ok = false;
   }
+  let outputKind: DeclarationState["outputKind"] = "schema";
+  if (isSseOutput(endpoint.output)) {
+    outputKind = "sse";
+  } else if (isRawOutput(endpoint.output)) {
+    outputKind = "raw";
+  }
   const state: DeclarationState = {
+    bodyArrayKeys: isMultipartBody(endpoint.input.body)
+      ? arrayFieldKeys(endpoint.input.body.schema)
+      : EMPTY_KEYS,
     hasDeps: requires.some((req) => req.dependsOn.length > 0),
     ok,
+    outputKind,
+    queryArrayKeys:
+      endpoint.input.query === undefined ? EMPTY_KEYS : arrayFieldKeys(endpoint.input.query),
+    rawEssence: isRawOutput(endpoint.output) ? mediaEssence(endpoint.output.contentType) : null,
+    required,
   };
   declarationCache.set(endpoint, state);
   return state;
 }
 
-function mergeIssueList(issues: Issue[] | null, list: Issue[]): Issue[] | null {
-  if (list.length === 0) {
-    return issues;
-  }
-  const merged = [...(issues ?? []), ...list];
-  if (merged.length > 100) {
-    return merged.slice(0, 100);
-  }
-  return merged;
+function mergeIssues(issues: Issue[] | null, result: Result<unknown>): Issue[] | null {
+  return result.ok ? issues : appendIssues(issues, result.issues);
 }
 
-function mergeIssues(issues: Issue[] | null, result: Result<unknown>): Issue[] | null {
-  return result.ok ? issues : mergeIssueList(issues, result.issues);
+function applyDefaultHeaders(headers: Headers, required: boolean): void {
+  if (!headers.has("x-content-type-options")) {
+    headers.set("x-content-type-options", "nosniff");
+  }
+  if (required && !headers.has("cache-control")) {
+    headers.set("cache-control", "no-store");
+  }
+}
+
+function notifyDispatchError(run: EndpointRun, error: unknown): void {
+  if (run.hooks?.onError !== undefined) {
+    notifyError(run.hooks, {
+      ctx: run.ctx,
+      error,
+      snapshot: snapshotOf(run.snapshotState),
+    });
+  }
 }
 
 async function runEndpoint(entry: RouteEntry, raw: RawInput, run: EndpointRun): Promise<Response> {
@@ -109,39 +139,13 @@ async function runEndpoint(entry: RouteEntry, raw: RawInput, run: EndpointRun): 
   try {
     response = await runEndpointChecked(entry, raw, run);
   } catch (error) {
-    if (run.hooks !== undefined && run.snapshot !== null) {
-      notifyError(run.hooks, { ctx: run.ctx, error, snapshot: run.snapshot });
-    }
+    notifyDispatchError(run, error);
   }
-  const final = response ?? json(500, { error: "internal_error" });
-  try {
-    if (!final.headers.has("x-content-type-options")) {
-      final.headers.set("x-content-type-options", "nosniff");
-    }
-    if (entry.endpoint.access.kind === "required" && !final.headers.has("cache-control")) {
-      final.headers.set("cache-control", "no-store");
-    }
-    return applyQueuedSetCookies(raw.request, final);
-  } catch {
-    const headers = new Headers(final.headers);
-    const setCookies = final.headers.getSetCookie();
-    if (setCookies.length > 0) {
-      headers.delete("set-cookie");
-      for (const setCookie of setCookies) {
-        headers.append("set-cookie", setCookie);
-      }
-    }
-    if (!headers.has("x-content-type-options")) {
-      headers.set("x-content-type-options", "nosniff");
-    }
-    if (entry.endpoint.access.kind === "required" && !headers.has("cache-control")) {
-      headers.set("cache-control", "no-store");
-    }
-    return applyQueuedSetCookies(
-      raw.request,
-      new Response(final.body, { headers, status: final.status, statusText: final.statusText }),
-    );
-  }
+  const final = response ?? json(500, { error: "internal_error" }),
+    withDefaults = withMutatedHeaders(final, (headers) => {
+      applyDefaultHeaders(headers, run.declarations.required);
+    });
+  return applyQueuedSetCookies(raw.request, withDefaults);
 }
 
 async function runEndpointChecked(
@@ -149,8 +153,8 @@ async function runEndpointChecked(
   raw: RawInput,
   run: EndpointRun,
 ): Promise<Response> {
-  const { endpoint } = entry;
-  const declarations = declarationState(endpoint);
+  const { endpoint } = entry,
+    { declarations } = run;
   if (entry.auth !== endpoint.access.kind || !declarations.ok) {
     return json(403, { error: "forbidden" });
   }
@@ -158,11 +162,13 @@ async function runEndpointChecked(
   if (endpoint.access.kind === "required") {
     const values = declarations.hasDeps ? new Map<Requirement<unknown, unknown>>() : null;
     for (const req of endpoint.access.requires) {
-      const depValues: unknown[] = [];
-      if (values !== null) {
+      let depValues: readonly unknown[] = EMPTY_DEPS;
+      if (values !== null && req.dependsOn.length > 0) {
+        const built: unknown[] = [];
         for (const dep of req.dependsOn) {
-          depValues.push(values.get(dep));
+          built.push(values.get(dep));
         }
+        depValues = built;
       }
       const result = await req.resolve(raw.request, run.ctx, depValues);
       if (!result.ok) {
@@ -186,11 +192,13 @@ async function runEndpointChecked(
     queryValue = result.ok ? result.value : queryValue;
     issues = mergeIssues(issues, result);
   }
-  const bodyOutcome = await readBodyValue(spec.body, raw.request, run.maxBodyBytes);
+  const bodyOutcome = await readBodyValue(spec.body, raw.request, run);
   if (bodyOutcome.response !== undefined) {
     return bodyOutcome.response;
   }
-  issues = mergeIssueList(issues, bodyOutcome.issues);
+  if (bodyOutcome.issues.length > 0) {
+    issues = appendIssues(issues, bodyOutcome.issues);
+  }
   if (issues !== null) {
     return json(400, { error: "validation_failed", issues });
   }
@@ -210,37 +218,35 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
   );
 }
 
-function mediaEssence(value: string | null): string {
-  if (value === null) {
-    return "";
-  }
-  const semi = value.indexOf(";");
-  return (semi === -1 ? value : value.slice(0, semi)).trim().toLowerCase();
-}
-
 function valueResponse(output: Endpoint["output"], value: unknown, run: EndpointRun): Response {
-  if (isSseOutput(output)) {
+  const { declarations } = run;
+  if (declarations.outputKind === "sse") {
     return isAsyncIterable(value)
-      ? typedSseResponse(output.events, value, (error) => {
-          if (run.hooks !== undefined && run.snapshot !== null) {
-            notifyError(run.hooks, { ctx: run.ctx, error, snapshot: run.snapshot });
-          }
-        })
+      ? typedSseResponse(
+          (output as SseOutput).events,
+          value,
+          run.hooks?.onError === undefined
+            ? undefined
+            : (error): void => {
+                notifyDispatchError(run, error);
+              },
+        )
       : json(500, { error: "response_validation_failed" });
   }
-  if (isRawOutput(output)) {
+  if (declarations.outputKind === "raw") {
     if (!(value instanceof Response)) {
       return json(500, { error: "response_validation_failed" });
     }
-    const declared = mediaEssence(output.contentType),
-      actual = mediaEssence(value.headers.get("content-type"));
-    return actual === declared ? value : json(500, { error: "response_validation_failed" });
+    const actual = mediaEssence(value.headers.get("content-type"));
+    return actual === declarations.rawEssence
+      ? value
+      : json(500, { error: "response_validation_failed" });
   }
   if (value instanceof Response) {
     return value;
   }
   const wrapped = isWithResponse(value) ? value : null,
-    checked = output.run(wrapped === null ? value : wrapped.value);
+    checked = (output as Schema<unknown>).run(wrapped === null ? value : wrapped.value);
   if (!checked.ok) {
     return json(500, { error: "response_validation_failed" });
   }
@@ -270,27 +276,46 @@ export interface DispatchRequestOptions extends DispatchOptions {
 
 export const DEFAULT_MAX_BODY_BYTES = 1_000_000;
 
-export async function dispatchRequest(
-  routes: readonly RouteEntry[],
-  request: Request,
-  options: DispatchRequestOptions,
-): Promise<Response | null> {
-  const { hooks } = options,
-    maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+interface ResolvedDispatchOptions {
+  ctx: unknown;
+  hooks: DispatchHooks | undefined;
+  maxBodyBytes: number;
+}
+
+function resolveDispatchOptions(options: DispatchRequestOptions): ResolvedDispatchOptions {
+  const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
   if (!Number.isInteger(maxBodyBytes) || maxBodyBytes <= 0) {
     throw new TypeError("maxBodyBytes must be a positive integer");
   }
-  const url = new URL(request.url),
+  return { ctx: options.ctx, hooks: options.hooks, maxBodyBytes };
+}
+
+interface DispatchCoreResult {
+  response: Response | null;
+  snapshot: RequestSnapshot | null;
+}
+
+async function dispatchCore(
+  index: DispatchIndex,
+  request: Request,
+  options: ResolvedDispatchOptions,
+): Promise<DispatchCoreResult> {
+  const { hooks } = options,
+    url = new URL(request.url),
     path = splitPath(url.pathname),
-    snapshot = hooks === undefined || !hasHookCallbacks(hooks) ? null : requestSnapshot(request);
+    snapshotState: SnapshotState = { request, snapshot: null, url };
+  if (hooks !== undefined && (hooks.onRequest !== undefined || hooks.onResponse !== undefined)) {
+    snapshotOf(snapshotState);
+  }
   let pathMatched = false;
-  for (const entry of candidatesFor(routes, path)) {
+  for (const entry of candidatesFromIndex(index, path)) {
     const params = matchSegments(entry.segments, path);
     if (params !== null) {
       if (entry.method === request.method) {
-        if (hooks !== undefined && snapshot !== null) {
-          notifyRequest(hooks, { ctx: options.ctx, snapshot });
+        if (hooks !== undefined && snapshotState.snapshot !== null) {
+          notifyRequest(hooks, { ctx: options.ctx, snapshot: snapshotState.snapshot });
         }
+        const declarations = declarationState(entry.endpoint);
         const response = await runEndpoint(
           entry,
           {
@@ -298,32 +323,52 @@ export async function dispatchRequest(
             query:
               entry.endpoint.input.query === undefined
                 ? EMPTY_QUERY
-                : queryRecord(url, arrayFieldKeys(entry.endpoint.input.query)),
+                : queryRecord(url, declarations.queryArrayKeys),
             request,
           },
           {
+            arrayKeys: declarations.bodyArrayKeys,
             ctx: options.ctx,
+            declarations,
             hooks,
-            maxBodyBytes,
-            snapshot,
+            maxBodyBytes: options.maxBodyBytes,
+            snapshotState,
           },
         );
-        if (hooks !== undefined && snapshot !== null) {
-          notifyResponse(hooks, { ctx: options.ctx, response, snapshot });
+        if (hooks !== undefined && snapshotState.snapshot !== null) {
+          notifyResponse(hooks, {
+            ctx: options.ctx,
+            response,
+            snapshot: snapshotState.snapshot,
+          });
         }
-        return response;
+        return { response, snapshot: snapshotState.snapshot };
       }
       pathMatched = true;
     }
   }
   if (!pathMatched) {
-    return null;
+    return { response: null, snapshot: snapshotState.snapshot };
   }
   const response = json(404, { error: "not_found" });
-  if (hooks !== undefined && snapshot !== null) {
-    notifyRequest(hooks, { ctx: options.ctx, snapshot });
-    notifyResponse(hooks, { ctx: options.ctx, response, snapshot });
+  applyDefaultHeaders(response.headers, false);
+  if (hooks !== undefined && snapshotState.snapshot !== null) {
+    notifyRequest(hooks, { ctx: options.ctx, snapshot: snapshotState.snapshot });
+    notifyResponse(hooks, { ctx: options.ctx, response, snapshot: snapshotState.snapshot });
   }
+  return { response, snapshot: snapshotState.snapshot };
+}
+
+export async function dispatchRequest(
+  routes: readonly RouteEntry[],
+  request: Request,
+  options: DispatchRequestOptions,
+): Promise<Response | null> {
+  const { response } = await dispatchCore(
+    dispatchIndexFor(routes),
+    request,
+    resolveDispatchOptions(options),
+  );
   return response;
 }
 
@@ -332,17 +377,18 @@ export function createDispatcher(
   ctx: unknown,
   options?: DispatchOptions,
 ): (request: Request) => Promise<Response> {
+  const index = dispatchIndexFor(routes),
+    resolved = resolveDispatchOptions({ ...options, ctx });
   return async (request: Request): Promise<Response> => {
-    const response = await dispatchRequest(routes, request, { ...options, ctx });
+    const { response, snapshot } = await dispatchCore(index, request, resolved);
     if (response !== null) {
       return response;
     }
-    const fallback = json(404, { error: "not_found" }),
-      dispatchHooks = options?.hooks;
-    if (dispatchHooks !== undefined && hasHookCallbacks(dispatchHooks)) {
-      const snapshot = requestSnapshot(request);
-      notifyRequest(dispatchHooks, { ctx, snapshot });
-      notifyResponse(dispatchHooks, { ctx, response: fallback, snapshot });
+    const fallback = json(404, { error: "not_found" });
+    applyDefaultHeaders(fallback.headers, false);
+    if (resolved.hooks !== undefined && snapshot !== null) {
+      notifyRequest(resolved.hooks, { ctx, snapshot });
+      notifyResponse(resolved.hooks, { ctx, response: fallback, snapshot });
     }
     return fallback;
   };
