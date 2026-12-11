@@ -18,22 +18,39 @@ export interface RenderedRoute {
 export type RenderAllItem = RenderedRoute | { path: string; skipped: true; note?: string };
 
 export async function scanFiles(dir: string): Promise<string[]> {
+  const files = await scanFilesSkipping(dir, () => false);
+  return files;
+}
+
+export async function scanFilesSkipping(
+  dir: string,
+  skipDirectory: (relDir: string) => boolean,
+): Promise<string[]> {
+  const files = await scanInto(dir, "", skipDirectory);
+  return files.toSorted();
+}
+
+async function scanInto(
+  dir: string,
+  prefix: string,
+  skipDirectory: (relDir: string) => boolean,
+): Promise<string[]> {
   if (!existsSync(dir)) {
     return [];
   }
   const entries = await readdir(dir, { withFileTypes: true }),
     files: string[] = [];
   for (const entry of entries) {
-    const full = join(dir, entry.name);
+    const rel = prefix === "" ? entry.name : join(prefix, entry.name);
     if (entry.isDirectory()) {
-      for (const sub of await scanFiles(full)) {
-        files.push(join(entry.name, sub));
+      if (!skipDirectory(rel)) {
+        files.push(...(await scanInto(join(dir, entry.name), rel, skipDirectory)));
       }
     } else {
-      files.push(entry.name);
+      files.push(rel);
     }
   }
-  return files.toSorted();
+  return files;
 }
 
 export async function scanFeedFiles(root: string, config: KamskiConfig): Promise<string[]> {

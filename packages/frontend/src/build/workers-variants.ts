@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import type { Plugin } from "vite-plus";
 import type { KamskiConfig } from "../config.ts";
-import { stripQuery } from "./build-helpers.ts";
+import { scanFilesSkipping, stripQuery } from "./build-helpers.ts";
 
 export interface WorkersVariantPair {
   base: string;
@@ -18,24 +18,6 @@ const NODE_IMPORT = /(?:\bfrom\s+|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']node:[
 
 function toPosix(path: string): string {
   return path.split(sep).join("/");
-}
-
-async function collectVariantFiles(dir: string, outDirAbs: string): Promise<string[]> {
-  const entries = await readdir(dir, { withFileTypes: true });
-  const nested = await Promise.all(
-    entries.map(async (entry) => {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (SKIPPED_DIR_NAMES.has(entry.name) || entry.name.startsWith(".") || full === outDirAbs) {
-          return [];
-        }
-        const nestedFiles = await collectVariantFiles(full, outDirAbs);
-        return nestedFiles;
-      }
-      return VARIANT_FILE.test(entry.name) ? [full] : [];
-    }),
-  );
-  return nested.flat();
 }
 
 function conventionDirOf(
@@ -60,8 +42,17 @@ export async function scanWorkersVariants(args: {
   root: string;
   config: KamskiConfig;
 }): Promise<WorkersVariantPair[]> {
-  const collected = await collectVariantFiles(args.root, join(args.root, args.config.outDir)),
-    files = collected.toSorted();
+  const outDirAbs = join(args.root, args.config.outDir),
+    scanned = await scanFilesSkipping(args.root, (relDir) => {
+      const name = relDir.slice(relDir.lastIndexOf(sep) + 1);
+      return (
+        SKIPPED_DIR_NAMES.has(name) || name.startsWith(".") || join(args.root, relDir) === outDirAbs
+      );
+    }),
+    files = scanned
+      .filter((file) => VARIANT_FILE.test(file))
+      .map((file) => join(args.root, file))
+      .toSorted();
   const pairs: WorkersVariantPair[] = [];
   for (const variant of files) {
     const variantRelative = toPosix(relative(args.root, variant)),
