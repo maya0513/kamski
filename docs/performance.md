@@ -1,6 +1,6 @@
 # Performance characteristics and how they are measured
 
-kamski's current performance characteristics, and how they are measured. The numbers below are the baseline measured on 2026-12-11 (see "Baseline measurement record") plus the first, second, and third tuning rounds measured the same day (see "Tuning round 1 record", "Tuning round 2 record", and "Tuning round 3 record"), they are single-machine development-time numbers and are not a CI gate.
+kamski's current performance characteristics, and how they are measured. The numbers below are the baseline measured on 2026-12-11 (see "Baseline measurement record") plus the first, second, and third tuning rounds measured the same day and the fourth round measured 2026-12-11 to 2026-12-12 (see "Tuning round 1 record", "Tuning round 2 record", "Tuning round 3 record", and "Tuning round 4 record"), they are single-machine development-time numbers and are not a CI gate.
 
 ## Measurement method and cautions
 
@@ -232,6 +232,100 @@ Dogfooding apps after round 3 (2026-12-11 22:33–22:34 JST, same method as roun
 | shop | 44,845 B | 18,187 B | 8.66 s | 0.50 s | 0.50 / 0.83 s | 0.50 / 0.83 s |
 | upload | 41,577 B | 16,125 B | 5.29 s | 0.74 s | 0.73 / 0.80 s | 0.73 / 0.80 s |
 
+## Tuning round 4 record (2026-12-11 to 2026-12-12)
+
+The fourth round profiled the dispatch path end to end and the SSR path's allocation behaviour, then removed incidental costs only: allocations, duplicate parsing, unnecessary async layers and closures, and copies. Declaration validation, output validation with key stripping, hooks semantics, and diagnostics are unchanged. Conditions: development ThinkPad, Node v26.15.0, starting commit `d842810`, no other heavy work in parallel during measurement. Component shapes were measured with a scratch harness outside the repository (4-second busy warm-up, JIT warm-up, then 7 blocks; medians reported), and every adopted change was judged by ABBA-ordered process A/B against a `d842810` worktree, with in-process interleaved confirmation where the process-level noise (about ±3% on identical code after warm-up) was too large. HTTP end-to-end numbers are not used for these small differences, per the method above.
+
+### Breakdown before the round
+
+API path, scratch medians in µs per operation. A small validated POST dispatch including a fresh `Request` measured about 13.0 µs; a GET with a requirement, params, and output key stripping about 6.6 µs; a dispatch miss about 0.63 µs.
+
+| Part | µs |
+| --- | --- |
+| Fresh POST `Request` construction | 3.0 |
+| `new URL(request.url)` | 0.30 |
+| Path split / candidate match | 0.19 / 0.30 |
+| Declaration checks repeated per request (params + requirement dependencies) | 0.13 + 0.16 |
+| Body read of a small JSON body, including fresh `Request` | 7.3 |
+| `JSON.parse` of the small body | 0.39 |
+| Input body validation | 0.25 |
+| Output validation + key stripping | 0.34 |
+| JSON `Response` creation | 2.5 |
+| Request snapshot for hooks | 0.50 |
+| Node adapter `toFetchRequest` GET (mock) | 2.9 |
+| Node adapter `sendFetchResponse` JSON (mock, including response creation) | 4.4 |
+
+The small-POST body path was dominated by platform `Request`/body-stream machinery plus framework copies and re-encoding, not by JSON parsing or validation. Declaration checks were repeated on every request even though endpoint construction already asserts them.
+
+SSR path, scratch shape: 20 list items, 3 signal-using Counter islands, a trivial load, one layout, a backend miss before the page, and a static-resolver miss. The full runtime path measured about 30.7 µs; a middleware passthrough about 30.2 µs; with hook callbacks about 32.6 µs; an API hit through the same runtime about 6.5 µs; a 404 about 5.3 µs.
+
+| Part | µs |
+| --- | --- |
+| Preact `renderToString`, plain 20 paragraphs | 5.9 |
+| `renderPage`, plain | 7.4 |
+| `renderPage`, 3 islands + 20 items | 15.8 |
+| `renderPageResolved`, same shape | 17.1 |
+| Document assembly from a pre-rendered page with islands | 2.0 |
+| Island props serialization, flat `{initial: 1}` | 0.34 |
+| Island props serialization, `{title, items[20]}` | 1.1 |
+| `new Response(html)` for about 1.5 KB | 2.3 |
+| Layout pattern selection, 2 layouts | 0.46 |
+| Router match, param route | 0.29 |
+
+An inspector CPU profile (self-time shape only; the profiler inflated absolute times roughly sevenfold, and its heap-sampling numbers were discarded as distorted) put Preact rendering at about 21–27% of SSR self-time, GC at about 14–15%, signals at about 7–10%, document assembly at about 4%, and the serializer at about 5%. On the API POST path GC was about 15% of self-time, with body reading, dispatch layers, undici body extraction, and `Request`/`Headers` construction each at a few percent. Three Preact context providers cost about 20% on a plain 20-paragraph render (about 1 µs in that harness); combining them into one context was not adopted this round because of the import-cycle and semantics surface (the image context's throw-versus-fallback behaviour differs), and is recorded as a candidate below.
+
+### Allocation and GC findings
+
+`--trace-gc` runs (8 rounds × 3,000 operations after 3,000 warm-up operations) show SSR allocating and promoting far more than the API path. In the full SSR shape there were 301 scavenges totalling 179 ms, the heap repeatedly grew to about 108 MB before a major GC dropped it to about 13–15 MB, and scavenge cost rose from about 0.13–0.15 ms early in the run to about 2.8–3.2 ms as the heap grew. A plain 20-paragraph resolved render showed the same pattern (570 scavenges, 129 ms, heap to about 106 MB). The API POST shape had 601 scavenges totalling 66 ms with the heap reaching only about 38 MB. Heap-used deltas implied roughly 7.5–15 KB of garbage/promotion per SSR operation in that shape, as an approximation.
+
+This makes GC pressure a plausible contributor to SSR run-to-run variance and to a second measurement round measuring slower than the first: the longer a process renders, the larger the heap it scavenges, until a major GC resets it. It is not proven to be the sole cause; clock and JIT ramp strongly affect sequential rounds as well (early rounds in the same harness descended from about 110 µs to about 40 µs per operation). A larger semi-space (`--max-semi-space-size=64`) steadied later rounds in one diagnostic run, which supports the GC explanation, but that is a deployment flag, not a framework change. The framework-side response is to cut the allocation it controls; Preact/signals VNode and tree allocation dominates what remains.
+
+### Adopted changes
+
+Backend (`61aa585`, `f5e5190`):
+
+- Body reading is a reader loop that uses a single chunk without a concat copy, shares one `TextDecoder`, checks JSON emptiness with a non-whitespace test instead of `trim()`, and skips the UTF-8 re-encode length check when the decoded text cannot exceed the limit (`text.length * 3 <= limit`); the exact check still runs near the limit, so a body whose invalid UTF-8 expands to U+FFFD past the limit is still rejected, and a legitimately encoded U+FFFD at exactly the limit is still accepted. Multipart reconstruction uses a plain headers object.
+- Dispatch collapses three async layers into two, memoizes declaration validation per endpoint identity (forged endpoints are still checked on first dispatch; entry-auth mismatch is still checked per request), allocates the requirement-values map and issue lists only when needed, hoists frozen issue paths, and creates the SSE invalid-event closure only for SSE output. `notifyResponse` returns before snapshotting when no `onResponse` is registered (pay-as-you-go; no standalone win is claimed for it, the isolated ratio was 1.01).
+- `json()` builds the response manually instead of `Response.json` (in-process ratio 0.91). The validator allocates issue lists lazily and shares a frozen empty path; queued cookies share a frozen empty array.
+- Endpoint handlers and requirement resolvers are no longer wrapped in async functions; dispatch already awaits them inside its try/catch, so sync returns and sync throws behave the same through dispatch. Direct callers of `endpoint.handler` / `requirement.resolve` now see the sync value or throw instead of a promise.
+- The Node adapter builds a plain headers record (skipping `undefined` values, which the previous code would have sent as the string `"undefined"`, and joining array values with `", "`), passes a single body chunk through without `Buffer.concat`, and only calls `getSetCookie()` when a set-cookie header was seen during header iteration. In-process ratios: `toFetchRequest` GET 0.95, POST 0.95, `sendFetchResponse` 0.99 (allocation reduction; no time win claimed).
+
+Frontend (`0749b1f`, `de00789`):
+
+- Document assembly is string concatenation instead of line arrays and joins, with byte-identical output; escaping skips the replace chain when no special character is present, and the payload `</` escape runs only when the payload contains `</`.
+- Islands avoid the props spread-and-delete copy when there is no `children` prop, precompute the trigger string at definition time, and the collector returns the already-allocated instance instead of a second object.
+- The serializer has a flat plain-object fast path (all values primitive) that builds the encoded form directly and falls back to the general encoder otherwise, including for `-0`, `NaN`, infinities, and depth limits.
+- The page router answers exact canonical static routes from a map (non-canonical patterns such as a trailing slash keep table priority, and percent-encoded pathnames fall through to the general match), and layout-pattern selection caches sorted depths per layout table.
+- `renderPageResolved` returns the shell directly when no async boundary was registered, and shares an empty image manifest.
+- The runtime avoids options-object spreads per request, page/redirect/not-found/error outcomes and static cache hits/misses return synchronously instead of allocating a promise. Hooks and feed paths are still read per request.
+
+| Path | Before → after (µs, ABBA medians) | Ratio |
+| --- | --- | --- |
+| API POST dispatch, fresh `Request` | 13.5 → 11.1 | 0.82 |
+| API GET dispatch, requirement + stripping | 5.4 → 4.6 | 0.85 |
+| API GET `/health` dispatch | 4.0 → 3.7 | 0.92 |
+| API dispatch with hook callbacks | 4.8 → 4.5 | 0.94 |
+| Document assembly, islands + meta | 2.9 → 1.6 | 0.56 |
+| Island props serialization, flat | 0.42 → 0.27 | 0.65 |
+| Router match, exact static | 0.32 → 0.15 | 0.48 |
+| Layout pattern selection | 0.62 → 0.23 | 0.36 |
+| Render, 3 islands + 20 items | 20.4 → 20.1 | 0.98 |
+| Full SSR runtime path | 35.8 → 33.2 | 0.93 |
+| SSR 404 through the runtime | 5.0 → 4.9 | 0.97 |
+
+Before/after pairs are medians of ABBA rounds against `d842810`; the API rows were measured after the first backend commit and the SSR rows after all four commits, so they include the accumulated changes on each path rather than a single commit. The body-read prototype alone measured ratio 0.78 in-process, which is where most of the API POST gain comes from.
+
+### Trials not adopted
+
+- Manual query-string parsing instead of `url.searchParams`: ratio 7.9, far slower; undici's iteration is fast once the `URL` exists.
+- Sending responses via `arrayBuffer()` + `res.end` (ratio 1.35) or `text()` + `res.end` (ratio 1.26): both slower than the reader loop.
+- Reading request bodies with `request.text()` or `arrayBuffer()` + decode instead of the capped reader loop: the reader loop was faster (0.78) and preserves the size-cap semantics; `arrayBuffer()` measured 1.00 against the old code.
+- A general serializer string-builder: 0.94 on a flat object but 1.08 on a rich payload and 1.40 on `{title, items[20]}`; only the flat-object fast path was kept.
+- `sendFetchResponse` with a `headers.has("set-cookie")` probe and `forEach` iteration: 1.03–1.04, slower; the adopted form tracks set-cookie during the existing iteration.
+- Combining the island/image/async contexts into one provider: about 1 µs on a plain render, but it needs a new context module to avoid import cycles and changes the image context's throw-versus-fallback surface; deferred, recorded as a candidate.
+- Manual pathname parsing instead of `new URL(request.url)` in the runtime: URL normalization, dot segments, and percent-encoding make the semantics risky for about 0.3 µs; not taken, the same judgment as the double-URL-parse rejection.
+- Collapsing the generated entry's async layers (`executeBackend`, `runLoad`, `outcomeToResult`, `renderOne`) and caching dispatch options in generated code: snapshot and fixture surface is large relative to the measured layer cost (about 0.07 µs per layer in isolation); not taken this round.
+
 ## Current performance characteristics
 
 ### Matching and dispatch
@@ -267,7 +361,7 @@ Dogfooding apps after round 3 (2026-12-11 22:33–22:34 JST, same method as roun
 - Measuring through `pnpm run build` adds about 1.9–2.4 s per invocation on this machine (admin: 2.69–3.19 s via pnpm vs 0.77–0.80 s direct, interleaved), because pnpm's dependency verification runs the minimumReleaseAge policy check. Build numbers above therefore use the direct binary; the pnpm overhead is not framework build time.
 - Client output is minified with rolldown's `output.minify` (because in a lib-format build `build.minify` does not take effect). Server-side output is not minified: readability of stack traces is preferred over byte count. Composition of the largest chunk (articles, no islands, measured by rendered module length): preact about 15.4 KB, signals-core about 7.0 KB, framework client about 5.7 KB, `@preact/signals` integration about 4.8 KB, serializer/island about 4.6 KB, preact hooks about 2.7 KB. The signals parts were pulled in only by the serializer's signal support, so they are now a lazy chunk of about 7.9 KB raw / 3.0 KB gzip, loaded only for signal props or by islands that import signals themselves; preact itself is now the dominant initial cost.
 
-## Tuning candidates (remaining after round 3)
+## Tuning candidates (remaining after round 4)
 
 1. **Cold-build image conversion.** Still the largest cold-build cost in image-using apps, substituted by the image cache on warm builds. Worker-thread parallelism measured real (catalog's 14 PNGs: 8.35 s sequential, about 4.9 s with 4 workers in a prototype), but the bundled `dist` layout has no stable sibling worker entry for the image code (the explicit `./internal` export added since round 2 carries no image-conversion entry), so adopting it needs an eval-string codec copy or a new internal export, plus its own failure and coverage surface. Revisit if a stable worker entry appears for another reason, or if cold builds become a measured pain (CI without cache, many-image apps).
 2. **Serializer `JSON.parse` share.** Deserialize is 28 µs for the rich payload and most of it is parsing the encoded form. The remaining format levers were measured in round 2 and rejected: object entries as a record and eliding unshared ids both lost on the decode/encode side, and shorter tags trade wire-form readability for a few percent of parse time.
