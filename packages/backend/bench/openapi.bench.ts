@@ -1,18 +1,9 @@
 import { bench, group, run } from "mitata";
-import { route, type RouteEntry } from "../src/endpoints/dispatch.ts";
-import { endpoint, multipart, type Endpoint } from "../src/endpoints/endpoint.ts";
+import { entryOf } from "./helpers.ts";
+import type { RouteEntry } from "../src/endpoints/dispatch.ts";
+import { endpoint, multipart } from "../src/endpoints/endpoint.ts";
 import { generateOpenApi } from "../src/build/openapi.ts";
 import { v } from "../src/validation/composite.ts";
-
-function entryOf(e: Endpoint): RouteEntry {
-  return route({
-    auth: e.access.kind,
-    endpoint: e,
-    method: e.method,
-    path: e.path,
-    segments: e.segments,
-  });
-}
 
 const health = endpoint(
   {

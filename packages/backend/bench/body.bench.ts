@@ -1,7 +1,8 @@
 import { bench, group, run } from "mitata";
+import { entryOf } from "./helpers.ts";
 import { createMemoryCtx } from "../test/memory-ctx.ts";
-import { dispatchRequest, route, type RouteEntry } from "../src/endpoints/dispatch.ts";
-import { endpoint, multipart, type Endpoint } from "../src/endpoints/endpoint.ts";
+import { dispatchRequest, type RouteEntry } from "../src/endpoints/dispatch.ts";
+import { endpoint, multipart } from "../src/endpoints/endpoint.ts";
 import { v } from "../src/validation/composite.ts";
 
 const echoText = endpoint(
@@ -42,15 +43,6 @@ const withQuery = endpoint(
   (input) => ({ q: input.query.q }),
 );
 
-function entryOf(e: Endpoint): RouteEntry {
-  return route({
-    auth: e.access.kind,
-    endpoint: e,
-    method: e.method,
-    path: e.path,
-    segments: e.segments,
-  });
-}
 const routes: RouteEntry[] = [entryOf(echoText), entryOf(upload), entryOf(withQuery)];
 const ctx = createMemoryCtx();
 
