@@ -279,22 +279,18 @@ async function* streamRemaining(session: RenderSession): AsyncGenerator<string, 
         });
       }
     }
-    if (settled.length === 0) {
-      await new Promise<void>((resolve) => {
-        notify = resolve;
-      });
-      notify = null;
-    }
+    await new Promise<void>((resolve) => {
+      notify = resolve;
+    });
+    notify = null;
     while (settled.length > 0) {
       const next = settled.shift() as SettledBoundary;
-      if (!done.has(next.record.id)) {
-        done.add(next.record.id);
-        yield patchChunk(
-          next.record.id,
-          renderBoundaryContent(next.record, next.outcome, session),
-          session.nonce,
-        );
-      }
+      done.add(next.record.id);
+      yield patchChunk(
+        next.record.id,
+        renderBoundaryContent(next.record, next.outcome, session),
+        session.nonce,
+      );
     }
   }
 }

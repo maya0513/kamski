@@ -62,11 +62,9 @@ export class PageCache<T> {
       if (keys !== undefined) {
         this.keysByTag.delete(tag);
         for (const key of keys) {
-          const entry = this.entries.get(key);
-          if (entry !== undefined) {
-            this.entries.delete(key);
-            this.unindex(key, entry.tags);
-          }
+          const entry = this.entries.get(key) as CacheEntry<T>;
+          this.entries.delete(key);
+          this.unindex(key, entry.tags);
         }
       }
     }

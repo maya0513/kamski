@@ -126,33 +126,6 @@ interface RouterIndex<T> {
   root: PreparedRoute<T>[];
 }
 
-function mergeByOrder<T>(
-  a: readonly { order: number; route: PreparedRoute<T> }[],
-  b: readonly { order: number; route: PreparedRoute<T> }[],
-): PreparedRoute<T>[] {
-  const merged: PreparedRoute<T>[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < a.length && j < b.length) {
-    const x = a[i] as { order: number; route: PreparedRoute<T> };
-    const y = b[j] as { order: number; route: PreparedRoute<T> };
-    if (x.order < y.order) {
-      merged.push(x.route);
-      i += 1;
-    } else {
-      merged.push(y.route);
-      j += 1;
-    }
-  }
-  for (; i < a.length; i += 1) {
-    merged.push((a[i] as { route: PreparedRoute<T> }).route);
-  }
-  for (; j < b.length; j += 1) {
-    merged.push((b[j] as { route: PreparedRoute<T> }).route);
-  }
-  return merged;
-}
-
 function buildRouterIndex<T>(prepared: readonly PreparedRoute<T>[]): RouterIndex<T> {
   const staticFirst = new Map<string, { order: number; route: PreparedRoute<T> }[]>(),
     paramFirst: { order: number; route: PreparedRoute<T> }[] = [],
@@ -177,7 +150,10 @@ function buildRouterIndex<T>(prepared: readonly PreparedRoute<T>[]): RouterIndex
   }
   const byFirstSegment = new Map<string, PreparedRoute<T>[]>();
   for (const [value, list] of staticFirst) {
-    byFirstSegment.set(value, mergeByOrder(list, paramFirst));
+    byFirstSegment.set(
+      value,
+      [...list, ...paramFirst].map((indexed) => indexed.route),
+    );
   }
   return { byFirstSegment, paramFirst: paramFirst.map((indexed) => indexed.route), root };
 }

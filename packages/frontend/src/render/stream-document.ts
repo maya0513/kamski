@@ -53,12 +53,6 @@ export async function streamDocumentResponse(
         }
         return;
       }
-      if (firstPending !== null) {
-        const chunk = firstPending;
-        firstPending = null;
-        controller.enqueue(encoder.encode(chunk));
-        return;
-      }
       if (finished) {
         controller.close();
         return;
