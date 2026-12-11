@@ -1,5 +1,6 @@
 import {
   decodeSessionRow,
+  ExpiryTracker,
   type SessionStore,
   type SessionStoreEntry,
   type SessionStoreSetOptions,
@@ -34,7 +35,22 @@ export function createSqliteSessionStore<T>(
       "INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at",
     ),
     remove = driver.prepare("DELETE FROM sessions WHERE id = ?"),
-    sweep = driver.prepare("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at <= ?");
+    sweep = driver.prepare("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at <= ?"),
+    earliestExpiry = driver.prepare(
+      "SELECT expires_at AS earliest FROM sessions WHERE expires_at IS NOT NULL ORDER BY expires_at LIMIT 1",
+    );
+  const tracker = new ExpiryTracker();
+  tracker.reset(earliestExpiry.get()?.earliest);
+  const transact = (work: () => void): void => {
+    driver.exec("BEGIN IMMEDIATE");
+    try {
+      work();
+      driver.exec("COMMIT");
+    } catch (error) {
+      driver.exec("ROLLBACK");
+      throw error;
+    }
+  };
   return {
     close: (): void => {
       driver.close();
@@ -54,13 +70,25 @@ export function createSqliteSessionStore<T>(
       return entry;
     },
     set: async (id: string, data: T, setOptions?: SessionStoreSetOptions): Promise<void> => {
-      const now = Date.now();
-      sweep.run(now);
-      upsert.run(
-        id,
-        JSON.stringify(data),
-        setOptions?.ttlSeconds === undefined ? null : now + setOptions.ttlSeconds * 1000,
-      );
+      const now = Date.now(),
+        expiresAt =
+          setOptions?.ttlSeconds === undefined ? undefined : now + setOptions.ttlSeconds * 1000,
+        due = tracker.isDue(now);
+      let nextEarliest: unknown = null;
+      transact(() => {
+        if (due) {
+          sweep.run(now);
+        }
+        upsert.run(id, JSON.stringify(data), expiresAt ?? null);
+        if (due) {
+          nextEarliest = earliestExpiry.get()?.earliest;
+        }
+      });
+      if (due) {
+        tracker.reset(nextEarliest);
+      } else {
+        tracker.observe(expiresAt);
+      }
     },
   };
 }

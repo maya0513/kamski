@@ -6,6 +6,8 @@ import {
 } from "./schema-version.ts";
 import {
   decodeSessionRow,
+  earliestFromD1Batch,
+  ExpiryTracker,
   type SessionStore,
   type SessionStoreEntry,
   type SessionStoreSetOptions,
@@ -19,10 +21,17 @@ export interface D1PreparedStatementLike {
   run(): Promise<unknown>;
 }
 
+export interface D1BatchResult {
+  results: Record<string, unknown>[];
+}
+
 export interface D1DatabaseLike {
   prepare(sql: string): D1PreparedStatementLike;
-  batch(statements: D1PreparedStatementLike[]): Promise<unknown[]>;
+  batch(statements: D1PreparedStatementLike[]): Promise<D1BatchResult[]>;
 }
+
+const EARLIEST_EXPIRY_SQL =
+  "SELECT expires_at AS earliest FROM sessions WHERE expires_at IS NOT NULL ORDER BY expires_at LIMIT 1";
 
 async function migrateD1Schema(
   db: D1DatabaseLike,
@@ -45,13 +54,18 @@ async function migrateD1Schema(
 
 export function createD1SessionStore<T>(db: D1DatabaseLike): SessionStore<T> {
   let ready: Promise<void> | null = null;
+  const tracker = new ExpiryTracker();
   const ensureSchema = async (): Promise<void> => {
-    ready ??= migrateD1Schema(db, "sessions", [
-      [
-        "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER)",
-      ],
-      ["CREATE INDEX IF NOT EXISTS sessions_expires_at ON sessions (expires_at)"],
-    ]).catch((error: unknown) => {
+    ready ??= (async (): Promise<void> => {
+      await migrateD1Schema(db, "sessions", [
+        [
+          "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER)",
+        ],
+        ["CREATE INDEX IF NOT EXISTS sessions_expires_at ON sessions (expires_at)"],
+      ]);
+      const row = await db.prepare(EARLIEST_EXPIRY_SQL).first<{ earliest: unknown }>();
+      tracker.reset(row?.earliest);
+    })().catch((error: unknown) => {
       ready = null;
       throw error;
     });
@@ -82,21 +96,27 @@ export function createD1SessionStore<T>(db: D1DatabaseLike): SessionStore<T> {
     },
     set: async (id: string, data: T, setOptions?: SessionStoreSetOptions): Promise<void> => {
       await ensureSchema();
-      const now = Date.now();
-      await db.batch([
-        db
-          .prepare("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at <= ?")
-          .bind(now),
-        db
+      const now = Date.now(),
+        expiresAt =
+          setOptions?.ttlSeconds === undefined ? undefined : now + setOptions.ttlSeconds * 1000,
+        upsert = db
           .prepare(
             "INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at",
           )
-          .bind(
-            id,
-            JSON.stringify(data),
-            setOptions?.ttlSeconds === undefined ? null : now + setOptions.ttlSeconds * 1000,
-          ),
-      ]);
+          .bind(id, JSON.stringify(data), expiresAt ?? null);
+      if (tracker.isDue(now)) {
+        const results = await db.batch([
+          db
+            .prepare("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at <= ?")
+            .bind(now),
+          upsert,
+          db.prepare(EARLIEST_EXPIRY_SQL),
+        ]);
+        tracker.reset(earliestFromD1Batch(results));
+      } else {
+        await db.batch([upsert]);
+        tracker.observe(expiresAt);
+      }
     },
   };
 }

@@ -13,9 +13,33 @@ export interface SessionStore<T> {
   delete(id: string): Promise<void>;
 }
 
+export class ExpiryTracker {
+  private earliest = Number.POSITIVE_INFINITY;
+
+  public isDue(now: number): boolean {
+    return this.earliest <= now;
+  }
+
+  public observe(expiresAt: number | undefined): void {
+    if (expiresAt !== undefined && expiresAt < this.earliest) {
+      this.earliest = expiresAt;
+    }
+  }
+
+  public reset(earliest: unknown): void {
+    this.earliest = typeof earliest === "number" ? earliest : Number.POSITIVE_INFINITY;
+  }
+}
+
+export function earliestFromD1Batch(
+  results: readonly { results: readonly Record<string, unknown>[] }[],
+): unknown {
+  return results.at(-1)?.results[0]?.earliest;
+}
+
 export function createMemorySessionStore<T>(): SessionStore<T> {
   const sessions = new Map<string, { data: T; expiresAt: number | undefined }>();
-  let earliestExpiry = Number.POSITIVE_INFINITY;
+  const tracker = new ExpiryTracker();
   return {
     delete: async (id: string): Promise<void> => {
       sessions.delete(id);
@@ -33,22 +57,20 @@ export function createMemorySessionStore<T>(): SessionStore<T> {
     },
     set: async (id: string, data: T, options?: SessionStoreSetOptions): Promise<void> => {
       const now = Date.now();
-      if (earliestExpiry <= now) {
-        earliestExpiry = Number.POSITIVE_INFINITY;
+      if (tracker.isDue(now)) {
+        tracker.reset(null);
         for (const [key, entry] of sessions) {
           if (entry.expiresAt !== undefined && entry.expiresAt <= now) {
             sessions.delete(key);
-          } else if (entry.expiresAt !== undefined && entry.expiresAt < earliestExpiry) {
-            earliestExpiry = entry.expiresAt;
+          } else {
+            tracker.observe(entry.expiresAt);
           }
         }
       }
       const expiresAt =
         options?.ttlSeconds === undefined ? undefined : now + options.ttlSeconds * 1000;
       sessions.set(id, { data, expiresAt });
-      if (expiresAt !== undefined && expiresAt < earliestExpiry) {
-        earliestExpiry = expiresAt;
-      }
+      tracker.observe(expiresAt);
     },
   };
 }

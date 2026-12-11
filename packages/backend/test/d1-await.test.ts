@@ -78,7 +78,7 @@ function gatedDb(args: {
     }) as D1PreparedStatementLike;
   let batches = 0;
   return {
-    batch: async (statements: D1PreparedStatementLike[]): Promise<unknown[]> => {
+    batch: async (statements: D1PreparedStatementLike[]) => {
       batches += 1;
       if (batches === 1) {
         await gate.wait();

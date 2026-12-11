@@ -72,7 +72,7 @@ export {
 } from "./sse.ts";
 export type { SseEvent, SseStream } from "./sse.ts";
 export { createD1SessionStore } from "./d1.ts";
-export type { D1DatabaseLike, D1PreparedStatementLike, D1Value } from "./d1.ts";
+export type { D1BatchResult, D1DatabaseLike, D1PreparedStatementLike, D1Value } from "./d1.ts";
 export { createKvSessionStore } from "./kv.ts";
 export type { KvNamespaceLike, KvSessionStoreOptions } from "./kv.ts";
 export { createSessionManager } from "./session.ts";

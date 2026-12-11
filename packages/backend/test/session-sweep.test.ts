@@ -1,5 +1,11 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { createMemorySessionStore } from "../src/index.ts";
+import { createD1SessionStore, createMemorySessionStore } from "../src/index.ts";
+import { createSqliteSessionStore } from "../src/sqlite/store.ts";
+import { createD1Compat } from "./d1-compat.ts";
 
 interface Data {
   userId: string;
@@ -26,5 +32,73 @@ describe("createMemorySessionStore expiry sweep", () => {
     } finally {
       now.mockRestore();
     }
+  });
+});
+
+describe("sqlite and d1 session store expiry sweep skipping", () => {
+  it("sqlite: does not sweep externally expired rows until the tracked expiry is due", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kamski-sweep-")),
+      path = join(dir, "sessions.db"),
+      store = createSqliteSessionStore<Data>({ path });
+    await store.set("a", { userId: "7" }, { ttlSeconds: 3600 });
+    const raw = new DatabaseSync(path);
+    raw
+      .prepare("INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?)")
+      .run("expired", JSON.stringify({ userId: "9" }), Date.now() - 1000);
+    raw.close();
+    await store.set("c", { userId: "8" }, { ttlSeconds: 3600 });
+    const check = new DatabaseSync(path);
+    expect(
+      check
+        .prepare("SELECT id FROM sessions ORDER BY id")
+        .all()
+        .map((row) => row.id),
+    ).toEqual(["a", "c", "expired"]);
+    check.close();
+    await expect(store.get("expired")).resolves.toBeUndefined();
+    store.close();
+    rmSync(dir, { force: true, recursive: true });
+  });
+
+  it("d1: does not sweep externally expired rows until the tracked expiry is due", async () => {
+    const compat = createD1Compat(),
+      store = createD1SessionStore<Data>(compat.db);
+    await store.set("a", { userId: "7" }, { ttlSeconds: 3600 });
+    compat.raw
+      .prepare("INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?)")
+      .run("expired", JSON.stringify({ userId: "9" }), Date.now() - 1000);
+    await store.set("c", { userId: "8" }, { ttlSeconds: 3600 });
+    expect(
+      compat.raw
+        .prepare("SELECT id FROM sessions ORDER BY id")
+        .all()
+        .map((row) => row.id),
+    ).toEqual(["a", "c", "expired"]);
+    await expect(store.get("expired")).resolves.toBeUndefined();
+    compat.close();
+  });
+
+  it("d1: treats a batch result without an earliest row as no tracked expiry", async () => {
+    const compat = createD1Compat(),
+      store = createD1SessionStore<Data>({
+        batch: async (statements) => {
+          await compat.db.batch(statements as never);
+          return [];
+        },
+        prepare: (sql) => compat.db.prepare(sql),
+      });
+    await store.set("a", { userId: "7" }, { ttlSeconds: 0 });
+    await store.set("b", { userId: "8" }, { ttlSeconds: 3600 });
+    compat.raw
+      .prepare("INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?)")
+      .run("expired", JSON.stringify({ userId: "9" }), Date.now() - 1000);
+    await store.set("c", { userId: "10" }, { ttlSeconds: 3600 });
+    expect(
+      compat.raw
+        .prepare("SELECT id FROM sessions ORDER BY id")
+        .all()
+        .map((row) => row.id),
+    ).toEqual(["b", "c", "expired"]);
+    compat.close();
   });
 });
