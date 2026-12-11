@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { buildRouteTable } from "../src/build/discovery.ts";
-import { createMemoryCtx } from "../src/memory-ctx.ts";
+import { createMemoryCtx } from "./memory-ctx.ts";
 import { createSseStream, type SseStream } from "../src/index.ts";
 import { createDispatcher, type RouteEntry } from "../src/endpoints/dispatch.ts";
 import { listen, type BackendServer } from "../src/server/node.ts";

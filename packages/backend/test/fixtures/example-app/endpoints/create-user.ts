@@ -1,4 +1,4 @@
-import type { BackendCtx } from "../../../../src/memory-ctx.ts";
+import type { BackendCtx } from "../../../memory-ctx.ts";
 import { endpoint, v } from "../../../../src/index.ts";
 
 const body = v.object({

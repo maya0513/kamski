@@ -1,5 +1,5 @@
 import { bench, group, run } from "mitata";
-import { createMemoryCtx } from "../src/memory-ctx.ts";
+import { createMemoryCtx } from "../test/memory-ctx.ts";
 import { dispatchRequest, route, type RouteEntry } from "../src/endpoints/dispatch.ts";
 import { endpoint, type Endpoint } from "../src/endpoints/endpoint.ts";
 import { createSessionManager } from "../src/session.ts";

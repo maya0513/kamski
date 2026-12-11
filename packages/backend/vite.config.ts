@@ -95,14 +95,6 @@ export default defineConfig({
         },
       },
       {
-        // 非同期の契約に同期データで答えるスタブであり、await を含まない形が正しい。
-        files: ["src/memory-ctx.ts"],
-        rules: {
-          "require-await": "off",
-          "typescript/require-await": "off",
-        },
-      },
-      {
         // セッション保存のメモリ実装と、Promise を返すだけの委譲は非同期の契約への同期実装である。
         files: ["src/session-store.ts", "src/session.ts", "src/session-cookies.ts"],
         rules: {
