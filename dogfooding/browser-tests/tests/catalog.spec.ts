@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { origins } from "./support.ts";
 
 test("catalog filter island hydrates and queries through the typed client", async ({ page }) => {
-  await page.goto(`${origins.catalog}/products`, { waitUntil: "networkidle" });
+  await page.goto(`${origins.catalog}/products`);
   await expect(page.getByRole("link", { name: "Oak desk lamp" })).toBeVisible();
   await page.getByLabel("kitchen").check();
   await page.getByRole("button", { name: "Apply filters" }).click();

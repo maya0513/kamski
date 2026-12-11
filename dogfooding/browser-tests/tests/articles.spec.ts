@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { origins } from "./support.ts";
 
 test("articles navigates on the client without a full reload", async ({ page }) => {
-  await page.goto(`${origins.articles}/`, { waitUntil: "networkidle" });
+  await page.goto(`${origins.articles}/`);
+  await expect(page.getByRole("link", { name: "Browse them all" })).toBeVisible();
   await page.evaluate(() => {
     Reflect.set(window, "kamskiBrowserMarker", "still-here");
   });

@@ -8,6 +8,8 @@
   ],
   "extends": "../../tsconfig.base.json",
   "include": [
+    "node-types.d.ts",
+    "attacker-server.ts",
     "playwright.config.ts",
     "tests"
   ]

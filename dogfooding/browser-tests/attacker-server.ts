@@ -1,12 +1,16 @@
 import { createServer } from "node:http";
 
+const targetUrl =
+  process.env.ATTACKER_TARGET_URL ?? "http://127.0.0.1:8916/api/admin/cache/invalidate";
+const port = Number(process.env.ATTACKER_PORT ?? "8921");
+
 const page = `<!doctype html>
 <html lang="en">
   <head><title>Cross-origin form</title></head>
   <body>
     <h1>Cross-origin form</h1>
     <form
-      action="http://127.0.0.1:8916/api/admin/cache/invalidate"
+      action="${targetUrl}"
       method="post"
       enctype="text/plain"
     >
@@ -19,4 +23,4 @@ const page = `<!doctype html>
 createServer((_request, response) => {
   response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
   response.end(page);
-}).listen(8921, "127.0.0.1");
+}).listen(port, "127.0.0.1");

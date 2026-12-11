@@ -50,6 +50,13 @@ jobs:
       # 6アプリで共通のはずの設定ファイルがずれていないか検査する。
       - name: Check dogfooding app config consistency
         run: node dogfooding/tools/check-app-config.ts
+      - name: Cache generated images
+        uses: actions/cache@v4
+        with:
+          path: dogfooding/*/node_modules/.cache/kamski
+          key: kamski-images-${{ runner.os }}-${{ hashFiles('dogfooding/*/images/**', 'dogfooding/*/kamski.config.ts') }}
+          restore-keys: |
+            kamski-images-${{ runner.os }}-
       # アプリのビルドとテストは pack 済みの CLI と型を使うため、pack の後に置く。
       - name: Pack both packages
         run: pnpm run build
@@ -88,13 +95,25 @@ jobs:
           node-version: lts/*
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Resolve Playwright version
+        id: playwright-version
+        run: echo "version=$(pnpm --filter @kamski-dogfooding/browser-tests exec node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright Chromium
+        id: playwright-cache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
       - name: Install Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm --filter @kamski-dogfooding/browser-tests run install-browser
+      - name: Cache generated images
+        uses: actions/cache@v4
+        with:
+          path: dogfooding/*/node_modules/.cache/kamski
+          key: kamski-images-${{ runner.os }}-${{ hashFiles('dogfooding/*/images/**', 'dogfooding/*/kamski.config.ts') }}
+          restore-keys: |
+            kamski-images-${{ runner.os }}-
       - name: Pack both packages
         run: pnpm run build
       - name: Build dogfooding apps

@@ -42,6 +42,9 @@ already running, so a stale server cannot silently stand in for the built
 app.
 
 Waits are condition-based throughout (locator auto-waiting, `waitForURL`,
-polling assertions); fixed sleeps are not used. Retries are off: a failure is
+polling assertions); fixed sleeps are not used. Each app is its own
+Playwright project, so apps run in parallel across workers while the tests
+within one app stay serial against that app's shared server state. Retries
+are off: a failure is
 meant to be investigated from the screenshot and trace that Playwright keeps
 under `artifacts/test-results/`, which CI uploads on failure.

@@ -1,19 +1,20 @@
 import { expect, test } from "@playwright/test";
-import { origins, signIn } from "./support.ts";
+import { accounts, origins, signIn } from "./support.ts";
 
 test("shop add-to-cart updates the cart widget through shared state", async ({ page }) => {
-  await page.goto(`${origins.shop}/products/canvas-tote`, { waitUntil: "networkidle" });
+  await page.goto(`${origins.shop}/products/canvas-tote`);
   await expect(page.getByRole("link", { name: "Cart" })).toHaveText("Cart (0)");
   await page.getByRole("button", { name: "Add Canvas tote bag to cart" }).click();
   await expect(page.getByRole("link", { name: "Cart" })).toHaveText("Cart (1)");
 });
 
 test("shop checkout shows per-field errors from the declared form", async ({ page }) => {
-  await signIn(page, origins.shop, "mina@corner-shop.example", "awning");
-  await page.goto(`${origins.shop}/products/canvas-tote`, { waitUntil: "networkidle" });
+  await signIn(page, origins.shop, accounts.shop);
+  await page.goto(`${origins.shop}/products/canvas-tote`);
   await page.getByRole("button", { name: "Add Canvas tote bag to cart" }).click();
   await expect(page.getByRole("link", { name: "Cart" })).toHaveText("Cart (1)");
-  await page.goto(`${origins.shop}/cart`, { waitUntil: "networkidle" });
+  await page.goto(`${origins.shop}/cart`);
+  await expect(page.getByRole("button", { name: "Place order" })).toBeVisible();
   await page.getByRole("button", { name: "Place order" }).click();
   await expect(page.locator('[data-kamski-error-for="name"]')).not.toHaveText("");
   await expect(page.locator('[data-kamski-error-for="address"]')).not.toHaveText("");
@@ -23,7 +24,7 @@ test("shop session cookie carries Secure, HttpOnly and SameSite in the browser s
   context,
   page,
 }) => {
-  await signIn(page, origins.shop, "mina@corner-shop.example", "awning");
+  await signIn(page, origins.shop, accounts.shop);
   const cookies = await context.cookies(origins.shop);
   const session = cookies.find((cookie) => cookie.name === "corner_shop_session");
   expect(session).toBeDefined();
@@ -33,12 +34,13 @@ test("shop session cookie carries Secure, HttpOnly and SameSite in the browser s
 });
 
 test("shop session survives a reload and ends at sign-out", async ({ page }) => {
-  await signIn(page, origins.shop, "mina@corner-shop.example", "awning");
-  await page.goto(`${origins.shop}/account`, { waitUntil: "networkidle" });
+  await signIn(page, origins.shop, accounts.shop);
+  await page.goto(`${origins.shop}/account`);
   await expect(page.getByText(/Signed in as Mina Sato/)).toBeVisible();
-  await page.reload({ waitUntil: "networkidle" });
+  await page.reload();
   await expect(page.getByText(/Signed in as Mina Sato/)).toBeVisible();
-  await page.goto(`${origins.shop}/login`, { waitUntil: "networkidle" });
+  await page.goto(`${origins.shop}/login`);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("status")).toContainText("Signed out.");
   await page.goto(`${origins.shop}/account`);
