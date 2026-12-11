@@ -1,33 +1,14 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+import { createMemorySessionStore, type SessionStore } from "../src/index.ts";
 import {
-  createMemorySessionStore,
-  createSessionManager,
-  type SessionManager,
-  type SessionStore,
-} from "../src/index.ts";
-
-interface Data {
-  userId: string;
-}
+  cookiePair,
+  manager,
+  requestWithCookie,
+  type SessionData as Data,
+} from "./session-helpers.ts";
+import { expectPending } from "./async-helpers.ts";
 
 const T0 = 1_700_000_000_000;
-
-function manager(store: SessionStore<Data>): SessionManager<Data> {
-  return createSessionManager<Data>({
-    secret: "test-secret",
-    slidingExpiration: { maxLifetimeSeconds: 5400 },
-    store,
-    ttlSeconds: 3600,
-  });
-}
-
-function cookiePair(setCookie: string): string {
-  return setCookie.slice(0, setCookie.indexOf(";"));
-}
-
-function requestWithCookie(pair: string): Request {
-  return new Request("http://localhost/me", { headers: { cookie: pair } });
-}
 
 function gatedStore(): {
   store: SessionStore<Data>;
@@ -67,34 +48,21 @@ function gatedStore(): {
   };
 }
 
-async function expectPending(promise: Promise<unknown>): Promise<void> {
-  let settled = false;
-  const observed = promise.then(
-    () => {
-      settled = true;
-    },
-    () => {
-      settled = true;
-    },
-  );
-  expect(observed).toBeInstanceOf(Promise);
-  await new Promise<void>((resolvePromise) => {
-    setTimeout(resolvePromise, 10);
-  });
-  expect(settled).toBe(false);
-}
-
 describe("sliding expiration store operation awaiting", () => {
   it("does not settle a renewing read until the store write settles", async () => {
     const gated = gatedStore(),
-      sessions = manager(gated.store),
+      sessions = manager({
+        slidingExpiration: { maxLifetimeSeconds: 5400 },
+        ttlSeconds: 3600,
+        store: gated.store,
+      }),
       now = vi.spyOn(Date, "now").mockReturnValue(T0);
     try {
       const { session, setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie);
       now.mockReturnValue(T0 + 2000 * 1000);
       gated.arm();
-      const reading = sessions.readSession(requestWithCookie(pair));
+      const reading = sessions.readSession(requestWithCookie(pair, "/me"));
       await expectPending(reading);
       gated.release();
       await expect(reading).resolves.toEqual({
@@ -108,7 +76,11 @@ describe("sliding expiration store operation awaiting", () => {
 
   it("does not settle a capped read until the store delete settles", async () => {
     const gated = gatedStore(),
-      sessions = manager(gated.store),
+      sessions = manager({
+        slidingExpiration: { maxLifetimeSeconds: 5400 },
+        ttlSeconds: 3600,
+        store: gated.store,
+      }),
       now = vi.spyOn(Date, "now").mockReturnValue(T0);
     try {
       const { session, setCookie } = await sessions.createSession({ userId: "7" }),
@@ -116,7 +88,7 @@ describe("sliding expiration store operation awaiting", () => {
       await gated.store.set(session.id, { userId: "7" }, { ttlSeconds: 100_000 });
       now.mockReturnValue(T0 + 5400 * 1000);
       gated.arm();
-      const reading = sessions.readSession(requestWithCookie(pair));
+      const reading = sessions.readSession(requestWithCookie(pair, "/me"));
       await expectPending(reading);
       gated.release();
       await expect(reading).resolves.toBeNull();
@@ -127,7 +99,11 @@ describe("sliding expiration store operation awaiting", () => {
 
   it("does not settle updateSession until the store write settles", async () => {
     const gated = gatedStore(),
-      sessions = manager(gated.store),
+      sessions = manager({
+        slidingExpiration: { maxLifetimeSeconds: 5400 },
+        ttlSeconds: 3600,
+        store: gated.store,
+      }),
       now = vi.spyOn(Date, "now").mockReturnValue(T0);
     try {
       const { session } = await sessions.createSession({ userId: "7" });
@@ -147,7 +123,11 @@ describe("sliding expiration store operation awaiting", () => {
 
   it("does not settle updateSession at the cap until the store delete settles", async () => {
     const gated = gatedStore(),
-      sessions = manager(gated.store),
+      sessions = manager({
+        slidingExpiration: { maxLifetimeSeconds: 5400 },
+        ttlSeconds: 3600,
+        store: gated.store,
+      }),
       now = vi.spyOn(Date, "now").mockReturnValue(T0);
     try {
       const { session } = await sessions.createSession({ userId: "7" });

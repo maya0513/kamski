@@ -8,6 +8,7 @@ import {
   type RouteEntry,
 } from "../src/index.ts";
 import { makeSchema } from "../src/validation/schema.ts";
+import { entryOf } from "./dispatch-helpers.ts";
 
 const healthEp = endpoint(
   { auth: "public", method: "GET", output: v.object({ status: v.literal("ok") }), path: "/health" },
@@ -89,16 +90,6 @@ describe("dispatchRequest (fallthrough for integrated handlers)", () => {
     expect(response).toBeNull();
   });
 });
-
-function entryOf(e: Endpoint): RouteEntry {
-  return route({
-    auth: e.access.kind,
-    endpoint: e,
-    method: e.method,
-    path: e.path,
-    segments: e.segments,
-  });
-}
 
 const paramFirstEp = endpoint(
   {

@@ -6,28 +6,14 @@ import {
   endpoint,
   route,
   v,
-  type SessionManager,
   type SessionStore,
 } from "../src/index.ts";
-
-interface Data {
-  userId: string;
-}
-
-function manager(): SessionManager<Data> {
-  return createSessionManager<Data>({
-    secret: "test-secret",
-    store: createMemorySessionStore<Data>(),
-  });
-}
-
-function cookiePair(setCookie: string): string {
-  return setCookie.slice(0, setCookie.indexOf(";"));
-}
-
-function requestWithCookie(pair: string | null): Request {
-  return new Request("http://localhost/", pair === null ? {} : { headers: { cookie: pair } });
-}
+import {
+  cookiePair,
+  manager,
+  requestWithCookie,
+  type SessionData as Data,
+} from "./session-helpers.ts";
 
 describe("the csrf requirement", () => {
   it("csrfRequirement depends on the session requirement and checks the token against its session", async () => {

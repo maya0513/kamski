@@ -4,6 +4,7 @@ import {
   describeSessionStoreContract,
   type SessionStoreContractData,
 } from "./session-store-contract.ts";
+import { expectPending } from "./async-helpers.ts";
 
 interface FakeKv {
   kv: KvNamespaceLike;
@@ -121,18 +122,6 @@ function gatedKv(): GatedKv {
       releases.shift()?.();
     },
   };
-}
-
-async function expectPending(promise: Promise<unknown>): Promise<void> {
-  let settled = false;
-  const observed = promise.then(() => {
-    settled = true;
-  });
-  expect(observed).toBeInstanceOf(Promise);
-  await new Promise<void>((resolvePromise) => {
-    setTimeout(resolvePromise, 0);
-  });
-  expect(settled).toBe(false);
 }
 
 describe("createKvSessionStore awaiting kv operations", () => {

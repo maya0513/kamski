@@ -1,24 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  createDispatcher,
-  endpoint,
-  multipart,
-  route,
-  v,
-  type Endpoint,
-  type RouteEntry,
-} from "../src/index.ts";
-
-function entryOf(e: Endpoint): RouteEntry {
-  return route({
-    auth: e.access.kind,
-    endpoint: e,
-    method: e.method,
-    path: e.path,
-    segments: e.segments,
-  });
-}
+import { createDispatcher, endpoint, multipart, v } from "../src/index.ts";
+import { entryOf } from "./dispatch-helpers.ts";
 
 const stringArray = v.array(v.string());
 

@@ -6,18 +6,19 @@ import {
   createDispatcher,
   createSessionManager,
   endpoint,
-  route,
   v,
-  type Endpoint,
-  type RouteEntry,
-  type SessionManager,
   type SessionStore,
 } from "../src/index.ts";
 import { createSqliteSessionStore, type SqliteSessionStore } from "../src/sqlite/store.ts";
-
-interface Data {
-  userId: string;
-}
+import { entryOf } from "./dispatch-helpers.ts";
+import {
+  cookiePair,
+  logoutEndpoint,
+  manager,
+  postLogout,
+  requestWithCookie,
+  type SessionData as Data,
+} from "./session-helpers.ts";
 
 interface TempStore {
   cleanup(): void;
@@ -39,54 +40,10 @@ function tempStore(): TempStore {
   };
 }
 
-function managerWith(store: SessionStore<Data>): SessionManager<Data> {
-  return createSessionManager<Data>({ secret: "test-secret", store });
-}
-
-function cookiePair(setCookie: string): string {
-  return setCookie.slice(0, setCookie.indexOf(";"));
-}
-
-function requestWithCookie(pair: string | null): Request {
-  return new Request("http://localhost/", pair === null ? {} : { headers: { cookie: pair } });
-}
-
-function entryOf(ep: Endpoint): RouteEntry {
-  return route({
-    auth: ep.access.kind,
-    endpoint: ep,
-    method: ep.method,
-    path: ep.path,
-    segments: ep.segments,
-  });
-}
-
-function logoutEndpoint(
-  sessions: SessionManager<Data>,
-  handler: (destroy: () => Promise<void>) => Promise<{ ok: boolean } | Response>,
-): Endpoint {
-  return endpoint(
-    {
-      auth: { requires: [sessions.sessionRequirement()] },
-      method: "POST",
-      output: v.object({ ok: v.boolean() }),
-      path: "/logout",
-    },
-    async (_input, _ctx, [session]) => handler(async () => session.destroy()),
-  );
-}
-
-function postLogout(pair: string): Request {
-  return new Request("http://localhost/logout", {
-    headers: { cookie: pair },
-    method: "POST",
-  });
-}
-
 describe("the session manager on the sqlite store", () => {
   it("creates a session and reads it back from the signed cookie", async () => {
     const temp = tempStore(),
-      sessions = managerWith(temp.store),
+      sessions = manager({ store: temp.store }),
       { session, setCookie } = await sessions.createSession({ userId: "7" }),
       request = requestWithCookie(cookiePair(setCookie));
     await expect(sessions.readSession(request)).resolves.toEqual(session);
@@ -96,8 +53,8 @@ describe("the session manager on the sqlite store", () => {
   it("returns null for a session held by another store", async () => {
     const first = tempStore(),
       second = tempStore(),
-      sessions = managerWith(first.store),
-      stranger = managerWith(second.store),
+      sessions = manager({ store: first.store }),
+      stranger = manager({ store: second.store }),
       { setCookie } = await sessions.createSession({ userId: "7" }),
       pair = cookiePair(setCookie);
     await expect(stranger.readSession(requestWithCookie(pair))).resolves.toBeNull();
@@ -107,7 +64,7 @@ describe("the session manager on the sqlite store", () => {
 
   it("updates and destroys sessions", async () => {
     const temp = tempStore(),
-      sessions = managerWith(temp.store),
+      sessions = manager({ store: temp.store }),
       { session, setCookie } = await sessions.createSession({ userId: "7" }),
       request = requestWithCookie(cookiePair(setCookie));
     await sessions.updateSession(session.id, { userId: "8" });
@@ -127,12 +84,12 @@ describe("the session manager on the sqlite store", () => {
     try {
       const path = join(dir, "sessions.db"),
         firstStore = createSqliteSessionStore<Data>({ path }),
-        first = managerWith(firstStore),
+        first = manager({ store: firstStore }),
         { session, setCookie } = await first.createSession({ userId: "7" }),
         pair = cookiePair(setCookie);
       firstStore.close();
       const secondStore = createSqliteSessionStore<Data>({ path }),
-        second = managerWith(secondStore);
+        second = manager({ store: secondStore });
       await expect(second.readSession(requestWithCookie(pair))).resolves.toEqual(session);
       secondStore.close();
     } finally {
@@ -142,7 +99,7 @@ describe("the session manager on the sqlite store", () => {
 
   it("checks the csrf token against the session resolved from the store", async () => {
     const temp = tempStore(),
-      sessions = managerWith(temp.store),
+      sessions = manager({ store: temp.store }),
       sessionReq = sessions.sessionRequirement(),
       req = sessions.csrfRequirement(sessionReq),
       { session, setCookie } = await sessions.createSession({ userId: "7" }),
@@ -219,7 +176,7 @@ describe("the session manager on the sqlite store", () => {
 describe("destroying sessions on the sqlite store", () => {
   it("destroySessionById destroys the stored session", async () => {
     const temp = tempStore(),
-      sessions = managerWith(temp.store),
+      sessions = manager({ store: temp.store }),
       { session, setCookie } = await sessions.createSession({ userId: "7" }),
       pair = cookiePair(setCookie),
       { setCookie: expired } = await sessions.destroySessionById(session.id);
@@ -231,7 +188,7 @@ describe("destroying sessions on the sqlite store", () => {
 
   it("SessionContext.destroy() drops the stored session, idempotently", async () => {
     const temp = tempStore(),
-      sessions = managerWith(temp.store),
+      sessions = manager({ store: temp.store }),
       req = sessions.sessionRequirement(),
       { session, setCookie } = await sessions.createSession({ userId: "7" }),
       pair = cookiePair(setCookie),
@@ -249,7 +206,7 @@ describe("destroying sessions on the sqlite store", () => {
 
   it("attaches the clearing cookie when a handler destroys the stored session", async () => {
     const temp = tempStore(),
-      sessions = managerWith(temp.store),
+      sessions = manager({ store: temp.store }),
       { setCookie } = await sessions.createSession({ userId: "7" }),
       pair = cookiePair(setCookie),
       dispatch = createDispatcher(
@@ -274,7 +231,7 @@ describe("destroying sessions on the sqlite store", () => {
 
   it("sets no cookie when the handler keeps the stored session", async () => {
     const temp = tempStore(),
-      sessions = managerWith(temp.store),
+      sessions = manager({ store: temp.store }),
       { setCookie } = await sessions.createSession({ userId: "7" }),
       pair = cookiePair(setCookie),
       dispatch = createDispatcher(

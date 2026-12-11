@@ -1,67 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
+import { createDispatcher, json } from "../src/index.ts";
+import { entryOf } from "./dispatch-helpers.ts";
 import {
-  createDispatcher,
-  createMemorySessionStore,
-  createSessionManager,
-  endpoint,
-  json,
-  route,
-  v,
-  type Endpoint,
-  type RouteEntry,
-  type SessionManager,
-} from "../src/index.ts";
-
-interface Data {
-  userId: string;
-}
-
-function manager(): SessionManager<Data> {
-  return createSessionManager<Data>({
-    secret: "test-secret",
-    store: createMemorySessionStore<Data>(),
-  });
-}
-
-function cookiePair(setCookie: string): string {
-  return setCookie.slice(0, setCookie.indexOf(";"));
-}
-
-function requestWithCookie(pair: string): Request {
-  return new Request("http://localhost/", { headers: { cookie: pair } });
-}
-
-function entryOf(ep: Endpoint): RouteEntry {
-  return route({
-    auth: ep.access.kind,
-    endpoint: ep,
-    method: ep.method,
-    path: ep.path,
-    segments: ep.segments,
-  });
-}
-
-function logoutEndpoint(
-  sessions: SessionManager<Data>,
-  handler: (destroy: () => Promise<void>) => Promise<{ ok: boolean } | Response>,
-): Endpoint {
-  return endpoint(
-    {
-      auth: { requires: [sessions.sessionRequirement()] },
-      method: "POST",
-      output: v.object({ ok: v.boolean() }),
-      path: "/logout",
-    },
-    async (_input, _ctx, [session]) => handler(async () => session.destroy()),
-  );
-}
-
-function postLogout(pair: string): Request {
-  return new Request("http://localhost/logout", {
-    headers: { cookie: pair },
-    method: "POST",
-  });
-}
+  cookiePair,
+  logoutEndpoint,
+  manager,
+  postLogout,
+  requestWithCookie,
+} from "./session-helpers.ts";
 
 describe("destroySessionById", () => {
   it("destroys a session by id and returns the clearing cookie", async () => {

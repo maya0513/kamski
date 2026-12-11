@@ -15,10 +15,9 @@ import {
 } from "../src/index.ts";
 import { bodyFieldShapes } from "../src/internal.ts";
 import { makeSchema } from "../src/validation/schema.ts";
+import { okHandler } from "./dispatch-helpers.ts";
 
 const output = v.object({ ok: v.boolean() });
-
-const okHandler = async (): Promise<{ ok: boolean }> => ({ ok: true });
 
 describe("endpoint declaration", () => {
   it("records method, path, segments, input and access as declared", () => {

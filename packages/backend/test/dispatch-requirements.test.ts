@@ -1,34 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  createDispatcher,
-  endpoint,
-  requirement,
-  route,
-  v,
-  type Endpoint,
-  type RouteEntry,
-} from "../src/index.ts";
-
-function entryOf(ep: Endpoint): RouteEntry {
-  return route({
-    auth: ep.access.kind,
-    endpoint: ep,
-    method: ep.method,
-    path: ep.path,
-    segments: ep.segments,
-  });
-}
-
-function caller(
-  routes: RouteEntry[],
-  ctx: unknown,
-): (path: string, init?: RequestInit) => Promise<Response> {
-  const handler = createDispatcher(routes, ctx);
-  return async (path: string, init?: RequestInit): Promise<Response> => {
-    const response = await handler(new Request(`http://localhost${path}`, init));
-    return response;
-  };
-}
+import { endpoint, requirement, v, type Endpoint } from "../src/index.ts";
+import { entryOf, caller } from "./dispatch-helpers.ts";
 
 describe("requirement dependencies at dispatch", () => {
   it("passes earlier values to dependent requirements and resolves each requirement once", async () => {

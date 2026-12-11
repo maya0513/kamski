@@ -1,34 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createMemoryCtx } from "./memory-ctx.ts";
-import {
-  createDispatcher,
-  endpoint,
-  json,
-  requirement,
-  route,
-  v,
-  type Endpoint,
-  type RouteEntry,
-} from "../src/index.ts";
-
-function entryOf(ep: Endpoint): RouteEntry {
-  return entryWith(ep, ep.access.kind);
-}
-
-function entryWith(ep: Endpoint, auth: string): RouteEntry {
-  return route({ auth, endpoint: ep, method: ep.method, path: ep.path, segments: ep.segments });
-}
-
-function caller(
-  routes: RouteEntry[],
-  ctx: unknown,
-): (path: string, init?: RequestInit) => Promise<Response> {
-  const handler = createDispatcher(routes, ctx);
-  return async (path: string, init?: RequestInit): Promise<Response> => {
-    const response = await handler(new Request(`http://localhost${path}`, init));
-    return response;
-  };
-}
+import { endpoint, json, requirement, v } from "../src/index.ts";
+import { entryOf, entryWith, caller } from "./dispatch-helpers.ts";
 
 const healthEp = endpoint(
   { auth: "public", method: "GET", output: v.object({ status: v.literal("ok") }), path: "/health" },

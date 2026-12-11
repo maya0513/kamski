@@ -5,12 +5,11 @@ import {
   makeSchema,
   multipart,
   raw,
-  route,
   schemaToJsonSchema,
   v,
   type Endpoint,
-  type RouteEntry,
 } from "../src/index.ts";
+import { entryOf } from "./dispatch-helpers.ts";
 
 describe("schemaToJsonSchema", () => {
   it("converts the primitive kinds with their options", () => {
@@ -114,16 +113,6 @@ describe("schemaToJsonSchema", () => {
     expect(v.array(bare).description).toBeUndefined();
   });
 });
-
-function entryOf(e: Endpoint): RouteEntry {
-  return route({
-    auth: e.access.kind,
-    endpoint: e,
-    method: e.method,
-    path: e.path,
-    segments: e.segments,
-  });
-}
 
 const userParams = v.object({ id: v.number() });
 const userQuery = v.object({

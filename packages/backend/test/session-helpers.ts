@@ -1,0 +1,53 @@
+import {
+  createMemorySessionStore,
+  createSessionManager,
+  endpoint,
+  v,
+  type Endpoint,
+  type SessionManager,
+  type SessionManagerOptions,
+} from "../src/index.ts";
+
+export interface SessionData {
+  userId: string;
+}
+
+export function manager(
+  overrides: Partial<SessionManagerOptions<SessionData>> = {},
+): SessionManager<SessionData> {
+  return createSessionManager<SessionData>({
+    secret: "test-secret",
+    store: createMemorySessionStore<SessionData>(),
+    ...overrides,
+  });
+}
+
+export function cookiePair(setCookie: string): string {
+  return setCookie.slice(0, setCookie.indexOf(";"));
+}
+
+export function requestWithCookie(pair: string | null, path = "/"): Request {
+  return new Request(`http://localhost${path}`, pair === null ? {} : { headers: { cookie: pair } });
+}
+
+export function logoutEndpoint(
+  sessions: SessionManager<SessionData>,
+  handler: (destroy: () => Promise<void>) => Promise<{ ok: boolean } | Response>,
+): Endpoint {
+  return endpoint(
+    {
+      auth: { requires: [sessions.sessionRequirement()] },
+      method: "POST",
+      output: v.object({ ok: v.boolean() }),
+      path: "/logout",
+    },
+    async (_input, _ctx, [session]) => handler(async () => session.destroy()),
+  );
+}
+
+export function postLogout(pair: string): Request {
+  return new Request("http://localhost/logout", {
+    headers: { cookie: pair },
+    method: "POST",
+  });
+}

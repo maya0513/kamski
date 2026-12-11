@@ -1,23 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  endpoint,
-  generateOpenApi,
-  route,
-  sse,
-  v,
-  type Endpoint,
-  type RouteEntry,
-} from "../src/index.ts";
-
-function entryOf(ep: Endpoint): RouteEntry {
-  return route({
-    auth: ep.access.kind,
-    endpoint: ep,
-    method: ep.method,
-    path: ep.path,
-    segments: ep.segments,
-  });
-}
+import { endpoint, generateOpenApi, sse, v } from "../src/index.ts";
+import { entryOf } from "./dispatch-helpers.ts";
 
 async function* iterate<T>(items: readonly T[]): AsyncGenerator<T> {
   for (const item of items) {

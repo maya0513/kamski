@@ -3,15 +3,14 @@ import {
   createDispatcher,
   dispatchRequest,
   endpoint,
-  route,
   v,
   type DispatchHooks,
-  type Endpoint,
   type RequestSnapshot,
   type ResponseSnapshot,
   type RouteEntry,
 } from "../src/index.ts";
 import { hasHookCallbacks } from "../src/internal.ts";
+import { entryOf } from "./dispatch-helpers.ts";
 
 const healthEp = endpoint(
   { auth: "public", method: "GET", output: v.object({ status: v.literal("ok") }), path: "/health" },
@@ -24,16 +23,6 @@ const boomEp = endpoint(
     throw new Error("handler boom");
   },
 );
-
-function entryOf(e: Endpoint): RouteEntry {
-  return route({
-    auth: e.access.kind,
-    endpoint: e,
-    method: e.method,
-    path: e.path,
-    segments: e.segments,
-  });
-}
 
 const routes: RouteEntry[] = [entryOf(healthEp), entryOf(boomEp)];
 

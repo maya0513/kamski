@@ -4,33 +4,18 @@ import {
   createMemorySessionStore,
   createSessionManager,
   parseCookies,
-  type SessionManager,
   type SessionStore,
 } from "../src/index.ts";
 import {
   describeSessionStoreContract,
   type SessionStoreContractData,
 } from "./session-store-contract.ts";
-
-interface Data {
-  userId: string;
-}
-
-function manager(overrides?: { ttlSeconds?: number; secure?: boolean }): SessionManager<Data> {
-  return createSessionManager<Data>({
-    secret: "test-secret",
-    store: createMemorySessionStore<Data>(),
-    ...overrides,
-  });
-}
-
-function cookiePair(setCookie: string): string {
-  return setCookie.slice(0, setCookie.indexOf(";"));
-}
-
-function requestWithCookie(pair: string | null): Request {
-  return new Request("http://localhost/", pair === null ? {} : { headers: { cookie: pair } });
-}
+import {
+  cookiePair,
+  manager,
+  requestWithCookie,
+  type SessionData as Data,
+} from "./session-helpers.ts";
 
 function gatedStore(): {
   store: SessionStore<Data>;

@@ -6,6 +6,7 @@ import {
   type D1Value,
 } from "../src/index.ts";
 import { createD1Compat, type D1Compat } from "./d1-compat.ts";
+import { expectPending } from "./async-helpers.ts";
 
 interface Data {
   userId: string;
@@ -37,23 +38,6 @@ function createGate(): Gate {
       }
     },
   };
-}
-
-async function expectPending(promise: Promise<unknown>): Promise<void> {
-  let settled = false;
-  const observed = promise.then(
-    () => {
-      settled = true;
-    },
-    () => {
-      settled = true;
-    },
-  );
-  expect(observed).toBeInstanceOf(Promise);
-  await new Promise<void>((resolvePromise) => {
-    setTimeout(resolvePromise, 10);
-  });
-  expect(settled).toBe(false);
 }
 
 function gatedDb(args: {

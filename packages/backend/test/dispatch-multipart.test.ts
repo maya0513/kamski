@@ -1,26 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  createDispatcher,
-  dispatchRequest,
-  endpoint,
-  multipart,
-  route,
-  v,
-  type Endpoint,
-  type RouteEntry,
-} from "../src/index.ts";
+import { createDispatcher, dispatchRequest, endpoint, multipart, v } from "../src/index.ts";
 import { isMultipartBody } from "../src/internal.ts";
-
-function entryOf(e: Endpoint): RouteEntry {
-  return route({
-    auth: e.access.kind,
-    endpoint: e,
-    method: e.method,
-    path: e.path,
-    segments: e.segments,
-  });
-}
+import { entryOf } from "./dispatch-helpers.ts";
 
 const uploadBody = multipart(
   v.object({

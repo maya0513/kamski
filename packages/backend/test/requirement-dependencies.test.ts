@@ -1,9 +1,8 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import { endpoint, requirement, v, type Requirement } from "../src/index.ts";
+import { okHandler } from "./dispatch-helpers.ts";
 
 const output = v.object({ ok: v.boolean() });
-
-const okHandler = async (): Promise<{ ok: boolean }> => ({ ok: true });
 
 describe("requirement dependency values", () => {
   it("rejects a dependency list given without a resolver", () => {

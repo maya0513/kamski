@@ -5,31 +5,17 @@ import {
   makeSchema,
   multipart,
   raw,
-  route,
   v,
-  type Endpoint,
   type EndpointCallInput,
-  type RouteEntry,
 } from "../src/index.ts";
 import { hasUndescribedBody } from "../src/internal.ts";
+import { entryOf, okHandler } from "./dispatch-helpers.ts";
 
 const output = v.object({ ok: v.boolean() });
 
 const multipartBody = multipart(
   v.object({ flag: v.coerce.boolean(), n: v.coerce.number(), photo: v.file() }),
 );
-
-const okHandler = async (): Promise<{ ok: boolean }> => ({ ok: true });
-
-function entryOf(e: Endpoint): RouteEntry {
-  return route({
-    auth: e.access.kind,
-    endpoint: e,
-    method: e.method,
-    path: e.path,
-    segments: e.segments,
-  });
-}
 
 describe("v.coerce placement follows the transport", () => {
   it("accepts v.coerce where the transport delivers strings: query, params and multipart bodies", () => {

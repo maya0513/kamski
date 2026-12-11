@@ -5,6 +5,7 @@ import {
   describeSessionStoreContract,
   type SessionStoreContractData,
 } from "./session-store-contract.ts";
+import { expectPending } from "./async-helpers.ts";
 
 interface Data {
   userId: string;
@@ -234,18 +235,6 @@ function gatedDb(inner: D1DatabaseLike): GatedDb {
       releases.shift()?.();
     },
   };
-}
-
-async function expectPending(promise: Promise<unknown>): Promise<void> {
-  let settled = false;
-  const observed = promise.then(() => {
-    settled = true;
-  });
-  expect(observed).toBeInstanceOf(Promise);
-  await new Promise<void>((resolvePromise) => {
-    setTimeout(resolvePromise, 0);
-  });
-  expect(settled).toBe(false);
 }
 
 async function drain<T>(gated: GatedDb, promise: Promise<T>): Promise<T> {

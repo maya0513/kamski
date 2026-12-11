@@ -1,40 +1,15 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  createMemorySessionStore,
-  createSessionManager,
-  type SessionManager,
-  type SessionManagerOptions,
-  type SessionStore,
-} from "../src/index.ts";
+import { createMemorySessionStore, createSessionManager, type SessionStore } from "../src/index.ts";
 import { takeQueuedSetCookies } from "../src/endpoints/queued-cookies.ts";
-
-interface Data {
-  userId: string;
-}
+import {
+  cookiePair,
+  manager,
+  requestWithCookie,
+  type SessionData as Data,
+} from "./session-helpers.ts";
 
 const T0 = 1_700_000_000_000;
-
-function manager(
-  store: SessionStore<Data>,
-  overrides?: Partial<SessionManagerOptions<Data>>,
-): SessionManager<Data> {
-  return createSessionManager<Data>({
-    secret: "test-secret",
-    slidingExpiration: { maxLifetimeSeconds: 5400 },
-    store,
-    ttlSeconds: 3600,
-    ...overrides,
-  });
-}
-
-function cookiePair(setCookie: string): string {
-  return setCookie.slice(0, setCookie.indexOf(";"));
-}
-
-function requestWithCookie(pair: string): Request {
-  return new Request("http://localhost/me", { headers: { cookie: pair } });
-}
 
 function signedPair(id: string): string {
   const signature = createHmac("sha256", "test-secret").update(id).digest("base64url");
@@ -76,8 +51,12 @@ describe("slidingExpiration maxLifetimeSeconds validation", () => {
 describe("sliding expiration absolute cap", () => {
   it("embeds the creation time in the session id only when a cap is set", async () => {
     const store = createMemorySessionStore<Data>(),
-      capped = manager(store),
-      uncapped = manager(store, { slidingExpiration: true }),
+      capped = manager({
+        slidingExpiration: { maxLifetimeSeconds: 5400 },
+        ttlSeconds: 3600,
+        store,
+      }),
+      uncapped = manager({ ttlSeconds: 3600, store, slidingExpiration: true }),
       now = vi.spyOn(Date, "now").mockReturnValue(T0);
     try {
       const { session } = await capped.createSession({ userId: "7" });
@@ -91,13 +70,17 @@ describe("sliding expiration absolute cap", () => {
 
   it("truncates renewal expiry and cookie Max-Age at the cap", async () => {
     const store = createMemorySessionStore<Data>(),
-      sessions = manager(store),
+      sessions = manager({
+        slidingExpiration: { maxLifetimeSeconds: 5400 },
+        ttlSeconds: 3600,
+        store,
+      }),
       now = vi.spyOn(Date, "now").mockReturnValue(T0);
     try {
       const { session, setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie);
       now.mockReturnValue(T0 + 1800 * 1000);
-      const first = requestWithCookie(pair);
+      const first = requestWithCookie(pair, "/me");
       await expect(sessions.readSession(first)).resolves.toEqual({
         data: { userId: "7" },
         id: session.id,
@@ -108,7 +91,7 @@ describe("sliding expiration absolute cap", () => {
         expiresAt: T0 + 5400 * 1000,
       });
       now.mockReturnValue(T0 + 5300 * 1000 + 500);
-      const second = requestWithCookie(pair);
+      const second = requestWithCookie(pair, "/me");
       await sessions.readSession(second);
       const cookies = takeQueuedSetCookies(second);
       expect(cookies).toHaveLength(2);
@@ -125,13 +108,17 @@ describe("sliding expiration absolute cap", () => {
 
   it("renews for the full ttl while the remaining cap exceeds it", async () => {
     const store = createMemorySessionStore<Data>(),
-      sessions = manager(store, { slidingExpiration: { maxLifetimeSeconds: 10_000 } }),
+      sessions = manager({
+        ttlSeconds: 3600,
+        store,
+        slidingExpiration: { maxLifetimeSeconds: 10_000 },
+      }),
       now = vi.spyOn(Date, "now").mockReturnValue(T0);
     try {
       const { session, setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie);
       now.mockReturnValue(T0 + 1800 * 1000);
-      const request = requestWithCookie(pair);
+      const request = requestWithCookie(pair, "/me");
       await sessions.readSession(request);
       expect(takeQueuedSetCookies(request)[0]).toContain("Max-Age=3600");
       await expect(store.get(session.id)).resolves.toEqual({
@@ -145,42 +132,52 @@ describe("sliding expiration absolute cap", () => {
 
   it("expires at exactly the cap even when the stored entry lives longer", async () => {
     const store = createMemorySessionStore<Data>(),
-      sessions = manager(store),
+      sessions = manager({
+        slidingExpiration: { maxLifetimeSeconds: 5400 },
+        ttlSeconds: 3600,
+        store,
+      }),
       now = vi.spyOn(Date, "now").mockReturnValue(T0);
     try {
       const { session, setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie);
       await store.set(session.id, { userId: "7" }, { ttlSeconds: 100_000 });
       now.mockReturnValue(T0 + 5400 * 1000 - 1);
-      await expect(sessions.readSession(requestWithCookie(pair))).resolves.toEqual({
+      await expect(sessions.readSession(requestWithCookie(pair, "/me"))).resolves.toEqual({
         data: { userId: "7" },
         id: session.id,
       });
       now.mockReturnValue(T0 + 5400 * 1000);
-      await expect(sessions.readSession(requestWithCookie(pair))).resolves.toBeNull();
+      await expect(sessions.readSession(requestWithCookie(pair, "/me"))).resolves.toBeNull();
       await expect(store.get(session.id)).resolves.toBeUndefined();
     } finally {
       now.mockRestore();
     }
   });
+});
 
+describe("sliding expiration absolute cap expiry", () => {
   it("applies the cap to an entry stored without expiry", async () => {
     const store = createMemorySessionStore<Data>(),
-      sessions = manager(store),
+      sessions = manager({
+        slidingExpiration: { maxLifetimeSeconds: 5400 },
+        ttlSeconds: 3600,
+        store,
+      }),
       now = vi.spyOn(Date, "now").mockReturnValue(T0);
     try {
       const { session, setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie);
       await store.set(session.id, { userId: "7" });
       now.mockReturnValue(T0 + 5000 * 1000);
-      const request = requestWithCookie(pair);
+      const request = requestWithCookie(pair, "/me");
       await expect(sessions.readSession(request)).resolves.toEqual({
         data: { userId: "7" },
         id: session.id,
       });
       expect(takeQueuedSetCookies(request)).toEqual([]);
       now.mockReturnValue(T0 + 5400 * 1000);
-      await expect(sessions.readSession(requestWithCookie(pair))).resolves.toBeNull();
+      await expect(sessions.readSession(requestWithCookie(pair, "/me"))).resolves.toBeNull();
       await expect(store.get(session.id)).resolves.toBeUndefined();
     } finally {
       now.mockRestore();
@@ -189,19 +186,23 @@ describe("sliding expiration absolute cap", () => {
 
   it("rejects and deletes sessions whose id carries no creation time", async () => {
     const store = createMemorySessionStore<Data>(),
-      capped = manager(store),
-      uncapped = manager(store, { slidingExpiration: true }),
+      capped = manager({
+        slidingExpiration: { maxLifetimeSeconds: 5400 },
+        ttlSeconds: 3600,
+        store,
+      }),
+      uncapped = manager({ ttlSeconds: 3600, store, slidingExpiration: true }),
       now = vi.spyOn(Date, "now").mockReturnValue(T0);
     try {
       const { session, setCookie } = await uncapped.createSession({ userId: "7" }),
-        plainRequest = requestWithCookie(cookiePair(setCookie));
+        plainRequest = requestWithCookie(cookiePair(setCookie), "/me");
       await expect(capped.readSession(plainRequest)).resolves.toBeNull();
       await expect(store.get(session.id)).resolves.toBeUndefined();
       const malformed = ["abc.def", "0.abc", "123.", ".abc", "99999999999999999999.abc", "123"];
       await Promise.all(
         malformed.map(async (id) => {
           await store.set(id, { userId: "7" }, { ttlSeconds: 3600 });
-          const request = requestWithCookie(signedPair(id));
+          const request = requestWithCookie(signedPair(id), "/me");
           await expect(capped.readSession(request)).resolves.toBeNull();
           await expect(store.get(id)).resolves.toBeUndefined();
         }),
@@ -215,7 +216,11 @@ describe("sliding expiration absolute cap", () => {
 describe("updateSession under the absolute cap", () => {
   it("truncates the stored expiry at the cap", async () => {
     const store = createMemorySessionStore<Data>(),
-      sessions = manager(store),
+      sessions = manager({
+        slidingExpiration: { maxLifetimeSeconds: 5400 },
+        ttlSeconds: 3600,
+        store,
+      }),
       now = vi.spyOn(Date, "now").mockReturnValue(T0);
     try {
       const { session } = await sessions.createSession({ userId: "7" });
@@ -232,7 +237,11 @@ describe("updateSession under the absolute cap", () => {
 
   it("deletes instead of updating at or after the cap", async () => {
     const store = createMemorySessionStore<Data>(),
-      sessions = manager(store),
+      sessions = manager({
+        slidingExpiration: { maxLifetimeSeconds: 5400 },
+        ttlSeconds: 3600,
+        store,
+      }),
       now = vi.spyOn(Date, "now").mockReturnValue(T0);
     try {
       const { session } = await sessions.createSession({ userId: "7" });
@@ -249,8 +258,8 @@ describe("updateSession under the absolute cap", () => {
 
   it("keeps the full ttl on update without a cap", async () => {
     const store = createMemorySessionStore<Data>(),
-      sliding = manager(store, { slidingExpiration: true }),
-      plain = manager(store, { slidingExpiration: undefined }),
+      sliding = manager({ ttlSeconds: 3600, store, slidingExpiration: true }),
+      plain = manager({ ttlSeconds: 3600, store, slidingExpiration: undefined }),
       now = vi.spyOn(Date, "now").mockReturnValue(T0);
     try {
       const a = await sliding.createSession({ userId: "7" }),
@@ -275,14 +284,18 @@ describe("updateSession under the absolute cap", () => {
 describe("sliding expiration cap id shape", () => {
   it("rejects ids whose creation-time prefix is not plain digits", async () => {
     const store = createMemorySessionStore<Data>(),
-      capped = manager(store),
+      capped = manager({
+        slidingExpiration: { maxLifetimeSeconds: 5400 },
+        ttlSeconds: 3600,
+        store,
+      }),
       now = vi.spyOn(Date, "now").mockReturnValue(T0);
     try {
       const malformed = [`${T0}.`, `${T0} .abc`];
       await Promise.all(
         malformed.map(async (id) => {
           await store.set(id, { userId: "7" }, { ttlSeconds: 3600 });
-          const request = requestWithCookie(signedPair(id));
+          const request = requestWithCookie(signedPair(id), "/me");
           await expect(capped.readSession(request)).resolves.toBeNull();
           await expect(store.get(id)).resolves.toBeUndefined();
         }),
@@ -311,7 +324,11 @@ describe("sliding expiration cap id shape", () => {
           await inner.set(id, data, options);
         },
       },
-      sessions = manager(store),
+      sessions = manager({
+        slidingExpiration: { maxLifetimeSeconds: 5400 },
+        ttlSeconds: 3600,
+        store,
+      }),
       now = vi.spyOn(Date, "now").mockReturnValue(T0);
     try {
       const { session } = await sessions.createSession({ userId: "7" });

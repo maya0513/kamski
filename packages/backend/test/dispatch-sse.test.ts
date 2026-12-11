@@ -3,25 +3,14 @@ import {
   createDispatcher,
   endpoint,
   requirement,
-  route,
   sse,
   SseEventValidationError,
   v,
   type DispatchHooks,
   type Endpoint,
-  type RouteEntry,
   type SseEventOf,
 } from "../src/index.ts";
-
-function entryOf(ep: Endpoint): RouteEntry {
-  return route({
-    auth: ep.access.kind,
-    endpoint: ep,
-    method: ep.method,
-    path: ep.path,
-    segments: ep.segments,
-  });
-}
+import { entryOf } from "./dispatch-helpers.ts";
 
 const discovery = v.object({ find: v.string(), sector: v.string() }),
   events = { discovery };
