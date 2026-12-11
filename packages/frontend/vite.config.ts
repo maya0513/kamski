@@ -105,7 +105,7 @@ export default defineConfig({
       },
       {
         // 走査は決定的な順序のため逐次。発見用エントリの形は生成側で固定される。
-        files: ["src/build/build-helpers.ts"],
+        files: ["src/build/build-helpers.ts", "src/build/client-module.ts"],
         rules: {
           "no-await-in-loop": "off",
           "typescript/no-unsafe-type-assertion": "off",

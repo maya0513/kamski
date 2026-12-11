@@ -4,16 +4,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import {
-  assertDiscoveryModule,
   assertIslandDefaultExports,
   assertNoPublicSsrCollisions,
-  generateClientModuleEarly,
   islandFileHasDefaultExport,
   openapiArg,
   partitionRendered,
-  writeClientModule,
   writeOpenApiDocument,
 } from "../src/build/build-helpers.ts";
+import {
+  assertDiscoveryModule,
+  generateClientModuleEarly,
+  writeClientModule,
+} from "../src/build/client-module.ts";
 import { backendSource, discoveryEntrySource } from "../src/build/generated-sources.ts";
 import { navigationSpread } from "../src/routing/navigation.ts";
 import { resolveConfig } from "../src/config.ts";
@@ -158,7 +160,16 @@ describe("writeClientModule", () => {
     const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
     await writeClientModule(
       workDir,
-      [{ file: "health.ts", method: "GET", multipart: false, path: "/api/health", sse: false }],
+      [
+        {
+          file: "health.ts",
+          method: "GET",
+          multipart: false,
+          path: "/api/health",
+          sse: false,
+          undescribedBody: false,
+        },
+      ],
       "/app/endpoints",
     );
     const source = await readFile(join(workDir, "client.ts"), "utf8");
@@ -172,8 +183,22 @@ describe("writeClientModule", () => {
     await writeClientModule(
       workDir,
       [
-        { file: "upload.ts", method: "POST", multipart: true, path: "/api/upload", sse: false },
-        { file: "events.ts", method: "GET", multipart: false, path: "/api/events", sse: true },
+        {
+          file: "upload.ts",
+          method: "POST",
+          multipart: true,
+          path: "/api/upload",
+          sse: false,
+          undescribedBody: false,
+        },
+        {
+          file: "events.ts",
+          method: "GET",
+          multipart: false,
+          path: "/api/events",
+          sse: true,
+          undescribedBody: false,
+        },
       ],
       "/app/endpoints",
     );
@@ -198,6 +223,7 @@ describe("writeClientModule", () => {
           multipart: true,
           path: "/api/upload",
           sse: false,
+          undescribedBody: false,
         },
       ],
       "/app/endpoints",

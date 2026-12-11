@@ -1,3 +1,9 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import type { BodyFieldShape } from "@kamski-js/backend";
+import { discoveryEntrySource } from "./generated-sources.ts";
+
 export function clientModuleSource(args: {
   endpoints: {
     key: string;
@@ -6,7 +12,7 @@ export function clientModuleSource(args: {
     absPath: string;
     multipart: boolean;
     sse?: boolean;
-    fields?: Record<string, { array?: boolean; kind?: string; required?: boolean }>;
+    fields?: Record<string, BodyFieldShape>;
     formUnavailable?: boolean;
   }[];
 }): string {
@@ -41,4 +47,92 @@ export function clientModuleSource(args: {
     "",
   );
   return lines.join("\n");
+}
+
+export interface DiscoveryEndpoint {
+  file: string;
+  method: string;
+  multipart: boolean;
+  path: string;
+  sse: boolean;
+  fields?: Record<string, BodyFieldShape>;
+  undescribedBody: boolean;
+}
+
+export interface DiscoveryModule {
+  endpointList: DiscoveryEndpoint[];
+}
+
+const DISCOVERY_ENTRY_FIELDS = [
+  ["file", "string"],
+  ["method", "string"],
+  ["path", "string"],
+  ["multipart", "boolean"],
+  ["sse", "boolean"],
+  ["undescribedBody", "boolean"],
+] as const;
+
+export function assertDiscoveryModule(value: unknown): DiscoveryModule {
+  if (typeof value !== "object" || value === null) {
+    throw new Error("kamski endpoint discovery produced an invalid module");
+  }
+  const list: unknown = (value as { endpointList?: unknown }).endpointList;
+  if (!Array.isArray(list)) {
+    throw new TypeError("kamski endpoint discovery produced an invalid endpoint list");
+  }
+  for (const item of list) {
+    if (
+      typeof item !== "object" ||
+      item === null ||
+      DISCOVERY_ENTRY_FIELDS.some(([name, kind]) => typeof Reflect.get(item, name) !== kind)
+    ) {
+      throw new Error("kamski endpoint discovery produced an invalid endpoint entry");
+    }
+  }
+  return value as DiscoveryModule;
+}
+
+export type SsrBundleBuilder = (entry: string, outDir: string) => Promise<void>;
+
+export async function generateClientModuleEarly(args: {
+  workDir: string;
+  endpointsFiles: readonly string[];
+  endpointsAbsDir: string;
+  buildBundle: SsrBundleBuilder;
+}): Promise<void> {
+  if (args.endpointsFiles.length === 0) {
+    return;
+  }
+  const entry = join(args.workDir, "entry-discovery.ts");
+  await writeFile(entry, discoveryEntrySource(args.endpointsFiles, args.endpointsAbsDir));
+  const outDir = join(args.workDir, "discovery");
+  await args.buildBundle(entry, outDir);
+  const mod: unknown = await import(pathToFileURL(join(outDir, "entry-discovery.js")).href);
+  const { endpointList } = assertDiscoveryModule(mod);
+  await writeClientModule(args.workDir, endpointList, args.endpointsAbsDir);
+}
+
+export async function writeClientModule(
+  workDir: string,
+  endpointList: readonly DiscoveryEndpoint[],
+  endpointsAbsDir: string,
+): Promise<void> {
+  if (endpointList.length === 0) {
+    return;
+  }
+  await writeFile(
+    join(workDir, "client.ts"),
+    clientModuleSource({
+      endpoints: endpointList.map((ep) => ({
+        absPath: join(endpointsAbsDir, ep.file),
+        ...(ep.fields === undefined ? {} : { fields: ep.fields }),
+        ...(ep.undescribedBody ? { formUnavailable: true } : {}),
+        ...(ep.sse ? { sse: true } : {}),
+        key: `${ep.method} ${ep.path}`,
+        method: ep.method,
+        multipart: ep.multipart,
+        path: ep.path,
+      })),
+    }),
+  );
 }

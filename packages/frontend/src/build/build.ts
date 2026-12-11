@@ -31,7 +31,6 @@ import {
   assertNoPublicSsrCollisions,
   assertUniqueIslandNames,
   copyPublicFiles,
-  generateClientModuleEarly,
   openapiArg,
   partitionRendered,
   scanFeedFiles,
@@ -45,6 +44,8 @@ import { pageCacheModuleSource } from "./page-cache-source.ts";
 
 export { scanFiles } from "./build-helpers.ts";
 export { frameworkEntries } from "./framework-paths.ts";
+
+import { generateClientModuleEarly } from "./client-module.ts";
 
 export { clientModuleSource } from "./client-module.ts";
 export {

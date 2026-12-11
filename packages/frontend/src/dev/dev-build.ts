@@ -7,12 +7,12 @@ import { frameworkAlias, frameworkEntries } from "../build/framework-paths.ts";
 import {
   assertIslandDefaultExports,
   assertUniqueIslandNames,
-  generateClientModuleEarly,
   scanFeedFiles,
   scanFiles,
   scanIslandFiles,
 } from "../build/build-helpers.ts";
 import { writeServerEntry } from "../build/build-outputs.ts";
+import { generateClientModuleEarly } from "../build/client-module.ts";
 import { collectBackendInputs } from "../build/backend-inputs.ts";
 import { generateImages } from "../build/image-generation.ts";
 import { pageCacheModuleSource } from "../build/page-cache-source.ts";
