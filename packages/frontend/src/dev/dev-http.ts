@@ -12,7 +12,7 @@ import {
 } from "./dev-render.ts";
 import { applyQueuedSetCookies } from "@kamski-js/backend/internal";
 import { sendFetchResponse, toFetchRequest } from "@kamski-js/backend/node";
-import { textResponse } from "../routing/page-response.ts";
+import { errorFallbackText, textResponse } from "../routing/page-response.ts";
 import { withHooks } from "../routing/with-hooks.ts";
 import { devAssetsResponse, devGeneratedAndPublicResponse, sendText } from "./dev-static.ts";
 
@@ -237,7 +237,7 @@ async function sendError(args: {
   const state = "state" in ctx.status ? ctx.status.state : null;
   let response =
     state === null
-      ? textResponse(500, error instanceof Error ? error.message : String(error))
+      ? textResponse(500, errorFallbackText(error))
       : await errorResponse({ error, loaderSrc: devLoaderSrc(ctx), state });
   if (holder.request !== undefined) {
     response = applyQueuedSetCookies(holder.request, response);

@@ -196,7 +196,7 @@ describe("dev delivery rules aligned with the runtime", () => {
     expect(await res.text()).toContain("vite boom");
     const broken = await startBrokenServer({
       middlewares: (): void => {
-        throw "vite string boom";
+        throw new Error("vite string boom");
       },
     });
     const brokenRes = await fetch(`http://127.0.0.1:${portOf(broken)}/@vite/client`);
@@ -223,7 +223,6 @@ describe("dev delivery rules aligned with the runtime", () => {
     expect(res.status).toBe(500);
     expect(await res.text()).toContain("stream boom");
   });
-
 });
 
 describe("dev middleware and delivery rules aligned with the runtime", () => {

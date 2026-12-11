@@ -1,6 +1,7 @@
 import type { ServerEntryModule } from "../build/build.ts";
 import {
   applyMiddleware as applyMiddlewareShared,
+  errorFallbackText,
   errorResponse as errorResponseShared,
   notFoundResponse as notFoundResponseShared,
   outcomeToResponse as outcomeToResponseShared,
@@ -62,7 +63,7 @@ export async function errorResponse(args: {
 }): Promise<Response> {
   const response = await errorResponseShared({
     ...devPageOptions(args.state, args.loaderSrc),
-    fallbackText: args.error instanceof Error ? args.error.message : String(args.error),
+    fallbackText: errorFallbackText(args.error),
     hasError: args.state.hasError,
     renderer: args.state.module,
   });

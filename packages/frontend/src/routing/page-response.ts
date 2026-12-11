@@ -20,6 +20,10 @@ export interface PageRenderer {
   ): Promise<RuntimeRenderResult>;
 }
 
+export function errorFallbackText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export function textResponse(status: number, body: string): Response {
   return new Response(body, {
     headers: { "content-type": "text/plain; charset=utf-8" },
