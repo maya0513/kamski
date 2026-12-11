@@ -65,13 +65,15 @@ export interface RuntimeApp {
 
 export type StaticResolver = (pathname: string, request: Request) => Promise<Response | null>;
 
-export function createRuntimeApp(args: {
+export interface RuntimeAppOptions {
   config: KamskiConfig;
   entry: RuntimeEntry;
   hasError: boolean;
   hasNotfound: boolean;
   pages: readonly string[];
-}): RuntimeApp {
+}
+
+export function createRuntimeApp(args: RuntimeAppOptions): RuntimeApp {
   return {
     config: args.config,
     entry: args.entry,

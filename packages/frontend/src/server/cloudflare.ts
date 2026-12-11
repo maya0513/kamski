@@ -1,9 +1,8 @@
-import type { KamskiConfig } from "../config.ts";
 import {
   createRuntimeApp,
   createRuntimeHandler,
   staticFileCandidates,
-  type RuntimeEntry,
+  type RuntimeAppOptions,
   type StaticResolver,
 } from "../routing/runtime.ts";
 
@@ -16,13 +15,7 @@ export interface WorkerEnv {
   [binding: string]: unknown;
 }
 
-export interface WorkerApp {
-  config: KamskiConfig;
-  pages: string[];
-  hasNotfound: boolean;
-  hasError: boolean;
-  entry: RuntimeEntry;
-}
+export type WorkerApp = RuntimeAppOptions;
 
 export interface Worker {
   fetch(request: Request, env: WorkerEnv): Promise<Response>;
@@ -45,13 +38,7 @@ function createAssetsResolver(assets?: WorkerAssets): StaticResolver {
 }
 
 export function createWorker(app: WorkerApp): Worker {
-  const runtimeApp = createRuntimeApp({
-    config: app.config,
-    entry: app.entry,
-    hasError: app.hasError,
-    hasNotfound: app.hasNotfound,
-    pages: app.pages,
-  });
+  const runtimeApp = createRuntimeApp(app);
   const handlers = new WeakMap<WorkerAssets, (request: Request) => Promise<Response>>(),
     noAssetsHandler = createRuntimeHandler(runtimeApp, createAssetsResolver());
   return {

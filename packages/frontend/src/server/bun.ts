@@ -1,8 +1,12 @@
 import { join, resolve } from "node:path";
 import type { ListenOptions, ServerHandle } from "@kamski-js/backend/node";
-import { buildAndLoadApp } from "../build/build.ts";
-import type { KamskiConfig } from "../config.ts";
-import { createRuntimeApp, createRuntimeHandler, type RuntimeEntry } from "../routing/runtime.ts";
+import {
+  createRuntimeApp,
+  createRuntimeHandler,
+  type RuntimeApp,
+  type RuntimeAppOptions,
+} from "../routing/runtime.ts";
+import { buildRuntimeApp } from "./built-app.ts";
 import { createStaticResolver } from "./static-files.ts";
 
 export type { ServerHandle } from "@kamski-js/backend/node";
@@ -11,12 +15,7 @@ export type BunServer = ServerHandle;
 
 export type StartBunServerOptions = ListenOptions;
 
-export interface BunApp {
-  config: KamskiConfig;
-  pages: string[];
-  hasNotfound: boolean;
-  hasError: boolean;
-  entry: RuntimeEntry;
+export interface BunApp extends RuntimeAppOptions {
   staticDir: string;
 }
 
@@ -47,15 +46,11 @@ function bunGlobal(): BunLike {
   return bun;
 }
 
-export function createBunHandler(app: BunApp): (request: Request) => Promise<Response> {
-  const bun = bunGlobal();
-  const runtimeApp = createRuntimeApp({
-    config: app.config,
-    entry: app.entry,
-    hasError: app.hasError,
-    hasNotfound: app.hasNotfound,
-    pages: app.pages,
-  });
+function bunHandler(
+  bun: BunLike,
+  runtimeApp: RuntimeApp,
+  staticDir: string,
+): (request: Request) => Promise<Response> {
   const read = async (path: string): Promise<Uint8Array | null> => {
     try {
       const file = bun.file(path);
@@ -67,7 +62,11 @@ export function createBunHandler(app: BunApp): (request: Request) => Promise<Res
       return null;
     }
   };
-  return createRuntimeHandler(runtimeApp, createStaticResolver(app.staticDir, read));
+  return createRuntimeHandler(runtimeApp, createStaticResolver(staticDir, read));
+}
+
+export function createBunHandler(app: BunApp): (request: Request) => Promise<Response> {
+  return bunHandler(bunGlobal(), createRuntimeApp(app), app.staticDir);
 }
 
 export async function startBunServer(
@@ -76,15 +75,8 @@ export async function startBunServer(
 ): Promise<ServerHandle> {
   const bun = bunGlobal();
   const root = resolve(rootInput);
-  const { config, entry, manifest } = await buildAndLoadApp(root),
-    handler = createBunHandler({
-      config,
-      entry,
-      hasError: manifest.errorFile !== null,
-      hasNotfound: manifest.notfoundFile !== null,
-      pages: manifest.routes.map((route) => route.pattern),
-      staticDir: join(root, config.outDir),
-    });
+  const { config, runtimeApp } = await buildRuntimeApp(root),
+    handler = bunHandler(bun, runtimeApp, join(root, config.outDir));
   const server = bun.serve({ fetch: handler, hostname: "127.0.0.1", port: options?.port ?? 8080 });
   return {
     close: async (): Promise<void> => {
