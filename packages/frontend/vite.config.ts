@@ -75,6 +75,7 @@ export default defineConfig({
           "require-await": "off",
           "typescript/require-await": "off",
           "typescript/no-unsafe-type-assertion": "off",
+          "typescript/non-nullable-type-assertion-style": "off",
         },
       },
       {
