@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { scanFiles } from "./build-helpers.ts";
+import { copyFileWithDirs, writeFileWithDirs } from "./write-file.ts";
 import type { KamskiConfig } from "../config.ts";
 import { defaultImageTransformer, imageFormatFromPath } from "./image-codecs.ts";
 import type {
@@ -103,9 +104,7 @@ async function generateVariants(args: {
       }
       const name = variantFileName(file, width, targetFormat);
       const encoded = await transformer.encode(image, targetFormat, quality);
-      const target = join(stagingDir, "images", name);
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, encoded);
+      await writeFileWithDirs(join(stagingDir, "images", name), encoded);
       return {
         file: `images/${name}`,
         variant: { format: targetFormat, src: `/images/${name}`, width },
@@ -178,6 +177,18 @@ async function readImageCache(dir: string, key: string): Promise<ImageCacheMeta 
   }
 }
 
+async function copyRelativeFiles(
+  fromDir: string,
+  toDir: string,
+  files: readonly string[],
+): Promise<void> {
+  await Promise.all(
+    files.map(async (rel) => {
+      await copyFileWithDirs(join(fromDir, rel), join(toDir, rel));
+    }),
+  );
+}
+
 async function copyImageCache(args: {
   dir: string;
   key: string;
@@ -185,13 +196,7 @@ async function copyImageCache(args: {
   stagingDir: string;
 }): Promise<boolean> {
   try {
-    await Promise.all(
-      args.files.map(async (rel) => {
-        const target = join(args.stagingDir, rel);
-        await mkdir(dirname(target), { recursive: true });
-        await copyFile(join(args.dir, args.key, rel), target);
-      }),
-    );
+    await copyRelativeFiles(join(args.dir, args.key), args.stagingDir, args.files);
     return true;
   } catch {
     return false;
@@ -203,24 +208,87 @@ async function writeImageCache(args: {
   key: string;
   stagingDir: string;
   generated: { entry: ImageManifestEntry; files: string[] };
-}): Promise<boolean> {
-  try {
-    const entryDir = join(args.dir, args.key);
-    await Promise.all(
-      args.generated.files.map(async (rel) => {
-        const target = join(entryDir, rel);
-        await mkdir(dirname(target), { recursive: true });
-        await copyFile(join(args.stagingDir, rel), target);
-      }),
-    );
-    await writeFile(
-      join(entryDir, "meta.json"),
-      `${JSON.stringify({ entry: args.generated.entry, files: args.generated.files })}\n`,
-    );
-    return true;
-  } catch {
-    return false;
+}): Promise<void> {
+  const entryDir = join(args.dir, args.key);
+  await copyRelativeFiles(args.stagingDir, entryDir, args.generated.files)
+    .then(async () => {
+      await writeFile(
+        join(entryDir, "meta.json"),
+        `${JSON.stringify({ entry: args.generated.entry, files: args.generated.files })}\n`,
+      );
+    })
+    .catch(() => null);
+}
+
+interface SourceImageArgs {
+  cacheDir: string | null;
+  file: string;
+  format: ImageFormat;
+  imagesAbs: string;
+  quality: number;
+  stagingDir: string;
+  transformer: ImageTransformer;
+  widths: number[];
+}
+
+async function generateAndCache(args: {
+  cache: { dir: string; key: string } | null;
+  file: string;
+  format: ImageFormat;
+  quality: number;
+  source: Uint8Array;
+  stagingDir: string;
+  transformer: ImageTransformer;
+  widths: number[];
+}): Promise<{ entry: ImageManifestEntry; files: string[] }> {
+  const decoded = await args.transformer.decode(args.source, args.format);
+  const generated = await generateVariants({
+    decoded,
+    file: args.file,
+    format: args.format,
+    quality: args.quality,
+    stagingDir: args.stagingDir,
+    transformer: args.transformer,
+    widths: args.widths,
+  });
+  if (args.cache !== null) {
+    await writeImageCache({
+      dir: args.cache.dir,
+      generated,
+      key: args.cache.key,
+      stagingDir: args.stagingDir,
+    });
   }
+  return generated;
+}
+
+async function generateSourceImage(
+  args: SourceImageArgs,
+): Promise<{ entry: ImageManifestEntry; file: string; files: string[] }> {
+  const { cacheDir, file, format, imagesAbs, quality, stagingDir, transformer, widths } = args;
+  const source = await readFile(join(imagesAbs, file));
+  const cache =
+    cacheDir === null
+      ? null
+      : { dir: cacheDir, key: imageCacheKey({ format, quality, source, widths }) };
+  const hit = cache === null ? null : await readImageCache(cache.dir, cache.key);
+  const generated =
+    cache !== null &&
+    hit !== null &&
+    (await copyImageCache({ dir: cache.dir, files: hit.files, key: cache.key, stagingDir }))
+      ? hit
+      : await generateAndCache({
+          cache,
+          file,
+          format,
+          quality,
+          source,
+          stagingDir,
+          transformer,
+          widths,
+        });
+  await copyFileWithDirs(join(imagesAbs, file), join(stagingDir, "images", file));
+  return { entry: generated.entry, file, files: [...generated.files, `images/${file}`] };
 }
 
 export async function generateImages(args: {
@@ -246,49 +314,17 @@ export async function generateImages(args: {
     const cacheDir = imageCacheDir(root, transformer);
     const generated = await Promise.all(
       sources.map(async ({ file, format }) => {
-        const source = await readFile(join(imagesAbs, file));
-        const cache =
-          cacheDir === null
-            ? null
-            : { dir: cacheDir, key: imageCacheKey({ format, quality, source, widths }) };
-        const hit = cache === null ? null : await readImageCache(cache.dir, cache.key);
-        if (
-          cache !== null &&
-          hit !== null &&
-          (await copyImageCache({
-            dir: cache.dir,
-            files: hit.files,
-            key: cache.key,
-            stagingDir,
-          }))
-        ) {
-          const original = join(stagingDir, "images", file);
-          await mkdir(dirname(original), { recursive: true });
-          await copyFile(join(imagesAbs, file), original);
-          return { entry: hit.entry, file, files: [...hit.files, `images/${file}`] };
-        }
-        const decoded = await transformer.decode(source, format);
-        const variants = await generateVariants({
-          decoded,
+        const item = await generateSourceImage({
+          cacheDir,
           file,
           format,
+          imagesAbs,
           quality,
           stagingDir,
           transformer,
           widths,
         });
-        if (cache !== null) {
-          await writeImageCache({
-            dir: cache.dir,
-            generated: variants,
-            key: cache.key,
-            stagingDir,
-          });
-        }
-        const original = join(stagingDir, "images", file);
-        await mkdir(dirname(original), { recursive: true });
-        await copyFile(join(imagesAbs, file), original);
-        return { entry: variants.entry, file, files: [...variants.files, `images/${file}`] };
+        return item;
       }),
     );
     for (const item of generated) {
@@ -296,8 +332,7 @@ export async function generateImages(args: {
       written.push(...item.files);
     }
   }
-  await mkdir(dirname(args.manifestFile), { recursive: true });
-  await writeFile(
+  await writeFileWithDirs(
     args.manifestFile,
     [
       "// kamski build が生成する画像マニフェスト。手で編集しない。",
