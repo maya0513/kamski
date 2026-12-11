@@ -3,9 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
-import { scaffoldProject } from "../src/cli/scaffold.ts";
+import { ownPackageVersion, scaffoldProject } from "../src/cli/scaffold.ts";
 
 const here = import.meta.dirname;
+const ownVersion = (
+  JSON.parse(await readFile(join(here, "..", "package.json"), "utf8")) as { version: string }
+).version;
 
 async function tempParent(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "kamski-scaffold-"));
@@ -25,6 +28,7 @@ describe("scaffoldProject", () => {
       join("routes", "posts", "[slug].tsx"),
       join("endpoints", "health.ts"),
       "kamski.server.ts",
+      ".gitignore",
     ]);
     const pkg = JSON.parse(await readFile(join(parent, "my-app", "package.json"), "utf8")) as {
       name: string;
@@ -49,8 +53,8 @@ describe("scaffoldProject", () => {
       typescript: "^7.0.2",
       wrangler: "^4.173.1",
     });
-    expect(pkg.dependencies["@kamski-js/frontend"]).toBe("^0.13.0");
-    expect(pkg.dependencies["@kamski-js/backend"]).toBe("^0.13.0");
+    expect(pkg.dependencies["@kamski-js/frontend"]).toBe(`^${ownVersion}`);
+    expect(pkg.dependencies["@kamski-js/backend"]).toBe(`^${ownVersion}`);
     const config = await readFile(join(parent, "my-app", "kamski.config.ts"), "utf8");
     expect(config).toContain('defineConfig({ title: "my-app" })');
     const page = await readFile(join(parent, "my-app", "routes", "index.tsx"), "utf8");
@@ -82,7 +86,7 @@ describe("scaffoldProject", () => {
   it("accepts an existing empty directory", async () => {
     const parent = await tempParent();
     await mkdir(join(parent, "empty-app"));
-    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(8);
+    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(9);
   });
 
   it("refuses a non-empty existing directory", async () => {
@@ -91,6 +95,22 @@ describe("scaffoldProject", () => {
     await writeFile(join(parent, "taken", "keep.txt"), "x");
     await expect(scaffoldProject("taken", parent)).rejects.toThrow(
       "directory already exists and is not empty",
+    );
+  });
+
+  it("refuses an existing path that is a file", async () => {
+    const parent = await tempParent();
+    await writeFile(join(parent, "taken"), "x");
+    await expect(scaffoldProject("taken", parent)).rejects.toThrow(
+      "path already exists and is not a directory",
+    );
+  });
+
+  it("writes a .gitignore for generated and installed output", async () => {
+    const parent = await tempParent();
+    await scaffoldProject("my-app", parent);
+    await expect(readFile(join(parent, "my-app", ".gitignore"), "utf8")).resolves.toBe(
+      "node_modules/\ndist/\n.kamski/\n",
     );
   });
 
@@ -113,8 +133,8 @@ describe("scaffoldProject template contents", () => {
     const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     expect(pkg).toEqual({
       dependencies: {
-        "@kamski-js/backend": "^0.13.0",
-        "@kamski-js/frontend": "^0.13.0",
+        "@kamski-js/backend": `^${ownVersion}`,
+        "@kamski-js/frontend": `^${ownVersion}`,
         "@preact/signals": "^2.12.0",
         preact: "^11.3.0",
       },
@@ -154,7 +174,15 @@ describe("scaffoldProject template contents", () => {
         target: "ESNext",
         types: ["node"],
       },
-      include: ["*.ts", "*.tsx", "routes/**/*", "endpoints/**/*", "islands/**/*", ".kamski/**/*"],
+      include: [
+        "*.ts",
+        "*.tsx",
+        "routes/**/*",
+        "endpoints/**/*",
+        "islands/**/*",
+        "feeds/**/*",
+        ".kamski/**/*",
+      ],
     });
     await expect(readFile(join(root, "kamski.config.ts"), "utf8")).resolves.toBe(
       'import { defineConfig } from "@kamski-js/frontend";\n\nexport default defineConfig({ title: "my-app" });\n',
@@ -173,6 +201,47 @@ describe("scaffoldProject template contents", () => {
     );
     await expect(readFile(join(root, "kamski.server.ts"), "utf8")).resolves.toBe(
       '/**\n * サーバ設定ファイル。createCtx が用意したオブジェクトが、\n * エンドポイントとページの load に同じものとして渡る。\n *\n * createCtx はビルド時にも実行されるため、軽く安全に保つこと。\n * 重い処理や秘密情報への接触は、ctx の値の背後に遅延させる。\n */\nexport interface Post {\n  body: string;\n  slug: string;\n  title: string;\n}\n\nexport interface AppCtx {\n  loadSecret: () => string;\n  posts: Post[];\n}\n\nexport function createCtx(): AppCtx {\n  return {\n    loadSecret: () => process.env.APP_SECRET ?? "",\n    posts: [\n      { body: "First post.", slug: "hello", title: "Hello" },\n      { body: "Another entry.", slug: "second", title: "Second post" },\n    ],\n  };\n}\n',
+    );
+  });
+});
+
+describe("ownPackageVersion", () => {
+  async function tree(innerPackageJson: string | null): Promise<string> {
+    const parent = await tempParent();
+    await writeFile(
+      join(parent, "package.json"),
+      JSON.stringify({ name: "@kamski-js/frontend", version: "9.9.9" }),
+    );
+    const start = join(parent, "dist", "cli");
+    await mkdir(start, { recursive: true });
+    if (innerPackageJson !== null) {
+      await writeFile(join(parent, "dist", "package.json"), innerPackageJson);
+    }
+    return start;
+  }
+
+  it("finds the package version from a nested directory", async () => {
+    expect(ownPackageVersion(await tree(null))).toBe("9.9.9");
+  });
+
+  it("skips package.json files that are not this package", async () => {
+    const cases = [
+      JSON.stringify({ name: "other", version: "1.0.0" }),
+      JSON.stringify({ name: "@kamski-js/frontend", version: 42 }),
+      JSON.stringify({ version: "1.0.0" }),
+      JSON.stringify({ name: "other" }),
+      "42",
+      "null",
+    ];
+    for (const inner of cases) {
+      expect(ownPackageVersion(await tree(inner))).toBe("9.9.9");
+    }
+  });
+
+  it("throws when no matching package.json exists up to the root", async () => {
+    const parent = await tempParent();
+    expect(() => ownPackageVersion(parent)).toThrow(
+      "could not locate the @kamski-js/frontend package.json",
     );
   });
 });

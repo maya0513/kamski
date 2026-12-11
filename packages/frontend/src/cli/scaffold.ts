@@ -1,10 +1,37 @@
-import { existsSync } from "node:fs";
-import { mkdir, readdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 
-function packageJsonSource(name: string): string {
+export function ownPackageVersion(startDir: string): string {
+  let dir = startDir;
+  for (;;) {
+    const candidate = join(dir, "package.json");
+    if (existsSync(candidate)) {
+      const parsed: unknown = JSON.parse(readFileSync(candidate, "utf8"));
+      if (
+        typeof parsed === "object" &&
+        parsed !== null &&
+        "name" in parsed &&
+        "version" in parsed
+      ) {
+        const { name, version } = parsed as { name: unknown; version: unknown };
+        if (name === "@kamski-js/frontend" && typeof version === "string") {
+          return version;
+        }
+      }
+    }
+    const parent = dirname(dir);
+    if (parent === dir) {
+      throw new Error("could not locate the @kamski-js/frontend package.json");
+    }
+    dir = parent;
+  }
+}
+
+function packageJsonSource(name: string, version: string): string {
   return `${JSON.stringify(
     {
       name,
@@ -20,8 +47,8 @@ function packageJsonSource(name: string): string {
         typecheck: "tsc --noEmit",
       },
       dependencies: {
-        "@kamski-js/backend": "^0.13.0",
-        "@kamski-js/frontend": "^0.13.0",
+        "@kamski-js/backend": `^${version}`,
+        "@kamski-js/frontend": `^${version}`,
         "@preact/signals": "^2.12.0",
         preact: "^11.3.0",
       },
@@ -54,7 +81,15 @@ const TSCONFIG_SOURCE = `${JSON.stringify(
       target: "ESNext",
       types: ["node"],
     },
-    include: ["*.ts", "*.tsx", "routes/**/*", "endpoints/**/*", "islands/**/*", ".kamski/**/*"],
+    include: [
+      "*.ts",
+      "*.tsx",
+      "routes/**/*",
+      "endpoints/**/*",
+      "islands/**/*",
+      "feeds/**/*",
+      ".kamski/**/*",
+    ],
   },
   null,
   2,
@@ -174,20 +209,25 @@ const SERVER_FILE_SOURCE = [
 ].join("\n");
 
 export async function scaffoldProject(name: string, parentDir: string): Promise<string[]> {
-  if (!NAME_PATTERN.test(name) || name === "." || name === "..") {
+  if (!NAME_PATTERN.test(name)) {
     throw new Error(
       `invalid project name: ${name} (use letters, digits, ".", "_" and "-", starting with a letter or digit)`,
     );
   }
   const target = join(parentDir, name);
-  if (existsSync(target)) {
+  const existingStat = await stat(target).catch(() => null);
+  if (existingStat !== null && !existingStat.isDirectory()) {
+    throw new Error(`path already exists and is not a directory: ${target}`);
+  }
+  if (existingStat !== null) {
     const existing = await readdir(target);
     if (existing.length > 0) {
       throw new Error(`directory already exists and is not empty: ${target}`);
     }
   }
+  const version = ownPackageVersion(dirname(fileURLToPath(import.meta.url)));
   const files: { path: string; source: string }[] = [
-    { path: "package.json", source: packageJsonSource(name) },
+    { path: "package.json", source: packageJsonSource(name, version) },
     { path: "tsconfig.json", source: TSCONFIG_SOURCE },
     { path: "kamski.config.ts", source: configSource(name) },
     { path: join("routes", "index.tsx"), source: INDEX_PAGE_SOURCE },
@@ -195,6 +235,7 @@ export async function scaffoldProject(name: string, parentDir: string): Promise<
     { path: join("routes", "posts", "[slug].tsx"), source: POST_PAGE_SOURCE },
     { path: join("endpoints", "health.ts"), source: HEALTH_ENDPOINT_SOURCE },
     { path: "kamski.server.ts", source: SERVER_FILE_SOURCE },
+    { path: ".gitignore", source: "node_modules/\ndist/\n.kamski/\n" },
   ];
   await Promise.all(
     files.map(async (file) => {
