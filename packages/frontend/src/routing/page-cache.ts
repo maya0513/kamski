@@ -9,6 +9,19 @@ interface CacheEntry<T> {
 
 export class PageCache<T> {
   private readonly entries = new Map<string, CacheEntry<T>>();
+  private readonly keysByTag = new Map<string, Set<string>>();
+
+  private unindex(key: string, tags: readonly string[]): void {
+    for (const tag of tags) {
+      const keys = this.keysByTag.get(tag);
+      if (keys !== undefined) {
+        keys.delete(key);
+        if (keys.size === 0) {
+          this.keysByTag.delete(tag);
+        }
+      }
+    }
+  }
 
   public get(key: string, now: number): T | undefined {
     const entry = this.entries.get(key);
@@ -17,6 +30,7 @@ export class PageCache<T> {
     }
     if (entry.expiresAt <= now) {
       this.entries.delete(key);
+      this.unindex(key, entry.tags);
       return undefined;
     }
     return entry.value;
@@ -27,20 +41,41 @@ export class PageCache<T> {
     value: T,
     options: { ttlMs: number; tags: readonly string[]; now: number },
   ): void {
+    const previous = this.entries.get(key);
+    if (previous !== undefined) {
+      this.unindex(key, previous.tags);
+    }
     this.entries.set(key, { expiresAt: options.now + options.ttlMs, tags: options.tags, value });
+    for (const tag of options.tags) {
+      let keys = this.keysByTag.get(tag);
+      if (keys === undefined) {
+        keys = new Set();
+        this.keysByTag.set(tag, keys);
+      }
+      keys.add(key);
+    }
   }
 
   public invalidateTags(tags: readonly string[]): void {
-    const wanted = new Set(tags);
-    for (const [key, entry] of this.entries) {
-      if (entry.tags.some((tag) => wanted.has(tag))) {
-        this.entries.delete(key);
+    for (const tag of tags) {
+      const keys = this.keysByTag.get(tag);
+      if (keys === undefined) {
+        continue;
+      }
+      this.keysByTag.delete(tag);
+      for (const key of keys) {
+        const entry = this.entries.get(key);
+        if (entry !== undefined) {
+          this.entries.delete(key);
+          this.unindex(key, entry.tags);
+        }
       }
     }
   }
 
   public clear(): void {
     this.entries.clear();
+    this.keysByTag.clear();
   }
 
   public get size(): number {

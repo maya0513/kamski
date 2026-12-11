@@ -49,6 +49,23 @@ describe("PageCache", () => {
     expect(cache.size).toBe(1);
     cache.clear();
     expect(cache.size).toBe(0);
+    cache.invalidateTags(["numbers"]);
+  });
+
+  it("reindexes tags on overwrite, expiry, and repeated invalidation", () => {
+    const cache = new PageCache<string>();
+    cache.set("a", "1", { now: 0, tags: ["old", "old"], ttlMs: 1000 });
+    cache.set("a", "2", { now: 0, tags: ["new"], ttlMs: 1000 });
+    cache.set("b", "3", { now: 0, tags: ["new", "shared"], ttlMs: 10 });
+    cache.invalidateTags(["old", "missing"]);
+    expect(cache.get("a", 5)).toBe("2");
+    expect(cache.get("b", 20)).toBeUndefined();
+    cache.invalidateTags(["shared", "new", "new"]);
+    expect(cache.size).toBe(0);
+    cache.set("c", "4", { now: 0, tags: ["new"], ttlMs: 1000 });
+    cache.clear();
+    cache.invalidateTags(["new"]);
+    expect(cache.size).toBe(0);
   });
 });
 
