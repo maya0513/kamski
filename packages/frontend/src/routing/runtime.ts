@@ -122,47 +122,53 @@ export function createRuntimeHandler(
     }
     return notFoundResponse(app);
   };
+  const produce = async (request: Request): Promise<Response> => {
+    const url = new URL(request.url);
+    let { pathname } = url;
+    if (pathname.length > 1 && pathname.endsWith("/")) {
+      pathname = pathname.slice(0, -1);
+    }
+    let answered: Response | null = null;
+    if (request.method === "GET" || request.method === "HEAD") {
+      answered = await resolveStatic(pathname, request);
+      const { feedPaths } = app;
+      if (answered !== null && feedPaths?.includes(pathname) === true) {
+        const headers = new Headers(answered.headers);
+        headers.set("content-type", "application/rss+xml; charset=utf-8");
+        answered = new Response(answered.body, {
+          headers,
+          status: answered.status,
+          statusText: answered.statusText,
+        });
+      }
+    }
+    if (answered !== null) {
+      return answered;
+    }
+    if (app.entry.middleware === null) {
+      return dispatch(request, pathname);
+    }
+    const run = async (): Promise<Response> => {
+      const dispatched = await dispatch(request, pathname);
+      return dispatched;
+    };
+    return applyMiddleware(app.entry.middleware, request, run);
+  };
+  const error = async (): Promise<Response> => {
+    const answered = await errorResponse({
+      ...pageOptions(app),
+      fallbackText: "internal error",
+      hasError: app.hasError,
+      renderer: app.entry,
+    });
+    return answered;
+  };
   return async (request: Request): Promise<Response> => {
     const response = await withHooks({
       entry: app.entry,
-      errorResponse: async () => {
-        const answered = await errorResponse({
-          ...pageOptions(app),
-          fallbackText: "internal error",
-          hasError: app.hasError,
-          renderer: app.entry,
-        });
-        return answered;
-      },
+      errorResponse: error,
       hooks: app.hooks ?? null,
-      produce: async () => {
-        const url = new URL(request.url);
-        let { pathname } = url;
-        if (pathname.length > 1 && pathname.endsWith("/")) {
-          pathname = pathname.slice(0, -1);
-        }
-        let answered: Response | null = null;
-        if (request.method === "GET" || request.method === "HEAD") {
-          answered = await resolveStatic(pathname, request);
-          if (answered !== null && (app.feedPaths ?? []).includes(pathname)) {
-            const headers = new Headers(answered.headers);
-            headers.set("content-type", "application/rss+xml; charset=utf-8");
-            answered = new Response(answered.body, {
-              headers,
-              status: answered.status,
-              statusText: answered.statusText,
-            });
-          }
-        }
-        if (answered === null) {
-          const run = async (): Promise<Response> => {
-            const dispatched = await dispatch(request, pathname);
-            return dispatched;
-          };
-          answered = await applyMiddleware(app.entry.middleware, request, run);
-        }
-        return answered;
-      },
+      produce,
       request,
     });
     return response;

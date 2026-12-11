@@ -17,7 +17,7 @@ export async function withHooks(args: {
   entry: HookedEntry;
   errorResponse(error: unknown): Promise<Response>;
   hooks: DispatchHooks | null;
-  produce(): Promise<Response>;
+  produce(request: Request): Promise<Response>;
   request: Request;
 }): Promise<Response> {
   const { entry, hooks, request } = args,
@@ -34,7 +34,7 @@ export async function withHooks(args: {
     if (hooks !== null && snapshot !== null) {
       notifyRequest(hooks, { ctx: state.ctx, snapshot });
     }
-    const response = applyQueuedSetCookies(request, await args.produce());
+    const response = applyQueuedSetCookies(request, await args.produce(request));
     if (hooks !== null && snapshot !== null) {
       notifyResponse(hooks, { ctx: state.ctx, response, snapshot });
     }

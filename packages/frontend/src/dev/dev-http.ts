@@ -117,8 +117,8 @@ async function handleBuiltRequest(options: {
   const loaderSrc = devLoaderSrc(ctx);
   const request = await toFetchRequest(req);
   holder.request = request;
-  const produceResponse = async (): Promise<Response> => {
-    const asset = await devAssetsResponse(ctx, pathname, request.method);
+  const produceResponse = async (incoming: Request): Promise<Response> => {
+    const asset = await devAssetsResponse(ctx, pathname, incoming.method);
     if (asset !== null) {
       return asset;
     }
@@ -129,13 +129,13 @@ async function handleBuiltRequest(options: {
       }
     }
     const pageMatch = state.pages.match(pathname);
-    if (pageMatch !== null && (request.method === "GET" || request.method === "HEAD")) {
+    if (pageMatch !== null && (incoming.method === "GET" || incoming.method === "HEAD")) {
       const response = await handlePage({
         loaderSrc,
         params: pageMatch.params,
         pathname,
         pattern: pageMatch.pattern,
-        request,
+        request: incoming,
         state,
       });
       return response;
@@ -144,7 +144,7 @@ async function handleBuiltRequest(options: {
       const response = await notFoundResponse(state, loaderSrc);
       return response;
     };
-    const response = await applyMiddleware(state, request, runNotFound);
+    const response = await applyMiddleware(state, incoming, runNotFound);
     return response;
   };
   const response = await withHooks({
