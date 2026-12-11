@@ -1,7 +1,7 @@
 import type { IslandInstance } from "./island.ts";
 import { documentParts, type DocumentOptions } from "./render.ts";
 import { navigationSpread } from "../routing/navigation.ts";
-import type { RuntimeStreamResult } from "../routing/runtime.ts";
+import type { RuntimeStreamResult } from "../routing/runtime-result.ts";
 
 export interface StreamDocumentOptions {
   lang: string;

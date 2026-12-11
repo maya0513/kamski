@@ -10,7 +10,7 @@ import {
 } from "./island.ts";
 import { ImageContext, type ImageManifest } from "./image.ts";
 import { escapeAttr, type RenderedPage } from "./render.ts";
-import type { RuntimeStreamResult } from "../routing/runtime.ts";
+import type { RuntimeStreamResult } from "../routing/runtime-result.ts";
 
 const MAX_GENERATION = 100;
 

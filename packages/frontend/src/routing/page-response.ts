@@ -3,7 +3,7 @@ import { renderDocument } from "../render/render.ts";
 import { streamDocumentResponse } from "../render/stream-document.ts";
 import type { Middleware } from "./middleware.ts";
 import { navigationSpread } from "./navigation.ts";
-import type { RuntimeRendered, RuntimeRenderResult } from "./runtime.ts";
+import type { RuntimeRendered, RuntimeRenderResult } from "./runtime-result.ts";
 
 export interface PageResponseOptions {
   config: KamskiConfig;
@@ -31,7 +31,7 @@ export function textResponse(status: number, body: string): Response {
   });
 }
 
-export function documentResponse(
+function documentResponse(
   options: PageResponseOptions & { status: number; rendered: RuntimeRendered },
 ): Response {
   const { config, loaderSrc, rendered } = options,

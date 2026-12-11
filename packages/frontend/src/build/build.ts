@@ -15,7 +15,7 @@ import {
   type RouteManifest,
 } from "../routing/manifest.ts";
 import type { Middleware } from "../routing/middleware.ts";
-import type { RuntimeRenderResult } from "../routing/runtime.ts";
+import type { RuntimeRenderResult } from "../routing/runtime-result.ts";
 import {
   assertNoPublicSsrCollisions,
   copyPublicFiles,

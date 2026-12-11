@@ -1,6 +1,5 @@
 import type { KamskiConfig } from "../config.ts";
 import type { DispatchHooks } from "@kamski-js/backend";
-import type { PageMeta } from "./manifest.ts";
 import type { Middleware } from "./middleware.ts";
 import {
   applyMiddleware,
@@ -9,29 +8,15 @@ import {
   outcomeToResponse,
   type PageResponseOptions,
 } from "./page-response.ts";
-import type { RenderedPage } from "../render/render.ts";
-import type { IslandInstance } from "../render/island.ts";
 import { createRouter, type Router } from "./router.ts";
+import type { RuntimeRenderResult } from "./runtime-result.ts";
 import { withHooks } from "./with-hooks.ts";
 
-export interface RuntimeRendered {
-  title: string;
-  meta: PageMeta | undefined;
-  page: RenderedPage;
-}
-
-export interface RuntimeStreamResult {
-  title: string;
-  meta: PageMeta | undefined;
-  body: AsyncGenerator<string, IslandInstance[], undefined>;
-}
-
-export type RuntimeRenderResult =
-  | RuntimeRendered
-  | { stream: RuntimeStreamResult }
-  | { skipped: true }
-  | { redirect: { url: string; status: number } }
-  | { notfound: true };
+export type {
+  RuntimeRendered,
+  RuntimeRenderResult,
+  RuntimeStreamResult,
+} from "./runtime-result.ts";
 
 export interface RuntimeEntry {
   renderRuntimeRoute(
