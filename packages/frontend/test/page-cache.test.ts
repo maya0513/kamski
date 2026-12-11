@@ -12,7 +12,7 @@ import {
 } from "../src/routing/page-cache.ts";
 import { startDevServer } from "../src/dev/dev.ts";
 import { startServer, type RuntimeServer } from "../src/server/node.ts";
-import { copyFixture } from "./fixture-helpers.ts";
+import { copyFixture, builtFixture } from "./fixture-helpers.ts";
 
 describe("PageCache", () => {
   it("returns stored values until the ttl expires", () => {
@@ -116,7 +116,7 @@ describe("cached load pages over HTTP", () => {
   let server: RuntimeServer;
   let base = "";
   beforeAll(async () => {
-    server = await startServer(await copyFixture("mini-cache"), { port: 0 });
+    server = await startServer(await builtFixture("mini-cache"), { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
   afterAll(async () => {
@@ -151,7 +151,7 @@ describe("page cache invalidation from app code over HTTP", () => {
   let server: RuntimeServer;
   let base = "";
   beforeAll(async () => {
-    server = await startServer(await copyFixture("mini-cache-invalidate"), { port: 0 });
+    server = await startServer(await builtFixture("mini-cache-invalidate"), { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
   afterAll(async () => {
@@ -212,7 +212,7 @@ describe("page cache store declarations", () => {
 
 describe("declared page cache store", () => {
   it("resolves the factory in production and surfaces its failure", async () => {
-    const server = await startServer(await copyFixture("mini-cache-store"), { port: 0 });
+    const server = await startServer(await builtFixture("mini-cache-store"), { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/cached`);
       expect(res.status).toBe(500);
@@ -222,9 +222,9 @@ describe("declared page cache store", () => {
   }, 60_000);
 
   it("rejects a malformed declaration when the entry loads", async () => {
-    await expect(
-      startServer(await copyFixture("mini-cache-bad-store"), { port: 0 }),
-    ).rejects.toThrow("pageCacheStore must be a page cache store");
+    await expect(builtFixture("mini-cache-bad-store")).rejects.toThrow(
+      "pageCacheStore must be a page cache store",
+    );
   }, 60_000);
 });
 

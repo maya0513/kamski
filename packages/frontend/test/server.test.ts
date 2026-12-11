@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
 import { startServer, type RuntimeServer } from "../src/server/node.ts";
-import { copyFixture } from "./fixture-helpers.ts";
+import { builtFixture, copyFixture } from "./fixture-helpers.ts";
 import { rawRequest } from "./dev-helpers.ts";
 
 describe("buildApp v0.5 fixture", () => {
@@ -20,7 +20,7 @@ describe("runtime server", () => {
   let app = "";
   let base = "";
   beforeAll(async () => {
-    app = await copyFixture("mini-static");
+    app = await builtFixture("mini-static");
     server = await startServer(app, { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
@@ -146,7 +146,7 @@ describe("runtime server files and headers", () => {
   let server: RuntimeServer;
   let base = "";
   beforeAll(async () => {
-    server = await startServer(await copyFixture("mini-static"), { port: 0 });
+    server = await startServer(await builtFixture("mini-static"), { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
   afterAll(async () => {
@@ -183,7 +183,7 @@ describe("integrated server (endpoints + load + shared ctx)", () => {
   let server: RuntimeServer;
   let base = "";
   beforeAll(async () => {
-    server = await startServer(await copyFixture("mini-full"), { port: 0 });
+    server = await startServer(await builtFixture("mini-full"), { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
   afterAll(async () => {

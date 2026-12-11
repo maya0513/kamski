@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import { startServer } from "../src/server/node.ts";
-import { copyFixture } from "./fixture-helpers.ts";
+import { builtFixture } from "./fixture-helpers.ts";
 
 describe("runtime server error page", () => {
   it("answers with the custom 500 page when a route throws", async () => {
-    const app = await copyFixture("mini-throw");
+    const app = await builtFixture("mini-throw");
     const server = await startServer(app, { port: 0 });
     try {
       const response = await fetch(`http://127.0.0.1:${server.port}/`);

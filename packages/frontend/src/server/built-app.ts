@@ -1,4 +1,4 @@
-import { buildAndLoadApp } from "../build/build.ts";
+import { loadBuiltApp } from "../build/load-built-app.ts";
 import type { KamskiConfig } from "../config.ts";
 import { createRuntimeApp, type RuntimeApp } from "../routing/runtime.ts";
 
@@ -8,16 +8,9 @@ export interface BuiltRuntimeApp {
 }
 
 export async function buildRuntimeApp(root: string): Promise<BuiltRuntimeApp> {
-  const { config, entry, feedPaths, manifest } = await buildAndLoadApp(root);
+  const { config, entry, feedPaths, hasError, hasNotfound, pages } = await loadBuiltApp(root);
   return {
     config,
-    runtimeApp: createRuntimeApp({
-      config,
-      entry,
-      feedPaths,
-      hasError: manifest.errorFile !== null,
-      hasNotfound: manifest.notfoundFile !== null,
-      pages: manifest.routes.map((route) => route.pattern),
-    }),
+    runtimeApp: createRuntimeApp({ config, entry, feedPaths, hasError, hasNotfound, pages }),
   };
 }

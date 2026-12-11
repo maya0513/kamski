@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import { createBunHandler, startBunServer, type BunApp } from "../src/server/bun.ts";
 import { resolveConfig } from "../src/config.ts";
 import type { RuntimeEntry } from "../src/routing/runtime.ts";
-import { copyFixture, here } from "./fixture-helpers.ts";
+import { builtFixture, here } from "./fixture-helpers.ts";
 import { fakeEntry as fakeEntryBase, rendered } from "./runtime-helpers.ts";
 
 const globals = globalThis as Record<string, unknown>;
@@ -137,9 +137,9 @@ describe("createBunHandler", () => {
 });
 
 describe("startBunServer", () => {
-  it("builds the app and serves it through Bun.serve", async () => {
+  it("serves the built app through Bun.serve", async () => {
     const fake = installFakeBun();
-    const server = await startBunServer(await copyFixture("mini"), { port: 0 });
+    const server = await startBunServer(await builtFixture("mini"), { port: 0 });
     expect(server.port).toBe(0);
     expect(fake.served?.hostname).toBe("127.0.0.1");
     const { served } = fake;
@@ -155,7 +155,7 @@ describe("startBunServer", () => {
 
   it("serves the custom error and notfound pages of the built app", async () => {
     const fake = installFakeBun();
-    const server = await startBunServer(await copyFixture("mini-throw"), { port: 0 });
+    const server = await startBunServer(await builtFixture("mini-throw"), { port: 0 });
     const { served } = fake;
     if (served === null) {
       throw new Error("serve was not called");
@@ -171,7 +171,7 @@ describe("startBunServer", () => {
 
   it("defaults the port to 8080", async () => {
     const fake = installFakeBun();
-    const server = await startBunServer(await copyFixture("mini"));
+    const server = await startBunServer(await builtFixture("mini"));
     expect(fake.served?.port).toBe(8080);
     expect(server.port).toBe(8080);
     await server.close();

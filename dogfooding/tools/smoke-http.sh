@@ -36,6 +36,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
+./node_modules/.bin/kamski build >>"$SERVER_LOG" 2>&1
+report $? "kamski build"
 if start_server; then
   report 0 "kamski start boots"
 else

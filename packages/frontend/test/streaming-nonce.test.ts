@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { startServer } from "../src/server/node.ts";
 import { copyFixture } from "./fixture-helpers.ts";
+import { buildApp } from "../src/build/build.ts";
 
 async function appendServerExport(app: string, line: string): Promise<void> {
   const file = join(app, "kamski.server.ts");
@@ -14,6 +15,7 @@ describe("streaming pages with a server file cspNonce", () => {
   it("puts the nonce on the swap and patch scripts of a streamed page", async () => {
     const app = await copyFixture("mini-stream");
     await appendServerExport(app, 'export function cspNonce(): string { return "test-nonce"; }');
+    await buildApp(app);
     const server = await startServer(app, { port: 0 });
     try {
       const response = await fetch(`http://127.0.0.1:${server.port}/live`);
@@ -31,8 +33,6 @@ describe("streaming pages with a server file cspNonce", () => {
   it("rejects a server file whose cspNonce is not a function", async () => {
     const app = await copyFixture("mini-stream");
     await appendServerExport(app, 'export const cspNonce = "not-a-function";');
-    await expect(startServer(app, { port: 0 })).rejects.toThrow(
-      "kamski server file cspNonce must be a function",
-    );
+    await expect(buildApp(app)).rejects.toThrow("kamski server file cspNonce must be a function");
   }, 60_000);
 });

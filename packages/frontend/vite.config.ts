@@ -232,6 +232,13 @@ export default defineConfig({
       },
     },
     {
+      // 生成バンドルの export 形は動的境界で、検証を通した後の型表明が要る。
+      files: ["src/build/server-entry-module.ts"],
+      rules: {
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
       // 生成されるエントリのソースには ${...} のリテラルコードが含まれる。
       files: [
         "src/build/server-entry.ts",

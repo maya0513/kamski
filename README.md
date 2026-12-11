@@ -40,9 +40,11 @@ export default defineIsland(Counter, { trigger: "load" });
 ```sh
 kamski build   # -> dist/ (pages without islands ship no JavaScript at all)
 kamski dev     # dev server (renders per request; island edits are HMR, everything else reloads)
-kamski start   # runtime (serves the static output in dist plus SSR pages and endpoints; 127.0.0.1:8080)
+kamski start   # runtime (serves the last build: static output in dist plus SSR pages and endpoints; 127.0.0.1:8080)
                # dev and start accept [root] and --port <port>; build accepts [root]
 ```
+
+`kamski start` serves the output of the last `kamski build` and does not rebuild: run `kamski build` first, and again after changing app code or configuration. Without usable build output it fails immediately and says so. The build cost (bundling, static rendering, image conversion) is paid once at build time, so the serving process loads only the generated server entry and the runtime.
 
 Configuration, when needed, lives in `kamski.config.ts` (`defineConfig`). Config is validated strictly: unknown keys, wrong types, and relative paths escaping the app root (`..` segments, including `images.transformer` and `openapi.file`) are rejected, and directory paths are normalized (`./islands/` becomes `islands`). Dynamic routes enumerate their paths with `getStaticPaths`, and data is prepared by `load`. Layouts are `routes/_layout.tsx`. The API is declared as endpoint declarations under `endpoints/` at the app root, and a typed client is generated from the declarations into `.kamski/client.ts`. Shared state for endpoints and `load` is created by `createCtx` in `kamski.server.ts` at the app root. `createCtx` also runs at build time (for example while paths are enumerated), so it must stay cheap and safe to run anywhere: defer heavy work and secret access behind lazy values inside the returned object. The framework freezes that object and hands it to consumers as a read-only view. Markdown pages are `.md` files placed in `routes/`. Route types are generated into `.kamski/types.d.ts`. App shapes are in `packages/frontend/test/fixtures`.
 
