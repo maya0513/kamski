@@ -3,9 +3,18 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { main } from "../src/cli/cli.ts";
 
+const serverCalls = vi.hoisted(() => ({
+  dev: [] as unknown[][],
+  start: [] as unknown[][],
+}));
+
 vi.mock("../src/server/node.ts", () => ({
-  startServer: async () => {
+  startServer: async (...args: unknown[]) => {
+    serverCalls.start.push(args);
     await Promise.resolve();
+    if (String(args[0]).includes("boom")) {
+      throw new Error("port already in use");
+    }
     return {
       close: async () => {
         await Promise.resolve();
@@ -16,8 +25,12 @@ vi.mock("../src/server/node.ts", () => ({
 }));
 
 vi.mock("../src/dev/dev.ts", () => ({
-  startDevServer: async () => {
+  startDevServer: async (...args: unknown[]) => {
+    serverCalls.dev.push(args);
     await Promise.resolve();
+    if (String(args[0]).includes("string-boom")) {
+      throw "dev exploded";
+    }
     return {
       close: async () => {
         await Promise.resolve();
@@ -45,7 +58,9 @@ describe("cli main", () => {
     expect(await main([])).toBe(0);
     expect(await main(["--help"])).toBe(0);
     expect(await main(["-h"])).toBe(0);
-    expect(log).toHaveBeenCalledWith("usage: kamski <build|dev|start> [root] | kamski new <name>");
+    expect(log).toHaveBeenCalledWith(
+      "usage: kamski <build|dev|start> [root] [--port <port>] | kamski new <name>",
+    );
     log.mockRestore();
   });
   it("starts the dev server and prints its URL", async () => {
@@ -90,8 +105,55 @@ describe("cli main", () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await main(["new"])).toBe(1);
     expect(err).toHaveBeenCalledWith(
-      "kamski new requires a project name\nusage: kamski <build|dev|start> [root] | kamski new <name>",
+      "kamski new requires a project name\nusage: kamski <build|dev|start> [root] [--port <port>] | kamski new <name>",
     );
+    err.mockRestore();
+  });
+  it("prints usage for --help in any position", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await main(["build", "--help"])).toBe(0);
+    expect(await main(["new", "-h"])).toBe(0);
+    expect(await main(["dev", "some-root", "--help"])).toBe(0);
+    expect(log).toHaveBeenCalledTimes(3);
+    log.mockRestore();
+  });
+  it("passes --port through to dev and start", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    serverCalls.dev.length = 0;
+    serverCalls.start.length = 0;
+    expect(await main(["dev", miniPlain, "--port", "3000"])).toBe(0);
+    expect(await main(["start", "--port=4000", miniPlain])).toBe(0);
+    expect(await main(["dev", "--port", "0"])).toBe(0);
+    expect(serverCalls.dev[0]?.[1]).toEqual({ port: 3000 });
+    expect(serverCalls.start[0]?.[1]).toEqual({ port: 4000 });
+    expect(serverCalls.dev[1]?.[1]).toEqual({ port: 0 });
+    log.mockRestore();
+  });
+  it("rejects extra arguments, unknown options, and invalid ports", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await main(["build", miniPlain, "extra"])).toBe(1);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("unexpected argument: extra"));
+    expect(await main(["new", "a", "b"])).toBe(1);
+    expect(await main(["build", "--port", "3000"])).toBe(1);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("unknown option: --port"));
+    expect(await main(["dev", "--wat"])).toBe(1);
+    expect(await main(["dev", "--port"])).toBe(1);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("invalid port:"));
+    expect(await main(["dev", "--port", "abc"])).toBe(1);
+    expect(await main(["start", "--port=-1"])).toBe(1);
+    expect(await main(["start", "--port", "65536"])).toBe(1);
+    expect(await main(["dev", "--port", "3000", "--port", "3001"])).toBe(1);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("duplicate option: --port"));
+    err.mockRestore();
+  });
+  it("reports failures as kamski: <message> with exit code 1", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await main(["new", "../evil"])).toBe(1);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("kamski: invalid project name"));
+    expect(await main(["start", join(here, "boom")])).toBe(1);
+    expect(err).toHaveBeenCalledWith("kamski: port already in use");
+    expect(await main(["dev", join(here, "string-boom")])).toBe(1);
+    expect(err).toHaveBeenCalledWith("kamski: dev exploded");
     err.mockRestore();
   });
   it("rejects unknown commands", async () => {

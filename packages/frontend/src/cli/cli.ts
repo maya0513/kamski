@@ -1,44 +1,97 @@
 import { resolve } from "node:path";
 import { scaffoldProject } from "./scaffold.ts";
 
-const USAGE = "usage: kamski <build|dev|start> [root] | kamski new <name>";
+const USAGE = "usage: kamski <build|dev|start> [root] [--port <port>] | kamski new <name>";
 
-export async function main(argv: string[]): Promise<number> {
-  const [command, root] = argv;
-  if (command === undefined || command === "--help" || command === "-h") {
+interface ParsedArgs {
+  port?: number;
+  root?: string;
+}
+
+function parsePort(value: string | undefined): number | null {
+  if (value === undefined || !/^\d+$/u.test(value)) {
+    return null;
+  }
+  const port = Number(value);
+  return port <= 65_535 ? port : null;
+}
+
+function parseArgs(args: string[], allowPort: boolean): ParsedArgs | string {
+  const parsed: ParsedArgs = {};
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i] as string;
+    if (allowPort && (arg === "--port" || arg.startsWith("--port="))) {
+      if (parsed.port !== undefined) {
+        return "duplicate option: --port";
+      }
+      const value = arg === "--port" ? args[i + 1] : arg.slice("--port=".length);
+      const port = parsePort(value);
+      if (port === null) {
+        return `invalid port: ${value ?? ""} (use an integer from 0 to 65535)`;
+      }
+      parsed.port = port;
+      if (arg === "--port") {
+        i += 1;
+      }
+    } else if (arg.startsWith("-")) {
+      return `unknown option: ${arg}`;
+    } else if (parsed.root !== undefined) {
+      return `unexpected argument: ${arg}`;
+    } else {
+      parsed.root = arg;
+    }
+  }
+  return parsed;
+}
+
+async function run(argv: string[]): Promise<number> {
+  if (argv.length === 0 || argv.includes("--help") || argv.includes("-h")) {
     console.log(USAGE);
     return 0;
   }
+  const [command, ...args] = argv as [string, ...string[]];
   if (command === "new") {
-    if (root === undefined) {
+    if (args.length === 0) {
       console.error(`kamski new requires a project name\n${USAGE}`);
       return 1;
     }
-    const files = await scaffoldProject(root, resolve("."));
-    for (const file of files) {
-      console.log(`created ${root}/${file}`);
+    if (args.length > 1) {
+      console.error(`unexpected argument: ${args[1]}\n${USAGE}`);
+      return 1;
     }
-    console.log(`done: cd ${root} && pnpm install && pnpm dev`);
+    const name = args[0] as string;
+    const files = await scaffoldProject(name, resolve("."));
+    for (const file of files) {
+      console.log(`created ${name}/${file}`);
+    }
+    console.log(`done: cd ${name} && pnpm install && pnpm dev`);
     return 0;
   }
+  if (command !== "build" && command !== "dev" && command !== "start") {
+    console.error(`unknown command: ${command}\n${USAGE}`);
+    return 1;
+  }
+  const parsed = parseArgs(args, command !== "build");
+  if (typeof parsed === "string") {
+    console.error(`${parsed}\n${USAGE}`);
+    return 1;
+  }
+  const root = resolve(parsed.root ?? "."),
+    options = parsed.port === undefined ? undefined : { port: parsed.port };
   if (command === "dev") {
     const { startDevServer } = await import("../dev/dev.ts");
-    const server = await startDevServer(resolve(root ?? "."));
+    const server = await startDevServer(root, options);
     console.log(`dev server: http://localhost:${server.port}/`);
     return 0;
   }
   if (command === "start") {
     const { startServer } = await import("../server/node.ts");
-    const server = await startServer(resolve(root ?? "."));
+    const server = await startServer(root, options);
     console.log(`server: http://localhost:${server.port}/`);
     return 0;
   }
-  if (command !== "build") {
-    console.error(`unknown command: ${command}\n${USAGE}`);
-    return 1;
-  }
   const { buildApp } = await import("../build/build.ts");
-  const result = await buildApp(resolve(root ?? "."));
+  const result = await buildApp(root);
   for (const file of result.written) {
     console.log(`built ${file}`);
   }
@@ -52,4 +105,13 @@ export async function main(argv: string[]): Promise<number> {
     console.log(note);
   }
   return 0;
+}
+
+export async function main(argv: string[]): Promise<number> {
+  try {
+    return await run(argv);
+  } catch (error) {
+    console.error(`kamski: ${error instanceof Error ? error.message : String(error)}`);
+    return 1;
+  }
 }
