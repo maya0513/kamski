@@ -2,7 +2,8 @@ import { readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build as viteBuild } from "vite-plus";
-import { assertServerEntryModule, frameworkEntries, loadAppConfig } from "../build/build.ts";
+import { assertServerEntryModule, loadAppConfig } from "../build/build.ts";
+import { frameworkAlias, frameworkEntries } from "../build/framework-paths.ts";
 import {
   assertIslandDefaultExports,
   assertUniqueIslandNames,
@@ -15,7 +16,7 @@ import { writeServerEntry } from "../build/build-outputs.ts";
 import { collectBackendInputs } from "../build/backend-inputs.ts";
 import { generateImages } from "../build/image-generation.ts";
 import { pageCacheModuleSource } from "../build/page-cache-source.ts";
-import { baseViteOptions, frameworkAlias } from "../build/server-bundle.ts";
+import { baseViteOptions } from "../build/server-bundle.ts";
 import {
   islandEntrySource,
   loaderEntrySource,

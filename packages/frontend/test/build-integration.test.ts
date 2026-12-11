@@ -5,11 +5,8 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "../src/build/build.ts";
-import {
-  collectBackendInputs,
-  frameworkBackendPaths,
-  frameworkDir,
-} from "../src/build/backend-inputs.ts";
+import { collectBackendInputs } from "../src/build/backend-inputs.ts";
+import { frameworkBackendPaths, frameworkDir } from "../src/build/framework-paths.ts";
 import { createWorker, type WorkerAssets } from "../src/server/cloudflare.ts";
 import { resolveConfig } from "../src/config.ts";
 import { buildRouteManifest } from "../src/routing/manifest.ts";

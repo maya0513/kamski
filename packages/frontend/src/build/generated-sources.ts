@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { OpenApiOptions } from "@kamski-js/backend";
 
 export function feedsSource(feedsFiles: string[]): string[] {
   if (feedsFiles.length === 0) {
@@ -56,7 +57,7 @@ export function cspNonceSource(hasServerFile: boolean): string[] {
 export function backendSource(args: {
   pages: { pattern: string }[];
   endpointsFiles: string[];
-  openapi: { title: string; version: string } | null;
+  openapi: OpenApiOptions | null;
 }): string[] {
   if (args.endpointsFiles.length === 0) {
     return [

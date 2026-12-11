@@ -4,6 +4,7 @@ import { pageCacheSource } from "./page-cache-source.ts";
 import { ctxSource } from "./entry-sources.ts";
 import { renderFunctionsSource, runtimeFunctionsSource } from "./runtime-source.ts";
 import { islandNameFromFile } from "../render/island.ts";
+import type { OpenApiOptions } from "@kamski-js/backend";
 
 interface ServerEntrySourceArgs {
   root: string;
@@ -22,7 +23,7 @@ interface ServerEntrySourceArgs {
   backendRouteTable: string | null;
   backendDispatch: string | null;
   backendIndex: string | null;
-  openapi: { title: string; version: string } | null;
+  openapi: OpenApiOptions | null;
   serverFile: string | null;
   dev?: boolean | undefined;
   feedsFiles?: string[];
@@ -228,7 +229,7 @@ function assertBackendReady(args: {
   backendRouteTable: string | null;
   backendDispatch: string | null;
   backendIndex: string | null;
-  openapi: { title: string; version: string } | null;
+  openapi: OpenApiOptions | null;
 }): void {
   if (
     args.endpointsFiles.length > 0 &&
@@ -247,7 +248,7 @@ function backendImportLines(args: {
   backendRouteTable: string | null;
   backendDispatch: string | null;
   backendIndex: string | null;
-  openapi: { title: string; version: string } | null;
+  openapi: OpenApiOptions | null;
 }): string[] {
   if (args.endpointsFiles.length === 0) {
     return [];

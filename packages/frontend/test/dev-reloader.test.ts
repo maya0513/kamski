@@ -54,15 +54,15 @@ vi.mock("vite-plus", () => ({
 }));
 
 vi.mock("../src/build/build.ts", () => ({
-  frameworkEntries: (): object => ({}),
   loadAppConfig: async (): Promise<object> => {
     await Promise.resolve();
     return { islandsDir: "islands" };
   },
 }));
 
-vi.mock("../src/build/server-bundle.ts", () => ({
+vi.mock("../src/build/framework-paths.ts", () => ({
   frameworkAlias: (): [] => [],
+  frameworkEntries: (): object => ({}),
 }));
 
 vi.mock("../src/server/cloudflare-files.ts", () => ({

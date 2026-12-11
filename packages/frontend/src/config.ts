@@ -1,3 +1,5 @@
+import type { OpenApiOptions } from "@kamski-js/backend";
+
 export interface KamskiConfig {
   routesDir: string;
   islandsDir: string;
@@ -12,7 +14,7 @@ export interface KamskiConfig {
   site?: string;
   images?: { widths?: number[]; quality?: number; transformer?: string };
   clientNavigation?: boolean;
-  openapi?: { title: string; version: string; file?: string };
+  openapi?: OpenApiOptions & { file?: string };
   cloudflare?: { kvBindings?: string[]; d1Bindings?: string[] };
 }
 

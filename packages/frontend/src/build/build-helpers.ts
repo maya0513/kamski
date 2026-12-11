@@ -8,6 +8,7 @@ import { islandNameFromFile } from "../render/island.ts";
 import type { KamskiConfig } from "../config.ts";
 import type { PageMeta, RenderMode } from "../routing/manifest.ts";
 import type { RenderedPage } from "../render/render.ts";
+import type { OpenApiOptions } from "@kamski-js/backend";
 
 export interface RenderedRoute {
   path: string;
@@ -147,7 +148,13 @@ function publicFilePathname(file: string): string {
   return `/${file}`;
 }
 
-export function openapiArg(config: KamskiConfig): { title: string; version: string } | null {
+export interface EndpointSummary {
+  file: string;
+  method: string;
+  path: string;
+}
+
+export function openapiArg(config: KamskiConfig): OpenApiOptions | null {
   return config.openapi === undefined
     ? null
     : { title: config.openapi.title, version: config.openapi.version };

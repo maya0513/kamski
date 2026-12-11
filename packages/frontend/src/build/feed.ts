@@ -1,6 +1,11 @@
 import type { ReadonlyCtx } from "../routing/load.ts";
 import { escapeXml } from "./xml.ts";
 
+export interface FeedOutput {
+  path: string;
+  xml: string;
+}
+
 export interface FeedContext<Ctx = unknown> {
   ctx: ReadonlyCtx<Ctx>;
 }
@@ -145,7 +150,7 @@ export function renderFeedXml(declaration: FeedDeclaration, items: FeedItem[]): 
 export async function renderFeed(
   definition: FeedDefinition,
   context: FeedContext,
-): Promise<{ path: string; xml: string }> {
+): Promise<FeedOutput> {
   const items = await definition.items(context);
   if (!Array.isArray(items)) {
     throw new TypeError(`feed items for ${definition.declaration.path} must return an array`);

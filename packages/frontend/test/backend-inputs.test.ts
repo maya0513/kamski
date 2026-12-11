@@ -2,11 +2,8 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  collectBackendInputs,
-  frameworkBackendPaths,
-  frameworkDir,
-} from "../src/build/backend-inputs.ts";
+import { collectBackendInputs } from "../src/build/backend-inputs.ts";
+import { frameworkBackendPaths, frameworkDir } from "../src/build/framework-paths.ts";
 import { resolveConfig } from "../src/config.ts";
 
 async function tempRoot(): Promise<string> {

@@ -1,6 +1,9 @@
 import { cp, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import type { collectBackendInputs } from "./backend-inputs.ts";
+import type { BackendInputs } from "./backend-inputs.ts";
+import type { FeedOutput } from "./feed.ts";
+import type { FrameworkAlias, FrameworkEntries } from "./framework-paths.ts";
+import type { OpenApiOptions } from "@kamski-js/backend";
 import type { RenderedRoute } from "./build-helpers.ts";
 import { baseViteOptions } from "./server-bundle.ts";
 import { loadVite } from "./lazy-vite.ts";
@@ -44,7 +47,7 @@ export async function writeSitemap(args: {
 }
 
 export async function writeFeedFiles(args: {
-  feeds: readonly { path: string; xml: string }[];
+  feeds: readonly FeedOutput[];
   outDir: string;
   root: string;
   written: string[];
@@ -120,7 +123,7 @@ async function copyGeneratedImages(args: {
 export async function writeBuildExtras(args: {
   site: string | undefined;
   pagePaths: readonly string[];
-  feedOutputs: readonly { path: string; xml: string }[];
+  feedOutputs: readonly FeedOutput[];
   imageFiles: readonly string[];
   stagingDir: string;
   outDir: string;
@@ -163,12 +166,12 @@ export async function writeServerEntry(args: {
   config: KamskiConfig;
   manifest: ReturnType<typeof buildRouteManifest>;
   pages: ReturnType<typeof buildRouteManifest>["routes"];
-  backendInputs: Awaited<ReturnType<typeof collectBackendInputs>>;
+  backendInputs: BackendInputs;
   feedsFiles: string[];
-  framework: { index: string; internal: string };
+  framework: Pick<FrameworkEntries, "index" | "internal">;
   islandFiles: string[];
   islandsAbs: string;
-  openapi: { title: string; version: string } | null;
+  openapi: OpenApiOptions | null;
   dev?: boolean | undefined;
 }): Promise<string> {
   const serverEntry = join(args.workDir, "entry-server.tsx");
@@ -210,7 +213,7 @@ export interface ClientAssetsArgs {
   islandFiles: string[];
   islandsAbs: string;
   frameworkClient: string;
-  alias: { find: string | RegExp; replacement: string }[];
+  alias: FrameworkAlias[];
   written: string[];
   navigation: boolean;
 }

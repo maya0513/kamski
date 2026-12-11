@@ -1,7 +1,6 @@
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Plugin } from "vite-plus";
-import { frameworkDir } from "./backend-inputs.ts";
+import type { FrameworkAlias } from "./framework-paths.ts";
 import type { ViteBuildOutput } from "./build-outputs.ts";
 import { loadVite } from "./lazy-vite.ts";
 import {
@@ -10,42 +9,6 @@ import {
   moduleRecorderPlugin,
   type WorkersVariantPair,
 } from "./workers-variants.ts";
-
-export function frameworkEntries(here: string = frameworkDir()): {
-  index: string;
-  client: string;
-  internal: string;
-} {
-  const index = existsSync(join(here, "index.ts"))
-      ? join(here, "index.ts")
-      : join(here, "index.js"),
-    client = existsSync(join(here, "client", "client.ts"))
-      ? join(here, "client", "client.ts")
-      : join(here, "client", "client.js"),
-    internal = existsSync(join(here, "internal.ts"))
-      ? join(here, "internal.ts")
-      : join(here, "internal.js");
-  return { client, index, internal };
-}
-
-export interface FrameworkAlias {
-  find: string | RegExp;
-  replacement: string;
-}
-
-export function frameworkAlias(
-  framework: { client: string; index: string },
-  backendIndex: string | null,
-): FrameworkAlias[] {
-  const alias: FrameworkAlias[] = [
-    { find: "@kamski-js/frontend/client", replacement: framework.client },
-    { find: /^@kamski-js\/frontend$/u, replacement: framework.index },
-  ];
-  if (backendIndex !== null) {
-    alias.push({ find: /^@kamski-js\/backend$/u, replacement: backendIndex });
-  }
-  return alias;
-}
 
 export function baseViteOptions(root: string, alias: FrameworkAlias[]): Record<string, unknown> {
   return {
@@ -59,7 +22,7 @@ export function baseViteOptions(root: string, alias: FrameworkAlias[]): Record<s
 }
 
 export async function buildServerBundle(args: {
-  alias: { find: string | RegExp; replacement: string }[];
+  alias: FrameworkAlias[];
   entry: string;
   outDir: string;
   root: string;
@@ -78,7 +41,7 @@ export async function buildServerBundle(args: {
 }
 
 export async function buildServerBundles(args: {
-  alias: { find: string | RegExp; replacement: string }[];
+  alias: FrameworkAlias[];
   frameworkInternal: string;
   root: string;
   serverEntry: string;

@@ -10,12 +10,9 @@ import {
   writeServerEntry,
 } from "./build-outputs.ts";
 import { prepareWorkersVariants, unusedVariantNotes } from "./workers-variants.ts";
-import {
-  buildServerBundle,
-  buildServerBundles,
-  frameworkAlias,
-  frameworkEntries,
-} from "./server-bundle.ts";
+import { buildServerBundle, buildServerBundles } from "./server-bundle.ts";
+import { frameworkAlias, frameworkEntries } from "./framework-paths.ts";
+import type { FeedOutput } from "./feed.ts";
 import { prepareWorkDir, writeCloudflareOutput } from "../server/cloudflare-files.ts";
 import { generateImages } from "./image-generation.ts";
 import type { DispatchHooks } from "@kamski-js/backend";
@@ -41,12 +38,13 @@ import {
   scanFiles,
   scanIslandFiles,
   writeOpenApiDocument,
+  type EndpointSummary,
   type RenderAllItem,
 } from "./build-helpers.ts";
 import { pageCacheModuleSource } from "./page-cache-source.ts";
 
 export { scanFiles } from "./build-helpers.ts";
-export { frameworkEntries } from "./server-bundle.ts";
+export { frameworkEntries } from "./framework-paths.ts";
 
 export { clientModuleSource } from "./client-module.ts";
 export {
@@ -58,7 +56,7 @@ export {
 export interface BuildResult {
   written: string[];
   skipped: string[];
-  endpoints: { file: string; method: string; path: string }[];
+  endpoints: EndpointSummary[];
   notes: string[];
   outDir: string;
 }
@@ -81,11 +79,11 @@ export interface ServerEntryModule {
   ): Promise<RuntimeRenderResult>;
   executeBackend(request: Request): Promise<Response | null>;
   getCtx?(): Promise<unknown>;
-  renderFeeds(): Promise<{ path: string; xml: string }[]>;
+  renderFeeds(): Promise<FeedOutput[]>;
   enumerateStaticPaths(): Promise<Record<string, ExpandedPath[]>>;
   bindEnv?(env: unknown): void;
   invalidatePageCache?(tags: string[]): Promise<void>;
-  endpointList: { file: string; method: string; path: string }[];
+  endpointList: EndpointSummary[];
   features: { endpointCount: number; hasLoad: boolean };
   middleware: Middleware | null;
   hooks: DispatchHooks | null;
