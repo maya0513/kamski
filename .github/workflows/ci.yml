@@ -44,6 +44,9 @@ jobs:
           node-version: lts/*
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # 6アプリで共通のはずの設定ファイルがずれていないか検査する。
+      - name: Check dogfooding app config consistency
+        run: node dogfooding/tools/check-app-config.ts
       # アプリのビルドとテストは pack 済みの CLI と型を使うため、pack の後に置く。
       - name: Pack both packages
         run: pnpm run build

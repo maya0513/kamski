@@ -48,6 +48,8 @@ enforced by the thresholds in the app's `vite.config.ts`. Workers variant
 files (`*.workers.ts`) are excluded from coverage and are verified by the
 variant type assertions, the workerd smoke, and the celld smoke instead.
 
+The per-app config files that are meant to be identical across the six apps (`tsconfig.json`, `vite.config.ts`, `.gitignore`, and `package.json` apart from the name and smoke ports) are checked for drift by `tools/check-app-config.ts`, which CI runs in the dogfooding job.
+
 The smoke harness is shared in `tools/` and parameterized per app:
 
 - `tools/smoke-http.sh` boots the app with `kamski start` and sources the
