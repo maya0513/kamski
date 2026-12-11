@@ -4,3 +4,7 @@ packages:
 allowBuilds:
   esbuild: true
   workerd: true
+# 供給網対策として、公開から24時間（1440分）未満のパッケージを導入しない。
+# pnpm の既定値と同じだが、暗黙の既定に頼らずここに明示し、ローカルと CI で
+# 同じ判定になるようにする。除外リストは設けない。
+minimumReleaseAge: 1440
