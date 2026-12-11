@@ -54,6 +54,13 @@ function fakeIntersectionObserver(): {
 }
 
 describe("scheduleHydration", () => {
+  it("runs load and only tasks immediately", () => {
+    const task = vi.fn();
+    scheduleHydration("load", document.body, task);
+    scheduleHydration("only", document.body, task);
+    expect(task).toHaveBeenCalledTimes(2);
+  });
+
   it("runs idle tasks via requestIdleCallback when available", () => {
     const ric = vi.fn((cb: () => void) => {
       cb();
@@ -182,6 +189,22 @@ describe("mountIslands diagnostics", () => {
           src: "/assets/islands/Counter.js",
           trigger: "load",
         },
+      ])}</script>`,
+    ].join("");
+    const error: unknown = await mountIslands({ importModule: importCounter }).then(
+      () => null,
+      (error_: unknown) => error_,
+    );
+    expect(error).toBeInstanceOf(SerializeError);
+    expect((error as Error).message).toBe("island props could not be deserialized: Counter#0");
+    expect(((error as Error).cause as Error).message).toBe("invalid encoded value");
+  });
+
+  it("names the island when decoded props are invalid", async () => {
+    document.body.innerHTML = [
+      '<kamski-island data-kamski-island="Counter" data-kamski-id="0"></kamski-island>',
+      `<script type="application/json" data-kamski-payload>${JSON.stringify([
+        { id: 0, name: "Counter", props: '["bogus"]', src: "/x.js", trigger: "load" },
       ])}</script>`,
     ].join("");
     const error: unknown = await mountIslands({ importModule: importCounter }).then(
