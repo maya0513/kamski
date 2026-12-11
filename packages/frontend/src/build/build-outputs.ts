@@ -11,7 +11,12 @@ import { loadVite } from "./lazy-vite.ts";
 import { navigationSpread } from "../routing/navigation.ts";
 import { islandNameFromFile } from "../render/island.ts";
 import type { KamskiConfig } from "../config.ts";
-import { islandEntrySource, loaderEntrySource, routeTypesSource } from "./entry-sources.ts";
+import {
+  clientEntrySibling,
+  islandEntrySource,
+  loaderEntrySource,
+  routeTypesSource,
+} from "./entry-sources.ts";
 import { serverEntrySource } from "./server-entry.ts";
 import type { buildRouteManifest } from "../routing/manifest.ts";
 import { renderDocument } from "../render/render.ts";
@@ -231,8 +236,15 @@ export async function bundleClientAssets(args: {
 }): Promise<void> {
   const { build: viteBuild } = await loadVite();
   const frameworkRoot = join(dirname(args.frameworkClient), ".."),
+    clientAlias = [
+      {
+        find: /^@kamski-js\/frontend$/u,
+        replacement: clientEntrySibling(args.frameworkClient, "frontend"),
+      },
+      ...args.alias,
+    ],
     clientBuild = (await viteBuild({
-      ...baseViteOptions(args.root, args.alias),
+      ...baseViteOptions(args.root, clientAlias),
       build: {
         outDir: args.outDir,
         emptyOutDir: true,

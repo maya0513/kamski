@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { signal, type Signal } from "@preact/signals";
+import { h, render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { mountIslands, readPayload } from "../src/client/client.ts";
-import { importCounter, setupPage } from "./client-helpers.tsx";
+import { defineIsland } from "../src/client/frontend.ts";
+import { Counter, importCounter, setupPage } from "./client-helpers.tsx";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -239,5 +241,22 @@ describe("mountIslands", () => {
     setupPage("only", {}, { ssr: "", src });
     await expect(mountIslands()).resolves.toBe(1);
     expect(document.querySelector("kamski-island")?.textContent).toBe("mounted");
+  });
+});
+
+describe("client defineIsland", () => {
+  it("keeps the definition and renders the component directly", () => {
+    const Island = defineIsland(Counter);
+    expect(Island.definition.component).toBe(Counter);
+    expect(Island.definition.trigger).toBe("load");
+    const Idle = defineIsland(Counter, { trigger: "idle" });
+    expect(Idle.definition.trigger).toBe("idle");
+    document.body.innerHTML = '<div id="host"></div>';
+    const host = document.querySelector("#host");
+    if (host === null) {
+      throw new Error("host missing");
+    }
+    render(h(Island, { initial: 2 }), host);
+    expect(host.textContent).toContain("count 2");
   });
 });

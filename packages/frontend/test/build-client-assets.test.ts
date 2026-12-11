@@ -26,16 +26,22 @@ describe("buildApp client assets", () => {
     expect(typeof islandModule.default).toBe("function");
 
     const assetFiles = await readdir(join(app, "dist", "assets"));
-    const sharedChunk = assetFiles.find(
+    const sharedChunks = assetFiles.filter(
       (file) => file.startsWith("shared-") && file.endsWith(".js"),
     );
-    if (sharedChunk === undefined) {
-      throw new Error("shared chunk was not emitted");
-    }
+    expect(sharedChunks.length).toBeGreaterThan(0);
     const clientJs = await readFile(join(app, "dist", "assets", "client.js"), "utf8");
     const islandJs = await readFile(islandPath, "utf8");
-    expect(clientJs).toContain(sharedChunk);
-    expect(islandJs).toContain(sharedChunk);
+    const loaderChunks = sharedChunks.filter((file) => clientJs.includes(file));
+    const loaderJs = (
+      await Promise.all(
+        loaderChunks.map(async (file) => readFile(join(app, "dist", "assets", file), "utf8")),
+      )
+    ).join("\n");
+    const sharedByBoth = sharedChunks.filter(
+      (file) => islandJs.includes(file) && (clientJs.includes(file) || loaderJs.includes(file)),
+    );
+    expect(sharedByBoth.length).toBeGreaterThan(0);
   }, 60_000);
 
   it("keeps @preact/signals out of the server bundle", async () => {

@@ -249,6 +249,7 @@ export default defineConfig({
     "src/client/form.ts",
     "src/client/shared-state.ts",
     "src/client/hydration.ts",
+    "src/client/frontend.ts",
     "src/serializer-legacy.ts",
     "src/serializer-format.ts",
     "src/vite.ts",
