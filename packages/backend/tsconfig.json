@@ -1,5 +1,13 @@
 {
-  "compilerOptions": { "noEmit": true, "rootDir": "." },
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "../..",
+    "paths": {
+      // config/vite-shared.ts is outside the package, so its vite-plus
+      // type import resolves through this package's copy.
+      "vite-plus": ["./node_modules/vite-plus/dist/index.d.ts"]
+    }
+  },
   "exclude": ["test/fixtures/example-app/.generated", "dist", "coverage"],
   "extends": "../../tsconfig.base.json",
   "include": ["src", "test", "bench", "vite.config.ts"]

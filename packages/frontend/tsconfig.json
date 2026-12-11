@@ -1,9 +1,12 @@
 {
   "compilerOptions": {
     "noEmit": true,
-    "rootDir": ".",
+    "rootDir": "../..",
     "paths": {
-      "@kamski-js/frontend": ["./src/index.ts"]
+      "@kamski-js/frontend": ["./src/index.ts"],
+      // config/vite-shared.ts is outside the package, so its vite-plus
+      // type import resolves through this package's copy.
+      "vite-plus": ["./node_modules/vite-plus/dist/index.d.ts"]
     }
   },
   "extends": "../../tsconfig.base.json",
