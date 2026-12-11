@@ -6,12 +6,12 @@ import {
 } from "./endpoints/endpoint.ts";
 import { queueResponseSetCookie } from "./endpoints/queued-cookies.ts";
 import {
+  createCsrfVerifier,
   createSessionCookies,
-  createSigner,
+  createSessionSigners,
   createVerifiedSessionId,
   DEFAULT_COOKIE_NAME,
   DEFAULT_CSRF_COOKIE_NAME,
-  timingSafeEqual,
 } from "./session-cookies.ts";
 import { sessionEntryExpired, type SessionStore } from "./session-store.ts";
 import {
@@ -32,6 +32,7 @@ export interface SessionContext<T> extends Session<T> {
 export interface SessionManagerOptions<T> {
   store: SessionStore<T>;
   secret: string;
+  previousSecrets?: readonly string[];
   cookieName?: string;
   csrfCookieName?: string;
   ttlSeconds?: number;
@@ -71,9 +72,28 @@ function originAllowed(request: Request): boolean {
   }
 }
 
+const MAX_PREVIOUS_SECRETS = 4;
+
 function assertSessionOptions<T>(options: SessionManagerOptions<T>): void {
-  if (new TextEncoder().encode(options.secret).length < 32) {
+  const encoder = new TextEncoder();
+  if (encoder.encode(options.secret).length < 32) {
     throw new TypeError("session secret must be at least 32 bytes");
+  }
+  const previous = options.previousSecrets ?? [];
+  if (!Array.isArray(previous) || previous.length > MAX_PREVIOUS_SECRETS) {
+    throw new TypeError(
+      `previousSecrets must be an array of at most ${MAX_PREVIOUS_SECRETS} secrets`,
+    );
+  }
+  const seen = new Set<string>([options.secret]);
+  for (const secret of previous) {
+    if (typeof secret !== "string" || encoder.encode(secret).length < 32) {
+      throw new TypeError("each previous secret must be at least 32 bytes");
+    }
+    if (seen.has(secret)) {
+      throw new TypeError("previousSecrets must not repeat the current or another previous secret");
+    }
+    seen.add(secret);
   }
   if (
     options.ttlSeconds !== undefined &&
@@ -95,7 +115,7 @@ function assertSessionOptions<T>(options: SessionManagerOptions<T>): void {
 }
 
 function csrfRequirementFor<T>(
-  issueCsrfToken: (sessionId: string) => Promise<string>,
+  verifyCsrfToken: (sessionId: string, token: string) => Promise<boolean>,
   sessionReq: Requirement<SessionContext<T>, unknown>,
 ): Requirement<true, unknown> {
   return {
@@ -106,15 +126,40 @@ function csrfRequirementFor<T>(
         if (request.headers.get("sec-fetch-site") === "cross-site" || !originAllowed(request)) {
           return { ok: false, response: json(403, { error: "csrf_failed" }) };
         }
-        const token = request.headers.get("x-csrf-token"),
-          expected = await issueCsrfToken(session.id);
-        if (token === null || !timingSafeEqual(token, expected)) {
+        const token = request.headers.get("x-csrf-token");
+        if (token === null || !(await verifyCsrfToken(session.id, token))) {
           return { ok: false, response: json(403, { error: "csrf_failed" }) };
         }
         return { ok: true, value: true };
       },
     ),
     kamskiKind: "csrf",
+  };
+}
+
+function sessionRequirementFor<T>(
+  readSession: (request: Request) => Promise<Session<T> | null>,
+  destroySessionById: (id: string) => Promise<{ setCookie: string; csrfSetCookie: string }>,
+): Requirement<SessionContext<T>, unknown> {
+  return {
+    ...requirement<SessionContext<T>, unknown>("session", async (request) => {
+      const session = await readSession(request);
+      if (session === null) {
+        return { ok: false, response: json(401, { error: "unauthorized" }) };
+      }
+      let destroyed = false;
+      const destroy = async (): Promise<void> => {
+        if (destroyed) {
+          return;
+        }
+        destroyed = true;
+        const { csrfSetCookie, setCookie } = await destroySessionById(session.id);
+        queueResponseSetCookie(request, setCookie);
+        queueResponseSetCookie(request, csrfSetCookie);
+      };
+      return { ok: true, value: { data: session.data, destroy, id: session.id } };
+    }),
+    kamskiKind: "session",
   };
 }
 
@@ -126,10 +171,10 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     secure = options.secure ?? true,
     sliding = resolveSlidingExpiration(options.slidingExpiration, options.ttlSeconds),
     maxLifetimeMs = sliding?.maxLifetimeMs,
-    sign = createSigner(options.secret),
+    { sign, verifySigners } = createSessionSigners(options.secret, options.previousSecrets),
     renewedRequests = new WeakSet<Request>();
-  const verifiedSessionId = createVerifiedSessionId(cookieName, sign);
-  const issueCsrfToken = async (sessionId: string): Promise<string> => sign(`csrf:${sessionId}`);
+  const verifiedSessionId = createVerifiedSessionId(cookieName, verifySigners),
+    issueCsrfToken = async (sessionId: string): Promise<string> => sign(`csrf:${sessionId}`);
   const cookies = createSessionCookies({
     cookieName,
     csrfCookieName,
@@ -198,7 +243,8 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
   };
   return {
     createSession: issueSession,
-    csrfRequirement: (sessionReq) => csrfRequirementFor(issueCsrfToken, sessionReq),
+    csrfRequirement: (sessionReq) =>
+      csrfRequirementFor(createCsrfVerifier(verifySigners), sessionReq),
     destroySession: async (
       request: Request,
     ): Promise<{ setCookie: string; csrfSetCookie: string }> => {
@@ -224,26 +270,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
       }
       return issueSession(data);
     },
-    sessionRequirement: (): Requirement<SessionContext<T>, unknown> => ({
-      ...requirement<SessionContext<T>, unknown>("session", async (request) => {
-        const session = await readSession(request);
-        if (session === null) {
-          return { ok: false, response: json(401, { error: "unauthorized" }) };
-        }
-        let destroyed = false;
-        const destroy = async (): Promise<void> => {
-          if (destroyed) {
-            return;
-          }
-          destroyed = true;
-          const { csrfSetCookie, setCookie } = await destroySessionById(session.id);
-          queueResponseSetCookie(request, setCookie);
-          queueResponseSetCookie(request, csrfSetCookie);
-        };
-        return { ok: true, value: { data: session.data, destroy, id: session.id } };
-      }),
-      kamskiKind: "session",
-    }),
+    sessionRequirement: () => sessionRequirementFor(readSession, destroySessionById),
     updateSession: async (id: string, data: T): Promise<void> => {
       if (sliding?.maxLifetimeMs !== undefined) {
         const remainingMs = capRemainingMs(id, sliding.maxLifetimeMs);

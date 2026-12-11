@@ -40,7 +40,7 @@ describe("mutation security routing session validation", () => {
 
   it("rejects prefixed and suffixed session ids even with matching signatures", async () => {
     const uuid = "00000000-0000-4000-8000-000000000000";
-    const verify = createVerifiedSessionId("sid", async (payload) => `sig:${payload}`);
+    const verify = createVerifiedSessionId("sid", [async (payload) => `sig:${payload}`]);
     const good = new Request("http://localhost/", {
       headers: { cookie: `sid=${uuid}.sig:session:${uuid}` },
     });

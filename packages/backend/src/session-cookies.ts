@@ -96,7 +96,7 @@ export type Signer = (payload: string) => Promise<string>;
 
 export function createVerifiedSessionId(
   cookieName: string,
-  sign: Signer,
+  signers: readonly Signer[],
 ): (request: Request) => Promise<string | null> {
   const verifiedIds = new WeakMap<Request, Promise<string | null>>();
   const verifySessionId = async (request: Request): Promise<string | null> => {
@@ -112,8 +112,9 @@ export function createVerifiedSessionId(
     if (!/^(?:\d+\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(id)) {
       return null;
     }
-    const expected = await sign(`session:${id}`);
-    return timingSafeEqual(value.slice(dot + 1), expected) ? id : null;
+    const presented = value.slice(dot + 1),
+      expected = await Promise.all(signers.map(async (sign) => sign(`session:${id}`)));
+    return expected.some((candidate) => timingSafeEqual(presented, candidate)) ? id : null;
   };
   return async (request: Request): Promise<string | null> => {
     let pending = verifiedIds.get(request);
@@ -162,5 +163,25 @@ export function createSessionCookies(args: {
         maxAge,
         secure,
       }),
+  };
+}
+
+export function createCsrfVerifier(
+  signers: readonly Signer[],
+): (sessionId: string, token: string) => Promise<boolean> {
+  return async (sessionId: string, token: string): Promise<boolean> => {
+    const expected = await Promise.all(signers.map(async (sign) => sign(`csrf:${sessionId}`)));
+    return expected.some((candidate) => timingSafeEqual(token, candidate));
+  };
+}
+
+export function createSessionSigners(
+  secret: string,
+  previousSecrets: readonly string[] | undefined,
+): { sign: Signer; verifySigners: Signer[] } {
+  const sign = createSigner(secret);
+  return {
+    sign,
+    verifySigners: [sign, ...(previousSecrets ?? []).map((previous) => createSigner(previous))],
   };
 }
