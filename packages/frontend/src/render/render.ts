@@ -38,8 +38,8 @@ export interface DocumentOptions {
   lang?: string;
   page: RenderedPage;
   loaderSrc?: string;
-  navigationSrc?: string;
-  meta?: PageMeta;
+  navigationSrc?: string | undefined;
+  meta?: PageMeta | undefined;
 }
 
 export interface DocumentParts {

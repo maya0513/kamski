@@ -6,7 +6,6 @@ import {
   errorResponse,
   notFoundResponse as notFoundPageResponse,
   outcomeToResponse,
-  type PageResponseOptions,
 } from "./page-response.ts";
 import { createRouter, type Router } from "./router.ts";
 import type { RuntimeRenderResult } from "./runtime-result.ts";
@@ -49,7 +48,10 @@ export interface RuntimeApp {
   hooks?: DispatchHooks | null;
 }
 
-export type StaticResolver = (pathname: string, request: Request) => Promise<Response | null>;
+export type StaticResolver = (
+  pathname: string,
+  request: Request,
+) => Promise<Response | null> | Response | null;
 
 export interface RuntimeAppOptions {
   config: KamskiConfig;
@@ -80,17 +82,13 @@ export function staticFileCandidates(pathname: string): string[] {
   return [rel, `${rel}.html`, `${rel}/index.html`];
 }
 
-function pageOptions(app: RuntimeApp): PageResponseOptions {
-  return { config: app.config, loaderSrc: "/assets/client.js" };
-}
-
-async function notFoundResponse(app: RuntimeApp): Promise<Response> {
-  const response = await notFoundPageResponse({
-    ...pageOptions(app),
+function notFoundResponse(app: RuntimeApp): Promise<Response> | Response {
+  return notFoundPageResponse({
+    config: app.config,
     hasNotfound: app.hasNotfound,
+    loaderSrc: "/assets/client.js",
     renderer: app.entry,
   });
-  return response;
 }
 
 export function createRuntimeHandler(
@@ -111,8 +109,9 @@ export function createRuntimeHandler(
         app.config,
       );
       const response = await outcomeToResponse({
-        ...pageOptions(app),
+        config: app.config,
         hasNotfound: app.hasNotfound,
+        loaderSrc: "/assets/client.js",
         outcome: rendered,
         renderer: app.entry,
       });
@@ -154,15 +153,14 @@ export function createRuntimeHandler(
     };
     return applyMiddleware(app.entry.middleware, request, run);
   };
-  const error = async (): Promise<Response> => {
-    const answered = await errorResponse({
-      ...pageOptions(app),
+  const error = (): Promise<Response> | Response =>
+    errorResponse({
+      config: app.config,
       fallbackText: "internal error",
       hasError: app.hasError,
+      loaderSrc: "/assets/client.js",
       renderer: app.entry,
     });
-    return answered;
-  };
   return async (request: Request): Promise<Response> => {
     const response = await withHooks({
       entry: app.entry,

@@ -56,18 +56,22 @@ export function createStaticResolver(
       contentType: MIME_TYPES[extname(hit.candidate)] ?? "application/octet-stream",
     };
   };
-  return async (pathname: string): Promise<Response | null> => {
-    let hit = cache.get(pathname);
-    if (hit === undefined) {
-      hit = await probe(pathname);
-      cache.set(pathname, hit);
+  const respond = (hit: StaticHit | null): Response | null =>
+    hit === null
+      ? null
+      : new Response(hit.body, {
+          headers: { "content-type": hit.contentType },
+          status: 200,
+        });
+  return (pathname: string): Promise<Response | null> | Response | null => {
+    const hit = cache.get(pathname);
+    if (hit !== undefined) {
+      return respond(hit);
     }
-    if (hit === null) {
-      return null;
-    }
-    return new Response(hit.body, {
-      headers: { "content-type": hit.contentType },
-      status: 200,
-    });
+    return (async (): Promise<Response | null> => {
+      const probed = await probe(pathname);
+      cache.set(pathname, probed);
+      return respond(probed);
+    })();
   };
 }

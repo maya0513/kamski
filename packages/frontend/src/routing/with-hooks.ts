@@ -15,7 +15,7 @@ export interface HookedEntry {
 
 export async function withHooks(args: {
   entry: HookedEntry;
-  errorResponse(error: unknown): Promise<Response>;
+  errorResponse(error: unknown): Promise<Response> | Response;
   hooks: DispatchHooks | null;
   produce(request: Request): Promise<Response>;
   request: Request;

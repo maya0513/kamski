@@ -7,7 +7,7 @@ export interface StreamDocumentOptions {
   lang: string;
   loaderSrc: string;
   navigation: boolean;
-  transformTail?(tail: string): string;
+  transformTail?: ((tail: string) => string) | undefined;
 }
 
 export async function streamDocumentResponse(
