@@ -66,7 +66,7 @@ function sseHeaders(): Headers {
 
 function streamEvents<T>(
   iterator: AsyncIterator<T>,
-  toEvent: (item: T) => SseEvent | null,
+  toChunk: (item: T) => string | null,
 ): Response {
   const stream = new ReadableStream<Uint8Array>({
     cancel: async (): Promise<void> => {
@@ -79,9 +79,9 @@ function streamEvents<T>(
           controller.close();
           return;
         }
-        const event = toEvent(next.value);
-        if (event !== null) {
-          controller.enqueue(encoder.encode(formatSseEvent(event)));
+        const chunk = toChunk(next.value);
+        if (chunk !== null) {
+          controller.enqueue(encoder.encode(chunk));
           return;
         }
       }
@@ -91,7 +91,7 @@ function streamEvents<T>(
 }
 
 export function sseResponse(events: AsyncIterable<SseEvent>): Response {
-  return streamEvents(events[Symbol.asyncIterator](), (event) => event);
+  return streamEvents(events[Symbol.asyncIterator](), (event) => formatSseEvent(event));
 }
 
 interface SseEventCandidate {
@@ -101,11 +101,11 @@ interface SseEventCandidate {
   retry?: unknown;
 }
 
-function checkedSseEvent(
+function checkedSseChunk(
   events: Record<string, Schema<unknown>>,
   item: unknown,
   onInvalidEvent: (error: SseEventValidationError) => void,
-): SseEvent | null {
+): string | null {
   if (typeof item !== "object" || item === null) {
     onInvalidEvent(
       new SseEventValidationError(null, [
@@ -162,12 +162,14 @@ function checkedSseEvent(
     onInvalidEvent(new SseEventValidationError(name, result.issues));
     return null;
   }
-  return {
-    data: stringifyEventData(result.value),
-    event: name,
-    ...(candidate.id === undefined ? {} : { id: candidate.id }),
-    ...(candidate.retry === undefined ? {} : { retry: candidate.retry }),
-  };
+  let out = `event: ${name}\n`;
+  if (candidate.id !== undefined) {
+    out += `id: ${candidate.id}\n`;
+  }
+  if (candidate.retry !== undefined) {
+    out += `retry: ${candidate.retry}\n`;
+  }
+  return `${out}data: ${stringifyEventData(result.value)}\n\n`;
 }
 
 function stringifyEventData(value: unknown): string {
@@ -181,7 +183,7 @@ export function typedSseResponse(
   onInvalidEvent: (error: SseEventValidationError) => void,
 ): Response {
   return streamEvents(source[Symbol.asyncIterator](), (item) =>
-    checkedSseEvent(events, item, onInvalidEvent),
+    checkedSseChunk(events, item, onInvalidEvent),
   );
 }
 
