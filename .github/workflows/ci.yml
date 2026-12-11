@@ -87,4 +87,4 @@ jobs:
       # ツールチェーンの版は proofs/lean-toolchain の指定に従う。
       - name: Build the proofs
         working-directory: proofs
-        run: lake build
+        run: mise x lean@4.36.0 -- lake build
