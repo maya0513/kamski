@@ -1,18 +1,19 @@
 import { join, resolve } from "node:path";
-import { listen } from "@kamski-js/backend/node";
+import { listen, type ListenOptions, type ServerHandle } from "@kamski-js/backend/node";
 import { buildAndLoadApp } from "../build/build.ts";
 import { createRuntimeApp, createRuntimeHandler } from "../routing/runtime.ts";
 import { createStaticResolver } from "./static-files.ts";
 
-export interface RuntimeServer {
-  port: number;
-  close(): Promise<void>;
-}
+export type { ServerHandle } from "@kamski-js/backend/node";
+
+export type RuntimeServer = ServerHandle;
+
+export type StartServerOptions = ListenOptions;
 
 export async function startServer(
   rootInput: string,
-  options?: { port?: number },
-): Promise<RuntimeServer> {
+  options?: StartServerOptions,
+): Promise<ServerHandle> {
   const root = resolve(rootInput);
   const { config, entry, manifest } = await buildAndLoadApp(root),
     handler = createRuntimeHandler(

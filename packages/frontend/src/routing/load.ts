@@ -28,7 +28,7 @@ export type LoadProps<F extends LoadFunction<never>> = Exclude<
 >;
 
 export interface PageCacheDeclaration {
-  ttl: number;
+  ttlSeconds: number;
   tags?: string[];
 }
 
@@ -42,11 +42,11 @@ export function normalizePageCache(
   declaration: PageCacheDeclaration,
 ): NormalizedPageCache {
   if (
-    typeof declaration.ttl !== "number" ||
-    !Number.isFinite(declaration.ttl) ||
-    declaration.ttl <= 0
+    typeof declaration.ttlSeconds !== "number" ||
+    !Number.isFinite(declaration.ttlSeconds) ||
+    declaration.ttlSeconds <= 0
   ) {
-    throw new TypeError(`cache for ${pattern} must declare a positive finite ttl in seconds`);
+    throw new TypeError(`cache for ${pattern} must declare a positive finite ttlSeconds`);
   }
   const tags = declaration.tags ?? [];
   if (!Array.isArray(tags)) {
@@ -57,7 +57,7 @@ export function normalizePageCache(
       throw new TypeError(`cache for ${pattern} must use non-empty string tags`);
     }
   }
-  return { tags: [...tags], ttlMs: declaration.ttl * 1000 };
+  return { tags: [...tags], ttlMs: declaration.ttlSeconds * 1000 };
 }
 
 export function redirect(url: string, status = 302): RedirectResult {

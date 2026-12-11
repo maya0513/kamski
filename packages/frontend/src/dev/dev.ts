@@ -8,12 +8,18 @@ import { frameworkAlias } from "../build/server-bundle.ts";
 import { resolveConfig } from "../config.ts";
 import { prepareWorkDir, restoreCloudflareState } from "../server/cloudflare-files.ts";
 import { buildPass } from "./dev-build.ts";
-import type { DevContext, DevServer } from "./dev-context.ts";
+import type { DevContext, DevServer, StartDevServerOptions } from "./dev-context.ts";
 import { createRequestHandler } from "./dev-http.ts";
 import { createDevTestState, registerDevTestState, type DevTestState } from "./dev-test-state.ts";
 import { isIslandOnlyChange, snapshotSources, snapshotsEqual } from "./dev-watch.ts";
 
-export type { DevContext, DevServer, DevState } from "./dev-context.ts";
+export type {
+  DevContext,
+  DevServer,
+  DevState,
+  ServerHandle,
+  StartDevServerOptions,
+} from "./dev-context.ts";
 
 const POLL_MS = 300;
 
@@ -86,7 +92,7 @@ interface StartListeningArgs {
   ctx: DevContext;
   framework: ReturnType<typeof frameworkEntries>;
   http: Server;
-  options?: { port?: number } | undefined;
+  options?: StartDevServerOptions | undefined;
   root: string;
   testState: DevTestState;
 }
@@ -146,7 +152,7 @@ async function startListening(
 
 export async function startDevServer(
   rootInput: string,
-  options?: { port?: number },
+  options?: StartDevServerOptions,
 ): Promise<DevServer> {
   const root = resolve(rootInput),
     workDir = join(root, ".kamski");

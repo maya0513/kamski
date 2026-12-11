@@ -176,7 +176,7 @@ describe("admin page", () => {
 
 describe("notice page", () => {
   it("counts visitors through its load and declares its cache tag", () => {
-    expect(noticeCache).toEqual({ tags: ["shop-notice"], ttl: 300 });
+    expect(noticeCache).toEqual({ tags: ["shop-notice"], ttlSeconds: 300 });
     const ctx = createCtx();
     const first = loadProps(noticeLoad(loadContext({ ctx })));
     expect(first.visitors).toBe(1);

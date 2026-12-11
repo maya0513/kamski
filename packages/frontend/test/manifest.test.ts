@@ -254,7 +254,7 @@ describe("assertRouteModuleDeclarations", () => {
     expect(() => {
       assertRouteModuleDeclarations(
         "/live",
-        routeModule({ cache: { ttl: 60 }, load: stubLoad, mode: "ssr" }),
+        routeModule({ cache: { ttlSeconds: 60 }, load: stubLoad, mode: "ssr" }),
       );
     }).not.toThrow();
   });
@@ -270,10 +270,13 @@ describe("assertRouteModuleDeclarations", () => {
 
   it("rejects cache on an ssg page, declared or not", () => {
     expect(() => {
-      assertRouteModuleDeclarations("/cached", routeModule({ cache: { ttl: 60 }, mode: "ssg" }));
+      assertRouteModuleDeclarations(
+        "/cached",
+        routeModule({ cache: { ttlSeconds: 60 }, mode: "ssg" }),
+      );
     }).toThrow('declares cache but is not an "ssr" page');
     expect(() => {
-      assertRouteModuleDeclarations("/cached", routeModule({ cache: { ttl: 60 } }));
+      assertRouteModuleDeclarations("/cached", routeModule({ cache: { ttlSeconds: 60 } }));
     }).toThrow('declares cache but is not an "ssr" page');
   });
 
@@ -350,7 +353,7 @@ describe("assertRouteModuleDeclarations declaration kinds", () => {
       assertRouteModuleDeclarations(
         "/live",
         routeModule({
-          cache: { ttl: 60 },
+          cache: { ttlSeconds: 60 },
           data: { a: 1 },
           load: stubLoad,
           meta: { description: "d", image: "i" },

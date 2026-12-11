@@ -4,7 +4,7 @@ import type { AppCtx } from "../kamski.server.ts";
 export const mode = "ssr";
 export const streaming = true;
 
-export const cache = { tags: ["stream"], ttl: 60 };
+export const cache = { tags: ["stream"], ttlSeconds: 60 };
 
 export function load({ ctx }: { ctx: AppCtx }) {
   ctx.counter.count += 1;

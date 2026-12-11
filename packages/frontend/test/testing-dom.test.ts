@@ -33,7 +33,7 @@ describe("mirrorCsrfCookie in a document", () => {
   it("honors a custom cookie name", async () => {
     const fetchFn = mirrorCsrfCookie(
       responding(["my_csrf=token-3; Path=/", "kamski_csrf=token-other; Path=/"]),
-      { cookieName: "my_csrf" },
+      { csrfCookieName: "my_csrf" },
     );
     await fetchFn("http://localhost/api/login");
     expect(document.cookie).toContain("my_csrf=token-3");

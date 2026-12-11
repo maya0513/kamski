@@ -1,13 +1,15 @@
 import { join, resolve } from "node:path";
+import type { ListenOptions, ServerHandle } from "@kamski-js/backend/node";
 import { buildAndLoadApp } from "../build/build.ts";
 import type { KamskiConfig } from "../config.ts";
 import { createRuntimeApp, createRuntimeHandler, type RuntimeEntry } from "../routing/runtime.ts";
 import { createStaticResolver } from "./static-files.ts";
 
-export interface BunServer {
-  port: number;
-  close(): Promise<void>;
-}
+export type { ServerHandle } from "@kamski-js/backend/node";
+
+export type BunServer = ServerHandle;
+
+export type StartBunServerOptions = ListenOptions;
 
 export interface BunApp {
   config: KamskiConfig;
@@ -70,8 +72,8 @@ export function createBunHandler(app: BunApp): (request: Request) => Promise<Res
 
 export async function startBunServer(
   rootInput: string,
-  options?: { port?: number },
-): Promise<BunServer> {
+  options?: StartBunServerOptions,
+): Promise<ServerHandle> {
   const bun = bunGlobal();
   const root = resolve(rootInput);
   const { config, entry, manifest } = await buildAndLoadApp(root),

@@ -1,6 +1,6 @@
 export const mode = "ssr";
 
-export const cache = { tags: ["numbers"], ttl: 60 };
+export const cache = { tags: ["numbers"], ttlSeconds: 60 };
 
 export function load() {
   const holder = globalThis as { kamskiDevCacheLoads?: number };

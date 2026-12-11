@@ -3,7 +3,7 @@ import type { AppCtx } from "../kamski.server.ts";
 
 export const mode = "ssr";
 
-export const cache = { tags: ["shop-notice"], ttl: 300 };
+export const cache = { tags: ["shop-notice"], ttlSeconds: 300 };
 
 export function load({ ctx }: LoadContext<AppCtx>) {
   ctx.counters.noticeVisitors += 1;

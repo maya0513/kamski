@@ -1,13 +1,15 @@
 import type { ServerResponse } from "node:http";
+import type { ListenOptions, ServerHandle } from "@kamski-js/backend/node";
 import type { ViteDevServer } from "vite-plus";
 import type { ServerEntryModule } from "../build/build.ts";
 import type { KamskiConfig } from "../config.ts";
 import type { Router } from "../routing/router.ts";
 
-export interface DevServer {
-  port: number;
-  close(): Promise<void>;
-}
+export type { ServerHandle } from "@kamski-js/backend/node";
+
+export type DevServer = ServerHandle;
+
+export type StartDevServerOptions = ListenOptions;
 
 export interface DevState {
   config: KamskiConfig;

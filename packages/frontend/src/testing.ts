@@ -23,13 +23,13 @@ export function loadProps<T extends Record<string, unknown>>(
 export type TestFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 export interface CsrfMirrorOptions {
-  cookieName?: string;
+  csrfCookieName?: string;
 }
 
 const DEFAULT_CSRF_COOKIE_NAME = "kamski_csrf";
 
 export function mirrorCsrfCookie(fetchFn: TestFetch, options?: CsrfMirrorOptions): TestFetch {
-  const cookieName = options?.cookieName ?? DEFAULT_CSRF_COOKIE_NAME,
+  const cookieName = options?.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME,
     prefix = `${cookieName}=`;
   return async (url: string, init?: RequestInit): Promise<Response> => {
     const response = await fetchFn(url, init);

@@ -1,9 +1,15 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
-export interface BackendServer {
+export interface ServerHandle {
   port: number;
   close(): Promise<void>;
+}
+
+export type BackendServer = ServerHandle;
+
+export interface ListenOptions {
+  port?: number;
 }
 
 export async function toFetchRequest(req: IncomingMessage): Promise<Request> {
@@ -70,8 +76,8 @@ export async function sendFetchResponse(
 
 export async function listen(
   handler: (request: Request) => Promise<Response>,
-  options?: { port?: number },
-): Promise<BackendServer> {
+  options?: ListenOptions,
+): Promise<ServerHandle> {
   const http: Server = createServer((req, res) => {
     (async (): Promise<void> => {
       const request = await toFetchRequest(req),

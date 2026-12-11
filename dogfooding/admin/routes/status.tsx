@@ -3,7 +3,7 @@ import type { AppCtx } from "../kamski.server.ts";
 
 export const mode = "ssr";
 
-export const cache = { tags: ["console-status"], ttl: 300 };
+export const cache = { tags: ["console-status"], ttlSeconds: 300 };
 
 export function load({ ctx }: LoadContext<AppCtx>) {
   ctx.counters.statusViews += 1;
