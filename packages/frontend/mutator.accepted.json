@@ -9,7 +9,7 @@
   },
   "14eetaxb9pn": {
     "reason": "等価: 生成コード内のコメント文字列であり、実行時の振る舞いに影響しない",
-    "where": "src/build/workers-variants.ts:128:5 \"// kamski build が生成する workers 変種の型表明。手で編集しない。\" -> \"\""
+    "where": "src/build/workers-variants.ts:119:5 \"// kamski build が生成する workers 変種の型表明。手で編集しない。\" -> \"\""
   },
   "1b2ofkk6rpn": {
     "reason": "等価: 全キーを defineProperty で定義しても、configurable/enumerable/writable は通常代入と同じであり、__proto__ の扱いも含めて生成されるオブジェクトは変わらない",
@@ -25,7 +25,7 @@
   },
   "1j4rusntcom": {
     "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない",
-    "where": "src/build/workers-variants.ts:190:17 await args.buildBundle(workersEntry, [workersVariantPlugin(… -> args.buildBundle(workersEntry, [workersVariantPlugin(args.p…"
+    "where": "src/build/workers-variants.ts:181:17 await args.buildBundle(workersEntry, [workersVariantPlugin(… -> args.buildBundle(workersEntry, [workersVariantPlugin(args.p…"
   },
   "1knqrt03iqi": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
@@ -37,7 +37,7 @@
   },
   "1wsx9s6pqxq": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
-    "where": "src/sqlite/store.ts:118:16 { tracker.reset(nextEarliest); } -> {}"
+    "where": "src/sqlite/store.ts:104:16 { tracker.reset(nextEarliest); } -> {}"
   },
   "1xdhdnzp8eg": {
     "reason": "等価: due でないときに earliest 取得クエリを batch に含めても、その結果は使われず observe 経路に進むため観測結果は変わらない",
@@ -47,13 +47,9 @@
     "reason": "等価: catch ブロックを空にしても暗黙に undefined が返り、明示的な return undefined と同じ結果になる",
     "where": "src/routing/page-cache.ts:193:11 { return undefined; } -> {}"
   },
-  "1z5jraiehec": {
-    "reason": "等価: async コールバックが返す Promise は外側の Promise に採用されるため、await の有無で結果も順序も変わらない",
-    "where": "src/build/workers-variants.ts:32:29 await collectVariantFiles(full, outDirAbs) -> collectVariantFiles(full, outDirAbs)"
-  },
   "1zals2gfp0t": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/build/workers-variants.ts:74:34 /\\.workers\\.(?<ext>ts|tsx)$/u -> /\\.workers\\.(?<ext>ts|tsx)$/"
+    "where": "src/build/workers-variants.ts:65:34 /\\.workers\\.(?<ext>ts|tsx)$/u -> /\\.workers\\.(?<ext>ts|tsx)$/"
   },
   "24f4c0vo0dz": {
     "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
@@ -77,7 +73,7 @@
   },
   "2gfe3630tik": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/build/workers-variants.ts:139:70 /[^a-zA-Z0-9]+/gu -> /[^a-zA-Z0-9]+/g"
+    "where": "src/build/workers-variants.ts:130:70 /[^a-zA-Z0-9]+/gu -> /[^a-zA-Z0-9]+/g"
   },
   "6zvz8wb5w6": {
     "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
@@ -89,7 +85,7 @@
   },
   "eyfmzv1dww": {
     "reason": "等価: due でないときに次回 earliest を計算しても、その値は使われず observe 経路に進むため観測結果は変わらない（余分な SELECT のみ）",
-    "where": "src/sqlite/store.ts:114:13 due -> true"
+    "where": "src/sqlite/store.ts:100:13 due -> true"
   },
   "huj2w4isy5": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
@@ -101,11 +97,11 @@
   },
   "jp38qm89z1": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
-    "where": "src/sqlite/store.ts:118:11 due -> false"
+    "where": "src/sqlite/store.ts:104:11 due -> false"
   },
   "k665kd4bmb": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/build/workers-variants.ts:139:37 /\\.(?:ts|tsx)$/u -> /\\.(?:ts|tsx)$/"
+    "where": "src/build/workers-variants.ts:130:37 /\\.(?:ts|tsx)$/u -> /\\.(?:ts|tsx)$/"
   },
   "mjoehkxzwn": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -113,7 +109,7 @@
   },
   "pxd880tasa": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
-    "where": "src/sqlite/store.ts:119:9 tracker.reset(nextEarliest); -> ;"
+    "where": "src/sqlite/store.ts:105:9 tracker.reset(nextEarliest); -> ;"
   },
   "sp26icf7nt": {
     "reason": "等価: 同じページの接頭辞になるレイアウト同士では、文字数と深さの順序が一致する",
