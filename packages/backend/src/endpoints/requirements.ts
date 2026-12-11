@@ -1,6 +1,7 @@
 export type RequirementResult<T> = { ok: true; value: T } | { ok: false; response: Response };
 
 export interface Requirement<T, Ctx> {
+  readonly kamskiKind?: "csrf" | "session";
   readonly name: string;
   readonly dependsOn: readonly Requirement<unknown, Ctx>[];
   resolve(
@@ -30,8 +31,8 @@ function dependentRequirement<T, Ctx, D extends readonly Requirement<unknown, Ct
   dependsOn: D,
   resolve: DependentRequirementResolver<T, Ctx, D>,
 ): Requirement<T, Ctx> {
-  return {
-    dependsOn: [...dependsOn],
+  return Object.freeze({
+    dependsOn: Object.freeze([...dependsOn]),
     name,
     resolve: (
       request: Request,
@@ -39,7 +40,7 @@ function dependentRequirement<T, Ctx, D extends readonly Requirement<unknown, Ct
       resolved: readonly unknown[],
     ): Promise<RequirementResult<T>> | RequirementResult<T> =>
       resolve(request, ctx, resolved as ResolvedValues<D>),
-  };
+  });
 }
 
 export function requirement<T, Ctx>(
@@ -62,12 +63,12 @@ export function requirement<
 ): Requirement<T, Ctx> {
   if (typeof depsOrResolve === "function") {
     const resolver = depsOrResolve;
-    return {
-      dependsOn: [],
+    return Object.freeze({
+      dependsOn: Object.freeze([]),
       name,
       resolve: (request: Request, ctx: Ctx): Promise<RequirementResult<T>> | RequirementResult<T> =>
         resolver(request, ctx),
-    };
+    });
   }
   if (resolve === undefined) {
     throw new TypeError(

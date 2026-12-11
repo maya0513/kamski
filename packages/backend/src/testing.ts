@@ -33,7 +33,8 @@ function storeSetCookie(jar: Map<string, string>, setCookie: string): void {
     eq = pair.indexOf("="),
     name = eq === -1 ? pair : pair.slice(0, eq),
     value = eq === -1 ? "" : pair.slice(eq + 1);
-  if (value === "" || /max-age=0/iu.test(setCookie)) {
+  const maxAge = /(?:^|;)\s*max-age=(?<age>-?\d+)\s*(?:;|$)/iu.exec(setCookie)?.groups?.age;
+  if (value === "" || (maxAge !== undefined && Number(maxAge) <= 0)) {
     jar.delete(name);
   } else {
     jar.set(name, value);

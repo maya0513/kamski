@@ -16,10 +16,13 @@ describe("wrapped values and raw outputs", () => {
         path: "/login",
       },
       async () =>
-        withResponse({ name: "ada", secret: "do-not-leak" } as { name: string }, {
-          headers: { "x-login": "yes" },
-          setCookie: ["sid=abc; Path=/; HttpOnly", "seen=1; Path=/"],
-        }),
+        withResponse(
+          { name: "ada", secret: "do-not-leak-do-not-leak-do-not-leak" } as { name: string },
+          {
+            headers: { "x-login": "yes" },
+            setCookie: ["sid=abc; Path=/; HttpOnly", "seen=1; Path=/"],
+          },
+        ),
     );
     const res = await caller([entryOf(loginEp)], null)("/login", { method: "POST" });
     expect(res.status).toBe(200);

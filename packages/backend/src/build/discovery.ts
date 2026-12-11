@@ -1,4 +1,4 @@
-import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, realpath, rename, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isEndpoint } from "../endpoints/endpoint.ts";
@@ -22,6 +22,9 @@ async function scanFiles(dir: string, base: string): Promise<string[]> {
     groups = await Promise.all(
       entries.map(async (entry): Promise<string[]> => {
         const full = join(dir, entry.name);
+        if (entry.isSymbolicLink() || entry.name.startsWith(".")) {
+          return [];
+        }
         if (entry.isDirectory()) {
           const nested = await scanFiles(full, base);
           return nested;
@@ -35,10 +38,19 @@ async function scanFiles(dir: string, base: string): Promise<string[]> {
 export async function discoverEndpoints(endpointsDir: string): Promise<DiscoveredEndpoint[]> {
   const base = resolve(endpointsDir),
     scanned = await scanFiles(base, base),
-    files = scanned.filter((file) => file.endsWith(".ts")).toSorted(),
+    files = scanned
+      .filter(
+        (file) =>
+          file.endsWith(".ts") &&
+          !file.endsWith(".d.ts") &&
+          !file.endsWith(".test.ts") &&
+          !file.endsWith(".spec.ts"),
+      )
+      .toSorted(),
     discovered: DiscoveredEndpoint[] = [];
   for (const file of files) {
-    const loaded = (await import(pathToFileURL(join(base, file)).href)) as { default?: unknown },
+    const realFile = await realpath(join(base, file));
+    const loaded = (await import(pathToFileURL(realFile).href)) as { default?: unknown },
       candidate: unknown = loaded.default;
     if (candidate !== undefined) {
       if (!isEndpoint(candidate)) {
@@ -85,9 +97,11 @@ export async function buildRouteTable(options: BuildRouteTableOptions): Promise<
   const dispatchModule =
     options.dispatchModule ?? fileURLToPath(new URL("../endpoints/dispatch.ts", import.meta.url));
   await mkdir(dirname(options.outFile), { recursive: true });
+  const tmpFile = `${options.outFile}.tmp-${process.pid}`;
   await writeFile(
-    options.outFile,
+    tmpFile,
     routeTableSource(entries, resolve(options.endpointsDir), dispatchModule),
   );
+  await rename(tmpFile, options.outFile);
   return entries;
 }

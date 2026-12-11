@@ -3,6 +3,16 @@ import type { Schema } from "../validation/schema.ts";
 
 const INVALID_ESCAPE = /%(?![0-9A-Fa-f]{2})/u;
 
+function hasControl(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.codePointAt(i) as number;
+    if (code < 32 || code === 127) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function decodeSegment(segment: string): string {
   if (!segment.includes("%")) {
     return segment;
@@ -39,7 +49,10 @@ export function matchSegments(
   let i = 0;
   for (const segment of pattern) {
     if (segment.kind === "rest") {
-      params ??= {};
+      if (path.slice(i).some((part) => hasControl(part))) {
+        return null;
+      }
+      params ??= Object.create(null) as Record<string, string>;
       params[segment.name] = path.slice(i).join("/");
       return params;
     }
@@ -52,7 +65,10 @@ export function matchSegments(
         return null;
       }
     } else {
-      params ??= {};
+      if (hasControl(actual)) {
+        return null;
+      }
+      params ??= Object.create(null) as Record<string, string>;
       params[segment.name] = actual;
     }
     i += 1;
@@ -82,7 +98,10 @@ function computeArrayFieldKeys(schema: Schema<unknown>): ReadonlySet<string> {
   const keys = new Set<string>();
   for (const [key, field] of Object.entries(description.shape)) {
     const inner = field.kind === "optional" ? field.inner : field;
-    if (inner.kind === "array") {
+    if (
+      inner.kind === "array" ||
+      (inner.kind === "union" && inner.options.some((option) => option.kind === "array"))
+    ) {
       keys.add(key);
     }
   }
@@ -93,7 +112,10 @@ export function queryRecord(
   url: URL,
   arrayKeys: ReadonlySet<string> = NO_ARRAY_KEYS,
 ): Record<string, string | string[]> {
-  const out: Record<string, string | string[]> = {};
+  const out: Record<string, string | string[]> = Object.create(null) as Record<
+    string,
+    string | string[]
+  >;
   for (const [key, value] of url.searchParams) {
     if (arrayKeys.has(key)) {
       const existing = out[key];

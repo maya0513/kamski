@@ -142,7 +142,10 @@ describe("the session manager on the sqlite store", () => {
         set: async (id: string, data: Data, options): Promise<void> =>
           temp.store.set(id, data, options),
       },
-      sessions = createSessionManager<Data>({ secret: "test-secret", store: counting }),
+      sessions = createSessionManager<Data>({
+        secret: "test-secret-test-secret-test-secret",
+        store: counting,
+      }),
       sessionReq = sessions.sessionRequirement(),
       csrfReq = sessions.csrfRequirement(sessionReq),
       { session, setCookie } = await sessions.createSession({ userId: "7" }),

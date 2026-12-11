@@ -45,6 +45,10 @@ export interface SessionManager<T> {
   ): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }>;
   readSession(request: Request): Promise<Session<T> | null>;
   updateSession(id: string, data: T): Promise<void>;
+  rotateSession(
+    request: Request,
+    data: T,
+  ): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }>;
   destroySession(request: Request): Promise<{ setCookie: string; csrfSetCookie: string }>;
   destroySessionById(id: string): Promise<{ setCookie: string; csrfSetCookie: string }>;
   issueCsrfToken(sessionId: string): Promise<string>;
@@ -52,14 +56,74 @@ export interface SessionManager<T> {
   csrfRequirement(session: Requirement<SessionContext<T>, unknown>): Requirement<true, unknown>;
 }
 
-export function createSessionManager<T>(options: SessionManagerOptions<T>): SessionManager<T> {
-  if (options.secret.length === 0) {
-    throw new TypeError("session secret must not be empty");
+const COOKIE_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
+
+function originAllowed(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (origin === null) {
+    return true;
   }
+  try {
+    const host = request.headers.get("host") ?? new URL(request.url).host;
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+function assertSessionOptions<T>(options: SessionManagerOptions<T>): void {
+  if (new TextEncoder().encode(options.secret).length < 32) {
+    throw new TypeError("session secret must be at least 32 bytes");
+  }
+  if (
+    options.ttlSeconds !== undefined &&
+    (!Number.isFinite(options.ttlSeconds) || options.ttlSeconds <= 0)
+  ) {
+    throw new TypeError("ttlSeconds must be a positive finite number");
+  }
+  for (const name of [options.cookieName, options.csrfCookieName]) {
+    if (name !== undefined && !COOKIE_NAME.test(name)) {
+      throw new TypeError("cookie names must be RFC 6265 tokens");
+    }
+  }
+  if (
+    (options.cookieName ?? DEFAULT_COOKIE_NAME) ===
+    (options.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME)
+  ) {
+    throw new TypeError("session and CSRF cookie names must differ");
+  }
+}
+
+function csrfRequirementFor<T>(
+  issueCsrfToken: (sessionId: string) => Promise<string>,
+  sessionReq: Requirement<SessionContext<T>, unknown>,
+): Requirement<true, unknown> {
+  return {
+    ...requirement(
+      "csrf",
+      [sessionReq],
+      async (request, _ctx, [session]): Promise<RequirementResult<true>> => {
+        if (request.headers.get("sec-fetch-site") === "cross-site" || !originAllowed(request)) {
+          return { ok: false, response: json(403, { error: "csrf_failed" }) };
+        }
+        const token = request.headers.get("x-csrf-token"),
+          expected = await issueCsrfToken(session.id);
+        if (token === null || !timingSafeEqual(token, expected)) {
+          return { ok: false, response: json(403, { error: "csrf_failed" }) };
+        }
+        return { ok: true, value: true };
+      },
+    ),
+    kamskiKind: "csrf",
+  };
+}
+
+export function createSessionManager<T>(options: SessionManagerOptions<T>): SessionManager<T> {
+  assertSessionOptions(options);
   const { store } = options,
     cookieName = options.cookieName ?? DEFAULT_COOKIE_NAME,
     csrfCookieName = options.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME,
-    secure = options.secure ?? false,
+    secure = options.secure ?? true,
     sliding = resolveSlidingExpiration(options.slidingExpiration, options.ttlSeconds),
     maxLifetimeMs = sliding?.maxLifetimeMs,
     sign = createSigner(options.secret),
@@ -95,14 +159,19 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
       !renewedRequests.has(request)
     ) {
       renewedRequests.add(request);
+      const current = await store.get(id);
+      if (current === undefined || sessionEntryExpired(current)) {
+        return null;
+      }
       const ttlSeconds =
         remainingMs === undefined
           ? sliding.ttlSeconds
           : Math.min(sliding.ttlSeconds, remainingMs / 1000);
-      await store.set(id, entry.data, { ttlSeconds });
+      await store.set(id, current.data, { ttlSeconds });
       const maxAge = Math.floor(ttlSeconds);
       queueResponseSetCookie(request, await cookies.sessionCookieFor(id, maxAge));
       queueResponseSetCookie(request, await cookies.csrfCookieFor(id, maxAge));
+      return { data: current.data, id };
     }
     return { data: entry.data, id };
   };
@@ -115,34 +184,21 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
       setCookie: cookies.clearedSessionCookie(),
     };
   };
+  const issueSession = async (
+    data: T,
+  ): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }> => {
+    const id =
+      maxLifetimeMs === undefined ? crypto.randomUUID() : `${Date.now()}.${crypto.randomUUID()}`;
+    await store.set(id, data, { ttlSeconds: options.ttlSeconds });
+    return {
+      csrfSetCookie: await cookies.csrfCookieFor(id),
+      session: { data, id },
+      setCookie: await cookies.sessionCookieFor(id),
+    };
+  };
   return {
-    createSession: async (
-      data: T,
-    ): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }> => {
-      const id =
-        maxLifetimeMs === undefined ? crypto.randomUUID() : `${Date.now()}.${crypto.randomUUID()}`;
-      await store.set(id, data, { ttlSeconds: options.ttlSeconds });
-      return {
-        csrfSetCookie: await cookies.csrfCookieFor(id),
-        session: { data, id },
-        setCookie: await cookies.sessionCookieFor(id),
-      };
-    },
-    csrfRequirement: (
-      sessionReq: Requirement<SessionContext<T>, unknown>,
-    ): Requirement<true, unknown> =>
-      requirement(
-        "csrf",
-        [sessionReq],
-        async (request, _ctx, [session]): Promise<RequirementResult<true>> => {
-          const token = request.headers.get("x-csrf-token"),
-            expected = await issueCsrfToken(session.id);
-          if (token === null || !timingSafeEqual(token, expected)) {
-            return { ok: false, response: json(403, { error: "csrf_failed" }) };
-          }
-          return { ok: true, value: true };
-        },
-      ),
+    createSession: issueSession,
+    csrfRequirement: (sessionReq) => csrfRequirementFor(issueCsrfToken, sessionReq),
     destroySession: async (
       request: Request,
     ): Promise<{ setCookie: string; csrfSetCookie: string }> => {
@@ -158,8 +214,18 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     destroySessionById,
     issueCsrfToken,
     readSession,
-    sessionRequirement: (): Requirement<SessionContext<T>, unknown> =>
-      requirement<SessionContext<T>, unknown>("session", async (request) => {
+    rotateSession: async (
+      request: Request,
+      data: T,
+    ): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }> => {
+      const oldId = await verifiedSessionId(request);
+      if (oldId !== null) {
+        await store.delete(oldId);
+      }
+      return issueSession(data);
+    },
+    sessionRequirement: (): Requirement<SessionContext<T>, unknown> => ({
+      ...requirement<SessionContext<T>, unknown>("session", async (request) => {
         const session = await readSession(request);
         if (session === null) {
           return { ok: false, response: json(401, { error: "unauthorized" }) };
@@ -176,19 +242,29 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
         };
         return { ok: true, value: { data: session.data, destroy, id: session.id } };
       }),
+      kamskiKind: "session",
+    }),
     updateSession: async (id: string, data: T): Promise<void> => {
-      if (sliding?.maxLifetimeMs === undefined) {
-        await store.set(id, data, { ttlSeconds: options.ttlSeconds });
+      if (sliding?.maxLifetimeMs !== undefined) {
+        const remainingMs = capRemainingMs(id, sliding.maxLifetimeMs);
+        if (remainingMs <= 0) {
+          await store.delete(id);
+          return;
+        }
+        const existing = await store.get(id);
+        if (existing === undefined || sessionEntryExpired(existing)) {
+          return;
+        }
+        await store.set(id, data, {
+          ttlSeconds: Math.min(sliding.ttlSeconds, remainingMs / 1000),
+        });
         return;
       }
-      const remainingMs = capRemainingMs(id, sliding.maxLifetimeMs);
-      if (remainingMs <= 0) {
-        await store.delete(id);
+      const existing = await store.get(id);
+      if (existing === undefined || sessionEntryExpired(existing)) {
         return;
       }
-      await store.set(id, data, {
-        ttlSeconds: Math.min(sliding.ttlSeconds, remainingMs / 1000),
-      });
+      await store.set(id, data, { ttlSeconds: options.ttlSeconds });
     },
   };
 }

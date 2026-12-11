@@ -93,11 +93,11 @@ describe("requirement dependencies in endpoint declarations", () => {
   });
 
   it("rejects a requirement that depends on itself", () => {
-    const selfish = requirement<number, unknown>("selfish", () => ({ ok: true, value: 0 }));
-    (selfish.dependsOn as (typeof selfish)[]).push(selfish);
+    const inner = requirement<number, unknown>("selfish", () => ({ ok: true, value: 0 }));
+    const selfish = { ...inner, dependsOn: [inner] };
     expect(() =>
       endpoint({ auth: { requires: [selfish] }, method: "GET", output, path: "/self" }, okHandler),
-    ).toThrow("does not appear before it in auth.requires");
+    ).toThrow("is not listed in auth.requires");
   });
 
   it("rejects the same requirement listed twice", () => {

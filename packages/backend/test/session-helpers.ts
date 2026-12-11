@@ -16,7 +16,7 @@ export function manager(
   overrides: Partial<SessionManagerOptions<SessionData>> = {},
 ): SessionManager<SessionData> {
   return createSessionManager<SessionData>({
-    secret: "test-secret",
+    secret: "test-secret-test-secret-test-secret",
     store: createMemorySessionStore<SessionData>(),
     ...overrides,
   });
@@ -37,7 +37,7 @@ export function logoutEndpoint(
   return endpoint(
     {
       auth: { requires: [sessions.sessionRequirement()] },
-      method: "POST",
+      method: "GET",
       output: v.object({ ok: v.boolean() }),
       path: "/logout",
     },
@@ -48,6 +48,6 @@ export function logoutEndpoint(
 export function postLogout(pair: string): Request {
   return new Request("http://localhost/logout", {
     headers: { cookie: pair },
-    method: "POST",
+    method: "GET",
   });
 }

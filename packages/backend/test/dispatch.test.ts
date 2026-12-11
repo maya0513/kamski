@@ -135,6 +135,7 @@ describe("body validation", () => {
   it("passes validated, stripped input to the handler", async () => {
     const res = await caller([entryOf(echoEp)], null)("/echo", {
       body: JSON.stringify({ user: { name: "aya", zip: "100", extra: 1 }, other: true }),
+      headers: { "content-type": "application/json" },
       method: "POST",
     });
     expect(res.status).toBe(200);
@@ -146,6 +147,7 @@ describe("body validation", () => {
     const call = caller([entryOf(echoEp)], null);
     const nested = await call("/echo", {
       body: JSON.stringify({ user: { name: "aya", zip: "ab" } }),
+      headers: { "content-type": "application/json" },
       method: "POST",
     });
     expect(nested.status).toBe(400);
@@ -159,7 +161,13 @@ describe("body validation", () => {
         },
       ],
     });
-    const invalid = await call("/echo", { body: "{oops", method: "POST" });
+    const invalid = await call("/echo", {
+      body: "{oops",
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+    const wrongType = await call("/echo", { body: "{}", method: "POST" });
+    expect(wrongType.status).toBe(415);
     expect(invalid.status).toBe(400);
     await expect(invalid.json()).resolves.toEqual({
       error: "validation_failed",
@@ -183,7 +191,11 @@ describe("body validation", () => {
         },
       ],
     });
-    const blank = await call("/echo", { body: " ", method: "POST" });
+    const blank = await call("/echo", {
+      body: " ",
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
     expect(blank.status).toBe(400);
     await expect(blank.json()).resolves.toEqual({
       error: "validation_failed",
@@ -348,7 +360,7 @@ describe("handler results", () => {
       { auth: "public", method: "GET", output: v.object({ id: v.string() }), path: "/leaky" },
       async (_input, innerCtx): Promise<{ id: string }> => {
         seenCtx = innerCtx;
-        return { id: "1", secret: "do-not-leak" } as { id: string };
+        return { id: "1", secret: "do-not-leak-do-not-leak-do-not-leak" } as { id: string };
       },
     );
     const res = await caller([entryOf(leakyEp)], ctx)("/leaky");

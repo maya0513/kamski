@@ -7,7 +7,7 @@ import { createMemorySessionStore } from "../src/session-store.ts";
 import { v } from "../src/validation/composite.ts";
 
 const manager = createSessionManager<{ name: string }>({
-  secret: "bench-secret-bench-secret",
+  secret: "bench-secret-bench-secret-bench",
   store: createMemorySessionStore(),
 });
 const { session, setCookie } = await manager.createSession({ name: "Ada" });

@@ -37,7 +37,21 @@ export function earliestFromD1Batch(
   return results.at(-1)?.results[0]?.earliest;
 }
 
-export function createMemorySessionStore<T>(): SessionStore<T> {
+function cloneData<T>(data: T): T {
+  try {
+    return structuredClone(data);
+  } catch {
+    return data;
+  }
+}
+
+export function createMemorySessionStore<T>(storeOptions?: {
+  maxEntries?: number;
+}): SessionStore<T> {
+  const maxEntries = storeOptions?.maxEntries ?? 100_000;
+  if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
+    throw new TypeError("maxEntries must be a positive integer");
+  }
   const sessions = new Map<string, { data: T; expiresAt: number | undefined }>();
   const tracker = new ExpiryTracker();
   return {
@@ -53,7 +67,7 @@ export function createMemorySessionStore<T>(): SessionStore<T> {
         sessions.delete(id);
         return undefined;
       }
-      return { data: entry.data, expiresAt: entry.expiresAt };
+      return { data: cloneData(entry.data), expiresAt: entry.expiresAt };
     },
     set: async (id: string, data: T, options?: SessionStoreSetOptions): Promise<void> => {
       const now = Date.now();
@@ -69,7 +83,11 @@ export function createMemorySessionStore<T>(): SessionStore<T> {
       }
       const expiresAt =
         options?.ttlSeconds === undefined ? undefined : now + options.ttlSeconds * 1000;
-      sessions.set(id, { data, expiresAt });
+      if (!sessions.has(id) && sessions.size >= maxEntries) {
+        const oldest = String(sessions.keys().next().value);
+        sessions.delete(oldest);
+      }
+      sessions.set(id, { data: cloneData(data), expiresAt });
       tracker.observe(expiresAt);
     },
   };

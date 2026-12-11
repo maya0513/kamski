@@ -29,13 +29,13 @@ export type { Segment } from "../routing/path.ts";
 export type { RouteEntry } from "./route-entry.ts";
 
 export function route(spec: RouteEntry): RouteEntry {
-  return {
+  return Object.freeze({
     auth: spec.auth,
     endpoint: spec.endpoint,
     method: spec.method,
     path: spec.path,
-    segments: spec.segments,
-  };
+    segments: Object.freeze([...spec.segments]),
+  });
 }
 
 interface RawInput {
@@ -93,7 +93,11 @@ function mergeIssueList(issues: Issue[] | null, list: Issue[]): Issue[] | null {
   if (list.length === 0) {
     return issues;
   }
-  return issues === null ? [...list] : [...issues, ...list];
+  const merged = [...(issues ?? []), ...list];
+  if (merged.length > 100) {
+    return merged.slice(0, 100);
+  }
+  return merged;
 }
 
 function mergeIssues(issues: Issue[] | null, result: Result<unknown>): Issue[] | null {
@@ -109,7 +113,35 @@ async function runEndpoint(entry: RouteEntry, raw: RawInput, run: EndpointRun): 
       notifyError(run.hooks, { ctx: run.ctx, error, snapshot: run.snapshot });
     }
   }
-  return applyQueuedSetCookies(raw.request, response ?? json(500, { error: "internal_error" }));
+  const final = response ?? json(500, { error: "internal_error" });
+  try {
+    if (!final.headers.has("x-content-type-options")) {
+      final.headers.set("x-content-type-options", "nosniff");
+    }
+    if (entry.endpoint.access.kind === "required" && !final.headers.has("cache-control")) {
+      final.headers.set("cache-control", "no-store");
+    }
+    return applyQueuedSetCookies(raw.request, final);
+  } catch {
+    const headers = new Headers(final.headers);
+    const setCookies = final.headers.getSetCookie();
+    if (setCookies.length > 0) {
+      headers.delete("set-cookie");
+      for (const setCookie of setCookies) {
+        headers.append("set-cookie", setCookie);
+      }
+    }
+    if (!headers.has("x-content-type-options")) {
+      headers.set("x-content-type-options", "nosniff");
+    }
+    if (entry.endpoint.access.kind === "required" && !headers.has("cache-control")) {
+      headers.set("cache-control", "no-store");
+    }
+    return applyQueuedSetCookies(
+      raw.request,
+      new Response(final.body, { headers, status: final.status, statusText: final.statusText }),
+    );
+  }
 }
 
 async function runEndpointChecked(
@@ -178,6 +210,14 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
   );
 }
 
+function mediaEssence(value: string | null): string {
+  if (value === null) {
+    return "";
+  }
+  const semi = value.indexOf(";");
+  return (semi === -1 ? value : value.slice(0, semi)).trim().toLowerCase();
+}
+
 function valueResponse(output: Endpoint["output"], value: unknown, run: EndpointRun): Response {
   if (isSseOutput(output)) {
     return isAsyncIterable(value)
@@ -189,7 +229,12 @@ function valueResponse(output: Endpoint["output"], value: unknown, run: Endpoint
       : json(500, { error: "response_validation_failed" });
   }
   if (isRawOutput(output)) {
-    return value instanceof Response ? value : json(500, { error: "response_validation_failed" });
+    if (!(value instanceof Response)) {
+      return json(500, { error: "response_validation_failed" });
+    }
+    const declared = mediaEssence(output.contentType),
+      actual = mediaEssence(value.headers.get("content-type"));
+    return actual === declared ? value : json(500, { error: "response_validation_failed" });
   }
   if (value instanceof Response) {
     return value;
@@ -202,6 +247,9 @@ function valueResponse(output: Endpoint["output"], value: unknown, run: Endpoint
   const response = json(200, checked.value);
   if (wrapped !== null) {
     for (const [name, headerValue] of Object.entries(wrapped.headers)) {
+      if (name.toLowerCase() === "content-type") {
+        return json(500, { error: "response_validation_failed" });
+      }
       response.headers.set(name, headerValue);
     }
     for (const setCookie of wrapped.setCookies) {
@@ -228,8 +276,11 @@ export async function dispatchRequest(
   options: DispatchRequestOptions,
 ): Promise<Response | null> {
   const { hooks } = options,
-    maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES,
-    url = new URL(request.url),
+    maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
+  if (!Number.isInteger(maxBodyBytes) || maxBodyBytes <= 0) {
+    throw new TypeError("maxBodyBytes must be a positive integer");
+  }
+  const url = new URL(request.url),
     path = splitPath(url.pathname),
     snapshot = hooks === undefined || !hasHookCallbacks(hooks) ? null : requestSnapshot(request);
   let pathMatched = false;

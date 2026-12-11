@@ -22,7 +22,7 @@ describe("sse output", () => {
     const declared = sse(events);
     expect(isSseOutput(declared)).toBe(true);
     expect(declared.contentType).toBe("text/event-stream");
-    expect(declared.events).toBe(events);
+    expect(declared.events).toStrictEqual(events);
     expect(isSseOutput(v.string())).toBe(false);
     expect(isSseOutput(raw("text/event-stream"))).toBe(false);
     expect(isSseOutput(null)).toBe(false);

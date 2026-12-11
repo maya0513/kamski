@@ -1,4 +1,8 @@
 {
+  "105w5wftoqy": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/endpoints/body.ts:231:22 /\\S/u -> /\\S/"
+  },
   "10bmqnuuebu": {
     "reason": "等価: ブランドの symbol はモジュール非公開で、オブジェクトでない値がそのプロパティを持つことはできない。typeof の条件は到達不能な防御であり、判定結果は変わらない",
     "where": "src/endpoints/outputs.ts:33:5 typeof value === \"object\" -> true"
@@ -15,9 +19,21 @@
     "reason": "等価: 共有の空集合の代わりに新しい空集合を返しても、呼び出し側は has() でしか使わないため観測できない",
     "where": "src/routing/match.ts:89:10 keys.size === 0 -> false"
   },
+  "149sndtvaxd": {
+    "reason": "等価: queued cookie が空の場合は append ループも実行されず同じ応答が返る。clone 経路では Headers コピー時点で既存 set-cookie が保持され、削除・再追加の有無や空ヘッダー名への append 失敗後の clone でも最終的な set-cookie 列は変わらない",
+    "where": "src/endpoints/queued-cookies.ts:38:28 { return response; } -> {}"
+  },
+  "14ovbrcxrcx": {
+    "reason": "等価: issue 上限は appendIssues/merge の slice(0,100) が常に担保するため、境界条件や早期 break の有無では最終的な issue 列は変わらない",
+    "where": "src/validation/composite.ts:64:15 issues.length >= MAX_ISSUES -> false"
+  },
   "15vpr9tlgg": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/match.ts:7:31 { return segment; } -> {}"
+  },
+  "18bz3kf15dg": {
+    "reason": "等価: queued cookie が空の場合は append ループも実行されず同じ応答が返る。clone 経路では Headers コピー時点で既存 set-cookie が保持され、削除・再追加の有無や空ヘッダー名への append 失敗後の clone でも最終的な set-cookie 列は変わらない",
+    "where": "src/endpoints/queued-cookies.ts:49:9 existing.length > 0 -> false"
   },
   "18ep6fbyocz": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
@@ -47,21 +63,29 @@
     "reason": "等価: ルートインデックスの再構築とキャッシュは性能のみに影響し、返る候補集合は変わらない",
     "where": "src/endpoints/dispatch-index.ts:80:5 indexCache.set(routes, index); -> ;"
   },
+  "1acyiacsbr9": {
+    "reason": "等価: 重複 cookie の sentinel はキーで判定され値は読まれないため、sentinel の値の表記では結果は変わらない",
+    "where": "src/session-cookies.ts:41:46 \"\" -> \"Stryker was here!\""
+  },
   "1duraqzquod": {
     "reason": "等価: 非文字列 data の早期削除を消しても、直後の JSON.parse が失敗して catch 側で同じ行を削除し undefined を返すため観測結果は変わらない",
     "where": "src/sqlite/store.ts:41:24 { driver.close(); } -> {}"
   },
-  "1dwc0qo1f8z": {
-    "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない。途中に try/catch や値による分岐はない",
-    "where": "src/endpoints/requirements.ts:67:24 await resolver(request, ctx) -> resolver(request, ctx)"
+  "1dxs70frmwx": {
+    "reason": "等価: issue 上限は appendIssues/merge の slice(0,100) が常に担保するため、境界条件や早期 break の有無では最終的な issue 列は変わらない",
+    "where": "src/validation/composite.ts:43:10 merged.length > MAX_ISSUES -> merged.length >= MAX_ISSUES"
   },
   "1exedb6w9jz": {
     "reason": "等価: param 先頭ルートを root 候補に含めても、空パスには param セグメントが一致しないため照合結果は変わらない",
     "where": "src/endpoints/dispatch-index.ts:57:11 first.kind === \"rest\" -> true"
   },
-  "1guhouyltcp": {
-    "reason": "等価: object スキーマの childPath 初期値は、問題を記録する前に必ずキーで上書きされるため、初期値の文字列は観測されない",
-    "where": "src/validation/composite.ts:114:48 \"\" -> \"Stryker was here!\""
+  "1gmjkhheb06": {
+    "reason": "等価: queued cookie が空の場合は append ループも実行されず同じ応答が返る。clone 経路では Headers コピー時点で既存 set-cookie が保持され、削除・再追加の有無や空ヘッダー名への append 失敗後の clone でも最終的な set-cookie 列は変わらない",
+    "where": "src/endpoints/queued-cookies.ts:49:9 existing.length > 0 -> true"
+  },
+  "1hgnxlfi7wz": {
+    "reason": "等価: clone 経路では new Headers(response.headers) の時点で既存 set-cookie が保持されるため、削除・再追加の条件や実行有無では最終的な set-cookie 列は変わらない",
+    "where": "src/endpoints/dispatch.ts:128:32 { headers.delete(\"set-cookie\"); for (const setCookie of set… -> {}"
   },
   "1ja0anuc7j3": {
     "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
@@ -71,9 +95,17 @@
     "reason": "等価: rest は常に最終セグメントであり、後続のキー文字は | (124) で c (99) より大きいため、c: プレフィックスを消してもセグメント間の順序は変わらない",
     "where": "src/routing/route-table.ts:65:44 \"c:\" -> \"\""
   },
+  "1k5u82xawjs": {
+    "reason": "等価: clone 経路では new Headers(response.headers) の時点で既存 set-cookie が保持されるため、削除・再追加の条件や実行有無では最終的な set-cookie 列は変わらない",
+    "where": "src/endpoints/dispatch.ts:128:9 setCookies.length > 0 -> true"
+  },
   "1lzowscb7lk": {
     "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
     "where": "src/session-store.ts:65:18 { tracker.observe(entry.expiresAt); } -> {}"
+  },
+  "1mxt4t2939d": {
+    "reason": "等価: 追加反復では codePointAt が undefined となり制御文字判定は偽になるため、hasControl の結果は変わらない",
+    "where": "src/routing/match.ts:7:19 i < value.length -> i <= value.length"
   },
   "1nxxlx0gedv": {
     "reason": "等価: リクエスト単位の検証結果メモ化は性能のみのためのもので、再検証しても同じセッション ID か null を返す",
@@ -103,9 +135,13 @@
     "reason": "等価: ドットを含まないクッキー値は、早期 return を消しても末尾を除いた部分の署名との比較に進み、一致するには HMAC の固定点が必要で実質到達不能。結果は null のまま変わらない",
     "where": "src/session-cookies.ts:103:9 dot === -1 -> false"
   },
-  "1qym7goypg": {
-    "reason": "等価: hooks スナップショットは作られるが、全ての使用箇所が hooks の有無でガードされているため、ゲートを常に偽にしても振る舞いは変わらず性能のみの差",
-    "where": "src/endpoints/dispatch.ts:211:16 hooks === undefined || !hasHookCallbacks(hooks) -> false"
+  "1ridlbgtc8l": {
+    "reason": "等価: mediaEssence は宣言側と実応答側の両辺に同じ変換をかけるため、空文字の表記や大文字小文字変換の向きでは等値比較の結果は変わらない。宣言側が空になることは raw の検証で防がれる",
+    "where": "src/endpoints/dispatch.ts:215:12 \"\" -> \"Stryker was here!\""
+  },
+  "1ruyupo1x0e": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/endpoints/outputs.ts:29:6 /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+\\/[!#$%&'*+\\-.^_`|~0-9A-Za-z]… -> /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+\\/[!#$%&'*+\\-.^_`|~0-9A-Za-z]…"
   },
   "1tjcaac8jwb": {
     "reason": "等価: UTF-8 バイト長は文字列長以上であり、3 倍以下なら必ず上限以下になるため、早期判定は encode して数える本体の判定と常に一致する。content-length が欠落した場合は Number(null)=0 で上限を超えず、本体の判定に落ちても結果は同じ",
@@ -119,9 +155,13 @@
     "reason": "等価: dot が 0 のとき接頭辞は空文字列で数字判定に落ち、dot が -1 のときはどちらの条件でも真になるため、判定結果は変わらない",
     "where": "src/session-sliding.ts:49:7 dot <= 0 -> false"
   },
-  "1xgm504l6py": {
-    "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない。途中に try/catch や値による分岐はない",
-    "where": "src/endpoints/body.ts:66:18 await readChunks(body.getReader(), { chunks: [], limit, tot… -> readChunks(body.getReader(), { chunks: [], limit, total: 0 …"
+  "1witrzto2hm": {
+    "reason": "等価: 空のヘッダー名への has/set は Headers が例外を投げ、dispatch の clone 経路が正しいヘッダーを設定するため最終応答は変わらない",
+    "where": "src/endpoints/dispatch.ts:122:25 \"cache-control\" -> \"\""
+  },
+  "1xuuefnmwos": {
+    "reason": "等価: issue 上限は appendIssues/merge の slice(0,100) が常に担保するため、境界条件や早期 break の有無では最終的な issue 列は変わらない",
+    "where": "src/validation/composite.ts:64:44 { break; } -> {}"
   },
   "1z5s40t0o0b": {
     "reason": "等価: JSON.parse の catch ブロックを空にしても関数は暗黙に undefined を返し、壊れた値の扱いは変わらない",
@@ -138,6 +178,10 @@
   "21oj3bs28d3": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/match.ts:10:7 INVALID_ESCAPE.test(segment) -> false"
+  },
+  "21vefrahm9y": {
+    "reason": "等価: mediaEssence は宣言側と実応答側の両辺に同じ変換をかけるため、空文字の表記や大文字小文字変換の向きでは等値比較の結果は変わらない。宣言側が空になることは raw の検証で防がれる",
+    "where": "src/endpoints/dispatch.ts:218:62 toLowerCase -> toUpperCase"
   },
   "2264vwexf4k": {
     "reason": "等価: observe は最小値を保持するだけであり、等しい値を代入しても earliest は変わらない",
@@ -175,17 +219,45 @@
     "reason": "等価: rest セグメントは最終位置でなければならず、後続セグメントの解析前に parsePath が例外を投げるため、この names.add が重複検出に使われることはない",
     "where": "src/routing/path.ts:17:5 names.add(name); -> ;"
   },
+  "2bu6xj3fxjx": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/session-cookies.ts:112:10 /^(?:\\d+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}… -> /^(?:\\d+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}…"
+  },
+  "2ch6eoa9snh": {
+    "reason": "等価: issue 上限は appendIssues/merge の slice(0,100) が常に担保するため、境界条件や早期 break の有無では最終的な issue 列は変わらない",
+    "where": "src/validation/composite.ts:43:10 merged.length > MAX_ISSUES -> true"
+  },
+  "2ck3plx2kja": {
+    "reason": "等価: 空のヘッダー名への has/set は Headers が例外を投げ、dispatch の clone 経路が正しいヘッダーを設定するため最終応答は変わらない",
+    "where": "src/endpoints/dispatch.ts:118:28 \"x-content-type-options\" -> \"\""
+  },
+  "2dor8qktizx": {
+    "reason": "等価: issue 上限は appendIssues/merge の slice(0,100) が常に担保するため、境界条件や早期 break の有無では最終的な issue 列は変わらない",
+    "where": "src/endpoints/dispatch.ts:97:7 merged.length > 100 -> true"
+  },
+  "2e2js0mns4q": {
+    "reason": "等価: clone 経路では new Headers(response.headers) の時点で既存 set-cookie が保持されるため、削除・再追加の条件や実行有無では最終的な set-cookie 列は変わらない",
+    "where": "src/endpoints/dispatch.ts:128:9 setCookies.length > 0 -> setCookies.length <= 0"
+  },
+  "2e2kj55vcfb": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/endpoints/body.ts:223:54 /^[^/]+\\/[^/]+\\+json$/u -> /^[^/]+\\/[^/]+\\+json$/"
+  },
   "2eml2s0fteq": {
     "reason": "等価: sortKey はメソッド・パス・ファイルを含み、重複は宣言時に弾かれるため等しいキーの組は存在しない。< と <= で並び替え結果は変わらない",
     "where": "src/routing/route-table.ts:100:38 sortKey(a) < sortKey(b) -> sortKey(a) <= sortKey(b)"
+  },
+  "2f6rkp3ybxw": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/session.ts:59:21 /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$/u -> /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$/"
   },
   "2nyvrx3ndf": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
     "where": "src/sqlite/store.ts:73:11 due -> false"
   },
-  "3y5o8rw5ws": {
-    "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない。途中に try/catch や値による分岐はない",
-    "where": "src/endpoints/requirements.ts:37:22 await resolve(request, ctx, resolved as ResolvedValues<D>) -> resolve(request, ctx, resolved as ResolvedValues<D>)"
+  "4d4q2l1wix": {
+    "reason": "等価: 空のヘッダー名への has/set は Headers が例外を投げ、dispatch の clone 経路が正しいヘッダーを設定するため最終応答は変わらない",
+    "where": "src/endpoints/dispatch.ts:119:25 \"x-content-type-options\" -> \"\""
   },
   "4jmdydj8tu": {
     "reason": "等価: due でないときに次回 earliest を計算しても、その値は使われず observe 経路に進むため観測結果は変わらない（余分な SELECT のみ）",
@@ -195,9 +267,21 @@
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/match.ts:7:7 !segment.includes(\"%\") -> false"
   },
+  "5uwg558vk0": {
+    "reason": "等価: queued cookie が空の場合は append ループも実行されず同じ応答が返る。clone 経路では Headers コピー時点で既存 set-cookie が保持され、削除・再追加の有無や空ヘッダー名への append 失敗後の clone でも最終的な set-cookie 列は変わらない",
+    "where": "src/endpoints/queued-cookies.ts:49:9 existing.length > 0 -> existing.length >= 0"
+  },
   "6z1neii8nh": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
     "where": "src/session-cookies.ts:82:9 signCache.size >= SIGN_CACHE_LIMIT -> false"
+  },
+  "7nvpr5mrs3": {
+    "reason": "等価: queued cookie が空の場合は append ループも実行されず同じ応答が返る。clone 経路では Headers コピー時点で既存 set-cookie が保持され、削除・再追加の有無や空ヘッダー名への append 失敗後の clone でも最終的な set-cookie 列は変わらない",
+    "where": "src/endpoints/queued-cookies.ts:38:7 queued.length === 0 -> false"
+  },
+  "976osahuda": {
+    "reason": "等価: issue 上限は appendIssues/merge の slice(0,100) が常に担保するため、境界条件や早期 break の有無では最終的な issue 列は変わらない",
+    "where": "src/validation/composite.ts:64:15 issues.length >= MAX_ISSUES -> issues.length > MAX_ISSUES"
   },
   "a3uyppvofp": {
     "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
@@ -206,6 +290,10 @@
   "bv18jx2h4q": {
     "reason": "等価: timingSafeEqual は長さの差を diff の初期値に含み、ループは最大長まで走査する。長さ一致の事前判定を常に真にしても、max を min にしても、上限を <= にしても、長さが異なる場合は初期 diff=1 が残り、同じ長さの場合は全バイトを比較するため、比較結果は変わらない",
     "where": "src/session-cookies.ts:21:23 max -> min"
+  },
+  "egvkdwedlf": {
+    "reason": "等価: queued cookie が空の場合は append ループも実行されず同じ応答が返る。clone 経路では Headers コピー時点で既存 set-cookie が保持され、削除・再追加の有無や空ヘッダー名への append 失敗後の clone でも最終的な set-cookie 列は変わらない",
+    "where": "src/endpoints/queued-cookies.ts:49:9 existing.length > 0 -> existing.length <= 0"
   },
   "gahvz6nwot": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
@@ -227,17 +315,29 @@
     "reason": "等価: timingSafeEqual は長さの差を diff の初期値に含み、ループは最大長まで走査する。長さ一致の事前判定を常に真にしても、max を min にしても、上限を <= にしても、長さが異なる場合は初期 diff=1 が残り、同じ長さの場合は全バイトを比較するため、比較結果は変わらない",
     "where": "src/session-cookies.ts:20:14 aBytes.length === bBytes.length -> true"
   },
+  "hqhz79z5xg": {
+    "reason": "等価: clone 経路では new Headers(response.headers) の時点で既存 set-cookie が保持されるため、削除・再追加の条件や実行有無では最終的な set-cookie 列は変わらない",
+    "where": "src/endpoints/dispatch.ts:128:9 setCookies.length > 0 -> setCookies.length >= 0"
+  },
   "hs2pqmfw3t": {
     "reason": "等価: ドットを含まないクッキー値は、早期 return を消しても末尾を除いた部分の署名との比較に進み、一致するには HMAC の固定点が必要で実質到達不能。結果は null のまま変わらない",
     "where": "src/session-cookies.ts:103:21 { return null; } -> {}"
   },
-  "iszrmyf2o8": {
-    "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない",
-    "where": "src/endpoints/endpoint.ts:297:21 await callHandler(input, ctx, resolved) -> callHandler(input, ctx, resolved)"
+  "hu7mbo3b1u": {
+    "reason": "等価: clone 経路では new Headers(response.headers) の時点で既存 set-cookie が保持されるため、削除・再追加の条件や実行有無では最終的な set-cookie 列は変わらない",
+    "where": "src/endpoints/dispatch.ts:128:9 setCookies.length > 0 -> false"
   },
   "ltjgf44h6m": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
     "where": "src/session-cookies.ts:82:9 signCache.size >= SIGN_CACHE_LIMIT -> signCache.size < SIGN_CACHE_LIMIT"
+  },
+  "o0kjnq4fap": {
+    "reason": "等価: clone 経路では new Headers(response.headers) の時点で既存 set-cookie が保持されるため、削除・再追加の条件や実行有無では最終的な set-cookie 列は変わらない",
+    "where": "src/endpoints/queued-cookies.ts:49:30 { headers.delete(\"set-cookie\"); for (const setCookie of exi… -> {}"
+  },
+  "u2eyhfpeim": {
+    "reason": "等価: queued cookie が空の場合は append ループも実行されず同じ応答が返る。clone 経路では Headers コピー時点で既存 set-cookie が保持され、削除・再追加の有無や空ヘッダー名への append 失敗後の clone でも最終的な set-cookie 列は変わらない",
+    "where": "src/endpoints/queued-cookies.ts:43:31 \"set-cookie\" -> \"\""
   },
   "vgiin8ri8i": {
     "reason": "等価: catch ブロックを空にしても暗黙に undefined が返り、明示的な return undefined と同じ結果になる",
@@ -247,9 +347,17 @@
     "reason": "等価: スキーマごとの配列キー集合は決定的に再計算でき、呼び出し側は返された集合を has() でしか使わない。キャッシュの有無は観測できない",
     "where": "src/routing/match.ts:73:3 arrayKeysCache.set(schema, keys); -> ;"
   },
+  "wlv86bhmls": {
+    "reason": "等価: issue 上限は appendIssues/merge の slice(0,100) が常に担保するため、境界条件や早期 break の有無では最終的な issue 列は変わらない",
+    "where": "src/endpoints/dispatch.ts:97:7 merged.length > 100 -> merged.length >= 100"
+  },
   "wo2rhqgy3j": {
     "reason": "等価: dot が 0 のとき接頭辞は空文字列で数字判定に落ち、dot が -1 のときはどちらの条件でも真になるため、判定結果は変わらない",
     "where": "src/session-sliding.ts:49:7 dot <= 0 -> dot < 0"
+  },
+  "yvi380kwsn": {
+    "reason": "等価: 空のヘッダー名への has/set は Headers が例外を投げ、dispatch の clone 経路が正しいヘッダーを設定するため最終応答は変わらない",
+    "where": "src/endpoints/dispatch.ts:121:73 \"cache-control\" -> \"\""
   },
   "zwcje9jxhb": {
     "reason": "等価: createdAt が 0 のセッションは上限がとうに過ぎており、この条件の真偽どちらでも失効として扱われる",

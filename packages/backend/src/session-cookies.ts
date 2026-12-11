@@ -36,7 +36,12 @@ export function parseCookies(request: Request): Map<string, string> {
     if (eq !== -1) {
       const name = part.slice(0, eq).trim();
       if (name !== "") {
-        cookies.set(name, part.slice(eq + 1).trim());
+        if (cookies.has(name)) {
+          cookies.delete(name);
+          cookies.set(`\0duplicate:${name}`, "");
+        } else if (!cookies.has(`\0duplicate:${name}`)) {
+          cookies.set(name, part.slice(eq + 1).trim());
+        }
       }
     }
   }
@@ -54,7 +59,7 @@ function serializeCookie(
   }
   parts.push("SameSite=Lax");
   if (options.maxAge !== undefined) {
-    parts.push(`Max-Age=${options.maxAge}`);
+    parts.push(`Max-Age=${Math.floor(options.maxAge)}`);
   }
   if (options.secure) {
     parts.push("Secure");
@@ -103,8 +108,11 @@ export function createVerifiedSessionId(
     if (dot === -1) {
       return null;
     }
-    const id = value.slice(0, dot),
-      expected = await sign(id);
+    const id = value.slice(0, dot);
+    if (!/^(?:\d+\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(id)) {
+      return null;
+    }
+    const expected = await sign(`session:${id}`);
     return timingSafeEqual(value.slice(dot + 1), expected) ? id : null;
   };
   return async (request: Request): Promise<string | null> => {
@@ -150,7 +158,7 @@ export function createSessionCookies(args: {
       sessionId: string,
       maxAge: number | undefined = ttlSeconds,
     ): Promise<string> =>
-      serializeCookie(cookieName, `${sessionId}.${await sign(sessionId)}`, {
+      serializeCookie(cookieName, `${sessionId}.${await sign(`session:${sessionId}`)}`, {
         maxAge,
         secure,
       }),

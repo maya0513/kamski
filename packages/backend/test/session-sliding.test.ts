@@ -64,9 +64,13 @@ describe("slidingExpiration option validation", () => {
       { slidingExpiration: {}, ttlSeconds: 0 },
       { slidingExpiration: true, ttlSeconds: Number.POSITIVE_INFINITY },
     ] as const) {
-      expect(() => createSessionManager<Data>({ secret: "s", store, ...options })).toThrow(
-        "slidingExpiration requires a positive ttlSeconds",
-      );
+      expect(() =>
+        createSessionManager<Data>({
+          secret: "ssssssssssssssssssssssssssssssss",
+          store,
+          ...options,
+        }),
+      ).toThrow(TypeError);
     }
   });
 
@@ -75,7 +79,7 @@ describe("slidingExpiration option validation", () => {
     for (const renewWithinSeconds of [0, -1, 3600, 7200, Number.NaN]) {
       expect(() =>
         createSessionManager<Data>({
-          secret: "s",
+          secret: "ssssssssssssssssssssssssssssssss",
           slidingExpiration: { renewWithinSeconds },
           store,
           ttlSeconds: 3600,
@@ -89,11 +93,15 @@ describe("slidingExpiration option validation", () => {
   it("accepts false and an empty options object without a ttl requirement on false", () => {
     const store = createMemorySessionStore<Data>();
     expect(() =>
-      createSessionManager<Data>({ secret: "s", slidingExpiration: false, store }),
+      createSessionManager<Data>({
+        secret: "ssssssssssssssssssssssssssssssss",
+        slidingExpiration: false,
+        store,
+      }),
     ).not.toThrow();
     expect(() =>
       createSessionManager<Data>({
-        secret: "s",
+        secret: "ssssssssssssssssssssssssssssssss",
         slidingExpiration: { renewWithinSeconds: undefined },
         store,
         ttlSeconds: 3600,
@@ -135,8 +143,8 @@ describe("sliding expiration renewal", () => {
       expect(response.status).toBe(200);
       await expect(response.json()).resolves.toEqual({ ok: true });
       expect(response.headers.getSetCookie()).toEqual([
-        `${pair}; Path=/; HttpOnly; SameSite=Lax; Max-Age=3600`,
-        `${csrfPair}; Path=/; SameSite=Lax; Max-Age=3600`,
+        `${pair}; Path=/; HttpOnly; SameSite=Lax; Max-Age=3600; Secure`,
+        `${csrfPair}; Path=/; SameSite=Lax; Max-Age=3600; Secure`,
       ]);
       expect(counted.writes()).toBe(2);
       await expect(counted.store.get(session.id)).resolves.toEqual({

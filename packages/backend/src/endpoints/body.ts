@@ -77,6 +77,7 @@ async function readBodyCapped(request: Request, limit: number): Promise<CappedBo
     }
     total += step.value.byteLength;
     if (total > limit) {
+      await reader.cancel();
       return { kind: "exceeded" };
     }
     if (first === null) {
@@ -118,10 +119,9 @@ async function readFormData(request: Request): Promise<FormData | null> {
 }
 
 function formDataRequest(request: Request, bytes: Uint8Array<ArrayBuffer>): Request {
-  const contentType = request.headers.get("content-type");
   return new Request(request.url, {
     body: bytes,
-    headers: contentType === null ? {} : { "content-type": contentType },
+    headers: { "content-type": String(request.headers.get("content-type")) },
     method: request.method,
   });
 }
@@ -163,10 +163,20 @@ async function readMultipartValue(
       if (Array.isArray(existing)) {
         existing.push(value);
       } else {
-        record[name] = [value];
+        Object.defineProperty(record, name, {
+          configurable: true,
+          enumerable: true,
+          value: [value],
+          writable: true,
+        });
       }
     } else if (!Object.hasOwn(record, name)) {
-      record[name] = value;
+      Object.defineProperty(record, name, {
+        configurable: true,
+        enumerable: true,
+        value,
+        writable: true,
+      });
     }
   }
   if (totalBytes > maxBodyBytes) {
@@ -177,6 +187,19 @@ async function readMultipartValue(
     return { issues: NO_ISSUES, value: result.value };
   }
   return { issues: result.issues };
+}
+
+function mediaType(request: Request): string {
+  const header = request.headers.get("content-type");
+  if (header === null) {
+    return "";
+  }
+  const semi = header.indexOf(";");
+  return (semi === -1 ? header : header.slice(0, semi)).trim().toLowerCase();
+}
+
+function unsupportedMediaType(): Response {
+  return json(415, { error: "unsupported_media_type" });
 }
 
 export async function readBodyValue(
@@ -191,13 +214,23 @@ export async function readBodyValue(
     return { issues: NO_ISSUES, response: payloadTooLarge() };
   }
   if (isMultipartBody(spec)) {
+    if (mediaType(request) !== "multipart/form-data") {
+      return { issues: NO_ISSUES, response: unsupportedMediaType() };
+    }
     return readMultipartValue(spec.schema, request, maxBodyBytes);
+  }
+  const type = mediaType(request);
+  if (type !== "" && type !== "application/json" && !/^[^/]+\/[^/]+\+json$/u.test(type)) {
+    return { issues: NO_ISSUES, response: unsupportedMediaType() };
   }
   const capped = await readBodyCapped(request, maxBodyBytes);
   if (capped.kind === "exceeded") {
     return { issues: NO_ISSUES, response: payloadTooLarge() };
   }
   const text = capped.kind === "bytes" ? bodyDecoder.decode(capped.bytes) : await request.text();
+  if (type === "" && /\S/u.test(text)) {
+    return { issues: NO_ISSUES, response: unsupportedMediaType() };
+  }
   return jsonBodyOutcome(spec, text, maxBodyBytes);
 }
 

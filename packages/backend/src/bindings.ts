@@ -8,7 +8,9 @@ function bindingConfigKey(kind: WorkerBindingKind): string {
 
 export function requireWorkerBinding<T>(env: unknown, name: string, kind: WorkerBindingKind): T {
   const value =
-    typeof env === "object" && env !== null ? (env as Record<string, unknown>)[name] : undefined;
+    typeof env === "object" && env !== null && Object.hasOwn(env, name)
+      ? (env as Record<string, unknown>)[name]
+      : undefined;
   if (value === undefined) {
     throw new Error(
       `the ${name} ${kind} binding is missing from the worker env: declare cloudflare.${bindingConfigKey(kind)} in kamski.config.ts`,

@@ -6,7 +6,7 @@ export interface MultipartBody<S extends Schema<unknown>> {
 }
 
 export function multipart<S extends Schema<unknown>>(schema: S): MultipartBody<S> {
-  return { kamskiMultipart: true, schema };
+  return Object.freeze({ kamskiMultipart: true as const, schema });
 }
 
 export function isMultipartBody(value: unknown): value is MultipartBody<Schema<unknown>> {
@@ -25,7 +25,12 @@ export interface RawOutput {
 }
 
 export function raw(contentType: string): RawOutput {
-  return { [rawOutputBrand]: true, contentType };
+  if (
+    !/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+(?:\s*;.*)?$/u.test(contentType)
+  ) {
+    throw new TypeError(`raw content type is invalid: ${contentType}`);
+  }
+  return Object.freeze({ [rawOutputBrand]: true as const, contentType });
 }
 
 export function isRawOutput(value: unknown): value is RawOutput {
@@ -47,7 +52,11 @@ export interface SseOutput<
 }
 
 export function sse<E extends Record<string, Schema<unknown>>>(events: E): SseOutput<E> {
-  return { [sseOutputBrand]: true, contentType: "text/event-stream", events };
+  return Object.freeze({
+    [sseOutputBrand]: true as const,
+    contentType: "text/event-stream" as const,
+    events: Object.freeze({ ...events }),
+  });
 }
 
 export function isSseOutput(value: unknown): value is SseOutput {

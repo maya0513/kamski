@@ -36,6 +36,13 @@ export function optional<S extends Schema<unknown>>(
   return { ...base, isOptional: true };
 }
 
+const MAX_ISSUES = 100;
+
+function appendIssues(issues: Issue[] | null, next: readonly Issue[]): Issue[] {
+  const merged = issues === null ? [...next] : [...issues, ...next];
+  return merged.length > MAX_ISSUES ? merged.slice(0, MAX_ISSUES) : merged;
+}
+
 export function array<S extends Schema<unknown>>(
   item: S,
 ): StandardSchema<SchemaInfer<S>[], SchemaInferInput<S>[]> {
@@ -52,10 +59,11 @@ export function array<S extends Schema<unknown>>(
         const result = item.runAt(value[index], childPath) as Result<SchemaInfer<S>>;
         if (result.ok) {
           out.push(result.value);
-        } else if (issues === null) {
-          issues = [...result.issues];
         } else {
-          issues.push(...result.issues);
+          issues = appendIssues(issues, result.issues);
+          if (issues.length >= MAX_ISSUES) {
+            break;
+          }
         }
       }
       return issues === null ? { ok: true, value: out } : { ok: false, issues };
@@ -87,7 +95,10 @@ export type InferInputObject<Sh extends Shape> = {
 function objectDescription(
   entries: readonly [string, Schema<unknown>][],
 ): SchemaDescription | undefined {
-  const shape: Record<string, SchemaDescription> = {};
+  const shape: Record<string, SchemaDescription> = Object.create(null) as Record<
+    string,
+    SchemaDescription
+  >;
   for (const [key, sub] of entries) {
     if (sub.description === undefined) {
       return undefined;
@@ -100,6 +111,10 @@ function objectDescription(
 export function object<Sh extends Shape>(
   shape: Sh,
 ): StandardSchema<InferObject<Sh>, InferInputObject<Sh>> {
+  const prototype: unknown = Object.getPrototypeOf(shape);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError("object schema shape must not set a custom prototype");
+  }
   const entries = Object.entries(shape);
   const description = objectDescription(entries);
   return makeSchema<InferObject<Sh>, InferInputObject<Sh>>((value, path) => {
@@ -120,12 +135,15 @@ export function object<Sh extends Shape>(
         const result = sub.runAt(record[key], childPath);
         if (result.ok) {
           if (result.value !== undefined) {
-            out[key] = result.value;
+            Object.defineProperty(out, key, {
+              configurable: true,
+              enumerable: true,
+              value: result.value,
+              writable: true,
+            });
           }
-        } else if (issues === null) {
-          issues = [...result.issues];
         } else {
-          issues.push(...result.issues);
+          issues = appendIssues(issues, result.issues);
         }
       } else if (sub.isOptional !== true) {
         const issue: Issue = {
@@ -133,11 +151,7 @@ export function object<Sh extends Shape>(
           code: "required",
           message: `${key} は必須です`,
         };
-        if (issues === null) {
-          issues = [issue];
-        } else {
-          issues.push(issue);
-        }
+        issues = appendIssues(issues, [issue]);
       }
     }
     return issues === null ? { ok: true, value: out as InferObject<Sh> } : { ok: false, issues };
@@ -195,6 +209,12 @@ function mimeEssence(type: string): string {
 }
 
 export function file(options: FileOptions = {}): Schema<FileValue> {
+  if (
+    options.maxSize !== undefined &&
+    (!Number.isInteger(options.maxSize) || options.maxSize < 0)
+  ) {
+    throw new TypeError("maxSize must be a non-negative integer");
+  }
   return makeSchema(
     (value, path) => {
       if (!isFileValue(value)) {

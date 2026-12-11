@@ -174,7 +174,12 @@ describe("v.object", () => {
 
   it("accepts conforming values, strips undeclared keys, and drops optional keys set to undefined", () => {
     expect(
-      schema.run({ name: "aya", age: 20, address: { zip: "100", extra: 1 }, secret: "x" }),
+      schema.run({
+        name: "aya",
+        age: 20,
+        address: { zip: "100", extra: 1 },
+        secret: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      }),
     ).toEqual({ ok: true, value: { name: "aya", age: 20, address: { zip: "100" } } });
     expect(schema.run({ name: "aya", age: 20, nick: "a", address: { zip: "100" } })).toEqual({
       ok: true,
@@ -304,5 +309,37 @@ describe("properties", () => {
         return result.ok || result.issues.length > 0;
       }),
     );
+  });
+});
+
+describe("validator option hardening", () => {
+  it("rejects non-finite numbers and invalid constraint options", () => {
+    expect(v.number().run(Number.POSITIVE_INFINITY).ok).toBe(false);
+    expect(v.number().run(Number.NEGATIVE_INFINITY).ok).toBe(false);
+    expect(() => v.number({ min: Number.NaN })).toThrow(TypeError);
+    expect(() => v.number({ max: Number.POSITIVE_INFINITY })).toThrow(TypeError);
+    expect(() => v.number({ min: 2, max: 1 })).toThrow(TypeError);
+    expect(() => v.coerce.number({ min: Number.NaN })).toThrow(TypeError);
+    expect(() => v.string({ minLength: Number.NaN })).toThrow(TypeError);
+    expect(() => v.string({ maxLength: -1 })).toThrow(TypeError);
+    expect(() => v.string({ minLength: 3, maxLength: 2 })).toThrow(TypeError);
+    expect(() => v.file({ maxSize: Number.NaN })).toThrow(TypeError);
+    expect(() => v.literal(Number.POSITIVE_INFINITY)).toThrow(TypeError);
+  });
+
+  it("caps collected issues and keeps __proto__ as an own key", () => {
+    const many = v.array(v.number()).run(Array.from({ length: 500 }, () => "x"));
+    expect(many.ok).toBe(false);
+    if (!many.ok) {
+      expect(many.issues).toHaveLength(100);
+    }
+    expect(() => v.object({ __proto__: v.string() } as never)).toThrow(TypeError);
+    const schema = v.object(Object.fromEntries([["__proto__", v.string()]]));
+    const result = schema.run(JSON.parse('{"__proto__":"kept"}') as unknown);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(Object.hasOwn(result.value, "__proto__")).toBe(true);
+      expect(JSON.stringify(result.value)).toBe('{"__proto__":"kept"}');
+    }
   });
 });

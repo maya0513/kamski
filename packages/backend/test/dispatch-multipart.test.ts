@@ -164,17 +164,16 @@ describe("multipart endpoints", () => {
         method: "POST",
       }),
     );
-    expect(response.status).toBe(400);
-    const body = (await response.json()) as { issues: { code: string }[] };
-    expect(body.issues[0]?.code).toBe("invalid_form_data");
+    expect(response.status).toBe(415);
+    await expect(response.json()).resolves.toEqual({ error: "unsupported_media_type" });
   });
 
   it("answers the full validation shape when the body is not form data", async () => {
     const dispatch = createDispatcher(routes, null);
     const response = await dispatch(
       new Request("http://localhost/upload", {
-        body: JSON.stringify({ title: "T" }),
-        headers: { "content-type": "application/json" },
+        body: "not multipart",
+        headers: { "content-type": "multipart/form-data; boundary=x" },
         method: "POST",
       }),
     );

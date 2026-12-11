@@ -36,7 +36,11 @@ describe("declared sse endpoints", () => {
         { auth: "public", method: "GET", output: sse(events), path: "/events" },
         async function* ep() {
           yield {
-            data: { find: "a tooth", sector: "Sector 7", secret: "no" } as {
+            data: {
+              find: "a tooth",
+              sector: "Sector 7",
+              secret: "nononononononononononononononono",
+            } as {
               find: string;
               sector: string;
             },

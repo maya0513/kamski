@@ -278,24 +278,37 @@ export function endpoint(
   assertParamsDeclaration(segments, options.input?.params, context);
   const access: RuntimeAccess =
     options.auth === "public"
-      ? { kind: "public" }
-      : { kind: "required", requires: options.auth.requires };
+      ? Object.freeze({ kind: "public" as const })
+      : Object.freeze({
+          kind: "required" as const,
+          requires: Object.freeze([...options.auth.requires]),
+        });
+  if (
+    access.kind === "required" &&
+    !["GET", "HEAD", "OPTIONS"].includes(options.method) &&
+    access.requires.some((req) => req.kamskiKind === "session") &&
+    !access.requires.some((req) => req.kamskiKind === "csrf")
+  ) {
+    throw new TypeError(
+      `endpoint ${options.method} ${options.path} uses a session requirement on a state-changing method without a CSRF requirement`,
+    );
+  }
   if (access.kind === "required") {
     const problem = requirementDependenciesProblem(access.requires);
     if (problem !== null) {
       throw new TypeError(declarationProblemMessage(problem, context));
     }
   }
-  return {
-    [endpointBrand]: true,
+  return Object.freeze({
+    [endpointBrand]: true as const,
     access,
     handler: callHandler,
-    input: options.input ?? {},
+    input: Object.freeze({ ...options.input }),
     method: options.method,
     output: options.output,
     path: options.path,
-    segments,
-  };
+    segments: Object.freeze([...segments]),
+  });
 }
 
 export function json(status: number, value: unknown): Response {

@@ -34,8 +34,31 @@ export function takeQueuedSetCookies(request: Request): readonly string[] {
 }
 
 export function applyQueuedSetCookies(request: Request, response: Response): Response {
-  for (const setCookie of takeQueuedSetCookies(request)) {
-    response.headers.append("set-cookie", setCookie);
+  const queued = takeQueuedSetCookies(request);
+  if (queued.length === 0) {
+    return response;
   }
-  return response;
+  try {
+    for (const setCookie of queued) {
+      response.headers.append("set-cookie", setCookie);
+    }
+    return response;
+  } catch {
+    const headers = new Headers(response.headers);
+    const existing = response.headers.getSetCookie();
+    if (existing.length > 0) {
+      headers.delete("set-cookie");
+      for (const setCookie of existing) {
+        headers.append("set-cookie", setCookie);
+      }
+    }
+    for (const setCookie of queued) {
+      headers.append("set-cookie", setCookie);
+    }
+    return new Response(response.body, {
+      headers,
+      status: response.status,
+      statusText: response.statusText,
+    });
+  }
 }

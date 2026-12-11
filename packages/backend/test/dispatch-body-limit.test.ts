@@ -340,7 +340,7 @@ describe("multipart body size limit", () => {
     expect(body.issues[0]?.code).toBe("invalid_form_data");
   });
 
-  it("rejects a multipart body sent without a content type as invalid form data", async () => {
+  it("rejects a multipart body sent without a content type", async () => {
     const dispatch = createDispatcher(routes, null, { maxBodyBytes: 1000 });
     const payload = multipartPayload("x".repeat(25));
     const stream = new ReadableStream<Uint8Array>({
@@ -355,9 +355,8 @@ describe("multipart body size limit", () => {
       method: "POST",
     } as RequestInit);
     const response = await dispatch(request);
-    expect(response.status).toBe(400);
-    const body = (await response.json()) as { error: string; issues: { code: string }[] };
-    expect(body.error).toBe("validation_failed");
-    expect(body.issues[0]?.code).toBe("invalid_form_data");
+    expect(response.status).toBe(415);
+    const body = (await response.json()) as { error: string };
+    expect(body.error).toBe("unsupported_media_type");
   });
 });

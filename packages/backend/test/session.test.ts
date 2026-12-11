@@ -79,10 +79,10 @@ describe("parseCookies", () => {
 });
 
 describe("createSessionManager", () => {
-  it("rejects an empty secret", () => {
+  it("rejects a short secret", () => {
     expect(() =>
       createSessionManager<Data>({ secret: "", store: createMemorySessionStore<Data>() }),
-    ).toThrow("session secret must not be empty");
+    ).toThrow("session secret must be at least 32 bytes");
   });
 
   it("creates a session and reads it back from the signed cookie", async () => {
@@ -93,37 +93,47 @@ describe("createSessionManager", () => {
     expect(setCookie).toContain("HttpOnly");
     expect(setCookie).toContain("SameSite=Lax");
     expect(setCookie).not.toContain("Max-Age");
-    expect(setCookie).not.toContain("Secure");
+    expect(setCookie).toContain("Secure");
     const request = requestWithCookie(cookiePair(setCookie));
     await expect(sessions.readSession(request)).resolves.toEqual(session);
   });
 
-  it("adds Max-Age and Secure when configured", async () => {
-    const sessions = manager({ secure: true, ttlSeconds: 3600 }),
+  it("adds Max-Age when configured and omits Secure only on explicit opt-out", async () => {
+    const sessions = manager({ secure: false, ttlSeconds: 3600 }),
       { setCookie } = await sessions.createSession({ userId: "7" });
     expect(setCookie).toContain("Max-Age=3600");
-    expect(setCookie).toContain("Secure");
+    expect(setCookie).not.toContain("Secure");
   });
 
   it("expires the stored session once the manager ttl has passed", async () => {
-    const sessions = manager({ ttlSeconds: 0 }),
+    const sessions = manager({ ttlSeconds: 1 }),
       { setCookie } = await sessions.createSession({ userId: "7" }),
-      request = requestWithCookie(cookiePair(setCookie));
-    await expect(sessions.readSession(request)).resolves.toBeNull();
+      request = requestWithCookie(cookiePair(setCookie)),
+      now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 2000);
+    try {
+      await expect(sessions.readSession(request)).resolves.toBeNull();
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it("applies the manager ttl when updating a session", async () => {
-    const sessions = manager({ ttlSeconds: 0 }),
+    const sessions = manager({ ttlSeconds: 1 }),
       { session, setCookie } = await sessions.createSession({ userId: "7" });
     await sessions.updateSession(session.id, { userId: "8" });
-    const request = requestWithCookie(cookiePair(setCookie));
-    await expect(sessions.readSession(request)).resolves.toBeNull();
+    const request = requestWithCookie(cookiePair(setCookie)),
+      now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 2000);
+    try {
+      await expect(sessions.readSession(request)).resolves.toBeNull();
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it("honors a custom cookie name", async () => {
     const sessions = createSessionManager<Data>({
       cookieName: "my_session",
-      secret: "s",
+      secret: "ssssssssssssssssssssssssssssssss",
       store: createMemorySessionStore<Data>(),
     });
     const { session, setCookie } = await sessions.createSession({ userId: "1" });
@@ -147,7 +157,7 @@ describe("createSessionManager", () => {
     const forged = `${pair.slice(0, -2)}xx`;
     await expect(sessions.readSession(requestWithCookie(forged))).resolves.toBeNull();
     const stranger = createSessionManager<Data>({
-      secret: "test-secret",
+      secret: "test-secret-test-secret-test-secret",
       store: createMemorySessionStore<Data>(),
     });
     await expect(stranger.readSession(requestWithCookie(pair))).resolves.toBeNull();
@@ -161,14 +171,21 @@ describe("createSessionManager", () => {
     await expect(sessions.readSession(requestWithCookie(truncated))).resolves.toBeNull();
   });
 
-  it("reads a session stored under a one-character id from a hand-signed cookie", async () => {
+  it("rejects a hand-signed cookie whose id is not a session id", async () => {
     const store = createMemorySessionStore<Data>();
     await store.set("a", { userId: "9" });
-    const sessions = createSessionManager<Data>({ secret: "test-secret", store }),
-      signature = createHmac("sha256", "test-secret").update("a").digest("base64url");
+    const sessions = createSessionManager<Data>({
+        secret: "test-secret-test-secret-test-secret",
+        store,
+      }),
+      signature = createHmac("sha256", "test-secret-test-secret-test-secret")
+        .update("session:a")
+        .digest("base64url");
     await expect(
       sessions.readSession(requestWithCookie(`kamski_session=a.${signature}`)),
-    ).resolves.toEqual({ data: { userId: "9" }, id: "a" });
+    ).resolves.toBeNull();
+    const pair = cookiePair((await sessions.createSession({ userId: "9" })).setCookie);
+    await expect(sessions.readSession(requestWithCookie(`${pair}; ${pair}`))).resolves.toBeNull();
   });
 
   it("returns null when the store reports an already expired entry", async () => {
@@ -177,18 +194,26 @@ describe("createSessionManager", () => {
         get: async () => ({ data: { userId: "9" }, expiresAt: 1000 }),
         set: async (): Promise<void> => {},
       },
-      sessions = createSessionManager<Data>({ secret: "test-secret", store }),
-      signature = createHmac("sha256", "test-secret").update("a").digest("base64url"),
+      sessions = createSessionManager<Data>({
+        secret: "test-secret-test-secret-test-secret",
+        store,
+      }),
+      id = "123e4567-e89b-42d3-a456-426614174000",
+      signature = createHmac("sha256", "test-secret-test-secret-test-secret")
+        .update(`session:${id}`)
+        .digest("base64url"),
       now = vi.spyOn(Date, "now").mockReturnValue(1000);
     try {
       await expect(
-        sessions.readSession(requestWithCookie(`kamski_session=a.${signature}`)),
+        sessions.readSession(requestWithCookie(`kamski_session=${id}.${signature}`)),
       ).resolves.toBeNull();
     } finally {
       now.mockRestore();
     }
   });
+});
 
+describe("createSessionManager updates", () => {
   it("updates and destroys sessions", async () => {
     const sessions = manager(),
       { session, setCookie } = await sessions.createSession({ userId: "7" }),
@@ -212,7 +237,10 @@ describe("createSessionManager", () => {
 describe("createSessionManager store settling", () => {
   it("does not settle createSession until the store write settles", async () => {
     const gated = gatedStore(),
-      sessions = createSessionManager<Data>({ secret: "test-secret", store: gated.store });
+      sessions = createSessionManager<Data>({
+        secret: "test-secret-test-secret-test-secret",
+        store: gated.store,
+      });
     gated.close();
     let settled = false;
     const pending = sessions.createSession({ userId: "7" }).then(() => {
@@ -227,7 +255,10 @@ describe("createSessionManager store settling", () => {
 
   it("does not settle updateSession or destroySession until the store settles", async () => {
     const gated = gatedStore(),
-      sessions = createSessionManager<Data>({ secret: "test-secret", store: gated.store }),
+      sessions = createSessionManager<Data>({
+        secret: "test-secret-test-secret-test-secret",
+        store: gated.store,
+      }),
       { session, setCookie } = await sessions.createSession({ userId: "7" }),
       request = requestWithCookie(cookiePair(setCookie));
     gated.close();
@@ -286,7 +317,9 @@ describe("session requirements", () => {
   it("issues CSRF tokens as the base64url HMAC of the signed payload", async () => {
     const sessions = manager(),
       token = await sessions.issueCsrfToken("session-0"),
-      expected = createHmac("sha256", "test-secret").update("csrf:session-0").digest("base64url");
+      expected = createHmac("sha256", "test-secret-test-secret-test-secret")
+        .update("csrf:session-0")
+        .digest("base64url");
     expect(token).toBe(expected);
   });
 
@@ -329,20 +362,20 @@ describe("the CSRF cookie issued with a session", () => {
     expect(csrfSetCookie).toContain("SameSite=Lax");
     expect(csrfSetCookie).toContain("Max-Age=600");
     expect(csrfSetCookie).not.toContain("HttpOnly");
-    expect(csrfSetCookie).not.toContain("Secure");
+    expect(csrfSetCookie).toContain("Secure");
   });
 
-  it("marks the CSRF cookie Secure with the secure option, like the session cookie", async () => {
-    const sessions = manager({ secure: true }),
+  it("omits Secure from both cookies only on explicit opt-out", async () => {
+    const sessions = manager({ secure: false }),
       { csrfSetCookie, setCookie } = await sessions.createSession({ userId: "7" });
-    expect(csrfSetCookie).toContain("Secure");
-    expect(setCookie).toContain("Secure");
+    expect(csrfSetCookie).not.toContain("Secure");
+    expect(setCookie).not.toContain("Secure");
   });
 
   it("uses a custom csrfCookieName when one is configured", async () => {
     const sessions = createSessionManager<Data>({
       csrfCookieName: "app_csrf",
-      secret: "test-secret",
+      secret: "test-secret-test-secret-test-secret",
       store: createMemorySessionStore<Data>(),
     });
     const { csrfSetCookie, session } = await sessions.createSession({ userId: "7" }),

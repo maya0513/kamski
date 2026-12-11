@@ -102,7 +102,28 @@ export interface StringOptions {
   pattern?: RegExp;
 }
 
+function assertLengthOption(name: string, value: number | undefined): void {
+  if (value !== undefined && (!Number.isInteger(value) || value < 0)) {
+    throw new TypeError(`${name} must be a non-negative integer`);
+  }
+}
+
+function assertFiniteOption(name: string, value: number | undefined): void {
+  if (value !== undefined && !Number.isFinite(value)) {
+    throw new TypeError(`${name} must be finite`);
+  }
+}
+
 export function string(options: StringOptions = {}): Schema<string> {
+  assertLengthOption("minLength", options.minLength);
+  assertLengthOption("maxLength", options.maxLength);
+  if (
+    options.minLength !== undefined &&
+    options.maxLength !== undefined &&
+    options.minLength > options.maxLength
+  ) {
+    throw new TypeError("minLength must not exceed maxLength");
+  }
   return makeSchema(
     (value, path) => {
       if (typeof value !== "string") {
@@ -186,10 +207,19 @@ function numberDescription(
   };
 }
 
+function assertNumberOptions(options: NumberOptions): void {
+  assertFiniteOption("min", options.min);
+  assertFiniteOption("max", options.max);
+  if (options.min !== undefined && options.max !== undefined && options.min > options.max) {
+    throw new TypeError("min must not exceed max");
+  }
+}
+
 export function number(options: NumberOptions = {}): Schema<number> {
+  assertNumberOptions(options);
   return makeSchema(
     (value, path) => {
-      if (typeof value !== "number" || Number.isNaN(value)) {
+      if (typeof value !== "number" || !Number.isFinite(value)) {
         return failure(path, "not_a_number", `${fieldName(path)} は数値でなければなりません`);
       }
       return checkNumber(value, options, path);
@@ -223,6 +253,9 @@ export function nullSchema(): Schema<null> {
 }
 
 export function literal<V extends string | number | boolean>(expected: V): Schema<V> {
+  if (typeof expected === "number" && !Number.isFinite(expected)) {
+    throw new TypeError("literal number must be finite");
+  }
   return makeSchema(
     (value, path) => {
       if (value !== expected) {
@@ -277,8 +310,9 @@ export const coerce: {
       },
       { kind: "coerce-boolean" },
     ),
-  number: (options: NumberOptions = {}): StandardSchema<number, string> =>
-    makeSchema<number, string>(
+  number: (options: NumberOptions = {}): StandardSchema<number, string> => {
+    assertNumberOptions(options);
+    return makeSchema<number, string>(
       (value, path) => {
         if (typeof value !== "string") {
           return failure(path, "not_a_string", `${fieldName(path)} は文字列でなければなりません`);
@@ -294,5 +328,6 @@ export const coerce: {
         return checkNumber(parsed, options, path);
       },
       numberDescription("coerce-number", options),
-    ),
+    );
+  },
 };

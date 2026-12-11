@@ -26,6 +26,15 @@ describe("formatSseEvent", () => {
     expect(formatSseEvent({ data: "a\nb" })).toBe("data: a\ndata: b\n\n");
   });
 
+  it("refuses line breaks in event and id and invalid retry values", () => {
+    expect(() => formatSseEvent({ data: "x", event: "a\nevent: forged" })).toThrow(TypeError);
+    expect(() => formatSseEvent({ data: "x", id: "1\n\ndata: evil" })).toThrow(TypeError);
+    expect(() => formatSseEvent({ data: "x", id: "a\0b" })).toThrow(TypeError);
+    for (const retry of [Number.NaN, -1, 1.5, Number.POSITIVE_INFINITY]) {
+      expect(() => formatSseEvent({ data: "x", retry })).toThrow(TypeError);
+    }
+  });
+
   it("keeps empty data as one empty data line", () => {
     expect(formatSseEvent({ data: "" })).toBe("data: \n\n");
   });
@@ -89,6 +98,14 @@ describe("createSseStream", () => {
     );
   });
 
+  it("refuses to send after the reader cancels", async () => {
+    const stream = createSseStream();
+    await stream.response.body?.cancel();
+    expect(() => {
+      stream.send({ data: "late" });
+    }).toThrow("cannot send to a closed SSE stream");
+  });
+
   it("refuses to send after close", () => {
     const stream = createSseStream();
     stream.close();
@@ -115,7 +132,14 @@ describe("typedSseResponse", () => {
       response = typedSseResponse(
         events,
         source([
-          { data: { find: "a tooth", sector: "Sector 7", secret: "no" }, event: "discovery" },
+          {
+            data: {
+              find: "a tooth",
+              sector: "Sector 7",
+              secret: "nononononononononononononononono",
+            },
+            event: "discovery",
+          },
           { data: 3, event: "tick" },
         ]),
         (error) => {

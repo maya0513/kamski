@@ -129,7 +129,7 @@ function sessionEndpoints(sessions: SessionManager<Data>): Endpoint[] {
 
 function makeSessions(): SessionManager<Data> {
   return createSessionManager<Data>({
-    secret: "test-secret",
+    secret: "test-secret-test-secret-test-secret",
     store: createMemorySessionStore<Data>(),
   });
 }

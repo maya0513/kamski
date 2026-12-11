@@ -21,16 +21,49 @@ export function hasHookCallbacks(hooks: DispatchHooks): boolean {
   );
 }
 
+const SENSITIVE_HEADERS = new Set([
+  "authorization",
+  "cookie",
+  "proxy-authorization",
+  "set-cookie",
+  "x-api-key",
+  "x-csrf-token",
+]);
+
+function maskedHeaders(source: Headers): Headers {
+  const headers = new Headers();
+  for (const [name, value] of source) {
+    headers.set(name, SENSITIVE_HEADERS.has(name) ? "[redacted]" : value);
+  }
+  return headers;
+}
+
+function maskedUrl(raw: string): string {
+  try {
+    const url = new URL(raw);
+    url.username = "";
+    url.password = "";
+    for (const key of url.searchParams.keys()) {
+      if (/token|secret|password|key|auth|session/iu.test(key)) {
+        url.searchParams.set(key, "[redacted]");
+      }
+    }
+    return url.toString();
+  } catch {
+    return raw;
+  }
+}
+
 export function requestSnapshot(request: Request): RequestSnapshot {
   return Object.freeze({
-    headers: new Headers(request.headers),
+    headers: maskedHeaders(request.headers),
     method: request.method,
-    url: request.url,
+    url: maskedUrl(request.url),
   });
 }
 
 export function responseSnapshot(response: Response): ResponseSnapshot {
-  return Object.freeze({ headers: new Headers(response.headers), status: response.status });
+  return Object.freeze({ headers: maskedHeaders(response.headers), status: response.status });
 }
 
 export interface RequestNotice {

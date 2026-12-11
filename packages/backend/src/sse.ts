@@ -25,7 +25,24 @@ export class SseEventValidationError extends Error {
 
 const LINE_BREAK = /[\r\n]/u;
 
+const UNSAFE_FIELD = /[\r\n\0]/u;
+
+function assertSseField(name: "event" | "id", value: string | undefined): void {
+  if (value !== undefined && UNSAFE_FIELD.test(value)) {
+    throw new TypeError(`sse ${name} must not contain CR, LF, or NUL`);
+  }
+}
+
+function assertSseRetry(retry: number | undefined): void {
+  if (retry !== undefined && (!Number.isInteger(retry) || retry < 0)) {
+    throw new TypeError("sse retry must be a non-negative integer");
+  }
+}
+
 export function formatSseEvent(event: SseEvent): string {
+  assertSseField("event", event.event);
+  assertSseField("id", event.id);
+  assertSseRetry(event.retry);
   if (!LINE_BREAK.test(event.data)) {
     let out = "";
     if (event.event !== undefined) {
@@ -141,7 +158,10 @@ function checkedSseChunk(
     );
     return null;
   }
-  if (candidate.id !== undefined && typeof candidate.id !== "string") {
+  if (
+    candidate.id !== undefined &&
+    (typeof candidate.id !== "string" || UNSAFE_FIELD.test(candidate.id))
+  ) {
     onInvalidEvent(
       new SseEventValidationError(name, [
         { code: "invalid_id", message: "id は文字列でなければなりません", path: ["id"] },
@@ -149,7 +169,12 @@ function checkedSseChunk(
     );
     return null;
   }
-  if (candidate.retry !== undefined && typeof candidate.retry !== "number") {
+  if (
+    candidate.retry !== undefined &&
+    (typeof candidate.retry !== "number" ||
+      !Number.isInteger(candidate.retry) ||
+      candidate.retry < 0)
+  ) {
     onInvalidEvent(
       new SseEventValidationError(name, [
         { code: "invalid_retry", message: "retry は数値でなければなりません", path: ["retry"] },
@@ -197,6 +222,9 @@ export function createSseStream(): SseStream {
   let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
   let closed = false;
   const stream = new ReadableStream<Uint8Array>({
+    cancel: (): void => {
+      closed = true;
+    },
     start: (streamController): void => {
       controller = streamController;
     },
