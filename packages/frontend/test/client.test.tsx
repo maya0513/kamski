@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { useSignal } from "@preact/signals";
+import { signal, useSignal, type Signal } from "@preact/signals";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { mountIslands, readPayload, scheduleHydration } from "../src/client/client.ts";
 import { serialize } from "../src/serializer.ts";
@@ -149,6 +149,14 @@ describe("mountIslands", () => {
     setupPage("only", { initial: 8 }, { ssr: "" });
     await expect(mountIslands({ importModule: importCounter })).resolves.toBe(1);
     expect(document.querySelector("button")?.textContent).toContain("count 8");
+  });
+  it("hydrates signal props by loading the signals runtime on demand", async () => {
+    setupPage("load", { count: signal(5) }, { ssr: "<p>count 5</p>" });
+    const importSignalCounter = async (): Promise<unknown> => ({
+      default: (props: { count: Signal<number> }) => <p>count {props.count.value}</p>,
+    });
+    await expect(mountIslands({ importModule: importSignalCounter })).resolves.toBe(1);
+    expect(document.querySelector("p")?.textContent).toContain("count 5");
   });
   it("throws when island props do not decode to an object", async () => {
     setupPage("load", "nope");

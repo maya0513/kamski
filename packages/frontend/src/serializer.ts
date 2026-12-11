@@ -1,7 +1,14 @@
-import { Signal, signal } from "@preact/signals";
+import type { Signal } from "@preact/signals";
 
 export class SerializeError extends Error {
   public override name = "SerializeError";
+}
+
+export class SignalDeserializeError extends SerializeError {
+  public override name = "SignalDeserializeError";
+  public constructor() {
+    super("deserializing a signal requires a createSignal option");
+  }
 }
 
 type Encoded =
@@ -22,6 +29,16 @@ type Encoded =
 
 export interface SerializeOptions {
   maxDepth?: number;
+}
+
+export interface DeserializeOptions extends SerializeOptions {
+  createSignal?: (value: unknown) => unknown;
+}
+
+const SIGNAL_BRAND = Symbol.for("preact-signals");
+
+function isSignal(value: object): value is Signal<unknown> {
+  return (value as { brand?: unknown }).brand === SIGNAL_BRAND;
 }
 
 const DEFAULT_MAX_DEPTH = 512;
@@ -82,8 +99,8 @@ export function serialize(value: unknown, options?: SerializeOptions): string {
     if (v instanceof RegExp) {
       return ["regexp", v.source, v.flags];
     }
-    if (v instanceof Signal) {
-      return ["signal", encode(v.value, depth + 1)];
+    if (isSignal(v as object)) {
+      return ["signal", encode((v as Signal<unknown>).value, depth + 1)];
     }
     const existing = ids.get(v as object);
     if (existing !== undefined) {
@@ -152,7 +169,7 @@ function checkedItems<T>(items: unknown): T[] {
   return items as T[];
 }
 
-export function deserialize(text: string, options?: SerializeOptions): unknown {
+export function deserialize(text: string, options?: DeserializeOptions): unknown {
   const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
   const parsed: unknown = JSON.parse(text);
   const root = Array.isArray(parsed) ? (parsed as Encoded) : legacyToEncoded(parsed, 0, maxDepth);
@@ -180,8 +197,12 @@ export function deserialize(text: string, options?: SerializeOptions): unknown {
         return new Date(node[1]);
       case "regexp":
         return new RegExp(node[1], node[2]);
-      case "signal":
-        return signal(decode(node[1], depth + 1));
+      case "signal": {
+        if (options?.createSignal === undefined) {
+          throw new SignalDeserializeError();
+        }
+        return options.createSignal(decode(node[1], depth + 1));
+      }
       case "ref": {
         const found = refs[checkedId(node[1])];
         if (found === undefined) {

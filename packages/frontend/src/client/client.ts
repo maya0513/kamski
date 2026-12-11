@@ -1,6 +1,6 @@
 import { h, hydrate, render, type ComponentType } from "preact";
 import { parseTrigger, triggerToString, type HydrateTrigger } from "../render/island.ts";
-import { deserialize } from "../serializer.ts";
+import { deserialize, SignalDeserializeError } from "../serializer.ts";
 
 export * from "./api-client.ts";
 export * from "./form.ts";
@@ -225,6 +225,28 @@ function componentFromModule(mod: unknown, entry: IslandPayloadEntry): Component
   return component as ComponentType<never>;
 }
 
+async function decodeIslandProps(
+  payload: IslandPayloadEntry[],
+): Promise<Record<string, unknown>[]> {
+  const decodeAll = (createSignal?: (value: unknown) => unknown): Record<string, unknown>[] =>
+    payload.map((entry) => {
+      const decoded = deserialize(entry.props, { createSignal });
+      if (typeof decoded !== "object" || decoded === null || Array.isArray(decoded)) {
+        throw new TypeError(`island props must be an object: ${entry.name}#${entry.id}`);
+      }
+      return decoded as Record<string, unknown>;
+    });
+  try {
+    return decodeAll();
+  } catch (error) {
+    if (!(error instanceof SignalDeserializeError)) {
+      throw error;
+    }
+    const { signal } = await import("@preact/signals");
+    return decodeAll((value) => signal(value));
+  }
+}
+
 export async function mountIslands(options?: MountIslandsOptions): Promise<number> {
   const root = options?.root ?? document;
   const payload = readPayload(root);
@@ -232,19 +254,16 @@ export async function mountIslands(options?: MountIslandsOptions): Promise<numbe
   for (const el of root.querySelectorAll<HTMLElement>("kamski-island")) {
     elements.set(String(el.dataset.kamskiId), el);
   }
+  const allProps = await decodeIslandProps(payload);
   const immediate: Promise<void>[] = [];
   let scheduled = 0;
-  for (const entry of payload) {
+  for (const [index, entry] of payload.entries()) {
     const el = elements.get(String(entry.id));
     if (el === undefined) {
       throw new Error(`island element not found: ${entry.name}#${entry.id}`);
     }
     const trigger = parseTrigger(entry.trigger);
-    const decoded = deserialize(entry.props);
-    if (typeof decoded !== "object" || decoded === null || Array.isArray(decoded)) {
-      throw new TypeError(`island props must be an object: ${entry.name}#${entry.id}`);
-    }
-    const props = decoded as Record<string, unknown>;
+    const props = allProps[index] as Record<string, unknown>;
     const fired: Promise<void>[] = [];
     scheduleHydration(trigger, el, (): void => {
       fired.push(

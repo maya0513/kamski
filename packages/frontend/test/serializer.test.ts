@@ -1,10 +1,10 @@
 import { Signal, signal } from "@preact/signals";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
-import { SerializeError, deserialize, serialize } from "../src/serializer.ts";
+import { SerializeError, SignalDeserializeError, deserialize, serialize } from "../src/serializer.ts";
 
 function roundtrip(value: unknown): unknown {
-  return deserialize(serialize(value));
+  return deserialize(serialize(value), { createSignal: (inner) => signal(inner) });
 }
 
 describe("serialize/deserialize roundtrip", () => {
@@ -117,7 +117,7 @@ describe("serialize errors", () => {
     }
     expect(() => serialize(deep, { maxDepth: 3 })).toThrow("max depth 3 exceeded");
     const text = serialize(deep);
-    expect(() => deserialize(text, { maxDepth: 3 })).toThrow("max depth 3 exceeded");
+    expect(() => deserialize(text, { createSignal: (inner) => signal(inner), maxDepth: 3 })).toThrow("max depth 3 exceeded");
   });
   it("enforces the exact max depth boundary on encode and decode", () => {
     const nesters: Record<string, (levels: number) => unknown> = {
@@ -172,8 +172,8 @@ describe("serialize errors", () => {
           `max depth ${levels - 1} exceeded`,
         );
         const text = serialize(v);
-        expect(() => deserialize(text, { maxDepth: levels })).not.toThrow();
-        expect(() => deserialize(text, { maxDepth: levels - 1 })).toThrow(
+        expect(() => deserialize(text, { createSignal: (inner) => signal(inner), maxDepth: levels })).not.toThrow();
+        expect(() => deserialize(text, { createSignal: (inner) => signal(inner), maxDepth: levels - 1 })).toThrow(
           `max depth ${levels - 1} exceeded`,
         );
       }
@@ -212,6 +212,10 @@ describe("serialize errors", () => {
     expect(() => deserialize('["arr",0,{}]')).toThrow("invalid encoded value");
     expect(() => deserialize("42")).toThrow("invalid encoded value");
     expect(() => deserialize('["arr",0,[42]]')).toThrow("invalid encoded value");
+    expect(() => deserialize(serialize(signal(1)))).toThrow(SignalDeserializeError);
+    expect(() => deserialize(serialize(signal(1)))).toThrow(
+      "deserializing a signal requires a createSignal option",
+    );
   });
   it("decodes the previous object-tagged format", () => {
     const legacy = JSON.stringify({
@@ -234,7 +238,7 @@ describe("serialize errors", () => {
       ],
       id: 0,
     });
-    const decoded = deserialize(legacy) as Record<string, unknown>;
+    const decoded = deserialize(legacy, { createSignal: (inner) => signal(inner) }) as Record<string, unknown>;
     expect(decoded.nothing).toBeNull();
     expect(decoded.missing).toBeUndefined();
     expect(decoded.count).toBe(3);
