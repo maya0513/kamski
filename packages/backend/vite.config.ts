@@ -153,7 +153,7 @@ export default defineConfig({
       },
       {
         // 検証済み input の表明はこの境界に限る。requirement は宣言順に逐次解決するのが契約。
-        files: ["src/endpoints/dispatch.ts"],
+        files: ["src/endpoints/dispatch.ts", "src/endpoints/dispatch-index.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
           "typescript/non-nullable-type-assertion-style": "off",
