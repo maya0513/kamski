@@ -244,7 +244,7 @@ export default defineConfig({
       {
         // 生成ソースには ${...} のリテラルが入る。ビルドは作業ディレクトリを共有するため逐次。
         // 設定の読み込みは動的境界。
-        files: ["src/build/build.ts", "src/build/server-bundle.ts"],
+        files: ["src/build/build.ts", "src/build/prepare-build.ts", "src/build/server-bundle.ts"],
         rules: {
           "no-template-curly-in-string": "off",
           "no-await-in-loop": "off",

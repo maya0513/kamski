@@ -1,24 +1,13 @@
-import { existsSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { collectBackendInputs } from "./backend-inputs.ts";
-import {
-  bundleClientAssets,
-  writeClientEntries,
-  writeOutDirExtras,
-  writeRenderedPages,
-  writeServerEntry,
-} from "./build-outputs.ts";
-import { prepareWorkersVariants, unusedVariantNotes } from "./workers-variants.ts";
-import { buildServerBundle, buildServerBundles } from "./server-bundle.ts";
-import { frameworkAlias, frameworkEntries } from "./framework-paths.ts";
+import { buildClientLoader, writeOutDirExtras, writeRenderedPages } from "./build-outputs.ts";
+import { unusedVariantNotes } from "./workers-variants.ts";
+import { buildServerBundles } from "./server-bundle.ts";
 import type { FeedOutput } from "./feed.ts";
+import { loadAppConfig, prepareBuildInputs } from "./prepare-build.ts";
 import { prepareWorkDir, writeCloudflareOutput } from "../server/cloudflare-files.ts";
-import { generateImages } from "./image-generation.ts";
 import type { DispatchHooks } from "@kamski-js/backend";
-import { type KamskiConfig, resolveConfig } from "../config.ts";
-import { loadVite } from "./lazy-vite.ts";
+import type { KamskiConfig } from "../config.ts";
 import {
   buildRouteManifest,
   type ExpandedPath,
@@ -28,26 +17,18 @@ import {
 import type { Middleware } from "../routing/middleware.ts";
 import type { RuntimeRenderResult } from "../routing/runtime.ts";
 import {
-  assertIslandDefaultExports,
   assertNoPublicSsrCollisions,
-  assertUniqueIslandNames,
   copyPublicFiles,
-  openapiArg,
   partitionRendered,
-  scanFeedFiles,
   scanFiles,
-  scanIslandFiles,
   writeOpenApiDocument,
   type EndpointSummary,
   type RenderAllItem,
 } from "./build-helpers.ts";
-import { pageCacheModuleSource } from "./page-cache-source.ts";
 
 export { scanFiles } from "./build-helpers.ts";
 export { frameworkEntries } from "./framework-paths.ts";
-
-import { generateClientModuleEarly } from "./client-module.ts";
-
+export { loadAppConfig } from "./prepare-build.ts";
 export { clientModuleSource } from "./client-module.ts";
 export {
   islandEntrySource,
@@ -90,17 +71,6 @@ export interface ServerEntryModule {
   middleware: Middleware | null;
   hooks: DispatchHooks | null;
   openApiDocument: Record<string, unknown> | null;
-}
-
-export async function loadAppConfig(root: string): Promise<KamskiConfig> {
-  const configFile = join(root, "kamski.config.ts");
-  if (!existsSync(configFile)) {
-    return resolveConfig();
-  }
-  const { loadConfigFromFile } = await loadVite();
-  const loaded = await loadConfigFromFile({ command: "build", mode: "production" }, configFile);
-  const { config } = loaded as { config: Partial<KamskiConfig> };
-  return resolveConfig(config);
 }
 
 export interface BuiltApp {
@@ -165,58 +135,30 @@ export function assertServerEntryModule(value: unknown): ServerEntryModule {
 
 export async function buildApp(rootInput: string): Promise<BuildResult> {
   const root = resolve(rootInput),
-    config = await loadAppConfig(root),
-    routesAbs = join(root, config.routesDir),
-    islandsAbs = join(root, config.islandsDir),
-    outDir = join(root, config.outDir),
-    workDir = join(root, ".kamski"),
-    framework = frameworkEntries(),
-    routeFiles = await scanFiles(routesAbs),
-    manifest = buildRouteManifest(routeFiles),
-    pages = manifest.routes,
-    backendInputs = await collectBackendInputs(root, config),
-    feedsFiles = await scanFeedFiles(root, config),
-    islandFiles = await scanIslandFiles(islandsAbs);
-
-  assertUniqueIslandNames(islandFiles);
-  await assertIslandDefaultExports({ files: islandFiles, islandsAbs });
-
-  const cloudflareStash = await prepareWorkDir(workDir);
-  await writeFile(join(workDir, "page-cache.ts"), pageCacheModuleSource(framework.internal));
-  const variantPairs = await prepareWorkersVariants({ config, root, workDir });
-
-  const images = await generateImages({
-    config,
-    frameworkInternal: framework.internal,
-    manifestFile: join(workDir, "images.ts"),
-    root,
-    stagingDir: workDir,
-  });
-
-  const alias = frameworkAlias(framework, backendInputs.backend?.index ?? null);
-
-  await generateClientModuleEarly({
-    buildBundle: async (entry, bundleOutDir) => {
-      await buildServerBundle({ alias, entry, outDir: bundleOutDir, root });
+    workDir = join(root, ".kamski");
+  let cloudflareStash: string | null = null;
+  const prepared = await prepareBuildInputs({
+    beforeWorkDirWrites: async () => {
+      cloudflareStash = await prepareWorkDir(workDir);
     },
-    endpointsAbsDir: backendInputs.endpointsAbsDir,
-    endpointsFiles: backendInputs.endpointsFiles,
+    dev: false,
+    includeOpenApi: true,
+    root,
     workDir,
   });
-
-  const serverEntry = await writeServerEntry({
-    backendInputs,
+  const {
+    alias,
     config,
-    feedsFiles,
     framework,
+    images,
     islandFiles,
     islandsAbs,
     manifest,
-    openapi: openapiArg(config),
-    pages,
-    root,
-    workDir,
-  });
+    serverEntry,
+    variantPairs,
+  } = prepared;
+  const outDir = join(root, config.outDir),
+    pages = manifest.routes;
 
   const { usedModules, workersBundle } = await buildServerBundles({
     alias,
@@ -240,26 +182,17 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
 
   const written: string[] = [];
   const navigation = config.clientNavigation === true;
-  let loaderSrc: string | undefined;
-  if (islandFiles.length > 0 || navigation) {
-    const entries = await writeClientEntries({
-      frameworkClient: framework.client,
-      islandFiles,
-      islandsAbs,
-      navigation,
-      workDir,
-    });
-    await bundleClientAssets({
-      alias,
-      entries,
-      frameworkClient: framework.client,
-      minify: true,
-      outDir: join(outDir, "assets"),
-      root,
-      written,
-    });
-    loaderSrc = "/assets/client.js";
-  }
+  const loaderSrc = await buildClientLoader({
+    alias,
+    frameworkClient: framework.client,
+    islandFiles,
+    islandsAbs,
+    navigation,
+    outDir,
+    root,
+    workDir,
+    written,
+  });
 
   await writeRenderedPages({
     config,

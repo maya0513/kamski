@@ -270,3 +270,36 @@ export async function bundleClientAssets(args: {
     }
   }
 }
+
+export async function buildClientLoader(args: {
+  root: string;
+  workDir: string;
+  outDir: string;
+  islandFiles: readonly string[];
+  islandsAbs: string;
+  frameworkClient: string;
+  alias: FrameworkAlias[];
+  written: string[];
+  navigation: boolean;
+}): Promise<string | undefined> {
+  if (args.islandFiles.length === 0 && !args.navigation) {
+    return undefined;
+  }
+  const entries = await writeClientEntries({
+    frameworkClient: args.frameworkClient,
+    islandFiles: args.islandFiles,
+    islandsAbs: args.islandsAbs,
+    navigation: args.navigation,
+    workDir: args.workDir,
+  });
+  await bundleClientAssets({
+    alias: args.alias,
+    entries,
+    frameworkClient: args.frameworkClient,
+    minify: true,
+    outDir: join(args.outDir, "assets"),
+    root: args.root,
+    written: args.written,
+  });
+  return "/assets/client.js";
+}

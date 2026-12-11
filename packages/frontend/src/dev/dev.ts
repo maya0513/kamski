@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import prefresh from "@prefresh/vite";
 import { createServer as createViteServer, type ViteDevServer } from "vite-plus";
-import { loadAppConfig } from "../build/build.ts";
+import { loadAppConfig } from "../build/prepare-build.ts";
 import { frameworkAlias, frameworkEntries } from "../build/framework-paths.ts";
 import { resolveConfig } from "../config.ts";
 import { prepareWorkDir, restoreCloudflareState } from "../server/cloudflare-files.ts";

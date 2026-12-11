@@ -53,7 +53,7 @@ vi.mock("vite-plus", () => ({
   },
 }));
 
-vi.mock("../src/build/build.ts", () => ({
+vi.mock("../src/build/prepare-build.ts", () => ({
   loadAppConfig: async (): Promise<object> => {
     await Promise.resolve();
     return { islandsDir: "islands" };
