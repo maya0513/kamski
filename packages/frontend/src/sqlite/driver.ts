@@ -13,13 +13,18 @@ export interface SqliteDriver {
   close(): void;
   exec(sql: string): void;
   prepare(sql: string): SqliteStatement;
+  transact(work: () => void): void;
 }
+
+const BUSY_TIMEOUT_MS = 5000;
 
 export function openSqliteDriver(path: string): SqliteDriver {
   if (path !== ":memory:" && !path.startsWith("file:")) {
     mkdirSync(dirname(path), { recursive: true });
   }
   const db = new DatabaseSync(path);
+  db.exec("PRAGMA journal_mode = WAL");
+  db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
   return {
     close: (): void => {
       db.close();
@@ -36,6 +41,16 @@ export function openSqliteDriver(path: string): SqliteDriver {
           statement.run(...params);
         },
       };
+    },
+    transact: (work: () => void): void => {
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        work();
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
     },
   };
 }

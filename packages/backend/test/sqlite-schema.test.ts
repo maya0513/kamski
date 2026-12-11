@@ -22,6 +22,16 @@ function recordingDriver(
         },
         run: (): void => {},
       }),
+      transact: (work: () => void): void => {
+        execs.push("BEGIN IMMEDIATE");
+        try {
+          work();
+          execs.push("COMMIT");
+        } catch (error) {
+          execs.push("ROLLBACK");
+          throw error;
+        }
+      },
     },
     execs,
   };

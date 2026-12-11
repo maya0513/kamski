@@ -15,14 +15,10 @@ export interface SqlitePageCacheStore extends PageCacheStore {
   close(): void;
 }
 
-const BUSY_TIMEOUT_MS = 5000;
-
 export function createSqlitePageCacheStore(
   options: SqlitePageCacheStoreOptions,
 ): SqlitePageCacheStore {
   const driver = openSqliteDriver(options.path);
-  driver.exec("PRAGMA journal_mode = WAL");
-  driver.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
   migrateSqliteSchema(driver, "page_cache", [
     [
       "CREATE TABLE IF NOT EXISTS page_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL)",
@@ -54,18 +50,8 @@ export function createSqlitePageCacheStore(
     );
   const tracker = new ExpiryTracker();
   tracker.reset(earliestExpiry.get()?.earliest);
-  const transact = (work: () => void): void => {
-    driver.exec("BEGIN IMMEDIATE");
-    try {
-      work();
-      driver.exec("COMMIT");
-    } catch (error) {
-      driver.exec("ROLLBACK");
-      throw error;
-    }
-  };
   const remove = (key: string): void => {
-    transact(() => {
+    driver.transact(() => {
       removeEntry.run(key);
       removeTags.run(key);
     });
@@ -86,7 +72,7 @@ export function createSqlitePageCacheStore(
       return page;
     },
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
-      transact(() => {
+      driver.transact(() => {
         for (const tag of tags) {
           removeEntriesWithTag.run(tag);
           removeTagsOfTaggedEntries.run(tag);
@@ -101,7 +87,7 @@ export function createSqlitePageCacheStore(
       const now = Date.now(),
         due = tracker.isDue(now);
       let nextEarliest: unknown = null;
-      transact(() => {
+      driver.transact(() => {
         if (due) {
           sweepExpiredTags.run(now);
           sweepEntries.run(now);

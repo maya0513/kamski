@@ -11,8 +11,7 @@ export function migrateSqliteSchema(
   name: string,
   migrations: readonly (readonly string[])[],
 ): void {
-  driver.exec("BEGIN IMMEDIATE");
-  try {
+  driver.transact(() => {
     driver.exec(SCHEMA_VERSIONS_CREATE_SQL);
     const row = driver.prepare(SCHEMA_VERSION_SELECT_SQL).get(name),
       current = checkSchemaVersion({
@@ -27,9 +26,5 @@ export function migrateSqliteSchema(
       }
     }
     driver.prepare(SCHEMA_VERSION_UPSERT_SQL).run(name, migrations.length);
-    driver.exec("COMMIT");
-  } catch (error) {
-    driver.exec("ROLLBACK");
-    throw error;
-  }
+  });
 }

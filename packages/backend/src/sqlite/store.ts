@@ -16,14 +16,10 @@ export interface SqliteSessionStore<T> extends SessionStore<T> {
   close(): void;
 }
 
-const BUSY_TIMEOUT_MS = 5000;
-
 export function createSqliteSessionStore<T>(
   options: SqliteSessionStoreOptions,
 ): SqliteSessionStore<T> {
   const driver = openSqliteDriver(options.path);
-  driver.exec("PRAGMA journal_mode = WAL");
-  driver.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
   migrateSqliteSchema(driver, "sessions", [
     [
       "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER)",
@@ -41,16 +37,6 @@ export function createSqliteSessionStore<T>(
     );
   const tracker = new ExpiryTracker();
   tracker.reset(earliestExpiry.get()?.earliest);
-  const transact = (work: () => void): void => {
-    driver.exec("BEGIN IMMEDIATE");
-    try {
-      work();
-      driver.exec("COMMIT");
-    } catch (error) {
-      driver.exec("ROLLBACK");
-      throw error;
-    }
-  };
   return {
     close: (): void => {
       driver.close();
@@ -75,7 +61,7 @@ export function createSqliteSessionStore<T>(
           setOptions?.ttlSeconds === undefined ? undefined : now + setOptions.ttlSeconds * 1000,
         due = tracker.isDue(now);
       let nextEarliest: unknown = null;
-      transact(() => {
+      driver.transact(() => {
         if (due) {
           sweep.run(now);
         }
