@@ -23,7 +23,22 @@ export class SseEventValidationError extends Error {
   }
 }
 
+const LINE_BREAK = /[\r\n]/u;
+
 export function formatSseEvent(event: SseEvent): string {
+  if (!LINE_BREAK.test(event.data)) {
+    let out = "";
+    if (event.event !== undefined) {
+      out += `event: ${event.event}\n`;
+    }
+    if (event.id !== undefined) {
+      out += `id: ${event.id}\n`;
+    }
+    if (event.retry !== undefined) {
+      out += `retry: ${event.retry}\n`;
+    }
+    return `${out}data: ${event.data}\n\n`;
+  }
   const lines: string[] = [];
   if (event.event !== undefined) {
     lines.push(`event: ${event.event}`);
@@ -49,22 +64,34 @@ function sseHeaders(): Headers {
   });
 }
 
-export function sseResponse(events: AsyncIterable<SseEvent>): Response {
-  const iterator = events[Symbol.asyncIterator]();
+function streamEvents<T>(
+  iterator: AsyncIterator<T>,
+  toEvent: (item: T) => SseEvent | null,
+): Response {
   const stream = new ReadableStream<Uint8Array>({
     cancel: async (): Promise<void> => {
       await iterator.return?.();
     },
     pull: async (controller): Promise<void> => {
-      const next = await iterator.next();
-      if (next.done === true) {
-        controller.close();
-        return;
+      for (;;) {
+        const next = await iterator.next();
+        if (next.done === true) {
+          controller.close();
+          return;
+        }
+        const event = toEvent(next.value);
+        if (event !== null) {
+          controller.enqueue(encoder.encode(formatSseEvent(event)));
+          return;
+        }
       }
-      controller.enqueue(encoder.encode(formatSseEvent(next.value)));
     },
   });
   return new Response(stream, { headers: sseHeaders() });
+}
+
+export function sseResponse(events: AsyncIterable<SseEvent>): Response {
+  return streamEvents(events[Symbol.asyncIterator](), (event) => event);
 }
 
 interface SseEventCandidate {
@@ -153,15 +180,9 @@ export function typedSseResponse(
   source: AsyncIterable<unknown>,
   onInvalidEvent: (error: SseEventValidationError) => void,
 ): Response {
-  async function* validated(): AsyncGenerator<SseEvent> {
-    for await (const item of source) {
-      const event = checkedSseEvent(events, item, onInvalidEvent);
-      if (event !== null) {
-        yield event;
-      }
-    }
-  }
-  return sseResponse(validated());
+  return streamEvents(source[Symbol.asyncIterator](), (item) =>
+    checkedSseEvent(events, item, onInvalidEvent),
+  );
 }
 
 export interface SseStream {
