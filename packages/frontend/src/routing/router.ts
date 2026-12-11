@@ -219,13 +219,6 @@ function compareSegments(
   return 0;
 }
 
-export function comparePatterns(a: string, b: string): number {
-  return compareSegments(
-    { pattern: a, segments: parsePattern(a) },
-    { pattern: b, segments: parsePattern(b) },
-  );
-}
-
 export function sortByPattern<T extends { pattern: string }>(items: readonly T[]): T[] {
   return items
     .map((item) => ({ item, segments: parsePattern(item.pattern) }))
@@ -236,10 +229,6 @@ export function sortByPattern<T extends { pattern: string }>(items: readonly T[]
       ),
     )
     .map(({ item }) => item);
-}
-
-export function sortPatterns(patterns: string[]): string[] {
-  return sortByPattern(patterns.map((pattern) => ({ pattern }))).map(({ pattern }) => pattern);
 }
 
 export interface Router<T> {

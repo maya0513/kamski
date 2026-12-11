@@ -47,7 +47,6 @@ export {
 } from "./routing/manifest.ts";
 export type { Middleware } from "./routing/middleware.ts";
 export type {
-  DispatchHooks,
   DispatchHooks as RuntimeHooks,
   RequestSnapshot,
   ResponseSnapshot,

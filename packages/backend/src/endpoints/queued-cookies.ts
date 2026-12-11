@@ -2,7 +2,7 @@ const registryKey = Symbol.for("kamski.queuedSetCookies");
 
 type QueuedSetCookieHost = Record<symbol, WeakMap<Request, string[]> | undefined>;
 
-export function queuedSetCookieRegistry(host: QueuedSetCookieHost): WeakMap<Request, string[]> {
+function queuedSetCookieRegistry(host: QueuedSetCookieHost): WeakMap<Request, string[]> {
   let registry = host[registryKey];
   if (registry === undefined) {
     registry = new WeakMap<Request, string[]>();

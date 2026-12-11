@@ -8,7 +8,6 @@ export * from "./config.ts";
 export * from "./routing/load.ts";
 export * from "./routing/page-cache.ts";
 export type {
-  DispatchHooks,
   DispatchHooks as RuntimeHooks,
   RequestSnapshot,
   ResponseSnapshot,

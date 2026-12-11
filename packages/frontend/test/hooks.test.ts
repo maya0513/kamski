@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
-import type {
-  DispatchHooks as RuntimeHooks,
-  RequestSnapshot,
-  ResponseSnapshot,
-} from "@kamski-js/backend";
+import type { RequestSnapshot, ResponseSnapshot, RuntimeHooks } from "../src/index.ts";
 import { renderPage } from "../src/render/render.ts";
 import { createRouter } from "../src/routing/router.ts";
 import {

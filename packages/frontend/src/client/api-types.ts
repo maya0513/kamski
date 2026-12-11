@@ -1,4 +1,4 @@
-import type { Infer, Schema, SseOutput } from "@kamski-js/backend";
+import type { BodyFieldShape, Infer, Schema, SseOutput } from "@kamski-js/backend";
 
 type SchemaOutputOf<X> = X extends { readonly kamskiMultipart: true; readonly schema?: infer S }
   ? SchemaOutputOf<S>
@@ -60,11 +60,7 @@ export interface ApiEventSource {
 
 export type ApiEventSourceFactory = (url: string) => ApiEventSource;
 
-export interface ApiBodyField {
-  array?: boolean;
-  kind?: string;
-  required?: boolean;
-}
+export type ApiBodyField = BodyFieldShape;
 
 export interface ApiRouteData {
   key: string;

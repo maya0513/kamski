@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   assertNoEndpointConflicts,
-  comparePatterns,
   createRouter,
   matchPattern,
   parsePattern,
   patternsOverlap,
-  sortPatterns,
+  sortByPattern,
 } from "../src/routing/router.ts";
 
 describe("parsePattern", () => {
@@ -81,17 +80,14 @@ describe("matchPattern", () => {
 
 describe("specificity", () => {
   it("orders static over param over rest", () => {
-    expect(sortPatterns(["/[...rest]", "/[id]", "/about", "/"])).toEqual([
-      "/about",
-      "/[id]",
-      "/",
-      "/[...rest]",
-    ]);
+    const sorted = sortByPattern(
+      ["/[...rest]", "/[id]", "/about", "/"].map((pattern) => ({ pattern })),
+    );
+    expect(sorted.map(({ pattern }) => pattern)).toEqual(["/about", "/[id]", "/", "/[...rest]"]);
   });
-  it("compares equal patterns as equal and falls back to lexicographic order", () => {
-    expect(comparePatterns("/a", "/a")).toBe(0);
-    expect(comparePatterns("/a", "/b")).toBeLessThan(0);
-    expect(comparePatterns("/b", "/a")).toBeGreaterThan(0);
+  it("keeps equal patterns and falls back to lexicographic order", () => {
+    const sorted = sortByPattern([{ pattern: "/b" }, { pattern: "/a" }, { pattern: "/a" }]);
+    expect(sorted.map(({ pattern }) => pattern)).toEqual(["/a", "/a", "/b"]);
   });
 });
 

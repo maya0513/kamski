@@ -1,5 +1,10 @@
 import { h, hydrate, render, type ComponentType } from "preact";
-import { parseTrigger, triggerToString, type HydrateTrigger } from "../render/island.ts";
+import {
+  parseTrigger,
+  triggerToString,
+  type HydrateTrigger,
+  type IslandInstance,
+} from "../render/island.ts";
 import { deserialize, SerializeError, SignalDeserializeError } from "../serializer.ts";
 
 export { SerializeError, SignalDeserializeError } from "../serializer.ts";
@@ -8,13 +13,7 @@ export * from "./api-client.ts";
 export * from "./form.ts";
 export * from "./shared-state.ts";
 
-export interface IslandPayloadEntry {
-  id: number;
-  name: string;
-  src: string;
-  trigger: string;
-  props: string;
-}
+export type IslandPayloadEntry = IslandInstance;
 
 function isPayloadEntry(value: unknown): value is IslandPayloadEntry {
   if (typeof value !== "object" || value === null) {
