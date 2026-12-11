@@ -51,6 +51,69 @@ describe("snapshotSources", () => {
     expect(keys).not.toContain(join(root, "kamski.server.ts"));
   });
 
+  it("watches app source outside the convention directories", async () => {
+    const root = await makeApp();
+    const extra: [string, string][] = [
+      ["auth.ts", "auth"],
+      ["lib/api.ts", "api"],
+      ["lib/data.json", "{}"],
+      ["shared/styles.css", "body {}"],
+      ["lib/notes.txt", "notes"],
+      ["app.db", "db"],
+      ["public/robots.txt", "robots"],
+      ["public/app.js", "public js"],
+      ["dist/bundle.js", "built"],
+      ["node_modules/pkg/index.ts", "dep"],
+      ["coverage/report.js", "coverage"],
+      [".data/state.ts", "state"],
+      [".kamski/entry.ts", "generated"],
+    ];
+    await Promise.all(
+      extra.map(async ([rel, content]) => {
+        await mkdir(join(root, rel, ".."), { recursive: true });
+        await writeFile(join(root, rel), content);
+      }),
+    );
+    const snapshot = await snapshotSources(fakeCtx(root));
+    const keys = [...snapshot.keys()];
+    expect(keys).toContain(join(root, "auth.ts"));
+    expect(keys).toContain(join(root, "lib", "api.ts"));
+    expect(keys).toContain(join(root, "lib", "data.json"));
+    expect(keys).toContain(join(root, "shared", "styles.css"));
+    expect(keys).not.toContain(join(root, "lib", "notes.txt"));
+    expect(keys).not.toContain(join(root, "app.db"));
+    expect(keys).not.toContain(join(root, "public", "app.js"));
+    expect(keys).not.toContain(join(root, "dist", "bundle.js"));
+    expect(keys).not.toContain(join(root, "node_modules", "pkg", "index.ts"));
+    expect(keys).not.toContain(join(root, "coverage", "report.js"));
+    expect(keys).not.toContain(join(root, ".data", "state.ts"));
+    expect(keys).not.toContain(join(root, ".kamski", "entry.ts"));
+  });
+
+  it("honors custom outDir and publicDir when skipping", async () => {
+    const root = await makeApp();
+    await mkdir(join(root, "build", "out"), { recursive: true });
+    await writeFile(join(root, "build", "out", "bundle.js"), "built");
+    await mkdir(join(root, "static"), { recursive: true });
+    await writeFile(join(root, "static", "app.js"), "public js");
+    await mkdir(join(root, "dist"), { recursive: true });
+    await writeFile(join(root, "dist", "keep.ts"), "source");
+    const ctx = fakeCtx(root);
+    ctx.config = resolveConfig({ outDir: "build/out", publicDir: "static" });
+    const keys = [...(await snapshotSources(ctx)).keys()];
+    expect(keys).not.toContain(join(root, "build", "out", "bundle.js"));
+    expect(keys).not.toContain(join(root, "static", "app.js"));
+    expect(keys).toContain(join(root, "dist", "keep.ts"));
+  });
+
+  it("rejects when a convention directory is replaced by a file", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-dev-watch-"));
+    await writeFile(join(root, "routes"), "not a directory");
+    await expect(snapshotSources(fakeCtx(root))).rejects.toThrow(
+      `routes is not a directory: ${join(root, "routes")}`,
+    );
+  });
+
   it("skips files that vanish before they can be inspected", async () => {
     const root = await makeApp();
     await symlink(join(root, "routes", "missing-target.tsx"), join(root, "routes", "gone.tsx"));
