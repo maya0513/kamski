@@ -78,6 +78,14 @@ export default defineConfig({
       rules: {
         "require-await": "off",
         "typescript/require-await": "off",
+        "unicorn/prefer-code-point": "off",
+      },
+    },
+    {
+      // 署名検証は Promise をそのまま返す委譲であり、async ラッパーを挟まない。
+      files: ["src/session-cookies.ts"],
+      rules: {
+        "typescript/promise-function-async": "off",
       },
     },
     {
@@ -121,6 +129,8 @@ export default defineConfig({
         "typescript/non-nullable-type-assertion-style": "off",
         "no-await-in-loop": "off",
         "no-void": "off",
+        "require-await": "off",
+        "typescript/require-await": "off",
       },
     },
     {
@@ -145,6 +155,7 @@ export default defineConfig({
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
+        "unicorn/prefer-code-point": "off",
       },
     },
     {

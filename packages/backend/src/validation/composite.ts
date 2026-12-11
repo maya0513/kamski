@@ -1,12 +1,16 @@
+import { mediaEssence } from "../media-type.ts";
 import {
+  appendIssues,
   boolean,
   coerce,
   failure,
   fieldName,
   literal,
   makeSchema,
+  MAX_ISSUES,
   nullSchema,
   number,
+  setOwn,
   string,
   type Infer as SchemaInfer,
   type InferInput as SchemaInferInput,
@@ -34,13 +38,6 @@ export function optional<S extends Schema<unknown>>(
     schema.description === undefined ? undefined : { inner: schema.description, kind: "optional" },
   );
   return { ...base, isOptional: true };
-}
-
-const MAX_ISSUES = 100;
-
-function appendIssues(issues: Issue[] | null, next: readonly Issue[]): Issue[] {
-  const merged = issues === null ? [...next] : [...issues, ...next];
-  return merged.length > MAX_ISSUES ? merged.slice(0, MAX_ISSUES) : merged;
 }
 
 export function array<S extends Schema<unknown>>(
@@ -135,12 +132,7 @@ export function object<Sh extends Shape>(
         const result = sub.runAt(record[key], childPath);
         if (result.ok) {
           if (result.value !== undefined) {
-            Object.defineProperty(out, key, {
-              configurable: true,
-              enumerable: true,
-              value: result.value,
-              writable: true,
-            });
+            setOwn(out, key, result.value);
           }
         } else {
           issues = appendIssues(issues, result.issues);
@@ -161,9 +153,10 @@ export function object<Sh extends Shape>(
 export function union<Ss extends readonly Schema<unknown>[]>(
   schemas: readonly [...Ss],
 ): StandardSchema<SchemaInfer<Ss[number]>, SchemaInferInput<Ss[number]>> {
+  const members = [...schemas];
   const options: SchemaDescription[] = [];
   let describable = true;
-  for (const schema of schemas) {
+  for (const schema of members) {
     if (schema.description === undefined) {
       describable = false;
       break;
@@ -172,7 +165,7 @@ export function union<Ss extends readonly Schema<unknown>[]>(
   }
   return makeSchema<SchemaInfer<Ss[number]>, SchemaInferInput<Ss[number]>>(
     (value, path) => {
-      for (const schema of schemas) {
+      for (const schema of members) {
         const result = schema.runAt(value, path);
         if (result.ok) {
           return { ok: true, value: result.value as SchemaInfer<Ss[number]> };
@@ -202,35 +195,27 @@ function isFileValue(value: unknown): value is FileValue {
   );
 }
 
-function mimeEssence(type: string): string {
-  const semicolon = type.indexOf(";");
-  const essence = semicolon === -1 ? type : type.slice(0, semicolon);
-  return essence.trim().toLowerCase();
-}
-
 export function file(options: FileOptions = {}): Schema<FileValue> {
-  if (
-    options.maxSize !== undefined &&
-    (!Number.isInteger(options.maxSize) || options.maxSize < 0)
-  ) {
+  const { maxSize, types } = options;
+  if (maxSize !== undefined && (!Number.isInteger(maxSize) || maxSize < 0)) {
     throw new TypeError("maxSize must be a non-negative integer");
   }
+  const allowedEssences =
+    types === undefined ? undefined : new Set(types.map((type) => mediaEssence(type)));
+  const declaredTypes = types === undefined ? undefined : [...types];
   return makeSchema(
     (value, path) => {
       if (!isFileValue(value)) {
         return failure(path, "not_a_file", `${fieldName(path)} はファイルでなければなりません`);
       }
-      if (options.maxSize !== undefined && value.size > options.maxSize) {
+      if (maxSize !== undefined && value.size > maxSize) {
         return failure(
           path,
           "file_too_large",
-          `${fieldName(path)} は ${options.maxSize} バイト以下でなければなりません`,
+          `${fieldName(path)} は ${maxSize} バイト以下でなければなりません`,
         );
       }
-      if (
-        options.types !== undefined &&
-        !options.types.some((allowed) => mimeEssence(allowed) === mimeEssence(value.type))
-      ) {
+      if (allowedEssences !== undefined && !allowedEssences.has(mediaEssence(value.type))) {
         return failure(
           path,
           "invalid_file_type",
@@ -241,8 +226,8 @@ export function file(options: FileOptions = {}): Schema<FileValue> {
     },
     {
       kind: "file",
-      ...(options.maxSize === undefined ? {} : { maxSize: options.maxSize }),
-      ...(options.types === undefined ? {} : { types: options.types }),
+      ...(maxSize === undefined ? {} : { maxSize }),
+      ...(declaredTypes === undefined ? {} : { types: declaredTypes }),
     },
   );
 }

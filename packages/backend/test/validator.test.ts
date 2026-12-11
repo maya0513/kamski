@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import { v, type Infer } from "../src/index.ts";
+import { appendIssues, type Issue } from "../src/validation/schema.ts";
 
 describe("v.string", () => {
   it("accepts strings and applies length and pattern constraints", () => {
@@ -341,5 +342,44 @@ describe("validator option hardening", () => {
       expect(Object.hasOwn(result.value, "__proto__")).toBe(true);
       expect(JSON.stringify(result.value)).toBe('{"__proto__":"kept"}');
     }
+  });
+});
+
+describe("schema construction snapshots", () => {
+  it("ignores options mutated after construction", () => {
+    const stringOptions = { minLength: 2 };
+    const stringSchema = v.string(stringOptions);
+    stringOptions.minLength = 10;
+    expect(stringSchema.run("abc").ok).toBe(true);
+    const numberOptions = { min: 0 };
+    const numberSchema = v.number(numberOptions);
+    numberOptions.min = 100;
+    expect(numberSchema.run(1).ok).toBe(true);
+    const coerceOptions = { min: 0 };
+    const coerceSchema = v.coerce.number(coerceOptions);
+    coerceOptions.min = 100;
+    expect(coerceSchema.run("1").ok).toBe(true);
+    const fileOptions = { maxSize: 10, types: ["text/plain"] };
+    const fileSchema = v.file(fileOptions);
+    fileOptions.maxSize = 0;
+    fileOptions.types.push("image/png");
+    const file = new File(["x"], "a.txt", { type: "text/plain; charset=utf-8" });
+    expect(fileSchema.run(file).ok).toBe(true);
+    const png = new File(["x"], "a.png", { type: "image/png" });
+    expect(fileSchema.run(png).ok).toBe(false);
+    const members = [v.literal("a")];
+    const unionSchema = v.union(members);
+    members.push(v.literal("b") as never);
+    expect(unionSchema.run("b").ok).toBe(false);
+  });
+
+  it("appendIssues caps without mutating the incoming list", () => {
+    const issue: Issue = { code: "x", message: "x", path: [] };
+    const next = Array.from({ length: 150 }, () => issue);
+    const merged = appendIssues(null, next);
+    expect(merged).toHaveLength(100);
+    expect(merged).not.toBe(next);
+    expect(next).toHaveLength(150);
+    expect(appendIssues(merged, [issue])).toHaveLength(100);
   });
 });

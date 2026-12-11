@@ -91,6 +91,30 @@ export function failure(
   return { ok: false, issues: [{ path: [...path], code, message }] };
 }
 
+export function setOwn(record: Record<string, unknown>, key: string, value: unknown): void {
+  if (key === "__proto__") {
+    Object.defineProperty(record, key, {
+      configurable: true,
+      enumerable: true,
+      value,
+      writable: true,
+    });
+  } else {
+    record[key] = value;
+  }
+}
+
+export const MAX_ISSUES = 100;
+
+export function appendIssues(issues: Issue[] | null, next: readonly Issue[]): Issue[] {
+  const merged = issues ?? [];
+  const room = MAX_ISSUES - merged.length;
+  if (room > 0) {
+    merged.push(...next.slice(0, room));
+  }
+  return merged;
+}
+
 export function fieldName(path: readonly PathSegment[]): string {
   const last = path.at(-1);
   return last === undefined ? "値" : String(last);
@@ -114,52 +138,54 @@ function assertFiniteOption(name: string, value: number | undefined): void {
   }
 }
 
+function matchesStatefulPattern(pattern: RegExp, value: string): boolean {
+  const savedLastIndex = pattern.lastIndex;
+  pattern.lastIndex = 0;
+  const matches = pattern.test(value);
+  pattern.lastIndex = savedLastIndex;
+  return matches;
+}
+
 export function string(options: StringOptions = {}): Schema<string> {
-  assertLengthOption("minLength", options.minLength);
-  assertLengthOption("maxLength", options.maxLength);
-  if (
-    options.minLength !== undefined &&
-    options.maxLength !== undefined &&
-    options.minLength > options.maxLength
-  ) {
+  const { maxLength, minLength, pattern } = options;
+  assertLengthOption("minLength", minLength);
+  assertLengthOption("maxLength", maxLength);
+  if (minLength !== undefined && maxLength !== undefined && minLength > maxLength) {
     throw new TypeError("minLength must not exceed maxLength");
   }
+  const statefulPattern = pattern !== undefined && (pattern.global || pattern.sticky);
   return makeSchema(
     (value, path) => {
       if (typeof value !== "string") {
         return failure(path, "not_a_string", `${fieldName(path)} は文字列でなければなりません`);
       }
-      if (options.minLength !== undefined && value.length < options.minLength) {
+      if (minLength !== undefined && value.length < minLength) {
         return failure(
           path,
           "too_short",
-          `${fieldName(path)} は ${options.minLength} 文字以上でなければなりません`,
+          `${fieldName(path)} は ${minLength} 文字以上でなければなりません`,
         );
       }
-      if (options.maxLength !== undefined && value.length > options.maxLength) {
+      if (maxLength !== undefined && value.length > maxLength) {
         return failure(
           path,
           "too_long",
-          `${fieldName(path)} は ${options.maxLength} 文字以下でなければなりません`,
+          `${fieldName(path)} は ${maxLength} 文字以下でなければなりません`,
         );
       }
-      const { pattern } = options;
-      if (pattern !== undefined) {
-        const savedLastIndex = pattern.lastIndex;
-        pattern.lastIndex = 0;
-        const matches = pattern.test(value);
-        pattern.lastIndex = savedLastIndex;
-        if (!matches) {
-          return failure(path, "pattern_mismatch", `${fieldName(path)} は形式が正しくありません`);
-        }
+      if (
+        pattern !== undefined &&
+        !(statefulPattern ? matchesStatefulPattern(pattern, value) : pattern.test(value))
+      ) {
+        return failure(path, "pattern_mismatch", `${fieldName(path)} は形式が正しくありません`);
       }
       return { ok: true, value };
     },
     {
       kind: "string",
-      ...(options.minLength === undefined ? {} : { minLength: options.minLength }),
-      ...(options.maxLength === undefined ? {} : { maxLength: options.maxLength }),
-      ...(options.pattern === undefined ? {} : { pattern: options.pattern.source }),
+      ...(minLength === undefined ? {} : { minLength }),
+      ...(maxLength === undefined ? {} : { maxLength }),
+      ...(pattern === undefined ? {} : { pattern: pattern.source }),
     },
   );
 }
@@ -170,61 +196,63 @@ export interface NumberOptions {
   max?: number;
 }
 
+interface ResolvedNumberOptions {
+  int: boolean | undefined;
+  min: number | undefined;
+  max: number | undefined;
+}
+
 function checkNumber(
   value: number,
-  options: NumberOptions,
+  resolved: ResolvedNumberOptions,
   path: readonly PathSegment[],
 ): Result<number> {
-  if (options.int === true && !Number.isInteger(value)) {
+  const { int, max, min } = resolved;
+  if (int === true && !Number.isInteger(value)) {
     return failure(path, "not_an_integer", `${fieldName(path)} は整数でなければなりません`);
   }
-  if (options.min !== undefined && value < options.min) {
-    return failure(
-      path,
-      "too_small",
-      `${fieldName(path)} は ${options.min} 以上でなければなりません`,
-    );
+  if (min !== undefined && value < min) {
+    return failure(path, "too_small", `${fieldName(path)} は ${min} 以上でなければなりません`);
   }
-  if (options.max !== undefined && value > options.max) {
-    return failure(
-      path,
-      "too_big",
-      `${fieldName(path)} は ${options.max} 以下でなければなりません`,
-    );
+  if (max !== undefined && value > max) {
+    return failure(path, "too_big", `${fieldName(path)} は ${max} 以下でなければなりません`);
   }
   return { ok: true, value };
 }
 
 function numberDescription(
   kind: "number" | "coerce-number",
-  options: NumberOptions,
+  resolved: ResolvedNumberOptions,
 ): SchemaDescription {
+  const { int, max, min } = resolved;
   return {
     kind,
-    ...(options.int === undefined ? {} : { int: options.int }),
-    ...(options.min === undefined ? {} : { min: options.min }),
-    ...(options.max === undefined ? {} : { max: options.max }),
+    ...(int === undefined ? {} : { int }),
+    ...(min === undefined ? {} : { min }),
+    ...(max === undefined ? {} : { max }),
   };
 }
 
-function assertNumberOptions(options: NumberOptions): void {
-  assertFiniteOption("min", options.min);
-  assertFiniteOption("max", options.max);
-  if (options.min !== undefined && options.max !== undefined && options.min > options.max) {
+function resolveNumberOptions(options: NumberOptions): ResolvedNumberOptions {
+  const { int, max, min } = options;
+  assertFiniteOption("min", min);
+  assertFiniteOption("max", max);
+  if (min !== undefined && max !== undefined && min > max) {
     throw new TypeError("min must not exceed max");
   }
+  return { int, max, min };
 }
 
 export function number(options: NumberOptions = {}): Schema<number> {
-  assertNumberOptions(options);
+  const resolved = resolveNumberOptions(options);
   return makeSchema(
     (value, path) => {
       if (typeof value !== "number" || !Number.isFinite(value)) {
         return failure(path, "not_a_number", `${fieldName(path)} は数値でなければなりません`);
       }
-      return checkNumber(value, options, path);
+      return checkNumber(value, resolved, path);
     },
-    numberDescription("number", options),
+    numberDescription("number", resolved),
   );
 }
 
@@ -311,7 +339,7 @@ export const coerce: {
       { kind: "coerce-boolean" },
     ),
   number: (options: NumberOptions = {}): StandardSchema<number, string> => {
-    assertNumberOptions(options);
+    const resolved = resolveNumberOptions(options);
     return makeSchema<number, string>(
       (value, path) => {
         if (typeof value !== "string") {
@@ -325,9 +353,9 @@ export const coerce: {
         if (!Number.isFinite(parsed)) {
           return failure(path, "not_a_number", `${fieldName(path)} は数値でなければなりません`);
         }
-        return checkNumber(parsed, options, path);
+        return checkNumber(parsed, resolved, path);
       },
-      numberDescription("coerce-number", options),
+      numberDescription("coerce-number", resolved),
     );
   },
 };
