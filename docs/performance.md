@@ -1,6 +1,6 @@
 # Performance characteristics and how they are measured
 
-kamski's current performance characteristics, and how they are measured. The numbers below are the baseline measured on 2026-12-11 (see "Baseline measurement record") plus the first, second, and third tuning rounds measured the same day, the fourth round measured 2026-12-11 to 2026-12-12, and the fifth round measured 2026-12-12 (see "Tuning round 1 record", "Tuning round 2 record", "Tuning round 3 record", "Tuning round 4 record", and "Tuning round 5 record"), they are single-machine development-time numbers and are not a CI gate.
+kamski's current performance characteristics, and how they are measured. The numbers below are the baseline measured on 2026-12-11 (see "Baseline measurement record") plus the first, second, and third tuning rounds measured the same day, the fourth round measured 2026-12-11 to 2026-12-12, and the fifth and sixth rounds measured 2026-12-12 (see "Tuning round 1 record", "Tuning round 2 record", "Tuning round 3 record", "Tuning round 4 record", "Tuning round 5 record", and "Tuning round 6 record"), they are single-machine development-time numbers and are not a CI gate.
 
 ## Measurement method and cautions
 
@@ -364,6 +364,70 @@ Trials measured and not adopted:
 - Rewriting serializer validation helpers in ternary form with a shared throw helper and a special-number table: raw −8 B on the loader chunk but gzip +26 B; reverted.
 - Extra minifier compress passes: the option shape tried produced effectively unminified output, so no conclusion was drawn and the default minifier settings stay.
 
+## Tuning round 6 record (2026-12-12)
+
+The sixth round measured server cold start and memory, then removed the build toolchain from the serving process. Conditions: development ThinkPad, Node v26.15.0, starting commit `05d1c56`, no other heavy work in parallel during measurement. The shape is the shop dogfooding app's production build (SSR pages, endpoints, SQLite session and page-cache stores, images, OpenAPI), driven by a scratch harness outside the repository: process spawn to the first HTTP 200 on `/`, RSS from `/proc`, and in-process phase timings. Process-level comparisons use ABBA ordering with medians, per the method above; the CPU governor is `powersave` and observed core clocks ranged from about 0.4 to 3.16 GHz, which is the dominant variance source (the same entry import measured 46 ms at a warm clock and 86–91 ms at a cool one, and an empty Node process took 40 ms wall warm against 80 ms cool).
+
+### Breakdown before the round
+
+`kamski start` ran a full `buildApp` in the serving process before listening. Warm-clock in-process phases for shop:
+
+| Phase | Time |
+| --- | --- |
+| Node spawn and initialization (empty script wall) | about 38 ms |
+| CLI module import | 5.4 ms |
+| `@kamski-js/frontend/server` import | 45–46 ms |
+| `buildApp` inside `startServer` | 435–449 ms |
+| Generated server entry import alone | 46 ms |
+| `getCtx` (ctx creation, store handles) | 0.13 ms |
+| First static / SSR / API response after listen (in-process client) | 22 / 4–5 / 2.4 ms |
+
+The server-module import is mostly platform cost: a first `node:http` import measured 40–60 ms depending on clock, while the framework build chunk graph added about 7 ms in a cumulative import probe. Route-table construction, ctx creation, and store opening are inside the entry import and `getCtx` and are negligible next to the build. A CPU profile of `buildApp` (648 ms of samples) put about 154 ms in idle time waiting on native bundler threads and I/O, 97 ms in compiling the toolchain's own JavaScript, and 20 ms in GC; importing `vite-plus` alone took 117 ms and added about 33 MB of RSS immediately.
+
+Memory before the round, shop: idle RSS after listen 276–281 MB with `heapUsed` about 23 MB, `heapTotal` about 36 MB, and `external` 6.4 MB, so roughly 215 MB was native build-toolchain memory retained by the serving process, not JavaScript heap. After 3,000 mixed requests (SSR, API, static; concurrency 20, external client) RSS was about 231 MB; with the load client in the same process it was 267 MB, `heapUsed` 43.5 MB dropping to 21.1 MB after a forced GC while `heapTotal` stayed near 100 MB.
+
+The generated server entry was 226,352 B for shop. Its largest module was `marked` at 72,785 B (32%) even though shop has no markdown pages: the generated entry imported `markdownRoute` from the framework internal entry unconditionally, and that entry inlined the markdown module with a top-level `marked` import, so tree-shaking could not drop it. The backend dispatch and index chunks were about 54 KB combined, client API and form code pulled in through islands 11.4 KB, and the image manifest 4.9 KB.
+
+### Adopted changes
+
+- `kamski start` serves the last build instead of rebuilding (`e8134ed`). `buildApp` writes `.kamski/build-manifest.json` with the resolved config, feed paths, page patterns, and error/notfound presence; start (Node and Bun) loads that manifest plus the generated server entry only, so the serving process never imports the build graph or `vite-plus`. Without usable build output — manifest missing, unreadable, malformed, of an unsupported version, with an invalid config, or with the server entry missing — start fails immediately and names the remedy (`run \`kamski build\` first`) instead of serving something stale or partial. The trade-off is explicit: start no longer reflects source or config changes that have not been built, exactly as the static output in `dist` already behaved; the build cost is paid once at build time. A freshness-fingerprint variant that rebuilds only when inputs look changed was not adopted: sound invalidation would have to cover arbitrary imports outside the app root, environment variables read by config, and dependency contents, and a heuristic miss would silently serve a stale app. The explicit build contract has no such surface.
+- `marked` stays out of server entries without markdown pages (`cfc57ca`). Markdown is its own pack entry, the internal entry no longer re-exports `markdownRoute`, and the generated entry imports it only when a markdown page exists. Apps with markdown pages keep the same route synthesis.
+- The CLI loads the project scaffold only for `kamski new` (`55a0991`), like the dev, start, and build entries already did. CLI module import dropped from 5.4 ms to 3.8 ms at a warm clock.
+
+Server entry sizes before and after, all dogfooding apps:
+
+| App | Before | After |
+| --- | --- | --- |
+| articles | 127,002 B | 127,043 B |
+| catalog | 193,937 B | 121,899 B |
+| shop | 226,352 B | 153,433 B |
+| live | 186,715 B | 114,683 B |
+| upload | 195,715 B | 123,672 B |
+| admin | 210,855 B | 138,822 B |
+
+Articles keeps `marked` because it has markdown pages; every other app drops about 72 KB. Shop's entry import dropped from 46 ms to 35–37 ms at a warm clock.
+
+### Before and after
+
+ABBA process-level comparison, shop, spawn to first HTTP 200 on `/`, six runs per side. The old side is a scratch process that builds and then starts in the same process, as `kamski start` did before, but with the current entry (already without `marked`), so it is slightly faster than the true before state and the comparison is conservative:
+
+| Side | Median to first response | Range | Median idle RSS |
+| --- | --- | --- | --- |
+| Build-then-start in one process | 741 ms | 539–785 ms | 271.7 MB |
+| `kamski start` on the last build | 197 ms | 119–217 ms | 72.6 MB |
+
+In-process after the round: server-module import 42–48 ms (still dominated by `node:http`), `startServer` itself 24–26 ms (manifest read, entry import, listen), listening at 66–70 ms from script start with RSS 69–70 MB and `heapUsed` 10.5 MB. First-response times after listen are unchanged in shape (static about 25 ms including in-process fetch initialization, SSR about 7 ms, API about 2.5 ms).
+
+Under the same 3,000-request external load, idle RSS of about 72 MB rose to 143–149 MB after load and stayed there after 2 s idle, against about 231 MB for the build-then-start process. The remaining growth is V8 heap expansion under load, not retained framework data: in-process, `heapTotal` reached about 87 MB after load while `heapUsed` fell from 34.8 MB to 13.4 MB after a forced GC, and the reserved heap pages are not returned to the OS. A larger semi-space remains a deployment flag (`--max-semi-space-size`), as noted in round 4, not a framework change.
+
+### Trials measured and not adopted
+
+- Minifying the server entry: esbuild minification of shop's pre-round entry took it from 226,352 B to 148,205 B (gzip 55,887 B to 44,680 B), and interleaved parse blocks measured about 1.5 ms less parse time (medians 12.5 → 11.0 ms and 8.4 → 6.8 ms per parse in two runs). Process-level import medians were inside clock noise (89.9 ms unminified against 87.5 ms minified at a cool clock). Whitespace-and-syntax-only minification (183,511 B, identifiers kept) parsed about the same as full minification. About 1.5 ms of parse time does not buy back stack-trace readability, so server output stays unminified, now with the size and time measured rather than assumed.
+- Node's compile cache (`NODE_COMPILE_CACHE`): entry import medians were about 58 ms with a warm cache against about 70 ms without, at n=6/3 and inside clock noise, and enabling it from the framework would write a cache directory as a side effect of starting. It stays a deployment option.
+- Making `openApiDocument` lazy in the generated entry: generation itself measured about 22 µs for a 12-row table in earlier rounds, and the generation code would stay in the bundle either way, so only that execution would move. Not worth changing the entry contract.
+- Stubbing client API and form code out of the server bundle: 11.4 KB and roughly 0.5 ms of parse time in shop, against the semantic risk if island code calls those helpers during SSR rendering. Not taken.
+- Freshness-fingerprint reuse of the build output, described above: rejected on invalidation soundness, in favor of the explicit build contract.
+
 ## Current performance characteristics
 
 ### Matching and dispatch
@@ -397,24 +461,28 @@ Trials measured and not adopted:
 
 - Image variants are cached in `node_modules/.cache/kamski/images/`. Apps with images pay the conversion on a cold build (catalog 8.89 s cold vs 0.44 s warm; articles 4.55 vs 0.55 s; shop 4.25 vs 0.48 s; upload 2.60 vs 0.45 s) and the cache removes nearly all of it. Apps without images build in 0.38–0.79 s either way. The cache is not used for user-provided transformers or for apps without node_modules.
 - Measuring through `pnpm run build` adds about 1.9–2.4 s per invocation on this machine (admin: 2.69–3.19 s via pnpm vs 0.77–0.80 s direct, interleaved), because pnpm's dependency verification runs the minimumReleaseAge policy check. Build numbers above therefore use the direct binary; the pnpm overhead is not framework build time.
+- `kamski start` serves the last `kamski build` output (`.kamski/build-manifest.json` plus the generated server entry) and does not rebuild or import the build toolchain; without usable build output it fails immediately and names the remedy. Shop cold start to first response measured a 197 ms median at 72.6 MB idle RSS in round 6, against 741 ms and 271.7 MB for building in the serving process.
 - Client output is minified with rolldown's `output.minify` (because in a lib-format build `build.minify` does not take effect). Server-side output is not minified: readability of stack traces is preferred over byte count. Composition of the largest chunk (articles, no islands, measured by rendered module length): preact about 15.4 KB, signals-core about 7.0 KB, framework client about 5.7 KB, `@preact/signals` integration about 4.8 KB, serializer/island about 4.6 KB, preact hooks about 2.7 KB. The signals parts were pulled in only by the serializer's signal support, so they are now a lazy chunk of about 7.9 KB raw / 3.0 KB gzip, loaded only for signal props or by islands that import signals themselves; preact itself is now the dominant initial cost.
 
-## Tuning candidates (remaining after round 5)
+## Tuning candidates (remaining after round 6)
 
 1. **Cold-build image conversion.** Still the largest cold-build cost in image-using apps, substituted by the image cache on warm builds. Worker-thread parallelism measured real (catalog's 14 PNGs: 8.35 s sequential, about 4.9 s with 4 workers in a prototype), but the bundled `dist` layout has no stable sibling worker entry for the image code (the explicit `./internal` export added since round 2 carries no image-conversion entry), so adopting it needs an eval-string codec copy or a new internal export, plus its own failure and coverage surface. Revisit if a stable worker entry appears for another reason, or if cold builds become a measured pain (CI without cache, many-image apps).
 2. **Serializer `JSON.parse` share.** Deserialize is 28 µs for the rich payload and most of it is parsing the encoded form. The remaining format levers were measured in round 2 and rejected: object entries as a record and eliding unshared ids both lost on the decode/encode side, and shorter tags trade wire-form readability for a few percent of parse time.
 3. **SSE pull-per-event machinery.** Untyped `sseResponse` is 1.59 µs per event against 0.41 µs for direct enqueue. Batching probes, a larger `highWaterMark`, a producer pump, and prefetch all measured flat or slower; what remains is the platform stream's per-chunk cost.
 4. **Memory page-cache `set` index maintenance.** Set is about 0.50 µs at 1,000 entries to make invalidation proportional and snapshot tags. If a workload sets far more than it invalidates, a lazier index could be measured, but the current trade is deliberate.
 5. **D1 page-cache `set`.** 77.4 µs at 1,000 entries in the compat layer, against 29.8 µs for SQLite. The remaining gap is per-statement compat overhead (the compat layer prepares each statement plus change counters); real D1 network cost dominates both in production, and the batch is already a single round trip.
+6. **Heap growth retained as RSS under load.** After 3,000 mixed requests shop's RSS stays at 143–149 MB against about 72 MB idle, while `heapUsed` after a forced GC is 13.4 MB; the difference is V8's reserved heap. Allocation cuts (round 4) shrink the growth rate, and `--max-semi-space-size` is a deployment lever; whether the framework should do anything else depends on a workload where retained RSS, not throughput, is the constraint.
+7. **Client API and form code in the server entry.** Islands pull about 11.4 KB of client-feature code into shop's server bundle. Stubbing it on the server was measured and not taken in round 6 on semantic risk; revisit only with a server-safe contract for those helpers.
 
 ## Remaining bottlenecks
 
 - Cold-build image conversion and the per-invocation pnpm policy check (about 2 s through `pnpm run build`, outside the framework) dominate wall-clock build time in the shapes measured above.
+- Server cold start is now dominated by platform costs: Node startup (about 38 ms), the first `node:http` import (40–60 ms depending on clock), and parsing and executing the generated server entry (35–37 ms for shop at a warm clock). The framework-side remainder is the manifest read and runtime construction, inside the 24–26 ms `startServer` total.
 - The cost of WebCrypto signing itself, and its first-time initialization, remain on the platform side as long as the Web-standard crypto API is used.
 
 ## Optimizations not taken
 
-- Minifying server output: readability is preferred.
+- Minifying server output: measured in round 6 at about 1.5 ms of parse time and 35% smaller bytes for shop's entry, with process-level import inside clock noise; stack-trace readability is preferred at that price.
 - Applying `moduleSideEffects: false` across the board: it risks dropping side effects of dependency packages, so it is limited to the framework's own modules.
 - Removing the integrated handler's double URL parse: measured at about 0.1–0.2 µs, which does not justify changing the generated entry's contract.
 - SSE and streaming-document pull batching, and larger stream `highWaterMark`: measured flat or slower in interleaved A/B (see the tuning record).
@@ -422,3 +490,5 @@ Trials measured and not adopted:
 - Serializer object entries as a JSON record, eliding ids for unshared containers, and shorter tag names: measured in round 2; the first two lose on decode/encode, the third trades wire-form readability for a few percent of parse time.
 - SSE producer pump and one-event prefetch: measured flat against the current pull after per-variant warm-up.
 - Cold-build image conversion in worker threads: parallelism measured real in a prototype, but there is no stable worker entry in the bundled dist layout, and the image cache already removes the cost on warm builds.
+- Enabling Node's compile cache from the framework: measured inside clock noise in round 6, and it writes a cache directory as a side effect of starting; it stays a deployment option.
+- Reusing build output at start behind a freshness fingerprint: invalidation would have to cover arbitrary imports, config environment reads, and dependency contents, and a miss would silently serve a stale app. Start serves the last build under an explicit contract instead (round 6).
