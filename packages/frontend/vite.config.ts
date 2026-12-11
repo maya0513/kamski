@@ -306,7 +306,7 @@ export default defineConfig({
       test: { command: "vp test --coverage" },
       bench: {
         command:
-          "node bench/router.bench.ts && node bench/serializer.bench.ts && node bench/render.bench.ts && node bench/runtime.bench.ts",
+          "node bench/cloudflare.bench.ts && node bench/page-cache.bench.ts && node bench/page-cache-store.bench.ts && node bench/render.bench.ts && node bench/router.bench.ts && node bench/runtime.bench.ts && node bench/serializer.bench.ts && node bench/stream.bench.ts",
       },
     },
   },
