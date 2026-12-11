@@ -37,10 +37,10 @@ export {
 } from "./form.ts";
 export { sharedState } from "./shared-state.ts";
 
+export { scheduleHydration } from "./hydration.ts";
 export {
   mountIslands,
   readPayload,
-  scheduleHydration,
   type IslandPayloadEntry,
   type MountIslandsOptions,
 } from "./islands.ts";

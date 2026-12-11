@@ -13,6 +13,46 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+function fakeIntersectionObserver(): {
+  FakeObserver: typeof IntersectionObserver;
+  observed: Element[];
+  disconnects(): number;
+  callback(): IntersectionObserverCallback;
+} {
+  let callback: IntersectionObserverCallback | undefined;
+  const observed: Element[] = [];
+  let disconnectCount = 0;
+  class FakeObserver {
+    constructor(cb: IntersectionObserverCallback) {
+      callback = cb;
+    }
+    observe(el: Element): void {
+      observed.push(el);
+    }
+    disconnect(): void {
+      disconnectCount += 1;
+    }
+    unobserve(): void {}
+    takeRecords(): IntersectionObserverEntry[] {
+      return [];
+    }
+    root = null;
+    rootMargin = "";
+    thresholds = [];
+  }
+  return {
+    FakeObserver: FakeObserver as unknown as typeof IntersectionObserver,
+    observed,
+    disconnects: () => disconnectCount,
+    callback: () => {
+      if (callback === undefined) {
+        throw new Error("observer not created");
+      }
+      return callback;
+    },
+  };
+}
+
 describe("scheduleHydration", () => {
   it("runs idle tasks via requestIdleCallback when available", () => {
     const ric = vi.fn((cb: () => void) => {
@@ -35,41 +75,21 @@ describe("scheduleHydration", () => {
     vi.useRealTimers();
   });
   it("runs visible tasks when the element intersects", () => {
-    let callback: IntersectionObserverCallback | undefined;
-    const observed: Element[] = [];
-    let disconnects = 0;
-    class FakeObserver {
-      constructor(cb: IntersectionObserverCallback) {
-        callback = cb;
-      }
-      observe(el: Element): void {
-        observed.push(el);
-      }
-      disconnect(): void {
-        disconnects += 1;
-      }
-      unobserve(): void {}
-      takeRecords(): IntersectionObserverEntry[] {
-        return [];
-      }
-      root = null;
-      rootMargin = "";
-      thresholds = [];
-    }
-    vi.stubGlobal("IntersectionObserver", FakeObserver);
+    const fake = fakeIntersectionObserver();
+    vi.stubGlobal("IntersectionObserver", fake.FakeObserver);
     const task = vi.fn();
     scheduleHydration("visible", document.body, task);
-    if (callback === undefined) {
-      throw new Error("observer not created");
-    }
-    expect(observed).toEqual([document.body]);
+    expect(fake.observed).toEqual([document.body]);
     const entry = { isIntersecting: false } as IntersectionObserverEntry;
-    callback([entry], {} as IntersectionObserver);
+    fake.callback()([entry], {} as IntersectionObserver);
     expect(task).not.toHaveBeenCalled();
-    expect(disconnects).toBe(0);
-    callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+    expect(fake.disconnects()).toBe(0);
+    fake.callback()(
+      [{ isIntersecting: true } as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    );
     expect(task).toHaveBeenCalled();
-    expect(disconnects).toBe(1);
+    expect(fake.disconnects()).toBe(1);
     vi.unstubAllGlobals();
   });
   it("runs media tasks immediately when matching, or on change", () => {
@@ -171,5 +191,36 @@ describe("mountIslands diagnostics", () => {
     expect(error).toBeInstanceOf(SerializeError);
     expect((error as Error).message).toBe("island props could not be deserialized: Counter#0");
     expect(((error as Error).cause as Error).message).toBe("invalid encoded value");
+  });
+});
+
+describe("mountIslands deferred triggers", () => {
+  it("schedules visible islands through the deferred scheduler", async () => {
+    const fake = fakeIntersectionObserver();
+    vi.stubGlobal("IntersectionObserver", fake.FakeObserver);
+    setupPage("visible", { initial: 3 });
+    await expect(mountIslands({ importModule: importCounter })).resolves.toBe(1);
+    fake.callback()(
+      [{ isIntersecting: true } as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    );
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain("count 3");
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it("schedules media islands through the deferred scheduler", async () => {
+    vi.stubGlobal("matchMedia", () => ({
+      addEventListener: () => {},
+      matches: true,
+      removeEventListener: () => {},
+    }));
+    setupPage("media:(min-width: 1px)", { initial: 3 });
+    await expect(mountIslands({ importModule: importCounter })).resolves.toBe(1);
+    await vi.waitFor(() => {
+      expect(document.body.textContent).toContain("count 3");
+    });
+    vi.unstubAllGlobals();
   });
 });

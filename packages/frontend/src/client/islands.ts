@@ -54,50 +54,6 @@ export function readPayload(root: ParentNode): IslandPayloadEntry[] {
   });
 }
 
-interface IdleDeadlineHost {
-  requestIdleCallback?(callback: () => void): number;
-}
-
-export function scheduleHydration(trigger: HydrateTrigger, el: Element, task: () => void): void {
-  if (trigger === "load" || trigger === "only") {
-    task();
-    return;
-  }
-  if (trigger === "idle") {
-    const host = globalThis as IdleDeadlineHost;
-    if (host.requestIdleCallback === undefined) {
-      setTimeout(task, 200);
-    } else {
-      host.requestIdleCallback(task);
-    }
-    return;
-  }
-  if (trigger === "visible") {
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          observer.disconnect();
-          task();
-        }
-      }
-    });
-    observer.observe(el);
-    return;
-  }
-  const mql = globalThis.matchMedia(trigger.media);
-  if (mql.matches) {
-    task();
-    return;
-  }
-  const onChange = (event: MediaQueryListEvent): void => {
-    if (event.matches) {
-      mql.removeEventListener("change", onChange);
-      task();
-    }
-  };
-  mql.addEventListener("change", onChange);
-}
-
 export interface MountIslandsOptions {
   root?: ParentNode;
   importModule?(src: string): Promise<unknown>;
@@ -214,6 +170,7 @@ export async function mountIslands(options?: MountIslandsOptions): Promise<numbe
   }
   const allProps = await decodeIslandProps(payload);
   const immediate: Promise<void>[] = [];
+  const deferred: [HydrateTrigger, Element, () => void][] = [];
   let scheduled = 0;
   for (const [index, entry] of payload.entries()) {
     const el = elements.get(String(entry.id));
@@ -223,7 +180,7 @@ export async function mountIslands(options?: MountIslandsOptions): Promise<numbe
     const trigger = parseIslandTrigger(entry);
     const props = allProps[index] as Record<string, unknown>;
     const fired: Promise<void>[] = [];
-    scheduleHydration(trigger, el, (): void => {
+    const task = (): void => {
       fired.push(
         (async (): Promise<void> => {
           const mod =
@@ -244,9 +201,20 @@ export async function mountIslands(options?: MountIslandsOptions): Promise<numbe
           }
         })(),
       );
-    });
+    };
+    if (trigger === "load" || trigger === "only") {
+      task();
+    } else {
+      deferred.push([trigger, el, task]);
+    }
     immediate.push(...fired);
     scheduled += 1;
+  }
+  if (deferred.length > 0) {
+    const { scheduleHydration } = await import("./hydration.ts");
+    for (const [trigger, el, task] of deferred) {
+      scheduleHydration(trigger, el, task);
+    }
   }
   await Promise.all(immediate);
   return scheduled;
