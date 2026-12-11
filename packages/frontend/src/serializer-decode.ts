@@ -1,6 +1,5 @@
 import {
   checkedBoolean,
-  checkedEntry,
   checkedEpochMs,
   checkedId,
   checkedItems,
@@ -52,7 +51,7 @@ function decodeContainer(node: unknown[], depth: number, ctx: DecodeCtx): unknow
       const obj: Record<string, unknown> = {};
       ctx.refs[checkedId(node[1])] = obj;
       for (const rawEntry of checkedItems(node[2])) {
-        const entry = checkedEntry(rawEntry),
+        const entry = checkedItems(rawEntry),
           key = checkedString(entry[0]),
           decoded = ctx.decode(entry[1], depth + 1);
         if (key === "__proto__") {
@@ -72,7 +71,7 @@ function decodeContainer(node: unknown[], depth: number, ctx: DecodeCtx): unknow
       const map = new Map();
       ctx.refs[checkedId(node[1])] = map;
       for (const rawEntry of checkedItems(node[2])) {
-        const entry = checkedEntry(rawEntry);
+        const entry = checkedItems(rawEntry);
         map.set(ctx.decode(entry[0], depth + 1), ctx.decode(entry[1], depth + 1));
       }
       return map;

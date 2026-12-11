@@ -1,10 +1,5 @@
 import { h, hydrate, render, type ComponentType } from "preact";
-import {
-  parseTrigger,
-  triggerToString,
-  type HydrateTrigger,
-  type IslandInstance,
-} from "../render/island.ts";
+import { parseTrigger, type HydrateTrigger, type IslandInstance } from "../render/island.ts";
 import { decodeEncoded } from "../serializer-decode.ts";
 import { DEFAULT_MAX_DEPTH, SerializeError, SignalDeserializeError } from "../serializer-format.ts";
 
@@ -17,10 +12,7 @@ function isPayloadEntry(value: unknown): value is IslandPayloadEntry {
   const entry = value as Record<string, unknown>;
   return (
     typeof entry.id === "number" &&
-    typeof entry.name === "string" &&
-    typeof entry.src === "string" &&
-    typeof entry.trigger === "string" &&
-    typeof entry.props === "string"
+    ["name", "src", "trigger", "props"].every((key) => typeof entry[key] === "string")
   );
 }
 
@@ -191,7 +183,7 @@ export async function mountIslands(options?: MountIslandsOptions): Promise<numbe
           const vnode = h(component, props as never);
           const childrenEl = [...el.children].find((child) => child.tagName === "KAMSKI-CHILDREN");
           childrenEl?.remove();
-          if (triggerToString(trigger) === "only") {
+          if (trigger === "only") {
             render(vnode, el);
           } else {
             hydrate(vnode, el);

@@ -87,11 +87,4 @@ export function checkedItems(items: unknown): unknown[] {
   return items;
 }
 
-export function checkedEntry(entry: unknown): unknown[] {
-  if (!Array.isArray(entry)) {
-    throw invalidEncoded();
-  }
-  return entry;
-}
-
 export const DEFAULT_MAX_DEPTH = 512;

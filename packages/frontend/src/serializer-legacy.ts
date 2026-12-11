@@ -1,6 +1,5 @@
 import {
   checkedBoolean,
-  checkedEntry,
   checkedId,
   checkedItems,
   checkedString,
@@ -78,7 +77,7 @@ export function legacyToEncoded(value: unknown, depth: number, maxDepth: number)
         "obj",
         checkedId(value.id),
         checkedItems(value.entries).map((rawEntry): [string, Encoded] => {
-          const entry = checkedEntry(rawEntry);
+          const entry = checkedItems(rawEntry);
           return [checkedString(entry[0]), legacyToEncoded(entry[1], depth + 1, maxDepth)];
         }),
       ];
@@ -88,7 +87,7 @@ export function legacyToEncoded(value: unknown, depth: number, maxDepth: number)
         "map",
         checkedId(value.id),
         checkedItems(value.entries).map((rawEntry): [Encoded, Encoded] => {
-          const entry = checkedEntry(rawEntry);
+          const entry = checkedItems(rawEntry);
           return [
             legacyToEncoded(entry[0], depth + 1, maxDepth),
             legacyToEncoded(entry[1], depth + 1, maxDepth),
