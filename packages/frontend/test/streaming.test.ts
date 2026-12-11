@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { h } from "preact";
@@ -13,16 +13,7 @@ import {
 } from "../src/routing/runtime.ts";
 import { startServer, type RuntimeServer } from "../src/server/node.ts";
 import type { IslandInstance } from "../src/render/island.ts";
-
-const here = import.meta.dirname;
-const miniStream = join(here, "fixtures", "mini-stream");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
+import { copyFixture } from "./fixture-helpers.ts";
 
 async function readRest(
   reader: ReadableStreamDefaultReader<Uint8Array>,
@@ -52,7 +43,7 @@ describe("streaming pages in the mini-stream fixture", () => {
   let base = "";
   let appDir = "";
   beforeAll(async () => {
-    appDir = await copyFixture(miniStream);
+    appDir = await copyFixture("mini-stream");
     server = await startServer(appDir, { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);

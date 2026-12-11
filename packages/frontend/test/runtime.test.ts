@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
-import { renderPage } from "../src/render/render.ts";
 import { createRouter } from "../src/routing/router.ts";
 import {
   createRuntimeHandler,
@@ -8,31 +7,18 @@ import {
   type RuntimeEntry,
 } from "../src/routing/runtime.ts";
 import type { Middleware } from "../src/routing/middleware.ts";
-import { h } from "preact";
+import { fakeEntry as fakeEntryBase, rendered, noStatic } from "./runtime-helpers.ts";
 
 const config: KamskiConfig = resolveConfig({ title: "runtime test" });
 
-function rendered(title: string, html: string, meta?: { description: string }) {
-  return {
-    meta,
-    page: renderPage(h("main", null, html)),
-    title,
-  };
-}
-
 function fakeEntry(overrides: Partial<RuntimeEntry> = {}): RuntimeEntry {
-  return {
+  return fakeEntryBase({
     executeBackend: async (request) => {
       await Promise.resolve();
       const { pathname } = new URL(request.url);
       return pathname === "/api/echo" && request.method === "POST"
         ? new Response("posted", { headers: { "x-api": "runtime" }, status: 201 })
         : null;
-    },
-    middleware: null,
-    renderRoute: async () => {
-      await Promise.resolve();
-      return rendered("not found title", "nf-body");
     },
     renderRuntimeRoute: async (pattern) => {
       await Promise.resolve();
@@ -51,7 +37,7 @@ function fakeEntry(overrides: Partial<RuntimeEntry> = {}): RuntimeEntry {
       return { skipped: true };
     },
     ...overrides,
-  };
+  });
 }
 
 function fakeApp(entry: RuntimeEntry, hasNotfound = true): RuntimeApp {
@@ -79,11 +65,6 @@ const headerMiddleware: Middleware = async (_request, next) => {
   const response = await next();
   response.headers.set("x-mw", "yes");
   return response;
-};
-
-const noStatic = async (): Promise<Response | null> => {
-  await Promise.resolve();
-  return null;
 };
 
 describe("createRuntimeHandler", () => {

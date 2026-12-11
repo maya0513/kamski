@@ -1,57 +1,21 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   clearCsrfToken,
-  createApiClient,
   isValidationFailure,
   readCsrfToken,
-  type ApiFetch,
-  type ApiRequestInput,
   type ApiRouteData,
 } from "../src/client/api-client.ts";
+import { jsonResponse, makeClient, stubFetch } from "./api-client-helpers.ts";
 
 const routes: ApiRouteData[] = [
   { key: "POST /api/echo", method: "POST", path: "/api/echo" },
   { key: "POST /api/upload", method: "POST", multipart: true, path: "/api/upload" },
 ];
 
-interface Captured {
-  url: string;
-  init: RequestInit;
-}
-
-function stubFetch(response: Response): { fetch: ApiFetch; calls: Captured[] } {
-  const calls: Captured[] = [];
-  return {
-    calls,
-    fetch: async (url, init) => {
-      calls.push({ init, url });
-      await Promise.resolve();
-      return response;
-    },
-  };
-}
-
-function jsonResponse(status: number, value: unknown): Response {
-  return Response.json(value, { status });
-}
-
-interface LooseClient {
-  request(key: string, input?: ApiRequestInput): Promise<unknown>;
-}
-
-function makeClient(options?: {
-  fetch?: ApiFetch;
-  baseUrl?: string;
-  headers?: Record<string, string>;
-}): LooseClient {
-  const client: unknown = createApiClient(routes, options);
-  return client as LooseClient;
-}
-
 describe("multipart requests", () => {
   it("sends the body as FormData built from the declared fields", async () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, { id: "a1" })),
-      client = makeClient({ fetch }),
+      client = makeClient(routes, { fetch }),
       photo = new File(["png-bytes"], "fossil.png", { type: "image/png" });
     await expect(
       client.request("POST /api/upload", {
@@ -85,7 +49,7 @@ describe("multipart requests", () => {
 
   it("rejects a multipart body that is not a field object", async () => {
     const { fetch } = stubFetch(jsonResponse(200, {})),
-      client = makeClient({ fetch });
+      client = makeClient(routes, { fetch });
     await expect(client.request("POST /api/upload", { body: "raw-text" })).rejects.toThrow(
       "a multipart request body must be an object of fields",
     );
@@ -96,7 +60,7 @@ describe("multipart requests", () => {
 
   it("rejects field values that are neither scalars nor files", async () => {
     const { fetch } = stubFetch(jsonResponse(200, {})),
-      client = makeClient({ fetch });
+      client = makeClient(routes, { fetch });
     await expect(
       client.request("POST /api/upload", { body: { meta: { nested: true } } }),
     ).rejects.toThrow('body field "meta" must be a string, number, boolean, bigint, or file');
@@ -153,7 +117,7 @@ describe("CSRF handling without a document", () => {
 
   it("sends no CSRF header when no token can be read", async () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, {})),
-      client = makeClient({ fetch });
+      client = makeClient(routes, { fetch });
     await client.request("POST /api/echo", { body: { text: "hi" } });
     expect(calls[0]?.init.headers).not.toHaveProperty("x-csrf-token");
   });

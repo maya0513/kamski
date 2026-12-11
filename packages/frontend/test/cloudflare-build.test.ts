@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
@@ -10,18 +10,9 @@ import {
   writeCloudflareOutput,
 } from "../src/server/cloudflare-files.ts";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
+import { copyFixture, here } from "./fixture-helpers.ts";
 
-const here = import.meta.dirname;
-const miniStatic = join(here, "fixtures", "mini-static");
-const miniCf = join(here, "fixtures", "mini-cf");
 const config: KamskiConfig = resolveConfig({ title: "cf test" });
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
 
 describe("writeCloudflareOutput", () => {
   it("creates the output directory recursively and writes the worker and cf files", async () => {
@@ -89,7 +80,7 @@ describe("writeCloudflareOutput", () => {
 
 describe("buildApp cloudflare generation", () => {
   it("generates the worker entry and cf config without changing dist output", async () => {
-    const app = await copyFixture(miniCf);
+    const app = await copyFixture("mini-cf");
     const result = await buildApp(app);
     const workerSource = await readFile(join(app, ".kamski", "cloudflare", "worker.ts"), "utf8");
     expect(workerSource).toContain("createWorker");
@@ -125,7 +116,7 @@ describe("buildApp cloudflare generation", () => {
   }, 60_000);
 
   it("generates worker output for an app that uses load", async () => {
-    const app = await copyFixture(miniStatic);
+    const app = await copyFixture("mini-static");
     const result = await buildApp(app);
     expect(result.notes).not.toContain(
       "cloudflare output was skipped: apps using endpoints or load are not supported on Cloudflare Workers yet (Node only)",
@@ -135,7 +126,7 @@ describe("buildApp cloudflare generation", () => {
   }, 60_000);
 
   it("records hasNotfound: false for an app without a 404 page", async () => {
-    const app = await copyFixture(join(here, "fixtures", "mini-plain"));
+    const app = await copyFixture("mini-plain");
     await buildApp(app);
     const workerSource = await readFile(join(app, ".kamski", "cloudflare", "worker.ts"), "utf8");
     expect(workerSource).toContain("hasNotfound: false");
@@ -221,7 +212,7 @@ describe("cloudflare tool state preservation", () => {
   });
 
   it("keeps installed cf tooling across a rebuild", async () => {
-    const app = await copyFixture(miniCf);
+    const app = await copyFixture("mini-cf");
     await buildApp(app);
     const dir = join(app, ".kamski", "cloudflare");
     await mkdir(join(dir, "node_modules"), { recursive: true });

@@ -9,17 +9,17 @@ import {
   type RuntimeEntry,
 } from "../src/routing/runtime.ts";
 import { h } from "preact";
+import { fakeEntry as fakeEntryBase, noStatic } from "./runtime-helpers.ts";
 
 const config: KamskiConfig = resolveConfig({ title: "hooks test" });
 
 function fakeEntry(overrides: Partial<RuntimeEntry> = {}): RuntimeEntry {
-  return {
+  return fakeEntryBase({
     executeBackend: async (request) => {
       await Promise.resolve();
       const { pathname } = new URL(request.url);
       return pathname === "/api/echo" ? new Response("posted", { status: 201 }) : null;
     },
-    middleware: null,
     renderRoute: async () => {
       await Promise.resolve();
       return { meta: undefined, page: renderPage(h("main", null, "nf")), title: "nf" };
@@ -32,7 +32,7 @@ function fakeEntry(overrides: Partial<RuntimeEntry> = {}): RuntimeEntry {
       return { meta: undefined, page: renderPage(h("main", null, "live")), title: "live" };
     },
     ...overrides,
-  };
+  });
 }
 
 function fakeApp(entry: RuntimeEntry, hooks: RuntimeHooks | null): RuntimeApp {
@@ -48,11 +48,6 @@ function fakeApp(entry: RuntimeEntry, hooks: RuntimeHooks | null): RuntimeApp {
     ]),
   };
 }
-
-const noStatic = async (): Promise<Response | null> => {
-  await Promise.resolve();
-  return null;
-};
 
 interface Recorded {
   requests: RequestSnapshot[];

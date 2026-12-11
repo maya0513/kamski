@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,17 +10,10 @@ import { frameworkBackendPaths, frameworkDir } from "../src/build/framework-path
 import { createWorker, type WorkerAssets } from "../src/server/cloudflare.ts";
 import { resolveConfig } from "../src/config.ts";
 import { buildRouteManifest } from "../src/routing/manifest.ts";
+import { copyFixture, here } from "./fixture-helpers.ts";
 
-const here = import.meta.dirname;
 const miniFull = join(here, "fixtures", "mini-full");
 const miniPlain = join(here, "fixtures", "mini-plain");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
 
 describe("frameworkDir", () => {
   it("finds the source root above a nested module directory", async () => {
@@ -104,7 +97,7 @@ describe("collectBackendInputs", () => {
 
 describe("buildApp integrated app (endpoints + load + ctx)", () => {
   it("builds static pages through load, lists endpoints, and generates the Workers output", async () => {
-    const app = await copyFixture(miniFull);
+    const app = await copyFixture("mini-full");
     const result = await buildApp(app);
     expect(result.endpoints).toEqual([
       { file: "health.ts", method: "GET", path: "/api/health" },
@@ -128,7 +121,7 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
   }, 60_000);
 
   it("serves endpoints and runtime load pages through the worker adapter, with env passed to createCtx on the first bind only", async () => {
-    const app = await copyFixture(miniFull);
+    const app = await copyFixture("mini-full");
     await buildApp(app);
     const config = await loadAppConfig(app);
     const manifest = buildRouteManifest(await scanFiles(join(app, config.routesDir)));
@@ -177,7 +170,7 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
   }, 60_000);
 
   it("rejects a page pattern that overlaps a GET endpoint path", async () => {
-    const app = await copyFixture(miniFull);
+    const app = await copyFixture("mini-full");
     await writeFile(
       join(app, "routes", "about.tsx"),
       "export default function About() { return <p>about page</p>; }\n",
@@ -202,7 +195,7 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
 
 describe("buildApp getStaticPaths ctx", () => {
   it("enumerates dynamic paths from the same ctx that load reads", async () => {
-    const app = await copyFixture(join(here, "fixtures", "mini-static-ctx"));
+    const app = await copyFixture("mini-static-ctx");
     const result = await buildApp(app);
     expect(result.skipped).toEqual([]);
     const ada = await readFile(join(app, "dist", "ada", "index.html"), "utf8");
@@ -214,7 +207,7 @@ describe("buildApp getStaticPaths ctx", () => {
 
 describe("buildApp error pages", () => {
   it("writes the custom _404 and _500 pages as 404.html and 500.html", async () => {
-    const app = await copyFixture(join(here, "fixtures", "mini-error"));
+    const app = await copyFixture("mini-error");
     const result = await buildApp(app);
     expect(result.written).toContain("dist/404.html");
     expect(result.written).toContain("dist/500.html");
@@ -227,7 +220,7 @@ describe("buildApp error pages", () => {
 
 describe("buildApp openapi output", () => {
   it("writes dist/openapi.json generated from the declarations when enabled", async () => {
-    const app = await copyFixture(join(here, "fixtures", "mini-openapi"));
+    const app = await copyFixture("mini-openapi");
     const result = await buildApp(app);
     expect(result.written).toContain("dist/openapi.json");
     const doc = JSON.parse(await readFile(join(app, "dist", "openapi.json"), "utf8")) as {
@@ -241,7 +234,7 @@ describe("buildApp openapi output", () => {
   }, 60_000);
 
   it("notes the skip when openapi is enabled but the app has no endpoints", async () => {
-    const app = await copyFixture(join(here, "fixtures", "mini-openapi-plain"));
+    const app = await copyFixture("mini-openapi-plain");
     const result = await buildApp(app);
     expect(result.written).not.toContain("dist/openapi.json");
     expect(result.notes).toContain("openapi output was skipped: the app has no endpoints");
@@ -251,17 +244,17 @@ describe("buildApp openapi output", () => {
 
 describe("buildApp mode declaration errors", () => {
   it("rejects getStaticPaths on an ssr page", async () => {
-    const app = await copyFixture(join(here, "fixtures", "mini-ssr-paths"));
+    const app = await copyFixture("mini-ssr-paths");
     await expect(buildApp(app)).rejects.toThrow('exports getStaticPaths but declares mode "ssr"');
   }, 60_000);
 
   it("rejects cache on an ssg page", async () => {
-    const app = await copyFixture(join(here, "fixtures", "mini-ssg-cache"));
+    const app = await copyFixture("mini-ssg-cache");
     await expect(buildApp(app)).rejects.toThrow('declares cache but is not an "ssr" page');
   }, 60_000);
 
   it("rejects a public file served at the path of an ssr page", async () => {
-    const app = await copyFixture(join(here, "fixtures", "mini-public-ssr"));
+    const app = await copyFixture("mini-public-ssr");
     await expect(buildApp(app)).rejects.toThrow("public file live.html is served at /live");
   }, 60_000);
 });

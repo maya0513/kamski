@@ -1,35 +1,13 @@
-import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { connect } from "node:net";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
-
-const here = import.meta.dirname;
-const miniNested = join(here, "fixtures", "mini-nested");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
-
-async function until(check: () => boolean | Promise<boolean>, timeoutMs: number): Promise<boolean> {
-  if (await check()) {
-    return true;
-  }
-  if (timeoutMs <= 0) {
-    return false;
-  }
-  await new Promise((resolvePromise) => {
-    setTimeout(resolvePromise, 250);
-  });
-  return until(check, timeoutMs - 250);
-}
+import { copyFixture, until } from "./fixture-helpers.ts";
 
 describe("dev server with middleware files", () => {
   it("generates the entry with a root middleware and applies it in dev", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     await writeFile(
       join(app, "routes", "_middleware.ts"),
       'import type { Middleware } from "@kamski-js/frontend";\n' +
@@ -54,7 +32,7 @@ describe("dev server with middleware files", () => {
   }, 60_000);
 
   it("ignores a nested middleware file when generating the entry", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     await mkdir(join(app, "routes", "blog"), { recursive: true });
     await writeFile(
       join(app, "routes", "blog", "_middleware.ts"),
@@ -80,7 +58,7 @@ describe("dev server HMR", () => {
   let app = "";
   let base = "";
   beforeAll(async () => {
-    app = await copyFixture(miniNested);
+    app = await copyFixture("mini-nested");
     server = await startDevServer(app, { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
@@ -172,7 +150,7 @@ describe("dev server HMR", () => {
 
 describe("dev server Vite delegation boundaries", () => {
   it("serves the generated entry under /.kamski/ through Vite", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     const server = await startDevServer(app, { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/.kamski/entry-server.tsx`);
@@ -184,7 +162,7 @@ describe("dev server Vite delegation boundaries", () => {
   }, 60_000);
 
   it("does not serve route source files that are outside the delegated prefixes", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     const server = await startDevServer(app, { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/routes/_layout.tsx`);
@@ -196,7 +174,7 @@ describe("dev server Vite delegation boundaries", () => {
   }, 60_000);
 
   it("falls through to normal handling for a missing island module", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     const server = await startDevServer(app, { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/islands/Ghost.tsx`, {
@@ -210,7 +188,7 @@ describe("dev server Vite delegation boundaries", () => {
   }, 60_000);
 
   it("only treats /assets/islands/*.js paths as island modules", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     const server = await startDevServer(app, { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/0123456789abcdeFrame.js`);
@@ -222,7 +200,7 @@ describe("dev server Vite delegation boundaries", () => {
   }, 60_000);
 
   it("resolves kamski to the framework source and uses the preact jsx runtime", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     const server = await startDevServer(app, { port: 0 });
     try {
       const mod = await (await fetch(`http://127.0.0.1:${server.port}/islands/Frame.tsx`)).text();
@@ -234,7 +212,7 @@ describe("dev server Vite delegation boundaries", () => {
   }, 60_000);
 
   it("accepts HMR websocket upgrades on the dev port", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     const server = await startDevServer(app, { port: 0 });
     try {
       const head = await new Promise<string>((resolvePromise, rejectPromise) => {
@@ -270,7 +248,7 @@ describe("dev server Vite delegation boundaries", () => {
   }, 60_000);
 
   it("broadcasts a reload when a page file is added", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     const server = await startDevServer(app, { port: 0 });
     const base = `http://127.0.0.1:${server.port}`;
     const controller = new AbortController();

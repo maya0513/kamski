@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import {
@@ -12,6 +12,7 @@ import {
 } from "../src/routing/page-cache.ts";
 import { startDevServer } from "../src/dev/dev.ts";
 import { startServer, type RuntimeServer } from "../src/server/node.ts";
+import { copyFixture } from "./fixture-helpers.ts";
 
 describe("PageCache", () => {
   it("returns stored values until the ttl expires", () => {
@@ -111,21 +112,11 @@ describe("cacheKeyFor and requestMayUseCache", () => {
   });
 });
 
-const here = import.meta.dirname;
-const miniCache = join(here, "fixtures", "mini-cache");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
-
 describe("cached load pages over HTTP", () => {
   let server: RuntimeServer;
   let base = "";
   beforeAll(async () => {
-    server = await startServer(await copyFixture(miniCache), { port: 0 });
+    server = await startServer(await copyFixture("mini-cache"), { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
   afterAll(async () => {
@@ -156,13 +147,11 @@ describe("cached load pages over HTTP", () => {
   });
 });
 
-const miniCacheInvalidate = join(here, "fixtures", "mini-cache-invalidate");
-
 describe("page cache invalidation from app code over HTTP", () => {
   let server: RuntimeServer;
   let base = "";
   beforeAll(async () => {
-    server = await startServer(await copyFixture(miniCacheInvalidate), { port: 0 });
+    server = await startServer(await copyFixture("mini-cache-invalidate"), { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
   afterAll(async () => {
@@ -221,12 +210,9 @@ describe("page cache store declarations", () => {
   });
 });
 
-const miniCacheStore = join(here, "fixtures", "mini-cache-store");
-const miniCacheBadStore = join(here, "fixtures", "mini-cache-bad-store");
-
 describe("declared page cache store", () => {
   it("resolves the factory in production and surfaces its failure", async () => {
-    const server = await startServer(await copyFixture(miniCacheStore), { port: 0 });
+    const server = await startServer(await copyFixture("mini-cache-store"), { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/cached`);
       expect(res.status).toBe(500);
@@ -236,9 +222,9 @@ describe("declared page cache store", () => {
   }, 60_000);
 
   it("rejects a malformed declaration when the entry loads", async () => {
-    await expect(startServer(await copyFixture(miniCacheBadStore), { port: 0 })).rejects.toThrow(
-      "pageCacheStore must be a page cache store",
-    );
+    await expect(
+      startServer(await copyFixture("mini-cache-bad-store"), { port: 0 }),
+    ).rejects.toThrow("pageCacheStore must be a page cache store");
   }, 60_000);
 });
 
@@ -291,7 +277,7 @@ function devSetKeys(): string[] {
 
 describe("page cache in dev", () => {
   it("resolves the declared store in dev and surfaces its failure", async () => {
-    const server = await startDevServer(await copyFixture(miniCacheStore), { port: 0 });
+    const server = await startDevServer(await copyFixture("mini-cache-store"), { port: 0 });
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/cached`);
       expect(res.status).toBe(500);
@@ -308,7 +294,7 @@ describe("page cache in dev", () => {
     };
     delete holder.kamskiDevCacheLoads;
     delete holder.kamskiDevCacheStore;
-    const app = await copyFixture(join(here, "fixtures", "mini-cache-dev-store"));
+    const app = await copyFixture("mini-cache-dev-store");
     const server = await startDevServer(app, { port: 0 });
     const base = `http://127.0.0.1:${server.port}`;
     try {

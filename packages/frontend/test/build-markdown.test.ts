@@ -1,24 +1,16 @@
 import { execFile } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
+import { copyFixture, here } from "./fixture-helpers.ts";
 
-const here = import.meta.dirname;
 const execFileAsync = promisify(execFile);
-const miniMarkdown = join(here, "fixtures", "mini-markdown");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
 
 describe("buildApp markdown fixture", () => {
   it("builds markdown pages, named slots and route types", async () => {
-    const app = await copyFixture(miniMarkdown);
+    const app = await copyFixture("mini-markdown");
     const result = await buildApp(app);
     expect(result.written).toContain(join("dist", "guide", "index.html"));
     expect(result.written).toContain(join("dist", "plain", "index.html"));
@@ -50,7 +42,7 @@ describe("buildApp markdown fixture", () => {
   }, 60_000);
 
   it("rejects a markdown page that collides with a component page", async () => {
-    const app = await copyFixture(miniMarkdown);
+    const app = await copyFixture("mini-markdown");
     await writeFile(
       join(app, "routes", "guide.tsx"),
       "export default function Guide() { return null; }\n",
@@ -59,14 +51,14 @@ describe("buildApp markdown fixture", () => {
   }, 60_000);
 
   it("rejects dynamic markdown routes", async () => {
-    const app = await copyFixture(miniMarkdown);
+    const app = await copyFixture("mini-markdown");
     await writeFile(join(app, "routes", "[id].md"), "# hi\n");
     await expect(buildApp(app)).rejects.toThrow("markdown routes cannot be dynamic");
   }, 60_000);
 
   it("type-checks the generated entries and route types", async () => {
     const tscBin = join(here, "..", "node_modules", "typescript", "bin", "tsc");
-    const app = await copyFixture(miniMarkdown);
+    const app = await copyFixture("mini-markdown");
     const scope = join(app, "node_modules", "@kamski-js");
     await mkdir(scope, { recursive: true });
     await symlink(join(here, "..", "..", "frontend"), join(scope, "frontend"), "dir");

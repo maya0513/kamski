@@ -1,22 +1,13 @@
 import { existsSync } from "node:fs";
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
-
-const here = import.meta.dirname;
-const miniMedia = join(here, "fixtures", "mini-media");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
+import { copyFixture } from "./fixture-helpers.ts";
 
 describe("buildApp with site, feeds, and images (mini-media)", () => {
   it("writes the sitemap, the feed, and the image variants, and renders srcset", async () => {
-    const app = await copyFixture(miniMedia);
+    const app = await copyFixture("mini-media");
     const result = await buildApp(app);
     const dist = join(app, "dist");
 
@@ -55,7 +46,7 @@ describe("buildApp with site, feeds, and images (mini-media)", () => {
   }, 60_000);
 
   it("rejects two feeds declaring the same output path", async () => {
-    const app = await copyFixture(miniMedia);
+    const app = await copyFixture("mini-media");
     await writeFile(
       join(app, "feeds", "dup.ts"),
       [
@@ -72,7 +63,7 @@ describe("buildApp with site, feeds, and images (mini-media)", () => {
   }, 60_000);
 
   it("rejects a feed file whose default export is not a feed definition", async () => {
-    const app = await copyFixture(miniMedia);
+    const app = await copyFixture("mini-media");
     await writeFile(join(app, "feeds", "bad.ts"), "export default { nope: true };\n");
     await expect(buildApp(app)).rejects.toThrow(
       "feed file bad.ts must default-export the result of feed()",
@@ -80,7 +71,7 @@ describe("buildApp with site, feeds, and images (mini-media)", () => {
   }, 60_000);
 
   it("does not generate a sitemap of its own when site is not configured", async () => {
-    const app = await copyFixture(miniMedia);
+    const app = await copyFixture("mini-media");
     await writeFile(
       join(app, "kamski.config.ts"),
       [

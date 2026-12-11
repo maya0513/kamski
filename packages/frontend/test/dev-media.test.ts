@@ -1,37 +1,17 @@
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
+import { copyFixture, here, until } from "./fixture-helpers.ts";
 
-const here = import.meta.dirname;
 const miniMedia = join(here, "fixtures", "mini-media");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
-
-async function until(check: () => Promise<boolean>, timeoutMs: number): Promise<boolean> {
-  if (await check()) {
-    return true;
-  }
-  if (timeoutMs <= 0) {
-    return false;
-  }
-  await new Promise((resolvePromise) => {
-    setTimeout(resolvePromise, 250);
-  });
-  return until(check, timeoutMs - 250);
-}
 
 describe("dev server with feeds and images (mini-media)", () => {
   let server: DevServer;
   let app = "";
   let base = "";
   beforeAll(async () => {
-    app = await copyFixture(miniMedia);
+    app = await copyFixture("mini-media");
     server = await startDevServer(app, { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);

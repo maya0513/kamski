@@ -1,44 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import {
-  clearCsrfToken,
-  createApiClient,
-  readCsrfToken,
-  type ApiFetch,
-  type ApiRequestInput,
-  type ApiRouteData,
-} from "../src/client/api-client.ts";
+import { clearCsrfToken, readCsrfToken, type ApiRouteData } from "../src/client/api-client.ts";
+import { makeCapturedClient as makeClient } from "./api-client-helpers.ts";
 
 const routes: ApiRouteData[] = [
   { key: "POST /api/echo", method: "POST", path: "/api/echo" },
   { key: "POST /api/logout", method: "POST", path: "/api/logout" },
 ];
-
-interface Captured {
-  url: string;
-  init: RequestInit;
-}
-
-interface LooseClient {
-  request(key: string, input?: ApiRequestInput): Promise<unknown>;
-}
-
-function makeClient(options?: {
-  csrfCookieName?: string;
-  fetch?: ApiFetch;
-  headers?: Record<string, string>;
-}): { client: LooseClient; calls: Captured[] } {
-  const calls: Captured[] = [];
-  const fetchStub: ApiFetch =
-    options?.fetch ??
-    (async (url, init) => {
-      calls.push({ init, url });
-      await Promise.resolve();
-      return Response.json({}, { status: 200 });
-    });
-  const client: unknown = createApiClient(routes, { ...options, fetch: fetchStub });
-  return { calls, client: client as LooseClient };
-}
 
 function clearCookies(): void {
   for (const part of document.cookie.split(";")) {
@@ -106,13 +74,13 @@ describe("clearCsrfToken", () => {
 describe("the client's CSRF header", () => {
   it("attaches the token from the cookie to every request", async () => {
     document.cookie = "kamski_csrf=token-9; Path=/";
-    const { client, calls } = makeClient();
+    const { client, calls } = makeClient(routes);
     await client.request("POST /api/logout");
     expect(calls[0]?.init.headers).toMatchObject({ "x-csrf-token": "token-9" });
   });
 
   it("re-reads the cookie on each request, following login and logout", async () => {
-    const { client, calls } = makeClient();
+    const { client, calls } = makeClient(routes);
     await client.request("POST /api/echo", { body: {} });
     expect(calls[0]?.init.headers).not.toHaveProperty("x-csrf-token");
     document.cookie = "kamski_csrf=after-login; Path=/";
@@ -125,14 +93,14 @@ describe("the client's CSRF header", () => {
 
   it("keeps an explicitly configured header instead of the cookie value", async () => {
     document.cookie = "kamski_csrf=from-cookie; Path=/";
-    const { client, calls } = makeClient({ headers: { "x-csrf-token": "explicit" } });
+    const { client, calls } = makeClient(routes, { headers: { "x-csrf-token": "explicit" } });
     await client.request("POST /api/echo", { body: {} });
     expect(calls[0]?.init.headers).toMatchObject({ "x-csrf-token": "explicit" });
   });
 
   it("reads the configured cookie name", async () => {
     document.cookie = "app_csrf=custom-tok; Path=/";
-    const { client, calls } = makeClient({ csrfCookieName: "app_csrf" });
+    const { client, calls } = makeClient(routes, { csrfCookieName: "app_csrf" });
     await client.request("POST /api/echo", { body: {} });
     expect(calls[0]?.init.headers).toMatchObject({ "x-csrf-token": "custom-tok" });
   });

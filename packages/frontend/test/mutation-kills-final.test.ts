@@ -8,9 +8,9 @@ import {
   ApiError,
   createApiClient,
   type ApiFetch,
-  type ApiRequestInput,
   type ApiRouteData,
 } from "../src/client/api-client.ts";
+import type { LooseClient } from "./api-client-helpers.ts";
 
 describe("serverEntrySource without feed files", () => {
   it("emits no feed wiring when feedsFiles is omitted", () => {
@@ -68,10 +68,6 @@ describe("backendSource without an OpenAPI document", () => {
 });
 
 const routes: ApiRouteData[] = [{ key: "GET /api/health", method: "GET", path: "/api/health" }];
-
-interface LooseClient {
-  request(key: string, input?: ApiRequestInput): Promise<unknown>;
-}
 
 const nullBodyFetch: ApiFetch = async () => {
   await Promise.resolve();

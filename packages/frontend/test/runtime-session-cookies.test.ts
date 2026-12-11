@@ -13,6 +13,7 @@ import {
   type RuntimeApp,
   type RuntimeEntry,
 } from "../src/routing/runtime.ts";
+import { fakeEntry, noStatic } from "./runtime-helpers.ts";
 
 const T0 = 1_700_000_000_000;
 
@@ -31,12 +32,7 @@ function appWith(entry: RuntimeEntry): RuntimeApp {
 }
 
 function entryReadingSession(sessions: SessionManager<Data> | null, fail: boolean): RuntimeEntry {
-  return {
-    executeBackend: async () => {
-      await Promise.resolve();
-      return null;
-    },
-    middleware: null,
+  return fakeEntry({
     renderRoute: async () => {
       await Promise.resolve();
       return { skipped: true };
@@ -54,13 +50,8 @@ function entryReadingSession(sessions: SessionManager<Data> | null, fail: boolea
         title: "account",
       };
     },
-  };
+  });
 }
-
-const noStatic = async (): Promise<Response | null> => {
-  await Promise.resolve();
-  return null;
-};
 
 describe("queued session cookies on page responses", () => {
   it("attaches sliding renewal cookies to an SSR page response", async () => {

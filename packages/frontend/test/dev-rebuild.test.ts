@@ -1,38 +1,16 @@
-import { cp, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
 import { devTestState } from "../src/dev/dev-test-state.ts";
-
-const here = import.meta.dirname;
-const miniNested = join(here, "fixtures", "mini-nested");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
-
-async function until(check: () => boolean | Promise<boolean>, timeoutMs: number): Promise<boolean> {
-  if (await check()) {
-    return true;
-  }
-  if (timeoutMs <= 0) {
-    return false;
-  }
-  await new Promise((resolvePromise) => {
-    setTimeout(resolvePromise, 250);
-  });
-  return until(check, timeoutMs - 250);
-}
+import { copyFixture, until } from "./fixture-helpers.ts";
 
 describe("dev server file changes", () => {
   let server: DevServer;
   let base = "";
   let app = "";
   beforeAll(async () => {
-    app = await copyFixture(miniNested);
+    app = await copyFixture("mini-nested");
     server = await startDevServer(app, { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
@@ -87,7 +65,7 @@ describe("dev server file changes", () => {
 
 describe("dev server rebuild queueing", () => {
   it("keeps serving when source polling fails", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     const server = await startDevServer(app, { port: 0 });
     try {
       const state = devTestState(server),

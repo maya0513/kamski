@@ -1,23 +1,14 @@
-import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
-
-const here = import.meta.dirname;
-const miniNested = join(here, "fixtures", "mini-nested");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
+import { copyFixture } from "./fixture-helpers.ts";
 
 describe("dev server edge cases", () => {
   let server: DevServer;
   let base = "";
   beforeAll(async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     await writeFile(join(app, "public", "data.bin"), new Uint8Array([0, 1, 2]));
     await writeFile(
       join(app, "routes", "boom.tsx"),
@@ -57,7 +48,7 @@ describe("dev server without config or a 404 page", () => {
   let server: DevServer;
   let base = "";
   beforeAll(async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     await rm(join(app, "kamski.config.ts"));
     await rm(join(app, "routes", "_404.tsx"));
     server = await startDevServer(app, { port: 0 });
@@ -86,7 +77,7 @@ describe("dev server with an ssr 404 page", () => {
   let server: DevServer;
   let base = "";
   beforeAll(async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     await writeFile(
       join(app, "routes", "_404.tsx"),
       'export const mode = "ssr";\n' +
@@ -110,7 +101,7 @@ describe("dev server with a 404 page whose load reports notFound", () => {
   let server: DevServer;
   let base = "";
   beforeAll(async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     await writeFile(
       join(app, "routes", "_404.tsx"),
       'import { notFound } from "@kamski-js/frontend";\n' +

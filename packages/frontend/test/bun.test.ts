@@ -1,14 +1,13 @@
 import { existsSync } from "node:fs";
-import { cp, mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { h } from "preact";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { createBunHandler, startBunServer, type BunApp } from "../src/server/bun.ts";
 import { resolveConfig } from "../src/config.ts";
-import { renderPage } from "../src/render/render.ts";
 import type { RuntimeEntry } from "../src/routing/runtime.ts";
+import { copyFixture, here } from "./fixture-helpers.ts";
+import { fakeEntry as fakeEntryBase, rendered } from "./runtime-helpers.ts";
 
-const here = import.meta.dirname;
 const globals = globalThis as Record<string, unknown>;
 
 interface FakeBun {
@@ -58,32 +57,6 @@ afterEach(() => {
   delete globals.Bun;
 });
 
-function rendered(title: string, html: string) {
-  return { meta: undefined, page: renderPage(h("main", null, html)), title };
-}
-
-function fakeEntry(overrides: Partial<RuntimeEntry> = {}): RuntimeEntry {
-  return {
-    executeBackend: async (request) => {
-      await Promise.resolve();
-      const { pathname } = new URL(request.url);
-      return pathname === "/api/echo" && request.method === "POST"
-        ? new Response("posted", { status: 201 })
-        : null;
-    },
-    middleware: null,
-    renderRoute: async () => {
-      await Promise.resolve();
-      return rendered("not found title", "nf-body");
-    },
-    renderRuntimeRoute: async (pattern) => {
-      await Promise.resolve();
-      return pattern === "/live" ? rendered("live title", "live-body") : { skipped: true };
-    },
-    ...overrides,
-  };
-}
-
 async function makeStaticDir(): Promise<string> {
   const dir = await mkdtemp(join(here, ".tmp-bun-"));
   await writeFile(join(dir, "index.html"), "static home");
@@ -92,6 +65,23 @@ async function makeStaticDir(): Promise<string> {
   await mkdir(join(dir, "docs"), { recursive: true });
   await writeFile(join(dir, "docs", "index.html"), "docs page");
   return dir;
+}
+
+function fakeEntry(overrides: Partial<RuntimeEntry> = {}): RuntimeEntry {
+  return fakeEntryBase({
+    executeBackend: async (request) => {
+      await Promise.resolve();
+      const { pathname } = new URL(request.url);
+      return pathname === "/api/echo" && request.method === "POST"
+        ? new Response("posted", { status: 201 })
+        : null;
+    },
+    renderRuntimeRoute: async (pattern) => {
+      await Promise.resolve();
+      return pattern === "/live" ? rendered("live title", "live-body") : { skipped: true };
+    },
+    ...overrides,
+  });
 }
 
 function fakeApp(staticDir: string, entry: RuntimeEntry = fakeEntry()): BunApp {
@@ -146,24 +136,10 @@ describe("createBunHandler", () => {
   });
 });
 
-async function copyMiniApp(): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-bun-app-"));
-  const app = join(dir, "app");
-  await cp(join(here, "fixtures", "mini"), app, { recursive: true });
-  return app;
-}
-
-async function copyFixtureApp(name: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-bun-app-"));
-  const app = join(dir, "app");
-  await cp(join(here, "fixtures", name), app, { recursive: true });
-  return app;
-}
-
 describe("startBunServer", () => {
   it("builds the app and serves it through Bun.serve", async () => {
     const fake = installFakeBun();
-    const server = await startBunServer(await copyMiniApp(), { port: 0 });
+    const server = await startBunServer(await copyFixture("mini"), { port: 0 });
     expect(server.port).toBe(0);
     expect(fake.served?.hostname).toBe("127.0.0.1");
     const { served } = fake;
@@ -179,7 +155,7 @@ describe("startBunServer", () => {
 
   it("serves the custom error and notfound pages of the built app", async () => {
     const fake = installFakeBun();
-    const server = await startBunServer(await copyFixtureApp("mini-throw"), { port: 0 });
+    const server = await startBunServer(await copyFixture("mini-throw"), { port: 0 });
     const { served } = fake;
     if (served === null) {
       throw new Error("serve was not called");
@@ -195,7 +171,7 @@ describe("startBunServer", () => {
 
   it("defaults the port to 8080", async () => {
     const fake = installFakeBun();
-    const server = await startBunServer(await copyMiniApp());
+    const server = await startBunServer(await copyFixture("mini"));
     expect(fake.served?.port).toBe(8080);
     expect(server.port).toBe(8080);
     await server.close();

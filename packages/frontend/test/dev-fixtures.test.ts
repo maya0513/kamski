@@ -1,16 +1,8 @@
-import { cp, mkdtemp, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
-
-const here = import.meta.dirname;
-
-async function copyFixture(name: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(join(here, "fixtures", name), app, { recursive: true });
-  return app;
-}
+import { copyFixture } from "./fixture-helpers.ts";
 
 async function withDevServer(
   app: string,

@@ -1,7 +1,6 @@
-import { cp, mkdtemp, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { h } from "preact";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "../src/build/build.ts";
 import { createWorker, type Worker, type WorkerAssets } from "../src/server/cloudflare.ts";
@@ -9,28 +8,16 @@ import { workerNameFor } from "../src/server/cloudflare-files.ts";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
 import { workerEntrySource } from "../src/build/entry-sources.ts";
 import { buildRouteManifest } from "../src/routing/manifest.ts";
-import { renderPage } from "../src/render/render.ts";
 import type { RuntimeEntry } from "../src/routing/runtime.ts";
 import type { Middleware } from "../src/routing/middleware.ts";
 import { startServer, type RuntimeServer } from "../src/server/node.ts";
+import { copyFixture } from "./fixture-helpers.ts";
+import { fakeEntry as fakeEntryBase, rendered } from "./runtime-helpers.ts";
 
-const here = import.meta.dirname;
-const miniStatic = join(here, "fixtures", "mini-static");
 const config: KamskiConfig = resolveConfig({ title: "cf test" });
 
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
-
-function rendered(title: string, html: string) {
-  return { meta: undefined, page: renderPage(h("main", null, html)), title };
-}
-
 function fakeEntry(overrides: Partial<RuntimeEntry> = {}): RuntimeEntry {
-  return {
+  return fakeEntryBase({
     executeBackend: async (request) => {
       await Promise.resolve();
       const { pathname } = new URL(request.url);
@@ -38,17 +25,12 @@ function fakeEntry(overrides: Partial<RuntimeEntry> = {}): RuntimeEntry {
         ? new Response("posted", { headers: { "x-api": "runtime" }, status: 201 })
         : null;
     },
-    middleware: null,
-    renderRoute: async () => {
-      await Promise.resolve();
-      return rendered("not found title", "nf-body");
-    },
     renderRuntimeRoute: async (pattern) => {
       await Promise.resolve();
       return pattern === "/live" ? rendered("live title", "live-body") : { skipped: true };
     },
     ...overrides,
-  };
+  });
 }
 
 const denyMiddleware: Middleware = async () => {
@@ -277,7 +259,7 @@ describe("adapter parity (Node vs Cloudflare, same fixture app)", () => {
   let workerEnv: { ASSETS: WorkerAssets };
   let base = "";
   beforeAll(async () => {
-    const app = await copyFixture(miniStatic);
+    const app = await copyFixture("mini-static");
     await buildApp(app);
     server = await startServer(app, { port: 0 });
     base = `http://127.0.0.1:${server.port}`;

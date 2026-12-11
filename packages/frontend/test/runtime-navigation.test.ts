@@ -1,37 +1,13 @@
-import { h } from "preact";
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig } from "../src/config.ts";
 import type { Middleware } from "../src/routing/middleware.ts";
-import { renderPage } from "../src/render/render.ts";
 import { createRouter } from "../src/routing/router.ts";
 import {
   createRuntimeHandler,
   type RuntimeApp,
   type RuntimeEntry,
 } from "../src/routing/runtime.ts";
-
-function rendered(title: string, html: string) {
-  return { meta: undefined, page: renderPage(h("main", null, html)), title };
-}
-
-function baseEntry(overrides: Partial<RuntimeEntry> = {}): RuntimeEntry {
-  return {
-    executeBackend: async () => {
-      await Promise.resolve();
-      return null;
-    },
-    middleware: null,
-    renderRoute: async () => {
-      await Promise.resolve();
-      return rendered("not found title", "nf-body");
-    },
-    renderRuntimeRoute: async () => {
-      await Promise.resolve();
-      return rendered("live title", "live-body");
-    },
-    ...overrides,
-  };
-}
+import { fakeEntry, noStatic, rendered } from "./runtime-helpers.ts";
 
 function navApp(entry: RuntimeEntry, clientNavigation: boolean): RuntimeApp {
   return {
@@ -46,11 +22,6 @@ function navApp(entry: RuntimeEntry, clientNavigation: boolean): RuntimeApp {
   };
 }
 
-const noStatic = async (): Promise<Response | null> => {
-  await Promise.resolve();
-  return null;
-};
-
 async function* streamBody(): AsyncGenerator<string, [], undefined> {
   await Promise.resolve();
   yield "<p>stream-body</p>";
@@ -58,7 +29,7 @@ async function* streamBody(): AsyncGenerator<string, [], undefined> {
 }
 
 function streamEntry(): RuntimeEntry {
-  return baseEntry({
+  return fakeEntry({
     renderRuntimeRoute: async () => {
       await Promise.resolve();
       return { stream: { body: streamBody(), meta: undefined, title: "stream title" } };
@@ -68,7 +39,7 @@ function streamEntry(): RuntimeEntry {
 
 describe("createRuntimeHandler client navigation documents", () => {
   it("loads the client script for navigation on an island-less page when enabled", async () => {
-    const handler = createRuntimeHandler(navApp(baseEntry(), true), noStatic);
+    const handler = createRuntimeHandler(navApp(fakeEntry(), true), noStatic);
     const res = await handler(new Request("http://localhost/live"));
     const html = await res.text();
     expect(html).toContain('<script type="module" src="/assets/client.js"></script>');
@@ -76,7 +47,7 @@ describe("createRuntimeHandler client navigation documents", () => {
   });
 
   it("does not load the client script on an island-less page when disabled", async () => {
-    const handler = createRuntimeHandler(navApp(baseEntry(), false), noStatic);
+    const handler = createRuntimeHandler(navApp(fakeEntry(), false), noStatic);
     const res = await handler(new Request("http://localhost/live"));
     const html = await res.text();
     expect(html).not.toContain('src="/assets/client.js"');
@@ -108,7 +79,7 @@ describe("createRuntimeHandler streaming documents", () => {
 describe("createRuntimeHandler error and method handling", () => {
   it("renders the error page through the /500 route when a page throws", async () => {
     const calls: string[] = [];
-    const entry = baseEntry({
+    const entry = fakeEntry({
       renderRoute: async (pattern) => {
         await Promise.resolve();
         calls.push(pattern);
@@ -129,7 +100,7 @@ describe("createRuntimeHandler error and method handling", () => {
   });
 
   it("does not serve static files for POST requests", async () => {
-    const entry = baseEntry({
+    const entry = fakeEntry({
       renderRuntimeRoute: async () => {
         await Promise.resolve();
         return { skipped: true };
@@ -150,7 +121,7 @@ describe("createRuntimeHandler error and method handling", () => {
       await Promise.resolve();
       return "not a response";
     }) as unknown as Middleware;
-    const app = navApp(baseEntry({ middleware }), false);
+    const app = navApp(fakeEntry({ middleware }), false);
     app.hooks = {
       onError: (error) => {
         errors.push(error);

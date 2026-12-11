@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
 import { ownPackageVersion, scaffoldProject } from "../src/cli/scaffold.ts";
+import { here } from "./fixture-helpers.ts";
 
-const here = import.meta.dirname;
 const ownVersion = (
   JSON.parse(await readFile(join(here, "..", "package.json"), "utf8")) as { version: string }
 ).version;

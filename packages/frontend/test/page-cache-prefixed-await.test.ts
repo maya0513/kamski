@@ -5,29 +5,13 @@ import {
   type CachedPage,
   type PageCacheStore,
 } from "../src/routing/page-cache.ts";
+import { expectPending } from "./async-helpers.ts";
 
 const page: CachedPage = {
   meta: undefined,
   page: { bodyHtml: "<p>cached</p>", islands: [] },
   title: "cached",
 };
-
-async function expectPending(promise: Promise<unknown>): Promise<void> {
-  let settled = false;
-  const observed = promise.then(
-    () => {
-      settled = true;
-    },
-    () => {
-      settled = true;
-    },
-  );
-  expect(observed).toBeInstanceOf(Promise);
-  await new Promise<void>((resolvePromise) => {
-    setTimeout(resolvePromise, 10);
-  });
-  expect(settled).toBe(false);
-}
 
 function gatedStore(): { store: PageCacheStore; arm(): void; release(): void } {
   const inner = createMemoryPageCacheStore();

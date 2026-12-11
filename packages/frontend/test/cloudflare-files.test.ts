@@ -2,8 +2,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { frameworkCloudflarePath } from "../src/server/cloudflare-files.ts";
-
-const here = import.meta.dirname;
+import { here } from "./fixture-helpers.ts";
 
 describe("frameworkCloudflarePath", () => {
   it("resolves the framework cloudflare module next to the framework", async () => {

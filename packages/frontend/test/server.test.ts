@@ -1,46 +1,12 @@
-import { cp, mkdtemp } from "node:fs/promises";
-import { connect } from "node:net";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
 import { startServer, type RuntimeServer } from "../src/server/node.ts";
-
-const here = import.meta.dirname;
-const miniStatic = join(here, "fixtures", "mini-static");
-const miniFull = join(here, "fixtures", "mini-full");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
-
-async function rawRequest(port: number, request: string): Promise<string> {
-  const data = await new Promise<string>((resolvePromise, rejectPromise) => {
-    const socket = connect(port, "127.0.0.1", () => {
-      socket.write(request);
-    });
-    let collected = "";
-    socket.on("data", (chunk) => {
-      collected += chunk.toString();
-      setTimeout(() => {
-        socket.destroy();
-        resolvePromise(collected);
-      }, 300);
-    });
-    socket.on("error", rejectPromise);
-    socket.setTimeout(3000, () => {
-      socket.destroy();
-      resolvePromise(collected);
-    });
-  });
-  return data;
-}
+import { copyFixture } from "./fixture-helpers.ts";
+import { rawRequest } from "./dev-helpers.ts";
 
 describe("buildApp v0.5 fixture", () => {
   it("skips the runtime pages in the static build", async () => {
-    const result = await buildApp(await copyFixture(miniStatic));
+    const result = await buildApp(await copyFixture("mini-static"));
     expect(result.skipped).toContain("/live");
     expect(result.skipped).toContain("/users/[id]");
     expect(result.written).toContain("dist/index.html");
@@ -54,7 +20,7 @@ describe("runtime server", () => {
   let app = "";
   let base = "";
   beforeAll(async () => {
-    app = await copyFixture(miniStatic);
+    app = await copyFixture("mini-static");
     server = await startServer(app, { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
@@ -135,6 +101,7 @@ describe("runtime server", () => {
     const withCookies = await rawRequest(
       server.port,
       "GET /live HTTP/1.1\r\nHost: localhost\r\nSet-Cookie: a=1\r\nSet-Cookie: b=2\r\nConnection: close\r\n\r\n",
+      300,
     );
     expect(withCookies).toContain("200");
     expect(withCookies).toContain("live page /live via GET");
@@ -179,7 +146,7 @@ describe("runtime server files and headers", () => {
   let server: RuntimeServer;
   let base = "";
   beforeAll(async () => {
-    server = await startServer(await copyFixture(miniStatic), { port: 0 });
+    server = await startServer(await copyFixture("mini-static"), { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
   afterAll(async () => {
@@ -216,7 +183,7 @@ describe("integrated server (endpoints + load + shared ctx)", () => {
   let server: RuntimeServer;
   let base = "";
   beforeAll(async () => {
-    server = await startServer(await copyFixture(miniFull), { port: 0 });
+    server = await startServer(await copyFixture("mini-full"), { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
   afterAll(async () => {

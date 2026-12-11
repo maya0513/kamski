@@ -3,6 +3,7 @@ import type { KvNamespaceLike } from "@kamski-js/backend";
 import { createKvPageCacheStore } from "../src/routing/page-cache-kv.ts";
 import { fakeKv } from "./fake-kv.ts";
 import { cachedPage } from "./page-cache-contract.ts";
+import { expectPending } from "./async-helpers.ts";
 
 function envelope(title: string, tags: string[]): string {
   return JSON.stringify({ expiresAt: Date.now() + 60_000, tags, value: cachedPage(title) });
@@ -133,18 +134,6 @@ function gatedKv(options: GateOptions = {}): GatedKv {
       releases.shift()?.();
     },
   };
-}
-
-async function expectPending(promise: Promise<unknown>): Promise<void> {
-  let settled = false;
-  const observed = promise.then(() => {
-    settled = true;
-  });
-  expect(observed).toBeInstanceOf(Promise);
-  await new Promise<void>((resolvePromise) => {
-    setTimeout(resolvePromise, 0);
-  });
-  expect(settled).toBe(false);
 }
 
 describe("createKvPageCacheStore awaiting kv operations", () => {

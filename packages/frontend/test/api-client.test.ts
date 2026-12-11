@@ -6,9 +6,15 @@ import {
   type ApiCallInput,
   type ApiCallOutput,
   type ApiFetch,
-  type ApiRequestInput,
   type ApiRouteData,
 } from "../src/client/api-client.ts";
+import {
+  jsonResponse,
+  makeClient,
+  stubFetch,
+  type Captured,
+  type LooseClient,
+} from "./api-client-helpers.ts";
 
 const routes: ApiRouteData[] = [
   { key: "GET /api/health", method: "GET", path: "/api/health" },
@@ -17,44 +23,10 @@ const routes: ApiRouteData[] = [
   { key: "POST /api/echo", method: "POST", path: "/api/echo" },
 ];
 
-interface Captured {
-  url: string;
-  init: RequestInit;
-}
-
-function stubFetch(response: Response): { fetch: ApiFetch; calls: Captured[] } {
-  const calls: Captured[] = [];
-  return {
-    calls,
-    fetch: async (url, init) => {
-      calls.push({ init, url });
-      await Promise.resolve();
-      return response;
-    },
-  };
-}
-
-function jsonResponse(status: number, value: unknown): Response {
-  return Response.json(value, { status });
-}
-
-interface LooseClient {
-  request(key: string, input?: ApiRequestInput): Promise<unknown>;
-}
-
-function makeClient(options?: {
-  fetch?: ApiFetch;
-  baseUrl?: string;
-  headers?: Record<string, string>;
-}): LooseClient {
-  const client: unknown = createApiClient(routes, options);
-  return client as LooseClient;
-}
-
 describe("createApiClient", () => {
   it("calls a parameterless endpoint and returns the parsed JSON", async () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, { status: "ok" })),
-      client = makeClient({ fetch });
+      client = makeClient(routes, { fetch });
     await expect(client.request("GET /api/health")).resolves.toEqual({ status: "ok" });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe("/api/health");
@@ -64,7 +36,7 @@ describe("createApiClient", () => {
 
   it("substitutes params, encodes them, and serializes the query", async () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, {})),
-      client = makeClient({ baseUrl: "http://api.example", fetch });
+      client = makeClient(routes, { baseUrl: "http://api.example", fetch });
     await client.request("GET /api/users/[id]", {
       params: { id: "a/b" },
       query: { n: 2, q: "x y", skip: undefined },
@@ -79,7 +51,7 @@ describe("createApiClient", () => {
       await Promise.resolve();
       return jsonResponse(200, {});
     };
-    const client = makeClient({ fetch });
+    const client = makeClient(routes, { fetch });
     await client.request("GET /api/files/[...path]", { params: { path: "a/b c" } });
     expect(urls[0]).toBe("/api/files/a/b%20c");
     await client.request("GET /api/files/[...path]", { params: { path: "" } });
@@ -91,7 +63,7 @@ describe("createApiClient", () => {
 
   it("serializes array query values as repeated keys", async () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, {})),
-      client = makeClient({ fetch });
+      client = makeClient(routes, { fetch });
     await client.request("GET /api/health", {
       query: { empty: [], n: [1, 2], tag: ["a", undefined, "b"] },
     });
@@ -100,7 +72,7 @@ describe("createApiClient", () => {
 
   it("sends a JSON body with the declared headers", async () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, { echo: "hi" })),
-      client = makeClient({ fetch, headers: { authorization: "Bearer token" } });
+      client = makeClient(routes, { fetch, headers: { authorization: "Bearer token" } });
     await expect(client.request("POST /api/echo", { body: { text: "hi" } })).resolves.toEqual({
       echo: "hi",
     });
@@ -113,7 +85,7 @@ describe("createApiClient", () => {
 
   it("rejects an unknown key and a missing param before fetching", async () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, {})),
-      client = makeClient({ fetch });
+      client = makeClient(routes, { fetch });
     await expect(client.request("GET /nope")).rejects.toThrow("unknown endpoint key");
     await expect(client.request("GET /api/users/[id]", { params: {} })).rejects.toThrow(
       'missing param "id"',
@@ -127,7 +99,7 @@ describe("createApiClient", () => {
         issues: [{ code: "too_short", message: "text は1文字以上", path: ["body", "text"] }],
       },
       { fetch } = stubFetch(jsonResponse(400, failure)),
-      client = makeClient({ fetch });
+      client = makeClient(routes, { fetch });
     const error: unknown = await client.request("POST /api/echo", { body: { text: "" } }).then(
       () => null,
       (error_: unknown) => error_,
@@ -146,7 +118,7 @@ describe("createApiClient", () => {
 
   it("throws a plain ApiError for other failure responses", async () => {
     const { fetch } = stubFetch(jsonResponse(400, { error: "bad_request" })),
-      client = makeClient({ fetch });
+      client = makeClient(routes, { fetch });
     const error: unknown = await client.request("GET /api/health").then(
       () => null,
       (error_: unknown) => error_,
@@ -156,7 +128,7 @@ describe("createApiClient", () => {
     expect((error as ApiError).body).toEqual({ error: "bad_request" });
 
     const textStub = stubFetch(new Response("boom", { status: 500 })),
-      textClient = makeClient({ fetch: textStub.fetch });
+      textClient = makeClient(routes, { fetch: textStub.fetch });
     const textError: unknown = await textClient.request("GET /api/health").then(
       () => null,
       (error_: unknown) => error_,
@@ -169,10 +141,10 @@ describe("createApiClient", () => {
 
   it("returns undefined for an empty success body and text for a non-JSON body", async () => {
     const empty = stubFetch(new Response(null, { status: 204 })),
-      client = makeClient({ fetch: empty.fetch });
+      client = makeClient(routes, { fetch: empty.fetch });
     await expect(client.request("GET /api/health")).resolves.toBeUndefined();
     const text = stubFetch(new Response("plain", { status: 200 })),
-      textClient = makeClient({ fetch: text.fetch });
+      textClient = makeClient(routes, { fetch: text.fetch });
     await expect(textClient.request("GET /api/health")).resolves.toBe("plain");
   });
 
@@ -183,7 +155,7 @@ describe("createApiClient", () => {
     });
     vi.stubGlobal("fetch", spy);
     try {
-      const client = makeClient();
+      const client = makeClient(routes);
       await expect(client.request("GET /api/health")).resolves.toEqual({ ok: true });
       expect(spy).toHaveBeenCalledTimes(1);
     } finally {
@@ -219,7 +191,7 @@ describe("createApiClient edge cases", () => {
 
   it("serializes boolean and bigint values and rejects non-scalar values", async () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, {})),
-      client = makeClient({ fetch });
+      client = makeClient(routes, { fetch });
     await client.request("GET /api/users/[id]", {
       params: { id: 10n },
       query: { flag: true },
@@ -239,7 +211,7 @@ describe("createApiClient edge cases", () => {
 
   it("throws a plain ApiError when a 400 body is not a validation failure object", async () => {
     const textStub = stubFetch(new Response("bad", { status: 400 })),
-      textClient = makeClient({ fetch: textStub.fetch });
+      textClient = makeClient(routes, { fetch: textStub.fetch });
     const textError: unknown = await textClient.request("GET /api/health").then(
       () => null,
       (error_: unknown) => error_,
@@ -249,7 +221,7 @@ describe("createApiClient edge cases", () => {
     expect((textError as ApiError).body).toBe("bad");
 
     const nullStub = stubFetch(jsonResponse(400, null)),
-      nullClient = makeClient({ fetch: nullStub.fetch });
+      nullClient = makeClient(routes, { fetch: nullStub.fetch });
     const nullError: unknown = await nullClient.request("GET /api/health").then(
       () => null,
       (error_: unknown) => error_,
@@ -291,7 +263,7 @@ describe("createApiClient literal segments and error shapes", () => {
 
   it("names the failing position in scalar conversion errors", async () => {
     const { fetch } = stubFetch(jsonResponse(200, {})),
-      client = makeClient({ fetch });
+      client = makeClient(routes, { fetch });
     await expect(
       client.request("GET /api/users/[id]", { params: { id: { nested: true } } }),
     ).rejects.toThrow('param "id" must be a string, number, boolean, or bigint');
@@ -308,7 +280,7 @@ describe("createApiClient literal segments and error shapes", () => {
 
   it("requires both the error marker and an issues array for a ValidationError", async () => {
     const noIssues = stubFetch(jsonResponse(400, { error: "validation_failed", issues: "nope" })),
-      noIssuesClient = makeClient({ fetch: noIssues.fetch });
+      noIssuesClient = makeClient(routes, { fetch: noIssues.fetch });
     const first: unknown = await noIssuesClient.request("GET /api/health").then(
       () => null,
       (error_: unknown) => error_,
@@ -317,7 +289,7 @@ describe("createApiClient literal segments and error shapes", () => {
     expect(first).not.toBeInstanceOf(ValidationError);
 
     const otherError = stubFetch(jsonResponse(400, { error: "other", issues: [] })),
-      otherClient = makeClient({ fetch: otherError.fetch });
+      otherClient = makeClient(routes, { fetch: otherError.fetch });
     const second: unknown = await otherClient.request("GET /api/health").then(
       () => null,
       (error_: unknown) => error_,
@@ -331,7 +303,7 @@ describe("createApiClient literal segments and error shapes", () => {
           issues: [{ code: "x", message: "m", path: [] }],
         }),
       ),
-      wrongStatusClient = makeClient({ fetch: wrongStatus.fetch });
+      wrongStatusClient = makeClient(routes, { fetch: wrongStatus.fetch });
     const third: unknown = await wrongStatusClient.request("GET /api/health").then(
       () => null,
       (error_: unknown) => error_,
@@ -343,7 +315,7 @@ describe("createApiClient literal segments and error shapes", () => {
 
   it("sends no content-type header when the request has no body", async () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, {})),
-      client = makeClient({ fetch });
+      client = makeClient(routes, { fetch });
     await client.request("GET /api/health");
     expect(calls[0]?.init.headers).toEqual({});
   });

@@ -1,21 +1,10 @@
-import { cp, mkdtemp } from "node:fs/promises";
-import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { startDevServer } from "../src/dev/dev.ts";
-
-const here = import.meta.dirname;
-const miniNested = join(here, "fixtures", "mini-nested");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
+import { copyFixture } from "./fixture-helpers.ts";
 
 describe("dev server lifecycle", () => {
   it("listens on port 5173 by default", async () => {
-    const server = await startDevServer(await copyFixture(miniNested));
+    const server = await startDevServer(await copyFixture("mini-nested"));
     try {
       expect(server.port).toBe(5173);
     } finally {
@@ -24,9 +13,9 @@ describe("dev server lifecycle", () => {
   }, 60_000);
 
   it("rejects when the port is already in use", async () => {
-    const first = await startDevServer(await copyFixture(miniNested), { port: 0 });
+    const first = await startDevServer(await copyFixture("mini-nested"), { port: 0 });
     try {
-      const second = startDevServer(await copyFixture(miniNested), { port: first.port });
+      const second = startDevServer(await copyFixture("mini-nested"), { port: first.port });
       const outcome = await Promise.race([
         second.then(
           () => "resolved",
@@ -46,7 +35,7 @@ describe("dev server lifecycle", () => {
   }, 60_000);
 
   it("restarts on the same app directory", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     const first = await startDevServer(app, { port: 0 });
     await first.close();
     const second = await startDevServer(app, { port: 0 });
@@ -60,7 +49,7 @@ describe("dev server lifecycle", () => {
   }, 60_000);
 
   it("ends reload streams when the server closes", async () => {
-    const server = await startDevServer(await copyFixture(miniNested), { port: 0 });
+    const server = await startDevServer(await copyFixture("mini-nested"), { port: 0 });
     const controller = new AbortController();
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/__kamski/reload`, {

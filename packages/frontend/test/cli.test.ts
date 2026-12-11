@@ -1,7 +1,8 @@
-import { cp, mkdtemp } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { main } from "../src/cli/cli.ts";
+import { copyFixture, here } from "./fixture-helpers.ts";
 
 const serverCalls = vi.hoisted(() => ({
   dev: [] as unknown[][],
@@ -41,17 +42,7 @@ vi.mock("../src/dev/dev.ts", () => ({
   },
 }));
 
-const here = import.meta.dirname;
-const miniPlain = join(here, "fixtures", "mini-plain"),
-  mini = join(here, "fixtures", "mini"),
-  miniFull = join(here, "fixtures", "mini-full");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
+const miniPlain = join(here, "fixtures", "mini-plain");
 
 describe("cli main", () => {
   it("prints usage with no args and with --help / -h", async () => {
@@ -166,7 +157,7 @@ describe("cli main", () => {
   it("builds the current directory when no root is given", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {}),
       cwd = process.cwd();
-    process.chdir(await copyFixture(miniPlain));
+    process.chdir(await copyFixture("mini-plain"));
     try {
       expect(await main(["build"])).toBe(0);
     } finally {
@@ -176,14 +167,14 @@ describe("cli main", () => {
   }, 60_000);
   it("builds an app directory and reports skipped routes", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    expect(await main(["build", await copyFixture(mini)])).toBe(0);
+    expect(await main(["build", await copyFixture("mini")])).toBe(0);
     expect(log).toHaveBeenCalledWith('skipped (mode = "ssr"): /live');
     expect(log).toHaveBeenCalledWith(expect.stringContaining("built"));
     log.mockRestore();
   }, 60_000);
   it("reports backend endpoints, notes and skipped routes for an integrated app", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    expect(await main(["build", await copyFixture(miniFull)])).toBe(0);
+    expect(await main(["build", await copyFixture("mini-full")])).toBe(0);
     expect(log).toHaveBeenCalledWith("endpoint GET /api/health (health.ts)");
     expect(log).toHaveBeenCalledWith("endpoint GET /api/me (me.ts)");
     expect(log).toHaveBeenCalledWith("endpoint POST /api/echo (echo.ts)");

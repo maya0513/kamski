@@ -3,6 +3,7 @@ import type { D1DatabaseLike } from "@kamski-js/backend";
 import { createD1PageCacheStore } from "../src/routing/page-cache-d1.ts";
 import { createD1Compat, type D1Compat } from "./d1-compat.ts";
 import { cachedPage } from "./page-cache-contract.ts";
+import { expectPending } from "./async-helpers.ts";
 
 function storedKeys(compat: D1Compat): string[] {
   return compat.raw
@@ -207,18 +208,6 @@ function gatedDb(inner: D1DatabaseLike): GatedDb {
       releases.shift()?.();
     },
   };
-}
-
-async function expectPending(promise: Promise<unknown>): Promise<void> {
-  let settled = false;
-  const observed = promise.then(() => {
-    settled = true;
-  });
-  expect(observed).toBeInstanceOf(Promise);
-  await new Promise<void>((resolvePromise) => {
-    setTimeout(resolvePromise, 0);
-  });
-  expect(settled).toBe(false);
 }
 
 async function drain<T>(gated: GatedDb, promise: Promise<T>): Promise<T> {

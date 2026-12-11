@@ -1,7 +1,4 @@
-import { mkdtemp } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import type { Server } from "node:http";
 import {
   createMemorySessionStore,
   createSessionManager,
@@ -10,12 +7,14 @@ import {
 import { h } from "preact";
 import { describe, expect, it, vi } from "vite-plus/test";
 import type { ServerEntryModule } from "../src/build/build.ts";
-import { resolveConfig } from "../src/config.ts";
-import { createRequestHandler } from "../src/dev/dev-http.ts";
-import type { DevContext, DevState } from "../src/dev/dev.ts";
 import { renderPage } from "../src/render/render.ts";
 import { AsyncBoundary, renderPageStream } from "../src/render/stream.ts";
-import { createRouter } from "../src/routing/router.ts";
+import {
+  closeServer as close,
+  fakeModule as fakeModuleBase,
+  portOf,
+  startFakeServer,
+} from "./dev-helpers.ts";
 
 const T0 = 1_700_000_000_000;
 
@@ -33,85 +32,15 @@ function sessions(): SessionManager<Data> {
 }
 
 function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEntryModule {
-  return {
-    endpointList: [],
-    enumerateStaticPaths: async () => {
-      await Promise.resolve();
-      return {};
-    },
-    executeBackend: async () => {
-      await Promise.resolve();
-      return null;
-    },
+  return fakeModuleBase({
     features: { endpointCount: 0, hasLoad: true },
-    hooks: null,
-    middleware: null,
-    openApiDocument: null,
-    pageModes: {},
-    renderAll: async () => {
-      await Promise.resolve();
-      return [];
-    },
-    renderFeeds: async () => {
-      await Promise.resolve();
-      return [];
-    },
-    renderRoute: async () => {
-      await Promise.resolve();
-      return { skipped: true };
-    },
-    renderRuntimeRoute: async () => {
-      await Promise.resolve();
-      return { skipped: true };
-    },
     ...overrides,
-  };
+  });
 }
 
 async function startServer(module: ServerEntryModule, hasError = false): Promise<Server> {
-  const root = await mkdtemp(join(tmpdir(), "kamski-dev-cookies-")),
-    config = resolveConfig({}),
-    state: DevState = {
-      config,
-      feeds: new Map(),
-      hasError,
-      hasNotfound: false,
-      module,
-      pages: createRouter([{ pattern: "/account", value: "/account" }]),
-    },
-    ctx: DevContext = {
-      assetsDir: join(root, "assets"),
-      bundleFile: join(root, "bundle.js"),
-      clients: new Set(),
-      config,
-      root,
-      stamp: 0,
-      status: { state },
-      vite: null,
-      workersVariants: 0,
-      workDir: join(root, ".kamski"),
-    },
-    server = createServer(createRequestHandler(ctx));
-  await new Promise<void>((resolvePromise) => {
-    server.listen(0, "127.0.0.1", resolvePromise);
-  });
+  const { server } = await startFakeServer(module, { hasError, pages: ["/account"] });
   return server;
-}
-
-function portOf(server: Server): number {
-  const address = server.address();
-  if (address === null || typeof address === "string") {
-    throw new Error("server has no port");
-  }
-  return address.port;
-}
-
-async function close(server: Server): Promise<void> {
-  await new Promise<void>((resolvePromise) => {
-    server.close(() => {
-      resolvePromise();
-    });
-  });
 }
 
 async function renewedPair(

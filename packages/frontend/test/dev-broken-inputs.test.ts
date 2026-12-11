@@ -1,34 +1,12 @@
-import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { startDevServer } from "../src/dev/dev.ts";
-
-const here = import.meta.dirname;
-const miniNested = join(here, "fixtures", "mini-nested");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
-
-async function until(check: () => boolean | Promise<boolean>, timeoutMs: number): Promise<boolean> {
-  if (await check()) {
-    return true;
-  }
-  if (timeoutMs <= 0) {
-    return false;
-  }
-  await new Promise((resolvePromise) => {
-    setTimeout(resolvePromise, 250);
-  });
-  return until(check, timeoutMs - 250);
-}
+import { copyFixture, until } from "./fixture-helpers.ts";
 
 describe("dev server broken inputs", () => {
   it("reports a non-error thrown while loading islands as the build error", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     await writeFile(
       join(app, "islands", "Explode.ts"),
       'import { h } from "preact";\n' +
@@ -48,7 +26,7 @@ describe("dev server broken inputs", () => {
   }, 60_000);
 
   it("reports duplicate island names as the build error", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     await mkdir(join(app, "islands", "sub"), { recursive: true });
     await writeFile(
       join(app, "islands", "sub", "Frame.tsx"),
@@ -65,7 +43,7 @@ describe("dev server broken inputs", () => {
   }, 60_000);
 
   it("reports island files without a default export as the build error", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     await writeFile(
       join(app, "islands", "format.ts"),
       "export function formatLabel(value: string): string {\n  return value.toUpperCase();\n}\n",
@@ -81,7 +59,7 @@ describe("dev server broken inputs", () => {
   }, 60_000);
 
   it("answers 500 with a JSON internal_error when an endpoint handler throws", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     await mkdir(join(app, "endpoints"), { recursive: true });
     await writeFile(
       join(app, "endpoints", "boom.ts"),
@@ -102,7 +80,7 @@ describe("dev server broken inputs", () => {
   }, 60_000);
 
   it("starts with a broken config as the build error and recovers when fixed", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     const configFile = join(app, "kamski.config.ts");
     await writeFile(configFile, 'throw new Error("dev config boom");\n');
     const server = await startDevServer(app, { port: 0 });

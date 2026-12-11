@@ -1,15 +1,14 @@
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-
-const testDir = import.meta.dirname;
+import { here } from "./fixture-helpers.ts";
 
 async function sweepTmpDirs(): Promise<void> {
-  const entries = await readdir(testDir);
+  const entries = await readdir(here);
   await Promise.all(
     entries
       .filter((entry) => entry.startsWith(".tmp-"))
       .map(async (entry) => {
-        await rm(join(testDir, entry), { force: true, recursive: true });
+        await rm(join(here, entry), { force: true, recursive: true });
       }),
   );
 }

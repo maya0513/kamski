@@ -1,29 +1,19 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, readdir, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { buildAndLoadApp, buildApp } from "../src/build/build.ts";
 import { findNodeSpecifiers } from "../src/build/workers-variants.ts";
 import { startDevServer } from "../src/dev/dev.ts";
+import { copyFixture, here } from "./fixture-helpers.ts";
 
-const here = import.meta.dirname;
 const execFileAsync = promisify(execFile);
-const miniWorkers = join(here, "fixtures", "mini-workers");
-const miniWorkersOrphan = join(here, "fixtures", "mini-workers-orphan");
-const miniPlain = join(here, "fixtures", "mini-plain");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
 
 describe("workers variants in buildApp", () => {
   it("swaps variants into the workers bundle only and reports unused ones", async () => {
-    const app = await copyFixture(miniWorkers);
+    const app = await copyFixture("mini-workers");
     const result = await buildApp(app);
     expect(result.notes).toEqual([
       'workers variant "lib/unused.workers.ts" is not used: its base module "lib/unused.ts" is not part of the server module graph',
@@ -53,7 +43,7 @@ describe("workers variants in buildApp", () => {
   }, 120_000);
 
   it("leaves an app without variants byte-identical in shape", async () => {
-    const app = await copyFixture(miniPlain);
+    const app = await copyFixture("mini-plain");
     const result = await buildApp(app);
     expect(result.notes.some((note) => note.includes("workers variant"))).toBe(false);
     const serverDir = join(app, ".kamski", "server");
@@ -64,14 +54,14 @@ describe("workers variants in buildApp", () => {
   }, 60_000);
 
   it("rejects an orphan variant with the rule named", async () => {
-    const app = await copyFixture(miniWorkersOrphan);
+    const app = await copyFixture("mini-workers-orphan");
     await expect(buildApp(app)).rejects.toThrow(
       'workers variant "lib/lonely.workers.ts" has no base module',
     );
   }, 60_000);
 
   it("rejects a variant inside a convention directory", async () => {
-    const app = await copyFixture(miniWorkers);
+    const app = await copyFixture("mini-workers");
     await writeFile(
       join(app, "routes", "index.workers.tsx"),
       "export default function Home() {\n  return <p>variant</p>;\n}\n",
@@ -82,7 +72,7 @@ describe("workers variants in buildApp", () => {
   }, 60_000);
 
   it("rejects when the workers bundle still imports node builtins", async () => {
-    const app = await copyFixture(miniWorkers);
+    const app = await copyFixture("mini-workers");
     await writeFile(
       join(app, "lib", "kernel.workers.ts"),
       'import { readFileSync } from "node:fs";\n\nexport const marker = "workers-fs:" + String(readFileSync("/dev/null", "utf8").length);\n',
@@ -95,7 +85,7 @@ describe("workers variants in buildApp", () => {
 
 async function checkVariantApp(mutate: ((app: string) => Promise<void>) | null): Promise<string> {
   const tscBin = join(here, "..", "node_modules", "typescript", "bin", "tsc");
-  const app = await copyFixture(miniWorkers);
+  const app = await copyFixture("mini-workers");
   const scope = join(app, "node_modules", "@kamski-js");
   await mkdir(scope, { recursive: true });
   await symlink(join(here, "..", "..", "frontend"), join(scope, "frontend"), "dir");
@@ -139,7 +129,7 @@ describe("variant check files under the app typecheck", () => {
 
 describe("workers variants in dev", () => {
   it("serves the default graph, notes that variants are unused and writes check files", async () => {
-    const app = await copyFixture(miniWorkers);
+    const app = await copyFixture("mini-workers");
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const dev = await startDevServer(app, { port: 0 });
     try {

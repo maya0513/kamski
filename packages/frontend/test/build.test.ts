@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { promisify } from "node:util";
@@ -15,22 +15,13 @@ import {
   serverEntrySource,
   type ServerEntryModule,
 } from "../src/build/build.ts";
+import { copyFixture, here } from "./fixture-helpers.ts";
 
-const here = import.meta.dirname;
 const execFileAsync = promisify(execFile);
 const mini = join(here, "fixtures", "mini"),
-  miniBad = join(here, "fixtures", "mini-bad"),
   miniPlain = join(here, "fixtures", "mini-plain"),
   miniEmptyConfig = join(here, "fixtures", "mini-empty-config"),
-  miniDupIslands = join(here, "fixtures", "mini-dup-islands"),
-  miniIslandHelper = join(here, "fixtures", "mini-island-helper"),
-  miniTwoIslands = join(here, "fixtures", "mini-two-islands"),
-  miniMode = join(here, "fixtures", "mini-mode"),
-  miniAliasExtra = join(here, "fixtures", "mini-alias-extra"),
-  miniAliasMy = join(here, "fixtures", "mini-alias-my");
-const miniApi = join(here, "fixtures", "mini-api");
-const miniLayouts = join(here, "fixtures", "mini-layouts");
-const miniNested = join(here, "fixtures", "mini-nested");
+  miniMode = join(here, "fixtures", "mini-mode");
 
 function entrySourceWith(overrides: Partial<Parameters<typeof serverEntrySource>[0]> = {}): string {
   return serverEntrySource({
@@ -142,13 +133,6 @@ describe("scanFiles and loadAppConfig", () => {
   });
 });
 
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
-
 async function checkFixture(fixture: string): Promise<string> {
   const tscBin = join(here, "..", "node_modules", "typescript", "bin", "tsc");
   const app = await copyFixture(fixture);
@@ -179,10 +163,10 @@ async function checkFixture(fixture: string): Promise<string> {
 describe("generated entries", () => {
   it("type-check under the project compiler settings", async () => {
     const results = await Promise.all([
-      checkFixture(mini),
-      checkFixture(miniPlain),
-      checkFixture(miniLayouts),
-      checkFixture(miniNested),
+      checkFixture("mini"),
+      checkFixture("mini-plain"),
+      checkFixture("mini-layouts"),
+      checkFixture("mini-nested"),
     ]);
     expect(results).toEqual(["", "", "", ""]);
   }, 120_000);
@@ -190,7 +174,7 @@ describe("generated entries", () => {
 
 describe("buildApp", () => {
   it("builds the mini app: SSG pages, island loader, skipped SSR route", async () => {
-    const app = await copyFixture(mini);
+    const app = await copyFixture("mini");
     const result = await buildApp(app);
     expect(result.skipped).toEqual(["/live"]);
     expect(result.written).toContain(join("dist", "index.html"));
@@ -227,7 +211,7 @@ describe("buildApp", () => {
   }, 60_000);
 
   it("builds an app without config, shell or islands", async () => {
-    const plain = await copyFixture(miniPlain);
+    const plain = await copyFixture("mini-plain");
     const result = await buildApp(plain);
     expect(result.written).toEqual([join("dist", "index.html")]);
     const html = await readFile(join(plain, "dist", "index.html"), "utf8");
@@ -236,23 +220,23 @@ describe("buildApp", () => {
   }, 60_000);
 
   it("rejects duplicate island names across subdirectories", async () => {
-    const app = await copyFixture(miniDupIslands);
+    const app = await copyFixture("mini-dup-islands");
     await expect(buildApp(app)).rejects.toThrow('duplicate island name "Counter"');
   });
 
   it("rejects island files without a default export", async () => {
-    const app = await copyFixture(miniIslandHelper);
+    const app = await copyFixture("mini-island-helper");
     await expect(buildApp(app)).rejects.toThrow('island file "format.ts" has no default export');
   });
 
   it("rejects dynamic routes without getStaticPaths", async () => {
-    await expect(buildApp(await copyFixture(miniBad))).rejects.toThrow(
+    await expect(buildApp(await copyFixture("mini-bad"))).rejects.toThrow(
       "must export getStaticPaths",
     );
   }, 60_000);
 
   it("builds .ts islands and emits a shared chunk for common code", async () => {
-    const app = await copyFixture(miniTwoIslands);
+    const app = await copyFixture("mini-two-islands");
     const result = await buildApp(app);
     expect(result.written).toContain(join("dist", "assets", "islands", "Counter.js"));
     expect(result.written).toContain(join("dist", "assets", "islands", "Plain.js"));
@@ -267,7 +251,7 @@ describe("buildApp", () => {
   }, 60_000);
 
   it("rebuilds the same root and drops stale island assets", async () => {
-    const app = await copyFixture(miniTwoIslands);
+    const app = await copyFixture("mini-two-islands");
     await buildApp(app);
     const stale = join(app, "dist", "assets", "islands", "Stale.js");
     await writeFile(stale, "stale");
@@ -279,10 +263,10 @@ describe("buildApp", () => {
   }, 120_000);
 
   it("does not let lookalike package names hijack the kamski alias", async () => {
-    await expect(buildApp(await copyFixture(miniAliasExtra))).rejects.toThrow(
+    await expect(buildApp(await copyFixture("mini-alias-extra"))).rejects.toThrow(
       'failed to resolve import "@kamski-js/frontend-extra"',
     );
-    await expect(buildApp(await copyFixture(miniAliasMy))).rejects.toThrow(
+    await expect(buildApp(await copyFixture("mini-alias-my"))).rejects.toThrow(
       'failed to resolve import "x@kamski-js/frontend"',
     );
   }, 60_000);
@@ -290,7 +274,7 @@ describe("buildApp", () => {
 
 describe("buildApp routes/api rejection", () => {
   it("rejects an app that still uses routes/api, guiding to endpoints", async () => {
-    const app = await copyFixture(miniApi);
+    const app = await copyFixture("mini-api");
     await expect(buildApp(app)).rejects.toThrow(
       "routes/api is no longer supported: api/created.ts",
     );
@@ -302,7 +286,7 @@ describe("buildApp routes/api rejection", () => {
 
 describe("buildApp layouts", () => {
   it("applies layouts by directory, with params, including the 404 page", async () => {
-    const app = await copyFixture(miniLayouts);
+    const app = await copyFixture("mini-layouts");
     const result = await buildApp(app);
     expect(result.written).toContain(join("dist", "assets", "client.js"));
     expect(result.written).toContain(join("dist", "assets", "islands", "Chip.js"));
@@ -334,7 +318,7 @@ describe("buildApp layouts", () => {
 
 describe("buildApp v0.3 fixture", () => {
   it("emits meta tags and island children, and builds both islands", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     const result = await buildApp(app);
     expect(result.written).toContain(join("dist", "assets", "islands", "Frame.js"));
     expect(result.written).toContain(join("dist", "assets", "islands", "Inner.js"));
@@ -352,7 +336,7 @@ describe("buildApp v0.3 fixture", () => {
   }, 60_000);
 
   it("runs load with the given params in renderRoute and reports notFound for unknown slugs", async () => {
-    const app = await copyFixture(miniNested);
+    const app = await copyFixture("mini-nested");
     await buildApp(app);
     const bundle = join(app, ".kamski", "server", "entry-server.js");
     const mod = (await import(bundle)) as ServerEntryModule;

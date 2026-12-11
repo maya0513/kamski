@@ -6,10 +6,9 @@ import {
   type ApiCallOutput,
   type ApiClient,
   type ApiEventSource,
-  type ApiRequestInput,
   type ApiRouteData,
-  type SseSubscription,
 } from "../src/client/api-client.ts";
+import { makeClient as makeLooseClient, type LooseClient } from "./api-client-helpers.ts";
 
 type Listener = (event: MessageEvent<string>) => void;
 
@@ -68,22 +67,12 @@ const routes: ApiRouteData[] = [
   { key: "GET /api/health", method: "GET", path: "/api/health" },
 ];
 
-interface LooseClient {
-  request(key: string, input?: ApiRequestInput): Promise<unknown>;
-  subscribe(
-    key: string,
-    handlers: Record<string, unknown>,
-    input?: ApiRequestInput,
-  ): SseSubscription;
-}
-
 function makeClient(options?: { baseUrl?: string }): LooseClient {
   FakeEventSource.instances = [];
-  const client: unknown = createApiClient(routes, {
+  return makeLooseClient(routes, {
     ...options,
     eventSource: (url) => new FakeEventSource(url),
   });
-  return client as LooseClient;
 }
 
 describe("createApiClient subscribe", () => {

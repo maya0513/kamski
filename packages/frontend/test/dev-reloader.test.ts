@@ -2,6 +2,7 @@ import { createServer, type Server } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { startDevServer } from "../src/dev/dev.ts";
 import { devTestState } from "../src/dev/dev-test-state.ts";
+import { closeServer } from "./dev-helpers.ts";
 
 interface Gate {
   promise: Promise<void>;
@@ -150,14 +151,6 @@ async function listenOn(port: number): Promise<Server> {
     server.listen(port, "127.0.0.1", resolvePromise);
   });
   return server;
-}
-
-async function closeServer(server: Server): Promise<void> {
-  await new Promise<void>((resolvePromise) => {
-    server.close(() => {
-      resolvePromise();
-    });
-  });
 }
 
 describe("dev reloader", () => {

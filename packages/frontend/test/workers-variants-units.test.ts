@@ -15,8 +15,7 @@ import {
   writeVariantCheckFiles,
   type WorkersVariantPair,
 } from "../src/build/workers-variants.ts";
-
-const here = import.meta.dirname;
+import { here } from "./fixture-helpers.ts";
 
 async function makeTempApp(files: Record<string, string>): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "kamski-variants-"));

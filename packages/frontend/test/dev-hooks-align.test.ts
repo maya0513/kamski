@@ -1,46 +1,21 @@
-import { createServer, type Server } from "node:http";
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import type { Server } from "node:http";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { createMemorySessionStore, createSessionManager } from "@kamski-js/backend";
 import { h } from "preact";
 import type { ServerEntryModule } from "../src/build/build.ts";
 import { resolveConfig } from "../src/config.ts";
-import { createRequestHandler } from "../src/dev/dev-http.ts";
-import type { DevContext, DevState } from "../src/dev/dev.ts";
 import { renderPage } from "../src/render/render.ts";
 import { createRouter } from "../src/routing/router.ts";
 import { createRuntimeHandler, type RuntimeApp } from "../src/routing/runtime.ts";
+import {
+  closeServer,
+  fakeModule as fakeModuleBase,
+  portOf,
+  startFakeServer as startFakeServerBase,
+} from "./dev-helpers.ts";
 
 function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEntryModule {
-  return {
-    pageModes: {},
-    endpointList: [],
-    executeBackend: async () => {
-      await Promise.resolve();
-      return null;
-    },
-    features: { endpointCount: 0, hasLoad: false },
-    hooks: null,
-    middleware: null,
-    openApiDocument: null,
-    enumerateStaticPaths: async () => {
-      await Promise.resolve();
-      return {};
-    },
-    renderFeeds: async () => {
-      await Promise.resolve();
-      return [];
-    },
-    renderAll: async () => {
-      await Promise.resolve();
-      return [];
-    },
-    renderRoute: async () => {
-      await Promise.resolve();
-      return { skipped: true };
-    },
+  return fakeModuleBase({
     renderRuntimeRoute: async () => {
       await Promise.resolve();
       return {
@@ -50,63 +25,19 @@ function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEntryModu
       };
     },
     ...overrides,
-  };
+  });
 }
 
 const servers: Server[] = [];
 
 async function startFakeServer(module: ServerEntryModule): Promise<Server> {
-  const root = await mkdtemp(join(tmpdir(), "kamski-dev-hooks-align-"));
-  const config = resolveConfig({});
-  const state: DevState = {
-    config,
-    feeds: new Map(),
-    hasError: false,
-    hasNotfound: false,
-    module,
-    pages: createRouter([
-      { pattern: "/live", value: "/live" },
-      { pattern: "/blocked", value: "/blocked" },
-    ]),
-  };
-  const ctx: DevContext = {
-    assetsDir: join(root, "assets"),
-    bundleFile: join(root, "bundle.js"),
-    clients: new Set(),
-    config,
-    root,
-    stamp: 0,
-    status: { state },
-    vite: null,
-    workersVariants: 0,
-    workDir: join(root, ".kamski"),
-  };
-  const server = createServer(createRequestHandler(ctx));
+  const { server } = await startFakeServerBase(module, { pages: ["/live", "/blocked"] });
   servers.push(server);
-  await new Promise<void>((resolvePromise) => {
-    server.listen(0, "127.0.0.1", resolvePromise);
-  });
   return server;
 }
 
-function portOf(server: Server): number {
-  const address = server.address();
-  if (address === null || typeof address === "string") {
-    throw new Error("server has no port");
-  }
-  return address.port;
-}
-
 afterAll(async () => {
-  await Promise.all(
-    servers.map(async (server) => {
-      await new Promise<void>((resolvePromise) => {
-        server.close(() => {
-          resolvePromise();
-        });
-      });
-    }),
-  );
+  await Promise.all(servers.map(async (server) => closeServer(server)));
 });
 
 interface HookRecorder {

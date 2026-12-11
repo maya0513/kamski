@@ -1,15 +1,10 @@
-import { cp, mkdtemp } from "node:fs/promises";
-import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { startServer } from "../src/server/node.ts";
-
-const here = import.meta.dirname;
+import { copyFixture } from "./fixture-helpers.ts";
 
 describe("runtime server error page", () => {
   it("answers with the custom 500 page when a route throws", async () => {
-    const dir = await mkdtemp(join(here, ".tmp-server-"));
-    const app = join(dir, "app");
-    await cp(join(here, "fixtures", "mini-throw"), app, { recursive: true });
+    const app = await copyFixture("mini-throw");
     const server = await startServer(app, { port: 0 });
     try {
       const response = await fetch(`http://127.0.0.1:${server.port}/`);

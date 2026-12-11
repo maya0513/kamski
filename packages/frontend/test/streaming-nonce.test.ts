@@ -1,17 +1,8 @@
-import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { startServer } from "../src/server/node.ts";
-
-const here = import.meta.dirname;
-const miniStream = join(here, "fixtures", "mini-stream");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
+import { copyFixture } from "./fixture-helpers.ts";
 
 async function appendServerExport(app: string, line: string): Promise<void> {
   const file = join(app, "kamski.server.ts");
@@ -21,7 +12,7 @@ async function appendServerExport(app: string, line: string): Promise<void> {
 
 describe("streaming pages with a server file cspNonce", () => {
   it("puts the nonce on the swap and patch scripts of a streamed page", async () => {
-    const app = await copyFixture(miniStream);
+    const app = await copyFixture("mini-stream");
     await appendServerExport(app, 'export function cspNonce(): string { return "test-nonce"; }');
     const server = await startServer(app, { port: 0 });
     try {
@@ -38,7 +29,7 @@ describe("streaming pages with a server file cspNonce", () => {
   }, 60_000);
 
   it("rejects a server file whose cspNonce is not a function", async () => {
-    const app = await copyFixture(miniStream);
+    const app = await copyFixture("mini-stream");
     await appendServerExport(app, 'export const cspNonce = "not-a-function";');
     await expect(startServer(app, { port: 0 })).rejects.toThrow(
       "kamski server file cspNonce must be a function",

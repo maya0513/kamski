@@ -6,6 +6,7 @@ import {
   writeVariantCheckFiles,
   type WorkersVariantPair,
 } from "../src/build/workers-variants.ts";
+import { expectPending } from "./async-helpers.ts";
 
 const fsState = vi.hoisted(() => {
   const calls: unknown[][] = [],
@@ -68,18 +69,6 @@ const pair: WorkersVariantPair = {
   variant: "/app/lib/kernel.workers.ts",
   variantRelative: "lib/kernel.workers.ts",
 };
-
-async function expectPending(promise: Promise<unknown>): Promise<void> {
-  let settled = false;
-  const observed = promise.then(() => {
-    settled = true;
-  });
-  expect(observed).toBeInstanceOf(Promise);
-  await new Promise<void>((resolvePromise) => {
-    setTimeout(resolvePromise, 0);
-  });
-  expect(settled).toBe(false);
-}
 
 function release(key: string): void {
   fsState.gates.get(key)?.release();

@@ -1,20 +1,12 @@
-import { cp, mkdtemp, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
-
-const here = import.meta.dirname;
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
+import { copyFixture } from "./fixture-helpers.ts";
 
 describe("buildApp SSR islands", () => {
   it("ships island assets used only by SSR pages", async () => {
-    const app = await copyFixture(join(here, "fixtures", "mini-ssr-island"));
+    const app = await copyFixture("mini-ssr-island");
     const result = await buildApp(app);
     expect(result.skipped).toEqual(["/live"]);
     expect(result.written).toContain(join("dist", "assets", "client.js"));

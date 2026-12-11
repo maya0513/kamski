@@ -1,16 +1,8 @@
-import { cp, mkdtemp, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
-
-const here = import.meta.dirname;
-
-async function copyFixture(name: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(join(here, "fixtures", name), app, { recursive: true });
-  return app;
-}
+import { copyFixture } from "./fixture-helpers.ts";
 
 describe("buildApp feeds, navigation, and error flags", () => {
   it("builds the feed and ignores stray non-TypeScript files in the feeds directory", async () => {

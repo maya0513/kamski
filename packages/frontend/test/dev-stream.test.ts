@@ -1,23 +1,12 @@
-import { cp, mkdtemp } from "node:fs/promises";
-import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
-
-const here = import.meta.dirname;
-const miniStream = join(here, "fixtures", "mini-stream");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
+import { copyFixture } from "./fixture-helpers.ts";
 
 describe("dev server streaming pages", () => {
   let server: DevServer;
   let base = "";
   beforeAll(async () => {
-    server = await startDevServer(await copyFixture(miniStream), { port: 0 });
+    server = await startDevServer(await copyFixture("mini-stream"), { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
   afterAll(async () => {

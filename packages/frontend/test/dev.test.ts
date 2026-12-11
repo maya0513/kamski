@@ -1,38 +1,15 @@
-import { cp, mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
 import { devTestState } from "../src/dev/dev-test-state.ts";
-
-const here = import.meta.dirname;
-const miniNested = join(here, "fixtures", "mini-nested");
-const miniFull = join(here, "fixtures", "mini-full");
-
-async function copyFixture(src: string): Promise<string> {
-  const dir = await mkdtemp(join(here, ".tmp-"));
-  const app = join(dir, "app");
-  await cp(src, app, { recursive: true });
-  return app;
-}
-
-async function until(check: () => boolean | Promise<boolean>, timeoutMs: number): Promise<boolean> {
-  if (await check()) {
-    return true;
-  }
-  if (timeoutMs <= 0) {
-    return false;
-  }
-  await new Promise((resolvePromise) => {
-    setTimeout(resolvePromise, 250);
-  });
-  return until(check, timeoutMs - 250);
-}
+import { copyFixture, until } from "./fixture-helpers.ts";
 
 describe("dev server", () => {
   let server: DevServer;
   let base = "";
   beforeAll(async () => {
-    server = await startDevServer(await copyFixture(miniNested), { port: 0 });
+    server = await startDevServer(await copyFixture("mini-nested"), { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
   afterAll(async () => {
@@ -110,7 +87,7 @@ describe("dev server reloads", () => {
   let app = "";
   let base = "";
   beforeAll(async () => {
-    app = await copyFixture(miniNested);
+    app = await copyFixture("mini-nested");
     server = await startDevServer(app, { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
@@ -255,7 +232,7 @@ describe("dev server integrated app (endpoints + load + ctx)", () => {
   let server: DevServer;
   let base = "";
   beforeAll(async () => {
-    server = await startDevServer(await copyFixture(miniFull), { port: 0 });
+    server = await startDevServer(await copyFixture("mini-full"), { port: 0 });
     base = `http://127.0.0.1:${server.port}`;
   }, 60_000);
   afterAll(async () => {
