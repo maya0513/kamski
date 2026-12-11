@@ -1,6 +1,6 @@
 import type { ServerResponse } from "node:http";
 import { extname, join } from "node:path";
-import type { DevContext } from "./dev.ts";
+import type { DevContext } from "./dev-context.ts";
 import { textResponse } from "../routing/page-response.ts";
 import { MIME_TYPES, readFileOrNull } from "../server/static-files.ts";
 

@@ -2,7 +2,7 @@ import { access } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { TransformResult, ViteDevServer } from "vite-plus";
-import type { DevContext, DevState } from "./dev.ts";
+import type { DevContext, DevState } from "./dev-context.ts";
 import {
   RELOAD_PATH,
   applyMiddleware,

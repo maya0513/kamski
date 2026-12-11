@@ -86,7 +86,7 @@ export default defineConfig({
       },
       {
         // 開発サーバのログも表示そのもの。生成バンドルの読み込みは動的境界のため型表明も解く。
-        files: ["src/dev/dev.ts"],
+        files: ["src/dev/dev.ts", "src/dev/dev-build.ts"],
         rules: {
           "no-console": "off",
           "typescript/non-nullable-type-assertion-style": "off",
@@ -331,6 +331,7 @@ export default defineConfig({
         "src/cli/cli-entry.ts",
         "src/routing/middleware.ts",
         "src/client/api-types.ts",
+        "src/dev/dev-context.ts",
       ],
       // 全指標100%を下回ったら落とす。
       thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },

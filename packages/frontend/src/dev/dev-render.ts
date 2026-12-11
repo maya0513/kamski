@@ -6,7 +6,7 @@ import {
   outcomeToResponse as outcomeToResponseShared,
   type PageResponseOptions,
 } from "../routing/page-response.ts";
-import type { DevState } from "./dev.ts";
+import type { DevState } from "./dev-context.ts";
 
 const VITE_CLIENT_SCRIPT = '<script type="module" src="/@vite/client"></script>';
 export const RELOAD_PATH = "/__kamski/reload";
