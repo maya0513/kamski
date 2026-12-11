@@ -9,7 +9,7 @@
   },
   "14eetaxb9pn": {
     "reason": "等価: 生成コード内のコメント文字列であり、実行時の振る舞いに影響しない",
-    "where": "src/build/workers-variants.ts:133:5 型表明ファイルのコメント文字列 -> \"\""
+    "where": "src/build/workers-variants.ts:128:5 \"// kamski build が生成する workers 変種の型表明。手で編集しない。\" -> \"\""
   },
   "1b2ofkk6rpn": {
     "reason": "等価: 全キーを defineProperty で定義しても、configurable/enumerable/writable は通常代入と同じであり、__proto__ の扱いも含めて生成されるオブジェクトは変わらない",
@@ -49,11 +49,11 @@
   },
   "1z5jraiehec": {
     "reason": "等価: async コールバックが返す Promise は外側の Promise に採用されるため、await の有無で結果も順序も変わらない",
-    "where": "src/build/workers-variants.ts:37:29 await collectVariantFiles(full, outDirAbs) -> await 除去"
+    "where": "src/build/workers-variants.ts:32:29 await collectVariantFiles(full, outDirAbs) -> collectVariantFiles(full, outDirAbs)"
   },
   "1zals2gfp0t": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/build/workers-variants.ts:79:34 /\\.workers\\.(?<ext>ts|tsx)$/u -> u フラグなし"
+    "where": "src/build/workers-variants.ts:74:34 /\\.workers\\.(?<ext>ts|tsx)$/u -> /\\.workers\\.(?<ext>ts|tsx)$/"
   },
   "24f4c0vo0dz": {
     "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
@@ -65,7 +65,7 @@
   },
   "29lvy7i096s": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/build/workers-variants.ts:15:22 /\\.workers\\.(?:ts|tsx)$/u -> u フラグなし"
+    "where": "src/build/workers-variants.ts:15:22 /\\.workers\\.(?:ts|tsx)$/u -> /\\.workers\\.(?:ts|tsx)$/"
   },
   "2f0edey9ylj": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -77,7 +77,7 @@
   },
   "2gfe3630tik": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/build/workers-variants.ts:144:70 /[^a-zA-Z0-9]+/gu -> u フラグなし"
+    "where": "src/build/workers-variants.ts:139:70 /[^a-zA-Z0-9]+/gu -> /[^a-zA-Z0-9]+/g"
   },
   "6zvz8wb5w6": {
     "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
@@ -105,11 +105,11 @@
   },
   "k665kd4bmb": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/build/workers-variants.ts:144:37 /\\.(?:ts|tsx)$/u -> u フラグなし"
+    "where": "src/build/workers-variants.ts:139:37 /\\.(?:ts|tsx)$/u -> /\\.(?:ts|tsx)$/"
   },
   "mjoehkxzwn": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/build/workers-variants.ts:17:21 NODE_IMPORT の u フラグ除去"
+    "where": "src/build/workers-variants.ts:17:21 /(?:\\bfrom\\s+|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)[\"']node:… -> /(?:\\bfrom\\s+|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)[\"']node:…"
   },
   "pxd880tasa": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
@@ -117,6 +117,6 @@
   },
   "sp26icf7nt": {
     "reason": "等価: 同じページの接頭辞になるレイアウト同士では、文字数と深さの順序が一致する",
-    "where": "src/routing/router.ts:216:24 \"/\" -> \"\""
+    "where": "src/routing/router.ts:284:24 \"/\" -> \"\""
   }
 }

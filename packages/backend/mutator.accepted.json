@@ -29,7 +29,7 @@
   },
   "18tb5mtyz1p": {
     "reason": "等価: セグメント署名は重複検出の等値比較にのみ使われる。マーカーの表記を変えても署名の分割（どの経路同士が等しいか）は保存されるため、検出結果は変わらない",
-    "where": "src/routing/route-table.ts:22:10 segment.kind === \"rest\" -> segment.kind !== \"rest\""
+    "where": "src/routing/route-table.ts:28:10 segment.kind === \"rest\" -> segment.kind !== \"rest\""
   },
   "18zy73wnvem": {
     "reason": "等価: スキーマごとの配列キー集合は決定的に再計算でき、呼び出し側は返された集合を has() でしか使わない。キャッシュの有無は観測できない",
@@ -49,7 +49,7 @@
   },
   "1duraqzquod": {
     "reason": "等価: 非文字列 data の早期削除を消しても、直後の JSON.parse が失敗して catch 側で同じ行を削除し undefined を返すため観測結果は変わらない",
-    "where": "src/sqlite/store.ts:33:24 { driver.close(); } -> {}"
+    "where": "src/sqlite/store.ts:55:24 { driver.close(); } -> {}"
   },
   "1dwc0qo1f8z": {
     "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない。途中に try/catch や値による分岐はない",
@@ -61,7 +61,7 @@
   },
   "1guhouyltcp": {
     "reason": "等価: object スキーマの childPath 初期値は、問題を記録する前に必ずキーで上書きされるため、初期値の文字列は観測されない",
-    "where": "src/validation/composite.ts:97:48 \"\" -> \"Stryker was here!\""
+    "where": "src/validation/composite.ts:114:48 \"\" -> \"Stryker was here!\""
   },
   "1ja0anuc7j3": {
     "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
@@ -69,7 +69,7 @@
   },
   "1jrgp0nxxyi": {
     "reason": "等価: rest は常に最終セグメントであり、後続のキー文字は | (124) で c (99) より大きいため、c: プレフィックスを消してもセグメント間の順序は変わらない",
-    "where": "src/routing/route-table.ts:59:44 \"c:\" -> \"\""
+    "where": "src/routing/route-table.ts:65:44 \"c:\" -> \"\""
   },
   "1lzowscb7lk": {
     "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
@@ -89,7 +89,7 @@
   },
   "1pzxlbh6q5q": {
     "reason": "等価: mimeEssence の結果は比較の両辺に同じ変換がかかるため、toLowerCase を toUpperCase に変えても等値比較の結果は変わらない",
-    "where": "src/validation/composite.ts:164:25 toLowerCase -> toUpperCase"
+    "where": "src/validation/composite.ts:181:25 toLowerCase -> toUpperCase"
   },
   "1q8o7diozki": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
@@ -105,11 +105,11 @@
   },
   "1qym7goypg": {
     "reason": "等価: hooks スナップショットは作られるが、全ての使用箇所が hooks の有無でガードされているため、ゲートを常に偽にしても振る舞いは変わらず性能のみの差",
-    "where": "src/endpoints/dispatch.ts:232:16 hooks === undefined || !hasHookCallbacks(hooks) -> false"
+    "where": "src/endpoints/dispatch.ts:218:16 hooks === undefined || !hasHookCallbacks(hooks) -> false"
   },
   "1tjcaac8jwb": {
     "reason": "等価: UTF-8 バイト長は文字列長以上であり、3 倍以下なら必ず上限以下になるため、早期判定は encode して数える本体の判定と常に一致する。content-length が欠落した場合は Number(null)=0 で上限を超えず、本体の判定に落ちても結果は同じ",
-    "where": "src/endpoints/body.ts:44:24 { return false; } -> {}"
+    "where": "src/endpoints/body.ts:39:24 { return false; } -> {}"
   },
   "1u0oxlem1ly": {
     "reason": "等価: パターンは ASCII の文字クラスと先読みだけで、u フラグの有無は一致結果を変えない",
@@ -125,7 +125,7 @@
   },
   "1z5s40t0o0b": {
     "reason": "等価: JSON.parse の catch ブロックを空にしても関数は暗黙に undefined を返し、壊れた値の扱いは変わらない",
-    "where": "src/kv.ts:75:11 { return undefined; } -> {}"
+    "where": "src/kv.ts:77:11 { return undefined; } -> {}"
   },
   "20alo96rdxj": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
@@ -145,7 +145,7 @@
   },
   "22gzf1f8j3s": {
     "reason": "等価: 非文字列 data の早期削除を消しても、直後の JSON.parse が失敗して catch 側で同じ行を削除し undefined を返すため観測結果は変わらない",
-    "where": "src/sqlite/store.ts:34:7 driver.close(); -> ;"
+    "where": "src/sqlite/store.ts:56:7 driver.close(); -> ;"
   },
   "22ky5iy1ns1": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
@@ -177,7 +177,7 @@
   },
   "2eml2s0fteq": {
     "reason": "等価: sortKey はメソッド・パス・ファイルを含み、重複は宣言時に弾かれるため等しいキーの組は存在しない。< と <= で並び替え結果は変わらない",
-    "where": "src/routing/route-table.ts:83:38 sortKey(a) < sortKey(b) -> sortKey(a) <= sortKey(b)"
+    "where": "src/routing/route-table.ts:100:38 sortKey(a) < sortKey(b) -> sortKey(a) <= sortKey(b)"
   },
   "2nyvrx3ndf": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
@@ -213,7 +213,7 @@
   },
   "gaojongih0": {
     "reason": "等価: 同一インスタンスの重複掲載は名前の重複として seenNames が必ず検出する。Requirement.name は readonly な通常プロパティで requirement() が生成するため、同一インスタンスが別の名前で現れることはなく、seen による同一性判定は名前判定に包含される。seen.add を消しても判定結果は変わらない。前回全件実行での killed は無関係なテストの負荷時失敗による判定汚染で、単独再実行（--only）では Survived を確認した",
-    "where": "src/endpoints/declaration-checks.ts:75:5 seen.add(req); -> ;"
+    "where": "src/endpoints/declaration-checks.ts:71:5 seen.add(req); -> ;"
   },
   "gft8qevsp2": {
     "reason": "等価: sweep 前の tracker.reset を消しても earliest は過去の値のまま残り、次回も sweep が走るだけである。get の期限判定は sweep に依存しないため観測結果は変わらない",
@@ -233,7 +233,7 @@
   },
   "iszrmyf2o8": {
     "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない",
-    "where": "src/endpoints/endpoint.ts:384:21 await callHandler(input, ctx, resolved) -> callHandler(input, ctx, resolved)"
+    "where": "src/endpoints/endpoint.ts:297:21 await callHandler(input, ctx, resolved) -> callHandler(input, ctx, resolved)"
   },
   "ltjgf44h6m": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
