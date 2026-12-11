@@ -60,6 +60,30 @@ describe("sqlite and d1 session store expiry sweep skipping", () => {
     rmSync(dir, { force: true, recursive: true });
   });
 
+  it("sqlite: rolls back a failed set so the next write can proceed", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kamski-sweep-")),
+      path = join(dir, "sessions.db"),
+      store = createSqliteSessionStore<Data>({ path });
+    await store.set("expired", { userId: "7" }, { ttlSeconds: 0 });
+    const raw = new DatabaseSync(path);
+    raw.exec(
+      "CREATE TRIGGER refuse_insert BEFORE INSERT ON sessions BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    );
+    await expect(store.set("b", { userId: "8" })).rejects.toThrow("refused");
+    expect(
+      raw
+        .prepare("SELECT id FROM sessions ORDER BY id")
+        .all()
+        .map((row) => row.id),
+    ).toEqual(["expired"]);
+    raw.exec("DROP TRIGGER refuse_insert");
+    raw.close();
+    await store.set("b", { userId: "8" });
+    await expect(store.get("b")).resolves.toMatchObject({ data: { userId: "8" } });
+    store.close();
+    rmSync(dir, { force: true, recursive: true });
+  });
+
   it("d1: does not sweep externally expired rows until the tracked expiry is due", async () => {
     const compat = createD1Compat(),
       store = createD1SessionStore<Data>(compat.db);
