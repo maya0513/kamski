@@ -103,6 +103,19 @@ describe("createD1PageCacheStore awaiting d1 operations", () => {
     compat.close();
   });
 
+  it("does not settle invalidateTags until the migration batch settles", async () => {
+    const compat = createD1Compat(),
+      gate = createGate(),
+      preparedSql: string[] = [],
+      store = createD1PageCacheStore(gatedDb({ compat, gate, gateBatchSql: null, preparedSql }));
+    gate.arm();
+    const invalidating = store.invalidateTags(["t"]);
+    await expectPending(invalidating);
+    gate.release();
+    await invalidating;
+    compat.close();
+  });
+
   it("does not re-run applied migrations for a second store instance", async () => {
     const compat = createD1Compat(),
       gate = createGate(),
