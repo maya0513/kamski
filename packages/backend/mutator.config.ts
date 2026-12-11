@@ -19,6 +19,7 @@ export default defineConfig({
     "src/routing/**/*.ts",
     "src/validation/**/*.ts",
     "src/session.ts",
+    "src/session-sliding.ts",
     "src/kv.ts",
     "src/d1.ts",
     "src/sqlite/schema.ts",

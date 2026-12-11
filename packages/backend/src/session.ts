@@ -5,6 +5,13 @@ import {
   type RequirementResult,
 } from "./endpoints/endpoint.ts";
 import { queueResponseSetCookie } from "./endpoints/queued-cookies.ts";
+import {
+  capRemainingMs,
+  resolveSlidingExpiration,
+  type SlidingExpirationOptions,
+} from "./session-sliding.ts";
+
+export type { SlidingExpirationOptions } from "./session-sliding.ts";
 
 export interface SessionStoreSetOptions {
   ttlSeconds?: number | undefined;
@@ -60,10 +67,6 @@ export interface Session<T> {
 
 export interface SessionContext<T> extends Session<T> {
   destroy(): Promise<void>;
-}
-
-export interface SlidingExpirationOptions {
-  renewWithinSeconds?: number | undefined;
 }
 
 export interface SessionManagerOptions<T> {
@@ -157,29 +160,6 @@ function isExpired<T>(entry: SessionStoreEntry<T>): boolean {
   return entry.expiresAt !== undefined && entry.expiresAt <= Date.now();
 }
 
-function resolveRenewWithinMs<T>(options: SessionManagerOptions<T>): number | undefined {
-  const sliding = options.slidingExpiration;
-  if (sliding === undefined || sliding === false) {
-    return undefined;
-  }
-  const { ttlSeconds } = options;
-  if (ttlSeconds === undefined || !Number.isFinite(ttlSeconds) || ttlSeconds <= 0) {
-    throw new TypeError("slidingExpiration requires a positive ttlSeconds");
-  }
-  const renewWithinSeconds =
-    sliding === true ? ttlSeconds / 2 : (sliding.renewWithinSeconds ?? ttlSeconds / 2);
-  if (
-    !Number.isFinite(renewWithinSeconds) ||
-    renewWithinSeconds <= 0 ||
-    renewWithinSeconds >= ttlSeconds
-  ) {
-    throw new TypeError(
-      "slidingExpiration renewWithinSeconds must be greater than 0 and less than ttlSeconds",
-    );
-  }
-  return renewWithinSeconds * 1000;
-}
-
 function createSigner(secret: string): (payload: string) => Promise<string> {
   const keyPromise = crypto.subtle.importKey(
       "raw",
@@ -205,26 +185,13 @@ function createSigner(secret: string): (payload: string) => Promise<string> {
   };
 }
 
-export function createSessionManager<T>(options: SessionManagerOptions<T>): SessionManager<T> {
-  if (options.secret.length === 0) {
-    throw new TypeError("session secret must not be empty");
-  }
-  const { store } = options,
-    cookieName = options.cookieName ?? DEFAULT_COOKIE_NAME,
-    csrfCookieName = options.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME,
-    secure = options.secure ?? false,
-    renewWithinMs = resolveRenewWithinMs(options),
-    sign = createSigner(options.secret),
-    renewedRequests = new WeakSet<Request>();
+type Signer = (payload: string) => Promise<string>;
+
+function createVerifiedSessionId(
+  cookieName: string,
+  sign: Signer,
+): (request: Request) => Promise<string | null> {
   const verifiedIds = new WeakMap<Request, Promise<string | null>>();
-  const verifiedSessionId = async (request: Request): Promise<string | null> => {
-    let pending = verifiedIds.get(request);
-    if (pending === undefined) {
-      pending = verifySessionId(request);
-      verifiedIds.set(request, pending);
-    }
-    return pending;
-  };
   const verifySessionId = async (request: Request): Promise<string | null> => {
     const value = parseCookies(request).get(cookieName);
     if (value === undefined) {
@@ -238,21 +205,78 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
       expected = await sign(id);
     return timingSafeEqual(value.slice(dot + 1), expected) ? id : null;
   };
-  const issueCsrfToken = async (sessionId: string): Promise<string> => {
-    const token = await sign(`csrf:${sessionId}`);
-    return token;
+  return async (request: Request): Promise<string | null> => {
+    let pending = verifiedIds.get(request);
+    if (pending === undefined) {
+      pending = verifySessionId(request);
+      verifiedIds.set(request, pending);
+    }
+    return pending;
   };
-  const csrfCookieFor = async (sessionId: string): Promise<string> =>
-    serializeCookie(csrfCookieName, await issueCsrfToken(sessionId), {
-      httpOnly: false,
-      maxAge: options.ttlSeconds,
-      secure,
-    });
-  const sessionCookieFor = async (sessionId: string): Promise<string> =>
-    serializeCookie(cookieName, `${sessionId}.${await sign(sessionId)}`, {
-      maxAge: options.ttlSeconds,
-      secure,
-    });
+}
+
+interface SessionCookies {
+  csrfCookieFor(sessionId: string, maxAge?: number): Promise<string>;
+  sessionCookieFor(sessionId: string, maxAge?: number): Promise<string>;
+  clearedCsrfCookie(): string;
+  clearedSessionCookie(): string;
+}
+
+function createSessionCookies(args: {
+  cookieName: string;
+  csrfCookieName: string;
+  secure: boolean;
+  ttlSeconds: number | undefined;
+  sign: Signer;
+  issueCsrfToken(sessionId: string): Promise<string>;
+}): SessionCookies {
+  const { cookieName, csrfCookieName, secure, ttlSeconds, sign } = args;
+  return {
+    clearedCsrfCookie: (): string =>
+      serializeCookie(csrfCookieName, "", { httpOnly: false, maxAge: 0, secure }),
+    clearedSessionCookie: (): string => serializeCookie(cookieName, "", { maxAge: 0, secure }),
+    csrfCookieFor: async (
+      sessionId: string,
+      maxAge: number | undefined = ttlSeconds,
+    ): Promise<string> =>
+      serializeCookie(csrfCookieName, await args.issueCsrfToken(sessionId), {
+        httpOnly: false,
+        maxAge,
+        secure,
+      }),
+    sessionCookieFor: async (
+      sessionId: string,
+      maxAge: number | undefined = ttlSeconds,
+    ): Promise<string> =>
+      serializeCookie(cookieName, `${sessionId}.${await sign(sessionId)}`, {
+        maxAge,
+        secure,
+      }),
+  };
+}
+
+export function createSessionManager<T>(options: SessionManagerOptions<T>): SessionManager<T> {
+  if (options.secret.length === 0) {
+    throw new TypeError("session secret must not be empty");
+  }
+  const { store } = options,
+    cookieName = options.cookieName ?? DEFAULT_COOKIE_NAME,
+    csrfCookieName = options.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME,
+    secure = options.secure ?? false,
+    sliding = resolveSlidingExpiration(options.slidingExpiration, options.ttlSeconds),
+    maxLifetimeMs = sliding?.maxLifetimeMs,
+    sign = createSigner(options.secret),
+    renewedRequests = new WeakSet<Request>();
+  const verifiedSessionId = createVerifiedSessionId(cookieName, sign);
+  const issueCsrfToken = async (sessionId: string): Promise<string> => sign(`csrf:${sessionId}`);
+  const cookies = createSessionCookies({
+    cookieName,
+    csrfCookieName,
+    issueCsrfToken,
+    secure,
+    sign,
+    ttlSeconds: options.ttlSeconds,
+  });
   const readSession = async (request: Request): Promise<Session<T> | null> => {
     const id = await verifiedSessionId(request);
     if (id === null) {
@@ -262,40 +286,49 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     if (entry === undefined || isExpired(entry)) {
       return null;
     }
+    const remainingMs = maxLifetimeMs === undefined ? undefined : capRemainingMs(id, maxLifetimeMs);
+    if (remainingMs !== undefined && remainingMs <= 0) {
+      await store.delete(id);
+      return null;
+    }
     if (
-      renewWithinMs !== undefined &&
+      sliding !== undefined &&
       entry.expiresAt !== undefined &&
-      entry.expiresAt - Date.now() <= renewWithinMs &&
+      entry.expiresAt - Date.now() <= sliding.renewWithinMs &&
       !renewedRequests.has(request)
     ) {
       renewedRequests.add(request);
-      await store.set(id, entry.data, { ttlSeconds: options.ttlSeconds });
-      queueResponseSetCookie(request, await sessionCookieFor(id));
-      queueResponseSetCookie(request, await csrfCookieFor(id));
+      const ttlSeconds =
+        remainingMs === undefined
+          ? sliding.ttlSeconds
+          : Math.min(sliding.ttlSeconds, remainingMs / 1000);
+      await store.set(id, entry.data, { ttlSeconds });
+      const maxAge = Math.floor(ttlSeconds);
+      queueResponseSetCookie(request, await cookies.sessionCookieFor(id, maxAge));
+      queueResponseSetCookie(request, await cookies.csrfCookieFor(id, maxAge));
     }
     return { data: entry.data, id };
   };
-  const clearedCsrfCookie = (): string =>
-    serializeCookie(csrfCookieName, "", { httpOnly: false, maxAge: 0, secure });
   const destroySessionById = async (
     id: string,
   ): Promise<{ setCookie: string; csrfSetCookie: string }> => {
     await store.delete(id);
     return {
-      csrfSetCookie: clearedCsrfCookie(),
-      setCookie: serializeCookie(cookieName, "", { maxAge: 0, secure }),
+      csrfSetCookie: cookies.clearedCsrfCookie(),
+      setCookie: cookies.clearedSessionCookie(),
     };
   };
   return {
     createSession: async (
       data: T,
     ): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }> => {
-      const id = crypto.randomUUID();
+      const id =
+        maxLifetimeMs === undefined ? crypto.randomUUID() : `${Date.now()}.${crypto.randomUUID()}`;
       await store.set(id, data, { ttlSeconds: options.ttlSeconds });
       return {
-        csrfSetCookie: await csrfCookieFor(id),
+        csrfSetCookie: await cookies.csrfCookieFor(id),
         session: { data, id },
-        setCookie: await sessionCookieFor(id),
+        setCookie: await cookies.sessionCookieFor(id),
       };
     },
     csrfRequirement: (
@@ -321,8 +354,8 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
         return destroySessionById(id);
       }
       return {
-        csrfSetCookie: clearedCsrfCookie(),
-        setCookie: serializeCookie(cookieName, "", { maxAge: 0, secure }),
+        csrfSetCookie: cookies.clearedCsrfCookie(),
+        setCookie: cookies.clearedSessionCookie(),
       };
     },
     destroySessionById,
@@ -347,7 +380,18 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
         return { ok: true, value: { data: session.data, destroy, id: session.id } };
       }),
     updateSession: async (id: string, data: T): Promise<void> => {
-      await store.set(id, data, { ttlSeconds: options.ttlSeconds });
+      if (sliding?.maxLifetimeMs === undefined) {
+        await store.set(id, data, { ttlSeconds: options.ttlSeconds });
+        return;
+      }
+      const remainingMs = capRemainingMs(id, sliding.maxLifetimeMs);
+      if (remainingMs <= 0) {
+        await store.delete(id);
+        return;
+      }
+      await store.set(id, data, {
+        ttlSeconds: Math.min(sliding.ttlSeconds, remainingMs / 1000),
+      });
     },
   };
 }
