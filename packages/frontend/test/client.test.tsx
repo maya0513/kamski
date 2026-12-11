@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
 import { signal, useSignal, type Signal } from "@preact/signals";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { mountIslands, readPayload, scheduleHydration } from "../src/client/client.ts";
+import {
+  mountIslands,
+  readPayload,
+  scheduleHydration,
+  SerializeError,
+  SignalDeserializeError,
+} from "../src/client/client.ts";
 import { serialize } from "../src/serializer.ts";
 
 function Counter(props: { initial: number }) {
@@ -39,7 +45,24 @@ describe("readPayload", () => {
   });
   it("rejects non-object payload entries", () => {
     document.body.innerHTML = `<script type="application/json" data-kamski-payload>[42]</script>`;
-    expect(() => readPayload(document)).toThrow("invalid kamski payload entry");
+    expect(() => readPayload(document)).toThrow("invalid kamski payload entry at index 0");
+  });
+  it("rejects a payload that is not valid JSON, keeping the parse error as cause", () => {
+    document.body.innerHTML = "<script data-kamski-payload>[{</script>";
+    let caught: unknown;
+    try {
+      readPayload(document);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(TypeError);
+    expect((caught as Error).message).toBe("kamski payload is not valid JSON");
+    expect((caught as Error).cause).toBeInstanceOf(SyntaxError);
+  });
+  it("names the index of a later invalid payload entry", () => {
+    const valid = { id: 0, name: "Counter", props: "{}", src: "/x.js", trigger: "load" };
+    document.body.innerHTML = `<script type="application/json" data-kamski-payload>${JSON.stringify([valid, 42])}</script>`;
+    expect(() => readPayload(document)).toThrow("invalid kamski payload entry at index 1");
   });
 
   it("rejects a non-array payload", () => {
@@ -332,5 +355,40 @@ describe("scheduleHydration", () => {
     scheduleHydration({ media: "(min-width: 1px)" }, document.body, task2);
     expect(task2).toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+});
+
+describe("mountIslands diagnostics", () => {
+  it("names the island when its hydrate trigger cannot be parsed", async () => {
+    setupPage("whenever", { initial: 3 });
+    const error: unknown = await mountIslands({ importModule: importCounter }).then(
+      () => null,
+      (error_: unknown) => error_,
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe(
+      "island Counter#0 has an invalid hydrate trigger: whenever",
+    );
+    expect((error as Error).cause).toBeInstanceOf(Error);
+    expect(((error as Error).cause as Error).message).toBe("unknown hydrate trigger: whenever");
+  });
+
+  it("names the island when its props cannot be deserialized", async () => {
+    document.body.innerHTML = [
+      '<kamski-island data-kamski-island="Counter" data-kamski-id="0"></kamski-island>',
+      `<script type="application/json" data-kamski-payload>${JSON.stringify([
+        { id: 0, name: "Counter", props: "not serialized", src: "/x.js", trigger: "load" },
+      ])}</script>`,
+    ].join("");
+    const error: unknown = await mountIslands({ importModule: importCounter }).then(
+      () => null,
+      (error_: unknown) => error_,
+    );
+    expect(error).toBeInstanceOf(SerializeError);
+    expect((error as Error).name).toBe("SerializeError");
+    expect((error as Error).message).toBe("island props could not be deserialized: Counter#0");
+    expect((error as Error).cause).toBeInstanceOf(SyntaxError);
+    expect(new SignalDeserializeError()).toBeInstanceOf(SerializeError);
+    expect(new SignalDeserializeError().name).toBe("SignalDeserializeError");
   });
 });

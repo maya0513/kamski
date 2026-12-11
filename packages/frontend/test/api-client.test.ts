@@ -137,7 +137,9 @@ describe("createApiClient", () => {
     const validation = error as ValidationError;
     expect(validation.status).toBe(400);
     expect(validation.name).toBe("ValidationError");
-    expect(validation.message).toBe("api request failed with status 400");
+    expect(validation.message).toBe(
+      "api request failed with status 400: body.text: text は1文字以上",
+    );
     expect(validation.issues).toEqual(failure.issues);
     expect(validation.body).toEqual(failure);
   });
@@ -191,6 +193,30 @@ describe("createApiClient", () => {
 });
 
 describe("createApiClient edge cases", () => {
+  it("rejects duplicate endpoint keys at construction", () => {
+    expect(() =>
+      createApiClient([
+        { key: "GET /api/health", method: "GET", path: "/api/health" },
+        { key: "GET /api/health", method: "GET", path: "/api/health" },
+      ]),
+    ).toThrow("duplicate endpoint key: GET /api/health");
+  });
+
+  it("summarizes validation issues in the ValidationError message", () => {
+    const empty = new ValidationError([], { error: "validation_failed", issues: [] });
+    expect(empty.message).toBe("api request failed with status 400");
+    const summarized = new ValidationError(
+      [
+        { code: "invalid_json", message: "本文が壊れています", path: [] },
+        { code: "too_small", message: "短すぎます", path: ["body", "items", 2, "name"] },
+      ],
+      null,
+    );
+    expect(summarized.message).toBe(
+      "api request failed with status 400: 本文が壊れています; body.items.2.name: 短すぎます",
+    );
+  });
+
   it("serializes boolean and bigint values and rejects non-scalar values", async () => {
     const { fetch, calls } = stubFetch(jsonResponse(200, {})),
       client = makeClient({ fetch });

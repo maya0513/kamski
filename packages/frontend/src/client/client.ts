@@ -1,6 +1,8 @@
 import { h, hydrate, render, type ComponentType } from "preact";
 import { parseTrigger, triggerToString, type HydrateTrigger } from "../render/island.ts";
-import { deserialize, SignalDeserializeError } from "../serializer.ts";
+import { deserialize, SerializeError, SignalDeserializeError } from "../serializer.ts";
+
+export { SerializeError, SignalDeserializeError } from "../serializer.ts";
 
 export * from "./api-client.ts";
 export * from "./form.ts";
@@ -28,6 +30,15 @@ function isPayloadEntry(value: unknown): value is IslandPayloadEntry {
   );
 }
 
+function parsePayloadJson(text: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed;
+  } catch (error) {
+    throw new TypeError("kamski payload is not valid JSON", { cause: error });
+  }
+}
+
 export function readPayload(root: ParentNode): IslandPayloadEntry[] {
   const script = root.querySelector("script[data-kamski-payload]");
   if (script === null) {
@@ -37,13 +48,13 @@ export function readPayload(root: ParentNode): IslandPayloadEntry[] {
   if (text === "") {
     return [];
   }
-  const parsed: unknown = JSON.parse(text);
+  const parsed = parsePayloadJson(text);
   if (!Array.isArray(parsed)) {
     throw new TypeError("kamski payload must be an array");
   }
-  return parsed.map((entry) => {
+  return parsed.map((entry, index) => {
     if (!isPayloadEntry(entry)) {
-      throw new TypeError("invalid kamski payload entry");
+      throw new TypeError(`invalid kamski payload entry at index ${index}`);
     }
     return entry;
   });
@@ -225,25 +236,57 @@ function componentFromModule(mod: unknown, entry: IslandPayloadEntry): Component
   return component as ComponentType<never>;
 }
 
+function decodeEntryProps(
+  entry: IslandPayloadEntry,
+  createSignal: ((value: unknown) => unknown) | undefined,
+  wrapSignalErrors: boolean,
+): unknown {
+  try {
+    const decoded: unknown = deserialize(entry.props, { createSignal });
+    return decoded;
+  } catch (error) {
+    if (error instanceof SignalDeserializeError && !wrapSignalErrors) {
+      throw error;
+    }
+    throw new SerializeError(`island props could not be deserialized: ${entry.name}#${entry.id}`, {
+      cause: error,
+    });
+  }
+}
+
 async function decodeIslandProps(
   payload: IslandPayloadEntry[],
 ): Promise<Record<string, unknown>[]> {
-  const decodeAll = (createSignal?: (value: unknown) => unknown): Record<string, unknown>[] =>
+  const decodeAll = (
+    createSignal: ((value: unknown) => unknown) | undefined,
+    wrapSignalErrors: boolean,
+  ): Record<string, unknown>[] =>
     payload.map((entry) => {
-      const decoded = deserialize(entry.props, { createSignal });
+      const decoded = decodeEntryProps(entry, createSignal, wrapSignalErrors);
       if (typeof decoded !== "object" || decoded === null || Array.isArray(decoded)) {
         throw new TypeError(`island props must be an object: ${entry.name}#${entry.id}`);
       }
       return decoded as Record<string, unknown>;
     });
   try {
-    return decodeAll();
+    return decodeAll(undefined, false);
   } catch (error) {
     if (!(error instanceof SignalDeserializeError)) {
       throw error;
     }
     const { signal } = await import("@preact/signals");
-    return decodeAll((value) => signal(value));
+    return decodeAll((value) => signal(value), true);
+  }
+}
+
+function parseIslandTrigger(entry: IslandPayloadEntry): HydrateTrigger {
+  try {
+    return parseTrigger(entry.trigger);
+  } catch (error) {
+    throw new Error(
+      `island ${entry.name}#${entry.id} has an invalid hydrate trigger: ${entry.trigger}`,
+      { cause: error },
+    );
   }
 }
 
@@ -262,7 +305,7 @@ export async function mountIslands(options?: MountIslandsOptions): Promise<numbe
     if (el === undefined) {
       throw new Error(`island element not found: ${entry.name}#${entry.id}`);
     }
-    const trigger = parseTrigger(entry.trigger);
+    const trigger = parseIslandTrigger(entry);
     const props = allProps[index] as Record<string, unknown>;
     const fired: Promise<void>[] = [];
     scheduleHydration(trigger, el, (): void => {

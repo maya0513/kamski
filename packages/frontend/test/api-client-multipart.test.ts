@@ -110,7 +110,10 @@ describe("isValidationFailure", () => {
   it("recognizes the validation failure body shape", () => {
     expect(isValidationFailure({ error: "validation_failed", issues: [] })).toBe(true);
     expect(
-      isValidationFailure({ error: "validation_failed", issues: [{ message: "bad", path: [] }] }),
+      isValidationFailure({
+        error: "validation_failed",
+        issues: [{ code: "bad", message: "bad", path: ["body", 0] }],
+      }),
     ).toBe(true);
   });
 
@@ -120,6 +123,18 @@ describe("isValidationFailure", () => {
     expect(isValidationFailure({ error: "not_found", issues: [] })).toBe(false);
     expect(isValidationFailure({ error: "validation_failed", issues: "none" })).toBe(false);
     expect(isValidationFailure({ issues: [] })).toBe(false);
+    const malformedIssues: unknown[] = [
+      null,
+      "bad",
+      { code: "bad", message: "bad", path: "body" },
+      { code: "bad", message: "bad", path: [true] },
+      { code: 1, message: "bad", path: [] },
+      { code: "bad", message: 1, path: [] },
+      { message: "bad", path: [] },
+    ];
+    for (const issue of malformedIssues) {
+      expect(isValidationFailure({ error: "validation_failed", issues: [issue] })).toBe(false);
+    }
   });
 });
 

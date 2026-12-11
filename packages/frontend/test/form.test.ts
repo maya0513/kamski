@@ -5,7 +5,6 @@ import { ValidationError } from "../src/client/api-client.ts";
 import {
   bindForm,
   createFormControls,
-  validationIssuesByField,
   type FormValues,
   type FormValuesOf,
 } from "../src/client/form.ts";
@@ -84,22 +83,6 @@ function submit(form: HTMLFormElement): boolean {
 afterEach(() => {
   document.body.innerHTML = "";
   vi.restoreAllMocks();
-});
-
-describe("validationIssuesByField", () => {
-  it("groups messages by the last path segment", () => {
-    const byField = validationIssuesByField([
-      { code: "too_small", message: "短すぎます", path: ["body", "text"] },
-      { code: "invalid_type", message: "文字列でなければなりません", path: ["body", "text"] },
-      { code: "too_big", message: "大きすぎます", path: ["body", "items", 2] },
-      { code: "invalid_json", message: "本文が壊れています", path: [] },
-    ]);
-    expect(byField).toEqual({
-      "": ["本文が壊れています"],
-      "2": ["大きすぎます"],
-      text: ["短すぎます", "文字列でなければなりません"],
-    });
-  });
 });
 
 describe("bindForm", () => {

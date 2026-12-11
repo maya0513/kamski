@@ -28,8 +28,7 @@ export function validationIssuesByField(
 ): Record<string, string[]> {
   const byField: Record<string, string[]> = {};
   for (const issue of issues) {
-    const last = issue.path.at(-1),
-      field = last === undefined ? "" : String(last),
+    const field = issue.path.join("."),
       existing = byField[field];
     if (existing === undefined) {
       byField[field] = [issue.message];
@@ -38,6 +37,14 @@ export function validationIssuesByField(
     }
   }
   return byField;
+}
+
+function displayFieldOf(issue: ValidationIssue): string {
+  if (issue.path[0] === "body" && issue.path.length > 1) {
+    return String(issue.path[1]);
+  }
+  const last = issue.path.at(-1);
+  return last === undefined ? "" : String(last);
 }
 
 export interface FormFieldBinding {
@@ -95,11 +102,23 @@ function clearValidationErrors(form: HTMLFormElement): void {
 }
 
 function showValidationErrors(form: HTMLFormElement, issues: readonly ValidationIssue[]): void {
-  const byField = validationIssuesByField(issues);
-  for (const [field, messages] of Object.entries(byField)) {
+  const byField = new Map<string, string[]>();
+  for (const issue of issues) {
+    const field = displayFieldOf(issue),
+      existing = byField.get(field);
+    if (existing === undefined) {
+      byField.set(field, [issue.message]);
+    } else {
+      existing.push(issue.message);
+    }
+  }
+  const undisplayed: [string, string[]][] = [];
+  for (const [field, messages] of byField) {
+    let displayed = false;
     for (const el of form.querySelectorAll<HTMLElement>("[data-kamski-error-for]")) {
       if (el.dataset.kamskiErrorFor === field) {
         el.textContent = messages.join(" ");
+        displayed = true;
       }
     }
     for (const el of form.querySelectorAll("[name]")) {
@@ -107,6 +126,18 @@ function showValidationErrors(form: HTMLFormElement, issues: readonly Validation
         el.setAttribute("aria-invalid", "true");
       }
     }
+    if (!displayed) {
+      undisplayed.push([field, messages]);
+    }
+  }
+  if (undisplayed.length > 0) {
+    const list = undisplayed.map(([field]) => `"${field}"`).join(", "),
+      details = undisplayed
+        .map(([field, messages]) => `${field}: ${messages.join(" ")}`)
+        .join("; ");
+    console.warn(
+      `kamski: the form has no error display element for field(s) ${list} declared by the endpoint; their validation error(s) cannot be shown: ${details}`,
+    );
   }
 }
 

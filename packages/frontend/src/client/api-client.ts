@@ -199,8 +199,18 @@ export function createApiClient<Map>(
 ): ApiClient<Map> {
   const byKey = new Map<string, ApiRouteData>();
   for (const route of routes) {
+    if (byKey.has(route.key)) {
+      throw new Error(`duplicate endpoint key: ${route.key}`);
+    }
     byKey.set(route.key, route);
   }
+  const routeFor = (key: string): ApiRouteData => {
+    const route = byKey.get(key);
+    if (route === undefined) {
+      throw new Error(`unknown endpoint key: ${key}`);
+    }
+    return route;
+  };
   const doFetch: ApiFetch =
       options?.fetch ??
       (async (url, init): Promise<Response> => {
@@ -212,10 +222,7 @@ export function createApiClient<Map>(
     options?.eventSource ?? ((url: string): ApiEventSource => new EventSource(url));
   const client: ApiClient<Map> = {
     form: <K extends keyof Map & string>(key: K): FormControls<FormValuesOf<Map[K]>> => {
-      const route = byKey.get(key);
-      if (route === undefined) {
-        throw new Error(`unknown endpoint key: ${key}`);
-      }
+      const route = routeFor(key);
       if (route.formUnavailable === true) {
         throw new Error(
           `form controls are unavailable for ${key}: the endpoint body schema cannot be described`,
@@ -227,10 +234,7 @@ export function createApiClient<Map>(
       key: K,
       input?: ApiCallInput<Map[K]>,
     ): Promise<ApiCallOutput<Map[K]>> => {
-      const route = byKey.get(key);
-      if (route === undefined) {
-        throw new Error(`unknown endpoint key: ${key}`);
-      }
+      const route = routeFor(key);
       if (route.sse === true) {
         throw new Error(
           `endpoint ${key} is a server-sent events endpoint: use subscribe() instead of request()`,
@@ -261,10 +265,7 @@ export function createApiClient<Map>(
       handlers: SseHandlersOf<Map[K]>,
       input?: ApiCallInput<Map[K]>,
     ): SseSubscription => {
-      const route = byKey.get(key);
-      if (route === undefined) {
-        throw new Error(`unknown endpoint key: ${key}`);
-      }
+      const route = routeFor(key);
       if (route.sse !== true) {
         throw new Error(
           `endpoint ${key} is not a server-sent events endpoint: use request() instead`,

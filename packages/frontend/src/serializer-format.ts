@@ -1,11 +1,14 @@
 export class SerializeError extends Error {
-  public override name = "SerializeError";
+  public constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "SerializeError";
+  }
 }
 
 export class SignalDeserializeError extends SerializeError {
-  public override name = "SignalDeserializeError";
   public constructor() {
     super("deserializing a signal requires a createSignal option");
+    this.name = "SignalDeserializeError";
   }
 }
 
