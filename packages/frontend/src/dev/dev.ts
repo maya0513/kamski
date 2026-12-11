@@ -22,10 +22,11 @@ function createReloader(
   initial: Map<string, string>,
   state: DevTestState,
 ): { poll(): Promise<void> } {
-  let snapshot: Map<string, string> | null = initial,
+  let snapshot: Map<string, string> = initial,
     building = false,
     dirty = false,
-    dirtyNotify = true;
+    dirtyNotify = false,
+    polling = false;
   const runBuilds = async (notify: boolean): Promise<void> => {
     if (building) {
       dirty = true;
@@ -45,28 +46,37 @@ function createReloader(
       dirty = false;
       state.dirty = false;
       const queuedNotify = dirtyNotify;
-      dirtyNotify = true;
+      dirtyNotify = false;
       await runBuilds(queuedNotify);
     }
   };
   return {
     async poll(): Promise<void> {
+      if (polling) {
+        state.pollSkips += 1;
+        return;
+      }
+      polling = true;
+      let notify: boolean | null = null;
       try {
         const next = await snapshotSources(ctx);
-        const changed = snapshot !== null && !snapshotsEqual(snapshot, next);
+        const changed = !snapshotsEqual(snapshot, next);
         const islandOnly =
           changed &&
-          snapshot !== null &&
           isIslandOnlyChange(snapshot, next, `${join(ctx.root, ctx.config.islandsDir)}/`);
         snapshot = next;
         if (changed) {
-          await runBuilds(!islandOnly);
+          notify = !islandOnly;
         }
       } catch (error) {
         state.pollFailures += 1;
         throw error;
       } finally {
+        polling = false;
         state.polls += 1;
+      }
+      if (notify !== null) {
+        await runBuilds(notify);
       }
     },
   };
@@ -100,35 +110,51 @@ export async function startDevServer(
   }
   const http: Server = createServer(createRequestHandler(ctx));
   const framework = frameworkEntries();
-  ctx.vite = await createViteServer({
-    appType: "custom",
-    configFile: false,
-    logLevel: "warn",
-    oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
-    plugins: [await prefresh()],
-    publicDir: false,
-    resolve: { alias: frameworkAlias(framework, null) },
-    root,
-    server: {
-      ws: { server: http },
-      middlewareMode: true,
-      watch: { ignored: ["**/.kamski/**"], interval: POLL_MS, usePolling: true },
-    },
-  });
-  await new Promise<void>((resolvePromise, rejectPromise) => {
-    http.once("error", rejectPromise);
-    http.listen(options?.port ?? 5173, "127.0.0.1", resolvePromise);
-  });
-  const address = http.address() as AddressInfo,
-    { port } = address,
-    testState = createDevTestState(),
-    reloader = createReloader(ctx, await snapshotSources(ctx), testState),
+  let vite: ViteDevServer | null = null;
+  let timer: ReturnType<typeof setInterval>;
+  let port: number;
+  const testState = createDevTestState();
+  try {
+    vite = await createViteServer({
+      appType: "custom",
+      configFile: false,
+      logLevel: "warn",
+      oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
+      plugins: [await prefresh()],
+      publicDir: false,
+      resolve: { alias: frameworkAlias(framework, null) },
+      root,
+      server: {
+        ws: { server: http },
+        middlewareMode: true,
+        watch: { ignored: ["**/.kamski/**"], interval: POLL_MS, usePolling: true },
+      },
+    });
+    ctx.vite = vite;
+    await new Promise<void>((resolvePromise, rejectPromise) => {
+      http.once("error", rejectPromise);
+      http.listen(options?.port ?? 5173, "127.0.0.1", resolvePromise);
+    });
+    port = (http.address() as AddressInfo).port;
+    const reloader = createReloader(ctx, await snapshotSources(ctx), testState);
     timer = setInterval(() => {
       reloader.poll().catch((error: unknown) => {
         console.error("kamski dev: source polling failed", error);
       });
     }, POLL_MS);
-  timer.unref();
+    timer.unref();
+  } catch (error) {
+    if (vite !== null) {
+      await vite.close().catch(() => {});
+    }
+    await new Promise<void>((resolvePromise) => {
+      http.close(() => {
+        resolvePromise();
+      });
+      http.closeIdleConnections();
+    });
+    throw error;
+  }
   const server: DevServer = {
     close: async (): Promise<void> => {
       clearInterval(timer);
