@@ -112,7 +112,7 @@ describe("createD1SessionStore schema versioning", () => {
       compat.raw
         .prepare("SELECT version FROM kamski_schema_versions WHERE name = ?")
         .get("sessions")?.version,
-    ).toBe(1);
+    ).toBe(2);
     compat.close();
   });
 
@@ -130,7 +130,7 @@ describe("createD1SessionStore schema versioning", () => {
       compat.raw
         .prepare("SELECT version FROM kamski_schema_versions WHERE name = ?")
         .get("sessions")?.version,
-    ).toBe(1);
+    ).toBe(2);
     compat.close();
   });
 
@@ -143,7 +143,7 @@ describe("createD1SessionStore schema versioning", () => {
       .run("sessions");
     const store = createD1SessionStore<Data>(compat.db);
     await expect(store.get("a")).rejects.toThrow(
-      'kamski d1 schema "sessions" is at version 99, newer than the supported version 1',
+      'kamski d1 schema "sessions" is at version 99, newer than the supported version 2',
     );
     compat.close();
   });

@@ -187,7 +187,7 @@ describe("createSqliteSessionStore expiry", () => {
 describe("createSqliteSessionStore schema versioning", () => {
   it("records the schema version in a fresh database", () => {
     const temp = tempStore<Data>();
-    expect(schemaVersion(temp.path)).toBe(1);
+    expect(schemaVersion(temp.path)).toBe(2);
     temp.cleanup();
   });
 
@@ -209,7 +209,7 @@ describe("createSqliteSessionStore schema versioning", () => {
         data: { userId: "7" },
         expiresAt: undefined,
       });
-      expect(schemaVersion(path)).toBe(1);
+      expect(schemaVersion(path)).toBe(2);
       store.close();
       const reopened = createSqliteSessionStore<Data>({ path });
       await expect(reopened.get("a")).resolves.toEqual({
@@ -229,7 +229,7 @@ describe("createSqliteSessionStore schema versioning", () => {
     db.prepare("UPDATE kamski_schema_versions SET version = 99 WHERE name = ?").run("sessions");
     db.close();
     expect(() => createSqliteSessionStore<Data>({ path: temp.path })).toThrow(
-      'kamski sqlite schema "sessions" is at version 99, newer than the supported version 1',
+      'kamski sqlite schema "sessions" is at version 99, newer than the supported version 2',
     );
     rmSync(join(temp.path, ".."), { force: true, recursive: true });
   });

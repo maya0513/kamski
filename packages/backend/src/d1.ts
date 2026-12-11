@@ -50,6 +50,7 @@ export function createD1SessionStore<T>(db: D1DatabaseLike): SessionStore<T> {
       [
         "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER)",
       ],
+      ["CREATE INDEX IF NOT EXISTS sessions_expires_at ON sessions (expires_at)"],
     ]).catch((error: unknown) => {
       ready = null;
       throw error;

@@ -27,6 +27,7 @@ export function createSqliteSessionStore<T>(
     [
       "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER)",
     ],
+    ["CREATE INDEX IF NOT EXISTS sessions_expires_at ON sessions (expires_at)"],
   ]);
   const select = driver.prepare("SELECT data, expires_at FROM sessions WHERE id = ?"),
     upsert = driver.prepare(
