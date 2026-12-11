@@ -7,36 +7,9 @@ PASS=0
 FAIL=0
 WORK="$(mktemp -d)"
 CPID=""
+# shellcheck disable=SC1091
+source "$(dirname "$0")/smoke-lib.sh"
 
-report() {
-  if [ "$1" -eq 0 ]; then
-    PASS=$((PASS + 1))
-    echo "ok - $2"
-  else
-    FAIL=$((FAIL + 1))
-    echo "NOT OK - $2"
-  fi
-}
-status_is() {
-  local want="$1"
-  local path="$2"
-  shift 2
-  local code
-  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$@" "$BASE$path")"
-  [ "$code" = "$want" ]
-  report $? "GET $path -> $want (got $code)"
-}
-body_has() {
-  local needle="$1"
-  local path="$2"
-  shift 2
-  local body
-  body="$(curl -s --max-time 15 "$@" "$BASE$path")"
-  case "$body" in
-    *"$needle"*) report 0 "GET $path contains $needle" ;;
-    *) report 1 "GET $path contains $needle" ;;
-  esac
-}
 cleanup() {
   if [ -n "$CPID" ]; then kill "$CPID" 2>/dev/null; fi
   pkill -f ""$CELLD_BIN" dev wrangler.celld.jsonc" 2>/dev/null || true
@@ -63,7 +36,7 @@ else
   echo "celld smoke: $PASS passed, $FAIL failed"
   exit 1
 fi
-BINDINGS="$(node ../tools/celld-config.mjs "$APP_ROOT")"
+BINDINGS="$(node ../tools/celld-config.ts "$APP_ROOT")"
 echo "celld bindings: $BINDINGS"
 CELLD_ESBUILD="$(node ../tools/resolve-esbuild.mjs "$APP_ROOT")"
 export CELLD_ESBUILD
@@ -76,25 +49,15 @@ boot_celld() {
   fi
   CPID=$!
   UP=0
-  for _ in $(seq 1 120); do
-    if ! kill -0 "$CPID" 2>/dev/null; then
-      break
-    fi
-    if curl -s -o /dev/null --max-time 2 "$BASE/"; then
-      UP=1
-      break
-    fi
-    sleep 0.25
-  done
+  if wait_up 120 "$CPID"; then
+    UP=1
+  fi
 }
 restart_celld() {
   kill "$CPID" 2>/dev/null || true
   sleep 1
   pkill -f ""$CELLD_BIN" dev wrangler.celld.jsonc" 2>/dev/null || true
-  for _ in $(seq 1 40); do
-    curl -s -o /dev/null --max-time 2 "$BASE/" || break
-    sleep 0.25
-  done
+  wait_down 40 || true
   boot_celld keep
   [ "$UP" -eq 1 ]
   report $? "celld reboots on the same local state"

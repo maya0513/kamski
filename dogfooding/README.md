@@ -74,7 +74,7 @@ global installation is involved.
 
 celld deploys from a wrangler-style config, while kamski generates
 `cloudflare.config.ts` plus `wrangler.config.ts` for cf. That format gap is
-bridged on the smoke side only: `tools/celld-config.mjs` reads the
+bridged on the smoke side only: `tools/celld-config.ts` reads the
 generated `cloudflare.config.ts` (compatibility date and KV/D1 bindings) and
 writes a temporary `wrangler.celld.jsonc` in the app directory pointing at
 the generated Worker entry and `dist` assets. The framework's generated

@@ -1,21 +1,12 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { readGeneratedConfig } from "./workerd-smoke.ts";
 
 const appRoot = process.argv[2];
 if (appRoot === undefined) {
-  throw new Error("usage: celld-config.mjs <app-root>");
+  throw new Error("usage: celld-config.ts <app-root>");
 }
-const generated = readFileSync(
-  join(appRoot, ".kamski", "cloudflare", "cloudflare.config.ts"),
-  "utf8",
-);
-const compatibilityDate = /compatibilityDate: "([^"]+)"/.exec(generated)?.[1] ?? "2025-01-01";
-const kvBindings = [...generated.matchAll(/^\t\t\t([A-Za-z_][A-Za-z0-9_]*): bindings\.kv\(\),$/gmu)].map(
-  (match) => match[1],
-);
-const d1Bindings = [...generated.matchAll(/^\t\t\t([A-Za-z_][A-Za-z0-9_]*): bindings\.d1\(\),$/gmu)].map(
-  (match) => match[1],
-);
+const { compatibilityDate, d1Bindings, kvBindings } = readGeneratedConfig(appRoot);
 const config = {
   name: `kamski-dogfooding-${basename(appRoot)}`,
   main: ".kamski/cloudflare/worker.ts",

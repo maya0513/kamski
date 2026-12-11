@@ -10,52 +10,20 @@ WORK="$(mktemp -d)"
 SERVER_PID=""
 PASS=0
 FAIL=0
+# shellcheck disable=SC1091
+source "$(dirname "$0")/smoke-lib.sh"
 
-report() {
-  if [ "$1" -eq 0 ]; then
-    PASS=$((PASS + 1))
-    echo "ok - $2"
-  else
-    FAIL=$((FAIL + 1))
-    echo "NOT OK - $2"
-  fi
-}
-status_is() {
-  local want="$1"
-  local path="$2"
-  shift 2
-  local got
-  got="$(curl -s --max-time 15 -o /dev/null -w "%{http_code}" "$@" "$BASE$path")"
-  [ "$got" = "$want" ]
-  report $? "$path -> $want (got $got)"
-}
-body_has() {
-  local needle="$1"
-  local path="$2"
-  shift 2
-  curl -s --max-time 15 "$@" "$BASE$path" | grep -qF "$needle"
-  report $? "$path contains: $needle"
-}
 start_server() {
   ./node_modules/.bin/kamski start >>"$SERVER_LOG" 2>&1 &
   SERVER_PID=$!
-  for _ in $(seq 1 80); do
-    if curl -s --max-time 2 -o /dev/null "$BASE/"; then
-      return 0
-    fi
-    sleep 0.25
-  done
-  return 1
+  wait_up 80 "$SERVER_PID"
 }
 stop_server() {
   if [ -n "$SERVER_PID" ]; then
     kill "$SERVER_PID" 2>/dev/null || true
   fi
   pkill -f "cli-entry.js start" 2>/dev/null || true
-  for _ in $(seq 1 40); do
-    curl -s --max-time 2 -o /dev/null "$BASE/" || break
-    sleep 0.25
-  done
+  wait_down 40 || true
 }
 restart_server() {
   stop_server

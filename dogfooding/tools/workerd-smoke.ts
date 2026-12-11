@@ -53,14 +53,26 @@ export function readD1Bindings(generatedConfig: string): string[] {
   ].map((match) => match[1] as string);
 }
 
-export function renderWorkerdConfig(appRoot: string, port: string, workDir: string): string {
+export interface GeneratedCloudflareConfig {
+  compatibilityDate: string;
+  d1Bindings: string[];
+  kvBindings: string[];
+}
+
+export function readGeneratedConfig(appRoot: string): GeneratedCloudflareConfig {
   const generatedConfig = readFileSync(
     join(appRoot, ".kamski", "cloudflare", "cloudflare.config.ts"),
     "utf8",
   );
-  const compatibilityDate = readCompatibilityDate(generatedConfig),
-    kvBindings = readKvBindings(generatedConfig),
-    d1Bindings = readD1Bindings(generatedConfig),
+  return {
+    compatibilityDate: readCompatibilityDate(generatedConfig),
+    d1Bindings: readD1Bindings(generatedConfig),
+    kvBindings: readKvBindings(generatedConfig),
+  };
+}
+
+export function renderWorkerdConfig(appRoot: string, port: string, workDir: string): string {
+  const { compatibilityDate, d1Bindings, kvBindings } = readGeneratedConfig(appRoot),
     bindingLines = [
       ...kvBindings.map(
         (name) => `          ( name = "${name}", kvNamespace = "kv-${name.toLowerCase()}" )`,
