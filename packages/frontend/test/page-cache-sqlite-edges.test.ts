@@ -131,14 +131,16 @@ describe("createSqlitePageCacheStore row cleanup", () => {
     temp.cleanup();
   });
 
-  it("sweeps expired entries and orphan tags on set and invalidate", async () => {
+  it("sweeps expired entries on set and orphan tags on open", async () => {
     const temp = tempStore();
     await temp.store.set("a", cachedPage("old"), { tags: ["old"], ttlMs: 0 });
     await temp.store.set("b", cachedPage("keep"), { tags: ["keep"], ttlMs: 60_000 });
     const db = new DatabaseSync(temp.path);
     db.prepare("INSERT INTO page_cache_tags (tag, key) VALUES (?, ?)").run("orphan", "ghost");
     db.close();
-    await temp.store.set("c", cachedPage("new"), { tags: ["new"], ttlMs: 60_000 });
+    temp.store.close();
+    const reopened = createSqlitePageCacheStore({ path: temp.path });
+    await reopened.set("c", cachedPage("new"), { tags: ["new"], ttlMs: 60_000 });
     expect(rawRows(temp.path, "SELECT key FROM page_cache ORDER BY key")).toEqual([
       { key: "b" },
       { key: "c" },
@@ -147,12 +149,13 @@ describe("createSqlitePageCacheStore row cleanup", () => {
       { key: "b", tag: "keep" },
       { key: "c", tag: "new" },
     ]);
-    await temp.store.invalidateTags(["keep"]);
+    await reopened.invalidateTags(["keep"]);
     expect(rawRows(temp.path, "SELECT key FROM page_cache ORDER BY key")).toEqual([{ key: "c" }]);
     expect(rawRows(temp.path, "SELECT tag, key FROM page_cache_tags ORDER BY tag, key")).toEqual([
       { key: "c", tag: "new" },
     ]);
-    temp.cleanup();
+    reopened.close();
+    rmSync(join(temp.path, ".."), { force: true, recursive: true });
   });
 
   it("rolls back a failed write so the next write can proceed", async () => {

@@ -46,7 +46,7 @@ describe("createD1PageCacheStore persistence", () => {
       compat.raw
         .prepare("SELECT version FROM kamski_schema_versions WHERE name = ?")
         .get("page_cache")?.version,
-    ).toBe(1);
+    ).toBe(2);
     compat.close();
   });
 
@@ -63,7 +63,7 @@ describe("createD1PageCacheStore persistence", () => {
       compat.raw
         .prepare("SELECT version FROM kamski_schema_versions WHERE name = ?")
         .get("page_cache")?.version,
-    ).toBe(1);
+    ).toBe(2);
     compat.close();
   });
 
@@ -91,7 +91,7 @@ describe("createD1PageCacheStore persistence", () => {
       .prepare("UPDATE kamski_schema_versions SET version = 99 WHERE name = ?")
       .run("page_cache");
     await expect(createD1PageCacheStore(compat.db).get("a")).rejects.toThrow(
-      'kamski d1 schema "page_cache" is at version 99, newer than the supported version 1',
+      'kamski d1 schema "page_cache" is at version 99, newer than the supported version 2',
     );
     const expectUnreadable = async (version: string | number): Promise<void> => {
       compat.raw

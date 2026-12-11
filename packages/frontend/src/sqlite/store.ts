@@ -28,7 +28,9 @@ export function createSqlitePageCacheStore(
       "CREATE TABLE IF NOT EXISTS page_cache_tags (tag TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (tag, key))",
       "CREATE INDEX IF NOT EXISTS page_cache_tags_key ON page_cache_tags (key)",
     ],
+    ["CREATE INDEX IF NOT EXISTS page_cache_expires_at ON page_cache (expires_at)"],
   ]);
+  driver.exec("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)");
   const select = driver.prepare("SELECT value, expires_at FROM page_cache WHERE key = ?"),
     upsert = driver.prepare(
       "INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at",
@@ -37,12 +39,30 @@ export function createSqlitePageCacheStore(
     removeTags = driver.prepare("DELETE FROM page_cache_tags WHERE key = ?"),
     insertTag = driver.prepare("INSERT OR IGNORE INTO page_cache_tags (tag, key) VALUES (?, ?)"),
     sweepEntries = driver.prepare("DELETE FROM page_cache WHERE expires_at <= ?"),
-    sweepTags = driver.prepare(
-      "DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)",
+    sweepExpiredTags = driver.prepare(
+      "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache WHERE expires_at <= ?)",
+    ),
+    removeEntriesWithTag = driver.prepare(
+      "DELETE FROM page_cache WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)",
+    ),
+    removeTagsOfTaggedEntries = driver.prepare(
+      "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)",
     );
+  const transact = (work: () => void): void => {
+    driver.exec("BEGIN IMMEDIATE");
+    try {
+      work();
+      driver.exec("COMMIT");
+    } catch (error) {
+      driver.exec("ROLLBACK");
+      throw error;
+    }
+  };
   const remove = (key: string): void => {
-    removeEntry.run(key);
-    removeTags.run(key);
+    transact(() => {
+      removeEntry.run(key);
+      removeTags.run(key);
+    });
   };
   return {
     close: (): void => {
@@ -60,14 +80,12 @@ export function createSqlitePageCacheStore(
       return page;
     },
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
-      for (const tag of tags) {
-        driver
-          .prepare(
-            "DELETE FROM page_cache WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)",
-          )
-          .run(tag);
-      }
-      sweepTags.run();
+      transact(() => {
+        for (const tag of tags) {
+          removeEntriesWithTag.run(tag);
+          removeTagsOfTaggedEntries.run(tag);
+        }
+      });
     },
     set: async (
       key: string,
@@ -75,20 +93,15 @@ export function createSqlitePageCacheStore(
       setOptions: { ttlMs: number; tags: readonly string[] },
     ): Promise<void> => {
       const now = Date.now();
-      driver.exec("BEGIN IMMEDIATE");
-      try {
+      transact(() => {
+        sweepExpiredTags.run(now);
         sweepEntries.run(now);
-        sweepTags.run();
         upsert.run(key, JSON.stringify(value), now + setOptions.ttlMs);
         removeTags.run(key);
         for (const tag of setOptions.tags) {
           insertTag.run(tag, key);
         }
-        driver.exec("COMMIT");
-      } catch (error) {
-        driver.exec("ROLLBACK");
-        throw error;
-      }
+      });
     },
   };
 }

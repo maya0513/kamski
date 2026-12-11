@@ -29,13 +29,19 @@ async function migrateD1Schema(
 export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
   let ready: Promise<void> | null = null;
   const ensureSchema = async (): Promise<void> => {
-    ready ??= migrateD1Schema(db, "page_cache", [
-      [
-        "CREATE TABLE IF NOT EXISTS page_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL)",
-        "CREATE TABLE IF NOT EXISTS page_cache_tags (tag TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (tag, key))",
-        "CREATE INDEX IF NOT EXISTS page_cache_tags_key ON page_cache_tags (key)",
-      ],
-    ]).catch((error: unknown) => {
+    ready ??= (async (): Promise<void> => {
+      await migrateD1Schema(db, "page_cache", [
+        [
+          "CREATE TABLE IF NOT EXISTS page_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL)",
+          "CREATE TABLE IF NOT EXISTS page_cache_tags (tag TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (tag, key))",
+          "CREATE INDEX IF NOT EXISTS page_cache_tags_key ON page_cache_tags (key)",
+        ],
+        ["CREATE INDEX IF NOT EXISTS page_cache_expires_at ON page_cache (expires_at)"],
+      ]);
+      await db
+        .prepare("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)")
+        .run();
+    })().catch((error: unknown) => {
       ready = null;
       throw error;
     });
@@ -65,16 +71,20 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
     },
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
       await ensureSchema();
-      await db.batch([
-        ...tags.map((tag) =>
+      await db.batch(
+        tags.flatMap((tag) => [
           db
             .prepare(
               "DELETE FROM page_cache WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)",
             )
             .bind(tag),
-        ),
-        db.prepare("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)"),
-      ]);
+          db
+            .prepare(
+              "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)",
+            )
+            .bind(tag),
+        ]),
+      );
     },
     set: async (
       key: string,
@@ -84,8 +94,12 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
       await ensureSchema();
       const now = Date.now();
       await db.batch([
+        db
+          .prepare(
+            "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache WHERE expires_at <= ?)",
+          )
+          .bind(now),
         db.prepare("DELETE FROM page_cache WHERE expires_at <= ?").bind(now),
-        db.prepare("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)"),
         db
           .prepare(
             "INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at",

@@ -162,7 +162,7 @@ describe("createSqlitePageCacheStore persistence", () => {
           check
             .prepare("SELECT version FROM kamski_schema_versions WHERE name = ?")
             .get("page_cache")?.version,
-        ).toBe(1);
+        ).toBe(2);
       } finally {
         check.close();
       }
@@ -203,7 +203,7 @@ describe("createSqlitePageCacheStore persistence", () => {
     db.prepare("UPDATE kamski_schema_versions SET version = 99 WHERE name = ?").run("page_cache");
     db.close();
     expect(() => createSqlitePageCacheStore({ path: temp.path })).toThrow(
-      'kamski sqlite schema "page_cache" is at version 99, newer than the supported version 1',
+      'kamski sqlite schema "page_cache" is at version 99, newer than the supported version 2',
     );
     const db2 = new DatabaseSync(temp.path);
     db2
