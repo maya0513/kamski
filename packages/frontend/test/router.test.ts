@@ -197,3 +197,28 @@ describe("assertNoEndpointConflicts", () => {
     }).not.toThrow();
   });
 });
+
+describe("createRouter exact static routes", () => {
+  it("prefers the exact static route over param and rest routes", () => {
+    const router = createRouter([
+      { pattern: "/[...rest]", value: "rest" },
+      { pattern: "/blog/[slug]", value: "param" },
+      { pattern: "/blog/hello", value: "static" },
+      { pattern: "/", value: "root" },
+    ]);
+    expect(router.match("/blog/hello")?.value).toBe("static");
+    expect(router.match("/blog/other")?.value).toBe("param");
+    expect(router.match("/")?.value).toBe("root");
+    expect(router.match("/blog/hello/")?.value).toBe("static");
+    expect(router.match("/blog/%68ello")?.value).toBe("static");
+  });
+
+  it("keeps table priority for non-canonical static patterns", () => {
+    const router = createRouter([
+      { pattern: "/blog/", value: "trailing" },
+      { pattern: "/blog", value: "plain" },
+    ]);
+    expect(router.match("/blog/")?.value).toBe("plain");
+    expect(router.match("/blog")?.value).toBe("plain");
+  });
+});

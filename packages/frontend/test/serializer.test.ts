@@ -325,3 +325,34 @@ describe("deserialize validation", () => {
     ).toThrow("max depth 1 exceeded");
   });
 });
+
+describe("serialize flat objects", () => {
+  it("round-trips every primitive value kind", () => {
+    const value = {
+      big: 10n,
+      count: 3,
+      flag: false,
+      missing: undefined,
+      name: "x</script>",
+      nothing: null,
+      ratio: 1.5,
+    };
+    expect(serialize(value)).toBe(
+      '["obj",0,[["big",["bigint","10"]],["count",3],["flag",false],["missing",["undef"]],["name","x</script>"],["nothing",null],["ratio",1.5]]]',
+    );
+    expect(deserialize(serialize(value))).toEqual(value);
+    expect(serialize({})).toBe('["obj",0,[]]');
+    expect(serialize(Object.create(null) as Record<string, unknown>)).toBe('["obj",0,[]]');
+  });
+
+  it("falls back for nested and special values", () => {
+    expect(deserialize(serialize({ nested: { a: 1 } }))).toEqual({ nested: { a: 1 } });
+    const negZero = deserialize(serialize({ z: -0 })) as { z: number };
+    expect(Object.is(negZero.z, -0)).toBe(true);
+    const nan = deserialize(serialize({ z: Number.NaN })) as { z: number };
+    expect(nan.z).toBeNaN();
+    expect(() => serialize({ a: 1 }, { maxDepth: 0 })).toThrow("max depth 0 exceeded");
+    expect(serialize({}, { maxDepth: 0 })).toBe('["obj",0,[]]');
+    expect(() => serialize({ a: 1 }, { maxDepth: -1 })).toThrow("max depth -1 exceeded");
+  });
+});

@@ -152,11 +152,13 @@ interface RenderSession {
   nonce: string | undefined;
 }
 
+const EMPTY_IMAGE_MANIFEST: ImageManifest = {};
+
 function createSession(options?: StreamRenderOptions): RenderSession {
   const info = options?.islandInfo;
   return {
     async: createAsyncCollector(),
-    images: options?.imageManifest ?? {},
+    images: options?.imageManifest ?? EMPTY_IMAGE_MANIFEST,
     islands: createIslandCollector((definition) => info?.get(definition)),
     nonce: options?.scriptNonce,
   };
@@ -247,7 +249,11 @@ export async function renderPageResolved<P>(
   options?: StreamRenderOptions,
 ): Promise<RenderedPage> {
   const session = createSession(options),
-    html = await resolveRemaining(renderOnce(node, session), session, new Map());
+    shell = renderOnce(node, session),
+    html =
+      session.async.records.length === 0
+        ? shell
+        : await resolveRemaining(shell, session, new Map());
   return { bodyHtml: html, islands: session.islands.instances };
 }
 

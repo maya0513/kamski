@@ -166,12 +166,16 @@ describe("collector", () => {
     expect(collector.register(CounterIsland.definition, {})).toEqual({
       id: 0,
       name: "Counter",
+      props: '["obj",0,[]]',
       src: "/assets/islands/Counter.js",
+      trigger: "load",
     });
     expect(collector.register(IdleIsland.definition, { x: 1 })).toEqual({
       id: 1,
       name: "Idle",
+      props: '["obj",0,[["x",1]]]',
       src: "/assets/islands/Idle.js",
+      trigger: "idle",
     });
     expect(collector.instances.map((i) => i.name)).toEqual(["Counter", "Idle"]);
     expect(() => collector.register(MediaIsland.definition, {})).toThrow("not registered");

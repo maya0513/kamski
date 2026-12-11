@@ -48,35 +48,42 @@ export interface DocumentParts {
 }
 
 export function documentParts(options: DocumentOptions): DocumentParts {
-  const { page } = options,
-    lang = options.lang ?? "en",
-    headLines: string[] = [
-      "<!doctype html>",
-      `<html lang="${escapeAttr(lang)}">`,
-      "<head>",
-      '<meta charset="utf-8">',
-      '<meta name="viewport" content="width=device-width, initial-scale=1">',
-      `<title>${escapeText(options.title)}</title>`,
-      ...metaLines(options),
-      "</head>",
-      "<body>",
-    ],
-    tailLines: string[] = [];
+  const { page } = options;
+  let head =
+    `<!doctype html>\n<html lang="${escapeAttr(options.lang ?? "en")}">\n<head>\n` +
+    `<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
+    `<title>${escapeText(options.title)}</title>\n`;
+  if (options.meta !== undefined) {
+    head += `<meta property="og:title" content="${escapeAttr(options.title)}">\n`;
+    if (options.meta.description !== undefined) {
+      const description = escapeAttr(options.meta.description);
+      head +=
+        `<meta name="description" content="${description}">\n` +
+        `<meta property="og:description" content="${description}">\n`;
+    }
+    if (options.meta.image !== undefined) {
+      head += `<meta property="og:image" content="${escapeAttr(options.meta.image)}">\n`;
+    }
+  }
+  head += "</head>\n<body>\n";
+  let tail = "\n";
   if (page.islands.length > 0) {
     if (options.loaderSrc === undefined) {
       throw new Error("loaderSrc is required when the page has islands");
     }
-    const payload = JSON.stringify(page.islands).replaceAll("</", String.raw`<\/`);
-    tailLines.push(
-      `<script type="application/json" data-kamski-payload>${payload}</script>`,
-      `<script type="module" src="${escapeAttr(options.loaderSrc)}"></script>`,
-    );
+    const payloadText = JSON.stringify(page.islands);
+    const payload = payloadText.includes("</")
+      ? payloadText.replaceAll("</", String.raw`<\/`)
+      : payloadText;
+    tail +=
+      `<script type="application/json" data-kamski-payload>${payload}</script>\n` +
+      `<script type="module" src="${escapeAttr(options.loaderSrc)}"></script>\n`;
   }
   if (options.navigationSrc !== undefined) {
-    tailLines.push(`<script type="module" src="${escapeAttr(options.navigationSrc)}"></script>`);
+    tail += `<script type="module" src="${escapeAttr(options.navigationSrc)}"></script>\n`;
   }
-  tailLines.push("</body>", "</html>", "");
-  return { head: `${headLines.join("\n")}\n`, tail: `\n${tailLines.join("\n")}` };
+  tail += "</body>\n</html>\n";
+  return { head, tail };
 }
 
 export function renderDocument(options: DocumentOptions): string {
@@ -84,27 +91,14 @@ export function renderDocument(options: DocumentOptions): string {
   return parts.head + options.page.bodyHtml + parts.tail;
 }
 
-function metaLines(options: DocumentOptions): string[] {
-  if (options.meta === undefined) {
-    return [];
-  }
-  const lines: string[] = [`<meta property="og:title" content="${escapeAttr(options.title)}">`];
-  if (options.meta.description !== undefined) {
-    lines.push(
-      `<meta name="description" content="${escapeAttr(options.meta.description)}">`,
-      `<meta property="og:description" content="${escapeAttr(options.meta.description)}">`,
-    );
-  }
-  if (options.meta.image !== undefined) {
-    lines.push(`<meta property="og:image" content="${escapeAttr(options.meta.image)}">`);
-  }
-  return lines;
-}
-
 export function escapeText(text: string): string {
+  if (!text.includes("&") && !text.includes("<") && !text.includes(">")) {
+    return text;
+  }
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
 export function escapeAttr(text: string): string {
-  return escapeText(text).replaceAll('"', "&quot;");
+  const escaped = escapeText(text);
+  return escaped.includes('"') ? escaped.replaceAll('"', "&quot;") : escaped;
 }

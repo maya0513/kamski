@@ -38,8 +38,53 @@ function isPlainObject(v: object): v is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
+function encodeFlatValue(item: unknown): string | null {
+  if (item === null) {
+    return "null";
+  }
+  if (item === undefined) {
+    return '["undef"]';
+  }
+  if (typeof item === "string") {
+    return JSON.stringify(item);
+  }
+  if (typeof item === "boolean") {
+    return item ? "true" : "false";
+  }
+  if (typeof item === "number" && Number.isFinite(item) && !Object.is(item, -0)) {
+    return String(item);
+  }
+  if (typeof item === "bigint") {
+    return `["bigint","${item.toString()}"]`;
+  }
+  return null;
+}
+
+function serializeFlatObject(value: unknown, maxDepth: number): string | null {
+  if (typeof value !== "object" || value === null || !isPlainObject(value)) {
+    return null;
+  }
+  const keys = Object.keys(value);
+  if (maxDepth < 0 || (keys.length > 0 && maxDepth < 1)) {
+    return null;
+  }
+  let out = '["obj",0,[';
+  for (const [index, key] of keys.entries()) {
+    const encoded = encodeFlatValue(value[key]);
+    if (encoded === null) {
+      return null;
+    }
+    out += `${index === 0 ? "" : ","}[${JSON.stringify(key)},${encoded}]`;
+  }
+  return `${out}]]`;
+}
+
 export function serialize(value: unknown, options?: SerializeOptions): string {
   const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
+  const flat = serializeFlatObject(value, maxDepth);
+  if (flat !== null) {
+    return flat;
+  }
   const ids = new Map<object, number>();
   const encode = (v: unknown, depth: number): Encoded => {
     if (depth > maxDepth) {

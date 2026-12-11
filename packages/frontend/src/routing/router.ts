@@ -156,6 +156,24 @@ export function createRouter<T>(routes: { pattern: string; value: T }[]): Router
     .map((route) => ({ ...route, segments: parsePattern(route.pattern) }))
     .toSorted((x, y) => compareSegments(x, y));
   const index = buildRouterIndex(prepared);
+  const exactStatic = new Map<string, PreparedRoute<T>>();
+  for (const route of prepared) {
+    let canonicalPath = "";
+    let allStatic = route.segments.length > 0;
+    for (const segment of route.segments) {
+      if (segment.kind === "static") {
+        canonicalPath += `/${segment.value}`;
+      } else {
+        allStatic = false;
+      }
+    }
+    if (
+      (route.pattern === "/" || (allStatic && route.pattern === canonicalPath)) &&
+      !exactStatic.has(route.pattern)
+    ) {
+      exactStatic.set(route.pattern, route);
+    }
+  }
   const findIn = (
     candidates: readonly PreparedRoute<T>[],
     parts: string[],
@@ -170,6 +188,12 @@ export function createRouter<T>(routes: { pattern: string; value: T }[]): Router
   };
   return {
     match(pathname: string): RouteMatch<T> | null {
+      if (!pathname.includes("%")) {
+        const exact = exactStatic.get(pathname);
+        if (exact !== undefined) {
+          return { params: {}, pattern: exact.pattern, value: exact.value };
+        }
+      }
       const parts = splitPathname(pathname);
       if (parts.length === 0) {
         return findIn(index.root, parts);
@@ -284,15 +308,30 @@ function patternDepth(pattern: string): number {
   return pattern.split("/").filter((segment) => segment !== "").length;
 }
 
+interface LayoutDepth {
+  depth: number;
+  layoutPattern: string;
+}
+
+const layoutDepthCache = new WeakMap<string[], LayoutDepth[]>();
+
 export function layoutPatternsFor(layoutPatterns: string[], pattern: string): string[] {
-  return layoutPatterns
-    .filter(
-      (layoutPattern) =>
-        layoutPattern === "/" ||
-        pattern === layoutPattern ||
-        pattern.startsWith(`${layoutPattern}/`),
-    )
-    .map((layoutPattern) => ({ depth: patternDepth(layoutPattern), layoutPattern }))
-    .toSorted((a, b) => a.depth - b.depth)
-    .map(({ layoutPattern }) => layoutPattern);
+  let sorted = layoutDepthCache.get(layoutPatterns);
+  if (sorted === undefined) {
+    sorted = layoutPatterns
+      .map((layoutPattern) => ({ depth: patternDepth(layoutPattern), layoutPattern }))
+      .toSorted((a, b) => a.depth - b.depth);
+    layoutDepthCache.set(layoutPatterns, sorted);
+  }
+  const out: string[] = [];
+  for (const { layoutPattern } of sorted) {
+    if (
+      layoutPattern === "/" ||
+      pattern === layoutPattern ||
+      pattern.startsWith(`${layoutPattern}/`)
+    ) {
+      out.push(layoutPattern);
+    }
+  }
+  return out;
 }

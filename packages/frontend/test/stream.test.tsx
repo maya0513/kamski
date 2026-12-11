@@ -60,6 +60,12 @@ describe("AsyncBoundary", () => {
 });
 
 describe("renderPageResolved", () => {
+  it("returns a boundary-free page as rendered", async () => {
+    const page = await renderPageResolved(<p>plain</p>);
+    expect(page.bodyHtml).toBe("<p>plain</p>");
+    expect(page.islands).toEqual([]);
+  });
+
   it("resolves a boundary inline and drops the fallback and markers", async () => {
     const page = await renderPageResolved(
       <div>

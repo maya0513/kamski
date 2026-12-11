@@ -172,6 +172,13 @@ describe("layoutPatternsFor", () => {
     expect(layoutPatternsFor(["/blog"], "/about")).toEqual([]);
     expect(layoutPatternsFor([], "/")).toEqual([]);
   });
+
+  it("reuses the sorted depths for the same layout table", () => {
+    const layouts = ["/blog", "/"];
+    expect(layoutPatternsFor(layouts, "/blog/post")).toEqual(["/", "/blog"]);
+    expect(layoutPatternsFor(layouts, "/about")).toEqual(["/"]);
+    expect(layoutPatternsFor(layouts, "/blog")).toEqual(["/", "/blog"]);
+  });
 });
 
 describe("classifyRouteFile markdown", () => {

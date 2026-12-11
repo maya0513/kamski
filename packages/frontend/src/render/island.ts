@@ -53,7 +53,7 @@ export type IslandComponent<Props> = FunctionComponent<Props> & {
 export type IslandInfoResolver = (definition: IslandIdentity) => IslandInfo | undefined;
 
 export interface IslandCollector {
-  register(definition: IslandIdentity, props: unknown): { id: number; name: string; src: string };
+  register(definition: IslandIdentity, props: unknown): IslandInstance;
   instances: IslandInstance[];
 }
 
@@ -61,22 +61,22 @@ export function createIslandCollector(resolveInfo?: IslandInfoResolver): IslandC
   const instances: IslandInstance[] = [];
   return {
     instances,
-    register(definition, props): { id: number; name: string; src: string } {
+    register(definition, props): IslandInstance {
       const info = resolveInfo?.(definition);
       if (info === undefined) {
         throw new Error(
           "island is not registered: its module is not an islands/ file known to this build",
         );
       }
-      const id = instances.length;
-      instances.push({
-        id,
+      const instance: IslandInstance = {
+        id: instances.length,
         name: info.name,
         src: info.src,
         props: serialize(props),
         trigger: triggerToString(definition.trigger),
-      });
-      return { id, name: info.name, src: info.src };
+      };
+      instances.push(instance);
+      return instance;
     },
   };
 }
@@ -99,16 +99,21 @@ export function defineIsland<Props extends object>(
   options?: { trigger?: HydrateTrigger },
 ): IslandComponent<Props> {
   const trigger = options?.trigger ?? "load";
+  const triggerText = triggerToString(trigger);
   const definition: IslandDefinition<Props> = { component, trigger };
   const Island = Object.assign(
-    (props: Props) => {
+    (props: Props & { children?: ComponentChildren }) => {
       const collector = useContext(IslandContext);
       if (collector === null) {
         return h(component, props);
       }
-      const rest: Props & { children?: ComponentChildren } = { ...props };
-      const { children } = rest;
-      delete rest.children;
+      const { children } = props;
+      let rest: Props = props;
+      if ("children" in props) {
+        const copied: Props & { children?: ComponentChildren } = { ...props };
+        delete copied.children;
+        rest = copied;
+      }
       const { id, name, src } = collector.register(definition, rest);
       return h(
         "kamski-island",
@@ -116,7 +121,7 @@ export function defineIsland<Props extends object>(
           "data-kamski-island": name,
           "data-kamski-id": String(id),
           "data-kamski-src": src,
-          "data-kamski-trigger": triggerToString(trigger),
+          "data-kamski-trigger": triggerText,
         },
         h(component, rest),
         ...(children === undefined ? [] : [h("kamski-children", null, children)]),
