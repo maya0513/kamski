@@ -8,7 +8,7 @@ import {
 } from "@kamski-js/backend";
 import { bench, group, run } from "mitata";
 import { h } from "preact";
-import { DEFAULT_CONFIG } from "../src/config.ts";
+import { resolveConfig } from "../src/config.ts";
 import { renderPage } from "../src/render/render.ts";
 import { createRouter } from "../src/routing/router.ts";
 import {
@@ -63,7 +63,7 @@ const entry: RuntimeEntry = {
 };
 
 const app: RuntimeApp = {
-  config: DEFAULT_CONFIG,
+  config: resolveConfig(),
   entry,
   hasError: false,
   hasNotfound: false,

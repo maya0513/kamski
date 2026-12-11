@@ -81,7 +81,7 @@ function assertNonEmptyString(label: string, value: unknown): asserts value is s
 
 function normalizeRelativePath(label: string, value: unknown): string {
   if (typeof value !== "string") {
-    throw new Error(`kamski config: ${label} must be a string`);
+    throw new TypeError(`kamski config: ${label} must be a string`);
   }
   if (value.startsWith("/")) {
     throw new Error(`kamski config: ${label} must be a relative path: ${value}`);
@@ -109,7 +109,7 @@ function parseSiteUrl(site: string): URL {
 
 function normalizeSite(site: unknown): string {
   if (typeof site !== "string") {
-    throw new Error(`kamski config: site must be an absolute URL: ${String(site)}`);
+    throw new TypeError(`kamski config: site must be an absolute URL: ${String(site)}`);
   }
   const url = parseSiteUrl(site);
   if (url.protocol !== "http:" && url.protocol !== "https:") {
@@ -144,12 +144,14 @@ function validateImages(value: unknown): NonNullable<KamskiConfig["images"]> {
 
 function validateOpenApi(value: unknown): NonNullable<KamskiConfig["openapi"]> {
   assertRecord("openapi", value);
-  const openapi = { ...value } as NonNullable<KamskiConfig["openapi"]>;
-  assertKnownKeys("openapi.", openapi, new Set(["title", "version", "file"]));
-  assertNonEmptyString("openapi.title", openapi.title);
-  assertNonEmptyString("openapi.version", openapi.version);
-  if (openapi.file !== undefined) {
-    openapi.file = normalizeRelativePath("openapi.file", openapi.file);
+  assertKnownKeys("openapi.", value, new Set(["title", "version", "file"]));
+  const title: unknown = value.title,
+    version: unknown = value.version;
+  assertNonEmptyString("openapi.title", title);
+  assertNonEmptyString("openapi.version", version);
+  const openapi: NonNullable<KamskiConfig["openapi"]> = { title, version };
+  if (value.file !== undefined) {
+    openapi.file = normalizeRelativePath("openapi.file", value.file);
   }
   return openapi;
 }
@@ -166,7 +168,7 @@ function validateBindingNames(
   for (const name of names ?? []) {
     if (typeof name !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) {
       throw new Error(
-        `kamski config: cloudflare.${label} entries must be binding names (letters, digits, and underscores, not starting with a digit): ${String(name)}`,
+        `kamski config: cloudflare.${label} entries must be binding names (letters, digits, and underscores, not starting with a digit): ${name}`,
       );
     }
     if (name === "ASSETS") {

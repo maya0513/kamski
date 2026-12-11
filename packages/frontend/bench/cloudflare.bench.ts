@@ -1,7 +1,7 @@
 import { bench, group, run } from "mitata";
 import { h } from "preact";
 import { createWorker, type WorkerApp } from "../src/server/cloudflare.ts";
-import { DEFAULT_CONFIG } from "../src/config.ts";
+import { resolveConfig } from "../src/config.ts";
 import { renderPage } from "../src/render/render.ts";
 import type { RuntimeEntry } from "../src/routing/runtime.ts";
 
@@ -30,7 +30,7 @@ const entry: RuntimeEntry = {
 };
 
 const app: WorkerApp = {
-  config: DEFAULT_CONFIG,
+  config: resolveConfig(),
   entry,
   hasError: false,
   hasNotfound: false,
