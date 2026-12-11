@@ -88,7 +88,15 @@ export type {
 export type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "./session-store.ts";
 export type { SlidingExpirationOptions } from "./session-sliding.ts";
 export { file, v } from "./validation/composite.ts";
-export { boolean, coerce, literal, nullSchema, number, string } from "./validation/schema.ts";
+export {
+  boolean,
+  coerce,
+  literal,
+  makeSchema,
+  nullSchema,
+  number,
+  string,
+} from "./validation/schema.ts";
 export type {
   FileOptions,
   FileValue,
@@ -96,6 +104,7 @@ export type {
   Infer,
   InferInput,
   Issue,
+  NumberOptions,
   OptionalSchema,
   PathSegment,
   Result,
@@ -105,5 +114,6 @@ export type {
   StandardResult,
   StandardSchema,
   StandardSchemaProps,
+  StringOptions,
 } from "./validation/schema.ts";
 export type { InferInputObject, InferObject, Shape } from "./validation/composite.ts";

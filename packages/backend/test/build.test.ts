@@ -242,7 +242,7 @@ describe("routeTableData route identity and access check", () => {
     );
     const forged = { ...ep, input: {} } as unknown as Endpoint;
     expect(() => routeTableData([{ endpoint: forged, file: "get-user.ts" }])).toThrow(
-      "route params do not match the path parameters: GET /users/[id] (get-user.ts)",
+      "endpoint GET /users/[id] (get-user.ts) does not declare its path parameters in input.params: id",
     );
   });
 
@@ -291,7 +291,7 @@ describe("routeTableData requirement dependencies", () => {
         access: { kind: "required", requires: [dependent] },
       } as unknown as Endpoint;
     expect(() => routeTableData([{ endpoint: forged, file: "x.ts" }])).toThrow(
-      'route requirement dependencies are not satisfied: GET /x (x.ts): the requirement "dependent" depends on "base", which is not listed in auth.requires',
+      'endpoint GET /x (x.ts) requires "dependent", which depends on "base", but "base" is not listed in auth.requires',
     );
   });
 });

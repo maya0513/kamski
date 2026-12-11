@@ -4,7 +4,9 @@ import {
   assertFilePlacement,
   assertParamsDeclaration,
   assertSseDeclaration,
-  describeRequirementProblem,
+  declarationProblemMessage,
+  describedSchema,
+  endpointContext,
   requirementDependenciesProblem,
 } from "./declaration-checks.ts";
 import type { Schema } from "../validation/schema.ts";
@@ -143,12 +145,13 @@ export interface Endpoint<S extends InputSpec = InputSpec, O = unknown> {
 
 export {
   bodyFieldShapes,
-  describeParamsProblem,
-  describeRequirementProblem,
+  declarationProblemMessage,
+  endpointContext,
   hasUndescribedBody,
   paramsDeclarationProblem,
   requirementDependenciesProblem,
   type BodyFieldShape,
+  type DeclarationProblem,
   type ParamsDeclarationProblem,
   type RequirementDependencyProblem,
 } from "./declaration-checks.ts";
@@ -252,21 +255,27 @@ export function endpoint(
     resolved: readonly unknown[],
   ) => unknown;
   assertDeclaration(options);
-  assertFilePlacement("params", options.input?.params, options);
-  assertFilePlacement("query", options.input?.query, options);
+  const context = endpointContext(options.method, options.path);
+  assertFilePlacement("params", options.input?.params?.description, context);
+  if (options.input?.query !== undefined) {
+    const queryDescription = describedSchema("its query schema", options.input.query, context);
+    assertFilePlacement("query", queryDescription, context);
+  }
   const bodyOption = options.input?.body,
     bodySchema = isMultipartBody(bodyOption) ? bodyOption.schema : bodyOption;
-  if (!isMultipartBody(bodyOption)) {
-    assertCoercePlacement("body", bodySchema, options);
-    assertFilePlacement("body", bodySchema, options);
+  if (!isMultipartBody(bodyOption) && bodySchema !== undefined) {
+    const bodyDescription = describedSchema("its JSON body schema", bodySchema, context);
+    assertCoercePlacement("body", bodyDescription, context);
+    assertFilePlacement("body", bodyDescription, context);
   }
   if (isSseOutput(options.output)) {
-    assertSseDeclaration(options.output, options);
+    assertSseDeclaration(options.output, options.method, context);
   } else if (!isRawOutput(options.output)) {
-    assertCoercePlacement("output", options.output, options);
+    const outputDescription = describedSchema("its output schema", options.output, context);
+    assertCoercePlacement("output", outputDescription, context);
   }
   const segments = parsePath(options.path);
-  assertParamsDeclaration(segments, options.input?.params, options);
+  assertParamsDeclaration(segments, options.input?.params, context);
   const access: RuntimeAccess =
     options.auth === "public"
       ? { kind: "public" }
@@ -274,9 +283,7 @@ export function endpoint(
   if (access.kind === "required") {
     const problem = requirementDependenciesProblem(access.requires);
     if (problem !== null) {
-      throw new TypeError(
-        `endpoint ${options.method} ${options.path} ${describeRequirementProblem(problem)}`,
-      );
+      throw new TypeError(declarationProblemMessage(problem, context));
     }
   }
   return {

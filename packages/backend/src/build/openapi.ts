@@ -6,15 +6,18 @@ import {
   type RawOutput,
   type SseOutput,
 } from "../endpoints/endpoint.ts";
+import { endpointContext, undescribedSchemaMessage } from "../endpoints/declaration-checks.ts";
 import type { Schema, SchemaDescription } from "../validation/schema.ts";
 
 export type JsonSchema = Record<string, unknown>;
 
-export function schemaToJsonSchema(schema: Schema<unknown>): JsonSchema {
+export function schemaToJsonSchema(
+  schema: Schema<unknown>,
+  subject = "the schema",
+  context = "OpenAPI generation",
+): JsonSchema {
   if (schema.description === undefined) {
-    throw new Error(
-      "OpenAPI generation requires every schema to carry a description; a hand-written schema without one cannot be converted",
-    );
+    throw new Error(undescribedSchemaMessage(subject, context));
   }
   return descriptionToJsonSchema(schema.description);
 }
@@ -96,17 +99,21 @@ function descriptionToJsonSchema(description: SchemaDescription): JsonSchema {
 function parametersFrom(
   schema: Schema<unknown> | undefined,
   where: "path" | "query",
+  context: string,
 ): Record<string, unknown>[] {
   if (schema === undefined) {
     return [];
   }
   if (schema.description === undefined) {
     throw new Error(
-      "OpenAPI generation requires every schema to carry a description; a hand-written schema without one cannot be converted",
+      undescribedSchemaMessage(
+        where === "path" ? "its params schema" : "its query schema",
+        context,
+      ),
     );
   }
   if (schema.description.kind !== "object") {
-    throw new Error(`OpenAPI generation requires an object schema for ${where} parameters`);
+    throw new Error(`${context} must declare an object schema for ${where} parameters`);
   }
   return Object.entries(schema.description.shape).map(([name, sub]) => ({
     in: where,
@@ -139,11 +146,11 @@ const VALIDATION_ERROR_SCHEMA: JsonSchema = {
   type: "object",
 };
 
-function sseEventsSchema(output: SseOutput): JsonSchema {
+function sseEventsSchema(output: SseOutput, context: string): JsonSchema {
   return {
     oneOf: Object.entries(output.events).map(([name, schema]) => ({
       properties: {
-        data: schemaToJsonSchema(schema),
+        data: schemaToJsonSchema(schema, `its sse event "${name}" schema`, context),
         event: { const: name },
       },
       required: ["data", "event"],
@@ -152,10 +159,13 @@ function sseEventsSchema(output: SseOutput): JsonSchema {
   };
 }
 
-function okResponse(output: Schema<unknown> | RawOutput | SseOutput): Record<string, unknown> {
+function okResponse(
+  output: Schema<unknown> | RawOutput | SseOutput,
+  context: string,
+): Record<string, unknown> {
   if (isSseOutput(output)) {
     return {
-      content: { "text/event-stream": { schema: sseEventsSchema(output) } },
+      content: { "text/event-stream": { schema: sseEventsSchema(output, context) } },
       description: "OK",
     };
   }
@@ -163,7 +173,9 @@ function okResponse(output: Schema<unknown> | RawOutput | SseOutput): Record<str
     return { content: { [output.contentType]: {} }, description: "OK" };
   }
   return {
-    content: { "application/json": { schema: schemaToJsonSchema(output) } },
+    content: {
+      "application/json": { schema: schemaToJsonSchema(output, "its output schema", context) },
+    },
     description: "OK",
   };
 }
@@ -183,10 +195,11 @@ export function generateOpenApi(
     const pathKey = entry.path
       .replaceAll(/\[\.\.\.(?<name>[^\]]+)\]/gu, "{$<name>}")
       .replaceAll(/\[(?<name>[^\]]+)\]/gu, "{$<name>}");
-    const parameters = [
-      ...parametersFrom(endpoint.input.params, "path"),
-      ...parametersFrom(endpoint.input.query, "query"),
-    ];
+    const context = endpointContext(entry.method, entry.path),
+      parameters = [
+        ...parametersFrom(endpoint.input.params, "path", context),
+        ...parametersFrom(endpoint.input.query, "query", context),
+      ];
     const operation: Record<string, unknown> = {};
     if (parameters.length > 0) {
       operation.parameters = parameters;
@@ -195,11 +208,15 @@ export function generateOpenApi(
     if (body !== undefined) {
       const multipart = isMultipartBody(body),
         media = multipart ? "multipart/form-data" : "application/json",
-        schema = schemaToJsonSchema(multipart ? body.schema : body);
+        schema = schemaToJsonSchema(
+          multipart ? body.schema : body,
+          multipart ? "its multipart body schema" : "its JSON body schema",
+          context,
+        );
       operation.requestBody = { content: { [media]: { schema } }, required: true };
     }
     operation.responses = {
-      "200": okResponse(endpoint.output),
+      "200": okResponse(endpoint.output, context),
       "400": {
         content: { "application/json": { schema: VALIDATION_ERROR_SCHEMA } },
         description: "Validation failed",

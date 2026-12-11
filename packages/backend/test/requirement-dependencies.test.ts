@@ -74,7 +74,7 @@ describe("requirement dependencies in endpoint declarations", () => {
         okHandler,
       ),
     ).toThrow(
-      'endpoint GET /missing the requirement "dependent" depends on "base", which is not listed in auth.requires',
+      'endpoint GET /missing requires "dependent", which depends on "base", but "base" is not listed in auth.requires',
     );
   });
 
@@ -84,7 +84,7 @@ describe("requirement dependencies in endpoint declarations", () => {
         { auth: { requires: [dependent, base] }, method: "GET", output, path: "/order" },
         okHandler,
       ),
-    ).toThrow('endpoint GET /order the requirement "dependent" depends on "base"');
+    ).toThrow('endpoint GET /order requires "dependent", which depends on "base"');
     expect(() =>
       endpoint(
         { auth: { requires: [dependent, base] }, method: "GET", output, path: "/order" },

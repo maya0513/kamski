@@ -69,7 +69,7 @@ describe("sse output", () => {
         { auth: "public", method: "GET", output: sse({ tick: bare }), path: "/events" },
         noEvents,
       ),
-    ).toThrow('endpoint GET /events declares sse event "tick" with a schema without a description');
+    ).toThrow('endpoint GET /events declares its sse event "tick" schema without a description');
     const described = makeSchema((value) => ({ ok: true, value }), { kind: "string" });
     expect(() =>
       endpoint(

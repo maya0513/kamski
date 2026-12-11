@@ -31,7 +31,7 @@ export function paramsDeclarationProblem(
   return missing.length === 0 && extra.length === 0 ? null : { extra, kind: "mismatch", missing };
 }
 
-export function describeParamsProblem(problem: ParamsDeclarationProblem): string {
+function describeParamsProblem(problem: ParamsDeclarationProblem): string {
   if (problem.kind === "undeclared") {
     return `does not declare its path parameters in input.params: ${problem.names.join(", ")}`;
   }
@@ -83,26 +83,42 @@ export function requirementDependenciesProblem(
   return null;
 }
 
-export function describeRequirementProblem(problem: RequirementDependencyProblem): string {
+function describeRequirementProblem(problem: RequirementDependencyProblem): string {
   if (problem.kind === "duplicate") {
     return `lists the requirement "${problem.name}" more than once in auth.requires: a requirement may appear only once`;
   }
   if (problem.kind === "missing") {
-    return `the requirement "${problem.requirement}" depends on "${problem.dependency}", which is not listed in auth.requires`;
+    return `requires "${problem.requirement}", which depends on "${problem.dependency}", but "${problem.dependency}" is not listed in auth.requires`;
   }
-  return `the requirement "${problem.requirement}" depends on "${problem.dependency}", which does not appear before it in auth.requires: a dependency must be listed before the requirement that uses it`;
+  return `requires "${problem.requirement}", which depends on "${problem.dependency}", but "${problem.dependency}" does not appear before it in auth.requires: a dependency must be listed before the requirement that uses it`;
 }
 
-function describedSchema(
+export type DeclarationProblem = ParamsDeclarationProblem | RequirementDependencyProblem;
+
+export function endpointContext(method: string, path: string, file?: string): string {
+  return file === undefined ? `endpoint ${method} ${path}` : `endpoint ${method} ${path} (${file})`;
+}
+
+export function declarationProblemMessage(problem: DeclarationProblem, context: string): string {
+  const detail =
+    problem.kind === "duplicate" || problem.kind === "missing" || problem.kind === "order"
+      ? describeRequirementProblem(problem)
+      : describeParamsProblem(problem);
+  return `${context} ${detail}`;
+}
+
+export function undescribedSchemaMessage(subject: string, context: string): string {
+  return `${context} declares ${subject} without a description: the declaration rules for this position cannot be verified without a description; build the schema with the v.* builders or pass a description to makeSchema`;
+}
+
+export function describedSchema(
   subject: string,
   schema: Schema<unknown>,
-  options: { method: string; path: string },
+  context: string,
 ): SchemaDescription {
   const { description } = schema;
   if (description === undefined) {
-    throw new TypeError(
-      `endpoint ${options.method} ${options.path} declares ${subject} without a description: the declaration rules for this position cannot be verified without a description; build the schema with the v.* builders or pass a description to makeSchema`,
-    );
+    throw new TypeError(undescribedSchemaMessage(subject, context));
   }
   return description;
 }
@@ -110,16 +126,14 @@ function describedSchema(
 export function assertParamsDeclaration(
   segments: readonly Segment[],
   schema: Schema<unknown> | undefined,
-  options: { method: string; path: string },
+  context: string,
 ): void {
+  if (schema !== undefined) {
+    describedSchema("its params schema", schema, context);
+  }
   const problem = paramsDeclarationProblem(segments, schema);
   if (problem !== null) {
-    throw new TypeError(
-      `endpoint ${options.method} ${options.path} ${describeParamsProblem(problem)}`,
-    );
-  }
-  if (schema !== undefined) {
-    describedSchema("its params schema", schema, options);
+    throw new TypeError(declarationProblemMessage(problem, context));
   }
 }
 
@@ -154,74 +168,53 @@ const FILE_KINDS: ReadonlySet<string> = new Set(["file"]);
 
 export function assertCoercePlacement(
   where: "body" | "output",
-  schema: Schema<unknown> | undefined,
-  options: { method: string; path: string },
+  description: SchemaDescription,
+  context: string,
 ): void {
-  if (schema === undefined) {
-    return;
-  }
-  const description = describedSchema(
-    where === "body" ? "its JSON body schema" : "its output schema",
-    schema,
-    options,
-  );
   if (!descriptionContains(description, COERCE_KINDS)) {
     return;
   }
   if (where === "body") {
     throw new TypeError(
-      `endpoint ${options.method} ${options.path} uses v.coerce in a JSON body: v.coerce is only supported where the transport delivers strings (query, params, or a multipart body)`,
+      `${context} uses v.coerce in a JSON body: v.coerce is only supported where the transport delivers strings (query, params, or a multipart body)`,
     );
   }
   throw new TypeError(
-    `endpoint ${options.method} ${options.path} uses v.coerce in output: v.coerce converts values that arrive as strings and has no role in an output schema`,
+    `${context} uses v.coerce in output: v.coerce converts values that arrive as strings and has no role in an output schema`,
   );
 }
 
 export function assertFilePlacement(
   where: "body" | "events" | "params" | "query",
-  schema: Schema<unknown> | undefined,
-  options: { method: string; path: string },
+  description: SchemaDescription | undefined,
+  context: string,
 ): void {
-  if (schema === undefined) {
-    return;
-  }
-  if (where === "body") {
-    describedSchema("its JSON body schema", schema, options);
-  } else if (where === "query") {
-    describedSchema("its query schema", schema, options);
-  }
-  if (descriptionContains(schema.description, FILE_KINDS)) {
+  if (descriptionContains(description, FILE_KINDS)) {
     throw new TypeError(
-      `endpoint ${options.method} ${options.path} declares v.file in ${where}: v.file is only supported in a multipart body`,
+      `${context} declares v.file in ${where}: v.file is only supported in a multipart body`,
     );
   }
 }
 
-export function assertSseDeclaration(
-  output: SseOutput,
-  options: { method: string; path: string },
-): void {
-  if (options.method !== "GET") {
+export function assertSseDeclaration(output: SseOutput, method: string, context: string): void {
+  if (method !== "GET") {
     throw new TypeError(
-      `endpoint ${options.method} ${options.path} declares sse events: sse endpoints must use GET, because clients subscribe with EventSource`,
+      `${context} declares sse events: sse endpoints must use GET, because clients subscribe with EventSource`,
     );
   }
   const entries = Object.entries(output.events);
   if (entries.length === 0) {
     throw new TypeError(
-      `endpoint ${options.method} ${options.path} declares sse with no events: declare at least one event schema`,
+      `${context} declares sse with no events: declare at least one event schema`,
     );
   }
   for (const [name, schema] of entries) {
     if (typeof (schema as { run?: unknown }).run !== "function") {
-      throw new TypeError(
-        `endpoint ${options.method} ${options.path} declares sse event "${name}" that is not a schema`,
-      );
+      throw new TypeError(`${context} declares sse event "${name}" that is not a schema`);
     }
-    describedSchema(`sse event "${name}" with a schema`, schema, options);
-    assertCoercePlacement("output", schema, options);
-    assertFilePlacement("events", schema, options);
+    const description = describedSchema(`its sse event "${name}" schema`, schema, context);
+    assertCoercePlacement("output", description, context);
+    assertFilePlacement("events", description, context);
   }
 }
 

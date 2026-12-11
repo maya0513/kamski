@@ -1,7 +1,7 @@
 import { route, type RouteEntry } from "../endpoints/dispatch.ts";
 import {
-  describeParamsProblem,
-  describeRequirementProblem,
+  declarationProblemMessage,
+  endpointContext,
   paramsDeclarationProblem,
   requirementDependenciesProblem,
   type Endpoint,
@@ -77,18 +77,15 @@ export function routeTableData(discovered: readonly DiscoveredEndpoint[]): Route
         `route declares auth with an empty requires list: ${found.endpoint.method} ${found.endpoint.path} (${found.file})`,
       );
     }
-    const problem = paramsDeclarationProblem(found.endpoint.segments, found.endpoint.input.params);
+    const context = endpointContext(found.endpoint.method, found.endpoint.path, found.file),
+      problem = paramsDeclarationProblem(found.endpoint.segments, found.endpoint.input.params);
     if (problem !== null) {
-      throw new Error(
-        `route params do not match the path parameters: ${found.endpoint.method} ${found.endpoint.path} (${found.file}): ${describeParamsProblem(problem)}`,
-      );
+      throw new TypeError(declarationProblemMessage(problem, context));
     }
     if (found.endpoint.access.kind === "required") {
       const dependencyProblem = requirementDependenciesProblem(found.endpoint.access.requires);
       if (dependencyProblem !== null) {
-        throw new Error(
-          `route requirement dependencies are not satisfied: ${found.endpoint.method} ${found.endpoint.path} (${found.file}): ${describeRequirementProblem(dependencyProblem)}`,
-        );
+        throw new TypeError(declarationProblemMessage(dependencyProblem, context));
       }
     }
   }

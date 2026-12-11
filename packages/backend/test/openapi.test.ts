@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   endpoint,
   generateOpenApi,
+  makeSchema,
   multipart,
   raw,
   route,
@@ -10,7 +11,6 @@ import {
   type Endpoint,
   type RouteEntry,
 } from "../src/index.ts";
-import { makeSchema } from "../src/validation/schema.ts";
 
 describe("schemaToJsonSchema", () => {
   it("converts the primitive kinds with their options", () => {
@@ -98,17 +98,17 @@ describe("schemaToJsonSchema", () => {
     const bare = makeSchema((value) => ({ ok: true, value }));
     expect(bare.description).toBeUndefined();
     expect(() => schemaToJsonSchema(bare)).toThrow(
-      "OpenAPI generation requires every schema to carry a description",
+      "OpenAPI generation declares the schema without a description",
     );
     const wrapped = v.object({ bare });
     expect(wrapped.description).toBeUndefined();
     expect(() => schemaToJsonSchema(wrapped)).toThrow(
-      "OpenAPI generation requires every schema to carry a description",
+      "OpenAPI generation declares the schema without a description",
     );
     const unioned = v.union([v.string(), bare]);
     expect(unioned.description).toBeUndefined();
     expect(() => schemaToJsonSchema(unioned)).toThrow(
-      "OpenAPI generation requires every schema to carry a description",
+      "OpenAPI generation declares the schema without a description",
     );
     expect(v.optional(bare).description).toBeUndefined();
     expect(v.array(bare).description).toBeUndefined();
@@ -295,7 +295,11 @@ describe("generateOpenApi", () => {
     );
     const weird: Endpoint = { ...declared, input: { params: bare } };
     expect(() => generateOpenApi([entryOf(weird)], { title: "T", version: "0" })).toThrow(
-      "OpenAPI generation requires every schema to carry a description",
+      "endpoint GET /bare declares its params schema without a description",
+    );
+    const weirdQuery: Endpoint = { ...declared, input: { query: bare } };
+    expect(() => generateOpenApi([entryOf(weirdQuery)], { title: "T", version: "0" })).toThrow(
+      "endpoint GET /bare declares its query schema without a description",
     );
   });
 
@@ -333,7 +337,7 @@ describe("generateOpenApi", () => {
       async (): Promise<Record<string, never>> => ({}),
     );
     expect(() => generateOpenApi([entryOf(weird)], { title: "T", version: "0" })).toThrow(
-      "OpenAPI generation requires an object schema for path parameters",
+      "endpoint GET /weird must declare an object schema for path parameters",
     );
   });
 });

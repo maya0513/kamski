@@ -199,7 +199,9 @@ describe("endpoint params declarations", () => {
     }));
     expect(() =>
       endpoint({ ...base, input: { params: handwritten }, path: "/users/[id]" }, okHandler),
-    ).toThrow("must declare input.params as an object schema naming its path parameters: id");
+    ).toThrow(
+      "endpoint GET /users/[id] declares its params schema without a description: the declaration rules for this position cannot be verified without a description; build the schema with the v.* builders or pass a description to makeSchema",
+    );
   });
 
   it("accepts params declarations that name exactly the path parameters", () => {
