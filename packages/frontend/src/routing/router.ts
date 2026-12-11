@@ -127,22 +127,22 @@ interface RouterIndex<T> {
 }
 
 function buildRouterIndex<T>(prepared: readonly PreparedRoute<T>[]): RouterIndex<T> {
-  const staticFirst = new Map<string, { order: number; route: PreparedRoute<T> }[]>(),
-    paramFirst: { order: number; route: PreparedRoute<T> }[] = [],
+  const staticFirst = new Map<string, PreparedRoute<T>[]>(),
+    paramFirst: PreparedRoute<T>[] = [],
     root: PreparedRoute<T>[] = [];
-  for (const [order, route] of prepared.entries()) {
+  for (const route of prepared) {
     const [first] = route.segments;
     if (first === undefined) {
       root.push(route);
     } else if (first.kind === "static") {
       const list = staticFirst.get(first.value);
       if (list === undefined) {
-        staticFirst.set(first.value, [{ order, route }]);
+        staticFirst.set(first.value, [route]);
       } else {
-        list.push({ order, route });
+        list.push(route);
       }
     } else {
-      paramFirst.push({ order, route });
+      paramFirst.push(route);
       if (first.kind === "rest") {
         root.push(route);
       }
@@ -150,18 +150,15 @@ function buildRouterIndex<T>(prepared: readonly PreparedRoute<T>[]): RouterIndex
   }
   const byFirstSegment = new Map<string, PreparedRoute<T>[]>();
   for (const [value, list] of staticFirst) {
-    byFirstSegment.set(
-      value,
-      [...list, ...paramFirst].map((indexed) => indexed.route),
-    );
+    byFirstSegment.set(value, [...list, ...paramFirst]);
   }
-  return { byFirstSegment, paramFirst: paramFirst.map((indexed) => indexed.route), root };
+  return { byFirstSegment, paramFirst, root };
 }
 
 export function createRouter<T>(routes: { pattern: string; value: T }[]): Router<T> {
   const prepared = routes
     .map((route) => ({ ...route, segments: parsePattern(route.pattern) }))
-    .toSorted((x, y) => comparePatterns(x.pattern, y.pattern));
+    .toSorted((x, y) => compareSegments(x, y));
   const index = buildRouterIndex(prepared);
   return {
     match(pathname: string): RouteMatch<T> | null {
@@ -194,36 +191,54 @@ function segmentRank(segment: RouteSegment | undefined): number {
   return 1;
 }
 
-export function comparePatterns(a: string, b: string): number {
-  const sa = parsePattern(a);
-  const sb = parsePattern(b);
-  const len = Math.max(sa.length, sb.length);
+function compareSegments(
+  x: { pattern: string; segments: readonly RouteSegment[] },
+  y: { pattern: string; segments: readonly RouteSegment[] },
+): number {
+  const len = Math.max(x.segments.length, y.segments.length);
   for (let i = 0; i < len; i += 1) {
-    const diff = segmentRank(sb[i]) - segmentRank(sa[i]);
+    const diff = segmentRank(y.segments[i]) - segmentRank(x.segments[i]);
     if (diff !== 0) {
       return diff;
     }
   }
-  if (a < b) {
+  if (x.pattern < y.pattern) {
     return -1;
   }
-  if (a > b) {
+  if (x.pattern > y.pattern) {
     return 1;
   }
   return 0;
 }
 
+export function comparePatterns(a: string, b: string): number {
+  return compareSegments(
+    { pattern: a, segments: parsePattern(a) },
+    { pattern: b, segments: parsePattern(b) },
+  );
+}
+
+export function sortByPattern<T extends { pattern: string }>(items: readonly T[]): T[] {
+  return items
+    .map((item) => ({ item, segments: parsePattern(item.pattern) }))
+    .toSorted((x, y) =>
+      compareSegments(
+        { pattern: x.item.pattern, segments: x.segments },
+        { pattern: y.item.pattern, segments: y.segments },
+      ),
+    )
+    .map(({ item }) => item);
+}
+
 export function sortPatterns(patterns: string[]): string[] {
-  return patterns.toSorted(comparePatterns);
+  return sortByPattern(patterns.map((pattern) => ({ pattern }))).map(({ pattern }) => pattern);
 }
 
 export interface Router<T> {
   match(pathname: string): RouteMatch<T> | null;
 }
 
-export function patternsOverlap(a: string, b: string): boolean {
-  const sa = parsePattern(a),
-    sb = parsePattern(b);
+function segmentsOverlap(sa: readonly RouteSegment[], sb: readonly RouteSegment[]): boolean {
   let i = 0;
   for (;;) {
     const x = sa[i],
@@ -244,16 +259,23 @@ export function patternsOverlap(a: string, b: string): boolean {
   }
 }
 
+export function patternsOverlap(a: string, b: string): boolean {
+  return segmentsOverlap(parsePattern(a), parsePattern(b));
+}
+
 export function assertNoEndpointConflicts(
   pages: readonly string[],
   endpoints: readonly { method: string; path: string }[],
 ): void {
+  let parsedPages: { pattern: string; segments: RouteSegment[] }[] | null = null;
   for (const endpoint of endpoints) {
     if (endpoint.method === "GET" || endpoint.method === "HEAD") {
-      for (const pattern of pages) {
-        if (patternsOverlap(pattern, endpoint.path)) {
+      parsedPages ??= pages.map((pattern) => ({ pattern, segments: parsePattern(pattern) }));
+      const endpointSegments = parsePattern(endpoint.path);
+      for (const page of parsedPages) {
+        if (segmentsOverlap(page.segments, endpointSegments)) {
           throw new Error(
-            `route conflict: page ${pattern} overlaps endpoint ${endpoint.method} ${endpoint.path}`,
+            `route conflict: page ${page.pattern} overlaps endpoint ${endpoint.method} ${endpoint.path}`,
           );
         }
       }
@@ -273,5 +295,7 @@ export function layoutPatternsFor(layoutPatterns: string[], pattern: string): st
         pattern === layoutPattern ||
         pattern.startsWith(`${layoutPattern}/`),
     )
-    .toSorted((a, b) => patternDepth(a) - patternDepth(b));
+    .map((layoutPattern) => ({ depth: patternDepth(layoutPattern), layoutPattern }))
+    .toSorted((a, b) => a.depth - b.depth)
+    .map(({ layoutPattern }) => layoutPattern);
 }

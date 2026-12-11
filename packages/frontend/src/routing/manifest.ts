@@ -1,5 +1,5 @@
 import type { LoadFunction, PageCacheDeclaration, ReadonlyCtx } from "./load.ts";
-import { comparePatterns } from "./router.ts";
+import { sortByPattern } from "./router.ts";
 import type { ComponentChildren, ComponentType } from "preact";
 
 export type RouteFileKind =
@@ -133,7 +133,7 @@ export function buildRouteManifest(files: string[]): RouteManifest {
       errorFile = file;
     }
   }
-  const sortedRoutes = routes.toSorted((a, b) => comparePatterns(a.pattern, b.pattern));
+  const sortedRoutes = sortByPattern(routes);
   const sortedLayouts = layouts.toSorted((a, b) => a.pattern.length - b.pattern.length);
   const sortedMiddleware = middlewareFiles.toSorted();
   return {
