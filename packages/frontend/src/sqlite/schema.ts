@@ -1,3 +1,9 @@
+import {
+  checkSchemaVersion,
+  SCHEMA_VERSION_SELECT_SQL,
+  SCHEMA_VERSION_UPSERT_SQL,
+  SCHEMA_VERSIONS_CREATE_SQL,
+} from "../schema-version.ts";
 import type { SqliteDriver } from "./driver.ts";
 
 export function migrateSqliteSchema(
@@ -7,33 +13,20 @@ export function migrateSqliteSchema(
 ): void {
   driver.exec("BEGIN IMMEDIATE");
   try {
-    driver.exec(
-      "CREATE TABLE IF NOT EXISTS kamski_schema_versions (name TEXT PRIMARY KEY, version INTEGER NOT NULL)",
-    );
-    const row = driver
-        .prepare("SELECT version FROM kamski_schema_versions WHERE name = ?")
-        .get(name),
-      current = row === undefined ? 0 : row.version;
-    if (typeof current !== "number" || !Number.isInteger(current) || current < 0) {
-      throw new Error(
-        `kamski sqlite schema "${name}" has an unreadable version: ${String(current)}`,
-      );
-    }
-    if (current > migrations.length) {
-      throw new Error(
-        `kamski sqlite schema "${name}" is at version ${current}, newer than the supported version ${migrations.length}`,
-      );
-    }
+    driver.exec(SCHEMA_VERSIONS_CREATE_SQL);
+    const row = driver.prepare(SCHEMA_VERSION_SELECT_SQL).get(name),
+      current = checkSchemaVersion({
+        current: row === undefined ? 0 : row.version,
+        kind: "sqlite",
+        name,
+        supported: migrations.length,
+      });
     for (const migration of migrations.slice(current)) {
       for (const statement of migration) {
         driver.exec(statement);
       }
     }
-    driver
-      .prepare(
-        "INSERT INTO kamski_schema_versions (name, version) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET version = excluded.version",
-      )
-      .run(name, migrations.length);
+    driver.prepare(SCHEMA_VERSION_UPSERT_SQL).run(name, migrations.length);
     driver.exec("COMMIT");
   } catch (error) {
     driver.exec("ROLLBACK");

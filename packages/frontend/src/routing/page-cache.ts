@@ -144,3 +144,17 @@ export function createPrefixedPageCacheStore(
     },
   };
 }
+
+export function decodeCachedPageRow(value: unknown, expiresAt: unknown): CachedPage | undefined {
+  if (typeof expiresAt !== "number" || expiresAt <= Date.now()) {
+    return undefined;
+  }
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  try {
+    return JSON.parse(value) as CachedPage;
+  } catch {
+    return undefined;
+  }
+}

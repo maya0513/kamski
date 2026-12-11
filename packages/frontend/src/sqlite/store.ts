@@ -1,4 +1,8 @@
-import type { CachedPage, PageCacheStore } from "../routing/page-cache.ts";
+import {
+  decodeCachedPageRow,
+  type CachedPage,
+  type PageCacheStore,
+} from "../routing/page-cache.ts";
 import { openSqliteDriver } from "./driver.ts";
 import { migrateSqliteSchema } from "./schema.ts";
 
@@ -49,22 +53,11 @@ export function createSqlitePageCacheStore(
       if (row === undefined) {
         return undefined;
       }
-      const expiresAt = row.expires_at;
-      if (typeof expiresAt !== "number" || expiresAt <= Date.now()) {
+      const page = decodeCachedPageRow(row.value, row.expires_at);
+      if (page === undefined) {
         remove(key);
-        return undefined;
       }
-      const { value } = row;
-      if (typeof value !== "string") {
-        remove(key);
-        return undefined;
-      }
-      try {
-        return JSON.parse(value) as CachedPage;
-      } catch {
-        remove(key);
-        return undefined;
-      }
+      return page;
     },
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
       for (const tag of tags) {

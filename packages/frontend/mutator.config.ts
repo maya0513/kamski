@@ -24,6 +24,7 @@ export default defineConfig({
     "src/routing/page-cache.ts",
     "src/routing/router.ts",
     "src/serializer.ts",
+    "src/schema-version.ts",
     "src/sqlite/schema.ts",
     "src/sqlite/store.ts",
   ],

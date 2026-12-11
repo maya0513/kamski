@@ -107,35 +107,36 @@ export function createKvPageCacheStore(
   };
 }
 
-function parseEnvelope(raw: string): Envelope | undefined {
+function parseJson(raw: string): unknown {
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null) {
-      return undefined;
-    }
-    const envelope = parsed as Envelope;
-    if (
-      typeof envelope.expiresAt !== "number" ||
-      !Array.isArray(envelope.tags) ||
-      typeof envelope.value !== "object" ||
-      (envelope.value as unknown) === null
-    ) {
-      return undefined;
-    }
-    return envelope;
+    return parsed;
   } catch {
     return undefined;
   }
 }
 
-function parseTagIndex(raw: string): string[] | undefined {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== "string")) {
-      return undefined;
-    }
-    return parsed as string[];
-  } catch {
+function parseEnvelope(raw: string): Envelope | undefined {
+  const parsed = parseJson(raw);
+  if (typeof parsed !== "object" || parsed === null) {
     return undefined;
   }
+  const envelope = parsed as Envelope;
+  if (
+    typeof envelope.expiresAt !== "number" ||
+    !Array.isArray(envelope.tags) ||
+    typeof envelope.value !== "object" ||
+    (envelope.value as unknown) === null
+  ) {
+    return undefined;
+  }
+  return envelope;
+}
+
+function parseTagIndex(raw: string): string[] | undefined {
+  const parsed = parseJson(raw);
+  if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== "string")) {
+    return undefined;
+  }
+  return parsed as string[];
 }
