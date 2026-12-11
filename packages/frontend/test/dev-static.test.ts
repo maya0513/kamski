@@ -57,6 +57,23 @@ describe("devGeneratedAndPublicResponse", () => {
     expect(await response?.text()).toBe("<doc/>");
   });
 
+  it("probes the same public file candidates as the runtime", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-devstatic-")),
+      workDir = join(root, ".kamski");
+    await mkdir(join(root, "public", "guide"), { recursive: true });
+    await writeFile(join(root, "public", "about.html"), "about-body");
+    await writeFile(join(root, "public", "guide", "index.html"), "guide-body");
+    await writeFile(join(root, "public", "index.html"), "home-body");
+    const ctx = fakeCtx(root, workDir);
+    const about = await devGeneratedAndPublicResponse(ctx, "/about");
+    expect(await about?.text()).toBe("about-body");
+    const guide = await devGeneratedAndPublicResponse(ctx, "/guide");
+    expect(await guide?.text()).toBe("guide-body");
+    const home = await devGeneratedAndPublicResponse(ctx, "/");
+    expect(await home?.text()).toBe("home-body");
+    expect(await devGeneratedAndPublicResponse(ctx, "/nowhere")).toBeNull();
+  });
+
   it("does not serve generated images for paths outside the images prefix", async () => {
     const root = await mkdtemp(join(tmpdir(), "kamski-devstatic-")),
       workDir = join(root, ".kamski");
@@ -75,13 +92,14 @@ describe("devAssetsResponse", () => {
     await mkdir(join(root, "assets"), { recursive: true });
     await writeFile(join(root, "assets", "client.js"), "export {};");
     const ctx = fakeCtx(root, workDir);
-    const hit = await devAssetsResponse(ctx, "/assets/client.js");
+    const hit = await devAssetsResponse(ctx, "/assets/client.js", "GET");
     expect(hit?.status).toBe(200);
     expect(hit?.headers.get("content-type")).toBe("text/javascript; charset=utf-8");
     expect(await hit?.text()).toBe("export {};");
-    const miss = await devAssetsResponse(ctx, "/assets/missing.js");
+    const miss = await devAssetsResponse(ctx, "/assets/missing.js", "HEAD");
     expect(miss?.status).toBe(404);
     expect(await miss?.text()).toBe("not found");
-    expect(await devAssetsResponse(ctx, "/style.css")).toBeNull();
+    expect(await devAssetsResponse(ctx, "/style.css", "GET")).toBeNull();
+    expect(await devAssetsResponse(ctx, "/assets/client.js", "POST")).toBeNull();
   });
 });

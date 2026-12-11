@@ -2,6 +2,7 @@ import type { ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import type { DevContext } from "./dev-context.ts";
 import { textResponse } from "../routing/page-response.ts";
+import { staticFileCandidates } from "../routing/runtime.ts";
 import { MIME_TYPES, readFileOrNull } from "../server/static-files.ts";
 
 export function sendText(res: ServerResponse, status: number, body: string): void {
@@ -46,8 +47,9 @@ async function generatedResponse(ctx: DevContext, pathname: string): Promise<Res
 export async function devAssetsResponse(
   ctx: DevContext,
   pathname: string,
+  method: string,
 ): Promise<Response | null> {
-  if (!pathname.startsWith("/assets/")) {
+  if (!pathname.startsWith("/assets/") || (method !== "GET" && method !== "HEAD")) {
     return null;
   }
   const asset = await fileResponse(ctx.assetsDir, pathname.slice("/assets/".length));
@@ -62,5 +64,11 @@ export async function devGeneratedAndPublicResponse(
   if (generated !== null) {
     return generated;
   }
-  return fileResponse(join(ctx.root, ctx.config.publicDir), pathname.slice(1));
+  for (const candidate of staticFileCandidates(pathname)) {
+    const response = await fileResponse(join(ctx.root, ctx.config.publicDir), candidate);
+    if (response !== null) {
+      return response;
+    }
+  }
+  return null;
 }

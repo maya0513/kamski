@@ -118,7 +118,7 @@ async function handleBuiltRequest(options: {
   const request = await toFetchRequest(req);
   holder.request = request;
   const produceResponse = async (): Promise<Response> => {
-    const asset = await devAssetsResponse(ctx, pathname);
+    const asset = await devAssetsResponse(ctx, pathname, request.method);
     if (asset !== null) {
       return asset;
     }
@@ -197,6 +197,7 @@ async function handleRequest(args: {
   if (
     pathname.startsWith("/assets/islands/") &&
     pathname.endsWith(".js") &&
+    (req.method === "GET" || req.method === "HEAD") &&
     (await serveIslandModule(ctx, pathname, res))
   ) {
     return;
@@ -205,12 +206,15 @@ async function handleRequest(args: {
     await handleBuiltRequest({ ctx, holder, pathname, req, res, state: ctx.status.state });
     return;
   }
-  const asset = await devAssetsResponse(ctx, pathname);
+  const asset = await devAssetsResponse(ctx, pathname, req.method as string);
   if (asset !== null) {
     await sendFetchResponse(req, res, asset);
     return;
   }
-  const generatedOrPublic = await devGeneratedAndPublicResponse(ctx, pathname);
+  const generatedOrPublic =
+    req.method === "GET" || req.method === "HEAD"
+      ? await devGeneratedAndPublicResponse(ctx, pathname)
+      : null;
   if (generatedOrPublic !== null) {
     await sendFetchResponse(req, res, generatedOrPublic);
     return;

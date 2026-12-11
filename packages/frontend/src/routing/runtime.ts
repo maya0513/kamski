@@ -60,6 +60,7 @@ export interface RuntimeApp {
   hasNotfound: boolean;
   hasError: boolean;
   entry: RuntimeEntry;
+  feedPaths?: readonly string[];
   hooks?: DispatchHooks | null;
 }
 
@@ -68,6 +69,7 @@ export type StaticResolver = (pathname: string, request: Request) => Promise<Res
 export interface RuntimeAppOptions {
   config: KamskiConfig;
   entry: RuntimeEntry;
+  feedPaths?: readonly string[];
   hasError: boolean;
   hasNotfound: boolean;
   pages: readonly string[];
@@ -77,6 +79,7 @@ export function createRuntimeApp(args: RuntimeAppOptions): RuntimeApp {
   return {
     config: args.config,
     entry: args.entry,
+    feedPaths: args.feedPaths ?? [],
     hasError: args.hasError,
     hasNotfound: args.hasNotfound,
     hooks: args.entry.hooks ?? null,
@@ -156,6 +159,15 @@ export function createRuntimeHandler(
         let answered: Response | null = null;
         if (request.method === "GET" || request.method === "HEAD") {
           answered = await resolveStatic(pathname, request);
+          if (answered !== null && (app.feedPaths ?? []).includes(pathname)) {
+            const headers = new Headers(answered.headers);
+            headers.set("content-type", "application/rss+xml; charset=utf-8");
+            answered = new Response(answered.body, {
+              headers,
+              status: answered.status,
+              statusText: answered.statusText,
+            });
+          }
         }
         if (answered === null) {
           const run = async (): Promise<Response> => {

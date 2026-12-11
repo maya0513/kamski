@@ -49,6 +49,7 @@ describe("buildApp with site, feeds, and images (mini-media)", () => {
 
     expect(result.written).toContain("dist/sitemap.xml");
     expect(result.written).toContain("dist/blog.xml");
+    expect(result.feedPaths).toEqual(["/blog.xml"]);
     expect(result.written).toContain("dist/images/hero-4w.webp");
     expect(result.written).toContain("dist/images/hero.png");
   }, 60_000);

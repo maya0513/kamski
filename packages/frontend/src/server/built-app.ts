@@ -8,12 +8,13 @@ export interface BuiltRuntimeApp {
 }
 
 export async function buildRuntimeApp(root: string): Promise<BuiltRuntimeApp> {
-  const { config, entry, manifest } = await buildAndLoadApp(root);
+  const { config, entry, feedPaths, manifest } = await buildAndLoadApp(root);
   return {
     config,
     runtimeApp: createRuntimeApp({
       config,
       entry,
+      feedPaths,
       hasError: manifest.errorFile !== null,
       hasNotfound: manifest.notfoundFile !== null,
       pages: manifest.routes.map((route) => route.pattern),

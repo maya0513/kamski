@@ -89,6 +89,7 @@ export async function writeCloudflareOutput(args: {
   pages: string[];
   hasNotfound: boolean;
   hasError: boolean;
+  feedPaths?: string[];
   stash?: string | null;
   workersBundle?: boolean;
 }): Promise<void> {
@@ -102,6 +103,7 @@ export async function writeCloudflareOutput(args: {
         args.workersBundle === true
           ? "../server/entry-server.workers.js"
           : "../server/entry-server.js",
+      feedPaths: args.feedPaths,
       frameworkCloudflare: frameworkCloudflarePath(),
       hasError: args.hasError,
       hasNotfound: args.hasNotfound,

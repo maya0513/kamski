@@ -48,6 +48,7 @@ export function workerEntrySource(args: {
   hasNotfound: boolean;
   hasError: boolean;
   entryModule?: string;
+  feedPaths?: string[];
 }): string {
   return [
     "// kamski build が生成する Cloudflare Workers エントリ。型検査は利用者プロジェクト側で行う。",
@@ -56,6 +57,7 @@ export function workerEntrySource(args: {
     "export default createWorker({",
     `  config: ${JSON.stringify(args.config)},`,
     "  entry,",
+    `  feedPaths: ${JSON.stringify(args.feedPaths ?? [])},`,
     `  hasError: ${args.hasError},`,
     `  hasNotfound: ${args.hasNotfound},`,
     `  pages: ${JSON.stringify(args.pages)},`,

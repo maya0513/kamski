@@ -114,6 +114,7 @@ describe("workerEntrySource and workerNameFor", () => {
         "export default createWorker({",
         '  config: {"endpointsDir":"endpoints","feedsDir":"feeds","imagesDir":"images","islandsDir":"islands","lang":"en","outDir":"dist","publicDir":"public","routesDir":"routes","serverFile":"kamski.server.ts","title":"t"},',
         "  entry,",
+        "  feedPaths: [],",
         "  hasError: true,",
         "  hasNotfound: true,",
         '  pages: ["/","/live"],',

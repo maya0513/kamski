@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { createMemorySessionStore, createSessionManager } from "@kamski-js/backend";
 import { h } from "preact";
@@ -58,18 +58,26 @@ const servers: Server[] = [];
 async function startFakeServer(
   module: ServerEntryModule,
   publicFiles: Record<string, string> = {},
+  options: { assetFiles?: Record<string, string>; feeds?: Map<string, string> } = {},
 ): Promise<Server> {
   const root = await mkdtemp(join(tmpdir(), "kamski-dev-align-"));
   await mkdir(join(root, "public"), { recursive: true });
   await Promise.all(
     Object.entries(publicFiles).map(async ([name, body]) => {
+      await mkdir(dirname(join(root, "public", name)), { recursive: true });
       await writeFile(join(root, "public", name), body);
+    }),
+  );
+  await mkdir(join(root, "assets"), { recursive: true });
+  await Promise.all(
+    Object.entries(options.assetFiles ?? {}).map(async ([name, body]) => {
+      await writeFile(join(root, "assets", name), body);
     }),
   );
   const config = resolveConfig({});
   const state: DevState = {
     config,
-    feeds: new Map(),
+    feeds: options.feeds ?? new Map(),
     hasError: false,
     hasNotfound: false,
     module,
@@ -212,6 +220,77 @@ describe("dev delivery rules aligned with the runtime", () => {
     expect(head.status).toBe(200);
     const post = await fetch(`http://127.0.0.1:${portOf(server)}/only.txt`, { method: "POST" });
     expect(post.status).toBe(404);
+  });
+
+  it("answers 404 for non-GET/HEAD asset requests, like the runtime", async () => {
+    const server = await startFakeServer(fakeModule(), {}, { assetFiles: { "app.js": "asset" } });
+    const get = await fetch(`http://127.0.0.1:${portOf(server)}/assets/app.js`);
+    expect(get.status).toBe(200);
+    expect(await get.text()).toBe("asset");
+    const post = await fetch(`http://127.0.0.1:${portOf(server)}/assets/app.js`, {
+      method: "POST",
+    });
+    expect(post.status).toBe(404);
+    await post.text();
+  });
+
+  it("probes public file candidates like the runtime", async () => {
+    const server = await startFakeServer(fakeModule(), {
+      "about.html": "about-body",
+      "guide/index.html": "guide-body",
+    });
+    const about = await fetch(`http://127.0.0.1:${portOf(server)}/about`);
+    expect(about.status).toBe(200);
+    expect(await about.text()).toBe("about-body");
+    const guide = await fetch(`http://127.0.0.1:${portOf(server)}/guide`);
+    expect(guide.status).toBe(200);
+    expect(await guide.text()).toBe("guide-body");
+  });
+
+  it("serves feeds as application/rss+xml in dev and the runtime alike", async () => {
+    const xml = "<rss><channel><title>t</title></channel></rss>";
+    const server = await startFakeServer(
+      fakeModule(),
+      { "sitemap.xml": "<urlset/>" },
+      { feeds: new Map([["/blog.xml", xml]]) },
+    );
+    const devFeed = await fetch(`http://127.0.0.1:${portOf(server)}/blog.xml`);
+    expect(devFeed.status).toBe(200);
+    expect(devFeed.headers.get("content-type")).toBe("application/rss+xml; charset=utf-8");
+    expect(await devFeed.text()).toBe(xml);
+    const devSitemap = await fetch(`http://127.0.0.1:${portOf(server)}/sitemap.xml`);
+    expect(devSitemap.headers.get("content-type")).toBe("application/xml; charset=utf-8");
+    await devSitemap.text();
+    const module = fakeModule(),
+      app: RuntimeApp = {
+        config: resolveConfig({}),
+        entry: {
+          executeBackend: module.executeBackend,
+          middleware: null,
+          renderRoute: module.renderRoute,
+          renderRuntimeRoute: module.renderRuntimeRoute,
+        },
+        feedPaths: ["/blog.xml"],
+        hasError: false,
+        hasNotfound: false,
+        hooks: null,
+        pages: createRouter([{ pattern: "/live", value: "/live" }]),
+      },
+      handler = createRuntimeHandler(app, async (pathname) => {
+        await Promise.resolve();
+        return pathname === "/blog.xml"
+          ? new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8" } })
+          : new Response("<urlset/>", {
+              headers: { "content-type": "application/xml; charset=utf-8" },
+            });
+      }),
+      runtimeFeed = await handler(new Request("http://localhost/blog.xml"));
+    expect(runtimeFeed.status).toBe(200);
+    expect(runtimeFeed.headers.get("content-type")).toBe("application/rss+xml; charset=utf-8");
+    expect(await runtimeFeed.text()).toBe(xml);
+    const runtimeSitemap = await handler(new Request("http://localhost/sitemap.xml"));
+    expect(runtimeSitemap.headers.get("content-type")).toBe("application/xml; charset=utf-8");
+    await runtimeSitemap.text();
   });
 });
 

@@ -36,6 +36,7 @@ export interface BuildResult {
   written: string[];
   skipped: string[];
   endpoints: EndpointSummary[];
+  feedPaths: string[];
   notes: string[];
   outDir: string;
 }
@@ -72,16 +73,17 @@ export interface ServerEntryModule {
 export interface BuiltApp {
   config: KamskiConfig;
   entry: ServerEntryModule;
+  feedPaths: string[];
   manifest: RouteManifest;
 }
 
 export async function buildAndLoadApp(root: string): Promise<BuiltApp> {
-  await buildApp(root);
+  const { feedPaths } = await buildApp(root);
   const config = await loadAppConfig(root),
     manifest = buildRouteManifest(await scanFiles(join(root, config.routesDir))),
     bundleFile = join(root, ".kamski", "server", "entry-server.js"),
     entry = assertServerEntryModule(await import(pathToFileURL(bundleFile).href));
-  return { config, entry, manifest };
+  return { config, entry, feedPaths, manifest };
 }
 
 const SERVER_ENTRY_FUNCTIONS = [
@@ -238,6 +240,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   });
   await writeCloudflareOutput({
     config,
+    feedPaths: feedOutputs.map((feed) => feed.path),
     hasError: manifest.errorFile !== null,
     hasNotfound: manifest.notfoundFile !== null,
     pages: pages.map((page) => page.pattern),
@@ -259,5 +262,12 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   const endpoints = serverModule.endpointList.toSorted((a, b) =>
     `${a.method} ${a.path}`.localeCompare(`${b.method} ${b.path}`),
   );
-  return { endpoints, notes, outDir, skipped, written: written.toSorted() };
+  return {
+    endpoints,
+    feedPaths: feedOutputs.map((feed) => feed.path),
+    notes,
+    outDir,
+    skipped,
+    written: written.toSorted(),
+  };
 }
