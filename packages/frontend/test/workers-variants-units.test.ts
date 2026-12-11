@@ -116,6 +116,18 @@ describe("scanWorkersVariants", () => {
     expect(pairs.map((pair) => pair.baseRelative)).toEqual(["lib/ok.ts"]);
   });
 
+  it("skips nested node_modules, dist and dot directories", async () => {
+    const root = await makeTempApp({
+      "lib/node_modules/pkg/x.workers.ts": "export const x = 1;\n",
+      "lib/dist/x.workers.ts": "export const x = 1;\n",
+      "lib/.hidden/x.workers.ts": "export const x = 1;\n",
+      "lib/ok.ts": "export const ok = 1;\n",
+      "lib/ok.workers.ts": "export const ok = 2;\n",
+    });
+    const pairs = await scanWorkersVariants({ config: await loadAppConfig(root), root });
+    expect(pairs.map((pair) => pair.baseRelative)).toEqual(["lib/ok.ts"]);
+  });
+
   it("skips the configured outDir even when its name is not a default skip", async () => {
     const root = await makeTempApp({
       "kamski.config.ts": configSource({ outDir: "public" }),
