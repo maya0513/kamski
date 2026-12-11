@@ -1,16 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { D1DatabaseLike } from "@kamski-js/backend";
-import type { CachedPage } from "../src/routing/page-cache.ts";
 import { createD1PageCacheStore } from "../src/routing/page-cache-d1.ts";
 import { createD1Compat, type D1Compat } from "./d1-compat.ts";
-
-function page(title: string): CachedPage {
-  return {
-    meta: undefined,
-    page: { bodyHtml: `<p>${title}</p>`, islands: [] },
-    title,
-  };
-}
+import { cachedPage } from "./page-cache-contract.ts";
 
 function storedKeys(compat: D1Compat): string[] {
   return compat.raw
@@ -23,9 +15,9 @@ describe("createD1PageCacheStore persistence", () => {
   it("persists pages across store instances on the same database", async () => {
     const compat = createD1Compat(),
       first = createD1PageCacheStore(compat.db);
-    await first.set("a", page("one"), { tags: ["numbers"], ttlMs: 60_000 });
+    await first.set("a", cachedPage("one"), { tags: ["numbers"], ttlMs: 60_000 });
     const second = createD1PageCacheStore(compat.db);
-    await expect(second.get("a")).resolves.toEqual(page("one"));
+    await expect(second.get("a")).resolves.toEqual(cachedPage("one"));
     await second.invalidateTags(["numbers"]);
     await expect(first.get("a")).resolves.toBeUndefined();
     compat.close();
@@ -46,7 +38,7 @@ describe("createD1PageCacheStore persistence", () => {
       .prepare("INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, NULL)")
       .run("s1", JSON.stringify({ userId: "7" }));
     const store = createD1PageCacheStore(compat.db);
-    await store.set("a", page("one"), { tags: [], ttlMs: 60_000 });
+    await store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
     expect(compat.raw.prepare("SELECT data FROM sessions WHERE id = ?").get("s1")?.data).toBe(
       JSON.stringify({ userId: "7" }),
     );
@@ -66,7 +58,7 @@ describe("createD1PageCacheStore persistence", () => {
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'page_cache'")
         .get(),
     ).toBeUndefined();
-    await store.set("a", page("one"), { tags: [], ttlMs: 60_000 });
+    await store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
     expect(
       compat.raw
         .prepare("SELECT version FROM kamski_schema_versions WHERE name = ?")
@@ -85,16 +77,16 @@ describe("createD1PageCacheStore persistence", () => {
     );
     compat.raw
       .prepare("INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?)")
-      .run("a", JSON.stringify(page("one")), Date.now() + 60_000);
+      .run("a", JSON.stringify(cachedPage("one")), Date.now() + 60_000);
     const store = createD1PageCacheStore(compat.db);
-    await expect(store.get("a")).resolves.toEqual(page("one"));
+    await expect(store.get("a")).resolves.toEqual(cachedPage("one"));
     compat.close();
   });
 
   it("refuses newer and unreadable schema versions", async () => {
     const compat = createD1Compat(),
       first = createD1PageCacheStore(compat.db);
-    await first.set("a", page("one"), { tags: [], ttlMs: 60_000 });
+    await first.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
     compat.raw
       .prepare("UPDATE kamski_schema_versions SET version = 99 WHERE name = ?")
       .run("page_cache");
@@ -121,21 +113,21 @@ describe("createD1PageCacheStore persistence", () => {
     const store = createD1PageCacheStore(compat.db);
     await expect(store.get("a")).rejects.toThrow();
     compat.raw.exec("DROP TABLE kamski_schema_versions");
-    await store.set("a", page("one"), { tags: [], ttlMs: 60_000 });
-    await expect(store.get("a")).resolves.toEqual(page("one"));
+    await store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
+    await expect(store.get("a")).resolves.toEqual(cachedPage("one"));
     compat.close();
   });
 
   it("treats rows it cannot read as missing and removes them with their tags", async () => {
     const compat = createD1Compat(),
       store = createD1PageCacheStore(compat.db);
-    await store.set("seed", page("seed"), { tags: [], ttlMs: 60_000 });
+    await store.set("seed", cachedPage("seed"), { tags: [], ttlMs: 60_000 });
     const insert = compat.raw.prepare(
       "INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?)",
     );
     insert.run("blob", new Uint8Array([0, 1, 2]), Date.now() + 60_000);
     insert.run("broken", "{not json", Date.now() + 60_000);
-    insert.run("badexpiry", JSON.stringify(page("x")), "soon");
+    insert.run("badexpiry", JSON.stringify(cachedPage("x")), "soon");
     compat.raw
       .prepare("INSERT INTO page_cache_tags (tag, key) VALUES (?, ?)")
       .run("numbers", "broken");
@@ -152,11 +144,11 @@ describe("createD1PageCacheStore failures", () => {
   it("rolls back the whole batch when a write fails midway", async () => {
     const compat = createD1Compat(),
       store = createD1PageCacheStore(compat.db);
-    await store.set("expired", page("old"), { tags: ["numbers"], ttlMs: 0 });
+    await store.set("expired", cachedPage("old"), { tags: ["numbers"], ttlMs: 0 });
     compat.raw.exec(
       "CREATE TRIGGER refuse_insert BEFORE INSERT ON page_cache BEGIN SELECT RAISE(ABORT, 'refused'); END",
     );
-    await expect(store.set("b", page("two"), { tags: [], ttlMs: 60_000 })).rejects.toThrow(
+    await expect(store.set("b", cachedPage("two"), { tags: [], ttlMs: 60_000 })).rejects.toThrow(
       "refused",
     );
     expect(storedKeys(compat)).toEqual(["expired"]);
@@ -166,8 +158,8 @@ describe("createD1PageCacheStore failures", () => {
   it("sweeps expired pages and their tags when a new page is set", async () => {
     const compat = createD1Compat(),
       store = createD1PageCacheStore(compat.db);
-    await store.set("a", page("one"), { tags: ["numbers"], ttlMs: 0 });
-    await store.set("b", page("two"), { tags: [], ttlMs: 60_000 });
+    await store.set("a", cachedPage("one"), { tags: ["numbers"], ttlMs: 0 });
+    await store.set("b", cachedPage("two"), { tags: [], ttlMs: 60_000 });
     expect(storedKeys(compat)).toEqual(["b"]);
     expect(compat.raw.prepare("SELECT tag, key FROM page_cache_tags").all()).toEqual([]);
     compat.close();
@@ -250,7 +242,7 @@ describe("createD1PageCacheStore awaiting d1 operations", () => {
     const compat = createD1Compat(),
       gated = gatedDb(compat.db),
       store = createD1PageCacheStore(gated.db),
-      setting = store.set("a", page("one"), { tags: ["numbers"], ttlMs: 60_000 });
+      setting = store.set("a", cachedPage("one"), { tags: ["numbers"], ttlMs: 60_000 });
     await expectPending(setting);
     await drain(gated, setting);
     const invalidating = store.invalidateTags(["numbers"]);
@@ -263,7 +255,7 @@ describe("createD1PageCacheStore awaiting d1 operations", () => {
   it("does not settle cleanup of an unreadable row until d1 settles", async () => {
     const compat = createD1Compat(),
       plain = createD1PageCacheStore(compat.db);
-    await plain.set("seed", page("seed"), { tags: [], ttlMs: 60_000 });
+    await plain.set("seed", cachedPage("seed"), { tags: [], ttlMs: 60_000 });
     compat.raw
       .prepare("INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?)")
       .run("a", "{not json", Date.now() + 60_000);

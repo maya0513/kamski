@@ -1,95 +1,72 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { KvNamespaceLike } from "@kamski-js/backend";
-import type { CachedPage } from "../src/routing/page-cache.ts";
 import { createKvPageCacheStore } from "../src/routing/page-cache-kv.ts";
-
-function page(title: string): CachedPage {
-  return {
-    meta: undefined,
-    page: { bodyHtml: `<p>${title}</p>`, islands: [] },
-    title,
-  };
-}
-
-interface FakeKv {
-  entries: Map<string, string>;
-  kv: KvNamespaceLike;
-}
-
-function fakeKv(): FakeKv {
-  const entries = new Map<string, string>();
-  return {
-    entries,
-    kv: {
-      delete: async (key: string): Promise<void> => {
-        await Promise.resolve();
-        entries.delete(key);
-      },
-      get: async (key: string): Promise<string | null> => {
-        await Promise.resolve();
-        return entries.get(key) ?? null;
-      },
-      put: async (key: string, value: string): Promise<void> => {
-        await Promise.resolve();
-        entries.set(key, value);
-      },
-    },
-  };
-}
+import { fakeKv } from "./fake-kv.ts";
+import { cachedPage } from "./page-cache-contract.ts";
 
 function envelope(title: string, tags: string[]): string {
-  return JSON.stringify({ expiresAt: Date.now() + 60_000, tags, value: page(title) });
+  return JSON.stringify({ expiresAt: Date.now() + 60_000, tags, value: cachedPage(title) });
 }
 
 describe("createKvPageCacheStore tag indexes", () => {
   it("keeps exact indexes across overwrites and stale entries", async () => {
     const { entries, kv } = fakeKv(),
       store = createKvPageCacheStore(kv);
-    await store.set("a", page("one"), { tags: ["numbers"], ttlMs: 60_000 });
-    await store.set("a", page("one"), { tags: ["numbers"], ttlMs: 60_000 });
-    expect(entries.get("page-cache:tag:numbers")).toBe(JSON.stringify(["a"]));
-    await store.set("b", page("two"), { tags: ["numbers"], ttlMs: 60_000 });
-    await store.set("a", page("one"), { tags: ["numbers"], ttlMs: 60_000 });
-    expect(entries.get("page-cache:tag:numbers")).toBe(JSON.stringify(["a", "b"]));
-    await store.set("a", page("three"), { tags: ["new"], ttlMs: 60_000 });
-    expect(entries.get("page-cache:tag:numbers")).toBe(JSON.stringify(["b"]));
-    expect(entries.get("page-cache:tag:new")).toBe(JSON.stringify(["a"]));
-    entries.set("page-cache:tag:stale", JSON.stringify(["a", "ghost"]));
+    await store.set("a", cachedPage("one"), { tags: ["numbers"], ttlMs: 60_000 });
+    await store.set("a", cachedPage("one"), { tags: ["numbers"], ttlMs: 60_000 });
+    expect(entries.get("page-cache:tag:numbers")?.value).toBe(JSON.stringify(["a"]));
+    await store.set("b", cachedPage("two"), { tags: ["numbers"], ttlMs: 60_000 });
+    await store.set("a", cachedPage("one"), { tags: ["numbers"], ttlMs: 60_000 });
+    expect(entries.get("page-cache:tag:numbers")?.value).toBe(JSON.stringify(["a", "b"]));
+    await store.set("a", cachedPage("three"), { tags: ["new"], ttlMs: 60_000 });
+    expect(entries.get("page-cache:tag:numbers")?.value).toBe(JSON.stringify(["b"]));
+    expect(entries.get("page-cache:tag:new")?.value).toBe(JSON.stringify(["a"]));
+    entries.set("page-cache:tag:stale", {
+      expirationTtl: undefined,
+      value: JSON.stringify(["a", "ghost"]),
+    });
     await store.invalidateTags(["stale"]);
-    await expect(store.get("a")).resolves.toEqual(page("three"));
+    await expect(store.get("a")).resolves.toEqual(cachedPage("three"));
     expect(entries.has("page-cache:tag:stale")).toBe(false);
-    await store.set("a", page("four"), { tags: [], ttlMs: 60_000 });
+    await store.set("a", cachedPage("four"), { tags: [], ttlMs: 60_000 });
     expect(entries.has("page-cache:tag:new")).toBe(false);
   });
 
   it("rebuilds missing, unreadable, and mixed tag indexes from empty", async () => {
     const { entries, kv } = fakeKv(),
       store = createKvPageCacheStore(kv);
-    await store.set("a", page("one"), { tags: ["fresh"], ttlMs: 60_000 });
-    expect(entries.get("page-cache:tag:fresh")).toBe(JSON.stringify(["a"]));
-    entries.set("page-cache:tag:broken", "{not json");
-    await store.set("b", page("two"), { tags: ["broken"], ttlMs: 60_000 });
-    expect(entries.get("page-cache:tag:broken")).toBe(JSON.stringify(["b"]));
-    entries.set("page-cache:tag:mixed", JSON.stringify([1, "ghost"]));
-    await store.set("c", page("three"), { tags: ["mixed"], ttlMs: 60_000 });
-    expect(entries.get("page-cache:tag:mixed")).toBe(JSON.stringify(["c"]));
+    await store.set("a", cachedPage("one"), { tags: ["fresh"], ttlMs: 60_000 });
+    expect(entries.get("page-cache:tag:fresh")?.value).toBe(JSON.stringify(["a"]));
+    entries.set("page-cache:tag:broken", { expirationTtl: undefined, value: "{not json" });
+    await store.set("b", cachedPage("two"), { tags: ["broken"], ttlMs: 60_000 });
+    expect(entries.get("page-cache:tag:broken")?.value).toBe(JSON.stringify(["b"]));
+    entries.set("page-cache:tag:mixed", {
+      expirationTtl: undefined,
+      value: JSON.stringify([1, "ghost"]),
+    });
+    await store.set("c", cachedPage("three"), { tags: ["mixed"], ttlMs: 60_000 });
+    expect(entries.get("page-cache:tag:mixed")?.value).toBe(JSON.stringify(["c"]));
   });
 
   it("removes envelopes whose value is not an object", async () => {
     const { entries, kv } = fakeKv(),
       store = createKvPageCacheStore(kv);
-    entries.set(
-      "page-cache:entry:scalar",
-      JSON.stringify({ expiresAt: Date.now() + 60_000, tags: [], value: 42 }),
-    );
-    entries.set(
-      "page-cache:entry:null",
-      JSON.stringify({ expiresAt: Date.now() + 60_000, tags: [], value: null }),
-    );
-    entries.set(
-      "page-cache:entry:badtags",
-      JSON.stringify({ expiresAt: Date.now() + 60_000, tags: "numbers", value: page("x") }),
-    );
+    entries.set("page-cache:entry:scalar", {
+      expirationTtl: undefined,
+      value: JSON.stringify({ expiresAt: Date.now() + 60_000, tags: [], value: 42 }),
+    });
+    entries.set("page-cache:entry:null", {
+      expirationTtl: undefined,
+      value: JSON.stringify({ expiresAt: Date.now() + 60_000, tags: [], value: null }),
+    });
+    entries.set("page-cache:entry:badtags", {
+      expirationTtl: undefined,
+      value: JSON.stringify({
+        expiresAt: Date.now() + 60_000,
+        tags: "numbers",
+        value: cachedPage("x"),
+      }),
+    });
     await expect(store.get("scalar")).resolves.toBeUndefined();
     await expect(store.get("null")).resolves.toBeUndefined();
     await expect(store.get("badtags")).resolves.toBeUndefined();
@@ -177,7 +154,7 @@ describe("createKvPageCacheStore awaiting kv operations", () => {
     gated.entries.set("page-cache:entry:a", envelope("one", ["old"]));
     gated.entries.set("page-cache:entry:b", envelope("two", ["old"]));
     gated.entries.set("page-cache:tag:old", JSON.stringify(["a", "b"]));
-    const overwriting = store.set("a", page("three"), { tags: [], ttlMs: 60_000 });
+    const overwriting = store.set("a", cachedPage("three"), { tags: [], ttlMs: 60_000 });
     await expectPending(overwriting);
     gated.release();
     await expectPending(overwriting);
@@ -192,7 +169,7 @@ describe("createKvPageCacheStore awaiting kv operations", () => {
     await invalidating;
     expect(gated.entries.has("page-cache:entry:b")).toBe(false);
     expect(gated.entries.has("page-cache:tag:old")).toBe(false);
-    const setting = store.set("c", page("four"), { tags: ["new"], ttlMs: 60_000 });
+    const setting = store.set("c", cachedPage("four"), { tags: ["new"], ttlMs: 60_000 });
     await expectPending(setting);
     gated.release();
     await expectPending(setting);
@@ -231,7 +208,7 @@ describe("createKvPageCacheStore awaiting kv operations", () => {
       emptyingStore = createKvPageCacheStore(emptying.kv);
     emptying.entries.set("page-cache:entry:a", envelope("one", ["old"]));
     emptying.entries.set("page-cache:tag:old", JSON.stringify(["a"]));
-    const overwritingEmpty = emptyingStore.set("a", page("two"), { tags: [], ttlMs: 60_000 });
+    const overwritingEmpty = emptyingStore.set("a", cachedPage("two"), { tags: [], ttlMs: 60_000 });
     await expectPending(overwritingEmpty);
     emptying.release();
     await overwritingEmpty;
@@ -248,7 +225,10 @@ describe("createKvPageCacheStore awaiting kv operations", () => {
     rewriting.entries.set("page-cache:entry:a", envelope("one", ["old"]));
     rewriting.entries.set("page-cache:entry:b", envelope("two", ["old"]));
     rewriting.entries.set("page-cache:tag:old", JSON.stringify(["a", "b"]));
-    const overwritingShared = rewritingStore.set("a", page("three"), { tags: [], ttlMs: 60_000 });
+    const overwritingShared = rewritingStore.set("a", cachedPage("three"), {
+      tags: [],
+      ttlMs: 60_000,
+    });
     await expectPending(overwritingShared);
     rewriting.release();
     await overwritingShared;
@@ -260,7 +240,7 @@ describe("createKvPageCacheStore awaiting kv operations", () => {
       store = createKvPageCacheStore(gated.kv);
     gated.entries.set("page-cache:entry:a", envelope("one", ["old"]));
     gated.entries.set("page-cache:tag:old", JSON.stringify(["a"]));
-    const overwriting = store.set("a", page("two"), { tags: [], ttlMs: 60_000 });
+    const overwriting = store.set("a", cachedPage("two"), { tags: [], ttlMs: 60_000 });
     await expectPending(overwriting);
     gated.release();
     await expectPending(overwriting);

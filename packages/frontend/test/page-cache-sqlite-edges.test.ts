@@ -4,18 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
-import type { CachedPage } from "../src/routing/page-cache.ts";
 import type { SqliteDriver } from "../src/sqlite/driver.ts";
 import { migrateSqliteSchema } from "../src/sqlite/schema.ts";
 import { createSqlitePageCacheStore, type SqlitePageCacheStore } from "../src/sqlite/store.ts";
-
-function page(title: string): CachedPage {
-  return {
-    meta: undefined,
-    page: { bodyHtml: `<p>${title}</p>`, islands: [] },
-    title,
-  };
-}
+import { cachedPage } from "./page-cache-contract.ts";
 
 interface TempStore {
   cleanup(): void;
@@ -97,18 +89,20 @@ describe("createSqlitePageCacheStore database settings", () => {
     while (!existsSync(ready)) {
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
     }
-    await temp.store.set("a", page("one"), { tags: [], ttlMs: 60_000 });
+    await temp.store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
     await exited;
-    await expect(temp.store.get("a")).resolves.toEqual(page("one"));
+    await expect(temp.store.get("a")).resolves.toEqual(cachedPage("one"));
     temp.cleanup();
   });
 
   it("cannot be used after close", async () => {
     const temp = tempStore();
-    await temp.store.set("a", page("one"), { tags: [], ttlMs: 60_000 });
+    await temp.store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
     temp.store.close();
     await expect(temp.store.get("a")).rejects.toThrow();
-    await expect(temp.store.set("b", page("two"), { tags: [], ttlMs: 60_000 })).rejects.toThrow();
+    await expect(
+      temp.store.set("b", cachedPage("two"), { tags: [], ttlMs: 60_000 }),
+    ).rejects.toThrow();
     await expect(temp.store.invalidateTags(["numbers"])).rejects.toThrow();
     rmSync(join(temp.path, ".."), { force: true, recursive: true });
   });
@@ -120,10 +114,10 @@ describe("createSqlitePageCacheStore row cleanup", () => {
       db = new DatabaseSync(temp.path);
     const insert = db.prepare("INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?)"),
       insertTag = db.prepare("INSERT INTO page_cache_tags (tag, key) VALUES (?, ?)");
-    insert.run("expired", JSON.stringify(page("old")), Date.now() - 1);
+    insert.run("expired", JSON.stringify(cachedPage("old")), Date.now() - 1);
     insert.run("blob", new Uint8Array([0, 1, 2]), Date.now() + 60_000);
     insert.run("broken", "{not json", Date.now() + 60_000);
-    insert.run("badexpiry", JSON.stringify(page("x")), "soon");
+    insert.run("badexpiry", JSON.stringify(cachedPage("x")), "soon");
     for (const key of ["expired", "blob", "broken", "badexpiry"]) {
       insertTag.run("numbers", key);
     }
@@ -139,12 +133,12 @@ describe("createSqlitePageCacheStore row cleanup", () => {
 
   it("sweeps expired entries and orphan tags on set and invalidate", async () => {
     const temp = tempStore();
-    await temp.store.set("a", page("old"), { tags: ["old"], ttlMs: 0 });
-    await temp.store.set("b", page("keep"), { tags: ["keep"], ttlMs: 60_000 });
+    await temp.store.set("a", cachedPage("old"), { tags: ["old"], ttlMs: 0 });
+    await temp.store.set("b", cachedPage("keep"), { tags: ["keep"], ttlMs: 60_000 });
     const db = new DatabaseSync(temp.path);
     db.prepare("INSERT INTO page_cache_tags (tag, key) VALUES (?, ?)").run("orphan", "ghost");
     db.close();
-    await temp.store.set("c", page("new"), { tags: ["new"], ttlMs: 60_000 });
+    await temp.store.set("c", cachedPage("new"), { tags: ["new"], ttlMs: 60_000 });
     expect(rawRows(temp.path, "SELECT key FROM page_cache ORDER BY key")).toEqual([
       { key: "b" },
       { key: "c" },
@@ -166,15 +160,17 @@ describe("createSqlitePageCacheStore row cleanup", () => {
       db = new DatabaseSync(temp.path);
     db.exec("DROP TABLE page_cache_tags");
     db.close();
-    await expect(temp.store.set("a", page("one"), { tags: [], ttlMs: 60_000 })).rejects.toThrow();
+    await expect(
+      temp.store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 }),
+    ).rejects.toThrow();
     const repair = new DatabaseSync(temp.path);
     repair.exec(
       "CREATE TABLE page_cache_tags (tag TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (tag, key))",
     );
     repair.exec("CREATE INDEX page_cache_tags_key ON page_cache_tags (key)");
     repair.close();
-    await temp.store.set("a", page("one"), { tags: ["numbers"], ttlMs: 60_000 });
-    await expect(temp.store.get("a")).resolves.toEqual(page("one"));
+    await temp.store.set("a", cachedPage("one"), { tags: ["numbers"], ttlMs: 60_000 });
+    await expect(temp.store.get("a")).resolves.toEqual(cachedPage("one"));
     temp.cleanup();
   });
 });
