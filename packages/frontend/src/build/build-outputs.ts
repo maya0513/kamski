@@ -17,6 +17,7 @@ import {
   loaderEntrySource,
   routeTypesSource,
 } from "./entry-sources.ts";
+import { pageCacheGenerationId } from "./page-cache-source.ts";
 import { serverEntrySource } from "./server-entry.ts";
 import type { buildRouteManifest } from "../routing/manifest.ts";
 import { renderDocument } from "../render/render.ts";
@@ -188,7 +189,7 @@ export async function writeServerEntry(args: {
       notfoundFile: args.manifest.notfoundFile,
       openapi: args.openapi,
       pageCacheFile: join(args.workDir, "page-cache.ts"),
-      pageCacheGeneration: crypto.randomUUID(),
+      pageCacheGeneration: pageCacheGenerationId(),
       pages: args.pages,
       root: args.root,
       routesDir: args.config.routesDir,

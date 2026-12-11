@@ -14,7 +14,7 @@ import {
   modulesRecordLines,
   type ServerModuleRef,
 } from "./generated-sources.ts";
-import { pageCacheSource } from "./page-cache-source.ts";
+import { pageCacheGenerationId, pageCacheSource } from "./page-cache-source.ts";
 import { ctxSource } from "./entry-sources.ts";
 import { renderFunctionsSource, runtimeFunctionsSource } from "./runtime-source.ts";
 import type { OpenApiOptions } from "@kamski-js/backend";
@@ -126,7 +126,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     ...feedsSource(feedsFiles),
     ...pageCacheSource(args.pageCacheFile, {
       dev: args.dev,
-      generation: args.pageCacheGeneration ?? crypto.randomUUID(),
+      generation: args.pageCacheGeneration ?? pageCacheGenerationId(),
       hasServerFile: args.serverFile !== null,
     }),
     "export const features = {",

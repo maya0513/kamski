@@ -4,7 +4,7 @@ import { bindPageCacheStore, currentPageCacheStore } from "../.kamski/page-cache
 import { call, logIn, makeApp } from "./helpers.ts";
 
 function cachedPage(title: string): CachedPage {
-  return { meta: undefined, page: { html: `<p>${title}</p>` }, title } as unknown as CachedPage;
+  return { meta: undefined, page: { bodyHtml: `<p>${title}</p>`, islands: [] }, title };
 }
 
 describe("page cache invalidation", () => {

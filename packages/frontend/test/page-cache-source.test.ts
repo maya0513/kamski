@@ -8,10 +8,10 @@ describe("pageCacheSource", () => {
       pageCacheSource("/app/.kamski/page-cache.ts", { generation: "gen-1", hasServerFile: false }),
     ).toEqual([
       'const pageCacheGeneration = "gen-1";',
-      "const pageCacheDecls = new Map<string, NormalizedPageCache>();",
+      "const pageCacheDecls = new Map<string, { declaration: NormalizedPageCache; keyPrefix: string }>();",
       "for (const [pattern, mod] of Object.entries(modules)) {",
       "  if (mod.cache !== undefined) {",
-      "    pageCacheDecls.set(pattern, normalizePageCache(pattern, mod.cache));",
+      String.raw`    pageCacheDecls.set(pattern, { declaration: normalizePageCache(pattern, mod.cache), keyPrefix: pageCacheGeneration + "\n" + pattern + "\n" });`,
       "  }",
       "}",
       'import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache as invalidateBoundPageCache } from "/app/.kamski/page-cache.ts";',
@@ -49,9 +49,7 @@ describe("pageCacheSource", () => {
       hasServerFile: true,
     });
     expect(lines).toContain("  assertPageCacheStoreDeclaration(pageCacheStoreDeclaration);");
-    expect(lines).toContain(
-      'const devPageCachePrefix = "dev:" + Date.now().toString(36) + ":" + Math.random().toString(36).slice(2) + ":";',
-    );
+    expect(lines).toContain('const devPageCachePrefix = "dev:" + crypto.randomUUID() + ":";');
     expect(lines).toContain(
       "      bindPageCacheStore(createPrefixedPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv), devPageCachePrefix));",
     );
@@ -94,7 +92,7 @@ describe("page cache build generation", () => {
     expect(first).toContain('const pageCacheGeneration = "gen-a";');
     expect(second).toContain('const pageCacheGeneration = "gen-b";');
     expect(runtimeFunctionsSource()).toContain(
-      String.raw`    const key = pageCacheGeneration + "\n" + cacheKeyFor(pattern, pathname, { declaration: cacheDecl, request });`,
+      "    const key = cacheKeyFor(cacheEntry.keyPrefix + pathname, request, cacheEntry.declaration);",
     );
   });
 });

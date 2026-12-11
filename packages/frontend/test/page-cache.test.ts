@@ -94,22 +94,30 @@ describe("PageCache", () => {
 });
 
 describe("cacheKeyFor and requestMayUseCache", () => {
+  const noVary = { tags: [], ttlMs: 1000, varyHeaders: [], varyQuery: [] },
+    plain = new Request("http://localhost/x");
+
   it("distinguishes patterns and paths", () => {
-    expect(cacheKeyFor("/users/[id]", "/users/7")).not.toBe(cacheKeyFor("/users/[id]", "/users/8"));
-    expect(cacheKeyFor("/a", "/a")).not.toBe(cacheKeyFor("/b", "/a"));
+    expect(cacheKeyFor("gen\n/users/[id]\n/users/7", plain, noVary)).not.toBe(
+      cacheKeyFor("gen\n/users/[id]\n/users/8", plain, noVary),
+    );
+    expect(cacheKeyFor("gen\n/a\n/a", plain, noVary)).not.toBe(
+      cacheKeyFor("gen\n/b\n/a", plain, noVary),
+    );
   });
 
   it("allows anonymous requests and refuses authenticated ones", () => {
-    expect(requestMayUseCache(new Request("http://localhost/x"))).toBe(true);
+    expect(requestMayUseCache(new Request("http://localhost/x"), noVary)).toBe(true);
     expect(
       requestMayUseCache(
-        new Request("http://localhost/x", { headers: { authorization: "Bearer t" } }),
+        new Request("http://localhost/x", { headers: { authorization: "Bearer token" } }),
+        noVary,
       ),
     ).toBe(false);
     expect(
-      requestMayUseCache(new Request("http://localhost/x", { headers: { cookie: "a=1" } })),
+      requestMayUseCache(new Request("http://localhost/x", { headers: { cookie: "a=1" } }), noVary),
     ).toBe(false);
-    expect(requestMayUseCache(new Request("http://localhost/x?q=1"))).toBe(false);
+    expect(requestMayUseCache(new Request("http://localhost/x?q=1"), noVary)).toBe(false);
   });
 
   it("keys declared vary dimensions and ignores undeclared query parameters", () => {
@@ -130,24 +138,22 @@ describe("cacheKeyFor and requestMayUseCache", () => {
       }),
       catEnglish = new Request("http://localhost/search?q=cat", {
         headers: { "accept-language": "en" },
-      });
-    expect(requestMayUseCache(cat, declaration)).toBe(true);
-    expect(cacheKeyFor("/search", "/search", { declaration, request: cat })).not.toBe(
-      cacheKeyFor("/search", "/search", { declaration, request: dog }),
-    );
-    expect(cacheKeyFor("/search", "/search", { declaration, request: cat })).toBe(
-      cacheKeyFor("/search", "/search", { declaration, request: catOtherTracking }),
-    );
-    expect(cacheKeyFor("/search", "/search", { declaration, request: cat })).not.toBe(
-      cacheKeyFor("/search", "/search", { declaration, request: catEnglish }),
-    );
-    expect(cacheKeyFor("/search", "/search")).toBe("/search\n/search");
-    expect(
-      cacheKeyFor("/search", "/search", {
-        declaration: { ...declaration, varyHeaders: [], varyQuery: [] },
-        request: cat,
       }),
-    ).toBe("/search\n/search");
+      prefix = "gen\n/search\n";
+    expect(requestMayUseCache(cat, declaration)).toBe(true);
+    expect(cacheKeyFor(`${prefix}/search`, cat, declaration)).not.toBe(
+      cacheKeyFor(`${prefix}/search`, dog, declaration),
+    );
+    expect(cacheKeyFor(`${prefix}/search`, cat, declaration)).toBe(
+      cacheKeyFor(`${prefix}/search`, catOtherTracking, declaration),
+    );
+    expect(cacheKeyFor(`${prefix}/search`, cat, declaration)).not.toBe(
+      cacheKeyFor(`${prefix}/search`, catEnglish, declaration),
+    );
+    expect(cacheKeyFor(`${prefix}/search`, cat, noVary)).toBe("gen\n/search\n/search");
+    expect(cacheKeyFor(`${prefix}/search`, cat, declaration)).toBe(
+      'gen\n/search\n/search\n[[["cat"]],["ja"]]',
+    );
   });
 });
 
@@ -353,7 +359,7 @@ describe("page cache in dev", () => {
       const second = await fetch(`${base}/cached`);
       expect(await second.text()).toContain("cached count 1");
       expect(devSetKeys()).toHaveLength(1);
-      expect(devSetKeys()[0]).toMatch(/^dev:[^:]+:[^:]+:[0-9a-f-]{36}\n\/cached\n\/cached$/u);
+      expect(devSetKeys()[0]).toMatch(/^dev:[0-9a-f-]{36}:[0-9a-f-]{36}\n\/cached\n\/cached$/u);
       const routeFile = join(app, "routes", "cached.tsx");
       const original = await readFile(routeFile, "utf8");
       await writeFile(routeFile, original.replace("cached count", "edited count"));

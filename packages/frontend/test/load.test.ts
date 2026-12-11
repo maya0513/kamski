@@ -269,6 +269,19 @@ describe("normalizePageCache", () => {
     }
   });
 
+  it("caps vary dimensions at 32 entries and dedupes tags", () => {
+    const many = Array.from({ length: 33 }, (_, i) => `v${i}`);
+    expect(() => normalizePageCache("/search", { ttlSeconds: 60, varyQuery: many })).toThrow(
+      "at most 32 varyQuery entries",
+    );
+    expect(() => normalizePageCache("/search", { ttlSeconds: 60, varyHeaders: many })).toThrow(
+      "at most 32 varyHeaders entries",
+    );
+    expect(
+      normalizePageCache("/cached", { tags: ["a", "a", "b", "a"], ttlSeconds: 60 }).tags,
+    ).toEqual(["a", "b"]);
+  });
+
   it("rejects tags that are not an array of non-empty strings", () => {
     const notArray = { tags: "numbers", ttlSeconds: 60 } as unknown as PageCacheDeclaration;
     expect(() => normalizePageCache("/cached", notArray)).toThrow(

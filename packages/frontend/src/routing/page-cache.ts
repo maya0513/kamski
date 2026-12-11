@@ -6,19 +6,38 @@ interface CacheEntry<T> {
   value: T;
   expiresAt: number;
   tags: readonly string[];
+  bytes: number;
+}
+
+export const MAX_PAGE_CACHE_BYTES = 32 * 1024 * 1024;
+
+function defaultSizeOf(value: unknown): number {
+  return typeof value === "string" ? value.length : 0;
 }
 
 export class PageCache<T> {
   private readonly entries = new Map<string, CacheEntry<T>>();
+  private readonly keysByTag = new Map<string, Set<string>>();
   private readonly maxEntries: number;
+  private readonly maxBytes: number;
+  private readonly sizeOf: (value: T) => number;
+  private totalBytes = 0;
 
-  public constructor(maxEntries = 1000) {
+  public constructor(
+    maxEntries = 1000,
+    maxBytes: number = MAX_PAGE_CACHE_BYTES,
+    sizeOf: (value: T) => number = defaultSizeOf,
+  ) {
     if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
       throw new TypeError("maxEntries must be a positive integer");
     }
+    if (!Number.isInteger(maxBytes) || maxBytes <= 0) {
+      throw new TypeError("maxBytes must be a positive integer");
+    }
     this.maxEntries = maxEntries;
+    this.maxBytes = maxBytes;
+    this.sizeOf = sizeOf;
   }
-  private readonly keysByTag = new Map<string, Set<string>>();
 
   private unindex(key: string, tags: readonly string[]): void {
     for (const tag of tags) {
@@ -32,14 +51,19 @@ export class PageCache<T> {
     }
   }
 
+  private remove(key: string, entry: CacheEntry<T>): void {
+    this.entries.delete(key);
+    this.totalBytes -= entry.bytes;
+    this.unindex(key, entry.tags);
+  }
+
   public get(key: string, now: number): T | undefined {
     const entry = this.entries.get(key);
     if (entry === undefined) {
       return undefined;
     }
     if (entry.expiresAt <= now) {
-      this.entries.delete(key);
-      this.unindex(key, entry.tags);
+      this.remove(key, entry);
       return undefined;
     }
     return entry.value;
@@ -50,21 +74,26 @@ export class PageCache<T> {
     value: T,
     options: { ttlMs: number; tags: readonly string[]; now: number },
   ): void {
-    const previous = this.entries.get(key);
+    const bytes = this.sizeOf(value),
+      previous = this.entries.get(key);
     if (previous !== undefined) {
-      this.unindex(key, previous.tags);
-      this.entries.delete(key);
-    } else if (this.entries.size >= this.maxEntries) {
-      const oldest = String(this.entries.keys().next().value);
-      const evicted = this.entries.get(oldest) as CacheEntry<T>;
-      this.entries.delete(oldest);
-      this.unindex(oldest, evicted.tags);
+      this.remove(key, previous);
+    }
+    if (bytes > this.maxBytes) {
+      return;
+    }
+    while (this.entries.size >= this.maxEntries || this.totalBytes + bytes > this.maxBytes) {
+      const oldest = String(this.entries.keys().next().value),
+        evicted = this.entries.get(oldest) as CacheEntry<T>;
+      this.remove(oldest, evicted);
     }
     this.entries.set(key, {
+      bytes,
       expiresAt: options.now + options.ttlMs,
       tags: [...options.tags],
       value,
     });
+    this.totalBytes += bytes;
     for (const tag of options.tags) {
       let keys = this.keysByTag.get(tag);
       if (keys === undefined) {
@@ -83,6 +112,7 @@ export class PageCache<T> {
         for (const key of keys) {
           const entry = this.entries.get(key) as CacheEntry<T>;
           this.entries.delete(key);
+          this.totalBytes -= entry.bytes;
           this.unindex(key, entry.tags);
         }
       }
@@ -92,6 +122,7 @@ export class PageCache<T> {
   public clear(): void {
     this.entries.clear();
     this.keysByTag.clear();
+    this.totalBytes = 0;
   }
 
   public get size(): number {
@@ -100,35 +131,32 @@ export class PageCache<T> {
 }
 
 export function cacheKeyFor(
-  pattern: string,
-  pathname: string,
-  vary?: { request: Request; declaration: NormalizedPageCache },
+  base: string,
+  request: Request,
+  declaration: NormalizedPageCache,
 ): string {
-  const base = `${pattern}\n${pathname}`;
-  if (vary === undefined) {
-    return base;
-  }
-  const { request, declaration } = vary;
   if (declaration.varyQuery.length === 0 && declaration.varyHeaders.length === 0) {
     return base;
   }
-  const url = new URL(request.url),
-    query = declaration.varyQuery.map((name) => [name, url.searchParams.getAll(name)]),
-    headers = declaration.varyHeaders.map((name) => [name, request.headers.get(name)]);
+  const searchParams =
+      declaration.varyQuery.length === 0 ? null : new URL(request.url).searchParams,
+    query =
+      searchParams === null ? [] : declaration.varyQuery.map((name) => searchParams.getAll(name)),
+    headers = declaration.varyHeaders.map((name) => request.headers.get(name));
   return `${base}\n${JSON.stringify([query, headers])}`;
 }
 
-export function requestMayUseCache(request: Request, declaration?: NormalizedPageCache): boolean {
+export function requestMayUseCache(request: Request, declaration: NormalizedPageCache): boolean {
   if (request.method !== "GET") {
     return false;
   }
   if (request.headers.get("authorization") !== null || request.headers.get("cookie") !== null) {
     return false;
   }
-  if (new URL(request.url).search === "") {
+  if (!request.url.includes("?")) {
     return true;
   }
-  return declaration !== undefined && declaration.varyQuery.length > 0;
+  return declaration.varyQuery.length > 0;
 }
 
 export interface CachedPage {
@@ -149,8 +177,21 @@ export interface PageCacheStore {
 
 export type PageCacheStoreDeclaration = PageCacheStore | ((env: unknown) => PageCacheStore);
 
-export function createMemoryPageCacheStore(): PageCacheStore {
-  const cache = new PageCache<CachedPage>();
+function cachedPageBytes(value: CachedPage): number {
+  let bytes = value.title.length + value.page.bodyHtml.length;
+  for (const island of value.page.islands) {
+    bytes += island.name.length + island.src.length + island.trigger.length + island.props.length;
+  }
+  if (value.meta !== undefined) {
+    bytes += JSON.stringify(value.meta).length;
+  }
+  return bytes;
+}
+
+export function createMemoryPageCacheStore(
+  maxBytes: number = MAX_PAGE_CACHE_BYTES,
+): PageCacheStore {
+  const cache = new PageCache<CachedPage>(1000, maxBytes, cachedPageBytes);
   return {
     get: async (key: string): Promise<CachedPage | undefined> => cache.get(key, Date.now()),
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
@@ -223,6 +264,24 @@ export function createPrefixedPageCacheStore(
   };
 }
 
+export function validateCachedPage(value: unknown): CachedPage | undefined {
+  if (typeof value !== "object" || value === null) {
+    return undefined;
+  }
+  const candidate = value as Record<string, unknown>,
+    page: unknown = candidate.page;
+  if (
+    typeof candidate.title !== "string" ||
+    typeof page !== "object" ||
+    page === null ||
+    typeof (page as Record<string, unknown>).bodyHtml !== "string" ||
+    !Array.isArray((page as Record<string, unknown>).islands)
+  ) {
+    return undefined;
+  }
+  return value as CachedPage;
+}
+
 export function decodeCachedPageRow(value: unknown, expiresAt: unknown): CachedPage | undefined {
   if (typeof expiresAt !== "number" || expiresAt <= Date.now()) {
     return undefined;
@@ -232,21 +291,7 @@ export function decodeCachedPageRow(value: unknown, expiresAt: unknown): CachedP
   }
   try {
     const parsed: unknown = JSON.parse(value);
-    if (typeof parsed !== "object" || parsed === null) {
-      return undefined;
-    }
-    const candidate = parsed as Record<string, unknown>,
-      page: unknown = candidate.page;
-    if (
-      typeof candidate.title !== "string" ||
-      typeof page !== "object" ||
-      page === null ||
-      typeof (page as Record<string, unknown>).bodyHtml !== "string" ||
-      !Array.isArray((page as Record<string, unknown>).islands)
-    ) {
-      return undefined;
-    }
-    return parsed as CachedPage;
+    return validateCachedPage(parsed);
   } catch {
     return undefined;
   }

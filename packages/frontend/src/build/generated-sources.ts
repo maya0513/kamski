@@ -194,6 +194,10 @@ export function layoutLines(layouts: readonly { pattern: string }[]): string[] {
     "  }",
     "}",
     `const layoutPatterns: string[] = ${JSON.stringify(layouts.map((l) => l.pattern))};`,
+    "const layoutChains = new Map<string, string[]>();",
+    "for (const pattern of Object.keys(modules)) {",
+    "  layoutChains.set(pattern, layoutPatternsFor(layoutPatterns, pattern).toReversed());",
+    "}",
   ];
 }
 

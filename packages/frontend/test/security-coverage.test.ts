@@ -75,7 +75,14 @@ describe("frontend security hardening coverage", () => {
       }),
     ).toThrow("32 tags");
     expect(() => redirect("/a b")).toThrow("controls");
-    expect(requestMayUseCache(new Request("http://localhost/x", { method: "HEAD" }))).toBe(false);
+    expect(
+      requestMayUseCache(new Request("http://localhost/x", { method: "HEAD" }), {
+        tags: [],
+        ttlMs: 1000,
+        varyHeaders: [],
+        varyQuery: [],
+      }),
+    ).toBe(false);
   });
 
   it("evicts page cache entries and rejects malformed cached rows", () => {
@@ -222,28 +229,37 @@ describe("mutation page cache", () => {
     });
     const base = { tags: [], ttlMs: 60_000 };
     expect(
-      cacheKeyFor("/search", "/search", {
-        declaration: { ...base, varyHeaders: [], varyQuery: [] },
-        request,
+      cacheKeyFor("gen\n/search\n/search", request, {
+        ...base,
+        varyHeaders: [],
+        varyQuery: [],
       }),
-    ).toBe("/search\n/search");
+    ).toBe("gen\n/search\n/search");
     expect(
-      cacheKeyFor("/search", "/search", {
-        declaration: { ...base, varyHeaders: [], varyQuery: ["q"] },
-        request,
+      cacheKeyFor("gen\n/search\n/search", request, {
+        ...base,
+        varyHeaders: [],
+        varyQuery: ["q"],
       }),
-    ).toContain('"q",["cat"]');
+    ).toBe('gen\n/search\n/search\n[[["cat"]],[]]');
     expect(
-      cacheKeyFor("/search", "/search", {
-        declaration: { ...base, varyHeaders: ["x-lang"], varyQuery: [] },
-        request,
+      cacheKeyFor("gen\n/search\n/search", request, {
+        ...base,
+        varyHeaders: ["x-lang"],
+        varyQuery: [],
       }),
-    ).toContain('"x-lang","ja"');
+    ).toBe('gen\n/search\n/search\n[[],["ja"]]');
     expect(requestMayUseCache(request, { ...base, varyHeaders: ["x-lang"], varyQuery: [] })).toBe(
       false,
     );
     expect(requestMayUseCache(request, { ...base, varyHeaders: [], varyQuery: ["q"] })).toBe(true);
-    expect(requestMayUseCache(new Request("http://localhost/search"))).toBe(true);
+    expect(
+      requestMayUseCache(new Request("http://localhost/search"), {
+        ...base,
+        varyHeaders: [],
+        varyQuery: [],
+      }),
+    ).toBe(true);
   });
 
   it("rejects every malformed cached page shape", () => {

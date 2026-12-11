@@ -114,7 +114,7 @@ describe("serverEntrySource runtime wiring", () => {
   it("wires the declared page cache into the runtime renderer", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain(
-      "pageCacheDecls.set(pattern, normalizePageCache(pattern, mod.cache));",
+      String.raw`pageCacheDecls.set(pattern, { declaration: normalizePageCache(pattern, mod.cache), keyPrefix: pageCacheGeneration + "\n" + pattern + "\n" });`,
     );
     expect(source).toContain(
       'import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache as invalidateBoundPageCache } from "/app/.kamski/page-cache.ts";',
@@ -123,10 +123,10 @@ describe("serverEntrySource runtime wiring", () => {
       "export async function invalidatePageCache(tags: string[]): Promise<void> {",
     );
     expect(source).toContain(
-      "if (cacheDecl !== undefined && requestMayUseCache(request, cacheDecl)) {",
+      "if (cacheEntry !== undefined && requestMayUseCache(request, cacheEntry.declaration)) {",
     );
     expect(source).toContain(
-      "await ensurePageCacheStore().set(key, result, { tags: cacheDecl.tags, ttlMs: cacheDecl.ttlMs });",
+      "await store.set(key, result, { tags: cacheEntry.declaration.tags, ttlMs: cacheEntry.declaration.ttlMs });",
     );
   });
 

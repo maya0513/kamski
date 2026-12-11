@@ -54,14 +54,17 @@ const pageRequest = new Request("http://localhost/live");
 const staticRequest = new Request("http://localhost/style.css");
 const missRequest = new Request("http://localhost/missing");
 
+await worker.fetch(pageRequest, env);
+await worker.fetch(missRequest, env);
+
 group("cloudflare worker fetch", () => {
-  bench("dynamic page", async () => {
+  bench("dynamic page (assets negative cache steady)", async () => {
     await worker.fetch(pageRequest, env);
   });
   bench("static hit (ASSETS stub)", async () => {
     await worker.fetch(staticRequest, env);
   });
-  bench("404 miss", async () => {
+  bench("404 miss (assets negative cache steady)", async () => {
     await worker.fetch(missRequest, env);
   });
 });

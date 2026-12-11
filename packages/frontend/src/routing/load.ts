@@ -58,6 +58,9 @@ function normalizeVaryNames(
   if (!Array.isArray(value)) {
     throw new TypeError(`cache for ${pattern} must declare ${field} as an array of strings`);
   }
+  if (value.length > 32) {
+    throw new TypeError(`cache for ${pattern} must declare at most 32 ${field} entries`);
+  }
   const names: string[] = [];
   for (const name of value) {
     if (typeof name !== "string" || name.length === 0) {
@@ -108,7 +111,7 @@ export function normalizePageCache(
     }
   }
   return {
-    tags: [...tags],
+    tags: [...new Set(tags)],
     ttlMs: declaration.ttlSeconds * 1000,
     varyHeaders: normalizeVaryNames(pattern, "varyHeaders", declaration.varyHeaders),
     varyQuery: normalizeVaryNames(pattern, "varyQuery", declaration.varyQuery),

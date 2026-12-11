@@ -1,5 +1,5 @@
 import type { KvNamespaceLike } from "@kamski-js/backend";
-import type { CachedPage, PageCacheStore } from "./page-cache.ts";
+import { validateCachedPage, type CachedPage, type PageCacheStore } from "./page-cache.ts";
 
 export interface KvPageCacheStoreOptions {
   prefix?: string;
@@ -121,16 +121,16 @@ function parseEnvelope(raw: string): Envelope | undefined {
   if (typeof parsed !== "object" || parsed === null) {
     return undefined;
   }
-  const envelope = parsed as Envelope;
+  const envelope = parsed as Envelope,
+    value = validateCachedPage(envelope.value);
   if (
     typeof envelope.expiresAt !== "number" ||
     !Array.isArray(envelope.tags) ||
-    typeof envelope.value !== "object" ||
-    (envelope.value as unknown) === null
+    value === undefined
   ) {
     return undefined;
   }
-  return envelope;
+  return { expiresAt: envelope.expiresAt, tags: envelope.tags, value };
 }
 
 function parseTagIndex(raw: string): string[] | undefined {

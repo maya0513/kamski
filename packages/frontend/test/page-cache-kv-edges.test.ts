@@ -68,9 +68,18 @@ describe("createKvPageCacheStore tag indexes", () => {
         value: cachedPage("x"),
       }),
     });
+    entries.set("page-cache:entry:badpage", {
+      expirationTtl: undefined,
+      value: JSON.stringify({
+        expiresAt: Date.now() + 60_000,
+        tags: [],
+        value: { page: { bodyHtml: 1, islands: [] }, title: "x" },
+      }),
+    });
     await expect(store.get("scalar")).resolves.toBeUndefined();
     await expect(store.get("null")).resolves.toBeUndefined();
     await expect(store.get("badtags")).resolves.toBeUndefined();
+    await expect(store.get("badpage")).resolves.toBeUndefined();
     expect(entries.size).toBe(0);
   });
 });
