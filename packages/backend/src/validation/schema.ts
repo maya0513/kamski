@@ -62,6 +62,8 @@ function toStandardIssue(issue: Issue): StandardIssue {
     : { message: issue.message, path: [...issue.path] };
 }
 
+const EMPTY_PATH: readonly PathSegment[] = Object.freeze([]);
+
 export function makeSchema<T, I = T>(
   check: Check<T>,
   description?: SchemaDescription,
@@ -69,14 +71,14 @@ export function makeSchema<T, I = T>(
   return {
     "~standard": {
       validate: (value: unknown): StandardResult<T> => {
-        const result = check(value, []);
+        const result = check(value, EMPTY_PATH);
         return result.ok ? { value: result.value } : { issues: result.issues.map(toStandardIssue) };
       },
       vendor: "kamski",
       version: 1,
     },
     ...(description === undefined ? {} : { description }),
-    run: (value: unknown): Result<T> => check(value, []),
+    run: (value: unknown): Result<T> => check(value, EMPTY_PATH),
     runAt: check,
   };
 }

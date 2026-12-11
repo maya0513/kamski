@@ -26,9 +26,18 @@ export default defineConfig({
     },
     {
       // 検証を通した input の組み立てが契約であり、型の表明はこの境界に限る。
+      // JSON 応答の組み立ては全応答の経路であり、手組みの方が速いことを計測済み。
       files: ["src/endpoints/endpoint.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
+        "unicorn/prefer-response-static-json": "off",
+      },
+    },
+    {
+      // 上限で打ち切る body の読み取りは逐次 read が仕組みそのもの。
+      files: ["src/endpoints/body.ts"],
+      rules: {
+        "no-await-in-loop": "off",
       },
     },
     {

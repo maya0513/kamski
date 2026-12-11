@@ -11,7 +11,7 @@ import {
   type Requirement,
 } from "./endpoint.ts";
 import { applyQueuedSetCookies } from "./queued-cookies.ts";
-import { typedSseResponse, type SseEventValidationError } from "../sse.ts";
+import { typedSseResponse } from "../sse.ts";
 import {
   hasHookCallbacks,
   notifyError,
@@ -22,7 +22,7 @@ import {
   type RequestSnapshot,
 } from "../server/hooks.ts";
 import { arrayFieldKeys, matchSegments, queryRecord, splitPath } from "../routing/match.ts";
-import type { Issue } from "../validation/schema.ts";
+import type { Issue, Result } from "../validation/schema.ts";
 import type { RouteEntry } from "./route-entry.ts";
 
 export type { Segment } from "../routing/path.ts";
@@ -46,6 +46,10 @@ interface RawInput {
 
 const EMPTY_QUERY: Record<string, string | string[]> = {};
 
+const PARAMS_PATH: readonly string[] = Object.freeze(["params"]);
+
+const QUERY_PATH: readonly string[] = Object.freeze(["query"]);
+
 interface EndpointRun {
   ctx: unknown;
   maxBodyBytes: number;
@@ -53,24 +57,59 @@ interface EndpointRun {
   snapshot: RequestSnapshot | null;
 }
 
-async function runEndpoint(entry: RouteEntry, raw: RawInput, run: EndpointRun): Promise<Response> {
-  const response = await runEndpointGuarded(entry, raw, run);
-  return applyQueuedSetCookies(raw.request, response);
+interface DeclarationState {
+  ok: boolean;
+  hasDeps: boolean;
 }
 
-async function runEndpointGuarded(
-  entry: RouteEntry,
-  raw: RawInput,
-  run: EndpointRun,
-): Promise<Response> {
+const declarationCache = new WeakMap<Endpoint, DeclarationState>();
+
+function declarationState(endpoint: Endpoint): DeclarationState {
+  const cached = declarationCache.get(endpoint);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const requires = endpoint.access.kind === "required" ? endpoint.access.requires : [];
+  let ok = true;
+  if (endpoint.access.kind === "required" && requires.length === 0) {
+    ok = false;
+  } else if (paramsDeclarationProblem(endpoint.segments, endpoint.input.params) !== null) {
+    ok = false;
+  } else if (
+    endpoint.access.kind === "required" &&
+    requirementDependenciesProblem(requires) !== null
+  ) {
+    ok = false;
+  }
+  const state: DeclarationState = {
+    hasDeps: requires.some((req) => req.dependsOn.length > 0),
+    ok,
+  };
+  declarationCache.set(endpoint, state);
+  return state;
+}
+
+function mergeIssueList(issues: Issue[] | null, list: Issue[]): Issue[] | null {
+  if (list.length === 0) {
+    return issues;
+  }
+  return issues === null ? [...list] : [...issues, ...list];
+}
+
+function mergeIssues(issues: Issue[] | null, result: Result<unknown>): Issue[] | null {
+  return result.ok ? issues : mergeIssueList(issues, result.issues);
+}
+
+async function runEndpoint(entry: RouteEntry, raw: RawInput, run: EndpointRun): Promise<Response> {
+  let response: Response | null = null;
   try {
-    return await runEndpointChecked(entry, raw, run);
+    response = await runEndpointChecked(entry, raw, run);
   } catch (error) {
     if (run.hooks !== undefined && run.snapshot !== null) {
       notifyError(run.hooks, { ctx: run.ctx, error, snapshot: run.snapshot });
     }
-    return json(500, { error: "internal_error" });
   }
+  return applyQueuedSetCookies(raw.request, response ?? json(500, { error: "internal_error" }));
 }
 
 async function runEndpointChecked(
@@ -79,60 +118,48 @@ async function runEndpointChecked(
   run: EndpointRun,
 ): Promise<Response> {
   const { endpoint } = entry;
-  if (entry.auth !== endpoint.access.kind) {
-    return json(403, { error: "forbidden" });
-  }
-  if (endpoint.access.kind === "required" && endpoint.access.requires.length === 0) {
-    return json(403, { error: "forbidden" });
-  }
-  if (paramsDeclarationProblem(endpoint.segments, endpoint.input.params) !== null) {
-    return json(403, { error: "forbidden" });
-  }
-  if (
-    endpoint.access.kind === "required" &&
-    requirementDependenciesProblem(endpoint.access.requires) !== null
-  ) {
+  const declarations = declarationState(endpoint);
+  if (entry.auth !== endpoint.access.kind || !declarations.ok) {
     return json(403, { error: "forbidden" });
   }
   const resolved: unknown[] = [];
   if (endpoint.access.kind === "required") {
-    const values = new Map<Requirement<unknown, unknown>>();
+    const values = declarations.hasDeps ? new Map<Requirement<unknown, unknown>>() : null;
     for (const req of endpoint.access.requires) {
-      const depValues = req.dependsOn.map((dep) => values.get(dep));
+      const depValues: unknown[] = [];
+      if (values !== null) {
+        for (const dep of req.dependsOn) {
+          depValues.push(values.get(dep));
+        }
+      }
       const result = await req.resolve(raw.request, run.ctx, depValues);
       if (!result.ok) {
         return result.response;
       }
-      values.set(req, result.value);
+      values?.set(req, result.value);
       resolved.push(result.value);
     }
   }
-  const spec = endpoint.input,
-    issues: Issue[] = [];
-  let paramsValue: unknown = {},
-    queryValue: unknown = {};
+  const spec = endpoint.input;
+  let issues: Issue[] | null = null;
+  let paramsValue: unknown = {};
+  let queryValue: unknown = {};
   if (spec.params !== undefined) {
-    const result = spec.params.runAt(raw.params, ["params"]);
-    if (result.ok) {
-      paramsValue = result.value;
-    } else {
-      issues.push(...result.issues);
-    }
+    const result = spec.params.runAt(raw.params, PARAMS_PATH);
+    paramsValue = result.ok ? result.value : paramsValue;
+    issues = mergeIssues(issues, result);
   }
   if (spec.query !== undefined) {
-    const result = spec.query.runAt(raw.query, ["query"]);
-    if (result.ok) {
-      queryValue = result.value;
-    } else {
-      issues.push(...result.issues);
-    }
+    const result = spec.query.runAt(raw.query, QUERY_PATH);
+    queryValue = result.ok ? result.value : queryValue;
+    issues = mergeIssues(issues, result);
   }
   const bodyOutcome = await readBodyValue(spec.body, raw.request, run.maxBodyBytes);
   if (bodyOutcome.response !== undefined) {
     return bodyOutcome.response;
   }
-  issues.push(...bodyOutcome.issues);
-  if (issues.length > 0) {
+  issues = mergeIssueList(issues, bodyOutcome.issues);
+  if (issues !== null) {
     return json(400, { error: "validation_failed", issues });
   }
   const value = await endpoint.handler(
@@ -140,11 +167,7 @@ async function runEndpointChecked(
     run.ctx,
     resolved,
   );
-  return valueResponse(endpoint.output, value, (error) => {
-    if (run.hooks !== undefined && run.snapshot !== null) {
-      notifyError(run.hooks, { ctx: run.ctx, error, snapshot: run.snapshot });
-    }
-  });
+  return valueResponse(endpoint.output, value, run);
 }
 
 function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
@@ -155,14 +178,14 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
   );
 }
 
-function valueResponse(
-  output: Endpoint["output"],
-  value: unknown,
-  onInvalidSseEvent: (error: SseEventValidationError) => void,
-): Response {
+function valueResponse(output: Endpoint["output"], value: unknown, run: EndpointRun): Response {
   if (isSseOutput(output)) {
     return isAsyncIterable(value)
-      ? typedSseResponse(output.events, value, onInvalidSseEvent)
+      ? typedSseResponse(output.events, value, (error) => {
+          if (run.hooks !== undefined && run.snapshot !== null) {
+            notifyError(run.hooks, { ctx: run.ctx, error, snapshot: run.snapshot });
+          }
+        })
       : json(500, { error: "response_validation_failed" });
   }
   if (isRawOutput(output)) {

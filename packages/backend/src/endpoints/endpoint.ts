@@ -306,5 +306,8 @@ export function endpoint(
 }
 
 export function json(status: number, value: unknown): Response {
-  return Response.json(value ?? null, { status });
+  return new Response(JSON.stringify(value ?? null), {
+    headers: { "content-type": "application/json" },
+    status,
+  });
 }

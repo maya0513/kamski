@@ -8,8 +8,12 @@ export interface BodyOutcome {
   issues: Issue[];
 }
 
+const NO_ISSUES: Issue[] = [];
+
+const BODY_PATH: readonly string[] = Object.freeze(["body"]);
+
 function parseJsonText(text: string): Result<unknown> {
-  if (text.trim() === "") {
+  if (!/\S/u.test(text)) {
     return { ok: true, value: undefined };
   }
   try {
@@ -30,7 +34,12 @@ function parseJsonText(text: string): Result<unknown> {
 
 const bodyEncoder = new TextEncoder();
 
+const bodyDecoder = new TextDecoder();
+
 function utf8LengthExceeds(text: string, limit: number): boolean {
+  if (text.length * 3 <= limit) {
+    return false;
+  }
   return bodyEncoder.encode(text).length > limit;
 }
 
@@ -52,41 +61,52 @@ type CappedBody =
   | { kind: "exceeded" }
   | { kind: "unavailable" };
 
-interface ChunkSink {
-  chunks: Uint8Array[];
-  total: number;
-  limit: number;
-}
-
 async function readBodyCapped(request: Request, limit: number): Promise<CappedBody> {
   const { body } = request;
   if (body === null) {
     return { kind: "unavailable" };
   }
-  const capped = await readChunks(body.getReader(), { chunks: [], limit, total: 0 });
-  return capped;
-}
-
-async function readChunks(
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  sink: ChunkSink,
-): Promise<CappedBody> {
-  const step = await reader.read();
-  if (step.done) {
-    const bytes = new Uint8Array(sink.total);
-    let offset = 0;
-    for (const chunk of sink.chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.byteLength;
+  const reader = body.getReader();
+  let chunks: Uint8Array[] | null = null;
+  let first: Uint8Array | null = null;
+  let total = 0;
+  for (;;) {
+    const step = await reader.read();
+    if (step.done) {
+      break;
     }
-    return { bytes, kind: "bytes" };
+    total += step.value.byteLength;
+    if (total > limit) {
+      return { kind: "exceeded" };
+    }
+    if (first === null) {
+      first = step.value;
+    } else if (chunks === null) {
+      chunks = [first, step.value];
+    } else {
+      chunks.push(step.value);
+    }
   }
-  sink.total += step.value.byteLength;
-  if (sink.total > sink.limit) {
-    return { kind: "exceeded" };
+  if (chunks === null) {
+    if (first === null) {
+      return { bytes: new Uint8Array(0), kind: "bytes" };
+    }
+    const { buffer } = first;
+    return {
+      bytes:
+        buffer instanceof ArrayBuffer
+          ? new Uint8Array(buffer, first.byteOffset, first.byteLength)
+          : new Uint8Array(first),
+      kind: "bytes",
+    };
   }
-  sink.chunks.push(step.value);
-  return readChunks(reader, sink);
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { bytes, kind: "bytes" };
 }
 
 async function readFormData(request: Request): Promise<FormData | null> {
@@ -98,12 +118,12 @@ async function readFormData(request: Request): Promise<FormData | null> {
 }
 
 function formDataRequest(request: Request, bytes: Uint8Array<ArrayBuffer>): Request {
-  const headers = new Headers();
   const contentType = request.headers.get("content-type");
-  if (contentType !== null) {
-    headers.set("content-type", contentType);
-  }
-  return new Request(request.url, { body: bytes, headers, method: request.method });
+  return new Request(request.url, {
+    body: bytes,
+    headers: contentType === null ? {} : { "content-type": contentType },
+    method: request.method,
+  });
 }
 
 async function readMultipartValue(
@@ -113,14 +133,14 @@ async function readMultipartValue(
 ): Promise<BodyOutcome> {
   const capped = await readBodyCapped(request, maxBodyBytes);
   if (capped.kind === "exceeded") {
-    return { issues: [], response: payloadTooLarge() };
+    return { issues: NO_ISSUES, response: payloadTooLarge() };
   }
   const form = await readFormData(
     capped.kind === "bytes" ? formDataRequest(request, capped.bytes) : request,
   );
   if (form === null) {
     return {
-      issues: [],
+      issues: NO_ISSUES,
       response: json(400, {
         error: "validation_failed",
         issues: [
@@ -150,11 +170,11 @@ async function readMultipartValue(
     }
   }
   if (totalBytes > maxBodyBytes) {
-    return { issues: [], response: payloadTooLarge() };
+    return { issues: NO_ISSUES, response: payloadTooLarge() };
   }
-  const result = schema.runAt(record, ["body"]);
+  const result = schema.runAt(record, BODY_PATH);
   if (result.ok) {
-    return { issues: [], value: result.value };
+    return { issues: NO_ISSUES, value: result.value };
   }
   return { issues: result.issues };
 }
@@ -165,33 +185,36 @@ export async function readBodyValue(
   maxBodyBytes: number,
 ): Promise<BodyOutcome> {
   if (spec === undefined) {
-    return { issues: [] };
+    return { issues: NO_ISSUES };
   }
   if (contentLengthExceeds(request, maxBodyBytes)) {
-    return { issues: [], response: payloadTooLarge() };
+    return { issues: NO_ISSUES, response: payloadTooLarge() };
   }
   if (isMultipartBody(spec)) {
     return readMultipartValue(spec.schema, request, maxBodyBytes);
   }
   const capped = await readBodyCapped(request, maxBodyBytes);
   if (capped.kind === "exceeded") {
-    return { issues: [], response: payloadTooLarge() };
+    return { issues: NO_ISSUES, response: payloadTooLarge() };
   }
-  const text =
-    capped.kind === "bytes" ? new TextDecoder().decode(capped.bytes) : await request.text();
+  const text = capped.kind === "bytes" ? bodyDecoder.decode(capped.bytes) : await request.text();
+  return jsonBodyOutcome(spec, text, maxBodyBytes);
+}
+
+function jsonBodyOutcome(spec: Schema<unknown>, text: string, maxBodyBytes: number): BodyOutcome {
   if (utf8LengthExceeds(text, maxBodyBytes)) {
-    return { issues: [], response: payloadTooLarge() };
+    return { issues: NO_ISSUES, response: payloadTooLarge() };
   }
   const parsed = parseJsonText(text);
   if (!parsed.ok) {
     return {
-      issues: [],
+      issues: NO_ISSUES,
       response: json(400, { error: "validation_failed", issues: parsed.issues }),
     };
   }
-  const result = spec.runAt(parsed.value, ["body"]);
+  const result = spec.runAt(parsed.value, BODY_PATH);
   if (result.ok) {
-    return { issues: [], value: result.value };
+    return { issues: NO_ISSUES, value: result.value };
   }
   return { issues: result.issues };
 }

@@ -45,18 +45,20 @@ export function array<S extends Schema<unknown>>(
         return failure(path, "not_an_array", `${fieldName(path)} は配列でなければなりません`);
       }
       const out: SchemaInfer<S>[] = [];
-      const issues: Issue[] = [];
+      let issues: Issue[] | null = null;
       const childPath: PathSegment[] = [...path, 0];
       for (let index = 0; index < value.length; index += 1) {
         childPath[path.length] = index;
         const result = item.runAt(value[index], childPath) as Result<SchemaInfer<S>>;
         if (result.ok) {
           out.push(result.value);
+        } else if (issues === null) {
+          issues = [...result.issues];
         } else {
           issues.push(...result.issues);
         }
       }
-      return issues.length > 0 ? { ok: false, issues } : { ok: true, value: out };
+      return issues === null ? { ok: true, value: out } : { ok: false, issues };
     },
     item.description === undefined ? undefined : { item: item.description, kind: "array" },
   );
@@ -109,8 +111,8 @@ export function object<Sh extends Shape>(
       );
     }
     const record = value as Record<string, unknown>,
-      out: Record<string, unknown> = {},
-      issues: Issue[] = [];
+      out: Record<string, unknown> = {};
+    let issues: Issue[] | null = null;
     const childPath: PathSegment[] = [...path, ""];
     for (const [key, sub] of entries) {
       if (Object.hasOwn(record, key)) {
@@ -120,14 +122,25 @@ export function object<Sh extends Shape>(
           if (result.value !== undefined) {
             out[key] = result.value;
           }
+        } else if (issues === null) {
+          issues = [...result.issues];
         } else {
           issues.push(...result.issues);
         }
       } else if (sub.isOptional !== true) {
-        issues.push({ path: [...path, key], code: "required", message: `${key} は必須です` });
+        const issue: Issue = {
+          path: [...path, key],
+          code: "required",
+          message: `${key} は必須です`,
+        };
+        if (issues === null) {
+          issues = [issue];
+        } else {
+          issues.push(issue);
+        }
       }
     }
-    return issues.length > 0 ? { ok: false, issues } : { ok: true, value: out as InferObject<Sh> };
+    return issues === null ? { ok: true, value: out as InferObject<Sh> } : { ok: false, issues };
   }, description);
 }
 

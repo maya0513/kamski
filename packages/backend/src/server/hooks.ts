@@ -33,15 +33,6 @@ export function responseSnapshot(response: Response): ResponseSnapshot {
   return Object.freeze({ headers: new Headers(response.headers), status: response.status });
 }
 
-function safely(call: () => void): boolean {
-  try {
-    call();
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export interface RequestNotice {
   snapshot: RequestSnapshot;
   ctx: unknown;
@@ -55,6 +46,15 @@ export interface ErrorNotice extends RequestNotice {
   error: unknown;
 }
 
+function safely(call: () => void): boolean {
+  try {
+    call();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function notifyRequest(hooks: DispatchHooks, notice: RequestNotice): void {
   safely(() => {
     hooks.onRequest?.(notice.snapshot, notice.ctx);
@@ -62,6 +62,9 @@ export function notifyRequest(hooks: DispatchHooks, notice: RequestNotice): void
 }
 
 export function notifyResponse(hooks: DispatchHooks, notice: ResponseNotice): void {
+  if (hooks.onResponse === undefined) {
+    return;
+  }
   safely(() => {
     hooks.onResponse?.(responseSnapshot(notice.response), notice.snapshot, notice.ctx);
   });

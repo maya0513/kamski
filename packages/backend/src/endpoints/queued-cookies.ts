@@ -22,8 +22,13 @@ export function queueResponseSetCookie(request: Request, setCookie: string): voi
   }
 }
 
+const NO_QUEUED: readonly string[] = Object.freeze([]);
+
 export function takeQueuedSetCookies(request: Request): readonly string[] {
-  const queued = queuedSetCookies.get(request) ?? [];
+  const queued = queuedSetCookies.get(request);
+  if (queued === undefined) {
+    return NO_QUEUED;
+  }
   queuedSetCookies.delete(request);
   return queued;
 }

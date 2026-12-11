@@ -64,3 +64,34 @@ describe("wrapped values and raw outputs", () => {
     await expect(res.json()).resolves.toEqual({ error: "response_validation_failed" });
   });
 });
+
+describe("combined input validation", () => {
+  it("collects params, query, and body issues in one response", async () => {
+    const ep = endpoint(
+      {
+        auth: "public",
+        input: {
+          body: v.object({ name: v.string({ minLength: 1 }) }),
+          params: v.object({ id: v.string({ minLength: 2 }) }),
+          query: v.object({ page: v.coerce.number() }),
+        },
+        method: "POST",
+        output: v.object({ ok: v.boolean() }),
+        path: "/shops/[id]",
+      },
+      async (): Promise<{ ok: boolean }> => ({ ok: true }),
+    );
+    const response = await caller([entryOf(ep)], null)("/shops/a?page=xyz", {
+      body: JSON.stringify({ name: "" }),
+      headers: { "content-type": "application/json" },
+      method: "POST",
+    });
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { issues: { path: string[] }[] };
+    expect(body.issues.map((issue) => issue.path)).toEqual([
+      ["params", "id"],
+      ["query", "page"],
+      ["body", "name"],
+    ]);
+  });
+});
