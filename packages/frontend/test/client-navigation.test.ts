@@ -200,6 +200,38 @@ describe("installClientNavigation", () => {
   });
 });
 
+describe("installClientNavigation sanitization", () => {
+  beforeEach(() => {
+    globalThis.history.pushState(null, "", "/");
+    document.title = "Start";
+  });
+
+  it("strips adjacent dangerous attributes without skipping any", async () => {
+    const anchor = setupLink("/next"),
+      html = [
+        "<!doctype html><html><head><title>Next</title></head><body>",
+        '<main><a href="javascript:alert(1)" onclick="x()" onmouseover="y()" srcdoc="<p>x</p>">bad</a>',
+        '<form action="data:text/html;base64,x"><button formaction="javascript:alert(2)">go</button></form>',
+        '<img src="data:text/html;base64,x" alt="x"><a href="/safe">safe</a></main>',
+        "</body></html>",
+      ].join(""),
+      parts = spies(html),
+      uninstall = installClientNavigation(parts);
+    click(anchor);
+    await flush();
+    const bad = document.body.querySelector("main a");
+    expect(bad?.getAttribute("href")).toBeNull();
+    expect(bad?.getAttribute("onclick")).toBeNull();
+    expect(bad?.getAttribute("onmouseover")).toBeNull();
+    expect(bad?.getAttribute("srcdoc")).toBeNull();
+    expect(document.body.querySelector("form")?.getAttribute("action")).toBeNull();
+    expect(document.body.querySelector("button")?.getAttribute("formaction")).toBeNull();
+    expect(document.body.querySelector("img")?.getAttribute("src")).toBeNull();
+    expect(document.body.querySelector('a[href="/safe"]')).not.toBeNull();
+    uninstall();
+  });
+});
+
 describe("installClientNavigation defaults", () => {
   beforeEach(() => {
     globalThis.history.pushState(null, "", "/");

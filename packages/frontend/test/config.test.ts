@@ -161,6 +161,9 @@ describe("resolveConfig cloudflare", () => {
     expect(() => resolveConfig({ cloudflare: { kvBindings: ["A", "A"] } })).toThrow(
       "contains a duplicate: A",
     );
+    expect(() => resolveConfig({ cloudflare: { kvBindings: ["__proto__"] } })).toThrow(
+      "must not contain __proto__",
+    );
   });
 
   it("keeps cloudflare d1 bindings off unless configured and validates their names", () => {

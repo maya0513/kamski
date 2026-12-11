@@ -68,6 +68,10 @@ describe("createApiClient", () => {
       query: { empty: [], n: [1, 2], tag: ["a", undefined, "b"] },
     });
     expect(calls[0]?.url).toBe("/api/health?n=1&n=2&tag=a&tag=b");
+    const second = stubFetch(jsonResponse(200, {})),
+      secondClient = makeClient(routes, { fetch: second.fetch });
+    await secondClient.request("GET /api/health", { query: { empty: [], skip: undefined } });
+    expect(second.calls[0]?.url).toBe("/api/health");
   });
 
   it("sends a JSON body with the declared headers", async () => {

@@ -41,6 +41,17 @@ export interface IslandCollector {
   instances: IslandInstance[];
 }
 
+const triggerTextByDefinition = new WeakMap<object, string>();
+
+function triggerTextFor(definition: IslandIdentity): string {
+  let text = triggerTextByDefinition.get(definition);
+  if (text === undefined) {
+    text = triggerToString(definition.trigger);
+    triggerTextByDefinition.set(definition, text);
+  }
+  return text;
+}
+
 export function createIslandCollector(resolveInfo?: IslandInfoResolver): IslandCollector {
   const instances: IslandInstance[] = [];
   return {
@@ -57,7 +68,7 @@ export function createIslandCollector(resolveInfo?: IslandInfoResolver): IslandC
         name: info.name,
         src: info.src,
         props: serialize(props),
-        trigger: triggerToString(definition.trigger),
+        trigger: triggerTextFor(definition),
       };
       instances.push(instance);
       return instance;

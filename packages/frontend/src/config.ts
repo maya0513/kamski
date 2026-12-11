@@ -31,6 +31,23 @@ const DEFAULT_CONFIG: KamskiConfig = {
   title: "kamski app",
 };
 
+const DIR_KEYS = [
+  "routesDir",
+  "islandsDir",
+  "outDir",
+  "publicDir",
+  "endpointsDir",
+  "feedsDir",
+  "imagesDir",
+] as const;
+
+const PATH_KEYS = [...DIR_KEYS, "serverFile"] as const;
+
+const IMAGE_KEYS = new Set(["widths", "quality", "transformer"]);
+const OPENAPI_KEYS = new Set(["title", "version", "file"]);
+const CLOUDFLARE_KEYS = new Set(["kvBindings", "d1Bindings"]);
+const RESERVED_BINDING_NAMES = new Set(["ASSETS", "__proto__", "constructor", "prototype"]);
+
 const CONFIG_KEYS = new Set([
   "routesDir",
   "islandsDir",
@@ -128,7 +145,7 @@ function normalizeSite(site: unknown): string {
 function validateImages(value: unknown): NonNullable<KamskiConfig["images"]> {
   assertRecord("images", value);
   const images = { ...value } as NonNullable<KamskiConfig["images"]>;
-  assertKnownKeys("images.", images, new Set(["widths", "quality", "transformer"]));
+  assertKnownKeys("images.", images, IMAGE_KEYS);
   if (images.widths !== undefined && !Array.isArray(images.widths)) {
     throw new Error("kamski config: images.widths must be an array");
   }
@@ -154,7 +171,7 @@ function validateImages(value: unknown): NonNullable<KamskiConfig["images"]> {
 
 function validateOpenApi(value: unknown): NonNullable<KamskiConfig["openapi"]> {
   assertRecord("openapi", value);
-  assertKnownKeys("openapi.", value, new Set(["title", "version", "file"]));
+  assertKnownKeys("openapi.", value, OPENAPI_KEYS);
   const title: unknown = value.title,
     version: unknown = value.version;
   assertNonEmptyString("openapi.title", title);
@@ -181,14 +198,9 @@ function validateBindingNames(
         `kamski config: cloudflare.${label} entries must be binding names (letters, digits, and underscores, not starting with a digit): ${name}`,
       );
     }
-    if (
-      name === "ASSETS" ||
-      name === "__proto__" ||
-      name === "constructor" ||
-      name === "prototype"
-    ) {
+    if (RESERVED_BINDING_NAMES.has(name)) {
       throw new Error(
-        `kamski config: cloudflare.${label} must not contain ASSETS, which is reserved for static assets`,
+        `kamski config: cloudflare.${label} must not contain ${name}: ASSETS is reserved for static assets, and __proto__, constructor, and prototype are reserved names`,
       );
     }
     if (seen.has(name)) {
@@ -207,30 +219,21 @@ function validateBindingNames(
 function validateCloudflare(value: unknown): NonNullable<KamskiConfig["cloudflare"]> {
   assertRecord("cloudflare", value);
   const cloudflare = { ...value } as NonNullable<KamskiConfig["cloudflare"]>;
-  assertKnownKeys("cloudflare.", cloudflare, new Set(["kvBindings", "d1Bindings"]));
+  assertKnownKeys("cloudflare.", cloudflare, CLOUDFLARE_KEYS);
   const kvNames = validateBindingNames("kvBindings", cloudflare.kvBindings, new Set());
   validateBindingNames("d1Bindings", cloudflare.d1Bindings, kvNames);
   return cloudflare;
 }
 
 function assertDirLayout(merged: KamskiConfig): void {
-  const dirKeys = [
-    "routesDir",
-    "islandsDir",
-    "outDir",
-    "publicDir",
-    "endpointsDir",
-    "feedsDir",
-    "imagesDir",
-  ] as const;
-  for (const key of dirKeys) {
+  for (const key of DIR_KEYS) {
     const first = String(merged[key].split("/").shift());
     if (first === ".git" || first === ".kamski" || first === "node_modules") {
       throw new Error(`kamski config: ${key} must not be inside ${first}: ${merged[key]}`);
     }
   }
-  for (const [i, aKey] of dirKeys.entries()) {
-    for (const [j, bKey] of dirKeys.entries()) {
+  for (const [i, aKey] of DIR_KEYS.entries()) {
+    for (const [j, bKey] of DIR_KEYS.entries()) {
       const a = merged[aKey],
         b = merged[bKey];
       if (
@@ -240,7 +243,7 @@ function assertDirLayout(merged: KamskiConfig): void {
         (a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`))
       ) {
         throw new Error(
-          `kamski config: ${dirKeys[i]} and ${dirKeys[j]} must not overlap: ${a} / ${b}`,
+          `kamski config: ${DIR_KEYS[i]} and ${DIR_KEYS[j]} must not overlap: ${a} / ${b}`,
         );
       }
     }
@@ -253,16 +256,7 @@ export function resolveConfig(partial?: Partial<KamskiConfig>): KamskiConfig {
     assertKnownKeys("", partial, CONFIG_KEYS);
   }
   const merged: KamskiConfig = { ...DEFAULT_CONFIG, ...partial };
-  for (const key of [
-    "routesDir",
-    "islandsDir",
-    "outDir",
-    "publicDir",
-    "endpointsDir",
-    "feedsDir",
-    "imagesDir",
-    "serverFile",
-  ] as const) {
+  for (const key of PATH_KEYS) {
     merged[key] = normalizeRelativePath(key, merged[key]);
   }
   assertDirLayout(merged);

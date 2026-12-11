@@ -73,8 +73,12 @@ export async function copyPublicFiles(args: {
   if (!existsSync(publicAbs)) {
     return;
   }
-  const publicFiles = await scanFiles(publicAbs);
-  await cp(publicAbs, args.outDir, { recursive: true });
+  const scanned = await scanFiles(publicAbs),
+    publicFiles = scanned.filter((file) => file !== "_headers");
+  await cp(publicAbs, args.outDir, {
+    filter: (source) => source !== join(publicAbs, "_headers"),
+    recursive: true,
+  });
   recordWritten(
     args.written,
     args.root,

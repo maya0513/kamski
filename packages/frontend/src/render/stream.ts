@@ -127,7 +127,9 @@ export function asyncSwap(id: number): void {
   src.remove();
 }
 
-export const ASYNC_SWAP_SCRIPT = `<script>globalThis.__kamskiAsync=${asyncSwap.toString()};</script>`;
+const ASYNC_SWAP_SOURCE = asyncSwap.toString();
+
+export const ASYNC_SWAP_SCRIPT = `<script>globalThis.__kamskiAsync=${ASYNC_SWAP_SOURCE};</script>`;
 
 export type CspNonce = (request: Request) => string | undefined;
 
@@ -136,7 +138,9 @@ function nonceAttribute(nonce: string | undefined): string {
 }
 
 function asyncSwapScript(nonce: string | undefined): string {
-  return `<script${nonceAttribute(nonce)}>globalThis.__kamskiAsync=${asyncSwap.toString()};</script>`;
+  return nonce === undefined
+    ? ASYNC_SWAP_SCRIPT
+    : `<script${nonceAttribute(nonce)}>globalThis.__kamskiAsync=${ASYNC_SWAP_SOURCE};</script>`;
 }
 
 export interface StreamRenderOptions {

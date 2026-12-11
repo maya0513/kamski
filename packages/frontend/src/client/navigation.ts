@@ -10,6 +10,29 @@ export interface ClientNavigationOptions {
   fallback?: NavigationFallback;
 }
 
+function sanitizeDocument(doc: Document): void {
+  for (const el of doc.querySelectorAll("script[src], iframe, object, embed, base")) {
+    el.remove();
+  }
+  for (const el of doc.querySelectorAll("*")) {
+    for (let i = el.attributes.length - 1; i >= 0; i -= 1) {
+      const attr = el.attributes[i] as Attr,
+        name = attr.name.toLowerCase();
+      if (name.startsWith("on") || name === "srcdoc") {
+        el.removeAttribute(attr.name);
+      } else if (name === "href" || name === "src" || name === "action" || name === "formaction") {
+        const value = attr.value.trim().toLowerCase();
+        if (
+          value.startsWith(`${String.fromCodePoint(106)}avascript:`) ||
+          value.startsWith("data:text/html")
+        ) {
+          el.removeAttribute(attr.name);
+        }
+      }
+    }
+  }
+}
+
 export function installClientNavigation(options?: ClientNavigationOptions): () => void {
   const fetchHtml =
       options?.fetchHtml ??
@@ -53,24 +76,7 @@ export function installClientNavigation(options?: ClientNavigationOptions): () =
         return true;
       }
       const doc = new DOMParser().parseFromString(html, "text/html");
-      for (const el of doc.querySelectorAll("script[src], iframe, object, embed, base")) {
-        el.remove();
-      }
-      for (const el of doc.querySelectorAll("*")) {
-        for (const attr of el.attributes) {
-          const name = attr.name.toLowerCase(),
-            value = attr.value.trim().toLowerCase();
-          if (
-            name.startsWith("on") ||
-            name === "srcdoc" ||
-            ((name === "href" || name === "src" || name === "action" || name === "formaction") &&
-              (value.startsWith(`${String.fromCodePoint(106)}avascript:`) ||
-                value.startsWith("data:text/html")))
-          ) {
-            el.removeAttribute(attr.name);
-          }
-        }
-      }
+      sanitizeDocument(doc);
       document.title = doc.title;
       document.body.replaceWith(doc.body);
       if (push) {

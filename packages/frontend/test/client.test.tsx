@@ -244,6 +244,18 @@ describe("mountIslands", () => {
   });
 });
 
+describe("mountIslands duplicate ids", () => {
+  it("mounts the first element when island ids are duplicated", async () => {
+    setupPage("load", { initial: 3 });
+    const duplicate = document.createElement("kamski-island");
+    duplicate.dataset.kamskiId = "0";
+    document.body.append(duplicate);
+    await expect(mountIslands({ importModule: importCounter })).resolves.toBe(1);
+    expect(document.querySelector("kamski-island button")?.textContent).toContain("count 3");
+    expect(duplicate.innerHTML).toBe("");
+  });
+});
+
 describe("client defineIsland", () => {
   it("keeps the definition and renders the component directly", () => {
     const Island = defineIsland(Counter);

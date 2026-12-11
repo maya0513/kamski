@@ -11,10 +11,10 @@ const KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/u;
 const NUMBER_PATTERN = /^-?\d+(?:\.\d+)?$/u;
 
 export function parseFrontmatter(source: string, file?: string): Frontmatter {
-  const lines = source.split("\n");
-  if (lines[0] !== "---") {
+  if (source !== "---" && !source.startsWith("---\n")) {
     return { data: {}, body: source };
   }
+  const lines = source.split("\n");
   let end = -1;
   for (let i = 1; i < lines.length; i += 1) {
     if (lines[i] === "---") {

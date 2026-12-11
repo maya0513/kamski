@@ -76,12 +76,36 @@ function encodeParamPart(part: string): string {
   return part === "." || part === ".." ? part.replaceAll(".", "%2E") : encodeURIComponent(part);
 }
 
-function buildUrl(path: string, input: ApiRequestInput): string {
-  const segments: string[] = [];
-  for (const segment of path.split("/")) {
+type RouteSegment =
+  | { kind: "static"; text: string }
+  | { kind: "param"; name: string }
+  | { kind: "catchAll"; name: string };
+
+function parseRouteSegments(path: string): RouteSegment[] {
+  return path.split("/").map((segment): RouteSegment => {
     if (segment.startsWith("[...") && segment.endsWith("]")) {
-      const name = segment.slice(4, -1),
-        text = scalarText(paramValue(input, name, path), `param "${name}"`);
+      return { kind: "catchAll", name: segment.slice(4, -1) };
+    }
+    if (segment.startsWith("[") && segment.endsWith("]")) {
+      return { kind: "param", name: segment.slice(1, -1) };
+    }
+    return { kind: "static", text: segment };
+  });
+}
+
+interface PreparedRoute {
+  route: ApiRouteData;
+  segments: RouteSegment[];
+}
+
+function buildUrl(prepared: PreparedRoute, input: ApiRequestInput): string {
+  const segments: string[] = [];
+  for (const segment of prepared.segments) {
+    if (segment.kind === "catchAll") {
+      const text = scalarText(
+        paramValue(input, segment.name, prepared.route.path),
+        `param "${segment.name}"`,
+      );
       if (text !== "") {
         segments.push(
           text
@@ -90,29 +114,33 @@ function buildUrl(path: string, input: ApiRequestInput): string {
             .join("/"),
         );
       }
-    } else if (segment.startsWith("[") && segment.endsWith("]")) {
-      const name = segment.slice(1, -1),
-        text = scalarText(paramValue(input, name, path), `param "${name}"`);
+    } else if (segment.kind === "param") {
+      const text = scalarText(
+        paramValue(input, segment.name, prepared.route.path),
+        `param "${segment.name}"`,
+      );
       segments.push(encodeParamPart(text));
     } else {
-      segments.push(segment);
+      segments.push(segment.text);
     }
   }
-  const query = new URLSearchParams();
-  for (const [name, value] of Object.entries(input.query ?? {})) {
+  const joined = segments.join("/");
+  if (input.query === undefined) {
+    return joined;
+  }
+  const pairs: [string, string][] = [];
+  for (const [name, value] of Object.entries(input.query)) {
     if (Array.isArray(value)) {
       for (const item of value) {
         if (item !== undefined) {
-          query.append(name, scalarText(item, `query "${name}"`));
+          pairs.push([name, scalarText(item, `query "${name}"`)]);
         }
       }
     } else if (value !== undefined) {
-      query.append(name, scalarText(value, `query "${name}"`));
+      pairs.push([name, scalarText(value, `query "${name}"`)]);
     }
   }
-  const qs = query.toString(),
-    joined = segments.join("/");
-  return qs === "" ? joined : `${joined}?${qs}`;
+  return pairs.length === 0 ? joined : `${joined}?${new URLSearchParams(pairs).toString()}`;
 }
 
 function parseBody(text: string): unknown {
@@ -201,19 +229,19 @@ export function createApiClient<Map>(
   routes: readonly ApiRouteData[],
   options?: ApiClientOptions,
 ): ApiClient<Map> {
-  const byKey = new Map<string, ApiRouteData>();
+  const byKey = new Map<string, PreparedRoute>();
   for (const route of routes) {
     if (byKey.has(route.key)) {
       throw new Error(`duplicate endpoint key: ${route.key}`);
     }
-    byKey.set(route.key, route);
+    byKey.set(route.key, { route, segments: parseRouteSegments(route.path) });
   }
-  const routeFor = (key: string): ApiRouteData => {
-    const route = byKey.get(key);
-    if (route === undefined) {
+  const routeFor = (key: string): PreparedRoute => {
+    const prepared = byKey.get(key);
+    if (prepared === undefined) {
       throw new Error(`unknown endpoint key: ${key}`);
     }
-    return route;
+    return prepared;
   };
   const doFetch: ApiFetch =
       options?.fetch ??
@@ -222,11 +250,12 @@ export function createApiClient<Map>(
         return response;
       }),
     baseUrl = options?.baseUrl ?? "";
+  let baseIsSameOrigin: boolean | null = null;
   const openEventSource: ApiEventSourceFactory =
     options?.eventSource ?? ((url: string): ApiEventSource => new EventSource(url));
   const client: ApiClient<Map> = {
     form: <K extends keyof Map & string>(key: K): FormControls<FormValuesOf<Map[K]>> => {
-      const route = routeFor(key);
+      const { route } = routeFor(key);
       if (route.formUnavailable === true) {
         throw new Error(
           `form controls are unavailable for ${key}: the endpoint body schema cannot be described`,
@@ -238,7 +267,8 @@ export function createApiClient<Map>(
       key: K,
       input?: ApiCallInput<Map[K]>,
     ): Promise<ApiCallOutput<Map[K]>> => {
-      const route = routeFor(key);
+      const prepared = routeFor(key),
+        { route } = prepared;
       if (route.sse === true) {
         throw new Error(
           `endpoint ${key} is a server-sent events endpoint: use subscribe() instead of request()`,
@@ -248,12 +278,12 @@ export function createApiClient<Map>(
         headers: Record<string, string> = { ...options?.headers },
         init: RequestInit = { headers, method: route.method };
       const hasCsrfHeader = Object.keys(headers).some(
-          (name) => name.toLowerCase() === "x-csrf-token",
-        ),
-        baseIsSameOrigin =
-          baseUrl === "" ||
-          ("location" in globalThis &&
-            new URL(baseUrl, globalThis.location.href).origin === globalThis.location.origin);
+        (name) => name.toLowerCase() === "x-csrf-token",
+      );
+      baseIsSameOrigin ??=
+        baseUrl === "" ||
+        ("location" in globalThis &&
+          new URL(baseUrl, globalThis.location.href).origin === globalThis.location.origin);
       if (!hasCsrfHeader && baseIsSameOrigin) {
         const csrfToken = readCsrfToken(options?.csrfCookieName);
         if (csrfToken !== null) {
@@ -268,7 +298,7 @@ export function createApiClient<Map>(
           init.body = JSON.stringify(raw.body);
         }
       }
-      const response = await doFetch(`${baseUrl}${buildUrl(route.path, raw)}`, init);
+      const response = await doFetch(`${baseUrl}${buildUrl(prepared, raw)}`, init);
       return (await readResponse(response)) as ApiCallOutput<Map[K]>;
     },
     subscribe: <K extends SseKeyOf<Map>>(
@@ -276,13 +306,14 @@ export function createApiClient<Map>(
       handlers: SseHandlersOf<Map[K]>,
       input?: ApiCallInput<Map[K]>,
     ): SseSubscription => {
-      const route = routeFor(key);
+      const prepared = routeFor(key),
+        { route } = prepared;
       if (route.sse !== true) {
         throw new Error(
           `endpoint ${key} is not a server-sent events endpoint: use request() instead`,
         );
       }
-      const source = openEventSource(`${baseUrl}${buildUrl(route.path, input ?? {})}`),
+      const source = openEventSource(`${baseUrl}${buildUrl(prepared, input ?? {})}`),
         registered: { listener: SseListener; type: string }[] = [],
         onSourceError = (event: MessageEvent<string>): void => {
           handlers.onError?.(event);
