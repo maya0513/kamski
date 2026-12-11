@@ -3,33 +3,9 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { resolveConfig, type KamskiConfig } from "../src/config.ts";
-import { generateImages, resolveImageTransformer } from "../src/build/image-generation.ts";
-
-const FAKE_TRANSFORMER = `
-function parseSize(text) {
-  const [width, height] = text.split("x").map(Number);
-  return { height, width };
-}
-function blank(width, height) {
-  return { data: new Uint8ClampedArray(width * height * 4), height, width };
-}
-export const transformer = {
-  async decode(data) {
-    await Promise.resolve();
-    const { height, width } = parseSize(new TextDecoder().decode(data));
-    return blank(width, height);
-  },
-  async encode(image, format, quality) {
-    await Promise.resolve();
-    return new TextEncoder().encode("enc:" + format + ":" + image.width + "x" + image.height + ":q" + quality);
-  },
-  async resize(image, targetWidth) {
-    await Promise.resolve();
-    return blank(targetWidth, Math.max(1, Math.round((image.height * targetWidth) / image.width)));
-  },
-};
-`;
+import { resolveConfig } from "../src/config.ts";
+import { resolveImageTransformer } from "../src/build/image-generation.ts";
+import { FAKE_TRANSFORMER, makeImageApp, runGenerate } from "./image-helpers.ts";
 
 const COUNTING_TRANSFORMER = `
 function parseSize(text) {
@@ -57,33 +33,9 @@ export const transformer = {
 };
 `;
 
-async function makeApp(files: Record<string, string>): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "kamski-images-"));
-  await Promise.all(
-    Object.entries(files).map(async ([rel, content]) => {
-      const target = join(root, rel);
-      await mkdir(join(target, ".."), { recursive: true });
-      await writeFile(target, content);
-    }),
-  );
-  return root;
-}
-
-async function runGenerate(root: string, config: KamskiConfig) {
-  const staging = join(root, ".kamski");
-  const result = await generateImages({
-    config,
-    frameworkInternal: "/fw/internal.ts",
-    manifestFile: join(staging, "images.ts"),
-    root,
-    stagingDir: staging,
-  });
-  return { files: result.files, manifest: result.manifest, staging };
-}
-
 describe("generateImages default widths and variant naming", () => {
   it("uses the full default width ladder for a large image", async () => {
-    const root = await makeApp({
+    const root = await makeImageApp({
       "fake-transformer.ts": FAKE_TRANSFORMER,
       "images/hero.png": "1000x500",
     });
@@ -96,7 +48,7 @@ describe("generateImages default widths and variant naming", () => {
   });
 
   it("strips only the last extension when naming variants of a dotted file", async () => {
-    const root = await makeApp({
+    const root = await makeImageApp({
       "fake-transformer.ts": FAKE_TRANSFORMER,
       "images/my.photo.png": "1000x500",
     });
@@ -109,7 +61,7 @@ describe("generateImages default widths and variant naming", () => {
   });
 
   it("emits each format once when a configured width equals the intrinsic width", async () => {
-    const root = await makeApp({
+    const root = await makeImageApp({
       "fake-transformer.ts": FAKE_TRANSFORMER,
       "images/hero.png": "640x320",
     });
@@ -124,7 +76,7 @@ describe("generateImages default widths and variant naming", () => {
   it("does not resize for the intrinsic width target", async () => {
     const host = globalThis as Record<string, unknown>;
     host.resizeCalls = 0;
-    const root = await makeApp({
+    const root = await makeImageApp({
       "counting-transformer.ts": COUNTING_TRANSFORMER,
       "images/hero.png": "100x50",
     });
@@ -138,7 +90,9 @@ describe("generateImages default widths and variant naming", () => {
 
 describe("resolveImageTransformer member checks", () => {
   it("rejects a null transformer export with the contract message", async () => {
-    const root = await makeApp({ "null-transformer.ts": "export const transformer = null;\n" });
+    const root = await makeImageApp({
+      "null-transformer.ts": "export const transformer = null;\n",
+    });
     await expect(
       resolveImageTransformer(
         root,
@@ -155,7 +109,7 @@ describe("resolveImageTransformer member checks", () => {
       "bad-pair.ts": `export const transformer = { decode: 1, encode: ${fn}, resize: 2 };\n`,
       "bad-resize.ts": `export const transformer = { decode: ${fn}, encode: ${fn}, resize: 3 };\n`,
     };
-    const root = await makeApp(cases);
+    const root = await makeImageApp(cases);
     await Promise.all(
       Object.keys(cases).map(async (file) => {
         await expect(
@@ -188,7 +142,7 @@ async function cacheEntries(root: string): Promise<string[]> {
 
 describe("generateImages cache placement", () => {
   it("does not create a cache for a custom transformer even when node_modules exists", async () => {
-    const root = await makeApp({
+    const root = await makeImageApp({
       "fake-transformer.ts": FAKE_TRANSFORMER,
       "images/hero.png": "100x50",
     });

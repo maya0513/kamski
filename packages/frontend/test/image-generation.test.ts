@@ -5,68 +5,17 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
 import { defaultImageTransformer } from "../src/build/image-codecs.ts";
-import { generateImages, resolveImageTransformer } from "../src/build/image-generation.ts";
-
-const FAKE_TRANSFORMER = `
-function parseSize(text) {
-  const [width, height] = text.split("x").map(Number);
-  return { height, width };
-}
-function blank(width, height) {
-  return { data: new Uint8ClampedArray(width * height * 4), height, width };
-}
-export const transformer = {
-  async decode(data) {
-    await Promise.resolve();
-    const { height, width } = parseSize(new TextDecoder().decode(data));
-    return blank(width, height);
-  },
-  async encode(image, format, quality) {
-    await Promise.resolve();
-    return new TextEncoder().encode("enc:" + format + ":" + image.width + "x" + image.height + ":q" + quality);
-  },
-  async resize(image, targetWidth) {
-    await Promise.resolve();
-    return blank(targetWidth, Math.max(1, Math.round((image.height * targetWidth) / image.width)));
-  },
-};
-`;
+import { resolveImageTransformer } from "../src/build/image-generation.ts";
+import { FAKE_TRANSFORMER, makeImageApp, runGenerate } from "./image-helpers.ts";
 
 const FAKE_TRANSFORMER_DEFAULT = FAKE_TRANSFORMER.replace(
   "export const transformer =",
   "export default",
 );
 
-async function makeApp(files: Record<string, string>): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "kamski-images-"));
-  await Promise.all(
-    Object.entries(files).map(async ([rel, content]) => {
-      const target = join(root, rel);
-      await mkdir(join(target, ".."), { recursive: true });
-      await writeFile(target, content);
-    }),
-  );
-  return root;
-}
-
-async function runGenerate(
-  root: string,
-  config: KamskiConfig,
-): Promise<{ manifest: unknown; files: string[]; staging: string }> {
-  const staging = join(root, ".kamski");
-  const result = await generateImages({
-    config,
-    frameworkInternal: "/fw/internal.ts",
-    manifestFile: join(staging, "images.ts"),
-    root,
-    stagingDir: staging,
-  });
-  return { files: result.files, manifest: result.manifest, staging };
-}
-
 describe("generateImages with no source images", () => {
   it("writes an empty manifest when the images directory does not exist", async () => {
-    const root = await makeApp({});
+    const root = await makeImageApp({});
     const { files, manifest, staging } = await runGenerate(root, resolveConfig({}));
     expect(manifest).toEqual({});
     expect(files).toEqual([]);
@@ -75,7 +24,7 @@ describe("generateImages with no source images", () => {
   });
 
   it("ignores files that are not images", async () => {
-    const root = await makeApp({ "images/notes.txt": "hello" });
+    const root = await makeImageApp({ "images/notes.txt": "hello" });
     const { files, manifest } = await runGenerate(root, resolveConfig({}));
     expect(manifest).toEqual({});
     expect(files).toEqual([]);
@@ -84,7 +33,7 @@ describe("generateImages with no source images", () => {
 
 describe("generateImages with a custom transformer", () => {
   it("generates webp and original-format variants below the intrinsic width", async () => {
-    const root = await makeApp({
+    const root = await makeImageApp({
       "fake-transformer.ts": FAKE_TRANSFORMER,
       "images/hero.png": "1000x500",
     });
@@ -123,7 +72,7 @@ describe("generateImages with a custom transformer", () => {
   });
 
   it("uses the default widths and quality when not configured", async () => {
-    const root = await makeApp({
+    const root = await makeImageApp({
       "fake-transformer.ts": FAKE_TRANSFORMER,
       "images/small.png": "100x50",
     });
@@ -144,7 +93,7 @@ describe("generateImages with a custom transformer", () => {
   });
 
   it("handles webp and jpeg sources and nested directories", async () => {
-    const root = await makeApp({
+    const root = await makeImageApp({
       "fake-transformer.ts": FAKE_TRANSFORMER,
       "images/blog/photo.jpg": "400x200",
       "images/icon.webp": "64x64",
@@ -175,7 +124,7 @@ describe("generateImages with a custom transformer", () => {
   });
 
   it("accepts a default export as the transformer", async () => {
-    const root = await makeApp({
+    const root = await makeImageApp({
       "fake-transformer.ts": FAKE_TRANSFORMER_DEFAULT,
       "images/hero.png": "10x10",
     });
@@ -187,14 +136,14 @@ describe("generateImages with a custom transformer", () => {
 
 describe("resolveImageTransformer", () => {
   it("returns the default transformer when none is configured", async () => {
-    const root = await makeApp({});
+    const root = await makeImageApp({});
     await expect(resolveImageTransformer(root, resolveConfig({}))).resolves.toBe(
       defaultImageTransformer,
     );
   });
 
   it("rejects modules that do not export a transformer", async () => {
-    const root = await makeApp({
+    const root = await makeImageApp({
       "bad-empty.ts": "export const nothing = 1;\n",
       "bad-shape.ts": "export const transformer = { decode: 1, encode: 2, resize: 3 };\n",
       "bad-partial.ts": "export const transformer = { decode: async () => null };\n",

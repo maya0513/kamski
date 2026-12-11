@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { useSignal } from "@preact/signals";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   mountIslands,
@@ -7,38 +6,12 @@ import {
   SerializeError,
   SignalDeserializeError,
 } from "../src/client/client.ts";
-import { serialize } from "../src/serializer.ts";
-
-function Counter(props: { initial: number }) {
-  const count = useSignal(props.initial);
-  return (
-    <button type="button" onClick={() => (count.value += 1)}>
-      count {count.value}
-    </button>
-  );
-}
-
-function setupPage(trigger: string, props: unknown, options?: { ssr?: string; src?: string }) {
-  const ssr = options?.ssr ?? '<button type="button">count 3</button>';
-  const src = options?.src ?? "/assets/islands/Counter.js";
-  document.body.innerHTML = [
-    `<kamski-island data-kamski-island="Counter" data-kamski-id="0" data-kamski-trigger="${trigger}">${ssr}</kamski-island>`,
-    `<script type="application/json" data-kamski-payload>${JSON.stringify([
-      { id: 0, name: "Counter", src, props: serialize(props), trigger },
-    ])}</script>`,
-  ].join("");
-}
+import { importCounter, setupPage } from "./client-helpers.tsx";
 
 afterEach(() => {
   document.body.innerHTML = "";
   vi.restoreAllMocks();
 });
-
-async function importCounter(src: string): Promise<unknown> {
-  expect(src).toBe("/assets/islands/Counter.js");
-  await Promise.resolve();
-  return { default: Counter };
-}
 
 describe("scheduleHydration", () => {
   it("runs idle tasks via requestIdleCallback when available", () => {
