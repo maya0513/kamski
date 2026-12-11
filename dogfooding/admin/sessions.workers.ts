@@ -1,10 +1,9 @@
 import {
   createD1SessionStore,
+  createDeferredSessionStore,
   createSessionManager,
   type D1DatabaseLike,
   type SessionStore,
-  type SessionStoreEntry,
-  type SessionStoreSetOptions,
 } from "@kamski-js/backend";
 import type { Role } from "./data.ts";
 
@@ -14,37 +13,16 @@ export interface SessionData {
   userId: string;
 }
 
-let bound: SessionStore<SessionData> | undefined;
+const deferred = createDeferredSessionStore<SessionData, D1DatabaseLike>({
+  binding: "DB",
+  create: (db) => createD1SessionStore<SessionData>(db),
+  kind: "d1",
+});
 
-function requireBound(): SessionStore<SessionData> {
-  if (bound === undefined) {
-    throw new Error(
-      "the DB d1 binding is not bound: declare cloudflare.d1Bindings in kamski.config.ts and let createCtx receive the worker env",
-    );
-  }
-  return bound;
-}
-
-export const sessionStore: SessionStore<SessionData> = {
-  delete: async (id: string): Promise<void> => requireBound().delete(id),
-  get: async (id: string): Promise<SessionStoreEntry<SessionData> | undefined> =>
-    requireBound().get(id),
-  set: async (id: string, data: SessionData, options?: SessionStoreSetOptions): Promise<void> =>
-    requireBound().set(id, data, options),
-};
+export const sessionStore: SessionStore<SessionData> = deferred.store;
 
 export function bindSessionEnv(env: unknown): void {
-  if (bound !== undefined) {
-    return;
-  }
-  const db =
-    typeof env === "object" && env !== null ? (env as { DB?: D1DatabaseLike }).DB : undefined;
-  if (db === undefined) {
-    throw new Error(
-      "the DB d1 binding is missing from the worker env: declare cloudflare.d1Bindings in kamski.config.ts",
-    );
-  }
-  bound = createD1SessionStore<SessionData>(db);
+  deferred.bind(env);
 }
 
 export const sessions = createSessionManager<SessionData>({

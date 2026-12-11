@@ -79,6 +79,12 @@ export { createSessionManager } from "./session.ts";
 export type { Session, SessionContext, SessionManager, SessionManagerOptions } from "./session.ts";
 export { parseCookies } from "./session-cookies.ts";
 export { createMemorySessionStore } from "./session-store.ts";
+export { createDeferredSessionStore, requireWorkerBinding } from "./bindings.ts";
+export type {
+  DeferredSessionStore,
+  DeferredSessionStoreOptions,
+  WorkerBindingKind,
+} from "./bindings.ts";
 export type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "./session-store.ts";
 export type { SlidingExpirationOptions } from "./session-sliding.ts";
 export { file, v } from "./validation/composite.ts";
