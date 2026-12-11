@@ -23,6 +23,10 @@
     "reason": "等価: parsed がオブジェクトでない場合でも、null は別条件で弾かれ、原始値では envelope.expiresAt が undefined となり後段の型判定で弾かれるため結果は変わらない",
     "where": "src/routing/page-cache-kv.ts:121:37 parsed === null -> false"
   },
+  "1j4rusntcom": {
+    "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない",
+    "where": "src/build/workers-variants.ts:190:17 await args.buildBundle(workersEntry, [workersVariantPlugin(… -> args.buildBundle(workersEntry, [workersVariantPlugin(args.p…"
+  },
   "1knqrt03iqi": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/router.ts:74:7 !part.includes(\"%\") -> false"
