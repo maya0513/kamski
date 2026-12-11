@@ -1,5 +1,6 @@
 import { h, type ComponentChildren, type ComponentType } from "preact";
-import type { HydrateTrigger, IslandComponent, IslandDefinition } from "../render/island.ts";
+import type { IslandComponent, IslandDefinition } from "../render/island.ts";
+import type { HydrateTrigger } from "../render/island-trigger.ts";
 
 export function defineIsland<Props extends object>(
   component: ComponentType<Props>,

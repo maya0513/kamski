@@ -1,5 +1,9 @@
 import { h, hydrate, render, type ComponentType } from "preact";
-import { parseTrigger, type HydrateTrigger, type IslandInstance } from "../render/island.ts";
+import {
+  parseTrigger,
+  type HydrateTrigger,
+  type IslandInstance,
+} from "../render/island-trigger.ts";
 import { decodeEncoded } from "../serializer-decode.ts";
 import { DEFAULT_MAX_DEPTH, SerializeError, SignalDeserializeError } from "../serializer-format.ts";
 

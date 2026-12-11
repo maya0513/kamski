@@ -259,6 +259,7 @@ export default defineConfig({
     "src/client/jsx-runtime.ts",
     "src/serializer-legacy.ts",
     "src/serializer-format.ts",
+    "src/render/island-trigger.ts",
     "src/vite.ts",
     "src/build/build.ts",
     "src/dev/dev.ts",

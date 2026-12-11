@@ -1,4 +1,4 @@
-import type { HydrateTrigger } from "../render/island.ts";
+import type { HydrateTrigger } from "../render/island-trigger.ts";
 
 interface IdleDeadlineHost {
   requestIdleCallback?(callback: () => void): number;

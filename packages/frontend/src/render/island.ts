@@ -7,30 +7,14 @@ import {
 } from "preact";
 import { useContext } from "preact/hooks";
 import { serialize } from "../serializer.ts";
+import { triggerToString, type HydrateTrigger, type IslandInstance } from "./island-trigger.ts";
 
-export type HydrateTrigger = "load" | "idle" | "visible" | "only" | { media: string };
-
-export function triggerToString(trigger: HydrateTrigger): string {
-  return typeof trigger === "string" ? trigger : `media:${trigger.media}`;
-}
-
-export function parseTrigger(text: string): HydrateTrigger {
-  if (text === "load" || text === "idle" || text === "visible" || text === "only") {
-    return text;
-  }
-  if (text.startsWith("media:")) {
-    return { media: text.slice("media:".length) };
-  }
-  throw new Error(`unknown hydrate trigger: ${text}`);
-}
-
-export interface IslandInstance {
-  id: number;
-  name: string;
-  src: string;
-  trigger: string;
-  props: string;
-}
+export {
+  parseTrigger,
+  triggerToString,
+  type HydrateTrigger,
+  type IslandInstance,
+} from "./island-trigger.ts";
 
 export interface IslandInfo {
   name: string;
