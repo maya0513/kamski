@@ -267,6 +267,7 @@ export default defineConfig({
     "src/serializer-legacy.ts",
     "src/serializer-format.ts",
     "src/render/island-trigger.ts",
+    "src/render/markdown.ts",
     "src/vite.ts",
     "src/build/build.ts",
     "src/dev/dev.ts",

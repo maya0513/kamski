@@ -20,6 +20,7 @@ describe("serverEntrySource without feed files", () => {
       endpointsFiles: [],
       errorFile: null,
       frameworkInternal: "/fw/internal.ts",
+      frameworkMarkdown: "/fw/render/markdown.ts",
       pageCacheFile: "/app/.kamski/page-cache.ts",
       imagesManifestFile: "/app/.kamski/images.ts",
       islandFiles: [],

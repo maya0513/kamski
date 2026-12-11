@@ -162,7 +162,7 @@ export async function writeServerEntry(args: {
   pages: ReturnType<typeof buildRouteManifest>["routes"];
   backendInputs: BackendInputs;
   feedsFiles: string[];
-  framework: Pick<FrameworkEntries, "index" | "internal">;
+  framework: Pick<FrameworkEntries, "index" | "internal" | "markdown">;
   islandFiles: string[];
   islandsAbs: string;
   openapi: OpenApiOptions | null;
@@ -178,6 +178,7 @@ export async function writeServerEntry(args: {
       feedsAbsDir: join(args.root, args.config.feedsDir),
       feedsFiles: args.feedsFiles,
       frameworkInternal: args.framework.internal,
+      frameworkMarkdown: args.framework.markdown,
       imagesManifestFile: join(args.workDir, "images.ts"),
       islandFiles: args.islandFiles,
       islandsAbsDir: args.islandsAbs,

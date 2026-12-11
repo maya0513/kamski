@@ -30,6 +30,7 @@ interface ServerEntrySourceArgs {
   islandFiles: string[];
   islandsAbsDir: string;
   frameworkInternal: string;
+  frameworkMarkdown: string;
   middlewareFile?: string | null;
   endpointsFiles: string[];
   endpointsAbsDir: string;
@@ -56,7 +57,6 @@ function frameworkImportLines(args: ServerEntrySourceArgs, feedsFiles: string[])
     "  createPrefixedPageCacheStore,",
     "  expandStaticPaths,",
     "  layoutPatternsFor,",
-    "  markdownRoute,",
     "  normalizePageCache,",
     "  renderPageResolved,",
     "  renderPageStream,",
@@ -78,6 +78,9 @@ function frameworkImportLines(args: ServerEntrySourceArgs, feedsFiles: string[])
     "  type RuntimeHooks,",
     "  type RuntimeStreamResult,",
     `} from ${JSON.stringify(args.frameworkInternal)};`,
+    ...(args.pages.some((page) => page.markdown === true)
+      ? [`import { markdownRoute } from ${JSON.stringify(args.frameworkMarkdown)};`]
+      : []),
   ];
 }
 

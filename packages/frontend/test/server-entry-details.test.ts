@@ -12,6 +12,7 @@ function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[
     feedsAbsDir: "/app/feeds",
     feedsFiles: [],
     frameworkInternal: "/fw/internal.ts",
+    frameworkMarkdown: "/fw/render/markdown.ts",
     pageCacheFile: "/app/.kamski/page-cache.ts",
     imagesManifestFile: "/app/.kamski/images.ts",
     islandFiles: [],
@@ -47,6 +48,7 @@ describe("serverEntrySource backend imports", () => {
       endpointsFiles: ["health.ts"],
       errorFile: null,
       frameworkInternal: "/fw/internal.ts",
+      frameworkMarkdown: "/fw/render/markdown.ts",
       pageCacheFile: "/app/.kamski/page-cache.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",
@@ -73,6 +75,7 @@ describe("serverEntrySource backend imports", () => {
       endpointsFiles: [],
       errorFile: null,
       frameworkInternal: "/fw/internal.ts",
+      frameworkMarkdown: "/fw/render/markdown.ts",
       pageCacheFile: "/app/.kamski/page-cache.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",
@@ -107,6 +110,7 @@ describe("serverEntrySource generated text details", () => {
       errorFile: null,
       feedsFiles: ["blog.ts"],
       frameworkInternal: "/fw/internal.ts",
+      frameworkMarkdown: "/fw/render/markdown.ts",
       pageCacheFile: "/app/.kamski/page-cache.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",
@@ -125,6 +129,16 @@ describe("serverEntrySource generated text details", () => {
     expect(withoutFeeds).not.toContain("renderFeed,");
   });
 
+  it("imports markdownRoute only when a markdown page exists", () => {
+    const withoutMarkdown = entryWith([{ pattern: "/", file: "index.tsx" }]);
+    expect(withoutMarkdown).not.toContain("markdownRoute");
+    const withMarkdown = entryWith([
+      { pattern: "/guide", file: "guide.md", markdown: true },
+      { pattern: "/", file: "index.tsx" },
+    ]);
+    expect(withMarkdown).toContain('import { markdownRoute } from "/fw/render/markdown.ts";');
+  });
+
   it("marks the environment as bound inside bindEnv for apps with a server file", () => {
     const source = serverEntrySource({
       appFile: null,
@@ -132,6 +146,7 @@ describe("serverEntrySource generated text details", () => {
       endpointsFiles: [],
       errorFile: null,
       frameworkInternal: "/fw/internal.ts",
+      frameworkMarkdown: "/fw/render/markdown.ts",
       pageCacheFile: "/app/.kamski/page-cache.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",
@@ -153,6 +168,7 @@ describe("serverEntrySource generated text details", () => {
       endpointsFiles: ["health.ts"],
       errorFile: null,
       frameworkInternal: "/fw/internal.ts",
+      frameworkMarkdown: "/fw/render/markdown.ts",
       pageCacheFile: "/app/.kamski/page-cache.ts",
       islandFiles: [],
       islandsAbsDir: "/app/islands",

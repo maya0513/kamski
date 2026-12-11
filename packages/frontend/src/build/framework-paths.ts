@@ -46,6 +46,7 @@ export interface FrameworkEntries {
   index: string;
   client: string;
   internal: string;
+  markdown: string;
 }
 
 function entryFile(here: string, parts: readonly string[]): string {
@@ -58,6 +59,7 @@ export function frameworkEntries(here: string = frameworkDir()): FrameworkEntrie
     client: entryFile(here, ["client", "client"]),
     index: entryFile(here, ["index"]),
     internal: entryFile(here, ["internal"]),
+    markdown: entryFile(here, ["render", "markdown"]),
   };
 }
 
