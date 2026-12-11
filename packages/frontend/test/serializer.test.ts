@@ -222,8 +222,8 @@ describe("deserialize validation", () => {
     expect(() => deserialize('["bogus"]')).toThrow("invalid encoded value");
     expect(() => deserialize('["ref","__proto__"]')).toThrow("invalid encoded value");
     expect(() => deserialize('["arr",0,{}]')).toThrow("invalid encoded value");
-    expect(() => deserialize("42")).toThrow("invalid encoded value");
-    expect(() => deserialize('["arr",0,[42]]')).toThrow("invalid encoded value");
+    expect(deserialize("42")).toBe(42);
+    expect(deserialize('["arr",0,[42]]')).toEqual([42]);
     expect(() => deserialize('["str",42]')).toThrow("invalid encoded value");
     expect(() => deserialize('["bool","yes"]')).toThrow("invalid encoded value");
     expect(() => deserialize('["num","bogus"]')).toThrow("invalid encoded value");
@@ -238,6 +238,33 @@ describe("deserialize validation", () => {
     expect(() => deserialize(serialize(signal(1)))).toThrow(
       "deserializing a signal requires a createSignal option",
     );
+  });
+  it("encodes primitives inline and dates as epoch milliseconds", () => {
+    expect(serialize({ a: "x", b: true, n: 1, z: null })).toBe(
+      '["obj",0,[["a","x"],["b",true],["n",1],["z",null]]]',
+    );
+    expect(serialize("x")).toBe('"x"');
+    expect(serialize(new Date("2026-11-26T00:00:00.000Z"))).toBe(
+      `["date",${Date.parse("2026-11-26T00:00:00.000Z")}]`,
+    );
+    expect(deserialize('"x"')).toBe("x");
+    expect(deserialize("true")).toBe(true);
+    expect(deserialize("null")).toBeNull();
+    expect(() => serialize(new Date(Number.NaN))).toThrow("not serializable: invalid date");
+    expect(() => deserialize('["date","2026-11-26"]')).not.toThrow();
+    expect(() => deserialize('["date",1.5]')).toThrow("invalid encoded value");
+    expect(() => deserialize('["date",null]')).toThrow("invalid encoded value");
+    expect(() => deserialize('{"$":"date","v":"not a date"}')).toThrow("invalid encoded value");
+  });
+  it("decodes the previous tuple format with tagged primitives", () => {
+    const decoded = deserialize(
+      '["obj",0,[["a",["str","x"]],["n",["num",1]],["b",["bool",true]],["z",["null"]],["when",["date","2026-11-26T00:00:00.000Z"]]]]',
+    ) as Record<string, unknown>;
+    expect(decoded.a).toBe("x");
+    expect(decoded.n).toBe(1);
+    expect(decoded.b).toBe(true);
+    expect(decoded.z).toBeNull();
+    expect(decoded.when).toEqual(new Date("2026-11-26T00:00:00.000Z"));
   });
   it("decodes the previous object-tagged format", () => {
     const legacy = JSON.stringify({

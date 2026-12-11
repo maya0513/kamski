@@ -10,13 +10,14 @@ export class SignalDeserializeError extends SerializeError {
 }
 
 export type Encoded =
-  | ["null"]
+  | string
+  | number
+  | boolean
+  | null
   | ["undef"]
-  | ["num", number | "NaN" | "Infinity" | "-Infinity" | "-0"]
-  | ["str", string]
-  | ["bool", boolean]
+  | ["num", "NaN" | "Infinity" | "-Infinity" | "-0"]
   | ["bigint", string]
-  | ["date", string]
+  | ["date", number]
   | ["regexp", string, string]
   | ["ref", number]
   | ["arr", number, Encoded[]]
@@ -38,7 +39,14 @@ export function encodeNumber(v: number): Encoded {
   if (v === -Infinity) {
     return ["num", "-Infinity"];
   }
-  return ["num", v];
+  return v;
+}
+
+export function checkedEpochMs(value: unknown): number {
+  if (typeof value !== "number" || !Number.isInteger(value)) {
+    throw invalidEncoded();
+  }
+  return value;
 }
 
 export function invalidEncoded(): SerializeError {
@@ -112,7 +120,7 @@ export function legacyToEncoded(value: unknown, depth: number, maxDepth: number)
   }
   switch (value.$) {
     case "null": {
-      return ["null"];
+      return null;
     }
     case "undef": {
       return ["undef"];
@@ -121,16 +129,16 @@ export function legacyToEncoded(value: unknown, depth: number, maxDepth: number)
       return encodeNumber(decodeNumber(value.v));
     }
     case "str": {
-      return ["str", checkedString(value.v)];
+      return checkedString(value.v);
     }
     case "bool": {
-      return ["bool", checkedBoolean(value.v)];
+      return checkedBoolean(value.v);
     }
     case "bigint": {
       return ["bigint", checkedString(value.v)];
     }
     case "date": {
-      return ["date", checkedString(value.v)];
+      return ["date", new Date(checkedString(value.v)).getTime()];
     }
     case "regexp": {
       const pair = checkedItems(value.v);

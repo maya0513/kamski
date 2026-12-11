@@ -2,6 +2,7 @@ import type { Signal } from "@preact/signals";
 import {
   checkedBoolean,
   checkedEntry,
+  checkedEpochMs,
   checkedId,
   checkedItems,
   checkedString,
@@ -45,7 +46,7 @@ export function serialize(value: unknown, options?: SerializeOptions): string {
       throw new SerializeError(`max depth ${maxDepth} exceeded`);
     }
     if (v === null) {
-      return ["null"];
+      return null;
     }
     if (v === undefined) {
       return ["undef"];
@@ -53,11 +54,8 @@ export function serialize(value: unknown, options?: SerializeOptions): string {
     if (typeof v === "number") {
       return encodeNumber(v);
     }
-    if (typeof v === "string") {
-      return ["str", v];
-    }
-    if (typeof v === "boolean") {
-      return ["bool", v];
+    if (typeof v === "string" || typeof v === "boolean") {
+      return v;
     }
     if (typeof v === "bigint") {
       return ["bigint", v.toString()];
@@ -66,7 +64,11 @@ export function serialize(value: unknown, options?: SerializeOptions): string {
       throw new SerializeError(`not serializable: ${typeof v}`);
     }
     if (v instanceof Date) {
-      return ["date", v.toISOString()];
+      const epochMs = v.getTime();
+      if (Number.isNaN(epochMs)) {
+        throw new SerializeError("not serializable: invalid date");
+      }
+      return ["date", epochMs];
     }
     if (v instanceof RegExp) {
       return ["regexp", v.source, v.flags];
@@ -185,7 +187,10 @@ function decodeContainer(node: unknown[], depth: number, ctx: DecodeCtx): unknow
 export function deserialize(text: string, options?: DeserializeOptions): unknown {
   const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
   const parsed: unknown = JSON.parse(text);
-  const root: unknown = Array.isArray(parsed) ? parsed : legacyToEncoded(parsed, 0, maxDepth);
+  const root: unknown =
+    typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+      ? legacyToEncoded(parsed, 0, maxDepth)
+      : parsed;
   const ctx: DecodeCtx = {
     createSignal: options?.createSignal,
     decode(node: unknown, depth: number): unknown {
@@ -193,6 +198,14 @@ export function deserialize(text: string, options?: DeserializeOptions): unknown
         throw new SerializeError(`max depth ${maxDepth} exceeded`);
       }
       if (!Array.isArray(node)) {
+        if (
+          node === null ||
+          typeof node === "string" ||
+          typeof node === "number" ||
+          typeof node === "boolean"
+        ) {
+          return node;
+        }
         throw invalidEncoded();
       }
       switch (node[0]) {
@@ -215,7 +228,9 @@ export function deserialize(text: string, options?: DeserializeOptions): unknown
           return BigInt(checkedString(node[1]));
         }
         case "date": {
-          return new Date(checkedString(node[1]));
+          return typeof node[1] === "string"
+            ? new Date(checkedString(node[1]))
+            : new Date(checkedEpochMs(node[1]));
         }
         case "regexp": {
           return new RegExp(checkedString(node[1]), checkedString(node[2]));
