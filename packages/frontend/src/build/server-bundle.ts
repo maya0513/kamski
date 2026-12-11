@@ -28,6 +28,36 @@ export function frameworkEntries(here: string = frameworkDir()): {
   return { client, index, internal };
 }
 
+export interface FrameworkAlias {
+  find: string | RegExp;
+  replacement: string;
+}
+
+export function frameworkAlias(
+  framework: { client: string; index: string },
+  backendIndex: string | null,
+): FrameworkAlias[] {
+  const alias: FrameworkAlias[] = [
+    { find: "@kamski-js/frontend/client", replacement: framework.client },
+    { find: /^@kamski-js\/frontend$/u, replacement: framework.index },
+  ];
+  if (backendIndex !== null) {
+    alias.push({ find: /^@kamski-js\/backend$/u, replacement: backendIndex });
+  }
+  return alias;
+}
+
+export function baseViteOptions(root: string, alias: FrameworkAlias[]): Record<string, unknown> {
+  return {
+    configFile: false,
+    logLevel: "warn",
+    oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
+    publicDir: false,
+    resolve: { alias },
+    root,
+  };
+}
+
 export async function buildServerBundle(args: {
   alias: { find: string | RegExp; replacement: string }[];
   entry: string;
@@ -38,15 +68,10 @@ export async function buildServerBundle(args: {
 }): Promise<string[]> {
   const { build: viteBuild } = await loadVite();
   const built = await viteBuild({
+    ...baseViteOptions(args.root, args.alias),
     build: { emptyOutDir: args.emptyOutDir ?? true, outDir: args.outDir, ssr: args.entry },
-    configFile: false,
     ssr: { external: ["@preact/signals", "@preact/signals-core"] },
-    publicDir: false,
-    logLevel: "warn",
-    oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
     ...(args.plugins === undefined ? {} : { plugins: args.plugins }),
-    resolve: { alias: args.alias },
-    root: args.root,
   });
   const outputs = [built].flat() as ViteBuildOutput[];
   return outputs.flatMap((output) => output.output.map((item) => item.fileName));

@@ -10,7 +10,12 @@ import {
   writeServerEntry,
 } from "./build-outputs.ts";
 import { prepareWorkersVariants, unusedVariantNotes } from "./workers-variants.ts";
-import { buildServerBundle, buildServerBundles, frameworkEntries } from "./server-bundle.ts";
+import {
+  buildServerBundle,
+  buildServerBundles,
+  frameworkAlias,
+  frameworkEntries,
+} from "./server-bundle.ts";
 import { prepareWorkDir, writeCloudflareOutput } from "../server/cloudflare-files.ts";
 import { generateImages } from "./image-generation.ts";
 import type { DispatchHooks } from "@kamski-js/backend";
@@ -30,8 +35,11 @@ import {
   assertUniqueIslandNames,
   copyPublicFiles,
   generateClientModuleEarly,
+  openapiArg,
   partitionRendered,
+  scanFeedFiles,
   scanFiles,
+  scanIslandFiles,
   writeOpenApiDocument,
   type RenderAllItem,
 } from "./build-helpers.ts";
@@ -155,11 +163,6 @@ export function assertServerEntryModule(value: unknown): ServerEntryModule {
   return value as ServerEntryModule;
 }
 
-async function scanFeedFiles(root: string, config: KamskiConfig): Promise<string[]> {
-  const files = await scanFiles(join(root, config.feedsDir));
-  return files.filter((file) => file.endsWith(".ts"));
-}
-
 export async function buildApp(rootInput: string): Promise<BuildResult> {
   const root = resolve(rootInput),
     config = await loadAppConfig(root),
@@ -173,8 +176,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     pages = manifest.routes,
     backendInputs = await collectBackendInputs(root, config),
     feedsFiles = await scanFeedFiles(root, config),
-    allIslandFiles = await scanFiles(islandsAbs),
-    islandFiles = allIslandFiles.filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
+    islandFiles = await scanIslandFiles(islandsAbs);
 
   assertUniqueIslandNames(islandFiles);
   await assertIslandDefaultExports({ files: islandFiles, islandsAbs });
@@ -191,13 +193,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     stagingDir: workDir,
   });
 
-  const alias: { find: string | RegExp; replacement: string }[] = [
-    { find: "@kamski-js/frontend/client", replacement: framework.client },
-    { find: /^@kamski-js\/frontend$/u, replacement: framework.index },
-  ];
-  if (backendInputs.backend !== null) {
-    alias.push({ find: /^@kamski-js\/backend$/u, replacement: backendInputs.backend.index });
-  }
+  const alias = frameworkAlias(framework, backendInputs.backend?.index ?? null);
 
   await generateClientModuleEarly({
     buildBundle: async (entry, bundleOutDir) => {
@@ -216,6 +212,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     islandFiles,
     islandsAbs,
     manifest,
+    openapi: openapiArg(config),
     pages,
     root,
     workDir,

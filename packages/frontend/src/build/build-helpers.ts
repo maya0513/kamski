@@ -36,6 +36,16 @@ export async function scanFiles(dir: string): Promise<string[]> {
   return files.toSorted();
 }
 
+export async function scanFeedFiles(root: string, config: KamskiConfig): Promise<string[]> {
+  const files = await scanFiles(join(root, config.feedsDir));
+  return files.filter((file) => file.endsWith(".ts"));
+}
+
+export async function scanIslandFiles(islandsAbs: string): Promise<string[]> {
+  const files = await scanFiles(islandsAbs);
+  return files.filter((file) => file.endsWith(".tsx") || file.endsWith(".ts"));
+}
+
 export async function copyPublicFiles(args: {
   root: string;
   publicDir: string;

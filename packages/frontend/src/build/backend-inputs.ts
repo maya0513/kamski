@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { KamskiConfig } from "../config.ts";
-import { scanFiles } from "./build.ts";
+import { scanFiles } from "./build-helpers.ts";
 
 export function frameworkDir(start: string = import.meta.dirname): string {
   let dir = start;

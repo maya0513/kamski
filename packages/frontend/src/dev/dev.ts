@@ -13,9 +13,10 @@ import {
   assertServerEntryModule,
   frameworkEntries,
   loadAppConfig,
-  scanFiles,
   type ServerEntryModule,
 } from "../build/build.ts";
+import { writeServerEntry } from "../build/build-outputs.ts";
+import { baseViteOptions, frameworkAlias } from "../build/server-bundle.ts";
 import { collectBackendInputs } from "../build/backend-inputs.ts";
 import { prepareWorkersVariants } from "../build/workers-variants.ts";
 import { type KamskiConfig, resolveConfig } from "../config.ts";
@@ -30,14 +31,15 @@ import {
   assertIslandDefaultExports,
   assertUniqueIslandNames,
   generateClientModuleEarly,
+  scanFeedFiles,
+  scanFiles,
+  scanIslandFiles,
 } from "../build/build-helpers.ts";
 import { pageCacheModuleSource } from "../build/page-cache-source.ts";
 import { generateImages } from "../build/image-generation.ts";
 import {
   islandEntrySource,
   loaderEntrySource,
-  routeTypesSource,
-  serverEntrySource,
   serverEntryTypesSource,
 } from "../build/server-entry.ts";
 import { prepareWorkDir, restoreCloudflareState } from "../server/cloudflare-files.ts";
@@ -75,25 +77,6 @@ export interface DevContext {
   workersVariants: number;
 }
 
-function sharedViteOptions(
-  root: string,
-  alias: { find: string | RegExp; replacement: string }[],
-): Record<string, unknown> {
-  return {
-    configFile: false,
-    logLevel: "warn",
-    oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
-    publicDir: false,
-    resolve: { alias },
-    root,
-  };
-}
-
-async function scanFeedFiles(root: string, config: KamskiConfig): Promise<string[]> {
-  const files = await scanFiles(join(root, config.feedsDir));
-  return files.filter((file) => file.endsWith(".ts"));
-}
-
 async function prepareVariantChecks(ctx: DevContext, config: KamskiConfig): Promise<void> {
   const pairs = await prepareWorkersVariants({ config, root: ctx.root, workDir: ctx.workDir });
   ctx.workersVariants = pairs.length;
@@ -108,13 +91,11 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       manifest = buildRouteManifest(await scanFiles(routesAbs)),
       backendInputs = await collectBackendInputs(ctx.root, config),
       feedsFiles = await scanFeedFiles(ctx.root, config),
-      allIslandFiles = await scanFiles(islandsAbs),
-      islandFiles = allIslandFiles.filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
+      islandFiles = await scanIslandFiles(islandsAbs);
     assertUniqueIslandNames(islandFiles);
     await assertIslandDefaultExports({ files: islandFiles, islandsAbs });
     await prepareVariantChecks(ctx, config);
-    const framework = frameworkEntries(),
-      serverEntry = join(ctx.workDir, "entry-server.tsx");
+    const framework = frameworkEntries();
     await writeFile(join(ctx.workDir, "page-cache.ts"), pageCacheModuleSource(framework.internal));
     await generateImages({
       config,
@@ -123,34 +104,20 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       root: ctx.root,
       stagingDir: ctx.workDir,
     });
-    await writeFile(
-      serverEntry,
-      serverEntrySource({
-        appFile: manifest.appFile,
-        backendRouteTable: backendInputs.backend?.routeTable ?? null,
-        backendDispatch: backendInputs.backend?.dispatch ?? null,
-        backendIndex: backendInputs.backend?.index ?? null,
-        endpointsAbsDir: backendInputs.endpointsAbsDir,
-        endpointsFiles: backendInputs.endpointsFiles,
-        errorFile: manifest.errorFile,
-        feedsAbsDir: join(ctx.root, config.feedsDir),
-        feedsFiles,
-        frameworkInternal: framework.internal,
-        imagesManifestFile: join(ctx.workDir, "images.ts"),
-        islandFiles,
-        islandsAbsDir: islandsAbs,
-        layouts: manifest.layouts,
-        middlewareFile: manifest.middlewareFiles.find((file) => !file.includes("/")) ?? null,
-        notfoundFile: manifest.notfoundFile,
-        openapi: null,
-        pages: manifest.routes,
-        root: ctx.root,
-        routesDir: config.routesDir,
-        serverFile: backendInputs.serverFile,
-        dev: true,
-      }),
-    );
-    await writeFile(join(ctx.workDir, "types.d.ts"), routeTypesSource({ pages: manifest.routes }));
+    const serverEntry = await writeServerEntry({
+      backendInputs,
+      config,
+      dev: true,
+      feedsFiles,
+      framework,
+      islandFiles,
+      islandsAbs,
+      manifest,
+      openapi: null,
+      pages: manifest.routes,
+      root: ctx.root,
+      workDir: ctx.workDir,
+    });
     const expectedEntries = new Set(
         islandFiles.map((file) => `entry-island-${islandNameFromFile(file)}.tsx`),
       ),
@@ -176,17 +143,11 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
         islandInputs[`islands/${name}`] = entry;
       }),
     );
-    const alias: { find: string | RegExp; replacement: string }[] = [
-      { find: "@kamski-js/frontend/client", replacement: framework.client },
-      { find: /^@kamski-js\/frontend$/u, replacement: framework.index },
-    ];
-    if (backendInputs.backend !== null) {
-      alias.push({ find: /^@kamski-js\/backend$/u, replacement: backendInputs.backend.index });
-    }
+    const alias = frameworkAlias(framework, backendInputs.backend?.index ?? null);
     await generateClientModuleEarly({
       buildBundle: async (entry, outDir) => {
         await viteBuild({
-          ...sharedViteOptions(ctx.root, alias),
+          ...baseViteOptions(ctx.root, alias),
           build: { emptyOutDir: true, outDir, ssr: entry },
           ssr: { external: ["@preact/signals", "@preact/signals-core"] },
         });
@@ -196,7 +157,7 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       workDir: ctx.workDir,
     });
     await viteBuild({
-      ...sharedViteOptions(ctx.root, alias),
+      ...baseViteOptions(ctx.root, alias),
       build: { emptyOutDir: true, outDir: join(ctx.workDir, "server"), ssr: serverEntry },
       ssr: { external: ["@preact/signals", "@preact/signals-core"] },
     });
@@ -211,7 +172,7 @@ async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     await mod.enumerateStaticPaths();
     const feedOutputs = await mod.renderFeeds();
     await viteBuild({
-      ...sharedViteOptions(ctx.root, alias),
+      ...baseViteOptions(ctx.root, alias),
       build: {
         emptyOutDir: true,
         lib: { entry: { client: loaderEntry, ...islandInputs }, formats: ["es"] },
@@ -337,12 +298,7 @@ export async function startDevServer(
     oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
     plugins: [await prefresh()],
     publicDir: false,
-    resolve: {
-      alias: [
-        { find: "@kamski-js/frontend/client", replacement: framework.client },
-        { find: /^@kamski-js\/frontend$/u, replacement: framework.index },
-      ],
-    },
+    resolve: { alias: frameworkAlias(framework, null) },
     root,
     server: {
       ws: { server: http },

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { scanFiles } from "../build/build.ts";
+import { scanFiles } from "../build/build-helpers.ts";
 import type { DevContext } from "./dev.ts";
 
 export async function snapshotSources(ctx: DevContext): Promise<Map<string, string>> {

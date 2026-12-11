@@ -1,7 +1,8 @@
 import { cp, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import type { collectBackendInputs } from "./backend-inputs.ts";
-import { openapiArg, type RenderedRoute } from "./build-helpers.ts";
+import type { RenderedRoute } from "./build-helpers.ts";
+import { baseViteOptions } from "./server-bundle.ts";
 import { loadVite } from "./lazy-vite.ts";
 import { navigationSpread } from "../routing/navigation.ts";
 import { islandNameFromFile } from "../render/island.ts";
@@ -167,6 +168,8 @@ export async function writeServerEntry(args: {
   framework: { index: string; internal: string };
   islandFiles: string[];
   islandsAbs: string;
+  openapi: { title: string; version: string } | null;
+  dev?: boolean | undefined;
 }): Promise<string> {
   const serverEntry = join(args.workDir, "entry-server.tsx");
   await writeFile(
@@ -188,11 +191,12 @@ export async function writeServerEntry(args: {
       errorFile: args.manifest.errorFile,
       middlewareFile: args.manifest.middlewareFiles.find((file) => !file.includes("/")) ?? null,
       notfoundFile: args.manifest.notfoundFile,
-      openapi: openapiArg(args.config),
+      openapi: args.openapi,
       pages: args.pages,
       root: args.root,
       routesDir: args.config.routesDir,
       serverFile: args.backendInputs.serverFile,
+      dev: args.dev,
     }),
   );
   await writeFile(join(args.workDir, "types.d.ts"), routeTypesSource({ pages: args.pages }));
@@ -232,12 +236,7 @@ export async function buildClientAssets(args: ClientAssetsArgs): Promise<string>
   const assetsDir = join(args.outDir, "assets"),
     frameworkRoot = join(dirname(args.frameworkClient), ".."),
     clientBuild = (await viteBuild({
-      root: args.root,
-      configFile: false,
-      publicDir: false,
-      logLevel: "warn",
-      oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
-      resolve: { alias: args.alias },
+      ...baseViteOptions(args.root, args.alias),
       build: {
         outDir: assetsDir,
         emptyOutDir: true,
