@@ -18,7 +18,7 @@ const DEFAULT_IMAGE_WIDTHS: readonly number[] = [320, 640, 960, 1280];
 
 const DEFAULT_IMAGE_QUALITY = 80;
 
-const IMAGE_CACHE_VERSION = "1";
+const IMAGE_CACHE_VERSION = "2";
 
 export interface GeneratedImages {
   manifest: ImageManifest;
@@ -84,12 +84,18 @@ async function generateVariants(args: {
   const { decoded, file, format, quality, stagingDir, transformer } = args;
   const targets = [...args.widths.filter((width) => width < decoded.width), decoded.width];
   const formats: ImageFormat[] = format === "webp" ? ["webp"] : ["webp", format];
-  const targetImages = await Promise.all(
-    targets.map(async (width) => ({
-      image: width === decoded.width ? decoded : await transformer.resize(decoded, width),
-      width,
-    })),
-  );
+  const resizedByWidth = new Map<number, DecodedImage>();
+  let current = decoded;
+  for (const width of targets.toReversed()) {
+    if (width !== decoded.width) {
+      current = await transformer.resize(current, width);
+      resizedByWidth.set(width, current);
+    }
+  }
+  const targetImages = targets.map((width) => ({
+    image: width === decoded.width ? decoded : (resizedByWidth.get(width) as DecodedImage),
+    width,
+  }));
   const pairs = targetImages.flatMap(({ image, width }) =>
     formats.map((targetFormat) => ({ image, targetFormat, width })),
   );
