@@ -151,3 +151,103 @@ describe("sqlite and d1 session store expiry sweep skipping", () => {
     compat.close();
   });
 });
+
+describe("sqlite and d1 session store expiry sweep when due", () => {
+  it("sqlite: sweeps again when the next tracked expiry becomes due", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kamski-sweep-")),
+      path = join(dir, "sessions.db"),
+      store = createSqliteSessionStore<Data>({ path }),
+      now = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      await store.set("a", { userId: "7" }, { ttlSeconds: 1 });
+      await store.set("b", { userId: "8" }, { ttlSeconds: 10 });
+      now.mockReturnValue(3000);
+      await store.set("c", { userId: "9" }, { ttlSeconds: 3600 });
+      now.mockReturnValue(12_000);
+      await store.set("d", { userId: "10" }, { ttlSeconds: 3600 });
+      const check = new DatabaseSync(path);
+      expect(
+        check
+          .prepare("SELECT id FROM sessions ORDER BY id")
+          .all()
+          .map((row) => row.id),
+      ).toEqual(["c", "d"]);
+      expect(
+        check
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'sessions_expires_at'",
+          )
+          .get()?.name,
+      ).toBe("sessions_expires_at");
+      check.close();
+    } finally {
+      now.mockRestore();
+      store.close();
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  it("sqlite: learns the earliest expiry at open and sweeps when it becomes due", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kamski-sweep-")),
+      path = join(dir, "sessions.db"),
+      first = createSqliteSessionStore<Data>({ path }),
+      now = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      await first.set("a", { userId: "7" }, { ttlSeconds: 1 });
+      await first.set("b", { userId: "8" }, { ttlSeconds: 10 });
+      first.close();
+      const store = createSqliteSessionStore<Data>({ path });
+      now.mockReturnValue(3000);
+      await store.set("c", { userId: "9" }, { ttlSeconds: 3600 });
+      const check = new DatabaseSync(path);
+      expect(
+        check
+          .prepare("SELECT id FROM sessions ORDER BY id")
+          .all()
+          .map((row) => row.id),
+      ).toEqual(["b", "c"]);
+      check.close();
+      store.close();
+    } finally {
+      now.mockRestore();
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  it("d1: learns the earliest expiry on first use and sweeps when it becomes due", async () => {
+    const compat = createD1Compat(),
+      first = createD1SessionStore<Data>(compat.db),
+      now = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      await first.set("a", { userId: "7" }, { ttlSeconds: 1 });
+      await first.set("b", { userId: "8" }, { ttlSeconds: 10 });
+      const store = createD1SessionStore<Data>(compat.db);
+      now.mockReturnValue(3000);
+      await store.set("c", { userId: "9" }, { ttlSeconds: 3600 });
+      expect(
+        compat.raw
+          .prepare("SELECT id FROM sessions ORDER BY id")
+          .all()
+          .map((row) => row.id),
+      ).toEqual(["b", "c"]);
+      now.mockReturnValue(12_000);
+      await store.set("d", { userId: "10" }, { ttlSeconds: 3600 });
+      expect(
+        compat.raw
+          .prepare("SELECT id FROM sessions ORDER BY id")
+          .all()
+          .map((row) => row.id),
+      ).toEqual(["c", "d"]);
+      expect(
+        compat.raw
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'sessions_expires_at'",
+          )
+          .get()?.name,
+      ).toBe("sessions_expires_at");
+    } finally {
+      now.mockRestore();
+      compat.close();
+    }
+  });
+});
