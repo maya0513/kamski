@@ -268,3 +268,37 @@ describe("createD1PageCacheStore awaiting d1 operations", () => {
     compat.close();
   });
 });
+
+describe("createD1PageCacheStore expiry sweep skipping", () => {
+  it("does not sweep externally expired pages until the tracked expiry is due", async () => {
+    const compat = createD1Compat(),
+      store = createD1PageCacheStore(compat.db);
+    await store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
+    compat.raw
+      .prepare("INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?)")
+      .run("expired", JSON.stringify(cachedPage("old")), Date.now() - 1000);
+    await store.set("c", cachedPage("two"), { tags: [], ttlMs: 60_000 });
+    expect(storedKeys(compat)).toEqual(["a", "c", "expired"]);
+    await expect(store.get("expired")).resolves.toBeUndefined();
+    compat.close();
+  });
+
+  it("treats a batch result without an earliest row as no tracked expiry", async () => {
+    const compat = createD1Compat(),
+      store = createD1PageCacheStore({
+        batch: async (statements) => {
+          await compat.db.batch(statements as never);
+          return [];
+        },
+        prepare: (sql) => compat.db.prepare(sql),
+      });
+    await store.set("a", cachedPage("one"), { tags: [], ttlMs: 0 });
+    await store.set("b", cachedPage("two"), { tags: [], ttlMs: 60_000 });
+    compat.raw
+      .prepare("INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?)")
+      .run("expired", JSON.stringify(cachedPage("old")), Date.now() - 1000);
+    await store.set("c", cachedPage("three"), { tags: [], ttlMs: 60_000 });
+    expect(storedKeys(compat)).toEqual(["b", "c", "expired"]);
+    compat.close();
+  });
+});

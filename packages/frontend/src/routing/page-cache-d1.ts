@@ -5,7 +5,11 @@ import {
   SCHEMA_VERSION_UPSERT_SQL,
   SCHEMA_VERSIONS_CREATE_SQL,
 } from "../schema-version.ts";
+import { earliestFromD1Batch, ExpiryTracker } from "./expiry-tracker.ts";
 import { decodeCachedPageRow, type CachedPage, type PageCacheStore } from "./page-cache.ts";
+
+const EARLIEST_EXPIRY_SQL =
+  "SELECT expires_at AS earliest FROM page_cache ORDER BY expires_at LIMIT 1";
 
 async function migrateD1Schema(
   db: D1DatabaseLike,
@@ -28,6 +32,7 @@ async function migrateD1Schema(
 
 export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
   let ready: Promise<void> | null = null;
+  const tracker = new ExpiryTracker();
   const ensureSchema = async (): Promise<void> => {
     ready ??= (async (): Promise<void> => {
       await migrateD1Schema(db, "page_cache", [
@@ -41,6 +46,8 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
       await db
         .prepare("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)")
         .run();
+      const row = await db.prepare(EARLIEST_EXPIRY_SQL).first<{ earliest: unknown }>();
+      tracker.reset(row?.earliest);
     })().catch((error: unknown) => {
       ready = null;
       throw error;
@@ -92,26 +99,37 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
       setOptions: { ttlMs: number; tags: readonly string[] },
     ): Promise<void> => {
       await ensureSchema();
-      const now = Date.now();
-      await db.batch([
-        db
-          .prepare(
-            "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache WHERE expires_at <= ?)",
-          )
-          .bind(now),
-        db.prepare("DELETE FROM page_cache WHERE expires_at <= ?").bind(now),
-        db
-          .prepare(
-            "INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at",
-          )
-          .bind(key, JSON.stringify(value), now + setOptions.ttlMs),
-        db.prepare("DELETE FROM page_cache_tags WHERE key = ?").bind(key),
-        ...setOptions.tags.map((tag) =>
+      const now = Date.now(),
+        due = tracker.isDue(now),
+        results = await db.batch([
+          ...(due
+            ? [
+                db
+                  .prepare(
+                    "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache WHERE expires_at <= ?)",
+                  )
+                  .bind(now),
+                db.prepare("DELETE FROM page_cache WHERE expires_at <= ?").bind(now),
+              ]
+            : []),
           db
-            .prepare("INSERT OR IGNORE INTO page_cache_tags (tag, key) VALUES (?, ?)")
-            .bind(tag, key),
-        ),
-      ]);
+            .prepare(
+              "INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at",
+            )
+            .bind(key, JSON.stringify(value), now + setOptions.ttlMs),
+          db.prepare("DELETE FROM page_cache_tags WHERE key = ?").bind(key),
+          ...setOptions.tags.map((tag) =>
+            db
+              .prepare("INSERT OR IGNORE INTO page_cache_tags (tag, key) VALUES (?, ?)")
+              .bind(tag, key),
+          ),
+          ...(due ? [db.prepare(EARLIEST_EXPIRY_SQL)] : []),
+        ]);
+      if (due) {
+        tracker.reset(earliestFromD1Batch(results));
+      } else {
+        tracker.observe(now + setOptions.ttlMs);
+      }
     },
   };
 }

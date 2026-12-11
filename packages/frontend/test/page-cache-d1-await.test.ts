@@ -72,7 +72,7 @@ function gatedDb(args: {
     }) as D1PreparedStatementLike;
   let batches = 0;
   return {
-    batch: async (statements: D1PreparedStatementLike[]): Promise<unknown[]> => {
+    batch: async (statements: D1PreparedStatementLike[]) => {
       batches += 1;
       const sqls = statements.map((statement) => (statement as { sql?: string }).sql ?? "");
       if (

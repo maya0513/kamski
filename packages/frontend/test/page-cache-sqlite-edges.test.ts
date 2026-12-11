@@ -236,3 +236,25 @@ describe("migrateSqliteSchema for the page cache", () => {
     rmSync(join(temp.path, ".."), { force: true, recursive: true });
   });
 });
+
+describe("createSqlitePageCacheStore expiry sweep skipping", () => {
+  it("does not sweep externally expired pages until the tracked expiry is due", async () => {
+    const temp = tempStore();
+    await temp.store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
+    const db = new DatabaseSync(temp.path);
+    db.prepare("INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?)").run(
+      "expired",
+      JSON.stringify(cachedPage("old")),
+      Date.now() - 1000,
+    );
+    db.close();
+    await temp.store.set("c", cachedPage("two"), { tags: [], ttlMs: 60_000 });
+    expect(rawRows(temp.path, "SELECT key FROM page_cache ORDER BY key")).toEqual([
+      { key: "a" },
+      { key: "c" },
+      { key: "expired" },
+    ]);
+    await expect(temp.store.get("expired")).resolves.toBeUndefined();
+    temp.cleanup();
+  });
+});

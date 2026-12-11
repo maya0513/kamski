@@ -1,3 +1,4 @@
+import { ExpiryTracker } from "../routing/expiry-tracker.ts";
 import {
   decodeCachedPageRow,
   type CachedPage,
@@ -47,7 +48,12 @@ export function createSqlitePageCacheStore(
     ),
     removeTagsOfTaggedEntries = driver.prepare(
       "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)",
+    ),
+    earliestExpiry = driver.prepare(
+      "SELECT expires_at AS earliest FROM page_cache ORDER BY expires_at LIMIT 1",
     );
+  const tracker = new ExpiryTracker();
+  tracker.reset(earliestExpiry.get()?.earliest);
   const transact = (work: () => void): void => {
     driver.exec("BEGIN IMMEDIATE");
     try {
@@ -92,16 +98,28 @@ export function createSqlitePageCacheStore(
       value: CachedPage,
       setOptions: { ttlMs: number; tags: readonly string[] },
     ): Promise<void> => {
-      const now = Date.now();
+      const now = Date.now(),
+        due = tracker.isDue(now);
+      let nextEarliest: unknown = null;
       transact(() => {
-        sweepExpiredTags.run(now);
-        sweepEntries.run(now);
+        if (due) {
+          sweepExpiredTags.run(now);
+          sweepEntries.run(now);
+        }
         upsert.run(key, JSON.stringify(value), now + setOptions.ttlMs);
         removeTags.run(key);
         for (const tag of setOptions.tags) {
           insertTag.run(tag, key);
         }
+        if (due) {
+          nextEarliest = earliestExpiry.get()?.earliest;
+        }
       });
+      if (due) {
+        tracker.reset(nextEarliest);
+      } else {
+        tracker.observe(now + setOptions.ttlMs);
+      }
     },
   };
 }
