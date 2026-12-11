@@ -48,7 +48,7 @@ describe("buildApp client assets", () => {
     expect(islandJs).toContain(sharedChunk);
   }, 60_000);
 
-  it("keeps @preact/signals external in the server bundle", async () => {
+  it("keeps @preact/signals out of the server bundle", async () => {
     const app = await copyFixture(miniPlain);
     await buildApp(app);
     const serverDir = join(app, ".kamski", "server");
@@ -60,7 +60,7 @@ describe("buildApp client assets", () => {
       }),
     );
     const bundle = parts.join("\n");
-    expect(bundle).toContain('from "@preact/signals"');
+    expect(bundle).not.toContain('from "@preact/signals"');
     expect(bundle).not.toContain("ReactiveTextNode");
   }, 60_000);
 });

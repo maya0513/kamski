@@ -1,7 +1,12 @@
 import { Signal, signal } from "@preact/signals";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
-import { SerializeError, SignalDeserializeError, deserialize, serialize } from "../src/serializer.ts";
+import {
+  SerializeError,
+  SignalDeserializeError,
+  deserialize,
+  serialize,
+} from "../src/serializer.ts";
 
 function roundtrip(value: unknown): unknown {
   return deserialize(serialize(value), { createSignal: (inner) => signal(inner) });
@@ -117,7 +122,9 @@ describe("serialize errors", () => {
     }
     expect(() => serialize(deep, { maxDepth: 3 })).toThrow("max depth 3 exceeded");
     const text = serialize(deep);
-    expect(() => deserialize(text, { createSignal: (inner) => signal(inner), maxDepth: 3 })).toThrow("max depth 3 exceeded");
+    expect(() =>
+      deserialize(text, { createSignal: (inner) => signal(inner), maxDepth: 3 }),
+    ).toThrow("max depth 3 exceeded");
   });
   it("enforces the exact max depth boundary on encode and decode", () => {
     const nesters: Record<string, (levels: number) => unknown> = {
@@ -172,10 +179,12 @@ describe("serialize errors", () => {
           `max depth ${levels - 1} exceeded`,
         );
         const text = serialize(v);
-        expect(() => deserialize(text, { createSignal: (inner) => signal(inner), maxDepth: levels })).not.toThrow();
-        expect(() => deserialize(text, { createSignal: (inner) => signal(inner), maxDepth: levels - 1 })).toThrow(
-          `max depth ${levels - 1} exceeded`,
-        );
+        expect(() =>
+          deserialize(text, { createSignal: (inner) => signal(inner), maxDepth: levels }),
+        ).not.toThrow();
+        expect(() =>
+          deserialize(text, { createSignal: (inner) => signal(inner), maxDepth: levels - 1 }),
+        ).toThrow(`max depth ${levels - 1} exceeded`);
       }
     }
   });
@@ -203,6 +212,9 @@ describe("serialize errors", () => {
     delete decoded.a;
     expect("a" in decoded).toBe(false);
   });
+});
+
+describe("deserialize validation", () => {
   it("rejects unknown refs and invalid tags on decode", () => {
     expect(() => deserialize('{"$":"ref","id":99}')).toThrow("unknown ref id: 99");
     expect(() => deserialize('{"$":"bogus"}')).toThrow("invalid encoded value");
@@ -212,6 +224,16 @@ describe("serialize errors", () => {
     expect(() => deserialize('["arr",0,{}]')).toThrow("invalid encoded value");
     expect(() => deserialize("42")).toThrow("invalid encoded value");
     expect(() => deserialize('["arr",0,[42]]')).toThrow("invalid encoded value");
+    expect(() => deserialize('["str",42]')).toThrow("invalid encoded value");
+    expect(() => deserialize('["bool","yes"]')).toThrow("invalid encoded value");
+    expect(() => deserialize('["num","bogus"]')).toThrow("invalid encoded value");
+    expect(() => deserialize('["obj",0,["x"]]')).toThrow("invalid encoded value");
+    expect(() => deserialize('["obj",0,[[42,["null"]]]]')).toThrow("invalid encoded value");
+    expect(() => deserialize('["map",0,["x"]]')).toThrow("invalid encoded value");
+    expect(() => deserialize('{"$":"str","v":42}')).toThrow("invalid encoded value");
+    expect(() => deserialize('{"$":"obj","id":0,"entries":["x"]}')).toThrow(
+      "invalid encoded value",
+    );
     expect(() => deserialize(serialize(signal(1)))).toThrow(SignalDeserializeError);
     expect(() => deserialize(serialize(signal(1)))).toThrow(
       "deserializing a signal requires a createSignal option",
@@ -229,16 +251,31 @@ describe("serialize errors", () => {
         ["flag", { $: "bool", v: true }],
         ["big", { $: "bigint", v: "10" }],
         ["when", { $: "date", v: "2026-11-26T00:00:00.000Z" }],
-        ["pattern", { $: "regexp", v: ["ab+c", "i"] }],
+        ["pattern", { $: "regexp", v: ["ab+c", "iu"] }],
         ["list", { $: "arr", id: 1, items: [{ $: "num", v: 1 }] }],
         ["again", { $: "ref", id: 1 }],
-        ["lookup", { $: "map", id: 2, entries: [[{ $: "str", v: "k" }, { $: "num", v: 2 }]] }],
+        [
+          "lookup",
+          {
+            $: "map",
+            id: 2,
+            entries: [
+              [
+                { $: "str", v: "k" },
+                { $: "num", v: 2 },
+              ],
+            ],
+          },
+        ],
         ["tags", { $: "set", id: 3, items: [{ $: "str", v: "a" }] }],
         ["sig", { $: "signal", v: { $: "num", v: 5 } }],
       ],
       id: 0,
     });
-    const decoded = deserialize(legacy, { createSignal: (inner) => signal(inner) }) as Record<string, unknown>;
+    const decoded = deserialize(legacy, { createSignal: (inner) => signal(inner) }) as Record<
+      string,
+      unknown
+    >;
     expect(decoded.nothing).toBeNull();
     expect(decoded.missing).toBeUndefined();
     expect(decoded.count).toBe(3);
@@ -247,7 +284,7 @@ describe("serialize errors", () => {
     expect(decoded.flag).toBe(true);
     expect(decoded.big).toBe(10n);
     expect(decoded.when).toEqual(new Date("2026-11-26T00:00:00.000Z"));
-    expect(decoded.pattern).toEqual(/ab+c/i);
+    expect(decoded.pattern).toEqual(/ab+c/iu);
     expect(decoded.list).toEqual([1]);
     expect(decoded.again).toBe(decoded.list);
     expect(decoded.lookup).toEqual(new Map([["k", 2]]));

@@ -150,9 +150,11 @@ export default defineConfig({
       },
       {
         // デコードは undefined を値として明示的に返す必要がある。
-        files: ["src/serializer.ts"],
+        // エラー型2つは継承関係そのものが主題のため同居させる。
+        files: ["src/serializer.ts", "src/serializer-format.ts"],
         rules: {
           "unicorn/no-useless-undefined": "off",
+          "max-classes-per-file": "off",
         },
       },
       {
@@ -160,6 +162,7 @@ export default defineConfig({
         files: ["src/client/client.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
+          "typescript/non-nullable-type-assertion-style": "off",
           "no-console": "off",
         },
       },
@@ -186,6 +189,25 @@ export default defineConfig({
         files: ["src/client/shared-state.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
+        },
+      },
+      {
+        // 長さを確認済みのセグメントと索引済み候補への添字アクセスが境界に要る。
+        files: ["src/routing/router.ts"],
+        rules: {
+          "typescript/no-unsafe-type-assertion": "off",
+          "typescript/non-nullable-type-assertion-style": "off",
+        },
+      },
+      {
+        // 完了順キューへの登録と逐次排出が仕組みそのもの。outcome は失敗も値として返すため取りこぼしにならない。
+        files: ["src/render/stream.ts"],
+        rules: {
+          "no-await-in-loop": "off",
+          "no-loop-func": "off",
+          "no-void": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+          "typescript/non-nullable-type-assertion-style": "off",
         },
       },
       {

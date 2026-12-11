@@ -56,6 +56,13 @@ export default defineConfig({
     // ファイル単位の逸脱は、境界の事情が本当に違う場所だけに置く。
     overrides: [
       {
+        // 無効イベントを飛ばしながら次のイベントを引くため、pull 内の逐次 await が仕組みそのもの。
+        files: ["src/sse.ts"],
+        rules: {
+          "no-await-in-loop": "off",
+        },
+      },
+      {
         // 検証を通した input の組み立てが契約であり、型の表明はこの境界に限る。
         files: ["src/endpoints/endpoint.ts"],
         rules: {

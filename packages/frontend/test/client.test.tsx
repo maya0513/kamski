@@ -98,6 +98,13 @@ async function nullModule(): Promise<unknown> {
   return null;
 }
 
+async function importSignalCounter(): Promise<unknown> {
+  await Promise.resolve();
+  return {
+    default: (props: { count: Signal<number> }) => <p>count {props.count.value}</p>,
+  };
+}
+
 describe("mountIslands", () => {
   it("hydrates a load island from its own module and makes it interactive", async () => {
     setupPage("load", { initial: 3 });
@@ -152,9 +159,6 @@ describe("mountIslands", () => {
   });
   it("hydrates signal props by loading the signals runtime on demand", async () => {
     setupPage("load", { count: signal(5) }, { ssr: "<p>count 5</p>" });
-    const importSignalCounter = async (): Promise<unknown> => ({
-      default: (props: { count: Signal<number> }) => <p>count {props.count.value}</p>,
-    });
     await expect(mountIslands({ importModule: importSignalCounter })).resolves.toBe(1);
     expect(document.querySelector("p")?.textContent).toContain("count 5");
   });

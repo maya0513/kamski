@@ -59,15 +59,14 @@ export class PageCache<T> {
   public invalidateTags(tags: readonly string[]): void {
     for (const tag of tags) {
       const keys = this.keysByTag.get(tag);
-      if (keys === undefined) {
-        continue;
-      }
-      this.keysByTag.delete(tag);
-      for (const key of keys) {
-        const entry = this.entries.get(key);
-        if (entry !== undefined) {
-          this.entries.delete(key);
-          this.unindex(key, entry.tags);
+      if (keys !== undefined) {
+        this.keysByTag.delete(tag);
+        for (const key of keys) {
+          const entry = this.entries.get(key);
+          if (entry !== undefined) {
+            this.entries.delete(key);
+            this.unindex(key, entry.tags);
+          }
         }
       }
     }

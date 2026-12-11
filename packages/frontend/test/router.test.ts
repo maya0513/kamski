@@ -140,7 +140,11 @@ describe("createRouter", () => {
       value: "rest",
     });
     const restOnly = createRouter([{ pattern: "/[...rest]", value: "rest" }]);
-    expect(restOnly.match("/")).toEqual({ params: { rest: "" }, pattern: "/[...rest]", value: "rest" });
+    expect(restOnly.match("/")).toEqual({
+      params: { rest: "" },
+      pattern: "/[...rest]",
+      value: "rest",
+    });
   });
 });
 
