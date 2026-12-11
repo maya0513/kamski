@@ -84,9 +84,9 @@ describe("writeStaticHeadersFile", () => {
     expect(written).toEqual([join("dist", "_headers")]);
   });
 
-  it("merges a user public/_headers without recording the file twice", async () => {
+  it("merges a user public/_headers and records the merged file once", async () => {
     const root = await mkdtemp(join(tmpdir(), "kamski-headers-")),
-      written: string[] = [join("dist", "_headers")],
+      written: string[] = [],
       user = "/static/*\n\tCache-Control: public\n";
     await mkdir(join(root, "public"), { recursive: true });
     await writeFile(join(root, "public", "_headers"), user);

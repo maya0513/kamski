@@ -21,9 +21,15 @@ export interface Worker {
   fetch(request: Request, env: WorkerEnv): Promise<Response>;
 }
 
+const MAX_NEGATIVE_CACHE_ENTRIES = 512;
+
 function createAssetsResolver(assets?: WorkerAssets): StaticResolver {
+  const misses = new Set<string>();
   return async (pathname: string, _request: Request): Promise<Response | null> => {
-    if (assets === undefined) {
+    if (assets === undefined || pathname === "/_headers" || pathname === "/_redirects") {
+      return null;
+    }
+    if (misses.has(pathname)) {
       return null;
     }
     const candidates = staticFileCandidates(pathname);
@@ -37,6 +43,12 @@ function createAssetsResolver(assets?: WorkerAssets): StaticResolver {
       if (response.status !== 404) {
         return response;
       }
+    }
+    if (!misses.has(pathname)) {
+      if (misses.size >= MAX_NEGATIVE_CACHE_ENTRIES) {
+        misses.delete(String(misses.keys().next().value));
+      }
+      misses.add(pathname);
     }
     return null;
   };

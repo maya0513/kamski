@@ -1,22 +1,7 @@
-import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { HEADERS_FILE_RULES } from "../routing/security-headers.ts";
 import { writeTrackedFile } from "./write-file.ts";
-
-const FRAMEWORK_RULES: readonly {
-  pattern: string;
-  headers: readonly (readonly [string, string])[];
-}[] = [
-  {
-    pattern: "/*",
-    headers: [
-      ["Referrer-Policy", "same-origin"],
-      ["X-Content-Type-Options", "nosniff"],
-    ],
-  },
-  { pattern: "/*.html", headers: [["X-Frame-Options", "SAMEORIGIN"]] },
-  { pattern: "/*.svg", headers: [["Content-Security-Policy", "sandbox"]] },
-];
 
 function userManagedHeaders(source: string): Set<string> {
   const names = new Set<string>();
@@ -32,7 +17,7 @@ function userManagedHeaders(source: string): Set<string> {
 export function staticHeadersSource(userSource: string | null): string {
   const user = userSource ?? "",
     managed = userManagedHeaders(user),
-    blocks = FRAMEWORK_RULES.map((rule) => ({
+    blocks = HEADERS_FILE_RULES.map((rule) => ({
       pattern: rule.pattern,
       headers: rule.headers.filter(([name]) => !managed.has(name.toLowerCase())),
     })).filter((rule) => rule.headers.length > 0);
@@ -61,11 +46,11 @@ export async function writeStaticHeadersFile(args: {
   written: string[];
 }): Promise<void> {
   const userPath = join(args.root, args.publicDir, "_headers"),
-    userSource = existsSync(userPath) ? await readFile(userPath, "utf8") : null;
+    userSource = await readFile(userPath, "utf8").catch(() => null);
   await writeTrackedFile({
     content: staticHeadersSource(userSource),
     root: args.root,
     target: join(args.outDir, "_headers"),
-    written: userSource === null ? args.written : undefined,
+    written: args.written,
   });
 }

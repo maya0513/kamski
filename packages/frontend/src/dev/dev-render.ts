@@ -38,6 +38,9 @@ export async function applyMiddleware(
   request: Request,
   run: () => Promise<Response>,
 ): Promise<Response> {
+  if (state.module.middleware === null) {
+    return run();
+  }
   const response = await applyMiddlewareShared(state.module.middleware, request, run);
   return response;
 }

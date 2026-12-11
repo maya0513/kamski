@@ -1,6 +1,7 @@
 import type { IslandInstance } from "./island.ts";
-import { documentParts, type DocumentOptions } from "./render.ts";
+import { documentHead, documentTail } from "./render.ts";
 import { navigationSpread } from "../routing/navigation.ts";
+import { htmlHeaders } from "../routing/security-headers.ts";
 import type { RuntimeStreamResult } from "../routing/runtime-result.ts";
 
 export interface StreamDocumentOptions {
@@ -17,19 +18,22 @@ export async function streamDocumentResponse(
   const { body } = result,
     first = await body.next();
   const encoder = new TextEncoder(),
-    documentOptions = (islands: IslandInstance[]): DocumentOptions => ({
+    head = documentHead({
       lang: options.lang,
-      loaderSrc: options.loaderSrc,
-      page: { bodyHtml: "", islands },
       title: result.title,
       ...(result.meta === undefined ? {} : { meta: result.meta }),
-      ...navigationSpread({
-        islandCount: islands.length,
-        loaderSrc: options.loaderSrc,
-        navigation: options.navigation,
-      }),
     }),
-    { head } = documentParts(documentOptions([]));
+    tailFor = (islands: IslandInstance[]): string =>
+      documentTail({
+        loaderSrc: options.loaderSrc,
+        page: { bodyHtml: "", islands },
+        title: result.title,
+        ...navigationSpread({
+          islandCount: islands.length,
+          loaderSrc: options.loaderSrc,
+          navigation: options.navigation,
+        }),
+      });
   let headSent = false,
     firstPending: string | null = null,
     finished = false,
@@ -61,7 +65,7 @@ export async function streamDocumentResponse(
       if (next.done === true) {
         finished = true;
         finalIslands = next.value;
-        const { tail } = documentParts(documentOptions(finalIslands)),
+        const tail = tailFor(finalIslands),
           renderedTail = options.transformTail === undefined ? tail : options.transformTail(tail);
         controller.enqueue(encoder.encode(renderedTail));
         return;
@@ -72,8 +76,5 @@ export async function streamDocumentResponse(
       await body.return([]);
     },
   });
-  return new Response(stream, {
-    headers: { "content-type": "text/html; charset=utf-8" },
-    status: 200,
-  });
+  return new Response(stream, { headers: htmlHeaders(), status: 200 });
 }

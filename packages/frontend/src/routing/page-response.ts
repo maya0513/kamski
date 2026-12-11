@@ -2,6 +2,8 @@ import type { KamskiConfig } from "../config.ts";
 import { renderDocument } from "../render/render.ts";
 import { streamDocumentResponse } from "../render/stream-document.ts";
 import type { Middleware } from "./middleware.ts";
+import { navigationSpread } from "./navigation.ts";
+import { htmlHeaders, redirectHeaders, textHeaders } from "./security-headers.ts";
 import type { RuntimeRendered, RuntimeRenderResult } from "./runtime-result.ts";
 
 export interface PageResponseOptions {
@@ -24,15 +26,7 @@ export function errorFallbackText(error: unknown): string {
 }
 
 export function textResponse(status: number, body: string): Response {
-  return new Response(body, {
-    headers: {
-      "cache-control": "private, no-store",
-      "content-type": "text/plain; charset=utf-8",
-      "referrer-policy": "same-origin",
-      "x-content-type-options": "nosniff",
-    },
-    status,
-  });
+  return new Response(body, { headers: textHeaders(), status });
 }
 
 function documentResponse(
@@ -43,21 +37,16 @@ function documentResponse(
       lang: config.lang,
       loaderSrc,
       meta: rendered.meta,
-      navigationSrc:
-        config.clientNavigation === true && rendered.page.islands.length === 0
-          ? loaderSrc
-          : undefined,
+      ...navigationSpread({
+        islandCount: rendered.page.islands.length,
+        loaderSrc,
+        navigation: config.clientNavigation === true,
+      }),
       page: rendered.page,
       title: rendered.title,
     });
   return new Response(options.transformHtml === undefined ? html : options.transformHtml(html), {
-    headers: {
-      "cache-control": "private, no-store",
-      "content-type": "text/html; charset=utf-8",
-      "referrer-policy": "same-origin",
-      "x-content-type-options": "nosniff",
-      "x-frame-options": "SAMEORIGIN",
-    },
+    headers: htmlHeaders(),
     status: options.status,
   });
 }
@@ -124,11 +113,7 @@ export function outcomeToResponse(
   }
   if ("redirect" in outcome) {
     return new Response(null, {
-      headers: {
-        "cache-control": "private, no-store",
-        location: outcome.redirect.url,
-        "x-content-type-options": "nosniff",
-      },
+      headers: redirectHeaders(outcome.redirect.url),
       status: outcome.redirect.status,
     });
   }
@@ -139,13 +124,10 @@ export function outcomeToResponse(
 }
 
 export async function applyMiddleware(
-  middleware: Middleware | null,
+  middleware: Middleware,
   request: Request,
   run: () => Promise<Response>,
 ): Promise<Response> {
-  if (middleware === null) {
-    return run();
-  }
   const answered: unknown = await middleware(request, run);
   if (!(answered instanceof Response)) {
     throw new TypeError("middleware must return a Response");

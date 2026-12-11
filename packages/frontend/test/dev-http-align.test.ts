@@ -142,6 +142,37 @@ describe("dev middleware and delivery rules aligned with the runtime", () => {
     expect(missing.headers.get("x-middleware")).toBe("applied");
   });
 
+  it("applies _middleware to assets, public files, and feeds, with security headers", async () => {
+    const server = await startFakeServer(fakeModule({ middleware: markingMiddleware }), {
+      assetFiles: { "app.js": "asset-body" },
+      feeds: new Map([["/blog.xml", "<rss/>"]]),
+      publicFiles: { "icon.svg": "<svg/>", "only.txt": "public-only" },
+    });
+    const asset = await fetch(`http://127.0.0.1:${portOf(server)}/assets/app.js`);
+    expect(asset.status).toBe(200);
+    expect(asset.headers.get("x-middleware")).toBe("applied");
+    expect(asset.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(await asset.text()).toBe("asset-body");
+    const missingAsset = await fetch(`http://127.0.0.1:${portOf(server)}/assets/missing.js`);
+    expect(missingAsset.status).toBe(404);
+    expect(missingAsset.headers.get("x-middleware")).toBe("applied");
+    await missingAsset.text();
+    const publicFile = await fetch(`http://127.0.0.1:${portOf(server)}/only.txt`);
+    expect(publicFile.headers.get("x-middleware")).toBe("applied");
+    expect(publicFile.headers.get("referrer-policy")).toBe("same-origin");
+    expect(await publicFile.text()).toBe("public-only");
+    const svg = await fetch(`http://127.0.0.1:${portOf(server)}/icon.svg`);
+    expect(svg.headers.get("content-security-policy")).toBe("sandbox");
+    await svg.text();
+    const feed = await fetch(`http://127.0.0.1:${portOf(server)}/blog.xml`);
+    expect(feed.headers.get("x-middleware")).toBe("applied");
+    expect(feed.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(await feed.text()).toBe("<rss/>");
+    const headersFile = await fetch(`http://127.0.0.1:${portOf(server)}/_headers`);
+    expect(headersFile.status).toBe(404);
+    await headersFile.text();
+  });
+
   it("fails when _middleware does not return a Response", async () => {
     const server = await startFakeServer(
       fakeModule({ middleware: (() => "nope") as unknown as ServerEntryModule["middleware"] }),
@@ -223,7 +254,7 @@ describe("dev middleware and delivery rules aligned with the runtime", () => {
           renderRoute: async (...args) => module.renderRoute(...args),
           renderRuntimeRoute: async (...args) => module.renderRuntimeRoute(...args),
         },
-        feedPaths: ["/blog.xml"],
+        feedPaths: new Set(["/blog.xml"]),
         hasError: false,
         hasNotfound: false,
         hooks: null,

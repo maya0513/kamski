@@ -44,7 +44,7 @@ export interface RuntimeApp {
   hasNotfound: boolean;
   hasError: boolean;
   entry: RuntimeEntry;
-  feedPaths?: readonly string[];
+  feedPaths?: ReadonlySet<string>;
   hooks?: DispatchHooks | null;
 }
 
@@ -66,7 +66,7 @@ export function createRuntimeApp(args: RuntimeAppOptions): RuntimeApp {
   return {
     config: args.config,
     entry: args.entry,
-    feedPaths: args.feedPaths ?? [],
+    feedPaths: new Set(args.feedPaths),
     hasError: args.hasError,
     hasNotfound: args.hasNotfound,
     hooks: args.entry.hooks ?? null,
@@ -74,7 +74,7 @@ export function createRuntimeApp(args: RuntimeAppOptions): RuntimeApp {
   };
 }
 
-export function staticFileCandidates(pathname: string): string[] {
+export function staticFileCandidates(pathname: string): [string, ...string[]] {
   if (pathname === "/") {
     return ["index.html"];
   }
@@ -95,6 +95,7 @@ export function createRuntimeHandler(
   app: RuntimeApp,
   resolveStatic: StaticResolver,
 ): (request: Request) => Promise<Response> {
+  const feedPaths = app.feedPaths ?? new Set<string>();
   const dispatch = async (request: Request, pathname: string): Promise<Response> => {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return notFoundResponse(app);
@@ -130,8 +131,7 @@ export function createRuntimeHandler(
     let answered: Response | null = null;
     if (request.method === "GET" || request.method === "HEAD") {
       answered = await resolveStatic(pathname, request);
-      const { feedPaths } = app;
-      if (answered !== null && feedPaths?.includes(pathname) === true) {
+      if (answered !== null && feedPaths.has(pathname)) {
         const headers = new Headers(answered.headers);
         headers.set("content-type", "application/rss+xml; charset=utf-8");
         answered = new Response(answered.body, {
@@ -141,6 +141,9 @@ export function createRuntimeHandler(
         });
       }
     }
+    if (app.entry.middleware === null) {
+      return answered ?? dispatch(request, pathname);
+    }
     const run = async (): Promise<Response> => {
       if (answered !== null) {
         return answered;
@@ -148,9 +151,6 @@ export function createRuntimeHandler(
       const dispatched = await dispatch(request, pathname);
       return dispatched;
     };
-    if (app.entry.middleware === null) {
-      return run();
-    }
     return applyMiddleware(app.entry.middleware, request, run);
   };
   const error = (): Promise<Response> | Response =>

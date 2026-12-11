@@ -97,7 +97,7 @@ async function handlePage(args: {
     }
     return notFoundResponse(state, loaderSrc);
   };
-  const response = await applyMiddleware(state, request, run);
+  const response = await run();
   return response;
 }
 
@@ -118,33 +118,30 @@ async function handleBuiltRequest(options: {
   const request = await toFetchRequest(req);
   holder.request = request;
   const produceResponse = async (incoming: Request): Promise<Response> => {
-    const asset = await devAssetsResponse(ctx, pathname, incoming.method);
-    if (asset !== null) {
-      return asset;
+    let answered = await devAssetsResponse(ctx, pathname, incoming.method);
+    if (answered === null && (incoming.method === "GET" || incoming.method === "HEAD")) {
+      answered = await devGeneratedAndPublicResponse(ctx, pathname);
     }
-    if (request.method === "GET" || request.method === "HEAD") {
-      const generatedOrPublic = await devGeneratedAndPublicResponse(ctx, pathname);
-      if (generatedOrPublic !== null) {
-        return generatedOrPublic;
+    const run = async (): Promise<Response> => {
+      if (answered !== null) {
+        return answered;
       }
-    }
-    const pageMatch = state.pages.match(pathname);
-    if (pageMatch !== null && (incoming.method === "GET" || incoming.method === "HEAD")) {
-      const response = await handlePage({
-        loaderSrc,
-        params: pageMatch.params,
-        pathname,
-        pattern: pageMatch.pattern,
-        request: incoming,
-        state,
-      });
-      return response;
-    }
-    const runNotFound = async (): Promise<Response> => {
+      const pageMatch = state.pages.match(pathname);
+      if (pageMatch !== null && (incoming.method === "GET" || incoming.method === "HEAD")) {
+        const response = await handlePage({
+          loaderSrc,
+          params: pageMatch.params,
+          pathname,
+          pattern: pageMatch.pattern,
+          request: incoming,
+          state,
+        });
+        return response;
+      }
       const response = await notFoundResponse(state, loaderSrc);
       return response;
     };
-    const response = await applyMiddleware(state, incoming, runNotFound);
+    const response = await applyMiddleware(state, incoming, run);
     return response;
   };
   const response = await withHooks({

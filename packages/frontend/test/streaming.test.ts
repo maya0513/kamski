@@ -177,6 +177,11 @@ describe("runtime streaming responses", () => {
     );
     const response = await handler(new Request("http://localhost/live"));
     expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("referrer-policy")).toBe("same-origin");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("x-frame-options")).toBe("SAMEORIGIN");
     const text = await response.text();
     expect(text.startsWith("<!doctype html>")).toBe(true);
     expect(text).toContain("<title>streamed</title>");

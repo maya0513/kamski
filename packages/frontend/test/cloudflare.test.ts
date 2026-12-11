@@ -231,6 +231,56 @@ describe("createWorker (Cloudflare adapter)", () => {
   });
 });
 
+describe("createWorker asset miss cache", () => {
+  it("caches asset misses so steady SSR requests skip the binding", async () => {
+    const calls: string[] = [];
+    const worker = fakeWorker(fakeEntry());
+    const env = { ASSETS: mockAssets({}, calls) };
+    const first = await worker.fetch(new Request("http://localhost/live"), env);
+    expect(first.status).toBe(200);
+    await first.text();
+    expect(calls).toEqual(["live", "live.html", "live/index.html"]);
+    const second = await worker.fetch(new Request("http://localhost/live"), env);
+    expect(second.status).toBe(200);
+    await second.text();
+    expect(calls).toEqual(["live", "live.html", "live/index.html"]);
+  });
+
+  it("never probes the platform _headers or _redirects files", async () => {
+    const calls: string[] = [];
+    const worker = fakeWorker(fakeEntry());
+    const env = { ASSETS: mockAssets({ _headers: "x", _redirects: "y" }, calls) };
+    const headers = await worker.fetch(new Request("http://localhost/_headers"), env);
+    expect(headers.status).toBe(404);
+    await headers.text();
+    const redirects = await worker.fetch(new Request("http://localhost/_redirects"), env);
+    expect(redirects.status).toBe(404);
+    await redirects.text();
+    expect(calls).toEqual([]);
+  });
+
+  it("bounds the asset miss cache and tolerates concurrent duplicate misses", async () => {
+    const calls: string[] = [];
+    const worker = fakeWorker(fakeEntry());
+    const env = { ASSETS: mockAssets({}, calls) };
+    await Promise.all([
+      worker.fetch(new Request("http://localhost/dup"), env),
+      worker.fetch(new Request("http://localhost/dup"), env),
+    ]);
+    const afterDup = calls.length;
+    await worker.fetch(new Request("http://localhost/dup"), env);
+    expect(calls.length).toBe(afterDup);
+    await Promise.all(
+      Array.from({ length: 513 }, async (_, i) =>
+        worker.fetch(new Request(`http://localhost/miss-${i}`), env),
+      ),
+    );
+    const before = calls.length;
+    await worker.fetch(new Request("http://localhost/dup"), env);
+    expect(calls.length).toBeGreaterThan(before);
+  });
+});
+
 const MIME_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",

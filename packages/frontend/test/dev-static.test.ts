@@ -32,7 +32,10 @@ describe("sendText and textResponse", () => {
       end = vi.fn();
     sendText({ end, writeHead } as unknown as ServerResponse, 418, "teapot");
     expect(writeHead).toHaveBeenCalledWith(418, {
+      "cache-control": "private, no-store",
       "content-type": "text/plain; charset=utf-8",
+      "referrer-policy": "same-origin",
+      "x-content-type-options": "nosniff",
     });
     expect(end).toHaveBeenCalledWith("teapot");
   });

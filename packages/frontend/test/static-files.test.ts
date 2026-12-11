@@ -46,6 +46,87 @@ describe("createStaticResolver", () => {
     expect(paths.length).toBe(callsAfterFirst);
   });
 
+  it("probes the first candidate alone and only then the remaining two", async () => {
+    const firstHit = readerFor({ [join(outDir, "a.txt")]: "hello" }),
+      resolveFirst = createStaticResolver(outDir, firstHit.read);
+    const hit = await resolveFirst("/a.txt", requestFor("/a.txt"));
+    expect(hit?.status).toBe(200);
+    expect(firstHit.paths).toEqual([join(outDir, "a.txt")]);
+    const secondHit = readerFor({ [join(outDir, "about.html")]: "<p>about</p>" }),
+      resolveSecond = createStaticResolver(outDir, secondHit.read);
+    const about = await resolveSecond("/about", requestFor("/about"));
+    expect(about?.status).toBe(200);
+    expect(about?.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    expect(about?.headers.get("referrer-policy")).toBe("same-origin");
+    expect(secondHit.paths).toEqual([
+      join(outDir, "about"),
+      join(outDir, "about.html"),
+      join(outDir, "about/index.html"),
+    ]);
+    const rootMiss = readerFor({}),
+      resolveRoot = createStaticResolver(outDir, rootMiss.read);
+    expect(await resolveRoot("/", requestFor("/"))).toBeNull();
+    expect(rootMiss.paths).toEqual([join(outDir, "index.html")]);
+  });
+
+  it("serves svg files with a sandbox policy", async () => {
+    const { read } = readerFor({ [join(outDir, "icon.svg")]: "<svg/>" }),
+      resolve = createStaticResolver(outDir, read);
+    const svg = await resolve("/icon.svg", requestFor("/icon.svg"));
+    expect(svg?.headers.get("content-security-policy")).toBe("sandbox");
+    expect(svg?.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("evicts by cached bytes and serves oversized files without caching them", async () => {
+    const { read, paths } = readerFor({
+        [join(outDir, "a.txt")]: "12345",
+        [join(outDir, "b.txt")]: "12345",
+        [join(outDir, "big.txt")]: "12345678901",
+      }),
+      resolve = createStaticResolver(outDir, read, 9);
+    expect((await resolve("/a.txt", requestFor("/a.txt")))?.status).toBe(200);
+    expect((await resolve("/b.txt", requestFor("/b.txt")))?.status).toBe(200);
+    const afterBoth = paths.length;
+    expect((await resolve("/b.txt", requestFor("/b.txt")))?.status).toBe(200);
+    expect(paths.length).toBe(afterBoth);
+    expect((await resolve("/a.txt", requestFor("/a.txt")))?.status).toBe(200);
+    expect(paths.length).toBeGreaterThan(afterBoth);
+    const big = await resolve("/big.txt", requestFor("/big.txt"));
+    expect(big?.status).toBe(200);
+    expect(await big?.text()).toBe("12345678901");
+    const afterBig = paths.length;
+    expect((await resolve("/big.txt", requestFor("/big.txt")))?.status).toBe(200);
+    expect(paths.length).toBeGreaterThan(afterBig);
+    const evicting = readerFor({
+        [join(outDir, "b.txt")]: "12345",
+        [join(outDir, "c.txt")]: "12345",
+      }),
+      resolveEvicting = createStaticResolver(outDir, evicting.read, 9);
+    expect(await resolveEvicting("/missing.txt", requestFor("/missing.txt"))).toBeNull();
+    expect((await resolveEvicting("/b.txt", requestFor("/b.txt")))?.status).toBe(200);
+    expect((await resolveEvicting("/c.txt", requestFor("/c.txt")))?.status).toBe(200);
+    const afterEvict = evicting.paths.length;
+    expect((await resolveEvicting("/c.txt", requestFor("/c.txt")))?.status).toBe(200);
+    expect(evicting.paths.length).toBe(afterEvict);
+  });
+
+  it("tolerates concurrent probes of the same pathname", async () => {
+    const { read } = readerFor({ [join(outDir, "a.txt")]: "hello" }),
+      resolve = createStaticResolver(outDir, read);
+    const [one, two] = await Promise.all([
+      resolve("/a.txt", requestFor("/a.txt")),
+      resolve("/a.txt", requestFor("/a.txt")),
+    ]);
+    expect(one?.status).toBe(200);
+    expect(two?.status).toBe(200);
+    const [missOne, missTwo] = await Promise.all([
+      resolve("/missing.txt", requestFor("/missing.txt")),
+      resolve("/missing.txt", requestFor("/missing.txt")),
+    ]);
+    expect(missOne).toBeNull();
+    expect(missTwo).toBeNull();
+  });
+
   it("does not serve the platform _headers or _redirects files", async () => {
     const { read, paths } = readerFor({
         [join(outDir, "_headers")]: "/*\n\tX-Frame-Options: DENY\n",

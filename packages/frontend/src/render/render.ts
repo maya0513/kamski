@@ -47,8 +47,7 @@ export interface DocumentParts {
   tail: string;
 }
 
-export function documentParts(options: DocumentOptions): DocumentParts {
-  const { page } = options;
+export function documentHead(options: Omit<DocumentOptions, "page">): string {
   let head =
     `<!doctype html>\n<html lang="${escapeAttr(options.lang ?? "en")}">\n<head>\n` +
     `<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
@@ -66,12 +65,20 @@ export function documentParts(options: DocumentOptions): DocumentParts {
     }
   }
   head += "</head>\n<body>\n";
+  return head;
+}
+
+export function documentTail(options: DocumentOptions): string {
+  const { page } = options;
   let tail = "\n";
   if (page.islands.length > 0) {
     if (options.loaderSrc === undefined) {
       throw new Error("loaderSrc is required when the page has islands");
     }
-    const payload = JSON.stringify(page.islands).replaceAll("<", String.raw`\u003c`);
+    const serialized = JSON.stringify(page.islands),
+      payload = serialized.includes("<")
+        ? serialized.replaceAll("<", String.raw`\u003c`)
+        : serialized;
     tail +=
       `<script type="application/json" data-kamski-payload>${payload}</script>\n` +
       `<script type="module" src="${escapeAttr(options.loaderSrc)}"></script>\n`;
@@ -80,7 +87,11 @@ export function documentParts(options: DocumentOptions): DocumentParts {
     tail += `<script type="module" src="${escapeAttr(options.navigationSrc)}"></script>\n`;
   }
   tail += "</body>\n</html>\n";
-  return { head, tail };
+  return tail;
+}
+
+export function documentParts(options: DocumentOptions): DocumentParts {
+  return { head: documentHead(options), tail: documentTail(options) };
 }
 
 export function renderDocument(options: DocumentOptions): string {

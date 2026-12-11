@@ -146,6 +146,8 @@ describe("createRuntimeHandler", () => {
     const res = await handler(new Request("http://localhost/gone"));
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/live");
+    expect(res.headers.get("referrer-policy")).toBe("same-origin");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
   it("answers with the 404 page when load reports notFound", async () => {
