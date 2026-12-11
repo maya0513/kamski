@@ -1,4 +1,3 @@
-import type { ServerResponse } from "node:http";
 import type { ServerEntryModule } from "../build/build.ts";
 import { navigationSpread } from "../routing/navigation.ts";
 import type { DevState } from "./dev.ts";
@@ -31,25 +30,20 @@ function pageHtml(args: { state: DevState; rendered: Rendered; loaderSrc: string
   return html.replace("</body>", `${VITE_CLIENT_SCRIPT}${RELOAD_SCRIPT}</body>`);
 }
 
-export function sendPage(args: {
-  res: ServerResponse;
+export function pageResponse(args: {
   status: number;
   state: DevState;
   rendered: Rendered;
   loaderSrc: string;
-}): void {
-  args.res.writeHead(args.status, HTML_HEADERS);
-  args.res.end(pageHtml(args));
+}): Response {
+  return new Response(pageHtml(args), { headers: HTML_HEADERS, status: args.status });
 }
 
 export async function notFoundResponse(state: DevState, loaderSrc: string): Promise<Response> {
   if (state.hasNotfound) {
     const rendered = await state.module.renderRoute("/404", "/404", {}, state.config);
     if ("page" in rendered) {
-      return new Response(pageHtml({ loaderSrc, rendered, state }), {
-        headers: HTML_HEADERS,
-        status: 404,
-      });
+      return pageResponse({ loaderSrc, rendered, state, status: 404 });
     }
   }
   return new Response("not found", {
@@ -91,10 +85,7 @@ export async function outcomeToResponse(args: {
     return response;
   }
   if ("page" in outcome) {
-    return new Response(pageHtml({ loaderSrc, rendered: outcome, state }), {
-      headers: HTML_HEADERS,
-      status: 200,
-    });
+    return pageResponse({ loaderSrc, rendered: outcome, state, status: 200 });
   }
   if ("redirect" in outcome) {
     return new Response(null, {

@@ -8,7 +8,7 @@ import {
   applyMiddleware,
   notFoundResponse,
   outcomeToResponse,
-  sendPage,
+  pageResponse,
 } from "./dev-render.ts";
 import {
   applyQueuedSetCookies,
@@ -19,7 +19,12 @@ import {
   requestSnapshot,
 } from "@kamski-js/backend";
 import { sendFetchResponse, toFetchRequest } from "@kamski-js/backend/node";
-import { devAssetsResponse, devGeneratedAndPublicResponse, sendText } from "./dev-static.ts";
+import {
+  devAssetsResponse,
+  devGeneratedAndPublicResponse,
+  sendText,
+  textResponse,
+} from "./dev-static.ts";
 
 async function delegateToVite(
   ctx: DevContext,
@@ -131,19 +136,25 @@ async function produceWithHooks(args: {
   }
 }
 
+interface RequestHolder {
+  request: Request | undefined;
+}
+
 async function handleBuiltRequest(options: {
   ctx: DevContext;
+  holder: RequestHolder;
   pathname: string;
   req: IncomingMessage;
   res: ServerResponse;
   state: DevState;
 }): Promise<void> {
-  const { ctx, pathname, req, res, state } = options;
+  const { ctx, holder, pathname, req, res, state } = options;
   const loaderSrc = `/@fs/${join(ctx.workDir, "entry-client.tsx")}`;
   const request = await toFetchRequest(req);
+  holder.request = request;
   const backendResponse = await state.module.executeBackend(request);
   if (backendResponse !== null) {
-    await sendFetchResponse(req, res, backendResponse);
+    await sendFetchResponse(req, res, applyQueuedSetCookies(request, backendResponse));
     return;
   }
   const produceResponse = async (): Promise<Response> => {
@@ -180,11 +191,13 @@ async function handleBuiltRequest(options: {
   await sendFetchResponse(req, res, applyQueuedSetCookies(request, response));
 }
 
-async function handleRequest(
-  ctx: DevContext,
-  req: IncomingMessage,
-  res: ServerResponse,
-): Promise<void> {
+async function handleRequest(args: {
+  ctx: DevContext;
+  holder: RequestHolder;
+  req: IncomingMessage;
+  res: ServerResponse;
+}): Promise<void> {
+  const { ctx, holder, req, res } = args;
   const url = new URL(req.url as string, "http://localhost");
   let { pathname } = url;
   if (pathname.length > 1 && pathname.endsWith("/")) {
@@ -220,7 +233,7 @@ async function handleRequest(
     return;
   }
   if ("state" in ctx.status) {
-    await handleBuiltRequest({ ctx, pathname, req, res, state: ctx.status.state });
+    await handleBuiltRequest({ ctx, holder, pathname, req, res, state: ctx.status.state });
     return;
   }
   const asset = await devAssetsResponse(ctx, pathname);
@@ -236,29 +249,47 @@ async function handleRequest(
   sendText(res, 500, `kamski dev: build failed: ${ctx.status.error}`);
 }
 
-async function sendError(ctx: DevContext, res: ServerResponse, error: unknown): Promise<void> {
+async function sendError(args: {
+  ctx: DevContext;
+  holder: RequestHolder;
+  req: IncomingMessage;
+  res: ServerResponse;
+  error: unknown;
+}): Promise<void> {
+  const { ctx, holder, req, res, error } = args;
+  if (res.headersSent) {
+    res.end();
+    return;
+  }
   const state = "state" in ctx.status ? ctx.status.state : null;
-  let sent = false;
+  let response: Response | null = null;
   if (state?.hasError === true) {
     try {
       const rendered = await state.module.renderRoute("/500", "/500", {}, state.config);
       if ("page" in rendered) {
-        sendPage({ loaderSrc: "/assets/client.js", res, state, rendered, status: 500 });
-        sent = true;
+        response = pageResponse({
+          loaderSrc: "/assets/client.js",
+          rendered,
+          state,
+          status: 500,
+        });
       }
     } catch {
-      sent = false;
+      response = null;
     }
   }
-  if (!sent) {
-    sendText(res, 500, error instanceof Error ? error.message : String(error));
+  response ??= textResponse(500, error instanceof Error ? error.message : String(error));
+  if (holder.request !== undefined) {
+    response = applyQueuedSetCookies(holder.request, response);
   }
+  await sendFetchResponse(req, res, response);
 }
 
 export function createRequestHandler(ctx: DevContext) {
   return (req: IncomingMessage, res: ServerResponse): void => {
-    handleRequest(ctx, req, res).catch(async (error: unknown) => {
-      await sendError(ctx, res, error);
+    const holder: RequestHolder = { request: undefined };
+    handleRequest({ ctx, holder, req, res }).catch(async (error: unknown) => {
+      await sendError({ ctx, error, holder, req, res });
     });
   };
 }
