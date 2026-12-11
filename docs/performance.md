@@ -1,6 +1,6 @@
 # Performance characteristics and how they are measured
 
-kamski's current performance characteristics, and how they are measured. The numbers below are the baseline measured on 2026-12-11 (see "Baseline measurement record") plus the first, second, and third tuning rounds measured the same day and the fourth round measured 2026-12-11 to 2026-12-12 (see "Tuning round 1 record", "Tuning round 2 record", "Tuning round 3 record", and "Tuning round 4 record"), they are single-machine development-time numbers and are not a CI gate.
+kamski's current performance characteristics, and how they are measured. The numbers below are the baseline measured on 2026-12-11 (see "Baseline measurement record") plus the first, second, and third tuning rounds measured the same day, the fourth round measured 2026-12-11 to 2026-12-12, and the fifth round measured 2026-12-12 (see "Tuning round 1 record", "Tuning round 2 record", "Tuning round 3 record", "Tuning round 4 record", and "Tuning round 5 record"), they are single-machine development-time numbers and are not a CI gate.
 
 ## Measurement method and cautions
 
@@ -326,6 +326,44 @@ Before/after pairs are medians of ABBA rounds against `d842810`; the API rows we
 - Manual pathname parsing instead of `new URL(request.url)` in the runtime: URL normalization, dot segments, and percent-encoding make the semantics risky for about 0.3 µs; not taken, the same judgment as the double-URL-parse rejection.
 - Collapsing the generated entry's async layers (`executeBackend`, `runLoad`, `outcomeToResult`, `renderOne`) and caching dispatch options in generated code: snapshot and fixture surface is large relative to the measured layer cost (about 0.07 µs per layer in isolation); not taken this round.
 
+## Tuning round 5 record (2026-12-12)
+
+The fifth round reduced client JavaScript on the initial load path. Conditions: development ThinkPad, Node v26.15.0, starting commit `b51ae37`. Sizes are minified bytes from production `kamski build` output; gzip is zlib level 9 applied per file and summed over the files in the measured set. "Initial JS" for the scratch app is the loader entry, its transitive static imports, and the one island module (a `load`-trigger counter using `useState`), because that island is fetched to hydrate the first page. For dogfooding apps it is the loader entry plus its transitive static imports only, so island modules and lazy chunks are excluded and the number is comparable across apps. The scratch app lives outside the repository and contains one route and one counter island with no endpoints, forms, or client navigation.
+
+Before this round the scratch initial JS was 21,285 B raw / 8,986 B gzip, composed of preact core plus hooks (13,839 / 5,742), the serializer decode path including the legacy object-tagged format and the server-side `defineIsland` wrapper (4,064 / 1,544), the island loader (2,790 / 1,284), and the counter module including its own copy of the JSX runtime (592 / 416). The signals runtime was already a lazy chunk (7,938 / 3,013) and stays one. Form, API client, navigation, and shared-state code were absent from the scratch bundle, but not from dogfooding initial JS: the client entry was packed as a single module, so when the loader entry and an island entry imported different exports from it, the whole module landed in the shared chunk. A dogfooding loader therefore pulled in API client, form, navigation, and shared-state code (a shared chunk of about 14.5 KB raw) even on pages whose islands use none of it, and the loader also side-effect-imported preact hooks through the island trigger parser's module.
+
+Changes adopted, in order:
+
+- Client features (islands, navigation, API client, form, shared state) are separate pack entries, and the generated loader imports the islands and navigation entries directly instead of the client barrel. Unused features now stay out of the loader's static graph; an island that uses the API client or form controls loads that code with its own module instead of through the initial chunk.
+- The legacy object-tagged serializer format is a lazy chunk, loaded only when an island's props actually use it. Current-format and previous tuple-format props decode on the initial path as before, and `deserialize` keeps accepting every format it accepted before. Error context is unchanged: failures still name the island and keep the original error as `cause`.
+- Deferred hydration triggers (`idle`, `visible`, `media`) load their scheduler as a lazy chunk (484 B raw / 301 B gzip) only when a page has such an island. `load` and `only` islands schedule immediately as before, and the exported `scheduleHydration` keeps its synchronous contract.
+- Island bundles resolve `@kamski-js/frontend` to a client-only entry whose `defineIsland` keeps the definition and renders the component directly, instead of shipping the server-side collector wrapper. The other index exports are re-exported unchanged, so island code importing them behaves as before.
+- Client JSX resolves `preact/jsx-runtime` to a small shim over preact's `h`, removing the duplicated vnode factory from island modules. Key, ref, children, and `Fragment` handling are covered by tests; the precompile helpers (`jsxTemplate`, `jsxAttr`, `jsxEscape`) are not provided by the shim.
+- The hydrate-trigger parser moved to a module with no preact imports, so the loader no longer side-effect-imports preact hooks. Hooks load with islands that use them.
+- The loader, serializer decode, trigger parser, and preact core are grouped into one shared chunk. Splitting them into separate small chunks measured worse on gzip (the legacy-format split alone was raw −457 B but gzip +53 B before grouping), so the grouping is what makes the lazy splits pay. This also reduces the initial request count: the scratch app went from four initial files to three, and dogfooding loaders from three files to two.
+
+Scratch app after this round: 18,796 B raw / 7,945 B gzip initial JS (−2,489 B raw, −1,041 B gzip), composed of the grouped loader plus preact core chunk (15,963 / 6,495), preact hooks (2,357 / 1,078), the counter module (425 / 301), and the loader entry stub (51 / 71). Lazy chunks not in the initial set: legacy serializer format 1,095 / 520, deferred-trigger scheduler 484 / 301, signals 7,972 / 3,030.
+
+Dogfooding initial JS (loader entry plus transitive static imports):
+
+| App | Before raw | Before gzip | After raw | After gzip |
+| --- | --- | --- | --- | --- |
+| admin | 28,633 B | 11,113 B | 17,395 B | 7,270 B |
+| articles | 20,796 B | 8,371 B | 17,395 B | 7,266 B |
+| catalog | 28,365 B | 11,017 B | 17,395 B | 7,266 B |
+| live | 27,195 B | 10,918 B | 16,014 B | 6,565 B |
+| shop | 28,860 B | 11,202 B | 17,395 B | 7,266 B |
+| upload | 28,633 B | 11,113 B | 17,395 B | 7,270 B |
+
+The remaining difference between live and the other apps is client navigation, which the other five enable and live does not; that code is in the loader entry because click interception has to be installed before the first click. Total client JS across all chunks is roughly unchanged (for example shop 44,879 → 43,875 B raw summed over every asset): the round mostly moves code off the initial path rather than deleting it, so pages pay for API client, form, hooks, signals, legacy props, and deferred triggers only when an island actually needs them. The trade-off is extra requests on those paths: a page with legacy-format props, deferred triggers, or signal props fetches one additional small chunk before those islands hydrate, and navigation remount fallback for a broken legacy-props island now waits for that chunk load. Island modules that use the API client or form controls are larger than before because that code is no longer shared through the initial chunk; it is fetched once with the first such island and cached afterwards.
+
+Trials measured and not adopted:
+
+- Grouping every framework client module with rolldown's `entriesAware` code splitting: initial gzip got worse (catalog 9,127 → 9,563 B at that point in the round) because small subgroups were duplicated rather than merged.
+- Grouping the loader modules with recursive dependency inclusion: preact, hooks, and the legacy format were all pulled back into the initial chunk, defeating the lazy splits. The adopted grouping disables recursive inclusion and names preact core explicitly.
+- Rewriting serializer validation helpers in ternary form with a shared throw helper and a special-number table: raw −8 B on the loader chunk but gzip +26 B; reverted.
+- Extra minifier compress passes: the option shape tried produced effectively unminified output, so no conclusion was drawn and the default minifier settings stay.
+
 ## Current performance characteristics
 
 ### Matching and dispatch
@@ -361,7 +399,7 @@ Before/after pairs are medians of ABBA rounds against `d842810`; the API rows we
 - Measuring through `pnpm run build` adds about 1.9–2.4 s per invocation on this machine (admin: 2.69–3.19 s via pnpm vs 0.77–0.80 s direct, interleaved), because pnpm's dependency verification runs the minimumReleaseAge policy check. Build numbers above therefore use the direct binary; the pnpm overhead is not framework build time.
 - Client output is minified with rolldown's `output.minify` (because in a lib-format build `build.minify` does not take effect). Server-side output is not minified: readability of stack traces is preferred over byte count. Composition of the largest chunk (articles, no islands, measured by rendered module length): preact about 15.4 KB, signals-core about 7.0 KB, framework client about 5.7 KB, `@preact/signals` integration about 4.8 KB, serializer/island about 4.6 KB, preact hooks about 2.7 KB. The signals parts were pulled in only by the serializer's signal support, so they are now a lazy chunk of about 7.9 KB raw / 3.0 KB gzip, loaded only for signal props or by islands that import signals themselves; preact itself is now the dominant initial cost.
 
-## Tuning candidates (remaining after round 4)
+## Tuning candidates (remaining after round 5)
 
 1. **Cold-build image conversion.** Still the largest cold-build cost in image-using apps, substituted by the image cache on warm builds. Worker-thread parallelism measured real (catalog's 14 PNGs: 8.35 s sequential, about 4.9 s with 4 workers in a prototype), but the bundled `dist` layout has no stable sibling worker entry for the image code (the explicit `./internal` export added since round 2 carries no image-conversion entry), so adopting it needs an eval-string codec copy or a new internal export, plus its own failure and coverage surface. Revisit if a stable worker entry appears for another reason, or if cold builds become a measured pain (CI without cache, many-image apps).
 2. **Serializer `JSON.parse` share.** Deserialize is 28 µs for the rich payload and most of it is parsing the encoded form. The remaining format levers were measured in round 2 and rejected: object entries as a record and eliding unshared ids both lost on the decode/encode side, and shorter tags trade wire-form readability for a few percent of parse time.
