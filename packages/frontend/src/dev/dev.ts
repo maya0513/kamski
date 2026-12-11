@@ -82,6 +82,68 @@ function createReloader(
   };
 }
 
+interface StartListeningArgs {
+  ctx: DevContext;
+  framework: ReturnType<typeof frameworkEntries>;
+  http: Server;
+  options?: { port?: number } | undefined;
+  root: string;
+  testState: DevTestState;
+}
+
+async function startListening(
+  args: StartListeningArgs,
+): Promise<{ port: number; timer: ReturnType<typeof setInterval> }> {
+  const { ctx, framework, http, options, root, testState } = args;
+  let vite: ViteDevServer | null = null;
+  try {
+    vite = await createViteServer({
+      appType: "custom",
+      configFile: false,
+      logLevel: "warn",
+      oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
+      plugins: [await prefresh()],
+      publicDir: false,
+      resolve: { alias: frameworkAlias(framework, null) },
+      root,
+      server: {
+        ws: { server: http },
+        middlewareMode: true,
+        watch: { ignored: ["**/.kamski/**"], interval: POLL_MS, usePolling: true },
+      },
+    });
+    ctx.vite = vite;
+    await new Promise<void>((resolvePromise, rejectPromise) => {
+      http.once("error", rejectPromise);
+      http.listen(options?.port ?? 5173, "127.0.0.1", resolvePromise);
+    });
+    const { port } = http.address() as AddressInfo,
+      reloader = createReloader(ctx, await snapshotSources(ctx), testState),
+      timer = setInterval(() => {
+        reloader.poll().catch((error: unknown) => {
+          console.error("kamski dev: source polling failed", error);
+        });
+      }, POLL_MS);
+    timer.unref();
+    return { port, timer };
+  } catch (error) {
+    if (vite !== null) {
+      try {
+        await vite.close();
+      } catch {
+        ctx.vite = null;
+      }
+    }
+    await new Promise<void>((resolvePromise) => {
+      http.close(() => {
+        resolvePromise();
+      });
+      http.closeIdleConnections();
+    });
+    throw error;
+  }
+}
+
 export async function startDevServer(
   rootInput: string,
   options?: { port?: number },
@@ -110,51 +172,15 @@ export async function startDevServer(
   }
   const http: Server = createServer(createRequestHandler(ctx));
   const framework = frameworkEntries();
-  let vite: ViteDevServer | null = null;
-  let timer: ReturnType<typeof setInterval>;
-  let port: number;
   const testState = createDevTestState();
-  try {
-    vite = await createViteServer({
-      appType: "custom",
-      configFile: false,
-      logLevel: "warn",
-      oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
-      plugins: [await prefresh()],
-      publicDir: false,
-      resolve: { alias: frameworkAlias(framework, null) },
-      root,
-      server: {
-        ws: { server: http },
-        middlewareMode: true,
-        watch: { ignored: ["**/.kamski/**"], interval: POLL_MS, usePolling: true },
-      },
-    });
-    ctx.vite = vite;
-    await new Promise<void>((resolvePromise, rejectPromise) => {
-      http.once("error", rejectPromise);
-      http.listen(options?.port ?? 5173, "127.0.0.1", resolvePromise);
-    });
-    port = (http.address() as AddressInfo).port;
-    const reloader = createReloader(ctx, await snapshotSources(ctx), testState);
-    timer = setInterval(() => {
-      reloader.poll().catch((error: unknown) => {
-        console.error("kamski dev: source polling failed", error);
-      });
-    }, POLL_MS);
-    timer.unref();
-  } catch (error) {
-    if (vite !== null) {
-      await vite.close().catch(() => {});
-    }
-    await new Promise<void>((resolvePromise) => {
-      http.close(() => {
-        resolvePromise();
-      });
-      http.closeIdleConnections();
-    });
-    throw error;
-  }
+  const { port, timer } = await startListening({
+    ctx,
+    framework,
+    http,
+    options,
+    root,
+    testState,
+  });
   const server: DevServer = {
     close: async (): Promise<void> => {
       clearInterval(timer);

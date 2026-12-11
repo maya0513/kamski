@@ -89,7 +89,10 @@ vi.mock("../src/dev/dev-http.ts", () => ({
 }));
 
 vi.mock("../src/dev/dev-watch.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../src/dev/dev-watch.ts")>();
+  const actual = await importOriginal<{
+    isIslandOnlyChange: unknown;
+    snapshotsEqual: unknown;
+  }>();
   return {
     ...actual,
     snapshotSources: async (): Promise<Map<string, string>> => {
@@ -113,19 +116,17 @@ function snapshot(route: string, island: string): Map<string, string> {
 }
 
 function queueSnapshots(maps: Map<string, string>[]): void {
-  let index = 0;
+  let last = new Map<string, string>();
   mocks.snapshotImpl = async (): Promise<Map<string, string>> => {
     await Promise.resolve();
-    const map = maps[Math.min(index, maps.length - 1)] as Map<string, string>;
-    index += 1;
+    const map = maps.shift() ?? last;
+    last = map;
     return map;
   };
 }
 
 async function flush(): Promise<void> {
-  for (let i = 0; i < 30; i += 1) {
-    await Promise.resolve();
-  }
+  await vi.advanceTimersByTimeAsync(1);
 }
 
 async function freePort(): Promise<number> {
@@ -230,6 +231,8 @@ describe("dev reloader", () => {
       await vi.advanceTimersByTimeAsync(300);
       expect(mocks.snapshotCalls).toBe(callsBefore + 2);
       expect(devTestState(server).polls).toBe(2);
+      await vi.advanceTimersByTimeAsync(300);
+      expect(devTestState(server).polls).toBe(3);
     } finally {
       await server.close();
     }
