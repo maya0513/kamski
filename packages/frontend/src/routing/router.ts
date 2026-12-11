@@ -114,14 +114,87 @@ export function matchPattern(pattern: string, pathname: string): Record<string, 
   return matchSegments(parsePattern(pattern), splitPathname(pathname));
 }
 
+interface PreparedRoute<T> {
+  pattern: string;
+  value: T;
+  segments: RouteSegment[];
+}
+
+interface RouterIndex<T> {
+  byFirstSegment: Map<string, PreparedRoute<T>[]>;
+  paramFirst: PreparedRoute<T>[];
+  root: PreparedRoute<T>[];
+}
+
+function mergeByOrder<T>(
+  a: readonly { order: number; route: PreparedRoute<T> }[],
+  b: readonly { order: number; route: PreparedRoute<T> }[],
+): PreparedRoute<T>[] {
+  const merged: PreparedRoute<T>[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    const x = a[i] as { order: number; route: PreparedRoute<T> };
+    const y = b[j] as { order: number; route: PreparedRoute<T> };
+    if (x.order < y.order) {
+      merged.push(x.route);
+      i += 1;
+    } else {
+      merged.push(y.route);
+      j += 1;
+    }
+  }
+  for (; i < a.length; i += 1) {
+    merged.push((a[i] as { route: PreparedRoute<T> }).route);
+  }
+  for (; j < b.length; j += 1) {
+    merged.push((b[j] as { route: PreparedRoute<T> }).route);
+  }
+  return merged;
+}
+
+function buildRouterIndex<T>(prepared: readonly PreparedRoute<T>[]): RouterIndex<T> {
+  const staticFirst = new Map<string, { order: number; route: PreparedRoute<T> }[]>(),
+    paramFirst: { order: number; route: PreparedRoute<T> }[] = [],
+    root: PreparedRoute<T>[] = [];
+  for (const [order, route] of prepared.entries()) {
+    const [first] = route.segments;
+    if (first === undefined) {
+      root.push(route);
+    } else if (first.kind === "static") {
+      const list = staticFirst.get(first.value);
+      if (list === undefined) {
+        staticFirst.set(first.value, [{ order, route }]);
+      } else {
+        list.push({ order, route });
+      }
+    } else {
+      paramFirst.push({ order, route });
+      if (first.kind === "rest") {
+        root.push(route);
+      }
+    }
+  }
+  const byFirstSegment = new Map<string, PreparedRoute<T>[]>();
+  for (const [value, list] of staticFirst) {
+    byFirstSegment.set(value, mergeByOrder(list, paramFirst));
+  }
+  return { byFirstSegment, paramFirst: paramFirst.map((indexed) => indexed.route), root };
+}
+
 export function createRouter<T>(routes: { pattern: string; value: T }[]): Router<T> {
   const prepared = routes
     .map((route) => ({ ...route, segments: parsePattern(route.pattern) }))
     .toSorted((x, y) => comparePatterns(x.pattern, y.pattern));
+  const index = buildRouterIndex(prepared);
   return {
     match(pathname: string): RouteMatch<T> | null {
       const parts = splitPathname(pathname);
-      for (const route of prepared) {
+      const candidates =
+        parts.length === 0
+          ? index.root
+          : (index.byFirstSegment.get(parts[0] as string) ?? index.paramFirst);
+      for (const route of candidates) {
         const params = matchSegments(route.segments, parts);
         if (params !== null) {
           return { params, pattern: route.pattern, value: route.value };

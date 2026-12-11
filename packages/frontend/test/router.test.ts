@@ -111,6 +111,36 @@ describe("createRouter", () => {
   it("returns null when nothing matches", () => {
     const router = createRouter([{ pattern: "/a", value: 1 }]);
     expect(router.match("/nope")).toBeNull();
+    expect(router.match("/")).toBeNull();
+    expect(createRouter([]).match("/a")).toBeNull();
+  });
+  it("keeps sorted priority among routes sharing a first segment", () => {
+    const router = createRouter([
+      { pattern: "/[slug]/edit", value: "param-edit" },
+      { pattern: "/blog/[slug]", value: "blog-param" },
+      { pattern: "/blog/about", value: "blog-static" },
+      { pattern: "/blog/[...rest]", value: "blog-rest" },
+    ]);
+    expect(router.match("/blog/about")?.value).toBe("blog-static");
+    expect(router.match("/blog/hello")?.value).toBe("blog-param");
+    expect(router.match("/blog/a/b")?.value).toBe("blog-rest");
+    expect(router.match("/news/edit")?.value).toBe("param-edit");
+  });
+  it("matches root and rest-first routes at the root path", () => {
+    const router = createRouter([
+      { pattern: "/[...rest]", value: "rest" },
+      { pattern: "/", value: "home" },
+      { pattern: "/about", value: "about" },
+    ]);
+    expect(router.match("/")?.value).toBe("home");
+    expect(router.match("/about")?.value).toBe("about");
+    expect(router.match("/anything/else")).toEqual({
+      params: { rest: "anything/else" },
+      pattern: "/[...rest]",
+      value: "rest",
+    });
+    const restOnly = createRouter([{ pattern: "/[...rest]", value: "rest" }]);
+    expect(restOnly.match("/")).toEqual({ params: { rest: "" }, pattern: "/[...rest]", value: "rest" });
   });
 });
 
