@@ -266,10 +266,11 @@ export async function bundleClientAssets(args: {
                 {
                   name: "shared",
                   test: (id: string): boolean =>
-                    stripQuery(id).startsWith(`${frameworkRoot}/`) &&
-                    /(?:^|\/)(?:islands?|serializer-(?:decode|format))(?:-[^/]*)?\.(?:ts|js)$/u.test(
-                      stripQuery(id),
-                    ),
+                    (stripQuery(id).startsWith(`${frameworkRoot}/`) &&
+                      /(?:^|\/)(?:islands?|serializer-(?:decode|format))(?:-[^/]*)?\.(?:ts|js)$/u.test(
+                        stripQuery(id),
+                      )) ||
+                    stripQuery(id).endsWith("/preact/dist/preact.mjs"),
                   includeDependenciesRecursively: false,
                 },
               ],
