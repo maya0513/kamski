@@ -14,6 +14,9 @@ describe("formatSseEvent", () => {
   });
 
   it("splits multi-line data into data lines and orders the fields", () => {
+    expect(formatSseEvent({ data: "hello", event: "tick", id: "7", retry: 250 })).toBe(
+      "event: tick\nid: 7\nretry: 250\ndata: hello\n\n",
+    );
     expect(formatSseEvent({ data: "a\nb\r\nc\rd", event: "tick", id: "7", retry: 250 })).toBe(
       "event: tick\nid: 7\nretry: 250\ndata: a\ndata: b\ndata: c\ndata: d\n\n",
     );
