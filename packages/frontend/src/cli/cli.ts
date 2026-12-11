@@ -8,38 +8,53 @@ interface ParsedArgs {
   root?: string;
 }
 
-function parsePort(value: string | undefined): number | null {
-  if (value === undefined || !/^\d+$/u.test(value)) {
+function parsePort(value: string): number | null {
+  if (!/^\d+$/u.test(value)) {
     return null;
   }
   const port = Number(value);
   return port <= 65_535 ? port : null;
 }
 
+function applyPort(parsed: ParsedArgs, value: string): string | null {
+  if (parsed.port !== undefined) {
+    return "duplicate option: --port";
+  }
+  const port = parsePort(value);
+  if (port === null) {
+    return `invalid port: ${value} (use an integer from 0 to 65535)`;
+  }
+  parsed.port = port;
+  return null;
+}
+
 function parseArgs(args: string[], allowPort: boolean): ParsedArgs | string {
   const parsed: ParsedArgs = {};
-  for (let i = 0; i < args.length; i += 1) {
-    const arg = args[i] as string;
-    if (allowPort && (arg === "--port" || arg.startsWith("--port="))) {
-      if (parsed.port !== undefined) {
-        return "duplicate option: --port";
+  let pendingPort = false;
+  for (const arg of args) {
+    if (pendingPort) {
+      pendingPort = false;
+      const error = applyPort(parsed, arg);
+      if (error !== null) {
+        return error;
       }
-      const value = arg === "--port" ? args[i + 1] : arg.slice("--port=".length);
-      const port = parsePort(value);
-      if (port === null) {
-        return `invalid port: ${value ?? ""} (use an integer from 0 to 65535)`;
-      }
-      parsed.port = port;
-      if (arg === "--port") {
-        i += 1;
+    } else if (allowPort && arg === "--port") {
+      pendingPort = true;
+    } else if (allowPort && arg.startsWith("--port=")) {
+      const error = applyPort(parsed, arg.slice("--port=".length));
+      if (error !== null) {
+        return error;
       }
     } else if (arg.startsWith("-")) {
       return `unknown option: ${arg}`;
-    } else if (parsed.root !== undefined) {
-      return `unexpected argument: ${arg}`;
-    } else {
+    } else if (parsed.root === undefined) {
       parsed.root = arg;
+    } else {
+      return `unexpected argument: ${arg}`;
     }
+  }
+  if (pendingPort) {
+    return "invalid port:  (use an integer from 0 to 65535)";
   }
   return parsed;
 }
@@ -49,17 +64,17 @@ async function run(argv: string[]): Promise<number> {
     console.log(USAGE);
     return 0;
   }
-  const [command, ...args] = argv as [string, ...string[]];
+  const [command, ...args] = argv;
   if (command === "new") {
-    if (args.length === 0) {
+    const [name, extra] = args;
+    if (name === undefined) {
       console.error(`kamski new requires a project name\n${USAGE}`);
       return 1;
     }
-    if (args.length > 1) {
-      console.error(`unexpected argument: ${args[1]}\n${USAGE}`);
+    if (extra !== undefined) {
+      console.error(`unexpected argument: ${extra}\n${USAGE}`);
       return 1;
     }
-    const name = args[0] as string;
     const files = await scaffoldProject(name, resolve("."));
     for (const file of files) {
       console.log(`created ${name}/${file}`);

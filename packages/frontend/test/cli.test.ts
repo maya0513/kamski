@@ -29,7 +29,8 @@ vi.mock("../src/dev/dev.ts", () => ({
     serverCalls.dev.push(args);
     await Promise.resolve();
     if (String(args[0]).includes("string-boom")) {
-      throw "dev exploded";
+      const failure: unknown = "dev exploded";
+      throw failure;
     }
     return {
       close: async () => {
