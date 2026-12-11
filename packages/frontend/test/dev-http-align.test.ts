@@ -57,7 +57,11 @@ const servers: Server[] = [];
 async function startFakeServer(
   module: ServerEntryModule,
   publicFiles: Record<string, string> = {},
-  options: { assetFiles?: Record<string, string>; feeds?: Map<string, string> } = {},
+  options: {
+    assetFiles?: Record<string, string>;
+    feeds?: Map<string, string>;
+    vite?: unknown;
+  } = {},
 ): Promise<Server> {
   const root = await mkdtemp(join(tmpdir(), "kamski-dev-align-"));
   await mkdir(join(root, "public"), { recursive: true });
@@ -93,7 +97,7 @@ async function startFakeServer(
     root,
     stamp: 0,
     status: { state },
-    vite: null,
+    vite: (options.vite ?? null) as DevContext["vite"],
     workersVariants: 0,
     workDir: join(root, ".kamski"),
   };
@@ -105,7 +109,7 @@ async function startFakeServer(
   return server;
 }
 
-async function startBrokenServer(): Promise<Server> {
+async function startBrokenServer(vite: unknown = null): Promise<Server> {
   const root = await mkdtemp(join(tmpdir(), "kamski-dev-align-broken-"));
   await mkdir(join(root, "assets"), { recursive: true });
   await writeFile(join(root, "assets", "app.js"), "asset-body");
@@ -118,7 +122,7 @@ async function startBrokenServer(): Promise<Server> {
     root,
     stamp: 0,
     status: { error: "broken build" },
-    vite: null,
+    vite: vite as DevContext["vite"],
     workersVariants: 0,
     workDir: join(root, ".kamski"),
   };
@@ -173,6 +177,51 @@ describe("dev delivery rules aligned with the runtime", () => {
     const missing = await fetch(`http://127.0.0.1:${portOf(server)}/assets/missing.js`);
     expect(missing.status).toBe(404);
     expect(await missing.text()).toBe("not found");
+    const post = await fetch(`http://127.0.0.1:${portOf(server)}/assets/app.js`, {
+      method: "POST",
+    });
+    expect(post.status).toBe(500);
+    expect(await post.text()).toContain("build failed");
+  });
+
+  it("answers a text 500 when vite delegation throws before the built handler", async () => {
+    const vite = {
+      middlewares: (): void => {
+        throw new Error("vite boom");
+      },
+    };
+    const server = await startFakeServer(fakeModule(), {}, { vite });
+    const res = await fetch(`http://127.0.0.1:${portOf(server)}/@vite/client`);
+    expect(res.status).toBe(500);
+    expect(await res.text()).toContain("vite boom");
+    const broken = await startBrokenServer({
+      middlewares: (): void => {
+        throw "vite string boom";
+      },
+    });
+    const brokenRes = await fetch(`http://127.0.0.1:${portOf(broken)}/@vite/client`);
+    expect(brokenRes.status).toBe(500);
+    expect(await brokenRes.text()).toContain("vite string boom");
+  });
+
+  it("answers a text 500 when the response body stream fails while sending", async () => {
+    const server = await startFakeServer(
+      fakeModule({
+        middleware: async () => {
+          await Promise.resolve();
+          return new Response(
+            new ReadableStream<Uint8Array>({
+              start: (controller): void => {
+                controller.error(new Error("stream boom"));
+              },
+            }),
+          );
+        },
+      }),
+    );
+    const res = await fetch(`http://127.0.0.1:${portOf(server)}/live`);
+    expect(res.status).toBe(500);
+    expect(await res.text()).toContain("stream boom");
   });
 
   it("applies _middleware to pages and wraps the 404 as well", async () => {

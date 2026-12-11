@@ -202,6 +202,16 @@ describe("createRequestHandler path handling", () => {
       const res = await fetch(`http://127.0.0.1:${port}/assets/islands/abc.js`);
       expect(res.status).toBe(200);
       expect(await res.text()).toBe("island-code");
+      const head = await fetch(`http://127.0.0.1:${port}/assets/islands/abc.js`, {
+        method: "HEAD",
+      });
+      expect(head.status).toBe(200);
+      await head.text();
+      const post = await fetch(`http://127.0.0.1:${port}/assets/islands/abc.js`, {
+        method: "POST",
+      });
+      expect(post.status).toBe(404);
+      await post.text();
     } finally {
       await closeServer(server);
     }
