@@ -67,10 +67,34 @@ for (const app of apps) {
   }
 }
 
+const domHelperApps = ["catalog", "live", "shop", "upload", "admin"];
+const domHelperBlocks = new Map<string, { app: string; block: string }>();
+for (const app of domHelperApps) {
+  const source = readAppFile(app, "test/dom-helpers.ts");
+  for (const chunk of source.split(/^(?=export )/mu).slice(1)) {
+    const name = /^export (?:async function|function|interface) (\w+)/u.exec(chunk)?.[1];
+    if (name === undefined) {
+      errors.push(`${app}/test/dom-helpers.ts has an unrecognized export block`);
+      continue;
+    }
+    const block = chunk.trimEnd();
+    const seen = domHelperBlocks.get(name);
+    if (seen === undefined) {
+      domHelperBlocks.set(name, { app, block });
+    } else if (seen.block !== block) {
+      errors.push(
+        `${app}/test/dom-helpers.ts ${name} differs from ${seen.app}/test/dom-helpers.ts`,
+      );
+    }
+  }
+}
+
 if (errors.length > 0) {
   for (const error of errors) {
     console.error(`app config mismatch: ${error}`);
   }
   process.exit(1);
 }
-console.log(`app config ok: ${apps.length} apps share tsconfig.json, vite.config.ts, .gitignore and package.json shape`);
+console.log(
+  `app config ok: ${apps.length} apps share tsconfig.json, vite.config.ts, .gitignore and package.json shape; dom-helpers exports agree across ${domHelperApps.length} apps`,
+);

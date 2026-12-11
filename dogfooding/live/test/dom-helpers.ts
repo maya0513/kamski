@@ -1,9 +1,24 @@
+import { mirrorCsrfCookie } from "@kamski-js/frontend/testing";
 import { render, type VNode } from "preact";
 import { vi } from "vitest";
 import type { TestApp } from "./helpers.ts";
 
-export function installFetch(app: TestApp): void {
-  vi.stubGlobal("fetch", app.client.fetch);
+export interface FetchJar {
+  fetchStub(url: string, init?: RequestInit): Promise<Response>;
+  cookie(): string;
+  adoptCookie(cookie: string): void;
+}
+
+export function installFetch(app: TestApp): FetchJar {
+  const fetchStub = mirrorCsrfCookie(app.client.fetch);
+  vi.stubGlobal("fetch", fetchStub);
+  return {
+    adoptCookie: (value: string) => {
+      app.client.setCookie(value);
+    },
+    cookie: () => app.client.cookieHeader(),
+    fetchStub,
+  };
 }
 
 export async function flush(): Promise<void> {

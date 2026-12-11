@@ -48,7 +48,7 @@ enforced by the thresholds in the app's `vite.config.ts`. Workers variant
 files (`*.workers.ts`) are excluded from coverage and are verified by the
 variant type assertions, the workerd smoke, and the celld smoke instead.
 
-The per-app config files that are meant to be identical across the six apps (`tsconfig.json`, `vite.config.ts`, `.gitignore`, and `package.json` apart from the name and smoke ports) are checked for drift by `tools/check-app-config.ts`, which CI runs in the dogfooding job.
+The per-app config files that are meant to be identical across the six apps (`tsconfig.json`, `vite.config.ts`, `.gitignore`, and `package.json` apart from the name and smoke ports) are checked for drift by `tools/check-app-config.ts`, which CI runs in the dogfooding job. The same check keeps every `test/dom-helpers.ts` export that more than one app defines identical across those apps, so the copies cannot drift apart silently.
 
 Real-browser behavior that the suites above cannot observe — island
 hydration, client navigation, shared state between islands, cookie

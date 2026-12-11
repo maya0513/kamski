@@ -3,13 +3,13 @@ import { render, type VNode } from "preact";
 import { vi } from "vitest";
 import { directSession, type TestApp } from "./helpers.ts";
 
+const CSRF_COOKIE_NAME = "kamski_csrf";
+
 export interface FetchJar {
   fetchStub(url: string, init?: RequestInit): Promise<Response>;
   cookie(): string;
   adoptCookie(cookie: string): void;
 }
-
-const CSRF_COOKIE_NAME = "kamski_csrf";
 
 export function installFetch(app: TestApp): FetchJar {
   const fetchStub = mirrorCsrfCookie(app.client.fetch);
