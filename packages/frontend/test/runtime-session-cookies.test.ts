@@ -56,7 +56,7 @@ function entryReadingSession(sessions: SessionManager<Data> | null, fail: boolea
 describe("queued session cookies on page responses", () => {
   it("attaches sliding renewal cookies to an SSR page response", async () => {
     const sessions = createSessionManager<Data>({
-        secret: "test-secret",
+        secret: "test-secret-test-secret-test-secret",
         slidingExpiration: true,
         store: createMemorySessionStore<Data>(),
         ttlSeconds: 3600,
@@ -84,7 +84,7 @@ describe("queued session cookies on page responses", () => {
 
   it("attaches sliding renewal cookies to the 500 page response", async () => {
     const sessions = createSessionManager<Data>({
-        secret: "test-secret",
+        secret: "test-secret-test-secret-test-secret",
         slidingExpiration: true,
         store: createMemorySessionStore<Data>(),
         ttlSeconds: 3600,

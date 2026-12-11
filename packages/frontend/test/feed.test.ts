@@ -72,7 +72,7 @@ describe("feed declaration", () => {
       "feed path must be an absolute path ending in .xml: /blog",
     );
     expect(() => feed({ ...declaration, path: "/../blog.xml" }, emptyItems)).toThrow(
-      'feed path must not contain "..": /../blog.xml',
+      'feed path must not contain ".." or backslashes: /../blog.xml',
     );
   });
 
@@ -228,7 +228,7 @@ describe("assertFeedDefinition", () => {
         { declaration: { ...declaration, path: "/../evil.xml" }, items },
         "evil.ts",
       ),
-    ).toThrow('feed path must not contain "..": /../evil.xml');
+    ).toThrow('feed path must not contain ".." or backslashes: /../evil.xml');
     expect(() =>
       assertFeedDefinition(
         { declaration: { ...declaration, path: "relative.xml" }, items },

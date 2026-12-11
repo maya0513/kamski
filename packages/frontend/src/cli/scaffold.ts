@@ -198,7 +198,13 @@ const SERVER_FILE_SOURCE = [
   "",
   "export function createCtx(): AppCtx {",
   "  return {",
-  '    loadSecret: () => process.env.APP_SECRET ?? "",',
+  "    loadSecret: () => {",
+  "      const secret = process.env.APP_SECRET;",
+  "      if (secret === undefined || secret.length < 32) {",
+  '        throw new Error("APP_SECRET must be set to at least 32 characters");',
+  "      }",
+  "      return secret;",
+  "    },",
   "    posts: [",
   '      { body: "First post.", slug: "hello", title: "Hello" },',
   '      { body: "Another entry.", slug: "second", title: "Second post" },',
@@ -235,7 +241,15 @@ export async function scaffoldProject(name: string, parentDir: string): Promise<
     { path: join("routes", "posts", "[slug].tsx"), source: POST_PAGE_SOURCE },
     { path: join("endpoints", "health.ts"), source: HEALTH_ENDPOINT_SOURCE },
     { path: "kamski.server.ts", source: SERVER_FILE_SOURCE },
-    { path: ".gitignore", source: "node_modules/\ndist/\n.kamski/\n" },
+    {
+      path: ".gitignore",
+      source:
+        "node_modules/\ndist/\n.kamski/\n.kamski-cloudflare-stash/\n.env*\n!.env.example\n.dev.vars*\n.wrangler/\n.data/\n",
+    },
+    {
+      path: "pnpm-workspace.yaml",
+      source: "minimumReleaseAge: 1440\nallowBuilds:\n  esbuild: true\n  workerd: true\n",
+    },
   ];
   await Promise.all(
     files.map(async (file) => {

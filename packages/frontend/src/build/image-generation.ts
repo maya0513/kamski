@@ -160,7 +160,23 @@ async function readImageCache(dir: string, key: string): Promise<ImageCacheMeta 
       typeof entry.width !== "number" ||
       typeof entry.height !== "number" ||
       !Array.isArray(entry.variants) ||
-      !Array.isArray(meta.files)
+      !Array.isArray(meta.files) ||
+      !meta.files.every(
+        (file) =>
+          typeof file === "string" &&
+          file.startsWith("images/") &&
+          !file.includes("..") &&
+          !file.includes("\\") &&
+          !file.startsWith("/"),
+      ) ||
+      !entry.variants.every(
+        (variant) =>
+          isRecord(variant) &&
+          typeof variant.src === "string" &&
+          variant.src.startsWith("/images/") &&
+          !variant.src.includes("..") &&
+          typeof variant.width === "number",
+      )
     ) {
       return null;
     }

@@ -20,6 +20,14 @@ export function installClientNavigation(options?: ClientNavigationOptions): () =
         if (!response.ok) {
           throw new Error(`navigation fetch failed: ${response.status}`);
         }
+        const contentType = response.headers.get("content-type") ?? "";
+        if (!contentType.toLowerCase().startsWith("text/html")) {
+          throw new Error("navigation fetch did not return HTML");
+        }
+        const finalUrl = new URL(response.url || url, globalThis.location.href);
+        if (finalUrl.origin !== globalThis.location.origin) {
+          throw new Error("navigation fetch left the origin");
+        }
         const text = await response.text();
         return text;
       }),
@@ -35,12 +43,33 @@ export function installClientNavigation(options?: ClientNavigationOptions): () =
           fallback(url);
         });
       });
+  let generation = 0;
   const navigate = async (url: string, push: boolean): Promise<boolean> => {
+    generation += 1;
+    const mine = generation;
     try {
-      const html = await fetchHtml(url),
-        doc = new DOMParser().parseFromString(html, "text/html");
-      for (const script of doc.querySelectorAll("script[src]")) {
-        script.remove();
+      const html = await fetchHtml(url);
+      if (mine !== generation) {
+        return true;
+      }
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      for (const el of doc.querySelectorAll("script[src], iframe, object, embed, base")) {
+        el.remove();
+      }
+      for (const el of doc.querySelectorAll("*")) {
+        for (const attr of el.attributes) {
+          const name = attr.name.toLowerCase(),
+            value = attr.value.trim().toLowerCase();
+          if (
+            name.startsWith("on") ||
+            name === "srcdoc" ||
+            ((name === "href" || name === "src" || name === "action" || name === "formaction") &&
+              (value.startsWith(`${String.fromCodePoint(106)}avascript:`) ||
+                value.startsWith("data:text/html")))
+          ) {
+            el.removeAttribute(attr.name);
+          }
+        }
       }
       document.title = doc.title;
       document.body.replaceWith(doc.body);

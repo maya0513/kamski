@@ -21,19 +21,22 @@ export function pageCacheSource(
   options: { hasServerFile: boolean; dev?: boolean | undefined },
 ): string[] {
   const lines = [
-    "const pageCacheDecls = new Map<string, { ttlMs: number; tags: string[] }>();",
+    "const pageCacheDecls = new Map<string, NormalizedPageCache>();",
     "for (const [pattern, mod] of Object.entries(modules)) {",
     "  if (mod.cache !== undefined) {",
     "    pageCacheDecls.set(pattern, normalizePageCache(pattern, mod.cache));",
     "  }",
     "}",
-    `import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache } from ${JSON.stringify(pageCacheFile)};`,
-    "export { invalidatePageCache };",
+    `import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache as invalidateBoundPageCache } from ${JSON.stringify(pageCacheFile)};`,
   ];
   if (!options.hasServerFile) {
     lines.push(
       "function ensurePageCacheStore(): PageCacheStore {",
       "  return currentPageCacheStore();",
+      "}",
+      "export async function invalidatePageCache(tags: string[]): Promise<void> {",
+      "  ensurePageCacheStore();",
+      "  await invalidateBoundPageCache(tags);",
       "}",
     );
     return lines;
@@ -63,6 +66,10 @@ export function pageCacheSource(
     "    }",
     "  }",
     "  return currentPageCacheStore();",
+    "}",
+    "export async function invalidatePageCache(tags: string[]): Promise<void> {",
+    "  ensurePageCacheStore();",
+    "  await invalidateBoundPageCache(tags);",
     "}",
   );
   return lines;

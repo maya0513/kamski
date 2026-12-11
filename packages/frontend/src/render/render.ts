@@ -61,7 +61,7 @@ export function documentParts(options: DocumentOptions): DocumentParts {
         `<meta name="description" content="${description}">\n` +
         `<meta property="og:description" content="${description}">\n`;
     }
-    if (options.meta.image !== undefined) {
+    if (options.meta.image !== undefined && /^(?:https?:\/\/|\/)/u.test(options.meta.image)) {
       head += `<meta property="og:image" content="${escapeAttr(options.meta.image)}">\n`;
     }
   }
@@ -71,10 +71,7 @@ export function documentParts(options: DocumentOptions): DocumentParts {
     if (options.loaderSrc === undefined) {
       throw new Error("loaderSrc is required when the page has islands");
     }
-    const payloadText = JSON.stringify(page.islands);
-    const payload = payloadText.includes("</")
-      ? payloadText.replaceAll("</", String.raw`<\/`)
-      : payloadText;
+    const payload = JSON.stringify(page.islands).replaceAll("<", String.raw`\u003c`);
     tail +=
       `<script type="application/json" data-kamski-payload>${payload}</script>\n` +
       `<script type="module" src="${escapeAttr(options.loaderSrc)}"></script>\n`;

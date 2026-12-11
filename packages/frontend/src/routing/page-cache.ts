@@ -1,4 +1,5 @@
 import type { PageMeta } from "./manifest.ts";
+import type { NormalizedPageCache } from "./load.ts";
 import type { RenderedPage } from "../render/render.ts";
 
 interface CacheEntry<T> {
@@ -9,6 +10,14 @@ interface CacheEntry<T> {
 
 export class PageCache<T> {
   private readonly entries = new Map<string, CacheEntry<T>>();
+  private readonly maxEntries: number;
+
+  public constructor(maxEntries = 1000) {
+    if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
+      throw new TypeError("maxEntries must be a positive integer");
+    }
+    this.maxEntries = maxEntries;
+  }
   private readonly keysByTag = new Map<string, Set<string>>();
 
   private unindex(key: string, tags: readonly string[]): void {
@@ -44,6 +53,12 @@ export class PageCache<T> {
     const previous = this.entries.get(key);
     if (previous !== undefined) {
       this.unindex(key, previous.tags);
+      this.entries.delete(key);
+    } else if (this.entries.size >= this.maxEntries) {
+      const oldest = String(this.entries.keys().next().value);
+      const evicted = this.entries.get(oldest) as CacheEntry<T>;
+      this.entries.delete(oldest);
+      this.unindex(oldest, evicted.tags);
     }
     this.entries.set(key, {
       expiresAt: options.now + options.ttlMs,
@@ -84,12 +99,36 @@ export class PageCache<T> {
   }
 }
 
-export function cacheKeyFor(pattern: string, pathname: string): string {
-  return `${pattern}\n${pathname}`;
+export function cacheKeyFor(
+  pattern: string,
+  pathname: string,
+  vary?: { request: Request; declaration: NormalizedPageCache },
+): string {
+  const base = `${pattern}\n${pathname}`;
+  if (vary === undefined) {
+    return base;
+  }
+  const { request, declaration } = vary;
+  if (declaration.varyQuery.length === 0 && declaration.varyHeaders.length === 0) {
+    return base;
+  }
+  const url = new URL(request.url),
+    query = declaration.varyQuery.map((name) => [name, url.searchParams.getAll(name)]),
+    headers = declaration.varyHeaders.map((name) => [name, request.headers.get(name)]);
+  return `${base}\n${JSON.stringify([query, headers])}`;
 }
 
-export function requestMayUseCache(request: Request): boolean {
-  return request.headers.get("authorization") === null && request.headers.get("cookie") === null;
+export function requestMayUseCache(request: Request, declaration?: NormalizedPageCache): boolean {
+  if (request.method !== "GET") {
+    return false;
+  }
+  if (request.headers.get("authorization") !== null || request.headers.get("cookie") !== null) {
+    return false;
+  }
+  if (new URL(request.url).search === "") {
+    return true;
+  }
+  return declaration !== undefined && declaration.varyQuery.length > 0;
 }
 
 export interface CachedPage {
@@ -169,14 +208,17 @@ export function createPrefixedPageCacheStore(
   return {
     get: async (key: string): Promise<CachedPage | undefined> => store.get(`${prefix}${key}`),
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
-      await store.invalidateTags(tags);
+      await store.invalidateTags(tags.map((tag) => `${prefix}${tag}`));
     },
     set: async (
       key: string,
       value: CachedPage,
       options: { ttlMs: number; tags: readonly string[] },
     ): Promise<void> => {
-      await store.set(`${prefix}${key}`, value, options);
+      await store.set(`${prefix}${key}`, value, {
+        tags: options.tags.map((tag) => `${prefix}${tag}`),
+        ttlMs: options.ttlMs,
+      });
     },
   };
 }
@@ -189,7 +231,22 @@ export function decodeCachedPageRow(value: unknown, expiresAt: unknown): CachedP
     return undefined;
   }
   try {
-    return JSON.parse(value) as CachedPage;
+    const parsed: unknown = JSON.parse(value);
+    if (typeof parsed !== "object" || parsed === null) {
+      return undefined;
+    }
+    const candidate = parsed as Record<string, unknown>,
+      page: unknown = candidate.page;
+    if (
+      typeof candidate.title !== "string" ||
+      typeof page !== "object" ||
+      page === null ||
+      typeof (page as Record<string, unknown>).bodyHtml !== "string" ||
+      !Array.isArray((page as Record<string, unknown>).islands)
+    ) {
+      return undefined;
+    }
+    return parsed as CachedPage;
   } catch {
     return undefined;
   }

@@ -85,7 +85,7 @@ function normalizeRelativePath(label: string, value: unknown): string {
   if (typeof value !== "string") {
     throw new TypeError(`kamski config: ${label} must be a string`);
   }
-  if (value.startsWith("/")) {
+  if (value.startsWith("/") || value.includes("\\") || /^[A-Za-z]:/u.test(value)) {
     throw new Error(`kamski config: ${label} must be a relative path: ${value}`);
   }
   if (value.split("/").includes("..")) {
@@ -117,7 +117,12 @@ function normalizeSite(site: unknown): string {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error(`kamski config: site must be an http(s) URL: ${site}`);
   }
-  return site.replace(/\/+$/u, "");
+  if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
+    throw new Error(
+      `kamski config: site must not contain credentials, query, or fragment: ${site}`,
+    );
+  }
+  return `${url.origin}${url.pathname.replace(/\/+$/u, "")}`;
 }
 
 function validateImages(value: unknown): NonNullable<KamskiConfig["images"]> {
@@ -127,8 +132,11 @@ function validateImages(value: unknown): NonNullable<KamskiConfig["images"]> {
   if (images.widths !== undefined && !Array.isArray(images.widths)) {
     throw new Error("kamski config: images.widths must be an array");
   }
+  if ((images.widths?.length ?? 0) > 16) {
+    throw new Error("kamski config: images.widths must contain at most 16 entries");
+  }
   for (const width of images.widths ?? []) {
-    if (!Number.isInteger(width) || width <= 0) {
+    if (!Number.isInteger(width) || width <= 0 || width > 8192) {
       throw new Error(`kamski config: images.widths must be positive integers: ${width}`);
     }
   }
@@ -173,7 +181,12 @@ function validateBindingNames(
         `kamski config: cloudflare.${label} entries must be binding names (letters, digits, and underscores, not starting with a digit): ${name}`,
       );
     }
-    if (name === "ASSETS") {
+    if (
+      name === "ASSETS" ||
+      name === "__proto__" ||
+      name === "constructor" ||
+      name === "prototype"
+    ) {
       throw new Error(
         `kamski config: cloudflare.${label} must not contain ASSETS, which is reserved for static assets`,
       );
@@ -200,6 +213,40 @@ function validateCloudflare(value: unknown): NonNullable<KamskiConfig["cloudflar
   return cloudflare;
 }
 
+function assertDirLayout(merged: KamskiConfig): void {
+  const dirKeys = [
+    "routesDir",
+    "islandsDir",
+    "outDir",
+    "publicDir",
+    "endpointsDir",
+    "feedsDir",
+    "imagesDir",
+  ] as const;
+  for (const key of dirKeys) {
+    const first = String(merged[key].split("/").shift());
+    if (first === ".git" || first === ".kamski" || first === "node_modules") {
+      throw new Error(`kamski config: ${key} must not be inside ${first}: ${merged[key]}`);
+    }
+  }
+  for (const [i, aKey] of dirKeys.entries()) {
+    for (const [j, bKey] of dirKeys.entries()) {
+      const a = merged[aKey],
+        b = merged[bKey];
+      if (
+        j > i &&
+        aKey !== "outDir" &&
+        bKey !== "outDir" &&
+        (a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`))
+      ) {
+        throw new Error(
+          `kamski config: ${dirKeys[i]} and ${dirKeys[j]} must not overlap: ${a} / ${b}`,
+        );
+      }
+    }
+  }
+}
+
 export function resolveConfig(partial?: Partial<KamskiConfig>): KamskiConfig {
   if (partial !== undefined) {
     assertRecord("config", partial);
@@ -218,6 +265,7 @@ export function resolveConfig(partial?: Partial<KamskiConfig>): KamskiConfig {
   ] as const) {
     merged[key] = normalizeRelativePath(key, merged[key]);
   }
+  assertDirLayout(merged);
   assertNonEmptyString("title", merged.title);
   assertNonEmptyString("lang", merged.lang);
   if (merged.clientNavigation !== undefined && typeof merged.clientNavigation !== "boolean") {

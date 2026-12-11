@@ -109,6 +109,45 @@ describe("cacheKeyFor and requestMayUseCache", () => {
     expect(
       requestMayUseCache(new Request("http://localhost/x", { headers: { cookie: "a=1" } })),
     ).toBe(false);
+    expect(requestMayUseCache(new Request("http://localhost/x?q=1"))).toBe(false);
+  });
+
+  it("keys declared vary dimensions and ignores undeclared query parameters", () => {
+    const declaration = {
+        tags: [],
+        ttlMs: 1000,
+        varyHeaders: ["accept-language"],
+        varyQuery: ["q"],
+      },
+      cat = new Request("http://localhost/search?q=cat&utm_source=a", {
+        headers: { "accept-language": "ja" },
+      }),
+      dog = new Request("http://localhost/search?q=dog&utm_source=a", {
+        headers: { "accept-language": "ja" },
+      }),
+      catOtherTracking = new Request("http://localhost/search?q=cat&utm_source=b", {
+        headers: { "accept-language": "ja" },
+      }),
+      catEnglish = new Request("http://localhost/search?q=cat", {
+        headers: { "accept-language": "en" },
+      });
+    expect(requestMayUseCache(cat, declaration)).toBe(true);
+    expect(cacheKeyFor("/search", "/search", { declaration, request: cat })).not.toBe(
+      cacheKeyFor("/search", "/search", { declaration, request: dog }),
+    );
+    expect(cacheKeyFor("/search", "/search", { declaration, request: cat })).toBe(
+      cacheKeyFor("/search", "/search", { declaration, request: catOtherTracking }),
+    );
+    expect(cacheKeyFor("/search", "/search", { declaration, request: cat })).not.toBe(
+      cacheKeyFor("/search", "/search", { declaration, request: catEnglish }),
+    );
+    expect(cacheKeyFor("/search", "/search")).toBe("/search\n/search");
+    expect(
+      cacheKeyFor("/search", "/search", {
+        declaration: { ...declaration, varyHeaders: [], varyQuery: [] },
+        request: cat,
+      }),
+    ).toBe("/search\n/search");
   });
 });
 
@@ -139,11 +178,21 @@ describe("cached load pages over HTTP", () => {
     expect(await plain.text()).toContain("cached count 1");
   });
 
+  it("keys the cache by declared query parameters", async () => {
+    const cat = await (await fetch(`${base}/search?q=cat`)).text(),
+      dog = await (await fetch(`${base}/search?q=dog`)).text(),
+      catAgain = await (await fetch(`${base}/search?q=cat&utm_source=x`)).text();
+    expect(cat).toContain("search cat count");
+    expect(dog).toContain("search dog count");
+    expect(dog).not.toBe(cat);
+    expect(catAgain).toBe(cat);
+  });
+
   it("re-runs load on every request for pages without a declaration", async () => {
     const first = await fetch(`${base}/plain`);
-    expect(await first.text()).toContain("plain count 3");
+    expect(await first.text()).toContain("plain count 5");
     const second = await fetch(`${base}/plain`);
-    expect(await second.text()).toContain("plain count 4");
+    expect(await second.text()).toContain("plain count 6");
   });
 });
 
@@ -229,7 +278,7 @@ describe("declared page cache store", () => {
 });
 
 describe("prefixed page cache store", () => {
-  it("prefixes keys and forwards tag invalidation unchanged", async () => {
+  it("prefixes keys and tags", async () => {
     const seen: string[] = [];
     const backing = createMemoryPageCacheStore();
     const recording = {
@@ -264,7 +313,7 @@ describe("prefixed page cache store", () => {
     expect(seen).toEqual([
       "set dev:build:/cached\n/cached",
       "get dev:build:/cached\n/cached",
-      "invalidate numbers",
+      "invalidate dev:build:numbers",
       "get dev:build:/cached\n/cached",
     ]);
   });

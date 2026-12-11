@@ -48,11 +48,17 @@ export function mirrorCsrfCookie(fetchFn: TestFetch, options?: CsrfMirrorOptions
   return async (url: string, init?: RequestInit): Promise<Response> => {
     const response = await fetchFn(url, init);
     if (typeof document !== "undefined") {
-      for (const setCookie of response.headers.getSetCookie()) {
+      const listed = response.headers.getSetCookie(),
+        combined = response.headers.get("set-cookie"),
+        setCookies =
+          listed.length > 0 || combined === null
+            ? listed
+            : combined.split(/, (?=[!#$%&'*+\-.^_`|~0-9A-Za-z]+=)/u);
+      for (const setCookie of setCookies) {
         const semi = setCookie.indexOf(";"),
           pair = semi === -1 ? setCookie : setCookie.slice(0, semi);
         if (pair.startsWith(prefix)) {
-          document.cookie = setCookie;
+          document.cookie = setCookie.replace(/;\s*secure(?=;|$)/iu, "");
         }
       }
     }

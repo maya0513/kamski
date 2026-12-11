@@ -29,6 +29,7 @@ describe("scaffoldProject", () => {
       join("endpoints", "health.ts"),
       "kamski.server.ts",
       ".gitignore",
+      "pnpm-workspace.yaml",
     ]);
     const pkg = JSON.parse(await readFile(join(parent, "my-app", "package.json"), "utf8")) as {
       name: string;
@@ -86,7 +87,7 @@ describe("scaffoldProject", () => {
   it("accepts an existing empty directory", async () => {
     const parent = await tempParent();
     await mkdir(join(parent, "empty-app"));
-    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(9);
+    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(10);
   });
 
   it("refuses a non-empty existing directory", async () => {
@@ -110,7 +111,7 @@ describe("scaffoldProject", () => {
     const parent = await tempParent();
     await scaffoldProject("my-app", parent);
     await expect(readFile(join(parent, "my-app", ".gitignore"), "utf8")).resolves.toBe(
-      "node_modules/\ndist/\n.kamski/\n",
+      "node_modules/\ndist/\n.kamski/\n.kamski-cloudflare-stash/\n.env*\n!.env.example\n.dev.vars*\n.wrangler/\n.data/\n",
     );
   });
 
@@ -200,7 +201,7 @@ describe("scaffoldProject template contents", () => {
       'import { endpoint, v } from "@kamski-js/backend";\n\nexport default endpoint(\n  {\n    auth: "public",\n    method: "GET",\n    output: v.object({ status: v.literal("ok") }),\n    path: "/api/health",\n  },\n  () => ({ status: "ok" as const }),\n);\n',
     );
     await expect(readFile(join(root, "kamski.server.ts"), "utf8")).resolves.toBe(
-      '/**\n * サーバ設定ファイル。createCtx が用意したオブジェクトが、\n * エンドポイントとページの load に同じものとして渡る。\n *\n * createCtx はビルド時にも実行されるため、軽く安全に保つこと。\n * 重い処理や秘密情報への接触は、ctx の値の背後に遅延させる。\n */\nexport interface Post {\n  body: string;\n  slug: string;\n  title: string;\n}\n\nexport interface AppCtx {\n  loadSecret: () => string;\n  posts: Post[];\n}\n\nexport function createCtx(): AppCtx {\n  return {\n    loadSecret: () => process.env.APP_SECRET ?? "",\n    posts: [\n      { body: "First post.", slug: "hello", title: "Hello" },\n      { body: "Another entry.", slug: "second", title: "Second post" },\n    ],\n  };\n}\n',
+      '/**\n * サーバ設定ファイル。createCtx が用意したオブジェクトが、\n * エンドポイントとページの load に同じものとして渡る。\n *\n * createCtx はビルド時にも実行されるため、軽く安全に保つこと。\n * 重い処理や秘密情報への接触は、ctx の値の背後に遅延させる。\n */\nexport interface Post {\n  body: string;\n  slug: string;\n  title: string;\n}\n\nexport interface AppCtx {\n  loadSecret: () => string;\n  posts: Post[];\n}\n\nexport function createCtx(): AppCtx {\n  return {\n    loadSecret: () => {\n      const secret = process.env.APP_SECRET;\n      if (secret === undefined || secret.length < 32) {\n        throw new Error("APP_SECRET must be set to at least 32 characters");\n      }\n      return secret;\n    },\n    posts: [\n      { body: "First post.", slug: "hello", title: "Hello" },\n      { body: "Another entry.", slug: "second", title: "Second post" },\n    ],\n  };\n}\n',
     );
   });
 });

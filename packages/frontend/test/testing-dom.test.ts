@@ -16,7 +16,7 @@ function responding(cookies: readonly string[]): TestFetch {
 describe("mirrorCsrfCookie in a document", () => {
   it("mirrors the csrf cookie into document.cookie and leaves other cookies out", async () => {
     const fetchFn = mirrorCsrfCookie(
-      responding(["kamski_csrf=token-1; Path=/", "session=hidden; Path=/"]),
+      responding(["kamski_csrf=token-1; Path=/; Secure; SameSite=Lax", "session=hidden; Path=/"]),
     );
     const response = await fetchFn("http://localhost/api/login", { method: "POST" });
     expect(response.status).toBe(200);
@@ -38,6 +38,20 @@ describe("mirrorCsrfCookie in a document", () => {
     await fetchFn("http://localhost/api/login");
     expect(document.cookie).toContain("my_csrf=token-3");
     expect(document.cookie).not.toContain("kamski_csrf=token-other");
+  });
+
+  it("parses a combined set-cookie header when getSetCookie is empty", async () => {
+    const fetchFn = mirrorCsrfCookie(async () => {
+      await Promise.resolve();
+      return {
+        headers: {
+          get: () => "session=hidden; Path=/; Secure, kamski_csrf=token-combined; Path=/; Secure",
+          getSetCookie: () => [],
+        },
+      } as unknown as Response;
+    });
+    await fetchFn("http://localhost/api/login");
+    expect(document.cookie).toContain("kamski_csrf=token-combined");
   });
 
   it("leaves document.cookie alone when the response sets no cookies", async () => {

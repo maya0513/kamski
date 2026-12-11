@@ -251,7 +251,7 @@ describe("renderDocument", () => {
       page: { bodyHtml: "<p>x</p>", islands: [entry] },
       title: "T",
     });
-    const payload = JSON.stringify([entry]).replaceAll("</", String.raw`<\/`);
+    const payload = JSON.stringify([entry]).replaceAll("<", String.raw`\u003c`);
     expect(html).toBe(
       [
         "<!doctype html>",
@@ -270,7 +270,7 @@ describe("renderDocument", () => {
         "",
       ].join("\n"),
     );
-    expect(payload).toContain(String.raw`<\/p>`);
+    expect(payload).toContain(String.raw`\u003c/p>`);
   });
   it("emits the exact document with meta tags", () => {
     const html = renderDocument({

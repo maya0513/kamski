@@ -26,7 +26,7 @@ export type FormValuesOf<E> =
 export function validationIssuesByField(
   issues: readonly ValidationIssue[],
 ): Record<string, string[]> {
-  const byField: Record<string, string[]> = {};
+  const byField: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
   for (const issue of issues) {
     const field = issue.path.join("."),
       existing = byField[field];
@@ -74,7 +74,7 @@ function collectFormValues(
   arrayFields?: ReadonlySet<string>,
   blankOmittedFields?: ReadonlySet<string>,
 ): CollectedValues {
-  const values: CollectedValues = {};
+  const values: CollectedValues = Object.create(null) as CollectedValues;
   for (const [name, value] of new FormData(form).entries()) {
     if (blankOmittedFields?.has(name) !== true || value !== "") {
       if (arrayFields?.has(name) === true) {

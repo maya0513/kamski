@@ -16,7 +16,8 @@ function isPayloadEntry(value: unknown): value is IslandPayloadEntry {
   const entry = value as Record<string, unknown>;
   return (
     typeof entry.id === "number" &&
-    ["name", "src", "trigger", "props"].every((key) => typeof entry[key] === "string")
+    ["name", "src", "trigger", "props"].every((key) => typeof entry[key] === "string") &&
+    /^\/(?!\/)[^\s]*$/u.test(entry.src as string)
   );
 }
 

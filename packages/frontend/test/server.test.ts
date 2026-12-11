@@ -28,10 +28,10 @@ describe("runtime server", () => {
     await server.close();
   });
 
-  it("serves ssg pages and public files from dist without middleware", async () => {
+  it("serves ssg pages and public files from dist through middleware", async () => {
     const res = await fetch(`${base}/`);
     expect(res.status).toBe(200);
-    expect(res.headers.get("x-middleware")).toBeNull();
+    expect(res.headers.get("x-middleware")).toBe("applied");
     expect(await res.text()).toContain("<h1>static home</h1>");
     const robots = await fetch(`${base}/robots.txt`);
     expect(robots.status).toBe(200);
@@ -193,7 +193,7 @@ describe("integrated server (endpoints + load + shared ctx)", () => {
   it("serves the static home page rendered through load with ctx data", async () => {
     const res = await fetch(`${base}/`);
     expect(res.status).toBe(200);
-    expect(res.headers.get("x-middleware")).toBeNull();
+    expect(res.headers.get("x-middleware")).toBe("applied");
     expect(await res.text()).toContain("full home: hello from ctx");
   });
 
@@ -223,7 +223,7 @@ describe("integrated server (endpoints + load + shared ctx)", () => {
     expect(badBody.error).toBe("validation_failed");
     expect(badBody.issues).toHaveLength(1);
     const notJson = await fetch(`${base}/api/echo`, { body: "{oops", method: "POST" });
-    expect(notJson.status).toBe(400);
+    expect(notJson.status).toBe(415);
   });
 
   it("rejects unauthenticated calls to a requirement-protected endpoint and accepts the token", async () => {

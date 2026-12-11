@@ -25,7 +25,12 @@ export function errorFallbackText(error: unknown): string {
 
 export function textResponse(status: number, body: string): Response {
   return new Response(body, {
-    headers: { "content-type": "text/plain; charset=utf-8" },
+    headers: {
+      "cache-control": "private, no-store",
+      "content-type": "text/plain; charset=utf-8",
+      "referrer-policy": "same-origin",
+      "x-content-type-options": "nosniff",
+    },
     status,
   });
 }
@@ -46,7 +51,13 @@ function documentResponse(
       title: rendered.title,
     });
   return new Response(options.transformHtml === undefined ? html : options.transformHtml(html), {
-    headers: { "content-type": "text/html; charset=utf-8" },
+    headers: {
+      "cache-control": "private, no-store",
+      "content-type": "text/html; charset=utf-8",
+      "referrer-policy": "same-origin",
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "SAMEORIGIN",
+    },
     status: options.status,
   });
 }
@@ -113,7 +124,11 @@ export function outcomeToResponse(
   }
   if ("redirect" in outcome) {
     return new Response(null, {
-      headers: { location: outcome.redirect.url },
+      headers: {
+        "cache-control": "private, no-store",
+        location: outcome.redirect.url,
+        "x-content-type-options": "nosniff",
+      },
       status: outcome.redirect.status,
     });
   }

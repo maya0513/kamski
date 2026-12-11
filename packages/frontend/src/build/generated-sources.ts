@@ -145,7 +145,7 @@ export function islandImportLines(islandFiles: readonly string[], islandsAbsDir:
 export function islandValidationLines(islandFiles: readonly string[]): string[] {
   return islandFiles.flatMap((file, i) => [
     `if ((typeof isl${i} !== "object" && typeof isl${i} !== "function") || isl${i} === null || typeof isl${i}.definition !== "object" || isl${i}.definition === null || typeof isl${i}.definition.component !== "function") {`,
-    `  throw new Error(\`island file "${file}" must default-export the result of defineIsland(...)\`);`,
+    `  throw new Error(${JSON.stringify(`island file "${file}" must default-export the result of defineIsland(...)`)});`,
     "}",
   ]);
 }
@@ -215,7 +215,7 @@ export function appShellLines(appFile: string | null): string[] {
   }
   return [
     'if (typeof AppShell !== "function") {',
-    `  throw new Error(\`app file "${appFile}" must default-export a component function\`);`,
+    `  throw new Error(${JSON.stringify(`app file "${appFile}" must default-export a component function`)});`,
     "}",
   ];
 }

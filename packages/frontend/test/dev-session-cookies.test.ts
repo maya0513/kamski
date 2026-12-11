@@ -24,7 +24,7 @@ interface Data {
 
 function sessions(): SessionManager<Data> {
   return createSessionManager<Data>({
-    secret: "test-secret",
+    secret: "test-secret-test-secret-test-secret",
     slidingExpiration: true,
     store: createMemorySessionStore<Data>(),
     ttlSeconds: 3600,

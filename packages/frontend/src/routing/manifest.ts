@@ -296,6 +296,19 @@ function assertRouteModuleKinds(pattern: string, mod: RouteModule): void {
   assertObjectField(pattern, "cache", mod.cache);
 }
 
+function assertStaticParam(name: string, value: string, pattern: string): void {
+  if (
+    value === "" ||
+    value === "." ||
+    value === ".." ||
+    value.includes("/") ||
+    value.includes("\\") ||
+    value.includes("\0")
+  ) {
+    throw new TypeError(`static param ${name} for ${pattern} must be a single safe path segment`);
+  }
+}
+
 export function expandStaticPaths(pattern: string, entries: StaticPath[]): ExpandedPath[] {
   return entries.map((entry) => {
     if ("props" in entry) {
@@ -317,6 +330,9 @@ export function expandStaticPaths(pattern: string, entries: StaticPath[]): Expan
         if (!Array.isArray(value)) {
           throw new TypeError(`rest param ${name} must be an array`);
         }
+        for (const part of value) {
+          assertStaticParam(name, part, pattern);
+        }
         concreteParams[name] = value.join("/");
         out.push(...value.map((v) => encodeURIComponent(v)));
       } else if (segment.startsWith("[") && segment.endsWith("]")) {
@@ -328,6 +344,7 @@ export function expandStaticPaths(pattern: string, entries: StaticPath[]): Expan
         if (Array.isArray(value)) {
           throw new TypeError(`param ${name} must be a string`);
         }
+        assertStaticParam(name, value, pattern);
         concreteParams[name] = value;
         out.push(encodeURIComponent(value));
       } else {

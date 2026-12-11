@@ -1,4 +1,8 @@
 {
+  "11ak0cklgq8": {
+    "reason": "等価: decodeCachedPageRow の各型判定は後段の title/page/bodyHtml/islands 判定と try/catch が同じ undefined を返すため、個別条件を弱めても壊れた行が採用されることはない",
+    "where": "src/routing/page-cache.ts:242:7 typeof page !== \"object\" -> false"
+  },
   "12c01am9yqw": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/router.ts:71:24 /%(?![0-9A-Fa-f]{2})/u -> /%(?![0-9A-Fa-f]{2})/"
@@ -10,10 +14,6 @@
   "14eetaxb9pn": {
     "reason": "等価: 生成コード内のコメント文字列であり、実行時の振る舞いに影響しない",
     "where": "src/build/workers-variants.ts:119:5 \"// kamski build が生成する workers 変種の型表明。手で編集しない。\" -> \"\""
-  },
-  "1b2ofkk6rpn": {
-    "reason": "等価: 全キーを defineProperty で定義しても、configurable/enumerable/writable は通常代入と同じであり、__proto__ の扱いも含めて生成されるオブジェクトは変わらない",
-    "where": "src/serializer.ts:151:13 key === \"__proto__\" -> true"
   },
   "1c6kcds0xd": {
     "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
@@ -31,9 +31,17 @@
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/router.ts:74:7 !part.includes(\"%\") -> false"
   },
+  "1lumq4gikez": {
+    "reason": "等価: decodeCachedPageRow の各型判定は後段の title/page/bodyHtml/islands 判定と try/catch が同じ undefined を返すため、個別条件を弱めても壊れた行が採用されることはない",
+    "where": "src/routing/page-cache.ts:235:56 { return undefined; } -> {}"
+  },
   "1plrzwsm2zb": {
     "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
     "where": "src/routing/page-cache.ts:67:9 this.keysByTag.delete(tag); -> ;"
+  },
+  "1slrn1wm77b": {
+    "reason": "等価: decodeCachedPageRow の各型判定は後段の title/page/bodyHtml/islands 判定と try/catch が同じ undefined を返すため、個別条件を弱めても壊れた行が採用されることはない",
+    "where": "src/routing/page-cache.ts:243:7 page === null -> false"
   },
   "1wsx9s6pqxq": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
@@ -50,6 +58,10 @@
   "1zals2gfp0t": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/workers-variants.ts:65:34 /\\.workers\\.(?<ext>ts|tsx)$/u -> /\\.workers\\.(?<ext>ts|tsx)$/"
+  },
+  "22evn31plr3": {
+    "reason": "等価: decodeCachedPageRow の各型判定は後段の title/page/bodyHtml/islands 判定と try/catch が同じ undefined を返すため、個別条件を弱めても壊れた行が採用されることはない",
+    "where": "src/routing/page-cache.ts:235:9 typeof parsed !== \"object\" || parsed === null -> false"
   },
   "24f4c0vo0dz": {
     "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
@@ -79,6 +91,10 @@
     "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
     "where": "src/routing/router.ts:77:7 INVALID_ESCAPE.test(part) -> false"
   },
+  "84kvtgeets": {
+    "reason": "等価: decodeCachedPageRow の各型判定は後段の title/page/bodyHtml/islands 判定と try/catch が同じ undefined を返すため、個別条件を弱めても壊れた行が採用されることはない",
+    "where": "src/routing/page-cache.ts:235:9 typeof parsed !== \"object\" || parsed === null -> (typeof parsed !== \"object\" && parsed === null)"
+  },
   "bzgldmx4nv": {
     "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
     "where": "src/routing/router.ts:77:34 { return part; } -> {}"
@@ -94,6 +110,10 @@
   "i2lokj6f62": {
     "reason": "等価: compareSegments の追加反復では両セグメントとも undefined でランク差は 0 のため、比較結果は変わらない",
     "where": "src/routing/router.ts:207:19 i < len -> i <= len"
+  },
+  "ijnn8cbkmg": {
+    "reason": "等価: decodeCachedPageRow の各型判定は後段の title/page/bodyHtml/islands 判定と try/catch が同じ undefined を返すため、個別条件を弱めても壊れた行が採用されることはない",
+    "where": "src/routing/page-cache.ts:235:39 parsed === null -> false"
   },
   "jp38qm89z1": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
@@ -114,5 +134,9 @@
   "sp26icf7nt": {
     "reason": "等価: 同じページの接頭辞になるレイアウト同士では、文字数と深さの順序が一致する",
     "where": "src/routing/router.ts:284:24 \"/\" -> \"\""
+  },
+  "tqw88jzdkq": {
+    "reason": "等価: decodeCachedPageRow の各型判定は後段の title/page/bodyHtml/islands 判定と try/catch が同じ undefined を返すため、個別条件を弱めても壊れた行が採用されることはない",
+    "where": "src/routing/page-cache.ts:235:9 typeof parsed !== \"object\" -> false"
   }
 }

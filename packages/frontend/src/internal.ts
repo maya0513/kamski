@@ -6,7 +6,12 @@ export type { IslandInfo } from "./render/island.ts";
 export type { RenderedPage } from "./render/render.ts";
 export { composePage } from "./render/slot.ts";
 export { renderPageResolved, renderPageStream } from "./render/stream.ts";
-export { normalizePageCache, resolveLoadOutcome, type LoadOutcome } from "./routing/load.ts";
+export {
+  normalizePageCache,
+  resolveLoadOutcome,
+  type LoadOutcome,
+  type NormalizedPageCache,
+} from "./routing/load.ts";
 export {
   assertRouteModuleDeclarations,
   expandStaticPaths,

@@ -237,11 +237,10 @@ describe("mountIslands", () => {
     expect(document.querySelector("button")?.textContent).toContain("count 5");
     vi.unstubAllGlobals();
   });
-  it("loads modules with the default importer", async () => {
+  it("rejects payload entries whose src is not a same-origin path", async () => {
     const src = "data:text/javascript,export%20default%20()%20%3D%3E%20%22mounted%22";
     setupPage("only", {}, { ssr: "", src });
-    await expect(mountIslands()).resolves.toBe(1);
-    expect(document.querySelector("kamski-island")?.textContent).toBe("mounted");
+    await expect(mountIslands()).rejects.toThrow(TypeError);
   });
 });
 

@@ -141,16 +141,16 @@ export function createRuntimeHandler(
         });
       }
     }
-    if (answered !== null) {
-      return answered;
-    }
-    if (app.entry.middleware === null) {
-      return dispatch(request, pathname);
-    }
     const run = async (): Promise<Response> => {
+      if (answered !== null) {
+        return answered;
+      }
       const dispatched = await dispatch(request, pathname);
       return dispatched;
     };
+    if (app.entry.middleware === null) {
+      return run();
+    }
     return applyMiddleware(app.entry.middleware, request, run);
   };
   const error = (): Promise<Response> | Response =>

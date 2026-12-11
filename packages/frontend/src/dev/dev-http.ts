@@ -160,6 +160,19 @@ async function handleBuiltRequest(options: {
   await sendFetchResponse(req, res, response);
 }
 
+function isVitePath(ctx: DevContext, pathname: string): boolean {
+  return (
+    pathname.startsWith("/@") ||
+    pathname.startsWith("/node_modules/") ||
+    pathname.startsWith("/.kamski/") ||
+    pathname.startsWith(`/${ctx.config.islandsDir}/`)
+  );
+}
+
+function isLoopbackHost(host: string | undefined): boolean {
+  return /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/u.test((host ?? "").toLowerCase());
+}
+
 async function handleRequest(args: {
   ctx: DevContext;
   holder: RequestHolder;
@@ -167,6 +180,10 @@ async function handleRequest(args: {
   res: ServerResponse;
 }): Promise<void> {
   const { ctx, holder, req, res } = args;
+  if (!isLoopbackHost(req.headers.host)) {
+    sendText(res, 403, "forbidden host");
+    return;
+  }
   const url = new URL(req.url as string, "http://localhost");
   let { pathname } = url;
   if (pathname.length > 1 && pathname.endsWith("/")) {
@@ -185,13 +202,7 @@ async function handleRequest(args: {
     });
     return;
   }
-  if (
-    (pathname.startsWith("/@") ||
-      pathname.startsWith("/node_modules/") ||
-      pathname.startsWith("/.kamski/") ||
-      pathname.startsWith(`/${ctx.config.islandsDir}/`)) &&
-    (await delegateToVite(ctx, req, res))
-  ) {
+  if (isVitePath(ctx, pathname) && (await delegateToVite(ctx, req, res))) {
     return;
   }
   if (

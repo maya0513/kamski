@@ -214,7 +214,7 @@ describe("dev hooks aligned with the runtime", () => {
       const { dev, runtime } = await observeBoth(async () => {
         now.mockReturnValue(t0);
         const manager = createSessionManager<{ userId: string }>({
-          secret: "align-secret-0123456789abcdef",
+          secret: "align-secret-0123456789abcdef0123",
           slidingExpiration: true,
           store: createMemorySessionStore<{ userId: string }>(),
           ttlSeconds: 3600,

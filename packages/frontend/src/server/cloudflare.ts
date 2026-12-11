@@ -22,13 +22,18 @@ export interface Worker {
 }
 
 function createAssetsResolver(assets?: WorkerAssets): StaticResolver {
-  return async (pathname: string, request: Request): Promise<Response | null> => {
+  return async (pathname: string, _request: Request): Promise<Response | null> => {
     if (assets === undefined) {
       return null;
     }
     const candidates = staticFileCandidates(pathname);
     for (const candidate of candidates) {
-      const response = await assets.fetch(new Request(new URL(`/${candidate}`, request.url)));
+      const encoded = candidate
+          .split("/")
+          .map((part) => encodeURIComponent(part))
+          .join("/"),
+        assetUrl = new URL(`/${encoded}`, "https://assets.invalid"),
+        response = await assets.fetch(new Request(assetUrl));
       if (response.status !== 404) {
         return response;
       }

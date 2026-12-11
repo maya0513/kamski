@@ -4,16 +4,19 @@ import { pageCacheModuleSource, pageCacheSource } from "../src/build/page-cache-
 describe("pageCacheSource", () => {
   it("produces the exact page cache wiring lines without a server file", () => {
     expect(pageCacheSource("/app/.kamski/page-cache.ts", { hasServerFile: false })).toEqual([
-      "const pageCacheDecls = new Map<string, { ttlMs: number; tags: string[] }>();",
+      "const pageCacheDecls = new Map<string, NormalizedPageCache>();",
       "for (const [pattern, mod] of Object.entries(modules)) {",
       "  if (mod.cache !== undefined) {",
       "    pageCacheDecls.set(pattern, normalizePageCache(pattern, mod.cache));",
       "  }",
       "}",
-      'import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache } from "/app/.kamski/page-cache.ts";',
-      "export { invalidatePageCache };",
+      'import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache as invalidateBoundPageCache } from "/app/.kamski/page-cache.ts";',
       "function ensurePageCacheStore(): PageCacheStore {",
       "  return currentPageCacheStore();",
+      "}",
+      "export async function invalidatePageCache(tags: string[]): Promise<void> {",
+      "  ensurePageCacheStore();",
+      "  await invalidateBoundPageCache(tags);",
       "}",
     ]);
   });

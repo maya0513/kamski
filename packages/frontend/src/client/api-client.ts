@@ -72,6 +72,10 @@ function paramValue(input: ApiRequestInput, name: string, path: string): unknown
   return value;
 }
 
+function encodeParamPart(part: string): string {
+  return part === "." || part === ".." ? part.replaceAll(".", "%2E") : encodeURIComponent(part);
+}
+
 function buildUrl(path: string, input: ApiRequestInput): string {
   const segments: string[] = [];
   for (const segment of path.split("/")) {
@@ -82,14 +86,14 @@ function buildUrl(path: string, input: ApiRequestInput): string {
         segments.push(
           text
             .split("/")
-            .map((part) => encodeURIComponent(part))
+            .map((part) => encodeParamPart(part))
             .join("/"),
         );
       }
     } else if (segment.startsWith("[") && segment.endsWith("]")) {
       const name = segment.slice(1, -1),
         text = scalarText(paramValue(input, name, path), `param "${name}"`);
-      segments.push(encodeURIComponent(text));
+      segments.push(encodeParamPart(text));
     } else {
       segments.push(segment);
     }
@@ -243,7 +247,14 @@ export function createApiClient<Map>(
       const raw = (input ?? {}) as unknown as ApiRequestInput,
         headers: Record<string, string> = { ...options?.headers },
         init: RequestInit = { headers, method: route.method };
-      if (headers["x-csrf-token"] === undefined) {
+      const hasCsrfHeader = Object.keys(headers).some(
+          (name) => name.toLowerCase() === "x-csrf-token",
+        ),
+        baseIsSameOrigin =
+          baseUrl === "" ||
+          ("location" in globalThis &&
+            new URL(baseUrl, globalThis.location.href).origin === globalThis.location.origin);
+      if (!hasCsrfHeader && baseIsSameOrigin) {
         const csrfToken = readCsrfToken(options?.csrfCookieName);
         if (csrfToken !== null) {
           headers["x-csrf-token"] = csrfToken;

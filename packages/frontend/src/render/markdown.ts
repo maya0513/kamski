@@ -164,7 +164,21 @@ function frontmatterError(file: string | undefined, line: number, message: strin
 }
 
 export function renderMarkdown(body: string): string {
-  return marked.parse(body, { async: false });
+  const html = marked.parse(body, { async: false });
+  return html
+    .replaceAll(
+      /<(?<tag>script|style|iframe|object|embed|form|base|meta|link)\b[^>]*>[\s\S]*?<\/\k<tag>\s*>/giu,
+      "",
+    )
+    .replaceAll(
+      /<(?:script|style|iframe|object|embed|form|base|meta|link|input|button)\b[^>]*\/?>/giu,
+      "",
+    )
+    .replaceAll(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/giu, "")
+    .replaceAll(
+      /\s(?:href|src|action)\s*=\s*(?:"\s*(?:javascript|data|vbscript):[^"]*"|'\s*(?:javascript|data|vbscript):[^']*')/giu,
+      "",
+    );
 }
 
 export function markdownRoute(source: string, file?: string): RouteModule {

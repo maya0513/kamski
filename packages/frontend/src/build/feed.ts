@@ -53,8 +53,8 @@ export function feed<Ctx = unknown>(
   if (!declaration.path.startsWith("/") || !declaration.path.endsWith(".xml")) {
     throw new TypeError(`feed path must be an absolute path ending in .xml: ${declaration.path}`);
   }
-  if (declaration.path.includes("..")) {
-    throw new TypeError(`feed path must not contain "..": ${declaration.path}`);
+  if (declaration.path.includes("..") || declaration.path.includes("\\")) {
+    throw new TypeError(`feed path must not contain ".." or backslashes: ${declaration.path}`);
   }
   if (declaration.title.length === 0) {
     throw new TypeError("feed title must not be empty");
@@ -106,7 +106,11 @@ function formatPubDate(date: Date): string {
 }
 
 function itemLines(declaration: FeedDeclaration, item: FeedItem): string[] {
-  const link = new URL(item.link, declaration.link).href,
+  const resolved = new URL(item.link, declaration.link);
+  if (resolved.protocol !== "http:" && resolved.protocol !== "https:") {
+    throw new TypeError(`feed item link must be an http(s) URL: ${item.link}`);
+  }
+  const link = resolved.href,
     guid = item.guid ?? link,
     lines = [
       "    <item>",

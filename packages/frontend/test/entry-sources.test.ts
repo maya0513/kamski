@@ -117,10 +117,14 @@ describe("serverEntrySource runtime wiring", () => {
       "pageCacheDecls.set(pattern, normalizePageCache(pattern, mod.cache));",
     );
     expect(source).toContain(
-      'import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache } from "/app/.kamski/page-cache.ts";',
+      'import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache as invalidateBoundPageCache } from "/app/.kamski/page-cache.ts";',
     );
-    expect(source).toContain("export { invalidatePageCache };");
-    expect(source).toContain("if (cacheDecl !== undefined && requestMayUseCache(request)) {");
+    expect(source).toContain(
+      "export async function invalidatePageCache(tags: string[]): Promise<void> {",
+    );
+    expect(source).toContain(
+      "if (cacheDecl !== undefined && requestMayUseCache(request, cacheDecl)) {",
+    );
     expect(source).toContain(
       "await ensurePageCacheStore().set(key, result, { tags: cacheDecl.tags, ttlMs: cacheDecl.ttlMs });",
     );

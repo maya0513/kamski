@@ -73,17 +73,17 @@ describe("redirect and notFound results", () => {
     expect(isNotFoundResult(result)).toBe(false);
   });
 
-  it("accepts an explicit 3xx status", () => {
+  it("accepts an explicit redirect status", () => {
     expect(redirect("/moved", 308).status).toBe(308);
-    expect(redirect("/moved", 300).status).toBe(300);
-    expect(redirect("/moved", 399).status).toBe(399);
+    expect(redirect("/moved", 301).status).toBe(301);
   });
 
-  it("rejects an empty url and non-3xx or non-integer statuses", () => {
-    expect(() => redirect("")).toThrow(new TypeError("redirect url must not be empty"));
-    expect(() => redirect("/x", 200)).toThrow("redirect status must be a 3xx integer: 200");
-    expect(() => redirect("/x", 404)).toThrow("redirect status must be a 3xx integer: 404");
-    expect(() => redirect("/x", 302.5)).toThrow("redirect status must be a 3xx integer: 302.5");
+  it("rejects an empty url and non-redirect statuses", () => {
+    expect(() => redirect("")).toThrow(TypeError);
+    expect(() => redirect("/x", 200)).toThrow(TypeError);
+    expect(() => redirect("/x", 300)).toThrow(TypeError);
+    expect(() => redirect("/x", 302.5)).toThrow(TypeError);
+    expect(isRedirectResult({ kamskiLoadResult: "redirect", status: 302, url: "/x" })).toBe(false);
   });
 
   it("builds a notFound result", () => {
@@ -207,16 +207,64 @@ describe("normalizePageCache", () => {
   it("converts a valid declaration to milliseconds and copies the tags", () => {
     const tags = ["numbers"];
     const normalized = normalizePageCache("/cached", { tags, ttlSeconds: 60 });
-    expect(normalized).toEqual({ tags: ["numbers"], ttlMs: 60_000 });
+    expect(normalized).toEqual({
+      tags: ["numbers"],
+      ttlMs: 60_000,
+      varyHeaders: [],
+      varyQuery: [],
+    });
     expect(normalized.tags).not.toBe(tags);
-    expect(normalizePageCache("/cached", { ttlSeconds: 0.5 })).toEqual({ tags: [], ttlMs: 500 });
+    expect(normalizePageCache("/cached", { ttlSeconds: 0.5 })).toEqual({
+      tags: [],
+      ttlMs: 500,
+      varyHeaders: [],
+      varyQuery: [],
+    });
   });
 
   it("rejects a non-positive or non-finite ttlSeconds", () => {
     for (const ttlSeconds of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, "60"]) {
       const declaration = { ttlSeconds } as unknown as PageCacheDeclaration;
       expect(() => normalizePageCache("/cached", declaration)).toThrow(
-        new TypeError("cache for /cached must declare a positive finite ttlSeconds"),
+        new TypeError(
+          "cache for /cached must declare a positive finite ttlSeconds of at most 30 days",
+        ),
+      );
+    }
+  });
+
+  it("normalizes declared vary dimensions and refuses credential headers", () => {
+    expect(
+      normalizePageCache("/search", {
+        ttlSeconds: 60,
+        varyHeaders: ["Accept-Language", "accept-language"],
+        varyQuery: ["q", "q"],
+      }),
+    ).toEqual({
+      tags: [],
+      ttlMs: 60_000,
+      varyHeaders: ["accept-language"],
+      varyQuery: ["q"],
+    });
+    for (const declaration of [
+      { ttlSeconds: 60, varyQuery: "q" },
+      { ttlSeconds: 60, varyHeaders: "x-lang" },
+    ]) {
+      expect(() =>
+        normalizePageCache("/search", declaration as unknown as PageCacheDeclaration),
+      ).toThrow(TypeError);
+    }
+    for (const varyQuery of [[""], [42]]) {
+      expect(() =>
+        normalizePageCache("/search", {
+          ttlSeconds: 60,
+          varyQuery,
+        } as unknown as PageCacheDeclaration),
+      ).toThrow(TypeError);
+    }
+    for (const varyHeaders of [["cookie"], ["Authorization"]]) {
+      expect(() => normalizePageCache("/search", { ttlSeconds: 60, varyHeaders })).toThrow(
+        /must not vary on/u,
       );
     }
   });
@@ -229,7 +277,7 @@ describe("normalizePageCache", () => {
     for (const tags of [[""], [42], [null]]) {
       const declaration = { tags, ttlSeconds: 60 } as unknown as PageCacheDeclaration;
       expect(() => normalizePageCache("/cached", declaration)).toThrow(
-        new TypeError("cache for /cached must use non-empty string tags"),
+        new TypeError("cache for /cached must use non-empty string tags of at most 128 characters"),
       );
     }
   });

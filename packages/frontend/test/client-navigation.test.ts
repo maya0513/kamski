@@ -211,7 +211,7 @@ describe("installClientNavigation defaults", () => {
       parts = spies();
     const fetchSpy = vi.fn(async (): Promise<Response> => {
       await Promise.resolve();
-      return new Response(nextHtml, { status: 200 });
+      return new Response(nextHtml, { headers: { "content-type": "text/html" }, status: 200 });
     });
     vi.stubGlobal("fetch", fetchSpy);
     const uninstall = installClientNavigation({
@@ -237,7 +237,7 @@ describe("installClientNavigation defaults", () => {
       parts = spies();
     const fetchSpy = vi.fn(async (): Promise<Response> => {
       await Promise.resolve();
-      return new Response(nextHtml, { status: 200 });
+      return new Response(nextHtml, { headers: { "content-type": "text/html" }, status: 200 });
     });
     vi.stubGlobal("fetch", fetchSpy);
     const scrollSpy = vi.spyOn(globalThis, "scrollTo").mockImplementation(() => undefined);

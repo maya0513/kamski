@@ -70,6 +70,7 @@ function frameworkImportLines(args: ServerEntrySourceArgs, feedsFiles: string[])
     "  type LayoutProps,",
     "  type LoadOutcome,",
     "  type Middleware,",
+    "  type NormalizedPageCache,",
     "  type PageCacheStore,",
     "  type PageMeta,",
     "  type RenderedPage,",

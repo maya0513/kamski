@@ -60,7 +60,15 @@ export function createStaticResolver(
     hit === null
       ? null
       : new Response(hit.body, {
-          headers: { "content-type": hit.contentType },
+          headers: {
+            "content-type": hit.contentType,
+            "referrer-policy": "same-origin",
+            "x-content-type-options": "nosniff",
+            ...(hit.contentType.startsWith("text/html") ? { "x-frame-options": "SAMEORIGIN" } : {}),
+            ...(hit.contentType === "image/svg+xml"
+              ? { "content-security-policy": "sandbox" }
+              : {}),
+          },
           status: 200,
         });
   return (pathname: string): Promise<Response | null> | Response | null => {
@@ -70,6 +78,9 @@ export function createStaticResolver(
     }
     return (async (): Promise<Response | null> => {
       const probed = await probe(pathname);
+      if (cache.size >= 512) {
+        cache.delete(String(cache.keys().next().value));
+      }
       cache.set(pathname, probed);
       return respond(probed);
     })();

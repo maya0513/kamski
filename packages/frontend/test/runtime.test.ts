@@ -175,7 +175,7 @@ describe("createRuntimeHandler", () => {
     expect(res.headers.get("x-mw")).toBe("yes");
   });
 
-  it("does not apply middleware to static responses", async () => {
+  it("applies middleware to static responses", async () => {
     const handler = createRuntimeHandler(
       fakeApp(fakeEntry({ middleware: denyMiddleware })),
       async () => {
@@ -184,8 +184,7 @@ describe("createRuntimeHandler", () => {
       },
     );
     const res = await handler(new Request("http://localhost/static"));
-    expect(res.status).toBe(200);
-    expect(await res.text()).toBe("static-body");
+    expect(res.status).toBe(403);
   });
 
   it("answers 500 when middleware does not return a Response", async () => {

@@ -151,7 +151,7 @@ describe("createWorker (Cloudflare adapter)", () => {
     });
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("asset-body");
-    expect(res.headers.get("x-mw")).toBeNull();
+    expect(res.headers.get("x-mw")).toBe("yes");
     expect(calls).toEqual(["static"]);
   });
 
