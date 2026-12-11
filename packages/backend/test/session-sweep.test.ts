@@ -60,6 +60,31 @@ describe("sqlite and d1 session store expiry sweep skipping", () => {
     rmSync(dir, { force: true, recursive: true });
   });
 
+  it("sqlite: learns the earliest expiry at open and skips the sweep until due", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kamski-sweep-")),
+      path = join(dir, "sessions.db"),
+      first = createSqliteSessionStore<Data>({ path });
+    await first.set("a", { userId: "7" }, { ttlSeconds: 3600 });
+    first.close();
+    const store = createSqliteSessionStore<Data>({ path }),
+      raw = new DatabaseSync(path);
+    raw
+      .prepare("INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?)")
+      .run("expired", JSON.stringify({ userId: "9" }), Date.now() - 1000);
+    raw.close();
+    await store.set("c", { userId: "8" }, { ttlSeconds: 3600 });
+    const check = new DatabaseSync(path);
+    expect(
+      check
+        .prepare("SELECT id FROM sessions ORDER BY id")
+        .all()
+        .map((row) => row.id),
+    ).toEqual(["a", "c", "expired"]);
+    check.close();
+    store.close();
+    rmSync(dir, { force: true, recursive: true });
+  });
+
   it("sqlite: rolls back a failed set so the next write can proceed", async () => {
     const dir = mkdtempSync(join(tmpdir(), "kamski-sweep-")),
       path = join(dir, "sessions.db"),
