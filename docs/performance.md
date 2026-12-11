@@ -1,6 +1,6 @@
 # Performance characteristics and how they are measured
 
-kamski's current performance characteristics, and how they are measured. The numbers below are the baseline measured on 2026-12-11 (see "Baseline measurement record") plus the first tuning round measured the same day (see "Tuning round 1 record"), they are single-machine development-time numbers and are not a CI gate.
+kamski's current performance characteristics, and how they are measured. The numbers below are the baseline measured on 2026-12-11 (see "Baseline measurement record") plus the first and second tuning rounds measured the same day (see "Tuning round 1 record" and "Tuning round 2 record"), they are single-machine development-time numbers and are not a CI gate.
 
 ## Measurement method and cautions
 
@@ -165,34 +165,70 @@ Cold-build times for the image apps vary widely between runs on this machine (ca
 
 The `live` dev startup question is resolved as app-side: listening takes 0.69–0.73 s and the first 200 headers arrive at 0.80–0.86 s, in line with the other apps; the remaining about 0.6 s to full body is the roster section's intentional 600 ms sleep streaming in. No framework change was made for it.
 
+## Tuning round 2 record (2026-12-11)
+
+The second round re-inspected the code touched in round 1 (stores, router index, serializer, SSE, streaming, signals lazy loading) and re-examined the remaining candidates. Each tuning change was adopted only after an interleaved-block A/B against the previous implementation, with per-variant warm-up; the final column is the full bench suite re-run after tuning (12:12–12:14 JST, same method and warm-up as the baseline, clock estimate about 3.01–3.03 GHz, load average about 0.5). Cases not listed were within run-to-run noise of the round 1 record.
+
+| Change | Interleaved A/B | Bench before → after |
+| --- | --- | --- |
+| Serializer inline primitives + date epoch ms | serialize 31.4 → 28.1 µs; deserialize 33.5 → 27.9 µs; round-trip 64.7 → 54.8 µs; encoded size 3,005 → 2,480 B | serialize 32 → 27.8 µs; deserialize 33 → 28.3 µs; round-trip 67 → 56.4 µs |
+| Session/page-cache expiry sweep only when due (SQLite + D1) | D1 page-cache set 118 → 56 µs (no-sweep batch; sweep statements alone 46 µs in the compat layer); SQLite page-cache set 34.9 → 29.5 µs; SQLite session set 20.2 → 14.7 µs (transaction alone 16.6 µs) | session set SQLite 20 → 15.7 µs, D1 53 → 30.0 µs; page-cache set SQLite 34 → 29.8 µs, D1 125 → 77.4 µs, D1 set + invalidateTags 196 → 147.7 µs |
+| Typed SSE chunk formatted directly | 214.6 → 196.9 µs per 100 events | typed 208 → 193.3 µs; untyped 163 → 158.8 µs |
+| Router patterns parsed once when sorting; candidate lists not copied | `createRouter` 45 routes 193 → 34 µs; 5,002 routes 14.78 → 4.97 ms (creation + one match) | match cases unchanged (5,002-route last static 0.21 µs, miss 0.14 µs) |
+| Streaming settled queue drained by index | not separately measurable at 10 boundaries; removes the per-round filter and `shift()` | stream total 82 → 81.5 µs; document total 116 → 110.4 µs |
+
+Semantic changes made for these numbers, stated plainly:
+
+- The serializer emits string/number/boolean/null values as plain JSON values instead of tagged tuples, and dates as epoch milliseconds instead of ISO strings. `deserialize` still accepts the previous tuple format and the object-tagged format before it, so cached pages rendered before the change keep hydrating. Serializing an invalid date now throws `SerializeError` instead of the `RangeError` from `Date.prototype.toISOString`, and a legacy payload with an unreadable date string is rejected as invalid instead of producing an invalid `Date`.
+- The SQLite and D1 session/page-cache stores track the earliest known expiry (learned at open or first use, maintained on `set`, relearned after a sweep) and run the expiry sweep only when it is due, mirroring the memory session store. An expired row written externally, or by another store instance, may therefore linger until the tracked expiry comes due; `get` still treats it as missing and removes it, so correctness does not depend on the sweep. The SQLite session `set` is now a single transaction. `D1DatabaseLike.batch` now returns the D1 batch result shape (`{ results }[]`) so a sweep batch can carry the earliest-expiry query; this is a breaking type change for hand-written D1 fakes that returned `unknown[]`.
+- The memory page-cache snapshots the tags array at `set` time. The tag index was already built from the tags as passed, but the entry kept the caller's array by reference, so mutating it afterwards left stale index entries.
+- `createDeferredSessionStore` and `requireWorkerBinding` (backend) replace the lazy-binding boilerplate that the dogfooding workers variants repeated for sessions and page-cache declarations. This is an API addition, not a performance change; error messages and bind-once semantics are unchanged.
+
+Trials that were measured and not adopted:
+
+- Serializer object entries as a JSON record instead of entry pairs: parse alone improved (22.4 → 19.9 µs) but decode iterating `Object.entries` gave it back (round-trip 60.4 µs against 56.0 µs for inline primitives alone). Eliding container ids for unshared containers shrank the payload further (2,480 → 2,097 B with the record form) but the reference-counting pass cost more on serialize than parsing saved (round-trip 69.9 µs). Shorter tag names were not taken: the remaining gain is a few percent of parse time in exchange for a wire form that no longer reads as `["obj", ...]` / `["ref", ...]`.
+- SSE producer pump (a `start()` loop respecting `desiredSize`), one-event prefetch in `pull`, and a callback-style `pull`: after per-variant warm-up all measured flat against the current pull (168–172 µs per 100 events for every variant). An apparent pump gain in an earlier harness run was a warm-up artifact. The remaining gap to direct enqueue is platform stream machinery.
+- Cold-build image conversion in worker threads: a prototype converting catalog's 14 PNGs took 8.35 s sequentially, 4.83–4.96 s with 4 workers, and 3.64–4.81 s with 8 workers, so the parallelism is real. It was not adopted because the bundled `dist` layout has no stable sibling worker entry for the image code (it lives in a hashed chunk), so a worker would need either an eval-string copy of the codec loading or a new public internal export, plus its own failure and coverage surface — for a cost the image cache already removes on warm builds. Revisit if a stable worker entry appears for another reason.
+
+Dogfooding apps after round 2 (2026-12-11 12:19–12:20 JST, same method as round 1). Client JS is not directly comparable to the round 1 table: that table was measured before the serializer was split into `serializer-format.ts` in a later round 1 fix commit, which grew the client bundle; the only client-relevant round 2 change is the serializer decode path. Cold-build times for the image apps remain within the variance recorded in round 1.
+
+| App | Client JS | Client JS (gzip) | Build cold | Build warm | Dev headers (2 runs) | Dev full (2 runs) |
+| --- | --- | --- | --- | --- | --- | --- |
+| admin | 38,884 B | 15,461 B | 0.73 s | 0.77 s | 0.78 / 0.78 s | 0.78 / 0.78 s |
+| articles | 28,267 B | 11,252 B | 4.53 s | 0.71 s | 0.78 / 0.81 s | 0.78 / 0.81 s |
+| catalog | 38,023 B | 14,906 B | 11.62 s | 0.43 s | 0.45 / 0.46 s | 0.45 / 0.46 s |
+| live | 37,218 B | 15,608 B | 0.65 s | 0.63 s | 0.73 / 0.72 s | 1.31 / 1.32 s |
+| shop | 43,628 B | 17,829 B | 8.44 s | 0.48 s | 0.49 / 0.52 s | 0.49 / 0.52 s |
+| upload | 40,360 B | 15,756 B | 5.38 s | 0.52 s | 0.47 / 0.69 s | 0.47 / 0.69 s |
+
 ## Current performance characteristics
 
 ### Matching and dispatch
 
 - The dispatch table narrows candidates by an index on the first segment, and the candidate list preserves the original table's order (the contract "the table's order is the priority" stands). Path splitting and decoding happen in a single pass. Broken % encodings are passed through by a pre-check, so no exception cost is paid.
 - Query keys that are collected as arrays are determined by the schema's shape, so introspection happens only once, through memoization per schema identity.
-- Both the backend dispatch table and the page router index candidates by first segment, preserving the sorted table order as priority. At 45 routes `router.match` is about 0.8 µs for a hit and 0.13 µs for a miss; at 5,002 routes the last static route is 0.22 µs and a miss 0.15 µs (before tuning: 185.63 and 45.09 µs).
+- Both the backend dispatch table and the page router index candidates by first segment, preserving the sorted table order as priority. At 45 routes `router.match` is about 0.8 µs for a hit and 0.13 µs for a miss; at 5,002 routes the last static route is 0.21 µs and a miss 0.14 µs (before tuning: 185.63 and 45.09 µs). Building the router parses each pattern once: `createRouter` takes about 34 µs at 45 routes and 5.0 ms at 5,002 routes.
 - Most of POST's cost is on the platform side (undici's Request construction, body reading, Response construction); the framework-side gate and matching are in the 1–3 µs range. Heavy validation (nested body, array of 50 items, params, coerced query) brings dispatch to 66.52 µs, of which the validator's share is visible in the validator bench (nested + array of 10 alone is 2.17 µs).
 
 ### Validation and serialization
 
 - The validator precomputes the results of scanning declarations at schema construction time and reuses them. A flat object is 0.12 µs, nesting plus an array of 10 is 2.17 µs, and Standard Schema's `validate` is 0.13 µs.
-- The serializer's round-trip for a rich payload (Date, RegExp, Set, Map, BigInt, 50 items sharing a reference) is 67 µs after the tuple encoding (91.76 µs before), against about 7 µs for JSON.stringify + JSON.parse of the plain subset. `JSON.parse` of the encoded form is still most of deserialize. Across rendering as a whole, preact-render-to-string dominates, and the framework's addition is limited to island collection and props serialization.
-- Typed SSE adds about 0.44 µs per event over untyped `sseResponse` with the same payload (208 vs 163 µs per 100 events): schema validation plus JSON serialization. Invalid events cost more, 3.14 µs per event, because issues and the validation error are assembled for each dropped event. The untyped async-iterable path itself costs 1.63 µs per event, against 0.41 µs per event for `createSseStream`'s direct enqueue; the remaining gap is the pull-per-event stream machinery, and batching probes measured slower than it saves.
+- The serializer's round-trip for a rich payload (Date, RegExp, Set, Map, BigInt, 50 items sharing a reference) is 56 µs after the inline-primitive encoding (91.76 µs at baseline), against about 7 µs for JSON.stringify + JSON.parse of the plain subset. `JSON.parse` of the encoded form is still most of deserialize (about 22 of 28 µs in the round 2 harness). Across rendering as a whole, preact-render-to-string dominates, and the framework's addition is limited to island collection and props serialization.
+- Typed SSE adds about 0.35 µs per event over untyped `sseResponse` with the same payload (193 vs 159 µs per 100 events): schema validation plus JSON serialization, formatted directly into the wire chunk. Invalid events cost more, 3.37 µs per event, because issues and the validation error are assembled for each dropped event. The untyped async-iterable path itself costs 1.59 µs per event, against 0.41 µs per event for `createSseStream`'s direct enqueue; the remaining gap is the pull-per-event stream machinery, and batching probes, a producer pump, and prefetch all measured flat or slower than it saves.
 
 ### Sessions, hooks, and stores
 
 - A signature is a deterministic function of (key, payload), so results are memoized per manager (cap 1,024 entries). Signature verification results are also memoized per Request (the storage side is read every time). `readSession` on a fresh request is 5.45 µs at about 3 GHz; the same request again is 0.30 µs.
 - The remaining floor is platform cost: WebCrypto signing itself, and its first-time initialization, stay on the platform side as long as the Web-standard crypto API is used (not re-measured in this baseline).
 - Observation hooks make no snapshot when no callback is registered, so their addition is nearly zero (4.70 µs without hooks vs 4.13 µs with an empty hooks object is within run-to-run and group-order noise; callbacks cost about 1 µs).
-- The memory session store's `set` sweeps expired entries only when the earliest known expiry has passed: at 1,000 entries set is 0.22 µs (7.39 µs when it scanned every entry). The memory page-cache store indexes entries by tag, so `invalidateTags` is proportional to the tagged entries: the set + invalidateTags cycle is 3.3 µs at 1,000 entries (17.80 µs before), while set alone rose from 0.21 to 0.47 µs for index maintenance. The cycle number includes same-key delete/set churn in the bench shape; with fresh keys the cycle measured about 0.7 µs in the A/B harness.
-- The SQLite page-cache store's `set` is 34 µs at 1,000 entries (907.43 µs before tuning), and the D1 page-cache store's is 125 µs (364.92 µs before, compat layer). Both run an expiry-index-assisted sweep that deletes only the tag rows of expired entries, then the expired entries, the upsert, and tag replacement, in one transaction or batch. Orphan tag rows are swept once at open or first use instead of on every set. Session stores have the same expiry index: SQLite set is 20 µs and D1 set 53 µs at 1,000 entries.
+- The memory session store's `set` sweeps expired entries only when the earliest known expiry has passed: at 1,000 entries set is 0.22 µs (7.39 µs when it scanned every entry). The memory page-cache store indexes entries by tag, so `invalidateTags` is proportional to the tagged entries: the set + invalidateTags cycle is 3.3 µs at 1,000 entries (17.80 µs before), while set alone rose from 0.21 to about 0.50 µs for index maintenance and the tags snapshot. The cycle number includes same-key delete/set churn in the bench shape; with fresh keys the cycle measured about 0.7 µs in the A/B harness.
+- The SQLite page-cache store's `set` is 29.8 µs at 1,000 entries (907.43 µs before tuning), and the D1 page-cache store's is 77.4 µs (364.92 µs before, compat layer). Both track the earliest known expiry and run the expiry-index-assisted sweep (tag rows of expired entries, then the expired entries) only when it is due, followed by the upsert and tag replacement, in one transaction or batch. Orphan tag rows are swept once at open or first use instead of on every set. Session stores have the same expiry index and sweep skipping: SQLite set is 15.7 µs and D1 set 30.0 µs at 1,000 entries.
 - OpenAPI generation is 22.25 µs for a 12-row table, negligible as build-time processing.
 
 ### Static serving, caches, and streaming
 
 - Static file resolution results (including misses) are memoized per pathname (because dist does not change while running). A load page-cache hit is about 4 ns.
-- Streaming SSR of a page with 10 already-resolved `AsyncBoundary` tasks: shell (first chunk) 41 µs, total 82 µs, against 84 µs for `renderPageResolved` and 9 µs for streaming a plain page. Through `streamDocumentResponse` the total is 116 µs; the first read now carries head and shell together, so its average (71 µs) is not comparable to the previous head-only first read. Settled boundaries drain from a completion-order queue instead of repeated `Promise.race` probing.
+- Streaming SSR of a page with 10 already-resolved `AsyncBoundary` tasks: shell (first chunk) 47 µs, total 81.5 µs, against 81.2 µs for `renderPageResolved` and 8.9 µs for streaming a plain page. Through `streamDocumentResponse` the total is 110.4 µs; the first read carries head and shell together. Settled boundaries drain from a completion-order queue by index instead of repeated `Promise.race` probing.
 
 ### Builds and output
 
@@ -200,13 +236,13 @@ The `live` dev startup question is resolved as app-side: listening takes 0.69–
 - Measuring through `pnpm run build` adds about 1.9–2.4 s per invocation on this machine (admin: 2.69–3.19 s via pnpm vs 0.77–0.80 s direct, interleaved), because pnpm's dependency verification runs the minimumReleaseAge policy check. Build numbers above therefore use the direct binary; the pnpm overhead is not framework build time.
 - Client output is minified with rolldown's `output.minify` (because in a lib-format build `build.minify` does not take effect). Server-side output is not minified: readability of stack traces is preferred over byte count. Composition of the largest chunk (articles, no islands, measured by rendered module length): preact about 15.4 KB, signals-core about 7.0 KB, framework client about 5.7 KB, `@preact/signals` integration about 4.8 KB, serializer/island about 4.6 KB, preact hooks about 2.7 KB. The signals parts were pulled in only by the serializer's signal support, so they are now a lazy chunk of about 7.9 KB raw / 3.0 KB gzip, loaded only for signal props or by islands that import signals themselves; preact itself is now the dominant initial cost.
 
-## Tuning candidates (remaining after round 1)
+## Tuning candidates (remaining after round 2)
 
-1. **Cold-build image conversion.** Still 2–11 s of cold build in image-using apps depending on machine state, substituted by the image cache on warm builds. The conversion is synchronous WASM on one thread (for a 1600×900 PNG: decode about 0.12 s, resizes about 1.3–1.6 s total, WebP encodes about 1.3 s total). Real parallelism would need worker threads running the codecs, which is a substantial mechanism with its own failure and coverage surface; progressive resizing was tried and reverted (see the tuning record). Any further attempt needs interleaved cold-build A/B, because single cold builds vary by seconds.
-2. **Serializer `JSON.parse` share.** Deserialize is 33 µs for the rich payload and most of it is parsing the encoded form. A more compact format (shorter tags, eliding ids for unshared containers) would trade readability of the wire form and another compatibility step for a smaller gain than round 1 took.
-3. **SSE pull-per-event machinery.** Untyped `sseResponse` is 1.63 µs per event against 0.41 µs for direct enqueue. Batching probes and a larger `highWaterMark` both measured flat or slower; what remains is the platform stream's per-chunk cost.
-4. **Memory page-cache `set` index maintenance.** Set rose from 0.21 to 0.47 µs at 1,000 entries to make invalidation proportional. If a workload sets far more than it invalidates, a lazier index could be measured, but the current trade is deliberate.
-5. **D1 page-cache `set`.** 125 µs at 1,000 entries in the compat layer, against 34 µs for SQLite. The remaining gap is per-statement compat overhead and the expiry sweep shape; real D1 network cost dominates both in production.
+1. **Cold-build image conversion.** Still the largest cold-build cost in image-using apps, substituted by the image cache on warm builds. Worker-thread parallelism measured real (catalog's 14 PNGs: 8.35 s sequential, about 4.9 s with 4 workers in a prototype), but the bundled `dist` layout has no stable sibling worker entry for the image code, so adopting it needs an eval-string codec copy or a new public internal export, plus its own failure and coverage surface. Revisit if a stable worker entry appears for another reason, or if cold builds become a measured pain (CI without cache, many-image apps).
+2. **Serializer `JSON.parse` share.** Deserialize is 28 µs for the rich payload and most of it is parsing the encoded form. The remaining format levers were measured in round 2 and rejected: object entries as a record and eliding unshared ids both lost on the decode/encode side, and shorter tags trade wire-form readability for a few percent of parse time.
+3. **SSE pull-per-event machinery.** Untyped `sseResponse` is 1.59 µs per event against 0.41 µs for direct enqueue. Batching probes, a larger `highWaterMark`, a producer pump, and prefetch all measured flat or slower; what remains is the platform stream's per-chunk cost.
+4. **Memory page-cache `set` index maintenance.** Set is about 0.50 µs at 1,000 entries to make invalidation proportional and snapshot tags. If a workload sets far more than it invalidates, a lazier index could be measured, but the current trade is deliberate.
+5. **D1 page-cache `set`.** 77.4 µs at 1,000 entries in the compat layer, against 29.8 µs for SQLite. The remaining gap is per-statement compat overhead (the compat layer prepares each statement plus change counters); real D1 network cost dominates both in production, and the batch is already a single round trip.
 
 ## Remaining bottlenecks
 
@@ -220,3 +256,6 @@ The `live` dev startup question is resolved as app-side: listening takes 0.69–
 - Removing the integrated handler's double URL parse: measured at about 0.1–0.2 µs, which does not justify changing the generated entry's contract.
 - SSE and streaming-document pull batching, and larger stream `highWaterMark`: measured flat or slower in interleaved A/B (see the tuning record).
 - Progressive image resizing: isolated resize improved, interleaved cold builds did not, and output quality would have changed.
+- Serializer object entries as a JSON record, eliding ids for unshared containers, and shorter tag names: measured in round 2; the first two lose on decode/encode, the third trades wire-form readability for a few percent of parse time.
+- SSE producer pump and one-event prefetch: measured flat against the current pull after per-variant warm-up.
+- Cold-build image conversion in worker threads: parallelism measured real in a prototype, but there is no stable worker entry in the bundled dist layout, and the image cache already removes the cost on warm builds.
