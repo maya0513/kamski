@@ -87,4 +87,4 @@ jobs:
       # ツールチェーンの版は proofs/lean-toolchain の指定に従う。
       - name: Build the proofs
         working-directory: proofs
-        run: lake build
+        run: export PATH="$HOME/.elan/bin:$PATH" && lake build
