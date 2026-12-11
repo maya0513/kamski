@@ -89,7 +89,7 @@ export async function writeCloudflareOutput(args: {
   pages: string[];
   hasNotfound: boolean;
   hasError: boolean;
-  feedPaths?: string[];
+  feedPaths?: string[] | undefined;
   stash?: string | null;
   workersBundle?: boolean;
 }): Promise<void> {

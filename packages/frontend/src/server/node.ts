@@ -16,10 +16,7 @@ export async function startServer(
 ): Promise<ServerHandle> {
   const root = resolve(rootInput);
   const { config, runtimeApp } = await buildRuntimeApp(root),
-    handler = createRuntimeHandler(
-      runtimeApp,
-      createStaticResolver(join(root, config.outDir)),
-    );
+    handler = createRuntimeHandler(runtimeApp, createStaticResolver(join(root, config.outDir)));
   const server = await listen(handler, options);
   return server;
 }

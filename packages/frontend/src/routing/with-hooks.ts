@@ -22,26 +22,26 @@ export async function withHooks(args: {
 }): Promise<Response> {
   const { entry, hooks, request } = args,
     snapshot = hooks === null || !hasHookCallbacks(hooks) ? null : requestSnapshot(request);
-  let ctx: unknown = undefined;
+  const state: { ctx: unknown } = { ctx: undefined };
   try {
     if (snapshot !== null) {
-      ctx = await entry.getCtx?.();
+      state.ctx = await entry.getCtx?.();
     }
     const backendResponse = await entry.executeBackend(request);
     if (backendResponse !== null) {
       return applyQueuedSetCookies(request, backendResponse);
     }
     if (hooks !== null && snapshot !== null) {
-      notifyRequest(hooks, { ctx, snapshot });
+      notifyRequest(hooks, { ctx: state.ctx, snapshot });
     }
     const response = applyQueuedSetCookies(request, await args.produce());
     if (hooks !== null && snapshot !== null) {
-      notifyResponse(hooks, { ctx, response, snapshot });
+      notifyResponse(hooks, { ctx: state.ctx, response, snapshot });
     }
     return response;
   } catch (error) {
     if (hooks !== null && snapshot !== null) {
-      notifyError(hooks, { ctx, error, snapshot });
+      notifyError(hooks, { ctx: state.ctx, error, snapshot });
     }
     return applyQueuedSetCookies(request, await args.errorResponse(error));
   }

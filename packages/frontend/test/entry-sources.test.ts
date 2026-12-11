@@ -181,7 +181,6 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain("export function bindEnv(env: unknown): void {");
     expect(source).toContain("ctxPromise = Promise.resolve()");
   });
-
 });
 
 describe("serverEntrySource load wiring", () => {

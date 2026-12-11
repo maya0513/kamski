@@ -48,7 +48,7 @@ export function workerEntrySource(args: {
   hasNotfound: boolean;
   hasError: boolean;
   entryModule?: string;
-  feedPaths?: string[];
+  feedPaths?: string[] | undefined;
 }): string {
   return [
     "// kamski build が生成する Cloudflare Workers エントリ。型検査は利用者プロジェクト側で行う。",

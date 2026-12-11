@@ -64,11 +64,11 @@ export async function devGeneratedAndPublicResponse(
   if (generated !== null) {
     return generated;
   }
-  for (const candidate of staticFileCandidates(pathname)) {
-    const response = await fileResponse(join(ctx.root, ctx.config.publicDir), candidate);
-    if (response !== null) {
+  const attempts = await Promise.all(
+    staticFileCandidates(pathname).map(async (candidate) => {
+      const response = await fileResponse(join(ctx.root, ctx.config.publicDir), candidate);
       return response;
-    }
-  }
-  return null;
+    }),
+  );
+  return attempts.find((response) => response !== null) ?? null;
 }
