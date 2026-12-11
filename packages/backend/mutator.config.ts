@@ -8,7 +8,12 @@ import { defineConfig } from "@mizchi/mutator";
 // SQLite/KV/D1 セッションストアの失効・自己修復・スキーマ移行判定。
 // 薄い IO 継ぎ目の sqlite/driver.ts は対象に含めない。
 // アダプタやビルド統括などの glue は統合テストで担保し、対象に含めない。
+// 並行度は 4 を既定とする。frontend の4ファイル（page-cache-d1、page-cache-kv、
+// sqlite/store、sqlite/schema、351変異体）を cold cache で実測し、-j 1 が105秒、
+// -j 2 が68秒、-j 4 が57秒で、判定は351件すべて一致した（2026-12-11）。
+// mutator の既定（CPU数の半分）より抑え、負荷による判定汚染を避ける。
 export default defineConfig({
+  concurrency: 4,
   include: [
     "src/endpoints/**/*.ts",
     "src/routing/**/*.ts",

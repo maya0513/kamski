@@ -10,7 +10,12 @@ import { defineConfig } from "@mizchi/mutator";
 // 統合テストで担保し、対象に含めない。ビルド統括も原則対象外だが、無言で
 // 誤った保存先・変種を選ぶ page-cache-source と workers-variants は例外とする。
 // 薄い IO 継ぎ目の sqlite/driver.ts は対象に含めない。
+// 並行度は 4 を既定とする。frontend の4ファイル（page-cache-d1、page-cache-kv、
+// sqlite/store、sqlite/schema、351変異体）を cold cache で実測し、-j 1 が105秒、
+// -j 2 が68秒、-j 4 が57秒で、判定は351件すべて一致した（2026-12-11）。
+// mutator の既定（CPU数の半分）より抑え、負荷による判定汚染を避ける。
 export default defineConfig({
+  concurrency: 4,
   include: [
     "src/build/page-cache-source.ts",
     "src/build/workers-variants.ts",
