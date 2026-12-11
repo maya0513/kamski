@@ -59,14 +59,30 @@ export interface SessionManager<T> {
 
 const COOKIE_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
 
+function authorityOf(url: string): string | undefined {
+  const schemeEnd = url.indexOf("://");
+  if (schemeEnd <= 0) {
+    return undefined;
+  }
+  const start = schemeEnd + 3;
+  let end = start;
+  while (end < url.length && url[end] !== "/" && url[end] !== "?" && url[end] !== "#") {
+    end += 1;
+  }
+  return url.slice(start, end);
+}
+
 function originAllowed(request: Request): boolean {
   const origin = request.headers.get("origin");
   if (origin === null) {
     return true;
   }
+  const host = request.headers.get("host") ?? authorityOf(request.url);
+  if (host !== undefined && authorityOf(origin) === host) {
+    return true;
+  }
   try {
-    const host = request.headers.get("host") ?? new URL(request.url).host;
-    return new URL(origin).host === host;
+    return new URL(origin).host === (host ?? new URL(request.url).host);
   } catch {
     return false;
   }
@@ -118,7 +134,7 @@ function csrfRequirementFor<T>(
   verifyCsrfToken: (sessionId: string, token: string) => Promise<boolean>,
   sessionReq: Requirement<SessionContext<T>, unknown>,
 ): Requirement<true, unknown> {
-  return {
+  return Object.freeze({
     ...requirement(
       "csrf",
       [sessionReq],
@@ -133,15 +149,15 @@ function csrfRequirementFor<T>(
         return { ok: true, value: true };
       },
     ),
-    kamskiKind: "csrf",
-  };
+    kamskiKind: "csrf" as const,
+  });
 }
 
 function sessionRequirementFor<T>(
   readSession: (request: Request) => Promise<Session<T> | null>,
   destroySessionById: (id: string) => Promise<{ setCookie: string; csrfSetCookie: string }>,
 ): Requirement<SessionContext<T>, unknown> {
-  return {
+  return Object.freeze({
     ...requirement<SessionContext<T>, unknown>("session", async (request) => {
       const session = await readSession(request);
       if (session === null) {
@@ -159,8 +175,8 @@ function sessionRequirementFor<T>(
       };
       return { ok: true, value: { data: session.data, destroy, id: session.id } };
     }),
-    kamskiKind: "session",
-  };
+    kamskiKind: "session" as const,
+  });
 }
 
 export function createSessionManager<T>(options: SessionManagerOptions<T>): SessionManager<T> {
@@ -213,9 +229,13 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
           ? sliding.ttlSeconds
           : Math.min(sliding.ttlSeconds, remainingMs / 1000);
       await store.set(id, current.data, { ttlSeconds });
-      const maxAge = Math.floor(ttlSeconds);
-      queueResponseSetCookie(request, await cookies.sessionCookieFor(id, maxAge));
-      queueResponseSetCookie(request, await cookies.csrfCookieFor(id, maxAge));
+      const maxAge = Math.floor(ttlSeconds),
+        [sessionCookie, csrfCookie] = await Promise.all([
+          cookies.sessionCookieFor(id, maxAge),
+          cookies.csrfCookieFor(id, maxAge),
+        ]);
+      queueResponseSetCookie(request, sessionCookie);
+      queueResponseSetCookie(request, csrfCookie);
       return { data: current.data, id };
     }
     return { data: entry.data, id };
@@ -224,10 +244,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     id: string,
   ): Promise<{ setCookie: string; csrfSetCookie: string }> => {
     await store.delete(id);
-    return {
-      csrfSetCookie: cookies.clearedCsrfCookie(),
-      setCookie: cookies.clearedSessionCookie(),
-    };
+    return cookies.clearedCookies();
   };
   const issueSession = async (
     data: T,
@@ -235,11 +252,11 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     const id =
       maxLifetimeMs === undefined ? crypto.randomUUID() : `${Date.now()}.${crypto.randomUUID()}`;
     await store.set(id, data, { ttlSeconds: options.ttlSeconds });
-    return {
-      csrfSetCookie: await cookies.csrfCookieFor(id),
-      session: { data, id },
-      setCookie: await cookies.sessionCookieFor(id),
-    };
+    const [setCookie, csrfSetCookie] = await Promise.all([
+      cookies.sessionCookieFor(id),
+      cookies.csrfCookieFor(id),
+    ]);
+    return { csrfSetCookie, session: { data, id }, setCookie };
   };
   return {
     createSession: issueSession,
@@ -252,10 +269,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
       if (id !== null) {
         return destroySessionById(id);
       }
-      return {
-        csrfSetCookie: cookies.clearedCsrfCookie(),
-        setCookie: cookies.clearedSessionCookie(),
-      };
+      return cookies.clearedCookies();
     },
     destroySessionById,
     issueCsrfToken,
@@ -272,26 +286,20 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     },
     sessionRequirement: () => sessionRequirementFor(readSession, destroySessionById),
     updateSession: async (id: string, data: T): Promise<void> => {
+      let { ttlSeconds } = options;
       if (sliding?.maxLifetimeMs !== undefined) {
         const remainingMs = capRemainingMs(id, sliding.maxLifetimeMs);
         if (remainingMs <= 0) {
           await store.delete(id);
           return;
         }
-        const existing = await store.get(id);
-        if (existing === undefined || sessionEntryExpired(existing)) {
-          return;
-        }
-        await store.set(id, data, {
-          ttlSeconds: Math.min(sliding.ttlSeconds, remainingMs / 1000),
-        });
-        return;
+        ttlSeconds = Math.min(sliding.ttlSeconds, remainingMs / 1000);
       }
       const existing = await store.get(id);
       if (existing === undefined || sessionEntryExpired(existing)) {
         return;
       }
-      await store.set(id, data, { ttlSeconds: options.ttlSeconds });
+      await store.set(id, data, { ttlSeconds });
     },
   };
 }

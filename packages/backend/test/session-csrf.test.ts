@@ -24,6 +24,8 @@ describe("the csrf requirement", () => {
       pair = cookiePair(setCookie);
     expect(req.name).toBe("csrf");
     expect(req.dependsOn).toEqual([sessionReq]);
+    expect(Object.isFrozen(sessionReq)).toBe(true);
+    expect(Object.isFrozen(req)).toBe(true);
     const noSession = await sessionReq.resolve(requestWithCookie(null), null, []);
     expect(noSession.ok).toBe(false);
     if (!noSession.ok) {

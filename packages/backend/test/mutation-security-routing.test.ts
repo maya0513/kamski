@@ -9,9 +9,19 @@ import {
 } from "../src/index.ts";
 import { applyQueuedSetCookies, queueResponseSetCookie } from "../src/endpoints/queued-cookies.ts";
 import { arrayFieldKeys, matchSegments } from "../src/routing/match.ts";
-import { createVerifiedSessionId } from "../src/session-cookies.ts";
+import {
+  cookieValue,
+  createSigner,
+  createVerifiedSessionId,
+  SIGNATURE_LENGTH,
+  timingSafeEqual,
+} from "../src/session-cookies.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 import { cookiePair, manager, requestWithCookie } from "./session-helpers.ts";
+
+function fakeSignature(id: string): string {
+  return `sig:session:${id}`.padEnd(43, "x").slice(0, 43);
+}
 
 describe("mutation security routing session validation", () => {
   it("rejects DEL and recognizes rest and union arrays exactly", () => {
@@ -40,21 +50,47 @@ describe("mutation security routing session validation", () => {
 
   it("rejects prefixed and suffixed session ids even with matching signatures", async () => {
     const uuid = "00000000-0000-4000-8000-000000000000";
-    const verify = createVerifiedSessionId("sid", [async (payload) => `sig:${payload}`]);
+    const verify = createVerifiedSessionId("sid", [
+      async (payload) => `sig:${payload}`.padEnd(43, "x").slice(0, 43),
+    ]);
     const good = new Request("http://localhost/", {
-      headers: { cookie: `sid=${uuid}.sig:session:${uuid}` },
+      headers: { cookie: `sid=${uuid}.${fakeSignature(uuid)}` },
     });
     expect(await verify(good)).toBe(uuid);
     const results = await Promise.all(
       [`x${uuid}`, `${uuid}x`, `1x.${uuid}`].map(async (id) =>
         verify(
           new Request("http://localhost/", {
-            headers: { cookie: `sid=${id}.sig:session:${id}` },
+            headers: { cookie: `sid=${id}.${fakeSignature(id)}` },
           }),
         ),
       ),
     );
     expect(results).toEqual([null, null, null]);
+  });
+
+  it("keeps signatures at the fixed length timingSafeEqual compares", async () => {
+    const sign = createSigner("mutation-secret-mutation-secret-mutation-secret");
+    const signature = await sign("session:abc");
+    expect(signature).toHaveLength(SIGNATURE_LENGTH);
+    expect(SIGNATURE_LENGTH).toBe(43);
+    expect(timingSafeEqual(signature, signature)).toBe(true);
+    expect(timingSafeEqual(signature.slice(0, 42), signature)).toBe(false);
+    expect(timingSafeEqual(`${signature}x`, signature)).toBe(false);
+    expect(timingSafeEqual("A".repeat(43), signature)).toBe(false);
+    expect(timingSafeEqual("", signature)).toBe(false);
+  });
+
+  it("reads a single cookie without losing duplicate or empty semantics", () => {
+    const request = new Request("http://localhost/", {
+      headers: { cookie: "a=1; empty=; broken; b = two ; dup=1; dup=; c=x=y" },
+    });
+    expect(cookieValue(request, "a")).toBe("1");
+    expect(cookieValue(request, "empty")).toBe("");
+    expect(cookieValue(request, "b")).toBe("two");
+    expect(cookieValue(request, "dup")).toBeUndefined();
+    expect(cookieValue(request, "missing")).toBeUndefined();
+    expect(cookieValue(new Request("http://localhost/"), "a")).toBeUndefined();
   });
 
   it("rejects cross-site csrf with exact error body", async () => {

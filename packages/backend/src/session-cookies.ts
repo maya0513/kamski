@@ -14,13 +14,12 @@ function bytesToBase64Url(bytes: Uint8Array): string {
 
 const textEncoder = new TextEncoder();
 
-export function timingSafeEqual(a: string, b: string): boolean {
-  const aBytes = textEncoder.encode(a),
-    bBytes = textEncoder.encode(b);
-  let diff = aBytes.length === bBytes.length ? 0 : 1;
-  const length = Math.max(aBytes.length, bBytes.length);
-  for (let i = 0; i < length; i += 1) {
-    diff += aBytes[i] === bBytes[i] ? 0 : 1;
+export const SIGNATURE_LENGTH = 43;
+
+export function timingSafeEqual(presented: string, expected: string): boolean {
+  let diff = presented.length === SIGNATURE_LENGTH ? 0 : 1;
+  for (let i = 0; i < SIGNATURE_LENGTH; i += 1) {
+    diff += Math.abs(presented.charCodeAt(i) - expected.charCodeAt(i));
   }
   return diff === 0;
 }
@@ -31,6 +30,7 @@ export function parseCookies(request: Request): Map<string, string> {
   if (header === null) {
     return cookies;
   }
+  let duplicates: Set<string> | null = null;
   for (const part of header.split(";")) {
     const eq = part.indexOf("=");
     if (eq !== -1) {
@@ -38,14 +38,39 @@ export function parseCookies(request: Request): Map<string, string> {
       if (name !== "") {
         if (cookies.has(name)) {
           cookies.delete(name);
-          cookies.set(`\0duplicate:${name}`, "");
-        } else if (!cookies.has(`\0duplicate:${name}`)) {
+          duplicates ??= new Set<string>();
+          duplicates.add(name);
+        } else if (duplicates === null || !duplicates.has(name)) {
           cookies.set(name, part.slice(eq + 1).trim());
         }
       }
     }
   }
   return cookies;
+}
+
+export function cookieValue(request: Request, name: string): string | undefined {
+  const header = request.headers.get("cookie");
+  if (header === null) {
+    return undefined;
+  }
+  let found: string | null = null;
+  let start = 0;
+  for (;;) {
+    const semi = header.indexOf(";", start),
+      end = semi === -1 ? header.length : semi,
+      eq = header.indexOf("=", start);
+    if (eq !== -1 && eq < end && header.slice(start, eq).trim() === name) {
+      if (found !== null) {
+        return undefined;
+      }
+      found = header.slice(eq + 1, end).trim();
+    }
+    if (semi === -1) {
+      return found ?? undefined;
+    }
+    start = semi + 1;
+  }
 }
 
 function serializeCookie(
@@ -94,13 +119,31 @@ export function createSigner(secret: string): (payload: string) => Promise<strin
 
 export type Signer = (payload: string) => Promise<string>;
 
+export type Signers = readonly [Signer, ...Signer[]];
+
+export async function verifyAgainstSigners(
+  signers: Signers,
+  payload: string,
+  presented: string,
+): Promise<boolean> {
+  if (signers.length === 1) {
+    return timingSafeEqual(presented, await signers[0](payload));
+  }
+  const expected = await Promise.all(signers.map((sign) => sign(payload)));
+  let ok = false;
+  for (const candidate of expected) {
+    ok = timingSafeEqual(presented, candidate) || ok;
+  }
+  return ok;
+}
+
 export function createVerifiedSessionId(
   cookieName: string,
-  signers: readonly Signer[],
+  signers: Signers,
 ): (request: Request) => Promise<string | null> {
   const verifiedIds = new WeakMap<Request, Promise<string | null>>();
   const verifySessionId = async (request: Request): Promise<string | null> => {
-    const value = parseCookies(request).get(cookieName);
+    const value = cookieValue(request, cookieName);
     if (value === undefined) {
       return null;
     }
@@ -112,9 +155,8 @@ export function createVerifiedSessionId(
     if (!/^(?:\d+\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(id)) {
       return null;
     }
-    const presented = value.slice(dot + 1),
-      expected = await Promise.all(signers.map(async (sign) => sign(`session:${id}`)));
-    return expected.some((candidate) => timingSafeEqual(presented, candidate)) ? id : null;
+    const presented = value.slice(dot + 1);
+    return (await verifyAgainstSigners(signers, `session:${id}`, presented)) ? id : null;
   };
   return async (request: Request): Promise<string | null> => {
     let pending = verifiedIds.get(request);
@@ -129,8 +171,7 @@ export function createVerifiedSessionId(
 export interface SessionCookies {
   csrfCookieFor(sessionId: string, maxAge?: number): Promise<string>;
   sessionCookieFor(sessionId: string, maxAge?: number): Promise<string>;
-  clearedCsrfCookie(): string;
-  clearedSessionCookie(): string;
+  clearedCookies(): { csrfSetCookie: string; setCookie: string };
 }
 
 export function createSessionCookies(args: {
@@ -142,10 +183,17 @@ export function createSessionCookies(args: {
   issueCsrfToken(sessionId: string): Promise<string>;
 }): SessionCookies {
   const { cookieName, csrfCookieName, secure, ttlSeconds, sign } = args;
+  const clearedCsrf = serializeCookie(csrfCookieName, "", {
+      httpOnly: false,
+      maxAge: 0,
+      secure,
+    }),
+    clearedSession = serializeCookie(cookieName, "", { maxAge: 0, secure });
   return {
-    clearedCsrfCookie: (): string =>
-      serializeCookie(csrfCookieName, "", { httpOnly: false, maxAge: 0, secure }),
-    clearedSessionCookie: (): string => serializeCookie(cookieName, "", { maxAge: 0, secure }),
+    clearedCookies: (): { csrfSetCookie: string; setCookie: string } => ({
+      csrfSetCookie: clearedCsrf,
+      setCookie: clearedSession,
+    }),
     csrfCookieFor: async (
       sessionId: string,
       maxAge: number | undefined = ttlSeconds,
@@ -167,18 +215,16 @@ export function createSessionCookies(args: {
 }
 
 export function createCsrfVerifier(
-  signers: readonly Signer[],
+  signers: Signers,
 ): (sessionId: string, token: string) => Promise<boolean> {
-  return async (sessionId: string, token: string): Promise<boolean> => {
-    const expected = await Promise.all(signers.map(async (sign) => sign(`csrf:${sessionId}`)));
-    return expected.some((candidate) => timingSafeEqual(token, candidate));
-  };
+  return (sessionId: string, token: string): Promise<boolean> =>
+    verifyAgainstSigners(signers, `csrf:${sessionId}`, token);
 }
 
 export function createSessionSigners(
   secret: string,
   previousSecrets: readonly string[] | undefined,
-): { sign: Signer; verifySigners: Signer[] } {
+): { sign: Signer; verifySigners: Signers } {
   const sign = createSigner(secret);
   return {
     sign,

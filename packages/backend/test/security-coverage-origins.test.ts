@@ -42,6 +42,21 @@ describe("security hardening coverage origins", () => {
       method: "POST",
     });
     expect((await csrfReq.resolve(hostRequest, null, [session.value])).ok).toBe(true);
+    const brokenRequest = {
+      headers: new Headers({ origin: "http://localhost", "x-csrf-token": token }),
+      url: "not a url",
+    } as Request;
+    expect((await csrfReq.resolve(brokenRequest, null, [session.value])).ok).toBe(false);
+    const originResults = await Promise.all(
+      ["http://localhost?from=here", "http://localhost#fragment"].map(async (origin) => {
+        const request = new Request("http://localhost/", {
+          headers: { cookie: pair, origin, "x-csrf-token": token },
+          method: "POST",
+        });
+        return (await csrfReq.resolve(request, null, [session.value])).ok;
+      }),
+    );
+    expect(originResults).toEqual([true, true]);
   });
 
   it("cancels node streams on close", async () => {
