@@ -1,0 +1,160 @@
+// @vitest-environment happy-dom
+import { useSignal } from "@preact/signals";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import {
+  mountIslands,
+  scheduleHydration,
+  SerializeError,
+  SignalDeserializeError,
+} from "../src/client/client.ts";
+import { serialize } from "../src/serializer.ts";
+
+function Counter(props: { initial: number }) {
+  const count = useSignal(props.initial);
+  return (
+    <button type="button" onClick={() => (count.value += 1)}>
+      count {count.value}
+    </button>
+  );
+}
+
+function setupPage(trigger: string, props: unknown, options?: { ssr?: string; src?: string }) {
+  const ssr = options?.ssr ?? '<button type="button">count 3</button>';
+  const src = options?.src ?? "/assets/islands/Counter.js";
+  document.body.innerHTML = [
+    `<kamski-island data-kamski-island="Counter" data-kamski-id="0" data-kamski-trigger="${trigger}">${ssr}</kamski-island>`,
+    `<script type="application/json" data-kamski-payload>${JSON.stringify([
+      { id: 0, name: "Counter", src, props: serialize(props), trigger },
+    ])}</script>`,
+  ].join("");
+}
+
+afterEach(() => {
+  document.body.innerHTML = "";
+  vi.restoreAllMocks();
+});
+
+async function importCounter(src: string): Promise<unknown> {
+  expect(src).toBe("/assets/islands/Counter.js");
+  await Promise.resolve();
+  return { default: Counter };
+}
+
+describe("scheduleHydration", () => {
+  it("runs idle tasks via requestIdleCallback when available", () => {
+    const ric = vi.fn((cb: () => void) => {
+      cb();
+      return 1;
+    });
+    vi.stubGlobal("requestIdleCallback", ric);
+    const task = vi.fn();
+    scheduleHydration("idle", document.body, task);
+    expect(ric).toHaveBeenCalled();
+    expect(task).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+  it("falls back to a timer for idle when requestIdleCallback is missing", () => {
+    vi.useFakeTimers();
+    const task = vi.fn();
+    scheduleHydration("idle", document.body, task);
+    vi.advanceTimersByTime(200);
+    expect(task).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+  it("runs visible tasks when the element intersects", () => {
+    let callback: IntersectionObserverCallback | undefined;
+    const observed: Element[] = [];
+    let disconnects = 0;
+    class FakeObserver {
+      constructor(cb: IntersectionObserverCallback) {
+        callback = cb;
+      }
+      observe(el: Element): void {
+        observed.push(el);
+      }
+      disconnect(): void {
+        disconnects += 1;
+      }
+      unobserve(): void {}
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+      root = null;
+      rootMargin = "";
+      thresholds = [];
+    }
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+    const task = vi.fn();
+    scheduleHydration("visible", document.body, task);
+    if (callback === undefined) {
+      throw new Error("observer not created");
+    }
+    expect(observed).toEqual([document.body]);
+    const entry = { isIntersecting: false } as IntersectionObserverEntry;
+    callback([entry], {} as IntersectionObserver);
+    expect(task).not.toHaveBeenCalled();
+    expect(disconnects).toBe(0);
+    callback([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+    expect(task).toHaveBeenCalled();
+    expect(disconnects).toBe(1);
+    vi.unstubAllGlobals();
+  });
+  it("runs media tasks immediately when matching, or on change", () => {
+    const listeners = new Map<string, (e: MediaQueryListEvent) => void>(),
+      mql = {
+        addEventListener: (name: string, fn: (e: MediaQueryListEvent) => void) =>
+          listeners.set(name, fn),
+        matches: false,
+        removeEventListener: (name: string) => listeners.delete(name),
+      };
+    vi.stubGlobal("matchMedia", () => mql);
+    const task = vi.fn();
+    scheduleHydration({ media: "(min-width: 1px)" }, document.body, task);
+    expect(task).not.toHaveBeenCalled();
+    listeners.get("change")?.({ matches: false } as MediaQueryListEvent);
+    expect(task).not.toHaveBeenCalled();
+    listeners.get("change")?.({ matches: true } as MediaQueryListEvent);
+    expect(task).toHaveBeenCalledTimes(1);
+    expect(listeners.has("change")).toBe(false);
+    const task2 = vi.fn();
+    mql.matches = true;
+    scheduleHydration({ media: "(min-width: 1px)" }, document.body, task2);
+    expect(task2).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("mountIslands diagnostics", () => {
+  it("names the island when its hydrate trigger cannot be parsed", async () => {
+    setupPage("whenever", { initial: 3 });
+    const error: unknown = await mountIslands({ importModule: importCounter }).then(
+      () => null,
+      (error_: unknown) => error_,
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe(
+      "island Counter#0 has an invalid hydrate trigger: whenever",
+    );
+    expect((error as Error).cause).toBeInstanceOf(Error);
+    expect(((error as Error).cause as Error).message).toBe("unknown hydrate trigger: whenever");
+  });
+
+  it("names the island when its props cannot be deserialized", async () => {
+    document.body.innerHTML = [
+      '<kamski-island data-kamski-island="Counter" data-kamski-id="0"></kamski-island>',
+      `<script type="application/json" data-kamski-payload>${JSON.stringify([
+        { id: 0, name: "Counter", props: "not serialized", src: "/x.js", trigger: "load" },
+      ])}</script>`,
+    ].join("");
+    const error: unknown = await mountIslands({ importModule: importCounter }).then(
+      () => null,
+      (error_: unknown) => error_,
+    );
+    expect(error).toBeInstanceOf(SerializeError);
+    expect((error as Error).name).toBe("SerializeError");
+    expect((error as Error).message).toBe("island props could not be deserialized: Counter#0");
+    expect((error as Error).cause).toBeInstanceOf(SyntaxError);
+    expect(new SignalDeserializeError()).toBeInstanceOf(SerializeError);
+    expect(new SignalDeserializeError().name).toBe("SignalDeserializeError");
+  });
+});

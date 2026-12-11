@@ -1,0 +1,141 @@
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vite-plus/test";
+import { openapiArg, writeOpenApiDocument } from "../src/build/build-helpers.ts";
+import { assertDiscoveryModule, generateClientModuleEarly } from "../src/build/client-module.ts";
+import { resolveConfig } from "../src/config.ts";
+
+describe("generateClientModuleEarly", () => {
+  it("does not build a discovery bundle when the app has no endpoints", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
+    let built = false;
+    await generateClientModuleEarly({
+      buildBundle: async () => {
+        built = true;
+        await Promise.resolve();
+      },
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: [],
+      workDir,
+    });
+    expect(built).toBe(false);
+    expect(existsSync(join(workDir, "client.ts"))).toBe(false);
+  });
+});
+
+describe("openapiArg", () => {
+  it("is null without the openapi setting and carries title and version with it", () => {
+    expect(openapiArg(resolveConfig())).toBeNull();
+    expect(openapiArg(resolveConfig({ openapi: { title: "API", version: "2" } }))).toEqual({
+      title: "API",
+      version: "2",
+    });
+  });
+});
+
+describe("writeOpenApiDocument", () => {
+  it("writes the document to the default file name and records it", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-openapi-"));
+    const notes: string[] = [];
+    const written: string[] = [];
+    await writeOpenApiDocument({
+      document: { openapi: "3.1.0" },
+      file: undefined,
+      notes,
+      outDir: root,
+      root,
+      written,
+    });
+    expect(written).toEqual(["openapi.json"]);
+    expect(notes).toEqual([]);
+    expect(await readFile(join(root, "openapi.json"), "utf8")).toBe('{\n  "openapi": "3.1.0"\n}\n');
+  });
+
+  it("honors an explicit file name", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-openapi-"));
+    const written: string[] = [];
+    await writeOpenApiDocument({
+      document: { openapi: "3.1.0" },
+      file: "spec.json",
+      notes: [],
+      outDir: root,
+      root,
+      written,
+    });
+    expect(written).toEqual(["spec.json"]);
+  });
+
+  it("leaves a note instead of a file when there is no document", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-openapi-"));
+    const notes: string[] = [];
+    const written: string[] = [];
+    await writeOpenApiDocument({
+      document: null,
+      file: undefined,
+      notes,
+      outDir: root,
+      root,
+      written,
+    });
+    expect(written).toEqual([]);
+    expect(notes).toEqual(["openapi output was skipped: the app has no endpoints"]);
+  });
+});
+
+describe("assertDiscoveryModule", () => {
+  it("accepts a discovery module with well-formed entries", () => {
+    const mod = {
+      endpointList: [
+        {
+          file: "a.ts",
+          method: "GET",
+          multipart: false,
+          path: "/a",
+          sse: true,
+          undescribedBody: false,
+        },
+      ],
+    };
+    expect(assertDiscoveryModule(mod)).toBe(mod);
+    expect(assertDiscoveryModule({ endpointList: [] }).endpointList).toEqual([]);
+  });
+
+  it("rejects non-object modules and missing or non-array endpoint lists", () => {
+    for (const bad of [null, "x"]) {
+      expect(() => assertDiscoveryModule(bad)).toThrow(
+        "kamski endpoint discovery produced an invalid module",
+      );
+    }
+    for (const bad of [{}, { endpointList: {} }]) {
+      expect(() => assertDiscoveryModule(bad)).toThrow(
+        "kamski endpoint discovery produced an invalid endpoint list",
+      );
+    }
+  });
+
+  it("rejects entries with malformed fields", () => {
+    const entry = {
+      file: "a.ts",
+      method: "GET",
+      multipart: false,
+      path: "/a",
+      sse: false,
+      undescribedBody: false,
+    };
+    for (const bad of [
+      null,
+      { ...entry, file: 1 },
+      { ...entry, method: 2 },
+      { ...entry, path: 3 },
+      { ...entry, multipart: "no" },
+      { ...entry, sse: "no" },
+      { ...entry, undescribedBody: "no" },
+    ]) {
+      expect(() => assertDiscoveryModule({ endpointList: [bad] })).toThrow(
+        "kamski endpoint discovery produced an invalid endpoint entry",
+      );
+    }
+  });
+});
