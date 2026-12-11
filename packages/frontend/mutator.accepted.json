@@ -11,25 +11,37 @@
     "reason": "等価: 生成コード内のコメント文字列であり、実行時の振る舞いに影響しない",
     "where": "src/build/workers-variants.ts:133:5 型表明ファイルのコメント文字列 -> \"\""
   },
-  "1bir7qeujx3": {
-    "reason": "等価: catch ブロックを空にしても関数は暗黙に undefined を返す",
-    "where": "src/routing/page-cache-kv.ts:126:11 { return undefined; } -> {}"
+  "1b2ofkk6rpn": {
+    "reason": "等価: 全キーを defineProperty で定義しても、configurable/enumerable/writable は通常代入と同じであり、__proto__ の扱いも含めて生成されるオブジェクトは変わらない",
+    "where": "src/serializer.ts:151:13 key === \"__proto__\" -> true"
   },
-  "1ix7c568zms": {
-    "reason": "等価: defineProperty の属性指定は通常の代入が作るプロパティと同一であり、__proto__ 以外のキーでは差がない",
-    "where": "src/serializer.ts:188:9 key === \"__proto__\" -> true"
+  "1c6kcds0xd": {
+    "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
+    "where": "src/routing/page-cache.ts:19:30 { this.keysByTag.delete(tag); } -> {}"
+  },
+  "1g6ids1pqrt": {
+    "reason": "等価: parsed がオブジェクトでない場合でも、null は別条件で弾かれ、原始値では envelope.expiresAt が undefined となり後段の型判定で弾かれるため結果は変わらない",
+    "where": "src/routing/page-cache-kv.ts:121:37 parsed === null -> false"
   },
   "1knqrt03iqi": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/router.ts:74:7 !part.includes(\"%\") -> false"
   },
-  "1shvh6hrhsd": {
-    "reason": "等価: catch ブロックを空にしても関数は暗黙に undefined を返す",
-    "where": "src/routing/page-cache-kv.ts:137:11 { return undefined; } -> {}"
+  "1plrzwsm2zb": {
+    "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
+    "where": "src/routing/page-cache.ts:67:9 this.keysByTag.delete(tag); -> ;"
   },
-  "1tqswtwgeix": {
-    "reason": "等価: スカラーは後段の封筒判定で、null はプロパティ参照の例外を catch して、どちらも undefined になる",
-    "where": "src/routing/page-cache-kv.ts:113:56 { return undefined; } -> {}"
+  "1wsx9s6pqxq": {
+    "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
+    "where": "src/sqlite/store.ts:118:16 { tracker.reset(nextEarliest); } -> {}"
+  },
+  "1xdhdnzp8eg": {
+    "reason": "等価: due でないときに earliest 取得クエリを batch に含めても、その結果は使われず observe 経路に進むため観測結果は変わらない",
+    "where": "src/routing/page-cache-d1.ts:126:15 due -> true"
+  },
+  "1z1rhnlyejm": {
+    "reason": "等価: catch ブロックを空にしても暗黙に undefined が返り、明示的な return undefined と同じ結果になる",
+    "where": "src/routing/page-cache.ts:193:11 { return undefined; } -> {}"
   },
   "1z5jraiehec": {
     "reason": "等価: async コールバックが返す Promise は外側の Promise に採用されるため、await の有無で結果も順序も変わらない",
@@ -39,29 +51,29 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/workers-variants.ts:79:34 /\\.workers\\.(?<ext>ts|tsx)$/u -> u フラグなし"
   },
+  "24f4c0vo0dz": {
+    "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
+    "where": "src/routing/page-cache.ts:19:13 keys.size === 0 -> false"
+  },
+  "24w6lzijqv3": {
+    "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
+    "where": "src/routing/page-cache.ts:20:11 this.keysByTag.delete(tag); -> ;"
+  },
   "29lvy7i096s": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/workers-variants.ts:15:22 /\\.workers\\.(?:ts|tsx)$/u -> u フラグなし"
-  },
-  "2auujekolmd": {
-    "reason": "等価: スカラーは後段の封筒判定で、null はプロパティ参照の例外を catch して、どちらも undefined になる",
-    "where": "src/routing/page-cache-kv.ts:113:9 typeof parsed !== \"object\" || parsed === null -> false"
-  },
-  "2bjjg2js4wu": {
-    "reason": "等価: スカラーは後段の封筒判定で、null はプロパティ参照の例外を catch して、どちらも undefined になる",
-    "where": "src/routing/page-cache-kv.ts:113:9 typeof parsed !== \"object\" -> false"
   },
   "2f0edey9ylj": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/router.ts:12:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
   },
+  "2f9vixcrbco": {
+    "reason": "等価: param 先頭ルートを root 候補に含めても、空パスには param セグメントが一致しないため照合結果は変わらない",
+    "where": "src/routing/router.ts:146:11 first.kind === \"rest\" -> true"
+  },
   "2gfe3630tik": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/workers-variants.ts:144:70 /[^a-zA-Z0-9]+/gu -> u フラグなし"
-  },
-  "2gfkr89rfkf": {
-    "reason": "等価: 範囲外の要素は両辺とも undefined で、ランクの差は 0 になる",
-    "where": "src/routing/router.ts:152:19 i < len -> i <= len"
   },
   "6zvz8wb5w6": {
     "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
@@ -71,13 +83,21 @@
     "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
     "where": "src/routing/router.ts:77:34 { return part; } -> {}"
   },
+  "eyfmzv1dww": {
+    "reason": "等価: due でないときに次回 earliest を計算しても、その値は使われず observe 経路に進むため観測結果は変わらない（余分な SELECT のみ）",
+    "where": "src/sqlite/store.ts:114:13 due -> true"
+  },
   "huj2w4isy5": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/router.ts:74:28 { return part; } -> {}"
   },
-  "iok56rro52": {
-    "reason": "等価: スカラーは後段の封筒判定で、null はプロパティ参照の例外を catch して、どちらも undefined になる",
-    "where": "src/routing/page-cache-kv.ts:113:39 parsed === null -> false"
+  "i2lokj6f62": {
+    "reason": "等価: compareSegments の追加反復では両セグメントとも undefined でランク差は 0 のため、比較結果は変わらない",
+    "where": "src/routing/router.ts:207:19 i < len -> i <= len"
+  },
+  "jp38qm89z1": {
+    "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
+    "where": "src/sqlite/store.ts:118:11 due -> false"
   },
   "k665kd4bmb": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -87,12 +107,12 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/workers-variants.ts:17:21 NODE_IMPORT の u フラグ除去"
   },
+  "pxd880tasa": {
+    "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
+    "where": "src/sqlite/store.ts:119:9 tracker.reset(nextEarliest); -> ;"
+  },
   "sp26icf7nt": {
     "reason": "等価: 同じページの接頭辞になるレイアウト同士では、文字数と深さの順序が一致する",
     "where": "src/routing/router.ts:216:24 \"/\" -> \"\""
-  },
-  "vi3ptapo6i": {
-    "reason": "等価: スカラーは後段の封筒判定で、null はプロパティ参照の例外を catch して、どちらも undefined になる",
-    "where": "src/routing/page-cache-kv.ts:113:9 || -> &&"
   }
 }

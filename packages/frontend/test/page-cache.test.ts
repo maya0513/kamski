@@ -52,6 +52,15 @@ describe("PageCache", () => {
     cache.invalidateTags(["numbers"]);
   });
 
+  it("does not invalidate a re-set entry through a former co-tag", () => {
+    const cache = new PageCache<string>();
+    cache.set("a", "1", { now: 0, tags: ["numbers", "other"], ttlMs: 1000 });
+    cache.invalidateTags(["numbers"]);
+    cache.set("a", "2", { now: 0, tags: [], ttlMs: 1000 });
+    cache.invalidateTags(["other"]);
+    expect(cache.get("a", 10)).toBe("2");
+  });
+
   it("snapshots tags at set time so later mutation of the array has no effect", () => {
     const cache = new PageCache<string>(),
       tags = ["numbers", "other"];

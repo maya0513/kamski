@@ -188,4 +188,33 @@ describe("createD1PageCacheStore awaiting d1 operations", () => {
     await expect(reading).resolves.toBeUndefined();
     compat.close();
   });
+
+  it("does not settle first use until the orphan tag cleanup settles", async () => {
+    const compat = createD1Compat(),
+      gate = createGate(),
+      wrap = (statement: D1PreparedStatementLike, sql: string): D1PreparedStatementLike =>
+        ({
+          bind: (...values: D1Value[]): D1PreparedStatementLike =>
+            wrap(statement.bind(...values), sql),
+          first: async <T>(): Promise<T | null> => statement.first<T>(),
+          params: (statement as { params?: unknown }).params ?? [],
+          run: async (): Promise<unknown> => {
+            if (sql.startsWith("DELETE FROM page_cache_tags WHERE key NOT IN")) {
+              await gate.wait();
+            }
+            return statement.run();
+          },
+          sql,
+        }) as D1PreparedStatementLike,
+      store = createD1PageCacheStore({
+        batch: async (statements) => compat.db.batch(statements as never),
+        prepare: (sql: string): D1PreparedStatementLike => wrap(compat.db.prepare(sql), sql),
+      });
+    gate.arm();
+    const reading = store.get("/a");
+    await expectPending(reading);
+    gate.release();
+    await expect(reading).resolves.toBeUndefined();
+    compat.close();
+  });
 });

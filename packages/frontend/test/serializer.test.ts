@@ -219,6 +219,7 @@ describe("deserialize validation", () => {
     expect(() => deserialize('{"$":"ref","id":99}')).toThrow("unknown ref id: 99");
     expect(() => deserialize('{"$":"bogus"}')).toThrow("invalid encoded value");
     expect(() => deserialize('["ref",99]')).toThrow("unknown ref id: 99");
+    expect(() => deserialize('["ref",0]')).toThrow("unknown ref id: 0");
     expect(() => deserialize('["bogus"]')).toThrow("invalid encoded value");
     expect(() => deserialize('["ref","__proto__"]')).toThrow("invalid encoded value");
     expect(() => deserialize('["arr",0,{}]')).toThrow("invalid encoded value");
