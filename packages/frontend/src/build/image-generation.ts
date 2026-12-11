@@ -353,7 +353,7 @@ export async function generateImages(args: {
     [
       "// kamski build が生成する画像マニフェスト。手で編集しない。",
       `import type { ImageManifest } from ${JSON.stringify(args.frameworkInternal)};`,
-      `export const imageManifest: ImageManifest = ${JSON.stringify(manifest, null, 2)};`,
+      `export const imageManifest: ImageManifest = ${JSON.stringify(manifest)};`,
       "",
     ].join("\n"),
   );

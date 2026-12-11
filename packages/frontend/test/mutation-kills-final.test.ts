@@ -1,7 +1,7 @@
 import { h } from "preact";
 import { describe, expect, it } from "vite-plus/test";
 import { backendSource } from "../src/build/generated-sources.ts";
-import { serverEntrySource } from "../src/build/server-entry.ts";
+import { serverEntryWith } from "./server-entry-helpers.ts";
 import { defineIsland } from "../src/render/island.ts";
 import { renderPage } from "../src/render/render.ts";
 import {
@@ -14,24 +14,9 @@ import type { LooseClient } from "./api-client-helpers.ts";
 
 describe("serverEntrySource without feed files", () => {
   it("emits no feed wiring when feedsFiles is omitted", () => {
-    const source = serverEntrySource({
-      appFile: null,
-      endpointsAbsDir: "/app/endpoints",
-      endpointsFiles: [],
-      errorFile: null,
-      frameworkInternal: "/fw/internal.ts",
-      frameworkMarkdown: "/fw/render/markdown.ts",
-      pageCacheFile: "/app/.kamski/page-cache.ts",
+    const source = serverEntryWith({
       imagesManifestFile: "/app/.kamski/images.ts",
-      islandFiles: [],
-      islandsAbsDir: "/app/islands",
-      layouts: [],
-      notfoundFile: null,
-      openapi: null,
       pages: [{ file: "/app/routes/index.tsx", pattern: "/" }],
-      root: "/app",
-      routesDir: "routes",
-      serverFile: null,
     });
     expect(source).not.toContain("Stryker was here!");
     expect(source).not.toContain("assertFeedDefinition");

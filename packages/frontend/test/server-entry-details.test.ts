@@ -2,28 +2,14 @@ import { describe, expect, it } from "vite-plus/test";
 import { clientModuleSource } from "../src/build/client-module.ts";
 import { islandEntrySource } from "../src/build/entry-sources.ts";
 import { serverEntrySource } from "../src/build/server-entry.ts";
+import { serverEntryArgs, serverEntryWith } from "./server-entry-helpers.ts";
 
 function entryWith(pages: { pattern: string; file: string; markdown?: boolean }[]): string {
-  return serverEntrySource({
-    appFile: null,
-    endpointsAbsDir: "/app/endpoints",
-    endpointsFiles: [],
-    errorFile: null,
+  return serverEntryWith({
     feedsAbsDir: "/app/feeds",
     feedsFiles: [],
-    frameworkInternal: "/fw/internal.ts",
-    frameworkMarkdown: "/fw/render/markdown.ts",
-    pageCacheFile: "/app/.kamski/page-cache.ts",
     imagesManifestFile: "/app/.kamski/images.ts",
-    islandFiles: [],
-    islandsAbsDir: "/app/islands",
-    layouts: [],
-    notfoundFile: null,
-    openapi: null,
     pages,
-    root: "/app",
-    routesDir: "routes",
-    serverFile: null,
   });
 }
 
@@ -42,24 +28,7 @@ describe("islandEntrySource", () => {
 
 describe("serverEntrySource backend imports", () => {
   it("imports the route table builder through the backend internal subpath", () => {
-    const base = {
-      appFile: null,
-      endpointsAbsDir: "/app/endpoints",
-      endpointsFiles: ["health.ts"],
-      errorFile: null,
-      frameworkInternal: "/fw/internal.ts",
-      frameworkMarkdown: "/fw/render/markdown.ts",
-      pageCacheFile: "/app/.kamski/page-cache.ts",
-      islandFiles: [],
-      islandsAbsDir: "/app/islands",
-      layouts: [],
-      notfoundFile: null,
-      openapi: null,
-      pages: [],
-      root: "/app",
-      routesDir: "routes",
-      serverFile: null,
-    };
+    const base = serverEntryArgs({ endpointsFiles: ["health.ts"] });
     const source = serverEntrySource(base);
     expect(source).toContain(
       'import { createRouteEntries, type DiscoveredEndpoint } from "@kamski-js/backend/internal";',
@@ -69,23 +38,9 @@ describe("serverEntrySource backend imports", () => {
   });
 
   it("omits backend imports when there are no endpoints", () => {
-    const source = serverEntrySource({
-      appFile: null,
-      endpointsAbsDir: "/app/endpoints",
-      endpointsFiles: [],
-      errorFile: null,
-      frameworkInternal: "/fw/internal.ts",
-      frameworkMarkdown: "/fw/render/markdown.ts",
-      pageCacheFile: "/app/.kamski/page-cache.ts",
-      islandFiles: [],
-      islandsAbsDir: "/app/islands",
-      layouts: [],
-      notfoundFile: null,
+    const source = serverEntryWith({
       openapi: { title: "My API", version: "1.0.0" },
       pages: [{ file: "index.tsx", pattern: "/" }],
-      root: "/app",
-      routesDir: "routes",
-      serverFile: null,
     });
     expect(source).not.toContain("@kamski-js/backend");
   });
@@ -103,24 +58,9 @@ describe("serverEntrySource generated text details", () => {
   });
 
   it("imports the feed helpers only when feeds exist and resolves feeds from the default directory", () => {
-    const withFeeds = serverEntrySource({
-      appFile: null,
-      endpointsAbsDir: "/app/endpoints",
-      endpointsFiles: [],
-      errorFile: null,
+    const withFeeds = serverEntryWith({
       feedsFiles: ["blog.ts"],
-      frameworkInternal: "/fw/internal.ts",
-      frameworkMarkdown: "/fw/render/markdown.ts",
-      pageCacheFile: "/app/.kamski/page-cache.ts",
-      islandFiles: [],
-      islandsAbsDir: "/app/islands",
-      layouts: [],
-      notfoundFile: null,
-      openapi: null,
       pages: [{ pattern: "/", file: "index.tsx" }],
-      root: "/app",
-      routesDir: "routes",
-      serverFile: null,
     });
     expect(withFeeds).toContain("  assertFeedDefinition,\n  renderFeed,\n");
     expect(withFeeds).toContain('import feed0 from "/app/feeds/blog.ts";');
@@ -140,45 +80,17 @@ describe("serverEntrySource generated text details", () => {
   });
 
   it("marks the environment as bound inside bindEnv for apps with a server file", () => {
-    const source = serverEntrySource({
-      appFile: null,
-      endpointsAbsDir: "/app/endpoints",
-      endpointsFiles: [],
-      errorFile: null,
-      frameworkInternal: "/fw/internal.ts",
-      frameworkMarkdown: "/fw/render/markdown.ts",
-      pageCacheFile: "/app/.kamski/page-cache.ts",
-      islandFiles: [],
-      islandsAbsDir: "/app/islands",
-      layouts: [],
-      notfoundFile: null,
-      openapi: null,
+    const source = serverEntryWith({
       pages: [{ pattern: "/", file: "index.tsx" }],
-      root: "/app",
-      routesDir: "routes",
       serverFile: "/app/kamski.server.ts",
     });
     expect(source).toContain("    envBound = true;");
   });
 
   it("does not import generateOpenApi when openapi is disabled", () => {
-    const source = serverEntrySource({
-      appFile: null,
-      endpointsAbsDir: "/app/endpoints",
+    const source = serverEntryWith({
       endpointsFiles: ["health.ts"],
-      errorFile: null,
-      frameworkInternal: "/fw/internal.ts",
-      frameworkMarkdown: "/fw/render/markdown.ts",
-      pageCacheFile: "/app/.kamski/page-cache.ts",
-      islandFiles: [],
-      islandsAbsDir: "/app/islands",
-      layouts: [],
-      notfoundFile: null,
-      openapi: null,
       pages: [{ pattern: "/", file: "index.tsx" }],
-      root: "/app",
-      routesDir: "routes",
-      serverFile: null,
     });
     expect(source).not.toContain("generateOpenApi");
   });

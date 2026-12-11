@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import type { Plugin } from "vite-plus";
 import type { KamskiConfig } from "../config.ts";
-import { scanFilesSkipping, stripQuery } from "./build-helpers.ts";
+import { isSkippedScanDirectory, scanFilesSkipping, stripQuery } from "./build-helpers.ts";
+import { writeFileWithDirs } from "./write-file.ts";
 
 export interface WorkersVariantPair {
   base: string;
@@ -13,7 +14,7 @@ export interface WorkersVariantPair {
 }
 
 const VARIANT_FILE = /\.workers\.(?:ts|tsx)$/u;
-const SKIPPED_DIR_NAMES: ReadonlySet<string> = new Set(["dist", "node_modules"]);
+const SKIPPED_DIR_NAMES: ReadonlySet<string> = new Set(["dist", "public"]);
 const NODE_IMPORT = /(?:\bfrom\s+|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']node:[^"']+["']/gu;
 
 function toPosix(path: string): string {
@@ -42,12 +43,9 @@ export async function scanWorkersVariants(args: {
   root: string;
   config: KamskiConfig;
 }): Promise<WorkersVariantPair[]> {
-  const outDirAbs = join(args.root, args.config.outDir),
-    scanned = await scanFilesSkipping(args.root, (relDir) => {
+  const scanned = await scanFilesSkipping(args.root, (relDir) => {
       const name = relDir.slice(relDir.lastIndexOf(sep) + 1);
-      return (
-        SKIPPED_DIR_NAMES.has(name) || name.startsWith(".") || join(args.root, relDir) === outDirAbs
-      );
+      return SKIPPED_DIR_NAMES.has(name) || isSkippedScanDirectory(relDir, args.config);
     }),
     files = scanned
       .filter((file) => VARIANT_FILE.test(file))
@@ -143,8 +141,8 @@ export async function writeVariantCheckFiles(args: {
   workDir: string;
 }): Promise<void> {
   const dir = join(args.workDir, "variant-checks");
-  await rm(dir, { force: true, recursive: true });
   if (args.pairs.length === 0) {
+    await rm(dir, { force: true, recursive: true });
     return;
   }
   await mkdir(dir, { recursive: true });
@@ -152,12 +150,19 @@ export async function writeVariantCheckFiles(args: {
     writes = args.pairs.map((pair) => ({
       file: join(dir, checkFileName(pair.baseRelative, usedNames)),
       source: variantCheckSource(pair),
-    }));
-  await Promise.all(
-    writes.map(async (write) => {
-      await writeFile(write.file, write.source);
+    })),
+    expected = new Set(writes.map((write) => write.file.slice(dir.length + 1))),
+    existing = await readdir(dir);
+  await Promise.all([
+    ...existing
+      .filter((name) => !expected.has(name))
+      .map(async (name): Promise<void> => {
+        await rm(join(dir, name), { force: true, recursive: true });
+      }),
+    ...writes.map(async (write) => {
+      await writeFileWithDirs(write.file, write.source);
     }),
-  );
+  ]);
 }
 
 export async function prepareWorkersVariants(args: {
@@ -177,7 +182,7 @@ export async function buildWorkersVariantBundle(args: {
   workDir: string;
 }): Promise<readonly string[]> {
   const workersEntry = join(args.workDir, "entry-server.workers.tsx");
-  await writeFile(workersEntry, await readFile(args.entry, "utf8"));
+  await writeFileWithDirs(workersEntry, await readFile(args.entry, "utf8"));
   const files = await args.buildBundle(workersEntry, [workersVariantPlugin(args.pairs)], false);
   return files;
 }

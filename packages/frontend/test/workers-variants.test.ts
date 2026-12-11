@@ -4,7 +4,8 @@ import { mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { buildAndLoadApp, buildApp } from "../src/build/build.ts";
+import { buildApp } from "../src/build/build.ts";
+import { loadBuiltApp } from "../src/build/load-built-app.ts";
 import { findNodeSpecifiers } from "../src/build/workers-variants.ts";
 import { startDevServer } from "../src/dev/dev.ts";
 import { copyFixture, here } from "./fixture-helpers.ts";
@@ -37,7 +38,7 @@ describe("workers variants in buildApp", () => {
       `import * as baseModule from ${JSON.stringify(join(app, "lib", "kernel.ts"))};`,
     );
     expect(kernelCheck).toContain("const baseMatchesWorkers: typeof workersModule = baseModule;");
-    const loaded = await buildAndLoadApp(app);
+    const loaded = await loadBuiltApp(app);
     const ctx = (await loaded.entry.getCtx?.()) as { marker: string };
     expect(ctx.marker.startsWith("node-os:")).toBe(true);
   }, 120_000);
@@ -95,7 +96,11 @@ async function checkVariantApp(mutate: ((app: string) => Promise<void>) | null):
   }
   await buildApp(app);
   const checkConfig = {
-    compilerOptions: { noEmit: true, types: [] },
+    compilerOptions: {
+      noEmit: true,
+      typeRoots: [join(here, "..", "..", "backend", "node_modules", "@types")],
+      types: ["node"],
+    },
     extends: join(here, "..", "..", "..", "tsconfig.base.json"),
     include: [".kamski/entry-*.tsx", ".kamski/variant-checks/*.ts"],
   };

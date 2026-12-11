@@ -1,9 +1,9 @@
-import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Plugin } from "vite-plus";
 import type { FrameworkAlias } from "./framework-paths.ts";
 import { serverEntryTypesSource } from "./entry-sources.ts";
 import { loadVite } from "./lazy-vite.ts";
+import { writeFileWithDirs } from "./write-file.ts";
 import {
   assertWorkersBundleFreeOfNodeBuiltins,
   buildWorkersVariantBundle,
@@ -26,7 +26,7 @@ export async function writeServerEntryTypes(args: {
       : ["entry-server.d.ts"];
   await Promise.all(
     names.map(async (name) => {
-      await writeFile(join(args.serverDir, name), source);
+      await writeFileWithDirs(join(args.serverDir, name), source);
     }),
   );
 }

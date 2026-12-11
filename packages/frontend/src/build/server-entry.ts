@@ -11,10 +11,16 @@ import {
   layoutLines,
   middlewareLines,
   moduleImportLines,
+  moduleInitLines,
   modulesRecordLines,
   type ServerModuleRef,
 } from "./generated-sources.ts";
-import { pageCacheGenerationId, pageCacheSource } from "./page-cache-source.ts";
+import {
+  pageCacheDeclLines,
+  pageCacheGenerationId,
+  pageCacheImportLine,
+  pageCacheSource,
+} from "./page-cache-source.ts";
 import { ctxSource } from "./entry-sources.ts";
 import { renderFunctionsSource, runtimeFunctionsSource } from "./runtime-source.ts";
 import type { OpenApiOptions } from "@kamski-js/backend";
@@ -44,26 +50,31 @@ interface ServerEntrySourceArgs {
   pageCacheFile: string;
 }
 
-function frameworkImportLines(args: ServerEntrySourceArgs, feedsFiles: string[]): string[] {
+function frameworkImportLines(
+  args: ServerEntrySourceArgs,
+  feedsFiles: string[],
+  modules: readonly ServerModuleRef[],
+): string[] {
+  const hasServerFile = args.serverFile !== null;
   return [
     "// kamski build が生成するサーバエントリ。型検査は利用者プロジェクト側で行う。",
     'import { h, type ComponentType, type VNode } from "preact";',
     "import {",
     ...(feedsFiles.length > 0 ? ["  assertFeedDefinition,", "  renderFeed,"] : []),
-    "  assertNoEndpointConflicts,",
-    "  assertPageCacheStoreDeclaration,",
+    ...(args.endpointsFiles.length > 0 ? ["  assertNoEndpointConflicts,"] : []),
+    ...(hasServerFile ? ["  assertPageCacheStoreDeclaration,"] : []),
     "  assertRouteModuleDeclarations,",
     "  cacheKeyFor,",
     "  composePage,",
-    "  createPrefixedPageCacheStore,",
+    ...(hasServerFile && args.dev === true ? ["  createPrefixedPageCacheStore,"] : []),
     "  expandStaticPaths,",
     "  layoutPatternsFor,",
     "  normalizePageCache,",
     "  renderPageResolved,",
     "  renderPageStream,",
-    "  routeModule,",
+    ...(modules.some((mod) => mod.markdown !== true) ? ["  routeModule,"] : []),
     "  requestMayUseCache,",
-    "  resolvePageCacheStore,",
+    ...(hasServerFile ? ["  resolvePageCacheStore,"] : []),
     "  resolveLoadOutcome,",
     "  type ExpandedPath,",
     "  type IslandInfo,",
@@ -109,7 +120,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
   }
   const { lines: importedLines, middlewareFile } = appImportLines(normalized);
   const lines: string[] = [
-    ...frameworkImportLines(args, feedsFiles),
+    ...frameworkImportLines(args, feedsFiles, modules),
     ...importedLines,
     ...moduleImportLines({ modules, root: args.root, routesDir: args.routesDir }),
     ...islandImportLines(args.islandFiles, args.islandsAbsDir),
@@ -117,6 +128,8 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     ...islandInfoLines(args.islandFiles),
     ...modulesRecordLines(modules),
     ...layoutLines(args.layouts),
+    ...pageCacheDeclLines(args.pageCacheGeneration ?? pageCacheGenerationId()),
+    ...moduleInitLines(),
     ...middlewareLines(middlewareFile !== null),
     ...appShellLines(args.appFile),
     ...ctxSource(args.serverFile !== null),
@@ -124,14 +137,13 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     ...cspNonceSource(args.serverFile !== null),
     ...backendSource(args),
     ...feedsSource(feedsFiles),
-    ...pageCacheSource(args.pageCacheFile, {
+    ...pageCacheSource({
       dev: args.dev,
-      generation: args.pageCacheGeneration ?? pageCacheGenerationId(),
       hasServerFile: args.serverFile !== null,
     }),
     "export const features = {",
     "  endpointCount: endpointList.length,",
-    "  hasLoad: Object.values(modules).some((mod) => mod.load !== undefined),",
+    "  hasLoad,",
     "};",
     ...renderFunctionsSource(args.appFile !== null),
     ...runtimeFunctionsSource(),
@@ -164,6 +176,7 @@ function appImportLines(args: NormalizedServerEntrySourceArgs): {
   lines.push(
     ...backendImportLines(args),
     `import { imageManifest } from ${JSON.stringify(args.imagesManifestFile)};`,
+    pageCacheImportLine(args.pageCacheFile),
   );
   for (const [i, file] of args.feedsFiles.entries()) {
     lines.push(`import feed${i} from ${JSON.stringify(join(args.feedsAbsDir, file))};`);
@@ -186,11 +199,10 @@ function backendImportLines(args: {
   }
   const lines = [
     'import { createRouteEntries, type DiscoveredEndpoint } from "@kamski-js/backend/internal";',
-    'import { dispatchRequest } from "@kamski-js/backend";',
+    args.openapi === null
+      ? 'import { dispatchRequest } from "@kamski-js/backend";'
+      : 'import { dispatchRequest, generateOpenApi } from "@kamski-js/backend";',
   ];
-  if (args.openapi !== null) {
-    lines.push('import { generateOpenApi } from "@kamski-js/backend";');
-  }
   for (const [i, file] of args.endpointsFiles.entries()) {
     lines.push(`import endpoint${i} from ${JSON.stringify(join(args.endpointsAbsDir, file))};`);
   }

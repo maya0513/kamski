@@ -20,20 +20,22 @@ export function pageCacheModuleSource(frameworkInternal: string): string {
   ].join("\n");
 }
 
-export function pageCacheSource(
-  pageCacheFile: string,
-  options: { hasServerFile: boolean; dev?: boolean | undefined; generation: string },
-): string[] {
-  const lines = [
-    `const pageCacheGeneration = ${JSON.stringify(options.generation)};`,
+export function pageCacheImportLine(pageCacheFile: string): string {
+  return `import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache as invalidateBoundPageCache } from ${JSON.stringify(pageCacheFile)};`;
+}
+
+export function pageCacheDeclLines(generation: string): string[] {
+  return [
+    `const pageCacheGeneration = ${JSON.stringify(generation)};`,
     "const pageCacheDecls = new Map<string, { declaration: NormalizedPageCache; keyPrefix: string }>();",
-    "for (const [pattern, mod] of Object.entries(modules)) {",
-    "  if (mod.cache !== undefined) {",
-    String.raw`    pageCacheDecls.set(pattern, { declaration: normalizePageCache(pattern, mod.cache), keyPrefix: pageCacheGeneration + "\n" + pattern + "\n" });`,
-    "  }",
-    "}",
-    `import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache as invalidateBoundPageCache } from ${JSON.stringify(pageCacheFile)};`,
   ];
+}
+
+export function pageCacheSource(options: {
+  hasServerFile: boolean;
+  dev?: boolean | undefined;
+}): string[] {
+  const lines: string[] = [];
   if (options.hasServerFile) {
     lines.push(
       'const pageCacheStoreDeclaration: unknown = Reflect.get(appServer, "pageCacheStore");',

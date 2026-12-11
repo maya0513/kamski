@@ -38,8 +38,11 @@ vi.mock("node:fs/promises", () => ({
     fsState.calls.push(["mkdir", ...args]);
     await fsState.wait(`mkdir:${String(args[0])}`);
   },
-  readdir: async (dir: string): Promise<{ isDirectory(): boolean; name: string }[]> => {
+  readdir: async (dir: string): Promise<{ isDirectory(): boolean; name: string }[] | string[]> => {
     await Promise.resolve();
+    if (dir.endsWith("/variant-checks")) {
+      return [];
+    }
     if (dir.endsWith("/lib")) {
       return [
         { isDirectory: (): boolean => false, name: "kernel.ts" },
@@ -48,10 +51,10 @@ vi.mock("node:fs/promises", () => ({
     }
     return [{ isDirectory: (): boolean => true, name: "lib" }];
   },
-  readFile: async (...args: unknown[]): Promise<string> => {
+  readFile: async (...args: unknown[]): Promise<string | Buffer> => {
     fsState.calls.push(["readFile", ...args]);
     await Promise.resolve();
-    return "entry source";
+    return args[1] === "utf8" ? "entry source" : Buffer.from("stale source");
   },
   rm: async (...args: unknown[]): Promise<void> => {
     fsState.calls.push(["rm", ...args]);
@@ -138,7 +141,7 @@ describe("workers variant file writing", () => {
     expect(fsState.calls).toContainEqual([
       "writeFile",
       "/work/entry-server.workers.tsx",
-      "entry source",
+      Buffer.from("entry source"),
     ]);
   });
 });

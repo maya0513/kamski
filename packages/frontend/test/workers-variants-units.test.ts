@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { loadAppConfig } from "../src/build/build.ts";
+import { loadAppConfig } from "../src/build/prepare-build.ts";
 import {
   assertWorkersBundleFreeOfNodeBuiltins,
   findNodeSpecifiers,
@@ -103,10 +103,13 @@ describe("scanWorkersVariants", () => {
     expect(pairs.map((pair) => pair.variantRelative)).toEqual(["lib.workers.ts/kernel.workers.ts"]);
   });
 
-  it("skips node_modules, dist, dot directories and the work dir", async () => {
+  it("skips node_modules, dist, coverage, public, test, dot directories and the work dir", async () => {
     const root = await makeTempApp({
       "node_modules/pkg/x.workers.ts": "export const x = 1;\n",
       "dist/x.workers.ts": "export const x = 1;\n",
+      "coverage/x.workers.ts": "export const x = 1;\n",
+      "public/x.workers.ts": "export const x = 1;\n",
+      "test/x.workers.ts": "export const x = 1;\n",
       ".hidden/x.workers.ts": "export const x = 1;\n",
       ".kamski/x.workers.ts": "export const x = 1;\n",
       "lib/ok.ts": "export const ok = 1;\n",

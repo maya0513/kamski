@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { HEADERS_FILE_RULES } from "../routing/security-headers.ts";
 import { writeTrackedFile } from "./write-file.ts";
@@ -41,14 +40,12 @@ export function staticHeadersSource(userSource: string | null): string {
 
 export async function writeStaticHeadersFile(args: {
   root: string;
-  publicDir: string;
   outDir: string;
+  userSource: string | null;
   written: string[];
 }): Promise<void> {
-  const userPath = join(args.root, args.publicDir, "_headers"),
-    userSource = await readFile(userPath, "utf8").catch(() => null);
   await writeTrackedFile({
-    content: staticHeadersSource(userSource),
+    content: staticHeadersSource(args.userSource),
     root: args.root,
     target: join(args.outDir, "_headers"),
     written: args.written,

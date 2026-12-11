@@ -100,15 +100,17 @@ export function discoveryEntrySource(
   endpointsFiles: readonly string[],
   endpointsAbsDir: string,
 ): string {
-  const lines = endpointsFiles.map(
-    (file, i) => `import endpoint${i} from ${JSON.stringify(join(endpointsAbsDir, file))};`,
-  );
-  if (endpointsFiles.length > 0) {
-    lines.push(
-      'import { bodyFieldShapes, hasUndescribedBody, isMultipartBody, isSseOutput } from "@kamski-js/backend/internal";',
-    );
-  }
-  lines.push("export const endpointList = [");
+  const lines: string[] = [
+    ...(endpointsFiles.length > 0
+      ? [
+          'import { bodyFieldShapes, hasUndescribedBody, isMultipartBody, isSseOutput } from "@kamski-js/backend/internal";',
+        ]
+      : []),
+    ...endpointsFiles.map(
+      (file, i) => `import endpoint${i} from ${JSON.stringify(join(endpointsAbsDir, file))};`,
+    ),
+    "export const endpointList = [",
+  ];
   for (const [i, file] of endpointsFiles.entries()) {
     lines.push(
       `  { fields: bodyFieldShapes(endpoint${i}.input.body), file: ${JSON.stringify(file)}, method: endpoint${i}.method, multipart: isMultipartBody(endpoint${i}.input.body), path: endpoint${i}.path, sse: isSseOutput(endpoint${i}.output), undescribedBody: hasUndescribedBody(endpoint${i}.input.body) },`,
@@ -143,11 +145,23 @@ export function islandImportLines(islandFiles: readonly string[], islandsAbsDir:
 }
 
 export function islandValidationLines(islandFiles: readonly string[]): string[] {
-  return islandFiles.flatMap((file, i) => [
-    `if ((typeof isl${i} !== "object" && typeof isl${i} !== "function") || isl${i} === null || typeof isl${i}.definition !== "object" || isl${i}.definition === null || typeof isl${i}.definition.component !== "function") {`,
-    `  throw new Error(${JSON.stringify(`island file "${file}" must default-export the result of defineIsland(...)`)});`,
+  if (islandFiles.length === 0) {
+    return [];
+  }
+  return [
+    "const islandDefinitions: [string, unknown][] = [",
+    ...islandFiles.map((file, i) => `  [${JSON.stringify(file)}, isl${i}],`),
+    "];",
+    "for (const [file, isl] of islandDefinitions) {",
+    "  const definition: unknown =",
+    '    (typeof isl === "object" || typeof isl === "function") && isl !== null',
+    '      ? Reflect.get(isl, "definition")',
+    "      : null;",
+    '  if (typeof definition !== "object" || definition === null || typeof Reflect.get(definition, "component") !== "function") {',
+    '    throw new Error(`island file "${file}" must default-export the result of defineIsland(...)`);',
+    "  }",
     "}",
-  ]);
+  ];
 }
 
 export function islandInfoLines(islandFiles: readonly string[]): string[] {
@@ -171,13 +185,24 @@ export function modulesRecordLines(modules: readonly ServerModuleRef[]): string[
         : `  ${JSON.stringify(mod.key)}: routeModule<AppCtx>(mod${i}),`,
     ),
     "};",
+    "export const pageModes: Record<string, RenderMode> = {};",
+  ];
+}
+
+export function moduleInitLines(): string[] {
+  return [
+    "let hasLoad = false;",
     "for (const [pattern, mod] of Object.entries(modules)) {",
     "  assertRouteModuleDeclarations(pattern, mod);",
-    "}",
-    "export const pageModes: Record<string, RenderMode> = {};",
-    "for (const [pattern, mod] of Object.entries(modules)) {",
     '  if (pattern !== "/404" && pattern !== "/500") {',
     '    pageModes[pattern] = mod.mode ?? "ssg";',
+    "  }",
+    "  layoutChains.set(pattern, layoutPatternsFor(layoutPatterns, pattern).toReversed());",
+    "  if (mod.cache !== undefined) {",
+    String.raw`    pageCacheDecls.set(pattern, { declaration: normalizePageCache(pattern, mod.cache), keyPrefix: pageCacheGeneration + "\n" + pattern + "\n" });`,
+    "  }",
+    "  if (mod.load !== undefined) {",
+    "    hasLoad = true;",
     "  }",
     "}",
   ];
@@ -195,9 +220,6 @@ export function layoutLines(layouts: readonly { pattern: string }[]): string[] {
     "}",
     `const layoutPatterns: string[] = ${JSON.stringify(layouts.map((l) => l.pattern))};`,
     "const layoutChains = new Map<string, string[]>();",
-    "for (const pattern of Object.keys(modules)) {",
-    "  layoutChains.set(pattern, layoutPatternsFor(layoutPatterns, pattern).toReversed());",
-    "}",
   ];
 }
 

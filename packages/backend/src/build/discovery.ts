@@ -17,7 +17,7 @@ export {
   type RouteTableEntry,
 } from "../routing/route-table.ts";
 
-async function scanFiles(dir: string, base: string): Promise<string[]> {
+async function scanEndpointFiles(dir: string, base: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true }),
     groups = await Promise.all(
       entries.map(async (entry): Promise<string[]> => {
@@ -26,7 +26,7 @@ async function scanFiles(dir: string, base: string): Promise<string[]> {
           return [];
         }
         if (entry.isDirectory()) {
-          const nested = await scanFiles(full, base);
+          const nested = await scanEndpointFiles(full, base);
           return nested;
         }
         return [relative(base, full).split(sep).join("/")];
@@ -37,7 +37,7 @@ async function scanFiles(dir: string, base: string): Promise<string[]> {
 
 export async function discoverEndpoints(endpointsDir: string): Promise<DiscoveredEndpoint[]> {
   const base = resolve(endpointsDir),
-    scanned = await scanFiles(base, base),
+    scanned = await scanEndpointFiles(base, base),
     files = scanned
       .filter(
         (file) =>

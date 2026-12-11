@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { cp, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { KamskiConfig } from "../config.ts";
 import {
@@ -8,6 +8,7 @@ import {
   workerEntrySource,
   wranglerConfigSource,
 } from "../build/entry-sources.ts";
+import { writeFileWithDirs } from "../build/write-file.ts";
 
 export function frameworkCloudflarePath(here: string = import.meta.dirname): string {
   if (existsSync(join(here, "cloudflare.ts"))) {
@@ -95,9 +96,8 @@ export async function writeCloudflareOutput(args: {
 }): Promise<void> {
   const dir = join(args.workDir, "cloudflare");
   await mkdir(dir, { recursive: true });
-  await writeFile(
-    join(dir, "worker.ts"),
-    workerEntrySource({
+  const name = workerNameFor(args.root),
+    workerSource = workerEntrySource({
       config: args.config,
       entryModule:
         args.workersBundle === true
@@ -109,20 +109,18 @@ export async function writeCloudflareOutput(args: {
       hasNotfound: args.hasNotfound,
       pages: args.pages,
     }),
-  );
-  const name = workerNameFor(args.root);
-  await writeFile(
-    join(dir, "cloudflare.config.ts"),
-    cloudflareConfigSource({
+    configSource = cloudflareConfigSource({
       d1Bindings: args.config.cloudflare?.d1Bindings,
       kvBindings: args.config.cloudflare?.kvBindings,
       name,
     }),
-  );
-  await writeFile(
-    join(dir, "wrangler.config.ts"),
-    wranglerConfigSource({ assetsDir: `../../${args.config.outDir}` }),
-  );
-  await writeFile(join(dir, "package.json"), cloudflarePackageJsonSource({ name }));
+    wranglerSource = wranglerConfigSource({ assetsDir: `../../${args.config.outDir}` }),
+    packageSource = cloudflarePackageJsonSource({ name });
+  await Promise.all([
+    writeFileWithDirs(join(dir, "worker.ts"), workerSource),
+    writeFileWithDirs(join(dir, "cloudflare.config.ts"), configSource),
+    writeFileWithDirs(join(dir, "wrangler.config.ts"), wranglerSource),
+    writeFileWithDirs(join(dir, "package.json"), packageSource),
+  ]);
   await restoreCloudflareState(args.workDir, args.stash ?? null);
 }

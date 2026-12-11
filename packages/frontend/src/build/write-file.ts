@@ -1,9 +1,14 @@
-import { copyFile, mkdir, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, relative } from "node:path";
 
 export async function writeFileWithDirs(file: string, content: string | Uint8Array): Promise<void> {
+  const bytes = typeof content === "string" ? Buffer.from(content) : Buffer.from(content);
+  const existing = await readFile(file).catch(() => null);
+  if (existing?.equals(bytes) === true) {
+    return;
+  }
   await mkdir(dirname(file), { recursive: true });
-  await writeFile(file, content);
+  await writeFile(file, bytes);
 }
 
 export async function copyFileWithDirs(from: string, to: string): Promise<void> {

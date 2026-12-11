@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
-import { cp, readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile, readdir } from "node:fs/promises";
+import { join, sep } from "node:path";
 import { islandNameFromFile } from "../render/island.ts";
-import { recordWritten, writeTrackedFile } from "./write-file.ts";
+import { copyFileWithDirs, recordWritten, writeTrackedFile } from "./write-file.ts";
 import type { KamskiConfig } from "../config.ts";
 import type { PageMeta, RenderMode } from "../routing/manifest.ts";
 import type { RenderedPage } from "../render/render.ts";
@@ -30,6 +30,22 @@ export async function scanFilesSkipping(
   return files.toSorted();
 }
 
+const SKIPPED_SCAN_DIR_NAMES: ReadonlySet<string> = new Set(["coverage", "node_modules"]);
+
+export function isSkippedScanDirectory(
+  relDir: string,
+  config: Pick<KamskiConfig, "outDir" | "publicDir">,
+): boolean {
+  const name = relDir.slice(relDir.lastIndexOf(sep) + 1);
+  return (
+    name.startsWith(".") ||
+    SKIPPED_SCAN_DIR_NAMES.has(name) ||
+    relDir === "test" ||
+    relDir === config.outDir ||
+    relDir === config.publicDir
+  );
+}
+
 async function scanInto(
   dir: string,
   prefix: string,
@@ -39,18 +55,20 @@ async function scanInto(
     return [];
   }
   const entries = await readdir(dir, { withFileTypes: true }),
-    files: string[] = [];
-  for (const entry of entries) {
-    const rel = prefix === "" ? entry.name : join(prefix, entry.name);
-    if (entry.isDirectory()) {
-      if (!skipDirectory(rel)) {
-        files.push(...(await scanInto(join(dir, entry.name), rel, skipDirectory)));
-      }
-    } else {
-      files.push(rel);
-    }
-  }
-  return files;
+    groups = await Promise.all(
+      entries.map(async (entry): Promise<string[]> => {
+        const rel = prefix === "" ? entry.name : join(prefix, entry.name);
+        if (!entry.isDirectory()) {
+          return [rel];
+        }
+        if (skipDirectory(rel)) {
+          return [];
+        }
+        const nested = await scanInto(join(dir, entry.name), rel, skipDirectory);
+        return nested;
+      }),
+    );
+  return groups.flat();
 }
 
 export async function scanFeedFiles(root: string, config: KamskiConfig): Promise<string[]> {
@@ -67,18 +85,16 @@ export async function copyPublicFiles(args: {
   root: string;
   publicDir: string;
   outDir: string;
+  files: readonly string[];
   written: string[];
 }): Promise<void> {
-  const publicAbs = join(args.root, args.publicDir);
-  if (!existsSync(publicAbs)) {
-    return;
-  }
-  const scanned = await scanFiles(publicAbs),
-    publicFiles = scanned.filter((file) => file !== "_headers");
-  await cp(publicAbs, args.outDir, {
-    filter: (source) => source !== join(publicAbs, "_headers"),
-    recursive: true,
-  });
+  const publicAbs = join(args.root, args.publicDir),
+    publicFiles = args.files.filter((file) => file !== "_headers");
+  await Promise.all(
+    publicFiles.map(async (file) => {
+      await copyFileWithDirs(join(publicAbs, file), join(args.outDir, file));
+    }),
+  );
   recordWritten(
     args.written,
     args.root,
@@ -132,8 +148,13 @@ export async function assertIslandDefaultExports(args: {
   files: readonly string[];
   islandsAbs: string;
 }): Promise<void> {
-  for (const file of args.files) {
-    const source = await readFile(join(args.islandsAbs, file), "utf8");
+  const sources = await Promise.all(
+    args.files.map(async (file) => ({
+      file,
+      source: await readFile(join(args.islandsAbs, file), "utf8"),
+    })),
+  );
+  for (const { file, source } of sources) {
     if (!islandFileHasDefaultExport(source)) {
       throw new Error(
         `island file "${file}" has no default export: every file under islands/ is treated as an island and must default-export its defineIsland(...) result; move helper modules outside islands/`,

@@ -1,5 +1,5 @@
 export { assertFeedDefinition, renderFeed } from "./build/feed.ts";
-export type { ServerEntryModule } from "./build/build.ts";
+export type { ServerEntryModule } from "./build/server-entry-module.ts";
 export type { KamskiConfig } from "./config.ts";
 export type { ImageManifest } from "./render/image.ts";
 export type { IslandInfo } from "./render/island.ts";

@@ -285,10 +285,7 @@ describe("mutation page cache", () => {
   });
 
   it("emits exact bound invalidation lines with a server file", () => {
-    const lines = pageCacheSource("/app/.kamski/page-cache.ts", {
-      generation: "gen-1",
-      hasServerFile: true,
-    });
+    const lines = pageCacheSource({ hasServerFile: true });
     expect(lines.slice(-4)).toEqual([
       "export async function invalidatePageCache(tags: string[]): Promise<void> {",
       "  ensurePageCacheStore();",

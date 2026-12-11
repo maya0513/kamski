@@ -2,7 +2,10 @@ import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { buildApp, loadAppConfig, scanFiles, type ServerEntryModule } from "../src/build/build.ts";
+import { buildApp } from "../src/build/build.ts";
+import { scanFiles } from "../src/build/build-helpers.ts";
+import { loadAppConfig } from "../src/build/prepare-build.ts";
+import type { ServerEntryModule } from "../src/build/server-entry-module.ts";
 import { createWorker, type Worker, type WorkerAssets } from "../src/server/cloudflare.ts";
 import { workerNameFor } from "../src/server/cloudflare-files.ts";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
@@ -67,7 +70,6 @@ function fakeWorker(entry: RuntimeEntry, hasNotfound = true): Worker {
     pages: ["/live", "/static"],
   });
 }
-
 describe("workerEntrySource and workerNameFor", () => {
   it("generates the exact worker entry source", () => {
     const source = workerEntrySource({
@@ -115,7 +117,6 @@ describe("workerEntrySource and workerNameFor", () => {
     expect(workerNameFor("/x/a\u{1F600}b")).toBe("a-b");
   });
 });
-
 describe("createWorker (Cloudflare adapter)", () => {
   it("passes env through bindEnv and notifies the entry hooks", async () => {
     const seen: unknown[] = [],
@@ -230,7 +231,6 @@ describe("createWorker (Cloudflare adapter)", () => {
     expect(await denied.text()).toBe("denied");
   });
 });
-
 describe("createWorker asset miss cache", () => {
   it("caches asset misses so steady SSR requests skip the binding", async () => {
     const calls: string[] = [];

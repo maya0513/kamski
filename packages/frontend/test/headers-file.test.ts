@@ -76,8 +76,8 @@ describe("writeStaticHeadersFile", () => {
       written: string[] = [];
     await writeStaticHeadersFile({
       outDir: join(root, "dist"),
-      publicDir: "public",
       root,
+      userSource: null,
       written,
     });
     expect(await readFile(join(root, "dist", "_headers"), "utf8")).toBe(frameworkOnly);
@@ -92,8 +92,8 @@ describe("writeStaticHeadersFile", () => {
     await writeFile(join(root, "public", "_headers"), user);
     await writeStaticHeadersFile({
       outDir: join(root, "dist"),
-      publicDir: "public",
       root,
+      userSource: user,
       written,
     });
     expect(await readFile(join(root, "dist", "_headers"), "utf8")).toBe(

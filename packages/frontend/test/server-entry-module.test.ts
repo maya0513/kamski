@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { assertServerEntryModule } from "../src/build/build.ts";
+import { assertServerEntryModule } from "../src/build/server-entry-module.ts";
 
 const fakeEntryModule = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
   endpointList: [],

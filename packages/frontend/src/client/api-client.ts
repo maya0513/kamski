@@ -13,6 +13,7 @@ import type {
   SseListener,
   SseSubscription,
 } from "./api-types.ts";
+import { DEFAULT_CSRF_COOKIE_NAME } from "./csrf-cookie.ts";
 import { createFormControls, type FormControls, type FormValuesOf } from "./form.ts";
 
 export {
@@ -153,8 +154,6 @@ function parseBody(text: string): unknown {
     return text;
   }
 }
-
-const DEFAULT_CSRF_COOKIE_NAME = "kamski_csrf";
 
 export function readCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE_NAME): string | null {
   if (typeof document === "undefined") {

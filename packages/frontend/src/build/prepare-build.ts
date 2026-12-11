@@ -1,5 +1,4 @@
 import { existsSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { collectBackendInputs, type BackendInputs } from "./backend-inputs.ts";
 import {
@@ -23,6 +22,7 @@ import { loadVite } from "./lazy-vite.ts";
 import { pageCacheModuleSource } from "./page-cache-source.ts";
 import { buildServerBundle } from "./server-bundle.ts";
 import { prepareWorkersVariants, type WorkersVariantPair } from "./workers-variants.ts";
+import { writeFileWithDirs } from "./write-file.ts";
 import { type KamskiConfig, resolveConfig } from "../config.ts";
 import { buildRouteManifest, type RouteManifest } from "../routing/manifest.ts";
 
@@ -58,6 +58,7 @@ export async function prepareBuildInputs(args: {
   onConfig?: ((config: KamskiConfig) => void) | undefined;
   onWorkersVariants?: ((count: number) => void) | undefined;
   beforeWorkDirWrites?: (() => Promise<void>) | undefined;
+  pageCacheGeneration?: string | undefined;
 }): Promise<PreparedBuildInputs> {
   const { root, workDir } = args;
   const config = await loadAppConfig(root);
@@ -65,33 +66,37 @@ export async function prepareBuildInputs(args: {
   const routesAbs = join(root, config.routesDir),
     islandsAbs = join(root, config.islandsDir),
     framework = frameworkEntries(),
-    routeFiles = await scanFiles(routesAbs),
-    manifest = buildRouteManifest(routeFiles),
-    backendInputs = await collectBackendInputs(root, config),
-    feedsFiles = await scanFeedFiles(root, config),
-    islandFiles = await scanIslandFiles(islandsAbs);
+    [routeFiles, backendInputs, feedsFiles, islandFiles] = await Promise.all([
+      scanFiles(routesAbs),
+      collectBackendInputs(root, config),
+      scanFeedFiles(root, config),
+      scanIslandFiles(islandsAbs),
+    ]),
+    manifest = buildRouteManifest(routeFiles);
   assertUniqueIslandNames(islandFiles);
   await assertIslandDefaultExports({ files: islandFiles, islandsAbs });
   await args.beforeWorkDirWrites?.();
-  const variantPairs = await prepareWorkersVariants({ config, root, workDir });
+  const alias = frameworkAlias(framework, backendInputs.backend),
+    [variantPairs, images] = await Promise.all([
+      prepareWorkersVariants({ config, root, workDir }),
+      generateImages({
+        config,
+        frameworkInternal: framework.internal,
+        manifestFile: join(workDir, "images.ts"),
+        root,
+        stagingDir: workDir,
+      }),
+      writeFileWithDirs(join(workDir, "page-cache.ts"), pageCacheModuleSource(framework.internal)),
+      generateClientModuleEarly({
+        buildBundle: async (entry, bundleOutDir) => {
+          await buildServerBundle({ alias, entry, outDir: bundleOutDir, root });
+        },
+        endpointsAbsDir: backendInputs.endpointsAbsDir,
+        endpointsFiles: backendInputs.endpointsFiles,
+        workDir,
+      }),
+    ]);
   args.onWorkersVariants?.(variantPairs.length);
-  await writeFile(join(workDir, "page-cache.ts"), pageCacheModuleSource(framework.internal));
-  const images = await generateImages({
-    config,
-    frameworkInternal: framework.internal,
-    manifestFile: join(workDir, "images.ts"),
-    root,
-    stagingDir: workDir,
-  });
-  const alias = frameworkAlias(framework, backendInputs.backend);
-  await generateClientModuleEarly({
-    buildBundle: async (entry, bundleOutDir) => {
-      await buildServerBundle({ alias, entry, outDir: bundleOutDir, root });
-    },
-    endpointsAbsDir: backendInputs.endpointsAbsDir,
-    endpointsFiles: backendInputs.endpointsFiles,
-    workDir,
-  });
   const serverEntry = await writeServerEntry({
     backendInputs,
     config,
@@ -102,6 +107,7 @@ export async function prepareBuildInputs(args: {
     islandsAbs,
     manifest,
     openapi: args.includeOpenApi ? openapiArg(config) : null,
+    pageCacheGeneration: args.pageCacheGeneration,
     pages: manifest.routes,
     root,
     workDir,

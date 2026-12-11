@@ -5,17 +5,14 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  buildApp,
-  frameworkEntries,
-  islandEntrySource,
-  loadAppConfig,
-  loaderEntrySource,
-  scanFiles,
-  serverEntrySource,
-  type ServerEntryModule,
-} from "../src/build/build.ts";
+import { buildApp } from "../src/build/build.ts";
+import { scanFiles } from "../src/build/build-helpers.ts";
+import { islandEntrySource, loaderEntrySource } from "../src/build/entry-sources.ts";
+import { frameworkEntries } from "../src/build/framework-paths.ts";
+import { loadAppConfig } from "../src/build/prepare-build.ts";
+import type { ServerEntryModule } from "../src/build/server-entry-module.ts";
 import { copyFixture, here } from "./fixture-helpers.ts";
+import { serverEntryWith } from "./server-entry-helpers.ts";
 
 const execFileAsync = promisify(execFile);
 const mini = join(here, "fixtures", "mini"),
@@ -23,27 +20,11 @@ const mini = join(here, "fixtures", "mini"),
   miniEmptyConfig = join(here, "fixtures", "mini-empty-config"),
   miniMode = join(here, "fixtures", "mini-mode");
 
-function entrySourceWith(overrides: Partial<Parameters<typeof serverEntrySource>[0]> = {}): string {
-  return serverEntrySource({
-    appFile: null,
-    endpointsAbsDir: "/app/endpoints",
-    endpointsFiles: [],
-    errorFile: null,
+function entrySourceWith(overrides: Parameters<typeof serverEntryWith>[0] = {}): string {
+  return serverEntryWith({
     feedsAbsDir: "/app/feeds",
     feedsFiles: [],
-    frameworkInternal: "/fw/internal.ts",
-    frameworkMarkdown: "/fw/render/markdown.ts",
-    pageCacheFile: "/app/.kamski/page-cache.ts",
     imagesManifestFile: "/app/.kamski/images.ts",
-    islandFiles: [],
-    islandsAbsDir: "/app/islands",
-    layouts: [],
-    notfoundFile: null,
-    openapi: null,
-    pages: [],
-    root: "/app",
-    routesDir: "routes",
-    serverFile: null,
     ...overrides,
   });
 }
@@ -224,6 +205,17 @@ describe("buildApp", () => {
     const html = await readFile(join(plain, "dist", "index.html"), "utf8");
     expect(html).toContain("plain page");
     expect(html).not.toContain("<script");
+  }, 60_000);
+
+  it("merges a user public/_headers into the built headers file", async () => {
+    const app = await copyFixture("mini-plain");
+    await mkdir(join(app, "public"), { recursive: true });
+    await writeFile(join(app, "public", "_headers"), "/static/*\n\tCache-Control: public\n");
+    const result = await buildApp(app);
+    const headers = await readFile(join(app, "dist", "_headers"), "utf8");
+    expect(headers).toContain("Referrer-Policy: same-origin");
+    expect(headers).toContain("/static/*\n\tCache-Control: public\n");
+    expect(result.written.filter((file) => file === join("dist", "_headers"))).toHaveLength(1);
   }, 60_000);
 
   it("rejects duplicate island names across subdirectories", async () => {

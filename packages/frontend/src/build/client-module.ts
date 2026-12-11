@@ -1,8 +1,8 @@
-import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { BodyFieldShape } from "@kamski-js/backend";
 import { discoveryEntrySource } from "./generated-sources.ts";
+import { writeFileWithDirs } from "./write-file.ts";
 
 export function clientModuleSource(args: {
   endpoints: {
@@ -104,7 +104,7 @@ export async function generateClientModuleEarly(args: {
     return;
   }
   const entry = join(args.workDir, "entry-discovery.ts");
-  await writeFile(entry, discoveryEntrySource(args.endpointsFiles, args.endpointsAbsDir));
+  await writeFileWithDirs(entry, discoveryEntrySource(args.endpointsFiles, args.endpointsAbsDir));
   const outDir = join(args.workDir, "discovery");
   await args.buildBundle(entry, outDir);
   const mod: unknown = await import(pathToFileURL(join(outDir, "entry-discovery.js")).href);
@@ -120,7 +120,7 @@ export async function writeClientModule(
   if (endpointList.length === 0) {
     return;
   }
-  await writeFile(
+  await writeFileWithDirs(
     join(workDir, "client.ts"),
     clientModuleSource({
       endpoints: endpointList.map((ep) => ({

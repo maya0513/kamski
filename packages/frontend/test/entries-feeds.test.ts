@@ -1,27 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { serverEntrySource } from "../src/build/server-entry.ts";
+import { serverEntryWith } from "./server-entry-helpers.ts";
 
 function entryWithFeeds(feedsFiles: string[]): string {
-  return serverEntrySource({
-    appFile: null,
-    endpointsAbsDir: "/app/endpoints",
-    endpointsFiles: [],
-    errorFile: null,
+  return serverEntryWith({
     feedsAbsDir: "/app/feeds",
     feedsFiles,
-    frameworkInternal: "/fw/internal.ts",
-    frameworkMarkdown: "/fw/render/markdown.ts",
-    pageCacheFile: "/app/.kamski/page-cache.ts",
     imagesManifestFile: "/app/.kamski/images.ts",
-    islandFiles: [],
-    islandsAbsDir: "/app/islands",
-    layouts: [],
-    notfoundFile: null,
-    openapi: null,
     pages: [{ pattern: "/", file: "index.tsx" }],
-    root: "/app",
-    routesDir: "routes",
-    serverFile: null,
   });
 }
 
@@ -43,24 +28,7 @@ describe("serverEntrySource feed wiring", () => {
   });
 
   it("defaults the feeds directory and the manifest path from the root", () => {
-    const source = serverEntrySource({
-      appFile: null,
-      endpointsAbsDir: "/app/endpoints",
-      endpointsFiles: [],
-      errorFile: null,
-      frameworkInternal: "/fw/internal.ts",
-      frameworkMarkdown: "/fw/render/markdown.ts",
-      pageCacheFile: "/app/.kamski/page-cache.ts",
-      islandFiles: [],
-      islandsAbsDir: "/app/islands",
-      layouts: [],
-      notfoundFile: null,
-      openapi: null,
-      pages: [{ pattern: "/", file: "index.tsx" }],
-      root: "/app",
-      routesDir: "routes",
-      serverFile: null,
-    });
+    const source = serverEntryWith({ pages: [{ pattern: "/", file: "index.tsx" }] });
     expect(source).toContain('import { imageManifest } from "/app/.kamski/images.ts";');
   });
 });

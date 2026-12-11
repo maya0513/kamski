@@ -1,11 +1,13 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import {
   assertIslandDefaultExports,
   assertNoPublicSsrCollisions,
+  copyPublicFiles,
+  isSkippedScanDirectory,
   islandFileHasDefaultExport,
   partitionRendered,
 } from "../src/build/build-helpers.ts";
@@ -247,5 +249,58 @@ describe("writeClientModule", () => {
     expect(source).toContain(
       '{ key: "POST /api/custom", method: "POST", path: "/api/custom", formUnavailable: true }',
     );
+  });
+});
+
+describe("isSkippedScanDirectory", () => {
+  it("skips generated, dependency and test directories plus configured output dirs", () => {
+    const config = { outDir: "dist", publicDir: "public" };
+    for (const dir of [
+      "dist",
+      "public",
+      "node_modules",
+      "coverage",
+      "test",
+      ".kamski",
+      "lib/node_modules",
+      "lib/coverage",
+      "lib/.hidden",
+    ]) {
+      expect(isSkippedScanDirectory(dir, config)).toBe(true);
+    }
+    for (const dir of ["lib", "lib/test", "routes", "build"]) {
+      expect(isSkippedScanDirectory(dir, config)).toBe(false);
+    }
+    expect(isSkippedScanDirectory("build/out", { outDir: "build/out", publicDir: "static" })).toBe(
+      true,
+    );
+    expect(isSkippedScanDirectory("dist", { outDir: "build/out", publicDir: "static" })).toBe(
+      false,
+    );
+  });
+});
+
+describe("copyPublicFiles", () => {
+  it("copies the scanned files except _headers and records them", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-public-"));
+    await mkdir(join(root, "public", "nested"), { recursive: true });
+    await writeFile(join(root, "public", "robots.txt"), "robots");
+    await writeFile(join(root, "public", "nested", "style.css"), "body {}");
+    await writeFile(join(root, "public", "_headers"), "/x\n\tX-Test: 1\n");
+    const written: string[] = [];
+    await copyPublicFiles({
+      files: ["_headers", "nested/style.css", "robots.txt"],
+      outDir: join(root, "dist"),
+      publicDir: "public",
+      root,
+      written,
+    });
+    expect(await readFile(join(root, "dist", "robots.txt"), "utf8")).toBe("robots");
+    expect(await readFile(join(root, "dist", "nested", "style.css"), "utf8")).toBe("body {}");
+    expect(existsSync(join(root, "dist", "_headers"))).toBe(false);
+    expect(written.toSorted()).toEqual([
+      join("dist", "nested", "style.css"),
+      join("dist", "robots.txt"),
+    ]);
   });
 });

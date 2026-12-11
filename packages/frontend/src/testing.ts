@@ -5,6 +5,7 @@ import {
   type NotFoundResult,
   type RedirectResult,
 } from "./routing/load.ts";
+import { DEFAULT_CSRF_COOKIE_NAME } from "./client/csrf-cookie.ts";
 
 export { isNotFoundResult, isRedirectResult, resolveLoadOutcome } from "./routing/load.ts";
 export type { LoadOutcome } from "./routing/load.ts";
@@ -39,8 +40,6 @@ export type TestFetch = (url: string, init?: RequestInit) => Promise<Response>;
 export interface CsrfMirrorOptions {
   csrfCookieName?: string;
 }
-
-const DEFAULT_CSRF_COOKIE_NAME = "kamski_csrf";
 
 export function mirrorCsrfCookie(fetchFn: TestFetch, options?: CsrfMirrorOptions): TestFetch {
   const cookieName = options?.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME,

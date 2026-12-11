@@ -1,11 +1,15 @@
-import { cp, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { BackendInputs } from "./backend-inputs.ts";
 import type { FeedOutput } from "./feed.ts";
 import type { FrameworkAlias, FrameworkEntries } from "./framework-paths.ts";
 import type { OpenApiOptions } from "@kamski-js/backend";
 import { stripQuery, type RenderedRoute } from "./build-helpers.ts";
-import { recordWritten, writeTrackedFile } from "./write-file.ts";
+import {
+  copyFileWithDirs,
+  recordWritten,
+  writeFileWithDirs,
+  writeTrackedFile,
+} from "./write-file.ts";
 import { baseViteOptions, type ViteBuildOutput } from "./server-bundle.ts";
 import { loadVite } from "./lazy-vite.ts";
 import { navigationSpread } from "../routing/navigation.ts";
@@ -110,10 +114,11 @@ async function copyGeneratedImages(args: {
   root: string;
   written: string[];
 }): Promise<void> {
-  if (args.files.length === 0) {
-    return;
-  }
-  await cp(join(args.workDir, "images"), join(args.outDir, "images"), { recursive: true });
+  await Promise.all(
+    args.files.map(async (file) => {
+      await copyFileWithDirs(join(args.workDir, file), join(args.outDir, file));
+    }),
+  );
   recordWritten(
     args.written,
     args.root,
@@ -168,11 +173,10 @@ export async function writeServerEntry(args: {
   islandsAbs: string;
   openapi: OpenApiOptions | null;
   dev?: boolean | undefined;
+  pageCacheGeneration?: string | undefined;
 }): Promise<string> {
-  const serverEntry = join(args.workDir, "entry-server.tsx");
-  await writeFile(
-    serverEntry,
-    serverEntrySource({
+  const serverEntry = join(args.workDir, "entry-server.tsx"),
+    source = serverEntrySource({
       appFile: args.manifest.appFile,
       endpointsAbsDir: args.backendInputs.endpointsAbsDir,
       endpointsFiles: args.backendInputs.endpointsFiles,
@@ -189,15 +193,18 @@ export async function writeServerEntry(args: {
       notfoundFile: args.manifest.notfoundFile,
       openapi: args.openapi,
       pageCacheFile: join(args.workDir, "page-cache.ts"),
-      pageCacheGeneration: pageCacheGenerationId(),
+      pageCacheGeneration: args.pageCacheGeneration ?? pageCacheGenerationId(),
       pages: args.pages,
       root: args.root,
       routesDir: args.config.routesDir,
       serverFile: args.backendInputs.serverFile,
       dev: args.dev,
     }),
-  );
-  await writeFile(join(args.workDir, "types.d.ts"), routeTypesSource({ pages: args.pages }));
+    types = routeTypesSource({ pages: args.pages });
+  await Promise.all([
+    writeFileWithDirs(serverEntry, source),
+    writeFileWithDirs(join(args.workDir, "types.d.ts"), types),
+  ]);
   return serverEntry;
 }
 
@@ -214,17 +221,19 @@ export async function writeClientEntries(args: {
   navigation: boolean;
 }): Promise<ClientEntries> {
   const islandInputs: Record<string, string> = {};
-  for (const file of args.islandFiles) {
-    const name = islandNameFromFile(file);
-    const entry = join(args.workDir, `entry-island-${name}.tsx`);
-    await writeFile(entry, islandEntrySource(join(args.islandsAbs, file)));
-    islandInputs[`islands/${name}`] = entry;
-  }
   const loaderEntry = join(args.workDir, "entry-client.tsx");
-  await writeFile(
-    loaderEntry,
-    loaderEntrySource(args.frameworkClient, { navigation: args.navigation }),
-  );
+  await Promise.all([
+    ...args.islandFiles.map(async (file) => {
+      const name = islandNameFromFile(file);
+      const entry = join(args.workDir, `entry-island-${name}.tsx`);
+      islandInputs[`islands/${name}`] = entry;
+      await writeFileWithDirs(entry, islandEntrySource(join(args.islandsAbs, file)));
+    }),
+    writeFileWithDirs(
+      loaderEntry,
+      loaderEntrySource(args.frameworkClient, { navigation: args.navigation }),
+    ),
+  ]);
   return { islandInputs, loaderEntry };
 }
 

@@ -1,6 +1,7 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { resolveConfig, type KamskiConfig } from "../config.ts";
+import { writeFileWithDirs } from "./write-file.ts";
 
 export interface BuildManifest {
   config: KamskiConfig;
@@ -18,7 +19,7 @@ export function buildManifestPath(root: string): string {
 
 export async function writeBuildManifest(root: string, manifest: BuildManifest): Promise<void> {
   const body = { version: BUILD_MANIFEST_VERSION, ...manifest };
-  await writeFile(buildManifestPath(root), `${JSON.stringify(body, null, 2)}\n`);
+  await writeFileWithDirs(buildManifestPath(root), `${JSON.stringify(body, null, 2)}\n`);
 }
 
 function unusableBuildOutput(root: string, reason: string): Error {
