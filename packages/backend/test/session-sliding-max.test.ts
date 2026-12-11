@@ -271,3 +271,58 @@ describe("updateSession under the absolute cap", () => {
     }
   });
 });
+
+describe("sliding expiration cap id shape", () => {
+  it("rejects ids whose creation-time prefix is not plain digits", async () => {
+    const store = createMemorySessionStore<Data>(),
+      capped = manager(store),
+      now = vi.spyOn(Date, "now").mockReturnValue(T0);
+    try {
+      const malformed = [`${T0}.`, `${T0} .abc`];
+      await Promise.all(
+        malformed.map(async (id) => {
+          await store.set(id, { userId: "7" }, { ttlSeconds: 3600 });
+          const request = requestWithCookie(signedPair(id));
+          await expect(capped.readSession(request)).resolves.toBeNull();
+          await expect(store.get(id)).resolves.toBeUndefined();
+        }),
+      );
+      const spaced = ` ${T0}.abc`;
+      await store.set(spaced, { userId: "7" }, { ttlSeconds: 3600 });
+      await capped.updateSession(spaced, { userId: "8" });
+      await expect(store.get(spaced)).resolves.toBeUndefined();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("deletes without writing when updating at exactly the cap", async () => {
+    const inner = createMemorySessionStore<Data>();
+    let sets = 0,
+      deletes = 0;
+    const store: SessionStore<Data> = {
+        delete: async (id: string): Promise<void> => {
+          deletes += 1;
+          await inner.delete(id);
+        },
+        get: async (id: string) => inner.get(id),
+        set: async (id: string, data: Data, options): Promise<void> => {
+          sets += 1;
+          await inner.set(id, data, options);
+        },
+      },
+      sessions = manager(store),
+      now = vi.spyOn(Date, "now").mockReturnValue(T0);
+    try {
+      const { session } = await sessions.createSession({ userId: "7" });
+      sets = 0;
+      now.mockReturnValue(T0 + 5400 * 1000);
+      await sessions.updateSession(session.id, { userId: "8" });
+      expect(deletes).toBe(1);
+      expect(sets).toBe(0);
+      await expect(inner.get(session.id)).resolves.toBeUndefined();
+    } finally {
+      now.mockRestore();
+    }
+  });
+});

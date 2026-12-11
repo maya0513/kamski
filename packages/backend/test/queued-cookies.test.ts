@@ -33,5 +33,6 @@ describe("queued response set cookies", () => {
       second = queuedSetCookieRegistry(host);
     expect(second).toBe(first);
     expect(queuedSetCookieRegistry({})).not.toBe(first);
+    expect(Object.getOwnPropertySymbols(host)).toEqual([Symbol.for("kamski.queuedSetCookies")]);
   });
 });

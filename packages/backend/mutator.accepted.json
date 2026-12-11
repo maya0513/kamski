@@ -11,10 +11,6 @@
     "reason": "等価: 共有の空集合の代わりに新しい空集合を返しても、呼び出し側は has() でしか使わないため観測できない",
     "where": "src/routing/match.ts:89:10 keys.size === 0 -> false"
   },
-  "14umbis882j": {
-    "reason": "等価: リクエスト内での検証結果の再利用に過ぎず、検証結果自体は変わらない。メモの有無は観測できない",
-    "where": "src/session.ts:137:7 verifiedIds.set(request, pending); -> ;"
-  },
   "15vpr9tlgg": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/match.ts:7:31 { return segment; } -> {}"
@@ -30,14 +26,6 @@
   "18zy73wnvem": {
     "reason": "等価: スキーマごとの配列キー集合は決定的に再計算でき、呼び出し側は返された集合を has() でしか使わない。キャッシュの有無は観測できない",
     "where": "src/routing/match.ts:69:29 { return cached; } -> {}"
-  },
-  "1ck8cs9kwc": {
-    "reason": "等価: ドットを含まない値は秘密鍵なしには署名検証を通らないため、早期 return を消しても検証失敗で同じく null を返す",
-    "where": "src/session.ts:147:9 dot === -1 -> false"
-  },
-  "1dopt6eex5l": {
-    "reason": "観測不能: インポートした鍵はクロージャ内に閉じ、exportKey はどこからも呼ばれないため、extractable の値は外部から観測できない",
-    "where": "src/session.ts:135:7 false -> true"
   },
   "1duraqzquod": {
     "reason": "等価: 非文字列 data の早期削除を消しても、直後の JSON.parse が失敗して catch 側で同じ行を削除し undefined を返すため観測結果は変わらない",
@@ -67,6 +55,10 @@
     "reason": "等価: パラメータ名のパターンは ASCII 文字クラスのみで構成され、u フラグの有無は一致結果を変えない",
     "where": "src/routing/path.ts:6:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
   },
+  "1posbqkl3ma": {
+    "reason": "等価: パターンは ASCII の数字だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/session-sliding.ts:53:8 /^\\d+$/u -> /^\\d+$/"
+  },
   "1pzxlbh6q5q": {
     "reason": "等価: mimeEssence の結果は比較の両辺に同じ変換がかかるため、toLowerCase を toUpperCase に変えても等値比較の結果は変わらない",
     "where": "src/validation/composite.ts:164:25 toLowerCase -> toUpperCase"
@@ -87,13 +79,13 @@
     "reason": "等価: パターンは ASCII の文字クラスと先読みだけで、u フラグの有無は一致結果を変えない",
     "where": "src/routing/match.ts:4:24 /%(?![0-9A-Fa-f]{2})/u -> /%(?![0-9A-Fa-f]{2})/"
   },
+  "1v2hkv6jsrl": {
+    "reason": "等価: dot が 0 のとき接頭辞は空文字列で数字判定に落ち、dot が -1 のときはどちらの条件でも真になるため、判定結果は変わらない",
+    "where": "src/session-sliding.ts:49:7 dot <= 0 -> false"
+  },
   "1xgm504l6py": {
     "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない。途中に try/catch や値による分岐はない",
     "where": "src/endpoints/body.ts:66:18 await readChunks(body.getReader(), { chunks: [], limit, tot… -> readChunks(body.getReader(), { chunks: [], limit, total: 0 …"
-  },
-  "1ybsx1qpqbj": {
-    "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
-    "where": "src/session.ts:126:9 signCache.size >= SIGN_CACHE_LIMIT -> true"
   },
   "1z5s40t0o0b": {
     "reason": "等価: JSON.parse の catch ブロックを空にしても関数は暗黙に undefined を返し、壊れた値の扱いは変わらない",
@@ -111,33 +103,21 @@
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/match.ts:7:25 \"%\" -> \"\""
   },
-  "249xsq42v9l": {
-    "reason": "等価: async 関数は返した Promise を平坦化するため、await を外しても issueCsrfToken の結果は変わらない",
-    "where": "src/session.ts:163:19 await sign(`csrf:${sessionId}`) -> sign(`csrf:${sessionId}`)"
-  },
-  "24cziayo0yb": {
-    "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
-    "where": "src/session.ts:126:45 { signCache.clear(); } -> {}"
-  },
   "26bffih225p": {
     "reason": "等価: header が null のとき Number(null) は 0 で、limit が非負なら 0 > limit は偽となり、本来の return false と一致する。header がある場合は条件自体が偽で変わらない",
     "where": "src/endpoints/body.ts:39:7 header === null -> false"
-  },
-  "26nnkcftgeh": {
-    "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
-    "where": "src/session.ts:126:9 signCache.size >= SIGN_CACHE_LIMIT -> signCache.size > SIGN_CACHE_LIMIT"
   },
   "279ukeeslvz": {
     "reason": "等価: rest セグメントは最終位置でなければならず、後続セグメントの解析前に parsePath が例外を投げるため、この names.add が重複検出に使われることはない",
     "where": "src/routing/path.ts:17:5 names.add(name); -> ;"
   },
+  "2ej0niyuh2e": {
+    "reason": "等価: リクエスト内での検証結果の再利用に過ぎず、再検証しても同じセッション ID が返る。メモの有無は観測できない",
+    "where": "src/session.ts:210:9 pending === undefined -> true"
+  },
   "2eml2s0fteq": {
     "reason": "等価: sortKey はメソッド・パス・ファイルを含み、重複は宣言時に弾かれるため等しいキーの組は存在しない。< と <= で並び替え結果は変わらない",
     "where": "src/routing/route-table.ts:83:38 sortKey(a) < sortKey(b) -> sortKey(a) <= sortKey(b)"
-  },
-  "2wyuuf62rz": {
-    "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
-    "where": "src/session.ts:127:7 signCache.clear(); -> ;"
   },
   "3y5o8rw5ws": {
     "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない。途中に try/catch や値による分岐はない",
@@ -147,17 +127,9 @@
     "reason": "等価: timingSafeEqual は長さの差を diff の初期値に含み、ループは最大長まで走査する。長さ一致の事前判定を常に真にしても、max を min にしても、上限を <= にしても、長さが異なる場合は初期 diff=1 が残り、同じ長さの場合は全バイトを比較するため、比較結果は変わらない",
     "where": "src/session.ts:63:23 max -> min"
   },
-  "51ulmkatjl": {
-    "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
-    "where": "src/session.ts:129:5 signCache.set(payload, result); -> ;"
-  },
   "5a2flnj4r5": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/match.ts:7:7 !segment.includes(\"%\") -> false"
-  },
-  "ahrqsdtxm7": {
-    "reason": "等価: ドットを含まない値は秘密鍵なしには署名検証を通らないため、早期 return を消しても検証失敗で同じく null を返す",
-    "where": "src/session.ts:147:21 { return null; } -> {}"
   },
   "andcy2ygka": {
     "reason": "等価: ルートインデックスのキャッシュ有無は性能のみに影響し、毎回再構築しても返る候補集合は変わらない",
@@ -167,28 +139,28 @@
     "reason": "等価: 同一インスタンスの重複掲載は名前の重複として seenNames が必ず検出する。Requirement.name は readonly な通常プロパティで requirement() が生成するため、同一インスタンスが別の名前で現れることはなく、seen による同一性判定は名前判定に包含される。seen.add を消しても判定結果は変わらない。前回全件実行での killed は無関係なテストの負荷時失敗による判定汚染で、単独再実行（--only）では Survived を確認した",
     "where": "src/endpoints/declaration-checks.ts:75:5 seen.add(req); -> ;"
   },
+  "gnobx88k1s": {
+    "reason": "等価: createdAt が 0 のセッションは上限がとうに過ぎており、この条件の真偽どちらでも失効として扱われる",
+    "where": "src/session-sliding.ts:57:45 createdAt > 0 -> createdAt >= 0"
+  },
   "iszrmyf2o8": {
     "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない",
     "where": "src/endpoints/endpoint.ts:384:21 await callHandler(input, ctx, resolved) -> callHandler(input, ctx, resolved)"
-  },
-  "n7eb4e52s0": {
-    "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
-    "where": "src/session.ts:120:31 { return cached; } -> {}"
-  },
-  "q0p0e8m5q9": {
-    "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
-    "where": "src/session.ts:126:9 signCache.size >= SIGN_CACHE_LIMIT -> signCache.size < SIGN_CACHE_LIMIT"
-  },
-  "wb5dljvo52": {
-    "reason": "等価: 署名結果のメモ化に過ぎない。キャッシュがヒットしてもミスしても返る署名は同一で、上限到達時の clear の条件や set の有無は観測できる振る舞いを変えない",
-    "where": "src/session.ts:126:9 signCache.size >= SIGN_CACHE_LIMIT -> false"
   },
   "wc2ygcann": {
     "reason": "等価: スキーマごとの配列キー集合は決定的に再計算でき、呼び出し側は返された集合を has() でしか使わない。キャッシュの有無は観測できない",
     "where": "src/routing/match.ts:73:3 arrayKeysCache.set(schema, keys); -> ;"
   },
-  "yqtut0d1ao": {
-    "reason": "等価: リクエスト内での検証結果の再利用に過ぎず、検証結果自体は変わらない。メモの有無は観測できない",
-    "where": "src/session.ts:135:9 pending === undefined -> true"
+  "wnxrmr67td": {
+    "reason": "等価: リクエスト内での検証結果の再利用に過ぎず、再検証しても同じセッション ID が返る。メモの有無は観測できない",
+    "where": "src/session.ts:212:7 verifiedIds.set(request, pending); -> ;"
+  },
+  "wo2rhqgy3j": {
+    "reason": "等価: dot が 0 のとき接頭辞は空文字列で数字判定に落ち、dot が -1 のときはどちらの条件でも真になるため、判定結果は変わらない",
+    "where": "src/session-sliding.ts:49:7 dot <= 0 -> dot < 0"
+  },
+  "zwcje9jxhb": {
+    "reason": "等価: createdAt が 0 のセッションは上限がとうに過ぎており、この条件の真偽どちらでも失効として扱われる",
+    "where": "src/session-sliding.ts:57:45 createdAt > 0 -> true"
   }
 }

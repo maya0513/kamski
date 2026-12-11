@@ -28,6 +28,8 @@ describe("pageCacheSource", () => {
     expect(lines).toContain(
       "      bindPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv));",
     );
+    expect(lines.join("\n")).not.toContain("devPageCachePrefix");
+    expect(lines.join("\n")).not.toContain("createPrefixedPageCacheStore");
   });
 
   it("resolves the declared store in dev behind a per-build key prefix", () => {
