@@ -185,7 +185,7 @@ describe("frontend client security coverage", () => {
         id: 0,
         name: "X",
         props: serialize({}),
-        src: "/home/maya0513/workspace/kamski/packages/frontend/src/client/navigation.ts",
+        src: new URL("../src/client/navigation.ts", import.meta.url).pathname,
         trigger: "load",
       },
     ]);
