@@ -67,7 +67,9 @@ describe("assertServerEntryModule", () => {
     ]) {
       const mod = fakeEntryModule({ [name]: undefined });
       expect(() => assertServerEntryModule(mod)).toThrow(
-        `kamski server entry is missing the ${name} function`,
+        new TypeError(
+          `kamski server entry is missing the ${name} function: the generated entry does not match this version of the framework`,
+        ),
       );
     }
   });

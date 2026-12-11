@@ -141,7 +141,9 @@ describe("markdownRoute", () => {
     expect(() => markdownRoute("---\nprerender: false\n---\n")).toThrow(
       "prerender is no longer supported",
     );
-    expect(() => markdownRoute("---\nmeta: hello\n---\n")).toThrow("meta must be a map");
+    expect(() => markdownRoute("---\nmeta: hello\n---\n")).toThrow(
+      new TypeError("frontmatter: meta must be an object (frontmatter)"),
+    );
     expect(() => markdownRoute("---\nmeta:\n  og: x\n---\n")).toThrow('unknown meta field "og"');
     expect(() => markdownRoute("---\nmeta:\n  description: 3\n---\n")).toThrow(
       "meta.description must be a string",

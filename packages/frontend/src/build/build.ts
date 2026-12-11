@@ -129,7 +129,7 @@ const SERVER_ENTRY_FUNCTIONS = [
 
 export function assertServerEntryModule(value: unknown): ServerEntryModule {
   if (typeof value !== "object" || value === null) {
-    throw new Error("kamski server entry must be an object");
+    throw new TypeError("kamski server entry must be an object");
   }
   const entry = value as Record<string, unknown>;
   for (const name of SERVER_ENTRY_FUNCTIONS) {
@@ -140,25 +140,25 @@ export function assertServerEntryModule(value: unknown): ServerEntryModule {
     }
   }
   if (entry.bindEnv !== undefined && typeof entry.bindEnv !== "function") {
-    throw new Error("kamski server entry bindEnv must be a function");
+    throw new TypeError("kamski server entry bindEnv must be a function");
   }
   if (typeof entry.pageModes !== "object" || entry.pageModes === null) {
-    throw new Error("kamski server entry pageModes must be an object");
+    throw new TypeError("kamski server entry pageModes must be an object");
   }
   if (!Array.isArray(entry.endpointList)) {
     throw new TypeError("kamski server entry endpointList must be an array");
   }
   if (typeof entry.features !== "object" || entry.features === null) {
-    throw new Error("kamski server entry features must be an object");
+    throw new TypeError("kamski server entry features must be an object");
   }
   if (entry.middleware !== null && typeof entry.middleware !== "function") {
-    throw new Error("kamski server entry middleware must be a function or null");
+    throw new TypeError("kamski server entry middleware must be a function or null");
   }
   if (entry.hooks !== null && typeof entry.hooks !== "object") {
-    throw new Error("kamski server entry hooks must be an object or null");
+    throw new TypeError("kamski server entry hooks must be an object or null");
   }
   if (entry.openApiDocument !== null && typeof entry.openApiDocument !== "object") {
-    throw new Error("kamski server entry openApiDocument must be an object or null");
+    throw new TypeError("kamski server entry openApiDocument must be an object or null");
   }
   return value as ServerEntryModule;
 }

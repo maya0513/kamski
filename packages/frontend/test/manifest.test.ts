@@ -321,19 +321,25 @@ describe("assertRouteModuleDeclarations declaration kinds", () => {
   it("rejects meta declarations that are not an object with string fields", () => {
     expect(() => {
       assertRouteModuleDeclarations("/", bogusModule({ meta: "x" }));
-    }).toThrow("page / must declare meta as an object");
+    }).toThrow("page /: meta must be an object");
     expect(() => {
       assertRouteModuleDeclarations("/", bogusModule({ meta: [] }));
-    }).toThrow("page / must declare meta as an object");
+    }).toThrow("page /: meta must be an object");
     expect(() => {
       assertRouteModuleDeclarations("/", bogusModule({ meta: null }));
-    }).toThrow("page / must declare meta as an object");
+    }).toThrow("page /: meta must be an object");
     expect(() => {
       assertRouteModuleDeclarations("/", bogusModule({ meta: { description: 1 } }));
-    }).toThrow("page / must declare meta.description as a string");
+    }).toThrow("page /: meta.description must be a string");
     expect(() => {
       assertRouteModuleDeclarations("/", bogusModule({ meta: { image: 2 } }));
-    }).toThrow("page / must declare meta.image as a string");
+    }).toThrow(new TypeError("page /: meta.image must be a string"));
+    expect(() => {
+      assertRouteModuleDeclarations("/", bogusModule({ meta: { og: "x" } }));
+    }).toThrow(new TypeError('page /: unknown meta field "og"'));
+    expect(() => {
+      assertRouteModuleDeclarations("/", bogusModule({ load: "x", mode: "ssg" }));
+    }).toThrow(TypeError);
   });
 
   it("rejects data and cache declarations that are not objects", () => {
@@ -361,6 +367,12 @@ describe("assertRouteModuleDeclarations declaration kinds", () => {
           streaming: true,
           title: "t",
         }),
+      );
+    }).not.toThrow();
+    expect(() => {
+      assertRouteModuleDeclarations(
+        "/live",
+        bogusModule({ meta: { description: undefined, image: undefined } }),
       );
     }).not.toThrow();
   });

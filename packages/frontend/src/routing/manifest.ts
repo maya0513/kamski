@@ -217,7 +217,7 @@ export function assertRouteModuleDeclarations(
   assertRouteModuleKinds(pattern, mod);
   const declaredMode: unknown = mod.mode;
   if (declaredMode !== undefined && declaredMode !== "ssg" && declaredMode !== "ssr") {
-    throw new Error(`page ${pattern} must declare mode as "ssg" or "ssr"`);
+    throw new TypeError(`page ${pattern} must declare mode as "ssg" or "ssr"`);
   }
   if ((pattern === "/404" || pattern === "/500") && mod.mode === "ssr") {
     throw new Error(
@@ -247,8 +247,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function assertObjectField(pattern: string, name: string, value: unknown): void {
   if (value !== undefined && !isRecord(value)) {
-    throw new Error(`page ${pattern} must declare ${name} as an object`);
+    throw new TypeError(`page ${pattern} must declare ${name} as an object`);
   }
+}
+
+export function assertPageMeta(value: unknown, context: string, suffix = ""): PageMeta {
+  if (!isRecord(value)) {
+    throw new TypeError(`${context} meta must be an object${suffix}`);
+  }
+  const meta: PageMeta = {};
+  for (const [key, field] of Object.entries(value)) {
+    if (key !== "description" && key !== "image") {
+      throw new TypeError(`${context} unknown meta field "${key}"${suffix}`);
+    }
+    if (field !== undefined && typeof field !== "string") {
+      throw new TypeError(`${context} meta.${key} must be a string${suffix}`);
+    }
+    if (field !== undefined && key === "description") {
+      meta.description = field;
+    } else if (field !== undefined) {
+      meta.image = field;
+    }
+  }
+  return meta;
 }
 
 function assertRouteModuleKinds(pattern: string, mod: RouteModule): void {
@@ -256,28 +277,20 @@ function assertRouteModuleKinds(pattern: string, mod: RouteModule): void {
     throw new TypeError(`page ${pattern} must default-export a component function`);
   }
   if (mod.load !== undefined && typeof mod.load !== "function") {
-    throw new Error(`page ${pattern} must export load as a function`);
+    throw new TypeError(`page ${pattern} must export load as a function`);
   }
   if (mod.getStaticPaths !== undefined && typeof mod.getStaticPaths !== "function") {
-    throw new Error(`page ${pattern} must export getStaticPaths as a function`);
+    throw new TypeError(`page ${pattern} must export getStaticPaths as a function`);
   }
   if (mod.streaming !== undefined && typeof mod.streaming !== "boolean") {
-    throw new Error(`page ${pattern} must declare streaming as a boolean`);
+    throw new TypeError(`page ${pattern} must declare streaming as a boolean`);
   }
   if (mod.title !== undefined && typeof mod.title !== "string") {
-    throw new Error(`page ${pattern} must declare title as a string`);
+    throw new TypeError(`page ${pattern} must declare title as a string`);
   }
   const meta: unknown = mod.meta;
   if (meta !== undefined) {
-    if (!isRecord(meta)) {
-      throw new Error(`page ${pattern} must declare meta as an object`);
-    }
-    if (meta.description !== undefined && typeof meta.description !== "string") {
-      throw new Error(`page ${pattern} must declare meta.description as a string`);
-    }
-    if (meta.image !== undefined && typeof meta.image !== "string") {
-      throw new Error(`page ${pattern} must declare meta.image as a string`);
-    }
+    assertPageMeta(meta, `page ${pattern}:`);
   }
   assertObjectField(pattern, "data", mod.data);
   assertObjectField(pattern, "cache", mod.cache);

@@ -1,6 +1,6 @@
 import { marked } from "marked";
 import { h, type ComponentType } from "preact";
-import type { PageMeta, RouteModule } from "../routing/manifest.ts";
+import { assertPageMeta, type RouteModule } from "../routing/manifest.ts";
 
 export interface Frontmatter {
   data: Record<string, unknown>;
@@ -180,7 +180,7 @@ export function markdownRoute(source: string, file?: string): RouteModule {
     mod.title = data.title;
   }
   if (data.meta !== undefined) {
-    mod.meta = pageMetaFrom(data.meta, file);
+    mod.meta = assertPageMeta(data.meta, "frontmatter:", ` (${whereOf(file)})`);
   }
   if (data.prerender !== undefined) {
     throw new Error(
@@ -194,27 +194,6 @@ export function markdownRoute(source: string, file?: string): RouteModule {
     mod.mode = data.mode;
   }
   return mod;
-}
-
-function pageMetaFrom(value: unknown, file: string | undefined): PageMeta {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error(`frontmatter: meta must be a map (${whereOf(file)})`);
-  }
-  const meta: PageMeta = {};
-  for (const [key, field] of Object.entries(value)) {
-    if (key !== "description" && key !== "image") {
-      throw new Error(`frontmatter: unknown meta field "${key}" (${whereOf(file)})`);
-    }
-    if (typeof field !== "string") {
-      throw new TypeError(`frontmatter: meta.${key} must be a string (${whereOf(file)})`);
-    }
-    if (key === "description") {
-      meta.description = field;
-    } else {
-      meta.image = field;
-    }
-  }
-  return meta;
 }
 
 function whereOf(file: string | undefined): string {
