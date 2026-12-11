@@ -182,7 +182,7 @@ export function runtimeFunctionsSource(): string[] {
     '  const wantsStream = mod.streaming === true && request.headers.get("x-kamski-navigation") === null;',
     "  const cacheDecl = mod.streaming === true ? undefined : pageCacheDecls.get(pattern);",
     "  if (cacheDecl !== undefined && requestMayUseCache(request, cacheDecl)) {",
-    "    const key = cacheKeyFor(pattern, pathname, { declaration: cacheDecl, request });",
+    String.raw`    const key = pageCacheGeneration + "\n" + cacheKeyFor(pattern, pathname, { declaration: cacheDecl, request });`,
     "    const hit = await ensurePageCacheStore().get(key);",
     "    if (hit !== undefined) return hit;",
     "    const outcome = await runLoad(pattern, mod, params, request);",

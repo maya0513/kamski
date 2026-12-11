@@ -37,6 +37,7 @@ interface ServerEntrySourceArgs {
   openapi: OpenApiOptions | null;
   serverFile: string | null;
   dev?: boolean | undefined;
+  pageCacheGeneration?: string;
   feedsFiles?: string[];
   feedsAbsDir?: string;
   imagesManifestFile?: string;
@@ -125,6 +126,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     ...feedsSource(feedsFiles),
     ...pageCacheSource(args.pageCacheFile, {
       dev: args.dev,
+      generation: args.pageCacheGeneration ?? crypto.randomUUID(),
       hasServerFile: args.serverFile !== null,
     }),
     "export const features = {",

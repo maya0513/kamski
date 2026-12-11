@@ -353,7 +353,7 @@ describe("page cache in dev", () => {
       const second = await fetch(`${base}/cached`);
       expect(await second.text()).toContain("cached count 1");
       expect(devSetKeys()).toHaveLength(1);
-      expect(devSetKeys()[0]).toMatch(/^dev:[^:]+:[^:]+:\/cached\n\/cached$/u);
+      expect(devSetKeys()[0]).toMatch(/^dev:[^:]+:[^:]+:[0-9a-f-]{36}\n\/cached\n\/cached$/u);
       const routeFile = join(app, "routes", "cached.tsx");
       const original = await readFile(routeFile, "utf8");
       await writeFile(routeFile, original.replace("cached count", "edited count"));

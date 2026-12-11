@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import { pageCacheModuleSource, pageCacheSource } from "../src/build/page-cache-source.ts";
+import { runtimeFunctionsSource } from "../src/build/runtime-source.ts";
 
 describe("pageCacheSource", () => {
   it("produces the exact page cache wiring lines without a server file", () => {
-    expect(pageCacheSource("/app/.kamski/page-cache.ts", { hasServerFile: false })).toEqual([
+    expect(
+      pageCacheSource("/app/.kamski/page-cache.ts", { generation: "gen-1", hasServerFile: false }),
+    ).toEqual([
+      'const pageCacheGeneration = "gen-1";',
       "const pageCacheDecls = new Map<string, NormalizedPageCache>();",
       "for (const [pattern, mod] of Object.entries(modules)) {",
       "  if (mod.cache !== undefined) {",
@@ -22,7 +26,10 @@ describe("pageCacheSource", () => {
   });
 
   it("resolves the declared store lazily with the worker env", () => {
-    const lines = pageCacheSource("/app/.kamski/page-cache.ts", { hasServerFile: true });
+    const lines = pageCacheSource("/app/.kamski/page-cache.ts", {
+      generation: "gen-1",
+      hasServerFile: true,
+    });
     expect(lines).toContain(
       'const pageCacheStoreDeclaration: unknown = Reflect.get(appServer, "pageCacheStore");',
     );
@@ -38,6 +45,7 @@ describe("pageCacheSource", () => {
   it("resolves the declared store in dev behind a per-build key prefix", () => {
     const lines = pageCacheSource("/app/.kamski/page-cache.ts", {
       dev: true,
+      generation: "gen-1",
       hasServerFile: true,
     });
     expect(lines).toContain("  assertPageCacheStoreDeclaration(pageCacheStoreDeclaration);");
@@ -69,6 +77,24 @@ describe("pageCacheModuleSource", () => {
         "}",
         "",
       ].join("\n"),
+    );
+  });
+});
+
+describe("page cache build generation", () => {
+  it("embeds the generation and prefixes runtime cache keys with it", () => {
+    const first = pageCacheSource("/app/.kamski/page-cache.ts", {
+        generation: "gen-a",
+        hasServerFile: false,
+      }),
+      second = pageCacheSource("/app/.kamski/page-cache.ts", {
+        generation: "gen-b",
+        hasServerFile: false,
+      });
+    expect(first).toContain('const pageCacheGeneration = "gen-a";');
+    expect(second).toContain('const pageCacheGeneration = "gen-b";');
+    expect(runtimeFunctionsSource()).toContain(
+      String.raw`    const key = pageCacheGeneration + "\n" + cacheKeyFor(pattern, pathname, { declaration: cacheDecl, request });`,
     );
   });
 });

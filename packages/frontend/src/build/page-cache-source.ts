@@ -18,9 +18,10 @@ export function pageCacheModuleSource(frameworkInternal: string): string {
 
 export function pageCacheSource(
   pageCacheFile: string,
-  options: { hasServerFile: boolean; dev?: boolean | undefined },
+  options: { hasServerFile: boolean; dev?: boolean | undefined; generation: string },
 ): string[] {
   const lines = [
+    `const pageCacheGeneration = ${JSON.stringify(options.generation)};`,
     "const pageCacheDecls = new Map<string, NormalizedPageCache>();",
     "for (const [pattern, mod] of Object.entries(modules)) {",
     "  if (mod.cache !== undefined) {",

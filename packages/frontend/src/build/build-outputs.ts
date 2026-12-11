@@ -188,6 +188,7 @@ export async function writeServerEntry(args: {
       notfoundFile: args.manifest.notfoundFile,
       openapi: args.openapi,
       pageCacheFile: join(args.workDir, "page-cache.ts"),
+      pageCacheGeneration: crypto.randomUUID(),
       pages: args.pages,
       root: args.root,
       routesDir: args.config.routesDir,
