@@ -148,11 +148,7 @@ function buildRouterIndex<T>(prepared: readonly PreparedRoute<T>[]): RouterIndex
       }
     }
   }
-  const byFirstSegment = new Map<string, PreparedRoute<T>[]>();
-  for (const [value, list] of staticFirst) {
-    byFirstSegment.set(value, [...list, ...paramFirst]);
-  }
-  return { byFirstSegment, paramFirst, root };
+  return { byFirstSegment: staticFirst, paramFirst, root };
 }
 
 export function createRouter<T>(routes: { pattern: string; value: T }[]): Router<T> {
@@ -160,20 +156,32 @@ export function createRouter<T>(routes: { pattern: string; value: T }[]): Router
     .map((route) => ({ ...route, segments: parsePattern(route.pattern) }))
     .toSorted((x, y) => compareSegments(x, y));
   const index = buildRouterIndex(prepared);
+  const findIn = (
+    candidates: readonly PreparedRoute<T>[],
+    parts: string[],
+  ): RouteMatch<T> | null => {
+    for (const route of candidates) {
+      const params = matchSegments(route.segments, parts);
+      if (params !== null) {
+        return { params, pattern: route.pattern, value: route.value };
+      }
+    }
+    return null;
+  };
   return {
     match(pathname: string): RouteMatch<T> | null {
       const parts = splitPathname(pathname);
-      const candidates =
-        parts.length === 0
-          ? index.root
-          : (index.byFirstSegment.get(parts[0] as string) ?? index.paramFirst);
-      for (const route of candidates) {
-        const params = matchSegments(route.segments, parts);
-        if (params !== null) {
-          return { params, pattern: route.pattern, value: route.value };
+      if (parts.length === 0) {
+        return findIn(index.root, parts);
+      }
+      const staticFirst = index.byFirstSegment.get(parts[0] as string);
+      if (staticFirst !== undefined) {
+        const found = findIn(staticFirst, parts);
+        if (found !== null) {
+          return found;
         }
       }
-      return null;
+      return findIn(index.paramFirst, parts);
     },
   };
 }
