@@ -24,18 +24,18 @@ export interface AsyncBoundaryProps {
   children: AsyncBoundaryTask;
 }
 
-export type BoundaryOutcome =
+type BoundaryOutcome =
   | { kind: "resolved"; content: ComponentChildren }
   | { kind: "error"; error: unknown };
 
-export interface BoundaryRecord {
+interface BoundaryRecord {
   id: number;
   generation: number;
   errorFallback: AsyncErrorFallback | undefined;
   outcome: Promise<BoundaryOutcome>;
 }
 
-export interface AsyncCollector {
+interface AsyncCollector {
   records: BoundaryRecord[];
   generation: number;
   register(
@@ -52,7 +52,7 @@ async function runBoundaryTask(task: () => Promise<ComponentChildren>): Promise<
   }
 }
 
-export function createAsyncCollector(): AsyncCollector {
+function createAsyncCollector(): AsyncCollector {
   const records: BoundaryRecord[] = [];
   const collector: AsyncCollector = {
     generation: 0,

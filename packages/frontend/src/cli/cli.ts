@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { scaffoldProject } from "./scaffold.ts";
 
-export const USAGE = "usage: kamski <build|dev|start> [root] | kamski new <name>";
+const USAGE = "usage: kamski <build|dev|start> [root] | kamski new <name>";
 
 export async function main(argv: string[]): Promise<number> {
   const [command, root] = argv;

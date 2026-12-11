@@ -14,9 +14,9 @@ import type {
   ImageTransformer,
 } from "../render/image.ts";
 
-export const DEFAULT_IMAGE_WIDTHS: readonly number[] = [320, 640, 960, 1280];
+const DEFAULT_IMAGE_WIDTHS: readonly number[] = [320, 640, 960, 1280];
 
-export const DEFAULT_IMAGE_QUALITY = 80;
+const DEFAULT_IMAGE_QUALITY = 80;
 
 const IMAGE_CACHE_VERSION = "1";
 

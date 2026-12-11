@@ -18,7 +18,7 @@ import type { buildRouteManifest } from "../routing/manifest.ts";
 import { renderDocument } from "../render/render.ts";
 import { renderSitemapXml } from "./sitemap.ts";
 
-export function outputPathFor(outDir: string, path: string): string {
+function outputPathFor(outDir: string, path: string): string {
   if (path === "/404") {
     return join(outDir, "404.html");
   }
@@ -101,7 +101,7 @@ export async function writeRenderedPages(args: {
   args.written.push(...targets);
 }
 
-export async function copyGeneratedImages(args: {
+async function copyGeneratedImages(args: {
   stagingDir: string;
   files: readonly string[];
   outDir: string;
