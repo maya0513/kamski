@@ -94,7 +94,14 @@ describe("createD1PageCacheStore awaiting d1 operations", () => {
     const compat = createD1Compat(),
       gate = createGate(),
       preparedSql: string[] = [],
-      store = createD1PageCacheStore(gatedDb({ compat, gate, gateBatchSql: null, preparedSql }));
+      store = createD1PageCacheStore(
+        gatedDb({
+          compat,
+          gate,
+          gateBatchSql: "CREATE TABLE IF NOT EXISTS page_cache (",
+          preparedSql,
+        }),
+      );
     gate.arm();
     const reading = store.get("/a");
     await expectPending(reading);
@@ -107,7 +114,14 @@ describe("createD1PageCacheStore awaiting d1 operations", () => {
     const compat = createD1Compat(),
       gate = createGate(),
       preparedSql: string[] = [],
-      store = createD1PageCacheStore(gatedDb({ compat, gate, gateBatchSql: null, preparedSql }));
+      store = createD1PageCacheStore(
+        gatedDb({
+          compat,
+          gate,
+          gateBatchSql: "CREATE TABLE IF NOT EXISTS page_cache (",
+          preparedSql,
+        }),
+      );
     gate.arm();
     const invalidating = store.invalidateTags(["t"]);
     await expectPending(invalidating);
@@ -120,7 +134,12 @@ describe("createD1PageCacheStore awaiting d1 operations", () => {
     const compat = createD1Compat(),
       gate = createGate(),
       preparedSql: string[] = [],
-      db = gatedDb({ compat, gate, gateBatchSql: null, preparedSql }),
+      db = gatedDb({
+        compat,
+        gate,
+        gateBatchSql: "CREATE TABLE IF NOT EXISTS page_cache (",
+        preparedSql,
+      }),
       first = createD1PageCacheStore(db);
     await first.set("/a", page, { tags: [], ttlMs: 60_000 });
     preparedSql.length = 0;
