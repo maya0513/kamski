@@ -44,7 +44,13 @@ export async function streamDocumentResponse(
     async pull(controller): Promise<void> {
       if (!headSent) {
         headSent = true;
-        controller.enqueue(encoder.encode(head));
+        if (firstPending !== null) {
+          const chunk = firstPending;
+          firstPending = null;
+          controller.enqueue(encoder.encode(head + chunk));
+        } else {
+          controller.enqueue(encoder.encode(head));
+        }
         return;
       }
       if (firstPending !== null) {

@@ -255,46 +255,48 @@ function patchChunk(id: number, contentHtml: string, nonce: string | undefined):
   return `<div hidden id="kamski-async-src-${id}">${contentHtml}</div><script${nonceAttribute(nonce)}>globalThis.__kamskiAsync(${id})</script>`;
 }
 
-const PENDING: unique symbol = Symbol("kamski.asyncPending");
-
-async function* drainSettled(
-  session: RenderSession,
-  queue: BoundaryRecord[],
-  done: Map<number, BoundaryOutcome>,
-): AsyncGenerator<string, void, undefined> {
-  const [record, ...rest] = queue;
-  if (record === undefined) {
-    return;
-  }
-  if (!done.has(record.id)) {
-    const probed = await Promise.race([record.outcome, Promise.resolve(PENDING)]);
-    if (probed !== PENDING) {
-      done.set(record.id, probed);
-      yield patchChunk(record.id, renderBoundaryContent(record, probed, session), session.nonce);
-    }
-  }
-  yield* drainSettled(session, rest, done);
+interface SettledBoundary {
+  record: BoundaryRecord;
+  outcome: BoundaryOutcome;
 }
 
-async function* streamRemaining(
-  session: RenderSession,
-  done: Map<number, BoundaryOutcome>,
-): AsyncGenerator<string, void, undefined> {
-  const pending = session.async.records.filter((record) => !done.has(record.id));
-  if (pending.length === 0) {
-    return;
+async function* streamRemaining(session: RenderSession): AsyncGenerator<string, void, undefined> {
+  const done = new Set<number>(),
+    attached = new Set<number>(),
+    settled: SettledBoundary[] = [];
+  let notify: (() => void) | null = null;
+  for (;;) {
+    const pending = session.async.records.filter((record) => !done.has(record.id));
+    if (pending.length === 0) {
+      return;
+    }
+    for (const record of pending) {
+      if (!attached.has(record.id)) {
+        attached.add(record.id);
+        void record.outcome.then((outcome) => {
+          settled.push({ outcome, record });
+          notify?.();
+        });
+      }
+    }
+    if (settled.length === 0) {
+      await new Promise<void>((resolve) => {
+        notify = resolve;
+      });
+      notify = null;
+    }
+    while (settled.length > 0) {
+      const next = settled.shift() as SettledBoundary;
+      if (!done.has(next.record.id)) {
+        done.add(next.record.id);
+        yield patchChunk(
+          next.record.id,
+          renderBoundaryContent(next.record, next.outcome, session),
+          session.nonce,
+        );
+      }
+    }
   }
-  const first = await Promise.race(
-    pending.map(async (record) => ({ outcome: await record.outcome, record })),
-  );
-  done.set(first.record.id, first.outcome);
-  yield patchChunk(
-    first.record.id,
-    renderBoundaryContent(first.record, first.outcome, session),
-    session.nonce,
-  );
-  yield* drainSettled(session, pending, done);
-  yield* streamRemaining(session, done);
 }
 
 export async function* renderPageStream<P>(
@@ -304,7 +306,7 @@ export async function* renderPageStream<P>(
   const session = createSession(options),
     html = renderOnce(node, session);
   yield session.async.records.length > 0 ? asyncSwapScript(session.nonce) + html : html;
-  yield* streamRemaining(session, new Map());
+  yield* streamRemaining(session);
   return session.islands.instances;
 }
 
