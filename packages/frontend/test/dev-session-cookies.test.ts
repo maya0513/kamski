@@ -6,7 +6,7 @@ import {
 } from "@kamski-js/backend";
 import { h } from "preact";
 import { describe, expect, it, vi } from "vite-plus/test";
-import type { ServerEntryModule } from "../src/build/build.ts";
+import type { ServerEntryModule } from "../src/build/server-entry-module.ts";
 import { renderPage } from "../src/render/render.ts";
 import { AsyncBoundary, renderPageStream } from "../src/render/stream.ts";
 import {

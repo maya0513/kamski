@@ -21,14 +21,21 @@ export async function until(
   check: () => boolean | Promise<boolean>,
   timeoutMs: number,
 ): Promise<boolean> {
+  return untilBy(check, Date.now() + timeoutMs);
+}
+
+async function untilBy(
+  check: () => boolean | Promise<boolean>,
+  deadline: number,
+): Promise<boolean> {
   if (await check()) {
     return true;
   }
-  if (timeoutMs <= 0) {
+  if (Date.now() >= deadline) {
     return false;
   }
   await new Promise((resolvePromise) => {
-    setTimeout(resolvePromise, 250);
+    setTimeout(resolvePromise, 25);
   });
-  return until(check, timeoutMs - 250);
+  return untilBy(check, deadline);
 }

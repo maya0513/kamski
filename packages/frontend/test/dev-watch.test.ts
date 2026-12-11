@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig } from "../src/config.ts";
 import type { DevContext } from "../src/dev/dev.ts";
-import { isIslandOnlyChange, snapshotSources, snapshotsEqual } from "../src/dev/dev-watch.ts";
+import { snapshotSources, watchChangeKind } from "../src/dev/dev-watch.ts";
 
 async function makeApp(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "kamski-dev-watch-"));
@@ -29,6 +29,7 @@ function fakeCtx(root: string): DevContext {
     bundleFile: join(root, "bundle.js"),
     clients: new Set(),
     config,
+    pageCacheGeneration: "gen",
     root,
     stamp: 0,
     status: { error: "not built" },
@@ -67,6 +68,8 @@ describe("snapshotSources", () => {
       ["coverage/report.js", "coverage"],
       [".data/state.ts", "state"],
       [".kamski/entry.ts", "generated"],
+      ["test/helper.ts", "test helper"],
+      ["lib/test/helper.ts", "nested test helper"],
     ];
     await Promise.all(
       extra.map(async ([rel, content]) => {
@@ -88,6 +91,8 @@ describe("snapshotSources", () => {
     expect(keys).not.toContain(join(root, "coverage", "report.js"));
     expect(keys).not.toContain(join(root, ".data", "state.ts"));
     expect(keys).not.toContain(join(root, ".kamski", "entry.ts"));
+    expect(keys).not.toContain(join(root, "test", "helper.ts"));
+    expect(keys).toContain(join(root, "lib", "test", "helper.ts"));
   });
 
   it("honors custom outDir and publicDir when skipping", async () => {
@@ -123,31 +128,64 @@ describe("snapshotSources", () => {
     expect(keys).toContain(join(root, "routes", "index.tsx"));
   });
 
-  it("detects changes in feed and image files as structural changes", async () => {
+  it("records feed and image files in the snapshot", async () => {
     const root = await makeApp();
     const ctx = fakeCtx(root);
     const before = await snapshotSources(ctx);
-    expect(snapshotsEqual(before, await snapshotSources(ctx))).toBe(true);
     await writeFile(join(root, "feeds", "blog.ts"), "feed v2 with more bytes");
-    const afterFeed = await snapshotSources(ctx);
-    expect(snapshotsEqual(before, afterFeed)).toBe(false);
-    const islandsPrefix = join(root, "islands");
-    expect(isIslandOnlyChange(before, afterFeed, islandsPrefix)).toBe(false);
-    await writeFile(join(root, "images", "hero.png"), "different png bytes here");
-    const afterImage = await snapshotSources(ctx);
-    expect(snapshotsEqual(afterFeed, afterImage)).toBe(false);
-    expect(isIslandOnlyChange(afterFeed, afterImage, islandsPrefix)).toBe(false);
+    const after = await snapshotSources(ctx);
+    expect(after.get(join(root, "feeds", "blog.ts"))).not.toBe(
+      before.get(join(root, "feeds", "blog.ts")),
+    );
+    expect(after.has(join(root, "images", "hero.png"))).toBe(true);
+  });
+});
+
+describe("watchChangeKind", () => {
+  const root = "/app";
+  const ctx = fakeCtx(root);
+  const kind = (event: string, rel: string) => watchChangeKind(ctx, event, join(root, rel));
+
+  it("classifies island edits separately from structural changes", () => {
+    expect(kind("change", "islands/Counter.tsx")).toBe("island");
+    expect(kind("add", "islands/Counter.tsx")).toBe("structural");
+    expect(kind("unlink", "islands/Counter.tsx")).toBe("structural");
+    expect(kind("change", "routes/index.tsx")).toBe("structural");
+    expect(kind("change", "lib/api.ts")).toBe("structural");
+    expect(kind("change", "lib/test/helper.ts")).toBe("structural");
+    expect(kind("change", "auth.ts")).toBe("structural");
+    expect(kind("change", "kamski.config.ts")).toBe("structural");
+    expect(kind("change", "kamski.server.ts")).toBe("structural");
+    expect(kind("change", "feeds/blog.ts")).toBe("structural");
+    expect(kind("change", "images/hero.png")).toBe("structural");
+    expect(kind("unlinkDir", "routes/blog")).toBe("structural");
+    expect(kind("unlinkDir", "routes")).toBe("structural");
+    expect(kind("add", "routes")).toBe("structural");
   });
 
-  it("classifies an island-only edit as an island-only change", async () => {
-    const root = await makeApp();
-    const ctx = fakeCtx(root);
-    const before = await snapshotSources(ctx);
-    await writeFile(join(root, "islands", "Counter.tsx"), "island v2 changed");
-    const after = await snapshotSources(ctx);
-    expect(isIslandOnlyChange(before, after, join(root, "islands"))).toBe(true);
-    expect(isIslandOnlyChange(before, before, join(root, "islands"))).toBe(false);
-    const bigger = new Map([...after, [join(root, "routes", "new.tsx"), "0:0"]]);
-    expect(isIslandOnlyChange(after, bigger, join(root, "islands"))).toBe(false);
+  it("ignores files outside the watched source set", () => {
+    expect(kind("change", "public/app.js")).toBeNull();
+    expect(kind("change", "dist/bundle.js")).toBeNull();
+    expect(kind("change", "node_modules/pkg/index.ts")).toBeNull();
+    expect(kind("change", "coverage/report.js")).toBeNull();
+    expect(kind("change", ".kamski/entry.ts")).toBeNull();
+    expect(kind("change", ".data/state.ts")).toBeNull();
+    expect(kind("change", "test/helper.ts")).toBeNull();
+    expect(kind("change", "lib/notes.txt")).toBeNull();
+    expect(kind("addDir", "routes/blog")).toBeNull();
+    expect(kind("addDir", "routes")).toBeNull();
+    expect(kind("unlinkDir", "lib")).toBeNull();
+    expect(watchChangeKind(ctx, "change", root)).toBeNull();
+    expect(watchChangeKind(ctx, "change", "/elsewhere/index.tsx")).toBeNull();
+    expect(watchChangeKind(ctx, "change", "/app2/index.tsx")).toBeNull();
+  });
+
+  it("honors custom outDir and publicDir", () => {
+    const custom = fakeCtx(root);
+    custom.config = resolveConfig({ outDir: "build/out", publicDir: "static" });
+    expect(watchChangeKind(custom, "change", join(root, "build/out/bundle.js"))).toBeNull();
+    expect(watchChangeKind(custom, "change", join(root, "static/app.js"))).toBeNull();
+    expect(watchChangeKind(custom, "change", join(root, "dist/keep.ts"))).toBe("structural");
+    expect(watchChangeKind(custom, "change", join(root, "public/app.js"))).toBe("structural");
   });
 });

@@ -191,13 +191,12 @@ describe("dev server reloads", () => {
     try {
       await syncedCycle(original.replace("nested home", "nested probe"), "nested probe");
       await syncedCycle(original, "nested home");
-      const beforePolls = state.polls,
-        beforeBroadcasts = await settledCount();
-      const quiet = await until(
-        () => state.polls >= beforePolls + 5 && !state.building && !state.dirty,
-        30_000,
-      );
-      expect(quiet).toBe(true);
+      const beforeBroadcasts = await settledCount();
+      await new Promise((resolvePromise) => {
+        setTimeout(resolvePromise, 1000);
+      });
+      expect(state.building).toBe(false);
+      expect(state.dirty).toBe(false);
       expect(state.broadcasts).toBe(beforeBroadcasts);
       expect(reloads()).toBe(beforeBroadcasts - baseBroadcasts);
       await syncedCycle(original.replace("nested home", "nested once"), "nested once");

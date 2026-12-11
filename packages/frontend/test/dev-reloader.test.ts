@@ -1,6 +1,10 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:net";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { startDevServer } from "../src/dev/dev.ts";
+import type * as DevWatch from "../src/dev/dev-watch.ts";
 import { devTestState } from "../src/dev/dev-test-state.ts";
 import { closeServer } from "./dev-helpers.ts";
 
@@ -19,15 +23,40 @@ function makeGate(): Gate {
   };
 }
 
-const mocks = vi.hoisted(() => ({
-  buildGate: null as Gate | null,
-  buildNotify: [] as (boolean | undefined)[],
-  snapshotCalls: 0,
-  snapshotImpl: null as (() => Promise<Map<string, string>>) | null,
-  viteCloseCalls: 0,
-  viteCloseError: null as Error | null,
-  viteCreateError: null as Error | null,
-}));
+const mocks = vi.hoisted(() => {
+  class FakeWatcher {
+    handlers = new Map<string, ((...args: never[]) => void)[]>();
+    watched: Record<string, string[]> = {};
+
+    getWatched(): Record<string, string[]> {
+      return this.watched;
+    }
+
+    on(event: string, handler: (...args: never[]) => void): void {
+      const list = this.handlers.get(event) ?? [];
+      list.push(handler);
+      this.handlers.set(event, list);
+    }
+
+    emit(event: string, ...args: unknown[]): void {
+      for (const handler of this.handlers.get(event) ?? []) {
+        handler(...(args as never[]));
+      }
+    }
+  }
+  return {
+    FakeWatcher,
+    buildGate: null as Gate | null,
+    buildNotify: [] as (boolean | undefined)[],
+    snapshotError: null as Error | null,
+    snapshotHook: null as (() => void) | null,
+    viteCloseCalls: 0,
+    viteCloseError: null as Error | null,
+    viteCreateError: null as Error | null,
+    watcher: null as InstanceType<typeof FakeWatcher> | null,
+    watcherNeverReady: false,
+  };
+});
 
 vi.mock("@prefresh/vite", () => ({
   default: async (): Promise<object> => {
@@ -37,11 +66,14 @@ vi.mock("@prefresh/vite", () => ({
 }));
 
 vi.mock("vite-plus", () => ({
-  createServer: async (): Promise<object> => {
+  createServer: async (config: { root: string }): Promise<object> => {
     await Promise.resolve();
     if (mocks.viteCreateError !== null) {
       throw mocks.viteCreateError;
     }
+    const watcher = new mocks.FakeWatcher();
+    watcher.watched = mocks.watcherNeverReady ? {} : { [config.root]: [] };
+    mocks.watcher = watcher;
     return {
       close: async (): Promise<void> => {
         mocks.viteCloseCalls += 1;
@@ -50,14 +82,8 @@ vi.mock("vite-plus", () => ({
           throw mocks.viteCloseError;
         }
       },
+      watcher,
     };
-  },
-}));
-
-vi.mock("../src/build/prepare-build.ts", () => ({
-  loadAppConfig: async (): Promise<object> => {
-    await Promise.resolve();
-    return { islandsDir: "islands" };
   },
 }));
 
@@ -90,44 +116,38 @@ vi.mock("../src/dev/dev-http.ts", () => ({
 }));
 
 vi.mock("../src/dev/dev-watch.ts", async (importOriginal) => {
-  const actual = await importOriginal<{
-    isIslandOnlyChange: unknown;
-    snapshotsEqual: unknown;
-  }>();
+  const actual = await importOriginal<typeof DevWatch>();
   return {
     ...actual,
-    snapshotSources: async (): Promise<Map<string, string>> => {
-      mocks.snapshotCalls += 1;
-      if (mocks.snapshotImpl === null) {
-        return new Map();
+    snapshotSources: async (
+      ctx: Parameters<typeof actual.snapshotSources>[0],
+    ): Promise<Map<string, string>> => {
+      if (mocks.snapshotError !== null) {
+        throw mocks.snapshotError;
       }
-      return mocks.snapshotImpl();
+      mocks.snapshotHook?.();
+      return actual.snapshotSources(ctx);
     },
   };
 });
 
-const routeFile = "/app/routes/index.tsx",
-  islandFile = "/app/islands/Counter.tsx";
-
-function snapshot(route: string, island: string): Map<string, string> {
-  return new Map([
-    [routeFile, route],
-    [islandFile, island],
-  ]);
+async function makeApp(): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), "kamski-dev-reloader-"));
+  await mkdir(join(root, "routes"), { recursive: true });
+  await mkdir(join(root, "islands"), { recursive: true });
+  await writeFile(join(root, "routes", "index.tsx"), "route v1");
+  await writeFile(join(root, "islands", "Counter.tsx"), "island v1");
+  return root;
 }
 
-function queueSnapshots(maps: Map<string, string>[]): void {
-  let last = new Map<string, string>();
-  mocks.snapshotImpl = async (): Promise<Map<string, string>> => {
-    await Promise.resolve();
-    const map = maps.shift() ?? last;
-    last = map;
-    return map;
-  };
+function emit(event: string, file: string): void {
+  mocks.watcher?.emit("all", event, file);
 }
 
-async function flush(): Promise<void> {
-  await vi.advanceTimersByTimeAsync(1);
+async function flushDebounce(): Promise<void> {
+  await new Promise((resolvePromise) => {
+    setTimeout(resolvePromise, 200);
+  });
 }
 
 async function freePort(): Promise<number> {
@@ -155,77 +175,144 @@ async function listenOn(port: number): Promise<Server> {
 
 describe("dev reloader", () => {
   beforeEach(() => {
-    vi.useFakeTimers();
     mocks.buildGate = null;
     mocks.buildNotify = [];
-    mocks.snapshotCalls = 0;
-    mocks.snapshotImpl = null;
+    mocks.snapshotError = null;
+    mocks.snapshotHook = null;
     mocks.viteCloseCalls = 0;
     mocks.viteCloseError = null;
     mocks.viteCreateError = null;
+    mocks.watcher = null;
+    mocks.watcherNeverReady = false;
   });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("does not broadcast for an island-only edit queued during a build", async () => {
-    queueSnapshots([
-      snapshot("r1", "i1"),
-      snapshot("r2", "i1"),
-      snapshot("r2", "i2"),
-      snapshot("r3", "i2"),
-      snapshot("r3", "i3"),
-      snapshot("r4", "i3"),
-    ]);
-    const server = await startDevServer("/app", { port: 0 });
+  it("rebuilds without a reload broadcast for island-only edits", async () => {
+    const app = await makeApp();
+    const server = await startDevServer(app, { port: 0 });
     try {
-      const firstGate = makeGate();
-      mocks.buildGate = firstGate;
-      await vi.advanceTimersByTimeAsync(300);
-      expect(mocks.buildNotify).toEqual([undefined, true]);
-      await vi.advanceTimersByTimeAsync(300);
-      expect(devTestState(server).dirty).toBe(true);
-      mocks.buildGate = null;
-      firstGate.release();
-      await flush();
-      expect(mocks.buildNotify).toEqual([undefined, true, false]);
-      const secondGate = makeGate();
-      mocks.buildGate = secondGate;
-      await vi.advanceTimersByTimeAsync(300);
-      await vi.advanceTimersByTimeAsync(300);
-      await vi.advanceTimersByTimeAsync(300);
-      mocks.buildGate = null;
-      secondGate.release();
-      await flush();
-      expect(mocks.buildNotify).toEqual([undefined, true, false, true, true]);
+      const islandFile = join(app, "islands", "Counter.tsx");
+      await writeFile(islandFile, "island v2 with more bytes");
+      emit("change", islandFile);
+      await flushDebounce();
+      expect(mocks.buildNotify).toEqual([undefined, false]);
+      emit("change", islandFile);
+      await flushDebounce();
+      expect(mocks.buildNotify).toEqual([undefined, false]);
+      await writeFile(islandFile, "island v3 with even more bytes");
+      emit("unlink", islandFile);
+      emit("add", islandFile);
+      await flushDebounce();
+      expect(mocks.buildNotify).toEqual([undefined, false, false]);
+      const routeFile = join(app, "routes", "index.tsx");
+      await writeFile(routeFile, "route v2 with more bytes");
+      emit("change", routeFile);
+      await flushDebounce();
+      expect(mocks.buildNotify).toEqual([undefined, false, false, true]);
+      emit("change", join(app, "public", "app.js"));
+      await flushDebounce();
+      expect(mocks.buildNotify).toEqual([undefined, false, false, true]);
+      expect(devTestState(server).watchBatches).toBe(4);
     } finally {
       await server.close();
     }
   });
 
-  it("skips polls while a snapshot is still being taken", async () => {
-    queueSnapshots([snapshot("r1", "i1")]);
-    const server = await startDevServer("/app", { port: 0 });
+  it("queues edits made during a build and merges their notify flags", async () => {
+    const app = await makeApp();
+    const server = await startDevServer(app, { port: 0 });
     try {
-      const gate = makeGate();
-      mocks.snapshotImpl = async (): Promise<Map<string, string>> => {
-        await gate.promise;
-        return snapshot("r1", "i1");
-      };
-      const callsBefore = mocks.snapshotCalls;
-      await vi.advanceTimersByTimeAsync(900);
-      expect(mocks.snapshotCalls).toBe(callsBefore + 1);
-      expect(devTestState(server).pollSkips).toBe(2);
-      expect(devTestState(server).polls).toBe(0);
-      gate.release();
-      await flush();
-      expect(devTestState(server).polls).toBe(1);
-      queueSnapshots([snapshot("r1", "i1")]);
-      await vi.advanceTimersByTimeAsync(300);
-      expect(mocks.snapshotCalls).toBe(callsBefore + 2);
-      expect(devTestState(server).polls).toBe(2);
-      await vi.advanceTimersByTimeAsync(300);
-      expect(devTestState(server).polls).toBe(3);
+      const routeFile = join(app, "routes", "index.tsx");
+      const islandFile = join(app, "islands", "Counter.tsx");
+      const firstGate = makeGate();
+      mocks.buildGate = firstGate;
+      await writeFile(routeFile, "route v2 with more bytes");
+      emit("change", routeFile);
+      await flushDebounce();
+      expect(mocks.buildNotify).toEqual([undefined, true]);
+      await writeFile(islandFile, "island v2 with more bytes");
+      emit("change", islandFile);
+      await flushDebounce();
+      expect(devTestState(server).dirty).toBe(true);
+      mocks.buildGate = null;
+      firstGate.release();
+      await flushDebounce();
+      expect(mocks.buildNotify).toEqual([undefined, true, false]);
+      const secondGate = makeGate();
+      mocks.buildGate = secondGate;
+      await writeFile(islandFile, "island v3 with even more bytes");
+      emit("change", islandFile);
+      await flushDebounce();
+      await writeFile(routeFile, "route v3 with even more bytes");
+      emit("change", routeFile);
+      await flushDebounce();
+      await writeFile(islandFile, "island v4 with still more bytes");
+      emit("change", islandFile);
+      await flushDebounce();
+      mocks.buildGate = null;
+      secondGate.release();
+      await flushDebounce();
+      expect(mocks.buildNotify).toEqual([undefined, true, false, false, true]);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("keeps serving when a convention directory is replaced by a file", async () => {
+    const app = await makeApp();
+    const server = await startDevServer(app, { port: 0 });
+    try {
+      await rm(join(app, "routes"), { force: true, recursive: true });
+      await writeFile(join(app, "routes"), "not a directory");
+      emit("unlinkDir", join(app, "routes"));
+      emit("add", join(app, "routes"));
+      await flushDebounce();
+      expect(devTestState(server).watchFailures).toBeGreaterThanOrEqual(1);
+      expect(mocks.buildNotify).toEqual([undefined]);
+      await rm(join(app, "routes"));
+      await mkdir(join(app, "routes"), { recursive: true });
+      await writeFile(join(app, "routes", "index.tsx"), "route restored with more bytes");
+      emit("addDir", join(app, "routes"));
+      emit("add", join(app, "routes", "index.tsx"));
+      await flushDebounce();
+      expect(mocks.buildNotify).toEqual([undefined, true]);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("resyncs on watcher ready to catch edits made during the initial scan", async () => {
+    const app = await makeApp();
+    mocks.snapshotHook = () => {
+      mocks.snapshotHook = null;
+      mocks.watcher?.emit("ready");
+    };
+    const server = await startDevServer(app, { port: 0 });
+    try {
+      mocks.snapshotHook = null;
+      await flushDebounce();
+      expect(mocks.buildNotify).toEqual([undefined]);
+      await writeFile(join(app, "routes", "index.tsx"), "route v2 with more bytes");
+      await writeFile(join(app, "routes", "added.tsx"), "added route");
+      await rm(join(app, "islands", "Counter.tsx"));
+      mocks.watcher?.emit("ready");
+      await flushDebounce();
+      await flushDebounce();
+      expect(mocks.buildNotify).toEqual([undefined, true]);
+      mocks.snapshotError = new Error("resync exploded");
+      mocks.watcher?.emit("ready");
+      await flushDebounce();
+      expect(devTestState(server).watchFailures).toBeGreaterThanOrEqual(1);
+      mocks.snapshotError = null;
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("records watcher errors", async () => {
+    const app = await makeApp();
+    const server = await startDevServer(app, { port: 0 });
+    try {
+      mocks.watcher?.emit("error", new Error("watch exploded"));
+      expect(devTestState(server).watchFailures).toBe(1);
     } finally {
       await server.close();
     }
@@ -236,18 +323,33 @@ describe("dev server startup cleanup", () => {
   beforeEach(() => {
     mocks.buildGate = null;
     mocks.buildNotify = [];
-    mocks.snapshotCalls = 0;
-    mocks.snapshotImpl = null;
+    mocks.snapshotError = null;
+    mocks.snapshotHook = null;
     mocks.viteCloseCalls = 0;
     mocks.viteCloseError = null;
     mocks.viteCreateError = null;
+    mocks.watcher = null;
+    mocks.watcherNeverReady = false;
   });
 
+  it("starts even when the watcher never reports watched paths", async () => {
+    const app = await makeApp();
+    mocks.watcherNeverReady = true;
+    const server = await startDevServer(app, { port: 0 });
+    try {
+      expect(server.port).toBeGreaterThan(0);
+      expect(mocks.buildNotify).toEqual([undefined]);
+    } finally {
+      await server.close();
+    }
+  }, 30_000);
+
   it("closes the vite server when the port is already in use", async () => {
+    const app = await makeApp();
     const blocker = await listenOn(0);
     const { port } = blocker.address() as { port: number };
     try {
-      await expect(startDevServer("/app", { port })).rejects.toThrow(/EADDRINUSE/u);
+      await expect(startDevServer(app, { port })).rejects.toThrow(/EADDRINUSE/u);
       expect(mocks.viteCloseCalls).toBe(1);
     } finally {
       await closeServer(blocker);
@@ -255,32 +357,32 @@ describe("dev server startup cleanup", () => {
   });
 
   it("closes vite and http when the initial snapshot fails", async () => {
+    const app = await makeApp();
     const port = await freePort();
-    mocks.snapshotImpl = async (): Promise<Map<string, string>> => {
-      await Promise.resolve();
-      throw new Error("snapshot exploded");
-    };
-    await expect(startDevServer("/app", { port })).rejects.toThrow("snapshot exploded");
+    mocks.snapshotError = new Error("snapshot exploded");
+    await expect(startDevServer(app, { port })).rejects.toThrow("snapshot exploded");
     expect(mocks.viteCloseCalls).toBe(1);
     const rebound = await listenOn(port);
     await closeServer(rebound);
   });
 
   it("closes http when vite server creation fails", async () => {
+    const app = await makeApp();
     const port = await freePort();
     mocks.viteCreateError = new Error("vite exploded");
-    await expect(startDevServer("/app", { port })).rejects.toThrow("vite exploded");
+    await expect(startDevServer(app, { port })).rejects.toThrow("vite exploded");
     expect(mocks.viteCloseCalls).toBe(0);
     const rebound = await listenOn(port);
     await closeServer(rebound);
   });
 
   it("keeps the original error when vite close also fails", async () => {
+    const app = await makeApp();
     const blocker = await listenOn(0);
     const { port } = blocker.address() as { port: number };
     mocks.viteCloseError = new Error("close exploded");
     try {
-      await expect(startDevServer("/app", { port })).rejects.toThrow(/EADDRINUSE/u);
+      await expect(startDevServer(app, { port })).rejects.toThrow(/EADDRINUSE/u);
       expect(mocks.viteCloseCalls).toBe(1);
     } finally {
       await closeServer(blocker);

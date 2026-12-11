@@ -1,16 +1,22 @@
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { assertServerEntryModule } from "../build/build.ts";
+import { assertServerEntryModule, type ServerEntryModule } from "../build/server-entry-module.ts";
 import { bundleClientAssets, writeClientEntries } from "../build/build-outputs.ts";
+import type { FeedOutput } from "../build/feed.ts";
 import { prepareBuildInputs } from "../build/prepare-build.ts";
 import { buildServerBundle, writeServerEntryTypes } from "../build/server-bundle.ts";
 import { islandNameFromFile } from "../render/island.ts";
 import { createRouter } from "../routing/router.ts";
 import type { DevContext, DevState } from "./dev-context.ts";
-import { noteDevBroadcast } from "./dev-test-state.ts";
+import { noteDevBroadcast, noteDevBuild } from "./dev-test-state.ts";
+
+async function validateStaticPaths(mod: ServerEntryModule): Promise<void> {
+  await mod.enumerateStaticPaths();
+}
 
 export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
+  noteDevBuild(ctx);
   try {
     const prepared = await prepareBuildInputs({
       dev: true,
@@ -21,6 +27,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       onWorkersVariants: (count) => {
         ctx.workersVariants = count;
       },
+      pageCacheGeneration: ctx.pageCacheGeneration,
       root: ctx.root,
       workDir: ctx.workDir,
     });
@@ -36,19 +43,21 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
           await rm(join(ctx.workDir, file));
         }),
     );
-    const entries = await writeClientEntries({
-      frameworkClient: framework.client,
-      islandFiles,
-      islandsAbs,
-      navigation: config.clientNavigation === true,
-      workDir: ctx.workDir,
-    });
-    await buildServerBundle({
-      alias,
-      entry: serverEntry,
-      outDir: join(ctx.workDir, "server"),
-      root: ctx.root,
-    });
+    const [entries] = await Promise.all([
+      writeClientEntries({
+        frameworkClient: framework.client,
+        islandFiles,
+        islandsAbs,
+        navigation: config.clientNavigation === true,
+        workDir: ctx.workDir,
+      }),
+      buildServerBundle({
+        alias,
+        entry: serverEntry,
+        outDir: join(ctx.workDir, "server"),
+        root: ctx.root,
+      }),
+    ]);
     await writeServerEntryTypes({
       frameworkInternal: framework.internal,
       serverDir: join(ctx.workDir, "server"),
@@ -58,16 +67,20 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     const mod = assertServerEntryModule(
       await import(`${pathToFileURL(ctx.bundleFile).href}?t=${ctx.stamp}`),
     );
-    await mod.enumerateStaticPaths();
-    const feedOutputs = await mod.renderFeeds();
-    await bundleClientAssets({
-      alias,
-      entries,
-      frameworkClient: framework.client,
-      minify: false,
-      outDir: ctx.assetsDir,
-      root: ctx.root,
-    });
+    const [feedOutputs] = await Promise.all([
+      (async (): Promise<FeedOutput[]> => {
+        await validateStaticPaths(mod);
+        return mod.renderFeeds();
+      })(),
+      bundleClientAssets({
+        alias,
+        entries,
+        frameworkClient: framework.client,
+        minify: false,
+        outDir: ctx.assetsDir,
+        root: ctx.root,
+      }),
+    ]);
     const state: DevState = {
       config,
       feeds: new Map(feedOutputs.map((feed) => [feed.path, feed.xml])),

@@ -1,7 +1,7 @@
 import type { Server } from "node:http";
 import { afterAll, describe, expect, it } from "vite-plus/test";
 import { h } from "preact";
-import type { ServerEntryModule } from "../src/build/build.ts";
+import type { ServerEntryModule } from "../src/build/server-entry-module.ts";
 import { resolveConfig } from "../src/config.ts";
 import { renderPage } from "../src/render/render.ts";
 import { createRouter } from "../src/routing/router.ts";

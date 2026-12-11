@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
-import { extname, join, sep } from "node:path";
-import { scanFilesSkipping } from "../build/build-helpers.ts";
+import { extname, join, relative, sep } from "node:path";
+import { isSkippedScanDirectory, scanFilesSkipping } from "../build/build-helpers.ts";
 import type { DevContext } from "./dev-context.ts";
 
 const SOURCE_EXTENSIONS: ReadonlySet<string> = new Set([
@@ -18,46 +18,39 @@ const SOURCE_EXTENSIONS: ReadonlySet<string> = new Set([
   ".css",
 ]);
 
-const SKIPPED_DIR_NAMES: ReadonlySet<string> = new Set(["coverage", "node_modules"]);
-
-async function scanWatched(ctx: DevContext, conventionDirs: readonly string[]): Promise<string[]> {
+function conventionDirs(ctx: DevContext): string[] {
   const { config } = ctx;
+  return [
+    config.routesDir,
+    config.islandsDir,
+    config.endpointsDir,
+    config.feedsDir,
+    config.imagesDir,
+  ];
+}
+
+export async function validateConventionDirs(ctx: DevContext): Promise<void> {
   await Promise.all(
-    conventionDirs.map(async (dir) => {
+    conventionDirs(ctx).map(async (dir) => {
       const info = await stat(join(ctx.root, dir)).catch(() => null);
       if (info !== null && !info.isDirectory()) {
         throw new Error(`${dir} is not a directory: ${join(ctx.root, dir)}`);
       }
     }),
   );
-  const scanned = await scanFilesSkipping(ctx.root, (relDir) => {
-    const name = relDir.slice(relDir.lastIndexOf(sep) + 1);
-    return (
-      name.startsWith(".") ||
-      SKIPPED_DIR_NAMES.has(name) ||
-      relDir === config.outDir ||
-      relDir === config.publicDir
-    );
-  });
-  return scanned;
 }
 
 export async function snapshotSources(ctx: DevContext): Promise<Map<string, string>> {
-  const { config } = ctx,
-    conventionDirs = [
-      config.routesDir,
-      config.islandsDir,
-      config.endpointsDir,
-      config.feedsDir,
-      config.imagesDir,
-    ],
-    scanned = await scanWatched(ctx, conventionDirs),
+  const dirs = conventionDirs(ctx);
+  await validateConventionDirs(ctx);
+  const scanned = await scanFilesSkipping(ctx.root, (relDir) =>
+      isSkippedScanDirectory(relDir, ctx.config),
+    ),
     files = new Set(
       scanned
         .filter(
           (file) =>
-            conventionDirs.some((dir) => file.startsWith(`${dir}/`)) ||
-            SOURCE_EXTENSIONS.has(extname(file)),
+            dirs.some((dir) => file.startsWith(`${dir}/`)) || SOURCE_EXTENSIONS.has(extname(file)),
         )
         .map((file) => join(ctx.root, file)),
     );
@@ -65,7 +58,7 @@ export async function snapshotSources(ctx: DevContext): Promise<Map<string, stri
   if (existsSync(configFile)) {
     files.add(configFile);
   }
-  const serverFile = join(ctx.root, config.serverFile);
+  const serverFile = join(ctx.root, ctx.config.serverFile);
   if (existsSync(serverFile)) {
     files.add(serverFile);
   }
@@ -81,34 +74,42 @@ export async function snapshotSources(ctx: DevContext): Promise<Map<string, stri
   return snapshot;
 }
 
-export function snapshotsEqual(a: Map<string, string>, b: Map<string, string>): boolean {
-  if (a.size !== b.size) {
-    return false;
-  }
-  for (const [key, value] of a) {
-    if (b.get(key) !== value) {
-      return false;
-    }
-  }
-  return true;
-}
+export type WatchChangeKind = "island" | "structural";
 
-export function isIslandOnlyChange(
-  before: Map<string, string>,
-  after: Map<string, string>,
-  islandsPrefix: string,
-): boolean {
-  if (before.size !== after.size) {
-    return false;
+export function watchChangeKind(
+  ctx: DevContext,
+  event: string,
+  file: string,
+): WatchChangeKind | null {
+  const rel = relative(ctx.root, file);
+  if (rel === "" || rel.startsWith(`..${sep}`) || rel === "..") {
+    return null;
   }
-  let changed = false;
-  for (const [key, value] of before) {
-    if (after.get(key) !== value) {
-      if (!key.startsWith(islandsPrefix)) {
-        return false;
-      }
-      changed = true;
+  const dirs = conventionDirs(ctx);
+  if (dirs.includes(rel)) {
+    return event === "addDir" ? null : "structural";
+  }
+  const parts = rel.split(sep);
+  for (let depth = 1; depth < parts.length; depth += 1) {
+    if (isSkippedScanDirectory(parts.slice(0, depth).join(sep), ctx.config)) {
+      return null;
     }
   }
-  return changed;
+  if (event === "addDir") {
+    return null;
+  }
+  if (event === "unlinkDir") {
+    return dirs.some((dir) => rel.startsWith(`${dir}${sep}`)) ? "structural" : null;
+  }
+  if (rel === "kamski.config.ts" || rel === ctx.config.serverFile) {
+    return "structural";
+  }
+  const inConventionDir = dirs.some((dir) => rel.startsWith(`${dir}${sep}`));
+  if (!inConventionDir && !SOURCE_EXTENSIONS.has(extname(rel))) {
+    return null;
+  }
+  if (event === "change" && rel.startsWith(`${ctx.config.islandsDir}${sep}`)) {
+    return "island";
+  }
+  return "structural";
 }

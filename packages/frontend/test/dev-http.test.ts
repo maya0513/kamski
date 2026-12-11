@@ -4,7 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import type { ServerEntryModule } from "../src/build/build.ts";
+import type { ServerEntryModule } from "../src/build/server-entry-module.ts";
 import { resolveConfig } from "../src/config.ts";
 import { createRequestHandler } from "../src/dev/dev-http.ts";
 import type { DevContext } from "../src/dev/dev.ts";
@@ -190,6 +190,7 @@ describe("createRequestHandler without a built state", () => {
       bundleFile: join(root, "bundle.js"),
       clients: new Set(),
       config,
+      pageCacheGeneration: "gen",
       root,
       stamp: 0,
       status: { error: "build failed" },

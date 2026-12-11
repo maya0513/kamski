@@ -2,7 +2,7 @@ import type { Server } from "node:http";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { createMemorySessionStore, createSessionManager } from "@kamski-js/backend";
 import { h } from "preact";
-import type { ServerEntryModule } from "../src/build/build.ts";
+import type { ServerEntryModule } from "../src/build/server-entry-module.ts";
 import { resolveConfig } from "../src/config.ts";
 import { renderPage } from "../src/render/render.ts";
 import { createRouter } from "../src/routing/router.ts";

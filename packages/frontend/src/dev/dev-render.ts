@@ -1,4 +1,4 @@
-import type { ServerEntryModule } from "../build/build.ts";
+import type { ServerEntryModule } from "../build/server-entry-module.ts";
 import {
   applyMiddleware as applyMiddlewareShared,
   errorFallbackText,

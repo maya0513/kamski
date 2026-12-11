@@ -1,7 +1,7 @@
 import type { ServerResponse } from "node:http";
 import type { ListenOptions, ServerHandle } from "@kamski-js/backend/node";
 import type { ViteDevServer } from "vite-plus";
-import type { ServerEntryModule } from "../build/build.ts";
+import type { ServerEntryModule } from "../build/server-entry-module.ts";
 import type { KamskiConfig } from "../config.ts";
 import type { Router } from "../routing/router.ts";
 
@@ -31,4 +31,5 @@ export interface DevContext {
   clients: Set<ServerResponse>;
   vite: ViteDevServer | null;
   workersVariants: number;
+  pageCacheGeneration: string;
 }

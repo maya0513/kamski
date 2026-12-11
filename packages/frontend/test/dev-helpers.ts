@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { ServerEntryModule } from "../src/build/build.ts";
+import type { ServerEntryModule } from "../src/build/server-entry-module.ts";
 import { resolveConfig } from "../src/config.ts";
 import { createRequestHandler } from "../src/dev/dev-http.ts";
 import type { DevContext, DevState } from "../src/dev/dev.ts";
@@ -104,6 +104,7 @@ export async function startFakeServer(
     bundleFile: join(root, "bundle.js"),
     clients: new Set(),
     config,
+    pageCacheGeneration: "gen",
     root,
     stamp: 0,
     status: options.statusError === undefined ? { state } : { error: options.statusError },

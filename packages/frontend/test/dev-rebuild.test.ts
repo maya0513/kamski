@@ -1,4 +1,4 @@
-import { readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
@@ -43,13 +43,10 @@ describe("dev server file changes", () => {
       await rename(tmp, indexFile);
     };
     try {
-      const entryFile = join(app, ".kamski", "entry-server.tsx");
-      const initialEntry = await stat(entryFile);
+      const state = devTestState(server),
+        buildsBefore = state.builds;
       await writeSource(original.replace("nested home", "inflight one"));
-      const building = await until(async () => {
-        const current = await stat(entryFile);
-        return current.mtimeMs !== initialEntry.mtimeMs;
-      }, 30_000);
+      const building = await until(() => state.builds > buildsBefore, 30_000);
       expect(building).toBe(true);
       await writeSource(original.replace("nested home", "inflight two"));
       const applied = await until(async () => {
@@ -64,15 +61,15 @@ describe("dev server file changes", () => {
 });
 
 describe("dev server rebuild queueing", () => {
-  it("keeps serving when source polling fails", async () => {
+  it("keeps serving when source watching fails", async () => {
     const app = await copyFixture("mini-nested");
     const server = await startDevServer(app, { port: 0 });
     try {
       const state = devTestState(server),
-        failuresBefore = state.pollFailures;
+        failuresBefore = state.watchFailures;
       await rm(join(app, "routes"), { force: true, recursive: true });
       await writeFile(join(app, "routes"), "not a directory\n");
-      expect(await until(() => state.pollFailures >= failuresBefore + 2, 30_000)).toBe(true);
+      expect(await until(() => state.watchFailures > failuresBefore, 30_000)).toBe(true);
       const res = await fetch(`http://127.0.0.1:${server.port}/`);
       expect(res.status).toBe(200);
     } finally {

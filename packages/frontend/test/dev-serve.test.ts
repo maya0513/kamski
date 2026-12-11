@@ -1,4 +1,4 @@
-import { readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { startDevServer } from "../src/dev/dev.ts";
@@ -213,13 +213,9 @@ describe("dev server rebuild queueing", () => {
       await settledCount();
     };
     try {
-      const entryFile = join(app, ".kamski", "entry-server.tsx");
-      const initialEntry = await stat(entryFile);
+      const buildsBefore = state.builds;
       await writeSource(original.replace("nested home", "queued one"));
-      const building = await until(async () => {
-        const current = await stat(entryFile);
-        return current.mtimeMs !== initialEntry.mtimeMs;
-      }, 30_000);
+      const building = await until(() => state.builds > buildsBefore, 30_000);
       expect(building).toBe(true);
       await writeSource(original.replace("nested home", "queued two"));
       const applied = await until(
