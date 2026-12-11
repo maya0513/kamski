@@ -1,4 +1,4 @@
-import type { RouteEntry } from "../endpoints/dispatch.ts";
+import type { RouteEntry } from "../endpoints/route-entry.ts";
 import {
   isMultipartBody,
   isRawOutput,

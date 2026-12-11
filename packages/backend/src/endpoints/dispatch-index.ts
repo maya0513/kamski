@@ -1,4 +1,4 @@
-import type { RouteEntry } from "./dispatch.ts";
+import type { RouteEntry } from "./route-entry.ts";
 
 interface DispatchIndex {
   byFirstSegment: Map<string, RouteEntry[]>;

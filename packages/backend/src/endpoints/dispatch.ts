@@ -22,18 +22,11 @@ import {
   type RequestSnapshot,
 } from "../server/hooks.ts";
 import { arrayFieldKeys, matchSegments, queryRecord, splitPath } from "../routing/match.ts";
-import type { Segment } from "../routing/path.ts";
 import type { Issue } from "../validation/schema.ts";
+import type { RouteEntry } from "./route-entry.ts";
 
 export type { Segment } from "../routing/path.ts";
-
-export interface RouteEntry {
-  method: string;
-  path: string;
-  segments: readonly Segment[];
-  auth: string;
-  endpoint: Endpoint;
-}
+export type { RouteEntry } from "./route-entry.ts";
 
 export function route(spec: RouteEntry): RouteEntry {
   return {
