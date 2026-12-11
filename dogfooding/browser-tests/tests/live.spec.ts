@@ -1,0 +1,65 @@
+import { expect, test } from "@playwright/test";
+import { origins } from "./support.ts";
+
+test("live board feed receives SSE updates and rewrites the DOM", async ({ page }) => {
+  await page.goto(`${origins.live}/`, { waitUntil: "domcontentloaded" });
+  const feed = page.locator("section", {
+    has: page.getByRole("heading", { name: "Board updates, as they happen" }),
+  });
+  await expect(feed.getByText(/open tasks across the site/)).toBeVisible({ timeout: 15_000 });
+  await expect(feed.locator("li").first()).toBeVisible({ timeout: 15_000 });
+});
+
+test("live streaming fallback is replaced by the resolved section", async ({ page }) => {
+  await page.goto(`${origins.live}/`, { waitUntil: "commit" });
+  await expect(page.getByText("Loading the crew roster…")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Crew on site" })).toBeVisible();
+  await expect(page.getByText("Loading the crew roster…")).toHaveCount(0);
+});
+
+test("live visible and media triggers hydrate only when their condition holds", async ({
+  page,
+}) => {
+  const requested: string[] = [];
+  page.on("request", (request) => {
+    requested.push(request.url());
+  });
+  await page.setViewportSize({ width: 1000, height: 400 });
+  await page.goto(`${origins.live}/`, { waitUntil: "domcontentloaded" });
+  const notice = page.locator('kamski-island[data-kamski-island="NoticePanel"]');
+  const compact = page.locator('kamski-island[data-kamski-island="CompactPanel"]');
+  await expect(notice).toHaveCount(1);
+  await expect(compact).toHaveCount(1);
+  const noticeSrc = await notice.getAttribute("data-kamski-src");
+  const compactSrc = await compact.getAttribute("data-kamski-src");
+  expect(noticeSrc).not.toBeNull();
+  expect(compactSrc).not.toBeNull();
+  await expect(page.getByRole("heading", { name: "Crew on site" })).toBeVisible();
+  expect(requested.some((url) => url.endsWith(noticeSrc as string))).toBe(false);
+  expect(requested.some((url) => url.endsWith(compactSrc as string))).toBe(false);
+  await notice.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => requested.some((url) => url.endsWith(noticeSrc as string)))
+    .toBe(true);
+  await page.setViewportSize({ width: 600, height: 400 });
+  await expect
+    .poll(() => requested.some((url) => url.endsWith(compactSrc as string)))
+    .toBe(true);
+});
+
+test("live page runs its nonce scripts without CSP violations", async ({ page }) => {
+  const violations: string[] = [];
+  page.on("console", (message) => {
+    const text = message.text();
+    if (text.includes("Content Security Policy") || text.includes("Refused to")) {
+      violations.push(text);
+    }
+  });
+  page.on("pageerror", (error) => {
+    violations.push(error.message);
+  });
+  await page.goto(`${origins.live}/`, { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { name: "Crew on site" })).toBeVisible();
+  await expect(page.getByText(/open tasks across the site/)).toBeVisible({ timeout: 15_000 });
+  expect(violations).toEqual([]);
+});

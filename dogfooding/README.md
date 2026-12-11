@@ -50,6 +50,14 @@ variant type assertions, the workerd smoke, and the celld smoke instead.
 
 The per-app config files that are meant to be identical across the six apps (`tsconfig.json`, `vite.config.ts`, `.gitignore`, and `package.json` apart from the name and smoke ports) are checked for drift by `tools/check-app-config.ts`, which CI runs in the dogfooding job.
 
+Real-browser behavior that the suites above cannot observe — island
+hydration, client navigation, shared state between islands, cookie
+attributes in the browser store, cross-origin CSRF refusal, SSE updates,
+streaming fallback replacement, hydration triggers, CSP enforcement, and
+multipart file submission — is covered by the Playwright suite in
+`browser-tests/`, which CI runs as its own job against the built apps. See
+`browser-tests/README.md` for how to run it locally.
+
 The smoke harness is shared in `tools/` and parameterized per app:
 
 - `tools/smoke-http.sh` boots the app with `kamski start` and sources the

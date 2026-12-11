@@ -1,0 +1,15 @@
+{
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "typescript": "^7.0.2"
+  },
+  "name": "@kamski-dogfooding/browser-tests",
+  "private": true,
+  "scripts": {
+    "install-browser": "playwright install chromium",
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

@@ -76,6 +76,44 @@ jobs:
             pnpm --filter "@kamski-dogfooding/$app" run smoke:celld
           done
 
+  # 実ブラウザでしか分からない挙動（hydration、クライアントナビゲーション、CSRF、
+  # Cookie、SSE、ストリーミング、CSP）は、dogfooding アプリを起動して Playwright で回す。
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm --filter @kamski-dogfooding/browser-tests run install-browser
+      - name: Pack both packages
+        run: pnpm run build
+      - name: Build dogfooding apps
+        run: |
+          for app in articles catalog shop live upload admin; do
+            pnpm --filter "@kamski-dogfooding/$app" run build
+          done
+      - name: Typecheck browser tests
+        run: pnpm --filter @kamski-dogfooding/browser-tests run typecheck
+      - name: Run browser tests
+        run: pnpm run test:browser
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-artifacts
+          path: dogfooding/browser-tests/artifacts/
+          retention-days: 7
+
   # Lean の証明はツールチェーンの導入が重いため、別ジョブに分ける。
   proofs:
     runs-on: ubuntu-latest
