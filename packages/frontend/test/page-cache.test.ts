@@ -52,6 +52,20 @@ describe("PageCache", () => {
     cache.invalidateTags(["numbers"]);
   });
 
+  it("snapshots tags at set time so later mutation of the array has no effect", () => {
+    const cache = new PageCache<string>(),
+      tags = ["numbers", "other"];
+    cache.set("a", "1", { now: 0, tags, ttlMs: 1000 });
+    tags[0] = "mutated";
+    tags.push("extra");
+    cache.invalidateTags(["mutated", "extra"]);
+    expect(cache.get("a", 10)).toBe("1");
+    cache.invalidateTags(["numbers"]);
+    expect(cache.get("a", 10)).toBeUndefined();
+    cache.invalidateTags(["other"]);
+    expect(cache.size).toBe(0);
+  });
+
   it("reindexes tags on overwrite, expiry, and repeated invalidation", () => {
     const cache = new PageCache<string>();
     cache.set("a", "1", { now: 0, tags: ["old", "old"], ttlMs: 1000 });

@@ -45,7 +45,11 @@ export class PageCache<T> {
     if (previous !== undefined) {
       this.unindex(key, previous.tags);
     }
-    this.entries.set(key, { expiresAt: options.now + options.ttlMs, tags: options.tags, value });
+    this.entries.set(key, {
+      expiresAt: options.now + options.ttlMs,
+      tags: [...options.tags],
+      value,
+    });
     for (const tag of options.tags) {
       let keys = this.keysByTag.get(tag);
       if (keys === undefined) {
