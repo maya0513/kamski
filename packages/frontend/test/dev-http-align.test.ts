@@ -224,6 +224,9 @@ describe("dev delivery rules aligned with the runtime", () => {
     expect(await res.text()).toContain("stream boom");
   });
 
+});
+
+describe("dev middleware and delivery rules aligned with the runtime", () => {
   it("applies _middleware to pages and wraps the 404 as well", async () => {
     const server = await startFakeServer(fakeModule({ middleware: markingMiddleware }));
     const page = await fetch(`http://127.0.0.1:${portOf(server)}/live`);
