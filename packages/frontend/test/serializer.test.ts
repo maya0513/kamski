@@ -224,6 +224,7 @@ describe("deserialize validation", () => {
     expect(() => deserialize('["arr",0,{}]')).toThrow("invalid encoded value");
     expect(deserialize("42")).toBe(42);
     expect(deserialize('["arr",0,[42]]')).toEqual([42]);
+    expect(() => deserialize('["arr",0,[{}]]')).toThrow("invalid encoded value");
     expect(() => deserialize('["str",42]')).toThrow("invalid encoded value");
     expect(() => deserialize('["bool","yes"]')).toThrow("invalid encoded value");
     expect(() => deserialize('["num","bogus"]')).toThrow("invalid encoded value");
