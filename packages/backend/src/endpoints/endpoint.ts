@@ -140,7 +140,7 @@ export interface Endpoint<S extends InputSpec = InputSpec, O = unknown> {
   readonly input: RuntimeInputSpec;
   readonly output: Schema<unknown> | RawOutput | SseOutput;
   readonly access: RuntimeAccess;
-  handler(input: EndpointInput, ctx: unknown, resolved: readonly unknown[]): Promise<unknown>;
+  handler(input: EndpointInput, ctx: unknown, resolved: readonly unknown[]): unknown;
 }
 
 export {
@@ -289,14 +289,7 @@ export function endpoint(
   return {
     [endpointBrand]: true,
     access,
-    handler: async (
-      input: EndpointInput,
-      ctx: unknown,
-      resolved: readonly unknown[],
-    ): Promise<unknown> => {
-      const value = await callHandler(input, ctx, resolved);
-      return value;
-    },
+    handler: callHandler,
     input: options.input ?? {},
     method: options.method,
     output: options.output,

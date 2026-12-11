@@ -74,7 +74,7 @@ describe("endpoint declaration", () => {
       ),
       input = { body: { a: 1 }, params: {}, query: {} },
       resolved = [{ name: "u" }];
-    await expect(ep.handler(input, ctx, resolved)).resolves.toEqual({ ok: true });
+    expect(await ep.handler(input, ctx, resolved)).toEqual({ ok: true });
     expect(seen[0]).toBe(input);
     expect(seen[1]).toBe(ctx);
     expect(seen[2]).toBe(resolved);
@@ -224,8 +224,8 @@ describe("requirement", () => {
       request = new Request("http://localhost/");
     expect(syncReq.name).toBe("sync");
     expect(syncReq.dependsOn).toEqual([]);
-    await expect(syncReq.resolve(request, null, [])).resolves.toEqual({ ok: true, value: 1 });
-    await expect(asyncReq.resolve(request, null, [])).resolves.toEqual({ ok: true, value: 2 });
+    expect(await syncReq.resolve(request, null, [])).toEqual({ ok: true, value: 1 });
+    expect(await asyncReq.resolve(request, null, [])).toEqual({ ok: true, value: 2 });
   });
 });
 

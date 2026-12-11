@@ -1,4 +1,4 @@
-import { request as httpRequest } from "node:http";
+import { request as httpRequest, type IncomingMessage } from "node:http";
 import { connect } from "node:net";
 import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -8,7 +8,7 @@ import { buildRouteTable } from "../src/build/discovery.ts";
 import { createMemoryCtx } from "./memory-ctx.ts";
 import { createSseStream, type SseStream } from "../src/index.ts";
 import { createDispatcher, type RouteEntry } from "../src/endpoints/dispatch.ts";
-import { listen, type BackendServer } from "../src/server/node.ts";
+import { listen, toFetchRequest, type BackendServer } from "../src/server/node.ts";
 
 const here = dirname(fileURLToPath(import.meta.url)),
   fixtureDir = join(here, "fixtures", "example-app"),
@@ -300,5 +300,37 @@ describe("listen streaming", () => {
     stream.close();
     const end = await reader.read();
     expect(end.done).toBe(true);
+  });
+});
+
+describe("toFetchRequest header shapes", () => {
+  it("skips undefined header values and joins array values", async () => {
+    const req = {
+      headers: { host: "localhost", "x-empty": undefined, "x-multi": ["a", "b"] },
+      method: "GET",
+      url: "/shape",
+    } as unknown as IncomingMessage;
+    const request = await toFetchRequest(req);
+    expect(request.headers.get("host")).toBe("localhost");
+    expect(request.headers.get("x-empty")).toBeNull();
+    expect(request.headers.get("x-multi")).toBe("a, b");
+  });
+});
+
+describe("request body shapes over HTTP", () => {
+  it("covers empty and multi-chunk request bodies", async () => {
+    const server = await listen(
+      async (request) => Response.json({ length: (await request.text()).length }),
+      { port: 0 },
+    );
+
+    const empty = await fetch(`http://127.0.0.1:${server.port}/empty`, { method: "POST" });
+    await expect(empty.json()).resolves.toEqual({ length: 0 });
+    const large = await fetch(`http://127.0.0.1:${server.port}/large`, {
+      body: "x".repeat(200_000),
+      method: "POST",
+    });
+    await expect(large.json()).resolves.toEqual({ length: 200_000 });
+    await server.close();
   });
 });

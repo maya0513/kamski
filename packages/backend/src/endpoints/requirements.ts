@@ -3,7 +3,11 @@ export type RequirementResult<T> = { ok: true; value: T } | { ok: false; respons
 export interface Requirement<T, Ctx> {
   readonly name: string;
   readonly dependsOn: readonly Requirement<unknown, Ctx>[];
-  resolve(request: Request, ctx: Ctx, resolved: readonly unknown[]): Promise<RequirementResult<T>>;
+  resolve(
+    request: Request,
+    ctx: Ctx,
+    resolved: readonly unknown[],
+  ): Promise<RequirementResult<T>> | RequirementResult<T>;
 }
 
 export type ResolvedValues<R extends readonly Requirement<unknown, never>[]> = {
@@ -29,14 +33,12 @@ function dependentRequirement<T, Ctx, D extends readonly Requirement<unknown, Ct
   return {
     dependsOn: [...dependsOn],
     name,
-    resolve: async (
+    resolve: (
       request: Request,
       ctx: Ctx,
       resolved: readonly unknown[],
-    ): Promise<RequirementResult<T>> => {
-      const result = await resolve(request, ctx, resolved as ResolvedValues<D>);
-      return result;
-    },
+    ): Promise<RequirementResult<T>> | RequirementResult<T> =>
+      resolve(request, ctx, resolved as ResolvedValues<D>),
   };
 }
 
@@ -63,10 +65,8 @@ export function requirement<
     return {
       dependsOn: [],
       name,
-      resolve: async (request: Request, ctx: Ctx): Promise<RequirementResult<T>> => {
-        const result = await resolver(request, ctx);
-        return result;
-      },
+      resolve: (request: Request, ctx: Ctx): Promise<RequirementResult<T>> | RequirementResult<T> =>
+        resolver(request, ctx),
     };
   }
   if (resolve === undefined) {

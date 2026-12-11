@@ -12,13 +12,14 @@ export interface ListenOptions {
   port?: number;
 }
 
+const EMPTY_BODY = Buffer.alloc(0);
+
 export async function toFetchRequest(req: IncomingMessage): Promise<Request> {
-  const headers = new Headers();
-  for (const [name, value] of Object.entries(req.headers)) {
-    if (Array.isArray(value)) {
-      headers.set(name, value.join(", "));
-    } else {
-      headers.set(name, value as string);
+  const headers: Record<string, string> = {};
+  for (const name of Object.keys(req.headers)) {
+    const value = req.headers[name];
+    if (value !== undefined) {
+      headers[name] = Array.isArray(value) ? value.join(", ") : value;
     }
   }
   const method = req.method as string;
@@ -29,8 +30,14 @@ export async function toFetchRequest(req: IncomingMessage): Promise<Request> {
   for await (const chunk of req) {
     chunks.push(chunk as Buffer);
   }
+  let body: Buffer = EMPTY_BODY;
+  if (chunks.length === 1) {
+    body = chunks[0] as Buffer;
+  } else if (chunks.length > 1) {
+    body = Buffer.concat(chunks);
+  }
   return new Request(`http://localhost${req.url as string}`, {
-    body: Buffer.concat(chunks),
+    body: body as BodyInit,
     headers,
     method,
   });
@@ -42,34 +49,28 @@ export async function sendFetchResponse(
   response: Response,
 ): Promise<void> {
   res.statusCode = response.status;
+  let hasSetCookie = false;
   for (const [name, value] of response.headers) {
-    if (name !== "set-cookie") {
+    if (name === "set-cookie") {
+      hasSetCookie = true;
+    } else {
       res.setHeader(name, value);
     }
   }
-  const setCookies = response.headers.getSetCookie();
-  if (setCookies.length > 0) {
-    res.setHeader("set-cookie", setCookies);
+  if (hasSetCookie) {
+    res.setHeader("set-cookie", response.headers.getSetCookie());
   }
-  if (req.method === "HEAD") {
-    res.end();
-    return;
-  }
-  if (response.body === null) {
+  if (req.method === "HEAD" || response.body === null) {
     res.end();
     return;
   }
   const reader = response.body.getReader();
-  const first = await reader.read();
-  if (!first.done) {
-    res.write(first.value);
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      res.write(value);
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
     }
+    res.write(value);
   }
   res.end();
 }
@@ -78,15 +79,18 @@ export async function listen(
   handler: (request: Request) => Promise<Response>,
   options?: ListenOptions,
 ): Promise<ServerHandle> {
-  const http: Server = createServer((req, res) => {
-    (async (): Promise<void> => {
+  const serve = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    try {
       const request = await toFetchRequest(req),
         response = await handler(request);
       await sendFetchResponse(req, res, response);
-    })().catch(() => {
+    } catch {
       res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
       res.end("internal error");
-    });
+    }
+  };
+  const http: Server = createServer((req, res) => {
+    void serve(req, res);
   });
   await new Promise<void>((resolvePromise, rejectPromise) => {
     http.once("error", rejectPromise);

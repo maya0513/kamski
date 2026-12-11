@@ -21,7 +21,7 @@ describe("requirement dependency values", () => {
       })),
       request = new Request("http://localhost/");
     expect(dependent.dependsOn).toEqual([other, base]);
-    await expect(dependent.resolve(request, null, ["x", 7])).resolves.toEqual({
+    expect(await dependent.resolve(request, null, ["x", 7])).toEqual({
       ok: true,
       value: "x7",
     });

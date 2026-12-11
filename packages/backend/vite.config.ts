@@ -120,6 +120,7 @@ export default defineConfig({
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
         "no-await-in-loop": "off",
+        "no-void": "off",
       },
     },
     {
