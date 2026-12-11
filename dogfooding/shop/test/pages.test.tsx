@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { isNotFoundResult, isRedirectResult, loadProps } from "@kamski-js/frontend/testing";
+import { isNotFoundResult, isRedirectResult, loadContext, loadProps } from "@kamski-js/frontend/testing";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
 import { createCtx } from "../kamski.server.ts";
@@ -14,12 +14,12 @@ import LoginPage from "../routes/login.tsx";
 import NoticePage, { cache as noticeCache, load as noticeLoad } from "../routes/notice.tsx";
 import ProductsPage, { load as productsLoad } from "../routes/products/index.tsx";
 import ProductPage, { load as productLoad } from "../routes/products/[slug].tsx";
-import { authedRequest, call, directSession, loadContext, makeApp } from "./helpers.ts";
+import { authedRequest, call, directSession, makeApp } from "./helpers.ts";
 
 describe("home page", () => {
   it("loads featured products and renders them", () => {
     const ctx = createCtx();
-    const props = loadProps(homeLoad(loadContext({ ctx })));
+    const props = loadProps(homeLoad(loadContext(ctx)));
     expect(props.featuredProducts.map((product) => product.slug)).toEqual([
       "canvas-tote",
       "enamel-mug",
@@ -35,7 +35,7 @@ describe("home page", () => {
 describe("product pages", () => {
   it("renders the product index with stock states", () => {
     const ctx = createCtx();
-    const props = loadProps(productsLoad(loadContext({ ctx })));
+    const props = loadProps(productsLoad(loadContext(ctx)));
     const html = renderToString(<ProductsPage {...props} />);
     expect(html).toContain("Wooden stool");
     expect(html).toContain("Out of stock");
@@ -44,18 +44,18 @@ describe("product pages", () => {
 
   it("renders a product page with live stock", () => {
     const ctx = createCtx();
-    const props = loadProps(productLoad(loadContext({ ctx, params: { slug: "canvas-tote" } })));
+    const props = loadProps(productLoad(loadContext(ctx, { params: { slug: "canvas-tote" } })));
     const html = renderToString(<ProductPage {...props} />);
     expect(html).toContain("14 available");
   });
 
   it("renders the out-of-stock branch and notFound for unknown products", () => {
     const ctx = createCtx();
-    const soldOut = loadProps(productLoad(loadContext({ ctx, params: { slug: "wooden-stool" } })));
+    const soldOut = loadProps(productLoad(loadContext(ctx, { params: { slug: "wooden-stool" } })));
     const html = renderToString(<ProductPage {...soldOut} />);
     expect(html).toContain("out of stock");
     expect(
-      isNotFoundResult(productLoad(loadContext({ ctx, params: { slug: "invisible-ink" } }))),
+      isNotFoundResult(productLoad(loadContext(ctx, { params: { slug: "invisible-ink" } }))),
     ).toBe(true);
   });
 });
@@ -84,10 +84,7 @@ describe("account page", () => {
   it("redirects anonymous visitors to the login page", async () => {
     const app = makeApp();
     const result = await accountLoad(
-      loadContext({
-        ctx: app.ctx,
-        request: new Request("http://localhost/account"),
-      }),
+      loadContext(app.ctx, { request: new Request("http://localhost/account") }),
     );
     expect(isRedirectResult(result)).toBe(true);
     if (isRedirectResult(result)) {
@@ -100,10 +97,7 @@ describe("account page", () => {
     const { cookie } = await directSession(app, "ren@corner-shop.example");
     const result = loadProps(
       await accountLoad(
-        loadContext({
-          ctx: app.ctx,
-          request: authedRequest("/account", cookie),
-        }),
+        loadContext(app.ctx, { request: authedRequest("/account", cookie) }),
       ),
     );
     expect(result.name).toBe("Ren Ito");
@@ -121,10 +115,7 @@ describe("account page", () => {
     });
     const result = loadProps(
       await accountLoad(
-        loadContext({
-          ctx: app.ctx,
-          request: authedRequest("/account", mina.cookie),
-        }),
+        loadContext(app.ctx, { request: authedRequest("/account", mina.cookie) }),
       ),
     );
     const html = renderToString(<AccountPage {...result} />);
@@ -137,18 +128,12 @@ describe("admin page", () => {
   it("redirects anonymous visitors and members", async () => {
     const app = makeApp();
     const anonymous = await adminLoad(
-      loadContext({
-        ctx: app.ctx,
-        request: new Request("http://localhost/admin"),
-      }),
+      loadContext(app.ctx, { request: new Request("http://localhost/admin") }),
     );
     expect(isRedirectResult(anonymous)).toBe(true);
     const ren = await directSession(app, "ren@corner-shop.example");
     const member = await adminLoad(
-      loadContext({
-        ctx: app.ctx,
-        request: authedRequest("/admin", ren.cookie),
-      }),
+      loadContext(app.ctx, { request: authedRequest("/admin", ren.cookie) }),
     );
     expect(isRedirectResult(member)).toBe(true);
     if (isRedirectResult(member)) {
@@ -161,10 +146,7 @@ describe("admin page", () => {
     const mina = await directSession(app, "mina@corner-shop.example");
     const result = loadProps(
       await adminLoad(
-        loadContext({
-          ctx: app.ctx,
-          request: authedRequest("/admin", mina.cookie),
-        }),
+        loadContext(app.ctx, { request: authedRequest("/admin", mina.cookie) }),
       ),
     );
     expect(result.products).toBe(6);
@@ -178,9 +160,9 @@ describe("notice page", () => {
   it("counts visitors through its load and declares its cache tag", () => {
     expect(noticeCache).toEqual({ tags: ["shop-notice"], ttlSeconds: 300 });
     const ctx = createCtx();
-    const first = loadProps(noticeLoad(loadContext({ ctx })));
+    const first = loadProps(noticeLoad(loadContext(ctx)));
     expect(first.visitors).toBe(1);
-    const second = loadProps(noticeLoad(loadContext({ ctx })));
+    const second = loadProps(noticeLoad(loadContext(ctx)));
     expect(second.visitors).toBe(2);
     const html = renderToString(<NoticePage {...second} />);
     expect(html).toContain("Notice counter: 2");

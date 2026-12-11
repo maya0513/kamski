@@ -3,6 +3,7 @@ import { notFound, redirect } from "../src/routing/load.ts";
 import {
   isNotFoundResult,
   isRedirectResult,
+  loadContext,
   loadProps,
   mirrorCsrfCookie,
   resolveLoadOutcome,
@@ -63,5 +64,23 @@ describe("mirrorCsrfCookie without a document", () => {
     const response = await mirrorCsrfCookie(csrfResponse)("http://localhost/api/me", {});
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("ok");
+  });
+});
+
+describe("loadContext", () => {
+  it("fills in empty params and a root request by default", () => {
+    const ctx = { name: "app" },
+      context = loadContext(ctx);
+    expect(context.ctx).toBe(ctx);
+    expect(context.params).toEqual({});
+    expect(context.request.url).toBe("http://localhost/");
+    expect(context.request.method).toBe("GET");
+  });
+
+  it("keeps the given params and request", () => {
+    const request = new Request("http://localhost/products?sort=asc"),
+      context = loadContext({ name: "app" }, { params: { slug: "lamp" }, request });
+    expect(context.params).toEqual({ slug: "lamp" });
+    expect(context.request).toBe(request);
   });
 });

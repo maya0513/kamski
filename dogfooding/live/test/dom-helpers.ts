@@ -32,9 +32,10 @@ export function mount(node: VNode): Mounted {
   };
 }
 
-export function setValue(input: HTMLInputElement, value: string): void {
+export function setValue(input: HTMLInputElement | HTMLSelectElement, value: string): void {
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
 export function submitForm(container: HTMLElement): void {

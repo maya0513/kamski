@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { loadProps } from "@kamski-js/frontend/testing";
+import { loadContext, loadProps } from "@kamski-js/frontend/testing";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
 import { createCtx } from "../kamski.server.ts";
@@ -9,12 +9,11 @@ import Layout from "../routes/_layout.tsx";
 import HomePage, { load as homeLoad } from "../routes/index.tsx";
 import LoginPage from "../routes/login.tsx";
 import SubmitPage from "../routes/submit.tsx";
-import { loadContext } from "./helpers.ts";
 
 describe("photo list page", () => {
   it("loads the posts for SSR and renders the seed samples", () => {
     const ctx = createCtx();
-    const props = loadProps(homeLoad(loadContext({ ctx })));
+    const props = loadProps(homeLoad(loadContext(ctx)));
     expect(props.posts).toHaveLength(2);
     const html = renderToString(<HomePage {...props} />);
     expect(html).toContain("Photo Desk");

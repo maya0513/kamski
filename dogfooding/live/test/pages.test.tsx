@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { loadProps } from "@kamski-js/frontend/testing";
+import { loadContext, loadProps } from "@kamski-js/frontend/testing";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
 import { createCtx } from "../kamski.server.ts";
@@ -14,12 +14,12 @@ import BoardPage, {
   legacyErrorFallback,
   load as boardLoad,
 } from "../routes/index.tsx";
-import { cookieRequest, loadContext, makeApp, saveDisplayName } from "./helpers.ts";
+import { cookieRequest, makeApp, saveDisplayName } from "./helpers.ts";
 
 describe("board page", () => {
   it("loads anonymous props and renders the shell with fallbacks", async () => {
     const ctx = createCtx();
-    const props = loadProps(await boardLoad(loadContext({ ctx })));
+    const props = loadProps(await boardLoad(loadContext(ctx)));
     expect(props).toEqual({ displayName: "", openTasks: 14, zoneCount: 4 });
     const html = renderToString(<BoardPage {...props} />);
     expect(html).toContain("Live Board");
@@ -36,7 +36,7 @@ describe("board page", () => {
     const app = makeApp();
     const cookie = await saveDisplayName(app, "Rin");
     const props = loadProps(
-      await boardLoad(loadContext({ ctx: app.ctx, request: cookieRequest("/", cookie) })),
+      await boardLoad(loadContext(app.ctx, { request: cookieRequest("/", cookie) })),
     );
     expect(props.displayName).toBe("Rin");
     const html = renderToString(<BoardPage {...props} />);

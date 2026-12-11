@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { isRedirectResult, loadProps } from "@kamski-js/frontend/testing";
+import { isRedirectResult, loadContext, loadProps } from "@kamski-js/frontend/testing";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
 import { createCtx, hooks } from "../kamski.server.ts";
@@ -13,12 +13,12 @@ import HomePage, { load as homeLoad } from "../routes/index.tsx";
 import LoginPage from "../routes/login.tsx";
 import RecordsPage, { load as recordsLoad } from "../routes/records.tsx";
 import StatusPage, { load as statusLoad } from "../routes/status.tsx";
-import { authedRequest, directSession, loadContext, makeApp } from "./helpers.ts";
+import { authedRequest, directSession, makeApp } from "./helpers.ts";
 
 describe("public pages", () => {
   it("loads console counts and renders the home page", () => {
     const ctx = createCtx();
-    const props = loadProps(homeLoad(loadContext({ ctx })));
+    const props = loadProps(homeLoad(loadContext(ctx)));
     expect(props.records).toBe(9);
     expect(props.activeRecords).toBe(5);
     expect(props.users).toBe(2);
@@ -29,7 +29,7 @@ describe("public pages", () => {
 
   it("renders every record on the records page", () => {
     const ctx = createCtx();
-    const props = loadProps(recordsLoad(loadContext({ ctx })));
+    const props = loadProps(recordsLoad(loadContext(ctx)));
     expect(props.records).toHaveLength(9);
     const html = renderToString(<RecordsPage {...props} />);
     expect(html).toContain("Access review");
@@ -57,10 +57,10 @@ describe("public pages", () => {
 describe("status page", () => {
   it("counts views through its load and renders the cache tag", () => {
     const ctx = createCtx();
-    const first = loadProps(statusLoad(loadContext({ ctx })));
+    const first = loadProps(statusLoad(loadContext(ctx)));
     expect(first.views).toBe(1);
     expect(first.generatedAt).toBeGreaterThan(0);
-    const second = loadProps(statusLoad(loadContext({ ctx })));
+    const second = loadProps(statusLoad(loadContext(ctx)));
     expect(second.views).toBe(2);
     const html = renderToString(<StatusPage {...second} />);
     expect(html).toContain("Status views: 2");
@@ -72,7 +72,7 @@ describe("account page", () => {
   it("redirects anonymous visitors to the login page", async () => {
     const app = makeApp();
     const result = await accountLoad(
-      loadContext({ ctx: app.ctx, request: new Request("http://localhost/account") }),
+      loadContext(app.ctx, { request: new Request("http://localhost/account") }),
     );
     expect(isRedirectResult(result)).toBe(true);
     if (isRedirectResult(result)) {
@@ -85,7 +85,7 @@ describe("account page", () => {
     const member = await directSession(app, "member@console.example");
     const result = loadProps(
       await accountLoad(
-        loadContext({ ctx: app.ctx, request: authedRequest("/account", member.cookie) }),
+        loadContext(app.ctx, { request: authedRequest("/account", member.cookie) }),
       ),
     );
     expect(result.name).toBe("Jamie Park");
@@ -99,7 +99,7 @@ describe("admin page", () => {
   it("redirects anonymous visitors to login and members to home", async () => {
     const app = makeApp();
     const anonymous = await adminLoad(
-      loadContext({ ctx: app.ctx, request: new Request("http://localhost/admin") }),
+      loadContext(app.ctx, { request: new Request("http://localhost/admin") }),
     );
     expect(isRedirectResult(anonymous)).toBe(true);
     if (isRedirectResult(anonymous)) {
@@ -107,7 +107,7 @@ describe("admin page", () => {
     }
     const member = await directSession(app, "member@console.example");
     const memberResult = await adminLoad(
-      loadContext({ ctx: app.ctx, request: authedRequest("/admin", member.cookie) }),
+      loadContext(app.ctx, { request: authedRequest("/admin", member.cookie) }),
     );
     expect(isRedirectResult(memberResult)).toBe(true);
     if (isRedirectResult(memberResult)) {
@@ -126,7 +126,7 @@ describe("admin page", () => {
     const admin = await directSession(app, "admin@console.example");
     const result = loadProps(
       await adminLoad(
-        loadContext({ ctx: app.ctx, request: authedRequest("/admin", admin.cookie) }),
+        loadContext(app.ctx, { request: authedRequest("/admin", admin.cookie) }),
       ),
     );
     expect(result.records).toBe(9);

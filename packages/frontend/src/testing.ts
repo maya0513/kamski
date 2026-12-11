@@ -1,12 +1,26 @@
 import {
   isNotFoundResult,
   isRedirectResult,
+  type LoadContext,
   type NotFoundResult,
   type RedirectResult,
 } from "./routing/load.ts";
 
 export { isNotFoundResult, isRedirectResult, resolveLoadOutcome } from "./routing/load.ts";
 export type { LoadOutcome } from "./routing/load.ts";
+
+export interface LoadContextOptions {
+  params?: Record<string, string>;
+  request?: Request;
+}
+
+export function loadContext<Ctx>(ctx: Ctx, options: LoadContextOptions = {}): LoadContext<Ctx> {
+  return {
+    ctx,
+    params: options.params ?? {},
+    request: options.request ?? new Request("http://localhost/"),
+  };
+}
 
 export function loadProps<T extends Record<string, unknown>>(
   result: T | RedirectResult | NotFoundResult,

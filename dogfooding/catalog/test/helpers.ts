@@ -3,7 +3,6 @@ import {
   type TestClient,
   type TestRequestOptions,
 } from "@kamski-js/backend/testing";
-import type { LoadContext } from "@kamski-js/frontend";
 import { createCtx, type AppCtx } from "../kamski.server.ts";
 import productDetail from "../endpoints/product-detail.ts";
 import products from "../endpoints/products.ts";
@@ -19,17 +18,6 @@ export function makeApp(): TestApp {
   const ctx = createCtx();
   const client = createTestClient(declarations, { ctx });
   return { client, ctx };
-}
-
-export function loadContext(partial: {
-  ctx: AppCtx;
-  params?: Record<string, string>;
-}): LoadContext<AppCtx> {
-  return {
-    ctx: partial.ctx,
-    params: partial.params ?? {},
-    request: new Request("http://localhost/"),
-  };
 }
 
 export async function call(
