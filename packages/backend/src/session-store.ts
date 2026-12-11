@@ -15,6 +15,7 @@ export interface SessionStore<T> {
 
 export function createMemorySessionStore<T>(): SessionStore<T> {
   const sessions = new Map<string, { data: T; expiresAt: number | undefined }>();
+  let earliestExpiry = Number.POSITIVE_INFINITY;
   return {
     delete: async (id: string): Promise<void> => {
       sessions.delete(id);
@@ -32,15 +33,22 @@ export function createMemorySessionStore<T>(): SessionStore<T> {
     },
     set: async (id: string, data: T, options?: SessionStoreSetOptions): Promise<void> => {
       const now = Date.now();
-      for (const [key, entry] of sessions) {
-        if (entry.expiresAt !== undefined && entry.expiresAt <= now) {
-          sessions.delete(key);
+      if (earliestExpiry <= now) {
+        earliestExpiry = Number.POSITIVE_INFINITY;
+        for (const [key, entry] of sessions) {
+          if (entry.expiresAt !== undefined && entry.expiresAt <= now) {
+            sessions.delete(key);
+          } else if (entry.expiresAt !== undefined && entry.expiresAt < earliestExpiry) {
+            earliestExpiry = entry.expiresAt;
+          }
         }
       }
-      sessions.set(id, {
-        data,
-        expiresAt: options?.ttlSeconds === undefined ? undefined : now + options.ttlSeconds * 1000,
-      });
+      const expiresAt =
+        options?.ttlSeconds === undefined ? undefined : now + options.ttlSeconds * 1000;
+      sessions.set(id, { data, expiresAt });
+      if (expiresAt !== undefined && expiresAt < earliestExpiry) {
+        earliestExpiry = expiresAt;
+      }
     },
   };
 }
