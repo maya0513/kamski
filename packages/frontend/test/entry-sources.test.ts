@@ -92,6 +92,30 @@ describe("serverEntrySource runtime wiring", () => {
   });
 
   it("generates the OpenAPI document in the entry when openapi is enabled", () => {
+    const openapiArgs = {
+      backendDispatch: "/be/dispatch.ts",
+      backendRouteTable: "/be/route-table.ts",
+      endpointsFiles: ["health.ts"],
+      openapi: { title: "My API", version: "1.0.0" },
+    };
+    const source = entryWith([{ pattern: "/", file: "index.tsx" }], {
+      ...openapiArgs,
+      backendIndex: "/be/index.ts",
+    });
+    expect(source).toContain('import { generateOpenApi } from "/be/index.ts";');
+    expect(source).toContain(
+      'generateOpenApi(backendRoutes, {"title":"My API","version":"1.0.0"});',
+    );
+    const disabled = entryWith([{ pattern: "/", file: "index.tsx" }]);
+    expect(disabled).toContain(
+      "export const openApiDocument: Record<string, unknown> | null = null;",
+    );
+    expect(() =>
+      entryWith([{ pattern: "/", file: "index.tsx" }], { ...openapiArgs, backendIndex: null }),
+    ).toThrow("backend index module is required when openapi is enabled with endpoints");
+  });
+
+  it("registers the _500 page as the /500 module when an error file exists", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }], { errorFile: "_500.tsx" });
     expect(source).toContain('"/500": routeModule<AppCtx>(mod1),');
     expect(source).toContain('import * as mod1 from "/app/routes/_500.tsx";');
