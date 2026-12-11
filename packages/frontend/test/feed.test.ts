@@ -221,6 +221,28 @@ describe("assertFeedDefinition", () => {
     expect(assertFeedDefinition(value, "f.ts")).toEqual(value);
   });
 
+  it("validates hand-written definitions through feed()", () => {
+    const items = emptyItems;
+    expect(() =>
+      assertFeedDefinition(
+        { declaration: { ...declaration, path: "/../evil.xml" }, items },
+        "evil.ts",
+      ),
+    ).toThrow('feed path must not contain "..": /../evil.xml');
+    expect(() =>
+      assertFeedDefinition(
+        { declaration: { ...declaration, path: "relative.xml" }, items },
+        "r.ts",
+      ),
+    ).toThrow("feed path must be an absolute path ending in .xml: relative.xml");
+    expect(() =>
+      assertFeedDefinition({ declaration: { ...declaration, title: "" }, items }, "t.ts"),
+    ).toThrow("feed title must not be empty");
+    expect(() =>
+      assertFeedDefinition({ declaration: { ...declaration, link: "/relative" }, items }, "l.ts"),
+    ).toThrow("feed link must be an absolute URL: /relative");
+  });
+
   it("rejects values that are not feed definitions", () => {
     const items = emptyItems;
     const bad: unknown[] = [

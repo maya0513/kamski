@@ -93,7 +93,7 @@ export function assertFeedDefinition(value: unknown, file: string): FeedDefiniti
   if (!isFeedDeclaration(declaration) || !isFeedItems(items)) {
     throw new Error(`feed file ${file} must default-export the result of feed()`);
   }
-  return { declaration, items };
+  return feed(declaration, items);
 }
 
 function formatPubDate(date: Date): string {
