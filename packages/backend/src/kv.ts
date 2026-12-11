@@ -1,4 +1,4 @@
-import type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "./session.ts";
+import type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "./session-store.ts";
 
 export interface KvNamespaceLike {
   get(key: string): Promise<string | null>;

@@ -1,4 +1,4 @@
-import type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "./session.ts";
+import type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "./session-store.ts";
 
 export type D1Value = string | number | null | ArrayBuffer;
 

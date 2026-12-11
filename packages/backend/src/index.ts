@@ -75,17 +75,12 @@ export { createD1SessionStore } from "./d1.ts";
 export type { D1DatabaseLike, D1PreparedStatementLike, D1Value } from "./d1.ts";
 export { createKvSessionStore } from "./kv.ts";
 export type { KvNamespaceLike, KvSessionStoreOptions } from "./kv.ts";
-export { createMemorySessionStore, createSessionManager, parseCookies } from "./session.ts";
-export type {
-  Session,
-  SessionContext,
-  SessionManager,
-  SessionManagerOptions,
-  SessionStore,
-  SessionStoreEntry,
-  SessionStoreSetOptions,
-  SlidingExpirationOptions,
-} from "./session.ts";
+export { createSessionManager } from "./session.ts";
+export type { Session, SessionContext, SessionManager, SessionManagerOptions } from "./session.ts";
+export { parseCookies } from "./session-cookies.ts";
+export { createMemorySessionStore } from "./session-store.ts";
+export type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "./session-store.ts";
+export type { SlidingExpirationOptions } from "./session-sliding.ts";
 export { file, v } from "./validation/composite.ts";
 export { boolean, coerce, literal, nullSchema, number, string } from "./validation/schema.ts";
 export type {

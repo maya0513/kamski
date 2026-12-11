@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { bench, group, run } from "mitata";
 import { createD1SessionStore } from "../src/d1.ts";
 import { createKvSessionStore, type KvNamespaceLike } from "../src/kv.ts";
-import { createMemorySessionStore, type SessionStore } from "../src/session.ts";
+import { createMemorySessionStore, type SessionStore } from "../src/session-store.ts";
 import { createSqliteSessionStore } from "../src/sqlite/store.ts";
 import { createD1Compat } from "../test/d1-compat.ts";
 

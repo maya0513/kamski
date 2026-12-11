@@ -1,4 +1,4 @@
-import type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "../session.ts";
+import type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "../session-store.ts";
 import { openSqliteDriver } from "./driver.ts";
 import { migrateSqliteSchema } from "./schema.ts";
 

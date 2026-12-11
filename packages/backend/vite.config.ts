@@ -103,8 +103,8 @@ export default defineConfig({
         },
       },
       {
-        // セッション保存のメモリ実装も同じ事情（非同期の契約への同期実装）。
-        files: ["src/session.ts"],
+        // セッション保存のメモリ実装と、Promise を返すだけの委譲は非同期の契約への同期実装である。
+        files: ["src/session-store.ts", "src/session.ts", "src/session-cookies.ts"],
         rules: {
           "require-await": "off",
           "typescript/require-await": "off",

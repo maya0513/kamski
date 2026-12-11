@@ -19,6 +19,8 @@ export default defineConfig({
     "src/routing/**/*.ts",
     "src/validation/**/*.ts",
     "src/session.ts",
+    "src/session-cookies.ts",
+    "src/session-store.ts",
     "src/session-sliding.ts",
     "src/kv.ts",
     "src/d1.ts",
