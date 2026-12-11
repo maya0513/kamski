@@ -112,7 +112,7 @@ export default defineConfig({
     },
     {
       // ペイロードは実行時検証の後に渡る動的境界。二重障害時の最後の受け皿として console を使う。
-      files: ["src/client/client.ts"],
+      files: ["src/client/islands.ts", "src/client/navigation.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
@@ -277,6 +277,7 @@ export default defineConfig({
         "src/ts-reset.d.ts",
         "src/cli/cli-entry.ts",
         "src/routing/middleware.ts",
+        "src/client/client.ts",
         "src/client/api-types.ts",
         "src/dev/dev-context.ts",
       ],
