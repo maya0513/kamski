@@ -23,6 +23,7 @@ export default defineConfig({
     "src/session-store.ts",
     "src/session-sliding.ts",
     "src/kv.ts",
+    "src/schema-version.ts",
     "src/d1.ts",
     "src/sqlite/schema.ts",
     "src/sqlite/store.ts",

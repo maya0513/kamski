@@ -1,4 +1,9 @@
-import type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "./session-store.ts";
+import {
+  sessionEntryExpired,
+  type SessionStore,
+  type SessionStoreEntry,
+  type SessionStoreSetOptions,
+} from "./session-store.ts";
 
 export interface KvNamespaceLike {
   get(key: string): Promise<string | null>;
@@ -33,10 +38,7 @@ export function createKvSessionStore<T>(
         return undefined;
       }
       const envelope = parseEnvelope<T>(raw);
-      if (
-        envelope === undefined ||
-        (envelope.expiresAt !== undefined && envelope.expiresAt <= Date.now())
-      ) {
+      if (envelope === undefined || sessionEntryExpired(envelope)) {
         await kv.delete(keyFor(id));
         return undefined;
       }

@@ -45,6 +45,26 @@ export function createMemorySessionStore<T>(): SessionStore<T> {
   };
 }
 
-export function sessionEntryExpired<T>(entry: SessionStoreEntry<T>): boolean {
+export function sessionEntryExpired(entry: { expiresAt?: number | undefined }): boolean {
   return entry.expiresAt !== undefined && entry.expiresAt <= Date.now();
+}
+
+export function decodeSessionRow<T>(
+  data: unknown,
+  expiresAt: unknown,
+): SessionStoreEntry<T> | undefined {
+  if (typeof expiresAt === "number" && expiresAt <= Date.now()) {
+    return undefined;
+  }
+  if (typeof data !== "string") {
+    return undefined;
+  }
+  try {
+    return {
+      data: JSON.parse(data) as T,
+      expiresAt: typeof expiresAt === "number" ? expiresAt : undefined,
+    };
+  } catch {
+    return undefined;
+  }
 }

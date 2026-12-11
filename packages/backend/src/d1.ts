@@ -1,4 +1,15 @@
-import type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "./session-store.ts";
+import {
+  checkSchemaVersion,
+  SCHEMA_VERSION_SELECT_SQL,
+  SCHEMA_VERSION_UPSERT_SQL,
+  SCHEMA_VERSIONS_CREATE_SQL,
+} from "./schema-version.ts";
+import {
+  decodeSessionRow,
+  type SessionStore,
+  type SessionStoreEntry,
+  type SessionStoreSetOptions,
+} from "./session-store.ts";
 
 export type D1Value = string | number | null | ArrayBuffer;
 
@@ -18,31 +29,17 @@ async function migrateD1Schema(
   name: string,
   migrations: readonly (readonly string[])[],
 ): Promise<void> {
-  await db
-    .prepare(
-      "CREATE TABLE IF NOT EXISTS kamski_schema_versions (name TEXT PRIMARY KEY, version INTEGER NOT NULL)",
-    )
-    .run();
-  const row = await db
-      .prepare("SELECT version FROM kamski_schema_versions WHERE name = ?")
-      .bind(name)
-      .first<{ version: unknown }>(),
-    current = row === null ? 0 : row.version;
-  if (typeof current !== "number" || !Number.isInteger(current) || current < 0) {
-    throw new Error(`kamski d1 schema "${name}" has an unreadable version: ${String(current)}`);
-  }
-  if (current > migrations.length) {
-    throw new Error(
-      `kamski d1 schema "${name}" is at version ${current}, newer than the supported version ${migrations.length}`,
-    );
-  }
+  await db.prepare(SCHEMA_VERSIONS_CREATE_SQL).run();
+  const row = await db.prepare(SCHEMA_VERSION_SELECT_SQL).bind(name).first<{ version: unknown }>(),
+    current = checkSchemaVersion({
+      current: row === null ? 0 : row.version,
+      kind: "d1",
+      name,
+      supported: migrations.length,
+    });
   await db.batch([
     ...migrations.slice(current).flatMap((migration) => migration.map((sql) => db.prepare(sql))),
-    db
-      .prepare(
-        "INSERT INTO kamski_schema_versions (name, version) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET version = excluded.version",
-      )
-      .bind(name, migrations.length),
+    db.prepare(SCHEMA_VERSION_UPSERT_SQL).bind(name, migrations.length),
   ]);
 }
 
@@ -76,25 +73,11 @@ export function createD1SessionStore<T>(db: D1DatabaseLike): SessionStore<T> {
       if (row === null) {
         return undefined;
       }
-      const expiresAt = row.expires_at;
-      if (typeof expiresAt === "number" && expiresAt <= Date.now()) {
+      const entry = decodeSessionRow<T>(row.data, row.expires_at);
+      if (entry === undefined) {
         await remove(id);
-        return undefined;
       }
-      const { data } = row;
-      if (typeof data !== "string") {
-        await remove(id);
-        return undefined;
-      }
-      try {
-        return {
-          data: JSON.parse(data) as T,
-          expiresAt: typeof expiresAt === "number" ? expiresAt : undefined,
-        };
-      } catch {
-        await remove(id);
-        return undefined;
-      }
+      return entry;
     },
     set: async (id: string, data: T, setOptions?: SessionStoreSetOptions): Promise<void> => {
       await ensureSchema();

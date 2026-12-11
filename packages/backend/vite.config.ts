@@ -120,8 +120,8 @@ export default defineConfig({
         },
       },
       {
-        // KV/D1 から読み戻す値はこのストア自身が直列化したものなので、型の表明は直列化の境界に限る。
-        files: ["src/kv.ts", "src/d1.ts"],
+        // KV/D1/SQLite から読み戻す値はこのストア自身が直列化したものなので、型の表明は直列化の境界に限る。
+        files: ["src/kv.ts", "src/d1.ts", "src/session-store.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
         },

@@ -1,4 +1,9 @@
-import type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "../session-store.ts";
+import {
+  decodeSessionRow,
+  type SessionStore,
+  type SessionStoreEntry,
+  type SessionStoreSetOptions,
+} from "../session-store.ts";
 import { openSqliteDriver } from "./driver.ts";
 import { migrateSqliteSchema } from "./schema.ts";
 
@@ -41,25 +46,11 @@ export function createSqliteSessionStore<T>(
       if (row === undefined) {
         return undefined;
       }
-      const expiresAt = row.expires_at;
-      if (typeof expiresAt === "number" && expiresAt <= Date.now()) {
+      const entry = decodeSessionRow<T>(row.data, row.expires_at);
+      if (entry === undefined) {
         remove.run(id);
-        return undefined;
       }
-      const { data } = row;
-      if (typeof data !== "string") {
-        remove.run(id);
-        return undefined;
-      }
-      try {
-        return {
-          data: JSON.parse(data) as T,
-          expiresAt: typeof expiresAt === "number" ? expiresAt : undefined,
-        };
-      } catch {
-        remove.run(id);
-        return undefined;
-      }
+      return entry;
     },
     set: async (id: string, data: T, setOptions?: SessionStoreSetOptions): Promise<void> => {
       const now = Date.now();
