@@ -305,6 +305,7 @@ export default defineConfig({
         "src/client/client.ts",
         "src/client/api-types.ts",
         "src/dev/dev-context.ts",
+        "src/routing/runtime-result.ts",
       ],
     ),
   },

@@ -83,7 +83,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
         with:
-          install_args: elan
+          install_args: github:leanprover/elan
       # ツールチェーンの版は proofs/lean-toolchain の指定に従う。
       - name: Build the proofs
         working-directory: proofs
