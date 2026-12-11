@@ -90,27 +90,28 @@ export function serverEntryTypesSource(frameworkInternal: string): string {
   ].join("\n");
 }
 
+export function clientEntrySibling(frameworkClient: string, name: string): string {
+  const dot = frameworkClient.lastIndexOf(".");
+  return `${frameworkClient.slice(0, dot - "client".length)}${name}${frameworkClient.slice(dot)}`;
+}
+
 export function loaderEntrySource(
   frameworkClient: string,
   options?: { navigation?: boolean },
 ): string {
-  const lines = [
-    "// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。",
-  ];
+  const islandsEntry = clientEntrySibling(frameworkClient, "islands"),
+    lines = [
+      "// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。",
+      `import { mountIslands } from ${JSON.stringify(islandsEntry)};`,
+    ];
   if (options?.navigation === true) {
+    const navigationEntry = clientEntrySibling(frameworkClient, "navigation");
     lines.push(
-      `import { installClientNavigation, mountIslands } from ${JSON.stringify(frameworkClient)};`,
+      `import { installClientNavigation } from ${JSON.stringify(navigationEntry)};`,
       "installClientNavigation();",
-      "await mountIslands();",
-      "",
-    );
-  } else {
-    lines.push(
-      `import { mountIslands } from ${JSON.stringify(frameworkClient)};`,
-      "await mountIslands();",
-      "",
     );
   }
+  lines.push("await mountIslands();", "");
   return lines.join("\n");
 }
 

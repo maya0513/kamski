@@ -200,31 +200,30 @@ describe("serverEntrySource load wiring", () => {
 
 describe("loaderEntrySource", () => {
   it("mounts islands only by default", () => {
-    const source = loaderEntrySource("/fw/client.ts");
-    expect(source).toContain('import { mountIslands } from "/fw/client.ts";');
+    const source = loaderEntrySource("/fw/client/client.ts");
+    expect(source).toContain('import { mountIslands } from "/fw/client/islands.ts";');
     expect(source).toContain("await mountIslands();");
     expect(source).not.toContain("installClientNavigation");
   });
 
   it("installs client navigation when enabled", () => {
-    const source = loaderEntrySource("/fw/client.ts", { navigation: true });
-    expect(source).toContain(
-      'import { installClientNavigation, mountIslands } from "/fw/client.ts";',
-    );
+    const source = loaderEntrySource("/fw/client/client.ts", { navigation: true });
+    expect(source).toContain('import { mountIslands } from "/fw/client/islands.ts";');
+    expect(source).toContain('import { installClientNavigation } from "/fw/client/navigation.ts";');
     expect(source).toContain("installClientNavigation();");
     expect(source).toContain("await mountIslands();");
   });
 
   it("treats navigation: false like the default", () => {
-    const source = loaderEntrySource("/fw/client.ts", { navigation: false });
+    const source = loaderEntrySource("/fw/client/client.ts", { navigation: false });
     expect(source).not.toContain("installClientNavigation");
   });
 
   it("produces the exact default source", () => {
-    expect(loaderEntrySource("/fw/client.ts")).toBe(
+    expect(loaderEntrySource("/fw/client/client.ts")).toBe(
       [
         "// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。",
-        'import { mountIslands } from "/fw/client.ts";',
+        'import { mountIslands } from "/fw/client/islands.ts";',
         "await mountIslands();",
         "",
       ].join("\n"),
@@ -232,10 +231,11 @@ describe("loaderEntrySource", () => {
   });
 
   it("produces the exact navigation source", () => {
-    expect(loaderEntrySource("/fw/client.ts", { navigation: true })).toBe(
+    expect(loaderEntrySource("/fw/client/client.ts", { navigation: true })).toBe(
       [
         "// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。",
-        'import { installClientNavigation, mountIslands } from "/fw/client.ts";',
+        'import { mountIslands } from "/fw/client/islands.ts";',
+        'import { installClientNavigation } from "/fw/client/navigation.ts";',
         "installClientNavigation();",
         "await mountIslands();",
         "",
