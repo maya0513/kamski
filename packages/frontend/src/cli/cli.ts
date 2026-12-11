@@ -1,5 +1,4 @@
 import { resolve } from "node:path";
-import { scaffoldProject } from "./scaffold.ts";
 
 const USAGE = "usage: kamski <build|dev|start> [root] [--port <port>] | kamski new <name>";
 
@@ -75,6 +74,7 @@ async function run(argv: string[]): Promise<number> {
       console.error(`unexpected argument: ${extra}\n${USAGE}`);
       return 1;
     }
+    const { scaffoldProject } = await import("./scaffold.ts");
     const files = await scaffoldProject(name, resolve("."));
     for (const file of files) {
       console.log(`created ${name}/${file}`);
