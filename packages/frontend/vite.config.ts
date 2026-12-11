@@ -252,7 +252,11 @@ export default defineConfig({
       },
       {
         // 生成されるエントリのソースには ${...} のリテラルコードが含まれる。
-        files: ["src/build/server-entry.ts", "src/build/entry-sources.ts"],
+        files: [
+          "src/build/server-entry.ts",
+          "src/build/entry-sources.ts",
+          "src/build/runtime-source.ts",
+        ],
         rules: {
           "no-template-curly-in-string": "off",
         },

@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import { backendSource, cspNonceSource, feedsSource, hooksSource } from "./generated-sources.ts";
 import { pageCacheSource } from "./page-cache-source.ts";
-import { ctxSource, runtimeFunctionsSource } from "./entry-sources.ts";
+import { ctxSource } from "./entry-sources.ts";
+import { renderFunctionsSource, runtimeFunctionsSource } from "./runtime-source.ts";
 import { islandNameFromFile } from "../render/island.ts";
 
 interface ServerEntrySourceArgs {
@@ -262,94 +263,6 @@ function backendImportLines(args: {
     lines.push(`import endpoint${i} from ${JSON.stringify(join(args.endpointsAbsDir, file))};`);
   }
   return lines;
-}
-
-function renderFunctionsSource(hasAppShell: boolean): string[] {
-  return [
-    "function composeTree(",
-    "  pattern: string,",
-    "  mod: RouteModule,",
-    "  params: Record<string, string>,",
-    "  props: Record<string, unknown>,",
-    "  config: KamskiConfig,",
-    "  request?: Request,",
-    "): { title: string; meta: PageMeta | undefined; node: VNode<any> } {",
-    "  const layoutChain = layoutPatternsFor(layoutPatterns, pattern).toReversed();",
-    "  const composed = composePage(mod.default, { ...props, params, ...(request === undefined ? {} : { request }) }, layoutChain.length > 0);",
-    "  // ページと layout で props の型が異なるため、合成中の型は VNode<any> に緩める。",
-    "  let content: VNode<any> = composed.content;",
-    "  for (const layoutPattern of layoutChain) {",
-    "    content = h(layoutComponents[layoutPattern]!, { params, slots: composed.slots, data: mod.data }, content);",
-    "  }",
-    hasAppShell ? "  const wrapped = h(AppShell, null, content);" : "  const wrapped = content;",
-    "  return { meta: mod.meta, node: wrapped, title: mod.title ?? config.title };",
-    "}",
-    "async function renderOne(",
-    "  pattern: string,",
-    "  mod: RouteModule,",
-    "  params: Record<string, string>,",
-    "  props: Record<string, unknown>,",
-    "  config: KamskiConfig,",
-    "  request?: Request,",
-    "): Promise<{ title: string; meta: PageMeta | undefined; page: RenderedPage }> {",
-    "  const composed = composeTree(pattern, mod, params, props, config, request);",
-    "  return { meta: composed.meta, page: await renderPageResolved(composed.node, { imageManifest, islandInfo }), title: composed.title };",
-    "}",
-    "async function runLoad(",
-    "  pattern: string,",
-    "  mod: RouteModule,",
-    "  params: Record<string, string>,",
-    "  request: Request,",
-    "): Promise<LoadOutcome> {",
-    "  if (mod.load === undefined) {",
-    '    return { kind: "props", props: {} };',
-    "  }",
-    "  const value: unknown = await mod.load({ ctx: await ensureCtx(), params, request });",
-    "  return resolveLoadOutcome(pattern, value);",
-    "}",
-    "async function outcomeToResult(",
-    "  pattern: string,",
-    "  mod: RouteModule,",
-    "  params: Record<string, string>,",
-    "  outcome: LoadOutcome,",
-    "  config: KamskiConfig,",
-    "  request?: Request,",
-    "): Promise<",
-    "  | { title: string; meta: PageMeta | undefined; page: RenderedPage }",
-    "  | { redirect: { url: string; status: number } }",
-    "  | { notfound: true }",
-    "> {",
-    '  if (outcome.kind === "redirect") {',
-    "    return { redirect: { status: outcome.status, url: outcome.url } };",
-    "  }",
-    '  if (outcome.kind === "notfound") {',
-    "    return { notfound: true };",
-    "  }",
-    "  return renderOne(pattern, mod, params, outcome.props, config, request);",
-    "}",
-    "function outcomeToStream(",
-    "  pattern: string,",
-    "  mod: RouteModule,",
-    "  params: Record<string, string>,",
-    "  outcome: LoadOutcome,",
-    "  config: KamskiConfig,",
-    "  request: Request,",
-    "):",
-    "  | { stream: RuntimeStreamResult }",
-    "  | { redirect: { url: string; status: number } }",
-    "  | { notfound: true } {",
-    '  if (outcome.kind === "redirect") {',
-    "    return { redirect: { status: outcome.status, url: outcome.url } };",
-    "  }",
-    '  if (outcome.kind === "notfound") {',
-    "    return { notfound: true };",
-    "  }",
-    "  const composed = composeTree(pattern, mod, params, outcome.props, config, request);",
-    "  const scriptNonce = cspNonce === null ? undefined : cspNonce(request);",
-    "  return { stream: { body: renderPageStream(composed.node, { imageManifest, islandInfo, ...(scriptNonce === undefined ? {} : { scriptNonce }) }), meta: composed.meta, title: composed.title } };",
-    "}",
-    "",
-  ];
 }
 
 export {
