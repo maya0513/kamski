@@ -1,0 +1,15 @@
+# GitHub Actions の更新だけを Dependabot に任せる。npm 依存は pnpm-workspace.yaml の
+# minimumReleaseAge（公開から24時間）で守るため、Dependabot の対象にしない。
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        applies-to: version-updates
+        patterns:
+          - "*"
