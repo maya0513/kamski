@@ -1,10 +1,9 @@
 ---
-title: "Reading a riverbank — Field Notes"
+title: "Reading a riverbank"
 date: "2026-11-18"
 description: "Cut banks, point bars, and the quiet handwriting a river leaves on its own edges."
-mode: "ssg"
-meta:
-  description: "Cut banks, point bars, and the quiet handwriting a river leaves on its own edges."
+topic: "Rivers"
+author: aoi
 ---
 
 # Reading a riverbank

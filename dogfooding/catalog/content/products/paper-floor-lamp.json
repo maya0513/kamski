@@ -1,0 +1,12 @@
+{
+  "name": "Paper floor lamp",
+  "category": "lighting",
+  "material": "paper",
+  "price": 15800,
+  "stock": 4,
+  "rating": 4.6,
+  "featured": false,
+  "description": "A washi paper shade on a slim stand, glowing like a small moon.",
+  "image": "paper-floor-lamp.png",
+  "position": 5
+}

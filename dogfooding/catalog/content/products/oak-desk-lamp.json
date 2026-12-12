@@ -1,0 +1,12 @@
+{
+  "name": "Oak desk lamp",
+  "category": "lighting",
+  "material": "oak",
+  "price": 12800,
+  "stock": 7,
+  "rating": 4.7,
+  "featured": true,
+  "description": "A tilting desk lamp in oiled oak with a warm, dimmable bulb.",
+  "image": "oak-desk-lamp.png",
+  "position": 4
+}

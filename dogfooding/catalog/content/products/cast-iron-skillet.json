@@ -1,0 +1,12 @@
+{
+  "name": "Cast iron skillet",
+  "category": "kitchen",
+  "material": "steel",
+  "price": 8900,
+  "stock": 12,
+  "rating": 4.9,
+  "featured": false,
+  "description": "A pre-seasoned skillet that moves from stovetop to oven without complaint.",
+  "image": "cast-iron-skillet.png",
+  "position": 2
+}

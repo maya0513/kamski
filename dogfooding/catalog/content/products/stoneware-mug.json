@@ -1,0 +1,12 @@
+{
+  "name": "Stoneware mug",
+  "category": "kitchen",
+  "material": "ceramic",
+  "price": 2400,
+  "stock": 32,
+  "rating": 4.8,
+  "featured": true,
+  "description": "A heavy stoneware mug with a matte glaze that keeps coffee warm through a meeting.",
+  "image": "stoneware-mug.png",
+  "position": 1
+}

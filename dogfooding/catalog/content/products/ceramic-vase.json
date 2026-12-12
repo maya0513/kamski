@@ -1,0 +1,12 @@
+{
+  "name": "Ceramic vase",
+  "category": "decor",
+  "material": "ceramic",
+  "price": 6200,
+  "stock": 15,
+  "rating": 4.6,
+  "featured": true,
+  "description": "A tall ceramic vase with a speckled glaze, thrown and trimmed by hand.",
+  "image": "ceramic-vase.png",
+  "position": 12
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Oak side table",
+  "category": "furniture",
+  "material": "oak",
+  "price": 24800,
+  "stock": 3,
+  "rating": 4.9,
+  "featured": true,
+  "description": "A three-legged side table cut from a single oak board, finished with oil.",
+  "image": "oak-side-table.png",
+  "position": 7
+}

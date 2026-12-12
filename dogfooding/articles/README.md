@@ -4,15 +4,21 @@ A kamski dogfooding application. See `../README.md` for the full matrix.
 
 Field Notes is a fictional journal of slow landscape observation, and the
 frontend-only member of the dogfooding split: it has no endpoints and no
-`kamski.server.ts`. Page `load` functions and the RSS feed read article
-records directly from `data.ts` instead of a server `ctx`.
+`kamski.server.ts`. Articles and authors are content collections declared
+in `kamski.content.ts`, and page `load` functions and the RSS feed read
+the settled entries from the generated `.kamski/content.ts` instead of a
+server `ctx`.
 
 What it exercises:
 
-- SSG pages (`routes/index.tsx`, `routes/articles/index.tsx`) with
-  ctx-free `load` functions
-- Markdown articles under `routes/articles/*.md`, kept in step with the
-  records in `data.ts` by a test
+- Content collections: Markdown articles under `content/articles/` with
+  schema-validated frontmatter, author records as YAML data files under
+  `content/authors/`, and a typed `reference("authors")` from each
+  article to its author
+- SSG pages (`routes/index.tsx`, `routes/articles/index.tsx`,
+  `routes/articles/[slug].tsx`) with ctx-free `load` functions;
+  `getStaticPaths` enumerates the article collection, and the article
+  page declares `title` and `meta` as functions of its load props
 - An RSS feed (`feeds/articles.ts`, served at `/articles.xml`) and a
   sitemap generated from the `site` config
 - Image optimization through the `Image` component (`images/cover.png`,

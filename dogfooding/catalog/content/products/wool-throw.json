@@ -1,0 +1,12 @@
+{
+  "name": "Wool throw",
+  "category": "textiles",
+  "material": "wool",
+  "price": 9800,
+  "stock": 16,
+  "rating": 4.7,
+  "featured": false,
+  "description": "A herringbone wool throw woven on a century-old loom, fringes included.",
+  "image": "wool-throw.png",
+  "position": 10
+}

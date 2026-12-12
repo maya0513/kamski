@@ -1,0 +1,12 @@
+{
+  "name": "Oak bookshelf",
+  "category": "furniture",
+  "material": "oak",
+  "price": 34800,
+  "stock": 2,
+  "rating": 4.8,
+  "featured": false,
+  "description": "A low bookshelf with two adjustable shelves and room for oversized atlases.",
+  "image": "oak-bookshelf.png",
+  "position": 8
+}

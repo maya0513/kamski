@@ -1,0 +1,12 @@
+{
+  "name": "Linen curtain",
+  "category": "textiles",
+  "material": "linen",
+  "price": 7600,
+  "stock": 9,
+  "rating": 4.2,
+  "featured": false,
+  "description": "A sheer linen curtain that softens afternoon light without darkening the room.",
+  "image": "linen-curtain.png",
+  "position": 11
+}

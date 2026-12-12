@@ -1,10 +1,9 @@
 ---
-title: "The orchard in winter — Field Notes"
+title: "The orchard in winter"
 date: "2026-12-10"
 description: "Pruning, grafting plans, and what bare branches reveal about the year that just ended."
-mode: "ssg"
-meta:
-  description: "Pruning, grafting plans, and what bare branches reveal about the year that just ended."
+topic: "Seasons"
+author: ren
 ---
 
 # The orchard in winter

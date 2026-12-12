@@ -1,0 +1,12 @@
+{
+  "name": "Steel bookend",
+  "category": "decor",
+  "material": "steel",
+  "price": 3400,
+  "stock": 21,
+  "rating": 4.5,
+  "featured": false,
+  "description": "A powder-coated steel bookend heavy enough to hold a row of cookbooks.",
+  "image": "steel-bookend.png",
+  "position": 13
+}

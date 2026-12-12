@@ -1,0 +1,12 @@
+{
+  "name": "Glass carafe",
+  "category": "kitchen",
+  "material": "glass",
+  "price": 4600,
+  "stock": 0,
+  "rating": 4.5,
+  "featured": false,
+  "description": "A one-litre carafe with a cork stopper, sized for the fridge door.",
+  "image": "glass-carafe.png",
+  "position": 3
+}

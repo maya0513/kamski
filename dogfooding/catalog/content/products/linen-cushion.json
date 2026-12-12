@@ -1,0 +1,12 @@
+{
+  "name": "Linen cushion",
+  "category": "textiles",
+  "material": "linen",
+  "price": 3800,
+  "stock": 48,
+  "rating": 4.3,
+  "featured": false,
+  "description": "A stonewashed linen cushion cover with a hidden zip and a feather insert.",
+  "image": "linen-cushion.png",
+  "position": 9
+}

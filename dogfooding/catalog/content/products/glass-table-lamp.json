@@ -1,0 +1,12 @@
+{
+  "name": "Glass table lamp",
+  "category": "lighting",
+  "material": "glass",
+  "price": 11200,
+  "stock": 0,
+  "rating": 4.4,
+  "featured": false,
+  "description": "A smoked-glass table lamp with a brass stem and a fabric cord.",
+  "image": "glass-table-lamp.png",
+  "position": 6
+}

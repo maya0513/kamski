@@ -11,9 +11,9 @@ export default feed(
   },
   () =>
     sortedArticles().map((article) => ({
-      date: article.date,
-      description: article.description,
+      date: article.data.date,
+      description: article.data.description,
       link: `${siteUrl}${articlePath(article)}`,
-      title: article.title,
+      title: article.data.title,
     })),
 );

@@ -1,6 +1,7 @@
+import { isNotFoundResult, loadContext, loadProps } from "@kamski-js/frontend/testing";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
-import { articles } from "../data.ts";
+import { getCollection } from "../.kamski/content.ts";
 import NotFoundPage, { title as notFoundTitle } from "../routes/_404.tsx";
 import ErrorPage, { title as errorTitle } from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";
@@ -16,6 +17,15 @@ import ArticlesIndexPage, {
   mode as articlesMode,
   title as articlesTitle,
 } from "../routes/articles/index.tsx";
+import ArticlePage, {
+  getStaticPaths as articlePaths,
+  load as articleLoad,
+  meta as articleMeta,
+  mode as articleMode,
+  title as articleTitle,
+} from "../routes/articles/[slug].tsx";
+
+const articles = getCollection("articles");
 
 describe("home page", () => {
   it("is a static page with title and description", () => {
@@ -27,7 +37,7 @@ describe("home page", () => {
   it("loads the three latest articles and the total without a ctx", () => {
     const props = homeLoad();
     expect(props.total).toBe(articles.length);
-    expect(props.articles.map((article) => article.slug)).toEqual([
+    expect(props.articles.map((article) => article.id)).toEqual([
       "the-orchard-in-winter",
       "night-sky-over-the-marsh",
       "walking-the-ridge-line",
@@ -56,19 +66,49 @@ describe("articles index page", () => {
   it("loads every article newest first without a ctx", () => {
     const props = articlesLoad();
     expect(props.articles).toHaveLength(articles.length);
-    expect(props.articles[0]?.slug).toBe("the-orchard-in-winter");
-    expect(props.articles.at(-1)?.slug).toBe("reading-a-riverbank");
+    expect(props.articles[0]?.id).toBe("the-orchard-in-winter");
+    expect(props.articles.at(-1)?.id).toBe("reading-a-riverbank");
   });
 
   it("renders links to every article and the feed", () => {
     const html = renderToString(<ArticlesIndexPage {...articlesLoad()} />);
     expect(html).toContain("<h1>Articles</h1>");
     for (const article of articles) {
-      expect(html).toContain(`href="/articles/${article.slug}"`);
-      expect(html).toContain(article.title);
-      expect(html).toContain(article.description);
+      expect(html).toContain(`href="/articles/${article.id}"`);
+      expect(html).toContain(article.data.title);
+      expect(html).toContain(article.data.description);
     }
     expect(html).toContain('href="/articles.xml"');
+  });
+});
+
+describe("article page", () => {
+  it("enumerates every article as a static path", () => {
+    expect(articleMode).toBe("ssg");
+    expect(articlePaths().map((path) => path.params.slug)).toEqual(
+      articles.map((article) => article.id),
+    );
+  });
+
+  it("loads the article and its author, with title and meta from props", () => {
+    const props = loadProps(
+      articleLoad(loadContext({}, { params: { slug: "reading-a-riverbank" } })),
+    );
+    expect(props.article.data.title).toBe("Reading a riverbank");
+    expect(props.author.data.name).toBe("Aoi");
+    expect(articleTitle(props)).toBe("Reading a riverbank — Field Notes");
+    expect(articleMeta(props).description).toContain("Cut banks");
+    const html = renderToString(<ArticlePage {...props} />);
+    expect(html).toContain("Rivers — 2026-11-18, by Aoi (rivers and hills)");
+    expect(html).toContain("<h1>Reading a riverbank</h1>");
+    expect(html).toContain("The cut bank");
+  });
+
+  it("returns notFound for an unknown slug", () => {
+    const result = articleLoad(loadContext({}, { params: { slug: "nope" } }));
+    expect(isNotFoundResult(result)).toBe(true);
+    const empty = articleLoad(loadContext({}));
+    expect(isNotFoundResult(empty)).toBe(true);
   });
 });
 

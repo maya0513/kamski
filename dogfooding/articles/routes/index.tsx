@@ -26,10 +26,11 @@ export default function Home(props: LoadProps<typeof load>) {
         <h2>Latest articles</h2>
         <ul>
           {props.articles.map((article) => (
-            <li key={article.slug}>
-              <a href={articlePath(article)}>{article.title}</a> — {article.topic}, {article.date}
+            <li key={article.id}>
+              <a href={articlePath(article)}>{article.data.title}</a> — {article.data.topic},{" "}
+              {article.data.date}
               <br />
-              {article.description}
+              {article.data.description}
             </li>
           ))}
         </ul>
