@@ -134,6 +134,27 @@ describe("contentSecurityPolicy", () => {
     expect(
       contentSecurityPolicy({ directives: { "connect-src": ["ws:"] } }, "abc", { dev: true }),
     ).toContain("connect-src ws: wss:");
+    expect(
+      contentSecurityPolicy({ directives: { "connect-src": ["'nonce'"] } }, undefined, {
+        dev: true,
+      }),
+    ).toContain("connect-src ws: wss:");
+  });
+
+  it("treats undefined directive sources as absent", () => {
+    const directives = {
+      "img-src": undefined,
+      "worker-src": undefined,
+    } as unknown as Record<string, string[]>;
+    expect(contentSecurityPolicy({ directives }, "abc")).not.toContain("worker-src");
+    expect(contentSecurityPolicy({ directives }, "abc")).not.toContain("img-src");
+  });
+
+  it("ignores directives inherited through the prototype", () => {
+    const directives = Object.create({ "img-src": ["https:"] }) as Record<string, string[]>;
+    expect(contentSecurityPolicy({ directives }, "abc")).toBe(
+      contentSecurityPolicy(undefined, "abc"),
+    );
   });
 });
 

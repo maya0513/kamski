@@ -66,6 +66,22 @@ describe("collectContentData", () => {
     expect(content.posts?.[2]?.html).not.toContain("<script>");
   });
 
+  it("checks references from several collections against one target", async () => {
+    const root = await appWith({
+      "content/authors/maya.yaml": "name: Maya\n",
+      "content/posts/hello.md": "---\ntitle: H\nauthor: maya\n---\n# H\n",
+      "content/pages/about.md": "---\ntitle: About\nauthor: maya\n---\n# About\n",
+    });
+    const declaration = defineCollections({
+      authors: defineCollection({ type: "data", dir: "content/authors", schema: authorSchema }),
+      posts: defineCollection({ type: "content", dir: "content/posts", schema: postSchema }),
+      pages: defineCollection({ type: "content", dir: "content/pages", schema: postSchema }),
+    });
+    const { content } = await collectContentData({ root, declaration });
+    expect(content.pages?.map((entry) => entry.id)).toEqual(["about"]);
+    expect(content.posts?.map((entry) => entry.id)).toEqual(["hello"]);
+  });
+
   it("accepts an empty collection directory", async () => {
     const root = await appWith({ "content/authors/.keep": "" });
     const declaration = defineCollections({

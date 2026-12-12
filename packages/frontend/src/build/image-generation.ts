@@ -26,12 +26,17 @@ export interface GeneratedImages {
   files: string[];
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isObjectLike(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
 function isTransformer(value: unknown): value is ImageTransformer {
-  if (!isRecord(value) || !("decode" in value) || !("resize" in value) || !("encode" in value)) {
+  if (
+    !isObjectLike(value) ||
+    !("decode" in value) ||
+    !("resize" in value) ||
+    !("encode" in value)
+  ) {
     return false;
   }
   return (
@@ -152,7 +157,7 @@ interface ImageCacheMeta {
 async function readImageCache(dir: string, key: string): Promise<ImageCacheMeta | null> {
   try {
     const meta: unknown = JSON.parse(await readFile(join(dir, key, "meta.json"), "utf8"));
-    if (!isRecord(meta) || !isRecord(meta.entry)) {
+    if (!isObjectLike(meta) || !isObjectLike(meta.entry)) {
       return null;
     }
     const { entry } = meta;
@@ -171,7 +176,7 @@ async function readImageCache(dir: string, key: string): Promise<ImageCacheMeta 
       ) ||
       !entry.variants.every(
         (variant) =>
-          isRecord(variant) &&
+          isObjectLike(variant) &&
           typeof variant.src === "string" &&
           variant.src.startsWith("/images/") &&
           !variant.src.includes("..") &&

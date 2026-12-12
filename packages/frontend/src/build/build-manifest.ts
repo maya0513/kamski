@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { resolveConfig, type KamskiConfig } from "../config.ts";
+import { isRecord } from "../record.ts";
 import { writeFileWithDirs } from "./write-file.ts";
 
 export interface BuildManifest {
@@ -26,10 +27,6 @@ function unusableBuildOutput(root: string, reason: string): Error {
   return new Error(
     `kamski: no usable build output in ${join(root, ".kamski")}: run \`kamski build\` first (${reason})`,
   );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isStringArray(value: unknown): value is string[] {

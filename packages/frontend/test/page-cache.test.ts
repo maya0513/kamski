@@ -152,8 +152,15 @@ describe("cacheKeyFor and requestMayUseCache", () => {
     );
     expect(cacheKeyFor(`${prefix}/search`, cat, noVary)).toBe("gen\n/search\n/search");
     expect(cacheKeyFor(`${prefix}/search`, cat, declaration)).toBe(
-      'gen\n/search\n/search\n[[["cat"]],["ja"]]',
+      "gen\n/search\n/search\n1\n3:cat\n2:ja",
     );
+    expect(
+      cacheKeyFor(
+        `${prefix}/search`,
+        new Request("http://localhost/search?q=cat&q=dog"),
+        declaration,
+      ),
+    ).toBe("gen\n/search\n/search\n2\n3:cat\n3:dog\n-");
   });
 });
 

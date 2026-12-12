@@ -17,6 +17,10 @@ function defaultSizeOf(value: unknown): number {
   return typeof value === "string" ? value.length : 0;
 }
 
+function sameTags(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((tag, index) => tag === b[index]);
+}
+
 export class PageCache<T> {
   private readonly entries = new Map<string, CacheEntry<T>>();
   private readonly generations = new Map<string, number>();
@@ -96,6 +100,22 @@ export class PageCache<T> {
     }
     const bytes = this.sizeOf(value),
       previous = this.entries.get(key);
+    if (
+      previous !== undefined &&
+      bytes <= this.maxBytes &&
+      this.totalBytes - previous.bytes + bytes <= this.maxBytes &&
+      sameTags(previous.tags, options.tags)
+    ) {
+      this.entries.delete(key);
+      this.entries.set(key, {
+        bytes,
+        expiresAt: options.now + options.ttlMs,
+        tags: previous.tags,
+        value,
+      });
+      this.totalBytes += bytes - previous.bytes;
+      return;
+    }
     if (previous !== undefined) {
       this.remove(key, previous);
     }
@@ -162,11 +182,22 @@ export function cacheKeyFor(
     return base;
   }
   const searchParams =
-      declaration.varyQuery.length === 0 ? null : new URL(request.url).searchParams,
-    query =
-      searchParams === null ? [] : declaration.varyQuery.map((name) => searchParams.getAll(name)),
-    headers = declaration.varyHeaders.map((name) => request.headers.get(name));
-  return `${base}\n${JSON.stringify([query, headers])}`;
+    declaration.varyQuery.length === 0 ? null : new URL(request.url).searchParams;
+  let key = base;
+  if (searchParams !== null) {
+    for (const name of declaration.varyQuery) {
+      const values = searchParams.getAll(name);
+      key += `\n${values.length}`;
+      for (const value of values) {
+        key += `\n${value.length}:${value}`;
+      }
+    }
+  }
+  for (const name of declaration.varyHeaders) {
+    const value = request.headers.get(name);
+    key += value === null ? "\n-" : `\n${value.length}:${value}`;
+  }
+  return key;
 }
 
 export function requestMayUseCache(request: Request, declaration: NormalizedPageCache): boolean {

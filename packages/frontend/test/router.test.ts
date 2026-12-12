@@ -130,6 +130,17 @@ describe("createRouter", () => {
     expect(router.match("/blog/edit")?.value).toBe("param-edit");
     expect(router.match("/blog/about")?.value).toBe("blog-about");
   });
+  it("indexes sibling routes by their second segment", () => {
+    const router = createRouter([
+      { pattern: "/blog/post-0/comments", value: "comments" },
+      { pattern: "/blog/post-0", value: "post-0" },
+      { pattern: "/blog/[slug]", value: "post" },
+    ]);
+    expect(router.match("/blog/post-0/comments")?.value).toBe("comments");
+    expect(router.match("/blog/post-0")?.value).toBe("post-0");
+    expect(router.match("/blog/hello")?.value).toBe("post");
+    expect(router.match("/blog/post-0/extra/deep")).toBeNull();
+  });
   it("matches root and rest-first routes at the root path", () => {
     const router = createRouter([
       { pattern: "/[...rest]", value: "rest" },

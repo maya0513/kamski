@@ -120,10 +120,35 @@ interface PreparedRoute<T> {
   segments: RouteSegment[];
 }
 
+interface CandidateIndex<T> {
+  bySecondSegment: Map<string, PreparedRoute<T>[]>;
+  fallback: PreparedRoute<T>[];
+  empty: boolean;
+}
+
 interface RouterIndex<T> {
-  byFirstSegment: Map<string, PreparedRoute<T>[]>;
-  paramFirst: PreparedRoute<T>[];
-  root: PreparedRoute<T>[];
+  byFirstSegment: Map<string, CandidateIndex<T>>;
+  paramFirst: CandidateIndex<T>;
+  root: CandidateIndex<T>;
+}
+
+function candidateIndex<T>(routes: readonly PreparedRoute<T>[]): CandidateIndex<T> {
+  const bySecondSegment = new Map<string, PreparedRoute<T>[]>(),
+    fallback: PreparedRoute<T>[] = [];
+  for (const route of routes) {
+    const [, second] = route.segments;
+    if (second?.kind === "static") {
+      const list = bySecondSegment.get(second.value);
+      if (list === undefined) {
+        bySecondSegment.set(second.value, [route]);
+      } else {
+        list.push(route);
+      }
+    } else {
+      fallback.push(route);
+    }
+  }
+  return { bySecondSegment, fallback, empty: routes.length === 0 };
 }
 
 function buildRouterIndex<T>(prepared: readonly PreparedRoute<T>[]): RouterIndex<T> {
@@ -148,7 +173,15 @@ function buildRouterIndex<T>(prepared: readonly PreparedRoute<T>[]): RouterIndex
       }
     }
   }
-  return { byFirstSegment: staticFirst, paramFirst, root };
+  const byFirstSegment = new Map<string, CandidateIndex<T>>();
+  for (const [value, routes] of staticFirst) {
+    byFirstSegment.set(value, candidateIndex(routes));
+  }
+  return {
+    byFirstSegment,
+    paramFirst: candidateIndex(paramFirst),
+    root: candidateIndex(root),
+  };
 }
 
 export function createRouter<T>(routes: { pattern: string; value: T }[]): Router<T> {
@@ -174,11 +207,21 @@ export function createRouter<T>(routes: { pattern: string; value: T }[]): Router
       exactStatic.set(route.pattern, route);
     }
   }
-  const findIn = (
-    candidates: readonly PreparedRoute<T>[],
-    parts: string[],
-  ): RouteMatch<T> | null => {
-    for (const route of candidates) {
+  const findIn = (candidates: CandidateIndex<T>, parts: string[]): RouteMatch<T> | null => {
+    if (candidates.empty) {
+      return null;
+    }
+    const matching =
+      parts.length < 2 ? undefined : candidates.bySecondSegment.get(parts[1] as string);
+    if (matching !== undefined) {
+      for (const route of matching) {
+        const params = matchSegments(route.segments, parts);
+        if (params !== null) {
+          return { params, pattern: route.pattern, value: route.value };
+        }
+      }
+    }
+    for (const route of candidates.fallback) {
       const params = matchSegments(route.segments, parts);
       if (params !== null) {
         return { params, pattern: route.pattern, value: route.value };

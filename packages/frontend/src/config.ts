@@ -1,4 +1,5 @@
 import type { OpenApiOptions } from "@kamski-js/backend";
+import { isRecord } from "./record.ts";
 import { validateCspConfig, type CspConfig } from "./routing/csp.ts";
 
 export interface KamskiConfig {
@@ -71,10 +72,6 @@ const CONFIG_KEYS = new Set([
 
 export function defineConfig(partial?: Partial<KamskiConfig>): KamskiConfig {
   return resolveConfig(partial);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function assertRecord(label: string, value: unknown): asserts value is Record<string, unknown> {

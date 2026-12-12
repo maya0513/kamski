@@ -1,3 +1,5 @@
+import { isRecord } from "../record.ts";
+
 export type CspDirectives = Record<string, readonly string[]>;
 
 export type CspConfig = boolean | { directives?: CspDirectives };
@@ -45,10 +47,6 @@ export function generateCspNonce(): string {
     }
   }
   return nonce + BASE64URL.charAt(buffer * 16);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function validateDirectives(value: unknown): CspDirectives {
@@ -140,74 +138,78 @@ export function contentSecurityPolicy(
   }
   const declared = typeof config === "object" ? config.directives : undefined,
     dev = options?.dev === true;
-  if (declared === undefined || Object.keys(declared).length === 0) {
+  if (declared === undefined || isEmptyDirectives(declared)) {
     return defaultPolicy(nonce, dev);
   }
   return declaredPolicy(declared, nonce, dev);
 }
 
-function mergedDirectives(declared: CspDirectives, dev: boolean): [string, readonly string[]][] {
-  const merged: [string, readonly string[]][] = DEFAULT_DIRECTIVES.map(([name, sources]) => [
-    name,
-    sources,
-  ]);
-  for (const [name, sources] of Object.entries(declared)) {
-    const index = merged.findIndex(([candidate]) => candidate === name);
-    if (sources.length === 0) {
-      if (index !== -1) {
-        merged.splice(index, 1);
-      }
-    } else if (index === -1) {
-      merged.push([name, sources]);
-    } else {
-      merged[index] = [name, sources];
+function isEmptyDirectives(declared: CspDirectives): boolean {
+  for (const name in declared) {
+    if (Object.hasOwn(declared, name)) {
+      return false;
     }
   }
-  if (dev) {
-    for (const entry of merged) {
-      if (entry[0] === "connect-src") {
-        entry[1] = [...entry[1], "ws:", "wss:"];
-      }
-    }
-  }
-  return merged;
+  return true;
 }
 
-function resolvedSources(
-  name: string,
-  sources: readonly string[],
-  nonce: string | undefined,
-): string[] {
-  const resolved: string[] = [];
-  for (const source of sources) {
-    let value: string | undefined = source;
-    if (source === "'nonce'") {
-      value = nonce === undefined ? undefined : `'nonce-${nonce}'`;
-    }
-    if (value !== undefined && !resolved.includes(value)) {
-      resolved.push(value);
-    }
-  }
-  if (
-    name === "script-src" &&
-    nonce !== undefined &&
-    !sources.includes("'nonce'") &&
-    !resolved.includes("'unsafe-inline'")
-  ) {
-    resolved.push(`'nonce-${nonce}'`);
-  }
-  return resolved;
-}
+const DEFAULT_DIRECTIVE_NAMES: ReadonlySet<string> = new Set(
+  DEFAULT_DIRECTIVES.map(([name]) => name),
+);
 
 function declaredPolicy(declared: CspDirectives, nonce: string | undefined, dev: boolean): string {
-  const parts: string[] = [];
-  for (const [name, sources] of mergedDirectives(declared, dev)) {
-    const resolved = resolvedSources(name, sources, nonce);
-    if (resolved.length > 0) {
-      parts.push(`${name} ${resolved.join(" ")}`);
+  const nonceSource = nonce === undefined ? undefined : `'nonce-${nonce}'`;
+  const alreadyResolved = (sources: readonly string[], index: number, value: string): boolean => {
+    for (let i = 0; i < index; i += 1) {
+      const earlier = sources[i];
+      if (earlier === value || (earlier === "'nonce'" && nonceSource === value)) {
+        return true;
+      }
+    }
+    return false;
+  };
+  const appendDirective = (out: string, name: string, sources: readonly string[]): string => {
+    let part = "";
+    for (const [index, source] of sources.entries()) {
+      const value = source === "'nonce'" ? nonceSource : source;
+      if (value !== undefined && !alreadyResolved(sources, index, value)) {
+        part = part === "" ? value : `${part} ${value}`;
+      }
+    }
+    if (
+      name === "script-src" &&
+      nonceSource !== undefined &&
+      !sources.includes("'nonce'") &&
+      !sources.includes("'unsafe-inline'")
+    ) {
+      part = `${part} ${nonceSource}`;
+    }
+    if (dev && name === "connect-src") {
+      for (const extra of ["ws:", "wss:"]) {
+        if (!sources.includes(extra)) {
+          part = part === "" ? extra : `${part} ${extra}`;
+        }
+      }
+    }
+    if (part === "") {
+      return out;
+    }
+    return out === "" ? `${name} ${part}` : `${out}; ${name} ${part}`;
+  };
+  let out = "";
+  for (const [name, defaultSources] of DEFAULT_DIRECTIVES) {
+    const sources = Object.hasOwn(declared, name) ? declared[name] : defaultSources;
+    if (sources !== undefined && sources.length > 0) {
+      out = appendDirective(out, name, sources);
     }
   }
-  return parts.join("; ");
+  for (const name of Object.keys(declared)) {
+    const sources = declared[name];
+    if (!DEFAULT_DIRECTIVE_NAMES.has(name) && sources !== undefined && sources.length > 0) {
+      out = appendDirective(out, name, sources);
+    }
+  }
+  return out;
 }
 
 export function staticContentSecurityPolicy(

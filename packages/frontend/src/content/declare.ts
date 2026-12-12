@@ -1,4 +1,5 @@
 import { makeSchema, type Schema } from "@kamski-js/backend";
+import { isRecord } from "../record.ts";
 
 export type CollectionType = "content" | "data";
 
@@ -72,10 +73,6 @@ export function assertCollectionName(name: string, where: string): void {
       `kamski content: ${where} must be a collection name (letters, digits, "_" and "-", starting with a letter): ${JSON.stringify(name)}`,
     );
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function normalizeCollectionDir(where: string, value: unknown): string {

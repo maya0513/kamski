@@ -83,9 +83,10 @@ async function readEntry(args: {
       html: renderMarkdown(body),
     };
   }
-  const value = parseDataValue(source, displayFile, extname(file));
+  const extension = extname(file),
+    value = parseDataValue(source, displayFile, extension);
   return {
-    id: entryId(collection, file, extname(file)),
+    id: entryId(collection, file, extension),
     collection,
     data: validateEntryData({ collection, file: displayFile, schema: definition.schema, value }),
   };
@@ -138,10 +139,8 @@ async function collectCollection(args: {
     fileById.set(entry.id, `${definition.dir}/${file}`);
     entries.push(entry);
   }
-  return {
-    entries: entries.toSorted((a, b) => (a.id < b.id ? -1 : 1)),
-    fileById,
-  };
+  entries.sort((a, b) => (a.id < b.id ? -1 : 1));
+  return { entries, fileById };
 }
 
 interface CollectedCollection {
@@ -175,6 +174,7 @@ function assertTargetReferences(args: {
 }
 
 function assertReferences(collectedAll: CollectedCollection[]): void {
+  const targetIdsByName = new Map<string, Set<string>>();
   for (const { name, definition, entries, fileById } of collectedAll) {
     const description = schemaDescriptionOf(definition.schema);
     const targetNames = referenceCollectionsOf(description);
@@ -190,12 +190,12 @@ function assertReferences(collectedAll: CollectedCollection[]): void {
             `kamski content: collection "${name}" references undeclared collection "${targetName}": declare it in kamski.content.ts`,
           );
         }
-        assertTargetReferences({
-          checked,
-          fileById,
-          targetIds: new Set(target.entries.map((entry) => entry.id)),
-          targetName,
-        });
+        let targetIds = targetIdsByName.get(targetName);
+        if (targetIds === undefined) {
+          targetIds = new Set(target.entries.map((entry) => entry.id));
+          targetIdsByName.set(targetName, targetIds);
+        }
+        assertTargetReferences({ checked, fileById, targetIds, targetName });
       }
     }
   }
@@ -230,39 +230,26 @@ export async function collectContentData(args: {
 export function contentModuleSource(content: CollectedContent | null): string {
   const head =
     content === null
-      ? [
-          "// kamski build が生成するコンテンツアクセス。手で編集しないこと。",
-          'import { createContentAccess } from "@kamski-js/frontend/internal";',
-          'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/frontend/content";',
-          "",
-          "type Collections = Record<string, never>;",
-          "",
-          "const access = createContentAccess<Collections>({});",
-          "",
-          "export type CollectionName = CollectionNameOf<Collections>;",
-          "",
-          "export type Entry<Name extends CollectionName> = CollectionEntry<Collections, Name>;",
-        ]
-      : [
-          "// kamski build が生成するコンテンツアクセス。手で編集しないこと。",
-          'import type collections from "../kamski.content.ts";',
-          'import { createContentAccess } from "@kamski-js/frontend/internal";',
-          'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/frontend/content";',
-          "",
-          `const access = createContentAccess<typeof collections>(${JSON.stringify(content)});`,
-          "",
-          "export type CollectionName = CollectionNameOf<typeof collections>;",
-          "",
-          "export type Entry<Name extends CollectionName> = CollectionEntry<typeof collections, Name>;",
-        ];
-  return [
-    ...head,
-    "",
-    "export const getCollection = access.getCollection;",
-    "export const getEntry = access.getEntry;",
-    "export const resolveReference = access.resolveReference;",
-    "",
-  ].join("\n");
+      ? "// kamski build が生成するコンテンツアクセス。手で編集しないこと。\n" +
+        'import { createContentAccess } from "@kamski-js/frontend/internal";\n' +
+        'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/frontend/content";\n\n' +
+        "type Collections = Record<string, never>;\n\n" +
+        "const access = createContentAccess<Collections>({});\n\n" +
+        "export type CollectionName = CollectionNameOf<Collections>;\n\n" +
+        "export type Entry<Name extends CollectionName> = CollectionEntry<Collections, Name>;\n"
+      : "// kamski build が生成するコンテンツアクセス。手で編集しないこと。\n" +
+        'import type collections from "../kamski.content.ts";\n' +
+        'import { createContentAccess } from "@kamski-js/frontend/internal";\n' +
+        'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/frontend/content";\n\n' +
+        `const access = createContentAccess<typeof collections>(${JSON.stringify(content)});\n\n` +
+        "export type CollectionName = CollectionNameOf<typeof collections>;\n\n" +
+        "export type Entry<Name extends CollectionName> = CollectionEntry<typeof collections, Name>;\n";
+  return (
+    `${head}\n` +
+    `export const getCollection = access.getCollection;\n` +
+    `export const getEntry = access.getEntry;\n` +
+    `export const resolveReference = access.resolveReference;\n`
+  );
 }
 
 export type ContentBundleBuilder = (

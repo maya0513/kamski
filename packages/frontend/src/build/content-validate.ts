@@ -1,14 +1,11 @@
 import type { SchemaDescription } from "@kamski-js/backend";
+import { isRecord } from "../record.ts";
 
 type PathSegment = string | number;
 
 interface ValidationIssue {
   path: PathSegment[];
   message: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function formatFieldPath(path: readonly PathSegment[]): string {
@@ -47,7 +44,9 @@ function unknownKeyIssues(description: SchemaDescription, value: unknown): Valid
     if (desc.kind === "array") {
       if (Array.isArray(current)) {
         for (const [index, item] of current.entries()) {
-          visit(desc.item, item, [...path, index]);
+          path.push(index);
+          visit(desc.item, item, path);
+          path.pop();
         }
       }
       return;
@@ -63,7 +62,9 @@ function unknownKeyIssues(description: SchemaDescription, value: unknown): Valid
           message: `unknown field "${key}" is not declared in the collection schema`,
         });
       } else {
-        visit(field, current[key], [...path, key]);
+        path.push(key);
+        visit(field, current[key], path);
+        path.pop();
       }
     }
   };
@@ -85,14 +86,14 @@ function serializableIssues(value: unknown): ValidationIssue[] {
     }
     if (typeof current !== "object") {
       issues.push({
-        path,
+        path: [...path],
         message: `schema output must be JSON data (string, number, boolean, null, array, or plain object), got ${typeof current}`,
       });
       return;
     }
     if (seen.has(current)) {
       issues.push({
-        path,
+        path: [...path],
         message: "schema output must be JSON data without circular references",
       });
       return;
@@ -104,19 +105,23 @@ function serializableIssues(value: unknown): ValidationIssue[] {
   const visitChildren = (current: object, path: PathSegment[]): void => {
     if (Array.isArray(current)) {
       for (const [index, item] of current.entries()) {
-        visit(item, [...path, index]);
+        path.push(index);
+        visit(item, path);
+        path.pop();
       }
       return;
     }
     const prototype: unknown = Object.getPrototypeOf(current);
-    if (prototype === Object.prototype || prototype === null) {
-      for (const [key, child] of Object.entries(current)) {
-        visit(child, [...path, key]);
+    if (isRecord(current) && (prototype === Object.prototype || prototype === null)) {
+      for (const key of Object.keys(current)) {
+        path.push(key);
+        visit(current[key], path);
+        path.pop();
       }
       return;
     }
     issues.push({
-      path,
+      path: [...path],
       message:
         "schema output must be JSON data (string, number, boolean, null, array, or plain object)",
     });
@@ -321,14 +326,11 @@ function dedupeReferences(found: CollectedReference[], out: CollectedReference[]
 export function collectReferences(
   description: SchemaDescription | undefined,
   value: unknown,
-  path: PathSegment[] = [],
+  initialPath: PathSegment[] = [],
 ): CollectedReference[] {
-  const found: CollectedReference[] = [];
-  const visit = (
-    desc: SchemaDescription | undefined,
-    current: unknown,
-    currentPath: PathSegment[],
-  ): void => {
+  const found: CollectedReference[] = [],
+    path = [...initialPath];
+  const visit = (desc: SchemaDescription | undefined, current: unknown): void => {
     if (desc === undefined || current === undefined) {
       return;
     }
@@ -338,18 +340,20 @@ export function collectReferences(
         current.collection === desc.collection &&
         typeof current.id === "string"
       ) {
-        found.push({ collection: desc.collection, id: current.id, path: currentPath });
+        found.push({ collection: desc.collection, id: current.id, path: [...path] });
       }
       return;
     }
     if (desc.kind === "optional") {
-      visit(desc.inner, current, currentPath);
+      visit(desc.inner, current);
       return;
     }
     if (desc.kind === "array") {
       if (Array.isArray(current)) {
         for (const [index, item] of current.entries()) {
-          visit(desc.item, item, [...currentPath, index]);
+          path.push(index);
+          visit(desc.item, item);
+          path.pop();
         }
       }
       return;
@@ -357,7 +361,9 @@ export function collectReferences(
     if (desc.kind === "object") {
       if (isRecord(current)) {
         for (const key of Object.keys(desc.shape)) {
-          visit(desc.shape[key], current[key], [...currentPath, key]);
+          path.push(key);
+          visit(desc.shape[key], current[key]);
+          path.pop();
         }
       }
       return;
@@ -365,13 +371,13 @@ export function collectReferences(
     if (desc.kind === "union") {
       const start = found.length;
       for (const option of desc.options) {
-        visit(option, current, currentPath);
+        visit(option, current);
       }
       const deduped: CollectedReference[] = [];
       dedupeReferences(found.slice(start), deduped);
       found.splice(start, found.length - start, ...deduped);
     }
   };
-  visit(description, value, path);
+  visit(description, value);
   return found;
 }

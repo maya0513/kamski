@@ -1,3 +1,4 @@
+import { isRecord } from "../record.ts";
 import type { LoadFunction, PageCacheDeclaration, ReadonlyCtx } from "./load.ts";
 import { sortByPattern } from "./router.ts";
 import type { ComponentChildren, ComponentType } from "preact";
@@ -245,10 +246,6 @@ export function assertRouteModuleDeclarations(
       `page ${pattern} declares cache but is not an "ssr" page: cache only applies to "ssr" pages`,
     );
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function assertObjectField(pattern: string, name: string, value: unknown): void {

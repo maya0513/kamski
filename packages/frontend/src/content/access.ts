@@ -5,6 +5,7 @@ import type {
   ContentAccess,
   Reference,
 } from "./declare.ts";
+import { isRecord } from "../record.ts";
 
 interface RuntimeEntry {
   readonly id: string;
@@ -14,59 +15,60 @@ interface RuntimeEntry {
   readonly html?: string;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function deepFreeze(value: unknown): void {
   if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
-    for (const child of Object.values(value)) {
-      deepFreeze(child);
+    const record = value as Record<string, unknown>;
+    for (const key of Object.keys(record)) {
+      deepFreeze(record[key]);
     }
     Object.freeze(value);
   }
 }
-
-const ENTRY_KEYS = new Set(["id", "collection", "data", "body", "html"]);
 
 function assertEntry(collection: string, value: unknown): RuntimeEntry {
   if (!isRecord(value)) {
     throw new Error(`kamski content: entry of collection "${collection}" must be an object`);
   }
   for (const key of Object.keys(value)) {
-    if (!ENTRY_KEYS.has(key)) {
+    if (
+      key !== "id" &&
+      key !== "collection" &&
+      key !== "data" &&
+      key !== "body" &&
+      key !== "html"
+    ) {
       throw new Error(
         `kamski content: entry of collection "${collection}" has an unknown key: ${key}`,
       );
     }
   }
-  if (typeof value.id !== "string" || value.id.length === 0) {
+  const { id, data, body, html } = value;
+  if (typeof id !== "string" || id.length === 0) {
     throw new Error(`kamski content: entry of collection "${collection}" must have a string id`);
   }
   if (value.collection !== collection) {
     throw new Error(
-      `kamski content: entry "${value.id}" declares collection ${JSON.stringify(value.collection)} inside collection "${collection}"`,
+      `kamski content: entry "${id}" declares collection ${JSON.stringify(value.collection)} inside collection "${collection}"`,
     );
   }
-  if (!isRecord(value.data)) {
+  if (!isRecord(data)) {
     throw new Error(
-      `kamski content: entry "${value.id}" of collection "${collection}" must have a data object`,
+      `kamski content: entry "${id}" of collection "${collection}" must have a data object`,
     );
   }
-  const { body, html } = value;
   if (
     (body === undefined) !== (html === undefined) ||
     (body !== undefined && (typeof body !== "string" || typeof html !== "string"))
   ) {
     throw new Error(
-      `kamski content: entry "${value.id}" of collection "${collection}" must carry body and html strings together`,
+      `kamski content: entry "${id}" of collection "${collection}" must carry body and html strings together`,
     );
   }
-  deepFreeze(value.data);
+  deepFreeze(data);
   return Object.freeze(
     typeof body === "string" && typeof html === "string"
-      ? { id: value.id, collection, data: value.data, body, html }
-      : { id: value.id, collection, data: value.data },
+      ? { id, collection, data, body, html }
+      : { id, collection, data },
   );
 }
 
@@ -78,11 +80,15 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
   }
   const collections = new Map<string, readonly RuntimeEntry[]>();
   const byId = new Map<string, Map<string, RuntimeEntry>>();
-  for (const [name, value] of Object.entries(data)) {
+  for (const name of Object.keys(data)) {
+    const value: unknown = data[name];
     if (!Array.isArray(value)) {
       throw new TypeError(`kamski content: collection "${name}" data must be an array of entries`);
     }
-    const entries = value.map((entry) => assertEntry(name, entry));
+    const entries: RuntimeEntry[] = [];
+    for (const entry of value) {
+      entries.push(assertEntry(name, entry));
+    }
     const index = new Map<string, RuntimeEntry>();
     for (const entry of entries) {
       if (index.has(entry.id)) {

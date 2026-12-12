@@ -241,14 +241,14 @@ describe("mutation page cache", () => {
         varyHeaders: [],
         varyQuery: ["q"],
       }),
-    ).toBe('gen\n/search\n/search\n[[["cat"]],[]]');
+    ).toBe("gen\n/search\n/search\n1\n3:cat");
     expect(
       cacheKeyFor("gen\n/search\n/search", request, {
         ...base,
         varyHeaders: ["x-lang"],
         varyQuery: [],
       }),
-    ).toBe('gen\n/search\n/search\n[[],["ja"]]');
+    ).toBe("gen\n/search\n/search\n2:ja");
     expect(requestMayUseCache(request, { ...base, varyHeaders: ["x-lang"], varyQuery: [] })).toBe(
       false,
     );
