@@ -147,8 +147,8 @@ describe("resolveConfig cloudflare", () => {
     expect(resolveConfig().cloudflare).toBeUndefined();
     expect(resolveConfig({ cloudflare: {} }).cloudflare).toEqual({});
     expect(
-      resolveConfig({ cloudflare: { kvBindings: ["SESSIONS", "PAGE_CACHE"] } }).cloudflare,
-    ).toEqual({ kvBindings: ["SESSIONS", "PAGE_CACHE"] });
+      resolveConfig({ cloudflare: { kvBindings: ["CACHE", "PAGE_CACHE"] } }).cloudflare,
+    ).toEqual({ kvBindings: ["CACHE", "PAGE_CACHE"] });
     expect(() => resolveConfig({ cloudflare: { kvBindings: ["1BAD"] } })).toThrow(
       "cloudflare.kvBindings entries must be binding names",
     );
@@ -168,8 +168,8 @@ describe("resolveConfig cloudflare", () => {
 
   it("keeps cloudflare d1 bindings off unless configured and validates their names", () => {
     expect(
-      resolveConfig({ cloudflare: { d1Bindings: ["DB"], kvBindings: ["SESSIONS"] } }).cloudflare,
-    ).toEqual({ d1Bindings: ["DB"], kvBindings: ["SESSIONS"] });
+      resolveConfig({ cloudflare: { d1Bindings: ["DB"], kvBindings: ["PAGE_CACHE"] } }).cloudflare,
+    ).toEqual({ d1Bindings: ["DB"], kvBindings: ["PAGE_CACHE"] });
     expect(() => resolveConfig({ cloudflare: { d1Bindings: ["1BAD"] } })).toThrow(
       "cloudflare.d1Bindings entries must be binding names",
     );
@@ -231,7 +231,7 @@ describe("resolveConfig strict validation", () => {
     expect(() => resolveConfig({ cloudflare: [] } as never)).toThrow(
       "cloudflare must be an object",
     );
-    expect(() => resolveConfig({ cloudflare: { kvBindings: "SESSIONS" } } as never)).toThrow(
+    expect(() => resolveConfig({ cloudflare: { kvBindings: "PAGE_CACHE" } } as never)).toThrow(
       "cloudflare.kvBindings must be an array",
     );
     expect(() => resolveConfig({ cloudflare: { d1Bindings: "DB" } } as never)).toThrow(

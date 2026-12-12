@@ -1,7 +1,6 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { KvNamespaceLike } from "@kamski-js/backend";
 import { bench, group, run } from "mitata";
 import {
   createMemoryPageCacheStore,
@@ -9,7 +8,7 @@ import {
   type PageCacheStore,
 } from "../src/routing/page-cache.ts";
 import { createD1PageCacheStore } from "../src/routing/page-cache-d1.ts";
-import { createKvPageCacheStore } from "../src/routing/page-cache-kv.ts";
+import { createKvPageCacheStore, type KvNamespaceLike } from "../src/routing/page-cache-kv.ts";
 import { createSqlitePageCacheStore } from "../src/sqlite/store.ts";
 import { createD1Compat } from "../test/d1-compat.ts";
 

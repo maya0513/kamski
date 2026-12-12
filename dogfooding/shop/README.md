@@ -54,7 +54,8 @@ shared description.
   `.data/corner-shop.db` (`sessions.ts`, `page-cache-store.ts`), so both
   survive a server restart. Products, stock, and orders are in-memory and
   reset on restart.
-- Workers: `sessions.workers.ts` and `page-cache-store.workers.ts` use the
-  `SESSIONS` and `PAGE_CACHE` KV bindings declared as
+- Workers: `sessions.workers.ts` stores sessions in the `DB` D1 binding
+  and `page-cache-store.workers.ts` stores cached pages in the
+  `PAGE_CACHE` KV binding, declared as `cloudflare.d1Bindings` and
   `cloudflare.kvBindings` in `kamski.config.ts`, so sessions and cached
   pages survive a workerd or celld restart on the same storage.

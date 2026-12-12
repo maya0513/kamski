@@ -19,7 +19,7 @@ CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
 [ -n "$CSRF" ]
 report $? "login issued a CSRF token cookie"
 curl -s --max-time 15 -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-mina"'
-report $? "KV session identifies the admin"
+report $? "D1 session identifies the admin"
 curl -s --max-time 15 -b "$JAR" -X POST -H "content-type: application/json" \
   -H "x-csrf-token: $CSRF" \
   -d '{"name":"Mina","address":"1 Corner Lane","items":[{"slug":"canvas-tote","qty":1}]}' \
@@ -36,7 +36,7 @@ THIRD="$(shop_counter)"
 report $? "notice page is served from the KV page cache ($SECOND = $THIRD)"
 restart_celld
 curl -s --max-time 15 -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-mina"'
-report $? "KV session survives the celld restart"
+report $? "D1 session survives the celld restart"
 AFTER_RESTART="$(shop_counter)"
 [ "$AFTER_RESTART" = "$SECOND" ]
 report $? "KV page cache survives the restart without re-running load ($SECOND = $AFTER_RESTART)"

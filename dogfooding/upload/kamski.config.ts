@@ -5,5 +5,5 @@ export default defineConfig({
   lang: "en",
   site: "https://photodesk.example",
   clientNavigation: true,
-  cloudflare: { kvBindings: ["SESSIONS"] },
+  cloudflare: { d1Bindings: ["DB"] },
 });

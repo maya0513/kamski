@@ -24,8 +24,8 @@ describe("generated cf config sources", () => {
       name: "app",
     });
     expect(
-      cloudflareWorkerDeclaration({ d1Bindings: ["DB"], kvBindings: ["SESSIONS"], name: "app" }),
-    ).toMatchObject({ d1Bindings: ["DB"], kvBindings: ["SESSIONS"] });
+      cloudflareWorkerDeclaration({ d1Bindings: ["DB"], kvBindings: ["PAGE_CACHE"], name: "app" }),
+    ).toMatchObject({ d1Bindings: ["DB"], kvBindings: ["PAGE_CACHE"] });
   });
 
   it("generates the exact cloudflare config", () => {
@@ -55,10 +55,10 @@ describe("generated cf config sources", () => {
 
   it("declares kv bindings only when configured", () => {
     const source = cloudflareConfigSource(
-      cloudflareWorkerDeclaration({ kvBindings: ["SESSIONS", "PAGE_CACHE"], name: "app" }),
+      cloudflareWorkerDeclaration({ kvBindings: ["CACHE", "PAGE_CACHE"], name: "app" }),
     );
     expect(source).toContain("\t\t\tASSETS: bindings.assets(),");
-    expect(source).toContain("\t\t\tSESSIONS: bindings.kv(),");
+    expect(source).toContain("\t\t\tCACHE: bindings.kv(),");
     expect(source).toContain("\t\t\tPAGE_CACHE: bindings.kv(),");
     expect(cloudflareConfigSource(cloudflareWorkerDeclaration({ name: "app" }))).not.toContain(
       "bindings.kv()",
@@ -67,9 +67,9 @@ describe("generated cf config sources", () => {
 
   it("declares d1 bindings only when configured", () => {
     const source = cloudflareConfigSource(
-      cloudflareWorkerDeclaration({ d1Bindings: ["DB"], kvBindings: ["SESSIONS"], name: "app" }),
+      cloudflareWorkerDeclaration({ d1Bindings: ["DB"], kvBindings: ["PAGE_CACHE"], name: "app" }),
     );
-    expect(source).toContain("\t\t\tSESSIONS: bindings.kv(),");
+    expect(source).toContain("\t\t\tPAGE_CACHE: bindings.kv(),");
     expect(source).toContain("\t\t\tDB: bindings.d1(),");
     expect(cloudflareConfigSource(cloudflareWorkerDeclaration({ name: "app" }))).not.toContain(
       "bindings.d1()",
@@ -138,7 +138,7 @@ describe("generated wrangler.jsonc", () => {
     const source = wranglerJsoncSource(
       cloudflareWorkerDeclaration({
         d1Bindings: ["DB", "PAGE_CACHE_DB"],
-        kvBindings: ["SESSIONS", "PAGE_CACHE"],
+        kvBindings: ["CACHE", "PAGE_CACHE"],
         name: "shop",
       }),
     );
@@ -154,7 +154,7 @@ describe("generated wrangler.jsonc", () => {
         run_worker_first: true,
       },
       kv_namespaces: [
-        { binding: "SESSIONS", id: "shop-sessions" },
+        { binding: "CACHE", id: "shop-cache" },
         { binding: "PAGE_CACHE", id: "shop-page-cache" },
       ],
       d1_databases: [

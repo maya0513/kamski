@@ -1,7 +1,7 @@
 import {
-  createKvSessionStore,
+  createD1SessionStore,
   createDeferredSessionStore,
-  type KvNamespaceLike,
+  type D1DatabaseLike,
   type SessionStore,
 } from "@kamski-js/backend";
 import type { Role } from "./data.ts";
@@ -14,10 +14,10 @@ export interface SessionData {
   userId: string;
 }
 
-const deferredStore = createDeferredSessionStore<SessionData, KvNamespaceLike>({
-  binding: "SESSIONS",
-  create: (kv) => createKvSessionStore<SessionData>(kv),
-  kind: "kv",
+const deferredStore = createDeferredSessionStore<SessionData, D1DatabaseLike>({
+  binding: "DB",
+  create: (db) => createD1SessionStore<SessionData>(db),
+  kind: "d1",
 });
 
 export const sessionStore: SessionStore<SessionData> = deferredStore.store;

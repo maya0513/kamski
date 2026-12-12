@@ -15,7 +15,7 @@ CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
 [ -n "$CSRF" ]
 report $? "login issued a CSRF token cookie"
 curl -s -b "$JAR" --max-time 15 "$BASE/api/me" | grep -qF '"id":"u-mina"'
-report $? "KV session identifies the editor"
+report $? "D1 session identifies the editor"
 POST_BODY="$(curl -s -b "$JAR" --max-time 15 -X POST "$BASE/api/posts" \
   -H "x-csrf-token: $CSRF" \
   -F "title=Night market" -F "photographer=Rin Sato" -F "contact=rin@example.org" \
@@ -41,7 +41,7 @@ SIZE_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -b "$JAR" \
 report $? "oversized photo -> 400 (got $SIZE_CODE)"
 restart_workerd
 curl -s -b "$JAR" --max-time 15 "$BASE/api/me" | grep -qF '"id":"u-mina"'
-report $? "KV session survives the workerd restart"
+report $? "D1 session survives the workerd restart"
 LOGOUT_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -b "$JAR" -c "$JAR" \
   -X POST "$BASE/api/logout" -H "x-csrf-token: $CSRF")"
 [ "$LOGOUT_CODE" = "200" ]

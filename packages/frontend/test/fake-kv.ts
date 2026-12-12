@@ -1,4 +1,4 @@
-import type { KvNamespaceLike } from "@kamski-js/backend";
+import type { KvNamespaceLike } from "../src/routing/page-cache-kv.ts";
 
 export interface FakeKv {
   kv: KvNamespaceLike;

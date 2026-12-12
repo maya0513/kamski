@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { KvNamespaceLike } from "@kamski-js/backend";
-import { createKvPageCacheStore } from "../src/routing/page-cache-kv.ts";
+import { createKvPageCacheStore, type KvNamespaceLike } from "../src/routing/page-cache-kv.ts";
 import { fakeKv } from "./fake-kv.ts";
 import { cachedPage } from "./page-cache-contract.ts";
 import { expectPending } from "./async-helpers.ts";

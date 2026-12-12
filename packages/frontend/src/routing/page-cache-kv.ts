@@ -1,4 +1,3 @@
-import type { KvNamespaceLike } from "@kamski-js/backend";
 import {
   assertTagGenerations,
   validateCachedPage,
@@ -6,6 +5,12 @@ import {
   type PageCacheSetOptions,
   type PageCacheStore,
 } from "./page-cache.ts";
+
+export interface KvNamespaceLike {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  delete(key: string): Promise<void>;
+}
 
 export interface KvPageCacheStoreOptions {
   prefix?: string;

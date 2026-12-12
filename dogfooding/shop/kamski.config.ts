@@ -6,5 +6,5 @@ export default defineConfig({
   site: "https://corner-shop.example",
   clientNavigation: true,
   openapi: { title: "Corner Shop API", version: "0.1.0" },
-  cloudflare: { kvBindings: ["SESSIONS", "PAGE_CACHE"] },
+  cloudflare: { d1Bindings: ["DB"], kvBindings: ["PAGE_CACHE"] },
 });

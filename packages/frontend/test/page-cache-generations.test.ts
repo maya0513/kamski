@@ -3,14 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
-import type { D1DatabaseLike, KvNamespaceLike } from "@kamski-js/backend";
+import type { D1DatabaseLike } from "@kamski-js/backend";
 import {
   createMemoryPageCacheStore,
   createPrefixedPageCacheStore,
   type PageCacheStore,
 } from "../src/routing/page-cache.ts";
 import { createD1PageCacheStore } from "../src/routing/page-cache-d1.ts";
-import { createKvPageCacheStore } from "../src/routing/page-cache-kv.ts";
+import { createKvPageCacheStore, type KvNamespaceLike } from "../src/routing/page-cache-kv.ts";
 import { createSqlitePageCacheStore } from "../src/sqlite/store.ts";
 import { createD1Compat } from "./d1-compat.ts";
 import { cachedPage } from "./page-cache-contract.ts";

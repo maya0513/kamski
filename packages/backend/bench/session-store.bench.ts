@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bench, group, run } from "mitata";
 import { createD1SessionStore } from "../src/d1.ts";
-import { createKvSessionStore, type KvNamespaceLike } from "../src/kv.ts";
 import { createMemorySessionStore, type SessionStore } from "../src/session-store.ts";
 import { createSqliteSessionStore } from "../src/sqlite/store.ts";
 import { createD1Compat } from "../test/d1-compat.ts";
@@ -16,19 +15,6 @@ interface BenchSession {
 const data: BenchSession = { name: "Ada", roles: ["admin", "editor"] };
 const populated = 1000;
 
-function fakeKv(): KvNamespaceLike {
-  const entries = new Map<string, string>();
-  return {
-    delete: async (key: string): Promise<void> => {
-      entries.delete(key);
-    },
-    get: async (key: string): Promise<string | null> => entries.get(key) ?? null,
-    put: async (key: string, value: string): Promise<void> => {
-      entries.set(key, value);
-    },
-  };
-}
-
 const dir = mkdtempSync(join(tmpdir(), "kamski-session-store-bench-"));
 const sqlite = createSqliteSessionStore<BenchSession>({ path: join(dir, "sessions.db") });
 const compat = createD1Compat();
@@ -36,7 +22,6 @@ const compat = createD1Compat();
 const stores: { label: string; store: SessionStore<BenchSession> }[] = [
   { label: "memory", store: createMemorySessionStore<BenchSession>() },
   { label: "sqlite (file)", store: sqlite },
-  { label: "kv (in-memory fake)", store: createKvSessionStore<BenchSession>(fakeKv()) },
   { label: "d1 (node:sqlite compat)", store: createD1SessionStore<BenchSession>(compat.db) },
 ];
 

@@ -60,8 +60,6 @@ export {
 export type { SseEvent, SseStream } from "./sse.ts";
 export { createD1SessionStore } from "./d1.ts";
 export type { D1BatchResult, D1DatabaseLike, D1PreparedStatementLike, D1Value } from "./d1.ts";
-export { createKvSessionStore } from "./kv.ts";
-export type { KvNamespaceLike, KvSessionStoreOptions } from "./kv.ts";
 export { createSessionManager, CSRF_TOKEN_HEADER } from "./session.ts";
 export type { Session, SessionContext, SessionManager, SessionManagerOptions } from "./session.ts";
 export { parseCookies, resolveSessionCookieOptions } from "./session-cookies.ts";

@@ -5,9 +5,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import {
   createD1SessionStore,
   createDeferredSessionStore,
-  createKvSessionStore,
   createMemorySessionStore,
-  type KvNamespaceLike,
   type SessionStore,
 } from "../src/index.ts";
 import { takeQueuedSetCookies } from "../src/endpoints/queued-cookies.ts";
@@ -119,16 +117,6 @@ describeConditionalUpdate("createD1SessionStore updateIfPresent", () => {
 });
 
 describe("conditional update capability", () => {
-  it("stays unimplemented on the kv store", () => {
-    const kv: KvNamespaceLike = {
-        delete: async (): Promise<void> => {},
-        get: async (): Promise<string | null> => null,
-        put: async (): Promise<void> => {},
-      },
-      store = createKvSessionStore<Data>(kv);
-    expect(store.updateIfPresent).toBeUndefined();
-  });
-
   it("reports failure when the d1 batch returns no result rows", async () => {
     const compat = createD1Compat(),
       store = createD1SessionStore<Data>({

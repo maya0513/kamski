@@ -12,14 +12,15 @@ own fixtures.
 | ----------- | ----------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `articles/` | Field Notes       | SSG, Markdown pages, RSS feed, sitemap, image optimization, layout, custom 404/500, client navigation. No endpoints and no server file: the frontend-only shape | none                                                         |
 | `catalog/`  | Product Catalog   | Dynamic SSG routes with `getStaticPaths` through ctx, `load`, query validation (array / union / coerce), `input.params`, typed client island, images | none                                                         |
-| `shop/`     | Corner Shop       | SSR `load`, cart islands synchronized through `localStorage` and a custom event, typed client, `client.form` checkout with per-field errors, session/CSRF, orders, page cache with tag invalidation | SQLite session + SQLite page cache on Node, KV variants on Workers |
+| `shop/`     | Corner Shop       | SSR `load`, cart islands synchronized through `localStorage` and a custom event, typed client, `client.form` checkout with per-field errors, session/CSRF, orders, page cache with tag invalidation | SQLite session + SQLite page cache on Node, D1 session + KV page cache on Workers |
 | `live/`     | Live Board        | Typed SSE (`sse(...)` + generated client `subscribe`), streaming SSR with `AsyncBoundary`, hydration triggers (idle / visible / media), CSP nonce | in-memory session, no variants: the plain shape on Workers too |
-| `upload/`   | Photo Desk        | Multipart bodies, `v.file` size/type validation, `v.coerce` fields, form controls with per-field errors, session/CSRF | SQLite session on Node, KV session variant on Workers, no page cache |
+| `upload/`   | Photo Desk        | Multipart bodies, `v.file` size/type validation, `v.coerce` fields, form controls with per-field errors, session/CSRF | SQLite session on Node, D1 session variant on Workers, no page cache |
 | `admin/`    | Admin Console     | Endpoint declarations with three auth layers (public / session / admin requirement), OpenAPI generation, pagination, page cache + tag invalidation, observation hooks, `requireSession` page guard | SQLite session + SQLite page cache on Node, D1 variants on Workers |
 
 The Cloudflare output shapes are covered across the set: no bindings
-(`articles`, `catalog`, `live`), one KV binding (`upload`), two KV bindings
-(`shop`), and one D1 binding shared by both stores (`admin`).
+(`articles`, `catalog`, `live`), one D1 binding (`upload`), one D1 binding
+and one KV binding (`shop`), and one D1 binding shared by both stores
+(`admin`).
 
 ## Running
 
@@ -128,6 +129,6 @@ configuration declares). The `.dev.vars` file and celld's local state
 `.dev.vars` that was already there is put back.
 
 Verified on celld 0.6.3: the frontend-only app with no bindings
-(`articles`), the KV app (`shop`), and the D1 app (`admin`), including login
+(`articles`), the D1 and KV app (`shop`), and the D1 app (`admin`), including login
 sessions and page cache surviving a celld restart on the same local state. CI runs the celld smoke
 for those three representative apps, providing celld through mise.
