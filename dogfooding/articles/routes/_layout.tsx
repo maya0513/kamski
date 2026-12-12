@@ -11,10 +11,11 @@ export default function SiteLayout(props: LayoutProps) {
         </p>
         <nav>
           <a href="/">Home</a> <a href="/articles">Articles</a> <a href="/tags">Tags</a>{" "}
-          <a href="/authors">Authors</a> <a href="/search">Search</a>{" "}
+          <a href="/authors">Authors</a> <a href="/search">Search</a> <a href="/about">About</a>{" "}
           <a href="/articles.xml">RSS</a>
         </nav>
       </header>
+      {props.slots.aside === undefined ? null : <aside>{props.slots.aside}</aside>}
       {props.children}
       <footer>
         <p>Field Notes — a fictional journal of slow landscape observation. Built with kamski.</p>

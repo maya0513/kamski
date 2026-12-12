@@ -7,6 +7,7 @@ export const ports = {
   live: 8914,
   upload: 8915,
   admin: 8916,
+  library: 8917,
   attacker: 8921,
 } as const;
 
@@ -17,10 +18,11 @@ export const origins = {
   live: `http://127.0.0.1:${ports.live}`,
   upload: `http://127.0.0.1:${ports.upload}`,
   admin: `http://127.0.0.1:${ports.admin}`,
+  library: `http://127.0.0.1:${ports.library}`,
   attacker: `http://127.0.0.1:${ports.attacker}`,
 } as const;
 
-const apps = ["articles", "catalog", "shop", "live", "upload", "admin"] as const;
+const apps = ["articles", "catalog", "shop", "live", "upload", "admin", "library"] as const;
 
 export default defineConfig({
   testDir: "./tests",

@@ -1,3 +1,4 @@
+import type { RouteParams } from "@kamski-js/frontend/routes";
 import { getCollection, type Entry } from "./.kamski/content.ts";
 
 export type Article = Entry<"articles">;
@@ -14,15 +15,20 @@ export function sortedAuthors(): Author[] {
   return [...getCollection("authors")].sort((a, b) => a.data.name.localeCompare(b.data.name));
 }
 
-export function articlePath(article: Article): string {
+// The path builders are typed from the generated route table
+// (`.kamski/types.d.ts`): renaming a dynamic route breaks these
+// signatures at typecheck time instead of producing dead links.
+export function articlePath(
+  article: Article,
+): `/articles/${RouteParams<"/articles/[slug]">["slug"]}` {
   return `/articles/${article.id}`;
 }
 
-export function tagPath(tag: string): string {
+export function tagPath(tag: string): `/tags/${RouteParams<"/tags/[tag]">["tag"]}` {
   return `/tags/${tag}`;
 }
 
-export function authorPath(author: Author): string {
+export function authorPath(author: Author): `/authors/${RouteParams<"/authors/[id]">["id"]}` {
   return `/authors/${author.id}`;
 }
 

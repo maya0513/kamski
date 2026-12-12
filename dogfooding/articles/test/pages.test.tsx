@@ -56,6 +56,7 @@ describe("home page", () => {
     expect(html).toContain('href="/search"');
     expect(html).toContain('href="/tags/winter"');
     expect(html).toContain("Written by Aoi, Mei, Ren, Sora");
+    expect(html).toContain("Field note of the week");
   });
 });
 
@@ -136,8 +137,20 @@ describe("shell pages", () => {
     expect(html).toContain("page body");
     expect(html).toContain('href="/style.css"');
     expect(html).toContain('href="/articles"');
+    expect(html).toContain('href="/about"');
+    expect(html).not.toContain("<aside>");
     expect(html).toContain('type="application/rss+xml"');
     expect(html).toContain("fictional journal of slow landscape observation");
+  });
+
+  it("renders a named slot the page fills, in the layout aside", () => {
+    const html = renderToString(
+      <Layout params={{}} slots={{ aside: <p>note of the week</p> }}>
+        <p>page body</p>
+      </Layout>,
+    );
+    expect(html).toContain("<aside><p>note of the week</p></aside>");
+    expect(html.indexOf("note of the week")).toBeLessThan(html.indexOf("page body"));
   });
 
   it("renders the custom 404 page", () => {

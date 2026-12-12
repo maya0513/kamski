@@ -39,6 +39,11 @@ What it exercises:
   sitemap generated from the `site` config
 - Image optimization through the `Image` component (`images/cover.png`,
   `images/notebook.png`)
+- A plain Markdown page (`routes/about.md`) beside the component pages,
+  a named layout slot (`<Slot name="aside">` on the home page, rendered
+  by the layout only when a page fills it), and path builders in
+  `data.ts` typed from the generated route table
+  (`RouteParams<...>` from `@kamski-js/frontend/routes`)
 - A layout, custom 404 and 500 pages, and client-side navigation
   (`clientNavigation` in `kamski.config.ts`, which declares no Cloudflare
   KV bindings)

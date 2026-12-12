@@ -10,7 +10,7 @@ own fixtures.
 
 | App         | Domain            | Framework features                                                                 | Sessions / page cache                                        |
 | ----------- | ----------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `articles/` | Field Notes       | SSG archive with pagination, tag and author pages, SSR search with a page cache varying on query and `Accept-Language`, redirect, content collections (Markdown articles with tags, YAML author data, typed references), RSS feed, sitemap, image optimization, layout, custom 404/500, client navigation, frontend middleware, declared CSP directives. No endpoints and no server file: the frontend-only shape | in-memory page cache (no store declaration)                  |
+| `articles/` | Field Notes       | SSG archive with pagination, tag and author pages, SSR search with a page cache varying on query and `Accept-Language`, redirect, content collections (Markdown articles with tags, YAML author data, typed references), RSS feed, sitemap, image optimization, layout, custom 404/500, client navigation, frontend middleware, declared CSP directives, a Markdown page, a named layout slot, typed-route path builders. No endpoints and no server file: the frontend-only shape | in-memory page cache (no store declaration)                  |
 | `catalog/`  | Product Catalog   | Products and a two-level category tree declared as JSON data collections with typed references, dynamic SSG product and category routes with `getStaticPaths` through ctx, `load`, query validation (array / union / coerce) with price-band filtering and sorting, `input.params`, typed client island, images, frontend middleware, declared CSP directives | none                                                         |
 | `shop/` | Corner Shop | SSR `load`, cart islands synchronized through `localStorage` and a custom event, typed client, `client.form` checkout with per-field errors, session/CSRF with secret rotation (`SESSION_SECRET_PREVIOUS`), coupons, order history/detail/cancellation, stock contention between racing checkouts, page cache with tag invalidation, Drizzle ORM over SQLite (`sqlite-proxy` on `node:sqlite` / D1) | SQLite session + SQLite page cache + Drizzle shop database on Node, D1 session + D1 shop database + KV page cache on Workers |
 | `live/`     | Live Board        | Typed SSE (`sse(...)` + generated client `subscribe`) on the board and per channel, event ids / `retry` / `Last-Event-ID` resume / mid-stream drop and recovery, raw text snapshot, streaming SSR with nested `AsyncBoundary` sections and error fallbacks, hydration triggers (load / idle / visible / media / only), serializer props (`Date` / `Set` / `Map` / `BigInt`), `client.form`, CSP nonce | in-memory session, no variants: the plain shape on Workers too |
@@ -46,6 +46,61 @@ The Cloudflare output shapes are covered across the set: no bindings
 (`articles`, `catalog`, `live`), one D1 binding (`upload`), one D1 binding
 and one KV binding (`shop`), one D1 binding shared by both stores
 (`admin`), and one KV binding with no D1 (`library`).
+
+## Feature coverage inventory
+
+The final inventory of framework features against this set (the seven
+apps, the four interop apps, and `browser-tests/`). "Where" names the
+app that exercises the feature as a user would; verification is that
+app's unit/integration suite (100% coverage gate), its HTTP, workerd,
+and celld smokes where listed, and the Playwright suite for behavior
+only a real browser can observe. A feature exercised in one app is not
+repeated in every app; the contrasts (for example `csp: false` beside
+declared directives, or no `openapi` config in `live`/`upload`) are
+deliberate.
+
+| Feature | Where it is exercised |
+| --- | --- |
+| CSP custom directives | `articles` (`frame-ancestors`, `img-src`), `catalog` (`img-src` with `blob:`, `worker-src`), `library` (`frame-ancestors`); nonce scripts under the default policy in `live`, checked in the browser suite |
+| `csp: false` | `upload` |
+| `SameSite=Strict` and `__Host-` cookies | `admin` session and CSRF cookies, asserted in the browser cookie store and the smokes |
+| `previousSecrets` (secret rotation) | `shop`, `admin`, `library` via `SESSION_SECRET_PREVIOUS`, with rotation tests; `live` and `upload` declare no previous secret |
+| Raw output (non-SSE) | `admin` audit CSV export, `live` text snapshot, `upload` SVG thumbnail cards |
+| Frontend `_middleware` | `articles`, `catalog`, `live`, `library` (legacy-path redirects and header stamping) |
+| Page cache `varyQuery` / `varyHeaders` | `articles` search varies on both (`q`, `accept-language`); `library` book list varies on query |
+| Streaming error boundaries | `live` nested `AsyncBoundary` sections with error fallbacks and recovery |
+| `redirect` / `notFound` | Redirects in `articles` search and middleware, page guards in `shop`/`admin`/`library`; `notFound()` and custom `_404`/`_500` across the apps |
+| Hooks | `admin` observation hooks (`onRequest` / `onResponse` / `onError`) in `kamski.server.ts`, surfaced on the dashboard |
+| Requirement composition | Role requirements depending on the session requirement and CSRF depending on the session in `shop`, `admin`, `library`, `upload`; API-key requirement in `interop-hono` |
+| Typed client `subscribe` / `form` | `subscribe` for typed SSE in `live`; `client.form` login, checkout, display-name, and upload forms in `shop`, `admin`, `library`, `live`, `upload` |
+| Hydration triggers | `load`, `idle`, `visible`, `media`, and `only` islands in `live` and `upload`; `visible`/`media` timing and `only` content checked in the browser suite |
+| Client navigation | Enabled in `articles`, `catalog`, `shop`, `upload`, `admin`, `library`; no-reload navigation asserted in the browser suite for `articles` and `library` |
+| Serializer props types | `Date`, `Set`, `Map`, and `BigInt` island props in `live` and `upload` |
+| Workers variants | `*.workers.ts` session, page-cache, and shop-database variants in `shop`, `admin`, `upload`, `library`; `articles`, `catalog`, `live` run the plain shape with no variant files |
+| celld | Smoke for the four binding shapes: `articles` (none), `shop` (D1+KV), `admin` (D1), `library` (KV only); the other apps share those shapes and are covered by the workerd smoke instead |
+| Browser tests | Playwright suite over all seven apps: hydration, client navigation, cart sync, form errors, cookie attributes, cross-origin CSRF, SSE, streaming fallback, CSP, multipart, and the `library` sign-in/borrow island flow |
+| Content collections references | `articles` article → author; `catalog` product → subcategory → parent; `library` book → author, book → subcategory → parent, book → series → author |
+| OpenAPI | Generated document and docs page in `catalog`, `shop`, `admin`, `library`; external type generation pinned against the declarations in `interop-openapi` |
+| Images | `Image` component and build-time variants in `articles`, `catalog`, `shop`, `upload` (custom widths/quality in `upload`) |
+| Sitemap | Generated from the `site` config (asserted in the `articles` smokes, including the Markdown page below) |
+| RSS | `articles` feed at `/articles.xml` |
+| Typed routes | `articles` path builders in `data.ts` typed with `RouteParams<...>` from the generated `@kamski-js/frontend/routes` types, so a renamed dynamic route fails typecheck |
+| Layouts / slots | `_layout` in every app; named slot in `articles` (home page fills `<Slot name="aside">`, the layout renders the aside only when filled) |
+| Markdown pages | `articles` `routes/about.md` beside the component pages and the Markdown content collection |
+| Islands | Every app except the frontend-only `articles`; typed-client islands in `catalog`, `shop`, `live`, `upload`, `admin`, `library`, and `interop-tailwind` |
+| Page cache tag invalidation | `shop`, `admin`, `library` mutation-driven and manual invalidation, checked across restarts in the smokes |
+| Sliding expiration with cap | `shop` sessions (`slidingExpiration` with `maxLifetimeSeconds`); the other session apps declare `slidingExpiration: undefined` explicitly |
+| CSRF | Session/CSRF requirements in `shop`, `live`, `upload`, `admin`, `library`; cross-origin form refusal in the browser suite |
+| Multipart | `upload` single and batch file posts with `v.file` validation, submitted for real in the browser suite |
+| SSE typed | `live` board and per-channel `sse(...)` streams with ids, `retry`, `Last-Event-ID` resume, and drop recovery |
+| Streaming SSR | `live` streamed sections replacing their fallbacks, asserted in the browser suite |
+| Session stores (memory / SQLite / D1) | Memory in `live` and `library`; SQLite on Node and D1 on Workers in `shop`, `admin`, `upload` |
+| Page cache stores (memory / SQLite / KV / D1) | Default in-memory store in `articles`; SQLite on Node in `shop`, `admin`, `library`; KV on Workers in `shop` and `library`; D1 on Workers in `admin` |
+
+Nothing on this list is left unexercised. The deliberate non-goals are
+per-app, not per-feature: the interop apps run no workerd or celld
+smoke because the host tool owns their runtime, and celld runs on the
+four representative binding shapes rather than all seven apps.
 
 ## Running
 
@@ -151,7 +206,7 @@ Real-browser behavior that the suites above cannot observe — island
 hydration, client navigation, cart synchronization between islands, cookie
 attributes in the browser store, cross-origin CSRF refusal, SSE updates,
 streaming fallback replacement, hydration triggers, CSP enforcement, and
-multipart file submission — is covered by the Playwright suite in
+multipart file submission, and the library sign-in and borrow flow — is covered by the Playwright suite in
 `browser-tests/`, which CI runs as its own job against the built apps. See
 `browser-tests/README.md` for how to run it locally.
 

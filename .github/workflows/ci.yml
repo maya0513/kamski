@@ -130,7 +130,7 @@ jobs:
         run: pnpm run build
       - name: Build dogfooding apps
         run: |
-          for app in articles catalog shop live upload admin; do
+          for app in articles catalog shop live upload admin library; do
             pnpm --filter "@kamski-dogfooding/$app" run build
           done
       - name: Typecheck browser tests
