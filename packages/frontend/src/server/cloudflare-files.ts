@@ -73,7 +73,10 @@ export async function restoreCloudflareState(workDir: string, stash: string | nu
       entries
         .filter((entry) => !GENERATED_CLOUDFLARE_FILES.has(entry))
         .map(async (entry) => {
-          await cp(join(from, entry), join(dir, entry), { recursive: true });
+          await cp(join(from, entry), join(dir, entry), {
+            recursive: true,
+            verbatimSymlinks: true,
+          });
         }),
     );
   }
