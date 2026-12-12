@@ -169,8 +169,9 @@ shape for composing it in a login endpoint.
 
 `articles`, `shop`, `admin`, and `library` are deployed to Cloudflare
 Workers (`articles.maya0513.workers.dev`, `shop.maya0513.workers.dev`,
-`admin.maya0513.workers.dev`, and `library.maya0513.workers.dev`). A redeploy builds the app, then runs cf
-from the generated Cloudflare directory:
+`admin.maya0513.workers.dev`, and `library.maya0513.workers.dev`). A
+redeploy builds the app, then runs cf from the generated Cloudflare
+directory:
 
 ```sh
 pnpm --filter @kamski-dogfooding/shop run build
