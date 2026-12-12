@@ -71,13 +71,6 @@ export default defineConfig({
       },
     },
     {
-      // ランタイムのグローバルは動的境界のため型表明を解く。
-      files: ["src/server/bun.ts"],
-      rules: {
-        "typescript/no-unsafe-type-assertion": "off",
-      },
-    },
-    {
       // コーデックの default export の形は各パッケージの契約で固定される。
       files: ["src/build/image-codecs.ts"],
       rules: {
@@ -273,7 +266,6 @@ export default defineConfig({
     "src/dev/dev.ts",
     "src/server/node.ts",
     "src/server/cloudflare.ts",
-    "src/server/bun.ts",
     "src/cli/cli.ts",
     "src/cli/cli-entry.ts",
     "src/testing.ts",

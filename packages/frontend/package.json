@@ -38,10 +38,6 @@
       "import": "./dist/server/cloudflare.js",
       "types": "./dist/server/cloudflare.d.ts"
     },
-    "./bun": {
-      "import": "./dist/server/bun.js",
-      "types": "./dist/server/bun.d.ts"
-    },
     "./testing": {
       "import": "./dist/testing.js",
       "types": "./dist/testing.d.ts"
