@@ -1,0 +1,26 @@
+{
+  "name": "@kamski-dogfooding/interop-astro",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "astro build",
+    "dev": "astro dev",
+    "smoke": "bash smoke.sh",
+    "start": "node ./dist/server/entry.mjs",
+    "test": "vp test --coverage",
+    "typecheck": "astro check"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.2.0",
+    "@kamski-js/backend": "workspace:*",
+    "astro": "^7.5.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^6.0.3",
+    "vite-plus": "^1.10.0",
+    "vitest": "^5.1.2"
+  }
+}

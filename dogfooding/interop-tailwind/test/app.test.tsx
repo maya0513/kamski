@@ -1,0 +1,65 @@
+// @vitest-environment happy-dom
+import { loadContext, loadProps } from "@kamski-js/frontend/testing";
+import { render } from "preact";
+import { renderToString } from "preact-render-to-string";
+import { describe, expect, it } from "vitest";
+import { books, filterBooks } from "../data.ts";
+import { createCtx } from "../kamski.server.ts";
+import { FinishedToggle } from "../islands/FinishedToggle.tsx";
+import Layout from "../routes/_layout.tsx";
+import Home, { load } from "../routes/index.tsx";
+
+describe("reading list page", () => {
+  it("loads books and renders tailwind classes", () => {
+    const props = loadProps(load(loadContext(createCtx())));
+    expect(props.total).toBe(3);
+    expect(props.finished).toBe(2);
+    const html = renderToString(<Home {...props} />);
+    expect(html).toContain("The Last Ferry");
+    expect(html).toContain("max-w-2xl");
+    expect(html).toContain("finished");
+    expect(html).toContain("in progress");
+  });
+
+  it("renders the layout with the stylesheet link", () => {
+    const html = renderToString(
+      <Layout params={{}} slots={{}}>
+        <p>child</p>
+      </Layout>,
+    );
+    expect(html).toContain("/style.css");
+    expect(html).toContain("bg-paper");
+    expect(html).toContain("child");
+  });
+
+  it("filters books directly", () => {
+    expect(filterBooks(books, {})).toHaveLength(3);
+    expect(filterBooks(books, { finished: true, genre: "poetry" })).toHaveLength(1);
+    expect(filterBooks(books, { finished: false, genre: "poetry" })).toHaveLength(0);
+  });
+});
+
+describe("finished toggle island", () => {
+  it("toggles the finished count", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    render(<FinishedToggle finished={2} total={3} />, container);
+    const button = container.querySelector("button");
+    if (button === null) {
+      throw new Error("no button");
+    }
+    expect(container.textContent).not.toContain("2 of 3 finished");
+    button.click();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+    expect(container.textContent).toContain("2 of 3 finished");
+    button.click();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+    expect(container.textContent).not.toContain("2 of 3 finished");
+    render(null, container);
+    container.remove();
+  });
+});

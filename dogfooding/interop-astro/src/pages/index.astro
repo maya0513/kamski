@@ -1,0 +1,24 @@
+---
+import { ctx } from "../lib/state.ts";
+
+export const prerender = false;
+
+const hikes = ctx.hikes;
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Trail Log (Astro host)</title>
+  </head>
+  <body>
+    <main>
+      <h1>Trail Log</h1>
+      <p>An Astro app hosting kamski backend endpoints under /api.</p>
+      <ul>
+        {hikes.map((hike) => <li>{hike.name} — {hike.km} km, {hike.difficulty}</li>)}
+      </ul>
+      <p><a href="/api/hikes">/api/hikes</a></p>
+    </main>
+  </body>
+</html>

@@ -18,6 +18,30 @@ own fixtures.
 | `admin/` | Admin Console | Endpoint declarations with a role hierarchy (viewer < member < admin) composed from requirements, audit log with raw CSV export, OpenAPI generation, pagination and search over 240 records, page cache + tag invalidation, observation hooks, `requireSession` page guard, `SameSite=Strict` + `__Host-` session cookies | SQLite session + SQLite page cache on Node, D1 variants on Workers |
 | `library/` | Maple Street Library | Content collections with typed references in every direction (book → author, book → subcategory → parent category, book → series → author) resolved in `data.ts`, SSG author/category pages, SSR book list/detail with live availability, endpoint declarations for circulation (borrow / reserve / return / renew / cancel / mark lost) with due-date arithmetic, overdue fines, reservation queue promotion and hold expiry, role hierarchy (member < librarian), page cache with mutation-driven tag invalidation, OpenAPI, frontend middleware, declared CSP | in-memory session, SQLite page cache on Node, KV page cache on Workers |
 
+## Interop apps
+
+Four more small applications sit beside the seven, in a separate category:
+each one combines kamski with another tool, so the host tool owns part of the
+shape that the seven apps keep identical. They are workspace projects under
+`dogfooding/` like the seven, but they do not take part in the shared-config
+check (`tools/check-app-config.ts` only verifies that each interop app
+carries the standard script names), and CI runs them in their own loop
+without the workerd and celld smokes, since the host tool owns the runtime.
+
+| App | Combination | Shape |
+| --- | --- | --- |
+| `interop-hono/` | Hono hosting `@kamski-js/backend` | Hono owns `/` and `/host/health`; a catch-all `/api/*` route hands requests to the kamski dispatcher and falls through to the host 404 on no match. Notes API with an API-key requirement; served through the backend Node adapter |
+| `interop-astro/` | Astro hosting `@kamski-js/backend` | Astro server output with the Node standalone adapter; the catch-all endpoint route `src/pages/api/[...path].ts` hands `/api/*` to the dispatcher. The page and the API share one in-memory context |
+| `interop-tailwind/` | Tailwind CSS in a kamski app | The Tailwind CLI generates `public/style.css` from `styles/input.css` before `kamski build` copies it to the output; the dev script runs the Tailwind watcher beside `kamski dev` |
+| `interop-openapi/` | Generated OpenAPI through `openapi-typescript` | `generateOpenApi` output is fed to the external type generator, and exact type-equality assertions pin the generated types against `EndpointCallInput` / `EndpointCallOutput` of the declarations |
+
+Each interop app keeps the 100% coverage gate over its own code.
+`interop-astro` scopes coverage to `src/lib`: the Astro page and the
+catch-all route file are host glue outside the include, covered by the
+build, `astro check`, and the smoke instead. Entry-point glue files
+(`src/bin.ts`, `src/generate-bin.ts`) are excluded the same way and covered
+by the smokes.
+
 The Cloudflare output shapes are covered across the set: no bindings
 (`articles`, `catalog`, `live`), one D1 binding (`upload`), one D1 binding
 and one KV binding (`shop`), one D1 binding shared by both stores
@@ -121,7 +145,7 @@ enforced by the thresholds in the app's `vite.config.ts`. Workers variant
 files (`*.workers.ts`) are excluded from coverage and are verified by the
 variant type assertions, the workerd smoke, and the celld smoke instead.
 
-The per-app config files that are meant to be identical across the seven apps (`tsconfig.json`, `vite.config.ts`, `.gitignore`, and `package.json` apart from the name and smoke ports) are checked for drift by `tools/check-app-config.ts`, which CI runs in the dogfooding job. The same check keeps every `test/dom-helpers.ts` export that more than one app defines identical across those apps, so the copies cannot drift apart silently.
+The per-app config files that are meant to be identical across the seven apps (`tsconfig.json`, `vite.config.ts`, `.gitignore`, and `package.json` apart from the name and smoke ports) are checked for drift by `tools/check-app-config.ts`, which CI runs in the dogfooding job. The same check verifies that each interop app carries the standard `build` / `typecheck` / `test` / `smoke` scripts; the interop apps' own config files differ on purpose, since the host tool owns them. The same check keeps every `test/dom-helpers.ts` export that more than one app defines identical across those apps, so the copies cannot drift apart silently.
 
 Real-browser behavior that the suites above cannot observe — island
 hydration, client navigation, cart synchronization between islands, cookie

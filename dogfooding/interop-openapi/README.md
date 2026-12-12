@@ -1,0 +1,22 @@
+# interop-openapi
+
+A standalone `@kamski-js/backend` API whose OpenAPI document is generated
+from the endpoint declarations and fed to the external `openapi-typescript`
+tool. The generated types are checked against the declarations themselves:
+`test/type-assertions.ts` asserts exact type equality between the generated
+`paths` types and `EndpointCallInput` / `EndpointCallOutput` of each
+declaration, for outputs, request bodies, query and path parameters, and the
+CSRF header parameter. Runtime tests drive the same declarations through the
+backend test client, including the session login flow.
+
+```sh
+pnpm --filter @kamski-dogfooding/interop-openapi run generate  # openapi.json + generated/api.d.ts
+pnpm --filter @kamski-dogfooding/interop-openapi run typecheck # generate, then tsc (type assertions)
+pnpm --filter @kamski-dogfooding/interop-openapi run test      # generate, then 100% coverage gate
+pnpm --filter @kamski-dogfooding/interop-openapi run smoke
+```
+
+`openapi.json` and `generated/` are build artifacts and are gitignored; the
+generate step recreates them. The demo login is `reader@example.com` /
+`reading-card`, and the session secret is a fixed development value in
+`src/books.ts`.

@@ -1,0 +1,23 @@
+{
+  "name": "@kamski-dogfooding/interop-openapi",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm run generate",
+    "generate": "node src/generate-bin.ts && openapi-typescript openapi.json -o generated/api.d.ts",
+    "smoke": "bash smoke.sh",
+    "test": "pnpm run generate && vp test --coverage",
+    "typecheck": "pnpm run generate && tsc --noEmit"
+  },
+  "dependencies": {
+    "@kamski-js/backend": "workspace:*"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.9.3",
+    "vite-plus": "^1.10.0",
+    "vitest": "^5.1.2"
+  }
+}

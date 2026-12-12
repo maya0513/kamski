@@ -1,0 +1,24 @@
+{
+  "name": "@kamski-dogfooding/interop-hono",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "dev": "node src/bin.ts",
+    "smoke": "bash smoke.sh",
+    "start": "node src/bin.ts",
+    "test": "vp test --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kamski-js/backend": "workspace:*",
+    "hono": "^5.0.1"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "^7.0.2",
+    "vite-plus": "^1.10.0",
+    "vitest": "^5.1.2"
+  }
+}

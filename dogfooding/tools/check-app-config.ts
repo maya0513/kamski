@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const apps = ["articles", "catalog", "shop", "live", "upload", "admin", "library"];
+const interopApps = ["interop-hono", "interop-astro", "interop-tailwind", "interop-openapi"];
 const sharedFiles = ["tsconfig.json", "vite.config.ts", ".gitignore"];
 const dogfoodingRoot = join(import.meta.dirname, "..");
 const errors: string[] = [];
@@ -122,6 +123,18 @@ for (const app of domHelperApps) {
   }
 }
 
+for (const app of interopApps) {
+  const pkg = JSON.parse(readAppFile(app, "package.json")) as AppPackage;
+  if (pkg.name !== `@kamski-dogfooding/${app}`) {
+    errors.push(`${app}/package.json name is ${String(pkg.name)}`);
+  }
+  for (const script of ["build", "typecheck", "test", "smoke"]) {
+    if (pkg.scripts?.[script] === undefined) {
+      errors.push(`${app}/package.json has no ${script} script`);
+    }
+  }
+}
+
 if (errors.length > 0) {
   for (const error of errors) {
     console.error(`app config mismatch: ${error}`);
@@ -131,5 +144,6 @@ if (errors.length > 0) {
 console.log(
   `app config ok: ${apps.length} apps share tsconfig.json, vite.config.ts, .gitignore and ` +
     `package.json shape; shared auth modules agree across their apps; dom-helpers exports ` +
-    `agree across ${domHelperApps.length} apps`,
+    `agree across ${domHelperApps.length} apps; ${interopApps.length} interop apps carry the ` +
+    `standard scripts`,
 );

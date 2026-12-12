@@ -1,0 +1,9 @@
+import { books, type Book } from "./data.ts";
+
+export interface AppCtx {
+  books: Book[];
+}
+
+export function createCtx(): AppCtx {
+  return { books: books.map((book) => ({ ...book })) };
+}

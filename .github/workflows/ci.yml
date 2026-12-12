@@ -77,6 +77,16 @@ jobs:
             pnpm --filter "@kamski-dogfooding/$app" run smoke
             pnpm --filter "@kamski-dogfooding/$app" run smoke:workerd
           done
+      # interop アプリはホスト側ツールが実行時を持つため、workerd/celld スモークなしで別に回す。
+      - name: Build, test and smoke the interop apps
+        run: |
+          for app in interop-hono interop-astro interop-tailwind interop-openapi; do
+            echo "=== dogfooding/$app ==="
+            pnpm --filter "@kamski-dogfooding/$app" run build
+            pnpm --filter "@kamski-dogfooding/$app" run typecheck
+            pnpm --filter "@kamski-dogfooding/$app" run test
+            pnpm --filter "@kamski-dogfooding/$app" run smoke
+          done
       # celld スモークは代表4アプリ（バインディングなし／D1+KV／D1のみ／KVのみ）で回す。
       - name: Smoke test representative apps on celld
         run: |

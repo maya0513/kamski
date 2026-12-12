@@ -1,0 +1,32 @@
+{
+  "name": "@kamski-dogfooding/interop-tailwind",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tailwindcss -i styles/input.css -o public/style.css && kamski build",
+    "dev": "sh dev.sh",
+    "smoke": "bash smoke.sh",
+    "start": "kamski start --port 8913",
+    "test": "pnpm run build && vp test --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kamski-js/backend": "workspace:*",
+    "@kamski-js/frontend": "workspace:*",
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "@vitest/coverage-v8": "^5.1.2",
+    "cf": "^1.1.0",
+    "happy-dom": "^21.0.4",
+    "preact-render-to-string": "^6.8.4",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite-plus": "^1.10.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
+  }
+}

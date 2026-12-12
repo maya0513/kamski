@@ -2,6 +2,7 @@ packages:
   - "packages/*"
   - "dogfooding/*"
 allowBuilds:
+  '@parcel/watcher': true
   esbuild: true
   workerd: true
 # 供給網対策として、公開から24時間（1440分）未満のパッケージを導入しない。
