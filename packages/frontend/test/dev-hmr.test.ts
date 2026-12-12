@@ -3,6 +3,7 @@ import { connect } from "node:net";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
+import { devTestState } from "../src/dev/dev-test-state.ts";
 import { copyFixture, until } from "./fixture-helpers.ts";
 
 describe("dev server with middleware files", () => {
@@ -130,17 +131,26 @@ describe("dev server HMR", () => {
     try {
       const islandFile = join(app, "islands", "Frame.tsx");
       const original = await readFile(islandFile, "utf8");
+      const state = devTestState(server),
+        buildsBefore = state.builds,
+        broadcastsBefore = state.broadcasts;
       await writeFile(islandFile, original.replace("frame", "framed"));
       const ssrUpdated = await until(async () => {
         const res = await fetch(`${base}/`);
         return (await res.text()).includes("framed outer");
       }, 30_000);
       expect(ssrUpdated).toBe(true);
+      const settled = await until(
+        () => state.builds > buildsBefore && !state.building && !state.dirty,
+        30_000,
+      );
+      expect(settled).toBe(true);
       const moduleRes = await fetch(`${base}/@fs/${islandFile}`);
       expect(moduleRes.status).toBe(200);
       const code = await moduleRes.text();
       expect(code).toContain("framed");
       expect(code).toContain("__PREFRESH__");
+      expect(state.broadcasts).toBe(broadcastsBefore);
       expect(received).not.toContain("data: reload");
       await writeFile(islandFile, original);
     } finally {
@@ -277,18 +287,7 @@ describe("dev server Vite delegation boundaries", () => {
         join(app, "routes", "added.tsx"),
         "export default function Added() {\n  return <main>added page</main>;\n}\n",
       );
-      const notified = await new Promise<boolean>((resolvePromise) => {
-        const timer = setInterval(() => {
-          if (received.includes("data: reload")) {
-            clearInterval(timer);
-            resolvePromise(true);
-          }
-        }, 250);
-        setTimeout(() => {
-          clearInterval(timer);
-          resolvePromise(received.includes("data: reload"));
-        }, 30_000);
-      });
+      const notified = await until(() => received.includes("data: reload"), 30_000);
       expect(notified).toBe(true);
       const res = await fetch(`${base}/added`);
       expect(await res.text()).toContain("added page");
