@@ -5,7 +5,7 @@ export const SCHEMA_VERSION_SELECT_SQL =
   "SELECT version FROM kamski_schema_versions WHERE name = ?";
 
 export const SCHEMA_VERSION_UPSERT_SQL =
-  "INSERT INTO kamski_schema_versions (name, version) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET version = excluded.version";
+  "INSERT INTO kamski_schema_versions (name, version) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET version = excluded.version WHERE kamski_schema_versions.version < excluded.version";
 
 export function checkSchemaVersion(args: {
   kind: "d1" | "sqlite";

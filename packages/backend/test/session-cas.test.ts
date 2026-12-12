@@ -237,8 +237,7 @@ describe("sliding renewal against a racing delete", () => {
       store: SessionStore<Data> = {
         delete: async (id: string): Promise<void> => inner.delete(id),
         get: async (id: string) => inner.get(id),
-        set: async (id: string, data: Data, options): Promise<void> =>
-          inner.set(id, data, options),
+        set: async (id: string, data: Data, options): Promise<void> => inner.set(id, data, options),
       },
       sessions = manager({ store, ttlSeconds: 3600 });
     const { session } = await sessions.createSession({ userId: "7" });
