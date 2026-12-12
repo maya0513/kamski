@@ -10,8 +10,8 @@ import {
   createSessionCookies,
   createSessionSigners,
   createVerifiedSessionId,
-  DEFAULT_COOKIE_NAME,
-  DEFAULT_CSRF_COOKIE_NAME,
+  resolveSessionCookieOptions,
+  type SessionSameSite,
 } from "./session-cookies.ts";
 import { sessionEntryExpired, type SessionStore } from "./session-store.ts";
 import {
@@ -37,6 +37,8 @@ export interface SessionManagerOptions<T> {
   csrfCookieName?: string;
   ttlSeconds?: number;
   secure?: boolean;
+  sameSite?: SessionSameSite;
+  hostPrefix?: boolean;
   slidingExpiration?: boolean | SlidingExpirationOptions | undefined;
 }
 
@@ -56,8 +58,6 @@ export interface SessionManager<T> {
   sessionRequirement(): Requirement<SessionContext<T>, unknown>;
   csrfRequirement(session: Requirement<SessionContext<T>, unknown>): Requirement<true, unknown>;
 }
-
-const COOKIE_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
 
 function authorityOf(url: string): string | undefined {
   const schemeEnd = url.indexOf("://");
@@ -117,17 +117,6 @@ function assertSessionOptions<T>(options: SessionManagerOptions<T>): void {
   ) {
     throw new TypeError("ttlSeconds must be a positive finite number");
   }
-  for (const name of [options.cookieName, options.csrfCookieName]) {
-    if (name !== undefined && !COOKIE_NAME.test(name)) {
-      throw new TypeError("cookie names must be RFC 6265 tokens");
-    }
-  }
-  if (
-    (options.cookieName ?? DEFAULT_COOKIE_NAME) ===
-    (options.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME)
-  ) {
-    throw new TypeError("session and CSRF cookie names must differ");
-  }
 }
 
 function csrfRequirementFor<T>(
@@ -182,9 +171,7 @@ function sessionRequirementFor<T>(
 export function createSessionManager<T>(options: SessionManagerOptions<T>): SessionManager<T> {
   assertSessionOptions(options);
   const { store } = options,
-    cookieName = options.cookieName ?? DEFAULT_COOKIE_NAME,
-    csrfCookieName = options.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME,
-    secure = options.secure ?? true,
+    { cookieName, csrfCookieName, sameSite, secure } = resolveSessionCookieOptions(options),
     sliding = resolveSlidingExpiration(options.slidingExpiration, options.ttlSeconds),
     maxLifetimeMs = sliding?.maxLifetimeMs,
     { sign, verifySigners } = createSessionSigners(options.secret, options.previousSecrets),
@@ -195,6 +182,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     cookieName,
     csrfCookieName,
     issueCsrfToken,
+    sameSite,
     secure,
     sign,
     ttlSeconds: options.ttlSeconds,

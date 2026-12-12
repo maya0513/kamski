@@ -2,6 +2,80 @@ export const DEFAULT_COOKIE_NAME = "kamski_session";
 
 export const DEFAULT_CSRF_COOKIE_NAME = "kamski_csrf";
 
+export type SessionSameSite = "Lax" | "Strict";
+
+export interface SessionCookieOptions {
+  cookieName?: string | undefined;
+  csrfCookieName?: string | undefined;
+  secure?: boolean | undefined;
+  sameSite?: SessionSameSite | undefined;
+  hostPrefix?: boolean | undefined;
+}
+
+export interface ResolvedSessionCookieOptions {
+  cookieName: string;
+  csrfCookieName: string;
+  secure: boolean;
+  sameSite: SessionSameSite;
+}
+
+const COOKIE_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
+
+function hasCookiePrefix(name: string, prefix: string): boolean {
+  return name.toLowerCase().startsWith(prefix);
+}
+
+function assertCookieNameTokens(options: SessionCookieOptions): void {
+  for (const name of [options.cookieName, options.csrfCookieName]) {
+    if (name !== undefined && !COOKIE_NAME.test(name)) {
+      throw new TypeError("cookie names must be RFC 6265 tokens");
+    }
+  }
+}
+
+export function resolveSessionCookieOptions(
+  options: SessionCookieOptions,
+): ResolvedSessionCookieOptions {
+  assertCookieNameTokens(options);
+  const declaredSameSite: unknown = options.sameSite;
+  if (
+    declaredSameSite !== undefined &&
+    declaredSameSite !== "Lax" &&
+    declaredSameSite !== "Strict"
+  ) {
+    throw new TypeError('sameSite must be "Lax" or "Strict"');
+  }
+  if (options.hostPrefix !== undefined && typeof options.hostPrefix !== "boolean") {
+    throw new TypeError("hostPrefix must be a boolean");
+  }
+  const secure = options.secure ?? true,
+    baseCookieName = options.cookieName ?? DEFAULT_COOKIE_NAME,
+    baseCsrfCookieName = options.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME;
+  if (
+    options.hostPrefix === true &&
+    (hasCookiePrefix(baseCookieName, "__host-") || hasCookiePrefix(baseCsrfCookieName, "__host-"))
+  ) {
+    throw new TypeError(
+      "hostPrefix adds the __Host- prefix; declare cookieName and csrfCookieName without it",
+    );
+  }
+  const cookieName = options.hostPrefix === true ? `__Host-${baseCookieName}` : baseCookieName,
+    csrfCookieName =
+      options.hostPrefix === true ? `__Host-${baseCsrfCookieName}` : baseCsrfCookieName;
+  if (cookieName === csrfCookieName) {
+    throw new TypeError("session and CSRF cookie names must differ");
+  }
+  if (
+    !secure &&
+    [cookieName, csrfCookieName].some(
+      (name) => hasCookiePrefix(name, "__host-") || hasCookiePrefix(name, "__secure-"),
+    )
+  ) {
+    throw new TypeError("__Host- and __Secure- cookie names require secure cookies");
+  }
+  return { cookieName, csrfCookieName, sameSite: options.sameSite ?? "Lax", secure };
+}
+
 const SIGN_CACHE_LIMIT = 1024;
 
 function bytesToBase64Url(bytes: Uint8Array): string {
@@ -76,13 +150,18 @@ export function cookieValue(request: Request, name: string): string | undefined 
 function serializeCookie(
   name: string,
   value: string,
-  options: { httpOnly?: boolean; maxAge: number | undefined; secure: boolean },
+  options: {
+    httpOnly?: boolean;
+    maxAge: number | undefined;
+    sameSite: SessionSameSite;
+    secure: boolean;
+  },
 ): string {
   const parts = [`${name}=${value}`, "Path=/"];
   if (options.httpOnly !== false) {
     parts.push("HttpOnly");
   }
-  parts.push("SameSite=Lax");
+  parts.push(`SameSite=${options.sameSite}`);
   if (options.maxAge !== undefined) {
     parts.push(`Max-Age=${Math.floor(options.maxAge)}`);
   }
@@ -177,18 +256,20 @@ export interface SessionCookies {
 export function createSessionCookies(args: {
   cookieName: string;
   csrfCookieName: string;
+  sameSite: SessionSameSite;
   secure: boolean;
   ttlSeconds: number | undefined;
   sign: Signer;
   issueCsrfToken(sessionId: string): Promise<string>;
 }): SessionCookies {
-  const { cookieName, csrfCookieName, secure, ttlSeconds, sign } = args;
+  const { cookieName, csrfCookieName, sameSite, secure, ttlSeconds, sign } = args;
   const clearedCsrf = serializeCookie(csrfCookieName, "", {
       httpOnly: false,
       maxAge: 0,
+      sameSite,
       secure,
     }),
-    clearedSession = serializeCookie(cookieName, "", { maxAge: 0, secure });
+    clearedSession = serializeCookie(cookieName, "", { maxAge: 0, sameSite, secure });
   return {
     clearedCookies: (): { csrfSetCookie: string; setCookie: string } => ({
       csrfSetCookie: clearedCsrf,
@@ -201,6 +282,7 @@ export function createSessionCookies(args: {
       serializeCookie(csrfCookieName, await args.issueCsrfToken(sessionId), {
         httpOnly: false,
         maxAge,
+        sameSite,
         secure,
       }),
     sessionCookieFor: async (
@@ -209,6 +291,7 @@ export function createSessionCookies(args: {
     ): Promise<string> =>
       serializeCookie(cookieName, `${sessionId}.${await sign(`session:${sessionId}`)}`, {
         maxAge,
+        sameSite,
         secure,
       }),
   };

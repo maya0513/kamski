@@ -65,6 +65,7 @@ export type { KvNamespaceLike, KvSessionStoreOptions } from "./kv.ts";
 export { createSessionManager } from "./session.ts";
 export type { Session, SessionContext, SessionManager, SessionManagerOptions } from "./session.ts";
 export { parseCookies } from "./session-cookies.ts";
+export type { SessionSameSite } from "./session-cookies.ts";
 export { createMemorySessionStore } from "./session-store.ts";
 export { createDeferredSessionStore, requireWorkerBinding } from "./bindings.ts";
 export type {
