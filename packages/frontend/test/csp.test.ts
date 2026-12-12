@@ -46,7 +46,12 @@ describe("contentSecurityPolicy", () => {
     const policy = staticContentSecurityPolicy(undefined);
     expect(policy).toContain("script-src 'self';");
     expect(policy).not.toContain("nonce");
-    expect(staticContentSecurityPolicy(undefined, true)).toContain("connect-src 'self' ws: wss:");
+    expect(staticContentSecurityPolicy(undefined, true)).toBe(
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+        "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ws: wss:; " +
+        "media-src 'self' data: blob: https:; object-src 'none'; base-uri 'self'; " +
+        "form-action 'self'; frame-ancestors 'self'",
+    );
     expect(staticContentSecurityPolicy(false, true)).toBeUndefined();
   });
 
@@ -68,6 +73,17 @@ describe("contentSecurityPolicy", () => {
     expect(policy).toContain("connect-src 'self' https://api.example");
     expect(policy).toContain("frame-src https://embed.example");
     expect(policy).not.toContain("img-src");
+  });
+
+  it("removing an undeclared directive and connect-src in dev keeps the rest", () => {
+    const policy = contentSecurityPolicy(
+      { directives: { "connect-src": [], "frame-src": [] } },
+      "abc",
+      { dev: true },
+    );
+    expect(policy).not.toContain("connect-src");
+    expect(policy).not.toContain("frame-src");
+    expect(policy).toContain("script-src 'self' 'nonce-abc'");
   });
 
   it("authorizes the framework nonce inside a declared script-src", () => {

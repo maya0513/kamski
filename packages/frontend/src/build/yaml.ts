@@ -234,12 +234,8 @@ function parseSequence(args: {
       items.push(parseScalar(rest, parser.file, line.lineNo));
       i += 1;
     } else {
-      const virtual: YamlLine = { indent: indent + 2, text: rest, lineNo: line.lineNo };
-      const spliced: Parser = {
-        file: parser.file,
-        lines: [...parser.lines.slice(0, i), virtual, ...parser.lines.slice(i + 1)],
-      };
-      const parsed = parseMapping(spliced, i, indent + 2);
+      parser.lines[i] = { indent: indent + 2, text: rest, lineNo: line.lineNo };
+      const parsed = parseMapping(parser, i, indent + 2);
       items.push(parsed.value);
       i = parsed.next;
     }

@@ -23,7 +23,7 @@ describe("contentModuleSource and generateContentModule", () => {
     });
     expect(source).toContain('import type collections from "../kamski.content.ts";');
     expect(source).toContain("createContentAccess<typeof collections>");
-    expect(source).toContain('"title": "Hello"');
+    expect(source).toContain('"title":"Hello"');
     expect(source).toContain("export const getCollection = access.getCollection;");
   });
 
@@ -47,7 +47,7 @@ describe("contentModuleSource and generateContentModule", () => {
   it("bundles the declaration and writes validated data", async () => {
     const root = await appWith({
       "kamski.content.ts": "export default {};\n",
-      "data/notes/one.json": '{"title": "One"}',
+      "data/notes/one.json": '{"title":"One"}',
     });
     const workDir = join(root, ".kamski");
     const result = await generateContentModule({
@@ -80,7 +80,7 @@ describe("contentModuleSource and generateContentModule", () => {
     });
     expect(result.contentDirs).toEqual(["data/notes"]);
     const source = await readFile(join(workDir, "content.ts"), "utf8");
-    expect(source).toContain('"title": "One"');
+    expect(source).toContain('"title":"One"');
   });
 
   it("rejects a declaration file without a collections default export", async () => {

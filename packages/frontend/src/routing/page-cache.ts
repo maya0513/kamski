@@ -11,6 +11,8 @@ interface CacheEntry<T> {
 
 export const MAX_PAGE_CACHE_BYTES = 32 * 1024 * 1024;
 
+const NO_TAGS: readonly string[] = [];
+
 function defaultSizeOf(value: unknown): number {
   return typeof value === "string" ? value.length : 0;
 }
@@ -108,7 +110,7 @@ export class PageCache<T> {
     this.entries.set(key, {
       bytes,
       expiresAt: options.now + options.ttlMs,
-      tags: [...options.tags],
+      tags: options.tags.length === 0 ? NO_TAGS : [...options.tags],
       value,
     });
     this.totalBytes += bytes;
@@ -123,7 +125,7 @@ export class PageCache<T> {
   }
 
   public invalidateTags(tags: readonly string[]): void {
-    for (const tag of new Set(tags)) {
+    for (const tag of tags.length <= 1 ? tags : new Set(tags)) {
       this.generations.set(tag, (this.generations.get(tag) ?? 0) + 1);
     }
     for (const tag of tags) {

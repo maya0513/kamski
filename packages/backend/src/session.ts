@@ -173,6 +173,46 @@ function sessionRequirementFor<T>(
   });
 }
 
+interface SessionRequirements<T> {
+  csrfRequirement(session: Requirement<SessionContext<T>, unknown>): Requirement<true, unknown>;
+  sessionRequirement(): Requirement<SessionContext<T>, unknown>;
+}
+
+type ReadSession<T> = (request: Request) => Promise<Session<T> | null>;
+type DestroySessionById = (id: string) => Promise<{ setCookie: string; csrfSetCookie: string }>;
+type VerifyCsrfToken = (sessionId: string, token: string) => Promise<boolean>;
+
+function createSessionRequirements<T>(args: {
+  cookieName: string;
+  destroySessionById: DestroySessionById;
+  readSession: ReadSession<T>;
+  verifyCsrfToken: VerifyCsrfToken;
+}): SessionRequirements<T> {
+  const csrfRequirements = new WeakMap<
+    Requirement<SessionContext<T>, unknown>,
+    Requirement<true, unknown>
+  >();
+  let sessionReq: Requirement<SessionContext<T>, unknown> | null = null;
+  return {
+    csrfRequirement: (requiredSession): Requirement<true, unknown> => {
+      let csrfReq = csrfRequirements.get(requiredSession);
+      if (csrfReq === undefined) {
+        csrfReq = csrfRequirementFor(args.verifyCsrfToken, requiredSession);
+        csrfRequirements.set(requiredSession, csrfReq);
+      }
+      return csrfReq;
+    },
+    sessionRequirement: (): Requirement<SessionContext<T>, unknown> => {
+      sessionReq ??= sessionRequirementFor(
+        args.readSession,
+        args.destroySessionById,
+        args.cookieName,
+      );
+      return sessionReq;
+    },
+  };
+}
+
 export function createSessionManager<T>(options: SessionManagerOptions<T>): SessionManager<T> {
   assertSessionOptions(options);
   const { store } = options,
@@ -268,10 +308,15 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     ]);
     return { csrfSetCookie, session: { data, id }, setCookie };
   };
+  const requirements = createSessionRequirements<T>({
+    cookieName,
+    destroySessionById,
+    readSession,
+    verifyCsrfToken: createCsrfVerifier(verifySigners),
+  });
   return {
+    ...requirements,
     createSession: issueSession,
-    csrfRequirement: (sessionReq) =>
-      csrfRequirementFor(createCsrfVerifier(verifySigners), sessionReq),
     destroySession: async (
       request: Request,
     ): Promise<{ setCookie: string; csrfSetCookie: string }> => {
@@ -294,7 +339,6 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
       }
       return issueSession(data);
     },
-    sessionRequirement: () => sessionRequirementFor(readSession, destroySessionById, cookieName),
     updateSession: async (id: string, data: T): Promise<void> => {
       let { ttlSeconds } = options;
       if (sliding?.maxLifetimeMs !== undefined) {

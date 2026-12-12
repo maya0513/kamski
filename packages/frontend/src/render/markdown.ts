@@ -14,19 +14,14 @@ export function parseFrontmatter(source: string, file?: string): Frontmatter {
   if (source !== "---" && !source.startsWith("---\n")) {
     return { data: {}, body: source };
   }
-  const lines = source.split("\n");
-  let end = -1;
-  for (let i = 1; i < lines.length; i += 1) {
-    if (lines[i] === "---") {
-      end = i;
-      break;
-    }
-  }
-  if (end === -1) {
+  const close = source.indexOf("\n---\n", 3);
+  const closeAtEnd = close === -1 && source.endsWith("\n---") ? source.length - 4 : -1;
+  const boundary = close === -1 ? closeAtEnd : close;
+  if (boundary === -1) {
     throw frontmatterError(file, 1, "frontmatter is not closed by ---");
   }
-  const data = parseBlock(lines.slice(1, end), file, 2);
-  return { data, body: lines.slice(end + 1).join("\n") };
+  const data = parseBlock(source.slice(4, boundary).split("\n"), file, 2);
+  return { data, body: close === -1 ? "" : source.slice(close + 5) };
 }
 
 function parseBlock(
@@ -197,8 +192,14 @@ function frontmatterError(file: string | undefined, line: number, message: strin
   return new Error(`frontmatter: ${message} (${where})`);
 }
 
+const UNSAFE_HTML =
+  /<(?:script|style|iframe|object|embed|form|base|meta|link|input|button)\b|\son\w+\s*=|\s(?:href|src|action)\s*=\s*(?:"\s*(?:javascript|data|vbscript):|'\s*(?:javascript|data|vbscript):)/iu;
+
 export function renderMarkdown(body: string): string {
   const html = marked.parse(body, { async: false });
+  if (!UNSAFE_HTML.test(html)) {
+    return html;
+  }
   return html
     .replaceAll(
       /<(?<tag>script|style|iframe|object|embed|form|base|meta|link)\b[^>]*>[\s\S]*?<\/\k<tag>\s*>/giu,

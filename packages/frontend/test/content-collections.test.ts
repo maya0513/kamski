@@ -36,6 +36,8 @@ describe("collectContentData", () => {
       "content/authors/maya.yaml": "name: Maya\n",
       "content/authors/ren.json": '{"name": "Ren"}',
       "content/posts/b-post.md": "---\ntitle: B\nauthor: ren\n---\n# B\n",
+      "content/posts/a.md": "---\ntitle: A0\nauthor: maya\n---\n# A0\n",
+      "content/posts/a-b.md": "---\ntitle: AB\nauthor: maya\n---\n# AB\n",
       "content/posts/a-post.md":
         "---\ntitle: A\nauthor: maya\ntags:\n  - intro\n---\n# A\n\n<script>alert(1)</script>\n",
       "content/posts/nested/deep.md": "---\ntitle: Deep\nauthor: maya\n---\n# Deep\n",
@@ -47,15 +49,21 @@ describe("collectContentData", () => {
     });
     expect(contentDirs).toEqual(["content/authors", "content/posts"]);
     expect(content.authors?.map((entry) => entry.id)).toEqual(["maya", "ren"]);
-    expect(content.posts?.map((entry) => entry.id)).toEqual(["a-post", "b-post", "nested/deep"]);
-    expect(content.posts?.[0]?.data).toEqual({
+    expect(content.posts?.map((entry) => entry.id)).toEqual([
+      "a",
+      "a-b",
+      "a-post",
+      "b-post",
+      "nested/deep",
+    ]);
+    expect(content.posts?.[2]?.data).toEqual({
       title: "A",
       author: { collection: "authors", id: "maya" },
       tags: ["intro"],
     });
-    expect(content.posts?.[0]?.body).toContain("# A");
-    expect(content.posts?.[0]?.html).toContain("<h1>A</h1>");
-    expect(content.posts?.[0]?.html).not.toContain("<script>");
+    expect(content.posts?.[2]?.body).toContain("# A");
+    expect(content.posts?.[2]?.html).toContain("<h1>A</h1>");
+    expect(content.posts?.[2]?.html).not.toContain("<script>");
   });
 
   it("accepts an empty collection directory", async () => {

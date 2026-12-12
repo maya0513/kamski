@@ -158,6 +158,12 @@ function errorSchema(code: string): JsonSchema {
   };
 }
 
+const UNAUTHORIZED_SCHEMA = errorSchema("unauthorized");
+const CSRF_FAILED_SCHEMA = errorSchema("csrf_failed");
+const NOT_FOUND_SCHEMA = errorSchema("not_found");
+const PAYLOAD_TOO_LARGE_SCHEMA = errorSchema("payload_too_large");
+const UNSUPPORTED_MEDIA_TYPE_SCHEMA = errorSchema("unsupported_media_type");
+
 const INTERNAL_ERROR_SCHEMA: JsonSchema = {
   properties: { error: { enum: ["internal_error", "response_validation_failed"] } },
   required: ["error"],
@@ -256,9 +262,7 @@ export function generateOpenApi(
     schemeNameByCookie = new Map<string, string>();
   for (const entry of routes) {
     const { endpoint } = entry;
-    const pathKey = entry.path
-      .replaceAll(/\[\.\.\.(?<name>[^\]]+)\]/gu, "{$<name>}")
-      .replaceAll(/\[(?<name>[^\]]+)\]/gu, "{$<name>}");
+    const pathKey = entry.path.replaceAll(/\[(?:\.\.\.)?(?<name>[^\]]+)\]/gu, "{$<name>}");
     const context = endpointContext(entry.method, entry.path),
       access: AccessDescription =
         endpoint.access.kind === "required"
@@ -316,18 +320,15 @@ export function generateOpenApi(
       responses["400"] = errorResponse("Validation failed", VALIDATION_ERROR_SCHEMA);
     }
     if (access.sessionCookies.length > 0) {
-      responses["401"] = errorResponse("Unauthorized", errorSchema("unauthorized"));
+      responses["401"] = errorResponse("Unauthorized", UNAUTHORIZED_SCHEMA);
     }
     if (access.csrfHeaders.length > 0) {
-      responses["403"] = errorResponse("CSRF verification failed", errorSchema("csrf_failed"));
+      responses["403"] = errorResponse("CSRF verification failed", CSRF_FAILED_SCHEMA);
     }
-    responses["404"] = errorResponse("Not found", errorSchema("not_found"));
+    responses["404"] = errorResponse("Not found", NOT_FOUND_SCHEMA);
     if (body !== undefined) {
-      responses["413"] = errorResponse("Payload too large", errorSchema("payload_too_large"));
-      responses["415"] = errorResponse(
-        "Unsupported media type",
-        errorSchema("unsupported_media_type"),
-      );
+      responses["413"] = errorResponse("Payload too large", PAYLOAD_TOO_LARGE_SCHEMA);
+      responses["415"] = errorResponse("Unsupported media type", UNSUPPORTED_MEDIA_TYPE_SCHEMA);
     }
     responses["500"] = errorResponse("Internal server error", INTERNAL_ERROR_SCHEMA);
     operation.responses = responses;

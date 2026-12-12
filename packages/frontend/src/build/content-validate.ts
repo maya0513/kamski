@@ -35,90 +35,94 @@ function validationError(file: string, collection: string, issues: ValidationIss
   );
 }
 
-function unknownKeyIssues(
-  description: SchemaDescription,
-  value: unknown,
-  path: PathSegment[],
-): ValidationIssue[] {
-  if (description.kind === "optional") {
-    return value === undefined ? [] : unknownKeyIssues(description.inner, value, path);
-  }
-  if (description.kind === "array") {
-    if (!Array.isArray(value)) {
-      return [];
-    }
-    return value.flatMap((item, index) =>
-      unknownKeyIssues(description.item, item, [...path, index]),
-    );
-  }
-  if (description.kind !== "object" || !isRecord(value)) {
-    return [];
-  }
+function unknownKeyIssues(description: SchemaDescription, value: unknown): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
-  for (const key of Object.keys(value)) {
-    const field = description.shape[key];
-    if (field === undefined) {
-      issues.push({
-        path: [...path, key],
-        message: `unknown field "${key}" is not declared in the collection schema`,
-      });
-    } else {
-      issues.push(...unknownKeyIssues(field, value[key], [...path, key]));
+  const visit = (desc: SchemaDescription, current: unknown, path: PathSegment[]): void => {
+    if (desc.kind === "optional") {
+      if (current !== undefined) {
+        visit(desc.inner, current, path);
+      }
+      return;
     }
-  }
+    if (desc.kind === "array") {
+      if (Array.isArray(current)) {
+        for (const [index, item] of current.entries()) {
+          visit(desc.item, item, [...path, index]);
+        }
+      }
+      return;
+    }
+    if (desc.kind !== "object" || !isRecord(current)) {
+      return;
+    }
+    for (const key of Object.keys(current)) {
+      const field = desc.shape[key];
+      if (field === undefined) {
+        issues.push({
+          path: [...path, key],
+          message: `unknown field "${key}" is not declared in the collection schema`,
+        });
+      } else {
+        visit(field, current[key], [...path, key]);
+      }
+    }
+  };
+  visit(description, value, []);
   return issues;
 }
 
-function serializableIssues(
-  value: unknown,
-  path: PathSegment[],
-  seen: Set<object>,
-): ValidationIssue[] {
-  if (
-    value === null ||
-    typeof value === "string" ||
-    typeof value === "boolean" ||
-    (typeof value === "number" && Number.isFinite(value))
-  ) {
-    return [];
-  }
-  if (typeof value !== "object") {
-    return [
-      {
+function serializableIssues(value: unknown): ValidationIssue[] {
+  const issues: ValidationIssue[] = [],
+    seen = new Set<object>();
+  const visit = (current: unknown, path: PathSegment[]): void => {
+    if (
+      current === null ||
+      typeof current === "string" ||
+      typeof current === "boolean" ||
+      (typeof current === "number" && Number.isFinite(current))
+    ) {
+      return;
+    }
+    if (typeof current !== "object") {
+      issues.push({
         path,
-        message: `schema output must be JSON data (string, number, boolean, null, array, or plain object), got ${typeof value}`,
-      },
-    ];
-  }
-  if (seen.has(value)) {
-    return [{ path, message: "schema output must be JSON data without circular references" }];
-  }
-  seen.add(value);
-  const issues = serializableChildIssues(value, path, seen);
-  seen.delete(value);
-  return issues;
-}
-
-function serializableChildIssues(
-  value: object,
-  path: PathSegment[],
-  seen: Set<object>,
-): ValidationIssue[] {
-  if (Array.isArray(value)) {
-    return value.flatMap((item, index) => serializableIssues(item, [...path, index], seen));
-  }
-  if (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null) {
-    return Object.entries(value).flatMap(([key, child]) =>
-      serializableIssues(child, [...path, key], seen),
-    );
-  }
-  return [
-    {
+        message: `schema output must be JSON data (string, number, boolean, null, array, or plain object), got ${typeof current}`,
+      });
+      return;
+    }
+    if (seen.has(current)) {
+      issues.push({
+        path,
+        message: "schema output must be JSON data without circular references",
+      });
+      return;
+    }
+    seen.add(current);
+    visitChildren(current, path);
+    seen.delete(current);
+  };
+  const visitChildren = (current: object, path: PathSegment[]): void => {
+    if (Array.isArray(current)) {
+      for (const [index, item] of current.entries()) {
+        visit(item, [...path, index]);
+      }
+      return;
+    }
+    const prototype: unknown = Object.getPrototypeOf(current);
+    if (prototype === Object.prototype || prototype === null) {
+      for (const [key, child] of Object.entries(current)) {
+        visit(child, [...path, key]);
+      }
+      return;
+    }
+    issues.push({
       path,
       message:
         "schema output must be JSON data (string, number, boolean, null, array, or plain object)",
-    },
-  ];
+    });
+  };
+  visit(value, []);
+  return issues;
 }
 
 function standardIssuePath(path: unknown): PathSegment[] {
@@ -137,6 +141,15 @@ function standardIssuePath(path: unknown): PathSegment[] {
     }
   }
   return segments;
+}
+
+function issuesFrom(rawIssues: readonly unknown[]): ValidationIssue[] {
+  return rawIssues.map((issue): ValidationIssue => {
+    if (isRecord(issue) && typeof issue.message === "string") {
+      return { path: standardIssuePath(issue.path), message: issue.message };
+    }
+    return { path: [], message: String(issue) };
+  });
 }
 
 interface SchemaRunArgs {
@@ -171,13 +184,7 @@ function runStandardSchema(args: SchemaRunArgs): unknown {
     );
   }
   if (Array.isArray(result.issues) && result.issues.length > 0) {
-    const issues = result.issues.map((issue): ValidationIssue => {
-      if (isRecord(issue) && typeof issue.message === "string") {
-        return { path: standardIssuePath(issue.path), message: issue.message };
-      }
-      return { path: [], message: String(issue) };
-    });
-    throw validationError(file, collection, issues);
+    throw validationError(file, collection, issuesFrom(result.issues));
   }
   if (!("value" in result)) {
     throw new Error(
@@ -205,13 +212,7 @@ function runKamskiSchema(args: SchemaRunArgs & { schema: KamskiSchemaLike }): un
   }
   if (!result.ok) {
     const rawIssues = Array.isArray(result.issues) ? result.issues : [];
-    const issues = rawIssues.map((issue): ValidationIssue => {
-      if (isRecord(issue) && typeof issue.message === "string") {
-        return { path: standardIssuePath(issue.path), message: issue.message };
-      }
-      return { path: [], message: String(issue) };
-    });
-    throw validationError(file, collection, issues);
+    throw validationError(file, collection, issuesFrom(rawIssues));
   }
   return result.value;
 }
@@ -253,7 +254,7 @@ export function validateEntryData(args: {
   const { collection, file, schema, value } = args;
   const description = schemaDescriptionOf(schema);
   if (description !== undefined) {
-    const unknown = unknownKeyIssues(description, value, []);
+    const unknown = unknownKeyIssues(description, value);
     if (unknown.length > 0) {
       throw validationError(file, collection, unknown);
     }
@@ -267,7 +268,7 @@ export function validateEntryData(args: {
       { path: [], message: "entry data must be an object produced by the collection schema" },
     ]);
   }
-  const serializable = serializableIssues(output, [], new Set());
+  const serializable = serializableIssues(output);
   if (serializable.length > 0) {
     throw validationError(file, collection, serializable);
   }
@@ -281,6 +282,10 @@ export interface CollectedReference {
 }
 
 export function referenceCollectionsOf(description: SchemaDescription | undefined): string[] {
+  return [...new Set(referenceCollections(description))];
+}
+
+function referenceCollections(description: SchemaDescription | undefined): string[] {
   if (description === undefined) {
     return [];
   }
@@ -288,30 +293,29 @@ export function referenceCollectionsOf(description: SchemaDescription | undefine
     return [description.collection];
   }
   if (description.kind === "optional") {
-    return referenceCollectionsOf(description.inner);
+    return referenceCollections(description.inner);
   }
   if (description.kind === "array") {
-    return referenceCollectionsOf(description.item);
+    return referenceCollections(description.item);
   }
   if (description.kind === "object") {
-    return Object.values(description.shape).flatMap((field) => referenceCollectionsOf(field));
+    return Object.values(description.shape).flatMap((field) => referenceCollections(field));
   }
   if (description.kind === "union") {
-    return description.options.flatMap((option) => referenceCollectionsOf(option));
+    return description.options.flatMap((option) => referenceCollections(option));
   }
   return [];
 }
 
-function dedupeReferences(found: CollectedReference[]): CollectedReference[] {
+function dedupeReferences(found: CollectedReference[], out: CollectedReference[]): void {
   const seen = new Set<string>();
-  return found.filter((reference) => {
+  for (const reference of found) {
     const key = `${reference.collection}\n${reference.id}\n${formatFieldPath(reference.path)}`;
-    if (seen.has(key)) {
-      return false;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(reference);
     }
-    seen.add(key);
-    return true;
-  });
+  }
 }
 
 export function collectReferences(
@@ -319,38 +323,55 @@ export function collectReferences(
   value: unknown,
   path: PathSegment[] = [],
 ): CollectedReference[] {
-  if (description === undefined || value === undefined) {
-    return [];
-  }
-  if (description.kind === "reference") {
-    if (
-      isRecord(value) &&
-      value.collection === description.collection &&
-      typeof value.id === "string"
-    ) {
-      return [{ collection: description.collection, id: value.id, path }];
+  const found: CollectedReference[] = [];
+  const visit = (
+    desc: SchemaDescription | undefined,
+    current: unknown,
+    currentPath: PathSegment[],
+  ): void => {
+    if (desc === undefined || current === undefined) {
+      return;
     }
-    return [];
-  }
-  if (description.kind === "optional") {
-    return collectReferences(description.inner, value, path);
-  }
-  if (description.kind === "array") {
-    return Array.isArray(value)
-      ? value.flatMap((item, index) => collectReferences(description.item, item, [...path, index]))
-      : [];
-  }
-  if (description.kind === "object") {
-    return isRecord(value)
-      ? Object.entries(description.shape).flatMap(([key, field]) =>
-          collectReferences(field, value[key], [...path, key]),
-        )
-      : [];
-  }
-  if (description.kind === "union") {
-    return dedupeReferences(
-      description.options.flatMap((option) => collectReferences(option, value, path)),
-    );
-  }
-  return [];
+    if (desc.kind === "reference") {
+      if (
+        isRecord(current) &&
+        current.collection === desc.collection &&
+        typeof current.id === "string"
+      ) {
+        found.push({ collection: desc.collection, id: current.id, path: currentPath });
+      }
+      return;
+    }
+    if (desc.kind === "optional") {
+      visit(desc.inner, current, currentPath);
+      return;
+    }
+    if (desc.kind === "array") {
+      if (Array.isArray(current)) {
+        for (const [index, item] of current.entries()) {
+          visit(desc.item, item, [...currentPath, index]);
+        }
+      }
+      return;
+    }
+    if (desc.kind === "object") {
+      if (isRecord(current)) {
+        for (const key of Object.keys(desc.shape)) {
+          visit(desc.shape[key], current[key], [...currentPath, key]);
+        }
+      }
+      return;
+    }
+    if (desc.kind === "union") {
+      const start = found.length;
+      for (const option of desc.options) {
+        visit(option, current, currentPath);
+      }
+      const deduped: CollectedReference[] = [];
+      dedupeReferences(found.slice(start), deduped);
+      found.splice(start, found.length - start, ...deduped);
+    }
+  };
+  visit(description, value, path);
+  return found;
 }

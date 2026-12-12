@@ -1,4 +1,4 @@
-export const DEFAULT_COOKIE_NAME = "kamski_session";
+const DEFAULT_COOKIE_NAME = "kamski_session";
 
 export const DEFAULT_CSRF_COOKIE_NAME = "kamski_csrf";
 
@@ -175,7 +175,7 @@ export type Signer = (payload: string) => Promise<string>;
 
 export type Signers = readonly [Signer, ...Signer[]];
 
-export async function verifyAgainstSigners(
+async function verifyAgainstSigners(
   signers: Signers,
   payload: string,
   presented: string,

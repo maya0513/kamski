@@ -19,7 +19,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function deepFreeze(value: unknown): void {
-  if (typeof value === "object" && value !== null) {
+  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
     for (const child of Object.values(value)) {
       deepFreeze(child);
     }
@@ -95,13 +95,16 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
     collections.set(name, Object.freeze(entries));
     byId.set(name, index);
   }
-  const knownNames = [...collections.keys()].join(", ");
+  const unknownCollection = (name: string): Error => {
+    const knownNames = [...collections.keys()].join(", ");
+    return new Error(
+      `kamski content: unknown collection ${JSON.stringify(name)} (declared collections: ${knownNames === "" ? "none" : knownNames})`,
+    );
+  };
   const entriesOf = (name: string): readonly RuntimeEntry[] => {
     const entries = collections.get(name);
     if (entries === undefined) {
-      throw new Error(
-        `kamski content: unknown collection ${JSON.stringify(name)} (declared collections: ${knownNames === "" ? "none" : knownNames})`,
-      );
+      throw unknownCollection(name);
     }
     return entries;
   };
@@ -115,8 +118,11 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
       name: Name,
       id: string,
     ): CollectionEntry<Defs, Name> | undefined {
-      entriesOf(name);
-      return byId.get(name)?.get(id) as CollectionEntry<Defs, Name> | undefined;
+      const index = byId.get(name);
+      if (index === undefined) {
+        throw unknownCollection(name);
+      }
+      return index.get(id) as CollectionEntry<Defs, Name> | undefined;
     },
     resolveReference<Name extends CollectionNameOf<Defs>>(
       reference: Reference<Name>,
@@ -130,8 +136,11 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
           "kamski content: resolveReference expects a reference value produced by reference(...) fields",
         );
       }
-      entriesOf(reference.collection);
-      const entry = byId.get(reference.collection)?.get(reference.id);
+      const index = byId.get(reference.collection);
+      if (index === undefined) {
+        throw unknownCollection(reference.collection);
+      }
+      const entry = index.get(reference.id);
       if (entry === undefined) {
         throw new Error(
           `kamski content: reference to collection "${reference.collection}" id ${JSON.stringify(reference.id)} has no entry`,

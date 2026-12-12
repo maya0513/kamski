@@ -148,13 +148,15 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       written,
     });
   }
+  const feedPaths = feedOutputs.map((feed) => feed.path),
+    pagePatterns = pages.map((page) => page.pattern);
   await writeCloudflareOutput({
     assetsSourceDir: outDir,
     config,
-    feedPaths: feedOutputs.map((feed) => feed.path),
+    feedPaths,
     hasError: manifest.errorFile !== null,
     hasNotfound: manifest.notfoundFile !== null,
-    pages: pages.map((page) => page.pattern),
+    pages: pagePatterns,
     root,
     stash: cloudflareStash,
     workDir,
@@ -162,17 +164,17 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   });
   await writeBuildManifest(root, {
     config,
-    feedPaths: feedOutputs.map((feed) => feed.path),
+    feedPaths,
     hasError: manifest.errorFile !== null,
     hasNotfound: manifest.notfoundFile !== null,
-    pages: pages.map((page) => page.pattern),
+    pages: pagePatterns,
   });
   const endpoints = serverModule.endpointList.toSorted((a, b) =>
     `${a.method} ${a.path}`.localeCompare(`${b.method} ${b.path}`),
   );
   return {
     endpoints,
-    feedPaths: feedOutputs.map((feed) => feed.path),
+    feedPaths,
     notes,
     outDir,
     skipped,

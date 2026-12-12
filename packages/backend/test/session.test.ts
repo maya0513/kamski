@@ -282,6 +282,13 @@ describe("session requirements", () => {
     }
   });
 
+  it("returns the same requirement objects on repeated calls", () => {
+    const sessions = manager(),
+      sessionReq = sessions.sessionRequirement();
+    expect(sessions.sessionRequirement()).toBe(sessionReq);
+    expect(sessions.csrfRequirement(sessionReq)).toBe(sessions.csrfRequirement(sessionReq));
+  });
+
   it("issues distinct CSRF tokens per session", async () => {
     const sessions = manager(),
       a = await sessions.issueCsrfToken("id-a"),

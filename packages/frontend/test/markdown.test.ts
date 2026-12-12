@@ -35,6 +35,13 @@ describe("parseFrontmatter", () => {
     expect(body).toBe("# Body\n");
   });
 
+  it("accepts a closing fence at the end of the source", () => {
+    const { data, body } = parseFrontmatter("---\ntitle: End\n---");
+    expect(data).toEqual({ title: "End" });
+    expect(body).toBe("");
+    expect(parseFrontmatter("---\n---")).toEqual({ body: "", data: {} });
+  });
+
   it("parses quoted strings with escapes", () => {
     const { data } = parseFrontmatter(
       "---\ntitle: \"a \\\"quoted\\\" title\"\nsub: 'it''s'\n---\n",

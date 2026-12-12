@@ -36,7 +36,7 @@ describe("buildApp content collections fixture", () => {
 
     const generated = await readFile(join(app, ".kamski", "content.ts"), "utf8");
     expect(generated).toContain("createContentAccess<typeof collections>");
-    expect(generated).toContain('"collection": "authors"');
+    expect(generated).toContain('"collection":"authors"');
   }, 60_000);
 
   it("fails the build with file and field when frontmatter breaks the schema", async () => {

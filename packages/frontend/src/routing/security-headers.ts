@@ -1,7 +1,7 @@
-export const REFERRER_POLICY = "same-origin";
-export const X_CONTENT_TYPE_OPTIONS = "nosniff";
-export const X_FRAME_OPTIONS = "SAMEORIGIN";
-export const SVG_CONTENT_SECURITY_POLICY = "sandbox";
+const REFERRER_POLICY = "same-origin";
+const X_CONTENT_TYPE_OPTIONS = "nosniff";
+const X_FRAME_OPTIONS = "SAMEORIGIN";
+const SVG_CONTENT_SECURITY_POLICY = "sandbox";
 
 export function htmlHeaders(csp?: string): Record<string, string> {
   return {

@@ -42,7 +42,7 @@ function hitFor(candidate: string, body: Uint8Array): StaticHit {
 }
 
 const MAX_CACHE_ENTRIES = 512;
-export const MAX_STATIC_CACHE_BYTES = 32 * 1024 * 1024;
+const MAX_STATIC_CACHE_BYTES = 32 * 1024 * 1024;
 
 export interface StaticResolverOptions {
   csp?: string | undefined;

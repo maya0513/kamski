@@ -19,14 +19,32 @@ const DEFAULT_DIRECTIVES: readonly (readonly [string, readonly string[]])[] = [
 const DIRECTIVE_NAME = /^[a-z][a-z0-9-]*$/u;
 const SOURCE_VALUE = /^[^\s;,]+$/u;
 
+const BASE64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
 export function generateCspNonce(): string {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
-  let binary = "";
+  let buffer = 0,
+    phase = 0,
+    nonce = "";
   for (const byte of bytes) {
-    binary += String.fromCodePoint(byte);
+    buffer = buffer * 256 + byte;
+    if (phase === 0) {
+      nonce += BASE64URL.charAt(Math.floor(buffer / 4));
+      buffer %= 4;
+      phase = 1;
+    } else if (phase === 1) {
+      nonce += BASE64URL.charAt(Math.floor(buffer / 16) % 64);
+      buffer %= 16;
+      phase = 2;
+    } else {
+      nonce += BASE64URL.charAt(Math.floor(buffer / 64));
+      nonce += BASE64URL.charAt(buffer % 64);
+      buffer = 0;
+      phase = 0;
+    }
   }
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/[=]+$/u, "");
+  return nonce + BASE64URL.charAt(buffer * 16);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -85,6 +103,33 @@ export interface ContentSecurityPolicyOptions {
   dev?: boolean | undefined;
 }
 
+const DEFAULT_POLICY_HEAD = "default-src 'self'; script-src 'self' 'nonce-";
+const DEFAULT_POLICY_TAIL =
+  "'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; " +
+  "font-src 'self' data:; connect-src 'self'; media-src 'self' data: blob: https:; " +
+  "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+const DEFAULT_POLICY_TAIL_DEV =
+  "'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; " +
+  "font-src 'self' data:; connect-src 'self' ws: wss:; media-src 'self' data: blob: https:; " +
+  "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+const DEFAULT_POLICY_STATIC =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+  "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; " +
+  "media-src 'self' data: blob: https:; object-src 'none'; base-uri 'self'; " +
+  "form-action 'self'; frame-ancestors 'self'";
+const DEFAULT_POLICY_STATIC_DEV =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+  "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ws: wss:; " +
+  "media-src 'self' data: blob: https:; object-src 'none'; base-uri 'self'; " +
+  "form-action 'self'; frame-ancestors 'self'";
+
+function defaultPolicy(nonce: string | undefined, dev: boolean): string {
+  if (nonce === undefined) {
+    return dev ? DEFAULT_POLICY_STATIC_DEV : DEFAULT_POLICY_STATIC;
+  }
+  return DEFAULT_POLICY_HEAD + nonce + (dev ? DEFAULT_POLICY_TAIL_DEV : DEFAULT_POLICY_TAIL);
+}
+
 export function contentSecurityPolicy(
   config: CspConfig | undefined,
   nonce?: string,
@@ -94,41 +139,72 @@ export function contentSecurityPolicy(
     return undefined;
   }
   const declared = typeof config === "object" ? config.directives : undefined,
-    merged = new Map<string, readonly string[]>(DEFAULT_DIRECTIVES);
-  for (const [name, sources] of Object.entries(declared ?? {})) {
+    dev = options?.dev === true;
+  if (declared === undefined || Object.keys(declared).length === 0) {
+    return defaultPolicy(nonce, dev);
+  }
+  return declaredPolicy(declared, nonce, dev);
+}
+
+function mergedDirectives(declared: CspDirectives, dev: boolean): [string, readonly string[]][] {
+  const merged: [string, readonly string[]][] = DEFAULT_DIRECTIVES.map(([name, sources]) => [
+    name,
+    sources,
+  ]);
+  for (const [name, sources] of Object.entries(declared)) {
+    const index = merged.findIndex(([candidate]) => candidate === name);
     if (sources.length === 0) {
-      merged.delete(name);
+      if (index !== -1) {
+        merged.splice(index, 1);
+      }
+    } else if (index === -1) {
+      merged.push([name, sources]);
     } else {
-      merged.set(name, sources);
+      merged[index] = [name, sources];
     }
   }
-  const connectSrc = merged.get("connect-src");
-  if (options?.dev === true && connectSrc !== undefined) {
-    merged.set("connect-src", [...connectSrc, "ws:", "wss:"]);
-  }
-  const parts: string[] = [];
-  for (const [name, sources] of merged) {
-    const resolved: string[] = [];
-    for (const source of sources) {
-      if (source === "'nonce'") {
-        if (nonce !== undefined) {
-          resolved.push(`'nonce-${nonce}'`);
-        }
-      } else {
-        resolved.push(source);
+  if (dev) {
+    for (const entry of merged) {
+      if (entry[0] === "connect-src") {
+        entry[1] = [...entry[1], "ws:", "wss:"];
       }
     }
-    if (
-      name === "script-src" &&
-      nonce !== undefined &&
-      !sources.includes("'nonce'") &&
-      !resolved.includes("'unsafe-inline'")
-    ) {
-      resolved.push(`'nonce-${nonce}'`);
+  }
+  return merged;
+}
+
+function resolvedSources(
+  name: string,
+  sources: readonly string[],
+  nonce: string | undefined,
+): string[] {
+  const resolved: string[] = [];
+  for (const source of sources) {
+    let value: string | undefined = source;
+    if (source === "'nonce'") {
+      value = nonce === undefined ? undefined : `'nonce-${nonce}'`;
     }
-    const unique = [...new Set(resolved)];
-    if (unique.length > 0) {
-      parts.push(`${name} ${unique.join(" ")}`);
+    if (value !== undefined && !resolved.includes(value)) {
+      resolved.push(value);
+    }
+  }
+  if (
+    name === "script-src" &&
+    nonce !== undefined &&
+    !sources.includes("'nonce'") &&
+    !resolved.includes("'unsafe-inline'")
+  ) {
+    resolved.push(`'nonce-${nonce}'`);
+  }
+  return resolved;
+}
+
+function declaredPolicy(declared: CspDirectives, nonce: string | undefined, dev: boolean): string {
+  const parts: string[] = [];
+  for (const [name, sources] of mergedDirectives(declared, dev)) {
+    const resolved = resolvedSources(name, sources, nonce);
+    if (resolved.length > 0) {
+      parts.push(`${name} ${resolved.join(" ")}`);
     }
   }
   return parts.join("; ");

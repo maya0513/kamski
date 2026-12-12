@@ -85,17 +85,16 @@ export function normalizeCollectionDir(where: string, value: unknown): string {
   if (value.startsWith("/") || value.includes("\\") || /^[A-Za-z]:/u.test(value)) {
     throw new Error(`kamski content: ${where} dir must be a relative path: ${value}`);
   }
-  if (value.split("/").includes("..")) {
+  const segments = value.split("/");
+  if (segments.includes("..")) {
     throw new Error(`kamski content: ${where} dir must not contain ".." segments: ${value}`);
   }
-  const normalized = value
-    .split("/")
-    .filter((segment) => segment !== "" && segment !== ".")
-    .join("/");
+  const kept = segments.filter((segment) => segment !== "" && segment !== ".");
+  const normalized = kept.join("/");
   if (normalized.length === 0) {
     throw new Error(`kamski content: ${where} dir must not be empty: ${value}`);
   }
-  const first = String(normalized.split("/").shift());
+  const first = String(kept[0]);
   if (first === ".git" || first === ".kamski" || first === "node_modules") {
     throw new Error(`kamski content: ${where} dir must not be inside ${first}: ${value}`);
   }
