@@ -40,6 +40,39 @@ that app's README and on its login page. All domains, people, and data are
 invented. Product and order state is in-memory except where a store above
 says otherwise.
 
+## Secrets, demo passwords, and login rate limiting
+
+`shop`, `upload`, and `admin` have login; `live` has a session and a display
+name. Those four apps read the session secret from the `SESSION_SECRET`
+environment variable. The login apps also read each demo account password
+from an environment variable: `DEMO_ADMIN_PASSWORD` and
+`DEMO_MEMBER_PASSWORD` in `shop` and `admin`, and `DEMO_EDITOR_PASSWORD` and
+`DEMO_MEMBER_PASSWORD` in `upload`. The seed data in `data.ts` holds each
+demo password as a PBKDF2-SHA256 hash (100,000 iterations, a per-password
+salt, constant-time comparison at verification), and an environment override
+is hashed the same way when it is verified.
+
+Local development, the unit tests, the HTTP smoke, and the browser tests run
+with explicit development defaults: each app declares its development session
+secret in `secrets.ts`, and the development demo passwords are the published
+ones in the app READMEs and login pages. A production run sets the variables
+above: on Node that means `NODE_ENV=production` together with the variables,
+and on Cloudflare Workers the variables arrive as Worker secrets through the
+`env` that `createCtx` receives. A production run with a variable missing
+fails with an error naming the variable: a Workers run fails when `createCtx`
+binds the env, and a Node run fails at the first session or login use, since
+`createCtx` also runs at build time and secret access stays behind lazy
+values there. The workerd and celld smoke harness supplies its own
+development values for these variables (see `tools/workerd-smoke.ts`), and
+its checks log in with the smoke passwords from that harness.
+
+Login attempts are rate limited per email address in each login app: five
+failed attempts open a fifteen-minute window in which further attempts for
+that email answer `429` with a `Retry-After` header and a
+`{"error":"rate_limited"}` body, and a successful login clears the window.
+The limiter keeps its windows in memory, so on Cloudflare Workers each
+isolate counts separately and a window resets when the isolate restarts.
+
 ## Tests and smokes
 
 Each app carries its own Vitest suite with the repository's standard gate:

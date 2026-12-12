@@ -3,7 +3,8 @@ export type Role = "editor" | "member";
 export interface User {
   id: string;
   email: string;
-  password: string;
+  passwordEnv: string;
+  passwordHash: string;
   name: string;
   role: Role;
 }
@@ -29,14 +30,18 @@ export const users: User[] = [
     email: "editor@photodesk.example",
     id: "u-mina",
     name: "Mina Hart",
-    password: "darkroom",
+    passwordEnv: "DEMO_EDITOR_PASSWORD",
+    passwordHash:
+      "pbkdf2-sha256$100000$2dayw1GRQLs2MXf6jfJdEQ$UWT15v6DQoqTz_yAVZfJOvmbcE4iXuL9aj7Z2e8XwBk",
     role: "editor",
   },
   {
     email: "contributor@photodesk.example",
     id: "u-theo",
     name: "Theo Lane",
-    password: "aperture",
+    passwordEnv: "DEMO_MEMBER_PASSWORD",
+    passwordHash:
+      "pbkdf2-sha256$100000$uWb1K9-_UGthv4k09MrYhA$7ooXAkIJDGRtF2v-q9MY8kuIm1HLqSpX0yS32Fbs-is",
     role: "member",
   },
 ];

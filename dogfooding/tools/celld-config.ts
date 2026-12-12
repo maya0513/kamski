@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { readGeneratedConfig } from "./workerd-smoke.ts";
+import { readGeneratedConfig, smokeEnv } from "./workerd-smoke.ts";
 
 const appRoot = process.argv[2];
 if (appRoot === undefined) {
@@ -11,6 +11,7 @@ const config = {
   name: `kamski-dogfooding-${basename(appRoot)}`,
   main: ".kamski/cloudflare/worker.ts",
   compatibility_date: compatibilityDate,
+  vars: smokeEnv,
   assets: {
     directory: "dist",
     binding: "ASSETS",

@@ -1,8 +1,14 @@
 # Live Board
 
 
-Demo accounts and the session secret are fictional and published in this repository; do not deploy this app as-is.
-A kamski dogfooding application: a fictional work-site live board. See
+A kamski dogfooding application: a fictional work-site live board.
+
+The display-name session reads its secret from the `SESSION_SECRET`
+environment variable. Local development uses the development default declared
+in `secrets.ts`. A production run sets `SESSION_SECRET` (a Worker secret on
+Cloudflare, `NODE_ENV=production` plus the variable on Node), and a missing
+variable fails with an error naming it. See `../README.md` for the shared
+description. See
 `../README.md` for the full matrix.
 
 It exercises the real-time surface of the framework:

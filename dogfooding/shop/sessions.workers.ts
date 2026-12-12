@@ -1,34 +1,38 @@
 import {
   createKvSessionStore,
   createDeferredSessionStore,
-  createSessionManager,
   type KvNamespaceLike,
   type SessionStore,
 } from "@kamski-js/backend";
 import type { Role } from "./data.ts";
+import { createDeferredSessions } from "./deferred-sessions.ts";
+import { sessionSecretSpec } from "./secrets.ts";
 
 export interface SessionData {
-  userId: string;
   name: string;
   role: Role;
+  userId: string;
 }
 
-const deferred = createDeferredSessionStore<SessionData, KvNamespaceLike>({
+const deferredStore = createDeferredSessionStore<SessionData, KvNamespaceLike>({
   binding: "SESSIONS",
   create: (kv) => createKvSessionStore<SessionData>(kv),
   kind: "kv",
 });
 
-export const sessionStore: SessionStore<SessionData> = deferred.store;
+export const sessionStore: SessionStore<SessionData> = deferredStore.store;
 
-export function bindSessionEnv(env: unknown): void {
-  deferred.bind(env);
-}
-
-export const sessions = createSessionManager<SessionData>({
+const deferredSessions = createDeferredSessions<SessionData>({
   cookieName: "corner_shop_session",
-  secret: "corner-shop-demo-secret-awning-ledger-42",
+  secretSpec: sessionSecretSpec,
   slidingExpiration: { maxLifetimeSeconds: 86_400 },
   store: sessionStore,
   ttlSeconds: 3600,
 });
+
+export const sessions = deferredSessions.sessions;
+
+export function bindSessionEnv(env: unknown): void {
+  deferredStore.bind(env);
+  deferredSessions.bind(env);
+}

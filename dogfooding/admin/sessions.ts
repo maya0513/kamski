@@ -1,7 +1,9 @@
-import { createSessionManager, type SessionStore } from "@kamski-js/backend";
+import type { SessionStore } from "@kamski-js/backend";
 import { createSqliteSessionStore } from "@kamski-js/backend/sqlite";
 import { join } from "node:path";
 import type { Role } from "./data.ts";
+import { createDeferredSessions } from "./deferred-sessions.ts";
+import { sessionSecretSpec } from "./secrets.ts";
 
 export interface SessionData {
   name: string;
@@ -15,11 +17,16 @@ export const sessionStore: SessionStore<SessionData> = createSqliteSessionStore<
   path: dbPath,
 });
 
-export const sessions = createSessionManager<SessionData>({
+const deferredSessions = createDeferredSessions<SessionData>({
   cookieName: "admin_console_session",
-  secret: "admin-console-demo-session-secret-7f3a9c",
+  secretSpec: sessionSecretSpec,
+  slidingExpiration: undefined,
   store: sessionStore,
   ttlSeconds: 3600,
 });
 
-export function bindSessionEnv(_env: unknown): void {}
+export const sessions = deferredSessions.sessions;
+
+export function bindSessionEnv(env: unknown): void {
+  deferredSessions.bind(env);
+}

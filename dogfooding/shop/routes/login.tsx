@@ -5,7 +5,8 @@ export default function LoginPage() {
     <main>
       <h1>Sign in</h1>
       <p>
-        Demo accounts: mina@corner-shop.example (password "awning", administrator) and
+        Demo accounts (development defaults):
+        mina@corner-shop.example (password "awning", administrator) and
         ren@corner-shop.example (password "basket", member).
       </p>
       <LoginForm />

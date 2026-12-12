@@ -12,7 +12,7 @@ body_has "Canvas tote bag" /products
 body_has "14 available" /products/canvas-tote
 status_is 404 /products/no-such-product
 LOGIN_BODY="$(curl -s --max-time 15 -c "$JAR" -X POST -H "content-type: application/json" \
-  -d '{"email":"mina@corner-shop.example","password":"awning"}' "$BASE/api/login")"
+  -d '{"email":"mina@corner-shop.example","password":"smoke-admin-password"}' "$BASE/api/login")"
 echo "$LOGIN_BODY" | grep -qF '"role":"admin"'
 report $? "admin login returns the admin role"
 CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"

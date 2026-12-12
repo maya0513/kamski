@@ -14,7 +14,8 @@ export interface Product {
 export interface User {
   id: string;
   email: string;
-  password: string;
+  passwordEnv: string;
+  passwordHash: string;
   name: string;
   role: Role;
 }
@@ -103,14 +104,18 @@ export const users: User[] = [
   {
     id: "u-mina",
     email: "mina@corner-shop.example",
-    password: "awning",
+    passwordEnv: "DEMO_ADMIN_PASSWORD",
+    passwordHash:
+      "pbkdf2-sha256$100000$dKJapBYi9dvBBjJg3XNu7g$5YhEFQG9GKjzXIvxqSS6_zv4cJHsN0cDdXiotvaewPc",
     name: "Mina Sato",
     role: "admin",
   },
   {
     id: "u-ren",
     email: "ren@corner-shop.example",
-    password: "basket",
+    passwordEnv: "DEMO_MEMBER_PASSWORD",
+    passwordHash:
+      "pbkdf2-sha256$100000$i3ovGaQxmQLgIjlmtJKXYQ$X2H49U78xHsThRFFBBxaB0A0rzhNuyzMNTKMs0gqGzQ",
     name: "Ren Ito",
     role: "member",
   },

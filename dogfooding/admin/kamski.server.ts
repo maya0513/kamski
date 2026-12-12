@@ -1,6 +1,8 @@
 import type { SessionManager } from "@kamski-js/backend";
 import type { RuntimeHooks } from "@kamski-js/frontend";
 import { records, users, type ConsoleRecord, type User } from "./data.ts";
+import { createLoginRateLimiter, type LoginRateLimiter } from "./login-rate-limit.ts";
+import { verifyCredentialPassword } from "./passwords.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./sessions.ts";
 
 export { pageCacheStore } from "./page-cache-store.ts";
@@ -13,11 +15,13 @@ export interface HookStats {
 
 export interface AppCtx {
   counters: { statusViews: number };
+  loginRateLimiter: LoginRateLimiter;
   hookStats: HookStats;
   records: ConsoleRecord[];
   responseLog: string[];
   sessions: SessionManager<SessionData>;
   users: User[];
+  verifyPassword(user: User | undefined, password: string): Promise<boolean>;
 }
 
 export function createCtx(env?: unknown): AppCtx {
@@ -25,10 +29,12 @@ export function createCtx(env?: unknown): AppCtx {
   return {
     counters: { statusViews: 0 },
     hookStats: { errors: 0, requests: 0, responses: 0 },
+    loginRateLimiter: createLoginRateLimiter(),
     records: records.map((record) => ({ ...record })),
     responseLog: [],
     sessions,
     users: users.map((user) => ({ ...user })),
+    verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),
   };
 }
 

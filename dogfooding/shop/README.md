@@ -1,7 +1,6 @@
 # Corner Shop
 
 
-Demo accounts and the session secret are fictional and published in this repository; do not deploy this app as-is.
 A kamski dogfooding application: a fictional neighborhood general store.
 See `../README.md` for the full matrix.
 
@@ -17,8 +16,18 @@ pnpm --filter @kamski-dogfooding/shop run smoke:workerd
 pnpm --filter @kamski-dogfooding/shop run smoke:celld
 ```
 
-Demo accounts (seeded in `data.ts`): `mina@corner-shop.example` / `awning`
-(administrator) and `ren@corner-shop.example` / `basket` (member).
+Demo accounts (seeded in `data.ts` as PBKDF2 password hashes):
+`mina@corner-shop.example` / `awning` (administrator) and
+`ren@corner-shop.example` / `basket` (member). Those passwords are the
+development defaults, and the development session secret is declared in
+`secrets.ts`. A production run sets `SESSION_SECRET`,
+`DEMO_ADMIN_PASSWORD`, and `DEMO_MEMBER_PASSWORD` in the environment (Worker
+secrets on Cloudflare, `NODE_ENV=production` plus the variables on Node), and
+a missing variable fails with an error naming it. Login attempts are rate
+limited per email address: five failures open a fifteen-minute window that
+answers `429` with `Retry-After`, a successful login clears the window, and
+the in-memory limiter counts per Workers isolate. See `../README.md` for the
+shared description.
 
 ## What it exercises
 

@@ -1,12 +1,14 @@
-import { createSessionManager, type SessionStore } from "@kamski-js/backend";
+import type { SessionStore } from "@kamski-js/backend";
 import { createSqliteSessionStore } from "@kamski-js/backend/sqlite";
 import { join } from "node:path";
 import type { Role } from "./data.ts";
+import { createDeferredSessions } from "./deferred-sessions.ts";
+import { sessionSecretSpec } from "./secrets.ts";
 
 export interface SessionData {
-  userId: string;
   name: string;
   role: Role;
+  userId: string;
 }
 
 const dbPath = join(process.cwd(), ".data", "corner-shop.db");
@@ -15,12 +17,16 @@ export const sessionStore: SessionStore<SessionData> = createSqliteSessionStore<
   path: dbPath,
 });
 
-export const sessions = createSessionManager<SessionData>({
+const deferredSessions = createDeferredSessions<SessionData>({
   cookieName: "corner_shop_session",
-  secret: "corner-shop-demo-secret-awning-ledger-42",
+  secretSpec: sessionSecretSpec,
   slidingExpiration: { maxLifetimeSeconds: 86_400 },
   store: sessionStore,
   ttlSeconds: 3600,
 });
 
-export function bindSessionEnv(_env: unknown): void {}
+export const sessions = deferredSessions.sessions;
+
+export function bindSessionEnv(env: unknown): void {
+  deferredSessions.bind(env);
+}

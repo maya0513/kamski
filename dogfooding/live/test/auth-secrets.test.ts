@@ -1,0 +1,210 @@
+import { createMemorySessionStore } from "@kamski-js/backend";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createDeferredSessions } from "../deferred-sessions.ts";
+import { lookupEnv, resolveSecret } from "../env-secrets.ts";
+import { sessionSecretSpec } from "../secrets.ts";
+import { createCtx } from "../kamski.server.ts";
+
+describe("bound worker env at createCtx", () => {
+  it("requires SESSION_SECRET, then binds it", () => {
+    expect(() => createCtx({})).toThrow("SESSION_SECRET must be set in production");
+    const ctx = createCtx({ SESSION_SECRET: "bound-worker-secret-that-is-long-enough" });
+    expect(ctx.zones).toHaveLength(4);
+  });
+});
+
+const spec = { developmentDefault: "development-test-secret-0123456789", name: "SESSION_SECRET" };
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("session secret declaration", () => {
+  it("names SESSION_SECRET and carries a development default of at least 32 bytes", () => {
+    expect(sessionSecretSpec.name).toBe("SESSION_SECRET");
+    expect(sessionSecretSpec.developmentDefault).toContain("development");
+    expect(new TextEncoder().encode(sessionSecretSpec.developmentDefault).length).toBeGreaterThanOrEqual(32);
+  });
+});
+
+describe("lookupEnv and resolveSecret", () => {
+  it("reads a value from a bound worker env", () => {
+    const env = { SESSION_SECRET: "worker-secret-value-that-is-long-enough" };
+    expect(lookupEnv("SESSION_SECRET", env)).toEqual({
+      production: true,
+      value: "worker-secret-value-that-is-long-enough",
+    });
+    expect(resolveSecret(spec, env)).toBe("worker-secret-value-that-is-long-enough");
+  });
+
+  it("requires the secret in a bound worker env", () => {
+    expect(() => resolveSecret(spec, {})).toThrow("SESSION_SECRET must be set in production");
+    expect(() => resolveSecret(spec, { SESSION_SECRET: "" })).toThrow(
+      "SESSION_SECRET must be set in production",
+    );
+    expect(() => resolveSecret(spec, { SESSION_SECRET: 42 })).toThrow(
+      "SESSION_SECRET must be set in production",
+    );
+    expect(() => resolveSecret(spec, null)).toThrow("SESSION_SECRET must be set in production");
+    expect(() => resolveSecret(spec, "env")).toThrow("SESSION_SECRET must be set in production");
+  });
+
+  it("reads a value from the process env on Node", () => {
+    vi.stubEnv("SESSION_SECRET", "process-secret-value-that-is-long-enough");
+    expect(resolveSecret(spec, undefined)).toBe("process-secret-value-that-is-long-enough");
+  });
+
+  it("uses the development default on Node outside production", () => {
+    vi.stubEnv("SESSION_SECRET", "");
+    vi.stubEnv("NODE_ENV", "development");
+    expect(resolveSecret(spec, undefined)).toBe(spec.developmentDefault);
+    expect(lookupEnv("SESSION_SECRET", undefined)).toEqual({
+      production: false,
+      value: undefined,
+    });
+  });
+
+  it("requires the secret on Node in production", () => {
+    vi.stubEnv("SESSION_SECRET", "");
+    vi.stubEnv("NODE_ENV", "production");
+    expect(() => resolveSecret(spec, undefined)).toThrow(
+      "SESSION_SECRET must be set in production",
+    );
+  });
+
+  it("uses the development default when the process global is absent", () => {
+    const holder = globalThis as { process?: unknown };
+    const original = holder.process;
+    holder.process = undefined;
+    try {
+      expect(resolveSecret(spec, undefined)).toBe(spec.developmentDefault);
+    } finally {
+      holder.process = original;
+    }
+  });
+
+  it("rejects secrets shorter than 32 bytes from every source", () => {
+    expect(() => resolveSecret(spec, { SESSION_SECRET: "short" })).toThrow(
+      "SESSION_SECRET must be at least 32 bytes",
+    );
+    vi.stubEnv("SESSION_SECRET", "");
+    vi.stubEnv("NODE_ENV", "development");
+    expect(() =>
+      resolveSecret({ developmentDefault: "short", name: "SESSION_SECRET" }, undefined),
+    ).toThrow("SESSION_SECRET must be at least 32 bytes");
+  });
+});
+
+function makeDeferred() {
+  return createDeferredSessions<{ name: string }>({
+    cookieName: "test_session",
+    secretSpec: spec,
+    slidingExpiration: undefined,
+    store: createMemorySessionStore<{ name: string }>(),
+    ttlSeconds: 3600,
+  });
+}
+
+function cookieRequest(cookie: string): Request {
+  const request = new Request("http://localhost/");
+  request.headers.set("cookie", cookie);
+  return request;
+}
+
+describe("createDeferredSessions", () => {
+  it("creates the manager lazily with the development default on Node", async () => {
+    vi.stubEnv("SESSION_SECRET", "");
+    vi.stubEnv("NODE_ENV", "development");
+    const deferred = makeDeferred();
+    deferred.bind(undefined);
+    const { session, setCookie } = await deferred.sessions.createSession({ name: "Rin" });
+    const cookie = setCookie.split(";")[0] as string;
+    expect((await deferred.sessions.readSession(cookieRequest(cookie)))?.data.name).toBe("Rin");
+    await deferred.sessions.updateSession(session.id, { name: "Kenji" });
+    expect((await deferred.sessions.readSession(cookieRequest(cookie)))?.data.name).toBe("Kenji");
+    const rotated = await deferred.sessions.rotateSession(cookieRequest(cookie), { name: "Mina" });
+    const rotatedCookie = rotated.setCookie.split(";")[0] as string;
+    expect((await deferred.sessions.readSession(cookieRequest(rotatedCookie)))?.data.name).toBe(
+      "Mina",
+    );
+    expect(await deferred.sessions.issueCsrfToken(rotated.session.id)).not.toBe("");
+    await deferred.sessions.destroySession(cookieRequest(rotatedCookie));
+    expect(await deferred.sessions.readSession(cookieRequest(rotatedCookie))).toBeNull();
+    const second = await deferred.sessions.createSession({ name: "Theo" });
+    await deferred.sessions.destroySessionById(second.session.id);
+    const secondCookie = second.setCookie.split(";")[0] as string;
+    expect(await deferred.sessions.readSession(cookieRequest(secondCookie))).toBeNull();
+  });
+
+  it("binds the secret from a worker env and keeps the first binding", async () => {
+    const deferred = makeDeferred();
+    expect(() => deferred.bind({})).toThrow("SESSION_SECRET must be set in production");
+    deferred.bind({ SESSION_SECRET: "first-worker-secret-that-is-long-enough" });
+    deferred.bind({ SESSION_SECRET: "second-worker-secret-that-is-long-enough" });
+    const { setCookie } = await deferred.sessions.createSession({ name: "Rin" });
+    const cookie = setCookie.split(";")[0] as string;
+    expect((await deferred.sessions.readSession(cookieRequest(cookie)))?.data.name).toBe("Rin");
+    deferred.bind({ SESSION_SECRET: "third-worker-secret-that-is-long-enough" });
+    expect((await deferred.sessions.readSession(cookieRequest(cookie)))?.data.name).toBe("Rin");
+  });
+
+  it("ignores a bind after the manager was created lazily", async () => {
+    vi.stubEnv("SESSION_SECRET", "");
+    vi.stubEnv("NODE_ENV", "development");
+    const deferred = makeDeferred();
+    const { setCookie } = await deferred.sessions.createSession({ name: "Rin" });
+    deferred.bind({ SESSION_SECRET: "late-worker-secret-that-is-long-enough" });
+    const cookie = setCookie.split(";")[0] as string;
+    expect((await deferred.sessions.readSession(cookieRequest(cookie)))?.data.name).toBe("Rin");
+  });
+
+  it("fails loudly on first use in production without a secret, then recovers", async () => {
+    vi.stubEnv("SESSION_SECRET", "");
+    vi.stubEnv("NODE_ENV", "production");
+    const deferred = makeDeferred();
+    await expect(deferred.sessions.createSession({ name: "Rin" })).rejects.toThrow(
+      "SESSION_SECRET must be set in production",
+    );
+    vi.stubEnv("SESSION_SECRET", "recovered-secret-value-that-is-long-enough");
+    const { session } = await deferred.sessions.createSession({ name: "Rin" });
+    expect(session.data.name).toBe("Rin");
+  });
+
+  it("exposes session and csrf requirements with their framework kinds", async () => {
+    vi.stubEnv("SESSION_SECRET", "");
+    vi.stubEnv("NODE_ENV", "development");
+    const deferred = makeDeferred();
+    const sessionRequirement = deferred.sessions.sessionRequirement();
+    const csrfRequirement = deferred.sessions.csrfRequirement(sessionRequirement);
+    expect(sessionRequirement.name).toBe("session");
+    expect(sessionRequirement.kamskiKind).toBe("session");
+    expect(sessionRequirement.dependsOn).toEqual([]);
+    expect(csrfRequirement.name).toBe("csrf");
+    expect(csrfRequirement.kamskiKind).toBe("csrf");
+    expect(csrfRequirement.dependsOn).toEqual([sessionRequirement]);
+    const anonymous = await sessionRequirement.resolve(new Request("http://localhost/"), {}, []);
+    expect(anonymous.ok).toBe(false);
+    if (!anonymous.ok) {
+      expect(anonymous.response.status).toBe(401);
+    }
+    const { session, setCookie } = await deferred.sessions.createSession({ name: "Rin" });
+    const cookie = setCookie.split(";")[0] as string;
+    const resolved = await sessionRequirement.resolve(cookieRequest(cookie), {}, []);
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) {
+      throw new Error("expected the session requirement to resolve");
+    }
+    expect(resolved.value.data.name).toBe("Rin");
+    const csrfRequest = cookieRequest(cookie);
+    csrfRequest.headers.set("x-csrf-token", await deferred.sessions.issueCsrfToken(session.id));
+    const csrf = await csrfRequirement.resolve(csrfRequest, {}, [resolved.value]);
+    expect(csrf).toEqual({ ok: true, value: true });
+    const missing = await csrfRequirement.resolve(cookieRequest(cookie), {}, [resolved.value]);
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) {
+      expect(missing.response.status).toBe(403);
+    }
+    await resolved.value.destroy();
+    expect(await deferred.sessions.readSession(cookieRequest(cookie))).toBeNull();
+  });
+});

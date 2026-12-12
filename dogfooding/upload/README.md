@@ -31,6 +31,15 @@ pnpm --filter @kamski-dogfooding/upload run smoke          # HTTP smoke against 
 pnpm --filter @kamski-dogfooding/upload run smoke:workerd  # workerd smoke against the generated Worker
 ```
 
-Demo accounts (seeded in `data.ts`): `editor@photodesk.example` /
-`darkroom` (editor) and `contributor@photodesk.example` / `aperture`
-(member). Everything is fictional, including the session secret.
+Demo accounts (seeded in `data.ts` as PBKDF2 password hashes):
+`editor@photodesk.example` / `darkroom` (editor) and
+`contributor@photodesk.example` / `aperture` (member). Those passwords are
+the development defaults, and the development session secret is declared in
+`secrets.ts`. A production run sets `SESSION_SECRET`,
+`DEMO_EDITOR_PASSWORD`, and `DEMO_MEMBER_PASSWORD` in the environment (Worker
+secrets on Cloudflare, `NODE_ENV=production` plus the variables on Node), and
+a missing variable fails with an error naming it. Login attempts are rate
+limited per email address: five failures open a fifteen-minute window that
+answers `429` with `Retry-After`, a successful login clears the window, and
+the in-memory limiter counts per Workers isolate. See `../README.md` for the
+shared description.

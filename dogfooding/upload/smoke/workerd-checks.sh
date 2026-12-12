@@ -8,7 +8,7 @@ ANON_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -X POST "$BASE
 report $? "anonymous submission -> 401 (got $ANON_CODE)"
 LOGIN_BODY="$(curl -s -c "$JAR" --max-time 15 -X POST "$BASE/api/login" \
   -H "content-type: application/json" \
-  -d '{"email":"editor@photodesk.example","password":"darkroom"}')"
+  -d '{"email":"editor@photodesk.example","password":"smoke-editor-password"}')"
 echo "$LOGIN_BODY" | grep -qF '"role":"editor"'
 report $? "editor login returns the editor role"
 CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"

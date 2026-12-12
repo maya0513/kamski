@@ -16,7 +16,7 @@ SECOND="$(status_generated_at)"
 report $? "status page is served from the D1 page cache ($FIRST = $SECOND)"
 
 curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
-  -d '{"email":"member@console.example","password":"paper-plane"}' >"$WORK/member-login.json"
+  -d '{"email":"member@console.example","password":"smoke-member-password"}' >"$WORK/member-login.json"
 grep -qF '"role":"member"' "$WORK/member-login.json"
 report $? "member login works on workerd"
 MEMBER_ADMIN_CODE="$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$BASE/admin")"
@@ -27,7 +27,7 @@ MEMBER_STATS_CODE="$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$BASE/api
 report $? "member is forbidden from admin stats (got $MEMBER_STATS_CODE)"
 
 curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
-  -d '{"email":"admin@console.example","password":"harbor-light"}' >"$WORK/admin-login.json"
+  -d '{"email":"admin@console.example","password":"smoke-admin-password"}' >"$WORK/admin-login.json"
 grep -qF '"role":"admin"' "$WORK/admin-login.json"
 report $? "admin login works on workerd"
 CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"

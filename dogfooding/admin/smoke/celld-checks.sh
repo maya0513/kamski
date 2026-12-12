@@ -14,7 +14,7 @@ SECOND="$(status_generated_at)"
 report $? "status page is served from the D1 page cache ($FIRST = $SECOND)"
 
 curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
-  -d '{"email":"admin@console.example","password":"harbor-light"}' >"$WORK/admin-login.json"
+  -d '{"email":"admin@console.example","password":"smoke-admin-password"}' >"$WORK/admin-login.json"
 grep -qF '"role":"admin"' "$WORK/admin-login.json"
 report $? "admin login works on celld"
 CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"

@@ -16,10 +16,23 @@ export default endpoint(
     path: "/api/login",
   },
   async (input, ctx: Readonly<AppCtx>) => {
+    const retryAfterSeconds = ctx.loginRateLimiter.check(input.body.email, Date.now());
+    if (retryAfterSeconds > 0) {
+      return new Response(JSON.stringify({ error: "rate_limited" }), {
+        headers: {
+          "content-type": "application/json",
+          "retry-after": String(retryAfterSeconds),
+        },
+        status: 429,
+      });
+    }
     const user = ctx.users.find((entry) => entry.email === input.body.email);
-    if (user === undefined || user.password !== input.body.password) {
+    const verified = await ctx.verifyPassword(user, input.body.password);
+    if (user === undefined || !verified) {
+      ctx.loginRateLimiter.recordFailure(input.body.email, Date.now());
       return json(401, { error: "invalid_credentials" });
     }
+    ctx.loginRateLimiter.recordSuccess(input.body.email);
     const { csrfSetCookie, setCookie } = await ctx.sessions.createSession({
       name: user.name,
       role: user.role,

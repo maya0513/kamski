@@ -71,9 +71,19 @@ export function readGeneratedConfig(appRoot: string): GeneratedCloudflareConfig 
   };
 }
 
+export const smokeEnv: Record<string, string> = {
+  DEMO_ADMIN_PASSWORD: "smoke-admin-password",
+  DEMO_EDITOR_PASSWORD: "smoke-editor-password",
+  DEMO_MEMBER_PASSWORD: "smoke-member-password",
+  SESSION_SECRET: "smoke-development-session-secret-0123456789",
+};
+
 export function renderWorkerdConfig(appRoot: string, port: string, workDir: string): string {
   const { compatibilityDate, d1Bindings, kvBindings } = readGeneratedConfig(appRoot),
     bindingLines = [
+      ...Object.entries(smokeEnv).map(
+        ([name, value]) => `          ( name = "${name}", text = "${value}" )`,
+      ),
       ...kvBindings.map(
         (name) => `          ( name = "${name}", kvNamespace = "kv-${name.toLowerCase()}" )`,
       ),

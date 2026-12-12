@@ -67,6 +67,25 @@ for (const app of apps) {
   }
 }
 
+const sharedModuleGroups: { apps: string[]; files: string[] }[] = [
+  { apps: ["shop", "live", "upload", "admin"], files: ["deferred-sessions.ts", "env-secrets.ts"] },
+  {
+    apps: ["shop", "upload", "admin"],
+    files: ["login-rate-limit.ts", "passwords.ts"],
+  },
+];
+for (const group of sharedModuleGroups) {
+  const [first, ...rest] = group.apps;
+  for (const file of group.files) {
+    const expected = readAppFile(first as string, file);
+    for (const app of rest) {
+      if (readAppFile(app, file) !== expected) {
+        errors.push(`${app}/${file} differs from ${first}/${file}`);
+      }
+    }
+  }
+}
+
 const domHelperApps = ["catalog", "live", "shop", "upload", "admin"];
 const domHelperBlocks = new Map<string, { app: string; block: string }>();
 for (const app of domHelperApps) {
@@ -96,5 +115,7 @@ if (errors.length > 0) {
   process.exit(1);
 }
 console.log(
-  `app config ok: ${apps.length} apps share tsconfig.json, vite.config.ts, .gitignore and package.json shape; dom-helpers exports agree across ${domHelperApps.length} apps`,
+  `app config ok: ${apps.length} apps share tsconfig.json, vite.config.ts, .gitignore and ` +
+    `package.json shape; shared auth modules agree across their apps; dom-helpers exports ` +
+    `agree across ${domHelperApps.length} apps`,
 );

@@ -1,10 +1,14 @@
 import type { SessionManager } from "@kamski-js/backend";
 import { seedPosts, users, type PhotoPost, type User } from "./data.ts";
+import { createLoginRateLimiter, type LoginRateLimiter } from "./login-rate-limit.ts";
+import { verifyCredentialPassword } from "./passwords.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./sessions.ts";
 
 export interface AppCtx {
+  loginRateLimiter: LoginRateLimiter;
   sessions: SessionManager<SessionData>;
   users: User[];
+  verifyPassword(user: User | undefined, password: string): Promise<boolean>;
   posts: PhotoPost[];
   counters: { nextPostSeq: number };
 }
@@ -12,9 +16,11 @@ export interface AppCtx {
 export function createCtx(env?: unknown): AppCtx {
   bindSessionEnv(env);
   return {
+    loginRateLimiter: createLoginRateLimiter(),
     counters: { nextPostSeq: seedPosts.length + 1 },
     posts: seedPosts.map((post) => ({ ...post })),
     sessions,
     users: users.map((user) => ({ ...user })),
+    verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),
   };
 }

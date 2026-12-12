@@ -49,8 +49,9 @@ describe("LoginForm island", () => {
     setValue(inputByName(container, "email"), "editor@photodesk.example");
     setValue(inputByName(container, "password"), "darkroom");
     submitForm(container);
-    await flush();
-    expect(container.textContent).toContain("Signed in as Mina Hart (editor).");
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Signed in as Mina Hart (editor).");
+    });
     expect(readCsrfToken()).not.toBeNull();
   });
 
@@ -61,8 +62,9 @@ describe("LoginForm island", () => {
     const { container } = mount(<LoginForm />);
     await flush();
     buttonByText(container, "Sign out").click();
-    await flush();
-    expect(container.textContent).toContain("Signed out.");
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Signed out.");
+    });
     expect(readCsrfToken()).toBeNull();
   });
 
@@ -74,8 +76,9 @@ describe("LoginForm island", () => {
     setValue(inputByName(container, "email"), "editor@photodesk.example");
     setValue(inputByName(container, "password"), "wrong");
     submitForm(container);
-    await flush();
-    expect(container.textContent).toContain("Sign in failed.");
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Sign in failed.");
+    });
   });
 
   it("shows per-field errors for invalid input", async () => {

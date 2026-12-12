@@ -6,7 +6,8 @@ export interface User {
   email: string;
   id: string;
   name: string;
-  password: string;
+  passwordEnv: string;
+  passwordHash: string;
   role: Role;
 }
 
@@ -24,14 +25,18 @@ export const users: User[] = [
     email: "admin@console.example",
     id: "u-admin",
     name: "Alex Morgan",
-    password: "harbor-light",
+    passwordEnv: "DEMO_ADMIN_PASSWORD",
+    passwordHash:
+      "pbkdf2-sha256$100000$XSVnlq_tc3izNkQHXndr0w$WDqFlskractf3gc9bGMyz0zWuEQVpvJM0N2tN22p1mE",
     role: "admin",
   },
   {
     email: "member@console.example",
     id: "u-member",
     name: "Jamie Park",
-    password: "paper-plane",
+    passwordEnv: "DEMO_MEMBER_PASSWORD",
+    passwordHash:
+      "pbkdf2-sha256$100000$-drm2DXnuiJvlzD4ucTCoQ$AGajo0w3XDmGQMQ_fYgujZhnjnxLAmr38a42n4JpPKI",
     role: "member",
   },
 ];
