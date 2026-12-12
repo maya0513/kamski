@@ -35,6 +35,17 @@ describe("schemaToJsonSchema", () => {
       format: "binary",
       type: "string",
     });
+    const referenceSchema = makeSchema<string>(
+      (value) =>
+        typeof value === "string"
+          ? { ok: true, value }
+          : {
+              ok: false,
+              issues: [{ path: [], code: "not_a_string", message: "must be a string" }],
+            },
+      { kind: "reference", collection: "authors" },
+    );
+    expect(schemaToJsonSchema(referenceSchema)).toEqual({ type: "string" });
   });
 
   it("converts coerce.number to the wire shape (a string)", () => {

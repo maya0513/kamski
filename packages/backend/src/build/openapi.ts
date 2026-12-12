@@ -82,6 +82,9 @@ function descriptionToJsonSchema(description: SchemaDescription): JsonSchema {
     case "file": {
       return { format: "binary", type: "string" };
     }
+    case "reference": {
+      return { type: "string" };
+    }
     case "optional": {
       return descriptionToJsonSchema(description.inner);
     }
