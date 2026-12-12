@@ -1,77 +1,89 @@
-import { Image, Slot, type LoadProps } from "@kamski-js/frontend";
-import { allTags, articlePath, authorSummaries, sortedArticles, tagPath } from "../data.ts";
+import { Image, Slot, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import {
+  allTags,
+  articleDate,
+  articlePath,
+  authorPath,
+  authorSummaries,
+  sortedArticles,
+  tagPath,
+} from "../data.ts";
+import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
 
 export const mode = "ssg";
-export const title = "Field Notes";
-export const meta = {
-  description: "Field Notes: slow observations of rivers, hills, wetlands, and orchards.",
-};
+export const title = (props: LoadProps<typeof load>): string => t(props.locale, "siteTitle");
+export const meta = (props: LoadProps<typeof load>) => ({
+  description: t(props.locale, "homeDescription"),
+});
 
-export function load() {
-  const all = sortedArticles();
+export function load({ locale }: LoadContext<unknown, Locale>) {
+  const all = sortedArticles(locale);
   return {
     articles: all.slice(0, 3),
-    authors: authorSummaries(),
-    tags: allTags(),
+    authors: authorSummaries(locale),
+    locale,
+    tags: allTags(locale),
     total: all.length,
   };
 }
 
 export default function Home(props: LoadProps<typeof load>) {
+  const locale = props.locale;
   return (
     <>
       <Slot name="aside">
-        <p>
-          Field note of the week: the orchard rows hold their frost longest where the hedge
-          breaks the wind.
-        </p>
+        <p>{t(locale, "fieldNote")}</p>
       </Slot>
       <main>
-        <h1>Field Notes</h1>
-        <p>
-          A fictional journal of slow landscape observation. We walk the same riverbanks, ridge lines,
-          marshes, and orchards through the seasons, and write down what changes — and what stubbornly
-          does not.
-        </p>
+        <h1>{t(locale, "siteTitle")}</h1>
+        <p>{t(locale, "homeIntro")}</p>
         <Image alt="The valley below the ridge at first light" loading="eager" src="cover.png" />
         <section>
-          <h2>Latest articles</h2>
+          <h2>{t(locale, "homeLatest")}</h2>
           <ul>
             {props.articles.map((article) => (
               <li key={article.id}>
-                <a href={articlePath(article)}>{article.data.title}</a> — {article.data.topic},{" "}
-                {article.data.date}
+                <a href={articlePath(article, locale)}>{article.data.title}</a> —{" "}
+                {article.data.topic}, {articleDate(article, locale)}
                 <br />
                 {article.data.description}
               </li>
             ))}
           </ul>
           <p>
-            {props.total} articles so far. <a href="/articles">Browse them all</a>,{" "}
-            <a href="/search">search the notebook</a>, or subscribe via{" "}
-            <a href="/articles.xml">the RSS feed</a>.
+            {t(locale, "homeSummary", { count: props.total })}{" "}
+            <a href={localizedPath("/articles", locale)}>{t(locale, "allArticles")}</a>,{" "}
+            <a href={localizedPath("/search", locale)}>{t(locale, "search")}</a>,{" "}
+            {t(locale, "orSubscribe")}{" "}
+            <a href={localizedPath("/articles.xml", locale)}>{t(locale, "rssFeed")}</a>.
           </p>
           <p>
-            Tags:{" "}
+            {t(locale, "tagsLabel")}{" "}
             {props.tags.map((summary) => (
               <span key={summary.tag}>
-                <a href={tagPath(summary.tag)}>#{summary.tag}</a> ({summary.count}){" "}
+                <a href={tagPath(summary.tag, locale)}>#{summary.tag}</a> ({summary.count}){" "}
               </span>
             ))}
           </p>
           <p>
-            Written by {props.authors.map((summary) => summary.author.data.name).join(", ")}.{" "}
-            <a href="/authors">Meet the authors</a>.
+            {t(locale, "writtenBy", {
+              names: props.authors.map((summary) => summary.author.data.name).join(", "),
+            })}{" "}
+            <a href={localizedPath("/authors", locale)}>{t(locale, "authors")}</a>
           </p>
+          <ul>
+            {props.authors.map((summary) => (
+              <li key={summary.author.id}>
+                <a href={authorPath(summary.author, locale)}>{summary.author.data.name}</a>
+              </li>
+            ))}
+          </ul>
         </section>
         <section>
-          <h2>How we work</h2>
-          <p>
-            Every article starts as pencil notes taken on site, in weather. Nothing here is measured
-            with anything fancier than a boot, a compass, and patience.
-          </p>
+          <h2>{t(locale, "howWeWork")}</h2>
+          <p>{t(locale, "howWeWorkBody")}</p>
           <Image alt="A well-worn field notebook" src="notebook.png" />
-          </section>
+        </section>
       </main>
     </>
   );

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getCollection, getEntry, resolveReference } from "../.kamski/content.ts";
 import {
   allTags,
+  articleDate,
   articlePage,
   articlePath,
   articlesByAuthor,
@@ -18,6 +19,7 @@ import {
   tagPath,
   totalPages,
   type Article,
+  type Author,
 } from "../data.ts";
 import articlesFeed from "../feeds/articles.ts";
 import config from "../kamski.config.ts";
@@ -95,6 +97,8 @@ describe("site config", () => {
     expect(config.csp).toEqual({
       directives: { "frame-ancestors": ["'none'"], "img-src": ["'self'", "data:"] },
     });
+    expect(config.i18n?.locales).toEqual(["en", "ja"]);
+    expect(config.i18n?.defaultLocale).toBe("en");
     expect(config.cloudflare).toBeUndefined();
     expect(config.openapi).toBeUndefined();
   });
@@ -104,7 +108,6 @@ describe("articles feed", () => {
   it("declares the RSS feed at /articles.xml", () => {
     expect(articlesFeed.declaration).toEqual({
       description: "Field Notes: slow observations of rivers, hills, wetlands, and orchards.",
-      language: "en",
       link: `${siteUrl}/articles`,
       path: "/articles.xml",
       title: "Field Notes",
@@ -112,7 +115,7 @@ describe("articles feed", () => {
   });
 
   it("lists every article newest first without needing a ctx", async () => {
-    const items = await articlesFeed.items({ ctx: {} });
+    const items = await articlesFeed.items({ ctx: {}, locale: "en" });
     expect(items).toHaveLength(getCollection("articles").length);
     expect(items.map((item) => item.title)).toEqual(
       sortedArticles().map((article) => article.data.title),
@@ -231,5 +234,42 @@ describe("search and related articles", () => {
     for (const other of related) {
       expect(other.data.tags.some((tag) => marsh.data.tags.includes(tag))).toBe(true);
     }
+  });
+});
+
+describe("japanese data", () => {
+  it("reads the Japanese collection under the same ids", () => {
+    const ja = getCollection("articles", "ja");
+    expect(ja.map((article) => article.id)).toEqual(
+      getCollection("articles", "en").map((article) => article.id),
+    );
+    expect(getEntry("articles", "the-orchard-in-winter", "ja")?.data.title).toBe("冬の果樹園");
+    expect(getEntry("authors", "aoi", "ja")?.data.name).toBe("あおい");
+    expect(sortedArticles("ja")[0]?.data.title).toBe("冬の果樹園");
+    expect(sortedAuthors("ja").map((author) => author.id)).toHaveLength(4);
+    expect(articlePath(sortedArticles("ja")[0] as Article, "ja")).toContain("/ja/articles/");
+    expect(tagPath("winter", "ja")).toBe("/ja/tags/winter");
+    expect(authorPath(sortedAuthors("ja")[0] as Author, "ja")).toContain(
+      "/ja/authors/",
+    );
+    expect(allTags("ja").find((summary) => summary.tag === "winter")?.count).toBe(3);
+    expect(articlesByTag("winter", "ja")).toHaveLength(3);
+    expect(articlesByAuthor("mei", "ja")).toHaveLength(3);
+    expect(authorSummaries("ja")).toHaveLength(4);
+    expect(totalPages("ja")).toBe(3);
+    expect(articlePage(2, "ja").articles).toHaveLength(5);
+    expect(extraPageNumbers("ja")).toEqual([2, 3]);
+    expect(searchArticles("果樹園", "ja").map((article) => article.id)).toEqual([
+      "the-orchard-in-winter",
+    ]);
+    expect(relatedArticles(sortedArticles("ja")[0] as Article, "ja").length).toBeGreaterThan(0);
+    expect(articleDate(sortedArticles("ja")[0] as Article, "ja")).toContain("2026");
+    expect(articleDate(sortedArticles()[0] as Article)).toContain("2026");
+  });
+
+  it("lists Japanese feed items with localized links", async () => {
+    const items = await articlesFeed.items({ ctx: {}, locale: "ja" });
+    expect(items[0]?.title).toBe("冬の果樹園");
+    expect(items[0]?.link).toBe(`${siteUrl}/ja/articles/the-orchard-in-winter`);
   });
 });

@@ -23,7 +23,7 @@ describe("reading list page", () => {
 
   it("renders the layout with the stylesheet link", () => {
     const html = renderToString(
-      <Layout params={{}} slots={{}}>
+      <Layout locale="en" params={{}} pathname="/" slots={{}}>
         <p>child</p>
       </Layout>,
     );

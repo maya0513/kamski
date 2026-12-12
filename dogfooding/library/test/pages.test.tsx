@@ -56,7 +56,7 @@ describe("home and shell pages", () => {
     expect(renderToString(<NotFoundPage />)).toContain("404");
     expect(renderToString(<ErrorPage />)).toContain("500");
     const html = renderToString(
-      <Layout params={{}} slots={{}}>
+      <Layout locale="en" params={{}} pathname="/" slots={{}}>
         <p>page body</p>
       </Layout>,
     );
@@ -149,7 +149,7 @@ describe("book pages", () => {
 describe("author and category pages", () => {
   it("expands static paths and renders author pages", () => {
     const app = makeApp();
-    const paths = authorPaths({ ctx: app.ctx });
+    const paths = authorPaths({ ctx: app.ctx, locale: "en" });
     expect(paths).toHaveLength(6);
     expect(paths[0]).toEqual({ params: { id: "aoi-tanaka" } });
     const props = loadProps(authorLoad(loadContext(app.ctx, { params: { id: "aoi-tanaka" } })));
@@ -165,7 +165,7 @@ describe("author and category pages", () => {
 
   it("expands static paths and renders parent and child categories", () => {
     const app = makeApp();
-    const paths = categoryPaths({ ctx: app.ctx });
+    const paths = categoryPaths({ ctx: app.ctx, locale: "en" });
     expect(paths).toHaveLength(9);
     const parent = loadProps(categoryLoad(loadContext(app.ctx, { params: { id: "fiction" } })));
     expect(categoryTitle(parent)).toBe("Fiction — Maple Street Library");

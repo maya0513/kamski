@@ -70,7 +70,7 @@ describe("public pages", () => {
     expect(renderToString(<NotFoundPage />)).toContain("404");
     expect(renderToString(<ErrorPage />)).toContain("500");
     const html = renderToString(
-      <Layout params={{}} slots={{}}>
+      <Layout locale="en" params={{}} pathname="/" slots={{}}>
         <p>page body</p>
       </Layout>,
     );

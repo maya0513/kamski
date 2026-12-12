@@ -1,5 +1,6 @@
 import type { RouteParams } from "@kamski-js/frontend/routes";
 import { getCollection, type Entry } from "./.kamski/content.ts";
+import { localizedPath, type Locale } from "./.kamski/i18n.ts";
 
 export type Article = Entry<"articles">;
 export type Author = Entry<"authors">;
@@ -7,12 +8,12 @@ export type Author = Entry<"authors">;
 export const siteUrl = "https://field-notes.example";
 export const PAGE_SIZE = 5;
 
-export function sortedArticles(): Article[] {
-  return [...getCollection("articles")].sort((a, b) => b.data.date.localeCompare(a.data.date));
+export function sortedArticles(locale: Locale = "en"): Article[] {
+  return [...getCollection("articles", locale)].sort((a, b) => b.data.date.localeCompare(a.data.date));
 }
 
-export function sortedAuthors(): Author[] {
-  return [...getCollection("authors")].sort((a, b) => a.data.name.localeCompare(b.data.name));
+export function sortedAuthors(locale: Locale = "en"): Author[] {
+  return [...getCollection("authors", locale)].sort((a, b) => a.data.name.localeCompare(b.data.name, locale));
 }
 
 // The path builders are typed from the generated route table
@@ -20,16 +21,20 @@ export function sortedAuthors(): Author[] {
 // signatures at typecheck time instead of producing dead links.
 export function articlePath(
   article: Article,
-): `/articles/${RouteParams<"/articles/[slug]">["slug"]}` {
-  return `/articles/${article.id}`;
+  locale: Locale = "en",
+): string {
+  const path: `/articles/${RouteParams<"/articles/[slug]">["slug"]}` = `/articles/${article.id}`;
+  return localizedPath(path, locale);
 }
 
-export function tagPath(tag: string): `/tags/${RouteParams<"/tags/[tag]">["tag"]}` {
-  return `/tags/${tag}`;
+export function tagPath(tag: string, locale: Locale = "en"): string {
+  const path: `/tags/${RouteParams<"/tags/[tag]">["tag"]}` = `/tags/${tag}`;
+  return localizedPath(path, locale);
 }
 
-export function authorPath(author: Author): `/authors/${RouteParams<"/authors/[id]">["id"]}` {
-  return `/authors/${author.id}`;
+export function authorPath(author: Author, locale: Locale = "en"): string {
+  const path: `/authors/${RouteParams<"/authors/[id]">["id"]}` = `/authors/${author.id}`;
+  return localizedPath(path, locale);
 }
 
 export interface TagSummary {
@@ -37,9 +42,9 @@ export interface TagSummary {
   count: number;
 }
 
-export function allTags(): TagSummary[] {
+export function allTags(locale: Locale = "en"): TagSummary[] {
   const counts = new Map<string, number>();
-  for (const article of sortedArticles()) {
+  for (const article of sortedArticles(locale)) {
     for (const tag of article.data.tags) {
       counts.set(tag, (counts.get(tag) ?? 0) + 1);
     }
@@ -49,12 +54,12 @@ export function allTags(): TagSummary[] {
     .sort((a, b) => a.tag.localeCompare(b.tag));
 }
 
-export function articlesByTag(tag: string): Article[] {
-  return sortedArticles().filter((article) => article.data.tags.includes(tag));
+export function articlesByTag(tag: string, locale: Locale = "en"): Article[] {
+  return sortedArticles(locale).filter((article) => article.data.tags.includes(tag));
 }
 
-export function articlesByAuthor(authorId: string): Article[] {
-  return sortedArticles().filter((article) => article.data.author.id === authorId);
+export function articlesByAuthor(authorId: string, locale: Locale = "en"): Article[] {
+  return sortedArticles(locale).filter((article) => article.data.author.id === authorId);
 }
 
 export interface AuthorSummary {
@@ -62,10 +67,10 @@ export interface AuthorSummary {
   count: number;
 }
 
-export function authorSummaries(): AuthorSummary[] {
-  return sortedAuthors().map((author) => ({
+export function authorSummaries(locale: Locale = "en"): AuthorSummary[] {
+  return sortedAuthors(locale).map((author) => ({
     author,
-    count: articlesByAuthor(author.id).length,
+    count: articlesByAuthor(author.id, locale).length,
   }));
 }
 
@@ -75,12 +80,12 @@ export type ArticlePage = {
   totalPages: number;
 };
 
-export function totalPages(): number {
-  return Math.ceil(sortedArticles().length / PAGE_SIZE);
+export function totalPages(locale: Locale = "en"): number {
+  return Math.ceil(sortedArticles(locale).length / PAGE_SIZE);
 }
 
-export function articlePage(page: number): ArticlePage {
-  const all = sortedArticles();
+export function articlePage(page: number, locale: Locale = "en"): ArticlePage {
+  const all = sortedArticles(locale);
   return {
     articles: all.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
     page,
@@ -88,11 +93,11 @@ export function articlePage(page: number): ArticlePage {
   };
 }
 
-export function extraPageNumbers(): number[] {
-  return Array.from({ length: totalPages() - 1 }, (_value, index) => index + 2);
+export function extraPageNumbers(locale: Locale = "en"): number[] {
+  return Array.from({ length: totalPages(locale) - 1 }, (_value, index) => index + 2);
 }
 
-export function searchArticles(query: string): Article[] {
+export function searchArticles(query: string, locale: Locale = "en"): Article[] {
   const terms = query
     .toLowerCase()
     .split(/\s+/u)
@@ -100,8 +105,8 @@ export function searchArticles(query: string): Article[] {
   if (terms.length === 0) {
     return [];
   }
-  const authorNames = new Map(sortedAuthors().map((author) => [author.id, author.data.name]));
-  return sortedArticles().filter((article) => {
+  const authorNames = new Map(sortedAuthors(locale).map((author) => [author.id, author.data.name]));
+  return sortedArticles(locale).filter((article) => {
     const haystack = [
       article.data.title,
       article.data.description,
@@ -115,11 +120,17 @@ export function searchArticles(query: string): Article[] {
   });
 }
 
-export function relatedArticles(article: Article): Article[] {
-  return sortedArticles()
+export function relatedArticles(article: Article, locale: Locale = "en"): Article[] {
+  return sortedArticles(locale)
     .filter(
       (other) =>
         other.id !== article.id && other.data.tags.some((tag) => article.data.tags.includes(tag)),
     )
     .slice(0, 3);
+}
+
+export function articleDate(article: Article, locale: Locale = "en"): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
+    new Date(`${article.data.date}T00:00:00Z`),
+  );
 }

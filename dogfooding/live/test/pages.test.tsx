@@ -84,7 +84,7 @@ describe("board page", () => {
 describe("shell pages", () => {
   it("renders the layout around its children", () => {
     const html = renderToString(
-      <Layout params={{}} slots={{}}>
+      <Layout locale="en" params={{}} pathname="/" slots={{}}>
         <main>
           <h1>Inside</h1>
         </main>

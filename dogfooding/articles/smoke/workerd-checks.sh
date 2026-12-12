@@ -36,7 +36,14 @@ status_is 200 "/search?q=river"
 body_has "2 articles match" "/search?q=river"
 body_has "Reading a riverbank" "/search?q=river"
 body_has "Search by word" /search
-body_has "検索結果" "/search?q=orchard" -H "Accept-Language: ja"
+status_is 200 /ja
+body_has "冬の果樹園" /ja
+body_has 'lang="ja"' /ja
+status_is 200 /ja/articles.xml
+body_has "<language>ja</language>" /ja/articles.xml
+body_has "検索" "/ja/search?q=%E6%9E%9C%E6%A8%B9%E5%9C%92"
+status_is 404 /ja/no-such-page
+body_has "見つかりません" /ja/no-such-page
 status_is 302 "/search?q=%20river%20"
 status_is 301 /home
 status_is 301 /feed

@@ -40,7 +40,7 @@ describe("home page", () => {
 
 describe("product pages", () => {
   it("expands one static path per product from the ctx", () => {
-    const paths = getStaticPaths({ ctx: createCtx() });
+    const paths = getStaticPaths({ ctx: createCtx(), locale: "en" });
     expect(paths).toHaveLength(24);
     expect(paths[0]).toEqual({ params: { slug: "stoneware-mug" } });
   });
@@ -87,7 +87,7 @@ describe("shell pages", () => {
   it("renders the custom 404 page and the layout", () => {
     expect(renderToString(<NotFoundPage />)).toContain("404 — not in the catalog");
     const html = renderToString(
-      <Layout params={{}} slots={{}}>
+      <Layout locale="en" params={{}} pathname="/" slots={{}}>
         <p>page body</p>
       </Layout>,
     );
@@ -101,7 +101,7 @@ describe("category pages", () => {
   it("enumerates every category and subcategory as a static path", () => {
     const ctx = createCtx();
     expect(categoryMode).toBe("ssg");
-    const paths = categoryPaths({ ctx });
+    const paths = categoryPaths({ ctx, locale: "en" });
     expect(paths).toHaveLength(15);
     expect(paths.map((path) => path.params.slug)).toContain("tableware");
   });

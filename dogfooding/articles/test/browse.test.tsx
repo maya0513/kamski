@@ -52,13 +52,13 @@ import TagsIndexPage, {
 describe("pagination pages", () => {
   it("enumerates the extra pages as static paths", () => {
     expect(pageMode).toBe("ssg");
-    expect(pagePaths()).toEqual([{ params: { page: "2" } }, { params: { page: "3" } }]);
+    expect(pagePaths({ ctx: {}, locale: "en" })).toEqual([{ params: { page: "2" } }, { params: { page: "3" } }]);
     expect(pageHref(1)).toBe("/articles");
     expect(pageHref(2)).toBe("/articles/page/2");
   });
 
   it("renders a middle page with both directions of navigation", () => {
-    const props = loadProps(pageLoad(loadContext({}, { params: { page: "2" } })));
+    const props = loadProps(pageLoad(loadContext({}, { locale: "en" as const, params: { page: "2" } })));
     expect(props.page).toBe(2);
     expect(props.articles).toHaveLength(5);
     expect(pageTitle(props)).toBe("Articles, page 2 — Field Notes");
@@ -73,7 +73,7 @@ describe("pagination pages", () => {
   });
 
   it("renders the last page without a link to older articles", () => {
-    const props = loadProps(pageLoad(loadContext({}, { params: { page: "3" } })));
+    const props = loadProps(pageLoad(loadContext({}, { locale: "en" as const, params: { page: "3" } })));
     expect(props.articles).toHaveLength(2);
     const html = renderToString(<ArticlesPage {...props} />);
     expect(html).toContain("Page 3 of 3");
@@ -84,18 +84,18 @@ describe("pagination pages", () => {
 
   it("answers notFound for page numbers outside the archive", () => {
     for (const page of ["1", "4", "0", "two", "-1", "2.5"]) {
-      expect(isNotFoundResult(pageLoad(loadContext({}, { params: { page } })))).toBe(true);
+      expect(isNotFoundResult(pageLoad(loadContext({}, { locale: "en" as const, params: { page } })))).toBe(true);
     }
-    expect(isNotFoundResult(pageLoad(loadContext({})))).toBe(true);
+    expect(isNotFoundResult(pageLoad(loadContext({}, { locale: "en" as const })))).toBe(true);
   });
 });
 
 describe("tag pages", () => {
   it("lists every tag with its count", () => {
     expect(tagsMode).toBe("ssg");
-    expect(tagsTitle).toBe("Tags — Field Notes");
-    expect(tagsMeta.description).toContain("tag");
-    const props = tagsLoad();
+    const props = tagsLoad(loadContext({}, { locale: "en" as const }));
+    expect(tagsTitle(props)).toBe("Tags — Field Notes");
+    expect(tagsMeta(props).description).toContain("tag");
     expect(props.tags.find((summary) => summary.tag === "winter")?.count).toBe(3);
     const html = renderToString(<TagsIndexPage {...props} />);
     expect(html).toContain("<h1>Tags</h1>");
@@ -106,8 +106,8 @@ describe("tag pages", () => {
 
   it("renders the articles carrying a tag", () => {
     expect(tagMode).toBe("ssg");
-    expect(tagPaths().map((path) => path.params.tag)).toContain("winter");
-    const props = loadProps(tagLoad(loadContext({}, { params: { tag: "winter" } })));
+    expect(tagPaths({ ctx: {}, locale: "en" }).map((path) => path.params.tag)).toContain("winter");
+    const props = loadProps(tagLoad(loadContext({}, { locale: "en" as const, params: { tag: "winter" } })));
     expect(props.articles).toHaveLength(3);
     expect(tagTitle(props)).toBe("#winter — Field Notes");
     expect(tagMeta(props).description).toContain("winter");
@@ -115,22 +115,22 @@ describe("tag pages", () => {
     expect(html).toContain("<h1>#winter</h1>");
     expect(html).toContain("3 articles with this tag");
     expect(html).toContain("First frost on the meadow");
-    const single = loadProps(tagLoad(loadContext({}, { params: { tag: "orchard" } })));
+    const single = loadProps(tagLoad(loadContext({}, { locale: "en" as const, params: { tag: "orchard" } })));
     expect(renderToString(<TagPage {...single} />)).toContain("1 article with this tag");
   });
 
   it("answers notFound for an unknown tag", () => {
-    expect(isNotFoundResult(tagLoad(loadContext({}, { params: { tag: "volcano" } })))).toBe(true);
-    expect(isNotFoundResult(tagLoad(loadContext({})))).toBe(true);
+    expect(isNotFoundResult(tagLoad(loadContext({}, { locale: "en" as const, params: { tag: "volcano" } })))).toBe(true);
+    expect(isNotFoundResult(tagLoad(loadContext({}, { locale: "en" as const })))).toBe(true);
   });
 });
 
 describe("author pages", () => {
   it("lists every author with a beat and a count", () => {
     expect(authorsMode).toBe("ssg");
-    expect(authorsTitle).toBe("Authors — Field Notes");
-    expect(authorsMeta.description).toContain("authors");
-    const props = authorsLoad();
+    const props = authorsLoad(loadContext({}, { locale: "en" as const }));
+    expect(authorsTitle(props)).toBe("Authors — Field Notes");
+    expect(authorsMeta(props).description).toContain("authors");
     expect(props.authors.map((summary) => summary.author.id)).toEqual([
       "aoi",
       "mei",
@@ -146,13 +146,13 @@ describe("author pages", () => {
 
   it("renders one author and their articles", () => {
     expect(authorMode).toBe("ssg");
-    expect(authorPaths()).toEqual([
+    expect(authorPaths({ ctx: {}, locale: "en" })).toEqual([
       { params: { id: "aoi" } },
       { params: { id: "mei" } },
       { params: { id: "ren" } },
       { params: { id: "sora" } },
     ]);
-    const props = loadProps(authorLoad(loadContext({}, { params: { id: "mei" } })));
+    const props = loadProps(authorLoad(loadContext({}, { locale: "en" as const, params: { id: "mei" } })));
     expect(props.articles).toHaveLength(3);
     expect(authorTitle(props)).toBe("Mei — Field Notes");
     expect(authorMeta(props).description).toContain("Mei");
@@ -163,16 +163,19 @@ describe("author pages", () => {
   });
 
   it("answers notFound for an unknown author", () => {
-    expect(isNotFoundResult(authorLoad(loadContext({}, { params: { id: "nobody" } })))).toBe(true);
-    expect(isNotFoundResult(authorLoad(loadContext({})))).toBe(true);
+    expect(isNotFoundResult(authorLoad(loadContext({}, { locale: "en" as const, params: { id: "nobody" } })))).toBe(true);
+    expect(isNotFoundResult(authorLoad(loadContext({}, { locale: "en" as const })))).toBe(true);
   });
 });
 
 describe("search page", () => {
   it("is an SSR page cached per query and language", () => {
     expect(searchMode).toBe("ssr");
-    expect(searchTitle).toBe("Search — Field Notes");
-    expect(searchMeta.description).toContain("Search");
+    const props = loadProps(
+      searchLoad(loadContext({}, { locale: "en" as const, request: new Request("http://localhost/search") })),
+    );
+    expect(searchTitle(props)).toBe("Search — Field Notes");
+    expect(searchMeta(props).description).toContain("Search");
     expect(searchCache).toEqual({
       tags: ["article-search"],
       ttlSeconds: 300,
@@ -183,9 +186,9 @@ describe("search page", () => {
 
   it("searches from the query string", () => {
     const request = new Request("http://localhost/search?q=river");
-    const props = loadProps(searchLoad(loadContext({}, { request })));
+    const props = loadProps(searchLoad(loadContext({}, { locale: "en" as const, request })));
     expect(props.query).toBe("river");
-    expect(props.japanese).toBe(false);
+    expect(props.locale).toBe("en");
     expect(props.results.map((article) => article.id)).toEqual([
       "reading-a-riverbank",
       "gravel-bars-after-the-flood",
@@ -196,33 +199,48 @@ describe("search page", () => {
     expect(html).toContain("Reading a riverbank");
   });
 
-  it("answers in Japanese when the reader asks for it", () => {
-    const request = new Request("http://localhost/search?q=orchard", {
-      headers: { "accept-language": "ja-JP,ja;q=0.9" },
-    });
-    const props = loadProps(searchLoad(loadContext({}, { request })));
-    expect(props.japanese).toBe(true);
+  it("answers in Japanese under the Japanese URL prefix", () => {
+    const request = new Request("http://localhost/ja/search?q=果樹園");
+    const props = loadProps(
+      searchLoad(loadContext({}, { locale: "ja" as const, request })),
+    );
+    expect(props.locale).toBe("ja");
     const html = renderToString(<SearchPage {...props} />);
-    expect(html).toContain("検索結果");
-    expect(html).toContain("1 article matches");
+    expect(html).toContain("<h1>検索</h1>");
+    expect(html).toContain("1 件の記事が一致します");
+    expect(html).toContain("冬の果樹園");
+    const padded = searchLoad(
+      loadContext(
+        {},
+        {
+          locale: "ja" as const,
+          request: new Request("http://localhost/ja/search?q=%20%E5%B7%9D%20"),
+        },
+      ),
+    );
+    expect(isRedirectResult(padded)).toBe(true);
+    if (!isRedirectResult(padded)) {
+      throw new Error("expected a redirect");
+    }
+    expect(padded.url).toBe("/ja/search?q=%E5%B7%9D");
   });
 
   it("prompts without a query and reports an empty result set", () => {
     const bare = loadProps(
-      searchLoad(loadContext({}, { request: new Request("http://localhost/search") })),
+      searchLoad(loadContext({}, { locale: "en" as const, request: new Request("http://localhost/search") })),
     );
     expect(bare.query).toBe("");
     expect(bare.results).toEqual([]);
     expect(renderToString(<SearchPage {...bare} />)).toContain("Search by word");
     const empty = loadProps(
-      searchLoad(loadContext({}, { request: new Request("http://localhost/search?q=volcano") })),
+      searchLoad(loadContext({}, { locale: "en" as const, request: new Request("http://localhost/search?q=volcano") })),
     );
     expect(renderToString(<SearchPage {...empty} />)).toContain("0 articles match");
   });
 
   it("redirects a padded query to its canonical form", () => {
     const result = searchLoad(
-      loadContext({}, { request: new Request("http://localhost/search?q=%20river%20") }),
+      loadContext({}, { locale: "en" as const, request: new Request("http://localhost/search?q=%20river%20") }),
     );
     expect(isRedirectResult(result)).toBe(true);
     if (!isRedirectResult(result)) {
@@ -253,5 +271,41 @@ describe("middleware", () => {
     );
     expect(response.headers.get("x-field-notes")).toBe("dogfooding");
     expect(await response.text()).toBe("ok");
+  });
+});
+
+describe("japanese browse pages", () => {
+  it("renders pagination, tags, and authors in Japanese", () => {
+    expect(pagePaths({ ctx: {}, locale: "ja" })).toEqual([
+      { params: { page: "2" } },
+      { params: { page: "3" } },
+    ]);
+    expect(pageHref(1, "ja")).toBe("/ja/articles");
+    expect(pageHref(2, "ja")).toBe("/ja/articles/page/2");
+    const page = loadProps(
+      pageLoad(loadContext({}, { locale: "ja" as const, params: { page: "2" } })),
+    );
+    expect(pageTitle(page)).toContain("2 ページ目");
+    expect(pageMeta(page).description).toContain("2 ページ目");
+    expect(renderToString(<ArticlesPage {...page} />)).toContain("古い記事");
+    const tags = tagsLoad(loadContext({}, { locale: "ja" as const }));
+    expect(tagsTitle(tags)).toContain("タグ");
+    expect(tagsMeta(tags).description).toContain("タグ");
+    expect(renderToString(<TagsIndexPage {...tags} />)).toContain("3 件の記事");
+    expect(tagPaths({ ctx: {}, locale: "ja" }).map((path) => path.params.tag)).toContain("winter");
+    const tag = loadProps(
+      tagLoad(loadContext({}, { locale: "ja" as const, params: { tag: "winter" } })),
+    );
+    expect(tagMeta(tag).description).toContain("winter");
+    expect(renderToString(<TagPage {...tag} />)).toContain("このタグの記事は 3 件");
+    const authors = authorsLoad(loadContext({}, { locale: "ja" as const }));
+    expect(authorsTitle(authors)).toContain("著者");
+    expect(authorsMeta(authors).description).toContain("著者");
+    expect(renderToString(<AuthorsIndexPage {...authors} />)).toContain("海岸、潮、静かな水");
+    expect(authorPaths({ ctx: {}, locale: "ja" })).toHaveLength(4);
+    const author = loadProps(
+      authorLoad(loadContext({}, { locale: "ja" as const, params: { id: "mei" } })),
+    );
+    expect(renderToString(<AuthorPage {...author} />)).toContain("倒れたオークの年輪を数える");
   });
 });

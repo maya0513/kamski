@@ -1,12 +1,13 @@
 import { redirect, type LoadContext, type LoadProps } from "@kamski-js/frontend";
 import { searchArticles } from "../data.ts";
 import { ArticleList } from "../lib/article-list.ts";
+import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
 
 export const mode = "ssr";
-export const title = "Search — Field Notes";
-export const meta = {
-  description: "Search Field Notes articles by word, topic, tag, or author.",
-};
+export const title = (props: LoadProps<typeof load>): string => t(props.locale, "searchTitle");
+export const meta = (props: LoadProps<typeof load>) => ({
+  description: t(props.locale, "searchDescription"),
+});
 export const cache = {
   tags: ["article-search"],
   ttlSeconds: 300,
@@ -14,38 +15,43 @@ export const cache = {
   varyQuery: ["q"],
 };
 
-export function load({ request }: LoadContext) {
+export function load({ locale, request }: LoadContext<unknown, Locale>) {
   const url = new URL(request.url);
   const raw = url.searchParams.get("q");
   if (raw !== null && raw.trim() !== raw) {
-    return redirect(`/search?q=${encodeURIComponent(raw.trim())}`);
+    return redirect(
+      `${localizedPath("/search", locale)}?q=${encodeURIComponent(raw.trim())}`,
+    );
   }
   const query = raw ?? "";
-  const japanese = (request.headers.get("accept-language") ?? "").toLowerCase().startsWith("ja");
-  return { japanese, query, results: searchArticles(query) };
+  return { locale, query, results: searchArticles(query, locale) };
 }
 
 export default function SearchPage(props: LoadProps<typeof load>) {
-  const heading = props.japanese ? "検索結果" : "Search";
+  const locale = props.locale;
   return (
     <main>
-      <h1>{heading}</h1>
-      <form action="/search" method="get">
+      <h1>{t(locale, "search")}</h1>
+      <form action={localizedPath("/search", locale)} method="get">
         <label>
-          Search articles{" "}
-          <input aria-label="Search articles" defaultValue={props.query} name="q" type="search" />
+          {t(locale, "searchArticles")}{" "}
+          <input
+            aria-label={t(locale, "searchArticles")}
+            defaultValue={props.query}
+            name="q"
+            type="search"
+          />
         </label>
-        <button type="submit">Search</button>
+        <button type="submit">{t(locale, "search")}</button>
       </form>
       {props.query === "" ? (
-        <p>Search by word, topic, tag, or author name. Try “river”, “winter”, or “Sora”.</p>
+        <p>{t(locale, "searchHint")}</p>
       ) : (
         <p>
-          {props.results.length} {props.results.length === 1 ? "article matches" : "articles match"}{" "}
-          “{props.query}”.
+          {t(locale, "articleMatches", { count: props.results.length, query: props.query })}
         </p>
       )}
-      <ArticleList articles={props.results} />
+      <ArticleList articles={props.results} locale={locale} />
     </main>
   );
 }

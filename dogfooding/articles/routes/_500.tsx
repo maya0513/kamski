@@ -1,15 +1,15 @@
-export const title = "Something went wrong — Field Notes";
+import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
 
-export default function ErrorPage() {
+export const title = (props: { locale: Locale }): string => t(props.locale, "errorTitle");
+
+export default function ErrorPage(props: { locale: Locale }) {
+  const locale = props.locale;
   return (
     <main>
-      <h1>500 — the notebook got wet</h1>
+      <h1>{t(locale, "errorHeading")}</h1>
+      <p>{t(locale, "errorBody")}</p>
       <p>
-        Something broke while preparing this page. The notes themselves are safe; please try again
-        in a moment.
-      </p>
-      <p>
-        <a href="/">Return home</a>
+        <a href={localizedPath("/", locale)}>{t(locale, "returnHome")}</a>
       </p>
     </main>
   );

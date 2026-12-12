@@ -1,7 +1,9 @@
 import { h } from "preact";
-import { articlePath, tagPath, type Article } from "../data.ts";
+import { articleDate, articlePath, tagPath, type Article } from "../data.ts";
+import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
 
-export function ArticleList(props: { articles: Article[] }) {
+export function ArticleList(props: { articles: Article[]; locale: Locale }) {
+  const locale = props.locale;
   return h(
     "ul",
     null,
@@ -9,31 +11,34 @@ export function ArticleList(props: { articles: Article[] }) {
       h(
         "li",
         { key: article.id },
-        h("a", { href: articlePath(article) }, article.data.title),
-        ` — ${article.data.topic}, ${article.data.date}`,
+        h("a", { href: articlePath(article, locale) }, article.data.title),
+        ` — ${article.data.topic}, ${articleDate(article, locale)}`,
         h("br", null),
         article.data.description,
         h("br", null),
         article.data.tags.map((tag) =>
-          h("span", { key: tag }, h("a", { href: tagPath(tag) }, `#${tag}`), " "),
+          h("span", { key: tag }, h("a", { href: tagPath(tag, locale) }, `#${tag}`), " "),
         ),
       ),
     ),
   );
 }
 
-export function pageHref(page: number): string {
-  return page === 1 ? "/articles" : `/articles/page/${page}`;
+export function pageHref(page: number, locale: Locale = "en"): string {
+  return localizedPath(page === 1 ? "/articles" : `/articles/page/${page}`, locale);
 }
 
-export function PaginationNav(props: { page: number; totalPages: number }) {
+export function PaginationNav(props: { locale: Locale; page: number; totalPages: number }) {
+  const locale = props.locale;
   return h(
     "nav",
-    { "aria-label": "Article pages" },
-    props.page > 1 ? h("a", { href: pageHref(props.page - 1) }, "Newer articles") : null,
-    h("span", null, `Page ${props.page} of ${props.totalPages}`),
+    { "aria-label": t(locale, "paginationLabel") },
+    props.page > 1
+      ? h("a", { href: pageHref(props.page - 1, locale) }, t(locale, "newerArticles"))
+      : null,
+    h("span", null, t(locale, "pageOf", { page: props.page, totalPages: props.totalPages })),
     props.page < props.totalPages
-      ? h("a", { href: pageHref(props.page + 1) }, "Older articles")
+      ? h("a", { href: pageHref(props.page + 1, locale) }, t(locale, "olderArticles"))
       : null,
   );
 }

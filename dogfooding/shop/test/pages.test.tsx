@@ -79,7 +79,7 @@ describe("shell pages", () => {
     expect(renderToString(<NotFoundPage />)).toContain("404 — not on our shelves");
     expect(renderToString(<ErrorPage />)).toContain("500");
     const html = renderToString(
-      <Layout params={{}} slots={{}}>
+      <Layout locale="en" params={{}} pathname="/" slots={{}}>
         <p>page body</p>
       </Layout>,
     );

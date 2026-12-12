@@ -5,6 +5,7 @@ export default defineCollections({
   articles: defineCollection({
     type: "content",
     dir: "content/articles",
+    localized: true,
     schema: v.object({
       title: v.string(),
       date: v.string({ pattern: /^\d{4}-\d{2}-\d{2}$/u }),
@@ -17,6 +18,7 @@ export default defineCollections({
   authors: defineCollection({
     type: "data",
     dir: "content/authors",
+    localized: true,
     schema: v.object({
       name: v.string(),
       beat: v.string(),

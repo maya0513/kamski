@@ -1,19 +1,19 @@
-import { feed } from "@kamski-js/frontend";
+import { feed, type FeedContext } from "@kamski-js/frontend";
 import { articlePath, siteUrl, sortedArticles } from "../data.ts";
+import type { Locale } from "../.kamski/i18n.ts";
 
 export default feed(
   {
     description: "Field Notes: slow observations of rivers, hills, wetlands, and orchards.",
-    language: "en",
     link: `${siteUrl}/articles`,
     path: "/articles.xml",
     title: "Field Notes",
   },
-  () =>
-    sortedArticles().map((article) => ({
+  ({ locale }: FeedContext<unknown, Locale>) =>
+    sortedArticles(locale).map((article) => ({
       date: article.data.date,
       description: article.data.description,
-      link: `${siteUrl}${articlePath(article)}`,
+      link: `${siteUrl}${articlePath(article, locale)}`,
       title: article.data.title,
     })),
 );

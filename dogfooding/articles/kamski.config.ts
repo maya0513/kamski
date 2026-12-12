@@ -2,9 +2,16 @@ import { defineConfig } from "@kamski-js/frontend";
 
 export default defineConfig({
   title: "Field Notes",
-  lang: "en",
   site: "https://field-notes.example",
   clientNavigation: true,
+  i18n: {
+    defaultLocale: "en",
+    locales: ["en", "ja"],
+    messageFormat: "icu",
+    missingContent: "notFound",
+    missingTranslation: "error",
+    prefixDefaultLocale: false,
+  },
   csp: {
     directives: {
       "frame-ancestors": ["'none'"],

@@ -11,11 +11,18 @@ server `ctx`.
 
 What it exercises:
 
+- Internationalization: English at short URLs and Japanese under
+  `/ja/`, declared in `kamski.config.ts` with ICU MessageFormat
+  dictionaries in `messages/en.ts` and `messages/ja.ts`, a language
+  switcher in the layout, `hreflang` alternates, a sitemap carrying
+  both locales, and one RSS feed per locale
 - Content collections: twelve Markdown articles under
-  `content/articles/` with schema-validated frontmatter (including a
-  `tags` list), four author records as YAML data files under
-  `content/authors/`, and a typed `reference("authors")` from each
-  article to its author
+  `content/articles/`, each in an English and a Japanese version
+  (`<slug>.en.md` and `<slug>.ja.md`) under the same id, with
+  schema-validated frontmatter (including a `tags` list), four author
+  records as YAML data files under `content/authors/` in both
+  locales, and a typed `reference("authors")` from each article to
+  its author
 - SSG pages with ctx-free `load` functions: the home page, the
   paginated article archive (`routes/articles/index.tsx` and
   `routes/articles/page/[page].tsx`, five articles per page), article
@@ -26,7 +33,7 @@ What it exercises:
   archive
 - An SSR search page (`routes/search.tsx`) that reads the `q` query
   parameter, redirects a padded query to its canonical form, answers
-  in Japanese when `Accept-Language` asks for it, and declares a page
+  in the locale of its URL (`/search` or `/ja/search`), and declares a page
   cache varying on both (`varyQuery: ["q"]`,
   `varyHeaders: ["accept-language"]`) over the default in-memory
   store, so the app still has no server file and no Cloudflare
@@ -35,8 +42,8 @@ What it exercises:
   legacy `/home` and `/feed` paths and stamping an `x-field-notes`
   header, and a declared CSP in `kamski.config.ts` that tightens
   `img-src` to `'self' data:` and sets `frame-ancestors 'none'`
-- An RSS feed (`feeds/articles.ts`, served at `/articles.xml`) and a
-  sitemap generated from the `site` config
+- RSS feeds (`feeds/articles.ts`, served at `/articles.xml` and
+  `/ja/articles.xml`) and a sitemap generated from the `site` config
 - Image optimization through the `Image` component (`images/cover.png`,
   `images/notebook.png`)
 - A plain Markdown page (`routes/about.md`) beside the component pages,

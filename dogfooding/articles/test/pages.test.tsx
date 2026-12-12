@@ -30,12 +30,12 @@ const articles = getCollection("articles");
 describe("home page", () => {
   it("is a static page with title and description", () => {
     expect(homeMode).toBe("ssg");
-    expect(homeTitle).toBe("Field Notes");
-    expect(homeMeta.description).toContain("slow observations");
+    expect(homeTitle(homeLoad(loadContext({}, { locale: "en" as const })))).toBe("Field Notes");
+    expect(homeMeta(homeLoad(loadContext({}, { locale: "en" as const }))).description).toContain("slow observations");
   });
 
   it("loads the three latest articles and the total without a ctx", () => {
-    const props = homeLoad();
+    const props = homeLoad(loadContext({}, { locale: "en" as const }));
     expect(props.total).toBe(articles.length);
     expect(props.articles.map((article) => article.id)).toEqual([
       "the-orchard-in-winter",
@@ -45,7 +45,7 @@ describe("home page", () => {
   });
 
   it("renders the introduction, images, and latest articles", () => {
-    const html = renderToString(<HomePage {...homeLoad()} />);
+    const html = renderToString(<HomePage {...homeLoad(loadContext({}, { locale: "en" as const }))} />);
     expect(html).toContain("<h1>Field Notes</h1>");
     expect(html).toContain("/images/cover.png");
     expect(html).toContain("/images/notebook.png");
@@ -63,12 +63,12 @@ describe("home page", () => {
 describe("articles index page", () => {
   it("is a static page with title and description", () => {
     expect(articlesMode).toBe("ssg");
-    expect(articlesTitle).toBe("Articles — Field Notes");
-    expect(articlesMeta.description).toContain("newest first");
+    expect(articlesTitle(articlesLoad(loadContext({}, { locale: "en" as const })))).toBe("Articles — Field Notes");
+    expect(articlesMeta(articlesLoad(loadContext({}, { locale: "en" as const }))).description).toContain("newest first");
   });
 
   it("loads every article newest first without a ctx", () => {
-    const props = articlesLoad();
+    const props = articlesLoad(loadContext({}, { locale: "en" as const }));
     expect(props.articles).toHaveLength(5);
     expect(props.page).toBe(1);
     expect(props.totalPages).toBe(3);
@@ -77,10 +77,10 @@ describe("articles index page", () => {
   });
 
   it("renders the first page with search, tags, and pagination", () => {
-    const html = renderToString(<ArticlesIndexPage {...articlesLoad()} />);
+    const html = renderToString(<ArticlesIndexPage {...articlesLoad(loadContext({}, { locale: "en" as const }))} />);
     expect(html).toContain("<h1>Articles</h1>");
     expect(html).toContain('action="/search"');
-    for (const article of articlesLoad().articles) {
+    for (const article of articlesLoad(loadContext({}, { locale: "en" as const })).articles) {
       expect(html).toContain(`href="/articles/${article.id}"`);
       expect(html).toContain(article.data.title);
       expect(html).toContain(article.data.description);
@@ -96,21 +96,21 @@ describe("articles index page", () => {
 describe("article page", () => {
   it("enumerates every article as a static path", () => {
     expect(articleMode).toBe("ssg");
-    expect(articlePaths().map((path) => path.params.slug)).toEqual(
+    expect(articlePaths({ ctx: {}, locale: "en" }).map((path) => path.params.slug)).toEqual(
       articles.map((article) => article.id),
     );
   });
 
   it("loads the article and its author, with title and meta from props", () => {
     const props = loadProps(
-      articleLoad(loadContext({}, { params: { slug: "reading-a-riverbank" } })),
+      articleLoad(loadContext({}, { locale: "en" as const, params: { slug: "reading-a-riverbank" } })),
     );
     expect(props.article.data.title).toBe("Reading a riverbank");
     expect(props.author.data.name).toBe("Aoi");
     expect(articleTitle(props)).toBe("Reading a riverbank — Field Notes");
     expect(articleMeta(props).description).toContain("Cut banks");
     const html = renderToString(<ArticlePage {...props} />);
-    expect(html).toContain("Rivers — 2026-11-18, by");
+    expect(html).toContain("Rivers — Nov 18, 2026");
     expect(html).toContain('href="/authors/aoi"');
     expect(html).toContain('href="/tags/river"');
     expect(html).toContain("Related articles");
@@ -120,9 +120,9 @@ describe("article page", () => {
   });
 
   it("returns notFound for an unknown slug", () => {
-    const result = articleLoad(loadContext({}, { params: { slug: "nope" } }));
+    const result = articleLoad(loadContext({}, { locale: "en" as const, params: { slug: "nope" } }));
     expect(isNotFoundResult(result)).toBe(true);
-    const empty = articleLoad(loadContext({}));
+    const empty = articleLoad(loadContext({}, { locale: "en" as const }));
     expect(isNotFoundResult(empty)).toBe(true);
   });
 });
@@ -130,7 +130,7 @@ describe("article page", () => {
 describe("shell pages", () => {
   it("renders the layout around page content", () => {
     const html = renderToString(
-      <Layout params={{}} slots={{}}>
+      <Layout locale="en" params={{}} pathname="/" slots={{}}>
         <p>page body</p>
       </Layout>,
     );
@@ -145,7 +145,7 @@ describe("shell pages", () => {
 
   it("renders a named slot the page fills, in the layout aside", () => {
     const html = renderToString(
-      <Layout params={{}} slots={{ aside: <p>note of the week</p> }}>
+      <Layout locale="en" params={{}} pathname="/" slots={{ aside: <p>note of the week</p> }}>
         <p>page body</p>
       </Layout>,
     );
@@ -154,16 +154,53 @@ describe("shell pages", () => {
   });
 
   it("renders the custom 404 page", () => {
-    expect(notFoundTitle).toContain("Not found");
-    const html = renderToString(<NotFoundPage />);
+    expect(notFoundTitle({ locale: "en" })).toContain("Not found");
+    const html = renderToString(<NotFoundPage locale="en" />);
     expect(html).toContain("404 — off the map");
     expect(html).toContain('href="/articles"');
   });
 
   it("renders the custom 500 page", () => {
-    expect(errorTitle).toContain("Something went wrong");
-    const html = renderToString(<ErrorPage />);
+    expect(errorTitle({ locale: "en" })).toContain("Something went wrong");
+    const html = renderToString(<ErrorPage locale="en" />);
     expect(html).toContain("500 — the notebook got wet");
     expect(html).toContain('href="/"');
+  });
+});
+
+describe("japanese pages", () => {
+  it("renders the home page in Japanese with localized links", () => {
+    const props = homeLoad(loadContext({}, { locale: "ja" as const }));
+    expect(props.articles[0]?.data.title).toBe("冬の果樹園");
+    expect(homeTitle(props)).toBe("Field Notes");
+    expect(homeMeta(props).description).toContain("ゆっくりした観察");
+    const html = renderToString(<HomePage {...props} />);
+    expect(html).toContain("最新の記事");
+    expect(html).toContain('href="/ja/articles/the-orchard-in-winter"');
+    expect(html).toContain("12 件の記事");
+    expect(html).toContain("著者：あおい, そら, めい, れん");
+  });
+
+  it("renders an article and the shell pages in Japanese", () => {
+    const props = loadProps(
+      articleLoad(loadContext({}, { locale: "ja" as const, params: { slug: "reading-a-riverbank" } })),
+    );
+    expect(props.article.data.title).toBe("川岸を読む");
+    expect(props.author.data.name).toBe("あおい");
+    const html = renderToString(<ArticlePage {...props} />);
+    expect(html).toContain("関連記事");
+    expect(html).toContain('href="/ja/authors/aoi"');
+    expect(notFoundTitle({ locale: "ja" })).toContain("見つかりません");
+    expect(renderToString(<NotFoundPage locale="ja" />)).toContain('href="/ja/articles"');
+    expect(errorTitle({ locale: "ja" })).toContain("問題が発生しました");
+    expect(renderToString(<ErrorPage locale="ja" />)).toContain("ノートが濡れて");
+    const layout = renderToString(
+      <Layout locale="ja" params={{}} pathname="/ja/articles" slots={{}}>
+        <p>本文</p>
+      </Layout>,
+    );
+    expect(layout).toContain('href="/articles"');
+    expect(layout).toContain("English");
+    expect(layout).toContain('href="/ja/search"');
   });
 });

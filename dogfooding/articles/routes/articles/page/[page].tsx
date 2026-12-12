@@ -1,35 +1,44 @@
-import { notFound, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import {
+  notFound,
+  type LoadContext,
+  type LoadProps,
+  type StaticPathsContext,
+} from "@kamski-js/frontend";
 import { articlePage, extraPageNumbers, totalPages } from "../../../data.ts";
 import { ArticleList, PaginationNav } from "../../../lib/article-list.ts";
+import { t, type Locale } from "../../../.kamski/i18n.ts";
 
 export const mode = "ssg";
 
-export function getStaticPaths() {
-  return extraPageNumbers().map((page) => ({ params: { page: String(page) } }));
+export function getStaticPaths({ locale }: StaticPathsContext<unknown, Locale>) {
+  return extraPageNumbers(locale).map((page) => ({ params: { page: String(page) } }));
 }
 
-export function load({ params }: LoadContext) {
+export function load({ locale, params }: LoadContext<unknown, Locale>) {
   const raw = params.page ?? "";
   const page = Number(raw);
-  if (!/^\d+$/u.test(raw) || page < 2 || page > totalPages()) {
+  if (!/^\d+$/u.test(raw) || page < 2 || page > totalPages(locale)) {
     return notFound();
   }
-  return articlePage(page);
+  return { ...articlePage(page, locale), locale };
 }
 
 export const title = (props: LoadProps<typeof load>): string =>
-  `Articles, page ${props.page} — Field Notes`;
+  t(props.locale, "articlesPageTitle", { page: props.page });
 
 export const meta = (props: LoadProps<typeof load>) => ({
-  description: `Field Notes articles, page ${props.page} of ${props.totalPages}, newest first.`,
+  description: t(props.locale, "articlesPageDescription", {
+    page: props.page,
+    totalPages: props.totalPages,
+  }),
 });
 
 export default function ArticlesPage(props: LoadProps<typeof load>) {
   return (
     <main>
-      <h1>Articles</h1>
-      <ArticleList articles={props.articles} />
-      <PaginationNav page={props.page} totalPages={props.totalPages} />
+      <h1>{t(props.locale, "articlesHeading")}</h1>
+      <ArticleList articles={props.articles} locale={props.locale} />
+      <PaginationNav locale={props.locale} page={props.page} totalPages={props.totalPages} />
     </main>
   );
 }

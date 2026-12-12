@@ -1,15 +1,16 @@
-export const title = "Not found — Field Notes";
+import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
 
-export default function NotFound() {
+export const title = (props: { locale: Locale }): string => t(props.locale, "notFoundTitle");
+
+export default function NotFound(props: { locale: Locale }) {
+  const locale = props.locale;
   return (
     <main>
-      <h1>404 — off the map</h1>
+      <h1>{t(locale, "notFoundHeading")}</h1>
+      <p>{t(locale, "notFoundBody")}</p>
       <p>
-        This path is not in the notebook. It may have been a deer trail, a misread contour line, or
-        a page that never existed.
-      </p>
-      <p>
-        <a href="/articles">Browse the articles</a> or <a href="/">return home</a>.
+        <a href={localizedPath("/articles", locale)}>{t(locale, "allArticles")}</a>{" "}
+        <a href={localizedPath("/", locale)}>{t(locale, "returnHome")}</a>
       </p>
     </main>
   );
