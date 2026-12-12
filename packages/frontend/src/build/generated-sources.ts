@@ -5,7 +5,7 @@ import { islandNameFromFile } from "../render/island.ts";
 export function feedsSource(feedsFiles: string[]): string[] {
   if (feedsFiles.length === 0) {
     return [
-      "export async function renderFeeds(): Promise<{ path: string; xml: string }[]> {",
+      "export async function renderFeeds(_config: KamskiConfig): Promise<{ path: string; xml: string }[]> {",
       "  return [];",
       "}",
     ];
@@ -14,9 +14,11 @@ export function feedsSource(feedsFiles: string[]): string[] {
     "const feedDefinitions = [",
     ...feedsFiles.map((file, i) => `  assertFeedDefinition(feed${i}, ${JSON.stringify(file)}),`),
     "];",
-    "export async function renderFeeds(): Promise<{ path: string; xml: string }[]> {",
+    "export async function renderFeeds(config: KamskiConfig): Promise<{ path: string; xml: string }[]> {",
     "  const ctx = await ensureCtx();",
-    "  return Promise.all(feedDefinitions.map(async (definition) => renderFeed(definition, { ctx })));",
+    "  const locales = config.i18n === undefined ? [config.lang] : config.i18n.locales;",
+    "  const outputs = await Promise.all(locales.flatMap((locale) => feedDefinitions.map(async (definition) => renderFeed(definition, { ctx, locale }, config.i18n))));",
+    "  return outputs;",
     "}",
   ];
 }
@@ -208,7 +210,7 @@ export function moduleInitLines(): string[] {
 
 export function layoutLines(layouts: readonly { pattern: string }[]): string[] {
   return [
-    "const layoutComponents: Record<string, ComponentType<LayoutProps>> = {",
+    "const layoutComponents: Record<string, ComponentType<LayoutProps<never>>> = {",
     ...layouts.map((layout, i) => `  ${JSON.stringify(layout.pattern)}: Layout${i},`),
     "};",
     "for (const [pattern, component] of Object.entries(layoutComponents)) {",

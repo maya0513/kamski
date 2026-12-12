@@ -10,6 +10,8 @@ export interface StreamDocumentOptions {
   loaderSrc: string;
   navigation: boolean;
   scriptNonce?: string | undefined;
+  alternates?: readonly { locale: string; href: string }[] | undefined;
+  defaultAlternateHref?: string | undefined;
   transformTail?: ((tail: string, nonce: string | undefined) => string) | undefined;
 }
 
@@ -24,6 +26,10 @@ export async function streamDocumentResponse(
       lang: options.lang,
       title: result.title,
       ...(result.meta === undefined ? {} : { meta: result.meta }),
+      ...(options.alternates === undefined ? {} : { alternates: options.alternates }),
+      ...(options.defaultAlternateHref === undefined
+        ? {}
+        : { defaultAlternateHref: options.defaultAlternateHref }),
     }),
     tailFor = (islands: IslandInstance[]): string =>
       documentTail({

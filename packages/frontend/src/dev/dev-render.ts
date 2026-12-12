@@ -21,9 +21,14 @@ function devScripts(nonce: string | undefined): string {
 
 type RenderOutcome = Awaited<ReturnType<ServerEntryModule["renderRoute"]>>;
 
-function devPageOptions(state: DevState, loaderSrc: string): PageResponseOptions {
+function devPageOptions(
+  state: DevState,
+  loaderSrc: string,
+  pathname?: string,
+): PageResponseOptions {
   return {
     config: state.config,
+    pathname,
     dev: true,
     loaderSrc,
     transformHtml: (html: string, nonce: string | undefined): string =>
@@ -31,9 +36,13 @@ function devPageOptions(state: DevState, loaderSrc: string): PageResponseOptions
   };
 }
 
-export async function notFoundResponse(state: DevState, loaderSrc: string): Promise<Response> {
+export async function notFoundResponse(
+  state: DevState,
+  loaderSrc: string,
+  pathname?: string,
+): Promise<Response> {
   const response = await notFoundResponseShared({
-    ...devPageOptions(state, loaderSrc),
+    ...devPageOptions(state, loaderSrc, pathname),
     hasNotfound: state.hasNotfound,
     renderer: state.module,
   });
@@ -56,9 +65,10 @@ export async function outcomeToResponse(args: {
   state: DevState;
   loaderSrc: string;
   outcome: RenderOutcome;
+  pathname?: string;
 }): Promise<Response | null> {
   const response = await outcomeToResponseShared({
-    ...devPageOptions(args.state, args.loaderSrc),
+    ...devPageOptions(args.state, args.loaderSrc, args.pathname),
     hasNotfound: args.state.hasNotfound,
     outcome: args.outcome,
     renderer: args.state.module,
@@ -70,9 +80,10 @@ export async function errorResponse(args: {
   state: DevState;
   loaderSrc: string;
   error: unknown;
+  pathname?: string;
 }): Promise<Response> {
   const response = await errorResponseShared({
-    ...devPageOptions(args.state, args.loaderSrc),
+    ...devPageOptions(args.state, args.loaderSrc, args.pathname),
     fallbackText: errorFallbackText(args.error),
     hasError: args.state.hasError,
     renderer: args.state.module,

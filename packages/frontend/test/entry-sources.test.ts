@@ -37,9 +37,9 @@ describe("serverEntrySource markdown pages", () => {
   it("composes pages through composePage and passes slots and data to layouts", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain(
-      "composePage(mod.default, { ...props, params, ...(request === undefined ? {} : { request }) }, layoutChain.length > 0)",
+      "composePage(mod.default, { ...props, params, locale, pathname, ...(request === undefined ? {} : { request }) }, layoutChain.length > 0)",
     );
-    expect(source).toContain("{ params, slots: composed.slots, data: mod.data }");
+    expect(source).toContain("{ params, locale, pathname, slots: composed.slots, data: mod.data }");
   });
 });
 
@@ -104,7 +104,7 @@ describe("serverEntrySource runtime wiring", () => {
       "const tagGenerations = store.tagGenerations === undefined ? undefined : await store.tagGenerations(cacheEntry.declaration.tags);",
     );
     expect(source).toContain(
-      "await store.set(key, result, { tagGenerations, tags: cacheEntry.declaration.tags, ttlMs: cacheEntry.declaration.ttlMs });",
+      "await store.set(key, { meta: result.meta, page: result.page, title: result.title }, { tagGenerations, tags: cacheEntry.declaration.tags, ttlMs: cacheEntry.declaration.ttlMs });",
     );
   });
 
@@ -157,10 +157,10 @@ describe("serverEntrySource load wiring", () => {
   it("runs load through resolveLoadOutcome and reports static skips with notes", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain(
-      "const value: unknown = await mod.load({ ctx: await ensureCtx(), params, request });",
+      "const value: unknown = await mod.load({ ctx: await ensureCtx(), locale, params, request });",
     );
     expect(source).toContain(
-      "return expandStaticPaths(pattern, await mod.getStaticPaths({ ctx: await ensureCtx() }));",
+      "return expandStaticPaths(pattern, await mod.getStaticPaths({ ctx: await ensureCtx(), locale }));",
     );
     expect(source).toContain("return resolveLoadOutcome(pattern, value);");
     expect(source).toContain("redirects cannot be represented in static output");

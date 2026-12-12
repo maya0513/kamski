@@ -11,8 +11,11 @@ import { createRouter } from "../routing/router.ts";
 import type { DevContext, DevState } from "./dev-context.ts";
 import { noteDevBroadcast, noteDevBuild } from "./dev-test-state.ts";
 
-async function validateStaticPaths(mod: ServerEntryModule): Promise<void> {
-  await mod.enumerateStaticPaths();
+async function validateStaticPaths(
+  mod: ServerEntryModule,
+  config: Parameters<ServerEntryModule["enumerateStaticPaths"]>[0],
+): Promise<void> {
+  await mod.enumerateStaticPaths(config);
 }
 
 export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
@@ -39,8 +42,12 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       islandFiles,
       islandsAbs,
       manifest,
+      notes,
       serverEntry,
     } = prepared;
+    for (const note of notes) {
+      console.warn(note);
+    }
     ctx.contentDirs = contentDirs;
     const expectedEntries = new Set(
         islandFiles.map((file) => `entry-island-${islandNameFromFile(file)}.tsx`),
@@ -79,8 +86,8 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     );
     const [feedOutputs] = await Promise.all([
       (async (): Promise<FeedOutput[]> => {
-        await validateStaticPaths(mod);
-        return mod.renderFeeds();
+        await validateStaticPaths(mod, config);
+        return mod.renderFeeds(config);
       })(),
       bundleClientAssets({
         alias,

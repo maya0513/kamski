@@ -14,6 +14,7 @@ import { applyQueuedSetCookies } from "@kamski-js/backend/internal";
 import { sendFetchResponse, toFetchRequest } from "@kamski-js/backend/node";
 import { errorFallbackText, textResponse } from "../routing/page-response.ts";
 import { withHooks } from "../routing/with-hooks.ts";
+import { splitLocalePath } from "../i18n/config.ts";
 import { devAssetsResponse, devGeneratedAndPublicResponse, sendText } from "./dev-static.ts";
 
 function devLoaderSrc(ctx: DevContext): string {
@@ -76,6 +77,7 @@ async function handlePage(args: {
     const rendered = await outcomeToResponse({
       loaderSrc,
       outcome: await state.module.renderRoute(args.pattern, pathname, args.params, state.config),
+      pathname,
       state,
     });
     if (rendered !== null) {
@@ -95,7 +97,7 @@ async function handlePage(args: {
     if (runtimeRendered !== null) {
       return runtimeRendered;
     }
-    return notFoundResponse(state, loaderSrc);
+    return notFoundResponse(state, loaderSrc, pathname);
   };
   const response = await run();
   return response;
@@ -126,7 +128,12 @@ async function handleBuiltRequest(options: {
       if (answered !== null) {
         return answered;
       }
-      const pageMatch = state.pages.match(pathname);
+      const split =
+        state.config.i18n === undefined ? null : splitLocalePath(pathname, state.config.i18n);
+      const pageMatch =
+        state.config.i18n !== undefined && split === null
+          ? null
+          : state.pages.match(split?.path ?? pathname);
       if (pageMatch !== null && (incoming.method === "GET" || incoming.method === "HEAD")) {
         const response = await handlePage({
           loaderSrc,
@@ -138,7 +145,7 @@ async function handleBuiltRequest(options: {
         });
         return response;
       }
-      const response = await notFoundResponse(state, loaderSrc);
+      const response = await notFoundResponse(state, loaderSrc, pathname);
       return response;
     };
     const response = await applyMiddleware(state, incoming, run);

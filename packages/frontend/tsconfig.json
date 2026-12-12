@@ -24,6 +24,13 @@
     "test/fixtures/mini-content/kamski.content.ts",
     "test/fixtures/mini-content/routes/index.tsx",
     "test/fixtures/mini-content/routes/posts/[slug].tsx",
+    "test/fixtures/mini-i18n/feeds/posts.ts",
+    "test/fixtures/mini-i18n/kamski.content.ts",
+    "test/fixtures/mini-i18n/routes/_404.tsx",
+    "test/fixtures/mini-i18n/routes/_layout.tsx",
+    "test/fixtures/mini-i18n/routes/index.tsx",
+    "test/fixtures/mini-i18n/routes/posts/[slug].tsx",
+    "test/fixtures/mini-i18n/routes/search.tsx",
     // Transient copies made by the build tests; the originals are checked.
     "test/.tmp-*"
   ]

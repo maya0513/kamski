@@ -10,6 +10,7 @@ import {
 import { createRouter, type Router } from "./router.ts";
 import type { RuntimeRenderResult } from "./runtime-result.ts";
 import { withHooks } from "./with-hooks.ts";
+import { splitLocalePath } from "../i18n/config.ts";
 
 export type {
   RuntimeRendered,
@@ -82,11 +83,12 @@ export function staticFileCandidates(pathname: string): [string, ...string[]] {
   return [rel, `${rel}.html`, `${rel}/index.html`];
 }
 
-function notFoundResponse(app: RuntimeApp): Promise<Response> | Response {
+function notFoundResponse(app: RuntimeApp, pathname?: string): Promise<Response> | Response {
   return notFoundPageResponse({
     config: app.config,
     hasNotfound: app.hasNotfound,
     loaderSrc: "/assets/client.js",
+    pathname,
     renderer: app.entry,
   });
 }
@@ -98,9 +100,13 @@ export function createRuntimeHandler(
   const feedPaths = app.feedPaths ?? new Set<string>();
   const dispatch = async (request: Request, pathname: string): Promise<Response> => {
     if (request.method !== "GET" && request.method !== "HEAD") {
-      return notFoundResponse(app);
+      return notFoundResponse(app, pathname);
     }
-    const pageMatch = app.pages.match(pathname);
+    const split = app.config.i18n === undefined ? null : splitLocalePath(pathname, app.config.i18n);
+    if (app.config.i18n !== undefined && split === null) {
+      return notFoundResponse(app, pathname);
+    }
+    const pageMatch = app.pages.match(split?.path ?? pathname);
     if (pageMatch !== null) {
       const rendered = await app.entry.renderRuntimeRoute(
         pageMatch.pattern,
@@ -114,13 +120,14 @@ export function createRuntimeHandler(
         hasNotfound: app.hasNotfound,
         loaderSrc: "/assets/client.js",
         outcome: rendered,
+        pathname,
         renderer: app.entry,
       });
       if (response !== null) {
         return response;
       }
     }
-    return notFoundResponse(app);
+    return notFoundResponse(app, pathname);
   };
   const produce = async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
@@ -153,18 +160,19 @@ export function createRuntimeHandler(
     };
     return applyMiddleware(app.entry.middleware, request, run);
   };
-  const error = (): Promise<Response> | Response =>
+  const error = (request: Request): Promise<Response> | Response =>
     errorResponse({
       config: app.config,
       fallbackText: "internal error",
       hasError: app.hasError,
       loaderSrc: "/assets/client.js",
+      pathname: new URL(request.url).pathname,
       renderer: app.entry,
     });
   return async (request: Request): Promise<Response> => {
     const response = await withHooks({
       entry: app.entry,
-      errorResponse: error,
+      errorResponse: (): Promise<Response> | Response => error(request),
       hooks: app.hooks ?? null,
       produce,
       request,

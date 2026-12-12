@@ -78,6 +78,13 @@ export function installClientNavigation(options?: ClientNavigationOptions): () =
       const doc = new DOMParser().parseFromString(html, "text/html");
       sanitizeDocument(doc);
       document.title = doc.title;
+      document.documentElement.lang = doc.documentElement.lang;
+      for (const link of document.querySelectorAll('link[rel="alternate"][hreflang]')) {
+        link.remove();
+      }
+      for (const link of doc.querySelectorAll('link[rel="alternate"][hreflang]')) {
+        document.head.append(link.cloneNode());
+      }
       document.body.replaceWith(doc.body);
       if (push) {
         globalThis.history.pushState(null, "", url);

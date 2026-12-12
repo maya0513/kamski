@@ -13,6 +13,8 @@ export interface RenderedRoute {
   title: string;
   meta: PageMeta | undefined;
   page: RenderedPage;
+  locale: string;
+  alternates?: { locale: string; path: string }[];
 }
 
 export type RenderAllItem = RenderedRoute | { path: string; skipped: true; note?: string };

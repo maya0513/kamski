@@ -19,9 +19,11 @@ import {
   type CollectionsDefinition,
 } from "../content/declare.ts";
 import { parseFrontmatter, renderMarkdown } from "../render/markdown.ts";
+import type { ResolvedI18nConfig } from "../i18n/config.ts";
 
 export interface CollectedEntry {
   id: string;
+  locale?: string;
   collection: string;
   data: Record<string, unknown>;
   body?: string;
@@ -45,6 +47,33 @@ function entryId(collection: string, file: string, extension: string): string {
   return stem;
 }
 
+function entryIdentity(args: {
+  collection: string;
+  definition: AnyCollectionDefinition;
+  file: string;
+  extension: string;
+  i18n: ResolvedI18nConfig | undefined;
+}): { id: string; locale?: string } {
+  const stem = args.file.slice(0, -args.extension.length);
+  if (args.definition.localized !== true) {
+    return { id: entryId(args.collection, args.file, args.extension) };
+  }
+  if (args.i18n === undefined) {
+    throw new Error(
+      `kamski content: collection "${args.collection}" declares localized: true but kamski.config.ts declares no i18n`,
+    );
+  }
+  const dot = stem.lastIndexOf(".");
+  const locale = dot === -1 ? "" : stem.slice(dot + 1);
+  if (!args.i18n.locales.includes(locale)) {
+    throw new Error(
+      `kamski content: collection "${args.collection}" file ${args.definition.dir}/${args.file} must end with a declared locale before the extension (${args.i18n.locales.map((entry) => `.${entry}${args.extension}`).join(", ")})`,
+    );
+  }
+  const idFile = `${stem.slice(0, dot)}${args.extension}`;
+  return { id: entryId(args.collection, idFile, args.extension), locale };
+}
+
 function parseDataValue(source: string, displayFile: string, extension: string): unknown {
   if (extension !== ".json") {
     return parseYaml(source, displayFile);
@@ -64,14 +93,22 @@ async function readEntry(args: {
   collection: string;
   definition: AnyCollectionDefinition;
   file: string;
+  i18n: ResolvedI18nConfig | undefined;
 }): Promise<CollectedEntry> {
   const { collection, definition, file, root } = args;
   const displayFile = `${definition.dir}/${file}`;
   const source = await readFile(join(root, definition.dir, file), "utf8");
   if (definition.type === "content") {
     const { data, body } = parseFrontmatter(source, displayFile);
+    const identity = entryIdentity({
+      collection,
+      definition,
+      extension: ".md",
+      file,
+      i18n: args.i18n,
+    });
     return {
-      id: entryId(collection, file, ".md"),
+      ...identity,
       collection,
       data: validateEntryData({
         collection,
@@ -85,8 +122,9 @@ async function readEntry(args: {
   }
   const extension = extname(file),
     value = parseDataValue(source, displayFile, extension);
+  const identity = entryIdentity({ collection, definition, extension, file, i18n: args.i18n });
   return {
-    id: entryId(collection, file, extension),
+    ...identity,
     collection,
     data: validateEntryData({ collection, file: displayFile, schema: definition.schema, value }),
   };
@@ -96,6 +134,7 @@ async function collectCollection(args: {
   root: string;
   collection: string;
   definition: AnyCollectionDefinition;
+  i18n: ResolvedI18nConfig | undefined;
 }): Promise<{ entries: CollectedEntry[]; fileById: Map<string, string> }> {
   const { collection, definition, root } = args;
   const dirAbs = join(root, definition.dir);
@@ -123,24 +162,61 @@ async function collectCollection(args: {
   }
   const read = await Promise.all(
     files.map(async (file) => ({
-      entry: await readEntry({ root, collection, definition, file }),
+      entry: await readEntry({ root, collection, definition, file, i18n: args.i18n }),
       file,
     })),
   );
   const entries: CollectedEntry[] = [];
   const fileById = new Map<string, string>();
   for (const { entry, file } of read) {
-    const existing = fileById.get(entry.id);
+    const key = `${entry.locale ?? ""}\0${entry.id}`;
+    const existing = fileById.get(key);
     if (existing !== undefined) {
       throw new Error(
-        `kamski content: collection "${collection}" has a duplicate entry id ${JSON.stringify(entry.id)} from ${existing} and ${definition.dir}/${file}`,
+        `kamski content: collection "${collection}" has a duplicate entry id ${JSON.stringify(entry.id)}${entry.locale === undefined ? "" : ` for locale ${entry.locale}`} from ${existing} and ${definition.dir}/${file}`,
       );
     }
-    fileById.set(entry.id, `${definition.dir}/${file}`);
+    fileById.set(key, `${definition.dir}/${file}`);
     entries.push(entry);
   }
-  entries.sort((a, b) => (a.id < b.id ? -1 : 1));
+  entries.sort(compareEntries);
   return { entries, fileById };
+}
+
+function compareEntries(a: CollectedEntry, b: CollectedEntry): number {
+  if (a.id !== b.id) {
+    return a.id < b.id ? -1 : 1;
+  }
+  return String(a.locale).localeCompare(String(b.locale));
+}
+
+function missingVersionNotes(
+  collectedAll: CollectedCollection[],
+  i18n: ResolvedI18nConfig,
+): string[] {
+  return collectedAll.flatMap((collected) => missingNotesForCollection(collected, i18n));
+}
+
+function missingNotesForCollection(
+  collected: CollectedCollection,
+  i18n: ResolvedI18nConfig,
+): string[] {
+  const { definition, entries, name } = collected;
+  if (definition.localized !== true) {
+    return [];
+  }
+  const ids = [...new Set(entries.map((entry) => entry.id))].toSorted();
+  const notes: string[] = [];
+  for (const id of ids) {
+    for (const locale of i18n.locales) {
+      if (!entries.some((entry) => entry.id === id && entry.locale === locale)) {
+        notes.push(
+          `kamski content: collection "${name}" entry ${JSON.stringify(id)} has no ${locale} version${i18n.missingContent === "fallback" ? `; the ${i18n.defaultLocale} version is used` : ""}`,
+        );
+      }
+    }
+  }
+  return notes;
 }
 
 interface CollectedCollection {
@@ -166,7 +242,7 @@ function assertTargetReferences(args: {
     for (const reference of references) {
       if (reference.collection === targetName && !targetIds.has(reference.id)) {
         throw new Error(
-          `kamski content: ${fileById.get(entry.id)}: ${formatFieldPath(reference.path)} references collection "${reference.collection}" id ${JSON.stringify(reference.id)}, which has no entry`,
+          `kamski content: ${fileById.get(`${entry.locale ?? ""}\0${entry.id}`)}: ${formatFieldPath(reference.path)} references collection "${reference.collection}" id ${JSON.stringify(reference.id)}, which has no entry`,
         );
       }
     }
@@ -204,7 +280,8 @@ function assertReferences(collectedAll: CollectedCollection[]): void {
 export async function collectContentData(args: {
   root: string;
   declaration: CollectionsDefinition;
-}): Promise<{ content: CollectedContent; contentDirs: string[] }> {
+  i18n?: ResolvedI18nConfig | undefined;
+}): Promise<{ content: CollectedContent; contentDirs: string[]; notes: string[] }> {
   const collectedAll = await Promise.all(
     Object.entries(args.declaration).map(
       async ([name, definition]): Promise<CollectedCollection> => {
@@ -212,6 +289,7 @@ export async function collectContentData(args: {
           root: args.root,
           collection: name,
           definition,
+          i18n: args.i18n,
         });
         return { name, definition, entries, fileById };
       },
@@ -224,10 +302,14 @@ export async function collectContentData(args: {
     content[name] = entries;
   }
   assertReferences(collectedAll);
-  return { content, contentDirs };
+  const notes = args.i18n === undefined ? [] : missingVersionNotes(collectedAll, args.i18n);
+  return { content, contentDirs, notes };
 }
 
-export function contentModuleSource(content: CollectedContent | null): string {
+export function contentModuleSource(
+  content: CollectedContent | null,
+  i18n?: ResolvedI18nConfig,
+): string {
   const head =
     content === null
       ? "// kamski build が生成するコンテンツアクセス。手で編集しないこと。\n" +
@@ -241,7 +323,7 @@ export function contentModuleSource(content: CollectedContent | null): string {
         'import type collections from "../kamski.content.ts";\n' +
         'import { createContentAccess } from "@kamski-js/frontend/internal";\n' +
         'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/frontend/content";\n\n' +
-        `const access = createContentAccess<typeof collections>(${JSON.stringify(content)});\n\n` +
+        `const access = createContentAccess<typeof collections>(${JSON.stringify(content)}${i18n === undefined ? "" : `, ${JSON.stringify({ defaultLocale: i18n.defaultLocale, locales: i18n.locales, missingContent: i18n.missingContent })}`});\n\n` +
         "export type CollectionName = CollectionNameOf<typeof collections>;\n\n" +
         "export type Entry<Name extends CollectionName> = CollectionEntry<typeof collections, Name>;\n";
   return (
@@ -263,12 +345,13 @@ export async function generateContentModule(args: {
   workDir: string;
   alias: FrameworkAlias[];
   buildBundle: ContentBundleBuilder;
-}): Promise<{ contentDirs: string[] }> {
+  i18n?: ResolvedI18nConfig | undefined;
+}): Promise<{ contentDirs: string[]; notes: string[] }> {
   const declarationFile = join(args.root, "kamski.content.ts");
   const target = join(args.workDir, "content.ts");
   if (!existsSync(declarationFile)) {
     await writeFileWithDirs(target, contentModuleSource(null));
-    return { contentDirs: [] };
+    return { contentDirs: [], notes: [] };
   }
   const entry = join(args.workDir, "entry-content.ts");
   await writeFileWithDirs(
@@ -285,7 +368,11 @@ export async function generateContentModule(args: {
     `${pathToFileURL(join(outDir, "entry-content.js")).href}?t=${crypto.randomUUID()}`
   );
   const declaration = assertCollectionsModule(loaded);
-  const { content, contentDirs } = await collectContentData({ root: args.root, declaration });
-  await writeFileWithDirs(target, contentModuleSource(content));
-  return { contentDirs };
+  const { content, contentDirs, notes } = await collectContentData({
+    declaration,
+    i18n: args.i18n,
+    root: args.root,
+  });
+  await writeFileWithDirs(target, contentModuleSource(content, args.i18n));
+  return { contentDirs, notes };
 }

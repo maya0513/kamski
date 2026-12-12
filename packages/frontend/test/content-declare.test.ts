@@ -176,3 +176,28 @@ describe("defineCollections error labels", () => {
     ).toThrow('kamski content: collection "posts" type must be "content" or "data"');
   });
 });
+
+describe("localized collections", () => {
+  it("keeps the localized flag and rejects non-boolean values", () => {
+    const schema = v.object({ title: v.string() });
+    expect(defineCollection({ type: "content", dir: "posts", schema, localized: true })).toEqual({
+      type: "content",
+      dir: "posts",
+      schema,
+      localized: true,
+    });
+    expect(defineCollection({ type: "content", dir: "posts", schema, localized: false })).toEqual({
+      type: "content",
+      dir: "posts",
+      schema,
+    });
+    expect(() =>
+      assertCollectionDefinition("collection", {
+        type: "content",
+        dir: "posts",
+        schema,
+        localized: "yes",
+      }),
+    ).toThrow("localized must be a boolean");
+  });
+});

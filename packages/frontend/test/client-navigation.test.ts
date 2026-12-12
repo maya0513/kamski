@@ -366,3 +366,28 @@ describe("installClientNavigation defaults", () => {
     expect(parts.fetchHtml).not.toHaveBeenCalled();
   });
 });
+
+describe("client navigation language sync", () => {
+  it("syncs the document language and hreflang links", async () => {
+    document.head.innerHTML =
+      '<title>Start</title><link rel="alternate" hreflang="en" href="https://example.com/">';
+    document.documentElement.lang = "en";
+    const anchor = setupLink("/ja/next");
+    const html = [
+      '<!doctype html><html lang="ja"><head><title>次</title>',
+      '<link rel="alternate" hreflang="en" href="https://example.com/next">',
+      '<link rel="alternate" hreflang="ja" href="https://example.com/ja/next">',
+      "</head><body><main>次のページ</main></body></html>",
+    ].join("");
+    const parts = spies(html);
+    const uninstall = installClientNavigation(parts);
+    click(anchor);
+    await flush();
+    expect(document.documentElement.lang).toBe("ja");
+    const links = [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map((link) =>
+      link.getAttribute("href"),
+    );
+    expect(links).toEqual(["https://example.com/next", "https://example.com/ja/next"]);
+    uninstall();
+  });
+});

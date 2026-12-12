@@ -30,6 +30,10 @@
       "import": "./dist/content.js",
       "types": "./dist/content.d.ts"
     },
+    "./i18n": {
+      "import": "./dist/i18n.js",
+      "types": "./dist/i18n.d.ts"
+    },
     "./dev": {
       "import": "./dist/dev/dev.js",
       "types": "./dist/dev/dev.d.ts"

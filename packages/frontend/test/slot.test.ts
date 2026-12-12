@@ -3,7 +3,13 @@ import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vite-plus/test";
 import type { LayoutProps } from "../src/routing/manifest.ts";
 import { renderPage } from "../src/render/render.ts";
-import { Slot, composePage } from "../src/render/slot.ts";
+import { Slot, composePage, layoutElement } from "../src/render/slot.ts";
+
+class ClassPage extends Component<Record<string, unknown>> {
+  public override render(): ComponentChildren {
+    return h("p", null, "body");
+  }
+}
 
 function text(node: ComponentChildren): string {
   return renderToString(h(Fragment, null, node));
@@ -71,13 +77,8 @@ describe("composePage", () => {
   });
 
   it("does not collect slots from class components", () => {
-    class Page extends Component {
-      render() {
-        return h("p", null, "body");
-      }
-    }
-    const { content, slots } = composePage(Page, {}, true);
-    expect(content.type).toBe(Page);
+    const { content, slots } = composePage(ClassPage, {}, true);
+    expect(content.type).toBe(ClassPage);
     expect(slots).toEqual({});
   });
 
@@ -123,9 +124,9 @@ describe("composePage", () => {
 
   it("delivers slots and data to layouts, like the generated entry does", () => {
     const composed = composePage(SlottedPage, {}, true);
-    const tree = h(
+    const tree = layoutElement(
       Layout,
-      { params: {}, slots: composed.slots, data: { author: "maya" } },
+      { locale: "en", params: {}, pathname: "/", slots: composed.slots, data: { author: "maya" } },
       composed.content,
     );
     expect(renderPage(tree).bodyHtml).toBe(

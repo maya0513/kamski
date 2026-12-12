@@ -147,3 +147,132 @@ describe("createContentAccess", () => {
     ).toThrow("duplicate entry id: a");
   });
 });
+
+describe("localized content access", () => {
+  const noteSchema = v.object({ text: v.string() });
+  const localizedCollections = defineCollections({
+    authors: defineCollection({
+      type: "data",
+      dir: "content/authors",
+      localized: true,
+      schema: authorSchema,
+    }),
+    notes: defineCollection({
+      type: "data",
+      dir: "content/notes",
+      schema: noteSchema,
+    }),
+    posts: defineCollection({
+      type: "content",
+      dir: "content/posts",
+      localized: true,
+      schema: postSchema,
+    }),
+  });
+  const data = {
+    authors: [
+      { id: "maya", locale: "en", collection: "authors", data: { name: "Maya" } },
+      { id: "maya", locale: "ja", collection: "authors", data: { name: "まや" } },
+    ],
+    notes: [{ id: "plain", collection: "notes", data: { text: "plain" } }],
+    posts: [
+      {
+        id: "hello",
+        locale: "en",
+        collection: "posts",
+        data: { title: "Hello", author: { collection: "authors", id: "maya" } },
+        body: "hi",
+        html: "<p>hi</p>",
+      },
+      {
+        id: "hello",
+        locale: "ja",
+        collection: "posts",
+        data: { title: "こんにちは", author: { collection: "authors", id: "maya" } },
+        body: "やあ",
+        html: "<p>やあ</p>",
+      },
+      {
+        id: "only-en",
+        locale: "en",
+        collection: "posts",
+        data: { title: "Only", author: { collection: "authors", id: "maya" } },
+        body: "only",
+        html: "<p>only</p>",
+      },
+    ],
+  };
+  const options = { defaultLocale: "en", locales: ["en", "ja"] } as const;
+
+  it("reads each locale version under the same id", () => {
+    const content = createContentAccess<typeof localizedCollections>(data, options);
+    expect(content.getCollection("posts").map((entry) => entry.id)).toEqual(["hello", "only-en"]);
+    expect(content.getCollection("posts", "ja").map((entry) => entry.id)).toEqual(["hello"]);
+    expect(content.getCollection("notes", "ja")).toHaveLength(1);
+    expect(content.getEntry("posts", "hello", "ja")?.data.title).toBe("こんにちは");
+    expect(content.getEntry("posts", "hello")?.data.title).toBe("Hello");
+    expect(content.getEntry("posts", "only-en", "ja")).toBeUndefined();
+    expect(content.getEntry("notes", "plain", "ja")?.id).toBe("plain");
+    const post = content.getEntry("posts", "hello", "ja");
+    if (post === undefined) {
+      throw new Error("expected the ja post");
+    }
+    expect(content.resolveReference(post.data.author, "ja").data.name).toBe("まや");
+    expect(() => content.getCollection("posts", "fr")).toThrow("unknown locale");
+    expect(() => content.getEntry("posts", "hello", "fr")).toThrow("unknown locale");
+  });
+
+  it("falls back to the default locale version when declared", () => {
+    const content = createContentAccess<typeof localizedCollections>(data, {
+      ...options,
+      missingContent: "fallback",
+    });
+    expect(content.getEntry("posts", "only-en", "ja")?.data.title).toBe("Only");
+    expect(content.getCollection("posts", "ja").map((entry) => entry.id)).toEqual([
+      "hello",
+      "only-en",
+    ]);
+    expect(content.getCollection("posts", "en").map((entry) => entry.id)).toEqual([
+      "hello",
+      "only-en",
+    ]);
+  });
+
+  it("serves localized data without locale options by first version", () => {
+    const content = createContentAccess<typeof localizedCollections>(data);
+    expect(content.getCollection("posts")).toHaveLength(3);
+    expect(content.getEntry("posts", "hello")?.locale).toBe("en");
+    expect(content.getEntry("notes", "plain")?.id).toBe("plain");
+  });
+
+  it("rejects duplicate localized entries and sorts merged fallbacks", () => {
+    expect(() =>
+      createContentAccess({
+        posts: [
+          { id: "a", locale: "en", collection: "posts", data: {} },
+          { id: "a", locale: "en", collection: "posts", data: {} },
+        ],
+      }),
+    ).toThrow("duplicate entry id: a (en)");
+    const content = createContentAccess(
+      {
+        posts: [
+          { id: "aaa", locale: "en", collection: "posts", data: {} },
+          { id: "zzz", locale: "ja", collection: "posts", data: {} },
+          { id: "zzz", locale: "en", collection: "posts", data: {} },
+        ],
+      },
+      { ...options, missingContent: "fallback" },
+    );
+    expect(content.getCollection("posts", "ja").map((entry) => entry.id)).toEqual(["aaa", "zzz"]);
+  });
+
+  it("rejects a non-string entry locale", () => {
+    expect(() =>
+      createContentAccess({ posts: [{ id: "a", locale: 3, collection: "posts", data: {} }] }),
+    ).toThrow("string locale");
+    expect(() =>
+      createContentAccess({ posts: [{ id: "a", locale: "", collection: "posts", data: {} }] }),
+    ).toThrow("string locale");
+  });
+});

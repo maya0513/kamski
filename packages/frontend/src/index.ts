@@ -1,4 +1,12 @@
-export { defineConfig, type KamskiConfig } from "./config.ts";
+export { defineConfig, type KamskiConfig, type KamskiConfigInput } from "./config.ts";
+export type {
+  I18nConfig,
+  LocaleAlternate,
+  MessageFormatKind,
+  MissingContentPolicy,
+  MissingTranslationPolicy,
+  ResolvedI18nConfig,
+} from "./i18n/config.ts";
 export type { CspConfig, CspDirectives } from "./routing/csp.ts";
 export { defineIsland, type HydrateTrigger, type IslandDefinition } from "./render/island.ts";
 export {

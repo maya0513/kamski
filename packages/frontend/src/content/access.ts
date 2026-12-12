@@ -9,6 +9,7 @@ import { isRecord } from "../record.ts";
 
 interface RuntimeEntry {
   readonly id: string;
+  readonly locale?: string;
   readonly collection: string;
   readonly data: Record<string, unknown>;
   readonly body?: string;
@@ -25,24 +26,24 @@ function deepFreeze(value: unknown): void {
   }
 }
 
-function assertEntry(collection: string, value: unknown): RuntimeEntry {
-  if (!isRecord(value)) {
-    throw new Error(`kamski content: entry of collection "${collection}" must be an object`);
-  }
+const ENTRY_KEYS = new Set(["id", "locale", "collection", "data", "body", "html"]);
+
+function assertEntryKeys(collection: string, value: Record<string, unknown>): void {
   for (const key of Object.keys(value)) {
-    if (
-      key !== "id" &&
-      key !== "collection" &&
-      key !== "data" &&
-      key !== "body" &&
-      key !== "html"
-    ) {
+    if (!ENTRY_KEYS.has(key)) {
       throw new Error(
         `kamski content: entry of collection "${collection}" has an unknown key: ${key}`,
       );
     }
   }
-  const { id, data, body, html } = value;
+}
+
+function assertEntry(collection: string, value: unknown): RuntimeEntry {
+  if (!isRecord(value)) {
+    throw new Error(`kamski content: entry of collection "${collection}" must be an object`);
+  }
+  assertEntryKeys(collection, value);
+  const { id, locale, data, body, html } = value;
   if (typeof id !== "string" || id.length === 0) {
     throw new Error(`kamski content: entry of collection "${collection}" must have a string id`);
   }
@@ -64,16 +65,27 @@ function assertEntry(collection: string, value: unknown): RuntimeEntry {
       `kamski content: entry "${id}" of collection "${collection}" must carry body and html strings together`,
     );
   }
+  if (locale !== undefined && (typeof locale !== "string" || locale.length === 0)) {
+    throw new Error(
+      `kamski content: entry "${id}" of collection "${collection}" must have a string locale`,
+    );
+  }
   deepFreeze(data);
+  const base = locale === undefined ? { id, collection, data } : { id, locale, collection, data };
   return Object.freeze(
-    typeof body === "string" && typeof html === "string"
-      ? { id, collection, data, body, html }
-      : { id, collection, data },
+    typeof body === "string" && typeof html === "string" ? { ...base, body, html } : base,
   );
+}
+
+export interface ContentAccessOptions {
+  locales?: readonly string[];
+  defaultLocale?: string;
+  missingContent?: "notFound" | "fallback";
 }
 
 export function createContentAccess<Defs extends CollectionsDefinition>(
   data: unknown,
+  options?: ContentAccessOptions,
 ): ContentAccess<Defs> {
   if (!isRecord(data)) {
     throw new Error("kamski content: generated content data must be an object");
@@ -91,12 +103,13 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
     }
     const index = new Map<string, RuntimeEntry>();
     for (const entry of entries) {
-      if (index.has(entry.id)) {
+      const key = `${entry.locale ?? ""}\0${entry.id}`;
+      if (index.has(key)) {
         throw new Error(
-          `kamski content: collection "${name}" has a duplicate entry id: ${entry.id}`,
+          `kamski content: collection "${name}" has a duplicate entry id: ${entry.id}${entry.locale === undefined ? "" : ` (${entry.locale})`}`,
         );
       }
-      index.set(entry.id, entry);
+      index.set(key, entry);
     }
     collections.set(name, Object.freeze(entries));
     byId.set(name, index);
@@ -114,24 +127,73 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
     }
     return entries;
   };
+  const effectiveLocale = (locale: string | undefined): string | undefined => {
+    if (
+      locale !== undefined &&
+      options?.locales !== undefined &&
+      !options.locales.includes(locale)
+    ) {
+      throw new Error(
+        `kamski content: unknown locale ${JSON.stringify(locale)} (declared locales: ${options.locales.join(", ")})`,
+      );
+    }
+    return locale ?? options?.defaultLocale;
+  };
+  const findEntry = (
+    name: string,
+    id: string,
+    locale: string | undefined,
+  ): RuntimeEntry | undefined => {
+    const index = byId.get(name);
+    if (index === undefined) {
+      throw unknownCollection(name);
+    }
+    const wanted = effectiveLocale(locale);
+    if (wanted === undefined) {
+      return index.get(`\0${id}`) ?? [...index.values()].find((entry) => entry.id === id);
+    }
+    const exact = index.get(`${wanted}\0${id}`) ?? index.get(`\0${id}`);
+    if (exact !== undefined) {
+      return exact;
+    }
+    if (options?.missingContent === "fallback" && options.defaultLocale !== undefined) {
+      return index.get(`${options.defaultLocale}\0${id}`);
+    }
+    return undefined;
+  };
   return {
     getCollection<Name extends CollectionNameOf<Defs>>(
       name: Name,
+      locale?: string,
     ): readonly CollectionEntry<Defs, Name>[] {
-      return entriesOf(name) as readonly CollectionEntry<Defs, Name>[];
+      const entries = entriesOf(name);
+      const wanted = effectiveLocale(locale);
+      if (wanted === undefined || entries.every((entry) => entry.locale === undefined)) {
+        return entries as readonly CollectionEntry<Defs, Name>[];
+      }
+      const selected = entries.filter((entry) => entry.locale === wanted);
+      if (options?.missingContent !== "fallback" || wanted === options.defaultLocale) {
+        return Object.freeze(selected) as readonly CollectionEntry<Defs, Name>[];
+      }
+      const present = new Set(selected.map((entry) => entry.id));
+      const merged = [
+        ...selected,
+        ...entries.filter(
+          (entry) => entry.locale === options.defaultLocale && !present.has(entry.id),
+        ),
+      ].toSorted((a, b) => (a.id < b.id ? -1 : 1));
+      return Object.freeze(merged) as readonly CollectionEntry<Defs, Name>[];
     },
     getEntry<Name extends CollectionNameOf<Defs>>(
       name: Name,
       id: string,
+      locale?: string,
     ): CollectionEntry<Defs, Name> | undefined {
-      const index = byId.get(name);
-      if (index === undefined) {
-        throw unknownCollection(name);
-      }
-      return index.get(id) as CollectionEntry<Defs, Name> | undefined;
+      return findEntry(name, id, locale) as CollectionEntry<Defs, Name> | undefined;
     },
     resolveReference<Name extends CollectionNameOf<Defs>>(
       reference: Reference<Name>,
+      locale?: string,
     ): CollectionEntry<Defs, Name> {
       if (
         !isRecord(reference) ||
@@ -142,11 +204,7 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
           "kamski content: resolveReference expects a reference value produced by reference(...) fields",
         );
       }
-      const index = byId.get(reference.collection);
-      if (index === undefined) {
-        throw unknownCollection(reference.collection);
-      }
-      const entry = index.get(reference.id);
+      const entry = findEntry(reference.collection, reference.id, locale);
       if (entry === undefined) {
         throw new Error(
           `kamski content: reference to collection "${reference.collection}" id ${JSON.stringify(reference.id)} has no entry`,

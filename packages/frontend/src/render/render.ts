@@ -41,6 +41,8 @@ export interface DocumentOptions {
   navigationSrc?: string | undefined;
   meta?: PageMeta | undefined;
   scriptNonce?: string | undefined;
+  alternates?: readonly { locale: string; href: string }[] | undefined;
+  defaultAlternateHref?: string | undefined;
 }
 
 export interface DocumentParts {
@@ -64,6 +66,12 @@ export function documentHead(options: Omit<DocumentOptions, "page">): string {
     if (options.meta.image !== undefined && /^(?:https?:\/\/|\/)/u.test(options.meta.image)) {
       head += `<meta property="og:image" content="${escapeAttr(options.meta.image)}">\n`;
     }
+  }
+  for (const alternate of options.alternates ?? []) {
+    head += `<link rel="alternate" hreflang="${escapeAttr(alternate.locale)}" href="${escapeAttr(alternate.href)}">\n`;
+  }
+  if (options.defaultAlternateHref !== undefined) {
+    head += `<link rel="alternate" hreflang="x-default" href="${escapeAttr(options.defaultAlternateHref)}">\n`;
   }
   head += "</head>\n<body>\n";
   return head;

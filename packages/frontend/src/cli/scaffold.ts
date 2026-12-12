@@ -88,6 +88,7 @@ const TSCONFIG_SOURCE = `${JSON.stringify(
       "endpoints/**/*",
       "islands/**/*",
       "feeds/**/*",
+      "messages/**/*",
       ".kamski/**/*",
     ],
   },

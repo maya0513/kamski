@@ -1,5 +1,10 @@
 import type { KamskiConfig } from "../config.ts";
-export function routeTypesSource(args: { pages: { pattern: string }[] }): string {
+export function routeTypesSource(args: {
+  pages: { pattern: string }[];
+  locales?: readonly string[] | undefined;
+  defaultLocale?: string | undefined;
+  prefixDefaultLocale?: boolean | undefined;
+}): string {
   return [
     "// kamski build が生成するルート型。手で編集しない。",
     'declare module "*.md?raw" {',
@@ -15,6 +20,15 @@ export function routeTypesSource(args: { pages: { pattern: string }[] }): string
     ),
     "  }",
     "  export type RouteParams<P extends RoutePath> = RouteParamsMap[P];",
+    ...(args.locales === undefined
+      ? []
+      : [
+          `  export type Locale = ${args.locales.map((locale) => JSON.stringify(locale)).join(" | ")};`,
+          `  export type DefaultLocale = ${JSON.stringify(args.defaultLocale)};`,
+          args.prefixDefaultLocale === true
+            ? "  export type LocalizedRoutePath<P extends RoutePath = RoutePath> = `/${Locale}${P}`;"
+            : "  export type LocalizedRoutePath<P extends RoutePath = RoutePath> = P | `/${Exclude<Locale, DefaultLocale>}${P}`;",
+        ]),
     "}",
     "",
   ].join("\n");

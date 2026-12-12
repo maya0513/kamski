@@ -11,6 +11,7 @@ import {
 } from "./build-helpers.ts";
 import { writeServerEntry } from "./build-outputs.ts";
 import { generateContentModule } from "./content-collections.ts";
+import { generateI18nModule } from "./i18n-messages.ts";
 import { generateClientModuleEarly } from "./client-module.ts";
 import {
   frameworkAlias,
@@ -51,6 +52,7 @@ export interface PreparedBuildInputs {
   images: GeneratedImages;
   serverEntry: string;
   contentDirs: string[];
+  notes: string[];
 }
 
 export async function prepareBuildInputs(args: {
@@ -76,18 +78,50 @@ export async function prepareBuildInputs(args: {
       scanIslandFiles(islandsAbs),
     ]),
     manifest = buildRouteManifest(routeFiles);
+  if (config.i18n !== undefined) {
+    for (const route of manifest.routes) {
+      const first = route.pattern.split("/").find((segment) => segment !== "");
+      if (
+        first !== undefined &&
+        config.i18n.locales.some((locale) => locale.toLowerCase() === first.toLowerCase())
+      ) {
+        throw new Error(
+          `kamski i18n: route ${route.pattern} (${route.file}) starts with the locale segment ${JSON.stringify(first)}, which is reserved for locale prefixes`,
+        );
+      }
+    }
+  }
   assertUniqueIslandNames(islandFiles);
   await assertIslandDefaultExports({ files: islandFiles, islandsAbs });
   await args.beforeWorkDirWrites?.();
   const alias = frameworkAlias(framework, backendInputs.backend);
-  const { contentDirs } = await generateContentModule({
-    alias: frameworkAlias(framework, backendInputs.backend ?? frameworkBackendPaths()),
-    buildBundle: async (entry, bundleOutDir, bundleAlias) => {
-      await buildServerBundle({ alias: bundleAlias, entry, outDir: bundleOutDir, root });
-    },
-    root,
-    workDir,
-  });
+  const bundleForDiscovery = async (
+    entry: string,
+    bundleOutDir: string,
+    bundleAlias: FrameworkAlias[],
+  ): Promise<void> => {
+    await buildServerBundle({ alias: bundleAlias, entry, outDir: bundleOutDir, root });
+  };
+  const discoveryAlias = frameworkAlias(
+    framework,
+    backendInputs.backend ?? frameworkBackendPaths(),
+  );
+  const [{ contentDirs, notes: contentNotes }, { notes: i18nNotes }] = await Promise.all([
+    generateContentModule({
+      alias: discoveryAlias,
+      buildBundle: bundleForDiscovery,
+      i18n: config.i18n,
+      root,
+      workDir,
+    }),
+    generateI18nModule({
+      alias: discoveryAlias,
+      buildBundle: bundleForDiscovery,
+      config,
+      root,
+      workDir,
+    }),
+  ]);
   const [variantPairs, images] = await Promise.all([
     prepareWorkersVariants({ config, root, workDir }),
     generateImages({
@@ -133,6 +167,7 @@ export async function prepareBuildInputs(args: {
     islandsAbs,
     contentDirs,
     manifest,
+    notes: [...contentNotes, ...i18nNotes],
     serverEntry,
     variantPairs,
   };

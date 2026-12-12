@@ -16,13 +16,13 @@ describe("serverEntrySource feed wiring", () => {
     expect(source).toContain('import feed0 from "/app/feeds/blog.ts";');
     expect(source).toContain('import { imageManifest } from "/app/.kamski/images.ts";');
     expect(source).toContain('assertFeedDefinition(feed0, "blog.ts"),');
-    expect(source).toContain("export async function renderFeeds()");
-    expect(source).toContain("renderFeed(definition, { ctx })");
+    expect(source).toContain("export async function renderFeeds(config: KamskiConfig)");
+    expect(source).toContain("renderFeed(definition, { ctx, locale }, config.i18n)");
   });
 
   it("emits an empty renderFeeds when no feeds exist", () => {
     const source = entryWithFeeds([]);
-    expect(source).toContain("export async function renderFeeds()");
+    expect(source).toContain("export async function renderFeeds(_config: KamskiConfig)");
     expect(source).toContain("  return [];");
     expect(source).not.toContain("assertFeedDefinition(feed");
   });

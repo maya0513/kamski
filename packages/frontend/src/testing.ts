@@ -10,14 +10,21 @@ import { DEFAULT_CSRF_COOKIE_NAME } from "./client/csrf-cookie.ts";
 export { isNotFoundResult, isRedirectResult, resolveLoadOutcome } from "./routing/load.ts";
 export type { LoadOutcome } from "./routing/load.ts";
 
-export interface LoadContextOptions {
+export interface LoadContextOptions<Locale extends string = string> {
   params?: Record<string, string>;
   request?: Request;
+  locale?: Locale;
 }
 
+export function loadContext<Ctx, Locale extends string>(
+  ctx: Ctx,
+  options: LoadContextOptions<Locale> & { locale: Locale },
+): LoadContext<Ctx, Locale>;
+export function loadContext<Ctx>(ctx: Ctx, options?: LoadContextOptions): LoadContext<Ctx>;
 export function loadContext<Ctx>(ctx: Ctx, options: LoadContextOptions = {}): LoadContext<Ctx> {
   return {
     ctx,
+    locale: options.locale ?? "en",
     params: options.params ?? {},
     request: options.request ?? new Request("http://localhost/"),
   };

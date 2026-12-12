@@ -31,7 +31,7 @@ async function renderPagesAndFeeds(
   feedOutputs: FeedOutput[];
 }> {
   const rendered = partitionRendered(await serverModule.renderAll(config)),
-    feedOutputs = await serverModule.renderFeeds();
+    feedOutputs = await serverModule.renderFeeds(config);
   return { ...rendered, feedOutputs };
 }
 
@@ -65,6 +65,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     islandFiles,
     islandsAbs,
     manifest,
+    notes: prepareNotes,
     serverEntry,
     variantPairs,
   } = prepared;
@@ -107,7 +108,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       written,
     }),
   ]);
-  notes.push(...unusedVariantNotes(variantPairs, usedModules));
+  notes.push(...prepareNotes, ...unusedVariantNotes(variantPairs, usedModules));
 
   await writeRenderedPages({
     config,
@@ -129,6 +130,11 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     }),
   ]);
   await writeOutDirExtras({
+    alternatesByPath: new Map(
+      routes.flatMap((route) =>
+        route.alternates === undefined ? [] : [[route.path, route.alternates] as const],
+      ),
+    ),
     feedOutputs,
     imageFiles: images.files,
     outDir,

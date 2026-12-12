@@ -1,0 +1,133 @@
+import type { MissingTranslationPolicy, ResolvedI18nConfig } from "./config.ts";
+import {
+  formatNodes,
+  messageValue,
+  parseIcuMessage,
+  type MessageValues,
+  type Node,
+} from "./icu.ts";
+import { isRecord } from "../record.ts";
+
+export type { MessageValues } from "./icu.ts";
+export type MessageDictionary = Record<string, string>;
+export type MessageDictionaries = Record<string, MessageDictionary>;
+
+export function formatSimpleMessage(source: string, values: MessageValues = {}): string {
+  return source.replaceAll(/\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\}/gu, (_match, name: string) => {
+    const value = messageValue(values, name);
+    return value instanceof Date ? value.toISOString() : String(value);
+  });
+}
+
+export function assertMessageDictionary(locale: string, value: unknown): MessageDictionary {
+  if (!isRecord(value)) {
+    throw new Error(`kamski i18n: messages for ${locale} must be an object of strings`);
+  }
+  const out: MessageDictionary = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (key.length === 0 || typeof entry !== "string") {
+      throw new Error(`kamski i18n: message ${JSON.stringify(key)} for ${locale} must be a string`);
+    }
+    out[key] = entry;
+  }
+  return out;
+}
+
+export interface Translator {
+  t(locale: string, key: string, values?: MessageValues): string;
+  has(locale: string, key: string): boolean;
+}
+
+export function createTranslator(args: {
+  config: ResolvedI18nConfig;
+  dictionaries: MessageDictionaries;
+}): Translator {
+  const { config } = args;
+  const dictionaries = new Map<string, MessageDictionary>();
+  for (const locale of config.locales) {
+    const dictionary = args.dictionaries[locale];
+    if (dictionary === undefined) {
+      throw new Error(`kamski i18n: missing message dictionary for locale ${locale}`);
+    }
+    dictionaries.set(locale, assertMessageDictionary(locale, dictionary));
+  }
+  for (const locale of Object.keys(args.dictionaries)) {
+    if (!dictionaries.has(locale)) {
+      throw new Error(`kamski i18n: dictionary for undeclared locale ${JSON.stringify(locale)}`);
+    }
+  }
+  const parsed = new Map<string, Node[]>();
+  const render = (locale: string, source: string, values: MessageValues): string => {
+    if (config.messageFormat === "simple") {
+      return formatSimpleMessage(source, values);
+    }
+    const cacheKey = `${locale}\0${source}`;
+    let nodes = parsed.get(cacheKey);
+    if (nodes === undefined) {
+      nodes = parseIcuMessage(source);
+      parsed.set(cacheKey, nodes);
+    }
+    return formatNodes(nodes, { locale, values });
+  };
+  return {
+    has: (locale: string, key: string): boolean => dictionaries.get(locale)?.[key] !== undefined,
+    t: (locale: string, key: string, values: MessageValues = {}): string => {
+      const dictionary = dictionaries.get(locale);
+      if (dictionary === undefined) {
+        throw new Error(
+          `kamski i18n: unknown locale ${JSON.stringify(locale)} (declared locales: ${config.locales.join(", ")})`,
+        );
+      }
+      const source = dictionary[key];
+      if (source !== undefined) {
+        return render(locale, source, values);
+      }
+      if (config.missingTranslation === "fallback" && locale !== config.defaultLocale) {
+        const fallback = dictionaries.get(config.defaultLocale)?.[key];
+        if (fallback !== undefined) {
+          return render(config.defaultLocale, fallback, values);
+        }
+      }
+      throw new Error(`kamski i18n: missing message ${JSON.stringify(key)} for locale ${locale}`);
+    },
+  };
+}
+
+export function checkDictionaries(args: {
+  config: ResolvedI18nConfig;
+  dictionaries: MessageDictionaries;
+}): string[] {
+  const { config } = args;
+  const notes: string[] = [];
+  const fallback: MissingTranslationPolicy = config.missingTranslation;
+  const defaultDictionary = args.dictionaries[config.defaultLocale] ?? {};
+  const defaultKeys = Object.keys(defaultDictionary).toSorted();
+  if (config.messageFormat === "icu") {
+    for (const value of Object.values(defaultDictionary)) {
+      parseIcuMessage(value);
+    }
+  }
+  for (const locale of config.locales.filter((entry) => entry !== config.defaultLocale)) {
+    const dictionary = args.dictionaries[locale] ?? {};
+    for (const key of defaultKeys) {
+      const entry = dictionary[key];
+      if (entry === undefined) {
+        const message = `kamski i18n: missing translation ${JSON.stringify(key)} for locale ${locale}`;
+        if (fallback === "error") {
+          throw new Error(message);
+        }
+        notes.push(`${message}; the ${config.defaultLocale} message is used`);
+      } else if (config.messageFormat === "icu") {
+        parseIcuMessage(entry);
+      }
+    }
+    for (const key of Object.keys(dictionary).toSorted()) {
+      if (defaultDictionary[key] === undefined) {
+        notes.push(
+          `kamski i18n: message ${JSON.stringify(key)} for locale ${locale} has no ${config.defaultLocale} counterpart and is unused`,
+        );
+      }
+    }
+  }
+  return notes;
+}

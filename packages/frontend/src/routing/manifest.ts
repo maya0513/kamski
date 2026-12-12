@@ -147,8 +147,10 @@ export function buildRouteManifest(files: string[]): RouteManifest {
   };
 }
 
-export interface LayoutProps {
+export interface LayoutProps<Locale extends string = string> {
   children?: ComponentChildren;
+  locale: Locale;
+  pathname: string;
   params: Record<string, string>;
   slots: Record<string, ComponentChildren>;
   data?: Record<string, unknown> | undefined;
@@ -158,12 +160,13 @@ export interface StaticPath {
   params: Record<string, string | string[]>;
 }
 
-export interface StaticPathsContext<Ctx = unknown> {
+export interface StaticPathsContext<Ctx = unknown, Locale extends string = string> {
   ctx: ReadonlyCtx<Ctx>;
+  locale: Locale;
 }
 
-export type StaticPathsFunction<Ctx = unknown> = (
-  context: StaticPathsContext<Ctx>,
+export type StaticPathsFunction<Ctx = unknown, Locale extends string = string> = (
+  context: StaticPathsContext<Ctx, Locale>,
 ) => StaticPath[] | Promise<StaticPath[]>;
 
 export interface ExpandedPath {
@@ -196,10 +199,10 @@ export interface RouteModule {
   data?: Record<string, unknown>;
 }
 
-export interface RouteModuleInput<Ctx = unknown> {
+export interface RouteModuleInput<Ctx = unknown, Locale extends string = never> {
   default: ComponentType<never>;
-  getStaticPaths?: StaticPathsFunction<Ctx>;
-  load?: LoadFunction<Ctx>;
+  getStaticPaths?: StaticPathsFunction<Ctx, Locale>;
+  load?: LoadFunction<Ctx, Locale>;
   cache?: PageCacheDeclaration;
   streaming?: boolean;
   mode?: RenderMode;

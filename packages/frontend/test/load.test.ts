@@ -190,6 +190,7 @@ describe("load ctx typing", () => {
       "/typed",
       await typedCtxLoad({
         ctx: { tenant: "acme" },
+        locale: "en",
         params: {},
         request: new Request("http://localhost/typed"),
       }),

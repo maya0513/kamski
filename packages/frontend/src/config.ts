@@ -1,6 +1,12 @@
 import type { OpenApiOptions } from "@kamski-js/backend";
 import { isRecord } from "./record.ts";
 import { validateCspConfig, type CspConfig } from "./routing/csp.ts";
+import {
+  canonicalLocaleTag,
+  validateI18nConfig,
+  type I18nConfig,
+  type ResolvedI18nConfig,
+} from "./i18n/config.ts";
 
 export interface KamskiConfig {
   routesDir: string;
@@ -19,7 +25,10 @@ export interface KamskiConfig {
   csp?: CspConfig;
   openapi?: OpenApiOptions & { file?: string };
   cloudflare?: { kvBindings?: string[]; d1Bindings?: string[] };
+  i18n?: ResolvedI18nConfig;
 }
+
+export type KamskiConfigInput = Omit<Partial<KamskiConfig>, "i18n"> & { i18n?: I18nConfig };
 
 const DEFAULT_CONFIG: KamskiConfig = {
   endpointsDir: "endpoints",
@@ -68,9 +77,10 @@ const CONFIG_KEYS = new Set([
   "csp",
   "openapi",
   "cloudflare",
+  "i18n",
 ]);
 
-export function defineConfig(partial?: Partial<KamskiConfig>): KamskiConfig {
+export function defineConfig(partial?: KamskiConfigInput): KamskiConfig {
   return resolveConfig(partial);
 }
 
@@ -250,18 +260,26 @@ function assertDirLayout(merged: KamskiConfig): void {
   }
 }
 
-export function resolveConfig(partial?: Partial<KamskiConfig>): KamskiConfig {
+export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
   if (partial !== undefined) {
     assertRecord("config", partial);
     assertKnownKeys("", partial, CONFIG_KEYS);
   }
-  const merged: KamskiConfig = { ...DEFAULT_CONFIG, ...partial };
+  const { i18n: i18nInput, ...rest } = partial ?? {};
+  const merged: KamskiConfig = { ...DEFAULT_CONFIG, ...rest };
   for (const key of PATH_KEYS) {
     merged[key] = normalizeRelativePath(key, merged[key]);
   }
   assertDirLayout(merged);
   assertNonEmptyString("title", merged.title);
   assertNonEmptyString("lang", merged.lang);
+  const canonicalLang = canonicalLocaleTag(merged.lang);
+  if (canonicalLang === null) {
+    throw new Error(
+      `kamski config: lang must be a BCP 47 language tag such as "ja" or "ja-JP": ${JSON.stringify(merged.lang)}`,
+    );
+  }
+  merged.lang = canonicalLang;
   if (merged.clientNavigation !== undefined && typeof merged.clientNavigation !== "boolean") {
     throw new Error("kamski config: clientNavigation must be a boolean");
   }
@@ -279,6 +297,28 @@ export function resolveConfig(partial?: Partial<KamskiConfig>): KamskiConfig {
   }
   if (merged.cloudflare !== undefined) {
     merged.cloudflare = validateCloudflare(merged.cloudflare);
+  }
+  if (i18nInput !== undefined) {
+    merged.i18n = validateI18nConfig(i18nInput);
+    if (partial?.lang !== undefined && canonicalLang !== merged.i18n.defaultLocale) {
+      throw new Error(
+        `kamski config: lang ${JSON.stringify(partial.lang)} must match i18n.defaultLocale ${merged.i18n.defaultLocale} when i18n is declared`,
+      );
+    }
+    merged.lang = merged.i18n.defaultLocale;
+    for (const key of DIR_KEYS) {
+      const dir = merged[key];
+      const { messagesDir } = merged.i18n;
+      if (
+        dir === messagesDir ||
+        dir.startsWith(`${messagesDir}/`) ||
+        messagesDir.startsWith(`${dir}/`)
+      ) {
+        throw new Error(
+          `kamski config: i18n.messagesDir and ${key} must not overlap: ${messagesDir} / ${dir}`,
+        );
+      }
+    }
   }
   return merged;
 }

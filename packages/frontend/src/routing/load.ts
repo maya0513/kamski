@@ -1,9 +1,10 @@
 export type ReadonlyCtx<Ctx> = unknown extends Ctx ? Ctx : Readonly<Ctx>;
 
-export interface LoadContext<Ctx = unknown> {
+export interface LoadContext<Ctx = unknown, Locale extends string = string> {
   params: Record<string, string>;
   request: Request;
   ctx: ReadonlyCtx<Ctx>;
+  locale: Locale;
 }
 
 const LOAD_RESULT_BRAND: unique symbol = Symbol("kamski.loadResult");
@@ -24,11 +25,11 @@ export interface NotFoundResult {
 
 export type LoadResult = Record<string, unknown> | RedirectResult | NotFoundResult;
 
-export type LoadFunction<Ctx = unknown> = (
-  context: LoadContext<Ctx>,
+export type LoadFunction<Ctx = unknown, Locale extends string = string> = (
+  context: LoadContext<Ctx, Locale>,
 ) => Promise<LoadResult> | LoadResult;
 
-export type LoadProps<F extends LoadFunction<never>> = Exclude<
+export type LoadProps<F extends LoadFunction<never, never>> = Exclude<
   Awaited<ReturnType<F>>,
   RedirectResult | NotFoundResult
 >;

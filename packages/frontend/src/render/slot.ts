@@ -7,6 +7,8 @@ import {
   type VNode,
 } from "preact";
 
+import type { LayoutProps } from "../routing/manifest.ts";
+
 export interface SlotProps {
   name?: string;
   children?: ComponentChildren;
@@ -95,4 +97,21 @@ function contentOf(
     }
   }
   return h(Fragment, null, ...rest);
+}
+
+function isLayoutFunction(
+  component: ComponentType<LayoutProps<never>>,
+): component is (props: LayoutProps) => ComponentChildren {
+  return typeof component === "function" && !(component.prototype instanceof Component);
+}
+
+export function layoutElement(
+  component: ComponentType<LayoutProps<never>>,
+  props: LayoutProps,
+  content: ComponentChildren,
+): VNode<LayoutProps> {
+  if (!isLayoutFunction(component)) {
+    throw new TypeError("layout must be a component function");
+  }
+  return h(component, props, content);
 }

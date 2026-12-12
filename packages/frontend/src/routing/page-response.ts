@@ -6,12 +6,14 @@ import { navigationSpread } from "./navigation.ts";
 import { contentSecurityPolicy, generateCspNonce } from "./csp.ts";
 import { htmlHeaders, redirectHeaders, textHeaders } from "./security-headers.ts";
 import type { RuntimeRendered, RuntimeRenderResult } from "./runtime-result.ts";
+import { alternateHrefs, localizePath, splitLocalePath } from "../i18n/config.ts";
 
 export interface PageResponseOptions {
   config: KamskiConfig;
   dev?: boolean | undefined;
   loaderSrc: string;
   transformHtml?: ((html: string, nonce: string | undefined) => string) | undefined;
+  pathname?: string | undefined;
 }
 
 function responseNonce(config: KamskiConfig): string | undefined {
@@ -41,7 +43,8 @@ function documentResponse(
   const { config, loaderSrc, rendered } = options,
     nonce = responseNonce(config),
     html = renderDocument({
-      lang: config.lang,
+      ...alternateHrefs(rendered.alternates, config.site, config.i18n?.defaultLocale),
+      lang: rendered.locale ?? config.lang,
       loaderSrc,
       meta: rendered.meta,
       scriptNonce: nonce,
@@ -62,6 +65,14 @@ function documentResponse(
   );
 }
 
+function errorPagePathname(options: PageResponseOptions, pattern: string): string {
+  if (options.config.i18n === undefined || options.pathname === undefined) {
+    return pattern;
+  }
+  const split = splitLocalePath(options.pathname, options.config.i18n);
+  return split === null ? pattern : localizePath(pattern, split.locale, options.config.i18n);
+}
+
 export function notFoundResponse(
   options: PageResponseOptions & {
     hasNotfound: boolean;
@@ -72,7 +83,12 @@ export function notFoundResponse(
     return textResponse(404, "not found");
   }
   return (async (): Promise<Response> => {
-    const rendered = await options.renderer.renderRoute("/404", "/404", {}, options.config);
+    const rendered = await options.renderer.renderRoute(
+      "/404",
+      errorPagePathname(options, "/404"),
+      {},
+      options.config,
+    );
     if ("page" in rendered) {
       return documentResponse({ ...options, rendered, status: 404 });
     }
@@ -92,7 +108,12 @@ export function errorResponse(
   }
   return (async (): Promise<Response> => {
     try {
-      const rendered = await options.renderer.renderRoute("/500", "/500", {}, options.config);
+      const rendered = await options.renderer.renderRoute(
+        "/500",
+        errorPagePathname(options, "/500"),
+        {},
+        options.config,
+      );
       if ("page" in rendered) {
         return documentResponse({ ...options, rendered, status: 500 });
       }
@@ -114,8 +135,9 @@ export function outcomeToResponse(
   if ("stream" in outcome) {
     const nonce = outcome.stream.nonce ?? responseNonce(config);
     return streamDocumentResponse(outcome.stream, {
+      ...alternateHrefs(outcome.stream.alternates, config.site, config.i18n?.defaultLocale),
       csp: contentSecurityPolicy(config.csp, nonce, { dev: options.dev }),
-      lang: config.lang,
+      lang: outcome.stream.locale ?? config.lang,
       loaderSrc,
       navigation: config.clientNavigation === true,
       scriptNonce: nonce,

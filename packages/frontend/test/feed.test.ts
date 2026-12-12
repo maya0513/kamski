@@ -8,6 +8,7 @@ import {
   type FeedDeclaration,
   type FeedDefinition,
 } from "../src/build/feed.ts";
+import { validateI18nConfig } from "../src/i18n/config.ts";
 
 const declaration: FeedDeclaration = {
   description: "posts about kamski",
@@ -35,10 +36,11 @@ describe("feed ctx typing", () => {
       return [{ link: "/hello", title: ctx.blogTitle }];
     });
     expectTypeOf(definition).toEqualTypeOf<FeedDefinition<FeedAppCtx>>();
-    const items = await definition.items({ ctx: { blogTitle: "typed blog" } });
+    const items = await definition.items({ ctx: { blogTitle: "typed blog" }, locale: "en" });
     expect(items).toEqual([{ link: "/hello", title: "typed blog" }]);
     const rendered = await renderFeed(assertFeedDefinition(definition, "blog.ts"), {
       ctx: { blogTitle: "typed blog" },
+      locale: "en",
     });
     expect(rendered.xml).toContain("typed blog");
   });
@@ -48,7 +50,7 @@ describe("feed ctx typing", () => {
       await Promise.resolve();
       return [{ link: "/x", title: ctx.blogTitle }];
     });
-    const items = await definition.items({ ctx: { blogTitle: "inferred" } });
+    const items = await definition.items({ ctx: { blogTitle: "inferred" }, locale: "en" });
     expect(items).toEqual([{ link: "/x", title: "inferred" }]);
   });
 
@@ -61,7 +63,7 @@ describe("feed declaration", () => {
   it("returns the declaration and the items function as a pair", async () => {
     const definition = feed(declaration, asyncEmptyItems);
     expect(definition.declaration).toBe(declaration);
-    await expect(definition.items({ ctx: null })).resolves.toEqual([]);
+    await expect(definition.items({ ctx: null, locale: "en" })).resolves.toEqual([]);
   });
 
   it("rejects paths that are not absolute .xml paths", () => {
@@ -174,7 +176,7 @@ describe("renderFeed", () => {
       await Promise.resolve();
       return [{ link: "/a", title: `ctx:${String(ctx)}` }];
     });
-    const output = await renderFeed(definition, { ctx: "shared" });
+    const output = await renderFeed(definition, { ctx: "shared", locale: "en" });
     expect(output.path).toBe("/blog.xml");
     expect(output.xml).toContain("<title>ctx:shared</title>");
   });
@@ -187,7 +189,7 @@ describe("renderFeed", () => {
         return "nope" as never;
       },
     };
-    await expect(renderFeed(definition, { ctx: null })).rejects.toThrow(
+    await expect(renderFeed(definition, { ctx: null, locale: "en" })).rejects.toThrow(
       "feed items for /blog.xml must return an array",
     );
   });
@@ -274,5 +276,25 @@ describe("assertFeedDefinition", () => {
         "feed file bad.ts must default-export the result of feed()",
       );
     }
+  });
+});
+
+describe("renderFeed with i18n", () => {
+  it("localizes the path, link, and language per locale", async () => {
+    const definition = assertFeedDefinition(
+      feed(
+        { ...declaration, link: "https://example.com/blog", path: "/blog.xml" },
+        ({ locale }) => [{ link: `https://example.com/${locale}/hello`, title: locale }],
+      ),
+      "blog.ts",
+    );
+    const i18n = validateI18nConfig({ defaultLocale: "en", locales: ["en", "ja"] });
+    const ja = await renderFeed(definition, { ctx: null, locale: "ja" }, i18n);
+    expect(ja.path).toBe("/ja/blog.xml");
+    expect(ja.xml).toContain("<language>ja</language>");
+    expect(ja.xml).toContain("<link>https://example.com/ja/blog</link>");
+    const en = await renderFeed(definition, { ctx: null, locale: "en" }, i18n);
+    expect(en.path).toBe("/blog.xml");
+    expect(en.xml).toContain("<language>en</language>");
   });
 });

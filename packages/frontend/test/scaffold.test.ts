@@ -190,6 +190,7 @@ describe("scaffoldProject template contents", () => {
         "endpoints/**/*",
         "islands/**/*",
         "feeds/**/*",
+        "messages/**/*",
         ".kamski/**/*",
       ],
     });

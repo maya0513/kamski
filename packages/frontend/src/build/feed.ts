@@ -1,13 +1,15 @@
 import type { ReadonlyCtx } from "../routing/load.ts";
 import { escapeXml } from "./xml.ts";
+import { localizePath, type ResolvedI18nConfig } from "../i18n/config.ts";
 
 export interface FeedOutput {
   path: string;
   xml: string;
 }
 
-export interface FeedContext<Ctx = unknown> {
+export interface FeedContext<Ctx = unknown, Locale extends string = string> {
   ctx: ReadonlyCtx<Ctx>;
+  locale: Locale;
 }
 
 export interface FeedItem {
@@ -26,9 +28,9 @@ export interface FeedDeclaration {
   language?: string;
 }
 
-export interface FeedDefinition<Ctx = unknown> {
+export interface FeedDefinition<Ctx = unknown, Locale extends string = string> {
   declaration: FeedDeclaration;
-  items(context: FeedContext<Ctx>): Promise<FeedItem[]> | FeedItem[];
+  items(context: FeedContext<Ctx, Locale>): Promise<FeedItem[]> | FeedItem[];
 }
 
 function parseAbsoluteUrl(field: string, value: string): URL {
@@ -46,10 +48,10 @@ function assertAbsoluteUrl(field: string, value: string): void {
   }
 }
 
-export function feed<Ctx = unknown>(
+export function feed<Ctx = unknown, Locale extends string = string>(
   declaration: FeedDeclaration,
-  items: (context: FeedContext<Ctx>) => Promise<FeedItem[]> | FeedItem[],
-): FeedDefinition<Ctx> {
+  items: (context: FeedContext<Ctx, Locale>) => Promise<FeedItem[]> | FeedItem[],
+): FeedDefinition<Ctx, Locale> {
   if (!declaration.path.startsWith("/") || !declaration.path.endsWith(".xml")) {
     throw new TypeError(`feed path must be an absolute path ending in .xml: ${declaration.path}`);
   }
@@ -154,10 +156,24 @@ export function renderFeedXml(declaration: FeedDeclaration, items: FeedItem[]): 
 export async function renderFeed(
   definition: FeedDefinition,
   context: FeedContext,
+  i18n?: ResolvedI18nConfig,
 ): Promise<FeedOutput> {
   const items = await definition.items(context);
   if (!Array.isArray(items)) {
     throw new TypeError(`feed items for ${definition.declaration.path} must return an array`);
   }
-  return { path: definition.declaration.path, xml: renderFeedXml(definition.declaration, items) };
+  if (i18n === undefined) {
+    return { path: definition.declaration.path, xml: renderFeedXml(definition.declaration, items) };
+  }
+  const link = new URL(definition.declaration.link);
+  link.pathname = localizePath(link.pathname, context.locale, i18n);
+  const declaration: FeedDeclaration = {
+    ...definition.declaration,
+    language: context.locale,
+    link: link.href,
+  };
+  return {
+    path: localizePath(definition.declaration.path, context.locale, i18n),
+    xml: renderFeedXml(declaration, items),
+  };
 }

@@ -24,8 +24,8 @@ export interface ServerEntryModule {
   ): Promise<RuntimeRenderResult>;
   executeBackend(request: Request): Promise<Response | null>;
   getCtx?(): Promise<unknown>;
-  renderFeeds(): Promise<FeedOutput[]>;
-  enumerateStaticPaths(): Promise<Record<string, ExpandedPath[]>>;
+  renderFeeds(config: KamskiConfig): Promise<FeedOutput[]>;
+  enumerateStaticPaths(config: KamskiConfig): Promise<Record<string, ExpandedPath[]>>;
   bindEnv?(env: unknown): void;
   invalidatePageCache?(tags: string[]): Promise<void>;
   endpointList: EndpointSummary[];

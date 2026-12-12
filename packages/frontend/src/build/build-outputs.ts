@@ -25,10 +25,11 @@ import { pageCacheGenerationId } from "./page-cache-source.ts";
 import { serverEntrySource } from "./server-entry.ts";
 import type { buildRouteManifest } from "../routing/manifest.ts";
 import { renderDocument } from "../render/render.ts";
-import { renderSitemapXml } from "./sitemap.ts";
+import { renderSitemapXml, type SitemapAlternate } from "./sitemap.ts";
+import { alternateHrefs } from "../i18n/config.ts";
 
 function outputPathFor(outDir: string, path: string): string {
-  if (path === "/404" || path === "/500") {
+  if (path === "/404" || path === "/500" || path.endsWith("/404") || path.endsWith("/500")) {
     return join(outDir, `${path.slice(1)}.html`);
   }
   if (path === "/") {
@@ -40,12 +41,13 @@ function outputPathFor(outDir: string, path: string): string {
 export async function writeSitemap(args: {
   site: string;
   paths: readonly string[];
+  alternatesByPath?: ReadonlyMap<string, readonly SitemapAlternate[]> | undefined;
   outDir: string;
   root: string;
   written: string[];
 }): Promise<void> {
   await writeTrackedFile({
-    content: renderSitemapXml(args.site, args.paths),
+    content: renderSitemapXml(args.site, args.paths, args.alternatesByPath),
     root: args.root,
     target: join(args.outDir, "sitemap.xml"),
     written: args.written,
@@ -88,7 +90,8 @@ export async function writeRenderedPages(args: {
   const targets = await Promise.all(
     args.routes.map(async (route) => {
       const html = renderDocument({
-          lang: args.config.lang,
+          ...alternateHrefs(route.alternates, args.config.site, args.config.i18n?.defaultLocale),
+          lang: route.locale,
           page: route.page,
           title: route.title,
           ...(route.meta === undefined ? {} : { meta: route.meta }),
@@ -129,6 +132,7 @@ async function copyGeneratedImages(args: {
 export async function writeOutDirExtras(args: {
   site: string | undefined;
   pagePaths: readonly string[];
+  alternatesByPath?: ReadonlyMap<string, readonly SitemapAlternate[]> | undefined;
   feedOutputs: readonly FeedOutput[];
   imageFiles: readonly string[];
   outDir: string;
@@ -151,8 +155,12 @@ export async function writeOutDirExtras(args: {
   });
   if (args.site !== undefined) {
     await writeSitemap({
+      alternatesByPath: args.alternatesByPath,
       outDir: args.outDir,
-      paths: args.pagePaths.filter((path) => path !== "/404" && path !== "/500"),
+      paths: args.pagePaths.filter(
+        (path) =>
+          path !== "/404" && path !== "/500" && !path.endsWith("/404") && !path.endsWith("/500"),
+      ),
       root: args.root,
       site: args.site,
       written: args.written,
@@ -200,7 +208,12 @@ export async function writeServerEntry(args: {
       serverFile: args.backendInputs.serverFile,
       dev: args.dev,
     }),
-    types = routeTypesSource({ pages: args.pages });
+    types = routeTypesSource({
+      defaultLocale: args.config.i18n?.defaultLocale,
+      locales: args.config.i18n?.locales,
+      pages: args.pages,
+      prefixDefaultLocale: args.config.i18n?.prefixDefaultLocale,
+    });
   await Promise.all([
     writeFileWithDirs(serverEntry, source),
     writeFileWithDirs(join(args.workDir, "types.d.ts"), types),

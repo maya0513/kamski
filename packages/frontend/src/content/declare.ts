@@ -7,6 +7,7 @@ export interface CollectionDefinition<Type extends CollectionType = CollectionTy
   readonly type: Type;
   readonly dir: string;
   readonly schema: S;
+  readonly localized?: boolean;
 }
 
 export type AnyCollectionDefinition = CollectionDefinition;
@@ -28,6 +29,7 @@ export interface Reference<Name extends string = string> {
 
 export interface ContentEntry<Name extends string, Data> {
   readonly id: string;
+  readonly locale?: string;
   readonly collection: Name;
   readonly data: Data;
   readonly body: string;
@@ -36,6 +38,7 @@ export interface ContentEntry<Name extends string, Data> {
 
 export interface DataEntry<Name extends string, Data> {
   readonly id: string;
+  readonly locale?: string;
   readonly collection: Name;
   readonly data: Data;
 }
@@ -55,13 +58,16 @@ export type CollectionEntry<
 export interface ContentAccess<Defs extends CollectionsDefinition> {
   getCollection<Name extends CollectionNameOf<Defs>>(
     name: Name,
+    locale?: string,
   ): readonly CollectionEntry<Defs, Name>[];
   getEntry<Name extends CollectionNameOf<Defs>>(
     name: Name,
     id: string,
+    locale?: string,
   ): CollectionEntry<Defs, Name> | undefined;
   resolveReference<Name extends CollectionNameOf<Defs>>(
     reference: Reference<Name>,
+    locale?: string,
   ): CollectionEntry<Defs, Name>;
 }
 
@@ -111,7 +117,7 @@ export function isSchemaLike(value: unknown): boolean {
   );
 }
 
-const DEFINITION_KEYS = new Set(["type", "dir", "schema"]);
+const DEFINITION_KEYS = new Set(["type", "dir", "schema", "localized"]);
 
 export function assertCollectionDefinition(where: string, value: unknown): AnyCollectionDefinition {
   if (!isRecord(value)) {
@@ -133,16 +139,24 @@ export function assertCollectionDefinition(where: string, value: unknown): AnyCo
       `kamski content: ${where} schema must be a v.* schema or a Standard Schema validator`,
     );
   }
-  return { type: value.type, dir, schema: value.schema };
+  if (value.localized !== undefined && typeof value.localized !== "boolean") {
+    throw new Error(`kamski content: ${where} localized must be a boolean`);
+  }
+  return value.localized === true
+    ? { type: value.type, dir, schema: value.schema, localized: true }
+    : { type: value.type, dir, schema: value.schema };
 }
 
 export function defineCollection<Type extends CollectionType, S>(definition: {
   type: Type;
   dir: string;
   schema: S;
+  localized?: boolean;
 }): CollectionDefinition<Type, S> {
   const checked = assertCollectionDefinition("collection", definition);
-  return { type: definition.type, dir: checked.dir, schema: definition.schema };
+  return checked.localized === true
+    ? { type: definition.type, dir: checked.dir, schema: definition.schema, localized: true }
+    : { type: definition.type, dir: checked.dir, schema: definition.schema };
 }
 
 export function assertCollectionsDeclaration(value: unknown): CollectionsDefinition {

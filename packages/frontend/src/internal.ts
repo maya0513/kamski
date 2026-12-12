@@ -5,7 +5,7 @@ export type { KamskiConfig } from "./config.ts";
 export type { ImageManifest } from "./render/image.ts";
 export type { IslandInfo } from "./render/island.ts";
 export type { RenderedPage } from "./render/render.ts";
-export { composePage } from "./render/slot.ts";
+export { composePage, layoutElement } from "./render/slot.ts";
 export { renderPageResolved, renderPageStream } from "./render/stream.ts";
 export { generateCspNonce } from "./routing/csp.ts";
 export {
@@ -42,3 +42,11 @@ export type {
   RequestSnapshot,
   ResponseSnapshot,
 } from "@kamski-js/backend";
+export {
+  alternatesForPath,
+  localizePath,
+  splitLocalePath,
+  type LocaleAlternate,
+  type ResolvedI18nConfig,
+} from "./i18n/config.ts";
+export { createTranslator, type MessageDictionaries } from "./i18n/message.ts";
