@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const apps = ["articles", "catalog", "shop", "live", "upload", "admin"];
+const apps = ["articles", "catalog", "shop", "live", "upload", "admin", "library"];
 const sharedFiles = ["tsconfig.json", "vite.config.ts", ".gitignore"];
 const dogfoodingRoot = join(import.meta.dirname, "..");
 const errors: string[] = [];
@@ -82,9 +82,9 @@ for (const app of apps) {
 }
 
 const sharedModuleGroups: { apps: string[]; files: string[] }[] = [
-  { apps: ["shop", "live", "upload", "admin"], files: ["deferred-sessions.ts", "env-secrets.ts"] },
+  { apps: ["shop", "live", "upload", "admin", "library"], files: ["deferred-sessions.ts", "env-secrets.ts"] },
   {
-    apps: ["shop", "upload", "admin"],
+    apps: ["shop", "upload", "admin", "library"],
     files: ["login-rate-limit.ts", "passwords.ts"],
   },
 ];
@@ -100,7 +100,7 @@ for (const group of sharedModuleGroups) {
   }
 }
 
-const domHelperApps = ["catalog", "live", "shop", "upload", "admin"];
+const domHelperApps = ["catalog", "live", "shop", "upload", "admin", "library"];
 const domHelperBlocks = new Map<string, { app: string; block: string }>();
 for (const app of domHelperApps) {
   const source = readAppFile(app, "test/dom-helpers.ts");

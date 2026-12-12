@@ -1,0 +1,22 @@
+import { endpoint, json, v } from "@kamski-js/backend";
+import { sweepExpiredHolds } from "../circulation.ts";
+import type { AppCtx } from "../kamski.server.ts";
+import { bookOutput, bookView } from "./books.ts";
+
+export default endpoint(
+  {
+    auth: "public",
+    input: { params: v.object({ slug: v.string({ minLength: 1 }) }) },
+    method: "GET",
+    output: bookOutput,
+    path: "/api/books/[slug]",
+  },
+  (input, ctx: Readonly<AppCtx>) => {
+    sweepExpiredHolds(ctx.circulation, ctx.today());
+    const book = ctx.books.find((entry) => entry.slug === input.params.slug);
+    if (book === undefined) {
+      return json(404, { error: "book_not_found" });
+    }
+    return bookView(ctx.circulation, book);
+  },
+);

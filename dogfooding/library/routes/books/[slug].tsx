@@ -1,0 +1,60 @@
+import { notFound, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { sweepExpiredHolds } from "../../circulation.ts";
+import { bookView } from "../../endpoints/books.ts";
+import BookActions from "../../islands/BookActions.tsx";
+import type { AppCtx } from "../../kamski.server.ts";
+
+export const mode = "ssr";
+
+export const cache = { tags: ["books"], ttlSeconds: 60 };
+
+export function load({ ctx, params }: LoadContext<AppCtx>) {
+  sweepExpiredHolds(ctx.circulation, ctx.today());
+  const book = ctx.books.find((entry) => entry.slug === params.slug);
+  if (book === undefined) {
+    return notFound();
+  }
+  return { book: bookView(ctx.circulation, book), generatedAt: Date.now() };
+}
+
+export const title = (props: LoadProps<typeof load>): string =>
+  `${props.book.title} — Maple Street Library`;
+
+export default function BookPage(props: LoadProps<typeof load>) {
+  const { book } = props;
+  return (
+    <main>
+      <p>
+        <a href="/books">Books</a> /{" "}
+        <a href={`/categories/${book.parentCategoryId}`}>{book.parentCategoryName}</a> /{" "}
+        <a href={`/categories/${book.categoryId}`}>{book.categoryName}</a>
+      </p>
+      <h1>{book.title}</h1>
+      <p>
+        by <a href={`/authors/${book.authorId}`}>{book.authorName}</a>
+        {book.seriesName === null ? "" : ` — ${book.seriesName}, volume ${book.volume}`}
+      </p>
+      <dl>
+        <dt>Published</dt>
+        <dd>
+          {book.year}, {book.pages} pages, {book.format}
+        </dd>
+        <dt>Copies</dt>
+        <dd>{book.copies}</dd>
+        <dt>Availability</dt>
+        <dd>
+          {book.available > 0
+            ? `${book.available} on the shelf`
+            : "All copies are out or held for a reservation"}
+          {book.queueLength > 0 ? ` (${book.queueLength} in the reservation queue)` : ""}
+        </dd>
+      </dl>
+      <p>{book.summary}</p>
+      <BookActions slug={book.slug} />
+      <p>
+        Availability as of {props.generatedAt}. This page is cached with the tag "books"; borrowing,
+        returning, and reserving invalidate it.
+      </p>
+    </main>
+  );
+}

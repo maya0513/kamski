@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "exclude": ["dist", "node_modules"],
+  "extends": "../../tsconfig.base.json",
+  "include": ["*.ts", "routes", "islands", "lib", "endpoints", "feeds", "test", ".kamski/**/*"]
+}

@@ -1,0 +1,24 @@
+import { endpoint, json, v } from "@kamski-js/backend";
+import { invalidatePageCache } from "../.kamski/page-cache.ts";
+import { csrfRequirement, librarianRequirement, sessionRequirement } from "../auth.ts";
+import { markLoanLost } from "../circulation.ts";
+import { loanOutput, loanView } from "../circulation-views.ts";
+import type { AppCtx } from "../kamski.server.ts";
+
+export default endpoint(
+  {
+    auth: { requires: [sessionRequirement, csrfRequirement, librarianRequirement] },
+    input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
+    method: "POST",
+    output: loanOutput,
+    path: "/api/loans/[id]/lost",
+  },
+  async (input, ctx: Readonly<AppCtx>) => {
+    const result = markLoanLost(ctx.circulation, input.params.id, ctx.today());
+    if (!result.ok) {
+      return json(result.status, { error: result.error });
+    }
+    await invalidatePageCache(["books"]);
+    return loanView(result.value, ctx.books, ctx.today());
+  },
+);

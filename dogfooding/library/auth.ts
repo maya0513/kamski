@@ -1,0 +1,24 @@
+import { json, requirement, v } from "@kamski-js/backend";
+import type { Role } from "./data.ts";
+import { sessions } from "./sessions.ts";
+
+export const roleSchema = v.union([v.literal("librarian"), v.literal("member")]);
+
+export const sessionRequirement = sessions.sessionRequirement();
+
+export const csrfRequirement = sessions.csrfRequirement(sessionRequirement);
+
+const roleRank: Record<Role, number> = { librarian: 2, member: 1 };
+
+export function roleRequirement(minimum: Role) {
+  return requirement(`role:${minimum}`, [sessionRequirement], async (_request, _ctx, [session]) => {
+    if (roleRank[session.data.role] < roleRank[minimum]) {
+      return { ok: false, response: json(403, { error: "forbidden" }) };
+    }
+    return { ok: true, value: session };
+  });
+}
+
+export const memberRequirement = roleRequirement("member");
+
+export const librarianRequirement = roleRequirement("librarian");

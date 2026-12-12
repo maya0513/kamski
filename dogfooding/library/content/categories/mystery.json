@@ -1,0 +1,6 @@
+{
+  "name": "Mystery",
+  "description": "Detectives, clues, and locked rooms.",
+  "position": 3,
+  "parent": "fiction"
+}

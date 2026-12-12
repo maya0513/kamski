@@ -1,0 +1,6 @@
+{
+  "name": "Science",
+  "description": "Field guides and popular science.",
+  "position": 7,
+  "parent": "nonfiction"
+}

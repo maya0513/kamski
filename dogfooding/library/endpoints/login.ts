@@ -1,0 +1,46 @@
+import { endpoint, json, v, withResponse } from "@kamski-js/backend";
+import { roleSchema } from "../auth.ts";
+import type { AppCtx } from "../kamski.server.ts";
+
+export default endpoint(
+  {
+    auth: "public",
+    input: {
+      body: v.object({
+        email: v.string({ minLength: 3 }),
+        password: v.string({ minLength: 1 }),
+      }),
+    },
+    method: "POST",
+    output: v.object({ name: v.string(), role: roleSchema }),
+    path: "/api/login",
+  },
+  async (input, ctx: Readonly<AppCtx>) => {
+    const retryAfterSeconds = ctx.loginRateLimiter.check(input.body.email, Date.now());
+    if (retryAfterSeconds > 0) {
+      return new Response(JSON.stringify({ error: "rate_limited" }), {
+        headers: {
+          "content-type": "application/json",
+          "retry-after": String(retryAfterSeconds),
+        },
+        status: 429,
+      });
+    }
+    const user = ctx.users.find((entry) => entry.email === input.body.email);
+    const verified = await ctx.verifyPassword(user, input.body.password);
+    if (user === undefined || !verified) {
+      ctx.loginRateLimiter.recordFailure(input.body.email, Date.now());
+      return json(401, { error: "invalid_credentials" });
+    }
+    ctx.loginRateLimiter.recordSuccess(input.body.email);
+    const { csrfSetCookie, setCookie } = await ctx.sessions.createSession({
+      name: user.name,
+      role: user.role,
+      userId: user.id,
+    });
+    return withResponse(
+      { name: user.name, role: user.role },
+      { setCookie: [setCookie, csrfSetCookie] },
+    );
+  },
+);

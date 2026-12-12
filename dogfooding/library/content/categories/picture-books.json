@@ -1,0 +1,6 @@
+{
+  "name": "Picture books",
+  "description": "Short illustrated stories to read aloud.",
+  "position": 9,
+  "parent": "children"
+}

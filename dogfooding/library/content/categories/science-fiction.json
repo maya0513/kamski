@@ -1,0 +1,6 @@
+{
+  "name": "Science fiction",
+  "description": "Ships, stations, and far futures.",
+  "position": 4,
+  "parent": "fiction"
+}

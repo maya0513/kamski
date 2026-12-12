@@ -1,0 +1,30 @@
+import { endpoint, json, v } from "@kamski-js/backend";
+import { invalidatePageCache } from "../.kamski/page-cache.ts";
+import { csrfRequirement, memberRequirement, sessionRequirement } from "../auth.ts";
+import { reserveBook } from "../circulation.ts";
+import { reservationOutput, reservationView } from "../circulation-views.ts";
+import type { AppCtx } from "../kamski.server.ts";
+
+export default endpoint(
+  {
+    auth: { requires: [sessionRequirement, csrfRequirement, memberRequirement] },
+    input: { params: v.object({ slug: v.string({ minLength: 1 }) }) },
+    method: "POST",
+    output: reservationOutput,
+    path: "/api/books/[slug]/reserve",
+  },
+  async (input, ctx: Readonly<AppCtx>, [session]) => {
+    const result = reserveBook(
+      ctx.circulation,
+      ctx.books,
+      session.data.userId,
+      input.params.slug,
+      ctx.today(),
+    );
+    if (!result.ok) {
+      return json(result.status, { error: result.error });
+    }
+    await invalidatePageCache(["books"]);
+    return reservationView(ctx.circulation, result.value.reservation, ctx.books);
+  },
+);

@@ -74,6 +74,7 @@ export function readGeneratedConfig(appRoot: string): GeneratedCloudflareConfig 
 export const smokeEnv: Record<string, string> = {
   DEMO_ADMIN_PASSWORD: "smoke-admin-password",
   DEMO_EDITOR_PASSWORD: "smoke-editor-password",
+  DEMO_LIBRARIAN_PASSWORD: "smoke-librarian-password",
   DEMO_MEMBER_PASSWORD: "smoke-member-password",
   SESSION_SECRET: "smoke-development-session-secret-0123456789",
 };

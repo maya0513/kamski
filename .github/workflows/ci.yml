@@ -49,7 +49,7 @@ jobs:
           node-version: lts/*
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # 6アプリで共通のはずの設定ファイルがずれていないか検査する。
+      # 7アプリで共通のはずの設定ファイルがずれていないか検査する。
       - name: Check dogfooding app config consistency
         run: node dogfooding/tools/check-app-config.ts
       - name: Cache generated images
@@ -66,10 +66,10 @@ jobs:
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install_args: github:denoland/celld
-      # 6つのドッグフーディングアプリを順に回す。
+      # 7つのドッグフーディングアプリを順に回す。
       - name: Build, test and smoke the dogfooding apps
         run: |
-          for app in articles catalog shop live upload admin; do
+          for app in articles catalog shop live upload admin library; do
             echo "=== dogfooding/$app ==="
             pnpm --filter "@kamski-dogfooding/$app" run build
             pnpm --filter "@kamski-dogfooding/$app" run typecheck
@@ -77,10 +77,10 @@ jobs:
             pnpm --filter "@kamski-dogfooding/$app" run smoke
             pnpm --filter "@kamski-dogfooding/$app" run smoke:workerd
           done
-      # celld スモークは代表3アプリ（KVなし／KVあり）で回す。
+      # celld スモークは代表4アプリ（バインディングなし／D1+KV／D1のみ／KVのみ）で回す。
       - name: Smoke test representative apps on celld
         run: |
-          for app in articles shop admin; do
+          for app in articles shop admin library; do
             echo "=== dogfooding/$app on celld ==="
             pnpm --filter "@kamski-dogfooding/$app" run smoke:celld
           done

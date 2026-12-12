@@ -1,0 +1,77 @@
+import { redirect, requireSession, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { activeLoans, openReservations, overdueDays, sweepExpiredHolds } from "../circulation.ts";
+import { loanView, reservationView } from "../circulation-views.ts";
+import DeskActions from "../islands/DeskActions.tsx";
+import LoanActions from "../islands/LoanActions.tsx";
+import type { AppCtx } from "../kamski.server.ts";
+
+export const mode = "ssr";
+
+export async function load({ ctx, request }: LoadContext<AppCtx>) {
+  const guard = await requireSession(ctx.sessions, request, "/login");
+  if (!guard.ok) {
+    return guard.redirect;
+  }
+  if (guard.session.data.role !== "librarian") {
+    return redirect("/");
+  }
+  sweepExpiredHolds(ctx.circulation, ctx.today());
+  const loans = activeLoans(ctx.circulation);
+  const userName = (userId: string): string =>
+    ctx.users.find((user) => user.id === userId)?.name ?? userId;
+  return {
+    loans: loans.map((loan) => ({
+      ...loanView(loan, ctx.books, ctx.today()),
+      userName: userName(loan.userId),
+    })),
+    overdue: loans.filter((loan) => overdueDays(loan, ctx.today()) > 0).length,
+    reservations: openReservations(ctx.circulation).map((reservation) => ({
+      ...reservationView(ctx.circulation, reservation, ctx.books),
+      userName: userName(reservation.userId),
+    })),
+    today: ctx.today(),
+  };
+}
+
+export default function Desk(props: LoadProps<typeof load>) {
+  return (
+    <main>
+      <h1>Circulation desk</h1>
+      <p>
+        Today is {props.today}. {props.loans.length} active loans, {props.overdue} overdue,{" "}
+        {props.reservations.length} open reservations.
+      </p>
+      <h2>Active loans</h2>
+      {props.loans.length === 0 ? (
+        <p>Nothing is out.</p>
+      ) : (
+        <ul>
+          {props.loans.map((loan) => (
+            <li key={loan.id}>
+              <a href={`/books/${loan.bookSlug}`}>{loan.bookTitle}</a> — {loan.userName}, due{" "}
+              {loan.dueAt}
+              {loan.daysOverdue > 0 ? `, ${loan.daysOverdue} days overdue` : ""}{" "}
+              <LoanActions desk={true} loanId={loan.id} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <h2>Reservations</h2>
+      {props.reservations.length === 0 ? (
+        <p>No open reservations.</p>
+      ) : (
+        <ul>
+          {props.reservations.map((reservation) => (
+            <li key={reservation.id}>
+              <a href={`/books/${reservation.bookSlug}`}>{reservation.bookTitle}</a> —{" "}
+              {reservation.userName}, {reservation.status}
+              {reservation.status === "waiting" ? ` number ${reservation.position}` : ""}
+              {reservation.status === "ready" ? ` until ${reservation.readyUntil}` : ""}
+            </li>
+          ))}
+        </ul>
+      )}
+      <DeskActions />
+    </main>
+  );
+}

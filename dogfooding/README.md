@@ -1,6 +1,6 @@
 # kamski dogfooding apps
 
-Six small, fictional applications built on the kamski framework in this
+Seven small, fictional applications built on the kamski framework in this
 repository. Each one is a separate workspace project that exercises a
 different slice of the framework the way an outside user would, so the
 framework's features are covered in combination, not only in the packages'
@@ -16,11 +16,12 @@ own fixtures.
 | `live/`     | Live Board        | Typed SSE (`sse(...)` + generated client `subscribe`) on the board and per channel, event ids / `retry` / `Last-Event-ID` resume / mid-stream drop and recovery, raw text snapshot, streaming SSR with nested `AsyncBoundary` sections and error fallbacks, hydration triggers (load / idle / visible / media / only), serializer props (`Date` / `Set` / `Map` / `BigInt`), `client.form`, CSP nonce | in-memory session, no variants: the plain shape on Workers too |
 | `upload/`   | Photo Desk        | Multipart bodies, large single uploads and multi-file batches (`v.array(v.file(...))`) with count/total limits, `v.file` size/type validation plus image-header dimension reading, raw SVG thumbnail cards, build-time image variants, `v.coerce` fields, form controls with per-field errors, hydration triggers (load / idle / visible / media / only), serializer props, `csp: false`, session/CSRF | SQLite session on Node, D1 session variant on Workers, no page cache |
 | `admin/` | Admin Console | Endpoint declarations with a role hierarchy (viewer < member < admin) composed from requirements, audit log with raw CSV export, OpenAPI generation, pagination and search over 240 records, page cache + tag invalidation, observation hooks, `requireSession` page guard, `SameSite=Strict` + `__Host-` session cookies | SQLite session + SQLite page cache on Node, D1 variants on Workers |
+| `library/` | Maple Street Library | Content collections with typed references in every direction (book → author, book → subcategory → parent category, book → series → author) resolved in `data.ts`, SSG author/category pages, SSR book list/detail with live availability, endpoint declarations for circulation (borrow / reserve / return / renew / cancel / mark lost) with due-date arithmetic, overdue fines, reservation queue promotion and hold expiry, role hierarchy (member < librarian), page cache with mutation-driven tag invalidation, OpenAPI, frontend middleware, declared CSP | in-memory session, SQLite page cache on Node, KV page cache on Workers |
 
 The Cloudflare output shapes are covered across the set: no bindings
 (`articles`, `catalog`, `live`), one D1 binding (`upload`), one D1 binding
-and one KV binding (`shop`), and one D1 binding shared by both stores
-(`admin`).
+and one KV binding (`shop`), one D1 binding shared by both stores
+(`admin`), and one KV binding with no D1 (`library`).
 
 ## Running
 
@@ -40,17 +41,20 @@ Swap `shop` for any app name. Demo accounts, where an app has login, are in
 that app's README and on its login page. All domains, people, and data are
 invented. Product catalogs are seed data; shop stock, coupons, and orders persist
 in its SQLite/D1 database, and admin records, roles, and the audit log
-are in-memory per process or isolate.
+are in-memory per process or isolate, as are library loans and
+reservations (seeded relative to the current date).
 
 ## Secrets, demo passwords, and login rate limiting
 
-`shop`, `upload`, and `admin` have login; `live` has a session and a display
-name. Those four apps read the session secret from the `SESSION_SECRET`
-environment variable. The login apps also read each demo account password
-from an environment variable: `DEMO_ADMIN_PASSWORD` and
+`shop`, `upload`, `admin`, and `library` have login; `live` has a session
+and a display name. Those five apps read the session secret from the
+`SESSION_SECRET` environment variable. The login apps also read each demo
+account password from an environment variable: `DEMO_ADMIN_PASSWORD` and
 `DEMO_MEMBER_PASSWORD` in `shop` and `admin`, `DEMO_VIEWER_PASSWORD` in
-`admin`, and `DEMO_EDITOR_PASSWORD` and
-`DEMO_MEMBER_PASSWORD` in `upload`. `shop` and `admin` also read
+`admin`, `DEMO_EDITOR_PASSWORD` and `DEMO_MEMBER_PASSWORD` in `upload`,
+and `DEMO_LIBRARIAN_PASSWORD` and `DEMO_MEMBER_PASSWORD` in `library`
+(the two library member accounts share the member override). `shop`,
+`admin`, and `library` also read
 `SESSION_SECRET_PREVIOUS`: while it is set, session cookies and CSRF
 tokens issued under that previous secret keep verifying, so a rotation
 does not sign everyone out. The seed data in `data.ts` holds each
@@ -117,7 +121,7 @@ enforced by the thresholds in the app's `vite.config.ts`. Workers variant
 files (`*.workers.ts`) are excluded from coverage and are verified by the
 variant type assertions, the workerd smoke, and the celld smoke instead.
 
-The per-app config files that are meant to be identical across the six apps (`tsconfig.json`, `vite.config.ts`, `.gitignore`, and `package.json` apart from the name and smoke ports) are checked for drift by `tools/check-app-config.ts`, which CI runs in the dogfooding job. The same check keeps every `test/dom-helpers.ts` export that more than one app defines identical across those apps, so the copies cannot drift apart silently.
+The per-app config files that are meant to be identical across the seven apps (`tsconfig.json`, `vite.config.ts`, `.gitignore`, and `package.json` apart from the name and smoke ports) are checked for drift by `tools/check-app-config.ts`, which CI runs in the dogfooding job. The same check keeps every `test/dom-helpers.ts` export that more than one app defines identical across those apps, so the copies cannot drift apart silently.
 
 Real-browser behavior that the suites above cannot observe — island
 hydration, client navigation, cart synchronization between islands, cookie
@@ -164,6 +168,9 @@ configuration declares). The `.dev.vars` file and celld's local state
 `.dev.vars` that was already there is put back.
 
 Verified on celld 0.6.3: the frontend-only app with no bindings
-(`articles`), the D1 and KV app (`shop`), and the D1 app (`admin`), including login
-sessions and page cache surviving a celld restart on the same local state. CI runs the celld smoke
-for those three representative apps, providing celld through mise.
+(`articles`), the D1 and KV app (`shop`), the D1 app (`admin`), and the
+KV-only app (`library`), including login sessions and page cache surviving
+a celld restart on the same local state where the stores persist (library
+sessions and loans are in-memory and reset, while its KV page cache
+survives). CI runs the celld smoke for those four representative apps,
+providing celld through mise.

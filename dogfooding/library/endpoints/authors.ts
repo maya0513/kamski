@@ -1,0 +1,20 @@
+import { endpoint, v } from "@kamski-js/backend";
+import { authors } from "../data.ts";
+
+export const authorOutput = v.object({
+  bio: v.string(),
+  born: v.number(),
+  bookCount: v.number(),
+  id: v.string(),
+  name: v.string(),
+});
+
+export default endpoint(
+  {
+    auth: "public",
+    method: "GET",
+    output: v.object({ items: v.array(authorOutput), total: v.number() }),
+    path: "/api/authors",
+  },
+  () => ({ items: authors, total: authors.length }),
+);

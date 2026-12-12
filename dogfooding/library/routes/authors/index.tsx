@@ -1,0 +1,19 @@
+import { authors } from "../../data.ts";
+
+export const mode = "ssg";
+
+export default function Authors() {
+  return (
+    <main>
+      <h1>Authors</h1>
+      <ul>
+        {authors.map((author) => (
+          <li key={author.id}>
+            <a href={`/authors/${author.id}`}>{author.name}</a> (born {author.born},{" "}
+            {author.bookCount} titles on our shelves)
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}

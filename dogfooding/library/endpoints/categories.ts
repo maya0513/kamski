@@ -1,0 +1,21 @@
+import { endpoint, v } from "@kamski-js/backend";
+import { categories } from "../data.ts";
+
+export const categoryOutput = v.object({
+  bookCount: v.number(),
+  description: v.string(),
+  id: v.string(),
+  name: v.string(),
+  parentId: v.union([v.string(), v.null()]),
+  parentName: v.union([v.string(), v.null()]),
+});
+
+export default endpoint(
+  {
+    auth: "public",
+    method: "GET",
+    output: v.object({ items: v.array(categoryOutput), total: v.number() }),
+    path: "/api/categories",
+  },
+  () => ({ items: categories, total: categories.length }),
+);

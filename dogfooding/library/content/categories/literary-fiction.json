@@ -1,0 +1,6 @@
+{
+  "name": "Literary fiction",
+  "description": "Character-first novels and stories.",
+  "position": 2,
+  "parent": "fiction"
+}
