@@ -1,4 +1,4 @@
-import type { D1DatabaseLike } from "@kamski-js/backend";
+import type { D1DatabaseLike, D1Value } from "@kamski-js/backend";
 import {
   checkSchemaVersion,
   SCHEMA_VERSION_SELECT_SQL,
@@ -6,10 +6,34 @@ import {
   SCHEMA_VERSIONS_CREATE_SQL,
 } from "../schema-version.ts";
 import { earliestFromD1Batch, ExpiryTracker } from "./expiry-tracker.ts";
-import { decodeCachedPageRow, type CachedPage, type PageCacheStore } from "./page-cache.ts";
+import {
+  assertTagGenerations,
+  decodeCachedPageRow,
+  type CachedPage,
+  type PageCacheSetOptions,
+  type PageCacheStore,
+} from "./page-cache.ts";
 
 const EARLIEST_EXPIRY_SQL =
   "SELECT expires_at AS earliest FROM page_cache ORDER BY expires_at LIMIT 1";
+
+function generationGuard(
+  tags: readonly string[],
+  snapshot: readonly number[] | undefined,
+): { params: D1Value[]; sql: string } {
+  if (snapshot === undefined || tags.length === 0) {
+    return { params: [], sql: "1 = 1" };
+  }
+  return {
+    params: tags.flatMap((tag, index) => [tag, tag, Number(snapshot[index])]),
+    sql: tags
+      .map(
+        () =>
+          "COALESCE(CASE WHEN typeof((SELECT generation FROM page_cache_tag_generations WHERE tag = ?)) = 'integer' THEN (SELECT generation FROM page_cache_tag_generations WHERE tag = ?) END, 0) = ?",
+      )
+      .join(" AND "),
+  };
+}
 
 async function migrateD1Schema(
   db: D1DatabaseLike,
@@ -54,6 +78,9 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
           "CREATE INDEX IF NOT EXISTS page_cache_tags_key ON page_cache_tags (key)",
         ],
         ["CREATE INDEX IF NOT EXISTS page_cache_expires_at ON page_cache (expires_at)"],
+        [
+          "CREATE TABLE IF NOT EXISTS page_cache_tag_generations (tag TEXT PRIMARY KEY, generation INTEGER NOT NULL)",
+        ],
       ]);
       await db
         .prepare("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)")
@@ -90,8 +117,15 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
     },
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
       await ensureSchema();
-      await db.batch(
-        tags.flatMap((tag) => [
+      await db.batch([
+        ...[...new Set(tags)].map((tag) =>
+          db
+            .prepare(
+              "INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, 1) ON CONFLICT(tag) DO UPDATE SET generation = generation + 1",
+            )
+            .bind(tag),
+        ),
+        ...tags.flatMap((tag) => [
           db
             .prepare(
               "DELETE FROM page_cache WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)",
@@ -103,16 +137,14 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
             )
             .bind(tag),
         ]),
-      );
+      ]);
     },
-    set: async (
-      key: string,
-      value: CachedPage,
-      setOptions: { ttlMs: number; tags: readonly string[] },
-    ): Promise<void> => {
+    set: async (key: string, value: CachedPage, setOptions: PageCacheSetOptions): Promise<void> => {
+      assertTagGenerations(setOptions.tags, setOptions.tagGenerations);
       await ensureSchema();
       const now = Date.now(),
         due = tracker.isDue(now),
+        guard = generationGuard(setOptions.tags, setOptions.tagGenerations),
         results = await db.batch([
           ...(due
             ? [
@@ -126,14 +158,18 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
             : []),
           db
             .prepare(
-              "INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at",
+              `INSERT INTO page_cache (key, value, expires_at) SELECT ?, ?, ? WHERE ${guard.sql} ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at`,
             )
-            .bind(key, JSON.stringify(value), now + setOptions.ttlMs),
-          db.prepare("DELETE FROM page_cache_tags WHERE key = ?").bind(key),
+            .bind(key, JSON.stringify(value), now + setOptions.ttlMs, ...guard.params),
+          db
+            .prepare(`DELETE FROM page_cache_tags WHERE key = ? AND ${guard.sql}`)
+            .bind(key, ...guard.params),
           ...setOptions.tags.map((tag) =>
             db
-              .prepare("INSERT OR IGNORE INTO page_cache_tags (tag, key) VALUES (?, ?)")
-              .bind(tag, key),
+              .prepare(
+                `INSERT OR IGNORE INTO page_cache_tags (tag, key) SELECT ?, ? WHERE ${guard.sql}`,
+              )
+              .bind(tag, key, ...guard.params),
           ),
           ...(due ? [db.prepare(EARLIEST_EXPIRY_SQL)] : []),
         ]);
@@ -142,6 +178,21 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
       } else {
         tracker.observe(now + setOptions.ttlMs);
       }
+    },
+    tagGenerations: async (tags: readonly string[]): Promise<number[]> => {
+      await ensureSchema();
+      if (tags.length === 0) {
+        return [];
+      }
+      const results = await db.batch(
+        tags.map((tag) =>
+          db.prepare("SELECT generation FROM page_cache_tag_generations WHERE tag = ?").bind(tag),
+        ),
+      );
+      return tags.map((_tag, index) => {
+        const generation = results[index]?.results[0]?.generation;
+        return typeof generation === "number" ? generation : 0;
+      });
     },
   };
 }

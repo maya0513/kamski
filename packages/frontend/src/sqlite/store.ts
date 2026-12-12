@@ -1,7 +1,9 @@
 import { ExpiryTracker } from "../routing/expiry-tracker.ts";
 import {
+  assertTagGenerations,
   decodeCachedPageRow,
   type CachedPage,
+  type PageCacheSetOptions,
   type PageCacheStore,
 } from "../routing/page-cache.ts";
 import { openSqliteDriver } from "./driver.ts";
@@ -26,6 +28,9 @@ export function createSqlitePageCacheStore(
       "CREATE INDEX IF NOT EXISTS page_cache_tags_key ON page_cache_tags (key)",
     ],
     ["CREATE INDEX IF NOT EXISTS page_cache_expires_at ON page_cache (expires_at)"],
+    [
+      "CREATE TABLE IF NOT EXISTS page_cache_tag_generations (tag TEXT PRIMARY KEY, generation INTEGER NOT NULL)",
+    ],
   ]);
   driver.exec("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)");
   const select = driver.prepare("SELECT value, expires_at FROM page_cache WHERE key = ?"),
@@ -47,7 +52,17 @@ export function createSqlitePageCacheStore(
     ),
     earliestExpiry = driver.prepare(
       "SELECT expires_at AS earliest FROM page_cache ORDER BY expires_at LIMIT 1",
+    ),
+    selectGeneration = driver.prepare(
+      "SELECT generation FROM page_cache_tag_generations WHERE tag = ?",
+    ),
+    bumpGeneration = driver.prepare(
+      "INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, 1) ON CONFLICT(tag) DO UPDATE SET generation = generation + 1",
     );
+  const generationOf = (tag: string): number => {
+    const generation = selectGeneration.get(tag)?.generation;
+    return typeof generation === "number" ? generation : 0;
+  };
   const tracker = new ExpiryTracker();
   tracker.reset(earliestExpiry.get()?.earliest);
   const remove = (key: string): void => {
@@ -73,29 +88,35 @@ export function createSqlitePageCacheStore(
     },
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
       driver.transact(() => {
+        for (const tag of new Set(tags)) {
+          bumpGeneration.run(tag);
+        }
         for (const tag of tags) {
           removeEntriesWithTag.run(tag);
           removeTagsOfTaggedEntries.run(tag);
         }
       });
     },
-    set: async (
-      key: string,
-      value: CachedPage,
-      setOptions: { ttlMs: number; tags: readonly string[] },
-    ): Promise<void> => {
+    set: async (key: string, value: CachedPage, setOptions: PageCacheSetOptions): Promise<void> => {
+      assertTagGenerations(setOptions.tags, setOptions.tagGenerations);
       const now = Date.now(),
-        due = tracker.isDue(now);
+        due = tracker.isDue(now),
+        snapshot = setOptions.tagGenerations;
       let nextEarliest: unknown = null;
       driver.transact(() => {
         if (due) {
           sweepExpiredTags.run(now);
           sweepEntries.run(now);
         }
-        upsert.run(key, JSON.stringify(value), now + setOptions.ttlMs);
-        removeTags.run(key);
-        for (const tag of setOptions.tags) {
-          insertTag.run(tag, key);
+        if (
+          snapshot === undefined ||
+          setOptions.tags.every((tag, index) => generationOf(tag) === snapshot[index])
+        ) {
+          upsert.run(key, JSON.stringify(value), now + setOptions.ttlMs);
+          removeTags.run(key);
+          for (const tag of setOptions.tags) {
+            insertTag.run(tag, key);
+          }
         }
         if (due) {
           nextEarliest = earliestExpiry.get()?.earliest;
@@ -107,5 +128,7 @@ export function createSqlitePageCacheStore(
         tracker.observe(now + setOptions.ttlMs);
       }
     },
+    tagGenerations: async (tags: readonly string[]): Promise<number[]> =>
+      tags.map((tag) => generationOf(tag)),
   };
 }

@@ -54,6 +54,7 @@ export type {
 export {
   createMemoryPageCacheStore,
   type CachedPage,
+  type PageCacheSetOptions,
   type PageCacheStore,
   type PageCacheStoreDeclaration,
 } from "./routing/page-cache.ts";

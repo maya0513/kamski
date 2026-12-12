@@ -32,7 +32,7 @@ describe("createD1PageCacheStore concurrent initialization", () => {
       third.get("a"),
     ]);
     await expect(first.get("b")).resolves.toEqual(cachedPage("two"));
-    expect(schemaVersion(compat)).toBe(2);
+    expect(schemaVersion(compat)).toBe(3);
     compat.close();
   });
 
@@ -58,7 +58,7 @@ describe("createD1PageCacheStore concurrent initialization", () => {
       second.set("b", cachedPage("two"), { tags: [], ttlMs: 60_000 }),
     ]);
     await expect(second.get("a")).resolves.toEqual(cachedPage("one"));
-    expect(schemaVersion(compat)).toBe(2);
+    expect(schemaVersion(compat)).toBe(3);
     compat.close();
   });
 
@@ -81,7 +81,7 @@ describe("createD1PageCacheStore concurrent initialization", () => {
     failMigration = false;
     await store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
     await expect(store.get("a")).resolves.toEqual(cachedPage("one"));
-    expect(schemaVersion(compat)).toBe(2);
+    expect(schemaVersion(compat)).toBe(3);
     compat.close();
   });
 

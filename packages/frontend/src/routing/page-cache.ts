@@ -17,6 +17,7 @@ function defaultSizeOf(value: unknown): number {
 
 export class PageCache<T> {
   private readonly entries = new Map<string, CacheEntry<T>>();
+  private readonly generations = new Map<string, number>();
   private readonly keysByTag = new Map<string, Set<string>>();
   private readonly maxEntries: number;
   private readonly maxBytes: number;
@@ -69,11 +70,28 @@ export class PageCache<T> {
     return entry.value;
   }
 
+  public tagGenerations(tags: readonly string[]): number[] {
+    return tags.map((tag) => this.generations.get(tag) ?? 0);
+  }
+
   public set(
     key: string,
     value: T,
-    options: { ttlMs: number; tags: readonly string[]; now: number },
+    options: {
+      ttlMs: number;
+      tags: readonly string[];
+      now: number;
+      tagGenerations?: readonly number[] | undefined;
+    },
   ): void {
+    assertTagGenerations(options.tags, options.tagGenerations);
+    const snapshot = options.tagGenerations;
+    if (
+      snapshot !== undefined &&
+      options.tags.some((tag, index) => (this.generations.get(tag) ?? 0) !== snapshot[index])
+    ) {
+      return;
+    }
     const bytes = this.sizeOf(value),
       previous = this.entries.get(key);
     if (previous !== undefined) {
@@ -105,6 +123,9 @@ export class PageCache<T> {
   }
 
   public invalidateTags(tags: readonly string[]): void {
+    for (const tag of new Set(tags)) {
+      this.generations.set(tag, (this.generations.get(tag) ?? 0) + 1);
+    }
     for (const tag of tags) {
       const keys = this.keysByTag.get(tag);
       if (keys !== undefined) {
@@ -165,14 +186,34 @@ export interface CachedPage {
   page: RenderedPage;
 }
 
+export interface PageCacheSetOptions {
+  ttlMs: number;
+  tags: readonly string[];
+  tagGenerations?: readonly number[] | undefined;
+}
+
 export interface PageCacheStore {
   get(key: string): Promise<CachedPage | undefined>;
-  set(
-    key: string,
-    value: CachedPage,
-    options: { ttlMs: number; tags: readonly string[] },
-  ): Promise<void>;
+  set(key: string, value: CachedPage, options: PageCacheSetOptions): Promise<void>;
   invalidateTags(tags: readonly string[]): Promise<void>;
+  tagGenerations?: ((tags: readonly string[]) => Promise<number[]>) | undefined;
+}
+
+export function assertTagGenerations(
+  tags: readonly string[],
+  tagGenerations: readonly number[] | undefined,
+): void {
+  if (tagGenerations === undefined) {
+    return;
+  }
+  if (
+    tagGenerations.length !== tags.length ||
+    tagGenerations.some((generation) => !Number.isInteger(generation) || generation < 0)
+  ) {
+    throw new TypeError(
+      "page cache tagGenerations must hold one non-negative integer generation per tag",
+    );
+  }
 }
 
 export type PageCacheStoreDeclaration = PageCacheStore | ((env: unknown) => PageCacheStore);
@@ -197,13 +238,16 @@ export function createMemoryPageCacheStore(
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
       cache.invalidateTags(tags);
     },
-    set: async (
-      key: string,
-      value: CachedPage,
-      options: { ttlMs: number; tags: readonly string[] },
-    ): Promise<void> => {
-      cache.set(key, value, { now: Date.now(), tags: options.tags, ttlMs: options.ttlMs });
+    set: async (key: string, value: CachedPage, options: PageCacheSetOptions): Promise<void> => {
+      cache.set(key, value, {
+        now: Date.now(),
+        tagGenerations: options.tagGenerations,
+        tags: options.tags,
+        ttlMs: options.ttlMs,
+      });
     },
+    tagGenerations: async (tags: readonly string[]): Promise<number[]> =>
+      cache.tagGenerations(tags),
   };
 }
 
@@ -246,21 +290,25 @@ export function createPrefixedPageCacheStore(
   store: PageCacheStore,
   prefix: string,
 ): PageCacheStore {
+  const innerTagGenerations = store.tagGenerations;
   return {
     get: async (key: string): Promise<CachedPage | undefined> => store.get(`${prefix}${key}`),
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
       await store.invalidateTags(tags.map((tag) => `${prefix}${tag}`));
     },
-    set: async (
-      key: string,
-      value: CachedPage,
-      options: { ttlMs: number; tags: readonly string[] },
-    ): Promise<void> => {
+    set: async (key: string, value: CachedPage, options: PageCacheSetOptions): Promise<void> => {
       await store.set(`${prefix}${key}`, value, {
+        tagGenerations: options.tagGenerations,
         tags: options.tags.map((tag) => `${prefix}${tag}`),
         ttlMs: options.ttlMs,
       });
     },
+    ...(innerTagGenerations === undefined
+      ? {}
+      : {
+          tagGenerations: async (tags: readonly string[]): Promise<number[]> =>
+            innerTagGenerations(tags.map((tag) => `${prefix}${tag}`)),
+        }),
   };
 }
 

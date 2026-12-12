@@ -101,7 +101,10 @@ describe("serverEntrySource runtime wiring", () => {
       "if (cacheEntry !== undefined && requestMayUseCache(request, cacheEntry.declaration)) {",
     );
     expect(source).toContain(
-      "await store.set(key, result, { tags: cacheEntry.declaration.tags, ttlMs: cacheEntry.declaration.ttlMs });",
+      "const tagGenerations = store.tagGenerations === undefined ? undefined : await store.tagGenerations(cacheEntry.declaration.tags);",
+    );
+    expect(source).toContain(
+      "await store.set(key, result, { tagGenerations, tags: cacheEntry.declaration.tags, ttlMs: cacheEntry.declaration.ttlMs });",
     );
   });
 

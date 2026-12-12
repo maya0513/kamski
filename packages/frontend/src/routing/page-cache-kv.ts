@@ -1,5 +1,11 @@
 import type { KvNamespaceLike } from "@kamski-js/backend";
-import { validateCachedPage, type CachedPage, type PageCacheStore } from "./page-cache.ts";
+import {
+  assertTagGenerations,
+  validateCachedPage,
+  type CachedPage,
+  type PageCacheSetOptions,
+  type PageCacheStore,
+} from "./page-cache.ts";
 
 export interface KvPageCacheStoreOptions {
   prefix?: string;
@@ -20,6 +26,20 @@ export function createKvPageCacheStore(
   const prefix = options?.prefix ?? "page-cache:";
   const entryKey = (key: string): string => `${prefix}entry:${key}`;
   const tagKey = (tag: string): string => `${prefix}tag:${tag}`;
+  const generationKey = (tag: string): string => `${prefix}generation:${tag}`;
+
+  const readGeneration = async (tag: string): Promise<number> => {
+    const raw = await kv.get(generationKey(tag));
+    if (raw === null) {
+      return 0;
+    }
+    const generation = Number(raw);
+    if (!Number.isInteger(generation) || generation < 0) {
+      await kv.delete(generationKey(tag));
+      return 0;
+    }
+    return generation;
+  };
 
   const readEnvelope = async (key: string): Promise<Envelope | undefined> => {
     const raw = await kv.get(entryKey(key));
@@ -61,6 +81,9 @@ export function createKvPageCacheStore(
       return envelope?.value;
     },
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
+      for (const tag of new Set(tags)) {
+        await kv.put(generationKey(tag), String((await readGeneration(tag)) + 1));
+      }
       for (const tag of tags) {
         const keys = await readTagIndex(tag);
         for (const key of keys) {
@@ -72,11 +95,16 @@ export function createKvPageCacheStore(
         await kv.delete(tagKey(tag));
       }
     },
-    set: async (
-      key: string,
-      value: CachedPage,
-      setOptions: { ttlMs: number; tags: readonly string[] },
-    ): Promise<void> => {
+    set: async (key: string, value: CachedPage, setOptions: PageCacheSetOptions): Promise<void> => {
+      assertTagGenerations(setOptions.tags, setOptions.tagGenerations);
+      const snapshot = setOptions.tagGenerations;
+      if (snapshot !== undefined) {
+        for (const [index, tag] of setOptions.tags.entries()) {
+          if ((await readGeneration(tag)) !== snapshot[index]) {
+            return;
+          }
+        }
+      }
       const previous = await readEnvelope(key);
       if (previous !== undefined) {
         for (const tag of previous.tags) {
@@ -103,6 +131,13 @@ export function createKvPageCacheStore(
           await writeTagIndex(tag, [...keys, key]);
         }
       }
+    },
+    tagGenerations: async (tags: readonly string[]): Promise<number[]> => {
+      const generations: number[] = [];
+      for (const tag of tags) {
+        generations.push(await readGeneration(tag));
+      }
+      return generations;
     },
   };
 }
