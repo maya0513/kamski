@@ -18,13 +18,29 @@ export interface SqliteDriver {
 
 const BUSY_TIMEOUT_MS = 5000;
 
+export function enableWalMode(db: DatabaseSync, timeoutMs: number = BUSY_TIMEOUT_MS): void {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      db.prepare("PRAGMA journal_mode = WAL").get();
+      return;
+    } catch (error) {
+      const locked = error instanceof Error && error.message.includes("database is locked");
+      if (!locked || Date.now() >= deadline) {
+        throw error;
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    }
+  }
+}
+
 export function openSqliteDriver(path: string): SqliteDriver {
   if (path !== ":memory:" && !path.startsWith("file:")) {
     mkdirSync(dirname(path), { recursive: true });
   }
   const db = new DatabaseSync(path);
-  db.exec("PRAGMA journal_mode = WAL");
   db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+  enableWalMode(db);
   return {
     close: (): void => {
       db.close();

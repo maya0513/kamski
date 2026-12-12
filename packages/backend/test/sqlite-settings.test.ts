@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
+import { enableWalMode } from "../src/sqlite/driver.ts";
 import { createSqliteSessionStore, type SqliteSessionStore } from "../src/sqlite/store.ts";
 
 interface Data {
@@ -78,6 +79,84 @@ describe("createSqliteSessionStore database settings", () => {
       expiresAt: undefined,
     });
     temp.cleanup();
+  });
+});
+
+describe("enableWalMode", () => {
+  it("waits out a competing writer on a database that is not in WAL mode yet", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kamski-sqlite-wal-")),
+      path = join(dir, "sessions.db"),
+      seed = new DatabaseSync(path);
+    seed.exec("CREATE TABLE seed (x)");
+    seed.close();
+    const ready = join(dir, "locked"),
+      script = join(dir, "lock.mjs");
+    writeFileSync(
+      script,
+      [
+        'import { writeFileSync } from "node:fs";',
+        'import { DatabaseSync } from "node:sqlite";',
+        "const db = new DatabaseSync(process.argv[2]);",
+        'db.exec("BEGIN IMMEDIATE");',
+        'db.exec("INSERT INTO seed VALUES (1)");',
+        'writeFileSync(process.argv[3], "locked");',
+        "setTimeout(() => {",
+        '  db.exec("COMMIT");',
+        "  db.close();",
+        "}, 300);",
+        "",
+      ].join("\n"),
+    );
+    const child = spawn(process.execPath, [script, path, ready], { stdio: "ignore" }),
+      exited = new Promise<void>((resolvePromise) => {
+        child.once("exit", () => {
+          resolvePromise();
+        });
+      });
+    while (!existsSync(ready)) {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+    }
+    const store = createSqliteSessionStore<Data>({ path });
+    await exited;
+    const db = new DatabaseSync(path);
+    try {
+      expect(db.prepare("PRAGMA journal_mode").get()?.journal_mode).toBe("wal");
+    } finally {
+      db.close();
+      store.close();
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  it("gives up after the timeout while the database stays locked", () => {
+    const dir = mkdtempSync(join(tmpdir(), "kamski-sqlite-wal-")),
+      path = join(dir, "sessions.db"),
+      holder = new DatabaseSync(path);
+    holder.exec("CREATE TABLE seed (x)");
+    holder.exec("BEGIN IMMEDIATE");
+    holder.exec("INSERT INTO seed VALUES (1)");
+    const contender = new DatabaseSync(path);
+    try {
+      expect(() => {
+        enableWalMode(contender, 50);
+      }).toThrow("database is locked");
+    } finally {
+      contender.close();
+      holder.exec("COMMIT");
+      holder.close();
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  it("passes through errors other than a locked database", () => {
+    const broken = {
+      prepare: (): never => {
+        throw new Error("boom");
+      },
+    };
+    expect(() => {
+      enableWalMode(broken as never);
+    }).toThrow("boom");
   });
 });
 
