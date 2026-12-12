@@ -1,5 +1,6 @@
 import { join, resolve } from "node:path";
 import { listen, type ListenOptions, type ServerHandle } from "@kamski-js/backend/node";
+import { staticContentSecurityPolicy } from "../routing/csp.ts";
 import { createRuntimeHandler } from "../routing/runtime.ts";
 import { buildRuntimeApp } from "./built-app.ts";
 import { createStaticResolver } from "./static-files.ts";
@@ -16,7 +17,12 @@ export async function startServer(
 ): Promise<ServerHandle> {
   const root = resolve(rootInput);
   const { config, runtimeApp } = await buildRuntimeApp(root),
-    handler = createRuntimeHandler(runtimeApp, createStaticResolver(join(root, config.outDir)));
+    handler = createRuntimeHandler(
+      runtimeApp,
+      createStaticResolver(join(root, config.outDir), undefined, {
+        csp: staticContentSecurityPolicy(config.csp),
+      }),
+    );
   const server = await listen(handler, options);
   return server;
 }

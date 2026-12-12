@@ -9,6 +9,7 @@ export interface RuntimeRendered {
 }
 
 export interface RuntimeStreamResult {
+  nonce?: string;
   title: string;
   meta: PageMeta | undefined;
   body: AsyncGenerator<string, IslandInstance[], undefined>;

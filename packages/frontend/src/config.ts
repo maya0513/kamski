@@ -1,4 +1,5 @@
 import type { OpenApiOptions } from "@kamski-js/backend";
+import { validateCspConfig, type CspConfig } from "./routing/csp.ts";
 
 export interface KamskiConfig {
   routesDir: string;
@@ -14,6 +15,7 @@ export interface KamskiConfig {
   site?: string;
   images?: { widths?: number[]; quality?: number; transformer?: string };
   clientNavigation?: boolean;
+  csp?: CspConfig;
   openapi?: OpenApiOptions & { file?: string };
   cloudflare?: { kvBindings?: string[]; d1Bindings?: string[] };
 }
@@ -62,6 +64,7 @@ const CONFIG_KEYS = new Set([
   "site",
   "images",
   "clientNavigation",
+  "csp",
   "openapi",
   "cloudflare",
 ]);
@@ -264,6 +267,9 @@ export function resolveConfig(partial?: Partial<KamskiConfig>): KamskiConfig {
   assertNonEmptyString("lang", merged.lang);
   if (merged.clientNavigation !== undefined && typeof merged.clientNavigation !== "boolean") {
     throw new Error("kamski config: clientNavigation must be a boolean");
+  }
+  if (merged.csp !== undefined) {
+    merged.csp = validateCspConfig(merged.csp);
   }
   if (merged.site !== undefined) {
     merged.site = normalizeSite(merged.site);

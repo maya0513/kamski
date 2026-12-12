@@ -9,18 +9,25 @@ import {
 } from "../routing/page-response.ts";
 import type { DevState } from "./dev-context.ts";
 
-const VITE_CLIENT_SCRIPT = '<script type="module" src="/@vite/client"></script>';
 export const RELOAD_PATH = "/__kamski/reload";
-const RELOAD_SCRIPT = `<script>new EventSource("${RELOAD_PATH}").addEventListener("message", () => { location.reload(); });</script>`;
+
+function devScripts(nonce: string | undefined): string {
+  const attr = nonce === undefined ? "" : ` nonce="${nonce}"`;
+  return (
+    `<script type="module" src="/@vite/client"${attr}></script>` +
+    `<script${attr}>new EventSource("${RELOAD_PATH}").addEventListener("message", () => { location.reload(); });</script>`
+  );
+}
 
 type RenderOutcome = Awaited<ReturnType<ServerEntryModule["renderRoute"]>>;
 
 function devPageOptions(state: DevState, loaderSrc: string): PageResponseOptions {
   return {
     config: state.config,
+    dev: true,
     loaderSrc,
-    transformHtml: (html: string): string =>
-      html.replace("</body>", `${VITE_CLIENT_SCRIPT}${RELOAD_SCRIPT}</body>`),
+    transformHtml: (html: string, nonce: string | undefined): string =>
+      html.replace("</body>", `${devScripts(nonce)}</body>`),
   };
 }
 

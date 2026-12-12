@@ -9,6 +9,7 @@ import { assertServerEntryModule, type ServerEntryModule } from "./server-entry-
 import type { FeedOutput } from "./feed.ts";
 import type { KamskiConfig } from "../config.ts";
 import { prepareBuildInputs } from "./prepare-build.ts";
+import { staticContentSecurityPolicy } from "../routing/csp.ts";
 import { writeStaticHeadersFile } from "./headers-file.ts";
 import { prepareWorkDir, writeCloudflareOutput } from "../server/cloudflare-files.ts";
 import {
@@ -119,7 +120,13 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   });
   await Promise.all([
     copyPublicFiles({ files: publicFiles, outDir, publicDir: config.publicDir, root, written }),
-    writeStaticHeadersFile({ outDir, root, userSource: userHeadersSource, written }),
+    writeStaticHeadersFile({
+      csp: staticContentSecurityPolicy(config.csp),
+      outDir,
+      root,
+      userSource: userHeadersSource,
+      written,
+    }),
   ]);
   await Promise.all([
     writeOutDirExtras({

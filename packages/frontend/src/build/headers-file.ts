@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { HEADERS_FILE_RULES } from "../routing/security-headers.ts";
+import { headersFileRules } from "../routing/security-headers.ts";
 import { writeTrackedFile } from "./write-file.ts";
 
 function userManagedHeaders(source: string): Set<string> {
@@ -13,13 +13,15 @@ function userManagedHeaders(source: string): Set<string> {
   return names;
 }
 
-export function staticHeadersSource(userSource: string | null): string {
+export function staticHeadersSource(userSource: string | null, csp?: string): string {
   const user = userSource ?? "",
     managed = userManagedHeaders(user),
-    blocks = HEADERS_FILE_RULES.map((rule) => ({
-      pattern: rule.pattern,
-      headers: rule.headers.filter(([name]) => !managed.has(name.toLowerCase())),
-    })).filter((rule) => rule.headers.length > 0);
+    blocks = headersFileRules(csp)
+      .map((rule) => ({
+        pattern: rule.pattern,
+        headers: rule.headers.filter(([name]) => !managed.has(name.toLowerCase())),
+      }))
+      .filter((rule) => rule.headers.length > 0);
   if (blocks.length === 0) {
     return user;
   }
@@ -39,13 +41,14 @@ export function staticHeadersSource(userSource: string | null): string {
 }
 
 export async function writeStaticHeadersFile(args: {
+  csp?: string | undefined;
   root: string;
   outDir: string;
   userSource: string | null;
   written: string[];
 }): Promise<void> {
   await writeTrackedFile({
-    content: staticHeadersSource(args.userSource),
+    content: staticHeadersSource(args.userSource, args.csp),
     root: args.root,
     target: join(args.outDir, "_headers"),
     written: args.written,

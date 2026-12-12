@@ -44,11 +44,18 @@ function hitFor(candidate: string, body: Uint8Array): StaticHit {
 const MAX_CACHE_ENTRIES = 512;
 export const MAX_STATIC_CACHE_BYTES = 32 * 1024 * 1024;
 
+export interface StaticResolverOptions {
+  csp?: string | undefined;
+  maxCacheBytes?: number | undefined;
+}
+
 export function createStaticResolver(
   outDir: string,
   read: StaticFileReader = readFileOrNull,
-  maxCacheBytes: number = MAX_STATIC_CACHE_BYTES,
+  options?: StaticResolverOptions,
 ): StaticResolver {
+  const maxCacheBytes = options?.maxCacheBytes ?? MAX_STATIC_CACHE_BYTES,
+    csp = options?.csp;
   const cache = new Map<string, StaticHit | null>();
   let cacheBytes = 0;
   const probe = async (pathname: string): Promise<StaticHit | null> => {
@@ -76,7 +83,7 @@ export function createStaticResolver(
   const respond = (hit: StaticHit | null): Response | null =>
     hit === null
       ? null
-      : new Response(hit.body, { headers: staticHeaders(hit.contentType), status: 200 });
+      : new Response(hit.body, { headers: staticHeaders(hit.contentType, csp), status: 200 });
   const store = (pathname: string, hit: StaticHit | null): void => {
     const bytes = hit?.body.byteLength ?? 0;
     if (bytes > maxCacheBytes) {

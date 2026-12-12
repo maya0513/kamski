@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { zones as seedZones } from "../data.ts";
 import config from "../kamski.config.ts";
-import { createCtx, cspNonce } from "../kamski.server.ts";
-import { nonceFor } from "../lib/csp.ts";
+import { createCtx } from "../kamski.server.ts";
 import middleware from "../routes/_middleware.ts";
 import { call, cookieRequest, makeApp, saveDisplayName } from "./helpers.ts";
 
@@ -26,16 +25,6 @@ describe("createCtx", () => {
     expect(seedZones[0]?.openTasks).toBe(3);
     expect(createCtx().zones[0]?.openTasks).toBe(3);
     expect(ctx.sessions).toBe(createCtx().sessions);
-  });
-});
-
-describe("cspNonce", () => {
-  it("hands the framework the same per-request nonce the middleware stamps", () => {
-    const request = new Request("http://localhost/");
-    const first = cspNonce(request);
-    expect(first).toBe(nonceFor(request));
-    expect(cspNonce(request)).toBe(first);
-    expect(cspNonce(new Request("http://localhost/"))).not.toBe(first);
   });
 });
 
@@ -104,36 +93,29 @@ describe("middleware", () => {
     expect(response.headers.get("location")).toBe("/");
   });
 
-  it("stamps the board header and no CSP on non-HTML responses", async () => {
+  it("stamps the board header on non-HTML responses", async () => {
     const response = await middleware(
       new Request("http://localhost/api/board/events"),
       async () => new Response("ok"),
     );
     expect(response.headers.get("x-live-board")).toBe("dogfooding");
-    expect(response.headers.get("content-security-policy")).toBeNull();
     expect(await response.text()).toBe("ok");
   });
 
-  it("stamps no CSP when the response has no content type", async () => {
+  it("stamps the board header on HTML responses and leaves the framework CSP in place", async () => {
     const response = await middleware(
-      new Request("http://localhost/empty"),
-      async () => new Response(null, { status: 204 }),
-    );
-    expect(response.headers.get("x-live-board")).toBe("dogfooding");
-    expect(response.headers.get("content-security-policy")).toBeNull();
-  });
-
-  it("serves HTML responses under a script CSP keyed to the request nonce", async () => {
-    const request = new Request("http://localhost/");
-    const response = await middleware(
-      request,
+      new Request("http://localhost/"),
       async () =>
         new Response("<html></html>", {
-          headers: { "content-type": "text/html; charset=utf-8" },
+          headers: {
+            "content-security-policy": "script-src 'self' 'nonce-framework'",
+            "content-type": "text/html; charset=utf-8",
+          },
         }),
     );
+    expect(response.headers.get("x-live-board")).toBe("dogfooding");
     expect(response.headers.get("content-security-policy")).toBe(
-      `script-src 'self' 'nonce-${nonceFor(request)}'`,
+      "script-src 'self' 'nonce-framework'",
     );
   });
 });

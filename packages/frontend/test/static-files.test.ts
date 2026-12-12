@@ -83,7 +83,7 @@ describe("createStaticResolver", () => {
         [join(outDir, "b.txt")]: "12345",
         [join(outDir, "big.txt")]: "12345678901",
       }),
-      resolve = createStaticResolver(outDir, read, 9);
+      resolve = createStaticResolver(outDir, read, { maxCacheBytes: 9 });
     expect((await resolve("/a.txt", requestFor("/a.txt")))?.status).toBe(200);
     expect((await resolve("/b.txt", requestFor("/b.txt")))?.status).toBe(200);
     const afterBoth = paths.length;
@@ -101,7 +101,7 @@ describe("createStaticResolver", () => {
         [join(outDir, "b.txt")]: "12345",
         [join(outDir, "c.txt")]: "12345",
       }),
-      resolveEvicting = createStaticResolver(outDir, evicting.read, 9);
+      resolveEvicting = createStaticResolver(outDir, evicting.read, { maxCacheBytes: 9 });
     expect(await resolveEvicting("/missing.txt", requestFor("/missing.txt"))).toBeNull();
     expect((await resolveEvicting("/b.txt", requestFor("/b.txt")))?.status).toBe(200);
     expect((await resolveEvicting("/c.txt", requestFor("/c.txt")))?.status).toBe(200);

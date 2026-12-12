@@ -3,6 +3,7 @@ import { extname, join } from "node:path";
 import type { DevContext } from "./dev-context.ts";
 import { textResponse } from "../routing/page-response.ts";
 import { staticFileCandidates } from "../routing/runtime.ts";
+import { staticContentSecurityPolicy } from "../routing/csp.ts";
 import { staticHeaders, textHeaders } from "../routing/security-headers.ts";
 import { MIME_TYPES, readFileOrNull } from "../server/static-files.ts";
 
@@ -11,7 +12,7 @@ export function sendText(res: ServerResponse, status: number, body: string): voi
   res.end(body);
 }
 
-async function fileResponse(dir: string, rel: string): Promise<Response | null> {
+async function fileResponse(dir: string, rel: string, csp?: string): Promise<Response | null> {
   const target = join(dir, rel),
     body = await readFileOrNull(target);
   if (body === null) {
@@ -19,7 +20,7 @@ async function fileResponse(dir: string, rel: string): Promise<Response | null> 
   }
   const contentType = MIME_TYPES[extname(target)] ?? "application/octet-stream";
   return new Response(new Uint8Array(body), {
-    headers: staticHeaders(contentType),
+    headers: staticHeaders(contentType, csp),
     status: 200,
   });
 }
@@ -70,14 +71,15 @@ export async function devGeneratedAndPublicResponse(
     return generated;
   }
   const publicDir = join(ctx.root, ctx.config.publicDir),
+    csp = staticContentSecurityPolicy(ctx.config.csp, true),
     [firstCandidate, ...rest] = staticFileCandidates(pathname),
-    first = await fileResponse(publicDir, firstCandidate);
+    first = await fileResponse(publicDir, firstCandidate, csp);
   if (first !== null || rest.length === 0) {
     return first;
   }
   const attempts = await Promise.all(
     rest.map(async (candidate) => {
-      const response = await fileResponse(publicDir, candidate);
+      const response = await fileResponse(publicDir, candidate, csp);
       return response;
     }),
   );

@@ -11,28 +11,34 @@ async function appendServerExport(app: string, line: string): Promise<void> {
   await writeFile(file, `${current}\n${line}\n`);
 }
 
-describe("streaming pages with a server file cspNonce", () => {
-  it("puts the nonce on the swap and patch scripts of a streamed page", async () => {
+describe("streaming pages under the framework CSP nonce", () => {
+  it("stamps one fresh nonce on the swap, patch, and tail scripts and the header", async () => {
     const app = await copyFixture("mini-stream");
-    await appendServerExport(app, 'export function cspNonce(): string { return "test-nonce"; }');
     await buildApp(app);
     const server = await startServer(app, { port: 0 });
     try {
       const response = await fetch(`http://127.0.0.1:${server.port}/live`);
       expect(response.status).toBe(200);
+      const policy = response.headers.get("content-security-policy") ?? "",
+        nonce = /'nonce-(?<nonce>[^']+)'/u.exec(policy)?.groups?.nonce;
+      expect(nonce).toMatch(/^[A-Za-z0-9_-]{22}$/u);
+      expect(policy).toContain(`script-src 'self' 'nonce-${nonce}'`);
       const body = await response.text();
-      expect(body).toContain('<script nonce="test-nonce">globalThis.__kamskiAsync=');
+      expect(body).toContain(`<script nonce="${nonce}">globalThis.__kamskiAsync=`);
       expect(body).not.toContain("<script>globalThis.__kamskiAsync=");
-      expect(body).toContain('<script nonce="test-nonce">globalThis.__kamskiAsync(0)</script>');
+      expect(body).toContain(`<script nonce="${nonce}">globalThis.__kamskiAsync(0)</script>`);
       expect(body).toContain("slow content");
+      const second = await fetch(`http://127.0.0.1:${server.port}/live`);
+      expect(second.headers.get("content-security-policy")).not.toBe(policy);
+      await second.text();
     } finally {
       await server.close();
     }
   }, 60_000);
 
-  it("rejects a server file whose cspNonce is not a function", async () => {
+  it("rejects a server file that still exports cspNonce", async () => {
     const app = await copyFixture("mini-stream");
-    await appendServerExport(app, 'export const cspNonce = "not-a-function";');
-    await expect(buildApp(app)).rejects.toThrow("kamski server file cspNonce must be a function");
+    await appendServerExport(app, 'export function cspNonce(): string { return "test-nonce"; }');
+    await expect(buildApp(app)).rejects.toThrow("kamski server file cspNonce is no longer used");
   }, 60_000);
 });

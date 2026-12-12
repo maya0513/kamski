@@ -40,6 +40,7 @@ export interface DocumentOptions {
   loaderSrc?: string;
   navigationSrc?: string | undefined;
   meta?: PageMeta | undefined;
+  scriptNonce?: string | undefined;
 }
 
 export interface DocumentParts {
@@ -69,7 +70,8 @@ export function documentHead(options: Omit<DocumentOptions, "page">): string {
 }
 
 export function documentTail(options: DocumentOptions): string {
-  const { page } = options;
+  const { page } = options,
+    nonce = options.scriptNonce === undefined ? "" : ` nonce="${escapeAttr(options.scriptNonce)}"`;
   let tail = "\n";
   if (page.islands.length > 0) {
     if (options.loaderSrc === undefined) {
@@ -80,11 +82,11 @@ export function documentTail(options: DocumentOptions): string {
         ? serialized.replaceAll("<", String.raw`\u003c`)
         : serialized;
     tail +=
-      `<script type="application/json" data-kamski-payload>${payload}</script>\n` +
-      `<script type="module" src="${escapeAttr(options.loaderSrc)}"></script>\n`;
+      `<script type="application/json" data-kamski-payload${nonce}>${payload}</script>\n` +
+      `<script type="module" src="${escapeAttr(options.loaderSrc)}"${nonce}></script>\n`;
   }
   if (options.navigationSrc !== undefined) {
-    tail += `<script type="module" src="${escapeAttr(options.navigationSrc)}"></script>\n`;
+    tail += `<script type="module" src="${escapeAttr(options.navigationSrc)}"${nonce}></script>\n`;
   }
   tail += "</body>\n</html>\n";
   return tail;

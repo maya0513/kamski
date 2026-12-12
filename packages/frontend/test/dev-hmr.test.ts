@@ -70,7 +70,9 @@ describe("dev server HMR", () => {
     const res = await fetch(`${base}/`);
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain('<script type="module" src="/@vite/client"></script>');
+    expect(html).toMatch(
+      /<script type="module" src="\/@vite\/client" nonce="[A-Za-z0-9_-]+"><\/script>/u,
+    );
     expect(html).toContain("/__kamski/reload");
   });
 

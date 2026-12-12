@@ -14,6 +14,7 @@ function pageOutcome(bodyHtml: string): PageOutcome {
 
 function fakeState(options: {
   clientNavigation?: boolean;
+  csp?: boolean;
   hasNotfound?: boolean;
   renderRoute?(pattern: string): Promise<PageOutcome>;
   calls?: string[];
@@ -26,7 +27,10 @@ function fakeState(options: {
       : options.renderRoute(pattern);
   };
   return {
-    config: resolveConfig({ clientNavigation: options.clientNavigation ?? false }),
+    config: resolveConfig({
+      clientNavigation: options.clientNavigation ?? false,
+      ...(options.csp === undefined ? {} : { csp: options.csp }),
+    }),
     feeds: new Map(),
     hasError: false,
     hasNotfound: options.hasNotfound ?? false,
@@ -44,7 +48,22 @@ describe("outcomeToResponse page outcomes and client navigation", () => {
       state,
     });
     const html = await response?.text();
-    expect(html).toContain('<script type="module" src="/assets/client.js"></script>');
+    expect(html).toMatch(
+      /<script type="module" src="\/assets\/client\.js" nonce="[A-Za-z0-9_-]+"><\/script>/u,
+    );
+  });
+
+  it("serves dev scripts without a nonce or policy when csp is false", async () => {
+    const state = fakeState({ clientNavigation: true, csp: false });
+    const response = await outcomeToResponse({
+      loaderSrc: "/assets/client.js",
+      outcome: pageOutcome("<p>hi</p>") as never,
+      state,
+    });
+    expect(response?.headers.get("content-security-policy")).toBeNull();
+    const html = await response?.text();
+    expect(html).toContain('<script type="module" src="/@vite/client"></script>');
+    expect(html).not.toContain("nonce=");
   });
 
   it("omits the navigation loader script when client navigation is disabled", async () => {

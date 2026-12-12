@@ -304,7 +304,9 @@ describe("createRuntimeHandler paths and documents", () => {
     });
     const handler = createRuntimeHandler(fakeApp(entry), noStatic);
     const res = await handler(new Request("http://localhost/live"));
-    expect(await res.text()).toContain('<script type="module" src="/assets/client.js"></script>');
+    expect(await res.text()).toMatch(
+      /<script type="module" src="\/assets\/client\.js" nonce="[A-Za-z0-9_-]+"><\/script>/u,
+    );
   });
 });
 

@@ -245,22 +245,23 @@ describe("serverEntryTypesSource", () => {
   });
 });
 
-describe("serverEntrySource cspNonce wiring", () => {
-  it("wires the server file cspNonce into the streaming render", () => {
+describe("serverEntrySource CSP nonce wiring", () => {
+  it("generates the streaming nonce in the framework and rejects a legacy cspNonce export", () => {
     const withServer = serverEntrySource(serverFileEntryArgs);
+    expect(withServer).toContain('if (Reflect.get(appServer, "cspNonce") !== undefined) {');
     expect(withServer).toContain(
-      'throw new Error("kamski server file cspNonce must be a function");',
+      'throw new Error("kamski server file cspNonce is no longer used; the framework generates the CSP nonce and the policy is declared with csp in kamski.config.ts");',
     );
+    expect(withServer).toContain("  generateCspNonce,");
     expect(withServer).toContain(
-      "const scriptNonce = cspNonce === null ? undefined : cspNonce(request);",
+      "const scriptNonce = config.csp === false ? undefined : generateCspNonce();",
     );
     expect(withServer).toContain("...(scriptNonce === undefined ? {} : { scriptNonce })");
+    expect(withServer).toContain("...(scriptNonce === undefined ? {} : { nonce: scriptNonce })");
     const withoutServer = entryWith([{ pattern: "/", file: "index.tsx" }]);
+    expect(withoutServer).not.toContain('Reflect.get(appServer, "cspNonce")');
     expect(withoutServer).toContain(
-      "const cspNonce: ((request: Request) => string | undefined) | null = null;",
-    );
-    expect(withoutServer).toContain(
-      "const scriptNonce = cspNonce === null ? undefined : cspNonce(request);",
+      "const scriptNonce = config.csp === false ? undefined : generateCspNonce();",
     );
   });
 });

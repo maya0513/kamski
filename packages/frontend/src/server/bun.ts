@@ -6,6 +6,7 @@ import {
   type RuntimeApp,
   type RuntimeAppOptions,
 } from "../routing/runtime.ts";
+import { staticContentSecurityPolicy } from "../routing/csp.ts";
 import { buildRuntimeApp } from "./built-app.ts";
 import { createStaticResolver } from "./static-files.ts";
 
@@ -62,7 +63,12 @@ function bunHandler(
       return null;
     }
   };
-  return createRuntimeHandler(runtimeApp, createStaticResolver(staticDir, read));
+  return createRuntimeHandler(
+    runtimeApp,
+    createStaticResolver(staticDir, read, {
+      csp: staticContentSecurityPolicy(runtimeApp.config.csp),
+    }),
+  );
 }
 
 export function createBunHandler(app: BunApp): (request: Request) => Promise<Response> {

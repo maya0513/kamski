@@ -3,13 +3,19 @@ import { renderDocument } from "../render/render.ts";
 import { streamDocumentResponse } from "../render/stream-document.ts";
 import type { Middleware } from "./middleware.ts";
 import { navigationSpread } from "./navigation.ts";
+import { contentSecurityPolicy, generateCspNonce } from "./csp.ts";
 import { htmlHeaders, redirectHeaders, textHeaders } from "./security-headers.ts";
 import type { RuntimeRendered, RuntimeRenderResult } from "./runtime-result.ts";
 
 export interface PageResponseOptions {
   config: KamskiConfig;
+  dev?: boolean | undefined;
   loaderSrc: string;
-  transformHtml?: ((html: string) => string) | undefined;
+  transformHtml?: ((html: string, nonce: string | undefined) => string) | undefined;
+}
+
+function responseNonce(config: KamskiConfig): string | undefined {
+  return config.csp === false ? undefined : generateCspNonce();
 }
 
 export interface PageRenderer {
@@ -33,10 +39,12 @@ function documentResponse(
   options: PageResponseOptions & { status: number; rendered: RuntimeRendered },
 ): Response {
   const { config, loaderSrc, rendered } = options,
+    nonce = responseNonce(config),
     html = renderDocument({
       lang: config.lang,
       loaderSrc,
       meta: rendered.meta,
+      scriptNonce: nonce,
       ...navigationSpread({
         islandCount: rendered.page.islands.length,
         loaderSrc,
@@ -45,10 +53,13 @@ function documentResponse(
       page: rendered.page,
       title: rendered.title,
     });
-  return new Response(options.transformHtml === undefined ? html : options.transformHtml(html), {
-    headers: htmlHeaders(),
-    status: options.status,
-  });
+  return new Response(
+    options.transformHtml === undefined ? html : options.transformHtml(html, nonce),
+    {
+      headers: htmlHeaders(contentSecurityPolicy(config.csp, nonce, { dev: options.dev })),
+      status: options.status,
+    },
+  );
 }
 
 export function notFoundResponse(
@@ -101,10 +112,13 @@ export function outcomeToResponse(
 ): Promise<Response | null> | Response | null {
   const { config, loaderSrc, outcome } = options;
   if ("stream" in outcome) {
+    const nonce = outcome.stream.nonce ?? responseNonce(config);
     return streamDocumentResponse(outcome.stream, {
+      csp: contentSecurityPolicy(config.csp, nonce, { dev: options.dev }),
       lang: config.lang,
       loaderSrc,
       navigation: config.clientNavigation === true,
+      scriptNonce: nonce,
       transformTail: options.transformHtml,
     });
   }

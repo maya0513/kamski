@@ -2,7 +2,7 @@ import { join } from "node:path";
 import {
   appShellLines,
   backendSource,
-  cspNonceSource,
+  legacyCspNonceSource,
   feedsSource,
   hooksSource,
   islandImportLines,
@@ -68,6 +68,7 @@ function frameworkImportLines(
     "  composePage,",
     ...(hasServerFile && args.dev === true ? ["  createPrefixedPageCacheStore,"] : []),
     "  expandStaticPaths,",
+    "  generateCspNonce,",
     "  layoutPatternsFor,",
     "  normalizePageCache,",
     "  renderPageResolved,",
@@ -134,7 +135,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     ...appShellLines(args.appFile),
     ...ctxSource(args.serverFile !== null),
     ...hooksSource(args.serverFile !== null),
-    ...cspNonceSource(args.serverFile !== null),
+    ...legacyCspNonceSource(args.serverFile !== null),
     ...backendSource(args),
     ...feedsSource(feedsFiles),
     ...pageCacheSource({

@@ -42,7 +42,9 @@ describe("createRuntimeHandler client navigation documents", () => {
     const handler = createRuntimeHandler(navApp(fakeEntry(), true), noStatic);
     const res = await handler(new Request("http://localhost/live"));
     const html = await res.text();
-    expect(html).toContain('<script type="module" src="/assets/client.js"></script>');
+    expect(html).toMatch(
+      /<script type="module" src="\/assets\/client\.js" nonce="[A-Za-z0-9_-]+"><\/script>/u,
+    );
     expect(html).toContain("live-body");
   });
 
@@ -63,7 +65,9 @@ describe("createRuntimeHandler streaming documents", () => {
     expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
     const html = await res.text();
     expect(html).toContain("stream-body");
-    expect(html).toContain('<script type="module" src="/assets/client.js"></script>');
+    expect(html).toMatch(
+      /<script type="module" src="\/assets\/client\.js" nonce="[A-Za-z0-9_-]+"><\/script>/u,
+    );
   });
 
   it("answers a stream without the navigation script when disabled", async () => {

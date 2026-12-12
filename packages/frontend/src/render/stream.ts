@@ -131,8 +131,6 @@ const ASYNC_SWAP_SOURCE = asyncSwap.toString();
 
 export const ASYNC_SWAP_SCRIPT = `<script>globalThis.__kamskiAsync=${ASYNC_SWAP_SOURCE};</script>`;
 
-export type CspNonce = (request: Request) => string | undefined;
-
 function nonceAttribute(nonce: string | undefined): string {
   return nonce === undefined ? "" : ` nonce="${escapeAttr(nonce)}"`;
 }

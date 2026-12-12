@@ -6,6 +6,7 @@ export type { IslandInfo } from "./render/island.ts";
 export type { RenderedPage } from "./render/render.ts";
 export { composePage } from "./render/slot.ts";
 export { renderPageResolved, renderPageStream } from "./render/stream.ts";
+export { generateCspNonce } from "./routing/csp.ts";
 export {
   normalizePageCache,
   resolveLoadOutcome,

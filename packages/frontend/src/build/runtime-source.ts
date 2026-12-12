@@ -79,8 +79,8 @@ export function renderFunctionsSource(hasAppShell: boolean): string[] {
     "    return { notfound: true };",
     "  }",
     "  const composed = composeTree(pattern, mod, params, outcome.props, config, request);",
-    "  const scriptNonce = cspNonce === null ? undefined : cspNonce(request);",
-    "  return { stream: { body: renderPageStream(composed.node, { imageManifest, islandInfo, ...(scriptNonce === undefined ? {} : { scriptNonce }) }), meta: composed.meta, title: composed.title } };",
+    "  const scriptNonce = config.csp === false ? undefined : generateCspNonce();",
+    "  return { stream: { body: renderPageStream(composed.node, { imageManifest, islandInfo, ...(scriptNonce === undefined ? {} : { scriptNonce }) }), meta: composed.meta, ...(scriptNonce === undefined ? {} : { nonce: scriptNonce }), title: composed.title } };",
     "}",
     "",
   ];

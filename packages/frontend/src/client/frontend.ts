@@ -16,6 +16,7 @@ export function defineIsland<Props extends object>(
 }
 
 export { defineConfig, type KamskiConfig } from "../config.ts";
+export type { CspConfig, CspDirectives } from "../routing/csp.ts";
 export type { HydrateTrigger, IslandDefinition } from "../render/island.ts";
 export {
   Image,
@@ -51,7 +52,6 @@ export {
   type AsyncBoundaryProps,
   type AsyncBoundaryTask,
   type AsyncErrorFallback,
-  type CspNonce,
 } from "../render/stream.ts";
 export { Slot, type SlotProps } from "../render/slot.ts";
 export {

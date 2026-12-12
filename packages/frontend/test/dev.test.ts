@@ -28,7 +28,7 @@ describe("dev server", () => {
     expect(html).toContain("/__kamski/reload");
     expect(html.startsWith("<!doctype html>")).toBe(true);
     expect(html).toMatch(
-      /<script type="module" src="\/@fs\/.*\.kamski\/entry-client\.tsx"><\/script>/u,
+      /<script type="module" src="\/@fs\/.*\.kamski\/entry-client\.tsx" nonce="[A-Za-z0-9_-]+"><\/script>/u,
     );
     const trailed = await fetch(`${base}/blog/one/`);
     expect(trailed.status).toBe(200);

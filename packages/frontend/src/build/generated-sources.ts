@@ -42,16 +42,14 @@ export function hooksSource(hasServerFile: boolean): string[] {
   ];
 }
 
-export function cspNonceSource(hasServerFile: boolean): string[] {
+export function legacyCspNonceSource(hasServerFile: boolean): string[] {
   if (!hasServerFile) {
-    return ["const cspNonce: ((request: Request) => string | undefined) | null = null;"];
+    return [];
   }
   return [
-    'const cspNonceExport: unknown = Reflect.get(appServer, "cspNonce");',
-    'if (cspNonceExport !== undefined && typeof cspNonceExport !== "function") {',
-    '  throw new Error("kamski server file cspNonce must be a function");',
+    'if (Reflect.get(appServer, "cspNonce") !== undefined) {',
+    '  throw new Error("kamski server file cspNonce is no longer used; the framework generates the CSP nonce and the policy is declared with csp in kamski.config.ts");',
     "}",
-    "const cspNonce: ((request: Request) => string | undefined) | null = (cspNonceExport ?? null) as ((request: Request) => string | undefined) | null;",
   ];
 }
 

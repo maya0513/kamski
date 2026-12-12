@@ -5,10 +5,12 @@ import { htmlHeaders } from "../routing/security-headers.ts";
 import type { RuntimeStreamResult } from "../routing/runtime-result.ts";
 
 export interface StreamDocumentOptions {
+  csp?: string | undefined;
   lang: string;
   loaderSrc: string;
   navigation: boolean;
-  transformTail?: ((tail: string) => string) | undefined;
+  scriptNonce?: string | undefined;
+  transformTail?: ((tail: string, nonce: string | undefined) => string) | undefined;
 }
 
 export async function streamDocumentResponse(
@@ -26,6 +28,7 @@ export async function streamDocumentResponse(
     tailFor = (islands: IslandInstance[]): string =>
       documentTail({
         loaderSrc: options.loaderSrc,
+        scriptNonce: options.scriptNonce,
         page: { bodyHtml: "", islands },
         title: result.title,
         ...navigationSpread({
@@ -66,7 +69,10 @@ export async function streamDocumentResponse(
         finished = true;
         finalIslands = next.value;
         const tail = tailFor(finalIslands),
-          renderedTail = options.transformTail === undefined ? tail : options.transformTail(tail);
+          renderedTail =
+            options.transformTail === undefined
+              ? tail
+              : options.transformTail(tail, options.scriptNonce);
         controller.enqueue(encoder.encode(renderedTail));
         return;
       }
@@ -76,5 +82,5 @@ export async function streamDocumentResponse(
       await body.return([]);
     },
   });
-  return new Response(stream, { headers: htmlHeaders(), status: 200 });
+  return new Response(stream, { headers: htmlHeaders(options.csp), status: 200 });
 }

@@ -58,8 +58,27 @@ test("live page runs its nonce scripts without CSP violations", async ({ page })
   page.on("pageerror", (error) => {
     violations.push(error.message);
   });
-  await page.goto(`${origins.live}/`, { waitUntil: "domcontentloaded" });
+  const response = await page.goto(`${origins.live}/`, { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("heading", { name: "Crew on site" })).toBeVisible();
   await expect(page.getByText(/open tasks across the site/)).toBeVisible({ timeout: 15_000 });
   expect(violations).toEqual([]);
+  const policy = response?.headers()["content-security-policy"] ?? "";
+  const nonce = /'nonce-([^']+)'/u.exec(policy)?.[1];
+  expect(nonce).toBeTruthy();
+  expect(policy).toContain("default-src 'self'");
+  expect(policy).toContain("object-src 'none'");
+  const scriptNonces = await page.evaluate(() =>
+    [...document.querySelectorAll("script")].map((script) => script.nonce),
+  );
+  expect(scriptNonces.length).toBeGreaterThan(0);
+  expect(scriptNonces.every((value) => value === nonce)).toBe(true);
+  const inlineRan = await page.evaluate(() => {
+    const marker = "__kamskiInlineProbe";
+    Reflect.deleteProperty(globalThis, marker);
+    const script = document.createElement("script");
+    script.textContent = `globalThis.${marker} = true;`;
+    document.body.append(script);
+    return Reflect.get(globalThis, marker) === true;
+  });
+  expect(inlineRan).toBe(false);
 });

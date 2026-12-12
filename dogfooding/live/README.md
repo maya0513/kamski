@@ -23,8 +23,8 @@ It exercises the real-time surface of the framework:
 - Island hydration triggers: `idle` (`BoardFeed`), `visible`
   (`NoticePanel`), a media query (`CompactPanel`), and `load`
   (`DisplayNameForm`).
-- A CSP nonce shared between `kamski.server.ts` (`cspNonce`) and the
-  middleware header (`lib/csp.ts`, `routes/_middleware.ts`).
+- The framework-generated CSP nonce on the streaming swap scripts, with
+  the matching `Content-Security-Policy` header on the page response.
 - A memory session with no variant files and no kv bindings: the plain
   `createSessionManager` plus `createMemorySessionStore` shape in
   `sessions.ts`, used by `POST /api/display-name` and read back by the board
