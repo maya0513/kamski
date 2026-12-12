@@ -32,6 +32,8 @@ jobs:
         run: pnpm run build
       - name: Lint, format and type check
         run: pnpm run check
+      - name: Typecheck both packages with raw tsc
+        run: pnpm run typecheck
       # カバレッジの閾値（全指標100%）は各パッケージの vite.config.ts が強制する。
       - name: Test with coverage
         run: pnpm run test

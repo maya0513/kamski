@@ -6,6 +6,7 @@
   "scripts": {
     "build": "pnpm --filter @kamski-js/frontend exec vp pack && pnpm --filter @kamski-js/backend exec vp pack",
     "check": "pnpm --filter @kamski-js/frontend exec vp check && pnpm --filter @kamski-js/backend exec vp check",
+    "typecheck": "pnpm --filter @kamski-js/frontend run typecheck && pnpm --filter @kamski-js/backend run typecheck",
     "test": "pnpm --filter @kamski-js/frontend exec vp test --coverage && pnpm --filter @kamski-js/backend exec vp test --coverage",
     "bench": "pnpm --filter @kamski-js/frontend exec vp run bench && pnpm --filter @kamski-js/backend exec vp run bench",
     "test:browser": "pnpm --filter @kamski-dogfooding/browser-tests run test"

@@ -68,6 +68,7 @@ mise install
 pnpm install
 pnpm run build          # pack both packages
 pnpm run check          # format + lint + types, both packages
+pnpm run typecheck      # tsc --noEmit, both packages
 pnpm run test           # all tests, 100% coverage gate
 pnpm run test:browser   # Playwright tests against the built dogfooding apps
 pnpm run bench
