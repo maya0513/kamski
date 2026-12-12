@@ -1,6 +1,8 @@
 import {
   createSessionManager,
+  CSRF_TOKEN_HEADER,
   requirement,
+  resolveSessionCookieOptions,
   type Requirement,
   type SessionContext,
   type SessionManager,
@@ -18,7 +20,8 @@ export type DeferredSessionOptions<T> = Omit<SessionManagerOptions<T>, "secret">
 };
 
 export function createDeferredSessions<T>(options: DeferredSessionOptions<T>): DeferredSessions<T> {
-  const { secretSpec, ...managerOptions } = options;
+  const { secretSpec, ...managerOptions } = options,
+    cookieName = resolveSessionCookieOptions(managerOptions).cookieName;
   let manager: SessionManager<T> | null = null;
   const createManager = (env: unknown): SessionManager<T> =>
     createSessionManager<T>({ ...managerOptions, secret: resolveSecret(secretSpec, env) });
@@ -46,6 +49,7 @@ export function createDeferredSessions<T>(options: DeferredSessionOptions<T>): D
               .csrfRequirement(sessionRequirement)
               .resolve(request, ctx, [session]),
         ),
+        kamskiHeaderName: CSRF_TOKEN_HEADER,
         kamskiKind: "csrf" as const,
       }),
     destroySession: async (request) => resolveManager().destroySession(request),
@@ -58,6 +62,7 @@ export function createDeferredSessions<T>(options: DeferredSessionOptions<T>): D
         ...requirement<SessionContext<T>, unknown>("session", async (request, ctx) =>
           resolveManager().sessionRequirement().resolve(request, ctx, []),
         ),
+        kamskiCookieName: cookieName,
         kamskiKind: "session" as const,
       }),
     updateSession: async (id, data) => resolveManager().updateSession(id, data),

@@ -20,6 +20,8 @@ import {
   type SlidingExpirationOptions,
 } from "./session-sliding.ts";
 
+export const CSRF_TOKEN_HEADER = "x-csrf-token";
+
 export interface Session<T> {
   id: string;
   data: T;
@@ -131,13 +133,14 @@ function csrfRequirementFor<T>(
         if (request.headers.get("sec-fetch-site") === "cross-site" || !originAllowed(request)) {
           return { ok: false, response: json(403, { error: "csrf_failed" }) };
         }
-        const token = request.headers.get("x-csrf-token");
+        const token = request.headers.get(CSRF_TOKEN_HEADER);
         if (token === null || !(await verifyCsrfToken(session.id, token))) {
           return { ok: false, response: json(403, { error: "csrf_failed" }) };
         }
         return { ok: true, value: true };
       },
     ),
+    kamskiHeaderName: CSRF_TOKEN_HEADER,
     kamskiKind: "csrf" as const,
   });
 }
@@ -145,6 +148,7 @@ function csrfRequirementFor<T>(
 function sessionRequirementFor<T>(
   readSession: (request: Request) => Promise<Session<T> | null>,
   destroySessionById: (id: string) => Promise<{ setCookie: string; csrfSetCookie: string }>,
+  cookieName: string,
 ): Requirement<SessionContext<T>, unknown> {
   return Object.freeze({
     ...requirement<SessionContext<T>, unknown>("session", async (request) => {
@@ -164,6 +168,7 @@ function sessionRequirementFor<T>(
       };
       return { ok: true, value: { data: session.data, destroy, id: session.id } };
     }),
+    kamskiCookieName: cookieName,
     kamskiKind: "session" as const,
   });
 }
@@ -289,7 +294,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
       }
       return issueSession(data);
     },
-    sessionRequirement: () => sessionRequirementFor(readSession, destroySessionById),
+    sessionRequirement: () => sessionRequirementFor(readSession, destroySessionById, cookieName),
     updateSession: async (id: string, data: T): Promise<void> => {
       let { ttlSeconds } = options;
       if (sliding?.maxLifetimeMs !== undefined) {

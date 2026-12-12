@@ -2,6 +2,8 @@ export type RequirementResult<T> = { ok: true; value: T } | { ok: false; respons
 
 export interface Requirement<T, Ctx> {
   readonly kamskiKind?: "csrf" | "session";
+  readonly kamskiCookieName?: string;
+  readonly kamskiHeaderName?: string;
   readonly name: string;
   readonly dependsOn: readonly Requirement<unknown, Ctx>[];
   resolve(

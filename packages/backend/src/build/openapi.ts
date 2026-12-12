@@ -7,6 +7,7 @@ import {
   type SseOutput,
 } from "../endpoints/endpoint.ts";
 import { endpointContext, undescribedSchemaMessage } from "../endpoints/declaration-checks.ts";
+import type { Requirement } from "../endpoints/requirements.ts";
 import type { Schema, SchemaDescription } from "../validation/schema.ts";
 
 export type JsonSchema = Record<string, unknown>;
@@ -146,6 +147,27 @@ const VALIDATION_ERROR_SCHEMA: JsonSchema = {
   type: "object",
 };
 
+function errorSchema(code: string): JsonSchema {
+  return {
+    properties: { error: { const: code } },
+    required: ["error"],
+    type: "object",
+  };
+}
+
+const INTERNAL_ERROR_SCHEMA: JsonSchema = {
+  properties: { error: { enum: ["internal_error", "response_validation_failed"] } },
+  required: ["error"],
+  type: "object",
+};
+
+function errorResponse(description: string, schema: JsonSchema): Record<string, unknown> {
+  return {
+    content: { "application/json": { schema } },
+    description,
+  };
+}
+
 function sseEventsSchema(output: SseOutput, context: string): JsonSchema {
   return {
     oneOf: Object.entries(output.events).map(([name, schema]) => ({
@@ -180,6 +202,43 @@ function okResponse(
   };
 }
 
+interface AccessDescription {
+  csrfHeaders: string[];
+  sessionCookies: string[];
+}
+
+function accessDescription(
+  requires: readonly Requirement<unknown, unknown>[],
+  context: string,
+): AccessDescription {
+  const csrfHeaders: string[] = [],
+    sessionCookies: string[] = [];
+  for (const req of requires) {
+    if (req.kamskiKind === "session") {
+      const cookieName = req.kamskiCookieName;
+      if (cookieName === undefined) {
+        throw new Error(
+          `${context} declares a session requirement without a cookie name: OpenAPI generation reads the cookie name from the requirement declaration`,
+        );
+      }
+      if (!sessionCookies.includes(cookieName)) {
+        sessionCookies.push(cookieName);
+      }
+    } else if (req.kamskiKind === "csrf") {
+      const headerName = req.kamskiHeaderName;
+      if (headerName === undefined) {
+        throw new Error(
+          `${context} declares a CSRF requirement without a header name: OpenAPI generation reads the header name from the requirement declaration`,
+        );
+      }
+      if (!csrfHeaders.includes(headerName)) {
+        csrfHeaders.push(headerName);
+      }
+    }
+  }
+  return { csrfHeaders, sessionCookies };
+}
+
 export interface OpenApiOptions {
   title: string;
   version: string;
@@ -189,16 +248,28 @@ export function generateOpenApi(
   routes: readonly RouteEntry[],
   options: OpenApiOptions,
 ): Record<string, unknown> {
-  const paths: Record<string, Record<string, unknown>> = {};
+  const paths: Record<string, Record<string, unknown>> = {},
+    securitySchemes: Record<string, Record<string, unknown>> = {},
+    schemeNameByCookie = new Map<string, string>();
   for (const entry of routes) {
     const { endpoint } = entry;
     const pathKey = entry.path
       .replaceAll(/\[\.\.\.(?<name>[^\]]+)\]/gu, "{$<name>}")
       .replaceAll(/\[(?<name>[^\]]+)\]/gu, "{$<name>}");
     const context = endpointContext(entry.method, entry.path),
+      access: AccessDescription =
+        endpoint.access.kind === "required"
+          ? accessDescription(endpoint.access.requires, context)
+          : { csrfHeaders: [], sessionCookies: [] },
       parameters = [
         ...parametersFrom(endpoint.input.params, "path", context),
         ...parametersFrom(endpoint.input.query, "query", context),
+        ...access.csrfHeaders.map((name) => ({
+          in: "header",
+          name,
+          required: true,
+          schema: { type: "string" },
+        })),
       ];
     const operation: Record<string, unknown> = {};
     if (parameters.length > 0) {
@@ -215,13 +286,48 @@ export function generateOpenApi(
         );
       operation.requestBody = { content: { [media]: { schema } }, required: true };
     }
-    operation.responses = {
+    if (access.sessionCookies.length > 0) {
+      const security: Record<string, string[]> = {};
+      for (const cookieName of access.sessionCookies) {
+        let schemeName = schemeNameByCookie.get(cookieName);
+        if (schemeName === undefined) {
+          schemeName =
+            schemeNameByCookie.size === 0
+              ? "sessionCookie"
+              : `sessionCookie${schemeNameByCookie.size + 1}`;
+          schemeNameByCookie.set(cookieName, schemeName);
+          securitySchemes[schemeName] = { in: "cookie", name: cookieName, type: "apiKey" };
+        }
+        security[schemeName] = [];
+      }
+      operation.security = [security];
+    }
+    const responses: Record<string, unknown> = {
       "200": okResponse(endpoint.output, context),
-      "400": {
-        content: { "application/json": { schema: VALIDATION_ERROR_SCHEMA } },
-        description: "Validation failed",
-      },
     };
+    if (
+      endpoint.input.params !== undefined ||
+      endpoint.input.query !== undefined ||
+      body !== undefined
+    ) {
+      responses["400"] = errorResponse("Validation failed", VALIDATION_ERROR_SCHEMA);
+    }
+    if (access.sessionCookies.length > 0) {
+      responses["401"] = errorResponse("Unauthorized", errorSchema("unauthorized"));
+    }
+    if (access.csrfHeaders.length > 0) {
+      responses["403"] = errorResponse("CSRF verification failed", errorSchema("csrf_failed"));
+    }
+    responses["404"] = errorResponse("Not found", errorSchema("not_found"));
+    if (body !== undefined) {
+      responses["413"] = errorResponse("Payload too large", errorSchema("payload_too_large"));
+      responses["415"] = errorResponse(
+        "Unsupported media type",
+        errorSchema("unsupported_media_type"),
+      );
+    }
+    responses["500"] = errorResponse("Internal server error", INTERNAL_ERROR_SCHEMA);
+    operation.responses = responses;
     let item = paths[pathKey];
     if (item === undefined) {
       item = {};
@@ -229,5 +335,10 @@ export function generateOpenApi(
     }
     item[entry.method.toLowerCase()] = operation;
   }
-  return { info: { title: options.title, version: options.version }, openapi: "3.1.0", paths };
+  return {
+    ...(schemeNameByCookie.size === 0 ? {} : { components: { securitySchemes } }),
+    info: { title: options.title, version: options.version },
+    openapi: "3.1.0",
+    paths,
+  };
 }

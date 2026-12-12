@@ -346,7 +346,7 @@ describe("generateOpenApi raw outputs", () => {
     expect(ok.description).toBe("OK");
     expect(Object.keys(ok.content)).toEqual(["text/event-stream"]);
     expect(ok.content["text/event-stream"]).toEqual({});
-    expect(responses["400"]).toBeDefined();
+    expect(Object.keys(responses)).toEqual(["200", "404", "500"]);
   });
 });
 
