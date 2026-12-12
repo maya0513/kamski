@@ -51,6 +51,18 @@ Configuration, when needed, lives in `kamski.config.ts` (`defineConfig`). Config
 
 Sessions are managed with `createSessionManager` from `@kamski-js/backend` over a `SessionStore` (memory, SQLite, Workers KV, or D1); a store read returns the data with its expiry. Session and CSRF cookies are `Secure` and `SameSite=Lax` by default, with `sameSite: "Strict"` and `hostPrefix: true` (the `__Host-` cookie-name prefix) as explicit `createSessionManager` options applying to both cookies, and the secret (at least 32 bytes) rotates through `previousSecrets`: new cookies are signed with the current secret, verification accepts the current and previous ones. With a positive `ttlSeconds`, `slidingExpiration: true` opts into sliding expiration: reading a session whose remaining lifetime is at most half the ttl extends it by the full ttl and reissues the session and CSRF cookies (same session id); `slidingExpiration: { renewWithinSeconds }` sets that threshold explicitly, and `maxLifetimeSeconds` caps the total lifetime from creation.
 
+## Deploying to celld
+
+[celld](https://celld.dev) runs a Workers application on your own machines with an object-storage bucket as the fleet state. Prepare a bucket in S3-compatible storage and provide its credentials through the standard AWS credential chain (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`); an S3-compatible endpoint goes in `--endpoint`, and Google Cloud Storage and Azure Blob Storage buckets take the `gs://` and `az://` forms. Then build the app and deploy the generated Cloudflare output, and start a celld node against the same bucket:
+
+```sh
+kamski build
+celld deploy .kamski/cloudflare --bucket s3://my-cells-bucket
+celld --bucket s3://my-cells-bucket --listen 127.0.0.1:8080
+```
+
+`celld deploy` bundles the Worker with the `esbuild` binary from `PATH`. The build generates `.kamski/cloudflare/wrangler.jsonc` from the same declaration as the cf configuration, together with the static assets under `.kamski/cloudflare/assets/` (the `_headers` rules included), so the deployed Worker carries the `ASSETS` binding and every KV and D1 binding declared in `kamski.config.ts`. Each build regenerates the generated files, and files you place beside them, such as `.dev.vars` for `celld dev .kamski/cloudflare`, stay in place across rebuilds. Worker variables for a deployment go in the `vars` field of the wrangler configuration at deploy time, after the build step. A running node adopts a new deployment from the bucket in place, so repeating `kamski build` and `celld deploy` rolls out a new version.
+
 ## Repository layout
 
 - `packages/frontend` — the frontend side (`@kamski-js/frontend`: serializer, islands, build, CLI), tests (with a 100% coverage gate), benchmarks

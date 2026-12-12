@@ -128,29 +128,16 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       written,
     }),
   ]);
-  await Promise.all([
-    writeOutDirExtras({
-      feedOutputs,
-      imageFiles: images.files,
-      outDir,
-      pagePaths: routes.map((route) => route.path),
-      root,
-      site: config.site,
-      workDir,
-      written,
-    }),
-    writeCloudflareOutput({
-      config,
-      feedPaths: feedOutputs.map((feed) => feed.path),
-      hasError: manifest.errorFile !== null,
-      hasNotfound: manifest.notfoundFile !== null,
-      pages: pages.map((page) => page.pattern),
-      root,
-      stash: cloudflareStash,
-      workDir,
-      workersBundle,
-    }),
-  ]);
+  await writeOutDirExtras({
+    feedOutputs,
+    imageFiles: images.files,
+    outDir,
+    pagePaths: routes.map((route) => route.path),
+    root,
+    site: config.site,
+    workDir,
+    written,
+  });
   if (config.openapi !== undefined) {
     await writeOpenApiDocument({
       document: serverModule.openApiDocument,
@@ -161,6 +148,18 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       written,
     });
   }
+  await writeCloudflareOutput({
+    assetsSourceDir: outDir,
+    config,
+    feedPaths: feedOutputs.map((feed) => feed.path),
+    hasError: manifest.errorFile !== null,
+    hasNotfound: manifest.notfoundFile !== null,
+    pages: pages.map((page) => page.pattern),
+    root,
+    stash: cloudflareStash,
+    workDir,
+    workersBundle,
+  });
   await writeBuildManifest(root, {
     config,
     feedPaths: feedOutputs.map((feed) => feed.path),

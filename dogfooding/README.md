@@ -105,7 +105,8 @@ The smoke harness is shared in `tools/` and parameterized per app:
   local disk, so both survive the smoke's workerd restart.
 - `tools/smoke-celld.sh` boots the generated Worker on
   [celld](https://github.com/denoland/celld), a self-hosted
-  Workers/Durable Objects runtime, and sources `smoke/celld-checks.sh`
+  Workers/Durable Objects runtime, from the generated
+  `.kamski/cloudflare/wrangler.jsonc`, and sources `smoke/celld-checks.sh`
   when present.
 
 ## celld
@@ -115,14 +116,16 @@ celld is declared in the repository `mise.toml`
 root to provide it. The smoke resolves the binary through mise, so no
 global installation is involved.
 
-celld deploys from a wrangler-style config, while kamski generates
-`cloudflare.config.ts` plus `wrangler.config.ts` for cf. That format gap is
-bridged on the smoke side only: `tools/celld-config.ts` reads the
-generated `cloudflare.config.ts` (compatibility date and KV/D1 bindings) and
-writes a temporary `wrangler.celld.jsonc` in the app directory pointing at
-the generated Worker entry and `dist` assets. The framework's generated
-output is not changed for celld. The temporary config and celld's local
-state (`.celld/`) are removed when the smoke finishes.
+The build generates `.kamski/cloudflare/wrangler.jsonc` from the same
+declaration as `cloudflare.config.ts`, with the static assets copied to
+`.kamski/cloudflare/assets/`, so celld deploys and runs the generated
+output as it stands. The smoke boots that generated configuration with
+`celld dev`, supplying the smoke variables through a `.dev.vars` file
+beside the configuration (`tools/celld-dev-vars.ts` writes it from the
+shared smoke environment and reports the bindings the generated
+configuration declares). The `.dev.vars` file and celld's local state
+(`.kamski/cloudflare/.celld/`) are removed when the smoke finishes, and a
+`.dev.vars` that was already there is put back.
 
 Verified on celld 0.6.3: the frontend-only app with no bindings
 (`articles`), the KV app (`shop`), and the D1 app (`admin`), including login

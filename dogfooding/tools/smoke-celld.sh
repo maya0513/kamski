@@ -7,14 +7,22 @@ PASS=0
 FAIL=0
 WORK="$(mktemp -d)"
 CPID=""
+CELLD_BIN=""
+CONFIG=".kamski/cloudflare/wrangler.jsonc"
+DEV_VARS=".kamski/cloudflare/.dev.vars"
+DEV_VARS_BACKUP=""
 # shellcheck disable=SC1091
 source "$(dirname "$0")/smoke-lib.sh"
 
 cleanup() {
   if [ -n "$CPID" ]; then kill "$CPID" 2>/dev/null; fi
-  pkill -f ""$CELLD_BIN" dev wrangler.celld.jsonc" 2>/dev/null || true
-  rm -f wrangler.celld.jsonc
-  rm -rf .celld "$WORK"
+  if [ -n "$CELLD_BIN" ]; then pkill -f "$CELLD_BIN dev $CONFIG" 2>/dev/null || true; fi
+  if [ -n "$DEV_VARS_BACKUP" ]; then
+    mv "$DEV_VARS_BACKUP" "$DEV_VARS"
+  else
+    rm -f "$DEV_VARS"
+  fi
+  rm -rf .kamski/cloudflare/.celld "$WORK"
 }
 trap cleanup EXIT
 
@@ -36,16 +44,29 @@ else
   echo "celld smoke: $PASS passed, $FAIL failed"
   exit 1
 fi
-BINDINGS="$(node ../tools/celld-config.ts "$APP_ROOT")"
+[ -f "$CONFIG" ]
+report $? "build generates $CONFIG"
+[ -f .kamski/cloudflare/assets/_headers ]
+report $? "generated assets carry _headers"
+if grep -q nodejs_compat "$CONFIG"; then
+  report 1 "generated wrangler.jsonc carries no nodejs_compat"
+else
+  report 0 "generated wrangler.jsonc carries no nodejs_compat"
+fi
+if [ -f "$DEV_VARS" ]; then
+  DEV_VARS_BACKUP="$WORK/dev.vars"
+  mv "$DEV_VARS" "$DEV_VARS_BACKUP"
+fi
+BINDINGS="$(node ../tools/celld-dev-vars.ts "$APP_ROOT")"
 echo "celld bindings: $BINDINGS"
 CELLD_ESBUILD="$(node ../tools/resolve-esbuild.mjs "$APP_ROOT")"
 export CELLD_ESBUILD
 boot_celld() {
   local clean_flag="$1"
   if [ "$clean_flag" = "clean" ]; then
-    "$CELLD_BIN" dev wrangler.celld.jsonc --port "$PORT" --no-watch --clean >"$WORK/celld.log" 2>&1 &
+    "$CELLD_BIN" dev "$CONFIG" --port "$PORT" --no-watch --clean >"$WORK/celld.log" 2>&1 &
   else
-    "$CELLD_BIN" dev wrangler.celld.jsonc --port "$PORT" --no-watch >>"$WORK/celld.log" 2>&1 &
+    "$CELLD_BIN" dev "$CONFIG" --port "$PORT" --no-watch >>"$WORK/celld.log" 2>&1 &
   fi
   CPID=$!
   UP=0
@@ -56,7 +77,7 @@ boot_celld() {
 restart_celld() {
   kill "$CPID" 2>/dev/null || true
   sleep 1
-  pkill -f ""$CELLD_BIN" dev wrangler.celld.jsonc" 2>/dev/null || true
+  pkill -f "$CELLD_BIN dev $CONFIG" 2>/dev/null || true
   wait_down 40 || true
   boot_celld keep
   [ "$UP" -eq 1 ]

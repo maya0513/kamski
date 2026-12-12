@@ -5,8 +5,10 @@ import type { KamskiConfig } from "../config.ts";
 import {
   cloudflareConfigSource,
   cloudflarePackageJsonSource,
+  cloudflareWorkerDeclaration,
   workerEntrySource,
   wranglerConfigSource,
+  wranglerJsoncSource,
 } from "../build/entry-sources.ts";
 import { writeFileWithDirs } from "../build/write-file.ts";
 
@@ -34,10 +36,12 @@ export function workerNameFor(root: string): string {
 }
 
 const GENERATED_CLOUDFLARE_FILES = new Set([
+  "assets",
   "cloudflare.config.ts",
   "package.json",
   "worker.ts",
   "wrangler.config.ts",
+  "wrangler.jsonc",
 ]);
 
 function cloudflareStashDir(workDir: string): string {
@@ -93,6 +97,7 @@ export async function writeCloudflareOutput(args: {
   feedPaths?: string[] | undefined;
   stash?: string | null;
   workersBundle?: boolean;
+  assetsSourceDir?: string | undefined;
 }): Promise<void> {
   const dir = join(args.workDir, "cloudflare");
   await mkdir(dir, { recursive: true });
@@ -109,18 +114,26 @@ export async function writeCloudflareOutput(args: {
       hasNotfound: args.hasNotfound,
       pages: args.pages,
     }),
-    configSource = cloudflareConfigSource({
+    declaration = cloudflareWorkerDeclaration({
       d1Bindings: args.config.cloudflare?.d1Bindings,
       kvBindings: args.config.cloudflare?.kvBindings,
       name,
     }),
-    wranglerSource = wranglerConfigSource({ assetsDir: `../../${args.config.outDir}` }),
+    configSource = cloudflareConfigSource(declaration),
+    wranglerSource = wranglerConfigSource(declaration),
+    wranglerJsonc = wranglerJsoncSource(declaration),
     packageSource = cloudflarePackageJsonSource({ name });
   await Promise.all([
     writeFileWithDirs(join(dir, "worker.ts"), workerSource),
     writeFileWithDirs(join(dir, "cloudflare.config.ts"), configSource),
     writeFileWithDirs(join(dir, "wrangler.config.ts"), wranglerSource),
+    writeFileWithDirs(join(dir, "wrangler.jsonc"), wranglerJsonc),
     writeFileWithDirs(join(dir, "package.json"), packageSource),
   ]);
+  const assetsDir = join(dir, declaration.assets.directory);
+  await rm(assetsDir, { force: true, recursive: true });
+  await (args.assetsSourceDir !== undefined && existsSync(args.assetsSourceDir)
+    ? cp(args.assetsSourceDir, assetsDir, { dereference: true, recursive: true })
+    : mkdir(assetsDir, { recursive: true }));
   await restoreCloudflareState(args.workDir, args.stash ?? null);
 }

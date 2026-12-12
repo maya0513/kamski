@@ -124,28 +124,58 @@ export function islandEntrySource(islandAbsFile: string): string {
   ].join("\n");
 }
 
-export function cloudflareConfigSource(args: {
+export interface CloudflareWorkerDeclaration {
+  assets: {
+    binding: string;
+    directory: string;
+    htmlHandling: string;
+    runWorkerFirst: boolean | string[];
+  };
+  compatibilityDate: string;
+  d1Bindings: string[];
+  entrypoint: string;
+  kvBindings: string[];
+  name: string;
+}
+
+export function cloudflareWorkerDeclaration(args: {
   name: string;
   kvBindings?: string[] | undefined;
   d1Bindings?: string[] | undefined;
-}): string {
+}): CloudflareWorkerDeclaration {
+  return {
+    assets: {
+      binding: "ASSETS",
+      directory: "assets",
+      htmlHandling: "none",
+      runWorkerFirst: true,
+    },
+    compatibilityDate: "2025-01-01",
+    d1Bindings: [...(args.d1Bindings ?? [])],
+    entrypoint: "worker.ts",
+    kvBindings: [...(args.kvBindings ?? [])],
+    name: args.name,
+  };
+}
+
+export function cloudflareConfigSource(declaration: CloudflareWorkerDeclaration): string {
   return [
     "// kamski build が生成する cf 用設定。手で編集しない。",
     'import { bindings, defineConfig } from "cf/config";',
     "",
     "export default defineConfig({",
     "\tworker: {",
-    `\t\tname: ${JSON.stringify(args.name)},`,
-    '\t\tcompatibilityDate: "2025-01-01",',
-    '\t\tentrypoint: "worker.ts",',
+    `\t\tname: ${JSON.stringify(declaration.name)},`,
+    `\t\tcompatibilityDate: ${JSON.stringify(declaration.compatibilityDate)},`,
+    `\t\tentrypoint: ${JSON.stringify(declaration.entrypoint)},`,
     "\t\tassets: {",
-    '\t\t\thtmlHandling: "none",',
-    "\t\t\trunWorkerFirst: true,",
+    `\t\t\thtmlHandling: ${JSON.stringify(declaration.assets.htmlHandling)},`,
+    `\t\t\trunWorkerFirst: ${JSON.stringify(declaration.assets.runWorkerFirst)},`,
     "\t\t},",
     "\t\tenv: {",
-    "\t\t\tASSETS: bindings.assets(),",
-    ...(args.kvBindings ?? []).map((name) => `\t\t\t${name}: bindings.kv(),`),
-    ...(args.d1Bindings ?? []).map((name) => `\t\t\t${name}: bindings.d1(),`),
+    `\t\t\t${declaration.assets.binding}: bindings.assets(),`,
+    ...declaration.kvBindings.map((name) => `\t\t\t${name}: bindings.kv(),`),
+    ...declaration.d1Bindings.map((name) => `\t\t\t${name}: bindings.d1(),`),
     "\t\t},",
     "\t},",
     "});",
@@ -153,16 +183,105 @@ export function cloudflareConfigSource(args: {
   ].join("\n");
 }
 
-export function wranglerConfigSource(args: { assetsDir: string }): string {
+export function wranglerConfigSource(declaration: CloudflareWorkerDeclaration): string {
   return [
     "// kamski build が生成する wrangler 用設定。手で編集しない。",
     'import { defineWranglerConfig } from "wrangler/experimental-config";',
     "",
     "export default defineWranglerConfig({",
-    `\tassetsDirectory: ${JSON.stringify(args.assetsDir)},`,
+    `\tassetsDirectory: ${JSON.stringify(declaration.assets.directory)},`,
     "});",
     "",
   ].join("\n");
+}
+
+const WRANGLER_HTML_HANDLING = new Set([
+  "auto-trailing-slash",
+  "drop-trailing-slash",
+  "force-trailing-slash",
+  "none",
+]);
+
+function isInsideProjectPath(path: string): boolean {
+  return path.length > 0 && !path.startsWith("/") && !path.split("/").includes("..");
+}
+
+function assertWranglerRepresentable(declaration: CloudflareWorkerDeclaration): void {
+  const problems: string[] = [];
+  if (
+    !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u.test(declaration.name) ||
+    declaration.name.length > 63
+  ) {
+    problems.push(
+      `worker name ${JSON.stringify(declaration.name)} is outside the wrangler name shape (lowercase letters, digits, and internal hyphens, at most 63 characters)`,
+    );
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(declaration.compatibilityDate)) {
+    problems.push(
+      `compatibility date ${JSON.stringify(declaration.compatibilityDate)} is outside the wrangler yyyy-mm-dd shape`,
+    );
+  }
+  if (!isInsideProjectPath(declaration.entrypoint)) {
+    problems.push(
+      `entrypoint ${JSON.stringify(declaration.entrypoint)} is outside the generated project directory`,
+    );
+  }
+  if (!isInsideProjectPath(declaration.assets.directory)) {
+    problems.push(
+      `assets directory ${JSON.stringify(declaration.assets.directory)} is outside the generated project directory`,
+    );
+  }
+  if (!WRANGLER_HTML_HANDLING.has(declaration.assets.htmlHandling)) {
+    problems.push(
+      `assets html handling ${JSON.stringify(declaration.assets.htmlHandling)} is outside the wrangler html_handling values`,
+    );
+  }
+  const bindingNames = [
+    declaration.assets.binding,
+    ...declaration.kvBindings,
+    ...declaration.d1Bindings,
+  ];
+  if (bindingNames.some((name) => !/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name))) {
+    problems.push(
+      `binding names ${JSON.stringify(bindingNames)} contain a name outside the binding name shape (letters, digits, and underscores, not starting with a digit)`,
+    );
+  }
+  if (new Set(bindingNames).size !== bindingNames.length) {
+    problems.push(`binding names ${JSON.stringify(bindingNames)} contain a duplicate`);
+  }
+  if (problems.length > 0) {
+    throw new Error(
+      `kamski build: wrangler.jsonc cannot represent the Cloudflare worker declaration: ${problems.join("; ")}`,
+    );
+  }
+}
+
+export function wranglerJsoncSource(declaration: CloudflareWorkerDeclaration): string {
+  assertWranglerRepresentable(declaration);
+  const config: Record<string, unknown> = {
+    name: declaration.name,
+    main: declaration.entrypoint,
+    compatibility_date: declaration.compatibilityDate,
+    assets: {
+      directory: declaration.assets.directory,
+      binding: declaration.assets.binding,
+      html_handling: declaration.assets.htmlHandling,
+      run_worker_first: declaration.assets.runWorkerFirst,
+    },
+  };
+  if (declaration.kvBindings.length > 0) {
+    config.kv_namespaces = declaration.kvBindings.map((binding) => ({
+      binding,
+      id: `${declaration.name}-${binding.toLowerCase().replaceAll("_", "-")}`,
+    }));
+  }
+  if (declaration.d1Bindings.length > 0) {
+    config.d1_databases = declaration.d1Bindings.map((binding) => ({
+      binding,
+      database_name: `${declaration.name}-${binding.toLowerCase().replaceAll("_", "-")}`,
+    }));
+  }
+  return `// kamski build が生成する wrangler 設定。手で編集しない。\n${JSON.stringify(config, null, 2)}\n`;
 }
 
 export function cloudflarePackageJsonSource(args: { name: string }): string {

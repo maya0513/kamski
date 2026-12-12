@@ -19,6 +19,7 @@ describe("writeCloudflareOutput", () => {
     const base = await mkdtemp(join(here, ".tmp-"));
     const workDir = join(base, "deep", ".kamski");
     await writeCloudflareOutput({
+      assetsSourceDir: join(base, "missing-dist"),
       config,
       hasError: false,
       hasNotfound: false,
@@ -35,14 +36,21 @@ describe("writeCloudflareOutput", () => {
       join(workDir, "cloudflare", "wrangler.config.ts"),
       "utf8",
     );
-    expect(wranglerConfig).toContain('assetsDirectory: "../../dist"');
+    expect(wranglerConfig).toContain('assetsDirectory: "assets"');
     const pkg = JSON.parse(await readFile(join(workDir, "cloudflare", "package.json"), "utf8")) as {
       name: string;
       devDependencies: Record<string, string>;
     };
     expect(pkg.name).toBe("my-app");
     expect(pkg.devDependencies).toEqual({ cf: "^1.1.0", wrangler: "^4.173.1" });
-    expect(existsSync(join(workDir, "cloudflare", "wrangler.jsonc"))).toBe(false);
+    const wranglerJsonc = await readFile(join(workDir, "cloudflare", "wrangler.jsonc"), "utf8");
+    expect(wranglerJsonc).toContain('"name": "my-app"');
+    expect(wranglerJsonc).toContain('"main": "worker.ts"');
+    expect(wranglerJsonc).toContain('"directory": "assets"');
+    expect(wranglerJsonc).toContain('"binding": "ASSETS"');
+    expect(wranglerJsonc).toContain('"run_worker_first": true');
+    expect(wranglerJsonc).not.toContain("nodejs_compat");
+    expect(existsSync(join(workDir, "cloudflare", "assets"))).toBe(true);
   });
 
   it("rejects when the worker entry cannot be written", async () => {
@@ -104,13 +112,28 @@ describe("buildApp cloudflare generation", () => {
       join(app, ".kamski", "cloudflare", "wrangler.config.ts"),
       "utf8",
     );
-    expect(wranglerConfig).toContain('assetsDirectory: "../../dist"');
+    expect(wranglerConfig).toContain('assetsDirectory: "assets"');
+    const wranglerJsonc = await readFile(
+      join(app, ".kamski", "cloudflare", "wrangler.jsonc"),
+      "utf8",
+    );
+    expect(wranglerJsonc).toContain('"name": "app"');
+    expect(wranglerJsonc).toContain('"compatibility_date": "2025-01-01"');
+    const copiedIndex = await readFile(
+      join(app, ".kamski", "cloudflare", "assets", "index.html"),
+      "utf8",
+    );
+    expect(copiedIndex).toBe(await readFile(join(app, "dist", "index.html"), "utf8"));
+    const copiedHeaders = await readFile(
+      join(app, ".kamski", "cloudflare", "assets", "_headers"),
+      "utf8",
+    );
+    expect(copiedHeaders).toBe(await readFile(join(app, "dist", "_headers"), "utf8"));
     const cfPkg = JSON.parse(
       await readFile(join(app, ".kamski", "cloudflare", "package.json"), "utf8"),
     ) as { name: string; devDependencies: Record<string, string> };
     expect(cfPkg.name).toBe("app");
     expect(cfPkg.devDependencies).toEqual({ cf: "^1.1.0", wrangler: "^4.173.1" });
-    expect(existsSync(join(app, ".kamski", "cloudflare", "wrangler.jsonc"))).toBe(false);
     expect(result.written.every((file) => !file.includes("cloudflare"))).toBe(true);
     expect(result.written).toContain("dist/index.html");
   }, 60_000);
@@ -136,7 +159,11 @@ describe("buildApp cloudflare generation", () => {
 async function seedCloudflareDir(workDir: string): Promise<string> {
   const dir = join(workDir, "cloudflare");
   await mkdir(join(dir, "node_modules"), { recursive: true });
+  await mkdir(join(dir, "assets"), { recursive: true });
   await writeFile(join(dir, "worker.ts"), "STALE");
+  await writeFile(join(dir, "wrangler.jsonc"), "STALE");
+  await writeFile(join(dir, "assets", "stale.txt"), "STALE");
+  await writeFile(join(dir, ".dev.vars"), "APP_SECRET=kept\n");
   await writeFile(join(dir, "package-lock.json"), "{}");
   await writeFile(join(dir, "node_modules", "marker.txt"), "installed");
   return dir;
@@ -170,6 +197,11 @@ describe("cloudflare tool state preservation", () => {
     const workerSource = await readFile(join(dir, "worker.ts"), "utf8");
     expect(workerSource).not.toBe("STALE");
     expect(workerSource).toContain("createWorker");
+    const wranglerJsonc = await readFile(join(dir, "wrangler.jsonc"), "utf8");
+    expect(wranglerJsonc).not.toBe("STALE");
+    expect(wranglerJsonc).toContain('"name": "app"');
+    expect(existsSync(join(dir, "assets", "stale.txt"))).toBe(false);
+    expect(await readFile(join(dir, ".dev.vars"), "utf8")).toBe("APP_SECRET=kept\n");
     expect(await readFile(join(dir, "package-lock.json"), "utf8")).toBe("{}");
     expect(await readFile(join(dir, "node_modules", "marker.txt"), "utf8")).toBe("installed");
     expect(existsSync(join(base, ".kamski-cloudflare-stash"))).toBe(false);
@@ -220,6 +252,8 @@ describe("cloudflare tool state preservation", () => {
     await buildApp(app);
     expect(await readFile(join(dir, "node_modules", "marker.txt"), "utf8")).toBe("installed");
     expect(existsSync(join(dir, "cloudflare.config.ts"))).toBe(true);
+    expect(existsSync(join(dir, "wrangler.jsonc"))).toBe(true);
+    expect(existsSync(join(dir, "assets", "index.html"))).toBe(true);
     expect(existsSync(join(app, ".kamski-cloudflare-stash"))).toBe(false);
   }, 60_000);
 });
