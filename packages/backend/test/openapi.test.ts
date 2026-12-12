@@ -5,10 +5,10 @@ import {
   makeSchema,
   multipart,
   raw,
-  schemaToJsonSchema,
   v,
   type Endpoint,
 } from "../src/index.ts";
+import { schemaToJsonSchema } from "../src/build/openapi.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 
 describe("schemaToJsonSchema", () => {

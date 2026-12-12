@@ -1,9 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import {
   endpoint,
-  isEndpoint,
-  isRawOutput,
-  isWithResponse,
   json,
   multipart,
   raw,
@@ -13,6 +10,7 @@ import {
   type EndpointCallInput,
   type EndpointCallOutput,
 } from "../src/index.ts";
+import { isEndpoint, isRawOutput, isWithResponse } from "../src/endpoints/endpoint.ts";
 import { bodyFieldShapes } from "../src/internal.ts";
 import { makeSchema } from "../src/validation/schema.ts";
 import { okHandler } from "./dispatch-helpers.ts";

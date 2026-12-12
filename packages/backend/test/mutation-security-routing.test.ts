@@ -3,7 +3,6 @@ import {
   createDispatcher,
   createMemorySessionStore,
   endpoint,
-  parseCookies,
   requirement,
   v,
 } from "../src/index.ts";
@@ -36,16 +35,6 @@ describe("mutation security routing session validation", () => {
       tags: v.union([v.string(), tagArray]),
     });
     expect(arrayFieldKeys(schema)).toEqual(new Set(["tags"]));
-  });
-
-  it("fails closed on duplicate sentinel-like cookie names", () => {
-    const request = new Request("http://localhost/", {
-      headers: { cookie: "a=1; a=2; b=3" },
-    });
-    const cookies = parseCookies(request);
-    expect(cookies.has("a")).toBe(false);
-    expect(cookies.get("b")).toBe("3");
-    expect([...cookies.keys()]).not.toContain("Stryker was here!");
   });
 
   it("rejects prefixed and suffixed session ids even with matching signatures", async () => {

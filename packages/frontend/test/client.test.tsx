@@ -2,7 +2,7 @@
 import { signal, type Signal } from "@preact/signals";
 import { h, render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { mountIslands, readPayload } from "../src/client/client.ts";
+import { mountIslands, readPayload } from "../src/client/islands.ts";
 import { defineIsland } from "../src/client/frontend.ts";
 import { Fragment, jsx, jsxDEV, jsxs } from "../src/client/jsx-runtime.ts";
 import { Counter, importCounter, setupPage } from "./client-helpers.tsx";

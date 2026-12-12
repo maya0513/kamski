@@ -7,17 +7,6 @@ export default defineConfig({
   fmt: sharedFmt,
   lint: sharedLint([
     {
-      // Worker env は動的境界であり、型の表明はバインディング取り出しの1か所に限る。
-      // 遅延バインド用ストアの委譲は非同期の契約への同期実装である。
-      files: ["src/bindings.ts"],
-      rules: {
-        "require-await": "off",
-        "typescript/require-await": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-        "typescript/no-unnecessary-type-parameters": "off",
-      },
-    },
-    {
       // 無効イベントを飛ばしながら次のイベントを引くため、pull 内の逐次 await が仕組みそのもの。
       files: ["src/sse.ts"],
       rules: {

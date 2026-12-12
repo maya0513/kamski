@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ValidationError } from "../src/client/api-client.ts";
-import { createFormControls, validationIssuesByField } from "../src/client/form.ts";
+import { createFormControls } from "../src/client/form.ts";
 
 function setupForm(): HTMLFormElement {
   document.body.innerHTML = [
@@ -30,26 +30,6 @@ function submit(form: HTMLFormElement): boolean {
 afterEach(() => {
   document.body.innerHTML = "";
   vi.restoreAllMocks();
-});
-
-describe("validationIssuesByField", () => {
-  it("groups messages by the full issue path so same-named fields do not collide", () => {
-    const byField = validationIssuesByField([
-      { code: "too_small", message: "短すぎます", path: ["body", "text"] },
-      { code: "invalid_type", message: "文字列でなければなりません", path: ["body", "text"] },
-      { code: "too_big", message: "大きすぎます", path: ["body", "items", 2] },
-      { code: "invalid_json", message: "本文が壊れています", path: [] },
-      { code: "required", message: "a の名前が必須です", path: ["body", "a", "name"] },
-      { code: "required", message: "b の名前が必須です", path: ["body", "b", "name"] },
-    ]);
-    expect(byField).toEqual({
-      "": ["本文が壊れています"],
-      "body.a.name": ["a の名前が必須です"],
-      "body.b.name": ["b の名前が必須です"],
-      "body.items.2": ["大きすぎます"],
-      "body.text": ["短すぎます", "文字列でなければなりません"],
-    });
-  });
 });
 
 describe("undisplayed validation errors", () => {

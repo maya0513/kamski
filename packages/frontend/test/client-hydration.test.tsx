@@ -1,11 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import {
-  mountIslands,
-  scheduleHydration,
-  SerializeError,
-  SignalDeserializeError,
-} from "../src/client/client.ts";
+import { SerializeError, SignalDeserializeError } from "../src/client/client.ts";
+import { scheduleHydration } from "../src/client/hydration.ts";
+import { mountIslands } from "../src/client/islands.ts";
 import { importCounter, setupPage } from "./client-helpers.tsx";
 
 afterEach(() => {

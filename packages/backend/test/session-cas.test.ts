@@ -2,12 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  createD1SessionStore,
-  createDeferredSessionStore,
-  createMemorySessionStore,
-  type SessionStore,
-} from "../src/index.ts";
+import { createD1SessionStore, createMemorySessionStore, type SessionStore } from "../src/index.ts";
 import { takeQueuedSetCookies } from "../src/endpoints/queued-cookies.ts";
 import { createSqliteSessionStore } from "../src/sqlite/store.ts";
 import { createD1Compat } from "./d1-compat.ts";
@@ -132,34 +127,6 @@ describe("conditional update capability", () => {
     await expect(store.updateIfPresent?.("a", { userId: "8" })).resolves.toBe(false);
     await expect(store.get("a")).resolves.toEqual({ data: { userId: "7" }, expiresAt: undefined });
     compat.close();
-  });
-
-  it("forwards through the deferred store only when the bound store implements it", async () => {
-    const deferred = createDeferredSessionStore<Data, { label: string }>({
-      binding: "SESSIONS",
-      create: () => createMemorySessionStore<Data>(),
-      kind: "kv",
-    });
-    expect(deferred.store.updateIfPresent).toBeUndefined();
-    deferred.bind({ SESSIONS: { label: "kv" } });
-    await deferred.store.set("a", { userId: "7" });
-    await expect(deferred.store.updateIfPresent?.("a", { userId: "8" })).resolves.toBe(true);
-    await expect(deferred.store.get("a")).resolves.toEqual({
-      data: { userId: "8" },
-      expiresAt: undefined,
-    });
-
-    const plain = createDeferredSessionStore<Data, { label: string }>({
-      binding: "SESSIONS",
-      create: () => ({
-        delete: async (): Promise<void> => {},
-        get: async () => undefined,
-        set: async (): Promise<void> => {},
-      }),
-      kind: "kv",
-    });
-    plain.bind({ SESSIONS: { label: "kv" } });
-    expect(plain.store.updateIfPresent).toBeUndefined();
   });
 });
 

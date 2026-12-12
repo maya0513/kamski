@@ -1,11 +1,4 @@
-import {
-  dispatchRequest,
-  endpoint,
-  parsePath,
-  route,
-  v,
-  type RouteEntry,
-} from "@kamski-js/backend";
+import { dispatchRequest, endpoint, route, v, type RouteEntry } from "@kamski-js/backend";
 import { bench, group, run } from "mitata";
 import { h } from "preact";
 import { resolveConfig } from "../src/config.ts";
@@ -33,7 +26,7 @@ const routes: RouteEntry[] = [
     endpoint: health,
     method: health.method,
     path: health.path,
-    segments: parsePath(health.path),
+    segments: [{ kind: "static", value: "health" }],
   }),
 ];
 const ctx = {};

@@ -7,7 +7,6 @@ import {
   createDispatcher,
   createMemorySessionStore,
   endpoint,
-  parseCookies,
   raw,
   v,
   withResponse,
@@ -24,14 +23,6 @@ async function readWithPair(sessions: ReturnType<typeof manager>, pair: string):
 }
 
 describe("security hardening coverage", () => {
-  it("fails closed on repeated cookie names", () => {
-    const request = new Request("http://localhost/", {
-      headers: { cookie: "a=1; a=2; a=3; b=4" },
-    });
-    expect(parseCookies(request).get("b")).toBe("4");
-    expect(parseCookies(request).has("a")).toBe(false);
-  });
-
   it("bounds and clones memory sessions", async () => {
     expect(() => createMemorySessionStore({ maxEntries: 0 })).toThrow("positive integer");
     const store = createMemorySessionStore<{ n: number }>({ maxEntries: 1 });

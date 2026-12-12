@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { endpoint, isEndpoint, raw, sse, v } from "../src/index.ts";
+import { isEndpoint } from "../src/endpoints/endpoint.ts";
+import { endpoint, raw, sse, v } from "../src/index.ts";
 import { isSseOutput } from "../src/internal.ts";
 import { makeSchema } from "../src/validation/schema.ts";
 

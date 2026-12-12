@@ -1,11 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  createMemorySessionStore,
-  createSessionManager,
-  parseCookies,
-  type SessionStore,
-} from "../src/index.ts";
+import { createMemorySessionStore, createSessionManager, type SessionStore } from "../src/index.ts";
 import {
   describeSessionStoreContract,
   type SessionStoreContractData,
@@ -58,25 +53,6 @@ describeSessionStoreContract("createMemorySessionStore", () => ({
   cleanup: () => {},
   store: createMemorySessionStore<SessionStoreContractData>(),
 }));
-
-describe("parseCookies", () => {
-  it("parses pairs, trims spaces, and skips malformed fragments", () => {
-    const request = new Request("http://localhost/", {
-      headers: { cookie: "a=1; broken; =noname; b = two ; c=x=y" },
-    });
-    expect(parseCookies(request)).toEqual(
-      new Map([
-        ["a", "1"],
-        ["b", "two"],
-        ["c", "x=y"],
-      ]),
-    );
-  });
-
-  it("returns an empty map without a cookie header", () => {
-    expect(parseCookies(new Request("http://localhost/"))).toEqual(new Map());
-  });
-});
 
 describe("createSessionManager", () => {
   it("rejects a short secret", () => {

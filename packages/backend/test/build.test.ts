@@ -12,14 +12,8 @@ import {
   routeTableSource,
   type RouteTableEntry,
 } from "../src/build/discovery.ts";
-import {
-  createDispatcher,
-  endpoint,
-  parsePath,
-  requirement,
-  v,
-  type Endpoint,
-} from "../src/index.ts";
+import { createDispatcher, endpoint, requirement, v, type Endpoint } from "../src/index.ts";
+import { parsePath } from "../src/routing/path.ts";
 
 const here = dirname(fileURLToPath(import.meta.url)),
   fixtures = (name: string): string => join(here, "fixtures", name);

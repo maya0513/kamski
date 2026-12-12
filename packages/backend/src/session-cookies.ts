@@ -98,31 +98,6 @@ export function timingSafeEqual(presented: string, expected: string): boolean {
   return diff === 0;
 }
 
-export function parseCookies(request: Request): Map<string, string> {
-  const header = request.headers.get("cookie"),
-    cookies = new Map<string, string>();
-  if (header === null) {
-    return cookies;
-  }
-  let duplicates: Set<string> | null = null;
-  for (const part of header.split(";")) {
-    const eq = part.indexOf("=");
-    if (eq !== -1) {
-      const name = part.slice(0, eq).trim();
-      if (name !== "") {
-        if (cookies.has(name)) {
-          cookies.delete(name);
-          duplicates ??= new Set<string>();
-          duplicates.add(name);
-        } else if (duplicates === null || !duplicates.has(name)) {
-          cookies.set(name, part.slice(eq + 1).trim());
-        }
-      }
-    }
-  }
-  return cookies;
-}
-
 export function cookieValue(request: Request, name: string): string | undefined {
   const header = request.headers.get("cookie");
   if (header === null) {

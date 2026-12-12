@@ -21,22 +21,6 @@ export type FormValuesOf<E> =
           : Record<string, never>
     : Record<string, never>;
 
-export function validationIssuesByField(
-  issues: readonly ValidationIssue[],
-): Record<string, string[]> {
-  const byField: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
-  for (const issue of issues) {
-    const field = issue.path.join("."),
-      existing = byField[field];
-    if (existing === undefined) {
-      byField[field] = [issue.message];
-    } else {
-      existing.push(issue.message);
-    }
-  }
-  return byField;
-}
-
 function displayFieldOf(issue: ValidationIssue): string {
   if (issue.path[0] === "body" && issue.path.length > 1) {
     return String(issue.path[1]);

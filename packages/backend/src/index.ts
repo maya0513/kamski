@@ -1,8 +1,5 @@
 export {
   endpoint,
-  isEndpoint,
-  isRawOutput,
-  isWithResponse,
   json,
   multipart,
   raw,
@@ -46,9 +43,8 @@ export type {
   RouteEntry,
   Segment,
 } from "./endpoints/dispatch.ts";
-export { parsePath } from "./routing/path.ts";
 export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "./server/hooks.ts";
-export { generateOpenApi, schemaToJsonSchema } from "./build/openapi.ts";
+export { generateOpenApi } from "./build/openapi.ts";
 export type { JsonSchema, OpenApiOptions } from "./build/openapi.ts";
 export {
   createSseStream,
@@ -62,19 +58,13 @@ export { createD1SessionStore } from "./d1.ts";
 export type { D1BatchResult, D1DatabaseLike, D1PreparedStatementLike, D1Value } from "./d1.ts";
 export { createSessionManager, CSRF_TOKEN_HEADER } from "./session.ts";
 export type { Session, SessionContext, SessionManager, SessionManagerOptions } from "./session.ts";
-export { parseCookies, resolveSessionCookieOptions } from "./session-cookies.ts";
+export { resolveSessionCookieOptions } from "./session-cookies.ts";
 export type {
   ResolvedSessionCookieOptions,
   SessionCookieOptions,
   SessionSameSite,
 } from "./session-cookies.ts";
 export { createMemorySessionStore } from "./session-store.ts";
-export { createDeferredSessionStore, requireWorkerBinding } from "./bindings.ts";
-export type {
-  DeferredSessionStore,
-  DeferredSessionStoreOptions,
-  WorkerBindingKind,
-} from "./bindings.ts";
 export type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "./session-store.ts";
 export type { SlidingExpirationOptions } from "./session-sliding.ts";
 export { v } from "./validation/composite.ts";
