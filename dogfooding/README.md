@@ -167,9 +167,9 @@ shape for composing it in a login endpoint.
 
 ## Deploying to Cloudflare Workers
 
-`articles`, `shop`, and `admin` are deployed to Cloudflare Workers
-(`articles.maya0513.workers.dev`, `shop.maya0513.workers.dev`, and
-`admin.maya0513.workers.dev`). A redeploy builds the app, then runs cf
+`articles`, `shop`, `admin`, and `library` are deployed to Cloudflare
+Workers (`articles.maya0513.workers.dev`, `shop.maya0513.workers.dev`,
+`admin.maya0513.workers.dev`, and `library.maya0513.workers.dev`). A redeploy builds the app, then runs cf
 from the generated Cloudflare directory:
 
 ```sh
@@ -180,11 +180,16 @@ pnpm exec cf deploy --secrets-file ~/kamski-shop-secrets.env
 ```
 
 The secrets file holds one `NAME=value` line per Worker secret and lives
-outside the repository. `shop` and `admin` each take `SESSION_SECRET`,
+outside the repository (`~/kamski-shop-secrets.env`,
+`~/kamski-admin-secrets.env`, and `~/kamski-library-secrets.env` on the
+deploying machine). `shop` and `admin` each take `SESSION_SECRET`,
 `DEMO_ADMIN_PASSWORD`, and `DEMO_MEMBER_PASSWORD` (admin also takes
 `DEMO_VIEWER_PASSWORD`, and both accept an optional
-`SESSION_SECRET_PREVIOUS` during a secret rotation); `articles` has no
-secrets and deploys with a plain `pnpm exec cf deploy`. Reusing the same
+`SESSION_SECRET_PREVIOUS` during a secret rotation); `library` takes
+`SESSION_SECRET`, `DEMO_LIBRARIAN_PASSWORD`, and
+`DEMO_MEMBER_PASSWORD` (plus the optional previous secret), and its
+first deploy provisioned the `library-page-cache` KV namespace;
+`articles` has no secrets and deploys with a plain `pnpm exec cf deploy`. Reusing the same
 secrets file across redeploys keeps existing sessions valid, since the
 session secret stays the same; writing a fresh secret into the file
 rotates it; keeping the old value as `SESSION_SECRET_PREVIOUS` for one
