@@ -52,6 +52,8 @@ describe("board event stream endpoint", () => {
     expect(text).toContain("Crane 2 is back in service");
     expect(text).toContain("event: status");
     expect(text).toContain('"openTasks":14');
+    expect(text).toContain("id: 1");
+    expect(text).toContain("retry: 3000");
     expect(text).toContain("Gate inspection passed");
   });
 });

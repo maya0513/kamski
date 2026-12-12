@@ -62,7 +62,7 @@ export function PostForm() {
         <p data-kamski-error-for={fields.editionSize.errorFor} />
         <p>
           <label>
-            Photo (PNG or JPEG, up to 200 KB) <input name={fields.photo.name} type="file" />
+            Photo (PNG or JPEG, up to 900 KB) <input name={fields.photo.name} type="file" />
           </label>
         </p>
         <p data-kamski-error-for={fields.photo.errorFor} />
@@ -78,7 +78,9 @@ export function PostForm() {
       </form>
       {result !== null ? (
         <p role="status">
-          Received as {result.id}: {result.title} ({result.photoName}, {result.photoSize} bytes).
+          Received as {result.id}: {result.title} ({result.photoName}, {result.photoSize} bytes,{" "}
+          {result.width}×{result.height}; thumbnail {result.thumbnailWidth}×{result.thumbnailHeight}
+          ).
         </p>
       ) : null}
     </section>

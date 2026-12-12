@@ -4,14 +4,28 @@ A kamski dogfooding application: a fictional photo submission desk. See
 `../README.md` for the full matrix.
 
 Signed-in contributors hand photos to the desk through a multipart form
-(`POST /api/posts`): the photo file is validated for size (at most 200 KB)
+(`POST /api/posts`): the photo file is validated for size (at most 900 KB)
 and type (PNG or JPEG) with `v.file`, the edition size and featured flag
 arrive as form strings and are coerced with `v.coerce`, and the caption,
-edition size, and featured flag are optional. The submission form is a
-declaration-driven island (`client.form`) that shows per-field errors from
-the endpoint's `ValidationError`. The front page is an SSR list of the
-photos on the desk. Login, sessions, and CSRF guard the submission and
-logout endpoints.
+edition size, and featured flag are optional. A batch form
+(`POST /api/posts/batch`) takes up to four photos at once
+(`v.array(v.file(...))`, each at most 400 KB and 800 KB in total) and
+records them as one numbered batch; an unreadable photo rejects the whole
+batch. Both forms are declaration-driven islands (`client.form`) that show
+per-field errors from the endpoint's `ValidationError`. The desk reads
+each accepted photo's PNG or JPEG header itself (`lib/image-info.ts`),
+records the dimensions, and serves a thumbnail card for it as raw SVG
+(`GET /api/thumbnail/[id]`); seed photos additionally go through the
+framework's build-time image variants (`images.widths` in
+`kamski.config.ts`) and the `Image` component. The front page is an SSR
+list of the photos on the desk, with a `visible` ledger island whose props
+carry a `Date`, a `Set`, a `Map`, and a `BigInt`, a media-query pocket
+note, and an `only` client clock; the batch form hydrates on `idle`.
+Login, sessions, and CSRF guard the submission and logout endpoints.
+
+This app declares `csp: false`, so its pages are served without a
+`Content-Security-Policy` header (the smokes assert the absence); the
+other apps keep the framework policy.
 
 Storage combination: on Node, sessions live in SQLite
 (`.data/sessions.db`) and there is no page cache (no `pageCacheStore`

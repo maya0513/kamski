@@ -9,7 +9,7 @@ export default function SiteLayout(props: LayoutProps) {
           <strong>Live Board</strong>
         </p>
         <nav>
-          <a href="/">Board</a>
+          <a href="/">Board</a> <a href="/channels">Channels</a>
         </nav>
       </header>
       {props.children}

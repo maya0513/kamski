@@ -31,3 +31,32 @@ report $? "SSE stream emits status events"
 report $? "SSE stream emits more than one update event"
 printf '%s' "$SSE_OUT" | grep -q '"openTasks":14'
 report $? "SSE status event carries the open task count"
+
+body_has "Three spotters are posted" /
+body_has "The cook roster is unavailable" /
+body_has "paper roster in the gatehouse" /
+body_has "Pocket radio" /
+body_has "Site channels" /channels
+body_has "Shift summary" /channels
+body_has "9007199254740993" /channels
+body_has "Live Board snapshot" /api/board/snapshot.txt
+body_has "North gate: 3 open tasks" /api/board/snapshot.txt
+printf '%s' "$SSE_OUT" | grep -q "^id: 1"
+report $? "SSE events carry ids"
+printf '%s' "$SSE_OUT" | grep -q "^retry: 3000"
+report $? "SSE stream declares a retry interval"
+RESUMED="$(curl -sN --max-time 3 -H "Last-Event-ID: 5" "$BASE/api/board/events" || true)"
+printf '%s' "$RESUMED" | head -n 4 | grep -q "^id: 6"
+report $? "board stream resumes after Last-Event-ID"
+CHANNEL_OUT="$(curl -sN --max-time 3 "$BASE/api/channels/gate/events" || true)"
+printf '%s' "$CHANNEL_OUT" | grep -q "North gate opens"
+report $? "gate channel replays its messages"
+printf '%s' "$CHANNEL_OUT" | grep -q "event: heartbeat"
+report $? "gate channel heartbeats after the replay"
+LEGACY_OUT="$(curl -sN --max-time 3 -H "Last-Event-ID: 2" "$BASE/api/channels/legacy/events" || true)"
+printf '%s' "$LEGACY_OUT" | grep -q "recovered after the drop"
+report $? "legacy channel recovers when resumed after the drop"
+printf '%s' "$LEGACY_OUT" | grep -q "about to drop"
+[ $? -ne 0 ]
+report $? "resumed legacy channel does not replay the drop warning"
+status_is 400 /api/channels/radio/events

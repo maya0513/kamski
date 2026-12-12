@@ -1,0 +1,77 @@
+import { endpoint, json, multipart, v } from "@kamski-js/backend";
+import { csrfRequirement, sessionRequirement } from "../auth.ts";
+import type { AppCtx } from "../kamski.server.ts";
+import { readImageInfo, type ImageInfo } from "../lib/image-info.ts";
+import { postReceipt, postReceiptSchema, recordPost } from "../lib/posts.ts";
+
+export const MAX_BATCH_FILES = 4;
+export const MAX_BATCH_FILE_BYTES = 400_000;
+export const MAX_BATCH_TOTAL_BYTES = 800_000;
+
+export default endpoint(
+  {
+    auth: { requires: [sessionRequirement, csrfRequirement] },
+    input: {
+      body: multipart(
+        v.object({
+          contact: v.string({ pattern: /@/ }),
+          photos: v.array(
+            v.file({ maxSize: MAX_BATCH_FILE_BYTES, types: ["image/png", "image/jpeg"] }),
+          ),
+          photographer: v.string({ minLength: 1 }),
+          title: v.string({ minLength: 1 }),
+        }),
+      ),
+    },
+    method: "POST",
+    output: v.object({
+      batchId: v.string(),
+      count: v.number(),
+      posts: v.array(postReceiptSchema),
+      totalBytes: v.number(),
+    }),
+    path: "/api/posts/batch",
+  },
+  async (input, ctx: Readonly<AppCtx>, [session]) => {
+    const photos = input.body.photos;
+    if (photos.length === 0 || photos.length > MAX_BATCH_FILES) {
+      return json(400, { error: "batch_size", field: "photos", maxFiles: MAX_BATCH_FILES });
+    }
+    const totalBytes = photos.reduce((total, photo) => total + photo.size, 0);
+    if (totalBytes > MAX_BATCH_TOTAL_BYTES) {
+      return json(400, {
+        error: "batch_too_large",
+        field: "photos",
+        maxTotalBytes: MAX_BATCH_TOTAL_BYTES,
+      });
+    }
+    const infos: ImageInfo[] = [];
+    for (const photo of photos) {
+      const info = await readImageInfo(photo);
+      if (info === null) {
+        return json(400, { error: "unreadable_image", field: "photos", photoName: photo.name });
+      }
+      infos.push(info);
+    }
+    const batchId = `batch-${ctx.counters.nextBatchSeq}`;
+    ctx.counters.nextBatchSeq += 1;
+    const posts = photos.map((photo, index) =>
+      recordPost(
+        ctx,
+        {
+          batchId,
+          caption: "",
+          contact: input.body.contact,
+          editionSize: null,
+          featured: false,
+          photographer: input.body.photographer,
+          title: `${input.body.title} ${index + 1} of ${photos.length}`,
+        },
+        photo,
+        infos[index] as ImageInfo,
+        session.data.name,
+      ),
+    );
+    return { batchId, count: posts.length, posts: posts.map(postReceipt), totalBytes };
+  },
+);

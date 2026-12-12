@@ -24,6 +24,21 @@ async function sleep(ms: number): Promise<void> {
   });
 }
 
+export async function SpotterSection() {
+  await sleep(80);
+  return <p>Three spotters are posted: one at each gate and one in the south yard.</p>;
+}
+
+export async function CookSection(): Promise<never> {
+  await sleep(40);
+  throw new Error("the kitchen roster is missing");
+}
+
+export function cookErrorFallback(error: unknown) {
+  const detail = error instanceof Error ? error.message : "unknown error";
+  return <p>The cook roster is unavailable ({detail}). Lunch is still at noon.</p>;
+}
+
 export async function RosterSection() {
   await sleep(600);
   return (
@@ -33,6 +48,10 @@ export async function RosterSection() {
         Twelve operators, three spotters, and one cook are on site today. This section is slow
         because the roster lives in a system from 1998.
       </p>
+      <AsyncBoundary fallback={<p>Loading the spotter roster…</p>}>{SpotterSection}</AsyncBoundary>
+      <AsyncBoundary errorFallback={cookErrorFallback} fallback={<p>Loading the cook roster…</p>}>
+        {CookSection}
+      </AsyncBoundary>
     </section>
   );
 }
@@ -43,6 +62,7 @@ export async function ConditionsSection() {
     <section>
       <h2>Site conditions</h2>
       <p>Clear, 21°C, wind from the northwest. A good day to move pallets.</p>
+      <CompactPanel />
     </section>
   );
 }
@@ -52,9 +72,19 @@ export async function LegacySection(): Promise<never> {
   throw new Error("the legacy roster feed is offline");
 }
 
+export async function RecoverySection() {
+  await sleep(30);
+  return <p>The paper roster in the gatehouse is the backup until the feed returns.</p>;
+}
+
 export function legacyErrorFallback(error: unknown) {
   const detail = error instanceof Error ? error.message : "unknown error";
-  return <p>The legacy feed is unavailable ({detail}). The board carries on without it.</p>;
+  return (
+    <div>
+      <p>The legacy feed is unavailable ({detail}). The board carries on without it.</p>
+      <AsyncBoundary fallback={<p>Loading the backup roster…</p>}>{RecoverySection}</AsyncBoundary>
+    </div>
+  );
 }
 
 export default function BoardPage(props: LoadProps<typeof load>) {
@@ -78,7 +108,10 @@ export default function BoardPage(props: LoadProps<typeof load>) {
       <BoardFeed />
       <DisplayNameForm initialName={props.displayName} />
       <NoticePanel note="The north gate closes at 18:00 this week. Photograph the seal before you lock up." />
-      <CompactPanel />
+      <p>
+        <a href="/channels">Site channels</a> ·{" "}
+        <a href="/api/board/snapshot.txt">Download the board snapshot</a>
+      </p>
     </main>
   );
 }

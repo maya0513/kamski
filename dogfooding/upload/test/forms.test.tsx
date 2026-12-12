@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import { readCsrfToken } from "@kamski-js/frontend/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BatchForm } from "../islands/BatchForm.tsx";
+import { ClientClock } from "../islands/ClientClock.tsx";
+import { CompactDeskNote } from "../islands/CompactDeskNote.tsx";
+import { DeskStats } from "../islands/DeskStats.tsx";
 import { LoginForm } from "../islands/LoginForm.tsx";
 import { PostForm } from "../islands/PostForm.tsx";
 import {
@@ -13,6 +17,7 @@ import {
   setValue,
   submitForm,
 } from "./dom-helpers.ts";
+import { pngBytes } from "./batch.test.ts";
 import { makeApp } from "./helpers.ts";
 
 beforeEach(() => {
@@ -125,7 +130,7 @@ describe("PostForm island", () => {
   }
 
   function smallPhoto(): File {
-    return new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "market.png", {
+    return new File([pngBytes(900, 900) as BlobPart], "market.png", {
       type: "image/png",
     });
   }
@@ -142,7 +147,7 @@ describe("PostForm island", () => {
     submitForm(container);
     await flush();
     expect(container.textContent).toContain(
-      "Received as post-3: Night market (market.png, 4 bytes)",
+      "Received as post-3: Night market (market.png, 64 bytes, 900×900; thumbnail 320×320)",
     );
     expect(app.ctx.posts).toHaveLength(3);
     expect(app.ctx.posts[2]?.caption).toBe("Lanterns after rain.");
@@ -220,7 +225,10 @@ describe("PostForm island", () => {
     const { container } = mount(<PostForm />);
     await flush();
     fillTextFields(container);
-    setPhoto(container, new File([new Uint8Array(200_001)], "big.png", { type: "image/png" }));
+    setPhoto(
+      container,
+      new File([pngBytes(900, 900, 900_001) as BlobPart], "big.png", { type: "image/png" }),
+    );
     submitForm(container);
     await flush();
     expect(fieldError(container, "photo")).not.toBe("");
@@ -312,5 +320,85 @@ describe("PostForm island", () => {
     submitForm(container);
     await flush();
     expect(container.textContent).toContain("The submission could not be sent.");
+  });
+});
+
+describe("BatchForm island", () => {
+  function fillBatch(container: HTMLElement): void {
+    setValue(inputByName(container, "title"), "Harbour series");
+    setValue(inputByName(container, "photographer"), "Rin Sato");
+    setValue(inputByName(container, "contact"), "rin@example.org");
+  }
+
+  function setPhotos(container: HTMLElement, files: File[]): void {
+    inputByName(container, "photos").files = files as unknown as FileList;
+  }
+
+  it("submits several photos and lists the receipts", async () => {
+    const app = makeApp();
+    const jar = installFetch(app);
+    await seedSignedInState(jar, app, "contributor@photodesk.example");
+    const { container } = mount(<BatchForm />);
+    await flush();
+    fillBatch(container);
+    setPhotos(container, [
+      new File([pngBytes(1600, 900) as BlobPart], "one.png", { type: "image/png" }),
+      new File([pngBytes(900, 900) as BlobPart], "two.png", { type: "image/png" }),
+    ]);
+    submitForm(container);
+    await flush();
+    expect(container.textContent).toContain("Received 2 photos as batch-1");
+    expect(container.textContent).toContain("post-3: one.png (1600×900)");
+    expect(app.ctx.posts).toHaveLength(4);
+  });
+
+  it("shows per-field errors for an empty batch form", async () => {
+    const app = makeApp();
+    const jar = installFetch(app);
+    await seedSignedInState(jar, app, "contributor@photodesk.example");
+    const { container } = mount(<BatchForm />);
+    await flush();
+    submitForm(container);
+    await flush();
+    expect(fieldError(container, "title")).not.toBe("");
+    expect(fieldError(container, "contact")).not.toBe("");
+  });
+
+  it("reports a failure for anonymous visitors", async () => {
+    const app = makeApp();
+    installFetch(app);
+    const { container } = mount(<BatchForm />);
+    await flush();
+    fillBatch(container);
+    setPhotos(container, [
+      new File([pngBytes(10, 10) as BlobPart], "one.png", { type: "image/png" }),
+    ]);
+    submitForm(container);
+    await flush();
+    expect(container.textContent).toContain("The batch could not be sent.");
+  });
+});
+
+describe("desk islands", () => {
+  it("renders the ledger, the pocket note, and the client clock", async () => {
+    const stats = mount(
+      <DeskStats
+        archiveBytes={12345678901234567890n}
+        counts={new Map([["photos on the desk", 2]])}
+        formats={new Set(["image/png", "image/jpeg"])}
+        openedAt={new Date("2026-11-01T09:00:00.000Z")}
+      />,
+    );
+    await flush();
+    expect(stats.container.textContent).toContain("12345678901234567890 bytes");
+    expect(stats.container.textContent).toContain("image/png, image/jpeg");
+    expect(stats.container.textContent).toContain("photos on the desk: 2");
+    const note = mount(<CompactDeskNote />);
+    await flush();
+    expect(note.container.textContent).toContain("Pocket desk note");
+    const clock = mount(<ClientClock />);
+    await flush();
+    expect(clock.container.textContent).toContain("Desk clock, from your device:");
+    expect(clock.container.textContent).not.toContain("has not ticked");
   });
 });

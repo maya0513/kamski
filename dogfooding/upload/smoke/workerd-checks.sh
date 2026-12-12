@@ -32,13 +32,44 @@ TYPE_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -b "$JAR" \
   -F "photo=@images/street-market.png;type=text/plain")"
 [ "$TYPE_CODE" = "400" ]
 report $? "wrong photo type -> 400 (got $TYPE_CODE)"
-head -c 200001 /dev/zero >"$WORK/big.png"
+head -c 900001 /dev/zero >"$WORK/big.png"
 SIZE_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -b "$JAR" \
   -X POST "$BASE/api/posts" -H "x-csrf-token: $CSRF" \
   -F "title=Night market" -F "photographer=Rin Sato" -F "contact=rin@example.org" \
   -F "photo=@$WORK/big.png;type=image/png")"
 [ "$SIZE_CODE" = "400" ]
 report $? "oversized photo -> 400 (got $SIZE_CODE)"
+HEADERS="$(curl -s --max-time 15 -D - -o /dev/null "$BASE/")"
+printf '%s' "$HEADERS" | grep -qi "^content-security-policy:"
+[ $? -ne 0 ]
+report $? "csp false serves the page without a content security policy"
+body_has "Desk ledger" /
+THUMB="$(curl -s --max-time 15 -D - "$BASE/api/thumbnail/post-1")"
+printf '%s' "$THUMB" | grep -qi "^content-type: image/svg+xml"
+report $? "thumbnail card is served as SVG on workerd"
+BATCH_BODY="$(curl -s -b "$JAR" --max-time 15 -X POST "$BASE/api/posts/batch" -H "x-csrf-token: $CSRF" \
+  -F "title=Harbour series" -F "photographer=Rin Sato" -F "contact=rin@example.org" \
+  -F "photos=@images/street-market.png;type=image/png" \
+  -F "photos=@images/studio-still.png;type=image/png")"
+echo "$BATCH_BODY" | grep -qF '"batchId":"batch-1"'
+report $? "batch submission is received as batch-1 on workerd"
+echo "$BATCH_BODY" | grep -qF '"width":900'
+report $? "batch submission records image dimensions on workerd"
+cp images/street-market.png "$WORK/large.png"
+truncate -s 850000 "$WORK/large.png"
+LARGE_BODY="$(curl -s -b "$JAR" --max-time 15 -X POST "$BASE/api/posts" -H "x-csrf-token: $CSRF" \
+  -F "title=Large frame" -F "photographer=Rin Sato" -F "contact=rin@example.org" \
+  -F "photo=@$WORK/large.png;type=image/png")"
+echo "$LARGE_BODY" | grep -qF '"photoSize":850000'
+report $? "a large photo under the limit is accepted on workerd"
+cp images/street-market.png "$WORK/huge.png"
+truncate -s 1100000 "$WORK/huge.png"
+HUGE_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -b "$JAR" \
+  -X POST "$BASE/api/posts" -H "x-csrf-token: $CSRF" \
+  -F "title=Huge frame" -F "photographer=Rin Sato" -F "contact=rin@example.org" \
+  -F "photo=@$WORK/huge.png;type=image/png")"
+[ "$HUGE_CODE" = "413" ]
+report $? "a body over the framework limit -> 413 (got $HUGE_CODE)"
 restart_workerd
 curl -s -b "$JAR" --max-time 15 "$BASE/api/me" | grep -qF '"id":"u-mina"'
 report $? "D1 session survives the workerd restart"

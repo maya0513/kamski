@@ -1,42 +1,37 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { apiClient } from "../lib/api.ts";
+
+const formControls = apiClient().form("POST /api/display-name");
 
 export interface DisplayNameFormProps {
   initialName: string;
 }
 
 export function DisplayNameForm(props: DisplayNameFormProps) {
-  const [name, setName] = useState(props.initialName);
+  const formRef = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState("");
-  const save = async (event: Event): Promise<void> => {
-    event.preventDefault();
-    try {
-      const output = await apiClient().request("POST /api/display-name", {
-        body: { displayName: name },
-      });
-      setMessage(`Saved. The board will greet you as ${output.displayName}.`);
-    } catch {
-      setMessage("Could not save that display name.");
-    }
-  };
+  const fields = formControls.fields;
+  useEffect(() => {
+    return formControls.bind(formRef.current as HTMLFormElement, {
+      onError: () => {
+        setMessage("Could not save that display name.");
+      },
+      onSubmit: async (values) => {
+        const output = await apiClient().request("POST /api/display-name", { body: values });
+        setMessage(`Saved. The board will greet you as ${output.displayName}.`);
+      },
+    });
+  }, []);
   return (
     <section>
       <h2>Your display name</h2>
-      <form
-        onSubmit={(event) => {
-          void save(event);
-        }}
-      >
+      <form ref={formRef}>
         <label>
           Display name{" "}
-          <input
-            name="displayName"
-            onInput={(event) => setName((event.target as HTMLInputElement).value)}
-            type="text"
-            value={name}
-          />
+          <input name={fields.displayName.name} type="text" value={props.initialName} />
         </label>
+        <p data-kamski-error-for={fields.displayName.errorFor} />
         <button type="submit">Save display name</button>
       </form>
       {message !== "" ? <p role="status">{message}</p> : null}

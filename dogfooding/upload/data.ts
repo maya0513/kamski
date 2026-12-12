@@ -10,10 +10,12 @@ export interface User {
 }
 
 export interface PhotoPost {
+  batchId: string | null;
   caption: string;
   contact: string;
   editionSize: number | null;
   featured: boolean;
+  height: number;
   id: string;
   image: string | null;
   photoName: string;
@@ -22,7 +24,10 @@ export interface PhotoPost {
   photographer: string;
   receivedAt: string;
   submittedBy: string;
+  thumbnailHeight: number;
+  thumbnailWidth: number;
   title: string;
+  width: number;
 }
 
 export const users: User[] = [
@@ -48,10 +53,12 @@ export const users: User[] = [
 
 export const seedPosts: PhotoPost[] = [
   {
+    batchId: null,
     caption: "First light over the harbour, shot from the ferry pier.",
     contact: "mina@photodesk.example",
     editionSize: 25,
     featured: true,
+    height: 900,
     id: "post-1",
     image: "harbor-dawn.png",
     photoName: "harbor-dawn.png",
@@ -60,13 +67,18 @@ export const seedPosts: PhotoPost[] = [
     photographer: "Mina Hart",
     receivedAt: "2026-11-20T06:30:00.000Z",
     submittedBy: "Mina Hart",
+    thumbnailHeight: 180,
+    thumbnailWidth: 320,
     title: "Harbor at dawn",
+    width: 1600,
   },
   {
+    batchId: null,
     caption: "",
     contact: "theo@photodesk.example",
     editionSize: null,
     featured: false,
+    height: 900,
     id: "post-2",
     image: "studio-still.png",
     photoName: "studio-still.png",
@@ -75,6 +87,9 @@ export const seedPosts: PhotoPost[] = [
     photographer: "Theo Lane",
     receivedAt: "2026-11-22T14:05:00.000Z",
     submittedBy: "Theo Lane",
+    thumbnailHeight: 320,
+    thumbnailWidth: 320,
     title: "Studio still life",
+    width: 900,
   },
 ];

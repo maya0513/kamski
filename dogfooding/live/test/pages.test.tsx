@@ -6,11 +6,16 @@ import { createCtx } from "../kamski.server.ts";
 import NotFoundPage from "../routes/_404.tsx";
 import ErrorPage from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";
+import ChannelsPage from "../routes/channels.tsx";
 import CrashPage, { load as crashLoad } from "../routes/crash.tsx";
 import BoardPage, {
   ConditionsSection,
+  CookSection,
   LegacySection,
+  RecoverySection,
   RosterSection,
+  SpotterSection,
+  cookErrorFallback,
   legacyErrorFallback,
   load as boardLoad,
 } from "../routes/index.tsx";
@@ -29,7 +34,8 @@ describe("board page", () => {
     expect(html).toContain("Loading the legacy feed");
     expect(html).toContain("Board updates, as they happen");
     expect(html).toContain("Notice of the day");
-    expect(html).toContain("Pocket radio");
+    expect(html).toContain("Site channels");
+    expect(html).toContain("Download the board snapshot");
   });
 
   it("greets a visitor whose display name is in the session", async () => {
@@ -48,6 +54,11 @@ describe("board page", () => {
     expect(roster).toContain("Crew on site");
     const conditions = renderToString(await ConditionsSection());
     expect(conditions).toContain("Site conditions");
+    expect(conditions).toContain("Pocket radio");
+    const spotters = renderToString(await SpotterSection());
+    expect(spotters).toContain("Three spotters are posted");
+    const recovery = renderToString(await RecoverySection());
+    expect(recovery).toContain("paper roster in the gatehouse");
   });
 
   it("fails the legacy section and renders its error fallback", async () => {
@@ -59,6 +70,14 @@ describe("board page", () => {
     expect(fromError).toContain("the legacy roster feed is offline");
     const fromUnknown = renderToString(<>{legacyErrorFallback("nope")}</>);
     expect(fromUnknown).toContain("unknown error");
+    expect(fromUnknown).toContain("Loading the backup roster");
+    await expect(CookSection()).rejects.toThrow("the kitchen roster is missing");
+    const cook = renderToString(
+      <>{cookErrorFallback(new Error("the kitchen roster is missing"))}</>,
+    );
+    expect(cook).toContain("Lunch is still at noon");
+    const cookUnknown = renderToString(<>{cookErrorFallback("nope")}</>);
+    expect(cookUnknown).toContain("unknown error");
   });
 });
 
@@ -74,11 +93,23 @@ describe("shell pages", () => {
     expect(html).toContain("Live Board");
     expect(html).toContain("Inside");
     expect(html).toContain("/style.css");
+    expect(html).toContain("/channels");
   });
 
   it("fails the crash drill load and renders its unreachable page", () => {
     expect(() => crashLoad()).toThrow("the crash drill page always fails");
     expect(renderToString(<CrashPage />)).toContain("Crash drill");
+  });
+
+  it("renders the channels page with the shift summary", () => {
+    const html = renderToString(<ChannelsPage />);
+    expect(html).toContain("Site channels");
+    expect(html).toContain("Listening to the gate channel");
+    expect(html).toContain("Shift summary");
+    expect(html).toContain("9007199254740993");
+    expect(html).toContain("2026-12-13T06:00:00.000Z");
+    expect(html).toContain("gate, safety, weather");
+    expect(html).toContain("North gate: 3 open tasks");
   });
 
   it("renders the 404 and 500 pages", () => {

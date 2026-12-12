@@ -7,9 +7,11 @@ import { createCtx, type AppCtx } from "../kamski.server.ts";
 import login from "../endpoints/login.ts";
 import logout from "../endpoints/logout.ts";
 import me from "../endpoints/me.ts";
+import postBatch from "../endpoints/post-batch.ts";
 import posts from "../endpoints/posts.ts";
+import thumbnail from "../endpoints/thumbnail.ts";
 
-const declarations = [login, logout, me, posts];
+const declarations = [login, logout, me, postBatch, posts, thumbnail];
 
 export interface TestApp {
   ctx: AppCtx;

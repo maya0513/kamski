@@ -25,6 +25,10 @@ describe("photo list page", () => {
     expect(html).toContain("Standard.");
     expect(html).toContain("Open edition.");
     expect(html).toContain("harbor-dawn.png");
+    expect(html).toContain("1600×900");
+    expect(html).toContain("Desk ledger");
+    expect(html).toContain("Pocket desk note");
+    expect(html).toContain("Desk clock");
   });
 
   it("renders the empty state and a submitted post without a sample image", () => {
@@ -33,10 +37,12 @@ describe("photo list page", () => {
       <HomePage
         posts={[
           {
+            batchId: "batch-1",
             caption: "",
             contact: "rin@example.org",
             editionSize: null,
             featured: false,
+            height: 900,
             id: "post-3",
             image: null,
             photoName: "market.png",
@@ -45,19 +51,26 @@ describe("photo list page", () => {
             photographer: "Rin Sato",
             receivedAt: "2026-12-01T00:00:00.000Z",
             submittedBy: "Theo Lane",
+            thumbnailHeight: 320,
+            thumbnailWidth: 320,
             title: "Night market",
+            width: 900,
           },
         ]}
       />,
     );
     expect(html).toContain("Night market");
-    expect(html).toContain("market.png (4 bytes, image/png)");
+    expect(html).toContain("market.png (4 bytes, image/png, 900×900; thumbnail 320×320)");
+    expect(html).toContain("/api/thumbnail/post-3");
+    expect(html).toContain("Part of batch-1.");
   });
 });
 
 describe("shell pages", () => {
   it("renders the submit and login pages", () => {
     expect(renderToString(<SubmitPage />)).toContain("Submit a photo");
+    expect(renderToString(<SubmitPage />)).toContain("Submit a batch");
+    expect(renderToString(<SubmitPage />)).toContain("900 KB");
     expect(renderToString(<LoginPage />)).toContain("Demo accounts");
     expect(renderToString(<LoginPage />)).toContain("editor@photodesk.example");
   });

@@ -4,10 +4,12 @@ import {
   type TestRequestOptions,
 } from "@kamski-js/backend/testing";
 import boardEvents from "../endpoints/board-events.ts";
+import boardSnapshot from "../endpoints/board-snapshot.ts";
+import channelEvents from "../endpoints/channel-events.ts";
 import displayName from "../endpoints/display-name.ts";
 import { createCtx, type AppCtx } from "../kamski.server.ts";
 
-const declarations = [boardEvents, displayName];
+const declarations = [boardEvents, boardSnapshot, channelEvents, displayName];
 
 export interface TestApp {
   ctx: AppCtx;

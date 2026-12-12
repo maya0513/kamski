@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { jpegBytes, pngBytes } from "./batch.test.ts";
 import { call, logIn, makeApp, type TestApp } from "./helpers.ts";
 
 function postForm(fields: {
@@ -25,8 +26,7 @@ function postForm(fields: {
   }
   data.set(
     "photo",
-    fields.photo ??
-      new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "market.png", { type: "image/png" }),
+    fields.photo ?? new File([pngBytes(900, 900) as BlobPart], "market.png", { type: "image/png" }),
   );
   return data;
 }
@@ -70,7 +70,7 @@ describe("photo submission endpoint", () => {
     };
     expect(body.id).toBe("post-3");
     expect(body.photoName).toBe("market.png");
-    expect(body.photoSize).toBe(4);
+    expect(body.photoSize).toBe(64);
     expect(body.submittedBy).toBe("Theo Lane");
     expect(body.title).toBe("Night market");
     expect(app.ctx.posts).toHaveLength(3);
@@ -221,11 +221,13 @@ describe("photo submission endpoint", () => {
       cookie,
       csrf,
       formData: postForm({
-        photo: new File([new Uint8Array([0xff, 0xd8])], "market.jpg", { type: "image/jpeg" }),
+        photo: new File([jpegBytes(800, 600) as BlobPart], "market.jpg", { type: "image/jpeg" }),
       }),
     });
     expect(response.status).toBe(200);
     expect(app.ctx.posts[2]?.photoType).toBe("image/jpeg");
+    expect(app.ctx.posts[2]?.width).toBe(800);
+    expect(app.ctx.posts[2]?.thumbnailHeight).toBe(240);
   });
 
   it("rejects a photo of the wrong type", async () => {
@@ -250,11 +252,14 @@ describe("photo submission endpoint", () => {
       cookie,
       csrf,
       formData: postForm({
-        photo: new File([new Uint8Array(200_000)], "limit.png", { type: "image/png" }),
+        photo: new File([pngBytes(1600, 900, 900_000) as BlobPart], "limit.png", {
+          type: "image/png",
+        }),
       }),
     });
     expect(response.status).toBe(200);
-    expect(app.ctx.posts[2]?.photoSize).toBe(200_000);
+    expect(app.ctx.posts[2]?.photoSize).toBe(900_000);
+    expect(app.ctx.posts[2]?.width).toBe(1600);
   });
 
   it("rejects an oversized photo", async () => {
@@ -264,12 +269,45 @@ describe("photo submission endpoint", () => {
       cookie,
       csrf,
       formData: postForm({
-        photo: new File([new Uint8Array(200_001)], "big.png", { type: "image/png" }),
+        photo: new File([pngBytes(1600, 900, 900_001) as BlobPart], "big.png", {
+          type: "image/png",
+        }),
       }),
     });
     expect(response.status).toBe(400);
     const body = (await response.json()) as { issues: { path: string[] }[] };
     expect(body.issues.some((issue) => issue.path.includes("photo"))).toBe(true);
+  });
+
+  it("rejects a photo whose bytes are not the declared image", async () => {
+    const app = makeApp();
+    const { cookie, csrf } = await signedIn(app);
+    const response = await call(app, "POST", "/api/posts", {
+      cookie,
+      csrf,
+      formData: postForm({
+        photo: new File([new Uint8Array(64)], "fake.png", { type: "image/png" }),
+      }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: "unreadable_image", field: "photo" });
+    expect(app.ctx.posts).toHaveLength(2);
+  });
+
+  it("answers 413 when the whole body passes the framework limit", async () => {
+    const app = makeApp();
+    const { cookie, csrf } = await signedIn(app);
+    const response = await call(app, "POST", "/api/posts", {
+      cookie,
+      csrf,
+      formData: postForm({
+        photo: new File([pngBytes(1600, 900, 1_100_000) as BlobPart], "huge.png", {
+          type: "image/png",
+        }),
+      }),
+    });
+    expect(response.status).toBe(413);
+    expect(app.ctx.posts).toHaveLength(2);
   });
 
   it("rejects a submission without a photo", async () => {

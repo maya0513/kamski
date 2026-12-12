@@ -10,14 +10,14 @@ export interface AppCtx {
   users: User[];
   verifyPassword(user: User | undefined, password: string): Promise<boolean>;
   posts: PhotoPost[];
-  counters: { nextPostSeq: number };
+  counters: { nextBatchSeq: number; nextPostSeq: number };
 }
 
 export function createCtx(env?: unknown): AppCtx {
   bindSessionEnv(env);
   return {
     loginRateLimiter: createLoginRateLimiter(),
-    counters: { nextPostSeq: seedPosts.length + 1 },
+    counters: { nextBatchSeq: 1, nextPostSeq: seedPosts.length + 1 },
     posts: seedPosts.map((post) => ({ ...post })),
     sessions,
     users: users.map((user) => ({ ...user })),

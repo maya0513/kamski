@@ -1,10 +1,16 @@
 import { endpoint, sse, v } from "@kamski-js/backend";
 import { boardUpdates } from "../data.ts";
 import type { AppCtx } from "../kamski.server.ts";
+import { resumeFrom, resumeRequirement } from "../lib/resume.ts";
 
-const update = v.object({ message: v.string(), when: v.string(), zone: v.string() });
+const update = v.object({
+  message: v.string(),
+  seq: v.number(),
+  when: v.string(),
+  zone: v.string(),
+});
 
-const status = v.object({ openTasks: v.number(), when: v.string() });
+const status = v.object({ openTasks: v.number(), seq: v.number(), when: v.string() });
 
 async function sleep(ms: number): Promise<void> {
   await new Promise((resolve) => {
@@ -14,29 +20,39 @@ async function sleep(ms: number): Promise<void> {
 
 export default endpoint(
   {
-    auth: "public",
+    auth: { requires: [resumeRequirement] },
+    input: { query: v.object({ since: v.optional(v.coerce.number({ int: true, min: 0 })) }) },
     method: "GET",
     output: sse({ status, update }),
     path: "/api/board/events",
   },
-  async function* (_input, ctx: Readonly<AppCtx>) {
-    let index = 0;
+  async function* (input, ctx: Readonly<AppCtx>, [lastEventId]) {
+    let seq = resumeFrom(input.query.since, lastEventId);
+    let first = true;
     for (;;) {
-      const entry = boardUpdates[index % boardUpdates.length] as (typeof boardUpdates)[number];
+      const entry = boardUpdates[
+        Math.ceil(seq / 2) % boardUpdates.length
+      ] as (typeof boardUpdates)[number];
+      seq += 1;
       yield {
-        data: { message: entry.message, when: new Date().toISOString(), zone: entry.zone },
+        data: { message: entry.message, seq, when: new Date().toISOString(), zone: entry.zone },
         event: "update",
+        id: String(seq),
+        ...(first ? { retry: 3000 } : {}),
       };
+      first = false;
       await sleep(800);
+      seq += 1;
       yield {
         data: {
           openTasks: ctx.zones.reduce((total, zone) => total + zone.openTasks, 0),
+          seq,
           when: new Date().toISOString(),
         },
         event: "status",
+        id: String(seq),
       };
       await sleep(800);
-      index += 1;
     }
   },
 );

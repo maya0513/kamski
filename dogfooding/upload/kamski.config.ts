@@ -6,4 +6,6 @@ export default defineConfig({
   site: "https://photodesk.example",
   clientNavigation: true,
   cloudflare: { d1Bindings: ["DB"] },
+  csp: false,
+  images: { quality: 80, widths: [320, 640, 960] },
 });

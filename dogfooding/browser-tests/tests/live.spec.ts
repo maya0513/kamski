@@ -82,3 +82,12 @@ test("live page runs its nonce scripts without CSP violations", async ({ page })
   });
   expect(inlineRan).toBe(false);
 });
+
+test("live channels page streams a channel and shows the shift summary", async ({ page }) => {
+  await page.goto(`${origins.live}/channels`, { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { level: 1, name: "Site channels" })).toBeVisible();
+  await expect(page.getByText(/North gate opens/)).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Weather" }).click();
+  await expect(page.getByText(/Clear skies over the yard/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/9007199254740993/)).toBeVisible();
+});
