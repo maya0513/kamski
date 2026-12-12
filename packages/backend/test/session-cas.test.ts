@@ -187,6 +187,31 @@ describe("sliding renewal against a racing delete", () => {
     }
   });
 
+  it("returns no session when the delete lands during renewal without the capability", async () => {
+    const inner = createMemorySessionStore<Data>();
+    let reads = 0;
+    const store: SessionStore<Data> = {
+        delete: async (id: string): Promise<void> => inner.delete(id),
+        get: async (id: string) => {
+          reads += 1;
+          return reads >= 3 ? undefined : inner.get(id);
+        },
+        set: async (id: string, data: Data, options): Promise<void> => inner.set(id, data, options),
+      },
+      sessions = manager({ slidingExpiration: true, store, ttlSeconds: 3600 }),
+      now = vi.spyOn(Date, "now").mockReturnValue(T0);
+    try {
+      const { setCookie } = await sessions.createSession({ userId: "7" }),
+        pair = cookiePair(setCookie);
+      now.mockReturnValue(T0 + 2000 * 1000);
+      const request = requestWithCookie(pair, "/me");
+      await expect(sessions.readSession(request)).resolves.toBeNull();
+      expect(takeQueuedSetCookies(request)).toEqual([]);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it("keeps a missing session missing through updateSession on a store without the capability", async () => {
     const inner = createMemorySessionStore<Data>(),
       store: SessionStore<Data> = {

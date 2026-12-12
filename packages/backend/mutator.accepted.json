@@ -19,6 +19,10 @@
     "reason": "等価: queued cookie が空の場合は append ループも実行されず同じ応答が返る。clone 経路では Headers コピー時点で既存 set-cookie が保持され、削除・再追加の有無や空ヘッダー名への append 失敗後の clone でも最終的な set-cookie 列は変わらない",
     "where": "src/endpoints/queued-cookies.ts:38:28 { return response; } -> {}"
   },
+  "14bn9fq9fzl": {
+    "reason": "等価: 条件付き更新後の tracker.observe は期限切れ行の sweep 時期にだけ作用し、get の期限判定は sweep に依存しないため、観測できる結果は変わらない（保持量と性能のみ）",
+    "where": "src/sqlite/store.ts:101:7 tracker.observe(expiresAt); -> ;"
+  },
   "14ovbrcxrcx": {
     "reason": "等価: issue 上限は appendIssues/merge の slice(0,100) が常に担保するため、境界条件や早期 break の有無では最終的な issue 列は変わらない",
     "where": "src/validation/composite.ts:64:15 issues.length >= MAX_ISSUES -> false"
@@ -42,6 +46,10 @@
   "18tb5mtyz1p": {
     "reason": "等価: セグメント署名は重複検出の等値比較にのみ使われる。マーカーの表記を変えても署名の分割（どの経路同士が等しいか）は保存されるため、検出結果は変わらない",
     "where": "src/routing/route-table.ts:28:10 segment.kind === \"rest\" -> segment.kind !== \"rest\""
+  },
+  "18w9lldu9rg": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/session-cookies.ts:22:21 /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$/u -> /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$/"
   },
   "18zy73wnvem": {
     "reason": "等価: スキーマごとの配列キー集合は決定的に再計算でき、呼び出し側は返された集合を has() でしか使わない。キャッシュの有無は観測できない",
@@ -135,13 +143,13 @@
     "reason": "等価: dot が 0 のとき接頭辞は空文字列で数字判定に落ち、dot が -1 のときはどちらの条件でも真になるため、判定結果は変わらない",
     "where": "src/session-sliding.ts:49:7 dot <= 0 -> false"
   },
+  "1vzu7rz7vw9": {
+    "reason": "等価: 条件付き更新後の tracker.observe は期限切れ行の sweep 時期にだけ作用し、get の期限判定は sweep に依存しないため、観測できる結果は変わらない（保持量と性能のみ）",
+    "where": "src/session-store.ts:113:7 tracker.observe(expiresAt); -> ;"
+  },
   "1xuuefnmwos": {
     "reason": "等価: issue 上限は appendIssues/merge の slice(0,100) が常に担保するため、境界条件や早期 break の有無では最終的な issue 列は変わらない",
     "where": "src/validation/composite.ts:64:44 { break; } -> {}"
-  },
-  "1z5s40t0o0b": {
-    "reason": "等価: JSON.parse の catch ブロックを空にしても関数は暗黙に undefined を返し、壊れた値の扱いは変わらない",
-    "where": "src/kv.ts:77:11 { return undefined; } -> {}"
   },
   "20alo96rdxj": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
@@ -211,10 +219,6 @@
     "reason": "等価: sortKey はメソッド・パス・ファイルを含み、重複は宣言時に弾かれるため等しいキーの組は存在しない。< と <= で並び替え結果は変わらない",
     "where": "src/routing/route-table.ts:100:38 sortKey(a) < sortKey(b) -> sortKey(a) <= sortKey(b)"
   },
-  "2f6rkp3ybxw": {
-    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/session.ts:59:21 /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$/u -> /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$/"
-  },
   "2nyvrx3ndf": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
     "where": "src/sqlite/store.ts:73:11 due -> false"
@@ -254,6 +258,10 @@
   "a3uyppvofp": {
     "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
     "where": "src/session-store.ts:60:11 tracker.isDue(now) -> true"
+  },
+  "fd4f6b3kh5": {
+    "reason": "等価: 条件付き更新後の tracker.observe は期限切れ行の sweep 時期にだけ作用し、get の期限判定は sweep に依存しないため、観測できる結果は変わらない（保持量と性能のみ）",
+    "where": "src/d1.ts:157:7 tracker.observe(expiresAt); -> ;"
   },
   "gahvz6nwot": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",

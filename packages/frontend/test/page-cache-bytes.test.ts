@@ -53,3 +53,78 @@ describe("PageCache byte budget", () => {
     expect(await store.get("big")).toBeUndefined();
   });
 });
+
+describe("PageCache overwrite accounting", () => {
+  it("evicts other entries when a same-tag overwrite outgrows the budget", () => {
+    const cache = new PageCache<string>(1000, 10);
+    cache.set("a", "12345", { now: 0, tags: ["t"], ttlMs: 1000 });
+    cache.set("b", "12345", { now: 0, tags: [], ttlMs: 1000 });
+    cache.set("a", "123456", { now: 0, tags: ["t"], ttlMs: 1000 });
+    expect(cache.get("a", 0)).toBe("123456");
+    expect(cache.get("b", 0)).toBeUndefined();
+  });
+
+  it("tracks the byte total across a same-tag overwrite", () => {
+    const cache = new PageCache<string>(1000, 10);
+    cache.set("a", "12345", { now: 0, tags: ["t"], ttlMs: 1000 });
+    cache.set("b", "12345", { now: 0, tags: [], ttlMs: 1000 });
+    cache.set("a", "123", { now: 0, tags: ["t"], ttlMs: 1000 });
+    expect(cache.get("a", 0)).toBe("123");
+    cache.set("c", "12", { now: 0, tags: [], ttlMs: 1000 });
+    expect(cache.get("a", 0)).toBe("123");
+    expect(cache.get("b", 0)).toBe("12345");
+    expect(cache.get("c", 0)).toBe("12");
+  });
+
+  it("drops a former co-tag when an overwrite narrows the tag list", () => {
+    const cache = new PageCache<string>();
+    cache.set("a", "1", { now: 0, tags: ["numbers", "other"], ttlMs: 1000 });
+    cache.set("a", "2", { now: 0, tags: ["numbers"], ttlMs: 1000 });
+    cache.invalidateTags(["other"]);
+    expect(cache.get("a", 10)).toBe("2");
+    cache.invalidateTags(["numbers"]);
+    expect(cache.get("a", 10)).toBeUndefined();
+  });
+
+  it("keeps untagged entries through unrelated invalidations", () => {
+    const cache = new PageCache<string>();
+    cache.set("a", "1", { now: 0, tags: [], ttlMs: 1000 });
+    cache.invalidateTags(["Stryker was here!"]);
+    expect(cache.get("a", 10)).toBe("1");
+  });
+
+  it("counts a duplicated tag in one invalidation once", () => {
+    const cache = new PageCache<string>();
+    cache.set("a", "1", { now: 0, tags: ["t"], ttlMs: 1000 });
+    cache.invalidateTags(["t", "t"]);
+    expect(cache.tagGenerations(["t"])).toEqual([1]);
+  });
+});
+
+describe("PageCache tag replacement on overwrite", () => {
+  it("indexes a widened tag list on overwrite", () => {
+    const cache = new PageCache<string>();
+    cache.set("a", "1", { now: 0, tags: ["numbers"], ttlMs: 1000 });
+    cache.set("a", "2", { now: 0, tags: ["numbers", "other"], ttlMs: 1000 });
+    cache.invalidateTags(["other"]);
+    expect(cache.get("a", 10)).toBeUndefined();
+  });
+
+  it("indexes a replaced co-tag on overwrite", () => {
+    const cache = new PageCache<string>();
+    cache.set("a", "1", { now: 0, tags: ["numbers", "other"], ttlMs: 1000 });
+    cache.set("a", "2", { now: 0, tags: ["numbers", "extra"], ttlMs: 1000 });
+    cache.invalidateTags(["other"]);
+    expect(cache.get("a", 10)).toBe("2");
+    cache.invalidateTags(["extra"]);
+    expect(cache.get("a", 10)).toBeUndefined();
+  });
+
+  it("indexes tags added to a formerly untagged entry", () => {
+    const cache = new PageCache<string>();
+    cache.set("a", "1", { now: 0, tags: [], ttlMs: 1000 });
+    cache.set("a", "2", { now: 0, tags: ["Stryker was here!"], ttlMs: 1000 });
+    cache.invalidateTags(["Stryker was here!"]);
+    expect(cache.get("a", 10)).toBeUndefined();
+  });
+});

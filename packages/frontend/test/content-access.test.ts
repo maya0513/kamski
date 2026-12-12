@@ -49,6 +49,20 @@ describe("createContentAccess", () => {
     expect(Object.isFrozen(posts[0])).toBe(true);
     expect(Object.isFrozen(posts[0]?.data)).toBe(true);
     expect(Object.isFrozen(posts[0]?.data.author)).toBe(true);
+    const withFunction = createContentAccess({
+      posts: [
+        {
+          id: "a",
+          collection: "posts",
+          data: { nested: { flag: true }, run: () => 1 },
+        },
+      ],
+    });
+    const entry = withFunction.getEntry("posts", "a") as
+      | { data: { nested: object; run: unknown } }
+      | undefined;
+    expect(Object.isFrozen(entry?.data.nested)).toBe(true);
+    expect(Object.isFrozen(entry?.data.run)).toBe(false);
   });
 
   it("names unknown collections and missing reference targets", () => {
@@ -61,6 +75,15 @@ describe("createContentAccess", () => {
       'reference to collection "authors" id "ghost" has no entry',
     );
     expect(() => content.resolveReference("maya" as never)).toThrow(
+      "resolveReference expects a reference value",
+    );
+    expect(() => content.resolveReference(null as never)).toThrow(
+      "resolveReference expects a reference value",
+    );
+    expect(() => content.resolveReference({ collection: 3, id: "maya" } as never)).toThrow(
+      "resolveReference expects a reference value",
+    );
+    expect(() => content.resolveReference({ collection: "authors", id: 3 } as never)).toThrow(
       "resolveReference expects a reference value",
     );
     expect(() => content.resolveReference({ collection: "nope", id: "x" } as never)).toThrow(
@@ -102,6 +125,16 @@ describe("createContentAccess", () => {
     expect(() =>
       createContentAccess({
         posts: [{ id: "a", collection: "posts", data: {}, body: 1, html: "x" }],
+      }),
+    ).toThrow("must carry body and html strings together");
+    expect(() =>
+      createContentAccess({
+        posts: [{ id: "a", collection: "posts", data: {}, html: "x" }],
+      }),
+    ).toThrow("must carry body and html strings together");
+    expect(() =>
+      createContentAccess({
+        posts: [{ id: "a", collection: "posts", data: {}, body: "x", html: 1 }],
       }),
     ).toThrow("must carry body and html strings together");
     expect(() =>

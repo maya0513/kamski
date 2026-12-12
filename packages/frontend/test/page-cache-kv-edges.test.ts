@@ -250,3 +250,42 @@ describe("createKvPageCacheStore awaiting kv operations", () => {
     expect(gated.entries.has("page-cache:tag:old")).toBe(false);
   });
 });
+
+describe("createKvPageCacheStore generation writes", () => {
+  it("waits for the generation bump when later operations are fast", async () => {
+    const gated = gatedKv({ putKeys: new Set(["page-cache:generation:old"]) }),
+      store = createKvPageCacheStore(gated.kv);
+    gated.entries.set("page-cache:entry:b", envelope("two", ["old"]));
+    gated.entries.set("page-cache:tag:old", JSON.stringify(["b"]));
+    const invalidating = store.invalidateTags(["old"]);
+    await expectPending(invalidating);
+    gated.release();
+    await invalidating;
+    expect(gated.entries.get("page-cache:generation:old")).toBe("1");
+    expect(gated.entries.has("page-cache:entry:b")).toBe(false);
+  });
+
+  it("waits for the cleanup delete of an unreadable generation", async () => {
+    const gated = gatedKv({ deleteKeys: new Set(["page-cache:generation:old"]) }),
+      store = createKvPageCacheStore(gated.kv);
+    gated.entries.set("page-cache:generation:old", "not-a-generation");
+    const reading = store.tagGenerations?.(["old"]);
+    if (reading === undefined) {
+      throw new Error("expected tagGenerations");
+    }
+    await expectPending(reading);
+    gated.release();
+    await expect(reading).resolves.toEqual([0]);
+    expect(gated.entries.has("page-cache:generation:old")).toBe(false);
+  });
+});
+
+describe("createKvPageCacheStore stored generations", () => {
+  it("keeps a stored zero generation", async () => {
+    const { entries, kv } = fakeKv(),
+      store = createKvPageCacheStore(kv);
+    entries.set("page-cache:generation:old", { expirationTtl: undefined, value: "0" });
+    await expect(store.tagGenerations?.(["old"])).resolves.toEqual([0]);
+    expect(entries.get("page-cache:generation:old")?.value).toBe("0");
+  });
+});

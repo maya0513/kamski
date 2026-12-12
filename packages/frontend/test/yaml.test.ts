@@ -10,6 +10,12 @@ describe("parseYaml", () => {
         "ratio: 1.5",
         "negative: -3",
         "scientific: 1e3",
+        "signed: 1e+3",
+        "small: 1e-3",
+        "big: 1e33",
+        "ratio2: 1.25",
+        "fraction: .25",
+        "dotted: .a",
         "draft: false",
         "published: true",
         "note: null",
@@ -26,6 +32,12 @@ describe("parseYaml", () => {
       ratio: 1.5,
       negative: -3,
       scientific: 1000,
+      signed: 1000,
+      small: 0.001,
+      big: 1e33,
+      ratio2: 1.25,
+      fraction: 0.25,
+      dotted: ".a",
       draft: false,
       published: true,
       note: null,
@@ -193,6 +205,58 @@ describe("parseYaml errors", () => {
     );
     expect(() => parseYaml("title: a: b\n", "colon.yaml")).toThrow(
       'plain scalars must not contain ": "',
+    );
+  });
+});
+
+describe("parseYaml quoted hashes and spacing", () => {
+  it("keeps hashes inside quoted strings that contain escaped quotes", () => {
+    const value = parseYaml(
+      [
+        String.raw`double: "a\" # b"`,
+        "single: 'it''s # here'",
+        "empty: '' # comment",
+        "plain: 'a' # comment",
+        "tight: value #comment",
+        "",
+      ].join("\n"),
+      "quoted.yaml",
+    );
+    expect(value).toEqual({
+      double: 'a" # b',
+      single: "it's # here",
+      empty: "",
+      plain: "a",
+      tight: "value",
+    });
+  });
+
+  it("trims trailing space from a scalar document and sequence items", () => {
+    expect(parseYaml("hello   \n", "scalar.yaml")).toBe("hello");
+    expect(parseYaml("-  a\n- b\n", "list.yaml")).toEqual(["a", "b"]);
+  });
+
+  it("reads a nested scalar before a dedented key", () => {
+    expect(parseYaml("a:\n  hello\nb: 2\n", "nested.yaml")).toEqual({ a: "hello", b: 2 });
+  });
+
+  it("rejects a valueless sequence item before the next item", () => {
+    expect(() => parseYaml("-\n- a\n", "missing.yaml")).toThrow(
+      "sequence item has no value (missing.yaml line 1)",
+    );
+  });
+
+  it("treats an indented document marker as a scalar line", () => {
+    expect(() => parseYaml("  ---\ntitle: a\n", "doc.yaml")).toThrow(
+      "unexpected indentation (doc.yaml line 2)",
+    );
+  });
+});
+
+describe("parseYaml lone quotes", () => {
+  it("rejects a single quote as a value", () => {
+    expect(() => parseYaml("name: '\n", "bad.yaml")).toThrow(
+      "invalid single-quoted string: ' (bad.yaml line 1)",
     );
   });
 });

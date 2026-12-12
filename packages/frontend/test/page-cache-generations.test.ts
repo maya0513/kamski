@@ -27,6 +27,7 @@ describe("page cache tag generations in the prefixed store", () => {
       ttlMs: 60_000,
     });
     await expect(store.get("/cached")).resolves.toBeUndefined();
+    await expect(store.tagGenerations?.(["numbers"])).resolves.toEqual([1]);
     await expect(backing.tagGenerations?.(["numbers"])).resolves.toEqual([0]);
     await expect(backing.tagGenerations?.(["dev:build:numbers"])).resolves.toEqual([1]);
   });

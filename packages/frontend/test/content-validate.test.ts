@@ -33,7 +33,10 @@ describe("validateEntryData", () => {
     expect(() =>
       validateEntryData({ collection: "posts", file: "a.md", schema, value: {} }),
     ).toThrow(
-      /a\.md: title: title is required[\s\S]*a\.md: meta\[0\]: nested problem[\s\S]*a\.md: root problem/u,
+      'kamski content: collection "posts" entry failed validation:\n' +
+        "  a.md: title: title is required\n" +
+        "  a.md: meta[0]: nested problem\n" +
+        "  a.md: root problem",
     );
   });
 
@@ -316,5 +319,49 @@ describe("schemaDescriptionOf and collectReferences", () => {
     expect(collectReferences(choice, { collection: "authors", id: "maya" })).toEqual([
       { collection: "authors", id: "maya", path: [] },
     ]);
+  });
+});
+
+describe("validateEntryData result shapes", () => {
+  it("accepts a Standard Schema result with an empty issue list", () => {
+    const seen: unknown[] = [];
+    const schema = {
+      "~standard": {
+        version: 1 as const,
+        vendor: "test",
+        validate: (value: unknown, path: unknown) => {
+          seen.push(path);
+          return { issues: [], value: { title: "x" } };
+        },
+      },
+    };
+    expect(validateEntryData({ collection: "posts", file: "a.md", schema, value: {} })).toEqual({
+      title: "x",
+    });
+    expect(seen).toEqual([[]]);
+  });
+
+  it("names the nested field holding a non-JSON value", () => {
+    const schema = {
+      "~standard": {
+        version: 1 as const,
+        vendor: "test",
+        validate: () => ({ value: { meta: { run: () => 1 } } }),
+      },
+    };
+    expect(() =>
+      validateEntryData({ collection: "posts", file: "a.md", schema, value: {} }),
+    ).toThrow("a.md: meta.run: schema output must be JSON data");
+  });
+
+  it("reports a failed kamski schema without issues as a bare validation error", () => {
+    const schema = { runAt: () => ({ ok: false }) };
+    let message = "";
+    try {
+      validateEntryData({ collection: "posts", file: "a.md", schema, value: {} });
+    } catch (error) {
+      message = error instanceof Error ? error.message : "";
+    }
+    expect(message).toBe('kamski content: collection "posts" entry failed validation:\n');
   });
 });

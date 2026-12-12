@@ -39,6 +39,9 @@ describe("defineCollection", () => {
     expect(() =>
       assertCollectionDefinition("collection", { type: "page", dir: "x", schema }),
     ).toThrow('type must be "content" or "data"');
+    expect(() => defineCollection({ type: "page" as never, dir: "x", schema })).toThrow(
+      'kamski content: collection type must be "content" or "data": "page"',
+    );
     expect(() =>
       assertCollectionDefinition("collection", { type: "data", dir: "x", schema: {} }),
     ).toThrow("schema must be a v.* schema or a Standard Schema validator");
@@ -54,6 +57,10 @@ describe("defineCollection", () => {
       false,
     );
     expect(isSchemaLike({ "~standard": { version: 1, vendor: "x" } })).toBe(false);
+    const callable = Object.assign(() => ({}), {
+      "~standard": { version: 1, vendor: "x", validate: () => ({}) },
+    });
+    expect(isSchemaLike(callable)).toBe(true);
   });
 });
 
@@ -74,6 +81,7 @@ describe("normalizeCollectionDir", () => {
     );
     expect(() => normalizeCollectionDir("collection", ".git/x")).toThrow("must not be inside .git");
     expect(normalizeCollectionDir("collection", "a/./b//c")).toBe("a/b/c");
+    expect(normalizeCollectionDir("collection", "content/a:b")).toBe("content/a:b");
   });
 });
 
@@ -93,7 +101,7 @@ describe("defineCollections", () => {
       assertCollectionsDeclaration({
         "1bad": { type: "data", dir: "x", schema: v.object({}) },
       }),
-    ).toThrow("must be a collection name");
+    ).toThrow("kamski content: collection name must be a collection name");
     expect(() => {
       assertCollectionName("has space", "collection name");
     }).toThrow("must be a collection name");
@@ -128,6 +136,7 @@ describe("reference", () => {
     const empty = schema.runAt("", ["author"]);
     expect(empty.ok).toBe(false);
     if (!empty.ok) {
+      expect(empty.issues[0]?.code).toBe("not_a_reference");
       expect(empty.issues[0]?.message).toContain("author");
       expect(empty.issues[0]?.path).toEqual(["author"]);
     }
@@ -155,5 +164,15 @@ describe("reference", () => {
         reviewers: [{ collection: "authors", id: "ren" }],
       },
     });
+  });
+});
+
+describe("defineCollections error labels", () => {
+  it("names the collection whose definition is malformed", () => {
+    expect(() =>
+      defineCollections({
+        posts: { type: "page" as never, dir: "x", schema: v.object({}) },
+      }),
+    ).toThrow('kamski content: collection "posts" type must be "content" or "data"');
   });
 });

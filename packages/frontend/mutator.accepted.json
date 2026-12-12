@@ -3,6 +3,10 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/router.ts:71:24 /%(?![0-9A-Fa-f]{2})/u -> /%(?![0-9A-Fa-f]{2})/"
   },
+  "135c2dk0swz": {
+    "reason": "等価: nested が無い場合は直後の条件で has no value のエラーになり、sameIndentSequence の初期値は使われない",
+    "where": "src/build/yaml.ts:182:32 false -> true"
+  },
   "13l6z0bjtxz": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/router.ts:74:22 \"%\" -> \"\""
@@ -10,6 +14,22 @@
   "14eetaxb9pn": {
     "reason": "等価: 生成コード内のコメント文字列であり、実行時の振る舞いに影響しない",
     "where": "src/build/workers-variants.ts:119:5 \"// kamski build が生成する workers 変種の型表明。手で編集しない。\" -> \"\""
+  },
+  "186eav6vfd2": {
+    "reason": "等価: 参照先 id 集合は決定的に再計算でき、キャッシュの有無や再計算の頻度は検査結果を変えない（性能のみ）",
+    "where": "src/build/content-collections.ts:194:13 targetIds === undefined -> true"
+  },
+  "19nuy6oeo93": {
+    "reason": "等価: splice の削除件数は末尾までの件数に切り詰められるため、found.length - start でも found.length + start でも union 区間全体が置き換わる",
+    "where": "src/build/content-validate.ts:378:27 found.length - start -> found.length + start"
+  },
+  "1b9x1maayag": {
+    "reason": "等価: 行末の CR は stripComment の trimEnd と値側の trim で除かれるため、CR 除去の変異は解析結果を変えない",
+    "where": "src/build/yaml.ts:51:44 raw.slice(0, -1) -> raw"
+  },
+  "1bt7i47bh2w": {
+    "reason": "等価: 合計バイト数の条件が成り立てば bytes は上限以下であり、bytes 側の条件は冗長である。bytes が上限を超える場合は合計条件が必ず偽になり高速経路に入らない",
+    "where": "src/routing/page-cache.ts:105:7 bytes <= this.maxBytes -> true"
   },
   "1c6kcds0xd": {
     "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
@@ -19,9 +39,25 @@
     "reason": "等価: varyQuery が空でも検索パラメータの取得を省くだけで、生成されるキーは同じである（性能のみ）",
     "where": "src/routing/page-cache.ts:142:7 declaration.varyQuery.length === 0 -> false"
   },
+  "1f6mh66z89b": {
+    "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
+    "where": "src/build/yaml.ts:41:31 trimEnd -> trimStart"
+  },
   "1g6ids1pqrt": {
     "reason": "等価: parsed がオブジェクトでない場合でも、null は別条件で弾かれ、原始値では envelope.expiresAt が undefined となり後段の型判定で弾かれるため結果は変わらない",
     "where": "src/routing/page-cache-kv.ts:121:37 parsed === null -> false"
+  },
+  "1gbke4n45w1": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/yaml.ts:13:24 /^-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[eE][+-]?\\d+)?$/u -> /^-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[eE][+-]?\\d+)?$/"
+  },
+  "1ho3q3brjcc": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/yaml.ts:53:62 /[^ ]|$/u -> /[^ ]|$/"
+  },
+  "1i0ovu4vkck": {
+    "reason": "等価: 単一引用符の二重化は引用符の開閉の偶奇を変えず、# がコメントになるかどうかは元の判定と同じになる",
+    "where": "src/build/yaml.ts:32:13 text.charAt(i + 1) -> text"
   },
   "1j4rusntcom": {
     "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない",
@@ -31,25 +67,101 @@
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/router.ts:74:7 !part.includes(\"%\") -> false"
   },
-  "1plrzwsm2zb": {
-    "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
-    "where": "src/routing/page-cache.ts:67:9 this.keysByTag.delete(tag); -> ;"
+  "1lce4xvjlca": {
+    "reason": "等価: 追加ディレクティブのソースが空のとき appendDirective は part が空で入力をそのまま返すため、長さ条件の変異は観測できない",
+    "where": "src/routing/csp.ts:208:72 sources.length > 0 -> true"
   },
-  "1wsx9s6pqxq": {
-    "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
-    "where": "src/sqlite/store.ts:104:16 { tracker.reset(nextEarliest); } -> {}"
+  "1ljhm9cahhm": {
+    "reason": "等価: 空行や空白だけの行は stripComment の結果が空文字列となり行として積まれないため、空行判定の変異は観測できない",
+    "where": "src/build/yaml.ts:52:30 \"\" -> \"Stryker was here!\""
   },
-  "1xdhdnzp8eg": {
-    "reason": "等価: due でないときに earliest 取得クエリを batch に含めても、その結果は使われず observe 経路に進むため観測結果は変わらない",
-    "where": "src/routing/page-cache-d1.ts:126:15 due -> true"
+  "1mppi091atr": {
+    "reason": "等価: 候補が空のとき早期 return を外しても空の候補列を走査して null を返すため、照合結果は同じである（性能のみ）",
+    "where": "src/routing/router.ts:211:9 candidates.empty -> false"
+  },
+  "1nftjw6cnxp": {
+    "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",
+    "where": "src/routing/csp.ts:147:62 { for (const name in declared) { if (Object.hasOwn(declared… -> { return false; }"
+  },
+  "1no1lps5mku": {
+    "reason": "等価: exactStatic の構築は高速化のためのもので、外しても静的ルートは索引経由で同じ照合結果を返す（性能のみ）",
+    "where": "src/routing/router.ts:193:33 { let canonicalPath = \"\"; let allStatic = route.segments.le… -> {}"
+  },
+  "1ntz0v2md5g": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/content-collections.ts:33:28 /^[A-Za-z0-9][A-Za-z0-9._-]*$/u -> /^[A-Za-z0-9][A-Za-z0-9._-]*$/"
+  },
+  "1o0xci6d7p3": {
+    "reason": "等価: 行末の CR は stripComment の trimEnd と値側の trim で除かれるため、CR 除去の変異は解析結果を変えない",
+    "where": "src/build/yaml.ts:51:27 endsWith -> startsWith"
+  },
+  "1pv0qbwocju": {
+    "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
+    "where": "src/routing/page-cache.ts:21:59 tag === b[index] -> undefined"
+  },
+  "1qabmdpl0q": {
+    "reason": "等価: parts が1件以下のとき bySecondSegment の参照キーは undefined で一致する候補は無く、fallback の走査結果は同じである",
+    "where": "src/routing/router.ts:215:7 parts.length < 2 -> false"
+  },
+  "1r03rwxtj9e": {
+    "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
+    "where": "src/routing/page-cache.ts:21:59 tag === b[index] -> false"
+  },
+  "1s84h94muc5": {
+    "reason": "等価: 追加ディレクティブのソースが空のとき appendDirective は part が空で入力をそのまま返すため、長さ条件の変異は観測できない",
+    "where": "src/routing/csp.ts:208:72 sources.length > 0 -> sources.length >= 0"
+  },
+  "1vl4pxf6gkc": {
+    "reason": "等価: 行末の CR は stripComment の trimEnd と値側の trim で除かれるため、CR 除去の変異は解析結果を変えない",
+    "where": "src/build/yaml.ts:51:23 raw.endsWith(\"\\r\") -> false"
+  },
+  "1wbgfuz8bgx": {
+    "reason": "等価: 候補が空のとき早期 return を外しても空の候補列を走査して null を返すため、照合結果は同じである（性能のみ）",
+    "where": "src/routing/router.ts:151:46 routes.length === 0 -> false"
+  },
+  "1ws59w64tyd": {
+    "reason": "等価: 単一引用符の二重化は引用符の開閉の偶奇を変えず、# がコメントになるかどうかは元の判定と同じになる",
+    "where": "src/build/yaml.ts:32:36 \"'\" -> \"\""
+  },
+  "1xpvm6fukcx": {
+    "reason": "等価: text が \"-\" のとき slice(2).trim() も空文字列になるため、rest の判定結果は同じである",
+    "where": "src/build/yaml.ts:224:32 \"-\" -> \"\""
+  },
+  "1ya8pwchvgr": {
+    "reason": "等価: generation が未保存のとき Number(null) は 0 で整数かつ非負のため、早期 return を外しても同じ 0 を返す",
+    "where": "src/routing/page-cache-kv.ts:38:23 { return 0; } -> {}"
   },
   "1z1rhnlyejm": {
     "reason": "等価: catch ブロックを空にしても暗黙に undefined が返り、明示的な return undefined と同じ結果になる",
     "where": "src/routing/page-cache.ts:193:11 { return undefined; } -> {}"
   },
+  "1z576d4ne9x": {
+    "reason": "等価: text が \"-\" のとき slice(2).trim() も空文字列になるため、rest の判定結果は同じである",
+    "where": "src/build/yaml.ts:224:18 line.text === \"-\" -> false"
+  },
   "1zals2gfp0t": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/workers-variants.ts:65:34 /\\.workers\\.(?<ext>ts|tsx)$/u -> /\\.workers\\.(?<ext>ts|tsx)$/"
+  },
+  "1zmqoe9hc2d": {
+    "reason": "等価: tags が1件のとき Set を経由しても同じ1件を処理し、0件と複数件では条件の真偽が変わらない",
+    "where": "src/routing/page-cache.ts:148:23 tags.length <= 1 -> tags.length < 1"
+  },
+  "1zox7lhjfd9": {
+    "reason": "等価: 参照先が無いとき条件を外しても空の参照先列を走査するだけで、検査結果は同じである",
+    "where": "src/build/content-collections.ts:181:9 targetNames.length > 0 -> true"
+  },
+  "20pbr6472lz": {
+    "reason": "等価: tags が空のとき早期 return を外しても空の batch 結果を空配列へ写すだけで、返る世代列は同じである（余分な batch のみ）",
+    "where": "src/routing/page-cache-d1.ts:184:11 tags.length === 0 -> false"
+  },
+  "22x78o4u44p": {
+    "reason": "等価: 合計バイト数の条件が成り立てば bytes は上限以下であり、bytes 側の条件は冗長である。bytes が上限を超える場合は合計条件が必ず偽になり高速経路に入らない",
+    "where": "src/routing/page-cache.ts:105:7 bytes <= this.maxBytes -> bytes > this.maxBytes"
+  },
+  "23naat3hii6": {
+    "reason": "等価: エントリ id は重複が弾かれるため等しい組は存在せず、< と <= で並び替え結果は変わらない",
+    "where": "src/build/content-collections.ts:142:27 a.id < b.id -> a.id <= b.id"
   },
   "24f4c0vo0dz": {
     "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
@@ -59,9 +171,45 @@
     "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
     "where": "src/routing/page-cache.ts:20:11 this.keysByTag.delete(tag); -> ;"
   },
+  "25gvy43mlbv": {
+    "reason": "等価: 高速経路の条件が厳しくなる側の変異は汎用経路に落とすだけで、保存・追い出し・会計の結果は同じである（性能のみ）",
+    "where": "src/routing/page-cache.ts:105:7 bytes <= this.maxBytes -> bytes < this.maxBytes"
+  },
+  "25iyaoge336": {
+    "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
+    "where": "src/routing/page-cache.ts:21:10 a.length === b.length && a.every((tag, index) => tag === b[… -> false"
+  },
+  "25jsrybbrng": {
+    "reason": "等価: 単一引用符の二重化は引用符の開閉の偶奇を変えず、# がコメントになるかどうかは元の判定と同じになる",
+    "where": "src/build/yaml.ts:32:13 text.charAt(i + 1) === \"'\" -> false"
+  },
+  "26znqas4a9t": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/routing/csp.ts:22:22 /^[^\\s;,]+$/u -> /^[^\\s;,]+$/"
+  },
   "29lvy7i096s": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/workers-variants.ts:15:22 /\\.workers\\.(?:ts|tsx)$/u -> /\\.workers\\.(?:ts|tsx)$/"
+  },
+  "2b4je3te447": {
+    "reason": "等価: null は Object.isFrozen(null) が真のため凍結対象に入らず、原始値と関数は typeof の条件で外れる。value !== null の変異は観測できない",
+    "where": "src/content/access.ts:19:36 value !== null -> true"
+  },
+  "2d61siggdlw": {
+    "reason": "等価: 空行や空白だけの行は stripComment の結果が空文字列となり行として積まれないため、空行判定の変異は観測できない",
+    "where": "src/build/yaml.ts:52:9 withoutCr.trim() !== \"\" -> true"
+  },
+  "2d77nza082u": {
+    "reason": "等価: tags が空のとき早期 return を外しても空の batch 結果を空配列へ写すだけで、返る世代列は同じである（余分な batch のみ）",
+    "where": "src/routing/page-cache-d1.ts:184:30 { return []; } -> {}"
+  },
+  "2dz4fts7dig": {
+    "reason": "等価: 参照先 id 集合は決定的に再計算でき、キャッシュの有無や再計算の頻度は検査結果を変えない（性能のみ）",
+    "where": "src/build/content-collections.ts:196:11 targetIdsByName.set(targetName, targetIds); -> ;"
+  },
+  "2ew1cn34cf8": {
+    "reason": "等価: generation が未保存のとき Number(null) は 0 で整数かつ非負のため、早期 return を外しても同じ 0 を返す",
+    "where": "src/routing/page-cache-kv.ts:38:9 raw === null -> false"
   },
   "2f0edey9ylj": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -71,21 +219,57 @@
     "reason": "等価: param 先頭ルートを root 候補に含めても、空パスには param セグメントが一致しないため照合結果は変わらない",
     "where": "src/routing/router.ts:146:11 first.kind === \"rest\" -> true"
   },
+  "2g0cmqhh82d": {
+    "reason": "等価: 文字列・真偽値・null は先行条件で返り、残りの型では Number.isFinite が偽になるため、typeof の変異は観測できない",
+    "where": "src/build/content-validate.ts:83:8 typeof current === \"number\" -> true"
+  },
   "2gfe3630tik": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/workers-variants.ts:130:70 /[^a-zA-Z0-9]+/gu -> /[^a-zA-Z0-9]+/g"
+  },
+  "2gl5u588hhg": {
+    "reason": "等価: tags が空のとき共有の空配列の代わりに空配列を複写しても、索引と失効の結果は同じである",
+    "where": "src/routing/page-cache.ts:133:13 options.tags.length === 0 -> false"
+  },
+  "3jdg32s8g6": {
+    "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
+    "where": "src/build/content-validate.ts:273:15 [] -> [\"Stryker was here!\"]"
+  },
+  "48t98b840w": {
+    "reason": "等価: 参照先が無いとき条件を外しても空の参照先列を走査するだけで、検査結果は同じである",
+    "where": "src/build/content-collections.ts:181:9 targetNames.length > 0 -> targetNames.length >= 0"
+  },
+  "550d1zsqgi": {
+    "reason": "等価: 候補が空のとき早期 return を外しても空の候補列を走査して null を返すため、照合結果は同じである（性能のみ）",
+    "where": "src/routing/router.ts:211:27 { return null; } -> {}"
   },
   "6zvz8wb5w6": {
     "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
     "where": "src/routing/router.ts:77:7 INVALID_ESCAPE.test(part) -> false"
   },
+  "8wtpl6l09o": {
+    "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
+    "where": "src/routing/page-cache.ts:148:23 tags.length <= 1 -> false"
+  },
+  "992tguotm8": {
+    "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
+    "where": "src/build/content-validate.ts:96:15 [...path] -> []"
+  },
+  "9bsw44wddb": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/content/declare.ts:68:22 /^[A-Za-z][A-Za-z0-9_-]*$/u -> /^[A-Za-z][A-Za-z0-9_-]*$/"
+  },
+  "a605kr0sbd": {
+    "reason": "等価: 高速経路の条件が厳しくなる側の変異は汎用経路に落とすだけで、保存・追い出し・会計の結果は同じである（性能のみ）",
+    "where": "src/routing/page-cache.ts:106:7 this.totalBytes - previous.bytes -> this.totalBytes + previous.bytes"
+  },
   "bzgldmx4nv": {
     "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
     "where": "src/routing/router.ts:77:34 { return part; } -> {}"
   },
-  "eyfmzv1dww": {
-    "reason": "等価: due でないときに次回 earliest を計算しても、その値は使われず observe 経路に進むため観測結果は変わらない（余分な SELECT のみ）",
-    "where": "src/sqlite/store.ts:100:13 due -> true"
+  "d68f2zzqfs": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/routing/csp.ts:21:24 /^[a-z][a-z0-9-]*$/u -> /^[a-z][a-z0-9-]*$/"
   },
   "huj2w4isy5": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
@@ -95,28 +279,68 @@
     "reason": "等価: compareSegments の追加反復では両セグメントとも undefined でランク差は 0 のため、比較結果は変わらない",
     "where": "src/routing/router.ts:207:19 i < len -> i <= len"
   },
-  "jp38qm89z1": {
-    "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
-    "where": "src/sqlite/store.ts:104:11 due -> false"
-  },
   "k665kd4bmb": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/workers-variants.ts:130:37 /\\.(?:ts|tsx)$/u -> /\\.(?:ts|tsx)$/"
+  },
+  "k8rmxajpah": {
+    "reason": "等価: 高速経路の条件が厳しくなる側の変異は汎用経路に落とすだけで、保存・追い出し・会計の結果は同じである（性能のみ）",
+    "where": "src/routing/page-cache.ts:106:7 this.totalBytes - previous.bytes + bytes <= this.maxBytes -> this.totalBytes - previous.bytes + bytes < this.maxBytes"
+  },
+  "kt3gkjv2tn": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/yaml.ts:12:21 /^[A-Za-z_][A-Za-z0-9_-]*$/u -> /^[A-Za-z_][A-Za-z0-9_-]*$/"
+  },
+  "l8wixsxudf": {
+    "reason": "等価: 空行や空白だけの行は stripComment の結果が空文字列となり行として積まれないため、空行判定の変異は観測できない",
+    "where": "src/build/yaml.ts:52:9 withoutCr.trim() -> withoutCr"
   },
   "mjoehkxzwn": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/workers-variants.ts:17:21 /(?:\\bfrom\\s+|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)[\"']node:… -> /(?:\\bfrom\\s+|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)[\"']node:…"
   },
+  "ohzcetfygy": {
+    "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
+    "where": "src/routing/page-cache.ts:108:7 { this.entries.delete(key); this.entries.set(key, { bytes, … -> {}"
+  },
+  "owt1lbidgg": {
+    "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",
+    "where": "src/routing/csp.ts:153:10 true -> false"
+  },
+  "pb0fn58b4f": {
+    "reason": "等価: catch ブロックを空にしても暗黙に undefined が返り、明示的な return undefined と同じ結果になる",
+    "where": "src/build/yaml.ts:70:11 { return undefined; } -> {}"
+  },
+  "pulhmtf4wm": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/content/declare.ts:82:56 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
+  },
   "puvf2439z0": {
     "reason": "等価: readdir で存在を確認した直後の削除であり、force の有無は結果を変えない",
     "where": "src/build/workers-variants.ts:160:44 true -> false"
   },
-  "pxd880tasa": {
-    "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
-    "where": "src/sqlite/store.ts:105:9 tracker.reset(nextEarliest); -> ;"
+  "sjg2zaogx1": {
+    "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
+    "where": "src/routing/page-cache.ts:20:72 { return a.length === b.length && a.every((tag, index) => t… -> { return false; }"
+  },
+  "sox5nio014": {
+    "reason": "等価: 追加反復では charAt が空文字列となり引用符でも # でもないため、コメント除去の結果は変わらない",
+    "where": "src/build/yaml.ts:22:19 i < text.length -> i <= text.length"
   },
   "sp26icf7nt": {
     "reason": "等価: 同じページの接頭辞になるレイアウト同士では、文字数と深さの順序が一致する",
     "where": "src/routing/router.ts:284:24 \"/\" -> \"\""
+  },
+  "uu59rrg2gl": {
+    "reason": "等価: optional の値が undefined のとき内側を訪れても、オブジェクトでない値として未知キー検査は素通りし、結果は同じである",
+    "where": "src/build/content-validate.ts:39:11 current !== undefined -> true"
+  },
+  "wsktvt5ym5": {
+    "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",
+    "where": "src/routing/csp.ts:149:9 Object.hasOwn(declared, name) -> true"
+  },
+  "zj3oeqopbz": {
+    "reason": "等価: current が undefined のとき各 description 種別の判定はいずれも一致せず、参照は収集されないため、早期 return の変異は観測できない",
+    "where": "src/build/content-validate.ts:334:31 current === undefined -> false"
   }
 }

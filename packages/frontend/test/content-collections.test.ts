@@ -4,6 +4,11 @@ import { join } from "node:path";
 import { v } from "@kamski-js/backend";
 import { describe, expect, it } from "vite-plus/test";
 import { collectContentData } from "../src/build/content-collections.ts";
+import {
+  collectReferences,
+  referenceCollectionsOf,
+  schemaDescriptionOf,
+} from "../src/build/content-validate.ts";
 import { defineCollection, defineCollections, reference } from "../src/content/declare.ts";
 
 async function appWith(files: Record<string, string>): Promise<string> {
@@ -112,7 +117,7 @@ describe("collectContentData", () => {
       "content/posts/hello.md": "---\ntitle: H\nauthor: maya\n---\n# H\n",
     });
     await expect(collectContentData({ root, declaration: postsAndAuthors })).rejects.toThrow(
-      "content/authors/maya.txt has an unsupported extension",
+      'content/authors/maya.txt has an unsupported extension: "data" collections read .json, .yaml, .yml files',
     );
     const badId = await appWith({
       "content/authors/maya.yaml": "name: Maya\n",
@@ -199,9 +204,14 @@ describe("collectContentData validation", () => {
       "content/authors/maya.json": "{nope",
       "content/posts/hello.md": "---\ntitle: H\nauthor: maya\n---\n# H\n",
     });
-    await expect(collectContentData({ root, declaration: postsAndAuthors })).rejects.toThrow(
+    const failure: unknown = await collectContentData({
+      root,
+      declaration: postsAndAuthors,
+    }).catch((error: unknown) => error);
+    expect(failure instanceof Error ? failure.message : "").toContain(
       "content/authors/maya.json is not valid JSON",
     );
+    expect(failure instanceof Error ? failure.cause : undefined).toBeInstanceOf(SyntaxError);
     const yaml = await appWith({
       "content/authors/maya.yaml": "name: [Maya]\n",
       "content/posts/hello.md": "---\ntitle: H\nauthor: maya\n---\n# H\n",
@@ -284,5 +294,90 @@ describe("reference shapes", () => {
       score: 3,
       flag: true,
     });
+  });
+});
+
+describe("reference collection walking", () => {
+  it("collects reference targets from unions and nothing without a description", () => {
+    expect(referenceCollectionsOf(undefined)).toEqual([]);
+    const choice = schemaDescriptionOf(v.union([v.literal("staff"), reference("authors")]));
+    expect(referenceCollectionsOf(choice)).toEqual(["authors"]);
+  });
+
+  it("keeps distinct references collected through union options", () => {
+    const byAuthor = v.object({ author: reference("authors") }),
+      byEditor = v.object({ editor: reference("authors") }),
+      choice = schemaDescriptionOf(v.union([byAuthor, byEditor]));
+    expect(
+      collectReferences(choice, {
+        author: { collection: "authors", id: "maya" },
+        editor: { collection: "authors", id: "ren" },
+      }),
+    ).toEqual([
+      { collection: "authors", id: "maya", path: ["author"] },
+      { collection: "authors", id: "ren", path: ["editor"] },
+    ]);
+  });
+
+  it("deduplicates a union reference without dropping earlier references", () => {
+    const credit = v.union([reference("authors"), reference("authors")]),
+      schema = schemaDescriptionOf(v.object({ author: reference("authors"), credit }));
+    expect(
+      collectReferences(schema, {
+        author: { collection: "authors", id: "maya" },
+        credit: { collection: "authors", id: "ren" },
+      }),
+    ).toEqual([
+      { collection: "authors", id: "maya", path: ["author"] },
+      { collection: "authors", id: "ren", path: ["credit"] },
+    ]);
+  });
+});
+
+describe("collectContentData reference targets", () => {
+  it("checks each reference against its own target collection", async () => {
+    const schema = v.object({
+      title: v.string(),
+      author: reference("authors"),
+      editor: reference("editors"),
+    });
+    const declaration = defineCollections({
+      authors: defineCollection({ type: "data", dir: "content/authors", schema: authorSchema }),
+      editors: defineCollection({ type: "data", dir: "content/editors", schema: authorSchema }),
+      posts: defineCollection({ type: "content", dir: "content/posts", schema }),
+    });
+    const root = await appWith({
+      "content/authors/maya.yaml": "name: Maya\n",
+      "content/editors/ren.yaml": "name: Ren\n",
+      "content/posts/hello.md": "---\ntitle: H\nauthor: maya\neditor: ren\n---\n# H\n",
+    });
+    const { content } = await collectContentData({ root, declaration });
+    expect(content.posts?.[0]?.data).toEqual({
+      title: "H",
+      author: { collection: "authors", id: "maya" },
+      editor: { collection: "editors", id: "ren" },
+    });
+  });
+
+  it("rejects a bad id segment below a good directory", async () => {
+    const root = await appWith({
+      "content/authors/maya.yaml": "name: Maya\n",
+      "content/posts/nested/has space.md": "---\ntitle: H\nauthor: maya\n---\n# H\n",
+    });
+    await expect(collectContentData({ root, declaration: postsAndAuthors })).rejects.toThrow(
+      'produces the id "nested/has space"',
+    );
+  });
+
+  it("walks optional and array descriptions for reference targets", () => {
+    const optional = schemaDescriptionOf(v.optional(reference("authors"))),
+      list = schemaDescriptionOf(v.array(reference("authors")));
+    expect(referenceCollectionsOf(optional)).toEqual(["authors"]);
+    expect(referenceCollectionsOf(list)).toEqual(["authors"]);
+    expect(collectReferences(optional, { collection: "authors", id: "maya" })).toEqual([
+      { collection: "authors", id: "maya", path: [] },
+    ]);
+    const direct = schemaDescriptionOf(reference("authors"));
+    expect(collectReferences(direct, { collection: "editors", id: "maya" })).toEqual([]);
   });
 });

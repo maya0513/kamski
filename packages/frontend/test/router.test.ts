@@ -233,3 +233,19 @@ describe("createRouter exact static routes", () => {
     expect(router.match("/blog")?.value).toBe("plain");
   });
 });
+
+describe("createRouter sibling routes", () => {
+  it("matches later routes that share the first two static segments", () => {
+    const router = createRouter([
+      { pattern: "/a/b/[id]/edit", value: "edit" },
+      { pattern: "/a/b/[id]/view", value: "view" },
+      { pattern: "/a/c/[id]/view", value: "other" },
+    ]);
+    expect(router.match("/a/b/7/view")).toEqual({
+      params: { id: "7" },
+      pattern: "/a/b/[id]/view",
+      value: "view",
+    });
+    expect(router.match("/a/b/7/edit")?.value).toBe("edit");
+  });
+});

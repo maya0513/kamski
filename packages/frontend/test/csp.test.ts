@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { resolveConfig } from "../src/config.ts";
 import { staticHeadersSource } from "../src/build/headers-file.ts";
 import { documentTail } from "../src/render/render.ts";
@@ -25,6 +25,19 @@ const DEFAULT_POLICY =
   "form-action 'self'; frame-ancestors 'self'";
 
 describe("generateCspNonce", () => {
+  it("encodes the random bytes as base64url", () => {
+    const bytes = [0, 1, 2, 3, 250, 251, 252, 253, 10, 20, 30, 40, 200, 210, 220, 230];
+    const spy = vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => {
+      (array as Uint8Array).set(bytes);
+      return array;
+    });
+    try {
+      expect(generateCspNonce()).toBe(Buffer.from(bytes).toString("base64url"));
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("returns a fresh 128-bit base64url nonce per call", () => {
     const first = generateCspNonce(),
       second = generateCspNonce();
@@ -53,6 +66,26 @@ describe("contentSecurityPolicy", () => {
         "form-action 'self'; frame-ancestors 'self'",
     );
     expect(staticContentSecurityPolicy(false, true)).toBeUndefined();
+    expect(staticContentSecurityPolicy(undefined)).toBe(
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+        "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; " +
+        "media-src 'self' data: blob: https:; object-src 'none'; base-uri 'self'; " +
+        "form-action 'self'; frame-ancestors 'self'",
+    );
+    expect(contentSecurityPolicy(undefined, "abc", { dev: true })).toBe(
+      "default-src 'self'; script-src 'self' 'nonce-abc'; style-src 'self' 'unsafe-inline'; " +
+        "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ws: wss:; " +
+        "media-src 'self' data: blob: https:; object-src 'none'; base-uri 'self'; " +
+        "form-action 'self'; frame-ancestors 'self'",
+    );
+    expect(
+      contentSecurityPolicy({ directives: { "img-src": ["https:"] } }, "abc", { dev: true }),
+    ).toBe(
+      "default-src 'self'; script-src 'self' 'nonce-abc'; style-src 'self' 'unsafe-inline'; " +
+        "img-src https:; font-src 'self' data:; connect-src 'self' ws: wss:; " +
+        "media-src 'self' data: blob: https:; object-src 'none'; base-uri 'self'; " +
+        "form-action 'self'; frame-ancestors 'self'",
+    );
   });
 
   it("returns no policy when the app declares csp: false", () => {
@@ -178,6 +211,9 @@ describe("validateCspConfig and config integration", () => {
     expect(() => validateCspConfig({ directives: { "Script Src": [] } })).toThrow(
       "invalid directive name: Script Src",
     );
+    expect(() => validateCspConfig({ directives: { "img-src!": [] } })).toThrow(
+      "invalid directive name: img-src!",
+    );
     expect(() => validateCspConfig({ directives: { "img-src": "https:" } })).toThrow(
       "csp.directives.img-src must be an array of sources",
     );
@@ -203,9 +239,11 @@ describe("security headers carrying the policy", () => {
       "x-frame-options": "SAMEORIGIN",
     });
     expect(staticHeaders("text/html; charset=utf-8")["content-security-policy"]).toBeUndefined();
-    expect(
-      staticHeaders("text/css", "default-src 'self'")["content-security-policy"],
-    ).toBeUndefined();
+    expect(staticHeaders("text/css", "default-src 'self'")).toEqual({
+      "content-type": "text/css",
+      "referrer-policy": "same-origin",
+      "x-content-type-options": "nosniff",
+    });
     expect(staticHeaders("image/svg+xml", "default-src 'self'")["content-security-policy"]).toBe(
       "sandbox",
     );

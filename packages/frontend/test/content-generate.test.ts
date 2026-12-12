@@ -25,6 +25,10 @@ describe("contentModuleSource and generateContentModule", () => {
     expect(source).toContain("createContentAccess<typeof collections>");
     expect(source).toContain('"title":"Hello"');
     expect(source).toContain("export const getCollection = access.getCollection;");
+    expect(source).toContain("// kamski build が生成するコンテンツアクセス。手で編集しないこと。");
+    expect(source).toContain(
+      "export type Entry<Name extends CollectionName> = CollectionEntry<typeof collections, Name>;",
+    );
   });
 
   it("generates an empty access module without a declaration file", async () => {
@@ -41,7 +45,17 @@ describe("contentModuleSource and generateContentModule", () => {
     expect(result.contentDirs).toEqual([]);
     const source = await readFile(join(workDir, "content.ts"), "utf8");
     expect(source).toContain("Record<string, never>");
-    expect(contentModuleSource(null)).toContain("createContentAccess<Collections>({})");
+    const empty = contentModuleSource(null);
+    expect(empty).toContain("createContentAccess<Collections>({})");
+    expect(empty).toContain("// kamski build が生成するコンテンツアクセス。手で編集しないこと。");
+    expect(empty).toContain('import { createContentAccess } from "@kamski-js/frontend/internal";');
+    expect(empty).toContain(
+      'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/frontend/content";',
+    );
+    expect(empty).toContain("export type CollectionName = CollectionNameOf<Collections>;");
+    expect(empty).toContain(
+      "export type Entry<Name extends CollectionName> = CollectionEntry<Collections, Name>;",
+    );
   });
 
   it("bundles the declaration and writes validated data", async () => {
@@ -55,7 +69,11 @@ describe("contentModuleSource and generateContentModule", () => {
       workDir,
       alias: [],
       buildBundle: async (entry, outDir) => {
-        expect(await readFile(entry, "utf8")).toContain("kamski.content.ts");
+        expect(outDir).toBe(join(workDir, "content-discovery"));
+        expect(await readFile(entry, "utf8")).toBe(
+          `import declaration from ${JSON.stringify(join(root, "kamski.content.ts"))};\n` +
+            "export default declaration;\n",
+        );
         await mkdir(outDir, { recursive: true });
         await writeFile(
           join(outDir, "entry-content.js"),
