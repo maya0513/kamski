@@ -1,0 +1,6 @@
+{
+  "name": "Objects",
+  "description": "Mirrors, bookends, and other useful ornaments.",
+  "parent": "decor",
+  "position": 2
+}

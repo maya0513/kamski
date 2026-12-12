@@ -3,6 +3,10 @@ title: "Reading a riverbank"
 date: "2026-11-18"
 description: "Cut banks, point bars, and the quiet handwriting a river leaves on its own edges."
 topic: "Rivers"
+tags:
+  - river
+  - erosion
+  - walking
 author: aoi
 ---
 

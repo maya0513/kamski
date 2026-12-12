@@ -1,0 +1,6 @@
+{
+  "name": "Tableware",
+  "description": "Plates, mugs, and glass for the table.",
+  "parent": "kitchen",
+  "position": 2
+}

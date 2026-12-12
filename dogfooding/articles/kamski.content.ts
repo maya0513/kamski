@@ -10,6 +10,7 @@ export default defineCollections({
       date: v.string({ pattern: /^\d{4}-\d{2}-\d{2}$/u }),
       description: v.string(),
       topic: v.string(),
+      tags: v.array(v.string({ pattern: /^[a-z][a-z0-9-]*$/u })),
       author: reference("authors"),
     }),
   }),

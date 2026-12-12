@@ -53,6 +53,9 @@ describe("home page", () => {
     expect(html).toContain("The orchard in winter");
     expect(html).toContain(`${articles.length} articles so far`);
     expect(html).toContain('href="/articles.xml"');
+    expect(html).toContain('href="/search"');
+    expect(html).toContain('href="/tags/winter"');
+    expect(html).toContain("Written by Aoi, Mei, Ren, Sora");
   });
 });
 
@@ -65,19 +68,26 @@ describe("articles index page", () => {
 
   it("loads every article newest first without a ctx", () => {
     const props = articlesLoad();
-    expect(props.articles).toHaveLength(articles.length);
+    expect(props.articles).toHaveLength(5);
+    expect(props.page).toBe(1);
+    expect(props.totalPages).toBe(3);
     expect(props.articles[0]?.id).toBe("the-orchard-in-winter");
-    expect(props.articles.at(-1)?.id).toBe("reading-a-riverbank");
+    expect(props.articles.at(-1)?.id).toBe("first-frost-on-the-meadow");
   });
 
-  it("renders links to every article and the feed", () => {
+  it("renders the first page with search, tags, and pagination", () => {
     const html = renderToString(<ArticlesIndexPage {...articlesLoad()} />);
     expect(html).toContain("<h1>Articles</h1>");
-    for (const article of articles) {
+    expect(html).toContain('action="/search"');
+    for (const article of articlesLoad().articles) {
       expect(html).toContain(`href="/articles/${article.id}"`);
       expect(html).toContain(article.data.title);
       expect(html).toContain(article.data.description);
     }
+    expect(html).toContain("Page 1 of 3");
+    expect(html).toContain('href="/articles/page/2"');
+    expect(html).not.toContain("Newer articles");
+    expect(html).toContain('href="/tags/winter"');
     expect(html).toContain('href="/articles.xml"');
   });
 });
@@ -99,7 +109,11 @@ describe("article page", () => {
     expect(articleTitle(props)).toBe("Reading a riverbank — Field Notes");
     expect(articleMeta(props).description).toContain("Cut banks");
     const html = renderToString(<ArticlePage {...props} />);
-    expect(html).toContain("Rivers — 2026-11-18, by Aoi (rivers and hills)");
+    expect(html).toContain("Rivers — 2026-11-18, by");
+    expect(html).toContain('href="/authors/aoi"');
+    expect(html).toContain('href="/tags/river"');
+    expect(html).toContain("Related articles");
+    expect(html).toContain('href="/articles/gravel-bars-after-the-flood"');
     expect(html).toContain("<h1>Reading a riverbank</h1>");
     expect(html).toContain("The cut bank");
   });

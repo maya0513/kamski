@@ -1,0 +1,6 @@
+{
+  "name": "Storage",
+  "description": "Shelves and wardrobes that hold a household.",
+  "parent": "furniture",
+  "position": 2
+}

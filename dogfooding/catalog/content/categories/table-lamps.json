@@ -1,0 +1,6 @@
+{
+  "name": "Table lamps",
+  "description": "Small lamps for desks and side tables.",
+  "parent": "lighting",
+  "position": 1
+}

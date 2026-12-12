@@ -1,0 +1,6 @@
+{
+  "name": "Cookware",
+  "description": "Pots, pans, and boards that work at the stove.",
+  "parent": "kitchen",
+  "position": 1
+}

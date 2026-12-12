@@ -1,0 +1,12 @@
+{
+  "name": "Paper table lamp",
+  "category": "table-lamps",
+  "material": "paper",
+  "price": 9200,
+  "stock": 6,
+  "rating": 4.5,
+  "featured": false,
+  "description": "A small washi shade on a birch stem, warm as candlelight.",
+  "image": "paper-table-lamp.png",
+  "position": 18
+}

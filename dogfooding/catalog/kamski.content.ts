@@ -1,19 +1,23 @@
 import { v } from "@kamski-js/backend";
-import { defineCollection, defineCollections } from "@kamski-js/frontend/content";
+import { defineCollection, defineCollections, reference } from "@kamski-js/frontend/content";
 
 export default defineCollections({
+  categories: defineCollection({
+    type: "data",
+    dir: "content/categories",
+    schema: v.object({
+      name: v.string(),
+      description: v.string(),
+      parent: v.optional(reference("categories")),
+      position: v.number({ int: true, min: 1 }),
+    }),
+  }),
   products: defineCollection({
     type: "data",
     dir: "content/products",
     schema: v.object({
       name: v.string(),
-      category: v.union([
-        v.literal("kitchen"),
-        v.literal("lighting"),
-        v.literal("furniture"),
-        v.literal("textiles"),
-        v.literal("decor"),
-      ]),
+      category: reference("categories"),
       material: v.union([
         v.literal("ceramic"),
         v.literal("steel"),

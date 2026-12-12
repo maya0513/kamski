@@ -25,11 +25,18 @@ export default function ProductPage(props: LoadProps<typeof load>) {
   const { product } = props;
   return (
     <main>
+      <p>
+        <a href="/products">Catalog</a> /{" "}
+        <a href={`/categories/${product.category}`}>{product.categoryName}</a> /{" "}
+        <a href={`/categories/${product.subcategory}`}>{product.subcategoryName}</a>
+      </p>
       <h1>{product.name}</h1>
       <Image alt={`Photo of the ${product.name}`} src={product.image} />
       <dl>
         <dt>Category</dt>
-        <dd>{product.category}</dd>
+        <dd>
+          {product.categoryName} / {product.subcategoryName}
+        </dd>
         <dt>Material</dt>
         <dd>{product.material}</dd>
         <dt>Price</dt>

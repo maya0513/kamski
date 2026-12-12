@@ -3,6 +3,10 @@ title: "The orchard in winter"
 date: "2026-12-10"
 description: "Pruning, grafting plans, and what bare branches reveal about the year that just ended."
 topic: "Seasons"
+tags:
+  - orchard
+  - winter
+  - pruning
 author: ren
 ---
 

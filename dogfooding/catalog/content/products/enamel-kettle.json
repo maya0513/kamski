@@ -1,0 +1,12 @@
+{
+  "name": "Enamel kettle",
+  "category": "cookware",
+  "material": "steel",
+  "price": 6800,
+  "stock": 14,
+  "rating": 4.6,
+  "featured": false,
+  "description": "A cream enamel kettle with a whistle that means it.",
+  "image": "enamel-kettle.png",
+  "position": 14
+}

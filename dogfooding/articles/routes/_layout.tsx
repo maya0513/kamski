@@ -10,7 +10,9 @@ export default function SiteLayout(props: LayoutProps) {
           <strong>Field Notes</strong>
         </p>
         <nav>
-          <a href="/">Home</a> <a href="/articles">Articles</a> <a href="/articles.xml">RSS</a>
+          <a href="/">Home</a> <a href="/articles">Articles</a> <a href="/tags">Tags</a>{" "}
+          <a href="/authors">Authors</a> <a href="/search">Search</a>{" "}
+          <a href="/articles.xml">RSS</a>
         </nav>
       </header>
       {props.children}

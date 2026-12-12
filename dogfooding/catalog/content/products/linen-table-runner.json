@@ -1,0 +1,12 @@
+{
+  "name": "Linen table runner",
+  "category": "soft-furnishings",
+  "material": "linen",
+  "price": 4200,
+  "stock": 25,
+  "rating": 4.3,
+  "featured": false,
+  "description": "A natural linen runner with fringed ends for long tables.",
+  "image": "linen-table-runner.png",
+  "position": 20
+}

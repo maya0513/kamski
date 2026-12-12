@@ -1,0 +1,12 @@
+{
+  "name": "Oak serving board",
+  "category": "cookware",
+  "material": "oak",
+  "price": 5400,
+  "stock": 18,
+  "rating": 4.8,
+  "featured": false,
+  "description": "A thick oak board for cheese, bread, and everything between.",
+  "image": "oak-serving-board.png",
+  "position": 17
+}

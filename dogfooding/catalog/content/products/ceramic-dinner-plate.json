@@ -1,0 +1,12 @@
+{
+  "name": "Ceramic dinner plate",
+  "category": "tableware",
+  "material": "ceramic",
+  "price": 3200,
+  "stock": 40,
+  "rating": 4.7,
+  "featured": false,
+  "description": "A wide-rimmed dinner plate in speckled stoneware.",
+  "image": "ceramic-dinner-plate.png",
+  "position": 15
+}

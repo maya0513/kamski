@@ -1,0 +1,12 @@
+{
+  "name": "Wool rug",
+  "category": "soft-furnishings",
+  "material": "wool",
+  "price": 26800,
+  "stock": 5,
+  "rating": 4.8,
+  "featured": false,
+  "description": "A hand-knotted wool rug in undyed greys and browns.",
+  "image": "wool-rug.png",
+  "position": 21
+}

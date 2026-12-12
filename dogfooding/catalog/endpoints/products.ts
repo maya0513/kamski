@@ -1,4 +1,5 @@
 import { endpoint, v } from "@kamski-js/backend";
+import { filterProducts } from "../data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 const categorySchema = v.union([
@@ -7,6 +8,19 @@ const categorySchema = v.union([
   v.literal("furniture"),
   v.literal("textiles"),
   v.literal("decor"),
+]);
+
+const subcategorySchema = v.union([
+  v.literal("cookware"),
+  v.literal("tableware"),
+  v.literal("table-lamps"),
+  v.literal("floor-lamps"),
+  v.literal("tables"),
+  v.literal("storage"),
+  v.literal("soft-furnishings"),
+  v.literal("curtains"),
+  v.literal("vases"),
+  v.literal("objects"),
 ]);
 
 const materialSchema = v.union([
@@ -19,8 +33,24 @@ const materialSchema = v.union([
   v.literal("wool"),
 ]);
 
+const priceBandSchema = v.union([
+  v.literal("under-5000"),
+  v.literal("5000-9999"),
+  v.literal("10000-19999"),
+  v.literal("20000-plus"),
+]);
+
+const sortSchema = v.union([
+  v.literal("featured"),
+  v.literal("price-asc"),
+  v.literal("price-desc"),
+  v.literal("rating"),
+  v.literal("name"),
+]);
+
 export const productOutput = v.object({
   category: categorySchema,
+  categoryName: v.string(),
   description: v.string(),
   featured: v.boolean(),
   image: v.string(),
@@ -30,6 +60,8 @@ export const productOutput = v.object({
   rating: v.number(),
   slug: v.string(),
   stock: v.number(),
+  subcategory: subcategorySchema,
+  subcategoryName: v.string(),
 });
 
 export default endpoint(
@@ -41,7 +73,11 @@ export default endpoint(
         inStock: v.optional(v.coerce.boolean()),
         material: v.optional(materialSchema),
         maxPrice: v.optional(v.coerce.number({ min: 0 })),
+        minPrice: v.optional(v.coerce.number({ min: 0 })),
+        priceBand: v.optional(priceBandSchema),
         q: v.optional(v.string()),
+        sort: v.optional(sortSchema),
+        subcategory: v.optional(subcategorySchema),
       }),
     },
     method: "GET",
@@ -49,25 +85,7 @@ export default endpoint(
     path: "/api/products",
   },
   (input, ctx: Readonly<AppCtx>) => {
-    const { category, inStock, material, maxPrice, q } = input.query;
-    const items = ctx.products.filter((product) => {
-      if (category !== undefined && !category.includes(product.category)) {
-        return false;
-      }
-      if (material !== undefined && product.material !== material) {
-        return false;
-      }
-      if (maxPrice !== undefined && product.price > maxPrice) {
-        return false;
-      }
-      if (inStock === true && product.stock === 0) {
-        return false;
-      }
-      if (q !== undefined && !product.name.toLowerCase().includes(q.toLowerCase())) {
-        return false;
-      }
-      return true;
-    });
+    const items = filterProducts(ctx.products, input.query);
     return { items, total: items.length };
   },
 );

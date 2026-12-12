@@ -1,0 +1,12 @@
+{
+  "name": "Oak wardrobe",
+  "category": "storage",
+  "material": "oak",
+  "price": 59800,
+  "stock": 1,
+  "rating": 4.9,
+  "featured": false,
+  "description": "A two-door oak wardrobe with cedar lining and brass hinges.",
+  "image": "oak-wardrobe.png",
+  "position": 22
+}

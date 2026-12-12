@@ -3,6 +3,10 @@ title: "Walking the ridge line"
 date: "2026-11-27"
 description: "A slow traverse above the valley, where the path, the wind, and the watershed all agree."
 topic: "Hills"
+tags:
+  - ridge
+  - walking
+  - wind
 author: aoi
 ---
 

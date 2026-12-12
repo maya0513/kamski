@@ -1,0 +1,12 @@
+{
+  "name": "Ceramic planter",
+  "category": "vases",
+  "material": "ceramic",
+  "price": 4800,
+  "stock": 22,
+  "rating": 4.5,
+  "featured": false,
+  "description": "A drainage-holed ceramic planter sized for a monstera.",
+  "image": "ceramic-planter.png",
+  "position": 24
+}

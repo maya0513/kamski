@@ -1,5 +1,6 @@
 import type { LoadProps } from "@kamski-js/frontend";
-import { articlePath, sortedArticles } from "../../data.ts";
+import { articlePage } from "../../data.ts";
+import { ArticleList, PaginationNav } from "../../lib/article-list.ts";
 
 export const mode = "ssg";
 export const title = "Articles — Field Notes";
@@ -8,7 +9,7 @@ export const meta = {
 };
 
 export function load() {
-  return { articles: sortedArticles() };
+  return articlePage(1);
 }
 
 export default function ArticlesIndex(props: LoadProps<typeof load>) {
@@ -16,18 +17,17 @@ export default function ArticlesIndex(props: LoadProps<typeof load>) {
     <main>
       <h1>Articles</h1>
       <p>Dispatches from the riverbank, the ridge, the marsh, and the orchard, newest first.</p>
-      <ul>
-        {props.articles.map((article) => (
-          <li key={article.id}>
-            <a href={articlePath(article)}>{article.data.title}</a> — {article.data.topic},{" "}
-            {article.data.date}
-            <br />
-            {article.data.description}
-          </li>
-        ))}
-      </ul>
+      <form action="/search" method="get">
+        <label>
+          Search articles <input aria-label="Search articles" name="q" type="search" />
+        </label>
+        <button type="submit">Search</button>
+      </form>
+      <ArticleList articles={props.articles} />
+      <PaginationNav page={props.page} totalPages={props.totalPages} />
       <p>
-        Subscribe via <a href="/articles.xml">the RSS feed</a>.
+        Browse by <a href="/tags">tag</a> or <a href="/authors">author</a>, or subscribe via{" "}
+        <a href="/articles.xml">the RSS feed</a>.
       </p>
     </main>
   );

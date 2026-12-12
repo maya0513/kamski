@@ -1,5 +1,7 @@
 import { Image, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { categoryTree } from "../data.ts";
 import type { AppCtx } from "../kamski.server.ts";
+import { CategoryTree } from "../lib/category-tree.ts";
 
 export const mode = "ssg";
 
@@ -7,6 +9,7 @@ export function load({ ctx }: LoadContext<AppCtx>) {
   return {
     featured: ctx.products.filter((product) => product.featured),
     total: ctx.products.length,
+    tree: categoryTree(ctx.products),
   };
 }
 
@@ -24,14 +27,18 @@ export default function Home(props: LoadProps<typeof load>) {
         <ul>
           {props.featured.map((product) => (
             <li key={product.slug}>
-              <a href={`/products/${product.slug}`}>{product.name}</a> — {product.category}, ¥
-              {product.price}
+              <a href={`/products/${product.slug}`}>{product.name}</a> — {product.categoryName} /{" "}
+              {product.subcategoryName}, ¥{product.price}
             </li>
           ))}
         </ul>
         <p>
           <a href="/products">Browse the full catalog</a>
         </p>
+      </section>
+      <section>
+        <h2>Categories</h2>
+        <CategoryTree tree={props.tree} />
       </section>
     </main>
   );

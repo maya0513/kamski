@@ -16,6 +16,27 @@ body_has "https://field-notes.example/articles/night-sky-over-the-marsh" /sitema
 status_is 200 /style.css
 status_is 404 /no-such-page
 body_has "404 — off the map" /no-such-page
+status_is 200 /articles/page/2
+body_has "Tide pools at low water" /articles/page/2
+body_has "Page 2 of 3" /articles/page/2
+status_is 200 /articles/page/3
+body_has "Salt marsh in September" /articles/page/3
+status_is 200 /tags
+body_has "#winter" /tags
+status_is 200 /tags/winter
+body_has "First frost on the meadow" /tags/winter
+status_is 200 /authors
+body_has "Sora" /authors
+status_is 200 /authors/sora
+body_has "Salt marsh in September" /authors/sora
+status_is 200 "/search?q=river"
+body_has "2 articles match" "/search?q=river"
+body_has "Reading a riverbank" "/search?q=river"
+body_has "Search by word" /search
+body_has "検索結果" "/search?q=orchard" -H "Accept-Language: ja"
+status_is 302 "/search?q=%20river%20"
+status_is 301 /home
+status_is 301 /feed
 restart_workerd
 status_is 200 /
 body_has "Field Notes" /

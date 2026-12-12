@@ -1,0 +1,6 @@
+{
+  "name": "Floor lamps",
+  "description": "Tall lamps that light a whole corner.",
+  "parent": "lighting",
+  "position": 2
+}

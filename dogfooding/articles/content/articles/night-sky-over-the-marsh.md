@@ -3,6 +3,10 @@ title: "Night sky over the marsh"
 date: "2026-12-03"
 description: "Frogs, mist, and a sky with no streetlights in it: notes from a December night watch."
 topic: "Wetlands"
+tags:
+  - marsh
+  - night
+  - winter
 author: ren
 ---
 

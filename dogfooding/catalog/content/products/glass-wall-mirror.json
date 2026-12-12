@@ -1,0 +1,12 @@
+{
+  "name": "Glass wall mirror",
+  "category": "objects",
+  "material": "glass",
+  "price": 13800,
+  "stock": 8,
+  "rating": 4.7,
+  "featured": false,
+  "description": "A round wall mirror with a smoked-glass rim.",
+  "image": "glass-wall-mirror.png",
+  "position": 23
+}

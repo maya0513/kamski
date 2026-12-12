@@ -1,5 +1,5 @@
 import { Image, type LoadProps } from "@kamski-js/frontend";
-import { articlePath, sortedArticles } from "../data.ts";
+import { allTags, articlePath, authorSummaries, sortedArticles, tagPath } from "../data.ts";
 
 export const mode = "ssg";
 export const title = "Field Notes";
@@ -9,7 +9,12 @@ export const meta = {
 
 export function load() {
   const all = sortedArticles();
-  return { articles: all.slice(0, 3), total: all.length };
+  return {
+    articles: all.slice(0, 3),
+    authors: authorSummaries(),
+    tags: allTags(),
+    total: all.length,
+  };
 }
 
 export default function Home(props: LoadProps<typeof load>) {
@@ -35,8 +40,21 @@ export default function Home(props: LoadProps<typeof load>) {
           ))}
         </ul>
         <p>
-          {props.total} articles so far. <a href="/articles">Browse them all</a>, or subscribe via{" "}
+          {props.total} articles so far. <a href="/articles">Browse them all</a>,{" "}
+          <a href="/search">search the notebook</a>, or subscribe via{" "}
           <a href="/articles.xml">the RSS feed</a>.
+        </p>
+        <p>
+          Tags:{" "}
+          {props.tags.map((summary) => (
+            <span key={summary.tag}>
+              <a href={tagPath(summary.tag)}>#{summary.tag}</a> ({summary.count}){" "}
+            </span>
+          ))}
+        </p>
+        <p>
+          Written by {props.authors.map((summary) => summary.author.data.name).join(", ")}.{" "}
+          <a href="/authors">Meet the authors</a>.
         </p>
       </section>
       <section>

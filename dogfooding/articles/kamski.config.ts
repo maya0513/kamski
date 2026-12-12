@@ -5,4 +5,10 @@ export default defineConfig({
   lang: "en",
   site: "https://field-notes.example",
   clientNavigation: true,
+  csp: {
+    directives: {
+      "frame-ancestors": ["'none'"],
+      "img-src": ["'self'", "data:"],
+    },
+  },
 });

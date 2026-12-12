@@ -1,0 +1,12 @@
+{
+  "name": "Steel floor lamp",
+  "category": "floor-lamps",
+  "material": "steel",
+  "price": 19800,
+  "stock": 3,
+  "rating": 4.6,
+  "featured": false,
+  "description": "A powder-coated steel arc lamp with a heavy round base.",
+  "image": "steel-floor-lamp.png",
+  "position": 19
+}

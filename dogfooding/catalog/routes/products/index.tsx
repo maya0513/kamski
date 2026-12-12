@@ -1,11 +1,13 @@
 import type { LoadContext, LoadProps } from "@kamski-js/frontend";
+import { categoryTree } from "../../data.ts";
 import type { AppCtx } from "../../kamski.server.ts";
 import ProductFilter from "../../islands/ProductFilter.tsx";
+import { CategoryTree } from "../../lib/category-tree.ts";
 
 export const mode = "ssg";
 
 export function load({ ctx }: LoadContext<AppCtx>) {
-  return { products: ctx.products };
+  return { products: ctx.products, tree: categoryTree(ctx.products) };
 }
 
 export default function Products(props: LoadProps<typeof load>) {
@@ -16,6 +18,10 @@ export default function Products(props: LoadProps<typeof load>) {
         Every product in the range. The list below is static; the filters query the catalog API as
         you type.
       </p>
+      <section>
+        <h2>Browse by category</h2>
+        <CategoryTree tree={props.tree} />
+      </section>
       <ProductFilter products={props.products} />
     </main>
   );

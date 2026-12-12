@@ -8,12 +8,20 @@ import Layout from "../routes/_layout.tsx";
 import HomePage, { load as homeLoad } from "../routes/index.tsx";
 import ProductsPage, { load as productsLoad } from "../routes/products/index.tsx";
 import ProductPage, { getStaticPaths, load as productLoad } from "../routes/products/[slug].tsx";
+import CategoryPage, {
+  getStaticPaths as categoryPaths,
+  load as categoryLoad,
+  meta as categoryMeta,
+  mode as categoryMode,
+  title as categoryTitle,
+} from "../routes/categories/[slug].tsx";
+import middleware from "../routes/_middleware.ts";
 
 describe("home page", () => {
   it("loads featured products and renders them", () => {
     const ctx = createCtx();
     const props = loadProps(homeLoad(loadContext(ctx)));
-    expect(props.total).toBe(13);
+    expect(props.total).toBe(24);
     expect(props.featured.map((product) => product.slug)).toEqual([
       "stoneware-mug",
       "oak-desk-lamp",
@@ -25,13 +33,15 @@ describe("home page", () => {
     expect(html).toContain("Stoneware mug");
     expect(html).toContain("/images/catalog-hero.png");
     expect(html).toContain("/products/ceramic-vase");
+    expect(html).toContain('href="/categories/kitchen"');
+    expect(html).toContain('href="/categories/tableware"');
   });
 });
 
 describe("product pages", () => {
   it("expands one static path per product from the ctx", () => {
     const paths = getStaticPaths({ ctx: createCtx() });
-    expect(paths).toHaveLength(13);
+    expect(paths).toHaveLength(24);
     expect(paths[0]).toEqual({ params: { slug: "stoneware-mug" } });
   });
 
@@ -40,7 +50,9 @@ describe("product pages", () => {
     const props = loadProps(productLoad(loadContext(ctx, { params: { slug: "oak-desk-lamp" } })));
     const html = renderToString(<ProductPage {...props} />);
     expect(html).toContain("Oak desk lamp");
-    expect(html).toContain("lighting");
+    expect(html).toContain("Lighting / Table lamps");
+    expect(html).toContain('href="/categories/lighting"');
+    expect(html).toContain('href="/categories/table-lamps"');
     expect(html).toContain("7 in stock");
     expect(html).toContain("/images/oak-desk-lamp.png");
   });
@@ -61,11 +73,13 @@ describe("product pages", () => {
   it("renders the catalog page with the filter island", () => {
     const ctx = createCtx();
     const props = loadProps(productsLoad(loadContext(ctx)));
-    expect(props.products).toHaveLength(13);
+    expect(props.products).toHaveLength(24);
     const html = renderToString(<ProductsPage {...props} />);
     expect(html).toContain("Product catalog");
-    expect(html).toContain("13 products shown");
+    expect(html).toContain("24 products shown");
     expect(html).toContain("Steel bookend");
+    expect(html).toContain("Browse by category");
+    expect(html).toContain('href="/categories/soft-furnishings"');
   });
 });
 
@@ -80,5 +94,69 @@ describe("shell pages", () => {
     expect(html).toContain("page body");
     expect(html).toContain("/style.css");
     expect(html).toContain('href="/products"');
+  });
+});
+
+describe("category pages", () => {
+  it("enumerates every category and subcategory as a static path", () => {
+    const ctx = createCtx();
+    expect(categoryMode).toBe("ssg");
+    const paths = categoryPaths({ ctx });
+    expect(paths).toHaveLength(15);
+    expect(paths.map((path) => path.params.slug)).toContain("tableware");
+  });
+
+  it("renders a parent category with its children and products", () => {
+    const ctx = createCtx();
+    const props = loadProps(categoryLoad(loadContext(ctx, { params: { slug: "kitchen" } })));
+    expect(props.parent).toBeNull();
+    expect(props.children.map((child) => child.id)).toEqual(["cookware", "tableware"]);
+    expect(props.products).toHaveLength(7);
+    expect(categoryTitle(props)).toBe("Kitchen — Product Catalog");
+    expect(categoryMeta(props).description).toContain("Cookware");
+    const html = renderToString(<CategoryPage {...props} />);
+    expect(html).toContain("<h1>Kitchen</h1>");
+    expect(html).toContain('href="/categories/cookware"');
+    expect(html).toContain("7 products in this category");
+    expect(html).toContain("Enamel kettle");
+  });
+
+  it("renders a subcategory with a breadcrumb to its parent", () => {
+    const ctx = createCtx();
+    const props = loadProps(categoryLoad(loadContext(ctx, { params: { slug: "tables" } })));
+    expect(props.parent?.id).toBe("furniture");
+    expect(props.children).toEqual([]);
+    expect(props.products).toHaveLength(1);
+    const html = renderToString(<CategoryPage {...props} />);
+    expect(html).toContain('href="/categories/furniture"');
+    expect(html).toContain("1 product in this category");
+    expect(html).toContain("Oak side table");
+  });
+
+  it("answers notFound for an unknown category", () => {
+    const ctx = createCtx();
+    expect(isNotFoundResult(categoryLoad(loadContext(ctx, { params: { slug: "outdoor" } })))).toBe(
+      true,
+    );
+    expect(isNotFoundResult(categoryLoad(loadContext(ctx)))).toBe(true);
+  });
+});
+
+describe("middleware", () => {
+  it("redirects the legacy catalog path", async () => {
+    const response = await middleware(new Request("http://localhost/catalog"), async () => {
+      throw new Error("next must not be called");
+    });
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe("/products");
+  });
+
+  it("stamps the catalog header on ordinary responses", async () => {
+    const response = await middleware(
+      new Request("http://localhost/products"),
+      async () => new Response("ok"),
+    );
+    expect(response.headers.get("x-product-catalog")).toBe("dogfooding");
+    expect(await response.text()).toBe("ok");
   });
 });
