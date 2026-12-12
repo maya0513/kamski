@@ -29,7 +29,7 @@ All four are web frameworks, but their foundations and reach differ. In relation
 | Configuration | astro.config (defineConfig) | In the 2 line, no config file; leans on code (App assembly) and vite.config.ts | A plain object default-exported in sol.config.ts (the recommended shape) | kamski.config.ts (defineConfig) |
 | dev / HMR | Vite-based, a thick dev toolbar etc. | Vite integration in the 2 line, HMR present | Its own CLI (sol) | Vite middlewareMode + prefresh. Island edits are HMR with state preservation (prefresh); structural changes are full reloads |
 | Type and verification features | Content schema validation, typed routes, etc. | Deno's type checking is the foundation | The MoonBit type system itself is the foundation | A 100% test coverage gate; mutation testing with mutator (by mizchi) in diff mode when instructed; formal verification of the models of the serializer and the backend gate |
-| Ecosystem | Many integrations, official and unofficial: sitemap / RSS / image optimization, etc. | The Deno / JSR ecosystem, a plugin style | Inside the Luna ecosystem (luna / astra / mars) | None; sitemap, RSS, image optimization, sessions, caching, and stores ship inside the framework |
+| Ecosystem | Many integrations, official and unofficial: sitemap / RSS / image optimization, etc. | The Deno / JSR ecosystem, a plugin style | Inside the Luna ecosystem (luna / astra / mars) | None; sitemap, RSS, image optimization, sessions, caching, stores, and internationalization ship inside the framework |
 
 ### Reading
 

@@ -74,3 +74,7 @@ Explanations of the terms that appear in the comparison tables (comparison.md) a
 - **cf**: Cloudflare's official CLI (the successor to wrangler as the standard CLI; kamski's scaffold pins the cf 1.x line). kamski generates a `cloudflare.config.ts` for the Worker it builds, and `cf build` / `cf dev` / `cf deploy` drive it.
 - **wrangler**: Cloudflare's Workers dev server and bundler. It now runs underneath cf; kamski's generated Cloudflare output is driven through cf.
 - **JSR**: the Deno-family package registry (the counterpart of npm for Deno). Fresh is distributed from here.
+
+- **Internationalization (i18n)**: serving one app in several locales. kamski declares the locales in `kamski.config.ts`, carries the locale in the URL path, keeps UI text in per-locale dictionary files with typed keys, and gives content collections a locale dimension so one id reads each locale version of an entry. `hreflang` alternates, sitemap entries, and RSS feeds are generated per locale.
+- **ICU MessageFormat**: a message syntax for localized text with placeholders for values, number and date formats, and plural and select branches chosen by locale rules. kamski formats it with its own implementation over `Intl`.
+- **hreflang**: link elements naming the locale versions of a page for search engines, one per locale plus an `x-default` for the default locale version.
