@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { accounts, origins, signIn } from "./support.ts";
 
-test("shop add-to-cart updates the cart widget through shared state", async ({ page }) => {
+test("shop add-to-cart updates the cart widget in another island", async ({ page }) => {
   await page.goto(`${origins.shop}/products/canvas-tote`);
   await expect(page.getByRole("link", { name: "Cart" })).toHaveText("Cart (0)");
   await page.getByRole("button", { name: "Add Canvas tote bag to cart" }).click();

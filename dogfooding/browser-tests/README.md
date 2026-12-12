@@ -3,7 +3,7 @@
 Real-browser tests for the six dogfooding apps, run with
 [`@playwright/test`](https://playwright.dev) against the built apps served by
 `kamski start`. The suite is deliberately narrow: it covers only what a real
-browser can observe — island hydration, client navigation, shared state
+browser can observe — island hydration, client navigation, cart synchronization
 between islands, declared-form field errors, cookie attributes in the
 browser store, cross-origin CSRF refusal, SSE updates, streaming SSR
 fallback replacement, hydration triggers, CSP enforcement, and multipart

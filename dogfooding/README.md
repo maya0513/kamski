@@ -12,7 +12,7 @@ own fixtures.
 | ----------- | ----------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `articles/` | Field Notes       | SSG, Markdown pages, RSS feed, sitemap, image optimization, layout, custom 404/500, client navigation. No endpoints and no server file: the frontend-only shape | none                                                         |
 | `catalog/`  | Product Catalog   | Dynamic SSG routes with `getStaticPaths` through ctx, `load`, query validation (array / union / coerce), `input.params`, typed client island, images | none                                                         |
-| `shop/`     | Corner Shop       | SSR `load`, cart island with `sharedState`, typed client, `client.form` checkout with per-field errors, session/CSRF, orders, page cache with tag invalidation | SQLite session + SQLite page cache on Node, KV variants on Workers |
+| `shop/`     | Corner Shop       | SSR `load`, cart islands synchronized through `localStorage` and a custom event, typed client, `client.form` checkout with per-field errors, session/CSRF, orders, page cache with tag invalidation | SQLite session + SQLite page cache on Node, KV variants on Workers |
 | `live/`     | Live Board        | Typed SSE (`sse(...)` + generated client `subscribe`), streaming SSR with `AsyncBoundary`, hydration triggers (idle / visible / media), CSP nonce | in-memory session, no variants: the plain shape on Workers too |
 | `upload/`   | Photo Desk        | Multipart bodies, `v.file` size/type validation, `v.coerce` fields, form controls with per-field errors, session/CSRF | SQLite session on Node, KV session variant on Workers, no page cache |
 | `admin/`    | Admin Console     | Endpoint declarations with three auth layers (public / session / admin requirement), OpenAPI generation, pagination, page cache + tag invalidation, observation hooks, `requireSession` page guard | SQLite session + SQLite page cache on Node, D1 variants on Workers |
@@ -84,7 +84,7 @@ variant type assertions, the workerd smoke, and the celld smoke instead.
 The per-app config files that are meant to be identical across the six apps (`tsconfig.json`, `vite.config.ts`, `.gitignore`, and `package.json` apart from the name and smoke ports) are checked for drift by `tools/check-app-config.ts`, which CI runs in the dogfooding job. The same check keeps every `test/dom-helpers.ts` export that more than one app defines identical across those apps, so the copies cannot drift apart silently.
 
 Real-browser behavior that the suites above cannot observe — island
-hydration, client navigation, shared state between islands, cookie
+hydration, client navigation, cart synchronization between islands, cookie
 attributes in the browser store, cross-origin CSRF refusal, SSE updates,
 streaming fallback replacement, hydration triggers, CSP enforcement, and
 multipart file submission — is covered by the Playwright suite in

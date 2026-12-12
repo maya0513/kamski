@@ -1,4 +1,3 @@
-import { sharedState } from "@kamski-js/frontend/client";
 import { signal } from "@preact/signals";
 
 export interface CartLine {
@@ -7,10 +6,18 @@ export interface CartLine {
 }
 
 const STORAGE_KEY = "corner-shop-cart";
+const CHANGE_EVENT = "corner-shop-cart-changed";
+const instance = Symbol("corner-shop-cart");
 
-export const cartLines = sharedState("corner-shop-cart-lines", () =>
-  signal<CartLine[]>(loadInitial()),
-);
+export const cartLines = signal<CartLine[]>(loadInitial());
+
+if (typeof window !== "undefined") {
+  window.addEventListener(CHANGE_EVENT, (event) => {
+    if ((event as CustomEvent<symbol>).detail !== instance) {
+      refreshCart();
+    }
+  });
+}
 
 function loadInitial(): CartLine[] {
   try {
@@ -41,6 +48,9 @@ export function refreshCart(): void {
 function persist(lines: CartLine[]): void {
   cartLines.value = lines;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: instance }));
+  }
 }
 
 export function addToCart(slug: string): void {

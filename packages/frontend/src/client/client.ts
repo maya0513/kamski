@@ -32,8 +32,6 @@ export {
   type FormFieldValue,
   type FormValuesOf,
 } from "./form.ts";
-export { sharedState } from "./shared-state.ts";
-
 export { scheduleHydration } from "./hydration.ts";
 export {
   mountIslands,

@@ -59,7 +59,7 @@ describe("cart store", () => {
     ]);
   });
 
-  it("notifies subscribers of the shared signal when the cart changes", () => {
+  it("notifies subscribers of the cart signal when the cart changes", () => {
     const seen: number[] = [];
     const unsubscribe = cartLines.subscribe(() => {
       seen.push(cartCount());
@@ -90,6 +90,26 @@ describe("cart store", () => {
     );
     refreshCart();
     expect(cartLines.value).toEqual([{ qty: 2, slug: "canvas-tote" }]);
+  });
+
+  it("follows cart changes announced by another island", () => {
+    localStorage.setItem("corner-shop-cart", JSON.stringify([{ qty: 3, slug: "notebook-set" }]));
+    window.dispatchEvent(new CustomEvent("corner-shop-cart-changed"));
+    expect(cartLines.value).toEqual([{ qty: 3, slug: "notebook-set" }]);
+    expect(cartCount()).toBe(3);
+  });
+
+  it("works without a window, as during server rendering", async () => {
+    vi.stubGlobal("window", undefined);
+    vi.resetModules();
+    try {
+      const fresh = await import("../lib/cart-store.ts");
+      fresh.clearCart();
+      expect(fresh.cartLines.value).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 });
 

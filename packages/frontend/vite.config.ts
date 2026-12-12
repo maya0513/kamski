@@ -137,13 +137,6 @@ export default defineConfig({
       },
     },
     {
-      // ページ単位のレジストリは globalThis 上の動的境界で、形はこのモジュールが固定する。
-      files: ["src/client/shared-state.ts"],
-      rules: {
-        "typescript/no-unsafe-type-assertion": "off",
-      },
-    },
-    {
       // 長さを確認済みのセグメントと索引済み候補への添字アクセスが境界に要る。
       files: ["src/routing/router.ts"],
       rules: {
@@ -253,7 +246,6 @@ export default defineConfig({
     "src/client/navigation.ts",
     "src/client/api-client.ts",
     "src/client/form.ts",
-    "src/client/shared-state.ts",
     "src/client/hydration.ts",
     "src/client/frontend.ts",
     "src/client/jsx-runtime.ts",
