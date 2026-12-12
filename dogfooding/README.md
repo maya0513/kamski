@@ -73,6 +73,33 @@ that email answer `429` with a `Retry-After` header and a
 `{"error":"rate_limited"}` body, and a successful login clears the window.
 The limiter keeps its windows in memory, so on Cloudflare Workers each
 isolate counts separately and a window resets when the isolate restarts.
+Rate limiting lives in each app as app policy — the threshold, the window,
+and the key are the app's choices — and these apps carry the reference
+shape for composing it in a login endpoint.
+
+## Deploying to Cloudflare Workers
+
+`articles`, `shop`, and `admin` are deployed to Cloudflare Workers
+(`articles.maya0513.workers.dev`, `shop.maya0513.workers.dev`, and
+`admin.maya0513.workers.dev`). A redeploy builds the app, then runs cf
+from the generated Cloudflare directory:
+
+```sh
+pnpm --filter @kamski-dogfooding/shop run build
+cd dogfooding/shop/.kamski/cloudflare
+pnpm install   # first time in the generated directory only
+pnpm exec cf deploy --secrets-file ~/kamski-shop-secrets.env
+```
+
+The secrets file holds one `NAME=value` line per Worker secret and lives
+outside the repository. `shop` and `admin` each take `SESSION_SECRET`,
+`DEMO_ADMIN_PASSWORD`, and `DEMO_MEMBER_PASSWORD`; `articles` has no
+secrets and deploys with a plain `pnpm exec cf deploy`. Reusing the same
+secrets file across redeploys keeps existing sessions valid, since the
+session secret stays the same; writing a fresh secret into the file
+rotates it and signs everyone out. The generated directory keeps its
+installed tooling and other placed files across rebuilds, so the install
+step is a first-time step for each app.
 
 ## Tests and smokes
 
