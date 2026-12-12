@@ -14,11 +14,13 @@ export async function load({ ctx, request }: LoadContext<AppCtx>) {
   }
   return {
     activeRecords: ctx.records.filter((record) => record.status === "active").length,
+    audit: [...ctx.auditLog].reverse().slice(0, 10),
     errors: ctx.hookStats.errors,
     log: [...ctx.responseLog],
     records: ctx.records.length,
     requests: ctx.hookStats.requests,
     responses: ctx.hookStats.responses,
+    userList: ctx.users.map((user) => ({ email: user.email, id: user.id, role: user.role })),
     users: ctx.users.length,
   };
 }
@@ -46,6 +48,34 @@ export default function Admin(props: LoadProps<typeof load>) {
             <li key={`${index}-${line}`}>{line}</li>
           ))}
         </ul>
+      </section>
+      <section>
+        <h2>Users and roles</h2>
+        <ul>
+          {props.userList.map((user) => (
+            <li key={user.id}>
+              {user.email} — {user.role}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section>
+        <h2>Audit log</h2>
+        {props.audit.length === 0 ? (
+          <p>No audit entries yet.</p>
+        ) : (
+          <ul>
+            {props.audit.map((entry) => (
+              <li key={entry.id}>
+                {entry.at} — {entry.actorId} ({entry.actorRole}) {entry.action} {entry.target}:{" "}
+                {entry.detail}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p>
+          <a href="/api/admin/audit/export">Download the audit log as CSV</a>
+        </p>
       </section>
       <AdminActions />
     </main>

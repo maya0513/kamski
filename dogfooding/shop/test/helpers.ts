@@ -11,9 +11,24 @@ import health from "../endpoints/health.ts";
 import login from "../endpoints/login.ts";
 import logout from "../endpoints/logout.ts";
 import me from "../endpoints/me.ts";
+import coupons from "../endpoints/coupons.ts";
+import orderCancel from "../endpoints/order-cancel.ts";
+import orderDetail from "../endpoints/order-detail.ts";
 import orders from "../endpoints/orders.ts";
 
-const declarations = [health, cartQuote, login, logout, me, orders, checkout, adminInvalidate];
+const declarations = [
+  health,
+  cartQuote,
+  coupons,
+  login,
+  logout,
+  me,
+  orders,
+  orderDetail,
+  orderCancel,
+  checkout,
+  adminInvalidate,
+];
 
 export interface TestApp {
   ctx: AppCtx;

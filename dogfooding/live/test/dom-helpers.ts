@@ -1,7 +1,8 @@
-import { mirrorCsrfCookie } from "@kamski-js/frontend/testing";
 import { render, type VNode } from "preact";
 import { vi } from "vitest";
 import type { TestApp } from "./helpers.ts";
+
+const CSRF_COOKIE_NAME = "kamski_csrf";
 
 export interface FetchJar {
   fetchStub(url: string, init?: RequestInit): Promise<Response>;
@@ -10,7 +11,15 @@ export interface FetchJar {
 }
 
 export function installFetch(app: TestApp): FetchJar {
-  const fetchStub = mirrorCsrfCookie(app.client.fetch);
+  const fetchStub = async (url: string, init?: RequestInit): Promise<Response> => {
+    const response = await app.client.fetch(url, init);
+    for (const setCookie of response.headers.getSetCookie()) {
+      if (setCookie.startsWith(`${CSRF_COOKIE_NAME}=`)) {
+        document.cookie = setCookie;
+      }
+    }
+    return response;
+  };
   vi.stubGlobal("fetch", fetchStub);
   return {
     adoptCookie: (value: string) => {

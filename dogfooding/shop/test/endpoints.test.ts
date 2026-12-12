@@ -37,7 +37,13 @@ describe("cart quote endpoint", () => {
     const app = makeApp();
     const response = await call(app, "POST", "/api/cart/quote", { body: { items: [] } });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ lines: [], total: 0 });
+    expect(await response.json()).toEqual({
+      couponCode: null,
+      discount: 0,
+      lines: [],
+      subtotal: 0,
+      total: 0,
+    });
   });
 
   it("rejects unknown products", async () => {
@@ -228,11 +234,12 @@ describe("checkout and order history", () => {
     const order = (await placed.json()) as { id: string; total: number };
     expect(order.id).toBe("order-1");
     expect(order.total).toBe(4800);
-    expect(app.ctx.products.find((product) => product.slug === "canvas-tote")?.stock).toBe(12);
+    expect((await app.ctx.db.stockLevels())["canvas-tote"]).toBe(12);
 
     const history = await call(app, "GET", "/api/orders", { cookie: mina.cookie });
-    const body = (await history.json()) as { orders: { id: string }[] };
+    const body = (await history.json()) as { orders: { id: string }[]; total: number };
     expect(body.orders.map((entry) => entry.id)).toEqual(["order-1"]);
+    expect(body.total).toBe(1);
 
     const ren = await logIn(app, "ren@corner-shop.example", "basket");
     const other = await call(app, "GET", "/api/orders", { cookie: ren.cookie });

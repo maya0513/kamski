@@ -28,14 +28,31 @@ export interface OrderLine {
 }
 
 export interface Order {
+  address: string;
+  couponCode: string | null;
+  discount: number;
   id: string;
+  lines: OrderLine[];
+  placedAt: string;
+  status: "cancelled" | "placed";
+  subtotal: number;
+  total: number;
   userId: string;
   userName: string;
-  lines: OrderLine[];
-  total: number;
-  address: string;
-  placedAt: string;
 }
+
+export interface Coupon {
+  code: string;
+  maxUses: number;
+  minTotal: number;
+  percent: number;
+}
+
+export const coupons: Coupon[] = [
+  { code: "WELCOME10", maxUses: 100, minTotal: 0, percent: 10 },
+  { code: "BIGSPEND20", maxUses: 20, minTotal: 10000, percent: 20 },
+  { code: "LASTONE50", maxUses: 1, minTotal: 0, percent: 50 },
+];
 
 export const products: Product[] = [
   {

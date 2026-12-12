@@ -31,7 +31,7 @@ describe("login endpoint", () => {
   it("logs in an administrator and issues session and CSRF cookies", async () => {
     const app = makeApp();
     const admin = await logIn(app, "admin@console.example", "harbor-light");
-    expect(admin.cookie).toContain("admin_console_session=");
+    expect(admin.cookie).toContain("__Host-admin_console_session=");
     expect(admin.csrf).not.toBe("");
     const me = await call(app, "GET", "/api/me", { cookie: admin.cookie });
     expect(await me.json()).toEqual({ id: "u-admin", name: "Alex Morgan", role: "admin" });
@@ -101,8 +101,8 @@ describe("admin endpoints", () => {
       responses: number;
       users: number;
     };
-    expect(body.records).toBe(9);
-    expect(body.users).toBe(2);
+    expect(body.records).toBe(240);
+    expect(body.users).toBe(3);
     expect(body.errors).toBe(0);
     expect(body.requests).toBeGreaterThanOrEqual(3);
     expect(body.responses).toBeGreaterThanOrEqual(2);

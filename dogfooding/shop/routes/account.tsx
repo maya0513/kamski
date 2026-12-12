@@ -9,8 +9,8 @@ export async function load({ ctx, request }: LoadContext<AppCtx>) {
     return guard.redirect;
   }
   const session = guard.session;
-  const orders = ctx.orders.filter((order) => order.userId === session.data.userId);
-  return { name: session.data.name, orders, role: session.data.role };
+  const { orders, total } = await ctx.db.listOrders(session.data.userId, 1, 20);
+  return { name: session.data.name, orders, role: session.data.role, total };
 }
 
 export default function Account(props: LoadProps<typeof load>) {
@@ -28,7 +28,10 @@ export default function Account(props: LoadProps<typeof load>) {
           <ul>
             {props.orders.map((order) => (
               <li key={order.id}>
-                {order.id} — ¥{order.total} — {order.placedAt}
+                {order.id} — ¥{order.total} — {order.status} — {order.placedAt}
+                {order.couponCode !== null
+                  ? ` — coupon ${order.couponCode} (-¥${order.discount})`
+                  : ""}
                 <ul>
                   {order.lines.map((line) => (
                     <li key={line.productId}>

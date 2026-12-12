@@ -1,0 +1,21 @@
+import { endpoint, json, v } from "@kamski-js/backend";
+import type { AppCtx } from "../kamski.server.ts";
+import { csrfRequirement, sessionRequirement } from "../auth.ts";
+import { orderOutput } from "./orders.ts";
+
+export default endpoint(
+  {
+    auth: { requires: [sessionRequirement, csrfRequirement] },
+    input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
+    method: "POST",
+    output: orderOutput,
+    path: "/api/orders/[id]/cancel",
+  },
+  async (input, ctx: Readonly<AppCtx>, [session]) => {
+    const result = await ctx.db.cancelOrder(session.data.userId, input.params.id);
+    if (!result.ok) {
+      return json(result.error === "order_not_found" ? 404 : 409, { error: result.error });
+    }
+    return result.order;
+  },
+);

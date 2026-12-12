@@ -1,0 +1,21 @@
+import { endpoint, json, v } from "@kamski-js/backend";
+import type { AppCtx } from "../kamski.server.ts";
+import { sessionRequirement } from "../auth.ts";
+import { orderOutput } from "./orders.ts";
+
+export default endpoint(
+  {
+    auth: { requires: [sessionRequirement] },
+    input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
+    method: "GET",
+    output: orderOutput,
+    path: "/api/orders/[id]",
+  },
+  async (input, ctx: Readonly<AppCtx>, [session]) => {
+    const order = await ctx.db.getOrder(session.data.userId, input.params.id);
+    if (order === undefined) {
+      return json(404, { error: "order_not_found" });
+    }
+    return order;
+  },
+);

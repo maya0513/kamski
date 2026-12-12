@@ -22,9 +22,13 @@ curl -s --max-time 15 -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-mina"'
 report $? "D1 session identifies the admin"
 curl -s --max-time 15 -b "$JAR" -X POST -H "content-type: application/json" \
   -H "x-csrf-token: $CSRF" \
-  -d '{"name":"Mina","address":"1 Corner Lane","items":[{"slug":"canvas-tote","qty":1}]}' \
+  -d '{"name":"Mina","address":"1 Corner Lane","couponCode":"WELCOME10","items":[{"slug":"canvas-tote","qty":1}]}' \
   "$BASE/api/orders" | grep -qF '"id":"order-1"'
-report $? "checkout places order-1"
+report $? "checkout with a coupon places order-1"
+curl -s --max-time 15 -b "$JAR" "$BASE/api/orders/order-1" | grep -qF '"discount":240'
+report $? "order detail shows the coupon discount"
+curl -s --max-time 15 "$BASE/products/canvas-tote" | grep -qF "13 available"
+report $? "stock decrements in D1"
 shop_invalidate
 FIRST="$(shop_counter)"
 shop_invalidate
@@ -40,3 +44,7 @@ report $? "D1 session survives the celld restart"
 AFTER_RESTART="$(shop_counter)"
 [ "$AFTER_RESTART" = "$SECOND" ]
 report $? "KV page cache survives the restart without re-running load ($SECOND = $AFTER_RESTART)"
+curl -s --max-time 15 -b "$JAR" "$BASE/api/orders/order-1" | grep -qF '"id":"order-1"'
+report $? "order history survives the restart in D1"
+curl -s --max-time 15 "$BASE/products/canvas-tote" | grep -qF "13 available"
+report $? "stock survives the restart in D1"

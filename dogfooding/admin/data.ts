@@ -1,4 +1,4 @@
-export type Role = "admin" | "member";
+export type Role = "admin" | "member" | "viewer";
 
 export type RecordStatus = "active" | "archived" | "paused";
 
@@ -31,6 +31,15 @@ export const users: User[] = [
     role: "admin",
   },
   {
+    email: "viewer@console.example",
+    id: "u-viewer",
+    name: "Robin Chen",
+    passwordEnv: "DEMO_VIEWER_PASSWORD",
+    passwordHash:
+      "pbkdf2-sha256$100000$1y1-0H1QpRDf3y5REWGc4g$NZbh3JNC9uQuYsfytyboxsH-ygJNfq8iJCMc6uMWOlI",
+    role: "viewer",
+  },
+  {
     email: "member@console.example",
     id: "u-member",
     name: "Jamie Park",
@@ -41,7 +50,7 @@ export const users: User[] = [
   },
 ];
 
-export const records: ConsoleRecord[] = [
+const seedRecords: ConsoleRecord[] = [
   {
     id: "record-1",
     owner: "Alex Morgan",
@@ -114,4 +123,34 @@ export const records: ConsoleRecord[] = [
     title: "Release calendar",
     updatedAt: "2026-11-27",
   },
+];
+
+const generatedOwners = ["Alex Morgan", "Jamie Park", "Robin Chen"];
+const generatedStatuses: RecordStatus[] = ["active", "paused", "archived"];
+const generatedTopics = [
+  "Access review",
+  "Dashboard inventory",
+  "Migration checklist",
+  "Escalation contacts",
+  "Naming conventions",
+  "Weekly task summary",
+  "Audit sampling plan",
+  "Onboarding cohort",
+  "Release calendar",
+  "Vendor register",
+];
+
+export const records: ConsoleRecord[] = [
+  ...seedRecords,
+  ...Array.from({ length: 231 }, (_, index) => {
+    const n = index + 10;
+    return {
+      id: `record-${n}`,
+      owner: generatedOwners[index % generatedOwners.length] as string,
+      status: generatedStatuses[index % generatedStatuses.length] as RecordStatus,
+      summary: `Generated console record ${n} for pagination over a larger catalog.`,
+      title: `${generatedTopics[index % generatedTopics.length] as string} ${n}`,
+      updatedAt: `2026-${String((index % 12) + 1).padStart(2, "0")}-${String((index % 28) + 1).padStart(2, "0")}`,
+    };
+  }),
 ];

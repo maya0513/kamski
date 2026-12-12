@@ -28,3 +28,22 @@ test("admin sends anonymous visitors from the dashboard to sign-in", async ({ pa
   await expect(page).toHaveURL(`${origins.admin}/login`);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
+
+test("admin session cookies carry the __Host- prefix and SameSite=Strict", async ({
+  context,
+  page,
+}) => {
+  await signIn(page, origins.admin, accounts.admin);
+  const cookies = await context.cookies(origins.admin);
+  const session = cookies.find((cookie) => cookie.name === "__Host-admin_console_session");
+  expect(session).toBeDefined();
+  expect(session?.secure).toBe(true);
+  expect(session?.httpOnly).toBe(true);
+  expect(session?.sameSite).toBe("Strict");
+  expect(session?.path).toBe("/");
+  const csrf = cookies.find((cookie) => cookie.name === "__Host-kamski_csrf");
+  expect(csrf).toBeDefined();
+  expect(csrf?.secure).toBe(true);
+  expect(csrf?.httpOnly).toBe(false);
+  expect(csrf?.sameSite).toBe("Strict");
+});

@@ -3,7 +3,7 @@ login_as() {
     -d "{\"email\":\"$1\",\"password\":\"$2\"}"
 }
 csrf_token() {
-  awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR"
+  awk -F'\t' '$6 == "__Host-kamski_csrf" { print $7 }' "$JAR"
 }
 status_generated_at() {
   curl -s "$BASE/status" | grep -o "Generated at: [0-9]*" | grep -o "[0-9]*"
@@ -14,11 +14,15 @@ body_has "Access review" /records
 body_has "Admin Console API" /openapi.json
 body_has "/api/admin/cache/invalidate" /openapi.json
 body_has '"status":"ok"' /api/health
-body_has '"total":9' "/api/records?page=2&perPage=4"
+body_has '"total":240' "/api/records?page=2&perPage=4"
 body_has '"id":"record-5"' "/api/records?page=2&perPage=4"
-body_has '"total":5' "/api/records?status=active"
+body_has '"total":82' "/api/records?status=active"
 body_has '"title":"Escalation contacts"' /api/records/record-4
-status_is 404 /api/records/record-99
+body_has '"id":"record-240"' "/api/records?page=60&perPage=4"
+body_has '"totalPages":60' "/api/records?page=60&perPage=4"
+body_has '"total":77' "/api/records?q=robin%20chen&perPage=50"
+body_has "page 12 of 12" "/records?page=12"
+status_is 404 /api/records/record-9999
 status_is 400 "/api/records?page=0"
 
 status_is 302 /admin
@@ -47,6 +51,20 @@ status_is 403 /api/admin/cache/invalidate -b "$JAR" -X POST \
   -H "content-type: application/json" -H "x-csrf-token: $CSRF" \
   -d '{"tag":"console-status"}'
 
+VIEWER_LOGIN="$(login_as viewer@console.example window-seat)"
+echo "$VIEWER_LOGIN" | grep -qF '"role":"viewer"'
+report $? "viewer login returns the viewer role"
+CSRF="$(csrf_token)"
+status_is 403 /api/profile -b "$JAR" -X POST -H "content-type: application/json" \
+  -H "x-csrf-token: $CSRF" -d '{"name":"Robin C."}'
+status_is 403 /api/audit -b "$JAR"
+
+MEMBER_LOGIN="$(login_as member@console.example paper-plane)"
+CSRF="$(csrf_token)"
+body_has '"status":"paused"' /api/records/record-1/status -b "$JAR" -X POST \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" -d '{"status":"paused"}'
+body_has '"action":"record.status"' /api/audit -b "$JAR"
+
 ADMIN_LOGIN="$(login_as admin@console.example harbor-light)"
 echo "$ADMIN_LOGIN" | grep -qF '"role":"admin"'
 report $? "admin login returns the admin role"
@@ -55,12 +73,18 @@ body_has '"id":"u-admin"' /api/me -b "$JAR"
 body_has "Admin dashboard" /admin -b "$JAR"
 body_has "Observation hooks" /admin -b "$JAR"
 body_has "Requests seen" /admin -b "$JAR"
-body_has '"records":9' /api/admin/stats -b "$JAR"
+body_has '"records":240' /api/admin/stats -b "$JAR"
 status_is 403 /api/admin/cache/invalidate -b "$JAR" -X POST \
   -H "content-type: application/json" -d '{"tag":"console-status"}'
 body_has '"ok":true' /api/admin/cache/invalidate -b "$JAR" -X POST \
   -H "content-type: application/json" -H "x-csrf-token: $CSRF" \
   -d '{"tag":"console-status"}'
+body_has '"action":"cache.invalidate"' /api/admin/audit -b "$JAR"
+curl -s -b "$JAR" "$BASE/api/admin/audit/export" | grep -qF "actor_id,actor_role,action"
+report $? "audit log exports as CSV"
+body_has '"role":"member"' /api/admin/users/u-viewer/role -b "$JAR" -X POST \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" -d '{"role":"member"}'
+body_has "Audit log" /admin -b "$JAR"
 THIRD="$(status_generated_at)"
 [ -n "$THIRD" ] && [ "$THIRD" != "$FIRST" ]
 report $? "cache invalidation regenerates the status page ($FIRST -> $THIRD)"

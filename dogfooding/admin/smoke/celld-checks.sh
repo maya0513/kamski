@@ -4,7 +4,7 @@ status_generated_at() {
 
 body_has "Admin Console" /
 body_has "Admin Console API" /openapi.json
-body_has '"total":9' "/api/records?page=1&perPage=3"
+body_has '"total":240' "/api/records?page=1&perPage=3"
 status_is 302 /admin
 status_is 401 /api/admin/stats
 
@@ -17,7 +17,7 @@ curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" 
   -d '{"email":"admin@console.example","password":"smoke-admin-password"}' >"$WORK/admin-login.json"
 grep -qF '"role":"admin"' "$WORK/admin-login.json"
 report $? "admin login works on celld"
-CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
+CSRF="$(awk -F'\t' '$6 == "__Host-kamski_csrf" { print $7 }' "$JAR")"
 curl -s -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-admin"'
 report $? "D1 session identifies the admin on celld"
 curl -s -b "$JAR" "$BASE/admin" | grep -qF "Observation hooks"
@@ -26,6 +26,10 @@ curl -s -b "$JAR" -X POST "$BASE/api/admin/cache/invalidate" \
   -H "content-type: application/json" -H "x-csrf-token: $CSRF" \
   -d '{"tag":"console-status"}' | grep -qF '"ok":true'
 report $? "admin invalidates the D1 page cache tag on celld"
+curl -s -b "$JAR" "$BASE/api/admin/audit" | grep -qF '"action":"cache.invalidate"'
+report $? "audit log records the invalidation on celld"
+curl -s -b "$JAR" "$BASE/api/admin/audit/export" | grep -qF "actor_id,actor_role,action"
+report $? "audit log exports as CSV on celld"
 THIRD="$(status_generated_at)"
 [ -n "$THIRD" ] && [ "$THIRD" != "$FIRST" ]
 report $? "cache invalidation regenerates the status page ($FIRST -> $THIRD)"

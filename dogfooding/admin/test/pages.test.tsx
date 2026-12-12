@@ -19,21 +19,47 @@ describe("public pages", () => {
   it("loads console counts and renders the home page", () => {
     const ctx = createCtx();
     const props = loadProps(homeLoad(loadContext(ctx)));
-    expect(props.records).toBe(9);
-    expect(props.activeRecords).toBe(5);
-    expect(props.users).toBe(2);
+    expect(props.records).toBe(240);
+    expect(props.activeRecords).toBe(82);
+    expect(props.users).toBe(3);
     const html = renderToString(<HomePage {...props} />);
     expect(html).toContain("Admin Console");
-    expect(html).toContain("Active records: 5");
+    expect(html).toContain("Active records: 82");
   });
 
-  it("renders every record on the records page", () => {
+  it("renders the first records page with pagination links", () => {
     const ctx = createCtx();
     const props = loadProps(recordsLoad(loadContext(ctx)));
-    expect(props.records).toHaveLength(9);
+    expect(props.records).toHaveLength(20);
+    expect(props.total).toBe(240);
+    expect(props.totalPages).toBe(12);
     const html = renderToString(<RecordsPage {...props} />);
     expect(html).toContain("Access review");
-    expect(html).toContain("Release calendar");
+    expect(html).toContain("Next page");
+    expect(html).not.toContain("Previous page");
+  });
+
+  it("renders a filtered later records page and clamps out-of-range pages", () => {
+    const ctx = createCtx();
+    const filtered = loadProps(
+      recordsLoad(
+        loadContext(ctx, { request: new Request("http://localhost/records?status=active&page=5") }),
+      ),
+    );
+    expect(filtered.total).toBe(82);
+    expect(filtered.page).toBe(5);
+    expect(filtered.records).toHaveLength(2);
+    const html = renderToString(<RecordsPage {...filtered} />);
+    expect(html).toContain("Previous page");
+    expect(html).not.toContain("Next page");
+    const clamped = loadProps(
+      recordsLoad(loadContext(ctx, { request: new Request("http://localhost/records?page=999") })),
+    );
+    expect(clamped.page).toBe(12);
+    const invalid = loadProps(
+      recordsLoad(loadContext(ctx, { request: new Request("http://localhost/records?page=two") })),
+    );
+    expect(invalid.page).toBe(1);
   });
 
   it("renders the API guide, login page, error pages, and layout", () => {
@@ -125,12 +151,10 @@ describe("admin page", () => {
     );
     const admin = await directSession(app, "admin@console.example");
     const result = loadProps(
-      await adminLoad(
-        loadContext(app.ctx, { request: authedRequest("/admin", admin.cookie) }),
-      ),
+      await adminLoad(loadContext(app.ctx, { request: authedRequest("/admin", admin.cookie) })),
     );
-    expect(result.records).toBe(9);
-    expect(result.activeRecords).toBe(5);
+    expect(result.records).toBe(240);
+    expect(result.activeRecords).toBe(82);
     expect(result.requests).toBe(1);
     expect(result.responses).toBe(1);
     const html = renderToString(<AdminPage {...result} />);
@@ -138,5 +162,29 @@ describe("admin page", () => {
     expect(html).toContain("Observation hooks");
     expect(html).toContain("Requests seen: 1");
     expect(html).toContain("GET /api/health -> 200");
+    expect(html).toContain("No audit entries yet.");
+    expect(html).toContain("viewer@console.example — viewer");
+  });
+});
+
+describe("admin page audit log", () => {
+  it("renders recent audit entries when present", async () => {
+    const app = makeApp();
+    app.ctx.auditLog.push({
+      action: "login.success",
+      actorId: "u-admin",
+      actorRole: "admin",
+      at: "2026-12-13T00:00:00.000Z",
+      detail: "admin@console.example",
+      id: "audit-1",
+      target: "u-admin",
+    });
+    const admin = await directSession(app, "admin@console.example");
+    const result = loadProps(
+      await adminLoad(loadContext(app.ctx, { request: authedRequest("/admin", admin.cookie) })),
+    );
+    const html = renderToString(<AdminPage {...result} />);
+    expect(html).toContain("login.success");
+    expect(html).toContain("/api/admin/audit/export");
   });
 });

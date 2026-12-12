@@ -18,17 +18,22 @@ export function Cart() {
   const [message, setMessage] = useState("");
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
   const [signedIn] = useState(() => readCsrfToken() !== null);
+  const [couponCode, setCouponCode] = useState("");
+  const couponRef = useRef("");
   const fields = formControls.fields;
 
   const loadQuote = async (): Promise<void> => {
     const items = cartLines.value.map((line) => ({ qty: line.qty, slug: line.slug }));
     if (items.length === 0) {
-      setQuote({ lines: [], total: 0 });
+      setQuote({ couponCode: null, discount: 0, lines: [], subtotal: 0, total: 0 });
       setQuoteError("");
       return;
     }
     try {
-      const result = await apiClient().request("POST /api/cart/quote", { body: { items } });
+      const code = couponRef.current.trim();
+      const result = await apiClient().request("POST /api/cart/quote", {
+        body: code === "" ? { items } : { couponCode: code, items },
+      });
       setQuote(result);
       setQuoteError("");
     } catch {
@@ -46,22 +51,24 @@ export function Cart() {
       return undefined;
     }
     return formControls.bind(form, {
-      externalFields: ["items"],
+      externalFields: ["couponCode", "items"],
       onError: () => {
         setMessage("Checkout failed. Your cart may exceed the stock on hand.");
       },
       onSubmit: async (values) => {
         const items = cartLines.value.map((line) => ({ qty: line.qty, slug: line.slug }));
+        const code = couponRef.current.trim();
         const order = await apiClient().request("POST /api/orders", {
           body: {
             address: values.address,
+            ...(code === "" ? {} : { couponCode: code }),
             items,
             name: values.name,
           },
         });
         clearCart();
         setPlaced(order);
-        setQuote({ lines: [], total: 0 });
+        setQuote({ couponCode: null, discount: 0, lines: [], subtotal: 0, total: 0 });
         setMessage("");
       },
     });
@@ -102,7 +109,28 @@ export function Cart() {
               </li>
             ))}
           </ul>
+          {quote.discount > 0 ? (
+            <p>
+              Coupon {quote.couponCode}: -¥{quote.discount}
+            </p>
+          ) : null}
           <p>Total: ¥{quote.total}</p>
+          <p>
+            <label>
+              Coupon code{" "}
+              <input
+                type="text"
+                value={couponCode}
+                onInput={(event) => {
+                  couponRef.current = (event.target as HTMLInputElement).value;
+                  setCouponCode(couponRef.current);
+                }}
+              />
+            </label>{" "}
+            <button type="button" onClick={() => void loadQuote()}>
+              Apply coupon
+            </button>
+          </p>
         </>
       ) : null}
       {signedIn ? (

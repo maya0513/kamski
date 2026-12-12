@@ -5,9 +5,9 @@ export default function LoginPage() {
     <main>
       <h1>Sign in</h1>
       <p>
-        Demo accounts (development defaults):
-        admin@console.example (password "harbor-light", administrator) and
-        member@console.example (password "paper-plane", member).
+        Demo accounts (development defaults): admin@console.example (password "harbor-light",
+        administrator), member@console.example (password "paper-plane", member), and
+        viewer@console.example (password "window-seat", viewer).
       </p>
       <LoginForm />
     </main>

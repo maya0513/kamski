@@ -1,5 +1,10 @@
 // @vitest-environment happy-dom
-import { isNotFoundResult, isRedirectResult, loadContext, loadProps } from "@kamski-js/frontend/testing";
+import {
+  isNotFoundResult,
+  isRedirectResult,
+  loadContext,
+  loadProps,
+} from "@kamski-js/frontend/testing";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
 import { createCtx } from "../kamski.server.ts";
@@ -17,9 +22,9 @@ import ProductPage, { load as productLoad } from "../routes/products/[slug].tsx"
 import { authedRequest, call, directSession, makeApp } from "./helpers.ts";
 
 describe("home page", () => {
-  it("loads featured products and renders them", () => {
+  it("loads featured products and renders them", async () => {
     const ctx = createCtx();
-    const props = loadProps(homeLoad(loadContext(ctx)));
+    const props = loadProps(await homeLoad(loadContext(ctx)));
     expect(props.featuredProducts.map((product) => product.slug)).toEqual([
       "canvas-tote",
       "enamel-mug",
@@ -33,29 +38,33 @@ describe("home page", () => {
 });
 
 describe("product pages", () => {
-  it("renders the product index with stock states", () => {
+  it("renders the product index with stock states", async () => {
     const ctx = createCtx();
-    const props = loadProps(productsLoad(loadContext(ctx)));
+    const props = loadProps(await productsLoad(loadContext(ctx)));
     const html = renderToString(<ProductsPage {...props} />);
     expect(html).toContain("Wooden stool");
     expect(html).toContain("Out of stock");
     expect(html).toContain("Add Canvas tote bag to cart");
   });
 
-  it("renders a product page with live stock", () => {
+  it("renders a product page with live stock", async () => {
     const ctx = createCtx();
-    const props = loadProps(productLoad(loadContext(ctx, { params: { slug: "canvas-tote" } })));
+    const props = loadProps(
+      await productLoad(loadContext(ctx, { params: { slug: "canvas-tote" } })),
+    );
     const html = renderToString(<ProductPage {...props} />);
     expect(html).toContain("14 available");
   });
 
-  it("renders the out-of-stock branch and notFound for unknown products", () => {
+  it("renders the out-of-stock branch and notFound for unknown products", async () => {
     const ctx = createCtx();
-    const soldOut = loadProps(productLoad(loadContext(ctx, { params: { slug: "wooden-stool" } })));
+    const soldOut = loadProps(
+      await productLoad(loadContext(ctx, { params: { slug: "wooden-stool" } })),
+    );
     const html = renderToString(<ProductPage {...soldOut} />);
     expect(html).toContain("out of stock");
     expect(
-      isNotFoundResult(productLoad(loadContext(ctx, { params: { slug: "invisible-ink" } }))),
+      isNotFoundResult(await productLoad(loadContext(ctx, { params: { slug: "invisible-ink" } }))),
     ).toBe(true);
   });
 });
@@ -96,9 +105,7 @@ describe("account page", () => {
     const app = makeApp();
     const { cookie } = await directSession(app, "ren@corner-shop.example");
     const result = loadProps(
-      await accountLoad(
-        loadContext(app.ctx, { request: authedRequest("/account", cookie) }),
-      ),
+      await accountLoad(loadContext(app.ctx, { request: authedRequest("/account", cookie) })),
     );
     expect(result.name).toBe("Ren Ito");
     const html = renderToString(<AccountPage {...result} />);
@@ -109,18 +116,27 @@ describe("account page", () => {
     const app = makeApp();
     const mina = await directSession(app, "mina@corner-shop.example");
     await call(app, "POST", "/api/orders", {
-      body: { address: "1 Corner Lane", items: [{ qty: 1, slug: "brass-lamp" }], name: "Mina" },
+      body: {
+        address: "1 Corner Lane",
+        couponCode: "WELCOME10",
+        items: [{ qty: 1, slug: "brass-lamp" }],
+        name: "Mina",
+      },
+      cookie: mina.cookie,
+      csrf: mina.csrf,
+    });
+    await call(app, "POST", "/api/orders", {
+      body: { address: "1 Corner Lane", items: [{ qty: 1, slug: "enamel-mug" }], name: "Mina" },
       cookie: mina.cookie,
       csrf: mina.csrf,
     });
     const result = loadProps(
-      await accountLoad(
-        loadContext(app.ctx, { request: authedRequest("/account", mina.cookie) }),
-      ),
+      await accountLoad(loadContext(app.ctx, { request: authedRequest("/account", mina.cookie) })),
     );
     const html = renderToString(<AccountPage {...result} />);
     expect(html).toContain("order-1");
     expect(html).toContain("Brass desk lamp × 1");
+    expect(html).toContain("coupon WELCOME10 (-¥720)");
   });
 });
 
@@ -145,9 +161,7 @@ describe("admin page", () => {
     const app = makeApp();
     const mina = await directSession(app, "mina@corner-shop.example");
     const result = loadProps(
-      await adminLoad(
-        loadContext(app.ctx, { request: authedRequest("/admin", mina.cookie) }),
-      ),
+      await adminLoad(loadContext(app.ctx, { request: authedRequest("/admin", mina.cookie) })),
     );
     expect(result.products).toBe(6);
     const html = renderToString(<AdminPage {...result} />);

@@ -18,8 +18,8 @@ describe("app config", () => {
 describe("createCtx", () => {
   it("deep-copies the seed data so apps cannot mutate the seeds", () => {
     const ctx = createCtx();
-    expect(ctx.records).toHaveLength(9);
-    expect(ctx.users).toHaveLength(2);
+    expect(ctx.records).toHaveLength(240);
+    expect(ctx.users).toHaveLength(3);
     expect(ctx.counters.statusViews).toBe(0);
     const first = ctx.records[0];
     if (first === undefined) {

@@ -17,6 +17,7 @@
     "@kamski-js/backend": "workspace:*",
     "@kamski-js/frontend": "workspace:*",
     "@preact/signals": "^2.12.0",
+    "drizzle-orm": "^0.45.4",
     "preact": "^11.3.0"
   },
   "devDependencies": {

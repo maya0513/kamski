@@ -57,7 +57,7 @@ describe("LoginForm island", () => {
     await vi.waitFor(() => {
       expect(container.textContent).toContain("Signed in as Alex Morgan (admin).");
     });
-    expect(readCsrfToken()).not.toBeNull();
+    expect(readCsrfToken("__Host-kamski_csrf")).not.toBeNull();
   });
 
   it("signs out when a session exists", async () => {
@@ -70,7 +70,7 @@ describe("LoginForm island", () => {
     await vi.waitFor(() => {
       expect(container.textContent).toContain("Signed out.");
     });
-    expect(readCsrfToken()).toBeNull();
+    expect(readCsrfToken("__Host-kamski_csrf")).toBeNull();
   });
 
   it("reports bad credentials", async () => {
@@ -114,7 +114,7 @@ describe("LoginForm island", () => {
     buttonByText(container, "Sign out").click();
     await flush();
     expect(container.textContent).toContain("Sign out failed on the server");
-    expect(readCsrfToken()).toBeNull();
+    expect(readCsrfToken("__Host-kamski_csrf")).toBeNull();
   });
 });
 

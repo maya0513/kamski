@@ -4,7 +4,10 @@ import {
   type TestRequestOptions,
 } from "@kamski-js/backend/testing";
 import adminInvalidate from "../endpoints/admin-invalidate.ts";
+import adminAudit from "../endpoints/admin-audit.ts";
+import adminAuditExport from "../endpoints/admin-audit-export.ts";
 import adminStats from "../endpoints/admin-stats.ts";
+import auditList from "../endpoints/audit-list.ts";
 import health from "../endpoints/health.ts";
 import login from "../endpoints/login.ts";
 import logout from "../endpoints/logout.ts";
@@ -12,17 +15,24 @@ import me from "../endpoints/me.ts";
 import profile from "../endpoints/profile.ts";
 import recordDetail from "../endpoints/record-detail.ts";
 import records from "../endpoints/records.ts";
+import recordStatus from "../endpoints/record-status.ts";
+import userRole from "../endpoints/user-role.ts";
 import { createCtx, hooks, type AppCtx } from "../kamski.server.ts";
 
 const declarations = [
   health,
   records,
   recordDetail,
+  recordStatus,
   login,
   logout,
   me,
   profile,
+  auditList,
   adminStats,
+  adminAudit,
+  adminAuditExport,
+  userRole,
   adminInvalidate,
 ];
 
@@ -65,12 +75,12 @@ export async function logIn(app: TestApp, email: string, password: string): Prom
   if (response.status !== 200) {
     throw new Error(`login failed with status ${response.status}`);
   }
-  const session = app.client.cookieValue("admin_console_session"),
-    csrf = app.client.cookieValue("kamski_csrf");
+  const session = app.client.cookieValue("__Host-admin_console_session"),
+    csrf = app.client.cookieValue("__Host-kamski_csrf");
   if (session === undefined || csrf === undefined) {
     throw new Error("login response did not set both the session and CSRF cookies");
   }
-  return { cookie: `admin_console_session=${session}`, csrf };
+  return { cookie: `__Host-admin_console_session=${session}`, csrf };
 }
 
 export async function directSession(app: TestApp, email: string): Promise<LoggedIn> {
@@ -85,6 +95,6 @@ export async function directSession(app: TestApp, email: string): Promise<Logged
   });
   return {
     cookie: setCookie.split(";")[0] as string,
-    csrf: (csrfSetCookie.split(";")[0] as string).slice("kamski_csrf=".length),
+    csrf: (csrfSetCookie.split(";")[0] as string).slice("__Host-kamski_csrf=".length),
   };
 }

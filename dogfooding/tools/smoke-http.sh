@@ -36,6 +36,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
+rm -rf "$APP_ROOT/.data"
 ./node_modules/.bin/kamski build >>"$SERVER_LOG" 2>&1
 report $? "kamski build"
 if start_server; then

@@ -19,6 +19,8 @@ export const sessionStore: SessionStore<SessionData> = createSqliteSessionStore<
 
 const deferredSessions = createDeferredSessions<SessionData>({
   cookieName: "admin_console_session",
+  hostPrefix: true,
+  sameSite: "Strict",
   secretSpec: sessionSecretSpec,
   slidingExpiration: undefined,
   store: sessionStore,

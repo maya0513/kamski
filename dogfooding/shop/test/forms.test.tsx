@@ -106,7 +106,35 @@ describe("Cart island", () => {
     await flush();
     expect(container.textContent).toContain("Order order-1 placed. Total: ¥7200");
     expect(localStorage.getItem("corner-shop-cart")).toBe("[]");
-    expect(app.ctx.orders).toHaveLength(1);
+    expect(await app.ctx.db.countOrders()).toBe(1);
+  });
+
+  it("applies a coupon code to the quote and the checkout", async () => {
+    const app = makeApp();
+    const jar = installFetch(app);
+    await seedSignedInState(jar, app, "mina@corner-shop.example");
+    seedCart([{ qty: 1, slug: "brass-lamp" }]);
+    const { container } = mount(<Cart />);
+    await flush();
+    const coupon = container.querySelector<HTMLInputElement>('input[type="text"]');
+    if (coupon === null) {
+      throw new Error("coupon input missing");
+    }
+    setValue(coupon, "WELCOME10");
+    buttonByText(container, "Apply coupon").click();
+    await flush();
+    expect(container.textContent).toContain("Coupon WELCOME10: -¥720");
+    expect(container.textContent).toContain("Total: ¥6480");
+    const name = container.querySelector<HTMLInputElement>('input[name="name"]');
+    const address = container.querySelector<HTMLInputElement>('input[name="address"]');
+    if (name === null || address === null) {
+      throw new Error("checkout form missing");
+    }
+    setValue(name, "Mina Sato");
+    setValue(address, "1 Corner Lane");
+    submitForm(container);
+    await flush();
+    expect(container.textContent).toContain("Order order-1 placed. Total: ¥6480");
   });
 
   it("shows per-field errors when checkout validation fails", async () => {

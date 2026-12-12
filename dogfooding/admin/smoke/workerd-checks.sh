@@ -4,7 +4,7 @@ status_generated_at() {
 
 body_has "Admin Console" /
 body_has "Admin Console API" /openapi.json
-body_has '"total":9' "/api/records?page=2&perPage=4"
+body_has '"total":240' "/api/records?page=2&perPage=4"
 body_has '"status":"ok"' /api/health
 status_is 302 /admin
 status_is 401 /api/me
@@ -30,19 +30,23 @@ curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" 
   -d '{"email":"admin@console.example","password":"smoke-admin-password"}' >"$WORK/admin-login.json"
 grep -qF '"role":"admin"' "$WORK/admin-login.json"
 report $? "admin login works on workerd"
-CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
+CSRF="$(awk -F'\t' '$6 == "__Host-kamski_csrf" { print $7 }' "$JAR")"
 [ -n "$CSRF" ]
 report $? "login issued a CSRF token cookie"
 curl -s -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-admin"'
 report $? "D1 session identifies the admin"
 curl -s -b "$JAR" "$BASE/admin" | grep -qF "Admin dashboard"
 report $? "admin dashboard renders on workerd"
-curl -s -b "$JAR" "$BASE/api/admin/stats" | grep -qF '"records":9'
+curl -s -b "$JAR" "$BASE/api/admin/stats" | grep -qF '"records":240'
 report $? "admin stats respond on workerd"
 curl -s -b "$JAR" -X POST "$BASE/api/admin/cache/invalidate" \
   -H "content-type: application/json" -H "x-csrf-token: $CSRF" \
   -d '{"tag":"console-status"}' | grep -qF '"ok":true'
 report $? "admin invalidates the D1 page cache tag"
+curl -s -b "$JAR" "$BASE/api/admin/audit" | grep -qF '"action":"cache.invalidate"'
+report $? "audit log records the invalidation"
+curl -s -b "$JAR" "$BASE/api/admin/audit/export" | grep -qF "actor_id,actor_role,action"
+report $? "audit log exports as CSV"
 THIRD="$(status_generated_at)"
 [ -n "$THIRD" ] && [ "$THIRD" != "$FIRST" ]
 report $? "cache invalidation regenerates the status page ($FIRST -> $THIRD)"

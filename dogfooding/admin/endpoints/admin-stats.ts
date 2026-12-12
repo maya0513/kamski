@@ -7,6 +7,7 @@ export default endpoint(
     auth: { requires: [sessionRequirement, adminRequirement] },
     method: "GET",
     output: v.object({
+      auditEntries: v.number(),
       errors: v.number(),
       log: v.array(v.string()),
       records: v.number(),
@@ -17,6 +18,7 @@ export default endpoint(
     path: "/api/admin/stats",
   },
   (_input, ctx: Readonly<AppCtx>) => ({
+    auditEntries: ctx.auditLog.length,
     errors: ctx.hookStats.errors,
     log: [...ctx.responseLog],
     records: ctx.records.length,

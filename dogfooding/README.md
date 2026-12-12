@@ -12,10 +12,10 @@ own fixtures.
 | ----------- | ----------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `articles/` | Field Notes       | SSG archive with pagination, tag and author pages, SSR search with a page cache varying on query and `Accept-Language`, redirect, content collections (Markdown articles with tags, YAML author data, typed references), RSS feed, sitemap, image optimization, layout, custom 404/500, client navigation, frontend middleware, declared CSP directives. No endpoints and no server file: the frontend-only shape | in-memory page cache (no store declaration)                  |
 | `catalog/`  | Product Catalog   | Products and a two-level category tree declared as JSON data collections with typed references, dynamic SSG product and category routes with `getStaticPaths` through ctx, `load`, query validation (array / union / coerce) with price-band filtering and sorting, `input.params`, typed client island, images, frontend middleware, declared CSP directives | none                                                         |
-| `shop/`     | Corner Shop       | SSR `load`, cart islands synchronized through `localStorage` and a custom event, typed client, `client.form` checkout with per-field errors, session/CSRF, orders, page cache with tag invalidation | SQLite session + SQLite page cache on Node, D1 session + KV page cache on Workers |
+| `shop/` | Corner Shop | SSR `load`, cart islands synchronized through `localStorage` and a custom event, typed client, `client.form` checkout with per-field errors, session/CSRF with secret rotation (`SESSION_SECRET_PREVIOUS`), coupons, order history/detail/cancellation, stock contention between racing checkouts, page cache with tag invalidation, Drizzle ORM over SQLite (`sqlite-proxy` on `node:sqlite` / D1) | SQLite session + SQLite page cache + Drizzle shop database on Node, D1 session + D1 shop database + KV page cache on Workers |
 | `live/`     | Live Board        | Typed SSE (`sse(...)` + generated client `subscribe`), streaming SSR with `AsyncBoundary`, hydration triggers (idle / visible / media), CSP nonce | in-memory session, no variants: the plain shape on Workers too |
 | `upload/`   | Photo Desk        | Multipart bodies, `v.file` size/type validation, `v.coerce` fields, form controls with per-field errors, session/CSRF | SQLite session on Node, D1 session variant on Workers, no page cache |
-| `admin/`    | Admin Console     | Endpoint declarations with three auth layers (public / session / admin requirement), OpenAPI generation, pagination, page cache + tag invalidation, observation hooks, `requireSession` page guard | SQLite session + SQLite page cache on Node, D1 variants on Workers |
+| `admin/` | Admin Console | Endpoint declarations with a role hierarchy (viewer < member < admin) composed from requirements, audit log with raw CSV export, OpenAPI generation, pagination and search over 240 records, page cache + tag invalidation, observation hooks, `requireSession` page guard, `SameSite=Strict` + `__Host-` session cookies | SQLite session + SQLite page cache on Node, D1 variants on Workers |
 
 The Cloudflare output shapes are covered across the set: no bindings
 (`articles`, `catalog`, `live`), one D1 binding (`upload`), one D1 binding
@@ -38,8 +38,9 @@ pnpm --filter @kamski-dogfooding/shop run smoke:celld
 
 Swap `shop` for any app name. Demo accounts, where an app has login, are in
 that app's README and on its login page. All domains, people, and data are
-invented. Product and order state is in-memory except where a store above
-says otherwise.
+invented. Product catalogs are seed data; shop stock, coupons, and orders persist
+in its SQLite/D1 database, and admin records, roles, and the audit log
+are in-memory per process or isolate.
 
 ## Secrets, demo passwords, and login rate limiting
 
@@ -47,8 +48,12 @@ says otherwise.
 name. Those four apps read the session secret from the `SESSION_SECRET`
 environment variable. The login apps also read each demo account password
 from an environment variable: `DEMO_ADMIN_PASSWORD` and
-`DEMO_MEMBER_PASSWORD` in `shop` and `admin`, and `DEMO_EDITOR_PASSWORD` and
-`DEMO_MEMBER_PASSWORD` in `upload`. The seed data in `data.ts` holds each
+`DEMO_MEMBER_PASSWORD` in `shop` and `admin`, `DEMO_VIEWER_PASSWORD` in
+`admin`, and `DEMO_EDITOR_PASSWORD` and
+`DEMO_MEMBER_PASSWORD` in `upload`. `shop` and `admin` also read
+`SESSION_SECRET_PREVIOUS`: while it is set, session cookies and CSRF
+tokens issued under that previous secret keep verifying, so a rotation
+does not sign everyone out. The seed data in `data.ts` holds each
 demo password as a PBKDF2-SHA256 hash (100,000 iterations, a per-password
 salt, constant-time comparison at verification), and an environment override
 is hashed the same way when it is verified.
@@ -93,11 +98,14 @@ pnpm exec cf deploy --secrets-file ~/kamski-shop-secrets.env
 
 The secrets file holds one `NAME=value` line per Worker secret and lives
 outside the repository. `shop` and `admin` each take `SESSION_SECRET`,
-`DEMO_ADMIN_PASSWORD`, and `DEMO_MEMBER_PASSWORD`; `articles` has no
+`DEMO_ADMIN_PASSWORD`, and `DEMO_MEMBER_PASSWORD` (admin also takes
+`DEMO_VIEWER_PASSWORD`, and both accept an optional
+`SESSION_SECRET_PREVIOUS` during a secret rotation); `articles` has no
 secrets and deploys with a plain `pnpm exec cf deploy`. Reusing the same
 secrets file across redeploys keeps existing sessions valid, since the
 session secret stays the same; writing a fresh secret into the file
-rotates it and signs everyone out. The generated directory keeps its
+rotates it; keeping the old value as `SESSION_SECRET_PREVIOUS` for one
+deploy keeps existing sessions valid through the rotation. The generated directory keeps its
 installed tooling and other placed files across rebuilds, so the install
 step is a first-time step for each app.
 

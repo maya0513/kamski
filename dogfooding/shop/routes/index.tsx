@@ -3,9 +3,13 @@ import type { AppCtx } from "../kamski.server.ts";
 
 export const mode = "ssr";
 
-export function load({ ctx }: LoadContext<AppCtx>) {
+export async function load({ ctx }: LoadContext<AppCtx>) {
+  const stock = await ctx.db.stockLevels();
   return {
-    featuredProducts: ctx.products.filter((product) => product.stock > 0).slice(0, 3),
+    featuredProducts: ctx.products
+      .map((product) => ({ ...product, stock: stock[product.slug] as number }))
+      .filter((product) => product.stock > 0)
+      .slice(0, 3),
   };
 }
 

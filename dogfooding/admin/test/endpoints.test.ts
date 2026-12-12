@@ -6,7 +6,7 @@ describe("public endpoints", () => {
     const app = makeApp();
     const response = await call(app, "GET", "/api/health");
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ records: 9, status: "ok", users: 2 });
+    expect(await response.json()).toEqual({ records: 240, status: "ok", users: 3 });
   });
 
   it("answers 404 for unknown paths", async () => {
@@ -25,10 +25,12 @@ describe("public endpoints", () => {
       page: number;
       perPage: number;
       total: number;
+      totalPages: number;
     };
     expect(body.page).toBe(1);
     expect(body.perPage).toBe(3);
-    expect(body.total).toBe(9);
+    expect(body.total).toBe(240);
+    expect(body.totalPages).toBe(80);
     expect(body.items.map((item) => item.id)).toEqual(["record-1", "record-2", "record-3"]);
   });
 
@@ -42,11 +44,21 @@ describe("public endpoints", () => {
       "record-7",
       "record-8",
     ]);
-    const page3 = await call(app, "GET", "/api/records?page=3&perPage=4");
-    const body3 = (await page3.json()) as { items: { id: string }[]; total: number };
-    expect(body3.items.map((item) => item.id)).toEqual(["record-9"]);
-    expect(body3.total).toBe(9);
-    const beyond = await call(app, "GET", "/api/records?page=9&perPage=4");
+    const last = await call(app, "GET", "/api/records?page=60&perPage=4");
+    const bodyLast = (await last.json()) as {
+      items: { id: string }[];
+      total: number;
+      totalPages: number;
+    };
+    expect(bodyLast.items.map((item) => item.id)).toEqual([
+      "record-237",
+      "record-238",
+      "record-239",
+      "record-240",
+    ]);
+    expect(bodyLast.total).toBe(240);
+    expect(bodyLast.totalPages).toBe(60);
+    const beyond = await call(app, "GET", "/api/records?page=61&perPage=4");
     const bodyBeyond = (await beyond.json()) as { items: unknown[] };
     expect(bodyBeyond.items).toEqual([]);
   });
@@ -55,10 +67,10 @@ describe("public endpoints", () => {
     const app = makeApp();
     const response = await call(app, "GET", "/api/records?status=active&perPage=2&page=2");
     const body = (await response.json()) as { items: { id: string }[]; total: number };
-    expect(body.total).toBe(5);
+    expect(body.total).toBe(82);
     expect(body.items.map((item) => item.id)).toEqual(["record-4", "record-6"]);
     const archived = await call(app, "GET", "/api/records?status=archived");
-    expect(((await archived.json()) as { total: number }).total).toBe(2);
+    expect(((await archived.json()) as { total: number }).total).toBe(79);
   });
 
   it("rejects out-of-range pagination and unknown statuses", async () => {
@@ -76,7 +88,7 @@ describe("public endpoints", () => {
     const body = (await response.json()) as { id: string; title: string };
     expect(body.id).toBe("record-4");
     expect(body.title).toBe("Escalation contacts");
-    const missing = await call(app, "GET", "/api/records/record-99");
+    const missing = await call(app, "GET", "/api/records/record-9999");
     expect(missing.status).toBe(404);
     expect(await missing.json()).toEqual({ error: "record_not_found" });
   });

@@ -8,7 +8,7 @@ import {
   type SessionManager,
   type SessionManagerOptions,
 } from "@kamski-js/backend";
-import { resolveSecret, type SecretSpec } from "./env-secrets.ts";
+import { resolvePreviousSecrets, resolveSecret, type SecretSpec } from "./env-secrets.ts";
 
 export interface DeferredSessions<T> {
   bind(env: unknown): void;
@@ -24,7 +24,11 @@ export function createDeferredSessions<T>(options: DeferredSessionOptions<T>): D
     cookieName = resolveSessionCookieOptions(managerOptions).cookieName;
   let manager: SessionManager<T> | null = null;
   const createManager = (env: unknown): SessionManager<T> =>
-    createSessionManager<T>({ ...managerOptions, secret: resolveSecret(secretSpec, env) });
+    createSessionManager<T>({
+      ...managerOptions,
+      previousSecrets: resolvePreviousSecrets(secretSpec, env),
+      secret: resolveSecret(secretSpec, env),
+    });
   const resolveManager = (): SessionManager<T> => {
     if (manager === null) {
       manager = createManager(undefined);
@@ -41,13 +45,8 @@ export function createDeferredSessions<T>(options: DeferredSessionOptions<T>): D
     createSession: async (data) => resolveManager().createSession(data),
     csrfRequirement: (sessionRequirement) =>
       Object.freeze({
-        ...requirement(
-          "csrf",
-          [sessionRequirement],
-          async (request, ctx, [session]) =>
-            resolveManager()
-              .csrfRequirement(sessionRequirement)
-              .resolve(request, ctx, [session]),
+        ...requirement("csrf", [sessionRequirement], async (request, ctx, [session]) =>
+          resolveManager().csrfRequirement(sessionRequirement).resolve(request, ctx, [session]),
         ),
         kamskiHeaderName: CSRF_TOKEN_HEADER,
         kamskiKind: "csrf" as const,

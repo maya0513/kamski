@@ -257,6 +257,7 @@ describe("password hashing", () => {
     const defaults = new Map([
       ["admin@console.example", "harbor-light"],
       ["member@console.example", "paper-plane"],
+      ["viewer@console.example", "window-seat"],
     ]);
     for (const user of users) {
       expect(user).not.toHaveProperty("password");

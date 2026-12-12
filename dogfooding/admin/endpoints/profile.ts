@@ -1,10 +1,11 @@
 import { endpoint, v } from "@kamski-js/backend";
-import { csrfRequirement, sessionRequirement } from "../auth.ts";
+import { recordAudit } from "../audit.ts";
+import { csrfRequirement, memberRequirement, sessionRequirement } from "../auth.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export default endpoint(
   {
-    auth: { requires: [sessionRequirement, csrfRequirement] },
+    auth: { requires: [sessionRequirement, csrfRequirement, memberRequirement] },
     input: { body: v.object({ name: v.string({ minLength: 1 }) }) },
     method: "POST",
     output: v.object({ name: v.string() }),
@@ -16,6 +17,13 @@ export default endpoint(
     if (user !== undefined) {
       user.name = input.body.name;
     }
+    recordAudit(
+      ctx,
+      { id: session.data.userId, role: session.data.role },
+      "profile.update",
+      session.data.userId,
+      input.body.name,
+    );
     return { name: input.body.name };
   },
 );

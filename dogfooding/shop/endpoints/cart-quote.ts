@@ -14,17 +14,32 @@ export const quoteLineOutput = v.object({
   unitPrice: v.number(),
 });
 
+export function couponErrorStatus(error: string): number {
+  return error === "coupon_exhausted" ? 409 : 400;
+}
+
 export default endpoint(
   {
     auth: "public",
-    input: { body: v.object({ items: v.array(cartItemSchema) }) },
+    input: {
+      body: v.object({
+        couponCode: v.optional(v.string({ minLength: 1 })),
+        items: v.array(cartItemSchema),
+      }),
+    },
     method: "POST",
-    output: v.object({ lines: v.array(quoteLineOutput), total: v.number() }),
+    output: v.object({
+      couponCode: v.union([v.string(), v.null()]),
+      discount: v.number(),
+      lines: v.array(quoteLineOutput),
+      subtotal: v.number(),
+      total: v.number(),
+    }),
     path: "/api/cart/quote",
   },
-  (input, ctx: Readonly<AppCtx>) => {
+  async (input, ctx: Readonly<AppCtx>) => {
     const lines: v.Infer<typeof quoteLineOutput>[] = [];
-    let total = 0;
+    let subtotal = 0;
     for (const item of input.body.items) {
       const product = ctx.products.find((entry) => entry.slug === item.slug);
       if (product === undefined) {
@@ -38,8 +53,22 @@ export default endpoint(
         slug: product.slug,
         unitPrice: product.price,
       });
-      total += lineTotal;
+      subtotal += lineTotal;
     }
-    return { lines, total };
+    let discount = 0;
+    if (input.body.couponCode !== undefined) {
+      const check = await ctx.db.checkCoupon(input.body.couponCode, subtotal);
+      if (!check.ok) {
+        return json(couponErrorStatus(check.error), { error: check.error });
+      }
+      discount = check.discount;
+    }
+    return {
+      couponCode: input.body.couponCode ?? null,
+      discount,
+      lines,
+      subtotal,
+      total: subtotal - discount,
+    };
   },
 );

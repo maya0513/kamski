@@ -4,8 +4,14 @@ import AddToCart from "../../islands/AddToCart.tsx";
 
 export const mode = "ssr";
 
-export function load({ ctx }: LoadContext<AppCtx>) {
-  return { products: ctx.products };
+export async function load({ ctx }: LoadContext<AppCtx>) {
+  const stock = await ctx.db.stockLevels();
+  return {
+    products: ctx.products.map((product) => ({
+      ...product,
+      stock: stock[product.slug] as number,
+    })),
+  };
 }
 
 export default function Products(props: LoadProps<typeof load>) {

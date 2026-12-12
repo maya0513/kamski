@@ -1,8 +1,8 @@
 import { endpoint, json, v } from "@kamski-js/backend";
-import type { Order, Product } from "../data.ts";
+import type { OrderLine } from "../data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import { csrfRequirement, sessionRequirement } from "../auth.ts";
-import { cartItemSchema } from "./cart-quote.ts";
+import { cartItemSchema, couponErrorStatus } from "./cart-quote.ts";
 import { orderOutput } from "./orders.ts";
 
 export default endpoint(
@@ -11,6 +11,7 @@ export default endpoint(
     input: {
       body: v.object({
         address: v.string({ minLength: 1 }),
+        couponCode: v.optional(v.string({ minLength: 1 })),
         items: v.array(cartItemSchema),
         name: v.string({ minLength: 1 }),
       }),
@@ -19,41 +20,44 @@ export default endpoint(
     output: orderOutput,
     path: "/api/orders",
   },
-  (input, ctx: Readonly<AppCtx>, [session]) => {
+  async (input, ctx: Readonly<AppCtx>, [session]) => {
     if (input.body.items.length === 0) {
       return json(400, { error: "empty_cart" });
     }
-    const picked = new Map<string, { product: Product; qty: number }>();
+    const picked = new Map<string, OrderLine>();
+    let subtotal = 0;
     for (const item of input.body.items) {
       const product = ctx.products.find((entry) => entry.slug === item.slug);
       if (product === undefined) {
         return json(400, { error: "unknown_product", slug: item.slug });
       }
       const existing = picked.get(item.slug);
-      const qty = (existing === undefined ? 0 : existing.qty) + item.qty;
-      if (product.stock < qty) {
-        return json(409, { error: "insufficient_stock", slug: item.slug });
+      if (existing === undefined) {
+        picked.set(item.slug, {
+          name: product.name,
+          price: product.price,
+          productId: product.slug,
+          qty: item.qty,
+        });
+      } else {
+        existing.qty += item.qty;
       }
-      picked.set(item.slug, { product, qty });
+      subtotal += product.price * item.qty;
     }
-    const lines: Order["lines"] = [];
-    let total = 0;
-    for (const { product, qty } of picked.values()) {
-      product.stock -= qty;
-      lines.push({ name: product.name, price: product.price, productId: product.slug, qty });
-      total += product.price * qty;
-    }
-    const order: Order = {
+    const result = await ctx.db.placeOrder({
       address: input.body.address,
-      id: `order-${ctx.counters.nextOrderSeq}`,
-      lines,
-      placedAt: new Date().toISOString(),
-      total,
+      couponCode: input.body.couponCode,
+      lines: [...picked.values()],
+      subtotal,
       userId: session.data.userId,
       userName: input.body.name,
-    };
-    ctx.counters.nextOrderSeq += 1;
-    ctx.orders.push(order);
-    return order;
+    });
+    if (!result.ok) {
+      if (result.error === "insufficient_stock") {
+        return json(409, { error: result.error, slug: result.slug });
+      }
+      return json(couponErrorStatus(result.error), { error: result.error });
+    }
+    return result.order;
   },
 );

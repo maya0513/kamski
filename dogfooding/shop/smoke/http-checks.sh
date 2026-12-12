@@ -26,10 +26,23 @@ report $? "login issued a CSRF token cookie"
 body_has '"id":"u-mina"' /api/me -b "$JAR"
 status_is 403 /api/orders -b "$JAR" -X POST -H "content-type: application/json" \
   -d '{"name":"Mina","address":"1 Corner Lane","items":[{"slug":"canvas-tote","qty":1}]}'
+body_has '"code":"WELCOME10"' /api/coupons
+curl -s -X POST "$BASE/api/cart/quote" -H "content-type: application/json" \
+  -d '{"couponCode":"WELCOME10","items":[{"slug":"canvas-tote","qty":1}]}' | grep -qF '"total":2160'
+report $? "cart quote applies the WELCOME10 coupon"
 body_has '"id":"order-1"' /api/orders -b "$JAR" -X POST \
   -H "content-type: application/json" -H "x-csrf-token: $CSRF" \
-  -d '{"name":"Mina","address":"1 Corner Lane","items":[{"slug":"canvas-tote","qty":1}]}'
+  -d '{"name":"Mina","address":"1 Corner Lane","couponCode":"WELCOME10","items":[{"slug":"canvas-tote","qty":1}]}'
 body_has "order-1" /account -b "$JAR"
+body_has '"total":1' "/api/orders?page=1&perPage=10" -b "$JAR"
+body_has '"status":"placed"' /api/orders/order-1 -b "$JAR"
+body_has "13 available" /products/canvas-tote
+body_has '"id":"order-2"' /api/orders -b "$JAR" -X POST \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" \
+  -d '{"name":"Mina","address":"1 Corner Lane","items":[{"slug":"enamel-mug","qty":1}]}'
+body_has '"status":"cancelled"' /api/orders/order-2/cancel -b "$JAR" -X POST \
+  -H "x-csrf-token: $CSRF"
+body_has "8 available" /products/enamel-mug
 body_has '"ok":true' /api/admin/cache/invalidate -b "$JAR" -X POST \
   -H "content-type: application/json" -H "x-csrf-token: $CSRF" -d '{"tag":"shop-notice"}'
 FIRST="$(curl -s "$BASE/notice" | grep -o "Notice counter: [0-9]*" | grep -o "[0-9]*")"
@@ -43,6 +56,8 @@ THIRD="$(curl -s "$BASE/notice" | grep -o "Notice counter: [0-9]*" | grep -o "[0
 report $? "notice page is served from the page cache ($SECOND = $THIRD)"
 restart_server
 body_has '"id":"u-mina"' /api/me -b "$JAR"
+body_has '"id":"order-1"' /api/orders/order-1 -b "$JAR"
+body_has "13 available" /products/canvas-tote
 AFTER_RESTART="$(curl -s "$BASE/notice" | grep -o "Notice counter: [0-9]*" | grep -o "[0-9]*")"
 [ "$AFTER_RESTART" = "$SECOND" ]
 report $? "page cache survives the restart without re-running load ($SECOND = $AFTER_RESTART)"

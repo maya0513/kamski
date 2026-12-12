@@ -1,6 +1,7 @@
 export interface SecretSpec {
   developmentDefault: string;
   name: string;
+  previousName?: string;
 }
 
 function processEnv(): Record<string, string | undefined> | undefined {
@@ -40,3 +41,16 @@ export function resolveSecret(spec: SecretSpec, env: unknown): string {
   return secret;
 }
 
+export function resolvePreviousSecrets(spec: SecretSpec, env: unknown): string[] {
+  if (spec.previousName === undefined) {
+    return [];
+  }
+  const { value } = lookupEnv(spec.previousName, env);
+  if (value === undefined) {
+    return [];
+  }
+  if (new TextEncoder().encode(value).length < 32) {
+    throw new Error(`${spec.previousName} must be at least 32 bytes`);
+  }
+  return [value];
+}

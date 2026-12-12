@@ -32,6 +32,7 @@ function canonical(value: unknown): string {
 }
 
 interface AppPackage {
+  dependencies?: Record<string, string>;
   name?: string;
   scripts?: Record<string, string>;
   [key: string]: unknown;
@@ -39,6 +40,7 @@ interface AppPackage {
 
 const ports = new Map<string, string>();
 let expectedPackage: string | undefined;
+let sharedDependencies: Record<string, string> | undefined;
 for (const app of apps) {
   const pkg = JSON.parse(readAppFile(app, "package.json")) as AppPackage;
   if (pkg.name !== `@kamski-dogfooding/${app}`) {
@@ -59,6 +61,18 @@ for (const app of apps) {
     }
   }
   delete pkg.name;
+  if (sharedDependencies === undefined) {
+    sharedDependencies = { ...pkg.dependencies };
+  } else {
+    for (const [dependency, version] of Object.entries(sharedDependencies)) {
+      if (pkg.dependencies?.[dependency] !== version) {
+        errors.push(
+          `${app}/package.json dependency ${dependency} differs from the shared ${version}`,
+        );
+      }
+    }
+  }
+  pkg.dependencies = { ...sharedDependencies };
   const normalized = canonical(pkg);
   if (expectedPackage === undefined) {
     expectedPackage = normalized;

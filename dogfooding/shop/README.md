@@ -1,6 +1,5 @@
 # Corner Shop
 
-
 A kamski dogfooding application: a fictional neighborhood general store.
 See `../README.md` for the full matrix.
 
@@ -42,7 +41,19 @@ shared description.
   login form (`islands/LoginForm.tsx`).
 - Sessions and CSRF: `sessionRequirement` / `csrfRequirement` guard the
   order, logout, and invalidation endpoints; a custom `adminRequirement`
-  restricts cache invalidation to administrators (`auth.ts`).
+  restricts cache invalidation to administrators (`auth.ts`). The session
+  secret rotates through `SESSION_SECRET_PREVIOUS`: cookies and CSRF tokens
+  issued under the previous secret keep verifying until it is removed.
+- Orders, stock, and coupons live in SQLite through Drizzle ORM
+  (`db-schema.ts`, `shop-db-core.ts`): checkout reserves stock with
+  conditional updates, spends a coupon at most its `maxUses`, and rolls the
+  reservation back when a later line or the coupon fails, so two racing
+  checkouts for the last items or a single-use coupon produce exactly one
+  order. Order history is paginated (`GET /api/orders`), one order is at
+  `GET /api/orders/[id]`, and `POST /api/orders/[id]/cancel` restocks and
+  releases the coupon. Coupons are listed at `GET /api/coupons` and applied
+  in the cart quote and checkout (`WELCOME10`, `BIGSPEND20` over ¥10000,
+  single-use `LASTONE50`).
 - The account and admin pages guard their SSR `load` with `requireSession`.
 - Page cache: `/notice` is cached with the `shop-notice` tag; its visitor
   counter only moves when an administrator invalidates the tag through
@@ -50,12 +61,18 @@ shared description.
 
 ## Storage
 
-- Node: sessions and the page cache share one SQLite database file,
-  `.data/corner-shop.db` (`sessions.ts`, `page-cache-store.ts`), so both
-  survive a server restart. Products, stock, and orders are in-memory and
-  reset on restart.
-- Workers: `sessions.workers.ts` stores sessions in the `DB` D1 binding
+- Node: sessions, the page cache, and the Drizzle shop database share one
+  SQLite database file, `.data/corner-shop.db` (`sessions.ts`,
+  `page-cache-store.ts`, `shop-db.ts`), so sessions, cached pages, stock,
+  coupons, and orders survive a server restart. `SHOP_DATABASE_PATH`
+  overrides the file; under tests the shop database is in-memory.
+- Workers: `sessions.workers.ts` stores sessions in the `DB` D1 binding,
+  `shop-db.workers.ts` runs the same Drizzle queries against that binding,
   and `page-cache-store.workers.ts` stores cached pages in the
   `PAGE_CACHE` KV binding, declared as `cloudflare.d1Bindings` and
-  `cloudflare.kvBindings` in `kamski.config.ts`, so sessions and cached
-  pages survive a workerd or celld restart on the same storage.
+  `cloudflare.kvBindings` in `kamski.config.ts`, so sessions, cached
+  pages, stock, and orders survive a workerd or celld restart on the same
+  storage. drizzle-orm 0.45 has no `node:sqlite` driver, so both variants
+  use its `sqlite-proxy` driver: the Node variant executes through
+  `node:sqlite` and the Workers variant through the D1 binding, sharing
+  one query implementation in `shop-db-core.ts`.

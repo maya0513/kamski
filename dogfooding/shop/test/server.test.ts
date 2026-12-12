@@ -20,8 +20,7 @@ describe("createCtx", () => {
     const ctx = createCtx();
     expect(ctx.products).toHaveLength(6);
     expect(ctx.users).toHaveLength(2);
-    expect(ctx.orders).toEqual([]);
-    expect(ctx.counters).toEqual({ noticeVisitors: 0, nextOrderSeq: 1 });
+    expect(ctx.counters).toEqual({ noticeVisitors: 0 });
     const first = ctx.products[0];
     if (first === undefined) {
       throw new Error("expected a product");

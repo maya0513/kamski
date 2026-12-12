@@ -23,8 +23,11 @@ export default function ApiDocs() {
         <li>
           <a href="/api/records/record-1">One record by id</a>
         </li>
+        <li>
+          <a href="/api/records?q=access&perPage=5">Records matching a search term</a>
+        </li>
       </ul>
-      <p>Query parameters for the records endpoint: page, perPage, and status.</p>
+      <p>Query parameters for the records endpoint: page, perPage, status, and q.</p>
     </main>
   );
 }
