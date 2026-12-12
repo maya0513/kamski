@@ -47,13 +47,6 @@ export function checkedString(value: unknown): string {
   return value;
 }
 
-export function checkedBoolean(value: unknown): boolean {
-  if (typeof value !== "boolean") {
-    throw invalidEncoded();
-  }
-  return value;
-}
-
 export function decodeNumber(value: unknown): number {
   if (value === "-0") {
     return -0;
@@ -67,10 +60,23 @@ export function decodeNumber(value: unknown): number {
   if (value === "-Infinity") {
     return -Infinity;
   }
-  if (typeof value === "number") {
-    return value;
-  }
   throw invalidEncoded();
+}
+
+export function encodeNumber(v: number): Encoded {
+  if (Object.is(v, -0)) {
+    return ["num", "-0"];
+  }
+  if (Number.isNaN(v)) {
+    return ["num", "NaN"];
+  }
+  if (v === Infinity) {
+    return ["num", "Infinity"];
+  }
+  if (v === -Infinity) {
+    return ["num", "-Infinity"];
+  }
+  return v;
 }
 
 export function checkedId(id: unknown): number {

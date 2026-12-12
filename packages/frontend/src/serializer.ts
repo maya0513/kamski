@@ -1,7 +1,11 @@
 import type { Signal } from "@preact/signals";
 import { decodeEncoded, type DeserializeOptions } from "./serializer-decode.ts";
-import { DEFAULT_MAX_DEPTH, SerializeError, type Encoded } from "./serializer-format.ts";
-import { encodeNumber, legacyToEncoded } from "./serializer-legacy.ts";
+import {
+  DEFAULT_MAX_DEPTH,
+  encodeNumber,
+  SerializeError,
+  type Encoded,
+} from "./serializer-format.ts";
 
 export { SerializeError, SignalDeserializeError } from "./serializer-format.ts";
 
@@ -140,13 +144,8 @@ export function serialize(value: unknown, options?: SerializeOptions): string {
 }
 
 export function deserialize(text: string, options?: DeserializeOptions): unknown {
-  const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
   const parsed: unknown = JSON.parse(text);
-  const root: unknown =
-    typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
-      ? legacyToEncoded(parsed, 0, maxDepth)
-      : parsed;
-  return decodeEncoded(root, options);
+  return decodeEncoded(parsed, options);
 }
 
 export type Serializable<T> = T extends string | number | boolean | bigint | null | undefined

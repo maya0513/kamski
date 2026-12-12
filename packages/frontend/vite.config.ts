@@ -257,7 +257,6 @@ export default defineConfig({
     "src/client/hydration.ts",
     "src/client/frontend.ts",
     "src/client/jsx-runtime.ts",
-    "src/serializer-legacy.ts",
     "src/serializer-format.ts",
     "src/render/island-trigger.ts",
     "src/render/markdown.ts",

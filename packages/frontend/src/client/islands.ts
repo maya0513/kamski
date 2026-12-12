@@ -5,7 +5,7 @@ import {
   type IslandInstance,
 } from "../render/island-trigger.ts";
 import { decodeEncoded } from "../serializer-decode.ts";
-import { DEFAULT_MAX_DEPTH, SerializeError, SignalDeserializeError } from "../serializer-format.ts";
+import { SerializeError, SignalDeserializeError } from "../serializer-format.ts";
 
 export type IslandPayloadEntry = IslandInstance;
 
@@ -78,10 +78,10 @@ function propsError(entry: IslandPayloadEntry, error: unknown): SerializeError {
   });
 }
 
-async function prepareEntryProps(
+function prepareEntryProps(
   payload: IslandPayloadEntry[],
-): Promise<{ entry: IslandPayloadEntry; root: unknown }[]> {
-  const prepared = payload.map((entry) => {
+): { entry: IslandPayloadEntry; root: unknown }[] {
+  return payload.map((entry) => {
     try {
       const root: unknown = JSON.parse(entry.props);
       return { entry, root };
@@ -89,20 +89,6 @@ async function prepareEntryProps(
       throw propsError(entry, error);
     }
   });
-  const legacy = prepared.filter(
-    ({ root }) => typeof root === "object" && root !== null && !Array.isArray(root),
-  );
-  if (legacy.length > 0) {
-    const { legacyToEncoded } = await import("../serializer-legacy.ts");
-    for (const item of legacy) {
-      try {
-        item.root = legacyToEncoded(item.root, 0, DEFAULT_MAX_DEPTH);
-      } catch (error) {
-        throw propsError(item.entry, error);
-      }
-    }
-  }
-  return prepared;
 }
 
 function decodePrepared(args: {
@@ -124,7 +110,7 @@ function decodePrepared(args: {
 async function decodeIslandProps(
   payload: IslandPayloadEntry[],
 ): Promise<Record<string, unknown>[]> {
-  const prepared = await prepareEntryProps(payload);
+  const prepared = prepareEntryProps(payload);
   const decodeAll = (
     createSignal: ((value: unknown) => unknown) | undefined,
     wrapSignalErrors: boolean,

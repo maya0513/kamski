@@ -1,5 +1,4 @@
 import {
-  checkedBoolean,
   checkedEpochMs,
   checkedId,
   checkedItems,
@@ -110,28 +109,17 @@ export function decodeEncoded(root: unknown, options?: DeserializeOptions): unkn
         throw invalidEncoded();
       }
       switch (node[0]) {
-        case "null": {
-          return null;
-        }
         case "undef": {
           return undefined;
         }
         case "num": {
           return decodeNumber(node[1]);
         }
-        case "str": {
-          return checkedString(node[1]);
-        }
-        case "bool": {
-          return checkedBoolean(node[1]);
-        }
         case "bigint": {
           return BigInt(checkedString(node[1]));
         }
         case "date": {
-          return typeof node[1] === "string"
-            ? new Date(checkedString(node[1]))
-            : new Date(checkedEpochMs(node[1]));
+          return new Date(checkedEpochMs(node[1]));
         }
         case "regexp": {
           return new RegExp(checkedString(node[1]), checkedString(node[2]));
