@@ -298,6 +298,7 @@ export async function startDevServer(
     vite: null,
     workDir,
     workersVariants: 0,
+    contentDirs: [],
   };
   await buildPass(ctx);
   if (ctx.workersVariants > 0) {

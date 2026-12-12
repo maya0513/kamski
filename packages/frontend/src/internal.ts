@@ -1,4 +1,5 @@
 export { assertFeedDefinition, renderFeed } from "./build/feed.ts";
+export { createContentAccess } from "./content/access.ts";
 export type { ServerEntryModule } from "./build/server-entry-module.ts";
 export type { KamskiConfig } from "./config.ts";
 export type { ImageManifest } from "./render/image.ts";
@@ -24,6 +25,7 @@ export {
   type RouteModule,
 } from "./routing/manifest.ts";
 export type { Middleware } from "./routing/middleware.ts";
+export { resolvePageMeta, resolvePageTitle } from "./routing/page-head.ts";
 export {
   assertPageCacheStoreDeclaration,
   cacheKeyFor,

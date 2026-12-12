@@ -97,6 +97,39 @@ describe("parseFrontmatter", () => {
     expect(() => parseFrontmatter("---\ndata: {a: 1}\n---\n")).toThrow("not supported");
   });
 
+  it("parses block lists of scalars", () => {
+    const source = [
+      "---",
+      "title: Hello",
+      "tags:",
+      "  - intro",
+      "  - 42",
+      "  - 'quoted item'",
+      "",
+      "  - true",
+      "after: yes",
+      "---",
+      "body",
+    ].join("\n");
+    expect(parseFrontmatter(source).data).toEqual({
+      after: "yes",
+      tags: ["intro", 42, "quoted item", true],
+      title: "Hello",
+    });
+  });
+
+  it("rejects malformed block lists and empty nested blocks", () => {
+    expect(() => parseFrontmatter("---\ntags:\n  - a\n  name: b\n---\n")).toThrow(
+      "frontmatter lists hold one scalar per line",
+    );
+    expect(() => parseFrontmatter("---\ntags:\n  -\n---\n")).toThrow(
+      "frontmatter list item has no value",
+    );
+    expect(() => parseFrontmatter("---\nmeta:\n  \ntitle: x\n---\n")).toThrow(
+      'key "meta" has no value',
+    );
+  });
+
   it("rejects unterminated quoted strings", () => {
     expect(() => parseFrontmatter('---\ntitle: "abc\n---\n')).toThrow("invalid double-quoted");
     expect(() => parseFrontmatter("---\ntitle: 'abc\n---\n")).toThrow("invalid single-quoted");
@@ -165,6 +198,7 @@ describe("frontmatter edge cases", () => {
 
   it("accepts one-letter keys", () => {
     expect(parseFrontmatter("---\na: 1\n---\n").data).toEqual({ a: 1 });
+    expect(parseFrontmatter("---\na: null\nb: ~\n---\n").data).toEqual({ a: null, b: null });
   });
 
   it("parses multi-digit decimals and keeps alphanumeric scalars as strings", () => {

@@ -42,17 +42,31 @@ function parseBlock(
     }
     const nested: string[] = [];
     let j = i + 1;
-    for (const next of lines.slice(i + 1)) {
-      if (!next.startsWith("  ") || next.startsWith("   ")) {
+    let next = lines[j];
+    while (next !== undefined) {
+      if (next.trim() === "") {
+        const following = lines.slice(j + 1).find((candidate) => candidate.trim() !== "");
+        if (following === undefined || !following.startsWith("  ") || following.startsWith("   ")) {
+          break;
+        }
+        nested.push("");
+        j += 1;
+      } else if (!next.startsWith("  ") || next.startsWith("   ")) {
         break;
+      } else {
+        nested.push(next.slice(2));
+        j += 1;
       }
-      nested.push(next.slice(2));
-      j += 1;
+      next = lines[j];
     }
-    if (nested.length === 0) {
+    const content = nested
+      .map((nestedRaw, offset) => ({ raw: nestedRaw, lineNo: lineNo + 1 + offset }))
+      .filter((entry) => entry.raw.trim() !== "");
+    const [firstContent, ...restContent] = content;
+    if (firstContent === undefined) {
       throw frontmatterError(file, lineNo, `key "${key}" has no value`);
     }
-    return { key, value: parseNested(nested, file, lineNo + 1), lineNo, next: j };
+    return { key, value: parseNested(firstContent, restContent, file), lineNo, next: j };
   };
   const data: Record<string, unknown> = {};
   let skipUntil = 0;
@@ -79,24 +93,41 @@ interface ParsedEntry {
   next: number;
 }
 
+interface NestedLine {
+  raw: string;
+  lineNo: number;
+}
+
 function parseNested(
-  lines: string[],
+  firstContent: NestedLine,
+  restContent: NestedLine[],
   file: string | undefined,
-  firstLine: number,
-): Record<string, unknown> {
-  const map: Record<string, unknown> = {};
-  for (const [offset, raw] of lines.entries()) {
-    if (raw.trim() !== "") {
-      const lineNo = firstLine + offset;
-      const { key, rest } = splitKey(raw, file, lineNo);
-      if (key in map) {
-        throw frontmatterError(file, lineNo, `duplicate key "${key}"`);
+): Record<string, unknown> | unknown[] {
+  const lines = [firstContent, ...restContent];
+  if (firstContent.raw === "-" || firstContent.raw.startsWith("- ")) {
+    const items: unknown[] = [];
+    for (const { raw, lineNo } of lines) {
+      if (raw !== "-" && !raw.startsWith("- ")) {
+        throw frontmatterError(file, lineNo, "frontmatter lists hold one scalar per line");
       }
-      if (rest === "") {
-        throw frontmatterError(file, lineNo, "frontmatter maps nest at most one level");
+      const token = raw === "-" ? "" : raw.slice(2).trim();
+      if (token === "") {
+        throw frontmatterError(file, lineNo, "frontmatter list item has no value");
       }
-      map[key] = parseScalar(rest, file, lineNo);
+      items.push(parseScalar(token, file, lineNo));
     }
+    return items;
+  }
+  const map: Record<string, unknown> = {};
+  for (const { raw, lineNo } of lines) {
+    const { key, rest } = splitKey(raw, file, lineNo);
+    if (key in map) {
+      throw frontmatterError(file, lineNo, `duplicate key "${key}"`);
+    }
+    if (rest === "") {
+      throw frontmatterError(file, lineNo, "frontmatter maps nest at most one level");
+    }
+    map[key] = parseScalar(rest, file, lineNo);
   }
   return map;
 }
@@ -133,6 +164,9 @@ function parseScalar(token: string, file: string | undefined, lineNo: number): u
   }
   if (token === "false") {
     return false;
+  }
+  if (token === "null" || token === "~") {
+    return null;
   }
   if (NUMBER_PATTERN.test(token)) {
     return Number(token);

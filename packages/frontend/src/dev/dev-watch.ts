@@ -15,6 +15,8 @@ const SOURCE_EXTENSIONS: ReadonlySet<string> = new Set([
   ".cjs",
   ".json",
   ".md",
+  ".yaml",
+  ".yml",
   ".css",
 ]);
 
@@ -26,6 +28,7 @@ function conventionDirs(ctx: DevContext): string[] {
     config.endpointsDir,
     config.feedsDir,
     config.imagesDir,
+    ...ctx.contentDirs,
   ];
 }
 
@@ -57,6 +60,10 @@ export async function snapshotSources(ctx: DevContext): Promise<Map<string, stri
   const configFile = join(ctx.root, "kamski.config.ts");
   if (existsSync(configFile)) {
     files.add(configFile);
+  }
+  const contentFile = join(ctx.root, "kamski.content.ts");
+  if (existsSync(contentFile)) {
+    files.add(contentFile);
   }
   const serverFile = join(ctx.root, ctx.config.serverFile);
   if (existsSync(serverFile)) {
@@ -101,7 +108,7 @@ export function watchChangeKind(
   if (event === "unlinkDir") {
     return dirs.some((dir) => rel.startsWith(`${dir}${sep}`)) ? "structural" : null;
   }
-  if (rel === "kamski.config.ts" || rel === ctx.config.serverFile) {
+  if (rel === "kamski.config.ts" || rel === "kamski.content.ts" || rel === ctx.config.serverFile) {
     return "structural";
   }
   const inConventionDir = dirs.some((dir) => rel.startsWith(`${dir}${sep}`));

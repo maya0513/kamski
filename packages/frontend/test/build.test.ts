@@ -97,6 +97,7 @@ describe("scanFiles and loadAppConfig", () => {
     expect(fromSrc.client.endsWith("client.ts")).toBe(true);
     expect(fromSrc.internal.endsWith("internal.ts")).toBe(true);
     expect(fromSrc.markdown.endsWith("markdown.ts")).toBe(true);
+    expect(fromSrc.content.endsWith("content.ts")).toBe(true);
     const distDir = await mkdtemp(join(tmpdir(), "kamski-fw-"));
     await writeFile(join(distDir, "index.js"), "");
     await mkdir(join(distDir, "client"), { recursive: true });
@@ -107,6 +108,7 @@ describe("scanFiles and loadAppConfig", () => {
     expect(fromDist.client.endsWith("client.js")).toBe(true);
     expect(fromDist.internal.endsWith("internal.js")).toBe(true);
     expect(fromDist.markdown.endsWith("markdown.js")).toBe(true);
+    expect(fromDist.content.endsWith("content.js")).toBe(true);
     const mixedDir = await mkdtemp(join(tmpdir(), "kamski-fw-mix-"));
     await writeFile(join(mixedDir, "index.js"), "");
     await mkdir(join(mixedDir, "client"), { recursive: true });

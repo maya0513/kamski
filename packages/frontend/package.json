@@ -26,6 +26,10 @@
       "import": "./dist/client/client.js",
       "types": "./dist/client/client.d.ts"
     },
+    "./content": {
+      "import": "./dist/content.js",
+      "types": "./dist/content.d.ts"
+    },
     "./dev": {
       "import": "./dist/dev/dev.js",
       "types": "./dist/dev/dev.d.ts"

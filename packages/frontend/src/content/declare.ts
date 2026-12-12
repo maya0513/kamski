@@ -1,0 +1,200 @@
+import { makeSchema, type Schema } from "@kamski-js/backend";
+
+export type CollectionType = "content" | "data";
+
+export interface CollectionDefinition<Type extends CollectionType = CollectionType, S = unknown> {
+  readonly type: Type;
+  readonly dir: string;
+  readonly schema: S;
+}
+
+export type AnyCollectionDefinition = CollectionDefinition;
+
+export type CollectionsDefinition = Record<string, AnyCollectionDefinition>;
+
+export type SchemaOutput<S> = S extends {
+  readonly "~standard": { readonly types?: { readonly output: infer Output } };
+}
+  ? Output
+  : S extends Schema<infer T>
+    ? T
+    : never;
+
+export interface Reference<Name extends string = string> {
+  readonly collection: Name;
+  readonly id: string;
+}
+
+export interface ContentEntry<Name extends string, Data> {
+  readonly id: string;
+  readonly collection: Name;
+  readonly data: Data;
+  readonly body: string;
+  readonly html: string;
+}
+
+export interface DataEntry<Name extends string, Data> {
+  readonly id: string;
+  readonly collection: Name;
+  readonly data: Data;
+}
+
+export type CollectionNameOf<Defs extends CollectionsDefinition> = keyof Defs & string;
+
+export type CollectionEntry<
+  Defs extends CollectionsDefinition,
+  Name extends CollectionNameOf<Defs>,
+> =
+  Defs[Name] extends CollectionDefinition<infer Type, infer S>
+    ? Type extends "content"
+      ? ContentEntry<Name, SchemaOutput<S>>
+      : DataEntry<Name, SchemaOutput<S>>
+    : never;
+
+export interface ContentAccess<Defs extends CollectionsDefinition> {
+  getCollection<Name extends CollectionNameOf<Defs>>(
+    name: Name,
+  ): readonly CollectionEntry<Defs, Name>[];
+  getEntry<Name extends CollectionNameOf<Defs>>(
+    name: Name,
+    id: string,
+  ): CollectionEntry<Defs, Name> | undefined;
+  resolveReference<Name extends CollectionNameOf<Defs>>(
+    reference: Reference<Name>,
+  ): CollectionEntry<Defs, Name>;
+}
+
+const NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/u;
+
+export function assertCollectionName(name: string, where: string): void {
+  if (!NAME_PATTERN.test(name)) {
+    throw new Error(
+      `kamski content: ${where} must be a collection name (letters, digits, "_" and "-", starting with a letter): ${JSON.stringify(name)}`,
+    );
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function normalizeCollectionDir(where: string, value: unknown): string {
+  if (typeof value !== "string" || value.length === 0) {
+    throw new Error(`kamski content: ${where} dir must be a non-empty string`);
+  }
+  if (value.startsWith("/") || value.includes("\\") || /^[A-Za-z]:/u.test(value)) {
+    throw new Error(`kamski content: ${where} dir must be a relative path: ${value}`);
+  }
+  if (value.split("/").includes("..")) {
+    throw new Error(`kamski content: ${where} dir must not contain ".." segments: ${value}`);
+  }
+  const normalized = value
+    .split("/")
+    .filter((segment) => segment !== "" && segment !== ".")
+    .join("/");
+  if (normalized.length === 0) {
+    throw new Error(`kamski content: ${where} dir must not be empty: ${value}`);
+  }
+  const first = String(normalized.split("/").shift());
+  if (first === ".git" || first === ".kamski" || first === "node_modules") {
+    throw new Error(`kamski content: ${where} dir must not be inside ${first}: ${value}`);
+  }
+  return normalized;
+}
+
+export function isSchemaLike(value: unknown): boolean {
+  if (!isRecord(value) && typeof value !== "function") {
+    return false;
+  }
+  const standard: unknown = Reflect.get(value, "~standard");
+  return (
+    isRecord(standard) &&
+    standard.version === 1 &&
+    typeof standard.vendor === "string" &&
+    typeof standard.validate === "function"
+  );
+}
+
+const DEFINITION_KEYS = new Set(["type", "dir", "schema"]);
+
+export function assertCollectionDefinition(where: string, value: unknown): AnyCollectionDefinition {
+  if (!isRecord(value)) {
+    throw new Error(`kamski content: ${where} must be a collection definition object`);
+  }
+  for (const key of Object.keys(value)) {
+    if (!DEFINITION_KEYS.has(key)) {
+      throw new Error(`kamski content: ${where} has an unknown key: ${key}`);
+    }
+  }
+  if (value.type !== "content" && value.type !== "data") {
+    throw new Error(
+      `kamski content: ${where} type must be "content" or "data": ${JSON.stringify(value.type)}`,
+    );
+  }
+  const dir = normalizeCollectionDir(where, value.dir);
+  if (!isSchemaLike(value.schema)) {
+    throw new Error(
+      `kamski content: ${where} schema must be a v.* schema or a Standard Schema validator`,
+    );
+  }
+  return { type: value.type, dir, schema: value.schema };
+}
+
+export function defineCollection<Type extends CollectionType, S>(definition: {
+  type: Type;
+  dir: string;
+  schema: S;
+}): CollectionDefinition<Type, S> {
+  const checked = assertCollectionDefinition("collection", definition);
+  return { type: definition.type, dir: checked.dir, schema: definition.schema };
+}
+
+export function assertCollectionsDeclaration(value: unknown): CollectionsDefinition {
+  if (!isRecord(value)) {
+    throw new Error(
+      "kamski content: kamski.content.ts must default-export the result of defineCollections({ ... })",
+    );
+  }
+  const out: CollectionsDefinition = {};
+  for (const [name, definition] of Object.entries(value)) {
+    assertCollectionName(name, "collection name");
+    out[name] = assertCollectionDefinition(`collection "${name}"`, definition);
+  }
+  return out;
+}
+
+export function assertCollectionsModule(loaded: unknown): CollectionsDefinition {
+  if (!isRecord(loaded)) {
+    throw new Error(
+      "kamski content: kamski.content.ts must default-export the result of defineCollections({ ... })",
+    );
+  }
+  return assertCollectionsDeclaration(loaded.default);
+}
+
+export function defineCollections<Defs extends CollectionsDefinition>(definitions: Defs): Defs {
+  return assertCollectionsDeclaration(definitions) as Defs;
+}
+
+export function reference<Name extends string>(collection: Name): Schema<Reference<Name>> {
+  assertCollectionName(collection, "reference target");
+  return makeSchema<Reference<Name>, string>(
+    (value, path) => {
+      if (typeof value !== "string" || value.length === 0) {
+        const field = path.at(-1);
+        return {
+          ok: false,
+          issues: [
+            {
+              path: [...path],
+              code: "not_a_reference",
+              message: `${field === undefined ? "値" : String(field)} は参照先コレクションの id 文字列でなければなりません`,
+            },
+          ],
+        };
+      }
+      return { ok: true, value: { collection, id: value } };
+    },
+    { kind: "reference", collection },
+  );
+}

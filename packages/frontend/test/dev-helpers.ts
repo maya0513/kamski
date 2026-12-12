@@ -110,6 +110,7 @@ export async function startFakeServer(
     status: options.statusError === undefined ? { state } : { error: options.statusError },
     vite: (options.vite ?? null) as DevContext["vite"],
     workersVariants: 0,
+    contentDirs: [],
     workDir,
   };
   const server = createServer(createRequestHandler(ctx));

@@ -16,7 +16,7 @@ export function renderFunctionsSource(hasAppShell: boolean): string[] {
     "    content = h(layoutComponents[layoutPattern]!, { params, slots: composed.slots, data: mod.data }, content);",
     "  }",
     hasAppShell ? "  const wrapped = h(AppShell, null, content);" : "  const wrapped = content;",
-    "  return { meta: mod.meta, node: wrapped, title: mod.title ?? config.title };",
+    "  return { meta: resolvePageMeta({ pattern, mod, props }), node: wrapped, title: resolvePageTitle({ pattern, mod, props, fallback: config.title }) };",
     "}",
     "async function renderOne(",
     "  pattern: string,",

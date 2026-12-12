@@ -35,6 +35,7 @@ function fakeCtx(root: string): DevContext {
     status: { error: "not built" },
     vite: null,
     workersVariants: 0,
+    contentDirs: [],
     workDir: join(root, ".kamski"),
   };
 }
@@ -128,6 +129,20 @@ describe("snapshotSources", () => {
     expect(keys).toContain(join(root, "routes", "index.tsx"));
   });
 
+  it("watches the content declaration and collection directories", async () => {
+    const root = await makeApp();
+    await mkdir(join(root, "content", "posts"), { recursive: true });
+    await writeFile(join(root, "kamski.content.ts"), "collections");
+    await writeFile(join(root, "content", "posts", "hello.md"), "post");
+    await writeFile(join(root, "content", "posts", "notes.txt"), "notes");
+    const ctx = fakeCtx(root);
+    ctx.contentDirs = ["content/posts"];
+    const keys = [...(await snapshotSources(ctx)).keys()];
+    expect(keys).toContain(join(root, "kamski.content.ts"));
+    expect(keys).toContain(join(root, "content", "posts", "hello.md"));
+    expect(keys).toContain(join(root, "content", "posts", "notes.txt"));
+  });
+
   it("records feed and image files in the snapshot", async () => {
     const root = await makeApp();
     const ctx = fakeCtx(root);
@@ -178,6 +193,21 @@ describe("watchChangeKind", () => {
     expect(watchChangeKind(ctx, "change", root)).toBeNull();
     expect(watchChangeKind(ctx, "change", "/elsewhere/index.tsx")).toBeNull();
     expect(watchChangeKind(ctx, "change", "/app2/index.tsx")).toBeNull();
+  });
+
+  it("classifies content declaration and collection files as structural", () => {
+    const withContent = fakeCtx(root);
+    withContent.contentDirs = ["content/posts", "content/authors"];
+    const contentKind = (event: string, rel: string) =>
+      watchChangeKind(withContent, event, join(root, rel));
+    expect(contentKind("change", "kamski.content.ts")).toBe("structural");
+    expect(contentKind("change", "content/posts/hello.md")).toBe("structural");
+    expect(contentKind("add", "content/posts/new.md")).toBe("structural");
+    expect(contentKind("unlink", "content/authors/maya.yaml")).toBe("structural");
+    expect(contentKind("change", "content/authors/ren.yml")).toBe("structural");
+    expect(contentKind("change", "content/posts/notes.txt")).toBe("structural");
+    expect(contentKind("unlinkDir", "content/posts")).toBe("structural");
+    expect(kind("change", "data/authors.yaml")).toBe("structural");
   });
 
   it("honors custom outDir and publicDir", () => {

@@ -196,6 +196,7 @@ describe("createRequestHandler without a built state", () => {
       status: { error: "build failed" },
       vite: null,
       workersVariants: 0,
+      contentDirs: [],
       workDir: join(root, ".kamski"),
     };
     const server = createServer(createRequestHandler(ctx));

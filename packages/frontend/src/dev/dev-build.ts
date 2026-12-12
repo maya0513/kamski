@@ -31,7 +31,17 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       root: ctx.root,
       workDir: ctx.workDir,
     });
-    const { alias, config, framework, islandFiles, islandsAbs, manifest, serverEntry } = prepared;
+    const {
+      alias,
+      config,
+      contentDirs,
+      framework,
+      islandFiles,
+      islandsAbs,
+      manifest,
+      serverEntry,
+    } = prepared;
+    ctx.contentDirs = contentDirs;
     const expectedEntries = new Set(
         islandFiles.map((file) => `entry-island-${islandNameFromFile(file)}.tsx`),
       ),

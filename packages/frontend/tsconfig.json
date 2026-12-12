@@ -21,6 +21,9 @@
     // by the build tests instead.
     "test/fixtures/mini-cache-invalidate/endpoints/invalidate.ts",
     "test/fixtures/mini-markdown/routes/blog/[slug].tsx",
+    "test/fixtures/mini-content/kamski.content.ts",
+    "test/fixtures/mini-content/routes/index.tsx",
+    "test/fixtures/mini-content/routes/posts/[slug].tsx",
     // Transient copies made by the build tests; the originals are checked.
     "test/.tmp-*"
   ]

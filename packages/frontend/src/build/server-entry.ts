@@ -72,6 +72,8 @@ function frameworkImportLines(
     "  layoutPatternsFor,",
     "  normalizePageCache,",
     "  renderPageResolved,",
+    "  resolvePageMeta,",
+    "  resolvePageTitle,",
     "  renderPageStream,",
     ...(modules.some((mod) => mod.markdown !== true) ? ["  routeModule,"] : []),
     "  requestMayUseCache,",

@@ -10,9 +10,11 @@ import {
   scanIslandFiles,
 } from "./build-helpers.ts";
 import { writeServerEntry } from "./build-outputs.ts";
+import { generateContentModule } from "./content-collections.ts";
 import { generateClientModuleEarly } from "./client-module.ts";
 import {
   frameworkAlias,
+  frameworkBackendPaths,
   frameworkEntries,
   type FrameworkAlias,
   type FrameworkEntries,
@@ -48,6 +50,7 @@ export interface PreparedBuildInputs {
   variantPairs: WorkersVariantPair[];
   images: GeneratedImages;
   serverEntry: string;
+  contentDirs: string[];
 }
 
 export async function prepareBuildInputs(args: {
@@ -76,26 +79,34 @@ export async function prepareBuildInputs(args: {
   assertUniqueIslandNames(islandFiles);
   await assertIslandDefaultExports({ files: islandFiles, islandsAbs });
   await args.beforeWorkDirWrites?.();
-  const alias = frameworkAlias(framework, backendInputs.backend),
-    [variantPairs, images] = await Promise.all([
-      prepareWorkersVariants({ config, root, workDir }),
-      generateImages({
-        config,
-        frameworkInternal: framework.internal,
-        manifestFile: join(workDir, "images.ts"),
-        root,
-        stagingDir: workDir,
-      }),
-      writeFileWithDirs(join(workDir, "page-cache.ts"), pageCacheModuleSource(framework.internal)),
-      generateClientModuleEarly({
-        buildBundle: async (entry, bundleOutDir) => {
-          await buildServerBundle({ alias, entry, outDir: bundleOutDir, root });
-        },
-        endpointsAbsDir: backendInputs.endpointsAbsDir,
-        endpointsFiles: backendInputs.endpointsFiles,
-        workDir,
-      }),
-    ]);
+  const alias = frameworkAlias(framework, backendInputs.backend);
+  const { contentDirs } = await generateContentModule({
+    alias: frameworkAlias(framework, backendInputs.backend ?? frameworkBackendPaths()),
+    buildBundle: async (entry, bundleOutDir, bundleAlias) => {
+      await buildServerBundle({ alias: bundleAlias, entry, outDir: bundleOutDir, root });
+    },
+    root,
+    workDir,
+  });
+  const [variantPairs, images] = await Promise.all([
+    prepareWorkersVariants({ config, root, workDir }),
+    generateImages({
+      config,
+      frameworkInternal: framework.internal,
+      manifestFile: join(workDir, "images.ts"),
+      root,
+      stagingDir: workDir,
+    }),
+    writeFileWithDirs(join(workDir, "page-cache.ts"), pageCacheModuleSource(framework.internal)),
+    generateClientModuleEarly({
+      buildBundle: async (entry, bundleOutDir) => {
+        await buildServerBundle({ alias, entry, outDir: bundleOutDir, root });
+      },
+      endpointsAbsDir: backendInputs.endpointsAbsDir,
+      endpointsFiles: backendInputs.endpointsFiles,
+      workDir,
+    }),
+  ]);
   args.onWorkersVariants?.(variantPairs.length);
   const serverEntry = await writeServerEntry({
     backendInputs,
@@ -120,6 +131,7 @@ export async function prepareBuildInputs(args: {
     images,
     islandFiles,
     islandsAbs,
+    contentDirs,
     manifest,
     serverEntry,
     variantPairs,

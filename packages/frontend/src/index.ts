@@ -40,6 +40,8 @@ export { Slot, type SlotProps } from "./render/slot.ts";
 export {
   type LayoutProps,
   type PageMeta,
+  type PageMetaDeclaration,
+  type PageTitle,
   type RenderMode,
   type StaticPath,
   type StaticPathsContext,

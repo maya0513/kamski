@@ -31,5 +31,6 @@ export interface DevContext {
   clients: Set<ServerResponse>;
   vite: ViteDevServer | null;
   workersVariants: number;
+  contentDirs: string[];
   pageCacheGeneration: string;
 }

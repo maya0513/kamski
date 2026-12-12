@@ -177,6 +177,12 @@ export interface PageMeta {
 
 export type RenderMode = "ssg" | "ssr";
 
+export type PageTitle<Props = Record<string, unknown>> = string | ((props: Props) => string);
+
+export type PageMetaDeclaration<Props = Record<string, unknown>> =
+  | PageMeta
+  | ((props: Props) => PageMeta | undefined);
+
 export interface RouteModule {
   default: ComponentType<Record<string, unknown>>;
   getStaticPaths?: StaticPathsFunction;
@@ -184,8 +190,8 @@ export interface RouteModule {
   cache?: PageCacheDeclaration;
   streaming?: boolean;
   mode?: RenderMode;
-  title?: string;
-  meta?: PageMeta;
+  title?: PageTitle;
+  meta?: PageMetaDeclaration;
   data?: Record<string, unknown>;
 }
 
@@ -196,8 +202,8 @@ export interface RouteModuleInput<Ctx = unknown> {
   cache?: PageCacheDeclaration;
   streaming?: boolean;
   mode?: RenderMode;
-  title?: string;
-  meta?: PageMeta;
+  title?: PageTitle<never>;
+  meta?: PageMetaDeclaration<never>;
   data?: object;
 }
 
@@ -285,11 +291,11 @@ function assertRouteModuleKinds(pattern: string, mod: RouteModule): void {
   if (mod.streaming !== undefined && typeof mod.streaming !== "boolean") {
     throw new TypeError(`page ${pattern} must declare streaming as a boolean`);
   }
-  if (mod.title !== undefined && typeof mod.title !== "string") {
-    throw new TypeError(`page ${pattern} must declare title as a string`);
+  if (mod.title !== undefined && typeof mod.title !== "string" && typeof mod.title !== "function") {
+    throw new TypeError(`page ${pattern} must declare title as a string or a function of props`);
   }
   const meta: unknown = mod.meta;
-  if (meta !== undefined) {
+  if (meta !== undefined && typeof meta !== "function") {
     assertPageMeta(meta, `page ${pattern}:`);
   }
   assertObjectField(pattern, "data", mod.data);

@@ -45,6 +45,7 @@ export function frameworkBackendPaths(here: string = frameworkDir()): FrameworkB
 export interface FrameworkEntries {
   index: string;
   client: string;
+  content: string;
   internal: string;
   markdown: string;
 }
@@ -57,6 +58,7 @@ function entryFile(here: string, parts: readonly string[]): string {
 export function frameworkEntries(here: string = frameworkDir()): FrameworkEntries {
   return {
     client: entryFile(here, ["client", "client"]),
+    content: entryFile(here, ["content"]),
     index: entryFile(here, ["index"]),
     internal: entryFile(here, ["internal"]),
     markdown: entryFile(here, ["render", "markdown"]),
@@ -69,11 +71,13 @@ export interface FrameworkAlias {
 }
 
 export function frameworkAlias(
-  framework: Pick<FrameworkEntries, "client" | "index">,
+  framework: Pick<FrameworkEntries, "client" | "content" | "index" | "internal">,
   backend: FrameworkBackendPaths | null,
 ): FrameworkAlias[] {
   const alias: FrameworkAlias[] = [
     { find: "@kamski-js/frontend/client", replacement: framework.client },
+    { find: /^@kamski-js\/frontend\/content$/u, replacement: framework.content },
+    { find: /^@kamski-js\/frontend\/internal$/u, replacement: framework.internal },
     { find: /^@kamski-js\/frontend$/u, replacement: framework.index },
   ];
   if (backend !== null) {
