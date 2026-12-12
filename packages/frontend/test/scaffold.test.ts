@@ -194,7 +194,8 @@ describe("scaffoldProject template contents", () => {
       ],
     });
     await expect(readFile(join(root, "kamski.config.ts"), "utf8")).resolves.toBe(
-      'import { defineConfig } from "@kamski-js/frontend";\n\nexport default defineConfig({ title: "my-app" });\n',
+      "/**\n * ビルド設定ファイル。タイトルやディレクトリ、Cloudflare バインディングなど、\n * ビルドとフレームワークの挙動を宣言する。\n * 実行時の構成は kamski.server.ts、コンテンツ宣言は kamski.content.ts に置く。\n */\n" +
+        'import { defineConfig } from "@kamski-js/frontend";\n\nexport default defineConfig({ title: "my-app" });\n',
     );
     await expect(readFile(join(root, "routes", "index.tsx"), "utf8")).resolves.toBe(
       'export default function Home() {\n  return (\n    <main>\n      <h1>Welcome to kamski</h1>\n      <p>Edit routes/index.tsx to start building.</p>\n      <p>Open <a href="/now">/now</a> for a page rendered on the server.</p>\n      <p>Open <a href="/posts/hello">/posts/hello</a> for a page enumerated from the posts content collection at build time.</p>\n    </main>\n  );\n}\n',
@@ -206,7 +207,8 @@ describe("scaffoldProject template contents", () => {
       'import { notFound, type LoadContext, type LoadProps } from "@kamski-js/frontend";\nimport { getCollection, getEntry } from "../../.kamski/content.ts";\n\nexport const mode = "ssg";\n\nexport function getStaticPaths() {\n  return getCollection("posts").map((post) => ({ params: { slug: post.id } }));\n}\n\nexport function load({ params }: LoadContext) {\n  const post = getEntry("posts", params.slug ?? "");\n  return post === undefined ? notFound() : { post };\n}\n\nexport const title = (props: LoadProps<typeof load>) => props.post.data.title;\n\nexport default function PostPage(props: LoadProps<typeof load>) {\n  return (\n    <main>\n      <h1>{props.post.data.title}</h1>\n      <div dangerouslySetInnerHTML={{ __html: props.post.html }} />\n    </main>\n  );\n}\n',
     );
     await expect(readFile(join(root, "kamski.content.ts"), "utf8")).resolves.toBe(
-      'import { v } from "@kamski-js/backend";\nimport { defineCollection, defineCollections } from "@kamski-js/frontend/content";\n\nexport default defineCollections({\n  posts: defineCollection({\n    type: "content",\n    dir: "content/posts",\n    schema: v.object({ title: v.string() }),\n  }),\n});\n',
+      "/**\n * コンテンツ宣言ファイル。コレクションの置き場所とスキーマを宣言し、\n * ビルドが検証して型付きの取得モジュール .kamski/content.ts を生成する。\n * ビルド設定は kamski.config.ts、実行時の構成は kamski.server.ts に置く。\n */\n" +
+        'import { v } from "@kamski-js/backend";\nimport { defineCollection, defineCollections } from "@kamski-js/frontend/content";\n\nexport default defineCollections({\n  posts: defineCollection({\n    type: "content",\n    dir: "content/posts",\n    schema: v.object({ title: v.string() }),\n  }),\n});\n',
     );
     await expect(readFile(join(root, "content", "posts", "hello.md"), "utf8")).resolves.toBe(
       "---\ntitle: Hello\n---\n\n# Hello\n\nFirst post.\n",
@@ -218,7 +220,8 @@ describe("scaffoldProject template contents", () => {
       'import { endpoint, v } from "@kamski-js/backend";\n\nexport default endpoint(\n  {\n    auth: "public",\n    method: "GET",\n    output: v.object({ status: v.literal("ok") }),\n    path: "/api/health",\n  },\n  () => ({ status: "ok" as const }),\n);\n',
     );
     await expect(readFile(join(root, "kamski.server.ts"), "utf8")).resolves.toBe(
-      '/**\n * サーバ設定ファイル。createCtx が用意したオブジェクトが、\n * エンドポイントとページの load に同じものとして渡る。\n *\n * createCtx はビルド時にも実行されるため、軽く安全に保つこと。\n * 重い処理や秘密情報への接触は、ctx の値の背後に遅延させる。\n */\nexport interface AppCtx {\n  loadSecret: () => string;\n}\n\nexport function createCtx(): AppCtx {\n  return {\n    loadSecret: () => {\n      const secret = process.env.APP_SECRET;\n      if (secret === undefined || secret.length < 32) {\n        throw new Error("APP_SECRET must be set to at least 32 characters");\n      }\n      return secret;\n    },\n  };\n}\n',
+      "/**\n * 実行時構成ファイル。createCtx が用意したオブジェクトが、\n * エンドポイントとページの load に同じものとして渡る。\n * ビルド設定は kamski.config.ts、コンテンツ宣言は kamski.content.ts に置く。\n *\n * createCtx はビルド時にも実行されるため、軽く安全に保つこと。\n * 重い処理や秘密情報への接触は、ctx の値の背後に遅延させる。\n */\n" +
+        'export interface AppCtx {\n  loadSecret: () => string;\n}\n\nexport function createCtx(): AppCtx {\n  return {\n    loadSecret: () => {\n      const secret = process.env.APP_SECRET;\n      if (secret === undefined || secret.length < 32) {\n        throw new Error("APP_SECRET must be set to at least 32 characters");\n      }\n      return secret;\n    },\n  };\n}\n',
     );
   });
 });

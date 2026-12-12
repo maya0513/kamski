@@ -97,6 +97,11 @@ const TSCONFIG_SOURCE = `${JSON.stringify(
 
 function configSource(name: string): string {
   return [
+    "/**",
+    " * ビルド設定ファイル。タイトルやディレクトリ、Cloudflare バインディングなど、",
+    " * ビルドとフレームワークの挙動を宣言する。",
+    " * 実行時の構成は kamski.server.ts、コンテンツ宣言は kamski.content.ts に置く。",
+    " */",
     'import { defineConfig } from "@kamski-js/frontend";',
     "",
     `export default defineConfig({ title: ${JSON.stringify(name)} });`,
@@ -137,6 +142,11 @@ const NOW_PAGE_SOURCE = [
 ].join("\n");
 
 const CONTENT_FILE_SOURCE = [
+  "/**",
+  " * コンテンツ宣言ファイル。コレクションの置き場所とスキーマを宣言し、",
+  " * ビルドが検証して型付きの取得モジュール .kamski/content.ts を生成する。",
+  " * ビルド設定は kamski.config.ts、実行時の構成は kamski.server.ts に置く。",
+  " */",
   'import { v } from "@kamski-js/backend";',
   'import { defineCollection, defineCollections } from "@kamski-js/frontend/content";',
   "",
@@ -210,8 +220,9 @@ const HEALTH_ENDPOINT_SOURCE = [
 
 const SERVER_FILE_SOURCE = [
   "/**",
-  " * サーバ設定ファイル。createCtx が用意したオブジェクトが、",
+  " * 実行時構成ファイル。createCtx が用意したオブジェクトが、",
   " * エンドポイントとページの load に同じものとして渡る。",
+  " * ビルド設定は kamski.config.ts、コンテンツ宣言は kamski.content.ts に置く。",
   " *",
   " * createCtx はビルド時にも実行されるため、軽く安全に保つこと。",
   " * 重い処理や秘密情報への接触は、ctx の値の背後に遅延させる。",
