@@ -1,8 +1,8 @@
 # kamski
 
-A full-stack web framework with a wide surface, built around declarations. Pages are written as JSX (Preact) components, each page picks one of two rendering modes — SSG (rendered at build time) or SSR (rendered per request) — and JavaScript is shipped only for islands. The same app declares its API as backend endpoints, and the framework itself carries sessions and CSRF, page caching, streaming SSR, typed SSE, image optimization, sitemap and RSS generation, OpenAPI generation, a dev server, code generation, and adapters for Node, Cloudflare Workers, and Bun, with session and page-cache stores for memory, SQLite, Workers KV, and D1. It is not a small framework; the breadth is deliberate, and what it buys is that the seams between these parts are declaration-driven and checked — endpoints declare their input, output, and auth (default deny), pages declare their rendering mode and what their cache varies by, and the defaults are the safe ones. Verification is correspondingly thick: a 100% test coverage gate, six dogfooding apps, real-browser tests in CI, and Lean models of the serializer and the backend gate. It runs on Node/pnpm. Each design decision was examined on its own terms; where a preceding framework (Astro, Fresh, mizchi/sol) already had a good answer, kamski borrows it and says so.
+A full-stack web framework built around declarations. Pages are written as JSX (Preact) components, each page picks one of two rendering modes — SSG (rendered at build time) or SSR (rendered per request) — and JavaScript is shipped only for islands. The same app declares its API as backend endpoints. The framework carries sessions and CSRF, page caching, streaming SSR, typed SSE, image optimization, sitemap and RSS generation, OpenAPI generation, a dev server, and code generation, with adapters for Node, Cloudflare Workers, and Bun and session and page-cache stores for memory, SQLite, Workers KV, and D1. The seams between these parts are declaration-driven and checked: endpoints declare their input, output, and auth (default deny), pages declare their rendering mode and what their cache varies by, and the defaults are the safe ones. Verification is correspondingly thick: a 100% test coverage gate, six dogfooding apps, real-browser tests in CI, and Lean models of the serializer and the backend gate. It runs on Node/pnpm. Each design decision was examined on its own terms; where a preceding framework (Astro, Fresh, mizchi/sol) already had a good answer, kamski borrows it and says so.
 
-A page declares its mode with `mode`; pages that have a `load` function must declare it. SSR pages and endpoints are served by the runtime (adapters for Node, Cloudflare Workers, and Bun). The API surface is unified on the backend's endpoint declarations — pages do not have API routes.
+A page declares its mode with `mode`; pages that have a `load` function must declare it. SSR pages and endpoints are served by the runtime (adapters for Node, Cloudflare Workers, and Bun). The API surface is unified on the backend's endpoint declarations.
 
 ## Quick start
 
@@ -38,6 +38,7 @@ export default defineIsland(Counter, { trigger: "load" });
 ```
 
 ```sh
+kamski new my-app   # scaffold a new app
 kamski build   # -> dist/ (pages without islands ship no JavaScript at all)
 kamski dev     # dev server (renders per request; island edits are HMR, everything else reloads)
 kamski start   # runtime (serves the last build: static output in dist plus SSR pages and endpoints; 127.0.0.1:8080)
@@ -48,25 +49,29 @@ kamski start   # runtime (serves the last build: static output in dist plus SSR 
 
 Configuration, when needed, lives in `kamski.config.ts` (`defineConfig`). Config is validated strictly: unknown keys, wrong types, and relative paths escaping the app root (`..` segments, including `images.transformer` and `openapi.file`) are rejected, and directory paths are normalized (`./islands/` becomes `islands`). Dynamic routes enumerate their paths with `getStaticPaths`, and data is prepared by `load`. Layouts are `routes/_layout.tsx`. The API is declared as endpoint declarations under `endpoints/` at the app root, and a typed client is generated from the declarations into `.kamski/client.ts`. Shared state for endpoints and `load` is created by `createCtx` in `kamski.server.ts` at the app root. `createCtx` also runs at build time (for example while paths are enumerated), so it must stay cheap and safe to run anywhere: defer heavy work and secret access behind lazy values inside the returned object. The framework freezes that object and hands it to consumers as a read-only view. Markdown pages are `.md` files placed in `routes/`. Route types are generated into `.kamski/types.d.ts`. App shapes are in `packages/frontend/test/fixtures`.
 
-Sessions are managed with `createSessionManager` from `@kamski-js/backend` over a `SessionStore` (memory, SQLite, or KV); a store read returns the data with its expiry. With a positive `ttlSeconds`, `slidingExpiration: true` opts into sliding expiration: reading a session whose remaining lifetime is at most half the ttl extends it by the full ttl and reissues the session and CSRF cookies (same session id); `slidingExpiration: { renewWithinSeconds }` sets that threshold explicitly.
+Sessions are managed with `createSessionManager` from `@kamski-js/backend` over a `SessionStore` (memory, SQLite, Workers KV, or D1); a store read returns the data with its expiry. Session and CSRF cookies are `Secure` by default, and the secret (at least 32 bytes) rotates through `previousSecrets`: new cookies are signed with the current secret, verification accepts the current and previous ones. With a positive `ttlSeconds`, `slidingExpiration: true` opts into sliding expiration: reading a session whose remaining lifetime is at most half the ttl extends it by the full ttl and reissues the session and CSRF cookies (same session id); `slidingExpiration: { renewWithinSeconds }` sets that threshold explicitly, and `maxLifetimeSeconds` caps the total lifetime from creation.
 
 ## Repository layout
 
 - `packages/frontend` — the frontend side (`@kamski-js/frontend`: serializer, islands, build, CLI), tests (with a 100% coverage gate), benchmarks
 - `packages/backend` — the backend side (`@kamski-js/backend`: declaration-style endpoints, a purpose-built validator, a static dispatch table)
 - `proofs` — Lean 4 models and proofs for the serializer and the backend gate (the scope of the proofs is stated in `proofs/README.md`)
+- `dogfooding` — six fictional applications exercising the framework in combination, plus the Playwright browser tests
+- `docs` — comparison tables, a glossary, and performance measurements
 
 ## Development
 
-Toolchain: mise (Node LTS, pnpm latest, elan for Lean). The task runner is Vite+ via pnpm.
+Toolchain: mise (Node LTS, pnpm latest, elan for Lean, celld for the Workers smoke). The task runner is Vite+ via pnpm.
 
 ```sh
 mise install
 pnpm install
-pnpm --filter @kamski-js/frontend exec vp check          # format + lint + types
-pnpm --filter @kamski-js/frontend exec vp test --coverage
-pnpm --filter @kamski-js/frontend exec vp run bench
-cd proofs && lake build                      # make sure ~/.elan/bin is on PATH
+pnpm run build          # pack both packages
+pnpm run check          # format + lint + types, both packages
+pnpm run test           # all tests, 100% coverage gate
+pnpm run test:browser   # Playwright tests against the built dogfooding apps
+pnpm run bench
+cd proofs && lake build # Lean models (elan provides the toolchain)
 ```
 
 ## License

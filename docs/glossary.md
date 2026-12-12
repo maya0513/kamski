@@ -30,23 +30,23 @@ Explanations of the terms that appear in the comparison tables (comparison.md) a
 - **File-based routing**: a scheme where the placement of folders and files itself becomes the URL structure — `routes/blog/[slug].tsx` corresponds to `/blog/<something>`.
 - **Typed routes**: generating the types of URL strings and parameters automatically, so that nonexistent paths and wrongly typed parameters can be dropped by type checking. kamski generates them into `.kamski/types.d.ts`.
 - **Frontmatter**: the settings block written at the top of a Markdown file, surrounded by `---`. Where metadata such as the title is placed.
-- **MDX**: an extended notation that lets JSX parts be embedded in Markdown. kamski has decided not to support it (.md only).
+- **MDX**: an extended notation that lets JSX parts be embedded in Markdown. kamski pages use plain .md files.
 - **Content Collections / Content Layer**: Astro's mechanisms for managing content such as Markdown as collections, validating the frontmatter shape with schemas and attaching types.
 - **Slot**: an opening left on the layout side, a place where the page side's content is fitted in. kamski has named slots (openings specified by `name`).
 - **Layout**: the part for the outer frame common to all pages, such as the header and navigation. Only the contents (the slots) change per page.
-- **Endpoint**: a URL that returns data (mainly JSON) rather than HTML. In kamski this is unified on the backend's declaration style: an `endpoint()` declaration placed in `endpoints/` carries the URL, validation, and authentication. Pages have no `routes/api/`; if one remains, it is an error that points at the migration path.
+- **Endpoint**: a URL that returns data (mainly JSON) rather than HTML. In kamski this is unified on the backend's declaration style: an `endpoint()` declaration placed in `endpoints/` carries the URL, validation, and authentication. A leftover `routes/api/` directory is a build error that points at the migration path to endpoint declarations.
 - **load**: an async function that prepares a page's data. It runs only on the server, receives `{ params, request, ctx }`, and returns the props to pass to the page. In kamski, data has exactly one source, `load`, and the page component itself stays a synchronous pure function.
-- **Middleware**: common processing inserted before and after page handling. Used for things like checking authentication, rewriting headers, and short-circuit responses to specific paths. In kamski it is a single file directly under the routes root only; it cannot pass values to pages and does not apply to endpoints.
+- **Middleware**: common processing inserted before and after page handling. Used for things like checking authentication, rewriting headers, and short-circuit responses to specific paths. In kamski it is a single file at the routes root, applied to pages, static files, and 404s; values reach pages through `load`, and endpoints sit outside its scope.
 
 ## Servers and data
 
 - **Fetch-shaped (core)**: the shape of a function that receives a request as a Web-standard `Request` object and returns a `Response`. Because it does not depend on Node-specific shapes, it can be carried over to Workers and the like. kamski's runtime core and Fresh's handler are of this lineage.
 - **Handler**: a general name for a function that receives a request, processes it, and returns a response. In Fresh, the basic form is to write a handler in the same file as the page and fetch the data there to pass to the page.
-- **Server Actions / Actions**: a mechanism where the framework automatically turns server-side functions that the client can call in a typed way into communication. For writing form submissions and update processing. Astro and Sol have them; kamski does not.
+- **Server Actions / Actions**: a mechanism where the framework automatically turns server-side functions that the client can call in a typed way into communication. For writing form submissions and update processing. Astro and Sol have them; in kamski, form submissions are endpoint declarations bound from the client with `client.form` and `bindForm`.
 - **Session**: a mechanism for remembering, on the server side, that accesses are "a series by the same person", such as a logged-in state. Usually made from a combination of a cookie and a storage place on the server side.
 - **Bindings / env**: in Cloudflare Workers, the connection points for touching external services such as KV and D1 from a program. Passed via the `env` argument. In kamski the `env` reaches user code at exactly one point: on Workers, the generated entry hands it to `createCtx` in `kamski.server.ts` as its first argument. Pages, `load`, islands, and middleware never receive it. The adapter also reads the `ASSETS` binding from it for static file resolution.
 - **KV / D1 / R2**: Cloudflare's storage services. KV is simple key-value storage, D1 is a SQLite-family database, R2 is file storage.
-- **Backend**: the whole server-side machinery that holds data — storage and retrieval of data, authentication, business logic. A different thing from kamski's runtime (the part in charge of rendering and returning).
+- **Backend**: in kamski, the backend package (`@kamski-js/backend`): endpoint declarations, validation, dispatch, sessions and CSRF, and the storage stores. The frontend package renders pages; the two compose into one app, and each also works on its own.
 
 ## Development and verification
 
@@ -55,8 +55,8 @@ Explanations of the terms that appear in the comparison tables (comparison.md) a
 - **Vite middlewareMode**: a way of running Vite not as a standalone dev server but embedded inside another server. kamski's dev mounts Vite in this form on its own server.
 - **Coverage**: how much of the code the tests pass through (statements, branches, functions, lines). kamski makes 100% on every metric a completion condition.
 - **Mutation testing**: a technique for measuring the strength of tests by deliberately introducing small changes (mutations) into a program and seeing whether the tests notice (fail). A change that passes unnoticed is a "surviving mutant". kamski runs mizchi's mutator locally, in diff mode (targeting only the changes), when instructed.
-- **Formal verification**: guaranteeing properties by mathematical proof rather than by tests. In kamski, the model of the serializer (the part that converts data into a transmittable form) is verified in Lean.
-- **Dogfooding**: trying out a tool you made in your own real work.
+- **Formal verification**: guaranteeing properties by mathematical proof rather than by tests. In kamski, Lean models of the serializer (the part that converts data into a transmittable form) and of the backend's validation and dispatch gate are verified.
+- **Dogfooding**: using a tool you made on real-shaped work of your own. In this repository, six fictional applications exercise the framework the way an outside user would.
 - **Dry run**: an execution that only checks whether the procedure goes through, without actually performing it. `cf build --dry-run` checks only the correctness of the configuration and output, without building.
 
 ## Proper nouns in the neighborhood
@@ -71,6 +71,6 @@ Explanations of the terms that appear in the comparison tables (comparison.md) a
 - **workerd**: the open-source implementation of the Workers execution engine. Cloudflare production also runs on it, and wrangler's local execution and celld use it too. kamski's runtime verification is done on workerd.
 - **Workers Assets**: a mechanism for bundling static files with a Worker and serving them. Pulled from a Worker through the `env.ASSETS` binding. Used by kamski's Cloudflare adapter for static resolution.
 - **celld**: a self-hosted implementation of Cloudflare Workers / Durable Objects (by Ryan Dahl and others of the Deno team). It lets you run a Workers-compatible environment using workerd on your own machine. kamski uses it as a compatibility target for verification.
-- **cf**: Cloudflare's official CLI (1.0, the successor to wrangler as the standard CLI). kamski generates a `cloudflare.config.ts` for the Worker it builds, and `cf build` / `cf dev` / `cf deploy` drive it.
+- **cf**: Cloudflare's official CLI (the successor to wrangler as the standard CLI; kamski's scaffold pins the cf 1.x line). kamski generates a `cloudflare.config.ts` for the Worker it builds, and `cf build` / `cf dev` / `cf deploy` drive it.
 - **wrangler**: Cloudflare's Workers dev server and bundler. It now runs underneath cf; kamski's generated Cloudflare output is driven through cf.
 - **JSR**: the Deno-family package registry (the counterpart of npm for Deno). Fresh is distributed from here.
