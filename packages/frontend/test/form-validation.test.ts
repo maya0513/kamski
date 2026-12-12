@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ValidationError } from "../src/client/api-client.ts";
-import { bindForm, validationIssuesByField } from "../src/client/form.ts";
+import { createFormControls, validationIssuesByField } from "../src/client/form.ts";
 
 function setupForm(): HTMLFormElement {
   document.body.innerHTML = [
@@ -52,7 +52,7 @@ describe("validationIssuesByField", () => {
   });
 });
 
-describe("bindForm undisplayed validation errors", () => {
+describe("undisplayed validation errors", () => {
   it("warns about validation errors with no display element instead of dropping them", async () => {
     const form = setupForm();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -67,7 +67,7 @@ describe("bindForm undisplayed validation errors", () => {
       throw new ValidationError(issues, { error: "validation_failed", issues });
     });
     const onError = vi.fn();
-    bindForm(form, { onError, onSubmit });
+    createFormControls(undefined).bind(form, { onError, onSubmit });
     submit(form);
     await flush();
     expect(document.querySelector('[data-kamski-error-for="text"]')?.textContent).toBe(

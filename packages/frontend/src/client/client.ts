@@ -24,15 +24,12 @@ export {
   type ValidationIssue,
 } from "./api-client.ts";
 export {
-  bindForm,
-  createFormControls,
   validationIssuesByField,
-  type BindFormOptions,
+  type FormBindOptions,
   type FormControls,
   type FormFieldBinding,
   type FormFields,
   type FormFieldValue,
-  type FormValues,
   type FormValuesOf,
 } from "./form.ts";
 export { sharedState } from "./shared-state.ts";

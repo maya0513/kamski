@@ -2,8 +2,6 @@ import type { FileValue, FileValueBrand } from "@kamski-js/backend";
 import { ValidationError, type ValidationIssue } from "./api-error.ts";
 import type { ApiBodyField, ApiCallInput } from "./api-types.ts";
 
-export type FormValues = Record<string, FormDataEntryValue>;
-
 export type FormFieldValue<T> = T extends readonly (infer U)[]
   ? FormFieldValue<U>[]
   : T extends FileValue
@@ -55,7 +53,7 @@ export interface FormFieldBinding {
 
 export type FormFields<Values> = Readonly<Record<keyof Values & string, FormFieldBinding>>;
 
-export interface BindFormOptions<Values = FormValues> {
+export interface FormBindOptions<Values> {
   onSubmit(values: Values): Promise<void> | void;
   onError(error: unknown): void;
   onSuccess?(): void;
@@ -64,7 +62,7 @@ export interface BindFormOptions<Values = FormValues> {
 
 export interface FormControls<Values> {
   readonly fields: FormFields<Values>;
-  bind(form: HTMLFormElement, options: BindFormOptions<Values>): () => void;
+  bind(form: HTMLFormElement, options: FormBindOptions<Values>): () => void;
 }
 
 type CollectedValues = Record<string, FormDataEntryValue | FormDataEntryValue[]>;
@@ -180,9 +178,9 @@ function fieldNamesWhere(
   return names;
 }
 
-function bindFormInternal<Values>(
+function attachForm<Values>(
   form: HTMLFormElement,
-  options: BindFormOptions<Values>,
+  options: FormBindOptions<Values>,
   bodyFields?: Record<string, ApiBodyField>,
 ): () => void {
   if (bodyFields !== undefined) {
@@ -224,13 +222,6 @@ function bindFormInternal<Values>(
   };
 }
 
-export function bindForm<Values = FormValues>(
-  form: HTMLFormElement,
-  options: BindFormOptions<Values>,
-): () => void {
-  return bindFormInternal(form, options);
-}
-
 export function createFormControls<Values>(
   bodyFields: Record<string, ApiBodyField> | undefined,
 ): FormControls<Values> {
@@ -245,7 +236,7 @@ export function createFormControls<Values>(
     }
   }
   return {
-    bind: (form, options) => bindFormInternal(form, options, bodyFields),
+    bind: (form, options) => attachForm(form, options, bodyFields),
     fields: fields as FormFields<Values>,
   };
 }
