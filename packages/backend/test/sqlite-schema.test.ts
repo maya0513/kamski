@@ -20,7 +20,7 @@ function recordingDriver(
           }
           return current === undefined ? undefined : { version: current };
         },
-        run: (): void => {},
+        run: (): number => 0,
       }),
       transact: (work: () => void): void => {
         execs.push("BEGIN IMMEDIATE");

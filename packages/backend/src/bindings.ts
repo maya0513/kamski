@@ -54,6 +54,15 @@ export function createDeferredSessionStore<T, B>(
       get: async (id: string): Promise<SessionStoreEntry<T> | undefined> => requireBound().get(id),
       set: async (id: string, data: T, setOptions?: SessionStoreSetOptions): Promise<void> =>
         requireBound().set(id, data, setOptions),
+      get updateIfPresent():
+        | ((id: string, data: T, setOptions?: SessionStoreSetOptions) => Promise<boolean>)
+        | undefined {
+        const update = bound?.updateIfPresent;
+        return update === undefined
+          ? undefined
+          : async (id: string, data: T, setOptions?: SessionStoreSetOptions): Promise<boolean> =>
+              update(id, data, setOptions);
+      },
     },
   };
 }

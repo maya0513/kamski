@@ -11,6 +11,9 @@ export interface SessionStore<T> {
   get(id: string): Promise<SessionStoreEntry<T> | undefined>;
   set(id: string, data: T, options?: SessionStoreSetOptions): Promise<void>;
   delete(id: string): Promise<void>;
+  updateIfPresent?:
+    | ((id: string, data: T, options?: SessionStoreSetOptions) => Promise<boolean>)
+    | undefined;
 }
 
 export class ExpiryTracker {
@@ -89,6 +92,26 @@ export function createMemorySessionStore<T>(storeOptions?: {
       }
       sessions.set(id, { data: cloneData(data), expiresAt });
       tracker.observe(expiresAt);
+    },
+    updateIfPresent: async (
+      id: string,
+      data: T,
+      options?: SessionStoreSetOptions,
+    ): Promise<boolean> => {
+      const now = Date.now(),
+        entry = sessions.get(id);
+      if (entry === undefined) {
+        return false;
+      }
+      if (entry.expiresAt !== undefined && entry.expiresAt <= now) {
+        sessions.delete(id);
+        return false;
+      }
+      const expiresAt =
+        options?.ttlSeconds === undefined ? undefined : now + options.ttlSeconds * 1000;
+      sessions.set(id, { data: cloneData(data), expiresAt });
+      tracker.observe(expiresAt);
+      return true;
     },
   };
 }

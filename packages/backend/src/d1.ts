@@ -118,5 +118,32 @@ export function createD1SessionStore<T>(db: D1DatabaseLike): SessionStore<T> {
         tracker.observe(expiresAt);
       }
     },
+    updateIfPresent: async (
+      id: string,
+      data: T,
+      setOptions?: SessionStoreSetOptions,
+    ): Promise<boolean> => {
+      await ensureSchema();
+      const now = Date.now(),
+        expiresAt =
+          setOptions?.ttlSeconds === undefined ? undefined : now + setOptions.ttlSeconds * 1000,
+        results = await db.batch([
+          db
+            .prepare(
+              "UPDATE sessions SET data = ?, expires_at = ? WHERE id = ? AND (expires_at IS NULL OR expires_at > ?) RETURNING id",
+            )
+            .bind(JSON.stringify(data), expiresAt ?? null, id, now),
+          db
+            .prepare(
+              "DELETE FROM sessions WHERE id = ? AND expires_at IS NOT NULL AND expires_at <= ?",
+            )
+            .bind(id, now),
+        ]);
+      if (results[0] === undefined || results[0].results.length === 0) {
+        return false;
+      }
+      tracker.observe(expiresAt);
+      return true;
+    },
   };
 }

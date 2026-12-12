@@ -6,7 +6,7 @@ export type SqliteParam = string | number | null;
 
 export interface SqliteStatement {
   get(...params: SqliteParam[]): Record<string, unknown> | undefined;
-  run(...params: SqliteParam[]): void;
+  run(...params: SqliteParam[]): number;
 }
 
 export interface SqliteDriver {
@@ -37,9 +37,7 @@ export function openSqliteDriver(path: string): SqliteDriver {
       return {
         get: (...params: SqliteParam[]): Record<string, unknown> | undefined =>
           statement.get(...params),
-        run: (...params: SqliteParam[]): void => {
-          statement.run(...params);
-        },
+        run: (...params: SqliteParam[]): number => Number(statement.run(...params).changes),
       };
     },
     transact: (work: () => void): void => {

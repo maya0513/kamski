@@ -31,6 +31,12 @@ export function createSqliteSessionStore<T>(
       "INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at",
     ),
     remove = driver.prepare("DELETE FROM sessions WHERE id = ?"),
+    updatePresent = driver.prepare(
+      "UPDATE sessions SET data = ?, expires_at = ? WHERE id = ? AND (expires_at IS NULL OR expires_at > ?)",
+    ),
+    removeExpired = driver.prepare(
+      "DELETE FROM sessions WHERE id = ? AND expires_at IS NOT NULL AND expires_at <= ?",
+    ),
     sweep = driver.prepare("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at <= ?"),
     earliestExpiry = driver.prepare(
       "SELECT expires_at AS earliest FROM sessions WHERE expires_at IS NOT NULL ORDER BY expires_at LIMIT 1",
@@ -75,6 +81,25 @@ export function createSqliteSessionStore<T>(
       } else {
         tracker.observe(expiresAt);
       }
+    },
+    updateIfPresent: async (
+      id: string,
+      data: T,
+      setOptions?: SessionStoreSetOptions,
+    ): Promise<boolean> => {
+      const now = Date.now(),
+        expiresAt =
+          setOptions?.ttlSeconds === undefined ? undefined : now + setOptions.ttlSeconds * 1000;
+      let changed = 0;
+      driver.transact(() => {
+        changed = updatePresent.run(JSON.stringify(data), expiresAt ?? null, id, now);
+        removeExpired.run(id, now);
+      });
+      if (changed === 0) {
+        return false;
+      }
+      tracker.observe(expiresAt);
+      return true;
     },
   };
 }

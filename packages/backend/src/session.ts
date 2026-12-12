@@ -187,6 +187,21 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     sign,
     ttlSeconds: options.ttlSeconds,
   });
+  const updateExisting = async (
+    id: string,
+    data: T,
+    ttlSeconds: number | undefined,
+  ): Promise<boolean> => {
+    if (store.updateIfPresent !== undefined) {
+      return store.updateIfPresent(id, data, { ttlSeconds });
+    }
+    const existing = await store.get(id);
+    if (existing === undefined || sessionEntryExpired(existing)) {
+      return false;
+    }
+    await store.set(id, data, { ttlSeconds });
+    return true;
+  };
   const readSession = async (request: Request): Promise<Session<T> | null> => {
     const id = await verifiedSessionId(request);
     if (id === null) {
@@ -216,7 +231,9 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
         remainingMs === undefined
           ? sliding.ttlSeconds
           : Math.min(sliding.ttlSeconds, remainingMs / 1000);
-      await store.set(id, current.data, { ttlSeconds });
+      if (!(await updateExisting(id, current.data, ttlSeconds))) {
+        return null;
+      }
       const maxAge = Math.floor(ttlSeconds),
         [sessionCookie, csrfCookie] = await Promise.all([
           cookies.sessionCookieFor(id, maxAge),
@@ -283,11 +300,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
         }
         ttlSeconds = Math.min(sliding.ttlSeconds, remainingMs / 1000);
       }
-      const existing = await store.get(id);
-      if (existing === undefined || sessionEntryExpired(existing)) {
-        return;
-      }
-      await store.set(id, data, { ttlSeconds });
+      await updateExisting(id, data, ttlSeconds);
     },
   };
 }
