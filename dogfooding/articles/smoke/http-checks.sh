@@ -23,6 +23,8 @@ status_is 200 /sitemap.xml
 body_has "https://field-notes.example/articles/reading-a-riverbank" /sitemap.xml
 body_has "https://field-notes.example/articles" /sitemap.xml
 status_is 200 /style.css
+header_has "cache-control: public, max-age=3600" /style.css
+header_has "cache-control: public, max-age=86400" /images/cover-640w.webp
 status_is 200 /about
 body_has "About Field Notes" /about
 body_has "Markdown page" /about

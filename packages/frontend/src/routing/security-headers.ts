@@ -191,20 +191,26 @@ export function applyStaticHeaders(args: {
       headers.set(name, value);
     }
   }
+  const targets =
+    args.assetPath === undefined || `/${args.assetPath}` === pathname
+      ? [pathname]
+      : [`/${args.assetPath}`, pathname];
   for (const rule of rules) {
-    const values = matchHeaderPattern(rule.pattern, pathname);
-    if (values !== null) {
-      for (const name of rule.detach) {
-        headers.delete(name);
-      }
-      for (const [name, value] of rule.headers) {
-        headers.set(
-          name,
-          value.replaceAll(
-            /:(?<key>[A-Za-z][A-Za-z0-9_]*)/gu,
-            (whole, key: string) => values[key] ?? whole,
-          ),
-        );
+    for (const target of targets) {
+      const values = matchHeaderPattern(rule.pattern, target);
+      if (values !== null) {
+        for (const name of rule.detach) {
+          headers.delete(name);
+        }
+        for (const [name, value] of rule.headers) {
+          headers.set(
+            name,
+            value.replaceAll(
+              /:(?<key>[A-Za-z][A-Za-z0-9_]*)/gu,
+              (whole, key: string) => values[key] ?? whole,
+            ),
+          );
+        }
       }
     }
   }

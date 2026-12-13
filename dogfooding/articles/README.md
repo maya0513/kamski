@@ -54,6 +54,9 @@ What it exercises:
 - A layout, custom 404 and 500 pages, and client-side navigation
   (`clientNavigation` in `kamski.config.ts`, which declares no Cloudflare
   KV bindings)
+- User static header rules in `public/_headers`, giving the stylesheet and
+  the generated images `Cache-Control` values on the Node server, in dev,
+  and on Workers
 
 ```sh
 pnpm run build

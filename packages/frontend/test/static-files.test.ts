@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { createStaticResolver, type StaticFileReader } from "../src/server/static-files.ts";
+import { parseHeadersFile } from "../src/routing/security-headers.ts";
 
 const outDir = "/out";
 
@@ -136,5 +137,43 @@ describe("createStaticResolver", () => {
     expect(await resolve("/_headers", requestFor("/_headers"))).toBeNull();
     expect(await resolve("/_redirects", requestFor("/_redirects"))).toBeNull();
     expect(paths).toEqual([]);
+  });
+});
+
+describe("createStaticResolver user header rules", () => {
+  it("applies rules with splats, placeholders, detach, and managed withdrawal", async () => {
+    const { read } = readerFor({
+        [join(outDir, "guide.html")]: "<p>guide</p>",
+        [join(outDir, "static", "deep", "style.css")]: "body{}",
+        [join(outDir, "blog", "hello.txt")]: "hello",
+      }),
+      rules = parseHeadersFile(
+        [
+          "/static/*",
+          "\tCache-Control: public, max-age=3600",
+          "/blog/:slug.txt",
+          "\tX-Slug: :slug",
+          "/*.html",
+          "\tX-Static-Page: yes",
+          "\t! X-Frame-Options",
+          "/guide",
+          "\tReferrer-Policy: no-referrer",
+        ].join("\n"),
+      ),
+      resolve = createStaticResolver(outDir, read, {
+        csp: "default-src 'self'",
+        rules,
+      });
+    const style = await resolve("/static/deep/style.css", requestFor("/static/deep/style.css"));
+    expect(style?.headers.get("cache-control")).toBe("public, max-age=3600");
+    expect(style?.headers.get("referrer-policy")).toBeNull();
+    const post = await resolve("/blog/hello.txt", requestFor("/blog/hello.txt"));
+    expect(post?.headers.get("x-slug")).toBe("hello");
+    const guide = await resolve("/guide", requestFor("/guide"));
+    expect(guide?.headers.get("x-static-page")).toBe("yes");
+    expect(guide?.headers.get("x-frame-options")).toBeNull();
+    expect(guide?.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(guide?.headers.get("content-security-policy")).toBe("default-src 'self'");
+    expect(guide?.headers.get("x-content-type-options")).toBe("nosniff");
   });
 });

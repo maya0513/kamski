@@ -13,13 +13,19 @@ import {
 import { applyQueuedSetCookies } from "@kamski-js/backend/internal";
 import { sendFetchResponse, toFetchRequest } from "@kamski-js/core/node";
 import {
+  applyStaticHeaders,
   errorFallbackText,
   splitLocalePath,
   textResponse,
   withHooks,
 } from "@kamski-js/frontend/internal";
 
-import { devAssetsResponse, devGeneratedAndPublicResponse, sendText } from "./dev-static.ts";
+import {
+  devAssetsResponse,
+  devGeneratedAndPublicResponse,
+  devHeaderRules,
+  sendText,
+} from "./dev-static.ts";
 
 function devLoaderSrc(ctx: DevContext): string {
   return `/@fs/${join(ctx.workDir, "internal", "entry-client.tsx")}`;
@@ -59,9 +65,19 @@ async function serveIslandModule(
     entry = join(ctx.workDir, "internal", `entry-island-${name}.tsx`);
   try {
     await access(entry);
-    const transformed = await vite.transformRequest(`/@fs/${entry}`);
-    res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
-    res.end((transformed as TransformResult).code);
+    const transformed = await vite.transformRequest(`/@fs/${entry}`),
+      response = applyStaticHeaders({
+        assetPath: pathname.slice(1),
+        csp: undefined,
+        pathname,
+        response: new Response((transformed as TransformResult).code, {
+          headers: { "content-type": "text/javascript; charset=utf-8" },
+          status: 200,
+        }),
+        rules: await devHeaderRules(ctx),
+      });
+    res.writeHead(200, Object.fromEntries(response.headers));
+    res.end(await response.text());
     return true;
   } catch {
     return false;

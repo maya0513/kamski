@@ -8,9 +8,18 @@ export interface BuiltRuntimeApp {
 }
 
 export async function buildRuntimeApp(root: string): Promise<BuiltRuntimeApp> {
-  const { config, entry, feedPaths, hasError, hasNotfound, pages } = await loadBuiltApp(root);
+  const { config, entry, feedPaths, hasError, hasNotfound, pages, staticHeaderRules } =
+    await loadBuiltApp(root);
   return {
     config,
-    runtimeApp: createRuntimeApp({ config, entry, feedPaths, hasError, hasNotfound, pages }),
+    runtimeApp: createRuntimeApp({
+      config,
+      entry,
+      feedPaths,
+      hasError,
+      hasNotfound,
+      pages,
+      staticHeaderRules,
+    }),
   };
 }

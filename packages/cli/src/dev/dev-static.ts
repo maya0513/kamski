@@ -3,12 +3,14 @@ import { extname, join } from "node:path";
 import type { DevContext } from "./dev-context.ts";
 import {
   MIME_TYPES,
+  applyStaticHeaders,
+  parseHeadersFile,
   readFileOrNull,
   staticContentSecurityPolicy,
   staticFileCandidates,
-  staticHeaders,
   textHeaders,
   textResponse,
+  type StaticHeaderRule,
 } from "@kamski-js/frontend/internal";
 
 export function sendText(res: ServerResponse, status: number, body: string): void {
@@ -16,24 +18,51 @@ export function sendText(res: ServerResponse, status: number, body: string): voi
   res.end(body);
 }
 
-async function fileResponse(dir: string, rel: string, csp?: string): Promise<Response | null> {
+export async function devHeaderRules(ctx: DevContext): Promise<StaticHeaderRule[]> {
+  const source = await readFileOrNull(join(ctx.root, ctx.config.publicDir, "_headers"));
+  return source === null ? [] : parseHeadersFile(source.toString("utf8"));
+}
+
+interface DevStaticArgs {
+  assetPath: string;
+  csp?: string | undefined;
+  pathname: string;
+  rules: readonly StaticHeaderRule[];
+}
+
+async function fileResponse(
+  dir: string,
+  rel: string,
+  args: DevStaticArgs,
+): Promise<Response | null> {
   const target = join(dir, rel),
     body = await readFileOrNull(target);
   if (body === null) {
     return null;
   }
   const contentType = MIME_TYPES[extname(target)] ?? "application/octet-stream";
-  return new Response(new Uint8Array(body), {
-    headers: staticHeaders(contentType, csp),
-    status: 200,
+  return applyStaticHeaders({
+    assetPath: args.assetPath,
+    csp: args.csp,
+    pathname: args.pathname,
+    response: new Response(new Uint8Array(body), {
+      headers: { "content-type": contentType },
+      status: 200,
+    }),
+    rules: args.rules,
   });
 }
 
-async function generatedResponse(ctx: DevContext, pathname: string): Promise<Response | null> {
+async function generatedResponse(
+  ctx: DevContext,
+  pathname: string,
+  rules: readonly StaticHeaderRule[],
+): Promise<Response | null> {
   if (pathname.startsWith("/images/")) {
     const image = await fileResponse(
       join(ctx.workDir, "internal", "images"),
       pathname.slice("/images/".length),
+      { assetPath: pathname.slice(1), pathname, rules },
     );
     if (image !== null) {
       return image;
@@ -42,9 +71,15 @@ async function generatedResponse(ctx: DevContext, pathname: string): Promise<Res
   if ("state" in ctx.status) {
     const feedXml = ctx.status.state.feeds.get(pathname);
     if (feedXml !== undefined) {
-      return new Response(feedXml, {
-        headers: staticHeaders("application/rss+xml; charset=utf-8"),
-        status: 200,
+      return applyStaticHeaders({
+        assetPath: pathname.slice(1),
+        csp: undefined,
+        pathname,
+        response: new Response(feedXml, {
+          headers: { "content-type": "application/rss+xml; charset=utf-8" },
+          status: 200,
+        }),
+        rules,
       });
     }
   }
@@ -59,7 +94,13 @@ export async function devAssetsResponse(
   if (!pathname.startsWith("/assets/") || (method !== "GET" && method !== "HEAD")) {
     return null;
   }
-  const asset = await fileResponse(ctx.assetsDir, pathname.slice("/assets/".length));
+  const rules = await devHeaderRules(ctx),
+    asset = await fileResponse(ctx.assetsDir, pathname.slice("/assets/".length), {
+      assetPath: pathname.slice(1),
+      csp: staticContentSecurityPolicy(ctx.config.csp, true),
+      pathname,
+      rules,
+    });
   return asset ?? textResponse(404, "not found");
 }
 
@@ -70,20 +111,31 @@ export async function devGeneratedAndPublicResponse(
   if (pathname === "/_headers" || pathname === "/_redirects") {
     return null;
   }
-  const generated = await generatedResponse(ctx, pathname);
+  const rules = await devHeaderRules(ctx),
+    generated = await generatedResponse(ctx, pathname, rules);
   if (generated !== null) {
     return generated;
   }
   const publicDir = join(ctx.root, ctx.config.publicDir),
     csp = staticContentSecurityPolicy(ctx.config.csp, true),
     [firstCandidate, ...rest] = staticFileCandidates(pathname),
-    first = await fileResponse(publicDir, firstCandidate, csp);
+    first = await fileResponse(publicDir, firstCandidate, {
+      assetPath: firstCandidate,
+      csp,
+      pathname,
+      rules,
+    });
   if (first !== null || rest.length === 0) {
     return first;
   }
   const attempts = await Promise.all(
     rest.map(async (candidate) => {
-      const response = await fileResponse(publicDir, candidate, csp);
+      const response = await fileResponse(publicDir, candidate, {
+        assetPath: candidate,
+        csp,
+        pathname,
+        rules,
+      });
       return response;
     }),
   );

@@ -12,6 +12,7 @@ describe("loadBuiltApp", () => {
     const loaded = await loadBuiltApp(app);
     expect(loaded.pages).toContain("/");
     expect(loaded.feedPaths).toEqual([]);
+    expect(loaded.staticHeaderRules).toEqual([]);
     expect(loaded.hasError).toBe(false);
     expect(loaded.hasNotfound).toBe(true);
     expect(loaded.config.outDir).toBe("dist");
@@ -32,7 +33,7 @@ describe("loadBuiltApp", () => {
     await expect(loadBuiltApp(app)).rejects.toThrow("build-manifest.json is missing or unreadable");
     await writeFile(manifestFile, "not json");
     await expect(loadBuiltApp(app)).rejects.toThrow("build-manifest.json is missing or unreadable");
-    await writeFile(manifestFile, JSON.stringify({ version: 2 }));
+    await writeFile(manifestFile, JSON.stringify({ version: 3 }));
     await expect(loadBuiltApp(app)).rejects.toThrow(
       "build-manifest.json has an unsupported version",
     );
@@ -56,6 +57,7 @@ describe("loadBuiltApp", () => {
       { ...base, pages: [1] },
       { ...base, hasError: "yes" },
       { ...base, hasNotfound: 0 },
+      { ...base, staticHeaderRules: [{ pattern: "/*", headers: [], detach: "x" }] },
     ];
     const checkMalformed = async (index: number): Promise<void> => {
       if (index >= malformed.length) {

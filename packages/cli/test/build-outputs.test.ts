@@ -2,7 +2,12 @@ import { mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { writeFeedFiles, writeOutDirExtras, writeSitemap } from "../src/build/build-outputs.ts";
+import {
+  clientIslandFiles,
+  writeFeedFiles,
+  writeOutDirExtras,
+  writeSitemap,
+} from "../src/build/build-outputs.ts";
 
 describe("writeSitemap", () => {
   it("records the written sitemap path and writes the document", async () => {
@@ -56,5 +61,23 @@ describe("writeOutDirExtras", () => {
     expect(xml).toContain("<loc>https://example.com/about</loc>");
     expect(xml).not.toContain("/404");
     expect(xml).not.toContain("/500");
+  });
+});
+
+describe("clientIslandFiles", () => {
+  it("keeps islands with a client trigger and drops trigger none islands", () => {
+    expect(
+      clientIslandFiles(["Counter.tsx", "StaticNote.tsx", "Panel.tsx"], {
+        Counter: "load",
+        Panel: "media:(min-width: 600px)",
+        StaticNote: "none",
+      }),
+    ).toEqual(["Counter.tsx", "Panel.tsx"]);
+  });
+
+  it("rejects an island missing from the server entry triggers", () => {
+    expect(() => clientIslandFiles(["Counter.tsx"], {})).toThrow(
+      'island "Counter" (Counter.tsx) has no declared hydrate trigger in the server entry',
+    );
   });
 });

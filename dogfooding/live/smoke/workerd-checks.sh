@@ -69,3 +69,5 @@ printf '%s' "$LEGACY_OUT" | grep -q "about to drop"
 [ $? -ne 0 ]
 report $? "resumed legacy channel does not replay the drop warning"
 status_is 400 /api/channels/radio/events
+status_is 404 /assets/islands/StaticNote.js
+status_is 200 /assets/islands/BoardFeed.js

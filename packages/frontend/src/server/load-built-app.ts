@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { readBuildManifest } from "./build-manifest.ts";
 import { assertServerEntryModule, type ServerEntryModule } from "./server-entry-module.ts";
 import type { KamskiConfig } from "../config.ts";
+import type { StaticHeaderRule } from "../routing/security-headers.ts";
 
 export interface LoadedBuiltApp {
   config: KamskiConfig;
@@ -12,6 +13,7 @@ export interface LoadedBuiltApp {
   pages: string[];
   hasError: boolean;
   hasNotfound: boolean;
+  staticHeaderRules: StaticHeaderRule[];
 }
 
 export async function loadBuiltApp(root: string): Promise<LoadedBuiltApp> {

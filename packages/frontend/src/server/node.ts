@@ -21,6 +21,7 @@ export async function startServer(
       runtimeApp,
       createStaticResolver(join(root, config.outDir), undefined, {
         csp: staticContentSecurityPolicy(config.csp),
+        rules: runtimeApp.staticHeaderRules,
       }),
     );
   const server = await listen(handler, options);

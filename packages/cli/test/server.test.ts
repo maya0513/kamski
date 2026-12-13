@@ -257,3 +257,33 @@ describe("integrated server (endpoints + load + shared ctx)", () => {
     expect(await unknown.text()).toContain("full not found");
   });
 });
+
+describe("runtime server user _headers rules", () => {
+  it("applies public/_headers rules to static files on Node", async () => {
+    const app = await builtFixture("mini-none-island");
+    const server = await startServer(app, { port: 0 });
+    try {
+      const base = `http://127.0.0.1:${server.port}`;
+      const style = await fetch(`${base}/style.css`);
+      expect(style.status).toBe(200);
+      expect(style.headers.get("cache-control")).toBe("public, max-age=3600");
+      expect(style.headers.get("referrer-policy")).toBe("same-origin");
+      expect(style.headers.get("x-content-type-options")).toBe("nosniff");
+      const guide = await fetch(`${base}/guide`);
+      expect(guide.status).toBe(200);
+      expect(await guide.text()).toContain("guide page");
+      expect(guide.headers.get("x-static-page")).toBe("yes");
+      expect(guide.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+      expect(guide.headers.get("content-security-policy")).toContain("default-src 'self'");
+      const island = await fetch(`${base}/assets/islands/Counter.js`);
+      expect(island.status).toBe(200);
+      expect(island.headers.get("x-asset")).toBe("yes");
+      const staticIsland = await fetch(`${base}/assets/islands/StaticNote.js`);
+      expect(staticIsland.status).toBe(404);
+      const headersFile = await fetch(`${base}/_headers`);
+      expect(headersFile.status).toBe(404);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});

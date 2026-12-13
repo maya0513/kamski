@@ -23,11 +23,16 @@ async function builtAppRoot(): Promise<string> {
     hasError: false,
     hasNotfound: false,
     pages: ["/live"],
+    staticHeaderRules: [
+      { detach: [], headers: [["Cache-Control", "public, max-age=3600"]], pattern: "/hello.txt" },
+      { detach: ["X-Frame-Options"], headers: [["X-Static-Page", "yes"]], pattern: "/*.html" },
+    ],
   });
   const serverDir = join(root, ".kamski", "internal", "server");
   await mkdir(serverDir, { recursive: true });
   await mkdir(join(root, "dist"), { recursive: true });
   await writeFile(join(root, "dist", "hello.txt"), "static hello");
+  await writeFile(join(root, "dist", "guide.html"), "<p>guide</p>");
   await writeFile(
     join(serverDir, "entry-server.js"),
     [
@@ -37,6 +42,7 @@ async function builtAppRoot(): Promise<string> {
       "export const middleware = null;",
       "export const hooks = null;",
       "export const openApiDocument = null;",
+      "export const islandTriggers = {};",
       "export async function renderAll() { return []; }",
       "export async function renderRoute() { return { skipped: true }; }",
       "export async function renderRuntimeRoute() {",
@@ -57,6 +63,10 @@ describe("built app loading", () => {
     const manifest = await readBuildManifest(root);
     expect(manifest.config.title).toBe("built");
     expect(manifest.pages).toEqual(["/live"]);
+    expect(manifest.staticHeaderRules).toEqual([
+      { detach: [], headers: [["Cache-Control", "public, max-age=3600"]], pattern: "/hello.txt" },
+      { detach: ["X-Frame-Options"], headers: [["X-Static-Page", "yes"]], pattern: "/*.html" },
+    ]);
     expect(buildManifestPath(root)).toContain("build-manifest.json");
   });
 
@@ -66,7 +76,7 @@ describe("built app loading", () => {
     const root = await mkdtemp(join(tmpdir(), "kamski-built-"));
     await mkdir(join(root, ".kamski", "internal"), { recursive: true });
     const manifestFile = buildManifestPath(root);
-    await writeFile(manifestFile, JSON.stringify({ version: 2 }));
+    await writeFile(manifestFile, JSON.stringify({ version: 3 }));
     await expect(readBuildManifest(root)).rejects.toThrow("unsupported version");
     await writeFile(
       manifestFile,
@@ -76,10 +86,40 @@ describe("built app loading", () => {
         hasError: false,
         hasNotfound: false,
         pages: [],
-        version: 1,
+        staticHeaderRules: [],
+        version: 2,
       }),
     );
     await expect(readBuildManifest(root)).rejects.toThrow("malformed");
+    const malformedRules: unknown[] = [
+      "x",
+      [null],
+      [{ pattern: 1, headers: [], detach: [] }],
+      [{ pattern: "/*", headers: "x", detach: [] }],
+      [{ pattern: "/*", headers: [["X-Test"]], detach: [] }],
+      [{ pattern: "/*", headers: [["X-Test", 1]], detach: [] }],
+      [{ pattern: "/*", headers: [], detach: [1] }],
+    ];
+    const checkMalformedRules = async (index: number): Promise<void> => {
+      if (index >= malformedRules.length) {
+        return;
+      }
+      await writeFile(
+        manifestFile,
+        JSON.stringify({
+          config: {},
+          feedPaths: [],
+          hasError: false,
+          hasNotfound: false,
+          pages: [],
+          staticHeaderRules: malformedRules[index],
+          version: 2,
+        }),
+      );
+      await expect(readBuildManifest(root)).rejects.toThrow("malformed");
+      await checkMalformedRules(index + 1);
+    };
+    await checkMalformedRules(0);
     await writeFile(
       manifestFile,
       JSON.stringify({
@@ -88,7 +128,8 @@ describe("built app loading", () => {
         hasError: false,
         hasNotfound: false,
         pages: [],
-        version: 1,
+        staticHeaderRules: [],
+        version: 2,
       }),
     );
     await expect(readBuildManifest(root)).rejects.toThrow("config is invalid");
@@ -106,6 +147,13 @@ describe("built app loading", () => {
       expect(await page.text()).toContain("<main>live</main>");
       const statik = await fetch(`http://127.0.0.1:${server.port}/hello.txt`);
       expect(await statik.text()).toBe("static hello");
+      expect(statik.headers.get("cache-control")).toBe("public, max-age=3600");
+      expect(statik.headers.get("referrer-policy")).toBe("same-origin");
+      const guide = await fetch(`http://127.0.0.1:${server.port}/guide`);
+      expect(await guide.text()).toBe("<p>guide</p>");
+      expect(guide.headers.get("x-static-page")).toBe("yes");
+      expect(guide.headers.get("x-frame-options")).toBeNull();
+      expect(guide.headers.get("content-security-policy")).toContain("default-src 'self'");
     } finally {
       await server.close();
     }
@@ -119,6 +167,7 @@ describe("built app loading", () => {
       hasError: false,
       hasNotfound: false,
       pages: [],
+      staticHeaderRules: [],
     });
     await expect(loadBuiltApp(root)).rejects.toThrow("entry-server.js is missing");
   });
@@ -178,6 +227,31 @@ describe("createWorker", () => {
     });
     expect(headersFile.status).toBe(404);
     expect(calls.length).toBe(callsAfterMiss);
+  });
+});
+
+describe("createWorker user header rules", () => {
+  it("applies rules to clean URLs through the asset path", async () => {
+    const worker = createWorker({
+      ...workerApp(),
+      staticHeaderRules: [
+        { detach: [], headers: [["X-Static-Page", "yes"]], pattern: "/*.html" },
+        { detach: ["X-Frame-Options"], headers: [], pattern: "/guide" },
+      ],
+    });
+    const assets = {
+      fetch: async (request: Request): Promise<Response> => {
+        const { pathname } = new URL(request.url);
+        return pathname === "/guide.html"
+          ? new Response("<p>guide</p>", { headers: { "content-type": "text/html" } })
+          : new Response("missing", { status: 404 });
+      },
+    };
+    const guide = await worker.fetch(new Request("http://localhost/guide"), { ASSETS: assets });
+    expect(guide.status).toBe(200);
+    expect(guide.headers.get("x-static-page")).toBe("yes");
+    expect(guide.headers.get("x-frame-options")).toBeNull();
+    expect(guide.headers.get("content-security-policy")).toContain("default-src 'self'");
   });
 });
 

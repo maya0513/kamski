@@ -2,6 +2,7 @@ status_is 200 /
 body_has "Field Notes" /
 body_has "/images/cover-640w.webp" /
 body_has "/assets/client.js" /
+header_has "cache-control: public, max-age=3600" /style.css
 status_is 200 /articles
 body_has "The orchard in winter" /articles
 status_is 200 /articles/walking-the-ridge-line
