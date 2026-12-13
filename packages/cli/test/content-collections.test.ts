@@ -102,7 +102,10 @@ describe("collectContentData", () => {
 
   it("names missing and non-directory collection dirs", async () => {
     const root = await appWith({ "content/authors": "not a directory" });
-    await expect(collectContentData({ root, declaration: postsAndAuthors })).rejects.toThrow(
+    const authorsOnly = defineCollections({
+      authors: defineCollection({ type: "data", dir: "content/authors", schema: authorSchema }),
+    });
+    await expect(collectContentData({ root, declaration: authorsOnly })).rejects.toThrow(
       'collection "authors" dir is not a directory: content/authors',
     );
     const empty = await appWith({ "content/authors/.keep": "" });
