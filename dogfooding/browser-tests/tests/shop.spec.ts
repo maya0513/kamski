@@ -44,6 +44,6 @@ test("shop session survives a reload and ends at sign-out", async ({ page }) => 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("status")).toContainText("Signed out.");
   await page.goto(`${origins.shop}/account`);
-  await expect(page).toHaveURL(`${origins.shop}/login`);
+  await expect(page).toHaveURL(`${origins.shop}/login?next=%2Faccount`);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });

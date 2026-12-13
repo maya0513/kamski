@@ -3,7 +3,7 @@ import { accounts, origins, signIn } from "./support.ts";
 
 test("library sends anonymous visitors from my loans to sign-in", async ({ page }) => {
   await page.goto(`${origins.library}/account`);
-  await expect(page).toHaveURL(`${origins.library}/login`);
+  await expect(page).toHaveURL(`${origins.library}/login?next=%2Faccount`);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 

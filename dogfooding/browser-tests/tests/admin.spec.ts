@@ -25,7 +25,7 @@ test("admin invalidates a cache tag from the dashboard UI", async ({ page }) => 
 
 test("admin sends anonymous visitors from the dashboard to sign-in", async ({ page }) => {
   await page.goto(`${origins.admin}/admin`);
-  await expect(page).toHaveURL(`${origins.admin}/login`);
+  await expect(page).toHaveURL(`${origins.admin}/login?next=%2Fadmin`);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
