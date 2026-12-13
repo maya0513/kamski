@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { TransformResult, ViteDevServer } from "vite";
 import type { DevContext, DevState } from "./dev-context.ts";
+import { rewriteDevModuleImports } from "./dev-module-rewrite.ts";
 import {
   RELOAD_PATH,
   applyMiddleware,
@@ -69,11 +70,16 @@ async function serveEntryModule(args: {
   try {
     await access(entry);
     const transformed = await vite.transformRequest(`/@fs/${entry}`),
+      code = rewriteDevModuleImports({
+        code: (transformed as TransformResult).code,
+        islandsDir: ctx.config.islandsDir,
+        root: ctx.root,
+      }),
       response = applyStaticHeaders({
         assetPath: pathname.slice(1),
         csp: undefined,
         pathname,
-        response: new Response((transformed as TransformResult).code, {
+        response: new Response(code, {
           headers: { "content-type": "text/javascript; charset=utf-8" },
           status: 200,
         }),
@@ -196,8 +202,94 @@ function isVitePath(ctx: DevContext, pathname: string): boolean {
   );
 }
 
+function isDevModulePath(ctx: DevContext, pathname: string): boolean {
+  if (
+    !isVitePath(ctx, pathname) ||
+    pathname.startsWith("/node_modules/") ||
+    pathname === "/@vite/client"
+  ) {
+    return false;
+  }
+  return (
+    pathname.startsWith("/@id/") ||
+    /\.(?:ts|tsx|js|jsx|mts|mjs|cjs|css|scss|sass|less|json)$/u.test(pathname)
+  );
+}
+
+async function serveViteModule(args: {
+  ctx: DevContext;
+  pathname: string;
+  req: IncomingMessage;
+  res: ServerResponse;
+  search: string;
+}): Promise<boolean> {
+  const { ctx, pathname, req, res, search } = args;
+  const vite = ctx.vite as ViteDevServer;
+  let decodedPathname = pathname;
+  try {
+    decodedPathname = decodeURIComponent(pathname);
+  } catch {
+    decodedPathname = pathname;
+  }
+  try {
+    const transformed = await vite.transformRequest(`${decodedPathname}${search}`);
+    if (transformed === null) {
+      return false;
+    }
+    const code = rewriteDevModuleImports({
+        code: transformed.code,
+        islandsDir: ctx.config.islandsDir,
+        root: ctx.root,
+      }),
+      directCss = search.includes("direct") && /\.(?:css|scss|sass|less)$/u.test(pathname);
+    res.writeHead(200, {
+      "cache-control": "no-cache",
+      "content-length": Buffer.byteLength(code),
+      "content-type": directCss ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8",
+    });
+    res.end(req.method === "HEAD" ? undefined : code);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function isLoopbackHost(host: string | undefined): boolean {
   return /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/u.test((host ?? "").toLowerCase());
+}
+
+async function handleViteRequest(args: {
+  ctx: DevContext;
+  pathname: string;
+  req: IncomingMessage;
+  res: ServerResponse;
+  search: string;
+}): Promise<boolean> {
+  const { ctx, pathname, req, res, search } = args;
+  if (
+    isDevModulePath(ctx, pathname) &&
+    (req.method === "GET" || req.method === "HEAD") &&
+    (await serveViteModule({ ctx, pathname, req, res, search }))
+  ) {
+    return true;
+  }
+  if (isVitePath(ctx, pathname) && (await delegateToVite(ctx, req, res))) {
+    return true;
+  }
+  if (
+    (pathname.startsWith("/assets/islands/") || pathname.startsWith("/assets/pages/")) &&
+    pathname.endsWith(".js") &&
+    (req.method === "GET" || req.method === "HEAD") &&
+    (await serveEntryModule({
+      ctx,
+      kind: pathname.startsWith("/assets/islands/") ? "island" : "page",
+      pathname,
+      res,
+    }))
+  ) {
+    return true;
+  }
+  return false;
 }
 
 async function handleRequest(args: {
@@ -229,20 +321,7 @@ async function handleRequest(args: {
     });
     return;
   }
-  if (isVitePath(ctx, pathname) && (await delegateToVite(ctx, req, res))) {
-    return;
-  }
-  if (
-    (pathname.startsWith("/assets/islands/") || pathname.startsWith("/assets/pages/")) &&
-    pathname.endsWith(".js") &&
-    (req.method === "GET" || req.method === "HEAD") &&
-    (await serveEntryModule({
-      ctx,
-      kind: pathname.startsWith("/assets/islands/") ? "island" : "page",
-      pathname,
-      res,
-    }))
-  ) {
+  if (await handleViteRequest({ ctx, pathname, req, res, search: url.search })) {
     return;
   }
   if ("state" in ctx.status) {

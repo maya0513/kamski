@@ -1,5 +1,6 @@
-import { isAbsolute, join, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import type { Plugin } from "vite";
+import type { FrameworkAlias } from "./framework-paths.ts";
 
 const NODE_BUILTINS: ReadonlySet<string> = new Set([
   "assert",
@@ -57,6 +58,70 @@ export interface ClientBoundaryOptions {
   endpointsAbsDir: string;
   serverFile: string | null;
   contentFile: string;
+  serverOnlyPaths?: readonly string[] | undefined;
+  allowedPaths?: readonly string[] | undefined;
+}
+
+function stem(path: string): string {
+  return path.replace(/\.(?:ts|tsx|js|jsx|mts|mjs)$/u, "");
+}
+
+function variantPaths(path: string): string[] {
+  const parts = path.split(sep),
+    index = Math.max(parts.lastIndexOf("src"), parts.lastIndexOf("dist"));
+  if (index === -1) {
+    return [path];
+  }
+  const variant = [...parts];
+  variant[index] = parts[index] === "src" ? "dist" : "src";
+  return [path, variant.join(sep)];
+}
+
+function aliasReplacement(alias: readonly FrameworkAlias[], specifier: string): string | null {
+  const entry = alias.find((candidate) =>
+    typeof candidate.find === "string"
+      ? candidate.find === specifier
+      : candidate.find.test(specifier),
+  );
+  return entry?.replacement ?? null;
+}
+
+export function clientBoundaryOptions(
+  options: ClientBoundaryOptions,
+  alias: readonly FrameworkAlias[],
+): ClientBoundaryOptions {
+  const serverOnlyPaths: string[] = [],
+    allowedPaths: string[] = [],
+    backend = aliasReplacement(alias, "@kamski-js/backend"),
+    frontendNode = aliasReplacement(alias, "@kamski-js/frontend/node"),
+    frontendSqlite = aliasReplacement(alias, "@kamski-js/frontend/sqlite"),
+    frontendInternal = aliasReplacement(alias, "@kamski-js/frontend/internal"),
+    coreNode = aliasReplacement(alias, "@kamski-js/core/node"),
+    coreSqlite = aliasReplacement(alias, "@kamski-js/core/sqlite"),
+    internalContent = aliasReplacement(alias, "@kamski-js/frontend/internal/content");
+  if (backend !== null) {
+    serverOnlyPaths.push(...variantPaths(dirname(backend)));
+  }
+  if (frontendNode !== null) {
+    serverOnlyPaths.push(...variantPaths(dirname(frontendNode)));
+  }
+  if (frontendSqlite !== null) {
+    serverOnlyPaths.push(...variantPaths(dirname(frontendSqlite)));
+  }
+  if (frontendInternal !== null) {
+    const internalDir = join(dirname(frontendInternal), "internal");
+    serverOnlyPaths.push(...variantPaths(frontendInternal), ...variantPaths(internalDir));
+  }
+  if (coreNode !== null) {
+    serverOnlyPaths.push(...variantPaths(coreNode));
+  }
+  if (coreSqlite !== null) {
+    serverOnlyPaths.push(...variantPaths(coreSqlite));
+  }
+  if (internalContent !== null) {
+    allowedPaths.push(...variantPaths(internalContent));
+  }
+  return { ...options, allowedPaths, serverOnlyPaths };
 }
 
 function isInside(path: string, dir: string): boolean {
@@ -70,13 +135,59 @@ function resolveImportPath(bare: string, importer: string): string | null {
   return null;
 }
 
+const ENV_FILE = /^\.(?:env|dev\.vars)(?:\..*)?$/u;
+const CODE_FILE = /\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/u;
+const EMBEDDING_QUERY = /(?:^|&)(?:raw|url|inline)(?:&|=|$)/u;
+
+function resolvedServerOnlyReason(resolved: string, options: ClientBoundaryOptions): string | null {
+  if ((options.allowedPaths ?? []).some((allowed) => stem(allowed) === stem(resolved))) {
+    return null;
+  }
+  if (
+    (options.serverOnlyPaths ?? []).some(
+      (serverOnly) => isInside(resolved, serverOnly) || stem(serverOnly) === stem(resolved),
+    )
+  ) {
+    return "the resolved path is a server-only entry point";
+  }
+  const normalized = resolved.split(sep).join("/");
+  if (normalized.includes("/@kamski-js/backend/")) {
+    return "the resolved path is a server-only entry point";
+  }
+  if (/\/@kamski-js\/frontend\/(?:src|dist)\/server\//u.test(normalized)) {
+    return "the framework server entry is not a browser module";
+  }
+  if (
+    /\/@kamski-js\/(?:core|frontend)\/(?:src|dist)\/sqlite\//u.test(normalized) ||
+    /\/@kamski-js\/core\/(?:src|dist)\/(?:node|sqlite)\./u.test(normalized) ||
+    /\/@kamski-js\/frontend\/(?:src|dist)\/internal\./u.test(normalized)
+  ) {
+    return "the resolved path is a server-only entry point";
+  }
+  if (
+    /\/@kamski-js\/frontend\/(?:src|dist)\/internal\//u.test(normalized) &&
+    !/\/@kamski-js\/frontend\/(?:src|dist)\/internal\/content\./u.test(normalized)
+  ) {
+    return "the resolved path is a server-only entry point";
+  }
+  return null;
+}
+
 function forbiddenReason(
   source: string,
   importer: string,
   options: ClientBoundaryOptions,
 ): string | null {
-  const bare = source.replace(/\?.*$/u, ""),
+  const queryAt = source.indexOf("?"),
+    bare = queryAt === -1 ? source : source.slice(0, queryAt),
+    query = queryAt === -1 ? "" : source.slice(queryAt + 1),
     head = bare.includes("/") ? bare.slice(0, bare.indexOf("/")) : bare;
+  if (ENV_FILE.test(basename(bare))) {
+    return "environment files stay on the server";
+  }
+  if (EMBEDDING_QUERY.test(query) && CODE_FILE.test(bare)) {
+    return "raw, url, and inline imports of code files embed the file contents in the browser bundle";
+  }
   if (bare.startsWith("node:") || NODE_BUILTINS.has(head)) {
     return `Node.js builtin "${source}" is not available in the browser`;
   }
@@ -87,16 +198,18 @@ function forbiddenReason(
   if (resolved === null) {
     return null;
   }
+  const serverOnly = resolvedServerOnlyReason(resolved, options);
+  if (serverOnly !== null) {
+    return serverOnly;
+  }
   if (isInside(resolved, options.endpointsAbsDir)) {
     return "endpoint declarations run on the server";
   }
-  const stem = resolved.replace(/\.(?:ts|tsx|js|jsx|mts|mjs)$/u, "");
-  if (stem === options.serverFile?.replace(/\.(?:ts|tsx|js|jsx|mts|mjs)$/u, "")) {
+  const resolvedStem = stem(resolved);
+  if (resolvedStem === (options.serverFile === null ? null : stem(options.serverFile))) {
     return "the server declaration file runs on the server";
   }
-  if (
-    stem === join(options.root, options.contentFile).replace(/\.(?:ts|tsx|js|jsx|mts|mjs)$/u, "")
-  ) {
+  if (resolvedStem === stem(join(options.root, options.contentFile))) {
     return "the content declaration file runs at build time";
   }
   if (resolved.endsWith(".workers.ts") || resolved.endsWith(".workers.js")) {
@@ -109,13 +222,22 @@ function forbiddenReason(
       return `generated module ".kamski/${generated}" is not a browser module`;
     }
   }
-  if (
-    resolved.includes(`${sep}server${sep}`) &&
-    resolved.includes(`${sep}@kamski-js${sep}frontend${sep}`)
-  ) {
-    return "the framework server entry is not a browser module";
-  }
   return null;
+}
+
+const ENV_REFERENCE = /\b(?:import\.meta\.env|process\.env)\b/u;
+
+export function assertClientModule(args: { code: string; id: string }): void {
+  const id = args.id.replace(/\?.*$/u, "");
+  if (id.split(sep).includes("node_modules") || !CODE_FILE.test(id) || id.endsWith(".json")) {
+    return;
+  }
+  const reference = ENV_REFERENCE.exec(args.code);
+  if (reference !== null) {
+    throw new Error(
+      `kamski build: the browser bundle must not read environment values (${reference[0]} in ${id}): environment values stay on the server, and public values reach browser code through page props or the generated client in .kamski/client.ts`,
+    );
+  }
 }
 
 export function assertClientImport(args: {
@@ -140,6 +262,10 @@ export function clientBoundaryPlugin(options: ClientBoundaryOptions): Plugin {
     name: "kamski-client-boundary",
     resolveId(source: string, importer: string | undefined): null {
       assertClientImport({ importer, options, source });
+      return null;
+    },
+    transform(code: string, id: string): null {
+      assertClientModule({ code, id });
       return null;
     },
   };

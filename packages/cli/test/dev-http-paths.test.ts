@@ -41,7 +41,7 @@ describe("createRequestHandler path handling", () => {
     }
   });
 
-  it("delegates island directory requests to vite", async () => {
+  it("serves island directory requests through the vite transform", async () => {
     const vite = {
       middlewares: (
         _req: unknown,
@@ -55,7 +55,7 @@ describe("createRequestHandler path handling", () => {
       },
       transformRequest: async () => {
         await Promise.resolve();
-        return { code: "" };
+        return { code: "vite-served" };
       },
     };
     const { server, port } = await startFakeServer(fakeModule(), { vite });
@@ -63,6 +63,62 @@ describe("createRequestHandler path handling", () => {
       const res = await fetch(`http://127.0.0.1:${port}/islands/Counter.tsx`);
       expect(res.status).toBe(200);
       expect(await res.text()).toBe("vite-served");
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  it("falls back to the vite middleware when a module transform returns nothing", async () => {
+    const vite = {
+      middlewares: (
+        _req: unknown,
+        res: {
+          writeHead(status: number, headers: Record<string, string>): void;
+          end(body: string): void;
+        },
+      ): void => {
+        res.writeHead(200, { "content-type": "text/plain" });
+        res.end("vite-served");
+      },
+      transformRequest: async () => {
+        await Promise.resolve();
+        return null;
+      },
+    };
+    const { server, port } = await startFakeServer(fakeModule(), { vite });
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/islands/Counter.tsx`);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe("vite-served");
+    } finally {
+      await closeServer(server);
+    }
+  });
+
+  it("serves direct css and head module requests through the vite transform", async () => {
+    const vite = {
+      middlewares: (_req: unknown, _res: unknown, next: () => void): void => {
+        next();
+      },
+      transformRequest: async (url: string) => {
+        await Promise.resolve();
+        return { code: `code for ${url}` };
+      },
+    };
+    const { server, port } = await startFakeServer(fakeModule(), { vite });
+    try {
+      const css = await fetch(`http://127.0.0.1:${port}/islands/style.css?direct`);
+      expect(css.status).toBe(200);
+      expect(css.headers.get("content-type")).toContain("text/css");
+      expect(await css.text()).toContain("/islands/style.css?direct");
+      const spaced = await fetch(`http://127.0.0.1:${port}/islands/my%20file.tsx`);
+      expect(await spaced.text()).toContain("/islands/my file.tsx");
+      const broken = await fetch(`http://127.0.0.1:${port}/islands/%E0%A4%A.tsx`);
+      expect(await broken.text()).toContain("/islands/%E0%A4%A.tsx");
+      const head = await fetch(`http://127.0.0.1:${port}/@id/preact`, { method: "HEAD" });
+      expect(head.status).toBe(200);
+      expect(head.headers.get("content-type")).toContain("text/javascript");
+      expect(await head.text()).toBe("");
     } finally {
       await closeServer(server);
     }
