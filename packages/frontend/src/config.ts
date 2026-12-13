@@ -1,5 +1,5 @@
-import type { OpenApiOptions } from "@kamski-js/backend";
-import { isRecord } from "./record.ts";
+import type { OpenApiOptions } from "@kamski-js/core";
+import { isRecord } from "@kamski-js/core/internal";
 import { validateCspConfig, type CspConfig } from "./routing/csp.ts";
 import {
   canonicalLocaleTag,

@@ -1,5 +1,5 @@
-import { mediaEssence } from "../media-type.ts";
-import type { Schema } from "../validation/schema.ts";
+import { mediaEssence } from "@kamski-js/core/internal";
+import type { Schema } from "@kamski-js/core";
 import { isRawOutput, json, type Endpoint } from "./endpoint.ts";
 
 function declaredShape(

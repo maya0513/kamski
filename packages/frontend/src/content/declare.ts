@@ -1,5 +1,5 @@
-import { makeSchema, type Schema } from "@kamski-js/backend";
-import { isRecord } from "../record.ts";
+import { makeSchema, type Schema } from "@kamski-js/core";
+import { isRecord } from "@kamski-js/core/internal";
 
 export type CollectionType = "content" | "data";
 

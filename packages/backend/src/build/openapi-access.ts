@@ -1,6 +1,6 @@
 import { isRawOutput, type RawOutput } from "../endpoints/endpoint.ts";
 import type { Requirement } from "../endpoints/requirements.ts";
-import type { Schema } from "../validation/schema.ts";
+import type { Schema } from "@kamski-js/core";
 import { schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
 
 export interface DeclaredResponsePart {

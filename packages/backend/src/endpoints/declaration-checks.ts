@@ -1,6 +1,14 @@
-import type { Segment } from "../routing/path.ts";
-import type { Schema, SchemaDescription } from "../validation/schema.ts";
-import { isMultipartBody, isRawOutput, type MultipartBody, type RawOutput } from "./outputs.ts";
+import {
+  type BodyFieldShape,
+  isMultipartBody,
+  isRawOutput,
+  type MultipartBody,
+  type RawOutput,
+  type Schema,
+  type SchemaDescription,
+  type Segment,
+} from "@kamski-js/core";
+
 import type { Requirement } from "./requirements.ts";
 
 export {
@@ -202,11 +210,7 @@ export function assertFilePlacement(
   }
 }
 
-export interface BodyFieldShape {
-  array?: boolean;
-  kind?: string;
-  required?: boolean;
-}
+export type { BodyFieldShape } from "@kamski-js/core";
 
 export function hasUndescribedBody(
   body: Schema<unknown> | MultipartBody<Schema<unknown>> | undefined,

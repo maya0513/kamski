@@ -1,12 +1,11 @@
+import { ExpiryTracker } from "@kamski-js/core/internal";
+import { migrateSqliteSchema, openSqliteDriver } from "@kamski-js/core/sqlite";
 import {
   decodeSessionRow,
-  ExpiryTracker,
   type SessionStore,
   type SessionStoreEntry,
   type SessionStoreSetOptions,
 } from "../session-store.ts";
-import { openSqliteDriver } from "./driver.ts";
-import { migrateSqliteSchema } from "./schema.ts";
 
 export interface SqliteSessionStoreOptions {
   path: string;

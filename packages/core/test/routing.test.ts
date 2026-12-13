@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vite-plus/test";
+import { arrayFieldKeys, matchSegments, queryRecord, splitPath } from "../src/routing/match.ts";
+import { parsePath } from "../src/routing/path.ts";
+import { v } from "../src/validation/composite.ts";
+import { makeSchema } from "../src/validation/schema.ts";
+
+describe("parsePath", () => {
+  it("parses static, param, and rest segments", () => {
+    expect(parsePath("/")).toEqual([]);
+    expect(parsePath("/items/[id]/[...rest]")).toEqual([
+      { kind: "static", value: "items" },
+      { kind: "param", name: "id" },
+      { kind: "rest", name: "rest" },
+    ]);
+  });
+
+  it("rejects malformed paths", () => {
+    expect(() => parsePath("items")).toThrow('path must start with "/"');
+    expect(() => parsePath("/[1bad]")).toThrow("invalid param name");
+    expect(() => parsePath("/[...1bad]")).toThrow("invalid param name");
+    expect(() => parsePath("/[id]/[id]")).toThrow("duplicate param name");
+    expect(() => parsePath("/[rest]/[...rest]")).toThrow("duplicate param name");
+    expect(() => parsePath("/a[b")).toThrow("malformed segment");
+    expect(() => parsePath("/a]b")).toThrow("malformed segment");
+    expect(() => parsePath("/[...rest]/tail")).toThrow("rest segment must be last");
+  });
+});
+
+describe("splitPath", () => {
+  it("splits and decodes segments", () => {
+    expect(splitPath("/")).toEqual([]);
+    expect(splitPath("/items/a%20b/")).toEqual(["items", "a b"]);
+    expect(splitPath("//items//x")).toEqual(["items", "x"]);
+  });
+
+  it("keeps broken escapes as written", () => {
+    expect(splitPath("/items/%zz")).toEqual(["items", "%zz"]);
+    expect(splitPath("/items/%E0%A4%A")).toEqual(["items", "%E0%A4%A"]);
+    expect(splitPath("/items/%E0%A4%41")).toEqual(["items", "%E0%A4%41"]);
+  });
+});
+
+describe("matchSegments", () => {
+  it("matches static and param segments", () => {
+    const pattern = parsePath("/items/[id]");
+    expect(matchSegments(pattern, ["items", "42"])).toEqual({ id: "42" });
+    expect(matchSegments(pattern, ["items"])).toBeNull();
+    expect(matchSegments(pattern, ["other", "42"])).toBeNull();
+    expect(matchSegments(pattern, ["items", "42", "extra"])).toBeNull();
+    expect(matchSegments(parsePath("/items"), ["items"])).toEqual({});
+  });
+
+  it("matches rest segments including the empty rest", () => {
+    const pattern = parsePath("/files/[...path]");
+    expect(matchSegments(pattern, ["files", "a", "b"])).toEqual({ path: "a/b" });
+    expect(matchSegments(pattern, ["files"])).toEqual({ path: "" });
+  });
+
+  it("rejects control characters in params and rest parts", () => {
+    expect(matchSegments(parsePath("/items/[id]"), ["items", "ab"])).toBeNull();
+    expect(matchSegments(parsePath("/files/[...path]"), ["files", "a", "b"])).toBeNull();
+  });
+});
+
+describe("arrayFieldKeys and queryRecord", () => {
+  it("finds array fields through optional and union wrappers", () => {
+    const stringArray = v.array(v.string());
+    const schema = v.object({
+      plain: v.string(),
+      tags: stringArray,
+      maybe: v.optional(stringArray),
+      either: v.union([stringArray, v.string()]),
+      other: v.union([v.string(), v.number()]),
+    });
+    expect([...arrayFieldKeys(schema)].toSorted()).toEqual(["either", "maybe", "tags"]);
+  });
+
+  it("answers an empty set for non-object and array-free schemas", () => {
+    expect(arrayFieldKeys(v.string()).size).toBe(0);
+    const plainObject = v.object({ a: v.string() });
+    expect(arrayFieldKeys(plainObject).size).toBe(0);
+    const bare = makeSchema<string>((value) =>
+      typeof value === "string" ? { ok: true, value } : { issues: [], ok: false },
+    );
+    expect(arrayFieldKeys(bare).size).toBe(0);
+  });
+
+  it("collects repeated array keys and keeps the first scalar value", () => {
+    const url = new URL("http://localhost/?tag=a&tag=b&x=1&x=2");
+    expect(queryRecord(url, new Set(["tag"]))).toEqual({ tag: ["a", "b"], x: "1" });
+    expect(queryRecord(url)).toEqual({ tag: "a", x: "1" });
+    expect(queryRecord(new URL("http://localhost/"))).toEqual({});
+  });
+});

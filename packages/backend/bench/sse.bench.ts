@@ -1,6 +1,6 @@
 import { bench, group, run } from "mitata";
 import { createSseStream, formatSseEvent, sseResponse, typedSseResponse } from "../src/sse.ts";
-import { v } from "../src/validation/composite.ts";
+import { v } from "@kamski-js/core";
 
 const typedEvents = {
   discovery: v.object({

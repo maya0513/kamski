@@ -1,0 +1,46 @@
+import type { ServerResponse } from "node:http";
+import type { ListenOptions, ServerHandle } from "@kamski-js/core/node";
+import type { ViteDevServer } from "vite-plus";
+import type { KamskiConfig, Router, ServerEntryModule } from "@kamski-js/frontend/internal";
+
+export type { ServerHandle } from "@kamski-js/core/node";
+
+export interface DevServerStats {
+  broadcasts: number;
+  building: boolean;
+  builds: number;
+  dirty: boolean;
+  watchBatches: number;
+  watchFailures: number;
+}
+
+export interface DevServer extends ServerHandle {
+  stats: DevServerStats;
+}
+
+export type StartDevServerOptions = ListenOptions;
+
+export interface DevState {
+  config: KamskiConfig;
+  module: ServerEntryModule;
+  pages: Router<string>;
+  hasNotfound: boolean;
+  hasError: boolean;
+  feeds: ReadonlyMap<string, string>;
+}
+
+export interface DevContext {
+  root: string;
+  workDir: string;
+  assetsDir: string;
+  bundleFile: string;
+  config: KamskiConfig;
+  status: { state: DevState } | { error: string };
+  stamp: number;
+  clients: Set<ServerResponse>;
+  vite: ViteDevServer | null;
+  workersVariants: number;
+  contentDirs: string[];
+  pageCacheGeneration: string;
+  stats: DevServerStats;
+}

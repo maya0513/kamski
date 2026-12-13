@@ -1,5 +1,5 @@
-import type { DispatchHooks } from "@kamski-js/backend";
-import { isRecord } from "./record.ts";
+import type { DispatchHooks } from "@kamski-js/core";
+import { isRecord } from "@kamski-js/core/internal";
 import {
   assertPageCacheStoreDeclaration,
   type PageCacheStoreDeclaration,

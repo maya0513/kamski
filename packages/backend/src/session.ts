@@ -1,6 +1,6 @@
 import type { Requirement } from "./endpoints/endpoint.ts";
 import { createSessionRequirements } from "./session-requirements.ts";
-import { queueResponseSetCookie } from "./endpoints/queued-cookies.ts";
+import { queueResponseSetCookie } from "@kamski-js/core/internal";
 import {
   createCsrfVerifier,
   createSessionCookies,

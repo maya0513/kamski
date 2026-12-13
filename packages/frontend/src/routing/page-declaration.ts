@@ -1,4 +1,4 @@
-import { isRecord } from "../record.ts";
+import { isRecord } from "@kamski-js/core/internal";
 import type { LoadFunction, LoadProps, LoadResult, PageCacheDeclaration } from "./load.ts";
 import type {
   PageMetaDeclaration,

@@ -4,7 +4,7 @@ import {
   imageFormatFromPath,
   importCodecModule,
   readCodecWasm,
-} from "../src/build/image-codecs.ts";
+} from "../src/image-codecs.ts";
 import type { DecodedImage } from "../src/render/image.ts";
 
 function solidImage(width: number, height: number): DecodedImage {

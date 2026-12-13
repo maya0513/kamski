@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { D1DatabaseLike } from "@kamski-js/backend";
+import type { D1DatabaseLike } from "@kamski-js/core";
 import { createD1PageCacheStore } from "../src/routing/page-cache-d1.ts";
 import { createD1Compat, type D1Compat } from "./d1-compat.ts";
 import { cachedPage } from "./page-cache-contract.ts";

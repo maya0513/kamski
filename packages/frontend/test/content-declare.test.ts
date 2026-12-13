@@ -1,4 +1,4 @@
-import { v } from "@kamski-js/backend";
+import { v } from "@kamski-js/core";
 import { describe, expect, it } from "vite-plus/test";
 import {
   assertCollectionDefinition,

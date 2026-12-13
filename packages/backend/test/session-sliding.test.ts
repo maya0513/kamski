@@ -11,7 +11,7 @@ import {
   type SessionManager,
   type SessionStore,
 } from "../src/index.ts";
-import { takeQueuedSetCookies } from "../src/endpoints/queued-cookies.ts";
+import { takeQueuedSetCookies } from "@kamski-js/core/internal";
 import { entryOf } from "./dispatch-helpers.ts";
 import {
   cookiePair,

@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import type { D1DatabaseLike, D1PreparedStatementLike, D1Value } from "@kamski-js/backend";
+import type { D1DatabaseLike, D1PreparedStatementLike, D1Value } from "@kamski-js/core";
 
 export interface D1CompatResult<T> {
   results: T[];

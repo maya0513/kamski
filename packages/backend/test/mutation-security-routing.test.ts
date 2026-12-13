@@ -6,8 +6,13 @@ import {
   defineRequirement,
   v,
 } from "../src/index.ts";
-import { applyQueuedSetCookies, queueResponseSetCookie } from "../src/endpoints/queued-cookies.ts";
-import { arrayFieldKeys, matchSegments } from "../src/routing/match.ts";
+import {
+  applyQueuedSetCookies,
+  arrayFieldKeys,
+  matchSegments,
+  queueResponseSetCookie,
+} from "@kamski-js/core/internal";
+
 import {
   cookieValue,
   createSigner,

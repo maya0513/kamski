@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { createMemorySessionStore, createSessionManager, type SessionStore } from "../src/index.ts";
-import { takeQueuedSetCookies } from "../src/endpoints/queued-cookies.ts";
+import { takeQueuedSetCookies } from "@kamski-js/core/internal";
 import {
   cookiePair,
   manager,

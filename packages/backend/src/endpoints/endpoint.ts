@@ -1,4 +1,17 @@
-import { parsePath, type Segment } from "../routing/path.ts";
+import {
+  isMultipartBody,
+  isRawOutput,
+  isSseOutput,
+  type MultipartBody,
+  parsePath,
+  type RawOutput,
+  type Schema,
+  type Segment,
+  type SseErrorData,
+  type SseEventOf,
+  type SseOutput,
+  type WithResponse,
+} from "@kamski-js/core";
 import {
   assertCoercePlacement,
   assertDeclaredResponses,
@@ -12,18 +25,7 @@ import {
   endpointContext,
   requirementDependenciesProblem,
 } from "./declaration-checks.ts";
-import type { Schema } from "../validation/schema.ts";
-import {
-  isMultipartBody,
-  isRawOutput,
-  isSseOutput,
-  type MultipartBody,
-  type RawOutput,
-  type SseErrorData,
-  type SseEventOf,
-  type SseOutput,
-  type WithResponse,
-} from "./outputs.ts";
+
 import type { DeclaredResponses, Requirement, ResolvedValues } from "./requirements.ts";
 
 export {
@@ -43,7 +45,7 @@ export {
   type SseOptions,
   type SseOutput,
   type WithResponse,
-} from "./outputs.ts";
+} from "@kamski-js/core";
 
 export { json } from "./json.ts";
 export { defineRequirement } from "./requirements.ts";

@@ -30,7 +30,7 @@ without the workerd and celld smokes, since the host tool owns the runtime.
 
 | App | Combination | Shape |
 | --- | --- | --- |
-| `interop-hono/` | Hono hosting `@kamski-js/backend` | Hono owns `/` and `/host/health`; a catch-all `/api/*` route hands requests to the kamski dispatcher and falls through to the host 404 on no match. Notes API with an API-key requirement; served through the backend Node adapter |
+| `interop-hono/` | Hono hosting `@kamski-js/backend` | Hono owns `/` and `/host/health`; a catch-all `/api/*` route hands requests to the kamski dispatcher and falls through to the host 404 on no match. Notes API with an API-key requirement; served through the core Node adapter |
 | `interop-astro/` | Astro hosting `@kamski-js/backend` | Astro server output with the Node standalone adapter; the catch-all endpoint route `src/pages/api/[...path].ts` hands `/api/*` to the dispatcher. The page and the API share one in-memory context |
 | `interop-tailwind/` | Tailwind CSS in a kamski app | The Tailwind CLI generates `public/style.css` from `styles/input.css` before `kamski build` copies it to the output; the dev script runs the Tailwind watcher beside `kamski dev` |
 | `interop-openapi/` | Generated OpenAPI through `openapi-typescript` | `generateOpenApi` output is fed to the external type generator, and exact type-equality assertions pin the generated types against `EndpointCallInput` / `EndpointCallOutput` of the declarations |

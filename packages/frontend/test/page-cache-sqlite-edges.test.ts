@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
-import { enableWalMode, type SqliteDriver } from "../src/sqlite/driver.ts";
-import { migrateSqliteSchema } from "../src/sqlite/schema.ts";
+import { enableWalMode, migrateSqliteSchema, type SqliteDriver } from "@kamski-js/core/sqlite";
+
 import { createSqlitePageCacheStore, type SqlitePageCacheStore } from "../src/sqlite/store.ts";
 import { cachedPage } from "./page-cache-contract.ts";
 
@@ -274,7 +274,7 @@ function recordingDriver(
           }
           return current === undefined ? undefined : { version: current };
         },
-        run: (): void => {},
+        run: (): number => 0,
       }),
       transact: (work: () => void): void => {
         execs.push("BEGIN IMMEDIATE");

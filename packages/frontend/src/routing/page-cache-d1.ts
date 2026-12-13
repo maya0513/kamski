@@ -1,11 +1,13 @@
-import type { D1DatabaseLike, D1Value } from "@kamski-js/backend";
+import type { D1DatabaseLike, D1Value } from "@kamski-js/core";
 import {
   checkSchemaVersion,
+  earliestFromD1Batch,
+  ExpiryTracker,
   SCHEMA_VERSION_SELECT_SQL,
   SCHEMA_VERSION_UPSERT_SQL,
   SCHEMA_VERSIONS_CREATE_SQL,
-} from "../schema-version.ts";
-import { earliestFromD1Batch, ExpiryTracker } from "./expiry-tracker.ts";
+} from "@kamski-js/core/internal";
+
 import {
   assertTagGenerations,
   decodeCachedPageRow,

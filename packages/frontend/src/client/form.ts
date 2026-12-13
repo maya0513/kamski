@@ -1,4 +1,4 @@
-import type { FileValue, FileValueBrand } from "@kamski-js/backend";
+import type { FileValue, FileValueBrand } from "@kamski-js/core";
 import { ValidationError, type ValidationIssue } from "./api-error.ts";
 import type { ApiBodyField, ApiCallInput } from "./api-types.ts";
 

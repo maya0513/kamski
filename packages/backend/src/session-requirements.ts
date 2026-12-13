@@ -1,11 +1,11 @@
-import { v } from "./validation/composite.ts";
+import { v } from "@kamski-js/core";
 import {
   json,
   defineRequirement,
   type Requirement,
   type RequirementResult,
 } from "./endpoints/endpoint.ts";
-import { queueResponseSetCookie } from "./endpoints/queued-cookies.ts";
+import { queueResponseSetCookie } from "@kamski-js/core/internal";
 import { CSRF_TOKEN_HEADER } from "./session-cookies.ts";
 import type { Session, SessionContext } from "./session.ts";
 

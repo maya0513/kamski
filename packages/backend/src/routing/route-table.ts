@@ -6,7 +6,7 @@ import {
   requirementDependenciesProblem,
   type Endpoint,
 } from "../endpoints/endpoint.ts";
-import type { Segment } from "./path.ts";
+import type { Segment } from "@kamski-js/core";
 
 export interface DiscoveredEndpoint {
   endpoint: Endpoint;

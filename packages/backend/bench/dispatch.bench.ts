@@ -3,7 +3,7 @@ import { entryOf } from "./helpers.ts";
 import { createMemoryCtx } from "../test/memory-ctx.ts";
 import { dispatchRequest, type RouteEntry } from "../src/endpoints/dispatch.ts";
 import { defineEndpoint, json, defineRequirement } from "../src/endpoints/endpoint.ts";
-import { v } from "../src/validation/composite.ts";
+import { v } from "@kamski-js/core";
 
 interface BenchUser {
   name: string;

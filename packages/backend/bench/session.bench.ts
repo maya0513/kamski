@@ -5,7 +5,7 @@ import { dispatchRequest, type RouteEntry } from "../src/endpoints/dispatch.ts";
 import { defineEndpoint } from "../src/endpoints/endpoint.ts";
 import { createSessionManager } from "../src/session.ts";
 import { createMemorySessionStore } from "../src/session-store.ts";
-import { v } from "../src/validation/composite.ts";
+import { v } from "@kamski-js/core";
 
 const manager = createSessionManager<{ name: string }>({
   secret: "bench-secret-bench-secret-bench-0123456789",

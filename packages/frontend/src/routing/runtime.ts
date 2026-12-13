@@ -1,5 +1,5 @@
 import type { KamskiConfig } from "../config.ts";
-import type { DispatchHooks } from "@kamski-js/backend";
+import type { DispatchHooks } from "@kamski-js/core";
 import type { Middleware } from "./middleware.ts";
 import {
   applyMiddleware,

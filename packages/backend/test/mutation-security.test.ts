@@ -9,7 +9,7 @@ import {
   withResponse,
 } from "../src/index.ts";
 import { readBodyValue } from "../src/endpoints/body.ts";
-import { applyQueuedSetCookies, queueResponseSetCookie } from "../src/endpoints/queued-cookies.ts";
+import { applyQueuedSetCookies, queueResponseSetCookie } from "@kamski-js/core/internal";
 import { entryOf } from "./dispatch-helpers.ts";
 import { cookiePair, manager, requestWithCookie } from "./session-helpers.ts";
 

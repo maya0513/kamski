@@ -5,7 +5,7 @@ import type {
   ContentAccess,
   Reference,
 } from "./declare.ts";
-import { isRecord } from "../record.ts";
+import { isRecord } from "@kamski-js/core/internal";
 
 interface RuntimeEntry {
   readonly id: string;

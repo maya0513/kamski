@@ -52,16 +52,6 @@ export default defineConfig({
       },
     },
     {
-      // 実行時検査が型の根拠であり、表明は推論の接続点に限る。
-      // 検証ライブラリ v は値と型名前空間を同名で持つため宣言マージが要る。
-      files: ["src/validation/composite.ts"],
-      rules: {
-        "typescript/no-unsafe-type-assertion": "off",
-        "no-redeclare": "off",
-        "typescript/no-namespace": "off",
-      },
-    },
-    {
       // セッション保存のメモリ実装と、Promise を返すだけの委譲は非同期の契約への同期実装である。
       files: ["src/session-store.ts", "src/session.ts", "src/session-cookies.ts"],
       rules: {
@@ -111,18 +101,6 @@ export default defineConfig({
       },
     },
     {
-      // Node の http が必ず設定する値の表明と、順序が契約の逐次書き込みのための解禁。
-      files: ["src/server/node.ts"],
-      rules: {
-        "typescript/no-unsafe-type-assertion": "off",
-        "typescript/non-nullable-type-assertion-style": "off",
-        "no-await-in-loop": "off",
-        "no-void": "off",
-        "require-await": "off",
-        "typescript/require-await": "off",
-      },
-    },
-    {
       // ハンドラが用意したストリームを取り出す箇所があるため。
       files: ["test/node.test.ts"],
       rules: {
@@ -136,15 +114,6 @@ export default defineConfig({
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
         "no-await-in-loop": "off",
-      },
-    },
-    {
-      // 長さを確認済みのセグメントへの添字アクセスが境界に要る。
-      files: ["src/routing/match.ts"],
-      rules: {
-        "typescript/no-unsafe-type-assertion": "off",
-        "typescript/non-nullable-type-assertion-style": "off",
-        "unicorn/prefer-code-point": "off",
       },
     },
     {
@@ -170,7 +139,7 @@ export default defineConfig({
       // ベンチだけ scripts に無いためここで足す。
       bench: {
         command:
-          "node bench/body.bench.ts && node bench/dispatch.bench.ts && node bench/hooks.bench.ts && node bench/openapi.bench.ts && node bench/session.bench.ts && node bench/session-store.bench.ts && node bench/sse.bench.ts && node bench/validator.bench.ts",
+          "node bench/body.bench.ts && node bench/dispatch.bench.ts && node bench/hooks.bench.ts && node bench/openapi.bench.ts && node bench/session.bench.ts && node bench/session-store.bench.ts && node bench/sse.bench.ts",
       },
     },
   },

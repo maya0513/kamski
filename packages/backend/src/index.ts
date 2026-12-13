@@ -52,7 +52,7 @@ export type {
   RouteEntry,
   Segment,
 } from "./endpoints/dispatch.ts";
-export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "./server/hooks.ts";
+export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "@kamski-js/core/internal";
 export { generateOpenApi } from "./build/openapi.ts";
 export type { JsonSchema, OpenApiOptions } from "./build/openapi.ts";
 export {
@@ -100,8 +100,8 @@ export type {
 export { createMemorySessionStore } from "./session-store.ts";
 export type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "./session-store.ts";
 export type { SlidingExpirationOptions } from "./session-sliding.ts";
-export { v } from "./validation/composite.ts";
-export { makeSchema } from "./validation/schema.ts";
+export { v } from "@kamski-js/core";
+export { makeSchema } from "@kamski-js/core";
 export type {
   FileOptions,
   FileValue,
@@ -120,5 +120,5 @@ export type {
   StandardSchema,
   StandardSchemaProps,
   StringOptions,
-} from "./validation/schema.ts";
-export type { ArrayOptions, InferInputObject, InferObject, Shape } from "./validation/composite.ts";
+} from "@kamski-js/core";
+export type { ArrayOptions, InferInputObject, InferObject, Shape } from "@kamski-js/core";

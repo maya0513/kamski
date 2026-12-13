@@ -1,4 +1,4 @@
-import { isRecord } from "../record.ts";
+import { isRecord } from "@kamski-js/core/internal";
 import type { LoadFunction, PageCacheDeclaration, ReadonlyCtx } from "./load.ts";
 import { addPageRoute, patternFor as pagePatternFor } from "./manifest-pages.ts";
 import { sortByPattern } from "./router.ts";

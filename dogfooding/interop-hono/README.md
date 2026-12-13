@@ -7,7 +7,7 @@ to the host 404 when the dispatcher reports no match.
 
 The notes API lists and reads notes publicly and creates notes behind an
 `x-api-key` requirement. The server entry serves Hono's `fetch` handler
-through the backend package's Node adapter (`@kamski-js/backend/node`), so no
+through the core package's Node adapter (`@kamski-js/core/node`), so no
 separate Node adapter for Hono is needed.
 
 ```sh
