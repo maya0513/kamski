@@ -6,7 +6,7 @@ export const page = definePage({
 getStaticPaths(_context: StaticPathsContext) {
   return [{ params: { slug: "one" } }];
 },
-mode: "ssg",
+render: "static",
 load({ params }: LoadContext) {
   const slug = params.slug;
   const label = slug === undefined ? undefined : labels[slug];

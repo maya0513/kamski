@@ -16,7 +16,7 @@ const fakeEntryModule = (overrides: Record<string, unknown> = {}): Record<string
   islandTriggers: { Counter: "load", Static: "none" },
   middleware: null,
   openApiDocument: null,
-  pageModes: {},
+  pageDeclarations: {},
   renderAll: async (): Promise<never[]> => {
     await Promise.resolve();
     return [];
@@ -79,8 +79,8 @@ describe("assertServerEntryModule", () => {
     expect(() => assertServerEntryModule(fakeEntryModule({ bindEnv: 1 }))).toThrow(
       "kamski server entry bindEnv must be a function",
     );
-    expect(() => assertServerEntryModule(fakeEntryModule({ pageModes: null }))).toThrow(
-      "kamski server entry pageModes must be an object",
+    expect(() => assertServerEntryModule(fakeEntryModule({ pageDeclarations: null }))).toThrow(
+      "kamski server entry pageDeclarations must be an object",
     );
     expect(() => assertServerEntryModule(fakeEntryModule({ endpointList: {} }))).toThrow(
       "kamski server entry endpointList must be an array",

@@ -6,19 +6,11 @@ import {
   generateCspNonce,
   headersFileRules,
   htmlHeaders,
-  outcomeToResponse,
   resolveConfig,
   staticContentSecurityPolicy,
   staticHeaders,
   validateCspConfig,
 } from "../src/internal.ts";
-
-import { fakeEntry, rendered } from "./runtime-helpers.ts";
-
-async function* streamBody(chunk: string): AsyncGenerator<string, [], undefined> {
-  yield chunk;
-  return [];
-}
 
 const DEFAULT_POLICY =
   "default-src 'self'; script-src 'self' 'nonce-abc'; style-src 'self' 'unsafe-inline'; " +
@@ -302,91 +294,30 @@ describe("document tail script nonces", () => {
     expect(tail.match(/nonce="abc"/gu)).toHaveLength(3);
   });
 
+  it("emits the loader for a browser-rendered page without islands", () => {
+    const tail = documentTail({
+      clientPage: true,
+      loaderSrc: "/assets/client.js",
+      page: { bodyHtml: "", islands: [] },
+      scriptNonce: "abc",
+      title: "T",
+    });
+    expect(tail).toContain('<script type="module" src="/assets/client.js" nonce="abc"></script>');
+    expect(tail).not.toContain("data-kamski-payload");
+  });
+
+  it("requires a loader source for a browser-rendered page", () => {
+    expect(() =>
+      documentTail({
+        clientPage: true,
+        page: { bodyHtml: "", islands: [] },
+        title: "T",
+      }),
+    ).toThrow("loaderSrc is required when the page renders in the browser");
+  });
+
   it("leaves static tails without a nonce attribute", () => {
     const tail = documentTail({ loaderSrc: "/assets/client.js", page, title: "T" });
     expect(tail).not.toContain("nonce=");
-  });
-});
-
-describe("page responses under the framework policy", () => {
-  const renderer = fakeEntry();
-
-  it("generates a fresh nonce per document response and stamps its scripts", async () => {
-    const options = {
-      config: resolveConfig({ clientNavigation: true }),
-      hasNotfound: false,
-      loaderSrc: "/assets/client.js",
-      outcome: rendered("T", "body"),
-      renderer,
-    };
-    const first = await outcomeToResponse(options),
-      second = await outcomeToResponse(options);
-    const firstPolicy = first?.headers.get("content-security-policy") ?? "",
-      secondPolicy = second?.headers.get("content-security-policy") ?? "",
-      firstNonce = /'nonce-(?<nonce>[^']+)'/u.exec(firstPolicy)?.groups?.nonce;
-    expect(firstNonce).toMatch(/^[A-Za-z0-9_-]{22}$/u);
-    expect(secondPolicy).not.toBe(firstPolicy);
-    expect(await first?.text()).toContain(`nonce="${firstNonce}"`);
-  });
-
-  it("serves documents without a policy or nonce when csp is false", async () => {
-    const response = await outcomeToResponse({
-      config: resolveConfig({ clientNavigation: true, csp: false }),
-      hasNotfound: false,
-      loaderSrc: "/assets/client.js",
-      outcome: rendered("T", "body"),
-      renderer,
-    });
-    expect(response?.headers.get("content-security-policy")).toBeNull();
-    expect(await response?.text()).not.toContain("nonce=");
-  });
-
-  it("keeps the streaming nonce from the render result in header and tail", async () => {
-    const response = await outcomeToResponse({
-      config: resolveConfig({ clientNavigation: true }),
-      hasNotfound: false,
-      loaderSrc: "/assets/client.js",
-      outcome: {
-        stream: {
-          body: streamBody('<script nonce="stream-nonce">swap()</script>'),
-          meta: undefined,
-          nonce: "stream-nonce",
-          title: "T",
-        },
-      },
-      renderer,
-    });
-    expect(response?.headers.get("content-security-policy")).toContain("'nonce-stream-nonce'");
-    const text = await response?.text();
-    expect(text).toContain('<script nonce="stream-nonce">swap()</script>');
-    expect(text).toContain('src="/assets/client.js" nonce="stream-nonce"');
-  });
-
-  it("generates the streaming nonce at response time when the result carries none", async () => {
-    const response = await outcomeToResponse({
-      config: resolveConfig({ clientNavigation: true }),
-      dev: true,
-      hasNotfound: false,
-      loaderSrc: "/assets/client.js",
-      outcome: { stream: { body: streamBody("<p>hi</p>"), meta: undefined, title: "T" } },
-      renderer,
-    });
-    const policy = response?.headers.get("content-security-policy") ?? "",
-      nonce = /'nonce-(?<nonce>[^']+)'/u.exec(policy)?.groups?.nonce;
-    expect(nonce).toBeTruthy();
-    expect(policy).toContain("connect-src 'self' ws: wss:");
-    expect(await response?.text()).toContain(`nonce="${nonce}"`);
-  });
-
-  it("streams without a policy or nonce when csp is false", async () => {
-    const response = await outcomeToResponse({
-      config: resolveConfig({ clientNavigation: true, csp: false }),
-      hasNotfound: false,
-      loaderSrc: "/assets/client.js",
-      outcome: { stream: { body: streamBody("<p>hi</p>"), meta: undefined, title: "T" } },
-      renderer,
-    });
-    expect(response?.headers.get("content-security-policy")).toBeNull();
-    expect(await response?.text()).not.toContain("nonce=");
   });
 });

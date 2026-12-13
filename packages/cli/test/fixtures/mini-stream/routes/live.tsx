@@ -2,7 +2,7 @@ import { definePage, AsyncBoundary } from "@kamski-js/frontend";
 import Note from "../islands/Note.tsx";
 
 export const page = definePage({
-mode: "ssr",
+render: "server",
 streaming: true,
 });
 

@@ -39,6 +39,7 @@ export interface DocumentOptions {
   page: RenderedPage;
   loaderSrc?: string;
   navigationSrc?: string | undefined;
+  clientPage?: boolean | undefined;
   meta?: PageMeta | undefined;
   scriptNonce?: string | undefined;
   alternates?: readonly { locale: string; href: string }[] | undefined;
@@ -81,17 +82,22 @@ export function documentTail(options: DocumentOptions): string {
   const { page } = options,
     nonce = options.scriptNonce === undefined ? "" : ` nonce="${escapeAttr(options.scriptNonce)}"`;
   let tail = "\n";
-  if (page.islands.length > 0) {
+  if (page.islands.length > 0 || options.clientPage === true) {
     if (options.loaderSrc === undefined) {
-      throw new Error("loaderSrc is required when the page has islands");
+      throw new Error(
+        page.islands.length > 0
+          ? "loaderSrc is required when the page has islands"
+          : "loaderSrc is required when the page renders in the browser",
+      );
     }
-    const serialized = JSON.stringify(page.islands),
-      payload = serialized.includes("<")
-        ? serialized.replaceAll("<", String.raw`\u003c`)
-        : serialized;
-    tail +=
-      `<script type="application/json" data-kamski-payload${nonce}>${payload}</script>\n` +
-      `<script type="module" src="${escapeAttr(options.loaderSrc)}"${nonce}></script>\n`;
+    if (page.islands.length > 0) {
+      const serialized = JSON.stringify(page.islands),
+        payload = serialized.includes("<")
+          ? serialized.replaceAll("<", String.raw`\u003c`)
+          : serialized;
+      tail += `<script type="application/json" data-kamski-payload${nonce}>${payload}</script>\n`;
+    }
+    tail += `<script type="module" src="${escapeAttr(options.loaderSrc)}"${nonce}></script>\n`;
   }
   if (options.navigationSrc !== undefined) {
     tail += `<script type="module" src="${escapeAttr(options.navigationSrc)}"${nonce}></script>\n`;

@@ -1,7 +1,7 @@
 import { definePage } from "@kamski-js/frontend";
 
 export const page = definePage({
-mode: "ssr",
+render: "server",
 });
 
 export default function Live() {

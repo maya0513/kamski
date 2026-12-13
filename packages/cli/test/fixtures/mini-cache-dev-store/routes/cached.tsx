@@ -1,7 +1,7 @@
 import { definePage } from "@kamski-js/frontend";
 
 export const page = definePage({
-mode: "ssr",
+render: "server",
 cache: { tags: ["numbers"], ttlSeconds: 60 },
 load() {
   const holder = globalThis as { kamskiDevCacheLoads?: number };

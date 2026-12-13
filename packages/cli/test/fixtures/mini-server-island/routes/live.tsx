@@ -3,7 +3,7 @@ import { definePage } from "@kamski-js/frontend";
 import Panel from "../islands/Panel.tsx";
 
 export const page = definePage({
-mode: "ssr",
+render: "server",
 });
 
 export default function Live() {

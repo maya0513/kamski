@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import {
   assertIslandDefaultExports,
-  assertNoPublicSsrCollisions,
+  assertNoPublicRuntimeCollisions,
   copyPublicFiles,
   isSkippedScanDirectory,
   islandFileHasDefaultExport,
@@ -29,33 +29,36 @@ describe("partitionRendered", () => {
   });
 });
 
-describe("assertNoPublicSsrCollisions", () => {
-  it("accepts files that do not sit on an ssr page path", () => {
+describe("assertNoPublicRuntimeCollisions", () => {
+  it("accepts files that do not sit on a runtime page path", () => {
     expect(() => {
-      assertNoPublicSsrCollisions(["robots.txt", "about.html", "docs/index.html"], {
-        "/": "ssr",
-        "/about": "ssg",
-        "/live": "ssr",
+      assertNoPublicRuntimeCollisions(["robots.txt", "about.html", "docs/index.html"], {
+        "/": { render: "server" },
+        "/about": { render: "static" },
+        "/live": { render: "client" },
       });
     }).not.toThrow();
     expect(() => {
-      assertNoPublicSsrCollisions([], { "/live": "ssr" });
+      assertNoPublicRuntimeCollisions([], { "/live": { render: "server" } });
     }).not.toThrow();
   });
 
-  it("rejects a file served at the path of an ssr page", () => {
+  it("rejects a file served at the path of a server-rendered page", () => {
     expect(() => {
-      assertNoPublicSsrCollisions(["live.html"], { "/live": "ssr" });
+      assertNoPublicRuntimeCollisions(["live.html"], { "/live": { render: "server" } });
     }).toThrow("public file live.html is served at /live");
     expect(() => {
-      assertNoPublicSsrCollisions(["live"], { "/live": "ssr" });
+      assertNoPublicRuntimeCollisions(["live"], { "/live": { render: "server" } });
     }).toThrow("public file live is served at /live");
     expect(() => {
-      assertNoPublicSsrCollisions(["index.html"], { "/": "ssr" });
+      assertNoPublicRuntimeCollisions(["index.html"], { "/": { render: "server" } });
     }).toThrow("public file index.html is served at /");
     expect(() => {
-      assertNoPublicSsrCollisions(["docs/index.html"], { "/docs": "ssr" });
+      assertNoPublicRuntimeCollisions(["docs/index.html"], { "/docs": { render: "server" } });
     }).toThrow("public file docs/index.html is served at /docs");
+    expect(() => {
+      assertNoPublicRuntimeCollisions(["app.html"], { "/app": { render: "client" } });
+    }).toThrow("which is also the path of a page rendered in the browser");
   });
 });
 
@@ -111,15 +114,17 @@ describe("backendSource", () => {
 describe("navigationSpread", () => {
   it("passes the loader as the navigation source for island-less pages when enabled", () => {
     expect(
-      navigationSpread({ islandCount: 0, loaderSrc: "/assets/client.js", navigation: true }),
+      navigationSpread({ islandCount: 0, loaderSrc: "/assets/client.js", navigation: "client" }),
     ).toEqual({ navigationSrc: "/assets/client.js" });
   });
 
   it("stays empty when navigation is disabled, islands exist, or no loader was built", () => {
-    const base = { islandCount: 0, loaderSrc: "/assets/client.js", navigation: true };
-    expect(navigationSpread({ ...base, navigation: false })).toEqual({});
+    const base = { islandCount: 0, loaderSrc: "/assets/client.js", navigation: "client" as const };
+    expect(navigationSpread({ ...base, navigation: "document" })).toEqual({});
     expect(navigationSpread({ ...base, islandCount: 2 })).toEqual({});
     expect(navigationSpread({ ...base, loaderSrc: undefined })).toEqual({});
+    expect(navigationSpread({ ...base, navigation: "spa" })).toEqual({});
+    expect(navigationSpread({ ...base, clientPage: true })).toEqual({});
   });
 });
 

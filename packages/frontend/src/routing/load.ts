@@ -43,6 +43,25 @@ export type LoadProps<F extends LoadFunction<never, never>> =
       : R
     : never;
 
+export interface ClientLoadContext<Locale extends string = string> {
+  params: Record<string, string>;
+  locale: Locale;
+  pathname: string;
+  searchParams: URLSearchParams;
+  signal: AbortSignal;
+}
+
+export type ClientLoadResult = object | RedirectResult | NotFoundResult;
+
+export type ClientLoadFunction<Locale extends string = string> = (
+  context: ClientLoadContext<Locale>,
+) => Promise<ClientLoadResult> | ClientLoadResult;
+
+export type ClientLoadProps<F extends ClientLoadFunction<never>> = Exclude<
+  Awaited<ReturnType<F>>,
+  RedirectResult | NotFoundResult
+>;
+
 export interface PageCacheDeclaration {
   ttlSeconds: number;
   tags?: string[];
@@ -226,4 +245,24 @@ export function resolveLoadOutcome(pattern: string, value: unknown): LoadOutcome
     };
   }
   return { cacheTags: [], kind: "props", props: assertPropsObject(pattern, value) };
+}
+
+export type ClientLoadOutcome =
+  | { kind: "props"; props: Record<string, unknown> }
+  | { kind: "redirect"; url: string }
+  | { kind: "notfound" };
+
+export function resolveClientLoadOutcome(pattern: string, value: unknown): ClientLoadOutcome {
+  if (isRedirectResult(value)) {
+    return { kind: "redirect", url: value.url };
+  }
+  if (isNotFoundResult(value)) {
+    return { kind: "notfound" };
+  }
+  if (isCacheTaggedResult(value)) {
+    throw new TypeError(
+      `load for ${pattern} returned withCacheTags(): cache tags apply to server-rendered pages, and this page renders in the browser`,
+    );
+  }
+  return { kind: "props", props: assertPropsObject(pattern, value) };
 }

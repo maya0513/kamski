@@ -3,7 +3,7 @@ import { definePage } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssr",
+render: "server",
 cache: { tags: ["numbers"], ttlSeconds: 60 },
 load({ ctx }: { ctx: AppCtx }) {
   ctx.counter.count += 1;

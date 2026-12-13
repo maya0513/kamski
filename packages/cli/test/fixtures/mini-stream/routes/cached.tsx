@@ -2,7 +2,7 @@ import { definePage, AsyncBoundary } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssr",
+render: "server",
 streaming: true,
 cache: { tags: ["stream"], ttlSeconds: 60 },
 load({ ctx }: { ctx: AppCtx }) {

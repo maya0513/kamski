@@ -2,7 +2,7 @@ import { definePage, notFound, type LoadContext, type PageProps } from "@kamski-
 import { getCollection, getEntry, resolveReference } from "../../.kamski/content.ts";
 
 export const page = definePage({
-mode: "ssg",
+render: "static",
 getStaticPaths() {
   return getCollection("posts").map((post) => ({ params: { slug: post.id } }));
 },

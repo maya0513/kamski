@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import { loaderEntrySource, serverEntryTypesSource } from "../src/build/entry-sources.ts";
+import {
+  loaderEntrySource,
+  pageEntrySource,
+  serverEntryTypesSource,
+} from "../src/build/entry-sources.ts";
 import { serverEntrySource } from "../src/build/server-entry.ts";
 import { serverEntryArgs, serverEntryWith } from "./server-entry-helpers.ts";
 
@@ -48,7 +52,9 @@ describe("serverEntrySource runtime wiring", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain("export const middleware: Middleware | null = null;");
     expect(source).toContain("export async function renderRuntimeRoute(");
-    expect(source).toContain('if (mod.mode !== "ssr") return { skipped: true };');
+    expect(source).toContain(
+      'if ((mod.render ?? "static") === "static") return { skipped: true };',
+    );
     expect(source).toContain("...(request === undefined ? {} : { request })");
   });
 
@@ -162,7 +168,7 @@ describe("serverEntrySource load wiring", () => {
   it("runs load through resolveLoadOutcome and reports static skips with notes", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain(
-      "const value: unknown = await mod.load({ ctx: await ensureCtx(), locale, params, request });",
+      "const value: unknown = await (mod.load as LoadFunction)({ ctx: await ensureCtx(), locale, params, request });",
     );
     expect(source).toContain(
       "return expandStaticPaths(pattern, await mod.getStaticPaths({ ctx: await ensureCtx(), locale }));",
@@ -181,17 +187,37 @@ describe("loaderEntrySource", () => {
     expect(source).not.toContain("installClientNavigation");
   });
 
-  it("installs client navigation when enabled", () => {
-    const source = loaderEntrySource("/fw/client/client.ts", { navigation: true });
-    expect(source).toContain('import { mountIslands } from "/fw/client/islands.ts";');
+  it("installs navigation with the route table when routes are given", () => {
+    const source = loaderEntrySource("/fw/client/client.ts", {
+      lang: "en",
+      routes: [
+        {
+          layout: "/",
+          navigation: "spa",
+          pattern: "/app",
+          render: "client",
+          src: "/assets/pages/app.js",
+        },
+      ],
+      title: "App",
+    });
     expect(source).toContain('import { installClientNavigation } from "/fw/client/navigation.ts";');
-    expect(source).toContain("installClientNavigation();");
+    expect(source).toContain(
+      'installClientNavigation({ routes: [{"layout":"/","navigation":"spa","pattern":"/app","render":"client","src":"/assets/pages/app.js"}], lang: "en", title: "App" });',
+    );
     expect(source).toContain("await mountIslands();");
   });
 
-  it("treats navigation: false like the default", () => {
-    const source = loaderEntrySource("/fw/client/client.ts", { navigation: false });
-    expect(source).not.toContain("installClientNavigation");
+  it("carries the i18n shape when declared", () => {
+    const source = loaderEntrySource("/fw/client/client.ts", {
+      i18n: { defaultLocale: "en", locales: ["en", "ja"], prefixDefaultLocale: false },
+      lang: "en",
+      routes: [],
+      title: "App",
+    });
+    expect(source).toContain(
+      'i18n: {"defaultLocale":"en","locales":["en","ja"],"prefixDefaultLocale":false}',
+    );
   });
 
   it("produces the exact default source", () => {
@@ -204,15 +230,16 @@ describe("loaderEntrySource", () => {
       ].join("\n"),
     );
   });
+});
 
-  it("produces the exact navigation source", () => {
-    expect(loaderEntrySource("/fw/client/client.ts", { navigation: true })).toBe(
+describe("pageEntrySource", () => {
+  it("re-exports the page component and declaration", () => {
+    expect(pageEntrySource("/app/routes/app.tsx")).toBe(
       [
-        "// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。",
-        'import { mountIslands } from "/fw/client/islands.ts";',
-        'import { installClientNavigation } from "/fw/client/navigation.ts";',
-        "installClientNavigation();",
-        "await mountIslands();",
+        "// kamski build が生成するページエントリ。型検査は利用者プロジェクト側で行う。",
+        'import * as mod from "/app/routes/app.tsx";',
+        "export default mod.default;",
+        "export const page = mod.page;",
         "",
       ].join("\n"),
     );
@@ -226,10 +253,14 @@ describe("serverEntrySource declaration validation", () => {
     expect(source).toContain("assertRouteModuleDeclarations(pattern, mod);");
   });
 
-  it("exports the effective mode of every page", () => {
+  it("exports the declaration summary of every page", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
-    expect(source).toContain("export const pageModes: Record<string, RenderMode> = {};");
-    expect(source).toContain('pageModes[pattern] = mod.mode ?? "ssg";');
+    expect(source).toContain(
+      "export const pageDeclarations: Record<string, PageDeclarationSummary> = {};",
+    );
+    expect(source).toContain(
+      'pageDeclarations[pattern] = { render: mod.render ?? "static", ...(mod.navigation === undefined ? {} : { navigation: mod.navigation }) };',
+    );
   });
 });
 

@@ -4,7 +4,7 @@ export const page = definePage({
 getStaticPaths(_context: StaticPathsContext) {
   return [{ params: { slug: "hello" } }];
 },
-mode: "ssg",
+render: "static",
 load() {
   return { fromHandler: "yes" };
 },

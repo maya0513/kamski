@@ -1,5 +1,11 @@
-import { isRecord } from "@kamski-js/core/internal";
-import type { LoadFunction, PageCacheDeclaration, ReadonlyCtx } from "./load.ts";
+import type {
+  ClientLoadFunction,
+  LoadFunction,
+  PageCacheDeclaration,
+  ReadonlyCtx,
+} from "./load.ts";
+import type { NavigationKind, RenderKind } from "./navigation.ts";
+import type { LoadingProps, PageErrorProps } from "./page-declaration.ts";
 import { addPageRoute, patternFor as pagePatternFor } from "./manifest-pages.ts";
 import { sortByPattern } from "./router.ts";
 import type { ComponentChildren, ComponentType } from "preact";
@@ -168,7 +174,7 @@ export interface PageMeta {
   image?: string;
 }
 
-export type RenderMode = "ssg" | "ssr";
+export type { NavigationKind, RenderKind } from "./navigation.ts";
 
 export type PageTitle<Props = Record<string, unknown>> = string | ((props: Props) => string);
 
@@ -178,111 +184,37 @@ export type PageMetaDeclaration<Props = Record<string, unknown>> =
 
 export interface RouteModule {
   default: ComponentType<Record<string, unknown>>;
+  render?: RenderKind;
+  navigation?: NavigationKind;
   getStaticPaths?: StaticPathsFunction;
-  load?: LoadFunction;
+  load?: LoadFunction | ClientLoadFunction;
   cache?: PageCacheDeclaration;
   streaming?: boolean;
-  mode?: RenderMode;
+  loading?: ComponentType<LoadingProps>;
+  error?: ComponentType<PageErrorProps>;
   title?: PageTitle;
   meta?: PageMetaDeclaration;
   data?: Record<string, unknown>;
 }
 
+export function renderKindOf(mod: Pick<RouteModule, "render">): RenderKind {
+  return mod.render ?? "static";
+}
+
 export {
   definePage,
   routeModule,
+  type ClientPageDeclaration,
+  type LoadingProps,
   type PageDeclaration,
+  type PageErrorProps,
   type PageProps,
   type RouteModuleInput,
+  type ServerPageDeclaration,
+  type StaticPageDeclaration,
 } from "./page-declaration.ts";
 
-export function assertRouteModuleDeclarations(
-  pattern: string,
-  mod: RouteModule & { prerender?: unknown },
-): void {
-  if (mod.prerender !== undefined) {
-    throw new Error(
-      `page ${pattern} exports prerender, which is no longer supported: declare mode ("ssg" or "ssr") instead`,
-    );
-  }
-  assertRouteModuleKinds(pattern, mod);
-  const declaredMode: unknown = mod.mode;
-  if (declaredMode !== undefined && declaredMode !== "ssg" && declaredMode !== "ssr") {
-    throw new TypeError(`page ${pattern} must declare mode as "ssg" or "ssr"`);
-  }
-  if ((pattern === "/404" || pattern === "/500") && mod.mode === "ssr") {
-    throw new Error(
-      `page ${pattern} must not declare mode "ssr": error pages are always rendered through the static path`,
-    );
-  }
-  if (mod.load !== undefined && mod.mode === undefined) {
-    throw new Error(
-      `page ${pattern} has a load function but no mode declaration: declare mode ("ssg" or "ssr") so it is explicit when load runs`,
-    );
-  }
-  if (mod.mode === "ssr" && mod.getStaticPaths !== undefined) {
-    throw new Error(
-      `page ${pattern} exports getStaticPaths but declares mode "ssr": getStaticPaths only applies to "ssg" pages`,
-    );
-  }
-  if (mod.mode !== "ssr" && mod.cache !== undefined) {
-    throw new Error(
-      `page ${pattern} declares cache but is not an "ssr" page: cache only applies to "ssr" pages`,
-    );
-  }
-}
-
-function assertObjectField(pattern: string, name: string, value: unknown): void {
-  if (value !== undefined && !isRecord(value)) {
-    throw new TypeError(`page ${pattern} must declare ${name} as an object`);
-  }
-}
-
-export function assertPageMeta(value: unknown, context: string, suffix = ""): PageMeta {
-  if (!isRecord(value)) {
-    throw new TypeError(`${context} meta must be an object${suffix}`);
-  }
-  const meta: PageMeta = {};
-  for (const [key, field] of Object.entries(value)) {
-    if (key !== "description" && key !== "image") {
-      throw new TypeError(`${context} unknown meta field "${key}"${suffix}`);
-    }
-    if (field !== undefined && typeof field !== "string") {
-      throw new TypeError(`${context} meta.${key} must be a string${suffix}`);
-    }
-    if (field !== undefined && key === "description") {
-      meta.description = field;
-    } else if (field !== undefined) {
-      meta.image = field;
-    }
-  }
-  return meta;
-}
-
-function assertRouteModuleKinds(pattern: string, mod: RouteModule): void {
-  if (typeof mod.default !== "function") {
-    throw new TypeError(`page ${pattern} must default-export a component function`);
-  }
-  if (mod.load !== undefined && typeof mod.load !== "function") {
-    throw new TypeError(`page ${pattern} must export load as a function`);
-  }
-  if (mod.getStaticPaths !== undefined && typeof mod.getStaticPaths !== "function") {
-    throw new TypeError(`page ${pattern} must export getStaticPaths as a function`);
-  }
-  if (mod.streaming !== undefined && typeof mod.streaming !== "boolean") {
-    throw new TypeError(`page ${pattern} must declare streaming as a boolean`);
-  }
-  if (mod.title !== undefined && typeof mod.title !== "string" && typeof mod.title !== "function") {
-    throw new TypeError(`page ${pattern} must declare title as a string or a function of props`);
-  }
-  const meta: unknown = mod.meta;
-  if (meta !== undefined && typeof meta !== "function") {
-    assertPageMeta(meta, `page ${pattern}:`);
-  }
-  assertObjectField(pattern, "data", mod.data);
-  assertObjectField(pattern, "cache", mod.cache);
-}
-
+export { assertPageMeta, assertRouteModuleDeclarations } from "./page-validation.ts";
 function assertStaticParam(name: string, value: string, pattern: string): void {
   if (
     value === "" ||

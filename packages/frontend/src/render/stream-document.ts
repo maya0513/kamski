@@ -1,6 +1,6 @@
 import type { IslandInstance } from "./island.ts";
 import { documentHead, documentTail } from "./render.ts";
-import { navigationSpread } from "../routing/navigation.ts";
+import { navigationSpread, type NavigationKind } from "../routing/navigation.ts";
 import { htmlHeaders } from "../routing/security-headers.ts";
 import type { RuntimeStreamResult } from "../routing/runtime-result.ts";
 
@@ -8,7 +8,7 @@ export interface StreamDocumentOptions {
   csp?: string | undefined;
   lang: string;
   loaderSrc: string;
-  navigation: boolean;
+  navigation: NavigationKind;
   scriptNonce?: string | undefined;
   alternates?: readonly { locale: string; href: string }[] | undefined;
   defaultAlternateHref?: string | undefined;

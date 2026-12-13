@@ -55,14 +55,17 @@ async function delegateToVite(
   return wasHandled;
 }
 
-async function serveIslandModule(
-  ctx: DevContext,
-  pathname: string,
-  res: ServerResponse,
-): Promise<boolean> {
+async function serveEntryModule(args: {
+  ctx: DevContext;
+  pathname: string;
+  res: ServerResponse;
+  kind: "island" | "page";
+}): Promise<boolean> {
+  const { ctx, kind, pathname, res } = args;
   const vite = ctx.vite as ViteDevServer,
-    name = pathname.slice("/assets/islands/".length, -".js".length),
-    entry = join(ctx.workDir, "internal", `entry-island-${name}.tsx`);
+    prefix = kind === "island" ? "/assets/islands/" : "/assets/pages/",
+    name = pathname.slice(prefix.length, -".js".length),
+    entry = join(ctx.workDir, "internal", `entry-${kind}-${name}.tsx`);
   try {
     await access(entry);
     const transformed = await vite.transformRequest(`/@fs/${entry}`),
@@ -230,10 +233,15 @@ async function handleRequest(args: {
     return;
   }
   if (
-    pathname.startsWith("/assets/islands/") &&
+    (pathname.startsWith("/assets/islands/") || pathname.startsWith("/assets/pages/")) &&
     pathname.endsWith(".js") &&
     (req.method === "GET" || req.method === "HEAD") &&
-    (await serveIslandModule(ctx, pathname, res))
+    (await serveEntryModule({
+      ctx,
+      kind: pathname.startsWith("/assets/islands/") ? "island" : "page",
+      pathname,
+      res,
+    }))
   ) {
     return;
   }

@@ -1,7 +1,8 @@
 import type { DispatchHooks } from "@kamski-js/core";
 import type { FeedOutput } from "../feed.ts";
 import type { KamskiConfig } from "../config.ts";
-import type { ExpandedPath, PageMeta, RenderMode } from "../routing/manifest.ts";
+import type { ExpandedPath, PageMeta } from "../routing/manifest.ts";
+import type { NavigationKind, PageDeclarationSummary } from "../routing/navigation.ts";
 import type { RenderedPage } from "../render/render.ts";
 import type { Middleware } from "../routing/middleware.ts";
 import type { RuntimeRenderResult } from "../routing/runtime-result.ts";
@@ -15,17 +16,19 @@ export interface EndpointSummary {
 
 export interface RenderedRoute {
   path: string;
+  pattern: string;
   title: string;
   meta: PageMeta | undefined;
   page: RenderedPage;
   locale: string;
+  navigation: NavigationKind;
   alternates?: { locale: string; path: string }[];
 }
 
 export type RenderAllItem = RenderedRoute | { path: string; skipped: true; note?: string };
 
 export interface ServerEntryModule {
-  pageModes: Record<string, RenderMode>;
+  pageDeclarations: Record<string, PageDeclarationSummary>;
   renderAll(config: KamskiConfig): Promise<RenderAllItem[]>;
   renderRoute(
     pattern: string,
@@ -74,8 +77,8 @@ const SERVER_ENTRY_MEMBER_CHECKS: readonly {
     ok: (value) => value === undefined || typeof value === "function",
   },
   {
-    message: "kamski server entry pageModes must be an object",
-    name: "pageModes",
+    message: "kamski server entry pageDeclarations must be an object",
+    name: "pageDeclarations",
     ok: (value) => typeof value === "object" && value !== null,
   },
   {

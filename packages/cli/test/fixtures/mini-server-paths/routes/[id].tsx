@@ -1,5 +1,5 @@
 export const page = definePage({
-mode: "ssr",
+render: "server",
 getStaticPaths(_context: StaticPathsContext) {
   return [{ params: { id: "1" } }];
 },

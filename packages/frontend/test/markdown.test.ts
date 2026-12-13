@@ -1,13 +1,7 @@
 import { h } from "preact";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  localizedMarkdownRoute,
-  markdownRoute,
-  parseFrontmatter,
-  renderMarkdown,
-} from "../src/render/markdown.ts";
-import { isNotFoundResult, type LoadContext } from "../src/routing/load.ts";
+import { markdownRoute, parseFrontmatter, renderMarkdown } from "../src/render/markdown.ts";
 
 describe("parseFrontmatter", () => {
   it("treats a source without frontmatter as all body", () => {
@@ -170,20 +164,23 @@ describe("markdownRoute", () => {
       meta: { description: "d", image: "/i.png" },
       title: "Guide",
     });
-    expect(mod.mode).toBeUndefined();
+    expect(mod.render).toBeUndefined();
     expect(renderToString(h(mod.default, {}))).toBe("<div><h1>Body</h1>\n</div>");
   });
 
-  it("honors mode = ssr and leaves meta unset without frontmatter", () => {
-    const mod = markdownRoute("---\nmode: ssr\n---\n# Body\n");
-    expect(mod.mode).toBe("ssr");
+  it("honors render = server and leaves meta unset without frontmatter", () => {
+    const mod = markdownRoute("---\nrender: server\n---\n# Body\n");
+    expect(mod.render).toBe("server");
     expect(mod.meta).toBeUndefined();
     expect(mod.title).toBeUndefined();
   });
 
   it("rejects mistyped contract fields", () => {
     expect(() => markdownRoute("---\ntitle: 42\n---\n")).toThrow("title must be a string");
-    expect(() => markdownRoute("---\nmode: yes\n---\n")).toThrow('mode must be "ssg" or "ssr"');
+    expect(() => markdownRoute("---\nrender: yes\n---\n")).toThrow(
+      'render must be "static" or "server"',
+    );
+    expect(() => markdownRoute("---\nmode: server\n---\n")).toThrow("mode is no longer supported");
     expect(() => markdownRoute("---\nprerender: false\n---\n")).toThrow(
       "prerender is no longer supported",
     );
@@ -256,112 +253,5 @@ describe("frontmatter edge cases", () => {
     expect(() => markdownRoute("---\ntitle: 42\n---\n")).toThrow(
       "frontmatter: title must be a string (frontmatter)",
     );
-  });
-});
-
-describe("localizedMarkdownRoute", () => {
-  const englishSource = {
-    file: "about.en.md",
-    locale: "en",
-    source: "---\ntitle: About\nmeta:\n  description: English\n---\n# About\n",
-  };
-  const sources = [
-    {
-      file: "about.en.md",
-      locale: "en",
-      source: "---\ntitle: About\nmeta:\n  description: English\n---\n# About\n",
-    },
-    {
-      file: "about.ja.md",
-      locale: "ja",
-      source: "---\ntitle: 概要\nmeta:\n  description: 日本語\n---\n# 概要\n",
-    },
-  ];
-
-  it("renders the locale file with its title and meta", async () => {
-    const mod = localizedMarkdownRoute(sources, {
-      defaultLocale: "en",
-      missingContent: "notFound",
-    });
-    expect(mod.mode).toBe("ssg");
-    expect(renderToString(h(mod.default, { locale: "ja" }))).toContain("概要");
-    expect(renderToString(h(mod.default, { locale: "en" }))).toContain("About");
-    const title = mod.title as (props: Record<string, unknown>) => string;
-    expect(title({ locale: "ja" })).toBe("概要");
-    const meta = mod.meta as (props: Record<string, unknown>) => unknown;
-    expect(meta({ locale: "ja" })).toEqual({ description: "日本語" });
-    expect(await mod.load?.({ locale: "ja" } as LoadContext)).toEqual({});
-  });
-
-  it("answers notFound for a missing locale under the notFound policy", async () => {
-    const mod = localizedMarkdownRoute([englishSource], {
-      defaultLocale: "en",
-      missingContent: "notFound",
-    });
-    const result = await mod.load?.({ locale: "ja" } as LoadContext);
-    expect(isNotFoundResult(result)).toBe(true);
-  });
-
-  it("falls back to the default locale under the fallback policy", async () => {
-    const mod = localizedMarkdownRoute([englishSource], {
-      defaultLocale: "en",
-      missingContent: "fallback",
-    });
-    expect(await mod.load?.({ locale: "ja" } as LoadContext)).toEqual({});
-    expect(renderToString(h(mod.default, { locale: "ja" }))).toContain("About");
-  });
-
-  it("keeps ssr mode when every locale declares it", () => {
-    const mod = localizedMarkdownRoute(
-      [
-        { file: "a.en.md", locale: "en", source: "---\nmode: ssr\n---\n# A\n" },
-        { file: "a.ja.md", locale: "ja", source: "---\nmode: ssr\n---\n# A\n" },
-      ],
-      { defaultLocale: "en", missingContent: "notFound" },
-    );
-    expect(mod.mode).toBe("ssr");
-  });
-
-  it("rejects different modes per locale", () => {
-    expect(() =>
-      localizedMarkdownRoute(
-        [
-          { file: "a.en.md", locale: "en", source: "---\nmode: ssr\n---\n# A\n" },
-          { file: "a.ja.md", locale: "ja", source: "# A\n" },
-        ],
-        { defaultLocale: "en", missingContent: "notFound" },
-      ),
-    ).toThrow("different modes per locale");
-  });
-
-  it("answers title and meta from the fallback and empty for a locale without them", () => {
-    const mod = localizedMarkdownRoute(
-      [englishSource, { file: "about.ja.md", locale: "ja", source: "# 概要\n" }],
-      { defaultLocale: "en", missingContent: "notFound" },
-    );
-    const title = mod.title as (props: Record<string, unknown>) => string;
-    expect(title({ locale: "fr" })).toBe("About");
-    expect(title({})).toBe("About");
-    expect(renderToString(h(mod.default, {}))).toContain("About");
-    expect(title({ locale: "ja" })).toBe("");
-    const meta = mod.meta as (props: Record<string, unknown>) => unknown;
-    expect(meta({ locale: "fr" })).toEqual({ description: "English" });
-    expect(meta({ locale: "ja" })).toBeUndefined();
-  });
-
-  it("rejects an empty locale file list", () => {
-    expect(() =>
-      localizedMarkdownRoute([], { defaultLocale: "en", missingContent: "notFound" }),
-    ).toThrow("declares no locale files");
-  });
-
-  it("keeps title and meta unset when no locale declares them", () => {
-    const mod = localizedMarkdownRoute([{ file: "a.ja.md", locale: "ja", source: "# A\n" }], {
-      defaultLocale: "en",
-      missingContent: "notFound",
-    });
-    expect(mod.title).toBeUndefined();
-    expect(mod.meta).toBeUndefined();
-    expect(renderToString(h(mod.default, { locale: "en" }))).toContain("A");
   });
 });

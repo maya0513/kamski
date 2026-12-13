@@ -75,7 +75,7 @@ describe("streamDocumentResponse", () => {
         defaultAlternateHref: "/",
         lang: "en",
         loaderSrc: "/assets/client.js",
-        navigation: false,
+        navigation: "document",
         transformTail: (tail) => `${tail}<!--tail-->`,
       },
     );
@@ -88,7 +88,7 @@ describe("streamDocumentResponse", () => {
   it("streams an immediately finished body and honors cancel", async () => {
     const response = await streamDocumentResponse(
       { body: streamChunks([]), meta: undefined, title: "t" },
-      { lang: "en", loaderSrc: "/assets/client.js", navigation: true },
+      { lang: "en", loaderSrc: "/assets/client.js", navigation: "client" },
     );
     expect(await response.text()).toContain("<title>t</title>");
     let returned = false;
@@ -103,7 +103,7 @@ describe("streamDocumentResponse", () => {
     }
     const cancellableResponse = await streamDocumentResponse(
       { body: cancellable(), meta: undefined, title: "t" },
-      { lang: "en", loaderSrc: "/assets/client.js", navigation: false },
+      { lang: "en", loaderSrc: "/assets/client.js", navigation: "document" },
     );
     await cancellableResponse.body?.cancel();
     expect(returned).toBe(true);

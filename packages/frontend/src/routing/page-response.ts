@@ -2,7 +2,7 @@ import type { KamskiConfig } from "../config.ts";
 import { renderDocument } from "../render/render.ts";
 import { streamDocumentResponse } from "../render/stream-document.ts";
 import type { Middleware } from "./middleware.ts";
-import { navigationSpread } from "./navigation.ts";
+import { effectiveNavigation, navigationSpread, type NavigationKind } from "./navigation.ts";
 import { contentSecurityPolicy, generateCspNonce } from "./csp.ts";
 import { htmlHeaders, redirectHeaders, textHeaders } from "./security-headers.ts";
 import type { RuntimeRendered, RuntimeRenderResult } from "./runtime-result.ts";
@@ -37,6 +37,21 @@ export function textResponse(status: number, body: string): Response {
   return new Response(body, { headers: textHeaders(), status });
 }
 
+function navigationOf(
+  config: KamskiConfig,
+  declared: NavigationKind | undefined,
+  clientPage?: boolean,
+): NavigationKind {
+  return (
+    declared ??
+    effectiveNavigation(
+      clientPage === true ? "client" : "static",
+      undefined,
+      config.clientNavigation,
+    )
+  );
+}
+
 function documentResponse(
   options: PageResponseOptions & { status: number; rendered: RuntimeRendered },
 ): Response {
@@ -48,10 +63,12 @@ function documentResponse(
       loaderSrc,
       meta: rendered.meta,
       scriptNonce: nonce,
+      clientPage: rendered.clientPage,
       ...navigationSpread({
+        clientPage: rendered.clientPage,
         islandCount: rendered.page.islands.length,
         loaderSrc,
-        navigation: config.clientNavigation === true,
+        navigation: navigationOf(config, rendered.navigation, rendered.clientPage),
       }),
       page: rendered.page,
       title: rendered.title,
@@ -139,7 +156,7 @@ export function outcomeToResponse(
       csp: contentSecurityPolicy(config.csp, nonce, { dev: options.dev }),
       lang: outcome.stream.locale ?? config.lang,
       loaderSrc,
-      navigation: config.clientNavigation === true,
+      navigation: navigationOf(config, outcome.stream.navigation),
       scriptNonce: nonce,
       transformTail: options.transformHtml,
     });

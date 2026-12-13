@@ -1,7 +1,7 @@
 import { definePage } from "@kamski-js/frontend";
 
 export const page = definePage({
-mode: "ssr",
+render: "server",
 load(): never {
   throw new Error("boom load failed");
 },

@@ -2,7 +2,7 @@ import { definePage, type PageProps } from "@kamski-js/frontend";
 import { getCollection } from "../.kamski/content.ts";
 
 export const page = definePage({
-mode: "ssg",
+render: "static",
 load() {
   const posts = [...getCollection("posts")].sort((a, b) =>
     b.data.date.localeCompare(a.data.date),

@@ -1,4 +1,34 @@
 import { mountIslands } from "./islands.ts";
+import {
+  anchorOf,
+  decideNavigation,
+  type NavigationDecision,
+  fetchNavigationHtml,
+  sanitizeDocument,
+  saveScroll,
+  scrollFor,
+  scrollFromState,
+} from "./navigation-dom.ts";
+import {
+  matchClientRoute,
+  sameSpaScope,
+  type ClientI18n,
+  type ClientRoute,
+  type ClientRouteMatch,
+} from "./route-table.ts";
+import { createClientPageRenderer, type ClientPageRenderer } from "./spa.ts";
+
+export interface NavigateOptions {
+  replace?: boolean;
+}
+
+export function navigate(url: string, options?: NavigateOptions): void {
+  globalThis.dispatchEvent(
+    new CustomEvent("kamski:navigate", {
+      detail: { replace: options?.replace === true, url },
+    }),
+  );
+}
 
 export type NavigationFetchHtml = (url: string) => Promise<string>;
 export type NavigationRemount = (url: string) => void;
@@ -8,105 +38,159 @@ export interface ClientNavigationOptions {
   fetchHtml?: NavigationFetchHtml;
   remount?: NavigationRemount;
   fallback?: NavigationFallback;
+  routes?: readonly ClientRoute[] | undefined;
+  lang?: string | undefined;
+  i18n?: ClientI18n | undefined;
+  title?: string | undefined;
+  importModule?: ((src: string) => Promise<unknown>) | undefined;
 }
 
-function sanitizeDocument(doc: Document): void {
-  for (const el of doc.querySelectorAll("script[src], iframe, object, embed, base")) {
-    el.remove();
-  }
-  for (const el of doc.querySelectorAll("*")) {
-    for (let i = el.attributes.length - 1; i >= 0; i -= 1) {
-      const attr = el.attributes[i] as Attr,
-        name = attr.name.toLowerCase();
-      if (name.startsWith("on") || name === "srcdoc") {
-        el.removeAttribute(attr.name);
-      } else if (name === "href" || name === "src" || name === "action" || name === "formaction") {
-        const value = attr.value.trim().toLowerCase();
-        if (
-          value.startsWith(`${String.fromCodePoint(106)}avascript:`) ||
-          value.startsWith("data:text/html")
-        ) {
-          el.removeAttribute(attr.name);
-        }
-      }
-    }
-  }
+interface NavigationState {
+  currentMatch: ClientRouteMatch | null;
+  generation: number;
 }
 
-export function installClientNavigation(options?: ClientNavigationOptions): () => void {
-  const fetchHtml =
-      options?.fetchHtml ??
-      (async (url: string): Promise<string> => {
-        const response = await globalThis.fetch(url, {
-          headers: { "x-kamski-navigation": "1" },
-        });
-        if (!response.ok) {
-          throw new Error(`navigation fetch failed: ${response.status}`);
+interface NavigationContext {
+  fallback: NavigationFallback;
+  fetchHtml: NavigationFetchHtml;
+  i18n: ClientI18n | undefined;
+  lang: string;
+  remount: NavigationRemount;
+  renderer: ClientPageRenderer | null;
+  routes: readonly ClientRoute[] | undefined;
+  state: NavigationState;
+}
+
+function matchFor(ctx: NavigationContext, pathname: string): ClientRouteMatch | null {
+  return ctx.routes === undefined
+    ? null
+    : matchClientRoute(ctx.routes, pathname, { i18n: ctx.i18n, lang: ctx.lang });
+}
+
+function decide(ctx: NavigationContext, target: ClientRouteMatch | null): NavigationDecision {
+  return decideNavigation(ctx.state.currentMatch, target, ctx.routes !== undefined);
+}
+
+interface SpaTransition {
+  match: ClientRouteMatch;
+  mode: "push" | "replace" | "pop";
+  restore?: number | undefined;
+  url: string;
+}
+
+function navigateSpa(ctx: NavigationContext, transition: SpaTransition): void {
+  const { match, mode, restore, url } = transition;
+  if (ctx.renderer === null) {
+    ctx.fallback(url);
+    return;
+  }
+  if (mode === "push") {
+    saveScroll();
+    globalThis.history.pushState({ kamskiScroll: 0 }, "", url);
+  } else if (mode === "replace") {
+    globalThis.history.replaceState({ kamskiScroll: 0 }, "", url);
+  }
+  ctx.state.currentMatch = match;
+  if (mode !== "pop") {
+    scrollFor(url);
+  }
+  ctx.renderer
+    .show(match, {
+      onRedirect: (redirectUrl: string): void => {
+        const resolved = new URL(redirectUrl, globalThis.location.href);
+        if (resolved.origin !== globalThis.location.origin) {
+          ctx.fallback(resolved.href);
+          return;
         }
-        const contentType = response.headers.get("content-type") ?? "";
-        if (!contentType.toLowerCase().startsWith("text/html")) {
-          throw new Error("navigation fetch did not return HTML");
+        const target = matchFor(ctx, resolved.pathname),
+          path = `${resolved.pathname}${resolved.search}${resolved.hash}`;
+        if (target !== null && sameSpaScope(match, target)) {
+          navigateSpa(ctx, { match: target, mode: "replace", url: path });
+        } else {
+          ctx.fallback(path);
         }
-        const finalUrl = new URL(response.url || url, globalThis.location.href);
-        if (finalUrl.origin !== globalThis.location.origin) {
-          throw new Error("navigation fetch left the origin");
-        }
-        const text = await response.text();
-        return text;
-      }),
-    fallback =
-      options?.fallback ??
-      ((url: string): void => {
-        globalThis.location.assign(url);
-      }),
-    remount =
-      options?.remount ??
-      ((url: string): void => {
-        mountIslands().then(undefined, () => {
-          fallback(url);
-        });
-      });
-  let generation = 0;
-  const navigate = async (url: string, push: boolean): Promise<boolean> => {
-    generation += 1;
-    const mine = generation;
-    try {
-      const html = await fetchHtml(url);
-      if (mine !== generation) {
-        return true;
+      },
+      url,
+    })
+    .then(() => {
+      if (mode === "pop" && ctx.state.currentMatch === match) {
+        scrollFor(url, restore);
       }
-      const doc = new DOMParser().parseFromString(html, "text/html");
-      sanitizeDocument(doc);
-      document.title = doc.title;
-      document.documentElement.lang = doc.documentElement.lang;
-      for (const link of document.querySelectorAll('link[rel="alternate"][hreflang]')) {
-        link.remove();
-      }
-      for (const link of doc.querySelectorAll('link[rel="alternate"][hreflang]')) {
-        document.head.append(link.cloneNode());
-      }
-      document.body.replaceWith(doc.body);
-      if (push) {
-        globalThis.history.pushState(null, "", url);
-      }
-      globalThis.scrollTo(0, 0);
-      remount(url);
+    })
+    .catch((error: unknown) => {
+      console.error(error);
+    });
+}
+
+interface SwapRequest {
+  push: boolean;
+  restore?: number | undefined;
+  url: string;
+}
+
+async function swapDocument(ctx: NavigationContext, request: SwapRequest): Promise<boolean> {
+  const { push, restore, url } = request;
+  ctx.state.generation += 1;
+  const mine = ctx.state.generation;
+  try {
+    const html = await ctx.fetchHtml(url);
+    if (mine !== ctx.state.generation) {
       return true;
-    } catch {
-      return false;
     }
-  };
-  const startNavigation = (url: string, push: boolean): void => {
-    navigate(url, push)
-      .then((ok) => {
-        if (!ok) {
-          fallback(url);
-        }
-      })
-      .catch((error: unknown) => {
-        console.error(error);
-      });
-  };
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    sanitizeDocument(doc);
+    document.title = doc.title;
+    document.documentElement.lang = doc.documentElement.lang;
+    for (const link of document.querySelectorAll('link[rel="alternate"][hreflang]')) {
+      link.remove();
+    }
+    for (const link of doc.querySelectorAll('link[rel="alternate"][hreflang]')) {
+      document.head.append(link.cloneNode());
+    }
+    document.body.replaceWith(doc.body);
+    if (push) {
+      globalThis.history.pushState(ctx.routes === undefined ? null : { kamskiScroll: 0 }, "", url);
+    }
+    ctx.state.currentMatch = matchFor(ctx, new URL(url, globalThis.location.href).pathname);
+    scrollFor(url, push ? undefined : restore);
+    ctx.remount(url);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function startClientNavigation(ctx: NavigationContext, request: SwapRequest): void {
+  const { push, url } = request;
+  if (push && ctx.routes !== undefined) {
+    saveScroll();
+  }
+  swapDocument(ctx, request)
+    .then((ok) => {
+      if (!ok) {
+        ctx.fallback(url);
+      }
+    })
+    .catch((error: unknown) => {
+      console.error(error);
+    });
+}
+
+interface NavigationHandlers {
+  onClick(event: MouseEvent): void;
+  onNavigate(event: Event): void;
+  onPopState(event: PopStateEvent): void;
+  onPrefetch(event: Event): void;
+  onScroll(): void;
+}
+
+function handleScroll(): void {
+  if (scrollFromState(globalThis.history.state) !== globalThis.scrollY) {
+    saveScroll();
+  }
+}
+
+function createHandlers(ctx: NavigationContext): NavigationHandlers {
   const onClick = (event: MouseEvent): void => {
     if (
       event.defaultPrevented ||
@@ -118,16 +202,8 @@ export function installClientNavigation(options?: ClientNavigationOptions): () =
     ) {
       return;
     }
-    const { target } = event;
-    if (!(target instanceof Element)) {
-      return;
-    }
-    const anchor = target.closest<HTMLAnchorElement>("a[href]");
-    if (anchor === null || anchor.hasAttribute("download")) {
-      return;
-    }
-    const targetAttr = anchor.getAttribute("target");
-    if (targetAttr !== null && targetAttr !== "_self") {
+    const anchor = anchorOf(event);
+    if (anchor === null) {
       return;
     }
     const url = new URL(anchor.href),
@@ -138,17 +214,144 @@ export function installClientNavigation(options?: ClientNavigationOptions): () =
     if (url.pathname === here.pathname && url.search === here.search) {
       return;
     }
+    const path = `${url.pathname}${url.search}${url.hash}`,
+      target = matchFor(ctx, url.pathname),
+      decision = decide(ctx, target);
+    if (decision === "document") {
+      return;
+    }
     event.preventDefault();
-    startNavigation(`${url.pathname}${url.search}${url.hash}`, true);
+    if (decision === "spa") {
+      navigateSpa(ctx, { match: target as ClientRouteMatch, mode: "push", url: path });
+    } else {
+      startClientNavigation(ctx, { push: true, url: path });
+    }
   };
-  const onPopState = (): void => {
+
+  const onPrefetch = (event: Event): void => {
+    if (ctx.renderer === null || ctx.state.currentMatch === null) {
+      return;
+    }
+    const anchor = anchorOf(event);
+    if (anchor === null) {
+      return;
+    }
+    const url = new URL(anchor.href);
+    if (url.origin !== globalThis.location.origin) {
+      return;
+    }
+    const target = matchFor(ctx, url.pathname);
+    if (target !== null && sameSpaScope(ctx.state.currentMatch, target)) {
+      ctx.renderer.prefetch(target);
+    }
+  };
+
+  const onPopState = (event: PopStateEvent): void => {
+    const here = globalThis.location,
+      path = `${here.pathname}${here.search}${here.hash}`,
+      target = matchFor(ctx, here.pathname),
+      decision = decide(ctx, target),
+      restore = scrollFromState(event.state);
+    if (decision === "spa") {
+      navigateSpa(ctx, { match: target as ClientRouteMatch, mode: "pop", restore, url: path });
+    } else if (decision === "client") {
+      startClientNavigation(ctx, { push: false, restore, url: path });
+    } else {
+      ctx.fallback(path);
+    }
+  };
+
+  const onNavigate = (event: Event): void => {
+    const { detail } = event as CustomEvent<{ replace: boolean; url: string }>;
+    const url = new URL(detail.url, globalThis.location.href);
+    if (url.origin !== globalThis.location.origin) {
+      ctx.fallback(url.href);
+      return;
+    }
+    const path = `${url.pathname}${url.search}${url.hash}`,
+      target = matchFor(ctx, url.pathname),
+      decision = decide(ctx, target);
+    if (decision === "spa") {
+      navigateSpa(ctx, {
+        match: target as ClientRouteMatch,
+        mode: detail.replace ? "replace" : "push",
+        url: path,
+      });
+    } else if (decision === "client" && !detail.replace) {
+      startClientNavigation(ctx, { push: true, url: path });
+    } else {
+      ctx.fallback(path);
+    }
+  };
+
+  return { onClick, onNavigate, onPopState, onPrefetch, onScroll: handleScroll };
+}
+
+function createContext(options?: ClientNavigationOptions): NavigationContext {
+  const fallback =
+      options?.fallback ??
+      ((url: string): void => {
+        globalThis.location.assign(url);
+      }),
+    root = document.querySelector("[data-kamski-client-root]"),
+    ctx: NavigationContext = {
+      fallback,
+      fetchHtml: options?.fetchHtml ?? fetchNavigationHtml,
+      i18n: options?.i18n,
+      lang: options?.lang ?? document.documentElement.lang,
+      remount:
+        options?.remount ??
+        ((url: string): void => {
+          mountIslands().then(undefined, () => {
+            fallback(url);
+          });
+        }),
+      renderer:
+        root === null
+          ? null
+          : createClientPageRenderer({
+              defaultTitle: options?.title ?? document.title,
+              importModule: options?.importModule,
+              root,
+            }),
+      routes: options?.routes,
+      state: { currentMatch: null, generation: 0 },
+    };
+  ctx.state.currentMatch = matchFor(ctx, globalThis.location.pathname);
+  return ctx;
+}
+
+export function installClientNavigation(options?: ClientNavigationOptions): () => void {
+  const ctx = createContext(options),
+    { routes } = ctx;
+  if (routes !== undefined && "scrollRestoration" in globalThis.history) {
+    globalThis.history.scrollRestoration = "manual";
+  }
+  const handlers = createHandlers(ctx);
+  document.addEventListener("click", handlers.onClick);
+  document.addEventListener("pointerover", handlers.onPrefetch);
+  document.addEventListener("focusin", handlers.onPrefetch);
+  globalThis.addEventListener("popstate", handlers.onPopState);
+  globalThis.addEventListener("kamski:navigate", handlers.onNavigate);
+  if (routes !== undefined) {
+    globalThis.addEventListener("scroll", handlers.onScroll, { passive: true });
+  }
+  const { currentMatch } = ctx.state;
+  if (ctx.renderer !== null && currentMatch?.route.render === "client") {
     const here = globalThis.location;
-    startNavigation(`${here.pathname}${here.search}${here.hash}`, false);
-  };
-  document.addEventListener("click", onClick);
-  globalThis.addEventListener("popstate", onPopState);
+    navigateSpa(ctx, {
+      match: currentMatch,
+      mode: "replace",
+      url: `${here.pathname}${here.search}${here.hash}`,
+    });
+  }
   return (): void => {
-    document.removeEventListener("click", onClick);
-    globalThis.removeEventListener("popstate", onPopState);
+    document.removeEventListener("click", handlers.onClick);
+    document.removeEventListener("pointerover", handlers.onPrefetch);
+    document.removeEventListener("focusin", handlers.onPrefetch);
+    globalThis.removeEventListener("popstate", handlers.onPopState);
+    globalThis.removeEventListener("kamski:navigate", handlers.onNavigate);
+    globalThis.removeEventListener("scroll", handlers.onScroll);
+    ctx.renderer?.dispose();
   };
 }

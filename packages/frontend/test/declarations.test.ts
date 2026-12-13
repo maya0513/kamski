@@ -47,8 +47,8 @@ describe("defineServer and assertServerDeclaration", () => {
 
 describe("definePage", () => {
   it("returns the declaration it was given", () => {
-    const declaration = definePage({ mode: "ssr", load: () => ({ greeting: "hello" }) });
-    expect(declaration.mode).toBe("ssr");
+    const declaration = definePage({ render: "server", load: () => ({ greeting: "hello" }) });
+    expect(declaration.render).toBe("server");
     expect(declaration.load?.()).toEqual({ greeting: "hello" });
   });
 });

@@ -67,7 +67,7 @@ describe("scaffoldProject", () => {
     const page = await readFile(join(parent, "my-app", "routes", "index.tsx"), "utf8");
     expect(page).toContain("Welcome to kamski");
     const now = await readFile(join(parent, "my-app", "routes", "now.tsx"), "utf8");
-    expect(now).toContain('mode: "ssr"');
+    expect(now).toContain('render: "server"');
     const endpoint = await readFile(join(parent, "my-app", "endpoints", "health.ts"), "utf8");
     expect(endpoint).toContain('path: "/api/health"');
     const server = await readFile(join(parent, "my-app", "kamski.server.ts"), "utf8");
@@ -213,10 +213,10 @@ describe("scaffoldProject template contents", () => {
       "export function Greeting(props: { name: string }) {\n  return <p>Hello, {props.name}.</p>;\n}\n",
     );
     await expect(readFile(join(root, "routes", "now.tsx"), "utf8")).resolves.toBe(
-      'import { definePage } from "@kamski-js/frontend";\n\nexport const page = definePage({\n  mode: "ssr",\n  load() {\n    return { now: new Date().toISOString() };\n  },\n});\n\nexport default function Now(props: { now: string }) {\n  return (\n    <main>\n      <h1>Now</h1>\n      <p>Rendered on the server at {props.now}</p>\n    </main>\n  );\n}\n',
+      'import { definePage } from "@kamski-js/frontend";\n\nexport const page = definePage({\n  render: "server",\n  load() {\n    return { now: new Date().toISOString() };\n  },\n});\n\nexport default function Now(props: { now: string }) {\n  return (\n    <main>\n      <h1>Now</h1>\n      <p>Rendered on the server at {props.now}</p>\n    </main>\n  );\n}\n',
     );
     await expect(readFile(join(root, "routes", "posts", "[slug].tsx"), "utf8")).resolves.toBe(
-      'import { definePage, notFound, type LoadContext, type PageProps } from "@kamski-js/frontend";\nimport { getCollection, getEntry } from "../../.kamski/content.ts";\n\nexport const page = definePage({\n  mode: "ssg",\n  getStaticPaths() {\n    return getCollection("posts").map((post) => ({ params: { slug: post.id } }));\n  },\n  load({ params }: LoadContext) {\n    const post = getEntry("posts", params.slug ?? "");\n    return post === undefined ? notFound() : { post };\n  },\n  title: (props) => props.post.data.title,\n});\n\nexport default function PostPage(props: PageProps<typeof page>) {\n  return (\n    <main>\n      <h1>{props.post.data.title}</h1>\n      <div dangerouslySetInnerHTML={{ __html: props.post.html }} />\n    </main>\n  );\n}\n',
+      'import { definePage, notFound, type LoadContext, type PageProps } from "@kamski-js/frontend";\nimport { getCollection, getEntry } from "../../.kamski/content.ts";\n\nexport const page = definePage({\n  render: "static",\n  getStaticPaths() {\n    return getCollection("posts").map((post) => ({ params: { slug: post.id } }));\n  },\n  load({ params }: LoadContext) {\n    const post = getEntry("posts", params.slug ?? "");\n    return post === undefined ? notFound() : { post };\n  },\n  title: (props) => props.post.data.title,\n});\n\nexport default function PostPage(props: PageProps<typeof page>) {\n  return (\n    <main>\n      <h1>{props.post.data.title}</h1>\n      <div dangerouslySetInnerHTML={{ __html: props.post.html }} />\n    </main>\n  );\n}\n',
     );
     await expect(readFile(join(root, "kamski.content.ts"), "utf8")).resolves.toBe(
       "/**\n * コンテンツ宣言ファイル。コレクションの置き場所とスキーマを宣言し、\n * ビルドが検証して型付きの取得モジュール .kamski/content.ts を生成する。\n * ビルド設定は kamski.config.ts、実行時の構成は kamski.server.ts に置く。\n */\n" +

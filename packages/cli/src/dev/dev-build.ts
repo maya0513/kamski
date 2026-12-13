@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   assertServerEntryModule,
+  clientPageSlug,
   type FeedOutput,
   islandNameFromFile,
   type ServerEntryModule,
@@ -11,8 +12,9 @@ import { createRouter } from "@kamski-js/frontend/internal/dev";
 import {
   bundleClientAssets,
   clientIslandFiles,
+  clientLoaderPlan,
   writeClientEntries,
-} from "../build/build-outputs.ts";
+} from "../build/client-assets.ts";
 
 import { prepareBuildInputs } from "../build/prepare-build.ts";
 import { buildServerBundle, writeServerEntryTypes } from "../build/server-bundle.ts";
@@ -44,6 +46,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     });
     const {
       alias,
+      backendInputs,
       config,
       contentDirs,
       framework,
@@ -73,13 +76,24 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       await import(`${pathToFileURL(ctx.bundleFile).href}?t=${ctx.stamp}`),
     );
     const clientFiles = clientIslandFiles(islandFiles, mod.islandTriggers),
-      expectedEntries = new Set(
-        clientFiles.map((file) => `entry-island-${islandNameFromFile(file)}.tsx`),
-      ),
+      plan = clientLoaderPlan({
+        config,
+        declarations: mod.pageDeclarations,
+        layouts: manifest.layouts,
+        pages: manifest.routes,
+      }),
+      expectedEntries = new Set([
+        ...clientFiles.map((file) => `entry-island-${islandNameFromFile(file)}.tsx`),
+        ...plan.pageFiles.map((page) => `entry-page-${clientPageSlug(page.pattern)}.tsx`),
+      ]),
       workDirFiles = await readdir(join(ctx.workDir, "internal"));
     await Promise.all(
       workDirFiles
-        .filter((file) => file.startsWith("entry-island-") && !expectedEntries.has(file))
+        .filter(
+          (file) =>
+            (file.startsWith("entry-island-") || file.startsWith("entry-page-")) &&
+            !expectedEntries.has(file),
+        )
         .map(async (file) => {
           await rm(join(ctx.workDir, "internal", file));
         }),
@@ -88,7 +102,9 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       frameworkClient: framework.client,
       islandFiles: clientFiles,
       islandsAbs,
-      navigation: config.clientNavigation === true,
+      loader: plan.loader,
+      pageFiles: plan.pageFiles,
+      routesAbs: join(ctx.root, config.routesDir),
       workDir: ctx.workDir,
     });
     const [feedOutputs] = await Promise.all([
@@ -98,6 +114,12 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       })(),
       bundleClientAssets({
         alias,
+        boundary: {
+          contentFile: config.contentFile,
+          endpointsAbsDir: backendInputs.endpointsAbsDir,
+          root: ctx.root,
+          serverFile: backendInputs.serverFile,
+        },
         entries,
         frameworkClient: framework.client,
         minify: false,

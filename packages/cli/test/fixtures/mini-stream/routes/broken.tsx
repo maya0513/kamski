@@ -1,7 +1,7 @@
 import { definePage, AsyncBoundary } from "@kamski-js/frontend";
 
 export const page = definePage({
-mode: "ssr",
+render: "server",
 streaming: true,
 });
 

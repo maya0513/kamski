@@ -6,7 +6,7 @@ import {
   type KamskiConfig,
   type RenderAllItem,
   type RenderedRoute,
-  type RenderMode,
+  type PageDeclarationSummary,
 } from "@kamski-js/frontend/internal/build";
 import { copyFileWithDirs, recordWritten, writeTrackedFile } from "@kamski-js/core/node";
 
@@ -184,15 +184,16 @@ export async function assertRequiredAssets(args: {
   }
 }
 
-export function assertNoPublicSsrCollisions(
+export function assertNoPublicRuntimeCollisions(
   publicFiles: readonly string[],
-  pageModes: Readonly<Record<string, RenderMode>>,
+  pageDeclarations: Readonly<Record<string, PageDeclarationSummary>>,
 ): void {
   for (const file of publicFiles) {
-    const pathname = publicFilePathname(file);
-    if (pageModes[pathname] === "ssr") {
+    const pathname = publicFilePathname(file),
+      render = pageDeclarations[pathname]?.render;
+    if (render === "server" || render === "client") {
       throw new Error(
-        `public file ${file} is served at ${pathname}, which is also the path of an SSR page: the file would shadow the page, so rename the file or the page`,
+        `public file ${file} is served at ${pathname}, which is also the path of a page rendered ${render === "server" ? "on the server" : "in the browser"}: the file would shadow the page, so rename the file or the page`,
       );
     }
   }

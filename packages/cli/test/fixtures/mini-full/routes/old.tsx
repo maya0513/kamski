@@ -1,7 +1,7 @@
 import { definePage, redirect } from "@kamski-js/frontend";
 
 export const page = definePage({
-mode: "ssg",
+render: "static",
 load() {
   return redirect("/");
 },

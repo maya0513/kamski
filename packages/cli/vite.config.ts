@@ -59,7 +59,7 @@ export default defineConfig({
     },
     {
       // 生成エントリの書き出しは作業ディレクトリを共有するため逐次。Vite のビルド結果は形が固定される動的境界。
-      files: ["src/build/build-outputs.ts"],
+      files: ["src/build/build-outputs.ts", "src/build/client-assets.ts"],
       rules: {
         "no-await-in-loop": "off",
         "typescript/no-unsafe-type-assertion": "off",

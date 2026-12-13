@@ -3,7 +3,7 @@ import { getCollection, getEntry, resolveReference } from "../../.kamski/content
 import type { Locale } from "../../.kamski/i18n.ts";
 
 export const page = definePage({
-mode: "ssg",
+render: "static",
 getStaticPaths({ locale }: StaticPathsContext<unknown, Locale>) {
   return getCollection("posts", locale).map((post) => ({ params: { slug: post.id } }));
 },

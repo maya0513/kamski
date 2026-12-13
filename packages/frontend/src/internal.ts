@@ -10,7 +10,9 @@ export { renderPageResolved, renderPageStream } from "./render/stream.ts";
 export {
   normalizePageCache,
   redirect,
+  resolveClientLoadOutcome,
   resolveLoadOutcome,
+  type LoadFunction,
   type LoadOutcome,
   type NormalizedPageCache,
 } from "./routing/load.ts";
