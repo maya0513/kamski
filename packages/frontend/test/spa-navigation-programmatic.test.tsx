@@ -153,7 +153,7 @@ describe("programmatic navigate", () => {
 });
 
 describe("client navigation with a route table", () => {
-  it("restores scroll after a popstate html swap", async () => {
+  it("installClientNavigation restores scroll after a popstate html swap", async () => {
     const { fetchHtml, uninstall } = setup({
       body: '<main>home</main><a href="/guide">guide</a>',
       url: "/",
@@ -163,9 +163,11 @@ describe("client navigation with a route table", () => {
     expect(fetchHtml).toHaveBeenCalledWith("/guide");
     globalThis.history.replaceState({ kamskiScroll: 90 }, "", "/guide");
     globalThis.history.pushState(null, "", "/");
+    vi.mocked(globalThis.scrollTo).mockClear();
     globalThis.history.back();
     await flush();
     expect(globalThis.scrollTo).toHaveBeenCalledWith(0, 90);
+    expect(globalThis.scrollTo).not.toHaveBeenCalledWith(0, 0);
     uninstall();
   });
 

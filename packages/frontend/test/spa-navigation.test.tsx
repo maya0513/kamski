@@ -322,7 +322,9 @@ describe("spa scroll and redirects", () => {
     expect(log).toHaveBeenCalled();
     uninstall();
   });
+});
 
+describe("spa prefetch and boot edges", () => {
   it("does not prefetch without a renderer or across origins", async () => {
     const bare = setup({
       body: '<main>shell</main><a href="/app/items/7">item</a>',
@@ -353,14 +355,40 @@ describe("spa scroll and redirects", () => {
     uninstall();
   });
 
-  it("stops intercepting after uninstall", async () => {
-    const { uninstall } = setup({
+  it("installClientNavigation stops intercepting and prefetching after uninstall", async () => {
+    const { imported, uninstall } = setup({
       body: '<div data-kamski-client-root=""></div><a href="/app/items/7">item</a>',
       url: "/app/items",
     });
     await flush();
     uninstall();
+    imported.length = 0;
+    const anchor = document.querySelector("a");
+    anchor?.dispatchEvent(new Event("pointerover", { bubbles: true }));
+    anchor?.dispatchEvent(new Event("focusin", { bubbles: true }));
+    await flush();
+    expect(imported).toEqual([]);
     expect(clickLink("/app/items/7").defaultPrevented).toBe(false);
     expect(document.querySelector("[data-kamski-client-root]")?.textContent).toBe("");
+  });
+
+  it("installClientNavigation boots with the shell search and hash", async () => {
+    const seen: string[] = [];
+    const { uninstall } = setup({
+      body: '<div data-kamski-client-root=""></div>',
+      importModule: async () => ({
+        default: () => <main>items</main>,
+        page: {
+          load: async (ctx: { searchParams: URLSearchParams }) => {
+            seen.push(ctx.searchParams.get("tab") ?? "");
+            return {};
+          },
+        },
+      }),
+      url: "/app/items?tab=info#top",
+    });
+    await flush();
+    expect(seen).toEqual(["info"]);
+    uninstall();
   });
 });

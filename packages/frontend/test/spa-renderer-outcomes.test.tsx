@@ -233,4 +233,15 @@ describe("createClientPageRenderer staleness", () => {
     expect(root.textContent).toBe("");
     await Promise.race([shown, flush()]);
   });
+
+  it("createClientPageRenderer imports a client page module by default", async () => {
+    const source =
+        "export default function Page() { return null; } export const page = { title: 'Data' };",
+      src = `data:text/javascript,${encodeURIComponent(source)}`,
+      renderer = createClientPageRenderer({ defaultTitle: "App", root }),
+      dataMatch = match();
+    dataMatch.route = { ...dataMatch.route, src };
+    await renderer.show(dataMatch, { onRedirect: vi.fn(), url: "/items/7" });
+    expect(document.title).toBe("Data");
+  });
 });

@@ -31,7 +31,7 @@ describe("assertClientImport", () => {
     }).toThrow("must not import");
   });
 
-  it("rejects server-only framework entry points", () => {
+  it("assertClientImport rejects server-only framework entry points", () => {
     expect(() => {
       check("@kamski-js/backend");
     }).toThrow("server-only entry point");
@@ -253,7 +253,7 @@ describe("resolved server-only paths", () => {
     }).not.toThrow();
   });
 
-  it("derives the same paths from a dist layout and from string alias entries", () => {
+  it("clientBoundaryOptions derives the same paths from a dist layout and from string alias entries", () => {
     const dist = clientBoundaryOptions(options, [
       { find: "@kamski-js/backend", replacement: "/opt/backend/dist/index.js" },
     ]);

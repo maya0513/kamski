@@ -1,11 +1,31 @@
 {
+  "10vma75g0q": {
+    "reason": "等価: 高速経路を外れても joined 正規化が同じパスを返すため、この条件の変異は観測できない",
+    "where": "src/client/route-table.ts:51:54 { return { locale: matched, path: rest }; } -> {}"
+  },
   "12c01am9yqw": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/router.ts:71:24 /%(?![0-9A-Fa-f]{2})/u -> /%(?![0-9A-Fa-f]{2})/"
   },
+  "12i42rmi3x3": {
+    "reason": "等価: モジュール形状の検証失敗は宣言済み error コンポーネントが無い段階で起き、汎用エラー表示だけが観測できるため、判定経路と文言の変異は観測できない",
+    "where": "src/client/spa.ts:56:25 `client page module default is not a component: ${src}` -> ``"
+  },
+  "1357mob327x": {
+    "reason": "等価: previousPath が undefined のとき anchorSplit.path との比較は常に不一致となり、早期 return の有無は観測できない",
+    "where": "src/client/navigation-dom.ts:201:7 previousPath === undefined -> false"
+  },
   "13l6z0bjtxz": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/router.ts:74:22 \"%\" -> \"\""
+  },
+  "15hj38vtw2w": {
+    "reason": "等価: push の遷移では restore が常に undefined であり、push 判定の変異は scrollFor の引数を変えない",
+    "where": "src/client/navigation.ts:182:20 push -> false"
+  },
+  "1b4rpdppt9e": {
+    "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
+    "where": "src/client/navigation-dom.ts:56:7 first > 127 && raw.trimStart() !== raw -> (first > 127 || raw.trimStart() !== raw)"
   },
   "1bt7i47bh2w": {
     "reason": "等価: 合計バイト数の条件が成り立てば bytes は上限以下であり、bytes 側の条件は冗長である。bytes が上限を超える場合は合計条件が必ず偽になり高速経路に入らない",
@@ -15,17 +35,53 @@
     "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
     "where": "src/routing/page-cache.ts:19:30 { this.keysByTag.delete(tag); } -> {}"
   },
+  "1d5xv6ij9v8": {
+    "reason": "等価: SPA scope を離れる遷移は後段の client navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
+    "where": "src/client/navigation-dom.ts:22:7 isSpaRoute(current) || target?.route.render === \"client\" -> false"
+  },
+  "1d9laeq3yjx": {
+    "reason": "等価: 高速経路を外れても joined 正規化が同じパスを返すため、この条件の変異は観測できない",
+    "where": "src/client/route-table.ts:51:24 \"//\" -> \"\""
+  },
   "1deux0tewez": {
     "reason": "等価: varyQuery が空でも検索パラメータの取得を省くだけで、生成されるキーは同じである（性能のみ）",
     "where": "src/routing/page-cache.ts:142:7 declaration.varyQuery.length === 0 -> false"
+  },
+  "1fpl0tlells": {
+    "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
+    "where": "src/client/navigation-dom.ts:56:22 raw.trimStart() !== raw -> true"
   },
   "1g6ids1pqrt": {
     "reason": "等価: parsed がオブジェクトでない場合でも、null は別条件で弾かれ、原始値では envelope.expiresAt が undefined となり後段の型判定で弾かれるため結果は変わらない",
     "where": "src/routing/page-cache-kv.ts:121:37 parsed === null -> false"
   },
+  "1gkm2jwacc2": {
+    "reason": "等価: clientPage が true のとき navigationSpread が常に空を返すため、navigationOf の clientPage 判定は出力に現れない",
+    "where": "src/routing/page-response.ts:48:22 true -> false"
+  },
+  "1gz7t98l5bo": {
+    "reason": "等価: 文字列末尾では pathname[start] が undefined となりスラッシュ判定は偽になるため、走査の境界条件は結果を変えない",
+    "where": "src/client/route-table.ts:28:10 start < pathname.length -> true"
+  },
+  "1h138zejtab": {
+    "reason": "等価: ルート表は固定であり、router は決定的に再計算できるためキャッシュの有無は観測できない",
+    "where": "src/client/route-table.ts:72:5 routerByRoutes.set(routes, router); -> ;"
+  },
+  "1k8lygkdko": {
+    "reason": "等価: state が null のとき spread は空オブジェクトと同じ結果になるため観測できない",
+    "where": "src/client/navigation-dom.ts:111:41 state !== null -> true"
+  },
+  "1kk49aljhwy": {
+    "reason": "等価: ルート表は固定であり、router は決定的に再計算できるためキャッシュの有無は観測できない",
+    "where": "src/client/route-table.ts:70:7 router === undefined -> true"
+  },
   "1knqrt03iqi": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/router.ts:74:7 !part.includes(\"%\") -> false"
+  },
+  "1ktdwevv15b": {
+    "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
+    "where": "src/routing/navigation.ts:29:42 /[^A-Za-z0-9_-]/gu -> /[^A-Za-z0-9_-]/g"
   },
   "1lce4xvjlca": {
     "reason": "等価: 追加ディレクティブのソースが空のとき appendDirective は part が空で入力をそのまま返すため、長さ条件の変異は観測できない",
@@ -51,6 +107,10 @@
     "reason": "等価: parts が1件以下のとき bySecondSegment の参照キーは undefined で一致する候補は無く、fallback の走査結果は同じである",
     "where": "src/routing/router.ts:215:7 parts.length < 2 -> false"
   },
+  "1qsjzumq504": {
+    "reason": "等価: joined が空のとき変異後の分岐もスラッシュだけのパスを返すため観測できない",
+    "where": "src/client/route-table.ts:58:37 joined === \"\" -> false"
+  },
   "1r03rwxtj9e": {
     "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
     "where": "src/routing/page-cache.ts:21:59 tag === b[index] -> false"
@@ -58,6 +118,10 @@
   "1s84h94muc5": {
     "reason": "等価: 追加ディレクティブのソースが空のとき appendDirective は part が空で入力をそのまま返すため、長さ条件の変異は観測できない",
     "where": "src/routing/csp.ts:208:72 sources.length > 0 -> sources.length >= 0"
+  },
+  "1vzls9ysr3c": {
+    "reason": "等価: モジュール形状の検証失敗は宣言済み error コンポーネントが無い段階で起き、汎用エラー表示だけが観測できるため、判定経路と文言の変異は観測できない",
+    "where": "src/client/spa.ts:52:25 `client page module has no default export: ${src}` -> ``"
   },
   "1wbgfuz8bgx": {
     "reason": "等価: 候補が空のとき早期 return を外しても空の候補列を走査して null を返すため、照合結果は同じである（性能のみ）",
@@ -79,9 +143,29 @@
     "reason": "等価: tags が空のとき早期 return を外しても空の batch 結果を空配列へ写すだけで、返る世代列は同じである（余分な batch のみ）",
     "where": "src/routing/page-cache-d1.ts:184:11 tags.length === 0 -> false"
   },
+  "21bovw028no": {
+    "reason": "等価: モジュール形状の検証失敗は宣言済み error コンポーネントが無い段階で起き、汎用エラー表示だけが観測できるため、判定経路と文言の変異は観測できない",
+    "where": "src/client/spa.ts:51:7 typeof value !== \"object\" || value === null || !(\"default\" … -> false"
+  },
   "22x78o4u44p": {
     "reason": "等価: 合計バイト数の条件が成り立てば bytes は上限以下であり、bytes 側の条件は冗長である。bytes が上限を超える場合は合計条件が必ず偽になり高速経路に入らない",
     "where": "src/routing/page-cache.ts:105:7 bytes <= this.maxBytes -> bytes > this.maxBytes"
+  },
+  "231i5wvu8qa": {
+    "reason": "等価: layouts 未宣言時の代替配列の要素は文字列であり、loading/error/notFound フィールドを持たないため宣言済みコンポーネント探索の結果は変わらない",
+    "where": "src/client/spa.ts:170:35 [] -> [\"Stryker was here!\"]"
+  },
+  "232ds54ctby": {
+    "reason": "等価: 高速経路を外れても joined 正規化が同じパスを返すため、この条件の変異は観測できない",
+    "where": "src/client/route-table.ts:51:48 \"/\" -> \"\""
+  },
+  "233ck1ouaqt": {
+    "reason": "等価: モジュール形状の検証失敗は宣言済み error コンポーネントが無い段階で起き、汎用エラー表示だけが観測できるため、判定経路と文言の変異は観測できない",
+    "where": "src/client/spa.ts:51:77 { throw new TypeError(`client page module has no default ex… -> {}"
+  },
+  "23x7zz64phz": {
+    "reason": "等価: locale は検証済みの非空の言語タグだけであり、空の先頭セグメントが locale に一致することはない",
+    "where": "src/client/route-table.ts:39:17 \"\" -> \"Stryker was here!\""
   },
   "24f4c0vo0dz": {
     "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
@@ -99,13 +183,41 @@
     "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
     "where": "src/routing/page-cache.ts:21:10 a.length === b.length && a.every((tag, index) => tag === b[… -> false"
   },
+  "26y0jhrbzsl": {
+    "reason": "等価: 文字列末尾では pathname[start] が undefined となりスラッシュ判定は偽になるため、走査の境界条件は結果を変えない",
+    "where": "src/client/route-table.ts:28:10 start < pathname.length -> start <= pathname.length"
+  },
   "26znqas4a9t": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/csp.ts:22:22 /^[^\\s;,]+$/u -> /^[^\\s;,]+$/"
   },
+  "27h2kfnz7qc": {
+    "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
+    "where": "src/client/spa.ts:111:34 /^(?:https?:\\/\\/|\\/)/u -> /^(?:https?:\\/\\/|\\/)/"
+  },
+  "28asmdipl2h": {
+    "reason": "等価: content-type が無い場合、空文字でも変異後の文字列でも text/html で始まらないため同じエラーになる",
+    "where": "src/client/navigation-dom.ts:159:63 \"\" -> \"Stryker was here!\""
+  },
+  "29ggnkzvsdp": {
+    "reason": "等価: generation は等値比較にだけ使われ、増分でも減分でも世代の区別は同じに保たれる",
+    "where": "src/client/navigation.ts:160:3 ctx.state.generation += 1 -> ctx.state.generation -= 1"
+  },
   "2b4je3te447": {
     "reason": "等価: null は Object.isFrozen(null) が真のため凍結対象に入らず、原始値と関数は typeof の条件で外れる。value !== null の変異は観測できない",
     "where": "src/content/access.ts:19:36 value !== null -> true"
+  },
+  "2bqzin1n9xl": {
+    "reason": "等価: 宣言済みコンポーネントが throw すると Preact が旧ツリーを unmount するため、catch での render(null) の有無は観測できない",
+    "where": "src/client/spa.ts:208:5 render(null, args.root); -> ;"
+  },
+  "2c3wttm8pnc": {
+    "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
+    "where": "src/routing/security-headers.ts:50:10 /^shared-[A-Za-z0-9_-]+\\.js$/u -> /^shared-[A-Za-z0-9_-]+\\.js$/"
+  },
+  "2crnfcyp6as": {
+    "reason": "等価: SPA scope を離れる遷移は後段の client navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
+    "where": "src/client/navigation-dom.ts:22:65 { return \"document\"; } -> {}"
   },
   "2d77nza082u": {
     "reason": "等価: tags が空のとき早期 return を外しても空の batch 結果を空配列へ写すだけで、返る世代列は同じである（余分な batch のみ）",
@@ -127,6 +239,26 @@
     "reason": "等価: tags が空のとき共有の空配列の代わりに空配列を複写しても、索引と失効の結果は同じである",
     "where": "src/routing/page-cache.ts:133:13 options.tags.length === 0 -> false"
   },
+  "2siaflc3vg": {
+    "reason": "等価: rest が空またはスラッシュだけのとき後段の joined 正規化もルートパスを返すため、早期 return の変異は観測できない",
+    "where": "src/client/route-table.ts:48:24 rest === \"/\" -> false"
+  },
+  "3zze2t25wc": {
+    "reason": "等価: rest が空またはスラッシュだけのとき後段の joined 正規化もルートパスを返すため、早期 return の変異は観測できない",
+    "where": "src/client/route-table.ts:48:33 \"/\" -> \"\""
+  },
+  "48u4wcbvnb": {
+    "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
+    "where": "src/client/navigation-dom.ts:56:7 first > 127 -> true"
+  },
+  "4kymipa67u": {
+    "reason": "等価: async 関数の return は Promise を採用するため、await の有無で呼び出し側の結果は変わらない",
+    "where": "src/client/spa.ts:255:28 await import(src) -> import(src)"
+  },
+  "4sm1ugunvj": {
+    "reason": "等価: SPA scope を離れる遷移は後段の client navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
+    "where": "src/client/navigation-dom.ts:22:7 isSpaRoute(current) || target?.route.render === \"client\" -> (isSpaRoute(current) && target?.route.render === \"client\")"
+  },
   "550d1zsqgi": {
     "reason": "等価: 候補が空のとき早期 return を外しても空の候補列を走査して null を返すため、照合結果は同じである（性能のみ）",
     "where": "src/routing/router.ts:211:27 { return null; } -> {}"
@@ -134,6 +266,14 @@
   "6zvz8wb5w6": {
     "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
     "where": "src/routing/router.ts:77:7 INVALID_ESCAPE.test(part) -> false"
+  },
+  "8d9pumjgkl": {
+    "reason": "等価: joined が空のとき変異後の分岐もスラッシュだけのパスを返すため観測できない",
+    "where": "src/client/route-table.ts:58:48 \"\" -> \"Stryker was here!\""
+  },
+  "8r2oeq6dx5": {
+    "reason": "等価: props の判別子は redirect/notfound との比較にだけ使われ、内部値の変異は結果を変えない",
+    "where": "src/client/spa.ts:300:21 \"props\" -> \"\""
   },
   "8wtpl6l09o": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -147,13 +287,37 @@
     "reason": "等価: 高速経路の条件が厳しくなる側の変異は汎用経路に落とすだけで、保存・追い出し・会計の結果は同じである（性能のみ）",
     "where": "src/routing/page-cache.ts:106:7 this.totalBytes - previous.bytes -> this.totalBytes + previous.bytes"
   },
+  "ax6kcwgonl": {
+    "reason": "等価: clientPage が true のとき navigationSpread が常に空を返すため、navigationOf の clientPage 判定は出力に現れない",
+    "where": "src/routing/page-response.ts:48:7 clientPage === true -> false"
+  },
   "bzgldmx4nv": {
     "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
     "where": "src/routing/router.ts:77:34 { return part; } -> {}"
   },
+  "c8buhorom3": {
+    "reason": "等価: URL の hash は空か2文字以上であり、長さ1になることはない",
+    "where": "src/client/navigation-dom.ts:125:7 hash.length > 1 -> hash.length >= 1"
+  },
   "d68f2zzqfs": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/csp.ts:21:24 /^[a-z][a-z0-9-]*$/u -> /^[a-z][a-z0-9-]*$/"
+  },
+  "eagypfm0in": {
+    "reason": "等価: locale は検証済みの非空の言語タグだけであり、空の先頭セグメントが locale に一致することはない",
+    "where": "src/client/route-table.ts:39:7 first === \"\" -> false"
+  },
+  "f6rz9dk147": {
+    "reason": "等価: 文字列末尾では codePointAt が undefined となり制御文字判定は偽になるため、走査の境界条件は結果を変えない",
+    "where": "src/client/navigation-dom.ts:47:10 start < raw.length -> start <= raw.length"
+  },
+  "fr5plliohz": {
+    "reason": "等価: generation は等値比較にだけ使われ、増分でも減分でも世代の区別は同じに保たれる",
+    "where": "src/client/spa.ts:365:7 generation += 1 -> generation -= 1"
+  },
+  "ghs9k5b0y9": {
+    "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
+    "where": "src/client/navigation-dom.ts:52:5 first !== 106 && first !== 74 && first !== 100 && first !==… -> false"
   },
   "huj2w4isy5": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
@@ -163,9 +327,25 @@
     "reason": "等価: compareSegments の追加反復では両セグメントとも undefined でランク差は 0 のため、比較結果は変わらない",
     "where": "src/routing/router.ts:207:19 i < len -> i <= len"
   },
+  "k52vf93fz6": {
+    "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
+    "where": "src/client/navigation-dom.ts:57:5 { return false; } -> {}"
+  },
   "k8rmxajpah": {
     "reason": "等価: 高速経路の条件が厳しくなる側の変異は汎用経路に落とすだけで、保存・追い出し・会計の結果は同じである（性能のみ）",
     "where": "src/routing/page-cache.ts:106:7 this.totalBytes - previous.bytes + bytes <= this.maxBytes -> this.totalBytes - previous.bytes + bytes < this.maxBytes"
+  },
+  "lbxlfydtew": {
+    "reason": "等価: generation は等値比較にだけ使われ、増分でも減分でも世代の区別は同じに保たれる",
+    "where": "src/client/spa.ts:267:5 generation += 1 -> generation -= 1"
+  },
+  "lt7dgxocuc": {
+    "reason": "等価: previousPath が undefined のとき anchorSplit.path との比較は常に不一致となり、早期 return の有無は観測できない",
+    "where": "src/client/navigation-dom.ts:201:35 { return; } -> {}"
+  },
+  "np2b5hrytx": {
+    "reason": "等価: 高速経路を外れても joined 正規化が同じパスを返すため、この条件の変異は観測できない",
+    "where": "src/client/route-table.ts:51:39 endsWith -> startsWith"
   },
   "ohzcetfygy": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -174,6 +354,10 @@
   "owt1lbidgg": {
     "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",
     "where": "src/routing/csp.ts:153:10 true -> false"
+  },
+  "peuiy4ggnx": {
+    "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
+    "where": "src/client/navigation-dom.ts:56:7 first > 127 -> first >= 127"
   },
   "pulhmtf4wm": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -187,8 +371,28 @@
     "reason": "等価: 同じページの接頭辞になるレイアウト同士では、文字数と深さの順序が一致する",
     "where": "src/routing/router.ts:284:24 \"/\" -> \"\""
   },
+  "u5qf4rnpo9": {
+    "reason": "等価: SPA scope を離れる遷移は後段の client navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
+    "where": "src/client/navigation-dom.ts:22:30 target?.route.render === \"client\" -> false"
+  },
+  "ubx6e2ag5k": {
+    "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
+    "where": "src/client/navigation-dom.ts:56:7 first > 127 && raw.trimStart() !== raw -> true"
+  },
+  "vxl6iv8amo": {
+    "reason": "等価: null ノードを Provider で包んでも何も描画されないため観測できない",
+    "where": "src/client/spa.ts:186:5 node === null -> false"
+  },
   "wsktvt5ym5": {
     "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",
     "where": "src/routing/csp.ts:149:9 Object.hasOwn(declared, name) -> true"
+  },
+  "x7oho9336p": {
+    "reason": "等価: 文字列末尾では codePointAt が undefined となり制御文字判定は偽になるため、走査の境界条件は結果を変えない",
+    "where": "src/client/navigation-dom.ts:47:10 start < raw.length -> true"
+  },
+  "yjnrabv8gs": {
+    "reason": "等価: 空文字は現在 URL に解決され、boot URL の pathname/search/hash と同じになる",
+    "where": "src/client/navigation.ts:383:12 `${here.pathname}${here.search}${here.hash}` -> ``"
   }
 }
