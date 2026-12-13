@@ -33,6 +33,8 @@ function discoveryEp(declaredFileBytes: number | null | undefined): DiscoveryEnd
     path: "/api/posts",
     sse: false,
     undescribedBody: false,
+    errorStatuses: [],
+    rawErrorStatuses: [],
   };
 }
 

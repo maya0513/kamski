@@ -100,17 +100,9 @@ describe("dispatch security header branches", () => {
         method: "GET",
         output: v.object({ ok: v.boolean() }),
         path: "/items/[id]",
+        responseHeaders: { "cache-control": "Caching policy." },
       },
-      async () =>
-        Response.json(
-          { ok: true },
-          {
-            headers: {
-              "cache-control": "private",
-              "x-content-type-options": "nosniff",
-            },
-          },
-        ),
+      async () => Response.json({ ok: true }, { headers: { "cache-control": "private" } }),
     );
     const created = await sessions.createSession({ userId: "a" });
     const pair = cookiePair(created.setCookie);

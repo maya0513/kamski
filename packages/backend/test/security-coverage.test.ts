@@ -123,7 +123,8 @@ describe("security hardening coverage", () => {
     expect(() => createDispatcher([], null, { maxBodyBytes: 0 })).toThrow("positive integer");
     const wrapped = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/wrapped" },
-      async () => withResponse({ ok: true }, { headers: { "Content-Type": "text/html" } }),
+      (async () =>
+        withResponse({ ok: true }, { headers: { "Content-Type": "text/html" } })) as never,
     );
     const res = await createDispatcher(
       [entryOf(wrapped)],

@@ -20,6 +20,9 @@ export default defineEndpoint(
     method: "GET",
     output: raw("text/plain; charset=utf-8"),
     path: "/api/board/snapshot.txt",
+    responseHeaders: {
+      "content-disposition": { description: "Download file name.", required: true },
+    },
   },
   (_input, ctx: Readonly<AppCtx>) =>
     new Response(boardSnapshot(ctx), {

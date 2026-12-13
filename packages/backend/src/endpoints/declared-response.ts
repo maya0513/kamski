@@ -1,27 +1,63 @@
-import { mediaEssence } from "@kamski-js/core/internal";
-import type { Schema } from "@kamski-js/core";
+import { mediaEssence, withMutatedHeaders } from "@kamski-js/core/internal";
+import { DECLARED_ERROR_HEADER, type Schema } from "@kamski-js/core";
+import {
+  normalizedResponseHeaders,
+  responseHeadersProblem,
+  type NormalizedResponseHeaders,
+} from "./declaration-checks.ts";
 import { isRawOutput, json, type Endpoint } from "./endpoint.ts";
+
+interface DeclaredShape {
+  headers: NormalizedResponseHeaders;
+  isError: boolean;
+  rawEssences: readonly string[];
+  schema: Schema<unknown> | null;
+}
 
 function declaredShape(
   endpoint: Endpoint,
   value: Response,
   declarations: { outputSchema: Schema<unknown> | null; rawEssences: readonly string[] },
-): { schema: Schema<unknown> | null; rawEssences: readonly string[] } {
+): DeclaredShape {
   if (value.status === endpoint.status) {
-    return { rawEssences: declarations.rawEssences, schema: declarations.outputSchema };
+    return {
+      headers: endpoint.responseHeaders,
+      isError: false,
+      rawEssences: declarations.rawEssences,
+      schema: declarations.outputSchema,
+    };
   }
   const entry = endpoint.errors[value.status],
-    declared = entry !== undefined && "schema" in entry ? entry.schema : entry;
+    declared = entry !== undefined && "schema" in entry ? entry.schema : entry,
+    headers =
+      entry !== undefined && "schema" in entry
+        ? normalizedResponseHeaders(entry.headers)
+        : normalizedResponseHeaders();
   if (declared === undefined) {
-    return { rawEssences: [], schema: null };
+    return { headers, isError: true, rawEssences: [], schema: null };
   }
   if (isRawOutput(declared)) {
     return {
+      headers,
+      isError: true,
       rawEssences: declared.contentTypes.map((contentType) => mediaEssence(contentType)),
       schema: null,
     };
   }
-  return { rawEssences: [], schema: declared };
+  return { headers, isError: true, rawEssences: [], schema: declared };
+}
+
+function headerNamesOf(value: Response): string[] {
+  return [...value.headers.keys()];
+}
+
+function acceptedResponse(value: Response, isError: boolean): Response {
+  if (!isError) {
+    return value;
+  }
+  return withMutatedHeaders(value, (headers) => {
+    headers.set(DECLARED_ERROR_HEADER, "1");
+  });
 }
 
 export async function declaredResponse(
@@ -30,19 +66,46 @@ export async function declaredResponse(
   declarations: { outputSchema: Schema<unknown> | null; rawEssences: readonly string[] },
 ): Promise<Response> {
   const failed = json(500, { error: "response_validation_failed" }),
-    { schema, rawEssences } = declaredShape(endpoint, value, declarations),
+    shape = declaredShape(endpoint, value, declarations),
     actual = mediaEssence(value.headers.get("content-type"));
-  if (rawEssences.length > 0) {
-    return rawEssences.includes(actual) ? value : failed;
+  if (
+    responseHeadersProblem(shape.headers, headerNamesOf(value), ["content-type", "set-cookie"]) !==
+    null
+  ) {
+    return failed;
   }
-  if (schema === null || actual !== "application/json") {
+  if (shape.rawEssences.length > 0) {
+    return shape.rawEssences.includes(actual) ? acceptedResponse(value, shape.isError) : failed;
+  }
+  if (shape.schema === null || actual !== "application/json") {
     return failed;
   }
   try {
     const text = await value.clone().text(),
       parsed: unknown = text === "" ? null : (JSON.parse(text) as unknown);
-    return schema.run(parsed).ok ? value : failed;
+    return shape.schema.run(parsed).ok ? acceptedResponse(value, shape.isError) : failed;
   } catch {
     return failed;
   }
+}
+
+export interface DeclaredErrorInfo {
+  errorStatuses: number[];
+  rawErrorStatuses: number[];
+}
+
+export function declaredErrorInfo(endpoint: Endpoint): DeclaredErrorInfo {
+  const errorStatuses: number[] = [],
+    rawErrorStatuses: number[] = [];
+  for (const [statusText, entry] of Object.entries(endpoint.errors)) {
+    const status = Number(statusText),
+      declared = "schema" in entry ? entry.schema : entry;
+    errorStatuses.push(status);
+    if (isRawOutput(declared)) {
+      rawErrorStatuses.push(status);
+    }
+  }
+  errorStatuses.sort((a, b) => a - b);
+  rawErrorStatuses.sort((a, b) => a - b);
+  return { errorStatuses, rawErrorStatuses };
 }

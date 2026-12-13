@@ -14,6 +14,7 @@ describe("wrapped values and raw outputs", () => {
         method: "POST",
         output: v.object({ name: v.string() }),
         path: "/login",
+        responseHeaders: { "x-login": "Marks a completed login." },
       },
       async () =>
         withResponse(
@@ -48,7 +49,13 @@ describe("wrapped values and raw outputs", () => {
 
   it("passes a streamed response through for a raw output", async () => {
     const feedEp = defineEndpoint(
-      { auth: "public", method: "GET", output: raw("text/event-stream"), path: "/feed" },
+      {
+        auth: "public",
+        method: "GET",
+        output: raw("text/event-stream"),
+        path: "/feed",
+        responseHeaders: { "cache-control": "Keeps the stream uncached." },
+      },
       async (): Promise<Response> => sseResponse(tickEvents()),
     );
     const res = await caller([entryOf(feedEp)], null)("/feed");

@@ -1,3 +1,4 @@
+import type { ResponseHeadersDeclaration } from "./requirements.ts";
 import type { Schema, SseOutput } from "@kamski-js/core";
 import {
   assertCoercePlacement,
@@ -68,4 +69,136 @@ export function assertSseDeclaration(output: SseOutput, method: string, context:
     assertCoercePlacement("output", description, context);
     assertFilePlacement("events", description, context);
   }
+}
+
+export interface NormalizedResponseHeader {
+  description?: string;
+  required: boolean;
+}
+
+export type NormalizedResponseHeaders = Readonly<Record<string, NormalizedResponseHeader>>;
+
+const RESERVED_RESPONSE_HEADERS: ReadonlySet<string> = new Set([
+  "content-length",
+  "content-type",
+  "set-cookie",
+  "x-content-type-options",
+  "x-kamski-declared-error",
+]);
+
+export function assertResponseHeadersDeclaration(
+  declaration: unknown,
+  subject: string,
+  context: string,
+): void {
+  if (declaration === undefined) {
+    return;
+  }
+  if (typeof declaration !== "object" || declaration === null || Array.isArray(declaration)) {
+    throw new TypeError(
+      `${context} declares ${subject} that is not an object naming its response headers`,
+    );
+  }
+  const seen = new Set<string>();
+  for (const [name, declared] of Object.entries(declaration)) {
+    if (!HEADER_FIELD_NAME.test(name)) {
+      throw new TypeError(`${context} declares ${subject} with an invalid header name: ${name}`);
+    }
+    const lower = name.toLowerCase();
+    if (RESERVED_RESPONSE_HEADERS.has(lower)) {
+      throw new TypeError(
+        `${context} declares ${subject} with the header "${lower}": the framework owns that header and the declaration covers the remaining response headers`,
+      );
+    }
+    if (seen.has(lower)) {
+      throw new TypeError(
+        `${context} declares ${subject} with the header "${lower}" more than once: header names are case-insensitive`,
+      );
+    }
+    seen.add(lower);
+    assertResponseHeaderValue({ context, declared, name: lower, subject });
+  }
+}
+
+function assertResponseHeaderValue(args: {
+  context: string;
+  declared: unknown;
+  name: string;
+  subject: string;
+}): void {
+  const { context, declared, name, subject } = args;
+  if (typeof declared === "string") {
+    if (declared.length === 0) {
+      throw new TypeError(
+        `${context} declares ${subject} header "${name}" without a non-empty description`,
+      );
+    }
+    return;
+  }
+  if (typeof declared !== "object" || declared === null || Array.isArray(declared)) {
+    throw new TypeError(
+      `${context} declares ${subject} header "${name}" that is neither a description nor a header declaration object`,
+    );
+  }
+  const record: Record<string, unknown> = Object.fromEntries(Object.entries(declared));
+  for (const key of Object.keys(record)) {
+    if (key !== "description" && key !== "required") {
+      throw new TypeError(
+        `${context} declares ${subject} header "${name}" with the unknown field "${key}": a header declaration carries description and required`,
+      );
+    }
+  }
+  if (
+    record.description !== undefined &&
+    (typeof record.description !== "string" || record.description.length === 0)
+  ) {
+    throw new TypeError(
+      `${context} declares ${subject} header "${name}" without a non-empty description`,
+    );
+  }
+  if (record.required !== undefined && typeof record.required !== "boolean") {
+    throw new TypeError(
+      `${context} declares ${subject} header "${name}" with a required flag that is not a boolean`,
+    );
+  }
+}
+
+export function normalizedResponseHeaders(
+  declaration?: ResponseHeadersDeclaration,
+): NormalizedResponseHeaders {
+  const normalized: Record<string, NormalizedResponseHeader> = {};
+  for (const [name, declared] of Object.entries(declaration ?? {})) {
+    const lower = name.toLowerCase();
+    normalized[lower] =
+      typeof declared === "string"
+        ? { description: declared, required: false }
+        : {
+            ...(declared.description === undefined ? {} : { description: declared.description }),
+            required: declared.required ?? false,
+          };
+  }
+  return Object.freeze(normalized);
+}
+
+export function responseHeadersProblem(
+  declared: NormalizedResponseHeaders,
+  present: Iterable<string>,
+  exempt: readonly string[],
+): string | null {
+  const presentNames = new Set<string>();
+  for (const name of present) {
+    const lower = name.toLowerCase();
+    if (!exempt.includes(lower)) {
+      if (!(lower in declared)) {
+        return lower;
+      }
+      presentNames.add(lower);
+    }
+  }
+  for (const [name, header] of Object.entries(declared)) {
+    if (header.required && !presentNames.has(name)) {
+      return name;
+    }
+  }
+  return null;
 }

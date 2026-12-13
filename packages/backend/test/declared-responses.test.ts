@@ -30,6 +30,7 @@ describe("declared status and error responses", () => {
     expect(res.status).toBe(201);
     await expect(res.json()).resolves.toEqual({ ok: true });
     const wrapped = epWith(async () => withResponse({ ok: true }, { headers: { "x-a": "1" } }), {
+      responseHeaders: { "x-a": "A marker." },
       status: 202,
     });
     const wrappedRes = await caller([entryOf(wrapped)], null)("/x");

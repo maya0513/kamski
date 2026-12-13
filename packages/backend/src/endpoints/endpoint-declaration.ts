@@ -1,0 +1,162 @@
+import { isMultipartBody, isRawOutput, isSseOutput, type Schema } from "@kamski-js/core";
+import {
+  assertCoercePlacement,
+  assertDeclaredResponses,
+  assertFilePlacement,
+  assertHeadersDeclaration,
+  assertRequirementOpenApi,
+  assertResponseHeadersDeclaration,
+  assertSseDeclaration,
+  declarationProblemMessage,
+  describedSchema,
+  requirementDependenciesProblem,
+} from "./declaration-checks.ts";
+import type { EndpointOptions, InputSpec, RuntimeAccess, SseEndpointOptions } from "./endpoint.ts";
+import type { DeclaredResponses, Requirement, ResponseHeadersDeclaration } from "./requirements.ts";
+
+const METHODS: ReadonlySet<string> = new Set("DELETE GET HEAD OPTIONS PATCH POST PUT".split(" "));
+
+export function assertDeclaration(options: unknown): void {
+  if (typeof options !== "object" || options === null) {
+    throw new TypeError("endpoint options must be an object");
+  }
+  const declared = options as Record<string, unknown>;
+  if (typeof declared.method !== "string" || !METHODS.has(declared.method)) {
+    throw new TypeError(`endpoint method is invalid: ${String(declared.method)}`);
+  }
+  if (typeof declared.path !== "string") {
+    throw new TypeError("endpoint path must be a string");
+  }
+  const output = declared.output as { run?: unknown } | undefined;
+  if (
+    output === undefined ||
+    (typeof output.run !== "function" && !isRawOutput(output) && !isSseOutput(output))
+  ) {
+    throw new TypeError(
+      `endpoint ${declared.method} ${declared.path} must declare an output schema, a raw output, or an sse output`,
+    );
+  }
+  const authValue: unknown = declared.auth;
+  const authIsValid =
+    authValue === "public" ||
+    (typeof authValue === "object" &&
+      authValue !== null &&
+      Array.isArray((authValue as { requires?: unknown }).requires));
+  if (!authIsValid) {
+    throw new TypeError(
+      `endpoint ${declared.method} ${declared.path} must declare auth: "public" or { requires: [...] } (default is deny)`,
+    );
+  }
+  const requiresValue = (authValue as { requires?: unknown } | null)?.requires;
+  if (Array.isArray(requiresValue) && requiresValue.length === 0) {
+    throw new TypeError(
+      `endpoint ${declared.method} ${declared.path} declares auth with an empty requires list: declare at least one requirement, or use "public"`,
+    );
+  }
+}
+
+export function assertInputDeclarations(
+  options:
+    | EndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[]>
+    | SseEndpointOptions<
+        InputSpec,
+        Record<string, Schema<unknown>>,
+        readonly Requirement<unknown, never>[]
+      >,
+  context: string,
+): void {
+  assertFilePlacement("params", options.input?.params?.description, context);
+  if (options.input?.headers !== undefined) {
+    assertHeadersDeclaration(options.input.headers, context);
+  }
+  if (options.input?.query !== undefined) {
+    const queryDescription = describedSchema("its query schema", options.input.query, context);
+    assertFilePlacement("query", queryDescription, context);
+  }
+  const bodyOption = options.input?.body,
+    bodySchema = isMultipartBody(bodyOption) ? bodyOption.schema : bodyOption;
+  if (!isMultipartBody(bodyOption) && bodySchema !== undefined) {
+    const bodyDescription = describedSchema("its JSON body schema", bodySchema, context);
+    assertCoercePlacement("body", bodyDescription, context);
+    assertFilePlacement("body", bodyDescription, context);
+  }
+}
+
+export function assertOutputAndResponses(
+  options:
+    | EndpointOptions<
+        InputSpec,
+        unknown,
+        readonly Requirement<unknown, never>[],
+        DeclaredResponses,
+        ResponseHeadersDeclaration
+      >
+    | SseEndpointOptions<
+        InputSpec,
+        Record<string, Schema<unknown>>,
+        readonly Requirement<unknown, never>[]
+      >,
+  context: string,
+): {
+  declaredStatus: number | undefined;
+  declaredErrors: DeclaredResponses | undefined;
+  declaredResponseHeaders: ResponseHeadersDeclaration | undefined;
+} {
+  const declaredStatus = "status" in options ? options.status : undefined,
+    declaredErrors = "errors" in options ? options.errors : undefined,
+    declaredResponseHeaders = "responseHeaders" in options ? options.responseHeaders : undefined;
+  if (isSseOutput(options.output)) {
+    assertSseDeclaration(options.output, options.method, context);
+    if (
+      declaredStatus !== undefined ||
+      declaredErrors !== undefined ||
+      declaredResponseHeaders !== undefined
+    ) {
+      throw new TypeError(
+        `${context} declares status, errors, or responseHeaders beside sse events: the success status, error responses, and response headers belong to schema and raw outputs`,
+      );
+    }
+  } else if (!isRawOutput(options.output)) {
+    const outputDescription = describedSchema("its output schema", options.output, context);
+    assertCoercePlacement("output", outputDescription, context);
+  }
+  if (
+    declaredStatus !== undefined &&
+    (!Number.isInteger(declaredStatus) || declaredStatus < 200 || declaredStatus > 299)
+  ) {
+    throw new TypeError(
+      `${context} declares status ${declaredStatus}: the success status is an integer from 200 to 299`,
+    );
+  }
+  assertDeclaredResponses(declaredErrors, "error responses", context);
+  assertResponseHeadersDeclaration(declaredResponseHeaders, "responseHeaders", context);
+  return { declaredErrors, declaredResponseHeaders, declaredStatus };
+}
+
+export function assertAccessDeclarations(args: {
+  access: RuntimeAccess;
+  method: string;
+  path: string;
+  context: string;
+}): void {
+  const { access, method, path, context } = args;
+  if (access.kind !== "required") {
+    return;
+  }
+  if (
+    !["GET", "HEAD", "OPTIONS"].includes(method) &&
+    access.requires.some((req) => req.kamskiKind === "session") &&
+    !access.requires.some((req) => req.kamskiKind === "csrf")
+  ) {
+    throw new TypeError(
+      `endpoint ${method} ${path} uses a session requirement on a state-changing method without a CSRF requirement`,
+    );
+  }
+  for (const req of access.requires) {
+    assertRequirementOpenApi(req, context);
+  }
+  const problem = requirementDependenciesProblem(access.requires);
+  if (problem !== null) {
+    throw new TypeError(declarationProblemMessage(problem, context));
+  }
+}

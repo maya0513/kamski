@@ -100,6 +100,8 @@ describe("assertDiscoveryModule", () => {
           path: "/a",
           sse: true,
           undescribedBody: false,
+          errorStatuses: [],
+          rawErrorStatuses: [],
         },
       ],
     };
@@ -128,6 +130,8 @@ describe("assertDiscoveryModule", () => {
       path: "/a",
       sse: false,
       undescribedBody: false,
+      errorStatuses: [],
+      rawErrorStatuses: [],
     };
     for (const bad of [
       null,
@@ -137,6 +141,9 @@ describe("assertDiscoveryModule", () => {
       { ...entry, multipart: "no" },
       { ...entry, sse: "no" },
       { ...entry, undescribedBody: "no" },
+      { ...entry, errorStatuses: "no" },
+      { ...entry, errorStatuses: [401, "x"] },
+      { ...entry, rawErrorStatuses: null },
     ]) {
       expect(() => assertDiscoveryModule({ endpointList: [bad] })).toThrow(
         "kamski endpoint discovery produced an invalid endpoint entry",
@@ -154,6 +161,8 @@ describe("checkClientFreshness", () => {
       path: "/api/health",
       sse: false,
       undescribedBody: false,
+      errorStatuses: [],
+      rawErrorStatuses: [],
     },
   ];
 

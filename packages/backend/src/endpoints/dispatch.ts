@@ -24,6 +24,7 @@ import {
   splitPath,
   withMutatedHeaders,
 } from "@kamski-js/core/internal";
+import { responseHeadersProblem } from "./declaration-checks.ts";
 import { typedSseResponse, type SseEventValidationError } from "../sse.ts";
 
 import type { Issue, Result, Schema } from "@kamski-js/core";
@@ -211,15 +212,21 @@ function valueResponse(
   if (!checked.ok) {
     return json(500, { error: "response_validation_failed" });
   }
+  if (
+    responseHeadersProblem(
+      endpoint.responseHeaders,
+      wrapped === null ? [] : Object.keys(wrapped.headers),
+      [],
+    ) !== null
+  ) {
+    return json(500, { error: "response_validation_failed" });
+  }
   const response =
     endpoint.status === 204 || endpoint.status === 205
       ? new Response(null, { status: endpoint.status })
       : json(endpoint.status, checked.value);
   if (wrapped !== null) {
     for (const [name, headerValue] of Object.entries(wrapped.headers)) {
-      if (name.toLowerCase() === "content-type") {
-        return json(500, { error: "response_validation_failed" });
-      }
       response.headers.set(name, headerValue);
     }
     for (const setCookie of wrapped.setCookies) {

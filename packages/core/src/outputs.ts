@@ -117,28 +117,48 @@ export type SseEventOf<E extends Record<string, Schema<unknown>>> = {
 
 const withResponseBrand: unique symbol = Symbol("kamski.core.withResponse");
 
-export interface ResponseExtras {
-  headers?: Readonly<Record<string, string>>;
+export const DECLARED_ERROR_HEADER = "x-kamski-declared-error";
+
+export interface ResponseExtras<H extends string = string> {
+  headers?: Partial<Record<H, string | undefined>>;
   setCookie?: string | readonly string[];
 }
 
-export interface WithResponse<O> {
+export interface WithResponse<O, H extends string = string> {
   readonly [withResponseBrand]: true;
   readonly value: O;
   readonly headers: Readonly<Record<string, string>>;
   readonly setCookies: readonly string[];
+  readonly __headerNames?: H;
 }
 
-export function withResponse<O>(value: O, extras: ResponseExtras = {}): WithResponse<O> {
+export function withResponse<O, const H extends string>(
+  value: O,
+  extras: ResponseExtras<H> & { headers: Partial<Record<H, string | undefined>> },
+): WithResponse<O, H>;
+export function withResponse<O>(
+  value: O,
+  extras?: { headers?: never; setCookie?: string | readonly string[] },
+): WithResponse<O, never>;
+export function withResponse<O, const H extends string = never>(
+  value: O,
+  extras: ResponseExtras<H> = {},
+): WithResponse<O, H> {
   const setCookies: string[] = [];
   if (typeof extras.setCookie === "string") {
     setCookies.push(extras.setCookie);
   } else if (extras.setCookie !== undefined) {
     setCookies.push(...extras.setCookie);
   }
+  const headers: Record<string, string> = {};
+  for (const [name, headerValue] of Object.entries<string | undefined>(extras.headers ?? {})) {
+    if (headerValue !== undefined) {
+      headers[name] = headerValue;
+    }
+  }
   return {
     [withResponseBrand]: true,
-    headers: extras.headers ?? {},
+    headers,
     setCookies,
     value,
   };

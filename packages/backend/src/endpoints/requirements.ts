@@ -2,9 +2,19 @@ import type { RawOutput, Schema } from "@kamski-js/core";
 
 export type RequirementResult<T> = { ok: true; value: T } | { ok: false; response: Response };
 
+export interface ResponseHeaderDeclaration {
+  description?: string;
+  required?: boolean;
+}
+
+export type ResponseHeadersDeclaration = Readonly<
+  Record<string, string | ResponseHeaderDeclaration>
+>;
+
 export interface DeclaredResponse {
   schema: Schema<unknown> | RawOutput;
   description: string;
+  headers?: ResponseHeadersDeclaration;
 }
 
 export type DeclaredResponses = Readonly<

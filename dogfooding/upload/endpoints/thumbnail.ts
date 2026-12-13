@@ -13,6 +13,9 @@ export default defineEndpoint(
     method: "GET",
     output: raw(["image/jpeg", "image/svg+xml; charset=utf-8"]),
     path: "/api/thumbnail/[id]",
+    responseHeaders: {
+      "cache-control": { description: "Thumbnail caching policy.", required: true },
+    },
   },
   async (input, ctx: Readonly<AppCtx>) => {
     const post = ctx.posts.find((entry) => entry.id === input.params.id);

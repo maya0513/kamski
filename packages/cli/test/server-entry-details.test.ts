@@ -118,13 +118,16 @@ describe("clientModuleSource", () => {
       ],
     });
     expect(source).toContain(
-      'import { createApiClient, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiCallStreamError, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
+      'import { createApiClient, type ApiCallErrors, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiCallStreamError, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
     );
     expect(source).toContain('import type endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import type endpoint1 from "/app/endpoints/echo.ts";');
     expect(source).toContain('"GET /api/health": typeof endpoint0;');
     expect(source).toContain('"POST /api/echo": typeof endpoint1;');
     expect(source).toContain('{ key: "POST /api/echo", method: "POST", path: "/api/echo" },');
+    expect(source).toContain(
+      "export type Errors = { [K in keyof EndpointMap]: ApiCallErrors<EndpointMap[K]> };",
+    );
     expect(source).toContain(
       "export type Events = { [K in keyof EndpointMap]: ApiCallEvents<EndpointMap[K]> };",
     );
@@ -154,6 +157,25 @@ describe("clientModuleSource", () => {
     );
   });
 
+  it("marks declared error statuses in the generated route data", () => {
+    const source = clientModuleSource({
+      endpoints: [
+        {
+          absPath: "/app/endpoints/login.ts",
+          errorStatuses: [401, 429],
+          key: "POST /api/login",
+          method: "POST",
+          multipart: false,
+          path: "/api/login",
+          rawErrorStatuses: [429],
+        },
+      ],
+    });
+    expect(source).toContain(
+      '{ key: "POST /api/login", method: "POST", path: "/api/login", errorStatuses: [401,429], rawErrorStatuses: [429] },',
+    );
+  });
+
   it("generates an empty client for an app without endpoints", () => {
     const source = clientModuleSource({ endpoints: [] });
     expect(source).toContain("export interface EndpointMap {\n}");
@@ -175,7 +197,7 @@ describe("clientModuleSource", () => {
     expect(source).toBe(
       [
         "// kamski build が生成する型付きクライアント。手で編集しないこと。",
-        'import { createApiClient, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiCallStreamError, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
+        'import { createApiClient, type ApiCallErrors, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiCallStreamError, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
         'import type endpoint0 from "/app/endpoints/health.ts";',
         "",
         "export interface EndpointMap {",
@@ -185,6 +207,8 @@ describe("clientModuleSource", () => {
         "export type Inputs = { [K in keyof EndpointMap]: ApiCallInput<EndpointMap[K]> };",
         "",
         "export type Outputs = { [K in keyof EndpointMap]: ApiCallOutput<EndpointMap[K]> };",
+        "",
+        "export type Errors = { [K in keyof EndpointMap]: ApiCallErrors<EndpointMap[K]> };",
         "",
         "export type Events = { [K in keyof EndpointMap]: ApiCallEvents<EndpointMap[K]> };",
         "",

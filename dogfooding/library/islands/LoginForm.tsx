@@ -13,8 +13,17 @@ export function LoginForm() {
 
   useEffect(() => {
     return formControls.bind(formRef.current as HTMLFormElement, {
-      onError: () => {
-        setMessage("Sign in failed. Check your email and password.");
+      onError: (error) => {
+        const client = apiClient();
+        if (client.isDeclaredError("POST /api/login", error)) {
+          setMessage(
+            error.status === 429
+              ? "Sign in failed. Too many attempts; wait a moment and try again."
+              : "Sign in failed. Check your email and password.",
+          );
+          return;
+        }
+        setMessage("Sign in failed. Please try again.");
       },
       onSubmit: async (values) => {
         const output = await apiClient().request("POST /api/login", { body: values });

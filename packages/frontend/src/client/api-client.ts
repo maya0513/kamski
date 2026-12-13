@@ -1,5 +1,7 @@
-import { ApiError, isValidationFailure, ValidationError } from "./api-error.ts";
+import { DeclaredApiError } from "./api-error.ts";
+import { readApiResponse } from "./api-response.ts";
 import type {
+  ApiCallErrors,
   ApiCallInput,
   ApiCallOutput,
   ApiClientOptions,
@@ -18,13 +20,16 @@ import { createFormControls, type FormControls, type FormValuesOf } from "./form
 
 export {
   ApiError,
+  DeclaredApiError,
   isValidationFailure,
   ValidationError,
+  type ValidationFailureBody,
   type ValidationIssue,
 } from "./api-error.ts";
 export type {
   ApiBodyField,
   ApiCallEvents,
+  ApiCallErrors,
   ApiCallInput,
   ApiCallOutput,
   ApiCallStreamError,
@@ -44,6 +49,10 @@ export interface ApiClient<Map> {
     key: K,
     input?: ApiCallInput<Map[K]>,
   ): Promise<ApiCallOutput<Map[K]>>;
+  isDeclaredError<K extends keyof Map & string>(
+    key: K,
+    error: unknown,
+  ): error is ApiCallErrors<Map[K]>;
   form<K extends keyof Map & string>(key: K): FormControls<FormValuesOf<Map[K]>>;
   subscribe<K extends SseKeyOf<Map>>(
     key: K,
@@ -145,17 +154,6 @@ function buildUrl(prepared: PreparedRoute, input: ApiRequestInput): string {
   return pairs.length === 0 ? joined : `${joined}?${new URLSearchParams(pairs).toString()}`;
 }
 
-function parseBody(text: string): unknown {
-  if (text === "") {
-    return undefined;
-  }
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-}
-
 export function readCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE_NAME): string | null {
   if (typeof document === "undefined") {
     return null;
@@ -214,17 +212,6 @@ function buildFormData(body: unknown): FormData {
   return data;
 }
 
-async function readResponse(response: Response): Promise<unknown> {
-  const body: unknown = parseBody(await response.text());
-  if (response.status === 400 && isValidationFailure(body)) {
-    throw new ValidationError(body.issues, body);
-  }
-  if (!response.ok) {
-    throw new ApiError(response.status, body);
-  }
-  return body;
-}
-
 export function createApiClient<Map>(
   routes: readonly ApiRouteData[],
   options?: ApiClientOptions,
@@ -262,6 +249,13 @@ export function createApiClient<Map>(
         );
       }
       return createFormControls<FormValuesOf<Map[K]>>(route.bodyFields);
+    },
+    isDeclaredError: <K extends keyof Map & string>(
+      key: K,
+      error: unknown,
+    ): error is ApiCallErrors<Map[K]> => {
+      routeFor(key);
+      return error instanceof DeclaredApiError && error.key === key;
     },
     request: async <K extends keyof Map & string>(
       key: K,
@@ -304,7 +298,7 @@ export function createApiClient<Map>(
         }
       }
       const response = await doFetch(`${baseUrl}${buildUrl(prepared, raw)}`, init);
-      return (await readResponse(response)) as ApiCallOutput<Map[K]>;
+      return (await readApiResponse(route, response)) as ApiCallOutput<Map[K]>;
     },
     subscribe: <K extends SseKeyOf<Map>>(
       key: K,

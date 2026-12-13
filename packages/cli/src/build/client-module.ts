@@ -16,11 +16,13 @@ export function clientModuleSource(args: {
     sse?: boolean;
     fields?: Record<string, BodyFieldShape>;
     formUnavailable?: boolean;
+    errorStatuses?: readonly number[];
+    rawErrorStatuses?: readonly number[];
   }[];
 }): string {
   const lines: string[] = [
     "// kamski build が生成する型付きクライアント。手で編集しないこと。",
-    'import { createApiClient, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiCallStreamError, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
+    'import { createApiClient, type ApiCallErrors, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiCallStreamError, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
   ];
   for (const [i, ep] of args.endpoints.entries()) {
     lines.push(`import type endpoint${i} from ${JSON.stringify(ep.absPath)};`);
@@ -36,6 +38,8 @@ export function clientModuleSource(args: {
     "",
     "export type Outputs = { [K in keyof EndpointMap]: ApiCallOutput<EndpointMap[K]> };",
     "",
+    "export type Errors = { [K in keyof EndpointMap]: ApiCallErrors<EndpointMap[K]> };",
+    "",
     "export type Events = { [K in keyof EndpointMap]: ApiCallEvents<EndpointMap[K]> };",
     "",
     "export type StreamErrors = { [K in keyof EndpointMap]: ApiCallStreamError<EndpointMap[K]> };",
@@ -44,7 +48,7 @@ export function clientModuleSource(args: {
     "  return createApiClient<EndpointMap>([",
     ...args.endpoints.map(
       (ep) =>
-        `    { key: ${JSON.stringify(ep.key)}, method: ${JSON.stringify(ep.method)}, path: ${JSON.stringify(ep.path)}${ep.multipart ? ", multipart: true" : ""}${ep.fields === undefined ? "" : `, bodyFields: ${JSON.stringify(ep.fields)}`}${ep.formUnavailable === true ? ", formUnavailable: true" : ""}${ep.sse === true ? ", sse: true" : ""} },`,
+        `    { key: ${JSON.stringify(ep.key)}, method: ${JSON.stringify(ep.method)}, path: ${JSON.stringify(ep.path)}${ep.multipart ? ", multipart: true" : ""}${ep.fields === undefined ? "" : `, bodyFields: ${JSON.stringify(ep.fields)}`}${ep.formUnavailable === true ? ", formUnavailable: true" : ""}${ep.sse === true ? ", sse: true" : ""}${ep.errorStatuses === undefined || ep.errorStatuses.length === 0 ? "" : `, errorStatuses: ${JSON.stringify(ep.errorStatuses)}`}${ep.rawErrorStatuses === undefined || ep.rawErrorStatuses.length === 0 ? "" : `, rawErrorStatuses: ${JSON.stringify(ep.rawErrorStatuses)}`} },`,
     ),
     "  ], options);",
     "}",
@@ -62,6 +66,8 @@ export interface DiscoveryEndpoint {
   sse: boolean;
   fields?: Record<string, BodyFieldShape>;
   undescribedBody: boolean;
+  errorStatuses: number[];
+  rawErrorStatuses: number[];
 }
 
 export interface DiscoveryModule {
@@ -77,6 +83,10 @@ const DISCOVERY_ENTRY_FIELDS = [
   ["undescribedBody", "boolean"],
 ] as const;
 
+function isNumberList(value: unknown): boolean {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "number");
+}
+
 export function assertDiscoveryModule(value: unknown): DiscoveryModule {
   if (typeof value !== "object" || value === null) {
     throw new Error("kamski endpoint discovery produced an invalid module");
@@ -89,7 +99,9 @@ export function assertDiscoveryModule(value: unknown): DiscoveryModule {
     if (
       typeof item !== "object" ||
       item === null ||
-      DISCOVERY_ENTRY_FIELDS.some(([name, kind]) => typeof Reflect.get(item, name) !== kind)
+      DISCOVERY_ENTRY_FIELDS.some(([name, kind]) => typeof Reflect.get(item, name) !== kind) ||
+      !isNumberList(Reflect.get(item, "errorStatuses")) ||
+      !isNumberList(Reflect.get(item, "rawErrorStatuses"))
     ) {
       throw new Error("kamski endpoint discovery produced an invalid endpoint entry");
     }
@@ -160,6 +172,8 @@ export function expectedClientSource(
       ...(ep.fields === undefined ? {} : { fields: ep.fields }),
       ...(ep.undescribedBody ? { formUnavailable: true } : {}),
       ...(ep.sse ? { sse: true } : {}),
+      errorStatuses: ep.errorStatuses,
+      rawErrorStatuses: ep.rawErrorStatuses,
       key: `${ep.method} ${ep.path}`,
       method: ep.method,
       multipart: ep.multipart,

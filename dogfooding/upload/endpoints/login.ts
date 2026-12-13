@@ -7,7 +7,13 @@ export default defineEndpoint(
     auth: "public",
     errors: {
       401: v.object({ error: v.literal("invalid_credentials") }),
-      429: v.object({ error: v.literal("rate_limited") }),
+      429: {
+        description: "Too many sign-in attempts.",
+        headers: {
+          "retry-after": { description: "Seconds to wait before retrying.", required: true },
+        },
+        schema: v.object({ error: v.literal("rate_limited") }),
+      },
     },
     input: {
       body: v.object({

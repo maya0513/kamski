@@ -31,6 +31,7 @@ export {
   isRawOutput,
   isSseOutput,
   isWithResponse,
+  DECLARED_ERROR_HEADER,
   multipart,
   raw,
   sse,

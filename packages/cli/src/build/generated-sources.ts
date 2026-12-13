@@ -82,7 +82,7 @@ export function discoveryEntrySource(
   const lines: string[] = [
     ...(endpointsFiles.length > 0
       ? [
-          'import { bodyFieldShapes, declaredFileBytes, hasUndescribedBody, isMultipartBody, isSseOutput } from "@kamski-js/backend/internal";',
+          'import { bodyFieldShapes, declaredErrorInfo, declaredFileBytes, hasUndescribedBody, isMultipartBody, isSseOutput } from "@kamski-js/backend/internal";',
         ]
       : []),
     ...endpointsFiles.map(
@@ -92,7 +92,7 @@ export function discoveryEntrySource(
   ];
   for (const [i, file] of endpointsFiles.entries()) {
     lines.push(
-      `  { declaredFileBytes: declaredFileBytes(endpoint${i}.input.body), fields: bodyFieldShapes(endpoint${i}.input.body), file: ${JSON.stringify(file)}, method: endpoint${i}.method, multipart: isMultipartBody(endpoint${i}.input.body), path: endpoint${i}.path, sse: isSseOutput(endpoint${i}.output), undescribedBody: hasUndescribedBody(endpoint${i}.input.body) },`,
+      `  { declaredFileBytes: declaredFileBytes(endpoint${i}.input.body), ...declaredErrorInfo(endpoint${i}), fields: bodyFieldShapes(endpoint${i}.input.body), file: ${JSON.stringify(file)}, method: endpoint${i}.method, multipart: isMultipartBody(endpoint${i}.input.body), path: endpoint${i}.path, sse: isSseOutput(endpoint${i}.output), undescribedBody: hasUndescribedBody(endpoint${i}.input.body) },`,
     );
   }
   lines.push("];");
