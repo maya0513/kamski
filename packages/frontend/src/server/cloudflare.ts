@@ -1,3 +1,5 @@
+import { staticContentSecurityPolicy } from "../routing/csp.ts";
+import { applyStaticHeaders } from "../routing/security-headers.ts";
 import {
   createRuntimeApp,
   createRuntimeHandler,
@@ -23,7 +25,10 @@ export interface Worker {
 
 const MAX_NEGATIVE_CACHE_ENTRIES = 512;
 
-function createAssetsResolver(assets?: WorkerAssets): StaticResolver {
+function createAssetsResolver(
+  assets: WorkerAssets | undefined,
+  app: ReturnType<typeof createRuntimeApp>,
+): StaticResolver {
   const misses = new Set<string>();
   return async (pathname: string, _request: Request): Promise<Response | null> => {
     if (assets === undefined || pathname === "/_headers" || pathname === "/_redirects") {
@@ -41,7 +46,13 @@ function createAssetsResolver(assets?: WorkerAssets): StaticResolver {
         assetUrl = new URL(`/${encoded}`, "https://assets.invalid"),
         response = await assets.fetch(new Request(assetUrl));
       if (response.status !== 404) {
-        return response;
+        return applyStaticHeaders({
+          assetPath: candidate,
+          csp: staticContentSecurityPolicy(app.config.csp),
+          pathname,
+          response,
+          rules: app.staticHeaderRules ?? [],
+        });
       }
     }
     if (!misses.has(pathname)) {
@@ -57,7 +68,7 @@ function createAssetsResolver(assets?: WorkerAssets): StaticResolver {
 export function createWorker(app: WorkerApp): Worker {
   const runtimeApp = createRuntimeApp(app);
   const handlers = new WeakMap<WorkerAssets, (request: Request) => Promise<Response>>(),
-    noAssetsHandler = createRuntimeHandler(runtimeApp, createAssetsResolver());
+    noAssetsHandler = createRuntimeHandler(runtimeApp, createAssetsResolver(undefined, runtimeApp));
   return {
     async fetch(request: Request, env: WorkerEnv): Promise<Response> {
       app.entry.bindEnv?.(env);
@@ -67,7 +78,7 @@ export function createWorker(app: WorkerApp): Worker {
       }
       let handler = handlers.get(assets);
       if (handler === undefined) {
-        handler = createRuntimeHandler(runtimeApp, createAssetsResolver(assets));
+        handler = createRuntimeHandler(runtimeApp, createAssetsResolver(assets, runtimeApp));
         handlers.set(assets, handler);
       }
       const response = await handler(request);

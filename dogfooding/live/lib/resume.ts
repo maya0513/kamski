@@ -8,10 +8,19 @@ export function parseLastEventId(value: string | null): number {
   return Number.isSafeInteger(parsed) ? parsed : 0;
 }
 
-export const resumeRequirement: Requirement<number, unknown> = requirement("resume", (request) => ({
-  ok: true,
-  value: parseLastEventId(request.headers.get("last-event-id")),
-}));
+export const resumeRequirement: Requirement<number, unknown> = requirement(
+  "resume",
+  (request) => ({
+    ok: true,
+    value: parseLastEventId(request.headers.get("last-event-id")),
+  }),
+  {
+    openapi: {
+      description: "Resumes the stream after the given event id.",
+      headerParameter: { name: "last-event-id", required: false },
+    },
+  },
+);
 
 export function resumeFrom(querySince: number | undefined, lastEventId: number): number {
   return Math.max(querySince ?? 0, lastEventId);

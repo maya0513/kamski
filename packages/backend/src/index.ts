@@ -9,6 +9,8 @@ export {
 } from "./endpoints/endpoint.ts";
 export type {
   BodyFieldShape,
+  DeclaredResponse,
+  DeclaredResponses,
   Endpoint,
   EndpointCallInput,
   EndpointCallOutput,
@@ -20,7 +22,11 @@ export type {
   MultipartBody,
   RawOutput,
   Requirement,
+  RequirementHeaderParameter,
+  RequirementOpenApi,
+  RequirementOptions,
   RequirementResult,
+  RequirementSecurityScheme,
   ResolvedValues,
   ResponseExtras,
   RuntimeAccess,
@@ -31,6 +37,7 @@ export type {
   Validated,
   WithResponse,
 } from "./endpoints/endpoint.ts";
+export { routeEntries } from "./routing/route-table.ts";
 export {
   createDispatcher,
   DEFAULT_MAX_BODY_BYTES,
@@ -88,4 +95,4 @@ export type {
   StandardSchemaProps,
   StringOptions,
 } from "./validation/schema.ts";
-export type { InferInputObject, InferObject, Shape } from "./validation/composite.ts";
+export type { ArrayOptions, InferInputObject, InferObject, Shape } from "./validation/composite.ts";

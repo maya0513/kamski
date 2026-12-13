@@ -1,4 +1,4 @@
-import { json, requirement } from "@kamski-js/backend";
+import { json, requirement, v } from "@kamski-js/backend";
 import type { AppCtx } from "./notes.ts";
 
 export const apiKeyRequirement = requirement<string, AppCtx>("api-key", (request, ctx) => {
@@ -6,4 +6,13 @@ export const apiKeyRequirement = requirement<string, AppCtx>("api-key", (request
     return { ok: false, response: json(401, { error: "unauthorized" }) };
   }
   return { ok: true, value: "api-key" };
+}, {
+  openapi: {
+    description: "Requires the API key header.",
+    responses: { 401: v.object({ error: v.literal("unauthorized") }) },
+    securityScheme: {
+      name: "apiKey",
+      scheme: { in: "header", name: "x-api-key", type: "apiKey" },
+    },
+  },
 });

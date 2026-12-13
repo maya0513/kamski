@@ -32,6 +32,12 @@ describe("schemaToJsonSchema", () => {
     expect(schemaToJsonSchema(v.null())).toEqual({ type: "null" });
     expect(schemaToJsonSchema(v.literal("ok"))).toEqual({ const: "ok" });
     expect(schemaToJsonSchema(v.file({ maxSize: 100, types: ["text/plain"] }))).toEqual({
+      description: "File, at most 100 bytes; accepted types: text/plain.",
+      format: "binary",
+      type: "string",
+    });
+    expect(schemaToJsonSchema(v.file())).toEqual({ format: "binary", type: "string" });
+    expect(schemaToJsonSchema(v.file({ types: [] }))).toEqual({
       format: "binary",
       type: "string",
     });
@@ -45,15 +51,27 @@ describe("schemaToJsonSchema", () => {
             },
       { kind: "reference", collection: "authors" },
     );
-    expect(schemaToJsonSchema(referenceSchema)).toEqual({ type: "string" });
+    expect(schemaToJsonSchema(referenceSchema)).toEqual({
+      description: 'Reference to an entry of the "authors" collection.',
+      type: "string",
+    });
   });
 
-  it("converts coerce.number to the wire shape (a string)", () => {
-    expect(schemaToJsonSchema(v.coerce.number({ int: true }))).toEqual({ type: "string" });
+  it("converts coerce.number with its constraints", () => {
+    expect(schemaToJsonSchema(v.coerce.number({ int: true, max: 10, min: 1 }))).toEqual({
+      maximum: 10,
+      minimum: 1,
+      type: "integer",
+    });
+    expect(schemaToJsonSchema(v.coerce.number())).toEqual({ type: "number" });
+    expect(schemaToJsonSchema(v.coerce.number({ min: 0 }))).toStrictEqual({
+      minimum: 0,
+      type: "number",
+    });
   });
 
-  it("converts coerce.boolean to the wire shape (a string)", () => {
-    expect(schemaToJsonSchema(v.coerce.boolean())).toEqual({ type: "string" });
+  it("converts coerce.boolean to a boolean schema", () => {
+    expect(schemaToJsonSchema(v.coerce.boolean())).toEqual({ type: "boolean" });
   });
 
   it("omits the unset bound entirely for one-sided number ranges", () => {
@@ -84,7 +102,7 @@ describe("schemaToJsonSchema", () => {
     });
     expect(schemaToJsonSchema(userSchema)).toEqual({
       properties: {
-        id: { type: "string" },
+        id: { type: "number" },
         name: { type: "string" },
         nick: { type: "string" },
       },
@@ -226,7 +244,7 @@ describe("generateOpenApi", () => {
     const user = doc.paths["/users/{id}"]?.get as Record<string, unknown>;
     expect(user.parameters).toEqual([
       { in: "path", name: "id", required: true, schema: { type: "number" } },
-      { in: "query", name: "limit", required: true, schema: { type: "string" } },
+      { in: "query", name: "limit", required: true, schema: { type: "integer" } },
       { in: "query", name: "verbose", required: false, schema: { const: "1" } },
     ]);
     const responses = user.responses as Record<string, Record<string, unknown>>;
@@ -250,7 +268,11 @@ describe("generateOpenApi", () => {
     expect(uploadRequestBody.content["multipart/form-data"]?.schema).toEqual({
       properties: {
         caption: { type: "string" },
-        photo: { format: "binary", type: "string" },
+        photo: {
+          description: "File, at most 1000 bytes.",
+          format: "binary",
+          type: "string",
+        },
       },
       required: ["caption", "photo"],
       type: "object",
@@ -263,7 +285,9 @@ describe("generateOpenApi", () => {
       type: "object",
     });
   });
+});
 
+describe("generateOpenApi operations", () => {
   it("omits parameters and requestBody when the endpoint declares no input", () => {
     const doc = generateOpenApi([entryOf(getUser)], { title: "T", version: "0" }) as {
       paths: Record<string, Record<string, Record<string, unknown>>>;

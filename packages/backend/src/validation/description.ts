@@ -9,6 +9,6 @@ export type SchemaDescription =
   | { kind: "coerce-boolean" }
   | { kind: "coerce-number"; int?: boolean; min?: number; max?: number }
   | { kind: "optional"; inner: SchemaDescription }
-  | { kind: "array"; item: SchemaDescription }
+  | { kind: "array"; item: SchemaDescription; minLength?: number; maxLength?: number }
   | { kind: "object"; shape: Record<string, SchemaDescription> }
   | { kind: "union"; options: readonly SchemaDescription[] };

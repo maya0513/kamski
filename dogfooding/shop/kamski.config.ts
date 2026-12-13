@@ -1,6 +1,7 @@
 import { defineConfig } from "@kamski-js/frontend";
 
 export default defineConfig({
+  requiredAssets: ["style.css"],
   title: "Corner Shop",
   lang: "en",
   site: "https://corner-shop.example",

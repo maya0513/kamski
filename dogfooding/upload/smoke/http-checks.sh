@@ -80,7 +80,7 @@ FAKE_BODY="$(curl -s -b "$JAR" -X POST "$BASE/api/posts" -H "x-csrf-token: $CSRF
 echo "$FAKE_BODY" | grep -qF '"error":"unreadable_image"'
 report $? "a photo that is not really a PNG is rejected"
 cp images/street-market.png "$WORK/huge.png"
-truncate -s 1100000 "$WORK/huge.png"
+truncate -s 10100000 "$WORK/huge.png"
 status_is 413 /api/posts -b "$JAR" -X POST -H "x-csrf-token: $CSRF" \
   -F "title=Huge frame" -F "photographer=Rin Sato" -F "contact=rin@example.org" \
   -F "photo=@$WORK/huge.png;type=image/png"
@@ -91,12 +91,13 @@ status_is 400 /api/posts/batch -b "$JAR" -X POST -H "x-csrf-token: $CSRF" \
   -F "photos=@images/street-market.png;type=image/png" \
   -F "photos=@images/street-market.png;type=image/png" \
   -F "photos=@images/street-market.png;type=image/png"
-for n in 1 2 3; do cp images/street-market.png "$WORK/heavy$n.png"; truncate -s 300000 "$WORK/heavy$n.png"; done
+for n in 1 2 3 4; do cp images/street-market.png "$WORK/heavy$n.png"; truncate -s 1600000 "$WORK/heavy$n.png"; done
 HEAVY_BODY="$(curl -s -b "$JAR" -X POST "$BASE/api/posts/batch" -H "x-csrf-token: $CSRF" \
   -F "title=Too heavy" -F "photographer=Rin Sato" -F "contact=rin@example.org" \
   -F "photos=@$WORK/heavy1.png;type=image/png" \
   -F "photos=@$WORK/heavy2.png;type=image/png" \
-  -F "photos=@$WORK/heavy3.png;type=image/png")"
+  -F "photos=@$WORK/heavy3.png;type=image/png" \
+  -F "photos=@$WORK/heavy4.png;type=image/png")"
 echo "$HEAVY_BODY" | grep -qF '"error":"batch_too_large"'
 report $? "a batch over the total size is rejected"
 status_is 403 "/api/logout" -b "$JAR" -X POST

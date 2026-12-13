@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { islandNameFromFile } from "../render/island.ts";
 import { copyFileWithDirs, recordWritten, writeTrackedFile } from "./write-file.ts";
@@ -160,6 +160,27 @@ export async function assertIslandDefaultExports(args: {
     if (!islandFileHasDefaultExport(source)) {
       throw new Error(
         `island file "${file}" has no default export: every file under islands/ is treated as an island and must default-export its defineIsland(...) result; move helper modules outside islands/`,
+      );
+    }
+  }
+}
+
+export async function assertRequiredAssets(args: {
+  root: string;
+  publicDir: string;
+  requiredAssets: readonly string[] | undefined;
+  publicFiles: readonly string[];
+}): Promise<void> {
+  for (const asset of args.requiredAssets ?? []) {
+    if (!args.publicFiles.includes(asset)) {
+      throw new Error(
+        `kamski build: required asset ${asset} is missing from ${args.publicDir}/: generate it before the build, or remove it from requiredAssets in kamski.config.ts`,
+      );
+    }
+    const info = await stat(join(args.root, args.publicDir, asset));
+    if (info.size === 0) {
+      throw new Error(
+        `kamski build: required asset ${asset} in ${args.publicDir}/ is empty: generate it before the build, or remove it from requiredAssets in kamski.config.ts`,
       );
     }
   }

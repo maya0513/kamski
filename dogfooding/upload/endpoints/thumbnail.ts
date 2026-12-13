@@ -5,6 +5,9 @@ import { thumbnailSvg } from "../lib/image-info.ts";
 export default endpoint(
   {
     auth: "public",
+    errors: {
+      404: raw("image/svg+xml; charset=utf-8"),
+    },
     input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
     method: "GET",
     output: raw("image/svg+xml; charset=utf-8"),

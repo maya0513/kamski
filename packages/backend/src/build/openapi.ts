@@ -3,129 +3,24 @@ import {
   isMultipartBody,
   isRawOutput,
   isSseOutput,
-  type RawOutput,
   type SseOutput,
 } from "../endpoints/endpoint.ts";
-import { endpointContext, undescribedSchemaMessage } from "../endpoints/declaration-checks.ts";
-import type { Requirement } from "../endpoints/requirements.ts";
-import type { Schema, SchemaDescription } from "../validation/schema.ts";
+import { endpointContext } from "../endpoints/declaration-checks.ts";
+import {
+  accessDescription,
+  type AccessDescription,
+  addResponsePart,
+  declaredResponseParts,
+  emptyAccess,
+  headerParametersOf,
+  mergeResponseParts,
+  responsesFromParts,
+  statusDescription,
+  type DeclaredResponsePart,
+} from "./openapi-access.ts";
+import { parametersFrom, schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
 
-export type JsonSchema = Record<string, unknown>;
-
-export function schemaToJsonSchema(
-  schema: Schema<unknown>,
-  subject = "the schema",
-  context = "OpenAPI generation",
-): JsonSchema {
-  if (schema.description === undefined) {
-    throw new Error(undescribedSchemaMessage(subject, context));
-  }
-  return descriptionToJsonSchema(schema.description);
-}
-
-function stringToJsonSchema(
-  description: Extract<SchemaDescription, { kind: "string" }>,
-): JsonSchema {
-  return {
-    type: "string",
-    ...(description.minLength === undefined ? {} : { minLength: description.minLength }),
-    ...(description.maxLength === undefined ? {} : { maxLength: description.maxLength }),
-    ...(description.pattern === undefined ? {} : { pattern: description.pattern }),
-  };
-}
-
-function objectToJsonSchema(
-  description: Extract<SchemaDescription, { kind: "object" }>,
-): JsonSchema {
-  const properties: Record<string, JsonSchema> = {},
-    required: string[] = [];
-  for (const [key, sub] of Object.entries(description.shape)) {
-    properties[key] = descriptionToJsonSchema(sub);
-    if (sub.kind !== "optional") {
-      required.push(key);
-    }
-  }
-  return {
-    properties,
-    ...(required.length === 0 ? {} : { required }),
-    type: "object",
-  };
-}
-
-function descriptionToJsonSchema(description: SchemaDescription): JsonSchema {
-  switch (description.kind) {
-    case "string": {
-      return stringToJsonSchema(description);
-    }
-    case "number": {
-      return {
-        type: description.int === true ? "integer" : "number",
-        ...(description.min === undefined ? {} : { minimum: description.min }),
-        ...(description.max === undefined ? {} : { maximum: description.max }),
-      };
-    }
-    case "coerce-number": {
-      return { type: "string" };
-    }
-    case "coerce-boolean": {
-      return { type: "string" };
-    }
-    case "boolean": {
-      return { type: "boolean" };
-    }
-    case "null": {
-      return { type: "null" };
-    }
-    case "literal": {
-      return { const: description.value };
-    }
-    case "file": {
-      return { format: "binary", type: "string" };
-    }
-    case "reference": {
-      return { type: "string" };
-    }
-    case "optional": {
-      return descriptionToJsonSchema(description.inner);
-    }
-    case "array": {
-      return { items: descriptionToJsonSchema(description.item), type: "array" };
-    }
-    case "object": {
-      return objectToJsonSchema(description);
-    }
-    case "union": {
-      return { anyOf: description.options.map((option) => descriptionToJsonSchema(option)) };
-    }
-  }
-}
-
-function parametersFrom(
-  schema: Schema<unknown> | undefined,
-  where: "path" | "query",
-  context: string,
-): Record<string, unknown>[] {
-  if (schema === undefined) {
-    return [];
-  }
-  if (schema.description === undefined) {
-    throw new Error(
-      undescribedSchemaMessage(
-        where === "path" ? "its params schema" : "its query schema",
-        context,
-      ),
-    );
-  }
-  if (schema.description.kind !== "object") {
-    throw new Error(`${context} must declare an object schema for ${where} parameters`);
-  }
-  return Object.entries(schema.description.shape).map(([name, sub]) => ({
-    in: where,
-    name,
-    required: sub.kind !== "optional",
-    schema: descriptionToJsonSchema(sub),
-  }));
-}
+export { schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
 
 const VALIDATION_ERROR_SCHEMA: JsonSchema = {
   properties: {
@@ -170,13 +65,6 @@ const INTERNAL_ERROR_SCHEMA: JsonSchema = {
   type: "object",
 };
 
-function errorResponse(description: string, schema: JsonSchema): Record<string, unknown> {
-  return {
-    content: { "application/json": { schema } },
-    description,
-  };
-}
-
 function sseEventsSchema(output: SseOutput, context: string): JsonSchema {
   return {
     oneOf: Object.entries(output.events).map(([name, schema]) => ({
@@ -190,67 +78,122 @@ function sseEventsSchema(output: SseOutput, context: string): JsonSchema {
   };
 }
 
-function okResponse(
-  output: Schema<unknown> | RawOutput | SseOutput,
-  context: string,
-): Record<string, unknown> {
-  if (isSseOutput(output)) {
-    return {
-      content: { "text/event-stream": { schema: sseEventsSchema(output, context) } },
-      description: "OK",
-    };
-  }
-  if (isRawOutput(output)) {
-    return { content: { [output.contentType]: {} }, description: "OK" };
-  }
-  return {
-    content: {
-      "application/json": { schema: schemaToJsonSchema(output, "its output schema", context) },
-    },
-    description: "OK",
-  };
-}
-
-interface AccessDescription {
-  csrfHeaders: string[];
-  sessionCookies: string[];
-}
-
-function accessDescription(
-  requires: readonly Requirement<unknown, unknown>[],
-  context: string,
-): AccessDescription {
-  const csrfHeaders: string[] = [],
-    sessionCookies: string[] = [];
-  for (const req of requires) {
-    if (req.kamskiKind === "session") {
-      const cookieName = req.kamskiCookieName;
-      if (cookieName === undefined) {
-        throw new Error(
-          `${context} declares a session requirement without a cookie name: OpenAPI generation reads the cookie name from the requirement declaration`,
-        );
-      }
-      if (!sessionCookies.includes(cookieName)) {
-        sessionCookies.push(cookieName);
-      }
-    } else if (req.kamskiKind === "csrf") {
-      const headerName = req.kamskiHeaderName;
-      if (headerName === undefined) {
-        throw new Error(
-          `${context} declares a CSRF requirement without a header name: OpenAPI generation reads the header name from the requirement declaration`,
-        );
-      }
-      if (!csrfHeaders.includes(headerName)) {
-        csrfHeaders.push(headerName);
-      }
-    }
-  }
-  return { csrfHeaders, sessionCookies };
-}
-
 export interface OpenApiOptions {
   title: string;
   version: string;
+}
+
+interface SchemeState {
+  securitySchemes: Record<string, Record<string, unknown>>;
+  schemeNameByCookie: Map<string, string>;
+}
+
+function securityFor(
+  access: AccessDescription,
+  state: SchemeState,
+  context: string,
+): Record<string, string[]> {
+  const security: Record<string, string[]> = {};
+  for (const cookieName of access.sessionCookies) {
+    let schemeName = state.schemeNameByCookie.get(cookieName);
+    if (schemeName === undefined) {
+      schemeName =
+        state.schemeNameByCookie.size === 0
+          ? "sessionCookie"
+          : `sessionCookie${state.schemeNameByCookie.size + 1}`;
+      state.schemeNameByCookie.set(cookieName, schemeName);
+      state.securitySchemes[schemeName] = { in: "cookie", name: cookieName, type: "apiKey" };
+    }
+    security[schemeName] = [];
+  }
+  for (const declared of access.securitySchemes) {
+    const existing = state.securitySchemes[declared.name];
+    if (existing === undefined) {
+      state.securitySchemes[declared.name] = declared.scheme;
+    } else if (JSON.stringify(existing) !== JSON.stringify(declared.scheme)) {
+      throw new Error(
+        `${context} declares the OpenAPI security scheme "${declared.name}" with a definition that differs from an earlier declaration`,
+      );
+    }
+    security[declared.name] = [];
+  }
+  return security;
+}
+
+function successPart(endpoint: RouteEntry["endpoint"], context: string): DeclaredResponsePart {
+  if (isSseOutput(endpoint.output)) {
+    return {
+      contentType: "text/event-stream",
+      description: statusDescription(endpoint.status),
+      schema: sseEventsSchema(endpoint.output, context),
+    };
+  }
+  if (isRawOutput(endpoint.output)) {
+    return {
+      contentType: endpoint.output.contentType,
+      description: statusDescription(endpoint.status),
+      schema: {},
+    };
+  }
+  return {
+    contentType: "application/json",
+    description: statusDescription(endpoint.status),
+    schema: schemaToJsonSchema(endpoint.output, "its output schema", context),
+  };
+}
+
+function addFrameworkParts(args: {
+  parts: Map<number, DeclaredResponsePart[]>;
+  access: AccessDescription;
+  hasInput: boolean;
+  hasBody: boolean;
+}): void {
+  const { parts, access, hasInput, hasBody } = args;
+  if (hasInput) {
+    addResponsePart({
+      description: "Validation failed",
+      parts,
+      schema: VALIDATION_ERROR_SCHEMA,
+      status: 400,
+    });
+  }
+  if (access.sessionCookies.length > 0) {
+    addResponsePart({
+      description: "Unauthorized",
+      parts,
+      schema: UNAUTHORIZED_SCHEMA,
+      status: 401,
+    });
+  }
+  if (access.csrfHeaders.length > 0) {
+    addResponsePart({
+      description: "CSRF verification failed",
+      parts,
+      schema: CSRF_FAILED_SCHEMA,
+      status: 403,
+    });
+  }
+  addResponsePart({ description: "Not found", parts, schema: NOT_FOUND_SCHEMA, status: 404 });
+  if (hasBody) {
+    addResponsePart({
+      description: "Payload too large",
+      parts,
+      schema: PAYLOAD_TOO_LARGE_SCHEMA,
+      status: 413,
+    });
+    addResponsePart({
+      description: "Unsupported media type",
+      parts,
+      schema: UNSUPPORTED_MEDIA_TYPE_SCHEMA,
+      status: 415,
+    });
+  }
+  addResponsePart({
+    description: "Internal server error",
+    parts,
+    schema: INTERNAL_ERROR_SCHEMA,
+    status: 500,
+  });
 }
 
 export function generateOpenApi(
@@ -262,23 +205,24 @@ export function generateOpenApi(
     schemeNameByCookie = new Map<string, string>();
   for (const entry of routes) {
     const { endpoint } = entry;
-    const pathKey = entry.path.replaceAll(/\[(?:\.\.\.)?(?<name>[^\]]+)\]/gu, "{$<name>}");
-    const context = endpointContext(entry.method, entry.path),
-      access: AccessDescription =
+    const pathKey = entry.path.replaceAll(/\[(?:\.\.\.)?(?<name>[^\]]+)\]/gu, "{$<name>}"),
+      context = endpointContext(entry.method, entry.path),
+      access =
         endpoint.access.kind === "required"
           ? accessDescription(endpoint.access.requires, context)
-          : { csrfHeaders: [], sessionCookies: [] },
+          : emptyAccess(),
       parameters = [
         ...parametersFrom(endpoint.input.params, "path", context),
         ...parametersFrom(endpoint.input.query, "query", context),
-        ...access.csrfHeaders.map((name) => ({
-          in: "header",
-          name,
-          required: true,
-          schema: { type: "string" },
-        })),
+        ...headerParametersOf(access),
       ];
     const operation: Record<string, unknown> = {};
+    if (access.descriptions.length > 0) {
+      operation.description = access.descriptions.join(" ");
+    }
+    if (access.requirementNames.length > 0) {
+      operation["x-kamski-requirements"] = access.requirementNames;
+    }
     if (parameters.length > 0) {
       operation.parameters = parameters;
     }
@@ -293,45 +237,25 @@ export function generateOpenApi(
         );
       operation.requestBody = { content: { [media]: { schema } }, required: true };
     }
-    if (access.sessionCookies.length > 0) {
-      const security: Record<string, string[]> = {};
-      for (const cookieName of access.sessionCookies) {
-        let schemeName = schemeNameByCookie.get(cookieName);
-        if (schemeName === undefined) {
-          schemeName =
-            schemeNameByCookie.size === 0
-              ? "sessionCookie"
-              : `sessionCookie${schemeNameByCookie.size + 1}`;
-          schemeNameByCookie.set(cookieName, schemeName);
-          securitySchemes[schemeName] = { in: "cookie", name: cookieName, type: "apiKey" };
-        }
-        security[schemeName] = [];
-      }
+    const security = securityFor(access, { schemeNameByCookie, securitySchemes }, context);
+    if (Object.keys(security).length > 0) {
       operation.security = [security];
     }
-    const responses: Record<string, unknown> = {
-      "200": okResponse(endpoint.output, context),
-    };
-    if (
-      endpoint.input.params !== undefined ||
-      endpoint.input.query !== undefined ||
-      body !== undefined
-    ) {
-      responses["400"] = errorResponse("Validation failed", VALIDATION_ERROR_SCHEMA);
-    }
-    if (access.sessionCookies.length > 0) {
-      responses["401"] = errorResponse("Unauthorized", UNAUTHORIZED_SCHEMA);
-    }
-    if (access.csrfHeaders.length > 0) {
-      responses["403"] = errorResponse("CSRF verification failed", CSRF_FAILED_SCHEMA);
-    }
-    responses["404"] = errorResponse("Not found", NOT_FOUND_SCHEMA);
-    if (body !== undefined) {
-      responses["413"] = errorResponse("Payload too large", PAYLOAD_TOO_LARGE_SCHEMA);
-      responses["415"] = errorResponse("Unsupported media type", UNSUPPORTED_MEDIA_TYPE_SCHEMA);
-    }
-    responses["500"] = errorResponse("Internal server error", INTERNAL_ERROR_SCHEMA);
-    operation.responses = responses;
+    const parts = new Map<number, DeclaredResponsePart[]>([
+      [endpoint.status, [successPart(endpoint, context)]],
+    ]);
+    mergeResponseParts(parts, declaredResponseParts(endpoint.errors, "error", context));
+    mergeResponseParts(parts, access.responseParts);
+    addFrameworkParts({
+      access,
+      hasBody: body !== undefined,
+      hasInput:
+        endpoint.input.params !== undefined ||
+        endpoint.input.query !== undefined ||
+        body !== undefined,
+      parts,
+    });
+    operation.responses = responsesFromParts(parts);
     let item = paths[pathKey];
     if (item === undefined) {
       item = {};
@@ -340,7 +264,7 @@ export function generateOpenApi(
     item[entry.method.toLowerCase()] = operation;
   }
   return {
-    ...(schemeNameByCookie.size === 0 ? {} : { components: { securitySchemes } }),
+    ...(Object.keys(securitySchemes).length === 0 ? {} : { components: { securitySchemes } }),
     info: { title: options.title, version: options.version },
     openapi: "3.1.0",
     paths,

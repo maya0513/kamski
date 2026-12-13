@@ -27,7 +27,7 @@ export type DetailOutputMatches = Assert<
 
 export type CreateOutputMatches = Assert<
   Equal<
-    Json<paths["/api/books"]["post"]["responses"][200]>,
+    Json<paths["/api/books"]["post"]["responses"][201]>,
     Simplify<EndpointCallOutput<typeof createBook>>
   >
 >;
@@ -67,7 +67,13 @@ export type LoginBodyMatches = Assert<
 export type ListQueryMatches = Assert<
   Equal<
     NonNullable<paths["/api/books"]["get"]["parameters"]["query"]>,
-    Simplify<EndpointCallInput<typeof listBooks>["query"]>
+    {
+      finished?: boolean;
+      genre?: "essay" | "fiction" | "poetry";
+      minPages?: number;
+      q?: string;
+      tags?: string[];
+    }
   >
 >;
 
@@ -85,7 +91,7 @@ export type CsrfHeaderMatches = Assert<
 export type CreateResponseStatuses = Assert<
   Equal<
     keyof paths["/api/books"]["post"]["responses"],
-    200 | 400 | 401 | 403 | 404 | 413 | 415 | 500
+    201 | 400 | 401 | 403 | 404 | 413 | 415 | 500
   >
 >;
 

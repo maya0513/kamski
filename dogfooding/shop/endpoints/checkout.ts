@@ -8,11 +8,15 @@ import { orderOutput } from "./orders.ts";
 export default endpoint(
   {
     auth: { requires: [sessionRequirement, csrfRequirement] },
+    errors: {
+      400: v.object({ error: v.union([v.literal("unknown_product"), v.literal("unknown_coupon"), v.literal("coupon_minimum")]), slug: v.optional(v.string()) }),
+      409: v.object({ error: v.union([v.literal("insufficient_stock"), v.literal("coupon_exhausted")]), slug: v.optional(v.string()) }),
+    },
     input: {
       body: v.object({
         address: v.string({ minLength: 1 }),
         couponCode: v.optional(v.string({ minLength: 1 })),
-        items: v.array(cartItemSchema),
+        items: v.array(cartItemSchema, { minLength: 1 }),
         name: v.string({ minLength: 1 }),
       }),
     },
@@ -21,9 +25,6 @@ export default endpoint(
     path: "/api/orders",
   },
   async (input, ctx: Readonly<AppCtx>, [session]) => {
-    if (input.body.items.length === 0) {
-      return json(400, { error: "empty_cart" });
-    }
     const picked = new Map<string, OrderLine>();
     let subtotal = 0;
     for (const item of input.body.items) {

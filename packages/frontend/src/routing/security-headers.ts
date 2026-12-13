@@ -33,7 +33,7 @@ export function redirectHeaders(location: string): Record<string, string> {
 }
 
 function staticPolicy(contentType: string, csp: string | undefined): string | undefined {
-  if (contentType === "image/svg+xml") {
+  if (contentType.startsWith("image/svg+xml")) {
     return SVG_CONTENT_SECURITY_POLICY;
   }
   if (contentType.startsWith("text/html")) {
@@ -77,4 +77,140 @@ export function headersFileRules(csp?: string): readonly {
     },
     { pattern: "/*.svg", headers: [["Content-Security-Policy", SVG_CONTENT_SECURITY_POLICY]] },
   ];
+}
+
+export interface StaticHeaderRule {
+  pattern: string;
+  headers: readonly (readonly [string, string])[];
+  detach: readonly string[];
+}
+
+interface MutableStaticHeaderRule {
+  pattern: string;
+  headers: [string, string][];
+  detach: string[];
+}
+
+function parseHeadersLine(
+  rules: MutableStaticHeaderRule[],
+  current: MutableStaticHeaderRule | null,
+  line: string,
+): MutableStaticHeaderRule | null {
+  const trimmed = line.trim();
+  if (trimmed === "" || trimmed.startsWith("#")) {
+    return current;
+  }
+  if (!/^\s/u.test(line)) {
+    const rule: MutableStaticHeaderRule = { detach: [], headers: [], pattern: trimmed };
+    rules.push(rule);
+    return rule;
+  }
+  if (current === null) {
+    return current;
+  }
+  if (trimmed.startsWith("!")) {
+    const name = trimmed.slice(1).trim();
+    if (name !== "") {
+      current.detach.push(name);
+    }
+    return current;
+  }
+  const colon = trimmed.indexOf(":");
+  if (colon > 0) {
+    current.headers.push([trimmed.slice(0, colon).trim(), trimmed.slice(colon + 1).trim()]);
+  }
+  return current;
+}
+
+export function parseHeadersFile(source: string): StaticHeaderRule[] {
+  const rules: MutableStaticHeaderRule[] = [];
+  let current: MutableStaticHeaderRule | null = null;
+  for (const line of source.split(/\r?\n/u)) {
+    current = parseHeadersLine(rules, current, line);
+  }
+  return rules.filter((rule) => rule.headers.length > 0 || rule.detach.length > 0);
+}
+
+function matchHeaderPattern(
+  pattern: string,
+  pathname: string,
+): Record<string, string | undefined> | null {
+  const names: string[] = [],
+    source = pattern
+      .split(/(?<token>\*|:[A-Za-z][A-Za-z0-9_]*)/u)
+      .map((part) => {
+        if (part === "*") {
+          names.push("*");
+          return `(?<g${names.length - 1}>.*)`;
+        }
+        if (part.startsWith(":")) {
+          names.push(part.slice(1));
+          return `(?<g${names.length - 1}>[^/]+)`;
+        }
+        return part.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+      })
+      .join(""),
+    match = new RegExp(`^${source}$`, "u").exec(pathname);
+  if (match === null) {
+    return null;
+  }
+  const values: Record<string, string | undefined> = {};
+  for (const [index, name] of names.entries()) {
+    values[name] = match.groups?.[`g${index}`];
+  }
+  return values;
+}
+
+function assetContentType(assetPath: string | undefined, declared: string): string {
+  if (assetPath?.endsWith(".html") === true) {
+    return "text/html; charset=utf-8";
+  }
+  if (assetPath?.endsWith(".svg") === true) {
+    return "image/svg+xml";
+  }
+  return declared;
+}
+
+export function applyStaticHeaders(args: {
+  response: Response;
+  pathname: string;
+  assetPath?: string;
+  csp: string | undefined;
+  rules: readonly StaticHeaderRule[];
+}): Response {
+  const { response, pathname, csp, rules } = args,
+    headers = new Headers(response.headers),
+    contentType = assetContentType(args.assetPath, headers.get("content-type") ?? ""),
+    managed = new Set(rules.flatMap((rule) => rule.headers.map(([name]) => name.toLowerCase()))),
+    framework = staticHeaders(contentType, csp);
+  if (contentType !== "") {
+    headers.set("content-type", contentType);
+  }
+  for (const [name, value] of Object.entries(framework)) {
+    if (name !== "content-type" && !managed.has(name) && !headers.has(name)) {
+      headers.set(name, value);
+    }
+  }
+  for (const rule of rules) {
+    const values = matchHeaderPattern(rule.pattern, pathname);
+    if (values !== null) {
+      for (const name of rule.detach) {
+        headers.delete(name);
+      }
+      for (const [name, value] of rule.headers) {
+        headers.set(
+          name,
+          value.replaceAll(
+            /:(?<key>[A-Za-z][A-Za-z0-9_]*)/gu,
+            (whole, key: string) => values[key] ?? whole,
+          ),
+        );
+      }
+    }
+  }
+  return new Response(response.body, {
+    headers,
+    status: response.status,
+    statusText: response.statusText,
+  });
 }

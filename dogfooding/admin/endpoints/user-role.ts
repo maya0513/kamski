@@ -6,6 +6,10 @@ import type { AppCtx } from "../kamski.server.ts";
 export default endpoint(
   {
     auth: { requires: [sessionRequirement, csrfRequirement, adminRequirement] },
+    errors: {
+      400: v.object({ error: v.literal("cannot_change_own_role") }),
+      404: v.object({ error: v.literal("user_not_found") }),
+    },
     input: {
       body: v.object({ role: roleSchema }),
       params: v.object({ id: v.string({ minLength: 1 }) }),

@@ -11,6 +11,7 @@ import { createRouter, type Router } from "./router.ts";
 import type { RuntimeRenderResult } from "./runtime-result.ts";
 import { withHooks } from "./with-hooks.ts";
 import { splitLocalePath } from "../i18n/config.ts";
+import type { StaticHeaderRule } from "./security-headers.ts";
 
 export type {
   RuntimeRendered,
@@ -41,6 +42,7 @@ export interface RuntimeEntry {
 
 export interface RuntimeApp {
   config: KamskiConfig;
+  staticHeaderRules?: readonly StaticHeaderRule[] | undefined;
   pages: Router<string>;
   hasNotfound: boolean;
   hasError: boolean;
@@ -56,6 +58,7 @@ export type StaticResolver = (
 
 export interface RuntimeAppOptions {
   config: KamskiConfig;
+  staticHeaderRules?: readonly StaticHeaderRule[] | undefined;
   entry: RuntimeEntry;
   feedPaths?: readonly string[];
   hasError: boolean;
@@ -71,6 +74,7 @@ export function createRuntimeApp(args: RuntimeAppOptions): RuntimeApp {
     hasError: args.hasError,
     hasNotfound: args.hasNotfound,
     hooks: args.entry.hooks ?? null,
+    staticHeaderRules: args.staticHeaderRules,
     pages: createRouter(args.pages.map((pattern) => ({ pattern, value: pattern }))),
   };
 }

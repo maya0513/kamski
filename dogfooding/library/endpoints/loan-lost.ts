@@ -8,6 +8,10 @@ import type { AppCtx } from "../kamski.server.ts";
 export default endpoint(
   {
     auth: { requires: [sessionRequirement, csrfRequirement, librarianRequirement] },
+    errors: {
+      404: v.object({ error: v.literal("loan_not_found") }),
+      409: v.object({ error: v.literal("loan_not_active") }),
+    },
     input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
     method: "POST",
     output: loanOutput,

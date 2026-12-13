@@ -227,7 +227,7 @@ describe("PostForm island", () => {
     fillTextFields(container);
     setPhoto(
       container,
-      new File([pngBytes(900, 900, 900_001) as BlobPart], "big.png", { type: "image/png" }),
+      new File([pngBytes(900, 900, 4_000_001) as BlobPart], "big.png", { type: "image/png" }),
     );
     submitForm(container);
     await flush();

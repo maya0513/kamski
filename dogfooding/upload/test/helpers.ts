@@ -3,6 +3,7 @@ import {
   type TestClient,
   type TestRequestOptions,
 } from "@kamski-js/backend/testing";
+import config from "../kamski.config.ts";
 import { createCtx, type AppCtx } from "../kamski.server.ts";
 import login from "../endpoints/login.ts";
 import logout from "../endpoints/logout.ts";
@@ -21,7 +22,7 @@ export interface TestApp {
 
 export function makeApp(): TestApp {
   const ctx = createCtx();
-  const client = createTestClient(declarations, { ctx });
+  const client = createTestClient(declarations, { ctx, maxBodyBytes: config.maxBodyBytes as number });
   return { client, ctx, dispatch: client.dispatch };
 }
 

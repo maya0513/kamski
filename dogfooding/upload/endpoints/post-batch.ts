@@ -5,18 +5,22 @@ import { readImageInfo, type ImageInfo } from "../lib/image-info.ts";
 import { postReceipt, postReceiptSchema, recordPost } from "../lib/posts.ts";
 
 export const MAX_BATCH_FILES = 4;
-export const MAX_BATCH_FILE_BYTES = 400_000;
-export const MAX_BATCH_TOTAL_BYTES = 800_000;
+export const MAX_BATCH_FILE_BYTES = 2_000_000;
+export const MAX_BATCH_TOTAL_BYTES = 6_000_000;
 
 export default endpoint(
   {
     auth: { requires: [sessionRequirement, csrfRequirement] },
+    errors: {
+      400: v.union([v.object({ error: v.literal("batch_too_large"), field: v.literal("photos"), maxTotalBytes: v.number() }), v.object({ error: v.literal("unreadable_image"), field: v.literal("photos"), photoName: v.string() })]),
+    },
     input: {
       body: multipart(
         v.object({
           contact: v.string({ pattern: /@/ }),
           photos: v.array(
             v.file({ maxSize: MAX_BATCH_FILE_BYTES, types: ["image/png", "image/jpeg"] }),
+            { maxLength: MAX_BATCH_FILES, minLength: 1 },
           ),
           photographer: v.string({ minLength: 1 }),
           title: v.string({ minLength: 1 }),
@@ -34,9 +38,6 @@ export default endpoint(
   },
   async (input, ctx: Readonly<AppCtx>, [session]) => {
     const photos = input.body.photos;
-    if (photos.length === 0 || photos.length > MAX_BATCH_FILES) {
-      return json(400, { error: "batch_size", field: "photos", maxFiles: MAX_BATCH_FILES });
-    }
     const totalBytes = photos.reduce((total, photo) => total + photo.size, 0);
     if (totalBytes > MAX_BATCH_TOTAL_BYTES) {
       return json(400, {

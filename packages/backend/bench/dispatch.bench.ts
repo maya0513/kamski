@@ -30,6 +30,7 @@ const health = endpoint(
 const getUser = endpoint(
   {
     auth: { requires: [benchUser] },
+    errors: { 404: v.object({ error: v.literal("user_not_found") }) },
     input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
     method: "GET",
     output: v.object({

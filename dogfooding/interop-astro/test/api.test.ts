@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createApiHandler, routeEntries } from "../src/lib/api.ts";
+import { routeEntries } from "@kamski-js/backend";
+import { createApiHandler } from "../src/lib/api.ts";
 import { endpoints } from "../src/lib/endpoints.ts";
 import { createCtx, filterHikes, seedHikes, slugify } from "../src/lib/hikes.ts";
 import { ctx as sharedCtx } from "../src/lib/state.ts";
@@ -83,10 +84,10 @@ describe("route table assembly and domain helpers", () => {
     expect(
       routeEntries(endpoints).map((entry) => `${entry.method} ${entry.path} ${entry.auth}`),
     ).toEqual([
-      "GET /api/hikes public",
-      "GET /api/hikes/[slug] public",
-      "POST /api/hikes required",
       "GET /api/health public",
+      "GET /api/hikes/[slug] public",
+      "GET /api/hikes public",
+      "POST /api/hikes required",
     ]);
   });
 

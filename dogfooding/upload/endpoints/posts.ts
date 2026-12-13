@@ -4,11 +4,14 @@ import type { AppCtx } from "../kamski.server.ts";
 import { readImageInfo } from "../lib/image-info.ts";
 import { postReceipt, postReceiptSchema, recordPost } from "../lib/posts.ts";
 
-export const MAX_PHOTO_BYTES = 900_000;
+export const MAX_PHOTO_BYTES = 4_000_000;
 
 export default endpoint(
   {
     auth: { requires: [sessionRequirement, csrfRequirement] },
+    errors: {
+      400: v.object({ error: v.literal("unreadable_image"), field: v.literal("photo") }),
+    },
     input: {
       body: multipart(
         v.object({

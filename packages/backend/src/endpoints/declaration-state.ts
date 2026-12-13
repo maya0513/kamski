@@ -1,0 +1,67 @@
+import { arrayFieldKeys } from "../routing/match.ts";
+import type { Schema } from "../validation/schema.ts";
+import {
+  isMultipartBody,
+  isRawOutput,
+  isSseOutput,
+  paramsDeclarationProblem,
+  requirementDependenciesProblem,
+  type Endpoint,
+} from "./endpoint.ts";
+import { mediaEssence } from "../media-type.ts";
+
+const EMPTY_KEYS: ReadonlySet<string> = new Set();
+
+export interface DeclarationState {
+  bodyArrayKeys: ReadonlySet<string>;
+  hasDeps: boolean;
+  ok: boolean;
+  outputKind: "raw" | "schema" | "sse";
+  outputSchema: Schema<unknown> | null;
+  queryArrayKeys: ReadonlySet<string>;
+  rawEssence: string | null;
+  required: boolean;
+}
+
+const declarationCache = new WeakMap<Endpoint, DeclarationState>();
+
+export function declarationState(endpoint: Endpoint): DeclarationState {
+  const cached = declarationCache.get(endpoint);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const required = endpoint.access.kind === "required",
+    requires = endpoint.access.kind === "required" ? endpoint.access.requires : [];
+  let ok = true;
+  if (required && requires.length === 0) {
+    ok = false;
+  } else if (paramsDeclarationProblem(endpoint.segments, endpoint.input.params) !== null) {
+    ok = false;
+  } else if (required && requirementDependenciesProblem(requires) !== null) {
+    ok = false;
+  }
+  let outputKind: DeclarationState["outputKind"] = "schema",
+    outputSchema: Schema<unknown> | null = null;
+  if (isSseOutput(endpoint.output)) {
+    outputKind = "sse";
+  } else if (isRawOutput(endpoint.output)) {
+    outputKind = "raw";
+  } else {
+    outputSchema = endpoint.output;
+  }
+  const state: DeclarationState = {
+    bodyArrayKeys: isMultipartBody(endpoint.input.body)
+      ? arrayFieldKeys(endpoint.input.body.schema)
+      : EMPTY_KEYS,
+    hasDeps: requires.some((req) => req.dependsOn.length > 0),
+    ok,
+    outputKind,
+    outputSchema,
+    queryArrayKeys:
+      endpoint.input.query === undefined ? EMPTY_KEYS : arrayFieldKeys(endpoint.input.query),
+    rawEssence: isRawOutput(endpoint.output) ? mediaEssence(endpoint.output.contentType) : null,
+    required,
+  };
+  declarationCache.set(endpoint, state);
+  return state;
+}

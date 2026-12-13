@@ -1,28 +1,24 @@
 import { defineConfig } from "@playwright/test";
+import appList from "../apps.json" with { type: "json" };
+
+const APP_NAMES = ["articles", "catalog", "shop", "live", "upload", "admin", "library"] as const;
+
+type AppName = (typeof APP_NAMES)[number];
+
+const apps = appList.apps.map((app) => app.name);
+
+if (apps.join(",") !== APP_NAMES.join(",")) {
+  throw new Error("dogfooding/apps.json app names differ from playwright.config.ts APP_NAMES");
+}
 
 export const ports = {
-  articles: 8911,
-  catalog: 8912,
-  shop: 8913,
-  live: 8914,
-  upload: 8915,
-  admin: 8916,
-  library: 8917,
+  ...Object.fromEntries(appList.apps.map((app) => [app.name, app.browserPort])),
   attacker: 8921,
-} as const;
+} as Record<AppName | "attacker", number>;
 
-export const origins = {
-  articles: `http://127.0.0.1:${ports.articles}`,
-  catalog: `http://127.0.0.1:${ports.catalog}`,
-  shop: `http://127.0.0.1:${ports.shop}`,
-  live: `http://127.0.0.1:${ports.live}`,
-  upload: `http://127.0.0.1:${ports.upload}`,
-  admin: `http://127.0.0.1:${ports.admin}`,
-  library: `http://127.0.0.1:${ports.library}`,
-  attacker: `http://127.0.0.1:${ports.attacker}`,
-} as const;
-
-const apps = ["articles", "catalog", "shop", "live", "upload", "admin", "library"] as const;
+export const origins = Object.fromEntries(
+  Object.entries(ports).map(([name, port]) => [name, `http://127.0.0.1:${port}`]),
+) as Record<AppName | "attacker", string>;
 
 export default defineConfig({
   testDir: "./tests",
@@ -33,13 +29,13 @@ export default defineConfig({
   retries: 0,
   reporter: "list",
   outputDir: "artifacts/test-results",
-  projects: apps.map((name) => ({ name, testMatch: `${name}.spec.ts` })),
+  projects: APP_NAMES.map((name) => ({ name, testMatch: `${name}.spec.ts` })),
   use: {
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
   webServer: [
-    ...apps.map((name) => ({
+    ...APP_NAMES.map((name) => ({
       command: `./node_modules/.bin/kamski start --port ${ports[name]}`,
       cwd: `../${name}`,
       url: `${origins[name]}/`,

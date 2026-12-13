@@ -5,6 +5,9 @@ import { recordOutput } from "./records.ts";
 export default endpoint(
   {
     auth: "public",
+    errors: {
+      404: v.object({ error: v.literal("record_not_found") }),
+    },
     input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
     method: "GET",
     output: recordOutput,

@@ -5,8 +5,10 @@ from the endpoint declarations and fed to the external `openapi-typescript`
 tool. The generated types are checked against the declarations themselves:
 `test/type-assertions.ts` asserts exact type equality between the generated
 `paths` types and `EndpointCallInput` / `EndpointCallOutput` of each
-declaration, for outputs, request bodies, query and path parameters, and the
-CSRF header parameter. Runtime tests drive the same declarations through the
+declaration, for outputs, request bodies, and path parameters, and the
+CSRF header parameter. The query assertion pins the logical types the
+document declares for coerced values, and the create operation asserts its
+declared 201 status and error responses. Runtime tests drive the same declarations through the
 backend test client, including the session login flow.
 
 ```sh

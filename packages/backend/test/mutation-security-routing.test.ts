@@ -225,13 +225,16 @@ describe("mutation security exact branches", () => {
     const ep = endpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/clone" },
       async () => {
-        const response = new Response("ok", {
-          headers: [
-            ["set-cookie", "a=1; Path=/"],
-            ["set-cookie", "b=2; Path=/"],
-            ["x-content-type-options", "custom"],
-          ],
-        });
+        const response = Response.json(
+          { ok: true },
+          {
+            headers: [
+              ["set-cookie", "a=1; Path=/"],
+              ["set-cookie", "b=2; Path=/"],
+              ["x-content-type-options", "custom"],
+            ],
+          },
+        );
         response.headers.set = () => {
           throw new TypeError("immutable");
         };
@@ -302,12 +305,15 @@ describe("mutation dispatch clone without preset headers", () => {
     const ep = endpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/clone2" },
       async () => {
-        const response = new Response("ok", {
-          headers: [
-            ["set-cookie", "a=1; Path=/"],
-            ["set-cookie", "b=2; Path=/"],
-          ],
-        });
+        const response = Response.json(
+          { ok: true },
+          {
+            headers: [
+              ["set-cookie", "a=1; Path=/"],
+              ["set-cookie", "b=2; Path=/"],
+            ],
+          },
+        );
         response.headers.set = () => {
           throw new TypeError("immutable");
         };

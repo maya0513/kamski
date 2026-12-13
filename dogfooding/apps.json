@@ -1,0 +1,12 @@
+{
+  "apps": [
+    { "name": "articles", "browserPort": 8911, "celld": true },
+    { "name": "catalog", "browserPort": 8912, "celld": false },
+    { "name": "shop", "browserPort": 8913, "celld": true },
+    { "name": "live", "browserPort": 8914, "celld": false },
+    { "name": "upload", "browserPort": 8915, "celld": false },
+    { "name": "admin", "browserPort": 8916, "celld": true },
+    { "name": "library", "browserPort": 8917, "celld": true }
+  ],
+  "interopApps": ["interop-hono", "interop-astro", "interop-tailwind", "interop-openapi"]
+}

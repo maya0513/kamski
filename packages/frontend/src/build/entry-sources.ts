@@ -1,4 +1,5 @@
 import type { KamskiConfig } from "../config.ts";
+import type { StaticHeaderRule } from "../routing/security-headers.ts";
 export function routeTypesSource(args: {
   pages: { pattern: string }[];
   locales?: readonly string[] | undefined;
@@ -63,6 +64,7 @@ export function workerEntrySource(args: {
   hasError: boolean;
   entryModule?: string;
   feedPaths?: string[] | undefined;
+  staticHeaderRules?: readonly StaticHeaderRule[] | undefined;
 }): string {
   return [
     "// kamski build が生成する Cloudflare Workers エントリ。型検査は利用者プロジェクト側で行う。",
@@ -75,6 +77,9 @@ export function workerEntrySource(args: {
     `  hasError: ${args.hasError},`,
     `  hasNotfound: ${args.hasNotfound},`,
     `  pages: ${JSON.stringify(args.pages)},`,
+    ...(args.staticHeaderRules === undefined || args.staticHeaderRules.length === 0
+      ? []
+      : [`  staticHeaderRules: ${JSON.stringify(args.staticHeaderRules)},`]),
     "});",
     "",
   ].join("\n");

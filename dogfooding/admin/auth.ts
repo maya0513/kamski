@@ -11,11 +11,17 @@ export const csrfRequirement = sessions.csrfRequirement(sessionRequirement);
 const roleRank: Record<Role, number> = { admin: 3, member: 2, viewer: 1 };
 
 export function roleRequirement(minimum: Role) {
-  return requirement(`role:${minimum}`, [sessionRequirement], async (_request, _ctx, [session]) => {
+  return requirement(`role:${minimum}`, async (_request, _ctx, [session]) => {
     if (roleRank[session.data.role] < roleRank[minimum]) {
       return { ok: false, response: json(403, { error: "forbidden" }) };
     }
     return { ok: true, value: session };
+  }, {
+    deps: [sessionRequirement],
+    openapi: {
+      description: `Requires the ${minimum} role or above.`,
+      responses: { 403: v.object({ error: v.literal("forbidden") }) },
+    },
   });
 }
 

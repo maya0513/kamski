@@ -41,6 +41,7 @@ interface ServerEntrySourceArgs {
   endpointsFiles: string[];
   endpointsAbsDir: string;
   openapi: OpenApiOptions | null;
+  maxBodyBytes?: number | undefined;
   serverFile: string | null;
   dev?: boolean | undefined;
   pageCacheGeneration?: string;

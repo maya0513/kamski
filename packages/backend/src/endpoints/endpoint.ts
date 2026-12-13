@@ -1,7 +1,9 @@
 import { parsePath, type Segment } from "../routing/path.ts";
 import {
   assertCoercePlacement,
+  assertDeclaredResponses,
   assertFilePlacement,
+  assertRequirementOpenApi,
   assertParamsDeclaration,
   assertSseDeclaration,
   declarationProblemMessage,
@@ -20,7 +22,7 @@ import {
   type SseOutput,
   type WithResponse,
 } from "./outputs.ts";
-import type { Requirement, ResolvedValues } from "./requirements.ts";
+import type { DeclaredResponses, Requirement, ResolvedValues } from "./requirements.ts";
 
 export {
   isMultipartBody,
@@ -40,7 +42,17 @@ export {
 } from "./outputs.ts";
 
 export { requirement } from "./requirements.ts";
-export type { Requirement, RequirementResult, ResolvedValues } from "./requirements.ts";
+export type {
+  DeclaredResponse,
+  DeclaredResponses,
+  Requirement,
+  RequirementHeaderParameter,
+  RequirementOpenApi,
+  RequirementOptions,
+  RequirementResult,
+  RequirementSecurityScheme,
+  ResolvedValues,
+} from "./requirements.ts";
 
 declare const validatedBrand: unique symbol;
 
@@ -98,6 +110,8 @@ export interface EndpointOptions<
   path: string;
   input?: S;
   output: Schema<O> | RawOutput;
+  status?: number;
+  errors?: DeclaredResponses;
   auth: "public" | { requires: R };
 }
 
@@ -139,6 +153,8 @@ export interface Endpoint<S extends InputSpec = InputSpec, O = unknown> {
   readonly segments: readonly Segment[];
   readonly input: RuntimeInputSpec;
   readonly output: Schema<unknown> | RawOutput | SseOutput;
+  readonly status: number;
+  readonly errors: DeclaredResponses;
   readonly access: RuntimeAccess;
   handler(input: EndpointInput, ctx: unknown, resolved: readonly unknown[]): unknown;
 }
@@ -213,6 +229,93 @@ function assertDeclaration(options: unknown): void {
   }
 }
 
+function assertInputDeclarations(
+  options:
+    | EndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[]>
+    | SseEndpointOptions<
+        InputSpec,
+        Record<string, Schema<unknown>>,
+        readonly Requirement<unknown, never>[]
+      >,
+  context: string,
+): void {
+  assertFilePlacement("params", options.input?.params?.description, context);
+  if (options.input?.query !== undefined) {
+    const queryDescription = describedSchema("its query schema", options.input.query, context);
+    assertFilePlacement("query", queryDescription, context);
+  }
+  const bodyOption = options.input?.body,
+    bodySchema = isMultipartBody(bodyOption) ? bodyOption.schema : bodyOption;
+  if (!isMultipartBody(bodyOption) && bodySchema !== undefined) {
+    const bodyDescription = describedSchema("its JSON body schema", bodySchema, context);
+    assertCoercePlacement("body", bodyDescription, context);
+    assertFilePlacement("body", bodyDescription, context);
+  }
+}
+
+function assertOutputAndResponses(
+  options:
+    | EndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[]>
+    | SseEndpointOptions<
+        InputSpec,
+        Record<string, Schema<unknown>>,
+        readonly Requirement<unknown, never>[]
+      >,
+  context: string,
+): { declaredStatus: number | undefined; declaredErrors: DeclaredResponses | undefined } {
+  const declaredStatus = "status" in options ? options.status : undefined,
+    declaredErrors = "errors" in options ? options.errors : undefined;
+  if (isSseOutput(options.output)) {
+    assertSseDeclaration(options.output, options.method, context);
+    if (declaredStatus !== undefined || declaredErrors !== undefined) {
+      throw new TypeError(
+        `${context} declares status or errors beside sse events: the success status and error responses belong to schema and raw outputs`,
+      );
+    }
+  } else if (!isRawOutput(options.output)) {
+    const outputDescription = describedSchema("its output schema", options.output, context);
+    assertCoercePlacement("output", outputDescription, context);
+  }
+  if (
+    declaredStatus !== undefined &&
+    (!Number.isInteger(declaredStatus) || declaredStatus < 200 || declaredStatus > 299)
+  ) {
+    throw new TypeError(
+      `${context} declares status ${declaredStatus}: the success status is an integer from 200 to 299`,
+    );
+  }
+  assertDeclaredResponses(declaredErrors, "error responses", context);
+  return { declaredErrors, declaredStatus };
+}
+
+function assertAccessDeclarations(args: {
+  access: RuntimeAccess;
+  method: string;
+  path: string;
+  context: string;
+}): void {
+  const { access, method, path, context } = args;
+  if (access.kind !== "required") {
+    return;
+  }
+  if (
+    !["GET", "HEAD", "OPTIONS"].includes(method) &&
+    access.requires.some((req) => req.kamskiKind === "session") &&
+    !access.requires.some((req) => req.kamskiKind === "csrf")
+  ) {
+    throw new TypeError(
+      `endpoint ${method} ${path} uses a session requirement on a state-changing method without a CSRF requirement`,
+    );
+  }
+  for (const req of access.requires) {
+    assertRequirementOpenApi(req, context);
+  }
+  const problem = requirementDependenciesProblem(access.requires);
+  if (problem !== null) {
+    throw new TypeError(declarationProblemMessage(problem, context));
+  }
+}
+
 export function endpoint<
   S extends InputSpec,
   E extends Record<string, Schema<unknown>>,
@@ -256,25 +359,9 @@ export function endpoint(
   ) => unknown;
   assertDeclaration(options);
   const context = endpointContext(options.method, options.path);
-  assertFilePlacement("params", options.input?.params?.description, context);
-  if (options.input?.query !== undefined) {
-    const queryDescription = describedSchema("its query schema", options.input.query, context);
-    assertFilePlacement("query", queryDescription, context);
-  }
-  const bodyOption = options.input?.body,
-    bodySchema = isMultipartBody(bodyOption) ? bodyOption.schema : bodyOption;
-  if (!isMultipartBody(bodyOption) && bodySchema !== undefined) {
-    const bodyDescription = describedSchema("its JSON body schema", bodySchema, context);
-    assertCoercePlacement("body", bodyDescription, context);
-    assertFilePlacement("body", bodyDescription, context);
-  }
-  if (isSseOutput(options.output)) {
-    assertSseDeclaration(options.output, options.method, context);
-  } else if (!isRawOutput(options.output)) {
-    const outputDescription = describedSchema("its output schema", options.output, context);
-    assertCoercePlacement("output", outputDescription, context);
-  }
-  const segments = parsePath(options.path);
+  assertInputDeclarations(options, context);
+  const { declaredStatus, declaredErrors } = assertOutputAndResponses(options, context),
+    segments = parsePath(options.path);
   assertParamsDeclaration(segments, options.input?.params, context);
   const access: RuntimeAccess =
     options.auth === "public"
@@ -283,30 +370,17 @@ export function endpoint(
           kind: "required" as const,
           requires: Object.freeze([...options.auth.requires]),
         });
-  if (
-    access.kind === "required" &&
-    !["GET", "HEAD", "OPTIONS"].includes(options.method) &&
-    access.requires.some((req) => req.kamskiKind === "session") &&
-    !access.requires.some((req) => req.kamskiKind === "csrf")
-  ) {
-    throw new TypeError(
-      `endpoint ${options.method} ${options.path} uses a session requirement on a state-changing method without a CSRF requirement`,
-    );
-  }
-  if (access.kind === "required") {
-    const problem = requirementDependenciesProblem(access.requires);
-    if (problem !== null) {
-      throw new TypeError(declarationProblemMessage(problem, context));
-    }
-  }
+  assertAccessDeclarations({ access, context, method: options.method, path: options.path });
   return Object.freeze({
     [endpointBrand]: true as const,
     access,
     handler: callHandler,
     input: Object.freeze({ ...options.input }),
+    errors: Object.freeze({ ...declaredErrors }),
     method: options.method,
     output: options.output,
     path: options.path,
+    status: declaredStatus ?? 200,
     segments: Object.freeze([...segments]),
   });
 }

@@ -197,6 +197,7 @@ export async function writeServerEntry(args: {
       islandsAbsDir: args.islandsAbs,
       layouts: args.manifest.layouts,
       errorFile: args.manifest.errorFile,
+      maxBodyBytes: args.config.maxBodyBytes,
       middlewareFile: args.manifest.middlewareFiles.find((file) => !file.includes("/")) ?? null,
       notfoundFile: args.manifest.notfoundFile,
       openapi: args.openapi,

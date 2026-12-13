@@ -69,7 +69,7 @@ jobs:
       # 7つのドッグフーディングアプリを順に回す。
       - name: Build, test and smoke the dogfooding apps
         run: |
-          for app in articles catalog shop live upload admin library; do
+          for app in $(node -p 'JSON.parse(require("fs").readFileSync("dogfooding/apps.json","utf8")).apps.map(a=>a.name).join(" ")'); do
             echo "=== dogfooding/$app ==="
             pnpm --filter "@kamski-dogfooding/$app" run build
             pnpm --filter "@kamski-dogfooding/$app" run typecheck
@@ -80,7 +80,7 @@ jobs:
       # interop アプリはホスト側ツールが実行時を持つため、workerd/celld スモークなしで別に回す。
       - name: Build, test and smoke the interop apps
         run: |
-          for app in interop-hono interop-astro interop-tailwind interop-openapi; do
+          for app in $(node -p 'JSON.parse(require("fs").readFileSync("dogfooding/apps.json","utf8")).interopApps.join(" ")'); do
             echo "=== dogfooding/$app ==="
             pnpm --filter "@kamski-dogfooding/$app" run build
             pnpm --filter "@kamski-dogfooding/$app" run typecheck
@@ -90,7 +90,7 @@ jobs:
       # celld スモークは代表4アプリ（バインディングなし／D1+KV／D1のみ／KVのみ）で回す。
       - name: Smoke test representative apps on celld
         run: |
-          for app in articles shop admin library; do
+          for app in $(node -p 'JSON.parse(require("fs").readFileSync("dogfooding/apps.json","utf8")).apps.filter(a=>a.celld).map(a=>a.name).join(" ")'); do
             echo "=== dogfooding/$app on celld ==="
             pnpm --filter "@kamski-dogfooding/$app" run smoke:celld
           done
@@ -130,7 +130,7 @@ jobs:
         run: pnpm run build
       - name: Build dogfooding apps
         run: |
-          for app in articles catalog shop live upload admin library; do
+          for app in $(node -p 'JSON.parse(require("fs").readFileSync("dogfooding/apps.json","utf8")).apps.map(a=>a.name).join(" ")'); do
             pnpm --filter "@kamski-dogfooding/$app" run build
           done
       - name: Typecheck browser tests

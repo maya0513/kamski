@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.ts";
 import { createCtx, filterNotes, seedNotes } from "../src/notes.ts";
-import { endpoints, routeEntries, routes } from "../src/routes.ts";
+import { routeEntries } from "@kamski-js/backend";
+import { endpoints, routes } from "../src/routes.ts";
 import { startServer } from "../src/server.ts";
 
 function makeApp() {
@@ -123,10 +124,10 @@ describe("route table assembly", () => {
     expect(
       routeEntries(endpoints).map((entry) => `${entry.method} ${entry.path} ${entry.auth}`),
     ).toEqual([
-      "GET /api/notes public",
-      "GET /api/notes/[id] public",
-      "POST /api/notes required",
       "GET /api/health public",
+      "GET /api/notes/[id] public",
+      "GET /api/notes public",
+      "POST /api/notes required",
     ]);
   });
 

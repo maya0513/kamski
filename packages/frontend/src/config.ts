@@ -22,6 +22,8 @@ export interface KamskiConfig {
   site?: string;
   images?: { widths?: number[]; quality?: number; transformer?: string };
   clientNavigation?: boolean;
+  maxBodyBytes?: number;
+  requiredAssets?: string[];
   csp?: CspConfig;
   openapi?: OpenApiOptions & { file?: string };
   cloudflare?: { kvBindings?: string[]; d1Bindings?: string[] };
@@ -74,6 +76,8 @@ const CONFIG_KEYS = new Set([
   "site",
   "images",
   "clientNavigation",
+  "maxBodyBytes",
+  "requiredAssets",
   "csp",
   "openapi",
   "cloudflare",
@@ -260,6 +264,29 @@ function assertDirLayout(merged: KamskiConfig): void {
   }
 }
 
+function validateBodyLimitAndAssets(merged: KamskiConfig): void {
+  if (
+    merged.maxBodyBytes !== undefined &&
+    (!Number.isInteger(merged.maxBodyBytes) || merged.maxBodyBytes <= 0)
+  ) {
+    throw new Error("kamski config: maxBodyBytes must be a positive integer");
+  }
+  if (merged.requiredAssets !== undefined) {
+    if (!Array.isArray(merged.requiredAssets)) {
+      throw new TypeError("kamski config: requiredAssets must be an array");
+    }
+    const seen = new Set<string>();
+    merged.requiredAssets = merged.requiredAssets.map((asset) => {
+      const normalized = normalizeRelativePath("requiredAssets entry", asset);
+      if (seen.has(normalized)) {
+        throw new Error(`kamski config: requiredAssets contains a duplicate: ${normalized}`);
+      }
+      seen.add(normalized);
+      return normalized;
+    });
+  }
+}
+
 export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
   if (partial !== undefined) {
     assertRecord("config", partial);
@@ -283,6 +310,7 @@ export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
   if (merged.clientNavigation !== undefined && typeof merged.clientNavigation !== "boolean") {
     throw new Error("kamski config: clientNavigation must be a boolean");
   }
+  validateBodyLimitAndAssets(merged);
   if (merged.csp !== undefined) {
     merged.csp = validateCspConfig(merged.csp);
   }
