@@ -1,29 +1,34 @@
-import { definePage, notFound, type LoadContext, type StaticPathsContext, type PageProps } from "@kamski-js/frontend";
+import {
+  definePage,
+  notFound,
+  type LoadContext,
+  type StaticPathsContext,
+  type PageProps,
+} from "@kamski-js/frontend";
 import { categoryTrail, productsInCategory, sortedCategories } from "../../data.ts";
 import type { AppCtx } from "../../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssg",
-getStaticPaths(_context: StaticPathsContext<AppCtx>) {
-  return sortedCategories().map((entry) => ({ params: { slug: entry.id } }));
-},
-load({ ctx, params }: LoadContext<AppCtx>) {
-  const trail = categoryTrail(params.slug ?? "");
-  if (trail === undefined) {
-    return notFound();
-  }
-  return {
-    children: trail.children,
-    entry: trail.entry,
-    parent: trail.parent ?? null,
-    products: productsInCategory(ctx.products, trail.entry.id),
-  };
-},
-title: (props): string =>
-  `${props.entry.data.name} — Product Catalog`,
-meta: (props) => ({
-  description: props.entry.data.description,
-}),
+  render: "static",
+  getStaticPaths(_context: StaticPathsContext<AppCtx>) {
+    return sortedCategories().map((entry) => ({ params: { slug: entry.id } }));
+  },
+  load({ ctx, params }: LoadContext<AppCtx>) {
+    const trail = categoryTrail(params.slug ?? "");
+    if (trail === undefined) {
+      return notFound();
+    }
+    return {
+      children: trail.children,
+      entry: trail.entry,
+      parent: trail.parent ?? null,
+      products: productsInCategory(ctx.products, trail.entry.id),
+    };
+  },
+  title: (props): string => `${props.entry.data.name} — Product Catalog`,
+  meta: (props) => ({
+    description: props.entry.data.description,
+  }),
 });
 
 export default function CategoryPage(props: PageProps<typeof page>) {

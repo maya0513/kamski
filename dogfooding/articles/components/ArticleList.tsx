@@ -31,7 +31,9 @@ export function PaginationNav(props: { locale: Locale; page: number; totalPages:
   const locale = props.locale;
   return (
     <nav aria-label={t(locale, "paginationLabel")}>
-      {props.page > 1 ? <a href={pageHref(props.page - 1, locale)}>{t(locale, "newerArticles")}</a> : null}
+      {props.page > 1 ? (
+        <a href={pageHref(props.page - 1, locale)}>{t(locale, "newerArticles")}</a>
+      ) : null}
       <span>{t(locale, "pageOf", { page: props.page, totalPages: props.totalPages })}</span>
       {props.page < props.totalPages ? (
         <a href={pageHref(props.page + 1, locale)}>{t(locale, "olderArticles")}</a>

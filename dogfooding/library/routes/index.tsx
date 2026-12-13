@@ -3,16 +3,16 @@ import { authors, categoryTree } from "../data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssg",
-load({ ctx }: LoadContext<AppCtx>) {
-  return {
-    authors: authors.length,
-    books: ctx.books.length,
-    copies: ctx.books.reduce((sum, book) => sum + book.copies, 0),
-    newest: [...ctx.books].sort((a, b) => b.year - a.year).slice(0, 3),
-    tree: categoryTree(),
-  };
-},
+  render: "static",
+  load({ ctx }: LoadContext<AppCtx>) {
+    return {
+      authors: authors.length,
+      books: ctx.books.length,
+      copies: ctx.books.reduce((sum, book) => sum + book.copies, 0),
+      newest: [...ctx.books].sort((a, b) => b.year - a.year).slice(0, 3),
+      tree: categoryTree(),
+    };
+  },
 });
 
 export default function Home(props: PageProps<typeof page>) {

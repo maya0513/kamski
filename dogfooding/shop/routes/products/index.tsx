@@ -3,16 +3,16 @@ import type { AppCtx } from "../../kamski.server.ts";
 import AddToCart from "../../islands/AddToCart.tsx";
 
 export const page = definePage({
-mode: "ssr",
-async load({ ctx }: LoadContext<AppCtx>) {
-  const stock = await ctx.db.stockLevels();
-  return {
-    products: ctx.products.map((product) => ({
-      ...product,
-      stock: stock[product.slug] as number,
-    })),
-  };
-},
+  render: "server",
+  async load({ ctx }: LoadContext<AppCtx>) {
+    const stock = await ctx.db.stockLevels();
+    return {
+      products: ctx.products.map((product) => ({
+        ...product,
+        stock: stock[product.slug] as number,
+      })),
+    };
+  },
 });
 
 export default function Products(props: PageProps<typeof page>) {

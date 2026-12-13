@@ -4,28 +4,26 @@ import { ArticleList } from "../components/ArticleList.tsx";
 import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
 
 export const page = definePage({
-mode: "ssr",
-title: (props): string => t(props.locale, "searchTitle"),
-meta: (props) => ({
-  description: t(props.locale, "searchDescription"),
-}),
-cache: {
-  tags: ["article-search"],
-  ttlSeconds: 300,
-  varyHeaders: ["accept-language"],
-  varyQuery: ["q"],
-},
-load({ locale, request }: LoadContext<unknown, Locale>) {
-  const url = new URL(request.url);
-  const raw = url.searchParams.get("q");
-  if (raw !== null && raw.trim() !== raw) {
-    return redirect(
-      `${localizedPath("/search", locale)}?q=${encodeURIComponent(raw.trim())}`,
-    );
-  }
-  const query = raw ?? "";
-  return { locale, query, results: searchArticles(query, locale) };
-},
+  render: "server",
+  title: (props): string => t(props.locale, "searchTitle"),
+  meta: (props) => ({
+    description: t(props.locale, "searchDescription"),
+  }),
+  cache: {
+    tags: ["article-search"],
+    ttlSeconds: 300,
+    varyHeaders: ["accept-language"],
+    varyQuery: ["q"],
+  },
+  load({ locale, request }: LoadContext<unknown, Locale>) {
+    const url = new URL(request.url);
+    const raw = url.searchParams.get("q");
+    if (raw !== null && raw.trim() !== raw) {
+      return redirect(`${localizedPath("/search", locale)}?q=${encodeURIComponent(raw.trim())}`);
+    }
+    const query = raw ?? "";
+    return { locale, query, results: searchArticles(query, locale) };
+  },
 });
 
 export default function SearchPage(props: PageProps<typeof page>) {
@@ -48,9 +46,7 @@ export default function SearchPage(props: PageProps<typeof page>) {
       {props.query === "" ? (
         <p>{t(locale, "searchHint")}</p>
       ) : (
-        <p>
-          {t(locale, "articleMatches", { count: props.results.length, query: props.query })}
-        </p>
+        <p>{t(locale, "articleMatches", { count: props.results.length, query: props.query })}</p>
       )}
       <ArticleList articles={props.results} locale={locale} />
     </main>

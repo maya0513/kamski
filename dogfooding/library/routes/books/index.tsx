@@ -5,35 +5,35 @@ import { bookView } from "../../endpoints/books.ts";
 import type { AppCtx } from "../../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssr",
-cache: {
-  tags: ["books"],
-  ttlSeconds: 60,
-  varyQuery: ["author", "available", "category", "q", "sort"],
-},
-load({ ctx, request }: LoadContext<AppCtx>) {
-  sweepExpiredHolds(ctx.circulation, ctx.today());
-  const url = new URL(request.url);
-  const sortParam = url.searchParams.get("sort") ?? "title";
-  const sort = SORTS.includes(sortParam as BookSort) ? (sortParam as BookSort) : "title";
-  const availableOnly = url.searchParams.get("available") === "true";
-  const books = filterBooks(ctx.books, {
-    author: url.searchParams.get("author") ?? undefined,
-    category: url.searchParams.get("category") ?? undefined,
-    q: url.searchParams.get("q") ?? undefined,
-    sort,
-  })
-    .map((book) => bookView(ctx.circulation, book))
-    .filter((book) => !availableOnly || book.available > 0);
-  return {
-    availableOnly,
-    books,
-    category: url.searchParams.get("category") ?? "",
-    q: url.searchParams.get("q") ?? "",
-    sort,
-    total: ctx.books.length,
-  };
-},
+  render: "server",
+  cache: {
+    tags: ["books"],
+    ttlSeconds: 60,
+    varyQuery: ["author", "available", "category", "q", "sort"],
+  },
+  load({ ctx, request }: LoadContext<AppCtx>) {
+    sweepExpiredHolds(ctx.circulation, ctx.today());
+    const url = new URL(request.url);
+    const sortParam = url.searchParams.get("sort") ?? "title";
+    const sort = SORTS.includes(sortParam as BookSort) ? (sortParam as BookSort) : "title";
+    const availableOnly = url.searchParams.get("available") === "true";
+    const books = filterBooks(ctx.books, {
+      author: url.searchParams.get("author") ?? undefined,
+      category: url.searchParams.get("category") ?? undefined,
+      q: url.searchParams.get("q") ?? undefined,
+      sort,
+    })
+      .map((book) => bookView(ctx.circulation, book))
+      .filter((book) => !availableOnly || book.available > 0);
+    return {
+      availableOnly,
+      books,
+      category: url.searchParams.get("category") ?? "",
+      q: url.searchParams.get("q") ?? "",
+      sort,
+      total: ctx.books.length,
+    };
+  },
 });
 
 const SORTS: BookSort[] = ["author", "title", "year"];

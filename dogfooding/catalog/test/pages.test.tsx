@@ -10,13 +10,17 @@ const homeLoad = pageDeclaration10.load as NonNullable<typeof pageDeclaration10.
 import ProductsPage, { page as pageDeclaration11 } from "../routes/products/index.tsx";
 const productsLoad = pageDeclaration11.load as NonNullable<typeof pageDeclaration11.load>;
 import ProductPage, { page as pageDeclaration12 } from "../routes/products/[slug].tsx";
-const getStaticPaths = pageDeclaration12.getStaticPaths as (...args: any[]) => { params: Record<string, string> }[];
+const getStaticPaths = pageDeclaration12.getStaticPaths as (
+  ...args: any[]
+) => { params: Record<string, string> }[];
 const productLoad = pageDeclaration12.load as NonNullable<typeof pageDeclaration12.load>;
 import CategoryPage, { page as pageDeclaration13 } from "../routes/categories/[slug].tsx";
-const categoryPaths = pageDeclaration13.getStaticPaths as (...args: any[]) => { params: Record<string, string> }[];
+const categoryPaths = pageDeclaration13.getStaticPaths as (
+  ...args: any[]
+) => { params: Record<string, string> }[];
 const categoryLoad = pageDeclaration13.load as NonNullable<typeof pageDeclaration13.load>;
 const categoryMeta = pageDeclaration13.meta as (...args: any[]) => any;
-const categoryMode = pageDeclaration13.mode as NonNullable<typeof pageDeclaration13.mode>;
+const categoryRender = pageDeclaration13.render as NonNullable<typeof pageDeclaration13.render>;
 const categoryTitle = pageDeclaration13.title as (...args: any[]) => any;
 import middleware from "../routes/_middleware.ts";
 
@@ -103,7 +107,7 @@ describe("shell pages", () => {
 describe("category pages", () => {
   it("enumerates every category and subcategory as a static path", () => {
     const ctx = createCtx();
-    expect(categoryMode).toBe("ssg");
+    expect(categoryRender).toBe("static");
     const paths = categoryPaths({ ctx, locale: "en" });
     expect(paths).toHaveLength(15);
     expect(paths.map((path) => path.params.slug)).toContain("tableware");

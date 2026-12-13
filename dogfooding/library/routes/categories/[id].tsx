@@ -1,28 +1,33 @@
-import { definePage, notFound, type LoadContext, type StaticPathsContext, type PageProps } from "@kamski-js/frontend";
+import {
+  definePage,
+  notFound,
+  type LoadContext,
+  type StaticPathsContext,
+  type PageProps,
+} from "@kamski-js/frontend";
 import { booksInCategory, categories } from "../../data.ts";
 import type { AppCtx } from "../../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssg",
-getStaticPaths(_context: StaticPathsContext<AppCtx>) {
-  return categories.map((category) => ({ params: { id: category.id } }));
-},
-load({ params }: LoadContext<AppCtx>) {
-  const category = categories.find((entry) => entry.id === params.id);
-  if (category === undefined) {
-    return notFound();
-  }
-  return {
-    books: booksInCategory(category.id),
-    category,
-    children: categories.filter((child) => child.parentId === category.id),
-  };
-},
-title: (props): string =>
-  `${props.category.name} — Maple Street Library`,
-meta: (props) => ({
-  description: props.category.description,
-}),
+  render: "static",
+  getStaticPaths(_context: StaticPathsContext<AppCtx>) {
+    return categories.map((category) => ({ params: { id: category.id } }));
+  },
+  load({ params }: LoadContext<AppCtx>) {
+    const category = categories.find((entry) => entry.id === params.id);
+    if (category === undefined) {
+      return notFound();
+    }
+    return {
+      books: booksInCategory(category.id),
+      category,
+      children: categories.filter((child) => child.parentId === category.id),
+    };
+  },
+  title: (props): string => `${props.category.name} — Maple Street Library`,
+  meta: (props) => ({
+    description: props.category.description,
+  }),
 });
 
 export default function CategoryPage(props: PageProps<typeof page>) {

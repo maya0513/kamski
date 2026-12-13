@@ -13,24 +13,28 @@ const notFoundTitle = pageDeclaration20.title as (...args: any[]) => any;
 const errorTitle = pageDeclaration21.title as (...args: any[]) => any;
 const homeLoad = pageDeclaration22.load as NonNullable<typeof pageDeclaration22.load>;
 const homeMeta = pageDeclaration22.meta as (...args: any[]) => any;
-const homeMode = pageDeclaration22.mode as NonNullable<typeof pageDeclaration22.mode>;
+const homeRender = pageDeclaration22.render as NonNullable<typeof pageDeclaration22.render>;
 const homeTitle = pageDeclaration22.title as (...args: any[]) => any;
 const articlesLoad = pageDeclaration23.load as NonNullable<typeof pageDeclaration23.load>;
 const articlesMeta = pageDeclaration23.meta as (...args: any[]) => any;
-const articlesMode = pageDeclaration23.mode as NonNullable<typeof pageDeclaration23.mode>;
+const articlesRender = pageDeclaration23.render as NonNullable<typeof pageDeclaration23.render>;
 const articlesTitle = pageDeclaration23.title as (...args: any[]) => any;
-const articlePaths = pageDeclaration24.getStaticPaths as (...args: any[]) => { params: Record<string, string> }[];
+const articlePaths = pageDeclaration24.getStaticPaths as (
+  ...args: any[]
+) => { params: Record<string, string> }[];
 const articleLoad = pageDeclaration24.load as NonNullable<typeof pageDeclaration24.load>;
 const articleMeta = pageDeclaration24.meta as (...args: any[]) => any;
-const articleMode = pageDeclaration24.mode as NonNullable<typeof pageDeclaration24.mode>;
+const articleRender = pageDeclaration24.render as NonNullable<typeof pageDeclaration24.render>;
 const articleTitle = pageDeclaration24.title as (...args: any[]) => any;
 const articles = getCollection("articles");
 
 describe("home page", () => {
   it("is a static page with title and description", () => {
-    expect(homeMode).toBe("ssg");
+    expect(homeRender).toBe("static");
     expect(homeTitle(homeLoad(loadContext({}, { locale: "en" as const })))).toBe("Field Notes");
-    expect(homeMeta(homeLoad(loadContext({}, { locale: "en" as const }))).description).toContain("slow observations");
+    expect(homeMeta(homeLoad(loadContext({}, { locale: "en" as const }))).description).toContain(
+      "slow observations",
+    );
   });
 
   it("loads the three latest articles and the total without a ctx", () => {
@@ -44,7 +48,9 @@ describe("home page", () => {
   });
 
   it("renders the introduction, images, and latest articles", () => {
-    const html = renderToString(<HomePage {...homeLoad(loadContext({}, { locale: "en" as const }))} />);
+    const html = renderToString(
+      <HomePage {...homeLoad(loadContext({}, { locale: "en" as const }))} />,
+    );
     expect(html).toContain("<h1>Field Notes</h1>");
     expect(html).toContain("/images/cover.png");
     expect(html).toContain("/images/notebook.png");
@@ -61,9 +67,13 @@ describe("home page", () => {
 
 describe("articles index page", () => {
   it("is a static page with title and description", () => {
-    expect(articlesMode).toBe("ssg");
-    expect(articlesTitle(articlesLoad(loadContext({}, { locale: "en" as const })))).toBe("Articles — Field Notes");
-    expect(articlesMeta(articlesLoad(loadContext({}, { locale: "en" as const }))).description).toContain("newest first");
+    expect(articlesRender).toBe("static");
+    expect(articlesTitle(articlesLoad(loadContext({}, { locale: "en" as const })))).toBe(
+      "Articles — Field Notes",
+    );
+    expect(
+      articlesMeta(articlesLoad(loadContext({}, { locale: "en" as const }))).description,
+    ).toContain("newest first");
   });
 
   it("loads every article newest first without a ctx", () => {
@@ -76,7 +86,9 @@ describe("articles index page", () => {
   });
 
   it("renders the first page with search, tags, and pagination", () => {
-    const html = renderToString(<ArticlesIndexPage {...articlesLoad(loadContext({}, { locale: "en" as const }))} />);
+    const html = renderToString(
+      <ArticlesIndexPage {...articlesLoad(loadContext({}, { locale: "en" as const }))} />,
+    );
     expect(html).toContain("<h1>Articles</h1>");
     expect(html).toContain('action="/search"');
     for (const article of articlesLoad(loadContext({}, { locale: "en" as const })).articles) {
@@ -94,7 +106,7 @@ describe("articles index page", () => {
 
 describe("article page", () => {
   it("enumerates every article as a static path", () => {
-    expect(articleMode).toBe("ssg");
+    expect(articleRender).toBe("static");
     expect(articlePaths({ ctx: {}, locale: "en" }).map((path) => path.params.slug)).toEqual(
       articles.map((article) => article.id),
     );
@@ -102,7 +114,9 @@ describe("article page", () => {
 
   it("loads the article and its author, with title and meta from props", () => {
     const props = loadProps(
-      articleLoad(loadContext({}, { locale: "en" as const, params: { slug: "reading-a-riverbank" } })),
+      articleLoad(
+        loadContext({}, { locale: "en" as const, params: { slug: "reading-a-riverbank" } }),
+      ),
     );
     expect(props.article.data.title).toBe("Reading a riverbank");
     expect(props.author.data.name).toBe("Aoi");
@@ -119,7 +133,9 @@ describe("article page", () => {
   });
 
   it("returns notFound for an unknown slug", () => {
-    const result = articleLoad(loadContext({}, { locale: "en" as const, params: { slug: "nope" } }));
+    const result = articleLoad(
+      loadContext({}, { locale: "en" as const, params: { slug: "nope" } }),
+    );
     expect(isNotFoundResult(result)).toBe(true);
     const empty = articleLoad(loadContext({}, { locale: "en" as const }));
     expect(isNotFoundResult(empty)).toBe(true);
@@ -182,7 +198,9 @@ describe("japanese pages", () => {
 
   it("renders an article and the shell pages in Japanese", () => {
     const props = loadProps(
-      articleLoad(loadContext({}, { locale: "ja" as const, params: { slug: "reading-a-riverbank" } })),
+      articleLoad(
+        loadContext({}, { locale: "ja" as const, params: { slug: "reading-a-riverbank" } }),
+      ),
     );
     expect(props.article.data.title).toBe("川岸を読む");
     expect(props.author.data.name).toBe("あおい");

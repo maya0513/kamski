@@ -5,10 +5,10 @@ import ProductFilter from "../../islands/ProductFilter.tsx";
 import { CategoryTree } from "../../components/CategoryTree.tsx";
 
 export const page = definePage({
-mode: "ssg",
-load({ ctx }: LoadContext<AppCtx>) {
-  return { products: ctx.products, tree: categoryTree(ctx.products) };
-},
+  render: "static",
+  load({ ctx }: LoadContext<AppCtx>) {
+    return { products: ctx.products, tree: categoryTree(ctx.products) };
+  },
 });
 
 export default function Products(props: PageProps<typeof page>) {

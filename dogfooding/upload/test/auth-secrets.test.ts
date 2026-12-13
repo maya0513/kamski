@@ -1,4 +1,9 @@
-import { createMemorySessionStore, defineDeferredSessionManager, lookupEnv, resolveSecret } from "@kamski-js/backend";
+import {
+  createMemorySessionStore,
+  defineDeferredSessionManager,
+  lookupEnv,
+  resolveSecret,
+} from "@kamski-js/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { users } from "../data.ts";
 import { createCtx } from "../kamski.server.ts";
@@ -40,7 +45,9 @@ describe("session secret declaration", () => {
   it("names SESSION_SECRET and carries a development default of at least 32 bytes", () => {
     expect(sessionSecretSpec.name).toBe("SESSION_SECRET");
     expect(sessionSecretSpec.developmentDefault).toContain("development");
-    expect(new TextEncoder().encode(sessionSecretSpec.developmentDefault).length).toBeGreaterThanOrEqual(32);
+    expect(
+      new TextEncoder().encode(sessionSecretSpec.developmentDefault).length,
+    ).toBeGreaterThanOrEqual(32);
   });
 });
 
@@ -259,7 +266,9 @@ describe("password hashing", () => {
     for (const user of users) {
       expect(user).not.toHaveProperty("password");
       expect(user.passwordHash).toMatch(/^pbkdf2-sha256\$100000\$/);
-      expect(await verifyPassword(defaults.get(user.email) as string, user.passwordHash)).toBe(true);
+      expect(await verifyPassword(defaults.get(user.email) as string, user.passwordHash)).toBe(
+        true,
+      );
     }
   });
 });
@@ -268,14 +277,20 @@ describe("verifyCredentialPassword", () => {
   it("verifies against the stored hash outside production", async () => {
     vi.stubEnv("DEMO_EDITOR_PASSWORD", "");
     vi.stubEnv("NODE_ENV", "development");
-    const credential = { passwordEnv: "DEMO_EDITOR_PASSWORD", passwordHash: await hashPassword("stored") };
+    const credential = {
+      passwordEnv: "DEMO_EDITOR_PASSWORD",
+      passwordHash: await hashPassword("stored"),
+    };
     expect(await verifyCredentialPassword(credential, "stored", undefined)).toBe(true);
     expect(await verifyCredentialPassword(credential, "wrong", undefined)).toBe(false);
     expect(await verifyCredentialPassword(undefined, "stored", undefined)).toBe(false);
   });
 
   it("verifies against the environment override when one is set", async () => {
-    const credential = { passwordEnv: "DEMO_EDITOR_PASSWORD", passwordHash: await hashPassword("stored") };
+    const credential = {
+      passwordEnv: "DEMO_EDITOR_PASSWORD",
+      passwordHash: await hashPassword("stored"),
+    };
     const env = { DEMO_EDITOR_PASSWORD: "override" };
     expect(await verifyCredentialPassword(credential, "override", env)).toBe(true);
     expect(await verifyCredentialPassword(credential, "stored", env)).toBe(false);
@@ -284,7 +299,10 @@ describe("verifyCredentialPassword", () => {
   });
 
   it("requires the password env var in production", async () => {
-    const credential = { passwordEnv: "DEMO_EDITOR_PASSWORD", passwordHash: await hashPassword("stored") };
+    const credential = {
+      passwordEnv: "DEMO_EDITOR_PASSWORD",
+      passwordHash: await hashPassword("stored"),
+    };
     await expect(verifyCredentialPassword(credential, "stored", {})).rejects.toThrow(
       "DEMO_EDITOR_PASSWORD must be set in production",
     );

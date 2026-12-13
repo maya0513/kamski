@@ -18,8 +18,8 @@ export const adminRequirement = defineRequirement(
   {
     deps: [sessionRequirement],
     openapi: {
-          description: "Requires the admin role.",
-          responses: { 403: v.object({ error: v.literal("forbidden") }) },
-        },
-      },
+      description: "Requires the admin role.",
+      responses: { 403: v.object({ error: v.literal("forbidden") }) },
+    },
+  },
 );

@@ -4,7 +4,9 @@ import config from "../kamski.config.ts";
 import serverDeclaration3, { createCtx } from "../kamski.server.ts";
 
 const hooks = serverDeclaration3.hooks as NonNullable<typeof serverDeclaration3.hooks>;
-const pageCacheStore = serverDeclaration3.pageCacheStore as NonNullable<typeof serverDeclaration3.pageCacheStore>;
+const pageCacheStore = serverDeclaration3.pageCacheStore as NonNullable<
+  typeof serverDeclaration3.pageCacheStore
+>;
 describe("app config", () => {
   it("declares the title, OpenAPI document, and D1 bindings", () => {
     expect(config.title).toBe("Admin Console");

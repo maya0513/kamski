@@ -7,16 +7,16 @@ import StaticNote from "../islands/StaticNote.tsx";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssr",
-streaming: true,
-async load({ ctx, request }: LoadContext<AppCtx>): Promise<BoardProps> {
-  const session = await ctx.sessions.readSession(request);
-  return {
-    displayName: session?.data.displayName ?? "",
-    openTasks: ctx.zones.reduce((total, zone) => total + zone.openTasks, 0),
-    zoneCount: ctx.zones.length,
-  };
-},
+  render: "server",
+  streaming: true,
+  async load({ ctx, request }: LoadContext<AppCtx>): Promise<BoardProps> {
+    const session = await ctx.sessions.readSession(request);
+    return {
+      displayName: session?.data.displayName ?? "",
+      openTasks: ctx.zones.reduce((total, zone) => total + zone.openTasks, 0),
+      zoneCount: ctx.zones.length,
+    };
+  },
 });
 
 export interface BoardProps {

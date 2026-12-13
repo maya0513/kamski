@@ -3,24 +3,24 @@ import type { AppCtx } from "../kamski.server.ts";
 import AdminActions from "../islands/AdminActions.tsx";
 
 export const page = definePage({
-mode: "ssr",
-async load({ ctx, request }: LoadContext<AppCtx>) {
-  const guard = await ctx.sessions.requireSession(request, "/login");
-  if (!guard.ok) {
-    return redirect(guard.redirectTo);
-  }
-  const session = guard.session;
-  if (session.data.role !== "admin") {
-    return redirect("/");
-  }
-  return {
-    coupons: await ctx.db.listCoupons(),
-    orders: await ctx.db.countOrders(),
-    products: ctx.products.length,
-    stock: await ctx.db.stockLevels(),
-    users: ctx.users.length,
-  };
-},
+  render: "server",
+  async load({ ctx, request }: LoadContext<AppCtx>) {
+    const guard = await ctx.sessions.requireSession(request, "/login");
+    if (!guard.ok) {
+      return redirect(guard.redirectTo);
+    }
+    const session = guard.session;
+    if (session.data.role !== "admin") {
+      return redirect("/");
+    }
+    return {
+      coupons: await ctx.db.listCoupons(),
+      orders: await ctx.db.countOrders(),
+      products: ctx.products.length,
+      stock: await ctx.db.stockLevels(),
+      users: ctx.users.length,
+    };
+  },
 });
 
 export default function Admin(props: PageProps<typeof page>) {

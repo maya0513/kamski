@@ -2,12 +2,12 @@ import { definePage, type PageProps, type LoadContext } from "@kamski-js/fronten
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssr",
-cache: { tags: ["shop-notice"], ttlSeconds: 300 },
-load({ ctx }: LoadContext<AppCtx>) {
-  ctx.counters.noticeVisitors += 1;
-  return { openHours: "9:00-19:00", visitors: ctx.counters.noticeVisitors };
-},
+  render: "server",
+  cache: { tags: ["shop-notice"], ttlSeconds: 300 },
+  load({ ctx }: LoadContext<AppCtx>) {
+    ctx.counters.noticeVisitors += 1;
+    return { openHours: "9:00-19:00", visitors: ctx.counters.noticeVisitors };
+  },
 });
 
 export default function Notice(props: PageProps<typeof page>) {

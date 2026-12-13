@@ -249,9 +249,7 @@ describe("japanese data", () => {
     expect(sortedAuthors("ja").map((author) => author.id)).toHaveLength(4);
     expect(articlePath(sortedArticles("ja")[0] as Article, "ja")).toContain("/ja/articles/");
     expect(tagPath("winter", "ja")).toBe("/ja/tags/winter");
-    expect(authorPath(sortedAuthors("ja")[0] as Author, "ja")).toContain(
-      "/ja/authors/",
-    );
+    expect(authorPath(sortedAuthors("ja")[0] as Author, "ja")).toContain("/ja/authors/");
     expect(allTags("ja").find((summary) => summary.tag === "winter")?.count).toBe(3);
     expect(articlesByTag("winter", "ja")).toHaveLength(3);
     expect(articlesByAuthor("mei", "ja")).toHaveLength(3);

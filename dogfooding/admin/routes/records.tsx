@@ -2,24 +2,25 @@ import { definePage, type PageProps, type LoadContext } from "@kamski-js/fronten
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssr",
-load({ ctx, request }: LoadContext<AppCtx>) {
-  const url = new URL(request.url);
-  const status = url.searchParams.get("status") ?? "";
-  const requested = Number(url.searchParams.get("page") ?? "1");
-  const filtered =
-    status === "" ? ctx.records : ctx.records.filter((record) => record.status === status);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
-  const page = Number.isInteger(requested) && requested >= 1 ? Math.min(requested, totalPages) : 1;
-  const start = (page - 1) * PER_PAGE;
-  return {
-    page,
-    records: filtered.slice(start, start + PER_PAGE),
-    status,
-    total: filtered.length,
-    totalPages,
-  };
-},
+  render: "server",
+  load({ ctx, request }: LoadContext<AppCtx>) {
+    const url = new URL(request.url);
+    const status = url.searchParams.get("status") ?? "";
+    const requested = Number(url.searchParams.get("page") ?? "1");
+    const filtered =
+      status === "" ? ctx.records : ctx.records.filter((record) => record.status === status);
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+    const page =
+      Number.isInteger(requested) && requested >= 1 ? Math.min(requested, totalPages) : 1;
+    const start = (page - 1) * PER_PAGE;
+    return {
+      page,
+      records: filtered.slice(start, start + PER_PAGE),
+      status,
+      total: filtered.length,
+      totalPages,
+    };
+  },
 });
 
 const PER_PAGE = 20;

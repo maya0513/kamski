@@ -2,12 +2,12 @@ import { definePage, type PageProps, type LoadContext } from "@kamski-js/fronten
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssr",
-cache: { tags: ["console-status"], ttlSeconds: 300 },
-load({ ctx }: LoadContext<AppCtx>) {
-  ctx.counters.statusViews += 1;
-  return { generatedAt: Date.now(), views: ctx.counters.statusViews };
-},
+  render: "server",
+  cache: { tags: ["console-status"], ttlSeconds: 300 },
+  load({ ctx }: LoadContext<AppCtx>) {
+    ctx.counters.statusViews += 1;
+    return { generatedAt: Date.now(), views: ctx.counters.statusViews };
+  },
 });
 
 export default function Status(props: PageProps<typeof page>) {

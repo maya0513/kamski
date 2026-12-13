@@ -2,14 +2,14 @@ import { definePage, type PageProps, type LoadContext } from "@kamski-js/fronten
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssg",
-load({ ctx }: LoadContext<AppCtx>) {
-  return {
-    activeRecords: ctx.records.filter((record) => record.status === "active").length,
-    records: ctx.records.length,
-    users: ctx.users.length,
-  };
-},
+  render: "static",
+  load({ ctx }: LoadContext<AppCtx>) {
+    return {
+      activeRecords: ctx.records.filter((record) => record.status === "active").length,
+      records: ctx.records.length,
+      users: ctx.users.length,
+    };
+  },
 });
 
 export default function Home(props: PageProps<typeof page>) {

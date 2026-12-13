@@ -4,14 +4,14 @@ import type { AppCtx } from "../kamski.server.ts";
 import { CategoryTree } from "../components/CategoryTree.tsx";
 
 export const page = definePage({
-mode: "ssg",
-load({ ctx }: LoadContext<AppCtx>) {
-  return {
-    featured: ctx.products.filter((product) => product.featured),
-    total: ctx.products.length,
-    tree: categoryTree(ctx.products),
-  };
-},
+  render: "static",
+  load({ ctx }: LoadContext<AppCtx>) {
+    return {
+      featured: ctx.products.filter((product) => product.featured),
+      total: ctx.products.length,
+      tree: categoryTree(ctx.products),
+    };
+  },
 });
 
 export default function Home(props: PageProps<typeof page>) {

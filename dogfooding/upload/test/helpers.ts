@@ -22,7 +22,10 @@ export interface TestApp {
 
 export function makeApp(): TestApp {
   const ctx = createCtx();
-  const client = createTestClient(declarations, { ctx, maxBodyBytes: config.maxBodyBytes as number });
+  const client = createTestClient(declarations, {
+    ctx,
+    maxBodyBytes: config.maxBodyBytes as number,
+  });
   return { client, ctx, dispatch: client.dispatch };
 }
 

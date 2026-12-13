@@ -16,7 +16,9 @@ import AccountPage, { page as pageDeclaration35 } from "../routes/account.tsx";
 const accountLoad = pageDeclaration35.load as NonNullable<typeof pageDeclaration35.load>;
 import ApiDocsPage from "../routes/api-docs.tsx";
 import AuthorPage, { page as pageDeclaration36 } from "../routes/authors/[id].tsx";
-const authorPaths = pageDeclaration36.getStaticPaths as (...args: any[]) => { params: Record<string, string> }[];
+const authorPaths = pageDeclaration36.getStaticPaths as (
+  ...args: any[]
+) => { params: Record<string, string> }[];
 const authorLoad = pageDeclaration36.load as NonNullable<typeof pageDeclaration36.load>;
 const authorTitle = pageDeclaration36.title as (...args: any[]) => any;
 import AuthorsPage from "../routes/authors/index.tsx";
@@ -26,7 +28,9 @@ const bookTitle = pageDeclaration37.title as (...args: any[]) => any;
 import BooksPage, { page as pageDeclaration38 } from "../routes/books/index.tsx";
 const booksLoad = pageDeclaration38.load as NonNullable<typeof pageDeclaration38.load>;
 import CategoryPage, { page as pageDeclaration39 } from "../routes/categories/[id].tsx";
-const categoryPaths = pageDeclaration39.getStaticPaths as (...args: any[]) => { params: Record<string, string> }[];
+const categoryPaths = pageDeclaration39.getStaticPaths as (
+  ...args: any[]
+) => { params: Record<string, string> }[];
 const categoryLoad = pageDeclaration39.load as NonNullable<typeof pageDeclaration39.load>;
 const categoryMeta = pageDeclaration39.meta as (...args: any[]) => any;
 const categoryTitle = pageDeclaration39.title as (...args: any[]) => any;

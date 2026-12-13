@@ -4,15 +4,14 @@ import { ArticleList, PaginationNav } from "../../components/ArticleList.tsx";
 import { localizedPath, t, type Locale } from "../../.kamski/i18n.ts";
 
 export const page = definePage({
-mode: "ssg",
-title: (props): string =>
-  `${t(props.locale, "articlesHeading")} — Field Notes`,
-meta: (props) => ({
-  description: t(props.locale, "articlesIntro"),
-}),
-load({ locale }: LoadContext<unknown, Locale>) {
-  return { ...articlePage(1, locale), locale };
-},
+  render: "static",
+  title: (props): string => `${t(props.locale, "articlesHeading")} — Field Notes`,
+  meta: (props) => ({
+    description: t(props.locale, "articlesIntro"),
+  }),
+  load({ locale }: LoadContext<unknown, Locale>) {
+    return { ...articlePage(1, locale), locale };
+  },
 });
 
 export default function ArticlesIndex(props: PageProps<typeof page>) {

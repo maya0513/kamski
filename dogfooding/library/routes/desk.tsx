@@ -6,32 +6,32 @@ import LoanActions from "../islands/LoanActions.tsx";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssr",
-async load({ ctx, request }: LoadContext<AppCtx>) {
-  const guard = await ctx.sessions.requireSession(request, "/login");
-  if (!guard.ok) {
-    return redirect(guard.redirectTo);
-  }
-  if (guard.session.data.role !== "librarian") {
-    return redirect("/");
-  }
-  sweepExpiredHolds(ctx.circulation, ctx.today());
-  const loans = activeLoans(ctx.circulation);
-  const userName = (userId: string): string =>
-    ctx.users.find((user) => user.id === userId)?.name ?? userId;
-  return {
-    loans: loans.map((loan) => ({
-      ...loanView(loan, ctx.books, ctx.today()),
-      userName: userName(loan.userId),
-    })),
-    overdue: loans.filter((loan) => overdueDays(loan, ctx.today()) > 0).length,
-    reservations: openReservations(ctx.circulation).map((reservation) => ({
-      ...reservationView(ctx.circulation, reservation, ctx.books),
-      userName: userName(reservation.userId),
-    })),
-    today: ctx.today(),
-  };
-},
+  render: "server",
+  async load({ ctx, request }: LoadContext<AppCtx>) {
+    const guard = await ctx.sessions.requireSession(request, "/login");
+    if (!guard.ok) {
+      return redirect(guard.redirectTo);
+    }
+    if (guard.session.data.role !== "librarian") {
+      return redirect("/");
+    }
+    sweepExpiredHolds(ctx.circulation, ctx.today());
+    const loans = activeLoans(ctx.circulation);
+    const userName = (userId: string): string =>
+      ctx.users.find((user) => user.id === userId)?.name ?? userId;
+    return {
+      loans: loans.map((loan) => ({
+        ...loanView(loan, ctx.books, ctx.today()),
+        userName: userName(loan.userId),
+      })),
+      overdue: loans.filter((loan) => overdueDays(loan, ctx.today()) > 0).length,
+      reservations: openReservations(ctx.circulation).map((reservation) => ({
+        ...reservationView(ctx.circulation, reservation, ctx.books),
+        userName: userName(reservation.userId),
+      })),
+      today: ctx.today(),
+    };
+  },
 });
 
 export default function Desk(props: PageProps<typeof page>) {
