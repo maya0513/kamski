@@ -19,7 +19,7 @@ import {
   v,
   type Endpoint,
 } from "../src/index.ts";
-import { parsePath } from "../src/routing/path.ts";
+import { parsePath } from "@kamski-js/core";
 
 const here = dirname(fileURLToPath(import.meta.url)),
   fixtures = (name: string): string => join(here, "fixtures", name);

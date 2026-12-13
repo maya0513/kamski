@@ -1,34 +1,26 @@
 import {
   checkSchemaVersion,
+  earliestFromD1Batch,
+  ExpiryTracker,
   SCHEMA_VERSION_SELECT_SQL,
   SCHEMA_VERSION_UPSERT_SQL,
   SCHEMA_VERSIONS_CREATE_SQL,
-} from "./schema-version.ts";
+} from "@kamski-js/core/internal";
+
+import type { D1DatabaseLike } from "@kamski-js/core";
 import {
   decodeSessionRow,
-  earliestFromD1Batch,
-  ExpiryTracker,
   type SessionStore,
   type SessionStoreEntry,
   type SessionStoreSetOptions,
 } from "./session-store.ts";
 
-export type D1Value = string | number | null | ArrayBuffer;
-
-export interface D1PreparedStatementLike {
-  bind(...values: D1Value[]): D1PreparedStatementLike;
-  first<T>(): Promise<T | null>;
-  run(): Promise<unknown>;
-}
-
-export interface D1BatchResult {
-  results: Record<string, unknown>[];
-}
-
-export interface D1DatabaseLike {
-  prepare(sql: string): D1PreparedStatementLike;
-  batch(statements: D1PreparedStatementLike[]): Promise<D1BatchResult[]>;
-}
+export type {
+  D1BatchResult,
+  D1DatabaseLike,
+  D1PreparedStatementLike,
+  D1Value,
+} from "@kamski-js/core";
 
 const EARLIEST_EXPIRY_SQL =
   "SELECT expires_at AS earliest FROM sessions WHERE expires_at IS NOT NULL ORDER BY expires_at LIMIT 1";

@@ -83,4 +83,4 @@ All six are server-side web frameworks, but they put the processing model in dif
 
 - Each framework's version was confirmed on 2026-12-05 as the latest on the npm registry (the table gives only the line). The descriptions are based on each project's official documentation. NestJS is given as the 12 line, but the architecture's skeleton was kept within what can be confirmed in the official documentation up to the 11 line. Elysia's main target being Bun follows the premise of its official documentation.
 - H3 / Nitro / Effect HttpApi are mentions as preceding examples within the reading only; no detailed confirmation was done.
-- The descriptions of the kamski backend are based on the implementation in packages/backend (`@kamski-js/backend`, 0.14.0).
+- The descriptions of the kamski backend are based on the implementation in packages/backend (`@kamski-js/backend`, 0.14.0) and the shared parts in packages/core (`@kamski-js/core`, 0.14.0).

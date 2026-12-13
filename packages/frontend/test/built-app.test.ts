@@ -1,84 +1,245 @@
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { buildManifestPath } from "../src/build/build-manifest.ts";
-import { loadBuiltApp } from "../src/build/load-built-app.ts";
+import { resolveConfig } from "../src/config.ts";
+import {
+  buildManifestPath,
+  readBuildManifest,
+  writeBuildManifest,
+} from "../src/server/build-manifest.ts";
+import { buildRuntimeApp } from "../src/server/built-app.ts";
+import { createWorker } from "../src/server/cloudflare.ts";
+import { loadBuiltApp } from "../src/server/load-built-app.ts";
 import { startServer } from "../src/server/node.ts";
-import { builtFixture, copyFixture } from "./fixture-helpers.ts";
+import { createStaticResolver, readFileOrNull } from "../src/server/static-files.ts";
+import { fakeEntry, rendered } from "./runtime-helpers.ts";
 
-describe("loadBuiltApp", () => {
-  it("loads the manifest and entry written by buildApp", async () => {
-    const app = await builtFixture("mini");
-    const loaded = await loadBuiltApp(app);
-    expect(loaded.pages).toContain("/");
-    expect(loaded.feedPaths).toEqual([]);
-    expect(loaded.hasError).toBe(false);
-    expect(loaded.hasNotfound).toBe(true);
-    expect(loaded.config.outDir).toBe("dist");
-    expect(typeof loaded.entry.renderAll).toBe("function");
-  }, 60_000);
+async function builtAppRoot(): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), "kamski-built-"));
+  await writeBuildManifest(root, {
+    config: resolveConfig({ title: "built" }),
+    feedPaths: [],
+    hasError: false,
+    hasNotfound: false,
+    pages: ["/live"],
+  });
+  const serverDir = join(root, ".kamski", "internal", "server");
+  await mkdir(serverDir, { recursive: true });
+  await mkdir(join(root, "dist"), { recursive: true });
+  await writeFile(join(root, "dist", "hello.txt"), "static hello");
+  await writeFile(
+    join(serverDir, "entry-server.js"),
+    [
+      "export const pageModes = { '/live': 'ssr' };",
+      "export const endpointList = [];",
+      "export const features = { endpointCount: 0, hasLoad: true };",
+      "export const middleware = null;",
+      "export const hooks = null;",
+      "export const openApiDocument = null;",
+      "export async function renderAll() { return []; }",
+      "export async function renderRoute() { return { skipped: true }; }",
+      "export async function renderRuntimeRoute() {",
+      "  return { title: 'live', meta: undefined, page: { bodyHtml: '<main>live</main>', islands: [] } };",
+      "}",
+      "export async function executeBackend() { return null; }",
+      "export async function renderFeeds() { return []; }",
+      "export async function enumerateStaticPaths() { return {}; }",
+      "",
+    ].join("\n"),
+  );
+  return root;
+}
 
-  it("rejects an app that has not been built, naming the remedy", async () => {
-    const app = await copyFixture("mini");
-    await expect(loadBuiltApp(app)).rejects.toThrow("no usable build output");
-    await expect(startServer(app, { port: 0 })).rejects.toThrow("run `kamski build` first");
-  }, 60_000);
+describe("built app loading", () => {
+  it("writes and reads the build manifest", async () => {
+    const root = await builtAppRoot();
+    const manifest = await readBuildManifest(root);
+    expect(manifest.config.title).toBe("built");
+    expect(manifest.pages).toEqual(["/live"]);
+    expect(buildManifestPath(root)).toContain("build-manifest.json");
+  });
 
-  it("rejects a missing, unreadable, or unsupported manifest", async () => {
-    const app = await builtFixture("mini");
-    const manifestFile = buildManifestPath(app);
-    const original = await readFile(manifestFile, "utf8");
-    await rm(manifestFile);
-    await expect(loadBuiltApp(app)).rejects.toThrow("build-manifest.json is missing or unreadable");
-    await writeFile(manifestFile, "not json");
-    await expect(loadBuiltApp(app)).rejects.toThrow("build-manifest.json is missing or unreadable");
+  it("rejects missing, versioned, malformed, and invalid manifests", async () => {
+    const empty = await mkdtemp(join(tmpdir(), "kamski-built-"));
+    await expect(readBuildManifest(empty)).rejects.toThrow("missing or unreadable");
+    const root = await mkdtemp(join(tmpdir(), "kamski-built-"));
+    await mkdir(join(root, ".kamski", "internal"), { recursive: true });
+    const manifestFile = buildManifestPath(root);
     await writeFile(manifestFile, JSON.stringify({ version: 2 }));
-    await expect(loadBuiltApp(app)).rejects.toThrow(
-      "build-manifest.json has an unsupported version",
+    await expect(readBuildManifest(root)).rejects.toThrow("unsupported version");
+    await writeFile(
+      manifestFile,
+      JSON.stringify({
+        config: {},
+        feedPaths: "x",
+        hasError: false,
+        hasNotfound: false,
+        pages: [],
+        version: 1,
+      }),
     );
-    await writeFile(manifestFile, JSON.stringify(null));
-    await expect(loadBuiltApp(app)).rejects.toThrow(
-      "build-manifest.json has an unsupported version",
+    await expect(readBuildManifest(root)).rejects.toThrow("malformed");
+    await writeFile(
+      manifestFile,
+      JSON.stringify({
+        config: { maxBodyBytes: 0 },
+        feedPaths: [],
+        hasError: false,
+        hasNotfound: false,
+        pages: [],
+        version: 1,
+      }),
     );
-    await writeFile(manifestFile, original);
-    await expect(loadBuiltApp(app)).resolves.toBeDefined();
-  }, 60_000);
+    await expect(readBuildManifest(root)).rejects.toThrow("config is invalid");
+  });
 
-  it("rejects malformed manifest fields", async () => {
-    const app = await builtFixture("mini");
-    const manifestFile = buildManifestPath(app);
-    const base = JSON.parse(await readFile(manifestFile, "utf8")) as Record<string, unknown>;
-    const malformed: Record<string, unknown>[] = [
-      { ...base, config: "nope" },
-      { ...base, feedPaths: "/feed.xml" },
-      { ...base, feedPaths: [1] },
-      { ...base, pages: "/" },
-      { ...base, pages: [1] },
-      { ...base, hasError: "yes" },
-      { ...base, hasNotfound: 0 },
-    ];
-    const checkMalformed = async (index: number): Promise<void> => {
-      if (index >= malformed.length) {
-        return;
-      }
-      await writeFile(manifestFile, JSON.stringify(malformed[index]));
-      await expect(loadBuiltApp(app)).rejects.toThrow("build-manifest.json is malformed");
-      await checkMalformed(index + 1);
+  it("loads the entry and serves through startServer", async () => {
+    const root = await builtAppRoot();
+    const loaded = await loadBuiltApp(root);
+    expect(loaded.pages).toEqual(["/live"]);
+    const built = await buildRuntimeApp(root);
+    expect(built.config.title).toBe("built");
+    const server = await startServer(root, { port: 0 });
+    try {
+      const page = await fetch(`http://127.0.0.1:${server.port}/live`);
+      expect(await page.text()).toContain("<main>live</main>");
+      const statik = await fetch(`http://127.0.0.1:${server.port}/hello.txt`);
+      expect(await statik.text()).toBe("static hello");
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("rejects a missing server bundle", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-built-"));
+    await writeBuildManifest(root, {
+      config: resolveConfig(),
+      feedPaths: [],
+      hasError: false,
+      hasNotfound: false,
+      pages: [],
+    });
+    await expect(loadBuiltApp(root)).rejects.toThrow("entry-server.js is missing");
+  });
+});
+
+function workerApp() {
+  return {
+    config: resolveConfig(),
+    entry: fakeEntry({
+      renderRuntimeRoute: async () => rendered("live title", "live-body"),
+    }),
+    hasError: false,
+    hasNotfound: false,
+    pages: ["/live"],
+  };
+}
+
+describe("createWorker", () => {
+  it("serves pages without assets and binds env", async () => {
+    let bound: unknown;
+    const app = workerApp();
+    const entry = app.entry as typeof app.entry & { bindEnv?(env: unknown): void };
+    entry.bindEnv = (env) => {
+      bound = env;
     };
-    await checkMalformed(0);
-  }, 60_000);
+    const worker = createWorker(app);
+    const response = await worker.fetch(new Request("http://localhost/live"), {});
+    expect(await response.text()).toContain("live-body");
+    expect(bound).toEqual({});
+  });
 
-  it("rejects a manifest whose config does not validate", async () => {
-    const app = await builtFixture("mini");
-    const manifestFile = buildManifestPath(app);
-    const base = JSON.parse(await readFile(manifestFile, "utf8")) as Record<string, unknown>;
-    await writeFile(manifestFile, JSON.stringify({ ...base, config: { outDir: "../outside" } }));
-    await expect(loadBuiltApp(app)).rejects.toThrow("build-manifest.json config is invalid");
-  }, 60_000);
+  it("serves assets, caches misses, and skips header files", async () => {
+    const calls: string[] = [];
+    const assets = {
+      fetch: async (request: Request): Promise<Response> => {
+        const { pathname } = new URL(request.url);
+        calls.push(pathname);
+        return pathname === "/hello.txt"
+          ? new Response("asset hello", { headers: { "content-type": "text/plain" } })
+          : new Response("missing", { status: 404 });
+      },
+    };
+    const worker = createWorker(workerApp());
+    const hit = await worker.fetch(new Request("http://localhost/hello.txt"), {
+      ASSETS: assets,
+    });
+    expect(await hit.text()).toBe("asset hello");
+    expect(hit.headers.get("x-content-type-options")).toBe("nosniff");
+    const miss = await worker.fetch(new Request("http://localhost/nope"), { ASSETS: assets });
+    expect(miss.status).toBe(404);
+    const callsAfterMiss = calls.length;
+    const again = await worker.fetch(new Request("http://localhost/nope"), { ASSETS: assets });
+    expect(again.status).toBe(404);
+    expect(calls.length).toBe(callsAfterMiss);
+    const headersFile = await worker.fetch(new Request("http://localhost/_headers"), {
+      ASSETS: assets,
+    });
+    expect(headersFile.status).toBe(404);
+    expect(calls.length).toBe(callsAfterMiss);
+  });
+});
 
-  it("rejects a build output whose server entry is missing", async () => {
-    const app = await builtFixture("mini");
-    await rm(join(app, ".kamski", "internal", "server", "entry-server.js"));
-    await expect(loadBuiltApp(app)).rejects.toThrow("server/entry-server.js is missing");
-  }, 60_000);
+describe("readFileOrNull", () => {
+  it("reads files and answers null for missing ones", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-static-")),
+      file = join(root, "a.txt");
+    await writeFile(file, "hello");
+    expect((await readFileOrNull(file))?.toString()).toBe("hello");
+    expect(await readFileOrNull(join(root, "missing.txt"))).toBeNull();
+  });
+});
+
+describe("worker negative cache and static types", () => {
+  it("evicts old asset misses beyond the bound", async () => {
+    const assets = {
+      fetch: async (): Promise<Response> => new Response("missing", { status: 404 }),
+    };
+    const worker = createWorker({
+      config: resolveConfig(),
+      entry: fakeEntry(),
+      hasError: false,
+      hasNotfound: false,
+      pages: [],
+    });
+    const responses = await Promise.all(
+      Array.from({ length: 513 }, async (_, i) =>
+        worker.fetch(new Request(`http://localhost/miss-${i}`), { ASSETS: assets }),
+      ),
+    );
+    expect(responses.every((response) => response.status === 404)).toBe(true);
+  });
+
+  it("serves unknown extensions as octet-stream", async () => {
+    const resolver = createStaticResolver("/dist", async () => new TextEncoder().encode("x"));
+    const response = await resolver("/data.bin", new Request("http://localhost/data.bin"));
+    expect(response?.headers.get("content-type")).toBe("application/octet-stream");
+  });
+});
+
+describe("worker concurrent misses", () => {
+  it("records a shared miss once", async () => {
+    const assets = {
+      fetch: async (): Promise<Response> => {
+        await new Promise((resolvePromise) => {
+          setTimeout(resolvePromise, 10);
+        });
+        return new Response("missing", { status: 404 });
+      },
+    };
+    const worker = createWorker({
+      config: resolveConfig(),
+      entry: fakeEntry(),
+      hasError: false,
+      hasNotfound: false,
+      pages: [],
+    });
+    const [a, b] = await Promise.all([
+      worker.fetch(new Request("http://localhost/same-miss"), { ASSETS: assets }),
+      worker.fetch(new Request("http://localhost/same-miss"), { ASSETS: assets }),
+    ]);
+    expect(a.status).toBe(404);
+    expect(b.status).toBe(404);
+  });
 });

@@ -7,7 +7,7 @@ import {
   type Endpoint,
   type RouteEntry,
 } from "../src/index.ts";
-import { makeSchema } from "../src/validation/schema.ts";
+import { makeSchema } from "@kamski-js/core";
 import { entryOf } from "./dispatch-helpers.ts";
 
 const healthEp = defineEndpoint(

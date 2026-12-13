@@ -8,7 +8,7 @@ export type {
   ResolvedI18nConfig,
 } from "./i18n/config.ts";
 export type { CspConfig, CspDirectives } from "./routing/csp.ts";
-export type { HydrateTrigger, IslandDefinition } from "./render/island.ts";
+export type { HydrateTrigger, IslandComponent, IslandDefinition } from "./render/island.ts";
 export {
   Image,
   type DecodedImage,
@@ -22,7 +22,7 @@ export {
   type FeedDeclaration,
   type FeedDefinition,
   type FeedItem,
-} from "./build/feed.ts";
+} from "./feed.ts";
 export {
   notFound,
   redirect,
@@ -58,7 +58,7 @@ export {
 } from "./routing/manifest.ts";
 export { defineMiddleware, type Middleware } from "./routing/middleware.ts";
 export { defineServer, type ServerDeclaration } from "./server-declaration.ts";
-export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "@kamski-js/backend";
+export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "@kamski-js/core";
 export {
   createMemoryPageCacheStore,
   type CachedPage,

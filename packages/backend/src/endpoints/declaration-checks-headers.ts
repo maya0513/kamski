@@ -1,10 +1,9 @@
-import type { Schema } from "../validation/schema.ts";
+import type { Schema, SseOutput } from "@kamski-js/core";
 import {
   assertCoercePlacement,
   assertFilePlacement,
   describedSchema,
 } from "./declaration-checks.ts";
-import type { SseOutput } from "./outputs.ts";
 
 const HEADER_FIELD_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
 

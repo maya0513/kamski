@@ -1,4 +1,4 @@
-import { listen, type ServerHandle } from "@kamski-js/backend/node";
+import { listen, type ServerHandle } from "@kamski-js/core/node";
 import { createApp } from "./app.ts";
 import { createCtx } from "./notes.ts";
 

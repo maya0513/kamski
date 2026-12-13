@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { createD1SessionStore, createMemorySessionStore, type SessionStore } from "../src/index.ts";
-import { takeQueuedSetCookies } from "../src/endpoints/queued-cookies.ts";
+import { takeQueuedSetCookies } from "@kamski-js/core/internal";
 import { createSqliteSessionStore } from "../src/sqlite/store.ts";
 import { createD1Compat } from "./d1-compat.ts";
 import {

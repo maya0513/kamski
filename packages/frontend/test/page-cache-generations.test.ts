@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
-import type { D1DatabaseLike } from "@kamski-js/backend";
+import type { D1DatabaseLike } from "@kamski-js/core";
 import {
   createMemoryPageCacheStore,
   createPrefixedPageCacheStore,

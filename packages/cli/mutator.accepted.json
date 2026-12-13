@@ -1,0 +1,154 @@
+{
+  "135c2dk0swz": {
+    "reason": "等価: nested が無い場合は直後の条件で has no value のエラーになり、sameIndentSequence の初期値は使われない",
+    "where": "src/build/yaml.ts:182:32 false -> true"
+  },
+  "14eetaxb9pn": {
+    "reason": "等価: 生成コード内のコメント文字列であり、実行時の振る舞いに影響しない",
+    "where": "src/build/workers-variants.ts:119:5 \"// kamski build が生成する workers 変種の型表明。手で編集しない。\" -> \"\""
+  },
+  "186eav6vfd2": {
+    "reason": "等価: 参照先 id 集合は決定的に再計算でき、キャッシュの有無や再計算の頻度は検査結果を変えない（性能のみ）",
+    "where": "src/build/content-collections.ts:194:13 targetIds === undefined -> true"
+  },
+  "19nuy6oeo93": {
+    "reason": "等価: splice の削除件数は末尾までの件数に切り詰められるため、found.length - start でも found.length + start でも union 区間全体が置き換わる",
+    "where": "src/build/content-validate.ts:378:27 found.length - start -> found.length + start"
+  },
+  "1b9x1maayag": {
+    "reason": "等価: 行末の CR は stripComment の trimEnd と値側の trim で除かれるため、CR 除去の変異は解析結果を変えない",
+    "where": "src/build/yaml.ts:51:44 raw.slice(0, -1) -> raw"
+  },
+  "1f6mh66z89b": {
+    "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
+    "where": "src/build/yaml.ts:41:31 trimEnd -> trimStart"
+  },
+  "1gbke4n45w1": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/yaml.ts:13:24 /^-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[eE][+-]?\\d+)?$/u -> /^-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[eE][+-]?\\d+)?$/"
+  },
+  "1ho3q3brjcc": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/yaml.ts:53:62 /[^ ]|$/u -> /[^ ]|$/"
+  },
+  "1i0ovu4vkck": {
+    "reason": "等価: 単一引用符の二重化は引用符の開閉の偶奇を変えず、# がコメントになるかどうかは元の判定と同じになる",
+    "where": "src/build/yaml.ts:32:13 text.charAt(i + 1) -> text"
+  },
+  "1j4rusntcom": {
+    "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない",
+    "where": "src/build/workers-variants.ts:181:17 await args.buildBundle(workersEntry, [workersVariantPlugin(… -> args.buildBundle(workersEntry, [workersVariantPlugin(args.p…"
+  },
+  "1ljhm9cahhm": {
+    "reason": "等価: 空行や空白だけの行は stripComment の結果が空文字列となり行として積まれないため、空行判定の変異は観測できない",
+    "where": "src/build/yaml.ts:52:30 \"\" -> \"Stryker was here!\""
+  },
+  "1ntz0v2md5g": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/content-collections.ts:33:28 /^[A-Za-z0-9][A-Za-z0-9._-]*$/u -> /^[A-Za-z0-9][A-Za-z0-9._-]*$/"
+  },
+  "1o0xci6d7p3": {
+    "reason": "等価: 行末の CR は stripComment の trimEnd と値側の trim で除かれるため、CR 除去の変異は解析結果を変えない",
+    "where": "src/build/yaml.ts:51:27 endsWith -> startsWith"
+  },
+  "1vl4pxf6gkc": {
+    "reason": "等価: 行末の CR は stripComment の trimEnd と値側の trim で除かれるため、CR 除去の変異は解析結果を変えない",
+    "where": "src/build/yaml.ts:51:23 raw.endsWith(\"\\r\") -> false"
+  },
+  "1ws59w64tyd": {
+    "reason": "等価: 単一引用符の二重化は引用符の開閉の偶奇を変えず、# がコメントになるかどうかは元の判定と同じになる",
+    "where": "src/build/yaml.ts:32:36 \"'\" -> \"\""
+  },
+  "1xpvm6fukcx": {
+    "reason": "等価: text が \"-\" のとき slice(2).trim() も空文字列になるため、rest の判定結果は同じである",
+    "where": "src/build/yaml.ts:224:32 \"-\" -> \"\""
+  },
+  "1z576d4ne9x": {
+    "reason": "等価: text が \"-\" のとき slice(2).trim() も空文字列になるため、rest の判定結果は同じである",
+    "where": "src/build/yaml.ts:224:18 line.text === \"-\" -> false"
+  },
+  "1zals2gfp0t": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/workers-variants.ts:65:34 /\\.workers\\.(?<ext>ts|tsx)$/u -> /\\.workers\\.(?<ext>ts|tsx)$/"
+  },
+  "1zox7lhjfd9": {
+    "reason": "等価: 参照先が無いとき条件を外しても空の参照先列を走査するだけで、検査結果は同じである",
+    "where": "src/build/content-collections.ts:181:9 targetNames.length > 0 -> true"
+  },
+  "23naat3hii6": {
+    "reason": "等価: エントリ id は重複が弾かれるため等しい組は存在せず、< と <= で並び替え結果は変わらない",
+    "where": "src/build/content-collections.ts:142:27 a.id < b.id -> a.id <= b.id"
+  },
+  "25jsrybbrng": {
+    "reason": "等価: 単一引用符の二重化は引用符の開閉の偶奇を変えず、# がコメントになるかどうかは元の判定と同じになる",
+    "where": "src/build/yaml.ts:32:13 text.charAt(i + 1) === \"'\" -> false"
+  },
+  "29lvy7i096s": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/workers-variants.ts:15:22 /\\.workers\\.(?:ts|tsx)$/u -> /\\.workers\\.(?:ts|tsx)$/"
+  },
+  "2d61siggdlw": {
+    "reason": "等価: 空行や空白だけの行は stripComment の結果が空文字列となり行として積まれないため、空行判定の変異は観測できない",
+    "where": "src/build/yaml.ts:52:9 withoutCr.trim() !== \"\" -> true"
+  },
+  "2dz4fts7dig": {
+    "reason": "等価: 参照先 id 集合は決定的に再計算でき、キャッシュの有無や再計算の頻度は検査結果を変えない（性能のみ）",
+    "where": "src/build/content-collections.ts:196:11 targetIdsByName.set(targetName, targetIds); -> ;"
+  },
+  "2g0cmqhh82d": {
+    "reason": "等価: 文字列・真偽値・null は先行条件で返り、残りの型では Number.isFinite が偽になるため、typeof の変異は観測できない",
+    "where": "src/build/content-validate.ts:83:8 typeof current === \"number\" -> true"
+  },
+  "2gfe3630tik": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/workers-variants.ts:130:70 /[^a-zA-Z0-9]+/gu -> /[^a-zA-Z0-9]+/g"
+  },
+  "3jdg32s8g6": {
+    "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
+    "where": "src/build/content-validate.ts:273:15 [] -> [\"Stryker was here!\"]"
+  },
+  "48t98b840w": {
+    "reason": "等価: 参照先が無いとき条件を外しても空の参照先列を走査するだけで、検査結果は同じである",
+    "where": "src/build/content-collections.ts:181:9 targetNames.length > 0 -> targetNames.length >= 0"
+  },
+  "992tguotm8": {
+    "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
+    "where": "src/build/content-validate.ts:96:15 [...path] -> []"
+  },
+  "k665kd4bmb": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/workers-variants.ts:130:37 /\\.(?:ts|tsx)$/u -> /\\.(?:ts|tsx)$/"
+  },
+  "kt3gkjv2tn": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/yaml.ts:12:21 /^[A-Za-z_][A-Za-z0-9_-]*$/u -> /^[A-Za-z_][A-Za-z0-9_-]*$/"
+  },
+  "l8wixsxudf": {
+    "reason": "等価: 空行や空白だけの行は stripComment の結果が空文字列となり行として積まれないため、空行判定の変異は観測できない",
+    "where": "src/build/yaml.ts:52:9 withoutCr.trim() -> withoutCr"
+  },
+  "mjoehkxzwn": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/build/workers-variants.ts:17:21 /(?:\\bfrom\\s+|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)[\"']node:… -> /(?:\\bfrom\\s+|\\bimport\\s*\\(?\\s*|\\brequire\\s*\\(\\s*)[\"']node:…"
+  },
+  "pb0fn58b4f": {
+    "reason": "等価: catch ブロックを空にしても暗黙に undefined が返り、明示的な return undefined と同じ結果になる",
+    "where": "src/build/yaml.ts:70:11 { return undefined; } -> {}"
+  },
+  "puvf2439z0": {
+    "reason": "等価: readdir で存在を確認した直後の削除であり、force の有無は結果を変えない",
+    "where": "src/build/workers-variants.ts:160:44 true -> false"
+  },
+  "sox5nio014": {
+    "reason": "等価: 追加反復では charAt が空文字列となり引用符でも # でもないため、コメント除去の結果は変わらない",
+    "where": "src/build/yaml.ts:22:19 i < text.length -> i <= text.length"
+  },
+  "uu59rrg2gl": {
+    "reason": "等価: optional の値が undefined のとき内側を訪れても、オブジェクトでない値として未知キー検査は素通りし、結果は同じである",
+    "where": "src/build/content-validate.ts:39:11 current !== undefined -> true"
+  },
+  "zj3oeqopbz": {
+    "reason": "等価: current が undefined のとき各 description 種別の判定はいずれも一致せず、参照は収集されないため、早期 return の変異は観測できない",
+    "where": "src/build/content-validate.ts:334:31 current === undefined -> false"
+  }
+}

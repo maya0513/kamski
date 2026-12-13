@@ -6,9 +6,6 @@
     "type": "git",
     "url": "git+https://github.com/maya0513/kamski.git"
   },
-  "bin": {
-    "kamski": "./dist/cli/cli-entry.js"
-  },
   "files": [
     "dist"
   ],
@@ -17,10 +14,6 @@
     ".": {
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
-    },
-    "./build": {
-      "import": "./dist/build/build.js",
-      "types": "./dist/build/build.d.ts"
     },
     "./client": {
       "import": "./dist/client/client.js",
@@ -33,10 +26,6 @@
     "./i18n": {
       "import": "./dist/i18n.js",
       "types": "./dist/i18n.d.ts"
-    },
-    "./dev": {
-      "import": "./dist/dev/dev.js",
-      "types": "./dist/dev/dev.d.ts"
     },
     "./node": {
       "import": "./dist/server/node.js",
@@ -55,10 +44,6 @@
       "types": "./dist/internal.d.ts"
     },
     "./package.json": "./package.json",
-    "./vite": {
-      "import": "./dist/vite.js",
-      "types": "./dist/vite.d.ts"
-    },
     "./sqlite": {
       "import": "./dist/sqlite/store.js",
       "types": "./dist/sqlite/store.d.ts"
@@ -69,29 +54,30 @@
     }
   },
   "scripts": {
+    "build": "vp pack",
+    "check": "vp check",
+    "test": "vp test --coverage",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@babel/core": "^8.1.5",
-    "@kamski-js/backend": "workspace:*",
-    "@prefresh/babel-plugin": "^0.5.4",
-    "@prefresh/vite": "^4.0.2",
+    "@kamski-js/core": "workspace:*",
     "marked": "^18.4.1",
-    "preact-render-to-string": "^6.8.4",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
-    "vite-plus": "^1.10.0"
+    "preact-render-to-string": "^6.8.4"
   },
   "devDependencies": {
+    "@kamski-js/backend": "workspace:*",
     "@mizchi/mutator": "^0.5.8",
     "@preact/signals": "^2.12.0",
     "@total-typescript/ts-reset": "^0.6.1",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "fast-check": "^4.11.0",
     "happy-dom": "^21.0.4",
     "mitata": "^1.0.34",
     "oxlint-tsgolint": "^7.0.2009",
     "preact": "^11.3.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite-plus": "^1.10.0"
   },
   "peerDependencies": {
     "@preact/signals": "^2.11.4",

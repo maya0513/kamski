@@ -19,7 +19,9 @@ import {
   type DeclaredResponsePart,
 } from "./openapi-access.ts";
 import { parametersFrom, schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
-import type { Schema } from "../validation/schema.ts";
+import type { OpenApiOptions, Schema } from "@kamski-js/core";
+
+export type { OpenApiOptions } from "@kamski-js/core";
 
 export { schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
 
@@ -81,11 +83,6 @@ function sseEventsSchema(output: SseOutput, context: string): JsonSchema {
       type: "object",
     })),
   };
-}
-
-export interface OpenApiOptions {
-  title: string;
-  version: string;
 }
 
 interface SchemeState {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
-import { enableWalMode } from "../src/sqlite/driver.ts";
+import { enableWalMode } from "@kamski-js/core/sqlite";
 import { createSqliteSessionStore, type SqliteSessionStore } from "../src/sqlite/store.ts";
 
 interface Data {

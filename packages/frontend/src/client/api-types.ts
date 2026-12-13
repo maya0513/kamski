@@ -1,4 +1,4 @@
-import type { BodyFieldShape, Infer, Schema, SseErrorData, SseOutput } from "@kamski-js/backend";
+import type { BodyFieldShape, Infer, Schema, SseErrorData, SseOutput } from "@kamski-js/core";
 
 type SchemaOutputOf<X> = X extends { readonly kamskiMultipart: true; readonly schema?: infer S }
   ? SchemaOutputOf<S>

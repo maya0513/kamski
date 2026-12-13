@@ -1,4 +1,4 @@
-import type { Issue } from "@kamski-js/backend";
+import type { Issue } from "@kamski-js/core";
 
 export type ValidationIssue = Issue;
 

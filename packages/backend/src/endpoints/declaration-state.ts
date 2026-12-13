@@ -1,5 +1,5 @@
-import { arrayFieldKeys } from "../routing/match.ts";
-import type { Schema } from "../validation/schema.ts";
+import { arrayFieldKeys, mediaEssence } from "@kamski-js/core/internal";
+import type { Schema } from "@kamski-js/core";
 import {
   isMultipartBody,
   isRawOutput,
@@ -8,7 +8,7 @@ import {
   requirementDependenciesProblem,
   type Endpoint,
 } from "./endpoint.ts";
-import { mediaEssence } from "../media-type.ts";
+
 import { headerFieldNames } from "./declaration-checks.ts";
 
 const EMPTY_KEYS: ReadonlySet<string> = new Set();

@@ -1,5 +1,5 @@
 import { undescribedSchemaMessage } from "../endpoints/declaration-checks.ts";
-import type { Schema, SchemaDescription } from "../validation/schema.ts";
+import type { Schema, SchemaDescription } from "@kamski-js/core";
 
 export type JsonSchema = Record<string, unknown>;
 

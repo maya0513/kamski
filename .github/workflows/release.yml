@@ -30,21 +30,25 @@ jobs:
         with:
           node-version: lts/*
       - run: pnpm install --frozen-lockfile
-      # タグと両パッケージの version が一致しない場合は、公開せずにここで失敗させる。
-      # 手動実行（タグなし）では、両パッケージの version が互いに一致することだけを確認する。
+      # タグと4パッケージの version が一致しない場合は、公開せずにここで失敗させる。
+      # 手動実行（タグなし）では、4パッケージの version が互いに一致することだけを確認する。
       - name: Verify the release version
         run: node .github/scripts/check-release-version.mjs "${{ github.ref_type == 'tag' && github.ref_name || '' }}"
-      # frontend の型検査とテストは backend の dist（型と実体）を参照するため、pack を先に行う。
-      - name: Pack both packages
+      # 型検査とテストは依存パッケージの dist（型と実体）を参照するため、pack を先に行う。
+      - name: Pack all packages
         run: pnpm run build
       - name: Lint, format and type check
         run: pnpm run check
       # カバレッジの閾値（全指標100%）は各パッケージの vite.config.ts が強制する。
       - name: Test with coverage
         run: pnpm run test
-      # frontend は backend に依存するため、backend から先に公開する。
+      # 依存の向き（cli → frontend / backend → core）に沿って、core から順に公開する。
       # 認証は trusted publishing (OIDC) で、pnpm がトークン交換と provenance の付与を行う。
+      - name: Publish @kamski-js/core
+        run: pnpm --filter @kamski-js/core publish --access public --no-git-checks
       - name: Publish @kamski-js/backend
         run: pnpm --filter @kamski-js/backend publish --access public --no-git-checks
       - name: Publish @kamski-js/frontend
         run: pnpm --filter @kamski-js/frontend publish --access public --no-git-checks
+      - name: Publish @kamski-js/cli
+        run: pnpm --filter @kamski-js/cli publish --access public --no-git-checks

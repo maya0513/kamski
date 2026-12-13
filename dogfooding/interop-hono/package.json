@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@kamski-js/backend": "workspace:*",
+    "@kamski-js/core": "workspace:*",
     "hono": "^5.0.1"
   },
   "devDependencies": {

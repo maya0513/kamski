@@ -7,7 +7,7 @@ import {
   type FeedContext,
   type FeedDeclaration,
   type FeedDefinition,
-} from "../src/build/feed.ts";
+} from "../src/feed.ts";
 import { validateI18nConfig } from "../src/i18n/config.ts";
 
 const declaration: FeedDeclaration = {

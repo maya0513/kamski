@@ -1,4 +1,4 @@
-import { isRecord } from "../record.ts";
+import { isRecord } from "@kamski-js/core/internal";
 
 export type CspDirectives = Record<string, readonly string[] | true>;
 

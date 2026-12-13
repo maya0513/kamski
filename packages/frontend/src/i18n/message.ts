@@ -6,7 +6,7 @@ import {
   type MessageValues,
   type Node,
 } from "./icu.ts";
-import { isRecord } from "../record.ts";
+import { isRecord } from "@kamski-js/core/internal";
 
 export type { MessageValues } from "./icu.ts";
 export type MessageDictionary = Record<string, string>;

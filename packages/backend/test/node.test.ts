@@ -8,7 +8,7 @@ import { buildRouteTable } from "../src/build/discovery.ts";
 import { createMemoryCtx } from "./memory-ctx.ts";
 import { createSseStream, type SseStream } from "../src/index.ts";
 import { createDispatcher, type RouteEntry } from "../src/endpoints/dispatch.ts";
-import { listen, toFetchRequest, type BackendServer } from "../src/server/node.ts";
+import { listen, toFetchRequest, type BackendServer } from "@kamski-js/core/node";
 
 const here = dirname(fileURLToPath(import.meta.url)),
   fixtureDir = join(here, "fixtures", "example-app"),

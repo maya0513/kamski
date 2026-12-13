@@ -1,4 +1,4 @@
-import { v } from "@kamski-js/backend";
+import { v } from "@kamski-js/core";
 import { describe, expect, it } from "vite-plus/test";
 import { createContentAccess } from "../src/content/access.ts";
 import { defineCollection, defineCollections, reference } from "../src/content/declare.ts";

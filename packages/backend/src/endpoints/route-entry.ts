@@ -1,4 +1,4 @@
-import type { Segment } from "../routing/path.ts";
+import type { Segment } from "@kamski-js/core";
 import type { Endpoint } from "./endpoint.ts";
 
 export interface RouteEntry {

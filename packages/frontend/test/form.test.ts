@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
-import type { FileValue } from "@kamski-js/backend";
+import type { FileValue } from "@kamski-js/core";
 import { ValidationError } from "../src/client/api-client.ts";
 import { createFormControls, type FormValuesOf } from "../src/client/form.ts";
 

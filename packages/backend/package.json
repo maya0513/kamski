@@ -43,6 +43,9 @@
     "test": "vp test --coverage",
     "typecheck": "tsc --noEmit"
   },
+  "dependencies": {
+    "@kamski-js/core": "workspace:*"
+  },
   "devDependencies": {
     "@mizchi/mutator": "^0.5.8",
     "@total-typescript/ts-reset": "^0.6.1",

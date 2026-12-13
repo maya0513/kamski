@@ -27,12 +27,12 @@ jobs:
           node-version: lts/*
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # frontend の型検査とテストは backend の dist（型と実体）を参照するため、pack を先に行う。
-      - name: Pack both packages
+      # 型検査とテストは依存パッケージの dist（型と実体）を参照するため、pack を先に行う。
+      - name: Pack all packages
         run: pnpm run build
       - name: Lint, format and type check
         run: pnpm run check
-      - name: Typecheck both packages with raw tsc
+      - name: Typecheck all packages with raw tsc
         run: pnpm run typecheck
       # カバレッジの閾値（全指標100%）は各パッケージの vite.config.ts が強制する。
       - name: Test with coverage
@@ -60,7 +60,7 @@ jobs:
           restore-keys: |
             kamski-images-${{ runner.os }}-
       # アプリのビルドとテストは pack 済みの CLI と型を使うため、pack の後に置く。
-      - name: Pack both packages
+      - name: Pack all packages
         run: pnpm run build
       # celld はリポジトリの mise.toml で宣言し、mise 経由で用意する。
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
@@ -126,7 +126,7 @@ jobs:
           key: kamski-images-${{ runner.os }}-${{ hashFiles('dogfooding/*/images/**', 'dogfooding/*/kamski.config.ts') }}
           restore-keys: |
             kamski-images-${{ runner.os }}-
-      - name: Pack both packages
+      - name: Pack all packages
         run: pnpm run build
       - name: Build dogfooding apps
         run: |

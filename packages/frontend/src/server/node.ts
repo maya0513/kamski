@@ -1,11 +1,11 @@
 import { join, resolve } from "node:path";
-import { listen, type ListenOptions, type ServerHandle } from "@kamski-js/backend/node";
+import { listen, type ListenOptions, type ServerHandle } from "@kamski-js/core/node";
 import { staticContentSecurityPolicy } from "../routing/csp.ts";
 import { createRuntimeHandler } from "../routing/runtime.ts";
 import { buildRuntimeApp } from "./built-app.ts";
 import { createStaticResolver } from "./static-files.ts";
 
-export type { ServerHandle } from "@kamski-js/backend/node";
+export type { ServerHandle } from "@kamski-js/core/node";
 
 export type RuntimeServer = ServerHandle;
 

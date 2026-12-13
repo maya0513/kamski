@@ -31,36 +31,12 @@ export default defineConfig({
       },
     },
     {
-      // CLI の console 出力は利用者への表示そのもの。
-      files: ["src/cli/cli.ts"],
-      rules: {
-        "no-console": "off",
-      },
-    },
-    {
-      // 開発サーバのログも表示そのもの。生成バンドルの読み込みは動的境界のため型表明も解く。
-      files: ["src/dev/dev.ts", "src/dev/dev-build.ts"],
-      rules: {
-        "no-console": "off",
-        "typescript/non-nullable-type-assertion-style": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-      },
-    },
-    {
       // 生成バンドルの形は契約で固定される動的境界。応答の書き込みは順序が要るため逐次にする。
       files: ["src/server/node.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
         "no-await-in-loop": "off",
-      },
-    },
-    {
-      // 走査は決定的な順序のため逐次。発見用エントリの形は生成側で固定される。
-      files: ["src/build/build-helpers.ts", "src/build/client-module.ts"],
-      rules: {
-        "no-await-in-loop": "off",
-        "typescript/no-unsafe-type-assertion": "off",
       },
     },
     {
@@ -72,26 +48,9 @@ export default defineConfig({
     },
     {
       // コーデックの default export の形は各パッケージの契約で固定される。
-      files: ["src/build/image-codecs.ts"],
+      files: ["src/image-codecs.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
-      },
-    },
-    {
-      // アプリ提供の変換器は読み込み後に実行時検証するため、取り出しは型表明でよい。
-      files: ["src/build/image-generation.ts"],
-      rules: {
-        "typescript/no-unsafe-type-assertion": "off",
-      },
-    },
-    {
-      // 報告はコンソールが受け先。Node が必ず設定する値と逐次書き込みのための解禁。
-      files: ["src/dev/dev-http.ts"],
-      rules: {
-        "no-console": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-        "typescript/non-nullable-type-assertion-style": "off",
-        "no-await-in-loop": "off",
       },
     },
     {
@@ -194,24 +153,6 @@ export default defineConfig({
       },
     },
     {
-      // 生成ソースには ${...} のリテラルが入る。ビルドは作業ディレクトリを共有するため逐次。
-      // 設定の読み込みは動的境界。
-      files: ["src/build/build.ts", "src/build/prepare-build.ts", "src/build/server-bundle.ts"],
-      rules: {
-        "no-template-curly-in-string": "off",
-        "no-await-in-loop": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-      },
-    },
-    {
-      // 生成エントリの書き出しは作業ディレクトリを共有するため逐次。Vite のビルド結果は形が固定される動的境界。
-      files: ["src/build/build-outputs.ts"],
-      rules: {
-        "no-await-in-loop": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-      },
-    },
-    {
       // ルートの契約がメソッド名を大文字の名前付き export にするため、その名前だけ例外にする。
       // ページモジュールの集約点では、props がページごとに異なる default の変換が1か所だけ残る。
       files: ["src/routing/manifest.ts"],
@@ -227,21 +168,9 @@ export default defineConfig({
     },
     {
       // 生成バンドルの export 形は動的境界で、検証を通した後の型表明が要る。
-      files: ["src/build/server-entry-module.ts"],
+      files: ["src/server/server-entry-module.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
-      },
-    },
-    {
-      // 生成されるエントリのソースには ${...} のリテラルコードが含まれる。
-      files: [
-        "src/build/server-entry.ts",
-        "src/build/generated-sources.ts",
-        "src/build/entry-sources.ts",
-        "src/build/runtime-source.ts",
-      ],
-      rules: {
-        "no-template-curly-in-string": "off",
       },
     },
   ]),
@@ -263,13 +192,8 @@ export default defineConfig({
     "src/serializer-format.ts",
     "src/render/island-trigger.ts",
     "src/render/markdown.ts",
-    "src/vite.ts",
-    "src/build/build.ts",
-    "src/dev/dev.ts",
     "src/server/node.ts",
     "src/server/cloudflare.ts",
-    "src/cli/cli.ts",
-    "src/cli/cli-entry.ts",
     "src/testing.ts",
     "src/sqlite/store.ts",
   ]),
@@ -280,13 +204,12 @@ export default defineConfig({
       test: { command: "vp test --coverage" },
       bench: {
         command:
-          "node bench/cloudflare.bench.ts && node bench/content.bench.ts && node bench/page-cache.bench.ts && node bench/page-cache-store.bench.ts && node bench/render.bench.ts && node bench/router.bench.ts && node bench/runtime.bench.ts && node bench/serializer.bench.ts && node bench/stream.bench.ts",
+          "node bench/cloudflare.bench.ts && node bench/page-cache.bench.ts && node bench/page-cache-store.bench.ts && node bench/render.bench.ts && node bench/router.bench.ts && node bench/runtime.bench.ts && node bench/serializer.bench.ts && node bench/stream.bench.ts",
       },
     },
   },
   test: {
     // DOM が要るテストは、各ファイル冒頭の @vitest-environment ディレクティブで指定する。
-    globalSetup: ["./test/global-setup.ts"],
     // 実行時コードを持たないファイルだけを除外する（barrel、型のみ、プロセスエントリのシム）。
     coverage: sharedCoverage(
       ["src/**/*.ts", "src/**/*.tsx"],
@@ -297,10 +220,8 @@ export default defineConfig({
         "src/content.ts",
         "src/i18n.ts",
         "src/ts-reset.d.ts",
-        "src/cli/cli-entry.ts",
         "src/client/client.ts",
         "src/client/api-types.ts",
-        "src/dev/dev-context.ts",
         "src/routing/runtime-result.ts",
       ],
     ),

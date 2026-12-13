@@ -1,0 +1,145 @@
+import { existsSync, realpathSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+// Cli は frontend・backend・core の3パッケージを依存として持ち、ビルドと dev の
+// 指揮にあたって各パッケージの入口ファイルをファイルパスで指す。配置は
+// ワークスペースの兄弟ディレクトリと、node_modules 配下の兄弟ディレクトリの
+// どちらもあり得るため、上方向に探索して package.json のある場所を採る。
+export function frameworkPackageDir(
+  name: string,
+  start: string = import.meta.dirname,
+): string | null {
+  let dir = start;
+  for (let i = 0; i < 10; i += 1) {
+    const candidates = [join(dir, "node_modules", "@kamski-js", name), join(dir, "..", name)];
+    for (const candidate of candidates) {
+      if (existsSync(join(candidate, "package.json"))) {
+        return realpathSync(candidate);
+      }
+    }
+    const parent = dirname(dir);
+    if (parent === dir) {
+      return null;
+    }
+    dir = parent;
+  }
+  return null;
+}
+
+function entryDir(packageDir: string): string {
+  return existsSync(join(packageDir, "src", "index.ts"))
+    ? join(packageDir, "src")
+    : join(packageDir, "dist");
+}
+
+export function frameworkDir(start: string = import.meta.dirname): string {
+  const packageDir = frameworkPackageDir("frontend", start);
+  return packageDir === null ? start : entryDir(packageDir);
+}
+
+export interface FrameworkBackendPaths {
+  index: string;
+  internal: string;
+}
+
+export function frameworkBackendPaths(
+  start: string = import.meta.dirname,
+): FrameworkBackendPaths | null {
+  const packageDir = frameworkPackageDir("backend", start);
+  if (packageDir === null) {
+    return null;
+  }
+  const dir = entryDir(packageDir),
+    extension = dir.endsWith("dist") ? "js" : "ts";
+  return {
+    index: join(dir, `index.${extension}`),
+    internal: join(dir, `internal.${extension}`),
+  };
+}
+
+export interface FrameworkEntries {
+  index: string;
+  client: string;
+  cloudflare: string;
+  content: string;
+  coreIndex: string;
+  coreInternal: string;
+  coreNode: string;
+  coreSqlite: string;
+  i18n: string;
+  images: string;
+  internal: string;
+  markdown: string;
+  node: string;
+  sqlite: string;
+  testing: string;
+}
+
+function entryFile(here: string, parts: readonly string[]): string {
+  const stem = join(here, ...parts);
+  return existsSync(`${stem}.ts`) ? `${stem}.ts` : `${stem}.js`;
+}
+
+function coreEntryFile(start: string, name: string): string {
+  const packageDir = frameworkPackageDir("core", start);
+  return packageDir === null ? name : entryFile(entryDir(packageDir), [name]);
+}
+
+export function frameworkEntries(start: string = import.meta.dirname): FrameworkEntries {
+  const here =
+    (existsSync(join(start, "index.ts")) || existsSync(join(start, "index.js"))) &&
+    (existsSync(join(start, "client", "client.ts")) ||
+      existsSync(join(start, "client", "client.js")))
+      ? start
+      : frameworkDir(start);
+  return {
+    client: entryFile(here, ["client", "client"]),
+    cloudflare: entryFile(here, ["server", "cloudflare"]),
+    content: entryFile(here, ["content"]),
+    coreIndex: coreEntryFile(start, "index"),
+    coreInternal: coreEntryFile(start, "internal"),
+    coreNode: coreEntryFile(start, "node"),
+    coreSqlite: coreEntryFile(start, "sqlite"),
+    i18n: entryFile(here, ["i18n"]),
+    images: entryFile(here, ["images"]),
+    index: entryFile(here, ["index"]),
+    internal: entryFile(here, ["internal"]),
+    markdown: entryFile(here, ["render", "markdown"]),
+    node: entryFile(here, ["server", "node"]),
+    sqlite: entryFile(here, ["sqlite", "store"]),
+    testing: entryFile(here, ["testing"]),
+  };
+}
+
+export interface FrameworkAlias {
+  find: string | RegExp;
+  replacement: string;
+}
+
+export function frameworkAlias(
+  framework: FrameworkEntries,
+  backend: FrameworkBackendPaths | null,
+): FrameworkAlias[] {
+  const alias: FrameworkAlias[] = [
+    { find: "@kamski-js/frontend/client", replacement: framework.client },
+    { find: /^@kamski-js\/frontend\/content$/u, replacement: framework.content },
+    { find: /^@kamski-js\/frontend\/i18n$/u, replacement: framework.i18n },
+    { find: /^@kamski-js\/frontend\/images$/u, replacement: framework.images },
+    { find: /^@kamski-js\/frontend\/node$/u, replacement: framework.node },
+    { find: /^@kamski-js\/frontend\/testing$/u, replacement: framework.testing },
+    { find: /^@kamski-js\/frontend\/internal$/u, replacement: framework.internal },
+    { find: /^@kamski-js\/frontend\/sqlite$/u, replacement: framework.sqlite },
+    { find: /^@kamski-js\/frontend$/u, replacement: framework.index },
+    { find: /^@kamski-js\/core\/internal$/u, replacement: framework.coreInternal },
+    { find: /^@kamski-js\/core\/node$/u, replacement: framework.coreNode },
+    { find: /^@kamski-js\/core\/sqlite$/u, replacement: framework.coreSqlite },
+    { find: /^@kamski-js\/core$/u, replacement: framework.coreIndex },
+  ];
+  if (backend !== null) {
+    alias.push(
+      { find: /^@kamski-js\/backend$/u, replacement: backend.index },
+      { find: /^@kamski-js\/backend\/internal$/u, replacement: backend.internal },
+    );
+  }
+  return alias;
+}

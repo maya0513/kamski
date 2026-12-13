@@ -1,23 +1,23 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vite-plus/test";
-import { renderFeedXml } from "../src/build/feed.ts";
-import { escapeXml } from "../src/build/xml.ts";
-import { createApiClient } from "../src/client/api-client.ts";
-import { mountIslands } from "../src/client/islands.ts";
-import { installClientNavigation } from "../src/client/navigation.ts";
-import { resolveConfig } from "../src/config.ts";
-import { createRequestHandler } from "../src/dev/dev-http.ts";
-import { normalizePageCache, redirect } from "../src/routing/load.ts";
-import { expandStaticPaths } from "../src/routing/manifest.ts";
 import {
   cacheKeyFor,
+  createStaticResolver,
   decodeCachedPageRow,
+  escapeXml,
+  expandStaticPaths,
+  installClientNavigation,
+  mountIslands,
+  normalizePageCache,
   PageCache,
+  redirect,
+  renderFeedXml,
   requestMayUseCache,
-} from "../src/routing/page-cache.ts";
-import { pageCacheSource } from "../src/build/page-cache-source.ts";
-import { serialize } from "../src/serializer.ts";
-import { createStaticResolver } from "../src/server/static-files.ts";
+  resolveConfig,
+  serialize,
+} from "../src/internal.ts";
+
+import { createApiClient } from "../src/client/client.ts";
 
 async function flush(): Promise<void> {
   await new Promise((resolve) => {
@@ -111,20 +111,6 @@ describe("frontend security hardening coverage", () => {
     );
     const response = await resolver("/file-512.txt", request);
     expect(response?.status).toBe(200);
-  });
-
-  it("rejects non-loopback dev hosts", async () => {
-    const handler = createRequestHandler({} as never);
-    const res = {
-      end: vi.fn(),
-      setHeader: vi.fn(),
-      statusCode: 0,
-      write: vi.fn(),
-      writeHead: vi.fn(),
-    };
-    handler({ headers: {}, method: "GET", url: "/" } as never, res as never);
-    await flush();
-    expect(res.statusCode === 403 || res.writeHead.mock.calls.length > 0).toBe(true);
   });
 });
 
@@ -282,16 +268,6 @@ describe("mutation page cache", () => {
     for (const row of malformed) {
       expect(decodeCachedPageRow(row, future)).toBeUndefined();
     }
-  });
-
-  it("emits exact bound invalidation lines with a server file", () => {
-    const lines = pageCacheSource({ hasServerFile: true });
-    expect(lines.slice(-4)).toEqual([
-      "export async function invalidatePageCache(tags: string[]): Promise<void> {",
-      "  ensurePageCacheStore();",
-      "  await invalidateBoundPageCache(tags);",
-      "}",
-    ]);
   });
 });
 

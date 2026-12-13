@@ -9,22 +9,27 @@ import {
   type Requirement,
   type SseOutput,
 } from "./endpoint.ts";
-import { applyQueuedSetCookies, withMutatedHeaders } from "./queued-cookies.ts";
-import { typedSseResponse, type SseEventValidationError } from "../sse.ts";
 import {
+  appendIssues,
+  applyQueuedSetCookies,
+  type DispatchHooks,
+  matchSegments,
   notifyError,
   notifyRequest,
   notifyResponse,
-  snapshotOf,
-  type DispatchHooks,
+  queryRecord,
   type RequestSnapshot,
+  snapshotOf,
   type SnapshotState,
-} from "../server/hooks.ts";
-import { matchSegments, queryRecord, splitPath } from "../routing/match.ts";
-import { appendIssues, type Issue, type Result, type Schema } from "../validation/schema.ts";
+  splitPath,
+  withMutatedHeaders,
+} from "@kamski-js/core/internal";
+import { typedSseResponse, type SseEventValidationError } from "../sse.ts";
+
+import type { Issue, Result, Schema } from "@kamski-js/core";
 import type { RouteEntry } from "./route-entry.ts";
 
-export type { Segment } from "../routing/path.ts";
+export type { Segment } from "@kamski-js/core";
 export type { RouteEntry } from "./route-entry.ts";
 
 export function defineRoute(spec: RouteEntry): RouteEntry {

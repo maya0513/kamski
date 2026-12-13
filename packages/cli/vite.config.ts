@@ -1,0 +1,108 @@
+import { defineConfig } from "vite-plus";
+import { sharedCoverage, sharedFmt, sharedLint, sharedPack } from "../../config/vite-shared.ts";
+
+// Vite 本体・Vitest・Oxlint・Oxfmt・tsdown の設定はこの1本に集約する。
+// 共通の方針は config/vite-shared.ts、ここにはパッケージ固有の差分だけを置く。
+export default defineConfig({
+  fmt: sharedFmt,
+  lint: sharedLint([
+    {
+      // CLI の console 出力は利用者への表示そのもの。
+      files: ["src/cli/cli.ts"],
+      rules: {
+        "no-console": "off",
+      },
+    },
+    {
+      // 開発サーバのログも表示そのもの。生成バンドルの読み込みは動的境界のため型表明も解く。
+      files: ["src/dev/dev.ts", "src/dev/dev-build.ts"],
+      rules: {
+        "no-console": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
+      // 走査は決定的な順序のため逐次。発見用エントリの形は生成側で固定される。
+      files: ["src/build/build-helpers.ts", "src/build/client-module.ts"],
+      rules: {
+        "no-await-in-loop": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
+      // アプリ提供の変換器は読み込み後に実行時検証するため、取り出しは型表明でよい。
+      files: ["src/build/image-generation.ts"],
+      rules: {
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
+      // 報告はコンソールが受け先。Node が必ず設定する値と逐次書き込みのための解禁。
+      files: ["src/dev/dev-http.ts"],
+      rules: {
+        "no-console": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+        "no-await-in-loop": "off",
+      },
+    },
+    {
+      // 生成ソースには ${...} のリテラルが入る。ビルドは作業ディレクトリを共有するため逐次。
+      // 設定の読み込みは動的境界。
+      files: ["src/build/build.ts", "src/build/prepare-build.ts", "src/build/server-bundle.ts"],
+      rules: {
+        "no-template-curly-in-string": "off",
+        "no-await-in-loop": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
+      // 生成エントリの書き出しは作業ディレクトリを共有するため逐次。Vite のビルド結果は形が固定される動的境界。
+      files: ["src/build/build-outputs.ts"],
+      rules: {
+        "no-await-in-loop": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
+      // 生成されるエントリのソースには ${...} のリテラルコードが含まれる。
+      files: [
+        "src/build/server-entry.ts",
+        "src/build/generated-sources.ts",
+        "src/build/entry-sources.ts",
+        "src/build/runtime-source.ts",
+      ],
+      rules: {
+        "no-template-curly-in-string": "off",
+      },
+    },
+  ]),
+  // 配布する入口の一覧。package.json のサブパス export と bin に対応する。
+  pack: sharedPack([
+    "src/index.ts",
+    "src/build/build.ts",
+    "src/dev/dev.ts",
+    "src/cli/cli.ts",
+    "src/cli/cli-entry.ts",
+    "src/vite.ts",
+  ]),
+  run: {
+    tasks: {
+      build: { command: "vp pack" },
+      check: { command: "vp check" },
+      test: { command: "vp test --coverage" },
+      bench: {
+        command: "node bench/content.bench.ts",
+      },
+    },
+  },
+  test: {
+    globalSetup: ["./test/global-setup.ts"],
+    // 実行時コードを持たないファイルだけを除外する（barrel、型のみ、プロセスエントリのシム）。
+    coverage: sharedCoverage(
+      ["src/**/*.ts", "src/**/*.tsx"],
+      ["src/index.ts", "src/ts-reset.d.ts", "src/cli/cli-entry.ts", "src/dev/dev-context.ts"],
+    ),
+  },
+});

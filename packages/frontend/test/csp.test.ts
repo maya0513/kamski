@@ -1,16 +1,18 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { resolveConfig } from "../src/config.ts";
-import { staticHeadersSource } from "../src/build/headers-file.ts";
-import { documentTail } from "../src/render/render.ts";
 import {
   contentSecurityPolicy,
+  createStaticResolver,
+  documentTail,
   generateCspNonce,
+  headersFileRules,
+  htmlHeaders,
+  outcomeToResponse,
+  resolveConfig,
   staticContentSecurityPolicy,
+  staticHeaders,
   validateCspConfig,
-} from "../src/routing/csp.ts";
-import { outcomeToResponse } from "../src/routing/page-response.ts";
-import { headersFileRules, htmlHeaders, staticHeaders } from "../src/routing/security-headers.ts";
-import { createStaticResolver } from "../src/server/static-files.ts";
+} from "../src/internal.ts";
+
 import { fakeEntry, rendered } from "./runtime-helpers.ts";
 
 async function* streamBody(chunk: string): AsyncGenerator<string, [], undefined> {
@@ -265,9 +267,6 @@ describe("security headers carrying the policy", () => {
     const withoutCsp = headersFileRules(),
       plainHtmlRule = withoutCsp.find((rule) => rule.pattern === "/*.html");
     expect(plainHtmlRule?.headers).toEqual([["X-Frame-Options", "SAMEORIGIN"]]);
-    expect(staticHeadersSource(null, "default-src 'self'")).toContain(
-      "/*.html\n\tX-Frame-Options: SAMEORIGIN\n\tContent-Security-Policy: default-src 'self'",
-    );
   });
 
   it("serves static HTML under the static policy through the resolver", async () => {

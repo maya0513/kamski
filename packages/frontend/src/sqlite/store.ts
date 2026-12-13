@@ -1,4 +1,4 @@
-import { ExpiryTracker } from "../routing/expiry-tracker.ts";
+import { ExpiryTracker } from "@kamski-js/core/internal";
 import {
   assertTagGenerations,
   decodeCachedPageRow,
@@ -6,8 +6,7 @@ import {
   type PageCacheSetOptions,
   type PageCacheStore,
 } from "../routing/page-cache.ts";
-import { openSqliteDriver } from "./driver.ts";
-import { migrateSqliteSchema } from "./schema.ts";
+import { migrateSqliteSchema, openSqliteDriver } from "@kamski-js/core/sqlite";
 
 export interface SqlitePageCacheStoreOptions {
   path: string;

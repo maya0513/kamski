@@ -11,10 +11,15 @@ import {
   v,
   withResponse,
 } from "../src/index.ts";
-import { applyQueuedSetCookies, queueResponseSetCookie } from "../src/endpoints/queued-cookies.ts";
-import { arrayFieldKeys, matchSegments } from "../src/routing/match.ts";
-import { requestSnapshot } from "../src/server/hooks.ts";
-import { listen, sendFetchResponse, toFetchRequest } from "../src/server/node.ts";
+import {
+  applyQueuedSetCookies,
+  arrayFieldKeys,
+  matchSegments,
+  queueResponseSetCookie,
+  requestSnapshot,
+} from "@kamski-js/core/internal";
+
+import { listen, sendFetchResponse, toFetchRequest } from "@kamski-js/core/node";
 import { entryOf } from "./dispatch-helpers.ts";
 import { cookiePair, manager, requestWithCookie } from "./session-helpers.ts";
 

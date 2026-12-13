@@ -18,6 +18,7 @@
     "preact": "^11.3.0"
   },
   "devDependencies": {
+    "@kamski-js/cli": "workspace:*",
     "@tailwindcss/cli": "^4.3.5",
     "@vitest/coverage-v8": "^5.1.2",
     "cf": "^1.1.0",

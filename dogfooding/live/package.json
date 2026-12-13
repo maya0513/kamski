@@ -15,11 +15,13 @@
   },
   "dependencies": {
     "@kamski-js/backend": "workspace:*",
+    "@kamski-js/core": "workspace:*",
     "@kamski-js/frontend": "workspace:*",
     "@preact/signals": "^2.12.0",
     "preact": "^11.3.0"
   },
   "devDependencies": {
+    "@kamski-js/cli": "workspace:*",
     "@vitest/coverage-v8": "^5.1.2",
     "cf": "^1.1.0",
     "happy-dom": "^21.0.4",

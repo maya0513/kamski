@@ -12,7 +12,7 @@ import {
 } from "../src/index.ts";
 import { isEndpoint, isRawOutput, isWithResponse } from "../src/endpoints/endpoint.ts";
 import { bodyFieldShapes } from "../src/internal.ts";
-import { makeSchema } from "../src/validation/schema.ts";
+import { makeSchema } from "@kamski-js/core";
 import { okHandler } from "./dispatch-helpers.ts";
 
 const output = v.object({ ok: v.boolean() });

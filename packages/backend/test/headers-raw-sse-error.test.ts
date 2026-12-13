@@ -10,7 +10,7 @@ import {
   v,
 } from "../src/index.ts";
 import { headerFieldNames } from "../src/endpoints/declaration-checks-headers.ts";
-import { makeSchema } from "../src/validation/schema.ts";
+import { makeSchema } from "@kamski-js/core";
 import { caller, entryOf } from "./dispatch-helpers.ts";
 import { manager } from "./session-helpers.ts";
 

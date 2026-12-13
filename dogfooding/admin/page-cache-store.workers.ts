@@ -1,4 +1,4 @@
-import type { D1DatabaseLike } from "@kamski-js/backend";
+import type { D1DatabaseLike } from "@kamski-js/core";
 import { createD1PageCacheStore, type PageCacheStoreDeclaration } from "@kamski-js/frontend";
 
 export const pageCacheStore: PageCacheStoreDeclaration = (env) => {

@@ -1,4 +1,4 @@
-import { loadBuiltApp } from "../build/load-built-app.ts";
+import { loadBuiltApp } from "./load-built-app.ts";
 import type { KamskiConfig } from "../config.ts";
 import { createRuntimeApp, type RuntimeApp } from "../routing/runtime.ts";
 

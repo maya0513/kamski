@@ -1,5 +1,4 @@
-import type { Issue, Schema } from "./validation/schema.ts";
-import type { SseErrorData } from "./endpoints/outputs.ts";
+import type { Issue, Schema, SseErrorData } from "@kamski-js/core";
 
 export interface SseEvent {
   data: string;

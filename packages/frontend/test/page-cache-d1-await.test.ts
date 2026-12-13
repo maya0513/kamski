@@ -1,4 +1,4 @@
-import type { D1DatabaseLike, D1PreparedStatementLike, D1Value } from "@kamski-js/backend";
+import type { D1DatabaseLike, D1PreparedStatementLike, D1Value } from "@kamski-js/core";
 import { describe, expect, it } from "vite-plus/test";
 import { createD1Compat, type D1Compat } from "./d1-compat.ts";
 import type { CachedPage } from "../src/routing/page-cache.ts";
