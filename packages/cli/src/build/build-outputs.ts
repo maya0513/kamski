@@ -1,36 +1,24 @@
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type { BackendInputs } from "./backend-inputs.ts";
 import {
   alternateHrefs,
   type buildRouteManifest,
   type FeedOutput,
-  islandNameFromFile,
   type KamskiConfig,
   navigationSpread,
   renderDocument,
 } from "@kamski-js/frontend/internal/build";
-import {
-  frameworkModuleSideEffects,
-  type FrameworkAlias,
-  type FrameworkEntries,
-} from "./framework-paths.ts";
+import type { FrameworkEntries } from "./framework-paths.ts";
 import type { OpenApiOptions } from "@kamski-js/core";
-import { stripQuery, type RenderedRoute } from "./build-helpers.ts";
+import type { RenderedRoute } from "./build-helpers.ts";
 import {
   copyFileWithDirs,
   recordWritten,
   writeFileWithDirs,
   writeTrackedFile,
 } from "@kamski-js/core/node";
-import { baseViteOptions, type ViteBuildOutput } from "./server-bundle.ts";
-import { loadVite } from "./lazy-vite.ts";
 
-import {
-  clientEntrySibling,
-  islandEntrySource,
-  loaderEntrySource,
-  routeTypesSource,
-} from "./entry-sources.ts";
+import { routeTypesSource } from "./entry-sources.ts";
 import { pageCacheGenerationId } from "./page-cache-source.ts";
 import { serverEntrySource } from "./server-entry.ts";
 
@@ -92,7 +80,6 @@ export async function writeRenderedPages(args: {
   outDir: string;
   root: string;
   loaderSrc: string | undefined;
-  navigation: boolean;
   written: string[];
 }): Promise<void> {
   const targets = await Promise.all(
@@ -107,7 +94,7 @@ export async function writeRenderedPages(args: {
           ...navigationSpread({
             islandCount: route.page.islands.length,
             loaderSrc: args.loaderSrc,
-            navigation: args.navigation,
+            navigation: route.navigation,
           }),
         }),
         target = outputPathFor(args.outDir, route.path);
@@ -235,149 +222,4 @@ export async function writeServerEntry(args: {
     writeFileWithDirs(join(args.workDir, "types.d.ts"), types),
   ]);
   return serverEntry;
-}
-
-export interface ClientEntries {
-  loaderEntry: string;
-  islandInputs: Record<string, string>;
-}
-
-export async function writeClientEntries(args: {
-  workDir: string;
-  islandFiles: readonly string[];
-  islandsAbs: string;
-  frameworkClient: string;
-  navigation: boolean;
-}): Promise<ClientEntries> {
-  const islandInputs: Record<string, string> = {};
-  const loaderEntry = join(args.workDir, "internal", "entry-client.tsx");
-  await Promise.all([
-    ...args.islandFiles.map(async (file) => {
-      const name = islandNameFromFile(file);
-      const entry = join(args.workDir, "internal", `entry-island-${name}.tsx`);
-      islandInputs[`islands/${name}`] = entry;
-      await writeFileWithDirs(entry, islandEntrySource(join(args.islandsAbs, file)));
-    }),
-    writeFileWithDirs(
-      loaderEntry,
-      loaderEntrySource(args.frameworkClient, { navigation: args.navigation }),
-    ),
-  ]);
-  return { islandInputs, loaderEntry };
-}
-
-export async function bundleClientAssets(args: {
-  root: string;
-  outDir: string;
-  entries: ClientEntries;
-  frameworkClient: string;
-  alias: FrameworkAlias[];
-  minify: boolean;
-  written?: string[] | undefined;
-}): Promise<void> {
-  const { build: viteBuild } = await loadVite();
-  const frameworkRoot = join(dirname(args.frameworkClient), ".."),
-    clientAlias = [
-      {
-        find: /^@kamski-js\/frontend$/u,
-        replacement: clientEntrySibling(args.frameworkClient, "frontend"),
-      },
-      {
-        find: /^preact\/jsx-(?:dev-)?runtime$/u,
-        replacement: clientEntrySibling(args.frameworkClient, "jsx-runtime"),
-      },
-      ...args.alias,
-    ],
-    clientBuild = (await viteBuild({
-      ...baseViteOptions(args.root, clientAlias),
-      build: {
-        outDir: args.outDir,
-        emptyOutDir: true,
-        lib: {
-          entry: { client: args.entries.loaderEntry, ...args.entries.islandInputs },
-          formats: ["es"],
-        },
-        rolldownOptions: {
-          preserveEntrySignatures: "allow-extension",
-          output: {
-            entryFileNames: "[name].js",
-            chunkFileNames: "shared-[hash].js",
-            codeSplitting: {
-              groups: [
-                {
-                  name: "shared",
-                  test: (id: string): boolean =>
-                    (stripQuery(id).startsWith(`${frameworkRoot}/`) &&
-                      /(?:^|\/)(?:islands?|serializer-(?:decode|format))(?:-[^/]*)?\.(?:ts|js)$/u.test(
-                        stripQuery(id),
-                      )) ||
-                    stripQuery(id).endsWith("/preact/dist/preact.mjs"),
-                  includeDependenciesRecursively: false,
-                },
-              ],
-            },
-            ...(args.minify ? { minify: true } : {}),
-          },
-          ...(args.minify
-            ? { treeshake: { moduleSideEffects: frameworkModuleSideEffects(clientAlias) } }
-            : {}),
-        },
-      },
-    })) as ViteBuildOutput[];
-  if (args.written !== undefined) {
-    recordWritten(
-      args.written,
-      args.root,
-      clientBuild.flatMap((built) => built.output.map((item) => join(args.outDir, item.fileName))),
-    );
-  }
-}
-
-export function clientIslandFiles(
-  islandFiles: readonly string[],
-  islandTriggers: Record<string, string>,
-): string[] {
-  return islandFiles.filter((file) => {
-    const name = islandNameFromFile(file),
-      trigger = islandTriggers[name];
-    if (trigger === undefined) {
-      throw new Error(
-        `island "${name}" (${file}) has no declared hydrate trigger in the server entry`,
-      );
-    }
-    return trigger !== "none";
-  });
-}
-
-export async function buildClientLoader(args: {
-  root: string;
-  workDir: string;
-  outDir: string;
-  islandFiles: readonly string[];
-  islandsAbs: string;
-  frameworkClient: string;
-  alias: FrameworkAlias[];
-  written: string[];
-  navigation: boolean;
-}): Promise<string | undefined> {
-  if (args.islandFiles.length === 0 && !args.navigation) {
-    return undefined;
-  }
-  const entries = await writeClientEntries({
-    frameworkClient: args.frameworkClient,
-    islandFiles: args.islandFiles,
-    islandsAbs: args.islandsAbs,
-    navigation: args.navigation,
-    workDir: args.workDir,
-  });
-  await bundleClientAssets({
-    alias: args.alias,
-    entries,
-    frameworkClient: args.frameworkClient,
-    minify: true,
-    outDir: join(args.outDir, "assets"),
-    root: args.root,
-    written: args.written,
-  });
-  return "/assets/client.js";
 }

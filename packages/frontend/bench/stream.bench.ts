@@ -61,7 +61,7 @@ group("streaming ssr", () => {
     const response = await streamDocumentResponse(streamResult(), {
       lang: "en",
       loaderSrc: "/assets/client.js",
-      navigation: false,
+      navigation: "document",
     });
     const reader = (response.body as ReadableStream<Uint8Array>).getReader();
     await reader.read();
@@ -71,7 +71,7 @@ group("streaming ssr", () => {
     const response = await streamDocumentResponse(streamResult(), {
       lang: "en",
       loaderSrc: "/assets/client.js",
-      navigation: false,
+      navigation: "document",
     });
     await response.text();
   });

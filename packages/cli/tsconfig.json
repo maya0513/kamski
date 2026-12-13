@@ -14,6 +14,10 @@
     // Negative fixtures: their imports are unresolvable by design, and the
     // build tests assert that resolution fails.
     "test/fixtures/mini-alias-extra",
+    // Negative fixtures: the declaration is invalid by design, and the
+    // build tests assert that the build rejects it.
+    "test/fixtures/mini-static-cache",
+    "test/fixtures/mini-server-paths",
     "test/fixtures/mini-alias-my",
     // These files import modules that only exist in an app's generated
     // .kamski directory; they are type-checked in that generated context
@@ -30,6 +34,9 @@
     "test/fixtures/mini-i18n/routes/index.tsx",
     "test/fixtures/mini-i18n/routes/posts/[slug].tsx",
     "test/fixtures/mini-i18n/routes/search.tsx",
+    "test/fixtures/mini-spa/lib/api.ts",
+    "test/fixtures/mini-spa/routes/app/items/index.tsx",
+    "test/fixtures/mini-spa/routes/app/items/[id].tsx",
     // Transient copies made by the build tests; the originals are checked.
     "test/.tmp-*"
   ]

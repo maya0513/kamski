@@ -177,7 +177,7 @@ describe("cli main", () => {
   it("builds an app directory and reports skipped routes", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     expect(await main(["build", await copyFixture("mini")])).toBe(0);
-    expect(log).toHaveBeenCalledWith('skipped (mode = "ssr"): /live');
+    expect(log).toHaveBeenCalledWith("skipped (rendered at request time): /live");
     expect(log).toHaveBeenCalledWith(expect.stringContaining("built"));
     log.mockRestore();
   }, 60_000);
@@ -187,7 +187,7 @@ describe("cli main", () => {
     expect(log).toHaveBeenCalledWith("endpoint GET /api/health (health.ts)");
     expect(log).toHaveBeenCalledWith("endpoint GET /api/me (me.ts)");
     expect(log).toHaveBeenCalledWith("endpoint POST /api/echo (echo.ts)");
-    expect(log).toHaveBeenCalledWith('skipped (mode = "ssr"): /users/[id]');
+    expect(log).toHaveBeenCalledWith("skipped (rendered at request time): /users/[id]");
     expect(log).toHaveBeenCalledWith(
       "load for /old returned a redirect to /; redirects cannot be represented in static output, so the page was skipped",
     );

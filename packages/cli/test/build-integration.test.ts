@@ -255,19 +255,21 @@ describe("buildApp openapi output", () => {
   }, 60_000);
 });
 
-describe("buildApp mode declaration errors", () => {
-  it("rejects getStaticPaths on an ssr page", async () => {
-    const app = await copyFixture("mini-ssr-paths");
-    await expect(buildApp(app)).rejects.toThrow('exports getStaticPaths but declares mode "ssr"');
+describe("buildApp render declaration errors", () => {
+  it("rejects getStaticPaths on a server-rendered page", async () => {
+    const app = await copyFixture("mini-server-paths");
+    await expect(buildApp(app)).rejects.toThrow(
+      'exports getStaticPaths but declares render "server"',
+    );
   }, 60_000);
 
-  it("rejects cache on an ssg page", async () => {
-    const app = await copyFixture("mini-ssg-cache");
-    await expect(buildApp(app)).rejects.toThrow('declares cache but is not an "ssr" page');
+  it("rejects cache on a static page", async () => {
+    const app = await copyFixture("mini-static-cache");
+    await expect(buildApp(app)).rejects.toThrow("declares cache but does not render on the server");
   }, 60_000);
 
-  it("rejects a public file served at the path of an ssr page", async () => {
-    const app = await copyFixture("mini-public-ssr");
+  it("rejects a public file served at the path of a server-rendered page", async () => {
+    const app = await copyFixture("mini-public-server");
     await expect(buildApp(app)).rejects.toThrow("public file live.html is served at /live");
   }, 60_000);
 });

@@ -38,10 +38,10 @@ describe("assertRouteModuleDeclarations declaration kinds", () => {
 
   it("rejects load and getStaticPaths exports that are not functions", () => {
     expect(() => {
-      assertRouteModuleDeclarations("/", bogusModule({ load: "x", mode: "ssg" }));
+      assertRouteModuleDeclarations("/", bogusModule({ load: "x", render: "static" }));
     }).toThrow("page / must export load as a function");
     expect(() => {
-      assertRouteModuleDeclarations("/", bogusModule({ getStaticPaths: {}, mode: "ssg" }));
+      assertRouteModuleDeclarations("/", bogusModule({ getStaticPaths: {}, render: "static" }));
     }).toThrow("page / must export getStaticPaths as a function");
   });
 
@@ -74,7 +74,7 @@ describe("assertRouteModuleDeclarations declaration kinds", () => {
       assertRouteModuleDeclarations("/", bogusModule({ meta: { og: "x" } }));
     }).toThrow(new TypeError('page /: unknown meta field "og"'));
     expect(() => {
-      assertRouteModuleDeclarations("/", bogusModule({ load: "x", mode: "ssg" }));
+      assertRouteModuleDeclarations("/", bogusModule({ load: "x", render: "static" }));
     }).toThrow(TypeError);
   });
 
@@ -86,7 +86,7 @@ describe("assertRouteModuleDeclarations declaration kinds", () => {
       assertRouteModuleDeclarations("/", bogusModule({ data: "x" }));
     }).toThrow("page / must declare data as an object");
     expect(() => {
-      assertRouteModuleDeclarations("/", bogusModule({ cache: "x", mode: "ssr" }));
+      assertRouteModuleDeclarations("/", bogusModule({ cache: "x", render: "server" }));
     }).toThrow("page / must declare cache as an object");
   });
 
@@ -99,7 +99,7 @@ describe("assertRouteModuleDeclarations declaration kinds", () => {
           data: { a: 1 },
           load: stubLoad,
           meta: { description: "d", image: "i" },
-          mode: "ssr",
+          render: "server",
           streaming: true,
           title: "t",
         }),
@@ -121,14 +121,14 @@ describe("routeModule", () => {
       page: {
         getStaticPaths: stubGetStaticPaths,
         load: stubLoad,
-        mode: "ssg",
+        render: "static",
         title: "hello",
       },
     });
     expect(mod.default).toBe(Page);
     expect(mod.load).toBe(stubLoad);
     expect(mod.getStaticPaths).toBe(stubGetStaticPaths);
-    expect(mod.mode).toBe("ssg");
+    expect(mod.render).toBe("static");
     expect(mod.title).toBe("hello");
     expect(() => {
       assertRouteModuleDeclarations("/blog/[slug]", mod);
@@ -137,14 +137,17 @@ describe("routeModule", () => {
 
   it("rejects page behavior exported beside the component", () => {
     const legacy = typedRouteModule as unknown as (input: Record<string, unknown>) => RouteModule;
-    expect(() => legacy({ default: Page, mode: "ssr" })).toThrow(
-      "page module exports mode beside the component",
+    expect(() => legacy({ default: Page, render: "server" })).toThrow(
+      "page module exports render beside the component",
     );
     expect(() => legacy({ default: Page, load: stubLoad })).toThrow(
       "export const page = definePage",
     );
-    expect(() => legacy({ default: Page, page: "ssr" })).toThrow(
+    expect(() => legacy({ default: Page, page: "server" })).toThrow(
       "page declaration must be an object",
+    );
+    expect(() => legacy({ default: Page, page: { mode: "ssr" } })).toThrow(
+      'page declaration field "mode" is no longer supported',
     );
     expect(() => legacy({ default: Page, page: { prerender: true } })).toThrow(
       'page declaration has an unknown field "prerender"',

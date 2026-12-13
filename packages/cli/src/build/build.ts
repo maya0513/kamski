@@ -10,12 +10,8 @@ import {
   staticContentSecurityPolicy,
   writeBuildManifest,
 } from "@kamski-js/frontend/internal/build";
-import {
-  buildClientLoader,
-  clientIslandFiles,
-  writeOutDirExtras,
-  writeRenderedPages,
-} from "./build-outputs.ts";
+import { writeOutDirExtras, writeRenderedPages } from "./build-outputs.ts";
+import { buildClientLoader, clientIslandFiles, clientLoaderPlan } from "./client-assets.ts";
 import { unusedVariantNotes } from "./workers-variants.ts";
 import { buildServerBundles } from "./server-bundle.ts";
 
@@ -24,7 +20,7 @@ import { prepareBuildInputs } from "./prepare-build.ts";
 import { writeStaticHeadersFile } from "./headers-file.ts";
 import { prepareWorkDir, writeCloudflareOutput } from "../server/cloudflare-files.ts";
 import {
-  assertNoPublicSsrCollisions,
+  assertNoPublicRuntimeCollisions,
   assertRequiredAssets,
   copyPublicFiles,
   partitionRendered,
@@ -53,6 +49,60 @@ function sortedEndpoints(serverModule: ServerEntryModule): EndpointSummary[] {
   );
 }
 
+async function publicHeadersSource(args: {
+  config: KamskiConfig;
+  pageDeclarations: ServerEntryModule["pageDeclarations"];
+  publicFiles: string[];
+  root: string;
+}): Promise<string | null> {
+  assertNoPublicRuntimeCollisions(args.publicFiles, args.pageDeclarations);
+  await assertRequiredAssets({
+    publicDir: args.config.publicDir,
+    publicFiles: args.publicFiles,
+    requiredAssets: args.config.requiredAssets,
+    root: args.root,
+  });
+  return args.publicFiles.includes("_headers")
+    ? readFile(join(args.root, args.config.publicDir, "_headers"), "utf8")
+    : null;
+}
+
+async function writeRenderedAndPublic(args: {
+  config: KamskiConfig;
+  loaderSrc: string | undefined;
+  outDir: string;
+  publicFiles: string[];
+  root: string;
+  routes: Parameters<typeof writeRenderedPages>[0]["routes"];
+  userHeadersSource: string | null;
+  written: string[];
+}): Promise<void> {
+  await writeRenderedPages({
+    config: args.config,
+    loaderSrc: args.loaderSrc,
+    outDir: args.outDir,
+    root: args.root,
+    routes: args.routes,
+    written: args.written,
+  });
+  await Promise.all([
+    copyPublicFiles({
+      files: args.publicFiles,
+      outDir: args.outDir,
+      publicDir: args.config.publicDir,
+      root: args.root,
+      written: args.written,
+    }),
+    writeStaticHeadersFile({
+      csp: staticContentSecurityPolicy(args.config.csp),
+      outDir: args.outDir,
+      root: args.root,
+      userSource: args.userHeadersSource,
+      written: args.written,
+    }),
+  ]);
+}
+
 export interface BuildResult {
   written: string[];
   skipped: string[];
@@ -77,6 +127,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   });
   const {
     alias,
+    backendInputs,
     config,
     framework,
     images,
@@ -105,54 +156,54 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     pathToFileURL(join(workDir, "internal", "server", "entry-server.js")).href
   );
   const serverModule = assertServerEntryModule(serverModuleImport);
-  assertNoPublicSsrCollisions(publicFiles, serverModule.pageModes);
-  await assertRequiredAssets({
-    publicDir: config.publicDir,
+  const userHeadersSource = await publicHeadersSource({
+    config,
+    pageDeclarations: serverModule.pageDeclarations,
     publicFiles,
-    requiredAssets: config.requiredAssets,
     root,
   });
-  const userHeadersSource = publicFiles.includes("_headers")
-    ? await readFile(join(root, config.publicDir, "_headers"), "utf8")
-    : null;
 
   const written: string[] = [];
-  const navigation = config.clientNavigation === true;
+  const plan = clientLoaderPlan({
+    config,
+    declarations: serverModule.pageDeclarations,
+    layouts: manifest.layouts,
+    pages,
+  });
   const [{ routes, skipped, notes, feedOutputs }, loaderSrc] = await Promise.all([
     renderPagesAndFeeds(serverModule, config),
     buildClientLoader({
       alias,
+      boundary: {
+        contentFile: config.contentFile,
+        endpointsAbsDir: backendInputs.endpointsAbsDir,
+        root,
+        serverFile: backendInputs.serverFile,
+      },
       frameworkClient: framework.client,
       islandFiles: clientIslandFiles(islandFiles, serverModule.islandTriggers),
       islandsAbs,
-      navigation,
+      loader: plan.loader,
       outDir,
+      pageFiles: plan.pageFiles,
       root,
+      routesAbs: join(root, config.routesDir),
       workDir,
       written,
     }),
   ]);
   notes.push(...prepareNotes, ...unusedVariantNotes(variantPairs, usedModules));
 
-  await writeRenderedPages({
+  await writeRenderedAndPublic({
     config,
     loaderSrc,
-    navigation,
     outDir,
+    publicFiles,
     root,
     routes,
+    userHeadersSource,
     written,
   });
-  await Promise.all([
-    copyPublicFiles({ files: publicFiles, outDir, publicDir: config.publicDir, root, written }),
-    writeStaticHeadersFile({
-      csp: staticContentSecurityPolicy(config.csp),
-      outDir,
-      root,
-      userSource: userHeadersSource,
-      written,
-    }),
-  ]);
   await writeOutDirExtras({
     alternatesByPath: new Map(
       routes.flatMap((route) =>

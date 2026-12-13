@@ -41,12 +41,21 @@ export {
   type ExpandedPath,
   type LayoutProps,
   type PageMeta,
-  type RenderMode,
+  type NavigationKind,
+  type RenderKind,
   type RouteManifest,
   type RouteModule,
 } from "../routing/manifest.ts";
 export type { Middleware } from "../routing/middleware.ts";
-export { navigationSpread } from "../routing/navigation.ts";
+export {
+  clientPageSlug,
+  clientPageSrc,
+  clientRouteTable,
+  effectiveNavigation,
+  navigationSpread,
+  type ClientRoute,
+  type PageDeclarationSummary,
+} from "../routing/navigation.ts";
 export { resolvePageMeta, resolvePageTitle } from "../routing/page-head.ts";
 export { escapeXml } from "../xml.ts";
 export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "@kamski-js/core";

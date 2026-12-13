@@ -3,7 +3,7 @@ import { getCollection } from "../.kamski/content.ts";
 import { formatters, localizedPath, t, type Locale } from "../.kamski/i18n.ts";
 
 export const page = definePage({
-mode: "ssg",
+render: "static",
 load({ locale }: LoadContext<unknown, Locale>) {
   return { locale, posts: getCollection("posts", locale) };
 },

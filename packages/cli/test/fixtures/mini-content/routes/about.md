@@ -1,6 +1,6 @@
 ---
 title: About mini-content
-mode: ssg
+render: static
 ---
 
 # About

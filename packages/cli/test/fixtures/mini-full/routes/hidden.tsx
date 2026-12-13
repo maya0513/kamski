@@ -1,7 +1,7 @@
 import { definePage, notFound } from "@kamski-js/frontend";
 
 export const page = definePage({
-mode: "ssg",
+render: "static",
 load() {
   return notFound();
 },

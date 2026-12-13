@@ -64,10 +64,16 @@ export default defineConfig({
     },
     {
       // ペイロードは実行時検証の後に渡る動的境界。二重障害時の最後の受け皿として console を使う。
-      files: ["src/client/islands.ts", "src/client/navigation.ts"],
+      files: [
+        "src/client/islands.ts",
+        "src/client/navigation.ts",
+        "src/client/navigation-dom.ts",
+        "src/client/spa.ts",
+      ],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
+        "typescript/unbound-method": "off",
         "no-console": "off",
       },
     },

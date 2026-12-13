@@ -273,7 +273,7 @@ describe("streamDocumentResponse alternates", () => {
         defaultAlternateHref: "https://example.com/",
         lang: "ja",
         loaderSrc: "/assets/client.js",
-        navigation: false,
+        navigation: "document",
       },
     );
     const html = await response.text();

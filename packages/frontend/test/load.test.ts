@@ -6,6 +6,7 @@ import {
   normalizePageCache,
   notFound,
   redirect,
+  resolveClientLoadOutcome,
   resolveLoadOutcome,
   withCacheTags,
   type LoadContext,
@@ -126,6 +127,25 @@ const interfaceLoad = async (): Promise<InterfaceProps> => {
 const interfaceBranchLoad = (): InterfaceProps | ReturnType<typeof redirect> => ({
   count: 3,
   name: "Sora",
+});
+
+describe("resolveClientLoadOutcome", () => {
+  it("accepts props, redirect and notFound", () => {
+    expect(resolveClientLoadOutcome("/app", { a: 1 })).toEqual({ kind: "props", props: { a: 1 } });
+    expect(resolveClientLoadOutcome("/app", redirect("/login"))).toEqual({
+      kind: "redirect",
+      url: "/login",
+    });
+    expect(resolveClientLoadOutcome("/app", notFound())).toEqual({ kind: "notfound" });
+  });
+
+  it("rejects cache tags and reserved prop keys", () => {
+    expect(() => resolveClientLoadOutcome("/app", withCacheTags({}, ["items"]))).toThrow(
+      "cache tags apply to server-rendered pages",
+    );
+    expect(() => resolveClientLoadOutcome("/app", { params: {} })).toThrow("reserved key");
+    expect(() => resolveClientLoadOutcome("/app", 42)).toThrow("must return a props object");
+  });
 });
 
 describe("LoadProps", () => {

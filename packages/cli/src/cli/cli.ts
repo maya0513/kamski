@@ -137,7 +137,7 @@ async function runBuild(root: string): Promise<number> {
     console.log(`endpoint ${endpoint.method} ${endpoint.path} (${endpoint.file})`);
   }
   for (const pattern of result.skipped) {
-    console.log(`skipped (mode = "ssr"): ${pattern}`);
+    console.log(`skipped (rendered at request time): ${pattern}`);
   }
   for (const note of result.notes) {
     console.log(note);

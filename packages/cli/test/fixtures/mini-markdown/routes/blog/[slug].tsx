@@ -7,7 +7,7 @@ export const page = definePage({
 getStaticPaths(_context: StaticPathsContext) {
   return [{ params: { slug: "one" } satisfies Params }];
 },
-mode: "ssg",
+render: "static",
 load() {
   return { label: "first" };
 },

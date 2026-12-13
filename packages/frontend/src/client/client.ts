@@ -27,6 +27,7 @@ export {
   type ValidationFailureBody,
   type ValidationIssue,
 } from "./api-client.ts";
+export { navigate, type NavigateOptions } from "./navigation.ts";
 export {
   type FormBindOptions,
   type FormControls,

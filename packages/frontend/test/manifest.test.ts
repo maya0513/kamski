@@ -212,150 +212,184 @@ describe("assertRouteModuleDeclarations", () => {
       assertRouteModuleDeclarations("/", routeModule());
     }).not.toThrow();
     expect(() => {
-      assertRouteModuleDeclarations("/", routeModule({ load: stubLoad, mode: "ssg" }));
+      assertRouteModuleDeclarations("/", routeModule({ load: stubLoad, render: "static" }));
     }).not.toThrow();
     expect(() => {
-      assertRouteModuleDeclarations("/live", routeModule({ load: stubLoad, mode: "ssr" }));
+      assertRouteModuleDeclarations("/live", routeModule({ load: stubLoad, render: "server" }));
     }).not.toThrow();
     expect(() => {
-      assertRouteModuleDeclarations("/live", routeModule({ mode: "ssr" }));
+      assertRouteModuleDeclarations("/live", routeModule({ render: "server" }));
     }).not.toThrow();
     expect(() => {
-      assertRouteModuleDeclarations("/404", routeModule({ load: stubLoad, mode: "ssg" }));
+      assertRouteModuleDeclarations("/404", routeModule({ load: stubLoad, render: "static" }));
     }).not.toThrow();
   });
 
-  it("rejects a load function without a mode declaration", () => {
+  it("rejects a load function without a render declaration", () => {
     expect(() => {
       assertRouteModuleDeclarations("/live", routeModule({ load: stubLoad }));
-    }).toThrow("page /live has a load function but no mode declaration");
+    }).toThrow("page /live has a load function but no render declaration");
   });
 
   it("rejects the removed prerender export with migration guidance", () => {
     const legacy = { default: Page, prerender: false } as RouteModule;
     expect(() => {
       assertRouteModuleDeclarations("/live", legacy);
-    }).toThrow("exports prerender, which is no longer supported");
+    }).toThrow("declares prerender, which is no longer supported");
   });
 
-  it("rejects a mode value outside the two modes", () => {
-    const bogus = { default: Page, mode: "auto" } as unknown as RouteModule;
+  it("rejects a render value outside the three kinds", () => {
+    const bogus = { default: Page, render: "auto" } as unknown as RouteModule;
     expect(() => {
       assertRouteModuleDeclarations("/live", bogus);
-    }).toThrow('must declare mode as "ssg" or "ssr"');
+    }).toThrow('must declare render as "static", "server", or "client"');
   });
 
-  it("accepts mode-specific declarations on the matching mode", () => {
+  it("accepts render-specific declarations on the matching render kind", () => {
     expect(() => {
       assertRouteModuleDeclarations(
         "/blog/[slug]",
-        routeModule({ getStaticPaths: stubGetStaticPaths, load: stubLoad, mode: "ssg" }),
+        routeModule({ getStaticPaths: stubGetStaticPaths, load: stubLoad, render: "static" }),
       );
     }).not.toThrow();
     expect(() => {
       assertRouteModuleDeclarations(
         "/live",
-        routeModule({ cache: { ttlSeconds: 60 }, load: stubLoad, mode: "ssr" }),
+        routeModule({ cache: { ttlSeconds: 60 }, load: stubLoad, render: "server" }),
       );
     }).not.toThrow();
   });
 
-  it("rejects getStaticPaths on an ssr page", () => {
+  it("rejects getStaticPaths on a server-rendered page", () => {
     expect(() => {
       assertRouteModuleDeclarations(
         "/live",
-        routeModule({ getStaticPaths: stubGetStaticPaths, mode: "ssr" }),
+        routeModule({ getStaticPaths: stubGetStaticPaths, render: "server" }),
       );
-    }).toThrow('exports getStaticPaths but declares mode "ssr"');
+    }).toThrow('exports getStaticPaths but declares render "server"');
   });
 
-  it("rejects cache on an ssg page, declared or not", () => {
+  it("rejects cache on a static page, declared or not", () => {
     expect(() => {
       assertRouteModuleDeclarations(
         "/cached",
-        routeModule({ cache: { ttlSeconds: 60 }, mode: "ssg" }),
+        routeModule({ cache: { ttlSeconds: 60 }, render: "static" }),
       );
-    }).toThrow('declares cache but is not an "ssr" page');
+    }).toThrow("declares cache but does not render on the server");
     expect(() => {
       assertRouteModuleDeclarations("/cached", routeModule({ cache: { ttlSeconds: 60 } }));
-    }).toThrow('declares cache but is not an "ssr" page');
+    }).toThrow("declares cache but does not render on the server");
   });
 
-  it("rejects ssr error pages", () => {
+  it("accepts browser-rendered pages with loading and error declarations", () => {
     expect(() => {
-      assertRouteModuleDeclarations("/404", routeModule({ mode: "ssr" }));
-    }).toThrow('must not declare mode "ssr"');
+      assertRouteModuleDeclarations(
+        "/app",
+        routeModule({
+          error: Page,
+          load: stubLoad,
+          loading: Page,
+          navigation: "spa",
+          render: "client",
+        }),
+      );
+    }).not.toThrow();
     expect(() => {
-      assertRouteModuleDeclarations("/500", routeModule({ mode: "ssr" }));
-    }).toThrow('must not declare mode "ssr"');
+      assertRouteModuleDeclarations(
+        "/app",
+        routeModule({ navigation: "document", render: "client" }),
+      );
+    }).not.toThrow();
   });
 });
 
-describe("localized markdown routes", () => {
-  const i18n = { defaultLocale: "en", locales: ["en", "ja"] };
-
-  it("groups locale files into one route", () => {
-    const manifest = buildRouteManifest(["about.ja.md", "about.en.md", "index.tsx"], i18n);
-    expect(manifest.routes).toContainEqual({
-      file: "about.en.md",
-      kind: "page",
-      markdown: true,
-      markdownFiles: { en: "about.en.md", ja: "about.ja.md" },
-      pattern: "/about",
-    });
+describe("assertRouteModuleDeclarations navigation", () => {
+  it("rejects navigation values outside the three kinds", () => {
+    const bogus = { default: Page, navigation: "instant" } as unknown as RouteModule;
+    expect(() => {
+      assertRouteModuleDeclarations("/live", bogus);
+    }).toThrow('must declare navigation as "document", "client", or "spa"');
   });
 
-  it("treats a plain file as the default locale beside locale files", () => {
-    const manifest = buildRouteManifest(["about.md", "about.ja.md"], i18n);
-    expect(manifest.routes[0]?.markdownFiles).toEqual({ en: "about.md", ja: "about.ja.md" });
-    const reversed = buildRouteManifest(["about.ja.md", "about.md"], i18n);
-    expect(reversed.routes[0]?.markdownFiles).toEqual({ en: "about.md", ja: "about.ja.md" });
-    expect(reversed.routes[0]?.file).toBe("about.md");
+  it("rejects navigation kinds that do not match the render kind", () => {
+    expect(() => {
+      assertRouteModuleDeclarations(
+        "/app",
+        routeModule({ navigation: "client", render: "client" }),
+      );
+    }).toThrow('declares navigation "client"');
+    expect(() => {
+      assertRouteModuleDeclarations("/live", routeModule({ navigation: "spa", render: "server" }));
+    }).toThrow('declares navigation "spa" but renders on the server');
+    expect(() => {
+      assertRouteModuleDeclarations("/", routeModule({ navigation: "spa" }));
+    }).toThrow('declares navigation "spa" but renders at build time');
   });
 
-  it("keeps a plain markdown page shared by every locale", () => {
-    const manifest = buildRouteManifest(["about.md"], i18n);
-    expect(manifest.routes[0]).toEqual({
-      file: "about.md",
-      kind: "page",
-      markdown: true,
-      pattern: "/about",
-    });
+  it("rejects server-only declarations on browser-rendered pages", () => {
+    expect(() => {
+      assertRouteModuleDeclarations(
+        "/app",
+        routeModule({ getStaticPaths: stubGetStaticPaths, render: "client" }),
+      );
+    }).toThrow('exports getStaticPaths but declares render "client"');
+    expect(() => {
+      assertRouteModuleDeclarations(
+        "/app",
+        routeModule({ cache: { ttlSeconds: 60 }, render: "client" }),
+      );
+    }).toThrow("declares cache but does not render on the server");
+    expect(() => {
+      assertRouteModuleDeclarations("/app", routeModule({ render: "client", streaming: true }));
+    }).toThrow("declares streaming but does not render on the server");
+    expect(() => {
+      assertRouteModuleDeclarations("/", routeModule({ streaming: true }));
+    }).toThrow("declares streaming but does not render on the server");
   });
 
-  it("keeps locale suffixes as ordinary pages without i18n or for unknown locales", () => {
-    expect(buildRouteManifest(["about.ja.md"]).routes[0]?.pattern).toBe("/about.ja");
-    expect(buildRouteManifest(["about.fr.md"], i18n).routes[0]?.pattern).toBe("/about.fr");
-    expect(buildRouteManifest(["notes.v2.md"], i18n).routes[0]?.pattern).toBe("/notes.v2");
+  it("rejects loading and error declarations away from browser rendering", () => {
+    expect(() => {
+      assertRouteModuleDeclarations("/live", routeModule({ loading: Page, render: "server" }));
+    }).toThrow("declares loading but does not render in the browser");
+    expect(() => {
+      assertRouteModuleDeclarations("/", routeModule({ error: Page }));
+    }).toThrow("declares error but does not render in the browser");
   });
 
-  it("supports localized index pages", () => {
-    const manifest = buildRouteManifest(["index.ja.md", "index.en.md"], i18n);
-    expect(manifest.routes[0]?.pattern).toBe("/");
-    const nested = buildRouteManifest(["guide/index.ja.md"], i18n);
-    expect(nested.routes[0]?.pattern).toBe("/guide");
+  it("rejects loading and error declarations that are not components", () => {
+    const badLoading = {
+      default: Page,
+      loading: "soon",
+      render: "client",
+    } as unknown as RouteModule;
+    expect(() => {
+      assertRouteModuleDeclarations("/app", badLoading);
+    }).toThrow("must declare loading as a component function");
+    const badError = { default: Page, error: "oops", render: "client" } as unknown as RouteModule;
+    expect(() => {
+      assertRouteModuleDeclarations("/app", badError);
+    }).toThrow("must declare error as a component function");
   });
 
-  it("rejects a plain file beside the default locale file", () => {
-    expect(() => buildRouteManifest(["about.md", "about.en.md"], i18n)).toThrow(
-      "duplicate route pattern /about",
-    );
-    expect(() => buildRouteManifest(["about.en.md", "about.md"], i18n)).toThrow(
-      "duplicate route pattern /about",
-    );
+  it("rejects browser-rendered error pages", () => {
+    expect(() => {
+      assertRouteModuleDeclarations("/404", routeModule({ render: "client" }));
+    }).toThrow('must not declare render "client"');
   });
 
-  it("rejects a component page beside localized markdown", () => {
-    expect(() => buildRouteManifest(["about.ja.md", "about.tsx"], i18n)).toThrow(
-      "duplicate route pattern /about",
-    );
+  it("rejects the removed mode declaration with migration guidance", () => {
+    const legacy = { default: Page, mode: "ssr" } as unknown as RouteModule;
+    expect(() => {
+      assertRouteModuleDeclarations("/live", legacy);
+    }).toThrow("declares mode, which is no longer supported");
   });
-});
 
-describe("duplicate markdown pages", () => {
-  it("rejects the same plain markdown page twice", () => {
-    expect(() => buildRouteManifest(["about.md", "about.md"])).toThrow(
-      "duplicate route pattern /about",
-    );
+  it("rejects server-rendered error pages", () => {
+    expect(() => {
+      assertRouteModuleDeclarations("/404", routeModule({ render: "server" }));
+    }).toThrow('must not declare render "server"');
+    expect(() => {
+      assertRouteModuleDeclarations("/500", routeModule({ render: "server" }));
+    }).toThrow('must not declare render "server"');
   });
 });

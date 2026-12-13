@@ -2,12 +2,8 @@ import { mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  clientIslandFiles,
-  writeFeedFiles,
-  writeOutDirExtras,
-  writeSitemap,
-} from "../src/build/build-outputs.ts";
+import { writeFeedFiles, writeOutDirExtras, writeSitemap } from "../src/build/build-outputs.ts";
+import { clientIslandFiles } from "../src/build/client-assets.ts";
 
 describe("writeSitemap", () => {
   it("records the written sitemap path and writes the document", async () => {

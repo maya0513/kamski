@@ -3,7 +3,7 @@ import { definePage } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssg",
+render: "static",
 load({ ctx }: { ctx: AppCtx }) {
   return { greeting: ctx.greeting };
 },

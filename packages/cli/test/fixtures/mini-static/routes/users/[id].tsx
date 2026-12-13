@@ -1,7 +1,7 @@
 import { definePage } from "@kamski-js/frontend";
 
 export const page = definePage({
-mode: "ssr",
+render: "server",
 load({ params }: { params: Record<string, string> }) {
   return params.id === "7" ? { name: "Ada" } : {};
 },

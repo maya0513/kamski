@@ -36,7 +36,7 @@ async function builtAppRoot(): Promise<string> {
   await writeFile(
     join(serverDir, "entry-server.js"),
     [
-      "export const pageModes = { '/live': 'ssr' };",
+      "export const pageDeclarations = { '/live': { render: 'server' } };",
       "export const endpointList = [];",
       "export const features = { endpointCount: 0, hasLoad: true };",
       "export const middleware = null;",

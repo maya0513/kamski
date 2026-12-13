@@ -6,7 +6,7 @@ import { copyFixture } from "./fixture-helpers.ts";
 
 describe("buildApp SSR islands", () => {
   it("ships island assets used only by SSR pages", async () => {
-    const app = await copyFixture("mini-ssr-island");
+    const app = await copyFixture("mini-server-island");
     const result = await buildApp(app);
     expect(result.skipped).toEqual(["/live"]);
     expect(result.written).toContain(join("dist", "assets", "client.js"));

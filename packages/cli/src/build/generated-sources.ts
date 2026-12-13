@@ -198,7 +198,7 @@ export function modulesRecordLines(modules: readonly ServerModuleRef[]): string[
       return `  ${JSON.stringify(mod.key)}: localizedMarkdownRoute([${sources}], ${JSON.stringify(mod.markdownI18n)}),`;
     }),
     "};",
-    "export const pageModes: Record<string, RenderMode> = {};",
+    "export const pageDeclarations: Record<string, PageDeclarationSummary> = {};",
   ];
 }
 
@@ -208,7 +208,7 @@ export function moduleInitLines(): string[] {
     "for (const [pattern, mod] of Object.entries(modules)) {",
     "  assertRouteModuleDeclarations(pattern, mod);",
     '  if (pattern !== "/404" && pattern !== "/500") {',
-    '    pageModes[pattern] = mod.mode ?? "ssg";',
+    '    pageDeclarations[pattern] = { render: mod.render ?? "static", ...(mod.navigation === undefined ? {} : { navigation: mod.navigation }) };',
     "  }",
     "  layoutChains.set(pattern, layoutPatternsFor(layoutPatterns, pattern).toReversed());",
     "  if (mod.cache !== undefined) {",

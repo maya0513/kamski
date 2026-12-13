@@ -73,7 +73,7 @@ describe("dev server without config or a 404 page", () => {
   });
 });
 
-describe("dev server with an ssr 404 page", () => {
+describe("dev server with a server-rendered 404 page", () => {
   let server: DevServer;
   let base = "";
   beforeAll(async () => {
@@ -81,7 +81,7 @@ describe("dev server with an ssr 404 page", () => {
     await writeFile(
       join(app, "routes", "_404.tsx"),
       'import { definePage } from "@kamski-js/frontend";\n' +
-        'export const page = definePage({ mode: "ssr" });\n' +
+        'export const page = definePage({ render: "server" });\n' +
         "export default function NotFound() { return <h1>never rendered</h1>; }\n",
     );
     server = await startDevServer(app, { port: 0 });
@@ -94,7 +94,7 @@ describe("dev server with an ssr 404 page", () => {
   it("reports the declaration as a build error instead of serving pages", async () => {
     const res = await fetch(`${base}/nope`);
     expect(res.status).toBe(500);
-    expect(await res.text()).toContain('must not declare mode "ssr"');
+    expect(await res.text()).toContain('must not declare render "server"');
   });
 });
 
@@ -106,7 +106,7 @@ describe("dev server with a 404 page whose load reports notFound", () => {
     await writeFile(
       join(app, "routes", "_404.tsx"),
       'import { definePage, notFound } from "@kamski-js/frontend";\n' +
-        'export const page = definePage({ mode: "ssg", load: () => notFound() });\n' +
+        'export const page = definePage({ render: "static", load: () => notFound() });\n' +
         "export default function NotFound() { return <h1>never rendered</h1>; }\n",
     );
     server = await startDevServer(app, { port: 0 });
