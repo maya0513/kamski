@@ -1,7 +1,7 @@
 import { access } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
-import type { TransformResult, ViteDevServer } from "vite-plus";
+import type { TransformResult, ViteDevServer } from "vite";
 import type { DevContext, DevState } from "./dev-context.ts";
 import {
   RELOAD_PATH,
@@ -15,10 +15,10 @@ import { sendFetchResponse, toFetchRequest } from "@kamski-js/core/node";
 import {
   applyStaticHeaders,
   errorFallbackText,
-  splitLocalePath,
   textResponse,
   withHooks,
-} from "@kamski-js/frontend/internal";
+} from "@kamski-js/frontend/internal/dev";
+import { splitLocalePath } from "@kamski-js/frontend/internal/build";
 
 import {
   devAssetsResponse,

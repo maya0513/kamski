@@ -43,6 +43,26 @@
       "import": "./dist/internal.js",
       "types": "./dist/internal.d.ts"
     },
+    "./internal/build": {
+      "import": "./dist/internal/build.js",
+      "types": "./dist/internal/build.d.ts"
+    },
+    "./internal/content": {
+      "import": "./dist/internal/content.js",
+      "types": "./dist/internal/content.d.ts"
+    },
+    "./internal/dev": {
+      "import": "./dist/internal/dev.js",
+      "types": "./dist/internal/dev.d.ts"
+    },
+    "./internal/i18n": {
+      "import": "./dist/internal/i18n.js",
+      "types": "./dist/internal/i18n.d.ts"
+    },
+    "./internal/markdown": {
+      "import": "./dist/internal/markdown.js",
+      "types": "./dist/internal/markdown.d.ts"
+    },
     "./package.json": "./package.json",
     "./sqlite": {
       "import": "./dist/sqlite/store.js",

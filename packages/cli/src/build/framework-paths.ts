@@ -1,5 +1,5 @@
 import { existsSync, realpathSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 // Cli は frontend・backend・core の3パッケージを依存として持ち、ビルドと dev の
 // 指揮にあたって各パッケージの入口ファイルをファイルパスで指す。配置は
@@ -69,6 +69,7 @@ export interface FrameworkEntries {
   i18n: string;
   images: string;
   internal: string;
+  internalContent: string;
   markdown: string;
   node: string;
   sqlite: string;
@@ -104,6 +105,7 @@ export function frameworkEntries(start: string = import.meta.dirname): Framework
     images: entryFile(here, ["images"]),
     index: entryFile(here, ["index"]),
     internal: entryFile(here, ["internal"]),
+    internalContent: entryFile(here, ["internal", "content"]),
     markdown: entryFile(here, ["render", "markdown"]),
     node: entryFile(here, ["server", "node"]),
     sqlite: entryFile(here, ["sqlite", "store"]),
@@ -128,6 +130,10 @@ export function frameworkAlias(
     { find: /^@kamski-js\/frontend\/node$/u, replacement: framework.node },
     { find: /^@kamski-js\/frontend\/testing$/u, replacement: framework.testing },
     { find: /^@kamski-js\/frontend\/internal$/u, replacement: framework.internal },
+    {
+      find: /^@kamski-js\/frontend\/internal\/content$/u,
+      replacement: framework.internalContent,
+    },
     { find: /^@kamski-js\/frontend\/sqlite$/u, replacement: framework.sqlite },
     { find: /^@kamski-js\/frontend$/u, replacement: framework.index },
     { find: /^@kamski-js\/core\/internal$/u, replacement: framework.coreInternal },
@@ -142,4 +148,36 @@ export function frameworkAlias(
     );
   }
   return alias;
+}
+
+export const PREACT_DEDUPE: readonly string[] = [
+  "preact",
+  "preact/hooks",
+  "@preact/signals",
+  "@preact/signals-core",
+];
+
+const ENTRY_SUBDIRS: ReadonlySet<string> = new Set(["client", "internal", "server", "sqlite"]);
+
+export function frameworkRoots(alias: readonly FrameworkAlias[]): string[] {
+  const roots = new Set<string>();
+  for (const entry of alias) {
+    const parent = dirname(entry.replacement),
+      root = ENTRY_SUBDIRS.has(basename(parent)) ? dirname(parent) : parent;
+    if (root.length > 1) {
+      roots.add(root);
+    }
+  }
+  return [...roots];
+}
+
+export function frameworkModuleSideEffects(
+  alias: readonly FrameworkAlias[],
+): (id: string) => boolean {
+  const prefixes = frameworkRoots(alias).map((root) => `${root}/`);
+  return (id: string): boolean => {
+    const query = id.indexOf("?"),
+      path = query === -1 ? id : id.slice(0, query);
+    return !prefixes.some((prefix) => path.startsWith(prefix));
+  };
 }

@@ -12,7 +12,7 @@ import type {
   ImageManifestEntry,
   ImageTransformer,
   KamskiConfig,
-} from "@kamski-js/frontend/internal";
+} from "@kamski-js/frontend/internal/build";
 import { defaultImageTransformer, imageFormatFromPath } from "@kamski-js/frontend/images";
 
 const DEFAULT_IMAGE_WIDTHS: readonly number[] = [320, 640, 960, 1280];

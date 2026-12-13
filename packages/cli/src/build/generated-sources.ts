@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { OpenApiOptions } from "@kamski-js/core";
-import { islandNameFromFile } from "@kamski-js/frontend/internal";
+import { islandNameFromFile } from "@kamski-js/frontend/internal/build";
 
 export function feedsSource(feedsFiles: string[]): string[] {
   if (feedsFiles.length === 0) {

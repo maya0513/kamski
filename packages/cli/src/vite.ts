@@ -1,4 +1,4 @@
-import type { Plugin, UserConfig } from "vite-plus";
+import type { Plugin, UserConfig } from "vite";
 
 export function kamskiPlugin(): Plugin {
   return {

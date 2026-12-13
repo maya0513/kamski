@@ -4,14 +4,16 @@ import type { DevContext } from "./dev-context.ts";
 import {
   MIME_TYPES,
   applyStaticHeaders,
-  parseHeadersFile,
   readFileOrNull,
-  staticContentSecurityPolicy,
   staticFileCandidates,
   textHeaders,
   textResponse,
+} from "@kamski-js/frontend/internal/dev";
+import {
+  parseHeadersFile,
+  staticContentSecurityPolicy,
   type StaticHeaderRule,
-} from "@kamski-js/frontend/internal";
+} from "@kamski-js/frontend/internal/build";
 
 export function sendText(res: ServerResponse, status: number, body: string): void {
   res.writeHead(status, textHeaders());

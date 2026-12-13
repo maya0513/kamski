@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { headersFileRules } from "@kamski-js/frontend/internal";
+import { headersFileRules } from "@kamski-js/frontend/internal/build";
 import { writeTrackedFile } from "@kamski-js/core/node";
 
 function userManagedHeaders(source: string): Set<string> {

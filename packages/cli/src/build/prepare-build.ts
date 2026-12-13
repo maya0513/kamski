@@ -31,7 +31,7 @@ import {
   type KamskiConfig,
   resolveConfig,
   type RouteManifest,
-} from "@kamski-js/frontend/internal";
+} from "@kamski-js/frontend/internal/build";
 
 export async function loadAppConfig(root: string): Promise<KamskiConfig> {
   const configFile = join(root, "kamski.config.ts");

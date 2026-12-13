@@ -9,7 +9,7 @@ import {
   type ServerEntryModule,
   staticContentSecurityPolicy,
   writeBuildManifest,
-} from "@kamski-js/frontend/internal";
+} from "@kamski-js/frontend/internal/build";
 import {
   buildClientLoader,
   clientIslandFiles,

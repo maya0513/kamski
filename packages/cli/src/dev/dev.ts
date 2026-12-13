@@ -3,10 +3,10 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import prefresh from "@prefresh/vite";
-import { createServer as createViteServer, type ViteDevServer } from "vite-plus";
+import { createServer as createViteServer, type ViteDevServer } from "vite";
 import { pageCacheGenerationId } from "../build/page-cache-source.ts";
-import { frameworkAlias, frameworkEntries } from "../build/framework-paths.ts";
-import { resolveConfig } from "@kamski-js/frontend/internal";
+import { frameworkAlias, frameworkEntries, PREACT_DEDUPE } from "../build/framework-paths.ts";
+import { resolveConfig } from "@kamski-js/frontend/internal/build";
 import { prepareWorkDir, restoreCloudflareState } from "../server/cloudflare-files.ts";
 import { buildPass } from "./dev-build.ts";
 import type { DevContext, DevServer, StartDevServerOptions } from "./dev-context.ts";
@@ -224,7 +224,7 @@ async function startListening(
       oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
       plugins: [await prefresh()],
       publicDir: false,
-      resolve: { alias: frameworkAlias(framework, null) },
+      resolve: { alias: frameworkAlias(framework, null), dedupe: [...PREACT_DEDUPE] },
       root,
       server: {
         ws: { server: http },

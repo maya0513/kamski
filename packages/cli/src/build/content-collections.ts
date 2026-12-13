@@ -17,10 +17,12 @@ import {
   type AnyCollectionDefinition,
   assertCollectionsModule,
   type CollectionsDefinition,
-  parseFrontmatter,
-  renderMarkdown,
-  type ResolvedI18nConfig,
-} from "@kamski-js/frontend/internal";
+} from "@kamski-js/frontend/internal/content";
+import type { ResolvedI18nConfig } from "@kamski-js/frontend/internal/build";
+import type {
+  parseFrontmatter as parseFrontmatterType,
+  renderMarkdown as renderMarkdownType,
+} from "@kamski-js/frontend/internal/markdown";
 
 export interface CollectedEntry {
   id: string;
@@ -89,6 +91,13 @@ function parseDataValue(source: string, displayFile: string, extension: string):
   }
 }
 
+interface MarkdownModule {
+  parseFrontmatter: typeof parseFrontmatterType;
+  renderMarkdown: typeof renderMarkdownType;
+}
+
+let markdownModule: Promise<MarkdownModule> | null = null;
+
 async function readEntry(args: {
   root: string;
   collection: string;
@@ -100,6 +109,8 @@ async function readEntry(args: {
   const displayFile = `${definition.dir}/${file}`;
   const source = await readFile(join(root, definition.dir, file), "utf8");
   if (definition.type === "content") {
+    markdownModule ??= import("@kamski-js/frontend/internal/markdown");
+    const { parseFrontmatter, renderMarkdown } = await markdownModule;
     const { data, body } = parseFrontmatter(source, displayFile);
     const identity = entryIdentity({
       collection,
@@ -315,7 +326,7 @@ export function contentModuleSource(
   const head =
     content === null
       ? "// kamski build が生成するコンテンツアクセス。手で編集しないこと。\n" +
-        'import { createContentAccess } from "@kamski-js/frontend/internal";\n' +
+        'import { createContentAccess } from "@kamski-js/frontend/internal/content";\n' +
         'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/frontend/content";\n\n' +
         "type Collections = Record<string, never>;\n\n" +
         "const access = createContentAccess<Collections>({});\n\n" +
@@ -323,7 +334,7 @@ export function contentModuleSource(
         "export type Entry<Name extends CollectionName> = CollectionEntry<Collections, Name>;\n"
       : "// kamski build が生成するコンテンツアクセス。手で編集しないこと。\n" +
         `import type collections from "../${contentFile}";\n` +
-        'import { createContentAccess } from "@kamski-js/frontend/internal";\n' +
+        'import { createContentAccess } from "@kamski-js/frontend/internal/content";\n' +
         'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/frontend/content";\n\n' +
         `const access = createContentAccess<typeof collections>(${JSON.stringify(content)}${i18n === undefined ? "" : `, ${JSON.stringify({ defaultLocale: i18n.defaultLocale, locales: i18n.locales, missingContent: i18n.missingContent })}`});\n\n` +
         "export type CollectionName = CollectionNameOf<typeof collections>;\n\n" +

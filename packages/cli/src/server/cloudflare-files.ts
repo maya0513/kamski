@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
-import { cp, mkdir, readdir, rename, rm } from "node:fs/promises";
+import { cp, link, mkdir, readdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { type KamskiConfig, parseHeadersFile } from "@kamski-js/frontend/internal";
+import { type KamskiConfig, parseHeadersFile } from "@kamski-js/frontend/internal/build";
 import {
   cloudflareConfigSource,
   cloudflarePackageJsonSource,
@@ -81,6 +81,30 @@ export async function prepareWorkDir(workDir: string): Promise<string | null> {
   return stash;
 }
 
+export async function linkOrCopyTree(
+  source: string,
+  target: string,
+  linkFile: (existingPath: string, newPath: string) => Promise<void> = link,
+): Promise<void> {
+  await mkdir(target, { recursive: true });
+  const entries = await readdir(source, { withFileTypes: true });
+  await Promise.all(
+    entries.map(async (entry) => {
+      const from = join(source, entry.name),
+        to = join(target, entry.name);
+      if (entry.isDirectory()) {
+        await linkOrCopyTree(from, to, linkFile);
+      } else if (entry.isFile()) {
+        await linkFile(from, to).catch(async () => {
+          await cp(from, to);
+        });
+      } else {
+        await cp(from, to, { dereference: true, recursive: true });
+      }
+    }),
+  );
+}
+
 export async function writeCloudflareOutput(args: {
   workDir: string;
   root: string;
@@ -132,7 +156,7 @@ export async function writeCloudflareOutput(args: {
   const assetsDir = join(dir, declaration.assets.directory);
   await rm(assetsDir, { force: true, recursive: true });
   await (args.assetsSourceDir !== undefined && existsSync(args.assetsSourceDir)
-    ? cp(args.assetsSourceDir, assetsDir, { dereference: true, recursive: true })
+    ? linkOrCopyTree(args.assetsSourceDir, assetsDir)
     : mkdir(assetsDir, { recursive: true }));
   await restoreCloudflareState(args.workDir, args.stash ?? null);
 }
