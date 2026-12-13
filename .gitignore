@@ -12,3 +12,4 @@ packages/frontend/test/.tmp-*/
 !.env.example
 .dev.vars*
 .kamski-cloudflare-stash/
+.local/

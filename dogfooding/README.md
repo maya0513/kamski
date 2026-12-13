@@ -179,13 +179,11 @@ directory:
 pnpm --filter @kamski-dogfooding/shop run build
 cd dogfooding/shop/.kamski/internal/cloudflare
 pnpm install   # first time in the generated directory only
-pnpm exec cf deploy --secrets-file ~/kamski-shop-secrets.env
+pnpm exec cf deploy --secrets-file <secrets-file>
 ```
 
-The secrets file holds one `NAME=value` line per Worker secret and lives
-outside the repository (`~/kamski-shop-secrets.env`,
-`~/kamski-admin-secrets.env`, and `~/kamski-library-secrets.env` on the
-deploying machine). `shop` and `admin` each take `SESSION_SECRET`,
+The secrets file holds one `NAME=value` line per Worker secret. `shop`
+and `admin` each take `SESSION_SECRET`,
 `DEMO_ADMIN_PASSWORD`, and `DEMO_MEMBER_PASSWORD` (admin also takes
 `DEMO_VIEWER_PASSWORD`, and both accept an optional
 `SESSION_SECRET_PREVIOUS` during a secret rotation); `library` takes
