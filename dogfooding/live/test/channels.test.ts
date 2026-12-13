@@ -98,7 +98,9 @@ describe("channel event streams", () => {
   it("rejects an unknown channel and a bad since value", async () => {
     const app = makeApp();
     expect((await app.dispatch(eventRequest("/api/channels/radio/events"))).status).toBe(400);
-    expect((await app.dispatch(eventRequest("/api/channels/gate/events?since=-1"))).status).toBe(400);
+    expect((await app.dispatch(eventRequest("/api/channels/gate/events?since=-1"))).status).toBe(
+      400,
+    );
     expect((await app.dispatch(eventRequest("/api/board/events?since=abc"))).status).toBe(400);
   });
 

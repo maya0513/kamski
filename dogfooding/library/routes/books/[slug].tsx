@@ -1,25 +1,29 @@
-import { definePage, notFound, withCacheTags, type LoadContext, type PageProps } from "@kamski-js/frontend";
+import {
+  definePage,
+  notFound,
+  withCacheTags,
+  type LoadContext,
+  type PageProps,
+} from "@kamski-js/frontend";
 import { sweepExpiredHolds } from "../../circulation.ts";
 import { bookView } from "../../endpoints/books.ts";
 import BookActions from "../../islands/BookActions.tsx";
 import type { AppCtx } from "../../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssr",
-cache: { tags: ["books"], ttlSeconds: 60 },
-load({ ctx, params }: LoadContext<AppCtx>) {
-  sweepExpiredHolds(ctx.circulation, ctx.today());
-  const book = ctx.books.find((entry) => entry.slug === params.slug);
-  if (book === undefined) {
-    return notFound();
-  }
-  return withCacheTags(
-    { book: bookView(ctx.circulation, book), generatedAt: Date.now() },
-    [`book:${book.slug}`],
-  );
-},
-title: (props): string =>
-  `${props.book.title} — Maple Street Library`,
+  render: "server",
+  cache: { tags: ["books"], ttlSeconds: 60 },
+  load({ ctx, params }: LoadContext<AppCtx>) {
+    sweepExpiredHolds(ctx.circulation, ctx.today());
+    const book = ctx.books.find((entry) => entry.slug === params.slug);
+    if (book === undefined) {
+      return notFound();
+    }
+    return withCacheTags({ book: bookView(ctx.circulation, book), generatedAt: Date.now() }, [
+      `book:${book.slug}`,
+    ]);
+  },
+  title: (props): string => `${props.book.title} — Maple Street Library`,
 });
 
 export default function BookPage(props: PageProps<typeof page>) {
@@ -54,8 +58,8 @@ export default function BookPage(props: PageProps<typeof page>) {
       <p>{book.summary}</p>
       <BookActions slug={book.slug} />
       <p>
-        Availability as of {props.generatedAt}. This page is cached with the tags "books" and
-        "book:{book.slug}"; borrowing, returning, and reserving invalidate both.
+        Availability as of {props.generatedAt}. This page is cached with the tags "books" and "book:
+        {book.slug}"; borrowing, returning, and reserving invalidate both.
       </p>
     </main>
   );

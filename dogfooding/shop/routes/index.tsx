@@ -2,16 +2,16 @@ import { definePage, Image, type LoadContext, type PageProps } from "@kamski-js/
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssr",
-async load({ ctx }: LoadContext<AppCtx>) {
-  const stock = await ctx.db.stockLevels();
-  return {
-    featuredProducts: ctx.products
-      .map((product) => ({ ...product, stock: stock[product.slug] as number }))
-      .filter((product) => product.stock > 0)
-      .slice(0, 3),
-  };
-},
+  render: "server",
+  async load({ ctx }: LoadContext<AppCtx>) {
+    const stock = await ctx.db.stockLevels();
+    return {
+      featuredProducts: ctx.products
+        .map((product) => ({ ...product, stock: stock[product.slug] as number }))
+        .filter((product) => product.stock > 0)
+        .slice(0, 3),
+    };
+  },
 });
 
 export default function Home(props: PageProps<typeof page>) {

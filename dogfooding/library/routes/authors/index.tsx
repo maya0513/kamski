@@ -3,7 +3,7 @@ import { definePage } from "@kamski-js/frontend";
 import { authors } from "../../data.ts";
 
 export const page = definePage({
-mode: "ssg",
+  render: "static",
 });
 
 export default function Authors() {

@@ -10,21 +10,25 @@ const hikeOutput = v.object({
   slug: v.string(),
 });
 
-const apiKeyRequirement = defineRequirement<string, AppCtx>("api-key", (request, appCtx) => {
-  if (request.headers.get("x-api-key") !== appCtx.apiKey) {
-    return { ok: false, response: json(401, { error: "unauthorized" }) };
-  }
-  return { ok: true, value: "api-key" };
-}, {
-  openapi: {
-    description: "Requires the API key header.",
-    responses: { 401: v.object({ error: v.literal("unauthorized") }) },
-    securityScheme: {
-      name: "apiKey",
-      scheme: { in: "header", name: "x-api-key", type: "apiKey" },
+const apiKeyRequirement = defineRequirement<string, AppCtx>(
+  "api-key",
+  (request, appCtx) => {
+    if (request.headers.get("x-api-key") !== appCtx.apiKey) {
+      return { ok: false, response: json(401, { error: "unauthorized" }) };
+    }
+    return { ok: true, value: "api-key" };
+  },
+  {
+    openapi: {
+      description: "Requires the API key header.",
+      responses: { 401: v.object({ error: v.literal("unauthorized") }) },
+      securityScheme: {
+        name: "apiKey",
+        scheme: { in: "header", name: "x-api-key", type: "apiKey" },
+      },
     },
   },
-});
+);
 
 export const listHikes = defineEndpoint(
   {

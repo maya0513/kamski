@@ -6,25 +6,25 @@ import ReservationActions from "../islands/ReservationActions.tsx";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssr",
-async load({ ctx, request }: LoadContext<AppCtx>) {
-  const guard = await ctx.sessions.requireSession(request, "/login");
-  if (!guard.ok) {
-    return redirect(guard.redirectTo);
-  }
-  sweepExpiredHolds(ctx.circulation, ctx.today());
-  const userId = guard.session.data.userId;
-  return {
-    loans: ctx.circulation.loans
-      .filter((loan) => loan.userId === userId)
-      .map((loan) => loanView(loan, ctx.books, ctx.today())),
-    name: guard.session.data.name,
-    reservations: ctx.circulation.reservations
-      .filter((reservation) => reservation.userId === userId)
-      .map((reservation) => reservationView(ctx.circulation, reservation, ctx.books)),
-    role: guard.session.data.role,
-  };
-},
+  render: "server",
+  async load({ ctx, request }: LoadContext<AppCtx>) {
+    const guard = await ctx.sessions.requireSession(request, "/login");
+    if (!guard.ok) {
+      return redirect(guard.redirectTo);
+    }
+    sweepExpiredHolds(ctx.circulation, ctx.today());
+    const userId = guard.session.data.userId;
+    return {
+      loans: ctx.circulation.loans
+        .filter((loan) => loan.userId === userId)
+        .map((loan) => loanView(loan, ctx.books, ctx.today())),
+      name: guard.session.data.name,
+      reservations: ctx.circulation.reservations
+        .filter((reservation) => reservation.userId === userId)
+        .map((reservation) => reservationView(ctx.circulation, reservation, ctx.books)),
+      role: guard.session.data.role,
+    };
+  },
 });
 
 export default function Account(props: PageProps<typeof page>) {

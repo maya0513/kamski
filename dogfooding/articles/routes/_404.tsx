@@ -3,7 +3,7 @@ import { definePage } from "@kamski-js/frontend";
 import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
 
 export const page = definePage({
-title: (props: { locale: Locale }): string => t(props.locale, "notFoundTitle"),
+  title: (props: { locale: Locale }): string => t(props.locale, "notFoundTitle"),
 });
 
 export default function NotFound(props: { locale: Locale }) {

@@ -1,18 +1,25 @@
-import { definePage, Image, notFound, type LoadContext, type StaticPathsContext, type PageProps } from "@kamski-js/frontend";
+import {
+  definePage,
+  Image,
+  notFound,
+  type LoadContext,
+  type StaticPathsContext,
+  type PageProps,
+} from "@kamski-js/frontend";
 import type { AppCtx } from "../../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssg",
-getStaticPaths({ ctx }: StaticPathsContext<AppCtx>) {
-  return ctx.products.map((product) => ({ params: { slug: product.slug } }));
-},
-load({ ctx, params }: LoadContext<AppCtx>) {
-  const product = ctx.products.find((entry) => entry.slug === params.slug);
-  if (product === undefined) {
-    return notFound();
-  }
-  return { product };
-},
+  render: "static",
+  getStaticPaths({ ctx }: StaticPathsContext<AppCtx>) {
+    return ctx.products.map((product) => ({ params: { slug: product.slug } }));
+  },
+  load({ ctx, params }: LoadContext<AppCtx>) {
+    const product = ctx.products.find((entry) => entry.slug === params.slug);
+    if (product === undefined) {
+      return notFound();
+    }
+    return { product };
+  },
 });
 
 export default function ProductPage(props: PageProps<typeof page>) {

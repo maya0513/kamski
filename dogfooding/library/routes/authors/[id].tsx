@@ -1,21 +1,26 @@
-import { definePage, notFound, type LoadContext, type StaticPathsContext, type PageProps } from "@kamski-js/frontend";
+import {
+  definePage,
+  notFound,
+  type LoadContext,
+  type StaticPathsContext,
+  type PageProps,
+} from "@kamski-js/frontend";
 import { authors, booksByAuthor } from "../../data.ts";
 import type { AppCtx } from "../../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssg",
-getStaticPaths(_context: StaticPathsContext<AppCtx>) {
-  return authors.map((author) => ({ params: { id: author.id } }));
-},
-load({ params }: LoadContext<AppCtx>) {
-  const author = authors.find((entry) => entry.id === params.id);
-  if (author === undefined) {
-    return notFound();
-  }
-  return { author, books: booksByAuthor(author.id) };
-},
-title: (props): string =>
-  `${props.author.name} — Maple Street Library`,
+  render: "static",
+  getStaticPaths(_context: StaticPathsContext<AppCtx>) {
+    return authors.map((author) => ({ params: { id: author.id } }));
+  },
+  load({ params }: LoadContext<AppCtx>) {
+    const author = authors.find((entry) => entry.id === params.id);
+    if (author === undefined) {
+      return notFound();
+    }
+    return { author, books: booksByAuthor(author.id) };
+  },
+  title: (props): string => `${props.author.name} — Maple Street Library`,
 });
 
 export default function AuthorPage(props: PageProps<typeof page>) {

@@ -1,10 +1,10 @@
 import { definePage } from "@kamski-js/frontend";
 
 export const page = definePage({
-mode: "ssr",
-load(): never {
-  throw new Error("the crash drill page always fails");
-},
+  render: "server",
+  load(): never {
+    throw new Error("the crash drill page always fails");
+  },
 });
 
 export default function CrashPage() {

@@ -4,7 +4,7 @@ import ChannelFeed from "../islands/ChannelFeed.tsx";
 import ShiftSummary from "../islands/ShiftSummary.tsx";
 
 export const page = definePage({
-mode: "ssr",
+  render: "server",
 });
 
 export default function ChannelsPage() {

@@ -22,7 +22,14 @@ export default defineEndpoint(
   {
     auth: "public",
     errors: {
-      400: v.object({ error: v.union([v.literal("unknown_product"), v.literal("unknown_coupon"), v.literal("coupon_minimum")]), slug: v.optional(v.string()) }),
+      400: v.object({
+        error: v.union([
+          v.literal("unknown_product"),
+          v.literal("unknown_coupon"),
+          v.literal("coupon_minimum"),
+        ]),
+        slug: v.optional(v.string()),
+      }),
       409: v.object({ error: v.literal("coupon_exhausted") }),
     },
     input: {

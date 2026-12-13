@@ -12,7 +12,18 @@ export default defineEndpoint(
   {
     auth: { requires: [sessionRequirement, csrfRequirement] },
     errors: {
-      400: v.union([v.object({ error: v.literal("batch_too_large"), field: v.literal("photos"), maxTotalBytes: v.number() }), v.object({ error: v.literal("unreadable_image"), field: v.literal("photos"), photoName: v.string() })]),
+      400: v.union([
+        v.object({
+          error: v.literal("batch_too_large"),
+          field: v.literal("photos"),
+          maxTotalBytes: v.number(),
+        }),
+        v.object({
+          error: v.literal("unreadable_image"),
+          field: v.literal("photos"),
+          photoName: v.string(),
+        }),
+      ]),
     },
     input: {
       body: multipart(

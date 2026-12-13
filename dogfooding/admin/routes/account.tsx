@@ -2,18 +2,18 @@ import { definePage, type LoadContext, type PageProps, redirect } from "@kamski-
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssr",
-async load({ ctx, request }: LoadContext<AppCtx>) {
-  const guard = await ctx.sessions.requireSession(request, "/login");
-  if (!guard.ok) {
-    return redirect(guard.redirectTo);
-  }
-  return {
-    id: guard.session.data.userId,
-    name: guard.session.data.name,
-    role: guard.session.data.role,
-  };
-},
+  render: "server",
+  async load({ ctx, request }: LoadContext<AppCtx>) {
+    const guard = await ctx.sessions.requireSession(request, "/login");
+    if (!guard.ok) {
+      return redirect(guard.redirectTo);
+    }
+    return {
+      id: guard.session.data.userId,
+      name: guard.session.data.name,
+      role: guard.session.data.role,
+    };
+  },
 });
 
 export default function Account(props: PageProps<typeof page>) {

@@ -3,14 +3,14 @@ import type { AppCtx } from "../kamski.server.ts";
 import FinishedToggle from "../islands/FinishedToggle.tsx";
 
 export const page = definePage({
-mode: "ssg",
-load({ ctx }: LoadContext<AppCtx>) {
-  return {
-    books: ctx.books,
-    finished: ctx.books.filter((book) => book.finished).length,
-    total: ctx.books.length,
-  };
-},
+  render: "static",
+  load({ ctx }: LoadContext<AppCtx>) {
+    return {
+      books: ctx.books,
+      finished: ctx.books.filter((book) => book.finished).length,
+      total: ctx.books.length,
+    };
+  },
 });
 
 export default function Home(props: PageProps<typeof page>) {

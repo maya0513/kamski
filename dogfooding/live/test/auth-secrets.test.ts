@@ -1,4 +1,9 @@
-import { createMemorySessionStore, defineDeferredSessionManager, lookupEnv, resolveSecret } from "@kamski-js/backend";
+import {
+  createMemorySessionStore,
+  defineDeferredSessionManager,
+  lookupEnv,
+  resolveSecret,
+} from "@kamski-js/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sessionSecretSpec } from "../secrets.ts";
 import { createCtx } from "../kamski.server.ts";
@@ -21,7 +26,9 @@ describe("session secret declaration", () => {
   it("names SESSION_SECRET and carries a development default of at least 32 bytes", () => {
     expect(sessionSecretSpec.name).toBe("SESSION_SECRET");
     expect(sessionSecretSpec.developmentDefault).toContain("development");
-    expect(new TextEncoder().encode(sessionSecretSpec.developmentDefault).length).toBeGreaterThanOrEqual(32);
+    expect(
+      new TextEncoder().encode(sessionSecretSpec.developmentDefault).length,
+    ).toBeGreaterThanOrEqual(32);
   });
 });
 

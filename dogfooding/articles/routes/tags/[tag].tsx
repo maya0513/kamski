@@ -1,25 +1,31 @@
-import { definePage, notFound, type LoadContext, type StaticPathsContext, type PageProps } from "@kamski-js/frontend";
+import {
+  definePage,
+  notFound,
+  type LoadContext,
+  type StaticPathsContext,
+  type PageProps,
+} from "@kamski-js/frontend";
 import { allTags, articlesByTag } from "../../data.ts";
 import { ArticleList } from "../../components/ArticleList.tsx";
 import { localizedPath, t, type Locale } from "../../.kamski/i18n.ts";
 
 export const page = definePage({
-mode: "ssg",
-getStaticPaths({ locale }: StaticPathsContext<unknown, Locale>) {
-  return allTags(locale).map((summary) => ({ params: { tag: summary.tag } }));
-},
-load({ locale, params }: LoadContext<unknown, Locale>) {
-  const tag = params.tag ?? "";
-  const articles = articlesByTag(tag, locale);
-  if (articles.length === 0) {
-    return notFound();
-  }
-  return { articles, locale, tag };
-},
-title: (props): string => `#${props.tag} — Field Notes`,
-meta: (props) => ({
-  description: t(props.locale, "tagDescription", { tag: props.tag }),
-}),
+  render: "static",
+  getStaticPaths({ locale }: StaticPathsContext<unknown, Locale>) {
+    return allTags(locale).map((summary) => ({ params: { tag: summary.tag } }));
+  },
+  load({ locale, params }: LoadContext<unknown, Locale>) {
+    const tag = params.tag ?? "";
+    const articles = articlesByTag(tag, locale);
+    if (articles.length === 0) {
+      return notFound();
+    }
+    return { articles, locale, tag };
+  },
+  title: (props): string => `#${props.tag} — Field Notes`,
+  meta: (props) => ({
+    description: t(props.locale, "tagDescription", { tag: props.tag }),
+  }),
 });
 
 export default function TagPage(props: PageProps<typeof page>) {

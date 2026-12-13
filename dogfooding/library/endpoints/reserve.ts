@@ -10,7 +10,14 @@ export default defineEndpoint(
     auth: { requires: [sessionRequirement, csrfRequirement, memberRequirement] },
     errors: {
       404: v.object({ error: v.literal("book_not_found") }),
-      409: v.object({ error: v.union([v.literal("already_on_loan"), v.literal("already_reserved"), v.literal("reservation_limit_reached"), v.literal("available_to_borrow")]) }),
+      409: v.object({
+        error: v.union([
+          v.literal("already_on_loan"),
+          v.literal("already_reserved"),
+          v.literal("reservation_limit_reached"),
+          v.literal("available_to_borrow"),
+        ]),
+      }),
     },
     input: { params: v.object({ slug: v.string({ minLength: 1 }) }) },
     method: "POST",

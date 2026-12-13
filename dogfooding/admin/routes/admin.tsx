@@ -3,27 +3,27 @@ import AdminActions from "../islands/AdminActions.tsx";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssr",
-async load({ ctx, request }: LoadContext<AppCtx>) {
-  const guard = await ctx.sessions.requireSession(request, "/login");
-  if (!guard.ok) {
-    return redirect(guard.redirectTo);
-  }
-  if (guard.session.data.role !== "admin") {
-    return redirect("/");
-  }
-  return {
-    activeRecords: ctx.records.filter((record) => record.status === "active").length,
-    audit: [...ctx.auditLog].reverse().slice(0, 10),
-    errors: ctx.hookStats.errors,
-    log: [...ctx.responseLog],
-    records: ctx.records.length,
-    requests: ctx.hookStats.requests,
-    responses: ctx.hookStats.responses,
-    userList: ctx.users.map((user) => ({ email: user.email, id: user.id, role: user.role })),
-    users: ctx.users.length,
-  };
-},
+  render: "server",
+  async load({ ctx, request }: LoadContext<AppCtx>) {
+    const guard = await ctx.sessions.requireSession(request, "/login");
+    if (!guard.ok) {
+      return redirect(guard.redirectTo);
+    }
+    if (guard.session.data.role !== "admin") {
+      return redirect("/");
+    }
+    return {
+      activeRecords: ctx.records.filter((record) => record.status === "active").length,
+      audit: [...ctx.auditLog].reverse().slice(0, 10),
+      errors: ctx.hookStats.errors,
+      log: [...ctx.responseLog],
+      records: ctx.records.length,
+      requests: ctx.hookStats.requests,
+      responses: ctx.hookStats.responses,
+      userList: ctx.users.map((user) => ({ email: user.email, id: user.id, role: user.role })),
+      users: ctx.users.length,
+    };
+  },
 });
 
 export default function Admin(props: PageProps<typeof page>) {

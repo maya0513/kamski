@@ -5,10 +5,10 @@ import DeskStats from "../islands/DeskStats.tsx";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
-mode: "ssr",
-load({ ctx }: LoadContext<AppCtx>) {
-  return { posts: ctx.posts };
-},
+  render: "server",
+  load({ ctx }: LoadContext<AppCtx>) {
+    return { posts: ctx.posts };
+  },
 });
 
 export default function Home(props: PageProps<typeof page>) {

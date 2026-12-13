@@ -9,20 +9,21 @@ export const siteUrl = "https://field-notes.example";
 export const PAGE_SIZE = 5;
 
 export function sortedArticles(locale: Locale = "en"): Article[] {
-  return [...getCollection("articles", locale)].sort((a, b) => b.data.date.localeCompare(a.data.date));
+  return [...getCollection("articles", locale)].sort((a, b) =>
+    b.data.date.localeCompare(a.data.date),
+  );
 }
 
 export function sortedAuthors(locale: Locale = "en"): Author[] {
-  return [...getCollection("authors", locale)].sort((a, b) => a.data.name.localeCompare(b.data.name, locale));
+  return [...getCollection("authors", locale)].sort((a, b) =>
+    a.data.name.localeCompare(b.data.name, locale),
+  );
 }
 
 // The path builders are typed from the generated route table
 // (`.kamski/types.d.ts`): renaming a dynamic route breaks these
 // signatures at typecheck time instead of producing dead links.
-export function articlePath(
-  article: Article,
-  locale: Locale = "en",
-): string {
+export function articlePath(article: Article, locale: Locale = "en"): string {
   const path: `/articles/${RouteParams<"/articles/[slug]">["slug"]}` = `/articles/${article.id}`;
   return localizedPath(path, locale);
 }

@@ -11,21 +11,21 @@ import {
 import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
 
 export const page = definePage({
-mode: "ssg",
-title: (props): string => t(props.locale, "siteTitle"),
-meta: (props) => ({
-  description: t(props.locale, "homeDescription"),
-}),
-load({ locale }: LoadContext<unknown, Locale>) {
-  const all = sortedArticles(locale);
-  return {
-    articles: all.slice(0, 3),
-    authors: authorSummaries(locale),
-    locale,
-    tags: allTags(locale),
-    total: all.length,
-  };
-},
+  render: "static",
+  title: (props): string => t(props.locale, "siteTitle"),
+  meta: (props) => ({
+    description: t(props.locale, "homeDescription"),
+  }),
+  load({ locale }: LoadContext<unknown, Locale>) {
+    const all = sortedArticles(locale);
+    return {
+      articles: all.slice(0, 3),
+      authors: authorSummaries(locale),
+      locale,
+      tags: allTags(locale),
+      total: all.length,
+    };
+  },
 });
 
 export default function Home(props: PageProps<typeof page>) {

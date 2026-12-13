@@ -4,7 +4,9 @@ import config from "../kamski.config.ts";
 import serverDeclaration25, { createCtx } from "../kamski.server.ts";
 import { bindSessionEnv, sessionStore } from "../sessions.ts";
 
-const pageCacheStore = serverDeclaration25.pageCacheStore as NonNullable<typeof serverDeclaration25.pageCacheStore>;
+const pageCacheStore = serverDeclaration25.pageCacheStore as NonNullable<
+  typeof serverDeclaration25.pageCacheStore
+>;
 describe("app config", () => {
   it("declares the site, client navigation, OpenAPI, and the Workers bindings", () => {
     expect(config.title).toBe("Corner Shop");

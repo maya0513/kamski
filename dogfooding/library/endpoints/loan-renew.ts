@@ -11,7 +11,14 @@ export default defineEndpoint(
     errors: {
       403: v.object({ error: v.literal("forbidden") }),
       404: v.object({ error: v.literal("loan_not_found") }),
-      409: v.object({ error: v.union([v.literal("loan_not_active"), v.literal("loan_overdue"), v.literal("renewal_limit_reached"), v.literal("reserved_by_another_member")]) }),
+      409: v.object({
+        error: v.union([
+          v.literal("loan_not_active"),
+          v.literal("loan_overdue"),
+          v.literal("renewal_limit_reached"),
+          v.literal("reserved_by_another_member"),
+        ]),
+      }),
     },
     input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
     method: "POST",
