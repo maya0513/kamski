@@ -329,6 +329,52 @@ importers:
         specifier: ^4.173.1
         version: 4.173.1(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/browser@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
 
+  dogfooding/halls:
+    dependencies:
+      '@kamski-js/backend':
+        specifier: workspace:*
+        version: link:../../packages/backend
+      '@kamski-js/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@kamski-js/frontend':
+        specifier: workspace:*
+        version: link:../../packages/frontend
+      '@preact/signals':
+        specifier: ^2.12.0
+        version: 2.12.0(preact@11.3.0)
+      preact:
+        specifier: ^11.3.0
+        version: 11.3.0(preact-render-to-string@6.8.4)
+    devDependencies:
+      '@kamski-js/cli':
+        specifier: workspace:*
+        version: link:../../packages/cli
+      '@vitest/coverage-v8':
+        specifier: ^5.1.2
+        version: 5.1.2(@vitest/browser-preview@5.1.2)(@vitest/browser@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
+      cf:
+        specifier: ^1.1.0
+        version: 1.1.0(@types/node@26.6.12)
+      happy-dom:
+        specifier: ^21.0.4
+        version: 21.0.4
+      preact-render-to-string:
+        specifier: ^6.8.4
+        version: 6.8.4(preact@11.3.0)
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vite-plus:
+        specifier: ^1.10.0
+        version: 1.10.0(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/browser@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(oxlint-tsgolint@7.0.2009)(playwright@1.66.0)(typescript@7.0.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)(yaml@2.9.1)
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/browser@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      wrangler:
+        specifier: ^4.173.1
+        version: 4.173.1(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/browser@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
+
   dogfooding/interop-astro:
     dependencies:
       '@astrojs/node':

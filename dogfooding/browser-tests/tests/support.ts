@@ -8,6 +8,7 @@ export const accounts = {
   shop: { email: "mina@corner-shop.example", password: "awning" },
   upload: { email: "editor@photodesk.example", password: "darkroom" },
   library: { email: "mina@library.example", password: "reading-card" },
+  halls: { email: "mina@halls.example", password: "willow-branch" },
 } as const;
 
 export async function signIn(
