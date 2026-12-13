@@ -1,10 +1,10 @@
-import { Image, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { definePage, Image, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import type { AppCtx } from "../../kamski.server.ts";
 import AddToCart from "../../islands/AddToCart.tsx";
 
-export const mode = "ssr";
-
-export async function load({ ctx }: LoadContext<AppCtx>) {
+export const page = definePage({
+mode: "ssr",
+async load({ ctx }: LoadContext<AppCtx>) {
   const stock = await ctx.db.stockLevels();
   return {
     products: ctx.products.map((product) => ({
@@ -12,9 +12,10 @@ export async function load({ ctx }: LoadContext<AppCtx>) {
       stock: stock[product.slug] as number,
     })),
   };
-}
+},
+});
 
-export default function Products(props: LoadProps<typeof load>) {
+export default function Products(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>Products</h1>

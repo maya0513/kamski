@@ -1,3 +1,4 @@
+import { defineServer } from "@kamski-js/frontend";
 import type { SessionManager } from "@kamski-js/backend";
 import { zones, type Zone } from "./data.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./sessions.ts";
@@ -15,3 +16,4 @@ export function createCtx(env?: unknown): AppCtx {
   };
 }
 
+export default defineServer<AppCtx>({ createCtx });

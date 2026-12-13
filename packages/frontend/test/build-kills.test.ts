@@ -18,7 +18,7 @@ describe("buildApp feeds, navigation, and error flags", () => {
     await buildApp(app);
     const html = await readFile(join(app, "dist", "index.html"), "utf8");
     expect(html).toContain('<script type="module" src="/assets/client.js"></script>');
-    const entry = await readFile(join(app, ".kamski", "entry-client.tsx"), "utf8");
+    const entry = await readFile(join(app, ".kamski", "internal", "entry-client.tsx"), "utf8");
     expect(entry).toContain("installClientNavigation");
     const clientJs = await readFile(join(app, "dist", "assets", "client.js"), "utf8");
     expect(clientJs.trim().includes("\n")).toBe(false);
@@ -28,14 +28,14 @@ describe("buildApp feeds, navigation, and error flags", () => {
     const withError = await copyFixture("mini-throw");
     await buildApp(withError);
     const workerWith = await readFile(
-      join(withError, ".kamski", "cloudflare", "worker.ts"),
+      join(withError, ".kamski", "internal", "cloudflare", "worker.ts"),
       "utf8",
     );
     expect(workerWith).toContain("hasError: true");
     const withoutError = await copyFixture("mini-nav");
     await buildApp(withoutError);
     const workerWithout = await readFile(
-      join(withoutError, ".kamski", "cloudflare", "worker.ts"),
+      join(withoutError, ".kamski", "internal", "cloudflare", "worker.ts"),
       "utf8",
     );
     expect(workerWithout).toContain("hasError: false");

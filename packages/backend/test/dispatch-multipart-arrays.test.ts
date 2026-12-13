@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { createDispatcher, endpoint, multipart, v } from "../src/index.ts";
+import { createDispatcher, defineEndpoint, multipart, v } from "../src/index.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 
 const stringArray = v.array(v.string());
@@ -23,7 +23,7 @@ const batchOutput = v.object({
   title: v.string(),
 });
 
-const batch = endpoint(
+const batch = defineEndpoint(
   {
     auth: "public",
     input: { body: batchBody },

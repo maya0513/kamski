@@ -1,4 +1,4 @@
-import { endpoint, raw } from "@kamski-js/backend";
+import { defineEndpoint, raw } from "@kamski-js/backend";
 import { boardUpdates } from "../data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
@@ -14,7 +14,7 @@ export function boardSnapshot(ctx: Readonly<AppCtx>): string {
   return `${lines.join("\n")}\n`;
 }
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: "public",
     method: "GET",

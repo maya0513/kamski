@@ -1,11 +1,11 @@
-import type { Middleware } from "@kamski-js/frontend";
+import { defineMiddleware } from "@kamski-js/frontend";
 
 const legacyPaths = new Map([
   ["/feed", "/articles.xml"],
   ["/home", "/"],
 ]);
 
-const middleware: Middleware = async (request, next) => {
+export default defineMiddleware(async (request, next) => {
   const url = new URL(request.url);
   const legacy = legacyPaths.get(url.pathname);
   if (legacy !== undefined) {
@@ -14,6 +14,4 @@ const middleware: Middleware = async (request, next) => {
   const response = await next();
   response.headers.set("x-field-notes", "dogfooding");
   return response;
-};
-
-export default middleware;
+});

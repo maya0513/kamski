@@ -1,4 +1,4 @@
-import { endpoint, json, v } from "@kamski-js/backend";
+import { defineEndpoint, json, v } from "@kamski-js/backend";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const cartItemSchema = v.object({
@@ -18,7 +18,7 @@ export function couponErrorStatus(error: string): number {
   return error === "coupon_exhausted" ? 409 : 400;
 }
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: "public",
     errors: {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   createMemorySessionStore,
   createSessionManager,
-  endpoint,
+  defineEndpoint,
   multipart,
   raw,
   v,
@@ -20,7 +20,7 @@ interface Ctx {
   sessions: SessionManager<Data>;
 }
 
-const health = endpoint(
+const health = defineEndpoint(
   {
     auth: "public",
     method: "GET",
@@ -30,7 +30,7 @@ const health = endpoint(
   async () => ({ ok: true }),
 );
 
-const echo = endpoint(
+const echo = defineEndpoint(
   {
     auth: "public",
     input: { body: v.object({ text: v.string() }) },
@@ -45,7 +45,7 @@ const uploadBody = multipart(
   v.object({ note: v.string(), photo: v.file({ types: ["image/png"] }) }),
 );
 
-const upload = endpoint(
+const upload = defineEndpoint(
   {
     auth: "public",
     input: {
@@ -58,7 +58,7 @@ const upload = endpoint(
   async (input) => ({ note: input.body.note, size: input.body.photo.size }),
 );
 
-const cookiePlayground = endpoint(
+const cookiePlayground = defineEndpoint(
   {
     auth: "public",
     method: "GET",
@@ -78,7 +78,7 @@ const cookiePlayground = endpoint(
 function sessionEndpoints(sessions: SessionManager<Data>): Endpoint[] {
   const sessionReq = sessions.sessionRequirement(),
     csrfReq = sessions.csrfRequirement(sessionReq);
-  const login = endpoint(
+  const login = defineEndpoint(
     {
       auth: "public",
       input: { body: v.object({ userId: v.string() }) },
@@ -93,7 +93,7 @@ function sessionEndpoints(sessions: SessionManager<Data>): Endpoint[] {
       return withResponse({ userId: input.body.userId }, { setCookie: [setCookie, csrfSetCookie] });
     },
   );
-  const me = endpoint(
+  const me = defineEndpoint(
     {
       auth: { requires: [sessionReq] },
       method: "GET",
@@ -102,7 +102,7 @@ function sessionEndpoints(sessions: SessionManager<Data>): Endpoint[] {
     },
     async (_input, _ctx, [session]) => ({ userId: session.data.userId }),
   );
-  const logout = endpoint(
+  const logout = defineEndpoint(
     {
       auth: { requires: [sessionReq, csrfReq] },
       method: "POST",
@@ -114,7 +114,7 @@ function sessionEndpoints(sessions: SessionManager<Data>): Endpoint[] {
       return { ok: true };
     },
   );
-  const profile = endpoint(
+  const profile = defineEndpoint(
     {
       auth: { requires: [sessionReq, csrfReq] },
       input: { body: v.object({ name: v.string() }) },

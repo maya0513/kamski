@@ -1,4 +1,4 @@
-import { lookupEnv } from "./env-secrets.ts";
+import { lookupEnv } from "@kamski-js/backend";
 
 export interface PasswordCredential {
   passwordEnv: string;

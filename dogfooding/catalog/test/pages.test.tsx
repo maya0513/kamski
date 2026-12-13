@@ -5,16 +5,19 @@ import { describe, expect, it } from "vitest";
 import { createCtx } from "../kamski.server.ts";
 import NotFoundPage from "../routes/_404.tsx";
 import Layout from "../routes/_layout.tsx";
-import HomePage, { load as homeLoad } from "../routes/index.tsx";
-import ProductsPage, { load as productsLoad } from "../routes/products/index.tsx";
-import ProductPage, { getStaticPaths, load as productLoad } from "../routes/products/[slug].tsx";
-import CategoryPage, {
-  getStaticPaths as categoryPaths,
-  load as categoryLoad,
-  meta as categoryMeta,
-  mode as categoryMode,
-  title as categoryTitle,
-} from "../routes/categories/[slug].tsx";
+import HomePage, { page as pageDeclaration10 } from "../routes/index.tsx";
+const homeLoad = pageDeclaration10.load as NonNullable<typeof pageDeclaration10.load>;
+import ProductsPage, { page as pageDeclaration11 } from "../routes/products/index.tsx";
+const productsLoad = pageDeclaration11.load as NonNullable<typeof pageDeclaration11.load>;
+import ProductPage, { page as pageDeclaration12 } from "../routes/products/[slug].tsx";
+const getStaticPaths = pageDeclaration12.getStaticPaths as (...args: any[]) => { params: Record<string, string> }[];
+const productLoad = pageDeclaration12.load as NonNullable<typeof pageDeclaration12.load>;
+import CategoryPage, { page as pageDeclaration13 } from "../routes/categories/[slug].tsx";
+const categoryPaths = pageDeclaration13.getStaticPaths as (...args: any[]) => { params: Record<string, string> }[];
+const categoryLoad = pageDeclaration13.load as NonNullable<typeof pageDeclaration13.load>;
+const categoryMeta = pageDeclaration13.meta as (...args: any[]) => any;
+const categoryMode = pageDeclaration13.mode as NonNullable<typeof pageDeclaration13.mode>;
+const categoryTitle = pageDeclaration13.title as (...args: any[]) => any;
 import middleware from "../routes/_middleware.ts";
 
 describe("home page", () => {

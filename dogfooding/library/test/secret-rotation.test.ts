@@ -1,7 +1,5 @@
-import { createMemorySessionStore, createSessionManager } from "@kamski-js/backend";
+import { createMemorySessionStore, createSessionManager, defineDeferredSessionManager, resolvePreviousSecrets } from "@kamski-js/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDeferredSessions } from "../deferred-sessions.ts";
-import { resolvePreviousSecrets } from "../env-secrets.ts";
 
 const spec = { developmentDefault: "development-test-secret-0123456789", name: "SESSION_SECRET" };
 
@@ -54,9 +52,9 @@ describe("resolvePreviousSecrets", () => {
     const { csrfSetCookie, session, setCookie } = await oldManager.createSession({
       name: "Rin",
     });
-    const deferred = createDeferredSessions<{ name: string }>({
+    const deferred = defineDeferredSessionManager<{ name: string }>({
       cookieName: "test_session",
-      secretSpec: rotating,
+      secret: rotating,
       slidingExpiration: undefined,
       store,
       ttlSeconds: 3600,

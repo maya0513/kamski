@@ -1,7 +1,7 @@
-import { endpoint, v } from "@kamski-js/backend";
+import { defineEndpoint, v } from "@kamski-js/backend";
 import type { AppCtx } from "../notes.ts";
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: "public",
     method: "GET",

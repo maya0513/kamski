@@ -1,12 +1,13 @@
+import { defineServer } from "@kamski-js/frontend";
 import type { SessionManager } from "@kamski-js/backend";
-import type { RuntimeHooks } from "@kamski-js/frontend";
+import type { DispatchHooks } from "@kamski-js/frontend";
 import type { AuditEntry } from "./audit.ts";
 import { records, users, type ConsoleRecord, type User } from "./data.ts";
 import { createLoginRateLimiter, type LoginRateLimiter } from "./login-rate-limit.ts";
 import { verifyCredentialPassword } from "./passwords.ts";
 import { bindSessionEnv, bindSessionUsers, sessions, type SessionData } from "./sessions.ts";
 
-export { pageCacheStore } from "./page-cache-store.ts";
+import { pageCacheStore } from "./page-cache-store.ts";
 
 export interface HookStats {
   errors: number;
@@ -50,7 +51,7 @@ function logLine(ctx: AppCtx, line: string): void {
   }
 }
 
-export const hooks: RuntimeHooks<AppCtx> = {
+const hooks: DispatchHooks<AppCtx> = {
   onError: (_error, request, ctx) => {
     ctx.hookStats.errors += 1;
     logLine(ctx, `ERROR ${request.method} ${new URL(request.url).pathname}`);
@@ -63,3 +64,5 @@ export const hooks: RuntimeHooks<AppCtx> = {
     logLine(ctx, `${request.method} ${new URL(request.url).pathname} -> ${response.status}`);
   },
 };
+
+export default defineServer<AppCtx>({ createCtx, hooks, pageCacheStore });

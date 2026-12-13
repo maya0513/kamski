@@ -1,7 +1,11 @@
+import { definePage } from "@kamski-js/frontend";
+
 import Frame from "../islands/Frame.tsx";
 import Inner from "../islands/Inner.tsx";
 
-export const meta = { description: "nested home", image: "/og.png" };
+export const page = definePage({
+meta: { description: "nested home", image: "/og.png" },
+});
 
 export default function Home() {
   return (

@@ -1,7 +1,11 @@
+import { definePage } from "@kamski-js/frontend";
+
 import ChannelFeed from "../islands/ChannelFeed.tsx";
 import ShiftSummary from "../islands/ShiftSummary.tsx";
 
-export const mode = "ssr";
+export const page = definePage({
+mode: "ssr",
+});
 
 export default function ChannelsPage() {
   return (

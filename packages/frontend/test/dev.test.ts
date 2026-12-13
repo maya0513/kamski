@@ -2,7 +2,6 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
-import { devTestState } from "../src/dev/dev-test-state.ts";
 import { copyFixture, until } from "./fixture-helpers.ts";
 
 describe("dev server", () => {
@@ -28,7 +27,7 @@ describe("dev server", () => {
     expect(html).toContain("/__kamski/reload");
     expect(html.startsWith("<!doctype html>")).toBe(true);
     expect(html).toMatch(
-      /<script type="module" src="\/@fs\/.*\.kamski\/entry-client\.tsx" nonce="[A-Za-z0-9_-]+"><\/script>/u,
+      /<script type="module" src="\/@fs\/.*\.kamski\/internal\/entry-client\.tsx" nonce="[A-Za-z0-9_-]+"><\/script>/u,
     );
     const trailed = await fetch(`${base}/blog/one/`);
     expect(trailed.status).toBe(200);
@@ -159,7 +158,7 @@ describe("dev server reloads", () => {
       await step();
     })();
     const reloads = (): number => received.split("data: reload").length - 1;
-    const state = devTestState(server),
+    const state = server.stats,
       baseBroadcasts = state.broadcasts;
     const writeSource = async (content: string): Promise<void> => {
       const tmp = join(app, "index.write-tmp");

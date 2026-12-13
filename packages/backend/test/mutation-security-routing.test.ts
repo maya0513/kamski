@@ -2,8 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   createDispatcher,
   createMemorySessionStore,
-  endpoint,
-  requirement,
+  defineEndpoint,
+  defineRequirement,
   v,
 } from "../src/index.ts";
 import { applyQueuedSetCookies, queueResponseSetCookie } from "../src/endpoints/queued-cookies.ts";
@@ -199,7 +199,7 @@ describe("mutation security validation", () => {
 describe("mutation security exact branches", () => {
   it("preserves preset security headers", async () => {
     const sessions = manager();
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: { requires: [sessions.sessionRequirement()] },
         method: "GET",
@@ -222,7 +222,7 @@ describe("mutation security exact branches", () => {
   });
 
   it("clones dispatch and queued responses preserving existing cookies", async () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/clone" },
       async () => {
         const response = Response.json(
@@ -267,9 +267,9 @@ describe("mutation security exact branches", () => {
 
   it("requires csrf when any session requirement is present", () => {
     const sessions = manager();
-    const other = requirement("other", async () => ({ ok: true as const, value: true }));
+    const other = defineRequirement("other", async () => ({ ok: true as const, value: true }));
     expect(() =>
-      endpoint(
+      defineEndpoint(
         {
           auth: { requires: [sessions.sessionRequirement(), other] },
           method: "POST",
@@ -302,7 +302,7 @@ describe("mutation security exact branches", () => {
 
 describe("mutation dispatch clone without preset headers", () => {
   it("clones when security header setting throws", async () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/clone2" },
       async () => {
         const response = Response.json(
@@ -344,7 +344,7 @@ describe("mutation dispatch clone without preset headers", () => {
 describe("mutation dispatch clone preset", () => {
   it("preserves preset nosniff header in clone path", async () => {
     const sessions = manager();
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: { requires: [sessions.sessionRequirement()] },
         method: "GET",

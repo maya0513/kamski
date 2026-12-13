@@ -1,8 +1,10 @@
-import { AsyncBoundary } from "@kamski-js/frontend";
+import { definePage, AsyncBoundary } from "@kamski-js/frontend";
 import Note from "../islands/Note.tsx";
 
-export const mode = "ssr";
-export const streaming = true;
+export const page = definePage({
+mode: "ssr",
+streaming: true,
+});
 
 async function delay(ms: number): Promise<void> {
   await new Promise((resolve) => {

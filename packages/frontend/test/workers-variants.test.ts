@@ -19,7 +19,7 @@ describe("workers variants in buildApp", () => {
     expect(result.notes).toEqual([
       'workers variant "lib/unused.workers.ts" is not used: its base module "lib/unused.ts" is not part of the server module graph',
     ]);
-    const serverDir = join(app, ".kamski", "server");
+    const serverDir = join(app, ".kamski", "internal", "server");
     const mainBundle = await readFile(join(serverDir, "entry-server.js"), "utf8");
     expect(mainBundle).toContain('from "node:os"');
     expect(mainBundle).not.toContain("workers-memory");
@@ -29,9 +29,12 @@ describe("workers variants in buildApp", () => {
     const mainTypes = await readFile(join(serverDir, "entry-server.d.ts"), "utf8");
     const workersTypes = await readFile(join(serverDir, "entry-server.workers.d.ts"), "utf8");
     expect(workersTypes).toBe(mainTypes);
-    const worker = await readFile(join(app, ".kamski", "cloudflare", "worker.ts"), "utf8");
+    const worker = await readFile(
+      join(app, ".kamski", "internal", "cloudflare", "worker.ts"),
+      "utf8",
+    );
     expect(worker).toContain('import * as entry from "../server/entry-server.workers.js";');
-    const checksDir = join(app, ".kamski", "variant-checks");
+    const checksDir = join(app, ".kamski", "internal", "variant-checks");
     expect((await readdir(checksDir)).toSorted()).toEqual(["lib-kernel.ts", "lib-unused.ts"]);
     const kernelCheck = await readFile(join(checksDir, "lib-kernel.ts"), "utf8");
     expect(kernelCheck).toContain(
@@ -47,10 +50,13 @@ describe("workers variants in buildApp", () => {
     const app = await copyFixture("mini-plain");
     const result = await buildApp(app);
     expect(result.notes.some((note) => note.includes("workers variant"))).toBe(false);
-    const serverDir = join(app, ".kamski", "server");
+    const serverDir = join(app, ".kamski", "internal", "server");
     expect((await readdir(serverDir)).toSorted()).toEqual(["entry-server.d.ts", "entry-server.js"]);
-    expect(existsSync(join(app, ".kamski", "variant-checks"))).toBe(false);
-    const worker = await readFile(join(app, ".kamski", "cloudflare", "worker.ts"), "utf8");
+    expect(existsSync(join(app, ".kamski", "internal", "variant-checks"))).toBe(false);
+    const worker = await readFile(
+      join(app, ".kamski", "internal", "cloudflare", "worker.ts"),
+      "utf8",
+    );
     expect(worker).toContain('import * as entry from "../server/entry-server.js";');
   }, 60_000);
 
@@ -102,7 +108,7 @@ async function checkVariantApp(mutate: ((app: string) => Promise<void>) | null):
       types: ["node"],
     },
     extends: join(here, "..", "..", "..", "tsconfig.base.json"),
-    include: [".kamski/entry-*.tsx", ".kamski/variant-checks/*.ts"],
+    include: [".kamski/internal/entry-*.tsx", ".kamski/internal/variant-checks/*.ts"],
   };
   const configPath = join(app, "tsconfig.kamski-check.json");
   await writeFile(configPath, JSON.stringify(checkConfig));
@@ -146,8 +152,12 @@ describe("workers variants in dev", () => {
       ).toBe(true);
       const home = await (await fetch(`http://127.0.0.1:${dev.port}/`)).text();
       expect(home).toContain("mini workers home");
-      expect(existsSync(join(app, ".kamski", "server", "entry-server.workers.js"))).toBe(false);
-      expect(existsSync(join(app, ".kamski", "variant-checks", "lib-kernel.ts"))).toBe(true);
+      expect(
+        existsSync(join(app, ".kamski", "internal", "server", "entry-server.workers.js")),
+      ).toBe(false);
+      expect(existsSync(join(app, ".kamski", "internal", "variant-checks", "lib-kernel.ts"))).toBe(
+        true,
+      );
     } finally {
       await dev.close();
       log.mockRestore();

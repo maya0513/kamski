@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import {
   assertFeedDefinition,
-  feed,
+  defineFeed,
   renderFeed,
   renderFeedXml,
   type FeedContext,
@@ -31,7 +31,7 @@ interface FeedAppCtx {
 
 describe("feed ctx typing", () => {
   it("delivers ctx under the type given by the type argument", async () => {
-    const definition = feed<FeedAppCtx>(declaration, async ({ ctx }) => {
+    const definition = defineFeed<FeedAppCtx>(declaration, async ({ ctx }) => {
       await Promise.resolve();
       return [{ link: "/hello", title: ctx.blogTitle }];
     });
@@ -46,7 +46,7 @@ describe("feed ctx typing", () => {
   });
 
   it("infers the ctx type from an annotated items parameter", async () => {
-    const definition = feed(declaration, async ({ ctx }: FeedContext<FeedAppCtx>) => {
+    const definition = defineFeed(declaration, async ({ ctx }: FeedContext<FeedAppCtx>) => {
       await Promise.resolve();
       return [{ link: "/x", title: ctx.blogTitle }];
     });
@@ -61,38 +61,42 @@ describe("feed ctx typing", () => {
 
 describe("feed declaration", () => {
   it("returns the declaration and the items function as a pair", async () => {
-    const definition = feed(declaration, asyncEmptyItems);
+    const definition = defineFeed(declaration, asyncEmptyItems);
     expect(definition.declaration).toBe(declaration);
     await expect(definition.items({ ctx: null, locale: "en" })).resolves.toEqual([]);
   });
 
   it("rejects paths that are not absolute .xml paths", () => {
-    expect(() => feed({ ...declaration, path: "blog.xml" }, emptyItems)).toThrow(
+    expect(() => defineFeed({ ...declaration, path: "blog.xml" }, emptyItems)).toThrow(
       "feed path must be an absolute path ending in .xml: blog.xml",
     );
-    expect(() => feed({ ...declaration, path: "/blog" }, emptyItems)).toThrow(
+    expect(() => defineFeed({ ...declaration, path: "/blog" }, emptyItems)).toThrow(
       "feed path must be an absolute path ending in .xml: /blog",
     );
-    expect(() => feed({ ...declaration, path: "/../blog.xml" }, emptyItems)).toThrow(
+    expect(() => defineFeed({ ...declaration, path: "/../blog.xml" }, emptyItems)).toThrow(
       'feed path must not contain ".." or backslashes: /../blog.xml',
     );
   });
 
   it("rejects an empty title and non-absolute or non-http(s) links", () => {
-    expect(() => feed({ ...declaration, title: "" }, emptyItems)).toThrow(
+    expect(() => defineFeed({ ...declaration, title: "" }, emptyItems)).toThrow(
       "feed title must not be empty",
     );
-    expect(() => feed({ ...declaration, link: "/relative" }, emptyItems)).toThrow(
+    expect(() => defineFeed({ ...declaration, link: "/relative" }, emptyItems)).toThrow(
       "feed link must be an absolute URL: /relative",
     );
-    expect(() => feed({ ...declaration, link: "ftp://example.com" }, emptyItems)).toThrow(
+    expect(() => defineFeed({ ...declaration, link: "ftp://example.com" }, emptyItems)).toThrow(
       "feed link must be an http(s) URL: ftp://example.com",
     );
   });
 
   it("accepts both http and https links", () => {
-    expect(() => feed({ ...declaration, link: "http://example.com" }, emptyItems)).not.toThrow();
-    expect(() => feed({ ...declaration, link: "https://example.com" }, emptyItems)).not.toThrow();
+    expect(() =>
+      defineFeed({ ...declaration, link: "http://example.com" }, emptyItems),
+    ).not.toThrow();
+    expect(() =>
+      defineFeed({ ...declaration, link: "https://example.com" }, emptyItems),
+    ).not.toThrow();
   });
 });
 
@@ -172,7 +176,7 @@ describe("renderFeedXml", () => {
 
 describe("renderFeed", () => {
   it("runs the items function with the shared ctx and returns path and xml", async () => {
-    const definition = feed(declaration, async ({ ctx }) => {
+    const definition = defineFeed(declaration, async ({ ctx }) => {
       await Promise.resolve();
       return [{ link: "/a", title: `ctx:${String(ctx)}` }];
     });
@@ -196,8 +200,8 @@ describe("renderFeed", () => {
 });
 
 describe("assertFeedDefinition", () => {
-  it("accepts the result of feed()", () => {
-    const definition = feed(declaration, () => []);
+  it("accepts the result of defineFeed()", () => {
+    const definition = defineFeed(declaration, () => []);
     expect(assertFeedDefinition(definition, "blog.ts")).toEqual(definition);
   });
 
@@ -223,7 +227,7 @@ describe("assertFeedDefinition", () => {
     expect(assertFeedDefinition(value, "f.ts")).toEqual(value);
   });
 
-  it("validates hand-written definitions through feed()", () => {
+  it("validates hand-written definitions through defineFeed()", () => {
     const items = emptyItems;
     expect(() =>
       assertFeedDefinition(
@@ -273,7 +277,7 @@ describe("assertFeedDefinition", () => {
     ];
     for (const value of bad) {
       expect(() => assertFeedDefinition(value, "bad.ts")).toThrow(
-        "feed file bad.ts must default-export the result of feed()",
+        "feed file bad.ts must default-export the result of defineFeed()",
       );
     }
   });
@@ -282,13 +286,13 @@ describe("assertFeedDefinition", () => {
 describe("renderFeed with i18n", () => {
   it("localizes the path, link, and language per locale", async () => {
     const definition = assertFeedDefinition(
-      feed(
+      defineFeed(
         { ...declaration, link: "https://example.com/blog", path: "/blog.xml" },
         ({ locale }) => [{ link: `https://example.com/${locale}/hello`, title: locale }],
       ),
       "blog.ts",
     );
-    const i18n = validateI18nConfig({ defaultLocale: "en", locales: ["en", "ja"] });
+    const i18n = validateI18nConfig({ locales: ["en", "ja"] }, "en");
     const ja = await renderFeed(definition, { ctx: null, locale: "ja" }, i18n);
     expect(ja.path).toBe("/ja/blog.xml");
     expect(ja.xml).toContain("<language>ja</language>");

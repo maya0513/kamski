@@ -1,13 +1,13 @@
-import { redirect, requireSession, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { definePage, redirect, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 import AdminActions from "../islands/AdminActions.tsx";
 
-export const mode = "ssr";
-
-export async function load({ ctx, request }: LoadContext<AppCtx>) {
-  const guard = await requireSession(ctx.sessions, request, "/login");
+export const page = definePage({
+mode: "ssr",
+async load({ ctx, request }: LoadContext<AppCtx>) {
+  const guard = await ctx.sessions.requireSession(request, "/login");
   if (!guard.ok) {
-    return guard.redirect;
+    return redirect(guard.redirectTo);
   }
   const session = guard.session;
   if (session.data.role !== "admin") {
@@ -20,9 +20,10 @@ export async function load({ ctx, request }: LoadContext<AppCtx>) {
     stock: await ctx.db.stockLevels(),
     users: ctx.users.length,
   };
-}
+},
+});
 
-export default function Admin(props: LoadProps<typeof load>) {
+export default function Admin(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>Admin dashboard</h1>

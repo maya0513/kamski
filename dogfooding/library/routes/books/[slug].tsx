@@ -1,14 +1,13 @@
-import { notFound, withCacheTags, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { definePage, notFound, withCacheTags, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import { sweepExpiredHolds } from "../../circulation.ts";
 import { bookView } from "../../endpoints/books.ts";
 import BookActions from "../../islands/BookActions.tsx";
 import type { AppCtx } from "../../kamski.server.ts";
 
-export const mode = "ssr";
-
-export const cache = { tags: ["books"], ttlSeconds: 60 };
-
-export function load({ ctx, params }: LoadContext<AppCtx>) {
+export const page = definePage({
+mode: "ssr",
+cache: { tags: ["books"], ttlSeconds: 60 },
+load({ ctx, params }: LoadContext<AppCtx>) {
   sweepExpiredHolds(ctx.circulation, ctx.today());
   const book = ctx.books.find((entry) => entry.slug === params.slug);
   if (book === undefined) {
@@ -18,12 +17,12 @@ export function load({ ctx, params }: LoadContext<AppCtx>) {
     { book: bookView(ctx.circulation, book), generatedAt: Date.now() },
     [`book:${book.slug}`],
   );
-}
+},
+title: (props): string =>
+  `${props.book.title} — Maple Street Library`,
+});
 
-export const title = (props: LoadProps<typeof load>): string =>
-  `${props.book.title} — Maple Street Library`;
-
-export default function BookPage(props: LoadProps<typeof load>) {
+export default function BookPage(props: PageProps<typeof page>) {
   const { book } = props;
   return (
     <main>

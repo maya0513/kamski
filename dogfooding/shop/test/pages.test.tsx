@@ -11,14 +11,21 @@ import { createCtx } from "../kamski.server.ts";
 import NotFoundPage from "../routes/_404.tsx";
 import ErrorPage from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";
-import AccountPage, { load as accountLoad } from "../routes/account.tsx";
-import AdminPage, { load as adminLoad } from "../routes/admin.tsx";
+import AccountPage, { page as pageDeclaration26 } from "../routes/account.tsx";
+const accountLoad = pageDeclaration26.load as NonNullable<typeof pageDeclaration26.load>;
+import AdminPage, { page as pageDeclaration27 } from "../routes/admin.tsx";
+const adminLoad = pageDeclaration27.load as NonNullable<typeof pageDeclaration27.load>;
 import CartPage from "../routes/cart.tsx";
-import HomePage, { load as homeLoad } from "../routes/index.tsx";
+import HomePage, { page as pageDeclaration28 } from "../routes/index.tsx";
+const homeLoad = pageDeclaration28.load as NonNullable<typeof pageDeclaration28.load>;
 import LoginPage from "../routes/login.tsx";
-import NoticePage, { cache as noticeCache, load as noticeLoad } from "../routes/notice.tsx";
-import ProductsPage, { load as productsLoad } from "../routes/products/index.tsx";
-import ProductPage, { load as productLoad } from "../routes/products/[slug].tsx";
+import NoticePage, { page as pageDeclaration29 } from "../routes/notice.tsx";
+const noticeCache = pageDeclaration29.cache as NonNullable<typeof pageDeclaration29.cache>;
+const noticeLoad = pageDeclaration29.load as NonNullable<typeof pageDeclaration29.load>;
+import ProductsPage, { page as pageDeclaration30 } from "../routes/products/index.tsx";
+const productsLoad = pageDeclaration30.load as NonNullable<typeof pageDeclaration30.load>;
+import ProductPage, { page as pageDeclaration31 } from "../routes/products/[slug].tsx";
+const productLoad = pageDeclaration31.load as NonNullable<typeof pageDeclaration31.load>;
 import { authedRequest, call, directSession, makeApp } from "./helpers.ts";
 
 describe("home page", () => {

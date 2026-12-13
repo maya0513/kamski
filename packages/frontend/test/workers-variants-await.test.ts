@@ -81,19 +81,23 @@ function release(key: string): void {
 describe("workers variant file writing", () => {
   it("waits for mkdir and every check file write", async () => {
     fsState.calls.length = 0;
-    fsState.arm("mkdir:/work/variant-checks");
-    fsState.arm("writeFile:/work/variant-checks/lib-kernel.ts");
+    fsState.arm("mkdir:/work/internal/variant-checks");
+    fsState.arm("writeFile:/work/internal/variant-checks/lib-kernel.ts");
     const writing = writeVariantCheckFiles({ pairs: [pair], workDir: "/work" });
     await expectPending(writing);
-    expect(fsState.calls).toContainEqual(["mkdir", "/work/variant-checks", { recursive: true }]);
-    release("mkdir:/work/variant-checks");
+    expect(fsState.calls).toContainEqual([
+      "mkdir",
+      "/work/internal/variant-checks",
+      { recursive: true },
+    ]);
+    release("mkdir:/work/internal/variant-checks");
     await expectPending(writing);
-    release("writeFile:/work/variant-checks/lib-kernel.ts");
+    release("writeFile:/work/internal/variant-checks/lib-kernel.ts");
     await writing;
   });
 
   it("waits for check files before returning prepared pairs", async () => {
-    fsState.arm("mkdir:/work/variant-checks");
+    fsState.arm("mkdir:/work/internal/variant-checks");
     const config = {
       endpointsDir: "endpoints",
       feedsDir: "feeds",
@@ -103,7 +107,7 @@ describe("workers variant file writing", () => {
     } as unknown as KamskiConfig;
     const preparing = prepareWorkersVariants({ config, root: "/app", workDir: "/work" });
     await expectPending(preparing);
-    release("mkdir:/work/variant-checks");
+    release("mkdir:/work/internal/variant-checks");
     await expect(preparing).resolves.toEqual([
       {
         base: "/app/lib/kernel.ts",
@@ -116,7 +120,7 @@ describe("workers variant file writing", () => {
 
   it("waits for the entry write and bundle build", async () => {
     fsState.calls.length = 0;
-    fsState.arm("writeFile:/work/entry-server.workers.tsx");
+    fsState.arm("writeFile:/work/internal/entry-server.workers.tsx");
     const { promise: buildGate, resolve: releaseBuild } = Promise.withResolvers<undefined>(),
       built: unknown[][] = [];
     const building = buildWorkersVariantBundle({
@@ -131,16 +135,16 @@ describe("workers variant file writing", () => {
     });
     await expectPending(building);
     expect(built).toEqual([]);
-    release("writeFile:/work/entry-server.workers.tsx");
+    release("writeFile:/work/internal/entry-server.workers.tsx");
     await expectPending(building);
     expect(built).toHaveLength(1);
-    expect(built[0]?.[0]).toBe("/work/entry-server.workers.tsx");
+    expect(built[0]?.[0]).toBe("/work/internal/entry-server.workers.tsx");
     expect(built[0]?.[2]).toBe(false);
     releaseBuild(undefined);
     await expect(building).resolves.toEqual(["entry-server.workers.js"]);
     expect(fsState.calls).toContainEqual([
       "writeFile",
-      "/work/entry-server.workers.tsx",
+      "/work/internal/entry-server.workers.tsx",
       Buffer.from("entry source"),
     ]);
   });

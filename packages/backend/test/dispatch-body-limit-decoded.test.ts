@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createDispatcher, endpoint, multipart, v } from "../src/index.ts";
+import { createDispatcher, defineEndpoint, multipart, v } from "../src/index.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 
 const uploadBody = multipart(
@@ -9,7 +9,7 @@ const uploadBody = multipart(
   }),
 );
 
-const upload = endpoint(
+const upload = defineEndpoint(
   {
     auth: "public",
     input: { body: uploadBody },
@@ -78,7 +78,7 @@ describe("multipart decoded field totals", () => {
   });
 });
 
-const echo = endpoint(
+const echo = defineEndpoint(
   {
     auth: "public",
     input: { body: v.object({ text: v.string() }) },

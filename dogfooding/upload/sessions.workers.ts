@@ -1,12 +1,11 @@
 import {
   createD1SessionStore,
+  defineDeferredSessionManager,
+  defineDeferredSessionStore,
   type D1DatabaseLike,
   type SessionStore,
-  type SessionStoreEntry,
-  type SessionStoreSetOptions,
 } from "@kamski-js/backend";
 import type { Role } from "./data.ts";
-import { createDeferredSessions } from "./deferred-sessions.ts";
 import { sessionSecretSpec } from "./secrets.ts";
 
 export interface SessionData {
@@ -15,37 +14,22 @@ export interface SessionData {
   userId: string;
 }
 
-let boundStore: SessionStore<SessionData> | null = null;
-
-function requireBoundStore(): SessionStore<SessionData> {
-  if (boundStore === null) {
+const deferredStore = defineDeferredSessionStore<SessionData>((env) => {
+  const db =
+    typeof env === "object" && env !== null ? (env as { DB?: D1DatabaseLike }).DB : undefined;
+  if (db === undefined) {
     throw new Error(
-      "the DB d1 binding is not bound: declare cloudflare.d1Bindings in kamski.config.ts and let createCtx receive the worker env",
+      "the DB d1 binding is missing from the worker env: declare cloudflare.d1Bindings in kamski.config.ts",
     );
   }
-  return boundStore;
-}
+  return createD1SessionStore<SessionData>(db);
+});
 
-export const sessionStore: SessionStore<SessionData> = {
-  delete: async (id: string): Promise<void> => requireBoundStore().delete(id),
-  get: async (id: string): Promise<SessionStoreEntry<SessionData> | undefined> =>
-    requireBoundStore().get(id),
-  set: async (id: string, data: SessionData, options?: SessionStoreSetOptions): Promise<void> =>
-    requireBoundStore().set(id, data, options),
-  get updateIfPresent():
-    | ((id: string, data: SessionData, options?: SessionStoreSetOptions) => Promise<boolean>)
-    | undefined {
-    const update = boundStore?.updateIfPresent;
-    return update === undefined
-      ? undefined
-      : async (id: string, data: SessionData, options?: SessionStoreSetOptions): Promise<boolean> =>
-          update(id, data, options);
-  },
-};
+export const sessionStore: SessionStore<SessionData> = deferredStore.store;
 
-const deferredSessions = createDeferredSessions<SessionData>({
+const deferredSessions = defineDeferredSessionManager<SessionData>({
   cookieName: "photodesk_session",
-  secretSpec: sessionSecretSpec,
+  secret: sessionSecretSpec,
   slidingExpiration: undefined,
   store: sessionStore,
   ttlSeconds: 3600,
@@ -54,17 +38,6 @@ const deferredSessions = createDeferredSessions<SessionData>({
 export const sessions = deferredSessions.sessions;
 
 export function bindSessionEnv(env: unknown): void {
-  if (boundStore === null) {
-    const db =
-      typeof env === "object" && env !== null
-        ? (env as { DB?: D1DatabaseLike }).DB
-        : undefined;
-    if (db === undefined) {
-      throw new Error(
-        "the DB d1 binding is missing from the worker env: declare cloudflare.d1Bindings in kamski.config.ts",
-      );
-    }
-    boundStore = createD1SessionStore<SessionData>(db);
-  }
+  deferredStore.bind(env);
   deferredSessions.bind(env);
 }

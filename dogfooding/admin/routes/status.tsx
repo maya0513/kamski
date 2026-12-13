@@ -1,16 +1,16 @@
-import type { LoadContext, LoadProps } from "@kamski-js/frontend";
+import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 
-export const mode = "ssr";
-
-export const cache = { tags: ["console-status"], ttlSeconds: 300 };
-
-export function load({ ctx }: LoadContext<AppCtx>) {
+export const page = definePage({
+mode: "ssr",
+cache: { tags: ["console-status"], ttlSeconds: 300 },
+load({ ctx }: LoadContext<AppCtx>) {
   ctx.counters.statusViews += 1;
   return { generatedAt: Date.now(), views: ctx.counters.statusViews };
-}
+},
+});
 
-export default function Status(props: LoadProps<typeof load>) {
+export default function Status(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>Console status</h1>

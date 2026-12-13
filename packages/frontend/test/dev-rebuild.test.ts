@@ -2,7 +2,6 @@ import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
-import { devTestState } from "../src/dev/dev-test-state.ts";
 import { copyFixture, until } from "./fixture-helpers.ts";
 
 describe("dev server file changes", () => {
@@ -43,7 +42,7 @@ describe("dev server file changes", () => {
       await rename(tmp, indexFile);
     };
     try {
-      const state = devTestState(server),
+      const state = server.stats,
         buildsBefore = state.builds;
       await writeSource(original.replace("nested home", "inflight one"));
       const building = await until(() => state.builds > buildsBefore, 30_000);
@@ -65,7 +64,7 @@ describe("dev server rebuild queueing", () => {
     const app = await copyFixture("mini-nested");
     const server = await startDevServer(app, { port: 0 });
     try {
-      const state = devTestState(server),
+      const state = server.stats,
         failuresBefore = state.watchFailures;
       await rm(join(app, "routes"), { force: true, recursive: true });
       await writeFile(join(app, "routes"), "not a directory\n");

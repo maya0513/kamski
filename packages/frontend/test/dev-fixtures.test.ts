@@ -31,7 +31,7 @@ describe("dev server fixture apps", () => {
   it("installs client navigation in the loader entry when enabled", async () => {
     const app = await copyFixture("mini-nav");
     await withDevServer(app, async () => {
-      const entry = await readFile(join(app, ".kamski", "entry-client.tsx"), "utf8");
+      const entry = await readFile(join(app, ".kamski", "internal", "entry-client.tsx"), "utf8");
       expect(entry).toContain("installClientNavigation");
     });
   }, 60_000);
@@ -57,7 +57,7 @@ describe("dev server fixture apps", () => {
   it("keeps client navigation out of the loader entry when it is not enabled", async () => {
     const app = await copyFixture("mini-throw");
     await withDevServer(app, async () => {
-      const entry = await readFile(join(app, ".kamski", "entry-client.tsx"), "utf8");
+      const entry = await readFile(join(app, ".kamski", "internal", "entry-client.tsx"), "utf8");
       expect(entry).not.toContain("installClientNavigation");
     });
   }, 60_000);

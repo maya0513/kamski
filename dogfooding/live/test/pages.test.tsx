@@ -7,18 +7,10 @@ import NotFoundPage from "../routes/_404.tsx";
 import ErrorPage from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";
 import ChannelsPage from "../routes/channels.tsx";
-import CrashPage, { load as crashLoad } from "../routes/crash.tsx";
-import BoardPage, {
-  ConditionsSection,
-  CookSection,
-  LegacySection,
-  RecoverySection,
-  RosterSection,
-  SpotterSection,
-  cookErrorFallback,
-  legacyErrorFallback,
-  load as boardLoad,
-} from "../routes/index.tsx";
+import CrashPage, { page as pageDeclaration32 } from "../routes/crash.tsx";
+const crashLoad = pageDeclaration32.load as NonNullable<typeof pageDeclaration32.load>;
+import BoardPage, { ConditionsSection, CookSection, LegacySection, RecoverySection, RosterSection, SpotterSection, cookErrorFallback, legacyErrorFallback, page as pageDeclaration33 } from "../routes/index.tsx";
+const boardLoad = pageDeclaration33.load as NonNullable<typeof pageDeclaration33.load>;
 import { cookieRequest, makeApp, saveDisplayName } from "./helpers.ts";
 
 describe("board page", () => {

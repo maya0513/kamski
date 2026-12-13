@@ -1,10 +1,10 @@
-import type { LoadContext, LoadProps } from "@kamski-js/frontend";
+import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
 import { authors, categoryTree } from "../data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
-export const mode = "ssg";
-
-export function load({ ctx }: LoadContext<AppCtx>) {
+export const page = definePage({
+mode: "ssg",
+load({ ctx }: LoadContext<AppCtx>) {
   return {
     authors: authors.length,
     books: ctx.books.length,
@@ -12,9 +12,10 @@ export function load({ ctx }: LoadContext<AppCtx>) {
     newest: [...ctx.books].sort((a, b) => b.year - a.year).slice(0, 3),
     tree: categoryTree(),
   };
-}
+},
+});
 
-export default function Home(props: LoadProps<typeof load>) {
+export default function Home(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>Maple Street Library</h1>

@@ -187,7 +187,9 @@ describe("generateImages with the variant cache", () => {
     expect(first.files).toContain("images/hero-4w.webp");
     const entryDir = await cacheEntryDir(root);
     expect(existsSync(join(entryDir, "meta.json"))).toBe(true);
-    const firstVariant = await readFile(join(root, ".kamski", "images", "hero-4w.webp"));
+    const firstVariant = await readFile(
+      join(root, ".kamski", "internal", "images", "hero-4w.webp"),
+    );
     const descriptor = Object.getOwnPropertyDescriptor(defaultImageTransformer, "decode");
     Object.defineProperty(defaultImageTransformer, "decode", {
       value: async () => {
@@ -203,7 +205,9 @@ describe("generateImages with the variant cache", () => {
         Object.defineProperty(defaultImageTransformer, "decode", descriptor);
       }
     }
-    const secondVariant = await readFile(join(root, ".kamski", "images", "hero-4w.webp"));
+    const secondVariant = await readFile(
+      join(root, ".kamski", "internal", "images", "hero-4w.webp"),
+    );
     expect(secondVariant).toEqual(firstVariant);
   });
 
@@ -247,7 +251,7 @@ describe("generateImages with the variant cache", () => {
     await rm(join(entryDir, "images", "hero-4w.webp"));
     const second = await runGenerate(root, cacheConfig());
     expect(second.manifest).toEqual(first.manifest);
-    const variant = await readFile(join(root, ".kamski", "images", "hero-4w.webp"));
+    const variant = await readFile(join(root, ".kamski", "internal", "images", "hero-4w.webp"));
     expect(variant.length).toBeGreaterThan(0);
   });
 
@@ -258,7 +262,7 @@ describe("generateImages with the variant cache", () => {
     await writeFile(join(cacheBase, "images"), "occupied");
     const result = await runGenerate(root, cacheConfig());
     expect(result.files).toContain("images/hero-4w.webp");
-    const variant = await readFile(join(root, ".kamski", "images", "hero-4w.webp"));
+    const variant = await readFile(join(root, ".kamski", "internal", "images", "hero-4w.webp"));
     expect(variant.length).toBeGreaterThan(0);
   });
 });

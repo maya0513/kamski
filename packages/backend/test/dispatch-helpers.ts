@@ -1,7 +1,13 @@
-import { createDispatcher, route, type Endpoint, type RouteEntry } from "../src/index.ts";
+import { createDispatcher, defineRoute, type Endpoint, type RouteEntry } from "../src/index.ts";
 
 export function entryWith(ep: Endpoint, auth: string): RouteEntry {
-  return route({ auth, endpoint: ep, method: ep.method, path: ep.path, segments: ep.segments });
+  return defineRoute({
+    auth,
+    endpoint: ep,
+    method: ep.method,
+    path: ep.path,
+    segments: ep.segments,
+  });
 }
 
 export function entryOf(ep: Endpoint): RouteEntry {

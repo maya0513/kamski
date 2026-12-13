@@ -1,4 +1,4 @@
-import { Image, Slot, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { definePage, Image, Slot, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import {
   allTags,
   articleDate,
@@ -10,13 +10,13 @@ import {
 } from "../data.ts";
 import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
 
-export const mode = "ssg";
-export const title = (props: LoadProps<typeof load>): string => t(props.locale, "siteTitle");
-export const meta = (props: LoadProps<typeof load>) => ({
+export const page = definePage({
+mode: "ssg",
+title: (props): string => t(props.locale, "siteTitle"),
+meta: (props) => ({
   description: t(props.locale, "homeDescription"),
-});
-
-export function load({ locale }: LoadContext<unknown, Locale>) {
+}),
+load({ locale }: LoadContext<unknown, Locale>) {
   const all = sortedArticles(locale);
   return {
     articles: all.slice(0, 3),
@@ -25,9 +25,10 @@ export function load({ locale }: LoadContext<unknown, Locale>) {
     tags: allTags(locale),
     total: all.length,
   };
-}
+},
+});
 
-export default function Home(props: LoadProps<typeof load>) {
+export default function Home(props: PageProps<typeof page>) {
   const locale = props.locale;
   return (
     <>

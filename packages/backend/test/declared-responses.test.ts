@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  endpoint,
+  defineEndpoint,
   json,
   makeSchema,
   raw,
@@ -16,7 +16,7 @@ const okOutput = v.object({ ok: v.boolean() });
 async function* emptyTick(): AsyncGenerator<never> {}
 
 function epWith(handler: () => unknown, extra: Record<string, unknown> = {}): Endpoint {
-  return endpoint(
+  return defineEndpoint(
     { auth: "public", method: "GET", output: okOutput, path: "/x", ...extra } as never,
     handler as never,
   );
@@ -72,7 +72,7 @@ describe("declared status and error responses", () => {
     const rawRes = await caller([entryOf(rawError)], null)("/x");
     expect(rawRes.status).toBe(404);
     await expect(rawRes.text()).resolves.toBe("<svg/>");
-    const rawOk = endpoint(
+    const rawOk = defineEndpoint(
       { auth: "public", method: "GET", output: raw("text/plain"), path: "/raw" },
       async () => new Response("hi", { headers: { "content-type": "text/plain" } }),
     );
@@ -167,7 +167,7 @@ describe("declared response declaration validation", () => {
   it("rejects status and errors beside sse output", () => {
     const events = { tick: v.object({ n: v.number() }) };
     expect(() =>
-      endpoint(
+      defineEndpoint(
         {
           auth: "public",
           method: "GET",
@@ -179,7 +179,7 @@ describe("declared response declaration validation", () => {
       ),
     ).toThrow("beside sse events");
     expect(() =>
-      endpoint(
+      defineEndpoint(
         {
           auth: "public",
           errors: { 404: v.object({ error: v.string() }) },

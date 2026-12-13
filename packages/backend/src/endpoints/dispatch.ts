@@ -27,7 +27,7 @@ import type { RouteEntry } from "./route-entry.ts";
 export type { Segment } from "../routing/path.ts";
 export type { RouteEntry } from "./route-entry.ts";
 
-export function route(spec: RouteEntry): RouteEntry {
+export function defineRoute(spec: RouteEntry): RouteEntry {
   return Object.freeze({
     auth: spec.auth,
     endpoint: spec.endpoint,

@@ -7,7 +7,8 @@ import { books, filterBooks } from "../data.ts";
 import { createCtx } from "../kamski.server.ts";
 import { FinishedToggle } from "../islands/FinishedToggle.tsx";
 import Layout from "../routes/_layout.tsx";
-import Home, { load } from "../routes/index.tsx";
+import Home, { page as pageDeclaration42 } from "../routes/index.tsx";
+const load = pageDeclaration42.load as NonNullable<typeof pageDeclaration42.load>;
 
 describe("reading list page", () => {
   it("loads books and renders tailwind classes", () => {

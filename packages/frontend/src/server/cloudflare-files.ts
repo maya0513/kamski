@@ -50,7 +50,7 @@ function cloudflareStashDir(workDir: string): string {
 }
 
 export async function stashCloudflareDir(workDir: string): Promise<string | null> {
-  const dir = join(workDir, "cloudflare");
+  const dir = join(workDir, "internal", "cloudflare");
   const stash = cloudflareStashDir(workDir);
   if (!existsSync(dir)) {
     return existsSync(join(stash, "cloudflare")) ? stash : null;
@@ -67,7 +67,7 @@ export async function restoreCloudflareState(workDir: string, stash: string | nu
   }
   const from = join(stash, "cloudflare");
   if (existsSync(from)) {
-    const dir = join(workDir, "cloudflare");
+    const dir = join(workDir, "internal", "cloudflare");
     await mkdir(dir, { recursive: true });
     const entries = await readdir(from);
     await Promise.all(
@@ -104,7 +104,7 @@ export async function writeCloudflareOutput(args: {
   workersBundle?: boolean;
   assetsSourceDir?: string | undefined;
 }): Promise<void> {
-  const dir = join(args.workDir, "cloudflare");
+  const dir = join(args.workDir, "internal", "cloudflare");
   await mkdir(dir, { recursive: true });
   const name = workerNameFor(args.root),
     workerSource = workerEntrySource({

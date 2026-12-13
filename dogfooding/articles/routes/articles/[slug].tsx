@@ -1,22 +1,16 @@
-import {
-  notFound,
-  type LoadContext,
-  type LoadProps,
-  type StaticPathsContext,
-} from "@kamski-js/frontend";
+import { definePage, notFound, type LoadContext, type StaticPathsContext, type PageProps } from "@kamski-js/frontend";
 import { getCollection, getEntry, resolveReference } from "../../.kamski/content.ts";
 import { articleDate, articlePath, authorPath, relatedArticles, tagPath } from "../../data.ts";
 import { t, type Locale } from "../../.kamski/i18n.ts";
 
-export const mode = "ssg";
-
-export function getStaticPaths({ locale }: StaticPathsContext<unknown, Locale>) {
+export const page = definePage({
+mode: "ssg",
+getStaticPaths({ locale }: StaticPathsContext<unknown, Locale>) {
   return getCollection("articles", locale).map((article) => ({
     params: { slug: article.id },
   }));
-}
-
-export function load({ locale, params }: LoadContext<unknown, Locale>) {
+},
+load({ locale, params }: LoadContext<unknown, Locale>) {
   const article = getEntry("articles", params.slug ?? "", locale);
   if (article === undefined) {
     return notFound();
@@ -27,16 +21,15 @@ export function load({ locale, params }: LoadContext<unknown, Locale>) {
     locale,
     related: relatedArticles(article, locale),
   };
-}
-
-export const title = (props: LoadProps<typeof load>): string =>
-  `${props.article.data.title} — Field Notes`;
-
-export const meta = (props: LoadProps<typeof load>) => ({
+},
+title: (props): string =>
+  `${props.article.data.title} — Field Notes`,
+meta: (props) => ({
   description: props.article.data.description,
+}),
 });
 
-export default function ArticlePage(props: LoadProps<typeof load>) {
+export default function ArticlePage(props: PageProps<typeof page>) {
   const { article, author, locale, related } = props;
   return (
     <main>

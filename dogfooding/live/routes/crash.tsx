@@ -1,8 +1,11 @@
-export const mode = "ssr";
+import { definePage } from "@kamski-js/frontend";
 
-export function load(): never {
+export const page = definePage({
+mode: "ssr",
+load(): never {
   throw new Error("the crash drill page always fails");
-}
+},
+});
 
 export default function CrashPage() {
   return (

@@ -6,7 +6,6 @@ export type MissingContentPolicy = "notFound" | "fallback";
 
 export interface I18nConfig {
   locales: string[];
-  defaultLocale: string;
   prefixDefaultLocale?: boolean;
   missingTranslation?: MissingTranslationPolicy;
   messageFormat?: MessageFormatKind;
@@ -25,8 +24,8 @@ export interface ResolvedI18nConfig {
 }
 
 const I18N_KEYS = new Set([
-  "locales",
   "defaultLocale",
+  "locales",
   "prefixDefaultLocale",
   "missingTranslation",
   "messageFormat",
@@ -116,7 +115,7 @@ function assertChoice<T extends string>(args: {
   );
 }
 
-export function validateI18nConfig(value: unknown): ResolvedI18nConfig {
+export function validateI18nConfig(value: unknown, lang: string): ResolvedI18nConfig {
   if (!isRecord(value)) {
     throw new Error("kamski config: i18n must be an object");
   }
@@ -136,10 +135,18 @@ export function validateI18nConfig(value: unknown): ResolvedI18nConfig {
     }
     locales.push(canonical);
   }
-  const defaultLocale = assertLocaleTag("i18n.defaultLocale", value.defaultLocale);
+  const defaultLocale = assertLocaleTag("lang", lang);
+  if (
+    value.defaultLocale !== undefined &&
+    assertLocaleTag("i18n.defaultLocale", value.defaultLocale) !== defaultLocale
+  ) {
+    throw new Error(
+      `kamski config: i18n.defaultLocale must match lang (${defaultLocale}); declare the default locale with lang`,
+    );
+  }
   if (!locales.includes(defaultLocale)) {
     throw new Error(
-      `kamski config: i18n.defaultLocale ${defaultLocale} must be one of i18n.locales: ${locales.join(", ")}`,
+      `kamski config: lang ${defaultLocale} is the default locale and must be one of i18n.locales: ${locales.join(", ")}`,
     );
   }
   if (value.prefixDefaultLocale !== undefined && typeof value.prefixDefaultLocale !== "boolean") {

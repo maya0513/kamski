@@ -8,46 +8,40 @@ import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
 import { pageHref } from "../components/ArticleList.tsx";
 import middleware from "../routes/_middleware.ts";
-import ArticlesPage, {
-  getStaticPaths as pagePaths,
-  load as pageLoad,
-  meta as pageMeta,
-  mode as pageMode,
-  title as pageTitle,
-} from "../routes/articles/page/[page].tsx";
-import AuthorPage, {
-  getStaticPaths as authorPaths,
-  load as authorLoad,
-  meta as authorMeta,
-  mode as authorMode,
-  title as authorTitle,
-} from "../routes/authors/[id].tsx";
-import AuthorsIndexPage, {
-  load as authorsLoad,
-  meta as authorsMeta,
-  mode as authorsMode,
-  title as authorsTitle,
-} from "../routes/authors/index.tsx";
-import SearchPage, {
-  cache as searchCache,
-  load as searchLoad,
-  meta as searchMeta,
-  mode as searchMode,
-  title as searchTitle,
-} from "../routes/search.tsx";
-import TagPage, {
-  getStaticPaths as tagPaths,
-  load as tagLoad,
-  meta as tagMeta,
-  mode as tagMode,
-  title as tagTitle,
-} from "../routes/tags/[tag].tsx";
-import TagsIndexPage, {
-  load as tagsLoad,
-  meta as tagsMeta,
-  mode as tagsMode,
-  title as tagsTitle,
-} from "../routes/tags/index.tsx";
+import ArticlesPage, { page as pageDeclaration14 } from "../routes/articles/page/[page].tsx";
+const pagePaths = pageDeclaration14.getStaticPaths as (...args: any[]) => { params: Record<string, string> }[];
+const pageLoad = pageDeclaration14.load as NonNullable<typeof pageDeclaration14.load>;
+const pageMeta = pageDeclaration14.meta as (...args: any[]) => any;
+const pageMode = pageDeclaration14.mode as NonNullable<typeof pageDeclaration14.mode>;
+const pageTitle = pageDeclaration14.title as (...args: any[]) => any;
+import AuthorPage, { page as pageDeclaration15 } from "../routes/authors/[id].tsx";
+const authorPaths = pageDeclaration15.getStaticPaths as (...args: any[]) => { params: Record<string, string> }[];
+const authorLoad = pageDeclaration15.load as NonNullable<typeof pageDeclaration15.load>;
+const authorMeta = pageDeclaration15.meta as (...args: any[]) => any;
+const authorMode = pageDeclaration15.mode as NonNullable<typeof pageDeclaration15.mode>;
+const authorTitle = pageDeclaration15.title as (...args: any[]) => any;
+import AuthorsIndexPage, { page as pageDeclaration16 } from "../routes/authors/index.tsx";
+const authorsLoad = pageDeclaration16.load as NonNullable<typeof pageDeclaration16.load>;
+const authorsMeta = pageDeclaration16.meta as (...args: any[]) => any;
+const authorsMode = pageDeclaration16.mode as NonNullable<typeof pageDeclaration16.mode>;
+const authorsTitle = pageDeclaration16.title as (...args: any[]) => any;
+import SearchPage, { page as pageDeclaration17 } from "../routes/search.tsx";
+const searchCache = pageDeclaration17.cache as NonNullable<typeof pageDeclaration17.cache>;
+const searchLoad = pageDeclaration17.load as NonNullable<typeof pageDeclaration17.load>;
+const searchMeta = pageDeclaration17.meta as (...args: any[]) => any;
+const searchMode = pageDeclaration17.mode as NonNullable<typeof pageDeclaration17.mode>;
+const searchTitle = pageDeclaration17.title as (...args: any[]) => any;
+import TagPage, { page as pageDeclaration18 } from "../routes/tags/[tag].tsx";
+const tagPaths = pageDeclaration18.getStaticPaths as (...args: any[]) => { params: Record<string, string> }[];
+const tagLoad = pageDeclaration18.load as NonNullable<typeof pageDeclaration18.load>;
+const tagMeta = pageDeclaration18.meta as (...args: any[]) => any;
+const tagMode = pageDeclaration18.mode as NonNullable<typeof pageDeclaration18.mode>;
+const tagTitle = pageDeclaration18.title as (...args: any[]) => any;
+import TagsIndexPage, { page as pageDeclaration19 } from "../routes/tags/index.tsx";
+const tagsLoad = pageDeclaration19.load as NonNullable<typeof pageDeclaration19.load>;
+const tagsMeta = pageDeclaration19.meta as (...args: any[]) => any;
+const tagsMode = pageDeclaration19.mode as NonNullable<typeof pageDeclaration19.mode>;
+const tagsTitle = pageDeclaration19.title as (...args: any[]) => any;
 
 describe("pagination pages", () => {
   it("enumerates the extra pages as static paths", () => {

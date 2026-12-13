@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vite-plus/test";
+import * as clientEntry from "../src/client/frontend.ts";
+import * as serverEntry from "../src/index.ts";
+import { defineMiddleware } from "../src/routing/middleware.ts";
+import { definePage } from "../src/routing/page-declaration.ts";
+import { assertServerDeclaration, defineServer } from "../src/server-declaration.ts";
+
+const createCtx = (): Record<string, never> => ({});
+
+describe("defineServer and assertServerDeclaration", () => {
+  it("returns the declaration it was given", () => {
+    const declaration = defineServer<{ greeting: string }>({
+      createCtx: () => ({ greeting: "hello" }),
+      hooks: { onError: () => {} },
+    });
+    expect(assertServerDeclaration(declaration)).toBe(declaration);
+  });
+
+  it("rejects a missing or malformed default export", () => {
+    expect(() => assertServerDeclaration(undefined)).toThrow(
+      "kamski server file must default-export the result of defineServer",
+    );
+    expect(() => assertServerDeclaration("x")).toThrow(TypeError);
+    expect(() => assertServerDeclaration({ createCtx: "x" })).toThrow(
+      "kamski server declaration must declare createCtx as a function",
+    );
+    expect(() => assertServerDeclaration({ createCtx: () => ({}), extra: 1 })).toThrow(
+      'kamski server declaration has an unknown field "extra"',
+    );
+  });
+
+  it("rejects malformed hooks and page cache stores", () => {
+    expect(() => assertServerDeclaration({ createCtx, hooks: "x" })).toThrow(
+      "kamski server declaration hooks must be an object",
+    );
+    expect(() => assertServerDeclaration({ createCtx, hooks: { onBogus: () => {} } })).toThrow(
+      'kamski server declaration hooks has an unknown field "onBogus"',
+    );
+    expect(() => assertServerDeclaration({ createCtx, hooks: { onError: "x" } })).toThrow(
+      "kamski server declaration hooks.onError must be a function",
+    );
+    expect(() => assertServerDeclaration({ createCtx, pageCacheStore: 42 })).toThrow(
+      "pageCacheStore must be a page cache store",
+    );
+  });
+});
+
+describe("definePage", () => {
+  it("returns the declaration it was given", () => {
+    const declaration = definePage({ mode: "ssr", load: () => ({ greeting: "hello" }) });
+    expect(declaration.mode).toBe("ssr");
+    expect(declaration.load?.()).toEqual({ greeting: "hello" });
+  });
+});
+
+describe("defineMiddleware", () => {
+  it("returns the middleware it was given and rejects other values", async () => {
+    const middleware = defineMiddleware(async (_request, next) => next());
+    await expect(
+      middleware(new Request("http://localhost/"), async () => new Response("ok")),
+    ).resolves.toBeInstanceOf(Response);
+    expect(() => defineMiddleware("x" as never)).toThrow(
+      "middleware declaration must be a function",
+    );
+  });
+});
+
+describe("the public barrels", () => {
+  it("export the same names from the server and client entries", () => {
+    expect(Object.keys(clientEntry).toSorted()).toEqual(Object.keys(serverEntry).toSorted());
+    expect(clientEntry.definePage).toBe(serverEntry.definePage);
+    expect(clientEntry.defineServer).toBe(serverEntry.defineServer);
+    expect(clientEntry.defineMiddleware).toBe(serverEntry.defineMiddleware);
+  });
+});

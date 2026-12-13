@@ -61,7 +61,7 @@ export interface GeneratedCloudflareConfig {
 
 export function readGeneratedConfig(appRoot: string): GeneratedCloudflareConfig {
   const generatedConfig = readFileSync(
-    join(appRoot, ".kamski", "cloudflare", "cloudflare.config.ts"),
+    join(appRoot, ".kamski", "internal", "cloudflare", "cloudflare.config.ts"),
     "utf8",
   );
   return {
@@ -168,7 +168,7 @@ export async function prepareWorkerdSmoke(
   const rolldownEntry = createRequire(rolldownPackage).resolve("rolldown");
   const rolldownModule = (await import(pathToFileURL(rolldownEntry).href)) as RolldownModule;
   const bundle = await rolldownModule.rolldown({
-    input: join(appRoot, ".kamski", "cloudflare", "worker.ts"),
+    input: join(appRoot, ".kamski", "internal", "cloudflare", "worker.ts"),
     logLevel: "warn",
   });
   await bundle.write({ file: join(workDir, "worker-bundle.mjs"), format: "esm" });

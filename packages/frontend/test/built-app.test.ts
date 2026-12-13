@@ -78,7 +78,7 @@ describe("loadBuiltApp", () => {
 
   it("rejects a build output whose server entry is missing", async () => {
     const app = await builtFixture("mini");
-    await rm(join(app, ".kamski", "server", "entry-server.js"));
+    await rm(join(app, ".kamski", "internal", "server", "entry-server.js"));
     await expect(loadBuiltApp(app)).rejects.toThrow("server/entry-server.js is missing");
   }, 60_000);
 });

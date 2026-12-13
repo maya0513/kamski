@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createDispatcher, dispatchRequest, endpoint, v } from "../src/index.ts";
+import { createDispatcher, dispatchRequest, defineEndpoint, v } from "../src/index.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 import { documentOf, makeApp, operationOf, type Operation } from "./openapi-helpers.ts";
 import { cookiePair } from "./session-helpers.ts";
@@ -55,7 +55,7 @@ describe("generateOpenApi framework error responses", () => {
       "500",
     ]);
     const query = v.object({ q: v.optional(v.string()) }),
-      search = endpoint(
+      search = defineEndpoint(
         {
           auth: "public",
           input: { query },

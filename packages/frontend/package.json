@@ -38,7 +38,7 @@
       "import": "./dist/dev/dev.js",
       "types": "./dist/dev/dev.d.ts"
     },
-    "./server": {
+    "./node": {
       "import": "./dist/server/node.js",
       "types": "./dist/server/node.d.ts"
     },

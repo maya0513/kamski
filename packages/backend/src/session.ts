@@ -1,10 +1,5 @@
-import { v } from "./validation/composite.ts";
-import {
-  json,
-  requirement,
-  type Requirement,
-  type RequirementResult,
-} from "./endpoints/endpoint.ts";
+import type { Requirement } from "./endpoints/endpoint.ts";
+import { createSessionRequirements } from "./session-requirements.ts";
 import { queueResponseSetCookie } from "./endpoints/queued-cookies.ts";
 import {
   createCsrfVerifier,
@@ -22,10 +17,7 @@ import {
   type SlidingExpirationOptions,
 } from "./session-sliding.ts";
 
-export const CSRF_TOKEN_HEADER = "x-csrf-token";
-
-const CSRF_FAILED_SCHEMA = v.object({ error: v.literal("csrf_failed") }),
-  UNAUTHORIZED_SCHEMA = v.object({ error: v.literal("unauthorized") });
+export { CSRF_TOKEN_HEADER } from "./session-cookies.ts";
 
 export interface Session<T> {
   id: string;
@@ -56,6 +48,10 @@ export interface SessionManagerOptions<T> {
   version?: SessionVersionOptions<T> | undefined;
 }
 
+export type SessionGuardResult<T> =
+  | { ok: true; session: Session<T> }
+  | { ok: false; redirectTo: string };
+
 export interface SessionManager<T> {
   createSession(
     data: T,
@@ -69,37 +65,9 @@ export interface SessionManager<T> {
   destroySession(request: Request): Promise<{ setCookie: string; csrfSetCookie: string }>;
   destroySessionById(id: string): Promise<{ setCookie: string; csrfSetCookie: string }>;
   issueCsrfToken(sessionId: string): Promise<string>;
+  requireSession(request: Request, redirectTo: string): Promise<SessionGuardResult<T>>;
   sessionRequirement(): Requirement<SessionContext<T>, unknown>;
   csrfRequirement(session: Requirement<SessionContext<T>, unknown>): Requirement<true, unknown>;
-}
-
-function authorityOf(url: string): string | undefined {
-  const schemeEnd = url.indexOf("://");
-  if (schemeEnd <= 0) {
-    return undefined;
-  }
-  const start = schemeEnd + 3;
-  let end = start;
-  while (end < url.length && url[end] !== "/" && url[end] !== "?" && url[end] !== "#") {
-    end += 1;
-  }
-  return url.slice(start, end);
-}
-
-function originAllowed(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  if (origin === null) {
-    return true;
-  }
-  const host = request.headers.get("host") ?? authorityOf(request.url);
-  if (host !== undefined && authorityOf(origin) === host) {
-    return true;
-  }
-  try {
-    return new URL(origin).host === (host ?? new URL(request.url).host);
-  } catch {
-    return false;
-  }
 }
 
 const MAX_PREVIOUS_SECRETS = 4;
@@ -134,120 +102,65 @@ function assertSessionOptions<T>(options: SessionManagerOptions<T>): void {
   assertSessionVersion(options.version);
 }
 
-function csrfRequirementFor<T>(
-  verifyCsrfToken: (sessionId: string, token: string) => Promise<boolean>,
-  sessionReq: Requirement<SessionContext<T>, unknown>,
-): Requirement<true, unknown> {
-  return Object.freeze({
-    ...requirement(
-      "csrf",
-      async (request, _ctx, [session]): Promise<RequirementResult<true>> => {
-        if (request.headers.get("sec-fetch-site") === "cross-site" || !originAllowed(request)) {
-          return { ok: false, response: json(403, { error: "csrf_failed" }) };
-        }
-        const token = request.headers.get(CSRF_TOKEN_HEADER);
-        if (token === null || !(await verifyCsrfToken(session.id, token))) {
-          return { ok: false, response: json(403, { error: "csrf_failed" }) };
-        }
-        return { ok: true, value: true };
-      },
-      {
-        deps: [sessionReq],
-        openapi: {
-          description: "Requires the CSRF token header matching the session.",
-          responses: {
-            403: {
-              description: "CSRF verification failed",
-              schema: CSRF_FAILED_SCHEMA,
-            },
-          },
-        },
-      },
-    ),
-    kamskiHeaderName: CSRF_TOKEN_HEADER,
-    kamskiKind: "csrf" as const,
-  });
-}
-
-function sessionRequirementFor<T>(
+async function requireSessionWith<T>(
   readSession: (request: Request) => Promise<Session<T> | null>,
-  destroySessionById: (id: string) => Promise<{ setCookie: string; csrfSetCookie: string }>,
-  cookieName: string,
-): Requirement<SessionContext<T>, unknown> {
-  return Object.freeze({
-    ...requirement<SessionContext<T>, unknown>(
-      "session",
-      async (request) => {
-        const session = await readSession(request);
-        if (session === null) {
-          return { ok: false, response: json(401, { error: "unauthorized" }) };
-        }
-        let destroyed = false;
-        const destroy = async (): Promise<void> => {
-          if (destroyed) {
-            return;
-          }
-          destroyed = true;
-          const { csrfSetCookie, setCookie } = await destroySessionById(session.id);
-          queueResponseSetCookie(request, setCookie);
-          queueResponseSetCookie(request, csrfSetCookie);
-        };
-        return { ok: true, value: { data: session.data, destroy, id: session.id } };
-      },
-      {
-        openapi: {
-          description: "Requires a signed-in session.",
-          responses: {
-            401: {
-              description: "Unauthorized",
-              schema: UNAUTHORIZED_SCHEMA,
-            },
-          },
-        },
-      },
-    ),
-    kamskiCookieName: cookieName,
-    kamskiKind: "session" as const,
-  });
+  request: Request,
+  redirectTo: string,
+): Promise<SessionGuardResult<T>> {
+  const session = await readSession(request);
+  return session === null ? { ok: false, redirectTo } : { ok: true, session };
 }
 
-interface SessionRequirements<T> {
-  csrfRequirement(session: Requirement<SessionContext<T>, unknown>): Requirement<true, unknown>;
-  sessionRequirement(): Requirement<SessionContext<T>, unknown>;
+async function destroySessionWith(args: {
+  cookies: { clearedCookies(): { setCookie: string; csrfSetCookie: string } };
+  destroySessionById(id: string): Promise<{ setCookie: string; csrfSetCookie: string }>;
+  request: Request;
+  verifiedSessionId(request: Request): Promise<string | null>;
+}): Promise<{ setCookie: string; csrfSetCookie: string }> {
+  const id = await args.verifiedSessionId(args.request);
+  if (id !== null) {
+    const result = await args.destroySessionById(id);
+    return result;
+  }
+  return args.cookies.clearedCookies();
 }
 
-type ReadSession<T> = (request: Request) => Promise<Session<T> | null>;
-type DestroySessionById = (id: string) => Promise<{ setCookie: string; csrfSetCookie: string }>;
-type VerifyCsrfToken = (sessionId: string, token: string) => Promise<boolean>;
+async function rotateSessionWith<T>(args: {
+  data: T;
+  issueSession(data: T): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }>;
+  request: Request;
+  store: SessionStore<T>;
+  verifiedSessionId(request: Request): Promise<string | null>;
+}): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }> {
+  const oldId = await args.verifiedSessionId(args.request);
+  if (oldId !== null) {
+    await args.store.delete(oldId);
+  }
+  const result = await args.issueSession(args.data);
+  return result;
+}
 
-function createSessionRequirements<T>(args: {
-  cookieName: string;
-  destroySessionById: DestroySessionById;
-  readSession: ReadSession<T>;
-  verifyCsrfToken: VerifyCsrfToken;
-}): SessionRequirements<T> {
-  const csrfRequirements = new WeakMap<
-    Requirement<SessionContext<T>, unknown>,
-    Requirement<true, unknown>
-  >();
-  let sessionReq: Requirement<SessionContext<T>, unknown> | null = null;
-  return {
-    csrfRequirement: (requiredSession): Requirement<true, unknown> => {
-      let csrfReq = csrfRequirements.get(requiredSession);
-      if (csrfReq === undefined) {
-        csrfReq = csrfRequirementFor(args.verifyCsrfToken, requiredSession);
-        csrfRequirements.set(requiredSession, csrfReq);
-      }
-      return csrfReq;
-    },
-    sessionRequirement: (): Requirement<SessionContext<T>, unknown> => {
-      sessionReq ??= sessionRequirementFor(
-        args.readSession,
-        args.destroySessionById,
-        args.cookieName,
-      );
-      return sessionReq;
-    },
+function sessionTtlSeconds(
+  ttlSeconds: number | undefined,
+  sliding: ReturnType<typeof resolveSlidingExpiration>,
+  id: string,
+): number | undefined | null {
+  if (sliding?.maxLifetimeMs === undefined) {
+    return ttlSeconds;
+  }
+  const remainingMs = capRemainingMs(id, sliding.maxLifetimeMs);
+  return remainingMs <= 0 ? null : Math.min(sliding.ttlSeconds, remainingMs / 1000);
+}
+
+function createRevalidateVersion<T>(args: {
+  store: SessionStore<T>;
+  ttlSeconds: number | undefined;
+  updateExisting(id: string, data: T, ttlSeconds: number | undefined): Promise<boolean>;
+  version: SessionVersionOptions<T> | undefined;
+}): (id: string, data: T, expiresAt: number | undefined) => Promise<T | null> {
+  return async (id, data, expiresAt) => {
+    const result = await revalidateData({ ...args, data, expiresAt, id });
+    return result;
   };
 }
 
@@ -271,20 +184,12 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     ttlSeconds: options.ttlSeconds,
   });
   const updateExisting = createUpdateExisting(store);
-  const revalidateVersion = async (
-    id: string,
-    data: T,
-    expiresAt: number | undefined,
-  ): Promise<T | null> =>
-    revalidateData({
-      data,
-      expiresAt,
-      id,
-      store,
-      ttlSeconds: options.ttlSeconds,
-      updateExisting,
-      version: options.version,
-    });
+  const revalidateVersion = createRevalidateVersion({
+    store,
+    ttlSeconds: options.ttlSeconds,
+    updateExisting,
+    version: options.version,
+  });
   const readSession = async (request: Request): Promise<Session<T> | null> => {
     const id = await verifiedSessionId(request);
     if (id === null) {
@@ -362,34 +267,42 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     destroySession: async (
       request: Request,
     ): Promise<{ setCookie: string; csrfSetCookie: string }> => {
-      const id = await verifiedSessionId(request);
-      if (id !== null) {
-        return destroySessionById(id);
-      }
-      return cookies.clearedCookies();
+      const result = await destroySessionWith({
+        cookies,
+        destroySessionById,
+        request,
+        verifiedSessionId,
+      });
+      return result;
     },
     destroySessionById,
     issueCsrfToken,
     readSession,
+    requireSession: async (
+      request: Request,
+      redirectTo: string,
+    ): Promise<SessionGuardResult<T>> => {
+      const result = await requireSessionWith(readSession, request, redirectTo);
+      return result;
+    },
     rotateSession: async (
       request: Request,
       data: T,
     ): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }> => {
-      const oldId = await verifiedSessionId(request);
-      if (oldId !== null) {
-        await store.delete(oldId);
-      }
-      return issueSession(data);
+      const result = await rotateSessionWith({
+        data,
+        issueSession,
+        request,
+        store,
+        verifiedSessionId,
+      });
+      return result;
     },
     updateSession: async (id: string, data: T): Promise<void> => {
-      let { ttlSeconds } = options;
-      if (sliding?.maxLifetimeMs !== undefined) {
-        const remainingMs = capRemainingMs(id, sliding.maxLifetimeMs);
-        if (remainingMs <= 0) {
-          await store.delete(id);
-          return;
-        }
-        ttlSeconds = Math.min(sliding.ttlSeconds, remainingMs / 1000);
+      const ttlSeconds = sessionTtlSeconds(options.ttlSeconds, sliding, id);
+      if (ttlSeconds === null) {
+        await store.delete(id);
+        return;
       }
       await updateExisting(id, data, ttlSeconds);
     },

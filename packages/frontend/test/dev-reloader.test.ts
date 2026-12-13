@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { startDevServer } from "../src/dev/dev.ts";
 import type * as DevWatch from "../src/dev/dev-watch.ts";
-import { devTestState } from "../src/dev/dev-test-state.ts";
 import { closeServer } from "./dev-helpers.ts";
 
 interface Gate {
@@ -210,7 +209,7 @@ describe("dev reloader", () => {
       emit("change", join(app, "public", "app.js"));
       await flushDebounce();
       expect(mocks.buildNotify).toEqual([undefined, false, false, true]);
-      expect(devTestState(server).watchBatches).toBe(4);
+      expect(server.stats.watchBatches).toBe(4);
     } finally {
       await server.close();
     }
@@ -231,7 +230,7 @@ describe("dev reloader", () => {
       await writeFile(islandFile, "island v2 with more bytes");
       emit("change", islandFile);
       await flushDebounce();
-      expect(devTestState(server).dirty).toBe(true);
+      expect(server.stats.dirty).toBe(true);
       mocks.buildGate = null;
       firstGate.release();
       await flushDebounce();
@@ -265,7 +264,7 @@ describe("dev reloader", () => {
       emit("unlinkDir", join(app, "routes"));
       emit("add", join(app, "routes"));
       await flushDebounce();
-      expect(devTestState(server).watchFailures).toBeGreaterThanOrEqual(1);
+      expect(server.stats.watchFailures).toBeGreaterThanOrEqual(1);
       expect(mocks.buildNotify).toEqual([undefined]);
       await rm(join(app, "routes"));
       await mkdir(join(app, "routes"), { recursive: true });
@@ -300,7 +299,7 @@ describe("dev reloader", () => {
       mocks.snapshotError = new Error("resync exploded");
       mocks.watcher?.emit("ready");
       await flushDebounce();
-      expect(devTestState(server).watchFailures).toBeGreaterThanOrEqual(1);
+      expect(server.stats.watchFailures).toBeGreaterThanOrEqual(1);
       mocks.snapshotError = null;
     } finally {
       await server.close();
@@ -312,7 +311,7 @@ describe("dev reloader", () => {
     const server = await startDevServer(app, { port: 0 });
     try {
       mocks.watcher?.emit("error", new Error("watch exploded"));
-      expect(devTestState(server).watchFailures).toBe(1);
+      expect(server.stats.watchFailures).toBe(1);
     } finally {
       await server.close();
     }

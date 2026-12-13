@@ -1,21 +1,21 @@
-import { redirect, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { definePage, redirect, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import { searchArticles } from "../data.ts";
 import { ArticleList } from "../components/ArticleList.tsx";
 import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
 
-export const mode = "ssr";
-export const title = (props: LoadProps<typeof load>): string => t(props.locale, "searchTitle");
-export const meta = (props: LoadProps<typeof load>) => ({
+export const page = definePage({
+mode: "ssr",
+title: (props): string => t(props.locale, "searchTitle"),
+meta: (props) => ({
   description: t(props.locale, "searchDescription"),
-});
-export const cache = {
+}),
+cache: {
   tags: ["article-search"],
   ttlSeconds: 300,
   varyHeaders: ["accept-language"],
   varyQuery: ["q"],
-};
-
-export function load({ locale, request }: LoadContext<unknown, Locale>) {
+},
+load({ locale, request }: LoadContext<unknown, Locale>) {
   const url = new URL(request.url);
   const raw = url.searchParams.get("q");
   if (raw !== null && raw.trim() !== raw) {
@@ -25,9 +25,10 @@ export function load({ locale, request }: LoadContext<unknown, Locale>) {
   }
   const query = raw ?? "";
   return { locale, query, results: searchArticles(query, locale) };
-}
+},
+});
 
-export default function SearchPage(props: LoadProps<typeof load>) {
+export default function SearchPage(props: PageProps<typeof page>) {
   const locale = props.locale;
   return (
     <main>

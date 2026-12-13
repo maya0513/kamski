@@ -1,5 +1,5 @@
 import type { BackendCtx } from "../../../memory-ctx.ts";
-import { endpoint, json, v } from "../../../../src/index.ts";
+import { defineEndpoint, json, v } from "../../../../src/index.ts";
 import { demoUser } from "../demo-auth.ts";
 
 const params = v.object({ id: v.string({ minLength: 1 }) });
@@ -10,7 +10,7 @@ const output = v.object({
   requestedBy: v.string(),
 });
 
-export default endpoint(
+export default defineEndpoint(
   { auth: { requires: [demoUser] }, errors: { 404: v.object({ error: v.literal("user_not_found") }) }, input: { params }, method: "GET", output, path: "/users/[id]" },
   async (input, ctx: BackendCtx, [user]) => {
     const found = await ctx.db.users.get(input.params.id);

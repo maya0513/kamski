@@ -90,7 +90,7 @@ export function buildRouteManifest(files: string[], i18n?: MarkdownLocaleOptions
     const classified = classifyRouteFile(file);
     if (classified.kind === "api") {
       throw new Error(
-        `routes/api is no longer supported: ${file} — move API routes to the endpoints directory as endpoint() declarations from @kamski-js/backend`,
+        `routes/api is no longer supported: ${file} — move API routes to the endpoints directory as defineEndpoint() declarations from @kamski-js/backend`,
       );
     }
     if (classified.kind === "page") {
@@ -188,21 +188,13 @@ export interface RouteModule {
   data?: Record<string, unknown>;
 }
 
-export interface RouteModuleInput<Ctx = unknown, Locale extends string = never> {
-  default: ComponentType<never>;
-  getStaticPaths?: StaticPathsFunction<Ctx, Locale>;
-  load?: LoadFunction<Ctx, Locale>;
-  cache?: PageCacheDeclaration;
-  streaming?: boolean;
-  mode?: RenderMode;
-  title?: PageTitle<never>;
-  meta?: PageMetaDeclaration<never>;
-  data?: object;
-}
-
-export function routeModule<Ctx = unknown>(input: RouteModuleInput<Ctx>): RouteModule {
-  return input as unknown as RouteModule;
-}
+export {
+  definePage,
+  routeModule,
+  type PageDeclaration,
+  type PageProps,
+  type RouteModuleInput,
+} from "./page-declaration.ts";
 
 export function assertRouteModuleDeclarations(
   pattern: string,

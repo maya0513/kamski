@@ -46,7 +46,7 @@ export {
 } from "./outputs.ts";
 
 export { json } from "./json.ts";
-export { requirement } from "./requirements.ts";
+export { defineRequirement } from "./requirements.ts";
 export type {
   DeclaredResponse,
   DeclaredResponses,
@@ -322,7 +322,7 @@ function assertAccessDeclarations(args: {
   }
 }
 
-export function endpoint<
+export function defineEndpoint<
   S extends InputSpec,
   E extends Record<string, Schema<unknown>>,
   Ctx,
@@ -336,7 +336,7 @@ export function endpoint<
     resolved: ResolvedValues<R>,
   ) => AsyncIterable<SseEventOf<E>> | Promise<AsyncIterable<SseEventOf<E>>>,
 ): Endpoint<S, SseOutput<E, Err>>;
-export function endpoint<
+export function defineEndpoint<
   S extends InputSpec,
   O,
   Ctx,
@@ -349,7 +349,7 @@ export function endpoint<
     resolved: ResolvedValues<R>,
   ) => Promise<O | Response | WithResponse<O>> | O | Response | WithResponse<O>,
 ): Endpoint<S, O>;
-export function endpoint(
+export function defineEndpoint(
   options:
     | EndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[]>
     | SseEndpointOptions<

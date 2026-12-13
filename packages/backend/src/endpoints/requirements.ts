@@ -85,22 +85,22 @@ function dependentRequirement<T, Ctx, D extends readonly Requirement<unknown, Ct
   });
 }
 
-export function requirement<T, Ctx>(
+export function defineRequirement<T, Ctx>(
   name: string,
   resolve: RequirementResolver<T, Ctx>,
   options?: RequirementOptions,
 ): Requirement<T, Ctx>;
-export function requirement<T, Ctx, const D extends readonly Requirement<unknown, Ctx>[]>(
+export function defineRequirement<T, Ctx, const D extends readonly Requirement<unknown, Ctx>[]>(
   name: string,
   resolve: DependentRequirementResolver<T, Ctx, D>,
   options: RequirementOptions<D> & { deps: D },
 ): Requirement<T, Ctx>;
-export function requirement<T, Ctx, const D extends readonly Requirement<unknown, Ctx>[]>(
+export function defineRequirement<T, Ctx, const D extends readonly Requirement<unknown, Ctx>[]>(
   name: string,
   dependsOn: D,
   resolve: DependentRequirementResolver<T, Ctx, D>,
 ): Requirement<T, Ctx>;
-export function requirement<
+export function defineRequirement<
   T,
   Ctx,
   const D extends readonly Requirement<unknown, Ctx>[] = readonly [],

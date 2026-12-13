@@ -1,7 +1,7 @@
 import {
   createMemorySessionStore,
   createSessionManager,
-  endpoint,
+  defineEndpoint,
   v,
   type Endpoint,
   type SessionManager,
@@ -34,7 +34,7 @@ export function logoutEndpoint(
   sessions: SessionManager<SessionData>,
   handler: (destroy: () => Promise<void>) => Promise<{ ok: boolean } | Response>,
 ): Endpoint {
-  return endpoint(
+  return defineEndpoint(
     {
       auth: { requires: [sessions.sessionRequirement()] },
       method: "GET",

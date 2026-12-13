@@ -46,9 +46,9 @@ describe("scaffoldProject", () => {
     expect(pkg.private).toBe(true);
     expect(pkg.scripts).toEqual({
       build: "kamski build",
-      "build:workers": "cd .kamski/cloudflare && cf build",
+      "build:workers": "cd .kamski/internal/cloudflare && cf build",
       dev: "kamski dev",
-      "dev:workers": "cd .kamski/cloudflare && cf dev",
+      "dev:workers": "cd .kamski/internal/cloudflare && cf dev",
       start: "kamski start",
       typecheck: "tsc --noEmit",
     });
@@ -65,7 +65,7 @@ describe("scaffoldProject", () => {
     const page = await readFile(join(parent, "my-app", "routes", "index.tsx"), "utf8");
     expect(page).toContain("Welcome to kamski");
     const now = await readFile(join(parent, "my-app", "routes", "now.tsx"), "utf8");
-    expect(now).toContain('export const mode = "ssr";');
+    expect(now).toContain('mode: "ssr"');
     const endpoint = await readFile(join(parent, "my-app", "endpoints", "health.ts"), "utf8");
     expect(endpoint).toContain('path: "/api/health"');
     const server = await readFile(join(parent, "my-app", "kamski.server.ts"), "utf8");
@@ -158,9 +158,9 @@ describe("scaffoldProject template contents", () => {
       private: true,
       scripts: {
         build: "kamski build",
-        "build:workers": "cd .kamski/cloudflare && cf build",
+        "build:workers": "cd .kamski/internal/cloudflare && cf build",
         dev: "kamski dev",
-        "dev:workers": "cd .kamski/cloudflare && cf dev",
+        "dev:workers": "cd .kamski/internal/cloudflare && cf dev",
         start: "kamski start",
         typecheck: "tsc --noEmit",
       },
@@ -207,10 +207,10 @@ describe("scaffoldProject template contents", () => {
       "export function Greeting(props: { name: string }) {\n  return <p>Hello, {props.name}.</p>;\n}\n",
     );
     await expect(readFile(join(root, "routes", "now.tsx"), "utf8")).resolves.toBe(
-      'export const mode = "ssr";\n\nexport function load() {\n  return { now: new Date().toISOString() };\n}\n\nexport default function Now(props: { now: string }) {\n  return (\n    <main>\n      <h1>Now</h1>\n      <p>Rendered on the server at {props.now}</p>\n    </main>\n  );\n}\n',
+      'import { definePage } from "@kamski-js/frontend";\n\nexport const page = definePage({\n  mode: "ssr",\n  load() {\n    return { now: new Date().toISOString() };\n  },\n});\n\nexport default function Now(props: { now: string }) {\n  return (\n    <main>\n      <h1>Now</h1>\n      <p>Rendered on the server at {props.now}</p>\n    </main>\n  );\n}\n',
     );
     await expect(readFile(join(root, "routes", "posts", "[slug].tsx"), "utf8")).resolves.toBe(
-      'import { notFound, type LoadContext, type LoadProps } from "@kamski-js/frontend";\nimport { getCollection, getEntry } from "../../.kamski/content.ts";\n\nexport const mode = "ssg";\n\nexport function getStaticPaths() {\n  return getCollection("posts").map((post) => ({ params: { slug: post.id } }));\n}\n\nexport function load({ params }: LoadContext) {\n  const post = getEntry("posts", params.slug ?? "");\n  return post === undefined ? notFound() : { post };\n}\n\nexport const title = (props: LoadProps<typeof load>) => props.post.data.title;\n\nexport default function PostPage(props: LoadProps<typeof load>) {\n  return (\n    <main>\n      <h1>{props.post.data.title}</h1>\n      <div dangerouslySetInnerHTML={{ __html: props.post.html }} />\n    </main>\n  );\n}\n',
+      'import { definePage, notFound, type LoadContext, type PageProps } from "@kamski-js/frontend";\nimport { getCollection, getEntry } from "../../.kamski/content.ts";\n\nexport const page = definePage({\n  mode: "ssg",\n  getStaticPaths() {\n    return getCollection("posts").map((post) => ({ params: { slug: post.id } }));\n  },\n  load({ params }: LoadContext) {\n    const post = getEntry("posts", params.slug ?? "");\n    return post === undefined ? notFound() : { post };\n  },\n  title: (props) => props.post.data.title,\n});\n\nexport default function PostPage(props: PageProps<typeof page>) {\n  return (\n    <main>\n      <h1>{props.post.data.title}</h1>\n      <div dangerouslySetInnerHTML={{ __html: props.post.html }} />\n    </main>\n  );\n}\n',
     );
     await expect(readFile(join(root, "kamski.content.ts"), "utf8")).resolves.toBe(
       "/**\n * コンテンツ宣言ファイル。コレクションの置き場所とスキーマを宣言し、\n * ビルドが検証して型付きの取得モジュール .kamski/content.ts を生成する。\n * ビルド設定は kamski.config.ts、実行時の構成は kamski.server.ts に置く。\n */\n" +
@@ -223,11 +223,11 @@ describe("scaffoldProject template contents", () => {
       "---\ntitle: Second post\n---\n\n# Second post\n\nAnother entry.\n",
     );
     await expect(readFile(join(root, "endpoints", "health.ts"), "utf8")).resolves.toBe(
-      'import { endpoint, v } from "@kamski-js/backend";\n\nexport default endpoint(\n  {\n    auth: "public",\n    method: "GET",\n    output: v.object({ status: v.literal("ok") }),\n    path: "/api/health",\n  },\n  () => ({ status: "ok" as const }),\n);\n',
+      'import { defineEndpoint, v } from "@kamski-js/backend";\n\nexport default defineEndpoint(\n  {\n    auth: "public",\n    method: "GET",\n    output: v.object({ status: v.literal("ok") }),\n    path: "/api/health",\n  },\n  () => ({ status: "ok" as const }),\n);\n',
     );
     await expect(readFile(join(root, "kamski.server.ts"), "utf8")).resolves.toBe(
       "/**\n * 実行時構成ファイル。createCtx が用意したオブジェクトが、\n * エンドポイントとページの load に同じものとして渡る。\n * ビルド設定は kamski.config.ts、コンテンツ宣言は kamski.content.ts に置く。\n *\n * createCtx はビルド時にも実行されるため、軽く安全に保つこと。\n * 重い処理や秘密情報への接触は、ctx の値の背後に遅延させる。\n */\n" +
-        'export interface AppCtx {\n  loadSecret: () => string;\n}\n\nexport function createCtx(): AppCtx {\n  return {\n    loadSecret: () => {\n      const secret = process.env.APP_SECRET;\n      if (secret === undefined || secret.length < 32) {\n        throw new Error("APP_SECRET must be set to at least 32 characters");\n      }\n      return secret;\n    },\n  };\n}\n',
+        'import { defineServer } from "@kamski-js/frontend";\n\nexport interface AppCtx {\n  loadSecret: () => string;\n}\n\nexport function createCtx(): AppCtx {\n  return {\n    loadSecret: () => {\n      const secret = process.env.APP_SECRET;\n      if (secret === undefined || secret.length < 32) {\n        throw new Error("APP_SECRET must be set to at least 32 characters");\n      }\n      return secret;\n    },\n  };\n}\n\nexport default defineServer<AppCtx>({ createCtx });\n',
     );
   });
 });

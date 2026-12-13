@@ -9,7 +9,6 @@ import { buildServerBundle, writeServerEntryTypes } from "../build/server-bundle
 import { islandNameFromFile } from "../render/island.ts";
 import { createRouter } from "../routing/router.ts";
 import type { DevContext, DevState } from "./dev-context.ts";
-import { noteDevBroadcast, noteDevBuild } from "./dev-test-state.ts";
 
 async function validateStaticPaths(
   mod: ServerEntryModule,
@@ -19,7 +18,7 @@ async function validateStaticPaths(
 }
 
 export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
-  noteDevBuild(ctx);
+  ctx.stats.builds += 1;
   try {
     const prepared = await prepareBuildInputs({
       dev: true,
@@ -52,12 +51,12 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     const expectedEntries = new Set(
         islandFiles.map((file) => `entry-island-${islandNameFromFile(file)}.tsx`),
       ),
-      workDirFiles = await readdir(ctx.workDir);
+      workDirFiles = await readdir(join(ctx.workDir, "internal"));
     await Promise.all(
       workDirFiles
         .filter((file) => file.startsWith("entry-island-") && !expectedEntries.has(file))
         .map(async (file) => {
-          await rm(join(ctx.workDir, file));
+          await rm(join(ctx.workDir, "internal", file));
         }),
     );
     const [entries] = await Promise.all([
@@ -71,13 +70,13 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       buildServerBundle({
         alias,
         entry: serverEntry,
-        outDir: join(ctx.workDir, "server"),
+        outDir: join(ctx.workDir, "internal", "server"),
         root: ctx.root,
       }),
     ]);
     await writeServerEntryTypes({
       frameworkInternal: framework.internal,
-      serverDir: join(ctx.workDir, "server"),
+      serverDir: join(ctx.workDir, "internal", "server"),
       workers: false,
     });
     ctx.stamp += 1;
@@ -118,7 +117,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
 }
 
 function broadcastReload(ctx: DevContext): void {
-  noteDevBroadcast(ctx);
+  ctx.stats.broadcasts += 1;
   for (const client of ctx.clients) {
     client.write("data: reload\n\n");
   }

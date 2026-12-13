@@ -336,11 +336,12 @@ export function ctxSource(hasServerFile: boolean): string[] {
     ];
   }
   return [
-    "export type AppCtx = Awaited<ReturnType<typeof appServer.createCtx>>;",
-    'const createCtxFactory: unknown = Reflect.get(appServer, "createCtx");',
-    'if (typeof createCtxFactory !== "function") {',
-    '  throw new Error("kamski server file must export createCtx");',
+    "export type AppCtx = Awaited<ReturnType<typeof appServer.default.createCtx>>;",
+    'if (Reflect.get(appServer, "cspNonce") !== undefined) {',
+    '  throw new Error("kamski server file cspNonce is no longer used; the framework generates the CSP nonce and the policy is declared with csp in kamski.config.ts");',
     "}",
+    "const serverDeclaration = assertServerDeclaration(appServer.default);",
+    "const createCtxFactory = serverDeclaration.createCtx;",
     "let workerEnv: unknown;",
     "let envBound = false;",
     "export function bindEnv(env: unknown): void {",

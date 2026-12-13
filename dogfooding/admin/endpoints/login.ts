@@ -1,9 +1,9 @@
-import { endpoint, json, v, withResponse } from "@kamski-js/backend";
+import { defineEndpoint, json, v, withResponse } from "@kamski-js/backend";
 import { recordAudit } from "../audit.ts";
 import { roleSchema } from "../auth.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: "public",
     errors: {

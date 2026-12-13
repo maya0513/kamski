@@ -1,11 +1,9 @@
-import type { LoadContext, LoadProps } from "@kamski-js/frontend";
+import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 
-export const mode = "ssr";
-
-const PER_PAGE = 20;
-
-export function load({ ctx, request }: LoadContext<AppCtx>) {
+export const page = definePage({
+mode: "ssr",
+load({ ctx, request }: LoadContext<AppCtx>) {
   const url = new URL(request.url);
   const status = url.searchParams.get("status") ?? "";
   const requested = Number(url.searchParams.get("page") ?? "1");
@@ -21,9 +19,12 @@ export function load({ ctx, request }: LoadContext<AppCtx>) {
     total: filtered.length,
     totalPages,
   };
-}
+},
+});
 
-export default function Records(props: LoadProps<typeof load>) {
+const PER_PAGE = 20;
+
+export default function Records(props: PageProps<typeof page>) {
   const query = (page: number) =>
     props.status === "" ? `/records?page=${page}` : `/records?status=${props.status}&page=${page}`;
   return (

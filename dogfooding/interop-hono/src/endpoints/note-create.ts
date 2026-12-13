@@ -1,9 +1,9 @@
-import { endpoint, v } from "@kamski-js/backend";
+import { defineEndpoint, v } from "@kamski-js/backend";
 import { apiKeyRequirement } from "../auth.ts";
 import type { AppCtx, Note } from "../notes.ts";
 import { noteOutput, tagSchema } from "./notes.ts";
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: { requires: [apiKeyRequirement] },
     input: {

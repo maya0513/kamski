@@ -24,12 +24,12 @@ else
   echo "workerd smoke: $PASS passed, $FAIL failed"
   exit 1
 fi
-if [ -f .kamski/cloudflare/cloudflare.config.ts ]; then
+if [ -f .kamski/internal/cloudflare/cloudflare.config.ts ]; then
   report 0 "generated cloudflare.config.ts exists"
 else
   report 1 "generated cloudflare.config.ts exists"
 fi
-if grep -q "nodejs_compat" .kamski/cloudflare/cloudflare.config.ts; then
+if grep -q "nodejs_compat" .kamski/internal/cloudflare/cloudflare.config.ts; then
   report 1 "generated config has no nodejs_compat"
 else
   report 0 "generated config has no nodejs_compat"

@@ -48,7 +48,7 @@ describe("cloudflare directory stash and restore", () => {
   it("keeps relative symlinks inside restored entries pointing at their targets", async () => {
     const root = await mkdtemp(join(here, ".tmp-")),
       workDir = join(root, ".kamski"),
-      cloudflareDir = join(workDir, "cloudflare"),
+      cloudflareDir = join(workDir, "internal", "cloudflare"),
       modulesDir = join(cloudflareDir, "node_modules");
     await mkdir(join(modulesDir, ".pnpm", "pkg"), { recursive: true });
     await writeFile(join(modulesDir, ".pnpm", "pkg", "index.js"), "export const value = 1;\n");

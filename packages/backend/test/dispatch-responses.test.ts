@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { endpoint, raw, sseResponse, v, withResponse } from "../src/index.ts";
+import { defineEndpoint, raw, sseResponse, v, withResponse } from "../src/index.ts";
 import { entryOf, caller } from "./dispatch-helpers.ts";
 
 async function* tickEvents(): AsyncGenerator<{ data: string; event: string }> {
@@ -8,7 +8,7 @@ async function* tickEvents(): AsyncGenerator<{ data: string; event: string }> {
 
 describe("wrapped values and raw outputs", () => {
   it("validates a wrapped value and attaches its headers and cookies", async () => {
-    const loginEp = endpoint(
+    const loginEp = defineEndpoint(
       {
         auth: "public",
         method: "POST",
@@ -32,7 +32,7 @@ describe("wrapped values and raw outputs", () => {
   });
 
   it("rejects a wrapped value that fails output validation", async () => {
-    const badEp = endpoint(
+    const badEp = defineEndpoint(
       {
         auth: "public",
         method: "GET",
@@ -47,7 +47,7 @@ describe("wrapped values and raw outputs", () => {
   });
 
   it("passes a streamed response through for a raw output", async () => {
-    const feedEp = endpoint(
+    const feedEp = defineEndpoint(
       { auth: "public", method: "GET", output: raw("text/event-stream"), path: "/feed" },
       async (): Promise<Response> => sseResponse(tickEvents()),
     );
@@ -58,7 +58,7 @@ describe("wrapped values and raw outputs", () => {
   });
 
   it("fails a raw output whose handler returns a plain value", async () => {
-    const badEp = endpoint(
+    const badEp = defineEndpoint(
       { auth: "public", method: "GET", output: raw("text/plain"), path: "/raw-bad" },
       async (): Promise<Response> => "not a response" as unknown as Response,
     );
@@ -70,7 +70,7 @@ describe("wrapped values and raw outputs", () => {
 
 describe("combined input validation", () => {
   it("collects params, query, and body issues in one response", async () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: "public",
         input: {

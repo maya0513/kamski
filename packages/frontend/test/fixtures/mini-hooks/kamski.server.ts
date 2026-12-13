@@ -1,3 +1,5 @@
+import { defineServer } from "@kamski-js/frontend";
+
 export interface AppCtx {
   greeting: string;
 }
@@ -19,7 +21,7 @@ function records(): HookRecord[] {
   return holder.kamskiHookLog;
 }
 
-export const hooks = {
+const hooks = {
   onError: (_error: unknown, request: { url: string }, ctx: AppCtx): void => {
     records().push({ ctx: ctx.greeting, kind: "error", path: new URL(request.url).pathname });
   },
@@ -35,3 +37,5 @@ export const hooks = {
     });
   },
 };
+
+export default defineServer<AppCtx>({ createCtx, hooks });

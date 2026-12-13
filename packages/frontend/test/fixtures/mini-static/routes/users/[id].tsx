@@ -1,8 +1,11 @@
-export const mode = "ssr";
+import { definePage } from "@kamski-js/frontend";
 
-export function load({ params }: { params: Record<string, string> }) {
+export const page = definePage({
+mode: "ssr",
+load({ params }: { params: Record<string, string> }) {
   return params.id === "7" ? { name: "Ada" } : {};
-}
+},
+});
 
 export default function User(props: {
   name?: string;

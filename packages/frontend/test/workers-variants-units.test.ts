@@ -333,7 +333,7 @@ describe("variant check files", () => {
   it("writes nothing for no pairs, disambiguates name collisions and clears stale files", async () => {
     const workDir = await mkdtemp(join(tmpdir(), "kamski-checks-"));
     await writeVariantCheckFiles({ pairs: [], workDir });
-    expect(existsSync(join(workDir, "variant-checks"))).toBe(false);
+    expect(existsSync(join(workDir, "internal", "variant-checks"))).toBe(false);
     const first: WorkersVariantPair = {
       base: "/app/a/b.ts",
       baseRelative: "a/b.ts",
@@ -347,7 +347,7 @@ describe("variant check files", () => {
       variantRelative: "a-b.workers.ts",
     };
     await writeVariantCheckFiles({ pairs: [first, second], workDir });
-    const dir = join(workDir, "variant-checks");
+    const dir = join(workDir, "internal", "variant-checks");
     expect((await readdir(dir)).toSorted()).toEqual(["a-b-2.ts", "a-b.ts"]);
     await writeFile(join(dir, "stale.ts"), "export {};\n");
     await writeVariantCheckFiles({ pairs: [first], workDir });
@@ -360,14 +360,14 @@ describe("variant check files", () => {
       pairs: [checkPair("a/b.ts"), checkPair("a-b.ts"), checkPair("a--b.ts")],
       workDir,
     });
-    expect((await readdir(join(workDir, "variant-checks"))).toSorted()).toEqual([
+    expect((await readdir(join(workDir, "internal", "variant-checks"))).toSorted()).toEqual([
       "a-b-2.ts",
       "a-b-3.ts",
       "a-b.ts",
     ]);
     const dotted = await mkdtemp(join(tmpdir(), "kamski-checks-"));
     await writeVariantCheckFiles({ pairs: [checkPair("a.ts/b.ts")], workDir: dotted });
-    expect(await readdir(join(dotted, "variant-checks"))).toEqual(["a-ts-b.ts"]);
+    expect(await readdir(join(dotted, "internal", "variant-checks"))).toEqual(["a-ts-b.ts"]);
   });
 
   it("notes only the pairs whose base never entered the graph", () => {

@@ -4,7 +4,7 @@ import {
   createDispatcher,
   createMemorySessionStore,
   createSessionManager,
-  endpoint,
+  defineEndpoint,
   json,
   v,
   type Endpoint,
@@ -42,7 +42,7 @@ function meEndpoint(
   sessions: SessionManager<Data>,
   handler: (destroy: () => Promise<void>) => Promise<{ ok: boolean } | Response>,
 ): Endpoint {
-  return endpoint(
+  return defineEndpoint(
     {
       auth: { requires: [sessions.sessionRequirement()] },
       method: "GET",
@@ -290,7 +290,7 @@ describe("sliding expiration response attachment", () => {
       const { csrfSetCookie, setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie),
         token = cookiePair(csrfSetCookie).slice("kamski_csrf=".length),
-        ep = endpoint(
+        ep = defineEndpoint(
           {
             auth: { requires: [sessionReq, csrfReq] },
             method: "POST",

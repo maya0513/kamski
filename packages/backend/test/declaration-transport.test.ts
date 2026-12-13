@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import {
   createDispatcher,
-  endpoint,
+  defineEndpoint,
   makeSchema,
   multipart,
   raw,
@@ -21,7 +21,7 @@ describe("v.coerce placement follows the transport", () => {
   it("accepts v.coerce where the transport delivers strings: query, params and multipart bodies", () => {
     const base = { auth: "public" as const, output };
     expect(() =>
-      endpoint(
+      defineEndpoint(
         {
           ...base,
           input: { query: v.object({ n: v.coerce.number() }) },
@@ -32,7 +32,7 @@ describe("v.coerce placement follows the transport", () => {
       ),
     ).not.toThrow();
     expect(() =>
-      endpoint(
+      defineEndpoint(
         {
           ...base,
           input: { params: v.object({ n: v.coerce.number(), slug: v.string() }) },
@@ -43,83 +43,102 @@ describe("v.coerce placement follows the transport", () => {
       ),
     ).not.toThrow();
     expect(() =>
-      endpoint({ ...base, input: { body: multipartBody }, method: "POST", path: "/x" }, okHandler),
+      defineEndpoint(
+        { ...base, input: { body: multipartBody }, method: "POST", path: "/x" },
+        okHandler,
+      ),
     ).not.toThrow();
   });
 
   it("rejects v.coerce in a JSON body at declaration time", () => {
     const base = { auth: "public" as const, method: "GET" as const, output, path: "/x" };
     expect(() =>
-      endpoint(
+      defineEndpoint(
         { ...base, input: { body: v.object({ slug: v.string(), n: v.coerce.number() }) } },
         okHandler,
       ),
     ).toThrow("uses v.coerce in a JSON body");
-    expect(() => endpoint({ ...base, input: { body: v.coerce.number() } }, okHandler)).toThrow(
-      "uses v.coerce in a JSON body",
-    );
+    expect(() =>
+      defineEndpoint({ ...base, input: { body: v.coerce.number() } }, okHandler),
+    ).toThrow("uses v.coerce in a JSON body");
     const coerceField = v.optional(v.coerce.number());
     const nestedBody = v.array(v.object({ n: coerceField }));
-    expect(() => endpoint({ ...base, input: { body: nestedBody } }, okHandler)).toThrow(
+    expect(() => defineEndpoint({ ...base, input: { body: nestedBody } }, okHandler)).toThrow(
       "uses v.coerce in a JSON body",
     );
     const unionBody = v.union([v.object({ n: v.coerce.boolean() }), v.object({ s: v.string() })]);
-    expect(() => endpoint({ ...base, input: { body: unionBody } }, okHandler)).toThrow(
+    expect(() => defineEndpoint({ ...base, input: { body: unionBody } }, okHandler)).toThrow(
       "uses v.coerce in a JSON body",
     );
     const plainUnion = v.union([v.object({ n: v.number() }), v.object({ s: v.string() })]);
-    expect(() => endpoint({ ...base, input: { body: plainUnion } }, okHandler)).not.toThrow();
+    expect(() => defineEndpoint({ ...base, input: { body: plainUnion } }, okHandler)).not.toThrow();
   });
 
   it("rejects v.coerce in an output schema at declaration time", () => {
     const base = { auth: "public" as const, method: "GET" as const, path: "/x" };
-    expect(() => endpoint({ ...base, output: v.coerce.number() }, async () => 1)).toThrow(
+    expect(() => defineEndpoint({ ...base, output: v.coerce.number() }, async () => 1)).toThrow(
       "uses v.coerce in output",
     );
     expect(() =>
-      endpoint({ ...base, output: v.object({ n: v.coerce.boolean() }) }, async () => ({ n: true })),
+      defineEndpoint({ ...base, output: v.object({ n: v.coerce.boolean() }) }, async () => ({
+        n: true,
+      })),
     ).toThrow("uses v.coerce in output");
-    expect(() => endpoint({ ...base, output: raw("text/plain") }, okHandler)).not.toThrow();
+    expect(() => defineEndpoint({ ...base, output: raw("text/plain") }, okHandler)).not.toThrow();
   });
 
   it("rejects v.file outside a multipart body at declaration time", () => {
     const base = { auth: "public" as const, method: "POST" as const, output };
     expect(() =>
-      endpoint(
+      defineEndpoint(
         { ...base, input: { params: v.object({ f: v.file() }) }, path: "/x/[f]" },
         okHandler,
       ),
     ).toThrow("declares v.file in params");
     expect(() =>
-      endpoint({ ...base, input: { query: v.object({ f: v.file() }) }, path: "/x" }, okHandler),
+      defineEndpoint(
+        { ...base, input: { query: v.object({ f: v.file() }) }, path: "/x" },
+        okHandler,
+      ),
     ).toThrow("declares v.file in query");
     expect(() =>
-      endpoint({ ...base, input: { body: v.object({ f: v.file() }) }, path: "/x" }, okHandler),
+      defineEndpoint(
+        { ...base, input: { body: v.object({ f: v.file() }) }, path: "/x" },
+        okHandler,
+      ),
     ).toThrow("declares v.file in body");
     const optionalFileBody = v.object({ f: v.optional(v.file()) });
     expect(() =>
-      endpoint({ ...base, input: { body: optionalFileBody }, path: "/x" }, okHandler),
+      defineEndpoint({ ...base, input: { body: optionalFileBody }, path: "/x" }, okHandler),
     ).toThrow("declares v.file in body");
     const arrayFileBody = v.object({ f: v.array(v.file()) });
     expect(() =>
-      endpoint({ ...base, input: { body: arrayFileBody }, path: "/x" }, okHandler),
+      defineEndpoint({ ...base, input: { body: arrayFileBody }, path: "/x" }, okHandler),
     ).toThrow("declares v.file in body");
     const unionFileBody = v.object({ f: v.union([v.file(), v.string()]) });
     expect(() =>
-      endpoint({ ...base, input: { body: unionFileBody }, path: "/x" }, okHandler),
+      defineEndpoint({ ...base, input: { body: unionFileBody }, path: "/x" }, okHandler),
     ).toThrow("declares v.file in body");
   });
+});
 
+describe("v.coerce placement messages and conversion", () => {
   it("joins multiple names in params problem messages", () => {
     const base = { auth: "public" as const, method: "GET" as const, output };
     expect(() =>
-      endpoint({ ...base, input: { params: v.string() }, path: "/users/[id]/[slug]" }, okHandler),
+      defineEndpoint(
+        { ...base, input: { params: v.string() }, path: "/users/[id]/[slug]" },
+        okHandler,
+      ),
     ).toThrow("must declare input.params as an object schema naming its path parameters: id, slug");
     expect(() =>
-      endpoint({ ...base, input: { params: v.object({}) }, path: "/users/[id]/[slug]" }, okHandler),
+      defineEndpoint(
+        { ...base, input: { params: v.object({}) }, path: "/users/[id]/[slug]" },
+        okHandler,
+      ),
     ).toThrow("do not match its path parameters (not declared: id, slug)");
     expect(() =>
-      endpoint(
+      defineEndpoint(
         {
           ...base,
           input: {
@@ -133,7 +152,7 @@ describe("v.coerce placement follows the transport", () => {
   });
 
   it("converts coerced path params before the handler runs", async () => {
-    const page = endpoint(
+    const page = defineEndpoint(
       {
         auth: "public",
         input: { params: v.object({ page: v.coerce.number({ int: true, min: 1 }) }) },
@@ -161,16 +180,16 @@ describe("hand-written schemas at declaration positions", () => {
       value: value as { ok: boolean },
     }));
     const base = { auth: "public" as const, method: "POST" as const, output, path: "/x" };
-    expect(() => endpoint({ ...base, input: { body: handwritten } }, okHandler)).toThrow(
+    expect(() => defineEndpoint({ ...base, input: { body: handwritten } }, okHandler)).toThrow(
       "endpoint POST /x declares its JSON body schema without a description",
     );
-    expect(() => endpoint({ ...base, input: { query: handwritten } }, okHandler)).toThrow(
+    expect(() => defineEndpoint({ ...base, input: { query: handwritten } }, okHandler)).toThrow(
       "endpoint POST /x declares its query schema without a description",
     );
-    expect(() => endpoint({ ...base, output: handwritten }, okHandler)).toThrow(
+    expect(() => defineEndpoint({ ...base, output: handwritten }, okHandler)).toThrow(
       "endpoint POST /x declares its output schema without a description",
     );
-    expect(() => endpoint({ ...base, input: { params: handwritten } }, okHandler)).toThrow(
+    expect(() => defineEndpoint({ ...base, input: { params: handwritten } }, okHandler)).toThrow(
       "endpoint POST /x declares its params schema without a description",
     );
   });
@@ -181,12 +200,12 @@ describe("hand-written schemas at declaration positions", () => {
       { kind: "object", shape: { ok: { kind: "boolean" } } },
     );
     const base = { auth: "public" as const, method: "POST" as const, output, path: "/x" };
-    expect(() => endpoint({ ...base, input: { body: described } }, okHandler)).not.toThrow();
+    expect(() => defineEndpoint({ ...base, input: { body: described } }, okHandler)).not.toThrow();
     const describedCoerce = makeSchema<{ ok: boolean }>(
       (value) => ({ ok: true, value: value as { ok: boolean } }),
       { kind: "object", shape: { ok: { kind: "coerce-boolean" } } },
     );
-    expect(() => endpoint({ ...base, input: { body: describedCoerce } }, okHandler)).toThrow(
+    expect(() => defineEndpoint({ ...base, input: { body: describedCoerce } }, okHandler)).toThrow(
       "uses v.coerce in a JSON body",
     );
   });
@@ -198,7 +217,7 @@ describe("hand-written schemas at declaration positions", () => {
     }));
     const base = { auth: "public" as const, method: "POST" as const, output, path: "/x" };
     expect(() =>
-      endpoint({ ...base, input: { body: multipart(handwritten) } }, okHandler),
+      defineEndpoint({ ...base, input: { body: multipart(handwritten) } }, okHandler),
     ).not.toThrow();
   });
 });
@@ -219,7 +238,7 @@ const surveyOutput = v.object({
   subscribe: v.optional(v.boolean()),
 });
 
-const survey = endpoint(
+const survey = defineEndpoint(
   {
     auth: "public",
     input: { body: surveyBody },
@@ -306,7 +325,7 @@ describe("call input types follow the transport", () => {
         scores: v.array(v.coerce.number()),
         title: v.string(),
       }),
-      ep = endpoint(
+      ep = defineEndpoint(
         { auth: "public", input: { body: multipart(inner) }, method: "POST", output, path: "/w" },
         okHandler,
       );
@@ -319,7 +338,7 @@ describe("call input types follow the transport", () => {
   });
 
   it("types both coerced query fields as the strings the transport delivers", () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: "public",
         input: { query: v.object({ flag: v.coerce.boolean(), n: v.coerce.number() }) },

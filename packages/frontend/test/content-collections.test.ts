@@ -105,9 +105,9 @@ describe("collectContentData", () => {
     await expect(collectContentData({ root, declaration: postsAndAuthors })).rejects.toThrow(
       'collection "authors" dir is not a directory: content/authors',
     );
-    const empty = await appWith({});
+    const empty = await appWith({ "content/authors/.keep": "" });
     await expect(collectContentData({ root: empty, declaration: postsAndAuthors })).rejects.toThrow(
-      'collection "authors" dir does not exist: content/authors',
+      'collection "posts" dir does not exist: content/posts',
     );
   });
 

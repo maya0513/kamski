@@ -2,17 +2,23 @@
 import { isRedirectResult, loadContext, loadProps } from "@kamski-js/frontend/testing";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
-import { createCtx, hooks } from "../kamski.server.ts";
+import serverDeclaration4, { createCtx } from "../kamski.server.ts";
+const hooks = serverDeclaration4.hooks as NonNullable<typeof serverDeclaration4.hooks>;
 import NotFoundPage from "../routes/_404.tsx";
 import ErrorPage from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";
-import AccountPage, { load as accountLoad } from "../routes/account.tsx";
-import AdminPage, { load as adminLoad } from "../routes/admin.tsx";
+import AccountPage, { page as pageDeclaration5 } from "../routes/account.tsx";
+const accountLoad = pageDeclaration5.load as NonNullable<typeof pageDeclaration5.load>;
+import AdminPage, { page as pageDeclaration6 } from "../routes/admin.tsx";
+const adminLoad = pageDeclaration6.load as NonNullable<typeof pageDeclaration6.load>;
 import ApiDocsPage from "../routes/api-docs.tsx";
-import HomePage, { load as homeLoad } from "../routes/index.tsx";
+import HomePage, { page as pageDeclaration7 } from "../routes/index.tsx";
+const homeLoad = pageDeclaration7.load as NonNullable<typeof pageDeclaration7.load>;
 import LoginPage from "../routes/login.tsx";
-import RecordsPage, { load as recordsLoad } from "../routes/records.tsx";
-import StatusPage, { load as statusLoad } from "../routes/status.tsx";
+import RecordsPage, { page as pageDeclaration8 } from "../routes/records.tsx";
+const recordsLoad = pageDeclaration8.load as NonNullable<typeof pageDeclaration8.load>;
+import StatusPage, { page as pageDeclaration9 } from "../routes/status.tsx";
+const statusLoad = pageDeclaration9.load as NonNullable<typeof pageDeclaration9.load>;
 import { authedRequest, directSession, makeApp } from "./helpers.ts";
 
 describe("public pages", () => {

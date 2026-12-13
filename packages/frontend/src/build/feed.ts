@@ -48,7 +48,7 @@ function assertAbsoluteUrl(field: string, value: string): void {
   }
 }
 
-export function feed<Ctx = unknown, Locale extends string = string>(
+export function defineFeed<Ctx = unknown, Locale extends string = string>(
   declaration: FeedDeclaration,
   items: (context: FeedContext<Ctx, Locale>) => Promise<FeedItem[]> | FeedItem[],
 ): FeedDefinition<Ctx, Locale> {
@@ -93,14 +93,14 @@ export function assertFeedDefinition(value: unknown, file: string): FeedDefiniti
     !("declaration" in value) ||
     !("items" in value)
   ) {
-    throw new Error(`feed file ${file} must default-export the result of feed()`);
+    throw new Error(`feed file ${file} must default-export the result of defineFeed()`);
   }
   const declaration: unknown = value.declaration,
     items: unknown = value.items;
   if (!isFeedDeclaration(declaration) || !isFeedItems(items)) {
-    throw new Error(`feed file ${file} must default-export the result of feed()`);
+    throw new Error(`feed file ${file} must default-export the result of defineFeed()`);
   }
-  return feed(declaration, items);
+  return defineFeed(declaration, items);
 }
 
 function formatPubDate(date: Date): string {

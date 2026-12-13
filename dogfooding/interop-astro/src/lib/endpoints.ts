@@ -1,4 +1,4 @@
-import { endpoint, json, requirement, v } from "@kamski-js/backend";
+import { defineEndpoint, json, defineRequirement, v } from "@kamski-js/backend";
 import { filterHikes, slugify, type AppCtx, type Hike } from "./hikes.ts";
 
 const difficultySchema = v.union([v.literal("easy"), v.literal("moderate"), v.literal("steep")]);
@@ -10,7 +10,7 @@ const hikeOutput = v.object({
   slug: v.string(),
 });
 
-const apiKeyRequirement = requirement<string, AppCtx>("api-key", (request, appCtx) => {
+const apiKeyRequirement = defineRequirement<string, AppCtx>("api-key", (request, appCtx) => {
   if (request.headers.get("x-api-key") !== appCtx.apiKey) {
     return { ok: false, response: json(401, { error: "unauthorized" }) };
   }
@@ -26,7 +26,7 @@ const apiKeyRequirement = requirement<string, AppCtx>("api-key", (request, appCt
   },
 });
 
-export const listHikes = endpoint(
+export const listHikes = defineEndpoint(
   {
     auth: "public",
     input: {
@@ -45,7 +45,7 @@ export const listHikes = endpoint(
   },
 );
 
-export const hikeDetail = endpoint(
+export const hikeDetail = defineEndpoint(
   {
     auth: "public",
     errors: {
@@ -65,7 +65,7 @@ export const hikeDetail = endpoint(
   },
 );
 
-export const createHike = endpoint(
+export const createHike = defineEndpoint(
   {
     auth: { requires: [apiKeyRequirement] },
     input: {
@@ -87,7 +87,7 @@ export const createHike = endpoint(
   },
 );
 
-export const health = endpoint(
+export const health = defineEndpoint(
   {
     auth: "public",
     method: "GET",

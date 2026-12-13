@@ -1,19 +1,20 @@
-import { Image, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { definePage, Image, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import { categoryTree } from "../data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import { CategoryTree } from "../components/CategoryTree.tsx";
 
-export const mode = "ssg";
-
-export function load({ ctx }: LoadContext<AppCtx>) {
+export const page = definePage({
+mode: "ssg",
+load({ ctx }: LoadContext<AppCtx>) {
   return {
     featured: ctx.products.filter((product) => product.featured),
     total: ctx.products.length,
     tree: categoryTree(ctx.products),
   };
-}
+},
+});
 
-export default function Home(props: LoadProps<typeof load>) {
+export default function Home(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>Product Catalog</h1>

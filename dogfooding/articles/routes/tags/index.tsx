@@ -1,18 +1,19 @@
-import type { LoadContext, LoadProps } from "@kamski-js/frontend";
+import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
 import { allTags, tagPath } from "../../data.ts";
 import { t, type Locale } from "../../.kamski/i18n.ts";
 
-export const mode = "ssg";
-export const title = (props: LoadProps<typeof load>): string => t(props.locale, "tagsTitle");
-export const meta = (props: LoadProps<typeof load>) => ({
+export const page = definePage({
+mode: "ssg",
+title: (props): string => t(props.locale, "tagsTitle"),
+meta: (props) => ({
   description: t(props.locale, "tagsDescription"),
+}),
+load({ locale }: LoadContext<unknown, Locale>) {
+  return { locale, tags: allTags(locale) };
+},
 });
 
-export function load({ locale }: LoadContext<unknown, Locale>) {
-  return { locale, tags: allTags(locale) };
-}
-
-export default function TagsIndex(props: LoadProps<typeof load>) {
+export default function TagsIndex(props: PageProps<typeof page>) {
   const locale = props.locale;
   return (
     <main>

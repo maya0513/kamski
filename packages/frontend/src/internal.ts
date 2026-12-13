@@ -27,7 +27,6 @@ export {
 export type { Middleware } from "./routing/middleware.ts";
 export { resolvePageMeta, resolvePageTitle } from "./routing/page-head.ts";
 export {
-  assertPageCacheStoreDeclaration,
   cacheKeyFor,
   createMemoryPageCacheStore,
   createPrefixedPageCacheStore,
@@ -37,11 +36,7 @@ export {
 } from "./routing/page-cache.ts";
 export { assertNoEndpointConflicts, layoutPatternsFor } from "./routing/router.ts";
 export type { RuntimeEntry, RuntimeStreamResult } from "./routing/runtime.ts";
-export type {
-  DispatchHooks as RuntimeHooks,
-  RequestSnapshot,
-  ResponseSnapshot,
-} from "@kamski-js/backend";
+export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "@kamski-js/backend";
 export {
   alternatesForPath,
   localizePath,
@@ -50,3 +45,4 @@ export {
   type ResolvedI18nConfig,
 } from "./i18n/config.ts";
 export { createTranslator, type MessageDictionaries } from "./i18n/message.ts";
+export { assertServerDeclaration } from "./server-declaration.ts";

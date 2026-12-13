@@ -12,7 +12,13 @@ import {
   routeTableSource,
   type RouteTableEntry,
 } from "../src/build/discovery.ts";
-import { createDispatcher, endpoint, requirement, v, type Endpoint } from "../src/index.ts";
+import {
+  createDispatcher,
+  defineEndpoint,
+  defineRequirement,
+  v,
+  type Endpoint,
+} from "../src/index.ts";
 import { parsePath } from "../src/routing/path.ts";
 
 const here = dirname(fileURLToPath(import.meta.url)),
@@ -131,7 +137,7 @@ describe("routeTableData and the access check", () => {
 
   it("treats a param route and a rest route on the same prefix as distinct, params first", () => {
     const output = v.object({ ok: v.boolean() });
-    const param = endpoint(
+    const param = defineEndpoint(
       {
         auth: "public",
         input: { params: v.object({ name: v.string() }) },
@@ -141,7 +147,7 @@ describe("routeTableData and the access check", () => {
       },
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
-    const rest = endpoint(
+    const rest = defineEndpoint(
       {
         auth: "public",
         input: { params: v.object({ path: v.string() }) },
@@ -160,11 +166,11 @@ describe("routeTableData and the access check", () => {
 
   it("treats the root route and a single param route as distinct", () => {
     const output = v.object({ ok: v.boolean() });
-    const root = endpoint(
+    const root = defineEndpoint(
       { auth: "public", method: "GET", output, path: "/" },
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
-    const param = endpoint(
+    const param = defineEndpoint(
       {
         auth: "public",
         input: { params: v.object({ name: v.string() }) },
@@ -185,11 +191,11 @@ describe("routeTableData and the access check", () => {
 describe("routeTableData route identity and access check", () => {
   it("treats the root route and a rest-only route as distinct", () => {
     const output = v.object({ ok: v.boolean() });
-    const root = endpoint(
+    const root = defineEndpoint(
       { auth: "public", method: "GET", output, path: "/" },
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
-    const rest = endpoint(
+    const rest = defineEndpoint(
       {
         auth: "public",
         input: { params: v.object({ all: v.string() }) },
@@ -208,11 +214,11 @@ describe("routeTableData route identity and access check", () => {
 
   it("orders routes segment by segment, so a deeper static route precedes a longer value", () => {
     const output = v.object({ ok: v.boolean() });
-    const deeper = endpoint(
+    const deeper = defineEndpoint(
       { auth: "public", method: "GET", output, path: "/x/A" },
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
-    const longer = endpoint(
+    const longer = defineEndpoint(
       { auth: "public", method: "GET", output, path: "/xA" },
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
@@ -224,7 +230,7 @@ describe("routeTableData route identity and access check", () => {
   });
 
   it("routeTableData rejects an endpoint whose params do not match its path", () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: "public",
         input: { params: v.object({ id: v.string() }) },
@@ -241,7 +247,7 @@ describe("routeTableData route identity and access check", () => {
   });
 
   it("routeTableData rejects a required declaration with an empty requires list", () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/x" },
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
@@ -271,12 +277,12 @@ describe("routeTableData route identity and access check", () => {
 
 describe("routeTableData requirement dependencies", () => {
   it("rejects an endpoint whose requirement dependencies are not satisfied", () => {
-    const base = requirement<number, unknown>("base", () => ({ ok: true, value: 1 })),
-      dependent = requirement("dependent", [base], (_request, _ctx, [value]) => ({
+    const base = defineRequirement<number, unknown>("base", () => ({ ok: true, value: 1 })),
+      dependent = defineRequirement("dependent", [base], (_request, _ctx, [value]) => ({
         ok: true,
         value,
       })),
-      ep = endpoint(
+      ep = defineEndpoint(
         { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/x" },
         async (): Promise<{ ok: boolean }> => ({ ok: true }),
       ),
@@ -311,7 +317,7 @@ describe("createRouteEntries", () => {
   });
 
   it("rejects a discovered endpoint whose access kind is not a declaration", () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/x" },
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
@@ -327,13 +333,13 @@ describe("routeTableSource and buildRouteTable", () => {
     const entries = routeTableData(await discoverEndpoints(fixtures("endpoints-basic"))),
       source = routeTableSource(entries, "/abs/endpoints", "/abs/dispatch.ts");
     expect(source).toContain("// backend build が生成するディスパッチ表");
-    expect(source).toContain('import { route, type RouteEntry } from "/abs/dispatch.ts";');
+    expect(source).toContain('import { defineRoute, type RouteEntry } from "/abs/dispatch.ts";');
     expect(source).toContain('import endpoint0 from "/abs/endpoints/health.ts";');
     expect(source).toContain(
-      'route({ auth: "public", endpoint: endpoint0, method: "GET", path: "/health", segments: [{"kind":"static","value":"health"}] })',
+      'defineRoute({ auth: "public", endpoint: endpoint0, method: "GET", path: "/health", segments: [{"kind":"static","value":"health"}] })',
     );
     expect(source).toContain(
-      'route({ auth: "required", endpoint: endpoint1, method: "GET", path: "/users/[id]", segments: [{"kind":"static","value":"users"},{"kind":"param","name":"id"}] })',
+      'defineRoute({ auth: "required", endpoint: endpoint1, method: "GET", path: "/users/[id]", segments: [{"kind":"static","value":"users"},{"kind":"param","name":"id"}] })',
     );
     expect(source).toContain("];");
     expect(source.endsWith("];\n")).toBe(true);

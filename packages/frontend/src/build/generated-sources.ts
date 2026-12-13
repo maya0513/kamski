@@ -25,33 +25,10 @@ export function feedsSource(feedsFiles: string[]): string[] {
 
 export function hooksSource(hasServerFile: boolean): string[] {
   if (!hasServerFile) {
-    return ["export const hooks: RuntimeHooks<AppCtx> | null = null;"];
+    return ["export const hooks: DispatchHooks<AppCtx> | null = null;"];
   }
   return [
-    'const hooksExport: unknown = Reflect.get(appServer, "hooks");',
-    "if (hooksExport !== undefined) {",
-    '  if (typeof hooksExport !== "object" || hooksExport === null) {',
-    '    throw new Error("kamski server file hooks must be an object");',
-    "  }",
-    '  for (const key of ["onRequest", "onResponse", "onError"]) {',
-    "    const member: unknown = Reflect.get(hooksExport, key);",
-    '    if (member !== undefined && typeof member !== "function") {',
-    '      throw new Error("kamski server file hooks." + key + " must be a function");',
-    "    }",
-    "  }",
-    "}",
-    "export const hooks: RuntimeHooks<AppCtx> | null = (hooksExport ?? null) as RuntimeHooks<AppCtx> | null;",
-  ];
-}
-
-export function legacyCspNonceSource(hasServerFile: boolean): string[] {
-  if (!hasServerFile) {
-    return [];
-  }
-  return [
-    'if (Reflect.get(appServer, "cspNonce") !== undefined) {',
-    '  throw new Error("kamski server file cspNonce is no longer used; the framework generates the CSP nonce and the policy is declared with csp in kamski.config.ts");',
-    "}",
+    "export const hooks: DispatchHooks<AppCtx> | null = (serverDeclaration.hooks ?? null) as DispatchHooks<AppCtx> | null;",
   ];
 }
 

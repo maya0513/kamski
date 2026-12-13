@@ -1,21 +1,22 @@
-import { requireSession, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { definePage, type LoadContext, type PageProps, redirect } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 
-export const mode = "ssr";
-
-export async function load({ ctx, request }: LoadContext<AppCtx>) {
-  const guard = await requireSession(ctx.sessions, request, "/login");
+export const page = definePage({
+mode: "ssr",
+async load({ ctx, request }: LoadContext<AppCtx>) {
+  const guard = await ctx.sessions.requireSession(request, "/login");
   if (!guard.ok) {
-    return guard.redirect;
+    return redirect(guard.redirectTo);
   }
   return {
     id: guard.session.data.userId,
     name: guard.session.data.name,
     role: guard.session.data.role,
   };
-}
+},
+});
 
-export default function Account(props: LoadProps<typeof load>) {
+export default function Account(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>Account</h1>

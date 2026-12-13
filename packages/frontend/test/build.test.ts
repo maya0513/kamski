@@ -282,7 +282,7 @@ describe("buildApp routes/api rejection", () => {
       "routes/api is no longer supported: api/created.ts",
     );
     await expect(buildApp(app)).rejects.toThrow(
-      "move API routes to the endpoints directory as endpoint() declarations",
+      "move API routes to the endpoints directory as defineEndpoint() declarations",
     );
   }, 60_000);
 });
@@ -341,7 +341,7 @@ describe("buildApp v0.3 fixture", () => {
   it("runs load with the given params in renderRoute and reports notFound for unknown slugs", async () => {
     const app = await copyFixture("mini-nested");
     await buildApp(app);
-    const bundle = join(app, ".kamski", "server", "entry-server.js");
+    const bundle = join(app, ".kamski", "internal", "server", "entry-server.js");
     const mod = (await import(bundle)) as ServerEntryModule;
     const config = await loadAppConfig(app);
     const rendered = await mod.renderRoute("/blog/[slug]", "/blog/one", { slug: "one" }, config);

@@ -1,10 +1,10 @@
-import { endpoint, v } from "@kamski-js/backend";
+import { defineEndpoint, v } from "@kamski-js/backend";
 import { filterBooks } from "../data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 const genreSchema = v.union([v.literal("essay"), v.literal("fiction"), v.literal("poetry")]);
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: "public",
     input: {

@@ -109,6 +109,7 @@ export async function prepareBuildInputs(args: {
   const [{ contentDirs, notes: contentNotes }, { notes: i18nNotes }] = await Promise.all([
     generateContentModule({
       alias: discoveryAlias,
+      contentFile: config.contentFile,
       buildBundle: bundleForDiscovery,
       i18n: config.i18n,
       root,
@@ -127,9 +128,9 @@ export async function prepareBuildInputs(args: {
     generateImages({
       config,
       frameworkInternal: framework.internal,
-      manifestFile: join(workDir, "images.ts"),
+      manifestFile: join(workDir, "internal", "images.ts"),
       root,
-      stagingDir: workDir,
+      stagingDir: join(workDir, "internal"),
     }),
     writeFileWithDirs(join(workDir, "page-cache.ts"), pageCacheModuleSource(framework.internal)),
     generateClientModuleEarly({

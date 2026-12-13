@@ -1,7 +1,7 @@
-import { json, requirement, v } from "@kamski-js/backend";
+import { json, defineRequirement, v } from "@kamski-js/backend";
 import type { AppCtx } from "./notes.ts";
 
-export const apiKeyRequirement = requirement<string, AppCtx>("api-key", (request, ctx) => {
+export const apiKeyRequirement = defineRequirement<string, AppCtx>("api-key", (request, ctx) => {
   if (request.headers.get("x-api-key") !== ctx.apiKey) {
     return { ok: false, response: json(401, { error: "unauthorized" }) };
   }

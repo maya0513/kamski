@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  endpoint,
+  defineEndpoint,
   generateOpenApi,
   raw,
-  requirement,
-  route,
+  defineRequirement,
+  defineRoute,
   sse,
   typedSseResponse,
   v,
@@ -19,7 +19,7 @@ const okOutput = v.object({ ok: v.boolean() });
 
 function declareHeaders(headers: never): () => unknown {
   return () =>
-    endpoint(
+    defineEndpoint(
       { auth: "public", input: { headers }, method: "GET", output: okOutput, path: "/bad-headers" },
       () => ({ ok: true }),
     );
@@ -27,7 +27,7 @@ function declareHeaders(headers: never): () => unknown {
 
 function declareSseError(error: never): () => unknown {
   return () =>
-    endpoint(
+    defineEndpoint(
       {
         auth: "public",
         method: "GET",
@@ -66,7 +66,7 @@ describe("input.headers", () => {
     expect(headerFieldNames(headerSchema)).toEqual(["x-count", "X-Token"]);
   });
 
-  const ep = endpoint(
+  const ep = defineEndpoint(
     {
       auth: "public",
       input: { headers: headerSchema },
@@ -123,7 +123,7 @@ describe("input.headers", () => {
   it("merges a declared header with the CSRF header parameter in OpenAPI", () => {
     const sessions = manager();
     const sessionReq = sessions.sessionRequirement();
-    const guarded = endpoint(
+    const guarded = defineEndpoint(
       {
         auth: { requires: [sessionReq, sessions.csrfRequirement(sessionReq)] },
         input: { headers: csrfHeaderSchema },
@@ -138,10 +138,10 @@ describe("input.headers", () => {
   });
 
   it("keeps an optional declared header optional beside a requirement header", () => {
-    const guard = requirement("trace", async () => ({ ok: true as const, value: "t" }), {
+    const guard = defineRequirement("trace", async () => ({ ok: true as const, value: "t" }), {
       openapi: { headerParameter: { name: "x-trace", required: false } },
     });
-    const guarded = endpoint(
+    const guarded = defineEndpoint(
       {
         auth: { requires: [guard] },
         input: { headers: traceHeaderSchema },
@@ -159,7 +159,7 @@ describe("input.headers", () => {
   it("reflects declared headers in OpenAPI", () => {
     const doc = generateOpenApi(
       [
-        route({
+        defineRoute({
           auth: "public",
           endpoint: ep,
           method: ep.method,
@@ -199,7 +199,7 @@ describe("raw with several content types", () => {
     expect(() => raw([42 as never])).toThrow("raw content type is invalid");
   });
 
-  const ep = endpoint(
+  const ep = defineEndpoint(
     {
       auth: "public",
       errors: { 404: raw(["text/plain", "application/json"]) },
@@ -243,7 +243,7 @@ describe("raw with several content types", () => {
   it("lists every declared content type in OpenAPI", () => {
     const doc = generateOpenApi(
       [
-        route({
+        defineRoute({
           auth: "public",
           endpoint: ep,
           method: ep.method,
@@ -278,7 +278,7 @@ describe("sse error declaration", () => {
 
   it("rejects an event named error", () => {
     expect(() =>
-      endpoint(
+      defineEndpoint(
         {
           auth: "public",
           method: "GET",
@@ -303,7 +303,7 @@ describe("sse error declaration", () => {
   });
 
   it("includes the error event in OpenAPI", () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: "public",
         method: "GET",
@@ -316,7 +316,7 @@ describe("sse error declaration", () => {
     );
     const doc = generateOpenApi(
       [
-        route({
+        defineRoute({
           auth: "public",
           endpoint: ep,
           method: ep.method,
@@ -378,7 +378,7 @@ describe("typedSseResponse stream errors", () => {
   });
 
   it("dispatches the error event through an endpoint", async () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: "public",
         method: "GET",

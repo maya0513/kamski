@@ -1,7 +1,7 @@
 import {
-  endpoint,
+  defineEndpoint,
   generateOpenApi,
-  requirement,
+  defineRequirement,
   v,
   type Endpoint,
   type RouteEntry,
@@ -57,15 +57,15 @@ export function makeApp(): App {
   const sessions = manager({ cookieName: "app_session" }),
     sessionReq = sessions.sessionRequirement(),
     csrfReq = sessions.csrfRequirement(sessionReq),
-    customReq = requirement<boolean, unknown>("custom", async () => ({
+    customReq = defineRequirement<boolean, unknown>("custom", async () => ({
       ok: true as const,
       value: true,
     }));
-  const health = endpoint(
+  const health = defineEndpoint(
     { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/health" },
     async (): Promise<{ ok: boolean }> => ({ ok: true }),
   );
-  const me = endpoint(
+  const me = defineEndpoint(
     {
       auth: { requires: [sessionReq] },
       method: "GET",
@@ -76,7 +76,7 @@ export function makeApp(): App {
       userId: session.data.userId,
     }),
   );
-  const profile = endpoint(
+  const profile = defineEndpoint(
     {
       auth: { requires: [sessionReq, csrfReq] },
       input: { body: v.object({ name: v.string() }) },
@@ -86,7 +86,7 @@ export function makeApp(): App {
     },
     async (input): Promise<{ name: string }> => ({ name: input.body.name }),
   );
-  const echo = endpoint(
+  const echo = defineEndpoint(
     {
       auth: "public",
       input: { body: v.object({ text: v.string() }) },
@@ -96,17 +96,17 @@ export function makeApp(): App {
     },
     async (input): Promise<{ echoed: string }> => ({ echoed: input.body.text }),
   );
-  const boom = endpoint(
+  const boom = defineEndpoint(
     { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/boom" },
     async (): Promise<{ ok: boolean }> => {
       throw new Error("boom");
     },
   );
-  const badOutput = endpoint(
+  const badOutput = defineEndpoint(
     { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/bad-output" },
     async (): Promise<{ ok: boolean }> => ({ ok: "yes" }) as unknown as { ok: boolean },
   );
-  const custom = endpoint(
+  const custom = defineEndpoint(
     {
       auth: { requires: [customReq] },
       method: "GET",

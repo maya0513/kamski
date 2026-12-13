@@ -1,4 +1,4 @@
-import { endpoint, v } from "@kamski-js/backend";
+import { defineEndpoint, v } from "@kamski-js/backend";
 import {
   availableCopies,
   queueLength,
@@ -39,7 +39,7 @@ export function bookView(state: CirculationState, book: Book) {
 
 const sortSchema = v.union([v.literal("author"), v.literal("title"), v.literal("year")]);
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: "public",
     input: {

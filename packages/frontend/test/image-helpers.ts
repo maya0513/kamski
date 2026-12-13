@@ -45,7 +45,7 @@ export async function runGenerate(
   root: string,
   config: KamskiConfig,
 ): Promise<{ manifest: unknown; files: string[]; staging: string }> {
-  const staging = join(root, ".kamski");
+  const staging = join(root, ".kamski", "internal");
   const result = await generateImages({
     config,
     frameworkInternal: "/fw/internal.ts",

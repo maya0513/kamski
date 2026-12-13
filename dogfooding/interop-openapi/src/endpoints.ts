@@ -1,4 +1,4 @@
-import { endpoint, json, v, withResponse } from "@kamski-js/backend";
+import { defineEndpoint, json, v, withResponse } from "@kamski-js/backend";
 import { filterBooks, sessions, slugify, type AppCtx, type Book } from "./books.ts";
 
 const genreSchema = v.union([v.literal("essay"), v.literal("fiction"), v.literal("poetry")]);
@@ -19,7 +19,7 @@ export const bookOutput = v.object({
 const session = sessions.sessionRequirement();
 const csrf = sessions.csrfRequirement(session);
 
-export const listBooks = endpoint(
+export const listBooks = defineEndpoint(
   {
     auth: "public",
     input: {
@@ -41,7 +41,7 @@ export const listBooks = endpoint(
   },
 );
 
-export const bookDetail = endpoint(
+export const bookDetail = defineEndpoint(
   {
     auth: "public",
     errors: {
@@ -61,7 +61,7 @@ export const bookDetail = endpoint(
   },
 );
 
-export const createBook = endpoint(
+export const createBook = defineEndpoint(
   {
     auth: { requires: [session, csrf] },
     input: {
@@ -100,7 +100,7 @@ export const createBook = endpoint(
   },
 );
 
-export const login = endpoint(
+export const login = defineEndpoint(
   {
     auth: "public",
     errors: {
@@ -125,7 +125,7 @@ export const login = endpoint(
   },
 );
 
-export const me = endpoint(
+export const me = defineEndpoint(
   {
     auth: { requires: [session] },
     method: "GET",
@@ -135,7 +135,7 @@ export const me = endpoint(
   (_input, _ctx: Readonly<AppCtx>, [sessionValue]) => ({ name: sessionValue.data.name }),
 );
 
-export const health = endpoint(
+export const health = defineEndpoint(
   {
     auth: "public",
     method: "GET",

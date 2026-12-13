@@ -80,7 +80,8 @@ describe("dev server with an ssr 404 page", () => {
     const app = await copyFixture("mini-nested");
     await writeFile(
       join(app, "routes", "_404.tsx"),
-      'export const mode = "ssr";\n' +
+      'import { definePage } from "@kamski-js/frontend";\n' +
+        'export const page = definePage({ mode: "ssr" });\n' +
         "export default function NotFound() { return <h1>never rendered</h1>; }\n",
     );
     server = await startDevServer(app, { port: 0 });
@@ -104,9 +105,8 @@ describe("dev server with a 404 page whose load reports notFound", () => {
     const app = await copyFixture("mini-nested");
     await writeFile(
       join(app, "routes", "_404.tsx"),
-      'import { notFound } from "@kamski-js/frontend";\n' +
-        'export const mode = "ssg";\n' +
-        "export function load() { return notFound(); }\n" +
+      'import { definePage, notFound } from "@kamski-js/frontend";\n' +
+        'export const page = definePage({ mode: "ssg", load: () => notFound() });\n' +
         "export default function NotFound() { return <h1>never rendered</h1>; }\n",
     );
     server = await startDevServer(app, { port: 0 });

@@ -7,7 +7,18 @@ import type { Router } from "../routing/router.ts";
 
 export type { ServerHandle } from "@kamski-js/backend/node";
 
-export type DevServer = ServerHandle;
+export interface DevServerStats {
+  broadcasts: number;
+  building: boolean;
+  builds: number;
+  dirty: boolean;
+  watchBatches: number;
+  watchFailures: number;
+}
+
+export interface DevServer extends ServerHandle {
+  stats: DevServerStats;
+}
 
 export type StartDevServerOptions = ListenOptions;
 
@@ -33,4 +44,5 @@ export interface DevContext {
   workersVariants: number;
   contentDirs: string[];
   pageCacheGeneration: string;
+  stats: DevServerStats;
 }

@@ -30,9 +30,8 @@ describe("pageCacheSource", () => {
   it("resolves the declared store lazily with the worker env", () => {
     const lines = pageCacheSource({ hasServerFile: true });
     expect(lines).toContain(
-      'const pageCacheStoreDeclaration: unknown = Reflect.get(appServer, "pageCacheStore");',
+      "const pageCacheStoreDeclaration: unknown = serverDeclaration.pageCacheStore;",
     );
-    expect(lines).toContain("  assertPageCacheStoreDeclaration(pageCacheStoreDeclaration);");
     expect(lines).toContain("    pageCacheStoreResolved = true;");
     expect(lines).toContain(
       "      bindPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv));",
@@ -43,7 +42,6 @@ describe("pageCacheSource", () => {
 
   it("resolves the declared store in dev behind a per-build key prefix", () => {
     const lines = pageCacheSource({ dev: true, hasServerFile: true });
-    expect(lines).toContain("  assertPageCacheStoreDeclaration(pageCacheStoreDeclaration);");
     expect(lines).toContain('const devPageCachePrefix = "dev:" + crypto.randomUUID() + ":";');
     expect(lines).toContain(
       "      bindPageCacheStore(createPrefixedPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv), devPageCachePrefix));",

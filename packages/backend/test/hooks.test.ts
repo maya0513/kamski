@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   createDispatcher,
   dispatchRequest,
-  endpoint,
+  defineEndpoint,
   v,
   type DispatchHooks,
   type RequestSnapshot,
@@ -12,12 +12,12 @@ import {
 import { hasHookCallbacks, notifyError, notifyRequest, requestSnapshot } from "../src/internal.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 
-const healthEp = endpoint(
+const healthEp = defineEndpoint(
   { auth: "public", method: "GET", output: v.object({ status: v.literal("ok") }), path: "/health" },
   async (): Promise<{ status: "ok" }> => ({ status: "ok" }),
 );
 
-const boomEp = endpoint(
+const boomEp = defineEndpoint(
   { auth: "public", method: "GET", output: v.object({}), path: "/boom" },
   async (): Promise<Record<string, never>> => {
     throw new Error("handler boom");

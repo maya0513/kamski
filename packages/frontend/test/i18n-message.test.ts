@@ -8,10 +8,12 @@ import {
   formatSimpleMessage,
 } from "../src/i18n/message.ts";
 
-const base: ResolvedI18nConfig = validateI18nConfig({
-  defaultLocale: "en",
-  locales: ["en", "ja"],
-});
+const base: ResolvedI18nConfig = validateI18nConfig(
+  {
+    locales: ["en", "ja"],
+  },
+  "en",
+);
 
 describe("simple messages", () => {
   it("substitutes named values", () => {
@@ -138,12 +140,14 @@ describe("translator", () => {
   });
 
   it("falls back to the default locale when declared", () => {
-    const config = validateI18nConfig({
-      defaultLocale: "en",
-      locales: ["en", "ja"],
-      messageFormat: "icu",
-      missingTranslation: "fallback",
-    });
+    const config = validateI18nConfig(
+      {
+        locales: ["en", "ja"],
+        messageFormat: "icu",
+        missingTranslation: "fallback",
+      },
+      "en",
+    );
     const translator = createTranslator({ config, dictionaries });
     expect(translator.t("ja", "notes", { count: 2 })).toBe("2 notes");
     expect(translator.t("ja", "notes", { count: 1 })).toBe("1 note");
@@ -168,11 +172,13 @@ describe("translator", () => {
     expect(() => checkDictionaries({ config: base, dictionaries })).toThrow(
       'missing translation "notes" for locale ja',
     );
-    const fallback = validateI18nConfig({
-      defaultLocale: "en",
-      locales: ["en", "ja"],
-      missingTranslation: "fallback",
-    });
+    const fallback = validateI18nConfig(
+      {
+        locales: ["en", "ja"],
+        missingTranslation: "fallback",
+      },
+      "en",
+    );
     expect(
       checkDictionaries({
         config: fallback,
@@ -185,11 +191,13 @@ describe("translator", () => {
     expect(
       checkDictionaries({ config: base, dictionaries: { en: { a: "A" }, ja: { a: "あ" } } }),
     ).toEqual([]);
-    const icu = validateI18nConfig({
-      defaultLocale: "en",
-      locales: ["en", "ja"],
-      messageFormat: "icu",
-    });
+    const icu = validateI18nConfig(
+      {
+        locales: ["en", "ja"],
+        messageFormat: "icu",
+      },
+      "en",
+    );
     expect(() =>
       checkDictionaries({
         config: icu,

@@ -1,19 +1,20 @@
-import { Image, notFound, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { definePage, Image, notFound, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import type { AppCtx } from "../../kamski.server.ts";
 import AddToCart from "../../islands/AddToCart.tsx";
 
-export const mode = "ssr";
-
-export async function load({ ctx, params }: LoadContext<AppCtx>) {
+export const page = definePage({
+mode: "ssr",
+async load({ ctx, params }: LoadContext<AppCtx>) {
   const product = ctx.products.find((entry) => entry.slug === params.slug);
   if (product === undefined) {
     return notFound();
   }
   const stock = await ctx.db.stockLevels();
   return { product: { ...product, stock: stock[product.slug] as number } };
-}
+},
+});
 
-export default function ProductPage(props: LoadProps<typeof load>) {
+export default function ProductPage(props: PageProps<typeof page>) {
   const { product } = props;
   return (
     <main>

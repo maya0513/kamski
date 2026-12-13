@@ -1,3 +1,4 @@
+import { defineServer } from "@kamski-js/frontend";
 import type { SessionManager } from "@kamski-js/backend";
 import { todayIso, type CirculationState } from "./circulation.ts";
 import { seedCirculation } from "./circulation-seed.ts";
@@ -6,7 +7,7 @@ import { createLoginRateLimiter, type LoginRateLimiter } from "./login-rate-limi
 import { verifyCredentialPassword } from "./passwords.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./sessions.ts";
 
-export { pageCacheStore } from "./page-cache-store.ts";
+import { pageCacheStore } from "./page-cache-store.ts";
 
 export interface AppCtx {
   books: Book[];
@@ -30,3 +31,5 @@ export function createCtx(env?: unknown, fixedToday?: string): AppCtx {
     verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),
   };
 }
+
+export default defineServer<AppCtx>({ createCtx, pageCacheStore });

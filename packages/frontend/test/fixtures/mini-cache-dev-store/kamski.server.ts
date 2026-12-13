@@ -1,3 +1,5 @@
+import { defineServer, type CachedPage, type PageCacheStore } from "@kamski-js/frontend";
+
 interface DevStoreState {
   entries: Map<string, { tags: readonly string[]; value: unknown }>;
   setKeys: string[];
@@ -17,10 +19,10 @@ export function createCtx(): AppCtx {
   return { greeting: "hello" };
 }
 
-export function pageCacheStore() {
+function pageCacheStore(): PageCacheStore {
   const backing = state();
   return {
-    get: async (key: string) => backing.entries.get(key)?.value,
+    get: async (key: string) => backing.entries.get(key)?.value as CachedPage | undefined,
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
       for (const [key, entry] of backing.entries) {
         if (entry.tags.some((tag) => tags.includes(tag))) {
@@ -30,7 +32,7 @@ export function pageCacheStore() {
     },
     set: async (
       key: string,
-      value: unknown,
+      value: CachedPage,
       options: { ttlMs: number; tags: readonly string[] },
     ): Promise<void> => {
       backing.setKeys.push(key);
@@ -38,3 +40,5 @@ export function pageCacheStore() {
     },
   };
 }
+
+export default defineServer<AppCtx>({ createCtx, pageCacheStore });

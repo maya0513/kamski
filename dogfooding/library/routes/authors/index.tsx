@@ -1,6 +1,10 @@
+import { definePage } from "@kamski-js/frontend";
+
 import { authors } from "../../data.ts";
 
-export const mode = "ssg";
+export const page = definePage({
+mode: "ssg",
+});
 
 export default function Authors() {
   return (

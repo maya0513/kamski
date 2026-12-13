@@ -292,12 +292,12 @@ export default defineConfig({
       ["src/**/*.ts", "src/**/*.tsx"],
       [
         "src/index.ts",
+        "src/public.ts",
         "src/internal.ts",
         "src/content.ts",
         "src/i18n.ts",
         "src/ts-reset.d.ts",
         "src/cli/cli-entry.ts",
-        "src/routing/middleware.ts",
         "src/client/client.ts",
         "src/client/api-types.ts",
         "src/dev/dev-context.ts",

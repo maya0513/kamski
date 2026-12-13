@@ -111,6 +111,14 @@ export async function startFakeServer(
     vite: (options.vite ?? null) as DevContext["vite"],
     workersVariants: 0,
     contentDirs: [],
+    stats: {
+      broadcasts: 0,
+      builds: 0,
+      building: false,
+      dirty: false,
+      watchBatches: 0,
+      watchFailures: 0,
+    },
     workDir,
   };
   const server = createServer(createRequestHandler(ctx));

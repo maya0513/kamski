@@ -1,7 +1,5 @@
-import { createMemorySessionStore } from "@kamski-js/backend";
+import { createMemorySessionStore, defineDeferredSessionManager, lookupEnv, resolveSecret } from "@kamski-js/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDeferredSessions } from "../deferred-sessions.ts";
-import { lookupEnv, resolveSecret } from "../env-secrets.ts";
 import { sessionSecretSpec } from "../secrets.ts";
 import { createCtx } from "../kamski.server.ts";
 
@@ -96,9 +94,9 @@ describe("lookupEnv and resolveSecret", () => {
 });
 
 function makeDeferred() {
-  return createDeferredSessions<{ name: string }>({
+  return defineDeferredSessionManager<{ name: string }>({
     cookieName: "test_session",
-    secretSpec: spec,
+    secret: spec,
     slidingExpiration: undefined,
     store: createMemorySessionStore<{ name: string }>(),
     ttlSeconds: 3600,
@@ -111,7 +109,7 @@ function cookieRequest(cookie: string): Request {
   return request;
 }
 
-describe("createDeferredSessions", () => {
+describe("defineDeferredSessionManager", () => {
   it("creates the manager lazily with the development default on Node", async () => {
     vi.stubEnv("SESSION_SECRET", "");
     vi.stubEnv("NODE_ENV", "development");

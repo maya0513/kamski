@@ -1,15 +1,15 @@
-import { AsyncBoundary } from "@kamski-js/frontend";
+import { definePage, AsyncBoundary } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 
-export const mode = "ssr";
-export const streaming = true;
-
-export const cache = { tags: ["stream"], ttlSeconds: 60 };
-
-export function load({ ctx }: { ctx: AppCtx }) {
+export const page = definePage({
+mode: "ssr",
+streaming: true,
+cache: { tags: ["stream"], ttlSeconds: 60 },
+load({ ctx }: { ctx: AppCtx }) {
   ctx.counter.count += 1;
   return { n: ctx.counter.count };
-}
+},
+});
 
 export default function Cached(props: { n: number }) {
   return (

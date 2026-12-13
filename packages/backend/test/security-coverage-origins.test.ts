@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createDispatcher, endpoint, v } from "../src/index.ts";
+import { createDispatcher, defineEndpoint, v } from "../src/index.ts";
 import { listen, sendFetchResponse } from "../src/server/node.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 import { cookiePair, manager, requestWithCookie } from "./session-helpers.ts";
@@ -90,7 +90,7 @@ describe("security hardening coverage origins", () => {
 describe("dispatch security header branches", () => {
   it("keeps declared security headers and merges input issues", async () => {
     const sessions = manager();
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: { requires: [sessions.sessionRequirement()] },
         input: {
@@ -136,7 +136,7 @@ describe("dispatch issue cap", () => {
     }
     const queryEntries = Object.keys(shape).map((key) => [key, v.number()]);
     const queryShape = Object.fromEntries(queryEntries);
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: "public",
         input: { body: v.object(shape), query: v.object(queryShape) },
@@ -165,7 +165,7 @@ describe("dispatch issue cap", () => {
 
 describe("dispatch immutable header branches", () => {
   it("adds security headers to public immutable responses", async () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/go" },
       async () => Response.redirect("http://localhost/next", 302),
     );

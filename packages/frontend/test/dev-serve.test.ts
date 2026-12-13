@@ -2,7 +2,6 @@ import { readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { startDevServer } from "../src/dev/dev.ts";
-import { devTestState } from "../src/dev/dev-test-state.ts";
 import { copyFixture, until } from "./fixture-helpers.ts";
 
 describe("dev server content types", () => {
@@ -123,10 +122,10 @@ describe("dev server build outputs", () => {
     const app = await copyFixture("mini-two-islands");
     const server = await startDevServer(app, { port: 0 });
     try {
-      const assets = await readdir(join(app, ".kamski", "dev-assets"));
+      const assets = await readdir(join(app, ".kamski", "internal", "dev-assets"));
       expect(assets).toContain("client.js");
       expect(assets.some((name) => /^shared-.+\.js$/u.test(name))).toBe(true);
-      const islands = await readdir(join(app, ".kamski", "dev-assets", "islands"));
+      const islands = await readdir(join(app, ".kamski", "internal", "dev-assets", "islands"));
       expect(islands).toEqual(["Counter.js", "Plain.js"]);
     } finally {
       await server.close();
@@ -183,7 +182,7 @@ describe("dev server rebuild queueing", () => {
       await step();
     })();
     const reloads = (): number => received.split("data: reload").length - 1;
-    const state = devTestState(server),
+    const state = server.stats,
       baseBroadcasts = state.broadcasts;
     const writeSource = async (content: string): Promise<void> => {
       const tmp = join(app, "index.write-tmp");

@@ -3,9 +3,9 @@ import {
   createDispatcher,
   createMemorySessionStore,
   createSessionManager,
-  endpoint,
+  defineEndpoint,
   multipart,
-  requirement,
+  defineRequirement,
   v,
 } from "../src/index.ts";
 import { timingSafeEqual } from "../src/session-cookies.ts";
@@ -233,11 +233,11 @@ describe("validator boundaries", () => {
 describe("dispatch boundaries", () => {
   it("hands an empty dependency list to requirements without dependencies", async () => {
     const seen: unknown[] = [];
-    const probe = requirement("probe", [], (_request, _ctx, deps) => {
+    const probe = defineRequirement("probe", [], (_request, _ctx, deps) => {
       seen.push(deps);
       return { ok: true, value: true };
     });
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: { requires: [probe] },
         method: "GET",
@@ -255,7 +255,7 @@ describe("dispatch boundaries", () => {
   });
 
   it("does not mark 404 responses as no-store", async () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/only" },
       () => ({ ok: true }),
     );
@@ -272,7 +272,7 @@ describe("dispatch boundaries", () => {
 
   it("accepts a multipart field total exactly at the byte limit", async () => {
     const body = multipart(v.object({ title: v.string() }));
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: "public",
         input: { body },

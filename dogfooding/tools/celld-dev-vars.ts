@@ -7,7 +7,7 @@ if (appRoot === undefined) {
   throw new Error("usage: celld-dev-vars.ts <app-root>");
 }
 const configSource = readFileSync(
-  join(appRoot, ".kamski", "cloudflare", "wrangler.jsonc"),
+  join(appRoot, ".kamski", "internal", "cloudflare", "wrangler.jsonc"),
   "utf8",
 );
 const config = JSON.parse(configSource.slice(configSource.indexOf("{"))) as {
@@ -15,7 +15,7 @@ const config = JSON.parse(configSource.slice(configSource.indexOf("{"))) as {
   kv_namespaces?: { binding: string }[];
 };
 writeFileSync(
-  join(appRoot, ".kamski", "cloudflare", ".dev.vars"),
+  join(appRoot, ".kamski", "internal", "cloudflare", ".dev.vars"),
   `${Object.entries(smokeEnv)
     .map(([name, value]) => `${name}=${value}`)
     .join("\n")}\n`,
