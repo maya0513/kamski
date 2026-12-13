@@ -190,6 +190,39 @@ describe("LoginForm island", () => {
     expect(readCsrfToken()).not.toBeNull();
   });
 
+  it("returns to the next path after signing in", async () => {
+    const app = makeApp();
+    installFetch(app);
+    globalThis.history.pushState(null, "", "/login?next=%2Faccount");
+    const assign = vi.fn();
+    const original = globalThis.location;
+    vi.stubGlobal("location", {
+      assign,
+      href: original.href,
+      origin: original.origin,
+      pathname: "/login",
+      search: "?next=%2Faccount",
+    });
+    try {
+      const { container } = mount(<LoginForm />);
+      await flush();
+      const email = container.querySelector<HTMLInputElement>('input[name="email"]');
+      const password = container.querySelector<HTMLInputElement>('input[name="password"]');
+      if (email === null || password === null) {
+        throw new Error("login form missing");
+      }
+      setValue(email, "mina@corner-shop.example");
+      setValue(password, "awning");
+      submitForm(container);
+      await vi.waitFor(() => {
+        expect(assign).toHaveBeenCalledWith("/account");
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      globalThis.history.pushState(null, "", "/login");
+    }
+  });
+
   it("signs out when a session exists", async () => {
     const app = makeApp();
     const jar = installFetch(app);

@@ -24,6 +24,7 @@ export function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEn
     islandTriggers: {},
     middleware: null,
     openApiDocument: null,
+    layoutDeclarations: {},
     pageDeclarations: {},
     renderAll: async () => {
       await Promise.resolve();

@@ -20,7 +20,13 @@ export type {
   StringOptions,
 } from "./validation/schema.ts";
 export type { ArrayOptions, InferInputObject, InferObject, Shape } from "./validation/composite.ts";
-export { parsePath, type Segment } from "./routing/path.ts";
+export {
+  isSafeReturnPath,
+  parsePath,
+  safeReturnPath,
+  withReturnPath,
+  type Segment,
+} from "./routing/path.ts";
 export { matchSegments, splitPath } from "./routing/match.ts";
 export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "./hooks.ts";
 export type { D1BatchResult, D1DatabaseLike, D1PreparedStatementLike, D1Value } from "./d1.ts";

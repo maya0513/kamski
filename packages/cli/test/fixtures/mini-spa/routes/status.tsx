@@ -5,6 +5,7 @@ export const page = definePage({
   cache: { tags: ["items"], ttlSeconds: 60 },
   load: () => ({ count: items.length }),
   render: "server",
+  sitemap: true,
   title: "Status",
 });
 

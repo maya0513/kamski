@@ -63,6 +63,35 @@ describe("LoginForm island", () => {
     expect(readCsrfToken()).not.toBeNull();
   });
 
+  it("returns to the next path after signing in", async () => {
+    const app = makeApp();
+    installFetch(app);
+    globalThis.history.pushState(null, "", "/login?next=%2Fdesk");
+    const assign = vi.fn();
+    const original = globalThis.location;
+    vi.stubGlobal("location", {
+      assign,
+      href: original.href,
+      origin: original.origin,
+      pathname: "/login",
+      search: "?next=%2Fdesk",
+    });
+    try {
+      const { container } = mount(<LoginForm />);
+      await flush();
+      const { email, password } = loginInputs(container);
+      setValue(email, "librarian@library.example");
+      setValue(password, "quiet-stacks");
+      submitForm(container);
+      await vi.waitFor(() => {
+        expect(assign).toHaveBeenCalledWith("/desk");
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      globalThis.history.pushState(null, "", "/login");
+    }
+  });
+
   it("signs out when a session exists", async () => {
     const app = makeApp();
     const jar = installFetch(app);

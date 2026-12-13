@@ -1,5 +1,5 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { clearCsrfToken, readCsrfToken } from "@kamski-js/frontend/client";
+import { clearCsrfToken, isSafeReturnPath, readCsrfToken } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { apiClient } from "../lib/api.ts";
 
@@ -18,6 +18,11 @@ export function LoginForm() {
       },
       onSubmit: async (values) => {
         const output = await apiClient().request("POST /api/login", { body: values });
+        const next = new URLSearchParams(globalThis.location.search).get("next");
+        if (isSafeReturnPath(next)) {
+          globalThis.location.assign(next);
+          return;
+        }
         setSignedIn(true);
         setMessage(`Signed in as ${output.name} (${output.role}).`);
       },

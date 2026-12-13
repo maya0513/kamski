@@ -2,10 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 import * as clientEntry from "../src/client/frontend.ts";
 import * as serverEntry from "../src/index.ts";
 import { defineMiddleware } from "../src/routing/middleware.ts";
-import { definePage } from "../src/routing/page-declaration.ts";
+import { defineLayout, definePage } from "../src/routing/page-declaration.ts";
 import { assertServerDeclaration, defineServer } from "../src/server-declaration.ts";
 
 const createCtx = (): Record<string, never> => ({});
+const loadingComponent = (): null => null;
 
 describe("defineServer and assertServerDeclaration", () => {
   it("returns the declaration it was given", () => {
@@ -53,6 +54,13 @@ describe("definePage", () => {
   });
 });
 
+describe("defineLayout", () => {
+  it("returns the declaration it was given", () => {
+    const declaration = defineLayout({ loading: loadingComponent });
+    expect(declaration).toEqual({ loading: loadingComponent });
+  });
+});
+
 describe("defineMiddleware", () => {
   it("returns the middleware it was given and rejects other values", async () => {
     const middleware = defineMiddleware(async (_request, next) => next());
@@ -71,5 +79,8 @@ describe("the public barrels", () => {
     expect(clientEntry.definePage).toBe(serverEntry.definePage);
     expect(clientEntry.defineServer).toBe(serverEntry.defineServer);
     expect(clientEntry.defineMiddleware).toBe(serverEntry.defineMiddleware);
+    expect(clientEntry.defineLayout).toBe(serverEntry.defineLayout);
+    expect(clientEntry.ImageContext).toBe(serverEntry.ImageContext);
+    expect(clientEntry.withReturnPath("/login", "/app")).toBe("/login?next=%2Fapp");
   });
 });

@@ -135,6 +135,22 @@ describe("routeModule", () => {
     }).not.toThrow();
   });
 
+  it("carries notFound and sitemap declarations", () => {
+    const mod = typedRouteModule({
+      default: Page,
+      page: { notFound: Page, render: "client", sitemap: ["/app/willow"] },
+    });
+    expect(mod.notFound).toBe(Page);
+    expect(mod.sitemap).toEqual(["/app/willow"]);
+    const legacy = typedRouteModule as unknown as (input: Record<string, unknown>) => RouteModule;
+    expect(() => legacy({ default: Page, notFound: Page })).toThrow(
+      "page module exports notFound beside the component",
+    );
+    expect(() => legacy({ default: Page, sitemap: true })).toThrow(
+      "page module exports sitemap beside the component",
+    );
+  });
+
   it("rejects page behavior exported beside the component", () => {
     const legacy = typedRouteModule as unknown as (input: Record<string, unknown>) => RouteModule;
     expect(() => legacy({ default: Page, render: "server" })).toThrow(

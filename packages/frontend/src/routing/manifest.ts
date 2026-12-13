@@ -5,7 +5,12 @@ import type {
   ReadonlyCtx,
 } from "./load.ts";
 import type { NavigationKind, RenderKind } from "./navigation.ts";
-import type { LoadingProps, PageErrorProps } from "./page-declaration.ts";
+import type {
+  LoadingProps,
+  NotFoundProps,
+  PageErrorProps,
+  SitemapDeclaration,
+} from "./page-declaration.ts";
 import { addPageRoute, patternFor as pagePatternFor } from "./manifest-pages.ts";
 import { sortByPattern } from "./router.ts";
 import type { ComponentChildren, ComponentType } from "preact";
@@ -142,11 +147,14 @@ export function buildRouteManifest(files: string[], i18n?: MarkdownLocaleOptions
   };
 }
 
-export interface LayoutProps<Locale extends string = string> {
+export interface LayoutProps<
+  Locale extends string = string,
+  Params extends Record<string, string> = Record<string, string>,
+> {
   children?: ComponentChildren;
   locale: Locale;
   pathname: string;
-  params: Record<string, string>;
+  params: Params;
   slots: Record<string, ComponentChildren>;
   data?: Record<string, unknown> | undefined;
 }
@@ -192,6 +200,8 @@ export interface RouteModule {
   streaming?: boolean;
   loading?: ComponentType<LoadingProps>;
   error?: ComponentType<PageErrorProps>;
+  notFound?: ComponentType<NotFoundProps>;
+  sitemap?: SitemapDeclaration;
   title?: PageTitle;
   meta?: PageMetaDeclaration;
   data?: Record<string, unknown>;
@@ -202,19 +212,27 @@ export function renderKindOf(mod: Pick<RouteModule, "render">): RenderKind {
 }
 
 export {
+  defineLayout,
   definePage,
   routeModule,
   type ClientPageDeclaration,
+  type LayoutDeclaration,
   type LoadingProps,
+  type NotFoundProps,
   type PageDeclaration,
   type PageErrorProps,
   type PageProps,
   type RouteModuleInput,
   type ServerPageDeclaration,
+  type SitemapDeclaration,
   type StaticPageDeclaration,
 } from "./page-declaration.ts";
 
-export { assertPageMeta, assertRouteModuleDeclarations } from "./page-validation.ts";
+export {
+  assertLayoutDeclaration,
+  assertPageMeta,
+  assertRouteModuleDeclarations,
+} from "./page-validation.ts";
 function assertStaticParam(name: string, value: string, pattern: string): void {
   if (
     value === "" ||

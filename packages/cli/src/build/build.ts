@@ -14,6 +14,7 @@ import { writeOutDirExtras, writeRenderedPages } from "./build-outputs.ts";
 import { buildClientLoader, clientIslandFiles, clientLoaderPlan } from "./client-assets.ts";
 import { unusedVariantNotes } from "./workers-variants.ts";
 import { buildServerBundles } from "./server-bundle.ts";
+import { sitemapPlanForConfig } from "./sitemap.ts";
 
 import { prepareBuildInputs } from "./prepare-build.ts";
 
@@ -140,7 +141,6 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   } = prepared;
   const outDir = join(root, config.outDir),
     pages = manifest.routes;
-
   const [{ usedModules, workersBundle }, publicFiles] = await Promise.all([
     buildServerBundles({
       alias,
@@ -167,6 +167,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   const plan = clientLoaderPlan({
     config,
     declarations: serverModule.pageDeclarations,
+    layoutDeclarations: serverModule.layoutDeclarations,
     layouts: manifest.layouts,
     pages,
   });
@@ -204,16 +205,17 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     userHeadersSource,
     written,
   });
+  const sitemap = sitemapPlanForConfig({
+    config,
+    declarations: serverModule.pageDeclarations,
+    routes,
+  });
   await writeOutDirExtras({
-    alternatesByPath: new Map(
-      routes.flatMap((route) =>
-        route.alternates === undefined ? [] : [[route.path, route.alternates] as const],
-      ),
-    ),
+    alternatesByPath: sitemap.alternatesByPath,
     feedOutputs,
     imageFiles: images.files,
     outDir,
-    pagePaths: routes.map((route) => route.path),
+    pagePaths: sitemap.paths,
     root,
     site: config.site,
     workDir,

@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { createStaticResolver, type StaticFileReader } from "../src/server/static-files.ts";
-import { parseHeadersFile } from "../src/routing/security-headers.ts";
+import { applyStaticHeaders, parseHeadersFile } from "../src/routing/security-headers.ts";
 
 const outDir = "/out";
 
@@ -33,6 +33,27 @@ describe("createStaticResolver", () => {
     const xml = await resolve("/doc.xml", requestFor("/doc.xml"));
     expect(xml?.status).toBe(200);
     expect(xml?.headers.get("content-type")).toBe("application/xml; charset=utf-8");
+  });
+
+  it("caches generated JavaScript assets by chunk kind", async () => {
+    const { read } = readerFor({
+        [join(outDir, "assets/client.js")]: "loader",
+        [join(outDir, "assets/pages/app.js")]: "page",
+        [join(outDir, "assets/shared-AbC123.js")]: "shared",
+        [join(outDir, "assets/style.css")]: "css",
+      }),
+      resolve = createStaticResolver(outDir, read);
+    const loader = await resolve("/assets/client.js", requestFor("/assets/client.js"));
+    expect(loader?.headers.get("cache-control")).toBe("public, max-age=3600");
+    const page = await resolve("/assets/pages/app.js", requestFor("/assets/pages/app.js"));
+    expect(page?.headers.get("cache-control")).toBe("public, max-age=3600");
+    const shared = await resolve(
+      "/assets/shared-AbC123.js",
+      requestFor("/assets/shared-AbC123.js"),
+    );
+    expect(shared?.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    const css = await resolve("/assets/style.css", requestFor("/assets/style.css"));
+    expect(css?.headers.get("cache-control")).toBeNull();
   });
 
   it("probes each pathname only once across repeated requests", async () => {
@@ -175,5 +196,25 @@ describe("createStaticResolver user header rules", () => {
     expect(guide?.headers.get("referrer-policy")).toBe("no-referrer");
     expect(guide?.headers.get("content-security-policy")).toBe("default-src 'self'");
     expect(guide?.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+});
+
+describe("applyStaticHeaders asset caching", () => {
+  it("caches assets by default and leaves them uncached when caching is off", () => {
+    const cached = applyStaticHeaders({
+      csp: undefined,
+      pathname: "/assets/shared-AbC123.js",
+      response: new Response("shared", { headers: { "content-type": "text/javascript" } }),
+      rules: [],
+    });
+    expect(cached.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+    const uncached = applyStaticHeaders({
+      cacheAssets: false,
+      csp: undefined,
+      pathname: "/assets/shared-AbC123.js",
+      response: new Response("shared", { headers: { "content-type": "text/javascript" } }),
+      rules: [],
+    });
+    expect(uncached.headers.get("cache-control")).toBeNull();
   });
 });

@@ -52,7 +52,7 @@ describe("home and shell pages", () => {
       "the-night-train-picnic",
       "the-locked-reading-room",
     ]);
-    const html = renderToString(<HomePage {...props} />);
+    const html = renderToString(<HomePage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Maple Street Library");
     expect(html).toContain("Newest on the shelves");
     expect(html).toContain('href="/categories/mystery"');
@@ -97,7 +97,7 @@ describe("book pages", () => {
     );
     expect(all.books).toHaveLength(18);
     expect(all.sort).toBe("title");
-    const html = renderToString(<BooksPage {...all} />);
+    const html = renderToString(<BooksPage {...all} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("18 of 18 titles shown");
     expect(html).toContain("all copies out");
     expect(html).toContain("1 waiting");
@@ -136,7 +136,7 @@ describe("book pages", () => {
     const props = loadProps(bookLoad(loadContext(app.ctx, { params: { slug: "the-last-ferry" } })));
     expect(props.book.available).toBe(0);
     expect(bookTitle(props)).toBe("The Last Ferry — Maple Street Library");
-    const html = renderToString(<BookPage {...props} />);
+    const html = renderToString(<BookPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Harbor Nights, volume 1");
     expect(html).toContain("All copies are out or held for a reservation");
     expect(html).toContain("1 in the reservation queue");
@@ -146,7 +146,7 @@ describe("book pages", () => {
   it("renders an available standalone book and answers notFound for unknown slugs", () => {
     const app = makeApp();
     const props = loadProps(bookLoad(loadContext(app.ctx, { params: { slug: "salt-and-cedar" } })));
-    const html = renderToString(<BookPage {...props} />);
+    const html = renderToString(<BookPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("2 on the shelf");
     expect(html).not.toContain("volume");
     const missing = bookLoad(loadContext(app.ctx, { params: { slug: "teapot" } }));
@@ -162,7 +162,7 @@ describe("author and category pages", () => {
     expect(paths[0]).toEqual({ params: { id: "aoi-tanaka" } });
     const props = loadProps(authorLoad(loadContext(app.ctx, { params: { id: "aoi-tanaka" } })));
     expect(authorTitle(props)).toBe("Aoi Tanaka — Maple Street Library");
-    const html = renderToString(<AuthorPage {...props} />);
+    const html = renderToString(<AuthorPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Born 1978");
     expect(html).toContain("Harbor Nights 1");
     expect(renderToString(<AuthorsPage />)).toContain("3 titles on our shelves");
@@ -178,17 +178,23 @@ describe("author and category pages", () => {
     const parent = loadProps(categoryLoad(loadContext(app.ctx, { params: { id: "fiction" } })));
     expect(categoryTitle(parent)).toBe("Fiction — Maple Street Library");
     expect(categoryMeta(parent).description).toContain("Novels");
-    const parentHtml = renderToString(<CategoryPage {...parent} />);
+    const parentHtml = renderToString(
+      <CategoryPage {...parent} locale="en" params={{}} pathname="/" />,
+    );
     expect(parentHtml).toContain("9 titles in this category");
     expect(parentHtml).toContain('href="/categories/mystery"');
     const child = loadProps(categoryLoad(loadContext(app.ctx, { params: { id: "mystery" } })));
-    const childHtml = renderToString(<CategoryPage {...child} />);
+    const childHtml = renderToString(
+      <CategoryPage {...child} locale="en" params={{}} pathname="/" />,
+    );
     expect(childHtml).toContain("3 titles in this category");
     expect(childHtml).toContain('href="/categories/fiction"');
     const single = loadProps(
       categoryLoad(loadContext(app.ctx, { params: { id: "picture-books" } })),
     );
-    expect(renderToString(<CategoryPage {...single} />)).toContain("3 titles in this category");
+    expect(
+      renderToString(<CategoryPage {...single} locale="en" params={{}} pathname="/" />),
+    ).toContain("3 titles in this category");
     expect(
       isNotFoundResult(categoryLoad(loadContext(app.ctx, { params: { id: "outdoor" } }))),
     ).toBe(true);
@@ -203,7 +209,7 @@ describe("account page", () => {
     );
     expect(isRedirectResult(result)).toBe(true);
     if (isRedirectResult(result)) {
-      expect(result.url).toBe("/login");
+      expect(result.url).toBe("/login?next=%2Faccount");
     }
   });
 
@@ -214,7 +220,7 @@ describe("account page", () => {
       await accountLoad(loadContext(app.ctx, { request: authedRequest("/account", mina.cookie) })),
     );
     expect(props.name).toBe("Mina Sato");
-    const html = renderToString(<AccountPage {...props} />);
+    const html = renderToString(<AccountPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Signed in as Mina Sato (member)");
     expect(html).toContain("6 days overdue (fine so far ¥120)");
     expect(html).toContain("number 1 in queue");
@@ -227,7 +233,7 @@ describe("account page", () => {
     const props = loadProps(
       await accountLoad(loadContext(app.ctx, { request: authedRequest("/account", theo.cookie) })),
     );
-    const html = renderToString(<AccountPage {...props} />);
+    const html = renderToString(<AccountPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("returned 2026-11-29");
     const closed = app.ctx.circulation.reservations[0];
     if (closed === undefined) {
@@ -237,14 +243,18 @@ describe("account page", () => {
     const withClosed = loadProps(
       await accountLoad(loadContext(app.ctx, { request: authedRequest("/account", theo.cookie) })),
     );
-    expect(renderToString(<AccountPage {...withClosed} />)).toContain("cancelled");
+    expect(
+      renderToString(<AccountPage {...withClosed} locale="en" params={{}} pathname="/" />),
+    ).toContain("cancelled");
     const librarian = await directSession(app, "librarian@library.example");
     const empty = loadProps(
       await accountLoad(
         loadContext(app.ctx, { request: authedRequest("/account", librarian.cookie) }),
       ),
     );
-    const emptyHtml = renderToString(<AccountPage {...empty} />);
+    const emptyHtml = renderToString(
+      <AccountPage {...empty} locale="en" params={{}} pathname="/" />,
+    );
     expect(emptyHtml).toContain("No loans yet");
     expect(emptyHtml).toContain("No reservations.");
   });
@@ -258,7 +268,7 @@ describe("desk page", () => {
     );
     expect(isRedirectResult(anonymous)).toBe(true);
     if (isRedirectResult(anonymous)) {
-      expect(anonymous.url).toBe("/login");
+      expect(anonymous.url).toBe("/login?next=%2Fdesk");
     }
     const mina = await directSession(app, "mina@library.example");
     const memberResult = await deskLoad(
@@ -278,7 +288,7 @@ describe("desk page", () => {
     );
     expect(props.today).toBe("2026-12-13");
     expect(props.overdue).toBe(1);
-    const html = renderToString(<DeskPage {...props} />);
+    const html = renderToString(<DeskPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Circulation desk");
     expect(html).toContain("3 active loans, 1 overdue, 3 open reservations");
     expect(html).toContain("Mina Sato, due 2026-12-07, 6 days overdue");
@@ -308,7 +318,7 @@ describe("desk page", () => {
     const props = loadProps(
       await deskLoad(loadContext(app.ctx, { request: authedRequest("/desk", librarian.cookie) })),
     );
-    const html = renderToString(<DeskPage {...props} />);
+    const html = renderToString(<DeskPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Nothing is out.");
     expect(html).toContain("No open reservations.");
   });

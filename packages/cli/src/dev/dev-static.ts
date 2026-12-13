@@ -45,6 +45,7 @@ async function fileResponse(
   const contentType = MIME_TYPES[extname(target)] ?? "application/octet-stream";
   return applyStaticHeaders({
     assetPath: args.assetPath,
+    cacheAssets: false,
     csp: args.csp,
     pathname: args.pathname,
     response: new Response(new Uint8Array(body), {
@@ -75,6 +76,7 @@ async function generatedResponse(
     if (feedXml !== undefined) {
       return applyStaticHeaders({
         assetPath: pathname.slice(1),
+        cacheAssets: false,
         csp: undefined,
         pathname,
         response: new Response(feedXml, {

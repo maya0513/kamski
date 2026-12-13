@@ -42,13 +42,29 @@ function staticPolicy(contentType: string, csp: string | undefined): string | un
   return undefined;
 }
 
-export function staticHeaders(contentType: string, csp?: string): Record<string, string> {
+export function assetCacheControl(assetPath: string | undefined): string | undefined {
+  if (assetPath === undefined || !assetPath.startsWith("assets/") || !assetPath.endsWith(".js")) {
+    return undefined;
+  }
+  const file = assetPath.slice(assetPath.lastIndexOf("/") + 1);
+  return /^shared-[A-Za-z0-9_-]+\.js$/u.test(file)
+    ? "public, max-age=31536000, immutable"
+    : "public, max-age=3600";
+}
+
+export function staticHeaders(
+  contentType: string,
+  csp?: string,
+  assetPath?: string,
+): Record<string, string> {
   const isHtml = contentType.startsWith("text/html"),
-    policy = staticPolicy(contentType, csp);
+    policy = staticPolicy(contentType, csp),
+    cacheControl = assetCacheControl(assetPath);
   return {
     "content-type": contentType,
     "referrer-policy": REFERRER_POLICY,
     "x-content-type-options": X_CONTENT_TYPE_OPTIONS,
+    ...(cacheControl === undefined ? {} : { "cache-control": cacheControl }),
     ...(isHtml ? { "x-frame-options": X_FRAME_OPTIONS } : {}),
     ...(policy === undefined ? {} : { "content-security-policy": policy }),
   };
@@ -76,6 +92,11 @@ export function headersFileRules(csp?: string): readonly {
       ],
     },
     { pattern: "/*.svg", headers: [["Content-Security-Policy", SVG_CONTENT_SECURITY_POLICY]] },
+    { pattern: "/assets/*", headers: [["Cache-Control", "public, max-age=3600"]] },
+    {
+      pattern: "/assets/shared-*.js",
+      headers: [["Cache-Control", "public, max-age=31536000, immutable"]],
+    },
   ];
 }
 
@@ -175,6 +196,7 @@ export function applyStaticHeaders(args: {
   response: Response;
   pathname: string;
   assetPath?: string;
+  cacheAssets?: boolean | undefined;
   csp: string | undefined;
   rules: readonly StaticHeaderRule[];
 }): Response {
@@ -182,7 +204,11 @@ export function applyStaticHeaders(args: {
     headers = new Headers(response.headers),
     contentType = assetContentType(args.assetPath, headers.get("content-type") ?? ""),
     managed = new Set(rules.flatMap((rule) => rule.headers.map(([name]) => name.toLowerCase()))),
-    framework = staticHeaders(contentType, csp);
+    framework = staticHeaders(
+      contentType,
+      csp,
+      args.cacheAssets === false ? undefined : (args.assetPath ?? args.pathname.slice(1)),
+    );
   if (contentType !== "") {
     headers.set("content-type", contentType);
   }

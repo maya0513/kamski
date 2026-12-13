@@ -34,6 +34,7 @@ export {
   validateCspConfig,
 } from "../routing/csp.ts";
 export {
+  assertLayoutDeclaration,
   assertRouteModuleDeclarations,
   buildRouteManifest,
   expandStaticPaths,

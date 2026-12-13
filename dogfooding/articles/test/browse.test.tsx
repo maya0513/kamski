@@ -68,7 +68,7 @@ describe("pagination pages", () => {
     expect(props.articles).toHaveLength(5);
     expect(pageTitle(props)).toBe("Articles, page 2 — Field Notes");
     expect(pageMeta(props).description).toContain("page 2 of 3");
-    const html = renderToString(<ArticlesPage {...props} />);
+    const html = renderToString(<ArticlesPage {...props} params={{}} pathname="/" />);
     expect(html).toContain("Page 2 of 3");
     expect(html).toContain('href="/articles"');
     expect(html).toContain("Newer articles");
@@ -82,7 +82,7 @@ describe("pagination pages", () => {
       pageLoad(loadContext({}, { locale: "en" as const, params: { page: "3" } })),
     );
     expect(props.articles).toHaveLength(2);
-    const html = renderToString(<ArticlesPage {...props} />);
+    const html = renderToString(<ArticlesPage {...props} params={{}} pathname="/" />);
     expect(html).toContain("Page 3 of 3");
     expect(html).toContain('href="/articles/page/2"');
     expect(html).not.toContain("Older articles");
@@ -106,7 +106,7 @@ describe("tag pages", () => {
     expect(tagsTitle(props)).toBe("Tags — Field Notes");
     expect(tagsMeta(props).description).toContain("tag");
     expect(props.tags.find((summary) => summary.tag === "winter")?.count).toBe(3);
-    const html = renderToString(<TagsIndexPage {...props} />);
+    const html = renderToString(<TagsIndexPage {...props} params={{}} pathname="/" />);
     expect(html).toContain("<h1>Tags</h1>");
     expect(html).toContain('href="/tags/winter"');
     expect(html).toContain("3 articles");
@@ -122,14 +122,16 @@ describe("tag pages", () => {
     expect(props.articles).toHaveLength(3);
     expect(tagTitle(props)).toBe("#winter — Field Notes");
     expect(tagMeta(props).description).toContain("winter");
-    const html = renderToString(<TagPage {...props} />);
+    const html = renderToString(<TagPage {...props} params={{}} pathname="/" />);
     expect(html).toContain("<h1>#winter</h1>");
     expect(html).toContain("3 articles with this tag");
     expect(html).toContain("First frost on the meadow");
     const single = loadProps(
       tagLoad(loadContext({}, { locale: "en" as const, params: { tag: "orchard" } })),
     );
-    expect(renderToString(<TagPage {...single} />)).toContain("1 article with this tag");
+    expect(renderToString(<TagPage {...single} params={{}} pathname="/" />)).toContain(
+      "1 article with this tag",
+    );
   });
 
   it("answers notFound for an unknown tag", () => {
@@ -154,7 +156,7 @@ describe("author pages", () => {
       "ren",
       "sora",
     ]);
-    const html = renderToString(<AuthorsIndexPage {...props} />);
+    const html = renderToString(<AuthorsIndexPage {...props} params={{}} pathname="/" />);
     expect(html).toContain("<h1>Authors</h1>");
     expect(html).toContain('href="/authors/sora"');
     expect(html).toContain("coasts, tides, and still water");
@@ -175,7 +177,7 @@ describe("author pages", () => {
     expect(props.articles).toHaveLength(3);
     expect(authorTitle(props)).toBe("Mei — Field Notes");
     expect(authorMeta(props).description).toContain("Mei");
-    const html = renderToString(<AuthorPage {...props} />);
+    const html = renderToString(<AuthorPage {...props} params={{}} pathname="/" />);
     expect(html).toContain("<h1>Mei</h1>");
     expect(html).toContain("3 articles so far");
     expect(html).toContain("Counting rings in a fallen oak");
@@ -218,7 +220,7 @@ describe("search page", () => {
       "reading-a-riverbank",
       "gravel-bars-after-the-flood",
     ]);
-    const html = renderToString(<SearchPage {...props} />);
+    const html = renderToString(<SearchPage {...props} params={{}} pathname="/" />);
     expect(html).toContain("<h1>Search</h1>");
     expect(html).toContain("2 articles match");
     expect(html).toContain("Reading a riverbank");
@@ -228,7 +230,7 @@ describe("search page", () => {
     const request = new Request("http://localhost/ja/search?q=果樹園");
     const props = loadProps(searchLoad(loadContext({}, { locale: "ja" as const, request })));
     expect(props.locale).toBe("ja");
-    const html = renderToString(<SearchPage {...props} />);
+    const html = renderToString(<SearchPage {...props} params={{}} pathname="/" />);
     expect(html).toContain("<h1>検索</h1>");
     expect(html).toContain("1 件の記事が一致します");
     expect(html).toContain("冬の果樹園");
@@ -256,7 +258,9 @@ describe("search page", () => {
     );
     expect(bare.query).toBe("");
     expect(bare.results).toEqual([]);
-    expect(renderToString(<SearchPage {...bare} />)).toContain("Search by word");
+    expect(renderToString(<SearchPage {...bare} params={{}} pathname="/" />)).toContain(
+      "Search by word",
+    );
     const empty = loadProps(
       searchLoad(
         loadContext(
@@ -265,7 +269,9 @@ describe("search page", () => {
         ),
       ),
     );
-    expect(renderToString(<SearchPage {...empty} />)).toContain("0 articles match");
+    expect(renderToString(<SearchPage {...empty} params={{}} pathname="/" />)).toContain(
+      "0 articles match",
+    );
   });
 
   it("redirects a padded query to its canonical form", () => {
@@ -320,25 +326,35 @@ describe("japanese browse pages", () => {
     );
     expect(pageTitle(page)).toContain("2 ページ目");
     expect(pageMeta(page).description).toContain("2 ページ目");
-    expect(renderToString(<ArticlesPage {...page} />)).toContain("古い記事");
+    expect(renderToString(<ArticlesPage {...page} params={{}} pathname="/" />)).toContain(
+      "古い記事",
+    );
     const tags = tagsLoad(loadContext({}, { locale: "ja" as const }));
     expect(tagsTitle(tags)).toContain("タグ");
     expect(tagsMeta(tags).description).toContain("タグ");
-    expect(renderToString(<TagsIndexPage {...tags} />)).toContain("3 件の記事");
+    expect(renderToString(<TagsIndexPage {...tags} params={{}} pathname="/" />)).toContain(
+      "3 件の記事",
+    );
     expect(tagPaths({ ctx: {}, locale: "ja" }).map((path) => path.params.tag)).toContain("winter");
     const tag = loadProps(
       tagLoad(loadContext({}, { locale: "ja" as const, params: { tag: "winter" } })),
     );
     expect(tagMeta(tag).description).toContain("winter");
-    expect(renderToString(<TagPage {...tag} />)).toContain("このタグの記事は 3 件");
+    expect(renderToString(<TagPage {...tag} params={{}} pathname="/" />)).toContain(
+      "このタグの記事は 3 件",
+    );
     const authors = authorsLoad(loadContext({}, { locale: "ja" as const }));
     expect(authorsTitle(authors)).toContain("著者");
     expect(authorsMeta(authors).description).toContain("著者");
-    expect(renderToString(<AuthorsIndexPage {...authors} />)).toContain("海岸、潮、静かな水");
+    expect(renderToString(<AuthorsIndexPage {...authors} params={{}} pathname="/" />)).toContain(
+      "海岸、潮、静かな水",
+    );
     expect(authorPaths({ ctx: {}, locale: "ja" })).toHaveLength(4);
     const author = loadProps(
       authorLoad(loadContext({}, { locale: "ja" as const, params: { id: "mei" } })),
     );
-    expect(renderToString(<AuthorPage {...author} />)).toContain("倒れたオークの年輪を数える");
+    expect(renderToString(<AuthorPage {...author} params={{}} pathname="/" />)).toContain(
+      "倒れたオークの年輪を数える",
+    );
   });
 });

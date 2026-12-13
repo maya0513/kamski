@@ -36,3 +36,4 @@ export {
   type FormFieldValue,
   type FormValuesOf,
 } from "./form.ts";
+export { isSafeReturnPath, safeReturnPath, withReturnPath } from "@kamski-js/core";

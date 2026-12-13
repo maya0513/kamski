@@ -2,22 +2,24 @@ import {
   definePage,
   notFound,
   redirect,
+  withReturnPath,
   type ClientLoadContext,
   type PageProps,
 } from "@kamski-js/frontend";
 import { ApiError } from "@kamski-js/frontend/client";
+import type { RouteParams } from "@kamski-js/frontend/routes";
 import { useState } from "preact/hooks";
 import { localizedPath, t, type Locale } from "../../../.kamski/i18n.ts";
-import { PageError, PageLoading } from "../../../components/PageStates.tsx";
 import { apiClient } from "../../../lib/api.ts";
 
 export const page = definePage({
-  error: PageError,
-  load: async ({ locale, params }: ClientLoadContext<Locale>) => {
+  load: async ({
+    locale,
+    params,
+    pathname,
+    searchParams,
+  }: ClientLoadContext<Locale, RouteParams<"/app/bookings/[id]">>) => {
     const id = params.id;
-    if (id === undefined) {
-      return notFound();
-    }
     const client = apiClient();
     try {
       const booking = await client.request("GET /api/bookings/[id]", {
@@ -29,12 +31,17 @@ export const page = definePage({
         return notFound();
       }
       if (error instanceof ApiError && error.status === 401) {
-        return redirect(localizedPath("/login", locale));
+        const search = searchParams.toString();
+        return redirect(
+          withReturnPath(
+            localizedPath("/login", locale),
+            `${localizedPath(pathname, locale)}${search === "" ? "" : `?${search}`}`,
+          ),
+        );
       }
       throw error;
     }
   },
-  loading: PageLoading,
   render: "client",
   title: (props) => props.booking.purpose,
 });
@@ -43,6 +50,7 @@ export default function BookingDetail(props: PageProps<typeof page>) {
   const locale = props.locale;
   const [status, setStatus] = useState(props.booking.status);
   const [message, setMessage] = useState("");
+  const [expired, setExpired] = useState(false);
   const cancel = async (): Promise<void> => {
     try {
       const booking = await apiClient().request("POST /api/bookings/[id]/cancel", {
@@ -50,7 +58,12 @@ export default function BookingDetail(props: PageProps<typeof page>) {
       });
       setStatus(booking.status);
       setMessage(t(locale, "bookingCancelled"));
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setExpired(true);
+        setMessage(t(locale, "sessionExpired"));
+        return;
+      }
       setMessage(t(locale, "loadFailed"));
     }
   };
@@ -69,6 +82,18 @@ export default function BookingDetail(props: PageProps<typeof page>) {
         </button>
       ) : null}
       {message === "" ? null : <p role="status">{message}</p>}
+      {expired ? (
+        <p>
+          <a
+            href={withReturnPath(
+              localizedPath("/login", locale),
+              localizedPath(props.pathname, locale),
+            )}
+          >
+            {t(locale, "signInAgain")}
+          </a>
+        </p>
+      ) : null}
     </main>
   );
 }

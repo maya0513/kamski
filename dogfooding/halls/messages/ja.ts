@@ -30,6 +30,8 @@ export default {
   notFoundHeading: "404 — そのホールはありません",
   password: "パスワード",
   retry: "再試行",
+  sessionExpired: "セッションの有効期限が切れました。続けるには再度サインインしてください。",
+  signInAgain: "再度サインインする",
   signedInAs: "{name} としてサインイン中",
   slotTaken: "その枠はすでに予約されています。別の日付か時間帯を選んでください。",
   status: "状況",

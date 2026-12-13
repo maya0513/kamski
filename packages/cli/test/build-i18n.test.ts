@@ -7,6 +7,14 @@ import { buildRuntimeApp, createRuntimeHandler } from "@kamski-js/frontend/inter
 import { startDevServer } from "../src/dev/dev.ts";
 import { copyFixture, until } from "./fixture-helpers.ts";
 
+function expectSearchSitemap(sitemap: string): void {
+  expect(sitemap).toContain("<loc>https://example.com/search</loc>");
+  expect(sitemap).toContain("<loc>https://example.com/ja/search</loc>");
+  expect(sitemap).toContain(
+    '<xhtml:link rel="alternate" hreflang="ja" href="https://example.com/ja/search"/>',
+  );
+}
+
 describe("buildApp i18n fixture", () => {
   it("renders every locale with hreflang, sitemap alternates, and per-locale feeds", async () => {
     const app = await copyFixture("mini-i18n");
@@ -53,6 +61,7 @@ describe("buildApp i18n fixture", () => {
       '<xhtml:link rel="alternate" hreflang="ja" href="https://example.com/ja/posts/hello"/>',
     );
     expect(sitemap).not.toContain("https://example.com/ja/posts/only-english");
+    expectSearchSitemap(sitemap);
 
     const feed = await readFile(join(app, "dist", "posts.xml"), "utf8");
     expect(feed).toContain("<language>en</language>");

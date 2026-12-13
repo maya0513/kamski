@@ -1,4 +1,10 @@
-import { isSpaRoute, sameSpaScope, type ClientRouteMatch } from "./route-table.ts";
+import {
+  isSpaRoute,
+  sameSpaScope,
+  splitClientLocale,
+  type ClientI18n,
+  type ClientRouteMatch,
+} from "./route-table.ts";
 
 export type NavigationDecision = "spa" | "client" | "document";
 
@@ -119,4 +125,50 @@ export async function fetchNavigationHtml(url: string): Promise<string> {
     throw new Error("navigation fetch left the origin");
   }
   return response.text();
+}
+
+function localizedClientPath(path: string, locale: string, i18n: ClientI18n): string {
+  if (locale === i18n.defaultLocale && !i18n.prefixDefaultLocale) {
+    return path;
+  }
+  return path === "/" ? `/${locale}` : `/${locale}${path}`;
+}
+
+export function syncAlternateLinks(
+  previousPath: string | undefined,
+  targetUrl: string,
+  i18n: ClientI18n | undefined,
+): void {
+  if (i18n === undefined) {
+    return;
+  }
+  const target = new URL(targetUrl, globalThis.location.href),
+    split = splitClientLocale(target.pathname, i18n.defaultLocale, i18n);
+  if (split === null) {
+    return;
+  }
+  for (const link of document.head.querySelectorAll<HTMLLinkElement>(
+    'link[rel="alternate"][hreflang]',
+  )) {
+    const declared = link.getAttribute("hreflang") as string,
+      locale = declared === "x-default" ? i18n.defaultLocale : declared;
+    if (i18n.locales.includes(locale)) {
+      const href = new URL(link.href, globalThis.location.href);
+      href.pathname = localizedClientPath(split.path, locale, i18n);
+      link.href = href.href;
+    }
+  }
+  for (const anchor of document.body.querySelectorAll<HTMLAnchorElement>("a[href][hreflang]")) {
+    const locale = anchor.getAttribute("hreflang") as string,
+      href = new URL(anchor.href, globalThis.location.href),
+      anchorSplit = splitClientLocale(href.pathname, i18n.defaultLocale, i18n);
+    if (
+      i18n.locales.includes(locale) &&
+      href.origin === globalThis.location.origin &&
+      anchorSplit !== null &&
+      anchorSplit.path === previousPath
+    ) {
+      anchor.href = `${localizedClientPath(split.path, locale, i18n)}${target.search}${target.hash}`;
+    }
+  }
 }

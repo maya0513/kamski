@@ -29,6 +29,7 @@ export type RenderAllItem = RenderedRoute | { path: string; skipped: true; note?
 
 export interface ServerEntryModule {
   pageDeclarations: Record<string, PageDeclarationSummary>;
+  layoutDeclarations: Record<string, boolean>;
   renderAll(config: KamskiConfig): Promise<RenderAllItem[]>;
   renderRoute(
     pattern: string,
@@ -79,6 +80,11 @@ const SERVER_ENTRY_MEMBER_CHECKS: readonly {
   {
     message: "kamski server entry pageDeclarations must be an object",
     name: "pageDeclarations",
+    ok: (value) => typeof value === "object" && value !== null,
+  },
+  {
+    message: "kamski server entry layoutDeclarations must be an object",
+    name: "layoutDeclarations",
     ok: (value) => typeof value === "object" && value !== null,
   },
   {

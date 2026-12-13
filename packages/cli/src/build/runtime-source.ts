@@ -33,7 +33,7 @@ export function renderFunctionsSource(hasAppShell: boolean): string[] {
     "    content = layoutElement(layoutComponents[layoutPattern]!, { params, locale, pathname, slots: composed.slots, data: mod.data }, content);",
     "  }",
     hasAppShell ? "  const wrapped = h(AppShell, null, content);" : "  const wrapped = content;",
-    "  const headProps = { ...props, locale, pathname };",
+    "  const headProps = { ...props, locale, params, pathname };",
     "  if (clientRoot === true) {",
     '    return { meta: typeof mod.meta === "object" ? mod.meta : undefined, node: wrapped, title: typeof mod.title === "string" ? mod.title : config.title };',
     "  }",

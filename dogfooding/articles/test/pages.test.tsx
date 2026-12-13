@@ -1,5 +1,13 @@
 import { isNotFoundResult, loadContext, loadProps } from "@kamski-js/frontend/testing";
+import { ImageContext } from "@kamski-js/frontend";
 import { renderToString } from "preact-render-to-string";
+import { imageManifest } from "../.kamski/images.ts";
+
+function renderPage(node: Parameters<typeof renderToString>[0]): string {
+  return renderToString(
+    <ImageContext.Provider value={imageManifest}>{node}</ImageContext.Provider>,
+  );
+}
 import { describe, expect, it } from "vitest";
 import { getCollection } from "../.kamski/content.ts";
 import NotFoundPage, { page as pageDeclaration20 } from "../routes/_404.tsx";
@@ -48,8 +56,12 @@ describe("home page", () => {
   });
 
   it("renders the introduction, images, and latest articles", () => {
-    const html = renderToString(
-      <HomePage {...homeLoad(loadContext({}, { locale: "en" as const }))} />,
+    const html = renderPage(
+      <HomePage
+        {...homeLoad(loadContext({}, { locale: "en" as const }))}
+        params={{}}
+        pathname="/"
+      />,
     );
     expect(html).toContain("<h1>Field Notes</h1>");
     expect(html).toContain("/images/cover.png");
@@ -86,8 +98,12 @@ describe("articles index page", () => {
   });
 
   it("renders the first page with search, tags, and pagination", () => {
-    const html = renderToString(
-      <ArticlesIndexPage {...articlesLoad(loadContext({}, { locale: "en" as const }))} />,
+    const html = renderPage(
+      <ArticlesIndexPage
+        {...articlesLoad(loadContext({}, { locale: "en" as const }))}
+        params={{}}
+        pathname="/"
+      />,
     );
     expect(html).toContain("<h1>Articles</h1>");
     expect(html).toContain('action="/search"');
@@ -122,7 +138,7 @@ describe("article page", () => {
     expect(props.author.data.name).toBe("Aoi");
     expect(articleTitle(props)).toBe("Reading a riverbank — Field Notes");
     expect(articleMeta(props).description).toContain("Cut banks");
-    const html = renderToString(<ArticlePage {...props} />);
+    const html = renderPage(<ArticlePage {...props} params={{}} pathname="/" />);
     expect(html).toContain("Rivers — Nov 18, 2026");
     expect(html).toContain('href="/authors/aoi"');
     expect(html).toContain('href="/tags/river"');
@@ -144,7 +160,7 @@ describe("article page", () => {
 
 describe("shell pages", () => {
   it("renders the layout around page content", () => {
-    const html = renderToString(
+    const html = renderPage(
       <Layout locale="en" params={{}} pathname="/" slots={{}}>
         <p>page body</p>
       </Layout>,
@@ -159,7 +175,7 @@ describe("shell pages", () => {
   });
 
   it("renders a named slot the page fills, in the layout aside", () => {
-    const html = renderToString(
+    const html = renderPage(
       <Layout locale="en" params={{}} pathname="/" slots={{ aside: <p>note of the week</p> }}>
         <p>page body</p>
       </Layout>,
@@ -170,14 +186,14 @@ describe("shell pages", () => {
 
   it("renders the custom 404 page", () => {
     expect(notFoundTitle({ locale: "en" })).toContain("Not found");
-    const html = renderToString(<NotFoundPage locale="en" />);
+    const html = renderPage(<NotFoundPage locale="en" />);
     expect(html).toContain("404 — off the map");
     expect(html).toContain('href="/articles"');
   });
 
   it("renders the custom 500 page", () => {
     expect(errorTitle({ locale: "en" })).toContain("Something went wrong");
-    const html = renderToString(<ErrorPage locale="en" />);
+    const html = renderPage(<ErrorPage locale="en" />);
     expect(html).toContain("500 — the notebook got wet");
     expect(html).toContain('href="/"');
   });
@@ -189,7 +205,7 @@ describe("japanese pages", () => {
     expect(props.articles[0]?.data.title).toBe("冬の果樹園");
     expect(homeTitle(props)).toBe("Field Notes");
     expect(homeMeta(props).description).toContain("ゆっくりした観察");
-    const html = renderToString(<HomePage {...props} />);
+    const html = renderPage(<HomePage {...props} params={{}} pathname="/" />);
     expect(html).toContain("最新の記事");
     expect(html).toContain('href="/ja/articles/the-orchard-in-winter"');
     expect(html).toContain("12 件の記事");
@@ -204,14 +220,14 @@ describe("japanese pages", () => {
     );
     expect(props.article.data.title).toBe("川岸を読む");
     expect(props.author.data.name).toBe("あおい");
-    const html = renderToString(<ArticlePage {...props} />);
+    const html = renderPage(<ArticlePage {...props} params={{}} pathname="/" />);
     expect(html).toContain("関連記事");
     expect(html).toContain('href="/ja/authors/aoi"');
     expect(notFoundTitle({ locale: "ja" })).toContain("見つかりません");
-    expect(renderToString(<NotFoundPage locale="ja" />)).toContain('href="/ja/articles"');
+    expect(renderPage(<NotFoundPage locale="ja" />)).toContain('href="/ja/articles"');
     expect(errorTitle({ locale: "ja" })).toContain("問題が発生しました");
-    expect(renderToString(<ErrorPage locale="ja" />)).toContain("ノートが濡れて");
-    const layout = renderToString(
+    expect(renderPage(<ErrorPage locale="ja" />)).toContain("ノートが濡れて");
+    const layout = renderPage(
       <Layout locale="ja" params={{}} pathname="/ja/articles" slots={{}}>
         <p>本文</p>
       </Layout>,

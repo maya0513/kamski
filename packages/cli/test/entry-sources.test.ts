@@ -220,6 +220,23 @@ describe("loaderEntrySource", () => {
     );
   });
 
+  it("passes the generated image manifest to navigation and islands", () => {
+    const source = loaderEntrySource("/fw/client/client.ts", {
+      imageManifestFile: "/app/.kamski/images.ts",
+      lang: "en",
+      routes: [],
+      title: "App",
+    });
+    expect(source).toContain('import { imageManifest } from "/app/.kamski/images.ts";');
+    expect(source).toContain("imageManifest });");
+    expect(source).toContain("await mountIslands({ imageManifest });");
+    const islandsOnly = loaderEntrySource("/fw/client/client.ts", {
+      imageManifestFile: "/app/.kamski/images.ts",
+    });
+    expect(islandsOnly).toContain("await mountIslands({ imageManifest });");
+    expect(islandsOnly).not.toContain("installClientNavigation");
+  });
+
   it("produces the exact default source", () => {
     expect(loaderEntrySource("/fw/client/client.ts")).toBe(
       [
@@ -246,6 +263,28 @@ describe("pageEntrySource", () => {
   });
 });
 
+describe("pageEntrySource layout declarations", () => {
+  it("imports declaring layouts and exports them in chain order", () => {
+    expect(
+      pageEntrySource("/app/routes/app/halls.tsx", [
+        "/app/routes/_layout.tsx",
+        "/app/routes/app/_layout.tsx",
+      ]),
+    ).toBe(
+      [
+        "// kamski build が生成するページエントリ。型検査は利用者プロジェクト側で行う。",
+        'import * as mod from "/app/routes/app/halls.tsx";',
+        'import { layout as layout0 } from "/app/routes/_layout.tsx";',
+        'import { layout as layout1 } from "/app/routes/app/_layout.tsx";',
+        "export default mod.default;",
+        "export const page = mod.page;",
+        "export const layouts = [layout0, layout1];",
+        "",
+      ].join("\n"),
+    );
+  });
+});
+
 describe("serverEntrySource declaration validation", () => {
   it("validates every page module's declarations when the entry loads", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
@@ -259,7 +298,7 @@ describe("serverEntrySource declaration validation", () => {
       "export const pageDeclarations: Record<string, PageDeclarationSummary> = {};",
     );
     expect(source).toContain(
-      'pageDeclarations[pattern] = { render: mod.render ?? "static", ...(mod.navigation === undefined ? {} : { navigation: mod.navigation }) };',
+      'pageDeclarations[pattern] = { render: mod.render ?? "static", ...(mod.navigation === undefined ? {} : { navigation: mod.navigation }), ...(mod.sitemap === undefined ? {} : { sitemap: mod.sitemap }) };',
     );
   });
 });

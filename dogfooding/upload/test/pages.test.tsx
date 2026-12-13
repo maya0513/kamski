@@ -1,6 +1,14 @@
 // @vitest-environment happy-dom
 import { loadContext, loadProps } from "@kamski-js/frontend/testing";
+import { ImageContext } from "@kamski-js/frontend";
 import { renderToString } from "preact-render-to-string";
+import { imageManifest } from "../.kamski/images.ts";
+
+function renderPage(node: Parameters<typeof renderToString>[0]): string {
+  return renderToString(
+    <ImageContext.Provider value={imageManifest}>{node}</ImageContext.Provider>,
+  );
+}
 import { describe, expect, it } from "vitest";
 import { createCtx } from "../kamski.server.ts";
 import NotFoundPage from "../routes/_404.tsx";
@@ -16,7 +24,7 @@ describe("photo list page", () => {
     const ctx = createCtx();
     const props = loadProps(homeLoad(loadContext(ctx)));
     expect(props.posts).toHaveLength(2);
-    const html = renderToString(<HomePage {...props} />);
+    const html = renderPage(<HomePage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Photo Desk");
     expect(html).toContain("Harbor at dawn");
     expect(html).toContain("First light over the harbour");
@@ -33,9 +41,14 @@ describe("photo list page", () => {
   });
 
   it("renders the empty state and a submitted post without a sample image", () => {
-    expect(renderToString(<HomePage posts={[]} />)).toContain("No photos yet.");
-    const html = renderToString(
+    expect(renderPage(<HomePage locale="en" params={{}} pathname="/" posts={[]} />)).toContain(
+      "No photos yet.",
+    );
+    const html = renderPage(
       <HomePage
+        locale="en"
+        params={{}}
+        pathname="/"
         posts={[
           {
             batchId: "batch-1",
@@ -69,17 +82,17 @@ describe("photo list page", () => {
 
 describe("shell pages", () => {
   it("renders the submit and login pages", () => {
-    expect(renderToString(<SubmitPage />)).toContain("Submit a photo");
-    expect(renderToString(<SubmitPage />)).toContain("Submit a batch");
-    expect(renderToString(<SubmitPage />)).toContain("900 KB");
-    expect(renderToString(<LoginPage />)).toContain("Demo accounts");
-    expect(renderToString(<LoginPage />)).toContain("editor@photodesk.example");
+    expect(renderPage(<SubmitPage />)).toContain("Submit a photo");
+    expect(renderPage(<SubmitPage />)).toContain("Submit a batch");
+    expect(renderPage(<SubmitPage />)).toContain("900 KB");
+    expect(renderPage(<LoginPage />)).toContain("Demo accounts");
+    expect(renderPage(<LoginPage />)).toContain("editor@photodesk.example");
   });
 
   it("renders the custom error pages and the layout", () => {
-    expect(renderToString(<NotFoundPage />)).toContain("404 — out of frame");
-    expect(renderToString(<ErrorPage />)).toContain("500");
-    const html = renderToString(
+    expect(renderPage(<NotFoundPage />)).toContain("404 — out of frame");
+    expect(renderPage(<ErrorPage />)).toContain("500");
+    const html = renderPage(
       <Layout locale="en" params={{}} pathname="/" slots={{}}>
         <p>page body</p>
       </Layout>,

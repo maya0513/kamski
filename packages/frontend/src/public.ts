@@ -11,11 +11,16 @@ export type { CspConfig, CspDirectives } from "./routing/csp.ts";
 export type { HydrateTrigger, IslandComponent, IslandDefinition } from "./render/island.ts";
 export {
   Image,
+  ImageContext,
   type DecodedImage,
   type ImageFormat,
+  type ImageManifest,
+  type ImageManifestEntry,
   type ImageProps,
   type ImageTransformer,
+  type ImageVariant,
 } from "./render/image.ts";
+export { isSafeReturnPath, safeReturnPath, withReturnPath } from "@kamski-js/core";
 export {
   defineFeed,
   type FeedContext,
@@ -48,11 +53,14 @@ export {
 } from "./render/stream.ts";
 export { Slot, type SlotProps } from "./render/slot.ts";
 export {
+  defineLayout,
   definePage,
   type ClientPageDeclaration,
+  type LayoutDeclaration,
   type LayoutProps,
   type LoadingProps,
   type NavigationKind,
+  type NotFoundProps,
   type PageDeclaration,
   type PageErrorProps,
   type PageProps,
@@ -61,6 +69,7 @@ export {
   type PageTitle,
   type RenderKind,
   type ServerPageDeclaration,
+  type SitemapDeclaration,
   type StaticPageDeclaration,
   type StaticPath,
   type StaticPathsContext,

@@ -1,24 +1,33 @@
-import { definePage, redirect, type ClientLoadContext, type PageProps } from "@kamski-js/frontend";
+import {
+  definePage,
+  redirect,
+  withReturnPath,
+  type ClientLoadContext,
+  type PageProps,
+} from "@kamski-js/frontend";
 import { ApiError, navigate } from "@kamski-js/frontend/client";
 import { useState } from "preact/hooks";
 import { localizedPath, t, type Locale } from "../../../.kamski/i18n.ts";
-import { PageError, PageLoading } from "../../../components/PageStates.tsx";
 import { apiClient } from "../../../lib/api.ts";
 
 export const page = definePage({
-  error: PageError,
-  load: async ({ locale }: ClientLoadContext<Locale>) => {
+  load: async ({ locale, pathname, searchParams }: ClientLoadContext<Locale>) => {
     try {
       const output = await apiClient().request("GET /api/bookings");
       return { bookings: output.bookings, locale };
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        return redirect(localizedPath("/login", locale));
+        const search = searchParams.toString();
+        return redirect(
+          withReturnPath(
+            localizedPath("/login", locale),
+            `${localizedPath(pathname, locale)}${search === "" ? "" : `?${search}`}`,
+          ),
+        );
       }
       throw error;
     }
   },
-  loading: PageLoading,
   render: "client",
   title: (props) => t(props.locale, "appBookings"),
 });
@@ -30,7 +39,14 @@ export default function Bookings(props: PageProps<typeof page>) {
     try {
       await apiClient().request("POST /api/logout");
       navigate(localizedPath("/login", locale), { replace: true });
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        navigate(
+          withReturnPath(localizedPath("/login", locale), localizedPath(props.pathname, locale)),
+          { replace: true },
+        );
+        return;
+      }
       setMessage(t(locale, "loadFailed"));
     }
   };

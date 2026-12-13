@@ -391,3 +391,4 @@ describe("client navigation language sync", () => {
     uninstall();
   });
 });
+

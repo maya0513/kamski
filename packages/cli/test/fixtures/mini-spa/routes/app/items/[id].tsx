@@ -1,4 +1,4 @@
-import { definePage, notFound, type PageProps } from "@kamski-js/frontend";
+import { Image, definePage, notFound, type PageProps } from "@kamski-js/frontend";
 import { apiClient } from "../../../lib/api.ts";
 
 export const page = definePage({
@@ -15,9 +15,15 @@ export const page = definePage({
     }
   },
   render: "client",
+  sitemap: ["/app/items/lamp", "/app/items/desk"],
   title: (props) => props.item.name,
 });
 
 export default function Item(props: PageProps<typeof page>) {
-  return <h1>{props.item.name}</h1>;
+  return (
+    <main>
+      <h1>{props.item.name}</h1>
+      <Image alt={props.item.name} src="item.png" />
+    </main>
+  );
 }

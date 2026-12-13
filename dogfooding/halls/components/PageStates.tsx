@@ -1,4 +1,4 @@
-import type { LoadingProps, PageErrorProps } from "@kamski-js/frontend";
+import type { LoadingProps, NotFoundProps, PageErrorProps } from "@kamski-js/frontend";
 import { t, type Locale } from "../.kamski/i18n.ts";
 
 export function PageLoading(props: LoadingProps<Locale>) {
@@ -13,5 +13,14 @@ export function PageError(props: PageErrorProps<Locale>) {
         {t(props.locale, "retry")}
       </button>
     </div>
+  );
+}
+
+export function PageNotFound(props: NotFoundProps<Locale>) {
+  return (
+    <main>
+      <h1>{t(props.locale, "notFoundHeading")}</h1>
+      <p>{t(props.locale, "notFoundBody")}</p>
+    </main>
   );
 }

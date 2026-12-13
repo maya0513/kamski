@@ -252,6 +252,34 @@ describe("security headers carrying the policy", () => {
     );
   });
 
+  it("caches generated JavaScript assets and leaves other files alone", () => {
+    expect(staticHeaders("text/javascript", undefined, "assets/client.js")["cache-control"]).toBe(
+      "public, max-age=3600",
+    );
+    expect(
+      staticHeaders("text/javascript", undefined, "assets/pages/app-halls-abc.js")["cache-control"],
+    ).toBe("public, max-age=3600");
+    expect(
+      staticHeaders("text/javascript", undefined, "assets/shared-AbC_123.js")["cache-control"],
+    ).toBe("public, max-age=31536000, immutable");
+    expect(
+      staticHeaders("text/css", undefined, "assets/style.css")["cache-control"],
+    ).toBeUndefined();
+    expect(
+      staticHeaders("text/javascript", undefined, "client.js")["cache-control"],
+    ).toBeUndefined();
+    expect(staticHeaders("text/javascript")["cache-control"]).toBeUndefined();
+    const rules = headersFileRules();
+    expect(rules).toContainEqual({
+      headers: [["Cache-Control", "public, max-age=3600"]],
+      pattern: "/assets/*",
+    });
+    expect(rules).toContainEqual({
+      headers: [["Cache-Control", "public, max-age=31536000, immutable"]],
+      pattern: "/assets/shared-*.js",
+    });
+  });
+
   it("emits the static policy in the _headers rules for HTML files", () => {
     const withCsp = headersFileRules("default-src 'self'"),
       htmlRule = withCsp.find((rule) => rule.pattern === "/*.html");

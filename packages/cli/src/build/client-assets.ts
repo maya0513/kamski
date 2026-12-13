@@ -34,6 +34,7 @@ export interface ClientEntries {
 export interface ClientPageFile {
   pattern: string;
   file: string;
+  layoutFiles: string[];
 }
 
 export interface ClientLoaderPlan {
@@ -44,8 +45,9 @@ export interface ClientLoaderPlan {
 export function clientLoaderPlan(args: {
   config: KamskiConfig;
   pages: readonly { pattern: string; file: string }[];
-  layouts: readonly { pattern: string }[];
+  layouts: readonly { pattern: string; file: string }[];
   declarations: Readonly<Record<string, PageDeclarationSummary>>;
+  layoutDeclarations?: Readonly<Record<string, boolean>> | undefined;
 }): ClientLoaderPlan {
   const layoutPatterns = args.layouts.map((layout) => layout.pattern),
     routes = clientRouteTable({
@@ -56,7 +58,21 @@ export function clientLoaderPlan(args: {
         pattern: page.pattern,
       })),
     }),
-    pageFiles = args.pages.filter((page) => args.declarations[page.pattern]?.render === "client"),
+    layoutFileByPattern = new Map(
+      args.layouts
+        .filter((layout) => args.layoutDeclarations?.[layout.pattern] === true)
+        .map((layout) => [layout.pattern, layout.file]),
+    ),
+    pageFiles = args.pages
+      .filter((page) => args.declarations[page.pattern]?.render === "client")
+      .map((page) => ({
+        file: page.file,
+        layoutFiles: layoutPatternsFor(layoutPatterns, page.pattern).flatMap((pattern) => {
+          const file = layoutFileByPattern.get(pattern);
+          return file === undefined ? [] : [file];
+        }),
+        pattern: page.pattern,
+      })),
     needsNavigation =
       pageFiles.length > 0 || routes.some((route: ClientRoute) => route.navigation !== "document");
   return {
@@ -91,7 +107,8 @@ export async function writeClientEntries(args: {
 }): Promise<ClientEntries> {
   const islandInputs: Record<string, string> = {},
     pageInputs: Record<string, string> = {};
-  const loaderEntry = join(args.workDir, "internal", "entry-client.tsx");
+  const loaderEntry = join(args.workDir, "internal", "entry-client.tsx"),
+    imageManifestFile = args.loader.imageManifestFile ?? join(args.workDir, "images.ts");
   await Promise.all([
     ...args.islandFiles.map(async (file) => {
       const name = islandNameFromFile(file);
@@ -103,9 +120,21 @@ export async function writeClientEntries(args: {
       const slug = clientPageSlug(page.pattern);
       const entry = join(args.workDir, "internal", `entry-page-${slug}.tsx`);
       pageInputs[`pages/${slug}`] = entry;
-      await writeFileWithDirs(entry, pageEntrySource(join(args.routesAbs, page.file)));
+      await writeFileWithDirs(
+        entry,
+        pageEntrySource(
+          join(args.routesAbs, page.file),
+          page.layoutFiles.map((file) => join(args.routesAbs, file)),
+        ),
+      );
     }),
-    writeFileWithDirs(loaderEntry, loaderEntrySource(args.frameworkClient, args.loader)),
+    writeFileWithDirs(
+      loaderEntry,
+      loaderEntrySource(args.frameworkClient, {
+        ...args.loader,
+        imageManifestFile,
+      }),
+    ),
   ]);
   return { islandInputs, loaderEntry, pageInputs };
 }

@@ -5,6 +5,7 @@ export type NavigationKind = "document" | "client" | "spa";
 export interface PageDeclarationSummary {
   render: RenderKind;
   navigation?: NavigationKind | undefined;
+  sitemap?: boolean | readonly string[] | undefined;
 }
 
 export function effectiveNavigation(

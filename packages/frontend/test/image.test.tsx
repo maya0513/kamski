@@ -31,15 +31,11 @@ function renderImage(props: Parameters<typeof Image>[0], custom = manifest): str
   return renderPage(h(Image, props), { imageManifest: custom }).bodyHtml;
 }
 
-describe("Image without a manifest provider (client-side rendering)", () => {
-  it("falls back to a plain img pointing at the original", () => {
-    const html = renderToString(h(Image, { alt: "hero", src: "hero.png" }));
-    expect(html).toBe('<img alt="hero" src="/images/hero.png"/>');
-  });
-
-  it("keeps the class when one is given", () => {
-    const html = renderToString(h(Image, { alt: "hero", class: "hero-class", src: "hero.png" }));
-    expect(html).toBe('<img alt="hero" src="/images/hero.png" class="hero-class"/>');
+describe("Image without a manifest provider", () => {
+  it("raises an error naming the missing manifest", () => {
+    expect(() => renderToString(h(Image, { alt: "hero", src: "hero.png" }))).toThrow(
+      "image hero.png rendered without the generated image manifest",
+    );
   });
 });
 

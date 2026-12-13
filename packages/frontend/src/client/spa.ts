@@ -1,4 +1,5 @@
-import { h, render, type ComponentType } from "preact";
+import { h, render, type ComponentType, type VNode } from "preact";
+import { ImageContext, type ImageManifest } from "../render/image.ts";
 import { resolveClientLoadOutcome } from "../routing/load.ts";
 import type { PageMeta } from "../routing/manifest.ts";
 import type { ClientRouteMatch } from "./route-table.ts";
@@ -15,14 +16,23 @@ export interface ClientPageModule {
     }): Promise<unknown>;
     loading?: ComponentType<Record<string, unknown>>;
     error?: ComponentType<Record<string, unknown>>;
+    notFound?: ComponentType<Record<string, unknown>>;
     title?: string | ((props: Record<string, unknown>) => string);
     meta?: PageMeta | ((props: Record<string, unknown>) => PageMeta | undefined);
   };
+  layouts?: readonly ClientLayoutDeclaration[];
+}
+
+export interface ClientLayoutDeclaration {
+  loading?: ComponentType<Record<string, unknown>>;
+  error?: ComponentType<Record<string, unknown>>;
+  notFound?: ComponentType<Record<string, unknown>>;
 }
 
 export interface ClientPageRendererOptions {
   root: Element;
   defaultTitle: string;
+  imageManifest?: ImageManifest | undefined;
   importModule?: ((src: string) => Promise<unknown>) | undefined;
 }
 
@@ -151,11 +161,41 @@ function resolveMeta(
   return out;
 }
 
+function declaredComponent(
+  mod: ClientPageModule | null,
+  field: "loading" | "error" | "notFound",
+): ComponentType<Record<string, unknown>> | undefined {
+  const own = mod?.page?.[field];
+  if (own !== undefined) {
+    return own;
+  }
+  for (const layout of [...(mod?.layouts ?? [])].toReversed()) {
+    if (layout[field] !== undefined) {
+      return layout[field];
+    }
+  }
+  return undefined;
+}
+
+function renderWithManifest(
+  node: VNode | null,
+  root: Element,
+  imageManifest: ImageManifest | undefined,
+): void {
+  render(
+    node === null || imageManifest === undefined
+      ? node
+      : h(ImageContext.Provider, { value: imageManifest }, node),
+    root,
+  );
+}
+
 function renderError(args: {
   root: Element;
   mod: ClientPageModule | null;
   match: ClientRouteMatch;
   error: unknown;
+  imageManifest: ImageManifest | undefined;
   retry(): void;
 }): void {
   const { error, match, mod, retry } = args;
@@ -166,10 +206,10 @@ function renderError(args: {
     pathname: match.pathname,
     retry,
   };
-  const declared = mod?.page?.error;
+  const declared = declaredComponent(mod, "error");
   if (declared !== undefined) {
     try {
-      render(h(declared, props), args.root);
+      renderWithManifest(h(declared, props), args.root, args.imageManifest);
       return;
     } catch {
       render(null, args.root);
@@ -221,12 +261,12 @@ export function createClientPageRenderer(options: ClientPageRendererOptions): Cl
         params: match.params,
         pathname: match.pathname,
       };
-      const loading = mod.page?.loading;
+      const loading = declaredComponent(mod, "loading");
       if (loading === undefined) {
         render(null, options.root);
       } else {
         try {
-          render(h(loading, baseProps), options.root);
+          renderWithManifest(h(loading, baseProps), options.root, options.imageManifest);
         } catch {
           render(null, options.root);
         }
@@ -254,22 +294,37 @@ export function createClientPageRenderer(options: ClientPageRendererOptions): Cl
       }
       if (outcome.kind === "notfound") {
         syncHead(options.defaultTitle);
+        const declared = declaredComponent(mod, "notFound");
+        if (declared !== undefined) {
+          try {
+            renderWithManifest(h(declared, baseProps), options.root, options.imageManifest);
+            return;
+          } catch {
+            render(null, options.root);
+          }
+        }
         render(h("div", null, h("p", null, "not found")), options.root);
         return;
       }
       const props = { ...outcome.props, ...baseProps };
-      const headProps = { ...outcome.props, locale: match.locale, pathname: match.pathname };
+      const headProps = {
+        ...outcome.props,
+        locale: match.locale,
+        params: match.params,
+        pathname: match.pathname,
+      };
       syncHead(
         resolveTitle(mod, headProps, options.defaultTitle),
         resolveMeta(mod, headProps, match.route.pattern),
       );
-      render(h(mod.default, props), options.root);
+      renderWithManifest(h(mod.default, props), options.root, options.imageManifest);
     } catch (error) {
       if (mine !== generation) {
         return;
       }
       renderError({
         error,
+        imageManifest: options.imageManifest,
         root: options.root,
         match,
         mod,
