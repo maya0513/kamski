@@ -49,7 +49,7 @@ jobs:
           node-version: lts/*
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # 7アプリで共通のはずの設定ファイルがずれていないか検査する。
+      # 8アプリで共通のはずの設定ファイルがずれていないか検査する。
       - name: Check dogfooding app config consistency
         run: node dogfooding/tools/check-app-config.ts
       - name: Cache generated images
@@ -66,7 +66,7 @@ jobs:
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install_args: github:denoland/celld
-      # 7つのドッグフーディングアプリを順に回す。
+      # 8つのドッグフーディングアプリを順に回す。
       - name: Build, test and smoke the dogfooding apps
         run: |
           for app in $(node -p 'JSON.parse(require("fs").readFileSync("dogfooding/apps.json","utf8")).apps.map(a=>a.name).join(" ")'); do

@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 import appList from "../apps.json" with { type: "json" };
 
-const APP_NAMES = ["articles", "catalog", "shop", "live", "upload", "admin", "library"] as const;
+const APP_NAMES = ["articles", "catalog", "shop", "live", "upload", "admin", "library", "halls"] as const;
 
 type AppName = (typeof APP_NAMES)[number];
 

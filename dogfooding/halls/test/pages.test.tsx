@@ -1,0 +1,388 @@
+// @vitest-environment happy-dom
+import { h } from "preact";
+import { renderToString } from "preact-render-to-string";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PageError, PageLoading } from "../components/PageStates.tsx";
+import { halls } from "../data.ts";
+import { createCtx } from "../kamski.server.ts";
+import NotFound, { page as notFoundPage } from "../routes/_404.tsx";
+import ErrorPage, { page as errorPage } from "../routes/_500.tsx";
+import AppLayout from "../routes/app/_layout.tsx";
+import BookingDetail, { page as bookingPage } from "../routes/app/bookings/[id].tsx";
+import Bookings, { page as bookingsPage } from "../routes/app/bookings/index.tsx";
+import HallDetail, { page as hallPage } from "../routes/app/halls/[id].tsx";
+import Halls, { page as hallsPage } from "../routes/app/halls/index.tsx";
+import GuidePage, { page as guidePage } from "../routes/guide/[slug].tsx";
+import GuideIndex, { page as guideIndexPage } from "../routes/guide/index.tsx";
+import Home, { page as homePage } from "../routes/index.tsx";
+import Login, { page as loginPage } from "../routes/login.tsx";
+import Status, { page as statusPage } from "../routes/status.tsx";
+import SiteLayout from "../routes/_layout.tsx";
+import { clearCookies, flush, installFetch, mount, setValue, submitForm } from "./dom-helpers.ts";
+
+function mountPage(node: unknown) {
+  return mount(node as never);
+}
+import { apiClient } from "../lib/api.ts";
+import { makeApp } from "./helpers.ts";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  clearCookies();
+  document.body.innerHTML = "";
+});
+
+function clientContext(params: Record<string, string> = {}) {
+  return {
+    locale: "en" as const,
+    params,
+    pathname: "/app/halls",
+    searchParams: new URLSearchParams(),
+    signal: new AbortController().signal,
+  };
+}
+
+describe("static and server pages", () => {
+  it("renders the home page in both locales", async () => {
+    const en = await homePage.load?.({ locale: "en" } as never);
+    expect(renderToString(h(Home, en as never))).toContain("Willow Hall");
+    const ja = await homePage.load?.({ locale: "ja" } as never);
+    expect(renderToString(h(Home, ja as never))).toContain("近所のホール");
+  });
+
+  it("renders the guide index and a guide from the content collection", async () => {
+    const index = await guideIndexPage.load?.({ locale: "en" } as never);
+    expect(renderToString(h(GuideIndex, index as never))).toContain("Booking rules");
+    const paths = await guidePage.getStaticPaths?.({ locale: "ja" } as never);
+    expect(paths).toContainEqual({ params: { slug: "booking-rules" } });
+    const guide = await guidePage.load?.({
+      locale: "en",
+      params: { slug: "booking-rules" },
+    } as never);
+    expect(renderToString(h(GuidePage, guide as never))).toContain("first confirmed booking");
+    const missing = await guidePage.load?.({ locale: "en", params: {} } as never);
+    expect(missing).toMatchObject({ kamskiLoadResult: "notfound" });
+  });
+
+  it("renders the status page from ctx", async () => {
+    const props = await statusPage.load?.({ ctx: createCtx(), locale: "en" } as never);
+    const html = renderToString(h(Status, props as never));
+    expect(html).toContain("Confirmed bookings");
+    expect(html).toContain("2");
+  });
+
+  it("renders error pages and layouts", async () => {
+    const notFound = await notFoundPage.load?.({ locale: "en" } as never);
+    expect(renderToString(h(NotFound, notFound as never))).toContain("404 — no such hall");
+    const error = await errorPage.load?.({ locale: "ja" } as never);
+    expect(renderToString(h(ErrorPage, error as never))).toContain("500");
+    const layout = renderToString(
+      h(SiteLayout, { locale: "en", pathname: "/guide", slots: {} } as never, h("p", null, "body")),
+    );
+    expect(layout).toContain("Community Halls");
+    expect(layout).toContain("日本語");
+    const appLayout = renderToString(
+      h(
+        AppLayout,
+        { locale: "ja", pathname: "/ja/app/halls", slots: {} } as never,
+        h("p", null, "body"),
+      ),
+    );
+    expect(appLayout).toContain("ホール一覧");
+  });
+
+  it("renders loading and error states with retry", () => {
+    expect(renderToString(h(PageLoading, { locale: "en", params: {}, pathname: "/x" }))).toContain(
+      "Loading",
+    );
+    const retry = vi.fn();
+    const { container, unmount } = mountPage(
+      h(PageError, {
+        error: new Error("offline"),
+        locale: "en",
+        params: {},
+        pathname: "/x",
+        retry,
+      }),
+    );
+    expect(container.textContent).toContain("could not be loaded");
+    container.querySelector("button")?.click();
+    expect(retry).toHaveBeenCalled();
+    unmount();
+  });
+});
+
+describe("page titles", () => {
+  it("answers titles from props and locale", () => {
+    const titleOf = (page: { title?: unknown }, props: object): unknown =>
+      (page.title as (input: object) => string)(props);
+    expect(titleOf(notFoundPage, { locale: "en" })).toBe("404 — no such hall");
+    expect(titleOf(errorPage, { locale: "en" })).toContain("500");
+    expect(titleOf(statusPage, { locale: "ja" })).toBe("状況");
+    expect(titleOf(loginPage, { locale: "en" })).toBe("Sign in");
+    expect(titleOf(hallsPage, { locale: "en" })).toBe("Halls");
+    expect(titleOf(hallPage, { hall: { name: "Willow Hall" } })).toBe("Willow Hall");
+    expect(titleOf(bookingsPage, { locale: "en" })).toBe("My bookings");
+    expect(titleOf(bookingPage, { booking: { purpose: "Meeting" } })).toBe("Meeting");
+    expect(titleOf(guideIndexPage, { locale: "en" })).toBe("Guide");
+    expect(titleOf(guidePage, { title: "Booking rules" })).toBe("Booking rules");
+  });
+});
+
+describe("client page loads", () => {
+  it("loads halls and one hall through the generated client", async () => {
+    const app = makeApp();
+    installFetch(app);
+    const list = await hallsPage.load?.(clientContext());
+    expect(list).toMatchObject({ halls: [{ id: "willow" }, { id: "cedar" }, { id: "maple" }] });
+    expect(
+      renderToString(
+        h(Halls, {
+          ...(list as object),
+          locale: "en",
+          params: {},
+          pathname: "/app/halls",
+        } as never),
+      ),
+    ).toContain("Maple Hall");
+    const one = await hallPage.load?.(clientContext({ id: "cedar" }));
+    expect(one).toMatchObject({ hall: { name: "Cedar Room" } });
+    const missing = await hallPage.load?.(clientContext({ id: "teapot" }));
+    expect(missing).toMatchObject({ kamskiLoadResult: "notfound" });
+    const unnamed = await hallPage.load?.(clientContext());
+    expect(unnamed).toMatchObject({ kamskiLoadResult: "notfound" });
+  });
+
+  it("redirects to login when bookings load without a session", async () => {
+    const app = makeApp();
+    installFetch(app);
+    const result = await bookingsPage.load?.(clientContext());
+    expect(result).toMatchObject({ kamskiLoadResult: "redirect", url: "/login" });
+    const detail = await bookingPage.load?.(clientContext({ id: "booking-1" }));
+    expect(detail).toMatchObject({ kamskiLoadResult: "redirect", url: "/login" });
+  });
+
+  it("loads bookings and one booking for the signed-in user", async () => {
+    const app = makeApp();
+    installFetch(app);
+    await apiClient().request("POST /api/login", {
+      body: { email: "mina@halls.example", password: "willow-branch" },
+    });
+    const list = await bookingsPage.load?.(clientContext());
+    expect(list).toMatchObject({ bookings: [{ id: "booking-1" }] });
+    const one = await bookingPage.load?.(clientContext({ id: "booking-1" }));
+    expect(one).toMatchObject({ booking: { purpose: "Neighborhood meeting" } });
+    const other = await bookingPage.load?.(clientContext({ id: "booking-2" }));
+    expect(other).toMatchObject({ kamskiLoadResult: "notfound" });
+    const unnamed = await bookingPage.load?.(clientContext());
+    expect(unnamed).toMatchObject({ kamskiLoadResult: "notfound" });
+  });
+
+  it("rethrows unexpected load failures", async () => {
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("offline");
+    });
+    await expect(bookingsPage.load?.(clientContext())).rejects.toThrow("offline");
+    await expect(bookingPage.load?.(clientContext({ id: "booking-1" }))).rejects.toThrow("offline");
+    await expect(hallPage.load?.(clientContext({ id: "willow" }))).rejects.toThrow("offline");
+  });
+
+  it("loads the login page locale", async () => {
+    expect(await loginPage.load?.(clientContext())).toEqual({ locale: "en" });
+  });
+});
+
+describe("client page forms", () => {
+  it("signs in through the login form and reports bad credentials", async () => {
+    const app = makeApp();
+    installFetch(app);
+    const navigateEvents: string[] = [];
+    const listener = (event: Event): void => {
+      navigateEvents.push((event as CustomEvent<{ url: string }>).detail.url);
+    };
+    globalThis.addEventListener("kamski:navigate", listener);
+    try {
+      const { container, unmount } = mountPage(
+        h(Login, { locale: "en", params: {}, pathname: "/login" } as never),
+      );
+      const inputs = container.querySelectorAll("input");
+      setValue(inputs[0] as HTMLInputElement, "mina@halls.example");
+      setValue(inputs[1] as HTMLInputElement, "wrong");
+      await flush();
+      submitForm(container);
+      await flush();
+      await flush();
+      expect(container.textContent).toContain("Sign in failed");
+      setValue(inputs[1] as HTMLInputElement, "willow-branch");
+      await flush();
+      submitForm(container);
+      await flush();
+      await flush();
+      expect(container.textContent).toContain("Signed in as Mina");
+      expect(navigateEvents).toEqual(["/app/halls"]);
+      unmount();
+    } finally {
+      globalThis.removeEventListener("kamski:navigate", listener);
+    }
+  });
+
+  it("reports a network failure on the login form", async () => {
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("offline");
+    });
+    const { container, unmount } = mountPage(
+      h(Login, { locale: "en", params: {}, pathname: "/login" } as never),
+    );
+    submitForm(container);
+    await flush();
+    expect(container.textContent).toContain("could not be loaded");
+    unmount();
+  });
+
+  it("books a hall, reports a taken slot, and navigates to the booking", async () => {
+    const app = makeApp();
+    installFetch(app);
+    await apiClient().request("POST /api/login", {
+      body: { email: "mina@halls.example", password: "willow-branch" },
+    });
+    const navigateEvents: string[] = [];
+    const listener = (event: Event): void => {
+      navigateEvents.push((event as CustomEvent<{ url: string }>).detail.url);
+    };
+    globalThis.addEventListener("kamski:navigate", listener);
+    try {
+      const hall = halls[0] as (typeof halls)[number];
+      const { container, unmount } = mountPage(
+        h(HallDetail, {
+          hall,
+          locale: "en",
+          params: { id: "willow" },
+          pathname: "/app/halls/willow",
+        } as never),
+      );
+      const purpose = container.querySelectorAll("input")[1] as HTMLInputElement;
+      setValue(purpose, "Duplicate meeting");
+      await flush();
+      submitForm(container);
+      await flush();
+      expect(container.textContent).toContain("already booked");
+      const date = container.querySelectorAll("input")[0] as HTMLInputElement;
+      setValue(date, "2027-03-01");
+      setValue(purpose, "Spring meeting");
+      const slot = container.querySelector("select") as HTMLSelectElement;
+      setValue(slot, "evening");
+      await flush();
+      submitForm(container);
+      await flush();
+      expect(navigateEvents).toEqual(["/app/bookings/booking-3"]);
+      unmount();
+    } finally {
+      globalThis.removeEventListener("kamski:navigate", listener);
+    }
+  });
+
+  it("reports unknown-hall and network failures on the booking form", async () => {
+    const app = makeApp();
+    installFetch(app);
+    await apiClient().request("POST /api/login", {
+      body: { email: "mina@halls.example", password: "willow-branch" },
+    });
+    const ghost = { capacity: 1, equipment: [], id: "teapot", name: "Teapot" };
+    const first = mountPage(
+      h(HallDetail, {
+        hall: ghost,
+        locale: "en",
+        params: { id: "teapot" },
+        pathname: "/x",
+      } as never),
+    );
+    setValue(first.container.querySelectorAll("input")[1] as HTMLInputElement, "Tea party");
+    await flush();
+    submitForm(first.container);
+    await flush();
+    expect(first.container.textContent).toContain("not on the booking desk");
+    first.unmount();
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("offline");
+    });
+    const second = mountPage(
+      h(HallDetail, {
+        hall: ghost,
+        locale: "en",
+        params: { id: "teapot" },
+        pathname: "/x",
+      } as never),
+    );
+    submitForm(second.container);
+    await flush();
+    expect(second.container.textContent).toContain("could not be loaded");
+    second.unmount();
+  });
+
+  it("lists bookings, signs out, and reports a sign-out failure", async () => {
+    const app = makeApp();
+    installFetch(app);
+    await apiClient().request("POST /api/login", {
+      body: { email: "mina@halls.example", password: "willow-branch" },
+    });
+    const bookings = app.ctx.bookings.filter((booking) => booking.userId === "mina");
+    const { container, unmount } = mountPage(
+      h(Bookings, { bookings, locale: "en", params: {}, pathname: "/app/bookings" } as never),
+    );
+    expect(container.textContent).toContain("Neighborhood meeting");
+    container.querySelector("button")?.click();
+    await flush();
+    const after = await bookingsPage.load?.(clientContext());
+    expect(after).toMatchObject({ kamskiLoadResult: "redirect" });
+    unmount();
+    const empty = mountPage(
+      h(Bookings, { bookings: [], locale: "en", params: {}, pathname: "/app/bookings" } as never),
+    );
+    expect(empty.container.textContent).toContain("no bookings yet");
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("offline");
+    });
+    empty.container.querySelector("button")?.click();
+    await flush();
+    expect(empty.container.textContent).toContain("could not be loaded");
+    empty.unmount();
+  });
+
+  it("cancels a booking from its detail page and reports failures", async () => {
+    const app = makeApp();
+    installFetch(app);
+    await apiClient().request("POST /api/login", {
+      body: { email: "mina@halls.example", password: "willow-branch" },
+    });
+    const booking = app.ctx.bookings[0] as (typeof app.ctx.bookings)[number];
+    const { container, unmount } = mountPage(
+      h(BookingDetail, {
+        booking,
+        locale: "en",
+        params: { id: booking.id },
+        pathname: "/x",
+      } as never),
+    );
+    container.querySelector("button")?.click();
+    await flush();
+    expect(container.textContent).toContain("cancelled");
+    expect(container.querySelector("button")).toBeNull();
+    unmount();
+    const again = { ...booking, status: "confirmed" as const };
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("offline");
+    });
+    const second = mountPage(
+      h(BookingDetail, {
+        booking: again,
+        locale: "en",
+        params: { id: booking.id },
+        pathname: "/x",
+      } as never),
+    );
+    second.container.querySelector("button")?.click();
+    await flush();
+    expect(second.container.textContent).toContain("could not be loaded");
+    second.unmount();
+  });
+});

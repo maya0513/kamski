@@ -1,6 +1,6 @@
 # kamski dogfooding apps
 
-Seven small, fictional applications built on the kamski framework in this
+Eight small, fictional applications built on the kamski framework in this
 repository. Each one is a separate workspace project that exercises a
 different slice of the framework the way an outside user would, so the
 framework's features are covered in combination, not only in the packages'
@@ -10,20 +10,21 @@ own fixtures.
 
 | App         | Domain            | Framework features                                                                 | Sessions / page cache                                        |
 | ----------- | ----------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `articles/` | Field Notes       | SSG archive with pagination, tag and author pages in English and Japanese (i18n with ICU message dictionaries, localized content collections, language switcher, `hreflang` alternates), SSR search with a page cache varying on query and `Accept-Language`, redirect, content collections (Markdown articles with tags, YAML author data, typed references), per-locale RSS feeds, sitemap, image optimization, layout, custom 404/500, client navigation, frontend middleware, declared CSP directives, a Markdown page, a named layout slot, typed-route path builders. No endpoints and no server file: the frontend-only shape | in-memory page cache (no store declaration)                  |
-| `catalog/`  | Product Catalog   | Products and a two-level category tree declared as JSON data collections with typed references, dynamic SSG product and category routes with `getStaticPaths` through ctx, `load`, query validation (array / union / coerce) with price-band filtering and sorting, `input.params`, typed client island, images, frontend middleware, declared CSP directives | none                                                         |
-| `shop/` | Corner Shop | SSR `load`, cart islands synchronized through `localStorage` and a custom event, typed client, `client.form` checkout with per-field errors, session/CSRF with secret rotation (`SESSION_SECRET_PREVIOUS`), coupons, order history/detail/cancellation, stock contention between racing checkouts, page cache with tag invalidation, Drizzle ORM over SQLite (`sqlite-proxy` on `node:sqlite` / D1) | SQLite session + SQLite page cache + Drizzle shop database on Node, D1 session + D1 shop database + KV page cache on Workers |
-| `live/`     | Live Board        | Typed SSE (`sse(...)` + generated client `subscribe`) on the board and per channel, event ids / `retry` / `Last-Event-ID` resume / mid-stream drop and recovery, raw text snapshot, streaming SSR with nested `AsyncBoundary` sections and error fallbacks, hydration triggers (load / idle / visible / media / only / none), serializer props (`Date` / `Set` / `Map` / `BigInt`), `client.form`, CSP nonce | in-memory session, no variants: the plain shape on Workers too |
+| `articles/` | Field Notes       | Static archive with pagination, tag and author pages in English and Japanese (i18n with ICU message dictionaries, localized content collections, language switcher, `hreflang` alternates), Server-rendered search with a page cache varying on query and `Accept-Language`, redirect, content collections (Markdown articles with tags, YAML author data, typed references), per-locale RSS feeds, sitemap, image optimization, layout, custom 404/500, client navigation, frontend middleware, declared CSP directives, a Markdown page, a named layout slot, typed-route path builders. No endpoints and no server file: the frontend-only shape | in-memory page cache (no store declaration)                  |
+| `catalog/`  | Product Catalog   | Products and a two-level category tree declared as JSON data collections with typed references, dynamic static product and category routes with `getStaticPaths` through ctx, `load`, query validation (array / union / coerce) with price-band filtering and sorting, `input.params`, typed client island, images, frontend middleware, declared CSP directives | none                                                         |
+| `shop/` | Corner Shop | Server-rendered `load`, cart islands synchronized through `localStorage` and a custom event, typed client, `client.form` checkout with per-field errors, session/CSRF with secret rotation (`SESSION_SECRET_PREVIOUS`), coupons, order history/detail/cancellation, stock contention between racing checkouts, page cache with tag invalidation, Drizzle ORM over SQLite (`sqlite-proxy` on `node:sqlite` / D1) | SQLite session + SQLite page cache + Drizzle shop database on Node, D1 session + D1 shop database + KV page cache on Workers |
+| `live/`     | Live Board        | Typed SSE (`sse(...)` + generated client `subscribe`) on the board and per channel, event ids / `retry` / `Last-Event-ID` resume / mid-stream drop and recovery, raw text snapshot, streaming server rendering with nested `AsyncBoundary` sections and error fallbacks, hydration triggers (load / idle / visible / media / only / none), serializer props (`Date` / `Set` / `Map` / `BigInt`), `client.form`, CSP nonce | in-memory session, no variants: the plain shape on Workers too |
 | `upload/`   | Photo Desk        | Multipart bodies, large single uploads and multi-file batches (`v.array(v.file(...))`) with count/total limits, `v.file` size/type validation plus image-header dimension reading, raw SVG thumbnail cards, build-time image variants, `v.coerce` fields, form controls with per-field errors, hydration triggers (load / idle / visible / media / only), serializer props, `csp: false`, declared `maxBodyBytes`, session/CSRF | SQLite session on Node, D1 session variant on Workers, no page cache |
 | `admin/` | Admin Console | Endpoint declarations with a role hierarchy (viewer < member < admin) composed from requirements, audit log with raw CSV export, OpenAPI generation, pagination and search over 240 records, page cache + tag invalidation, observation hooks, `requireSession` page guard, `SameSite=Strict` + `__Host-` session cookies | SQLite session + SQLite page cache on Node, D1 variants on Workers |
-| `library/` | Maple Street Library | Content collections with typed references in every direction (book → author, book → subcategory → parent category, book → series → author) resolved in `data.ts`, SSG author/category pages, SSR book list/detail with live availability, endpoint declarations for circulation (borrow / reserve / return / renew / cancel / mark lost) with due-date arithmetic, overdue fines, reservation queue promotion and hold expiry, role hierarchy (member < librarian), page cache with mutation-driven tag invalidation, OpenAPI, frontend middleware, declared CSP | in-memory session, SQLite page cache on Node, KV page cache on Workers |
+| `library/` | Maple Street Library | Content collections with typed references in every direction (book → author, book → subcategory → parent category, book → series → author) resolved in `data.ts`, Static author/category pages, server-rendered book list/detail with live availability, endpoint declarations for circulation (borrow / reserve / return / renew / cancel / mark lost) with due-date arithmetic, overdue fines, reservation queue promotion and hold expiry, role hierarchy (member < librarian), page cache with mutation-driven tag invalidation, OpenAPI, frontend middleware, declared CSP | in-memory session, SQLite page cache on Node, KV page cache on Workers |
+| `halls/` | Community Halls | Static home and localized content-collection guides, a server-rendered status page with a page cache invalidated by booking mutations, and a browser-rendered booking desk with SPA routing (hall list/detail, booking list/detail, login) fetching through the generated client, declared loading/error states, i18n in English and Japanese, declared CSP, OpenAPI | in-memory session, in-memory page cache |
 
 ## Interop apps
 
-Four more small applications sit beside the seven, in a separate category:
+Four more small applications sit beside the eight, in a separate category:
 each one combines kamski with another tool, so the host tool owns part of the
-shape that the seven apps keep identical. They are workspace projects under
-`dogfooding/` like the seven, but they do not take part in the shared-config
+shape that the eight apps keep identical. They are workspace projects under
+`dogfooding/` like the eight, but they do not take part in the shared-config
 check (`tools/check-app-config.ts` only verifies that each interop app
 carries the standard script names), and CI runs them in their own loop
 without the workerd and celld smokes, since the host tool owns the runtime.
@@ -49,7 +50,7 @@ and one KV binding (`shop`), one D1 binding shared by both stores
 
 ## Feature coverage inventory
 
-The final inventory of framework features against this set (the seven
+The final inventory of framework features against this set (the eight
 apps, the four interop apps, and `browser-tests/`). "Where" names the
 app that exercises the feature as a user would; verification is that
 app's unit/integration suite (100% coverage gate), its HTTP, workerd,
@@ -79,7 +80,7 @@ deliberate.
 | Serializer props types | `Date`, `Set`, `Map`, and `BigInt` island props in `live` and `upload` |
 | Workers variants | `*.workers.ts` session, page-cache, and shop-database variants in `shop`, `admin`, `upload`, `library`; `articles`, `catalog`, `live` run the plain shape with no variant files |
 | celld | Smoke for the four binding shapes: `articles` (none), `shop` (D1+KV), `admin` (D1), `library` (KV only); the other apps share those shapes and are covered by the workerd smoke instead |
-| Browser tests | Playwright suite over all seven apps: hydration, client navigation, cart sync, form errors, cookie attributes, cross-origin CSRF, SSE, streaming fallback, CSP, multipart, and the `library` sign-in/borrow island flow |
+| Browser tests | Playwright suite over all eight apps: hydration, client navigation, cart sync, form errors, cookie attributes, cross-origin CSRF, SSE, streaming fallback, CSP, multipart, the `library` sign-in/borrow island flow, and the `halls` SPA routing flow |
 | Content collections references | `articles` article → author; `catalog` product → subcategory → parent; `library` book → author, book → subcategory → parent, book → series → author |
 | OpenAPI | Generated document and docs page in `catalog`, `shop`, `admin`, `library`; external type generation pinned against the declarations in `interop-openapi` |
 | Images | `Image` component and build-time variants in `articles`, `catalog`, `shop`, `upload` (custom widths/quality in `upload`) |
@@ -102,7 +103,7 @@ deliberate.
 Nothing on this list is left unexercised. The deliberate non-goals are
 per-app, not per-feature: the interop apps run no workerd or celld
 smoke because the host tool owns their runtime, and celld runs on the
-four representative binding shapes rather than all seven apps.
+four representative binding shapes rather than all eight apps.
 
 ## Running
 
@@ -209,7 +210,7 @@ variant type assertions, the workerd smoke, and the celld smoke instead.
 The app list itself is declared once in `apps.json` (names, browser-test
 ports, and the celld subset), and CI, the browser tests, and the drift
 check read it from there; the check also verifies that every dogfooding
-directory is declared. The per-app config files that are meant to be identical across the seven apps (`tsconfig.json`, `vite.config.ts`, `.gitignore`, and `package.json` apart from the name and smoke ports) are checked for drift by `tools/check-app-config.ts`, which CI runs in the dogfooding job. The same check verifies that each interop app carries the standard `build` / `typecheck` / `test` / `smoke` scripts; the interop apps' own config files differ on purpose, since the host tool owns them. The same check keeps every `test/dom-helpers.ts` export that more than one app defines identical across those apps, so the copies cannot drift apart silently.
+directory is declared. The per-app config files that are meant to be identical across the eight apps (`tsconfig.json`, `vite.config.ts`, `.gitignore`, and `package.json` apart from the name and smoke ports) are checked for drift by `tools/check-app-config.ts`, which CI runs in the dogfooding job. The same check verifies that each interop app carries the standard `build` / `typecheck` / `test` / `smoke` scripts; the interop apps' own config files differ on purpose, since the host tool owns them. The same check keeps every `test/dom-helpers.ts` export that more than one app defines identical across those apps, so the copies cannot drift apart silently.
 
 Real-browser behavior that the suites above cannot observe — island
 hydration, client navigation, cart synchronization between islands, cookie
