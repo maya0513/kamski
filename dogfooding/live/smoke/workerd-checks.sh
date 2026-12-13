@@ -1,5 +1,8 @@
 status_is 200 /
+header_has "x-live-board: dogfooding" /
+header_has "x-live-board: dogfooding" /style.css
 body_has "Live Board" /
+body_has "The printed roster hangs by the gatehouse door." /
 body_has "Loading the crew roster" /
 body_has "Crew on site" /
 body_has "Site conditions" /

@@ -24,6 +24,24 @@ describe("mirrorCsrfCookie in a document", () => {
     expect(document.cookie).not.toContain("session=hidden");
   });
 
+  it("keeps Secure on a __Host- csrf cookie so the prefix stays valid", async () => {
+    const fetchFn = mirrorCsrfCookie(
+      responding(["__Host-kamski_csrf=token-host; Path=/; Secure; SameSite=Strict"]),
+      { csrfCookieName: "__Host-kamski_csrf" },
+    );
+    await fetchFn("http://localhost/api/login", { method: "POST" });
+    expect(document.cookie).toContain("__Host-kamski_csrf=token-host");
+  });
+
+  it("keeps Secure on a __Secure- csrf cookie so the prefix stays valid", async () => {
+    const fetchFn = mirrorCsrfCookie(
+      responding(["__Secure-kamski_csrf=token-secure; Path=/; Secure; SameSite=Lax"]),
+      { csrfCookieName: "__Secure-kamski_csrf" },
+    );
+    await fetchFn("http://localhost/api/login", { method: "POST" });
+    expect(document.cookie).toContain("__Secure-kamski_csrf=token-secure");
+  });
+
   it("mirrors a bare csrf cookie without attributes", async () => {
     const fetchFn = mirrorCsrfCookie(responding(["kamski_csrf=token-2"]), {});
     await fetchFn("http://localhost/api/login");

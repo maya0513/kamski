@@ -26,6 +26,14 @@ describe("load result guards", () => {
     expect(loadProps(props)).toBe(props);
   });
 
+  it("loadProps accepts props declared with an interface", () => {
+    interface PageProps {
+      title: string;
+    }
+    const props: PageProps = { title: "Field notes" };
+    expect(loadProps<PageProps>(props)).toBe(props);
+  });
+
   it("loadProps throws for a redirect result", () => {
     expect(() => loadProps(redirect("/login", 301))).toThrow(
       new TypeError("load returned a redirect to /login instead of props"),

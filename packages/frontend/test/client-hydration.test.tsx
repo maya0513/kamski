@@ -58,6 +58,12 @@ describe("scheduleHydration", () => {
     expect(task).toHaveBeenCalledTimes(2);
   });
 
+  it("never runs a none task", () => {
+    const task = vi.fn();
+    scheduleHydration("none", document.body, task);
+    expect(task).not.toHaveBeenCalled();
+  });
+
   it("runs idle tasks via requestIdleCallback when available", () => {
     const ric = vi.fn((cb: () => void) => {
       cb();
@@ -168,6 +174,19 @@ describe("mountIslands diagnostics", () => {
     expect(error).toBeInstanceOf(SerializeError);
     expect((error as Error).message).toBe("island props could not be deserialized: Counter#0");
     expect(((error as Error).cause as Error).message).toBe("invalid encoded value");
+  });
+});
+
+describe("mountIslands none trigger", () => {
+  it("leaves a none island unmounted and unimported", async () => {
+    setupPage("none", { initial: 3 });
+    const importModule = vi.fn(async () => {
+      await Promise.resolve();
+      throw new Error("none islands stay unimported");
+    });
+    await expect(mountIslands({ importModule })).resolves.toBe(0);
+    expect(importModule).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("count 3");
   });
 });
 

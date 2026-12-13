@@ -2,6 +2,8 @@ detail_generated_at() {
   curl -s "$BASE/books/the-last-ferry" | grep -o "Availability as of [0-9]*" | grep -o "[0-9]*"
 }
 
+header_has "x-maple-street-library: dogfooding" /
+header_has "x-maple-street-library: dogfooding" /style.css
 body_has "Maple Street Library" /
 body_has "Maple Street Library API" /openapi.json
 body_has '"total":18' /api/books

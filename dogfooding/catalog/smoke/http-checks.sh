@@ -1,4 +1,5 @@
 status_is 200 /
+header_has "block-all-mixed-content" /
 body_has "Product Catalog" /
 body_has "Stoneware mug" /
 body_has "Featured products" /

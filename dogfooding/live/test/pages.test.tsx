@@ -34,6 +34,7 @@ describe("board page", () => {
     expect(html).toContain("Loading the legacy feed");
     expect(html).toContain("Board updates, as they happen");
     expect(html).toContain("Notice of the day");
+    expect(html).toContain("The printed roster hangs by the gatehouse door.");
     expect(html).toContain("Site channels");
     expect(html).toContain("Download the board snapshot");
   });

@@ -17,7 +17,11 @@ describe("app config", () => {
     expect(config.clientNavigation).toBe(true);
     expect(config.openapi?.title).toBe("Product Catalog API");
     expect(config.csp).toEqual({
-      directives: { "img-src": ["'self'", "data:", "blob:"], "worker-src": ["'none'"] },
+      directives: {
+        "block-all-mixed-content": true,
+        "img-src": ["'self'", "data:", "blob:"],
+        "worker-src": ["'none'"],
+      },
     });
     expect(config.cloudflare?.kvBindings ?? []).toEqual([]);
   });

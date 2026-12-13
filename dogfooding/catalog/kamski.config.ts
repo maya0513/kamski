@@ -7,6 +7,7 @@ export default defineConfig({
   clientNavigation: true,
   csp: {
     directives: {
+      "block-all-mixed-content": true,
       "img-src": ["'self'", "data:", "blob:"],
       "worker-src": ["'none'"],
     },

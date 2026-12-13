@@ -5,6 +5,9 @@ interface IdleDeadlineHost {
 }
 
 export function scheduleHydration(trigger: HydrateTrigger, el: Element, task: () => void): void {
+  if (trigger === "none") {
+    return;
+  }
   if (trigger === "load" || trigger === "only") {
     task();
     return;

@@ -23,7 +23,7 @@ export interface NotFoundResult {
   readonly kamskiLoadResult: "notfound";
 }
 
-export type LoadResult = Record<string, unknown> | RedirectResult | NotFoundResult;
+export type LoadResult = object | RedirectResult | NotFoundResult;
 
 export type LoadFunction<Ctx = unknown, Locale extends string = string> = (
   context: LoadContext<Ctx, Locale>,

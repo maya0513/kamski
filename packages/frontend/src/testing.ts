@@ -30,9 +30,7 @@ export function loadContext<Ctx>(ctx: Ctx, options: LoadContextOptions = {}): Lo
   };
 }
 
-export function loadProps<T extends Record<string, unknown>>(
-  result: T | RedirectResult | NotFoundResult,
-): T {
+export function loadProps<T extends object>(result: T | RedirectResult | NotFoundResult): T {
   if (isRedirectResult(result)) {
     throw new TypeError(`load returned a redirect to ${result.url} instead of props`);
   }
@@ -50,7 +48,8 @@ export interface CsrfMirrorOptions {
 
 export function mirrorCsrfCookie(fetchFn: TestFetch, options?: CsrfMirrorOptions): TestFetch {
   const cookieName = options?.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME,
-    prefix = `${cookieName}=`;
+    prefix = `${cookieName}=`,
+    keepSecure = cookieName.startsWith("__Host-") || cookieName.startsWith("__Secure-");
   return async (url: string, init?: RequestInit): Promise<Response> => {
     const response = await fetchFn(url, init);
     if (typeof document !== "undefined") {
@@ -64,7 +63,7 @@ export function mirrorCsrfCookie(fetchFn: TestFetch, options?: CsrfMirrorOptions
         const semi = setCookie.indexOf(";"),
           pair = semi === -1 ? setCookie : setCookie.slice(0, semi);
         if (pair.startsWith(prefix)) {
-          document.cookie = setCookie.replace(/;\s*secure(?=;|$)/iu, "");
+          document.cookie = keepSecure ? setCookie : setCookie.replace(/;\s*secure(?=;|$)/iu, "");
         }
       }
     }
