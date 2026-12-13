@@ -5,7 +5,7 @@ import {
   type StaticPathsContext,
 } from "@kamski-js/frontend";
 import { articlePage, extraPageNumbers, totalPages } from "../../../data.ts";
-import { ArticleList, PaginationNav } from "../../../lib/article-list.ts";
+import { ArticleList, PaginationNav } from "../../../components/ArticleList.tsx";
 import { t, type Locale } from "../../../.kamski/i18n.ts";
 
 export const mode = "ssg";

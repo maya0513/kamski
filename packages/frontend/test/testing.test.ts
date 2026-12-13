@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { notFound, redirect } from "../src/routing/load.ts";
+import { notFound, redirect, withCacheTags } from "../src/routing/load.ts";
 import {
   isNotFoundResult,
   isRedirectResult,
@@ -34,6 +34,10 @@ describe("load result guards", () => {
     expect(loadProps<PageProps>(props)).toBe(props);
   });
 
+  it("loadProps unwraps a cache-tagged result", () => {
+    expect(loadProps(withCacheTags({ title: "Dune" }, ["book:dune"]))).toEqual({ title: "Dune" });
+  });
+
   it("loadProps throws for a redirect result", () => {
     expect(() => loadProps(redirect("/login", 301))).toThrow(
       new TypeError("load returned a redirect to /login instead of props"),
@@ -48,6 +52,7 @@ describe("load result guards", () => {
 
   it("resolveLoadOutcome classifies every result kind", () => {
     expect(resolveLoadOutcome("/specimens/[slug]", { slug: "rex" })).toEqual({
+      cacheTags: [],
       kind: "props",
       props: { slug: "rex" },
     });

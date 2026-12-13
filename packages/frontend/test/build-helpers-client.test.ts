@@ -1,10 +1,15 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { openapiArg, writeOpenApiDocument } from "../src/build/build-helpers.ts";
-import { assertDiscoveryModule, generateClientModuleEarly } from "../src/build/client-module.ts";
+import {
+  assertDiscoveryModule,
+  checkClientFreshness,
+  expectedClientSource,
+  generateClientModuleEarly,
+} from "../src/build/client-module.ts";
 import { resolveConfig } from "../src/config.ts";
 
 describe("generateClientModuleEarly", () => {
@@ -137,5 +142,89 @@ describe("assertDiscoveryModule", () => {
         "kamski endpoint discovery produced an invalid endpoint entry",
       );
     }
+  });
+});
+
+describe("checkClientFreshness", () => {
+  const endpointList = [
+    {
+      file: "health.ts",
+      method: "GET",
+      multipart: false,
+      path: "/api/health",
+      sse: false,
+      undescribedBody: false,
+    },
+  ];
+
+  async function fakeBundle(_entry: string, outDir: string): Promise<void> {
+    await mkdir(outDir, { recursive: true });
+    await writeFile(
+      join(outDir, "entry-discovery.js"),
+      `export const endpointList = ${JSON.stringify(endpointList)};\n`,
+    );
+  }
+
+  it("reports fresh when the client matches the declarations", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "kamski-check-"));
+    const clientFile = join(workDir, "client.ts");
+    await writeFile(clientFile, expectedClientSource(endpointList, "/app/endpoints"));
+    const result = await checkClientFreshness({
+      buildBundle: fakeBundle,
+      clientFile,
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: ["health.ts"],
+      workDir,
+    });
+    expect(result).toEqual({ fresh: true, message: "generated client is fresh" });
+  });
+
+  it("reports stale when the client differs or is missing, without writing it", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "kamski-check-"));
+    const clientFile = join(workDir, "client.ts");
+    const missing = await checkClientFreshness({
+      buildBundle: fakeBundle,
+      clientFile,
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: ["health.ts"],
+      workDir,
+    });
+    expect(missing.fresh).toBe(false);
+    expect(missing.message).toContain("is missing");
+    expect(existsSync(clientFile)).toBe(false);
+    await writeFile(clientFile, "// stale\n");
+    const stale = await checkClientFreshness({
+      buildBundle: fakeBundle,
+      clientFile,
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: ["health.ts"],
+      workDir,
+    });
+    expect(stale.fresh).toBe(false);
+    expect(stale.message).toContain("does not match the endpoint declarations");
+    expect(await readFile(clientFile, "utf8")).toBe("// stale\n");
+  });
+
+  it("handles apps without endpoints", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "kamski-check-"));
+    const clientFile = join(workDir, "client.ts");
+    const fresh = await checkClientFreshness({
+      buildBundle: fakeBundle,
+      clientFile,
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: [],
+      workDir,
+    });
+    expect(fresh.fresh).toBe(true);
+    await writeFile(clientFile, "// leftover\n");
+    const stale = await checkClientFreshness({
+      buildBundle: fakeBundle,
+      clientFile,
+      endpointsAbsDir: "/app/endpoints",
+      endpointsFiles: [],
+      workDir,
+    });
+    expect(stale.fresh).toBe(false);
+    expect(stale.message).toContain("declares no endpoints");
   });
 });

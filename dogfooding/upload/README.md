@@ -14,8 +14,11 @@ records them as one numbered batch; an unreadable photo rejects the whole
 batch. Both forms are declaration-driven islands (`client.form`) that show
 per-field errors from the endpoint's `ValidationError`. The desk reads
 each accepted photo's PNG or JPEG header itself (`lib/image-info.ts`),
-records the dimensions, and serves a thumbnail card for it as raw SVG
-(`GET /api/thumbnail/[id]`); seed photos additionally go through the
+records the dimensions and keeps the uploaded bytes, and serves a real
+JPEG thumbnail transformed at request time with `transformImage` from
+`@kamski-js/frontend/images` (`GET /api/thumbnail/[id]`, raw output
+declared as JPEG or SVG); seed photos and the Workers variant answer with
+the SVG thumbnail card, and seed photos additionally go through the
 framework's build-time image variants (`images.widths` in
 `kamski.config.ts`) and the `Image` component. The front page is an SSR
 list of the photos on the desk, with a `visible` ledger island whose props

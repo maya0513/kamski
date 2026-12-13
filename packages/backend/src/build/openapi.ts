@@ -19,6 +19,7 @@ import {
   type DeclaredResponsePart,
 } from "./openapi-access.ts";
 import { parametersFrom, schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
+import type { Schema } from "../validation/schema.ts";
 
 export { schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
 
@@ -66,8 +67,12 @@ const INTERNAL_ERROR_SCHEMA: JsonSchema = {
 };
 
 function sseEventsSchema(output: SseOutput, context: string): JsonSchema {
+  const entries: [string, Schema<unknown>][] = Object.entries(output.events);
+  if (output.error !== undefined) {
+    entries.push(["error", output.error]);
+  }
   return {
-    oneOf: Object.entries(output.events).map(([name, schema]) => ({
+    oneOf: entries.map(([name, schema]) => ({
       properties: {
         data: schemaToJsonSchema(schema, `its sse event "${name}" schema`, context),
         event: { const: name },
@@ -120,26 +125,30 @@ function securityFor(
   return security;
 }
 
-function successPart(endpoint: RouteEntry["endpoint"], context: string): DeclaredResponsePart {
+function successParts(endpoint: RouteEntry["endpoint"], context: string): DeclaredResponsePart[] {
   if (isSseOutput(endpoint.output)) {
-    return {
-      contentType: "text/event-stream",
-      description: statusDescription(endpoint.status),
-      schema: sseEventsSchema(endpoint.output, context),
-    };
+    return [
+      {
+        contentType: "text/event-stream",
+        description: statusDescription(endpoint.status),
+        schema: sseEventsSchema(endpoint.output, context),
+      },
+    ];
   }
   if (isRawOutput(endpoint.output)) {
-    return {
-      contentType: endpoint.output.contentType,
+    return endpoint.output.contentTypes.map((contentType) => ({
+      contentType,
       description: statusDescription(endpoint.status),
       schema: {},
-    };
+    }));
   }
-  return {
-    contentType: "application/json",
-    description: statusDescription(endpoint.status),
-    schema: schemaToJsonSchema(endpoint.output, "its output schema", context),
-  };
+  return [
+    {
+      contentType: "application/json",
+      description: statusDescription(endpoint.status),
+      schema: schemaToJsonSchema(endpoint.output, "its output schema", context),
+    },
+  ];
 }
 
 function addFrameworkParts(args: {
@@ -214,7 +223,7 @@ export function generateOpenApi(
       parameters = [
         ...parametersFrom(endpoint.input.params, "path", context),
         ...parametersFrom(endpoint.input.query, "query", context),
-        ...headerParametersOf(access),
+        ...headerParametersOf(access, parametersFrom(endpoint.input.headers, "header", context)),
       ];
     const operation: Record<string, unknown> = {};
     if (access.descriptions.length > 0) {
@@ -242,7 +251,7 @@ export function generateOpenApi(
       operation.security = [security];
     }
     const parts = new Map<number, DeclaredResponsePart[]>([
-      [endpoint.status, [successPart(endpoint, context)]],
+      [endpoint.status, successParts(endpoint, context)],
     ]);
     mergeResponseParts(parts, declaredResponseParts(endpoint.errors, "error", context));
     mergeResponseParts(parts, access.responseParts);
@@ -252,6 +261,7 @@ export function generateOpenApi(
       hasInput:
         endpoint.input.params !== undefined ||
         endpoint.input.query !== undefined ||
+        endpoint.input.headers !== undefined ||
         body !== undefined,
       parts,
     });

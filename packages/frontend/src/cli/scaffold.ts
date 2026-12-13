@@ -87,6 +87,7 @@ const TSCONFIG_SOURCE = `${JSON.stringify(
       "routes/**/*",
       "endpoints/**/*",
       "islands/**/*",
+      "components/**/*",
       "feeds/**/*",
       "messages/**/*",
       ".kamski/**/*",
@@ -110,11 +111,21 @@ function configSource(name: string): string {
   ].join("\n");
 }
 
+const GREETING_SOURCE = [
+  "export function Greeting(props: { name: string }) {",
+  "  return <p>Hello, {props.name}.</p>;",
+  "}",
+  "",
+].join("\n");
+
 const INDEX_PAGE_SOURCE = [
+  'import { Greeting } from "../components/Greeting.tsx";',
+  "",
   "export default function Home() {",
   "  return (",
   "    <main>",
   "      <h1>Welcome to kamski</h1>",
+  '      <Greeting name="kamski" />',
   "      <p>Edit routes/index.tsx to start building.</p>",
   '      <p>Open <a href="/now">/now</a> for a page rendered on the server.</p>',
   '      <p>Open <a href="/posts/hello">/posts/hello</a> for a page enumerated from the posts content collection at build time.</p>',
@@ -269,6 +280,7 @@ export async function scaffoldProject(name: string, parentDir: string): Promise<
     { path: "tsconfig.json", source: TSCONFIG_SOURCE },
     { path: "kamski.config.ts", source: configSource(name) },
     { path: "kamski.content.ts", source: CONTENT_FILE_SOURCE },
+    { path: join("components", "Greeting.tsx"), source: GREETING_SOURCE },
     { path: join("routes", "index.tsx"), source: INDEX_PAGE_SOURCE },
     { path: join("routes", "now.tsx"), source: NOW_PAGE_SOURCE },
     { path: join("routes", "posts", "[slug].tsx"), source: POST_PAGE_SOURCE },

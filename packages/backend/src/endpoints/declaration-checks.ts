@@ -1,13 +1,13 @@
 import type { Segment } from "../routing/path.ts";
 import type { Schema, SchemaDescription } from "../validation/schema.ts";
-import {
-  isMultipartBody,
-  isRawOutput,
-  type MultipartBody,
-  type RawOutput,
-  type SseOutput,
-} from "./outputs.ts";
+import { isMultipartBody, isRawOutput, type MultipartBody, type RawOutput } from "./outputs.ts";
 import type { Requirement } from "./requirements.ts";
+
+export {
+  assertHeadersDeclaration,
+  assertSseDeclaration,
+  headerFieldNames,
+} from "./declaration-checks-headers.ts";
 
 export type ParamsDeclarationProblem =
   | { kind: "undeclared"; names: string[] }
@@ -191,7 +191,7 @@ export function assertCoercePlacement(
 }
 
 export function assertFilePlacement(
-  where: "body" | "error responses" | "events" | "params" | "query",
+  where: "body" | "error responses" | "events" | "headers" | "params" | "query",
   description: SchemaDescription | undefined,
   context: string,
 ): void {
@@ -199,28 +199,6 @@ export function assertFilePlacement(
     throw new TypeError(
       `${context} declares v.file in ${where}: v.file is only supported in a multipart body`,
     );
-  }
-}
-
-export function assertSseDeclaration(output: SseOutput, method: string, context: string): void {
-  if (method !== "GET") {
-    throw new TypeError(
-      `${context} declares sse events: sse endpoints must use GET, because clients subscribe with EventSource`,
-    );
-  }
-  const entries = Object.entries(output.events);
-  if (entries.length === 0) {
-    throw new TypeError(
-      `${context} declares sse with no events: declare at least one event schema`,
-    );
-  }
-  for (const [name, schema] of entries) {
-    if (typeof (schema as { run?: unknown }).run !== "function") {
-      throw new TypeError(`${context} declares sse event "${name}" that is not a schema`);
-    }
-    const description = describedSchema(`its sse event "${name}" schema`, schema, context);
-    assertCoercePlacement("output", description, context);
-    assertFilePlacement("events", description, context);
   }
 }
 

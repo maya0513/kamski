@@ -366,5 +366,29 @@ describe("api client types", () => {
     expectTypeOf<keyof ApiCallInput<Health>>().toEqualTypeOf<never>();
     expectTypeOf<ApiCallOutput<Health>>().toEqualTypeOf<{ ok: boolean }>();
     expectTypeOf<ApiCallOutput<{ unrelated: true }>>().toEqualTypeOf<unknown>();
+    type Resume = FakeEndpoint<
+      { headers: FakeSchema<{ "last-event-id"?: string }>; query: FakeSchema<{ since?: string }> },
+      { ok: boolean }
+    >;
+    expectTypeOf<ApiCallInput<Resume>>().toExtend<{
+      headers?: { "last-event-id"?: string };
+      query?: { since?: string };
+    }>();
+    expectTypeOf<Record<string, never>>().toExtend<ApiCallInput<Resume>>();
+  });
+});
+
+describe("createApiClient declared headers", () => {
+  it("sends declared input headers, skipping absent ones", async () => {
+    const { fetch, calls } = stubFetch(jsonResponse(200, {})),
+      client = makeClient(routes, { fetch, headers: { "x-base": "1" } });
+    await client.request("GET /api/health", {
+      headers: { "x-count": 3, "x-skip": undefined, "x-token": "abc" },
+    });
+    expect(calls[0]?.init.headers).toEqual({
+      "x-base": "1",
+      "x-count": "3",
+      "x-token": "abc",
+    });
   });
 });

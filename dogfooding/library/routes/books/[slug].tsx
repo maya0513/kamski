@@ -1,4 +1,4 @@
-import { notFound, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { notFound, withCacheTags, type LoadContext, type LoadProps } from "@kamski-js/frontend";
 import { sweepExpiredHolds } from "../../circulation.ts";
 import { bookView } from "../../endpoints/books.ts";
 import BookActions from "../../islands/BookActions.tsx";
@@ -14,7 +14,10 @@ export function load({ ctx, params }: LoadContext<AppCtx>) {
   if (book === undefined) {
     return notFound();
   }
-  return { book: bookView(ctx.circulation, book), generatedAt: Date.now() };
+  return withCacheTags(
+    { book: bookView(ctx.circulation, book), generatedAt: Date.now() },
+    [`book:${book.slug}`],
+  );
 }
 
 export const title = (props: LoadProps<typeof load>): string =>
@@ -52,8 +55,8 @@ export default function BookPage(props: LoadProps<typeof load>) {
       <p>{book.summary}</p>
       <BookActions slug={book.slug} />
       <p>
-        Availability as of {props.generatedAt}. This page is cached with the tag "books"; borrowing,
-        returning, and reserving invalidate it.
+        Availability as of {props.generatedAt}. This page is cached with the tags "books" and
+        "book:{book.slug}"; borrowing, returning, and reserving invalidate both.
       </p>
     </main>
   );

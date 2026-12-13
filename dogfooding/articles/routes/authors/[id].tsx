@@ -6,7 +6,7 @@ import {
 } from "@kamski-js/frontend";
 import { getEntry } from "../../.kamski/content.ts";
 import { articlesByAuthor, sortedAuthors } from "../../data.ts";
-import { ArticleList } from "../../lib/article-list.ts";
+import { ArticleList } from "../../components/ArticleList.tsx";
 import { localizedPath, t, type Locale } from "../../.kamski/i18n.ts";
 
 export const mode = "ssg";

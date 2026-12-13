@@ -1,5 +1,6 @@
 import { isRecord } from "../record.ts";
 import type { LoadFunction, PageCacheDeclaration, ReadonlyCtx } from "./load.ts";
+import { addPageRoute, patternFor as pagePatternFor } from "./manifest-pages.ts";
 import { sortByPattern } from "./router.ts";
 import type { ComponentChildren, ComponentType } from "preact";
 
@@ -19,6 +20,10 @@ export interface ClassifiedRouteFile {
 }
 
 const PAGE_EXTENSIONS = [".tsx", ".ts", ".jsx", ".js"];
+
+function patternFor(relPath: string, layout: boolean): string {
+  return pagePatternFor(relPath, layout, PAGE_EXTENSIONS);
+}
 
 export function classifyRouteFile(relPath: string): ClassifiedRouteFile {
   const normalized = relPath.replaceAll("\\", "/"),
@@ -51,29 +56,17 @@ export function classifyRouteFile(relPath: string): ClassifiedRouteFile {
   return { kind, pattern };
 }
 
-function patternFor(relPath: string, layout: boolean): string {
-  let noExt = relPath;
-  for (const ext of [...PAGE_EXTENSIONS, ".md"]) {
-    if (noExt.endsWith(ext)) {
-      noExt = noExt.slice(0, -ext.length);
-      break;
-    }
-  }
-  const segments = noExt.split("/").filter((seg) => seg.length > 0);
-  if (layout) {
-    segments.pop();
-  }
-  if (segments.at(-1) === "index") {
-    segments.pop();
-  }
-  return `/${segments.join("/")}`;
-}
-
 export interface RouteDefinition {
   pattern: string;
   file: string;
   kind: "page";
   markdown?: boolean;
+  markdownFiles?: Record<string, string>;
+}
+
+export interface MarkdownLocaleOptions {
+  locales: readonly string[];
+  defaultLocale: string;
 }
 
 export interface RouteManifest {
@@ -85,7 +78,7 @@ export interface RouteManifest {
   middlewareFiles: string[];
 }
 
-export function buildRouteManifest(files: string[]): RouteManifest {
+export function buildRouteManifest(files: string[], i18n?: MarkdownLocaleOptions): RouteManifest {
   const routes: RouteDefinition[] = [],
     layouts: { pattern: string; file: string }[] = [],
     middlewareFiles: string[] = [];
@@ -101,18 +94,14 @@ export function buildRouteManifest(files: string[]): RouteManifest {
       );
     }
     if (classified.kind === "page") {
-      const { pattern } = classified;
-      const existing = seenPatterns.get(pattern);
-      if (existing !== undefined) {
-        throw new Error(`duplicate route pattern ${pattern}: ${existing} and ${file}`);
-      }
-      seenPatterns.set(pattern, file);
-      const markdown = file.endsWith(".md");
-      if (markdown && pattern.includes("[")) {
-        throw new Error(`markdown routes cannot be dynamic: ${file} (${pattern})`);
-      }
-      const route: RouteDefinition = { file, kind: "page", pattern };
-      routes.push(markdown ? { ...route, markdown: true } : route);
+      addPageRoute({
+        classifiedPattern: classified.pattern,
+        extensions: PAGE_EXTENSIONS,
+        file,
+        i18n,
+        routes,
+        seenPatterns,
+      });
     } else if (classified.kind === "layout") {
       layouts.push({ pattern: classified.pattern, file });
     } else if (classified.kind === "app") {

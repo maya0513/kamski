@@ -11,6 +11,7 @@ export {
   type ApiCallEvents,
   type ApiCallInput,
   type ApiCallOutput,
+  type ApiCallStreamError,
   type ApiClient,
   type ApiClientOptions,
   type ApiEventSource,

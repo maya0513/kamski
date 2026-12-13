@@ -1,6 +1,7 @@
 import { marked } from "marked";
 import { h, type ComponentType } from "preact";
-import { assertPageMeta, type RouteModule } from "../routing/manifest.ts";
+import { notFound } from "../routing/load.ts";
+import { assertPageMeta, type PageMeta, type RouteModule } from "../routing/manifest.ts";
 
 export interface Frontmatter {
   data: Record<string, unknown>;
@@ -216,12 +217,18 @@ export function renderMarkdown(body: string): string {
     );
 }
 
-export function markdownRoute(source: string, file?: string): RouteModule {
+export interface MarkdownRouteModule extends RouteModule {
+  title?: string;
+  meta?: PageMeta;
+  data: Record<string, unknown>;
+}
+
+export function markdownRoute(source: string, file?: string): MarkdownRouteModule {
   const { data, body } = parseFrontmatter(source, file);
   const html = renderMarkdown(body);
   const MarkdownPage: ComponentType<Record<string, unknown>> = () =>
     h("div", { dangerouslySetInnerHTML: { __html: html } });
-  const mod: RouteModule = { data, default: MarkdownPage };
+  const mod: MarkdownRouteModule = { data, default: MarkdownPage };
   if (data.title !== undefined) {
     if (typeof data.title !== "string") {
       throw new TypeError(`frontmatter: title must be a string (${whereOf(file)})`);
@@ -247,4 +254,54 @@ export function markdownRoute(source: string, file?: string): RouteModule {
 
 function whereOf(file: string | undefined): string {
   return file ?? "frontmatter";
+}
+
+export interface LocalizedMarkdownSource {
+  locale: string;
+  source: string;
+  file: string;
+}
+
+export function localizedMarkdownRoute(
+  sources: readonly LocalizedMarkdownSource[],
+  options: { defaultLocale: string; missingContent: "notFound" | "fallback" },
+): RouteModule {
+  const byLocale = new Map<string, MarkdownRouteModule>();
+  for (const entry of sources) {
+    byLocale.set(entry.locale, markdownRoute(entry.source, entry.file));
+  }
+  const modes = new Set([...byLocale.values()].map((entry) => entry.mode ?? "ssg"));
+  if (modes.size > 1) {
+    throw new Error(
+      `localized markdown page ${sources.map((entry) => entry.file).join(", ")} declares different modes per locale: declare the same mode in every locale file`,
+    );
+  }
+  const pick = (locale: unknown): MarkdownRouteModule | undefined =>
+    (typeof locale === "string" ? byLocale.get(locale) : undefined) ??
+    (options.missingContent === "fallback" ? byLocale.get(options.defaultLocale) : undefined);
+  const [first] = sources;
+  if (first === undefined) {
+    throw new Error("localized markdown page declares no locale files");
+  }
+  const fallback: MarkdownRouteModule =
+    byLocale.get(options.defaultLocale) ?? markdownRoute(first.source, first.file);
+  const LocalizedMarkdownPage: ComponentType<Record<string, unknown>> = (props) => {
+    const entry = pick(props.locale) ?? fallback;
+    return h(entry.default, props);
+  };
+  const mode: "ssg" | "ssr" = modes.has("ssr") ? "ssr" : "ssg";
+  const mod: RouteModule = {
+    data: fallback.data,
+    default: LocalizedMarkdownPage,
+    load: ({ locale }): Record<string, never> | ReturnType<typeof notFound> =>
+      pick(locale) === undefined ? notFound() : {},
+    mode,
+  };
+  if ([...byLocale.values()].some((entry) => entry.title !== undefined)) {
+    mod.title = (props): string => (pick(props.locale) ?? fallback).title ?? "";
+  }
+  if ([...byLocale.values()].some((entry) => entry.meta !== undefined)) {
+    mod.meta = (props): PageMeta | undefined => (pick(props.locale) ?? fallback).meta;
+  }
+  return mod;
 }

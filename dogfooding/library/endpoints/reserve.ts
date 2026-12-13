@@ -28,7 +28,7 @@ export default endpoint(
     if (!result.ok) {
       return json(result.status, { error: result.error });
     }
-    await invalidatePageCache(["books"]);
+    await invalidatePageCache(["books", `book:${input.params.slug}`]);
     return reservationView(ctx.circulation, result.value.reservation, ctx.books);
   },
 );

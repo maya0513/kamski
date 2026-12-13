@@ -13,9 +13,10 @@ export default endpoint(
   },
   async (input, ctx: Readonly<AppCtx>, [session]) => {
     await ctx.sessions.updateSession(session.id, { ...session.data, name: input.body.name });
-    const user = ctx.users.find((entry) => entry.id === session.data.userId);
-    if (user !== undefined) {
-      user.name = input.body.name;
+    for (const entry of ctx.users) {
+      if (entry.id === session.data.userId) {
+        entry.name = input.body.name;
+      }
     }
     recordAudit(
       ctx,

@@ -27,6 +27,8 @@ export {
   notFound,
   redirect,
   requireSession,
+  withCacheTags,
+  type CacheTaggedResult,
   type LoadContext,
   type LoadFunction,
   type LoadProps,

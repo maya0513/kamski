@@ -23,16 +23,25 @@ export interface NotFoundResult {
   readonly kamskiLoadResult: "notfound";
 }
 
-export type LoadResult = object | RedirectResult | NotFoundResult;
+export interface CacheTaggedResult<P extends object = object> {
+  readonly [LOAD_RESULT_BRAND]: true;
+  readonly kamskiLoadResult: "cache-tags";
+  readonly props: P;
+  readonly tags: readonly string[];
+}
+
+export type LoadResult = object | RedirectResult | NotFoundResult | CacheTaggedResult;
 
 export type LoadFunction<Ctx = unknown, Locale extends string = string> = (
   context: LoadContext<Ctx, Locale>,
 ) => Promise<LoadResult> | LoadResult;
 
-export type LoadProps<F extends LoadFunction<never, never>> = Exclude<
-  Awaited<ReturnType<F>>,
-  RedirectResult | NotFoundResult
->;
+export type LoadProps<F extends LoadFunction<never, never>> =
+  Exclude<Awaited<ReturnType<F>>, RedirectResult | NotFoundResult> extends infer R
+    ? R extends CacheTaggedResult<infer P>
+      ? P
+      : R
+    : never;
 
 export interface PageCacheDeclaration {
   ttlSeconds: number;
@@ -97,26 +106,38 @@ export function normalizePageCache(
       `cache for ${pattern} must declare a positive finite ttlSeconds of at most 30 days`,
     );
   }
-  const tags = declaration.tags ?? [];
+  return {
+    tags: normalizeCacheTags(pattern, declaration.tags ?? []),
+    ttlMs: declaration.ttlSeconds * 1000,
+    varyHeaders: normalizeVaryNames(pattern, "varyHeaders", declaration.varyHeaders),
+    varyQuery: normalizeVaryNames(pattern, "varyQuery", declaration.varyQuery),
+  };
+}
+
+export function normalizeCacheTags(pattern: string, tags: readonly unknown[]): string[] {
   if (!Array.isArray(tags)) {
     throw new TypeError(`cache for ${pattern} must declare tags as an array of strings`);
   }
   if (tags.length > 32) {
     throw new TypeError(`cache for ${pattern} must declare at most 32 tags`);
   }
+  const checked: string[] = [];
   for (const tag of tags) {
     if (typeof tag !== "string" || tag.length === 0 || tag.length > 128) {
       throw new TypeError(
         `cache for ${pattern} must use non-empty string tags of at most 128 characters`,
       );
     }
+    checked.push(tag);
   }
-  return {
-    tags: [...new Set(tags)],
-    ttlMs: declaration.ttlSeconds * 1000,
-    varyHeaders: normalizeVaryNames(pattern, "varyHeaders", declaration.varyHeaders),
-    varyQuery: normalizeVaryNames(pattern, "varyQuery", declaration.varyQuery),
-  };
+  return [...new Set(checked)];
+}
+
+export function withCacheTags<P extends object>(
+  props: P,
+  tags: readonly string[],
+): CacheTaggedResult<P> {
+  return { [LOAD_RESULT_BRAND]: true, kamskiLoadResult: "cache-tags", props, tags: [...tags] };
 }
 
 function hasUrlControl(url: string): boolean {
@@ -189,9 +210,31 @@ export function isPropsObject(value: unknown): value is Record<string, unknown> 
 }
 
 export type LoadOutcome =
-  | { kind: "props"; props: Record<string, unknown> }
+  | { kind: "props"; props: Record<string, unknown>; cacheTags: string[] }
   | { kind: "redirect"; url: string; status: number }
   | { kind: "notfound" };
+
+export function isCacheTaggedResult(value: unknown): value is CacheTaggedResult {
+  return (
+    isPropsObject(value) &&
+    (value as Record<PropertyKey, unknown>)[LOAD_RESULT_BRAND] === true &&
+    value.kamskiLoadResult === "cache-tags"
+  );
+}
+
+function assertPropsObject(pattern: string, value: unknown): Record<string, unknown> {
+  if (!isPropsObject(value)) {
+    throw new TypeError(
+      `load for ${pattern} must return a props object, redirect(), notFound(), or withCacheTags()`,
+    );
+  }
+  if ("params" in value || "request" in value || "kamskiLoadResult" in value) {
+    throw new Error(
+      `load for ${pattern} must not return the reserved keys "params", "request", or "kamskiLoadResult" in props`,
+    );
+  }
+  return value;
+}
 
 export function resolveLoadOutcome(pattern: string, value: unknown): LoadOutcome {
   if (isRedirectResult(value)) {
@@ -200,15 +243,12 @@ export function resolveLoadOutcome(pattern: string, value: unknown): LoadOutcome
   if (isNotFoundResult(value)) {
     return { kind: "notfound" };
   }
-  if (!isPropsObject(value)) {
-    throw new TypeError(
-      `load for ${pattern} must return a props object, redirect(), or notFound()`,
-    );
+  if (isCacheTaggedResult(value)) {
+    return {
+      cacheTags: normalizeCacheTags(pattern, value.tags),
+      kind: "props",
+      props: assertPropsObject(pattern, value.props),
+    };
   }
-  if ("params" in value || "request" in value || "kamskiLoadResult" in value) {
-    throw new Error(
-      `load for ${pattern} must not return the reserved keys "params", "request", or "kamskiLoadResult" in props`,
-    );
-  }
-  return { kind: "props", props: value };
+  return { cacheTags: [], kind: "props", props: assertPropsObject(pattern, value) };
 }

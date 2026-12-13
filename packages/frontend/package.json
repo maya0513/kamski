@@ -62,6 +62,10 @@
     "./sqlite": {
       "import": "./dist/sqlite/store.js",
       "types": "./dist/sqlite/store.d.ts"
+    },
+    "./images": {
+      "import": "./dist/images.js",
+      "types": "./dist/images.d.ts"
     }
   },
   "scripts": {

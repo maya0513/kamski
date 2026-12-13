@@ -1,4 +1,5 @@
 import type { Issue, Schema } from "./validation/schema.ts";
+import type { SseErrorData } from "./endpoints/outputs.ts";
 
 export interface SseEvent {
   data: string;
@@ -81,9 +82,31 @@ function sseHeaders(): Headers {
   });
 }
 
+type NextOutcome<T> =
+  | { chunk: string | null; kind: "close" }
+  | { error: unknown; kind: "error" }
+  | { kind: "value"; value: T };
+
+async function nextOutcome<T>(
+  iterator: AsyncIterator<T>,
+  onThrow: ((error: unknown) => string | null) | undefined,
+): Promise<NextOutcome<T>> {
+  try {
+    const next = await iterator.next();
+    return next.done === true
+      ? { chunk: null, kind: "close" }
+      : { kind: "value", value: next.value };
+  } catch (error) {
+    return onThrow === undefined
+      ? { error, kind: "error" }
+      : { chunk: onThrow(error), kind: "close" };
+  }
+}
+
 function streamEvents<T>(
   iterator: AsyncIterator<T>,
   toChunk: (item: T) => string | null,
+  onThrow?: (error: unknown) => string | null,
 ): Response {
   const stream = new ReadableStream<Uint8Array>({
     cancel: async (): Promise<void> => {
@@ -91,12 +114,19 @@ function streamEvents<T>(
     },
     pull: async (controller): Promise<void> => {
       for (;;) {
-        const next = await iterator.next();
-        if (next.done === true) {
+        const outcome = await nextOutcome(iterator, onThrow);
+        if (outcome.kind === "error") {
+          controller.error(outcome.error);
+          return;
+        }
+        if (outcome.kind === "close") {
+          if (outcome.chunk !== null) {
+            controller.enqueue(encoder.encode(outcome.chunk));
+          }
           controller.close();
           return;
         }
-        const chunk = toChunk(next.value);
+        const chunk = toChunk(outcome.value);
         if (chunk !== null) {
           controller.enqueue(encoder.encode(chunk));
           return;
@@ -198,13 +228,61 @@ function stringifyEventData(value: unknown): string {
   return typeof serialized === "string" ? serialized : "null";
 }
 
+function sseErrorChunk(
+  errorSchema: Schema<SseErrorData> | undefined,
+  onInvalidEvent: InvalidEventListener,
+  error: unknown,
+): string | null {
+  const message = error instanceof Error ? error.message : String(error);
+  if (onInvalidEvent !== undefined) {
+    onInvalidEvent(
+      new SseEventValidationError("error", [{ code: "stream_error", message, path: [] }]),
+    );
+  }
+  if (errorSchema === undefined) {
+    return null;
+  }
+  const data: SseErrorData = { code: "stream_error", message };
+  const result = errorSchema.run(data);
+  if (!result.ok) {
+    if (onInvalidEvent !== undefined) {
+      onInvalidEvent(new SseEventValidationError("error", result.issues));
+    }
+    return null;
+  }
+  return `event: error\ndata: ${stringifyEventData(result.value)}\n\n`;
+}
+
+export interface TypedSseOptions {
+  onInvalidEvent?(error: SseEventValidationError): void;
+  errorSchema?: Schema<SseErrorData> | undefined;
+}
+
+function invalidEventListenerOf(
+  options: TypedSseOptions | ((error: SseEventValidationError) => void) | undefined,
+): InvalidEventListener {
+  if (typeof options === "function") {
+    return options;
+  }
+  if (options?.onInvalidEvent === undefined) {
+    return undefined;
+  }
+  return (error): void => {
+    options.onInvalidEvent?.(error);
+  };
+}
+
 export function typedSseResponse(
   events: Record<string, Schema<unknown>>,
   source: AsyncIterable<unknown>,
-  onInvalidEvent?: (error: SseEventValidationError) => void,
+  options?: TypedSseOptions | ((error: SseEventValidationError) => void),
 ): Response {
-  return streamEvents(source[Symbol.asyncIterator](), (item) =>
-    checkedSseChunk(events, item, onInvalidEvent),
+  const onInvalidEvent = invalidEventListenerOf(options),
+    errorSchema = typeof options === "function" ? undefined : options?.errorSchema;
+  return streamEvents(
+    source[Symbol.asyncIterator](),
+    (item) => checkedSseChunk(events, item, onInvalidEvent),
+    (error) => sseErrorChunk(errorSchema, onInvalidEvent, error),
   );
 }
 

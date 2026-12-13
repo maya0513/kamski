@@ -46,7 +46,7 @@ What it exercises:
   `/ja/articles.xml`) and a sitemap generated from the `site` config
 - Image optimization through the `Image` component (`images/cover.png`,
   `images/notebook.png`)
-- A plain Markdown page (`routes/about.md`) beside the component pages,
+- A localized Markdown page (`routes/about.en.md` and `routes/about.ja.md`, served at `/about` and `/ja/about`) beside the component pages, with the shared article list in `components/ArticleList.tsx`,
   a named layout slot (`<Slot name="aside">` on the home page, rendered
   by the layout only when a page fills it), and path builders in
   `data.ts` typed from the generated route table

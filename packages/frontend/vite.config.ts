@@ -251,6 +251,7 @@ export default defineConfig({
     "src/internal.ts",
     "src/content.ts",
     "src/i18n.ts",
+    "src/images.ts",
     "src/client/client.ts",
     "src/client/islands.ts",
     "src/client/navigation.ts",

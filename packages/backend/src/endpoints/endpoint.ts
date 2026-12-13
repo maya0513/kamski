@@ -4,6 +4,7 @@ import {
   assertDeclaredResponses,
   assertFilePlacement,
   assertRequirementOpenApi,
+  assertHeadersDeclaration,
   assertParamsDeclaration,
   assertSseDeclaration,
   declarationProblemMessage,
@@ -18,6 +19,7 @@ import {
   isSseOutput,
   type MultipartBody,
   type RawOutput,
+  type SseErrorData,
   type SseEventOf,
   type SseOutput,
   type WithResponse,
@@ -36,11 +38,14 @@ export {
   type MultipartBody,
   type RawOutput,
   type ResponseExtras,
+  type SseErrorData,
   type SseEventOf,
+  type SseOptions,
   type SseOutput,
   type WithResponse,
 } from "./outputs.ts";
 
+export { json } from "./json.ts";
 export { requirement } from "./requirements.ts";
 export type {
   DeclaredResponse,
@@ -63,6 +68,7 @@ export type Method = "DELETE" | "GET" | "HEAD" | "OPTIONS" | "PATCH" | "POST" | 
 export interface InputSpec {
   params?: Schema<unknown>;
   query?: Schema<unknown>;
+  headers?: Schema<unknown>;
   body?: Schema<unknown> | MultipartBody<Schema<unknown>>;
 }
 
@@ -82,13 +88,15 @@ type SchemaInput<X> =
         : I
       : SchemaOutput<X>;
 
-type SchemaOutputAt<S extends InputSpec, K extends "params" | "query" | "body"> = K extends keyof S
-  ? SchemaOutput<S[K]>
-  : unknown;
+type SchemaOutputAt<
+  S extends InputSpec,
+  K extends "params" | "query" | "headers" | "body",
+> = K extends keyof S ? SchemaOutput<S[K]> : unknown;
 
 export interface InputOf<S extends InputSpec> {
   params: Validated<SchemaOutputAt<S, "params">>;
   query: Validated<SchemaOutputAt<S, "query">>;
+  headers: Validated<SchemaOutputAt<S, "headers">>;
   body: Validated<SchemaOutputAt<S, "body">>;
 }
 
@@ -119,11 +127,12 @@ export interface SseEndpointOptions<
   S extends InputSpec,
   E extends Record<string, Schema<unknown>>,
   R extends readonly Requirement<unknown, never>[],
+  Err extends Schema<SseErrorData> | undefined = undefined,
 > {
   method: Method;
   path: string;
   input?: S;
-  output: SseOutput<E>;
+  output: SseOutput<E, Err>;
   auth: "public" | { requires: R };
 }
 
@@ -134,12 +143,14 @@ export type RuntimeAccess =
 export interface RuntimeInputSpec {
   params?: Schema<unknown>;
   query?: Schema<unknown>;
+  headers?: Schema<unknown>;
   body?: Schema<unknown> | MultipartBody<Schema<unknown>>;
 }
 
 export interface EndpointInput {
   params: unknown;
   query: unknown;
+  headers: unknown;
   body: unknown;
 }
 
@@ -180,15 +191,7 @@ export function isEndpoint(value: unknown): value is Endpoint {
   );
 }
 
-const METHODS: ReadonlySet<string> = new Set([
-  "DELETE",
-  "GET",
-  "HEAD",
-  "OPTIONS",
-  "PATCH",
-  "POST",
-  "PUT",
-]);
+const METHODS: ReadonlySet<string> = new Set("DELETE GET HEAD OPTIONS PATCH POST PUT".split(" "));
 
 function assertDeclaration(options: unknown): void {
   if (typeof options !== "object" || options === null) {
@@ -240,6 +243,9 @@ function assertInputDeclarations(
   context: string,
 ): void {
   assertFilePlacement("params", options.input?.params?.description, context);
+  if (options.input?.headers !== undefined) {
+    assertHeadersDeclaration(options.input.headers, context);
+  }
   if (options.input?.query !== undefined) {
     const queryDescription = describedSchema("its query schema", options.input.query, context);
     assertFilePlacement("query", queryDescription, context);
@@ -321,14 +327,15 @@ export function endpoint<
   E extends Record<string, Schema<unknown>>,
   Ctx,
   const R extends readonly Requirement<unknown, Ctx>[],
+  const Err extends Schema<SseErrorData> | undefined,
 >(
-  options: SseEndpointOptions<S, E, R>,
+  options: SseEndpointOptions<S, E, R, Err>,
   handler: (
     input: InputOf<S>,
     ctx: Readonly<Ctx>,
     resolved: ResolvedValues<R>,
   ) => AsyncIterable<SseEventOf<E>> | Promise<AsyncIterable<SseEventOf<E>>>,
-): Endpoint<S, SseOutput<E>>;
+): Endpoint<S, SseOutput<E, Err>>;
 export function endpoint<
   S extends InputSpec,
   O,
@@ -382,12 +389,5 @@ export function endpoint(
     path: options.path,
     status: declaredStatus ?? 200,
     segments: Object.freeze([...segments]),
-  });
-}
-
-export function json(status: number, value: unknown): Response {
-  return new Response(JSON.stringify(value ?? null), {
-    headers: { "content-type": "application/json" },
-    status,
   });
 }

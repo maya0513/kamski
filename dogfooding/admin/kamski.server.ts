@@ -4,7 +4,7 @@ import type { AuditEntry } from "./audit.ts";
 import { records, users, type ConsoleRecord, type User } from "./data.ts";
 import { createLoginRateLimiter, type LoginRateLimiter } from "./login-rate-limit.ts";
 import { verifyCredentialPassword } from "./passwords.ts";
-import { bindSessionEnv, sessions, type SessionData } from "./sessions.ts";
+import { bindSessionEnv, bindSessionUsers, sessions, type SessionData } from "./sessions.ts";
 
 export { pageCacheStore } from "./page-cache-store.ts";
 
@@ -28,6 +28,8 @@ export interface AppCtx {
 
 export function createCtx(env?: unknown): AppCtx {
   bindSessionEnv(env);
+  const ctxUsers = users.map((user) => ({ ...user }));
+  bindSessionUsers(ctxUsers);
   return {
     auditLog: [],
     counters: { auditSeq: 0, statusViews: 0 },
@@ -36,7 +38,7 @@ export function createCtx(env?: unknown): AppCtx {
     records: records.map((record) => ({ ...record })),
     responseLog: [],
     sessions,
-    users: users.map((user) => ({ ...user })),
+    users: ctxUsers,
     verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),
   };
 }

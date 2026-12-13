@@ -42,6 +42,15 @@ vi.mock("../src/dev/dev.ts", () => ({
   },
 }));
 
+vi.mock("../src/build/check-client.ts", () => ({
+  checkAppClient: async (root: string) => {
+    await Promise.resolve();
+    return root.includes("stale")
+      ? { fresh: false, message: "generated client is stale" }
+      : { fresh: true, message: "generated client is fresh" };
+  },
+}));
+
 const miniPlain = join(here, "fixtures", "mini-plain");
 
 describe("cli main", () => {
@@ -51,7 +60,7 @@ describe("cli main", () => {
     expect(await main(["--help"])).toBe(0);
     expect(await main(["-h"])).toBe(0);
     expect(log).toHaveBeenCalledWith(
-      "usage: kamski <build|dev|start> [root] [--port <port>] | kamski new <name>",
+      "usage: kamski <build|dev|start> [root] [--port <port>] | kamski check [root] | kamski new <name>",
     );
     log.mockRestore();
   });
@@ -97,7 +106,7 @@ describe("cli main", () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await main(["new"])).toBe(1);
     expect(err).toHaveBeenCalledWith(
-      "kamski new requires a project name\nusage: kamski <build|dev|start> [root] [--port <port>] | kamski new <name>",
+      "kamski new requires a project name\nusage: kamski <build|dev|start> [root] [--port <port>] | kamski check [root] | kamski new <name>",
     );
     err.mockRestore();
   });
@@ -184,4 +193,20 @@ describe("cli main", () => {
     );
     log.mockRestore();
   }, 60_000);
+});
+
+describe("cli check", () => {
+  it("reports a fresh client with exit code 0", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await main(["check", miniPlain])).toBe(0);
+    expect(log).toHaveBeenCalledWith("generated client is fresh");
+    log.mockRestore();
+  });
+
+  it("reports a stale client with exit code 1", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await main(["check", join(miniPlain, "stale")])).toBe(1);
+    expect(error).toHaveBeenCalledWith("generated client is stale");
+    error.mockRestore();
+  });
 });

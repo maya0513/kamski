@@ -67,18 +67,24 @@ export function declaredResponseParts(
     const status = Number(statusText),
       unwrapped = "schema" in declared ? declared.schema : declared,
       description = "schema" in declared ? declared.description : statusDescription(status),
-      part: DeclaredResponsePart = isRawOutput(unwrapped)
-        ? { contentType: unwrapped.contentType, description, schema: {} }
-        : {
-            contentType: "application/json",
+      declaredParts: DeclaredResponsePart[] = isRawOutput(unwrapped)
+        ? unwrapped.contentTypes.map((contentType) => ({
+            contentType,
             description,
-            schema: schemaToJsonSchema(
-              unwrapped,
-              `its ${subject} schema for status ${status}`,
-              context,
-            ),
-          };
-    parts.set(status, [part]);
+            schema: {},
+          }))
+        : [
+            {
+              contentType: "application/json",
+              description,
+              schema: schemaToJsonSchema(
+                unwrapped,
+                `its ${subject} schema for status ${status}`,
+                context,
+              ),
+            },
+          ];
+    parts.set(status, declaredParts);
   }
   return parts;
 }
@@ -171,20 +177,31 @@ export function emptyAccess(): AccessDescription {
   };
 }
 
-export function headerParametersOf(access: AccessDescription): Record<string, unknown>[] {
-  const byName = new Map<string, boolean>();
+export function headerParametersOf(
+  access: AccessDescription,
+  declared: readonly Record<string, unknown>[] = [],
+): Record<string, unknown>[] {
+  const byName = new Map<string, Record<string, unknown>>();
+  for (const parameter of declared) {
+    byName.set(String(parameter.name).toLowerCase(), parameter);
+  }
+  const requiredByName = new Map<string, boolean>();
   for (const name of access.csrfHeaders) {
-    byName.set(name, true);
+    requiredByName.set(name.toLowerCase(), true);
   }
   for (const header of access.headerParameters) {
-    byName.set(header.name, (byName.get(header.name) ?? false) || header.required);
+    const lower = header.name.toLowerCase();
+    requiredByName.set(lower, (requiredByName.get(lower) ?? false) || header.required);
   }
-  return [...byName.entries()].map(([name, required]) => ({
-    in: "header",
-    name,
-    required,
-    schema: { type: "string" },
-  }));
+  for (const [lower, required] of requiredByName) {
+    const existing = byName.get(lower);
+    if (existing === undefined) {
+      byName.set(lower, { in: "header", name: lower, required, schema: { type: "string" } });
+    } else if (required) {
+      byName.set(lower, { ...existing, required: true });
+    }
+  }
+  return [...byName.values()];
 }
 
 export function addResponsePart(args: {

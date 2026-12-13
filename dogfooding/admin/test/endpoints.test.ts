@@ -136,12 +136,13 @@ describe("authenticated endpoints", () => {
     expect(((await me.json()) as { name: string }).name).toBe("Alex M.");
   });
 
-  it("tolerates a session whose user record is gone", async () => {
+  it("rejects a session whose user record is gone", async () => {
     const app = makeApp();
     const { session, setCookie } = await app.ctx.sessions.createSession({
       name: "Ghost",
       role: "member",
       userId: "u-ghost",
+      version: 1,
     });
     const csrf = await app.ctx.sessions.issueCsrfToken(session.id);
     const response = await call(app, "POST", "/api/profile", {
@@ -149,8 +150,8 @@ describe("authenticated endpoints", () => {
       cookie: setCookie.split(";")[0] as string,
       csrf,
     });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ name: "Ghost Renamed" });
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "unauthorized" });
   });
 
   it("rejects an empty profile name", async () => {

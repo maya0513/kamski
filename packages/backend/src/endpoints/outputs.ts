@@ -22,15 +22,37 @@ const rawOutputBrand: unique symbol = Symbol("kamski.backend.rawOutput");
 export interface RawOutput {
   readonly [rawOutputBrand]: true;
   readonly contentType: string;
+  readonly contentTypes: readonly string[];
 }
 
-export function raw(contentType: string): RawOutput {
-  if (
-    !/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+(?:\s*;.*)?$/u.test(contentType)
-  ) {
-    throw new TypeError(`raw content type is invalid: ${contentType}`);
+const RAW_CONTENT_TYPE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+(?:\s*;.*)?$/u;
+
+export function raw(contentType: string | readonly string[]): RawOutput {
+  const contentTypes = typeof contentType === "string" ? [contentType] : [...contentType];
+  if (contentTypes.length === 0) {
+    throw new TypeError("raw content types must declare at least one content type");
   }
-  return Object.freeze({ [rawOutputBrand]: true as const, contentType });
+  const essences = new Set<string>();
+  let firstType = "";
+  for (const declared of contentTypes) {
+    if (typeof declared !== "string" || !RAW_CONTENT_TYPE.test(declared)) {
+      throw new TypeError(`raw content type is invalid: ${declared}`);
+    }
+    if (firstType === "") {
+      firstType = declared;
+    }
+    const semi = declared.indexOf(";"),
+      essence = (semi === -1 ? declared : declared.slice(0, semi)).trim().toLowerCase();
+    if (essences.has(essence)) {
+      throw new TypeError(`raw content types repeat the media type: ${essence}`);
+    }
+    essences.add(essence);
+  }
+  return Object.freeze({
+    [rawOutputBrand]: true as const,
+    contentType: firstType,
+    contentTypes: Object.freeze(contentTypes),
+  });
 }
 
 export function isRawOutput(value: unknown): value is RawOutput {
@@ -43,18 +65,35 @@ export function isRawOutput(value: unknown): value is RawOutput {
 
 const sseOutputBrand: unique symbol = Symbol("kamski.backend.sseOutput");
 
+export interface SseErrorData {
+  code: string;
+  message: string;
+}
+
+export interface SseOptions<Err extends Schema<SseErrorData> = Schema<SseErrorData>> {
+  error?: Err;
+}
+
 export interface SseOutput<
   E extends Record<string, Schema<unknown>> = Record<string, Schema<unknown>>,
+  Err extends Schema<SseErrorData> | undefined = Schema<SseErrorData> | undefined,
 > {
   readonly [sseOutputBrand]: true;
   readonly contentType: "text/event-stream";
   readonly events: E;
+  readonly error: Err;
 }
 
-export function sse<E extends Record<string, Schema<unknown>>>(events: E): SseOutput<E> {
+export function sse<E extends Record<string, Schema<unknown>>>(events: E): SseOutput<E, undefined>;
+export function sse<
+  E extends Record<string, Schema<unknown>>,
+  const Err extends Schema<SseErrorData>,
+>(events: E, options: SseOptions<Err>): SseOutput<E, Err>;
+export function sse(events: Record<string, Schema<unknown>>, options?: SseOptions): SseOutput {
   return Object.freeze({
     [sseOutputBrand]: true as const,
     contentType: "text/event-stream" as const,
+    error: options?.error,
     events: Object.freeze({ ...events }),
   });
 }

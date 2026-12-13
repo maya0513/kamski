@@ -80,6 +80,30 @@ describe("role hierarchy", () => {
   });
 });
 
+describe("role change session reflection", () => {
+  it("reflects a demotion in the existing session on the next request", async () => {
+    const app = makeApp();
+    const member = await logIn(app, "member@console.example", "paper-plane");
+    const before = await call(app, "GET", "/api/me", { cookie: member.cookie });
+    expect(await before.json()).toMatchObject({ role: "member" });
+    const admin = await directSession(app, "admin@console.example");
+    const demoted = await call(app, "POST", "/api/admin/users/u-member/role", {
+      body: { role: "viewer" },
+      cookie: admin.cookie,
+      csrf: admin.csrf,
+    });
+    expect(demoted.status).toBe(200);
+    const after = await call(app, "GET", "/api/me", { cookie: member.cookie });
+    expect(await after.json()).toMatchObject({ role: "viewer" });
+    const profile = await call(app, "POST", "/api/profile", {
+      body: { name: "Jamie P." },
+      cookie: member.cookie,
+      csrf: member.csrf,
+    });
+    expect(profile.status).toBe(403);
+  });
+});
+
 describe("audit log", () => {
   it("records login, mutation, and logout events newest first with pagination", async () => {
     const app = makeApp();

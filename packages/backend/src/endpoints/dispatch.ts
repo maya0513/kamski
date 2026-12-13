@@ -10,7 +10,7 @@ import {
   type SseOutput,
 } from "./endpoint.ts";
 import { applyQueuedSetCookies, withMutatedHeaders } from "./queued-cookies.ts";
-import { typedSseResponse } from "../sse.ts";
+import { typedSseResponse, type SseEventValidationError } from "../sse.ts";
 import {
   notifyError,
   notifyRequest,
@@ -46,7 +46,8 @@ interface RawInput {
 const EMPTY_QUERY: Record<string, string | string[]> = {},
   EMPTY_DEPS: readonly unknown[] = Object.freeze([]),
   PARAMS_PATH: readonly string[] = Object.freeze(["params"]),
-  QUERY_PATH: readonly string[] = Object.freeze(["query"]);
+  QUERY_PATH: readonly string[] = Object.freeze(["query"]),
+  HEADERS_PATH: readonly string[] = Object.freeze(["headers"]);
 
 interface EndpointRun {
   arrayKeys: ReadonlySet<string>;
@@ -128,6 +129,7 @@ async function runEndpointChecked(
   let issues: Issue[] | null = null;
   let paramsValue: unknown = {};
   let queryValue: unknown = {};
+  let headersValue: unknown = {};
   if (spec.params !== undefined) {
     const result = spec.params.runAt(raw.params, PARAMS_PATH);
     paramsValue = result.ok ? result.value : paramsValue;
@@ -136,6 +138,14 @@ async function runEndpointChecked(
   if (spec.query !== undefined) {
     const result = spec.query.runAt(raw.query, QUERY_PATH);
     queryValue = result.ok ? result.value : queryValue;
+    issues = mergeIssues(issues, result);
+  }
+  if (spec.headers !== undefined) {
+    const result = spec.headers.runAt(
+      declaredHeaders(raw.request, declarations.headerNames),
+      HEADERS_PATH,
+    );
+    headersValue = result.ok ? result.value : headersValue;
     issues = mergeIssues(issues, result);
   }
   const bodyOutcome = await readBodyValue(spec.body, raw.request, run);
@@ -149,7 +159,7 @@ async function runEndpointChecked(
     return json(400, { error: "validation_failed", issues });
   }
   const value = await endpoint.handler(
-    { body: bodyOutcome.value, params: paramsValue, query: queryValue },
+    { body: bodyOutcome.value, headers: headersValue, params: paramsValue, query: queryValue },
     run.ctx,
     resolved,
   );
@@ -173,15 +183,16 @@ function valueResponse(
     { output } = endpoint;
   if (declarations.outputKind === "sse") {
     return isAsyncIterable(value)
-      ? typedSseResponse(
-          (output as SseOutput).events,
-          value,
-          run.hooks?.onError === undefined
-            ? undefined
-            : (error): void => {
-                notifyDispatchError(run, error);
-              },
-        )
+      ? typedSseResponse((output as SseOutput).events, value, {
+          errorSchema: (output as SseOutput).error,
+          ...(run.hooks?.onError === undefined
+            ? {}
+            : {
+                onInvalidEvent: (error: SseEventValidationError): void => {
+                  notifyDispatchError(run, error);
+                },
+              }),
+        })
       : json(500, { error: "response_validation_failed" });
   }
   if (value instanceof Response) {
@@ -340,4 +351,15 @@ export function createDispatcher(
     }
     return fallback;
   };
+}
+
+function declaredHeaders(request: Request, names: readonly string[]): Record<string, string> {
+  const declared: Record<string, string> = {};
+  for (const name of names) {
+    const value = request.headers.get(name);
+    if (value !== null) {
+      declared[name] = value;
+    }
+  }
+  return declared;
 }

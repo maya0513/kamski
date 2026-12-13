@@ -70,7 +70,7 @@ describe("endpoint declaration", () => {
           return { ok: true };
         },
       ),
-      input = { body: { a: 1 }, params: {}, query: {} },
+      input = { body: { a: 1 }, headers: {}, params: {}, query: {} },
       resolved = [{ name: "u" }];
     expect(await ep.handler(input, ctx, resolved)).toEqual({ ok: true });
     expect(seen[0]).toBe(input);

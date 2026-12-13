@@ -76,7 +76,9 @@ describe("serverEntrySource generated text details", () => {
       { pattern: "/guide", file: "guide.md", markdown: true },
       { pattern: "/", file: "index.tsx" },
     ]);
-    expect(withMarkdown).toContain('import { markdownRoute } from "/fw/render/markdown.ts";');
+    expect(withMarkdown).toContain(
+      'import { localizedMarkdownRoute, markdownRoute } from "/fw/render/markdown.ts";',
+    );
   });
 
   it("marks the environment as bound inside bindEnv for apps with a server file", () => {
@@ -116,7 +118,7 @@ describe("clientModuleSource", () => {
       ],
     });
     expect(source).toContain(
-      'import { createApiClient, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
+      'import { createApiClient, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiCallStreamError, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
     );
     expect(source).toContain('import type endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import type endpoint1 from "/app/endpoints/echo.ts";');
@@ -125,6 +127,9 @@ describe("clientModuleSource", () => {
     expect(source).toContain('{ key: "POST /api/echo", method: "POST", path: "/api/echo" },');
     expect(source).toContain(
       "export type Events = { [K in keyof EndpointMap]: ApiCallEvents<EndpointMap[K]> };",
+    );
+    expect(source).toContain(
+      "export type StreamErrors = { [K in keyof EndpointMap]: ApiCallStreamError<EndpointMap[K]> };",
     );
     expect(source).toContain(
       "export function createClient(options?: ApiClientOptions): ApiClient<EndpointMap> {",
@@ -170,7 +175,7 @@ describe("clientModuleSource", () => {
     expect(source).toBe(
       [
         "// kamski build が生成する型付きクライアント。手で編集しないこと。",
-        'import { createApiClient, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
+        'import { createApiClient, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiCallStreamError, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
         'import type endpoint0 from "/app/endpoints/health.ts";',
         "",
         "export interface EndpointMap {",
@@ -182,6 +187,8 @@ describe("clientModuleSource", () => {
         "export type Outputs = { [K in keyof EndpointMap]: ApiCallOutput<EndpointMap[K]> };",
         "",
         "export type Events = { [K in keyof EndpointMap]: ApiCallEvents<EndpointMap[K]> };",
+        "",
+        "export type StreamErrors = { [K in keyof EndpointMap]: ApiCallStreamError<EndpointMap[K]> };",
         "",
         "export function createClient(options?: ApiClientOptions): ApiClient<EndpointMap> {",
         "  return createApiClient<EndpointMap>([",

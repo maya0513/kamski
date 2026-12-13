@@ -17,7 +17,10 @@ It exercises the real-time surface of the framework:
   generated client's `subscribe`. Events carry sequence ids and a `retry`
   hint; the island dedupes by sequence, shows connection state from
   `onError`, and can reconnect manually with a `since` query, while a
-  browser reconnect resumes from its `Last-Event-ID` header.
+  browser reconnect resumes from its `Last-Event-ID` header, which the
+  endpoint declares as `input.headers` and reads validated. Both streams
+  declare their error shape with `sse(events, { error })`, and the
+  `ChannelFeed` island shows a stream error through `onStreamError`.
 - Per-channel SSE streams (`endpoints/channel-events.ts`,
   `GET /api/channels/[channel]/events` for gate, safety, weather, and a
   legacy drill) consumed by the `ChannelFeed` island on `/channels`. A

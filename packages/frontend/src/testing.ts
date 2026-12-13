@@ -1,13 +1,20 @@
 import {
+  isCacheTaggedResult,
   isNotFoundResult,
   isRedirectResult,
+  type CacheTaggedResult,
   type LoadContext,
   type NotFoundResult,
   type RedirectResult,
 } from "./routing/load.ts";
 import { DEFAULT_CSRF_COOKIE_NAME } from "./client/csrf-cookie.ts";
 
-export { isNotFoundResult, isRedirectResult, resolveLoadOutcome } from "./routing/load.ts";
+export {
+  isCacheTaggedResult,
+  isNotFoundResult,
+  isRedirectResult,
+  resolveLoadOutcome,
+} from "./routing/load.ts";
 export type { LoadOutcome } from "./routing/load.ts";
 
 export interface LoadContextOptions<Locale extends string = string> {
@@ -30,14 +37,16 @@ export function loadContext<Ctx>(ctx: Ctx, options: LoadContextOptions = {}): Lo
   };
 }
 
-export function loadProps<T extends object>(result: T | RedirectResult | NotFoundResult): T {
+export function loadProps<T extends object>(
+  result: T | RedirectResult | NotFoundResult | CacheTaggedResult<T>,
+): T {
   if (isRedirectResult(result)) {
     throw new TypeError(`load returned a redirect to ${result.url} instead of props`);
   }
   if (isNotFoundResult(result)) {
     throw new TypeError("load returned notFound() instead of props");
   }
-  return result;
+  return isCacheTaggedResult(result) ? result.props : result;
 }
 
 export type TestFetch = (url: string, init?: RequestInit) => Promise<Response>;

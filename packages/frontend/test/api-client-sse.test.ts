@@ -3,6 +3,7 @@ import { endpoint, sse, v } from "@kamski-js/backend";
 import {
   createApiClient,
   type ApiCallEvents,
+  type ApiCallStreamError,
   type ApiCallOutput,
   type ApiClient,
   type ApiEventSource,
@@ -214,12 +215,13 @@ describe("createApiClient subscribe", () => {
 });
 
 const discoverySchema = v.object({ find: v.string() });
+const streamErrorSchema = v.object({ code: v.literal("stream_error"), message: v.string() });
 
 const eventsEndpoint = endpoint(
   {
     auth: "public",
     method: "GET",
-    output: sse({ discovery: discoverySchema }),
+    output: sse({ discovery: discoverySchema }, { error: streamErrorSchema }),
     path: "/api/events",
   },
   async function* stream() {
@@ -241,6 +243,10 @@ describe("api client sse types", () => {
       ApiCallEvents<EventsMap["GET /api/events"]>
     >();
     expectTypeOf<ApiCallOutput<EventsMap["GET /api/events"]>>().toEqualTypeOf<never>();
+    expectTypeOf<ApiCallStreamError<EventsMap["GET /api/events"]>>().toExtend<{
+      code: string;
+      message: string;
+    }>();
   });
 
   it("types subscribe handlers per event name", () => {
@@ -253,6 +259,66 @@ describe("api client sse types", () => {
         expectTypeOf(data).toExtend<{ find: string }>();
         expectTypeOf<{ find: string }>().toExtend<typeof data>();
       },
+      onStreamError: (data) => {
+        expectTypeOf(data.message).toEqualTypeOf<string>();
+      },
     });
+  });
+});
+
+function lastSource(): FakeEventSource {
+  const source = FakeEventSource.instances.at(-1);
+  if (source === undefined) {
+    throw new Error("no event source was opened");
+  }
+  return source;
+}
+
+describe("createApiClient subscribe stream errors", () => {
+  it("delivers a declared error event to onStreamError and transport failures to onError", () => {
+    const client = makeClient();
+    const streamErrors: unknown[] = [];
+    const errors: unknown[] = [];
+    client.subscribe("GET /api/events", {
+      discovery: () => undefined,
+      onError: (error: unknown) => {
+        errors.push(error);
+      },
+      onStreamError: (data: unknown) => {
+        streamErrors.push(data);
+      },
+    });
+    const source = lastSource();
+    source.emit("error", JSON.stringify({ code: "stream_error", message: "dropped" }));
+    expect(streamErrors).toEqual([{ code: "stream_error", message: "dropped" }]);
+    expect(errors).toEqual([]);
+    source.fail();
+    expect(errors).toHaveLength(1);
+    expect(streamErrors).toHaveLength(1);
+  });
+
+  it("reports an unparsable error event through onError", () => {
+    const client = makeClient();
+    const errors: unknown[] = [];
+    client.subscribe("GET /api/events", {
+      onError: (error: unknown) => {
+        errors.push(error);
+      },
+      onStreamError: () => undefined,
+    });
+    const source = lastSource();
+    source.emit("error", "not json");
+    expect(errors).toHaveLength(1);
+  });
+
+  it("refuses declared headers on subscribe", () => {
+    const client = makeClient();
+    expect(() =>
+      client.subscribe(
+        "GET /api/events",
+        { discovery: () => undefined },
+        { headers: { "last-event-id": "3" } },
+      ),
+    ).toThrow("EventSource cannot send custom headers");
   });
 });

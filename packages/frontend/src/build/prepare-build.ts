@@ -77,7 +77,7 @@ export async function prepareBuildInputs(args: {
       scanFeedFiles(root, config),
       scanIslandFiles(islandsAbs),
     ]),
-    manifest = buildRouteManifest(routeFiles);
+    manifest = buildRouteManifest(routeFiles, config.i18n);
   if (config.i18n !== undefined) {
     for (const route of manifest.routes) {
       const first = route.pattern.split("/").find((segment) => segment !== "");

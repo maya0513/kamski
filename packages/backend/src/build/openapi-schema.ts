@@ -113,7 +113,7 @@ function descriptionToJsonSchema(description: SchemaDescription): JsonSchema {
 
 export function parametersFrom(
   schema: Schema<unknown> | undefined,
-  where: "path" | "query",
+  where: "path" | "query" | "header",
   context: string,
 ): Record<string, unknown>[] {
   if (schema === undefined) {
@@ -121,10 +121,7 @@ export function parametersFrom(
   }
   if (schema.description === undefined) {
     throw new Error(
-      undescribedSchemaMessage(
-        where === "path" ? "its params schema" : "its query schema",
-        context,
-      ),
+      undescribedSchemaMessage(`its ${where === "path" ? "params" : where} schema`, context),
     );
   }
   if (schema.description.kind !== "object") {
