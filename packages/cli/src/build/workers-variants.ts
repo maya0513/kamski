@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rm } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
-import type { Plugin } from "vite-plus";
-import type { KamskiConfig } from "@kamski-js/frontend/internal";
+import type { Plugin } from "vite";
+import type { KamskiConfig } from "@kamski-js/frontend/internal/build";
 import { isSkippedScanDirectory, scanFilesSkipping, stripQuery } from "./build-helpers.ts";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 

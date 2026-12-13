@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, readFile, readlink, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readlink, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import {
   frameworkCloudflarePath,
+  linkOrCopyTree,
   prepareWorkDir,
   restoreCloudflareState,
 } from "../src/server/cloudflare-files.ts";
@@ -44,5 +45,46 @@ describe("cloudflare directory stash and restore", () => {
     expect(await readlink(join(modulesDir, "pkg"))).toBe(join(".pnpm", "pkg"));
     expect(await readFile(join(modulesDir, "pkg", "index.js"), "utf8")).toContain("value = 1");
     expect(await readFile(join(cloudflareDir, ".dev.vars"), "utf8")).toBe("SECRET=value\n");
+  });
+});
+
+describe("linkOrCopyTree", () => {
+  it("hardlinks regular files and dereferences symlinks", async () => {
+    const root = await mkdtemp(join(here, ".tmp-")),
+      source = join(root, "dist"),
+      target = join(root, "assets");
+    await mkdir(join(source, "posts", "1"), { recursive: true });
+    await mkdir(join(source, "empty"), { recursive: true });
+    await writeFile(join(source, "index.html"), "<h1>home</h1>");
+    await writeFile(join(source, "posts", "1", "index.html"), "<h1>post</h1>");
+    await symlink(join(source, "index.html"), join(source, "alias.html"));
+    await symlink(join(source, "posts"), join(source, "posts-link"));
+    await linkOrCopyTree(source, target);
+    expect((await stat(join(target, "index.html"))).ino).toBe(
+      (await stat(join(source, "index.html"))).ino,
+    );
+    expect((await stat(join(target, "posts", "1", "index.html"))).ino).toBe(
+      (await stat(join(source, "posts", "1", "index.html"))).ino,
+    );
+    expect(await readFile(join(target, "alias.html"), "utf8")).toBe("<h1>home</h1>");
+    expect(await readFile(join(target, "posts-link", "1", "index.html"), "utf8")).toBe(
+      "<h1>post</h1>",
+    );
+    expect((await stat(join(target, "empty"))).isDirectory()).toBe(true);
+  });
+  it("copies when linking fails, as across filesystems", async () => {
+    const root = await mkdtemp(join(here, ".tmp-")),
+      source = join(root, "dist"),
+      target = join(root, "assets");
+    await mkdir(source, { recursive: true });
+    await writeFile(join(source, "index.html"), "<h1>home</h1>");
+    await linkOrCopyTree(source, target, async () => {
+      await Promise.resolve();
+      throw new Error("EXDEV: cross-device link not permitted");
+    });
+    expect(await readFile(join(target, "index.html"), "utf8")).toBe("<h1>home</h1>");
+    expect((await stat(join(target, "index.html"))).ino).not.toBe(
+      (await stat(join(source, "index.html"))).ino,
+    );
   });
 });

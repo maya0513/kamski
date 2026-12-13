@@ -1,4 +1,4 @@
-import type { KamskiConfig, StaticHeaderRule } from "@kamski-js/frontend/internal";
+import type { KamskiConfig, StaticHeaderRule } from "@kamski-js/frontend/internal/build";
 
 export function routeTypesSource(args: {
   pages: { pattern: string }[];

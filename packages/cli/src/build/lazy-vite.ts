@@ -1,4 +1,4 @@
-import type { build as viteBuild, loadConfigFromFile as viteLoadConfig } from "vite-plus";
+import type { build as viteBuild, loadConfigFromFile as viteLoadConfig } from "vite";
 
 export interface ViteModule {
   build: typeof viteBuild;
@@ -8,7 +8,7 @@ export interface ViteModule {
 let viteModulePromise: Promise<ViteModule> | null = null;
 
 export async function loadVite(): Promise<ViteModule> {
-  viteModulePromise ??= import("vite-plus");
+  viteModulePromise ??= import("vite");
   const loaded = await viteModulePromise;
   return loaded;
 }

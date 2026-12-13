@@ -10,10 +10,9 @@ import { writeFileWithDirs } from "@kamski-js/core/node";
 import {
   assertMessageDictionary,
   checkDictionaries,
-  type KamskiConfig,
   type MessageDictionaries,
-  type ResolvedI18nConfig,
-} from "@kamski-js/frontend/internal";
+} from "@kamski-js/frontend/internal/i18n";
+import type { KamskiConfig, ResolvedI18nConfig } from "@kamski-js/frontend/internal/build";
 
 export function i18nModuleSource(args: {
   config: ResolvedI18nConfig;

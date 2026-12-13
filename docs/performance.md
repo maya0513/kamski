@@ -1,6 +1,6 @@
 # Performance characteristics and how they are measured
 
-kamski's current performance characteristics, and how they are measured. The numbers below are the baseline measured on 2026-12-11 (see "Baseline measurement record") plus the first, second, and third tuning rounds measured the same day, the fourth round measured 2026-12-11 to 2026-12-12, the fifth, sixth, and seventh rounds measured 2026-12-12, the eighth round measured 2026-12-12 to 2026-12-13, and the ninth round measured 2026-12-13 (see "Tuning round 1 record", "Tuning round 2 record", "Tuning round 3 record", "Tuning round 4 record", "Tuning round 5 record", "Tuning round 6 record", "Tuning round 7 record", "Tuning round 8 record", and "Tuning round 9 record"), they are single-machine development-time numbers and are not a CI gate.
+kamski's current performance characteristics, and how they are measured. The numbers below are the baseline measured on 2026-12-11 (see "Baseline measurement record") plus the first, second, and third tuning rounds measured the same day, the fourth round measured 2026-12-11 to 2026-12-12, the fifth, sixth, and seventh rounds measured 2026-12-12, the eighth round measured 2026-12-12 to 2026-12-13, the ninth round measured 2026-12-13, and the tenth round measured 2026-12-13 (see "Tuning round 1 record", "Tuning round 2 record", "Tuning round 3 record", "Tuning round 4 record", "Tuning round 5 record", "Tuning round 6 record", "Tuning round 7 record", "Tuning round 8 record", "Tuning round 9 record", and "Tuning round 10 record"), they are single-machine development-time numbers and are not a CI gate.
 
 ## Measurement method and cautions
 
@@ -670,9 +670,49 @@ Semantic changes made for these numbers, stated plainly:
 - Sharing the cross-package store helpers (SQLite driver, schema-version, expiry tracker, D1 migration) was measured and left for a later round again, now with bundle numbers: the frontend main entry's transitive dist is 61,554 B and the backend `./internal` entry's is 52,002 B including the dispatch chunk, so importing the helpers through `./internal` would pull most of that into frontend-only bundles. A dedicated subpath avoids that, but the helpers split into a runtime-agnostic part (expiry tracker, schema-version, D1 migration, used by the frontend main entry on Cloudflare) and a Node-only part (the SQLite driver and schema, used only by the sqlite entries), so sharing needs two new subpath exports or a split that keeps `node:sqlite` out of the main entry. That public-surface decision belongs with its own review; the duplicated code is about 175 lines per package.
 - Markdown rendering inside content collection (about 23 ms of the 30.05 ms collection) stays as it is for the reasons recorded in round 8: worker parallelism has no stable worker entry in the bundled dist layout, and a rendered-output cache keyed by body content needs an invalidation story for renderer changes.
 
+## Tuning round 10 record (2026-12-13)
+
+The tenth round starts at commit `4af2176` and trims build-time and bundle costs: duplicate Preact copies in the client bundle, unused framework modules in the generated server entry, the framework surface the CLI loads at startup, the copy of the static output into the Cloudflare assets directory, and the Vite wrapper layer in the build and dev paths. Conditions: development ThinkPad, AMD Ryzen 7 7735HS, Node v26.15.0, pnpm 12.28.0. The before and after numbers below come from the same two measurement apps in the same session, before the round and after it: a static app with 101 pages and a runtime app with one counter island, an SSR page, and a JSON echo endpoint. Build times are medians of seven (static) and five (runtime) direct `kamski build` runs; throughput is autocannon with 20 connections, a 5-second warm-up, and an 8-second measurement, two rounds each. The machine's clock varies, so build and throughput absolutes move between sessions and the within-session ratios are the evidence.
+
+### Adopted changes
+
+- The client and server bundles and the dev server resolve `preact`, `preact/hooks`, `@preact/signals`, and `@preact/signals-core` with `resolve.dedupe`, so the framework's copy and the app's copy of Preact are one module in the output. The counter island's loaded client JS goes from 28,760 B raw / 10,195 B gzip to 18,678 B raw / 7,906 B gzip.
+- The generated server bundle tree-shakes framework modules with `moduleSideEffects: false`, the same treatment the client bundle already had, scoped to the framework packages' own roots derived from the build alias. App modules and dependency packages keep their side effects. A top-level audit of the framework packages found only pure initializers (constant tables, contexts, brands, and the queued-cookie registry, which is retained whenever its functions are used), so no module needed an exclusion. The static app's generated server entry goes from 131,021 B to 57,239 B and the runtime app's from 202,183 B to 128,519 B, and the markdown renderer is in neither bundle when no route uses it.
+- The frontend internal surface is split into narrow entries (`internal/build`, `internal/content`, `internal/dev`, `internal/i18n`, `internal/markdown`) beside the full `internal` entry, which re-exports them and keeps its previous names. The CLI imports the narrow entries, the generated content module imports `internal/content`, and markdown rendering loads on the first content entry that needs it, so a build without content collections does not load the markdown renderer. Importing the CLI build entry in a fresh process goes from about 145 ms to about 111 ms in this session, and the full internal entry still imports in about 138 ms for the paths that use it.
+- The Cloudflare assets directory is populated with hardlinks to the static output where the filesystem allows it, with a copy as the fallback per file, and symlinks in the output are dereferenced as before. Both trees are generated output of the same build, and each build regenerates the assets tree after writing the static output.
+- The CLI loads Vite through its `vite` dependency directly in the build path and the dev server, instead of through the `vite-plus` wrapper. Interleaved fresh-process imports measure about 266 ms for `vite` against about 285 ms for `vite-plus` in this session. The toolchain commands (`vp pack`, `vp check`, `vp test`) still run through Vite+.
+- The CSP nonce generator reuses one 16-byte buffer and encodes it in three-byte groups. Each nonce is still 128 fresh bits from `crypto.getRandomValues` in the same 22-character base64url form; the in-process median goes from 4.51 µs to 3.65 µs in this session.
+
+### Before and after
+
+| Case | Before | After |
+| --- | --- | --- |
+| Static build, 101 pages (median of 7) | 735 ms | 608 ms |
+| Runtime build (median of 5) | 727 ms | 608 ms |
+| Generated server entry, static app | 131,021 B | 57,239 B |
+| Generated server entry, runtime app | 202,183 B | 128,519 B |
+| Loaded client JS, counter island | 28,760 B raw / 10,195 B gzip | 18,678 B raw / 7,906 B gzip |
+| Cold start to first 200 (2 rounds) | 252 / 246 ms | 148 / 224 ms |
+| SSR throughput (2 rounds) | 7,941 / 7,162 rps | 7,999 / 7,651 rps |
+| JSON echo throughput (2 rounds) | 9,739 / 9,848 rps | 9,756 / 9,692 rps |
+| `generateCspNonce` (in-process median) | 4.51 µs | 3.65 µs |
+
+Throughput is in line with the before numbers at the same warm-up; the round's gains are in build time, bundle size, and cold start.
+
+Semantic changes made for these numbers, stated plainly:
+
+- The frontend package gains five internal subpath entries. The full `internal` entry keeps every previous name, and the generated content module now imports `createContentAccess` from `internal/content`.
+- The Cloudflare assets files are hardlinks to the static output files on the same filesystem. Editing a generated file in place in one tree changes the other tree until the next build regenerates both; a copy is used whenever linking fails, including across filesystems.
+
+### Trials measured and not adopted
+
+- Narrowing the client entry's re-export of the public surface to type-only names plus `defineIsland` produced a byte-identical client bundle, because the client bundle already tree-shakes framework modules, and build times were unchanged. The client and server entries keep exporting the same names, which the declaration tests pin.
+- Pooling CSP nonce bytes from one larger `getRandomValues` call measured about 0.83 µs per nonce and `crypto.randomUUID` about 0.48 µs, against 3.65 µs for the adopted form. They stay out for the reasons recorded in round 8: the pool holds future nonces in memory and repeats its sequence across a fork, and a UUID carries 122 random bits against the declared 128-bit nonce.
+- The SQLite session and page-cache stores already share the driver, schema migration, and expiry tracker through the core package, and the remaining store code is the session and page-cache domain logic itself, so there is no parallel implementation left to merge there.
+
 ## Current performance characteristics
 
-The values in this section are current as of tuning round 9 (2026-12-13, starting at commit `a8cdeeb`), after content collections, the feature removals and auxiliary API trim, OpenAPI auth and error reflection, page-cache tag generations, framework-generated CSP nonces, second-segment router indexing, and direct declared-CSP assembly. Where a value comes from an A/B harness rather than the mitata bench, that is stated.
+The values in this section are current as of tuning round 10 (2026-12-13, starting at commit `4af2176`), after content collections, the feature removals and auxiliary API trim, OpenAPI auth and error reflection, page-cache tag generations, framework-generated CSP nonces, second-segment router indexing, direct declared-CSP assembly, Preact deduplication in the client and server bundles, framework tree-shaking in the generated server entry, and the narrow internal entries the CLI loads. Where a value comes from an A/B harness rather than the mitata bench, that is stated.
 
 ### Matching and dispatch
 
@@ -714,7 +754,7 @@ The values in this section are current as of tuning round 9 (2026-12-13, startin
 - `kamski start` serves the last `kamski build` output (`.kamski/build-manifest.json` plus the generated server entry) and does not rebuild or import the build toolchain; without usable build output it fails immediately and names the remedy. Shop cold start to first response measured a 197 ms median at 72.6 MB idle RSS in round 6, against 741 ms and 271.7 MB for building in the serving process.
 - Client output is minified with rolldown's `output.minify` (because in a lib-format build `build.minify` does not take effect). Server-side output is not minified: readability of stack traces is preferred over byte count. Composition of the largest chunk (articles, no islands, measured by rendered module length): preact about 15.4 KB, signals-core about 7.0 KB, framework client about 5.7 KB, `@preact/signals` integration about 4.8 KB, serializer/island about 4.6 KB, preact hooks about 2.7 KB. The signals parts were pulled in only by the serializer's signal support, so they are now a lazy chunk of about 7.9 KB raw / 3.0 KB gzip, loaded only for signal props or by islands that import signals themselves; preact itself is now the dominant initial cost.
 
-## Tuning candidates (remaining after round 9)
+## Tuning candidates (remaining after round 10)
 
 1. **Cold-build image conversion.** Still the largest cold-build cost in image-using apps, substituted by the image cache on warm builds. Worker-thread parallelism measured real (catalog's 14 PNGs: 8.35 s sequential, about 4.9 s with 4 workers in a prototype), but the bundled `dist` layout has no stable sibling worker entry for the image code (the explicit `./internal` export added since round 2 carries no image-conversion entry), so adopting it needs an eval-string codec copy or a new internal export, plus its own failure and coverage surface. CI now caches generated images (and the Playwright browser), so the remaining exposure is a cold local build or a cache-miss CI run. Revisit if a stable worker entry appears for another reason, or if cold builds become a measured pain (many-image apps, frequent cache misses).
 2. **Serializer `JSON.parse` share.** Deserialize is 28 µs for the rich payload and most of it is parsing the encoded form. The remaining format levers were measured in round 2 and rejected: object entries as a record and eliding unshared ids both lost on the decode/encode side, and shorter tags trade wire-form readability for a few percent of parse time.

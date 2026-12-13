@@ -5,11 +5,8 @@ import { v } from "@kamski-js/core";
 import { bench, group, run } from "mitata";
 import { collectContentData, contentModuleSource } from "../src/build/content-collections.ts";
 import { parseYaml } from "../src/build/yaml.ts";
-import {
-  createContentAccess,
-  parseFrontmatter,
-  renderMarkdown,
-} from "@kamski-js/frontend/internal";
+import { createContentAccess } from "@kamski-js/frontend/internal/content";
+import { parseFrontmatter, renderMarkdown } from "@kamski-js/frontend/internal/markdown";
 import { defineCollection, defineCollections, reference } from "@kamski-js/frontend/content";
 
 const authorSchema = v.object({ beat: v.string(), name: v.string() });

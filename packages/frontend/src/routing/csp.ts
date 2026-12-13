@@ -23,30 +23,27 @@ const SOURCE_VALUE = /^[^\s;,]+$/u;
 
 const BASE64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
+const nonceBytes = new Uint8Array(16);
+
 export function generateCspNonce(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  let buffer = 0,
-    phase = 0,
+  crypto.getRandomValues(nonceBytes);
+  let group = 0,
+    count = 0,
     nonce = "";
-  for (const byte of bytes) {
-    buffer = buffer * 256 + byte;
-    if (phase === 0) {
-      nonce += BASE64URL.charAt(Math.floor(buffer / 4));
-      buffer %= 4;
-      phase = 1;
-    } else if (phase === 1) {
-      nonce += BASE64URL.charAt(Math.floor(buffer / 16) % 64);
-      buffer %= 16;
-      phase = 2;
-    } else {
-      nonce += BASE64URL.charAt(Math.floor(buffer / 64));
-      nonce += BASE64URL.charAt(buffer % 64);
-      buffer = 0;
-      phase = 0;
+  for (const byte of nonceBytes) {
+    group = group * 256 + byte;
+    count += 1;
+    if (count === 3) {
+      nonce +=
+        BASE64URL.charAt(Math.floor(group / 262_144)) +
+        BASE64URL.charAt(Math.floor(group / 4096) % 64) +
+        BASE64URL.charAt(Math.floor(group / 64) % 64) +
+        BASE64URL.charAt(group % 64);
+      group = 0;
+      count = 0;
     }
   }
-  return nonce + BASE64URL.charAt(buffer * 16);
+  return nonce + BASE64URL.charAt(Math.floor(group / 4)) + BASE64URL.charAt((group % 4) * 16);
 }
 
 function validateDirectives(value: unknown): CspDirectives {

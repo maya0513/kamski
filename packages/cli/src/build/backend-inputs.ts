@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { KamskiConfig } from "@kamski-js/frontend/internal";
+import type { KamskiConfig } from "@kamski-js/frontend/internal/build";
 import { scanFiles } from "./build-helpers.ts";
 import { frameworkBackendPaths, type FrameworkBackendPaths } from "./framework-paths.ts";
 

@@ -64,7 +64,7 @@ vi.mock("@prefresh/vite", () => ({
   },
 }));
 
-vi.mock("vite-plus", () => ({
+vi.mock("vite", () => ({
   createServer: async (config: { root: string }): Promise<object> => {
     await Promise.resolve();
     if (mocks.viteCreateError !== null) {
@@ -89,6 +89,7 @@ vi.mock("vite-plus", () => ({
 vi.mock("../src/build/framework-paths.ts", () => ({
   frameworkAlias: (): [] => [],
   frameworkEntries: (): object => ({}),
+  PREACT_DEDUPE: [],
 }));
 
 vi.mock("../src/server/cloudflare-files.ts", () => ({

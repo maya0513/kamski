@@ -3,11 +3,11 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   assertServerEntryModule,
-  createRouter,
   type FeedOutput,
   islandNameFromFile,
   type ServerEntryModule,
-} from "@kamski-js/frontend/internal";
+} from "@kamski-js/frontend/internal/build";
+import { createRouter } from "@kamski-js/frontend/internal/dev";
 import {
   bundleClientAssets,
   clientIslandFiles,

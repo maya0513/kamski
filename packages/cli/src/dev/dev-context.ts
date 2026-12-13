@@ -1,7 +1,8 @@
 import type { ServerResponse } from "node:http";
 import type { ListenOptions, ServerHandle } from "@kamski-js/core/node";
-import type { ViteDevServer } from "vite-plus";
-import type { KamskiConfig, Router, ServerEntryModule } from "@kamski-js/frontend/internal";
+import type { ViteDevServer } from "vite";
+import type { KamskiConfig, ServerEntryModule } from "@kamski-js/frontend/internal/build";
+import type { Router } from "@kamski-js/frontend/internal/dev";
 
 export type { ServerHandle } from "@kamski-js/core/node";
 

@@ -8,7 +8,13 @@ import { describe, expect, it } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
 import { scanFiles } from "../src/build/build-helpers.ts";
 import { islandEntrySource, loaderEntrySource } from "../src/build/entry-sources.ts";
-import { frameworkEntries } from "../src/build/framework-paths.ts";
+import {
+  frameworkAlias,
+  frameworkBackendPaths,
+  frameworkEntries,
+  frameworkModuleSideEffects,
+  frameworkRoots,
+} from "../src/build/framework-paths.ts";
 import { loadAppConfig } from "../src/build/prepare-build.ts";
 import type { ServerEntryModule } from "@kamski-js/frontend/internal";
 import { copyFixture, here } from "./fixture-helpers.ts";
@@ -65,6 +71,31 @@ describe("entry sources", () => {
     expect(island).toContain("export default def.definition.component;");
     expect(island).toContain("Counter.tsx");
     expect(island).not.toContain("@ts-nocheck");
+  });
+});
+
+describe("framework roots and module side effects", () => {
+  it("derives the frontend, core, and backend roots from the alias", () => {
+    const alias = frameworkAlias(frameworkEntries(), frameworkBackendPaths()),
+      roots = frameworkRoots(alias);
+    expect(roots).toHaveLength(3);
+    expect(roots.some((root) => root.endsWith(join("frontend", "src")))).toBe(true);
+    expect(roots.some((root) => root.endsWith(join("core", "src")))).toBe(true);
+    expect(roots.some((root) => root.endsWith(join("backend", "src")))).toBe(true);
+  });
+  it("marks only framework modules as side-effect free", () => {
+    const sideEffects = frameworkModuleSideEffects([
+      { find: "a", replacement: "/fw/frontend/src/client/client.ts" },
+      { find: "b", replacement: "/fw/frontend/src/sqlite/store.ts" },
+      { find: "c", replacement: "/fw/core/src/index.ts" },
+      { find: "d", replacement: "index" },
+    ]);
+    expect(sideEffects("/fw/frontend/src/render/render.ts")).toBe(false);
+    expect(sideEffects("/fw/frontend/src/internal.ts?query")).toBe(false);
+    expect(sideEffects("/fw/core/src/routing/match.ts")).toBe(false);
+    expect(sideEffects("/app/routes/index.tsx")).toBe(true);
+    expect(sideEffects("/fw/frontend-other/src/index.ts")).toBe(true);
+    expect(sideEffects("preact")).toBe(true);
   });
 });
 

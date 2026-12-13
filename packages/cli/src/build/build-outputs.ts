@@ -8,8 +8,12 @@ import {
   type KamskiConfig,
   navigationSpread,
   renderDocument,
-} from "@kamski-js/frontend/internal";
-import type { FrameworkAlias, FrameworkEntries } from "./framework-paths.ts";
+} from "@kamski-js/frontend/internal/build";
+import {
+  frameworkModuleSideEffects,
+  type FrameworkAlias,
+  type FrameworkEntries,
+} from "./framework-paths.ts";
 import type { OpenApiOptions } from "@kamski-js/core";
 import { stripQuery, type RenderedRoute } from "./build-helpers.ts";
 import {
@@ -315,12 +319,7 @@ export async function bundleClientAssets(args: {
             ...(args.minify ? { minify: true } : {}),
           },
           ...(args.minify
-            ? {
-                treeshake: {
-                  moduleSideEffects: (id: string): boolean =>
-                    !stripQuery(id).startsWith(`${frameworkRoot}/`),
-                },
-              }
+            ? { treeshake: { moduleSideEffects: frameworkModuleSideEffects(clientAlias) } }
             : {}),
         },
       },

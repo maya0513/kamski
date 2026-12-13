@@ -5,8 +5,8 @@ import {
   notFoundResponse as notFoundResponseShared,
   outcomeToResponse as outcomeToResponseShared,
   type PageResponseOptions,
-  type ServerEntryModule,
-} from "@kamski-js/frontend/internal";
+} from "@kamski-js/frontend/internal/dev";
+import type { ServerEntryModule } from "@kamski-js/frontend/internal/build";
 
 import type { DevState } from "./dev-context.ts";
 

@@ -1,6 +1,10 @@
 import { join } from "node:path";
-import type { Plugin } from "vite-plus";
-import type { FrameworkAlias } from "./framework-paths.ts";
+import type { Plugin } from "vite";
+import {
+  frameworkModuleSideEffects,
+  PREACT_DEDUPE,
+  type FrameworkAlias,
+} from "./framework-paths.ts";
 import { serverEntryTypesSource } from "./entry-sources.ts";
 import { loadVite } from "./lazy-vite.ts";
 import { writeFileWithDirs } from "@kamski-js/core/node";
@@ -37,7 +41,7 @@ export function baseViteOptions(root: string, alias: FrameworkAlias[]): Record<s
     logLevel: "warn",
     oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
     publicDir: false,
-    resolve: { alias },
+    resolve: { alias, dedupe: [...PREACT_DEDUPE] },
     root,
   };
 }
@@ -53,7 +57,14 @@ export async function buildServerBundle(args: {
   const { build: viteBuild } = await loadVite();
   const built = await viteBuild({
     ...baseViteOptions(args.root, args.alias),
-    build: { emptyOutDir: args.emptyOutDir ?? true, outDir: args.outDir, ssr: args.entry },
+    build: {
+      emptyOutDir: args.emptyOutDir ?? true,
+      outDir: args.outDir,
+      rolldownOptions: {
+        treeshake: { moduleSideEffects: frameworkModuleSideEffects(args.alias) },
+      },
+      ssr: args.entry,
+    },
     ssr: { external: ["@preact/signals", "@preact/signals-core"] },
     ...(args.plugins === undefined ? {} : { plugins: args.plugins }),
   });

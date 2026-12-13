@@ -7,10 +7,14 @@ import {
   type RenderAllItem,
   type RenderedRoute,
   type RenderMode,
-} from "@kamski-js/frontend/internal";
+} from "@kamski-js/frontend/internal/build";
 import { copyFileWithDirs, recordWritten, writeTrackedFile } from "@kamski-js/core/node";
 
-export type { EndpointSummary, RenderAllItem, RenderedRoute } from "@kamski-js/frontend/internal";
+export type {
+  EndpointSummary,
+  RenderAllItem,
+  RenderedRoute,
+} from "@kamski-js/frontend/internal/build";
 import type { OpenApiOptions } from "@kamski-js/core";
 
 export async function scanFiles(dir: string): Promise<string[]> {
