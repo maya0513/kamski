@@ -144,7 +144,9 @@ describe("createContentAccess", () => {
           { id: "a", collection: "posts", data: {} },
         ],
       }),
-    ).toThrow("duplicate entry id: a");
+    ).toThrow(
+      new Error('kamski content: collection "posts" has a duplicate entry id: a'),
+    );
   });
 });
 
@@ -253,7 +255,9 @@ describe("localized content access", () => {
           { id: "a", locale: "en", collection: "posts", data: {} },
         ],
       }),
-    ).toThrow("duplicate entry id: a (en)");
+    ).toThrow(
+      new Error('kamski content: collection "posts" has a duplicate entry id: a (en)'),
+    );
     const content = createContentAccess(
       {
         posts: [
@@ -265,6 +269,46 @@ describe("localized content access", () => {
       { ...options, missingContent: "fallback" },
     );
     expect(content.getCollection("posts", "ja").map((entry) => entry.id)).toEqual(["aaa", "zzz"]);
+  });
+
+  it("prefers the locale-less entry and caches localized selections", () => {
+    const content = createContentAccess(
+      {
+        posts: [
+          { id: "a", locale: "ja", collection: "posts", data: { title: "ja" } },
+          { id: "a", collection: "posts", data: { title: "plain" } },
+          { id: "b", locale: "en", collection: "posts", data: { title: "en" } },
+        ],
+      },
+      options,
+    );
+    expect(content.getEntry("posts", "a")?.data.title).toBe("plain");
+    const first = content.getCollection("posts", "ja");
+    expect(first.map((entry) => entry.id)).toEqual(["a"]);
+    expect(content.getCollection("posts", "ja")).toBe(first);
+  });
+
+  it("merges only default-locale fallbacks and keeps default order", () => {
+    const content = createContentAccess(
+      {
+        posts: [
+          { id: "zzz", locale: "en", collection: "posts", data: {} },
+          { id: "aaa", locale: "en", collection: "posts", data: {} },
+          { id: "mmm", locale: "ja", collection: "posts", data: {} },
+          { id: "bbb", locale: "de", collection: "posts", data: {} },
+        ],
+      },
+      { ...options, missingContent: "fallback" },
+    );
+    expect(content.getCollection("posts", "en").map((entry) => entry.id)).toEqual([
+      "zzz",
+      "aaa",
+    ]);
+    expect(content.getCollection("posts", "ja").map((entry) => entry.id)).toEqual([
+      "aaa",
+      "mmm",
+      "zzz",
+    ]);
   });
 
   it("rejects a non-string entry locale", () => {

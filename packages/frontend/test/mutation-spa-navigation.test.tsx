@@ -270,6 +270,24 @@ describe("install and uninstall listeners", () => {
     expect(seen).toEqual(["info"]);
     uninstall();
   });
+
+  it("installClientNavigation keeps the shell loading state at boot", async () => {
+    const { uninstall } = setup({
+      body: '<div data-kamski-client-root=""><p>shell loading</p></div>',
+      importModule: async () => ({
+        default: () => <main>items</main>,
+        page: {
+          load: async () => new Promise(() => {}),
+          loading: () => <p>loading items</p>,
+        },
+      }),
+      url: "/app/items",
+    });
+    await flush();
+    expect(document.body.textContent).toContain("shell loading");
+    expect(document.body.textContent).not.toContain("loading items");
+    uninstall();
+  });
 });
 
 describe("spa alternate links and pop scroll", () => {

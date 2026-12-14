@@ -68,7 +68,9 @@ describe("createClientPageRenderer render count", () => {
     });
     renderer.prefetch(match());
     await flush();
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    const shown = renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    expect(root.textContent).not.toContain("Loading");
+    await shown;
     expect(imports).toBe(1);
     expect(loadingRenders).toBe(0);
     expect(pageRenders).toBe(1);
@@ -174,8 +176,140 @@ describe("createClientPageRenderer render count", () => {
     });
     await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.querySelector('[role="alert"]')).not.toBeNull();
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    const reshown = renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    expect(root.textContent).toContain("Loading");
+    await reshown;
     expect(imports).toBe(2);
     expect(root.textContent).toContain("fixed");
+  });
+
+  it("keeps the standard loading node while a module without declared loading loads", async () => {
+    let resolveLoad!: (value: Record<string, never>) => void;
+    const renderer = createClientPageRenderer({
+      defaultTitle: "App",
+      importModule: async () => ({
+        default: () => <main>item</main>,
+        page: {
+          load: async (): Promise<Record<string, never>> =>
+            new Promise((resolve) => {
+              resolveLoad = resolve;
+            }),
+        },
+      }),
+      root,
+    });
+    const shown = renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    const loadingNode = root.firstChild;
+    expect(root.textContent).toContain("Loading");
+    await flush();
+    expect(root.firstChild).toBe(loadingNode);
+    resolveLoad({});
+    await shown;
+    expect(root.textContent).toContain("item");
+  });
+
+  it("shows declared loading on an initial show with an empty root", async () => {
+    let resolveLoad!: (value: Record<string, never>) => void;
+    const renderer = createClientPageRenderer({
+      defaultTitle: "App",
+      importModule: async () => ({
+        default: () => <main>item</main>,
+        page: {
+          load: async (): Promise<Record<string, never>> =>
+            new Promise((resolve) => {
+              resolveLoad = resolve;
+            }),
+          loading: () => <p>loading item</p>,
+        },
+      }),
+      root,
+    });
+    const shown = renderer.show(match(), {
+      initial: true,
+      onRedirect: vi.fn(),
+      url: "/items/7",
+    });
+    await flush();
+    expect(root.textContent).toContain("loading item");
+    resolveLoad({});
+    await shown;
+  });
+
+  it("does not focus the heading unless focus is declared", async () => {
+    const renderer = createClientPageRenderer({
+      defaultTitle: "App",
+      importModule: async () => ({
+        default: () => (
+          <main>
+            <h1>item</h1>
+          </main>
+        ),
+      }),
+      root,
+    });
+    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    expect(document.activeElement).not.toBe(root.querySelector("h1"));
+  });
+
+  it("keeps the module when load fails", async () => {
+    let imports = 0;
+    let loads = 0;
+    const renderer = createClientPageRenderer({
+      defaultTitle: "App",
+      importModule: async () => {
+        imports += 1;
+        return {
+          default: () => <main>item</main>,
+          page: {
+            load: async (): Promise<Record<string, never>> => {
+              loads += 1;
+              if (loads === 1) {
+                throw new Error("load failed");
+              }
+              return {};
+            },
+          },
+        };
+      },
+      root,
+    });
+    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    expect(imports).toBe(1);
+    expect(root.textContent).toContain("item");
+  });
+
+  it("shows the standard loading state while retrying an initial failure", async () => {
+    root.innerHTML = "<p>shell loading</p>";
+    let imports = 0;
+    let resolveImport!: (value: unknown) => void;
+    const renderer = createClientPageRenderer({
+      defaultTitle: "App",
+      importModule: async () => {
+        imports += 1;
+        if (imports === 1) {
+          throw new Error("chunk gone");
+        }
+        return new Promise((resolve) => {
+          resolveImport = resolve;
+        });
+      },
+      root,
+    });
+    await renderer.show(match(), {
+      initial: true,
+      onRedirect: vi.fn(),
+      url: "/items/7",
+    });
+    const retry = root.querySelector("button");
+    expect(retry).not.toBeNull();
+    retry?.click();
+    await flush();
+    expect(root.textContent).toContain("Loading");
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    resolveImport({ default: () => <main>back</main> });
+    await flush();
+    expect(root.textContent).toContain("back");
   });
 });

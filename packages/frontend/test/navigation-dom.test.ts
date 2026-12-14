@@ -87,6 +87,55 @@ describe("syncAlternateLinks", () => {
     expect(added.getAttribute("href")).toBe("/ja/app/items/9");
   });
 
+  it("rescans when the path sequence breaks or no switcher was found", () => {
+    setupLinks();
+    syncAlternateLinks("/app/items", "/app/items/7", i18n);
+    const added = document.createElement("a");
+    added.setAttribute("hreflang", "ja");
+    added.setAttribute("href", "/ja/guide");
+    document.body.append(added);
+    syncAlternateLinks("/guide", "/app/items/8", i18n);
+    expect(added.getAttribute("href")).toBe("/ja/app/items/8");
+    document.body.innerHTML = "";
+    syncAlternateLinks("/app/items/8", "/app/items/9", i18n);
+    const late = document.createElement("a");
+    late.setAttribute("hreflang", "ja");
+    late.setAttribute("href", "/ja/app/items/9");
+    document.body.append(late);
+    syncAlternateLinks("/app/items/9", "/app/items/10", i18n);
+    expect(late.getAttribute("href")).toBe("/ja/app/items/10");
+  });
+
+  it("writes an href only when it changes", () => {
+    setupLinks();
+    syncAlternateLinks("/app/items", "/app/items/7", i18n);
+    const anchor = document.querySelector('a[hreflang="ja"]') as HTMLAnchorElement;
+    const link = document.head.querySelector('link[hreflang="ja"]') as HTMLLinkElement;
+    let anchorWrites = 0;
+    let linkWrites = 0;
+    let anchorValue = anchor.href;
+    let linkValue = link.href;
+    Object.defineProperty(anchor, "href", {
+      get: () => anchorValue,
+      set: (value: string) => {
+        anchorWrites += 1;
+        anchorValue = value;
+        anchor.setAttribute("href", value);
+      },
+    });
+    Object.defineProperty(link, "href", {
+      get: () => linkValue,
+      set: (value: string) => {
+        linkWrites += 1;
+        linkValue = value;
+        link.setAttribute("href", value);
+      },
+    });
+    syncAlternateLinks("/app/items/7", "/app/items/7", i18n);
+    expect(anchorWrites).toBe(0);
+    expect(linkWrites).toBe(0);
+  });
+
   it("leaves links alone without i18n, a previous page, or a localizable target", () => {
     setupLinks();
     syncAlternateLinks("/app/items", "/app/items/7", undefined);

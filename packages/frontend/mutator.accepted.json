@@ -19,13 +19,25 @@
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/router.ts:74:22 \"%\" -> \"\""
   },
+  "14qaeusube0": {
+    "reason": "等価: locale ごとの href キャッシュは再計算しても同じ文字列を返すため、観測できる差は計算量だけ",
+    "where": "src/client/navigation-dom.ts:222:9 href === undefined -> true"
+  },
   "15hj38vtw2w": {
     "reason": "等価: push の遷移では restore が常に undefined であり、push 判定の変異は scrollFor の引数を変えない",
     "where": "src/client/navigation.ts:182:20 push -> false"
   },
+  "1azxzgp3poe": {
+    "reason": "等価: prefetch の catch の戻り値は使われないため null と undefined は観測できない",
+    "where": "src/client/spa.ts:228:34 null -> undefined"
+  },
   "1b4rpdppt9e": {
     "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
     "where": "src/client/navigation-dom.ts:56:7 first > 127 && raw.trimStart() !== raw -> (first > 127 || raw.trimStart() !== raw)"
+  },
+  "1bbxno9qyqf": {
+    "reason": "等価: 合流後の id は重複しないため、比較が等しくなる入力が無く <= と < は同じ順序を返す",
+    "where": "src/content/access.ts:209:33 a.id < b.id -> a.id <= b.id"
   },
   "1bt7i47bh2w": {
     "reason": "等価: 合計バイト数の条件が成り立てば bytes は上限以下であり、bytes 側の条件は冗長である。bytes が上限を超える場合は合計条件が必ず偽になり高速経路に入らない",
@@ -263,6 +275,10 @@
     "reason": "等価: 候補が空のとき早期 return を外しても空の候補列を走査して null を返すため、照合結果は同じである（性能のみ）",
     "where": "src/routing/router.ts:211:27 { return null; } -> {}"
   },
+  "6azutbzqgd": {
+    "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無は観測できない",
+    "where": "src/client/spa.ts:218:17 await pending -> pending"
+  },
   "6zvz8wb5w6": {
     "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
     "where": "src/routing/router.ts:77:7 INVALID_ESCAPE.test(part) -> false"
@@ -378,6 +394,10 @@
   "ubx6e2ag5k": {
     "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
     "where": "src/client/navigation-dom.ts:56:7 first > 127 && raw.trimStart() !== raw -> true"
+  },
+  "vm5uqufmaj": {
+    "reason": "等価: locale ごとの href キャッシュは再計算しても同じ文字列を返すため、観測できる差は計算量だけ",
+    "where": "src/client/navigation-dom.ts:224:7 hrefByLocale.set(locale, href); -> ;"
   },
   "vxl6iv8amo": {
     "reason": "等価: null ノードを Provider で包んでも何も描画されないため観測できない",
