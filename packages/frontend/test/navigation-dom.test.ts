@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vite-plus/test";
-import { syncAlternateLinks } from "../src/client/navigation-dom.ts";
+import { sanitizeDocument, syncAlternateLinks } from "../src/client/navigation-dom.ts";
 
 const i18n = { defaultLocale: "en", locales: ["en", "ja"], prefixDefaultLocale: false };
 

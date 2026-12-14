@@ -139,6 +139,23 @@ describe("matchClientRoute", () => {
     );
     expect(matchClientRoute(routes, "/about", { i18n: prefixed, lang: "en" })).toBeNull();
     expect(splitClientLocale("/", "en", prefixed)).toBeNull();
+    expect(splitClientLocale("//ja//app//x/", "en", i18n)).toEqual({
+      locale: "ja",
+      path: "/app/x",
+    });
+    expect(splitClientLocale("/ja/", "en", i18n)).toEqual({ locale: "ja", path: "/" });
+    expect(splitClientLocale("/ja//", "en", i18n)).toEqual({ locale: "ja", path: "/" });
+    expect(splitClientLocale("/ja/app/", "en", i18n)).toEqual({ locale: "ja", path: "/app" });
+    expect(splitClientLocale("", "en", i18n)).toEqual({ locale: "en", path: "" });
+    expect(splitClientLocale("", "en", prefixed)).toBeNull();
+  });
+
+  it("matches the same table repeatedly with the same result", () => {
+    for (let i = 0; i < 3; i += 1) {
+      expect(
+        matchClientRoute(routes, "/app/items/42", { i18n: undefined, lang: "en" })?.params,
+      ).toEqual({ id: "42" });
+    }
   });
 });
 

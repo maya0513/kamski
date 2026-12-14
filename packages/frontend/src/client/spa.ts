@@ -294,28 +294,24 @@ export function createClientPageRenderer(options: ClientPageRendererOptions): Cl
       }
       if (outcome.kind === "notfound") {
         syncHead(options.defaultTitle);
-        const declared = declaredComponent(mod, "notFound");
-        if (declared !== undefined) {
-          try {
-            renderWithManifest(h(declared, baseProps), options.root, options.imageManifest);
-            return;
-          } catch {
-            render(null, options.root);
-          }
+        if (
+          renderDeclared({
+            field: "notFound",
+            imageManifest: options.imageManifest,
+            mod,
+            props: baseProps,
+            root: options.root,
+          })
+        ) {
+          return;
         }
         render(h("div", null, h("p", null, "not found")), options.root);
         return;
       }
       const props = { ...outcome.props, ...baseProps };
-      const headProps = {
-        ...outcome.props,
-        locale: match.locale,
-        params: match.params,
-        pathname: match.pathname,
-      };
       syncHead(
-        resolveTitle(mod, headProps, options.defaultTitle),
-        resolveMeta(mod, headProps, match.route.pattern),
+        resolveTitle(mod, props, options.defaultTitle),
+        resolveMeta(mod, props, match.route.pattern),
       );
       renderWithManifest(h(mod.default, props), options.root, options.imageManifest);
     } catch (error) {

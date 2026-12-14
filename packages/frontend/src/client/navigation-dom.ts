@@ -158,17 +158,16 @@ export function syncAlternateLinks(
       link.href = href.href;
     }
   }
+  if (previousPath === undefined) {
+    return;
+  }
   for (const anchor of document.body.querySelectorAll<HTMLAnchorElement>("a[href][hreflang]")) {
-    const locale = anchor.getAttribute("hreflang") as string,
-      href = new URL(anchor.href, globalThis.location.href),
-      anchorSplit = splitClientLocale(href.pathname, i18n.defaultLocale, i18n);
-    if (
-      i18n.locales.includes(locale) &&
-      href.origin === globalThis.location.origin &&
-      anchorSplit !== null &&
-      anchorSplit.path === previousPath
-    ) {
-      anchor.href = `${localizedClientPath(split.path, locale, i18n)}${target.search}${target.hash}`;
+    const locale = anchor.getAttribute("hreflang") as string;
+    if (i18n.locales.includes(locale) && anchor.origin === globalThis.location.origin) {
+      const anchorSplit = splitClientLocale(anchor.pathname, i18n.defaultLocale, i18n);
+      if (anchorSplit?.path === previousPath) {
+        anchor.href = `${localizedClientPath(split.path, locale, i18n)}${target.search}${target.hash}`;
+      }
     }
   }
 }

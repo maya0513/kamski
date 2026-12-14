@@ -3,6 +3,7 @@
 Run with `vp run bench` (or `node bench/<name>.bench.ts`). The runner is [mitata](https://github.com/evanwashere/mitata). The bench targets are decided from the processing the framework actually performs per request / per page.
 
 - **router** — pattern matching is on the path of every dynamic request. Includes a full match containing a rest segment, the pass-through case for broken % encodings, and scale cases (502 and 5,002 routes: last static hit, param after the statics, and miss)
+- **client route table** — in the router bench file: matching a click, prefetch hover, or popstate against the generated route table, with and without a locale prefix
 - **serializer** — every island's props pass through this twice (encoded on the server, decoded in the browser)
 - **render** — SSR is the product itself. The baseline is plain `preact-render-to-string`, so the framework's addition is visible
 - **runtime** — each stage of one request through the integrated handler (backend table lookup → static resolution → dynamic page rendering). Static resolution uses an in-memory stub, so only the core's addition is seen

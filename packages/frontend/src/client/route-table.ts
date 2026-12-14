@@ -1,5 +1,5 @@
 import type { ClientRoute } from "../routing/navigation.ts";
-import { matchPattern, sortByPattern } from "../routing/router.ts";
+import { createRouter, type Router } from "../routing/router.ts";
 
 export type { ClientRoute } from "../routing/navigation.ts";
 
@@ -24,26 +24,54 @@ export function splitClientLocale(
   if (i18n === undefined) {
     return { locale: lang, path: pathname };
   }
-  const segments = pathname.split("/").filter((segment) => segment !== ""),
-    [first] = segments,
+  let start = 0;
+  while (start < pathname.length && pathname[start] === "/") {
+    start += 1;
+  }
+  let end = pathname.indexOf("/", start);
+  if (end === -1) {
+    end = pathname.length;
+  }
+  const restStart = end,
+    first = pathname.slice(start, end),
+    firstLower = first.toLowerCase(),
     matched =
-      first === undefined
-        ? undefined
-        : i18n.locales.find((locale) => locale.toLowerCase() === first.toLowerCase());
+      first === "" ? undefined : i18n.locales.find((locale) => locale.toLowerCase() === firstLower);
+  if (matched !== undefined && first !== matched) {
+    return null;
+  }
   if (matched !== undefined) {
-    if (first !== matched) {
-      return null;
-    }
     if (matched === i18n.defaultLocale && !i18n.prefixDefaultLocale) {
       return null;
     }
-    const rest = segments.slice(1);
-    return { locale: matched, path: rest.length === 0 ? "/" : `/${rest.join("/")}` };
+    const rest = pathname.slice(restStart);
+    if (rest === "" || rest === "/") {
+      return { locale: matched, path: "/" };
+    }
+    if (!rest.includes("//") && !rest.endsWith("/")) {
+      return { locale: matched, path: rest };
+    }
+    const joined = rest
+      .split("/")
+      .filter((segment) => segment !== "")
+      .join("/");
+    return { locale: matched, path: joined === "" ? "/" : `/${joined}` };
   }
   if (i18n.prefixDefaultLocale) {
     return null;
   }
   return { locale: i18n.defaultLocale, path: pathname };
+}
+
+const routerByRoutes = new WeakMap<readonly ClientRoute[], Router<ClientRoute>>();
+
+function routerFor(routes: readonly ClientRoute[]): Router<ClientRoute> {
+  let router = routerByRoutes.get(routes);
+  if (router === undefined) {
+    router = createRouter(routes.map((route) => ({ pattern: route.pattern, value: route })));
+    routerByRoutes.set(routes, router);
+  }
+  return router;
 }
 
 export function matchClientRoute(
@@ -55,14 +83,10 @@ export function matchClientRoute(
   if (split === null) {
     return null;
   }
-  const sorted = sortByPattern([...routes]);
-  for (const route of sorted) {
-    const params = matchPattern(route.pattern, split.path);
-    if (params !== null) {
-      return { locale: split.locale, params, pathname: split.path, route };
-    }
-  }
-  return null;
+  const found = routerFor(routes).match(split.path);
+  return found === null
+    ? null
+    : { locale: split.locale, params: found.params, pathname: split.path, route: found.value };
 }
 
 export function isSpaRoute(match: ClientRouteMatch | null): boolean {
