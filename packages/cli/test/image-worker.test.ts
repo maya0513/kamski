@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig } from "@kamski-js/frontend/internal";
 import { imageWorkerCount, imageWorkerUrl, runWorkerPool } from "../src/build/image-pool.ts";
+import { runImageWorkerTask } from "../src/build/image-variants.ts";
 import { makeImageApp, runGenerate } from "./image-helpers.ts";
 
 async function makePngApp(names: string[]): Promise<string> {
@@ -47,6 +48,22 @@ describe("generateImages with worker parallelism", () => {
     const { files } = await runGenerate(root, resolveConfig({ images: { widths: [4] } }));
     expect(files).toContain("images/only-4w.webp");
   });
+});
+
+it("runs one image task directly", async () => {
+  const root = await makePngApp(["hero.png"]);
+  const stagingDir = join(root, "staging");
+  const generated = await runImageWorkerTask({
+    file: "hero.png",
+    format: "png",
+    quality: 80,
+    sourcePath: join(root, "images", "hero.png"),
+    stagingDir,
+    widths: [4],
+  });
+  expect(generated.files).toContain("images/hero-4w.webp");
+  expect(generated.entry.width).toBeGreaterThan(4);
+  expect(existsSync(join(stagingDir, "images", "hero-4w.webp"))).toBe(true);
 });
 
 describe("image worker pool", () => {

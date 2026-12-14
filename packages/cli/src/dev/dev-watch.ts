@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
-import { extname, join, relative, sep } from "node:path";
+import { basename, extname, join, relative, sep } from "node:path";
 import { isSkippedScanDirectory, scanFilesSkipping } from "../build/build-helpers.ts";
 import type { DevContext } from "./dev-context.ts";
 
@@ -86,8 +86,7 @@ export type WatchChangeKind = "hmr" | "structural";
 
 function isClientGraphFile(ctx: DevContext, rel: string, file: string): boolean {
   const { config } = ctx,
-    parts = rel.split(sep),
-    base = parts.at(-1) ?? "",
+    base = basename(rel),
     excludedDirs = [
       config.endpointsDir,
       config.feedsDir,
