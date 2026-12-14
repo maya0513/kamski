@@ -17,10 +17,13 @@ export default defineConfig({
     "src/build/content-validate.ts",
     "src/build/generated-sources.ts",
     "src/build/headers-file.ts",
+    "src/build/image-pool.ts",
+    "src/build/image-variants.ts",
     "src/build/page-cache-source.ts",
     "src/build/sitemap.ts",
     "src/build/workers-variants.ts",
     "src/build/yaml.ts",
     "src/dev/dev-module-rewrite.ts",
+    "src/dev/dev-watch.ts",
   ],
 });

@@ -12,6 +12,7 @@ export default defineConfig({
   concurrency: 4,
   include: [
     "src/bindings.ts",
+    "src/d1-migration.ts",
     "src/expiry-tracker.ts",
     "src/hooks.ts",
     "src/media-type.ts",

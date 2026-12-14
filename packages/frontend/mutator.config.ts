@@ -14,10 +14,12 @@ export default defineConfig({
   include: [
     "src/client/navigation-dom.ts",
     "src/client/navigation.ts",
+    "src/client/server-client.ts",
     "src/client/route-table.ts",
     "src/client/spa.ts",
     "src/content/access.ts",
     "src/content/declare.ts",
+    "src/render/markdown.ts",
     "src/routing/csp.ts",
     "src/routing/load.ts",
     "src/routing/navigation.ts",
