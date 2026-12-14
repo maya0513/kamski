@@ -174,6 +174,19 @@ function localizedClientPath(path: string, locale: string, i18n: ClientI18n): st
   return path === "/" ? `/${locale}` : `/${locale}${path}`;
 }
 
+interface SwitcherAnchor {
+  anchor: HTMLAnchorElement;
+  locale: string;
+}
+
+interface SwitcherCache {
+  anchors: SwitcherAnchor[];
+  i18n: ClientI18n;
+  targetPath: string;
+}
+
+let switcherCache: SwitcherCache | null = null;
+
 export function syncAlternateLinks(
   previousPath: string | undefined,
   targetUrl: string,
@@ -195,21 +208,51 @@ export function syncAlternateLinks(
     if (i18n.locales.includes(locale)) {
       const href = new URL(link.href, globalThis.location.href);
       href.pathname = localizedClientPath(split.path, locale, i18n);
-      link.href = href.href;
+      if (link.href !== href.href) {
+        link.href = href.href;
+      }
     }
   }
   if (previousPath === undefined) {
     return;
   }
+  const hrefByLocale = new Map<string, string>();
+  const hrefFor = (locale: string): string => {
+    let href = hrefByLocale.get(locale);
+    if (href === undefined) {
+      href = `${localizedClientPath(split.path, locale, i18n)}${target.search}${target.hash}`;
+      hrefByLocale.set(locale, href);
+    }
+    return href;
+  };
+  const cached = switcherCache;
+  if (
+    cached?.i18n === i18n &&
+    cached.targetPath === previousPath &&
+    cached.anchors.length > 0 &&
+    cached.anchors.every((entry) => entry.anchor.isConnected)
+  ) {
+    for (const entry of cached.anchors) {
+      const href = hrefFor(entry.locale);
+      if (entry.anchor.getAttribute("href") !== href) {
+        entry.anchor.href = href;
+      }
+    }
+    cached.targetPath = split.path;
+    return;
+  }
+  const anchors: SwitcherAnchor[] = [];
   for (const anchor of document.body.querySelectorAll<HTMLAnchorElement>("a[href][hreflang]")) {
     const locale = anchor.getAttribute("hreflang") as string;
     if (i18n.locales.includes(locale) && anchor.origin === globalThis.location.origin) {
       const anchorSplit = splitClientLocale(anchor.pathname, i18n.defaultLocale, i18n);
       if (anchorSplit?.path === previousPath) {
-        anchor.href = `${localizedClientPath(split.path, locale, i18n)}${target.search}${target.hash}`;
+        anchors.push({ anchor, locale });
+        anchor.href = hrefFor(locale);
       }
     }
   }
+  switcherCache = { anchors, i18n, targetPath: split.path };
 }
 
 export function focusElement(element: Element): void {

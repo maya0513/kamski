@@ -69,6 +69,24 @@ describe("syncAlternateLinks", () => {
     );
   });
 
+  it("reuses the switcher anchors found by the previous transition", () => {
+    setupLinks();
+    syncAlternateLinks("/app/items", "/app/items/7", i18n);
+    const added = document.createElement("a");
+    added.setAttribute("hreflang", "ja");
+    added.setAttribute("href", "/ja/app/items/7");
+    document.body.append(added);
+    syncAlternateLinks("/app/items/7", "/app/items/8", i18n);
+    expect(document.querySelector('a[hreflang="ja"]')?.getAttribute("href")).toBe(
+      "/ja/app/items/8",
+    );
+    expect(added.getAttribute("href")).toBe("/ja/app/items/7");
+    added.setAttribute("href", "/ja/app/items/8");
+    document.querySelector('a[hreflang="en"]')?.remove();
+    syncAlternateLinks("/app/items/8", "/app/items/9", i18n);
+    expect(added.getAttribute("href")).toBe("/ja/app/items/9");
+  });
+
   it("leaves links alone without i18n, a previous page, or a localizable target", () => {
     setupLinks();
     syncAlternateLinks("/app/items", "/app/items/7", undefined);
