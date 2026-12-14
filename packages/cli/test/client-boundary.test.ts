@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   assertClientImport,
+  assertClientModule,
+  clientBoundaryOptions,
   clientBoundaryPlugin,
   type ClientBoundaryOptions,
 } from "../src/build/client-boundary.ts";
@@ -171,6 +173,205 @@ describe("assertClientImport generated modules", () => {
   });
 });
 
+describe("resolved server-only paths", () => {
+  const alias = [
+    { find: "@kamski-js/frontend/client", replacement: "/fw/frontend/src/client/client.ts" },
+    { find: /^@kamski-js\/backend$/u, replacement: "/fw/backend/src/index.ts" },
+    { find: /^@kamski-js\/frontend\/node$/u, replacement: "/fw/frontend/src/server/node.ts" },
+    {
+      find: /^@kamski-js\/frontend\/sqlite$/u,
+      replacement: "/fw/frontend/src/sqlite/store.ts",
+    },
+    { find: /^@kamski-js\/frontend\/internal$/u, replacement: "/fw/frontend/src/internal.ts" },
+    {
+      find: /^@kamski-js\/frontend\/internal\/content$/u,
+      replacement: "/fw/frontend/src/internal/content.ts",
+    },
+    { find: /^@kamski-js\/core\/node$/u, replacement: "/fw/core/src/node.ts" },
+    { find: /^@kamski-js\/core\/sqlite$/u, replacement: "/fw/core/src/sqlite.ts" },
+  ];
+  const derived = clientBoundaryOptions(options, alias);
+
+  function checkDerived(source: string): void {
+    assertClientImport({ importer: "/app/routes/app.tsx", options: derived, source });
+  }
+
+  it("rejects alias-resolved backend and server entry paths in both layouts", () => {
+    expect(() => {
+      checkDerived("/fw/backend/src/index.ts");
+    }).toThrow("resolved path is a server-only entry point");
+    expect(() => {
+      checkDerived("/fw/backend/dist/env.js");
+    }).toThrow("server-only");
+    expect(() => {
+      checkDerived("../../fw/backend/src/env.ts");
+    }).toThrow("server-only");
+    expect(() => {
+      checkDerived("/fw/frontend/src/server/cloudflare.ts");
+    }).toThrow("server-only");
+    expect(() => {
+      checkDerived("/fw/frontend/dist/server/node.js");
+    }).toThrow("server-only");
+    expect(() => {
+      checkDerived("/fw/frontend/dist/sqlite/store.js");
+    }).toThrow("server-only");
+    expect(() => {
+      checkDerived("/fw/frontend/src/internal/build.ts");
+    }).toThrow("server-only");
+    expect(() => {
+      checkDerived("/fw/frontend/src/internal.ts");
+    }).toThrow("server-only");
+    expect(() => {
+      checkDerived("/fw/core/src/node.ts");
+    }).toThrow("server-only");
+    expect(() => {
+      checkDerived("/fw/core/dist/sqlite.js");
+    }).toThrow("server-only");
+    expect(() => {
+      checkDerived("/fw/core/src/node");
+    }).toThrow("server-only");
+  });
+
+  it("allows the internal content entry and browser framework entries", () => {
+    expect(() => {
+      checkDerived("/fw/frontend/src/internal/content.ts");
+    }).not.toThrow();
+    expect(() => {
+      checkDerived("/fw/frontend/dist/internal/content.js");
+    }).not.toThrow();
+    expect(() => {
+      checkDerived("/fw/core/src/index.ts");
+    }).not.toThrow();
+    expect(() => {
+      checkDerived("/fw/frontend/src/index.ts");
+    }).not.toThrow();
+  });
+
+  it("derives the same paths from a dist layout and from string alias entries", () => {
+    const dist = clientBoundaryOptions(options, [
+      { find: "@kamski-js/backend", replacement: "/opt/backend/dist/index.js" },
+    ]);
+    expect(() => {
+      assertClientImport({
+        importer: "/app/routes/app.tsx",
+        options: dist,
+        source: "/opt/backend/src/env.ts",
+      });
+    }).toThrow("server-only");
+    const plain = clientBoundaryOptions(options, [
+      { find: "@kamski-js/backend", replacement: "/opt/backend/index.js" },
+    ]);
+    expect(() => {
+      assertClientImport({
+        importer: "/app/routes/app.tsx",
+        options: plain,
+        source: "/opt/backend/env.js",
+      });
+    }).toThrow("server-only");
+    const empty = clientBoundaryOptions(options, []);
+    expect(empty.serverOnlyPaths).toEqual([]);
+    expect(empty.allowedPaths).toEqual([]);
+  });
+
+  it("rejects deep imports into the framework packages under node_modules", () => {
+    expect(() => {
+      check("/app/node_modules/@kamski-js/backend/dist/index.js");
+    }).toThrow("server-only");
+    expect(() => {
+      check("/app/node_modules/@kamski-js/frontend/dist/sqlite/store.js");
+    }).toThrow("server-only");
+    expect(() => {
+      check("/app/node_modules/@kamski-js/core/dist/node.js");
+    }).toThrow("server-only");
+    expect(() => {
+      check("/app/node_modules/@kamski-js/core/src/sqlite.ts");
+    }).toThrow("server-only");
+    expect(() => {
+      check("/app/node_modules/@kamski-js/frontend/dist/internal/build.js");
+    }).toThrow("server-only");
+    expect(() => {
+      check("/app/node_modules/@kamski-js/frontend/dist/internal.js");
+    }).toThrow("server-only");
+    expect(() => {
+      check("/app/node_modules/@kamski-js/frontend/dist/internal/content.js");
+    }).not.toThrow();
+  });
+});
+
+describe("environment and embedding imports", () => {
+  it("rejects environment files in every import form", () => {
+    expect(() => {
+      check("../.env");
+    }).toThrow("environment files stay on the server");
+    expect(() => {
+      check("../.env.local?raw");
+    }).toThrow("environment files");
+    expect(() => {
+      check("../.dev.vars");
+    }).toThrow("environment files");
+    expect(() => {
+      check("../.dev.vars.local?url");
+    }).toThrow("environment files");
+  });
+
+  it("rejects raw, url, and inline imports of code files", () => {
+    expect(() => {
+      check("./helper.ts?raw");
+    }).toThrow("embed the file contents");
+    expect(() => {
+      check("./data.json?inline");
+    }).toThrow("embed the file contents");
+    expect(() => {
+      check("./helper.ts?url");
+    }).toThrow("embed the file contents");
+    expect(() => {
+      check("./helper.ts?import&raw");
+    }).toThrow("embed the file contents");
+  });
+
+  it("allows raw text content and ordinary module imports", () => {
+    expect(() => {
+      check("./guide.md?raw");
+    }).not.toThrow();
+    expect(() => {
+      check("./note.txt?url");
+    }).not.toThrow();
+    expect(() => {
+      check("./helper.ts?import");
+    }).not.toThrow();
+    expect(() => {
+      check("./helper.ts");
+    }).not.toThrow();
+  });
+
+  it("rejects environment reads in browser modules", () => {
+    expect(() => {
+      assertClientModule({ code: "console.log(import.meta.env.MODE);", id: "/app/routes/x.tsx" });
+    }).toThrow("must not read environment values (import.meta.env in /app/routes/x.tsx)");
+    expect(() => {
+      assertClientModule({ code: "console.log(process.env.SECRET);", id: "/shared/x.ts?import" });
+    }).toThrow("process.env in /shared/x.ts");
+  });
+
+  it("leaves dependencies, data, and clean modules alone", () => {
+    expect(() => {
+      assertClientModule({
+        code: "console.log(process.env.NODE_ENV);",
+        id: "/app/node_modules/pkg/index.js",
+      });
+    }).not.toThrow();
+    expect(() => {
+      assertClientModule({ code: "process.env", id: "/app/data.json" });
+    }).not.toThrow();
+    expect(() => {
+      assertClientModule({ code: "process.env", id: "/app/style.css" });
+    }).not.toThrow();
+    expect(() => {
+      assertClientModule({ code: "export const value = 1;", id: "/app/routes/x.tsx" });
+    }).not.toThrow();
+  });
+});
+
 describe("clientBoundaryPlugin", () => {
   it("checks every resolution and otherwise defers to the bundler", () => {
     const plugin = clientBoundaryPlugin(options);
@@ -180,5 +381,10 @@ describe("clientBoundaryPlugin", () => {
     expect(() => resolveId.call(plugin, "node:os", "/app/routes/app.tsx")).toThrow(
       "Node.js builtin",
     );
+    const transform = plugin.transform as (code: string, id: string) => unknown;
+    expect(transform.call(plugin, "export const value = 1;", "/app/routes/app.tsx")).toBeNull();
+    expect(() =>
+      transform.call(plugin, "console.log(import.meta.env);", "/app/routes/app.tsx"),
+    ).toThrow("must not read environment values");
   });
 });

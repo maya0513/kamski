@@ -9,7 +9,11 @@ import {
   type PageDeclarationSummary,
 } from "@kamski-js/frontend/internal/build";
 import { recordWritten, writeFileWithDirs } from "@kamski-js/core/node";
-import { clientBoundaryPlugin, type ClientBoundaryOptions } from "./client-boundary.ts";
+import {
+  clientBoundaryOptions,
+  clientBoundaryPlugin,
+  type ClientBoundaryOptions,
+} from "./client-boundary.ts";
 import {
   clientEntrySibling,
   islandEntrySource,
@@ -130,7 +134,8 @@ export async function bundleClientAssets(args: {
     ],
     clientBuild = (await viteBuild({
       ...baseViteOptions(args.root, clientAlias),
-      plugins: [clientBoundaryPlugin(args.boundary)],
+      envPrefix: [],
+      plugins: [clientBoundaryPlugin(clientBoundaryOptions(args.boundary, args.alias))],
       build: {
         outDir: args.outDir,
         emptyOutDir: true,
