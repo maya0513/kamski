@@ -1,6 +1,7 @@
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { connect } from "node:net";
 import { describe, expect, it } from "vite-plus/test";
+import { requestClientIp } from "../src/client-ip.ts";
 import { listen, toFetchRequest, type ServerHandle } from "../src/server/node.ts";
 
 async function withServer(
@@ -227,6 +228,43 @@ describe("listen streaming", () => {
     );
   });
 
+  it("attaches the socket peer as the client ip and reads a trusted header only when declared", async () => {
+    const seen: (string | undefined)[] = [];
+    const direct = await listen(
+      async (request) => {
+        seen.push(requestClientIp(request));
+        return new Response("ok");
+      },
+      { port: 0 },
+    );
+    try {
+      await fetch(`http://127.0.0.1:${direct.port}/`, {
+        headers: { "x-forwarded-for": "203.0.113.7" },
+      });
+    } finally {
+      await direct.close();
+    }
+    const proxied = await listen(
+      async (request) => {
+        seen.push(requestClientIp(request));
+        return new Response("ok");
+      },
+      { port: 0, trustedClientIpHeader: "x-forwarded-for" },
+    );
+    try {
+      await fetch(`http://127.0.0.1:${proxied.port}/`, {
+        headers: { "x-forwarded-for": "203.0.113.7, 10.0.0.1" },
+      });
+      await fetch(`http://127.0.0.1:${proxied.port}/`);
+    } finally {
+      await proxied.close();
+    }
+    expect(seen).toEqual(["127.0.0.1", "203.0.113.7", undefined]);
+    await expect(
+      listen(async () => new Response("ok"), { port: 0, trustedClientIpHeader: "bad header" }),
+    ).rejects.toThrow("trustedClientIpHeader is not a valid header name");
+  });
+
   it("validates maxConnections", async () => {
     await expect(
       listen(async () => new Response("ok"), { maxConnections: 0, port: 0 }),
@@ -250,6 +288,46 @@ describe("toFetchRequest", () => {
     expect(request.headers.get("x-a")).toBe("one, two");
     expect(request.headers.get("cookie")).toBe("a=1; b=2");
     expect(request.headers.get("x-missing")).toBeNull();
+  });
+
+  it("attaches the client ip from the socket or the declared trusted header", async () => {
+    const base = { headers: {}, method: "GET", url: "/items" };
+    const fromSocket = await toFetchRequest({
+      ...base,
+      socket: { remoteAddress: "::ffff:192.0.2.5" },
+    } as unknown as IncomingMessage);
+    expect(requestClientIp(fromSocket)).toBe("192.0.2.5");
+    const invalidSocket = await toFetchRequest({
+      ...base,
+      socket: { remoteAddress: "not-an-ip" },
+    } as unknown as IncomingMessage);
+    expect(requestClientIp(invalidSocket)).toBeUndefined();
+    const noRemote = await toFetchRequest({
+      ...base,
+      socket: {},
+    } as unknown as IncomingMessage);
+    expect(requestClientIp(noRemote)).toBeUndefined();
+    const fromHeader = await toFetchRequest(
+      {
+        ...base,
+        headers: { "x-real-ip": "198.51.100.4" },
+        socket: { remoteAddress: "10.0.0.1" },
+      } as unknown as IncomingMessage,
+      { trustedClientIpHeader: "x-real-ip" },
+    );
+    expect(requestClientIp(fromHeader)).toBe("198.51.100.4");
+    const invalidHeader = await toFetchRequest(
+      {
+        ...base,
+        headers: { "x-real-ip": "spoofed" },
+        socket: { remoteAddress: "10.0.0.1" },
+      } as unknown as IncomingMessage,
+      { trustedClientIpHeader: "x-real-ip" },
+    );
+    expect(requestClientIp(invalidHeader)).toBeUndefined();
+    await expect(
+      toFetchRequest(base as unknown as IncomingMessage, { trustedClientIpHeader: "bad header" }),
+    ).rejects.toThrow("trustedClientIpHeader is not a valid header name");
   });
 
   it("rejects protocol-relative targets", async () => {

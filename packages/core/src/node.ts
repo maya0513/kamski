@@ -5,7 +5,9 @@ export {
   type BackendServer,
   type ListenOptions,
   type ServerHandle,
+  type ToFetchRequestOptions,
 } from "./server/node.ts";
+export { setClientIp } from "./client-ip.ts";
 export {
   copyFileWithDirs,
   recordWritten,

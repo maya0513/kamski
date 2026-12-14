@@ -42,3 +42,9 @@ export {
   takeQueuedSetCookies,
   withMutatedHeaders,
 } from "./queued-cookies.ts";
+export {
+  clientIpFromHeaderValue,
+  normalizeClientIp,
+  requestClientIp,
+  setClientIp,
+} from "./client-ip.ts";

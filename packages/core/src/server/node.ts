@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
+import { clientIpFromHeaderValue, normalizeClientIp, setClientIp } from "../client-ip.ts";
 
 export interface ServerHandle {
   port: number;
@@ -13,6 +14,40 @@ export interface ListenOptions {
   port?: number;
   host?: string;
   maxConnections?: number;
+  trustedClientIpHeader?: string | undefined;
+}
+
+export interface ToFetchRequestOptions {
+  trustedClientIpHeader?: string | undefined;
+}
+
+const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
+
+function assertTrustedClientIpHeader(name: string | undefined): void {
+  if (name !== undefined && !HEADER_NAME.test(name)) {
+    throw new TypeError(`trustedClientIpHeader is not a valid header name: ${name}`);
+  }
+}
+
+function attachClientIp(
+  request: Request,
+  req: IncomingMessage,
+  trustedClientIpHeader: string | undefined,
+): void {
+  if (trustedClientIpHeader !== undefined) {
+    const ip = clientIpFromHeaderValue(request.headers.get(trustedClientIpHeader));
+    if (ip !== undefined) {
+      setClientIp(request, ip);
+    }
+    return;
+  }
+  const remote = (req.socket as { remoteAddress?: string } | undefined)?.remoteAddress;
+  if (remote !== undefined) {
+    const ip = normalizeClientIp(remote);
+    if (ip !== undefined) {
+      setClientIp(request, ip);
+    }
+  }
 }
 
 const HOP_BY_HOP = new Set([
@@ -27,7 +62,11 @@ const HOP_BY_HOP = new Set([
   "upgrade",
 ]);
 
-export async function toFetchRequest(req: IncomingMessage): Promise<Request> {
+export async function toFetchRequest(
+  req: IncomingMessage,
+  options?: ToFetchRequestOptions,
+): Promise<Request> {
+  assertTrustedClientIpHeader(options?.trustedClientIpHeader);
   const url = req.url as string;
   if (!url.startsWith("/") || url.startsWith("//")) {
     throw new TypeError("only origin-form request targets are supported");
@@ -44,15 +83,19 @@ export async function toFetchRequest(req: IncomingMessage): Promise<Request> {
     if (typeof req.resume === "function") {
       req.resume();
     }
-    return new Request(`http://localhost${url}`, { headers, method });
+    const request = new Request(`http://localhost${url}`, { headers, method });
+    attachClientIp(request, req, options?.trustedClientIpHeader);
+    return request;
   }
-  const body = Readable.toWeb(req) as ReadableStream<Uint8Array>;
-  return new Request(`http://localhost${url}`, {
-    body,
-    duplex: "half",
-    headers,
-    method,
-  } as RequestInit);
+  const body = Readable.toWeb(req) as ReadableStream<Uint8Array>,
+    request = new Request(`http://localhost${url}`, {
+      body,
+      duplex: "half",
+      headers,
+      method,
+    } as RequestInit);
+  attachClientIp(request, req, options?.trustedClientIpHeader);
+  return request;
 }
 
 export async function sendFetchResponse(
@@ -109,9 +152,12 @@ export async function listen(
   handler: (request: Request) => Promise<Response>,
   options?: ListenOptions,
 ): Promise<ServerHandle> {
+  assertTrustedClientIpHeader(options?.trustedClientIpHeader);
   const serve = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     try {
-      const request = await toFetchRequest(req),
+      const request = await toFetchRequest(req, {
+          trustedClientIpHeader: options?.trustedClientIpHeader,
+        }),
         response = await handler(request);
       await sendFetchResponse(req, res, response);
     } catch (error) {
