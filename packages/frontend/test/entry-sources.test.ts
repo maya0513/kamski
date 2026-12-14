@@ -54,10 +54,12 @@ describe("serverEntrySource runtime wiring", () => {
 
   it("wires the server file hooks into the entry and the dispatcher call", () => {
     const withServer = serverEntrySource(serverFileEntryArgs);
-    expect(withServer).toContain('throw new Error("kamski server file hooks must be an object");');
+    expect(withServer).toContain(
+      "const serverDeclaration = assertServerDeclaration(appServer.default);",
+    );
     expect(withServer).toContain("...(hooks === null ? {} : { hooks }),");
     const withoutServer = entryWith([{ pattern: "/", file: "index.tsx" }]);
-    expect(withoutServer).toContain("export const hooks: RuntimeHooks<AppCtx> | null = null;");
+    expect(withoutServer).toContain("export const hooks: DispatchHooks<AppCtx> | null = null;");
   });
 
   it("generates the OpenAPI document in the entry when openapi is enabled", () => {

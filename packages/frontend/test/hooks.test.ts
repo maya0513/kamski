@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig, type KamskiConfig } from "../src/config.ts";
-import type { RequestSnapshot, ResponseSnapshot, RuntimeHooks } from "../src/index.ts";
+import type { RequestSnapshot, ResponseSnapshot, DispatchHooks } from "../src/index.ts";
 import { renderPage } from "../src/render/render.ts";
 import { createRouter } from "../src/routing/router.ts";
 import {
@@ -35,7 +35,7 @@ function fakeEntry(overrides: Partial<RuntimeEntry> = {}): RuntimeEntry {
   });
 }
 
-function fakeApp(entry: RuntimeEntry, hooks: RuntimeHooks | null): RuntimeApp {
+function fakeApp(entry: RuntimeEntry, hooks: DispatchHooks | null): RuntimeApp {
   return {
     config,
     entry,
@@ -55,9 +55,9 @@ interface Recorded {
   errors: unknown[];
 }
 
-function recorder(): { hooks: RuntimeHooks; recorded: Recorded } {
+function recorder(): { hooks: DispatchHooks; recorded: Recorded } {
   const recorded: Recorded = { errors: [], requests: [], responses: [] };
-  const hooks: RuntimeHooks = {
+  const hooks: DispatchHooks = {
     onError: (error) => {
       recorded.errors.push(error);
     },
@@ -115,7 +115,7 @@ describe("runtime observability hooks", () => {
   it("passes the entry ctx to every hook by identity", async () => {
     const ctx = { tag: "app-ctx" };
     const seen: unknown[] = [];
-    const hooks: RuntimeHooks = {
+    const hooks: DispatchHooks = {
       onError: (_error, _request, innerCtx) => {
         seen.push(innerCtx);
       },
@@ -141,7 +141,7 @@ describe("runtime observability hooks", () => {
 
   it("passes undefined ctx when the entry exposes none", async () => {
     const seen: unknown[] = [];
-    const hooks: RuntimeHooks = {
+    const hooks: DispatchHooks = {
       onRequest: (_request, innerCtx) => {
         seen.push(innerCtx);
       },

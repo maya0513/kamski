@@ -51,7 +51,7 @@ function logLine(ctx: AppCtx, line: string): void {
   }
 }
 
-export const hooks: RuntimeHooks<AppCtx> = {
+const hooks: DispatchHooks<AppCtx> = {
   onError: (_error, request, ctx) => {
     ctx.hookStats.errors += 1;
     logLine(ctx, `ERROR ${request.method} ${new URL(request.url).pathname}`);

@@ -103,7 +103,7 @@ function frameworkImportLines(
     "  type RenderedPage,",
     "  type RenderMode,",
     "  type RouteModule,",
-    "  type RuntimeHooks,",
+    "  type DispatchHooks,",
     "  type RuntimeStreamResult,",
     `} from ${JSON.stringify(args.frameworkInternal)};`,
     ...(args.pages.some((page) => page.markdown === true)

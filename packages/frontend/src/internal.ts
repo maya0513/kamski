@@ -37,11 +37,7 @@ export {
 } from "./routing/page-cache.ts";
 export { assertNoEndpointConflicts, layoutPatternsFor } from "./routing/router.ts";
 export type { RuntimeEntry, RuntimeStreamResult } from "./routing/runtime.ts";
-export type {
-  DispatchHooks as RuntimeHooks,
-  RequestSnapshot,
-  ResponseSnapshot,
-} from "@kamski-js/backend";
+export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "@kamski-js/backend";
 export {
   alternatesForPath,
   localizePath,
