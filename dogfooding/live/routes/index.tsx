@@ -1,4 +1,4 @@
-import { AsyncBoundary, type LoadContext } from "@kamski-js/frontend";
+import { definePage, AsyncBoundary, type LoadContext } from "@kamski-js/frontend";
 import BoardFeed from "../islands/BoardFeed.tsx";
 import CompactPanel from "../islands/CompactPanel.tsx";
 import DisplayNameForm from "../islands/DisplayNameForm.tsx";
@@ -6,23 +6,23 @@ import NoticePanel from "../islands/NoticePanel.tsx";
 import StaticNote from "../islands/StaticNote.tsx";
 import type { AppCtx } from "../kamski.server.ts";
 
-export const mode = "ssr";
-
-export const streaming = true;
-
-export interface BoardProps {
-  displayName: string;
-  openTasks: number;
-  zoneCount: number;
-}
-
-export async function load({ ctx, request }: LoadContext<AppCtx>): Promise<BoardProps> {
+export const page = definePage({
+mode: "ssr",
+streaming: true,
+async load({ ctx, request }: LoadContext<AppCtx>): Promise<BoardProps> {
   const session = await ctx.sessions.readSession(request);
   return {
     displayName: session?.data.displayName ?? "",
     openTasks: ctx.zones.reduce((total, zone) => total + zone.openTasks, 0),
     zoneCount: ctx.zones.length,
   };
+},
+});
+
+export interface BoardProps {
+  displayName: string;
+  openTasks: number;
+  zoneCount: number;
 }
 
 async function sleep(ms: number): Promise<void> {

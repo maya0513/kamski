@@ -1,4 +1,8 @@
-export const mode = "ssr";
+import { definePage } from "@kamski-js/frontend";
+
+export const page = definePage({
+mode: "ssr",
+});
 
 export default function Live(props: { request: Request }) {
   const url = new URL(props.request.url);

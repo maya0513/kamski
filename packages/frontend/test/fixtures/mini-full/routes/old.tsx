@@ -1,10 +1,11 @@
-import { redirect } from "@kamski-js/frontend";
+import { definePage, redirect } from "@kamski-js/frontend";
 
-export const mode = "ssg";
-
-export function load() {
+export const page = definePage({
+mode: "ssg",
+load() {
   return redirect("/");
-}
+},
+});
 
 export default function Old() {
   return <p>old page</p>;

@@ -1,9 +1,9 @@
-import { Image, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { definePage, Image, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 
-export const mode = "ssr";
-
-export async function load({ ctx }: LoadContext<AppCtx>) {
+export const page = definePage({
+mode: "ssr",
+async load({ ctx }: LoadContext<AppCtx>) {
   const stock = await ctx.db.stockLevels();
   return {
     featuredProducts: ctx.products

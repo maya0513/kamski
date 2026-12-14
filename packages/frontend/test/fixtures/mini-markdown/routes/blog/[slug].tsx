@@ -1,17 +1,17 @@
 import type { RouteParams } from "@kamski-js/frontend/routes";
-import { type StaticPathsContext } from "@kamski-js/frontend";
+import { definePage, type StaticPathsContext } from "@kamski-js/frontend";
 
 type Params = RouteParams<"/blog/[slug]">;
 
-export function getStaticPaths(_context: StaticPathsContext) {
+export const page = definePage({
+getStaticPaths(_context: StaticPathsContext) {
   return [{ params: { slug: "one" } satisfies Params }];
-}
-
-export const mode = "ssg";
-
-export function load() {
+},
+mode: "ssg",
+load() {
   return { label: "first" };
-}
+},
+});
 
 export default function Post(props: { label: string; params: Params }) {
   return (

@@ -1,16 +1,16 @@
-import { requireSession, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { definePage, type LoadContext, type PageProps, redirect } from "@kamski-js/frontend";
 import { sweepExpiredHolds } from "../circulation.ts";
 import { loanView, reservationView } from "../circulation-views.ts";
 import LoanActions from "../islands/LoanActions.tsx";
 import ReservationActions from "../islands/ReservationActions.tsx";
 import type { AppCtx } from "../kamski.server.ts";
 
-export const mode = "ssr";
-
-export async function load({ ctx, request }: LoadContext<AppCtx>) {
-  const guard = await requireSession(ctx.sessions, request, "/login");
+export const page = definePage({
+mode: "ssr",
+async load({ ctx, request }: LoadContext<AppCtx>) {
+  const guard = await ctx.sessions.requireSession(request, "/login");
   if (!guard.ok) {
-    return guard.redirect;
+    return redirect(guard.redirectTo);
   }
   sweepExpiredHolds(ctx.circulation, ctx.today());
   const userId = guard.session.data.userId;

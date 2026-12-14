@@ -1,7 +1,9 @@
-import { AsyncBoundary } from "@kamski-js/frontend";
+import { definePage, AsyncBoundary } from "@kamski-js/frontend";
 
-export const mode = "ssr";
-export const streaming = true;
+export const page = definePage({
+mode: "ssr",
+streaming: true,
+});
 
 export default function Broken() {
   return (

@@ -1,6 +1,10 @@
+import { definePage } from "@kamski-js/frontend";
+
 import Panel from "../islands/Panel.tsx";
 
-export const mode = "ssr";
+export const page = definePage({
+mode: "ssr",
+});
 
 export default function Live() {
   return (

@@ -1,20 +1,17 @@
-import type { LoadContext, LoadProps } from "@kamski-js/frontend";
+import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
 import { sweepExpiredHolds } from "../../circulation.ts";
 import { filterBooks, type BookSort } from "../../data.ts";
 import { bookView } from "../../endpoints/books.ts";
 import type { AppCtx } from "../../kamski.server.ts";
 
-export const mode = "ssr";
-
-export const cache = {
+export const page = definePage({
+mode: "ssr",
+cache: {
   tags: ["books"],
   ttlSeconds: 60,
   varyQuery: ["author", "available", "category", "q", "sort"],
-};
-
-const SORTS: BookSort[] = ["author", "title", "year"];
-
-export function load({ ctx, request }: LoadContext<AppCtx>) {
+},
+load({ ctx, request }: LoadContext<AppCtx>) {
   sweepExpiredHolds(ctx.circulation, ctx.today());
   const url = new URL(request.url);
   const sortParam = url.searchParams.get("sort") ?? "title";

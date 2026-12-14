@@ -1,18 +1,19 @@
-import type { LoadContext, LoadProps } from "@kamski-js/frontend";
+import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
 import { authorPath, authorSummaries } from "../../data.ts";
 import { t, type Locale } from "../../.kamski/i18n.ts";
 
-export const mode = "ssg";
-export const title = (props: LoadProps<typeof load>): string => t(props.locale, "authorsTitle");
-export const meta = (props: LoadProps<typeof load>) => ({
+export const page = definePage({
+mode: "ssg",
+title: (props): string => t(props.locale, "authorsTitle"),
+meta: (props) => ({
   description: t(props.locale, "authorsDescription"),
+}),
+load({ locale }: LoadContext<unknown, Locale>) {
+  return { authors: authorSummaries(locale), locale };
+},
 });
 
-export function load({ locale }: LoadContext<unknown, Locale>) {
-  return { authors: authorSummaries(locale), locale };
-}
-
-export default function AuthorsIndex(props: LoadProps<typeof load>) {
+export default function AuthorsIndex(props: PageProps<typeof page>) {
   const locale = props.locale;
   return (
     <main>

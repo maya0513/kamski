@@ -1,10 +1,11 @@
-import { notFound } from "@kamski-js/frontend";
+import { definePage, notFound } from "@kamski-js/frontend";
 
-export const mode = "ssg";
-
-export function load() {
+export const page = definePage({
+mode: "ssg",
+load() {
   return notFound();
-}
+},
+});
 
 export default function Hidden() {
   return <p>hidden page</p>;

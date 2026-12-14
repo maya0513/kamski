@@ -1,18 +1,19 @@
-import type { LoadContext, LoadProps } from "@kamski-js/frontend";
+import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 import FinishedToggle from "../islands/FinishedToggle.tsx";
 
-export const mode = "ssg";
-
-export function load({ ctx }: LoadContext<AppCtx>) {
+export const page = definePage({
+mode: "ssg",
+load({ ctx }: LoadContext<AppCtx>) {
   return {
     books: ctx.books,
     finished: ctx.books.filter((book) => book.finished).length,
     total: ctx.books.length,
   };
-}
+},
+});
 
-export default function Home(props: LoadProps<typeof load>) {
+export default function Home(props: PageProps<typeof page>) {
   return (
     <main class="mx-auto max-w-2xl px-6 py-8">
       <h1 class="text-3xl font-bold">Reading List</h1>

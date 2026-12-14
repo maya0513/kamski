@@ -1,14 +1,15 @@
-import type { LoadContext, LoadProps } from "@kamski-js/frontend";
+import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
 import { getCollection } from "../.kamski/content.ts";
 import { formatters, localizedPath, t, type Locale } from "../.kamski/i18n.ts";
 
-export const mode = "ssg";
-
-export function load({ locale }: LoadContext<unknown, Locale>) {
+export const page = definePage({
+mode: "ssg",
+load({ locale }: LoadContext<unknown, Locale>) {
   return { locale, posts: getCollection("posts", locale) };
-}
+},
+});
 
-export default function Home(props: LoadProps<typeof load>) {
+export default function Home(props: PageProps<typeof page>) {
   const locale = props.locale;
   return (
     <main>

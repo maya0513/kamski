@@ -1,16 +1,17 @@
-import { Image, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { definePage, Image, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import ClientClock from "../islands/ClientClock.tsx";
 import CompactDeskNote from "../islands/CompactDeskNote.tsx";
 import DeskStats from "../islands/DeskStats.tsx";
 import type { AppCtx } from "../kamski.server.ts";
 
-export const mode = "ssr";
-
-export function load({ ctx }: LoadContext<AppCtx>) {
+export const page = definePage({
+mode: "ssr",
+load({ ctx }: LoadContext<AppCtx>) {
   return { posts: ctx.posts };
-}
+},
+});
 
-export default function Home(props: LoadProps<typeof load>) {
+export default function Home(props: PageProps<typeof page>) {
   const featured = props.posts.filter((post) => post.featured).length;
   const archiveBytes = props.posts.reduce((total, post) => total + BigInt(post.photoSize), 0n);
   return (

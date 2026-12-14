@@ -1,39 +1,32 @@
-import {
-  notFound,
-  type LoadContext,
-  type LoadProps,
-  type StaticPathsContext,
-} from "@kamski-js/frontend";
+import { definePage, notFound, type LoadContext, type StaticPathsContext, type PageProps } from "@kamski-js/frontend";
 import { articlePage, extraPageNumbers, totalPages } from "../../../data.ts";
 import { ArticleList, PaginationNav } from "../../../components/ArticleList.tsx";
 import { t, type Locale } from "../../../.kamski/i18n.ts";
 
-export const mode = "ssg";
-
-export function getStaticPaths({ locale }: StaticPathsContext<unknown, Locale>) {
+export const page = definePage({
+mode: "ssg",
+getStaticPaths({ locale }: StaticPathsContext<unknown, Locale>) {
   return extraPageNumbers(locale).map((page) => ({ params: { page: String(page) } }));
-}
-
-export function load({ locale, params }: LoadContext<unknown, Locale>) {
+},
+load({ locale, params }: LoadContext<unknown, Locale>) {
   const raw = params.page ?? "";
   const page = Number(raw);
   if (!/^\d+$/u.test(raw) || page < 2 || page > totalPages(locale)) {
     return notFound();
   }
   return { ...articlePage(page, locale), locale };
-}
-
-export const title = (props: LoadProps<typeof load>): string =>
-  t(props.locale, "articlesPageTitle", { page: props.page });
-
-export const meta = (props: LoadProps<typeof load>) => ({
+},
+title: (props): string =>
+  t(props.locale, "articlesPageTitle", { page: props.page }),
+meta: (props) => ({
   description: t(props.locale, "articlesPageDescription", {
     page: props.page,
     totalPages: props.totalPages,
   }),
+}),
 });
 
-export default function ArticlesPage(props: LoadProps<typeof load>) {
+export default function ArticlesPage(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>{t(props.locale, "articlesHeading")}</h1>

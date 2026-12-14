@@ -1,10 +1,10 @@
-import type { LoadContext, LoadProps } from "@kamski-js/frontend";
+import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
 import { authors, categoryTree } from "../data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
-export const mode = "ssg";
-
-export function load({ ctx }: LoadContext<AppCtx>) {
+export const page = definePage({
+mode: "ssg",
+load({ ctx }: LoadContext<AppCtx>) {
   return {
     authors: authors.length,
     books: ctx.books.length,

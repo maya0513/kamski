@@ -1,6 +1,10 @@
+import { definePage } from "@kamski-js/frontend";
+
 import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
 
-export const title = (props: { locale: Locale }): string => t(props.locale, "errorTitle");
+export const page = definePage({
+title: (props: { locale: Locale }): string => t(props.locale, "errorTitle"),
+});
 
 export default function ErrorPage(props: { locale: Locale }) {
   const locale = props.locale;

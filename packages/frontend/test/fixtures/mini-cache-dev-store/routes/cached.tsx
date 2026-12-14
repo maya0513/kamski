@@ -1,12 +1,14 @@
-export const mode = "ssr";
+import { definePage } from "@kamski-js/frontend";
 
-export const cache = { tags: ["numbers"], ttlSeconds: 60 };
-
-export function load() {
+export const page = definePage({
+mode: "ssr",
+cache: { tags: ["numbers"], ttlSeconds: 60 },
+load() {
   const holder = globalThis as { kamskiDevCacheLoads?: number };
   holder.kamskiDevCacheLoads = (holder.kamskiDevCacheLoads ?? 0) + 1;
   return { n: holder.kamskiDevCacheLoads };
-}
+},
+});
 
 export default function Cached(props: { n: number }) {
   return <p>cached count {props.n}</p>;

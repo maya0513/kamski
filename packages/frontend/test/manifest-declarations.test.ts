@@ -132,4 +132,22 @@ describe("routeModule", () => {
       assertRouteModuleDeclarations("/blog/[slug]", mod);
     }).not.toThrow();
   });
+
+  it("rejects page behavior exported beside the component", () => {
+    const legacy = typedRouteModule as unknown as (input: Record<string, unknown>) => RouteModule;
+    expect(() => legacy({ default: Page, mode: "ssr" })).toThrow(
+      "page module exports mode beside the component",
+    );
+    expect(() => legacy({ default: Page, load: stubLoad })).toThrow(
+      "export const page = definePage",
+    );
+    expect(() => legacy({ default: Page, page: "ssr" })).toThrow(
+      "page declaration must be an object",
+    );
+    expect(() => legacy({ default: Page, page: { prerender: true } })).toThrow(
+      'page declaration has an unknown field "prerender"',
+    );
+    expect(typedRouteModule({ default: Page }).default).toBe(Page);
+    expect(() => legacy({ default: 42 })).toThrow("page declaration must be an object");
+  });
 });

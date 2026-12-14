@@ -1,16 +1,17 @@
-import type { LoadProps } from "@kamski-js/frontend";
+import { definePage, type PageProps } from "@kamski-js/frontend";
 import { getCollection } from "../.kamski/content.ts";
 
-export const mode = "ssg";
-
-export function load() {
+export const page = definePage({
+mode: "ssg",
+load() {
   const posts = [...getCollection("posts")].sort((a, b) =>
     b.data.date.localeCompare(a.data.date),
   );
   return { posts };
-}
+},
+});
 
-export default function Home(props: LoadProps<typeof load>) {
+export default function Home(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>mini-content home</h1>

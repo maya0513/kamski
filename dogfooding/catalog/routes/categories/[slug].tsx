@@ -1,19 +1,13 @@
-import {
-  notFound,
-  type LoadContext,
-  type LoadProps,
-  type StaticPathsContext,
-} from "@kamski-js/frontend";
+import { definePage, notFound, type LoadContext, type StaticPathsContext, type PageProps } from "@kamski-js/frontend";
 import { categoryTrail, productsInCategory, sortedCategories } from "../../data.ts";
 import type { AppCtx } from "../../kamski.server.ts";
 
-export const mode = "ssg";
-
-export function getStaticPaths(_context: StaticPathsContext<AppCtx>) {
+export const page = definePage({
+mode: "ssg",
+getStaticPaths(_context: StaticPathsContext<AppCtx>) {
   return sortedCategories().map((entry) => ({ params: { slug: entry.id } }));
-}
-
-export function load({ ctx, params }: LoadContext<AppCtx>) {
+},
+load({ ctx, params }: LoadContext<AppCtx>) {
   const trail = categoryTrail(params.slug ?? "");
   if (trail === undefined) {
     return notFound();
