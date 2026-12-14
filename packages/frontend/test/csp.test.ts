@@ -199,6 +199,12 @@ describe("validateCspConfig and config integration", () => {
     expect(
       validateCspConfig({ directives: { "img-src": ["'self'", "'self'", "https:"] } }),
     ).toEqual({ directives: { "img-src": ["'self'", "https:"] } });
+    expect(validateCspConfig({ directives: { "upgrade-insecure-requests": true } })).toEqual({
+      directives: { "upgrade-insecure-requests": true },
+    });
+    expect(
+      resolveConfig({ csp: { directives: { "upgrade-insecure-requests": true } } }).csp,
+    ).toEqual({ directives: { "upgrade-insecure-requests": true } });
     expect(resolveConfig({ csp: false }).csp).toBe(false);
     expect(resolveConfig().csp).toBeUndefined();
   });
@@ -215,7 +221,10 @@ describe("validateCspConfig and config integration", () => {
       "invalid directive name: img-src!",
     );
     expect(() => validateCspConfig({ directives: { "img-src": "https:" } })).toThrow(
-      "csp.directives.img-src must be an array of sources",
+      "csp.directives.img-src must be true or an array of sources",
+    );
+    expect(() => validateCspConfig({ directives: { "img-src": false } })).toThrow(
+      "csp.directives.img-src must be true or an array of sources",
     );
     expect(() =>
       validateCspConfig({ directives: { "img-src": ["https:; script-src *"] } }),

@@ -36,9 +36,10 @@ It exercises the real-time surface of the framework:
   so the custom 500 page is exercised over HTTP in the smokes.
 - Island hydration triggers: `idle` (`BoardFeed`), `visible`
   (`NoticePanel`), a media query (`CompactPanel`), `load`
-  (`DisplayNameForm`, `ChannelFeed`), and `only` (`ShiftSummary`, whose
+  (`DisplayNameForm`, `ChannelFeed`), `only` (`ShiftSummary`, whose
   props carry a `Date`, a `Set`, a `Map`, and a `BigInt` through the island
-  props serializer). The display-name form is declaration-driven
+  props serializer), and `none` (`StaticNote`, rendered on the server
+  with no island payload entry). The display-name form is declaration-driven
   (`client.form`) with per-field errors.
 - The framework-generated CSP nonce on the streaming swap scripts, with
   the matching `Content-Security-Policy` header on the page response.

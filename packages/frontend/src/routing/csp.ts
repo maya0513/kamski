@@ -1,6 +1,6 @@
 import { isRecord } from "../record.ts";
 
-export type CspDirectives = Record<string, readonly string[]>;
+export type CspDirectives = Record<string, readonly string[] | true>;
 
 export type CspConfig = boolean | { directives?: CspDirectives };
 
@@ -58,23 +58,29 @@ function validateDirectives(value: unknown): CspDirectives {
     if (!DIRECTIVE_NAME.test(name)) {
       throw new Error(`kamski config: csp.directives has an invalid directive name: ${name}`);
     }
-    if (!Array.isArray(sources)) {
-      throw new TypeError(`kamski config: csp.directives.${name} must be an array of sources`);
-    }
-    const seen = new Set<string>();
-    for (const source of sources) {
-      if (
-        typeof source !== "string" ||
-        !SOURCE_VALUE.test(source) ||
-        source.startsWith("'nonce-")
-      ) {
-        throw new Error(
-          `kamski config: csp.directives.${name} has an invalid source: ${String(source)}`,
+    if (sources === true) {
+      directives[name] = true;
+    } else {
+      if (!Array.isArray(sources)) {
+        throw new TypeError(
+          `kamski config: csp.directives.${name} must be true or an array of sources`,
         );
       }
-      seen.add(source);
+      const seen = new Set<string>();
+      for (const source of sources) {
+        if (
+          typeof source !== "string" ||
+          !SOURCE_VALUE.test(source) ||
+          source.startsWith("'nonce-")
+        ) {
+          throw new Error(
+            `kamski config: csp.directives.${name} has an invalid source: ${String(source)}`,
+          );
+        }
+        seen.add(source);
+      }
+      directives[name] = [...seen];
     }
-    directives[name] = [...seen];
   }
   return directives;
 }
@@ -168,7 +174,14 @@ function declaredPolicy(declared: CspDirectives, nonce: string | undefined, dev:
     }
     return false;
   };
-  const appendDirective = (out: string, name: string, sources: readonly string[]): string => {
+  const appendDirective = (
+    out: string,
+    name: string,
+    sources: readonly string[] | true,
+  ): string => {
+    if (sources === true) {
+      return out === "" ? name : `${out}; ${name}`;
+    }
     let part = "";
     for (const [index, source] of sources.entries()) {
       const value = source === "'nonce'" ? nonceSource : source;
@@ -199,13 +212,17 @@ function declaredPolicy(declared: CspDirectives, nonce: string | undefined, dev:
   let out = "";
   for (const [name, defaultSources] of DEFAULT_DIRECTIVES) {
     const sources = Object.hasOwn(declared, name) ? declared[name] : defaultSources;
-    if (sources !== undefined && sources.length > 0) {
+    if (sources !== undefined && (sources === true || sources.length > 0)) {
       out = appendDirective(out, name, sources);
     }
   }
   for (const name of Object.keys(declared)) {
     const sources = declared[name];
-    if (!DEFAULT_DIRECTIVE_NAMES.has(name) && sources !== undefined && sources.length > 0) {
+    if (
+      !DEFAULT_DIRECTIVE_NAMES.has(name) &&
+      sources !== undefined &&
+      (sources === true || sources.length > 0)
+    ) {
       out = appendDirective(out, name, sources);
     }
   }
