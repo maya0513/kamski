@@ -298,3 +298,100 @@ describe("dev server Vite delegation boundaries", () => {
     }
   }, 90_000);
 });
+
+async function fetchOkText(url: string): Promise<string> {
+  const res = await fetch(url);
+  expect(res.status).toBe(200);
+  return res.text();
+}
+
+async function loadClientGraph(base: string, app: string): Promise<string> {
+  const shellHtml = await fetchOkText(`${base}/app/items`);
+  const loaderSrc = /\/@fs\/[^"]*entry-client\.tsx/u.exec(shellHtml)?.[0] ?? "";
+  const loaderCode = await fetchOkText(`${base}${loaderSrc}`);
+  const pageSrc = /\/assets\/pages\/app-items-[a-z0-9]+\.js/u.exec(loaderCode)?.[0] ?? "";
+  const entryCode = await fetchOkText(`${base}${pageSrc}`);
+  const modulePaths = [...entryCode.matchAll(/"(?<path>\/@fs\/[^"]+)"/gu)].map(
+    (match) => match.groups?.path ?? "",
+  );
+  expect(modulePaths.length).toBeGreaterThan(0);
+  await Promise.all(modulePaths.map(async (modulePath) => fetchOkText(`${base}${modulePath}`)));
+  await fetchOkText(`${base}/@fs/${join(app, "lib", "api.ts")}`);
+  return pageSrc;
+}
+
+interface ReloadFeed {
+  received(): string;
+  reading: Promise<void>;
+}
+
+async function collectReloads(base: string, controller: AbortController): Promise<ReloadFeed> {
+  const sse = await fetch(`${base}/__kamski/reload`, { signal: controller.signal });
+  if (sse.body === null) {
+    throw new Error("SSE body missing");
+  }
+  const reader = sse.body.getReader();
+  const decoder = new TextDecoder();
+  let received = "";
+  const reading = (async () => {
+    const step = async (): Promise<void> => {
+      const { done, value } = await reader.read();
+      if (done) {
+        return;
+      }
+      received += decoder.decode(value);
+      await step();
+    };
+    await step();
+  })();
+  return { received: () => received, reading };
+}
+
+async function editAndSettle(server: DevServer, file: string, content: string): Promise<void> {
+  const buildsBefore = server.stats.builds;
+  await writeFile(file, content);
+  const settled = await until(
+    () => server.stats.builds > buildsBefore && !server.stats.building && !server.stats.dirty,
+    30_000,
+  );
+  expect(settled).toBe(true);
+}
+
+describe("dev server SPA HMR", () => {
+  it("applies client page and shared module edits through HMR without a reload notification", async () => {
+    const app = await copyFixture("mini-spa");
+    const server = await startDevServer(app, { port: 0 });
+    const base = `http://127.0.0.1:${server.port}`;
+    const controller = new AbortController();
+    try {
+      await loadClientGraph(base, app);
+      const feed = await collectReloads(base, controller);
+      try {
+        const broadcastsBefore = server.stats.broadcasts;
+        const pageFile = join(app, "routes", "app", "items", "index.tsx");
+        const original = await readFile(pageFile, "utf8");
+        await editAndSettle(
+          server,
+          pageFile,
+          original.replace("<ul>", '<ul aria-label="edited items">'),
+        );
+        const pageCode = await fetchOkText(`${base}/@fs/${pageFile}`);
+        expect(pageCode).toContain("edited items");
+        expect(pageCode).toContain("__PREFRESH__");
+        expect(server.stats.broadcasts).toBe(broadcastsBefore);
+        expect(feed.received()).not.toContain("data: reload");
+        const apiFile = join(app, "lib", "api.ts");
+        const apiOriginal = await readFile(apiFile, "utf8");
+        await editAndSettle(server, apiFile, `${apiOriginal}\nexport const edited = true;\n`);
+        expect(server.stats.broadcasts).toBe(broadcastsBefore);
+        expect(feed.received()).not.toContain("data: reload");
+      } finally {
+        controller.abort();
+        await feed.reading.catch(() => {});
+      }
+    } finally {
+      controller.abort();
+      await server.close();
+    }
+  }, 90_000);
+});

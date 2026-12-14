@@ -6,6 +6,10 @@ import { resolveConfig } from "@kamski-js/frontend/internal";
 import type { DevContext } from "../src/dev/dev.ts";
 import { snapshotSources, watchChangeKind } from "../src/dev/dev-watch.ts";
 
+function fakeVite(getModulesByFile: (file: string) => Set<object> | undefined): DevContext["vite"] {
+  return { moduleGraph: { getModulesByFile } } as unknown as DevContext["vite"];
+}
+
 async function makeApp(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "kamski-dev-watch-"));
   const dirs = ["routes", "islands", "endpoints", "feeds", "images"];
@@ -170,7 +174,7 @@ describe("watchChangeKind", () => {
   const kind = (event: string, rel: string) => watchChangeKind(ctx, event, join(root, rel));
 
   it("classifies island edits separately from structural changes", () => {
-    expect(kind("change", "islands/Counter.tsx")).toBe("island");
+    expect(kind("change", "islands/Counter.tsx")).toBe("hmr");
     expect(kind("add", "islands/Counter.tsx")).toBe("structural");
     expect(kind("unlink", "islands/Counter.tsx")).toBe("structural");
     expect(kind("change", "routes/index.tsx")).toBe("structural");
@@ -184,6 +188,53 @@ describe("watchChangeKind", () => {
     expect(kind("unlinkDir", "routes/blog")).toBe("structural");
     expect(kind("unlinkDir", "routes")).toBe("structural");
     expect(kind("add", "routes")).toBe("structural");
+  });
+
+  it("classifies edits to modules in the client graph as HMR", () => {
+    const withGraph = fakeCtx(root),
+      inGraph = new Set([
+        join(root, "routes/app/items/index.tsx"),
+        join(root, "routes/_layout.tsx"),
+        join(root, "routes/_404.tsx"),
+        join(root, "lib/api.ts"),
+        join(root, "lib/empty.ts"),
+        join(root, "endpoints/items.ts"),
+        join(root, "feeds/blog.ts"),
+        join(root, "images/hero.png"),
+        join(root, "content/posts/hello.md"),
+      ]);
+    withGraph.contentDirs = ["content/posts"];
+    withGraph.vite = fakeVite((file) => {
+      if (file.endsWith("empty.ts")) {
+        return new Set();
+      }
+      return inGraph.has(file) ? new Set([{}]) : undefined;
+    });
+    const graphKind = (event: string, rel: string) =>
+      watchChangeKind(withGraph, event, join(root, rel));
+    expect(graphKind("change", "routes/app/items/index.tsx")).toBe("hmr");
+    expect(graphKind("change", "lib/api.ts")).toBe("hmr");
+    expect(graphKind("change", "routes/_layout.tsx")).toBe("structural");
+    expect(graphKind("change", "routes/_404.tsx")).toBe("structural");
+    expect(graphKind("change", "lib/empty.ts")).toBe("structural");
+    expect(graphKind("change", "lib/other.ts")).toBe("structural");
+    expect(graphKind("change", "endpoints/items.ts")).toBe("structural");
+    expect(graphKind("change", "feeds/blog.ts")).toBe("structural");
+    expect(graphKind("change", "images/hero.png")).toBe("structural");
+    expect(graphKind("change", "content/posts/hello.md")).toBe("structural");
+    expect(graphKind("add", "routes/app/items/index.tsx")).toBe("structural");
+    expect(graphKind("unlink", "lib/api.ts")).toBe("structural");
+  });
+
+  it("classifies message dictionary edits as structural even in the client graph", () => {
+    const withI18n = fakeCtx(root);
+    withI18n.config = resolveConfig({
+      i18n: { locales: ["en", "ja"] },
+      lang: "en",
+    });
+    withI18n.vite = fakeVite(() => new Set([{}]));
+    expect(watchChangeKind(withI18n, "change", join(root, "messages/en.ts"))).toBe("structural");
+    expect(watchChangeKind(withI18n, "change", join(root, "lib/api.ts"))).toBe("hmr");
   });
 
   it("ignores files outside the watched source set", () => {

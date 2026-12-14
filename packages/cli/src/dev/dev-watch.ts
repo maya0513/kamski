@@ -82,7 +82,25 @@ export async function snapshotSources(ctx: DevContext): Promise<Map<string, stri
   return snapshot;
 }
 
-export type WatchChangeKind = "island" | "structural";
+export type WatchChangeKind = "hmr" | "structural";
+
+function isClientGraphFile(ctx: DevContext, rel: string, file: string): boolean {
+  const { config } = ctx,
+    parts = rel.split(sep),
+    base = parts.at(-1) ?? "",
+    excludedDirs = [
+      config.endpointsDir,
+      config.feedsDir,
+      config.imagesDir,
+      ...(config.i18n === undefined ? [] : [config.i18n.messagesDir]),
+      ...ctx.contentDirs,
+    ];
+  if (base.startsWith("_") || excludedDirs.some((dir) => rel.startsWith(`${dir}${sep}`))) {
+    return false;
+  }
+  const modules = ctx.vite?.moduleGraph.getModulesByFile(file);
+  return modules !== undefined && modules.size > 0;
+}
 
 export function watchChangeKind(
   ctx: DevContext,
@@ -121,7 +139,10 @@ export function watchChangeKind(
     return null;
   }
   if (event === "change" && rel.startsWith(`${ctx.config.islandsDir}${sep}`)) {
-    return "island";
+    return "hmr";
+  }
+  if (event === "change" && isClientGraphFile(ctx, rel, file)) {
+    return "hmr";
   }
   return "structural";
 }
