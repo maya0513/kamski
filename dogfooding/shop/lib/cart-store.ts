@@ -20,6 +20,9 @@ if (typeof window !== "undefined") {
 }
 
 function loadInitial(): CartLine[] {
+  if (typeof window === "undefined") {
+    return [];
+  }
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw === null) {
@@ -47,10 +50,11 @@ export function refreshCart(): void {
 
 function persist(lines: CartLine[]): void {
   cartLines.value = lines;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: instance }));
+  if (typeof window === "undefined") {
+    return;
   }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
+  window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: instance }));
 }
 
 export function addToCart(slug: string): void {
