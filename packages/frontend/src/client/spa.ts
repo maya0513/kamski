@@ -44,6 +44,7 @@ export interface ClientPageRendererOptions {
 
 export interface ClientPageShowOptions {
   focus?: boolean;
+  initial?: boolean | undefined;
   url: string;
   onRedirect(url: string): void;
 }
@@ -188,6 +189,118 @@ async function loadOutcome(args: {
   );
 }
 
+interface ModuleLoader {
+  load(src: string, importSrc: string): Promise<unknown>;
+  ready(src: string): boolean;
+  evict(src: string): void;
+  prefetch(src: string): void;
+}
+
+function createModuleLoader(importModule: (src: string) => Promise<unknown>): ModuleLoader {
+  const promises = new Map<string, Promise<unknown>>();
+  const resolved = new Set<string>();
+  const load = async (src: string, importSrc: string): Promise<unknown> => {
+    let pending = promises.get(src);
+    if (pending === undefined) {
+      pending = (async (): Promise<unknown> => {
+        try {
+          const mod = await importModule(importSrc);
+          resolved.add(src);
+          return mod;
+        } catch (error) {
+          promises.delete(src);
+          throw error;
+        }
+      })();
+      promises.set(src, pending);
+    }
+    const mod = await pending;
+    return mod;
+  };
+  return {
+    evict: (src: string): void => {
+      promises.delete(src);
+      resolved.delete(src);
+    },
+    load,
+    prefetch: (src: string): void => {
+      load(src, src).catch(() => null);
+    },
+    ready: (src: string): boolean => resolved.has(src),
+  };
+}
+
+function renderLoadingState(args: {
+  baseProps: Record<string, unknown>;
+  match: ClientRouteMatch;
+  mod: ClientPageModule;
+  moduleReady: boolean;
+  options: ClientPageRendererOptions;
+  shellLoading: boolean;
+}): void {
+  const { match, mod, options } = args;
+  if (mod.page?.load === undefined || args.shellLoading) {
+    return;
+  }
+  const hasDeclaredLoading = declaredComponent(mod, "loading") !== undefined;
+  if (!hasDeclaredLoading && !args.moduleReady) {
+    return;
+  }
+  if (
+    hasDeclaredLoading &&
+    renderDeclared({
+      field: "loading",
+      imageManifest: options.imageManifest,
+      mod,
+      props: args.baseProps,
+      root: options.root,
+    })
+  ) {
+    return;
+  }
+  renderLoadingFallback(options.root, match.locale, options.pageMessages);
+}
+
+function renderOutcome(args: {
+  baseProps: Record<string, unknown>;
+  match: ClientRouteMatch;
+  mod: ClientPageModule;
+  options: ClientPageRendererOptions;
+  outcome: ClientLoadOutcome;
+  showOptions: ClientPageShowOptions;
+}): void {
+  const { match, mod, options, outcome, showOptions } = args;
+  if (outcome.kind === "redirect") {
+    showOptions.onRedirect(outcome.url);
+    return;
+  }
+  if (outcome.kind === "notfound") {
+    syncHead(options.defaultTitle);
+    if (
+      !renderDeclared({
+        field: "notFound",
+        imageManifest: options.imageManifest,
+        mod,
+        props: args.baseProps,
+        root: options.root,
+      })
+    ) {
+      const notFoundText = pageMessageText(options.pageMessages, match.locale, "notFound");
+      render(h("main", null, h("h1", null, notFoundText)), options.root);
+    }
+  } else {
+    const props = { ...outcome.props, ...args.baseProps };
+    syncHead(
+      resolveTitle(mod, props, options.defaultTitle),
+      resolveMeta(mod, props, match.route.pattern),
+    );
+    renderWithManifest(h(mod.default, props), options.root, options.imageManifest);
+  }
+  if (showOptions.focus === true) {
+    focusRendered(options.root, "page");
+  }
+}
+
 export function createClientPageRenderer(options: ClientPageRendererOptions): ClientPageRenderer {
   const importModule =
     options.importModule ??
@@ -195,9 +308,9 @@ export function createClientPageRenderer(options: ClientPageRendererOptions): Cl
       const mod: unknown = await import(src);
       return mod;
     });
+  const loader = createModuleLoader(importModule);
   let generation = 0;
   let controller: AbortController | null = null;
-  const prefetched = new Set<string>();
 
   const show = async (
     match: ClientRouteMatch,
@@ -211,10 +324,18 @@ export function createClientPageRenderer(options: ClientPageRendererOptions): Cl
     const { signal } = controller;
     const src = match.route.src as string;
     let mod: ClientPageModule | null = null;
+    const moduleReady = retryCount === 0 && loader.ready(src);
+    const shellLoading =
+      retryCount === 0 && showOptions.initial === true && options.root.firstChild !== null;
     options.root.setAttribute("aria-busy", "true");
-    renderLoadingFallback(options.root, match.locale, options.pageMessages);
+    if (!moduleReady && !shellLoading) {
+      renderLoadingFallback(options.root, match.locale, options.pageMessages);
+    }
     try {
-      const imported = await importModule(retryCount === 0 ? src : `${src}?retry=${retryCount}`);
+      const imported = await loader.load(
+        src,
+        retryCount === 0 ? src : `${src}?retry=${retryCount}`,
+      );
       if (mine !== generation) {
         return;
       }
@@ -224,56 +345,18 @@ export function createClientPageRenderer(options: ClientPageRendererOptions): Cl
         params: match.params,
         pathname: match.pathname,
       };
-      if (
-        !renderDeclared({
-          field: "loading",
-          imageManifest: options.imageManifest,
-          mod,
-          props: baseProps,
-          root: options.root,
-        })
-      ) {
-        renderLoadingFallback(options.root, match.locale, options.pageMessages);
-      }
+      renderLoadingState({ baseProps, match, mod, moduleReady, options, shellLoading });
       const outcome = await loadOutcome({ match, mod, signal, url: showOptions.url });
       if (mine !== generation) {
         return;
       }
-      if (outcome.kind === "redirect") {
-        showOptions.onRedirect(outcome.url);
-        return;
-      }
-      if (outcome.kind === "notfound") {
-        syncHead(options.defaultTitle);
-        if (
-          !renderDeclared({
-            field: "notFound",
-            imageManifest: options.imageManifest,
-            mod,
-            props: baseProps,
-            root: options.root,
-          })
-        ) {
-          const notFoundText = pageMessageText(options.pageMessages, match.locale, "notFound");
-          render(h("main", null, h("h1", null, notFoundText)), options.root);
-        }
-        if (showOptions.focus === true) {
-          focusRendered(options.root, "page");
-        }
-        return;
-      }
-      const props = { ...outcome.props, ...baseProps };
-      syncHead(
-        resolveTitle(mod, props, options.defaultTitle),
-        resolveMeta(mod, props, match.route.pattern),
-      );
-      renderWithManifest(h(mod.default, props), options.root, options.imageManifest);
-      if (showOptions.focus === true) {
-        focusRendered(options.root, "page");
-      }
+      renderOutcome({ baseProps, match, mod, options, outcome, showOptions });
     } catch (error) {
       if (mine !== generation) {
         return;
+      }
+      if (mod === null) {
+        loader.evict(src);
       }
       renderError({
         error,
@@ -307,14 +390,7 @@ export function createClientPageRenderer(options: ClientPageRendererOptions): Cl
       render(null, options.root);
     },
     prefetch: (match: ClientRouteMatch): void => {
-      const src = match.route.src as string;
-      if (prefetched.has(src)) {
-        return;
-      }
-      prefetched.add(src);
-      importModule(src).catch(() => {
-        prefetched.delete(src);
-      });
+      loader.prefetch(match.route.src as string);
     },
     show: async (match, showOptions): Promise<void> => {
       await show(match, showOptions);

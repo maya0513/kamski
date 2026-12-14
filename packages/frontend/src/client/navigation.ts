@@ -40,11 +40,6 @@ export interface ClientNavigationOptions {
   pageMessages?: PageMessages | undefined;
 }
 
-interface NavigationState {
-  currentMatch: ClientRouteMatch | null;
-  generation: number;
-}
-
 interface NavigationContext {
   fallback: NavigationFallback;
   fetchHtml: NavigationFetchHtml;
@@ -54,7 +49,7 @@ interface NavigationContext {
   remount: NavigationRemount;
   renderer: ClientPageRenderer | null;
   routes: readonly ClientRoute[] | undefined;
-  state: NavigationState;
+  state: { currentMatch: ClientRouteMatch | null; generation: number };
 }
 
 function matchFor(ctx: NavigationContext, pathname: string): ClientRouteMatch | null {
@@ -84,6 +79,7 @@ function resolveTarget(ctx: NavigationContext, url: URL): ResolvedTarget {
 
 interface SpaTransition {
   focus: boolean;
+  initial?: boolean | undefined;
   match: ClientRouteMatch;
   mode: "push" | "replace" | "pop";
   restore?: number | undefined;
@@ -110,6 +106,7 @@ function navigateSpa(ctx: NavigationContext, transition: SpaTransition): void {
   ctx.renderer
     .show(match, {
       focus: transition.focus,
+      initial: transition.initial,
       onRedirect: (redirectUrl: string): void => {
         const resolved = new URL(redirectUrl, globalThis.location.href);
         if (resolved.origin !== globalThis.location.origin) {
@@ -383,6 +380,7 @@ export function installClientNavigation(options?: ClientNavigationOptions): () =
     const here = globalThis.location;
     navigateSpa(ctx, {
       focus: false,
+      initial: true,
       match: currentMatch,
       mode: "replace",
       url: `${here.pathname}${here.search}${here.hash}`,
