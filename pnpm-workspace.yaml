@@ -9,3 +9,5 @@ allowBuilds:
 # pnpm の既定値と同じだが、暗黙の既定に頼らずここに明示し、ローカルと CI で
 # 同じ判定になるようにする。除外リストは設けない。
 minimumReleaseAge: 1440
+overrides:
+  css-what@^7.0.0: 8.1.0
