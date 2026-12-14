@@ -1,4 +1,5 @@
 import type { ClientRoute } from "@kamski-js/frontend/internal/build";
+import type { GeneratedPageMessages } from "./i18n-messages.ts";
 
 export function clientEntrySibling(frameworkClient: string, name: string): string {
   const dot = frameworkClient.lastIndexOf(".");

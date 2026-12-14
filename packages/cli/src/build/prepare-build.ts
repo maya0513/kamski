@@ -11,7 +11,7 @@ import {
 } from "./build-helpers.ts";
 import { writeServerEntry } from "./build-outputs.ts";
 import { generateContentModule } from "./content-collections.ts";
-import { generateI18nModule } from "./i18n-messages.ts";
+import { generateI18nModule, type GeneratedPageMessages } from "./i18n-messages.ts";
 import { generateClientModuleEarly } from "./client-module.ts";
 import {
   frameworkAlias,

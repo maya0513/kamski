@@ -4,7 +4,8 @@ import { renderToString } from "preact-render-to-string";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ImageContext } from "@kamski-js/frontend";
 import { imageManifest } from "../.kamski/images.ts";
-import { PageError, PageLoading, PageNotFound } from "../components/PageStates.tsx";
+import enMessages from "../messages/en.ts";
+import jaMessages from "../messages/ja.ts";
 import { halls } from "../data.server.ts";
 import { createCtx } from "../kamski.server.ts";
 import NotFound, { page as notFoundPage } from "../routes/_404.tsx";
@@ -343,7 +344,10 @@ describe("client page forms", () => {
         pathname: "/x",
       } as never),
     );
+    setValue(second.container.querySelectorAll("input")[1] as HTMLInputElement, "Tea party");
+    await flush();
     submitForm(second.container);
+    await flush();
     await flush();
     expect(second.container.textContent).toContain("could not be loaded");
     second.unmount();
@@ -360,7 +364,9 @@ describe("client page forms", () => {
       h(Bookings, { bookings, locale: "en", params: {}, pathname: "/app/bookings" } as never),
     );
     expect(container.textContent).toContain("Neighborhood meeting");
-    container.querySelector("button")?.click();
+    const signOutButton = container.querySelector("button");
+    signOutButton?.click();
+    signOutButton?.click();
     await flush();
     const after = await bookingsPage.load?.(clientContext());
     expect(after).toMatchObject({ kamskiLoadResult: "redirect" });
@@ -393,7 +399,9 @@ describe("client page forms", () => {
         pathname: "/x",
       } as never),
     );
-    container.querySelector("button")?.click();
+    const cancelButton = container.querySelector("button");
+    cancelButton?.click();
+    cancelButton?.click();
     await flush();
     expect(container.textContent).toContain("cancelled");
     expect(container.querySelector("button")).toBeNull();

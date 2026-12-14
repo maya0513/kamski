@@ -93,6 +93,10 @@ export function createTranslator(args: {
   };
 }
 
+function isFrameworkMessageKey(key: string): boolean {
+  return key.startsWith("validation.") || key.startsWith("page.");
+}
+
 export function checkDictionaries(args: {
   config: ResolvedI18nConfig;
   dictionaries: MessageDictionaries;

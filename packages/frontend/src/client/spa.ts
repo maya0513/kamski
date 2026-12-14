@@ -246,7 +246,7 @@ export function createClientPageRenderer(options: ClientPageRendererOptions): Cl
       if (outcome.kind === "notfound") {
         syncHead(options.defaultTitle);
         if (
-          renderDeclared({
+          !renderDeclared({
             field: "notFound",
             imageManifest: options.imageManifest,
             mod,

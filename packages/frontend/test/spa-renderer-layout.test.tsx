@@ -136,7 +136,7 @@ describe("layout-declared page states", () => {
       root,
     });
     await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
-    expect(root.textContent).toContain("not found");
+    expect(root.textContent).toContain("Not found.");
   });
 
   it("renders Image through the manifest in the page and its states", async () => {

@@ -20,6 +20,7 @@ import {
 
 import { routeTypesSource } from "./entry-sources.ts";
 import { pageCacheGenerationId } from "./page-cache-source.ts";
+import type { GeneratedPageMessages } from "./i18n-messages.ts";
 import { serverEntrySource } from "./server-entry.ts";
 
 import { renderSitemapXml, type SitemapAlternate } from "./sitemap.ts";

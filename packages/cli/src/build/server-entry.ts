@@ -24,6 +24,7 @@ import {
 import { ctxSource } from "./entry-sources.ts";
 import { renderFunctionsSource, runtimeFunctionsSource } from "./runtime-source.ts";
 import type { OpenApiOptions } from "@kamski-js/core";
+import type { GeneratedPageMessages } from "./i18n-messages.ts";
 
 interface ServerEntrySourceArgs {
   root: string;
@@ -84,6 +85,7 @@ function frameworkImportLines(
     "  layoutPatternsFor,",
     "  localizePath,",
     "  normalizePageCache,",
+    "  pageMessageText,",
     "  renderPageResolved,",
     "  resolvePageMeta,",
     "  resolvePageTitle,",
@@ -107,6 +109,7 @@ function frameworkImportLines(
     "  type Middleware,",
     "  type NormalizedPageCache,",
     "  type PageCacheStore,",
+    "  type PageMessages,",
     "  type PageMeta,",
     "  type RenderedPage,",
     "  type RouteModule,",

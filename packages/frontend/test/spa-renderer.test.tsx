@@ -287,7 +287,7 @@ describe("createClientPageRenderer errors", () => {
       root,
     });
     await missing.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
-    expect(root.textContent).toContain("not found");
+    expect(root.textContent).toContain("Not found.");
     expect(document.title).toBe("App");
   });
 });

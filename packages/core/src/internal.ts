@@ -18,8 +18,10 @@ export { isMultipartBody, isRawOutput, isSseOutput, isWithResponse } from "./out
 export { arrayFieldKeys, matchSegments, queryRecord, splitPath } from "./routing/match.ts";
 export {
   isSafeReturnPath,
+  optionalReturnPath,
   parsePath,
   safeReturnPath,
+  signInPath,
   withReturnPath,
   type Segment,
 } from "./routing/path.ts";

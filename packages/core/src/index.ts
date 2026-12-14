@@ -29,8 +29,10 @@ export type {
 export type { ArrayOptions, InferInputObject, InferObject, Shape } from "./validation/composite.ts";
 export {
   isSafeReturnPath,
+  optionalReturnPath,
   parsePath,
   safeReturnPath,
+  signInPath,
   withReturnPath,
   type Segment,
 } from "./routing/path.ts";

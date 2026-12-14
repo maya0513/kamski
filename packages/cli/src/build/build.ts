@@ -139,8 +139,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     serverEntry,
     variantPairs,
   } = prepared;
-  const outDir = join(root, config.outDir),
-    pages = manifest.routes;
+  const outDir = join(root, config.outDir);
   const [{ usedModules, workersBundle }, publicFiles] = await Promise.all([
     buildServerBundles({
       alias,
@@ -233,7 +232,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     });
   }
   const feedPaths = feedOutputs.map((feed) => feed.path),
-    pagePatterns = pages.map((page) => page.pattern);
+    pagePatterns = manifest.routes.map((page) => page.pattern);
   await writeCloudflareOutput({
     assetsSourceDir: outDir,
     config,

@@ -35,7 +35,7 @@ export function LoginForm() {
       </form>
       {message !== "" ? <p role="status">{message}</p> : null}
       {signedIn ? (
-        <button type="button" onClick={() => void signOut()}>
+        <button disabled={signingOut} type="button" onClick={() => void signOut()}>
           Sign out
         </button>
       ) : null}

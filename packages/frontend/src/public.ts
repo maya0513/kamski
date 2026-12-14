@@ -20,7 +20,13 @@ export {
   type ImageTransformer,
   type ImageVariant,
 } from "./render/image.ts";
-export { isSafeReturnPath, safeReturnPath, withReturnPath } from "@kamski-js/core";
+export {
+  isSafeReturnPath,
+  optionalReturnPath,
+  safeReturnPath,
+  signInPath,
+  withReturnPath,
+} from "@kamski-js/core";
 export {
   defineFeed,
   type FeedContext,

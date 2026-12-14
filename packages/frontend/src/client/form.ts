@@ -74,16 +74,69 @@ function collectFormValues(
   return values;
 }
 
-function clearValidationErrors(form: HTMLFormElement): void {
+let nextErrorElementId = 0;
+
+function wireErrorElements(form: HTMLFormElement): Map<string, string[]> {
+  const byField = new Map<string, string[]>();
+  for (const el of form.querySelectorAll<HTMLElement>("[data-kamski-error-for]")) {
+    const field = String(el.dataset.kamskiErrorFor);
+    if (el.id === "") {
+      nextErrorElementId += 1;
+      el.id = `kamski-error-${field}-${nextErrorElementId}`;
+    }
+    if (!el.hasAttribute("role")) {
+      el.setAttribute("role", "alert");
+    }
+    const existing = byField.get(field);
+    if (existing === undefined) {
+      byField.set(field, [el.id]);
+    } else {
+      existing.push(el.id);
+    }
+  }
+  return byField;
+}
+
+function controlsNamed(form: HTMLFormElement, field: string): Element[] {
+  return [...form.querySelectorAll("[name]")].filter((el) => el.getAttribute("name") === field);
+}
+
+function updateDescribedBy(el: Element, ids: readonly string[], add: boolean): void {
+  const tokens = (el.getAttribute("aria-describedby") ?? "")
+    .split(/\s+/u)
+    .filter((token) => token !== "" && !ids.includes(token));
+  if (add) {
+    tokens.push(...ids);
+  }
+  if (tokens.length === 0) {
+    el.removeAttribute("aria-describedby");
+  } else {
+    el.setAttribute("aria-describedby", tokens.join(" "));
+  }
+}
+
+function clearValidationErrors(
+  form: HTMLFormElement,
+  errorIdsByField: Map<string, string[]>,
+): void {
   for (const el of form.querySelectorAll("[data-kamski-error-for]")) {
     el.textContent = "";
   }
   for (const el of form.querySelectorAll("[aria-invalid]")) {
     el.removeAttribute("aria-invalid");
   }
+  for (const [field, ids] of errorIdsByField) {
+    for (const el of controlsNamed(form, field)) {
+      updateDescribedBy(el, ids, false);
+    }
+  }
 }
 
-function showValidationErrors(form: HTMLFormElement, issues: readonly ValidationIssue[]): void {
+function showValidationErrors(
+  form: HTMLFormElement,
+  issues: readonly ValidationIssue[],
+  errorIdsByField: Map<string, string[]>,
+): void {
   const byField = new Map<string, string[]>();
   for (const issue of issues) {
     const field = displayFieldOf(issue),
@@ -103,10 +156,9 @@ function showValidationErrors(form: HTMLFormElement, issues: readonly Validation
         displayed = true;
       }
     }
-    for (const el of form.querySelectorAll("[name]")) {
-      if (el.getAttribute("name") === field) {
-        el.setAttribute("aria-invalid", "true");
-      }
+    for (const el of controlsNamed(form, field)) {
+      el.setAttribute("aria-invalid", "true");
+      updateDescribedBy(el, errorIdsByField.get(field) ?? [], true);
     }
     if (!displayed) {
       undisplayed.push([field, messages]);
@@ -190,20 +242,42 @@ function attachForm<Values>(
         field.required !== true &&
         (field.kind === "coerce-number" || field.kind === "coerce-boolean"),
     );
+  const errorIdsByField = wireErrorElements(form);
+  let pending = false;
   const run = async (event: Event): Promise<void> => {
     event.preventDefault();
-    clearValidationErrors(form);
+    if (pending) {
+      return;
+    }
+    pending = true;
+    form.setAttribute("aria-busy", "true");
+    const submitControls = [
+        ...form.querySelectorAll<HTMLButtonElement | HTMLInputElement>(
+          'button[type="submit"], input[type="submit"]',
+        ),
+      ],
+      disabledStates = submitControls.map((control) => control.disabled);
+    for (const control of submitControls) {
+      control.disabled = true;
+    }
+    clearValidationErrors(form, errorIdsByField);
     try {
       await options.onSubmit(
         collectFormValues(form, arrayFields, blankOmittedFields) as unknown as Values,
       );
     } catch (error) {
       if (error instanceof ValidationError) {
-        showValidationErrors(form, error.issues);
+        showValidationErrors(form, error.issues, errorIdsByField);
       } else {
         options.onError(error);
       }
       return;
+    } finally {
+      pending = false;
+      form.removeAttribute("aria-busy");
+      for (const [index, control] of submitControls.entries()) {
+        control.disabled = Boolean(disabledStates[index]);
+      }
     }
     options.onSuccess?.();
   };

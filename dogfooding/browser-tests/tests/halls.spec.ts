@@ -10,6 +10,7 @@ test("halls spa renders in the browser and moves without a document reload", asy
   });
   await page.getByRole("link", { name: "Willow Hall" }).click();
   await expect(page.getByRole("heading", { name: "Willow Hall" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Willow Hall" })).toBeFocused();
   await expect(page).toHaveURL(`${origins.halls}/app/halls/willow`);
   await expect(page).toHaveTitle("Willow Hall");
   const marker = await page.evaluate(
@@ -148,6 +149,7 @@ test("halls spa shows the dictionary fallback error and retries after a failed l
   failApi = false;
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByRole("link", { name: "Willow Hall" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Halls" })).toBeFocused();
 });
 
 test("halls spa renders in Japanese under the locale prefix", async ({ page }) => {

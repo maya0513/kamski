@@ -28,7 +28,6 @@ export default {
   notFoundBody: "そのページは予約窓口にありません。",
   notFoundHeading: "404 — そのホールはありません",
   password: "パスワード",
-  retry: "再試行",
   sessionExpired: "セッションの有効期限が切れました。続けるには再度サインインしてください。",
   signInAgain: "再度サインインする",
   signedInAs: "{name} としてサインイン中",

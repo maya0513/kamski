@@ -7,6 +7,7 @@ function setupForm(): HTMLFormElement {
   document.body.innerHTML = [
     "<form>",
     '<input name="text" value="hello">',
+    '<input name="name" value="">',
     '<p data-kamski-error-for="text"></p>',
     "</form>",
   ].join("");
@@ -37,9 +38,9 @@ describe("undisplayed validation errors", () => {
     const form = setupForm();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const issues = [
-      { code: "too_small", message: "入力してください", path: ["body", "text"] },
       { code: "required", message: "住所が必須です", path: ["body", "address", "name"] },
       { code: "required", message: "氏名が必須です", path: ["body", "name"] },
+      { code: "too_small", message: "入力してください", path: ["body", "text"] },
       { code: "invalid_json", message: "本文が壊れています", path: [] },
       { code: "invalid_type", message: "本文全体が不正です", path: ["body"] },
     ];
@@ -53,6 +54,9 @@ describe("undisplayed validation errors", () => {
     expect(document.querySelector('[data-kamski-error-for="text"]')?.textContent).toBe(
       "入力してください",
     );
+    expect(document.querySelector('[name="name"]')?.getAttribute("aria-invalid")).toBe("true");
+    expect(document.querySelector('[name="name"]')?.hasAttribute("aria-describedby")).toBe(false);
+    expect(document.activeElement).toBe(document.querySelector('[name="name"]'));
     expect(onError).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]?.[0]).toContain(

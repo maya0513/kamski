@@ -22,6 +22,7 @@ import {
   type LoaderEntryOptions,
 } from "./entry-sources.ts";
 import { frameworkModuleSideEffects, type FrameworkAlias } from "./framework-paths.ts";
+import type { GeneratedPageMessages } from "./i18n-messages.ts";
 import { loadVite } from "./lazy-vite.ts";
 import { baseViteOptions, type ViteBuildOutput } from "./server-bundle.ts";
 

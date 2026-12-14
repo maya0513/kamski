@@ -73,6 +73,28 @@ export function withReturnPath(path: string, returnPath: string): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
+export function optionalReturnPath(value: string | null | undefined): string | undefined {
+  return isSafeReturnPath(value) ? value : undefined;
+}
+
+export function signInPath(
+  path: string,
+  returnPath: string,
+  searchParams?: URLSearchParams | string,
+): string {
+  let search = "";
+  if (typeof searchParams === "string") {
+    search = searchParams.replace(/^\?/u, "");
+  } else if (searchParams !== undefined) {
+    search = searchParams.toString();
+  }
+  if (search === "") {
+    return withReturnPath(path, returnPath);
+  }
+  const separator = returnPath.includes("?") ? "&" : "?";
+  return withReturnPath(path, `${returnPath}${separator}${search}`);
+}
+
 export function parsePath(path: string): Segment[] {
   if (!path.startsWith("/")) {
     throw new Error(`path must start with "/": ${path}`);

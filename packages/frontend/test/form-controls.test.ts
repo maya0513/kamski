@@ -1,6 +1,15 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { ValidationError } from "../src/client/api-error.ts";
 import { createFormControls } from "../src/client/form.ts";
+
+function formElement(): HTMLFormElement {
+  const form = document.querySelector("form");
+  if (!(form instanceof HTMLFormElement)) {
+    throw new TypeError("form element missing");
+  }
+  return form;
+}
 
 function setupArrayForm(): HTMLFormElement {
   document.body.innerHTML = [

@@ -28,7 +28,6 @@ export default {
   notFoundBody: "That page is not on the booking desk.",
   notFoundHeading: "404 — no such hall",
   password: "Password",
-  retry: "Retry",
   sessionExpired: "Your session has expired. Sign in again to continue.",
   signInAgain: "Sign in again",
   signedInAs: "Signed in as {name}",

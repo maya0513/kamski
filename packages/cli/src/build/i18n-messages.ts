@@ -253,7 +253,7 @@ export async function unusedMessageNotes(args: {
   );
   const joined = sources.join("\n");
   return keys
-    .filter((key) => !key.startsWith("validation."))
+    .filter((key) => !key.startsWith("validation.") && !key.startsWith("page."))
     .filter(
       (key) =>
         !joined.includes(JSON.stringify(key)) &&

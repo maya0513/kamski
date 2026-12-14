@@ -51,7 +51,14 @@ export default function BookingDetail(props: PageProps<typeof page>) {
   const [status, setStatus] = useState(props.booking.status);
   const [message, setMessage] = useState("");
   const [expired, setExpired] = useState(false);
+  const [cancelling, setCancelling] = useState(false),
+    cancellingRef = useRef(false);
   const cancel = async (): Promise<void> => {
+    if (cancellingRef.current) {
+      return;
+    }
+    cancellingRef.current = true;
+    setCancelling(true);
     try {
       const booking = await apiClient().request("POST /api/bookings/[id]/cancel", {
         params: { id: props.booking.id },
@@ -80,7 +87,7 @@ export default function BookingDetail(props: PageProps<typeof page>) {
         {t(locale, "bookingStatus")}: {status}
       </p>
       {status === "confirmed" ? (
-        <button onClick={cancel} type="button">
+        <button disabled={cancelling} onClick={() => void cancel()} type="button">
           {t(locale, "cancelBooking")}
         </button>
       ) : null}
