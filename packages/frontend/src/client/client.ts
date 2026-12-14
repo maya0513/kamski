@@ -2,12 +2,14 @@ export { SerializeError, SignalDeserializeError } from "../serializer-format.ts"
 
 export {
   ApiError,
+  DeclaredApiError,
   clearCsrfToken,
   createApiClient,
   isValidationFailure,
   readCsrfToken,
   ValidationError,
   type ApiBodyField,
+  type ApiCallErrors,
   type ApiCallEvents,
   type ApiCallInput,
   type ApiCallOutput,

@@ -129,13 +129,13 @@ describe("discoveryEntrySource", () => {
     expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
     expect(source).toContain(
-      'import { bodyFieldShapes, declaredFileBytes, hasUndescribedBody, isMultipartBody, isSseOutput } from "@kamski-js/backend/internal";',
+      'import { bodyFieldShapes, declaredErrorInfo, declaredFileBytes, hasUndescribedBody, isMultipartBody, isSseOutput } from "@kamski-js/backend/internal";',
     );
     expect(source).toContain(
-      '{ declaredFileBytes: declaredFileBytes(endpoint0.input.body), fields: bodyFieldShapes(endpoint0.input.body), file: "health.ts", method: endpoint0.method, multipart: isMultipartBody(endpoint0.input.body), path: endpoint0.path, sse: isSseOutput(endpoint0.output), undescribedBody: hasUndescribedBody(endpoint0.input.body) },',
+      '{ declaredFileBytes: declaredFileBytes(endpoint0.input.body), ...declaredErrorInfo(endpoint0), fields: bodyFieldShapes(endpoint0.input.body), file: "health.ts", method: endpoint0.method, multipart: isMultipartBody(endpoint0.input.body), path: endpoint0.path, sse: isSseOutput(endpoint0.output), undescribedBody: hasUndescribedBody(endpoint0.input.body) },',
     );
     expect(source).toContain(
-      '{ declaredFileBytes: declaredFileBytes(endpoint1.input.body), fields: bodyFieldShapes(endpoint1.input.body), file: "users.ts", method: endpoint1.method, multipart: isMultipartBody(endpoint1.input.body), path: endpoint1.path, sse: isSseOutput(endpoint1.output), undescribedBody: hasUndescribedBody(endpoint1.input.body) },',
+      '{ declaredFileBytes: declaredFileBytes(endpoint1.input.body), ...declaredErrorInfo(endpoint1), fields: bodyFieldShapes(endpoint1.input.body), file: "users.ts", method: endpoint1.method, multipart: isMultipartBody(endpoint1.input.body), path: endpoint1.path, sse: isSseOutput(endpoint1.output), undescribedBody: hasUndescribedBody(endpoint1.input.body) },',
     );
   });
 

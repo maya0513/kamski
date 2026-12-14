@@ -94,6 +94,32 @@ describe("LoginForm island", () => {
     });
   });
 
+  it("reports rate limiting and other failures by their declared shape", async () => {
+    let limited = true;
+    const stub = async (): Promise<Response> =>
+      limited
+        ? Response.json(
+            { error: "rate_limited" },
+            { headers: { "x-kamski-declared-error": "1" }, status: 429 },
+          )
+        : new Response("nope", { status: 500 });
+    vi.stubGlobal("fetch", stub);
+    const { container } = mount(<LoginForm />);
+    await flush();
+    const { email, password } = loginInputs(container);
+    setValue(email, "mina@library.example");
+    setValue(password, "wrong");
+    submitForm(container);
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Too many attempts");
+    });
+    limited = false;
+    submitForm(container);
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Sign in failed. Please try again.");
+    });
+  });
+
   it("still clears the local token when sign out fails on the server", async () => {
     const app = makeApp();
     const jar = installFetch(app);

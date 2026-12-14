@@ -1,5 +1,7 @@
-import { ApiError, isValidationFailure, ValidationError } from "./api-error.ts";
+import { DeclaredApiError } from "./api-error.ts";
+import { readApiResponse } from "./api-response.ts";
 import type {
+  ApiCallErrors,
   ApiCallInput,
   ApiCallOutput,
   ApiClientOptions,
@@ -18,13 +20,16 @@ import { createFormControls, type FormControls, type FormValuesOf } from "./form
 
 export {
   ApiError,
+  DeclaredApiError,
   isValidationFailure,
   ValidationError,
+  type ValidationFailureBody,
   type ValidationIssue,
 } from "./api-error.ts";
 export type {
   ApiBodyField,
   ApiCallEvents,
+  ApiCallErrors,
   ApiCallInput,
   ApiCallOutput,
   ApiCallStreamError,
@@ -44,6 +49,10 @@ export interface ApiClient<Map> {
     key: K,
     input?: ApiCallInput<Map[K]>,
   ): Promise<ApiCallOutput<Map[K]>>;
+  isDeclaredError<K extends keyof Map & string>(
+    key: K,
+    error: unknown,
+  ): error is ApiCallErrors<Map[K]>;
   form<K extends keyof Map & string>(key: K): FormControls<FormValuesOf<Map[K]>>;
   subscribe<K extends SseKeyOf<Map>>(
     key: K,
@@ -262,6 +271,13 @@ export function createApiClient<Map>(
         );
       }
       return createFormControls<FormValuesOf<Map[K]>>(route.bodyFields);
+    },
+    isDeclaredError: <K extends keyof Map & string>(
+      key: K,
+      error: unknown,
+    ): error is ApiCallErrors<Map[K]> => {
+      routeFor(key);
+      return error instanceof DeclaredApiError && error.key === key;
     },
     request: async <K extends keyof Map & string>(
       key: K,

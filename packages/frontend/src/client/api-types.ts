@@ -49,6 +49,26 @@ export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O 
     : O
   : unknown;
 
+type DeclaredErrorBodyOf<X> = X extends { readonly schema: infer S }
+  ? DeclaredErrorBodyOf<S>
+  : X extends { readonly contentTypes: readonly string[] }
+    ? string
+    : X extends { readonly _output?: infer T }
+      ? T
+      : unknown;
+
+type ErrorsOf<E> = E extends { readonly __types?: { errors: infer Err } } ? Err : never;
+
+export type ApiCallErrors<E> =
+  ErrorsOf<E> extends Record<number, unknown>
+    ? {
+        [Status in keyof ErrorsOf<E> & number]: DeclaredApiError<
+          Status,
+          DeclaredErrorBodyOf<ErrorsOf<E>[Status]>
+        >;
+      }[keyof ErrorsOf<E> & number]
+    : never;
+
 type SseEventMapOf<E> = E extends { readonly __types?: { output: infer O } }
   ? O extends SseOutput<infer Ev, infer _Err>
     ? Ev

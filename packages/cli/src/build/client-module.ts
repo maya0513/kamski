@@ -16,11 +16,13 @@ export function clientModuleSource(args: {
     sse?: boolean;
     fields?: Record<string, BodyFieldShape>;
     formUnavailable?: boolean;
+    errorStatuses?: readonly number[];
+    rawErrorStatuses?: readonly number[];
   }[];
 }): string {
   const lines: string[] = [
     "// kamski build が生成する型付きクライアント。手で編集しないこと。",
-    'import { createApiClient, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiCallStreamError, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
+    'import { createApiClient, type ApiCallErrors, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiCallStreamError, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
   ];
   for (const [i, ep] of args.endpoints.entries()) {
     lines.push(`import type endpoint${i} from ${JSON.stringify(ep.absPath)};`);
@@ -35,6 +37,8 @@ export function clientModuleSource(args: {
     "export type Inputs = { [K in keyof EndpointMap]: ApiCallInput<EndpointMap[K]> };",
     "",
     "export type Outputs = { [K in keyof EndpointMap]: ApiCallOutput<EndpointMap[K]> };",
+    "",
+    "export type Errors = { [K in keyof EndpointMap]: ApiCallErrors<EndpointMap[K]> };",
     "",
     "export type Events = { [K in keyof EndpointMap]: ApiCallEvents<EndpointMap[K]> };",
     "",
