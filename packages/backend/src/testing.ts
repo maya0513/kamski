@@ -1,6 +1,6 @@
 import { createDispatcher, type DispatchOptions, type RouteEntry } from "./endpoints/dispatch.ts";
 import type { Endpoint } from "./endpoints/endpoint.ts";
-import { createRouteEntries } from "./routing/route-table.ts";
+import { routeEntries } from "./routing/route-table.ts";
 
 export interface TestClientOptions extends DispatchOptions {
   ctx: unknown;
@@ -45,9 +45,7 @@ export function createTestClient(
   endpoints: readonly Endpoint[],
   options: TestClientOptions,
 ): TestClient {
-  const routes: RouteEntry[] = createRouteEntries(
-      endpoints.map((endpoint, index) => ({ endpoint, file: `endpoint ${index}` })),
-    ),
+  const routes: RouteEntry[] = routeEntries(endpoints),
     dispatcher = createDispatcher(routes, options.ctx, options),
     baseUrl = options.baseUrl ?? DEFAULT_BASE_URL,
     jar = new Map<string, string>(),

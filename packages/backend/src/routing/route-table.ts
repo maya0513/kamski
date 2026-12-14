@@ -114,3 +114,9 @@ export function createRouteEntries(discovered: readonly DiscoveredEndpoint[]): R
     }),
   );
 }
+
+export function routeEntries(endpoints: readonly Endpoint[]): RouteEntry[] {
+  return createRouteEntries(
+    endpoints.map((endpoint, index) => ({ endpoint, file: `endpoint ${index}` })),
+  );
+}

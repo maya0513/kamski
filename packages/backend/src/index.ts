@@ -31,6 +31,7 @@ export type {
   Validated,
   WithResponse,
 } from "./endpoints/endpoint.ts";
+export { routeEntries } from "./routing/route-table.ts";
 export {
   createDispatcher,
   DEFAULT_MAX_BODY_BYTES,
