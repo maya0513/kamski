@@ -68,7 +68,7 @@ describe("pagination pages", () => {
     expect(props.articles).toHaveLength(5);
     expect(pageTitle(props)).toBe("Articles, page 2 — Field Notes");
     expect(pageMeta(props).description).toContain("page 2 of 3");
-    const html = renderToString(<ArticlesPage {...props} />);
+    const html = renderToString(<ArticlesPage {...props} params={{}} pathname="/" />);
     expect(html).toContain("Page 2 of 3");
     expect(html).toContain('href="/articles"');
     expect(html).toContain("Newer articles");
@@ -82,7 +82,7 @@ describe("pagination pages", () => {
       pageLoad(loadContext({}, { locale: "en" as const, params: { page: "3" } })),
     );
     expect(props.articles).toHaveLength(2);
-    const html = renderToString(<ArticlesPage {...props} />);
+    const html = renderToString(<ArticlesPage {...props} params={{}} pathname="/" />);
     expect(html).toContain("Page 3 of 3");
     expect(html).toContain('href="/articles/page/2"');
     expect(html).not.toContain("Older articles");
@@ -106,7 +106,7 @@ describe("tag pages", () => {
     expect(tagsTitle(props)).toBe("Tags — Field Notes");
     expect(tagsMeta(props).description).toContain("tag");
     expect(props.tags.find((summary) => summary.tag === "winter")?.count).toBe(3);
-    const html = renderToString(<TagsIndexPage {...props} />);
+    const html = renderToString(<TagsIndexPage {...props} params={{}} pathname="/" />);
     expect(html).toContain("<h1>Tags</h1>");
     expect(html).toContain('href="/tags/winter"');
     expect(html).toContain("3 articles");
@@ -220,7 +220,7 @@ describe("search page", () => {
       "reading-a-riverbank",
       "gravel-bars-after-the-flood",
     ]);
-    const html = renderToString(<SearchPage {...props} />);
+    const html = renderToString(<SearchPage {...props} params={{}} pathname="/" />);
     expect(html).toContain("<h1>Search</h1>");
     expect(html).toContain("2 articles match");
     expect(html).toContain("Reading a riverbank");
@@ -230,7 +230,7 @@ describe("search page", () => {
     const request = new Request("http://localhost/ja/search?q=果樹園");
     const props = loadProps(searchLoad(loadContext({}, { locale: "ja" as const, request })));
     expect(props.locale).toBe("ja");
-    const html = renderToString(<SearchPage {...props} />);
+    const html = renderToString(<SearchPage {...props} params={{}} pathname="/" />);
     expect(html).toContain("<h1>検索</h1>");
     expect(html).toContain("1 件の記事が一致します");
     expect(html).toContain("冬の果樹園");
@@ -258,7 +258,9 @@ describe("search page", () => {
     );
     expect(bare.query).toBe("");
     expect(bare.results).toEqual([]);
-    expect(renderToString(<SearchPage {...bare} />)).toContain("Search by word");
+    expect(renderToString(<SearchPage {...bare} params={{}} pathname="/" />)).toContain(
+      "Search by word",
+    );
     const empty = loadProps(
       searchLoad(
         loadContext(
@@ -267,7 +269,9 @@ describe("search page", () => {
         ),
       ),
     );
-    expect(renderToString(<SearchPage {...empty} />)).toContain("0 articles match");
+    expect(renderToString(<SearchPage {...empty} params={{}} pathname="/" />)).toContain(
+      "0 articles match",
+    );
   });
 
   it("redirects a padded query to its canonical form", () => {

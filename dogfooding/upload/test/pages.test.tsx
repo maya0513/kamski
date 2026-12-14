@@ -24,7 +24,7 @@ describe("photo list page", () => {
     const ctx = createCtx();
     const props = loadProps(homeLoad(loadContext(ctx)));
     expect(props.posts).toHaveLength(2);
-    const html = renderToString(<HomePage {...props} />);
+    const html = renderPage(<HomePage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Photo Desk");
     expect(html).toContain("Harbor at dawn");
     expect(html).toContain("First light over the harbour");

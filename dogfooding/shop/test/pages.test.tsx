@@ -56,7 +56,7 @@ describe("product pages", () => {
   it("renders the product index with stock states", async () => {
     const ctx = createCtx();
     const props = loadProps(await productsLoad(loadContext(ctx)));
-    const html = renderToString(<ProductsPage {...props} />);
+    const html = renderPage(<ProductsPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Wooden stool");
     expect(html).toContain("Out of stock");
     expect(html).toContain("Add Canvas tote bag to cart");
@@ -67,7 +67,7 @@ describe("product pages", () => {
     const props = loadProps(
       await productLoad(loadContext(ctx, { params: { slug: "canvas-tote" } })),
     );
-    const html = renderToString(<ProductPage {...props} />);
+    const html = renderPage(<ProductPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("14 available");
   });
 
@@ -76,7 +76,7 @@ describe("product pages", () => {
     const soldOut = loadProps(
       await productLoad(loadContext(ctx, { params: { slug: "wooden-stool" } })),
     );
-    const html = renderToString(<ProductPage {...soldOut} />);
+    const html = renderPage(<ProductPage {...soldOut} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("out of stock");
     expect(
       isNotFoundResult(await productLoad(loadContext(ctx, { params: { slug: "invisible-ink" } }))),
@@ -193,7 +193,7 @@ describe("notice page", () => {
     expect(first.visitors).toBe(1);
     const second = loadProps(noticeLoad(loadContext(ctx)));
     expect(second.visitors).toBe(2);
-    const html = renderToString(<NoticePage {...second} />);
+    const html = renderPage(<NoticePage {...second} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Notice counter: 2");
   });
 });

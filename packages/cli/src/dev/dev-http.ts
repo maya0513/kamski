@@ -77,6 +77,7 @@ async function serveEntryModule(args: {
       }),
       response = applyStaticHeaders({
         assetPath: pathname.slice(1),
+        cacheAssets: false,
         csp: undefined,
         pathname,
         response: new Response(code, {
@@ -233,12 +234,7 @@ async function serveViteModule(args: {
 }): Promise<boolean> {
   const { ctx, pathname, req, res, search } = args;
   const vite = ctx.vite as ViteDevServer;
-  let decodedPathname = pathname;
-  try {
-    decodedPathname = decodeURIComponent(pathname);
-  } catch {
-    decodedPathname = pathname;
-  }
+  const decodedPathname = decodePathname(pathname);
   try {
     const transformed = await vite.transformRequest(`${decodedPathname}${search}`);
     if (transformed === null) {

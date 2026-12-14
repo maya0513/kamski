@@ -1,5 +1,5 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { readCsrfToken } from "@kamski-js/frontend/client";
+import { isSafeReturnPath, readCsrfToken } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { apiClient, CSRF_COOKIE_NAME } from "../lib/api.ts";
 

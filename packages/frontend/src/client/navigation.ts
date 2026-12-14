@@ -6,6 +6,7 @@ import {
   fetchNavigationHtml,
   sanitizeDocument,
   saveScroll,
+  syncAlternateLinks,
   scrollFor,
   scrollFromState,
 } from "./navigation-dom.ts";

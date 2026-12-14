@@ -71,6 +71,7 @@ function frameworkImportLines(
     ...(args.endpointsFiles.length > 0 ? ["  assertNoEndpointConflicts,"] : []),
     ...(hasServerFile ? ["  assertServerDeclaration,"] : []),
     "  alternatesForPath,",
+    "  assertLayoutDeclaration,",
     "  assertRouteModuleDeclarations,",
     "  cacheKeyFor,",
     "  composePage,",

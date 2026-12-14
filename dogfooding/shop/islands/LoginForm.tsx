@@ -1,5 +1,5 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { clearCsrfToken, readCsrfToken } from "@kamski-js/frontend/client";
+import { clearCsrfToken, isSafeReturnPath, readCsrfToken } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { apiClient } from "../lib/api.ts";
 

@@ -50,6 +50,7 @@ export default function BookingDetail(props: PageProps<typeof page>) {
   const locale = props.locale;
   const [status, setStatus] = useState(props.booking.status);
   const [message, setMessage] = useState("");
+  const [expired, setExpired] = useState(false);
   const cancel = async (): Promise<void> => {
     try {
       const booking = await apiClient().request("POST /api/bookings/[id]/cancel", {

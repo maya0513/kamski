@@ -1,4 +1,10 @@
-import { isSpaRoute, sameSpaScope, type ClientRouteMatch } from "./route-table.ts";
+import {
+  isSpaRoute,
+  sameSpaScope,
+  splitClientLocale,
+  type ClientI18n,
+  type ClientRouteMatch,
+} from "./route-table.ts";
 
 export type NavigationDecision = "spa" | "client" | "document";
 

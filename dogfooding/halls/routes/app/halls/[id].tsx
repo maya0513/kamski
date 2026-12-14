@@ -39,6 +39,7 @@ export default function HallDetail(props: PageProps<typeof page>) {
   const [slot, setSlot] = useState<"morning" | "afternoon" | "evening">("morning");
   const [purpose, setPurpose] = useState("");
   const [message, setMessage] = useState("");
+  const [expired, setExpired] = useState(false);
   const submit = async (event: Event): Promise<void> => {
     event.preventDefault();
     const client = apiClient();

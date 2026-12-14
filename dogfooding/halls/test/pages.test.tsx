@@ -193,8 +193,6 @@ describe("client page loads", () => {
     expect(one).toMatchObject({ booking: { purpose: "Neighborhood meeting" } });
     const other = await bookingPage.load?.(clientContext({ id: "booking-2" }));
     expect(other).toMatchObject({ kamskiLoadResult: "notfound" });
-    const unnamed = await bookingPage.load?.(clientContext());
-    expect(unnamed).toMatchObject({ kamskiLoadResult: "notfound" });
   });
 
   it("rethrows unexpected load failures", async () => {
@@ -266,7 +264,7 @@ describe("client page forms", () => {
       await flush();
       await flush();
       expect(container.textContent).toContain("Signed in as Mina");
-      expect(navigateEvents).toEqual(["/app/halls"]);
+      expect(navigateEvents).toEqual(["/app/bookings/booking-1"]);
       unmount();
     } finally {
       globalThis.removeEventListener("kamski:navigate", listener);

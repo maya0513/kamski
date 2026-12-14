@@ -92,6 +92,11 @@ export function headersFileRules(csp?: string): readonly {
       ],
     },
     { pattern: "/*.svg", headers: [["Content-Security-Policy", SVG_CONTENT_SECURITY_POLICY]] },
+    { pattern: "/assets/*", headers: [["Cache-Control", "public, max-age=3600"]] },
+    {
+      pattern: "/assets/shared-*.js",
+      headers: [["Cache-Control", "public, max-age=31536000, immutable"]],
+    },
   ];
 }
 
@@ -191,6 +196,7 @@ export function applyStaticHeaders(args: {
   response: Response;
   pathname: string;
   assetPath?: string;
+  cacheAssets?: boolean | undefined;
   csp: string | undefined;
   rules: readonly StaticHeaderRule[];
 }): Response {
@@ -198,7 +204,11 @@ export function applyStaticHeaders(args: {
     headers = new Headers(response.headers),
     contentType = assetContentType(args.assetPath, headers.get("content-type") ?? ""),
     managed = new Set(rules.flatMap((rule) => rule.headers.map(([name]) => name.toLowerCase()))),
-    framework = staticHeaders(contentType, csp);
+    framework = staticHeaders(
+      contentType,
+      csp,
+      args.cacheAssets === false ? undefined : (args.assetPath ?? args.pathname.slice(1)),
+    );
   if (contentType !== "") {
     headers.set("content-type", contentType);
   }

@@ -141,7 +141,6 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   } = prepared;
   const outDir = join(root, config.outDir),
     pages = manifest.routes;
-
   const [{ usedModules, workersBundle }, publicFiles] = await Promise.all([
     buildServerBundles({
       alias,

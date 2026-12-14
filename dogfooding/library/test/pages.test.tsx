@@ -52,7 +52,7 @@ describe("home and shell pages", () => {
       "the-night-train-picnic",
       "the-locked-reading-room",
     ]);
-    const html = renderToString(<HomePage {...props} />);
+    const html = renderToString(<HomePage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Maple Street Library");
     expect(html).toContain("Newest on the shelves");
     expect(html).toContain('href="/categories/mystery"');
@@ -97,7 +97,7 @@ describe("book pages", () => {
     );
     expect(all.books).toHaveLength(18);
     expect(all.sort).toBe("title");
-    const html = renderToString(<BooksPage {...all} />);
+    const html = renderToString(<BooksPage {...all} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("18 of 18 titles shown");
     expect(html).toContain("all copies out");
     expect(html).toContain("1 waiting");
@@ -136,7 +136,7 @@ describe("book pages", () => {
     const props = loadProps(bookLoad(loadContext(app.ctx, { params: { slug: "the-last-ferry" } })));
     expect(props.book.available).toBe(0);
     expect(bookTitle(props)).toBe("The Last Ferry — Maple Street Library");
-    const html = renderToString(<BookPage {...props} />);
+    const html = renderToString(<BookPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Harbor Nights, volume 1");
     expect(html).toContain("All copies are out or held for a reservation");
     expect(html).toContain("1 in the reservation queue");
@@ -288,7 +288,7 @@ describe("desk page", () => {
     );
     expect(props.today).toBe("2026-12-13");
     expect(props.overdue).toBe(1);
-    const html = renderToString(<DeskPage {...props} />);
+    const html = renderToString(<DeskPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Circulation desk");
     expect(html).toContain("3 active loans, 1 overdue, 3 open reservations");
     expect(html).toContain("Mina Sato, due 2026-12-07, 6 days overdue");

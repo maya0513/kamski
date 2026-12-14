@@ -123,7 +123,9 @@ describe("createRequestHandler path handling", () => {
       await closeServer(server);
     }
   });
+});
 
+describe("createRequestHandler island modules", () => {
   it("serves an island module through the vite transform", async () => {
     const vite = {
       middlewares: (_req: unknown, _res: unknown, next: () => void): void => {

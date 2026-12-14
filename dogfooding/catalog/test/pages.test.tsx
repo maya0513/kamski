@@ -63,7 +63,7 @@ describe("product pages", () => {
   it("renders an in-stock product detail page", () => {
     const ctx = createCtx();
     const props = loadProps(productLoad(loadContext(ctx, { params: { slug: "oak-desk-lamp" } })));
-    const html = renderToString(<ProductPage {...props} />);
+    const html = renderPage(<ProductPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Oak desk lamp");
     expect(html).toContain("Lighting / Table lamps");
     expect(html).toContain('href="/categories/lighting"');
@@ -75,7 +75,7 @@ describe("product pages", () => {
   it("renders the out-of-stock branch", () => {
     const ctx = createCtx();
     const props = loadProps(productLoad(loadContext(ctx, { params: { slug: "glass-carafe" } })));
-    const html = renderToString(<ProductPage {...props} />);
+    const html = renderPage(<ProductPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Out of stock");
   });
 
@@ -89,7 +89,7 @@ describe("product pages", () => {
     const ctx = createCtx();
     const props = loadProps(productsLoad(loadContext(ctx)));
     expect(props.products).toHaveLength(24);
-    const html = renderToString(<ProductsPage {...props} />);
+    const html = renderPage(<ProductsPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Product catalog");
     expect(html).toContain("24 products shown");
     expect(html).toContain("Steel bookend");
@@ -129,7 +129,7 @@ describe("category pages", () => {
     expect(props.products).toHaveLength(7);
     expect(categoryTitle(props)).toBe("Kitchen — Product Catalog");
     expect(categoryMeta(props).description).toContain("Cookware");
-    const html = renderToString(<CategoryPage {...props} />);
+    const html = renderPage(<CategoryPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("<h1>Kitchen</h1>");
     expect(html).toContain('href="/categories/cookware"');
     expect(html).toContain("7 products in this category");
@@ -142,7 +142,7 @@ describe("category pages", () => {
     expect(props.parent?.id).toBe("furniture");
     expect(props.children).toEqual([]);
     expect(props.products).toHaveLength(1);
-    const html = renderToString(<CategoryPage {...props} />);
+    const html = renderPage(<CategoryPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain('href="/categories/furniture"');
     expect(html).toContain("1 product in this category");
     expect(html).toContain("Oak side table");

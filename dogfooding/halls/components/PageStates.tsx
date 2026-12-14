@@ -1,4 +1,4 @@
-import type { LoadingProps, PageErrorProps } from "@kamski-js/frontend";
+import type { LoadingProps, NotFoundProps, PageErrorProps } from "@kamski-js/frontend";
 import { t, type Locale } from "../.kamski/i18n.ts";
 
 export function PageLoading(props: LoadingProps<Locale>) {

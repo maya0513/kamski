@@ -98,8 +98,12 @@ describe("articles index page", () => {
   });
 
   it("renders the first page with search, tags, and pagination", () => {
-    const html = renderToString(
-      <ArticlesIndexPage {...articlesLoad(loadContext({}, { locale: "en" as const }))} />,
+    const html = renderPage(
+      <ArticlesIndexPage
+        {...articlesLoad(loadContext({}, { locale: "en" as const }))}
+        params={{}}
+        pathname="/"
+      />,
     );
     expect(html).toContain("<h1>Articles</h1>");
     expect(html).toContain('action="/search"');
@@ -201,7 +205,7 @@ describe("japanese pages", () => {
     expect(props.articles[0]?.data.title).toBe("冬の果樹園");
     expect(homeTitle(props)).toBe("Field Notes");
     expect(homeMeta(props).description).toContain("ゆっくりした観察");
-    const html = renderToString(<HomePage {...props} />);
+    const html = renderPage(<HomePage {...props} params={{}} pathname="/" />);
     expect(html).toContain("最新の記事");
     expect(html).toContain('href="/ja/articles/the-orchard-in-winter"');
     expect(html).toContain("12 件の記事");

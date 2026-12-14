@@ -32,7 +32,7 @@ test("halls deep link serves the shell and an unknown app path answers 404", asy
   await expect(page.getByText("404 — no such hall")).toBeVisible();
   const unknownHall = await page.goto(`${origins.halls}/app/halls/teapot`);
   expect(unknownHall?.status()).toBe(200);
-  await expect(page.getByText("not found")).toBeVisible();
+  await expect(page.getByText("404 — no such hall")).toBeVisible();
 });
 
 test("halls booking flow signs in, books, and cancels inside the spa", async ({ page }) => {
@@ -157,7 +157,6 @@ test("halls spa renders in Japanese under the locale prefix", async ({ page }) =
   await expect(page).toHaveURL(`${origins.halls}/ja/app/halls/willow`);
   await expect(page.getByRole("button", { name: "このホールを予約する" })).toBeVisible();
   await page.getByRole("link", { name: "English" }).click();
-  await expect(page).toHaveURL(`${origins.halls}/app/halls`);
-  await page.getByRole("link", { name: "Willow Hall" }).click();
+  await expect(page).toHaveURL(`${origins.halls}/app/halls/willow`);
   await expect(page.getByRole("button", { name: "Book this hall" })).toBeVisible();
 });

@@ -1,8 +1,12 @@
-import type {
-  ClientRoute,
-  KamskiConfig,
-  StaticHeaderRule,
-} from "@kamski-js/frontend/internal/build";
+import type { KamskiConfig, StaticHeaderRule } from "@kamski-js/frontend/internal/build";
+
+export {
+  clientEntrySibling,
+  islandEntrySource,
+  loaderEntrySource,
+  pageEntrySource,
+  type LoaderEntryOptions,
+} from "./client-entry-sources.ts";
 
 export function routeTypesSource(args: {
   pages: { pattern: string }[];

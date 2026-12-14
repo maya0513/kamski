@@ -16,6 +16,12 @@ const frameworkOnly = [
   "/*.svg",
   "\tContent-Security-Policy: sandbox",
   "",
+  "/assets/*",
+  "\tCache-Control: public, max-age=3600",
+  "",
+  "/assets/shared-*.js",
+  "\tCache-Control: public, max-age=31536000, immutable",
+  "",
 ].join("\n");
 
 describe("staticHeadersSource", () => {
@@ -26,12 +32,12 @@ describe("staticHeadersSource", () => {
   });
 
   it("appends user rules after the framework rules", () => {
-    const user = "/static/*\n\tCache-Control: public, max-age=31536000, immutable\n";
+    const user = "/static/*\n\tX-Custom-Header: yes\n";
     expect(staticHeadersSource(user)).toBe(`${frameworkOnly}\n${user}`);
   });
 
   it("adds a trailing newline to user rules that lack one", () => {
-    const user = "/static/*\n\tCache-Control: public";
+    const user = "/static/*\n\tX-Custom-Header: yes";
     expect(staticHeadersSource(user)).toBe(`${frameworkOnly}\n${user}\n`);
   });
 
@@ -42,6 +48,14 @@ describe("staticHeadersSource", () => {
     expect(source).not.toContain("same-origin");
     expect(source).toContain("\tX-Content-Type-Options: nosniff");
     expect(source).toContain("\tContent-Security-Policy: sandbox");
+    expect(source.endsWith(user)).toBe(true);
+  });
+
+  it("drops the framework asset cache rules when the user declares Cache-Control", () => {
+    const user = "/static/*\n\tCache-Control: public, max-age=31536000, immutable\n";
+    const source = staticHeadersSource(user);
+    expect(source).not.toContain("/assets/*");
+    expect(source).not.toContain("/assets/shared-*.js");
     expect(source.endsWith(user)).toBe(true);
   });
 
@@ -59,6 +73,7 @@ describe("staticHeadersSource", () => {
       "\tX-Content-Type-Options: nosniff",
       "\tX-Frame-Options: DENY",
       "\tContent-Security-Policy: sandbox",
+      "\tCache-Control: no-store",
       "",
     ].join("\n");
     expect(staticHeadersSource(user)).toBe(user);
@@ -87,7 +102,7 @@ describe("writeStaticHeadersFile", () => {
   it("merges a user public/_headers and records the merged file once", async () => {
     const root = await mkdtemp(join(tmpdir(), "kamski-headers-")),
       written: string[] = [],
-      user = "/static/*\n\tCache-Control: public\n";
+      user = "/static/*\n\tX-Custom-Header: yes\n";
     await mkdir(join(root, "public"), { recursive: true });
     await writeFile(join(root, "public", "_headers"), user);
     await writeStaticHeadersFile({

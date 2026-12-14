@@ -53,11 +53,14 @@ export {
 } from "./render/stream.ts";
 export { Slot, type SlotProps } from "./render/slot.ts";
 export {
+  defineLayout,
   definePage,
   type ClientPageDeclaration,
+  type LayoutDeclaration,
   type LayoutProps,
   type LoadingProps,
   type NavigationKind,
+  type NotFoundProps,
   type PageDeclaration,
   type PageErrorProps,
   type PageProps,
@@ -66,6 +69,7 @@ export {
   type PageTitle,
   type RenderKind,
   type ServerPageDeclaration,
+  type SitemapDeclaration,
   type StaticPageDeclaration,
   type StaticPath,
   type StaticPathsContext,

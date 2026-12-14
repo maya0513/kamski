@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import { arrayFieldKeys, matchSegments, queryRecord, splitPath } from "../src/routing/match.ts";
-import { parsePath } from "../src/routing/path.ts";
+import {
+  isSafeReturnPath,
+  parsePath,
+  safeReturnPath,
+  withReturnPath,
+} from "../src/routing/path.ts";
 import { v } from "../src/validation/composite.ts";
 import { makeSchema } from "../src/validation/schema.ts";
 

@@ -1,7 +1,11 @@
 export type ReadonlyCtx<Ctx> = unknown extends Ctx ? Ctx : Readonly<Ctx>;
 
-export interface LoadContext<Ctx = unknown, Locale extends string = string> {
-  params: Record<string, string>;
+export interface LoadContext<
+  Ctx = unknown,
+  Locale extends string = string,
+  Params extends Record<string, string> = Record<string, string>,
+> {
+  params: Params;
   request: Request;
   ctx: ReadonlyCtx<Ctx>;
   locale: Locale;
@@ -32,19 +36,24 @@ export interface CacheTaggedResult<P extends object = object> {
 
 export type LoadResult = object | RedirectResult | NotFoundResult | CacheTaggedResult;
 
-export type LoadFunction<Ctx = unknown, Locale extends string = string> = (
-  context: LoadContext<Ctx, Locale>,
-) => Promise<LoadResult> | LoadResult;
+export type LoadFunction<
+  Ctx = unknown,
+  Locale extends string = string,
+  Params extends Record<string, string> = Record<string, string>,
+> = (context: LoadContext<Ctx, Locale, Params>) => Promise<LoadResult> | LoadResult;
 
-export type LoadProps<F extends LoadFunction<never, never>> =
+export type LoadProps<F extends LoadFunction<never, never, never>> =
   Exclude<Awaited<ReturnType<F>>, RedirectResult | NotFoundResult> extends infer R
     ? R extends CacheTaggedResult<infer P>
       ? P
       : R
     : never;
 
-export interface ClientLoadContext<Locale extends string = string> {
-  params: Record<string, string>;
+export interface ClientLoadContext<
+  Locale extends string = string,
+  Params extends Record<string, string> = Record<string, string>,
+> {
+  params: Params;
   locale: Locale;
   pathname: string;
   searchParams: URLSearchParams;
@@ -53,11 +62,12 @@ export interface ClientLoadContext<Locale extends string = string> {
 
 export type ClientLoadResult = object | RedirectResult | NotFoundResult;
 
-export type ClientLoadFunction<Locale extends string = string> = (
-  context: ClientLoadContext<Locale>,
-) => Promise<ClientLoadResult> | ClientLoadResult;
+export type ClientLoadFunction<
+  Locale extends string = string,
+  Params extends Record<string, string> = Record<string, string>,
+> = (context: ClientLoadContext<Locale, Params>) => Promise<ClientLoadResult> | ClientLoadResult;
 
-export type ClientLoadProps<F extends ClientLoadFunction<never>> = Exclude<
+export type ClientLoadProps<F extends ClientLoadFunction<never, never>> = Exclude<
   Awaited<ReturnType<F>>,
   RedirectResult | NotFoundResult
 >;

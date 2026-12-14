@@ -16,7 +16,13 @@ export {
 } from "./hooks.ts";
 export { isMultipartBody, isRawOutput, isSseOutput, isWithResponse } from "./outputs.ts";
 export { arrayFieldKeys, matchSegments, queryRecord, splitPath } from "./routing/match.ts";
-export { parsePath, type Segment } from "./routing/path.ts";
+export {
+  isSafeReturnPath,
+  parsePath,
+  safeReturnPath,
+  withReturnPath,
+  type Segment,
+} from "./routing/path.ts";
 export { mediaEssence } from "./media-type.ts";
 export { isRecord } from "./record.ts";
 export { earliestFromD1Batch, ExpiryTracker } from "./expiry-tracker.ts";

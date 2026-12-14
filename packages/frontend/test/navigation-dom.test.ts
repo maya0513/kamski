@@ -1,0 +1,89 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from "vite-plus/test";
+import { syncAlternateLinks } from "../src/client/navigation-dom.ts";
+
+const i18n = { defaultLocale: "en", locales: ["en", "ja"], prefixDefaultLocale: false };
+
+function setupLinks(): void {
+  document.head.innerHTML = [
+    "<title>Shell</title>",
+    '<link rel="alternate" hreflang="en" href="https://example.com/app/items">',
+    '<link rel="alternate" hreflang="ja" href="https://example.com/ja/app/items">',
+    '<link rel="alternate" hreflang="x-default" href="https://example.com/app/items">',
+    '<link rel="alternate" hreflang="fr" href="https://example.com/fr/app/items">',
+  ].join("");
+  document.body.innerHTML = [
+    '<a hreflang="ja" href="/ja/app/items">Japanese</a>',
+    '<a hreflang="en" href="/app/items">English</a>',
+    '<a hreflang="fr" href="/fr/app/items">French</a>',
+    '<a hreflang="ja" href="https://other.example/ja/app/items">External</a>',
+    '<a hreflang="ja" href="/ja/guide">Guide</a>',
+    '<a hreflang="en" href="/en/app/items">Prefixed default</a>',
+  ].join("");
+  globalThis.history.pushState(null, "", "/app/items");
+}
+
+describe("syncAlternateLinks", () => {
+  it("rewrites alternates and language-switcher links to the target page", () => {
+    setupLinks();
+    syncAlternateLinks("/app/items", "/app/items/7?tab=info#top", i18n);
+    const alternates = [...document.head.querySelectorAll("link[hreflang]")].map((link) =>
+      link.getAttribute("href"),
+    );
+    expect(alternates).toEqual([
+      "https://example.com/app/items/7",
+      "https://example.com/ja/app/items/7",
+      "https://example.com/app/items/7",
+      "https://example.com/fr/app/items",
+    ]);
+    const anchors = [...document.body.querySelectorAll("a")].map((anchor) =>
+      anchor.getAttribute("href"),
+    );
+    expect(anchors).toEqual([
+      "/ja/app/items/7?tab=info#top",
+      "/app/items/7?tab=info#top",
+      "/fr/app/items",
+      "https://other.example/ja/app/items",
+      "/ja/guide",
+      "/en/app/items",
+    ]);
+  });
+
+  it("localizes the root path and a prefixed default locale", () => {
+    setupLinks();
+    syncAlternateLinks("/app/items", "/", i18n);
+    expect(document.querySelector('a[hreflang="ja"]')?.getAttribute("href")).toBe("/ja");
+    expect(document.querySelector('a[hreflang="en"]')?.getAttribute("href")).toBe("/");
+    setupLinks();
+    syncAlternateLinks("/app/items", "/en/app/items/7", {
+      defaultLocale: "en",
+      locales: ["en", "ja"],
+      prefixDefaultLocale: true,
+    });
+    expect(document.querySelector('a[hreflang="en"]')?.getAttribute("href")).toBe("/app/items");
+    expect(document.head.querySelector('link[hreflang="en"]')?.getAttribute("href")).toBe(
+      "https://example.com/en/app/items/7",
+    );
+    expect(document.querySelector('a[hreflang="ja"]')?.getAttribute("href")).toBe(
+      "/ja/app/items/7",
+    );
+  });
+
+  it("leaves links alone without i18n, a previous page, or a localizable target", () => {
+    setupLinks();
+    syncAlternateLinks("/app/items", "/app/items/7", undefined);
+    expect(document.querySelector('a[hreflang="ja"]')?.getAttribute("href")).toBe("/ja/app/items");
+    syncAlternateLinks(undefined, "/app/items/7", i18n);
+    expect(document.querySelector('a[hreflang="ja"]')?.getAttribute("href")).toBe("/ja/app/items");
+    expect(document.head.querySelector('link[hreflang="ja"]')?.getAttribute("href")).toBe(
+      "https://example.com/ja/app/items/7",
+    );
+    setupLinks();
+    syncAlternateLinks("/app/items", "/app/items/7", {
+      defaultLocale: "en",
+      locales: ["en", "ja"],
+      prefixDefaultLocale: true,
+    });
+    expect(document.querySelector('a[hreflang="ja"]')?.getAttribute("href")).toBe("/ja/app/items");
+  });
+});
