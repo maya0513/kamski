@@ -44,6 +44,7 @@ function originAllowed(request: Request): boolean {
 function csrfRequirementFor<T>(
   verifyCsrfToken: (sessionId: string, token: string) => Promise<boolean>,
   sessionReq: Requirement<SessionContext<T>, unknown>,
+  csrfCookieName: string,
 ): Requirement<true, unknown> {
   return Object.freeze({
     ...defineRequirement(
@@ -71,6 +72,7 @@ function csrfRequirementFor<T>(
         },
       },
     ),
+    kamskiCsrfCookieName: csrfCookieName,
     kamskiHeaderName: CSRF_TOKEN_HEADER,
     kamskiKind: "csrf" as const,
   });
@@ -129,6 +131,7 @@ type VerifyCsrfToken = (sessionId: string, token: string) => Promise<boolean>;
 
 export function createSessionRequirements<T>(args: {
   cookieName: string;
+  csrfCookieName: string;
   destroySessionById: DestroySessionById;
   readSession: ReadSession<T>;
   verifyCsrfToken: VerifyCsrfToken;
@@ -142,7 +145,7 @@ export function createSessionRequirements<T>(args: {
     csrfRequirement: (requiredSession): Requirement<true, unknown> => {
       let csrfReq = csrfRequirements.get(requiredSession);
       if (csrfReq === undefined) {
-        csrfReq = csrfRequirementFor(args.verifyCsrfToken, requiredSession);
+        csrfReq = csrfRequirementFor(args.verifyCsrfToken, requiredSession, args.csrfCookieName);
         csrfRequirements.set(requiredSession, csrfReq);
       }
       return csrfReq;

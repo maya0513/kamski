@@ -265,7 +265,7 @@ describe("thumbnail endpoint", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/jpeg");
     const thumbnail = new Uint8Array(await response.arrayBuffer());
-    expect([...thumbnail.slice(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+    expect(Array.from(thumbnail.slice(0, 3))).toEqual([0xff, 0xd8, 0xff]);
     expect(thumbnail.length).toBeLessThan(bytes.length);
   });
 

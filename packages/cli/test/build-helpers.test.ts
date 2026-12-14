@@ -134,13 +134,13 @@ describe("discoveryEntrySource", () => {
     expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
     expect(source).toContain(
-      'import { bodyFieldShapes, declaredErrorInfo, declaredFileBytes, hasUndescribedBody, isMultipartBody, isSseOutput } from "@kamski-js/backend/internal";',
+      'import { bodyFieldShapes, declaredCsrfCookieName, declaredErrorInfo, declaredFileBytes, hasUndescribedBody, isMultipartBody, isSseOutput } from "@kamski-js/backend/internal";',
     );
     expect(source).toContain(
-      '{ declaredFileBytes: declaredFileBytes(endpoint0.input.body), ...declaredErrorInfo(endpoint0), fields: bodyFieldShapes(endpoint0.input.body), file: "health.ts", method: endpoint0.method, multipart: isMultipartBody(endpoint0.input.body), path: endpoint0.path, sse: isSseOutput(endpoint0.output), undescribedBody: hasUndescribedBody(endpoint0.input.body) },',
+      '{ csrfCookieName: declaredCsrfCookieName(endpoint0), declaredFileBytes: declaredFileBytes(endpoint0.input.body), ...declaredErrorInfo(endpoint0), fields: bodyFieldShapes(endpoint0.input.body), file: "health.ts", method: endpoint0.method, multipart: isMultipartBody(endpoint0.input.body), path: endpoint0.path, sse: isSseOutput(endpoint0.output), undescribedBody: hasUndescribedBody(endpoint0.input.body) },',
     );
     expect(source).toContain(
-      '{ declaredFileBytes: declaredFileBytes(endpoint1.input.body), ...declaredErrorInfo(endpoint1), fields: bodyFieldShapes(endpoint1.input.body), file: "users.ts", method: endpoint1.method, multipart: isMultipartBody(endpoint1.input.body), path: endpoint1.path, sse: isSseOutput(endpoint1.output), undescribedBody: hasUndescribedBody(endpoint1.input.body) },',
+      '{ csrfCookieName: declaredCsrfCookieName(endpoint1), declaredFileBytes: declaredFileBytes(endpoint1.input.body), ...declaredErrorInfo(endpoint1), fields: bodyFieldShapes(endpoint1.input.body), file: "users.ts", method: endpoint1.method, multipart: isMultipartBody(endpoint1.input.body), path: endpoint1.path, sse: isSseOutput(endpoint1.output), undescribedBody: hasUndescribedBody(endpoint1.input.body) },',
     );
   });
 
@@ -152,16 +152,17 @@ describe("discoveryEntrySource", () => {
 describe("writeClientModule", () => {
   it("writes nothing when the endpoint list is empty", async () => {
     const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
-    await writeClientModule(workDir, [], "/app/endpoints");
+    await writeClientModule({ endpointList: [], endpointsAbsDir: "/app/endpoints", workDir });
     expect(existsSync(join(workDir, "client.ts"))).toBe(false);
   });
 
   it("writes the typed client module for the discovered endpoints", async () => {
     const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
-    await writeClientModule(
+    await writeClientModule({
       workDir,
-      [
+      endpointList: [
         {
+          csrfCookieName: null,
           file: "health.ts",
           method: "GET",
           multipart: false,
@@ -172,8 +173,8 @@ describe("writeClientModule", () => {
           rawErrorStatuses: [],
         },
       ],
-      "/app/endpoints",
-    );
+      endpointsAbsDir: "/app/endpoints",
+    });
     const source = await readFile(join(workDir, "client.ts"), "utf8");
     expect(source).toContain('"GET /api/health"');
     expect(source).toContain("/app/endpoints/health.ts");
@@ -182,10 +183,11 @@ describe("writeClientModule", () => {
 
   it("marks multipart and sse endpoints in the generated route data", async () => {
     const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
-    await writeClientModule(
+    await writeClientModule({
       workDir,
-      [
+      endpointList: [
         {
+          csrfCookieName: null,
           file: "upload.ts",
           method: "POST",
           multipart: true,
@@ -196,6 +198,7 @@ describe("writeClientModule", () => {
           rawErrorStatuses: [],
         },
         {
+          csrfCookieName: null,
           file: "events.ts",
           method: "GET",
           multipart: false,
@@ -206,8 +209,8 @@ describe("writeClientModule", () => {
           rawErrorStatuses: [],
         },
       ],
-      "/app/endpoints",
-    );
+      endpointsAbsDir: "/app/endpoints",
+    });
     const source = await readFile(join(workDir, "client.ts"), "utf8");
     expect(source).toContain(
       '{ key: "POST /api/upload", method: "POST", path: "/api/upload", multipart: true }',
@@ -219,11 +222,12 @@ describe("writeClientModule", () => {
 
   it("carries body field shapes into the generated route data", async () => {
     const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
-    await writeClientModule(
+    await writeClientModule({
       workDir,
-      [
+      endpointList: [
         {
           fields: { tags: { array: true, required: true }, title: { required: true } },
+          csrfCookieName: null,
           file: "upload.ts",
           method: "POST",
           multipart: true,
@@ -234,8 +238,8 @@ describe("writeClientModule", () => {
           rawErrorStatuses: [],
         },
       ],
-      "/app/endpoints",
-    );
+      endpointsAbsDir: "/app/endpoints",
+    });
     const source = await readFile(join(workDir, "client.ts"), "utf8");
     expect(source).toContain(
       'bodyFields: {"tags":{"array":true,"required":true},"title":{"required":true}}',
@@ -244,10 +248,11 @@ describe("writeClientModule", () => {
 
   it("marks endpoints whose body cannot be described as form-unavailable", async () => {
     const workDir = await mkdtemp(join(tmpdir(), "kamski-client-"));
-    await writeClientModule(
+    await writeClientModule({
       workDir,
-      [
+      endpointList: [
         {
+          csrfCookieName: null,
           file: "custom.ts",
           method: "POST",
           multipart: false,
@@ -258,8 +263,8 @@ describe("writeClientModule", () => {
           rawErrorStatuses: [],
         },
       ],
-      "/app/endpoints",
-    );
+      endpointsAbsDir: "/app/endpoints",
+    });
     const source = await readFile(join(workDir, "client.ts"), "utf8");
     expect(source).toContain(
       '{ key: "POST /api/custom", method: "POST", path: "/api/custom", formUnavailable: true }',

@@ -179,12 +179,12 @@ describe("v.array count constraints", () => {
     const short = schema.run([]);
     expect(short.ok).toBe(false);
     if (!short.ok) {
-      expect(short.issues[0]?.code).toBe("too_short");
+      expect(short.issues[0]?.code).toBe("array_too_short");
     }
     const long = schema.run(["a", "b", "c"]);
     expect(long.ok).toBe(false);
     if (!long.ok) {
-      expect(long.issues[0]?.code).toBe("too_long");
+      expect(long.issues[0]?.code).toBe("array_too_long");
     }
     expect(schema.description).toMatchObject({ maxLength: 2, minLength: 1 });
     expect(() => v.array(v.string(), { minLength: -1 })).toThrow(TypeError);

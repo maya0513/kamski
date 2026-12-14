@@ -1,4 +1,5 @@
-import type { Issue } from "@kamski-js/core";
+import { formatValidationMessage, type Issue } from "@kamski-js/core";
+import type { ValidationMessages } from "./api-types.ts";
 
 export type ValidationIssue = Issue;
 
@@ -51,6 +52,18 @@ export class ValidationError extends ApiError<400, ValidationFailureBody> {
     this.name = "ValidationError";
     this.issues = issues;
   }
+}
+
+function isValidationParams(value: unknown): boolean {
+  if (value === undefined) {
+    return true;
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  return Object.values(value).every(
+    (entry) => typeof entry === "string" || typeof entry === "number",
+  );
 }
 
 function isValidationIssue(value: unknown): value is ValidationIssue {

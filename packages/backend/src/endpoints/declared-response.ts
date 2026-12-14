@@ -109,3 +109,27 @@ export function declaredErrorInfo(endpoint: Endpoint): DeclaredErrorInfo {
   rawErrorStatuses.sort((a, b) => a - b);
   return { errorStatuses, rawErrorStatuses };
 }
+
+export function declaredCsrfCookieName(endpoint: Endpoint): string | null {
+  if (endpoint.access.kind === "public") {
+    return null;
+  }
+  const names = new Set<string>();
+  const visit = (req: (typeof endpoint.access.requires)[number]): void => {
+    if (req.kamskiKind === "csrf" && req.kamskiCsrfCookieName !== undefined) {
+      names.add(req.kamskiCsrfCookieName);
+    }
+    for (const dep of req.dependsOn) {
+      visit(dep);
+    }
+  };
+  for (const req of endpoint.access.requires) {
+    visit(req);
+  }
+  if (names.size > 1) {
+    throw new Error(
+      `endpoint ${endpoint.method} ${endpoint.path} declares CSRF requirements with different cookie names (${[...names].toSorted().join(", ")}): the generated client reads one CSRF cookie, so the endpoint declarations share one session manager`,
+    );
+  }
+  return names.values().next().value ?? null;
+}

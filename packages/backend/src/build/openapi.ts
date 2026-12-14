@@ -34,6 +34,10 @@ const VALIDATION_ERROR_SCHEMA: JsonSchema = {
         properties: {
           code: { type: "string" },
           message: { type: "string" },
+          params: {
+            additionalProperties: { anyOf: [{ type: "string" }, { type: "number" }] },
+            type: "object",
+          },
           path: {
             items: { anyOf: [{ type: "string" }, { type: "number" }] },
             type: "array",

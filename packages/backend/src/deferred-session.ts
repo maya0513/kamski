@@ -73,7 +73,7 @@ export function defineDeferredSessionManager<T>(
   options: DeferredSessionManagerOptions<T>,
 ): DeferredSessionManager<T> {
   const { secret: secretSpec, store, ...managerOptions } = options,
-    { cookieName } = resolveSessionCookieOptions(managerOptions);
+    { cookieName, csrfCookieName } = resolveSessionCookieOptions(managerOptions);
   const deferred = defineDeferred<SessionManager<T>>((env) =>
     createSessionManager<T>({
       ...managerOptions,
@@ -110,6 +110,7 @@ export function defineDeferredSessionManager<T>(
             },
           },
         ),
+        kamskiCsrfCookieName: csrfCookieName,
         kamskiHeaderName: CSRF_TOKEN_HEADER,
         kamskiKind: "csrf" as const,
       }),

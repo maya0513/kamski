@@ -264,6 +264,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
   };
   const requirements = createSessionRequirements<T>({
     cookieName,
+    csrfCookieName,
     destroySessionById,
     readSession,
     verifyCsrfToken: createCsrfVerifier(verifySigners),

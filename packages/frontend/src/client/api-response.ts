@@ -1,5 +1,11 @@
 import { DECLARED_ERROR_HEADER } from "@kamski-js/core";
-import { ApiError, DeclaredApiError, isValidationFailure, ValidationError } from "./api-error.ts";
+import {
+  ApiError,
+  DeclaredApiError,
+  isValidationFailure,
+  ValidationError,
+  type ValidationIssue,
+} from "./api-error.ts";
 import type { ApiRouteData } from "./api-types.ts";
 
 function parseBody(text: string): unknown {
@@ -23,7 +29,11 @@ function declaredErrorBody(route: ApiRouteData, response: Response, text: string
   return parseBody(text);
 }
 
-export async function readApiResponse(route: ApiRouteData, response: Response): Promise<unknown> {
+export async function readApiResponse(
+  route: ApiRouteData,
+  response: Response,
+  localizeIssues: (issues: ValidationIssue[]) => ValidationIssue[],
+): Promise<unknown> {
   const text = await response.text(),
     declared =
       response.headers.get(DECLARED_ERROR_HEADER) === "1" &&
@@ -37,7 +47,8 @@ export async function readApiResponse(route: ApiRouteData, response: Response): 
   }
   const body: unknown = parseBody(text);
   if (response.status === 400 && isValidationFailure(body)) {
-    throw new ValidationError(body.issues, body);
+    const issues = localizeIssues(body.issues);
+    throw new ValidationError(issues, { ...body, issues });
   }
   if (!response.ok) {
     throw new ApiError(response.status, body);

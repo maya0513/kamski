@@ -1,4 +1,4 @@
-import { DeclaredApiError } from "./api-error.ts";
+import { DeclaredApiError, localizeValidationIssues } from "./api-error.ts";
 import { readApiResponse } from "./api-response.ts";
 import type {
   ApiCallErrors,
@@ -42,6 +42,7 @@ export type {
   SseHandlersOf,
   SseListener,
   SseSubscription,
+  ValidationMessages,
 } from "./api-types.ts";
 
 export interface ApiClient<Map> {

@@ -1,4 +1,11 @@
-import type { BodyFieldShape, Infer, Schema, SseErrorData, SseOutput } from "@kamski-js/core";
+import type {
+  BodyFieldShape,
+  Infer,
+  Schema,
+  SseErrorData,
+  SseOutput,
+  ValidationMessageParams,
+} from "@kamski-js/core";
 import type { DeclaredApiError } from "./api-error.ts";
 
 type SchemaOutputOf<X> = X extends { readonly kamskiMultipart: true; readonly schema?: infer S }

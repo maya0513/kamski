@@ -14,4 +14,8 @@ export {
   type RequestSnapshot,
   type ResponseSnapshot,
 } from "@kamski-js/core/internal";
-export { declaredErrorInfo, type DeclaredErrorInfo } from "./endpoints/declared-response.ts";
+export {
+  declaredCsrfCookieName,
+  declaredErrorInfo,
+  type DeclaredErrorInfo,
+} from "./endpoints/declared-response.ts";

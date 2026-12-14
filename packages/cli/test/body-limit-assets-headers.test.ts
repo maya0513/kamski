@@ -27,6 +27,7 @@ function applyRules(
 function discoveryEp(declaredFileBytes: number | null | undefined): DiscoveryEndpoint {
   return {
     ...(declaredFileBytes === undefined ? {} : { declaredFileBytes }),
+    csrfCookieName: null,
     file: "posts.ts",
     method: "POST",
     multipart: true,

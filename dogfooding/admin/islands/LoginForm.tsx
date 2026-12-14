@@ -1,14 +1,15 @@
 import { defineIsland } from "@kamski-js/frontend";
 import { clearCsrfToken, navigate, readCsrfToken } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { apiClient, CSRF_COOKIE_NAME } from "../lib/api.ts";
+import { csrfCookieName } from "../.kamski/client.ts";
+import { apiClient } from "../lib/api.ts";
 
 const formControls = apiClient().form("POST /api/login");
 
 export function LoginForm(props: { next?: string }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState("");
-  const [signedIn, setSignedIn] = useState(() => readCsrfToken(CSRF_COOKIE_NAME) !== null);
+  const [signedIn, setSignedIn] = useState(() => readCsrfToken(csrfCookieName) !== null);
   const fields = formControls.fields;
 
   useEffect(() => {
@@ -33,7 +34,7 @@ export function LoginForm(props: { next?: string }) {
       await apiClient().request("POST /api/logout");
     } catch {
       setMessage("Sign out failed on the server; your local token was cleared anyway.");
-      clearCsrfToken(CSRF_COOKIE_NAME);
+      clearCsrfToken(csrfCookieName);
       setSignedIn(false);
       return;
     }

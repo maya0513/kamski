@@ -95,6 +95,7 @@ export function clientModuleSource(args: {
 }
 
 export interface DiscoveryEndpoint {
+  csrfCookieName: string | null;
   declaredFileBytes?: number | null;
   file: string;
   method: string;
@@ -137,6 +138,8 @@ export function assertDiscoveryModule(value: unknown): DiscoveryModule {
       typeof item !== "object" ||
       item === null ||
       DISCOVERY_ENTRY_FIELDS.some(([name, kind]) => typeof Reflect.get(item, name) !== kind) ||
+      (Reflect.get(item, "csrfCookieName") !== null &&
+        typeof Reflect.get(item, "csrfCookieName") !== "string") ||
       !isNumberList(Reflect.get(item, "errorStatuses")) ||
       !isNumberList(Reflect.get(item, "rawErrorStatuses"))
     ) {

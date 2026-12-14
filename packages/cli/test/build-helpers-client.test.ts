@@ -94,6 +94,7 @@ describe("assertDiscoveryModule", () => {
     const mod = {
       endpointList: [
         {
+          csrfCookieName: null,
           file: "a.ts",
           method: "GET",
           multipart: false,
@@ -107,6 +108,8 @@ describe("assertDiscoveryModule", () => {
     };
     expect(assertDiscoveryModule(mod)).toBe(mod);
     expect(assertDiscoveryModule({ endpointList: [] }).endpointList).toEqual([]);
+    const named = { endpointList: [{ ...mod.endpointList[0], csrfCookieName: "kamski_csrf" }] };
+    expect(assertDiscoveryModule(named)).toBe(named);
   });
 
   it("rejects non-object modules and missing or non-array endpoint lists", () => {
@@ -124,6 +127,7 @@ describe("assertDiscoveryModule", () => {
 
   it("rejects entries with malformed fields", () => {
     const entry = {
+      csrfCookieName: null,
       file: "a.ts",
       method: "GET",
       multipart: false,
@@ -144,6 +148,7 @@ describe("assertDiscoveryModule", () => {
       { ...entry, errorStatuses: "no" },
       { ...entry, errorStatuses: [401, "x"] },
       { ...entry, rawErrorStatuses: null },
+      { ...entry, csrfCookieName: 42 },
     ]) {
       expect(() => assertDiscoveryModule({ endpointList: [bad] })).toThrow(
         "kamski endpoint discovery produced an invalid endpoint entry",
@@ -155,6 +160,7 @@ describe("assertDiscoveryModule", () => {
 describe("checkClientFreshness", () => {
   const endpointList = [
     {
+      csrfCookieName: null,
       file: "health.ts",
       method: "GET",
       multipart: false,

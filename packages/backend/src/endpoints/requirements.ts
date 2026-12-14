@@ -48,6 +48,7 @@ export interface RequirementOptions<
 export interface Requirement<T, Ctx> {
   readonly kamskiKind?: "csrf" | "session";
   readonly kamskiCookieName?: string;
+  readonly kamskiCsrfCookieName?: string;
   readonly kamskiHeaderName?: string;
   readonly name: string;
   readonly dependsOn: readonly Requirement<unknown, Ctx>[];

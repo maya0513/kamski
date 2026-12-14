@@ -1,8 +1,7 @@
+import { csrfCookieName } from "../.kamski/client.ts";
 import { render, type VNode } from "preact";
 import { vi } from "vitest";
 import { directSession, type TestApp } from "./helpers.ts";
-
-const CSRF_COOKIE_NAME = "kamski_csrf";
 
 export interface FetchJar {
   fetchStub(url: string, init?: RequestInit): Promise<Response>;
@@ -14,7 +13,7 @@ export function installFetch(app: TestApp): FetchJar {
   const fetchStub = async (url: string, init?: RequestInit): Promise<Response> => {
     const response = await app.client.fetch(url, init);
     for (const setCookie of response.headers.getSetCookie()) {
-      if (setCookie.startsWith(`${CSRF_COOKIE_NAME}=`)) {
+      if (setCookie.startsWith(`${csrfCookieName}=`)) {
         document.cookie = setCookie;
       }
     }
@@ -31,7 +30,7 @@ export function installFetch(app: TestApp): FetchJar {
 }
 
 export function clearCookies(): void {
-  document.cookie = `${CSRF_COOKIE_NAME}=; Max-Age=0; Path=/; Secure`;
+  document.cookie = `${csrfCookieName}=; Max-Age=0; Path=/; Secure`;
 }
 
 export async function flush(): Promise<void> {
@@ -85,5 +84,5 @@ export function fieldError(container: HTMLElement, field: string): string {
 export async function seedSignedInState(jar: FetchJar, app: TestApp, email: string): Promise<void> {
   const { cookie, csrf } = await directSession(app, email);
   jar.adoptCookie(cookie);
-  document.cookie = `${CSRF_COOKIE_NAME}=${csrf}; Path=/; Secure`;
+  document.cookie = `${csrfCookieName}=${csrf}; Path=/; Secure`;
 }
