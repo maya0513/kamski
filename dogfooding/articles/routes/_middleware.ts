@@ -12,9 +12,8 @@ const middleware: Middleware = async (request, next) => {
     return new Response(null, { headers: { location: legacy }, status: 301 });
   }
   const response = await next();
-  const stamped = new Response(response.body, response);
-  stamped.headers.set("x-field-notes", "dogfooding");
-  return stamped;
+  response.headers.set("x-field-notes", "dogfooding");
+  return response;
 };
 
 export default middleware;

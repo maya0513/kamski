@@ -156,7 +156,9 @@ describe("createRuntimeHandler", () => {
     expect(res.status).toBe(404);
     expect(await res.text()).toContain("nf-body");
   });
+});
 
+describe("createRuntimeHandler middleware", () => {
   it("lets middleware short-circuit dynamic handling", async () => {
     const handler = createRuntimeHandler(
       fakeApp(fakeEntry({ middleware: denyMiddleware })),
@@ -175,6 +177,58 @@ describe("createRuntimeHandler", () => {
     const res = await handler(new Request("http://localhost/live"));
     expect(res.status).toBe(200);
     expect(res.headers.get("x-mw")).toBe("yes");
+  });
+
+  it("hands middleware a mutable copy of the static response", async () => {
+    const original = new Response("static-body", {
+      headers: { "content-type": "text/plain", "x-static": "kept" },
+      status: 201,
+      statusText: "Created Here",
+    });
+    original.headers.append("set-cookie", "first=1; Path=/");
+    original.headers.append("set-cookie", "second=2; Path=/");
+    const handler = createRuntimeHandler(
+      fakeApp(fakeEntry({ middleware: headerMiddleware })),
+      () => original,
+    );
+    const res = await handler(new Request("http://localhost/static"));
+    expect(res).not.toBe(original);
+    expect(res.status).toBe(201);
+    expect(res.statusText).toBe("Created Here");
+    expect(res.headers.get("x-static")).toBe("kept");
+    expect(res.headers.get("x-mw")).toBe("yes");
+    expect(res.headers.getSetCookie()).toEqual(["first=1; Path=/", "second=2; Path=/"]);
+    expect(original.headers.get("x-mw")).toBeNull();
+    expect(await res.text()).toBe("static-body");
+  });
+
+  it("hands middleware a mutable copy of a bodyless static response", async () => {
+    const original = new Response(null, { headers: { etag: '"v1"' }, status: 304 });
+    const handler = createRuntimeHandler(
+      fakeApp(fakeEntry({ middleware: headerMiddleware })),
+      () => original,
+    );
+    const res = await handler(new Request("http://localhost/static"));
+    expect(res).not.toBe(original);
+    expect(res.status).toBe(304);
+    expect(res.headers.get("etag")).toBe('"v1"');
+    expect(res.headers.get("x-mw")).toBe("yes");
+    expect(res.body).toBeNull();
+  });
+
+  it("answers repeated next calls with the same mutable response", async () => {
+    let calls = 0;
+    const handler = createRuntimeHandler(
+      fakeApp(fakeEntry({ middleware: repeatedNextMiddleware })),
+      () => {
+        calls += 1;
+        return new Response("static-body");
+      },
+    );
+    const res = await handler(new Request("http://localhost/static"));
+    expect(calls).toBe(1);
+    expect(res.headers.get("x-mw")).toBe("yes");
+    expect(await res.text()).toBe("static-body");
   });
 
   it("applies middleware to static responses", async () => {

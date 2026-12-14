@@ -28,7 +28,8 @@ What it exercises:
 - A typed client island (`islands/ProductFilter.tsx`) driving those
   filters, image optimization, client navigation, frontend
   middleware redirecting the legacy `/catalog` path, and a declared
-  CSP that tightens `img-src` and sets `worker-src 'none'`
+  CSP that tightens `img-src`, sets `worker-src 'none'`, and declares
+  the value-less `block-all-mixed-content` directive
 
 ```sh
 pnpm run build
