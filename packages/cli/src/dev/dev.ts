@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import prefresh from "@prefresh/vite";
-import { createServer as createViteServer, type ViteDevServer } from "vite";
+import { createLogger, createServer as createViteServer, type ViteDevServer } from "vite";
 import { pageCacheGenerationId } from "../build/page-cache-source.ts";
 import { frameworkAlias, frameworkEntries, PREACT_DEDUPE } from "../build/framework-paths.ts";
 import { generatedImportsPlugin } from "../build/generated-imports.ts";
@@ -218,9 +218,17 @@ async function startListening(
   let vite: ViteDevServer | null = null;
   let reloader: Reloader | null = null;
   try {
+    const logger = createLogger("warn");
+    const warn = logger.warn.bind(logger);
+    logger.warn = (message, warnOptions): void => {
+      if (!message.includes("dynamic import cannot be analyzed")) {
+        warn(message, warnOptions);
+      }
+    };
     vite = await createViteServer({
       appType: "custom",
       configFile: false,
+      customLogger: logger,
       logLevel: "warn",
       oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
       envPrefix: [],

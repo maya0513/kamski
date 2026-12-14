@@ -81,6 +81,7 @@ vi.mock("vite", () => ({
           throw mocks.viteCloseError;
         }
       },
+      moduleGraph: { getModulesByFile: (): undefined => undefined },
       watcher,
     };
   },
