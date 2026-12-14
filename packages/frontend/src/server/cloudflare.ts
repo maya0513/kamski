@@ -23,7 +23,10 @@ export interface Worker {
 
 const MAX_NEGATIVE_CACHE_ENTRIES = 512;
 
-function createAssetsResolver(assets?: WorkerAssets): StaticResolver {
+function createAssetsResolver(
+  assets: WorkerAssets | undefined,
+  app: ReturnType<typeof createRuntimeApp>,
+): StaticResolver {
   const misses = new Set<string>();
   return async (pathname: string, _request: Request): Promise<Response | null> => {
     if (assets === undefined || pathname === "/_headers" || pathname === "/_redirects") {
