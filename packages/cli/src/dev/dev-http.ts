@@ -203,12 +203,11 @@ function isVitePath(ctx: DevContext, pathname: string): boolean {
   );
 }
 
-function isDevModulePath(ctx: DevContext, pathname: string): boolean {
-  if (
-    !isVitePath(ctx, pathname) ||
-    pathname.startsWith("/node_modules/") ||
-    pathname === "/@vite/client"
-  ) {
+function isDevModulePath(ctx: DevContext, pathname: string, search: string): boolean {
+  if (pathname.startsWith("/node_modules/") || pathname === "/@vite/client") {
+    return false;
+  }
+  if (!isVitePath(ctx, pathname) && !/(?:^|[?&])t=/u.test(search)) {
     return false;
   }
   return (
@@ -271,7 +270,7 @@ async function handleViteRequest(args: {
 }): Promise<boolean> {
   const { ctx, pathname, req, res, search } = args;
   if (
-    isDevModulePath(ctx, pathname) &&
+    isDevModulePath(ctx, pathname, search) &&
     (req.method === "GET" || req.method === "HEAD") &&
     (await serveViteModule({ ctx, pathname, req, res, search }))
   ) {

@@ -2,6 +2,7 @@ import { h, render, type ComponentType, type VNode } from "preact";
 import { ImageContext, type ImageManifest } from "../render/image.ts";
 import { resolveClientLoadOutcome, type ClientLoadOutcome } from "../routing/load.ts";
 import type { PageMeta } from "../routing/manifest.ts";
+import { importModuleBySrc } from "./import-module.ts";
 import { focusRendered } from "./navigation-dom.ts";
 import { pageMessageText, type PageMessages } from "./page-messages.ts";
 import { resolveMeta, resolveTitle, syncHead } from "./spa-head.ts";
@@ -302,13 +303,7 @@ function renderOutcome(args: {
 }
 
 export function createClientPageRenderer(options: ClientPageRendererOptions): ClientPageRenderer {
-  const importModule =
-    options.importModule ??
-    (async (src: string): Promise<unknown> => {
-      const mod: unknown = await import(src);
-      return mod;
-    });
-  const loader = createModuleLoader(importModule);
+  const loader = createModuleLoader(options.importModule ?? importModuleBySrc);
   let generation = 0;
   let controller: AbortController | null = null;
 
