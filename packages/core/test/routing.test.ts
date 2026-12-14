@@ -92,3 +92,58 @@ describe("arrayFieldKeys and queryRecord", () => {
     expect(queryRecord(new URL("http://localhost/"))).toEqual({});
   });
 });
+
+describe("return paths", () => {
+  it("accepts same-origin absolute paths", () => {
+    expect(isSafeReturnPath("/app/bookings/booking-1?tab=all#top")).toBe(true);
+    expect(isSafeReturnPath("/")).toBe(true);
+  });
+
+  it("rejects external, relative, and control-character values", () => {
+    for (const value of [
+      "https://evil.example/app",
+      "//evil.example/app",
+      "app/bookings",
+      "",
+      "/app bookings",
+      String.raw`/app\bookings`,
+      "/app\u0001bookings",
+      "/app\u007Fbookings",
+      null,
+      undefined,
+      42,
+    ]) {
+      expect(isSafeReturnPath(value)).toBe(false);
+    }
+  });
+
+  it("falls back for unsafe values and validates the fallback", () => {
+    expect(safeReturnPath("/app/halls", "/login")).toBe("/app/halls");
+    expect(safeReturnPath("https://evil.example", "/app/halls")).toBe("/app/halls");
+    expect(safeReturnPath(null, "/app/halls")).toBe("/app/halls");
+    expect(safeReturnPath(undefined, "/app/halls")).toBe("/app/halls");
+    expect(() => safeReturnPath("/app", "https://evil.example")).toThrow(
+      "return path fallback must be a same-origin path",
+    );
+  });
+
+  it("attaches the return path once and keeps existing query and hash", () => {
+    expect(withReturnPath("/login", "/app/bookings/booking-1")).toBe(
+      "/login?next=%2Fapp%2Fbookings%2Fbooking-1",
+    );
+    expect(withReturnPath("/ja/login?from=nav#top", "/ja/app/bookings?tab=all")).toBe(
+      "/ja/login?from=nav&next=%2Fja%2Fapp%2Fbookings%3Ftab%3Dall#top",
+    );
+    expect(withReturnPath("/login?next=%2Fapp%2Fhalls", "/app/bookings")).toBe(
+      "/login?next=%2Fapp%2Fhalls",
+    );
+  });
+
+  it("leaves the path alone for unsafe or same-page return paths", () => {
+    expect(withReturnPath("/login", "https://evil.example/app")).toBe("/login");
+    expect(withReturnPath("/login", "/login?next=%2Fapp")).toBe("/login");
+    expect(() => withReturnPath("https://evil.example/login", "/app")).toThrow(
+      "path must be a same-origin path",
+    );
+  });
+});

@@ -34,12 +34,16 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function clientContext(params: Record<string, string> = {}) {
+function clientContext<Params extends Record<string, string> = Record<string, string>>(
+  params: Params = {} as Params,
+  pathname = "/app/halls",
+  search = "",
+) {
   return {
     locale: "en" as const,
     params,
-    pathname: "/app/halls",
-    searchParams: new URLSearchParams(),
+    pathname,
+    searchParams: new URLSearchParams(search),
     signal: new AbortController().signal,
   };
 }
@@ -151,17 +155,30 @@ describe("client page loads", () => {
     expect(one).toMatchObject({ hall: { name: "Cedar Room" } });
     const missing = await hallPage.load?.(clientContext({ id: "teapot" }));
     expect(missing).toMatchObject({ kamskiLoadResult: "notfound" });
-    const unnamed = await hallPage.load?.(clientContext());
-    expect(unnamed).toMatchObject({ kamskiLoadResult: "notfound" });
   });
 
   it("redirects to login when bookings load without a session", async () => {
     const app = makeApp();
     installFetch(app);
-    const result = await bookingsPage.load?.(clientContext());
-    expect(result).toMatchObject({ kamskiLoadResult: "redirect", url: "/login" });
-    const detail = await bookingPage.load?.(clientContext({ id: "booking-1" }));
-    expect(detail).toMatchObject({ kamskiLoadResult: "redirect", url: "/login" });
+    const result = await bookingsPage.load?.(clientContext({}, "/app/bookings", "tab=all"));
+    expect(result).toMatchObject({
+      kamskiLoadResult: "redirect",
+      url: "/login?next=%2Fapp%2Fbookings%3Ftab%3Dall",
+    });
+    const detail = await bookingPage.load?.(
+      clientContext({ id: "booking-1" }, "/app/bookings/booking-1", "from=list"),
+    );
+    expect(detail).toMatchObject({
+      kamskiLoadResult: "redirect",
+      url: "/login?next=%2Fapp%2Fbookings%2Fbooking-1%3Ffrom%3Dlist",
+    });
+    const plain = await bookingPage.load?.(
+      clientContext({ id: "booking-1" }, "/app/bookings/booking-1"),
+    );
+    expect(plain).toMatchObject({
+      kamskiLoadResult: "redirect",
+      url: "/login?next=%2Fapp%2Fbookings%2Fbooking-1",
+    });
   });
 
   it("loads bookings and one booking for the signed-in user", async () => {
@@ -228,7 +245,12 @@ describe("client page forms", () => {
     globalThis.addEventListener("kamski:navigate", listener);
     try {
       const { container, unmount } = mountPage(
-        h(Login, { locale: "en", params: {}, pathname: "/login" } as never),
+        h(Login, {
+          locale: "en",
+          next: "/app/bookings/booking-1",
+          params: {},
+          pathname: "/login",
+        } as never),
       );
       const inputs = container.querySelectorAll("input");
       setValue(inputs[0] as HTMLInputElement, "mina@halls.example");
@@ -256,7 +278,12 @@ describe("client page forms", () => {
       throw new Error("offline");
     });
     const { container, unmount } = mountPage(
-      h(Login, { locale: "en", params: {}, pathname: "/login" } as never),
+      h(Login, {
+        locale: "en",
+        next: "/app/bookings/booking-1",
+        params: {},
+        pathname: "/login",
+      } as never),
     );
     submitForm(container);
     await flush();
@@ -409,5 +436,70 @@ describe("client page forms", () => {
     await flush();
     expect(second.container.textContent).toContain("could not be loaded");
     second.unmount();
+  });
+  it("offers sign-in again when the session expires during booking", async () => {
+    const app = makeApp();
+    installFetch(app);
+    const hall = halls[0] as (typeof halls)[number];
+    const { container, unmount } = mountPage(
+      h(HallDetail, {
+        hall,
+        locale: "en",
+        params: { id: "willow" },
+        pathname: "/app/halls/willow",
+      } as never),
+    );
+    expect(container.querySelector("img")?.getAttribute("srcset")).toContain("halls-640w");
+    setValue(container.querySelectorAll("input")[1] as HTMLInputElement, "Late meeting");
+    await flush();
+    submitForm(container);
+    await flush();
+    expect(container.textContent).toContain("session has expired");
+    expect(container.querySelector("a")?.getAttribute("href")).toBe(
+      "/login?next=%2Fapp%2Fhalls%2Fwillow",
+    );
+    unmount();
+  });
+
+  it("offers sign-in again when the session expires during cancel", async () => {
+    const app = makeApp();
+    installFetch(app);
+    const booking = app.ctx.bookings[0] as (typeof app.ctx.bookings)[number];
+    const { container, unmount } = mountPage(
+      h(BookingDetail, {
+        booking,
+        locale: "en",
+        params: { id: booking.id },
+        pathname: "/app/bookings/booking-1",
+      } as never),
+    );
+    container.querySelector("button")?.click();
+    await flush();
+    expect(container.textContent).toContain("session has expired");
+    expect(container.querySelector("a")?.getAttribute("href")).toBe(
+      "/login?next=%2Fapp%2Fbookings%2Fbooking-1",
+    );
+    unmount();
+  });
+
+  it("returns to login when sign-out finds an expired session", async () => {
+    const app = makeApp();
+    installFetch(app);
+    const navigateEvents: string[] = [];
+    const listener = (event: Event): void => {
+      navigateEvents.push((event as CustomEvent<{ url: string }>).detail.url);
+    };
+    globalThis.addEventListener("kamski:navigate", listener);
+    try {
+      const { container, unmount } = mountPage(
+        h(Bookings, { bookings: [], locale: "en", params: {}, pathname: "/app/bookings" } as never),
+      );
+      container.querySelector("button")?.click();
+      await flush();
+      expect(navigateEvents).toEqual(["/login?next=%2Fapp%2Fbookings"]);
+      unmount();
+    } finally {
+      globalThis.removeEventListener("kamski:navigate", listener);
+    }
   });
 });

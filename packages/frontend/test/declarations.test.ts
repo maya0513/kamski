@@ -79,5 +79,8 @@ describe("the public barrels", () => {
     expect(clientEntry.definePage).toBe(serverEntry.definePage);
     expect(clientEntry.defineServer).toBe(serverEntry.defineServer);
     expect(clientEntry.defineMiddleware).toBe(serverEntry.defineMiddleware);
+    expect(clientEntry.defineLayout).toBe(serverEntry.defineLayout);
+    expect(clientEntry.ImageContext).toBe(serverEntry.ImageContext);
+    expect(clientEntry.withReturnPath("/login", "/app")).toBe("/login?next=%2Fapp");
   });
 });

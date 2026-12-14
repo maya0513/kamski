@@ -53,11 +53,9 @@ export interface ImageProps {
 export function Image(props: ImageProps): VNode {
   const manifest = useContext(ImageContext);
   if (manifest === null) {
-    const attrs: Record<string, unknown> = { alt: props.alt, src: `/images/${props.src}` };
-    if (props.class !== undefined) {
-      attrs.class = props.class;
-    }
-    return h("img", attrs);
+    throw new Error(
+      `image ${props.src} rendered without the generated image manifest: the framework loader supplies the manifest to browser-rendered pages and islands, and server rendering supplies it through renderPage`,
+    );
   }
   const entry = manifest[props.src];
   if (entry === undefined) {

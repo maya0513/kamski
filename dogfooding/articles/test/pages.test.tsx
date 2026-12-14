@@ -1,5 +1,13 @@
 import { isNotFoundResult, loadContext, loadProps } from "@kamski-js/frontend/testing";
+import { ImageContext } from "@kamski-js/frontend";
 import { renderToString } from "preact-render-to-string";
+import { imageManifest } from "../.kamski/images.ts";
+
+function renderPage(node: Parameters<typeof renderToString>[0]): string {
+  return renderToString(
+    <ImageContext.Provider value={imageManifest}>{node}</ImageContext.Provider>,
+  );
+}
 import { describe, expect, it } from "vitest";
 import { getCollection } from "../.kamski/content.ts";
 import NotFoundPage, { page as pageDeclaration20 } from "../routes/_404.tsx";
@@ -122,7 +130,7 @@ describe("article page", () => {
     expect(props.author.data.name).toBe("Aoi");
     expect(articleTitle(props)).toBe("Reading a riverbank — Field Notes");
     expect(articleMeta(props).description).toContain("Cut banks");
-    const html = renderToString(<ArticlePage {...props} />);
+    const html = renderPage(<ArticlePage {...props} params={{}} pathname="/" />);
     expect(html).toContain("Rivers — Nov 18, 2026");
     expect(html).toContain('href="/authors/aoi"');
     expect(html).toContain('href="/tags/river"');

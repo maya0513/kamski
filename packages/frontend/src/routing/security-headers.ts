@@ -42,13 +42,29 @@ function staticPolicy(contentType: string, csp: string | undefined): string | un
   return undefined;
 }
 
-export function staticHeaders(contentType: string, csp?: string): Record<string, string> {
+export function assetCacheControl(assetPath: string | undefined): string | undefined {
+  if (assetPath === undefined || !assetPath.startsWith("assets/") || !assetPath.endsWith(".js")) {
+    return undefined;
+  }
+  const file = assetPath.slice(assetPath.lastIndexOf("/") + 1);
+  return /^shared-[A-Za-z0-9_-]+\.js$/u.test(file)
+    ? "public, max-age=31536000, immutable"
+    : "public, max-age=3600";
+}
+
+export function staticHeaders(
+  contentType: string,
+  csp?: string,
+  assetPath?: string,
+): Record<string, string> {
   const isHtml = contentType.startsWith("text/html"),
-    policy = staticPolicy(contentType, csp);
+    policy = staticPolicy(contentType, csp),
+    cacheControl = assetCacheControl(assetPath);
   return {
     "content-type": contentType,
     "referrer-policy": REFERRER_POLICY,
     "x-content-type-options": X_CONTENT_TYPE_OPTIONS,
+    ...(cacheControl === undefined ? {} : { "cache-control": cacheControl }),
     ...(isHtml ? { "x-frame-options": X_FRAME_OPTIONS } : {}),
     ...(policy === undefined ? {} : { "content-security-policy": policy }),
   };

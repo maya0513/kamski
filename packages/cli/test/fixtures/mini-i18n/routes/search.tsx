@@ -3,6 +3,7 @@ import { t, type Locale } from "../.kamski/i18n.ts";
 
 export const page = definePage({
 render: "server",
+sitemap: true,
 cache: { tags: ["search"], ttlSeconds: 60, varyQuery: ["q"] },
 load({ locale, request }: LoadContext<unknown, Locale>) {
   return { locale, query: new URL(request.url).searchParams.get("q") ?? "" };

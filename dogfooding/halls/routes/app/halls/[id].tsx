@@ -104,6 +104,18 @@ export default function HallDetail(props: PageProps<typeof page>) {
         <button type="submit">{t(locale, "book")}</button>
       </form>
       {message === "" ? null : <p role="status">{message}</p>}
+      {expired ? (
+        <p>
+          <a
+            href={withReturnPath(
+              localizedPath("/login", locale),
+              localizedPath(props.pathname, locale),
+            )}
+          >
+            {t(locale, "signInAgain")}
+          </a>
+        </p>
+      ) : null}
     </main>
   );
 }

@@ -84,6 +84,7 @@ function navigateSpa(ctx: NavigationContext, transition: SpaTransition): void {
     ctx.fallback(url);
     return;
   }
+  syncAlternateLinks(ctx.state.currentMatch?.pathname, url, ctx.i18n);
   if (mode === "push") {
     saveScroll();
     globalThis.history.pushState({ kamskiScroll: 0 }, "", url);

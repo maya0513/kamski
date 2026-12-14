@@ -136,8 +136,14 @@ describe("defineDeferredSessionManager", () => {
       session,
     });
     await expect(
-      deferred.sessions.requireSession(new Request("http://localhost/"), "/login"),
-    ).resolves.toEqual({ ok: false, redirectTo: "/login" });
+      deferred.sessions.requireSession(new Request("http://localhost/account?tab=1"), "/login"),
+    ).resolves.toEqual({ ok: false, redirectTo: "/login?next=%2Faccount%3Ftab%3D1" });
+    await expect(
+      deferred.sessions.requireSession(
+        new Request("http://localhost/account"),
+        "https://idp.example/login",
+      ),
+    ).resolves.toEqual({ ok: false, redirectTo: "https://idp.example/login" });
     const resolved = await requirement.resolve(request, null, []);
     expect(resolved.ok).toBe(true);
   });

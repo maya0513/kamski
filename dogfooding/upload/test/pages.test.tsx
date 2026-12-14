@@ -1,6 +1,14 @@
 // @vitest-environment happy-dom
 import { loadContext, loadProps } from "@kamski-js/frontend/testing";
+import { ImageContext } from "@kamski-js/frontend";
 import { renderToString } from "preact-render-to-string";
+import { imageManifest } from "../.kamski/images.ts";
+
+function renderPage(node: Parameters<typeof renderToString>[0]): string {
+  return renderToString(
+    <ImageContext.Provider value={imageManifest}>{node}</ImageContext.Provider>,
+  );
+}
 import { describe, expect, it } from "vitest";
 import { createCtx } from "../kamski.server.ts";
 import NotFoundPage from "../routes/_404.tsx";

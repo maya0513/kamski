@@ -218,7 +218,18 @@ function forbiddenReason(
   const kamskiAt = resolved.lastIndexOf(`${sep}.kamski${sep}`);
   if (kamskiAt !== -1) {
     const generated = resolved.slice(kamskiAt + ".kamski".length + 2);
-    if (!["client", "client.ts", "content", "content.ts", "i18n", "i18n.ts"].includes(generated)) {
+    if (
+      ![
+        "client",
+        "client.ts",
+        "content",
+        "content.ts",
+        "i18n",
+        "i18n.ts",
+        "images",
+        "images.ts",
+      ].includes(generated)
+    ) {
       return `generated module ".kamski/${generated}" is not a browser module`;
     }
   }

@@ -60,6 +60,35 @@ describe("LoginForm island", () => {
     expect(readCsrfToken("__Host-kamski_csrf")).not.toBeNull();
   });
 
+  it("returns to the next path after signing in", async () => {
+    const app = makeApp();
+    installFetch(app);
+    globalThis.history.pushState(null, "", "/login?next=%2Fadmin");
+    const assign = vi.fn();
+    const original = globalThis.location;
+    vi.stubGlobal("location", {
+      assign,
+      href: original.href,
+      origin: original.origin,
+      pathname: "/login",
+      search: "?next=%2Fadmin",
+    });
+    try {
+      const { container } = mount(<LoginForm />);
+      await flush();
+      const { email, password } = loginInputs(container);
+      setValue(email, "admin@console.example");
+      setValue(password, "harbor-light");
+      submitForm(container);
+      await vi.waitFor(() => {
+        expect(assign).toHaveBeenCalledWith("/admin");
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      globalThis.history.pushState(null, "", "/login");
+    }
+  });
+
   it("signs out when a session exists", async () => {
     const app = makeApp();
     const jar = installFetch(app);

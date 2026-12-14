@@ -108,7 +108,14 @@ async function requireSessionWith<T>(
   redirectTo: string,
 ): Promise<SessionGuardResult<T>> {
   const session = await readSession(request);
-  return session === null ? { ok: false, redirectTo } : { ok: true, session };
+  if (session !== null) {
+    return { ok: true, session };
+  }
+  if (!isSafeReturnPath(redirectTo)) {
+    return { ok: false, redirectTo };
+  }
+  const url = new URL(request.url);
+  return { ok: false, redirectTo: withReturnPath(redirectTo, `${url.pathname}${url.search}`) };
 }
 
 async function destroySessionWith(args: {

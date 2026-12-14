@@ -5,7 +5,15 @@ import {
   loadContext,
   loadProps,
 } from "@kamski-js/frontend/testing";
+import { ImageContext } from "@kamski-js/frontend";
 import { renderToString } from "preact-render-to-string";
+import { imageManifest } from "../.kamski/images.ts";
+
+function renderPage(node: Parameters<typeof renderToString>[0]): string {
+  return renderToString(
+    <ImageContext.Provider value={imageManifest}>{node}</ImageContext.Provider>,
+  );
+}
 import { describe, expect, it } from "vitest";
 import { createCtx } from "../kamski.server.ts";
 import NotFoundPage from "../routes/_404.tsx";
@@ -104,7 +112,7 @@ describe("account page", () => {
     );
     expect(isRedirectResult(result)).toBe(true);
     if (isRedirectResult(result)) {
-      expect(result.url).toBe("/login");
+      expect(result.url).toBe("/login?next=%2Faccount");
     }
   });
 
@@ -115,7 +123,7 @@ describe("account page", () => {
       await accountLoad(loadContext(app.ctx, { request: authedRequest("/account", cookie) })),
     );
     expect(result.name).toBe("Ren Ito");
-    const html = renderToString(<AccountPage {...result} />);
+    const html = renderPage(<AccountPage {...result} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("No orders yet.");
   });
 
@@ -140,7 +148,7 @@ describe("account page", () => {
     const result = loadProps(
       await accountLoad(loadContext(app.ctx, { request: authedRequest("/account", mina.cookie) })),
     );
-    const html = renderToString(<AccountPage {...result} />);
+    const html = renderPage(<AccountPage {...result} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("order-1");
     expect(html).toContain("Brass desk lamp × 1");
     expect(html).toContain("coupon WELCOME10 (-¥720)");
@@ -171,7 +179,7 @@ describe("admin page", () => {
       await adminLoad(loadContext(app.ctx, { request: authedRequest("/admin", mina.cookie) })),
     );
     expect(result.products).toBe(6);
-    const html = renderToString(<AdminPage {...result} />);
+    const html = renderPage(<AdminPage {...result} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Admin dashboard");
     expect(html).toContain("Page cache");
   });

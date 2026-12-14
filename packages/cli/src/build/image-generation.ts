@@ -312,6 +312,15 @@ async function generateSourceImage(
   return { entry: generated.entry, file, files: [...generated.files, `images/${file}`] };
 }
 
+function imageManifestSource(from: string, manifest: ImageManifest): string {
+  return [
+    "// kamski build が生成する画像マニフェスト。手で編集しない。",
+    `import type { ImageManifest } from ${JSON.stringify(from)};`,
+    `export const imageManifest: ImageManifest = ${JSON.stringify(manifest)};`,
+    "",
+  ].join("\n");
+}
+
 export async function generateImages(args: {
   root: string;
   config: KamskiConfig;
@@ -353,14 +362,10 @@ export async function generateImages(args: {
       written.push(...item.files);
     }
   }
-  await writeFileWithDirs(
-    args.manifestFile,
-    [
-      "// kamski build が生成する画像マニフェスト。手で編集しない。",
-      `import type { ImageManifest } from ${JSON.stringify(args.frameworkInternal)};`,
-      `export const imageManifest: ImageManifest = ${JSON.stringify(manifest)};`,
-      "",
-    ].join("\n"),
-  );
+  const browserManifestFile = join(dirname(dirname(args.manifestFile)), "images.ts");
+  await Promise.all([
+    writeFileWithDirs(args.manifestFile, imageManifestSource(args.frameworkInternal, manifest)),
+    writeFileWithDirs(browserManifestFile, imageManifestSource("@kamski-js/frontend", manifest)),
+  ]);
   return { files: written.toSorted(), manifest };
 }

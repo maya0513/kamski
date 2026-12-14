@@ -18,6 +18,11 @@ export function LoginForm() {
       },
       onSubmit: async (values) => {
         const output = await apiClient().request("POST /api/login", { body: values });
+        const next = new URLSearchParams(globalThis.location.search).get("next");
+        if (isSafeReturnPath(next)) {
+          globalThis.location.assign(next);
+          return;
+        }
         setSignedIn(true);
         setMessage(`Signed in as ${output.name} (${output.role}).`);
       },

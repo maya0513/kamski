@@ -115,56 +115,6 @@ export function serverEntryTypesSource(frameworkInternal: string): string {
   ].join("\n");
 }
 
-export function clientEntrySibling(frameworkClient: string, name: string): string {
-  const dot = frameworkClient.lastIndexOf(".");
-  return `${frameworkClient.slice(0, dot - "client".length)}${name}${frameworkClient.slice(dot)}`;
-}
-
-export interface LoaderEntryOptions {
-  routes?: readonly ClientRoute[] | undefined;
-  lang?: string | undefined;
-  title?: string | undefined;
-  i18n?:
-    | { locales: readonly string[]; defaultLocale: string; prefixDefaultLocale: boolean }
-    | undefined;
-}
-
-export function loaderEntrySource(frameworkClient: string, options?: LoaderEntryOptions): string {
-  const islandsEntry = clientEntrySibling(frameworkClient, "islands"),
-    lines = [
-      "// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。",
-      `import { mountIslands } from ${JSON.stringify(islandsEntry)};`,
-    ];
-  if (options?.routes !== undefined) {
-    const navigationEntry = clientEntrySibling(frameworkClient, "navigation");
-    lines.push(
-      `import { installClientNavigation } from ${JSON.stringify(navigationEntry)};`,
-      `installClientNavigation({ routes: ${JSON.stringify(options.routes)}, lang: ${JSON.stringify(options.lang)}, title: ${JSON.stringify(options.title)}${options.i18n === undefined ? "" : `, i18n: ${JSON.stringify(options.i18n)}`} });`,
-    );
-  }
-  lines.push("await mountIslands();", "");
-  return lines.join("\n");
-}
-
-export function pageEntrySource(pageAbsFile: string): string {
-  return [
-    "// kamski build が生成するページエントリ。型検査は利用者プロジェクト側で行う。",
-    `import * as mod from ${JSON.stringify(pageAbsFile)};`,
-    "export default mod.default;",
-    "export const page = mod.page;",
-    "",
-  ].join("\n");
-}
-
-export function islandEntrySource(islandAbsFile: string): string {
-  return [
-    "// kamski build が生成する island エントリ。型検査は利用者プロジェクト側で行う。",
-    `import def from ${JSON.stringify(islandAbsFile)};`,
-    "export default def.definition.component;",
-    "",
-  ].join("\n");
-}
-
 export interface CloudflareWorkerDeclaration {
   assets: {
     binding: string;

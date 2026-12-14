@@ -81,6 +81,18 @@ export default function BookingDetail(props: PageProps<typeof page>) {
         </button>
       ) : null}
       {message === "" ? null : <p role="status">{message}</p>}
+      {expired ? (
+        <p>
+          <a
+            href={withReturnPath(
+              localizedPath("/login", locale),
+              localizedPath(props.pathname, locale),
+            )}
+          >
+            {t(locale, "signInAgain")}
+          </a>
+        </p>
+      ) : null}
     </main>
   );
 }

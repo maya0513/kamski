@@ -108,7 +108,7 @@ describe("account page", () => {
     );
     expect(isRedirectResult(result)).toBe(true);
     if (isRedirectResult(result)) {
-      expect(result.url).toBe("/login");
+      expect(result.url).toBe("/login?next=%2Faccount");
     }
   });
 
@@ -135,7 +135,7 @@ describe("admin page", () => {
     );
     expect(isRedirectResult(anonymous)).toBe(true);
     if (isRedirectResult(anonymous)) {
-      expect(anonymous.url).toBe("/login");
+      expect(anonymous.url).toBe("/login?next=%2Fadmin");
     }
     const member = await directSession(app, "member@console.example");
     const memberResult = await adminLoad(
@@ -189,7 +189,7 @@ describe("admin page audit log", () => {
     const result = loadProps(
       await adminLoad(loadContext(app.ctx, { request: authedRequest("/admin", admin.cookie) })),
     );
-    const html = renderToString(<AdminPage {...result} />);
+    const html = renderToString(<AdminPage {...result} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("login.success");
     expect(html).toContain("/api/admin/audit/export");
   });

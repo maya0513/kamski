@@ -57,7 +57,65 @@ test("halls booking flow signs in, books, and cancels inside the spa", async ({ 
 test("halls bookings redirect to login without a session", async ({ page }) => {
   await page.goto(`${origins.halls}/app/bookings`);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  await expect(page).toHaveURL(`${origins.halls}/login`);
+  await expect(page).toHaveURL(`${origins.halls}/login?next=%2Fapp%2Fbookings`);
+});
+
+test("halls deep link returns through login to the original page", async ({ page }) => {
+  await page.goto(`${origins.halls}/app/bookings/booking-1`);
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page).toHaveURL(
+    `${origins.halls}/login?next=%2Fapp%2Fbookings%2Fbooking-1`,
+  );
+  await page.getByLabel("Email").fill(accounts.halls.email);
+  await page.getByLabel("Password").fill(accounts.halls.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(`${origins.halls}/app/bookings/booking-1`);
+  await expect(page.getByRole("heading", { name: "Neighborhood meeting" })).toBeVisible();
+});
+
+test("halls expired session offers sign-in again from the booking form", async ({
+  context,
+  page,
+}) => {
+  await page.goto(`${origins.halls}/login`);
+  await page.getByLabel("Email").fill(accounts.halls.email);
+  await page.getByLabel("Password").fill(accounts.halls.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("link", { name: "Willow Hall" })).toBeVisible();
+  await page.getByRole("link", { name: "Willow Hall" }).click();
+  await expect(page.getByRole("heading", { name: "Willow Hall" })).toBeVisible();
+  const image = page.locator("main img");
+  await expect(image).toHaveAttribute("srcset", /halls-640w/);
+  await context.clearCookies();
+  await page.getByLabel("Purpose").fill("Expired session circle");
+  await page.getByRole("button", { name: "Book this hall" }).click();
+  await expect(page.getByText("Your session has expired.")).toBeVisible();
+  await page.getByRole("link", { name: "Sign in again" }).click();
+  await expect(page).toHaveURL(`${origins.halls}/login?next=%2Fapp%2Fhalls%2Fwillow`);
+  await page.getByLabel("Email").fill(accounts.halls.email);
+  await page.getByLabel("Password").fill(accounts.halls.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(`${origins.halls}/app/halls/willow`);
+  await expect(page.getByRole("heading", { name: "Willow Hall" })).toBeVisible();
+});
+
+test("halls sitemap lists opted-in server and client pages", async ({ request }) => {
+  const response = await request.get(`${origins.halls}/sitemap.xml`);
+  expect(response.status()).toBe(200);
+  const body = await response.text();
+  expect(body).toContain("/status");
+  expect(body).toContain("/app/halls/willow");
+  expect(body).toContain("/ja/app/halls/willow");
+  expect(body).not.toContain("/login");
+  expect(body).not.toContain("/app/bookings");
+});
+
+test("halls assets carry cache headers", async ({ request }) => {
+  const shell = await request.get(`${origins.halls}/app/halls`);
+  const html = await shell.text();
+  const loader = /src="([^"]*client\.js)"/.exec(html)?.[1] as string;
+  const asset = await request.get(`${origins.halls}${loader}`);
+  expect(asset.headers()["cache-control"]).toBe("public, max-age=3600");
 });
 
 test("halls spa leaves to static and server pages with a document transition", async ({ page }) => {

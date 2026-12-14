@@ -216,6 +216,14 @@ function isDevModulePath(ctx: DevContext, pathname: string): boolean {
   );
 }
 
+function decodePathname(pathname: string): string {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
+}
+
 async function serveViteModule(args: {
   ctx: DevContext;
   pathname: string;
