@@ -298,7 +298,7 @@ describe("serverEntrySource declaration validation", () => {
       "export const pageDeclarations: Record<string, PageDeclarationSummary> = {};",
     );
     expect(source).toContain(
-      'pageDeclarations[pattern] = { render: mod.render ?? "static", ...(mod.navigation === undefined ? {} : { navigation: mod.navigation }) };',
+      'pageDeclarations[pattern] = { render: mod.render ?? "static", ...(mod.navigation === undefined ? {} : { navigation: mod.navigation }), ...(mod.sitemap === undefined ? {} : { sitemap: mod.sitemap }) };',
     );
   });
 });

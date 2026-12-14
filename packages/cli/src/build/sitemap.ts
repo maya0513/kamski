@@ -1,4 +1,4 @@
-import { escapeXml } from "@kamski-js/frontend/internal/build";
+import { escapeXml, localizePath, type KamskiConfig } from "@kamski-js/frontend/internal/build";
 
 export interface SitemapAlternate {
   locale: string;

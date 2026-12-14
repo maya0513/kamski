@@ -11,6 +11,7 @@ export const page = definePage({
     locale,
   }),
   render: "server",
+  sitemap: true,
   title: (props) => t(props.locale, "status"),
 });
 

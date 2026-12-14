@@ -14,6 +14,7 @@ import { writeOutDirExtras, writeRenderedPages } from "./build-outputs.ts";
 import { buildClientLoader, clientIslandFiles, clientLoaderPlan } from "./client-assets.ts";
 import { unusedVariantNotes } from "./workers-variants.ts";
 import { buildServerBundles } from "./server-bundle.ts";
+import { sitemapPlanForConfig } from "./sitemap.ts";
 
 import { prepareBuildInputs } from "./prepare-build.ts";
 
