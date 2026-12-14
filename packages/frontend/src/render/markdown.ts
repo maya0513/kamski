@@ -196,11 +196,49 @@ function frontmatterError(file: string | undefined, line: number, message: strin
 const UNSAFE_HTML =
   /<(?:script|style|iframe|object|embed|form|base|meta|link|input|button)\b|\son\w+\s*=|\s(?:href|src|action)\s*=\s*(?:"\s*(?:javascript|data|vbscript):|'\s*(?:javascript|data|vbscript):)/iu;
 
-export function renderMarkdown(body: string): string {
-  const html = marked.parse(body, { async: false });
-  if (!UNSAFE_HTML.test(html)) {
-    return html;
+const RENDER_CACHE_MAX_ENTRIES = 512;
+const RENDER_CACHE_MAX_CHARS = 4_194_304;
+
+const renderCache = new Map<string, string>();
+let renderCacheChars = 0;
+
+export function markdownRenderCacheSize(): number {
+  return renderCache.size;
+}
+
+export function clearMarkdownRenderCache(): void {
+  renderCache.clear();
+  renderCacheChars = 0;
+}
+
+function cacheRendered(body: string, html: string): void {
+  const chars = body.length + html.length;
+  if (chars > RENDER_CACHE_MAX_CHARS) {
+    return;
   }
+  renderCache.set(body, html);
+  renderCacheChars += chars;
+  while (renderCache.size > RENDER_CACHE_MAX_ENTRIES || renderCacheChars > RENDER_CACHE_MAX_CHARS) {
+    const oldest = renderCache.entries().next().value ?? ["", ""];
+    renderCache.delete(oldest[0]);
+    renderCacheChars -= oldest[0].length + oldest[1].length;
+  }
+}
+
+export function renderMarkdown(body: string): string {
+  const cached = renderCache.get(body);
+  if (cached !== undefined) {
+    renderCache.delete(body);
+    renderCache.set(body, cached);
+    return cached;
+  }
+  const parsed = marked.parse(body, { async: false });
+  const html = UNSAFE_HTML.test(parsed) ? sanitizeMarkdownHtml(parsed) : parsed;
+  cacheRendered(body, html);
+  return html;
+}
+
+function sanitizeMarkdownHtml(html: string): string {
   return html
     .replaceAll(
       /<(?<tag>script|style|iframe|object|embed|form|base|meta|link)\b[^>]*>[\s\S]*?<\/\k<tag>\s*>/giu,
