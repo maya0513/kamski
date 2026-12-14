@@ -237,6 +237,14 @@ export function generateOpenApi(
     if (access.requirementNames.length > 0) {
       operation["x-kamski-requirements"] = access.requirementNames;
     }
+    if (endpoint.rateLimit !== undefined) {
+      operation["x-kamski-rate-limit"] = {
+        count: endpoint.rateLimit.count,
+        key: endpoint.rateLimit.keyKind,
+        limit: endpoint.rateLimit.limit,
+        windowSeconds: endpoint.rateLimit.windowSeconds,
+      };
+    }
     if (parameters.length > 0) {
       operation.parameters = parameters;
     }

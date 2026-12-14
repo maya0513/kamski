@@ -86,6 +86,14 @@ export default defineConfig({
       },
     },
     {
+      files: ["src/rate-limit.ts", "src/endpoints/rate-limit.ts"],
+      rules: {
+        "require-await": "off",
+        "typescript/require-await": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
       // D1/SQLite から読み戻す値はこのストア自身が直列化したものなので、型の表明は直列化の境界に限る。
       files: ["src/d1.ts", "src/session-store.ts"],
       rules: {

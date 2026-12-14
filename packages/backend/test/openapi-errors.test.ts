@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createDispatcher, dispatchRequest, defineEndpoint, v } from "../src/index.ts";
+import {
+  createDispatcher,
+  createMemoryRateLimitStore,
+  dispatchRequest,
+  defineEndpoint,
+  v,
+} from "../src/index.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 import { documentOf, makeApp, operationOf, type Operation } from "./openapi-helpers.ts";
 import { cookiePair } from "./session-helpers.ts";
@@ -99,6 +105,45 @@ describe("generateOpenApi framework error responses", () => {
     expect(profile.responses["413"]?.description).toBe("Payload too large");
     expect(profile.responses["415"]?.description).toBe("Unsupported media type");
     expect(profile.responses["500"]?.description).toBe("Internal server error");
+  });
+
+  it("lists the declared rate limit response with Retry-After and the policy extension", () => {
+    const limited = defineEndpoint(
+        {
+          auth: "public",
+          method: "POST",
+          output: v.object({ ok: v.boolean() }),
+          path: "/limited",
+          rateLimit: {
+            count: "failures" as const,
+            key: () => "fixed",
+            limit: 5,
+            store: createMemoryRateLimitStore(),
+            windowSeconds: 900,
+          },
+        },
+        async (): Promise<{ ok: boolean }> => ({ ok: true }),
+      ),
+      operation = operationOf(documentOf([entryOf(limited)]), "/limited", "post");
+    expect(Object.keys(operation.responses)).toEqual(["200", "404", "429", "500"]);
+    expect(responseSchema(operation, "429")).toEqual(errorSchema("rate_limited"));
+    expect(operation.responses["429"]?.description).toBe("Too many requests.");
+    expect(operation.responses["429"]?.headers?.["retry-after"]).toEqual({
+      description: "Seconds to wait before retrying.",
+      required: true,
+      schema: { type: "string" },
+    });
+    expect(operation.responses["429"]?.headers?.["x-kamski-declared-error"]).toEqual({
+      description: "Marks a response produced from the declared error shape.",
+      required: true,
+      schema: { const: "1", type: "string" },
+    });
+    expect(operation["x-kamski-rate-limit"]).toEqual({
+      count: "failures",
+      key: "custom",
+      limit: 5,
+      windowSeconds: 900,
+    });
   });
 });
 

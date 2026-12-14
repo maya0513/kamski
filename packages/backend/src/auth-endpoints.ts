@@ -4,11 +4,13 @@ import {
   defineRequirement,
   json,
   withResponse,
-  type DeclaredResponses,
   type Endpoint,
+  type InputOf,
   type InputSpec,
   type Requirement,
 } from "./endpoints/endpoint.ts";
+import type { RateLimitKey, RateLimitKeyInfo, RateLimitedErrors } from "./endpoints/rate-limit.ts";
+import type { RateLimitStore } from "./rate-limit.ts";
 import type { SessionContext, SessionManager } from "./session.ts";
 
 export interface LoginCredentials {
@@ -17,9 +19,13 @@ export interface LoginCredentials {
 }
 
 export interface LoginRateLimit<Ctx> {
-  check(email: string, ctx: Readonly<Ctx>): Promise<number> | number;
-  recordFailure(email: string, ctx: Readonly<Ctx>): Promise<void> | void;
-  recordSuccess(email: string, ctx: Readonly<Ctx>): Promise<void> | void;
+  key?:
+    | "ip"
+    | ((email: string, ctx: Readonly<Ctx>, info: RateLimitKeyInfo) => Promise<string> | string)
+    | undefined;
+  limit: number;
+  store: RateLimitStore | ((ctx: Readonly<Ctx>) => RateLimitStore);
+  windowSeconds: number;
 }
 
 export interface LoginEndpointOptions<
@@ -52,41 +58,12 @@ const loginInput = {
 
 type LoginInputSpec = typeof loginInput;
 
-const invalidCredentialsSchema = v.object({ error: v.literal("invalid_credentials") }),
-  rateLimitedSchema = v.object({ error: v.literal("rate_limited") });
+const invalidCredentialsSchema = v.object({ error: v.literal("invalid_credentials") });
 
 export type LoginEndpointErrors<Rate> =
   Rate extends LoginRateLimit<never>
-    ? {
-        401: typeof invalidCredentialsSchema;
-        429: {
-          description: string;
-          headers: {
-            "retry-after": { description: string; required: true };
-          };
-          schema: typeof rateLimitedSchema;
-        };
-      }
+    ? { 401: typeof invalidCredentialsSchema; 429: RateLimitedErrors[429] }
     : { 401: typeof invalidCredentialsSchema };
-
-function loginErrors<Ctx, Rate extends LoginRateLimit<Ctx> | undefined>(
-  rateLimit: Rate,
-): LoginEndpointErrors<Rate>;
-function loginErrors(rateLimit: LoginRateLimit<unknown> | undefined): DeclaredResponses {
-  if (rateLimit === undefined) {
-    return { 401: invalidCredentialsSchema };
-  }
-  return {
-    401: invalidCredentialsSchema,
-    429: {
-      description: "Too many sign-in attempts.",
-      headers: {
-        "retry-after": { description: "Seconds to wait before retrying.", required: true },
-      },
-      schema: rateLimitedSchema,
-    },
-  };
-}
 
 export function defineLoginEndpoint<Ctx, Principal, SessionData, Output>(
   options: LoginEndpointOptions<Ctx, Principal, SessionData, Output>,
@@ -111,39 +88,61 @@ export function defineLoginEndpoint<Ctx, Principal, SessionData, Output>(
     LoginRateLimit<Ctx> | undefined
   >,
 ): Endpoint<LoginInputSpec, Output> {
+  const handler = async (
+    input: InputOf<LoginInputSpec>,
+    ctx: Readonly<Ctx>,
+  ): Promise<Output | Response | ReturnType<typeof withResponse<Output>>> => {
+    const { email, password } = input.body,
+      principal = await options.authenticate({ email, password }, ctx);
+    if (principal === null) {
+      await options.onFailure?.(email, ctx);
+      return json(401, { error: "invalid_credentials" });
+    }
+    await options.onSuccess?.(email, principal, ctx);
+    const { csrfSetCookie, setCookie } = await options.sessions.createSession(
+      options.session(principal),
+    );
+    return withResponse(options.present(principal), {
+      setCookie: [setCookie, csrfSetCookie],
+    });
+  };
+  const declaration = {
+    auth: "public" as const,
+    errors: { 401: invalidCredentialsSchema },
+    input: loginInput,
+    method: "POST" as const,
+    output: options.output,
+    path: options.path ?? "/api/login",
+  };
+  if (options.rateLimit === undefined) {
+    return defineEndpoint(declaration, handler);
+  }
+  const { rateLimit } = options,
+    loginKey = rateLimit.key,
+    key: RateLimitKey<LoginInputSpec, Ctx> =
+      loginKey === "ip"
+        ? "ip"
+        : (
+            input: InputOf<LoginInputSpec>,
+            ctx: Readonly<Ctx>,
+            info: RateLimitKeyInfo,
+          ): Promise<string> | string =>
+            loginKey === undefined
+              ? input.body.email.trim().toLowerCase()
+              : loginKey(input.body.email, ctx, info);
   return defineEndpoint(
     {
-      auth: "public",
-      errors: loginErrors(options.rateLimit),
-      input: loginInput,
-      method: "POST",
-      output: options.output,
-      path: options.path ?? "/api/login",
+      ...declaration,
+      rateLimit: {
+        count: "failures" as const,
+        key,
+        limit: rateLimit.limit,
+        resetOnSuccess: true,
+        store: rateLimit.store,
+        windowSeconds: rateLimit.windowSeconds,
+      },
     },
-    async (input, ctx: Readonly<Ctx>) => {
-      const { email, password } = input.body;
-      const retryAfterSeconds = (await options.rateLimit?.check(email, ctx)) ?? 0;
-      if (retryAfterSeconds > 0) {
-        return Response.json(
-          { error: "rate_limited" },
-          { headers: { "retry-after": String(retryAfterSeconds) }, status: 429 },
-        );
-      }
-      const principal = await options.authenticate({ email, password }, ctx);
-      if (principal === null) {
-        await options.rateLimit?.recordFailure(email, ctx);
-        await options.onFailure?.(email, ctx);
-        return json(401, { error: "invalid_credentials" });
-      }
-      await options.rateLimit?.recordSuccess(email, ctx);
-      await options.onSuccess?.(email, principal, ctx);
-      const { csrfSetCookie, setCookie } = await options.sessions.createSession(
-        options.session(principal),
-      );
-      return withResponse(options.present(principal), {
-        setCookie: [setCookie, csrfSetCookie],
-      });
-    },
+    handler,
   );
 }
 

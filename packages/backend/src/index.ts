@@ -67,7 +67,7 @@ export {
   typedSseResponse,
 } from "./sse.ts";
 export type { SseEvent, SseStream, TypedSseOptions } from "./sse.ts";
-export { createD1SessionStore } from "./d1.ts";
+export { createD1RateLimitStore, createD1SessionStore } from "./d1.ts";
 export { d1Binding, kvBinding, type KvNamespaceLike } from "@kamski-js/core";
 export type {
   D1AllResult,
@@ -120,6 +120,21 @@ export type {
   SessionSameSite,
 } from "./session-cookies.ts";
 export { createMemorySessionStore } from "./session-store.ts";
+export { createMemoryRateLimitStore, defineDeferredRateLimitStore } from "./rate-limit.ts";
+export type {
+  DeferredRateLimitStore,
+  RateLimitDecision,
+  RateLimitRecordOptions,
+  RateLimitStore,
+  RateLimitWindowOptions,
+} from "./rate-limit.ts";
+export type {
+  RateLimitDeclaration,
+  RateLimitKey,
+  RateLimitKeyInfo,
+  RateLimitedErrors,
+} from "./endpoints/rate-limit.ts";
+export { setClientIp } from "@kamski-js/core";
 export type { SessionStore, SessionStoreEntry, SessionStoreSetOptions } from "./session-store.ts";
 export type { SlidingExpirationOptions } from "./session-sliding.ts";
 export { v } from "@kamski-js/core";

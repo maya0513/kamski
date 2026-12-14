@@ -28,6 +28,7 @@ import type {
   ResolvedValues,
   ResponseHeadersDeclaration,
 } from "./requirements.ts";
+import type { RateLimitDeclaration, RateLimitedErrors, RuntimeRateLimit } from "./rate-limit.ts";
 
 export {
   isMultipartBody,
@@ -120,6 +121,7 @@ export interface EndpointOptions<
   R extends readonly Requirement<unknown, never>[],
   Err extends DeclaredResponses = Record<never, never>,
   H extends ResponseHeadersDeclaration = Record<never, never>,
+  Ctx = unknown,
 > {
   method: Method;
   path: string;
@@ -128,6 +130,7 @@ export interface EndpointOptions<
   status?: number;
   errors?: Err;
   responseHeaders?: H;
+  rateLimit?: RateLimitDeclaration<S, Ctx> | undefined;
   auth: "public" | { requires: R };
 }
 
@@ -144,6 +147,7 @@ export interface SseEndpointOptions<
   status?: never;
   errors?: never;
   responseHeaders?: never;
+  rateLimit?: never;
   auth: "public" | { requires: R };
 }
 
@@ -182,6 +186,7 @@ export interface Endpoint<
   readonly output: Schema<unknown> | RawOutput | SseOutput;
   readonly status: number;
   readonly errors: DeclaredResponses;
+  readonly rateLimit: RuntimeRateLimit | undefined;
   readonly responseHeaders: NormalizedResponseHeaders;
   readonly access: RuntimeAccess;
   handler(input: EndpointInput, ctx: unknown, resolved: readonly unknown[]): unknown;
@@ -231,7 +236,31 @@ export function defineEndpoint<
   const Err extends DeclaredResponses = Record<never, never>,
   const H extends ResponseHeadersDeclaration = Record<never, never>,
 >(
-  options: EndpointOptions<S, O, R, Err, H>,
+  options: EndpointOptions<S, O, R, Err, H, Ctx> & { rateLimit: RateLimitDeclaration<S, Ctx> },
+  handler: (
+    input: InputOf<S>,
+    ctx: Readonly<Ctx>,
+    resolved: ResolvedValues<R>,
+  ) =>
+    | Promise<O | Response | WithResponse<O, keyof NoInfer<H> & string>>
+    | O
+    | Response
+    | WithResponse<O, keyof NoInfer<H> & string>,
+): Endpoint<
+  S,
+  O,
+  { [K in keyof Err | 429]: K extends 429 ? RateLimitedErrors[429] : Err[K & keyof Err] },
+  H
+>;
+export function defineEndpoint<
+  S extends InputSpec,
+  O,
+  Ctx,
+  const R extends readonly Requirement<unknown, Ctx>[],
+  const Err extends DeclaredResponses = Record<never, never>,
+  const H extends ResponseHeadersDeclaration = Record<never, never>,
+>(
+  options: EndpointOptions<S, O, R, Err, H, Ctx> & { rateLimit?: undefined },
   handler: (
     input: InputOf<S>,
     ctx: Readonly<Ctx>,
@@ -260,10 +289,8 @@ export function defineEndpoint(
   assertDeclaration(options);
   const context = endpointContext(options.method, options.path);
   assertInputDeclarations(options, context);
-  const { declaredStatus, declaredErrors, declaredResponseHeaders } = assertOutputAndResponses(
-      options,
-      context,
-    ),
+  const { declaredRateLimit, declaredStatus, declaredErrors, declaredResponseHeaders } =
+      assertOutputAndResponses(options, context),
     segments = parsePath(options.path);
   assertParamsDeclaration(segments, options.input?.params, context);
   const access: RuntimeAccess =
@@ -274,12 +301,26 @@ export function defineEndpoint(
           requires: Object.freeze([...options.auth.requires]),
         });
   assertAccessDeclarations({ access, context, method: options.method, path: options.path });
+  let rateLimit = declaredRateLimit;
+  if (rateLimit?.keyKind === "session") {
+    const sessionIndex =
+      access.kind === "required"
+        ? access.requires.findIndex((req) => req.kamskiKind === "session")
+        : -1;
+    if (sessionIndex === -1) {
+      throw new TypeError(
+        `${context} declares rateLimit key "session" without a session requirement in auth.requires`,
+      );
+    }
+    rateLimit = Object.freeze({ ...rateLimit, sessionIndex });
+  }
   return Object.freeze({
     [endpointBrand]: true as const,
     access,
     handler: callHandler,
     input: Object.freeze({ ...options.input }),
     errors: Object.freeze({ ...declaredErrors }),
+    rateLimit,
     responseHeaders: normalizedResponseHeaders(declaredResponseHeaders),
     method: options.method,
     output: options.output,

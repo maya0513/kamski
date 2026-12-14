@@ -20,9 +20,16 @@ export interface Parameter {
 export interface ResponseDescription {
   content: Record<string, { schema: unknown }>;
   description: string;
+  headers?: Record<string, { description?: string; required: boolean; schema: unknown }>;
 }
 
 export interface Operation {
+  "x-kamski-rate-limit"?: {
+    count: string;
+    key: string;
+    limit: number;
+    windowSeconds: number;
+  };
   parameters?: Parameter[];
   responses: Record<string, ResponseDescription>;
   security?: Record<string, string[]>[];

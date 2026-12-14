@@ -24,7 +24,8 @@ import {
   splitPath,
   withMutatedHeaders,
 } from "@kamski-js/core/internal";
-import { responseHeadersProblem } from "./declaration-checks.ts";
+import { endpointContext, responseHeadersProblem } from "./declaration-checks.ts";
+import { invokeWithRateLimit } from "./rate-limit.ts";
 import { typedSseResponse, type SseEventValidationError } from "../sse.ts";
 
 import type { Issue, Result, Schema } from "@kamski-js/core";
@@ -164,12 +165,23 @@ async function runEndpointChecked(
   if (issues !== null) {
     return json(400, { error: "validation_failed", issues });
   }
-  const value = await endpoint.handler(
-    { body: bodyOutcome.value, headers: headersValue, params: paramsValue, query: queryValue },
-    run.ctx,
+  const input = {
+    body: bodyOutcome.value,
+    headers: headersValue,
+    params: paramsValue,
+    query: queryValue,
+  };
+  return invokeWithRateLimit({
+    context: endpointContext(endpoint.method, endpoint.path),
+    ctx: run.ctx,
+    input,
+    invoke: async (): Promise<Response> =>
+      valueResponse(endpoint, await endpoint.handler(input, run.ctx, resolved), run),
+    rateLimit: endpoint.rateLimit,
+    request: raw.request,
     resolved,
-  );
-  return valueResponse(endpoint, value, run);
+    successStatus: endpoint.status,
+  });
 }
 
 function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {

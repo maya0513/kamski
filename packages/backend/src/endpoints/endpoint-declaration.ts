@@ -13,6 +13,11 @@ import {
 } from "./declaration-checks.ts";
 import type { EndpointOptions, InputSpec, RuntimeAccess, SseEndpointOptions } from "./endpoint.ts";
 import type { DeclaredResponses, Requirement, ResponseHeadersDeclaration } from "./requirements.ts";
+import {
+  assertRateLimitDeclaration,
+  rateLimitedErrorDeclaration,
+  type RuntimeRateLimit,
+} from "./rate-limit.ts";
 
 const METHODS: ReadonlySet<string> = new Set("DELETE GET HEAD OPTIONS PATCH POST PUT".split(" "));
 
@@ -98,22 +103,28 @@ export function assertOutputAndResponses(
       >,
   context: string,
 ): {
+  declaredRateLimit: RuntimeRateLimit | undefined;
   declaredStatus: number | undefined;
   declaredErrors: DeclaredResponses | undefined;
   declaredResponseHeaders: ResponseHeadersDeclaration | undefined;
 } {
   const declaredStatus = "status" in options ? options.status : undefined,
     declaredErrors = "errors" in options ? options.errors : undefined,
-    declaredResponseHeaders = "responseHeaders" in options ? options.responseHeaders : undefined;
+    declaredResponseHeaders = "responseHeaders" in options ? options.responseHeaders : undefined,
+    declaredRateLimit = assertRateLimitDeclaration(
+      "rateLimit" in options ? options.rateLimit : undefined,
+      context,
+    );
   if (isSseOutput(options.output)) {
     assertSseDeclaration(options.output, options.method, context);
     if (
       declaredStatus !== undefined ||
       declaredErrors !== undefined ||
-      declaredResponseHeaders !== undefined
+      declaredResponseHeaders !== undefined ||
+      declaredRateLimit !== undefined
     ) {
       throw new TypeError(
-        `${context} declares status, errors, or responseHeaders beside sse events: the success status, error responses, and response headers belong to schema and raw outputs`,
+        `${context} declares status, errors, responseHeaders, or rateLimit beside sse events: the success status, error responses, response headers, and rate limit belong to schema and raw outputs`,
       );
     }
   } else if (!isRawOutput(options.output)) {
@@ -130,7 +141,20 @@ export function assertOutputAndResponses(
   }
   assertDeclaredResponses(declaredErrors, "error responses", context);
   assertResponseHeadersDeclaration(declaredResponseHeaders, "responseHeaders", context);
-  return { declaredErrors, declaredResponseHeaders, declaredStatus };
+  if (declaredRateLimit !== undefined && declaredErrors?.[429] !== undefined) {
+    throw new TypeError(
+      `${context} declares both rateLimit and a 429 error response: the rateLimit declaration carries the 429 response`,
+    );
+  }
+  return {
+    declaredErrors:
+      declaredRateLimit === undefined
+        ? declaredErrors
+        : { ...declaredErrors, 429: rateLimitedErrorDeclaration() },
+    declaredRateLimit,
+    declaredResponseHeaders,
+    declaredStatus,
+  };
 }
 
 export function assertAccessDeclarations(args: {

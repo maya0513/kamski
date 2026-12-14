@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  createMemoryRateLimitStore,
   createMemorySessionStore,
   createSessionManager,
   defineEndpoint,
@@ -309,5 +310,32 @@ describe("createTestClient cookie jar", () => {
     expect((await client.fetch("/api/health")).status).toBe(200);
     expect((await client.fetch("http://api.test/api/health")).status).toBe(200);
     expect((await client.request("GET", "/api/health")).status).toBe(200);
+  });
+});
+
+describe("createTestClient client ip", () => {
+  it("attaches the declared client ip and lets a request override it", async () => {
+    const limited = defineEndpoint(
+        {
+          auth: "public",
+          method: "GET",
+          output: v.object({ ok: v.boolean() }),
+          path: "/api/limited",
+          rateLimit: {
+            key: "ip" as const,
+            limit: 1,
+            store: createMemoryRateLimitStore(),
+            windowSeconds: 60,
+          },
+        },
+        async () => ({ ok: true }),
+      ),
+      client = createTestClient([limited], { clientIp: "203.0.113.7", ctx: {} });
+    expect((await client.request("GET", "/api/limited")).status).toBe(200);
+    expect((await client.request("GET", "/api/limited")).status).toBe(429);
+    expect((await client.request("GET", "/api/limited", { clientIp: "203.0.113.8" })).status).toBe(
+      200,
+    );
+    expect((await client.fetch("/api/limited")).status).toBe(429);
   });
 });

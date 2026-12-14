@@ -7,6 +7,23 @@ import {
   type SessionStoreEntry,
   type SessionStoreSetOptions,
 } from "./session-store.ts";
+import {
+  assertRateLimitRecordOptions,
+  assertRateLimitStoreKey,
+  assertRateLimitWindowOptions,
+  decisionFor,
+  peekDecisionFor,
+  RATE_LIMIT_CONSUME_SQL,
+  RATE_LIMIT_EARLIEST_SQL,
+  RATE_LIMIT_MIGRATIONS,
+  RATE_LIMIT_RECORD_SQL,
+  rateLimitConsumeParams,
+  rateLimitRecordParams,
+  type RateLimitDecision,
+  type RateLimitRecordOptions,
+  type RateLimitStore,
+  type RateLimitWindowOptions,
+} from "./rate-limit.ts";
 
 export type {
   D1AllResult,
@@ -111,6 +128,85 @@ export function createD1SessionStore<T>(db: D1DatabaseLike): SessionStore<T> {
       }
       tracker.observe(expiresAt);
       return true;
+    },
+  };
+}
+
+export function createD1RateLimitStore(db: D1DatabaseLike): RateLimitStore {
+  let ready: Promise<void> | null = null;
+  const tracker = new ExpiryTracker();
+  const ensureSchema = async (): Promise<void> => {
+    ready ??= (async (): Promise<void> => {
+      await migrateD1Schema(db, "rate_limits", RATE_LIMIT_MIGRATIONS);
+      const row = await db.prepare(RATE_LIMIT_EARLIEST_SQL).first<{ earliest: unknown }>();
+      tracker.reset(row?.earliest);
+    })().catch((error: unknown) => {
+      ready = null;
+      throw error;
+    });
+    await ready;
+  };
+  const writeWindow = async (args: {
+    expiresAt: number;
+    now: number;
+    params: (string | number)[];
+    sql: string;
+  }): Promise<{ count: number; expires_at: number }> => {
+    const { expiresAt, now, params, sql } = args;
+    await ensureSchema();
+    const statement = db.prepare(sql).bind(...params);
+    if (tracker.isDue(now)) {
+      const results = await db.batch([
+        db.prepare("DELETE FROM rate_limits WHERE expires_at <= ?").bind(now),
+        statement,
+        db.prepare(RATE_LIMIT_EARLIEST_SQL),
+      ]);
+      tracker.reset(earliestFromD1Batch(results));
+      return results[1]?.results[0] as { count: number; expires_at: number };
+    }
+    const results = await db.batch([statement]);
+    tracker.observe(expiresAt);
+    return results[0]?.results[0] as { count: number; expires_at: number };
+  };
+  return {
+    consume: async (key: string, options: RateLimitWindowOptions): Promise<RateLimitDecision> => {
+      assertRateLimitStoreKey(key);
+      assertRateLimitWindowOptions(options);
+      const row = await writeWindow({
+        expiresAt: options.now + options.windowMs,
+        now: options.now,
+        params: rateLimitConsumeParams(key, options),
+        sql: RATE_LIMIT_CONSUME_SQL,
+      });
+      return decisionFor(row.count, row.expires_at, options);
+    },
+    peek: async (key: string, options: RateLimitWindowOptions): Promise<RateLimitDecision> => {
+      assertRateLimitStoreKey(key);
+      assertRateLimitWindowOptions(options);
+      await ensureSchema();
+      const row = await db
+        .prepare("SELECT count, expires_at FROM rate_limits WHERE key = ?")
+        .bind(key)
+        .first<{ count: number; expires_at: number }>();
+      return peekDecisionFor(
+        row === null ? undefined : { count: row.count, expiresAt: row.expires_at },
+        options,
+      );
+    },
+    record: async (key: string, options: RateLimitRecordOptions): Promise<void> => {
+      assertRateLimitStoreKey(key);
+      assertRateLimitRecordOptions(options);
+      await writeWindow({
+        expiresAt: options.now + options.windowMs,
+        now: options.now,
+        params: rateLimitRecordParams(key, options),
+        sql: RATE_LIMIT_RECORD_SQL,
+      });
+    },
+    reset: async (key: string): Promise<void> => {
+      assertRateLimitStoreKey(key);
+      await ensureSchema();
+      await db.prepare("DELETE FROM rate_limits WHERE key = ?").bind(key).run();
     },
   };
 }

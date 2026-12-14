@@ -1,14 +1,17 @@
 import { createDispatcher, type DispatchOptions, type RouteEntry } from "./endpoints/dispatch.ts";
 import type { Endpoint } from "./endpoints/endpoint.ts";
 import { routeEntries } from "./routing/route-table.ts";
+import { setClientIp } from "@kamski-js/core/internal";
 
 export interface TestClientOptions extends DispatchOptions {
   ctx: unknown;
   baseUrl?: string;
+  clientIp?: string;
 }
 
 export interface TestRequestOptions {
   body?: unknown;
+  clientIp?: string;
   cookie?: string;
   csrf?: string;
   formData?: FormData;
@@ -51,7 +54,7 @@ export function createTestClient(
     jar = new Map<string, string>(),
     cookieHeader = (): string =>
       [...jar.entries()].map(([name, value]) => `${name}=${value}`).join("; "),
-    fetchImpl = async (url: string, init?: RequestInit): Promise<Response> => {
+    fetchImpl = async (url: string, init?: RequestInit, clientIp?: string): Promise<Response> => {
       const headers = new Headers(init?.headers),
         explicitCookie = headers.get("cookie"),
         stored = cookieHeader();
@@ -60,6 +63,10 @@ export function createTestClient(
         cookie = explicitCookie ?? (stored === "" ? null : stored);
       if (cookie !== null) {
         request.headers.set("cookie", cookie);
+      }
+      const ip = clientIp ?? options.clientIp;
+      if (ip !== undefined) {
+        setClientIp(request, ip);
       }
       const response = await dispatcher(request);
       for (const setCookie of response.headers.getSetCookie()) {
@@ -97,7 +104,7 @@ export function createTestClient(
       if (requestOptions.cookie !== undefined) {
         headers.set("cookie", requestOptions.cookie);
       }
-      const response = await fetchImpl(path, init);
+      const response = await fetchImpl(path, init, requestOptions.clientIp);
       return response;
     },
     setCookie: (pair: string): void => {

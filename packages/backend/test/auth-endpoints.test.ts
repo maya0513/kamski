@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   createDispatcher,
+  createMemoryRateLimitStore,
   defineLoginEndpoint,
+  setClientIp,
   defineLogoutEndpoint,
   defineRoleRequirement,
   defineRoute,
@@ -71,47 +73,95 @@ describe("defineLoginEndpoint", () => {
     ]);
   });
 
-  it("answers the declared rate limit response and records attempts through the app policy", async () => {
+  it("limits failed attempts per normalized email and clears the window on success", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(0);
+    try {
+      const sessions = manager(),
+        ctx: Ctx = { events: [] },
+        endpoint = defineLoginEndpoint({
+          authenticate: ({ email, password }, context: Readonly<Ctx>) => {
+            context.events.push(`authenticate:${email}`);
+            return password === "correct" ? { id: "u-1", name: "Mina" } : null;
+          },
+          onFailure: (email, context: Readonly<Ctx>) => {
+            context.events.push(`failure:${email}`);
+          },
+          onSuccess: (email, principal, context: Readonly<Ctx>) => {
+            context.events.push(`success:${email}:${principal.id}`);
+          },
+          output: v.object({ name: v.string() }),
+          present: (principal) => ({ name: principal.name }),
+          rateLimit: {
+            limit: 2,
+            store: createMemoryRateLimitStore(),
+            windowSeconds: 900,
+          },
+          session: (principal): SessionData => ({ userId: principal.id }),
+          sessions,
+        }),
+        handler = createDispatcher([route(endpoint)], ctx);
+      expect(Object.keys(endpoint.errors)).toEqual(["401", "429"]);
+      expect((await handler(loginRequest(" Mina@Example.com ", "wrong"))).status).toBe(401);
+      expect((await handler(loginRequest("mina@example.com", "wrong"))).status).toBe(401);
+      const limited = await handler(loginRequest("mina@example.com", "correct"));
+      expect(limited.status).toBe(429);
+      expect(limited.headers.get("retry-after")).toBe("900");
+      expect(limited.headers.get("x-kamski-declared-error")).toBe("1");
+      await expect(limited.json()).resolves.toEqual({ error: "rate_limited" });
+      expect((await handler(loginRequest("ren@example.com", "correct"))).status).toBe(200);
+      now.mockReturnValue(900_000);
+      expect((await handler(loginRequest("mina@example.com", "wrong"))).status).toBe(401);
+      expect((await handler(loginRequest("mina@example.com", "correct"))).status).toBe(200);
+      expect((await handler(loginRequest("mina@example.com", "wrong"))).status).toBe(401);
+      expect((await handler(loginRequest("mina@example.com", "correct"))).status).toBe(200);
+      expect(ctx.events).toContain("failure: Mina@Example.com ");
+      expect(ctx.events).toContain("success:mina@example.com:u-1");
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("limits failed attempts by client ip or a custom key when declared", async () => {
     const sessions = manager(),
-      ctx: Ctx = { events: [] },
-      checks = [30, 0, 0],
-      endpoint = defineLoginEndpoint({
+      byIp = defineLoginEndpoint({
         authenticate: ({ password }) =>
           password === "correct" ? { id: "u-1", name: "Mina" } : null,
         output: v.object({ name: v.string() }),
         present: (principal) => ({ name: principal.name }),
         rateLimit: {
-          check: (email, context: Readonly<Ctx>) => {
-            context.events.push(`check:${email}`);
-            return checks.shift() ?? 0;
-          },
-          recordFailure: (email, context: Readonly<Ctx>) => {
-            context.events.push(`failure:${email}`);
-          },
-          recordSuccess: (email, context: Readonly<Ctx>) => {
-            context.events.push(`success:${email}`);
-          },
+          key: "ip" as const,
+          limit: 1,
+          store: createMemoryRateLimitStore(),
+          windowSeconds: 60,
         },
         session: (principal): SessionData => ({ userId: principal.id }),
         sessions,
       }),
-      handler = createDispatcher([route(endpoint)], ctx);
-    expect(Object.keys(endpoint.errors)).toEqual(["401", "429"]);
-    const limited = await handler(loginRequest("mina@example.com", "correct"));
-    expect(limited.status).toBe(429);
-    expect(limited.headers.get("retry-after")).toBe("30");
-    await expect(limited.json()).resolves.toEqual({ error: "rate_limited" });
-    const failed = await handler(loginRequest("mina@example.com", "wrong"));
-    expect(failed.status).toBe(401);
-    const ok = await handler(loginRequest("mina@example.com", "correct"));
-    expect(ok.status).toBe(200);
-    expect(ctx.events).toEqual([
-      "check:mina@example.com",
-      "check:mina@example.com",
-      "failure:mina@example.com",
-      "check:mina@example.com",
-      "success:mina@example.com",
-    ]);
+      ipHandler = createDispatcher([route(byIp)], { events: [] } satisfies Ctx),
+      first = loginRequest("mina@example.com", "wrong"),
+      second = loginRequest("ren@example.com", "correct");
+    setClientIp(first, "203.0.113.7");
+    setClientIp(second, "203.0.113.7");
+    expect((await ipHandler(first)).status).toBe(401);
+    expect((await ipHandler(second)).status).toBe(429);
+    const custom = defineLoginEndpoint({
+        authenticate: ({ password }) =>
+          password === "correct" ? { id: "u-1", name: "Mina" } : null,
+        output: v.object({ name: v.string() }),
+        present: (principal) => ({ name: principal.name }),
+        rateLimit: {
+          key: (email: string) => email.split("@")[1] ?? email,
+          limit: 1,
+          store: createMemoryRateLimitStore(),
+          windowSeconds: 60,
+        },
+        session: (principal): SessionData => ({ userId: principal.id }),
+        sessions,
+      }),
+      customHandler = createDispatcher([route(custom)], { events: [] } satisfies Ctx);
+    expect((await customHandler(loginRequest("mina@example.com", "wrong"))).status).toBe(401);
+    expect((await customHandler(loginRequest("ren@example.com", "correct"))).status).toBe(429);
+    expect((await customHandler(loginRequest("ren@other.example", "correct"))).status).toBe(200);
   });
 
   it("declares a custom path", () => {
