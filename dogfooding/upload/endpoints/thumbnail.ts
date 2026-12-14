@@ -1,6 +1,7 @@
 import { endpoint, raw, v } from "@kamski-js/backend";
 import type { AppCtx } from "../kamski.server.ts";
 import { thumbnailSvg } from "../lib/image-info.ts";
+import { makeThumbnail } from "../lib/thumbnails.ts";
 
 export default endpoint(
   {
@@ -10,10 +11,10 @@ export default endpoint(
     },
     input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
     method: "GET",
-    output: raw("image/svg+xml; charset=utf-8"),
+    output: raw(["image/jpeg", "image/svg+xml; charset=utf-8"]),
     path: "/api/thumbnail/[id]",
   },
-  (input, ctx: Readonly<AppCtx>) => {
+  async (input, ctx: Readonly<AppCtx>) => {
     const post = ctx.posts.find((entry) => entry.id === input.params.id);
     if (post === undefined) {
       return new Response(

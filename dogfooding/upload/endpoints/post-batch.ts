@@ -1,7 +1,7 @@
 import { endpoint, json, multipart, v } from "@kamski-js/backend";
 import { csrfRequirement, sessionRequirement } from "../auth.ts";
 import type { AppCtx } from "../kamski.server.ts";
-import { readImageInfo, type ImageInfo } from "../lib/image-info.ts";
+import { readPhoto, type ImageInfo } from "../lib/image-info.ts";
 import { postReceipt, postReceiptSchema, recordPost } from "../lib/posts.ts";
 
 export const MAX_BATCH_FILES = 4;
@@ -46,13 +46,13 @@ export default endpoint(
         maxTotalBytes: MAX_BATCH_TOTAL_BYTES,
       });
     }
-    const infos: ImageInfo[] = [];
+    const read: { bytes: Uint8Array; info: ImageInfo }[] = [];
     for (const photo of photos) {
-      const info = await readImageInfo(photo);
-      if (info === null) {
+      const entry = await readPhoto(photo);
+      if (entry === null) {
         return json(400, { error: "unreadable_image", field: "photos", photoName: photo.name });
       }
-      infos.push(info);
+      read.push(entry);
     }
     const batchId = `batch-${ctx.counters.nextBatchSeq}`;
     ctx.counters.nextBatchSeq += 1;
@@ -69,7 +69,8 @@ export default endpoint(
           title: `${input.body.title} ${index + 1} of ${photos.length}`,
         },
         photo,
-        infos[index] as ImageInfo,
+        (read[index] as { info: ImageInfo }).info,
+        (read[index] as { bytes: Uint8Array }).bytes,
         session.data.name,
       ),
     );

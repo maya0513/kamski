@@ -71,11 +71,13 @@ export function imageInfo(bytes: Uint8Array, declaredType: string): ImageInfo | 
   return null;
 }
 
-export async function readImageInfo(file: {
+export async function readPhoto(file: {
   arrayBuffer(): Promise<ArrayBuffer>;
   type: string;
-}): Promise<ImageInfo | null> {
-  return imageInfo(new Uint8Array(await file.arrayBuffer()), file.type);
+}): Promise<{ bytes: Uint8Array; info: ImageInfo } | null> {
+  const bytes = new Uint8Array(await file.arrayBuffer()),
+    info = imageInfo(bytes, file.type);
+  return info === null ? null : { bytes, info };
 }
 
 function escapeXml(text: string): string {

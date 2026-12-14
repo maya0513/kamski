@@ -1,7 +1,7 @@
 import { Image, type LoadContext, type LoadProps } from "@kamski-js/frontend";
 import { categoryTree } from "../data.ts";
 import type { AppCtx } from "../kamski.server.ts";
-import { CategoryTree } from "../lib/category-tree.ts";
+import { CategoryTree } from "../components/CategoryTree.tsx";
 
 export const mode = "ssg";
 

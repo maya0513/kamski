@@ -24,6 +24,7 @@ export function recordPost(
   fields: NewPostFields,
   photo: PhotoFile,
   info: ImageInfo,
+  bytes: Uint8Array,
   submittedBy: string,
 ): PhotoPost {
   const post: PhotoPost = {

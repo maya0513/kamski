@@ -1,7 +1,7 @@
 import { endpoint, json, multipart, v } from "@kamski-js/backend";
 import { csrfRequirement, sessionRequirement } from "../auth.ts";
 import type { AppCtx } from "../kamski.server.ts";
-import { readImageInfo } from "../lib/image-info.ts";
+import { readPhoto } from "../lib/image-info.ts";
 import { postReceipt, postReceiptSchema, recordPost } from "../lib/posts.ts";
 
 export const MAX_PHOTO_BYTES = 4_000_000;
@@ -30,8 +30,8 @@ export default endpoint(
     path: "/api/posts",
   },
   async (input, ctx: Readonly<AppCtx>, [session]) => {
-    const info = await readImageInfo(input.body.photo);
-    if (info === null) {
+    const photo = await readPhoto(input.body.photo);
+    if (photo === null) {
       return json(400, { error: "unreadable_image", field: "photo" });
     }
     const post = recordPost(
