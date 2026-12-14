@@ -69,3 +69,4 @@ export type {
   SseOutput,
   WithResponse,
 } from "./outputs.ts";
+export { setClientIp } from "./client-ip.ts";
