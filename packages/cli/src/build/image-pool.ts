@@ -22,7 +22,7 @@ export function imageWorkerUrl(): URL | null {
 }
 
 export function imageWorkerCount(taskCount: number): number {
-  return Math.min(taskCount, availableParallelism());
+  return Math.min(taskCount, availableParallelism(), 8);
 }
 
 async function runWorkerTask<R>(worker: Worker, task: unknown): Promise<R> {

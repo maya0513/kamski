@@ -54,6 +54,7 @@ describe("image worker pool", () => {
     expect(imageWorkerUrl()).not.toBeNull();
     expect(imageWorkerCount(1)).toBe(1);
     expect(imageWorkerCount(1000)).toBeGreaterThan(1);
+    expect(imageWorkerCount(1000)).toBeLessThanOrEqual(8);
   });
 
   it("runs tasks across workers and keeps result order", async () => {
