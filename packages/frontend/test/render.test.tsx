@@ -16,7 +16,8 @@ function Counter(props: { initial: number }) {
 
 const CounterIsland = defineIsland(Counter, { trigger: "load" }),
   IdleIsland = defineIsland(Counter, { trigger: "idle" }),
-  MediaIsland = defineIsland(Counter, { trigger: { media: "(min-width: 600px)" } });
+  MediaIsland = defineIsland(Counter, { trigger: { media: "(min-width: 600px)" } }),
+  StaticIsland = defineIsland(Counter, { trigger: "none" });
 
 function Echo(props: { label: string; children?: unknown }) {
   return (
@@ -38,8 +39,10 @@ const islandInfo = new Map<object, { name: string; src: string }>([
 describe("triggers", () => {
   it("converts both ways", () => {
     expect(triggerToString("load")).toBe("load");
+    expect(triggerToString("none")).toBe("none");
     expect(triggerToString({ media: "(hover)" })).toBe("media:(hover)");
     expect(parseTrigger("visible")).toBe("visible");
+    expect(parseTrigger("none")).toBe("none");
     expect(parseTrigger("media:(hover)")).toEqual({ media: "(hover)" });
     expect(() => parseTrigger("whenever")).toThrow("unknown hydrate trigger");
   });
@@ -104,6 +107,24 @@ describe("renderPage", () => {
     ]);
     expect(page.islands[0]?.id).toBe(0);
   });
+  it("renders a none island on the server only, outside the payload", () => {
+    const page = renderPage(
+      <main>
+        <StaticIsland initial={7} />
+        <CounterIsland initial={1} />
+      </main>,
+      { islandInfo },
+    );
+    expect(page.bodyHtml).toContain('<button type="button">count 7</button>');
+    expect(page.islands.map((i) => i.name)).toEqual(["Counter"]);
+    const onlyStatic = renderPage(<StaticIsland initial={7} />);
+    expect(onlyStatic.bodyHtml).toBe('<button type="button">count 7</button>');
+    expect(onlyStatic.islands).toEqual([]);
+    const html = renderDocument({ page: onlyStatic, title: "T" });
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("kamski-island");
+  });
+
   it("rejects islands that are not in the build's island map", () => {
     expect(() => renderPage(<CounterIsland initial={1} />)).toThrow("not registered");
   });

@@ -99,7 +99,7 @@ export function defineIsland<Props extends object>(
   const Island = Object.assign(
     (props: Props & { children?: ComponentChildren }) => {
       const collector = useContext(IslandContext);
-      if (collector === null) {
+      if (trigger === "none" || collector === null) {
         return h(component, props);
       }
       const { children } = props;

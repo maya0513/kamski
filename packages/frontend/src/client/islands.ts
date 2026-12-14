@@ -161,12 +161,14 @@ export async function mountIslands(options?: MountIslandsOptions): Promise<numbe
   const immediate: Promise<void>[] = [];
   const deferred: [HydrateTrigger, Element, () => void][] = [];
   let scheduled = 0;
-  for (const [index, entry] of payload.entries()) {
+  const active = payload
+    .map((entry, index) => ({ entry, index, trigger: parseIslandTrigger(entry) }))
+    .filter(({ trigger }) => trigger !== "none");
+  for (const { entry, index, trigger } of active) {
     const el = elementsById.get(String(entry.id));
     if (el === undefined) {
       throw new Error(`island element not found: ${entry.name}#${entry.id}`);
     }
-    const trigger = parseIslandTrigger(entry);
     const props = allProps[index] as Record<string, unknown>;
     const fired: Promise<void>[] = [];
     const task = (): void => {

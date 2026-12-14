@@ -73,7 +73,7 @@ deliberate.
 | Hooks | `admin` observation hooks (`onRequest` / `onResponse` / `onError`) in `kamski.server.ts`, surfaced on the dashboard |
 | Requirement composition | Role requirements depending on the session requirement and CSRF depending on the session in `shop`, `admin`, `library`, `upload`; API-key requirement in `interop-hono` |
 | Typed client `subscribe` / `form` | `subscribe` for typed SSE in `live`; `client.form` login, checkout, display-name, and upload forms in `shop`, `admin`, `library`, `live`, `upload` |
-| Hydration triggers | `load`, `idle`, `visible`, `media`, and `only` islands in `live` and `upload`; `visible`/`media` timing and `only` content checked in the browser suite |
+| Hydration triggers | `load`, `idle`, `visible`, `media`, and `only` islands in `live` and `upload`, plus a `none` island in `live`; `visible`/`media` timing and `only` content checked in the browser suite |
 | Client navigation | Enabled in `articles`, `catalog`, `shop`, `upload`, `admin`, `library`; no-reload navigation asserted in the browser suite for `articles` and `library` |
 | Serializer props types | `Date`, `Set`, `Map`, and `BigInt` island props in `live` and `upload` |
 | Workers variants | `*.workers.ts` session, page-cache, and shop-database variants in `shop`, `admin`, `upload`, `library`; `articles`, `catalog`, `live` run the plain shape with no variant files |
