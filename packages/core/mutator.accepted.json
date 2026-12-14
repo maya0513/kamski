@@ -1,15 +1,7 @@
 {
-  "10bmqnuuebu": {
-    "reason": "等価: ブランドの symbol はモジュール非公開で、オブジェクトでない値がそのプロパティを持つことはできない。typeof の条件は到達不能な防御であり、判定結果は変わらない",
-    "where": "src/outputs.ts:33:5 typeof value === \"object\" -> true"
-  },
   "10m956rb9rq": {
     "reason": "等価: 通常キーでも defineProperty（configurable/enumerable/writable）は代入と同じ own property を作るため観測できない",
     "where": "src/validation/schema.ts:95:7 key === \"__proto__\" -> true"
-  },
-  "14ovbrcxrcx": {
-    "reason": "等価: issue 上限は appendIssues/merge の slice(0,100) が常に担保するため、境界条件や早期 break の有無では最終的な issue 列は変わらない",
-    "where": "src/validation/composite.ts:64:15 issues.length >= MAX_ISSUES -> false"
   },
   "15vpr9tlgg": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
@@ -35,17 +27,9 @@
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/match.ts:10:37 { return segment; } -> {}"
   },
-  "1ruyupo1x0e": {
-    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/outputs.ts:29:6 /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+\\/[!#$%&'*+\\-.^_`|~0-9A-Za-z]… -> /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+\\/[!#$%&'*+\\-.^_`|~0-9A-Za-z]…"
-  },
   "1u0oxlem1ly": {
     "reason": "等価: パターンは ASCII の文字クラスと先読みだけで、u フラグの有無は一致結果を変えない",
     "where": "src/routing/match.ts:4:24 /%(?![0-9A-Fa-f]{2})/u -> /%(?![0-9A-Fa-f]{2})/"
-  },
-  "1xuuefnmwos": {
-    "reason": "等価: issue 上限は appendIssues/merge の slice(0,100) が常に担保するため、境界条件や早期 break の有無では最終的な issue 列は変わらない",
-    "where": "src/validation/composite.ts:64:44 { break; } -> {}"
   },
   "21oj3bs28d3": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
@@ -54,10 +38,6 @@
   "22ky5iy1ns1": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/match.ts:7:25 \"%\" -> \"\""
-  },
-  "25nle1sajzn": {
-    "reason": "等価: ブランドの symbol はモジュール非公開で、オブジェクトでない値がそのプロパティを持つことはできない。typeof の条件は到達不能な防御であり、判定結果は変わらない",
-    "where": "src/outputs.ts:101:5 typeof value === \"object\" -> true"
   },
   "279ukeeslvz": {
     "reason": "等価: rest セグメントは最終位置でなければならず、後続セグメントの解析前に parsePath が例外を投げるため、この names.add が重複検出に使われることはない",
@@ -70,10 +50,6 @@
   "68g8dcamoy": {
     "reason": "等価: 蓄積は appendIssues 経由で上限100件に保たれるため room は負にならず、room === 0 では空の slice を足すだけである",
     "where": "src/validation/schema.ts:112:7 room > 0 -> true"
-  },
-  "976osahuda": {
-    "reason": "等価: issue 上限は appendIssues/merge の slice(0,100) が常に担保するため、境界条件や早期 break の有無では最終的な issue 列は変わらない",
-    "where": "src/validation/composite.ts:64:15 issues.length >= MAX_ISSUES -> issues.length > MAX_ISSUES"
   },
   "hpzyfahn1o": {
     "reason": "等価: パターンが無い場合は短絡し、ある場合は lastIndex を保存・復元する経路でも照合結果は同じである",

@@ -31,10 +31,6 @@
     "reason": "等価: 参照先 id 集合は決定的に再計算でき、キャッシュの有無や再計算の頻度は検査結果を変えない（性能のみ）",
     "where": "src/build/content-collections.ts:194:13 targetIds === undefined -> true"
   },
-  "187gky4pbme": {
-    "reason": "等価: 空でない相対パスの末尾要素は常に存在するため、代替値は到達しない",
-    "where": "src/dev/dev-watch.ts:90:28 \"\" -> \"Stryker was here!\""
-  },
   "19nuy6oeo93": {
     "reason": "等価: splice の削除件数は末尾までの件数に切り詰められるため、found.length - start でも found.length + start でも union 区間全体が置き換わる",
     "where": "src/build/content-validate.ts:378:27 found.length - start -> found.length + start"
@@ -58,10 +54,6 @@
   "1bplu1qg097": {
     "reason": "等価: @kamski-js を含まないパスでは後段のパターンも一致しないため、早期 return の変異は観測できない",
     "where": "src/build/client-boundary.ts:204:41 { return null; } -> {}"
-  },
-  "1cts72nrbqr": {
-    "reason": "等価: basename が env ファイル形式のとき bare は必ず .env か .dev.vars を含むため、事前判定の変異は観測できない",
-    "where": "src/build/client-boundary.ts:232:22 \".env\" -> \"\""
   },
   "1f6jbatsrj1": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
@@ -167,10 +159,6 @@
     "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
     "where": "src/build/client-boundary.ts:151:54 [] -> [\"Stryker was here!\"]"
   },
-  "23naat3hii6": {
-    "reason": "等価: エントリ id は重複が弾かれるため等しい組は存在せず、< と <= で並び替え結果は変わらない",
-    "where": "src/build/content-collections.ts:142:27 a.id < b.id -> a.id <= b.id"
-  },
   "24ihi9v0lre": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/headers-file.ts:8:19 /^\\s+(?<name>[A-Za-z0-9-]+)\\s*:/u -> /^\\s+(?<name>[A-Za-z0-9-]+)\\s*:/"
@@ -218,10 +206,6 @@
   "2fh5y3pi3zl": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/dev/dev-module-rewrite.ts:6:27 /\\b(?:from\\s*|import\\s*\\(?\\s*|export\\s+default\\s+)[\"']\\/[^\"… -> /\\b(?:from\\s*|import\\s*\\(?\\s*|export\\s+default\\s+)[\"']\\/[^\"…"
-  },
-  "2fsb82rdj8o": {
-    "reason": "等価: basename が env ファイル形式のとき bare は必ず .env か .dev.vars を含むため、事前判定の変異は観測できない",
-    "where": "src/build/client-boundary.ts:232:8 bare.includes(\".env\") || bare.includes(\".dev.vars\") -> true"
   },
   "2g0cmqhh82d": {
     "reason": "等価: 文字列・真偽値・null は先行条件で返り、残りの型では Number.isFinite が偽になるため、typeof の変異は観測できない",

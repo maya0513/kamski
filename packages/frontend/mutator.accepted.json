@@ -63,10 +63,6 @@
     "reason": "等価: varyQuery が空でも検索パラメータの取得を省くだけで、生成されるキーは同じである（性能のみ）",
     "where": "src/routing/page-cache.ts:142:7 declaration.varyQuery.length === 0 -> false"
   },
-  "1ej230jviad": {
-    "reason": "等価: 退避ループはキャッシュが空でないときだけ回るため、空の場合の代替値は到達しない",
-    "where": "src/render/markdown.ts:222:59 \"\" -> \"Stryker was here!\""
-  },
   "1fpl0tlells": {
     "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
     "where": "src/client/navigation-dom.ts:56:22 raw.trimStart() !== raw -> true"
@@ -103,10 +99,6 @@
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/routing/navigation.ts:29:42 /[^A-Za-z0-9_-]/gu -> /[^A-Za-z0-9_-]/g"
   },
-  "1lce4xvjlca": {
-    "reason": "等価: 追加ディレクティブのソースが空のとき appendDirective は part が空で入力をそのまま返すため、長さ条件の変異は観測できない",
-    "where": "src/routing/csp.ts:208:72 sources.length > 0 -> true"
-  },
   "1mppi091atr": {
     "reason": "等価: 候補が空のとき早期 return を外しても空の候補列を走査して null を返すため、照合結果は同じである（性能のみ）",
     "where": "src/routing/router.ts:211:9 candidates.empty -> false"
@@ -138,10 +130,6 @@
   "1r03rwxtj9e": {
     "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
     "where": "src/routing/page-cache.ts:21:59 tag === b[index] -> false"
-  },
-  "1s84h94muc5": {
-    "reason": "等価: 追加ディレクティブのソースが空のとき appendDirective は part が空で入力をそのまま返すため、長さ条件の変異は観測できない",
-    "where": "src/routing/csp.ts:208:72 sources.length > 0 -> sources.length >= 0"
   },
   "1vzls9ysr3c": {
     "reason": "等価: モジュール形状の検証失敗は宣言済み error コンポーネントが無い段階で起き、汎用エラー表示だけが観測できるため、判定経路と文言の変異は観測できない",
@@ -215,10 +203,6 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/csp.ts:22:22 /^[^\\s;,]+$/u -> /^[^\\s;,]+$/"
   },
-  "27h2kfnz7qc": {
-    "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
-    "where": "src/client/spa.ts:111:34 /^(?:https?:\\/\\/|\\/)/u -> /^(?:https?:\\/\\/|\\/)/"
-  },
   "28asmdipl2h": {
     "reason": "等価: content-type が無い場合、空文字でも変異後の文字列でも text/html で始まらないため同じエラーになる",
     "where": "src/client/navigation-dom.ts:159:63 \"\" -> \"Stryker was here!\""
@@ -275,10 +259,6 @@
     "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
     "where": "src/client/navigation-dom.ts:56:7 first > 127 -> true"
   },
-  "4kymipa67u": {
-    "reason": "等価: async 関数の return は Promise を採用するため、await の有無で呼び出し側の結果は変わらない",
-    "where": "src/client/spa.ts:255:28 await import(src) -> import(src)"
-  },
   "4sm1ugunvj": {
     "reason": "等価: SPA scope を離れる遷移は後段の client navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
     "where": "src/client/navigation-dom.ts:22:7 isSpaRoute(current) || target?.route.render === \"client\" -> (isSpaRoute(current) && target?.route.render === \"client\")"
@@ -298,10 +278,6 @@
   "8d9pumjgkl": {
     "reason": "等価: joined が空のとき変異後の分岐もスラッシュだけのパスを返すため観測できない",
     "where": "src/client/route-table.ts:58:48 \"\" -> \"Stryker was here!\""
-  },
-  "8r2oeq6dx5": {
-    "reason": "等価: props の判別子は redirect/notfound との比較にだけ使われ、内部値の変異は結果を変えない",
-    "where": "src/client/spa.ts:300:21 \"props\" -> \"\""
   },
   "8wtpl6l09o": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -427,16 +403,8 @@
     "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",
     "where": "src/routing/csp.ts:149:9 Object.hasOwn(declared, name) -> true"
   },
-  "wv5yhhme5m": {
-    "reason": "等価: 退避ループはキャッシュが空でないときだけ回るため、空の場合の代替値は到達しない",
-    "where": "src/render/markdown.ts:222:63 \"\" -> \"Stryker was here!\""
-  },
   "x7oho9336p": {
     "reason": "等価: 文字列末尾では codePointAt が undefined となり制御文字判定は偽になるため、走査の境界条件は結果を変えない",
     "where": "src/client/navigation-dom.ts:47:10 start < raw.length -> true"
-  },
-  "yjnrabv8gs": {
-    "reason": "等価: 空文字は現在 URL に解決され、boot URL の pathname/search/hash と同じになる",
-    "where": "src/client/navigation.ts:383:12 `${here.pathname}${here.search}${here.hash}` -> ``"
   }
 }
