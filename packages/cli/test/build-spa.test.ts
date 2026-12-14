@@ -39,6 +39,14 @@ async function crawlDevModules(
   return seen;
 }
 
+async function readServerEntry(app: string): Promise<string> {
+  const entry = await readFile(
+    join(app, ".kamski", "internal", "server", "entry-server.js"),
+    "utf8",
+  );
+  return entry;
+}
+
 describe("buildApp browser-rendered pages", () => {
   it("emits one chunk per client page and a loader carrying the route table", async () => {
     const app = await copyFixture("mini-spa");
@@ -72,6 +80,9 @@ describe("buildApp browser-rendered pages", () => {
       )
     ).join("\n");
     const allBundle = [bundle, pageBundle].join("\n");
+    const serverEntry = await readServerEntry(app);
+    expect(serverEntry).not.toContain("a multipart request body must be an object");
+    expect(serverEntry).toContain("available in the browser");
     expect(allBundle).toContain("layout loading");
     expect(allBundle).toContain("layout missing item");
     expect(allBundle).not.toContain("app shell");

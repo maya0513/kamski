@@ -60,6 +60,7 @@ export function frameworkBackendPaths(
 export interface FrameworkEntries {
   index: string;
   client: string;
+  serverClient: string;
   cloudflare: string;
   content: string;
   coreIndex: string;
@@ -95,6 +96,7 @@ export function frameworkEntries(start: string = import.meta.dirname): Framework
       : frameworkDir(start);
   return {
     client: entryFile(here, ["client", "client"]),
+    serverClient: entryFile(here, ["client", "server-client"]),
     cloudflare: entryFile(here, ["server", "cloudflare"]),
     content: entryFile(here, ["content"]),
     coreIndex: coreEntryFile(start, "index"),
@@ -121,9 +123,10 @@ export interface FrameworkAlias {
 export function frameworkAlias(
   framework: FrameworkEntries,
   backend: FrameworkBackendPaths | null,
+  clientEntry: string = framework.client,
 ): FrameworkAlias[] {
   const alias: FrameworkAlias[] = [
-    { find: "@kamski-js/frontend/client", replacement: framework.client },
+    { find: "@kamski-js/frontend/client", replacement: clientEntry },
     { find: /^@kamski-js\/frontend\/content$/u, replacement: framework.content },
     { find: /^@kamski-js\/frontend\/i18n$/u, replacement: framework.i18n },
     { find: /^@kamski-js\/frontend\/images$/u, replacement: framework.images },

@@ -55,6 +55,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       manifest,
       notes,
       pageMessages,
+      serverAlias,
       serverEntry,
     } = prepared;
     for (const note of notes) {
@@ -62,7 +63,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     }
     ctx.contentDirs = contentDirs;
     await buildServerBundle({
-      alias,
+      alias: serverAlias,
       entry: serverEntry,
       outDir: join(ctx.workDir, "internal", "server"),
       root: ctx.root,

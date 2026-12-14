@@ -95,6 +95,12 @@ export default defineConfig({
       },
     },
     {
+      files: ["src/client/server-client.ts"],
+      rules: {
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
       // エラー型2つは継承関係そのものが主題のため同居させる。
       // 検証失敗の応答形の判定は動的境界のため型表明を解く。
       files: ["src/client/api-error.ts"],
@@ -193,6 +199,7 @@ export default defineConfig({
     "src/i18n.ts",
     "src/images.ts",
     "src/client/client.ts",
+    "src/client/server-client.ts",
     "src/client/islands.ts",
     "src/client/navigation.ts",
     "src/client/api-client.ts",

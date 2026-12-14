@@ -142,7 +142,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   const outDir = join(root, config.outDir);
   const [{ usedModules, workersBundle }, publicFiles] = await Promise.all([
     buildServerBundles({
-      alias,
+      alias: prepared.serverAlias,
       frameworkInternal: framework.internal,
       root,
       serverEntry,

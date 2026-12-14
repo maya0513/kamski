@@ -53,6 +53,7 @@ export interface PreparedBuildInputs {
   islandsAbs: string;
   framework: FrameworkEntries;
   alias: FrameworkAlias[];
+  serverAlias: FrameworkAlias[];
   variantPairs: WorkersVariantPair[];
   images: GeneratedImages;
   serverEntry: string;
@@ -116,7 +117,9 @@ export async function prepareBuildInputs(args: {
   assertUniqueIslandNames(islandFiles);
   await assertIslandDefaultExports({ files: islandFiles, islandsAbs });
   await args.beforeWorkDirWrites?.();
-  const alias = frameworkAlias(framework, backendInputs.backend ?? frameworkBackendPaths());
+  const backend = backendInputs.backend ?? frameworkBackendPaths();
+  const alias = frameworkAlias(framework, backend);
+  const serverAlias = frameworkAlias(framework, backend, framework.serverClient);
   const bundleForDiscovery = async (
     entry: string,
     bundleOutDir: string,
@@ -124,7 +127,7 @@ export async function prepareBuildInputs(args: {
   ): Promise<void> => {
     await buildServerBundle({ alias: bundleAlias, entry, outDir: bundleOutDir, root });
   };
-  const discoveryAlias = alias;
+  const discoveryAlias = serverAlias;
   const [
     { contentDirs, notes: contentNotes },
     { notes: i18nNotes, pageMessages, validationMessages },
@@ -157,7 +160,7 @@ export async function prepareBuildInputs(args: {
     writeFileWithDirs(join(workDir, "page-cache.ts"), pageCacheModuleSource(framework.internal)),
     generateClientModuleEarly({
       buildBundle: async (entry, bundleOutDir) => {
-        await buildServerBundle({ alias, entry, outDir: bundleOutDir, root });
+        await buildServerBundle({ alias: serverAlias, entry, outDir: bundleOutDir, root });
       },
       endpointsAbsDir: backendInputs.endpointsAbsDir,
       endpointsFiles: backendInputs.endpointsFiles,
@@ -185,6 +188,7 @@ export async function prepareBuildInputs(args: {
   });
   return {
     alias,
+    serverAlias,
     backendInputs,
     config,
     framework,

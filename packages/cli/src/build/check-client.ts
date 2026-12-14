@@ -15,9 +15,11 @@ export async function checkAppClient(root: string): Promise<ClientFreshness> {
     backendInputs = await collectBackendInputs(root, config),
     workDir = await mkdtemp(join(tmpdir(), "kamski-check-"));
   try {
+    const framework = frameworkEntries();
     const alias = frameworkAlias(
-      frameworkEntries(),
+      framework,
       backendInputs.backend ?? frameworkBackendPaths(),
+      framework.serverClient,
     );
     const buildBundle = async (entry: string, bundleOutDir: string): Promise<void> => {
       await buildServerBundle({ alias, entry, outDir: bundleOutDir, root });
