@@ -46,7 +46,7 @@ group("router", () => {
 });
 
 const clientRoutes = [
-  { layout: "/", navigation: "client" as const, pattern: "/", render: "static" as const },
+  { layout: "/", navigation: "swap" as const, pattern: "/", render: "static" as const },
   ...Array.from({ length: 22 }, (_, i) => ({
     layout: "/app",
     navigation: "spa" as const,

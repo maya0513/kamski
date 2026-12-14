@@ -367,7 +367,7 @@ describe("installClientNavigation defaults", () => {
   });
 });
 
-describe("client navigation language sync", () => {
+describe("swap navigation language sync", () => {
   it("syncs the document language and hreflang links", async () => {
     document.head.innerHTML =
       '<title>Start</title><link rel="alternate" hreflang="en" href="https://example.com/">';

@@ -6,7 +6,7 @@ import {
   type ClientRouteMatch,
 } from "./route-table.ts";
 
-export type NavigationDecision = "spa" | "client" | "document";
+export type NavigationDecision = "spa" | "swap" | "document";
 
 export function decideNavigation(
   current: ClientRouteMatch | null,
@@ -14,7 +14,7 @@ export function decideNavigation(
   hasRoutes: boolean,
 ): NavigationDecision {
   if (!hasRoutes) {
-    return "client";
+    return "swap";
   }
   if (current !== null && target !== null && sameSpaScope(current, target)) {
     return "spa";
@@ -23,10 +23,10 @@ export function decideNavigation(
     return "document";
   }
   if (
-    target?.route.navigation === "client" &&
-    (current === null || current.route.navigation === "client")
+    target?.route.navigation === "swap" &&
+    (current === null || current.route.navigation === "swap")
   ) {
-    return "client";
+    return "swap";
   }
   return "document";
 }

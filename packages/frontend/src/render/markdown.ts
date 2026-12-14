@@ -293,9 +293,11 @@ export function markdownRoute(source: string, file?: string): MarkdownRouteModul
     mod.render = data.render;
   }
   if (data.navigation !== undefined) {
-    if (data.navigation !== "document" && data.navigation !== "client") {
+    if (data.navigation !== "document" && data.navigation !== "swap") {
       throw new TypeError(
-        `frontmatter: navigation must be "document" or "client" for a markdown page (${whereOf(file)})`,
+        data.navigation === "client"
+          ? `frontmatter: navigation "client" is no longer supported: declare navigation "swap" instead (${whereOf(file)})`
+          : `frontmatter: navigation must be "document" or "swap" for a markdown page (${whereOf(file)})`,
       );
     }
     mod.navigation = data.navigation;

@@ -114,12 +114,12 @@ describe("backendSource", () => {
 describe("navigationSpread", () => {
   it("passes the loader as the navigation source for island-less pages when enabled", () => {
     expect(
-      navigationSpread({ islandCount: 0, loaderSrc: "/assets/client.js", navigation: "client" }),
+      navigationSpread({ islandCount: 0, loaderSrc: "/assets/client.js", navigation: "swap" }),
     ).toEqual({ navigationSrc: "/assets/client.js" });
   });
 
   it("stays empty when navigation is disabled, islands exist, or no loader was built", () => {
-    const base = { islandCount: 0, loaderSrc: "/assets/client.js", navigation: "client" as const };
+    const base = { islandCount: 0, loaderSrc: "/assets/client.js", navigation: "swap" as const };
     expect(navigationSpread({ ...base, navigation: "document" })).toEqual({});
     expect(navigationSpread({ ...base, islandCount: 2 })).toEqual({});
     expect(navigationSpread({ ...base, loaderSrc: undefined })).toEqual({});

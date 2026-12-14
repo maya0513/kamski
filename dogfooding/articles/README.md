@@ -51,7 +51,7 @@ What it exercises:
   by the layout only when a page fills it), and path builders in
   `data.ts` typed from the generated route table
   (`RouteParams<...>` from `@kamski-js/frontend/routes`)
-- A layout, custom 404 and 500 pages, and client-side navigation
+- A layout, custom 404 and 500 pages, and swap navigation
   (`clientNavigation` in `kamski.config.ts`, which declares no Cloudflare
   KV bindings)
 - User static header rules in `public/_headers`, giving the stylesheet and

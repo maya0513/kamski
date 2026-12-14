@@ -23,7 +23,7 @@ describe("resolveConfig", () => {
     expect(config.title).toBe("私のサイト");
     expect(config.routesDir).toBe("routes");
   });
-  it("keeps client navigation off unless explicitly enabled", () => {
+  it("keeps swap navigation off unless explicitly enabled", () => {
     expect(resolveConfig().clientNavigation).toBeUndefined();
     expect(resolveConfig({ clientNavigation: true }).clientNavigation).toBe(true);
     expect(resolveConfig({ clientNavigation: false }).clientNavigation).toBe(false);

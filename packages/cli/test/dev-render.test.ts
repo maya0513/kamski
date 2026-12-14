@@ -39,8 +39,8 @@ function fakeState(options: {
   } as unknown as DevState;
 }
 
-describe("outcomeToResponse page outcomes and client navigation", () => {
-  it("includes the navigation loader script when client navigation is enabled", async () => {
+describe("outcomeToResponse page outcomes and swap navigation", () => {
+  it("includes the navigation loader script when swap navigation is enabled", async () => {
     const state = fakeState({ clientNavigation: true });
     const response = await outcomeToResponse({
       loaderSrc: "/assets/client.js",
@@ -66,7 +66,7 @@ describe("outcomeToResponse page outcomes and client navigation", () => {
     expect(html).not.toContain("nonce=");
   });
 
-  it("omits the navigation loader script when client navigation is disabled", async () => {
+  it("omits the navigation loader script when swap navigation is disabled", async () => {
     const state = fakeState({ clientNavigation: false });
     const response = await outcomeToResponse({
       loaderSrc: "/assets/client.js",

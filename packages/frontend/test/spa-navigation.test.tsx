@@ -5,8 +5,8 @@ import type { ClientRoute } from "../src/routing/navigation.ts";
 import { redirect } from "../src/routing/load.ts";
 
 const routes: ClientRoute[] = [
-  { layout: "/", navigation: "client", pattern: "/", render: "static" },
-  { layout: "/", navigation: "client", pattern: "/guide", render: "static" },
+  { layout: "/", navigation: "swap", pattern: "/", render: "static" },
+  { layout: "/", navigation: "swap", pattern: "/guide", render: "static" },
   { layout: "/", navigation: "document", pattern: "/about", render: "server" },
   {
     layout: "/app",

@@ -8,7 +8,7 @@ const pageCacheStore = serverDeclaration25.pageCacheStore as NonNullable<
   typeof serverDeclaration25.pageCacheStore
 >;
 describe("app config", () => {
-  it("declares the site, client navigation, OpenAPI, and the Workers bindings", () => {
+  it("declares the site, swap navigation, OpenAPI, and the Workers bindings", () => {
     expect(config.title).toBe("Corner Shop");
     expect(config.site).toBe("https://corner-shop.example");
     expect(config.clientNavigation).toBe(true);

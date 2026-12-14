@@ -46,21 +46,21 @@ afterEach(() => {
 });
 
 describe("decideNavigation", () => {
-  it("separates spa, client, and document transitions", () => {
+  it("separates spa, swap, and document transitions", () => {
     const spa = match("client", "spa"),
-      client = match("static", "client"),
+      swap = match("static", "swap"),
       doc = match("server", "document"),
       clientDoc = match("client", "document");
     expect(decideNavigation(spa, match("client", "spa"), true)).toBe("spa");
-    expect(decideNavigation(spa, client, true)).toBe("document");
+    expect(decideNavigation(spa, swap, true)).toBe("document");
     expect(decideNavigation(spa, null, true)).toBe("document");
-    expect(decideNavigation(client, clientDoc, true)).toBe("document");
+    expect(decideNavigation(swap, clientDoc, true)).toBe("document");
     expect(decideNavigation(null, clientDoc, true)).toBe("document");
-    expect(decideNavigation(null, client, true)).toBe("client");
-    expect(decideNavigation(client, client, true)).toBe("client");
-    expect(decideNavigation(doc, client, true)).toBe("document");
+    expect(decideNavigation(null, swap, true)).toBe("swap");
+    expect(decideNavigation(swap, swap, true)).toBe("swap");
+    expect(decideNavigation(doc, swap, true)).toBe("document");
     expect(decideNavigation(doc, doc, true)).toBe("document");
-    expect(decideNavigation(spa, client, false)).toBe("client");
+    expect(decideNavigation(spa, swap, false)).toBe("swap");
   });
 });
 
@@ -202,7 +202,7 @@ describe("navigation declaration helpers", () => {
   it("pins the client page slug and loader spread conditions", () => {
     expect(clientPageSlug("/app/items/[id]")).toBe("app-items-_id_-9wgb96");
     expect(clientPageSlug("/")).toBe("index-3t1w");
-    const base = { islandCount: 0, loaderSrc: "/loader.js", navigation: "client" as const };
+    const base = { islandCount: 0, loaderSrc: "/loader.js", navigation: "swap" as const };
     expect(navigationSpread(base)).toEqual({ navigationSrc: "/loader.js" });
     expect(navigationSpread({ ...base, clientPage: false })).toEqual({
       navigationSrc: "/loader.js",
@@ -221,28 +221,28 @@ describe("navigation declaration helpers", () => {
     }
   });
 
-  it("allows client navigation on static and server pages", () => {
+  it("allows swap navigation on static and server pages", () => {
     expect(() => {
       assertRouteModuleDeclarations("/a", {
         default: component,
-        navigation: "client",
+        navigation: "swap",
         render: "static",
       });
     }).not.toThrow();
     expect(() => {
       assertRouteModuleDeclarations("/a", {
         default: component,
-        navigation: "client",
+        navigation: "swap",
         render: "server",
       });
     }).not.toThrow();
     expect(() => {
       assertRouteModuleDeclarations("/a", {
         default: component,
-        navigation: "client",
+        navigation: "swap",
         render: "client",
       });
-    }).toThrow('declares navigation "client"');
+    }).toThrow('declares navigation "swap"');
   });
 
   it("gives immutable caching only to shared chunk file names", () => {

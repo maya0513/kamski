@@ -28,7 +28,7 @@ describe("dev server fixture apps", () => {
     });
   }, 60_000);
 
-  it("installs client navigation in the loader entry when enabled", async () => {
+  it("installs swap navigation in the loader entry when enabled", async () => {
     const app = await copyFixture("mini-nav");
     await withDevServer(app, async () => {
       const entry = await readFile(join(app, ".kamski", "internal", "entry-client.tsx"), "utf8");
@@ -54,7 +54,7 @@ describe("dev server fixture apps", () => {
     });
   }, 60_000);
 
-  it("keeps client navigation out of the loader entry when it is not enabled", async () => {
+  it("keeps swap navigation out of the loader entry when it is not enabled", async () => {
     const app = await copyFixture("mini-throw");
     await withDevServer(app, async () => {
       const entry = await readFile(join(app, ".kamski", "internal", "entry-client.tsx"), "utf8");

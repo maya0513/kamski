@@ -89,7 +89,7 @@ describe("content collections", () => {
 });
 
 describe("site config", () => {
-  it("declares the site, client navigation, and no cloudflare bindings", () => {
+  it("declares the site, swap navigation, and no cloudflare bindings", () => {
     expect(config.title).toBe("Field Notes");
     expect(config.lang).toBe("en");
     expect(config.site).toBe(siteUrl);

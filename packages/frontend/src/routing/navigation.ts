@@ -1,6 +1,6 @@
 export type RenderKind = "static" | "server" | "client";
 
-export type NavigationKind = "document" | "client" | "spa";
+export type NavigationKind = "document" | "swap" | "spa";
 
 export interface PageDeclarationSummary {
   render: RenderKind;
@@ -19,7 +19,7 @@ export function effectiveNavigation(
   if (render === "client") {
     return "spa";
   }
-  return clientNavigation === true ? "client" : "document";
+  return clientNavigation === true ? "swap" : "document";
 }
 
 export function clientPageSlug(pattern: string): string {
@@ -78,7 +78,7 @@ export function navigationSpread(args: {
   clientPage?: boolean | undefined;
 }): { navigationSrc?: string } {
   if (
-    args.navigation === "client" &&
+    args.navigation === "swap" &&
     args.loaderSrc !== undefined &&
     args.islandCount === 0 &&
     args.clientPage !== true

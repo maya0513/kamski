@@ -172,3 +172,13 @@ describe("routeModule", () => {
     expect(() => legacy({ default: 42 })).toThrow("page declaration must be an object");
   });
 });
+
+describe("assertRouteModuleDeclarations navigation migration", () => {
+  it("guides the former client navigation value to swap", () => {
+    expect(() => {
+      assertRouteModuleDeclarations("/live", bogusModule({ navigation: "client" }));
+    }).toThrow(
+      'page /live declares navigation "client", which is no longer supported: declare navigation "swap" instead',
+    );
+  });
+});

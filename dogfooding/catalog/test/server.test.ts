@@ -11,7 +11,7 @@ import config from "../kamski.config.ts";
 import { createCtx } from "../kamski.server.ts";
 
 describe("app config", () => {
-  it("declares the site, client navigation, and OpenAPI without kv bindings", () => {
+  it("declares the site, swap navigation, and OpenAPI without kv bindings", () => {
     expect(config.title).toBe("Product Catalog");
     expect(config.site).toBe("https://catalog.example");
     expect(config.clientNavigation).toBe(true);

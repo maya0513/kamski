@@ -4,8 +4,8 @@ import { installClientNavigation, navigate } from "../src/client/navigation.ts";
 import type { ClientRoute } from "../src/routing/navigation.ts";
 
 const routes: ClientRoute[] = [
-  { layout: "/", navigation: "client", pattern: "/", render: "static" },
-  { layout: "/", navigation: "client", pattern: "/guide", render: "static" },
+  { layout: "/", navigation: "swap", pattern: "/", render: "static" },
+  { layout: "/", navigation: "swap", pattern: "/guide", render: "static" },
   {
     layout: "/app",
     navigation: "spa",

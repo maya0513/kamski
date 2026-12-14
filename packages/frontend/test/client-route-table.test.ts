@@ -14,7 +14,7 @@ import {
 } from "../src/routing/navigation.ts";
 
 const routes: ClientRoute[] = [
-  { layout: "/", navigation: "client", pattern: "/", render: "static" },
+  { layout: "/", navigation: "swap", pattern: "/", render: "static" },
   {
     layout: "/app",
     navigation: "spa",
@@ -42,7 +42,7 @@ const routes: ClientRoute[] = [
 describe("effectiveNavigation", () => {
   it("prefers the declared navigation", () => {
     expect(effectiveNavigation("client", "document", true)).toBe("document");
-    expect(effectiveNavigation("static", "client", false)).toBe("client");
+    expect(effectiveNavigation("static", "swap", false)).toBe("swap");
   });
 
   it("defaults browser-rendered pages to spa routing", () => {
@@ -51,7 +51,7 @@ describe("effectiveNavigation", () => {
   });
 
   it("defaults other pages from the clientNavigation config", () => {
-    expect(effectiveNavigation("static", undefined, true)).toBe("client");
+    expect(effectiveNavigation("static", undefined, true)).toBe("swap");
     expect(effectiveNavigation("server", undefined, false)).toBe("document");
     expect(effectiveNavigation("server", undefined, undefined)).toBe("document");
   });
@@ -82,7 +82,7 @@ describe("clientRouteTable", () => {
       ],
     });
     expect(table).toEqual([
-      { layout: "/", navigation: "client", pattern: "/", render: "static" },
+      { layout: "/", navigation: "swap", pattern: "/", render: "static" },
       {
         layout: "/app",
         navigation: "document",
@@ -90,7 +90,7 @@ describe("clientRouteTable", () => {
         render: "client",
         src: clientPageSrc("/app"),
       },
-      { layout: "/", navigation: "client", pattern: "/live", render: "server" },
+      { layout: "/", navigation: "swap", pattern: "/live", render: "server" },
     ]);
   });
 

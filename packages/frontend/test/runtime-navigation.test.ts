@@ -37,7 +37,7 @@ function streamEntry(): RuntimeEntry {
   });
 }
 
-describe("createRuntimeHandler client navigation documents", () => {
+describe("createRuntimeHandler swap navigation documents", () => {
   it("loads the client script for navigation on an island-less page when enabled", async () => {
     const handler = createRuntimeHandler(navApp(fakeEntry(), true), noStatic);
     const res = await handler(new Request("http://localhost/live"));

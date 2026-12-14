@@ -15,7 +15,7 @@ export function assertRouteModuleDeclarations(
 ): void {
   if (mod.prerender !== undefined || mod.mode !== undefined) {
     throw new Error(
-      `page ${pattern} declares ${mod.mode === undefined ? "prerender" : "mode"}, which is no longer supported: declare render ("static", "server", or "client") and navigation ("document", "client", or "spa") instead`,
+      `page ${pattern} declares ${mod.mode === undefined ? "prerender" : "mode"}, which is no longer supported: declare render ("static", "server", or "client") and navigation ("document", "swap", or "spa") instead`,
     );
   }
   assertRouteModuleKinds(pattern, mod);
@@ -38,11 +38,13 @@ function assertRenderNavigationValues(pattern: string, mod: RouteModule): void {
   if (
     declaredNavigation !== undefined &&
     declaredNavigation !== "document" &&
-    declaredNavigation !== "client" &&
+    declaredNavigation !== "swap" &&
     declaredNavigation !== "spa"
   ) {
     throw new TypeError(
-      `page ${pattern} must declare navigation as "document", "client", or "spa"`,
+      declaredNavigation === "client"
+        ? `page ${pattern} declares navigation "client", which is no longer supported: declare navigation "swap" instead`
+        : `page ${pattern} must declare navigation as "document", "swap", or "spa"`,
     );
   }
 }
@@ -62,9 +64,9 @@ function assertRenderCombinations(
       `page ${pattern} has a load function but no render declaration: declare render ("static", "server", or "client") so it is explicit where load runs`,
     );
   }
-  if (render === "client" && mod.navigation === "client") {
+  if (render === "client" && mod.navigation === "swap") {
     throw new Error(
-      `page ${pattern} renders in the browser and declares navigation "client": client navigation swaps server-rendered HTML, so a browser-rendered page declares navigation "spa" or "document"`,
+      `page ${pattern} renders in the browser and declares navigation "swap": swap navigation swaps in server-rendered HTML, so a browser-rendered page declares navigation "spa" or "document"`,
     );
   }
   if (render !== "client" && mod.navigation === "spa") {

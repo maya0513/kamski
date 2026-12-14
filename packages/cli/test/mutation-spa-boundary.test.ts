@@ -116,7 +116,7 @@ describe("clientBoundaryOptions paths", () => {
 });
 
 describe("loader entry and sitemap plan", () => {
-  it("passes the image manifest to client navigation only when declared", () => {
+  it("passes the image manifest to swap navigation only when declared", () => {
     const routes = [
       { layout: "/", navigation: "spa" as const, pattern: "/app", render: "client" as const },
     ];

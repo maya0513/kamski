@@ -13,7 +13,7 @@ import { createCtx } from "../kamski.server.ts";
 import { verifyPassword, verifyUserPassword } from "../passwords.server.ts";
 
 describe("app config", () => {
-  it("declares i18n, client navigation, CSP and OpenAPI", () => {
+  it("declares i18n, swap navigation, CSP and OpenAPI", () => {
     expect(config.title).toBe("Community Halls");
     expect(config.clientNavigation).toBe(true);
     expect(config.i18n?.locales).toEqual(["en", "ja"]);

@@ -88,7 +88,7 @@ describe("streamDocumentResponse", () => {
   it("streams an immediately finished body and honors cancel", async () => {
     const response = await streamDocumentResponse(
       { body: streamChunks([]), meta: undefined, title: "t" },
-      { lang: "en", loaderSrc: "/assets/client.js", navigation: "client" },
+      { lang: "en", loaderSrc: "/assets/client.js", navigation: "swap" },
     );
     expect(await response.text()).toContain("<title>t</title>");
     let returned = false;

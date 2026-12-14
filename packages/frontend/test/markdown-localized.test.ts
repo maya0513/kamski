@@ -72,32 +72,35 @@ describe("localizedMarkdownRoute", () => {
   });
 
   it("honors navigation frontmatter and rejects browser rendering", () => {
-    const mod = markdownRoute("---\nnavigation: client\n---\n# Body\n");
-    expect(mod.navigation).toBe("client");
+    const mod = markdownRoute("---\nnavigation: swap\n---\n# Body\n");
+    expect(mod.navigation).toBe("swap");
+    expect(() => markdownRoute("---\nnavigation: client\n---\n# Body\n")).toThrow(
+      'frontmatter: navigation "client" is no longer supported: declare navigation "swap" instead',
+    );
     expect(() => markdownRoute("---\nrender: client\n---\n# Body\n")).toThrow(
       'render "client" is not available for markdown pages',
     );
     expect(() => markdownRoute("---\nnavigation: spa\n---\n# Body\n")).toThrow(
-      'navigation must be "document" or "client"',
+      'navigation must be "document" or "swap"',
     );
     expect(() => markdownRoute("---\nnavigation: yes\n---\n# Body\n")).toThrow(
-      'navigation must be "document" or "client"',
+      'navigation must be "document" or "swap"',
     );
   });
 
   it("keeps navigation when every locale declares it and rejects differences", () => {
     const mod = localizedMarkdownRoute(
       [
-        { file: "a.en.md", locale: "en", source: "---\nnavigation: client\n---\n# A\n" },
-        { file: "a.ja.md", locale: "ja", source: "---\nnavigation: client\n---\n# A\n" },
+        { file: "a.en.md", locale: "en", source: "---\nnavigation: swap\n---\n# A\n" },
+        { file: "a.ja.md", locale: "ja", source: "---\nnavigation: swap\n---\n# A\n" },
       ],
       { defaultLocale: "en", missingContent: "notFound" },
     );
-    expect(mod.navigation).toBe("client");
+    expect(mod.navigation).toBe("swap");
     expect(() =>
       localizedMarkdownRoute(
         [
-          { file: "a.en.md", locale: "en", source: "---\nnavigation: client\n---\n# A\n" },
+          { file: "a.en.md", locale: "en", source: "---\nnavigation: swap\n---\n# A\n" },
           { file: "a.ja.md", locale: "ja", source: "# A\n" },
         ],
         { defaultLocale: "en", missingContent: "notFound" },

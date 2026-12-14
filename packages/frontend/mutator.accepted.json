@@ -52,7 +52,7 @@
     "where": "src/routing/page-cache.ts:19:30 { this.keysByTag.delete(tag); } -> {}"
   },
   "1d5xv6ij9v8": {
-    "reason": "等価: SPA scope を離れる遷移は後段の client navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
+    "reason": "等価: SPA scope を離れる遷移は後段の swap navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
     "where": "src/client/navigation-dom.ts:22:7 isSpaRoute(current) || target?.route.render === \"client\" -> false"
   },
   "1d9laeq3yjx": {
@@ -224,7 +224,7 @@
     "where": "src/routing/security-headers.ts:50:10 /^shared-[A-Za-z0-9_-]+\\.js$/u -> /^shared-[A-Za-z0-9_-]+\\.js$/"
   },
   "2crnfcyp6as": {
-    "reason": "等価: SPA scope を離れる遷移は後段の client navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
+    "reason": "等価: SPA scope を離れる遷移は後段の swap navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
     "where": "src/client/navigation-dom.ts:22:65 { return \"document\"; } -> {}"
   },
   "2d77nza082u": {
@@ -260,7 +260,7 @@
     "where": "src/client/navigation-dom.ts:56:7 first > 127 -> true"
   },
   "4sm1ugunvj": {
-    "reason": "等価: SPA scope を離れる遷移は後段の client navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
+    "reason": "等価: SPA scope を離れる遷移は後段の swap navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
     "where": "src/client/navigation-dom.ts:22:7 isSpaRoute(current) || target?.route.render === \"client\" -> (isSpaRoute(current) && target?.route.render === \"client\")"
   },
   "550d1zsqgi": {
@@ -384,7 +384,7 @@
     "where": "src/routing/router.ts:284:24 \"/\" -> \"\""
   },
   "u5qf4rnpo9": {
-    "reason": "等価: SPA scope を離れる遷移は後段の client navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
+    "reason": "等価: SPA scope を離れる遷移は後段の swap navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
     "where": "src/client/navigation-dom.ts:22:30 target?.route.render === \"client\" -> false"
   },
   "ubx6e2ag5k": {

@@ -78,7 +78,7 @@ describe("streaming pages in the mini-stream fixture", () => {
     expect(full.indexOf("fast content")).toBeLessThan(full.indexOf("slow content"));
   });
 
-  it("returns resolved HTML to client-navigation requests", async () => {
+  it("returns resolved HTML to swap-navigation requests", async () => {
     const response = await fetch(`${base}/live`, {
       headers: { "x-kamski-navigation": "1" },
     });

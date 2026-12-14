@@ -87,7 +87,7 @@ export interface StaticPageDeclaration<
   Params
 > {
   render?: "static";
-  navigation?: "document" | "client";
+  navigation?: "document" | "swap";
   load?: Load;
   getStaticPaths?: StaticPathsFunction<Ctx, Locale> | ((context: never) => unknown);
   cache?: never;
@@ -108,7 +108,7 @@ export interface ServerPageDeclaration<
   Params
 > {
   render: "server";
-  navigation?: "document" | "client";
+  navigation?: "document" | "swap";
   load?: Load;
   getStaticPaths?: never;
   cache?: PageCacheDeclaration;
@@ -248,7 +248,7 @@ export function routeModule<Ctx = unknown>(input: RouteModuleInput<Ctx>): RouteM
       if (!PAGE_DECLARATION_KEYS.has(key)) {
         throw new TypeError(
           key === "mode"
-            ? 'page declaration field "mode" is no longer supported: declare render ("static", "server", or "client") and navigation ("document", "client", or "spa") instead'
+            ? 'page declaration field "mode" is no longer supported: declare render ("static", "server", or "client") and navigation ("document", "swap", or "spa") instead'
             : `page declaration has an unknown field "${key}"`,
         );
       }

@@ -278,7 +278,7 @@ function createHandlers(ctx: NavigationContext): NavigationHandlers {
         restore,
         url: path,
       });
-    } else if (decision === "client") {
+    } else if (decision === "swap") {
       startClientNavigation(ctx, { push: false, restore, url: path });
     } else {
       ctx.fallback(path);
@@ -301,7 +301,7 @@ function createHandlers(ctx: NavigationContext): NavigationHandlers {
         mode: detail.replace ? "replace" : "push",
         url: path,
       });
-    } else if (decision === "client" && !detail.replace) {
+    } else if (decision === "swap" && !detail.replace) {
       startClientNavigation(ctx, { push: true, url: path });
     } else {
       ctx.fallback(path);

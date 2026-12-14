@@ -26,7 +26,7 @@ What it exercises:
   `GET /api/products/[slug]` answers one product or a 404 body, and
   the OpenAPI document is generated from the declarations
 - A typed client island (`islands/ProductFilter.tsx`) driving those
-  filters, image optimization, client navigation, frontend
+  filters, image optimization, swap navigation, frontend
   middleware redirecting the legacy `/catalog` path, and a declared
   CSP that tightens `img-src`, sets `worker-src 'none'`, and declares
   the value-less `block-all-mixed-content` directive

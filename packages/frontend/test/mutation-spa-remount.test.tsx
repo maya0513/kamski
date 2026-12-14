@@ -27,8 +27,8 @@ describe("default island remount", () => {
       imageManifest,
       lang: "en",
       routes: [
-        { layout: "/", navigation: "client", pattern: "/", render: "static" },
-        { layout: "/", navigation: "client", pattern: "/guide", render: "static" },
+        { layout: "/", navigation: "swap", pattern: "/", render: "static" },
+        { layout: "/", navigation: "swap", pattern: "/guide", render: "static" },
       ],
     });
     navigate("/guide");

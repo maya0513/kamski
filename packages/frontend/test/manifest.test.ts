@@ -308,16 +308,13 @@ describe("assertRouteModuleDeclarations navigation", () => {
     const bogus = { default: Page, navigation: "instant" } as unknown as RouteModule;
     expect(() => {
       assertRouteModuleDeclarations("/live", bogus);
-    }).toThrow('must declare navigation as "document", "client", or "spa"');
+    }).toThrow('must declare navigation as "document", "swap", or "spa"');
   });
 
   it("rejects navigation kinds that do not match the render kind", () => {
     expect(() => {
-      assertRouteModuleDeclarations(
-        "/app",
-        routeModule({ navigation: "client", render: "client" }),
-      );
-    }).toThrow('declares navigation "client"');
+      assertRouteModuleDeclarations("/app", routeModule({ navigation: "swap", render: "client" }));
+    }).toThrow('declares navigation "swap"');
     expect(() => {
       assertRouteModuleDeclarations("/live", routeModule({ navigation: "spa", render: "server" }));
     }).toThrow('declares navigation "spa" but renders on the server');

@@ -4,8 +4,8 @@ import { installClientNavigation, navigate } from "../src/client/navigation.ts";
 import type { ClientRoute } from "../src/routing/navigation.ts";
 
 const routes: ClientRoute[] = [
-  { layout: "/", navigation: "client", pattern: "/", render: "static" },
-  { layout: "/", navigation: "client", pattern: "/guide", render: "static" },
+  { layout: "/", navigation: "swap", pattern: "/", render: "static" },
+  { layout: "/", navigation: "swap", pattern: "/guide", render: "static" },
   { layout: "/", navigation: "document", pattern: "/about", render: "server" },
   {
     layout: "/app",
@@ -137,7 +137,7 @@ describe("programmatic navigate", () => {
     uninstall();
   });
 
-  it("swaps html for a client-navigation target and falls back on replace", async () => {
+  it("swaps html for a swap-navigation target and falls back on replace", async () => {
     const { fallback, fetchHtml, uninstall } = setup({
       body: "<main>home</main>",
       url: "/",
@@ -152,7 +152,7 @@ describe("programmatic navigate", () => {
   });
 });
 
-describe("client navigation with a route table", () => {
+describe("swap navigation with a route table", () => {
   it("installClientNavigation restores scroll after a popstate html swap", async () => {
     const { fetchHtml, uninstall } = setup({
       body: '<main>home</main><a href="/guide">guide</a>',
@@ -200,7 +200,7 @@ describe("client navigation with a route table", () => {
     uninstall();
   });
 
-  it("swaps html on popstate into a client-navigation page from an unknown page", async () => {
+  it("swaps html on popstate into a swap-navigation page from an unknown page", async () => {
     const { fetchHtml, uninstall } = setup({ body: "<main>missing</main>", url: "/missing" });
     globalThis.history.pushState(null, "", "/guide");
     globalThis.dispatchEvent(new PopStateEvent("popstate"));
@@ -210,7 +210,7 @@ describe("client navigation with a route table", () => {
   });
 });
 
-describe("navigate without installed client navigation", () => {
+describe("navigate without installed swap navigation", () => {
   it("loads the document directly, honoring replace", () => {
     const assign = vi.fn();
     const replace = vi.fn();

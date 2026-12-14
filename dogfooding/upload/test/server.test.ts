@@ -4,7 +4,7 @@ import config from "../kamski.config.ts";
 import { createCtx } from "../kamski.server.ts";
 
 describe("app config", () => {
-  it("declares the site, client navigation, and the sessions D1 binding only", () => {
+  it("declares the site, swap navigation, and the sessions D1 binding only", () => {
     expect(config.title).toBe("Photo Desk");
     expect(config.site).toBe("https://photodesk.example");
     expect(config.clientNavigation).toBe(true);
