@@ -8,6 +8,7 @@ import {
   redirect,
   requireSession,
   resolveLoadOutcome,
+  withCacheTags,
   type LoadContext,
   type LoadFunction,
   type LoadProps,
@@ -115,8 +116,12 @@ describe("isPropsObject", () => {
 
 describe("resolveLoadOutcome", () => {
   it("passes a plain props object through", () => {
-    expect(resolveLoadOutcome("/p", { a: 1 })).toEqual({ kind: "props", props: { a: 1 } });
-    expect(resolveLoadOutcome("/p", {})).toEqual({ kind: "props", props: {} });
+    expect(resolveLoadOutcome("/p", { a: 1 })).toEqual({
+      cacheTags: [],
+      kind: "props",
+      props: { a: 1 },
+    });
+    expect(resolveLoadOutcome("/p", {})).toEqual({ cacheTags: [], kind: "props", props: {} });
   });
 
   it("classifies redirect and notFound results", () => {
@@ -131,7 +136,9 @@ describe("resolveLoadOutcome", () => {
   it("rejects non-object results", () => {
     for (const value of [null, undefined, 42, "text", [1, 2]]) {
       expect(() => resolveLoadOutcome("/p", value)).toThrow(
-        new TypeError("load for /p must return a props object, redirect(), or notFound()"),
+        new TypeError(
+          "load for /p must return a props object, redirect(), notFound(), or withCacheTags()",
+        ),
       );
     }
   });
@@ -219,7 +226,7 @@ describe("load ctx typing", () => {
         request: new Request("http://localhost/typed"),
       }),
     );
-    expect(outcome).toEqual({ kind: "props", props: { tenant: "acme" } });
+    expect(outcome).toEqual({ cacheTags: [], kind: "props", props: { tenant: "acme" } });
   });
 
   it("keeps the untyped form as ctx: unknown", () => {
@@ -320,3 +327,54 @@ describe("normalizePageCache", () => {
     }
   });
 });
+
+describe("withCacheTags", () => {
+  it("carries dynamic tags beside the props", () => {
+    expect(
+      resolveLoadOutcome(
+        "/books/[slug]",
+        withCacheTags({ title: "Dune" }, ["book:dune", "book:dune"]),
+      ),
+    ).toEqual({
+      cacheTags: ["book:dune"],
+      kind: "props",
+      props: { title: "Dune" },
+    });
+  });
+
+  it("validates dynamic tags like declared tags", () => {
+    expect(() => resolveLoadOutcome("/p", withCacheTags({}, [""]))).toThrow(
+      "must use non-empty string tags",
+    );
+    expect(() =>
+      resolveLoadOutcome(
+        "/p",
+        withCacheTags(
+          {},
+          Array.from({ length: 33 }, (_, i) => `t${i}`),
+        ),
+      ),
+    ).toThrow("at most 32 tags");
+  });
+
+  it("rejects reserved keys inside tagged props", () => {
+    expect(() => resolveLoadOutcome("/p", withCacheTags({ params: {} }, ["t"]))).toThrow(
+      "reserved keys",
+    );
+  });
+
+  it("derives LoadProps through the tagged result", () => {
+    expectTypeOf<LoadProps<typeof taggedLoad>>().toEqualTypeOf<{ title: string }>();
+    expectTypeOf<LoadProps<typeof branchTaggedLoad>>().toEqualTypeOf<{ title: string }>();
+  });
+});
+
+function taggedLoad(): ReturnType<typeof withCacheTags<{ title: string }>> {
+  return withCacheTags({ title: "Dune" }, ["book:dune"]);
+}
+
+function branchTaggedLoad():
+  | ReturnType<typeof withCacheTags<{ title: string }>>
+  | ReturnType<typeof notFound> {
+  return withCacheTags({ title: "Dune" }, ["book:dune"]);
+}
