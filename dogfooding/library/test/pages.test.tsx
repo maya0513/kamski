@@ -69,7 +69,9 @@ describe("home and shell pages", () => {
       ),
     );
     expect(loginProps.next).toBe("/desk");
-    expect(loadProps(loginLoad(loadContext(createCtx(undefined, "2026-12-13")))).next).toBe("");
+    expect(
+      loadProps(loginLoad(loadContext(createCtx(undefined, "2026-12-13")))).next,
+    ).toBeUndefined();
     expect(
       renderToString(<LoginPage {...loginProps} locale="en" params={{}} pathname="/login" />),
     ).toContain("librarian@library.example");

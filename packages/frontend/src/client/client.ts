@@ -5,6 +5,7 @@ export {
   DeclaredApiError,
   clearCsrfToken,
   createApiClient,
+  isUnauthorized,
   isValidationFailure,
   readCsrfToken,
   ValidationError,
@@ -24,6 +25,7 @@ export {
   type SseHandlersOf,
   type SseListener,
   type SseSubscription,
+  type UnauthorizedErrorBody,
   type ValidationFailureBody,
   type ValidationIssue,
   type ValidationMessages,
@@ -37,4 +39,17 @@ export {
   type FormFieldValue,
   type FormValuesOf,
 } from "./form.ts";
-export { isSafeReturnPath, safeReturnPath, withReturnPath } from "@kamski-js/core";
+export {
+  useSignInForm,
+  type SignInForm,
+  type SignInFormMessages,
+  type SignInFormOptions,
+} from "./auth.ts";
+export type { PageMessageKey, PageMessages } from "./page-messages.ts";
+export {
+  isSafeReturnPath,
+  optionalReturnPath,
+  safeReturnPath,
+  signInPath,
+  withReturnPath,
+} from "@kamski-js/core";

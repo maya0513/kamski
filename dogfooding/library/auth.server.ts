@@ -1,5 +1,4 @@
-import { json, defineRequirement, v } from "@kamski-js/backend";
-import type { Role } from "./data.server.ts";
+import { defineRoleRequirement, v } from "@kamski-js/backend";
 import { sessions } from "./sessions.server.ts";
 
 export const roleSchema = v.union([v.literal("librarian"), v.literal("member")]);
@@ -8,27 +7,14 @@ export const sessionRequirement = sessions.sessionRequirement();
 
 export const csrfRequirement = sessions.csrfRequirement(sessionRequirement);
 
-const roleRank: Record<Role, number> = { librarian: 2, member: 1 };
+export const memberRequirement = defineRoleRequirement(sessionRequirement, {
+  minimum: "member",
+  order: ["member", "librarian"],
+  roleOf: (session) => session.data.role,
+});
 
-export function roleRequirement(minimum: Role) {
-  return defineRequirement(
-    `role:${minimum}`,
-    async (_request, _ctx, [session]) => {
-      if (roleRank[session.data.role] < roleRank[minimum]) {
-        return { ok: false, response: json(403, { error: "forbidden" }) };
-      }
-      return { ok: true, value: session };
-    },
-    {
-      deps: [sessionRequirement],
-      openapi: {
-        description: `Requires the ${minimum} role or above.`,
-        responses: { 403: v.object({ error: v.literal("forbidden") }) },
-      },
-    },
-  );
-}
-
-export const memberRequirement = roleRequirement("member");
-
-export const librarianRequirement = roleRequirement("librarian");
+export const librarianRequirement = defineRoleRequirement(sessionRequirement, {
+  minimum: "librarian",
+  order: ["member", "librarian"],
+  roleOf: (session) => session.data.role,
+});

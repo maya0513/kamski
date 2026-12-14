@@ -2,13 +2,13 @@ import {
   definePage,
   notFound,
   redirect,
-  withReturnPath,
+  signInPath,
   type ClientLoadContext,
   type PageProps,
 } from "@kamski-js/frontend";
-import { ApiError } from "@kamski-js/frontend/client";
+import { isUnauthorized } from "@kamski-js/frontend/client";
 import type { RouteParams } from "@kamski-js/frontend/routes";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { localizedPath, t, type Locale } from "../../../.kamski/i18n.ts";
 import { apiClient } from "../../../lib/api.ts";
 
@@ -30,12 +30,12 @@ export const page = definePage({
       if (client.isDeclaredError("GET /api/bookings/[id]", error)) {
         return notFound();
       }
-      if (error instanceof ApiError && error.status === 401) {
-        const search = searchParams.toString();
+      if (isUnauthorized(error)) {
         return redirect(
-          withReturnPath(
+          signInPath(
             localizedPath("/login", locale),
-            `${localizedPath(pathname, locale)}${search === "" ? "" : `?${search}`}`,
+            localizedPath(pathname, locale),
+            searchParams,
           ),
         );
       }
@@ -59,12 +59,15 @@ export default function BookingDetail(props: PageProps<typeof page>) {
       setStatus(booking.status);
       setMessage(t(locale, "bookingCancelled"));
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
+      if (isUnauthorized(error)) {
         setExpired(true);
         setMessage(t(locale, "sessionExpired"));
-        return;
+      } else {
+        setMessage(t(locale, "loadFailed"));
       }
-      setMessage(t(locale, "loadFailed"));
+    } finally {
+      cancellingRef.current = false;
+      setCancelling(false);
     }
   };
   return (
@@ -85,7 +88,7 @@ export default function BookingDetail(props: PageProps<typeof page>) {
       {expired ? (
         <p>
           <a
-            href={withReturnPath(
+            href={signInPath(
               localizedPath("/login", locale),
               localizedPath(props.pathname, locale),
             )}

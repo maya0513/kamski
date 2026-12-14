@@ -1,12 +1,12 @@
 import {
   definePage,
   redirect,
-  withReturnPath,
+  signInPath,
   type ClientLoadContext,
   type PageProps,
 } from "@kamski-js/frontend";
-import { ApiError, navigate } from "@kamski-js/frontend/client";
-import { useState } from "preact/hooks";
+import { isUnauthorized, navigate } from "@kamski-js/frontend/client";
+import { useRef, useState } from "preact/hooks";
 import { localizedPath, t, type Locale } from "../../../.kamski/i18n.ts";
 import { apiClient } from "../../../lib/api.ts";
 
@@ -16,12 +16,12 @@ export const page = definePage({
       const output = await apiClient().request("GET /api/bookings");
       return { bookings: output.bookings, locale };
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        const search = searchParams.toString();
+      if (isUnauthorized(error)) {
         return redirect(
-          withReturnPath(
+          signInPath(
             localizedPath("/login", locale),
-            `${localizedPath(pathname, locale)}${search === "" ? "" : `?${search}`}`,
+            localizedPath(pathname, locale),
+            searchParams,
           ),
         );
       }
@@ -35,19 +35,28 @@ export const page = definePage({
 export default function Bookings(props: PageProps<typeof page>) {
   const locale = props.locale;
   const [message, setMessage] = useState("");
+  const [signingOut, setSigningOut] = useState(false),
+    signingOutRef = useRef(false);
   const signOut = async (): Promise<void> => {
+    if (signingOutRef.current) {
+      return;
+    }
+    signingOutRef.current = true;
+    setSigningOut(true);
     try {
       await apiClient().request("POST /api/logout");
       navigate(localizedPath("/login", locale), { replace: true });
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
+      if (isUnauthorized(error)) {
         navigate(
-          withReturnPath(localizedPath("/login", locale), localizedPath(props.pathname, locale)),
+          signInPath(localizedPath("/login", locale), localizedPath(props.pathname, locale)),
           { replace: true },
         );
         return;
       }
       setMessage(t(locale, "loadFailed"));
+      signingOutRef.current = false;
+      setSigningOut(false);
     }
   };
   return (
@@ -65,7 +74,7 @@ export default function Bookings(props: PageProps<typeof page>) {
           ))}
         </ul>
       )}
-      <button onClick={signOut} type="button">
+      <button disabled={signingOut} onClick={() => void signOut()} type="button">
         {t(locale, "logout")}
       </button>
       {message === "" ? null : <p role="status">{message}</p>}

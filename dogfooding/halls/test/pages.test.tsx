@@ -19,7 +19,7 @@ import GuideIndex, { page as guideIndexPage } from "../routes/guide/index.tsx";
 import Home, { page as homePage } from "../routes/index.tsx";
 import Login, { page as loginPage } from "../routes/login.tsx";
 import Status, { page as statusPage } from "../routes/status.tsx";
-import SiteLayout, { layout as siteLayout } from "../routes/_layout.tsx";
+import SiteLayout from "../routes/_layout.tsx";
 import { clearCookies, flush, installFetch, mount, setValue, submitForm } from "./dom-helpers.ts";
 
 function mountPage(node: unknown) {
@@ -283,7 +283,12 @@ describe("client page forms", () => {
         pathname: "/login",
       } as never),
     );
+    const inputs = container.querySelectorAll("input");
+    setValue(inputs[0] as HTMLInputElement, "mina@halls.example");
+    setValue(inputs[1] as HTMLInputElement, "willow-branch");
+    await flush();
     submitForm(container);
+    await flush();
     await flush();
     expect(container.textContent).toContain("could not be loaded");
     unmount();

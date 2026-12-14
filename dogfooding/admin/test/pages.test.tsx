@@ -76,7 +76,7 @@ describe("public pages", () => {
       loginLoad(loadContext(createCtx(), { searchParams: new URLSearchParams("next=%2Fadmin") })),
     );
     expect(loginProps.next).toBe("/admin");
-    expect(loadProps(loginLoad(loadContext(createCtx()))).next).toBe("");
+    expect(loadProps(loginLoad(loadContext(createCtx()))).next).toBeUndefined();
     const loginHtml = renderToString(
       <LoginPage {...loginProps} locale="en" params={{}} pathname="/login" />,
     );

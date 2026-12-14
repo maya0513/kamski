@@ -1,6 +1,6 @@
 import {
   definePage,
-  isSafeReturnPath,
+  optionalReturnPath,
   type LoadContext,
   type PageProps,
 } from "@kamski-js/frontend";
@@ -8,8 +8,7 @@ import LoginForm from "../islands/LoginForm.tsx";
 
 export const page = definePage({
   load({ searchParams }: LoadContext) {
-    const next = searchParams.get("next");
-    return { next: isSafeReturnPath(next) ? next : "" };
+    return { next: optionalReturnPath(searchParams.get("next")) };
   },
   render: "server",
 });

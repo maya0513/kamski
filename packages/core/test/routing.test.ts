@@ -144,6 +144,29 @@ describe("return paths", () => {
     );
   });
 
+  it("answers an optional return path only for safe values", () => {
+    expect(optionalReturnPath("/app/halls")).toBe("/app/halls");
+    expect(optionalReturnPath("https://evil.example")).toBeUndefined();
+    expect(optionalReturnPath(null)).toBeUndefined();
+    expect(optionalReturnPath(undefined)).toBeUndefined();
+  });
+
+  it("builds a sign-in path carrying the current path and query", () => {
+    expect(signInPath("/login", "/app/bookings")).toBe("/login?next=%2Fapp%2Fbookings");
+    expect(signInPath("/ja/login", "/ja/app/bookings", new URLSearchParams("tab=all"))).toBe(
+      "/ja/login?next=%2Fja%2Fapp%2Fbookings%3Ftab%3Dall",
+    );
+    expect(signInPath("/login", "/app/bookings", "?tab=all")).toBe(
+      "/login?next=%2Fapp%2Fbookings%3Ftab%3Dall",
+    );
+    expect(signInPath("/login", "/app/bookings?from=nav", "tab=all")).toBe(
+      "/login?next=%2Fapp%2Fbookings%3Ffrom%3Dnav%26tab%3Dall",
+    );
+    expect(signInPath("/login", "/app/bookings", new URLSearchParams())).toBe(
+      "/login?next=%2Fapp%2Fbookings",
+    );
+  });
+
   it("leaves the path alone for unsafe or same-page return paths", () => {
     expect(withReturnPath("/login", "https://evil.example/app")).toBe("/login");
     expect(withReturnPath("/login", "/login?next=%2Fapp")).toBe("/login");

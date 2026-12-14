@@ -4,10 +4,11 @@ import {
   type ClientLoadContext,
   type PageProps,
 } from "@kamski-js/frontend";
-import { navigate } from "@kamski-js/frontend/client";
-import { useState } from "preact/hooks";
+import { useSignInForm } from "@kamski-js/frontend/client";
 import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
 import { apiClient } from "../lib/api.ts";
+
+const formControls = apiClient().form("POST /api/login");
 
 export const page = definePage({
   load: ({ locale, searchParams }: ClientLoadContext<Locale>) => ({
@@ -20,46 +21,35 @@ export const page = definePage({
 
 export default function Login(props: PageProps<typeof page>) {
   const locale = props.locale;
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
-  const submit = async (event: Event): Promise<void> => {
-    event.preventDefault();
-    const client = apiClient();
-    try {
-      const output = await client.request("POST /api/login", { body: { email, password } });
-      setMessage(t(locale, "signedInAs", { name: output.name }));
-      navigate(props.next, { replace: true });
-    } catch (error) {
-      setMessage(
-        client.isDeclaredError("POST /api/login", error)
-          ? t(locale, "loginFailed")
-          : t(locale, "loadFailed"),
-      );
-    }
-  };
+  const { fields, formRef, message } = useSignInForm(
+    formControls,
+    (values) => apiClient().request("POST /api/login", { body: values }),
+    {
+      messages: {
+        signedIn: (output) => t(locale, "signedInAs", { name: output.name }),
+        signInFailed: (error) =>
+          apiClient().isDeclaredError("POST /api/login", error)
+            ? t(locale, "loginFailed")
+            : t(locale, "loadFailed"),
+      },
+      next: props.next,
+      replace: true,
+    },
+  );
   return (
     <main>
       <h1>{t(locale, "login")}</h1>
-      <form onSubmit={submit}>
+      <form ref={formRef}>
         <label>
           {t(locale, "email")}
-          <input
-            autoComplete="email"
-            onInput={(event) => setEmail((event.target as HTMLInputElement).value)}
-            type="email"
-            value={email}
-          />
+          <input autoComplete="email" name={fields.email.name} type="email" />
         </label>
+        <p data-kamski-error-for={fields.email.errorFor} />
         <label>
           {t(locale, "password")}
-          <input
-            autoComplete="current-password"
-            onInput={(event) => setPassword((event.target as HTMLInputElement).value)}
-            type="password"
-            value={password}
-          />
+          <input autoComplete="current-password" name={fields.password.name} type="password" />
         </label>
+        <p data-kamski-error-for={fields.password.errorFor} />
         <button type="submit">{t(locale, "login")}</button>
       </form>
       {message === "" ? null : <p role="status">{message}</p>}

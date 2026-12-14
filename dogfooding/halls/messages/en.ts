@@ -21,7 +21,6 @@ export default {
     "Three neighborhood halls, one booking desk. Browse the halls, sign in, and reserve a morning, afternoon, or evening slot.",
   languageName: "English",
   loadFailed: "This page could not be loaded.",
-  loading: "Loading…",
   login: "Sign in",
   loginFailed: "Sign in failed. Check your email and password.",
   logout: "Sign out",

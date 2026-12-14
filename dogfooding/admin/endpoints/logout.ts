@@ -1,16 +1,11 @@
-import { defineEndpoint, v } from "@kamski-js/backend";
+import { defineLogoutEndpoint } from "@kamski-js/backend";
 import { recordAudit } from "../audit.server.ts";
 import { csrfRequirement, sessionRequirement } from "../auth.server.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
-export default defineEndpoint(
-  {
-    auth: { requires: [sessionRequirement, csrfRequirement] },
-    method: "POST",
-    output: v.object({ ok: v.literal(true) }),
-    path: "/api/logout",
-  },
-  async (_input, ctx: Readonly<AppCtx>, [session]) => {
+export default defineLogoutEndpoint({
+  csrfRequirement,
+  onLogout: (session, ctx: Readonly<AppCtx>) => {
     recordAudit(
       ctx,
       { id: session.data.userId, role: session.data.role },
@@ -18,7 +13,6 @@ export default defineEndpoint(
       session.data.userId,
       session.data.name,
     );
-    await session.destroy();
-    return { ok: true };
   },
-);
+  sessionRequirement,
+});

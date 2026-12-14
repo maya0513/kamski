@@ -2,15 +2,17 @@ import {
   Image,
   definePage,
   notFound,
-  withReturnPath,
+  signInPath,
   type ClientLoadContext,
   type PageProps,
 } from "@kamski-js/frontend";
-import { ApiError, navigate } from "@kamski-js/frontend/client";
+import { isUnauthorized, navigate } from "@kamski-js/frontend/client";
 import type { RouteParams } from "@kamski-js/frontend/routes";
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { localizedPath, t, type Locale } from "../../../.kamski/i18n.ts";
 import { apiClient } from "../../../lib/api.ts";
+
+const formControls = apiClient().form("POST /api/bookings");
 
 export const page = definePage({
   load: async ({ locale, params }: ClientLoadContext<Locale, RouteParams<"/app/halls/[id]">>) => {
@@ -34,33 +36,42 @@ export const page = definePage({
 });
 
 export default function HallDetail(props: PageProps<typeof page>) {
-  const locale = props.locale;
-  const [date, setDate] = useState("2027-01-09");
-  const [slot, setSlot] = useState<"morning" | "afternoon" | "evening">("morning");
-  const [purpose, setPurpose] = useState("");
-  const [message, setMessage] = useState("");
-  const [expired, setExpired] = useState(false);
-  const submit = async (event: Event): Promise<void> => {
-    event.preventDefault();
-    const client = apiClient();
-    try {
-      const booking = await client.request("POST /api/bookings", {
-        body: { date, hallId: props.hall.id, purpose, slot },
-      });
-      navigate(localizedPath(`/app/bookings/${booking.id}`, locale));
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
-        setExpired(true);
-        setMessage(t(locale, "sessionExpired"));
-      } else if (client.isDeclaredError("POST /api/bookings", error) && error.status === 409) {
-        setMessage(t(locale, "slotTaken"));
-      } else if (client.isDeclaredError("POST /api/bookings", error)) {
-        setMessage(t(locale, "notFoundBody"));
-      } else {
-        setMessage(t(locale, "loadFailed"));
-      }
-    }
-  };
+  const locale = props.locale,
+    formRef = useRef<HTMLFormElement>(null),
+    [message, setMessage] = useState(""),
+    [expired, setExpired] = useState(false),
+    fields = formControls.fields;
+  useEffect(
+    () =>
+      formControls.bind(formRef.current, {
+        externalFields: ["hallId"],
+        onError: (error) => {
+          const client = apiClient();
+          if (isUnauthorized(error)) {
+            setExpired(true);
+            setMessage(t(locale, "sessionExpired"));
+          } else if (client.isDeclaredError("POST /api/bookings", error) && error.status === 409) {
+            setMessage(t(locale, "slotTaken"));
+          } else if (client.isDeclaredError("POST /api/bookings", error)) {
+            setMessage(t(locale, "notFoundBody"));
+          } else {
+            setMessage(t(locale, "loadFailed"));
+          }
+        },
+        onSubmit: async (values) => {
+          const booking = await apiClient().request("POST /api/bookings", {
+            body: {
+              date: values.date,
+              hallId: props.hall.id,
+              purpose: values.purpose,
+              slot: values.slot as "afternoon" | "evening" | "morning",
+            },
+          });
+          navigate(localizedPath(`/app/bookings/${booking.id}`, locale));
+        },
+      }),
+    [locale, props.hall.id],
+  );
   return (
     <main>
       <h1>{props.hall.name}</h1>
@@ -74,41 +85,33 @@ export default function HallDetail(props: PageProps<typeof page>) {
         {t(locale, "capacity")} {props.hall.capacity}; {t(locale, "equipment")}:{" "}
         {props.hall.equipment.join(", ")}
       </p>
-      <form onSubmit={submit}>
+      <form ref={formRef}>
         <label>
           {t(locale, "bookingDate")}
-          <input
-            onInput={(event) => setDate((event.target as HTMLInputElement).value)}
-            type="date"
-            value={date}
-          />
+          <input defaultValue="2027-01-09" name={fields.date.name} type="date" />
         </label>
+        <p data-kamski-error-for={fields.date.errorFor} />
         <label>
           {t(locale, "bookingSlot")}
-          <select
-            onChange={(event) => setSlot((event.target as HTMLSelectElement).value as typeof slot)}
-            value={slot}
-          >
+          <select defaultValue="morning" name={fields.slot.name}>
             <option value="morning">morning</option>
             <option value="afternoon">afternoon</option>
             <option value="evening">evening</option>
           </select>
         </label>
+        <p data-kamski-error-for={fields.slot.errorFor} />
         <label>
           {t(locale, "bookingPurpose")}
-          <input
-            onInput={(event) => setPurpose((event.target as HTMLInputElement).value)}
-            type="text"
-            value={purpose}
-          />
+          <input name={fields.purpose.name} type="text" />
         </label>
+        <p data-kamski-error-for={fields.purpose.errorFor} />
         <button type="submit">{t(locale, "book")}</button>
       </form>
       {message === "" ? null : <p role="status">{message}</p>}
       {expired ? (
         <p>
           <a
-            href={withReturnPath(
+            href={signInPath(
               localizedPath("/login", locale),
               localizedPath(props.pathname, locale),
             )}

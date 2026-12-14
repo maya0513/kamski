@@ -100,7 +100,7 @@ describe("shell pages", () => {
           }),
         ),
       ).next,
-    ).toBe("");
+    ).toBeUndefined();
     expect(
       renderPage(<LoginPage {...loginProps} locale="en" params={{}} pathname="/login" />),
     ).toContain("Demo accounts");

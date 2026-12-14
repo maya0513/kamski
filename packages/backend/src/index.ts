@@ -76,6 +76,17 @@ export type {
   D1PreparedStatementLike,
   D1Value,
 } from "./d1.ts";
+export {
+  defineLoginEndpoint,
+  defineLogoutEndpoint,
+  defineRoleRequirement,
+  type LoginCredentials,
+  type LoginEndpointErrors,
+  type LoginEndpointOptions,
+  type LoginRateLimit,
+  type LogoutEndpointOptions,
+  type RoleRequirementOptions,
+} from "./auth-endpoints.ts";
 export { createSessionManager, CSRF_TOKEN_HEADER } from "./session.ts";
 export type {
   Session,

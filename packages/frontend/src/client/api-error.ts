@@ -106,6 +106,20 @@ export function localizeValidationIssues(
   });
 }
 
+export interface UnauthorizedErrorBody {
+  error: "unauthorized";
+}
+
+export function isUnauthorized(error: unknown): error is ApiError<401, UnauthorizedErrorBody> {
+  return (
+    error instanceof ApiError &&
+    error.status === 401 &&
+    typeof error.body === "object" &&
+    error.body !== null &&
+    (error.body as Record<string, unknown>).error === "unauthorized"
+  );
+}
+
 export function isValidationFailure(body: unknown): body is ValidationFailureBody {
   if (typeof body !== "object" || body === null) {
     return false;

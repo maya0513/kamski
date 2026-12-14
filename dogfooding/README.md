@@ -17,7 +17,7 @@ own fixtures.
 | `upload/`   | Photo Desk        | Multipart bodies, large single uploads and multi-file batches (`v.array(v.file(...))`) with count/total limits, `v.file` size/type validation plus image-header dimension reading, raw SVG thumbnail cards, build-time image variants, `v.coerce` fields, form controls with per-field errors, hydration triggers (load / idle / visible / media / only), serializer props, `csp: false`, declared `maxBodyBytes`, session/CSRF | SQLite session on Node, D1 session variant on Workers, no page cache |
 | `admin/` | Admin Console | Endpoint declarations with a role hierarchy (viewer < member < admin) composed from requirements, audit log with raw CSV export, OpenAPI generation, pagination and search over 240 records, page cache + tag invalidation, observation hooks, `requireSession` page guard, `SameSite=Strict` + `__Host-` session cookies | SQLite session + SQLite page cache on Node, D1 variants on Workers |
 | `library/` | Maple Street Library | Content collections with typed references in every direction (book → author, book → subcategory → parent category, book → series → author) resolved in `data.server.ts`, Static author/category pages, server-rendered book list/detail with live availability, endpoint declarations for circulation (borrow / reserve / return / renew / cancel / mark lost) with due-date arithmetic, overdue fines, reservation queue promotion and hold expiry, role hierarchy (member < librarian), page cache with mutation-driven tag invalidation, OpenAPI, frontend middleware, declared CSP | in-memory session, SQLite page cache on Node, KV page cache on Workers |
-| `halls/` | Community Halls | Static home and localized content-collection guides, a server-rendered status page with a page cache invalidated by booking mutations, and a browser-rendered booking desk with SPA routing (hall list/detail, booking list/detail, login) fetching through the generated client, layout-declared loading/error/not-found states, sign-in return paths and expired-session sign-in links, an `Image` photo on the hall detail page, sitemap opt-ins for the status page and hall pages, i18n in English and Japanese, declared CSP, OpenAPI | in-memory session, in-memory page cache |
+| `halls/` | Community Halls | Static home and localized content-collection guides, a server-rendered status page with a page cache invalidated by booking mutations, and a browser-rendered booking desk with SPA routing (hall list/detail, booking list/detail, login) fetching through the generated client, dictionary page-state texts for the standard loading/error/not-found states, generated login and booking forms, sign-in return paths and expired-session sign-in links, an `Image` photo on the hall detail page, sitemap opt-ins for the status page and hall pages, i18n in English and Japanese, declared CSP, OpenAPI | in-memory session, in-memory page cache |
 
 ## Interop apps
 
@@ -73,7 +73,8 @@ deliberate.
 | `redirect` / `notFound` | Redirects in `articles` search and middleware, page guards in `shop`/`admin`/`library`; `notFound()` and custom `_404`/`_500` across the apps |
 | Hooks | `admin` observation hooks (`onRequest` / `onResponse` / `onError`) in `kamski.server.ts`, surfaced on the dashboard |
 | Requirement composition | Role requirements depending on the session requirement and CSRF depending on the session in `shop`, `admin`, `library`, `upload`; API-key requirement in `interop-hono` |
-| Typed client `subscribe` / `form` | `subscribe` for typed SSE in `live`; `client.form` login, checkout, display-name, and upload forms in `shop`, `admin`, `library`, `live`, `upload` |
+| Authentication skeleton | `defineLoginEndpoint` and `defineLogoutEndpoint` in `shop`, `admin`, `library`, `upload`, `halls`; `defineRoleRequirement` in `shop`, `admin`, `library`; `useSignInForm` login islands in `shop`, `admin`, `library`, `upload` and the generated login form in `halls`; password verification, user records, and rate-limit policy stay in each app |
+| Typed client `subscribe` / `form` | `subscribe` for typed SSE in `live`; `client.form` login, checkout, display-name, booking, and upload forms in `shop`, `admin`, `library`, `live`, `upload`, `halls`, with the standard double-submit prevention and error ARIA wiring |
 | Hydration triggers | `load`, `idle`, `visible`, `media`, and `only` islands in `live` and `upload`, plus a `none` island in `live` with its client asset absent from the build output; `visible`/`media` timing and `only` content checked in the browser suite |
 | User `_headers` rules | `articles` declares `Cache-Control` rules for its stylesheet and generated images in `public/_headers`, checked on the Node, workerd, and celld smokes |
 | Client navigation | Enabled in `articles`, `catalog`, `shop`, `upload`, `admin`, `library`; no-reload navigation asserted in the browser suite for `articles` and `library` |
@@ -88,8 +89,8 @@ deliberate.
 | Sitemap | Generated from the `site` config with every locale version and its `hreflang` alternates (asserted in the `articles` smokes, including the Markdown page below); server and browser-rendered pages opt in with `sitemap` declarations in `halls`, including concrete paths for the dynamic hall detail page |
 | RSS | `articles` feeds at `/articles.xml` and `/ja/articles.xml`, one per locale |
 | Typed routes | `articles` path builders in `data.ts` typed with `RouteParams<...>` from the generated `@kamski-js/frontend/routes` types and localized through `localizedPath`, so a renamed dynamic route fails typecheck; `halls` threads `RouteParams<...>` through its client and server `load` contexts, so `params.id` and `params.slug` are plain strings |
-| Internationalization | `articles` in English (short URLs) and Japanese (`/ja/` prefix): ICU dictionaries in `messages/`, localized articles and authors under the same ids, language switcher, per-locale 404, search, feeds, and sitemap alternates; the other option combinations (prefixed default locale, fallback translation and content) are fixed in the framework test fixtures; `halls` renders validation messages from `validation.<code>` dictionary entries in the page locale, with the English standard message as the fallback |
-| Layouts / slots | `_layout` in every app; named slot in `articles` (home page fills `<Slot name="aside">`, the layout renders the aside only when filled); `defineLayout` page states declared once on the `halls` root layout |
+| Internationalization | `articles` in English (short URLs) and Japanese (`/ja/` prefix): ICU dictionaries in `messages/`, localized articles and authors under the same ids, language switcher, per-locale 404, search, feeds, and sitemap alternates; the other option combinations (prefixed default locale, fallback translation and content) are fixed in the framework test fixtures; `halls` renders validation messages from `validation.<code>` dictionary entries and the standard SPA page states from `page.<name>` dictionary entries in the page locale, with the English standard texts as the fallback |
+| Layouts / slots | `_layout` in every app; named slot in `articles` (home page fills `<Slot name="aside">`, the layout renders the aside only when filled); the `halls` SPA pages use the framework standard page states with dictionary texts |
 | Markdown pages | `articles` `routes/about.md` beside the component pages and the Markdown content collection |
 | Islands | Every app except the frontend-only `articles`; typed-client islands in `catalog`, `shop`, `live`, `upload`, `admin`, `library`, and `interop-tailwind` |
 | Page cache tag invalidation | `shop`, `admin`, `library` mutation-driven and manual invalidation, checked across restarts in the smokes |
@@ -129,9 +130,9 @@ reservations (seeded relative to the current date).
 
 ## Secrets, demo passwords, and login rate limiting
 
-`shop`, `upload`, `admin`, and `library` have login; `live` has a session
-and a display name. Those five apps read the session secret from the
-`SESSION_SECRET` environment variable. The login apps also read each demo
+`shop`, `upload`, `admin`, `library`, and `halls` have login; `live` has a session
+and a display name. Those six apps read the session secret from the
+`SESSION_SECRET` environment variable. The login apps other than `halls` also read each demo
 account password from an environment variable: `DEMO_ADMIN_PASSWORD` and
 `DEMO_MEMBER_PASSWORD` in `shop` and `admin`, `DEMO_VIEWER_PASSWORD` in
 `admin`, `DEMO_EDITOR_PASSWORD` and `DEMO_MEMBER_PASSWORD` in `upload`,
@@ -159,15 +160,17 @@ values there. The workerd and celld smoke harness supplies its own
 development values for these variables (see `tools/workerd-smoke.ts`), and
 its checks log in with the smoke passwords from that harness.
 
-Login attempts are rate limited per email address in each login app: five
+Login attempts are rate limited per email address in `shop`, `upload`,
+`admin`, and `library`: five
 failed attempts open a fifteen-minute window in which further attempts for
 that email answer `429` with a `Retry-After` header and a
 `{"error":"rate_limited"}` body, and a successful login clears the window.
 The limiter keeps its windows in memory, so on Cloudflare Workers each
 isolate counts separately and a window resets when the isolate restarts.
 Rate limiting lives in each app as app policy — the threshold, the window,
-and the key are the app's choices — and these apps carry the reference
-shape for composing it in a login endpoint.
+and the key are the app's choices — and these apps supply it to
+`defineLoginEndpoint` through its `rateLimit` adapter. `halls` declares its
+login endpoint without a rate-limit adapter.
 
 ## Deploying to Cloudflare Workers
 

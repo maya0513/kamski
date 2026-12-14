@@ -21,8 +21,10 @@ import { createFormControls, type FormControls, type FormValuesOf } from "./form
 export {
   ApiError,
   DeclaredApiError,
+  isUnauthorized,
   isValidationFailure,
   ValidationError,
+  type UnauthorizedErrorBody,
   type ValidationFailureBody,
   type ValidationIssue,
 } from "./api-error.ts";
