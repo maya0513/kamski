@@ -175,13 +175,9 @@ const CODE_FILE = /\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/u;
 const EMBEDDING_QUERY = /(?:^|&)(?:raw|url|inline)(?:&|=|$)/u;
 const GENERATED_CLIENT_MODULES: ReadonlySet<string> = new Set([
   "client",
-  "client.ts",
   "content",
-  "content.ts",
   "i18n",
-  "i18n.ts",
   "images",
-  "images.ts",
 ]);
 
 function resolvedServerOnlyReason(
@@ -257,7 +253,11 @@ function specifierReason(bare: string, query: string, source: string): string | 
   return null;
 }
 
-function resolvedReason(resolved: string, options: ClientBoundaryOptions): string | null {
+function resolvedReason(
+  resolved: string,
+  importer: string,
+  options: ClientBoundaryOptions,
+): string | null {
   const prepared = preparedBoundary(options),
     resolvedStem = stem(resolved),
     serverOnly = resolvedServerOnlyReason(resolved, resolvedStem, prepared);
@@ -313,7 +313,7 @@ function forbiddenReason(
     return specifier;
   }
   const resolved = resolveImportPath(bare, importer);
-  return resolved === null ? null : resolvedReason(resolved, options);
+  return resolved === null ? null : resolvedReason(resolved, importer, options);
 }
 
 const ENV_REFERENCE = /\b(?:import\.meta\.env|process\.env)\b/u;

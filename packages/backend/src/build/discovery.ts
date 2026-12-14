@@ -1,6 +1,6 @@
 import { mkdir, readdir, realpath, rename, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { isEndpoint } from "../endpoints/endpoint.ts";
 import {
   assertAccessDeclared,
@@ -99,21 +99,15 @@ export function routeTableSource(
 export interface BuildRouteTableOptions {
   endpointsDir: string;
   outFile: string;
-  dispatchModule?: string;
 }
 
 export async function buildRouteTable(options: BuildRouteTableOptions): Promise<RouteTableEntry[]> {
   const discovered = await discoverEndpoints(options.endpointsDir),
     entries = routeTableData(discovered);
   assertAccessDeclared(entries);
-  const dispatchModule =
-    options.dispatchModule ?? fileURLToPath(new URL("../endpoints/dispatch.ts", import.meta.url));
   await mkdir(dirname(options.outFile), { recursive: true });
   const tmpFile = `${options.outFile}.tmp-${process.pid}`;
-  await writeFile(
-    tmpFile,
-    routeTableSource(entries, resolve(options.endpointsDir), dispatchModule),
-  );
+  await writeFile(tmpFile, routeTableSource(entries, options.endpointsDir, options.outFile));
   await rename(tmpFile, options.outFile);
   return entries;
 }

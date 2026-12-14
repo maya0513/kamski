@@ -67,7 +67,7 @@ export async function buildServerBundle(args: {
       ssr: args.entry,
     },
     ssr: { external: ["@preact/signals", "@preact/signals-core"] },
-    ...(args.plugins === undefined ? {} : { plugins: args.plugins }),
+    plugins: [generatedImportsPlugin(args.root), ...(args.plugins ?? [])],
   });
   const outputs = [built].flat() as ViteBuildOutput[];
   return outputs.flatMap((output) => output.output.map((item) => item.fileName));

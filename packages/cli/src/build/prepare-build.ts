@@ -72,6 +72,7 @@ export async function prepareBuildInputs(args: {
   pageCacheGeneration?: string | undefined;
 }): Promise<PreparedBuildInputs> {
   const { root, workDir } = args;
+  assertGeneratedImportsDeclared(root);
   const config = await loadAppConfig(root);
   args.onConfig?.(config);
   const routesAbs = join(root, config.routesDir),

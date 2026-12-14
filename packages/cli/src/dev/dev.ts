@@ -224,7 +224,7 @@ async function startListening(
       logLevel: "warn",
       oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
       envPrefix: [],
-      plugins: [await prefresh()],
+      plugins: [generatedImportsPlugin(root, false), await prefresh()],
       publicDir: false,
       resolve: { alias: frameworkAlias(framework, null), dedupe: [...PREACT_DEDUPE] },
       root,
