@@ -274,8 +274,13 @@ export function createApiClient<Map>(
         );
       }
       const raw = (input ?? {}) as unknown as ApiRequestInput,
-        headers: Record<string, string> = { ...options?.headers },
-        init: RequestInit = { headers, method: route.method };
+        headers: Record<string, string> = { ...options?.headers };
+      for (const [name, value] of Object.entries(raw.headers ?? {})) {
+        if (value !== undefined) {
+          headers[name] = scalarText(value, `header "${name}"`);
+        }
+      }
+      const init: RequestInit = { headers, method: route.method };
       const hasCsrfHeader = Object.keys(headers).some(
         (name) => name.toLowerCase() === "x-csrf-token",
       );
@@ -312,19 +317,21 @@ export function createApiClient<Map>(
           `endpoint ${key} is not a server-sent events endpoint: use request() instead`,
         );
       }
-      const source = openEventSource(`${baseUrl}${buildUrl(prepared, input ?? {})}`),
-        registered: { listener: SseListener; type: string }[] = [],
-        onSourceError = (event: MessageEvent<string>): void => {
-          handlers.onError?.(event);
-        };
-      source.addEventListener("error", onSourceError);
-      registered.push({ listener: onSourceError, type: "error" });
+      const rawInput = (input ?? {}) as unknown as ApiRequestInput;
+      if (rawInput.headers !== undefined && Object.keys(rawInput.headers).length > 0) {
+        throw new Error(
+          `endpoint ${key} declares input.headers: EventSource cannot send custom headers, so subscribe() cannot supply them`,
+        );
+      }
+      const source = openEventSource(`${baseUrl}${buildUrl(prepared, rawInput)}`),
+        registered: { listener: SseListener; type: string }[] = [];
+      registerErrorListeners(source, handlers, registered);
       for (const [name, handler] of Object.entries(handlers)) {
-        if (name !== "onError" && typeof handler === "function") {
+        if (name !== "onError" && name !== "onStreamError" && typeof handler === "function") {
           const listener = (event: MessageEvent<string>): void => {
             try {
               const data: unknown = JSON.parse(event.data);
-              handler(data);
+              (handler as (value: unknown) => void)(data);
             } catch (error) {
               handlers.onError?.(error);
             }

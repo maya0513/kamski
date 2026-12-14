@@ -54,12 +54,16 @@ export function declarationState(endpoint: Endpoint): DeclarationState {
       ? arrayFieldKeys(endpoint.input.body.schema)
       : EMPTY_KEYS,
     hasDeps: requires.some((req) => req.dependsOn.length > 0),
+    headerNames:
+      endpoint.input.headers === undefined ? [] : headerFieldNames(endpoint.input.headers),
     ok,
     outputKind,
     outputSchema,
     queryArrayKeys:
       endpoint.input.query === undefined ? EMPTY_KEYS : arrayFieldKeys(endpoint.input.query),
-    rawEssence: isRawOutput(endpoint.output) ? mediaEssence(endpoint.output.contentType) : null,
+    rawEssences: isRawOutput(endpoint.output)
+      ? endpoint.output.contentTypes.map((contentType) => mediaEssence(contentType))
+      : [],
     required,
   };
   declarationCache.set(endpoint, state);

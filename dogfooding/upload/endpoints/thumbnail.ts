@@ -21,6 +21,18 @@ export default endpoint(
         { headers: { "content-type": "image/svg+xml; charset=utf-8" }, status: 404 },
       );
     }
+    const photo = ctx.photoBytes.get(post.id);
+    if (photo !== undefined) {
+      const thumbnail = await makeThumbnail(photo.bytes, photo.format, post.thumbnailWidth);
+      if (thumbnail !== null) {
+        return new Response(thumbnail as BodyInit, {
+          headers: {
+            "cache-control": "public, max-age=60",
+            "content-type": "image/jpeg",
+          },
+        });
+      }
+    }
     return new Response(thumbnailSvg(post), {
       headers: {
         "cache-control": "public, max-age=60",

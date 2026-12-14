@@ -149,7 +149,7 @@ async function runEndpointChecked(
     return json(400, { error: "validation_failed", issues });
   }
   const value = await endpoint.handler(
-    { body: bodyOutcome.value, params: paramsValue, query: queryValue },
+    { body: bodyOutcome.value, headers: headersValue, params: paramsValue, query: queryValue },
     run.ctx,
     resolved,
   );

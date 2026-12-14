@@ -20,14 +20,17 @@ async function sleep(ms: number): Promise<void> {
 
 export default endpoint(
   {
-    auth: { requires: [resumeRequirement] },
-    input: { query: v.object({ since: v.optional(v.coerce.number({ int: true, min: 0 })) }) },
+    auth: "public",
+    input: {
+      headers: resumeHeaders,
+      query: v.object({ since: v.optional(v.coerce.number({ int: true, min: 0 })) }),
+    },
     method: "GET",
-    output: sse({ status, update }),
+    output: sse({ status, update }, { error: streamError }),
     path: "/api/board/events",
   },
-  async function* (input, ctx: Readonly<AppCtx>, [lastEventId]) {
-    let seq = resumeFrom(input.query.since, lastEventId);
+  async function* (input, ctx: Readonly<AppCtx>) {
+    let seq = resumeFrom(input.query.since, parseLastEventId(input.headers["last-event-id"]));
     let first = true;
     for (;;) {
       const entry = boardUpdates[

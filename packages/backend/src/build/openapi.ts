@@ -214,7 +214,7 @@ export function generateOpenApi(
       parameters = [
         ...parametersFrom(endpoint.input.params, "path", context),
         ...parametersFrom(endpoint.input.query, "query", context),
-        ...headerParametersOf(access),
+        ...headerParametersOf(access, parametersFrom(endpoint.input.headers, "header", context)),
       ];
     const operation: Record<string, unknown> = {};
     if (access.descriptions.length > 0) {
@@ -252,6 +252,7 @@ export function generateOpenApi(
       hasInput:
         endpoint.input.params !== undefined ||
         endpoint.input.query !== undefined ||
+        endpoint.input.headers !== undefined ||
         body !== undefined,
       parts,
     });

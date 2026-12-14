@@ -220,19 +220,25 @@ describe("page cache invalidation from app code over HTTP", () => {
     await server.close();
   });
 
-  it("re-renders the cached page after an endpoint invalidates its tag", async () => {
-    const first = await fetch(`${base}/cached`);
-    expect(await first.text()).toContain("cached count 1");
-    const second = await fetch(`${base}/cached`);
-    expect(await second.text()).toContain("cached count 1");
-    const invalidated = await fetch(`${base}/api/invalidate`, {
-      body: JSON.stringify({ tag: "numbers" }),
+  async function invalidate(tag: string): Promise<void> {
+    const init = {
+      body: JSON.stringify({ tag }),
       headers: { "content-type": "application/json" },
       method: "POST",
-    });
-    expect(invalidated.status).toBe(200);
-    const third = await fetch(`${base}/cached`);
-    expect(await third.text()).toContain("cached count 2");
+    };
+    const response = await fetch(`${base}/api/invalidate`, init);
+    expect(response.status).toBe(200);
+  }
+
+  it("re-renders cached pages after declared and load-returned tags are invalidated", async () => {
+    expect(await (await fetch(`${base}/cached`)).text()).toContain("cached count 1");
+    expect(await (await fetch(`${base}/cached`)).text()).toContain("cached count 1");
+    await invalidate("numbers");
+    expect(await (await fetch(`${base}/cached`)).text()).toContain("cached count 2");
+    expect(await (await fetch(`${base}/dynamic`)).text()).toContain("dynamic count 3");
+    expect(await (await fetch(`${base}/dynamic`)).text()).toContain("dynamic count 3");
+    await invalidate("dynamic:page");
+    expect(await (await fetch(`${base}/dynamic`)).text()).toContain("dynamic count 4");
   });
 });
 

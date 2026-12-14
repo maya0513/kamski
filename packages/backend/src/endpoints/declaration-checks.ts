@@ -1,13 +1,13 @@
 import type { Segment } from "../routing/path.ts";
 import type { Schema, SchemaDescription } from "../validation/schema.ts";
-import {
-  isMultipartBody,
-  isRawOutput,
-  type MultipartBody,
-  type RawOutput,
-  type SseOutput,
-} from "./outputs.ts";
+import { isMultipartBody, isRawOutput, type MultipartBody, type RawOutput } from "./outputs.ts";
 import type { Requirement } from "./requirements.ts";
+
+export {
+  assertHeadersDeclaration,
+  assertSseDeclaration,
+  headerFieldNames,
+} from "./declaration-checks-headers.ts";
 
 export type ParamsDeclarationProblem =
   | { kind: "undeclared"; names: string[] }

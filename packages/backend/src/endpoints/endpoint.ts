@@ -82,13 +82,15 @@ type SchemaInput<X> =
         : I
       : SchemaOutput<X>;
 
-type SchemaOutputAt<S extends InputSpec, K extends "params" | "query" | "body"> = K extends keyof S
-  ? SchemaOutput<S[K]>
-  : unknown;
+type SchemaOutputAt<
+  S extends InputSpec,
+  K extends "params" | "query" | "headers" | "body",
+> = K extends keyof S ? SchemaOutput<S[K]> : unknown;
 
 export interface InputOf<S extends InputSpec> {
   params: Validated<SchemaOutputAt<S, "params">>;
   query: Validated<SchemaOutputAt<S, "query">>;
+  headers: Validated<SchemaOutputAt<S, "headers">>;
   body: Validated<SchemaOutputAt<S, "body">>;
 }
 
@@ -134,12 +136,14 @@ export type RuntimeAccess =
 export interface RuntimeInputSpec {
   params?: Schema<unknown>;
   query?: Schema<unknown>;
+  headers?: Schema<unknown>;
   body?: Schema<unknown> | MultipartBody<Schema<unknown>>;
 }
 
 export interface EndpointInput {
   params: unknown;
   query: unknown;
+  headers: unknown;
   body: unknown;
 }
 
@@ -240,6 +244,9 @@ function assertInputDeclarations(
   context: string,
 ): void {
   assertFilePlacement("params", options.input?.params?.description, context);
+  if (options.input?.headers !== undefined) {
+    assertHeadersDeclaration(options.input.headers, context);
+  }
   if (options.input?.query !== undefined) {
     const queryDescription = describedSchema("its query schema", options.input.query, context);
     assertFilePlacement("query", queryDescription, context);
@@ -382,12 +389,5 @@ export function endpoint(
     path: options.path,
     status: declaredStatus ?? 200,
     segments: Object.freeze([...segments]),
-  });
-}
-
-export function json(status: number, value: unknown): Response {
-  return new Response(JSON.stringify(value ?? null), {
-    headers: { "content-type": "application/json" },
-    status,
   });
 }

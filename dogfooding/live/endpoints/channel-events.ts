@@ -19,8 +19,9 @@ async function sleep(ms: number): Promise<void> {
 
 export default endpoint(
   {
-    auth: { requires: [resumeRequirement] },
+    auth: "public",
     input: {
+      headers: resumeHeaders,
       params: v.object({
         channel: v.union([
           v.literal("gate"),
@@ -32,12 +33,12 @@ export default endpoint(
       query: v.object({ since: v.optional(v.coerce.number({ int: true, min: 0 })) }),
     },
     method: "GET",
-    output: sse({ heartbeat, message }),
+    output: sse({ heartbeat, message }, { error: streamError }),
     path: "/api/channels/[channel]/events",
   },
-  async function* (input, _ctx, [lastEventId]) {
+  async function* (input) {
     const channel = input.params.channel;
-    const since = resumeFrom(input.query.since, lastEventId);
+    const since = resumeFrom(input.query.since, parseLastEventId(input.headers["last-event-id"]));
     let seq = since;
     let first = true;
     for (const entry of channelMessages[channel]) {
