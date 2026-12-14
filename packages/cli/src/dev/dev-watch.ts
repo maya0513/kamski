@@ -26,6 +26,7 @@ function conventionDirs(ctx: DevContext): string[] {
     config.routesDir,
     config.islandsDir,
     config.endpointsDir,
+    config.serverDir,
     config.feedsDir,
     config.imagesDir,
     ...(config.i18n === undefined ? [] : [config.i18n.messagesDir]),

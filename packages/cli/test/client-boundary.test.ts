@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
+import { resolveConfig } from "@kamski-js/frontend/internal";
 import {
+  appClientBoundary,
   assertClientImport,
   clientBoundaryOptions,
   type ClientBoundaryOptions,
@@ -9,6 +11,7 @@ const options: ClientBoundaryOptions = {
   contentFile: "kamski.content.ts",
   endpointsAbsDir: "/app/endpoints",
   root: "/app",
+  serverAbsDir: "/app/server",
   serverFile: "/app/kamski.server.ts",
 };
 
@@ -139,6 +142,58 @@ describe("assertClientImport", () => {
     expect(() => {
       check("../sessions.workers.js");
     }).toThrow("Workers variant");
+  });
+});
+
+describe("assertClientImport server directory", () => {
+  it("appClientBoundary derives the server directory from the config", () => {
+    expect(
+      appClientBoundary("/app", resolveConfig({ serverDir: "private" }), {
+        backend: null,
+        endpointsAbsDir: "/app/endpoints",
+        endpointsFiles: [],
+        serverFile: null,
+      }),
+    ).toEqual({
+      contentFile: "kamski.content.ts",
+      endpointsAbsDir: "/app/endpoints",
+      root: "/app",
+      serverAbsDir: "/app/private",
+      serverFile: null,
+    });
+  });
+  it("rejects imports that resolve into the server directory", () => {
+    expect(() => {
+      check("../server/passwords.ts");
+    }).toThrow('server-only modules (the "server/" directory) run on the server');
+    expect(() => {
+      check("/app/server/nested/sessions.ts");
+    }).toThrow("server-only modules");
+    expect(() => {
+      check("../server");
+    }).toThrow("server-only modules");
+    expect(() => {
+      check("../server/passwords");
+    }).toThrow("server-only modules");
+    expect(() => {
+      check("../server-helpers/passwords.ts");
+    }).not.toThrow();
+    expect(() => {
+      check("../lib/server/passwords.ts");
+    }).not.toThrow();
+  });
+
+  it("honors a renamed server directory", () => {
+    const renamed: ClientBoundaryOptions = { ...options, serverAbsDir: "/app/private" };
+    const checkRenamed = (source: string): void => {
+      assertClientImport({ importer: "/app/routes/app.tsx", options: renamed, source });
+    };
+    expect(() => {
+      checkRenamed("../private/passwords.ts");
+    }).toThrow('server-only modules (the "private/" directory) run on the server');
+    expect(() => {
+      checkRenamed("../server/passwords.ts");
+    }).not.toThrow();
   });
 });
 

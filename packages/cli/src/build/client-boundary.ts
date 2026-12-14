@@ -1,5 +1,7 @@
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import type { Plugin } from "vite";
+import type { KamskiConfig } from "@kamski-js/frontend/internal/build";
+import type { BackendInputs } from "./backend-inputs.ts";
 import type { FrameworkAlias } from "./framework-paths.ts";
 
 const NODE_BUILTINS: ReadonlySet<string> = new Set([
@@ -56,6 +58,7 @@ const FORBIDDEN_SPECIFIERS: readonly RegExp[] = [
 export interface ClientBoundaryOptions {
   root: string;
   endpointsAbsDir: string;
+  serverAbsDir: string;
   serverFile: string | null;
   contentFile: string;
   serverOnlyPaths?: readonly string[] | undefined;
@@ -94,6 +97,20 @@ function aliasReplacement(alias: readonly FrameworkAlias[], specifier: string): 
       : candidate.find.test(specifier),
   );
   return entry?.replacement ?? null;
+}
+
+export function appClientBoundary(
+  root: string,
+  config: KamskiConfig,
+  backendInputs: BackendInputs,
+): ClientBoundaryOptions {
+  return {
+    contentFile: config.contentFile,
+    endpointsAbsDir: backendInputs.endpointsAbsDir,
+    root,
+    serverAbsDir: join(root, config.serverDir),
+    serverFile: backendInputs.serverFile,
+  };
 }
 
 export function clientBoundaryOptions(
@@ -138,6 +155,8 @@ interface PreparedBoundary {
   allowedStems: ReadonlySet<string>;
   contentStem: string;
   endpointsDirSep: string;
+  serverDirReason: string;
+  serverDirSep: string;
   serverFileStem: string | null;
   serverOnly: readonly { dirSep: string; path: string; stem: string }[];
 }
@@ -151,6 +170,8 @@ function preparedBoundary(options: ClientBoundaryOptions): PreparedBoundary {
       allowedStems: new Set((options.allowedPaths ?? []).map((allowed) => stem(allowed))),
       contentStem: stem(join(options.root, options.contentFile)),
       endpointsDirSep: `${options.endpointsAbsDir}${sep}`,
+      serverDirReason: `server-only modules (the "${basename(options.serverAbsDir)}/" directory) run on the server`,
+      serverDirSep: `${options.serverAbsDir}${sep}`,
       serverFileStem: options.serverFile === null ? null : stem(options.serverFile),
       serverOnly: (options.serverOnlyPaths ?? []).map((path) => ({
         dirSep: `${path}${sep}`,
@@ -272,6 +293,9 @@ function resolvedReason(
   }
   if (resolvedStem === prepared.contentStem) {
     return "the content declaration file runs at build time";
+  }
+  if (resolved === options.serverAbsDir || resolved.startsWith(prepared.serverDirSep)) {
+    return prepared.serverDirReason;
   }
   if (resolved.endsWith(".workers.ts") || resolved.endsWith(".workers.js")) {
     return "Workers variant modules run on the server";

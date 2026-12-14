@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startServer, type RuntimeServer } from "@kamski-js/frontend/node";
@@ -196,6 +196,23 @@ describe("buildApp browser-rendered pages", () => {
   }, 60_000);
 });
 
+describe("buildApp server directory boundary", () => {
+  it("rejects a server directory import inside a browser-rendered page", async () => {
+    const app = await copyFixture("mini-spa");
+    await mkdir(join(app, "server"), { recursive: true });
+    await writeFile(join(app, "server", "passwords.ts"), "export const hash = 1;\n");
+    const pagePath = join(app, "routes", "app", "items", "index.tsx");
+    const source = await readFile(pagePath, "utf8");
+    await writeFile(
+      pagePath,
+      `import { hash } from "../../../server/passwords.ts";\n${source}\nvoid hash;\n`,
+    );
+    await expect(buildApp(app)).rejects.toThrow(
+      'server-only modules (the "server/" directory) run on the server',
+    );
+  }, 60_000);
+});
+
 describe("runtime server browser-rendered pages", () => {
   let server: RuntimeServer;
   let base = "";
@@ -316,5 +333,31 @@ describe("dev server browser-rendered pages", () => {
       controller.abort();
       await reading.catch(() => {});
     }
+  }, 90_000);
+
+  it("answers 500 while a browser-rendered page imports the server directory", async () => {
+    await mkdir(join(app, "server"), { recursive: true });
+    await writeFile(join(app, "server", "passwords.ts"), "export const hash = 1;\n");
+    const pagePath = join(app, "routes", "app", "items", "index.tsx");
+    const source = await readFile(pagePath, "utf8");
+    await writeFile(
+      pagePath,
+      `import { hash } from "../../../server/passwords.ts";\n${source}\nvoid hash;\n`,
+    );
+    try {
+      const failed = await until(async () => {
+        const res = await fetch(`${base}/`);
+        return res.status === 500 && (await res.text()).includes("build failed");
+      }, 30_000);
+      expect(failed).toBe(true);
+    } finally {
+      await writeFile(pagePath, source);
+      await rm(join(app, "server"), { force: true, recursive: true });
+    }
+    const recovered = await until(async () => {
+      const res = await fetch(`${base}/`);
+      return res.status === 200;
+    }, 30_000);
+    expect(recovered).toBe(true);
   }, 90_000);
 });

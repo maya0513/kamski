@@ -12,6 +12,7 @@ import {
 } from "@kamski-js/frontend/internal/build";
 import { writeOutDirExtras, writeRenderedPages } from "./build-outputs.ts";
 import { buildClientLoader, clientIslandFiles, clientLoaderPlan } from "./client-assets.ts";
+import { appClientBoundary } from "./client-boundary.ts";
 import { unusedVariantNotes } from "./workers-variants.ts";
 import { buildServerBundles } from "./server-bundle.ts";
 import { sitemapPlanForConfig } from "./sitemap.ts";
@@ -176,12 +177,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     renderPagesAndFeeds(serverModule, config),
     buildClientLoader({
       alias,
-      boundary: {
-        contentFile: config.contentFile,
-        endpointsAbsDir: backendInputs.endpointsAbsDir,
-        root,
-        serverFile: backendInputs.serverFile,
-      },
+      boundary: appClientBoundary(root, config, backendInputs),
       frameworkClient: framework.client,
       islandFiles: clientFiles,
       islandsAbs,

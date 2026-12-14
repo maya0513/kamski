@@ -16,6 +16,7 @@ export interface KamskiConfig {
   endpointsDir: string;
   feedsDir: string;
   imagesDir: string;
+  serverDir: string;
   serverFile: string;
   contentFile: string;
   title: string;
@@ -42,6 +43,7 @@ const DEFAULT_CONFIG: KamskiConfig = {
   outDir: "dist",
   publicDir: "public",
   routesDir: "routes",
+  serverDir: "server",
   contentFile: "kamski.content.ts",
   serverFile: "kamski.server.ts",
   title: "kamski app",
@@ -55,6 +57,7 @@ const DIR_KEYS = [
   "endpointsDir",
   "feedsDir",
   "imagesDir",
+  "serverDir",
 ] as const;
 
 const PATH_KEYS = [...DIR_KEYS, "serverFile", "contentFile"] as const;
@@ -72,6 +75,7 @@ const CONFIG_KEYS = new Set([
   "endpointsDir",
   "feedsDir",
   "imagesDir",
+  "serverDir",
   "serverFile",
   "contentFile",
   "title",

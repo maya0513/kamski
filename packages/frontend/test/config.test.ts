@@ -12,6 +12,7 @@ describe("resolveConfig", () => {
       outDir: "dist",
       publicDir: "public",
       routesDir: "routes",
+      serverDir: "server",
       contentFile: "kamski.content.ts",
       serverFile: "kamski.server.ts",
       title: "kamski app",
@@ -137,6 +138,21 @@ describe("resolveConfig", () => {
     expect(() => resolveConfig({ serverFile: "" })).toThrow("serverFile must not be empty");
     expect(() => resolveConfig({ serverFile: "/abs/server.ts" })).toThrow(
       "serverFile must be a relative path",
+    );
+  });
+});
+
+describe("resolveConfig serverDir", () => {
+  it("validates serverDir like the other directory settings", () => {
+    expect(resolveConfig({ serverDir: "private" }).serverDir).toBe("private");
+    expect(resolveConfig({ serverDir: "./server/" }).serverDir).toBe("server");
+    expect(() => resolveConfig({ serverDir: "" })).toThrow("serverDir must not be empty");
+    expect(() => resolveConfig({ serverDir: "/abs" })).toThrow("serverDir must be a relative path");
+    expect(() => resolveConfig({ serverDir: "routes" })).toThrow("must not overlap");
+    expect(() => resolveConfig({ serverDir: "routes/server" })).toThrow("must not overlap");
+    expect(() => resolveConfig({ routesDir: "server/routes" })).toThrow("must not overlap");
+    expect(() => resolveConfig({ serverDir: ".kamski/server" })).toThrow(
+      "serverDir must not be inside .kamski",
     );
   });
 });

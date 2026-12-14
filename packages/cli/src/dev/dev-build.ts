@@ -16,6 +16,7 @@ import {
   writeClientEntries,
 } from "../build/client-assets.ts";
 
+import { appClientBoundary } from "../build/client-boundary.ts";
 import { prepareBuildInputs } from "../build/prepare-build.ts";
 import { buildServerBundle, writeServerEntryTypes } from "../build/server-bundle.ts";
 
@@ -119,12 +120,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       })(),
       bundleClientAssets({
         alias,
-        boundary: {
-          contentFile: config.contentFile,
-          endpointsAbsDir: backendInputs.endpointsAbsDir,
-          root: ctx.root,
-          serverFile: backendInputs.serverFile,
-        },
+        boundary: appClientBoundary(ctx.root, config, backendInputs),
         entries,
         frameworkClient: framework.client,
         minify: false,

@@ -73,19 +73,7 @@ function fakeWorker(entry: RuntimeEntry, hasNotfound = true): Worker {
 describe("workerEntrySource and workerNameFor", () => {
   it("generates the exact worker entry source", () => {
     const source = workerEntrySource({
-      config: {
-        endpointsDir: "endpoints",
-        feedsDir: "feeds",
-        imagesDir: "images",
-        islandsDir: "islands",
-        lang: "en",
-        outDir: "dist",
-        publicDir: "public",
-        routesDir: "routes",
-        contentFile: "kamski.content.ts",
-        serverFile: "kamski.server.ts",
-        title: "t",
-      },
+      config: resolveConfig({ title: "t" }),
       frameworkCloudflare: "/fw/cloudflare.ts",
       hasError: true,
       hasNotfound: true,
@@ -97,7 +85,7 @@ describe("workerEntrySource and workerNameFor", () => {
         'import { createWorker } from "/fw/cloudflare.ts";',
         'import * as entry from "../server/entry-server.js";',
         "export default createWorker({",
-        '  config: {"endpointsDir":"endpoints","feedsDir":"feeds","imagesDir":"images","islandsDir":"islands","lang":"en","outDir":"dist","publicDir":"public","routesDir":"routes","contentFile":"kamski.content.ts","serverFile":"kamski.server.ts","title":"t"},',
+        '  config: {"endpointsDir":"endpoints","feedsDir":"feeds","imagesDir":"images","islandsDir":"islands","lang":"en","outDir":"dist","publicDir":"public","routesDir":"routes","serverDir":"server","contentFile":"kamski.content.ts","serverFile":"kamski.server.ts","title":"t"},',
         "  entry,",
         "  feedPaths: [],",
         "  hasError: true,",

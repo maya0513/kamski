@@ -27,6 +27,7 @@ const options: ClientBoundaryOptions = {
   contentFile: "kamski.content.ts",
   endpointsAbsDir: "/app/endpoints",
   root: "/app",
+  serverAbsDir: "/app/server",
   serverFile: "/app/kamski.server.ts",
 };
 
