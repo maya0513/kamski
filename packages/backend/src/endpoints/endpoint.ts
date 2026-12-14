@@ -4,6 +4,7 @@ import {
   assertDeclaredResponses,
   assertFilePlacement,
   assertRequirementOpenApi,
+  assertHeadersDeclaration,
   assertParamsDeclaration,
   assertSseDeclaration,
   declarationProblemMessage,
@@ -18,6 +19,7 @@ import {
   isSseOutput,
   type MultipartBody,
   type RawOutput,
+  type SseErrorData,
   type SseEventOf,
   type SseOutput,
   type WithResponse,
@@ -36,11 +38,14 @@ export {
   type MultipartBody,
   type RawOutput,
   type ResponseExtras,
+  type SseErrorData,
   type SseEventOf,
+  type SseOptions,
   type SseOutput,
   type WithResponse,
 } from "./outputs.ts";
 
+export { json } from "./json.ts";
 export { requirement } from "./requirements.ts";
 export type {
   DeclaredResponse,
@@ -121,11 +126,12 @@ export interface SseEndpointOptions<
   S extends InputSpec,
   E extends Record<string, Schema<unknown>>,
   R extends readonly Requirement<unknown, never>[],
+  Err extends Schema<SseErrorData> | undefined = undefined,
 > {
   method: Method;
   path: string;
   input?: S;
-  output: SseOutput<E>;
+  output: SseOutput<E, Err>;
   auth: "public" | { requires: R };
 }
 
@@ -328,14 +334,15 @@ export function endpoint<
   E extends Record<string, Schema<unknown>>,
   Ctx,
   const R extends readonly Requirement<unknown, Ctx>[],
+  const Err extends Schema<SseErrorData> | undefined,
 >(
-  options: SseEndpointOptions<S, E, R>,
+  options: SseEndpointOptions<S, E, R, Err>,
   handler: (
     input: InputOf<S>,
     ctx: Readonly<Ctx>,
     resolved: ResolvedValues<R>,
   ) => AsyncIterable<SseEventOf<E>> | Promise<AsyncIterable<SseEventOf<E>>>,
-): Endpoint<S, SseOutput<E>>;
+): Endpoint<S, SseOutput<E, Err>>;
 export function endpoint<
   S extends InputSpec,
   O,

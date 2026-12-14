@@ -1,4 +1,5 @@
 import type { Issue, Schema } from "./validation/schema.ts";
+import type { SseErrorData } from "./endpoints/outputs.ts";
 
 export interface SseEvent {
   data: string;
@@ -198,13 +199,61 @@ function stringifyEventData(value: unknown): string {
   return typeof serialized === "string" ? serialized : "null";
 }
 
+function sseErrorChunk(
+  errorSchema: Schema<SseErrorData> | undefined,
+  onInvalidEvent: InvalidEventListener,
+  error: unknown,
+): string | null {
+  const message = error instanceof Error ? error.message : String(error);
+  if (onInvalidEvent !== undefined) {
+    onInvalidEvent(
+      new SseEventValidationError("error", [{ code: "stream_error", message, path: [] }]),
+    );
+  }
+  if (errorSchema === undefined) {
+    return null;
+  }
+  const data: SseErrorData = { code: "stream_error", message };
+  const result = errorSchema.run(data);
+  if (!result.ok) {
+    if (onInvalidEvent !== undefined) {
+      onInvalidEvent(new SseEventValidationError("error", result.issues));
+    }
+    return null;
+  }
+  return `event: error\ndata: ${stringifyEventData(result.value)}\n\n`;
+}
+
+export interface TypedSseOptions {
+  onInvalidEvent?(error: SseEventValidationError): void;
+  errorSchema?: Schema<SseErrorData> | undefined;
+}
+
+function invalidEventListenerOf(
+  options: TypedSseOptions | ((error: SseEventValidationError) => void) | undefined,
+): InvalidEventListener {
+  if (typeof options === "function") {
+    return options;
+  }
+  if (options?.onInvalidEvent === undefined) {
+    return undefined;
+  }
+  return (error): void => {
+    options.onInvalidEvent?.(error);
+  };
+}
+
 export function typedSseResponse(
   events: Record<string, Schema<unknown>>,
   source: AsyncIterable<unknown>,
-  onInvalidEvent?: (error: SseEventValidationError) => void,
+  options?: TypedSseOptions | ((error: SseEventValidationError) => void),
 ): Response {
-  return streamEvents(source[Symbol.asyncIterator](), (item) =>
-    checkedSseChunk(events, item, onInvalidEvent),
+  const onInvalidEvent = invalidEventListenerOf(options),
+    errorSchema = typeof options === "function" ? undefined : options?.errorSchema;
+  return streamEvents(
+    source[Symbol.asyncIterator](),
+    (item) => checkedSseChunk(events, item, onInvalidEvent),
+    (error) => sseErrorChunk(errorSchema, onInvalidEvent, error),
   );
 }
 

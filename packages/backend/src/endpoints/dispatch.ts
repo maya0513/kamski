@@ -10,7 +10,7 @@ import {
   type SseOutput,
 } from "./endpoint.ts";
 import { applyQueuedSetCookies, withMutatedHeaders } from "./queued-cookies.ts";
-import { typedSseResponse } from "../sse.ts";
+import { typedSseResponse, type SseEventValidationError } from "../sse.ts";
 import {
   notifyError,
   notifyRequest,
@@ -173,15 +173,16 @@ function valueResponse(
     { output } = endpoint;
   if (declarations.outputKind === "sse") {
     return isAsyncIterable(value)
-      ? typedSseResponse(
-          (output as SseOutput).events,
-          value,
-          run.hooks?.onError === undefined
-            ? undefined
-            : (error): void => {
-                notifyDispatchError(run, error);
-              },
-        )
+      ? typedSseResponse((output as SseOutput).events, value, {
+          errorSchema: (output as SseOutput).error,
+          ...(run.hooks?.onError === undefined
+            ? {}
+            : {
+                onInvalidEvent: (error: SseEventValidationError): void => {
+                  notifyDispatchError(run, error);
+                },
+              }),
+        })
       : json(500, { error: "response_validation_failed" });
   }
   if (value instanceof Response) {

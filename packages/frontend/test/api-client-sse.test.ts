@@ -214,12 +214,13 @@ describe("createApiClient subscribe", () => {
 });
 
 const discoverySchema = v.object({ find: v.string() });
+const streamErrorSchema = v.object({ code: v.literal("stream_error"), message: v.string() });
 
 const eventsEndpoint = endpoint(
   {
     auth: "public",
     method: "GET",
-    output: sse({ discovery: discoverySchema }),
+    output: sse({ discovery: discoverySchema }, { error: streamErrorSchema }),
     path: "/api/events",
   },
   async function* stream() {

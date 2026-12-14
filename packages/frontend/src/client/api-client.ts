@@ -352,3 +352,38 @@ export function createApiClient<Map>(
   };
   return client;
 }
+
+interface StreamErrorHandlers {
+  onError?(error: unknown): void;
+  onStreamError?(data: never): void;
+}
+
+function registerErrorListeners(
+  source: ApiEventSource,
+  handlers: StreamErrorHandlers,
+  registered: { listener: SseListener; type: string }[],
+): void {
+  const onSourceError = (event: MessageEvent<string>): void => {
+    if (handlers.onStreamError !== undefined && typeof event.data === "string") {
+      return;
+    }
+    handlers.onError?.(event);
+  };
+  source.addEventListener("error", onSourceError);
+  registered.push({ listener: onSourceError, type: "error" });
+  if (handlers.onStreamError !== undefined) {
+    const listener = (event: MessageEvent<string>): void => {
+      if (typeof event.data !== "string") {
+        return;
+      }
+      try {
+        const data: unknown = JSON.parse(event.data);
+        handlers.onStreamError?.(data as never);
+      } catch (error) {
+        handlers.onError?.(error);
+      }
+    };
+    source.addEventListener("error", listener);
+    registered.push({ listener, type: "error" });
+  }
+}

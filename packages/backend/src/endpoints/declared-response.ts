@@ -5,32 +5,35 @@ import { isRawOutput, json, type Endpoint } from "./endpoint.ts";
 function declaredShape(
   endpoint: Endpoint,
   value: Response,
-  declarations: { outputSchema: Schema<unknown> | null; rawEssence: string | null },
-): { schema: Schema<unknown> | null; rawEssence: string | null } {
+  declarations: { outputSchema: Schema<unknown> | null; rawEssences: readonly string[] },
+): { schema: Schema<unknown> | null; rawEssences: readonly string[] } {
   if (value.status === endpoint.status) {
-    return { rawEssence: declarations.rawEssence, schema: declarations.outputSchema };
+    return { rawEssences: declarations.rawEssences, schema: declarations.outputSchema };
   }
   const entry = endpoint.errors[value.status],
     declared = entry !== undefined && "schema" in entry ? entry.schema : entry;
   if (declared === undefined) {
-    return { rawEssence: null, schema: null };
+    return { rawEssences: [], schema: null };
   }
   if (isRawOutput(declared)) {
-    return { rawEssence: mediaEssence(declared.contentType), schema: null };
+    return {
+      rawEssences: declared.contentTypes.map((contentType) => mediaEssence(contentType)),
+      schema: null,
+    };
   }
-  return { rawEssence: null, schema: declared };
+  return { rawEssences: [], schema: declared };
 }
 
 export async function declaredResponse(
   endpoint: Endpoint,
   value: Response,
-  declarations: { outputSchema: Schema<unknown> | null; rawEssence: string | null },
+  declarations: { outputSchema: Schema<unknown> | null; rawEssences: readonly string[] },
 ): Promise<Response> {
   const failed = json(500, { error: "response_validation_failed" }),
-    { schema, rawEssence } = declaredShape(endpoint, value, declarations),
+    { schema, rawEssences } = declaredShape(endpoint, value, declarations),
     actual = mediaEssence(value.headers.get("content-type"));
-  if (rawEssence !== null) {
-    return actual === rawEssence ? value : failed;
+  if (rawEssences.length > 0) {
+    return rawEssences.includes(actual) ? value : failed;
   }
   if (schema === null || actual !== "application/json") {
     return failed;

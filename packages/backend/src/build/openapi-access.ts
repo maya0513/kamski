@@ -67,18 +67,24 @@ export function declaredResponseParts(
     const status = Number(statusText),
       unwrapped = "schema" in declared ? declared.schema : declared,
       description = "schema" in declared ? declared.description : statusDescription(status),
-      part: DeclaredResponsePart = isRawOutput(unwrapped)
-        ? { contentType: unwrapped.contentType, description, schema: {} }
-        : {
-            contentType: "application/json",
+      declaredParts: DeclaredResponsePart[] = isRawOutput(unwrapped)
+        ? unwrapped.contentTypes.map((contentType) => ({
+            contentType,
             description,
-            schema: schemaToJsonSchema(
-              unwrapped,
-              `its ${subject} schema for status ${status}`,
-              context,
-            ),
-          };
-    parts.set(status, [part]);
+            schema: {},
+          }))
+        : [
+            {
+              contentType: "application/json",
+              description,
+              schema: schemaToJsonSchema(
+                unwrapped,
+                `its ${subject} schema for status ${status}`,
+                context,
+              ),
+            },
+          ];
+    parts.set(status, declaredParts);
   }
   return parts;
 }

@@ -66,8 +66,12 @@ const INTERNAL_ERROR_SCHEMA: JsonSchema = {
 };
 
 function sseEventsSchema(output: SseOutput, context: string): JsonSchema {
+  const entries: [string, Schema<unknown>][] = Object.entries(output.events);
+  if (output.error !== undefined) {
+    entries.push(["error", output.error]);
+  }
   return {
-    oneOf: Object.entries(output.events).map(([name, schema]) => ({
+    oneOf: entries.map(([name, schema]) => ({
       properties: {
         data: schemaToJsonSchema(schema, `its sse event "${name}" schema`, context),
         event: { const: name },
@@ -120,26 +124,30 @@ function securityFor(
   return security;
 }
 
-function successPart(endpoint: RouteEntry["endpoint"], context: string): DeclaredResponsePart {
+function successParts(endpoint: RouteEntry["endpoint"], context: string): DeclaredResponsePart[] {
   if (isSseOutput(endpoint.output)) {
-    return {
-      contentType: "text/event-stream",
-      description: statusDescription(endpoint.status),
-      schema: sseEventsSchema(endpoint.output, context),
-    };
+    return [
+      {
+        contentType: "text/event-stream",
+        description: statusDescription(endpoint.status),
+        schema: sseEventsSchema(endpoint.output, context),
+      },
+    ];
   }
   if (isRawOutput(endpoint.output)) {
-    return {
-      contentType: endpoint.output.contentType,
+    return endpoint.output.contentTypes.map((contentType) => ({
+      contentType,
       description: statusDescription(endpoint.status),
       schema: {},
-    };
+    }));
   }
-  return {
-    contentType: "application/json",
-    description: statusDescription(endpoint.status),
-    schema: schemaToJsonSchema(endpoint.output, "its output schema", context),
-  };
+  return [
+    {
+      contentType: "application/json",
+      description: statusDescription(endpoint.status),
+      schema: schemaToJsonSchema(endpoint.output, "its output schema", context),
+    },
+  ];
 }
 
 function addFrameworkParts(args: {

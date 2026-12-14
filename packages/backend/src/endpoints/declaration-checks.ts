@@ -202,28 +202,6 @@ export function assertFilePlacement(
   }
 }
 
-export function assertSseDeclaration(output: SseOutput, method: string, context: string): void {
-  if (method !== "GET") {
-    throw new TypeError(
-      `${context} declares sse events: sse endpoints must use GET, because clients subscribe with EventSource`,
-    );
-  }
-  const entries = Object.entries(output.events);
-  if (entries.length === 0) {
-    throw new TypeError(
-      `${context} declares sse with no events: declare at least one event schema`,
-    );
-  }
-  for (const [name, schema] of entries) {
-    if (typeof (schema as { run?: unknown }).run !== "function") {
-      throw new TypeError(`${context} declares sse event "${name}" that is not a schema`);
-    }
-    const description = describedSchema(`its sse event "${name}" schema`, schema, context);
-    assertCoercePlacement("output", description, context);
-    assertFilePlacement("events", description, context);
-  }
-}
-
 export interface BodyFieldShape {
   array?: boolean;
   kind?: string;

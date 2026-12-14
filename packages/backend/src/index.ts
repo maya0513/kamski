@@ -32,7 +32,9 @@ export type {
   RuntimeAccess,
   RuntimeInputSpec,
   SseEndpointOptions,
+  SseErrorData,
   SseEventOf,
+  SseOptions,
   SseOutput,
   Validated,
   WithResponse,
@@ -60,11 +62,17 @@ export {
   sseResponse,
   typedSseResponse,
 } from "./sse.ts";
-export type { SseEvent, SseStream } from "./sse.ts";
+export type { SseEvent, SseStream, TypedSseOptions } from "./sse.ts";
 export { createD1SessionStore } from "./d1.ts";
 export type { D1BatchResult, D1DatabaseLike, D1PreparedStatementLike, D1Value } from "./d1.ts";
 export { createSessionManager, CSRF_TOKEN_HEADER } from "./session.ts";
-export type { Session, SessionContext, SessionManager, SessionManagerOptions } from "./session.ts";
+export type {
+  Session,
+  SessionContext,
+  SessionManager,
+  SessionManagerOptions,
+  SessionVersionOptions,
+} from "./session.ts";
 export { resolveSessionCookieOptions } from "./session-cookies.ts";
 export type {
   ResolvedSessionCookieOptions,

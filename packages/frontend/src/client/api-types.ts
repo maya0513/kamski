@@ -1,4 +1,4 @@
-import type { BodyFieldShape, Infer, Schema, SseOutput } from "@kamski-js/backend";
+import type { BodyFieldShape, Infer, Schema, SseErrorData, SseOutput } from "@kamski-js/backend";
 
 type SchemaOutputOf<X> = X extends { readonly kamskiMultipart: true; readonly schema?: infer S }
   ? SchemaOutputOf<S>
@@ -27,10 +27,19 @@ export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O 
   : unknown;
 
 type SseEventMapOf<E> = E extends { readonly __types?: { output: infer O } }
-  ? O extends SseOutput<infer Ev>
+  ? O extends SseOutput<infer Ev, infer _Err>
     ? Ev
     : never
   : never;
+
+type SseErrorSchemaOf<E> = E extends { readonly __types?: { output: infer O } }
+  ? O extends { readonly error: infer Err }
+    ? Err
+    : never
+  : never;
+
+export type ApiCallStreamError<E> =
+  SseErrorSchemaOf<E> extends Schema<infer T> ? (unknown extends T ? SseErrorData : T) : never;
 
 export type ApiCallEvents<E> =
   SseEventMapOf<E> extends Record<string, Schema<unknown>>
@@ -38,8 +47,12 @@ export type ApiCallEvents<E> =
     : never;
 
 export type SseHandlersOf<E> = {
-  [K in keyof ApiCallEvents<E>]?: (data: ApiCallEvents<E>[K]) => void;
-} & { onError?(error: unknown): void };
+  [K in keyof ApiCallEvents<E> | "onError" | "onStreamError"]?: K extends "onError"
+    ? (error: unknown) => void
+    : K extends "onStreamError"
+      ? (data: ApiCallStreamError<E>) => void
+      : (data: ApiCallEvents<E>[K & keyof ApiCallEvents<E>]) => void;
+};
 
 export type SseKeyOf<Map> = {
   [K in keyof Map]: ApiCallEvents<Map[K]> extends never ? never : K;
