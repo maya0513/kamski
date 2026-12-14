@@ -50,7 +50,8 @@ export interface CsrfMirrorOptions {
 
 export function mirrorCsrfCookie(fetchFn: TestFetch, options?: CsrfMirrorOptions): TestFetch {
   const cookieName = options?.csrfCookieName ?? DEFAULT_CSRF_COOKIE_NAME,
-    prefix = `${cookieName}=`;
+    prefix = `${cookieName}=`,
+    keepSecure = cookieName.startsWith("__Host-") || cookieName.startsWith("__Secure-");
   return async (url: string, init?: RequestInit): Promise<Response> => {
     const response = await fetchFn(url, init);
     if (typeof document !== "undefined") {
@@ -64,7 +65,7 @@ export function mirrorCsrfCookie(fetchFn: TestFetch, options?: CsrfMirrorOptions
         const semi = setCookie.indexOf(";"),
           pair = semi === -1 ? setCookie : setCookie.slice(0, semi);
         if (pair.startsWith(prefix)) {
-          document.cookie = setCookie.replace(/;\s*secure(?=;|$)/iu, "");
+          document.cookie = keepSecure ? setCookie : setCookie.replace(/;\s*secure(?=;|$)/iu, "");
         }
       }
     }

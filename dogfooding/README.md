@@ -61,7 +61,7 @@ deliberate.
 
 | Feature | Where it is exercised |
 | --- | --- |
-| CSP custom directives | `articles` (`frame-ancestors`, `img-src`), `catalog` (`img-src` with `blob:`, `worker-src`), `library` (`frame-ancestors`); nonce scripts under the default policy in `live`, checked in the browser suite |
+| CSP custom directives | `articles` (`frame-ancestors`, `img-src`), `catalog` (`img-src` with `blob:`, `worker-src`, value-less `block-all-mixed-content`), `library` (`frame-ancestors`); nonce scripts under the default policy in `live`, checked in the browser suite |
 | `csp: false` | `upload` |
 | `SameSite=Strict` and `__Host-` cookies | `admin` session and CSRF cookies, asserted in the browser cookie store and the smokes |
 | `previousSecrets` (secret rotation) | `shop`, `admin`, `library` via `SESSION_SECRET_PREVIOUS`, with rotation tests; `live` and `upload` declare no previous secret |
