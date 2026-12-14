@@ -50,6 +50,7 @@ export default endpoint(
       name: user.name,
       role: user.role,
       userId: user.id,
+      version: user.authVersion,
     });
     return withResponse(
       { name: user.name, role: user.role },

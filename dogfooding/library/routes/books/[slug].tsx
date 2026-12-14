@@ -55,8 +55,8 @@ export default function BookPage(props: LoadProps<typeof load>) {
       <p>{book.summary}</p>
       <BookActions slug={book.slug} />
       <p>
-        Availability as of {props.generatedAt}. This page is cached with the tag "books"; borrowing,
-        returning, and reserving invalidate it.
+        Availability as of {props.generatedAt}. This page is cached with the tags "books" and
+        "book:{book.slug}"; borrowing, returning, and reserving invalidate both.
       </p>
     </main>
   );

@@ -19,6 +19,7 @@ import {
   type DeclaredResponsePart,
 } from "./openapi-access.ts";
 import { parametersFrom, schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
+import type { Schema } from "../validation/schema.ts";
 
 export { schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
 
@@ -250,7 +251,7 @@ export function generateOpenApi(
       operation.security = [security];
     }
     const parts = new Map<number, DeclaredResponsePart[]>([
-      [endpoint.status, [successPart(endpoint, context)]],
+      [endpoint.status, successParts(endpoint, context)],
     ]);
     mergeResponseParts(parts, declaredResponseParts(endpoint.errors, "error", context));
     mergeResponseParts(parts, access.responseParts);

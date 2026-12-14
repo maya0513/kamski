@@ -24,6 +24,7 @@ describe("scaffoldProject", () => {
       "tsconfig.json",
       "kamski.config.ts",
       "kamski.content.ts",
+      join("components", "Greeting.tsx"),
       join("routes", "index.tsx"),
       join("routes", "now.tsx"),
       join("routes", "posts", "[slug].tsx"),
@@ -95,7 +96,7 @@ describe("scaffoldProject", () => {
   it("accepts an existing empty directory", async () => {
     const parent = await tempParent();
     await mkdir(join(parent, "empty-app"));
-    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(13);
+    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(14);
   });
 
   it("refuses a non-empty existing directory", async () => {
@@ -189,6 +190,7 @@ describe("scaffoldProject template contents", () => {
         "routes/**/*",
         "endpoints/**/*",
         "islands/**/*",
+        "components/**/*",
         "feeds/**/*",
         "messages/**/*",
         ".kamski/**/*",
@@ -199,7 +201,10 @@ describe("scaffoldProject template contents", () => {
         'import { defineConfig } from "@kamski-js/frontend";\n\nexport default defineConfig({ title: "my-app" });\n',
     );
     await expect(readFile(join(root, "routes", "index.tsx"), "utf8")).resolves.toBe(
-      'export default function Home() {\n  return (\n    <main>\n      <h1>Welcome to kamski</h1>\n      <p>Edit routes/index.tsx to start building.</p>\n      <p>Open <a href="/now">/now</a> for a page rendered on the server.</p>\n      <p>Open <a href="/posts/hello">/posts/hello</a> for a page enumerated from the posts content collection at build time.</p>\n    </main>\n  );\n}\n',
+      'import { Greeting } from "../components/Greeting.tsx";\n\nexport default function Home() {\n  return (\n    <main>\n      <h1>Welcome to kamski</h1>\n      <Greeting name="kamski" />\n      <p>Edit routes/index.tsx to start building.</p>\n      <p>Open <a href="/now">/now</a> for a page rendered on the server.</p>\n      <p>Open <a href="/posts/hello">/posts/hello</a> for a page enumerated from the posts content collection at build time.</p>\n    </main>\n  );\n}\n',
+    );
+    await expect(readFile(join(root, "components", "Greeting.tsx"), "utf8")).resolves.toBe(
+      "export function Greeting(props: { name: string }) {\n  return <p>Hello, {props.name}.</p>;\n}\n",
     );
     await expect(readFile(join(root, "routes", "now.tsx"), "utf8")).resolves.toBe(
       'export const mode = "ssr";\n\nexport function load() {\n  return { now: new Date().toISOString() };\n}\n\nexport default function Now(props: { now: string }) {\n  return (\n    <main>\n      <h1>Now</h1>\n      <p>Rendered on the server at {props.now}</p>\n    </main>\n  );\n}\n',

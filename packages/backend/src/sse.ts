@@ -82,9 +82,31 @@ function sseHeaders(): Headers {
   });
 }
 
+type NextOutcome<T> =
+  | { chunk: string | null; kind: "close" }
+  | { error: unknown; kind: "error" }
+  | { kind: "value"; value: T };
+
+async function nextOutcome<T>(
+  iterator: AsyncIterator<T>,
+  onThrow: ((error: unknown) => string | null) | undefined,
+): Promise<NextOutcome<T>> {
+  try {
+    const next = await iterator.next();
+    return next.done === true
+      ? { chunk: null, kind: "close" }
+      : { kind: "value", value: next.value };
+  } catch (error) {
+    return onThrow === undefined
+      ? { error, kind: "error" }
+      : { chunk: onThrow(error), kind: "close" };
+  }
+}
+
 function streamEvents<T>(
   iterator: AsyncIterator<T>,
   toChunk: (item: T) => string | null,
+  onThrow?: (error: unknown) => string | null,
 ): Response {
   const stream = new ReadableStream<Uint8Array>({
     cancel: async (): Promise<void> => {
@@ -92,12 +114,19 @@ function streamEvents<T>(
     },
     pull: async (controller): Promise<void> => {
       for (;;) {
-        const next = await iterator.next();
-        if (next.done === true) {
+        const outcome = await nextOutcome(iterator, onThrow);
+        if (outcome.kind === "error") {
+          controller.error(outcome.error);
+          return;
+        }
+        if (outcome.kind === "close") {
+          if (outcome.chunk !== null) {
+            controller.enqueue(encoder.encode(outcome.chunk));
+          }
           controller.close();
           return;
         }
-        const chunk = toChunk(next.value);
+        const chunk = toChunk(outcome.value);
         if (chunk !== null) {
           controller.enqueue(encoder.encode(chunk));
           return;

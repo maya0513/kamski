@@ -1,6 +1,6 @@
 import type { LoadContext, LoadProps } from "@kamski-js/frontend";
 import { articlePage } from "../../data.ts";
-import { ArticleList, PaginationNav } from "../../lib/article-list.ts";
+import { ArticleList, PaginationNav } from "../../components/ArticleList.tsx";
 import { localizedPath, t, type Locale } from "../../.kamski/i18n.ts";
 
 export const mode = "ssg";

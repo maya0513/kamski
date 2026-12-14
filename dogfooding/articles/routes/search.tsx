@@ -1,6 +1,6 @@
 import { redirect, type LoadContext, type LoadProps } from "@kamski-js/frontend";
 import { searchArticles } from "../data.ts";
-import { ArticleList } from "../lib/article-list.ts";
+import { ArticleList } from "../components/ArticleList.tsx";
 import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
 
 export const mode = "ssr";

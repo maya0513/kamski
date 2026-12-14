@@ -10,6 +10,7 @@ export interface AppCtx {
   users: User[];
   verifyPassword(user: User | undefined, password: string): Promise<boolean>;
   posts: PhotoPost[];
+  photoBytes: Map<string, { bytes: Uint8Array; format: "jpeg" | "png" }>;
   counters: { nextBatchSeq: number; nextPostSeq: number };
 }
 
@@ -18,6 +19,7 @@ export function createCtx(env?: unknown): AppCtx {
   return {
     loginRateLimiter: createLoginRateLimiter(),
     counters: { nextBatchSeq: 1, nextPostSeq: seedPosts.length + 1 },
+    photoBytes: new Map(),
     posts: seedPosts.map((post) => ({ ...post })),
     sessions,
     users: users.map((user) => ({ ...user })),

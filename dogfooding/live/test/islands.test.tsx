@@ -183,6 +183,14 @@ describe("ChannelFeed island", () => {
     gate.emit("error", "");
     await flush();
     expect(container.textContent).toContain("browser will retry from the last event");
+    gate.emit(
+      "error",
+      JSON.stringify({ code: "stream_error", message: "the gate channel dropped" }),
+    );
+    await flush();
+    expect(container.textContent).toContain(
+      "stream error: the gate channel dropped; the browser will retry",
+    );
     const buttons = [...container.querySelectorAll("button")];
     buttons.find((button) => button.textContent === "Reconnect this channel")?.click();
     await flush();

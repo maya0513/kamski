@@ -42,6 +42,7 @@ export function recordPost(
     width: info.width,
   };
   ctx.counters.nextPostSeq += 1;
+  ctx.photoBytes.set(post.id, { bytes, format: info.format });
   ctx.posts.push(post);
   return post;
 }

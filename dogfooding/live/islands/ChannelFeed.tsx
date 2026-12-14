@@ -44,6 +44,9 @@ export function ChannelFeed() {
         onError: () => {
           setConnection("connection lost; the browser will retry from the last event");
         },
+        onStreamError: (data) => {
+          setConnection(`stream error: ${data.message}; the browser will retry`);
+        },
       },
       { params: { channel }, query: { since: String(lastSeq.current) } },
     );

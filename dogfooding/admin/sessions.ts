@@ -1,7 +1,7 @@
 import type { SessionStore } from "@kamski-js/backend";
 import { createSqliteSessionStore } from "@kamski-js/backend/sqlite";
 import { join } from "node:path";
-import type { Role } from "./data.ts";
+import type { Role, User } from "./data.ts";
 import { createDeferredSessions } from "./deferred-sessions.ts";
 import { sessionSecretSpec } from "./secrets.ts";
 

@@ -14,10 +14,33 @@ type SchemaInputOf<X> = X extends { readonly kamskiMultipart: true; readonly sch
       : I
     : SchemaOutputOf<X>;
 
+type AllOptional<T> =
+  T extends Record<string, unknown> ? (Partial<T> extends T ? true : false) : false;
+
+type RequiredInputPart<S> = {
+  [
+    K in keyof S as unknown extends SchemaInputOf<S[K]>
+      ? never
+      : AllOptional<SchemaInputOf<S[K]>> extends true
+        ? never
+        : K
+  ]: SchemaInputOf<S[K]>;
+};
+
+type OptionalInputPart<S> = {
+  [
+    K in keyof S as unknown extends SchemaInputOf<S[K]>
+      ? never
+      : AllOptional<SchemaInputOf<S[K]>> extends true
+        ? K
+        : never
+  ]?: SchemaInputOf<S[K]>;
+};
+
+type Flatten<T> = { [K in keyof T]: T[K] };
+
 export type ApiCallInput<E> = E extends { readonly __types?: { input: infer S } }
-  ? {
-      [K in keyof S as unknown extends SchemaInputOf<S[K]> ? never : K]: SchemaInputOf<S[K]>;
-    }
+  ? Flatten<RequiredInputPart<S> & OptionalInputPart<S>>
   : Record<string, never>;
 
 export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O } }
@@ -88,6 +111,7 @@ export interface ApiRouteData {
 export interface ApiRequestInput {
   params?: Record<string, unknown>;
   query?: Record<string, unknown>;
+  headers?: Record<string, unknown>;
   body?: unknown;
 }
 

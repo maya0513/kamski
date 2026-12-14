@@ -3,6 +3,7 @@ import { endpoint, sse, v } from "@kamski-js/backend";
 import {
   createApiClient,
   type ApiCallEvents,
+  type ApiCallStreamError,
   type ApiCallOutput,
   type ApiClient,
   type ApiEventSource,
@@ -242,6 +243,10 @@ describe("api client sse types", () => {
       ApiCallEvents<EventsMap["GET /api/events"]>
     >();
     expectTypeOf<ApiCallOutput<EventsMap["GET /api/events"]>>().toEqualTypeOf<never>();
+    expectTypeOf<ApiCallStreamError<EventsMap["GET /api/events"]>>().toExtend<{
+      code: string;
+      message: string;
+    }>();
   });
 
   it("types subscribe handlers per event name", () => {

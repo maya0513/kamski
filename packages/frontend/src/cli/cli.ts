@@ -66,34 +66,22 @@ async function run(argv: string[]): Promise<number> {
   }
   const [command, ...args] = argv;
   if (command === "new") {
-    const [name, extra] = args;
-    if (name === undefined) {
-      console.error(`kamski new requires a project name\n${USAGE}`);
-      return 1;
-    }
-    if (extra !== undefined) {
-      console.error(`unexpected argument: ${extra}\n${USAGE}`);
-      return 1;
-    }
-    const { scaffoldProject } = await import("./scaffold.ts");
-    const files = await scaffoldProject(name, resolve("."));
-    for (const file of files) {
-      console.log(`created ${name}/${file}`);
-    }
-    console.log(`done: cd ${name} && pnpm install && pnpm dev`);
-    return 0;
+    return runNew(args);
   }
-  if (command !== "build" && command !== "dev" && command !== "start") {
+  if (command !== "build" && command !== "check" && command !== "dev" && command !== "start") {
     console.error(`unknown command: ${command}\n${USAGE}`);
     return 1;
   }
-  const parsed = parseArgs(args, command !== "build");
+  const parsed = parseArgs(args, command === "dev" || command === "start");
   if (typeof parsed === "string") {
     console.error(`${parsed}\n${USAGE}`);
     return 1;
   }
   const root = resolve(parsed.root ?? "."),
     options = parsed.port === undefined ? undefined : { port: parsed.port };
+  if (command === "check") {
+    return runCheck(root);
+  }
   if (command === "dev") {
     const { startDevServer } = await import("../dev/dev.ts");
     const server = await startDevServer(root, options);

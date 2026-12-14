@@ -32,7 +32,7 @@ describe("resume parsing", () => {
   it("accepts a non-negative integer and ignores anything else", () => {
     expect(parseLastEventId("7")).toBe(7);
     expect(parseLastEventId("0")).toBe(0);
-    expect(parseLastEventId(null)).toBe(0);
+    expect(parseLastEventId(undefined)).toBe(0);
     expect(parseLastEventId("")).toBe(0);
     expect(parseLastEventId("-1")).toBe(0);
     expect(parseLastEventId("1.5")).toBe(0);
@@ -111,19 +111,18 @@ describe("channel event streams", () => {
     const reader = dropped.body.getReader();
     const decoder = new TextDecoder();
     let text = "";
-    await expect(
-      (async () => {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) {
-            return;
-          }
-          text += decoder.decode(value, { stream: true });
-        }
-      })(),
-    ).rejects.toThrow();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
     expect(text).toContain("Legacy roster feed connected");
     expect(text).toContain("about to drop");
+    expect(text).toContain("event: error");
+    expect(text).toContain('"code":"stream_error"');
+    expect(text).toContain("the legacy channel dropped");
     const resumed = await app.dispatch(eventRequest("/api/channels/legacy/events", "2"));
     const recovered = await readUntil(resumed, "still listening");
     expect(recovered).not.toContain("about to drop");

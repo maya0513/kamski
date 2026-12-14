@@ -28,6 +28,7 @@ export default endpoint(
     }
     const previous = user.role;
     user.role = input.body.role;
+    user.authVersion += 1;
     recordAudit(
       ctx,
       { id: session.data.userId, role: session.data.role },

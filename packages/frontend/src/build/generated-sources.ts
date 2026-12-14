@@ -126,6 +126,8 @@ export interface ServerModuleRef {
   key: string;
   file: string;
   markdown?: boolean;
+  markdownFiles?: Record<string, string>;
+  markdownI18n?: { defaultLocale: string; missingContent: "notFound" | "fallback" } | undefined;
 }
 
 export function moduleImportLines(args: {
@@ -133,11 +135,22 @@ export function moduleImportLines(args: {
   root: string;
   routesDir: string;
 }): string[] {
-  return args.modules.map((mod, i) =>
-    mod.markdown === true
-      ? `import mdSrc${i} from ${JSON.stringify(`${join(args.root, args.routesDir, mod.file)}?raw`)};`
-      : `import * as mod${i} from ${JSON.stringify(join(args.root, args.routesDir, mod.file))};`,
-  );
+  return args.modules.flatMap((mod, i) => {
+    if (mod.markdown !== true) {
+      return [
+        `import * as mod${i} from ${JSON.stringify(join(args.root, args.routesDir, mod.file))};`,
+      ];
+    }
+    if (mod.markdownFiles === undefined) {
+      return [
+        `import mdSrc${i} from ${JSON.stringify(`${join(args.root, args.routesDir, mod.file)}?raw`)};`,
+      ];
+    }
+    return Object.entries(mod.markdownFiles).map(
+      ([locale, file]) =>
+        `import mdSrc${i}_${locale.replaceAll(/[^A-Za-z0-9]/gu, "_")} from ${JSON.stringify(`${join(args.root, args.routesDir, file)}?raw`)};`,
+    );
+  });
 }
 
 export function islandImportLines(islandFiles: readonly string[], islandsAbsDir: string): string[] {
@@ -181,11 +194,21 @@ export function modulesRecordLines(modules: readonly ServerModuleRef[]): string[
   return [
     "// 集約は routeModule を通す。load と getStaticPaths はアプリの Ctx で型検査され、残りの宣言は読み込み時に検証される。",
     "const modules: Record<string, RouteModule> = {",
-    ...modules.map((mod, i) =>
-      mod.markdown === true
-        ? `  ${JSON.stringify(mod.key)}: markdownRoute(mdSrc${i}, ${JSON.stringify(mod.file)}),`
-        : `  ${JSON.stringify(mod.key)}: routeModule<AppCtx>(mod${i}),`,
-    ),
+    ...modules.map((mod, i) => {
+      if (mod.markdown !== true) {
+        return `  ${JSON.stringify(mod.key)}: routeModule<AppCtx>(mod${i}),`;
+      }
+      if (mod.markdownFiles === undefined || mod.markdownI18n === undefined) {
+        return `  ${JSON.stringify(mod.key)}: markdownRoute(mdSrc${i}, ${JSON.stringify(mod.file)}),`;
+      }
+      const sources = Object.entries(mod.markdownFiles)
+        .map(
+          ([locale, file]) =>
+            `{ file: ${JSON.stringify(file)}, locale: ${JSON.stringify(locale)}, source: mdSrc${i}_${locale.replaceAll(/[^A-Za-z0-9]/gu, "_")} }`,
+        )
+        .join(", ");
+      return `  ${JSON.stringify(mod.key)}: localizedMarkdownRoute([${sources}], ${JSON.stringify(mod.markdownI18n)}),`;
+    }),
     "};",
     "export const pageModes: Record<string, RenderMode> = {};",
   ];

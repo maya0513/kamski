@@ -204,6 +204,13 @@ export async function writeServerEntry(args: {
       pageCacheFile: join(args.workDir, "page-cache.ts"),
       pageCacheGeneration: args.pageCacheGeneration ?? pageCacheGenerationId(),
       pages: args.pages,
+      i18n:
+        args.config.i18n === undefined
+          ? undefined
+          : {
+              defaultLocale: args.config.i18n.defaultLocale,
+              missingContent: args.config.i18n.missingContent,
+            },
       root: args.root,
       routesDir: args.config.routesDir,
       serverFile: args.backendInputs.serverFile,

@@ -22,7 +22,7 @@ export default endpoint(
     if (!result.ok) {
       return json(result.status, { error: result.error });
     }
-    await invalidatePageCache(["books"]);
+    await invalidatePageCache(["books", `book:${result.value.bookSlug}`]);
     return loanView(result.value, ctx.books, ctx.today());
   },
 );

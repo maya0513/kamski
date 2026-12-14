@@ -46,7 +46,8 @@ export default endpoint(
         title: input.body.title,
       },
       input.body.photo,
-      info,
+      photo.info,
+      photo.bytes,
       session.data.name,
     );
     return postReceipt(post);

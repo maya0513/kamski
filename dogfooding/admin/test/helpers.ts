@@ -92,6 +92,7 @@ export async function directSession(app: TestApp, email: string): Promise<Logged
     name: user.name,
     role: user.role,
     userId: user.id,
+    version: user.authVersion,
   });
   return {
     cookie: setCookie.split(";")[0] as string,

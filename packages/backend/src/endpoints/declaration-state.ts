@@ -9,6 +9,7 @@ import {
   type Endpoint,
 } from "./endpoint.ts";
 import { mediaEssence } from "../media-type.ts";
+import { headerFieldNames } from "./declaration-checks.ts";
 
 const EMPTY_KEYS: ReadonlySet<string> = new Set();
 
@@ -17,9 +18,10 @@ export interface DeclarationState {
   hasDeps: boolean;
   ok: boolean;
   outputKind: "raw" | "schema" | "sse";
+  headerNames: readonly string[];
   outputSchema: Schema<unknown> | null;
   queryArrayKeys: ReadonlySet<string>;
-  rawEssence: string | null;
+  rawEssences: readonly string[];
   required: boolean;
 }
 

@@ -1,6 +1,7 @@
 import { marked } from "marked";
 import { h, type ComponentType } from "preact";
-import { assertPageMeta, type RouteModule } from "../routing/manifest.ts";
+import { notFound } from "../routing/load.ts";
+import { assertPageMeta, type PageMeta, type RouteModule } from "../routing/manifest.ts";
 
 export interface Frontmatter {
   data: Record<string, unknown>;
@@ -216,12 +217,18 @@ export function renderMarkdown(body: string): string {
     );
 }
 
-export function markdownRoute(source: string, file?: string): RouteModule {
+export interface MarkdownRouteModule extends RouteModule {
+  title?: string;
+  meta?: PageMeta;
+  data: Record<string, unknown>;
+}
+
+export function markdownRoute(source: string, file?: string): MarkdownRouteModule {
   const { data, body } = parseFrontmatter(source, file);
   const html = renderMarkdown(body);
   const MarkdownPage: ComponentType<Record<string, unknown>> = () =>
     h("div", { dangerouslySetInnerHTML: { __html: html } });
-  const mod: RouteModule = { data, default: MarkdownPage };
+  const mod: MarkdownRouteModule = { data, default: MarkdownPage };
   if (data.title !== undefined) {
     if (typeof data.title !== "string") {
       throw new TypeError(`frontmatter: title must be a string (${whereOf(file)})`);

@@ -6,7 +6,7 @@ import {
 } from "@kamski-js/frontend/testing";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
-import { pageHref } from "../lib/article-list.ts";
+import { pageHref } from "../components/ArticleList.tsx";
 import middleware from "../routes/_middleware.ts";
 import ArticlesPage, {
   getStaticPaths as pagePaths,

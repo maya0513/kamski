@@ -68,6 +68,7 @@ export type Method = "DELETE" | "GET" | "HEAD" | "OPTIONS" | "PATCH" | "POST" | 
 export interface InputSpec {
   params?: Schema<unknown>;
   query?: Schema<unknown>;
+  headers?: Schema<unknown>;
   body?: Schema<unknown> | MultipartBody<Schema<unknown>>;
 }
 
@@ -190,15 +191,7 @@ export function isEndpoint(value: unknown): value is Endpoint {
   );
 }
 
-const METHODS: ReadonlySet<string> = new Set([
-  "DELETE",
-  "GET",
-  "HEAD",
-  "OPTIONS",
-  "PATCH",
-  "POST",
-  "PUT",
-]);
+const METHODS: ReadonlySet<string> = new Set("DELETE GET HEAD OPTIONS PATCH POST PUT".split(" "));
 
 function assertDeclaration(options: unknown): void {
   if (typeof options !== "object" || options === null) {

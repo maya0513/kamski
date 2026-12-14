@@ -105,7 +105,7 @@ deterministic; production runs use the real date. Endpoint tests run
 the real endpoint declarations through the backend dispatcher
 in-process, island tests stub `fetch` into the same dispatcher, and
 the cache test binds a memory page-cache store and verifies that
-borrowing invalidates the `books` tag while a failed borrow does not.
+borrowing invalidates the `books` and `book:<slug>` tags while a failed borrow does not. The clock reaches circulation through `ctx.today()`, the context carrying the app's time source.
 The smoke scripts under `smoke/` are coarser checks against a started
 Node server, a real workerd process, and celld.
 

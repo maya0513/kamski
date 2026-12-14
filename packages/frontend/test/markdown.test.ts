@@ -1,7 +1,13 @@
 import { h } from "preact";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vite-plus/test";
-import { markdownRoute, parseFrontmatter, renderMarkdown } from "../src/render/markdown.ts";
+import {
+  localizedMarkdownRoute,
+  markdownRoute,
+  parseFrontmatter,
+  renderMarkdown,
+} from "../src/render/markdown.ts";
+import { isNotFoundResult, type LoadContext } from "../src/routing/load.ts";
 
 describe("parseFrontmatter", () => {
   it("treats a source without frontmatter as all body", () => {

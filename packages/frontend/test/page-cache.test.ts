@@ -25,16 +25,14 @@ describe("PageCache", () => {
   });
 
   it("misses unknown keys", () => {
-    const cache = new PageCache<string>();
-    expect(cache.get("nope", 0)).toBeUndefined();
+    expect(new PageCache<string>().get("nope", 0)).toBeUndefined();
   });
 
   it("overwrites an existing key", () => {
     const cache = new PageCache<string>();
     cache.set("k", "a", { now: 0, tags: [], ttlMs: 1000 });
     cache.set("k", "b", { now: 0, tags: [], ttlMs: 1000 });
-    expect(cache.get("k", 10)).toBe("b");
-    expect(cache.size).toBe(1);
+    expect([cache.get("k", 10), cache.size]).toEqual(["b", 1]);
   });
 
   it("invalidates entries by tag and keeps the others", () => {

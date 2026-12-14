@@ -1,10 +1,15 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { openapiArg, writeOpenApiDocument } from "../src/build/build-helpers.ts";
-import { assertDiscoveryModule, generateClientModuleEarly } from "../src/build/client-module.ts";
+import {
+  assertDiscoveryModule,
+  checkClientFreshness,
+  expectedClientSource,
+  generateClientModuleEarly,
+} from "../src/build/client-module.ts";
 import { resolveConfig } from "../src/config.ts";
 
 describe("generateClientModuleEarly", () => {

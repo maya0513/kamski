@@ -191,7 +191,7 @@ export function assertCoercePlacement(
 }
 
 export function assertFilePlacement(
-  where: "body" | "error responses" | "events" | "params" | "query",
+  where: "body" | "error responses" | "events" | "headers" | "params" | "query",
   description: SchemaDescription | undefined,
   context: string,
 ): void {

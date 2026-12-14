@@ -31,7 +31,13 @@ interface ServerEntrySourceArgs {
   appFile: string | null;
   notfoundFile: string | null;
   errorFile: string | null;
-  pages: { pattern: string; file: string; markdown?: boolean }[];
+  pages: {
+    pattern: string;
+    file: string;
+    markdown?: boolean;
+    markdownFiles?: Record<string, string>;
+  }[];
+  i18n?: { defaultLocale: string; missingContent: "notFound" | "fallback" } | undefined;
   layouts: { pattern: string; file: string }[];
   islandFiles: string[];
   islandsAbsDir: string;
@@ -101,7 +107,9 @@ function frameworkImportLines(
     "  type RuntimeStreamResult,",
     `} from ${JSON.stringify(args.frameworkInternal)};`,
     ...(args.pages.some((page) => page.markdown === true)
-      ? [`import { markdownRoute } from ${JSON.stringify(args.frameworkMarkdown)};`]
+      ? [
+          `import { localizedMarkdownRoute, markdownRoute } from ${JSON.stringify(args.frameworkMarkdown)};`,
+        ]
       : []),
   ];
 }
@@ -118,7 +126,14 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     };
   const modules: ServerModuleRef[] = args.pages.map((page) =>
     page.markdown === true
-      ? { key: page.pattern, file: page.file, markdown: true }
+      ? {
+          key: page.pattern,
+          file: page.file,
+          markdown: true,
+          ...(page.markdownFiles === undefined
+            ? {}
+            : { markdownFiles: page.markdownFiles, markdownI18n: args.i18n }),
+        }
       : { key: page.pattern, file: page.file },
   );
   if (args.notfoundFile !== null) {

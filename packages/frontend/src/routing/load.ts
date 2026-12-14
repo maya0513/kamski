@@ -23,16 +23,25 @@ export interface NotFoundResult {
   readonly kamskiLoadResult: "notfound";
 }
 
-export type LoadResult = object | RedirectResult | NotFoundResult;
+export interface CacheTaggedResult<P extends object = object> {
+  readonly [LOAD_RESULT_BRAND]: true;
+  readonly kamskiLoadResult: "cache-tags";
+  readonly props: P;
+  readonly tags: readonly string[];
+}
+
+export type LoadResult = object | RedirectResult | NotFoundResult | CacheTaggedResult;
 
 export type LoadFunction<Ctx = unknown, Locale extends string = string> = (
   context: LoadContext<Ctx, Locale>,
 ) => Promise<LoadResult> | LoadResult;
 
-export type LoadProps<F extends LoadFunction<never, never>> = Exclude<
-  Awaited<ReturnType<F>>,
-  RedirectResult | NotFoundResult
->;
+export type LoadProps<F extends LoadFunction<never, never>> =
+  Exclude<Awaited<ReturnType<F>>, RedirectResult | NotFoundResult> extends infer R
+    ? R extends CacheTaggedResult<infer P>
+      ? P
+      : R
+    : never;
 
 export interface PageCacheDeclaration {
   ttlSeconds: number;

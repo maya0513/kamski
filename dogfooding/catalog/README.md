@@ -15,7 +15,7 @@ What it exercises:
   subcategory references its parent category the same way, so the
   hierarchy is declared in content and resolved in `data.ts`
 - SSG pages with `getStaticPaths` through ctx: the home page with the
-  category tree, the product list, one page per product with a
+  category tree (the shared `components/CategoryTree.tsx`), the product list, one page per product with a
   category breadcrumb, and one page per category and subcategory
   (`routes/categories/[slug].tsx`) answering `notFound()` for unknown
   slugs

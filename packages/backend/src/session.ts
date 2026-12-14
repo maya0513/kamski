@@ -24,8 +24,8 @@ import {
 
 export const CSRF_TOKEN_HEADER = "x-csrf-token";
 
-const CSRF_FAILED_SCHEMA = v.object({ error: v.literal("csrf_failed") });
-const UNAUTHORIZED_SCHEMA = v.object({ error: v.literal("unauthorized") });
+const CSRF_FAILED_SCHEMA = v.object({ error: v.literal("csrf_failed") }),
+  UNAUTHORIZED_SCHEMA = v.object({ error: v.literal("unauthorized") });
 
 export interface Session<T> {
   id: string;
@@ -53,6 +53,7 @@ export interface SessionManagerOptions<T> {
   sameSite?: SessionSameSite;
   hostPrefix?: boolean;
   slidingExpiration?: boolean | SlidingExpirationOptions | undefined;
+  version?: SessionVersionOptions<T> | undefined;
 }
 
 export interface SessionManager<T> {
@@ -130,6 +131,7 @@ function assertSessionOptions<T>(options: SessionManagerOptions<T>): void {
   ) {
     throw new TypeError("ttlSeconds must be a positive finite number");
   }
+  assertSessionVersion(options.version);
 }
 
 function csrfRequirementFor<T>(
@@ -268,21 +270,21 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     sign,
     ttlSeconds: options.ttlSeconds,
   });
-  const updateExisting = async (
+  const updateExisting = createUpdateExisting(store);
+  const revalidateVersion = async (
     id: string,
     data: T,
-    ttlSeconds: number | undefined,
-  ): Promise<boolean> => {
-    if (store.updateIfPresent !== undefined) {
-      return store.updateIfPresent(id, data, { ttlSeconds });
-    }
-    const existing = await store.get(id);
-    if (existing === undefined || sessionEntryExpired(existing)) {
-      return false;
-    }
-    await store.set(id, data, { ttlSeconds });
-    return true;
-  };
+    expiresAt: number | undefined,
+  ): Promise<T | null> =>
+    revalidateData({
+      data,
+      expiresAt,
+      id,
+      store,
+      ttlSeconds: options.ttlSeconds,
+      updateExisting,
+      version: options.version,
+    });
   const readSession = async (request: Request): Promise<Session<T> | null> => {
     const id = await verifiedSessionId(request);
     if (id === null) {
@@ -290,6 +292,10 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     }
     const entry = await store.get(id);
     if (entry === undefined || sessionEntryExpired(entry)) {
+      return null;
+    }
+    const data = await revalidateVersion(id, entry.data, entry.expiresAt);
+    if (data === null) {
       return null;
     }
     const remainingMs = maxLifetimeMs === undefined ? undefined : capRemainingMs(id, maxLifetimeMs);
@@ -312,7 +318,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
         remainingMs === undefined
           ? sliding.ttlSeconds
           : Math.min(sliding.ttlSeconds, remainingMs / 1000);
-      if (!(await updateExisting(id, current.data, ttlSeconds))) {
+      if (!(await updateExisting(id, data, ttlSeconds))) {
         return null;
       }
       const maxAge = Math.floor(ttlSeconds),
@@ -322,9 +328,9 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
         ]);
       queueResponseSetCookie(request, sessionCookie);
       queueResponseSetCookie(request, csrfCookie);
-      return { data: current.data, id };
+      return { data, id };
     }
-    return { data: entry.data, id };
+    return { data, id };
   };
   const destroySessionById = async (
     id: string,

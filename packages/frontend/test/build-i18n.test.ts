@@ -12,6 +12,7 @@ describe("buildApp i18n fixture", () => {
     const app = await copyFixture("mini-i18n");
     const result = await buildApp(app);
     expect(result.written).toContain(join("dist", "index.html"));
+    await expectLocalizedAbout(app, result.written);
     expect(result.written).toContain(join("dist", "ja", "index.html"));
     expect(result.written).toContain(join("dist", "posts", "hello", "index.html"));
     expect(result.written).toContain(join("dist", "ja", "posts", "hello", "index.html"));
@@ -241,3 +242,15 @@ describe("i18n declaration errors", () => {
     expect(generated).toContain("winter");
   }, 60_000);
 });
+
+async function expectLocalizedAbout(app: string, written: string[]): Promise<void> {
+  expect(written).toContain(join("dist", "about", "index.html"));
+  expect(written).toContain(join("dist", "ja", "about", "index.html"));
+  const about = await readFile(join(app, "dist", "about", "index.html"), "utf8");
+  expect(about).toContain("<title>About this site</title>");
+  expect(about).toContain("Written in English.");
+  expect(about).toContain('hreflang="ja" href="https://example.com/ja/about"');
+  const jaAbout = await readFile(join(app, "dist", "ja", "about", "index.html"), "utf8");
+  expect(jaAbout).toContain("<title>このサイトについて</title>");
+  expect(jaAbout).toContain("日本語で書かれています。");
+}

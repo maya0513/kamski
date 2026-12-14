@@ -5,7 +5,7 @@ import {
   type SessionStoreEntry,
   type SessionStoreSetOptions,
 } from "@kamski-js/backend";
-import type { Role } from "./data.ts";
+import type { Role, User } from "./data.ts";
 import { createDeferredSessions } from "./deferred-sessions.ts";
 import { sessionSecretSpec } from "./secrets.ts";
 

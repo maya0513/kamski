@@ -3,6 +3,7 @@ export type Role = "admin" | "member" | "viewer";
 export type RecordStatus = "active" | "archived" | "paused";
 
 export interface User {
+  authVersion: number;
   email: string;
   id: string;
   name: string;
@@ -22,6 +23,7 @@ export interface ConsoleRecord {
 
 export const users: User[] = [
   {
+    authVersion: 1,
     email: "admin@console.example",
     id: "u-admin",
     name: "Alex Morgan",
@@ -31,6 +33,7 @@ export const users: User[] = [
     role: "admin",
   },
   {
+    authVersion: 1,
     email: "viewer@console.example",
     id: "u-viewer",
     name: "Robin Chen",
@@ -40,6 +43,7 @@ export const users: User[] = [
     role: "viewer",
   },
   {
+    authVersion: 1,
     email: "member@console.example",
     id: "u-member",
     name: "Jamie Park",

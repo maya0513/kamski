@@ -15,6 +15,8 @@ body_has "https://field-notes.example/articles/walking-the-ridge-line" /sitemap.
 status_is 200 /about
 body_has "About Field Notes" /about
 body_has "Markdown page" /about
+status_is 200 /ja/about
+body_has "Field Notes について" /ja/about
 status_is 404 /no-such-page
 body_has "404 — off the map" /no-such-page
 status_is 200 /articles/page/2

@@ -1,6 +1,6 @@
 import { endpoint, sse, v } from "@kamski-js/backend";
 import { channelMessages } from "../data.ts";
-import { resumeFrom, resumeRequirement } from "../lib/resume.ts";
+import { parseLastEventId, resumeFrom, resumeHeaders, streamError } from "../lib/resume.ts";
 
 const message = v.object({
   channel: v.string(),

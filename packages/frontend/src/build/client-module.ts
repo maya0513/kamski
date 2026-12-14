@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { BodyFieldShape } from "@kamski-js/backend";
@@ -18,7 +20,7 @@ export function clientModuleSource(args: {
 }): string {
   const lines: string[] = [
     "// kamski build が生成する型付きクライアント。手で編集しないこと。",
-    'import { createApiClient, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
+    'import { createApiClient, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiCallStreamError, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
   ];
   for (const [i, ep] of args.endpoints.entries()) {
     lines.push(`import type endpoint${i} from ${JSON.stringify(ep.absPath)};`);
@@ -35,6 +37,8 @@ export function clientModuleSource(args: {
     "export type Outputs = { [K in keyof EndpointMap]: ApiCallOutput<EndpointMap[K]> };",
     "",
     "export type Events = { [K in keyof EndpointMap]: ApiCallEvents<EndpointMap[K]> };",
+    "",
+    "export type StreamErrors = { [K in keyof EndpointMap]: ApiCallStreamError<EndpointMap[K]> };",
     "",
     "export function createClient(options?: ApiClientOptions): ApiClient<EndpointMap> {",
     "  return createApiClient<EndpointMap>([",
@@ -117,6 +121,20 @@ export function bodyLimitNotes(
   return notes;
 }
 
+export async function discoverEndpoints(args: {
+  workDir: string;
+  endpointsFiles: readonly string[];
+  endpointsAbsDir: string;
+  buildBundle: SsrBundleBuilder;
+}): Promise<DiscoveryEndpoint[]> {
+  const entry = join(args.workDir, "entry-discovery.ts");
+  await writeFileWithDirs(entry, discoveryEntrySource(args.endpointsFiles, args.endpointsAbsDir));
+  const outDir = join(args.workDir, "discovery");
+  await args.buildBundle(entry, outDir);
+  const mod: unknown = await import(pathToFileURL(join(outDir, "entry-discovery.js")).href);
+  return assertDiscoveryModule(mod).endpointList;
+}
+
 export async function generateClientModuleEarly(args: {
   workDir: string;
   endpointsFiles: readonly string[];
@@ -197,17 +215,6 @@ export async function writeClientModule(
   }
   await writeFileWithDirs(
     join(workDir, "client.ts"),
-    clientModuleSource({
-      endpoints: endpointList.map((ep) => ({
-        absPath: join(endpointsAbsDir, ep.file),
-        ...(ep.fields === undefined ? {} : { fields: ep.fields }),
-        ...(ep.undescribedBody ? { formUnavailable: true } : {}),
-        ...(ep.sse ? { sse: true } : {}),
-        key: `${ep.method} ${ep.path}`,
-        method: ep.method,
-        multipart: ep.multipart,
-        path: ep.path,
-      })),
-    }),
+    expectedClientSource(endpointList, endpointsAbsDir),
   );
 }
