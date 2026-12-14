@@ -106,7 +106,6 @@ for (const app of apps) {
 }
 
 const sharedModuleGroups: { apps: string[]; files: string[] }[] = [
-  { apps: ["shop", "live", "upload", "admin", "library"], files: ["deferred-sessions.ts", "env-secrets.ts"] },
   {
     apps: ["shop", "upload", "admin", "library"],
     files: ["login-rate-limit.ts", "passwords.ts"],

@@ -38,17 +38,6 @@ const deferredSessions = defineDeferredSessionManager<SessionData>({
 export const sessions = deferredSessions.sessions;
 
 export function bindSessionEnv(env: unknown): void {
-  if (boundStore === null) {
-    const db =
-      typeof env === "object" && env !== null
-        ? (env as { DB?: D1DatabaseLike }).DB
-        : undefined;
-    if (db === undefined) {
-      throw new Error(
-        "the DB d1 binding is missing from the worker env: declare cloudflare.d1Bindings in kamski.config.ts",
-      );
-    }
-    boundStore = createD1SessionStore<SessionData>(db);
-  }
+  deferredStore.bind(env);
   deferredSessions.bind(env);
 }

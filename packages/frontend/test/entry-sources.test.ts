@@ -150,7 +150,7 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
     expect(source).toContain('assertNoEndpointConflicts(["/"], backendRoutes);');
     expect(source).toContain("return dispatchRequest(backendRoutes, request, {");
-    expect(source).toContain('throw new Error("kamski server file must export createCtx");');
+    expect(source).toContain("const createCtxFactory = serverDeclaration.createCtx;");
     expect(source).toContain("export function bindEnv(env: unknown): void {");
     expect(source).toContain("ctxPromise = Promise.resolve()");
   });
