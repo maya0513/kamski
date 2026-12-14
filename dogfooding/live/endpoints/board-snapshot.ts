@@ -1,5 +1,5 @@
 import { defineEndpoint, raw } from "@kamski-js/backend";
-import { boardUpdates } from "../data.server.ts";
+import { boardUpdates } from "../server/data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export function boardSnapshot(ctx: Readonly<AppCtx>): string {

@@ -1,6 +1,6 @@
 import { definePage, type LoadContext, type PageProps, redirect } from "@kamski-js/frontend";
-import { sweepExpiredHolds } from "../circulation.server.ts";
-import { loanView, reservationView } from "../circulation-views.server.ts";
+import { sweepExpiredHolds } from "../server/circulation.ts";
+import { loanView, reservationView } from "../server/circulation-views.ts";
 import LoanActions from "../islands/LoanActions.tsx";
 import ReservationActions from "../islands/ReservationActions.tsx";
 import type { AppCtx } from "../kamski.server.ts";

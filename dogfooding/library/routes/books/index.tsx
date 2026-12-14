@@ -1,6 +1,6 @@
 import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
-import { sweepExpiredHolds } from "../../circulation.server.ts";
-import { filterBooks, type BookSort } from "../../data.server.ts";
+import { sweepExpiredHolds } from "../../server/circulation.ts";
+import { filterBooks, type BookSort } from "../../server/data.ts";
 import { bookView } from "../../endpoints/books.ts";
 import type { AppCtx } from "../../kamski.server.ts";
 

@@ -1,5 +1,5 @@
 import { defineEndpoint, v } from "@kamski-js/backend";
-import { categories } from "../data.server.ts";
+import { categories } from "../server/data.ts";
 
 export const categoryOutput = v.object({
   bookCount: v.number(),

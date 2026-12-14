@@ -4,8 +4,8 @@ import {
   openReservations,
   overdueDays,
   sweepExpiredHolds,
-} from "../circulation.server.ts";
-import { loanView, reservationView } from "../circulation-views.server.ts";
+} from "../server/circulation.ts";
+import { loanView, reservationView } from "../server/circulation-views.ts";
 import DeskActions from "../islands/DeskActions.tsx";
 import LoanActions from "../islands/LoanActions.tsx";
 import type { AppCtx } from "../kamski.server.ts";

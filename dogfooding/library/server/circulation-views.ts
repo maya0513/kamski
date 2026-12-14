@@ -6,8 +6,8 @@ import {
   type Loan,
   type Reservation,
   type ReservationStatus,
-} from "./circulation.server.ts";
-import type { Book } from "./data.server.ts";
+} from "./circulation.ts";
+import type { Book } from "./data.ts";
 
 export const loanOutput = v.object({
   bookSlug: v.string(),

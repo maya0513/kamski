@@ -1,4 +1,4 @@
-import { addDays, type CirculationState } from "./circulation.server.ts";
+import { addDays, type CirculationState } from "./circulation.ts";
 
 export function seedCirculation(today: string): CirculationState {
   return {

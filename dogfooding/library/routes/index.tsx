@@ -1,5 +1,5 @@
 import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
-import { authors, categoryTree } from "../data.server.ts";
+import { authors, categoryTree } from "../server/data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({

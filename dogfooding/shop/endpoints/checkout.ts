@@ -1,7 +1,7 @@
 import { defineEndpoint, json, v } from "@kamski-js/backend";
-import type { OrderLine } from "../data.server.ts";
+import type { OrderLine } from "../server/data.ts";
 import type { AppCtx } from "../kamski.server.ts";
-import { csrfRequirement, sessionRequirement } from "../auth.server.ts";
+import { csrfRequirement, sessionRequirement } from "../server/auth.ts";
 import { cartItemSchema, couponErrorStatus } from "./cart-quote.ts";
 import { orderOutput } from "./orders.ts";
 

@@ -5,7 +5,7 @@ import {
   type StaticPathsContext,
   type PageProps,
 } from "@kamski-js/frontend";
-import { authors, booksByAuthor } from "../../data.server.ts";
+import { authors, booksByAuthor } from "../../server/data.ts";
 import type { AppCtx } from "../../kamski.server.ts";
 
 export const page = definePage({

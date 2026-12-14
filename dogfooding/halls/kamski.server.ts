@@ -1,7 +1,7 @@
 import { defineServer } from "@kamski-js/frontend";
 import type { SessionManager } from "@kamski-js/backend";
-import { halls, seedBookings, users, type Booking, type Hall, type User } from "./data.server.ts";
-import { bindSessionEnv, sessions, type SessionData } from "./sessions.server.ts";
+import { halls, seedBookings, users, type Booking, type Hall, type User } from "./server/data.ts";
+import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";
 
 export interface AppCtx {
   bookings: Booking[];

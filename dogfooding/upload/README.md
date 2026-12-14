@@ -13,7 +13,7 @@ edition size, and featured flag are optional. A batch form
 records them as one numbered batch; an unreadable photo rejects the whole
 batch. Both forms are declaration-driven islands (`client.form`) that show
 per-field errors from the endpoint's `ValidationError`. The desk reads
-each accepted photo's PNG or JPEG header itself (`lib/image-info.server.ts`),
+each accepted photo's PNG or JPEG header itself (`server/image-info.ts`),
 records the dimensions and keeps the uploaded bytes, and serves a real
 JPEG thumbnail transformed at request time with `transformImage` from
 `@kamski-js/frontend/images` (`GET /api/thumbnail/[id]`, raw output
@@ -37,7 +37,7 @@ Storage combination: on Node, sessions live in SQLite
 (`.data/sessions.db`) and there is no page cache (no `pageCacheStore`
 declaration); on Cloudflare Workers, sessions live in the `DB` D1
 binding (`cloudflare.d1Bindings: ["DB"]`, the only binding) through
-the `sessions.server.workers.ts` variant. Posts themselves are in-memory seed data
+the `server/sessions.workers.ts` variant. Posts themselves are in-memory seed data
 plus whatever was submitted since the server started.
 
 ## Running it
@@ -51,11 +51,11 @@ pnpm --filter @kamski-dogfooding/upload run smoke          # HTTP smoke against 
 pnpm --filter @kamski-dogfooding/upload run smoke:workerd  # workerd smoke against the generated Worker
 ```
 
-Demo accounts (seeded in `data.server.ts` as PBKDF2 password hashes):
+Demo accounts (seeded in `server/data.ts` as PBKDF2 password hashes):
 `editor@photodesk.example` / `darkroom` (editor) and
 `contributor@photodesk.example` / `aperture` (member). Those passwords are
 the development defaults, and the development session secret is declared in
-`secrets.server.ts`. A production run sets `SESSION_SECRET`,
+`server/secrets.ts`. A production run sets `SESSION_SECRET`,
 `DEMO_EDITOR_PASSWORD`, and `DEMO_MEMBER_PASSWORD` in the environment (Worker
 secrets on Cloudflare, `NODE_ENV=production` plus the variables on Node), and
 a missing variable fails with an error naming it. Login attempts are rate

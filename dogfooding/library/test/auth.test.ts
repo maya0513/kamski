@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { librarianRequirement, memberRequirement, sessionRequirement } from "../auth.server.ts";
+import { librarianRequirement, memberRequirement, sessionRequirement } from "../server/auth.ts";
 import { authedRequest, call, logIn, makeApp } from "./helpers.ts";
 
 describe("login endpoint", () => {

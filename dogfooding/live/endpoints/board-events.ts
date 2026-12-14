@@ -1,7 +1,7 @@
 import { defineEndpoint, sse, v } from "@kamski-js/backend";
-import { boardUpdates } from "../data.server.ts";
+import { boardUpdates } from "../server/data.ts";
 import type { AppCtx } from "../kamski.server.ts";
-import { parseLastEventId, resumeFrom, resumeHeaders, streamError } from "../lib/resume.server.ts";
+import { parseLastEventId, resumeFrom, resumeHeaders, streamError } from "../server/resume.ts";
 
 const update = v.object({
   message: v.string(),

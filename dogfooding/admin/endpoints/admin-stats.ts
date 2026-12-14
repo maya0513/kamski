@@ -1,5 +1,5 @@
 import { defineEndpoint, v } from "@kamski-js/backend";
-import { adminRequirement, sessionRequirement } from "../auth.server.ts";
+import { adminRequirement, sessionRequirement } from "../server/auth.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export default defineEndpoint(

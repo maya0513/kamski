@@ -1,4 +1,4 @@
-import type { Book, Role } from "./data.server.ts";
+import type { Book, Role } from "./data.ts";
 
 export const LOAN_DAYS = 14;
 export const RENEWAL_DAYS = 7;

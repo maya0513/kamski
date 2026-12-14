@@ -1,7 +1,7 @@
 import { defineServer } from "@kamski-js/frontend";
 import type { SessionManager } from "@kamski-js/backend";
-import { zones, type Zone } from "./data.server.ts";
-import { bindSessionEnv, sessions, type SessionData } from "./sessions.server.ts";
+import { zones, type Zone } from "./server/data.ts";
+import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";
 
 export interface AppCtx {
   sessions: SessionManager<SessionData>;

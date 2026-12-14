@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import config from "../kamski.config.ts";
-import { imageInfo, thumbnailSvg } from "../lib/image-info.server.ts";
+import { imageInfo, thumbnailSvg } from "../server/image-info.ts";
 import { call, logIn, makeApp, type TestApp } from "./helpers.ts";
 
 export function pngBytes(width: number, height: number, total = 64): Uint8Array {

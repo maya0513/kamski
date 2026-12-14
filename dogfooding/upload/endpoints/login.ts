@@ -1,7 +1,7 @@
 import { defineLoginEndpoint, v } from "@kamski-js/backend";
-import { roleSchema } from "../auth.server.ts";
+import { roleSchema } from "../server/auth.ts";
 import type { AppCtx } from "../kamski.server.ts";
-import { sessions } from "../sessions.server.ts";
+import { sessions } from "../server/sessions.ts";
 
 export default defineLoginEndpoint({
   authenticate: async ({ email, password }, ctx: Readonly<AppCtx>) => {

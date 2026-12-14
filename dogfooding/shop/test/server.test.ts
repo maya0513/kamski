@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { products as seedProducts } from "../data.server.ts";
+import { products as seedProducts } from "../server/data.ts";
 import config from "../kamski.config.ts";
 import serverDeclaration25, { createCtx } from "../kamski.server.ts";
-import { bindSessionEnv, sessionStore } from "../sessions.server.ts";
+import { bindSessionEnv, sessionStore } from "../server/sessions.ts";
 
 const pageCacheStore = serverDeclaration25.pageCacheStore as NonNullable<
   typeof serverDeclaration25.pageCacheStore

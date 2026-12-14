@@ -1,5 +1,5 @@
 import { defineEndpoint, v } from "@kamski-js/backend";
-import { activeLoans, openReservations } from "../circulation.server.ts";
+import { activeLoans, openReservations } from "../server/circulation.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export default defineEndpoint(

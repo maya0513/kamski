@@ -1,5 +1,5 @@
 import { defineEndpoint, v } from "@kamski-js/backend";
-import { authors } from "../data.server.ts";
+import { authors } from "../server/data.ts";
 
 export const authorOutput = v.object({
   bio: v.string(),

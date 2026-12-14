@@ -1,17 +1,17 @@
 import { defineEndpoint, v } from "@kamski-js/backend";
-import { librarianRequirement, sessionRequirement } from "../auth.server.ts";
+import { librarianRequirement, sessionRequirement } from "../server/auth.ts";
 import {
   activeLoans,
   openReservations,
   overdueDays,
   sweepExpiredHolds,
-} from "../circulation.server.ts";
+} from "../server/circulation.ts";
 import {
   loanOutput,
   loanView,
   reservationOutput,
   reservationView,
-} from "../circulation-views.server.ts";
+} from "../server/circulation-views.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export default defineEndpoint(

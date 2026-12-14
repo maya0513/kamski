@@ -1,5 +1,5 @@
 import { defineEndpoint, json, v } from "@kamski-js/backend";
-import { sweepExpiredHolds } from "../circulation.server.ts";
+import { sweepExpiredHolds } from "../server/circulation.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import { bookOutput, bookView } from "./books.ts";
 

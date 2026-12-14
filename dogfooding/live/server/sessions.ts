@@ -1,19 +1,18 @@
 import {
   createMemorySessionStore,
-  defineDeferredSessionManager,
   type SessionStore,
+  defineDeferredSessionManager,
 } from "@kamski-js/backend";
-import { sessionSecretSpec } from "./secrets.server.ts";
+import { sessionSecretSpec } from "./secrets.ts";
 
 export interface SessionData {
-  name: string;
-  userId: string;
+  displayName: string;
 }
 
 export const sessionStore: SessionStore<SessionData> = createMemorySessionStore<SessionData>();
 
 const deferredSessions = defineDeferredSessionManager<SessionData>({
-  cookieName: "community_halls_session",
+  cookieName: "live_board_session",
   secret: sessionSecretSpec,
   slidingExpiration: undefined,
   store: sessionStore,

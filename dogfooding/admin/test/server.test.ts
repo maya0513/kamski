@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { records as seedRecords, users as seedUsers } from "../data.server.ts";
+import { records as seedRecords, users as seedUsers } from "../server/data.ts";
 import config from "../kamski.config.ts";
 import serverDeclaration3, { createCtx } from "../kamski.server.ts";
 

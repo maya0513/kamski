@@ -1,13 +1,13 @@
 import { defineServer } from "@kamski-js/frontend";
 import type { SessionManager } from "@kamski-js/backend";
-import { todayIso, type CirculationState } from "./circulation.server.ts";
-import { seedCirculation } from "./circulation-seed.server.ts";
-import { books, users, type Book, type User } from "./data.server.ts";
-import { createLoginRateLimiter, type LoginRateLimiter } from "./login-rate-limit.server.ts";
-import { verifyCredentialPassword } from "./passwords.server.ts";
-import { bindSessionEnv, sessions, type SessionData } from "./sessions.server.ts";
+import { todayIso, type CirculationState } from "./server/circulation.ts";
+import { seedCirculation } from "./server/circulation-seed.ts";
+import { books, users, type Book, type User } from "./server/data.ts";
+import { createLoginRateLimiter, type LoginRateLimiter } from "./server/login-rate-limit.ts";
+import { verifyCredentialPassword } from "./server/passwords.ts";
+import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";
 
-import { pageCacheStore } from "./page-cache-store.server.ts";
+import { pageCacheStore } from "./server/page-cache-store.ts";
 
 export interface AppCtx {
   books: Book[];

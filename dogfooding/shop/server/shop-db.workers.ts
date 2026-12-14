@@ -1,8 +1,8 @@
 import { d1Binding, type D1DatabaseLike, type D1Value } from "@kamski-js/backend";
 import { drizzle, type RemoteCallback } from "drizzle-orm/sqlite-proxy";
-import { createShopDbCore, type ShopDb } from "./shop-db-core.server.ts";
+import { createShopDbCore, type ShopDb } from "./shop-db-core.ts";
 
-export type { ShopDb } from "./shop-db-core.server.ts";
+export type { ShopDb } from "./shop-db-core.ts";
 
 function d1Executor(database: D1DatabaseLike): RemoteCallback {
   return async (query, params, method) => {

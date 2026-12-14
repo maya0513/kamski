@@ -6,7 +6,7 @@ import { ImageContext } from "@kamski-js/frontend";
 import { imageManifest } from "#kamski/images";
 import enMessages from "../messages/en.ts";
 import jaMessages from "../messages/ja.ts";
-import { halls } from "../data.server.ts";
+import { halls } from "../server/data.ts";
 import { createCtx } from "../kamski.server.ts";
 import NotFound, { page as notFoundPage } from "../routes/_404.tsx";
 import ErrorPage, { page as errorPage } from "../routes/_500.tsx";

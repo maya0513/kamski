@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { todayIso } from "../circulation.server.ts";
-import { books as seedBooks, users as seedUsers } from "../data.server.ts";
+import { todayIso } from "../server/circulation.ts";
+import { books as seedBooks, users as seedUsers } from "../server/data.ts";
 import config from "../kamski.config.ts";
 import serverDeclaration34, { createCtx } from "../kamski.server.ts";
 

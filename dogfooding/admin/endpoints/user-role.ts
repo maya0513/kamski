@@ -1,11 +1,11 @@
 import { defineEndpoint, json, v } from "@kamski-js/backend";
-import { recordAudit } from "../audit.server.ts";
+import { recordAudit } from "../server/audit.ts";
 import {
   adminRequirement,
   csrfRequirement,
   roleSchema,
   sessionRequirement,
-} from "../auth.server.ts";
+} from "../server/auth.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export default defineEndpoint(

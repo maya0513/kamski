@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seedPosts } from "../data.server.ts";
+import { seedPosts } from "../server/data.ts";
 import config from "../kamski.config.ts";
 import { createCtx } from "../kamski.server.ts";
 

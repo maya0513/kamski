@@ -1,5 +1,5 @@
 import { defineEndpoint, v } from "@kamski-js/backend";
-import { roleSchema, sessionRequirement } from "../auth.server.ts";
+import { roleSchema, sessionRequirement } from "../server/auth.ts";
 
 export default defineEndpoint(
   {

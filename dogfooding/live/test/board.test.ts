@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { zones as seedZones } from "../data.server.ts";
+import { zones as seedZones } from "../server/data.ts";
 import config from "../kamski.config.ts";
 import { createCtx } from "../kamski.server.ts";
 import middleware from "../routes/_middleware.ts";

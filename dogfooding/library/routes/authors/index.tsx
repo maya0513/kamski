@@ -1,6 +1,6 @@
 import { definePage } from "@kamski-js/frontend";
 
-import { authors } from "../../data.server.ts";
+import { authors } from "../../server/data.ts";
 
 export const page = definePage({
   render: "static",

@@ -1,6 +1,6 @@
 import { defineEndpoint, json, v } from "@kamski-js/backend";
-import { sessionRequirement } from "../auth.server.ts";
-import { findBooking } from "../data.server.ts";
+import { sessionRequirement } from "../server/auth.ts";
+import { findBooking } from "../server/data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import { bookingOutput } from "./bookings.ts";
 

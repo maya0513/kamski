@@ -4,7 +4,7 @@ A kamski dogfooding application: a fictional work-site live board.
 
 The display-name session reads its secret from the `SESSION_SECRET`
 environment variable. Local development uses the development default declared
-in `secrets.server.ts`. A production run sets `SESSION_SECRET` (a Worker secret on
+in `server/secrets.ts`. A production run sets `SESSION_SECRET` (a Worker secret on
 Cloudflare, `NODE_ENV=production` plus the variable on Node), and a missing
 variable fails with an error naming it. See `../README.md` for the shared
 description. See
@@ -48,7 +48,7 @@ It exercises the real-time surface of the framework:
   the matching `Content-Security-Policy` header on the page response.
 - A memory session with no variant files and no kv bindings: the plain
   `createSessionManager` plus `createMemorySessionStore` shape in
-  `sessions.server.ts`, used by `POST /api/display-name` and read back by the board
+  `server/sessions.ts`, used by `POST /api/display-name` and read back by the board
   page. The same code runs on Node and on workerd.
 
 ## Running it

@@ -1,7 +1,7 @@
 import { defineEndpoint, json, v } from "@kamski-js/backend";
 import { invalidatePageCache } from "#kamski/page-cache";
-import { csrfRequirement, sessionRequirement } from "../auth.server.ts";
-import { findBooking } from "../data.server.ts";
+import { csrfRequirement, sessionRequirement } from "../server/auth.ts";
+import { findBooking } from "../server/data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import { bookingOutput } from "./bookings.ts";
 

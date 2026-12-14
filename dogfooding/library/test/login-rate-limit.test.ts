@@ -4,7 +4,7 @@ import {
   LOGIN_MAX_ENTRIES,
   LOGIN_MAX_FAILURES,
   LOGIN_WINDOW_MS,
-} from "../login-rate-limit.server.ts";
+} from "../server/login-rate-limit.ts";
 import { call, makeApp } from "./helpers.ts";
 
 afterEach(() => {

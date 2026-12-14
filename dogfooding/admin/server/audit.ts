@@ -1,6 +1,6 @@
 import { v } from "@kamski-js/backend";
-import { roleSchema } from "./auth.server.ts";
-import type { Role } from "./data.server.ts";
+import { roleSchema } from "./auth.ts";
+import type { Role } from "./data.ts";
 
 export interface AuditEntry {
   action: string;
