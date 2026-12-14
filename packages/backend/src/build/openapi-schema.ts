@@ -1,0 +1,139 @@
+import { undescribedSchemaMessage } from "../endpoints/declaration-checks.ts";
+import type { Schema, SchemaDescription } from "../validation/schema.ts";
+
+export type JsonSchema = Record<string, unknown>;
+
+export function schemaToJsonSchema(
+  schema: Schema<unknown>,
+  subject = "the schema",
+  context = "OpenAPI generation",
+): JsonSchema {
+  if (schema.description === undefined) {
+    throw new Error(undescribedSchemaMessage(subject, context));
+  }
+  return descriptionToJsonSchema(schema.description);
+}
+
+function stringToJsonSchema(
+  description: Extract<SchemaDescription, { kind: "string" }>,
+): JsonSchema {
+  return {
+    type: "string",
+    ...(description.minLength === undefined ? {} : { minLength: description.minLength }),
+    ...(description.maxLength === undefined ? {} : { maxLength: description.maxLength }),
+    ...(description.pattern === undefined ? {} : { pattern: description.pattern }),
+  };
+}
+
+function objectToJsonSchema(
+  description: Extract<SchemaDescription, { kind: "object" }>,
+): JsonSchema {
+  const properties: Record<string, JsonSchema> = {},
+    required: string[] = [];
+  for (const [key, sub] of Object.entries(description.shape)) {
+    properties[key] = descriptionToJsonSchema(sub);
+    if (sub.kind !== "optional") {
+      required.push(key);
+    }
+  }
+  return {
+    properties,
+    ...(required.length === 0 ? {} : { required }),
+    type: "object",
+  };
+}
+
+function numberToJsonSchema(
+  description: Extract<SchemaDescription, { kind: "number" | "coerce-number" }>,
+): JsonSchema {
+  return {
+    type: description.int === true ? "integer" : "number",
+    ...(description.min === undefined ? {} : { minimum: description.min }),
+    ...(description.max === undefined ? {} : { maximum: description.max }),
+  };
+}
+
+function fileToJsonSchema(description: Extract<SchemaDescription, { kind: "file" }>): JsonSchema {
+  const details: string[] = [];
+  if (description.maxSize !== undefined) {
+    details.push(`at most ${description.maxSize} bytes`);
+  }
+  if (description.types !== undefined && description.types.length > 0) {
+    details.push(`accepted types: ${description.types.join(", ")}`);
+  }
+  return {
+    format: "binary",
+    type: "string",
+    ...(details.length === 0 ? {} : { description: `File, ${details.join("; ")}.` }),
+  };
+}
+
+type DescriptionConverter<K extends SchemaDescription["kind"]> = (
+  description: Extract<SchemaDescription, { kind: K }>,
+) => JsonSchema;
+
+const DESCRIPTION_CONVERTERS: {
+  [K in SchemaDescription["kind"]]: DescriptionConverter<K>;
+} = {
+  array: (description) => ({
+    items: descriptionToJsonSchema(description.item),
+    type: "array",
+    ...(description.minLength === undefined ? {} : { minItems: description.minLength }),
+    ...(description.maxLength === undefined ? {} : { maxItems: description.maxLength }),
+  }),
+  boolean: () => ({ type: "boolean" }),
+  "coerce-boolean": () => ({ type: "boolean" }),
+  "coerce-number": numberToJsonSchema,
+  file: fileToJsonSchema,
+  literal: (description) => ({ const: description.value }),
+  null: () => ({ type: "null" }),
+  number: numberToJsonSchema,
+  object: objectToJsonSchema,
+  optional: (description) => descriptionToJsonSchema(description.inner),
+  reference: (description) => ({
+    description: `Reference to an entry of the "${description.collection}" collection.`,
+    type: "string",
+  }),
+  string: stringToJsonSchema,
+  union: (description) => ({
+    anyOf: description.options.map((option) => descriptionToJsonSchema(option)),
+  }),
+};
+
+function convertDescription<K extends SchemaDescription["kind"]>(
+  kind: K,
+  description: Extract<SchemaDescription, { kind: K }>,
+): JsonSchema {
+  return DESCRIPTION_CONVERTERS[kind](description);
+}
+
+function descriptionToJsonSchema(description: SchemaDescription): JsonSchema {
+  return convertDescription(description.kind, description);
+}
+
+export function parametersFrom(
+  schema: Schema<unknown> | undefined,
+  where: "path" | "query",
+  context: string,
+): Record<string, unknown>[] {
+  if (schema === undefined) {
+    return [];
+  }
+  if (schema.description === undefined) {
+    throw new Error(
+      undescribedSchemaMessage(
+        where === "path" ? "its params schema" : "its query schema",
+        context,
+      ),
+    );
+  }
+  if (schema.description.kind !== "object") {
+    throw new Error(`${context} must declare an object schema for ${where} parameters`);
+  }
+  return Object.entries(schema.description.shape).map(([name, sub]) => ({
+    in: where,
+    name,
+    required: sub.kind !== "optional",
+    schema: descriptionToJsonSchema(sub),
+  }));
+}

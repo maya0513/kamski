@@ -22,6 +22,8 @@ export interface KamskiConfig {
   site?: string;
   images?: { widths?: number[]; quality?: number; transformer?: string };
   clientNavigation?: boolean;
+  maxBodyBytes?: number;
+  requiredAssets?: string[];
   csp?: CspConfig;
   openapi?: OpenApiOptions & { file?: string };
   cloudflare?: { kvBindings?: string[]; d1Bindings?: string[] };
@@ -74,6 +76,8 @@ const CONFIG_KEYS = new Set([
   "site",
   "images",
   "clientNavigation",
+  "maxBodyBytes",
+  "requiredAssets",
   "csp",
   "openapi",
   "cloudflare",

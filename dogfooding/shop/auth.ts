@@ -9,11 +9,17 @@ export const csrfRequirement = sessions.csrfRequirement(sessionRequirement);
 
 export const adminRequirement = requirement(
   "admin",
-  [sessionRequirement],
   async (_request, _ctx, [session]) => {
     if (session.data.role !== "admin") {
       return { ok: false, response: json(403, { error: "forbidden" }) };
     }
     return { ok: true, value: session };
   },
+  {
+    deps: [sessionRequirement],
+    openapi: {
+          description: "Requires the admin role.",
+          responses: { 403: v.object({ error: v.literal("forbidden") }) },
+        },
+      },
 );

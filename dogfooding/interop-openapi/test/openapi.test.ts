@@ -90,7 +90,7 @@ describe("generated OpenAPI document", () => {
       "/api/me",
     ]);
     expect(Object.keys(doc.paths["/api/books"]?.post?.responses ?? {}).sort()).toEqual([
-      "200",
+      "201",
       "400",
       "401",
       "403",
@@ -118,12 +118,12 @@ describe("generated OpenAPI document", () => {
     ]);
   });
 
-  it("describes coerced query values as plain strings", () => {
+  it("describes coerced query values with their logical types and constraints", () => {
     const doc = document();
     const parameters = doc.paths["/api/books"]?.get?.parameters ?? [];
     const byName = new Map(parameters.map((parameter) => [parameter.name, parameter]));
-    expect(byName.get("finished")?.schema).toEqual({ type: "string" });
-    expect(byName.get("minPages")?.schema).toEqual({ type: "string" });
+    expect(byName.get("finished")?.schema).toEqual({ type: "boolean" });
+    expect(byName.get("minPages")?.schema).toEqual({ minimum: 0, type: "integer" });
     expect(byName.get("tags")?.schema).toEqual({ items: { type: "string" }, type: "array" });
   });
 

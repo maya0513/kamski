@@ -65,13 +65,6 @@ const INTERNAL_ERROR_SCHEMA: JsonSchema = {
   type: "object",
 };
 
-function errorResponse(description: string, schema: JsonSchema): Record<string, unknown> {
-  return {
-    content: { "application/json": { schema } },
-    description,
-  };
-}
-
 function sseEventsSchema(output: SseOutput, context: string): JsonSchema {
   return {
     oneOf: Object.entries(output.events).map(([name, schema]) => ({
@@ -212,23 +205,24 @@ export function generateOpenApi(
     schemeNameByCookie = new Map<string, string>();
   for (const entry of routes) {
     const { endpoint } = entry;
-    const pathKey = entry.path.replaceAll(/\[(?:\.\.\.)?(?<name>[^\]]+)\]/gu, "{$<name>}");
-    const context = endpointContext(entry.method, entry.path),
-      access: AccessDescription =
+    const pathKey = entry.path.replaceAll(/\[(?:\.\.\.)?(?<name>[^\]]+)\]/gu, "{$<name>}"),
+      context = endpointContext(entry.method, entry.path),
+      access =
         endpoint.access.kind === "required"
           ? accessDescription(endpoint.access.requires, context)
-          : { csrfHeaders: [], sessionCookies: [] },
+          : emptyAccess(),
       parameters = [
         ...parametersFrom(endpoint.input.params, "path", context),
         ...parametersFrom(endpoint.input.query, "query", context),
-        ...access.csrfHeaders.map((name) => ({
-          in: "header",
-          name,
-          required: true,
-          schema: { type: "string" },
-        })),
+        ...headerParametersOf(access),
       ];
     const operation: Record<string, unknown> = {};
+    if (access.descriptions.length > 0) {
+      operation.description = access.descriptions.join(" ");
+    }
+    if (access.requirementNames.length > 0) {
+      operation["x-kamski-requirements"] = access.requirementNames;
+    }
     if (parameters.length > 0) {
       operation.parameters = parameters;
     }
@@ -270,7 +264,7 @@ export function generateOpenApi(
     item[entry.method.toLowerCase()] = operation;
   }
   return {
-    ...(schemeNameByCookie.size === 0 ? {} : { components: { securitySchemes } }),
+    ...(Object.keys(securitySchemes).length === 0 ? {} : { components: { securitySchemes } }),
     info: { title: options.title, version: options.version },
     openapi: "3.1.0",
     paths,

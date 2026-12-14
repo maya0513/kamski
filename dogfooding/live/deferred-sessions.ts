@@ -45,8 +45,22 @@ export function createDeferredSessions<T>(options: DeferredSessionOptions<T>): D
     createSession: async (data) => resolveManager().createSession(data),
     csrfRequirement: (sessionRequirement) =>
       Object.freeze({
-        ...requirement("csrf", [sessionRequirement], async (request, ctx, [session]) =>
-          resolveManager().csrfRequirement(sessionRequirement).resolve(request, ctx, [session]),
+        ...requirement(
+          "csrf",
+          async (request, ctx, [session]) =>
+            resolveManager().csrfRequirement(sessionRequirement).resolve(request, ctx, [session]),
+          {
+            deps: [sessionRequirement],
+            openapi: {
+              description: "Requires the CSRF token header matching the session.",
+              responses: {
+                403: {
+                  description: "CSRF verification failed",
+                  schema: v.object({ error: v.literal("csrf_failed") }),
+                },
+              },
+            },
+          },
         ),
         kamskiHeaderName: CSRF_TOKEN_HEADER,
         kamskiKind: "csrf" as const,
@@ -58,8 +72,21 @@ export function createDeferredSessions<T>(options: DeferredSessionOptions<T>): D
     rotateSession: async (request, data) => resolveManager().rotateSession(request, data),
     sessionRequirement: (): Requirement<SessionContext<T>, unknown> =>
       Object.freeze({
-        ...requirement<SessionContext<T>, unknown>("session", async (request, ctx) =>
-          resolveManager().sessionRequirement().resolve(request, ctx, []),
+        ...requirement<SessionContext<T>, unknown>(
+          "session",
+          async (request, ctx) =>
+            resolveManager().sessionRequirement().resolve(request, ctx, []),
+          {
+            openapi: {
+              description: "Requires a signed-in session.",
+              responses: {
+                401: {
+                  description: "Unauthorized",
+                  schema: v.object({ error: v.literal("unauthorized") }),
+                },
+              },
+            },
+          },
         ),
         kamskiCookieName: cookieName,
         kamskiKind: "session" as const,

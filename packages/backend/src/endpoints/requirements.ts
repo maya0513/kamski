@@ -1,4 +1,40 @@
+import type { Schema } from "../validation/schema.ts";
+import type { RawOutput } from "./outputs.ts";
+
 export type RequirementResult<T> = { ok: true; value: T } | { ok: false; response: Response };
+
+export interface DeclaredResponse {
+  schema: Schema<unknown> | RawOutput;
+  description: string;
+}
+
+export type DeclaredResponses = Readonly<
+  Record<number, Schema<unknown> | RawOutput | DeclaredResponse>
+>;
+
+export interface RequirementSecurityScheme {
+  name: string;
+  scheme: Readonly<Record<string, unknown>>;
+}
+
+export interface RequirementHeaderParameter {
+  name: string;
+  required?: boolean;
+}
+
+export interface RequirementOpenApi {
+  description?: string;
+  securityScheme?: RequirementSecurityScheme;
+  headerParameter?: RequirementHeaderParameter;
+  responses?: DeclaredResponses;
+}
+
+export interface RequirementOptions<
+  D extends readonly Requirement<unknown, never>[] = readonly [],
+> {
+  deps?: D;
+  openapi?: RequirementOpenApi;
+}
 
 export interface Requirement<T, Ctx> {
   readonly kamskiKind?: "csrf" | "session";
@@ -6,6 +42,7 @@ export interface Requirement<T, Ctx> {
   readonly kamskiHeaderName?: string;
   readonly name: string;
   readonly dependsOn: readonly Requirement<unknown, Ctx>[];
+  readonly openapi?: RequirementOpenApi;
   resolve(
     request: Request,
     ctx: Ctx,
@@ -28,14 +65,17 @@ type DependentRequirementResolver<T, Ctx, D extends readonly Requirement<unknown
   resolved: ResolvedValues<D>,
 ) => Promise<RequirementResult<T>> | RequirementResult<T>;
 
-function dependentRequirement<T, Ctx, D extends readonly Requirement<unknown, Ctx>[]>(
-  name: string,
-  dependsOn: D,
-  resolve: DependentRequirementResolver<T, Ctx, D>,
-): Requirement<T, Ctx> {
+function dependentRequirement<T, Ctx, D extends readonly Requirement<unknown, Ctx>[]>(args: {
+  name: string;
+  dependsOn: D;
+  resolve: DependentRequirementResolver<T, Ctx, D>;
+  openapi: RequirementOpenApi | undefined;
+}): Requirement<T, Ctx> {
+  const { name, dependsOn, resolve, openapi } = args;
   return Object.freeze({
     dependsOn: Object.freeze([...dependsOn]),
     name,
+    ...(openapi === undefined ? {} : { openapi }),
     resolve: (
       request: Request,
       ctx: Ctx,
@@ -60,22 +100,38 @@ export function requirement<
   const D extends readonly Requirement<unknown, Ctx>[] = readonly [],
 >(
   name: string,
-  depsOrResolve: D | RequirementResolver<T, Ctx>,
-  resolve?: DependentRequirementResolver<T, Ctx, D>,
+  depsOrResolve: D | DependentRequirementResolver<T, Ctx, D>,
+  resolveOrOptions?: DependentRequirementResolver<T, Ctx, D> | RequirementOptions<D>,
 ): Requirement<T, Ctx> {
   if (typeof depsOrResolve === "function") {
-    const resolver = depsOrResolve;
+    const options = resolveOrOptions as RequirementOptions<D> | undefined,
+      deps = options?.deps;
+    if (deps !== undefined && deps.length > 0) {
+      return dependentRequirement({
+        dependsOn: deps,
+        name,
+        openapi: options?.openapi,
+        resolve: depsOrResolve,
+      });
+    }
+    const resolver = depsOrResolve as RequirementResolver<T, Ctx>;
     return Object.freeze({
       dependsOn: Object.freeze([]),
       name,
+      ...(options?.openapi === undefined ? {} : { openapi: options.openapi }),
       resolve: (request: Request, ctx: Ctx): Promise<RequirementResult<T>> | RequirementResult<T> =>
         resolver(request, ctx),
     });
   }
-  if (resolve === undefined) {
+  if (typeof resolveOrOptions !== "function") {
     throw new TypeError(
       `requirement "${name}" declares dependencies but no resolver: pass the resolver as the third argument`,
     );
   }
-  return dependentRequirement(name, depsOrResolve, resolve);
+  return dependentRequirement({
+    dependsOn: depsOrResolve,
+    name,
+    openapi: undefined,
+    resolve: resolveOrOptions,
+  });
 }

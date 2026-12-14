@@ -80,7 +80,7 @@ jobs:
       # interop アプリはホスト側ツールが実行時を持つため、workerd/celld スモークなしで別に回す。
       - name: Build, test and smoke the interop apps
         run: |
-          for app in interop-hono interop-astro interop-tailwind interop-openapi; do
+          for app in $(node -p 'JSON.parse(require("fs").readFileSync("dogfooding/apps.json","utf8")).interopApps.join(" ")'); do
             echo "=== dogfooding/$app ==="
             pnpm --filter "@kamski-dogfooding/$app" run build
             pnpm --filter "@kamski-dogfooding/$app" run typecheck

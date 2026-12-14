@@ -15,6 +15,15 @@ const apiKeyRequirement = requirement<string, AppCtx>("api-key", (request, appCt
     return { ok: false, response: json(401, { error: "unauthorized" }) };
   }
   return { ok: true, value: "api-key" };
+}, {
+  openapi: {
+    description: "Requires the API key header.",
+    responses: { 401: v.object({ error: v.literal("unauthorized") }) },
+    securityScheme: {
+      name: "apiKey",
+      scheme: { in: "header", name: "x-api-key", type: "apiKey" },
+    },
+  },
 });
 
 export const listHikes = endpoint(

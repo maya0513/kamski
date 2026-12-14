@@ -4,12 +4,12 @@ A kamski dogfooding application: a fictional photo submission desk. See
 `../README.md` for the full matrix.
 
 Signed-in contributors hand photos to the desk through a multipart form
-(`POST /api/posts`): the photo file is validated for size (at most 900 KB)
+(`POST /api/posts`): the photo file is validated for size (at most 4 MB)
 and type (PNG or JPEG) with `v.file`, the edition size and featured flag
 arrive as form strings and are coerced with `v.coerce`, and the caption,
 edition size, and featured flag are optional. A batch form
 (`POST /api/posts/batch`) takes up to four photos at once
-(`v.array(v.file(...))`, each at most 400 KB and 800 KB in total) and
+(`v.array(v.file(...))`, each at most 2 MB and 6 MB in total, with the count declared as `v.array` length bounds) and
 records them as one numbered batch; an unreadable photo rejects the whole
 batch. Both forms are declaration-driven islands (`client.form`) that show
 per-field errors from the endpoint's `ValidationError`. The desk reads

@@ -59,6 +59,7 @@ export function backendSource(args: {
   pages: { pattern: string }[];
   endpointsFiles: string[];
   openapi: OpenApiOptions | null;
+  maxBodyBytes?: number | undefined;
 }): string[] {
   if (args.endpointsFiles.length === 0) {
     return [

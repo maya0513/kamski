@@ -139,6 +139,18 @@ function csrfRequirementFor<T>(
         }
         return { ok: true, value: true };
       },
+      {
+        deps: [sessionReq],
+        openapi: {
+          description: "Requires the CSRF token header matching the session.",
+          responses: {
+            403: {
+              description: "CSRF verification failed",
+              schema: CSRF_FAILED_SCHEMA,
+            },
+          },
+        },
+      },
     ),
     kamskiHeaderName: CSRF_TOKEN_HEADER,
     kamskiKind: "csrf" as const,
@@ -151,23 +163,37 @@ function sessionRequirementFor<T>(
   cookieName: string,
 ): Requirement<SessionContext<T>, unknown> {
   return Object.freeze({
-    ...requirement<SessionContext<T>, unknown>("session", async (request) => {
-      const session = await readSession(request);
-      if (session === null) {
-        return { ok: false, response: json(401, { error: "unauthorized" }) };
-      }
-      let destroyed = false;
-      const destroy = async (): Promise<void> => {
-        if (destroyed) {
-          return;
+    ...requirement<SessionContext<T>, unknown>(
+      "session",
+      async (request) => {
+        const session = await readSession(request);
+        if (session === null) {
+          return { ok: false, response: json(401, { error: "unauthorized" }) };
         }
-        destroyed = true;
-        const { csrfSetCookie, setCookie } = await destroySessionById(session.id);
-        queueResponseSetCookie(request, setCookie);
-        queueResponseSetCookie(request, csrfSetCookie);
-      };
-      return { ok: true, value: { data: session.data, destroy, id: session.id } };
-    }),
+        let destroyed = false;
+        const destroy = async (): Promise<void> => {
+          if (destroyed) {
+            return;
+          }
+          destroyed = true;
+          const { csrfSetCookie, setCookie } = await destroySessionById(session.id);
+          queueResponseSetCookie(request, setCookie);
+          queueResponseSetCookie(request, csrfSetCookie);
+        };
+        return { ok: true, value: { data: session.data, destroy, id: session.id } };
+      },
+      {
+        openapi: {
+          description: "Requires a signed-in session.",
+          responses: {
+            401: {
+              description: "Unauthorized",
+              schema: UNAUTHORIZED_SCHEMA,
+            },
+          },
+        },
+      },
+    ),
     kamskiCookieName: cookieName,
     kamskiKind: "session" as const,
   });
