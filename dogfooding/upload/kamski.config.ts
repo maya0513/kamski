@@ -1,6 +1,7 @@
 import { defineConfig } from "@kamski-js/frontend";
 
 export default defineConfig({
+  requiredAssets: ["style.css"],
   title: "Photo Desk",
   lang: "en",
   site: "https://photodesk.example",

@@ -165,6 +165,27 @@ export async function assertIslandDefaultExports(args: {
   }
 }
 
+export async function assertRequiredAssets(args: {
+  root: string;
+  publicDir: string;
+  requiredAssets: readonly string[] | undefined;
+  publicFiles: readonly string[];
+}): Promise<void> {
+  for (const asset of args.requiredAssets ?? []) {
+    if (!args.publicFiles.includes(asset)) {
+      throw new Error(
+        `kamski build: required asset ${asset} is missing from ${args.publicDir}/: generate it before the build, or remove it from requiredAssets in kamski.config.ts`,
+      );
+    }
+    const info = await stat(join(args.root, args.publicDir, asset));
+    if (info.size === 0) {
+      throw new Error(
+        `kamski build: required asset ${asset} in ${args.publicDir}/ is empty: generate it before the build, or remove it from requiredAssets in kamski.config.ts`,
+      );
+    }
+  }
+}
+
 export function assertNoPublicSsrCollisions(
   publicFiles: readonly string[],
   pageModes: Readonly<Record<string, RenderMode>>,

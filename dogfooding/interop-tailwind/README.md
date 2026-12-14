@@ -14,7 +14,8 @@ pnpm --filter @kamski-dogfooding/interop-tailwind run smoke
 ```
 
 The build script chains the two tools because the kamski build does not run
-a CSS pipeline of its own: `kamski build` on its own copies whatever
-`public/style.css` already holds, and on a fresh checkout that file does not
-exist yet. The dev script runs the Tailwind watcher beside `kamski dev` for
-the same reason.
+a CSS pipeline of its own. The app declares `requiredAssets: ["style.css"]`
+in `kamski.config.ts`, so a `kamski build` on its own fails with an error
+naming the asset while `public/style.css` is missing or empty, and the
+chained build generates the stylesheet first. The dev script runs the
+Tailwind watcher beside `kamski dev` for the same reason.

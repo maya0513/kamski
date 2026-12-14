@@ -88,6 +88,12 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   );
   const serverModule = assertServerEntryModule(serverModuleImport);
   assertNoPublicSsrCollisions(publicFiles, serverModule.pageModes);
+  await assertRequiredAssets({
+    publicDir: config.publicDir,
+    publicFiles,
+    requiredAssets: config.requiredAssets,
+    root,
+  });
   const userHeadersSource = publicFiles.includes("_headers")
     ? await readFile(join(root, config.publicDir, "_headers"), "utf8")
     : null;
