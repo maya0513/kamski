@@ -167,6 +167,17 @@ export function islandInfoLines(islandFiles: readonly string[]): string[] {
   ];
 }
 
+export function islandTriggersLines(islandFiles: readonly string[]): string[] {
+  return [
+    "export const islandTriggers: Record<string, string> = {",
+    ...islandFiles.map((file, i) => {
+      const name = islandNameFromFile(file);
+      return `  ${JSON.stringify(name)}: triggerToString(isl${i}.definition.trigger),`;
+    }),
+    "};",
+  ];
+}
+
 export function modulesRecordLines(modules: readonly ServerModuleRef[]): string[] {
   return [
     "// 集約は routeModule を通す。load と getStaticPaths はアプリの Ctx で型検査され、残りの宣言は読み込み時に検証される。",

@@ -3,13 +3,19 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   assertServerEntryModule,
+  parseHeadersFile,
   type FeedOutput,
   type KamskiConfig,
   type ServerEntryModule,
   staticContentSecurityPolicy,
   writeBuildManifest,
 } from "@kamski-js/frontend/internal";
-import { buildClientLoader, writeOutDirExtras, writeRenderedPages } from "./build-outputs.ts";
+import {
+  buildClientLoader,
+  clientIslandFiles,
+  writeOutDirExtras,
+  writeRenderedPages,
+} from "./build-outputs.ts";
 import { unusedVariantNotes } from "./workers-variants.ts";
 import { buildServerBundles } from "./server-bundle.ts";
 
@@ -39,6 +45,12 @@ async function renderPagesAndFeeds(
   const rendered = partitionRendered(await serverModule.renderAll(config)),
     feedOutputs = await serverModule.renderFeeds(config);
   return { ...rendered, feedOutputs };
+}
+
+function sortedEndpoints(serverModule: ServerEntryModule): EndpointSummary[] {
+  return serverModule.endpointList.toSorted((a, b) =>
+    `${a.method} ${a.path}`.localeCompare(`${b.method} ${b.path}`),
+  );
 }
 
 export interface BuildResult {
@@ -111,7 +123,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     buildClientLoader({
       alias,
       frameworkClient: framework.client,
-      islandFiles,
+      islandFiles: clientIslandFiles(islandFiles, serverModule.islandTriggers),
       islandsAbs,
       navigation,
       outDir,
@@ -187,12 +199,10 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     hasError: manifest.errorFile !== null,
     hasNotfound: manifest.notfoundFile !== null,
     pages: pagePatterns,
+    staticHeaderRules: parseHeadersFile(userHeadersSource ?? ""),
   });
-  const endpoints = serverModule.endpointList.toSorted((a, b) =>
-    `${a.method} ${a.path}`.localeCompare(`${b.method} ${b.path}`),
-  );
   return {
-    endpoints,
+    endpoints: sortedEndpoints(serverModule),
     feedPaths,
     notes,
     outDir,

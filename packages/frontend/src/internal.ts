@@ -27,7 +27,12 @@ export type {
   ImageManifestEntry,
   ImageTransformer,
 } from "./render/image.ts";
-export { islandNameFromFile, type IslandInfo, type IslandInstance } from "./render/island.ts";
+export {
+  islandNameFromFile,
+  triggerToString,
+  type IslandInfo,
+  type IslandInstance,
+} from "./render/island.ts";
 export { parseFrontmatter, renderMarkdown } from "./render/markdown.ts";
 export { documentTail, renderDocument, renderPage, type RenderedPage } from "./render/render.ts";
 export { composePage, layoutElement } from "./render/slot.ts";

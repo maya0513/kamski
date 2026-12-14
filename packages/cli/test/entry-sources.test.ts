@@ -246,6 +246,7 @@ describe("serverEntryTypesSource", () => {
     expect(source).toContain('export const executeBackend: ServerEntryModule["executeBackend"];');
     expect(source).toContain('export const getCtx: NonNullable<RuntimeEntry["getCtx"]>;');
     expect(source).toContain('export const hooks: ServerEntryModule["hooks"];');
+    expect(source).toContain('export const islandTriggers: ServerEntryModule["islandTriggers"];');
     expect(source).toContain("export function invalidatePageCache(tags: string[]): Promise<void>;");
     expect(source).toContain(
       'export const renderRuntimeRoute: ServerEntryModule["renderRuntimeRoute"];',
@@ -271,5 +272,17 @@ describe("serverEntrySource CSP nonce wiring", () => {
     expect(withoutServer).toContain(
       "const scriptNonce = config.csp === false ? undefined : generateCspNonce();",
     );
+  });
+});
+
+describe("serverEntrySource island triggers", () => {
+  it("exports each island trigger from its definition", () => {
+    const source = entryWith([{ pattern: "/", file: "index.tsx" }], {
+      islandFiles: ["Counter.tsx", "StaticNote.tsx"],
+    });
+    expect(source).toContain("  triggerToString,");
+    expect(source).toContain("export const islandTriggers: Record<string, string> = {");
+    expect(source).toContain('  "Counter": triggerToString(isl0.definition.trigger),');
+    expect(source).toContain('  "StaticNote": triggerToString(isl1.definition.trigger),');
   });
 });

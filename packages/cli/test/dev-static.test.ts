@@ -105,3 +105,60 @@ describe("devAssetsResponse", () => {
     expect(await devAssetsResponse(ctx, "/assets/client.js", "POST")).toBeNull();
   });
 });
+
+describe("dev static user _headers rules", () => {
+  it("applies rules to public, generated, feed, and asset responses", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-devstatic-")),
+      workDir = join(root, ".kamski");
+    await mkdir(join(root, "public"), { recursive: true });
+    await mkdir(join(root, "assets"), { recursive: true });
+    await mkdir(join(workDir, "internal", "images"), { recursive: true });
+    await writeFile(
+      join(root, "public", "_headers"),
+      [
+        "/style.css",
+        "\tCache-Control: public, max-age=3600",
+        "/*.html",
+        "\tX-Static-Page: yes",
+        "\t! X-Frame-Options",
+        "/images/*",
+        "\tX-Generated-Image: yes",
+        "/feed.xml",
+        "\tX-Feed: yes",
+        "/assets/*",
+        "\tX-Asset: yes",
+        "/cat.png",
+        "\tX-Wrong-Path: yes",
+        "/client.js",
+        "\tX-Wrong-Path: yes",
+        "",
+      ].join("\n"),
+    );
+    await writeFile(join(root, "public", "style.css"), "body{}");
+    await writeFile(join(root, "public", "guide.html"), "guide-body");
+    await writeFile(join(root, "assets", "client.js"), "export {};");
+    await writeFile(join(workDir, "internal", "images", "cat.png"), "png-bytes");
+    const ctx = fakeCtx(root, workDir);
+    ctx.status = {
+      state: { feeds: new Map([["/feed.xml", "<rss/>"]]) },
+    } as unknown as DevContext["status"];
+    const style = await devGeneratedAndPublicResponse(ctx, "/style.css");
+    expect(style?.headers.get("cache-control")).toBe("public, max-age=3600");
+    expect(style?.headers.get("referrer-policy")).toBe("same-origin");
+    const guide = await devGeneratedAndPublicResponse(ctx, "/guide");
+    expect(guide?.headers.get("x-static-page")).toBe("yes");
+    expect(guide?.headers.get("x-frame-options")).toBeNull();
+    expect(guide?.headers.get("content-security-policy")).toContain("default-src 'self'");
+    const image = await devGeneratedAndPublicResponse(ctx, "/images/cat.png");
+    expect(image?.headers.get("x-generated-image")).toBe("yes");
+    expect(image?.headers.get("x-wrong-path")).toBeNull();
+    const feed = await devGeneratedAndPublicResponse(ctx, "/feed.xml");
+    expect(feed?.headers.get("x-feed")).toBe("yes");
+    expect(feed?.headers.get("content-type")).toBe("application/rss+xml; charset=utf-8");
+    const asset = await devAssetsResponse(ctx, "/assets/client.js", "GET");
+    expect(asset?.headers.get("x-asset")).toBe("yes");
+    expect(asset?.headers.get("x-wrong-path")).toBeNull();
+    expect(asset?.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(await devGeneratedAndPublicResponse(ctx, "/_headers")).toBeNull();
+  });
+});

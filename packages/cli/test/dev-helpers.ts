@@ -21,6 +21,7 @@ export function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEn
     },
     features: { endpointCount: 0, hasLoad: false },
     hooks: null,
+    islandTriggers: {},
     middleware: null,
     openApiDocument: null,
     pageModes: {},

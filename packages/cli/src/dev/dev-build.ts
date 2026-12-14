@@ -8,7 +8,11 @@ import {
   islandNameFromFile,
   type ServerEntryModule,
 } from "@kamski-js/frontend/internal";
-import { bundleClientAssets, writeClientEntries } from "../build/build-outputs.ts";
+import {
+  bundleClientAssets,
+  clientIslandFiles,
+  writeClientEntries,
+} from "../build/build-outputs.ts";
 
 import { prepareBuildInputs } from "../build/prepare-build.ts";
 import { buildServerBundle, writeServerEntryTypes } from "../build/server-bundle.ts";
@@ -53,32 +57,12 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       console.warn(note);
     }
     ctx.contentDirs = contentDirs;
-    const expectedEntries = new Set(
-        islandFiles.map((file) => `entry-island-${islandNameFromFile(file)}.tsx`),
-      ),
-      workDirFiles = await readdir(join(ctx.workDir, "internal"));
-    await Promise.all(
-      workDirFiles
-        .filter((file) => file.startsWith("entry-island-") && !expectedEntries.has(file))
-        .map(async (file) => {
-          await rm(join(ctx.workDir, "internal", file));
-        }),
-    );
-    const [entries] = await Promise.all([
-      writeClientEntries({
-        frameworkClient: framework.client,
-        islandFiles,
-        islandsAbs,
-        navigation: config.clientNavigation === true,
-        workDir: ctx.workDir,
-      }),
-      buildServerBundle({
-        alias,
-        entry: serverEntry,
-        outDir: join(ctx.workDir, "internal", "server"),
-        root: ctx.root,
-      }),
-    ]);
+    await buildServerBundle({
+      alias,
+      entry: serverEntry,
+      outDir: join(ctx.workDir, "internal", "server"),
+      root: ctx.root,
+    });
     await writeServerEntryTypes({
       frameworkInternal: framework.internal,
       serverDir: join(ctx.workDir, "internal", "server"),
@@ -88,6 +72,25 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     const mod = assertServerEntryModule(
       await import(`${pathToFileURL(ctx.bundleFile).href}?t=${ctx.stamp}`),
     );
+    const clientFiles = clientIslandFiles(islandFiles, mod.islandTriggers),
+      expectedEntries = new Set(
+        clientFiles.map((file) => `entry-island-${islandNameFromFile(file)}.tsx`),
+      ),
+      workDirFiles = await readdir(join(ctx.workDir, "internal"));
+    await Promise.all(
+      workDirFiles
+        .filter((file) => file.startsWith("entry-island-") && !expectedEntries.has(file))
+        .map(async (file) => {
+          await rm(join(ctx.workDir, "internal", file));
+        }),
+    );
+    const entries = await writeClientEntries({
+      frameworkClient: framework.client,
+      islandFiles: clientFiles,
+      islandsAbs,
+      navigation: config.clientNavigation === true,
+      workDir: ctx.workDir,
+    });
     const [feedOutputs] = await Promise.all([
       (async (): Promise<FeedOutput[]> => {
         await validateStaticPaths(mod, config);

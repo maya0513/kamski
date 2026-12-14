@@ -100,5 +100,10 @@ describe("assertServerEntryModule", () => {
     expect(() => assertServerEntryModule(fakeEntryModule({ openApiDocument: 1 }))).toThrow(
       "kamski server entry openApiDocument must be an object or null",
     );
+    for (const islandTriggers of [null, [], { Counter: 1 }, { Counter: "later" }]) {
+      expect(() => assertServerEntryModule(fakeEntryModule({ islandTriggers }))).toThrow(
+        "kamski server entry islandTriggers must map island names to hydrate triggers",
+      );
+    }
   });
 });

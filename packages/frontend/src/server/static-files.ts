@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { staticFileCandidates, type StaticResolver } from "../routing/runtime.ts";
-import { staticHeaders } from "../routing/security-headers.ts";
+import { applyStaticHeaders, type StaticHeaderRule } from "../routing/security-headers.ts";
 
 export const MIME_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
@@ -30,12 +30,14 @@ export async function readFileOrNull(path: string): Promise<Buffer | null> {
 }
 
 interface StaticHit {
+  assetPath: string;
   body: Uint8Array<ArrayBuffer>;
   contentType: string;
 }
 
 function hitFor(candidate: string, body: Uint8Array): StaticHit {
   return {
+    assetPath: candidate,
     body: new Uint8Array(body),
     contentType: MIME_TYPES[extname(candidate)] ?? "application/octet-stream",
   };
@@ -47,6 +49,7 @@ const MAX_STATIC_CACHE_BYTES = 32 * 1024 * 1024;
 export interface StaticResolverOptions {
   csp?: string | undefined;
   maxCacheBytes?: number | undefined;
+  rules?: readonly StaticHeaderRule[] | undefined;
 }
 
 export function createStaticResolver(
@@ -55,7 +58,8 @@ export function createStaticResolver(
   options?: StaticResolverOptions,
 ): StaticResolver {
   const maxCacheBytes = options?.maxCacheBytes ?? MAX_STATIC_CACHE_BYTES,
-    csp = options?.csp;
+    csp = options?.csp,
+    rules = options?.rules ?? [];
   const cache = new Map<string, StaticHit | null>();
   let cacheBytes = 0;
   const probe = async (pathname: string): Promise<StaticHit | null> => {
@@ -80,10 +84,19 @@ export function createStaticResolver(
     }
     return hitFor(hit.candidate, hitBody);
   };
-  const respond = (hit: StaticHit | null): Response | null =>
+  const respond = (pathname: string, hit: StaticHit | null): Response | null =>
     hit === null
       ? null
-      : new Response(hit.body, { headers: staticHeaders(hit.contentType, csp), status: 200 });
+      : applyStaticHeaders({
+          assetPath: hit.assetPath,
+          csp,
+          pathname,
+          response: new Response(hit.body, {
+            headers: { "content-type": hit.contentType },
+            status: 200,
+          }),
+          rules,
+        });
   const store = (pathname: string, hit: StaticHit | null): void => {
     const bytes = hit?.body.byteLength ?? 0;
     if (bytes > maxCacheBytes) {
@@ -109,12 +122,12 @@ export function createStaticResolver(
     }
     const hit = cache.get(pathname);
     if (hit !== undefined) {
-      return respond(hit);
+      return respond(pathname, hit);
     }
     return (async (): Promise<Response | null> => {
       const probed = await probe(pathname);
       store(pathname, probed);
-      return respond(probed);
+      return respond(pathname, probed);
     })();
   };
 }

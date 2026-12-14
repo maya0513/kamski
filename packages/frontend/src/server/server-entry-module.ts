@@ -5,6 +5,7 @@ import type { ExpandedPath, PageMeta, RenderMode } from "../routing/manifest.ts"
 import type { RenderedPage } from "../render/render.ts";
 import type { Middleware } from "../routing/middleware.ts";
 import type { RuntimeRenderResult } from "../routing/runtime-result.ts";
+import { parseTrigger } from "../render/island-trigger.ts";
 
 export interface EndpointSummary {
   file: string;
@@ -50,6 +51,7 @@ export interface ServerEntryModule {
   middleware: Middleware | null;
   hooks: DispatchHooks | null;
   openApiDocument: Record<string, unknown> | null;
+  islandTriggers: Record<string, string>;
 }
 
 const SERVER_ENTRY_FUNCTIONS = [
@@ -101,7 +103,29 @@ const SERVER_ENTRY_MEMBER_CHECKS: readonly {
     name: "openApiDocument",
     ok: (value) => value === null || typeof value === "object",
   },
+  {
+    message: "kamski server entry islandTriggers must map island names to hydrate triggers",
+    name: "islandTriggers",
+    ok: isIslandTriggers,
+  },
 ];
+
+function isIslandTriggers(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  return Object.values(value).every((trigger) => {
+    if (typeof trigger !== "string") {
+      return false;
+    }
+    try {
+      parseTrigger(trigger);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
 
 export function assertServerEntryModule(value: unknown): ServerEntryModule {
   if (typeof value !== "object" || value === null) {
