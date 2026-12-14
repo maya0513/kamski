@@ -41,6 +41,7 @@ export default defineIsland(Counter, { trigger: "load" });
 kamski new my-app   # scaffold a new app
 kamski build   # -> dist/ (pages without islands ship no JavaScript at all)
 kamski dev     # dev server (renders per request; island edits are HMR, everything else reloads)
+kamski check   # report whether .kamski/client.ts matches the endpoint declarations
 kamski start   # runtime (serves the last build: static output in dist plus SSR pages and endpoints; 127.0.0.1:8080)
                # dev and start accept [root] and --port <port>; build accepts [root]
 ```

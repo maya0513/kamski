@@ -127,14 +127,64 @@ export async function generateClientModuleEarly(args: {
   if (args.endpointsFiles.length === 0) {
     return [];
   }
-  const entry = join(args.workDir, "entry-discovery.ts");
-  await writeFileWithDirs(entry, discoveryEntrySource(args.endpointsFiles, args.endpointsAbsDir));
-  const outDir = join(args.workDir, "discovery");
-  await args.buildBundle(entry, outDir);
-  const mod: unknown = await import(pathToFileURL(join(outDir, "entry-discovery.js")).href);
-  const { endpointList } = assertDiscoveryModule(mod);
+  const endpointList = await discoverEndpoints(args);
   await writeClientModule(args.workDir, endpointList, args.endpointsAbsDir);
   return bodyLimitNotes(endpointList, args.maxBodyBytes);
+}
+
+export function expectedClientSource(
+  endpointList: readonly DiscoveryEndpoint[],
+  endpointsAbsDir: string,
+): string {
+  return clientModuleSource({
+    endpoints: endpointList.map((ep) => ({
+      absPath: join(endpointsAbsDir, ep.file),
+      ...(ep.fields === undefined ? {} : { fields: ep.fields }),
+      ...(ep.undescribedBody ? { formUnavailable: true } : {}),
+      ...(ep.sse ? { sse: true } : {}),
+      key: `${ep.method} ${ep.path}`,
+      method: ep.method,
+      multipart: ep.multipart,
+      path: ep.path,
+    })),
+  });
+}
+
+export interface ClientFreshness {
+  fresh: boolean;
+  message: string;
+}
+
+export async function checkClientFreshness(args: {
+  clientFile: string;
+  workDir: string;
+  endpointsFiles: readonly string[];
+  endpointsAbsDir: string;
+  buildBundle: SsrBundleBuilder;
+}): Promise<ClientFreshness> {
+  if (args.endpointsFiles.length === 0) {
+    return existsSync(args.clientFile)
+      ? {
+          fresh: false,
+          message: `generated client is stale: ${args.clientFile} exists but the app declares no endpoints; remove it or run kamski build`,
+        }
+      : { fresh: true, message: "generated client is fresh: the app declares no endpoints" };
+  }
+  if (!existsSync(args.clientFile)) {
+    return {
+      fresh: false,
+      message: `generated client is stale: ${args.clientFile} is missing; run kamski build to generate it`,
+    };
+  }
+  const endpointList = await discoverEndpoints(args),
+    expected = expectedClientSource(endpointList, args.endpointsAbsDir),
+    actual = await readFile(args.clientFile, "utf8");
+  return actual === expected
+    ? { fresh: true, message: "generated client is fresh" }
+    : {
+        fresh: false,
+        message: `generated client is stale: ${args.clientFile} does not match the endpoint declarations; run kamski build to regenerate it`,
+      };
 }
 
 export async function writeClientModule(

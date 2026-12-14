@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 
-const USAGE = "usage: kamski <build|dev|start> [root] [--port <port>] | kamski new <name>";
+const USAGE =
+  "usage: kamski <build|dev|start> [root] [--port <port>] | kamski check [root] | kamski new <name>";
 
 interface ParsedArgs {
   port?: number;
@@ -105,6 +106,40 @@ async function run(argv: string[]): Promise<number> {
     console.log(`server: http://localhost:${server.port}/`);
     return 0;
   }
+  return runBuild(root);
+}
+
+async function runNew(args: string[]): Promise<number> {
+  const [name, extra] = args;
+  if (name === undefined) {
+    console.error(`kamski new requires a project name\n${USAGE}`);
+    return 1;
+  }
+  if (extra !== undefined) {
+    console.error(`unexpected argument: ${extra}\n${USAGE}`);
+    return 1;
+  }
+  const { scaffoldProject } = await import("./scaffold.ts");
+  const files = await scaffoldProject(name, resolve("."));
+  for (const file of files) {
+    console.log(`created ${name}/${file}`);
+  }
+  console.log(`done: cd ${name} && pnpm install && pnpm dev`);
+  return 0;
+}
+
+async function runCheck(root: string): Promise<number> {
+  const { checkAppClient } = await import("../build/check-client.ts");
+  const result = await checkAppClient(root);
+  if (result.fresh) {
+    console.log(result.message);
+    return 0;
+  }
+  console.error(result.message);
+  return 1;
+}
+
+async function runBuild(root: string): Promise<number> {
   const { buildApp } = await import("../build/build.ts");
   const result = await buildApp(root);
   for (const file of result.written) {
