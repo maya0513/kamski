@@ -38,9 +38,6 @@ export default endpoint(
   },
   async (input, ctx: Readonly<AppCtx>, [session]) => {
     const photos = input.body.photos;
-    if (photos.length === 0 || photos.length > MAX_BATCH_FILES) {
-      return json(400, { error: "batch_size", field: "photos", maxFiles: MAX_BATCH_FILES });
-    }
     const totalBytes = photos.reduce((total, photo) => total + photo.size, 0);
     if (totalBytes > MAX_BATCH_TOTAL_BYTES) {
       return json(400, {

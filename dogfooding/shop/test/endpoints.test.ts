@@ -183,7 +183,9 @@ describe("checkout and order history", () => {
       csrf,
     });
     expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: "empty_cart" });
+    const body = (await response.json()) as { error: string; issues: { path: unknown[] }[] };
+    expect(body.error).toBe("validation_failed");
+    expect(body.issues.some((issue) => issue.path.includes("items"))).toBe(true);
   });
 
   it("rejects unknown products and over-stock orders", async () => {

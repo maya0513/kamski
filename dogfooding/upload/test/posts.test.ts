@@ -252,13 +252,13 @@ describe("photo submission endpoint", () => {
       cookie,
       csrf,
       formData: postForm({
-        photo: new File([pngBytes(1600, 900, 900_000) as BlobPart], "limit.png", {
+        photo: new File([pngBytes(1600, 900, 4_000_000) as BlobPart], "limit.png", {
           type: "image/png",
         }),
       }),
     });
     expect(response.status).toBe(200);
-    expect(app.ctx.posts[2]?.photoSize).toBe(900_000);
+    expect(app.ctx.posts[2]?.photoSize).toBe(4_000_000);
     expect(app.ctx.posts[2]?.width).toBe(1600);
   });
 
@@ -269,7 +269,7 @@ describe("photo submission endpoint", () => {
       cookie,
       csrf,
       formData: postForm({
-        photo: new File([pngBytes(1600, 900, 900_001) as BlobPart], "big.png", {
+        photo: new File([pngBytes(1600, 900, 4_000_001) as BlobPart], "big.png", {
           type: "image/png",
         }),
       }),
@@ -301,7 +301,7 @@ describe("photo submission endpoint", () => {
       cookie,
       csrf,
       formData: postForm({
-        photo: new File([pngBytes(1600, 900, 1_100_000) as BlobPart], "huge.png", {
+        photo: new File([pngBytes(1600, 900, 10_100_000) as BlobPart], "huge.png", {
           type: "image/png",
         }),
       }),

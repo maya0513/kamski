@@ -310,6 +310,7 @@ export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
   if (merged.clientNavigation !== undefined && typeof merged.clientNavigation !== "boolean") {
     throw new Error("kamski config: clientNavigation must be a boolean");
   }
+  validateBodyLimitAndAssets(merged);
   if (merged.csp !== undefined) {
     merged.csp = validateCspConfig(merged.csp);
   }

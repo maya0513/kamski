@@ -40,13 +40,45 @@ export function optional<S extends Schema<unknown>>(
   return { ...base, isOptional: true };
 }
 
+export interface ArrayOptions {
+  minLength?: number;
+  maxLength?: number;
+}
+
+function assertArrayLengthOption(name: string, value: number | undefined): void {
+  if (value !== undefined && (!Number.isInteger(value) || value < 0)) {
+    throw new TypeError(`${name} must be a non-negative integer`);
+  }
+}
+
 export function array<S extends Schema<unknown>>(
   item: S,
+  options: ArrayOptions = {},
 ): StandardSchema<SchemaInfer<S>[], SchemaInferInput<S>[]> {
+  const { maxLength, minLength } = options;
+  assertArrayLengthOption("minLength", minLength);
+  assertArrayLengthOption("maxLength", maxLength);
+  if (minLength !== undefined && maxLength !== undefined && minLength > maxLength) {
+    throw new TypeError("minLength must not exceed maxLength");
+  }
   return makeSchema<SchemaInfer<S>[], SchemaInferInput<S>[]>(
     (value, path) => {
       if (!Array.isArray(value)) {
         return failure(path, "not_an_array", `${fieldName(path)} は配列でなければなりません`);
+      }
+      if (minLength !== undefined && value.length < minLength) {
+        return failure(
+          path,
+          "too_short",
+          `${fieldName(path)} は ${minLength} 件以上でなければなりません`,
+        );
+      }
+      if (maxLength !== undefined && value.length > maxLength) {
+        return failure(
+          path,
+          "too_long",
+          `${fieldName(path)} は ${maxLength} 件以下でなければなりません`,
+        );
       }
       const out: SchemaInfer<S>[] = [];
       let issues: Issue[] | null = null;
@@ -65,7 +97,14 @@ export function array<S extends Schema<unknown>>(
       }
       return issues === null ? { ok: true, value: out } : { ok: false, issues };
     },
-    item.description === undefined ? undefined : { item: item.description, kind: "array" },
+    item.description === undefined
+      ? undefined
+      : {
+          item: item.description,
+          kind: "array",
+          ...(minLength === undefined ? {} : { minLength }),
+          ...(maxLength === undefined ? {} : { maxLength }),
+        },
   );
 }
 

@@ -63,7 +63,7 @@ LARGE_BODY="$(curl -s -b "$JAR" --max-time 15 -X POST "$BASE/api/posts" -H "x-cs
 echo "$LARGE_BODY" | grep -qF '"photoSize":850000'
 report $? "a large photo under the limit is accepted on workerd"
 cp images/street-market.png "$WORK/huge.png"
-truncate -s 1100000 "$WORK/huge.png"
+truncate -s 10100000 "$WORK/huge.png"
 HUGE_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -b "$JAR" \
   -X POST "$BASE/api/posts" -H "x-csrf-token: $CSRF" \
   -F "title=Huge frame" -F "photographer=Rin Sato" -F "contact=rin@example.org" \

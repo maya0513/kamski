@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { islandNameFromFile } from "../render/island.ts";
 import { copyFileWithDirs, recordWritten, writeTrackedFile } from "./write-file.ts";

@@ -1,3 +1,4 @@
+import { v } from "./validation/composite.ts";
 import {
   json,
   requirement,
@@ -21,6 +22,9 @@ import {
 } from "./session-sliding.ts";
 
 export const CSRF_TOKEN_HEADER = "x-csrf-token";
+
+const CSRF_FAILED_SCHEMA = v.object({ error: v.literal("csrf_failed") });
+const UNAUTHORIZED_SCHEMA = v.object({ error: v.literal("unauthorized") });
 
 export interface Session<T> {
   id: string;
@@ -128,7 +132,6 @@ function csrfRequirementFor<T>(
   return Object.freeze({
     ...requirement(
       "csrf",
-      [sessionReq],
       async (request, _ctx, [session]): Promise<RequirementResult<true>> => {
         if (request.headers.get("sec-fetch-site") === "cross-site" || !originAllowed(request)) {
           return { ok: false, response: json(403, { error: "csrf_failed" }) };

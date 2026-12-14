@@ -1,4 +1,4 @@
-import { endpoint, json, v } from "@kamski-js/backend";
+import { endpoint, v } from "@kamski-js/backend";
 import { apiKeyRequirement } from "../auth.ts";
 import type { AppCtx, Note } from "../notes.ts";
 import { noteOutput, tagSchema } from "./notes.ts";
@@ -29,6 +29,6 @@ export default endpoint(
     };
     ctx.notes.push(note);
     ctx.nextId += 1;
-    return json(201, note);
+    return note;
   },
 );

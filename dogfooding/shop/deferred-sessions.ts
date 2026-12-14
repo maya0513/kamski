@@ -3,6 +3,7 @@ import {
   CSRF_TOKEN_HEADER,
   requirement,
   resolveSessionCookieOptions,
+  v,
   type Requirement,
   type SessionContext,
   type SessionManager,

@@ -122,7 +122,7 @@ export async function prepareBuildInputs(args: {
       workDir,
     }),
   ]);
-  const [variantPairs, images] = await Promise.all([
+  const [variantPairs, images, , bodyNotes] = await Promise.all([
     prepareWorkersVariants({ config, root, workDir }),
     generateImages({
       config,
@@ -168,7 +168,7 @@ export async function prepareBuildInputs(args: {
     islandsAbs,
     contentDirs,
     manifest,
-    notes: [...contentNotes, ...i18nNotes],
+    notes: [...contentNotes, ...i18nNotes, ...bodyNotes],
     serverEntry,
     variantPairs,
   };

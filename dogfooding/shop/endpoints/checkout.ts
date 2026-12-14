@@ -25,9 +25,6 @@ export default endpoint(
     path: "/api/orders",
   },
   async (input, ctx: Readonly<AppCtx>, [session]) => {
-    if (input.body.items.length === 0) {
-      return json(400, { error: "empty_cart" });
-    }
     const picked = new Map<string, OrderLine>();
     let subtotal = 0;
     for (const item of input.body.items) {

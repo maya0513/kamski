@@ -2,6 +2,9 @@ status_is 200 /
 header_has "x-product-catalog: dogfooding" /
 header_has "x-product-catalog: dogfooding" /style.css
 header_has "block-all-mixed-content" /no-such-page
+header_has "block-all-mixed-content" /
+header_has "block-all-mixed-content" /index.html
+header_has "block-all-mixed-content" /products
 body_has "Product Catalog" /
 body_has "Stoneware mug" /
 status_is 200 /products

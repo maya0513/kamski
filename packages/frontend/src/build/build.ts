@@ -14,6 +14,7 @@ import { writeStaticHeadersFile } from "./headers-file.ts";
 import { prepareWorkDir, writeCloudflareOutput } from "../server/cloudflare-files.ts";
 import {
   assertNoPublicSsrCollisions,
+  assertRequiredAssets,
   copyPublicFiles,
   partitionRendered,
   scanFiles,
@@ -171,6 +172,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     pages: pagePatterns,
     root,
     stash: cloudflareStash,
+    userHeadersSource,
     workDir,
     workersBundle,
   });

@@ -50,6 +50,7 @@ export function clientModuleSource(args: {
 }
 
 export interface DiscoveryEndpoint {
+  declaredFileBytes?: number | null;
   file: string;
   method: string;
   multipart: boolean;

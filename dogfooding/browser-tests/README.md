@@ -22,7 +22,7 @@ the seven dogfooding apps built. From the repository root:
 ```sh
 pnpm install
 pnpm run build
-for app in articles catalog shop live upload admin library; do
+for app in $(node -p 'JSON.parse(require("fs").readFileSync("dogfooding/apps.json","utf8")).apps.map(a=>a.name).join(" ")'); do
   pnpm --filter "@kamski-dogfooding/$app" run build
 done
 pnpm --filter @kamski-dogfooding/browser-tests run install-browser
@@ -34,8 +34,9 @@ pnpm --filter @kamski-dogfooding/browser-tests run typecheck
 (`playwright install chromium`); it is a one-time step per machine and per
 Playwright version bump.
 
-The Playwright config starts each app on its own port (articles 8911,
-catalog 8912, shop 8913, live 8914, upload 8915, admin 8916, library 8917) plus a small
+The Playwright config reads the app list and ports from
+`dogfooding/apps.json`, the single declaration of the dogfooding apps, and
+starts each app on its declared port plus a small
 cross-origin form server on 8921 for the CSRF case, and stops them when the
 run ends. Ports must be free; the config does not reuse servers that are
 already running, so a stale server cannot silently stand in for the built

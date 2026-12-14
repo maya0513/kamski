@@ -11,6 +11,7 @@ import {
   wranglerJsoncSource,
 } from "../build/entry-sources.ts";
 import { writeFileWithDirs } from "../build/write-file.ts";
+import { parseHeadersFile } from "../routing/security-headers.ts";
 
 export function frameworkCloudflarePath(here: string = import.meta.dirname): string {
   if (existsSync(join(here, "cloudflare.ts"))) {
@@ -99,6 +100,7 @@ export async function writeCloudflareOutput(args: {
   hasError: boolean;
   feedPaths?: string[] | undefined;
   stash?: string | null;
+  userHeadersSource?: string | null | undefined;
   workersBundle?: boolean;
   assetsSourceDir?: string | undefined;
 }): Promise<void> {
@@ -116,6 +118,10 @@ export async function writeCloudflareOutput(args: {
       hasError: args.hasError,
       hasNotfound: args.hasNotfound,
       pages: args.pages,
+      staticHeaderRules:
+        args.userHeadersSource === undefined || args.userHeadersSource === null
+          ? []
+          : parseHeadersFile(args.userHeadersSource),
     }),
     declaration = cloudflareWorkerDeclaration({
       d1Bindings: args.config.cloudflare?.d1Bindings,

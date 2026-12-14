@@ -1,4 +1,4 @@
-import { json, requirement } from "@kamski-js/backend";
+import { json, requirement, v } from "@kamski-js/backend";
 import type { AppCtx } from "./notes.ts";
 
 export const apiKeyRequirement = requirement<string, AppCtx>("api-key", (request, ctx) => {

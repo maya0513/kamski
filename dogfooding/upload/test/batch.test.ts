@@ -181,15 +181,17 @@ describe("batch submission endpoint", () => {
       formData: batchForm(many),
     });
     expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ error: "batch_size" });
+    const body = (await response.json()) as { error: string; issues: { path: unknown[] }[] };
+    expect(body.error).toBe("validation_failed");
+    expect(body.issues.some((issue) => issue.path.includes("photos"))).toBe(true);
     expect(app.ctx.posts).toHaveLength(2);
   });
 
   it("rejects a batch over the total size and a single oversized file", async () => {
     const app = makeApp();
     const { cookie, csrf } = await signedIn(app);
-    const heavy = [1, 2, 3].map((index) =>
-      photoFile(`heavy${index}.png`, pngBytes(1600, 900, 300_000)),
+    const heavy = [1, 2, 3, 4].map((index) =>
+      photoFile(`heavy${index}.png`, pngBytes(1600, 900, 1_600_000)),
     );
     const response = await call(app, "POST", "/api/posts/batch", {
       cookie,
@@ -201,7 +203,7 @@ describe("batch submission endpoint", () => {
     const oversized = await call(app, "POST", "/api/posts/batch", {
       cookie,
       csrf,
-      formData: batchForm([photoFile("big.png", pngBytes(1600, 900, 400_001))]),
+      formData: batchForm([photoFile("big.png", pngBytes(1600, 900, 2_000_001))]),
     });
     expect(oversized.status).toBe(400);
     const body = (await oversized.json()) as { issues: { path: unknown[] }[] };

@@ -1,6 +1,12 @@
 import type { Segment } from "../routing/path.ts";
 import type { Schema, SchemaDescription } from "../validation/schema.ts";
-import { isMultipartBody, type MultipartBody, type SseOutput } from "./outputs.ts";
+import {
+  isMultipartBody,
+  isRawOutput,
+  type MultipartBody,
+  type RawOutput,
+  type SseOutput,
+} from "./outputs.ts";
 import type { Requirement } from "./requirements.ts";
 
 export type ParamsDeclarationProblem =
@@ -185,7 +191,7 @@ export function assertCoercePlacement(
 }
 
 export function assertFilePlacement(
-  where: "body" | "events" | "params" | "query",
+  where: "body" | "error responses" | "events" | "params" | "query",
   description: SchemaDescription | undefined,
   context: string,
 ): void {

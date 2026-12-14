@@ -33,7 +33,7 @@ export function redirectHeaders(location: string): Record<string, string> {
 }
 
 function staticPolicy(contentType: string, csp: string | undefined): string | undefined {
-  if (contentType === "image/svg+xml") {
+  if (contentType.startsWith("image/svg+xml")) {
     return SVG_CONTENT_SECURITY_POLICY;
   }
   if (contentType.startsWith("text/html")) {

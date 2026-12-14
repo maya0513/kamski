@@ -207,7 +207,10 @@ enforced by the thresholds in the app's `vite.config.ts`. Workers variant
 files (`*.workers.ts`) are excluded from coverage and are verified by the
 variant type assertions, the workerd smoke, and the celld smoke instead.
 
-The per-app config files that are meant to be identical across the seven apps (`tsconfig.json`, `vite.config.ts`, `.gitignore`, and `package.json` apart from the name and smoke ports) are checked for drift by `tools/check-app-config.ts`, which CI runs in the dogfooding job. The same check verifies that each interop app carries the standard `build` / `typecheck` / `test` / `smoke` scripts; the interop apps' own config files differ on purpose, since the host tool owns them. The same check keeps every `test/dom-helpers.ts` export that more than one app defines identical across those apps, so the copies cannot drift apart silently.
+The app list itself is declared once in `apps.json` (names, browser-test
+ports, and the celld subset), and CI, the browser tests, and the drift
+check read it from there; the check also verifies that every dogfooding
+directory is declared. The per-app config files that are meant to be identical across the seven apps (`tsconfig.json`, `vite.config.ts`, `.gitignore`, and `package.json` apart from the name and smoke ports) are checked for drift by `tools/check-app-config.ts`, which CI runs in the dogfooding job. The same check verifies that each interop app carries the standard `build` / `typecheck` / `test` / `smoke` scripts; the interop apps' own config files differ on purpose, since the host tool owns them. The same check keeps every `test/dom-helpers.ts` export that more than one app defines identical across those apps, so the copies cannot drift apart silently.
 
 Real-browser behavior that the suites above cannot observe — island
 hydration, client navigation, cart synchronization between islands, cookie
