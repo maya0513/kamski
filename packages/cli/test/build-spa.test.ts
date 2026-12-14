@@ -8,6 +8,37 @@ import { clientPageSlug } from "@kamski-js/frontend/internal";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
 import { builtFixture, copyFixture, until } from "./fixture-helpers.ts";
 
+async function crawlDevModules(
+  base: string,
+  starts: readonly string[],
+): Promise<Map<string, string>> {
+  const seen = new Map<string, string>();
+  const visit = async (path: string): Promise<void> => {
+    if (seen.has(path)) {
+      return;
+    }
+    seen.set(path, "");
+    const res = await fetch(`${base}${path}`);
+    expect(res.status, path).toBe(200);
+    const text = await res.text();
+    seen.set(path, text);
+    const specs = new Set<string>();
+    for (const match of text.matchAll(/(?:from\s*|import\s*\(?\s*)"\/[^"]+"/gu)) {
+      specs.add(match[0].slice(match[0].indexOf('"') + 1, -1));
+    }
+    for (const match of text.matchAll(/"\/assets\/pages\/[^"]+\.js"/gu)) {
+      specs.add(match[0].slice(1, -1));
+    }
+    await Promise.all(
+      [...specs]
+        .filter((spec) => !spec.startsWith("/node_modules/") && spec !== "/__kamski/reload")
+        .map(async (spec) => visit(spec)),
+    );
+  };
+  await Promise.all(starts.map(async (path) => visit(path)));
+  return seen;
+}
+
 describe("buildApp browser-rendered pages", () => {
   it("emits one chunk per client page and a loader carrying the route table", async () => {
     const app = await copyFixture("mini-spa");
@@ -55,6 +86,72 @@ describe("buildApp browser-rendered pages", () => {
       `import itemsEndpoint from "../../../endpoints/items.ts";\n${source}\nvoid itemsEndpoint;\n`,
     );
     await expect(buildApp(app)).rejects.toThrow("endpoint declarations run on the server");
+  }, 60_000);
+
+  it("rejects backend, raw code, and environment imports inside a browser-rendered page", async () => {
+    const secret = "integration-development-secret-0123456789",
+      variants: readonly { files: Record<string, string>; prefix: string }[] = [
+        {
+          files: {},
+          prefix: `import { defineSecret } from "@kamski-js/backend";\nconsole.log(defineSecret({ name: "X", developmentDefault: "${secret}" }).developmentDefault);\n`,
+        },
+        {
+          files: {
+            "secrets.ts": `import { defineSecret } from "@kamski-js/backend";\nexport const spec = defineSecret({ name: "X", developmentDefault: "${secret}" });\n`,
+          },
+          prefix:
+            'import { spec } from "../../../secrets.ts";\nconsole.log(spec.developmentDefault);\n',
+        },
+        {
+          files: { "secrets.ts": `export const value = "${secret}";\n` },
+          prefix: 'import raw from "../../../secrets.ts?raw";\nconsole.log(raw);\n',
+        },
+        {
+          files: { ".env": `VITE_REPRO_SECRET=${secret}\n` },
+          prefix: "console.log(import.meta.env.VITE_REPRO_SECRET);\n",
+        },
+        {
+          files: { ".env": `REPRO_SECRET=${secret}\n` },
+          prefix: 'import raw from "../../../.env?raw";\nconsole.log(raw);\n',
+        },
+      ];
+    await Promise.all(
+      variants.map(async (variant) => {
+        const app = await copyFixture("mini-spa"),
+          pagePath = join(app, "routes", "app", "items", "index.tsx"),
+          source = await readFile(pagePath, "utf8");
+        await Promise.all(
+          Object.entries(variant.files).map(async ([name, body]) => {
+            await writeFile(join(app, name), body);
+          }),
+        );
+        await writeFile(pagePath, `${variant.prefix}${source}`);
+        await expect(buildApp(app)).rejects.toThrow(/server-only|embed the file|environment/u);
+      }),
+    );
+  }, 120_000);
+
+  it("ships raw text content and keeps environment values out of the chunk", async () => {
+    const app = await copyFixture("mini-spa"),
+      pagePath = join(app, "routes", "app", "items", "index.tsx"),
+      source = await readFile(pagePath, "utf8"),
+      secret = "integration-environment-secret-0123456789";
+    await writeFile(join(app, "guide.md"), "raw guide text\n");
+    await writeFile(join(app, ".env"), `VITE_REPRO_SECRET=${secret}\n`);
+    await writeFile(
+      pagePath,
+      `import guide from "../../../guide.md?raw";\nconsole.log(guide, Object.keys(import.meta["env"]).length);\n${source}`,
+    );
+    await buildApp(app);
+    const pageChunks = await readdir(join(app, "dist", "assets", "pages")),
+      chunks = await Promise.all(
+        pageChunks.map(async (file) =>
+          readFile(join(app, "dist", "assets", "pages", file), "utf8"),
+        ),
+      ),
+      bundle = chunks.join("\n");
+    expect(bundle).toContain("raw guide text");
+    expect(bundle).not.toContain(secret);
   }, 60_000);
 
   it("rejects a public file sitting on a browser-rendered page path", async () => {
@@ -128,13 +225,26 @@ describe("dev server browser-rendered pages", () => {
   it("serves the shell and the page chunk in dev", async () => {
     const shell = await fetch(`${base}/app/items/lamp`);
     expect(shell.status).toBe(200);
-    expect(await shell.text()).toContain("data-kamski-client-root");
-    const chunk = await fetch(`${base}/assets/pages/${clientPageSlug("/app/items")}.js`);
+    const shellHtml = await shell.text();
+    expect(shellHtml).toContain("data-kamski-client-root");
+    expect(shellHtml).toContain("app shell");
+    const loaderTag = /<script type="module" src="\/@fs\/[^"]*entry-client[^"]*"/u.exec(shellHtml);
+    expect(loaderTag).not.toBeNull();
+    const loader = loaderTag?.[0].split('"').at(3) ?? "";
+    const chunkPath = `/assets/pages/${clientPageSlug("/app/items")}.js`,
+      chunk = await fetch(`${base}${chunkPath}`);
     expect(chunk.status).toBe(200);
     expect(chunk.headers.get("content-type")).toContain("text/javascript");
+    const modules = await crawlDevModules(base, [loader, chunkPath]),
+      paths = [...modules.keys()],
+      graph = [...modules.values()].join("\n");
+    expect(paths.some((path) => path.endsWith("/routes/app/items/index.tsx"))).toBe(true);
+    expect(paths.some((path) => path.endsWith("/routes/app/items/[id].tsx"))).toBe(true);
+    expect(paths.some((path) => path.endsWith("/lib/api.ts"))).toBe(true);
+    expect(graph).toContain("loading items");
     const missing = await fetch(`${base}/app/unknown`);
     expect(missing.status).toBe(404);
-  });
+  }, 60_000);
 
   it("broadcasts a full reload when a browser-rendered page file changes", async () => {
     const controller = new AbortController();

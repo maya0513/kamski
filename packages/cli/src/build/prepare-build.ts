@@ -98,7 +98,7 @@ export async function prepareBuildInputs(args: {
   assertUniqueIslandNames(islandFiles);
   await assertIslandDefaultExports({ files: islandFiles, islandsAbs });
   await args.beforeWorkDirWrites?.();
-  const alias = frameworkAlias(framework, backendInputs.backend);
+  const alias = frameworkAlias(framework, backendInputs.backend ?? frameworkBackendPaths());
   const bundleForDiscovery = async (
     entry: string,
     bundleOutDir: string,
@@ -106,10 +106,7 @@ export async function prepareBuildInputs(args: {
   ): Promise<void> => {
     await buildServerBundle({ alias: bundleAlias, entry, outDir: bundleOutDir, root });
   };
-  const discoveryAlias = frameworkAlias(
-    framework,
-    backendInputs.backend ?? frameworkBackendPaths(),
-  );
+  const discoveryAlias = alias;
   const [{ contentDirs, notes: contentNotes }, { notes: i18nNotes }] = await Promise.all([
     generateContentModule({
       alias: discoveryAlias,
