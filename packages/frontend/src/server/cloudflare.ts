@@ -1,3 +1,4 @@
+import { clientIpFromHeaderValue, setClientIp } from "@kamski-js/core/internal";
 import { staticContentSecurityPolicy } from "../routing/csp.ts";
 import { applyStaticHeaders } from "../routing/security-headers.ts";
 import {
@@ -71,6 +72,13 @@ export function createWorker(app: WorkerApp): Worker {
     noAssetsHandler = createRuntimeHandler(runtimeApp, createAssetsResolver(undefined, runtimeApp));
   return {
     async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+      const trustedHeader = app.config.trustedClientIpHeader;
+      if (trustedHeader !== undefined) {
+        const ip = clientIpFromHeaderValue(request.headers.get(trustedHeader));
+        if (ip !== undefined) {
+          setClientIp(request, ip);
+        }
+      }
       app.entry.bindEnv?.(env);
       const assets = env.ASSETS;
       if (assets === undefined) {

@@ -297,3 +297,21 @@ describe("resolveConfig strict validation", () => {
     expect(images.transformer).toBe("./tools/sharp.ts");
   });
 });
+
+describe("trustedClientIpHeader config", () => {
+  it("normalizes the declared header name to lowercase", () => {
+    expect(resolveConfig({ trustedClientIpHeader: "CF-Connecting-IP" }).trustedClientIpHeader).toBe(
+      "cf-connecting-ip",
+    );
+    expect(resolveConfig().trustedClientIpHeader).toBeUndefined();
+  });
+
+  it("rejects values outside a header name", () => {
+    expect(() => resolveConfig({ trustedClientIpHeader: "bad header" })).toThrow(
+      "trustedClientIpHeader must be a header name",
+    );
+    expect(() => resolveConfig({ trustedClientIpHeader: 42 } as never)).toThrow(
+      "trustedClientIpHeader must be a header name",
+    );
+  });
+});

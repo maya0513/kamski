@@ -25,6 +25,7 @@ export interface KamskiConfig {
   images?: { widths?: number[]; quality?: number; transformer?: string };
   clientNavigation?: boolean;
   maxBodyBytes?: number;
+  trustedClientIpHeader?: string | undefined;
   requiredAssets?: string[];
   csp?: CspConfig;
   openapi?: OpenApiOptions & { file?: string };
@@ -84,6 +85,7 @@ const CONFIG_KEYS = new Set([
   "images",
   "clientNavigation",
   "maxBodyBytes",
+  "trustedClientIpHeader",
   "requiredAssets",
   "csp",
   "openapi",
@@ -271,6 +273,23 @@ function assertDirLayout(merged: KamskiConfig): void {
   }
 }
 
+const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
+
+function validateTrustedClientIpHeader(merged: KamskiConfig): void {
+  if (merged.trustedClientIpHeader === undefined) {
+    return;
+  }
+  if (
+    typeof merged.trustedClientIpHeader !== "string" ||
+    !HEADER_NAME.test(merged.trustedClientIpHeader)
+  ) {
+    throw new Error(
+      `kamski config: trustedClientIpHeader must be a header name such as "cf-connecting-ip" or "x-forwarded-for": ${JSON.stringify(merged.trustedClientIpHeader)}`,
+    );
+  }
+  merged.trustedClientIpHeader = merged.trustedClientIpHeader.toLowerCase();
+}
+
 function validateBodyLimitAndAssets(merged: KamskiConfig): void {
   if (
     merged.maxBodyBytes !== undefined &&
@@ -318,6 +337,7 @@ export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
     throw new Error("kamski config: clientNavigation must be a boolean");
   }
   validateBodyLimitAndAssets(merged);
+  validateTrustedClientIpHeader(merged);
   if (merged.csp !== undefined) {
     merged.csp = validateCspConfig(merged.csp);
   }

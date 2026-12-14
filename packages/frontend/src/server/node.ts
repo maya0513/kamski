@@ -24,6 +24,9 @@ export async function startServer(
         rules: runtimeApp.staticHeaderRules,
       }),
     );
-  const server = await listen(handler, options);
+  const server = await listen(handler, {
+    ...options,
+    trustedClientIpHeader: options?.trustedClientIpHeader ?? config.trustedClientIpHeader,
+  });
   return server;
 }
