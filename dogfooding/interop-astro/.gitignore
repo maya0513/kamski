@@ -1,3 +1,4 @@
 .astro/
 dist/
 coverage/
+src/lib/routes.generated.ts

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { writeOpenApi } from "../src/generate.ts";
-import { openApiDocument } from "../src/routes.ts";
+import { openApiDocument } from "../src/generate.ts";
 import type {
   CreateBodyMatches,
   CreateOutputMatches,

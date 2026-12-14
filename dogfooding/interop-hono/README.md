@@ -10,7 +10,14 @@ The notes API lists and reads notes publicly and creates notes behind an
 through the core package's Node adapter (`@kamski-js/core/node`), so no
 separate Node adapter for Hono is needed.
 
+Endpoint declarations live one per file in `src/endpoints/`. The
+`kamski-routes` command from `@kamski-js/backend` collects them into
+`src/routes.generated.ts`, exporting `endpoints` and `routes`; every script
+regenerates the module first, and the generated file is gitignored. Adding
+an endpoint is adding a file.
+
 ```sh
+pnpm --filter @kamski-dogfooding/interop-hono run generate # kamski-routes src/endpoints src/routes.generated.ts
 pnpm --filter @kamski-dogfooding/interop-hono run dev    # http://127.0.0.1:8911
 pnpm --filter @kamski-dogfooding/interop-hono run test   # 100% coverage gate
 pnpm --filter @kamski-dogfooding/interop-hono run smoke

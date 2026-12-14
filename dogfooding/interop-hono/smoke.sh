@@ -2,6 +2,7 @@
 set -u
 cd "$(dirname "$0")"
 PORT=8911
+pnpm run generate > /dev/null 2>&1 || { echo "NOT OK - generate"; exit 1; }
 BASE="http://127.0.0.1:$PORT"
 LOG="$(mktemp)"
 PORT=$PORT API_KEY=smoke-key node src/bin.ts >"$LOG" 2>&1 &

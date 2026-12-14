@@ -1,9 +1,7 @@
 import { createTestClient } from "@kamski-js/backend/testing";
 import { describe, expect, it } from "vitest";
 import { createCtx, filterBooks, seedBooks, slugify } from "../src/books.ts";
-import { endpoints } from "../src/endpoints.ts";
-import { routeEntries } from "@kamski-js/backend";
-import { routes } from "../src/routes.ts";
+import { endpoints, routes } from "../src/routes.generated.ts";
 
 function makeClient() {
   const ctx = createCtx();
@@ -95,7 +93,7 @@ describe("route table assembly and domain helpers", () => {
   it("maps declarations to route entries", () => {
     expect(routes).toHaveLength(endpoints.length);
     expect(
-      routeEntries(endpoints).map((entry) => `${entry.method} ${entry.path} ${entry.auth}`),
+      routes.map((entry) => `${entry.method} ${entry.path} ${entry.auth}`),
     ).toEqual([
       "GET /api/books/[slug] public",
       "GET /api/books public",

@@ -7,6 +7,14 @@ export default defineConfig({
   fmt: sharedFmt,
   lint: sharedLint([
     {
+      // The kamski-routes command reports to the console, and its argv length is checked before the pair is read.
+      files: ["src/build/routes-cli.ts"],
+      rules: {
+        "no-console": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
       // 無効イベントを飛ばしながら次のイベントを引くため、pull 内の逐次 await が仕組みそのもの。
       files: ["src/sse.ts"],
       rules: {
@@ -129,6 +137,7 @@ export default defineConfig({
   pack: sharedPack([
     "src/index.ts",
     "src/build/discovery.ts",
+    "src/build/routes-bin.ts",
     "src/server/node.ts",
     "src/internal.ts",
     "src/sqlite/store.ts",
@@ -148,7 +157,7 @@ export default defineConfig({
     // バレルと型のみのファイルは実行時コードを持たないため除外する。
     coverage: sharedCoverage(
       ["src/**/*.ts"],
-      ["src/index.ts", "src/internal.ts", "src/ts-reset.d.ts"],
+      ["src/index.ts", "src/internal.ts", "src/ts-reset.d.ts", "src/build/routes-bin.ts"],
     ),
   },
 });

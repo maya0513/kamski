@@ -1,6 +1,11 @@
 import type { EndpointCallInput, EndpointCallOutput } from "@kamski-js/backend";
 import type { paths } from "../generated/api.d.ts";
-import type { bookDetail, createBook, health, listBooks, login, me } from "../src/endpoints.ts";
+import type bookDetail from "../src/endpoints/book-detail.ts";
+import type createBook from "../src/endpoints/create-book.ts";
+import type health from "../src/endpoints/health.ts";
+import type listBooks from "../src/endpoints/list-books.ts";
+import type login from "../src/endpoints/login.ts";
+import type me from "../src/endpoints/me.ts";
 
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -100,7 +105,12 @@ export type ValidationErrorMatches = Assert<
     Json<paths["/api/books"]["get"]["responses"][400]>,
     {
       error: "validation_failed";
-      issues: { code: string; message: string; path: (string | number)[] }[];
+      issues: {
+        code: string;
+        message: string;
+        params?: { [key: string]: string | number };
+        path: (string | number)[];
+      }[];
     }
   >
 >;

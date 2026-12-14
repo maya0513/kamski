@@ -6,6 +6,9 @@
     "type": "git",
     "url": "git+https://github.com/maya0513/kamski.git"
   },
+  "bin": {
+    "kamski-routes": "./dist/build/routes-bin.js"
+  },
   "files": [
     "dist"
   ],

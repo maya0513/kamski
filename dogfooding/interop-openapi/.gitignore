@@ -1,3 +1,4 @@
 coverage/
 generated/
 openapi.json
+src/routes.generated.ts

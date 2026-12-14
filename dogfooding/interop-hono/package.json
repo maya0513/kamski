@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit",
-    "dev": "node src/bin.ts",
+    "build": "pnpm run generate && tsc --noEmit",
+    "dev": "pnpm run generate && node src/bin.ts",
+    "generate": "kamski-routes src/endpoints src/routes.generated.ts",
     "smoke": "bash smoke.sh",
-    "start": "node src/bin.ts",
-    "test": "vp test --coverage",
-    "typecheck": "tsc --noEmit"
+    "start": "pnpm run generate && node src/bin.ts",
+    "test": "pnpm run generate && vp test --coverage",
+    "typecheck": "pnpm run generate && tsc --noEmit"
   },
   "dependencies": {
     "@kamski-js/backend": "workspace:*",

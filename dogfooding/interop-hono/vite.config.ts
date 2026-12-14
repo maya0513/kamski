@@ -5,7 +5,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
-      exclude: ["src/bin.ts", "test/**", "vite.config.ts"],
+      exclude: ["src/bin.ts", "src/routes.generated.ts", "test/**", "vite.config.ts"],
       thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },
     },
   },

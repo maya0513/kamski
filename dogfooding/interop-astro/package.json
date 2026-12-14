@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "astro build",
-    "dev": "astro dev",
+    "build": "pnpm run generate && astro build",
+    "dev": "pnpm run generate && astro dev",
+    "generate": "kamski-routes src/lib/endpoints src/lib/routes.generated.ts",
     "smoke": "bash smoke.sh",
     "start": "node ./dist/server/entry.mjs",
-    "test": "vp test --coverage",
-    "typecheck": "astro check"
+    "test": "pnpm run generate && vp test --coverage",
+    "typecheck": "pnpm run generate && astro check"
   },
   "dependencies": {
     "@astrojs/node": "^11.2.0",

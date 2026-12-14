@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { routeEntries } from "@kamski-js/backend";
 import { createApiHandler } from "../src/lib/api.ts";
-import { endpoints } from "../src/lib/endpoints.ts";
+import { endpoints, routes } from "../src/lib/routes.generated.ts";
 import { createCtx, filterHikes, seedHikes, slugify } from "../src/lib/hikes.ts";
 import { ctx as sharedCtx } from "../src/lib/state.ts";
 
@@ -81,8 +80,9 @@ describe("kamski endpoints under the astro catch-all", () => {
 
 describe("route table assembly and domain helpers", () => {
   it("maps declarations to route entries", () => {
+    expect(routes).toHaveLength(endpoints.length);
     expect(
-      routeEntries(endpoints).map((entry) => `${entry.method} ${entry.path} ${entry.auth}`),
+      routes.map((entry) => `${entry.method} ${entry.path} ${entry.auth}`),
     ).toEqual([
       "GET /api/health public",
       "GET /api/hikes/[slug] public",

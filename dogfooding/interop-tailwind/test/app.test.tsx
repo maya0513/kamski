@@ -3,12 +3,19 @@ import { loadContext, loadProps } from "@kamski-js/frontend/testing";
 import { render } from "preact";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
+import config from "../kamski.config.ts";
 import { books, filterBooks } from "../data.server.ts";
 import { createCtx } from "../kamski.server.ts";
 import { FinishedToggle } from "../islands/FinishedToggle.tsx";
 import Layout from "../routes/_layout.tsx";
 import Home, { page as pageDeclaration42 } from "../routes/index.tsx";
 const load = pageDeclaration42.load as NonNullable<typeof pageDeclaration42.load>;
+
+describe("stylesheet declaration", () => {
+  it("declares the externally generated stylesheet as a required asset", () => {
+    expect(config.requiredAssets).toEqual(["style.css"]);
+  });
+});
 
 describe("reading list page", () => {
   it("loads books and renders tailwind classes", () => {

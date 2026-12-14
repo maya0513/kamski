@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "pnpm run generate",
-    "generate": "node src/generate-bin.ts && openapi-typescript openapi.json -o generated/api.d.ts",
+    "generate": "kamski-routes src/endpoints src/routes.generated.ts && node src/generate-bin.ts && openapi-typescript openapi.json -o generated/api.d.ts",
     "smoke": "bash smoke.sh",
     "test": "pnpm run generate && vp test --coverage",
     "typecheck": "pnpm run generate && tsc --noEmit"

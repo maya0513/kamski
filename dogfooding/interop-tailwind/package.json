@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#kamski/*": "./.kamski/*.ts"
+  },
   "scripts": {
     "build": "tailwindcss -i styles/input.css -o public/style.css && kamski build",
     "dev": "sh dev.sh",

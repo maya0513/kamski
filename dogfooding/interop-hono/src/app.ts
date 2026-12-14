@@ -1,7 +1,7 @@
 import { dispatchRequest } from "@kamski-js/backend";
 import { Hono } from "hono";
 import type { AppCtx } from "./notes.ts";
-import { routes } from "./routes.ts";
+import { routes } from "./routes.generated.ts";
 
 export function createApp(ctx: AppCtx): Hono {
   const app = new Hono();
