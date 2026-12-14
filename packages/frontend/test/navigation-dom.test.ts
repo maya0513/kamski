@@ -109,8 +109,11 @@ describe("syncAlternateLinks", () => {
   it("writes an href only when it changes", () => {
     setupLinks();
     syncAlternateLinks("/app/items", "/app/items/7", i18n);
-    const anchor = document.querySelector('a[hreflang="ja"]') as HTMLAnchorElement;
-    const link = document.head.querySelector('link[hreflang="ja"]') as HTMLLinkElement;
+    const anchor = document.querySelector<HTMLAnchorElement>('a[hreflang="ja"]');
+    const link = document.head.querySelector<HTMLLinkElement>('link[hreflang="ja"]');
+    if (anchor === null || link === null) {
+      throw new Error("alternate links missing");
+    }
     let anchorWrites = 0;
     let linkWrites = 0;
     let anchorValue = anchor.href;

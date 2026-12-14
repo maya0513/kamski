@@ -79,5 +79,4 @@ describe("renderMarkdown cache", () => {
     renderMarkdown("c".repeat(1_100_000));
     expect(markdownRenderCacheSize()).toBe(2);
   });
-
 });

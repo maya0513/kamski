@@ -182,7 +182,9 @@ describe("createClientPageRenderer render count", () => {
     expect(imports).toBe(2);
     expect(root.textContent).toContain("fixed");
   });
+});
 
+describe("createClientPageRenderer loading states", () => {
   it("keeps the standard loading node while a module without declared loading loads", async () => {
     let resolveLoad!: (value: Record<string, never>) => void;
     let loadingMessageReads = 0;
@@ -261,7 +263,9 @@ describe("createClientPageRenderer render count", () => {
     await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(document.activeElement).not.toBe(root.querySelector("h1"));
   });
+});
 
+describe("createClientPageRenderer retries", () => {
   it("keeps the module when load fails", async () => {
     let imports = 0;
     let loads = 0;

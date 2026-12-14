@@ -54,7 +54,7 @@ describe("server client entry", () => {
     const client = looseClient();
     const form = client.form("POST /api/login");
     expect(form.fields.email).toEqual({ errorFor: "email", name: "email" });
-    expect(Object.hasOwn(form.fields.email, "kind")).toBe(false);
+    expect(Object.keys(form.fields.email ?? {})).not.toContain("kind");
     expect(form.fields.password).toEqual({
       errorFor: "password",
       kind: "password",

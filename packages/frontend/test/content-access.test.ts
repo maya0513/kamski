@@ -144,9 +144,7 @@ describe("createContentAccess", () => {
           { id: "a", collection: "posts", data: {} },
         ],
       }),
-    ).toThrow(
-      new Error('kamski content: collection "posts" has a duplicate entry id: a'),
-    );
+    ).toThrow(new Error('kamski content: collection "posts" has a duplicate entry id: a'));
   });
 });
 
@@ -255,9 +253,7 @@ describe("localized content access", () => {
           { id: "a", locale: "en", collection: "posts", data: {} },
         ],
       }),
-    ).toThrow(
-      new Error('kamski content: collection "posts" has a duplicate entry id: a (en)'),
-    );
+    ).toThrow(new Error('kamski content: collection "posts" has a duplicate entry id: a (en)'));
     const content = createContentAccess(
       {
         posts: [
@@ -270,9 +266,13 @@ describe("localized content access", () => {
     );
     expect(content.getCollection("posts", "ja").map((entry) => entry.id)).toEqual(["aaa", "zzz"]);
   });
+});
+
+describe("localized content selection", () => {
+  const options = { defaultLocale: "en", locales: ["en", "ja"] } as const;
 
   it("prefers the locale-less entry and caches localized selections", () => {
-    const content = createContentAccess(
+    const content = createContentAccess<typeof collections>(
       {
         posts: [
           { id: "a", locale: "ja", collection: "posts", data: { title: "ja" } },
@@ -300,10 +300,7 @@ describe("localized content access", () => {
       },
       { ...options, missingContent: "fallback" },
     );
-    expect(content.getCollection("posts", "en").map((entry) => entry.id)).toEqual([
-      "zzz",
-      "aaa",
-    ]);
+    expect(content.getCollection("posts", "en").map((entry) => entry.id)).toEqual(["zzz", "aaa"]);
     expect(content.getCollection("posts", "ja").map((entry) => entry.id)).toEqual([
       "aaa",
       "mmm",
@@ -311,9 +308,8 @@ describe("localized content access", () => {
     ]);
   });
 
-
   it("prefers the locale-less entry without a default locale", () => {
-    const content = createContentAccess({
+    const content = createContentAccess<typeof collections>({
       posts: [
         { id: "a", locale: "ja", collection: "posts", data: { title: "ja" } },
         { id: "a", collection: "posts", data: { title: "plain" } },
