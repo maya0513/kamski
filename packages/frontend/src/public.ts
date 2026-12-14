@@ -91,3 +91,4 @@ export {
   type KvNamespaceLike,
   type KvPageCacheStoreOptions,
 } from "./routing/page-cache-kv.ts";
+export { d1Binding, kvBinding } from "@kamski-js/core";

@@ -1,8 +1,8 @@
 import {
   createD1SessionStore,
   defineDeferredSessionManager,
+  d1Binding,
   defineDeferredSessionStore,
-  type D1DatabaseLike,
   type SessionStore,
 } from "@kamski-js/backend";
 import type { Role } from "./data.ts";
@@ -15,14 +15,7 @@ export interface SessionData {
 }
 
 const deferredStore = defineDeferredSessionStore<SessionData>((env) => {
-  const db =
-    typeof env === "object" && env !== null ? (env as { DB?: D1DatabaseLike }).DB : undefined;
-  if (db === undefined) {
-    throw new Error(
-      "the DB d1 binding is missing from the worker env: declare cloudflare.d1Bindings in kamski.config.ts",
-    );
-  }
-  return createD1SessionStore<SessionData>(db);
+  return createD1SessionStore<SessionData>(d1Binding(env, "DB"));
 });
 
 export const sessionStore: SessionStore<SessionData> = deferredStore.store;

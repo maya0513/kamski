@@ -68,6 +68,7 @@ export {
 } from "./sse.ts";
 export type { SseEvent, SseStream, TypedSseOptions } from "./sse.ts";
 export { createD1SessionStore } from "./d1.ts";
+export { d1Binding, kvBinding, type KvNamespaceLike } from "@kamski-js/core";
 export type { D1BatchResult, D1DatabaseLike, D1PreparedStatementLike, D1Value } from "./d1.ts";
 export { createSessionManager, CSRF_TOKEN_HEADER } from "./session.ts";
 export type {

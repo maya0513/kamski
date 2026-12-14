@@ -1,3 +1,4 @@
+import { d1Binding } from "@kamski-js/backend";
 import { drizzle, type RemoteCallback } from "drizzle-orm/sqlite-proxy";
 import { createShopDbCore, type ShopDb } from "./shop-db-core.ts";
 
@@ -35,13 +36,7 @@ export function createShopDb(env?: unknown): ShopDb {
   if (bound !== null) {
     return bound;
   }
-  const database =
-    typeof env === "object" && env !== null ? (env as { DB?: D1Like }).DB : undefined;
-  if (database === undefined) {
-    throw new Error(
-      "the DB d1 binding is missing from the worker env: declare cloudflare.d1Bindings in kamski.config.ts",
-    );
-  }
+  const database = d1Binding(env, "DB") as unknown as D1Like;
   bound = createShopDbCore(drizzle(d1Executor(database)));
   return bound;
 }
