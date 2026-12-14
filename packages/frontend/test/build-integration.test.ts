@@ -114,7 +114,7 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
     expect(result.notes).toContain(
       "load for /hidden returned notFound(); the page was skipped in static output",
     );
-    expect(existsSync(join(app, ".kamski", "cloudflare", "worker.ts"))).toBe(true);
+    expect(existsSync(join(app, ".kamski", "internal", "cloudflare", "worker.ts"))).toBe(true);
     const home = await readFile(join(app, "dist", "index.html"), "utf8");
     expect(home).toContain("full home: hello from ctx");
     const clientModule = await readFile(join(app, ".kamski", "client.ts"), "utf8");
@@ -129,7 +129,7 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
     const config = await loadAppConfig(app);
     const manifest = buildRouteManifest(await scanFiles(join(app, config.routesDir)));
     const entry = (await import(
-      `${pathToFileURL(join(app, ".kamski", "server", "entry-server.js")).href}?worker=1`
+      `${pathToFileURL(join(app, ".kamski", "internal", "server", "entry-server.js")).href}?worker=1`
     )) as ServerEntryModule;
     const worker = createWorker({
       config,

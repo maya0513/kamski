@@ -11,7 +11,6 @@ import { prepareWorkDir, restoreCloudflareState } from "../server/cloudflare-fil
 import { buildPass } from "./dev-build.ts";
 import type { DevContext, DevServer, StartDevServerOptions } from "./dev-context.ts";
 import { createRequestHandler } from "./dev-http.ts";
-import { createDevTestState, registerDevTestState, type DevTestState } from "./dev-test-state.ts";
 import {
   snapshotSources,
   validateConventionDirs,
@@ -22,6 +21,7 @@ import {
 export type {
   DevContext,
   DevServer,
+  DevServerStats,
   DevState,
   ServerHandle,
   StartDevServerOptions,
@@ -45,7 +45,7 @@ interface PendingEntry {
 function createReloader(
   ctx: DevContext,
   initial: Map<string, string>,
-  state: DevTestState,
+  state: DevContext["stats"],
 ): Reloader {
   const stamps = initial;
   let building = false,
@@ -193,7 +193,7 @@ interface StartListeningArgs {
   http: Server;
   options?: StartDevServerOptions | undefined;
   root: string;
-  testState: DevTestState;
+  stats: DevContext["stats"];
 }
 
 async function waitForWatcher(
@@ -213,7 +213,7 @@ async function waitForWatcher(
 async function startListening(
   args: StartListeningArgs,
 ): Promise<{ port: number; reloader: Reloader }> {
-  const { ctx, framework, http, options, root, testState } = args;
+  const { ctx, framework, http, options, root, stats } = args;
   let vite: ViteDevServer | null = null;
   let reloader: Reloader | null = null;
   try {
@@ -247,7 +247,7 @@ async function startListening(
     vite.watcher.on("ready", () => {
       resync();
     });
-    reloader = createReloader(ctx, await snapshotSources(ctx), testState);
+    reloader = createReloader(ctx, await snapshotSources(ctx), stats);
     await waitForWatcher(vite, root);
     resync();
     for (const delay of [250, 1000, 3000]) {
@@ -287,8 +287,8 @@ export async function startDevServer(
   const cloudflareStash = await prepareWorkDir(workDir);
   await restoreCloudflareState(workDir, cloudflareStash);
   const ctx: DevContext = {
-    assetsDir: join(workDir, "dev-assets"),
-    bundleFile: join(workDir, "server", "entry-server.js"),
+    assetsDir: join(workDir, "internal", "dev-assets"),
+    bundleFile: join(workDir, "internal", "server", "entry-server.js"),
     clients: new Set(),
     config: resolveConfig(),
     pageCacheGeneration: pageCacheGenerationId(),
@@ -299,6 +299,14 @@ export async function startDevServer(
     workDir,
     workersVariants: 0,
     contentDirs: [],
+    stats: {
+      broadcasts: 0,
+      building: false,
+      builds: 0,
+      dirty: false,
+      watchBatches: 0,
+      watchFailures: 0,
+    },
   };
   await buildPass(ctx);
   if (ctx.workersVariants > 0) {
@@ -308,14 +316,13 @@ export async function startDevServer(
   }
   const http: Server = createServer(createRequestHandler(ctx));
   const framework = frameworkEntries();
-  const testState = createDevTestState();
   const { port, reloader } = await startListening({
     ctx,
     framework,
     http,
     options,
     root,
-    testState,
+    stats: ctx.stats,
   });
   const server: DevServer = {
     close: async (): Promise<void> => {
@@ -333,7 +340,7 @@ export async function startDevServer(
       });
     },
     port,
+    stats: ctx.stats,
   };
-  registerDevTestState(server, ctx, testState);
   return server;
 }

@@ -2,7 +2,6 @@ import { join } from "node:path";
 import {
   appShellLines,
   backendSource,
-  legacyCspNonceSource,
   feedsSource,
   hooksSource,
   islandImportLines,
@@ -69,7 +68,7 @@ function frameworkImportLines(
     "import {",
     ...(feedsFiles.length > 0 ? ["  assertFeedDefinition,", "  renderFeed,"] : []),
     ...(args.endpointsFiles.length > 0 ? ["  assertNoEndpointConflicts,"] : []),
-    ...(hasServerFile ? ["  assertPageCacheStoreDeclaration,"] : []),
+    ...(hasServerFile ? ["  assertServerDeclaration,"] : []),
     "  alternatesForPath,",
     "  assertRouteModuleDeclarations,",
     "  cacheKeyFor,",
@@ -117,7 +116,8 @@ function frameworkImportLines(
 export function serverEntrySource(args: ServerEntrySourceArgs): string {
   const feedsFiles = args.feedsFiles ?? [],
     feedsAbsDir = args.feedsAbsDir ?? join(args.root, "feeds"),
-    imagesManifestFile = args.imagesManifestFile ?? join(args.root, ".kamski", "images.ts"),
+    imagesManifestFile =
+      args.imagesManifestFile ?? join(args.root, ".kamski", "internal", "images.ts"),
     normalized: NormalizedServerEntrySourceArgs = {
       ...args,
       feedsAbsDir,
@@ -158,7 +158,6 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     ...appShellLines(args.appFile),
     ...ctxSource(args.serverFile !== null),
     ...hooksSource(args.serverFile !== null),
-    ...legacyCspNonceSource(args.serverFile !== null),
     ...backendSource(args),
     ...feedsSource(feedsFiles),
     ...pageCacheSource({

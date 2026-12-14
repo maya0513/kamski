@@ -62,7 +62,7 @@ export async function snapshotSources(ctx: DevContext): Promise<Map<string, stri
   if (existsSync(configFile)) {
     files.add(configFile);
   }
-  const contentFile = join(ctx.root, "kamski.content.ts");
+  const contentFile = join(ctx.root, ctx.config.contentFile);
   if (existsSync(contentFile)) {
     files.add(contentFile);
   }
@@ -109,7 +109,11 @@ export function watchChangeKind(
   if (event === "unlinkDir") {
     return dirs.some((dir) => rel.startsWith(`${dir}${sep}`)) ? "structural" : null;
   }
-  if (rel === "kamski.config.ts" || rel === "kamski.content.ts" || rel === ctx.config.serverFile) {
+  if (
+    rel === "kamski.config.ts" ||
+    rel === ctx.config.contentFile ||
+    rel === ctx.config.serverFile
+  ) {
     return "structural";
   }
   const inConventionDir = dirs.some((dir) => rel.startsWith(`${dir}${sep}`));

@@ -17,12 +17,12 @@ load({ ctx, params }: LoadContext<AppCtx>) {
     { book: bookView(ctx.circulation, book), generatedAt: Date.now() },
     [`book:${book.slug}`],
   );
-}
+},
+title: (props): string =>
+  `${props.book.title} — Maple Street Library`,
+});
 
-export const title = (props: LoadProps<typeof load>): string =>
-  `${props.book.title} — Maple Street Library`;
-
-export default function BookPage(props: LoadProps<typeof load>) {
+export default function BookPage(props: PageProps<typeof page>) {
   const { book } = props;
   return (
     <main>

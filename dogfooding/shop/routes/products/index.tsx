@@ -12,9 +12,10 @@ async load({ ctx }: LoadContext<AppCtx>) {
       stock: stock[product.slug] as number,
     })),
   };
-}
+},
+});
 
-export default function Products(props: LoadProps<typeof load>) {
+export default function Products(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>Products</h1>

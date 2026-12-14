@@ -127,9 +127,9 @@ export async function discoverEndpoints(args: {
   endpointsAbsDir: string;
   buildBundle: SsrBundleBuilder;
 }): Promise<DiscoveryEndpoint[]> {
-  const entry = join(args.workDir, "entry-discovery.ts");
+  const entry = join(args.workDir, "internal", "entry-discovery.ts");
   await writeFileWithDirs(entry, discoveryEntrySource(args.endpointsFiles, args.endpointsAbsDir));
-  const outDir = join(args.workDir, "discovery");
+  const outDir = join(args.workDir, "internal", "discovery");
   await args.buildBundle(entry, outDir);
   const mod: unknown = await import(pathToFileURL(join(outDir, "entry-discovery.js")).href);
   return assertDiscoveryModule(mod).endpointList;

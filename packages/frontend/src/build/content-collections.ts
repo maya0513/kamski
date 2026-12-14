@@ -263,7 +263,7 @@ function assertReferences(collectedAll: CollectedCollection[]): void {
         const target = collectedAll.find((candidate) => candidate.name === targetName);
         if (target === undefined) {
           throw new Error(
-            `kamski content: collection "${name}" references undeclared collection "${targetName}": declare it in kamski.content.ts`,
+            `kamski content: collection "${name}" references undeclared collection "${targetName}": declare it in the content declaration file`,
           );
         }
         let targetIds = targetIdsByName.get(targetName);
@@ -309,6 +309,7 @@ export async function collectContentData(args: {
 export function contentModuleSource(
   content: CollectedContent | null,
   i18n?: ResolvedI18nConfig,
+  contentFile = "kamski.content.ts",
 ): string {
   const head =
     content === null
@@ -320,7 +321,7 @@ export function contentModuleSource(
         "export type CollectionName = CollectionNameOf<Collections>;\n\n" +
         "export type Entry<Name extends CollectionName> = CollectionEntry<Collections, Name>;\n"
       : "// kamski build が生成するコンテンツアクセス。手で編集しないこと。\n" +
-        'import type collections from "../kamski.content.ts";\n' +
+        `import type collections from "../${contentFile}";\n` +
         'import { createContentAccess } from "@kamski-js/frontend/internal";\n' +
         'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/frontend/content";\n\n' +
         `const access = createContentAccess<typeof collections>(${JSON.stringify(content)}${i18n === undefined ? "" : `, ${JSON.stringify({ defaultLocale: i18n.defaultLocale, locales: i18n.locales, missingContent: i18n.missingContent })}`});\n\n` +
@@ -346,14 +347,15 @@ export async function generateContentModule(args: {
   alias: FrameworkAlias[];
   buildBundle: ContentBundleBuilder;
   i18n?: ResolvedI18nConfig | undefined;
+  contentFile?: string | undefined;
 }): Promise<{ contentDirs: string[]; notes: string[] }> {
-  const declarationFile = join(args.root, "kamski.content.ts");
+  const declarationFile = join(args.root, args.contentFile ?? "kamski.content.ts");
   const target = join(args.workDir, "content.ts");
   if (!existsSync(declarationFile)) {
     await writeFileWithDirs(target, contentModuleSource(null));
     return { contentDirs: [], notes: [] };
   }
-  const entry = join(args.workDir, "entry-content.ts");
+  const entry = join(args.workDir, "internal", "entry-content.ts");
   await writeFileWithDirs(
     entry,
     [
@@ -362,7 +364,7 @@ export async function generateContentModule(args: {
       "",
     ].join("\n"),
   );
-  const outDir = join(args.workDir, "content-discovery");
+  const outDir = join(args.workDir, "internal", "content-discovery");
   await args.buildBundle(entry, outDir, args.alias);
   const loaded: unknown = await import(
     `${pathToFileURL(join(outDir, "entry-content.js")).href}?t=${crypto.randomUUID()}`
@@ -373,6 +375,6 @@ export async function generateContentModule(args: {
     i18n: args.i18n,
     root: args.root,
   });
-  await writeFileWithDirs(target, contentModuleSource(content, args.i18n));
+  await writeFileWithDirs(target, contentModuleSource(content, args.i18n, args.contentFile));
   return { contentDirs, notes };
 }

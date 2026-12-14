@@ -69,7 +69,7 @@ describe("contentModuleSource and generateContentModule", () => {
       workDir,
       alias: [],
       buildBundle: async (entry, outDir) => {
-        expect(outDir).toBe(join(workDir, "content-discovery"));
+        expect(outDir).toBe(join(workDir, "internal", "content-discovery"));
         expect(await readFile(entry, "utf8")).toBe(
           `import declaration from ${JSON.stringify(join(root, "kamski.content.ts"))};\n` +
             "export default declaration;\n",

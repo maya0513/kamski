@@ -1,10 +1,5 @@
-import { v } from "./validation/composite.ts";
-import {
-  json,
-  requirement,
-  type Requirement,
-  type RequirementResult,
-} from "./endpoints/endpoint.ts";
+import type { Requirement } from "./endpoints/endpoint.ts";
+import { createSessionRequirements } from "./session-requirements.ts";
 import { queueResponseSetCookie } from "./endpoints/queued-cookies.ts";
 import {
   createCsrfVerifier,
@@ -22,10 +17,7 @@ import {
   type SlidingExpirationOptions,
 } from "./session-sliding.ts";
 
-export const CSRF_TOKEN_HEADER = "x-csrf-token";
-
-const CSRF_FAILED_SCHEMA = v.object({ error: v.literal("csrf_failed") }),
-  UNAUTHORIZED_SCHEMA = v.object({ error: v.literal("unauthorized") });
+export { CSRF_TOKEN_HEADER } from "./session-cookies.ts";
 
 export interface Session<T> {
   id: string;

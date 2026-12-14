@@ -65,7 +65,7 @@ describe("scaffoldProject", () => {
     const page = await readFile(join(parent, "my-app", "routes", "index.tsx"), "utf8");
     expect(page).toContain("Welcome to kamski");
     const now = await readFile(join(parent, "my-app", "routes", "now.tsx"), "utf8");
-    expect(now).toContain('export const mode = "ssr";');
+    expect(now).toContain('mode: "ssr"');
     const endpoint = await readFile(join(parent, "my-app", "endpoints", "health.ts"), "utf8");
     expect(endpoint).toContain('path: "/api/health"');
     const server = await readFile(join(parent, "my-app", "kamski.server.ts"), "utf8");

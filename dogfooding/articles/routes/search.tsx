@@ -25,9 +25,10 @@ load({ locale, request }: LoadContext<unknown, Locale>) {
   }
   const query = raw ?? "";
   return { locale, query, results: searchArticles(query, locale) };
-}
+},
+});
 
-export default function SearchPage(props: LoadProps<typeof load>) {
+export default function SearchPage(props: PageProps<typeof page>) {
   const locale = props.locale;
   return (
     <main>

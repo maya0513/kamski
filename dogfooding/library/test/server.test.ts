@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { todayIso } from "../circulation.ts";
 import { books as seedBooks, users as seedUsers } from "../data.ts";
 import config from "../kamski.config.ts";
-import { createCtx, pageCacheStore } from "../kamski.server.ts";
+import serverDeclaration34, { createCtx } from "../kamski.server.ts";
 
+const pageCacheStore = serverDeclaration34.pageCacheStore as NonNullable<typeof serverDeclaration34.pageCacheStore>;
 describe("app config", () => {
   it("declares the title, OpenAPI document, CSP, and KV binding", () => {
     expect(config.title).toBe("Maple Street Library");

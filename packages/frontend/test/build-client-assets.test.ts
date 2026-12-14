@@ -47,7 +47,7 @@ describe("buildApp client assets", () => {
   it("keeps @preact/signals out of the server bundle", async () => {
     const app = await copyFixture("mini-plain");
     await buildApp(app);
-    const serverDir = join(app, ".kamski", "server");
+    const serverDir = join(app, ".kamski", "internal", "server");
     const files = (await readdir(serverDir)).filter((file) => file.endsWith(".js"));
     const parts = await Promise.all(
       files.map(async (file) => {

@@ -6,7 +6,7 @@ import { verifyCredentialPassword } from "./passwords.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./sessions.ts";
 import { createShopDb, type ShopDb } from "./shop-db.ts";
 
-export { pageCacheStore } from "./page-cache-store.ts";
+import { pageCacheStore } from "./page-cache-store.ts";
 
 export interface AppCtx {
   counters: { noticeVisitors: number };

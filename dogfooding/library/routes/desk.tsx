@@ -31,9 +31,10 @@ async load({ ctx, request }: LoadContext<AppCtx>) {
     })),
     today: ctx.today(),
   };
-}
+},
+});
 
-export default function Desk(props: LoadProps<typeof load>) {
+export default function Desk(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>Circulation desk</h1>

@@ -18,7 +18,7 @@ import { splitLocalePath } from "../i18n/config.ts";
 import { devAssetsResponse, devGeneratedAndPublicResponse, sendText } from "./dev-static.ts";
 
 function devLoaderSrc(ctx: DevContext): string {
-  return `/@fs/${join(ctx.workDir, "entry-client.tsx")}`;
+  return `/@fs/${join(ctx.workDir, "internal", "entry-client.tsx")}`;
 }
 
 async function delegateToVite(
@@ -52,7 +52,7 @@ async function serveIslandModule(
 ): Promise<boolean> {
   const vite = ctx.vite as ViteDevServer,
     name = pathname.slice("/assets/islands/".length, -".js".length),
-    entry = join(ctx.workDir, `entry-island-${name}.tsx`);
+    entry = join(ctx.workDir, "internal", `entry-island-${name}.tsx`);
   try {
     await access(entry);
     const transformed = await vite.transformRequest(`/@fs/${entry}`);

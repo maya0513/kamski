@@ -12,24 +12,28 @@ import NotFoundPage from "../routes/_404.tsx";
 import ErrorPage from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";
 import middleware from "../routes/_middleware.ts";
-import AccountPage, { load as accountLoad } from "../routes/account.tsx";
+import AccountPage, { page as pageDeclaration35 } from "../routes/account.tsx";
+const accountLoad = pageDeclaration35.load as NonNullable<typeof pageDeclaration35.load>;
 import ApiDocsPage from "../routes/api-docs.tsx";
-import AuthorPage, {
-  getStaticPaths as authorPaths,
-  load as authorLoad,
-  title as authorTitle,
-} from "../routes/authors/[id].tsx";
+import AuthorPage, { page as pageDeclaration36 } from "../routes/authors/[id].tsx";
+const authorPaths = pageDeclaration36.getStaticPaths as (...args: any[]) => { params: Record<string, string> }[];
+const authorLoad = pageDeclaration36.load as NonNullable<typeof pageDeclaration36.load>;
+const authorTitle = pageDeclaration36.title as (...args: any[]) => any;
 import AuthorsPage from "../routes/authors/index.tsx";
-import BookPage, { load as bookLoad, title as bookTitle } from "../routes/books/[slug].tsx";
-import BooksPage, { load as booksLoad } from "../routes/books/index.tsx";
-import CategoryPage, {
-  getStaticPaths as categoryPaths,
-  load as categoryLoad,
-  meta as categoryMeta,
-  title as categoryTitle,
-} from "../routes/categories/[id].tsx";
-import DeskPage, { load as deskLoad } from "../routes/desk.tsx";
-import HomePage, { load as homeLoad } from "../routes/index.tsx";
+import BookPage, { page as pageDeclaration37 } from "../routes/books/[slug].tsx";
+const bookLoad = pageDeclaration37.load as NonNullable<typeof pageDeclaration37.load>;
+const bookTitle = pageDeclaration37.title as (...args: any[]) => any;
+import BooksPage, { page as pageDeclaration38 } from "../routes/books/index.tsx";
+const booksLoad = pageDeclaration38.load as NonNullable<typeof pageDeclaration38.load>;
+import CategoryPage, { page as pageDeclaration39 } from "../routes/categories/[id].tsx";
+const categoryPaths = pageDeclaration39.getStaticPaths as (...args: any[]) => { params: Record<string, string> }[];
+const categoryLoad = pageDeclaration39.load as NonNullable<typeof pageDeclaration39.load>;
+const categoryMeta = pageDeclaration39.meta as (...args: any[]) => any;
+const categoryTitle = pageDeclaration39.title as (...args: any[]) => any;
+import DeskPage, { page as pageDeclaration40 } from "../routes/desk.tsx";
+const deskLoad = pageDeclaration40.load as NonNullable<typeof pageDeclaration40.load>;
+import HomePage, { page as pageDeclaration41 } from "../routes/index.tsx";
+const homeLoad = pageDeclaration41.load as NonNullable<typeof pageDeclaration41.load>;
 import LoginPage from "../routes/login.tsx";
 import { authedRequest, directSession, makeApp } from "./helpers.ts";
 

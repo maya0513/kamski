@@ -19,9 +19,12 @@ load({ ctx, request }: LoadContext<AppCtx>) {
     total: filtered.length,
     totalPages,
   };
-}
+},
+});
 
-export default function Records(props: LoadProps<typeof load>) {
+const PER_PAGE = 20;
+
+export default function Records(props: PageProps<typeof page>) {
   const query = (page: number) =>
     props.status === "" ? `/records?page=${page}` : `/records?status=${props.status}&page=${page}`;
   return (

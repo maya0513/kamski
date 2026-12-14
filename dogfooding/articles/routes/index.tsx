@@ -25,9 +25,10 @@ load({ locale }: LoadContext<unknown, Locale>) {
     tags: allTags(locale),
     total: all.length,
   };
-}
+},
+});
 
-export default function Home(props: LoadProps<typeof load>) {
+export default function Home(props: PageProps<typeof page>) {
   const locale = props.locale;
   return (
     <>

@@ -43,6 +43,4 @@ export default defineMiddleware(async (request, next) => {
   const response = await next();
   response.headers.set("x-middleware", "applied");
   return response;
-};
-
-export default middleware;
+});

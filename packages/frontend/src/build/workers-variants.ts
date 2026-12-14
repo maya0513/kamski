@@ -140,7 +140,7 @@ export async function writeVariantCheckFiles(args: {
   pairs: readonly WorkersVariantPair[];
   workDir: string;
 }): Promise<void> {
-  const dir = join(args.workDir, "variant-checks");
+  const dir = join(args.workDir, "internal", "variant-checks");
   if (args.pairs.length === 0) {
     await rm(dir, { force: true, recursive: true });
     return;
@@ -181,7 +181,7 @@ export async function buildWorkersVariantBundle(args: {
   pairs: readonly WorkersVariantPair[];
   workDir: string;
 }): Promise<readonly string[]> {
-  const workersEntry = join(args.workDir, "entry-server.workers.tsx");
+  const workersEntry = join(args.workDir, "internal", "entry-server.workers.tsx");
   await writeFileWithDirs(workersEntry, await readFile(args.entry, "utf8"));
   const files = await args.buildBundle(workersEntry, [workersVariantPlugin(args.pairs)], false);
   return files;

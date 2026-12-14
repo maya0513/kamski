@@ -18,16 +18,15 @@ load({ ctx, params }: LoadContext<AppCtx>) {
     parent: trail.parent ?? null,
     products: productsInCategory(ctx.products, trail.entry.id),
   };
-}
-
-export const title = (props: LoadProps<typeof load>): string =>
-  `${props.entry.data.name} — Product Catalog`;
-
-export const meta = (props: LoadProps<typeof load>) => ({
+},
+title: (props): string =>
+  `${props.entry.data.name} — Product Catalog`,
+meta: (props) => ({
   description: props.entry.data.description,
+}),
 });
 
-export default function CategoryPage(props: LoadProps<typeof load>) {
+export default function CategoryPage(props: PageProps<typeof page>) {
   return (
     <main>
       <p>

@@ -23,9 +23,10 @@ async load({ ctx, request }: LoadContext<AppCtx>) {
     userList: ctx.users.map((user) => ({ email: user.email, id: user.id, role: user.role })),
     users: ctx.users.length,
   };
-}
+},
+});
 
-export default function Admin(props: LoadProps<typeof load>) {
+export default function Admin(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>Admin dashboard</h1>

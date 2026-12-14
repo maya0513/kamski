@@ -85,7 +85,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     scanFiles(join(root, config.publicDir)),
   ]);
   const serverModuleImport: unknown = await import(
-    pathToFileURL(join(workDir, "server", "entry-server.js")).href
+    pathToFileURL(join(workDir, "internal", "server", "entry-server.js")).href
   );
   const serverModule = assertServerEntryModule(serverModuleImport);
   assertNoPublicSsrCollisions(publicFiles, serverModule.pageModes);

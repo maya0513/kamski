@@ -82,6 +82,7 @@ describe("workerEntrySource and workerNameFor", () => {
         outDir: "dist",
         publicDir: "public",
         routesDir: "routes",
+        contentFile: "kamski.content.ts",
         serverFile: "kamski.server.ts",
         title: "t",
       },
@@ -96,7 +97,7 @@ describe("workerEntrySource and workerNameFor", () => {
         'import { createWorker } from "/fw/cloudflare.ts";',
         'import * as entry from "../server/entry-server.js";',
         "export default createWorker({",
-        '  config: {"endpointsDir":"endpoints","feedsDir":"feeds","imagesDir":"images","islandsDir":"islands","lang":"en","outDir":"dist","publicDir":"public","routesDir":"routes","serverFile":"kamski.server.ts","title":"t"},',
+        '  config: {"endpointsDir":"endpoints","feedsDir":"feeds","imagesDir":"images","islandsDir":"islands","lang":"en","outDir":"dist","publicDir":"public","routesDir":"routes","contentFile":"kamski.content.ts","serverFile":"kamski.server.ts","title":"t"},',
         "  entry,",
         "  feedPaths: [],",
         "  hasError: true,",
@@ -316,7 +317,7 @@ describe("adapter parity (Node vs Cloudflare, same fixture app)", () => {
     const appConfig = await loadAppConfig(app),
       manifest = buildRouteManifest(await scanFiles(join(app, appConfig.routesDir))),
       entry = (await import(
-        pathToFileURL(join(app, ".kamski", "server", "entry-server.js")).href
+        pathToFileURL(join(app, ".kamski", "internal", "server", "entry-server.js")).href
       )) as ServerEntryModule,
       outDir = join(app, appConfig.outDir),
       assets: WorkerAssets = {

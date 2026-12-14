@@ -11,9 +11,10 @@ async load({ ctx }: LoadContext<AppCtx>) {
       .filter((product) => product.stock > 0)
       .slice(0, 3),
   };
-}
+},
+});
 
-export default function Home(props: LoadProps<typeof load>) {
+export default function Home(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>Corner Shop</h1>

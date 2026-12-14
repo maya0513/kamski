@@ -90,14 +90,14 @@ async function loadDictionaryFile(args: {
       });
     }
   }
-  const entry = join(args.workDir, `entry-messages-${args.locale}.ts`);
+  const entry = join(args.workDir, "internal", `entry-messages-${args.locale}.ts`);
   await writeFileWithDirs(
     entry,
     [`import dictionary from ${JSON.stringify(args.file)};`, "export default dictionary;", ""].join(
       "\n",
     ),
   );
-  const outDir = join(args.workDir, `messages-discovery-${args.locale}`);
+  const outDir = join(args.workDir, "internal", `messages-discovery-${args.locale}`);
   await args.buildBundle(entry, outDir, args.alias);
   const loaded: unknown = await import(
     `${pathToFileURL(join(outDir, `entry-messages-${args.locale}.js`)).href}?t=${crypto.randomUUID()}`

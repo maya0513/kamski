@@ -37,12 +37,7 @@ export function pageCacheSource(options: {
 }): string[] {
   const lines: string[] = [];
   if (options.hasServerFile) {
-    lines.push(
-      'const pageCacheStoreDeclaration: unknown = Reflect.get(appServer, "pageCacheStore");',
-      "if (pageCacheStoreDeclaration !== undefined) {",
-      "  assertPageCacheStoreDeclaration(pageCacheStoreDeclaration);",
-      "}",
-    );
+    lines.push("const pageCacheStoreDeclaration: unknown = serverDeclaration.pageCacheStore;");
     const bindLine =
       options.dev === true
         ? "      bindPageCacheStore(createPrefixedPageCacheStore(resolvePageCacheStore(pageCacheStoreDeclaration, workerEnv), devPageCachePrefix));"

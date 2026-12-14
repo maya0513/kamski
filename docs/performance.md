@@ -376,7 +376,7 @@ The sixth round measured server cold start and memory, then removed the build to
 | --- | --- |
 | Node spawn and initialization (empty script wall) | about 38 ms |
 | CLI module import | 5.4 ms |
-| `@kamski-js/frontend/server` import | 45–46 ms |
+| `@kamski-js/frontend/node` import | 45–46 ms |
 | `buildApp` inside `startServer` | 435–449 ms |
 | Generated server entry import alone | 46 ms |
 | `getCtx` (ctx creation, store handles) | 0.13 ms |

@@ -15,7 +15,7 @@ export interface BuildManifest {
 const BUILD_MANIFEST_VERSION = 1;
 
 export function buildManifestPath(root: string): string {
-  return join(root, ".kamski", "build-manifest.json");
+  return join(root, ".kamski", "internal", "build-manifest.json");
 }
 
 export async function writeBuildManifest(root: string, manifest: BuildManifest): Promise<void> {

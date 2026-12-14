@@ -17,16 +17,15 @@ load({ params }: LoadContext<AppCtx>) {
     category,
     children: categories.filter((child) => child.parentId === category.id),
   };
-}
-
-export const title = (props: LoadProps<typeof load>): string =>
-  `${props.category.name} — Maple Street Library`;
-
-export const meta = (props: LoadProps<typeof load>) => ({
+},
+title: (props): string =>
+  `${props.category.name} — Maple Street Library`,
+meta: (props) => ({
   description: props.category.description,
+}),
 });
 
-export default function CategoryPage(props: LoadProps<typeof load>) {
+export default function CategoryPage(props: PageProps<typeof page>) {
   return (
     <main>
       <p>

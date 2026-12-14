@@ -119,7 +119,7 @@ async function copyGeneratedImages(args: {
 }): Promise<void> {
   await Promise.all(
     args.files.map(async (file) => {
-      await copyFileWithDirs(join(args.workDir, file), join(args.outDir, file));
+      await copyFileWithDirs(join(args.workDir, "internal", file), join(args.outDir, file));
     }),
   );
   recordWritten(
@@ -183,7 +183,7 @@ export async function writeServerEntry(args: {
   dev?: boolean | undefined;
   pageCacheGeneration?: string | undefined;
 }): Promise<string> {
-  const serverEntry = join(args.workDir, "entry-server.tsx"),
+  const serverEntry = join(args.workDir, "internal", "entry-server.tsx"),
     source = serverEntrySource({
       appFile: args.manifest.appFile,
       endpointsAbsDir: args.backendInputs.endpointsAbsDir,
@@ -192,7 +192,7 @@ export async function writeServerEntry(args: {
       feedsFiles: args.feedsFiles,
       frameworkInternal: args.framework.internal,
       frameworkMarkdown: args.framework.markdown,
-      imagesManifestFile: join(args.workDir, "images.ts"),
+      imagesManifestFile: join(args.workDir, "internal", "images.ts"),
       islandFiles: args.islandFiles,
       islandsAbsDir: args.islandsAbs,
       layouts: args.manifest.layouts,
@@ -242,11 +242,11 @@ export async function writeClientEntries(args: {
   navigation: boolean;
 }): Promise<ClientEntries> {
   const islandInputs: Record<string, string> = {};
-  const loaderEntry = join(args.workDir, "entry-client.tsx");
+  const loaderEntry = join(args.workDir, "internal", "entry-client.tsx");
   await Promise.all([
     ...args.islandFiles.map(async (file) => {
       const name = islandNameFromFile(file);
-      const entry = join(args.workDir, `entry-island-${name}.tsx`);
+      const entry = join(args.workDir, "internal", `entry-island-${name}.tsx`);
       islandInputs[`islands/${name}`] = entry;
       await writeFileWithDirs(entry, islandEntrySource(join(args.islandsAbs, file)));
     }),

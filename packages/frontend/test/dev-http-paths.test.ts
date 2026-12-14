@@ -80,8 +80,8 @@ describe("createRequestHandler path handling", () => {
     };
     const { server, port, workDir } = await startFakeServer(fakeModule(), { vite });
     try {
-      await mkdir(workDir, { recursive: true });
-      await writeFile(join(workDir, "entry-island-abc.tsx"), "export default 1;");
+      await mkdir(join(workDir, "internal"), { recursive: true });
+      await writeFile(join(workDir, "internal", "entry-island-abc.tsx"), "export default 1;");
       const res = await fetch(`http://127.0.0.1:${port}/assets/islands/abc.js`);
       expect(res.status).toBe(200);
       expect(await res.text()).toBe("island-code");
@@ -139,7 +139,7 @@ describe("createRequestHandler error page details", () => {
       expect(res.status).toBe(500);
       const html = await res.text();
       expect(html).toContain("dev-error-body");
-      expect(html).toContain(`src="/@fs/${join(workDir, "entry-client.tsx")}"`);
+      expect(html).toContain(`src="/@fs/${join(workDir, "internal", "entry-client.tsx")}"`);
       expect(html).not.toContain('src="/assets/client.js"');
       expect(calls).toEqual(["/live", "/500"]);
     } finally {

@@ -28,7 +28,7 @@ async function fileResponse(dir: string, rel: string, csp?: string): Promise<Res
 async function generatedResponse(ctx: DevContext, pathname: string): Promise<Response | null> {
   if (pathname.startsWith("/images/")) {
     const image = await fileResponse(
-      join(ctx.workDir, "images"),
+      join(ctx.workDir, "internal", "images"),
       pathname.slice("/images/".length),
     );
     if (image !== null) {

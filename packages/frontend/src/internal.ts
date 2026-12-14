@@ -27,7 +27,6 @@ export {
 export type { Middleware } from "./routing/middleware.ts";
 export { resolvePageMeta, resolvePageTitle } from "./routing/page-head.ts";
 export {
-  assertPageCacheStoreDeclaration,
   cacheKeyFor,
   createMemoryPageCacheStore,
   createPrefixedPageCacheStore,
@@ -46,3 +45,4 @@ export {
   type ResolvedI18nConfig,
 } from "./i18n/config.ts";
 export { createTranslator, type MessageDictionaries } from "./i18n/message.ts";
+export { assertServerDeclaration } from "./server-declaration.ts";

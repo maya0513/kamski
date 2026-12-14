@@ -2,29 +2,28 @@ import { isNotFoundResult, loadContext, loadProps } from "@kamski-js/frontend/te
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
 import { getCollection } from "../.kamski/content.ts";
-import NotFoundPage, { title as notFoundTitle } from "../routes/_404.tsx";
-import ErrorPage, { title as errorTitle } from "../routes/_500.tsx";
+import NotFoundPage, { page as pageDeclaration20 } from "../routes/_404.tsx";
+import ErrorPage, { page as pageDeclaration21 } from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";
-import HomePage, {
-  load as homeLoad,
-  meta as homeMeta,
-  mode as homeMode,
-  title as homeTitle,
-} from "../routes/index.tsx";
-import ArticlesIndexPage, {
-  load as articlesLoad,
-  meta as articlesMeta,
-  mode as articlesMode,
-  title as articlesTitle,
-} from "../routes/articles/index.tsx";
-import ArticlePage, {
-  getStaticPaths as articlePaths,
-  load as articleLoad,
-  meta as articleMeta,
-  mode as articleMode,
-  title as articleTitle,
-} from "../routes/articles/[slug].tsx";
+import HomePage, { page as pageDeclaration22 } from "../routes/index.tsx";
+import ArticlesIndexPage, { page as pageDeclaration23 } from "../routes/articles/index.tsx";
+import ArticlePage, { page as pageDeclaration24 } from "../routes/articles/[slug].tsx";
 
+const notFoundTitle = pageDeclaration20.title as (...args: any[]) => any;
+const errorTitle = pageDeclaration21.title as (...args: any[]) => any;
+const homeLoad = pageDeclaration22.load as NonNullable<typeof pageDeclaration22.load>;
+const homeMeta = pageDeclaration22.meta as (...args: any[]) => any;
+const homeMode = pageDeclaration22.mode as NonNullable<typeof pageDeclaration22.mode>;
+const homeTitle = pageDeclaration22.title as (...args: any[]) => any;
+const articlesLoad = pageDeclaration23.load as NonNullable<typeof pageDeclaration23.load>;
+const articlesMeta = pageDeclaration23.meta as (...args: any[]) => any;
+const articlesMode = pageDeclaration23.mode as NonNullable<typeof pageDeclaration23.mode>;
+const articlesTitle = pageDeclaration23.title as (...args: any[]) => any;
+const articlePaths = pageDeclaration24.getStaticPaths as (...args: any[]) => { params: Record<string, string> }[];
+const articleLoad = pageDeclaration24.load as NonNullable<typeof pageDeclaration24.load>;
+const articleMeta = pageDeclaration24.meta as (...args: any[]) => any;
+const articleMode = pageDeclaration24.mode as NonNullable<typeof pageDeclaration24.mode>;
+const articleTitle = pageDeclaration24.title as (...args: any[]) => any;
 const articles = getCollection("articles");
 
 describe("home page", () => {

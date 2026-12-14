@@ -33,9 +33,12 @@ load({ ctx, request }: LoadContext<AppCtx>) {
     sort,
     total: ctx.books.length,
   };
-}
+},
+});
 
-export default function Books(props: LoadProps<typeof load>) {
+const SORTS: BookSort[] = ["author", "title", "year"];
+
+export default function Books(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>Books</h1>

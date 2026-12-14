@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { startDevServer } from "../src/dev/dev.ts";
 import type * as DevWatch from "../src/dev/dev-watch.ts";
-import { devTestState } from "../src/dev/dev-test-state.ts";
 
 interface Gate {
   promise: Promise<void>;
@@ -207,7 +206,7 @@ describe("dev reloader classification edges", () => {
       await writeFile(routeFile, "route v2 with more bytes");
       emit("change", routeFile);
       await flushDebounce();
-      expect(devTestState(server).watchFailures).toBeGreaterThanOrEqual(1);
+      expect(server.stats.watchFailures).toBeGreaterThanOrEqual(1);
       mocks.buildError = null;
     } finally {
       await server.close();

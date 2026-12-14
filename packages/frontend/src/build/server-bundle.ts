@@ -70,7 +70,7 @@ export async function buildServerBundles(args: {
   workDir: string;
 }): Promise<{ usedModules: Set<string>; workersBundle: boolean }> {
   const usedModules = new Set<string>(),
-    serverDir = join(args.workDir, "server"),
+    serverDir = join(args.workDir, "internal", "server"),
     mainBundleFiles = await buildServerBundle({
       alias: args.alias,
       entry: args.serverEntry,

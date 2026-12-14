@@ -10,7 +10,7 @@ import {
 import { resolveConfig } from "../src/config.ts";
 import { validateI18nConfig } from "../src/i18n/config.ts";
 
-const config = validateI18nConfig({ defaultLocale: "en", locales: ["en", "ja"] });
+const config = validateI18nConfig({ locales: ["en", "ja"] }, "en");
 
 async function appRoot(files: Record<string, string>): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "kamski-i18n-"));
@@ -132,14 +132,14 @@ describe("unusedMessageNotes", () => {
     ).toEqual([]);
     expect(
       await unusedMessageNotes({
-        config: resolveConfig({ i18n: { defaultLocale: "en", locales: ["en", "ja"] }, title: "x" }),
+        config: resolveConfig({ i18n: { locales: ["en", "ja"] }, title: "x" }),
         dictionaries: {},
         root,
       }),
     ).toEqual([]);
     expect(
       await unusedMessageNotes({
-        config: resolveConfig({ i18n: { defaultLocale: "en", locales: ["en", "ja"] }, title: "x" }),
+        config: resolveConfig({ i18n: { locales: ["en", "ja"] }, title: "x" }),
         dictionaries: { en: {} },
         root,
       }),

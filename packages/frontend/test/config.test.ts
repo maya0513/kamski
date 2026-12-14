@@ -12,6 +12,7 @@ describe("resolveConfig", () => {
       outDir: "dist",
       publicDir: "public",
       routesDir: "routes",
+      contentFile: "kamski.content.ts",
       serverFile: "kamski.server.ts",
       title: "kamski app",
     });
@@ -124,6 +125,11 @@ describe("resolveConfig", () => {
   it("validates the backend settings like the other paths", () => {
     expect(resolveConfig({ endpointsDir: "api-endpoints" }).endpointsDir).toBe("api-endpoints");
     expect(resolveConfig({ serverFile: "server.ts" }).serverFile).toBe("server.ts");
+    expect(resolveConfig({ contentFile: "content.ts" }).contentFile).toBe("content.ts");
+    expect(() => resolveConfig({ contentFile: "" })).toThrow("contentFile must not be empty");
+    expect(() => resolveConfig({ contentFile: "/abs/content.ts" })).toThrow(
+      "contentFile must be a relative path",
+    );
     expect(() => resolveConfig({ endpointsDir: "" })).toThrow("endpointsDir must not be empty");
     expect(() => resolveConfig({ endpointsDir: "/abs" })).toThrow(
       "endpointsDir must be a relative path",

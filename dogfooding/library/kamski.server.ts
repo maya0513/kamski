@@ -7,7 +7,7 @@ import { createLoginRateLimiter, type LoginRateLimiter } from "./login-rate-limi
 import { verifyCredentialPassword } from "./passwords.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./sessions.ts";
 
-export { pageCacheStore } from "./page-cache-store.ts";
+import { pageCacheStore } from "./page-cache-store.ts";
 
 export interface AppCtx {
   books: Book[];

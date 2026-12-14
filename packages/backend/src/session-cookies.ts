@@ -1,3 +1,5 @@
+export const CSRF_TOKEN_HEADER = "x-csrf-token";
+
 const DEFAULT_COOKIE_NAME = "kamski_session";
 
 export const DEFAULT_CSRF_COOKIE_NAME = "kamski_csrf";

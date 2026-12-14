@@ -197,6 +197,14 @@ describe("createRequestHandler without a built state", () => {
       vite: null,
       workersVariants: 0,
       contentDirs: [],
+      stats: {
+        broadcasts: 0,
+        builds: 0,
+        building: false,
+        dirty: false,
+        watchBatches: 0,
+        watchFailures: 0,
+      },
       workDir: join(root, ".kamski"),
     };
     const server = createServer(createRequestHandler(ctx));

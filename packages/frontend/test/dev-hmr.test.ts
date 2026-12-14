@@ -3,7 +3,6 @@ import { connect } from "node:net";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
-import { devTestState } from "../src/dev/dev-test-state.ts";
 import { copyFixture, until } from "./fixture-helpers.ts";
 
 describe("dev server with middleware files", () => {
@@ -25,7 +24,7 @@ describe("dev server with middleware files", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("x-dev-middleware")).toBe("applied");
       expect(await res.text()).toContain("<h1>nested home</h1>");
-      const entry = await readFile(join(app, ".kamski", "entry-server.tsx"), "utf8");
+      const entry = await readFile(join(app, ".kamski", "internal", "entry-server.tsx"), "utf8");
       expect(entry).toContain("export const middleware: Middleware | null = middlewareFn;");
     } finally {
       await server.close();
@@ -46,7 +45,7 @@ describe("dev server with middleware files", () => {
       const res = await fetch(`http://127.0.0.1:${server.port}/blog/one`);
       expect(res.status).toBe(200);
       expect(await res.text()).toContain("post one");
-      const entry = await readFile(join(app, ".kamski", "entry-server.tsx"), "utf8");
+      const entry = await readFile(join(app, ".kamski", "internal", "entry-server.tsx"), "utf8");
       expect(entry).not.toContain("middlewareFn");
     } finally {
       await server.close();
@@ -131,7 +130,7 @@ describe("dev server HMR", () => {
     try {
       const islandFile = join(app, "islands", "Frame.tsx");
       const original = await readFile(islandFile, "utf8");
-      const state = devTestState(server),
+      const state = server.stats,
         buildsBefore = state.builds,
         broadcastsBefore = state.broadcasts;
       await writeFile(islandFile, original.replace("frame", "framed"));

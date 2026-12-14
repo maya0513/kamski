@@ -17,7 +17,8 @@ import recordDetail from "../endpoints/record-detail.ts";
 import records from "../endpoints/records.ts";
 import recordStatus from "../endpoints/record-status.ts";
 import userRole from "../endpoints/user-role.ts";
-import { createCtx, hooks, type AppCtx } from "../kamski.server.ts";
+import serverDeclaration2, { createCtx, type AppCtx } from "../kamski.server.ts";
+const hooks = serverDeclaration2.hooks as NonNullable<typeof serverDeclaration2.hooks>;
 
 const declarations = [
   health,

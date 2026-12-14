@@ -110,20 +110,23 @@ describe("workers variant scan and check files", () => {
 
   it("removes the check directory before resolving when no pairs remain", async () => {
     const workDir = await mkdtemp(join(tmpdir(), "kamski-checks-r7-"));
-    await mkdir(join(workDir, "variant-checks"), { recursive: true });
-    await writeFile(join(workDir, "variant-checks", "stale.ts"), "export {};\n");
+    await mkdir(join(workDir, "internal", "variant-checks"), { recursive: true });
+    await writeFile(join(workDir, "internal", "variant-checks", "stale.ts"), "export {};\n");
     await writeVariantCheckFiles({ pairs: [], workDir });
-    expect(existsSync(join(workDir, "variant-checks"))).toBe(false);
+    expect(existsSync(join(workDir, "internal", "variant-checks"))).toBe(false);
     await writeVariantCheckFiles({ pairs: [], workDir });
-    expect(existsSync(join(workDir, "variant-checks"))).toBe(false);
+    expect(existsSync(join(workDir, "internal", "variant-checks"))).toBe(false);
   });
 
   it("clears stale check directories recursively", async () => {
     const workDir = await mkdtemp(join(tmpdir(), "kamski-checks-r7-"));
-    await mkdir(join(workDir, "variant-checks", "stale-dir"), { recursive: true });
-    await writeFile(join(workDir, "variant-checks", "stale-dir", "x.ts"), "export {};\n");
+    await mkdir(join(workDir, "internal", "variant-checks", "stale-dir"), { recursive: true });
+    await writeFile(
+      join(workDir, "internal", "variant-checks", "stale-dir", "x.ts"),
+      "export {};\n",
+    );
     await writeVariantCheckFiles({ pairs: [pair], workDir });
-    expect(existsSync(join(workDir, "variant-checks", "stale-dir"))).toBe(false);
-    expect(existsSync(join(workDir, "variant-checks", "lib-kernel.ts"))).toBe(true);
+    expect(existsSync(join(workDir, "internal", "variant-checks", "stale-dir"))).toBe(false);
+    expect(existsSync(join(workDir, "internal", "variant-checks", "lib-kernel.ts"))).toBe(true);
   });
 });

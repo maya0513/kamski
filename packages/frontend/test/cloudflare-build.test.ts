@@ -27,36 +27,47 @@ describe("writeCloudflareOutput", () => {
       root: "/x/My App",
       workDir,
     });
-    const workerSource = await readFile(join(workDir, "cloudflare", "worker.ts"), "utf8");
+    const workerSource = await readFile(
+      join(workDir, "internal", "cloudflare", "worker.ts"),
+      "utf8",
+    );
     expect(workerSource).toContain("hasNotfound: false");
-    const cfConfig = await readFile(join(workDir, "cloudflare", "cloudflare.config.ts"), "utf8");
+    const cfConfig = await readFile(
+      join(workDir, "internal", "cloudflare", "cloudflare.config.ts"),
+      "utf8",
+    );
     expect(cfConfig).toContain('name: "my-app"');
     expect(cfConfig).toContain("ASSETS: bindings.assets()");
     const wranglerConfig = await readFile(
-      join(workDir, "cloudflare", "wrangler.config.ts"),
+      join(workDir, "internal", "cloudflare", "wrangler.config.ts"),
       "utf8",
     );
     expect(wranglerConfig).toContain('assetsDirectory: "assets"');
-    const pkg = JSON.parse(await readFile(join(workDir, "cloudflare", "package.json"), "utf8")) as {
+    const pkg = JSON.parse(
+      await readFile(join(workDir, "internal", "cloudflare", "package.json"), "utf8"),
+    ) as {
       name: string;
       devDependencies: Record<string, string>;
     };
     expect(pkg.name).toBe("my-app");
     expect(pkg.devDependencies).toEqual({ cf: "^1.1.0", wrangler: "^4.173.1" });
-    const wranglerJsonc = await readFile(join(workDir, "cloudflare", "wrangler.jsonc"), "utf8");
+    const wranglerJsonc = await readFile(
+      join(workDir, "internal", "cloudflare", "wrangler.jsonc"),
+      "utf8",
+    );
     expect(wranglerJsonc).toContain('"name": "my-app"');
     expect(wranglerJsonc).toContain('"main": "worker.ts"');
     expect(wranglerJsonc).toContain('"directory": "assets"');
     expect(wranglerJsonc).toContain('"binding": "ASSETS"');
     expect(wranglerJsonc).toContain('"run_worker_first": true');
     expect(wranglerJsonc).not.toContain("nodejs_compat");
-    expect(existsSync(join(workDir, "cloudflare", "assets"))).toBe(true);
+    expect(existsSync(join(workDir, "internal", "cloudflare", "assets"))).toBe(true);
   });
 
   it("rejects when the worker entry cannot be written", async () => {
     const base = await mkdtemp(join(here, ".tmp-"));
     const workDir = join(base, ".kamski");
-    await mkdir(join(workDir, "cloudflare", "worker.ts"), { recursive: true });
+    await mkdir(join(workDir, "internal", "cloudflare", "worker.ts"), { recursive: true });
     await expect(
       writeCloudflareOutput({
         config,
@@ -72,7 +83,9 @@ describe("writeCloudflareOutput", () => {
   it("rejects when the cloudflare config cannot be written", async () => {
     const base = await mkdtemp(join(here, ".tmp-"));
     const workDir = join(base, ".kamski");
-    await mkdir(join(workDir, "cloudflare", "cloudflare.config.ts"), { recursive: true });
+    await mkdir(join(workDir, "internal", "cloudflare", "cloudflare.config.ts"), {
+      recursive: true,
+    });
     await expect(
       writeCloudflareOutput({
         config,
@@ -90,47 +103,53 @@ describe("buildApp cloudflare generation", () => {
   it("generates the worker entry and cf config without changing dist output", async () => {
     const app = await copyFixture("mini-cf");
     const result = await buildApp(app);
-    const workerSource = await readFile(join(app, ".kamski", "cloudflare", "worker.ts"), "utf8");
+    const workerSource = await readFile(
+      join(app, ".kamski", "internal", "cloudflare", "worker.ts"),
+      "utf8",
+    );
     expect(workerSource).toContain("createWorker");
     expect(workerSource).toContain('import * as entry from "../server/entry-server.js";');
     expect(workerSource).toContain('"/live"');
     expect(workerSource).toContain('"title":"mini-cf"');
     expect(workerSource).toContain("hasNotfound: true");
-    const entryTypes = await readFile(join(app, ".kamski", "server", "entry-server.d.ts"), "utf8");
+    const entryTypes = await readFile(
+      join(app, ".kamski", "internal", "server", "entry-server.d.ts"),
+      "utf8",
+    );
     expect(entryTypes).toContain("ServerEntryModule");
     expect(entryTypes).toContain(
       'export const renderRuntimeRoute: ServerEntryModule["renderRuntimeRoute"];',
     );
     const cfConfig = await readFile(
-      join(app, ".kamski", "cloudflare", "cloudflare.config.ts"),
+      join(app, ".kamski", "internal", "cloudflare", "cloudflare.config.ts"),
       "utf8",
     );
     expect(cfConfig).toContain('name: "app"');
     expect(cfConfig).toContain('entrypoint: "worker.ts"');
     expect(cfConfig).toContain("runWorkerFirst: true");
     const wranglerConfig = await readFile(
-      join(app, ".kamski", "cloudflare", "wrangler.config.ts"),
+      join(app, ".kamski", "internal", "cloudflare", "wrangler.config.ts"),
       "utf8",
     );
     expect(wranglerConfig).toContain('assetsDirectory: "assets"');
     const wranglerJsonc = await readFile(
-      join(app, ".kamski", "cloudflare", "wrangler.jsonc"),
+      join(app, ".kamski", "internal", "cloudflare", "wrangler.jsonc"),
       "utf8",
     );
     expect(wranglerJsonc).toContain('"name": "app"');
     expect(wranglerJsonc).toContain('"compatibility_date": "2025-01-01"');
     const copiedIndex = await readFile(
-      join(app, ".kamski", "cloudflare", "assets", "index.html"),
+      join(app, ".kamski", "internal", "cloudflare", "assets", "index.html"),
       "utf8",
     );
     expect(copiedIndex).toBe(await readFile(join(app, "dist", "index.html"), "utf8"));
     const copiedHeaders = await readFile(
-      join(app, ".kamski", "cloudflare", "assets", "_headers"),
+      join(app, ".kamski", "internal", "cloudflare", "assets", "_headers"),
       "utf8",
     );
     expect(copiedHeaders).toBe(await readFile(join(app, "dist", "_headers"), "utf8"));
     const cfPkg = JSON.parse(
-      await readFile(join(app, ".kamski", "cloudflare", "package.json"), "utf8"),
+      await readFile(join(app, ".kamski", "internal", "cloudflare", "package.json"), "utf8"),
     ) as { name: string; devDependencies: Record<string, string> };
     expect(cfPkg.name).toBe("app");
     expect(cfPkg.devDependencies).toEqual({ cf: "^1.1.0", wrangler: "^4.173.1" });
@@ -144,20 +163,26 @@ describe("buildApp cloudflare generation", () => {
     expect(result.notes).not.toContain(
       "cloudflare output was skipped: apps using endpoints or load are not supported on Cloudflare Workers yet (Node only)",
     );
-    const workerSource = await readFile(join(app, ".kamski", "cloudflare", "worker.ts"), "utf8");
+    const workerSource = await readFile(
+      join(app, ".kamski", "internal", "cloudflare", "worker.ts"),
+      "utf8",
+    );
     expect(workerSource).toContain("createWorker");
   }, 60_000);
 
   it("records hasNotfound: false for an app without a 404 page", async () => {
     const app = await copyFixture("mini-plain");
     await buildApp(app);
-    const workerSource = await readFile(join(app, ".kamski", "cloudflare", "worker.ts"), "utf8");
+    const workerSource = await readFile(
+      join(app, ".kamski", "internal", "cloudflare", "worker.ts"),
+      "utf8",
+    );
     expect(workerSource).toContain("hasNotfound: false");
   }, 60_000);
 });
 
 async function seedCloudflareDir(workDir: string): Promise<string> {
-  const dir = join(workDir, "cloudflare");
+  const dir = join(workDir, "internal", "cloudflare");
   await mkdir(join(dir, "node_modules"), { recursive: true });
   await mkdir(join(dir, "assets"), { recursive: true });
   await writeFile(join(dir, "worker.ts"), "STALE");
@@ -215,9 +240,9 @@ describe("cloudflare tool state preservation", () => {
     const second = await stashCloudflareDir(workDir);
     expect(second).toBe(first);
     await restoreCloudflareState(workDir, second);
-    expect(await readFile(join(workDir, "cloudflare", "node_modules", "marker.txt"), "utf8")).toBe(
-      "installed",
-    );
+    expect(
+      await readFile(join(workDir, "internal", "cloudflare", "node_modules", "marker.txt"), "utf8"),
+    ).toBe("installed");
   });
 
   it("replaces an older stash when a newer cloudflare dir exists", async () => {
@@ -240,13 +265,13 @@ describe("cloudflare tool state preservation", () => {
     await mkdir(stash, { recursive: true });
     await restoreCloudflareState(workDir, stash);
     expect(existsSync(stash)).toBe(false);
-    expect(existsSync(join(workDir, "cloudflare"))).toBe(false);
+    expect(existsSync(join(workDir, "internal", "cloudflare"))).toBe(false);
   });
 
   it("keeps installed cf tooling across a rebuild", async () => {
     const app = await copyFixture("mini-cf");
     await buildApp(app);
-    const dir = join(app, ".kamski", "cloudflare");
+    const dir = join(app, ".kamski", "internal", "cloudflare");
     await mkdir(join(dir, "node_modules"), { recursive: true });
     await writeFile(join(dir, "node_modules", "marker.txt"), "installed");
     await buildApp(app);

@@ -24,9 +24,10 @@ async load({ ctx, request }: LoadContext<AppCtx>) {
       .map((reservation) => reservationView(ctx.circulation, reservation, ctx.books)),
     role: guard.session.data.role,
   };
-}
+},
+});
 
-export default function Account(props: LoadProps<typeof load>) {
+export default function Account(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>My loans</h1>

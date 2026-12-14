@@ -20,9 +20,10 @@ async load({ ctx, request }: LoadContext<AppCtx>) {
     stock: await ctx.db.stockLevels(),
     users: ctx.users.length,
   };
-}
+},
+});
 
-export default function Admin(props: LoadProps<typeof load>) {
+export default function Admin(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>Admin dashboard</h1>

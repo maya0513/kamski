@@ -21,16 +21,15 @@ load({ locale, params }: LoadContext<unknown, Locale>) {
     locale,
     related: relatedArticles(article, locale),
   };
-}
-
-export const title = (props: LoadProps<typeof load>): string =>
-  `${props.article.data.title} — Field Notes`;
-
-export const meta = (props: LoadProps<typeof load>) => ({
+},
+title: (props): string =>
+  `${props.article.data.title} — Field Notes`,
+meta: (props) => ({
   description: props.article.data.description,
+}),
 });
 
-export default function ArticlePage(props: LoadProps<typeof load>) {
+export default function ArticlePage(props: PageProps<typeof page>) {
   const { article, author, locale, related } = props;
   return (
     <main>

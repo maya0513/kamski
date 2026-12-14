@@ -8,6 +8,4 @@ export default defineMiddleware(async (request, next) => {
   const response = await next();
   response.headers.set("x-live-board", "dogfooding");
   return response;
-};
-
-export default middleware;
+});

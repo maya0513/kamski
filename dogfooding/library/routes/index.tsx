@@ -12,9 +12,10 @@ load({ ctx }: LoadContext<AppCtx>) {
     newest: [...ctx.books].sort((a, b) => b.year - a.year).slice(0, 3),
     tree: categoryTree(),
   };
-}
+},
+});
 
-export default function Home(props: LoadProps<typeof load>) {
+export default function Home(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>Maple Street Library</h1>

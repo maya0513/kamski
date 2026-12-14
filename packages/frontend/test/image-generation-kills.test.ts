@@ -175,8 +175,8 @@ describe("generateImages cache restore", () => {
     await rm(join(root, ".kamski"), { force: true, recursive: true });
     const second = await runGenerate(root, config);
     expect(second.files).toContain("images/hero-4w.webp");
-    expect(existsSync(join(root, ".kamski", "images", "hero-4w.webp"))).toBe(true);
-    expect(existsSync(join(root, ".kamski", "images", "hero.png"))).toBe(true);
+    expect(existsSync(join(root, ".kamski", "internal", "images", "hero-4w.webp"))).toBe(true);
+    expect(existsSync(join(root, ".kamski", "internal", "images", "hero.png"))).toBe(true);
   });
 
   it("regenerates when a cached variant file was deleted", async () => {
@@ -188,6 +188,6 @@ describe("generateImages cache restore", () => {
     await rm(join(entryDir, "images", "hero-4w.webp"));
     await rm(join(root, ".kamski"), { force: true, recursive: true });
     await runGenerate(root, config);
-    expect(existsSync(join(root, ".kamski", "images", "hero-4w.webp"))).toBe(true);
+    expect(existsSync(join(root, ".kamski", "internal", "images", "hero-4w.webp"))).toBe(true);
   });
 });

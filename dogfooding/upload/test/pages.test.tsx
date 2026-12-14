@@ -6,7 +6,8 @@ import { createCtx } from "../kamski.server.ts";
 import NotFoundPage from "../routes/_404.tsx";
 import ErrorPage from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";
-import HomePage, { load as homeLoad } from "../routes/index.tsx";
+import HomePage, { page as pageDeclaration1 } from "../routes/index.tsx";
+const homeLoad = pageDeclaration1.load as NonNullable<typeof pageDeclaration1.load>;
 import LoginPage from "../routes/login.tsx";
 import SubmitPage from "../routes/submit.tsx";
 

@@ -118,10 +118,12 @@ describe("routeModule", () => {
   it("carries the declared members into the route module", () => {
     const mod = typedRouteModule({
       default: Page,
-      getStaticPaths: stubGetStaticPaths,
-      load: stubLoad,
-      mode: "ssg",
-      title: "hello",
+      page: {
+        getStaticPaths: stubGetStaticPaths,
+        load: stubLoad,
+        mode: "ssg",
+        title: "hello",
+      },
     });
     expect(mod.default).toBe(Page);
     expect(mod.load).toBe(stubLoad);

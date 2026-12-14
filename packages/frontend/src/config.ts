@@ -17,6 +17,7 @@ export interface KamskiConfig {
   feedsDir: string;
   imagesDir: string;
   serverFile: string;
+  contentFile: string;
   title: string;
   lang: string;
   site?: string;
@@ -41,6 +42,7 @@ const DEFAULT_CONFIG: KamskiConfig = {
   outDir: "dist",
   publicDir: "public",
   routesDir: "routes",
+  contentFile: "kamski.content.ts",
   serverFile: "kamski.server.ts",
   title: "kamski app",
 };
@@ -55,7 +57,7 @@ const DIR_KEYS = [
   "imagesDir",
 ] as const;
 
-const PATH_KEYS = [...DIR_KEYS, "serverFile"] as const;
+const PATH_KEYS = [...DIR_KEYS, "serverFile", "contentFile"] as const;
 
 const IMAGE_KEYS = new Set(["widths", "quality", "transformer"]);
 const OPENAPI_KEYS = new Set(["title", "version", "file"]);
@@ -71,6 +73,7 @@ const CONFIG_KEYS = new Set([
   "feedsDir",
   "imagesDir",
   "serverFile",
+  "contentFile",
   "title",
   "lang",
   "site",
@@ -327,13 +330,7 @@ export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
     merged.cloudflare = validateCloudflare(merged.cloudflare);
   }
   if (i18nInput !== undefined) {
-    merged.i18n = validateI18nConfig(i18nInput);
-    if (partial?.lang !== undefined && canonicalLang !== merged.i18n.defaultLocale) {
-      throw new Error(
-        `kamski config: lang ${JSON.stringify(partial.lang)} must match i18n.defaultLocale ${merged.i18n.defaultLocale} when i18n is declared`,
-      );
-    }
-    merged.lang = merged.i18n.defaultLocale;
+    merged.i18n = validateI18nConfig(i18nInput, canonicalLang);
     for (const key of DIR_KEYS) {
       const dir = merged[key];
       const { messagesDir } = merged.i18n;
