@@ -54,10 +54,10 @@ is no implicit public default.
 
 Sessions and the page cache are variant pairs, selected by the build target:
 
-| Store                              | Node (`*.ts`)                 | Workers (`*.workers.ts`) |
-| ---------------------------------- | ----------------------------- | ------------------------ |
-| Sessions (`sessions.ts`)           | SQLite at `.data/sessions.db` | D1 binding `DB`          |
-| Page cache (`page-cache-store.ts`) | SQLite at `.data/sessions.db` | D1 binding `DB`          |
+| Store                                     | Node (`*.ts`)                 | Workers (`*.workers.ts`) |
+| ----------------------------------------- | ----------------------------- | ------------------------ |
+| Sessions (`sessions.server.ts`)           | SQLite at `.data/sessions.db` | D1 binding `DB`          |
+| Page cache (`page-cache-store.server.ts`) | SQLite at `.data/sessions.db` | D1 binding `DB`          |
 
 `kamski.config.ts` declares `cloudflare.d1Bindings: ["DB"]`, and `createCtx`
 receives the worker env so the Workers session variant can bind its D1

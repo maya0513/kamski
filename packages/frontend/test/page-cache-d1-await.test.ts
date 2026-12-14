@@ -50,6 +50,7 @@ function gatedDb(args: {
     ({
       bind: (...values: D1Value[]): D1PreparedStatementLike => wrap(statement.bind(...values), sql),
       first: async <T>(): Promise<T | null> => statement.first<T>(),
+      all: async <T>() => statement.all<T>(),
       params: (statement as { params?: unknown }).params ?? [],
       run: async (): Promise<unknown> => statement.run(),
       sql,
@@ -181,6 +182,7 @@ describe("createD1PageCacheStore awaiting d1 operations", () => {
           bind: (...values: D1Value[]): D1PreparedStatementLike =>
             wrap(statement.bind(...values), sql),
           first: async <T>(): Promise<T | null> => statement.first<T>(),
+          all: async <T>() => statement.all<T>(),
           params: (statement as { params?: unknown }).params ?? [],
           run: async (): Promise<unknown> => {
             if (sql.startsWith("DELETE FROM page_cache_tags WHERE key NOT IN")) {

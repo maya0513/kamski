@@ -78,6 +78,19 @@ describe("workers variants in buildApp", () => {
     );
   }, 60_000);
 
+  it("rejects a server-only module inside a convention directory", async () => {
+    await Promise.all(
+      ["routes", "islands", "endpoints", "feeds"].map(async (dir) => {
+        const app = await copyFixture("mini-workers");
+        await mkdir(join(app, dir), { recursive: true });
+        await writeFile(join(app, dir, "helper.server.ts"), "export const helper = 1;\n");
+        await expect(buildApp(app)).rejects.toThrow(
+          `server-only module "${dir}/helper.server.ts" is inside the ${dir} directory ("${dir}")`,
+        );
+      }),
+    );
+  }, 60_000);
+
   it("rejects when the workers bundle still imports node builtins", async () => {
     const app = await copyFixture("mini-workers");
     await writeFile(

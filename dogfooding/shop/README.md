@@ -62,17 +62,17 @@ shared description.
 ## Storage
 
 - Node: sessions, the page cache, and the Drizzle shop database share one
-  SQLite database file, `.data/corner-shop.db` (`sessions.ts`,
-  `page-cache-store.ts`, `shop-db.ts`), so sessions, cached pages, stock,
+  SQLite database file, `.data/corner-shop.db` (`sessions.server.ts`,
+  `page-cache-store.server.ts`, `shop-db.server.ts`), so sessions, cached pages, stock,
   coupons, and orders survive a server restart. `SHOP_DATABASE_PATH`
   overrides the file; under tests the shop database is in-memory.
-- Workers: `sessions.workers.ts` stores sessions in the `DB` D1 binding,
-  `shop-db.workers.ts` runs the same Drizzle queries against that binding,
-  and `page-cache-store.workers.ts` stores cached pages in the
+- Workers: `sessions.server.workers.ts` stores sessions in the `DB` D1 binding,
+  `shop-db.server.workers.ts` runs the same Drizzle queries against that binding,
+  and `page-cache-store.server.workers.ts` stores cached pages in the
   `PAGE_CACHE` KV binding, declared as `cloudflare.d1Bindings` and
   `cloudflare.kvBindings` in `kamski.config.ts`, so sessions, cached
   pages, stock, and orders survive a workerd or celld restart on the same
   storage. drizzle-orm 0.45 has no `node:sqlite` driver, so both variants
   use its `sqlite-proxy` driver: the Node variant executes through
   `node:sqlite` and the Workers variant through the D1 binding, sharing
-  one query implementation in `shop-db-core.ts`.
+  one query implementation in `shop-db-core.server.ts`.

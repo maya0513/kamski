@@ -37,7 +37,7 @@ Storage combination: on Node, sessions live in SQLite
 (`.data/sessions.db`) and there is no page cache (no `pageCacheStore`
 declaration); on Cloudflare Workers, sessions live in the `DB` D1
 binding (`cloudflare.d1Bindings: ["DB"]`, the only binding) through
-the `sessions.workers.ts` variant. Posts themselves are in-memory seed data
+the `sessions.server.workers.ts` variant. Posts themselves are in-memory seed data
 plus whatever was submitted since the server started.
 
 ## Running it

@@ -1,6 +1,6 @@
 import { isMultipartBody, json, type RuntimeInputSpec } from "./endpoint.ts";
 import { mediaEssence, setOwn } from "@kamski-js/core/internal";
-import type { Issue, Result, Schema } from "@kamski-js/core";
+import { validationMessage, type Issue, type Result, type Schema } from "@kamski-js/core";
 
 export interface BodyOutcome {
   value?: unknown;
@@ -25,7 +25,8 @@ function parseJsonText(text: string): Result<unknown> {
         {
           path: ["body"],
           code: "invalid_json",
-          message: "body は正しい JSON でなければなりません",
+          message: validationMessage("invalid_json", { field: "body" }),
+          params: { field: "body" },
         },
       ],
     };
@@ -153,7 +154,8 @@ async function readMultipartValue(
           {
             path: ["body"],
             code: "invalid_form_data",
-            message: "body は正しいフォームデータでなければなりません",
+            message: validationMessage("invalid_form_data", { field: "body" }),
+            params: { field: "body" },
           },
         ],
       }),

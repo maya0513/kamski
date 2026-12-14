@@ -16,6 +16,7 @@ import {
 } from "./session-store.ts";
 
 export type {
+  D1AllResult,
   D1BatchResult,
   D1DatabaseLike,
   D1PreparedStatementLike,

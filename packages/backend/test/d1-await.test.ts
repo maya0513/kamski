@@ -53,6 +53,7 @@ function gatedDb(args: {
       params: (statement as { params?: unknown }).params ?? [],
       sql,
       first: async <T>(): Promise<T | null> => statement.first<T>(),
+      all: async <T>() => statement.all<T>(),
       run: async (): Promise<unknown> => {
         if (args.shouldGate(sql)) {
           await gate.wait();

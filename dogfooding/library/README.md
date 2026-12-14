@@ -79,10 +79,10 @@ variant file), matching the in-memory circulation state: a restart
 signs everyone out and reseeds the loans. The page cache is the variant
 pair:
 
-| Store                              | Node (`*.ts`)                   | Workers (`*.workers.ts`) |
-| ---------------------------------- | ------------------------------- | ------------------------ |
-| Sessions (`sessions.ts`)           | in-memory                       | in-memory                |
-| Page cache (`page-cache-store.ts`) | SQLite at `.data/page-cache.db` | KV binding `PAGE_CACHE`  |
+| Store                                     | Node (`*.ts`)                   | Workers (`*.workers.ts`) |
+| ----------------------------------------- | ------------------------------- | ------------------------ |
+| Sessions (`sessions.server.ts`)           | in-memory                       | in-memory                |
+| Page cache (`page-cache-store.server.ts`) | SQLite at `.data/page-cache.db` | KV binding `PAGE_CACHE`  |
 
 `kamski.config.ts` declares `cloudflare.kvBindings: ["PAGE_CACHE"]`
 and no D1 binding — the only KV-only shape in the dogfooding set. The

@@ -29,7 +29,13 @@ export {
 } from "./routing/path.ts";
 export { matchSegments, splitPath } from "./routing/match.ts";
 export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "./hooks.ts";
-export type { D1BatchResult, D1DatabaseLike, D1PreparedStatementLike, D1Value } from "./d1.ts";
+export type {
+  D1AllResult,
+  D1BatchResult,
+  D1DatabaseLike,
+  D1PreparedStatementLike,
+  D1Value,
+} from "./d1.ts";
 export { d1Binding, kvBinding, type KvNamespaceLike } from "./bindings.ts";
 export type { OpenApiOptions } from "./openapi-options.ts";
 export type { BodyFieldShape } from "./body-field-shape.ts";

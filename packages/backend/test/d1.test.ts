@@ -210,6 +210,7 @@ function gatedDb(inner: D1DatabaseLike): GatedDb {
       const wrapped = {
         bind: (...values: Parameters<typeof statement.bind>) => wrap(statement.bind(...values)),
         first: async <T>() => statement.first<T>(),
+        all: async <T>() => statement.all<T>(),
         run: async () => {
           await wait();
           return statement.run();
