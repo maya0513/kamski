@@ -138,6 +138,7 @@ export async function prepareBuildInputs(args: {
       },
       endpointsAbsDir: backendInputs.endpointsAbsDir,
       endpointsFiles: backendInputs.endpointsFiles,
+      maxBodyBytes: config.maxBodyBytes,
       workDir,
     }),
   ]);

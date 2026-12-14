@@ -91,6 +91,7 @@ export function backendSource(args: {
     "  ensurePageCacheStore();",
     "  return dispatchRequest(backendRoutes, request, {",
     "    ctx: await ensureCtx(),",
+    ...(args.maxBodyBytes === undefined ? [] : [`    maxBodyBytes: ${args.maxBodyBytes},`]),
     "    ...(hooks === null ? {} : { hooks }),",
     "  });",
     "}",

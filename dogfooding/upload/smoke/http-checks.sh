@@ -80,7 +80,7 @@ FAKE_BODY="$(curl -s -b "$JAR" -X POST "$BASE/api/posts" -H "x-csrf-token: $CSRF
 echo "$FAKE_BODY" | grep -qF '"error":"unreadable_image"'
 report $? "a photo that is not really a PNG is rejected"
 cp images/street-market.png "$WORK/huge.png"
-truncate -s 1100000 "$WORK/huge.png"
+truncate -s 10100000 "$WORK/huge.png"
 status_is 413 /api/posts -b "$JAR" -X POST -H "x-csrf-token: $CSRF" \
   -F "title=Huge frame" -F "photographer=Rin Sato" -F "contact=rin@example.org" \
   -F "photo=@$WORK/huge.png;type=image/png"

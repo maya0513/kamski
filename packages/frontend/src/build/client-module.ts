@@ -94,14 +94,37 @@ export function assertDiscoveryModule(value: unknown): DiscoveryModule {
 
 export type SsrBundleBuilder = (entry: string, outDir: string) => Promise<void>;
 
+export const DEFAULT_MAX_BODY_BYTES = 1_000_000;
+
+export function bodyLimitNotes(
+  endpointList: readonly DiscoveryEndpoint[],
+  maxBodyBytes: number | undefined,
+): string[] {
+  const limit = maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES,
+    notes: string[] = [];
+  for (const ep of endpointList) {
+    if (
+      ep.declaredFileBytes !== undefined &&
+      ep.declaredFileBytes !== null &&
+      ep.declaredFileBytes >= limit
+    ) {
+      notes.push(
+        `endpoint ${ep.method} ${ep.path} (${ep.file}) declares file fields totaling up to ${ep.declaredFileBytes} bytes, which reaches the maxBodyBytes limit of ${limit} bytes: the multipart body also carries the other fields and part headers, so raise maxBodyBytes in kamski.config.ts or lower the v.file maxSize values`,
+      );
+    }
+  }
+  return notes;
+}
+
 export async function generateClientModuleEarly(args: {
   workDir: string;
   endpointsFiles: readonly string[];
   endpointsAbsDir: string;
   buildBundle: SsrBundleBuilder;
-}): Promise<void> {
+  maxBodyBytes?: number | undefined;
+}): Promise<string[]> {
   if (args.endpointsFiles.length === 0) {
-    return;
+    return [];
   }
   const entry = join(args.workDir, "entry-discovery.ts");
   await writeFileWithDirs(entry, discoveryEntrySource(args.endpointsFiles, args.endpointsAbsDir));
@@ -110,6 +133,7 @@ export async function generateClientModuleEarly(args: {
   const mod: unknown = await import(pathToFileURL(join(outDir, "entry-discovery.js")).href);
   const { endpointList } = assertDiscoveryModule(mod);
   await writeClientModule(args.workDir, endpointList, args.endpointsAbsDir);
+  return bodyLimitNotes(endpointList, args.maxBodyBytes);
 }
 
 export async function writeClientModule(

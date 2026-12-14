@@ -21,7 +21,10 @@ framework's build-time image variants (`images.widths` in
 list of the photos on the desk, with a `visible` ledger island whose props
 carry a `Date`, a `Set`, a `Map`, and a `BigInt`, a media-query pocket
 note, and an `only` client clock; the batch form hydrates on `idle`.
-Login, sessions, and CSRF guard the submission and logout endpoints.
+Login, sessions, and CSRF guard the submission and logout endpoints. The
+app declares `maxBodyBytes: 10_000_000` in `kamski.config.ts`, so the
+generated server accepts bodies up to ten megabytes and the declared file
+sizes fit inside that limit with room for the multipart framing.
 
 This app declares `csp: false`, so its pages are served without a
 `Content-Security-Policy` header (the smokes assert the absence); the
