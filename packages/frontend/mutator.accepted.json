@@ -27,6 +27,10 @@
     "reason": "等価: push の遷移では restore が常に undefined であり、push 判定の変異は scrollFor の引数を変えない",
     "where": "src/client/navigation.ts:182:20 push -> false"
   },
+  "1aztnd8xgw2": {
+    "reason": "等価: サニタイザが変える入力はすべて事前判定にも一致するため、常時実行しても出力は同じ",
+    "where": "src/render/markdown.ts:236:16 UNSAFE_HTML.test(parsed) -> true"
+  },
   "1azxzgp3poe": {
     "reason": "等価: prefetch の catch の戻り値は使われないため null と undefined は観測できない",
     "where": "src/client/spa.ts:228:34 null -> undefined"
@@ -58,6 +62,10 @@
   "1deux0tewez": {
     "reason": "等価: varyQuery が空でも検索パラメータの取得を省くだけで、生成されるキーは同じである（性能のみ）",
     "where": "src/routing/page-cache.ts:142:7 declaration.varyQuery.length === 0 -> false"
+  },
+  "1ej230jviad": {
+    "reason": "等価: 退避ループはキャッシュが空でないときだけ回るため、空の場合の代替値は到達しない",
+    "where": "src/render/markdown.ts:222:59 \"\" -> \"Stryker was here!\""
   },
   "1fpl0tlells": {
     "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
@@ -118,6 +126,10 @@
   "1qabmdpl0q": {
     "reason": "等価: parts が1件以下のとき bySecondSegment の参照キーは undefined で一致する候補は無く、fallback の走査結果は同じである",
     "where": "src/routing/router.ts:215:7 parts.length < 2 -> false"
+  },
+  "1qp4twlr5tk": {
+    "reason": "等価: lint のための await で、除去しても解決・拒否の結果は同じ",
+    "where": "src/client/server-client.ts:121:7 await Promise.resolve() -> Promise.resolve()"
   },
   "1qsjzumq504": {
     "reason": "等価: joined が空のとき変異後の分岐もスラッシュだけのパスを返すため観測できない",
@@ -343,6 +355,10 @@
     "reason": "等価: compareSegments の追加反復では両セグメントとも undefined でランク差は 0 のため、比較結果は変わらない",
     "where": "src/routing/router.ts:207:19 i < len -> i <= len"
   },
+  "j5n5uxct7g": {
+    "reason": "等価: lint のための await で、除去しても解決・拒否の結果は同じ",
+    "where": "src/client/server-client.ts:147:7 await Promise.resolve() -> Promise.resolve()"
+  },
   "k52vf93fz6": {
     "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
     "where": "src/client/navigation-dom.ts:57:5 { return false; } -> {}"
@@ -379,6 +395,10 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/content/declare.ts:82:56 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
   },
+  "r0meoy79ol": {
+    "reason": "等価: lint のための await で、除去しても解決・拒否の結果は同じ",
+    "where": "src/client/server-client.ts:146:41 { await Promise.resolve(); } -> {}"
+  },
   "sjg2zaogx1": {
     "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
     "where": "src/routing/page-cache.ts:20:72 { return a.length === b.length && a.every((tag, index) => t… -> { return false; }"
@@ -406,6 +426,10 @@
   "wsktvt5ym5": {
     "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",
     "where": "src/routing/csp.ts:149:9 Object.hasOwn(declared, name) -> true"
+  },
+  "wv5yhhme5m": {
+    "reason": "等価: 退避ループはキャッシュが空でないときだけ回るため、空の場合の代替値は到達しない",
+    "where": "src/render/markdown.ts:222:63 \"\" -> \"Stryker was here!\""
   },
   "x7oho9336p": {
     "reason": "等価: 文字列末尾では codePointAt が undefined となり制御文字判定は偽になるため、走査の境界条件は結果を変えない",

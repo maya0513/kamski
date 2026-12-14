@@ -8,7 +8,11 @@ interface FakeD1 {
   runs: string[];
 }
 
-function fakeD1(options: { batchError?: Error; versions: (number | null)[] }): FakeD1 {
+function fakeD1(options: {
+  batchError?: Error;
+  runError?: Error;
+  versions: (number | null)[];
+}): FakeD1 {
   const batches: string[][] = [];
   const runs: string[] = [];
   let versionReads = 0;
@@ -22,6 +26,9 @@ function fakeD1(options: { batchError?: Error; versions: (number | null)[] }): F
     },
     run: async () => {
       runs.push(sql);
+      if (options.runError !== undefined) {
+        throw options.runError;
+      }
       return {};
     },
   });
@@ -85,5 +92,14 @@ describe("migrateD1Schema", () => {
     await expect(migrateD1Schema(db, "things", [["first"]])).rejects.toThrow(
       "newer than the supported version",
     );
+  });
+
+  it("rejects when creating the schema version table fails", async () => {
+    const { batches, db } = fakeD1({
+      runError: new Error("create failed"),
+      versions: [null],
+    });
+    await expect(migrateD1Schema(db, "things", [["first"]])).rejects.toThrow("create failed");
+    expect(batches).toHaveLength(0);
   });
 });

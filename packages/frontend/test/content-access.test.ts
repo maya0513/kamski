@@ -311,6 +311,18 @@ describe("localized content access", () => {
     ]);
   });
 
+
+  it("prefers the locale-less entry without a default locale", () => {
+    const content = createContentAccess({
+      posts: [
+        { id: "a", locale: "ja", collection: "posts", data: { title: "ja" } },
+        { id: "a", collection: "posts", data: { title: "plain" } },
+        { id: "b", locale: "en", collection: "posts", data: { title: "en" } },
+      ],
+    });
+    expect(content.getEntry("posts", "a")?.data.title).toBe("plain");
+  });
+
   it("rejects a non-string entry locale", () => {
     expect(() =>
       createContentAccess({ posts: [{ id: "a", locale: 3, collection: "posts", data: {} }] }),

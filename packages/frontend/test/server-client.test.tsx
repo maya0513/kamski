@@ -54,6 +54,7 @@ describe("server client entry", () => {
     const client = looseClient();
     const form = client.form("POST /api/login");
     expect(form.fields.email).toEqual({ errorFor: "email", name: "email" });
+    expect(Object.hasOwn(form.fields.email, "kind")).toBe(false);
     expect(form.fields.password).toEqual({
       errorFor: "password",
       kind: "password",
@@ -75,6 +76,9 @@ describe("server client entry", () => {
     expect(client.isDeclaredError("POST /api/login", new Error("x"))).toBe(false);
     expect(() => client.form("POST /api/raw")).toThrow("form controls are unavailable");
     expect(() => client.form("POST /api/missing")).toThrow("unknown endpoint key");
+    expect(() => client.isDeclaredError("POST /api/missing", error)).toThrow(
+      "unknown endpoint key",
+    );
     expect(() => createApiClient([...routes, ...routes.slice(0, 1)])).toThrow(
       "duplicate endpoint key",
     );

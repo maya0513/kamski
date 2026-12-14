@@ -59,4 +59,25 @@ describe("renderMarkdown cache", () => {
     clearMarkdownRenderCache();
     expect(markdownRenderCacheSize()).toBe(0);
   });
+
+  it("caches an entry that exactly fills the size bound", () => {
+    renderMarkdown("a".repeat(2_097_148));
+    expect(markdownRenderCacheSize()).toBe(1);
+  });
+
+  it("keeps entries whose total exactly fills the size bound", () => {
+    renderMarkdown("a".repeat(1000));
+    renderMarkdown("b".repeat(2_096_144));
+    expect(markdownRenderCacheSize()).toBe(2);
+  });
+
+  it("refreshes recency on a cache hit before evicting", () => {
+    const small = "a".repeat(10);
+    renderMarkdown(small);
+    renderMarkdown("b".repeat(1_100_000));
+    renderMarkdown(small);
+    renderMarkdown("c".repeat(1_100_000));
+    expect(markdownRenderCacheSize()).toBe(2);
+  });
+
 });
