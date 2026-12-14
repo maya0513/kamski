@@ -132,7 +132,8 @@ describe("image worker pool", () => {
     const url = imageWorkerUrl(pathToFileURL(join(root, "pool.js")));
     expect(url?.pathname.endsWith("/build/image-worker.js")).toBe(true);
     const empty = await makeImageApp({ "pool.js": "" });
-    expect(imageWorkerUrl(pathToFileURL(join(empty, "pool.js")))).toBeNull();
+    const emptyPoolUrl = pathToFileURL(join(empty, "pool.js"));
+    expect(imageWorkerUrl(emptyPoolUrl)).toBeNull();
   });
 
   it("starts only the requested workers and terminates them", async () => {

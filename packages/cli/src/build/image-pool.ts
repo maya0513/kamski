@@ -5,7 +5,7 @@ import { Worker } from "node:worker_threads";
 
 export type WorkerTaskResult<R> = { ok: true; value: R } | { message: string; ok: false };
 
-export function imageWorkerUrl(baseUrl: URL = import.meta.url): URL | null {
+export function imageWorkerUrl(baseUrl: string | URL = import.meta.url): URL | null {
   const candidates = [
     "./image-worker.js",
     "./image-worker.ts",
