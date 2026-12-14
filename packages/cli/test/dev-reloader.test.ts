@@ -65,6 +65,7 @@ vi.mock("@prefresh/vite", () => ({
 }));
 
 vi.mock("vite", () => ({
+  createLogger: (): object => ({ warn: (): void => {} }),
   createServer: async (config: { root: string }): Promise<object> => {
     await Promise.resolve();
     if (mocks.viteCreateError !== null) {

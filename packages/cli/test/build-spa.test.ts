@@ -286,7 +286,7 @@ describe("dev server browser-rendered pages", () => {
     expect(missing.status).toBe(404);
   }, 60_000);
 
-  it("broadcasts a full reload when a browser-rendered page file changes", async () => {
+  it("broadcasts a full reload when a layout file changes", async () => {
     const controller = new AbortController();
     const sse = await fetch(`${base}/__kamski/reload`, { signal: controller.signal });
     if (sse.body === null) {
@@ -307,9 +307,9 @@ describe("dev server browser-rendered pages", () => {
       await step();
     })();
     try {
-      const pagePath = join(app, "routes", "app", "items", "index.tsx");
+      const pagePath = join(app, "routes", "app", "_layout.tsx");
       const source = await readFile(pagePath, "utf8");
-      await writeFile(pagePath, source.replace("loading items", "loading things"));
+      await writeFile(pagePath, source.replace("app shell", "app frame"));
       const notified = await until(() => received.includes("data: reload"), 30_000);
       expect(notified).toBe(true);
     } finally {
