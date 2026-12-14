@@ -82,6 +82,21 @@ function decide(ctx: NavigationContext, target: ClientRouteMatch | null): Naviga
   return decideNavigation(ctx.state.currentMatch, target, ctx.routes !== undefined);
 }
 
+interface ResolvedTarget {
+  decision: NavigationDecision;
+  path: string;
+  target: ClientRouteMatch | null;
+}
+
+function resolveTarget(ctx: NavigationContext, url: URL): ResolvedTarget {
+  const target = matchFor(ctx, url.pathname);
+  return {
+    decision: decide(ctx, target),
+    path: `${url.pathname}${url.search}${url.hash}`,
+    target,
+  };
+}
+
 interface SpaTransition {
   match: ClientRouteMatch;
   mode: "push" | "replace" | "pop";
@@ -226,9 +241,7 @@ function createHandlers(ctx: NavigationContext): NavigationHandlers {
     if (url.pathname === here.pathname && url.search === here.search) {
       return;
     }
-    const path = `${url.pathname}${url.search}${url.hash}`,
-      target = matchFor(ctx, url.pathname),
-      decision = decide(ctx, target);
+    const { decision, path, target } = resolveTarget(ctx, url);
     if (decision === "document") {
       return;
     }
