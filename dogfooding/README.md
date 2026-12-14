@@ -176,7 +176,7 @@ directory:
 
 ```sh
 pnpm --filter @kamski-dogfooding/shop run build
-cd dogfooding/shop/.kamski/cloudflare
+cd dogfooding/shop/.kamski/internal/cloudflare
 pnpm install   # first time in the generated directory only
 pnpm exec cf deploy --secrets-file ~/kamski-shop-secrets.env
 ```
@@ -235,7 +235,7 @@ The smoke harness is shared in `tools/` and parameterized per app:
 - `tools/smoke-celld.sh` boots the generated Worker on
   [celld](https://github.com/denoland/celld), a self-hosted
   Workers/Durable Objects runtime, from the generated
-  `.kamski/cloudflare/wrangler.jsonc`, and sources `smoke/celld-checks.sh`
+  `.kamski/internal/cloudflare/wrangler.jsonc`, and sources `smoke/celld-checks.sh`
   when present.
 
 ## celld
@@ -245,15 +245,15 @@ celld is declared in the repository `mise.toml`
 root to provide it. The smoke resolves the binary through mise, so no
 global installation is involved.
 
-The build generates `.kamski/cloudflare/wrangler.jsonc` from the same
+The build generates `.kamski/internal/cloudflare/wrangler.jsonc` from the same
 declaration as `cloudflare.config.ts`, with the static assets copied to
-`.kamski/cloudflare/assets/`, so celld deploys and runs the generated
+`.kamski/internal/cloudflare/assets/`, so celld deploys and runs the generated
 output as it stands. The smoke boots that generated configuration with
 `celld dev`, supplying the smoke variables through a `.dev.vars` file
 beside the configuration (`tools/celld-dev-vars.ts` writes it from the
 shared smoke environment and reports the bindings the generated
 configuration declares). The `.dev.vars` file and celld's local state
-(`.kamski/cloudflare/.celld/`) are removed when the smoke finishes, and a
+(`.kamski/internal/cloudflare/.celld/`) are removed when the smoke finishes, and a
 `.dev.vars` that was already there is put back.
 
 Verified on celld 0.6.3: the frontend-only app with no bindings

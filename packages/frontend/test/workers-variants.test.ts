@@ -102,7 +102,7 @@ async function checkVariantApp(mutate: ((app: string) => Promise<void>) | null):
       types: ["node"],
     },
     extends: join(here, "..", "..", "..", "tsconfig.base.json"),
-    include: [".kamski/entry-*.tsx", ".kamski/variant-checks/*.ts"],
+    include: [".kamski/internal/entry-*.tsx", ".kamski/internal/variant-checks/*.ts"],
   };
   const configPath = join(app, "tsconfig.kamski-check.json");
   await writeFile(configPath, JSON.stringify(checkConfig));

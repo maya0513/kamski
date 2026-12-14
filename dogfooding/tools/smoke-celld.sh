@@ -8,8 +8,8 @@ FAIL=0
 WORK="$(mktemp -d)"
 CPID=""
 CELLD_BIN=""
-CONFIG=".kamski/cloudflare/wrangler.jsonc"
-DEV_VARS=".kamski/cloudflare/.dev.vars"
+CONFIG=".kamski/internal/cloudflare/wrangler.jsonc"
+DEV_VARS=".kamski/internal/cloudflare/.dev.vars"
 DEV_VARS_BACKUP=""
 # shellcheck disable=SC1091
 source "$(dirname "$0")/smoke-lib.sh"
@@ -22,7 +22,7 @@ cleanup() {
   else
     rm -f "$DEV_VARS"
   fi
-  rm -rf .kamski/cloudflare/.celld "$WORK"
+  rm -rf .kamski/internal/cloudflare/.celld "$WORK"
 }
 trap cleanup EXIT
 
@@ -46,7 +46,7 @@ else
 fi
 [ -f "$CONFIG" ]
 report $? "build generates $CONFIG"
-[ -f .kamski/cloudflare/assets/_headers ]
+[ -f .kamski/internal/cloudflare/assets/_headers ]
 report $? "generated assets carry _headers"
 if grep -q nodejs_compat "$CONFIG"; then
   report 1 "generated wrangler.jsonc carries no nodejs_compat"

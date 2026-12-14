@@ -89,11 +89,11 @@ Time reaches handlers and `load` through `ctx`: the app puts a clock in its cont
 
 ```sh
 kamski build
-celld deploy .kamski/cloudflare --bucket s3://my-cells-bucket
+celld deploy .kamski/internal/cloudflare --bucket s3://my-cells-bucket
 celld --bucket s3://my-cells-bucket --listen 127.0.0.1:8080
 ```
 
-`celld deploy` bundles the Worker with the `esbuild` binary from `PATH`. The build generates `.kamski/cloudflare/wrangler.jsonc` from the same declaration as the cf configuration, together with the static assets under `.kamski/cloudflare/assets/` (the `_headers` rules included), so the deployed Worker carries the `ASSETS` binding and every KV and D1 binding declared in `kamski.config.ts`. Each build regenerates the generated files, and files you place beside them, such as `.dev.vars` for `celld dev .kamski/cloudflare`, stay in place across rebuilds. Worker variables for a deployment go in the `vars` field of the wrangler configuration at deploy time, after the build step. A running node adopts a new deployment from the bucket in place, so repeating `kamski build` and `celld deploy` rolls out a new version.
+`celld deploy` bundles the Worker with the `esbuild` binary from `PATH`. The build generates `.kamski/internal/cloudflare/wrangler.jsonc` from the same declaration as the cf configuration, together with the static assets under `.kamski/internal/cloudflare/assets/` (the `_headers` rules included), so the deployed Worker carries the `ASSETS` binding and every KV and D1 binding declared in `kamski.config.ts`. Each build regenerates the generated files, and files you place beside them, such as `.dev.vars` for `celld dev .kamski/internal/cloudflare`, stay in place across rebuilds. Worker variables for a deployment go in the `vars` field of the wrangler configuration at deploy time, after the build step. A running node adopts a new deployment from the bucket in place, so repeating `kamski build` and `celld deploy` rolls out a new version.
 
 ## Repository layout
 

@@ -40,9 +40,9 @@ function packageJsonSource(name: string, version: string): string {
       type: "module",
       scripts: {
         build: "kamski build",
-        "build:workers": "cd .kamski/cloudflare && cf build",
+        "build:workers": "cd .kamski/internal/cloudflare && cf build",
         dev: "kamski dev",
-        "dev:workers": "cd .kamski/cloudflare && cf dev",
+        "dev:workers": "cd .kamski/internal/cloudflare && cf dev",
         start: "kamski start",
         typecheck: "tsc --noEmit",
       },

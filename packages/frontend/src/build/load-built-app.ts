@@ -16,10 +16,10 @@ export interface LoadedBuiltApp {
 
 export async function loadBuiltApp(root: string): Promise<LoadedBuiltApp> {
   const manifest = await readBuildManifest(root),
-    bundleFile = join(root, ".kamski", "server", "entry-server.js");
+    bundleFile = join(root, ".kamski", "internal", "server", "entry-server.js");
   if (!existsSync(bundleFile)) {
     throw new Error(
-      `kamski: no usable build output in ${join(root, ".kamski")}: run \`kamski build\` first (server/entry-server.js is missing)`,
+      `kamski: no usable build output in ${join(root, ".kamski")}: run \`kamski build\` first (internal/server/entry-server.js is missing)`,
     );
   }
   const entry = assertServerEntryModule(await import(pathToFileURL(bundleFile).href));

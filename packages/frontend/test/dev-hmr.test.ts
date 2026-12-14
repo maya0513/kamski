@@ -165,7 +165,7 @@ describe("dev server Vite delegation boundaries", () => {
     const app = await copyFixture("mini-nested");
     const server = await startDevServer(app, { port: 0 });
     try {
-      const res = await fetch(`http://127.0.0.1:${server.port}/.kamski/entry-server.tsx`);
+      const res = await fetch(`http://127.0.0.1:${server.port}/.kamski/internal/entry-server.tsx`);
       expect(res.status).toBe(200);
       expect(await res.text()).toContain("renderRoute");
     } finally {
