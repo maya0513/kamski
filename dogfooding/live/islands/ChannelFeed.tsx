@@ -1,6 +1,6 @@
 import { defineIsland } from "@kamski-js/frontend";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ChannelName } from "../data.ts";
+import type { ChannelName } from "../data.server.ts";
 import { apiClient } from "../lib/api.ts";
 
 const channels: { label: string; name: ChannelName }[] = [

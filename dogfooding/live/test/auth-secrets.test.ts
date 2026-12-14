@@ -5,7 +5,7 @@ import {
   resolveSecret,
 } from "@kamski-js/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sessionSecretSpec } from "../secrets.ts";
+import { sessionSecretSpec } from "../secrets.server.ts";
 import { createCtx } from "../kamski.server.ts";
 
 describe("bound worker env at createCtx", () => {

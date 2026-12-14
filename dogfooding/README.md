@@ -140,14 +140,14 @@ and `DEMO_LIBRARIAN_PASSWORD` and `DEMO_MEMBER_PASSWORD` in `library`
 `admin`, and `library` also read
 `SESSION_SECRET_PREVIOUS`: while it is set, session cookies and CSRF
 tokens issued under that previous secret keep verifying, so a rotation
-does not sign everyone out. The seed data in `data.ts` holds each
+does not sign everyone out. The seed data in `data.server.ts` holds each
 demo password as a PBKDF2-SHA256 hash (100,000 iterations, a per-password
 salt, constant-time comparison at verification), and an environment override
 is hashed the same way when it is verified.
 
 Local development, the unit tests, the HTTP smoke, and the browser tests run
 with explicit development defaults: each app declares its development session
-secret in `secrets.ts`, and the development demo passwords are the published
+secret in `secrets.server.ts`, and the development demo passwords are the published
 ones in the app READMEs and login pages. A production run sets the variables
 above: on Node that means `NODE_ENV=production` together with the variables,
 and on Cloudflare Workers the variables arrive as Worker secrets through the

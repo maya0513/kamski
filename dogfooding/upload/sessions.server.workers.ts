@@ -1,19 +1,27 @@
 import {
-  createMemorySessionStore,
+  createD1SessionStore,
   defineDeferredSessionManager,
+  d1Binding,
+  defineDeferredSessionStore,
   type SessionStore,
 } from "@kamski-js/backend";
-import { sessionSecretSpec } from "./secrets.ts";
+import type { Role } from "./data.server.ts";
+import { sessionSecretSpec } from "./secrets.server.ts";
 
 export interface SessionData {
   name: string;
+  role: Role;
   userId: string;
 }
 
-export const sessionStore: SessionStore<SessionData> = createMemorySessionStore<SessionData>();
+const deferredStore = defineDeferredSessionStore<SessionData>((env) => {
+  return createD1SessionStore<SessionData>(d1Binding(env, "DB"));
+});
+
+export const sessionStore: SessionStore<SessionData> = deferredStore.store;
 
 const deferredSessions = defineDeferredSessionManager<SessionData>({
-  cookieName: "community_halls_session",
+  cookieName: "photodesk_session",
   secret: sessionSecretSpec,
   slidingExpiration: undefined,
   store: sessionStore,
@@ -23,5 +31,6 @@ const deferredSessions = defineDeferredSessionManager<SessionData>({
 export const sessions = deferredSessions.sessions;
 
 export function bindSessionEnv(env: unknown): void {
+  deferredStore.bind(env);
   deferredSessions.bind(env);
 }

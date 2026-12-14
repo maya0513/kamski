@@ -1,8 +1,12 @@
-import { defineDeferredSessionManager, type SessionStore } from "@kamski-js/backend";
-import { createSqliteSessionStore } from "@kamski-js/backend/sqlite";
-import { join } from "node:path";
-import type { Role, User } from "./data.ts";
-import { sessionSecretSpec } from "./secrets.ts";
+import {
+  createD1SessionStore,
+  defineDeferredSessionManager,
+  d1Binding,
+  defineDeferredSessionStore,
+  type SessionStore,
+} from "@kamski-js/backend";
+import type { Role, User } from "./data.server.ts";
+import { sessionSecretSpec } from "./secrets.server.ts";
 
 export interface SessionData {
   name: string;
@@ -33,11 +37,11 @@ export const sessionVersion = {
   },
 };
 
-const dbPath = join(process.cwd(), ".data", "sessions.db");
-
-export const sessionStore: SessionStore<SessionData> = createSqliteSessionStore<SessionData>({
-  path: dbPath,
+const deferredStore = defineDeferredSessionStore<SessionData>((env) => {
+  return createD1SessionStore<SessionData>(d1Binding(env, "DB"));
 });
+
+export const sessionStore: SessionStore<SessionData> = deferredStore.store;
 
 const deferredSessions = defineDeferredSessionManager<SessionData>({
   cookieName: "admin_console_session",
@@ -53,5 +57,6 @@ const deferredSessions = defineDeferredSessionManager<SessionData>({
 export const sessions = deferredSessions.sessions;
 
 export function bindSessionEnv(env: unknown): void {
+  deferredStore.bind(env);
   deferredSessions.bind(env);
 }

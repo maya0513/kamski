@@ -1,6 +1,6 @@
 import { defineEndpoint, v } from "@kamski-js/backend";
 import type { AppCtx } from "../kamski.server.ts";
-import { sessionRequirement } from "../auth.ts";
+import { sessionRequirement } from "../auth.server.ts";
 
 export const orderLineOutput = v.object({
   name: v.string(),

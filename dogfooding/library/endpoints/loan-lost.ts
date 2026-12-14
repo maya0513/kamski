@@ -1,8 +1,8 @@
 import { defineEndpoint, json, v } from "@kamski-js/backend";
 import { invalidatePageCache } from "../.kamski/page-cache.ts";
-import { csrfRequirement, librarianRequirement, sessionRequirement } from "../auth.ts";
-import { markLoanLost } from "../circulation.ts";
-import { loanOutput, loanView } from "../circulation-views.ts";
+import { csrfRequirement, librarianRequirement, sessionRequirement } from "../auth.server.ts";
+import { markLoanLost } from "../circulation.server.ts";
+import { loanOutput, loanView } from "../circulation-views.server.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export default defineEndpoint(

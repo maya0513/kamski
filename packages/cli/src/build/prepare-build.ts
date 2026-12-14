@@ -95,6 +95,21 @@ export async function prepareBuildInputs(args: {
       }
     }
   }
+  const conventionFiles: [string, string, readonly string[]][] = [
+    [config.routesDir, "routes", routeFiles],
+    [config.islandsDir, "islands", islandFiles],
+    [config.endpointsDir, "endpoints", backendInputs.endpointsFiles],
+    [config.feedsDir, "feeds", feedsFiles],
+  ];
+  for (const [dir, label, files] of conventionFiles) {
+    for (const file of files) {
+      if (/\.server\.(?:ts|tsx|js|jsx)$/u.test(file)) {
+        throw new Error(
+          `server-only module "${dir}/${file}" is inside the ${label} directory ("${dir}"), where the framework assigns meaning to file names: move the module outside that directory and import it from there`,
+        );
+      }
+    }
+  }
   assertUniqueIslandNames(islandFiles);
   await assertIslandDefaultExports({ files: islandFiles, islandsAbs });
   await args.beforeWorkDirWrites?.();

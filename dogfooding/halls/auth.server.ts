@@ -1,4 +1,4 @@
-import { sessions } from "./sessions.ts";
+import { sessions } from "./sessions.server.ts";
 
 export const sessionRequirement = sessions.sessionRequirement();
 

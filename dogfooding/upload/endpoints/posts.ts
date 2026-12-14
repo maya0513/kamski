@@ -1,8 +1,8 @@
 import { defineEndpoint, json, multipart, v } from "@kamski-js/backend";
-import { csrfRequirement, sessionRequirement } from "../auth.ts";
+import { csrfRequirement, sessionRequirement } from "../auth.server.ts";
 import type { AppCtx } from "../kamski.server.ts";
-import { readPhoto } from "../lib/image-info.ts";
-import { postReceipt, postReceiptSchema, recordPost } from "../lib/posts.ts";
+import { readPhoto } from "../lib/image-info.server.ts";
+import { postReceipt, postReceiptSchema, recordPost } from "../lib/posts.server.ts";
 
 export const MAX_PHOTO_BYTES = 4_000_000;
 

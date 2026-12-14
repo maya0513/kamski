@@ -1,6 +1,6 @@
 import { defineEndpoint, json, v, withResponse } from "@kamski-js/backend";
 import type { AppCtx } from "../kamski.server.ts";
-import { verifyUserPassword } from "../passwords.ts";
+import { verifyUserPassword } from "../passwords.server.ts";
 
 export default defineEndpoint(
   {

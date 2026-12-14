@@ -1,6 +1,6 @@
 import { defineEndpoint, v } from "@kamski-js/backend";
-import { sessionRequirement } from "../auth.ts";
-import { bookingsFor } from "../data.ts";
+import { sessionRequirement } from "../auth.server.ts";
+import { bookingsFor } from "../data.server.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const bookingOutput = v.object({

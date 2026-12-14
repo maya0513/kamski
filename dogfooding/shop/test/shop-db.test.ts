@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createShopDb } from "../shop-db.ts";
-import { createShopDbCore } from "../shop-db-core.ts";
-import { nodeSqliteExecutor, resolveDatabasePath } from "../shop-db-node.ts";
+import { createShopDb } from "../shop-db.server.ts";
+import { createShopDbCore } from "../shop-db-core.server.ts";
+import { nodeSqliteExecutor, resolveDatabasePath } from "../shop-db-node.server.ts";
 
 describe("resolveDatabasePath", () => {
   it("prefers an explicit path, then memory under test, then the data file", () => {

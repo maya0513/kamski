@@ -20,12 +20,12 @@ pnpm --filter @kamski-dogfooding/library run smoke:workerd   # workerd smoke aga
 pnpm --filter @kamski-dogfooding/library run smoke:celld   # celld smoke against the generated Worker
 ```
 
-Demo accounts (seeded in `data.ts` as PBKDF2 password hashes):
+Demo accounts (seeded in `data.server.ts` as PBKDF2 password hashes):
 `librarian@library.example` / `quiet-stacks` (librarian), and
 `mina@library.example` and `theo@library.example` / `reading-card`
 (members; both member accounts share the `DEMO_MEMBER_PASSWORD`
 override). Those passwords are the development defaults, and the
-development session secret is declared in `secrets.ts`. A production run
+development session secret is declared in `secrets.server.ts`. A production run
 sets `SESSION_SECRET`, `DEMO_LIBRARIAN_PASSWORD`, and
 `DEMO_MEMBER_PASSWORD` in the environment (Worker secrets on
 Cloudflare, `NODE_ENV=production` plus the variables on Node), and a

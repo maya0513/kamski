@@ -5,21 +5,21 @@ import {
   resolveSecret,
 } from "@kamski-js/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { users } from "../data.ts";
+import { users } from "../data.server.ts";
 import { createCtx } from "../kamski.server.ts";
 import {
   createLoginRateLimiter,
   LOGIN_MAX_ENTRIES,
   LOGIN_MAX_FAILURES,
   LOGIN_WINDOW_MS,
-} from "../login-rate-limit.ts";
+} from "../login-rate-limit.server.ts";
 import {
   constantTimeEqual,
   hashPassword,
   verifyCredentialPassword,
   verifyPassword,
-} from "../passwords.ts";
-import { sessionSecretSpec } from "../secrets.ts";
+} from "../passwords.server.ts";
+import { sessionSecretSpec } from "../secrets.server.ts";
 import { call, makeApp } from "./helpers.ts";
 
 describe("bound worker env at createCtx", () => {

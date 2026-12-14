@@ -1,6 +1,6 @@
 import { defineEndpoint, json, v } from "@kamski-js/backend";
 import type { AppCtx } from "../kamski.server.ts";
-import { sessionRequirement } from "../auth.ts";
+import { sessionRequirement } from "../auth.server.ts";
 import { orderOutput } from "./orders.ts";
 
 export default defineEndpoint(

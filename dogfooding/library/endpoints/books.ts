@@ -4,8 +4,8 @@ import {
   queueLength,
   sweepExpiredHolds,
   type CirculationState,
-} from "../circulation.ts";
-import { filterBooks, type Book } from "../data.ts";
+} from "../circulation.server.ts";
+import { filterBooks, type Book } from "../data.server.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const bookOutput = v.object({

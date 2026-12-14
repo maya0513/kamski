@@ -1,5 +1,5 @@
 import { defineEndpoint, json, v } from "@kamski-js/backend";
-import { findHall } from "../data.ts";
+import { findHall } from "../data.server.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import { hallOutput } from "./halls.ts";
 

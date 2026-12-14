@@ -18,12 +18,12 @@ pnpm --filter @kamski-dogfooding/admin run smoke:workerd   # workerd smoke again
 pnpm --filter @kamski-dogfooding/admin run smoke:celld   # celld smoke against the generated Worker
 ```
 
-Demo accounts (seeded in `data.ts` as PBKDF2 password hashes):
+Demo accounts (seeded in `data.server.ts` as PBKDF2 password hashes):
 `admin@console.example` / `harbor-light` (administrator),
 `member@console.example` / `paper-plane` (member), and
 `viewer@console.example` / `window-seat` (viewer). Those passwords are the
 development defaults, and the development session secret is declared in
-`secrets.ts`. A production run sets `SESSION_SECRET`,
+`secrets.server.ts`. A production run sets `SESSION_SECRET`,
 `DEMO_ADMIN_PASSWORD`, and `DEMO_MEMBER_PASSWORD` in the environment (Worker
 secrets on Cloudflare, `NODE_ENV=production` plus the variables on Node), and
 a missing variable fails with an error naming it. `DEMO_VIEWER_PASSWORD`

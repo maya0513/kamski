@@ -5,15 +5,15 @@ import {
   resolveSecret,
 } from "@kamski-js/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { users } from "../data.ts";
+import { users } from "../data.server.ts";
 import { createCtx } from "../kamski.server.ts";
 import {
   constantTimeEqual,
   hashPassword,
   verifyCredentialPassword,
   verifyPassword,
-} from "../passwords.ts";
-import { sessionSecretSpec } from "../secrets.ts";
+} from "../passwords.server.ts";
+import { sessionSecretSpec } from "../secrets.server.ts";
 
 describe("bound worker env at createCtx", () => {
   it("requires SESSION_SECRET, then binds it and the demo password overrides", async () => {

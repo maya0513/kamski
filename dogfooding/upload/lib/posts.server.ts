@@ -1,7 +1,7 @@
 import { v } from "@kamski-js/backend";
-import type { PhotoPost } from "../data.ts";
+import type { PhotoPost } from "../data.server.ts";
 import type { AppCtx } from "../kamski.server.ts";
-import type { ImageInfo } from "./image-info.ts";
+import type { ImageInfo } from "./image-info.server.ts";
 
 export interface PhotoFile {
   name: string;

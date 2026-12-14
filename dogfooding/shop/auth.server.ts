@@ -1,5 +1,5 @@
 import { json, defineRequirement, v } from "@kamski-js/backend";
-import { sessions } from "./sessions.ts";
+import { sessions } from "./sessions.server.ts";
 
 export const roleSchema = v.union([v.literal("admin"), v.literal("member")]);
 

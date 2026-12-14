@@ -1,7 +1,7 @@
 import { defineEndpoint, raw, v } from "@kamski-js/backend";
 import type { AppCtx } from "../kamski.server.ts";
-import { thumbnailSvg } from "../lib/image-info.ts";
-import { makeThumbnail } from "../lib/thumbnails.ts";
+import { thumbnailSvg } from "../lib/image-info.server.ts";
+import { makeThumbnail } from "../lib/thumbnails.server.ts";
 
 export default defineEndpoint(
   {

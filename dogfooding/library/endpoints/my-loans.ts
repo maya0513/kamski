@@ -1,7 +1,7 @@
 import { defineEndpoint, v } from "@kamski-js/backend";
-import { sweepExpiredHolds } from "../circulation.ts";
-import { loanOutput, loanView } from "../circulation-views.ts";
-import { sessionRequirement } from "../auth.ts";
+import { sweepExpiredHolds } from "../circulation.server.ts";
+import { loanOutput, loanView } from "../circulation-views.server.ts";
+import { sessionRequirement } from "../auth.server.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export default defineEndpoint(

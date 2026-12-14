@@ -5,8 +5,8 @@ import {
   defineDeferredSessionStore,
   type SessionStore,
 } from "@kamski-js/backend";
-import type { Role } from "./data.ts";
-import { sessionSecretSpec } from "./secrets.ts";
+import type { Role } from "./data.server.ts";
+import { sessionSecretSpec } from "./secrets.server.ts";
 
 export interface SessionData {
   name: string;
@@ -21,9 +21,9 @@ const deferredStore = defineDeferredSessionStore<SessionData>((env) => {
 export const sessionStore: SessionStore<SessionData> = deferredStore.store;
 
 const deferredSessions = defineDeferredSessionManager<SessionData>({
-  cookieName: "photodesk_session",
+  cookieName: "corner_shop_session",
   secret: sessionSecretSpec,
-  slidingExpiration: undefined,
+  slidingExpiration: { maxLifetimeSeconds: 86_400 },
   store: sessionStore,
   ttlSeconds: 3600,
 });

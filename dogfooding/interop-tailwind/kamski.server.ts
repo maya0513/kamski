@@ -1,5 +1,5 @@
 import { defineServer } from "@kamski-js/frontend";
-import { books, type Book } from "./data.ts";
+import { books, type Book } from "./data.server.ts";
 
 export interface AppCtx {
   books: Book[];

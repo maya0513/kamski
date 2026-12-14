@@ -3,7 +3,7 @@ import { loadContext, loadProps } from "@kamski-js/frontend/testing";
 import { render } from "preact";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
-import { books, filterBooks } from "../data.ts";
+import { books, filterBooks } from "../data.server.ts";
 import { createCtx } from "../kamski.server.ts";
 import { FinishedToggle } from "../islands/FinishedToggle.tsx";
 import Layout from "../routes/_layout.tsx";

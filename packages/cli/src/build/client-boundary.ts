@@ -227,8 +227,13 @@ function resolvedServerOnlyReason(
   return null;
 }
 
+const SERVER_ONLY_MODULE = /\.server(?:\.(?:ts|tsx|js|jsx|mts|mjs))?$/u;
+
 function specifierReason(bare: string, query: string, source: string): string | null {
   const head = bare.includes("/") ? bare.slice(0, bare.indexOf("/")) : bare;
+  if (SERVER_ONLY_MODULE.test(bare) && !basename(bare).startsWith("kamski.server")) {
+    return 'server-only modules ("*.server.ts") run on the server';
+  }
   if ((bare.includes(".env") || bare.includes(".dev.vars")) && ENV_FILE.test(basename(bare))) {
     return "environment files stay on the server";
   }
@@ -265,6 +270,9 @@ function resolvedReason(resolved: string, options: ClientBoundaryOptions): strin
   }
   if (resolved.endsWith(".workers.ts") || resolved.endsWith(".workers.js")) {
     return "Workers variant modules run on the server";
+  }
+  if (SERVER_ONLY_MODULE.test(resolved)) {
+    return 'server-only modules ("*.server.ts") run on the server';
   }
   const kamskiAt = resolved.lastIndexOf(`${sep}.kamski${sep}`);
   if (kamskiAt !== -1) {

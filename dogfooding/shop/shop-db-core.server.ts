@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
-import { coupons, products, type Order, type OrderLine } from "./data.ts";
-import { couponsTable, orderLinesTable, ordersTable, stockTable } from "./db-schema.ts";
+import { coupons, products, type Order, type OrderLine } from "./data.server.ts";
+import { couponsTable, orderLinesTable, ordersTable, stockTable } from "./db-schema.server.ts";
 
 export interface CouponView {
   code: string;

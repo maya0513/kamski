@@ -1,8 +1,8 @@
 import { defineDeferredSessionManager, type SessionStore } from "@kamski-js/backend";
 import { createSqliteSessionStore } from "@kamski-js/backend/sqlite";
 import { join } from "node:path";
-import type { Role } from "./data.ts";
-import { sessionSecretSpec } from "./secrets.ts";
+import type { Role } from "./data.server.ts";
+import { sessionSecretSpec } from "./secrets.server.ts";
 
 export interface SessionData {
   name: string;

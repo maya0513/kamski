@@ -2,10 +2,10 @@ import { drizzle } from "drizzle-orm/sqlite-proxy";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { createShopDbCore, type ShopDb } from "./shop-db-core.ts";
-import { nodeSqliteExecutor, resolveDatabasePath } from "./shop-db-node.ts";
+import { createShopDbCore, type ShopDb } from "./shop-db-core.server.ts";
+import { nodeSqliteExecutor, resolveDatabasePath } from "./shop-db-node.server.ts";
 
-export type { ShopDb } from "./shop-db-core.ts";
+export type { ShopDb } from "./shop-db-core.server.ts";
 
 export function createShopDb(_env?: unknown): ShopDb {
   const path = resolveDatabasePath(process.env);

@@ -1,5 +1,5 @@
 import { defineEndpoint, v } from "@kamski-js/backend";
-import { filterBooks } from "../data.ts";
+import { filterBooks } from "../data.server.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 const genreSchema = v.union([v.literal("essay"), v.literal("fiction"), v.literal("poetry")]);

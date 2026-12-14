@@ -14,10 +14,10 @@ import {
   type CirculationState,
   type Loan,
   type Reservation,
-} from "../circulation.ts";
-import { seedCirculation } from "../circulation-seed.ts";
-import { loanView, reservationView } from "../circulation-views.ts";
-import { books } from "../data.ts";
+} from "../circulation.server.ts";
+import { seedCirculation } from "../circulation-seed.server.ts";
+import { loanView, reservationView } from "../circulation-views.server.ts";
+import { books } from "../data.server.ts";
 
 const TODAY = "2026-12-13";
 

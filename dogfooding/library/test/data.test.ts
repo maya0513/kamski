@@ -7,7 +7,7 @@ import {
   categories,
   categoryTree,
   filterBooks,
-} from "../data.ts";
+} from "../data.server.ts";
 
 describe("content collections resolved in data.ts", () => {
   it("resolves book references to authors, categories, parents, and series", () => {

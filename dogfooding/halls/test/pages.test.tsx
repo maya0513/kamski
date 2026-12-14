@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ImageContext } from "@kamski-js/frontend";
 import { imageManifest } from "../.kamski/images.ts";
 import { PageError, PageLoading, PageNotFound } from "../components/PageStates.tsx";
-import { halls } from "../data.ts";
+import { halls } from "../data.server.ts";
 import { createCtx } from "../kamski.server.ts";
 import NotFound, { page as notFoundPage } from "../routes/_404.tsx";
 import ErrorPage, { page as errorPage } from "../routes/_500.tsx";

@@ -1,5 +1,5 @@
 import { defineEndpoint, v } from "@kamski-js/backend";
-import { csrfRequirement, sessionRequirement } from "../auth.ts";
+import { csrfRequirement, sessionRequirement } from "../auth.server.ts";
 
 export default defineEndpoint(
   {
