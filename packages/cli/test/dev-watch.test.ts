@@ -196,6 +196,8 @@ describe("watchChangeKind", () => {
         join(root, "routes/app/items/index.tsx"),
         join(root, "routes/_layout.tsx"),
         join(root, "routes/_404.tsx"),
+        join(root, "routes/app/_layout.tsx"),
+        join(root, "Stryker was here!/api.ts"),
         join(root, "lib/api.ts"),
         join(root, "lib/empty.ts"),
         join(root, "endpoints/items.ts"),
@@ -216,6 +218,8 @@ describe("watchChangeKind", () => {
     expect(graphKind("change", "lib/api.ts")).toBe("hmr");
     expect(graphKind("change", "routes/_layout.tsx")).toBe("structural");
     expect(graphKind("change", "routes/_404.tsx")).toBe("structural");
+    expect(graphKind("change", "routes/app/_layout.tsx")).toBe("structural");
+    expect(graphKind("change", "Stryker was here!/api.ts")).toBe("hmr");
     expect(graphKind("change", "lib/empty.ts")).toBe("structural");
     expect(graphKind("change", "lib/other.ts")).toBe("structural");
     expect(graphKind("change", "endpoints/items.ts")).toBe("structural");

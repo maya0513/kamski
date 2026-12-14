@@ -3,6 +3,10 @@
     "reason": "等価: query が無い場合、空文字でも変異後の文字列でも埋め込みクエリ判定は偽になる",
     "where": "src/build/client-boundary.ts:286:30 \"\" -> \"Stryker was here!\""
   },
+  "11cyhke7yeg": {
+    "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
+    "where": "src/build/image-pool.ts:42:33 { worker.off(\"message\", onMessage); worker.off(\"error\", onE… -> {}"
+  },
   "135c2dk0swz": {
     "reason": "等価: nested が無い場合は直後の条件で has no value のエラーになり、sameIndentSequence の初期値は使われない",
     "where": "src/build/yaml.ts:182:32 false -> true"
@@ -11,13 +15,25 @@
     "reason": "等価: 生成コード内のコメント文字列であり、実行時の振る舞いに影響しない",
     "where": "src/build/workers-variants.ts:119:5 \"// kamski build が生成する workers 変種の型表明。手で編集しない。\" -> \"\""
   },
+  "14osebya8jq": {
+    "reason": "等価: terminate 自体は開始されるため、完了を待つかどうかは終了時期の差だけ",
+    "where": "src/build/image-pool.ts:85:9 await worker.terminate() -> worker.terminate()"
+  },
   "169w357sw0l": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/generated-sources.ts:128:47 /[^A-Za-z0-9]/gu -> /[^A-Za-z0-9]/g"
   },
+  "16y3fi6i3d3": {
+    "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
+    "where": "src/build/image-pool.ts:43:7 worker.off(\"message\", onMessage); -> ;"
+  },
   "186eav6vfd2": {
     "reason": "等価: 参照先 id 集合は決定的に再計算でき、キャッシュの有無や再計算の頻度は検査結果を変えない（性能のみ）",
     "where": "src/build/content-collections.ts:194:13 targetIds === undefined -> true"
+  },
+  "187gky4pbme": {
+    "reason": "等価: 空でない相対パスの末尾要素は常に存在するため、代替値は到達しない",
+    "where": "src/dev/dev-watch.ts:90:28 \"\" -> \"Stryker was here!\""
   },
   "19nuy6oeo93": {
     "reason": "等価: splice の削除件数は末尾までの件数に切り詰められるため、found.length - start でも found.length + start でも union 区間全体が置き換わる",
@@ -54,6 +70,10 @@
   "1f6mh66z89b": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/build/yaml.ts:41:31 trimEnd -> trimStart"
+  },
+  "1fddpfqgjvp": {
+    "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
+    "where": "src/build/image-pool.ts:43:18 \"message\" -> \"\""
   },
   "1gbke4n45w1": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -98,6 +118,14 @@
   "1oungze0qgq": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:295:23 /\\b(?:import\\.meta\\.env|process\\.env)\\b/u -> /\\b(?:import\\.meta\\.env|process\\.env)\\b/"
+  },
+  "1pcyoar0r0e": {
+    "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無は観測できない",
+    "where": "src/build/image-variants.ts:83:21 await generateVariants({ decoded, file: task.file, format: … -> generateVariants({ decoded, file: task.file, format: task.f…"
+  },
+  "1qp6lzeydhh": {
+    "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
+    "where": "src/build/image-pool.ts:44:18 \"error\" -> \"\""
   },
   "1tbklf72d70": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
@@ -151,6 +179,10 @@
     "reason": "等価: 単一引用符の二重化は引用符の開閉の偶奇を変えず、# がコメントになるかどうかは元の判定と同じになる",
     "where": "src/build/yaml.ts:32:13 text.charAt(i + 1) === \"'\" -> false"
   },
+  "28mzusfv1aa": {
+    "reason": "等価: terminate 自体は開始されるため、完了を待つかどうかは終了時期の差だけ",
+    "where": "src/build/image-pool.ts:83:5 await Promise.all( workers.map(async (worker) => { await wo… -> Promise.all( workers.map(async (worker) => { await worker.t…"
+  },
   "29jyl4iidem": {
     "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
     "where": "src/build/client-boundary.ts:286:13 queryAt === -1 -> false"
@@ -162,6 +194,10 @@
   "29rt3xh2enw": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:175:25 /(?:^|&)(?:raw|url|inline)(?:&|=|$)/u -> /(?:^|&)(?:raw|url|inline)(?:&|=|$)/"
+  },
+  "2awjgjmvwrd": {
+    "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
+    "where": "src/build/image-pool.ts:45:18 \"exit\" -> \"\""
   },
   "2b5kdy99cy9": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
@@ -211,17 +247,37 @@
     "reason": "等価: 境界オプションは固定であり、prepared は決定的に再計算できるためキャッシュの有無は観測できない",
     "where": "src/build/client-boundary.ts:161:5 preparedByOptions.set(options, prepared); -> ;"
   },
+  "45snemrfwj": {
+    "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
+    "where": "src/build/image-pool.ts:44:7 worker.off(\"error\", onError); -> ;"
+  },
   "48t98b840w": {
     "reason": "等価: 参照先が無いとき条件を外しても空の参照先列を走査するだけで、検査結果は同じである",
     "where": "src/build/content-collections.ts:181:9 targetNames.length > 0 -> targetNames.length >= 0"
+  },
+  "6ir2n5cc5u": {
+    "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
+    "where": "src/build/image-pool.ts:39:7 cleanup(); -> ;"
+  },
+  "6y2j408f6q": {
+    "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
+    "where": "src/build/image-pool.ts:45:7 worker.off(\"exit\", onExit); -> ;"
   },
   "992tguotm8": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
     "where": "src/build/content-validate.ts:96:15 [...path] -> []"
   },
+  "aslz5c5agj": {
+    "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
+    "where": "src/build/image-pool.ts:31:7 cleanup(); -> ;"
+  },
   "b98ltqeavh": {
     "reason": "等価: @kamski-js を含まないパスでは後段のパターンも一致しないため、早期 return の変異は観測できない",
     "where": "src/build/client-boundary.ts:204:26 \"@kamski-js\" -> \"\""
+  },
+  "dv4alhc8ie": {
+    "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
+    "where": "src/build/image-pool.ts:35:7 cleanup(); -> ;"
   },
   "enb6pxr8fd": {
     "reason": "等価: stem は絶対パスにだけ使われ、ドットが無い場合の末尾1文字は拡張子集合に一致せず、ドット位置が1になることもない",

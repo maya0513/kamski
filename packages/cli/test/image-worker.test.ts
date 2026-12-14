@@ -123,4 +123,47 @@ describe("image worker pool", () => {
       }),
     ).rejects.toThrow("image worker exited with code 3");
   });
+
+  it("resolves the worker entry in the built layout", async () => {
+    const root = await makeImageApp({
+      "build/image-worker.js": "",
+      "pool.js": "",
+    });
+    const url = imageWorkerUrl(pathToFileURL(join(root, "pool.js")));
+    expect(url?.pathname.endsWith("/build/image-worker.js")).toBe(true);
+    const empty = await makeImageApp({ "pool.js": "" });
+    expect(imageWorkerUrl(pathToFileURL(join(empty, "pool.js")))).toBeNull();
+  });
+
+  it("starts only the requested workers and terminates them", async () => {
+    const root = await makeImageApp({});
+    const startFile = join(root, "starts.txt");
+    const tickFile = join(root, "ticks.txt");
+    await writeFile(
+      join(root, "counting-worker.mjs"),
+      'import { appendFileSync } from "node:fs";\n' +
+        'import { parentPort } from "node:worker_threads";\n' +
+        `appendFileSync(${JSON.stringify(startFile)}, "start\\n");\n` +
+        `appendFileSync(${JSON.stringify(tickFile)}, "tick\\n");\n` +
+        `setInterval(() => appendFileSync(${JSON.stringify(tickFile)}, "tick\\n"), 5);\n` +
+        'parentPort.on("message", (task) => {\n' +
+        "  parentPort.postMessage({ ok: true, value: task * 2 });\n" +
+        "});\n",
+    );
+    const results = await runWorkerPool<number>({
+      tasks: [1, 2],
+      workerCount: 1,
+      workerUrl: pathToFileURL(join(root, "counting-worker.mjs")),
+    });
+    expect(results).toEqual([2, 4]);
+    expect((await readFile(startFile, "utf8")).trim().split("\n")).toHaveLength(1);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 30);
+    });
+    const ticks = await readFile(tickFile, "utf8");
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    expect(await readFile(tickFile, "utf8")).toBe(ticks);
+  });
 });

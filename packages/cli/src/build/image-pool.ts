@@ -5,7 +5,7 @@ import { Worker } from "node:worker_threads";
 
 export type WorkerTaskResult<R> = { ok: true; value: R } | { message: string; ok: false };
 
-export function imageWorkerUrl(): URL | null {
+export function imageWorkerUrl(baseUrl: URL = import.meta.url): URL | null {
   const candidates = [
     "./image-worker.js",
     "./image-worker.ts",
@@ -13,7 +13,7 @@ export function imageWorkerUrl(): URL | null {
     "./build/image-worker.ts",
   ];
   for (const candidate of candidates) {
-    const url = new URL(candidate, import.meta.url);
+    const url = new URL(candidate, baseUrl);
     if (existsSync(fileURLToPath(url))) {
       return url;
     }
