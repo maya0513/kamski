@@ -162,15 +162,16 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     publicFiles,
     root,
   });
-
-  const written: string[] = [];
-  const plan = clientLoaderPlan({
-    config,
-    declarations: serverModule.pageDeclarations,
-    layoutDeclarations: serverModule.layoutDeclarations,
-    layouts: manifest.layouts,
-    pages,
-  });
+  const written: string[] = [],
+    clientFiles = clientIslandFiles(islandFiles, serverModule.islandTriggers),
+    plan = clientLoaderPlan({
+      islandCount: clientFiles.length,
+      config,
+      declarations: serverModule.pageDeclarations,
+      layoutDeclarations: serverModule.layoutDeclarations,
+      layouts: manifest.layouts,
+      pages,
+    });
   const [{ routes, skipped, notes, feedOutputs }, loaderSrc] = await Promise.all([
     renderPagesAndFeeds(serverModule, config),
     buildClientLoader({
@@ -182,7 +183,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
         serverFile: backendInputs.serverFile,
       },
       frameworkClient: framework.client,
-      islandFiles: clientIslandFiles(islandFiles, serverModule.islandTriggers),
+      islandFiles: clientFiles,
       islandsAbs,
       loader: plan.loader,
       outDir,
@@ -194,7 +195,6 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     }),
   ]);
   notes.push(...prepareNotes, ...unusedVariantNotes(variantPairs, usedModules));
-
   await writeRenderedAndPublic({
     config,
     loaderSrc,

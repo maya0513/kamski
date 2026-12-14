@@ -1,4 +1,3 @@
-import { mountIslands } from "./islands.ts";
 import {
   anchorOf,
   decideNavigation,
@@ -299,6 +298,20 @@ function createHandlers(ctx: NavigationContext): NavigationHandlers {
   return { onClick, onNavigate, onPopState, onPrefetch, onScroll: handleScroll };
 }
 
+function remountIslands(
+  url: string,
+  imageManifest: ImageManifest | undefined,
+  fallback: NavigationFallback,
+): void {
+  import("./islands.ts")
+    .then(async ({ mountIslands }) => {
+      await mountIslands({ imageManifest });
+    })
+    .then(undefined, () => {
+      fallback(url);
+    });
+}
+
 function createContext(options?: ClientNavigationOptions): NavigationContext {
   const fallback =
       options?.fallback ??
@@ -315,9 +328,7 @@ function createContext(options?: ClientNavigationOptions): NavigationContext {
       remount:
         options?.remount ??
         ((url: string): void => {
-          mountIslands({ imageManifest: options?.imageManifest }).then(undefined, () => {
-            fallback(url);
-          });
+          remountIslands(url, options?.imageManifest, fallback);
         }),
       renderer:
         root === null

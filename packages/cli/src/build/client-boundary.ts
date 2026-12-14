@@ -62,8 +62,18 @@ export interface ClientBoundaryOptions {
   allowedPaths?: readonly string[] | undefined;
 }
 
+const STEM_EXTENSIONS: ReadonlySet<string> = new Set([
+  ".ts",
+  ".tsx",
+  ".js",
+  ".jsx",
+  ".mts",
+  ".mjs",
+]);
+
 function stem(path: string): string {
-  return path.replace(/\.(?:ts|tsx|js|jsx|mts|mjs)$/u, "");
+  const dot = path.lastIndexOf(".");
+  return dot !== -1 && STEM_EXTENSIONS.has(path.slice(dot)) ? path.slice(0, dot) : path;
 }
 
 function variantPaths(path: string): string[] {
@@ -124,13 +134,38 @@ export function clientBoundaryOptions(
   return { ...options, allowedPaths, serverOnlyPaths };
 }
 
-function isInside(path: string, dir: string): boolean {
-  return path === dir || path.startsWith(`${dir}${sep}`);
+interface PreparedBoundary {
+  allowedStems: ReadonlySet<string>;
+  contentStem: string;
+  endpointsDirSep: string;
+  serverFileStem: string | null;
+  serverOnly: readonly { dirSep: string; path: string; stem: string }[];
+}
+
+const preparedByOptions = new WeakMap<ClientBoundaryOptions, PreparedBoundary>();
+
+function preparedBoundary(options: ClientBoundaryOptions): PreparedBoundary {
+  let prepared = preparedByOptions.get(options);
+  if (prepared === undefined) {
+    prepared = {
+      allowedStems: new Set((options.allowedPaths ?? []).map((allowed) => stem(allowed))),
+      contentStem: stem(join(options.root, options.contentFile)),
+      endpointsDirSep: `${options.endpointsAbsDir}${sep}`,
+      serverFileStem: options.serverFile === null ? null : stem(options.serverFile),
+      serverOnly: (options.serverOnlyPaths ?? []).map((path) => ({
+        dirSep: `${path}${sep}`,
+        path,
+        stem: stem(path),
+      })),
+    };
+    preparedByOptions.set(options, prepared);
+  }
+  return prepared;
 }
 
 function resolveImportPath(bare: string, importer: string): string | null {
   if (bare.startsWith(".") || isAbsolute(bare)) {
-    return resolve(join(importer, ".."), bare);
+    return resolve(dirname(importer), bare);
   }
   return null;
 }
@@ -138,17 +173,36 @@ function resolveImportPath(bare: string, importer: string): string | null {
 const ENV_FILE = /^\.(?:env|dev\.vars)(?:\..*)?$/u;
 const CODE_FILE = /\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/u;
 const EMBEDDING_QUERY = /(?:^|&)(?:raw|url|inline)(?:&|=|$)/u;
+const GENERATED_CLIENT_MODULES: ReadonlySet<string> = new Set([
+  "client",
+  "client.ts",
+  "content",
+  "content.ts",
+  "i18n",
+  "i18n.ts",
+  "images",
+  "images.ts",
+]);
 
-function resolvedServerOnlyReason(resolved: string, options: ClientBoundaryOptions): string | null {
-  if ((options.allowedPaths ?? []).some((allowed) => stem(allowed) === stem(resolved))) {
+function resolvedServerOnlyReason(
+  resolved: string,
+  resolvedStem: string,
+  prepared: PreparedBoundary,
+): string | null {
+  if (prepared.allowedStems.has(resolvedStem)) {
     return null;
   }
-  if (
-    (options.serverOnlyPaths ?? []).some(
-      (serverOnly) => isInside(resolved, serverOnly) || stem(serverOnly) === stem(resolved),
-    )
-  ) {
-    return "the resolved path is a server-only entry point";
+  for (const entry of prepared.serverOnly) {
+    if (
+      resolved === entry.path ||
+      resolved.startsWith(entry.dirSep) ||
+      entry.stem === resolvedStem
+    ) {
+      return "the resolved path is a server-only entry point";
+    }
+  }
+  if (!resolved.includes("@kamski-js")) {
+    return null;
   }
   const normalized = resolved.split(sep).join("/");
   if (normalized.includes("/@kamski-js/backend/")) {

@@ -237,6 +237,17 @@ describe("loaderEntrySource", () => {
     expect(islandsOnly).not.toContain("installClientNavigation");
   });
 
+  it("omits island mounting when the app has no islands", () => {
+    const source = loaderEntrySource("/fw/client/client.ts", {
+      lang: "en",
+      mountIslands: false,
+      routes: [],
+      title: "App",
+    });
+    expect(source).not.toContain("mountIslands");
+    expect(source).toContain("installClientNavigation");
+  });
+
   it("produces the exact default source", () => {
     expect(loaderEntrySource("/fw/client/client.ts")).toBe(
       [

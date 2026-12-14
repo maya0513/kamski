@@ -6,6 +6,7 @@ export function clientEntrySibling(frameworkClient: string, name: string): strin
 }
 
 export interface LoaderEntryOptions {
+  mountIslands?: boolean | undefined;
   routes?: readonly ClientRoute[] | undefined;
   lang?: string | undefined;
   title?: string | undefined;
@@ -16,11 +17,12 @@ export interface LoaderEntryOptions {
 }
 
 export function loaderEntrySource(frameworkClient: string, options?: LoaderEntryOptions): string {
-  const islandsEntry = clientEntrySibling(frameworkClient, "islands"),
-    lines = [
-      "// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。",
-      `import { mountIslands } from ${JSON.stringify(islandsEntry)};`,
-    ];
+  const mountIslands = options?.mountIslands !== false,
+    lines = ["// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。"];
+  if (mountIslands) {
+    const islandsEntry = clientEntrySibling(frameworkClient, "islands");
+    lines.push(`import { mountIslands } from ${JSON.stringify(islandsEntry)};`);
+  }
   if (options?.imageManifestFile !== undefined) {
     lines.push(`import { imageManifest } from ${JSON.stringify(options.imageManifestFile)};`);
   }
@@ -31,12 +33,14 @@ export function loaderEntrySource(frameworkClient: string, options?: LoaderEntry
       `installClientNavigation({ routes: ${JSON.stringify(options.routes)}, lang: ${JSON.stringify(options.lang)}, title: ${JSON.stringify(options.title)}${options.i18n === undefined ? "" : `, i18n: ${JSON.stringify(options.i18n)}`}${options.imageManifestFile === undefined ? "" : ", imageManifest"} });`,
     );
   }
-  lines.push(
-    options?.imageManifestFile === undefined
-      ? "await mountIslands();"
-      : "await mountIslands({ imageManifest });",
-    "",
-  );
+  if (mountIslands) {
+    lines.push(
+      options?.imageManifestFile === undefined
+        ? "await mountIslands();"
+        : "await mountIslands({ imageManifest });",
+    );
+  }
+  lines.push("");
   return lines.join("\n");
 }
 

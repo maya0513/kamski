@@ -77,6 +77,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     );
     const clientFiles = clientIslandFiles(islandFiles, mod.islandTriggers),
       plan = clientLoaderPlan({
+        islandCount: clientFiles.length,
         config,
         declarations: mod.pageDeclarations,
         layoutDeclarations: mod.layoutDeclarations,

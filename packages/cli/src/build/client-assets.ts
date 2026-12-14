@@ -43,6 +43,7 @@ export interface ClientLoaderPlan {
 }
 
 export function clientLoaderPlan(args: {
+  islandCount?: number | undefined;
   config: KamskiConfig;
   pages: readonly { pattern: string; file: string }[];
   layouts: readonly { pattern: string; file: string }[];
@@ -78,6 +79,7 @@ export function clientLoaderPlan(args: {
   return {
     loader: needsNavigation
       ? {
+          mountIslands: args.islandCount !== 0,
           ...(args.config.i18n === undefined
             ? {}
             : {
