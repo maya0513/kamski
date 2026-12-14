@@ -27,6 +27,17 @@ body_has() {
     *) report 1 "$path contains: $needle" ;;
   esac
 }
+header_has() {
+  local needle="$1"
+  local path="$2"
+  shift 2
+  local headers
+  headers="$(curl -s --max-time 15 -D - -o /dev/null "$@" "$BASE$path")"
+  case "$headers" in
+    *"$needle"*) report 0 "$path carries header: $needle" ;;
+    *) report 1 "$path carries header: $needle" ;;
+  esac
+}
 wait_up() {
   local attempts="$1"
   local pid="${2:-}"

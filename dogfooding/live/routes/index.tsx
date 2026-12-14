@@ -1,15 +1,22 @@
-import { AsyncBoundary, type LoadContext, type LoadProps } from "@kamski-js/frontend";
+import { AsyncBoundary, type LoadContext } from "@kamski-js/frontend";
 import BoardFeed from "../islands/BoardFeed.tsx";
 import CompactPanel from "../islands/CompactPanel.tsx";
 import DisplayNameForm from "../islands/DisplayNameForm.tsx";
 import NoticePanel from "../islands/NoticePanel.tsx";
+import StaticNote from "../islands/StaticNote.tsx";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const mode = "ssr";
 
 export const streaming = true;
 
-export async function load({ ctx, request }: LoadContext<AppCtx>) {
+export interface BoardProps {
+  displayName: string;
+  openTasks: number;
+  zoneCount: number;
+}
+
+export async function load({ ctx, request }: LoadContext<AppCtx>): Promise<BoardProps> {
   const session = await ctx.sessions.readSession(request);
   return {
     displayName: session?.data.displayName ?? "",
@@ -87,7 +94,7 @@ export function legacyErrorFallback(error: unknown) {
   );
 }
 
-export default function BoardPage(props: LoadProps<typeof load>) {
+export default function BoardPage(props: BoardProps) {
   return (
     <main>
       <h1>Live Board</h1>
@@ -108,6 +115,7 @@ export default function BoardPage(props: LoadProps<typeof load>) {
       <BoardFeed />
       <DisplayNameForm initialName={props.displayName} />
       <NoticePanel note="The north gate closes at 18:00 this week. Photograph the seal before you lock up." />
+      <StaticNote note="The printed roster hangs by the gatehouse door." />
       <p>
         <a href="/channels">Site channels</a> ·{" "}
         <a href="/api/board/snapshot.txt">Download the board snapshot</a>

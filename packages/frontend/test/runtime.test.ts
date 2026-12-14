@@ -67,6 +67,14 @@ const headerMiddleware: Middleware = async (_request, next) => {
   return response;
 };
 
+const repeatedNextMiddleware: Middleware = async (_request, next) => {
+  const first = await next();
+  const second = await next();
+  expect(second).toBe(first);
+  first.headers.set("x-mw", "yes");
+  return first;
+};
+
 describe("createRuntimeHandler", () => {
   it("serves static responses before any dynamic handling for GET", async () => {
     const handler = createRuntimeHandler(fakeApp(fakeEntry()), async (pathname) => {

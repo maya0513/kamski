@@ -1,4 +1,6 @@
 status_is 200 /
+header_has "x-field-notes: dogfooding" /
+header_has "x-field-notes: dogfooding" /style.css
 body_has "Field Notes" /
 body_has "/images/cover-640w.webp" /
 body_has "/assets/client.js" /

@@ -30,9 +30,7 @@ export function loadContext<Ctx>(ctx: Ctx, options: LoadContextOptions = {}): Lo
   };
 }
 
-export function loadProps<T extends Record<string, unknown>>(
-  result: T | RedirectResult | NotFoundResult,
-): T {
+export function loadProps<T extends object>(result: T | RedirectResult | NotFoundResult): T {
   if (isRedirectResult(result)) {
     throw new TypeError(`load returned a redirect to ${result.url} instead of props`);
   }

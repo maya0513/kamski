@@ -157,6 +157,21 @@ const branchLoad = ():
 
 const syncLoad = (): { ok: boolean } => ({ ok: true });
 
+interface InterfaceProps {
+  name: string;
+  count: number;
+}
+
+const interfaceLoad = async (): Promise<InterfaceProps> => {
+  await Promise.resolve();
+  return { count: 2, name: "Rin" };
+};
+
+const interfaceBranchLoad = (): InterfaceProps | ReturnType<typeof redirect> => ({
+  count: 3,
+  name: "Sora",
+});
+
 describe("LoadProps", () => {
   it("derives the props type from a load that always returns props", () => {
     expectTypeOf<LoadProps<typeof propsLoad>>().toEqualTypeOf<{ name: string; count: number }>();
@@ -170,6 +185,15 @@ describe("LoadProps", () => {
     const asLoadFunction: LoadFunction = syncLoad;
     expectTypeOf<LoadProps<typeof syncLoad>>().toEqualTypeOf<{ ok: boolean }>();
     expect(asLoadFunction).toBe(syncLoad);
+  });
+
+  it("accepts props declared with an interface", async () => {
+    const asLoadFunction: LoadFunction = interfaceLoad;
+    const branchAsLoadFunction: LoadFunction = interfaceBranchLoad;
+    expectTypeOf<LoadProps<typeof interfaceLoad>>().toEqualTypeOf<InterfaceProps>();
+    expectTypeOf<LoadProps<typeof interfaceBranchLoad>>().toEqualTypeOf<InterfaceProps>();
+    expect(await asLoadFunction({} as LoadContext)).toEqual({ count: 2, name: "Rin" });
+    expect(branchAsLoadFunction).toBe(interfaceBranchLoad);
   });
 });
 
