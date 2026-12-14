@@ -219,7 +219,7 @@ function cacheRendered(body: string, html: string): void {
   renderCache.set(body, html);
   renderCacheChars += chars;
   while (renderCache.size > RENDER_CACHE_MAX_ENTRIES || renderCacheChars > RENDER_CACHE_MAX_CHARS) {
-    const oldest = renderCache.entries().next().value ?? ["", ""];
+    const oldest = renderCache.entries().next().value as [string, string];
     renderCache.delete(oldest[0]);
     renderCacheChars -= oldest[0].length + oldest[1].length;
   }

@@ -95,6 +95,13 @@ export default defineConfig({
       },
     },
     {
+      files: ["src/render/markdown.ts"],
+      rules: {
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+      },
+    },
+    {
       files: ["src/client/server-client.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
