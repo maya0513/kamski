@@ -28,6 +28,7 @@ export {
 export { mediaEssence } from "./media-type.ts";
 export { isRecord } from "./record.ts";
 export { earliestFromD1Batch, ExpiryTracker } from "./expiry-tracker.ts";
+export { migrateD1Schema } from "./d1-migration.ts";
 export {
   checkSchemaVersion,
   SCHEMA_VERSION_SELECT_SQL,
