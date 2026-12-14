@@ -1,16 +1,14 @@
 import { definePage, type ClientLoadContext, type PageProps } from "@kamski-js/frontend";
 import { localizedPath, t, type Locale } from "../../../.kamski/i18n.ts";
-import { PageError, PageLoading } from "../../../components/PageStates.tsx";
 import { apiClient } from "../../../lib/api.ts";
 
 export const page = definePage({
-  error: PageError,
   load: async ({ locale }: ClientLoadContext<Locale>) => {
     const output = await apiClient().request("GET /api/halls");
     return { halls: output.halls, locale };
   },
-  loading: PageLoading,
   render: "client",
+  sitemap: true,
   title: (props) => t(props.locale, "appHalls"),
 });
 

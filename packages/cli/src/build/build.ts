@@ -167,6 +167,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   const plan = clientLoaderPlan({
     config,
     declarations: serverModule.pageDeclarations,
+    layoutDeclarations: serverModule.layoutDeclarations,
     layouts: manifest.layouts,
     pages,
   });

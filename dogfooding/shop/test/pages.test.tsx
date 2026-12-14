@@ -78,14 +78,14 @@ describe("product pages", () => {
 
 describe("shell pages", () => {
   it("renders the cart and login pages", () => {
-    expect(renderToString(<CartPage />)).toContain("Pricing your cart");
-    expect(renderToString(<LoginPage />)).toContain("Demo accounts");
+    expect(renderPage(<CartPage />)).toContain("Pricing your cart");
+    expect(renderPage(<LoginPage />)).toContain("Demo accounts");
   });
 
   it("renders the custom error pages and the layout", () => {
-    expect(renderToString(<NotFoundPage />)).toContain("404 — not on our shelves");
-    expect(renderToString(<ErrorPage />)).toContain("500");
-    const html = renderToString(
+    expect(renderPage(<NotFoundPage />)).toContain("404 — not on our shelves");
+    expect(renderPage(<ErrorPage />)).toContain("500");
+    const html = renderPage(
       <Layout locale="en" params={{}} pathname="/" slots={{}}>
         <p>page body</p>
       </Layout>,

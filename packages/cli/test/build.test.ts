@@ -57,7 +57,9 @@ describe("entry sources", () => {
   });
   it("generates layout wiring in the server entry", () => {
     const src = entrySourceWith({ layouts: [{ pattern: "/", file: "_layout.tsx" }] });
-    expect(src).toContain('"/": Layout0,');
+    expect(src).toContain('"/": Layout0.default,');
+    expect(src).toContain('"/": Reflect.get(Layout0, "layout"),');
+    expect(src).toContain("export const layoutDeclarations");
     expect(src).toContain('const layoutPatterns: string[] = ["/"]');
     expect(src).toContain("renderRoute");
     expect(src).toContain("layoutPatternsFor(layoutPatterns, pattern)");

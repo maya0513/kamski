@@ -30,6 +30,8 @@ export default {
   notFoundHeading: "404 — no such hall",
   password: "Password",
   retry: "Retry",
+  sessionExpired: "Your session has expired. Sign in again to continue.",
+  signInAgain: "Sign in again",
   signedInAs: "Signed in as {name}",
   slotTaken: "That slot is already booked. Pick another date or time slot.",
   status: "Status",

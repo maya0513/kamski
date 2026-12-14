@@ -1,4 +1,4 @@
-import { definePage, notFound, type PageProps } from "@kamski-js/frontend";
+import { Image, definePage, notFound, type PageProps } from "@kamski-js/frontend";
 import { apiClient } from "../../../lib/api.ts";
 
 export const page = definePage({

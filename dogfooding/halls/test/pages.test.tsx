@@ -2,7 +2,9 @@
 import { h } from "preact";
 import { renderToString } from "preact-render-to-string";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PageError, PageLoading } from "../components/PageStates.tsx";
+import { ImageContext } from "@kamski-js/frontend";
+import { imageManifest } from "../.kamski/images.ts";
+import { PageError, PageLoading, PageNotFound } from "../components/PageStates.tsx";
 import { halls } from "../data.ts";
 import { createCtx } from "../kamski.server.ts";
 import NotFound, { page as notFoundPage } from "../routes/_404.tsx";
@@ -17,11 +19,11 @@ import GuideIndex, { page as guideIndexPage } from "../routes/guide/index.tsx";
 import Home, { page as homePage } from "../routes/index.tsx";
 import Login, { page as loginPage } from "../routes/login.tsx";
 import Status, { page as statusPage } from "../routes/status.tsx";
-import SiteLayout from "../routes/_layout.tsx";
+import SiteLayout, { layout as siteLayout } from "../routes/_layout.tsx";
 import { clearCookies, flush, installFetch, mount, setValue, submitForm } from "./dom-helpers.ts";
 
 function mountPage(node: unknown) {
-  return mount(node as never);
+  return mount(h(ImageContext.Provider, { value: imageManifest }, node as never) as never);
 }
 import { apiClient } from "../lib/api.ts";
 import { makeApp } from "./helpers.ts";
@@ -187,8 +189,31 @@ describe("client page loads", () => {
     await expect(hallPage.load?.(clientContext({ id: "willow" }))).rejects.toThrow("offline");
   });
 
-  it("loads the login page locale", async () => {
-    expect(await loginPage.load?.(clientContext())).toEqual({ locale: "en" });
+  it("loads the login page locale and a safe return path", async () => {
+    expect(await loginPage.load?.(clientContext())).toEqual({
+      locale: "en",
+      next: "/app/halls",
+    });
+    expect(
+      await loginPage.load?.(clientContext({}, "/login", "next=%2Fapp%2Fbookings%2Fbooking-1")),
+    ).toEqual({ locale: "en", next: "/app/bookings/booking-1" });
+    expect(
+      await loginPage.load?.(clientContext({}, "/login", "next=https%3A%2F%2Fevil.example")),
+    ).toEqual({ locale: "en", next: "/app/halls" });
+  });
+
+  it("declares page states once on the root layout", () => {
+    expect(siteLayout).toEqual({
+      error: PageError,
+      loading: PageLoading,
+      notFound: PageNotFound,
+    });
+    expect(
+      renderToString(h(PageNotFound, { locale: "ja", params: {}, pathname: "/ja/x" })),
+    ).toContain("404 — そのホールはありません");
+    expect(statusPage.sitemap).toBe(true);
+    expect(hallsPage.sitemap).toBe(true);
+    expect(hallPage.sitemap).toEqual(["/app/halls/willow", "/app/halls/cedar", "/app/halls/maple"]);
   });
 });
 

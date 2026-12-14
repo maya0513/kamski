@@ -1,14 +1,19 @@
-import { definePage, type ClientLoadContext, type PageProps } from "@kamski-js/frontend";
+import {
+  definePage,
+  safeReturnPath,
+  type ClientLoadContext,
+  type PageProps,
+} from "@kamski-js/frontend";
 import { navigate } from "@kamski-js/frontend/client";
 import { useState } from "preact/hooks";
 import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
-import { PageError, PageLoading } from "../components/PageStates.tsx";
 import { apiClient } from "../lib/api.ts";
 
 export const page = definePage({
-  error: PageError,
-  load: ({ locale }: ClientLoadContext<Locale>) => ({ locale }),
-  loading: PageLoading,
+  load: ({ locale, searchParams }: ClientLoadContext<Locale>) => ({
+    locale,
+    next: safeReturnPath(searchParams.get("next"), localizedPath("/app/halls", locale)),
+  }),
   render: "client",
   title: (props) => t(props.locale, "login"),
 });
@@ -24,7 +29,7 @@ export default function Login(props: PageProps<typeof page>) {
     try {
       const output = await client.request("POST /api/login", { body: { email, password } });
       setMessage(t(locale, "signedInAs", { name: output.name }));
-      navigate(localizedPath("/app/halls", locale), { replace: true });
+      navigate(props.next, { replace: true });
     } catch (error) {
       setMessage(
         client.isDeclaredError("POST /api/login", error)

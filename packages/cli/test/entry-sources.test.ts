@@ -246,6 +246,28 @@ describe("pageEntrySource", () => {
   });
 });
 
+describe("pageEntrySource layout declarations", () => {
+  it("imports declaring layouts and exports them in chain order", () => {
+    expect(
+      pageEntrySource("/app/routes/app/halls.tsx", [
+        "/app/routes/_layout.tsx",
+        "/app/routes/app/_layout.tsx",
+      ]),
+    ).toBe(
+      [
+        "// kamski build が生成するページエントリ。型検査は利用者プロジェクト側で行う。",
+        'import * as mod from "/app/routes/app/halls.tsx";',
+        'import { layout as layout0 } from "/app/routes/_layout.tsx";',
+        'import { layout as layout1 } from "/app/routes/app/_layout.tsx";',
+        "export default mod.default;",
+        "export const page = mod.page;",
+        "export const layouts = [layout0, layout1];",
+        "",
+      ].join("\n"),
+    );
+  });
+});
+
 describe("serverEntrySource declaration validation", () => {
   it("validates every page module's declarations when the entry loads", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);

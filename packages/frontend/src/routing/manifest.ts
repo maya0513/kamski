@@ -192,6 +192,8 @@ export interface RouteModule {
   streaming?: boolean;
   loading?: ComponentType<LoadingProps>;
   error?: ComponentType<PageErrorProps>;
+  notFound?: ComponentType<NotFoundProps>;
+  sitemap?: SitemapDeclaration;
   title?: PageTitle;
   meta?: PageMetaDeclaration;
   data?: Record<string, unknown>;

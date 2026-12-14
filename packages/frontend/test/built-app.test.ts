@@ -37,6 +37,7 @@ async function builtAppRoot(): Promise<string> {
     join(serverDir, "entry-server.js"),
     [
       "export const pageDeclarations = { '/live': { render: 'server' } };",
+      "export const layoutDeclarations = {};",
       "export const endpointList = [];",
       "export const features = { endpointCount: 0, hasLoad: true };",
       "export const middleware = null;",

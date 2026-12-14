@@ -92,8 +92,8 @@ describe("product pages", () => {
 
 describe("shell pages", () => {
   it("renders the custom 404 page and the layout", () => {
-    expect(renderToString(<NotFoundPage />)).toContain("404 — not in the catalog");
-    const html = renderToString(
+    expect(renderPage(<NotFoundPage />)).toContain("404 — not in the catalog");
+    const html = renderPage(
       <Layout locale="en" params={{}} pathname="/" slots={{}}>
         <p>page body</p>
       </Layout>,

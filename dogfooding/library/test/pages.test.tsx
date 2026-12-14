@@ -146,7 +146,7 @@ describe("book pages", () => {
   it("renders an available standalone book and answers notFound for unknown slugs", () => {
     const app = makeApp();
     const props = loadProps(bookLoad(loadContext(app.ctx, { params: { slug: "salt-and-cedar" } })));
-    const html = renderToString(<BookPage {...props} />);
+    const html = renderToString(<BookPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("2 on the shelf");
     expect(html).not.toContain("volume");
     const missing = bookLoad(loadContext(app.ctx, { params: { slug: "teapot" } }));

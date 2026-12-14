@@ -14,6 +14,7 @@ const fakeEntryModule = (overrides: Record<string, unknown> = {}): Record<string
   features: { endpointCount: 0, hasLoad: false },
   hooks: null,
   islandTriggers: { Counter: "load", Static: "none" },
+  layoutDeclarations: { "/": true },
   middleware: null,
   openApiDocument: null,
   pageDeclarations: {},
@@ -81,6 +82,9 @@ describe("assertServerEntryModule", () => {
     );
     expect(() => assertServerEntryModule(fakeEntryModule({ pageDeclarations: null }))).toThrow(
       "kamski server entry pageDeclarations must be an object",
+    );
+    expect(() => assertServerEntryModule(fakeEntryModule({ layoutDeclarations: null }))).toThrow(
+      "kamski server entry layoutDeclarations must be an object",
     );
     expect(() => assertServerEntryModule(fakeEntryModule({ endpointList: {} }))).toThrow(
       "kamski server entry endpointList must be an array",

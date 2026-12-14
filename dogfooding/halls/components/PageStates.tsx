@@ -15,3 +15,12 @@ export function PageError(props: PageErrorProps<Locale>) {
     </div>
   );
 }
+
+export function PageNotFound(props: NotFoundProps<Locale>) {
+  return (
+    <main>
+      <h1>{t(props.locale, "notFoundHeading")}</h1>
+      <p>{t(props.locale, "notFoundBody")}</p>
+    </main>
+  );
+}

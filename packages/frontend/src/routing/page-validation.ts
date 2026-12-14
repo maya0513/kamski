@@ -1,5 +1,13 @@
-import { isRecord } from "@kamski-js/core/internal";
+import { isRecord, isSafeReturnPath } from "@kamski-js/core/internal";
 import { renderKindOf, type PageMeta, type RouteModule } from "./manifest.ts";
+import { matchPattern } from "./router.ts";
+
+function declaredStateField(mod: RouteModule): string {
+  if (mod.loading !== undefined) {
+    return "loading";
+  }
+  return mod.error === undefined ? "notFound" : "error";
+}
 
 export function assertRouteModuleDeclarations(
   pattern: string,
@@ -87,11 +95,16 @@ function assertRenderOnlyDeclarations(
       `page ${pattern} declares streaming but does not render on the server: streaming only applies to server-rendered pages`,
     );
   }
-  if (render !== "client" && (mod.loading !== undefined || mod.error !== undefined)) {
+  if (
+    render !== "client" &&
+    (mod.loading !== undefined || mod.error !== undefined || mod.notFound !== undefined)
+  ) {
+    const field = declaredStateField(mod);
     throw new Error(
-      `page ${pattern} declares ${mod.loading === undefined ? "error" : "loading"} but does not render in the browser: loading and error components only apply to browser-rendered pages`,
+      `page ${pattern} declares ${field} but does not render in the browser: loading, error, and notFound components only apply to browser-rendered pages`,
     );
   }
+  assertSitemapDeclaration(pattern, mod);
 }
 
 function assertObjectField(pattern: string, name: string, value: unknown): void {
@@ -137,6 +150,9 @@ function assertRouteModuleKinds(pattern: string, mod: RouteModule): void {
   if (mod.error !== undefined && typeof mod.error !== "function") {
     throw new TypeError(`page ${pattern} must declare error as a component function`);
   }
+  if (mod.notFound !== undefined && typeof mod.notFound !== "function") {
+    throw new TypeError(`page ${pattern} must declare notFound as a component function`);
+  }
   if (mod.streaming !== undefined && typeof mod.streaming !== "boolean") {
     throw new TypeError(`page ${pattern} must declare streaming as a boolean`);
   }
@@ -149,4 +165,63 @@ function assertRouteModuleKinds(pattern: string, mod: RouteModule): void {
   }
   assertObjectField(pattern, "data", mod.data);
   assertObjectField(pattern, "cache", mod.cache);
+}
+
+function assertSitemapDeclaration(pattern: string, mod: RouteModule): void {
+  const { sitemap } = mod;
+  if (sitemap === undefined || sitemap === false) {
+    return;
+  }
+  if (sitemap === true) {
+    if (pattern.includes("[")) {
+      throw new Error(
+        `page ${pattern} declares sitemap: true but its pattern is dynamic: declare the concrete sitemap paths as sitemap: ["/path", ...] so the sitemap lists real URLs`,
+      );
+    }
+    return;
+  }
+  if (!Array.isArray(sitemap)) {
+    throw new TypeError(
+      `page ${pattern} must declare sitemap as a boolean or an array of concrete paths`,
+    );
+  }
+  const seen = new Set<string>();
+  for (const path of sitemap) {
+    if (!isSafeReturnPath(path) || path.includes("?") || path.includes("#")) {
+      throw new TypeError(
+        `page ${pattern} must declare sitemap paths as absolute paths without a query or fragment: ${JSON.stringify(path)}`,
+      );
+    }
+    if (matchPattern(pattern, path) === null) {
+      throw new Error(
+        `page ${pattern} declares sitemap path ${path}, which the page pattern does not match`,
+      );
+    }
+    if (seen.has(path)) {
+      throw new Error(`page ${pattern} declares sitemap path ${path} more than once`);
+    }
+    seen.add(path);
+  }
+}
+
+const LAYOUT_DECLARATION_KEYS = new Set(["loading", "error", "notFound"]);
+
+export function assertLayoutDeclaration(pattern: string, value: unknown): boolean {
+  if (value === undefined) {
+    return false;
+  }
+  if (!isRecord(value)) {
+    throw new TypeError(
+      `layout ${pattern} declaration must be an object created with defineLayout({ ... })`,
+    );
+  }
+  for (const key of Object.keys(value)) {
+    if (!LAYOUT_DECLARATION_KEYS.has(key)) {
+      throw new TypeError(`layout ${pattern} declaration has an unknown field "${key}"`);
+    }
+    if (value[key] !== undefined && typeof value[key] !== "function") {
+      throw new TypeError(`layout ${pattern} must declare ${key} as a component function`);
+    }
+  }
+  return true;
 }

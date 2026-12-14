@@ -69,17 +69,17 @@ describe("photo list page", () => {
 
 describe("shell pages", () => {
   it("renders the submit and login pages", () => {
-    expect(renderToString(<SubmitPage />)).toContain("Submit a photo");
-    expect(renderToString(<SubmitPage />)).toContain("Submit a batch");
-    expect(renderToString(<SubmitPage />)).toContain("900 KB");
-    expect(renderToString(<LoginPage />)).toContain("Demo accounts");
-    expect(renderToString(<LoginPage />)).toContain("editor@photodesk.example");
+    expect(renderPage(<SubmitPage />)).toContain("Submit a photo");
+    expect(renderPage(<SubmitPage />)).toContain("Submit a batch");
+    expect(renderPage(<SubmitPage />)).toContain("900 KB");
+    expect(renderPage(<LoginPage />)).toContain("Demo accounts");
+    expect(renderPage(<LoginPage />)).toContain("editor@photodesk.example");
   });
 
   it("renders the custom error pages and the layout", () => {
-    expect(renderToString(<NotFoundPage />)).toContain("404 — out of frame");
-    expect(renderToString(<ErrorPage />)).toContain("500");
-    const html = renderToString(
+    expect(renderPage(<NotFoundPage />)).toContain("404 — out of frame");
+    expect(renderPage(<ErrorPage />)).toContain("500");
+    const html = renderPage(
       <Layout locale="en" params={{}} pathname="/" slots={{}}>
         <p>page body</p>
       </Layout>,

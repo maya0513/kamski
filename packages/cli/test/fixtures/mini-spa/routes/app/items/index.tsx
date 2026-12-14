@@ -2,20 +2,12 @@ import { definePage, type PageProps } from "@kamski-js/frontend";
 import { apiClient } from "../../../lib/api.ts";
 
 export const page = definePage({
-  error: (props) => (
-    <div>
-      <p>items failed to load</p>
-      <button onClick={props.retry} type="button">
-        Retry
-      </button>
-    </div>
-  ),
   load: async () => {
     const output = await apiClient().request("GET /api/items");
     return { items: output.items };
   },
-  loading: () => <p>loading items</p>,
   render: "client",
+  sitemap: true,
   title: "Items",
 });
 

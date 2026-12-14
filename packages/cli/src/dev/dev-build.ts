@@ -79,6 +79,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       plan = clientLoaderPlan({
         config,
         declarations: mod.pageDeclarations,
+        layoutDeclarations: mod.layoutDeclarations,
         layouts: manifest.layouts,
         pages: manifest.routes,
       }),

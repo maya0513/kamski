@@ -144,7 +144,7 @@ describe("article page", () => {
 
 describe("shell pages", () => {
   it("renders the layout around page content", () => {
-    const html = renderToString(
+    const html = renderPage(
       <Layout locale="en" params={{}} pathname="/" slots={{}}>
         <p>page body</p>
       </Layout>,
@@ -159,7 +159,7 @@ describe("shell pages", () => {
   });
 
   it("renders a named slot the page fills, in the layout aside", () => {
-    const html = renderToString(
+    const html = renderPage(
       <Layout locale="en" params={{}} pathname="/" slots={{ aside: <p>note of the week</p> }}>
         <p>page body</p>
       </Layout>,
@@ -170,14 +170,14 @@ describe("shell pages", () => {
 
   it("renders the custom 404 page", () => {
     expect(notFoundTitle({ locale: "en" })).toContain("Not found");
-    const html = renderToString(<NotFoundPage locale="en" />);
+    const html = renderPage(<NotFoundPage locale="en" />);
     expect(html).toContain("404 — off the map");
     expect(html).toContain('href="/articles"');
   });
 
   it("renders the custom 500 page", () => {
     expect(errorTitle({ locale: "en" })).toContain("Something went wrong");
-    const html = renderToString(<ErrorPage locale="en" />);
+    const html = renderPage(<ErrorPage locale="en" />);
     expect(html).toContain("500 — the notebook got wet");
     expect(html).toContain('href="/"');
   });
@@ -204,14 +204,14 @@ describe("japanese pages", () => {
     );
     expect(props.article.data.title).toBe("川岸を読む");
     expect(props.author.data.name).toBe("あおい");
-    const html = renderToString(<ArticlePage {...props} />);
+    const html = renderPage(<ArticlePage {...props} params={{}} pathname="/" />);
     expect(html).toContain("関連記事");
     expect(html).toContain('href="/ja/authors/aoi"');
     expect(notFoundTitle({ locale: "ja" })).toContain("見つかりません");
-    expect(renderToString(<NotFoundPage locale="ja" />)).toContain('href="/ja/articles"');
+    expect(renderPage(<NotFoundPage locale="ja" />)).toContain('href="/ja/articles"');
     expect(errorTitle({ locale: "ja" })).toContain("問題が発生しました");
-    expect(renderToString(<ErrorPage locale="ja" />)).toContain("ノートが濡れて");
-    const layout = renderToString(
+    expect(renderPage(<ErrorPage locale="ja" />)).toContain("ノートが濡れて");
+    const layout = renderPage(
       <Layout locale="ja" params={{}} pathname="/ja/articles" slots={{}}>
         <p>本文</p>
       </Layout>,

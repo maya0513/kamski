@@ -212,7 +212,7 @@ function appImportLines(args: NormalizedServerEntrySourceArgs): {
   }
   for (const [i, layout] of args.layouts.entries()) {
     lines.push(
-      `import Layout${i} from ${JSON.stringify(join(args.root, args.routesDir, layout.file))};`,
+      `import * as Layout${i} from ${JSON.stringify(join(args.root, args.routesDir, layout.file))};`,
     );
   }
   return { lines, middlewareFile };

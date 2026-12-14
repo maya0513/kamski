@@ -122,14 +122,16 @@ describe("tag pages", () => {
     expect(props.articles).toHaveLength(3);
     expect(tagTitle(props)).toBe("#winter — Field Notes");
     expect(tagMeta(props).description).toContain("winter");
-    const html = renderToString(<TagPage {...props} />);
+    const html = renderToString(<TagPage {...props} params={{}} pathname="/" />);
     expect(html).toContain("<h1>#winter</h1>");
     expect(html).toContain("3 articles with this tag");
     expect(html).toContain("First frost on the meadow");
     const single = loadProps(
       tagLoad(loadContext({}, { locale: "en" as const, params: { tag: "orchard" } })),
     );
-    expect(renderToString(<TagPage {...single} />)).toContain("1 article with this tag");
+    expect(renderToString(<TagPage {...single} params={{}} pathname="/" />)).toContain(
+      "1 article with this tag",
+    );
   });
 
   it("answers notFound for an unknown tag", () => {

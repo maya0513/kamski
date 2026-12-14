@@ -102,6 +102,7 @@ export function serverEntryTypesSource(frameworkInternal: string): string {
     'export const getCtx: NonNullable<RuntimeEntry["getCtx"]>;',
     'export const hooks: ServerEntryModule["hooks"];',
     'export const islandTriggers: ServerEntryModule["islandTriggers"];',
+    'export const layoutDeclarations: ServerEntryModule["layoutDeclarations"];',
     "export function invalidatePageCache(tags: string[]): Promise<void>;",
     'export const middleware: ServerEntryModule["middleware"];',
     'export const openApiDocument: ServerEntryModule["openApiDocument"];',

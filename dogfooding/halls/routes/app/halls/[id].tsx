@@ -1,17 +1,20 @@
-import { definePage, notFound, type ClientLoadContext, type PageProps } from "@kamski-js/frontend";
-import { navigate } from "@kamski-js/frontend/client";
+import {
+  Image,
+  definePage,
+  notFound,
+  withReturnPath,
+  type ClientLoadContext,
+  type PageProps,
+} from "@kamski-js/frontend";
+import { ApiError, navigate } from "@kamski-js/frontend/client";
+import type { RouteParams } from "@kamski-js/frontend/routes";
 import { useState } from "preact/hooks";
 import { localizedPath, t, type Locale } from "../../../.kamski/i18n.ts";
-import { PageError, PageLoading } from "../../../components/PageStates.tsx";
 import { apiClient } from "../../../lib/api.ts";
 
 export const page = definePage({
-  error: PageError,
-  load: async ({ locale, params }: ClientLoadContext<Locale>) => {
+  load: async ({ locale, params }: ClientLoadContext<Locale, RouteParams<"/app/halls/[id]">>) => {
     const id = params.id;
-    if (id === undefined) {
-      return notFound();
-    }
     const client = apiClient();
     try {
       const hall = await client.request("GET /api/halls/[id]", {
@@ -25,8 +28,8 @@ export const page = definePage({
       throw error;
     }
   },
-  loading: PageLoading,
   render: "client",
+  sitemap: ["/app/halls/willow", "/app/halls/cedar", "/app/halls/maple"],
   title: (props) => props.hall.name,
 });
 
@@ -45,7 +48,10 @@ export default function HallDetail(props: PageProps<typeof page>) {
       });
       navigate(localizedPath(`/app/bookings/${booking.id}`, locale));
     } catch (error) {
-      if (client.isDeclaredError("POST /api/bookings", error) && error.status === 409) {
+      if (error instanceof ApiError && error.status === 401) {
+        setExpired(true);
+        setMessage(t(locale, "sessionExpired"));
+      } else if (client.isDeclaredError("POST /api/bookings", error) && error.status === 409) {
         setMessage(t(locale, "slotTaken"));
       } else if (client.isDeclaredError("POST /api/bookings", error)) {
         setMessage(t(locale, "notFoundBody"));
@@ -57,6 +63,12 @@ export default function HallDetail(props: PageProps<typeof page>) {
   return (
     <main>
       <h1>{props.hall.name}</h1>
+      <Image
+        alt={props.hall.name}
+        loading="eager"
+        sizes="(max-width: 600px) 100vw, 600px"
+        src="halls.png"
+      />
       <p>
         {t(locale, "capacity")} {props.hall.capacity}; {t(locale, "equipment")}:{" "}
         {props.hall.equipment.join(", ")}

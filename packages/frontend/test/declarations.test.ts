@@ -2,10 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 import * as clientEntry from "../src/client/frontend.ts";
 import * as serverEntry from "../src/index.ts";
 import { defineMiddleware } from "../src/routing/middleware.ts";
-import { definePage } from "../src/routing/page-declaration.ts";
+import { defineLayout, definePage } from "../src/routing/page-declaration.ts";
 import { assertServerDeclaration, defineServer } from "../src/server-declaration.ts";
 
 const createCtx = (): Record<string, never> => ({});
+const loadingComponent = (): null => null;
 
 describe("defineServer and assertServerDeclaration", () => {
   it("returns the declaration it was given", () => {
@@ -50,6 +51,13 @@ describe("definePage", () => {
     const declaration = definePage({ render: "server", load: () => ({ greeting: "hello" }) });
     expect(declaration.render).toBe("server");
     expect(declaration.load?.()).toEqual({ greeting: "hello" });
+  });
+});
+
+describe("defineLayout", () => {
+  it("returns the declaration it was given", () => {
+    const declaration = defineLayout({ loading: loadingComponent });
+    expect(declaration).toEqual({ loading: loadingComponent });
   });
 });
 

@@ -64,6 +64,29 @@ describe("buildApp browser-rendered pages", () => {
     const home = await readFile(join(app, "dist", "index.html"), "utf8");
     expect(home).toContain("mini-spa home");
     expect(home).toContain("/assets/client.js");
+    const pageBundle = (
+      await Promise.all(
+        pageChunks.map(async (file) =>
+          readFile(join(app, "dist", "assets", "pages", file), "utf8"),
+        ),
+      )
+    ).join("\n");
+    const allBundle = [bundle, pageBundle].join("\n");
+    expect(allBundle).toContain("layout loading");
+    expect(allBundle).toContain("layout missing item");
+    expect(allBundle).not.toContain("app shell");
+    expect(existsSync(join(app, ".kamski", "images.ts"))).toBe(true);
+    const sitemap = await readFile(join(app, "dist", "sitemap.xml"), "utf8");
+    expect(sitemap).toContain("<loc>https://mini-spa.example/</loc>");
+    expect(sitemap).toContain("<loc>https://mini-spa.example/status</loc>");
+    expect(sitemap).toContain("<loc>https://mini-spa.example/app/items</loc>");
+    expect(sitemap).toContain("<loc>https://mini-spa.example/app/items/lamp</loc>");
+    expect(sitemap).toContain("<loc>https://mini-spa.example/app/items/desk</loc>");
+    const headers = await readFile(join(app, "dist", "_headers"), "utf8");
+    expect(headers).toContain("/assets/*\n\tCache-Control: public, max-age=3600");
+    expect(headers).toContain(
+      "/assets/shared-*.js\n\tCache-Control: public, max-age=31536000, immutable",
+    );
   }, 60_000);
 
   it("rejects a server-only import inside a browser-rendered page", async () => {
@@ -241,7 +264,10 @@ describe("dev server browser-rendered pages", () => {
     expect(paths.some((path) => path.endsWith("/routes/app/items/index.tsx"))).toBe(true);
     expect(paths.some((path) => path.endsWith("/routes/app/items/[id].tsx"))).toBe(true);
     expect(paths.some((path) => path.endsWith("/lib/api.ts"))).toBe(true);
-    expect(graph).toContain("loading items");
+    expect(graph).toContain("layout loading");
+    expect(paths.some((path) => path.endsWith("/routes/_layout.tsx"))).toBe(true);
+    expect(paths.some((path) => path.endsWith("/.kamski/images.ts"))).toBe(true);
+    expect(chunk.headers.get("cache-control")).toBeNull();
     const missing = await fetch(`${base}/app/unknown`);
     expect(missing.status).toBe(404);
   }, 60_000);
