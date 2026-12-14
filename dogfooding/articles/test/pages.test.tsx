@@ -56,8 +56,12 @@ describe("home page", () => {
   });
 
   it("renders the introduction, images, and latest articles", () => {
-    const html = renderToString(
-      <HomePage {...homeLoad(loadContext({}, { locale: "en" as const }))} />,
+    const html = renderPage(
+      <HomePage
+        {...homeLoad(loadContext({}, { locale: "en" as const }))}
+        params={{}}
+        pathname="/"
+      />,
     );
     expect(html).toContain("<h1>Field Notes</h1>");
     expect(html).toContain("/images/cover.png");

@@ -43,7 +43,7 @@ describe("home page", () => {
       "oak-side-table",
       "ceramic-vase",
     ]);
-    const html = renderToString(<HomePage {...props} />);
+    const html = renderPage(<HomePage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Product Catalog");
     expect(html).toContain("Stoneware mug");
     expect(html).toContain("/images/catalog-hero.png");

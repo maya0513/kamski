@@ -220,6 +220,23 @@ describe("loaderEntrySource", () => {
     );
   });
 
+  it("passes the generated image manifest to navigation and islands", () => {
+    const source = loaderEntrySource("/fw/client/client.ts", {
+      imageManifestFile: "/app/.kamski/images.ts",
+      lang: "en",
+      routes: [],
+      title: "App",
+    });
+    expect(source).toContain('import { imageManifest } from "/app/.kamski/images.ts";');
+    expect(source).toContain("imageManifest });");
+    expect(source).toContain("await mountIslands({ imageManifest });");
+    const islandsOnly = loaderEntrySource("/fw/client/client.ts", {
+      imageManifestFile: "/app/.kamski/images.ts",
+    });
+    expect(islandsOnly).toContain("await mountIslands({ imageManifest });");
+    expect(islandsOnly).not.toContain("installClientNavigation");
+  });
+
   it("produces the exact default source", () => {
     expect(loaderEntrySource("/fw/client/client.ts")).toBe(
       [

@@ -1,4 +1,5 @@
-import { h, render, type ComponentType } from "preact";
+import { h, render, type ComponentType, type VNode } from "preact";
+import { ImageContext, type ImageManifest } from "../render/image.ts";
 import { resolveClientLoadOutcome } from "../routing/load.ts";
 import type { PageMeta } from "../routing/manifest.ts";
 import type { ClientRouteMatch } from "./route-table.ts";

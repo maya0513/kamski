@@ -121,7 +121,7 @@ describe("assertClientImport", () => {
 });
 
 describe("assertClientImport generated modules", () => {
-  it("allows the generated client, content and i18n modules and rejects other generated modules", () => {
+  it("allows the generated client, content, i18n and images modules and rejects other generated modules", () => {
     expect(() => {
       check("../.kamski/client.ts");
     }).not.toThrow();
@@ -142,6 +142,12 @@ describe("assertClientImport generated modules", () => {
     }).not.toThrow();
     expect(() => {
       check("@kamski-js/frontend/internal/content");
+    }).not.toThrow();
+    expect(() => {
+      check("../.kamski/images.ts");
+    }).not.toThrow();
+    expect(() => {
+      check("../.kamski/images");
     }).not.toThrow();
     expect(() => {
       check("../.kamski/internal/server/entry-server.ts");

@@ -205,16 +205,17 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     userHeadersSource,
     written,
   });
+  const sitemap = sitemapPlanForConfig({
+    config,
+    declarations: serverModule.pageDeclarations,
+    routes,
+  });
   await writeOutDirExtras({
-    alternatesByPath: new Map(
-      routes.flatMap((route) =>
-        route.alternates === undefined ? [] : [[route.path, route.alternates] as const],
-      ),
-    ),
+    alternatesByPath: sitemap.alternatesByPath,
     feedOutputs,
     imageFiles: images.files,
     outDir,
-    pagePaths: routes.map((route) => route.path),
+    pagePaths: sitemap.paths,
     root,
     site: config.site,
     workDir,

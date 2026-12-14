@@ -45,7 +45,7 @@ describe("home page", () => {
       "enamel-mug",
       "notebook-set",
     ]);
-    const html = renderToString(<HomePage {...props} />);
+    const html = renderPage(<HomePage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Corner Shop");
     expect(html).toContain("Canvas tote bag");
     expect(html).toContain("/images/corner-shop.png");

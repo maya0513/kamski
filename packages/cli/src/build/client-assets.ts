@@ -107,7 +107,8 @@ export async function writeClientEntries(args: {
 }): Promise<ClientEntries> {
   const islandInputs: Record<string, string> = {},
     pageInputs: Record<string, string> = {};
-  const loaderEntry = join(args.workDir, "internal", "entry-client.tsx");
+  const loaderEntry = join(args.workDir, "internal", "entry-client.tsx"),
+    imageManifestFile = args.loader.imageManifestFile ?? join(args.workDir, "images.ts");
   await Promise.all([
     ...args.islandFiles.map(async (file) => {
       const name = islandNameFromFile(file);

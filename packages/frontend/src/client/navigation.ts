@@ -16,6 +16,7 @@ import {
   type ClientRoute,
   type ClientRouteMatch,
 } from "./route-table.ts";
+import type { ImageManifest } from "../render/image.ts";
 import { createClientPageRenderer, type ClientPageRenderer } from "./spa.ts";
 
 export interface NavigateOptions {
@@ -42,6 +43,7 @@ export interface ClientNavigationOptions {
   lang?: string | undefined;
   i18n?: ClientI18n | undefined;
   title?: string | undefined;
+  imageManifest?: ImageManifest | undefined;
   importModule?: ((src: string) => Promise<unknown>) | undefined;
 }
 
@@ -54,6 +56,7 @@ interface NavigationContext {
   fallback: NavigationFallback;
   fetchHtml: NavigationFetchHtml;
   i18n: ClientI18n | undefined;
+  imageManifest: ImageManifest | undefined;
   lang: string;
   remount: NavigationRemount;
   renderer: ClientPageRenderer | null;
@@ -299,11 +302,12 @@ function createContext(options?: ClientNavigationOptions): NavigationContext {
       fallback,
       fetchHtml: options?.fetchHtml ?? fetchNavigationHtml,
       i18n: options?.i18n,
+      imageManifest: options?.imageManifest,
       lang: options?.lang ?? document.documentElement.lang,
       remount:
         options?.remount ??
         ((url: string): void => {
-          mountIslands().then(undefined, () => {
+          mountIslands({ imageManifest: options?.imageManifest }).then(undefined, () => {
             fallback(url);
           });
         }),
@@ -312,6 +316,7 @@ function createContext(options?: ClientNavigationOptions): NavigationContext {
           ? null
           : createClientPageRenderer({
               defaultTitle: options?.title ?? document.title,
+              imageManifest: options?.imageManifest,
               importModule: options?.importModule,
               root,
             }),

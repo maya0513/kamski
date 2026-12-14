@@ -11,11 +11,16 @@ export type { CspConfig, CspDirectives } from "./routing/csp.ts";
 export type { HydrateTrigger, IslandComponent, IslandDefinition } from "./render/island.ts";
 export {
   Image,
+  ImageContext,
   type DecodedImage,
   type ImageFormat,
+  type ImageManifest,
+  type ImageManifestEntry,
   type ImageProps,
   type ImageTransformer,
+  type ImageVariant,
 } from "./render/image.ts";
+export { isSafeReturnPath, safeReturnPath, withReturnPath } from "@kamski-js/core";
 export {
   defineFeed,
   type FeedContext,

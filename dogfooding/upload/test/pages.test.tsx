@@ -41,9 +41,14 @@ describe("photo list page", () => {
   });
 
   it("renders the empty state and a submitted post without a sample image", () => {
-    expect(renderToString(<HomePage posts={[]} />)).toContain("No photos yet.");
-    const html = renderToString(
+    expect(renderPage(<HomePage locale="en" params={{}} pathname="/" posts={[]} />)).toContain(
+      "No photos yet.",
+    );
+    const html = renderPage(
       <HomePage
+        locale="en"
+        params={{}}
+        pathname="/"
         posts={[
           {
             batchId: "batch-1",

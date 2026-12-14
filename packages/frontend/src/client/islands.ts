@@ -4,6 +4,7 @@ import {
   type HydrateTrigger,
   type IslandInstance,
 } from "../render/island-trigger.ts";
+import { ImageContext, type ImageManifest } from "../render/image.ts";
 import { decodeEncoded } from "../serializer-decode.ts";
 import { SerializeError, SignalDeserializeError } from "../serializer-format.ts";
 
@@ -56,6 +57,7 @@ export function readPayload(root: ParentNode): IslandPayloadEntry[] {
 
 export interface MountIslandsOptions {
   root?: ParentNode;
+  imageManifest?: ImageManifest | undefined;
   importModule?(src: string): Promise<unknown>;
 }
 
@@ -179,7 +181,11 @@ export async function mountIslands(options?: MountIslandsOptions): Promise<numbe
               ? await defaultImportModule(entry.src)
               : await options.importModule(entry.src);
           const component = componentFromModule(mod, entry);
-          const vnode = h(component, props as never);
+          const inner = h(component, props as never);
+          const vnode =
+            options?.imageManifest === undefined
+              ? inner
+              : h(ImageContext.Provider, { value: options.imageManifest }, inner);
           const childrenEl = [...el.children].find((child) => child.tagName === "KAMSKI-CHILDREN");
           childrenEl?.remove();
           if (trigger === "only") {
