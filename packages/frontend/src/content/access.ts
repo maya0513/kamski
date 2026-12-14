@@ -91,7 +91,10 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
     throw new Error("kamski content: generated content data must be an object");
   }
   const collections = new Map<string, readonly RuntimeEntry[]>();
-  const byId = new Map<string, Map<string, RuntimeEntry>>();
+  const byId = new Map<
+    string,
+    { first: Map<string, RuntimeEntry>; index: Map<string, RuntimeEntry> }
+  >();
   for (const name of Object.keys(data)) {
     const value: unknown = data[name];
     if (!Array.isArray(value)) {
@@ -102,7 +105,11 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
       entries.push(assertEntry(name, entry));
     }
     const index = new Map<string, RuntimeEntry>();
+    const first = new Map<string, RuntimeEntry>();
     for (const entry of entries) {
+      if (!first.has(entry.id)) {
+        first.set(entry.id, entry);
+      }
       const key = `${entry.locale ?? ""}\0${entry.id}`;
       if (index.has(key)) {
         throw new Error(
@@ -112,7 +119,7 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
       index.set(key, entry);
     }
     collections.set(name, Object.freeze(entries));
-    byId.set(name, index);
+    byId.set(name, { first, index });
   }
   const unknownCollection = (name: string): Error => {
     const knownNames = [...collections.keys()].join(", ");
@@ -144,13 +151,14 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
     id: string,
     locale: string | undefined,
   ): RuntimeEntry | undefined => {
-    const index = byId.get(name);
-    if (index === undefined) {
+    const maps = byId.get(name);
+    if (maps === undefined) {
       throw unknownCollection(name);
     }
+    const { first, index } = maps;
     const wanted = effectiveLocale(locale);
     if (wanted === undefined) {
-      return index.get(`\0${id}`) ?? [...index.values()].find((entry) => entry.id === id);
+      return index.get(`\0${id}`) ?? first.get(id);
     }
     const exact = index.get(`${wanted}\0${id}`) ?? index.get(`\0${id}`);
     if (exact !== undefined) {
