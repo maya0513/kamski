@@ -12,7 +12,7 @@ export function LoginForm() {
   const fields = formControls.fields;
 
   useEffect(() => {
-    return formControls.bind(formRef.current as HTMLFormElement, {
+    return formControls.bind(formRef.current, {
       onError: () => {
         setMessage("Sign in failed. Check your email and password.");
       },

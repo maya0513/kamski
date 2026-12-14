@@ -22,7 +22,7 @@ export default function LoginPage(props: PageProps<typeof page>) {
         Demo accounts (development defaults): mina@corner-shop.example (password "awning",
         administrator) and ren@corner-shop.example (password "basket", member).
       </p>
-      <LoginForm />
+      <LoginForm next={props.next} />
     </main>
   );
 }

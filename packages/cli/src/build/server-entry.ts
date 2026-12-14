@@ -98,6 +98,7 @@ function frameworkImportLines(
     "  type KamskiConfig,",
     "  type LocaleAlternate,",
     "  type LayoutProps,",
+    "  type LoadingProps,",
     "  type LoadFunction,",
     "  type NavigationKind,",
     "  type PageDeclarationSummary,",

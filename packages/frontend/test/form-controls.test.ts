@@ -70,6 +70,13 @@ describe("createFormControls", () => {
     });
   });
 
+  it("rejects a missing form element instead of staying silent", () => {
+    const controls = createFormControls(undefined);
+    expect(() => controls.bind(null, { onError: vi.fn(), onSubmit: vi.fn() })).toThrow(
+      "form controls bind() received no form element",
+    );
+  });
+
   it("has no fields without declaration metadata", () => {
     const controls = createFormControls(undefined);
     expect(controls.fields).toEqual({});

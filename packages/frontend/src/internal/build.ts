@@ -41,6 +41,7 @@ export {
   routeModule,
   type ExpandedPath,
   type LayoutProps,
+  type LoadingProps,
   type PageMeta,
   type NavigationKind,
   type RenderKind,

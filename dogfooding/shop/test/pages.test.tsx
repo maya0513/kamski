@@ -26,7 +26,8 @@ const adminLoad = pageDeclaration27.load as NonNullable<typeof pageDeclaration27
 import CartPage from "../routes/cart.tsx";
 import HomePage, { page as pageDeclaration28 } from "../routes/index.tsx";
 const homeLoad = pageDeclaration28.load as NonNullable<typeof pageDeclaration28.load>;
-import LoginPage from "../routes/login.tsx";
+import LoginPage, { page as loginDeclaration } from "../routes/login.tsx";
+const loginLoad = loginDeclaration.load as NonNullable<typeof loginDeclaration.load>;
 import NoticePage, { page as pageDeclaration29 } from "../routes/notice.tsx";
 const noticeCache = pageDeclaration29.cache as NonNullable<typeof pageDeclaration29.cache>;
 const noticeLoad = pageDeclaration29.load as NonNullable<typeof pageDeclaration29.load>;

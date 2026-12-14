@@ -38,7 +38,8 @@ import DeskPage, { page as pageDeclaration40 } from "../routes/desk.tsx";
 const deskLoad = pageDeclaration40.load as NonNullable<typeof pageDeclaration40.load>;
 import HomePage, { page as pageDeclaration41 } from "../routes/index.tsx";
 const homeLoad = pageDeclaration41.load as NonNullable<typeof pageDeclaration41.load>;
-import LoginPage from "../routes/login.tsx";
+import LoginPage, { page as loginDeclaration } from "../routes/login.tsx";
+const loginLoad = loginDeclaration.load as NonNullable<typeof loginDeclaration.load>;
 import { authedRequest, directSession, makeApp } from "./helpers.ts";
 
 describe("home and shell pages", () => {

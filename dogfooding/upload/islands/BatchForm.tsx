@@ -13,7 +13,7 @@ export function BatchForm() {
   const [result, setResult] = useState<BatchResult | null>(null);
   const fields = formControls.fields;
   useEffect(() => {
-    return formControls.bind(formRef.current as HTMLFormElement, {
+    return formControls.bind(formRef.current, {
       onError: () => {
         setMessage("The batch could not be sent. Sign in and check the files, then try again.");
       },

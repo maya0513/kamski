@@ -74,7 +74,7 @@ describe("LoginForm island", () => {
       search: "?next=%2Fadmin",
     });
     try {
-      const { container } = mount(<LoginForm />);
+      const { container } = mount(<LoginForm next="/admin" />);
       await flush();
       const { email, password } = loginInputs(container);
       setValue(email, "admin@console.example");

@@ -14,7 +14,7 @@ export function PostForm() {
   const fields = formControls.fields;
 
   useEffect(() => {
-    return formControls.bind(formRef.current as HTMLFormElement, {
+    return formControls.bind(formRef.current, {
       onError: () => {
         setMessage("The submission could not be sent. Sign in and try again.");
       },

@@ -13,7 +13,7 @@ export function DisplayNameForm(props: DisplayNameFormProps) {
   const [message, setMessage] = useState("");
   const fields = formControls.fields;
   useEffect(() => {
-    return formControls.bind(formRef.current as HTMLFormElement, {
+    return formControls.bind(formRef.current, {
       onError: () => {
         setMessage("Could not save that display name.");
       },

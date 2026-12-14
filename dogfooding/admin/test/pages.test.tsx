@@ -14,7 +14,8 @@ const adminLoad = pageDeclaration6.load as NonNullable<typeof pageDeclaration6.l
 import ApiDocsPage from "../routes/api-docs.tsx";
 import HomePage, { page as pageDeclaration7 } from "../routes/index.tsx";
 const homeLoad = pageDeclaration7.load as NonNullable<typeof pageDeclaration7.load>;
-import LoginPage from "../routes/login.tsx";
+import LoginPage, { page as loginDeclaration } from "../routes/login.tsx";
+const loginLoad = loginDeclaration.load as NonNullable<typeof loginDeclaration.load>;
 import RecordsPage, { page as pageDeclaration8 } from "../routes/records.tsx";
 const recordsLoad = pageDeclaration8.load as NonNullable<typeof pageDeclaration8.load>;
 import StatusPage, { page as pageDeclaration9 } from "../routes/status.tsx";

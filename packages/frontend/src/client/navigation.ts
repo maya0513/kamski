@@ -275,6 +275,7 @@ function createHandlers(ctx: NavigationContext): NavigationHandlers {
   };
 
   const onNavigate = (event: Event): void => {
+    event.preventDefault();
     const { detail } = event as CustomEvent<{ replace: boolean; url: string }>;
     const url = new URL(detail.url, globalThis.location.href);
     if (url.origin !== globalThis.location.origin) {

@@ -46,7 +46,7 @@ export interface FormBindOptions<Values> {
 
 export interface FormControls<Values> {
   readonly fields: FormFields<Values>;
-  bind(form: HTMLFormElement, options: FormBindOptions<Values>): () => void;
+  bind(form: HTMLFormElement | null, options: FormBindOptions<Values>): () => void;
 }
 
 type CollectedValues = Record<string, FormDataEntryValue | FormDataEntryValue[]>;
@@ -163,10 +163,15 @@ function fieldNamesWhere(
 }
 
 function attachForm<Values>(
-  form: HTMLFormElement,
+  form: HTMLFormElement | null,
   options: FormBindOptions<Values>,
   bodyFields?: Record<string, ApiBodyField>,
 ): () => void {
+  if (form === null) {
+    throw new TypeError(
+      "form controls bind() received no form element: pass the rendered form element, for example formRef.current inside useEffect",
+    );
+  }
   if (bodyFields !== undefined) {
     warnMissingRequiredFields(form, bodyFields, options.externalFields);
   }

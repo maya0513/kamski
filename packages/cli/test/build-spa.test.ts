@@ -202,6 +202,8 @@ describe("runtime server browser-rendered pages", () => {
     expect(list.status).toBe(200);
     const listHtml = await list.text();
     expect(listHtml).toContain("data-kamski-client-root");
+    expect(listHtml).toContain("layout loading");
+    expect(listHtml).toContain('aria-busy="true"');
     expect(listHtml).toContain("app shell");
     expect(listHtml).toContain("<title>Items</title>");
     expect(listHtml).toContain("/assets/client.js");
@@ -250,6 +252,7 @@ describe("dev server browser-rendered pages", () => {
     expect(shell.status).toBe(200);
     const shellHtml = await shell.text();
     expect(shellHtml).toContain("data-kamski-client-root");
+    expect(shellHtml).toContain("layout loading");
     expect(shellHtml).toContain("app shell");
     const loaderTag = /<script type="module" src="\/@fs\/[^"]*entry-client[^"]*"/u.exec(shellHtml);
     expect(loaderTag).not.toBeNull();

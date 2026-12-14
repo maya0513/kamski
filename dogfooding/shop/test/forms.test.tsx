@@ -204,7 +204,7 @@ describe("LoginForm island", () => {
       search: "?next=%2Faccount",
     });
     try {
-      const { container } = mount(<LoginForm />);
+      const { container } = mount(<LoginForm next="/account" />);
       await flush();
       const email = container.querySelector<HTMLInputElement>('input[name="email"]');
       const password = container.querySelector<HTMLInputElement>('input[name="password"]');

@@ -23,7 +23,7 @@ export default function LoginPage(props: PageProps<typeof page>) {
         administrator), member@console.example (password "paper-plane", member), and
         viewer@console.example (password "window-seat", viewer).
       </p>
-      <LoginForm />
+      <LoginForm next={props.next} />
     </main>
   );
 }
