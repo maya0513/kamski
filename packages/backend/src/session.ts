@@ -15,6 +15,7 @@ import {
   type SessionSameSite,
 } from "./session-cookies.ts";
 import { sessionEntryExpired, type SessionStore } from "./session-store.ts";
+import { assertSessionVersion, createUpdateExisting, revalidateData } from "./session-version.ts";
 import {
   capRemainingMs,
   resolveSlidingExpiration,
@@ -33,6 +34,12 @@ export interface Session<T> {
 
 export interface SessionContext<T> extends Session<T> {
   destroy(): Promise<void>;
+}
+
+export interface SessionVersionOptions<T> {
+  of(data: T): number;
+  current(data: T): Promise<number>;
+  refresh(data: T): Promise<T | null>;
 }
 
 export interface SessionManagerOptions<T> {

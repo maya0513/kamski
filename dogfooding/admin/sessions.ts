@@ -9,7 +9,30 @@ export interface SessionData {
   name: string;
   role: Role;
   userId: string;
+  version: number;
 }
+
+let boundUsers: User[] = [];
+
+export function bindSessionUsers(users: User[]): void {
+  boundUsers = users;
+}
+
+function userFor(data: SessionData): User | undefined {
+  return boundUsers.find((user) => user.id === data.userId);
+}
+
+export const sessionVersion = {
+  current: async (data: SessionData): Promise<number> =>
+    userFor(data)?.authVersion ?? Number.POSITIVE_INFINITY,
+  of: (data: SessionData): number => data.version,
+  refresh: async (data: SessionData): Promise<SessionData | null> => {
+    const user = userFor(data);
+    return user === undefined
+      ? null
+      : { name: user.name, role: user.role, userId: user.id, version: user.authVersion };
+  },
+};
 
 const dbPath = join(process.cwd(), ".data", "sessions.db");
 
@@ -25,6 +48,7 @@ const deferredSessions = createDeferredSessions<SessionData>({
   slidingExpiration: undefined,
   store: sessionStore,
   ttlSeconds: 3600,
+  version: sessionVersion,
 });
 
 export const sessions = deferredSessions.sessions;
