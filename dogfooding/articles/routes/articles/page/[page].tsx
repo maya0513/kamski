@@ -7,7 +7,7 @@ import {
 } from "@kamski-js/frontend";
 import { articlePage, extraPageNumbers, totalPages } from "../../../data.ts";
 import { ArticleList, PaginationNav } from "../../../components/ArticleList.tsx";
-import { t, type Locale } from "../../../.kamski/i18n.ts";
+import { t, type Locale } from "#kamski/i18n";
 
 export const page = definePage({
   render: "static",

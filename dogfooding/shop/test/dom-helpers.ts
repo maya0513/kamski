@@ -1,4 +1,4 @@
-import { csrfCookieName } from "../.kamski/client.ts";
+import { csrfCookieName } from "#kamski/client";
 import { render, type VNode } from "preact";
 import { vi } from "vitest";
 import { directSession, type TestApp } from "./helpers.ts";

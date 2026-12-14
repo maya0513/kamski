@@ -7,7 +7,7 @@ import {
 } from "@kamski-js/frontend";
 import { isUnauthorized, navigate } from "@kamski-js/frontend/client";
 import { useRef, useState } from "preact/hooks";
-import { localizedPath, t, type Locale } from "../../../.kamski/i18n.ts";
+import { localizedPath, t, type Locale } from "#kamski/i18n";
 import { apiClient } from "../../../lib/api.ts";
 
 export const page = definePage({

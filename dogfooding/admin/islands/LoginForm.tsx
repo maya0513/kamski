@@ -1,6 +1,6 @@
 import { defineIsland } from "@kamski-js/frontend";
 import { useSignInForm } from "@kamski-js/frontend/client";
-import { csrfCookieName } from "../.kamski/client.ts";
+import { csrfCookieName } from "#kamski/client";
 import { apiClient } from "../lib/api.ts";
 
 const formControls = apiClient().form("POST /api/login");

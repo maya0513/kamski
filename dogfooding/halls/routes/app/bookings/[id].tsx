@@ -9,7 +9,7 @@ import {
 import { isUnauthorized } from "@kamski-js/frontend/client";
 import type { RouteParams } from "@kamski-js/frontend/routes";
 import { useRef, useState } from "preact/hooks";
-import { localizedPath, t, type Locale } from "../../../.kamski/i18n.ts";
+import { localizedPath, t, type Locale } from "#kamski/i18n";
 import { apiClient } from "../../../lib/api.ts";
 
 export const page = definePage({

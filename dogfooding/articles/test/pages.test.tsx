@@ -1,7 +1,7 @@
 import { isNotFoundResult, loadContext, loadProps } from "@kamski-js/frontend/testing";
 import { ImageContext } from "@kamski-js/frontend";
 import { renderToString } from "preact-render-to-string";
-import { imageManifest } from "../.kamski/images.ts";
+import { imageManifest } from "#kamski/images";
 
 function renderPage(node: Parameters<typeof renderToString>[0]): string {
   return renderToString(
@@ -9,7 +9,7 @@ function renderPage(node: Parameters<typeof renderToString>[0]): string {
   );
 }
 import { describe, expect, it } from "vitest";
-import { getCollection } from "../.kamski/content.ts";
+import { getCollection } from "#kamski/content";
 import NotFoundPage, { page as pageDeclaration20 } from "../routes/_404.tsx";
 import ErrorPage, { page as pageDeclaration21 } from "../routes/_500.tsx";
 import Layout from "../routes/_layout.tsx";

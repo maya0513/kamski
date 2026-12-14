@@ -1,5 +1,5 @@
 import { definePage, type ClientLoadContext, type PageProps } from "@kamski-js/frontend";
-import { localizedPath, t, type Locale } from "../../../.kamski/i18n.ts";
+import { localizedPath, t, type Locale } from "#kamski/i18n";
 import { apiClient } from "../../../lib/api.ts";
 
 export const page = definePage({

@@ -1,6 +1,6 @@
 import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
 import { authorPath, authorSummaries } from "../../data.ts";
-import { t, type Locale } from "../../.kamski/i18n.ts";
+import { t, type Locale } from "#kamski/i18n";
 
 export const page = definePage({
   render: "static",

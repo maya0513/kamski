@@ -1,5 +1,5 @@
 import { defineEndpoint, json, v } from "@kamski-js/backend";
-import { invalidatePageCache } from "../.kamski/page-cache.ts";
+import { invalidatePageCache } from "#kamski/page-cache";
 import { csrfRequirement, memberRequirement, sessionRequirement } from "../auth.server.ts";
 import { cancelReservation } from "../circulation.server.ts";
 import { reservationOutput, reservationView } from "../circulation-views.server.ts";

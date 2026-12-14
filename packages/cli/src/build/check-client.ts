@@ -4,11 +4,13 @@ import { join } from "node:path";
 import { collectBackendInputs } from "./backend-inputs.ts";
 import { checkClientFreshness, type ClientFreshness } from "./client-module.ts";
 import { frameworkAlias, frameworkBackendPaths, frameworkEntries } from "./framework-paths.ts";
+import { assertGeneratedImportsDeclared } from "./generated-imports.ts";
 import { collectDictionaries, validationMessagesFromDictionaries } from "./i18n-messages.ts";
 import { loadAppConfig } from "./prepare-build.ts";
 import { buildServerBundle } from "./server-bundle.ts";
 
 export async function checkAppClient(root: string): Promise<ClientFreshness> {
+  assertGeneratedImportsDeclared(root);
   const config = await loadAppConfig(root),
     backendInputs = await collectBackendInputs(root, config),
     workDir = await mkdtemp(join(tmpdir(), "kamski-check-"));

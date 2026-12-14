@@ -1,7 +1,7 @@
 import { defineIsland } from "@kamski-js/frontend";
 import { readCsrfToken } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Outputs } from "../.kamski/client.ts";
+import type { Outputs } from "#kamski/client";
 import { apiClient } from "../lib/api.ts";
 import { cartLines, clearCart, setCartQty } from "../lib/cart-store.ts";
 

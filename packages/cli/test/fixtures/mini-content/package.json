@@ -1,1 +1,8 @@
-{"name":"mini-content","private":true,"type":"module"}
+{
+  "name": "mini-content",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#kamski/*": "./.kamski/*.ts"
+  }
+}

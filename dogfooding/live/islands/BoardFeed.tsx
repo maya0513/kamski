@@ -1,6 +1,6 @@
 import { defineIsland } from "@kamski-js/frontend";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Events } from "../.kamski/client.ts";
+import type { Events } from "#kamski/client";
 import { apiClient } from "../lib/api.ts";
 
 type Update = Events["GET /api/board/events"]["update"];

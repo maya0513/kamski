@@ -1,5 +1,5 @@
 import type { LayoutProps } from "@kamski-js/frontend";
-import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
+import { localizedPath, t, type Locale } from "#kamski/i18n";
 
 export default function Layout(props: LayoutProps<Locale>) {
   const locale = props.locale;

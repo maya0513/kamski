@@ -1,5 +1,8 @@
 {
   "name": "mini-mode",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "imports": {
+    "#kamski/*": "./.kamski/*.ts"
+  }
 }

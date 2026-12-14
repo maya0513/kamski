@@ -6,6 +6,7 @@ import {
   type FrameworkAlias,
 } from "./framework-paths.ts";
 import { serverEntryTypesSource } from "./entry-sources.ts";
+import { generatedImportsPlugin } from "./generated-imports.ts";
 import { loadVite } from "./lazy-vite.ts";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 import {

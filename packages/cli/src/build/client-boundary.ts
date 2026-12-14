@@ -230,6 +230,11 @@ function resolvedServerOnlyReason(
 const SERVER_ONLY_MODULE = /\.server(?:\.(?:ts|tsx|js|jsx|mts|mjs))?$/u;
 
 function specifierReason(bare: string, query: string, source: string): string | null {
+  if (bare.startsWith("#kamski/")) {
+    return GENERATED_CLIENT_MODULES.has(bare.slice("#kamski/".length))
+      ? null
+      : `generated module "${bare}" is not a browser module`;
+  }
   const head = bare.includes("/") ? bare.slice(0, bare.indexOf("/")) : bare;
   if (SERVER_ONLY_MODULE.test(bare) && !basename(bare).startsWith("kamski.server")) {
     return 'server-only modules ("*.server.ts") run on the server';
@@ -274,12 +279,23 @@ function resolvedReason(resolved: string, options: ClientBoundaryOptions): strin
   if (SERVER_ONLY_MODULE.test(resolved)) {
     return 'server-only modules ("*.server.ts") run on the server';
   }
-  const kamskiAt = resolved.lastIndexOf(`${sep}.kamski${sep}`);
-  if (kamskiAt !== -1) {
-    const generated = resolved.slice(kamskiAt + ".kamski".length + 2);
-    if (!GENERATED_CLIENT_MODULES.has(generated)) {
-      return `generated module ".kamski/${generated}" is not a browser module`;
+  const generatedDir = join(options.root, ".kamski"),
+    generatedPrefix = `${generatedDir}${sep}`;
+  if (resolved === generatedDir || resolved.startsWith(generatedPrefix)) {
+    const generated =
+        resolved === generatedDir
+          ? ""
+          : resolved.slice(generatedPrefix.length).split(sep).join("/"),
+      generatedStem = stem(generated);
+    if (importer === generatedDir || importer.startsWith(generatedPrefix)) {
+      return GENERATED_CLIENT_MODULES.has(generatedStem)
+        ? null
+        : `generated module ".kamski/${generated}" is not a browser module`;
     }
+    if (GENERATED_CLIENT_MODULES.has(generatedStem)) {
+      return `generated modules import by name: use "#kamski/${generatedStem}" instead of a relative path`;
+    }
+    return `generated module ".kamski/${generated}" is not a browser module`;
   }
   return null;
 }
@@ -310,7 +326,7 @@ export function assertClientModule(args: { code: string; id: string }): void {
   const reference = ENV_REFERENCE.exec(args.code);
   if (reference !== null) {
     throw new Error(
-      `kamski build: the browser bundle must not read environment values (${reference[0]} in ${id}): environment values stay on the server, and public values reach browser code through page props or the generated client in .kamski/client.ts`,
+      `kamski build: the browser bundle must not read environment values (${reference[0]} in ${id}): environment values stay on the server, and public values reach browser code through page props or the generated client #kamski/client`,
     );
   }
 }
@@ -326,7 +342,7 @@ export function assertClientImport(args: {
   const reason = forbiddenReason(args.source, args.importer, args.options);
   if (reason !== null) {
     throw new Error(
-      `kamski build: the browser bundle must not import "${args.source}" (imported from ${args.importer}): ${reason}. Browser-rendered pages and islands reach server data through the generated client in .kamski/client.ts`,
+      `kamski build: the browser bundle must not import "${args.source}" (imported from ${args.importer}): ${reason}. Browser-rendered pages and islands reach server data through the generated client #kamski/client`,
     );
   }
 }

@@ -1,1 +1,8 @@
-{"name":"mini-spa","private":true,"type":"module"}
+{
+  "name": "mini-spa",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#kamski/*": "./.kamski/*.ts"
+  }
+}

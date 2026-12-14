@@ -1,5 +1,5 @@
 import { definePage, notFound, type LoadContext, type PageProps } from "@kamski-js/frontend";
-import { getCollection, getEntry, resolveReference } from "../../.kamski/content.ts";
+import { getCollection, getEntry, resolveReference } from "#kamski/content";
 
 export const page = definePage({
 render: "static",

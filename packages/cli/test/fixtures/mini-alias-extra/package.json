@@ -1,5 +1,8 @@
 {
   "name": "mini-alias-extra",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "imports": {
+    "#kamski/*": "./.kamski/*.ts"
+  }
 }

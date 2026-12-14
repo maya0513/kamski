@@ -1,4 +1,4 @@
-import { getCollection, type Entry } from "./.kamski/content.ts";
+import { getCollection, type Entry } from "#kamski/content";
 
 export type Role = "librarian" | "member";
 

@@ -1,1 +1,8 @@
-{"name":"mini-i18n","private":true,"type":"module"}
+{
+  "name": "mini-i18n",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#kamski/*": "./.kamski/*.ts"
+  }
+}

@@ -5,10 +5,10 @@ import {
   type StaticPathsContext,
   type PageProps,
 } from "@kamski-js/frontend";
-import { getEntry } from "../../.kamski/content.ts";
+import { getEntry } from "#kamski/content";
 import { articlesByAuthor, sortedAuthors } from "../../data.ts";
 import { ArticleList } from "../../components/ArticleList.tsx";
-import { localizedPath, t, type Locale } from "../../.kamski/i18n.ts";
+import { localizedPath, t, type Locale } from "#kamski/i18n";
 
 export const page = definePage({
   render: "static",

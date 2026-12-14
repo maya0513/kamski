@@ -2,7 +2,7 @@
 import { loadContext, loadProps } from "@kamski-js/frontend/testing";
 import { ImageContext } from "@kamski-js/frontend";
 import { renderToString } from "preact-render-to-string";
-import { imageManifest } from "../.kamski/images.ts";
+import { imageManifest } from "#kamski/images";
 
 function renderPage(node: Parameters<typeof renderToString>[0]): string {
   return renderToString(

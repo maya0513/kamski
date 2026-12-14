@@ -1,6 +1,6 @@
 import { defineFeed, type FeedContext } from "@kamski-js/frontend";
 import { articlePath, siteUrl, sortedArticles } from "../data.ts";
-import type { Locale } from "../.kamski/i18n.ts";
+import type { Locale } from "#kamski/i18n";
 
 export default defineFeed(
   {

@@ -5,9 +5,9 @@ import {
   type StaticPathsContext,
   type PageProps,
 } from "@kamski-js/frontend";
-import { getCollection, getEntry, resolveReference } from "../../.kamski/content.ts";
+import { getCollection, getEntry, resolveReference } from "#kamski/content";
 import { articleDate, articlePath, authorPath, relatedArticles, tagPath } from "../../data.ts";
-import { t, type Locale } from "../../.kamski/i18n.ts";
+import { t, type Locale } from "#kamski/i18n";
 
 export const page = definePage({
   render: "static",

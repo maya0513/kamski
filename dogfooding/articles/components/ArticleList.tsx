@@ -1,5 +1,5 @@
 import { articleDate, articlePath, tagPath, type Article } from "../data.ts";
-import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
+import { localizedPath, t, type Locale } from "#kamski/i18n";
 
 export function ArticleList(props: { articles: Article[]; locale: Locale }) {
   const locale = props.locale;

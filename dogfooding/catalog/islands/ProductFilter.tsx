@@ -1,6 +1,6 @@
 import { defineIsland } from "@kamski-js/frontend";
 import { useState } from "preact/hooks";
-import type { Inputs } from "../.kamski/client.ts";
+import type { Inputs } from "#kamski/client";
 import {
   PRICE_BANDS,
   type Category,

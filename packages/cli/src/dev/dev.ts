@@ -6,6 +6,7 @@ import prefresh from "@prefresh/vite";
 import { createServer as createViteServer, type ViteDevServer } from "vite";
 import { pageCacheGenerationId } from "../build/page-cache-source.ts";
 import { frameworkAlias, frameworkEntries, PREACT_DEDUPE } from "../build/framework-paths.ts";
+import { generatedImportsPlugin } from "../build/generated-imports.ts";
 import { resolveConfig } from "@kamski-js/frontend/internal/build";
 import { prepareWorkDir, restoreCloudflareState } from "../server/cloudflare-files.ts";
 import { buildPass } from "./dev-build.ts";

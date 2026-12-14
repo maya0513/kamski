@@ -1,5 +1,8 @@
 {
   "name": "mini-cache-dev-store",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "imports": {
+    "#kamski/*": "./.kamski/*.ts"
+  }
 }

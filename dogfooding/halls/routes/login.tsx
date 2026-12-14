@@ -5,7 +5,7 @@ import {
   type PageProps,
 } from "@kamski-js/frontend";
 import { useSignInForm } from "@kamski-js/frontend/client";
-import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
+import { localizedPath, t, type Locale } from "#kamski/i18n";
 import { apiClient } from "../lib/api.ts";
 
 const formControls = apiClient().form("POST /api/login");

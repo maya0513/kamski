@@ -1,6 +1,6 @@
 import { defineFeed } from "@kamski-js/frontend";
-import { getCollection } from "../.kamski/content.ts";
-import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
+import { getCollection } from "#kamski/content";
+import { localizedPath, t, type Locale } from "#kamski/i18n";
 
 export default defineFeed(
   { link: "https://example.com/posts", path: "/posts.xml", title: "mini-i18n" },

@@ -8,7 +8,7 @@ import {
   sortedArticles,
   tagPath,
 } from "../data.ts";
-import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
+import { localizedPath, t, type Locale } from "#kamski/i18n";
 
 export const page = definePage({
   render: "static",

@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#kamski/*": "./.kamski/*.ts"
+  },
   "scripts": {
     "build": "kamski build",
     "dev": "kamski dev",

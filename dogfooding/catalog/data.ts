@@ -1,4 +1,4 @@
-import { getCollection, type Entry } from "./.kamski/content.ts";
+import { getCollection, type Entry } from "#kamski/content";
 
 export type Category = "kitchen" | "lighting" | "furniture" | "textiles" | "decor";
 export type Subcategory =

@@ -1,4 +1,4 @@
-import { t } from "../.kamski/i18n.ts";
+import { t } from "#kamski/i18n";
 
 export default function NotFound(props: { locale: string }) {
   return (

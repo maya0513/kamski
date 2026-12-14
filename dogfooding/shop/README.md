@@ -34,7 +34,7 @@ shared description.
   (`Image`), and cart islands backed by a signal plus `localStorage`,
   synchronized across islands by a custom event
   (`lib/cart-store.ts`, `islands/AddToCart.tsx`, `islands/CartWidget.tsx`).
-- The generated typed client (`.kamski/client.ts`, via `lib/api.ts`) for the
+- The generated typed client (`#kamski/client`, via `lib/api.ts`) for the
   cart quote, checkout, login, and cache invalidation calls.
 - Declaration-driven form controls (`client.form`) with per-field errors on
   the checkout form (`islands/Cart.tsx`, external `items` field) and the

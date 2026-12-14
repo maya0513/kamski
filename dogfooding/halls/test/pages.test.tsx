@@ -3,7 +3,7 @@ import { h } from "preact";
 import { renderToString } from "preact-render-to-string";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ImageContext } from "@kamski-js/frontend";
-import { imageManifest } from "../.kamski/images.ts";
+import { imageManifest } from "#kamski/images";
 import enMessages from "../messages/en.ts";
 import jaMessages from "../messages/ja.ts";
 import { halls } from "../data.server.ts";

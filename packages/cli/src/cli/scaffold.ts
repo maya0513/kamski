@@ -38,6 +38,7 @@ function packageJsonSource(name: string, version: string): string {
       version: "0.1.0",
       private: true,
       type: "module",
+      imports: { "#kamski/*": "./.kamski/*.ts" },
       scripts: {
         build: "kamski build",
         "build:workers": "cd .kamski/internal/cloudflare && cf build",
@@ -161,7 +162,7 @@ const NOW_PAGE_SOURCE = [
 const CONTENT_FILE_SOURCE = [
   "/**",
   " * コンテンツ宣言ファイル。コレクションの置き場所とスキーマを宣言し、",
-  " * ビルドが検証して型付きの取得モジュール .kamski/content.ts を生成する。",
+  " * ビルドが検証して型付きの取得モジュール #kamski/content を生成する。",
   " * ビルド設定は kamski.config.ts、実行時の構成は kamski.server.ts に置く。",
   " */",
   'import { v } from "@kamski-js/core";',
@@ -179,7 +180,7 @@ const CONTENT_FILE_SOURCE = [
 
 const POST_PAGE_SOURCE = [
   'import { definePage, notFound, type LoadContext, type PageProps } from "@kamski-js/frontend";',
-  'import { getCollection, getEntry } from "../../.kamski/content.ts";',
+  'import { getCollection, getEntry } from "#kamski/content";',
   "",
   "export const page = definePage({",
   '  render: "static",',

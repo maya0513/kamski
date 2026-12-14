@@ -44,6 +44,7 @@ describe("scaffoldProject", () => {
     };
     expect(pkg.name).toBe("my-app");
     expect(pkg.private).toBe(true);
+    expect((pkg as { imports?: unknown }).imports).toEqual({ "#kamski/*": "./.kamski/*.ts" });
     expect(pkg.scripts).toEqual({
       build: "kamski build",
       "build:workers": "cd .kamski/internal/cloudflare && cf build",
@@ -160,6 +161,7 @@ describe("scaffoldProject template contents", () => {
         typescript: "^7.0.2",
         wrangler: "^4.173.1",
       },
+      imports: { "#kamski/*": "./.kamski/*.ts" },
       name: "my-app",
       private: true,
       scripts: {
@@ -216,10 +218,10 @@ describe("scaffoldProject template contents", () => {
       'import { definePage } from "@kamski-js/frontend";\n\nexport const page = definePage({\n  render: "server",\n  load() {\n    return { now: new Date().toISOString() };\n  },\n});\n\nexport default function Now(props: { now: string }) {\n  return (\n    <main>\n      <h1>Now</h1>\n      <p>Rendered on the server at {props.now}</p>\n    </main>\n  );\n}\n',
     );
     await expect(readFile(join(root, "routes", "posts", "[slug].tsx"), "utf8")).resolves.toBe(
-      'import { definePage, notFound, type LoadContext, type PageProps } from "@kamski-js/frontend";\nimport { getCollection, getEntry } from "../../.kamski/content.ts";\n\nexport const page = definePage({\n  render: "static",\n  getStaticPaths() {\n    return getCollection("posts").map((post) => ({ params: { slug: post.id } }));\n  },\n  load({ params }: LoadContext) {\n    const post = getEntry("posts", params.slug ?? "");\n    return post === undefined ? notFound() : { post };\n  },\n  title: (props) => props.post.data.title,\n});\n\nexport default function PostPage(props: PageProps<typeof page>) {\n  return (\n    <main>\n      <h1>{props.post.data.title}</h1>\n      <div dangerouslySetInnerHTML={{ __html: props.post.html }} />\n    </main>\n  );\n}\n',
+      'import { definePage, notFound, type LoadContext, type PageProps } from "@kamski-js/frontend";\nimport { getCollection, getEntry } from "#kamski/content";\n\nexport const page = definePage({\n  render: "static",\n  getStaticPaths() {\n    return getCollection("posts").map((post) => ({ params: { slug: post.id } }));\n  },\n  load({ params }: LoadContext) {\n    const post = getEntry("posts", params.slug ?? "");\n    return post === undefined ? notFound() : { post };\n  },\n  title: (props) => props.post.data.title,\n});\n\nexport default function PostPage(props: PageProps<typeof page>) {\n  return (\n    <main>\n      <h1>{props.post.data.title}</h1>\n      <div dangerouslySetInnerHTML={{ __html: props.post.html }} />\n    </main>\n  );\n}\n',
     );
     await expect(readFile(join(root, "kamski.content.ts"), "utf8")).resolves.toBe(
-      "/**\n * コンテンツ宣言ファイル。コレクションの置き場所とスキーマを宣言し、\n * ビルドが検証して型付きの取得モジュール .kamski/content.ts を生成する。\n * ビルド設定は kamski.config.ts、実行時の構成は kamski.server.ts に置く。\n */\n" +
+      "/**\n * コンテンツ宣言ファイル。コレクションの置き場所とスキーマを宣言し、\n * ビルドが検証して型付きの取得モジュール #kamski/content を生成する。\n * ビルド設定は kamski.config.ts、実行時の構成は kamski.server.ts に置く。\n */\n" +
         'import { v } from "@kamski-js/core";\nimport { defineCollection, defineCollections } from "@kamski-js/frontend/content";\n\nexport default defineCollections({\n  posts: defineCollection({\n    type: "content",\n    dir: "content/posts",\n    schema: v.object({ title: v.string() }),\n  }),\n});\n',
     );
     await expect(readFile(join(root, "content", "posts", "hello.md"), "utf8")).resolves.toBe(

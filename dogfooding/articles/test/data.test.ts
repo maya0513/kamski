@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getCollection, getEntry, resolveReference } from "../.kamski/content.ts";
+import { getCollection, getEntry, resolveReference } from "#kamski/content";
 import {
   allTags,
   articleDate,

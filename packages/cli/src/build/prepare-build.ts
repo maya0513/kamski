@@ -20,6 +20,7 @@ import {
   type FrameworkAlias,
   type FrameworkEntries,
 } from "./framework-paths.ts";
+import { assertGeneratedImportsDeclared } from "./generated-imports.ts";
 import { generateImages, type GeneratedImages } from "./image-generation.ts";
 import { loadVite } from "./lazy-vite.ts";
 import { pageCacheModuleSource } from "./page-cache-source.ts";

@@ -1,4 +1,4 @@
-import { createClient } from "../.kamski/client.ts";
+import { createClient } from "#kamski/client";
 
 export function apiClient() {
   return createClient();

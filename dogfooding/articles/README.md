@@ -6,7 +6,7 @@ Field Notes is a fictional journal of slow landscape observation, and the
 frontend-only member of the dogfooding split: it has no endpoints and no
 `kamski.server.ts`. Articles and authors are content collections declared
 in `kamski.content.ts`, and page `load` functions and the RSS feed read
-the settled entries from the generated `.kamski/content.ts` instead of a
+the settled entries from the generated `#kamski/content` instead of a
 server `ctx`.
 
 What it exercises:

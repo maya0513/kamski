@@ -6,8 +6,8 @@ import {
   type StaticPathsContext,
 } from "@kamski-js/frontend";
 import type { RouteParams } from "@kamski-js/frontend/routes";
-import { getCollection, getEntry } from "../../.kamski/content.ts";
-import type { Locale } from "../../.kamski/i18n.ts";
+import { getCollection, getEntry } from "#kamski/content";
+import type { Locale } from "#kamski/i18n";
 
 export const page = definePage({
   getStaticPaths: ({ locale }: StaticPathsContext<unknown, Locale>) =>

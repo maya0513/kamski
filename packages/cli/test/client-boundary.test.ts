@@ -143,36 +143,52 @@ describe("assertClientImport", () => {
 });
 
 describe("assertClientImport generated modules", () => {
-  it("allows the generated client, content, i18n and images modules and rejects other generated modules", () => {
-    expect(() => {
-      check("../.kamski/client.ts");
-    }).not.toThrow();
-    expect(() => {
-      check("../.kamski/client");
-    }).not.toThrow();
-    expect(() => {
-      check("../.kamski/i18n.ts");
-    }).not.toThrow();
-    expect(() => {
-      check("../.kamski/i18n");
-    }).not.toThrow();
-    expect(() => {
-      check("../.kamski/content.ts");
-    }).not.toThrow();
-    expect(() => {
-      check("../.kamski/content");
-    }).not.toThrow();
+  it("allows the generated client, content, i18n and images modules by their #kamski names", () => {
+    for (const source of ["#kamski/client", "#kamski/content", "#kamski/i18n", "#kamski/images"]) {
+      expect(() => {
+        check(source);
+      }).not.toThrow();
+    }
     expect(() => {
       check("@kamski-js/frontend/internal/content");
     }).not.toThrow();
+  });
+
+  it("rejects generated modules that are not browser modules by name and by path", () => {
+    for (const source of [
+      "#kamski/page-cache",
+      "#kamski/internal/server/entry-server",
+      "#kamski/unknown",
+      "../.kamski/page-cache.ts",
+      "../.kamski/internal/server/entry-server.ts",
+      "../.kamski",
+    ]) {
+      expect(() => {
+        check(source);
+      }).toThrow("is not a browser module");
+    }
+  });
+
+  it("rejects relative generated imports from app code and names the #kamski replacement", () => {
+    for (const [source, name] of [
+      ["../.kamski/client.ts", "#kamski/client"],
+      ["../.kamski/client", "#kamski/client"],
+      ["../.kamski/content.ts", "#kamski/content"],
+      ["../.kamski/i18n.ts", "#kamski/i18n"],
+      ["/app/.kamski/images.ts", "#kamski/images"],
+    ] as const) {
+      expect(() => {
+        check(source);
+      }).toThrow(`use "${name}" instead of a relative path`);
+    }
+  });
+
+  it("allows the generated loader entry to import the images manifest by path", () => {
     expect(() => {
-      check("../.kamski/images.ts");
+      check("/app/.kamski/images.ts", "/app/.kamski/internal/entry-client.tsx");
     }).not.toThrow();
     expect(() => {
-      check("../.kamski/images");
-    }).not.toThrow();
-    expect(() => {
-      check("../.kamski/internal/server/entry-server.ts");
+      check("/app/.kamski/page-cache.ts", "/app/.kamski/internal/entry-client.tsx");
     }).toThrow("is not a browser module");
   });
 
@@ -188,7 +204,7 @@ describe("assertClientImport generated modules", () => {
     }).toThrow("(imported from /app/routes/app.tsx)");
     expect(() => {
       check("node:fs");
-    }).toThrow(".kamski/client.ts");
+    }).toThrow("#kamski/client");
     expect(() => {
       assertClientImport({ importer: undefined, options, source: "node:fs" });
     }).not.toThrow();

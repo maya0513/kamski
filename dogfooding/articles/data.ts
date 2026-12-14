@@ -1,6 +1,6 @@
 import type { RouteParams } from "@kamski-js/frontend/routes";
-import { getCollection, type Entry } from "./.kamski/content.ts";
-import { localizedPath, type Locale } from "./.kamski/i18n.ts";
+import { getCollection, type Entry } from "#kamski/content";
+import { localizedPath, type Locale } from "#kamski/i18n";
 
 export type Article = Entry<"articles">;
 export type Author = Entry<"authors">;
