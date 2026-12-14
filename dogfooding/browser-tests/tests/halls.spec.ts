@@ -134,7 +134,7 @@ test("halls spa leaves to static and server pages with a document transition", a
   await expect(page.getByText("Confirmed bookings")).toBeVisible();
 });
 
-test("halls spa shows the declared error and retries after a failed load", async ({ page }) => {
+test("halls spa shows the dictionary fallback error and retries after a failed load", async ({ page }) => {
   let failApi = true;
   await page.route("**/api/halls", async (route) => {
     if (failApi) {

@@ -14,6 +14,7 @@ export interface LoaderEntryOptions {
   i18n?:
     | { locales: readonly string[]; defaultLocale: string; prefixDefaultLocale: boolean }
     | undefined;
+  pageMessages?: GeneratedPageMessages | undefined;
 }
 
 export function loaderEntrySource(frameworkClient: string, options?: LoaderEntryOptions): string {
@@ -30,7 +31,7 @@ export function loaderEntrySource(frameworkClient: string, options?: LoaderEntry
     const navigationEntry = clientEntrySibling(frameworkClient, "navigation");
     lines.push(
       `import { installClientNavigation } from ${JSON.stringify(navigationEntry)};`,
-      `installClientNavigation({ routes: ${JSON.stringify(options.routes)}, lang: ${JSON.stringify(options.lang)}, title: ${JSON.stringify(options.title)}${options.i18n === undefined ? "" : `, i18n: ${JSON.stringify(options.i18n)}`}${options.imageManifestFile === undefined ? "" : ", imageManifest"} });`,
+      `installClientNavigation({ routes: ${JSON.stringify(options.routes)}, lang: ${JSON.stringify(options.lang)}, title: ${JSON.stringify(options.title)}${options.i18n === undefined ? "" : `, i18n: ${JSON.stringify(options.i18n)}`}${options.pageMessages === undefined ? "" : `, pageMessages: ${JSON.stringify(options.pageMessages)}`}${options.imageManifestFile === undefined ? "" : ", imageManifest"} });`,
     );
   }
   if (mountIslands) {

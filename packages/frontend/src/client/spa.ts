@@ -1,8 +1,13 @@
 import { h, render, type ComponentType, type VNode } from "preact";
 import { ImageContext, type ImageManifest } from "../render/image.ts";
-import { resolveClientLoadOutcome } from "../routing/load.ts";
+import { resolveClientLoadOutcome, type ClientLoadOutcome } from "../routing/load.ts";
 import type { PageMeta } from "../routing/manifest.ts";
+import { focusRendered } from "./navigation-dom.ts";
+import { pageMessageText, type PageMessages } from "./page-messages.ts";
+import { resolveMeta, resolveTitle, syncHead } from "./spa-head.ts";
 import type { ClientRouteMatch } from "./route-table.ts";
+
+export type { PageMessageKey, PageMessages } from "./page-messages.ts";
 
 export interface ClientPageModule {
   default: ComponentType<Record<string, unknown>>;
@@ -34,9 +39,11 @@ export interface ClientPageRendererOptions {
   defaultTitle: string;
   imageManifest?: ImageManifest | undefined;
   importModule?: ((src: string) => Promise<unknown>) | undefined;
+  pageMessages?: PageMessages | undefined;
 }
 
 export interface ClientPageShowOptions {
+  focus?: boolean;
   url: string;
   onRedirect(url: string): void;
 }
@@ -56,107 +63,6 @@ function assertClientPageModule(value: unknown, src: string): ClientPageModule {
     throw new TypeError(`client page module default is not a component: ${src}`);
   }
   return mod;
-}
-
-interface MetaTagSpec {
-  attrName: string;
-  attrValue: string;
-  selector: string;
-}
-
-const DESCRIPTION_META: MetaTagSpec = {
-    attrName: "name",
-    attrValue: "description",
-    selector: 'meta[name="description"]',
-  },
-  OG_TITLE_META: MetaTagSpec = {
-    attrName: "property",
-    attrValue: "og:title",
-    selector: 'meta[property="og:title"]',
-  },
-  OG_DESCRIPTION_META: MetaTagSpec = {
-    attrName: "property",
-    attrValue: "og:description",
-    selector: 'meta[property="og:description"]',
-  },
-  OG_IMAGE_META: MetaTagSpec = {
-    attrName: "property",
-    attrValue: "og:image",
-    selector: 'meta[property="og:image"]',
-  };
-
-function setMetaTag(spec: MetaTagSpec, content: string | undefined): void {
-  const existing = document.head.querySelector<HTMLMetaElement>(spec.selector);
-  if (content === undefined) {
-    existing?.remove();
-    return;
-  }
-  if (existing === null) {
-    const tag = document.createElement("meta");
-    tag.setAttribute(spec.attrName, spec.attrValue);
-    tag.setAttribute("content", content);
-    document.head.append(tag);
-  } else if (existing.getAttribute("content") !== content) {
-    existing.setAttribute("content", content);
-  }
-}
-
-function syncHead(title: string, meta?: PageMeta): void {
-  document.title = title;
-  setMetaTag(DESCRIPTION_META, meta?.description);
-  setMetaTag(OG_TITLE_META, meta === undefined ? undefined : title);
-  setMetaTag(OG_DESCRIPTION_META, meta?.description);
-  setMetaTag(
-    OG_IMAGE_META,
-    meta?.image !== undefined && /^(?:https?:\/\/|\/)/u.test(meta.image) ? meta.image : undefined,
-  );
-}
-
-function resolveTitle(
-  mod: ClientPageModule,
-  props: Record<string, unknown>,
-  fallback: string,
-): string {
-  const pattern = props.pathname as string;
-  const { title } = mod.page ?? {};
-  if (title === undefined) {
-    return fallback;
-  }
-  const resolved: unknown = typeof title === "string" ? title : title(props);
-  if (typeof resolved !== "string") {
-    throw new TypeError(`page ${pattern} title function must return a string`);
-  }
-  return resolved;
-}
-
-function resolveMeta(
-  mod: ClientPageModule,
-  props: Record<string, unknown>,
-  pattern: string,
-): PageMeta | undefined {
-  const { meta } = mod.page ?? {};
-  const resolved: unknown = typeof meta === "function" ? meta(props) : meta;
-  if (resolved === undefined) {
-    return undefined;
-  }
-  if (typeof resolved !== "object" || resolved === null || Array.isArray(resolved)) {
-    throw new TypeError(`page ${pattern}: meta must be an object`);
-  }
-  const record = resolved as Record<string, unknown>,
-    out: PageMeta = {};
-  for (const key of Object.keys(record)) {
-    const field = record[key];
-    if (key !== "description" && key !== "image") {
-      throw new TypeError(`page ${pattern}: unknown meta field "${key}"`);
-    }
-    if (field !== undefined && typeof field !== "string") {
-      throw new TypeError(`page ${pattern}: meta.${key} must be a string`);
-    }
-    if (field !== undefined) {
-      out[key] = field;
-    }
-  }
-  return out;
 }
 
 function declaredComponent(
@@ -210,12 +116,21 @@ function renderDeclared(args: {
   }
 }
 
+function renderLoadingFallback(
+  root: Element,
+  locale: string,
+  pageMessages: PageMessages | undefined,
+): void {
+  render(h("p", { role: "status" }, pageMessageText(pageMessages, locale, "loading")), root);
+}
+
 function renderError(args: {
   root: Element;
   mod: ClientPageModule | null;
   match: ClientRouteMatch;
   error: unknown;
   imageManifest: ImageManifest | undefined;
+  pageMessages: PageMessages | undefined;
   retry(): void;
 }): void {
   const { error, match, mod, retry } = args;
@@ -237,14 +152,39 @@ function renderError(args: {
   ) {
     return;
   }
+  const loadFailedText = pageMessageText(args.pageMessages, match.locale, "loadFailed"),
+    retryText = pageMessageText(args.pageMessages, match.locale, "retry");
   render(
     h(
       "div",
       { role: "alert" },
-      h("p", null, "This page could not be loaded."),
-      h("button", { onClick: retry, type: "button" }, "Retry"),
+      h("p", null, loadFailedText),
+      h("button", { onClick: retry, type: "button" }, retryText),
     ),
     args.root,
+  );
+}
+
+async function loadOutcome(args: {
+  match: ClientRouteMatch;
+  mod: ClientPageModule;
+  signal: AbortSignal;
+  url: string;
+}): Promise<ClientLoadOutcome> {
+  const { match, mod, signal, url } = args;
+  if (mod.page?.load === undefined) {
+    return { kind: "props", props: {} };
+  }
+  const requestUrl = new URL(url, globalThis.location.href);
+  return resolveClientLoadOutcome(
+    match.route.pattern,
+    await mod.page.load({
+      locale: match.locale,
+      params: match.params,
+      pathname: match.pathname,
+      searchParams: requestUrl.searchParams,
+      signal,
+    }),
   );
 }
 
@@ -272,6 +212,7 @@ export function createClientPageRenderer(options: ClientPageRendererOptions): Cl
     const src = match.route.src as string;
     let mod: ClientPageModule | null = null;
     options.root.setAttribute("aria-busy", "true");
+    renderLoadingFallback(options.root, match.locale, options.pageMessages);
     try {
       const imported = await importModule(retryCount === 0 ? src : `${src}?retry=${retryCount}`);
       if (mine !== generation) {
@@ -292,22 +233,9 @@ export function createClientPageRenderer(options: ClientPageRendererOptions): Cl
           root: options.root,
         })
       ) {
-        render(null, options.root);
+        renderLoadingFallback(options.root, match.locale, options.pageMessages);
       }
-      const url = new URL(showOptions.url, globalThis.location.href);
-      const outcome =
-        mod.page?.load === undefined
-          ? { kind: "props" as const, props: {} }
-          : resolveClientLoadOutcome(
-              match.route.pattern,
-              await mod.page.load({
-                locale: match.locale,
-                params: match.params,
-                pathname: match.pathname,
-                searchParams: url.searchParams,
-                signal,
-              }),
-            );
+      const outcome = await loadOutcome({ match, mod, signal, url: showOptions.url });
       if (mine !== generation) {
         return;
       }
@@ -326,9 +254,12 @@ export function createClientPageRenderer(options: ClientPageRendererOptions): Cl
             root: options.root,
           })
         ) {
-          return;
+          const notFoundText = pageMessageText(options.pageMessages, match.locale, "notFound");
+          render(h("main", null, h("h1", null, notFoundText)), options.root);
         }
-        render(h("div", null, h("p", null, "not found")), options.root);
+        if (showOptions.focus === true) {
+          focusRendered(options.root, "page");
+        }
         return;
       }
       const props = { ...outcome.props, ...baseProps };
@@ -337,6 +268,9 @@ export function createClientPageRenderer(options: ClientPageRendererOptions): Cl
         resolveMeta(mod, props, match.route.pattern),
       );
       renderWithManifest(h(mod.default, props), options.root, options.imageManifest);
+      if (showOptions.focus === true) {
+        focusRendered(options.root, "page");
+      }
     } catch (error) {
       if (mine !== generation) {
         return;
@@ -344,15 +278,21 @@ export function createClientPageRenderer(options: ClientPageRendererOptions): Cl
       renderError({
         error,
         imageManifest: options.imageManifest,
+        pageMessages: options.pageMessages,
         root: options.root,
         match,
         mod,
         retry: () => {
-          show(match, showOptions, retryCount + 1).catch((retryError: unknown) => {
-            console.error(retryError);
-          });
+          show(match, { ...showOptions, focus: true }, retryCount + 1).catch(
+            (retryError: unknown) => {
+              console.error(retryError);
+            },
+          );
         },
       });
+      if (showOptions.focus === true) {
+        focusRendered(options.root, "error");
+      }
     } finally {
       if (mine === generation) {
         options.root.removeAttribute("aria-busy");

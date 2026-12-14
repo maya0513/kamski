@@ -177,6 +177,7 @@ export async function writeServerEntry(args: {
   openapi: OpenApiOptions | null;
   dev?: boolean | undefined;
   pageCacheGeneration?: string | undefined;
+  pageMessages?: GeneratedPageMessages | undefined;
 }): Promise<string> {
   const serverEntry = join(args.workDir, "internal", "entry-server.tsx"),
     source = serverEntrySource({
@@ -198,6 +199,7 @@ export async function writeServerEntry(args: {
       openapi: args.openapi,
       pageCacheFile: join(args.workDir, "page-cache.ts"),
       pageCacheGeneration: args.pageCacheGeneration ?? pageCacheGenerationId(),
+      pageMessages: args.pageMessages,
       pages: args.pages,
       i18n:
         args.config.i18n === undefined

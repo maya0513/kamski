@@ -43,3 +43,9 @@ export { assertServerDeclaration } from "./server-declaration.ts";
 export { deserialize, serialize } from "./serializer.ts";
 export { mountIslands } from "./client/islands.ts";
 export { installClientNavigation } from "./client/navigation.ts";
+export {
+  pageMessageText,
+  standardPageMessages,
+  type PageMessageKey,
+  type PageMessages,
+} from "./client/page-messages.ts";

@@ -145,3 +145,102 @@ describe("createFormControls", () => {
     await expect(submitCoerceForm("12.5")).resolves.toEqual({ len: "12.5", need: "", title: "T" });
   });
 });
+
+describe("form submission state and error wiring", () => {
+  it("ignores a second submit while one is pending and disables submit controls", async () => {
+    document.body.innerHTML =
+      '<form><input name="title" value="T"><button type="submit">Save</button>' +
+      '<input type="submit" value="Send" disabled></form>';
+    const form = formElement(),
+      controls = createFormControls({ title: { required: true } });
+    let resolveSubmit!: () => void;
+    const onSubmit = vi.fn(
+      async (): Promise<void> =>
+        new Promise<void>((resolve) => {
+          resolveSubmit = resolve;
+        }),
+    );
+    controls.bind(form, { onError: vi.fn(), onSubmit });
+    submit(form);
+    submit(form);
+    await flush();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(form.getAttribute("aria-busy")).toBe("true");
+    const [button, input] = [
+      ...form.querySelectorAll<HTMLButtonElement | HTMLInputElement>(
+        'button[type="submit"], input[type="submit"]',
+      ),
+    ];
+    expect(button?.disabled).toBe(true);
+    expect(input?.disabled).toBe(true);
+    resolveSubmit();
+    await flush();
+    expect(form.hasAttribute("aria-busy")).toBe(false);
+    expect(button?.disabled).toBe(false);
+    expect(input?.disabled).toBe(true);
+    submit(form);
+    await flush();
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+    resolveSubmit();
+    await flush();
+  });
+
+  it("wires error text to controls with describedby, invalid, and focus", async () => {
+    document.body.innerHTML =
+      '<form><input name="title" value="" aria-describedby="hint"><p id="hint">Hint</p>' +
+      '<p data-kamski-error-for="title"></p><p data-kamski-error-for="title"></p>' +
+      '<input name="note" value="">' +
+      '<p id="note-error" role="status" data-kamski-error-for="note"></p>' +
+      '<button type="submit">Save</button></form>';
+    const form = formElement(),
+      controls = createFormControls({
+        note: { required: true },
+        title: { required: true },
+      });
+    let attempt = 0;
+    controls.bind(form, {
+      onError: vi.fn(),
+      onSubmit: () => {
+        attempt += 1;
+        if (attempt === 1) {
+          throw new ValidationError(
+            [
+              {
+                code: "required",
+                message: "title is required",
+                path: ["body", "title"],
+              },
+              { code: "required", message: "note is required", path: ["body", "note"] },
+            ],
+            { error: "validation_failed", issues: [] },
+          );
+        }
+      },
+    });
+    const titleErrors = [...form.querySelectorAll<HTMLElement>('[data-kamski-error-for="title"]')],
+      [titleError] = titleErrors,
+      noteError = form.querySelector<HTMLElement>('[data-kamski-error-for="note"]'),
+      title = form.querySelector<HTMLInputElement>('[name="title"]'),
+      note = form.querySelector<HTMLInputElement>('[name="note"]');
+    expect(titleError?.id).toMatch(/^kamski-error-title-/u);
+    expect(titleError?.getAttribute("role")).toBe("alert");
+    expect(noteError?.id).toBe("note-error");
+    expect(noteError?.getAttribute("role")).toBe("status");
+    submit(form);
+    await flush();
+    expect(titleError?.textContent).toBe("title is required");
+    expect(title?.getAttribute("aria-invalid")).toBe("true");
+    expect(titleErrors[1]?.textContent).toBe("title is required");
+    expect(title?.getAttribute("aria-describedby")).toBe(
+      `hint ${titleErrors[0]?.id} ${titleErrors[1]?.id}`,
+    );
+    expect(note?.getAttribute("aria-describedby")).toBe("note-error");
+    expect(document.activeElement).toBe(title);
+    submit(form);
+    await flush();
+    expect(titleError?.textContent).toBe("");
+    expect(title?.hasAttribute("aria-invalid")).toBe(false);
+    expect(title?.getAttribute("aria-describedby")).toBe("hint");
+    expect(note?.hasAttribute("aria-describedby")).toBe(false);
+  });
+});

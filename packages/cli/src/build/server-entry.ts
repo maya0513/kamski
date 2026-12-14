@@ -51,6 +51,7 @@ interface ServerEntrySourceArgs {
   serverFile: string | null;
   dev?: boolean | undefined;
   pageCacheGeneration?: string;
+  pageMessages?: GeneratedPageMessages | undefined;
   feedsFiles?: string[];
   feedsAbsDir?: string;
   imagesManifestFile?: string;
@@ -176,7 +177,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     "  endpointCount: endpointList.length,",
     "  hasLoad,",
     "};",
-    ...renderFunctionsSource(args.appFile !== null),
+    ...renderFunctionsSource(args.appFile !== null, args.pageMessages),
     ...runtimeFunctionsSource(),
   ];
   return lines.join("\n");

@@ -36,4 +36,8 @@ export default {
   status: "Status",
   statusIntro:
     "The booking desk at a glance. This page renders on the server and refreshes its cache when a booking changes.",
+  "page.loadFailed": "This page could not be loaded.",
+  "page.loading": "Loading…",
+  "page.notFound": "404 — no such hall",
+  "page.retry": "Retry",
 };

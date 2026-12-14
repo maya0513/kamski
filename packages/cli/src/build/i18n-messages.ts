@@ -182,6 +182,40 @@ export function validationMessagesFromDictionaries(args: {
       };
 }
 
+export interface GeneratedPageMessages {
+  defaultLocale: string;
+  messages: Record<string, Record<string, string>>;
+}
+
+const PAGE_MESSAGE_KEYS = ["loadFailed", "loading", "notFound", "retry"] as const;
+
+export function pageMessagesFromDictionaries(args: {
+  config: ResolvedI18nConfig;
+  dictionaries: MessageDictionaries;
+}): GeneratedPageMessages | undefined {
+  const messages: Record<string, Record<string, string>> = {};
+  for (const locale of args.config.locales) {
+    const dictionary = args.dictionaries[locale] ?? {},
+      entries: Record<string, string> = {};
+    const overrides = Object.entries(dictionary).filter(([key]) => key.startsWith("page."));
+    for (const [key, value] of overrides) {
+      const name = key.slice("page.".length);
+      if (!(PAGE_MESSAGE_KEYS as readonly string[]).includes(name)) {
+        throw new Error(
+          `kamski i18n: message ${JSON.stringify(key)} for locale ${locale} names an unknown page message: the name after "page." is one of ${PAGE_MESSAGE_KEYS.join(", ")}`,
+        );
+      }
+      entries[name] = value;
+    }
+    if (Object.keys(entries).length > 0) {
+      messages[locale] = entries;
+    }
+  }
+  return Object.keys(messages).length === 0
+    ? undefined
+    : { defaultLocale: args.config.defaultLocale, messages };
+}
+
 const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".md"]);
 
 export async function unusedMessageNotes(args: {
@@ -236,7 +270,11 @@ export async function generateI18nModule(args: {
   alias: FrameworkAlias[];
   buildBundle: ContentBundleBuilder;
   config: KamskiConfig;
-}): Promise<{ notes: string[]; validationMessages?: GeneratedValidationMessages }> {
+}): Promise<{
+  notes: string[];
+  pageMessages?: GeneratedPageMessages;
+  validationMessages?: GeneratedValidationMessages;
+}> {
   const target = join(args.workDir, "i18n.ts");
   if (args.config.i18n === undefined) {
     await writeFileWithDirs(target, emptyI18nModuleSource());
@@ -255,8 +293,16 @@ export async function generateI18nModule(args: {
   ];
   await writeFileWithDirs(target, i18nModuleSource({ config: args.config.i18n, dictionaries }));
   const validationMessages = validationMessagesFromDictionaries({
-    config: args.config.i18n,
-    dictionaries,
-  });
-  return validationMessages === undefined ? { notes } : { notes, validationMessages };
+      config: args.config.i18n,
+      dictionaries,
+    }),
+    pageMessages = pageMessagesFromDictionaries({
+      config: args.config.i18n,
+      dictionaries,
+    });
+  return {
+    notes,
+    ...(pageMessages === undefined ? {} : { pageMessages }),
+    ...(validationMessages === undefined ? {} : { validationMessages }),
+  };
 }

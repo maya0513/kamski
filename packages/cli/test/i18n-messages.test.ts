@@ -248,3 +248,72 @@ describe("generateI18nModule validation messages", () => {
     });
   });
 });
+
+describe("pageMessagesFromDictionaries", () => {
+  it("extracts page overrides per locale", async () => {
+    const { pageMessagesFromDictionaries } = await import("../src/build/i18n-messages.ts");
+    expect(
+      pageMessagesFromDictionaries({
+        config,
+        dictionaries: {
+          en: { greeting: "hi", "page.loading": "Please wait" },
+          ja: { greeting: "やあ", "page.retry": "再試行" },
+        },
+      }),
+    ).toEqual({
+      defaultLocale: "en",
+      messages: { en: { loading: "Please wait" }, ja: { retry: "再試行" } },
+    });
+    expect(
+      pageMessagesFromDictionaries({
+        config,
+        dictionaries: { en: { greeting: "hi" }, ja: { greeting: "やあ" } },
+      }),
+    ).toBeUndefined();
+    expect(
+      pageMessagesFromDictionaries({
+        config,
+        dictionaries: { en: { "page.loading": "Please wait" } },
+      }),
+    ).toEqual({ defaultLocale: "en", messages: { en: { loading: "Please wait" } } });
+  });
+
+  it("rejects an unknown page message", async () => {
+    const { pageMessagesFromDictionaries } = await import("../src/build/i18n-messages.ts");
+    expect(() =>
+      pageMessagesFromDictionaries({
+        config,
+        dictionaries: { en: {}, ja: { "page.loadng": "x" } },
+      }),
+    ).toThrow("unknown page message");
+  });
+
+  it("keeps page keys out of the unused-message notes", async () => {
+    const root = await appRoot({});
+    expect(
+      await unusedMessageNotes({
+        config: resolveConfig({ i18n: { locales: ["en", "ja"] }, title: "x" }),
+        dictionaries: { en: { "page.loading": "Please wait" } },
+        root,
+      }),
+    ).toEqual([]);
+  });
+
+  it("returns the page overrides beside the notes", async () => {
+    const root = await appRoot({
+      "en.json": JSON.stringify({ greeting: "hi", "page.loading": "Please wait" }),
+      "ja.json": JSON.stringify({ greeting: "やあ", "page.loading": "読み込み中" }),
+    });
+    const result = await generateI18nModule({
+      alias: [],
+      buildBundle: bundleOk,
+      config: resolveConfig({ i18n: { locales: ["en", "ja"] }, title: "x" }),
+      root,
+      workDir: join(root, "work"),
+    });
+    expect(result.pageMessages).toEqual({
+      defaultLocale: "en",
+      messages: { en: { loading: "Please wait" }, ja: { loading: "読み込み中" } },
+    });
+  });
+});

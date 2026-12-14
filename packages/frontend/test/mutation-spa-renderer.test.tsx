@@ -149,7 +149,7 @@ describe("client page renderer loading and retry", () => {
     expect(root.textContent).toContain("stale");
     const shown = pending.show(rendererMatch(), { onRedirect: vi.fn(), url: "/app/items/7" });
     await flush();
-    expect(root.textContent).toBe("");
+    expect(root.textContent).toBe("Loading…");
     release?.({});
     await shown;
     await initial.show(rendererMatch(), { onRedirect: vi.fn(), url: "/app/items/7" });
@@ -175,7 +175,7 @@ describe("client page renderer loading and retry", () => {
       url: "/app/items/7",
     });
     await flush();
-    expect(root.textContent).toBe("");
+    expect(root.textContent).toBe("Loading…");
     releaseSecond?.({});
     await shownSecond;
     const srcs: string[] = [];

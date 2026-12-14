@@ -123,7 +123,7 @@ function checkLocaleDictionary(args: {
   for (const key of Object.keys(defaultDictionary).toSorted()) {
     const entry = dictionary[key];
     if (entry === undefined) {
-      if (!key.startsWith("validation.")) {
+      if (!isFrameworkMessageKey(key)) {
         const message = `kamski i18n: missing translation ${JSON.stringify(key)} for locale ${locale}`;
         if (config.missingTranslation === "error") {
           throw new Error(message);
@@ -135,7 +135,7 @@ function checkLocaleDictionary(args: {
     }
   }
   for (const key of Object.keys(dictionary).toSorted()) {
-    if (defaultDictionary[key] === undefined && key.startsWith("validation.")) {
+    if (defaultDictionary[key] === undefined && isFrameworkMessageKey(key)) {
       if (config.messageFormat === "icu") {
         parseIcuMessage(String(dictionary[key]));
       }

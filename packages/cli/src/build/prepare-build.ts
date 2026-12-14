@@ -57,6 +57,7 @@ export interface PreparedBuildInputs {
   serverEntry: string;
   contentDirs: string[];
   notes: string[];
+  pageMessages?: GeneratedPageMessages | undefined;
 }
 
 export async function prepareBuildInputs(args: {
@@ -122,24 +123,26 @@ export async function prepareBuildInputs(args: {
     await buildServerBundle({ alias: bundleAlias, entry, outDir: bundleOutDir, root });
   };
   const discoveryAlias = alias;
-  const [{ contentDirs, notes: contentNotes }, { notes: i18nNotes, validationMessages }] =
-    await Promise.all([
-      generateContentModule({
-        alias: discoveryAlias,
-        contentFile: config.contentFile,
-        buildBundle: bundleForDiscovery,
-        i18n: config.i18n,
-        root,
-        workDir,
-      }),
-      generateI18nModule({
-        alias: discoveryAlias,
-        buildBundle: bundleForDiscovery,
-        config,
-        root,
-        workDir,
-      }),
-    ]);
+  const [
+    { contentDirs, notes: contentNotes },
+    { notes: i18nNotes, pageMessages, validationMessages },
+  ] = await Promise.all([
+    generateContentModule({
+      alias: discoveryAlias,
+      contentFile: config.contentFile,
+      buildBundle: bundleForDiscovery,
+      i18n: config.i18n,
+      root,
+      workDir,
+    }),
+    generateI18nModule({
+      alias: discoveryAlias,
+      buildBundle: bundleForDiscovery,
+      config,
+      root,
+      workDir,
+    }),
+  ]);
   const [variantPairs, images, , bodyNotes] = await Promise.all([
     prepareWorkersVariants({ config, root, workDir }),
     generateImages({
@@ -173,6 +176,7 @@ export async function prepareBuildInputs(args: {
     manifest,
     openapi: args.includeOpenApi ? openapiArg(config) : null,
     pageCacheGeneration: args.pageCacheGeneration,
+    pageMessages,
     pages: manifest.routes,
     root,
     workDir,
@@ -188,6 +192,7 @@ export async function prepareBuildInputs(args: {
     contentDirs,
     manifest,
     notes: [...contentNotes, ...i18nNotes, ...bodyNotes],
+    pageMessages,
     serverEntry,
     variantPairs,
   };

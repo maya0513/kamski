@@ -260,3 +260,31 @@ describe("validation message dictionary keys", () => {
     ).toEqual([]);
   });
 });
+
+describe("page message dictionary keys", () => {
+  it("accepts partial page overrides in any locale", () => {
+    const config = validateI18nConfig({ locales: ["en", "ja"] }, "en");
+    expect(
+      checkDictionaries({
+        config,
+        dictionaries: {
+          en: { greeting: "Hello", "page.loading": "Please wait" },
+          ja: { greeting: "こんにちは", "page.retry": "再試行" },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("parses page overrides as ICU messages under the icu format", () => {
+    const config = validateI18nConfig({ locales: ["en", "ja"], messageFormat: "icu" }, "en");
+    expect(() =>
+      checkDictionaries({
+        config,
+        dictionaries: {
+          en: { greeting: "Hello" },
+          ja: { greeting: "こんにちは", "page.loading": "{field" },
+        },
+      }),
+    ).toThrow("invalid message");
+  });
+});

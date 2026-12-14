@@ -5,7 +5,7 @@ The `kamski` command, `@kamski-js/cli`. It scaffolds apps and orchestrates the b
 ## Essentials
 
 - `kamski new <name>` scaffolds a full app: core, backend, and frontend as dependencies and this package as a devDependency, so the `kamski` command is available in the app.
-- `kamski build` bundles the app, renders SSG pages, generates the typed client, content and i18n modules, images, sitemap and feeds, and the Cloudflare output under `.kamski/internal/cloudflare/`.
+- `kamski build` bundles the app, renders SSG pages, generates the typed client, content and i18n modules, images, sitemap and feeds, and the Cloudflare output under `.kamski/internal/cloudflare/`. The build collects the partial `validation.<code>` and `page.<name>` dictionary overrides, reports an unknown validation code or page text as a build error, and carries the page texts into the generated loader and server shell for the standard SPA page states.
 - `kamski dev` serves the app per request with HMR for island edits and reloads for everything else. `kamski start` serves the last build. `kamski check` reports whether `.kamski/client.ts` matches the endpoint declarations.
 - The programmatic entry points are the package index (`buildApp`, `checkAppClient`, `main`, `scaffoldProject`, `startDevServer`, `kamskiPlugin`) and the `./build`, `./dev`, and `./vite` subpaths. The Vite plugin is `kamskiPlugin` from `@kamski-js/cli/vite`.
 

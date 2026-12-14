@@ -1,12 +1,5 @@
-import { defineLayout, type LayoutProps } from "@kamski-js/frontend";
-import { PageError, PageLoading, PageNotFound } from "../components/PageStates.tsx";
+import type { LayoutProps } from "@kamski-js/frontend";
 import { localizedPath, locales, t, unlocalizedPath, type Locale } from "../.kamski/i18n.ts";
-
-export const layout = defineLayout<Locale>({
-  error: PageError,
-  loading: PageLoading,
-  notFound: PageNotFound,
-});
 
 export default function SiteLayout(props: LayoutProps<Locale>) {
   const locale = props.locale;

@@ -170,7 +170,8 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       declarations: serverModule.pageDeclarations,
       layoutDeclarations: serverModule.layoutDeclarations,
       layouts: manifest.layouts,
-      pages,
+      pageMessages: prepared.pageMessages,
+      pages: manifest.routes,
     });
   const [{ routes, skipped, notes, feedOutputs }, loaderSrc] = await Promise.all([
     renderPagesAndFeeds(serverModule, config),

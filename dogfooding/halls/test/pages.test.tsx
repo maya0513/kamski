@@ -96,26 +96,6 @@ describe("static and server pages", () => {
     );
     expect(appLayout).toContain("ホール一覧");
   });
-
-  it("renders loading and error states with retry", () => {
-    expect(renderToString(h(PageLoading, { locale: "en", params: {}, pathname: "/x" }))).toContain(
-      "Loading",
-    );
-    const retry = vi.fn();
-    const { container, unmount } = mountPage(
-      h(PageError, {
-        error: new Error("offline"),
-        locale: "en",
-        params: {},
-        pathname: "/x",
-        retry,
-      }),
-    );
-    expect(container.textContent).toContain("could not be loaded");
-    container.querySelector("button")?.click();
-    expect(retry).toHaveBeenCalled();
-    unmount();
-  });
 });
 
 describe("page titles", () => {
@@ -217,15 +197,10 @@ describe("client page loads", () => {
     ).toEqual({ locale: "en", next: "/app/halls" });
   });
 
-  it("declares page states once on the root layout", () => {
-    expect(siteLayout).toEqual({
-      error: PageError,
-      loading: PageLoading,
-      notFound: PageNotFound,
-    });
-    expect(
-      renderToString(h(PageNotFound, { locale: "ja", params: {}, pathname: "/ja/x" })),
-    ).toContain("404 — そのホールはありません");
+  it("carries the page state texts in the dictionaries", () => {
+    expect(enMessages["page.loading"]).toBe("Loading…");
+    expect(enMessages["page.retry"]).toBe("Retry");
+    expect(jaMessages["page.notFound"]).toBe("404 — そのホールはありません");
     expect(statusPage.sitemap).toBe(true);
     expect(hallsPage.sitemap).toBe(true);
     expect(hallPage.sitemap).toEqual(["/app/halls/willow", "/app/halls/cedar", "/app/halls/maple"]);

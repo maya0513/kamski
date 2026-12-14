@@ -1,5 +1,9 @@
-export function renderFunctionsSource(hasAppShell: boolean): string[] {
+export function renderFunctionsSource(
+  hasAppShell: boolean,
+  pageMessages?: { defaultLocale: string; messages: Record<string, Record<string, string>> },
+): string[] {
   return [
+    `const pageMessages: PageMessages | undefined = ${pageMessages === undefined ? "undefined" : JSON.stringify(pageMessages)};`,
     "function clientLoadingComponent(mod: RouteModule, layoutChain: string[]): ComponentType<LoadingProps> | undefined {",
     "  if (mod.loading !== undefined) return mod.loading;",
     "  for (const layoutPattern of layoutChain) {",
@@ -35,7 +39,8 @@ export function renderFunctionsSource(hasAppShell: boolean): string[] {
     "): { title: string; meta: PageMeta | undefined; node: VNode<any> } {",
     "  const layoutChain = layoutChains.get(pattern)!;",
     "  const loading = clientRoot === true ? clientLoadingComponent(mod, layoutChain) : undefined;",
-    '  const composed = clientRoot === true ? { content: h("div", { "aria-busy": "true", "data-kamski-client-root": "" }, loading === undefined ? null : h(loading, { locale, params, pathname: unlocalizedPath(config, pathname) })), slots: {} } : composePage(mod.default, { ...props, params, locale, pathname, ...(request === undefined ? {} : { request }) }, layoutChain.length > 0);',
+    '  const loadingNode = loading === undefined ? h("p", { role: "status" }, pageMessageText(pageMessages, locale, "loading")) : h(loading, { locale, params, pathname: unlocalizedPath(config, pathname) });',
+    '  const composed = clientRoot === true ? { content: h("div", { "aria-busy": "true", "data-kamski-client-root": "" }, loadingNode), slots: {} } : composePage(mod.default, { ...props, params, locale, pathname, ...(request === undefined ? {} : { request }) }, layoutChain.length > 0);',
     "  // ページと layout で props の型が異なるため、合成中の型は VNode<any> に緩める。",
     "  let content: VNode<any> = composed.content;",
     "  for (const layoutPattern of layoutChain) {",

@@ -121,6 +121,13 @@ function showValidationErrors(form: HTMLFormElement, issues: readonly Validation
       `kamski: the form has no error display element for field(s) ${list} declared by the endpoint; their validation error(s) cannot be shown: ${details}`,
     );
   }
+  for (const field of byField.keys()) {
+    const [first] = controlsNamed(form, field);
+    if (first instanceof HTMLElement) {
+      first.focus({ preventScroll: true });
+      break;
+    }
+  }
 }
 
 function warnMissingRequiredFields(

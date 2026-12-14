@@ -3,6 +3,7 @@ import {
   decideNavigation,
   type NavigationDecision,
   fetchNavigationHtml,
+  focusElement,
   sanitizeDocument,
   saveScroll,
   syncAlternateLinks,
@@ -17,27 +18,10 @@ import {
   type ClientRouteMatch,
 } from "./route-table.ts";
 import type { ImageManifest } from "../render/image.ts";
+import type { PageMessages } from "./page-messages.ts";
 import { createClientPageRenderer, type ClientPageRenderer } from "./spa.ts";
 
-export interface NavigateOptions {
-  replace?: boolean;
-}
-
-export function navigate(url: string, options?: NavigateOptions): void {
-  const handled = !globalThis.dispatchEvent(
-    new CustomEvent("kamski:navigate", {
-      cancelable: true,
-      detail: { replace: options?.replace === true, url },
-    }),
-  );
-  if (!handled) {
-    if (options?.replace === true) {
-      globalThis.location.replace(url);
-    } else {
-      globalThis.location.assign(url);
-    }
-  }
-}
+export { navigate, type NavigateOptions } from "./navigation-dom.ts";
 
 export type NavigationFetchHtml = (url: string) => Promise<string>;
 export type NavigationRemount = (url: string) => void;
@@ -53,6 +37,7 @@ export interface ClientNavigationOptions {
   title?: string | undefined;
   imageManifest?: ImageManifest | undefined;
   importModule?: ((src: string) => Promise<unknown>) | undefined;
+  pageMessages?: PageMessages | undefined;
 }
 
 interface NavigationState {
@@ -98,6 +83,7 @@ function resolveTarget(ctx: NavigationContext, url: URL): ResolvedTarget {
 }
 
 interface SpaTransition {
+  focus: boolean;
   match: ClientRouteMatch;
   mode: "push" | "replace" | "pop";
   restore?: number | undefined;
@@ -123,6 +109,7 @@ function navigateSpa(ctx: NavigationContext, transition: SpaTransition): void {
   }
   ctx.renderer
     .show(match, {
+      focus: transition.focus,
       onRedirect: (redirectUrl: string): void => {
         const resolved = new URL(redirectUrl, globalThis.location.href);
         if (resolved.origin !== globalThis.location.origin) {
@@ -132,7 +119,7 @@ function navigateSpa(ctx: NavigationContext, transition: SpaTransition): void {
         const target = matchFor(ctx, resolved.pathname),
           path = `${resolved.pathname}${resolved.search}${resolved.hash}`;
         if (target !== null && sameSpaScope(match, target)) {
-          navigateSpa(ctx, { match: target, mode: "replace", url: path });
+          navigateSpa(ctx, { focus: true, match: target, mode: "replace", url: path });
         } else {
           ctx.fallback(path);
         }
@@ -181,6 +168,10 @@ async function swapDocument(ctx: NavigationContext, request: SwapRequest): Promi
     ctx.state.currentMatch = matchFor(ctx, new URL(url, globalThis.location.href).pathname);
     scrollFor(url, push ? undefined : restore);
     ctx.remount(url);
+    const heading = document.body.querySelector<HTMLElement>("h1");
+    if (heading !== null) {
+      focusElement(heading);
+    }
     return true;
   } catch {
     return false;
@@ -247,7 +238,12 @@ function createHandlers(ctx: NavigationContext): NavigationHandlers {
     }
     event.preventDefault();
     if (decision === "spa") {
-      navigateSpa(ctx, { match: target as ClientRouteMatch, mode: "push", url: path });
+      navigateSpa(ctx, {
+        focus: true,
+        match: target as ClientRouteMatch,
+        mode: "push",
+        url: path,
+      });
     } else {
       startClientNavigation(ctx, { push: true, url: path });
     }
@@ -278,7 +274,13 @@ function createHandlers(ctx: NavigationContext): NavigationHandlers {
       decision = decide(ctx, target),
       restore = scrollFromState(event.state);
     if (decision === "spa") {
-      navigateSpa(ctx, { match: target as ClientRouteMatch, mode: "pop", restore, url: path });
+      navigateSpa(ctx, {
+        focus: true,
+        match: target as ClientRouteMatch,
+        mode: "pop",
+        restore,
+        url: path,
+      });
     } else if (decision === "client") {
       startClientNavigation(ctx, { push: false, restore, url: path });
     } else {
@@ -297,6 +299,7 @@ function createHandlers(ctx: NavigationContext): NavigationHandlers {
     const { decision, path, target } = resolveTarget(ctx, url);
     if (decision === "spa") {
       navigateSpa(ctx, {
+        focus: true,
         match: target as ClientRouteMatch,
         mode: detail.replace ? "replace" : "push",
         url: path,
@@ -350,6 +353,7 @@ function createContext(options?: ClientNavigationOptions): NavigationContext {
               defaultTitle: options?.title ?? document.title,
               imageManifest: options?.imageManifest,
               importModule: options?.importModule,
+              pageMessages: options?.pageMessages,
               root,
             }),
       routes: options?.routes,
@@ -378,6 +382,7 @@ export function installClientNavigation(options?: ClientNavigationOptions): () =
   if (ctx.renderer !== null && currentMatch?.route.render === "client") {
     const here = globalThis.location;
     navigateSpa(ctx, {
+      focus: false,
       match: currentMatch,
       mode: "replace",
       url: `${here.pathname}${here.search}${here.hash}`,

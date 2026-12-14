@@ -49,6 +49,7 @@ export function clientLoaderPlan(args: {
   layouts: readonly { pattern: string; file: string }[];
   declarations: Readonly<Record<string, PageDeclarationSummary>>;
   layoutDeclarations?: Readonly<Record<string, boolean>> | undefined;
+  pageMessages?: GeneratedPageMessages | undefined;
 }): ClientLoaderPlan {
   const layoutPatterns = args.layouts.map((layout) => layout.pattern),
     routes = clientRouteTable({
@@ -90,6 +91,7 @@ export function clientLoaderPlan(args: {
                 },
               }),
           lang: args.config.lang,
+          ...(args.pageMessages === undefined ? {} : { pageMessages: args.pageMessages }),
           routes,
           title: args.config.title,
         }

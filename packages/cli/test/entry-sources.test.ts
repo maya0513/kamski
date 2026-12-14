@@ -220,6 +220,18 @@ describe("loaderEntrySource", () => {
     );
   });
 
+  it("carries the page messages when declared", () => {
+    const source = loaderEntrySource("/fw/client/client.ts", {
+      lang: "en",
+      pageMessages: { defaultLocale: "en", messages: { ja: { loading: "読み込み中" } } },
+      routes: [],
+      title: "App",
+    });
+    expect(source).toContain(
+      'pageMessages: {"defaultLocale":"en","messages":{"ja":{"loading":"読み込み中"}}}',
+    );
+  });
+
   it("passes the generated image manifest to navigation and islands", () => {
     const source = loaderEntrySource("/fw/client/client.ts", {
       imageManifestFile: "/app/.kamski/images.ts",

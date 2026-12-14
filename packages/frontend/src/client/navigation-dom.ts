@@ -211,3 +211,39 @@ export function syncAlternateLinks(
     }
   }
 }
+
+export function focusElement(element: Element): void {
+  const target = element as HTMLElement;
+  if (!target.hasAttribute("tabindex")) {
+    target.setAttribute("tabindex", "-1");
+  }
+  target.focus({ preventScroll: true });
+}
+
+export function focusRendered(root: Element, kind: "error" | "page"): void {
+  const target =
+    (kind === "error" ? root.querySelector('[role="alert"]') : null) ??
+    root.querySelector("h1") ??
+    root;
+  focusElement(target);
+}
+
+export interface NavigateOptions {
+  replace?: boolean;
+}
+
+export function navigate(url: string, options?: NavigateOptions): void {
+  const handled = !globalThis.dispatchEvent(
+    new CustomEvent("kamski:navigate", {
+      cancelable: true,
+      detail: { replace: options?.replace === true, url },
+    }),
+  );
+  if (!handled) {
+    if (options?.replace === true) {
+      globalThis.location.replace(url);
+    } else {
+      globalThis.location.assign(url);
+    }
+  }
+}

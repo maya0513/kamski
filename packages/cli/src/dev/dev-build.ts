@@ -54,6 +54,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       islandsAbs,
       manifest,
       notes,
+      pageMessages,
       serverEntry,
     } = prepared;
     for (const note of notes) {
@@ -82,6 +83,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
         declarations: mod.pageDeclarations,
         layoutDeclarations: mod.layoutDeclarations,
         layouts: manifest.layouts,
+        pageMessages,
         pages: manifest.routes,
       }),
       expectedEntries = new Set([
