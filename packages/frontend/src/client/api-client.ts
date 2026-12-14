@@ -173,7 +173,8 @@ export function clearCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE_NAME): v
   if (typeof document === "undefined") {
     return;
   }
-  document.cookie = `${cookieName}=; Max-Age=0; Path=/`;
+  const secure = /^__(?:host|secure)-/iu.test(cookieName) ? "; Secure" : "";
+  document.cookie = `${cookieName}=; Max-Age=0; Path=/${secure}`;
 }
 
 function appendFormValue(data: FormData, name: string, value: unknown): void {

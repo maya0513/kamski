@@ -1,18 +1,18 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { clearCsrfToken, isSafeReturnPath, readCsrfToken } from "@kamski-js/frontend/client";
+import { clearCsrfToken, navigate, readCsrfToken } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { apiClient } from "../lib/api.ts";
 
 const formControls = apiClient().form("POST /api/login");
 
-export function LoginForm() {
+export function LoginForm(props: { next?: string }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState("");
   const [signedIn, setSignedIn] = useState(() => readCsrfToken() !== null);
   const fields = formControls.fields;
 
   useEffect(() => {
-    return formControls.bind(formRef.current as HTMLFormElement, {
+    return formControls.bind(formRef.current, {
       onError: (error) => {
         const client = apiClient();
         if (client.isDeclaredError("POST /api/login", error)) {

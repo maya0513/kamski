@@ -62,6 +62,13 @@ describe("clearCsrfToken", () => {
     expect(readCsrfToken()).toBe("default-tok");
   });
 
+  it("clears a __Host- cookie with the Secure attribute its prefix requires", () => {
+    document.cookie = "__Host-kamski_csrf=tok; Path=/; Secure";
+    expect(readCsrfToken("__Host-kamski_csrf")).toBe("tok");
+    clearCsrfToken("__Host-kamski_csrf");
+    expect(readCsrfToken("__Host-kamski_csrf")).toBeNull();
+  });
+
   it("leaves other cookies in place", () => {
     document.cookie = "other=zzz; Path=/";
     document.cookie = "kamski_csrf=abc; Path=/";

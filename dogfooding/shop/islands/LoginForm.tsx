@@ -1,33 +1,32 @@
 import { defineIsland } from "@kamski-js/frontend";
-import { clearCsrfToken, isSafeReturnPath, readCsrfToken } from "@kamski-js/frontend/client";
+import { clearCsrfToken, navigate, readCsrfToken } from "@kamski-js/frontend/client";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { apiClient } from "../lib/api.ts";
 
 const formControls = apiClient().form("POST /api/login");
 
-export function LoginForm() {
+export function LoginForm(props: { next?: string }) {
   const formRef = useRef<HTMLFormElement>(null);
   const [message, setMessage] = useState("");
   const [signedIn, setSignedIn] = useState(() => readCsrfToken() !== null);
   const fields = formControls.fields;
 
   useEffect(() => {
-    return formControls.bind(formRef.current as HTMLFormElement, {
+    return formControls.bind(formRef.current, {
       onError: () => {
         setMessage("Sign in failed. Check your email and password.");
       },
       onSubmit: async (values) => {
         const output = await apiClient().request("POST /api/login", { body: values });
-        const next = new URLSearchParams(globalThis.location.search).get("next");
-        if (isSafeReturnPath(next)) {
-          globalThis.location.assign(next);
+        if (props.next !== undefined && props.next !== "") {
+          navigate(props.next);
           return;
         }
         setSignedIn(true);
         setMessage(`Signed in as ${output.name} (${output.role}).`);
       },
     });
-  }, []);
+  }, [props.next]);
 
   const signOut = async (): Promise<void> => {
     try {
