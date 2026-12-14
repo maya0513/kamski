@@ -31,25 +31,65 @@ export function decideNavigation(
   return "document";
 }
 
-export function sanitizeDocument(doc: Document): void {
-  for (const el of doc.querySelectorAll("script[src], iframe, object, embed, base")) {
-    el.remove();
+const REMOVED_TAGS: ReadonlySet<string> = new Set([
+  "BASE",
+  "EMBED",
+  "IFRAME",
+  "OBJECT",
+  "base",
+  "embed",
+  "iframe",
+  "object",
+]);
+
+function isUnsafeUrl(raw: string): boolean {
+  let start = 0;
+  while (start < raw.length && (raw.codePointAt(start) as number) <= 32) {
+    start += 1;
   }
+  const first = raw.codePointAt(start) ?? 0;
+  if (
+    first !== 106 &&
+    first !== 74 &&
+    first !== 100 &&
+    first !== 68 &&
+    !(first > 127 && raw.trimStart() !== raw)
+  ) {
+    return false;
+  }
+  const value = raw.trimStart().toLowerCase();
+  return (
+    value.startsWith(`${String.fromCodePoint(106)}avascript:`) || value.startsWith("data:text/html")
+  );
+}
+
+function sanitizeAttributes(el: Element): void {
+  const attrs = el.attributes;
+  for (let i = attrs.length - 1; i >= 0; i -= 1) {
+    const attr = attrs[i] as Attr,
+      rawName = attr.name,
+      name = rawName.toLowerCase();
+    if (name.startsWith("on") || name === "srcdoc") {
+      el.removeAttribute(rawName);
+    } else if (
+      (name === "href" || name === "src" || name === "action" || name === "formaction") &&
+      isUnsafeUrl(attr.value)
+    ) {
+      el.removeAttribute(rawName);
+    }
+  }
+}
+
+export function sanitizeDocument(doc: Document): void {
   for (const el of doc.querySelectorAll("*")) {
-    for (let i = el.attributes.length - 1; i >= 0; i -= 1) {
-      const attr = el.attributes[i] as Attr,
-        name = attr.name.toLowerCase();
-      if (name.startsWith("on") || name === "srcdoc") {
-        el.removeAttribute(attr.name);
-      } else if (name === "href" || name === "src" || name === "action" || name === "formaction") {
-        const value = attr.value.trim().toLowerCase();
-        if (
-          value.startsWith(`${String.fromCodePoint(106)}avascript:`) ||
-          value.startsWith("data:text/html")
-        ) {
-          el.removeAttribute(attr.name);
-        }
-      }
+    const tag = el.tagName;
+    if (
+      REMOVED_TAGS.has(tag) ||
+      ((tag === "SCRIPT" || tag === "script") && el.hasAttribute("src"))
+    ) {
+      el.remove();
+    } else {
+      sanitizeAttributes(el);
     }
   }
 }

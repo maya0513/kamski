@@ -282,9 +282,7 @@ function createHandlers(ctx: NavigationContext): NavigationHandlers {
       ctx.fallback(url.href);
       return;
     }
-    const path = `${url.pathname}${url.search}${url.hash}`,
-      target = matchFor(ctx, url.pathname),
-      decision = decide(ctx, target);
+    const { decision, path, target } = resolveTarget(ctx, url);
     if (decision === "spa") {
       navigateSpa(ctx, {
         match: target as ClientRouteMatch,

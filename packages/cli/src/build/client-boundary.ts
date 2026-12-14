@@ -173,43 +173,40 @@ function resolvedServerOnlyReason(resolved: string, options: ClientBoundaryOptio
   return null;
 }
 
-function forbiddenReason(
-  source: string,
-  importer: string,
-  options: ClientBoundaryOptions,
-): string | null {
-  const queryAt = source.indexOf("?"),
-    bare = queryAt === -1 ? source : source.slice(0, queryAt),
-    query = queryAt === -1 ? "" : source.slice(queryAt + 1),
-    head = bare.includes("/") ? bare.slice(0, bare.indexOf("/")) : bare;
-  if (ENV_FILE.test(basename(bare))) {
+function specifierReason(bare: string, query: string, source: string): string | null {
+  const head = bare.includes("/") ? bare.slice(0, bare.indexOf("/")) : bare;
+  if ((bare.includes(".env") || bare.includes(".dev.vars")) && ENV_FILE.test(basename(bare))) {
     return "environment files stay on the server";
   }
-  if (EMBEDDING_QUERY.test(query) && CODE_FILE.test(bare)) {
+  if (query !== "" && EMBEDDING_QUERY.test(query) && CODE_FILE.test(bare)) {
     return "raw, url, and inline imports of code files embed the file contents in the browser bundle";
   }
   if (bare.startsWith("node:") || NODE_BUILTINS.has(head)) {
     return `Node.js builtin "${source}" is not available in the browser`;
   }
-  if (FORBIDDEN_SPECIFIERS.some((pattern) => pattern.test(bare))) {
+  if (
+    bare.startsWith("@kamski-js/") &&
+    FORBIDDEN_SPECIFIERS.some((pattern) => pattern.test(bare))
+  ) {
     return `"${source}" is a server-only entry point`;
   }
-  const resolved = resolveImportPath(bare, importer);
-  if (resolved === null) {
-    return null;
-  }
-  const serverOnly = resolvedServerOnlyReason(resolved, options);
+  return null;
+}
+
+function resolvedReason(resolved: string, options: ClientBoundaryOptions): string | null {
+  const prepared = preparedBoundary(options),
+    resolvedStem = stem(resolved),
+    serverOnly = resolvedServerOnlyReason(resolved, resolvedStem, prepared);
   if (serverOnly !== null) {
     return serverOnly;
   }
-  if (isInside(resolved, options.endpointsAbsDir)) {
+  if (resolved === options.endpointsAbsDir || resolved.startsWith(prepared.endpointsDirSep)) {
     return "endpoint declarations run on the server";
   }
-  const resolvedStem = stem(resolved);
-  if (resolvedStem === (options.serverFile === null ? null : stem(options.serverFile))) {
+  if (resolvedStem === prepared.serverFileStem) {
     return "the server declaration file runs on the server";
   }
-  if (resolvedStem === stem(join(options.root, options.contentFile))) {
+  if (resolvedStem === prepared.contentStem) {
     return "the content declaration file runs at build time";
   }
   if (resolved.endsWith(".workers.ts") || resolved.endsWith(".workers.js")) {
@@ -218,22 +215,27 @@ function forbiddenReason(
   const kamskiAt = resolved.lastIndexOf(`${sep}.kamski${sep}`);
   if (kamskiAt !== -1) {
     const generated = resolved.slice(kamskiAt + ".kamski".length + 2);
-    if (
-      ![
-        "client",
-        "client.ts",
-        "content",
-        "content.ts",
-        "i18n",
-        "i18n.ts",
-        "images",
-        "images.ts",
-      ].includes(generated)
-    ) {
+    if (!GENERATED_CLIENT_MODULES.has(generated)) {
       return `generated module ".kamski/${generated}" is not a browser module`;
     }
   }
   return null;
+}
+
+function forbiddenReason(
+  source: string,
+  importer: string,
+  options: ClientBoundaryOptions,
+): string | null {
+  const queryAt = source.indexOf("?"),
+    bare = queryAt === -1 ? source : source.slice(0, queryAt),
+    query = queryAt === -1 ? "" : source.slice(queryAt + 1),
+    specifier = specifierReason(bare, query, source);
+  if (specifier !== null) {
+    return specifier;
+  }
+  const resolved = resolveImportPath(bare, importer);
+  return resolved === null ? null : resolvedReason(resolved, options);
 }
 
 const ENV_REFERENCE = /\b(?:import\.meta\.env|process\.env)\b/u;

@@ -58,59 +58,56 @@ function assertClientPageModule(value: unknown, src: string): ClientPageModule {
   return mod;
 }
 
-function setMetaTag(
-  selector: string,
-  create: () => HTMLMetaElement,
-  content: string | undefined,
-): void {
-  const existing = document.head.querySelector<HTMLMetaElement>(selector);
+interface MetaTagSpec {
+  attrName: string;
+  attrValue: string;
+  selector: string;
+}
+
+const DESCRIPTION_META: MetaTagSpec = {
+    attrName: "name",
+    attrValue: "description",
+    selector: 'meta[name="description"]',
+  },
+  OG_TITLE_META: MetaTagSpec = {
+    attrName: "property",
+    attrValue: "og:title",
+    selector: 'meta[property="og:title"]',
+  },
+  OG_DESCRIPTION_META: MetaTagSpec = {
+    attrName: "property",
+    attrValue: "og:description",
+    selector: 'meta[property="og:description"]',
+  },
+  OG_IMAGE_META: MetaTagSpec = {
+    attrName: "property",
+    attrValue: "og:image",
+    selector: 'meta[property="og:image"]',
+  };
+
+function setMetaTag(spec: MetaTagSpec, content: string | undefined): void {
+  const existing = document.head.querySelector<HTMLMetaElement>(spec.selector);
   if (content === undefined) {
     existing?.remove();
     return;
   }
-  const tag = existing ?? create();
-  tag.setAttribute("content", content);
   if (existing === null) {
+    const tag = document.createElement("meta");
+    tag.setAttribute(spec.attrName, spec.attrValue);
+    tag.setAttribute("content", content);
     document.head.append(tag);
+  } else if (existing.getAttribute("content") !== content) {
+    existing.setAttribute("content", content);
   }
 }
 
 function syncHead(title: string, meta?: PageMeta): void {
   document.title = title;
+  setMetaTag(DESCRIPTION_META, meta?.description);
+  setMetaTag(OG_TITLE_META, meta === undefined ? undefined : title);
+  setMetaTag(OG_DESCRIPTION_META, meta?.description);
   setMetaTag(
-    'meta[name="description"]',
-    () => {
-      const tag = document.createElement("meta");
-      tag.setAttribute("name", "description");
-      return tag;
-    },
-    meta?.description,
-  );
-  setMetaTag(
-    'meta[property="og:title"]',
-    () => {
-      const tag = document.createElement("meta");
-      tag.setAttribute("property", "og:title");
-      return tag;
-    },
-    meta === undefined ? undefined : title,
-  );
-  setMetaTag(
-    'meta[property="og:description"]',
-    () => {
-      const tag = document.createElement("meta");
-      tag.setAttribute("property", "og:description");
-      return tag;
-    },
-    meta?.description,
-  );
-  setMetaTag(
-    'meta[property="og:image"]',
-    () => {
-      const tag = document.createElement("meta");
-      tag.setAttribute("property", "og:image");
-      return tag;
-    },
+    OG_IMAGE_META,
     meta?.image !== undefined && /^(?:https?:\/\/|\/)/u.test(meta.image) ? meta.image : undefined,
   );
 }
@@ -147,7 +144,8 @@ function resolveMeta(
   }
   const record = resolved as Record<string, unknown>,
     out: PageMeta = {};
-  for (const [key, field] of Object.entries(record)) {
+  for (const key of Object.keys(record)) {
+    const field = record[key];
     if (key !== "description" && key !== "image") {
       throw new TypeError(`page ${pattern}: unknown meta field "${key}"`);
     }
@@ -169,7 +167,9 @@ function declaredComponent(
   if (own !== undefined) {
     return own;
   }
-  for (const layout of [...(mod?.layouts ?? [])].toReversed()) {
+  const layouts = mod?.layouts ?? [];
+  for (let i = layouts.length - 1; i >= 0; i -= 1) {
+    const layout = layouts[i] as ClientLayoutDeclaration;
     if (layout[field] !== undefined) {
       return layout[field];
     }
@@ -190,6 +190,26 @@ function renderWithManifest(
   );
 }
 
+function renderDeclared(args: {
+  root: Element;
+  mod: ClientPageModule | null;
+  field: "loading" | "error" | "notFound";
+  props: Record<string, unknown>;
+  imageManifest: ImageManifest | undefined;
+}): boolean {
+  const declared = declaredComponent(args.mod, args.field);
+  if (declared === undefined) {
+    return false;
+  }
+  try {
+    renderWithManifest(h(declared, args.props), args.root, args.imageManifest);
+    return true;
+  } catch {
+    render(null, args.root);
+    return false;
+  }
+}
+
 function renderError(args: {
   root: Element;
   mod: ClientPageModule | null;
@@ -206,14 +226,16 @@ function renderError(args: {
     pathname: match.pathname,
     retry,
   };
-  const declared = declaredComponent(mod, "error");
-  if (declared !== undefined) {
-    try {
-      renderWithManifest(h(declared, props), args.root, args.imageManifest);
-      return;
-    } catch {
-      render(null, args.root);
-    }
+  if (
+    renderDeclared({
+      field: "error",
+      imageManifest: args.imageManifest,
+      mod,
+      props,
+      root: args.root,
+    })
+  ) {
+    return;
   }
   render(
     h(
@@ -261,15 +283,16 @@ export function createClientPageRenderer(options: ClientPageRendererOptions): Cl
         params: match.params,
         pathname: match.pathname,
       };
-      const loading = declaredComponent(mod, "loading");
-      if (loading === undefined) {
+      if (
+        !renderDeclared({
+          field: "loading",
+          imageManifest: options.imageManifest,
+          mod,
+          props: baseProps,
+          root: options.root,
+        })
+      ) {
         render(null, options.root);
-      } else {
-        try {
-          renderWithManifest(h(loading, baseProps), options.root, options.imageManifest);
-        } catch {
-          render(null, options.root);
-        }
       }
       const url = new URL(showOptions.url, globalThis.location.href);
       const outcome =

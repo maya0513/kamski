@@ -87,3 +87,37 @@ describe("syncAlternateLinks", () => {
     expect(document.querySelector('a[hreflang="ja"]')?.getAttribute("href")).toBe("/ja/app/items");
   });
 });
+
+describe("sanitizeDocument", () => {
+  it("removes script sources, embedded frames, handlers, and unsafe URLs", () => {
+    const doc = document.implementation.createHTMLDocument("t");
+    doc.head.innerHTML = '<base href="/x/">';
+    doc.body.innerHTML = [
+      '<script src="/x.js"></script><script>inline()</script>',
+      '<iframe src="/f"></iframe><object data="/o"></object><embed src="/e">',
+      '<p onclick="evil()" srcdoc="x">y</p>',
+      '<a href="javascript:evil()">a</a>',
+      '<a href="  JaVaScRiPt:evil()">b</a>',
+      '<a href="\u00A0javascript:evil()">c</a>',
+      '<form action="data:text/html,evil"><button formaction="data:text/html,evil">go</button></form>',
+      '<a href="/safe">safe</a><a href="   ">spaces</a><a href="\u00E9clair">unicode</a><img src="/i.png" alt="">',
+    ].join("");
+    sanitizeDocument(doc);
+    expect(doc.querySelector("base")).toBeNull();
+    expect(doc.querySelector("script[src]")).toBeNull();
+    expect(doc.querySelector("iframe")).toBeNull();
+    expect(doc.querySelector("object")).toBeNull();
+    expect(doc.querySelector("embed")).toBeNull();
+    expect(doc.body.innerHTML).not.toContain("onclick");
+    expect(doc.body.innerHTML).not.toContain("srcdoc");
+    const hrefs = [...doc.querySelectorAll("a")].map((anchor) => anchor.getAttribute("href"));
+    expect(hrefs).toEqual([null, null, null, "/safe", "   ", "\u00E9clair"]);
+    expect(doc.querySelector("form")?.getAttribute("action")).toBeNull();
+    expect(doc.querySelector("button")?.getAttribute("formaction")).toBeNull();
+    expect(doc.querySelector("img")?.getAttribute("src")).toBe("/i.png");
+    const svgDoc = document.implementation.createHTMLDocument("t");
+    svgDoc.body.innerHTML = '<svg><script src="/s.js"></script></svg>';
+    sanitizeDocument(svgDoc);
+    expect(svgDoc.querySelector("script")).toBeNull();
+  });
+});

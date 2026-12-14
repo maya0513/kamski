@@ -125,6 +125,7 @@ describe("createClientPageRenderer", () => {
   });
 
   it("uses the default title and object meta with a valid image", async () => {
+    document.head.innerHTML = '<title>Shell</title><meta name="description" content="stale">';
     const renderer = createClientPageRenderer({
       defaultTitle: "App",
       importModule: async () => ({
@@ -133,6 +134,7 @@ describe("createClientPageRenderer", () => {
       }),
       root,
     });
+    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
     await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(document.title).toBe("App");
     expect(document.head.querySelector('meta[property="og:image"]')?.getAttribute("content")).toBe(
