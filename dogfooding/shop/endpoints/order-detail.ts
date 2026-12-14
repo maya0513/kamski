@@ -6,6 +6,9 @@ import { orderOutput } from "./orders.ts";
 export default endpoint(
   {
     auth: { requires: [sessionRequirement] },
+    errors: {
+      404: v.object({ error: v.literal("order_not_found") }),
+    },
     input: { params: v.object({ id: v.string({ minLength: 1 }) }) },
     method: "GET",
     output: orderOutput,

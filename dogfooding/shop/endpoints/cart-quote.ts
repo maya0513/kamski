@@ -21,6 +21,10 @@ export function couponErrorStatus(error: string): number {
 export default endpoint(
   {
     auth: "public",
+    errors: {
+      400: v.object({ error: v.union([v.literal("unknown_product"), v.literal("unknown_coupon"), v.literal("coupon_minimum")]), slug: v.optional(v.string()) }),
+      409: v.object({ error: v.literal("coupon_exhausted") }),
+    },
     input: {
       body: v.object({
         couponCode: v.optional(v.string({ minLength: 1 })),

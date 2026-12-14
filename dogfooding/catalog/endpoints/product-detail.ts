@@ -5,6 +5,9 @@ import { productOutput } from "./products.ts";
 export default endpoint(
   {
     auth: "public",
+    errors: {
+      404: v.object({ error: v.literal("product_not_found") }),
+    },
     input: { params: v.object({ slug: v.string({ minLength: 1 }) }) },
     method: "GET",
     output: productOutput,

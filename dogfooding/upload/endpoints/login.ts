@@ -5,6 +5,10 @@ import type { AppCtx } from "../kamski.server.ts";
 export default endpoint(
   {
     auth: "public",
+    errors: {
+      401: v.object({ error: v.literal("invalid_credentials") }),
+      429: v.object({ error: v.literal("rate_limited") }),
+    },
     input: {
       body: v.object({
         email: v.string({ minLength: 3 }),

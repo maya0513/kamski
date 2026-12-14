@@ -259,3 +259,114 @@ export function bodyFieldShapes(
   }
   return shapes;
 }
+
+function isWrappedDeclaredResponse(
+  value: unknown,
+): value is { schema: unknown; description: unknown } {
+  return typeof value === "object" && value !== null && "schema" in value;
+}
+
+function isSchemaLike(value: unknown): value is Schema<unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { run?: unknown }).run === "function"
+  );
+}
+
+export function assertDeclaredResponses(
+  responses:
+    | Readonly<
+        Record<
+          number,
+          Schema<unknown> | RawOutput | { schema: Schema<unknown> | RawOutput; description: string }
+        >
+      >
+    | undefined,
+  subject: string,
+  context: string,
+): void {
+  for (const [statusText, declared] of Object.entries(responses ?? {})) {
+    const status = Number(statusText);
+    if (!Number.isInteger(status) || status < 300 || status > 599) {
+      throw new TypeError(
+        `${context} declares ${subject} with status ${statusText}: declared error statuses are integers from 300 to 599`,
+      );
+    }
+    const rawDeclared: unknown = declared,
+      wrapped = isWrappedDeclaredResponse(rawDeclared) ? rawDeclared : null,
+      unwrapped: unknown = wrapped === null ? rawDeclared : wrapped.schema;
+    if (
+      wrapped !== null &&
+      (typeof wrapped.description !== "string" || wrapped.description.length === 0)
+    ) {
+      throw new TypeError(
+        `${context} declares ${subject} for status ${status} without a non-empty description`,
+      );
+    }
+    if (!isRawOutput(unwrapped)) {
+      if (!isSchemaLike(unwrapped)) {
+        throw new TypeError(
+          `${context} declares ${subject} for status ${status} that is neither a schema nor a raw output`,
+        );
+      }
+      const description = describedSchema(
+        `its ${subject} schema for status ${status}`,
+        unwrapped,
+        context,
+      );
+      assertCoercePlacement("output", description, context);
+      assertFilePlacement("error responses", description, context);
+    }
+  }
+}
+
+const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
+const SCHEME_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/u;
+
+function isTypedScheme(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const type: unknown = (value as { type?: unknown }).type;
+  return typeof type === "string" && type.length > 0;
+}
+
+export function assertRequirementOpenApi(
+  req: Requirement<unknown, unknown>,
+  context: string,
+): void {
+  const { openapi } = req;
+  if (openapi === undefined) {
+    return;
+  }
+  const rawDescription: unknown = openapi.description;
+  if (
+    rawDescription !== undefined &&
+    (typeof rawDescription !== "string" || rawDescription.length === 0)
+  ) {
+    throw new TypeError(
+      `${context} requirement "${req.name}" declares an OpenAPI description that is not a non-empty string`,
+    );
+  }
+  const scheme = openapi.securityScheme;
+  if (scheme !== undefined) {
+    if (!SCHEME_NAME.test(scheme.name)) {
+      throw new TypeError(
+        `${context} requirement "${req.name}" declares an OpenAPI security scheme name outside the scheme name shape: ${scheme.name}`,
+      );
+    }
+    if (!isTypedScheme(scheme.scheme)) {
+      throw new TypeError(
+        `${context} requirement "${req.name}" declares an OpenAPI security scheme without a type`,
+      );
+    }
+  }
+  const header = openapi.headerParameter;
+  if (header !== undefined && !HEADER_NAME.test(header.name)) {
+    throw new TypeError(
+      `${context} requirement "${req.name}" declares an OpenAPI header parameter with an invalid name: ${header.name}`,
+    );
+  }
+  assertDeclaredResponses(openapi.responses, `requirement "${req.name}" error responses`, context);
+}

@@ -1,11 +1,34 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-const apps = ["articles", "catalog", "shop", "live", "upload", "admin", "library"];
-const interopApps = ["interop-hono", "interop-astro", "interop-tailwind", "interop-openapi"];
-const sharedFiles = ["tsconfig.json", "vite.config.ts", ".gitignore"];
 const dogfoodingRoot = join(import.meta.dirname, "..");
+const appList = JSON.parse(readFileSync(join(dogfoodingRoot, "apps.json"), "utf8")) as {
+  apps: { name: string; browserPort: number; celld: boolean }[];
+  interopApps: string[];
+};
+const apps = appList.apps.map((app) => app.name);
+const interopApps = appList.interopApps;
+const sharedFiles = ["tsconfig.json", "vite.config.ts", ".gitignore"];
 const errors: string[] = [];
+
+const declared = new Set([...apps, ...interopApps, "browser-tests", "tools"]);
+for (const entry of readdirSync(dogfoodingRoot, { withFileTypes: true })) {
+  if (entry.isDirectory() && !declared.has(entry.name)) {
+    errors.push(`${entry.name} is a dogfooding directory missing from apps.json`);
+  }
+}
+for (const name of [...apps, ...interopApps]) {
+  if (!readdirSync(dogfoodingRoot).includes(name)) {
+    errors.push(`${name} is declared in apps.json but has no dogfooding directory`);
+  }
+}
+const browserPorts = new Set<number>();
+for (const app of appList.apps) {
+  if (browserPorts.has(app.browserPort)) {
+    errors.push(`${app.name} browserPort ${app.browserPort} is also used by another app`);
+  }
+  browserPorts.add(app.browserPort);
+}
 
 function readAppFile(app: string, file: string): string {
   return readFileSync(join(dogfoodingRoot, app, file), "utf8");

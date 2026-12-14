@@ -139,6 +139,8 @@ export interface Endpoint<S extends InputSpec = InputSpec, O = unknown> {
   readonly segments: readonly Segment[];
   readonly input: RuntimeInputSpec;
   readonly output: Schema<unknown> | RawOutput | SseOutput;
+  readonly status: number;
+  readonly errors: DeclaredResponses;
   readonly access: RuntimeAccess;
   handler(input: EndpointInput, ctx: unknown, resolved: readonly unknown[]): unknown;
 }
@@ -283,30 +285,17 @@ export function endpoint(
           kind: "required" as const,
           requires: Object.freeze([...options.auth.requires]),
         });
-  if (
-    access.kind === "required" &&
-    !["GET", "HEAD", "OPTIONS"].includes(options.method) &&
-    access.requires.some((req) => req.kamskiKind === "session") &&
-    !access.requires.some((req) => req.kamskiKind === "csrf")
-  ) {
-    throw new TypeError(
-      `endpoint ${options.method} ${options.path} uses a session requirement on a state-changing method without a CSRF requirement`,
-    );
-  }
-  if (access.kind === "required") {
-    const problem = requirementDependenciesProblem(access.requires);
-    if (problem !== null) {
-      throw new TypeError(declarationProblemMessage(problem, context));
-    }
-  }
+  assertAccessDeclarations({ access, context, method: options.method, path: options.path });
   return Object.freeze({
     [endpointBrand]: true as const,
     access,
     handler: callHandler,
     input: Object.freeze({ ...options.input }),
+    errors: Object.freeze({ ...declaredErrors }),
     method: options.method,
     output: options.output,
     path: options.path,
+    status: declaredStatus ?? 200,
     segments: Object.freeze([...segments]),
   });
 }

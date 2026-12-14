@@ -7,6 +7,9 @@ import { recordOutput, recordStatusSchema } from "./records.ts";
 export default endpoint(
   {
     auth: { requires: [sessionRequirement, csrfRequirement, memberRequirement] },
+    errors: {
+      404: v.object({ error: v.literal("record_not_found") }),
+    },
     input: {
       body: v.object({ status: recordStatusSchema }),
       params: v.object({ id: v.string({ minLength: 1 }) }),

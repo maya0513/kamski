@@ -318,16 +318,28 @@ describe("access control and requirements", () => {
 });
 
 describe("handler results", () => {
-  it("passes a directly returned Response through untouched", async () => {
+  it("passes a declared directly returned Response through untouched", async () => {
     const businessEp = endpoint(
-      { auth: "public", method: "GET", output: v.object({ id: v.string() }), path: "/missing" },
+      {
+        auth: "public",
+        errors: { 404: v.object({ error: v.literal("user_not_found") }) },
+        method: "GET",
+        output: v.object({ id: v.string() }),
+        path: "/missing",
+      },
       async (): Promise<Response> => json(404, { error: "user_not_found" }),
     );
     const res = await caller([entryOf(businessEp)], null)("/missing");
     expect(res.status).toBe(404);
     await expect(res.json()).resolves.toEqual({ error: "user_not_found" });
     const createdEp = endpoint(
-      { auth: "public", method: "POST", output: v.object({ id: v.string() }), path: "/things" },
+      {
+        auth: "public",
+        method: "POST",
+        output: v.object({ id: v.string() }),
+        path: "/things",
+        status: 201,
+      },
       async (): Promise<Response> => json(201, { id: "t1" }),
     );
     const created = await caller([entryOf(createdEp)], null)("/things", { method: "POST" });

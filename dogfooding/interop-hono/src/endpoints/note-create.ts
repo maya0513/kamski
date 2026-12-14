@@ -16,6 +16,7 @@ export default endpoint(
     },
     method: "POST",
     output: noteOutput,
+    status: 201,
     path: "/api/notes",
   },
   (input, ctx: AppCtx) => {

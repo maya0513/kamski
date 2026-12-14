@@ -39,6 +39,9 @@ export const listHikes = endpoint(
 export const hikeDetail = endpoint(
   {
     auth: "public",
+    errors: {
+      404: v.object({ error: v.literal("hike_not_found") }),
+    },
     input: { params: v.object({ slug: v.string({ minLength: 1 }) }) },
     method: "GET",
     output: hikeOutput,
@@ -65,12 +68,13 @@ export const createHike = endpoint(
     },
     method: "POST",
     output: hikeOutput,
+    status: 201,
     path: "/api/hikes",
   },
   (input, appCtx: AppCtx) => {
     const hike: Hike = { ...input.body, slug: slugify(input.body.name) };
     appCtx.hikes.push(hike);
-    return json(201, hike);
+    return hike;
   },
 );
 

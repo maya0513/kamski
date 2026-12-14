@@ -1,19 +1,15 @@
 import { readBodyValue } from "./body.ts";
+import { declaredResponse } from "./declared-response.ts";
+import { declarationState, type DeclarationState } from "./declaration-state.ts";
 import { candidatesFromIndex, dispatchIndexFor, type DispatchIndex } from "./dispatch-index.ts";
 import {
-  isMultipartBody,
-  isRawOutput,
-  isSseOutput,
   isWithResponse,
   json,
-  paramsDeclarationProblem,
-  requirementDependenciesProblem,
   type Endpoint,
   type Requirement,
   type SseOutput,
 } from "./endpoint.ts";
 import { applyQueuedSetCookies, withMutatedHeaders } from "./queued-cookies.ts";
-import { mediaEssence } from "../media-type.ts";
 import { typedSseResponse } from "../sse.ts";
 import {
   notifyError,
@@ -233,24 +229,21 @@ function valueResponse(output: Endpoint["output"], value: unknown, run: Endpoint
         )
       : json(500, { error: "response_validation_failed" });
   }
-  if (declarations.outputKind === "raw") {
-    if (!(value instanceof Response)) {
-      return json(500, { error: "response_validation_failed" });
-    }
-    const actual = mediaEssence(value.headers.get("content-type"));
-    return actual === declarations.rawEssence
-      ? value
-      : json(500, { error: "response_validation_failed" });
-  }
   if (value instanceof Response) {
-    return value;
+    return declaredResponse(endpoint, value, declarations);
+  }
+  if (declarations.outputKind === "raw") {
+    return json(500, { error: "response_validation_failed" });
   }
   const wrapped = isWithResponse(value) ? value : null,
     checked = (output as Schema<unknown>).run(wrapped === null ? value : wrapped.value);
   if (!checked.ok) {
     return json(500, { error: "response_validation_failed" });
   }
-  const response = json(200, checked.value);
+  const response =
+    endpoint.status === 204 || endpoint.status === 205
+      ? new Response(null, { status: endpoint.status })
+      : json(endpoint.status, checked.value);
   if (wrapped !== null) {
     for (const [name, headerValue] of Object.entries(wrapped.headers)) {
       if (name.toLowerCase() === "content-type") {

@@ -6,6 +6,9 @@ import { bookOutput, bookView } from "./books.ts";
 export default endpoint(
   {
     auth: "public",
+    errors: {
+      404: v.object({ error: v.literal("book_not_found") }),
+    },
     input: { params: v.object({ slug: v.string({ minLength: 1 }) }) },
     method: "GET",
     output: bookOutput,

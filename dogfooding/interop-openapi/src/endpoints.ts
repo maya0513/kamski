@@ -44,6 +44,9 @@ export const listBooks = endpoint(
 export const bookDetail = endpoint(
   {
     auth: "public",
+    errors: {
+      404: v.object({ error: v.literal("book_not_found") }),
+    },
     input: { params: v.object({ slug: v.string({ minLength: 1 }) }) },
     method: "GET",
     output: bookOutput,
@@ -76,6 +79,7 @@ export const createBook = endpoint(
     },
     method: "POST",
     output: bookOutput,
+    status: 201,
     path: "/api/books",
   },
   (input, ctx: AppCtx) => {
@@ -92,13 +96,16 @@ export const createBook = endpoint(
       ...(input.body.subtitle === undefined ? {} : { subtitle: input.body.subtitle }),
     };
     ctx.books.push(book);
-    return json(201, book);
+    return book;
   },
 );
 
 export const login = endpoint(
   {
     auth: "public",
+    errors: {
+      401: v.object({ error: v.literal("invalid_credentials") }),
+    },
     input: {
       body: v.object({
         email: v.string({ minLength: 3 }),

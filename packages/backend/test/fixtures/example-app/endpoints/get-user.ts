@@ -11,7 +11,7 @@ const output = v.object({
 });
 
 export default endpoint(
-  { auth: { requires: [demoUser] }, input: { params }, method: "GET", output, path: "/users/[id]" },
+  { auth: { requires: [demoUser] }, errors: { 404: v.object({ error: v.literal("user_not_found") }) }, input: { params }, method: "GET", output, path: "/users/[id]" },
   async (input, ctx: BackendCtx, [user]) => {
     const found = await ctx.db.users.get(input.params.id);
     if (found === undefined) {
