@@ -1,0 +1,125 @@
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { describe, expect, it } from "vite-plus/test";
+import { resolveConfig } from "@kamski-js/frontend/internal";
+import { imageWorkerCount, imageWorkerUrl, runWorkerPool } from "../src/build/image-pool.ts";
+import { makeImageApp, runGenerate } from "./image-helpers.ts";
+
+async function makePngApp(names: string[]): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), "kamski-images-worker-"));
+  await mkdir(join(root, "images"), { recursive: true });
+  const png = await readFile(new URL("fixtures/mini-media/images/hero.png", import.meta.url));
+  await Promise.all(names.map(async (name) => writeFile(join(root, "images", name), png)));
+  return root;
+}
+
+describe("generateImages with worker parallelism", () => {
+  it("converts several uncached images through workers", async () => {
+    const root = await makePngApp(["a.png", "b.png", "c.png", "d.png"]);
+    const { files, manifest, staging } = await runGenerate(
+      root,
+      resolveConfig({ images: { widths: [4] } }),
+    );
+    expect(Object.keys(manifest as object).toSorted()).toEqual([
+      "a.png",
+      "b.png",
+      "c.png",
+      "d.png",
+    ]);
+    for (const name of ["a", "b", "c", "d"]) {
+      expect(files).toContain(`images/${name}-4w.webp`);
+      expect(existsSync(join(staging, "images", `${name}-4w.webp`))).toBe(true);
+      expect(existsSync(join(staging, "images", `${name}.png`))).toBe(true);
+    }
+  });
+
+  it("reports a corrupt image among several", async () => {
+    const root = await makePngApp(["a.png", "b.png"]);
+    await writeFile(join(root, "images", "broken.png"), "not a png");
+    await expect(runGenerate(root, resolveConfig({ images: { widths: [4] } }))).rejects.toThrow();
+  });
+
+  it("converts a single image in process", async () => {
+    const root = await makePngApp(["only.png"]);
+    const { files } = await runGenerate(root, resolveConfig({ images: { widths: [4] } }));
+    expect(files).toContain("images/only-4w.webp");
+  });
+});
+
+describe("image worker pool", () => {
+  it("resolves the worker entry and bounds the worker count", () => {
+    expect(imageWorkerUrl()).not.toBeNull();
+    expect(imageWorkerCount(1)).toBe(1);
+    expect(imageWorkerCount(1000)).toBeGreaterThan(1);
+  });
+
+  it("runs tasks across workers and keeps result order", async () => {
+    const root = await makeImageApp({
+      "echo-worker.mjs":
+        'import { parentPort } from "node:worker_threads";\n' +
+        'parentPort.on("message", (task) => {\n' +
+        "  parentPort.postMessage({ ok: true, value: task * 2 });\n" +
+        "});\n",
+    });
+    const workerUrl = pathToFileURL(join(root, "echo-worker.mjs"));
+    const results = await runWorkerPool<number>({
+      tasks: [1, 2, 3, 4, 5],
+      workerCount: 2,
+      workerUrl,
+    });
+    expect(results).toEqual([2, 4, 6, 8, 10]);
+  });
+
+  it("surfaces a task failure reported by the worker", async () => {
+    const root = await makeImageApp({
+      "fail-worker.mjs":
+        'import { parentPort } from "node:worker_threads";\n' +
+        'parentPort.on("message", () => {\n' +
+        '  parentPort.postMessage({ message: "conversion failed", ok: false });\n' +
+        "});\n",
+    });
+    const workerUrl = pathToFileURL(join(root, "fail-worker.mjs"));
+    await expect(
+      runWorkerPool<number>({
+        tasks: [1],
+        workerCount: 1,
+        workerUrl,
+      }),
+    ).rejects.toThrow("conversion failed");
+  });
+
+  it("surfaces a worker that throws while loading", async () => {
+    const root = await makeImageApp({
+      "throw-worker.mjs": 'throw new Error("worker load failed");\n',
+    });
+    const workerUrl = pathToFileURL(join(root, "throw-worker.mjs"));
+    await expect(
+      runWorkerPool<number>({
+        tasks: [1],
+        workerCount: 1,
+        workerUrl,
+      }),
+    ).rejects.toThrow("worker load failed");
+  });
+
+  it("surfaces a worker that exits before answering", async () => {
+    const root = await makeImageApp({
+      "exit-worker.mjs":
+        'import { parentPort } from "node:worker_threads";\n' +
+        'parentPort.on("message", () => {\n' +
+        "  process.exit(3);\n" +
+        "});\n",
+    });
+    const workerUrl = pathToFileURL(join(root, "exit-worker.mjs"));
+    await expect(
+      runWorkerPool<number>({
+        tasks: [1],
+        workerCount: 1,
+        workerUrl,
+      }),
+    ).rejects.toThrow("image worker exited with code 3");
+  });
+});

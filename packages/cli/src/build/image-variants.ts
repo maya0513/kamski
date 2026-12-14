@@ -1,0 +1,93 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { writeFileWithDirs } from "@kamski-js/core/node";
+import type {
+  DecodedImage,
+  ImageFormat,
+  ImageManifestEntry,
+  ImageTransformer,
+} from "@kamski-js/frontend/internal/build";
+import { defaultImageTransformer } from "@kamski-js/frontend/images";
+
+export interface GeneratedVariants {
+  entry: ImageManifestEntry;
+  files: string[];
+}
+
+function variantFileName(sourceFile: string, width: number, format: ImageFormat): string {
+  const base = sourceFile.replace(/\.[^.]+$/u, "");
+  const ext = format === "jpeg" ? "jpg" : format;
+  return `${base}-${width}w.${ext}`;
+}
+
+export async function generateVariants(args: {
+  file: string;
+  format: ImageFormat;
+  decoded: DecodedImage;
+  transformer: ImageTransformer;
+  widths: number[];
+  quality: number;
+  stagingDir: string;
+}): Promise<GeneratedVariants> {
+  const { decoded, file, format, quality, stagingDir, transformer } = args;
+  const targets = [...args.widths.filter((width) => width < decoded.width), decoded.width];
+  const formats: ImageFormat[] = format === "webp" ? ["webp"] : ["webp", format];
+  const targetImages = await Promise.all(
+    targets.map(async (width) => ({
+      image: width === decoded.width ? decoded : await transformer.resize(decoded, width),
+      width,
+    })),
+  );
+  const pairs = targetImages.flatMap(({ image, width }) =>
+    formats.map((targetFormat) => ({ image, targetFormat, width })),
+  );
+  const results = await Promise.all(
+    pairs.map(async ({ image, targetFormat, width }) => {
+      if (width === decoded.width && targetFormat === format) {
+        return {
+          file: null,
+          variant: { format, src: `/images/${file}`, width },
+        };
+      }
+      const name = variantFileName(file, width, targetFormat);
+      const encoded = await transformer.encode(image, targetFormat, quality);
+      await writeFileWithDirs(join(stagingDir, "images", name), encoded);
+      return {
+        file: `images/${name}`,
+        variant: { format: targetFormat, src: `/images/${name}`, width },
+      };
+    }),
+  );
+  return {
+    entry: {
+      height: decoded.height,
+      variants: results.map((result) => result.variant),
+      width: decoded.width,
+    },
+    files: results.flatMap((result) => (result.file === null ? [] : [result.file])),
+  };
+}
+
+export interface ImageWorkerTask {
+  file: string;
+  format: ImageFormat;
+  quality: number;
+  sourcePath: string;
+  stagingDir: string;
+  widths: number[];
+}
+
+export async function runImageWorkerTask(task: ImageWorkerTask): Promise<GeneratedVariants> {
+  const source = await readFile(task.sourcePath);
+  const decoded = await defaultImageTransformer.decode(source, task.format);
+  const generated = await generateVariants({
+    decoded,
+    file: task.file,
+    format: task.format,
+    quality: task.quality,
+    stagingDir: task.stagingDir,
+    transformer: defaultImageTransformer,
+    widths: task.widths,
+  });
+  return generated;
+}

@@ -6,7 +6,6 @@ import { pathToFileURL } from "node:url";
 import { scanFiles } from "./build-helpers.ts";
 import { copyFileWithDirs, writeFileWithDirs } from "@kamski-js/core/node";
 import type {
-  DecodedImage,
   ImageFormat,
   ImageManifest,
   ImageManifestEntry,
@@ -14,6 +13,12 @@ import type {
   KamskiConfig,
 } from "@kamski-js/frontend/internal/build";
 import { defaultImageTransformer, imageFormatFromPath } from "@kamski-js/frontend/images";
+import { imageWorkerCount, imageWorkerUrl, runWorkerPool } from "./image-pool.ts";
+import {
+  generateVariants,
+  type GeneratedVariants,
+  type ImageWorkerTask,
+} from "./image-variants.ts";
 
 const DEFAULT_IMAGE_WIDTHS: readonly number[] = [320, 640, 960, 1280];
 
@@ -70,60 +75,6 @@ export async function resolveImageTransformer(
 function normalizedWidths(config: KamskiConfig): number[] {
   const widths = config.images?.widths ?? DEFAULT_IMAGE_WIDTHS;
   return [...new Set(widths)].toSorted((a, b) => a - b);
-}
-
-function variantFileName(sourceFile: string, width: number, format: ImageFormat): string {
-  const base = sourceFile.replace(/\.[^.]+$/u, "");
-  const ext = format === "jpeg" ? "jpg" : format;
-  return `${base}-${width}w.${ext}`;
-}
-
-async function generateVariants(args: {
-  file: string;
-  format: ImageFormat;
-  decoded: DecodedImage;
-  transformer: ImageTransformer;
-  widths: number[];
-  quality: number;
-  stagingDir: string;
-}): Promise<{ entry: ImageManifestEntry; files: string[] }> {
-  const { decoded, file, format, quality, stagingDir, transformer } = args;
-  const targets = [...args.widths.filter((width) => width < decoded.width), decoded.width];
-  const formats: ImageFormat[] = format === "webp" ? ["webp"] : ["webp", format];
-  const targetImages = await Promise.all(
-    targets.map(async (width) => ({
-      image: width === decoded.width ? decoded : await transformer.resize(decoded, width),
-      width,
-    })),
-  );
-  const pairs = targetImages.flatMap(({ image, width }) =>
-    formats.map((targetFormat) => ({ image, targetFormat, width })),
-  );
-  const results = await Promise.all(
-    pairs.map(async ({ image, targetFormat, width }) => {
-      if (width === decoded.width && targetFormat === format) {
-        return {
-          file: null,
-          variant: { format, src: `/images/${file}`, width },
-        };
-      }
-      const name = variantFileName(file, width, targetFormat);
-      const encoded = await transformer.encode(image, targetFormat, quality);
-      await writeFileWithDirs(join(stagingDir, "images", name), encoded);
-      return {
-        file: `images/${name}`,
-        variant: { format: targetFormat, src: `/images/${name}`, width },
-      };
-    }),
-  );
-  return {
-    entry: {
-      height: decoded.height,
-      variants: results.map((result) => result.variant),
-      width: decoded.width,
-    },
-    files: results.flatMap((result) => (result.file === null ? [] : [result.file])),
-  };
 }
 
 function imageCacheKey(args: {
@@ -241,53 +192,27 @@ async function writeImageCache(args: {
     .catch(() => null);
 }
 
-interface SourceImageArgs {
+interface PreparedSourceImage {
+  cache: { dir: string; key: string } | null;
+  cached: boolean;
+  file: string;
+  format: ImageFormat;
+  generated: GeneratedVariants | null;
+  sourcePath: string;
+}
+
+async function prepareSourceImage(args: {
   cacheDir: string | null;
   file: string;
   format: ImageFormat;
   imagesAbs: string;
   quality: number;
   stagingDir: string;
-  transformer: ImageTransformer;
   widths: number[];
-}
-
-async function generateAndCache(args: {
-  cache: { dir: string; key: string } | null;
-  file: string;
-  format: ImageFormat;
-  quality: number;
-  source: Uint8Array;
-  stagingDir: string;
-  transformer: ImageTransformer;
-  widths: number[];
-}): Promise<{ entry: ImageManifestEntry; files: string[] }> {
-  const decoded = await args.transformer.decode(args.source, args.format);
-  const generated = await generateVariants({
-    decoded,
-    file: args.file,
-    format: args.format,
-    quality: args.quality,
-    stagingDir: args.stagingDir,
-    transformer: args.transformer,
-    widths: args.widths,
-  });
-  if (args.cache !== null) {
-    await writeImageCache({
-      dir: args.cache.dir,
-      generated,
-      key: args.cache.key,
-      stagingDir: args.stagingDir,
-    });
-  }
-  return generated;
-}
-
-async function generateSourceImage(
-  args: SourceImageArgs,
-): Promise<{ entry: ImageManifestEntry; file: string; files: string[] }> {
-  const { cacheDir, file, format, imagesAbs, quality, stagingDir, transformer, widths } = args;
-  const source = await readFile(join(imagesAbs, file));
+}): Promise<PreparedSourceImage> {
+  const { cacheDir, file, format, imagesAbs, quality, stagingDir, widths } = args;
+  const sourcePath = join(imagesAbs, file);
+  const source = await readFile(sourcePath);
   const cache =
     cacheDir === null
       ? null
@@ -298,18 +223,94 @@ async function generateSourceImage(
     hit !== null &&
     (await copyImageCache({ dir: cache.dir, files: hit.files, key: cache.key, stagingDir }))
       ? hit
-      : await generateAndCache({
-          cache,
-          file,
-          format,
-          quality,
-          source,
-          stagingDir,
-          transformer,
-          widths,
-        });
-  await copyFileWithDirs(join(imagesAbs, file), join(stagingDir, "images", file));
-  return { entry: generated.entry, file, files: [...generated.files, `images/${file}`] };
+      : null;
+  return { cache, cached: generated !== null, file, format, generated, sourcePath };
+}
+
+async function generateInProcess(args: {
+  prepared: PreparedSourceImage;
+  quality: number;
+  stagingDir: string;
+  transformer: ImageTransformer;
+  widths: number[];
+}): Promise<GeneratedVariants> {
+  const { prepared } = args;
+  const source = await readFile(prepared.sourcePath);
+  const decoded = await args.transformer.decode(source, prepared.format);
+  const generated = await generateVariants({
+    decoded,
+    file: prepared.file,
+    format: prepared.format,
+    quality: args.quality,
+    stagingDir: args.stagingDir,
+    transformer: args.transformer,
+    widths: args.widths,
+  });
+  return generated;
+}
+
+async function generateMisses(args: {
+  misses: PreparedSourceImage[];
+  quality: number;
+  stagingDir: string;
+  transformer: ImageTransformer;
+  widths: number[];
+}): Promise<void> {
+  const { misses, quality, stagingDir, transformer, widths } = args;
+  const workerUrl = transformer === defaultImageTransformer ? imageWorkerUrl() : null;
+  const workerCount = imageWorkerCount(misses.length);
+  if (workerUrl !== null && misses.length > 1 && workerCount > 1) {
+    const tasks: ImageWorkerTask[] = misses.map((prepared) => ({
+      file: prepared.file,
+      format: prepared.format,
+      quality,
+      sourcePath: prepared.sourcePath,
+      stagingDir,
+      widths,
+    }));
+    const results = await runWorkerPool<GeneratedVariants>({
+      tasks,
+      workerCount,
+      workerUrl,
+    });
+    for (const [index, prepared] of misses.entries()) {
+      prepared.generated = results[index] as GeneratedVariants;
+    }
+    return;
+  }
+  await Promise.all(
+    misses.map(async (prepared) => {
+      prepared.generated = await generateInProcess({
+        prepared,
+        quality,
+        stagingDir,
+        transformer,
+        widths,
+      });
+    }),
+  );
+}
+
+async function finishSourceImage(args: {
+  prepared: PreparedSourceImage;
+  stagingDir: string;
+}): Promise<{ entry: ImageManifestEntry; file: string; files: string[] }> {
+  const { prepared, stagingDir } = args;
+  const generated = prepared.generated as GeneratedVariants;
+  if (prepared.cache !== null && !prepared.cached) {
+    await writeImageCache({
+      dir: prepared.cache.dir,
+      generated,
+      key: prepared.cache.key,
+      stagingDir,
+    });
+  }
+  await copyFileWithDirs(prepared.sourcePath, join(stagingDir, "images", prepared.file));
+  return {
+    entry: generated.entry,
+    file: prepared.file,
+    files: [...generated.files, `images/${prepared.file}`],
+  };
 }
 
 function imageManifestSource(from: string, manifest: ImageManifest): string {
@@ -342,19 +343,31 @@ export async function generateImages(args: {
     const widths = normalizedWidths(config);
     const quality = config.images?.quality ?? DEFAULT_IMAGE_QUALITY;
     const cacheDir = imageCacheDir(root, transformer);
-    const generated = await Promise.all(
+    const prepared = await Promise.all(
       sources.map(async ({ file, format }) => {
-        const item = await generateSourceImage({
+        const item = await prepareSourceImage({
           cacheDir,
           file,
           format,
           imagesAbs,
           quality,
           stagingDir,
-          transformer,
           widths,
         });
         return item;
+      }),
+    );
+    await generateMisses({
+      misses: prepared.filter((item) => item.generated === null),
+      quality,
+      stagingDir,
+      transformer,
+      widths,
+    });
+    const generated = await Promise.all(
+      prepared.map(async (item) => {
+        const done = await finishSourceImage({ prepared: item, stagingDir });
+        return done;
       }),
     );
     for (const item of generated) {

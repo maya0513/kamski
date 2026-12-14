@@ -35,6 +35,7 @@ export default defineConfig({
       files: ["src/build/image-generation.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
       },
     },
     {
@@ -45,6 +46,15 @@ export default defineConfig({
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
         "no-await-in-loop": "off",
+      },
+    },
+    {
+      files: ["src/build/image-pool.ts", "src/build/image-worker.ts"],
+      rules: {
+        "no-await-in-loop": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+        "unicorn/require-post-message-target-origin": "off",
       },
     },
     {
@@ -82,6 +92,7 @@ export default defineConfig({
   pack: sharedPack([
     "src/index.ts",
     "src/build/build.ts",
+    "src/build/image-worker.ts",
     "src/dev/dev.ts",
     "src/cli/cli.ts",
     "src/cli/cli-entry.ts",
@@ -102,7 +113,13 @@ export default defineConfig({
     // 実行時コードを持たないファイルだけを除外する（barrel、型のみ、プロセスエントリのシム）。
     coverage: sharedCoverage(
       ["src/**/*.ts", "src/**/*.tsx"],
-      ["src/index.ts", "src/ts-reset.d.ts", "src/cli/cli-entry.ts", "src/dev/dev-context.ts"],
+      [
+        "src/index.ts",
+        "src/ts-reset.d.ts",
+        "src/cli/cli-entry.ts",
+        "src/build/image-worker.ts",
+        "src/dev/dev-context.ts",
+      ],
     ),
   },
 });
