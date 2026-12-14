@@ -7,7 +7,8 @@ meta:
 # About Field Notes
 
 Field Notes is a fictional journal of slow landscape observation. This
-page is a plain **Markdown page** (`routes/about.md`) sitting beside the
+page is a localized **Markdown page** (`routes/about.en.md` and
+`routes/about.ja.md`) sitting beside the
 component pages and the content collections: the build renders it through
 the same layout, and the sitemap lists it with the other static routes.
 
