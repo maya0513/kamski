@@ -96,3 +96,37 @@ describe("file", () => {
     expect(v.file({ types: ["image/png; charset=utf-8"] }).run(file).ok).toBe(true);
   });
 });
+
+describe("validation messages", () => {
+  it("renders English templates with params and keeps unknown placeholders", async () => {
+    const { formatValidationMessage, validationMessage, validationMessageTemplates } =
+      await import("../src/validation/messages.ts");
+    expect(validationMessage("required", { field: "name" })).toBe("name is required");
+    expect(formatValidationMessage("{field} needs {minLength}", { field: "name" })).toBe(
+      "name needs {minLength}",
+    );
+    expect(validationMessageTemplates.string_too_short).toContain("{minLength}");
+    expect(v.array(v.string(), { minLength: 2 }).run(["a"])).toEqual({
+      ok: false,
+      issues: [
+        {
+          path: [],
+          code: "array_too_short",
+          message: "value must contain at least 2 items",
+          params: { field: "value", minLength: 2 },
+        },
+      ],
+    });
+    expect(v.array(v.string(), { maxLength: 1 }).run(["a", "b"])).toEqual({
+      ok: false,
+      issues: [
+        {
+          path: [],
+          code: "array_too_long",
+          message: "value must contain at most 1 items",
+          params: { field: "value", maxLength: 1 },
+        },
+      ],
+    });
+  });
+});

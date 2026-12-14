@@ -501,3 +501,45 @@ describe("client page forms", () => {
     }
   });
 });
+
+describe("validation messages in the page locale", () => {
+  it("renders the Japanese dictionary override on a Japanese page", async () => {
+    const app = makeApp();
+    installFetch(app);
+    document.documentElement.lang = "ja";
+    try {
+      const error: unknown = await apiClient()
+        .request("POST /api/login", { body: { email: "a", password: "x" } })
+        .then(
+          () => null,
+          (error_: unknown) => error_,
+        );
+      const issues = (error as { issues: { message: string }[] }).issues;
+      expect(issues.map((issue) => issue.message)).toContain(
+        "email は 3 文字以上でなければなりません",
+      );
+    } finally {
+      document.documentElement.lang = "";
+    }
+  });
+
+  it("renders the English standard message on an English page", async () => {
+    const app = makeApp();
+    installFetch(app);
+    document.documentElement.lang = "en";
+    try {
+      const error: unknown = await apiClient()
+        .request("POST /api/login", { body: { email: "a", password: "x" } })
+        .then(
+          () => null,
+          (error_: unknown) => error_,
+        );
+      const issues = (error as { issues: { message: string }[] }).issues;
+      expect(issues.map((issue) => issue.message)).toContain(
+        "email must be at least 3 characters long",
+      );
+    } finally {
+      document.documentElement.lang = "";
+    }
+  });
+});

@@ -299,7 +299,14 @@ export function createApiClient<Map>(
         }
       }
       const response = await doFetch(`${baseUrl}${buildUrl(prepared, raw)}`, init);
-      return (await readApiResponse(route, response)) as ApiCallOutput<Map[K]>;
+      return (await readApiResponse(route, response, (issues) =>
+        localizeValidationIssues(
+          issues,
+          options?.validationMessages,
+          options?.locale ??
+            (typeof document === "undefined" ? undefined : document.documentElement.lang),
+        ),
+      )) as ApiCallOutput<Map[K]>;
     },
     subscribe: <K extends SseKeyOf<Map>>(
       key: K,

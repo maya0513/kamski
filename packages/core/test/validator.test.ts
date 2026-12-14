@@ -1,23 +1,42 @@
-import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import { v, type Infer } from "../src/index.ts";
-import { appendIssues, type Issue } from "../src/validation/schema.ts";
 
 describe("v.string", () => {
   it("accepts strings and applies length and pattern constraints", () => {
     expect(v.string().run("abc")).toEqual({ ok: true, value: "abc" });
     expect(v.string({ minLength: 2 }).run("a")).toEqual({
       ok: false,
-      issues: [{ path: [], code: "too_short", message: "値 は 2 文字以上でなければなりません" }],
+      issues: [
+        {
+          path: [],
+          code: "string_too_short",
+          message: "value must be at least 2 characters long",
+          params: { field: "value", minLength: 2 },
+        },
+      ],
     });
     expect(v.string({ maxLength: 2 }).run("abc")).toEqual({
       ok: false,
-      issues: [{ path: [], code: "too_long", message: "値 は 2 文字以下でなければなりません" }],
+      issues: [
+        {
+          path: [],
+          code: "string_too_long",
+          message: "value must be at most 2 characters long",
+          params: { field: "value", maxLength: 2 },
+        },
+      ],
     });
     expect(v.string({ maxLength: 2 }).run("ab")).toEqual({ ok: true, value: "ab" });
     expect(v.string({ pattern: /^\d+$/u }).run("12a")).toEqual({
       ok: false,
-      issues: [{ path: [], code: "pattern_mismatch", message: "値 は形式が正しくありません" }],
+      issues: [
+        {
+          path: [],
+          code: "pattern_mismatch",
+          message: "value has an invalid format",
+          params: { field: "value" },
+        },
+      ],
     });
     expect(v.string({ pattern: /^\d+$/u }).run("123")).toEqual({ ok: true, value: "123" });
   });
@@ -25,7 +44,14 @@ describe("v.string", () => {
   it("rejects non-strings and is safe against stateful patterns", () => {
     expect(v.string().run(42)).toEqual({
       ok: false,
-      issues: [{ path: [], code: "not_a_string", message: "値 は文字列でなければなりません" }],
+      issues: [
+        {
+          path: [],
+          code: "not_a_string",
+          message: "value must be a string",
+          params: { field: "value" },
+        },
+      ],
     });
     const stateful = v.string({ pattern: /^a+$/gu });
     expect(stateful.run("aa").ok).toBe(true);
@@ -41,22 +67,50 @@ describe("v.number", () => {
     expect(v.number({ min: 0, max: 10 }).run(10)).toEqual({ ok: true, value: 10 });
     expect(v.number({ int: true }).run(1.5)).toEqual({
       ok: false,
-      issues: [{ path: [], code: "not_an_integer", message: "値 は整数でなければなりません" }],
+      issues: [
+        {
+          path: [],
+          code: "not_an_integer",
+          message: "value must be an integer",
+          params: { field: "value" },
+        },
+      ],
     });
     expect(v.number({ min: 0 }).run(-1)).toEqual({
       ok: false,
-      issues: [{ path: [], code: "too_small", message: "値 は 0 以上でなければなりません" }],
+      issues: [
+        {
+          path: [],
+          code: "too_small",
+          message: "value must be at least 0",
+          params: { field: "value", min: 0 },
+        },
+      ],
     });
     expect(v.number({ max: 10 }).run(11)).toEqual({
       ok: false,
-      issues: [{ path: [], code: "too_big", message: "値 は 10 以下でなければなりません" }],
+      issues: [
+        {
+          path: [],
+          code: "too_big",
+          message: "value must be at most 10",
+          params: { field: "value", max: 10 },
+        },
+      ],
     });
   });
 
   it("rejects non-numbers and NaN, without string coercion", () => {
     expect(v.number().run("2")).toEqual({
       ok: false,
-      issues: [{ path: [], code: "not_a_number", message: "値 は数値でなければなりません" }],
+      issues: [
+        {
+          path: [],
+          code: "not_a_number",
+          message: "value must be a number",
+          params: { field: "value" },
+        },
+      ],
     });
     expect(v.number().run(Number.NaN).ok).toBe(false);
   });
@@ -67,17 +121,38 @@ describe("v.boolean / v.null / v.literal", () => {
     expect(v.boolean().run(false)).toEqual({ ok: true, value: false });
     expect(v.boolean().run("true")).toEqual({
       ok: false,
-      issues: [{ path: [], code: "not_a_boolean", message: "値 は真偽値でなければなりません" }],
+      issues: [
+        {
+          path: [],
+          code: "not_a_boolean",
+          message: "value must be a boolean",
+          params: { field: "value" },
+        },
+      ],
     });
     expect(v.null().run(null)).toEqual({ ok: true, value: null });
     expect(v.null().run(undefined)).toEqual({
       ok: false,
-      issues: [{ path: [], code: "not_null", message: "値 は null でなければなりません" }],
+      issues: [
+        {
+          path: [],
+          code: "not_null",
+          message: "value must be null",
+          params: { field: "value" },
+        },
+      ],
     });
     expect(v.literal("ok").run("ok")).toEqual({ ok: true, value: "ok" });
     expect(v.literal("ok").run("ng")).toEqual({
       ok: false,
-      issues: [{ path: [], code: "not_a_literal", message: '値 は "ok" でなければなりません' }],
+      issues: [
+        {
+          path: [],
+          code: "not_a_literal",
+          message: 'value must be "ok"',
+          params: { expected: '"ok"', field: "value" },
+        },
+      ],
     });
     expect(v.literal(201).run(201)).toEqual({ ok: true, value: 201 });
     expect(v.literal(true).run(false).ok).toBe(false);
@@ -90,11 +165,25 @@ describe("v.coerce.number", () => {
     expect(v.coerce.number().run(" 2.5 ")).toEqual({ ok: true, value: 2.5 });
     expect(v.coerce.number({ int: true }).run("2.5")).toEqual({
       ok: false,
-      issues: [{ path: [], code: "not_an_integer", message: "値 は整数でなければなりません" }],
+      issues: [
+        {
+          path: [],
+          code: "not_an_integer",
+          message: "value must be an integer",
+          params: { field: "value" },
+        },
+      ],
     });
     expect(v.coerce.number({ min: 1 }).run("0")).toEqual({
       ok: false,
-      issues: [{ path: [], code: "too_small", message: "値 は 1 以上でなければなりません" }],
+      issues: [
+        {
+          path: [],
+          code: "too_small",
+          message: "value must be at least 1",
+          params: { field: "value", min: 1 },
+        },
+      ],
     });
     expect(v.coerce.number({ max: 5 }).run("6").ok).toBe(false);
   });
@@ -103,12 +192,26 @@ describe("v.coerce.number", () => {
     for (const bad of ["", " ", "abc", "Infinity"]) {
       expect(v.coerce.number().run(bad)).toEqual({
         ok: false,
-        issues: [{ path: [], code: "not_a_number", message: "値 は数値でなければなりません" }],
+        issues: [
+          {
+            path: [],
+            code: "not_a_number",
+            message: "value must be a number",
+            params: { field: "value" },
+          },
+        ],
       });
     }
     expect(v.coerce.number().run(2)).toEqual({
       ok: false,
-      issues: [{ path: [], code: "not_a_string", message: "値 は文字列でなければなりません" }],
+      issues: [
+        {
+          path: [],
+          code: "not_a_string",
+          message: "value must be a string",
+          params: { field: "value" },
+        },
+      ],
     });
   });
 });
@@ -127,12 +230,26 @@ describe("v.coerce.boolean", () => {
     for (const bad of ["", " ", "1", "0", "yes", "TRUE", "checked"]) {
       expect(v.coerce.boolean().run(bad)).toEqual({
         ok: false,
-        issues: [{ path: [], code: "not_a_boolean", message: "値 は真偽値でなければなりません" }],
+        issues: [
+          {
+            path: [],
+            code: "not_a_boolean",
+            message: "value must be a boolean",
+            params: { field: "value" },
+          },
+        ],
       });
     }
     expect(v.coerce.boolean().run(true)).toEqual({
       ok: false,
-      issues: [{ path: [], code: "not_a_string", message: "値 は文字列でなければなりません" }],
+      issues: [
+        {
+          path: [],
+          code: "not_a_string",
+          message: "value must be a string",
+          params: { field: "value" },
+        },
+      ],
     });
     expect(v.coerce.boolean().run(1).ok).toBe(false);
   });
@@ -153,13 +270,30 @@ describe("v.optional / v.array", () => {
     expect(schema.run([1, 2])).toEqual({ ok: true, value: [1, 2] });
     expect(schema.run("nope")).toEqual({
       ok: false,
-      issues: [{ path: [], code: "not_an_array", message: "値 は配列でなければなりません" }],
+      issues: [
+        {
+          path: [],
+          code: "not_an_array",
+          message: "value must be an array",
+          params: { field: "value" },
+        },
+      ],
     });
     expect(schema.run([1, "a", 2.5])).toEqual({
       ok: false,
       issues: [
-        { path: [1], code: "not_a_number", message: "1 は数値でなければなりません" },
-        { path: [2], code: "not_an_integer", message: "2 は整数でなければなりません" },
+        {
+          path: [1],
+          code: "not_a_number",
+          message: "1 must be a number",
+          params: { field: "1" },
+        },
+        {
+          path: [2],
+          code: "not_an_integer",
+          message: "2 must be an integer",
+          params: { field: "2" },
+        },
       ],
     });
   });
@@ -197,7 +331,14 @@ describe("v.object", () => {
   it("reports required, nested and multiple failures with paths", () => {
     expect(schema.run({ age: 20, address: { zip: "100" } })).toEqual({
       ok: false,
-      issues: [{ path: ["name"], code: "required", message: "name は必須です" }],
+      issues: [
+        {
+          path: ["name"],
+          code: "required",
+          message: "name is required",
+          params: { field: "name" },
+        },
+      ],
     });
     expect(schema.run({ name: "aya", age: 20, address: { zip: "ab" } })).toEqual({
       ok: false,
@@ -205,7 +346,8 @@ describe("v.object", () => {
         {
           path: ["address", "zip"],
           code: "pattern_mismatch",
-          message: "zip は形式が正しくありません",
+          message: "zip has an invalid format",
+          params: { field: "zip" },
         },
       ],
     });
@@ -222,7 +364,12 @@ describe("v.object", () => {
       expect(schema.run(bad)).toEqual({
         ok: false,
         issues: [
-          { path: [], code: "not_an_object", message: "値 はオブジェクトでなければなりません" },
+          {
+            path: [],
+            code: "not_an_object",
+            message: "value must be an object",
+            params: { field: "value" },
+          },
         ],
       });
     }
@@ -240,146 +387,5 @@ describe("v.object", () => {
       viaNamespace: v.Infer<typeof schema> = null as unknown as Infer<typeof schema>,
       backAgain: Infer<typeof schema> = null as unknown as v.Infer<typeof schema>;
     expect([forward, backward, viaNamespace, backAgain]).toEqual([null, null, null, null]);
-  });
-});
-
-describe("v.union", () => {
-  it("takes the first matching branch and fails with a single issue", () => {
-    const schema = v.union([v.number(), v.string()]);
-    expect(schema.run(3)).toEqual({ ok: true, value: 3 });
-    expect(schema.run("x")).toEqual({ ok: true, value: "x" });
-    expect(schema.run(true)).toEqual({
-      ok: false,
-      issues: [{ path: [], code: "no_union_match", message: "値 はいずれの形式にも一致しません" }],
-    });
-    type Expected = number | string;
-    const forward: Expected = null as unknown as Infer<typeof schema>,
-      backward: Infer<typeof schema> = null as unknown as Expected;
-    expect([forward, backward]).toEqual([null, null]);
-  });
-});
-
-describe("schema descriptions", () => {
-  it("carries exactly the declared options, with no keys for unset options", () => {
-    expect(v.string().description).toStrictEqual({ kind: "string" });
-    expect(v.string({ minLength: 2 }).description).toStrictEqual({
-      kind: "string",
-      minLength: 2,
-    });
-    expect(v.number().description).toStrictEqual({ kind: "number" });
-    expect(v.number({ int: true, max: 5, min: 1 }).description).toStrictEqual({
-      int: true,
-      kind: "number",
-      max: 5,
-      min: 1,
-    });
-    expect(v.file().description).toStrictEqual({ kind: "file" });
-    expect(v.file({ maxSize: 10 }).description).toStrictEqual({ kind: "file", maxSize: 10 });
-    expect(v.file({ types: ["text/plain"] }).description).toStrictEqual({
-      kind: "file",
-      types: ["text/plain"],
-    });
-    expect(v.file({ maxSize: 10, types: ["text/plain"] }).description).toStrictEqual({
-      kind: "file",
-      maxSize: 10,
-      types: ["text/plain"],
-    });
-  });
-});
-
-describe("properties", () => {
-  const schema = v.object({
-    name: v.string({ minLength: 1 }),
-    age: v.number({ int: true, min: 0, max: 150 }),
-    tags: v.array(v.string()),
-  });
-
-  it("accepts every generated conforming record", () => {
-    const arbitrary = fc.record({
-      name: fc.string({ minLength: 1 }),
-      age: fc.integer({ min: 0, max: 150 }),
-      tags: fc.array(fc.string()),
-    });
-    fc.assert(fc.property(arbitrary, (value) => schema.run(value).ok));
-  });
-
-  it("is total: any value either passes or yields at least one issue", () => {
-    fc.assert(
-      fc.property(fc.anything(), (value) => {
-        const result = schema.run(value);
-        return result.ok || result.issues.length > 0;
-      }),
-    );
-  });
-});
-
-describe("validator option hardening", () => {
-  it("rejects non-finite numbers and invalid constraint options", () => {
-    expect(v.number().run(Number.POSITIVE_INFINITY).ok).toBe(false);
-    expect(v.number().run(Number.NEGATIVE_INFINITY).ok).toBe(false);
-    expect(() => v.number({ min: Number.NaN })).toThrow(TypeError);
-    expect(() => v.number({ max: Number.POSITIVE_INFINITY })).toThrow(TypeError);
-    expect(() => v.number({ min: 2, max: 1 })).toThrow(TypeError);
-    expect(() => v.coerce.number({ min: Number.NaN })).toThrow(TypeError);
-    expect(() => v.string({ minLength: Number.NaN })).toThrow(TypeError);
-    expect(() => v.string({ maxLength: -1 })).toThrow(TypeError);
-    expect(() => v.string({ minLength: 3, maxLength: 2 })).toThrow(TypeError);
-    expect(() => v.file({ maxSize: Number.NaN })).toThrow(TypeError);
-    expect(() => v.literal(Number.POSITIVE_INFINITY)).toThrow(TypeError);
-  });
-
-  it("caps collected issues and keeps __proto__ as an own key", () => {
-    const many = v.array(v.number()).run(Array.from({ length: 500 }, () => "x"));
-    expect(many.ok).toBe(false);
-    if (!many.ok) {
-      expect(many.issues).toHaveLength(100);
-    }
-    expect(() => v.object({ __proto__: v.string() } as never)).toThrow(TypeError);
-    const schema = v.object(Object.fromEntries([["__proto__", v.string()]]));
-    const result = schema.run(JSON.parse('{"__proto__":"kept"}') as unknown);
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(Object.hasOwn(result.value, "__proto__")).toBe(true);
-      expect(JSON.stringify(result.value)).toBe('{"__proto__":"kept"}');
-    }
-  });
-});
-
-describe("schema construction snapshots", () => {
-  it("ignores options mutated after construction", () => {
-    const stringOptions = { minLength: 2 };
-    const stringSchema = v.string(stringOptions);
-    stringOptions.minLength = 10;
-    expect(stringSchema.run("abc").ok).toBe(true);
-    const numberOptions = { min: 0 };
-    const numberSchema = v.number(numberOptions);
-    numberOptions.min = 100;
-    expect(numberSchema.run(1).ok).toBe(true);
-    const coerceOptions = { min: 0 };
-    const coerceSchema = v.coerce.number(coerceOptions);
-    coerceOptions.min = 100;
-    expect(coerceSchema.run("1").ok).toBe(true);
-    const fileOptions = { maxSize: 10, types: ["text/plain"] };
-    const fileSchema = v.file(fileOptions);
-    fileOptions.maxSize = 0;
-    fileOptions.types.push("image/png");
-    const file = new File(["x"], "a.txt", { type: "text/plain; charset=utf-8" });
-    expect(fileSchema.run(file).ok).toBe(true);
-    const png = new File(["x"], "a.png", { type: "image/png" });
-    expect(fileSchema.run(png).ok).toBe(false);
-    const members = [v.literal("a")];
-    const unionSchema = v.union(members);
-    members.push(v.literal("b") as never);
-    expect(unionSchema.run("b").ok).toBe(false);
-  });
-
-  it("appendIssues caps without mutating the incoming list", () => {
-    const issue: Issue = { code: "x", message: "x", path: [] };
-    const next = Array.from({ length: 150 }, () => issue);
-    const merged = appendIssues(null, next);
-    expect(merged).toHaveLength(100);
-    expect(merged).not.toBe(next);
-    expect(next).toHaveLength(150);
-    expect(appendIssues(merged, [issue])).toHaveLength(100);
   });
 });

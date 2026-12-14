@@ -112,3 +112,43 @@ describe("the client's CSRF header", () => {
     expect(calls[0]?.init.headers).toMatchObject({ "x-csrf-token": "custom-tok" });
   });
 });
+
+describe("validation messages follow the document language", () => {
+  it("localizes issues with the page locale from the document", async () => {
+    const { ValidationError } = await import("../src/client/api-client.ts");
+    document.documentElement.lang = "ja";
+    try {
+      const { client } = makeClient(routes, {
+        fetch: async () =>
+          Response.json(
+            {
+              error: "validation_failed",
+              issues: [
+                {
+                  code: "required",
+                  message: "name is required",
+                  params: { field: "name" },
+                  path: ["body", "name"],
+                },
+              ],
+            },
+            { status: 400 },
+          ),
+        validationMessages: {
+          defaultLocale: "en",
+          messages: { ja: { required: "{field} は必須です" } },
+        },
+      });
+      const error: unknown = await client.request("POST /api/echo", { body: {} }).then(
+        () => null,
+        (error_: unknown) => error_,
+      );
+      expect(error).toBeInstanceOf(ValidationError);
+      expect((error as InstanceType<typeof ValidationError>).issues[0]?.message).toBe(
+        "name は必須です",
+      );
+    } finally {
+      document.documentElement.lang = "";
+    }
+  });
+});

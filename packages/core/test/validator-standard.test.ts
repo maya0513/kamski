@@ -38,7 +38,7 @@ describe("standard validate results", () => {
 
   it("returns { issues } with message only for a root failure", () => {
     const result = v.string()["~standard"].validate(42);
-    expect(result).toEqual({ issues: [{ message: "値 は文字列でなければなりません" }] });
+    expect(result).toEqual({ issues: [{ message: "value must be a string" }] });
     if ("issues" in result) {
       expect(result.issues[0]).not.toHaveProperty("path");
       expect(result.issues[0]).not.toHaveProperty("code");
@@ -56,14 +56,14 @@ describe("standard validate results", () => {
       throw new Error("expected issues");
     }
     expect(result.issues).toEqual([
-      { message: "name は文字列でなければなりません", path: ["items", 0, "name"] },
-      { message: "title は文字列でなければなりません", path: ["title"] },
+      { message: "name must be a string", path: ["items", 0, "name"] },
+      { message: "title must be a string", path: ["title"] },
     ]);
   });
 
   it("reports missing required keys with their path", () => {
     const result = v.object({ name: v.string() })["~standard"].validate({});
-    expect(result).toEqual({ issues: [{ message: "name は必須です", path: ["name"] }] });
+    expect(result).toEqual({ issues: [{ message: "name is required", path: ["name"] }] });
   });
 
   it("keeps the object contract: undeclared keys are dropped from the value", () => {

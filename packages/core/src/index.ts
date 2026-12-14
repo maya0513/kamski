@@ -1,4 +1,11 @@
 export { v } from "./validation/composite.ts";
+export {
+  formatValidationMessage,
+  validationMessage,
+  validationMessageTemplates,
+  type ValidationMessageCode,
+  type ValidationMessageParams,
+} from "./validation/messages.ts";
 export { makeSchema } from "./validation/schema.ts";
 export type {
   FileOptions,

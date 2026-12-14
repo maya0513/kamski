@@ -1,4 +1,4 @@
-import { makeSchema, type Schema } from "@kamski-js/core";
+import { makeSchema, validationMessage, type Schema } from "@kamski-js/core";
 import { isRecord } from "@kamski-js/core/internal";
 
 export type CollectionType = "content" | "data";
@@ -191,14 +191,16 @@ export function reference<Name extends string>(collection: Name): Schema<Referen
   return makeSchema<Reference<Name>, string>(
     (value, path) => {
       if (typeof value !== "string" || value.length === 0) {
-        const field = path.at(-1);
+        const field = path.at(-1),
+          params = { collection, field: field === undefined ? "value" : String(field) };
         return {
           ok: false,
           issues: [
             {
               path: [...path],
               code: "not_a_reference",
-              message: `${field === undefined ? "値" : String(field)} は参照先コレクションの id 文字列でなければなりません`,
+              message: validationMessage("not_a_reference", params),
+              params,
             },
           ],
         };

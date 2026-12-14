@@ -7,10 +7,10 @@ import {
   halls,
   hasConflict,
   seedBookings,
-} from "../data.ts";
+} from "../data.server.ts";
 import config from "../kamski.config.ts";
 import { createCtx } from "../kamski.server.ts";
-import { verifyPassword, verifyUserPassword } from "../passwords.ts";
+import { verifyPassword, verifyUserPassword } from "../passwords.server.ts";
 
 describe("app config", () => {
   it("declares i18n, client navigation, CSP and OpenAPI", () => {

@@ -41,11 +41,11 @@ shared description.
   login form (`islands/LoginForm.tsx`).
 - Sessions and CSRF: `sessionRequirement` / `csrfRequirement` guard the
   order, logout, and invalidation endpoints; a custom `adminRequirement`
-  restricts cache invalidation to administrators (`auth.ts`). The session
+  restricts cache invalidation to administrators (`auth.server.ts`). The session
   secret rotates through `SESSION_SECRET_PREVIOUS`: cookies and CSRF tokens
   issued under the previous secret keep verifying until it is removed.
 - Orders, stock, and coupons live in SQLite through Drizzle ORM
-  (`db-schema.ts`, `shop-db-core.ts`): checkout reserves stock with
+  (`db-schema.server.ts`, `shop-db-core.server.ts`): checkout reserves stock with
   conditional updates, spends a coupon at most its `maxUses`, and rolls the
   reservation back when a later line or the coupon fails, so two racing
   checkouts for the last items or a single-use coupon produce exactly one

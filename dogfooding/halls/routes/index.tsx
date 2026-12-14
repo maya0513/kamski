@@ -1,6 +1,6 @@
 import { definePage, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import { localizedPath, t, type Locale } from "../.kamski/i18n.ts";
-import { halls } from "../data.ts";
+import { halls } from "../data.server.ts";
 
 export const page = definePage({
   load: ({ locale }: LoadContext<unknown, Locale>) => ({ halls, locale }),

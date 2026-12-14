@@ -223,3 +223,40 @@ describe("plural category fallback", () => {
     );
   });
 });
+
+describe("validation message dictionary keys", () => {
+  it("accepts partial validation overrides in any locale", () => {
+    const config = validateI18nConfig({ locales: ["en", "ja"] }, "en");
+    expect(
+      checkDictionaries({
+        config,
+        dictionaries: {
+          en: { greeting: "Hello", "validation.required": "{field} must be present" },
+          ja: { greeting: "こんにちは", "validation.string_too_short": "{field} が短い" },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("parses validation overrides as ICU messages under the icu format", () => {
+    const config = validateI18nConfig({ locales: ["en", "ja"], messageFormat: "icu" }, "en");
+    expect(() =>
+      checkDictionaries({
+        config,
+        dictionaries: {
+          en: { greeting: "Hello" },
+          ja: { greeting: "こんにちは", "validation.required": "{field" },
+        },
+      }),
+    ).toThrow("invalid message");
+    expect(
+      checkDictionaries({
+        config,
+        dictionaries: {
+          en: { greeting: "Hello", "validation.required": "{field} is required" },
+          ja: { greeting: "こんにちは", "validation.required": "{field} は必須です" },
+        },
+      }),
+    ).toEqual([]);
+  });
+});

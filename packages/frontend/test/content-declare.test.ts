@@ -143,7 +143,10 @@ describe("reference", () => {
     const root = schema.run(42);
     expect(root.ok).toBe(false);
     if (!root.ok) {
-      expect(root.issues[0]?.message).toContain("値");
+      expect(root.issues[0]?.message).toBe(
+        "value must be the id of an entry in the authors collection",
+      );
+      expect(root.issues[0]?.params).toEqual({ collection: "authors", field: "value" });
     }
   });
 

@@ -80,8 +80,9 @@ describe("matching and the validation gate", () => {
       issues: [
         {
           path: ["params", "id"],
-          code: "too_short",
-          message: "id は 2 文字以上でなければなりません",
+          code: "string_too_short",
+          message: "id must be at least 2 characters long",
+          params: { field: "id", minLength: 2 },
         },
       ],
     });
@@ -157,7 +158,8 @@ describe("body validation", () => {
         {
           path: ["body", "user", "zip"],
           code: "pattern_mismatch",
-          message: "zip は形式が正しくありません",
+          message: "zip has an invalid format",
+          params: { field: "zip" },
         },
       ],
     });
@@ -175,7 +177,8 @@ describe("body validation", () => {
         {
           path: ["body"],
           code: "invalid_json",
-          message: "body は正しい JSON でなければなりません",
+          message: "body must be valid JSON",
+          params: { field: "body" },
         },
       ],
     });
@@ -187,7 +190,8 @@ describe("body validation", () => {
         {
           path: ["body"],
           code: "not_an_object",
-          message: "body はオブジェクトでなければなりません",
+          message: "body must be an object",
+          params: { field: "body" },
         },
       ],
     });
@@ -203,7 +207,8 @@ describe("body validation", () => {
         {
           path: ["body"],
           code: "not_an_object",
-          message: "body はオブジェクトでなければなりません",
+          message: "body must be an object",
+          params: { field: "body" },
         },
       ],
     });

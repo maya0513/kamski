@@ -1,6 +1,6 @@
 import { definePage, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import { t, type Locale } from "../.kamski/i18n.ts";
-import { confirmedCount } from "../data.ts";
+import { confirmedCount } from "../data.server.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({

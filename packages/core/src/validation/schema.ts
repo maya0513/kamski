@@ -1,4 +1,9 @@
 import type { SchemaDescription } from "./description.ts";
+import {
+  validationMessage,
+  type ValidationMessageCode,
+  type ValidationMessageParams,
+} from "./messages.ts";
 
 export type { SchemaDescription } from "./description.ts";
 
@@ -8,6 +13,7 @@ export interface Issue {
   path: PathSegment[];
   code: string;
   message: string;
+  params?: ValidationMessageParams;
 }
 
 export type Result<T> = { ok: true; value: T } | { ok: false; issues: Issue[] };
@@ -85,10 +91,13 @@ export function makeSchema<T, I = T>(
 
 export function failure(
   path: readonly PathSegment[],
-  code: string,
-  message: string,
+  code: ValidationMessageCode,
+  params: ValidationMessageParams,
 ): Result<never> {
-  return { ok: false, issues: [{ path: [...path], code, message }] };
+  return {
+    ok: false,
+    issues: [{ path: [...path], code, message: validationMessage(code, params), params }],
+  };
 }
 
 export function setOwn(record: Record<string, unknown>, key: string, value: unknown): void {
@@ -117,7 +126,7 @@ export function appendIssues(issues: Issue[] | null, next: readonly Issue[]): Is
 
 export function fieldName(path: readonly PathSegment[]): string {
   const last = path.at(-1);
-  return last === undefined ? "値" : String(last);
+  return last === undefined ? "value" : String(last);
 }
 
 export interface StringOptions {
@@ -157,27 +166,19 @@ export function string(options: StringOptions = {}): Schema<string> {
   return makeSchema(
     (value, path) => {
       if (typeof value !== "string") {
-        return failure(path, "not_a_string", `${fieldName(path)} は文字列でなければなりません`);
+        return failure(path, "not_a_string", { field: fieldName(path) });
       }
       if (minLength !== undefined && value.length < minLength) {
-        return failure(
-          path,
-          "too_short",
-          `${fieldName(path)} は ${minLength} 文字以上でなければなりません`,
-        );
+        return failure(path, "string_too_short", { field: fieldName(path), minLength });
       }
       if (maxLength !== undefined && value.length > maxLength) {
-        return failure(
-          path,
-          "too_long",
-          `${fieldName(path)} は ${maxLength} 文字以下でなければなりません`,
-        );
+        return failure(path, "string_too_long", { field: fieldName(path), maxLength });
       }
       if (
         pattern !== undefined &&
         !(statefulPattern ? matchesStatefulPattern(pattern, value) : pattern.test(value))
       ) {
-        return failure(path, "pattern_mismatch", `${fieldName(path)} は形式が正しくありません`);
+        return failure(path, "pattern_mismatch", { field: fieldName(path) });
       }
       return { ok: true, value };
     },
@@ -209,13 +210,13 @@ function checkNumber(
 ): Result<number> {
   const { int, max, min } = resolved;
   if (int === true && !Number.isInteger(value)) {
-    return failure(path, "not_an_integer", `${fieldName(path)} は整数でなければなりません`);
+    return failure(path, "not_an_integer", { field: fieldName(path) });
   }
   if (min !== undefined && value < min) {
-    return failure(path, "too_small", `${fieldName(path)} は ${min} 以上でなければなりません`);
+    return failure(path, "too_small", { field: fieldName(path), min });
   }
   if (max !== undefined && value > max) {
-    return failure(path, "too_big", `${fieldName(path)} は ${max} 以下でなければなりません`);
+    return failure(path, "too_big", { field: fieldName(path), max });
   }
   return { ok: true, value };
 }
@@ -248,7 +249,7 @@ export function number(options: NumberOptions = {}): Schema<number> {
   return makeSchema(
     (value, path) => {
       if (typeof value !== "number" || !Number.isFinite(value)) {
-        return failure(path, "not_a_number", `${fieldName(path)} は数値でなければなりません`);
+        return failure(path, "not_a_number", { field: fieldName(path) });
       }
       return checkNumber(value, resolved, path);
     },
@@ -260,7 +261,7 @@ export function boolean(): Schema<boolean> {
   return makeSchema(
     (value, path) => {
       if (typeof value !== "boolean") {
-        return failure(path, "not_a_boolean", `${fieldName(path)} は真偽値でなければなりません`);
+        return failure(path, "not_a_boolean", { field: fieldName(path) });
       }
       return { ok: true, value };
     },
@@ -272,7 +273,7 @@ export function nullSchema(): Schema<null> {
   return makeSchema(
     (value, path) => {
       if (value !== null) {
-        return failure(path, "not_null", `${fieldName(path)} は null でなければなりません`);
+        return failure(path, "not_null", { field: fieldName(path) });
       }
       return { ok: true, value };
     },
@@ -287,11 +288,10 @@ export function literal<V extends string | number | boolean>(expected: V): Schem
   return makeSchema(
     (value, path) => {
       if (value !== expected) {
-        return failure(
-          path,
-          "not_a_literal",
-          `${fieldName(path)} は ${JSON.stringify(expected)} でなければなりません`,
-        );
+        return failure(path, "not_a_literal", {
+          expected: JSON.stringify(expected),
+          field: fieldName(path),
+        });
       }
       return { ok: true, value: expected };
     },
@@ -325,7 +325,7 @@ export const coerce: {
     makeSchema<boolean, string>(
       (value, path) => {
         if (typeof value !== "string") {
-          return failure(path, "not_a_string", `${fieldName(path)} は文字列でなければなりません`);
+          return failure(path, "not_a_string", { field: fieldName(path) });
         }
         const trimmed = value.trim();
         if (trimmed === "true" || trimmed === "on") {
@@ -334,7 +334,7 @@ export const coerce: {
         if (trimmed === "false" || trimmed === "off") {
           return { ok: true, value: false };
         }
-        return failure(path, "not_a_boolean", `${fieldName(path)} は真偽値でなければなりません`);
+        return failure(path, "not_a_boolean", { field: fieldName(path) });
       },
       { kind: "coerce-boolean" },
     ),
@@ -343,15 +343,15 @@ export const coerce: {
     return makeSchema<number, string>(
       (value, path) => {
         if (typeof value !== "string") {
-          return failure(path, "not_a_string", `${fieldName(path)} は文字列でなければなりません`);
+          return failure(path, "not_a_string", { field: fieldName(path) });
         }
         const trimmed = value.trim();
         if (trimmed === "") {
-          return failure(path, "not_a_number", `${fieldName(path)} は数値でなければなりません`);
+          return failure(path, "not_a_number", { field: fieldName(path) });
         }
         const parsed = Number(trimmed);
         if (!Number.isFinite(parsed)) {
-          return failure(path, "not_a_number", `${fieldName(path)} は数値でなければなりません`);
+          return failure(path, "not_a_number", { field: fieldName(path) });
         }
         return checkNumber(parsed, resolved, path);
       },

@@ -37,4 +37,6 @@ export default {
   status: "状況",
   statusIntro:
     "予約窓口の概要。このページはサーバで描画され、予約が変わるとキャッシュが更新されます。",
+  "validation.required": "{field} は必須です",
+  "validation.string_too_short": "{field} は {minLength} 文字以上でなければなりません",
 };

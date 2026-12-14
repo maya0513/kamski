@@ -24,6 +24,42 @@ describe("checkAppClient", () => {
     expect(await readFile(clientFile, "utf8")).toBe("// edited by hand\n");
   }, 60_000);
 
+  it("follows validation message overrides in the dictionaries", async () => {
+    const app = await copyFixture("mini-i18n");
+    await mkdir(join(app, "endpoints"), { recursive: true });
+    await writeFile(
+      join(app, "endpoints", "echo.ts"),
+      [
+        'import { defineEndpoint, v } from "@kamski-js/backend";',
+        "export default defineEndpoint(",
+        '  { auth: "public", input: { body: v.object({ text: v.string() }) }, method: "POST", output: v.object({ text: v.string() }), path: "/api/echo" },',
+        "  async ({ body }) => body,",
+        ");",
+        "",
+      ].join("\n"),
+    );
+    const jaFile = join(app, "messages", "ja.ts");
+    const ja = await readFile(jaFile, "utf8");
+    await writeFile(
+      jaFile,
+      ja.replace(
+        '  missing: "見つかりません",',
+        '  missing: "見つかりません",\n  "validation.required": "{field} は必須です",',
+      ),
+    );
+    await buildApp(app);
+    expect(await checkAppClient(app)).toEqual({
+      fresh: true,
+      message: "generated client is fresh",
+    });
+    await writeFile(
+      jaFile,
+      (await readFile(jaFile, "utf8")).replace("{field} は必須です", "{field} が必要です"),
+    );
+    const stale = await checkAppClient(app);
+    expect(stale.fresh).toBe(false);
+  }, 60_000);
+
   it("reports fresh for an app without endpoints", async () => {
     const app = await copyFixture("mini-plain");
     expect(await checkAppClient(app)).toEqual({

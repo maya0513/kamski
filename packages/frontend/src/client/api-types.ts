@@ -140,10 +140,18 @@ export interface ApiRequestInput {
 
 export type ApiFetch = (url: string, init: RequestInit) => Promise<Response>;
 
+export interface ValidationMessages {
+  defaultLocale: string;
+  messages: Record<string, Record<string, string>>;
+  format?(locale: string, template: string, params: ValidationMessageParams): string;
+}
+
 export interface ApiClientOptions {
   baseUrl?: string;
   fetch?: ApiFetch;
   headers?: Record<string, string>;
   csrfCookieName?: string;
   eventSource?: ApiEventSourceFactory;
+  locale?: string;
+  validationMessages?: ValidationMessages;
 }

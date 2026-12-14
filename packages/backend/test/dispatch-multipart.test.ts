@@ -183,7 +183,8 @@ describe("multipart endpoints", () => {
       issues: [
         {
           code: "invalid_form_data",
-          message: "body は正しいフォームデータでなければなりません",
+          message: "body must be valid form data",
+          params: { field: "body" },
           path: ["body"],
         },
       ],
@@ -254,12 +255,24 @@ describe("v.file and multipart declarations", () => {
 
   it("reports file constraint failures with their exact messages", () => {
     expect(v.file().run("text")).toEqual({
-      issues: [{ code: "not_a_file", message: "値 はファイルでなければなりません", path: [] }],
+      issues: [
+        {
+          code: "not_a_file",
+          message: "value must be a file",
+          params: { field: "value" },
+          path: [],
+        },
+      ],
       ok: false,
     });
     expect(v.file({ maxSize: 3 }).run(textFile("abcd"))).toEqual({
       issues: [
-        { code: "file_too_large", message: "値 は 3 バイト以下でなければなりません", path: [] },
+        {
+          code: "file_too_large",
+          message: "value must be at most 3 bytes",
+          params: { field: "value", maxSize: 3 },
+          path: [],
+        },
       ],
       ok: false,
     });
@@ -267,7 +280,8 @@ describe("v.file and multipart declarations", () => {
       issues: [
         {
           code: "invalid_file_type",
-          message: "値 は許可された種別のファイルでなければなりません",
+          message: "value must be a file of an allowed type",
+          params: { field: "value" },
           path: [],
         },
       ],

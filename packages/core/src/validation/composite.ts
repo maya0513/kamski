@@ -1,4 +1,5 @@
 import { mediaEssence } from "../media-type.ts";
+import { validationMessage } from "./messages.ts";
 import {
   appendIssues,
   boolean,
@@ -64,21 +65,13 @@ export function array<S extends Schema<unknown>>(
   return makeSchema<SchemaInfer<S>[], SchemaInferInput<S>[]>(
     (value, path) => {
       if (!Array.isArray(value)) {
-        return failure(path, "not_an_array", `${fieldName(path)} は配列でなければなりません`);
+        return failure(path, "not_an_array", { field: fieldName(path) });
       }
       if (minLength !== undefined && value.length < minLength) {
-        return failure(
-          path,
-          "too_short",
-          `${fieldName(path)} は ${minLength} 件以上でなければなりません`,
-        );
+        return failure(path, "array_too_short", { field: fieldName(path), minLength });
       }
       if (maxLength !== undefined && value.length > maxLength) {
-        return failure(
-          path,
-          "too_long",
-          `${fieldName(path)} は ${maxLength} 件以下でなければなりません`,
-        );
+        return failure(path, "array_too_long", { field: fieldName(path), maxLength });
       }
       const out: SchemaInfer<S>[] = [];
       let issues: Issue[] | null = null;
@@ -155,11 +148,7 @@ export function object<Sh extends Shape>(
   const description = objectDescription(entries);
   return makeSchema<InferObject<Sh>, InferInputObject<Sh>>((value, path) => {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
-      return failure(
-        path,
-        "not_an_object",
-        `${fieldName(path)} はオブジェクトでなければなりません`,
-      );
+      return failure(path, "not_an_object", { field: fieldName(path) });
     }
     const record = value as Record<string, unknown>,
       out: Record<string, unknown> = {};
@@ -177,10 +166,12 @@ export function object<Sh extends Shape>(
           issues = appendIssues(issues, result.issues);
         }
       } else if (sub.isOptional !== true) {
+        const params = { field: key };
         const issue: Issue = {
           path: [...path, key],
           code: "required",
-          message: `${key} は必須です`,
+          message: validationMessage("required", params),
+          params,
         };
         issues = appendIssues(issues, [issue]);
       }
@@ -210,7 +201,7 @@ export function union<Ss extends readonly Schema<unknown>[]>(
           return { ok: true, value: result.value as SchemaInfer<Ss[number]> };
         }
       }
-      return failure(path, "no_union_match", `${fieldName(path)} はいずれの形式にも一致しません`);
+      return failure(path, "no_union_match", { field: fieldName(path) });
     },
     describable ? { kind: "union", options } : undefined,
   );
@@ -245,21 +236,13 @@ export function file(options: FileOptions = {}): Schema<FileValue> {
   return makeSchema(
     (value, path) => {
       if (!isFileValue(value)) {
-        return failure(path, "not_a_file", `${fieldName(path)} はファイルでなければなりません`);
+        return failure(path, "not_a_file", { field: fieldName(path) });
       }
       if (maxSize !== undefined && value.size > maxSize) {
-        return failure(
-          path,
-          "file_too_large",
-          `${fieldName(path)} は ${maxSize} バイト以下でなければなりません`,
-        );
+        return failure(path, "file_too_large", { field: fieldName(path), maxSize });
       }
       if (allowedEssences !== undefined && !allowedEssences.has(mediaEssence(value.type))) {
-        return failure(
-          path,
-          "invalid_file_type",
-          `${fieldName(path)} は許可された種別のファイルでなければなりません`,
-        );
+        return failure(path, "invalid_file_type", { field: fieldName(path) });
       }
       return { ok: true, value };
     },

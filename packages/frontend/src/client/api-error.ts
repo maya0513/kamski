@@ -62,8 +62,35 @@ function isValidationIssue(value: unknown): value is ValidationIssue {
     Array.isArray(record.path) &&
     record.path.every((segment) => typeof segment === "string" || typeof segment === "number") &&
     typeof record.code === "string" &&
-    typeof record.message === "string"
+    typeof record.message === "string" &&
+    isValidationParams(record.params)
   );
+}
+
+export function localizeValidationIssues(
+  issues: ValidationIssue[],
+  catalog: ValidationMessages | undefined,
+  locale: string | undefined,
+): ValidationIssue[] {
+  if (catalog === undefined) {
+    return issues;
+  }
+  const pageLocale =
+      locale !== undefined && catalog.messages[locale] !== undefined
+        ? locale
+        : catalog.defaultLocale,
+    localized = catalog.messages[pageLocale],
+    fallback = catalog.messages[catalog.defaultLocale];
+  return issues.map((issue) => {
+    const template = localized?.[issue.code] ?? fallback?.[issue.code];
+    if (template === undefined || issue.params === undefined) {
+      return issue;
+    }
+    const message =
+      catalog.format?.(pageLocale, template, issue.params) ??
+      formatValidationMessage(template, issue.params);
+    return { ...issue, message };
+  });
 }
 
 export function isValidationFailure(body: unknown): body is ValidationFailureBody {

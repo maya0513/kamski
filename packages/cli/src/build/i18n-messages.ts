@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { scanFiles } from "./build-helpers.ts";
 import type { ContentBundleBuilder } from "./content-collections.ts";
 import type { FrameworkAlias } from "./framework-paths.ts";
+import { validationMessageTemplates } from "@kamski-js/core";
 import { isRecord } from "@kamski-js/core/internal";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 import {
@@ -144,6 +145,43 @@ export async function collectDictionaries(args: {
   return Object.fromEntries(loaded);
 }
 
+export interface GeneratedValidationMessages {
+  defaultLocale: string;
+  messageFormat: "simple" | "icu";
+  messages: Record<string, Record<string, string>>;
+}
+
+export function validationMessagesFromDictionaries(args: {
+  config: ResolvedI18nConfig;
+  dictionaries: MessageDictionaries;
+}): GeneratedValidationMessages | undefined {
+  const messages: Record<string, Record<string, string>> = {};
+  for (const locale of args.config.locales) {
+    const dictionary = args.dictionaries[locale] ?? {},
+      entries: Record<string, string> = {};
+    const overrides = Object.entries(dictionary).filter(([key]) => key.startsWith("validation."));
+    for (const [key, value] of overrides) {
+      const code = key.slice("validation.".length);
+      if (!Object.hasOwn(validationMessageTemplates, code)) {
+        throw new Error(
+          `kamski i18n: message ${JSON.stringify(key)} for locale ${locale} names an unknown validation code: the code after "validation." is one of ${Object.keys(validationMessageTemplates).toSorted().join(", ")}`,
+        );
+      }
+      entries[code] = value;
+    }
+    if (Object.keys(entries).length > 0) {
+      messages[locale] = entries;
+    }
+  }
+  return Object.keys(messages).length === 0
+    ? undefined
+    : {
+        defaultLocale: args.config.defaultLocale,
+        messageFormat: args.config.messageFormat,
+        messages,
+      };
+}
+
 const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".md"]);
 
 export async function unusedMessageNotes(args: {
@@ -181,6 +219,7 @@ export async function unusedMessageNotes(args: {
   );
   const joined = sources.join("\n");
   return keys
+    .filter((key) => !key.startsWith("validation."))
     .filter(
       (key) =>
         !joined.includes(JSON.stringify(key)) &&
@@ -197,7 +236,7 @@ export async function generateI18nModule(args: {
   alias: FrameworkAlias[];
   buildBundle: ContentBundleBuilder;
   config: KamskiConfig;
-}): Promise<{ notes: string[] }> {
+}): Promise<{ notes: string[]; validationMessages?: GeneratedValidationMessages }> {
   const target = join(args.workDir, "i18n.ts");
   if (args.config.i18n === undefined) {
     await writeFileWithDirs(target, emptyI18nModuleSource());
@@ -215,5 +254,9 @@ export async function generateI18nModule(args: {
     ...(await unusedMessageNotes({ config: args.config, dictionaries, root: args.root })),
   ];
   await writeFileWithDirs(target, i18nModuleSource({ config: args.config.i18n, dictionaries }));
-  return { notes };
+  const validationMessages = validationMessagesFromDictionaries({
+    config: args.config.i18n,
+    dictionaries,
+  });
+  return validationMessages === undefined ? { notes } : { notes, validationMessages };
 }

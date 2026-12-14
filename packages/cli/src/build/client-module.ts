@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { BodyFieldShape } from "@kamski-js/core";
 import { discoveryEntrySource } from "./generated-sources.ts";
+import type { GeneratedValidationMessages } from "./i18n-messages.ts";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 
 export function clientModuleSource(args: {
@@ -18,12 +19,31 @@ export function clientModuleSource(args: {
     formUnavailable?: boolean;
     errorStatuses?: readonly number[];
     rawErrorStatuses?: readonly number[];
+    csrfCookieName?: string | null;
   }[];
+  validationMessages?: GeneratedValidationMessages | undefined;
 }): string {
-  const lines: string[] = [
-    "// kamski build が生成する型付きクライアント。手で編集しないこと。",
-    'import { createApiClient, type ApiCallErrors, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiCallStreamError, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
-  ];
+  const csrfCookieNames = [
+    ...new Set(
+      args.endpoints
+        .map((ep) => ep.csrfCookieName)
+        .filter((name): name is string => name !== undefined && name !== null),
+    ),
+  ].toSorted();
+  if (csrfCookieNames.length > 1) {
+    throw new Error(
+      `kamski build: the endpoint declarations name different CSRF cookies (${csrfCookieNames.join(", ")}): the generated client reads one CSRF cookie, so the endpoint declarations share one session manager`,
+    );
+  }
+  const [csrfCookieName] = csrfCookieNames,
+    validation = args.validationMessages,
+    lines: string[] = [
+      "// kamski build が生成する型付きクライアント。手で編集しないこと。",
+      'import { createApiClient, type ApiCallErrors, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiCallStreamError, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
+      ...(validation?.messageFormat === "icu"
+        ? ['import { formatIcuMessage } from "@kamski-js/frontend/i18n";']
+        : []),
+    ];
   for (const [i, ep] of args.endpoints.entries()) {
     lines.push(`import type endpoint${i} from ${JSON.stringify(ep.absPath)};`);
   }
@@ -44,13 +64,30 @@ export function clientModuleSource(args: {
     "",
     "export type StreamErrors = { [K in keyof EndpointMap]: ApiCallStreamError<EndpointMap[K]> };",
     "",
+    ...(csrfCookieName === undefined
+      ? []
+      : [`export const csrfCookieName = ${JSON.stringify(csrfCookieName)};`, ""]),
     "export function createClient(options?: ApiClientOptions): ApiClient<EndpointMap> {",
     "  return createApiClient<EndpointMap>([",
     ...args.endpoints.map(
       (ep) =>
         `    { key: ${JSON.stringify(ep.key)}, method: ${JSON.stringify(ep.method)}, path: ${JSON.stringify(ep.path)}${ep.multipart ? ", multipart: true" : ""}${ep.fields === undefined ? "" : `, bodyFields: ${JSON.stringify(ep.fields)}`}${ep.formUnavailable === true ? ", formUnavailable: true" : ""}${ep.sse === true ? ", sse: true" : ""}${ep.errorStatuses === undefined || ep.errorStatuses.length === 0 ? "" : `, errorStatuses: ${JSON.stringify(ep.errorStatuses)}`}${ep.rawErrorStatuses === undefined || ep.rawErrorStatuses.length === 0 ? "" : `, rawErrorStatuses: ${JSON.stringify(ep.rawErrorStatuses)}`} },`,
     ),
-    "  ], options);",
+    ...(csrfCookieName === undefined && validation === undefined
+      ? ["  ], options);"]
+      : [
+          "  ], {",
+          ...(csrfCookieName === undefined
+            ? []
+            : [`    csrfCookieName: ${JSON.stringify(csrfCookieName)},`]),
+          ...(validation === undefined
+            ? []
+            : [
+                `    validationMessages: { defaultLocale: ${JSON.stringify(validation.defaultLocale)}, ${validation.messageFormat === "icu" ? "format: (locale, template, params) => formatIcuMessage(locale, template, params), " : ""}messages: ${JSON.stringify(validation.messages)} },`,
+              ]),
+          "    ...options,",
+          "  });",
+        ]),
     "}",
     "",
   );
@@ -153,22 +190,31 @@ export async function generateClientModuleEarly(args: {
   endpointsAbsDir: string;
   buildBundle: SsrBundleBuilder;
   maxBodyBytes?: number | undefined;
+  validationMessages?: GeneratedValidationMessages | undefined;
 }): Promise<string[]> {
   if (args.endpointsFiles.length === 0) {
     return [];
   }
   const endpointList = await discoverEndpoints(args);
-  await writeClientModule(args.workDir, endpointList, args.endpointsAbsDir);
+  await writeClientModule({
+    endpointList,
+    endpointsAbsDir: args.endpointsAbsDir,
+    validationMessages: args.validationMessages,
+    workDir: args.workDir,
+  });
   return bodyLimitNotes(endpointList, args.maxBodyBytes);
 }
 
 export function expectedClientSource(
   endpointList: readonly DiscoveryEndpoint[],
   endpointsAbsDir: string,
+  validationMessages?: GeneratedValidationMessages,
 ): string {
   return clientModuleSource({
+    validationMessages,
     endpoints: endpointList.map((ep) => ({
       absPath: join(endpointsAbsDir, ep.file),
+      csrfCookieName: ep.csrfCookieName,
       ...(ep.fields === undefined ? {} : { fields: ep.fields }),
       ...(ep.undescribedBody ? { formUnavailable: true } : {}),
       ...(ep.sse ? { sse: true } : {}),
@@ -193,6 +239,7 @@ export async function checkClientFreshness(args: {
   endpointsFiles: readonly string[];
   endpointsAbsDir: string;
   buildBundle: SsrBundleBuilder;
+  validationMessages?: GeneratedValidationMessages | undefined;
 }): Promise<ClientFreshness> {
   if (args.endpointsFiles.length === 0) {
     return existsSync(args.clientFile)
@@ -209,7 +256,7 @@ export async function checkClientFreshness(args: {
     };
   }
   const endpointList = await discoverEndpoints(args),
-    expected = expectedClientSource(endpointList, args.endpointsAbsDir),
+    expected = expectedClientSource(endpointList, args.endpointsAbsDir, args.validationMessages),
     actual = await readFile(args.clientFile, "utf8");
   return actual === expected
     ? { fresh: true, message: "generated client is fresh" }
@@ -219,16 +266,17 @@ export async function checkClientFreshness(args: {
       };
 }
 
-export async function writeClientModule(
-  workDir: string,
-  endpointList: readonly DiscoveryEndpoint[],
-  endpointsAbsDir: string,
-): Promise<void> {
-  if (endpointList.length === 0) {
+export async function writeClientModule(args: {
+  workDir: string;
+  endpointList: readonly DiscoveryEndpoint[];
+  endpointsAbsDir: string;
+  validationMessages?: GeneratedValidationMessages | undefined;
+}): Promise<void> {
+  if (args.endpointList.length === 0) {
     return;
   }
   await writeFileWithDirs(
-    join(workDir, "client.ts"),
-    expectedClientSource(endpointList, endpointsAbsDir),
+    join(args.workDir, "client.ts"),
+    expectedClientSource(args.endpointList, args.endpointsAbsDir, args.validationMessages),
   );
 }

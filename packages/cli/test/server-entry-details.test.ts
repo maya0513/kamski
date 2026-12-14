@@ -224,3 +224,86 @@ describe("clientModuleSource", () => {
     );
   });
 });
+
+describe("clientModuleSource declarations reaching the client", () => {
+  it("embeds the declared CSRF cookie name and exports it", () => {
+    const source = clientModuleSource({
+      endpoints: [
+        {
+          absPath: "/app/endpoints/login.ts",
+          csrfCookieName: "__Host-kamski_csrf",
+          key: "POST /api/login",
+          method: "POST",
+          multipart: false,
+          path: "/api/login",
+        },
+        {
+          absPath: "/app/endpoints/health.ts",
+          csrfCookieName: null,
+          key: "GET /api/health",
+          method: "GET",
+          multipart: false,
+          path: "/api/health",
+        },
+      ],
+    });
+    expect(source).toContain('export const csrfCookieName = "__Host-kamski_csrf";');
+    expect(source).toContain('    csrfCookieName: "__Host-kamski_csrf",');
+    expect(source).toContain("    ...options,");
+  });
+
+  it("rejects endpoints naming different CSRF cookies", () => {
+    expect(() =>
+      clientModuleSource({
+        endpoints: [
+          {
+            absPath: "/app/endpoints/a.ts",
+            csrfCookieName: "a_csrf",
+            key: "POST /api/a",
+            method: "POST",
+            multipart: false,
+            path: "/api/a",
+          },
+          {
+            absPath: "/app/endpoints/b.ts",
+            csrfCookieName: "b_csrf",
+            key: "POST /api/b",
+            method: "POST",
+            multipart: false,
+            path: "/api/b",
+          },
+        ],
+      }),
+    ).toThrow("different CSRF cookies");
+  });
+
+  it("embeds validation message overrides with the default locale", () => {
+    const source = clientModuleSource({
+      endpoints: [],
+      validationMessages: {
+        defaultLocale: "en",
+        messageFormat: "simple",
+        messages: { ja: { required: "{field} は必須です" } },
+      },
+    });
+    expect(source).toContain(
+      'validationMessages: { defaultLocale: "en", messages: {"ja":{"required":"{field} は必須です"}} },',
+    );
+    expect(source).not.toContain("formatIcuMessage");
+  });
+
+  it("renders ICU validation overrides through the i18n formatter", () => {
+    const source = clientModuleSource({
+      endpoints: [],
+      validationMessages: {
+        defaultLocale: "en",
+        messageFormat: "icu",
+        messages: { en: { string_too_short: "{field} is too short" } },
+      },
+    });
+    expect(source).toContain('import { formatIcuMessage } from "@kamski-js/frontend/i18n";');
+    expect(source).toContain(
+      "format: (locale, template, params) => formatIcuMessage(locale, template, params),",
+    );
+  });
+});

@@ -1,4 +1,4 @@
-import type { Issue, Schema, SseErrorData } from "@kamski-js/core";
+import { validationMessage, type Issue, type Schema, type SseErrorData } from "@kamski-js/core";
 
 export interface SseEvent {
   data: string;
@@ -168,7 +168,8 @@ function checkedSseChunk(
   if (typeof item !== "object" || item === null) {
     return invalidChunk(onInvalidEvent, null, {
       code: "not_an_event",
-      message: "イベントはオブジェクトでなければなりません",
+      message: validationMessage("not_an_event", { field: "event" }),
+      params: { field: "event" },
       path: [],
     });
   }
@@ -176,7 +177,8 @@ function checkedSseChunk(
   if (typeof candidate.event !== "string") {
     return invalidChunk(onInvalidEvent, null, {
       code: "invalid_event_name",
-      message: "イベント名は文字列でなければなりません",
+      message: validationMessage("invalid_event_name", { field: "event" }),
+      params: { field: "event" },
       path: ["event"],
     });
   }
@@ -185,7 +187,8 @@ function checkedSseChunk(
   if (schema === undefined) {
     return invalidChunk(onInvalidEvent, name, {
       code: "undeclared_event",
-      message: `${name} は宣言されていないイベントです`,
+      message: validationMessage("undeclared_event", { event: name }),
+      params: { event: name },
       path: ["event"],
     });
   }
@@ -195,7 +198,8 @@ function checkedSseChunk(
   ) {
     return invalidChunk(onInvalidEvent, name, {
       code: "invalid_id",
-      message: "id は文字列でなければなりません",
+      message: validationMessage("invalid_id", { field: "id" }),
+      params: { field: "id" },
       path: ["id"],
     });
   }
@@ -207,7 +211,8 @@ function checkedSseChunk(
   ) {
     return invalidChunk(onInvalidEvent, name, {
       code: "invalid_retry",
-      message: "retry は数値でなければなりません",
+      message: validationMessage("invalid_retry", { field: "retry" }),
+      params: { field: "retry" },
       path: ["retry"],
     });
   }

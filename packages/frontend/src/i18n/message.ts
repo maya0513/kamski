@@ -1,4 +1,4 @@
-import type { MissingTranslationPolicy, ResolvedI18nConfig } from "./config.ts";
+import type { ResolvedI18nConfig } from "./config.ts";
 import {
   formatNodes,
   messageValue,
@@ -99,9 +99,7 @@ export function checkDictionaries(args: {
 }): string[] {
   const { config } = args;
   const notes: string[] = [];
-  const fallback: MissingTranslationPolicy = config.missingTranslation;
   const defaultDictionary = args.dictionaries[config.defaultLocale] ?? {};
-  const defaultKeys = Object.keys(defaultDictionary).toSorted();
   if (config.messageFormat === "icu") {
     for (const value of Object.values(defaultDictionary)) {
       parseIcuMessage(value);
@@ -109,25 +107,42 @@ export function checkDictionaries(args: {
   }
   for (const locale of config.locales.filter((entry) => entry !== config.defaultLocale)) {
     const dictionary = args.dictionaries[locale] ?? {};
-    for (const key of defaultKeys) {
-      const entry = dictionary[key];
-      if (entry === undefined) {
+    checkLocaleDictionary({ config, defaultDictionary, dictionary, locale, notes });
+  }
+  return notes;
+}
+
+function checkLocaleDictionary(args: {
+  config: ResolvedI18nConfig;
+  defaultDictionary: Record<string, string>;
+  dictionary: Record<string, string>;
+  locale: string;
+  notes: string[];
+}): void {
+  const { config, defaultDictionary, dictionary, locale, notes } = args;
+  for (const key of Object.keys(defaultDictionary).toSorted()) {
+    const entry = dictionary[key];
+    if (entry === undefined) {
+      if (!key.startsWith("validation.")) {
         const message = `kamski i18n: missing translation ${JSON.stringify(key)} for locale ${locale}`;
-        if (fallback === "error") {
+        if (config.missingTranslation === "error") {
           throw new Error(message);
         }
         notes.push(`${message}; the ${config.defaultLocale} message is used`);
-      } else if (config.messageFormat === "icu") {
-        parseIcuMessage(entry);
       }
-    }
-    for (const key of Object.keys(dictionary).toSorted()) {
-      if (defaultDictionary[key] === undefined) {
-        notes.push(
-          `kamski i18n: message ${JSON.stringify(key)} for locale ${locale} has no ${config.defaultLocale} counterpart and is unused`,
-        );
-      }
+    } else if (config.messageFormat === "icu") {
+      parseIcuMessage(entry);
     }
   }
-  return notes;
+  for (const key of Object.keys(dictionary).toSorted()) {
+    if (defaultDictionary[key] === undefined && key.startsWith("validation.")) {
+      if (config.messageFormat === "icu") {
+        parseIcuMessage(String(dictionary[key]));
+      }
+    } else if (defaultDictionary[key] === undefined) {
+      notes.push(
+        `kamski i18n: message ${JSON.stringify(key)} for locale ${locale} has no ${config.defaultLocale} counterpart and is unused`,
+      );
+    }
+  }
 }

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import {
   collectDictionaries,
+  generateI18nModule,
   i18nModuleSource,
   unusedMessageNotes,
 } from "../src/build/i18n-messages.ts";
@@ -151,3 +152,99 @@ const bundleNoDefault = async (_entry: string, outDir: string): Promise<void> =>
   const name = outDir.endsWith("-ja") ? "ja" : "en";
   await writeFile(join(outDir, `entry-messages-${name}.js`), "export const x = 1;\n");
 };
+
+describe("validationMessagesFromDictionaries", () => {
+  it("extracts validation overrides per locale", async () => {
+    const { validationMessagesFromDictionaries } = await import("../src/build/i18n-messages.ts");
+    expect(
+      validationMessagesFromDictionaries({
+        config,
+        dictionaries: {
+          en: { greeting: "hi" },
+          ja: { greeting: "やあ", "validation.required": "{field} は必須です" },
+        },
+      }),
+    ).toEqual({
+      defaultLocale: "en",
+      messageFormat: "simple",
+      messages: { ja: { required: "{field} は必須です" } },
+    });
+    expect(
+      validationMessagesFromDictionaries({
+        config,
+        dictionaries: { en: { greeting: "hi" }, ja: { greeting: "やあ" } },
+      }),
+    ).toBeUndefined();
+  });
+
+  it("rejects an unknown validation code", async () => {
+    const { validationMessagesFromDictionaries } = await import("../src/build/i18n-messages.ts");
+    expect(() =>
+      validationMessagesFromDictionaries({
+        config,
+        dictionaries: { en: {}, ja: { "validation.not_a_strng": "x" } },
+      }),
+    ).toThrow("unknown validation code");
+  });
+
+  it("keeps validation keys out of the unused-message notes", async () => {
+    const root = await appRoot({});
+    expect(
+      await unusedMessageNotes({
+        config: resolveConfig({ i18n: { locales: ["en", "ja"] }, title: "x" }),
+        dictionaries: { en: { "validation.required": "{field} is required" } },
+        root,
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("generateI18nModule validation messages", () => {
+  it("returns the validation overrides beside the notes", async () => {
+    const root = await appRoot({
+      "en.json": JSON.stringify({ greeting: "hi" }),
+      "ja.json": JSON.stringify({ greeting: "やあ", "validation.required": "{field} は必須です" }),
+    });
+    const result = await generateI18nModule({
+      alias: [],
+      buildBundle: bundleOk,
+      config: resolveConfig({ i18n: { locales: ["en", "ja"] }, title: "x" }),
+      root,
+      workDir: join(root, "work"),
+    });
+    expect(result.validationMessages).toEqual({
+      defaultLocale: "en",
+      messageFormat: "simple",
+      messages: { ja: { required: "{field} は必須です" } },
+    });
+  });
+
+  it("omits validation messages when no dictionary overrides one", async () => {
+    const root = await appRoot({
+      "en.json": JSON.stringify({ greeting: "hi" }),
+      "ja.json": JSON.stringify({ greeting: "やあ" }),
+    });
+    const result = await generateI18nModule({
+      alias: [],
+      buildBundle: bundleOk,
+      config: resolveConfig({ i18n: { locales: ["en", "ja"] }, title: "x" }),
+      root,
+      workDir: join(root, "work"),
+    });
+    expect(result.validationMessages).toBeUndefined();
+  });
+
+  it("treats a locale without a dictionary as empty", async () => {
+    const { validationMessagesFromDictionaries } = await import("../src/build/i18n-messages.ts");
+    expect(
+      validationMessagesFromDictionaries({
+        config,
+        dictionaries: { en: { "validation.required": "{field} is required" } },
+      }),
+    ).toEqual({
+      defaultLocale: "en",
+      messageFormat: "simple",
+      messages: { en: { required: "{field} is required" } },
+    });
+  });
+});
