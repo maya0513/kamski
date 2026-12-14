@@ -9,12 +9,18 @@ import {
   type Segment,
 } from "@kamski-js/core";
 
+import { assertResponseHeadersDeclaration } from "./declaration-checks-headers.ts";
 import type { Requirement } from "./requirements.ts";
 
 export {
   assertHeadersDeclaration,
+  assertResponseHeadersDeclaration,
   assertSseDeclaration,
   headerFieldNames,
+  normalizedResponseHeaders,
+  responseHeadersProblem,
+  type NormalizedResponseHeader,
+  type NormalizedResponseHeaders,
 } from "./declaration-checks-headers.ts";
 
 export type ParamsDeclarationProblem =
@@ -290,6 +296,13 @@ export function assertDeclaredResponses(
     ) {
       throw new TypeError(
         `${context} declares ${subject} for status ${status} without a non-empty description`,
+      );
+    }
+    if (wrapped !== null && "headers" in wrapped) {
+      assertResponseHeadersDeclaration(
+        (wrapped as { headers?: unknown }).headers,
+        `${subject} headers for status ${status}`,
+        context,
       );
     }
     if (!isRawOutput(unwrapped)) {

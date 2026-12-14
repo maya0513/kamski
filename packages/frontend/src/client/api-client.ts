@@ -154,17 +154,6 @@ function buildUrl(prepared: PreparedRoute, input: ApiRequestInput): string {
   return pairs.length === 0 ? joined : `${joined}?${new URLSearchParams(pairs).toString()}`;
 }
 
-function parseBody(text: string): unknown {
-  if (text === "") {
-    return undefined;
-  }
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
-  }
-}
-
 export function readCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE_NAME): string | null {
   if (typeof document === "undefined") {
     return null;
@@ -221,17 +210,6 @@ function buildFormData(body: unknown): FormData {
     }
   }
   return data;
-}
-
-async function readResponse(response: Response): Promise<unknown> {
-  const body: unknown = parseBody(await response.text());
-  if (response.status === 400 && isValidationFailure(body)) {
-    throw new ValidationError(body.issues, body);
-  }
-  if (!response.ok) {
-    throw new ApiError(response.status, body);
-  }
-  return body;
 }
 
 export function createApiClient<Map>(
@@ -320,7 +298,7 @@ export function createApiClient<Map>(
         }
       }
       const response = await doFetch(`${baseUrl}${buildUrl(prepared, raw)}`, init);
-      return (await readResponse(response)) as ApiCallOutput<Map[K]>;
+      return (await readApiResponse(route, response)) as ApiCallOutput<Map[K]>;
     },
     subscribe: <K extends SseKeyOf<Map>>(
       key: K,

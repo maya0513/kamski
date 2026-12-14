@@ -14,6 +14,7 @@ import {
   emptyAccess,
   headerParametersOf,
   mergeResponseParts,
+  openApiResponseHeaders,
   responsesFromParts,
   statusDescription,
   type DeclaredResponsePart,
@@ -123,6 +124,7 @@ function securityFor(
 }
 
 function successParts(endpoint: RouteEntry["endpoint"], context: string): DeclaredResponsePart[] {
+  const headers = openApiResponseHeaders(endpoint.responseHeaders);
   if (isSseOutput(endpoint.output)) {
     return [
       {
@@ -136,6 +138,7 @@ function successParts(endpoint: RouteEntry["endpoint"], context: string): Declar
     return endpoint.output.contentTypes.map((contentType) => ({
       contentType,
       description: statusDescription(endpoint.status),
+      ...(headers === undefined ? {} : { headers }),
       schema: {},
     }));
   }
@@ -143,6 +146,7 @@ function successParts(endpoint: RouteEntry["endpoint"], context: string): Declar
     {
       contentType: "application/json",
       description: statusDescription(endpoint.status),
+      ...(headers === undefined ? {} : { headers }),
       schema: schemaToJsonSchema(endpoint.output, "its output schema", context),
     },
   ];
@@ -250,7 +254,15 @@ export function generateOpenApi(
     const parts = new Map<number, DeclaredResponsePart[]>([
       [endpoint.status, successParts(endpoint, context)],
     ]);
-    mergeResponseParts(parts, declaredResponseParts(endpoint.errors, "error", context));
+    mergeResponseParts(
+      parts,
+      declaredResponseParts({
+        context,
+        marked: true,
+        responses: endpoint.errors,
+        subject: "error",
+      }),
+    );
     mergeResponseParts(parts, access.responseParts);
     addFrameworkParts({
       access,

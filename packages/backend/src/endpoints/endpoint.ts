@@ -1,7 +1,4 @@
 import {
-  isMultipartBody,
-  isRawOutput,
-  isSseOutput,
   type MultipartBody,
   parsePath,
   type RawOutput,
@@ -13,20 +10,24 @@ import {
   type WithResponse,
 } from "@kamski-js/core";
 import {
-  assertCoercePlacement,
-  assertDeclaredResponses,
-  assertFilePlacement,
-  assertRequirementOpenApi,
-  assertHeadersDeclaration,
   assertParamsDeclaration,
-  assertSseDeclaration,
-  declarationProblemMessage,
-  describedSchema,
   endpointContext,
-  requirementDependenciesProblem,
+  normalizedResponseHeaders,
+  type NormalizedResponseHeaders,
 } from "./declaration-checks.ts";
+import {
+  assertAccessDeclarations,
+  assertDeclaration,
+  assertInputDeclarations,
+  assertOutputAndResponses,
+} from "./endpoint-declaration.ts";
 
-import type { DeclaredResponses, Requirement, ResolvedValues } from "./requirements.ts";
+import type {
+  DeclaredResponses,
+  Requirement,
+  ResolvedValues,
+  ResponseHeadersDeclaration,
+} from "./requirements.ts";
 
 export {
   isMultipartBody,
@@ -52,6 +53,8 @@ export { defineRequirement } from "./requirements.ts";
 export type {
   DeclaredResponse,
   DeclaredResponses,
+  ResponseHeaderDeclaration,
+  ResponseHeadersDeclaration,
   Requirement,
   RequirementHeaderParameter,
   RequirementOpenApi,
@@ -115,13 +118,16 @@ export interface EndpointOptions<
   S extends InputSpec,
   O,
   R extends readonly Requirement<unknown, never>[],
+  Err extends DeclaredResponses = Record<never, never>,
+  H extends ResponseHeadersDeclaration = Record<never, never>,
 > {
   method: Method;
   path: string;
   input?: S;
   output: Schema<O> | RawOutput;
   status?: number;
-  errors?: DeclaredResponses;
+  errors?: Err;
+  responseHeaders?: H;
   auth: "public" | { requires: R };
 }
 
@@ -135,6 +141,9 @@ export interface SseEndpointOptions<
   path: string;
   input?: S;
   output: SseOutput<E, Err>;
+  status?: never;
+  errors?: never;
+  responseHeaders?: never;
   auth: "public" | { requires: R };
 }
 
@@ -158,9 +167,14 @@ export interface EndpointInput {
 
 const endpointBrand: unique symbol = Symbol("kamski.backend.endpoint");
 
-export interface Endpoint<S extends InputSpec = InputSpec, O = unknown> {
+export interface Endpoint<
+  S extends InputSpec = InputSpec,
+  O = unknown,
+  Err extends DeclaredResponses = DeclaredResponses,
+  H extends ResponseHeadersDeclaration = ResponseHeadersDeclaration,
+> {
   readonly [endpointBrand]: true;
-  readonly __types?: { input: S; output: O };
+  readonly __types?: { input: S; output: O; errors: Err; responseHeaders: H };
   readonly method: Method;
   readonly path: string;
   readonly segments: readonly Segment[];
@@ -168,10 +182,12 @@ export interface Endpoint<S extends InputSpec = InputSpec, O = unknown> {
   readonly output: Schema<unknown> | RawOutput | SseOutput;
   readonly status: number;
   readonly errors: DeclaredResponses;
+  readonly responseHeaders: NormalizedResponseHeaders;
   readonly access: RuntimeAccess;
   handler(input: EndpointInput, ctx: unknown, resolved: readonly unknown[]): unknown;
 }
 
+export type { NormalizedResponseHeader, NormalizedResponseHeaders } from "./declaration-checks.ts";
 export {
   bodyFieldShapes,
   declarationProblemMessage,
@@ -212,14 +228,20 @@ export function defineEndpoint<
   O,
   Ctx,
   const R extends readonly Requirement<unknown, Ctx>[],
+  const Err extends DeclaredResponses = Record<never, never>,
+  const H extends ResponseHeadersDeclaration = Record<never, never>,
 >(
-  options: EndpointOptions<S, O, R>,
+  options: EndpointOptions<S, O, R, Err, H>,
   handler: (
     input: InputOf<S>,
     ctx: Readonly<Ctx>,
     resolved: ResolvedValues<R>,
-  ) => Promise<O | Response | WithResponse<O>> | O | Response | WithResponse<O>,
-): Endpoint<S, O>;
+  ) =>
+    | Promise<O | Response | WithResponse<O, keyof NoInfer<H> & string>>
+    | O
+    | Response
+    | WithResponse<O, keyof NoInfer<H> & string>,
+): Endpoint<S, O, Err, H>;
 export function defineEndpoint(
   options:
     | EndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[]>

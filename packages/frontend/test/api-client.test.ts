@@ -186,7 +186,7 @@ describe("createApiClient edge cases", () => {
         { code: "invalid_json", message: "本文が壊れています", path: [] },
         { code: "too_small", message: "短すぎます", path: ["body", "items", 2, "name"] },
       ],
-      null,
+      { error: "validation_failed", issues: [] },
     );
     expect(summarized.message).toBe(
       "api request failed with status 400: 本文が壊れています; body.items.2.name: 短すぎます",

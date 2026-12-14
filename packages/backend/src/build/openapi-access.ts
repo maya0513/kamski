@@ -1,12 +1,37 @@
+import { DECLARED_ERROR_HEADER, type Schema } from "@kamski-js/core";
+import {
+  normalizedResponseHeaders,
+  type NormalizedResponseHeaders,
+} from "../endpoints/declaration-checks.ts";
 import { isRawOutput, type RawOutput } from "../endpoints/endpoint.ts";
-import type { Requirement } from "../endpoints/requirements.ts";
-import type { Schema } from "@kamski-js/core";
+import type { Requirement, ResponseHeadersDeclaration } from "../endpoints/requirements.ts";
 import { schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
+
+export interface OpenApiResponseHeader {
+  description?: string;
+  required: boolean;
+  schema: JsonSchema;
+}
 
 export interface DeclaredResponsePart {
   contentType: string;
   description: string;
+  headers?: Record<string, OpenApiResponseHeader>;
   schema: JsonSchema;
+}
+
+export function openApiResponseHeaders(
+  normalized: NormalizedResponseHeaders,
+): Record<string, OpenApiResponseHeader> | undefined {
+  const headers: Record<string, OpenApiResponseHeader> = {};
+  for (const [name, header] of Object.entries(normalized)) {
+    headers[name] = {
+      ...(header.description === undefined ? {} : { description: header.description }),
+      required: header.required,
+      schema: { type: "string" },
+    };
+  }
+  return Object.keys(headers).length === 0 ? undefined : headers;
 }
 
 export interface AccessDescription {
@@ -50,33 +75,57 @@ export function statusDescription(status: number): string {
   return STATUS_DESCRIPTIONS[status] ?? `Status ${status}`;
 }
 
-export function declaredResponseParts(
+export function declaredResponseParts(args: {
+  context: string;
+  marked?: boolean;
   responses:
     | Readonly<
         Record<
           number,
-          Schema<unknown> | RawOutput | { schema: Schema<unknown> | RawOutput; description: string }
+          | Schema<unknown>
+          | RawOutput
+          | {
+              schema: Schema<unknown> | RawOutput;
+              description: string;
+              headers?: ResponseHeadersDeclaration;
+            }
         >
       >
-    | undefined,
-  subject: string,
-  context: string,
-): Map<number, DeclaredResponsePart[]> {
+    | undefined;
+  subject: string;
+}): Map<number, DeclaredResponsePart[]> {
+  const { context, marked = false, responses, subject } = args;
   const parts = new Map<number, DeclaredResponsePart[]>();
   for (const [statusText, declared] of Object.entries(responses ?? {})) {
     const status = Number(statusText),
       unwrapped = "schema" in declared ? declared.schema : declared,
       description = "schema" in declared ? declared.description : statusDescription(status),
+      headers = {
+        ...openApiResponseHeaders(
+          normalizedResponseHeaders("schema" in declared ? declared.headers : undefined),
+        ),
+        ...(marked
+          ? {
+              [DECLARED_ERROR_HEADER]: {
+                description: "Marks a response produced from the declared error shape.",
+                required: true,
+                schema: { const: "1", type: "string" },
+              },
+            }
+          : {}),
+      },
       declaredParts: DeclaredResponsePart[] = isRawOutput(unwrapped)
         ? unwrapped.contentTypes.map((contentType) => ({
             contentType,
             description,
+            headers,
             schema: {},
           }))
         : [
             {
               contentType: "application/json",
               description,
+              headers,
               schema: schemaToJsonSchema(
                 unwrapped,
                 `its ${subject} schema for status ${status}`,
@@ -138,7 +187,11 @@ export function accessDescription(
     }
     mergeResponseParts(
       access.responseParts,
-      declaredResponseParts(req.openapi?.responses, `requirement "${req.name}" error`, context),
+      declaredResponseParts({
+        context,
+        responses: req.openapi?.responses,
+        subject: `requirement "${req.name}" error`,
+      }),
     );
     if (req.kamskiKind === "session") {
       const cookieName = req.kamskiCookieName;
@@ -239,7 +292,28 @@ export function responsesFromParts(
           ? {}
           : { schema: only ?? { anyOf: schemas } };
     }
-    responses[String(status)] = { content, description: descriptions.join("; ") };
+    const headers: Record<string, OpenApiResponseHeader> = {},
+      headerCounts = new Map<string, number>();
+    for (const part of declared) {
+      for (const [name, header] of Object.entries(part.headers ?? {})) {
+        headerCounts.set(name, (headerCounts.get(name) ?? 0) + 1);
+        const existing = headers[name];
+        headers[name] =
+          existing === undefined
+            ? header
+            : { ...existing, required: existing.required && header.required };
+      }
+    }
+    for (const [name, header] of Object.entries(headers)) {
+      if (headerCounts.get(name) !== declared.length) {
+        headers[name] = { ...header, required: false };
+      }
+    }
+    responses[String(status)] = {
+      content,
+      description: descriptions.join("; "),
+      ...(Object.keys(headers).length === 0 ? {} : { headers }),
+    };
   }
   return responses;
 }

@@ -210,19 +210,16 @@ describe("mutation security exact branches", () => {
         method: "GET",
         output: v.object({ ok: v.boolean() }),
         path: "/preset",
+        responseHeaders: { "cache-control": "Caching policy." },
       },
-      async () =>
-        Response.json(
-          { ok: true },
-          { headers: { "cache-control": "private", "x-content-type-options": "custom" } },
-        ),
+      async () => Response.json({ ok: true }, { headers: { "cache-control": "private" } }),
     );
     const created = await sessions.createSession({ userId: "a" });
     const response = await createDispatcher(
       [entryOf(ep)],
       null,
     )(requestWithCookie(cookiePair(created.setCookie), "/preset"));
-    expect(response.headers.get("x-content-type-options")).toBe("custom");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("cache-control")).toBe("private");
   });
 
@@ -236,7 +233,6 @@ describe("mutation security exact branches", () => {
             headers: [
               ["set-cookie", "a=1; Path=/"],
               ["set-cookie", "b=2; Path=/"],
-              ["x-content-type-options", "custom"],
             ],
           },
         );
@@ -253,7 +249,7 @@ describe("mutation security exact branches", () => {
     queueResponseSetCookie(request, "c=3; Path=/");
     const response = await createDispatcher([entryOf(ep)], null)(request);
     expect(response.headers.getSetCookie()).toEqual(["a=1; Path=/", "b=2; Path=/", "c=3; Path=/"]);
-    expect(response.headers.get("x-content-type-options")).toBe("custom");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
 
     const queuedRequest = new Request("http://localhost/");
     queueResponseSetCookie(queuedRequest, "c=3; Path=/");
@@ -347,7 +343,7 @@ describe("mutation dispatch clone without preset headers", () => {
 });
 
 describe("mutation dispatch clone preset", () => {
-  it("preserves preset nosniff header in clone path", async () => {
+  it("preserves declared cache header in clone path", async () => {
     const sessions = manager();
     const ep = defineEndpoint(
       {
@@ -355,12 +351,10 @@ describe("mutation dispatch clone preset", () => {
         method: "GET",
         output: v.object({ ok: v.boolean() }),
         path: "/clone3",
+        responseHeaders: { "cache-control": "Caching policy." },
       },
       async () => {
-        const response = Response.json(
-          { ok: true },
-          { headers: { "x-content-type-options": "custom" } },
-        );
+        const response = Response.json({ ok: true }, { headers: { "cache-control": "private" } });
         response.headers.set = () => {
           throw new TypeError("immutable");
         };
@@ -372,7 +366,7 @@ describe("mutation dispatch clone preset", () => {
       [entryOf(ep)],
       null,
     )(requestWithCookie(cookiePair(created.setCookie), "/clone3"));
-    expect(response.headers.get("x-content-type-options")).toBe("custom");
-    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("cache-control")).toBe("private");
   });
 });

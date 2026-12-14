@@ -24,6 +24,7 @@ export {
   type SseHandlersOf,
   type SseListener,
   type SseSubscription,
+  type ValidationFailureBody,
   type ValidationIssue,
 } from "./api-client.ts";
 export {

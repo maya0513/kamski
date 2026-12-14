@@ -1,3 +1,4 @@
+import type { ResponseHeadersDeclaration } from "./requirements.ts";
 import type { Schema, SseOutput } from "@kamski-js/core";
 import {
   assertCoercePlacement,

@@ -72,6 +72,8 @@ describe("withResponse", () => {
     const single = withResponse(1, { headers: { "x-a": "b" }, setCookie: "a=b" });
     expect(single.headers).toEqual({ "x-a": "b" });
     expect(single.setCookies).toEqual(["a=b"]);
+    const sparse = withResponse(1, { headers: { "x-a": undefined, "x-b": "c" } });
+    expect(sparse.headers).toEqual({ "x-b": "c" });
     const many = withResponse(1, { setCookie: ["a=b", "c=d"] });
     expect(many.setCookies).toEqual(["a=b", "c=d"]);
     expect(isWithResponse(null)).toBe(false);

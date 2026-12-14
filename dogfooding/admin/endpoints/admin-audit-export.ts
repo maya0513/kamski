@@ -9,6 +9,9 @@ export default defineEndpoint(
     method: "GET",
     output: raw("text/csv; charset=utf-8"),
     path: "/api/admin/audit/export",
+    responseHeaders: {
+      "content-disposition": { description: "Download file name.", required: true },
+    },
   },
   (_input, ctx: Readonly<AppCtx>, [session]) => {
     recordAudit(

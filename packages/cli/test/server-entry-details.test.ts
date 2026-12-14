@@ -157,6 +157,25 @@ describe("clientModuleSource", () => {
     );
   });
 
+  it("marks declared error statuses in the generated route data", () => {
+    const source = clientModuleSource({
+      endpoints: [
+        {
+          absPath: "/app/endpoints/login.ts",
+          errorStatuses: [401, 429],
+          key: "POST /api/login",
+          method: "POST",
+          multipart: false,
+          path: "/api/login",
+          rawErrorStatuses: [429],
+        },
+      ],
+    });
+    expect(source).toContain(
+      '{ key: "POST /api/login", method: "POST", path: "/api/login", errorStatuses: [401,429], rawErrorStatuses: [429] },',
+    );
+  });
+
   it("generates an empty client for an app without endpoints", () => {
     const source = clientModuleSource({ endpoints: [] });
     expect(source).toContain("export interface EndpointMap {\n}");

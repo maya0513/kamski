@@ -170,7 +170,8 @@ describe("mutation security response validation", () => {
     );
     const wrapped = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/wrapped" },
-      async () => withResponse({ ok: true }, { headers: { "Content-Type": "text/html" } }),
+      (async () =>
+        withResponse({ ok: true }, { headers: { "Content-Type": "text/html" } })) as never,
     );
     const dispatch = createDispatcher(
       [entryOf(rawEp), entryOf(rawBad), entryOf(sseEp), entryOf(wrapped)],

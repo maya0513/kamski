@@ -1,27 +1,63 @@
-import { mediaEssence } from "@kamski-js/core/internal";
-import type { Schema } from "@kamski-js/core";
+import { mediaEssence, withMutatedHeaders } from "@kamski-js/core/internal";
+import { DECLARED_ERROR_HEADER, type Schema } from "@kamski-js/core";
+import {
+  normalizedResponseHeaders,
+  responseHeadersProblem,
+  type NormalizedResponseHeaders,
+} from "./declaration-checks.ts";
 import { isRawOutput, json, type Endpoint } from "./endpoint.ts";
+
+interface DeclaredShape {
+  headers: NormalizedResponseHeaders;
+  isError: boolean;
+  rawEssences: readonly string[];
+  schema: Schema<unknown> | null;
+}
 
 function declaredShape(
   endpoint: Endpoint,
   value: Response,
   declarations: { outputSchema: Schema<unknown> | null; rawEssences: readonly string[] },
-): { schema: Schema<unknown> | null; rawEssences: readonly string[] } {
+): DeclaredShape {
   if (value.status === endpoint.status) {
-    return { rawEssences: declarations.rawEssences, schema: declarations.outputSchema };
+    return {
+      headers: endpoint.responseHeaders,
+      isError: false,
+      rawEssences: declarations.rawEssences,
+      schema: declarations.outputSchema,
+    };
   }
   const entry = endpoint.errors[value.status],
-    declared = entry !== undefined && "schema" in entry ? entry.schema : entry;
+    declared = entry !== undefined && "schema" in entry ? entry.schema : entry,
+    headers =
+      entry !== undefined && "schema" in entry
+        ? normalizedResponseHeaders(entry.headers)
+        : normalizedResponseHeaders();
   if (declared === undefined) {
-    return { rawEssences: [], schema: null };
+    return { headers, isError: true, rawEssences: [], schema: null };
   }
   if (isRawOutput(declared)) {
     return {
+      headers,
+      isError: true,
       rawEssences: declared.contentTypes.map((contentType) => mediaEssence(contentType)),
       schema: null,
     };
   }
-  return { rawEssences: [], schema: declared };
+  return { headers, isError: true, rawEssences: [], schema: declared };
+}
+
+function headerNamesOf(value: Response): string[] {
+  return [...value.headers.keys()];
+}
+
+function acceptedResponse(value: Response, isError: boolean): Response {
+  if (!isError) {
+    return value;
+  }
+  return withMutatedHeaders(value, (headers) => {
+    headers.set(DECLARED_ERROR_HEADER, "1");
+  });
 }
 
 export async function declaredResponse(
