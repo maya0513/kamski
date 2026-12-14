@@ -58,3 +58,21 @@ describe("writeOutDirExtras", () => {
     expect(xml).not.toContain("/500");
   });
 });
+
+describe("clientIslandFiles", () => {
+  it("keeps islands with a client trigger and drops trigger none islands", () => {
+    expect(
+      clientIslandFiles(["Counter.tsx", "StaticNote.tsx", "Panel.tsx"], {
+        Counter: "load",
+        Panel: "media:(min-width: 600px)",
+        StaticNote: "none",
+      }),
+    ).toEqual(["Counter.tsx", "Panel.tsx"]);
+  });
+
+  it("rejects an island missing from the server entry triggers", () => {
+    expect(() => clientIslandFiles(["Counter.tsx"], {})).toThrow(
+      'island "Counter" (Counter.tsx) has no declared hydrate trigger in the server entry',
+    );
+  });
+});

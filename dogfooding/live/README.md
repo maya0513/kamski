@@ -42,7 +42,7 @@ It exercises the real-time surface of the framework:
   (`DisplayNameForm`, `ChannelFeed`), `only` (`ShiftSummary`, whose
   props carry a `Date`, a `Set`, a `Map`, and a `BigInt` through the island
   props serializer), and `none` (`StaticNote`, rendered on the server
-  with no island payload entry). The display-name form is declaration-driven
+  with no island payload entry and no client asset in the build output). The display-name form is declaration-driven
   (`client.form`) with per-field errors.
 - The framework-generated CSP nonce on the streaming swap scripts, with
   the matching `Content-Security-Policy` header on the page response.

@@ -334,6 +334,22 @@ export async function bundleClientAssets(args: {
   }
 }
 
+export function clientIslandFiles(
+  islandFiles: readonly string[],
+  islandTriggers: Record<string, string>,
+): string[] {
+  return islandFiles.filter((file) => {
+    const name = islandNameFromFile(file),
+      trigger = islandTriggers[name];
+    if (trigger === undefined) {
+      throw new Error(
+        `island "${name}" (${file}) has no declared hydrate trigger in the server entry`,
+      );
+    }
+    return trigger !== "none";
+  });
+}
+
 export async function buildClientLoader(args: {
   root: string;
   workDir: string;

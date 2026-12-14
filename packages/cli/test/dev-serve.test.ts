@@ -263,3 +263,39 @@ describe("dev server v0.4 fixture", () => {
     }
   }, 60_000);
 });
+
+describe("dev server trigger none islands and user _headers rules", () => {
+  it("serves hydrated island assets and applies public/_headers rules in dev", async () => {
+    const app = await copyFixture("mini-none-island");
+    const server = await startDevServer(app, { port: 0 });
+    try {
+      const base = `http://127.0.0.1:${server.port}`;
+      const home = await fetch(`${base}/`);
+      expect(home.status).toBe(200);
+      const html = await home.text();
+      expect(html).toContain("printed note");
+      expect(html).toContain('data-kamski-island="Counter"');
+      expect(html).not.toContain("StaticNote");
+      const islands = await readdir(join(app, ".kamski", "internal", "dev-assets", "islands"));
+      expect(islands).toEqual(["Counter.js"]);
+      const counter = await fetch(`${base}/assets/islands/Counter.js`);
+      expect(counter.status).toBe(200);
+      expect(counter.headers.get("x-asset")).toBe("yes");
+      const staticNote = await fetch(`${base}/assets/islands/StaticNote.js`);
+      expect(staticNote.status).toBe(404);
+      const style = await fetch(`${base}/style.css`);
+      expect(style.status).toBe(200);
+      expect(style.headers.get("cache-control")).toBe("public, max-age=3600");
+      expect(style.headers.get("referrer-policy")).toBe("same-origin");
+      const guide = await fetch(`${base}/guide`);
+      expect(guide.status).toBe(200);
+      expect(guide.headers.get("x-static-page")).toBe("yes");
+      expect(guide.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+      expect(guide.headers.get("content-security-policy")).toContain("default-src 'self'");
+      const headersFile = await fetch(`${base}/_headers`);
+      expect(headersFile.status).toBe(404);
+    } finally {
+      await server.close();
+    }
+  }, 90_000);
+});

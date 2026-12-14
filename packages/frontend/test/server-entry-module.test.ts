@@ -13,6 +13,7 @@ const fakeEntryModule = (overrides: Record<string, unknown> = {}): Record<string
   },
   features: { endpointCount: 0, hasLoad: false },
   hooks: null,
+  islandTriggers: { Counter: "load", Static: "none" },
   middleware: null,
   openApiDocument: null,
   pageModes: {},
