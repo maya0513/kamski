@@ -87,12 +87,20 @@ describe("server client entry", () => {
   it("answers browser-only calls with a named error", async () => {
     const client = looseClient();
     await expect(client.request("GET /api/items")).rejects.toThrow(
-      "client request is available in the browser",
+      "client request is available in the browser and cannot run during server rendering",
     );
     expect(() => client.subscribe("GET /api/items", {})).toThrow(
-      "client subscribe is available in the browser",
+      "client subscribe is available in the browser and cannot run during server rendering",
     );
-    expect(() => navigate()).toThrow("navigate is available in the browser");
+    expect(() => navigate()).toThrow(
+      "navigate is available in the browser and cannot run during server rendering",
+    );
+    await expect(client.request("GET /api/missing")).rejects.toThrow(
+      "client request is available in the browser and cannot run during server rendering",
+    );
+    expect(() => client.subscribe("GET /api/missing", {})).toThrow(
+      "client subscribe is available in the browser and cannot run during server rendering",
+    );
     expect(readCsrfToken()).toBeNull();
     clearCsrfToken();
   });
