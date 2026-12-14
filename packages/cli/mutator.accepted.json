@@ -287,6 +287,10 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/workers-variants.ts:130:37 /\\.(?:ts|tsx)$/u -> /\\.(?:ts|tsx)$/"
   },
+  "kgqw8tkaoh": {
+    "reason": "等価: Unicode プロパティを使わない正規表現のため、u フラグの有無で置換結果は変わらない",
+    "where": "src/build/image-variants.ts:18:35 /\\.[^.]+$/u -> /\\.[^.]+$/"
+  },
   "kt3gkjv2tn": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/build/yaml.ts:12:21 /^[A-Za-z_][A-Za-z0-9_-]*$/u -> /^[A-Za-z_][A-Za-z0-9_-]*$/"
