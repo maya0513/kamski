@@ -84,11 +84,16 @@ group("content collections", () => {
     access.resolveReference({ collection: "authors", id: "author-7" }));
   bench("parseFrontmatter (typical post)", () => parseFrontmatter(frontmatterSource, "post.md"));
   bench("parseFrontmatter (large body)", () => parseFrontmatter(largeFrontmatterSource, "post.md"));
-  bench("renderMarkdown (typical post)", () => renderMarkdown(body));
+  bench("renderMarkdown (typical post, cached)", () => renderMarkdown(body));
+  let renderCount = 0;
+  bench("renderMarkdown (typical post, uncached)", () => {
+    renderCount += 1;
+    return renderMarkdown(`${body}\n${renderCount}`);
+  });
   bench("parseYaml (small mapping)", () => parseYaml(yamlSource, "author.yaml"));
   bench("parseYaml (sequence of 200 mappings)", () => parseYaml(yamlSequence, "items.yaml"));
   bench("contentModuleSource (1000 posts, 50 authors)", () => contentModuleSource(collected));
-  bench("collectContentData (200 posts, 20 authors)", async () =>
+  bench("collectContentData (200 posts, 20 authors, warm render cache)", async () =>
     collectContentData({ declaration: collections, root }));
 });
 
