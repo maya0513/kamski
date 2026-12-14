@@ -25,11 +25,19 @@ export interface NavigateOptions {
 }
 
 export function navigate(url: string, options?: NavigateOptions): void {
-  globalThis.dispatchEvent(
+  const handled = !globalThis.dispatchEvent(
     new CustomEvent("kamski:navigate", {
+      cancelable: true,
       detail: { replace: options?.replace === true, url },
     }),
   );
+  if (!handled) {
+    if (options?.replace === true) {
+      globalThis.location.replace(url);
+    } else {
+      globalThis.location.assign(url);
+    }
+  }
 }
 
 export type NavigationFetchHtml = (url: string) => Promise<string>;

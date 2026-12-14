@@ -207,3 +207,20 @@ describe("client navigation with a route table", () => {
     uninstall();
   });
 });
+
+describe("navigate without installed client navigation", () => {
+  it("loads the document directly, honoring replace", () => {
+    const assign = vi.fn();
+    const replace = vi.fn();
+    const original = globalThis.location;
+    vi.stubGlobal("location", { assign, href: original.href, replace });
+    try {
+      navigate("/account");
+      navigate("/login", { replace: true });
+      expect(assign).toHaveBeenCalledWith("/account");
+      expect(replace).toHaveBeenCalledWith("/login");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

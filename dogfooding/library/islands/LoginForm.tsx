@@ -27,16 +27,15 @@ export function LoginForm(props: { next?: string }) {
       },
       onSubmit: async (values) => {
         const output = await apiClient().request("POST /api/login", { body: values });
-        const next = new URLSearchParams(globalThis.location.search).get("next");
-        if (isSafeReturnPath(next)) {
-          globalThis.location.assign(next);
+        if (props.next !== undefined && props.next !== "") {
+          navigate(props.next);
           return;
         }
         setSignedIn(true);
         setMessage(`Signed in as ${output.name} (${output.role}).`);
       },
     });
-  }, []);
+  }, [props.next]);
 
   const signOut = async (): Promise<void> => {
     try {
