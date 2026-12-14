@@ -87,7 +87,22 @@ describe("product pages", () => {
 describe("shell pages", () => {
   it("renders the cart and login pages", () => {
     expect(renderPage(<CartPage />)).toContain("Pricing your cart");
-    expect(renderPage(<LoginPage />)).toContain("Demo accounts");
+    const loginProps = loadProps(
+      loginLoad(loadContext(createCtx(), { searchParams: new URLSearchParams("next=%2Faccount") })),
+    );
+    expect(loginProps.next).toBe("/account");
+    expect(
+      loadProps(
+        loginLoad(
+          loadContext(createCtx(), {
+            searchParams: new URLSearchParams("next=https%3A%2F%2Fevil.example"),
+          }),
+        ),
+      ).next,
+    ).toBe("");
+    expect(
+      renderPage(<LoginPage {...loginProps} locale="en" params={{}} pathname="/login" />),
+    ).toContain("Demo accounts");
   });
 
   it("renders the custom error pages and the layout", () => {

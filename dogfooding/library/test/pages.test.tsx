@@ -60,7 +60,18 @@ describe("home and shell pages", () => {
 
   it("renders the API guide, login page, error pages, and layout", () => {
     expect(renderToString(<ApiDocsPage />)).toContain("/openapi.json");
-    expect(renderToString(<LoginPage />)).toContain("librarian@library.example");
+    const loginProps = loadProps(
+      loginLoad(
+        loadContext(createCtx(undefined, "2026-12-13"), {
+          searchParams: new URLSearchParams("next=%2Fdesk"),
+        }),
+      ),
+    );
+    expect(loginProps.next).toBe("/desk");
+    expect(loadProps(loginLoad(loadContext(createCtx(undefined, "2026-12-13")))).next).toBe("");
+    expect(
+      renderToString(<LoginPage {...loginProps} locale="en" params={{}} pathname="/login" />),
+    ).toContain("librarian@library.example");
     expect(renderToString(<NotFoundPage />)).toContain("404");
     expect(renderToString(<ErrorPage />)).toContain("500");
     const html = renderToString(

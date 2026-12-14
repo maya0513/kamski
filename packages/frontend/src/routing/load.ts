@@ -9,6 +9,8 @@ export interface LoadContext<
   request: Request;
   ctx: ReadonlyCtx<Ctx>;
   locale: Locale;
+  pathname: string;
+  searchParams: URLSearchParams;
 }
 
 const LOAD_RESULT_BRAND: unique symbol = Symbol("kamski.loadResult");

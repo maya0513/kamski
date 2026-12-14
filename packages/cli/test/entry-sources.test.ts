@@ -168,7 +168,7 @@ describe("serverEntrySource load wiring", () => {
   it("runs load through resolveLoadOutcome and reports static skips with notes", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain(
-      "const value: unknown = await (mod.load as LoadFunction)({ ctx: await ensureCtx(), locale, params, request });",
+      "const value: unknown = await (mod.load as LoadFunction)({ ctx: await ensureCtx(), locale, params, pathname: url.pathname, request, searchParams: url.searchParams });",
     );
     expect(source).toContain(
       "return expandStaticPaths(pattern, await mod.getStaticPaths({ ctx: await ensureCtx(), locale }));",

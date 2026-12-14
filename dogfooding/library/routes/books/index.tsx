@@ -11,16 +11,15 @@ export const page = definePage({
     ttlSeconds: 60,
     varyQuery: ["author", "available", "category", "q", "sort"],
   },
-  load({ ctx, request }: LoadContext<AppCtx>) {
+  load({ ctx, searchParams }: LoadContext<AppCtx>) {
     sweepExpiredHolds(ctx.circulation, ctx.today());
-    const url = new URL(request.url);
-    const sortParam = url.searchParams.get("sort") ?? "title";
+    const sortParam = searchParams.get("sort") ?? "title";
     const sort = SORTS.includes(sortParam as BookSort) ? (sortParam as BookSort) : "title";
-    const availableOnly = url.searchParams.get("available") === "true";
+    const availableOnly = searchParams.get("available") === "true";
     const books = filterBooks(ctx.books, {
-      author: url.searchParams.get("author") ?? undefined,
-      category: url.searchParams.get("category") ?? undefined,
-      q: url.searchParams.get("q") ?? undefined,
+      author: searchParams.get("author") ?? undefined,
+      category: searchParams.get("category") ?? undefined,
+      q: searchParams.get("q") ?? undefined,
       sort,
     })
       .map((book) => bookView(ctx.circulation, book))
@@ -28,8 +27,8 @@ export const page = definePage({
     return {
       availableOnly,
       books,
-      category: url.searchParams.get("category") ?? "",
-      q: url.searchParams.get("q") ?? "",
+      category: searchParams.get("category") ?? "",
+      q: searchParams.get("q") ?? "",
       sort,
       total: ctx.books.length,
     };

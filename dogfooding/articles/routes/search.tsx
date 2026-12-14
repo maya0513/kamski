@@ -15,9 +15,8 @@ export const page = definePage({
     varyHeaders: ["accept-language"],
     varyQuery: ["q"],
   },
-  load({ locale, request }: LoadContext<unknown, Locale>) {
-    const url = new URL(request.url);
-    const raw = url.searchParams.get("q");
+  load({ locale, searchParams }: LoadContext<unknown, Locale>) {
+    const raw = searchParams.get("q");
     if (raw !== null && raw.trim() !== raw) {
       return redirect(`${localizedPath("/search", locale)}?q=${encodeURIComponent(raw.trim())}`);
     }

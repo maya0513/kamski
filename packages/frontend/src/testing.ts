@@ -21,6 +21,8 @@ export interface LoadContextOptions<Locale extends string = string> {
   params?: Record<string, string>;
   request?: Request;
   locale?: Locale;
+  pathname?: string;
+  searchParams?: URLSearchParams;
 }
 
 export function loadContext<Ctx, Locale extends string>(
@@ -29,11 +31,15 @@ export function loadContext<Ctx, Locale extends string>(
 ): LoadContext<Ctx, Locale>;
 export function loadContext<Ctx>(ctx: Ctx, options?: LoadContextOptions): LoadContext<Ctx>;
 export function loadContext<Ctx>(ctx: Ctx, options: LoadContextOptions = {}): LoadContext<Ctx> {
+  const request = options.request ?? new Request("http://localhost/"),
+    url = new URL(request.url);
   return {
     ctx,
     locale: options.locale ?? "en",
     params: options.params ?? {},
-    request: options.request ?? new Request("http://localhost/"),
+    pathname: options.pathname ?? url.pathname,
+    request,
+    searchParams: options.searchParams ?? url.searchParams,
   };
 }
 

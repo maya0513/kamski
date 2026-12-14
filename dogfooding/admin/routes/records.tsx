@@ -3,10 +3,9 @@ import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
   render: "server",
-  load({ ctx, request }: LoadContext<AppCtx>) {
-    const url = new URL(request.url);
-    const status = url.searchParams.get("status") ?? "";
-    const requested = Number(url.searchParams.get("page") ?? "1");
+  load({ ctx, searchParams }: LoadContext<AppCtx>) {
+    const status = searchParams.get("status") ?? "";
+    const requested = Number(searchParams.get("page") ?? "1");
     const filtered =
       status === "" ? ctx.records : ctx.records.filter((record) => record.status === status);
     const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));

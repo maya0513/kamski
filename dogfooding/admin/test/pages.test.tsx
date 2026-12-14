@@ -71,8 +71,16 @@ describe("public pages", () => {
   it("renders the API guide, login page, error pages, and layout", () => {
     expect(renderToString(<ApiDocsPage />)).toContain("/openapi.json");
     expect(renderToString(<ApiDocsPage />)).toContain("/api/records?page=1");
-    expect(renderToString(<LoginPage />)).toContain("Demo accounts");
-    expect(renderToString(<LoginPage />)).toContain("admin@console.example");
+    const loginProps = loadProps(
+      loginLoad(loadContext(createCtx(), { searchParams: new URLSearchParams("next=%2Fadmin") })),
+    );
+    expect(loginProps.next).toBe("/admin");
+    expect(loadProps(loginLoad(loadContext(createCtx()))).next).toBe("");
+    const loginHtml = renderToString(
+      <LoginPage {...loginProps} locale="en" params={{}} pathname="/login" />,
+    );
+    expect(loginHtml).toContain("Demo accounts");
+    expect(loginHtml).toContain("admin@console.example");
     expect(renderToString(<NotFoundPage />)).toContain("404");
     expect(renderToString(<ErrorPage />)).toContain("500");
     const html = renderToString(

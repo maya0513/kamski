@@ -192,7 +192,9 @@ describe("load ctx typing", () => {
         ctx: { tenant: "acme" },
         locale: "en",
         params: {},
+        pathname: "/typed",
         request: new Request("http://localhost/typed"),
+        searchParams: new URLSearchParams(),
       }),
     );
     expect(outcome).toEqual({ cacheTags: [], kind: "props", props: { tenant: "acme" } });
