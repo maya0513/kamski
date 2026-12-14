@@ -77,6 +77,27 @@ function assertEntry(collection: string, value: unknown): RuntimeEntry {
   );
 }
 
+function indexEntries(
+  name: string,
+  entries: readonly RuntimeEntry[],
+): { first: Map<string, RuntimeEntry>; index: Map<string, RuntimeEntry> } {
+  const index = new Map<string, RuntimeEntry>();
+  const first = new Map<string, RuntimeEntry>();
+  for (const entry of entries) {
+    if (!first.has(entry.id)) {
+      first.set(entry.id, entry);
+    }
+    const key = `${entry.locale ?? ""}\0${entry.id}`;
+    if (index.has(key)) {
+      throw new Error(
+        `kamski content: collection "${name}" has a duplicate entry id: ${entry.id}${entry.locale === undefined ? "" : ` (${entry.locale})`}`,
+      );
+    }
+    index.set(key, entry);
+  }
+  return { first, index };
+}
+
 export interface ContentAccessOptions {
   locales?: readonly string[];
   defaultLocale?: string;
@@ -91,6 +112,8 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
     throw new Error("kamski content: generated content data must be an object");
   }
   const collections = new Map<string, readonly RuntimeEntry[]>();
+  const localizedCollections = new Map<string, readonly RuntimeEntry[]>();
+  const localizedNames = new Set<string>();
   const byId = new Map<
     string,
     { first: Map<string, RuntimeEntry>; index: Map<string, RuntimeEntry> }
@@ -104,22 +127,11 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
     for (const entry of value) {
       entries.push(assertEntry(name, entry));
     }
-    const index = new Map<string, RuntimeEntry>();
-    const first = new Map<string, RuntimeEntry>();
-    for (const entry of entries) {
-      if (!first.has(entry.id)) {
-        first.set(entry.id, entry);
-      }
-      const key = `${entry.locale ?? ""}\0${entry.id}`;
-      if (index.has(key)) {
-        throw new Error(
-          `kamski content: collection "${name}" has a duplicate entry id: ${entry.id}${entry.locale === undefined ? "" : ` (${entry.locale})`}`,
-        );
-      }
-      index.set(key, entry);
-    }
     collections.set(name, Object.freeze(entries));
-    byId.set(name, { first, index });
+    if (entries.some((entry) => entry.locale !== undefined)) {
+      localizedNames.add(name);
+    }
+    byId.set(name, indexEntries(name, entries));
   }
   const unknownCollection = (name: string): Error => {
     const knownNames = [...collections.keys()].join(", ");
@@ -176,21 +188,29 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
     ): readonly CollectionEntry<Defs, Name>[] {
       const entries = entriesOf(name);
       const wanted = effectiveLocale(locale);
-      if (wanted === undefined || entries.every((entry) => entry.locale === undefined)) {
+      if (wanted === undefined || !localizedNames.has(name)) {
         return entries as readonly CollectionEntry<Defs, Name>[];
       }
-      const selected = entries.filter((entry) => entry.locale === wanted);
-      if (options?.missingContent !== "fallback" || wanted === options.defaultLocale) {
-        return Object.freeze(selected) as readonly CollectionEntry<Defs, Name>[];
+      const cacheKey = `${name}\0${wanted}`;
+      const cached = localizedCollections.get(cacheKey);
+      if (cached !== undefined) {
+        return cached as readonly CollectionEntry<Defs, Name>[];
       }
-      const present = new Set(selected.map((entry) => entry.id));
-      const merged = [
-        ...selected,
-        ...entries.filter(
-          (entry) => entry.locale === options.defaultLocale && !present.has(entry.id),
-        ),
-      ].toSorted((a, b) => (a.id < b.id ? -1 : 1));
-      return Object.freeze(merged) as readonly CollectionEntry<Defs, Name>[];
+      const selected = entries.filter((entry) => entry.locale === wanted);
+      let result: readonly RuntimeEntry[] = Object.freeze(selected);
+      if (options?.missingContent === "fallback" && wanted !== options.defaultLocale) {
+        const present = new Set(selected.map((entry) => entry.id));
+        result = Object.freeze(
+          [
+            ...selected,
+            ...entries.filter(
+              (entry) => entry.locale === options.defaultLocale && !present.has(entry.id),
+            ),
+          ].toSorted((a, b) => (a.id < b.id ? -1 : 1)),
+        );
+      }
+      localizedCollections.set(cacheKey, result);
+      return result as readonly CollectionEntry<Defs, Name>[];
     },
     getEntry<Name extends CollectionNameOf<Defs>>(
       name: Name,
