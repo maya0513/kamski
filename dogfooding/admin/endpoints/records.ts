@@ -1,4 +1,4 @@
-import { endpoint, v } from "@kamski-js/backend";
+import { defineEndpoint, v } from "@kamski-js/backend";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const recordStatusSchema = v.union([
@@ -16,7 +16,7 @@ export const recordOutput = v.object({
   updatedAt: v.string(),
 });
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: "public",
     input: {

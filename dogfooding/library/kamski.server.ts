@@ -1,3 +1,4 @@
+import { defineServer } from "@kamski-js/frontend";
 import type { SessionManager } from "@kamski-js/backend";
 import { todayIso, type CirculationState } from "./circulation.ts";
 import { seedCirculation } from "./circulation-seed.ts";
@@ -30,3 +31,5 @@ export function createCtx(env?: unknown, fixedToday?: string): AppCtx {
     verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),
   };
 }
+
+export default defineServer<AppCtx>({ createCtx, pageCacheStore });

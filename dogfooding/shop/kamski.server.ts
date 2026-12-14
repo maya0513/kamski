@@ -1,3 +1,4 @@
+import { defineServer } from "@kamski-js/frontend";
 import type { SessionManager } from "@kamski-js/backend";
 import { products, users, type Product, type User } from "./data.ts";
 import { createLoginRateLimiter, type LoginRateLimiter } from "./login-rate-limit.ts";
@@ -29,3 +30,5 @@ export function createCtx(env?: unknown): AppCtx {
     verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),
   };
 }
+
+export default defineServer<AppCtx>({ createCtx, pageCacheStore });

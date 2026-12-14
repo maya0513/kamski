@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
-import { endpoint, sse, v } from "@kamski-js/backend";
+import { defineEndpoint, sse, v } from "@kamski-js/backend";
 import {
   createApiClient,
   type ApiCallEvents,
@@ -217,7 +217,7 @@ describe("createApiClient subscribe", () => {
 const discoverySchema = v.object({ find: v.string() });
 const streamErrorSchema = v.object({ code: v.literal("stream_error"), message: v.string() });
 
-const eventsEndpoint = endpoint(
+const eventsEndpoint = defineEndpoint(
   {
     auth: "public",
     method: "GET",

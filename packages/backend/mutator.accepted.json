@@ -268,7 +268,7 @@
     "where": "src/session-cookies.ts:82:45 { signCache.clear(); } -> {}"
   },
   "gaojongih0": {
-    "reason": "等価: 同一インスタンスの重複掲載は名前の重複として seenNames が必ず検出する。Requirement.name は readonly な通常プロパティで requirement() が生成するため、同一インスタンスが別の名前で現れることはなく、seen による同一性判定は名前判定に包含される。seen.add を消しても判定結果は変わらない。前回全件実行での killed は無関係なテストの負荷時失敗による判定汚染で、単独再実行（--only）では Survived を確認した",
+    "reason": "等価: 同一インスタンスの重複掲載は名前の重複として seenNames が必ず検出する。Requirement.name は readonly な通常プロパティで defineRequirement() が生成するため、同一インスタンスが別の名前で現れることはなく、seen による同一性判定は名前判定に包含される。seen.add を消しても判定結果は変わらない。前回全件実行での killed は無関係なテストの負荷時失敗による判定汚染で、単独再実行（--only）では Survived を確認した",
     "where": "src/endpoints/declaration-checks.ts:71:5 seen.add(req); -> ;"
   },
   "gft8qevsp2": {

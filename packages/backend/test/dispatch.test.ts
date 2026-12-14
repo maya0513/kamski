@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createMemoryCtx } from "./memory-ctx.ts";
-import { endpoint, json, requirement, v } from "../src/index.ts";
+import { defineEndpoint, json, defineRequirement, v } from "../src/index.ts";
 import { entryOf, entryWith, caller } from "./dispatch-helpers.ts";
 
-const healthEp = endpoint(
+const healthEp = defineEndpoint(
   { auth: "public", method: "GET", output: v.object({ status: v.literal("ok") }), path: "/health" },
   async (): Promise<{ status: "ok" }> => ({ status: "ok" }),
 );
@@ -22,13 +22,13 @@ describe("matching and the validation gate", () => {
   });
 
   it("matches the root path and prefers earlier table entries", async () => {
-    const rootEp = endpoint(
+    const rootEp = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ root: v.literal(true) }), path: "/" },
       async (): Promise<{ root: true }> => ({ root: true }),
     );
     const root = await caller([entryOf(rootEp)], null)("/");
     expect(root.status).toBe(200);
-    const staticEp = endpoint(
+    const staticEp = defineEndpoint(
       {
         auth: "public",
         method: "GET",
@@ -37,7 +37,7 @@ describe("matching and the validation gate", () => {
       },
       async (): Promise<{ which: "static" }> => ({ which: "static" }),
     );
-    const paramEp = endpoint(
+    const paramEp = defineEndpoint(
       {
         auth: "public",
         input: { params: v.object({ id: v.string() }) },
@@ -54,7 +54,7 @@ describe("matching and the validation gate", () => {
   });
 
   it("validates params, percent-decodes them, and passes malformed escapes through as-is", async () => {
-    const userEp = endpoint(
+    const userEp = defineEndpoint(
       {
         auth: "public",
         input: { params: v.object({ id: v.string({ minLength: 2 }) }) },
@@ -88,7 +88,7 @@ describe("matching and the validation gate", () => {
   });
 
   it("validates query with coercion, first value wins for repeated keys", async () => {
-    const listEp = endpoint(
+    const listEp = defineEndpoint(
       {
         auth: "public",
         input: { query: v.object({ page: v.coerce.number({ int: true, min: 1 }) }) },
@@ -118,7 +118,7 @@ describe("body validation", () => {
     user: v.object({ name: v.string(), zip: v.string({ pattern: /^\d{3}$/u }) }),
   });
   let captured: unknown;
-  const echoEp = endpoint(
+  const echoEp = defineEndpoint(
     {
       auth: "public",
       input: { body: echoBody },
@@ -210,7 +210,7 @@ describe("body validation", () => {
   });
 
   it("does not read the body when no body schema is declared", async () => {
-    const submitEp = endpoint(
+    const submitEp = defineEndpoint(
       {
         auth: "public",
         method: "POST",
@@ -228,14 +228,17 @@ describe("body validation", () => {
 });
 
 describe("access control and requirements", () => {
-  const userReq = requirement<{ name: string }, { tenant: string }>("user", (request, ctx) => {
-    const name = request.headers.get("x-user");
-    if (name === null) {
-      return { ok: false, response: json(401, { error: "unauthorized", tenant: ctx.tenant }) };
-    }
-    return { ok: true, value: { name } };
-  });
-  const meEp = endpoint(
+  const userReq = defineRequirement<{ name: string }, { tenant: string }>(
+    "user",
+    (request, ctx) => {
+      const name = request.headers.get("x-user");
+      if (name === null) {
+        return { ok: false, response: json(401, { error: "unauthorized", tenant: ctx.tenant }) };
+      }
+      return { ok: true, value: { name } };
+    },
+  );
+  const meEp = defineEndpoint(
     {
       auth: { requires: [userReq] },
       method: "GET",
@@ -255,11 +258,11 @@ describe("access control and requirements", () => {
 
   it("returns the requirement's denial response and never calls the handler", async () => {
     let called = false;
-    const denyEp = endpoint(
+    const denyEp = defineEndpoint(
       {
         auth: {
           requires: [
-            requirement<never, unknown>("deny", () => ({
+            defineRequirement<never, unknown>("deny", () => ({
               ok: false,
               response: json(403, { error: "no" }),
             })),
@@ -284,10 +287,10 @@ describe("access control and requirements", () => {
   });
 
   it("turns a throwing requirement into a 500", async () => {
-    const boomReq = requirement<never, unknown>("boom", () => {
+    const boomReq = defineRequirement<never, unknown>("boom", () => {
       throw new Error("kaboom");
     });
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: { requires: [boomReq] },
         method: "GET",
@@ -319,7 +322,7 @@ describe("access control and requirements", () => {
 
 describe("handler results", () => {
   it("passes a declared directly returned Response through untouched", async () => {
-    const businessEp = endpoint(
+    const businessEp = defineEndpoint(
       {
         auth: "public",
         errors: { 404: v.object({ error: v.literal("user_not_found") }) },
@@ -332,7 +335,7 @@ describe("handler results", () => {
     const res = await caller([entryOf(businessEp)], null)("/missing");
     expect(res.status).toBe(404);
     await expect(res.json()).resolves.toEqual({ error: "user_not_found" });
-    const createdEp = endpoint(
+    const createdEp = defineEndpoint(
       {
         auth: "public",
         method: "POST",
@@ -347,7 +350,7 @@ describe("handler results", () => {
   });
 
   it("turns handler exceptions into 500 and output mismatches into 500 without leaking", async () => {
-    const boomEp = endpoint(
+    const boomEp = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/boom" },
       async (): Promise<{ ok: boolean }> => {
         throw new Error("secret internals");
@@ -356,7 +359,7 @@ describe("handler results", () => {
     const boom = await caller([entryOf(boomEp)], null)("/boom");
     expect(boom.status).toBe(500);
     await expect(boom.json()).resolves.toEqual({ error: "internal_error" });
-    const badEp = endpoint(
+    const badEp = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/bad" },
       async (): Promise<{ ok: boolean }> => ({ ok: "yes" }) as unknown as { ok: boolean },
     );
@@ -368,7 +371,7 @@ describe("handler results", () => {
   it("strips undeclared keys from responses and passes ctx through by identity", async () => {
     const ctx = { tag: "the-ctx" };
     let seenCtx: unknown;
-    const leakyEp = endpoint(
+    const leakyEp = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ id: v.string() }), path: "/leaky" },
       async (_input, innerCtx): Promise<{ id: string }> => {
         seenCtx = innerCtx;

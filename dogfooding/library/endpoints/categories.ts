@@ -1,4 +1,4 @@
-import { endpoint, v } from "@kamski-js/backend";
+import { defineEndpoint, v } from "@kamski-js/backend";
 import { categories } from "../data.ts";
 
 export const categoryOutput = v.object({
@@ -10,7 +10,7 @@ export const categoryOutput = v.object({
   parentName: v.union([v.string(), v.null()]),
 });
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: "public",
     method: "GET",

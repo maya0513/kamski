@@ -1,10 +1,10 @@
-import { endpoint, json, v } from "@kamski-js/backend";
+import { defineEndpoint, json, v } from "@kamski-js/backend";
 import { recordAudit } from "../audit.ts";
 import { csrfRequirement, memberRequirement, sessionRequirement } from "../auth.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import { recordOutput, recordStatusSchema } from "./records.ts";
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: { requires: [sessionRequirement, csrfRequirement, memberRequirement] },
     errors: {

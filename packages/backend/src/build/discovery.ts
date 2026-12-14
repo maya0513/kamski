@@ -69,7 +69,7 @@ export function routeTableSource(
 ): string {
   const lines: string[] = [
     "// backend build が生成するディスパッチ表。手で編集しないこと。",
-    `import { route, type RouteEntry } from ${JSON.stringify(dispatchModule)};`,
+    `import { defineRoute, type RouteEntry } from ${JSON.stringify(dispatchModule)};`,
   ];
   for (const [index, entry] of entries.entries()) {
     lines.push(`import endpoint${index} from ${JSON.stringify(join(endpointsDir, entry.file))};`);
@@ -77,7 +77,7 @@ export function routeTableSource(
   lines.push("", "export const routes: RouteEntry[] = [");
   for (const [index, entry] of entries.entries()) {
     lines.push(
-      `  route({ auth: ${JSON.stringify(entry.auth)}, endpoint: endpoint${index}, method: ${JSON.stringify(entry.method)}, path: ${JSON.stringify(entry.path)}, segments: ${JSON.stringify(entry.segments)} }),`,
+      `  defineRoute({ auth: ${JSON.stringify(entry.auth)}, endpoint: endpoint${index}, method: ${JSON.stringify(entry.method)}, path: ${JSON.stringify(entry.path)}, segments: ${JSON.stringify(entry.segments)} }),`,
     );
   }
   lines.push("];", "");

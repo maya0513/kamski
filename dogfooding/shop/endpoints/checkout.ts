@@ -1,11 +1,11 @@
-import { endpoint, json, v } from "@kamski-js/backend";
+import { defineEndpoint, json, v } from "@kamski-js/backend";
 import type { OrderLine } from "../data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import { csrfRequirement, sessionRequirement } from "../auth.ts";
 import { cartItemSchema, couponErrorStatus } from "./cart-quote.ts";
 import { orderOutput } from "./orders.ts";
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: { requires: [sessionRequirement, csrfRequirement] },
     errors: {

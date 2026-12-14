@@ -3,8 +3,8 @@ import {
   createDispatcher,
   createMemorySessionStore,
   createSessionManager,
-  endpoint,
-  route,
+  defineEndpoint,
+  defineRoute,
   v,
   type SessionStore,
 } from "../src/index.ts";
@@ -94,7 +94,7 @@ describe("the csrf requirement", () => {
       { session, setCookie } = await sessions.createSession({ userId: "7" }),
       pair = cookiePair(setCookie),
       token = await sessions.issueCsrfToken(session.id),
-      ep = endpoint(
+      ep = defineEndpoint(
         {
           auth: { requires: [sessionReq, csrfReq] },
           method: "POST",
@@ -107,7 +107,7 @@ describe("the csrf requirement", () => {
       ),
       handler = createDispatcher(
         [
-          route({
+          defineRoute({
             auth: ep.access.kind,
             endpoint: ep,
             method: ep.method,

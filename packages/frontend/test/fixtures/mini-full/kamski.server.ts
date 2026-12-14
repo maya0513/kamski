@@ -1,3 +1,5 @@
+import { defineServer } from "@kamski-js/frontend";
+
 export interface AppCtx {
   greeting: string;
   token: string;
@@ -11,3 +13,5 @@ export function createCtx(env?: { GREETING?: string }): AppCtx {
     users: new Map([["7", { id: "7", name: "Ada" }]]),
   };
 }
+
+export default defineServer<AppCtx>({ createCtx });

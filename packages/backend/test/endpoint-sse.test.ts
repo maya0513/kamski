@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { isEndpoint } from "../src/endpoints/endpoint.ts";
-import { endpoint, raw, sse, v } from "../src/index.ts";
+import { defineEndpoint, raw, sse, v } from "../src/index.ts";
 import { isSseOutput } from "../src/internal.ts";
 import { makeSchema } from "../src/validation/schema.ts";
 
@@ -32,7 +32,7 @@ describe("sse output", () => {
 
   it("lets an endpoint declare an sse output and records it", () => {
     const declared = sse(events),
-      ep = endpoint(
+      ep = defineEndpoint(
         { auth: "public", method: "GET", output: declared, path: "/events" },
         async function* ep() {
           yield { data: { find: "a tooth" }, event: "discovery" };
@@ -45,19 +45,22 @@ describe("sse output", () => {
 
   it("rejects sse outputs on non-GET endpoints", () => {
     expect(() =>
-      endpoint({ auth: "public", method: "POST", output: sse(events), path: "/events" }, noEvents),
+      defineEndpoint(
+        { auth: "public", method: "POST", output: sse(events), path: "/events" },
+        noEvents,
+      ),
     ).toThrow("must use GET");
   });
 
   it("rejects an sse declaration with no events", () => {
     expect(() =>
-      endpoint({ auth: "public", method: "GET", output: sse({}), path: "/events" }, noEvents),
+      defineEndpoint({ auth: "public", method: "GET", output: sse({}), path: "/events" }, noEvents),
     ).toThrow("no events");
   });
 
   it("rejects an sse event that is not a schema", () => {
     expect(() =>
-      endpoint(
+      defineEndpoint(
         { auth: "public", method: "GET", output: sse({ bogus: {} as never }), path: "/events" },
         noEvents,
       ),
@@ -67,14 +70,14 @@ describe("sse output", () => {
   it("rejects an sse event schema that carries no description", () => {
     const bare = makeSchema((value) => ({ ok: true, value }));
     expect(() =>
-      endpoint(
+      defineEndpoint(
         { auth: "public", method: "GET", output: sse({ tick: bare }), path: "/events" },
         noEvents,
       ),
     ).toThrow('endpoint GET /events declares its sse event "tick" schema without a description');
     const described = makeSchema((value) => ({ ok: true, value }), { kind: "string" });
     expect(() =>
-      endpoint(
+      defineEndpoint(
         { auth: "public", method: "GET", output: sse({ tick: described }), path: "/events" },
         noEvents,
       ),
@@ -85,10 +88,10 @@ describe("sse output", () => {
     const coerced = sse({ tick: v.coerce.number() }),
       filed = sse({ tick: v.file() });
     expect(() =>
-      endpoint({ auth: "public", method: "GET", output: coerced, path: "/events" }, noEvents),
+      defineEndpoint({ auth: "public", method: "GET", output: coerced, path: "/events" }, noEvents),
     ).toThrow("v.coerce in output");
     expect(() =>
-      endpoint({ auth: "public", method: "GET", output: filed, path: "/events" }, noEvents),
+      defineEndpoint({ auth: "public", method: "GET", output: filed, path: "/events" }, noEvents),
     ).toThrow("v.file in events");
   });
 });

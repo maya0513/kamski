@@ -1,8 +1,8 @@
-import { endpoint, v } from "@kamski-js/backend";
+import { defineEndpoint, v } from "@kamski-js/backend";
 import { invalidatePageCache } from "../.kamski/page-cache.ts";
 import { adminRequirement, csrfRequirement, sessionRequirement } from "../auth.ts";
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: {
       requires: [sessionRequirement, csrfRequirement, adminRequirement],

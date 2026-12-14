@@ -1,4 +1,4 @@
-import { endpoint, v } from "@kamski-js/backend";
+import { defineEndpoint, v } from "@kamski-js/backend";
 import type { AppCtx } from "../kamski.server.ts";
 import { sessionRequirement } from "../auth.ts";
 
@@ -22,7 +22,7 @@ export const orderOutput = v.object({
   userName: v.string(),
 });
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: { requires: [sessionRequirement] },
     input: {

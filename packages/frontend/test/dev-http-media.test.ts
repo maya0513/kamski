@@ -6,10 +6,10 @@ import { closeServer, fakeModule, portOf, startFakeServer } from "./dev-helpers.
 
 async function startServer(withState: boolean): Promise<{ server: Server; root: string }> {
   const { root, server } = await startFakeServer(fakeModule(), {
-    feeds: new Map([["/feed.xml", "<rss>generated feed</rss>"]]),
+    feeds: new Map([["/feed.xml", "<rss>generated defineFeed</rss>"]]),
     setup: async (rootDir) => {
-      await mkdir(join(rootDir, ".kamski", "images"), { recursive: true });
-      await writeFile(join(rootDir, ".kamski", "images", "hero.png"), "generated-png");
+      await mkdir(join(rootDir, ".kamski", "internal", "images"), { recursive: true });
+      await writeFile(join(rootDir, ".kamski", "internal", "images", "hero.png"), "generated-png");
       await mkdir(join(rootDir, "public"), { recursive: true });
       await writeFile(join(rootDir, "public", "feed.xml"), "public decoy feed");
     },
@@ -31,7 +31,7 @@ describe("dev serving of generated feeds and images", () => {
     const res = await fetch(`http://127.0.0.1:${portOf(server)}/feed.xml`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("application/rss+xml");
-    expect(await res.text()).toBe("<rss>generated feed</rss>");
+    expect(await res.text()).toBe("<rss>generated defineFeed</rss>");
   });
 
   it("serves generated images from the staging directory", async () => {

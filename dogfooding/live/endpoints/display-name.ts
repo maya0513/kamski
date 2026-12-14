@@ -1,7 +1,7 @@
-import { endpoint, v, withResponse } from "@kamski-js/backend";
+import { defineEndpoint, v, withResponse } from "@kamski-js/backend";
 import type { AppCtx } from "../kamski.server.ts";
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: "public",
     input: { body: v.object({ displayName: v.string({ minLength: 1 }) }) },

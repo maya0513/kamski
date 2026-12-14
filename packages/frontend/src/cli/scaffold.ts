@@ -218,9 +218,9 @@ const SECOND_POST_SOURCE = [
 ].join("\n");
 
 const HEALTH_ENDPOINT_SOURCE = [
-  'import { endpoint, v } from "@kamski-js/backend";',
+  'import { defineEndpoint, v } from "@kamski-js/backend";',
   "",
-  "export default endpoint(",
+  "export default defineEndpoint(",
   "  {",
   '    auth: "public",',
   '    method: "GET",',
@@ -241,6 +241,8 @@ const SERVER_FILE_SOURCE = [
   " * createCtx はビルド時にも実行されるため、軽く安全に保つこと。",
   " * 重い処理や秘密情報への接触は、ctx の値の背後に遅延させる。",
   " */",
+  'import { defineServer } from "@kamski-js/frontend";',
+  "",
   "export interface AppCtx {",
   "  loadSecret: () => string;",
   "}",
@@ -256,6 +258,8 @@ const SERVER_FILE_SOURCE = [
   "    },",
   "  };",
   "}",
+  "",
+  "export default defineServer<AppCtx>({ createCtx });",
   "",
 ].join("\n");
 

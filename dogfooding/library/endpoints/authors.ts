@@ -1,4 +1,4 @@
-import { endpoint, v } from "@kamski-js/backend";
+import { defineEndpoint, v } from "@kamski-js/backend";
 import { authors } from "../data.ts";
 
 export const authorOutput = v.object({
@@ -9,7 +9,7 @@ export const authorOutput = v.object({
   name: v.string(),
 });
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: "public",
     method: "GET",

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   dispatchRequest,
-  endpoint,
-  route,
+  defineEndpoint,
+  defineRoute,
   v,
   type Endpoint,
   type RouteEntry,
@@ -10,13 +10,13 @@ import {
 import { makeSchema } from "../src/validation/schema.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 
-const healthEp = endpoint(
+const healthEp = defineEndpoint(
   { auth: "public", method: "GET", output: v.object({ status: v.literal("ok") }), path: "/health" },
   async (): Promise<{ status: "ok" }> => ({ status: "ok" }),
 );
 
 const routes: RouteEntry[] = [
-  route({
+  defineRoute({
     auth: healthEp.access.kind,
     endpoint: healthEp,
     method: healthEp.method,
@@ -32,7 +32,7 @@ describe("dispatchRequest (fallthrough for integrated handlers)", () => {
       access: { kind: "required", requires: [] },
     };
     const forgedRoutes: RouteEntry[] = [
-      route({
+      defineRoute({
         auth: forged.access.kind,
         endpoint: forged,
         method: forged.method,
@@ -91,7 +91,7 @@ describe("dispatchRequest (fallthrough for integrated handlers)", () => {
   });
 });
 
-const paramFirstEp = endpoint(
+const paramFirstEp = defineEndpoint(
   {
     auth: "public",
     input: { params: v.object({ name: v.string() }) },
@@ -101,7 +101,7 @@ const paramFirstEp = endpoint(
   },
   async (): Promise<{ hit: "param" }> => ({ hit: "param" }),
 );
-const staticFirstEp = endpoint(
+const staticFirstEp = defineEndpoint(
   {
     auth: "public",
     method: "GET",
@@ -110,11 +110,11 @@ const staticFirstEp = endpoint(
   },
   async (): Promise<{ hit: "static" }> => ({ hit: "static" }),
 );
-const rootEp = endpoint(
+const rootEp = defineEndpoint(
   { auth: "public", method: "GET", output: v.object({ hit: v.literal("root") }), path: "/" },
   async (): Promise<{ hit: "root" }> => ({ hit: "root" }),
 );
-const staticListEp = endpoint(
+const staticListEp = defineEndpoint(
   {
     auth: "public",
     method: "GET",
@@ -123,7 +123,7 @@ const staticListEp = endpoint(
   },
   async (): Promise<{ hit: "static" }> => ({ hit: "static" }),
 );
-const paramProfileEp = endpoint(
+const paramProfileEp = defineEndpoint(
   {
     auth: "public",
     input: { params: v.object({ name: v.string() }) },
@@ -188,7 +188,7 @@ describe("dispatchRequest route index (first-segment candidates)", () => {
   });
 });
 
-const filesEp = endpoint(
+const filesEp = defineEndpoint(
   {
     auth: "public",
     input: { params: v.object({ path: v.string() }) },
@@ -199,7 +199,7 @@ const filesEp = endpoint(
   async (input): Promise<{ path: string }> => ({ path: input.params.path }),
 );
 
-const catchAllEp = endpoint(
+const catchAllEp = defineEndpoint(
   {
     auth: "public",
     input: { params: v.object({ all: v.string() }) },
@@ -254,7 +254,7 @@ describe("dispatchRequest rest segments", () => {
   });
 
   it("keeps table order between a param route and a rest route", async () => {
-    const oneEp = endpoint(
+    const oneEp = defineEndpoint(
       {
         auth: "public",
         input: { params: v.object({ name: v.string() }) },
@@ -288,7 +288,7 @@ const searchOutput = v.object({
   q: v.string(),
   tag: v.array(v.string()),
 });
-const searchEp = endpoint(
+const searchEp = defineEndpoint(
   {
     auth: "public",
     input: { query: searchQuery },
@@ -325,7 +325,7 @@ describe("dispatchRequest array query values", () => {
       ok: true,
       value: value as { tag: string },
     }));
-    const declared = endpoint(
+    const declared = defineEndpoint(
       {
         auth: "public",
         input: { query: v.object({ tag: v.string() }) },

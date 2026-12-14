@@ -1,4 +1,10 @@
-import { dispatchRequest, endpoint, route, v, type RouteEntry } from "@kamski-js/backend";
+import {
+  dispatchRequest,
+  defineEndpoint,
+  defineRoute,
+  v,
+  type RouteEntry,
+} from "@kamski-js/backend";
 import { bench, group, run } from "mitata";
 import { h } from "preact";
 import { resolveConfig } from "../src/config.ts";
@@ -11,7 +17,7 @@ import {
   type StaticResolver,
 } from "../src/routing/runtime.ts";
 
-const health = endpoint(
+const health = defineEndpoint(
   {
     auth: "public",
     method: "GET",
@@ -21,7 +27,7 @@ const health = endpoint(
   (): { status: "ok" } => ({ status: "ok" }),
 );
 const routes: RouteEntry[] = [
-  route({
+  defineRoute({
     auth: health.access.kind,
     endpoint: health,
     method: health.method,

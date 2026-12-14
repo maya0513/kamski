@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   createDispatcher,
   createSessionManager,
-  endpoint,
+  defineEndpoint,
   v,
   type SessionStore,
 } from "../src/index.ts";
@@ -151,7 +151,7 @@ describe("the session manager on the sqlite store", () => {
       { session, setCookie } = await sessions.createSession({ userId: "7" }),
       pair = cookiePair(setCookie),
       token = await sessions.issueCsrfToken(session.id),
-      ep = endpoint(
+      ep = defineEndpoint(
         {
           auth: { requires: [sessionReq, csrfReq] },
           method: "POST",

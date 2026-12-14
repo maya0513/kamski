@@ -2,14 +2,14 @@ import { bench, group, run } from "mitata";
 import { entryOf } from "./helpers.ts";
 import { createMemoryCtx } from "../test/memory-ctx.ts";
 import { dispatchRequest, type RouteEntry } from "../src/endpoints/dispatch.ts";
-import { endpoint, json, requirement } from "../src/endpoints/endpoint.ts";
+import { defineEndpoint, json, defineRequirement } from "../src/endpoints/endpoint.ts";
 import { v } from "../src/validation/composite.ts";
 
 interface BenchUser {
   name: string;
 }
 
-const benchUser = requirement<BenchUser, unknown>("benchUser", (request) => {
+const benchUser = defineRequirement<BenchUser, unknown>("benchUser", (request) => {
   const name = request.headers.get("x-bench-user");
   if (name === null) {
     return { ok: false, response: json(401, { error: "unauthorized" }) };
@@ -17,7 +17,7 @@ const benchUser = requirement<BenchUser, unknown>("benchUser", (request) => {
   return { ok: true, value: { name } };
 });
 
-const health = endpoint(
+const health = defineEndpoint(
   {
     auth: "public",
     method: "GET",
@@ -27,7 +27,7 @@ const health = endpoint(
   (): { status: "ok" } => ({ status: "ok" }),
 );
 
-const getUser = endpoint(
+const getUser = defineEndpoint(
   {
     auth: { requires: [benchUser] },
     errors: { 404: v.object({ error: v.literal("user_not_found") }) },
@@ -50,7 +50,7 @@ const getUser = endpoint(
   },
 );
 
-const createUser = endpoint(
+const createUser = defineEndpoint(
   {
     auth: "public",
     input: {
@@ -69,7 +69,7 @@ const createUser = endpoint(
   },
 );
 
-const getFile = endpoint(
+const getFile = defineEndpoint(
   {
     auth: "public",
     input: { params: v.object({ path: v.string() }) },
@@ -81,7 +81,7 @@ const getFile = endpoint(
 );
 
 const tagList = v.array(v.string());
-const search = endpoint(
+const search = defineEndpoint(
   {
     auth: "public",
     input: {
@@ -116,7 +116,7 @@ const heavyBodySchema = v.object({
 const heavyParams = v.object({ shopId: v.string({ minLength: 1 }) });
 const dryRun = v.optional(v.coerce.boolean());
 const heavyQuery = v.object({ dryRun });
-const heavyOrder = endpoint(
+const heavyOrder = defineEndpoint(
   {
     auth: "public",
     input: { body: heavyBodySchema, params: heavyParams, query: heavyQuery },
@@ -140,7 +140,7 @@ const heavyBody = JSON.stringify({
 });
 
 const fillers: RouteEntry[] = Array.from({ length: 9 }, (_, i) => {
-  const filler = endpoint(
+  const filler = defineEndpoint(
     {
       auth: "public",
       input: { params: v.object({ id: v.string() }) },

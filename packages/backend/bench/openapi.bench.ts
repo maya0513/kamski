@@ -1,11 +1,11 @@
 import { bench, group, run } from "mitata";
 import { entryOf } from "./helpers.ts";
 import type { RouteEntry } from "../src/endpoints/dispatch.ts";
-import { endpoint, multipart } from "../src/endpoints/endpoint.ts";
+import { defineEndpoint, multipart } from "../src/endpoints/endpoint.ts";
 import { generateOpenApi } from "../src/build/openapi.ts";
 import { v } from "../src/validation/composite.ts";
 
-const health = endpoint(
+const health = defineEndpoint(
   {
     auth: "public",
     method: "GET",
@@ -15,7 +15,7 @@ const health = endpoint(
   (): { status: "ok" } => ({ status: "ok" }),
 );
 const verboseParam = v.optional(v.coerce.number());
-const getUser = endpoint(
+const getUser = defineEndpoint(
   {
     auth: "public",
     input: {
@@ -29,7 +29,7 @@ const getUser = endpoint(
   (input) => ({ age: 36, id: input.params.id, name: "Ada" }),
 );
 const tagList = v.array(v.string());
-const createUser = endpoint(
+const createUser = defineEndpoint(
   {
     auth: "public",
     input: {
@@ -46,7 +46,7 @@ const createUser = endpoint(
   (input) => ({ age: input.body.age, id: "1", name: input.body.name }),
 );
 const uploadBody = multipart(v.object({ upload: v.file({ maxSize: 1000 }) }));
-const upload = endpoint(
+const upload = defineEndpoint(
   {
     auth: "public",
     input: { body: uploadBody },
@@ -57,7 +57,7 @@ const upload = endpoint(
   (input) => ({ size: input.body.upload.size }),
 );
 const fillers: RouteEntry[] = Array.from({ length: 8 }, (_, i) => {
-  const filler = endpoint(
+  const filler = defineEndpoint(
     {
       auth: "public",
       input: { params: v.object({ id: v.string() }) },

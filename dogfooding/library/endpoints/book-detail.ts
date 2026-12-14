@@ -1,9 +1,9 @@
-import { endpoint, json, v } from "@kamski-js/backend";
+import { defineEndpoint, json, v } from "@kamski-js/backend";
 import { sweepExpiredHolds } from "../circulation.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import { bookOutput, bookView } from "./books.ts";
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: "public",
     errors: {

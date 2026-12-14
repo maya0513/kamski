@@ -50,9 +50,9 @@ describe("buildApp with site, feeds, and images (mini-media)", () => {
     await writeFile(
       join(app, "feeds", "dup.ts"),
       [
-        'import { feed } from "@kamski-js/frontend";',
+        'import { defineFeed } from "@kamski-js/frontend";',
         "",
-        "export default feed(",
+        "export default defineFeed(",
         '  { link: "https://media.example.com", path: "/blog.xml", title: "dup" },',
         "  () => [],",
         ");",
@@ -66,7 +66,7 @@ describe("buildApp with site, feeds, and images (mini-media)", () => {
     const app = await copyFixture("mini-media");
     await writeFile(join(app, "feeds", "bad.ts"), "export default { nope: true };\n");
     await expect(buildApp(app)).rejects.toThrow(
-      "feed file bad.ts must default-export the result of feed()",
+      "feed file bad.ts must default-export the result of defineFeed()",
     );
   }, 60_000);
 

@@ -1,9 +1,9 @@
 export {
-  endpoint,
+  defineEndpoint,
   json,
   multipart,
   raw,
-  requirement,
+  defineRequirement,
   sse,
   withResponse,
 } from "./endpoints/endpoint.ts";
@@ -44,7 +44,7 @@ export {
   createDispatcher,
   DEFAULT_MAX_BODY_BYTES,
   dispatchRequest,
-  route,
+  defineRoute,
 } from "./endpoints/dispatch.ts";
 export type {
   DispatchOptions,
@@ -69,10 +69,28 @@ export { createSessionManager, CSRF_TOKEN_HEADER } from "./session.ts";
 export type {
   Session,
   SessionContext,
+  SessionGuardResult,
   SessionManager,
   SessionManagerOptions,
   SessionVersionOptions,
 } from "./session.ts";
+export {
+  defineDeferred,
+  defineSecret,
+  lookupEnv,
+  resolvePreviousSecrets,
+  resolveSecret,
+  type Deferred,
+  type EnvLookup,
+  type SecretSpec,
+} from "./env.ts";
+export {
+  defineDeferredSessionManager,
+  defineDeferredSessionStore,
+  type DeferredSessionManager,
+  type DeferredSessionManagerOptions,
+  type DeferredSessionStore,
+} from "./deferred-session.ts";
 export { resolveSessionCookieOptions } from "./session-cookies.ts";
 export type {
   ResolvedSessionCookieOptions,

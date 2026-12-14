@@ -1,8 +1,8 @@
-import { feed, type FeedContext } from "@kamski-js/frontend";
+import { defineFeed, type FeedContext } from "@kamski-js/frontend";
 import { articlePath, siteUrl, sortedArticles } from "../data.ts";
 import type { Locale } from "../.kamski/i18n.ts";
 
-export default feed(
+export default defineFeed(
   {
     description: "Field Notes: slow observations of rivers, hills, wetlands, and orchards.",
     link: `${siteUrl}/articles`,

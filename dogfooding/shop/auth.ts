@@ -1,4 +1,4 @@
-import { json, requirement, v } from "@kamski-js/backend";
+import { json, defineRequirement, v } from "@kamski-js/backend";
 import { sessions } from "./sessions.ts";
 
 export const roleSchema = v.union([v.literal("admin"), v.literal("member")]);
@@ -7,7 +7,7 @@ export const sessionRequirement = sessions.sessionRequirement();
 
 export const csrfRequirement = sessions.csrfRequirement(sessionRequirement);
 
-export const adminRequirement = requirement(
+export const adminRequirement = defineRequirement(
   "admin",
   async (_request, _ctx, [session]) => {
     if (session.data.role !== "admin") {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   createDispatcher,
-  endpoint,
-  requirement,
+  defineEndpoint,
+  defineRequirement,
   sse,
   SseEventValidationError,
   v,
@@ -24,7 +24,7 @@ async function* sourceOf(items: readonly unknown[]): AsyncGenerator {
 }
 
 function streamEndpoint(items: readonly unknown[]): Endpoint {
-  return endpoint(
+  return defineEndpoint(
     { auth: "public", method: "GET", output: sse(events), path: "/events" },
     (): AsyncIterable<SseEventOf<Events>> => sourceOf(items) as AsyncIterable<SseEventOf<Events>>,
   );
@@ -32,7 +32,7 @@ function streamEndpoint(items: readonly unknown[]): Endpoint {
 
 describe("declared sse endpoints", () => {
   it("streams validated events as server-sent events and strips undeclared keys", async () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
         { auth: "public", method: "GET", output: sse(events), path: "/events" },
         async function* ep() {
           yield {
@@ -99,7 +99,7 @@ describe("declared sse endpoints", () => {
   });
 
   it("fails with response_validation_failed when the handler returns a Response", async () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
         { auth: "public", method: "GET", output: sse(events), path: "/events" },
         (async (): Promise<Response> => new Response("nope")) as never,
       ),
@@ -110,7 +110,7 @@ describe("declared sse endpoints", () => {
   });
 
   it("fails with response_validation_failed when the handler returns a plain value", async () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
         { auth: "public", method: "GET", output: sse(events), path: "/events" },
         (async (): Promise<{ not: string }> => ({ not: "a stream" })) as never,
       ),
@@ -121,7 +121,7 @@ describe("declared sse endpoints", () => {
   });
 
   it("fails with response_validation_failed when the handler returns null", async () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
         { auth: "public", method: "GET", output: sse(events), path: "/events" },
         (async (): Promise<null> => null) as never,
       ),
@@ -137,7 +137,7 @@ describe("declared sse endpoints", () => {
         yield { data: { find: 42, sector: "Sector 7" }, event: "discovery" };
       },
     });
-    const ep = endpoint(
+    const ep = defineEndpoint(
         { auth: "public", method: "GET", output: sse(events), path: "/events" },
         (async () => carrier) as never,
       ),
@@ -148,11 +148,11 @@ describe("declared sse endpoints", () => {
   });
 
   it("still runs requirements before streaming", async () => {
-    const deny = requirement<never, unknown>("deny", () => ({
+    const deny = defineRequirement<never, unknown>("deny", () => ({
         ok: false,
         response: new Response("no", { status: 401 }),
       })),
-      ep = endpoint(
+      ep = defineEndpoint(
         { auth: { requires: [deny] }, method: "GET", output: sse(events), path: "/events" },
         async function* ep() {
           yield { data: { find: "a tooth", sector: "Sector 7" }, event: "discovery" };

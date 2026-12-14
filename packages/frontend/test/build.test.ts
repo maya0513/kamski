@@ -282,7 +282,7 @@ describe("buildApp routes/api rejection", () => {
       "routes/api is no longer supported: api/created.ts",
     );
     await expect(buildApp(app)).rejects.toThrow(
-      "move API routes to the endpoints directory as endpoint() declarations",
+      "move API routes to the endpoints directory as defineEndpoint() declarations",
     );
   }, 60_000);
 });

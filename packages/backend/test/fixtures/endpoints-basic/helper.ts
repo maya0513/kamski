@@ -1,6 +1,6 @@
-import { requirement } from "../../../src/index.ts";
+import { defineRequirement } from "../../../src/index.ts";
 
-export const fixtureUser = requirement<{ name: string }, unknown>("fixtureUser", () => ({
+export const fixtureUser = defineRequirement<{ name: string }, unknown>("fixtureUser", () => ({
   ok: true,
   value: { name: "fixture" },
 }));

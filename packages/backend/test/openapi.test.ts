@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  endpoint,
+  defineEndpoint,
   generateOpenApi,
   makeSchema,
   multipart,
@@ -149,7 +149,7 @@ const userQuery = v.object({
   verbose: v.optional(v.literal("1")),
 });
 
-const getUser = endpoint(
+const getUser = defineEndpoint(
   {
     auth: "public",
     input: {
@@ -165,7 +165,7 @@ const getUser = endpoint(
 
 const uploadBody = multipart(v.object({ caption: v.string(), photo: v.file({ maxSize: 1000 }) }));
 
-const upload = endpoint(
+const upload = defineEndpoint(
   {
     auth: "public",
     input: {
@@ -178,7 +178,7 @@ const upload = endpoint(
   async (): Promise<{ saved: boolean }> => ({ saved: true }),
 );
 
-const echoJson = endpoint(
+const echoJson = defineEndpoint(
   {
     auth: "public",
     input: { body: v.object({ text: v.string() }) },
@@ -214,7 +214,7 @@ const validationErrorSchema = {
 
 describe("generateOpenApi", () => {
   it("writes a rest segment as a single path parameter", () => {
-    const files = endpoint(
+    const files = defineEndpoint(
       {
         auth: "public",
         input: { params: v.object({ path: v.string() }) },
@@ -292,7 +292,7 @@ describe("generateOpenApi operations", () => {
     const doc = generateOpenApi([entryOf(getUser)], { title: "T", version: "0" }) as {
       paths: Record<string, Record<string, Record<string, unknown>>>;
     };
-    const health = endpoint(
+    const health = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/health" },
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
@@ -307,7 +307,7 @@ describe("generateOpenApi operations", () => {
 
   it("throws when a params schema carries no description", () => {
     const bare = makeSchema((value) => ({ ok: true, value }));
-    const declared = endpoint(
+    const declared = defineEndpoint(
       {
         auth: "public",
         input: { params: v.object({}) },
@@ -328,7 +328,7 @@ describe("generateOpenApi operations", () => {
   });
 
   it("merges operations that share a path across methods", () => {
-    const create = endpoint(
+    const create = defineEndpoint(
       {
         auth: "public",
         input: {
@@ -350,7 +350,7 @@ describe("generateOpenApi operations", () => {
   });
 
   it("throws when a params schema is not an object schema", () => {
-    const weird = endpoint(
+    const weird = defineEndpoint(
       {
         auth: "public",
         input: { params: v.string() },
@@ -368,7 +368,7 @@ describe("generateOpenApi operations", () => {
 
 describe("generateOpenApi raw outputs", () => {
   it("describes a raw output with its media type and no JSON schema", () => {
-    const feed = endpoint(
+    const feed = defineEndpoint(
       { auth: "public", method: "GET", output: raw("text/event-stream"), path: "/feed" },
       async (): Promise<Response> => new Response(""),
     );

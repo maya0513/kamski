@@ -90,7 +90,7 @@ export function buildRouteManifest(files: string[], i18n?: MarkdownLocaleOptions
     const classified = classifyRouteFile(file);
     if (classified.kind === "api") {
       throw new Error(
-        `routes/api is no longer supported: ${file} — move API routes to the endpoints directory as endpoint() declarations from @kamski-js/backend`,
+        `routes/api is no longer supported: ${file} — move API routes to the endpoints directory as defineEndpoint() declarations from @kamski-js/backend`,
       );
     }
     if (classified.kind === "page") {

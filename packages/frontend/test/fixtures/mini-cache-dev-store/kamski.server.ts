@@ -1,3 +1,5 @@
+import { defineServer, type CachedPage, type PageCacheStore } from "@kamski-js/frontend";
+
 interface DevStoreState {
   entries: Map<string, { tags: readonly string[]; value: unknown }>;
   setKeys: string[];
@@ -38,3 +40,5 @@ export function pageCacheStore() {
     },
   };
 }
+
+export default defineServer<AppCtx>({ createCtx, pageCacheStore });

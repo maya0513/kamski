@@ -181,9 +181,9 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
     await writeFile(
       join(app, "endpoints", "about.ts"),
       [
-        'import { endpoint, v } from "@kamski-js/backend";',
+        'import { defineEndpoint, v } from "@kamski-js/backend";',
         "",
-        "export default endpoint(",
+        "export default defineEndpoint(",
         '  { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/about" },',
         "  () => ({ ok: true }),",
         ");",

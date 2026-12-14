@@ -1,6 +1,6 @@
-import type { SecretSpec } from "./env-secrets.ts";
+import { defineSecret } from "@kamski-js/backend";
 
-export const sessionSecretSpec: SecretSpec = {
+export const sessionSecretSpec = defineSecret({
   developmentDefault: "live-board-development-session-secret",
   name: "SESSION_SECRET",
-};
+});

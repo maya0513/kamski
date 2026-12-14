@@ -1,3 +1,5 @@
+import { defineServer } from "@kamski-js/frontend";
+
 export interface AppCtx {
   greeting: string;
 }
@@ -35,3 +37,5 @@ export const hooks = {
     });
   },
 };
+
+export default defineServer<AppCtx>({ createCtx, hooks });

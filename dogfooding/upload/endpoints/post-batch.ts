@@ -1,4 +1,4 @@
-import { endpoint, json, multipart, v } from "@kamski-js/backend";
+import { defineEndpoint, json, multipart, v } from "@kamski-js/backend";
 import { csrfRequirement, sessionRequirement } from "../auth.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import { readPhoto, type ImageInfo } from "../lib/image-info.ts";
@@ -8,7 +8,7 @@ export const MAX_BATCH_FILES = 4;
 export const MAX_BATCH_FILE_BYTES = 2_000_000;
 export const MAX_BATCH_TOTAL_BYTES = 6_000_000;
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: { requires: [sessionRequirement, csrfRequirement] },
     errors: {

@@ -2,7 +2,7 @@ import { bench, group, run } from "mitata";
 import { entryOf } from "./helpers.ts";
 import { createMemoryCtx } from "../test/memory-ctx.ts";
 import { dispatchRequest, type RouteEntry } from "../src/endpoints/dispatch.ts";
-import { endpoint } from "../src/endpoints/endpoint.ts";
+import { defineEndpoint } from "../src/endpoints/endpoint.ts";
 import { createSessionManager } from "../src/session.ts";
 import { createMemorySessionStore } from "../src/session-store.ts";
 import { v } from "../src/validation/composite.ts";
@@ -17,7 +17,7 @@ const csrfToken = await manager.issueCsrfToken(session.id);
 
 const sessionReq = manager.sessionRequirement();
 
-const profile = endpoint(
+const profile = defineEndpoint(
   {
     auth: { requires: [sessionReq] },
     method: "GET",
@@ -27,7 +27,7 @@ const profile = endpoint(
   (_input, _ctx, [found]) => ({ name: found.data.name }),
 );
 
-const update = endpoint(
+const update = defineEndpoint(
   {
     auth: { requires: [sessionReq, manager.csrfRequirement(sessionReq)] },
     input: { body: v.object({ name: v.string({ minLength: 1 }) }) },

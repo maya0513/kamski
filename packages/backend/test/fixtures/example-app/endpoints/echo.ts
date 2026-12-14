@@ -1,4 +1,4 @@
-import { endpoint, v } from "../../../../src/index.ts";
+import { defineEndpoint, v } from "../../../../src/index.ts";
 
 const body = v.object({
   message: v.string({ minLength: 1 }),
@@ -9,7 +9,7 @@ const output = v.object({
   message: v.string(),
 });
 
-export default endpoint(
+export default defineEndpoint(
   { auth: "public", input: { body }, method: "POST", output, path: "/echo" },
   async (input): Promise<{ length: number; message: string }> => {
     const message = input.body.message.repeat(input.body.repeat ?? 1);

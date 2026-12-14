@@ -1,6 +1,6 @@
-import type { Middleware } from "@kamski-js/frontend";
+import { defineMiddleware } from "@kamski-js/frontend";
 
-const middleware: Middleware = async (request, next) => {
+export default defineMiddleware(async (request, next) => {
   const url = new URL(request.url);
   if (url.pathname === "/blocked") {
     return new Response("blocked by middleware", { status: 403 });

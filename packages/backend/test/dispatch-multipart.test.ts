@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { createDispatcher, dispatchRequest, endpoint, multipart, v } from "../src/index.ts";
+import { createDispatcher, dispatchRequest, defineEndpoint, multipart, v } from "../src/index.ts";
 import { isMultipartBody } from "../src/internal.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 
@@ -11,7 +11,7 @@ const uploadBody = multipart(
   }),
 );
 
-const upload = endpoint(
+const upload = defineEndpoint(
   {
     auth: "public",
     input: { body: uploadBody },
@@ -34,7 +34,7 @@ const upload = endpoint(
   }),
 );
 
-const echo = endpoint(
+const echo = defineEndpoint(
   {
     auth: "public",
     input: { body: v.object({ text: v.string() }) },
@@ -45,7 +45,7 @@ const echo = endpoint(
   (input) => ({ text: input.body.text }),
 );
 
-const noBody = endpoint(
+const noBody = defineEndpoint(
   { auth: "public", method: "POST", output: v.object({ ok: v.boolean() }), path: "/nobody" },
   () => ({ ok: true }),
 );

@@ -1,4 +1,4 @@
-import { route, type RouteEntry } from "../endpoints/dispatch.ts";
+import { defineRoute, type RouteEntry } from "../endpoints/dispatch.ts";
 import {
   declarationProblemMessage,
   endpointContext,
@@ -105,7 +105,7 @@ export function createRouteEntries(discovered: readonly DiscoveredEndpoint[]): R
   assertAccessDeclared(data);
   const byFile = new Map(discovered.map((found) => [found.file, found.endpoint]));
   return data.map((entry) =>
-    route({
+    defineRoute({
       auth: entry.auth,
       endpoint: byFile.get(entry.file) as Endpoint,
       method: entry.method,

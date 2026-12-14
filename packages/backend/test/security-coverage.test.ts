@@ -6,7 +6,7 @@ import { discoverEndpoints } from "../src/build/discovery.ts";
 import {
   createDispatcher,
   createMemorySessionStore,
-  endpoint,
+  defineEndpoint,
   raw,
   v,
   withResponse,
@@ -76,7 +76,7 @@ describe("security hardening coverage", () => {
   it("requires CSRF beside session on state-changing endpoints", () => {
     const sessions = manager();
     expect(() =>
-      endpoint(
+      defineEndpoint(
         {
           auth: { requires: [sessions.sessionRequirement()] },
           method: "POST",
@@ -90,7 +90,7 @@ describe("security hardening coverage", () => {
   });
 
   it("rejects untyped bodies, wrapped content types, and invalid dispatcher limits", async () => {
-    const echo = endpoint(
+    const echo = defineEndpoint(
       {
         auth: "public",
         input: { body: v.object({ name: v.string() }) },
@@ -116,7 +116,7 @@ describe("security hardening coverage", () => {
     );
     expect(untyped.status).toBe(415);
     expect(() => createDispatcher([], null, { maxBodyBytes: 0 })).toThrow("positive integer");
-    const wrapped = endpoint(
+    const wrapped = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/wrapped" },
       async () => withResponse({ ok: true }, { headers: { "Content-Type": "text/html" } }),
     );
@@ -130,7 +130,7 @@ describe("security hardening coverage", () => {
   it("clones immutable responses when adding security headers and queued cookies", async () => {
     const sessions = manager();
     const sessionReq = sessions.sessionRequirement();
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: { requires: [sessionReq] },
         method: "GET",
@@ -294,11 +294,11 @@ describe("security hardening coverage branches", () => {
   });
 
   it("rejects raw outputs with plain values or mismatched types", async () => {
-    const plain = endpoint(
+    const plain = defineEndpoint(
       { auth: "public", method: "GET", output: raw("text/plain"), path: "/plain" },
       async () => "hello" as unknown as Response,
     );
-    const wrong = endpoint(
+    const wrong = defineEndpoint(
       { auth: "public", method: "GET", output: raw("text/plain"), path: "/wrong" },
       async () => new Response("<p>x</p>", { headers: { "content-type": "text/html" } }),
     );
@@ -348,7 +348,7 @@ describe("security hardening coverage branches", () => {
 
 describe("security hardening coverage raw and node headers", () => {
   it("rejects raw responses without a content type", async () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       { auth: "public", method: "GET", output: raw("text/plain"), path: "/no-type" },
       async () => new Response(null),
     );

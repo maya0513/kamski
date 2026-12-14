@@ -1,6 +1,6 @@
-import { feed } from "@kamski-js/frontend";
+import { defineFeed } from "@kamski-js/frontend";
 
-export default feed(
+export default defineFeed(
   {
     description: "mini media posts",
     language: "en",

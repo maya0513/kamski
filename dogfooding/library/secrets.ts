@@ -1,7 +1,7 @@
-import type { SecretSpec } from "./env-secrets.ts";
+import { defineSecret } from "@kamski-js/backend";
 
-export const sessionSecretSpec: SecretSpec = {
+export const sessionSecretSpec = defineSecret({
   developmentDefault: "maple-street-library-development-secret",
   name: "SESSION_SECRET",
   previousName: "SESSION_SECRET_PREVIOUS",
-};
+});

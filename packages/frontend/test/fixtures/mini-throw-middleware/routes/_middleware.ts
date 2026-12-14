@@ -1,7 +1,5 @@
-import type { Middleware } from "@kamski-js/frontend";
+import { defineMiddleware } from "@kamski-js/frontend";
 
-const middleware: Middleware = async () => {
+export default defineMiddleware(async () => {
   throw new Error("mini-throw-middleware boom");
-};
-
-export default middleware;
+});

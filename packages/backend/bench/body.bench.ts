@@ -2,10 +2,10 @@ import { bench, group, run } from "mitata";
 import { entryOf } from "./helpers.ts";
 import { createMemoryCtx } from "../test/memory-ctx.ts";
 import { dispatchRequest, type RouteEntry } from "../src/endpoints/dispatch.ts";
-import { endpoint, multipart } from "../src/endpoints/endpoint.ts";
+import { defineEndpoint, multipart } from "../src/endpoints/endpoint.ts";
 import { v } from "../src/validation/composite.ts";
 
-const echoText = endpoint(
+const echoText = defineEndpoint(
   {
     auth: "public",
     input: { body: v.object({ data: v.string() }) },
@@ -19,7 +19,7 @@ const echoText = endpoint(
 const uploadBody = multipart(
   v.object({ title: v.string(), upload: v.file({ maxSize: 1_000_000 }) }),
 );
-const upload = endpoint(
+const upload = defineEndpoint(
   {
     auth: "public",
     input: {
@@ -32,7 +32,7 @@ const upload = endpoint(
   (input) => ({ size: input.body.upload.size, title: input.body.title }),
 );
 
-const withQuery = endpoint(
+const withQuery = defineEndpoint(
   {
     auth: "public",
     input: { query: v.object({ q: v.string() }) },

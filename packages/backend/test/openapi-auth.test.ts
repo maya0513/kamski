@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { endpoint, requirement, v } from "../src/index.ts";
+import { defineEndpoint, defineRequirement, v } from "../src/index.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 import { documentOf, makeApp, operationOf } from "./openapi-helpers.ts";
 import { manager } from "./session-helpers.ts";
@@ -36,7 +36,7 @@ describe("generateOpenApi auth declarations", () => {
   it("names a scheme per distinct session cookie across routes", () => {
     const first = manager({ cookieName: "first_session" }),
       second = manager({ cookieName: "second_session" }),
-      firstMe = endpoint(
+      firstMe = defineEndpoint(
         {
           auth: { requires: [first.sessionRequirement()] },
           method: "GET",
@@ -45,7 +45,7 @@ describe("generateOpenApi auth declarations", () => {
         },
         async (): Promise<{ ok: boolean }> => ({ ok: true }),
       ),
-      secondMe = endpoint(
+      secondMe = defineEndpoint(
         {
           auth: { requires: [second.sessionRequirement()] },
           method: "GET",
@@ -54,7 +54,7 @@ describe("generateOpenApi auth declarations", () => {
         },
         async (): Promise<{ ok: boolean }> => ({ ok: true }),
       ),
-      alsoFirst = endpoint(
+      alsoFirst = defineEndpoint(
         {
           auth: { requires: [first.sessionRequirement()] },
           method: "GET",
@@ -77,7 +77,7 @@ describe("generateOpenApi auth declarations", () => {
       sessionReq = sessions.sessionRequirement(),
       csrfReq = sessions.csrfRequirement(sessionReq),
       extraSession = Object.freeze({
-        ...requirement<boolean, unknown>("extra-session", async () => ({
+        ...defineRequirement<boolean, unknown>("extra-session", async () => ({
           ok: true as const,
           value: true,
         })),
@@ -85,7 +85,7 @@ describe("generateOpenApi auth declarations", () => {
         kamskiKind: "session" as const,
       }),
       extraCsrf = Object.freeze({
-        ...requirement<boolean, unknown, [typeof sessionReq]>(
+        ...defineRequirement<boolean, unknown, [typeof sessionReq]>(
           "extra-csrf",
           [sessionReq],
           async () => ({ ok: true as const, value: true }),
@@ -93,7 +93,7 @@ describe("generateOpenApi auth declarations", () => {
         kamskiHeaderName: "x-csrf-token",
         kamskiKind: "csrf" as const,
       }),
-      declared = endpoint(
+      declared = defineEndpoint(
         {
           auth: { requires: [sessionReq, extraSession, csrfReq, extraCsrf] },
           method: "POST",
@@ -114,13 +114,13 @@ describe("generateOpenApi auth declarations", () => {
 describe("generateOpenApi requirement declarations", () => {
   it("throws when a session requirement declares no cookie name", () => {
     const bareSession = Object.freeze({
-        ...requirement<boolean, unknown>("session", async () => ({
+        ...defineRequirement<boolean, unknown>("session", async () => ({
           ok: true as const,
           value: true,
         })),
         kamskiKind: "session" as const,
       }),
-      declared = endpoint(
+      declared = defineEndpoint(
         {
           auth: { requires: [bareSession] },
           method: "GET",
@@ -138,13 +138,17 @@ describe("generateOpenApi requirement declarations", () => {
     const sessions = manager(),
       sessionReq = sessions.sessionRequirement(),
       bareCsrf = Object.freeze({
-        ...requirement<boolean, unknown, [typeof sessionReq]>("csrf", [sessionReq], async () => ({
-          ok: true as const,
-          value: true,
-        })),
+        ...defineRequirement<boolean, unknown, [typeof sessionReq]>(
+          "csrf",
+          [sessionReq],
+          async () => ({
+            ok: true as const,
+            value: true,
+          }),
+        ),
         kamskiKind: "csrf" as const,
       }),
-      declared = endpoint(
+      declared = defineEndpoint(
         {
           auth: { requires: [sessionReq, bareCsrf] },
           method: "POST",

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createDispatcher, DEFAULT_MAX_BODY_BYTES, endpoint, multipart, v } from "../src/index.ts";
+import {
+  createDispatcher,
+  DEFAULT_MAX_BODY_BYTES,
+  defineEndpoint,
+  multipart,
+  v,
+} from "../src/index.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 
 const uploadBody = multipart(
@@ -9,7 +15,7 @@ const uploadBody = multipart(
   }),
 );
 
-const upload = endpoint(
+const upload = defineEndpoint(
   {
     auth: "public",
     input: { body: uploadBody },
@@ -32,7 +38,7 @@ const upload = endpoint(
   }),
 );
 
-const echo = endpoint(
+const echo = defineEndpoint(
   {
     auth: "public",
     input: { body: v.object({ text: v.string() }) },
@@ -43,7 +49,7 @@ const echo = endpoint(
   (input) => ({ text: input.body.text }),
 );
 
-const noBody = endpoint(
+const noBody = defineEndpoint(
   { auth: "public", method: "POST", output: v.object({ ok: v.boolean() }), path: "/nobody" },
   () => ({ ok: true }),
 );

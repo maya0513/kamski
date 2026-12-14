@@ -1,3 +1,4 @@
+import { defineServer } from "@kamski-js/frontend";
 import { products, type Product } from "./data.ts";
 
 export interface AppCtx {
@@ -9,3 +10,5 @@ export function createCtx(): AppCtx {
     products: products.map((product) => ({ ...product })),
   };
 }
+
+export default defineServer<AppCtx>({ createCtx });

@@ -162,7 +162,7 @@ export function defineCollection<Type extends CollectionType, S>(definition: {
 export function assertCollectionsDeclaration(value: unknown): CollectionsDefinition {
   if (!isRecord(value)) {
     throw new Error(
-      "kamski content: kamski.content.ts must default-export the result of defineCollections({ ... })",
+      "kamski content: the content declaration file must default-export the result of defineCollections({ ... })",
     );
   }
   const out: CollectionsDefinition = {};
@@ -176,7 +176,7 @@ export function assertCollectionsDeclaration(value: unknown): CollectionsDefinit
 export function assertCollectionsModule(loaded: unknown): CollectionsDefinition {
   if (!isRecord(loaded)) {
     throw new Error(
-      "kamski content: kamski.content.ts must default-export the result of defineCollections({ ... })",
+      "kamski content: the content declaration file must default-export the result of defineCollections({ ... })",
     );
   }
   return assertCollectionsDeclaration(loaded.default);

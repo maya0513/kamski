@@ -2,8 +2,8 @@ import { defineConfig } from "../../../src/config.ts";
 
 export default defineConfig({
   clientNavigation: true,
+  lang: "en",
   i18n: {
-    defaultLocale: "en",
     locales: ["en", "ja"],
     messageFormat: "icu",
     missingContent: "notFound",

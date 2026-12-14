@@ -1,10 +1,10 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import {
-  endpoint,
+  defineEndpoint,
   json,
   multipart,
   raw,
-  requirement,
+  defineRequirement,
   v,
   withResponse,
   type EndpointCallInput,
@@ -20,7 +20,7 @@ const output = v.object({ ok: v.boolean() });
 describe("endpoint declaration", () => {
   it("records method, path, segments, input and access as declared", () => {
     const params = v.object({ id: v.string() }),
-      ep = endpoint(
+      ep = defineEndpoint(
         { auth: "public", input: { params }, method: "GET", output, path: "/users/[id]" },
         async (): Promise<{ ok: boolean }> => ({ ok: true }),
       );
@@ -37,11 +37,11 @@ describe("endpoint declaration", () => {
   });
 
   it("defaults input to an empty spec and normalizes required access", () => {
-    const req = requirement<{ name: string }, unknown>("who", () => ({
+    const req = defineRequirement<{ name: string }, unknown>("who", () => ({
         ok: true,
         value: { name: "n" },
       })),
-      ep = endpoint(
+      ep = defineEndpoint(
         { auth: { requires: [req] }, method: "DELETE", output, path: "/things" },
         async (): Promise<{ ok: boolean }> => ({ ok: true }),
       );
@@ -63,7 +63,7 @@ describe("endpoint declaration", () => {
   it("passes input, ctx and resolved values to the handler untouched", async () => {
     const ctx = { tag: "ctx" },
       seen: unknown[] = [],
-      ep = endpoint(
+      ep = defineEndpoint(
         { auth: "public", method: "POST", output, path: "/x" },
         async (input, innerCtx, resolved): Promise<{ ok: boolean }> => {
           seen.push(input, innerCtx, resolved);
@@ -82,73 +82,80 @@ describe("endpoint declaration", () => {
 describe("endpoint declaration errors", () => {
   it("rejects a missing or invalid auth declaration (default is deny)", () => {
     const base = { method: "GET", output, path: "/x" };
-    expect(() => endpoint(base as never, okHandler)).toThrow("must declare auth");
-    expect(() => endpoint({ ...base, auth: "private" } as never, okHandler)).toThrow(
+    expect(() => defineEndpoint(base as never, okHandler)).toThrow("must declare auth");
+    expect(() => defineEndpoint({ ...base, auth: "private" } as never, okHandler)).toThrow(
       "must declare auth",
     );
-    expect(() => endpoint({ ...base, auth: { requires: "nope" } } as never, okHandler)).toThrow(
-      "must declare auth",
-    );
-    expect(() => endpoint({ ...base, auth: null } as never, okHandler)).toThrow(
+    expect(() =>
+      defineEndpoint({ ...base, auth: { requires: "nope" } } as never, okHandler),
+    ).toThrow("must declare auth");
+    expect(() => defineEndpoint({ ...base, auth: null } as never, okHandler)).toThrow(
       "must declare auth",
     );
   });
 
   it("rejects a missing output schema and an invalid method", () => {
     expect(() =>
-      endpoint({ auth: "public", method: "GET", path: "/x" } as never, okHandler),
+      defineEndpoint({ auth: "public", method: "GET", path: "/x" } as never, okHandler),
     ).toThrow("must declare an output schema");
     expect(() =>
-      endpoint({ auth: "public", method: "FETCH", output, path: "/x" } as never, okHandler),
+      defineEndpoint({ auth: "public", method: "FETCH", output, path: "/x" } as never, okHandler),
     ).toThrow("method is invalid");
-    expect(() => endpoint(null as never, okHandler)).toThrow("options must be an object");
-    expect(() => endpoint("nope" as never, okHandler)).toThrow("options must be an object");
+    expect(() => defineEndpoint(null as never, okHandler)).toThrow("options must be an object");
+    expect(() => defineEndpoint("nope" as never, okHandler)).toThrow("options must be an object");
     expect(() =>
-      endpoint({ auth: "public", method: "GET", output: {}, path: "/x" } as never, okHandler),
+      defineEndpoint({ auth: "public", method: "GET", output: {}, path: "/x" } as never, okHandler),
     ).toThrow("must declare an output schema");
     expect(() =>
-      endpoint({ auth: "public", method: "GET", output, path: 42 } as never, okHandler),
+      defineEndpoint({ auth: "public", method: "GET", output, path: 42 } as never, okHandler),
     ).toThrow("path must be a string");
   });
 
   it("rejects an empty requires list (required must require something)", () => {
     expect(() =>
-      endpoint({ auth: { requires: [] }, method: "GET", output, path: "/x" } as never, okHandler),
+      defineEndpoint(
+        { auth: { requires: [] }, method: "GET", output, path: "/x" } as never,
+        okHandler,
+      ),
     ).toThrow("empty requires list");
   });
 
   it("accepts every supported method and rejects the empty method", () => {
     for (const method of ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"] as const) {
-      expect(endpoint({ auth: "public", method, output, path: "/x" }, okHandler).method).toBe(
+      expect(defineEndpoint({ auth: "public", method, output, path: "/x" }, okHandler).method).toBe(
         method,
       );
     }
     expect(() =>
-      endpoint({ auth: "public", method: "", output, path: "/x" } as never, okHandler),
+      defineEndpoint({ auth: "public", method: "", output, path: "/x" } as never, okHandler),
     ).toThrow("method is invalid");
   });
 
   it("rejects malformed paths at declaration time", () => {
     const base = { auth: "public" as const, method: "GET" as const, output };
-    expect(() => endpoint({ ...base, path: "users" }, okHandler)).toThrow("must start with");
-    expect(() => endpoint({ ...base, path: "/[1bad]" }, okHandler)).toThrow("invalid param name");
-    expect(() => endpoint({ ...base, path: "/[id]/[id]" }, okHandler)).toThrow(
+    expect(() => defineEndpoint({ ...base, path: "users" }, okHandler)).toThrow("must start with");
+    expect(() => defineEndpoint({ ...base, path: "/[1bad]" }, okHandler)).toThrow(
+      "invalid param name",
+    );
+    expect(() => defineEndpoint({ ...base, path: "/[id]/[id]" }, okHandler)).toThrow(
       "duplicate param name",
     );
-    expect(() => endpoint({ ...base, path: "/foo[bar]" }, okHandler)).toThrow("malformed segment");
+    expect(() => defineEndpoint({ ...base, path: "/foo[bar]" }, okHandler)).toThrow(
+      "malformed segment",
+    );
   });
 });
 
 describe("endpoint params declarations", () => {
   it("rejects a parameterized path without a params declaration", () => {
     const base = { auth: "public" as const, method: "GET" as const, output };
-    expect(() => endpoint({ ...base, path: "/users/[id]" }, okHandler)).toThrow(
+    expect(() => defineEndpoint({ ...base, path: "/users/[id]" }, okHandler)).toThrow(
       "does not declare its path parameters in input.params: id",
     );
-    expect(() => endpoint({ ...base, path: "/files/[...path]" }, okHandler)).toThrow(
+    expect(() => defineEndpoint({ ...base, path: "/files/[...path]" }, okHandler)).toThrow(
       "does not declare its path parameters in input.params: path",
     );
-    expect(() => endpoint({ ...base, path: "/[a]/[b]" }, okHandler)).toThrow(
+    expect(() => defineEndpoint({ ...base, path: "/[a]/[b]" }, okHandler)).toThrow(
       "does not declare its path parameters in input.params: a, b",
     );
   });
@@ -156,19 +163,19 @@ describe("endpoint params declarations", () => {
   it("rejects params declarations that do not match the path parameters", () => {
     const base = { auth: "public" as const, method: "GET" as const, output };
     expect(() =>
-      endpoint(
+      defineEndpoint(
         { ...base, input: { params: v.object({ name: v.string() }) }, path: "/users/[id]" },
         okHandler,
       ),
     ).toThrow("do not match its path parameters (not declared: id; not in the path: name)");
     expect(() =>
-      endpoint(
+      defineEndpoint(
         { ...base, input: { params: v.object({ id: v.string() }) }, path: "/users/[id]/[slug]" },
         okHandler,
       ),
     ).toThrow("do not match its path parameters (not declared: slug)");
     expect(() =>
-      endpoint(
+      defineEndpoint(
         {
           ...base,
           input: { params: v.object({ extra: v.string(), id: v.string() }) },
@@ -178,7 +185,7 @@ describe("endpoint params declarations", () => {
       ),
     ).toThrow("do not match its path parameters (not in the path: extra)");
     expect(() =>
-      endpoint(
+      defineEndpoint(
         { ...base, input: { params: v.object({ id: v.string() }) }, path: "/users" },
         okHandler,
       ),
@@ -188,14 +195,14 @@ describe("endpoint params declarations", () => {
   it("rejects a params schema that cannot name the path parameters", () => {
     const base = { auth: "public" as const, method: "GET" as const, output };
     expect(() =>
-      endpoint({ ...base, input: { params: v.string() }, path: "/users/[id]" }, okHandler),
+      defineEndpoint({ ...base, input: { params: v.string() }, path: "/users/[id]" }, okHandler),
     ).toThrow("must declare input.params as an object schema naming its path parameters: id");
     const handwritten = makeSchema<Record<string, string>>((value) => ({
       ok: true,
       value: value as Record<string, string>,
     }));
     expect(() =>
-      endpoint({ ...base, input: { params: handwritten }, path: "/users/[id]" }, okHandler),
+      defineEndpoint({ ...base, input: { params: handwritten }, path: "/users/[id]" }, okHandler),
     ).toThrow(
       "endpoint GET /users/[id] declares its params schema without a description: the declaration rules for this position cannot be verified without a description; build the schema with the v.* builders or pass a description to makeSchema",
     );
@@ -204,21 +211,21 @@ describe("endpoint params declarations", () => {
   it("accepts params declarations that name exactly the path parameters", () => {
     const base = { auth: "public" as const, method: "GET" as const, output };
     expect(() =>
-      endpoint(
+      defineEndpoint(
         { ...base, input: { params: v.object({ path: v.string() }) }, path: "/files/[...path]" },
         okHandler,
       ),
     ).not.toThrow();
     expect(() =>
-      endpoint({ ...base, input: { params: v.object({}) }, path: "/users" }, okHandler),
+      defineEndpoint({ ...base, input: { params: v.object({}) }, path: "/users" }, okHandler),
     ).not.toThrow();
   });
 });
 
 describe("requirement", () => {
   it("keeps the name and resolves sync and async results", async () => {
-    const syncReq = requirement<number, unknown>("sync", () => ({ ok: true, value: 1 })),
-      asyncReq = requirement<number, unknown>("async", async () => ({ ok: true, value: 2 })),
+    const syncReq = defineRequirement<number, unknown>("sync", () => ({ ok: true, value: 1 })),
+      asyncReq = defineRequirement<number, unknown>("async", async () => ({ ok: true, value: 2 })),
       request = new Request("http://localhost/");
     expect(syncReq.name).toBe("sync");
     expect(syncReq.dependsOn).toEqual([]);
@@ -229,7 +236,7 @@ describe("requirement", () => {
 
 describe("call types for generated clients", () => {
   it("derives the call input and output from the declaration", () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: "public",
         input: {
@@ -254,7 +261,7 @@ describe("call types for generated clients", () => {
   });
 
   it("uses the input side of a bare coercing schema", () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: "public",
         input: { query: v.coerce.number() },
@@ -268,7 +275,7 @@ describe("call types for generated clients", () => {
   });
 
   it("drops undeclared input positions", () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       { auth: "public", method: "GET", output, path: "/health" },
       async (): Promise<{ ok: boolean }> => ({ ok: true }),
     );
@@ -313,7 +320,7 @@ describe("raw output", () => {
   });
 
   it("lets an endpoint declare a raw output instead of a schema", () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       { auth: "public", method: "GET", output: raw("text/plain"), path: "/feed" },
       async (): Promise<Response> => new Response("hi"),
     );

@@ -1,7 +1,7 @@
-import { endpoint, json, requirement, v } from "@kamski-js/backend";
+import { defineEndpoint, json, defineRequirement, v } from "@kamski-js/backend";
 import type { AppCtx } from "../kamski.server.ts";
 
-const currentUser = requirement<{ id: string; name: string }, AppCtx>(
+const currentUser = defineRequirement<{ id: string; name: string }, AppCtx>(
   "currentUser",
   (request, ctx) => {
     if (request.headers.get("authorization") !== `Bearer ${ctx.token}`) {
@@ -11,7 +11,7 @@ const currentUser = requirement<{ id: string; name: string }, AppCtx>(
   },
 );
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: { requires: [currentUser] },
     method: "GET",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { endpoint, generateOpenApi, sse, v } from "../src/index.ts";
+import { defineEndpoint, generateOpenApi, sse, v } from "../src/index.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 
 async function* iterate<T>(items: readonly T[]): AsyncGenerator<T> {
@@ -11,7 +11,7 @@ async function* iterate<T>(items: readonly T[]): AsyncGenerator<T> {
 describe("generateOpenApi sse outputs", () => {
   it("describes each declared event as an event envelope schema", () => {
     const discovery = v.object({ find: v.string() }),
-      feed = endpoint(
+      feed = defineEndpoint(
         {
           auth: "public",
           method: "GET",

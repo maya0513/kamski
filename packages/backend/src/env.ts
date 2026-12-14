@@ -4,6 +4,38 @@ export interface SecretSpec {
   previousName?: string;
 }
 
+export interface EnvLookup {
+  production: boolean;
+  value: string | undefined;
+}
+
+export interface Deferred<T> {
+  bind(env: unknown): void;
+  get(): T;
+}
+
+function byteLength(value: string): number {
+  return new TextEncoder().encode(value).length;
+}
+
+export function defineSecret(spec: SecretSpec): SecretSpec {
+  if (typeof spec.name !== "string" || spec.name.length === 0) {
+    throw new TypeError("secret name must be a non-empty string");
+  }
+  if (typeof spec.developmentDefault !== "string" || byteLength(spec.developmentDefault) < 32) {
+    throw new TypeError(`${spec.name} development default must be at least 32 bytes`);
+  }
+  if (spec.previousName !== undefined) {
+    if (typeof spec.previousName !== "string" || spec.previousName.length === 0) {
+      throw new TypeError("previous secret name must be a non-empty string");
+    }
+    if (spec.previousName === spec.name) {
+      throw new TypeError("previous secret name must differ from the secret name");
+    }
+  }
+  return Object.freeze({ ...spec });
+}
+
 function processEnv(): Record<string, string | undefined> | undefined {
   return (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
 }
@@ -12,13 +44,8 @@ function envValue(env: unknown, name: string): string | undefined {
   if (typeof env !== "object" || env === null) {
     return undefined;
   }
-  const value = (env as Record<string, unknown>)[name];
+  const value: unknown = Reflect.get(env, name);
   return typeof value === "string" && value !== "" ? value : undefined;
-}
-
-export interface EnvLookup {
-  production: boolean;
-  value: string | undefined;
 }
 
 export function lookupEnv(name: string, env: unknown): EnvLookup {
@@ -35,7 +62,7 @@ export function resolveSecret(spec: SecretSpec, env: unknown): string {
     throw new Error(`${spec.name} must be set in production`);
   }
   const secret = value ?? spec.developmentDefault;
-  if (new TextEncoder().encode(secret).length < 32) {
+  if (byteLength(secret) < 32) {
     throw new Error(`${spec.name} must be at least 32 bytes`);
   }
   return secret;
@@ -49,8 +76,22 @@ export function resolvePreviousSecrets(spec: SecretSpec, env: unknown): string[]
   if (value === undefined) {
     return [];
   }
-  if (new TextEncoder().encode(value).length < 32) {
+  if (byteLength(value) < 32) {
     throw new Error(`${spec.previousName} must be at least 32 bytes`);
   }
   return [value];
+}
+
+export function defineDeferred<T>(init: (env: unknown) => T): Deferred<T> {
+  let state: { value: T } | null = null;
+  const initialize = (env?: unknown): T => {
+    state ??= { value: init(env) };
+    return state.value;
+  };
+  return {
+    bind: (env: unknown): void => {
+      initialize(env);
+    },
+    get: (): T => initialize(),
+  };
 }

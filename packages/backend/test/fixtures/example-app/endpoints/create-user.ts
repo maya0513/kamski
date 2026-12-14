@@ -1,5 +1,5 @@
 import type { BackendCtx } from "../../../memory-ctx.ts";
-import { endpoint, v } from "../../../../src/index.ts";
+import { defineEndpoint, v } from "../../../../src/index.ts";
 
 const body = v.object({
   age: v.number({ int: true, min: 0 }),
@@ -11,7 +11,7 @@ const output = v.object({
   name: v.string(),
 });
 
-export default endpoint(
+export default defineEndpoint(
   { auth: "public", input: { body }, method: "POST", output, path: "/users" },
   async (input, ctx: BackendCtx): Promise<{ age: number; id: string; name: string }> => {
     const user = await ctx.db.users.create(input.body);

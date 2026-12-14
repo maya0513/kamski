@@ -1,7 +1,7 @@
-import { endpoint, v } from "../../../src/index.ts";
+import { defineEndpoint, v } from "../../../src/index.ts";
 import { fixtureUser } from "./helper.ts";
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: { requires: [fixtureUser] },
     input: { params: v.object({ id: v.string() }) },

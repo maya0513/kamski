@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vite-plus/test";
-import { endpoint, requirement, v, type Endpoint } from "../src/index.ts";
+import { defineEndpoint, defineRequirement, v, type Endpoint } from "../src/index.ts";
 import { entryOf, caller } from "./dispatch-helpers.ts";
 
 describe("requirement dependencies at dispatch", () => {
   it("passes earlier values to dependent requirements and resolves each requirement once", async () => {
     let baseCalls = 0,
       dependentCalls = 0;
-    const baseReq = requirement<{ name: string }, unknown>("base", () => {
+    const baseReq = defineRequirement<{ name: string }, unknown>("base", () => {
         baseCalls += 1;
         return { ok: true, value: { name: "rin" } };
       }),
-      dependentReq = requirement("dependent", [baseReq], (_request, _ctx, [base]) => {
+      dependentReq = defineRequirement("dependent", [baseReq], (_request, _ctx, [base]) => {
         dependentCalls += 1;
         return { ok: true, value: `hello ${base.name}` };
       }),
-      chainEp = endpoint(
+      chainEp = defineEndpoint(
         {
           auth: { requires: [baseReq, dependentReq] },
           method: "GET",
@@ -35,12 +35,12 @@ describe("requirement dependencies at dispatch", () => {
 
   it("fails closed when a requirement's dependency is not satisfied by the declaration", async () => {
     let called = false;
-    const baseReq = requirement<number, unknown>("base2", () => ({ ok: true, value: 1 })),
-      dependentReq = requirement("dependent2", [baseReq], (_request, _ctx, [value]) => ({
+    const baseReq = defineRequirement<number, unknown>("base2", () => ({ ok: true, value: 1 })),
+      dependentReq = defineRequirement("dependent2", [baseReq], (_request, _ctx, [value]) => ({
         ok: true,
         value,
       })),
-      ep = endpoint(
+      ep = defineEndpoint(
         {
           auth: { requires: [baseReq] },
           method: "GET",

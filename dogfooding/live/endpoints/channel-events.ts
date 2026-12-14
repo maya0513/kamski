@@ -1,4 +1,4 @@
-import { endpoint, sse, v } from "@kamski-js/backend";
+import { defineEndpoint, sse, v } from "@kamski-js/backend";
 import { channelMessages } from "../data.ts";
 import { parseLastEventId, resumeFrom, resumeHeaders, streamError } from "../lib/resume.ts";
 
@@ -17,7 +17,7 @@ async function sleep(ms: number): Promise<void> {
   });
 }
 
-export default endpoint(
+export default defineEndpoint(
   {
     auth: "public",
     input: {

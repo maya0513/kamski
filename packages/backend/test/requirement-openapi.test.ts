@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  endpoint,
+  defineEndpoint,
   generateOpenApi,
   makeSchema,
   multipart,
   raw,
-  requirement,
+  defineRequirement,
   routeEntries,
   v,
 } from "../src/index.ts";
@@ -14,19 +14,21 @@ import { declaredFileBytes } from "../src/internal.ts";
 const okOutput = v.object({ ok: v.boolean() });
 
 function badRequirement(openapi: Record<string, unknown>) {
-  return requirement("bad", async () => ({ ok: true as const, value: 1 }), { openapi } as never);
+  return defineRequirement("bad", async () => ({ ok: true as const, value: 1 }), {
+    openapi,
+  } as never);
 }
 
 function declareBad(req: ReturnType<typeof badRequirement>): () => unknown {
   return () =>
-    endpoint(
+    defineEndpoint(
       { auth: { requires: [req] }, method: "GET", output: okOutput, path: "/bad" },
       async () => ({ ok: true }),
     );
 }
 
 describe("requirement OpenAPI declarations", () => {
-  const guard = requirement("api-key", async () => ({ ok: true as const, value: "key" }), {
+  const guard = defineRequirement("api-key", async () => ({ ok: true as const, value: "key" }), {
     openapi: {
       description: "Requires the API key header.",
       headerParameter: { name: "x-trace", required: false },
@@ -39,7 +41,7 @@ describe("requirement OpenAPI declarations", () => {
   });
 
   it("reflects schemes, headers, descriptions, names, and responses", () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: { requires: [guard] },
         errors: { 401: v.object({ error: v.literal("expired") }) },
@@ -79,8 +81,8 @@ describe("requirement OpenAPI declarations", () => {
   });
 
   it("names requirements without OpenAPI options and dedupes identical schemes", () => {
-    const plain = requirement("plain", async () => ({ ok: true as const, value: 1 }));
-    const again = requirement("api-key-2", async () => ({ ok: true as const, value: 2 }), {
+    const plain = defineRequirement("plain", async () => ({ ok: true as const, value: 1 }));
+    const again = defineRequirement("api-key-2", async () => ({ ok: true as const, value: 2 }), {
       openapi: {
         securityScheme: {
           name: "apiKey",
@@ -88,7 +90,7 @@ describe("requirement OpenAPI declarations", () => {
         },
       },
     });
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: { requires: [plain, guard, again] },
         method: "GET",
@@ -110,12 +112,12 @@ describe("requirement OpenAPI declarations", () => {
   });
 
   it("rejects conflicting redefinitions of one scheme name", () => {
-    const conflict = requirement("other", async () => ({ ok: true as const, value: 1 }), {
+    const conflict = defineRequirement("other", async () => ({ ok: true as const, value: 1 }), {
       openapi: {
         securityScheme: { name: "apiKey", scheme: { scheme: "bearer", type: "http" } },
       },
     });
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: { requires: [guard, conflict] },
         method: "GET",
@@ -146,7 +148,7 @@ describe("requirement OpenAPI declarations", () => {
 
 describe("routeEntries helper", () => {
   it("sorts static before param and detects duplicates", () => {
-    const param = endpoint(
+    const param = defineEndpoint(
       {
         auth: "public",
         input: { params: v.object({ id: v.string() }) },
@@ -156,7 +158,7 @@ describe("routeEntries helper", () => {
       },
       async () => ({ ok: true }),
     );
-    const statik = endpoint(
+    const statik = defineEndpoint(
       { auth: "public", method: "POST", output: okOutput, path: "/things/new" },
       async () => ({ ok: true }),
     );
@@ -192,7 +194,7 @@ describe("v.array count constraints", () => {
 
   it("appears in OpenAPI as minItems and maxItems", () => {
     const tagsBody = v.object({ tags: v.array(v.string(), { maxLength: 3, minLength: 1 }) });
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: "public",
         input: { body: tagsBody },
@@ -246,10 +248,10 @@ describe("declaredFileBytes", () => {
 
 describe("OpenAPI declared response rendering", () => {
   it("renders raw error content, fallback descriptions, and default-required headers", () => {
-    const headerReq = requirement("trace", async () => ({ ok: true as const, value: 1 }), {
+    const headerReq = defineRequirement("trace", async () => ({ ok: true as const, value: 1 }), {
       openapi: { headerParameter: { name: "x-trace-id" } },
     });
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: { requires: [headerReq] },
         errors: {

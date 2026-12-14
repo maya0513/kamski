@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createDispatcher, endpoint, multipart, raw, sse, v, withResponse } from "../src/index.ts";
+import {
+  createDispatcher,
+  defineEndpoint,
+  multipart,
+  raw,
+  sse,
+  v,
+  withResponse,
+} from "../src/index.ts";
 import { readBodyValue } from "../src/endpoints/body.ts";
 import { applyQueuedSetCookies, queueResponseSetCookie } from "../src/endpoints/queued-cookies.ts";
 import { entryOf } from "./dispatch-helpers.ts";
@@ -7,7 +15,7 @@ import { cookiePair, manager, requestWithCookie } from "./session-helpers.ts";
 
 describe("mutation security body and dispatch", () => {
   it("accepts exact json media types and rejects lookalikes", async () => {
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: "public",
         input: { body: v.object({ name: v.string() }) },
@@ -93,11 +101,11 @@ describe("mutation security body and dispatch", () => {
 
   it("sets exact security headers on mutable public and required responses", async () => {
     const sessions = manager();
-    const pub = endpoint(
+    const pub = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/pub" },
       async () => ({ ok: true }),
     );
-    const req = endpoint(
+    const req = defineEndpoint(
       {
         auth: { requires: [sessions.sessionRequirement()] },
         method: "GET",
@@ -118,7 +126,7 @@ describe("mutation security body and dispatch", () => {
 
   it("preserves set-cookie values when cloning immutable dispatch responses", async () => {
     const sessions = manager();
-    const ep = endpoint(
+    const ep = defineEndpoint(
       {
         auth: { requires: [sessions.sessionRequirement()] },
         method: "GET",
@@ -142,16 +150,16 @@ describe("mutation security body and dispatch", () => {
 
 describe("mutation security response validation", () => {
   it("returns exact response validation errors", async () => {
-    const rawEp = endpoint(
+    const rawEp = defineEndpoint(
       { auth: "public", method: "GET", output: raw("text/plain"), path: "/raw" },
       async () => new Response("x", { headers: { "content-type": " TEXT/PLAIN ; charset=utf-8" } }),
     );
-    const rawBad = endpoint(
+    const rawBad = defineEndpoint(
       { auth: "public", method: "GET", output: raw("text/plain"), path: "/raw-bad" },
       async () => new Response(new Uint8Array([120])),
     );
     const tickSchema = v.object({ n: v.number() });
-    const sseEp = endpoint(
+    const sseEp = defineEndpoint(
       {
         auth: "public",
         method: "GET",
@@ -160,7 +168,7 @@ describe("mutation security response validation", () => {
       },
       async () => ({}) as never,
     );
-    const wrapped = endpoint(
+    const wrapped = defineEndpoint(
       { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/wrapped" },
       async () => withResponse({ ok: true }, { headers: { "Content-Type": "text/html" } }),
     );
@@ -189,7 +197,7 @@ describe("mutation security response validation", () => {
     const sessions = manager();
     for (const method of ["HEAD", "OPTIONS"] as const) {
       expect(() =>
-        endpoint(
+        defineEndpoint(
           {
             auth: { requires: [sessions.sessionRequirement()] },
             method,
@@ -201,7 +209,7 @@ describe("mutation security response validation", () => {
       ).not.toThrow();
     }
     expect(() =>
-      endpoint(
+      defineEndpoint(
         {
           auth: { requires: [sessions.sessionRequirement()] },
           method: "POST",
