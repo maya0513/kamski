@@ -3,12 +3,56 @@
     "reason": "等価: 通常キーでも defineProperty（configurable/enumerable/writable）は代入と同じ own property を作るため観測できない",
     "where": "src/schema.ts:92:7 key === \"__proto__\" -> true"
   },
+  "1b9u91d93l8": {
+    "reason": "等価: global/sticky でないパターンは lastIndex を使わないため、状態保存経路を通しても照合結果と lastIndex は変わらない",
+    "where": "src/schema.ts:161:27 pattern !== undefined && (pattern.global || pattern.sticky) -> true"
+  },
+  "1hfulgv7p2": {
+    "reason": "等価: コンパイル済みメッセージのキャッシュは性能のみのためのもので、再コンパイルしても同じ部品列を返すため文面は変わらない",
+    "where": "src/messages.ts:70:7 compiled === undefined -> true"
+  },
+  "1z3pamyr5po": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/messages.ts:36:21 /\\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\\}/gu -> /\\{(?<name>[A-Za-z_$][A-Za-z0-9_$]*)\\}/g"
+  },
+  "2d3iz4mr6ab": {
+    "reason": "等価: application/json の早期 return は高速化のためだけにあり、汎用経路でも同じ文字列を返す",
+    "where": "src/media-type.ts:2:37 { return value; } -> {}"
+  },
+  "2db36tg2ka4": {
+    "reason": "等価: 末尾部品の raw は name が null のため使われず、初期文字列は文面に現れない",
+    "where": "src/messages.ts:62:66 \"\" -> \"Stryker was here!\""
+  },
+  "2emblskj5kc": {
+    "reason": "等価: childPath の初期値は各反復で添字に置き換えられるため、初期文字列は観測できない",
+    "where": "src/composite.ts:157:48 \"\" -> \"Stryker was here!\""
+  },
+  "6qmo2eyo9v": {
+    "reason": "等価: application/json の早期 return は高速化のためだけにあり、汎用経路でも同じ文字列を返す",
+    "where": "src/media-type.ts:2:17 \"application/json\" -> \"\""
+  },
+  "brkeovvadb": {
+    "reason": "等価: global/sticky でないパターンは lastIndex を使わないため、状態保存経路を通しても照合結果と lastIndex は変わらない",
+    "where": "src/schema.ts:161:53 pattern.global || pattern.sticky -> true"
+  },
+  "e8qa5n3f5l": {
+    "reason": "等価: コンパイル済みメッセージのキャッシュは性能のみのためのもので、再コンパイルしても同じ部品列を返すため文面は変わらない",
+    "where": "src/messages.ts:72:5 compiledMessages.set(code, compiled); -> ;"
+  },
   "hpzyfahn1o": {
     "reason": "等価: パターンが無い場合は短絡し、ある場合は lastIndex を保存・復元する経路でも照合結果は同じである",
     "where": "src/schema.ts:161:53 pattern.global || pattern.sticky -> true"
   },
+  "il9v35upvp": {
+    "reason": "等価: types が無いとき declaredTypeList は使われず、types があるときは join の結果で置き換わるため初期文字列は観測できない",
+    "where": "src/composite.ts:233:46 \"\" -> \"Stryker was here!\""
+  },
   "ni9w3gdfdp": {
     "reason": "等価: パターンが無い場合は短絡し、ある場合は lastIndex を保存・復元する経路でも照合結果は同じである",
     "where": "src/schema.ts:161:27 pattern !== undefined && (pattern.global || pattern.sticky) -> true"
+  },
+  "v95v6mrzdt": {
+    "reason": "等価: 通常キーでも defineProperty（configurable/enumerable/writable）は代入と同じ own property を作るため観測できない",
+    "where": "src/schema.ts:92:7 key === \"__proto__\" -> true"
   }
 }
