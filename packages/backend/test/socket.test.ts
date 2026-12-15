@@ -38,7 +38,7 @@ describe("socket endpoints", () => {
       new Request("http://localhost/api/echo?room=lobby"),
       { ctx: {}, transport: fake.transport },
     );
-    expect(result).toEqual({ accepted: true });
+    expect(result).toEqual({ accepted: true, headers: {}, setCookies: [] });
     fake.receive(JSON.stringify({ text: "hello" }));
     expect(fake.sent).toEqual([JSON.stringify({ room: "lobby", text: "hello" })]);
     fake.receive(JSON.stringify({ text: 42 }));

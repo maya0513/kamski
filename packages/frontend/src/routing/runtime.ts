@@ -5,6 +5,7 @@ import type {
   JobsDeclaration,
   Lifecycle,
   SocketTransport,
+  SocketUpgradeResult,
 } from "@kamski-js/core";
 import type { Middleware } from "./middleware.ts";
 import {
@@ -42,7 +43,9 @@ export interface RuntimeEntry {
     config: KamskiConfig,
   ): Promise<RuntimeRenderResult>;
   executeBackend(request: Request): Promise<Response | null>;
-  executeSocket?: ((request: Request, transport: SocketTransport) => Promise<boolean>) | undefined;
+  executeSocket?:
+    | ((request: Request, transport: SocketTransport) => Promise<SocketUpgradeResult>)
+    | undefined;
   getCtx?(): Promise<unknown>;
   middleware: Middleware | null;
   bindEnv?(env: unknown): void;

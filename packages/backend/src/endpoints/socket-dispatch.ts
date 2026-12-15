@@ -1,14 +1,18 @@
 import {
+  applyQueuedSetCookies,
   matchSegments,
   notifyError,
   originAllowed,
   queryRecord,
   snapshotOf,
   splitPath,
+  takeQueuedSetCookies,
   type DispatchHooks,
 } from "@kamski-js/core/internal";
 import { declarationState } from "./declaration-state.ts";
-import { isSocketOutput, json, type SocketOutput } from "./endpoint.ts";
+import { isSocketOutput, isWithResponse, json, type SocketOutput } from "./endpoint.ts";
+import { suppliedResponseHeaders } from "./declaration-checks-headers.ts";
+import type { SocketUpgradeResult } from "@kamski-js/core";
 import { declaredHeaders, resolveRequirements, validateInputParts } from "./dispatch-shared.ts";
 import type { RouteEntry } from "./route-entry.ts";
 import { wireSocket, workersSocketPair, type SocketTransport } from "../socket.ts";
@@ -19,7 +23,7 @@ export interface SocketDispatchOptions {
   transport: SocketTransport;
 }
 
-export type SocketDispatchResult = { accepted: true } | { response: Response } | null;
+export type SocketDispatchResult = SocketUpgradeResult;
 
 export async function dispatchSocket(
   routes: readonly RouteEntry[],
@@ -54,11 +58,14 @@ async function acceptSocket(args: {
   const { entry, options, params, request, url } = args;
   const { endpoint } = entry;
   const declarations = declarationState(endpoint);
+  const rejected = (response: Response): SocketDispatchResult => ({
+    response: applyQueuedSetCookies(request, response),
+  });
   if (entry.auth !== endpoint.access.kind || !declarations.ok) {
-    return { response: json(403, { error: "forbidden" }) };
+    return rejected(json(403, { error: "forbidden" }));
   }
   if (!originAllowed(request)) {
-    return { response: json(403, { error: "forbidden" }) };
+    return rejected(json(403, { error: "forbidden" }));
   }
   const resolvedOutcome = await resolveRequirements({
     ctx: options.ctx,
@@ -68,7 +75,7 @@ async function acceptSocket(args: {
     trackDeps: true,
   });
   if ("response" in resolvedOutcome) {
-    return resolvedOutcome;
+    return rejected(resolvedOutcome.response);
   }
   const resolved = resolvedOutcome.values;
   const parts = validateInputParts(endpoint.input, {
@@ -77,34 +84,55 @@ async function acceptSocket(args: {
     query: () => queryRecord(url, declarations.queryArrayKeys),
   });
   if (parts.issues !== null) {
-    return { response: json(400, { error: "validation_failed", issues: parts.issues }) };
+    return rejected(json(400, { error: "validation_failed", issues: parts.issues }));
   }
   const { output } = endpoint;
   const { messages } = output as SocketOutput;
   const snapshotState = { request, snapshot: null, url };
-  wireSocket({
-    handler: async (socket) => {
-      await endpoint.handler(
-        { body: undefined, headers: parts.headers, params: parts.params, query: parts.query },
-        options.ctx,
-        resolved,
-        socket,
-      );
-    },
-    onError: (error) => {
-      if (options.hooks?.onError !== undefined) {
-        notifyError(options.hooks, {
-          ctx: options.ctx,
-          error,
-          snapshot: snapshotOf(snapshotState),
-        });
-      }
-    },
-    receive: messages.receive,
-    send: messages.send,
-    transport: options.transport,
-  });
-  return { accepted: true };
+  const outcome = ((): { result: unknown } | null => {
+    try {
+      return {
+        result: wireSocket({
+          handler: (socket) =>
+            endpoint.handler(
+              { body: undefined, headers: parts.headers, params: parts.params, query: parts.query },
+              options.ctx,
+              resolved,
+              socket,
+            ),
+          onError: (error) => {
+            if (options.hooks?.onError !== undefined) {
+              notifyError(options.hooks, {
+                ctx: options.ctx,
+                error,
+                snapshot: snapshotOf(snapshotState),
+              });
+            }
+          },
+          receive: messages.receive,
+          send: messages.send,
+          transport: options.transport,
+        }),
+      };
+    } catch {
+      return null;
+    }
+  })();
+  if (outcome === null) {
+    return rejected(json(500, { error: "internal_error" }));
+  }
+  const { result } = outcome;
+  const wrapped = isWithResponse(result) ? result : null,
+    task = wrapped === null ? result : wrapped.value,
+    supplied = suppliedResponseHeaders(endpoint.responseHeaders, wrapped);
+  if ((task !== undefined && !(task instanceof Promise)) || supplied === null) {
+    return rejected(json(500, { error: "response_validation_failed" }));
+  }
+  return {
+    accepted: true,
+    headers: supplied.headers,
+    setCookies: [...supplied.setCookies, ...takeQueuedSetCookies(request)],
+  };
 }
 
 export async function dispatchSocketUpgrade(
@@ -125,8 +153,19 @@ export async function dispatchSocketUpgrade(
     pair.transport.close(1008, "rejected");
     return result.response;
   }
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(result.headers)) {
+    headers.set(name, value);
+  }
+  for (const setCookie of result.setCookies) {
+    headers.append("set-cookie", setCookie);
+  }
   try {
-    return new Response(null, { status: 101, webSocket: pair.client } as ResponseInit);
+    return new Response(null, {
+      headers,
+      status: 101,
+      webSocket: pair.client,
+    } as ResponseInit);
   } catch {
     pair.transport.close(1011, "upgrade unsupported");
     return json(426, { error: "upgrade_required" });

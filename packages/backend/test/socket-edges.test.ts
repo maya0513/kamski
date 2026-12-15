@@ -106,7 +106,7 @@ describe("socket coverage edges", () => {
         transport: fake.transport,
       },
     );
-    expect(result).toEqual({ accepted: true });
+    expect(result).toEqual({ accepted: true, headers: {}, setCookies: [] });
     await new Promise((resolvePromise) => {
       setTimeout(resolvePromise, 0);
     });
@@ -140,7 +140,7 @@ describe("socket coverage edges", () => {
       new Request("http://localhost/api/guarded"),
       { ctx: {}, transport: fake.transport },
     );
-    expect(result).toEqual({ accepted: true });
+    expect(result).toEqual({ accepted: true, headers: {}, setCookies: [] });
     expect(fake.sent).toEqual([JSON.stringify("room:mei")]);
     const denied = defineRequirement("denied", async () => ({
       ok: false,

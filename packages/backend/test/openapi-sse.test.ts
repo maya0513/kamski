@@ -62,7 +62,13 @@ describe("generateOpenApi sse outputs", () => {
   it("carries declared headers on sse and socket success responses", () => {
     const responseHeaders = { "x-trace": { description: "Trace id.", required: true } },
       feed = defineEndpoint(
-        { auth: "public", method: "GET", output: sse({ tick: v.number() }), path: "/events" },
+        {
+          auth: "public",
+          method: "GET",
+          output: sse({ tick: v.number() }),
+          path: "/events",
+          responseHeaders,
+        },
         () => iterate<never>([]),
       ),
       echo = defineEndpoint(
@@ -71,13 +77,11 @@ describe("generateOpenApi sse outputs", () => {
           method: "GET",
           output: socket({ receive: v.string(), send: v.string() }),
           path: "/socket",
+          responseHeaders,
         },
         async () => {},
       ),
-      doc = documentOf([
-        entryOf({ ...feed, responseHeaders }),
-        entryOf({ ...echo, responseHeaders }),
-      ]);
+      doc = documentOf([entryOf(feed), entryOf(echo)]);
     for (const path of ["/events", "/socket"]) {
       expect(operationOf(doc, path, "get").responses["200"]?.headers).toEqual({
         "x-trace": { description: "Trace id.", required: true, schema: { type: "string" } },

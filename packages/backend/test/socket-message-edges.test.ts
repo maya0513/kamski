@@ -63,7 +63,7 @@ describe("socket message and origin edges", () => {
       new Request("http://localhost/api/rooms/lobby", { headers: { "x-room": "main" } }),
       { ctx: {}, transport: fake.transport },
     );
-    expect(result).toEqual({ accepted: true });
+    expect(result).toEqual({ accepted: true, headers: {}, setCookies: [] });
     expect(fake.sent).toEqual([JSON.stringify("lobby:main")]);
     fake.receive(JSON.stringify("bye"));
     await new Promise((resolvePromise) => {
@@ -198,7 +198,7 @@ describe("socket single requirement", () => {
       new Request("http://localhost/api/solo"),
       { ctx: {}, transport: fake.transport },
     );
-    expect(result).toEqual({ accepted: true });
+    expect(result).toEqual({ accepted: true, headers: {}, setCookies: [] });
     expect(fake.sent).toEqual([JSON.stringify("mei")]);
   });
 });

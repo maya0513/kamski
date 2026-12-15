@@ -1,6 +1,6 @@
 import type { ResponseHeadersDeclaration } from "./requirements.ts";
 import type { Schema } from "@kamski-js/validation";
-import type { SseOutput } from "@kamski-js/core";
+import type { SseOutput, WithResponse } from "@kamski-js/core";
 import { isHttpToken } from "@kamski-js/core/internal";
 import {
   assertCoercePlacement,
@@ -201,4 +201,53 @@ export function responseHeadersProblem(
     }
   }
   return null;
+}
+
+const SOCKET_OWNED_RESPONSE_HEADERS: ReadonlySet<string> = new Set([
+  "connection",
+  "sec-websocket-accept",
+  "sec-websocket-protocol",
+  "upgrade",
+]);
+
+export function assertSocketResponseHeadersDeclaration(
+  declaration: ResponseHeadersDeclaration | undefined,
+  context: string,
+): void {
+  for (const name of Object.keys(declaration ?? {})) {
+    if (SOCKET_OWNED_RESPONSE_HEADERS.has(name.toLowerCase())) {
+      throw new Error(
+        `${context} declares responseHeaders with the header "${name.toLowerCase()}": the framework owns that header on the upgrade response and the declaration covers the remaining response headers`,
+      );
+    }
+  }
+}
+
+export interface SuppliedResponseHeaders {
+  headers: Record<string, string>;
+  setCookies: readonly string[];
+}
+
+export function suppliedResponseHeaders(
+  declared: NormalizedResponseHeaders,
+  wrapped: WithResponse<unknown> | null,
+): SuppliedResponseHeaders | null {
+  const supplied = wrapped?.headers ?? {};
+  if (responseHeadersProblem(declared, Object.keys(supplied), []) !== null) {
+    return null;
+  }
+  const headers: Record<string, string> = {};
+  try {
+    const probe = new Headers();
+    for (const [name, value] of Object.entries(supplied)) {
+      probe.set(name, value);
+      headers[name.toLowerCase()] = value;
+    }
+    for (const setCookie of wrapped?.setCookies ?? []) {
+      probe.append("set-cookie", setCookie);
+    }
+  } catch {
+    return null;
+  }
+  return { headers, setCookies: wrapped?.setCookies ?? [] };
 }

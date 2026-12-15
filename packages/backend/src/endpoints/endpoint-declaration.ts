@@ -8,6 +8,7 @@ import {
 import {
   assertHeadersDeclaration,
   assertResponseHeadersDeclaration,
+  assertSocketResponseHeadersDeclaration,
   assertSseDeclaration,
 } from "./declaration-checks-headers.ts";
 import {
@@ -118,7 +119,7 @@ function assertSocketDeclaration(args: {
   }
   if (declared.some((value) => value !== undefined)) {
     throw new Error(
-      `${context} declares status, errors, responseHeaders, or rateLimit beside a socket output: those belong to schema and raw outputs`,
+      `${context} declares status, errors, or rateLimit beside a socket output: those belong to schema and raw outputs`,
     );
   }
 }
@@ -142,20 +143,20 @@ export function assertOutputAndResponses(
   if (isSocketOutput(options.output)) {
     assertSocketDeclaration({
       context,
-      declared: [declaredStatus, declaredErrors, declaredResponseHeaders, declaredRateLimit],
+      declared: [declaredStatus, declaredErrors, declaredRateLimit],
       method: options.method,
       output: options.output,
     });
+    assertSocketResponseHeadersDeclaration(declaredResponseHeaders, context);
   } else if (isSseOutput(options.output)) {
     assertSseDeclaration(options.output, options.method, context);
     if (
       declaredStatus !== undefined ||
       declaredErrors !== undefined ||
-      declaredResponseHeaders !== undefined ||
       declaredRateLimit !== undefined
     ) {
       throw new Error(
-        `${context} declares status, errors, responseHeaders, or rateLimit beside sse events: the success status, error responses, response headers, and rate limit belong to schema and raw outputs`,
+        `${context} declares status, errors, or rateLimit beside sse events: the success status, error responses, and rate limit belong to schema and raw outputs`,
       );
     }
   } else if (!isRawOutput(options.output)) {

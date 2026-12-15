@@ -17,7 +17,7 @@ describe("built app socket", () => {
           resolvePromise(event.code);
         });
       });
-      expect(code).toBe(1008);
+      expect(code).toBe(1006);
     } finally {
       await server.close();
     }

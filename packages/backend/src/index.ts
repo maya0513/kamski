@@ -59,6 +59,7 @@ export {
   type RouteEntry,
   type Segment,
 } from "./endpoints/dispatch.ts";
+export type { SocketUpgradeHeaders, SocketUpgradeResult } from "@kamski-js/core";
 export {
   dispatchSocket,
   type SocketDispatchOptions,

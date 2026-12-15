@@ -107,8 +107,8 @@ describe("backendSource", () => {
       "export async function executeBackend(_request: Request): Promise<Response | null> {",
       "  return null;",
       "}",
-      "export async function executeSocket(): Promise<boolean> {",
-      "  return false;",
+      "export async function executeSocket(): Promise<null> {",
+      "  return null;",
       "}",
     ]);
   });

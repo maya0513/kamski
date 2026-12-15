@@ -219,18 +219,19 @@ describe("response header declaration validation", () => {
       expectPlainError(() => epWith(async () => ({ ok: true }), extra));
     }
     const tickSchema = v.object({ n: v.number() });
-    expect(() =>
-      defineEndpoint(
-        {
-          auth: "public",
-          method: "GET",
-          output: sse({ tick: tickSchema }),
-          path: "/events",
-          responseHeaders: { "x-trace": "Trace." },
-        } as never,
-        tickEvents as never,
-      ),
-    ).toThrow("beside sse events");
+    const sseDeclared = defineEndpoint(
+      {
+        auth: "public",
+        method: "GET",
+        output: sse({ tick: tickSchema }),
+        path: "/events",
+        responseHeaders: { "x-trace": "Trace." },
+      },
+      tickEvents,
+    );
+    expect(sseDeclared.responseHeaders).toEqual({
+      "x-trace": { description: "Trace.", required: false },
+    });
     const bare = epWith(async () => ({ ok: true }), { responseHeaders: { "x-trace": {} } });
     expect(bare.responseHeaders).toEqual({ "x-trace": { required: false } });
   });

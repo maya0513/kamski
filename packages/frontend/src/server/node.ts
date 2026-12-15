@@ -35,8 +35,8 @@ export async function startServer(
       if (runtimeApp.entry.executeSocket === undefined) {
         return false;
       }
-      const accepted = await runtimeApp.entry.executeSocket(request, transport);
-      return accepted;
+      const result = await runtimeApp.entry.executeSocket(request, transport);
+      return result;
     },
     lifecycle: options?.lifecycle ?? runtimeApp.entry.lifecycle ?? undefined,
     trustedClientIpHeader: options?.trustedClientIpHeader ?? config.trustedClientIpHeader,

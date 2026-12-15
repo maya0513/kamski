@@ -70,6 +70,8 @@ export {
   type SocketMessages,
   type SocketOutput,
   type SocketTransport,
+  type SocketUpgradeHeaders,
+  type SocketUpgradeResult,
   type SseOutput,
   type WithResponse,
 } from "./outputs.ts";

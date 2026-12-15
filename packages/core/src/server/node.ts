@@ -5,7 +5,8 @@ import { clientIpFromHeaderValue, normalizeClientIp, setClientIp } from "../clie
 import { assertPositiveInteger } from "../assert.ts";
 import { isHttpToken } from "../http-token.ts";
 import { assertLifecycle, type Lifecycle } from "../lifecycle.ts";
-import { acceptWebSocket, type WebSocketTransport } from "./websocket.ts";
+import type { SocketUpgradeResult } from "../outputs.ts";
+import { prepareWebSocket, settleWebSocketUpgrade, type WebSocketTransport } from "./websocket.ts";
 
 export interface ServerHandle {
   port: number;
@@ -17,7 +18,10 @@ export interface ServerHandle {
 export type BackendServer = ServerHandle;
 
 export interface ListenOptions {
-  onUpgrade?(request: Request, transport: WebSocketTransport): Promise<boolean>;
+  onUpgrade?(
+    request: Request,
+    transport: WebSocketTransport,
+  ): Promise<boolean | SocketUpgradeResult>;
   port?: number;
   host?: string;
   maxConnections?: number;
@@ -269,16 +273,18 @@ export async function listen(
         socket.destroy();
         return;
       }
-      const transport = acceptWebSocket(req, socket, head);
-      if (transport === null) {
+      const pending = prepareWebSocket(req, socket, head);
+      if (pending === null) {
         return;
       }
-      const request = await toFetchRequest(req, {
-        trustedClientIpHeader: options.trustedClientIpHeader,
-      });
-      const accepted = await options.onUpgrade(request, transport).catch(() => false);
-      if (!accepted) {
-        transport.close(1008, "rejected");
+      try {
+        const request = await toFetchRequest(req, {
+          trustedClientIpHeader: options.trustedClientIpHeader,
+        });
+        const result = await options.onUpgrade(request, pending.transport);
+        await settleWebSocketUpgrade(pending, result);
+      } catch {
+        await pending.reject(Response.json({ error: "internal_error" }, { status: 500 }));
       }
     })();
   });

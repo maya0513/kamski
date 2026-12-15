@@ -88,14 +88,14 @@ export default defineEndpoint(
           resolvePromise(event.code);
         });
       });
-      expect(code).toBe(1008);
+      expect(code).toBe(1006);
       const booming = new WebSocket(`ws://127.0.0.1:${server.port}/api/boom`);
       const boomCode = await new Promise<number>((resolvePromise) => {
         booming.addEventListener("close", (event) => {
           resolvePromise(event.code);
         });
       });
-      expect(boomCode).toBe(1008);
+      expect(boomCode).toBe(1006);
       const { request: httpRequest } = await import("node:http");
       await new Promise<void>((resolvePromise) => {
         const req = httpRequest(

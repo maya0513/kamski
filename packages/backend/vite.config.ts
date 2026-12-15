@@ -27,6 +27,7 @@ export default defineConfig({
       files: ["src/endpoints/endpoint.ts", "src/endpoints/endpoint-declaration.ts"],
       rules: {
         "max-params": "off",
+        "typescript/no-invalid-void-type": "off",
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/no-generated-empty-object-type": "off",
         "unicorn/prefer-response-static-json": "off",
@@ -112,6 +113,8 @@ export default defineConfig({
         "test/socket.test.ts",
         "test/socket-edges.test.ts",
         "test/socket-message-edges.test.ts",
+        "test/response-headers-stream.test.ts",
+        "test/response-headers-wire.test.ts",
       ],
       rules: {
         "max-params": "off",

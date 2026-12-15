@@ -146,6 +146,7 @@ export interface SseEndpointOptions<
   E extends Record<string, Schema<unknown>>,
   R extends readonly Requirement<unknown, never>[],
   Err extends Schema<SseErrorData> | undefined = undefined,
+  H extends ResponseHeadersDeclaration = Record<never, never>,
 > {
   method: Method;
   path: string;
@@ -153,7 +154,7 @@ export interface SseEndpointOptions<
   output: SseOutput<E, Err>;
   status?: never;
   errors?: never;
-  responseHeaders?: never;
+  responseHeaders?: H;
   rateLimit?: never;
   auth: "public" | { requires: R };
 }
@@ -163,6 +164,7 @@ export interface SocketEndpointOptions<
   Receive extends Schema<unknown>,
   Send extends Schema<unknown>,
   R extends readonly Requirement<unknown, never>[],
+  H extends ResponseHeadersDeclaration = Record<never, never>,
 > {
   method: "GET";
   path: string;
@@ -170,7 +172,7 @@ export interface SocketEndpointOptions<
   output: SocketOutput<Receive, Send>;
   status?: never;
   errors?: never;
-  responseHeaders?: never;
+  responseHeaders?: H;
   rateLimit?: never;
   auth: "public" | { requires: R };
 }
@@ -184,12 +186,15 @@ export type AnyEndpointOptions<
       InputSpec,
       Schema<unknown>,
       Schema<unknown>,
-      readonly Requirement<unknown, never>[]
+      readonly Requirement<unknown, never>[],
+      H
     >
   | SseEndpointOptions<
       InputSpec,
       Record<string, Schema<unknown>>,
-      readonly Requirement<unknown, never>[]
+      readonly Requirement<unknown, never>[],
+      Schema<SseErrorData> | undefined,
+      H
     >;
 
 export type RuntimeAccess =
@@ -271,29 +276,37 @@ export function defineEndpoint<
   Ctx,
   const R extends readonly Requirement<unknown, Ctx>[],
   const Err extends Schema<SseErrorData> | undefined,
+  const H extends ResponseHeadersDeclaration = Record<never, never>,
 >(
-  options: SseEndpointOptions<S, E, R, Err>,
+  options: SseEndpointOptions<S, E, R, Err, H>,
   handler: (
     input: InputOf<S>,
     ctx: Readonly<Ctx>,
     resolved: ResolvedValues<R>,
-  ) => AsyncIterable<SseEventOf<E>> | Promise<AsyncIterable<SseEventOf<E>>>,
-): Endpoint<S, SseOutput<E, Err>>;
+  ) =>
+    | AsyncIterable<SseEventOf<E>>
+    | WithResponse<AsyncIterable<SseEventOf<E>>, keyof NoInfer<H> & string>
+    | Promise<
+        | AsyncIterable<SseEventOf<E>>
+        | WithResponse<AsyncIterable<SseEventOf<E>>, keyof NoInfer<H> & string>
+      >,
+): Endpoint<S, SseOutput<E, Err>, Record<never, never>, H>;
 export function defineEndpoint<
   S extends InputSpec,
   Receive extends Schema<unknown>,
   Send extends Schema<unknown>,
   Ctx,
   const R extends readonly Requirement<unknown, Ctx>[],
+  const H extends ResponseHeadersDeclaration = Record<never, never>,
 >(
-  options: SocketEndpointOptions<S, Receive, Send, R>,
+  options: SocketEndpointOptions<S, Receive, Send, R, H>,
   handler: (
     input: InputOf<S>,
     ctx: Readonly<Ctx>,
     resolved: ResolvedValues<R>,
     socket: ServerSocket<Infer<Receive>, Infer<Send>>,
-  ) => void | Promise<void>,
-): Endpoint<S, SocketOutput<Receive, Send>>;
+  ) => void | Promise<void> | WithResponse<undefined | Promise<void>, keyof NoInfer<H> & string>,
+): Endpoint<S, SocketOutput<Receive, Send>, Record<never, never>, H>;
 export function defineEndpoint<
   S extends InputSpec,
   O,

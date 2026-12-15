@@ -91,8 +91,8 @@ export function backendSource(args: {
       "export async function executeBackend(_request: Request): Promise<Response | null> {",
       "  return null;",
       "}",
-      "export async function executeSocket(): Promise<boolean> {",
-      "  return false;",
+      "export async function executeSocket(): Promise<null> {",
+      "  return null;",
       "}",
     ];
   }
@@ -121,14 +121,13 @@ export function backendSource(args: {
     "    ...(hooks === null ? {} : { hooks }),",
     "  });",
     "}",
-    "export async function executeSocket(request: Request, transport: SocketTransport): Promise<boolean> {",
+    "export async function executeSocket(request: Request, transport: SocketTransport) {",
     "  ensurePageCacheStore();",
-    "  const result = await dispatchSocket(backendRoutes, request, {",
+    "  return dispatchSocket(backendRoutes, request, {",
     "    ctx: await ensureCtx(),",
     "    transport,",
     "    ...(hooks === null ? {} : { hooks }),",
     "  });",
-    '  return result !== null && "accepted" in result;',
     "}",
   ];
 }

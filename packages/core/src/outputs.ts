@@ -220,3 +220,13 @@ export interface SocketTransport {
   onMessage(listener: (text: string) => void): void;
   onClose(listener: () => void): void;
 }
+
+export interface SocketUpgradeHeaders {
+  headers: Readonly<Record<string, string>>;
+  setCookies: readonly string[];
+}
+
+export type SocketUpgradeResult =
+  | ({ accepted: true } & SocketUpgradeHeaders)
+  | { response: Response }
+  | null;

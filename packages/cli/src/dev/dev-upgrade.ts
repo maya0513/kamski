@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
-import { acceptWebSocket, toFetchRequest } from "@kamski-js/core/node";
+import { prepareWebSocket, settleWebSocketUpgrade, toFetchRequest } from "@kamski-js/core/node";
 import type { DevContext } from "./dev-context.ts";
 
 export async function handleDevUpgrade(args: {
@@ -13,17 +13,19 @@ export async function handleDevUpgrade(args: {
   if ((req.headers["sec-websocket-protocol"] ?? "").includes("vite-hmr")) {
     return;
   }
-  const transport = acceptWebSocket(req, socket, head);
-  if (transport === null) {
+  const pending = prepareWebSocket(req, socket, head);
+  if (pending === null) {
     return;
   }
-  const state = "state" in ctx.status ? ctx.status.state : null;
-  const request = await toFetchRequest(req);
-  let accepted = false;
-  if (state?.module.executeSocket !== undefined) {
-    accepted = await state.module.executeSocket(request, transport).catch(() => false);
-  }
-  if (!accepted) {
-    transport.close(1008, "rejected");
+  try {
+    const state = "state" in ctx.status ? ctx.status.state : null;
+    const request = await toFetchRequest(req);
+    const result =
+      state?.module.executeSocket === undefined
+        ? false
+        : await state.module.executeSocket(request, pending.transport);
+    await settleWebSocketUpgrade(pending, result);
+  } catch {
+    await pending.reject(Response.json({ error: "internal_error" }, { status: 500 }));
   }
 }

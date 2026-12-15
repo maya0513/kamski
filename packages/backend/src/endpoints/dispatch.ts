@@ -22,7 +22,7 @@ import {
   withMutatedHeaders,
 } from "@kamski-js/core/internal";
 import { endpointContext } from "./declaration-checks.ts";
-import { responseHeadersProblem } from "./declaration-checks-headers.ts";
+import { suppliedResponseHeaders } from "./declaration-checks-headers.ts";
 import { invokeWithRateLimit } from "./rate-limit.ts";
 import { socketResponseFor } from "./socket-dispatch.ts";
 import { declaredHeaders, resolveRequirements, validateInputParts } from "./dispatch-shared.ts";
@@ -167,18 +167,30 @@ function valueResponse(
   const { declarations } = run,
     { output } = endpoint;
   if (declarations.outputKind === "sse") {
-    return isAsyncIterable(value)
-      ? typedSseResponse((output as SseOutput).events, value, {
-          errorSchema: (output as SseOutput).error,
-          ...(run.hooks?.onError === undefined
-            ? {}
-            : {
-                onInvalidEvent: (error: SseEventValidationError): void => {
-                  notifyDispatchError(run, error);
-                },
-              }),
-        })
-      : json(500, { error: "response_validation_failed" });
+    const wrapped = isWithResponse(value) ? value : null,
+      source = wrapped === null ? value : wrapped.value,
+      supplied = suppliedResponseHeaders(endpoint.responseHeaders, wrapped);
+    if (!isAsyncIterable(source) || supplied === null) {
+      return json(500, { error: "response_validation_failed" });
+    }
+    const response = typedSseResponse((output as SseOutput).events, source, {
+      errorSchema: (output as SseOutput).error,
+      ...(run.hooks?.onError === undefined
+        ? {}
+        : {
+            onInvalidEvent: (error: SseEventValidationError): void => {
+              notifyDispatchError(run, error);
+            },
+          }),
+    });
+    return withMutatedHeaders(response, (headers) => {
+      for (const [name, headerValue] of Object.entries(supplied.headers)) {
+        headers.set(name, headerValue);
+      }
+      for (const setCookie of supplied.setCookies) {
+        headers.append("set-cookie", setCookie);
+      }
+    });
   }
   if (value instanceof Response) {
     return declaredResponse(endpoint, value, declarations);
@@ -191,26 +203,19 @@ function valueResponse(
   if (!checked.ok) {
     return json(500, { error: "response_validation_failed" });
   }
-  if (
-    responseHeadersProblem(
-      endpoint.responseHeaders,
-      wrapped === null ? [] : Object.keys(wrapped.headers),
-      [],
-    ) !== null
-  ) {
+  const supplied = suppliedResponseHeaders(endpoint.responseHeaders, wrapped);
+  if (supplied === null) {
     return json(500, { error: "response_validation_failed" });
   }
   const response =
     endpoint.status === 204 || endpoint.status === 205
       ? new Response(null, { status: endpoint.status })
       : json(endpoint.status, checked.value);
-  if (wrapped !== null) {
-    for (const [name, headerValue] of Object.entries(wrapped.headers)) {
-      response.headers.set(name, headerValue);
-    }
-    for (const setCookie of wrapped.setCookies) {
-      response.headers.append("set-cookie", setCookie);
-    }
+  for (const [name, headerValue] of Object.entries(supplied.headers)) {
+    response.headers.set(name, headerValue);
+  }
+  for (const setCookie of supplied.setCookies) {
+    response.headers.append("set-cookie", setCookie);
   }
   return response;
 }

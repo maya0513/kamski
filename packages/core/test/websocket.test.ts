@@ -213,7 +213,7 @@ describe("websocket transport edges", () => {
 });
 
 describe("websocket upgrade rejection", () => {
-  it("answers 426 without an upgrade handler and closes a rejected socket", async () => {
+  it("answers 426 without an upgrade handler and refuses a rejected upgrade", async () => {
     const plain = await listen(async () => new Response("ok"), { port: 0 });
     try {
       const client = new WebSocket(`ws://127.0.0.1:${plain.port}/socket`);
@@ -240,7 +240,7 @@ describe("websocket upgrade rejection", () => {
           resolvePromise(event.code);
         });
       });
-      expect(code).toBe(1008);
+      expect(code).toBe(1006);
     } finally {
       await rejecting.close();
     }
@@ -257,7 +257,7 @@ describe("websocket upgrade rejection", () => {
           resolvePromise(event.code);
         });
       });
-      expect(code).toBe(1008);
+      expect(code).toBe(1006);
     } finally {
       await failing.close();
     }

@@ -1,6 +1,6 @@
 import type { Schema } from "@kamski-js/validation";
 
-import type { SocketTransport } from "@kamski-js/core";
+import { isWithResponse, type SocketTransport } from "@kamski-js/core";
 
 export type { SocketTransport } from "@kamski-js/core";
 
@@ -24,8 +24,8 @@ export function wireSocket(args: {
   receive: Schema<unknown>;
   send: Schema<unknown>;
   onError(error: unknown): void;
-  handler(socket: ServerSocket<unknown, unknown>): void | Promise<void>;
-}): void {
+  handler(socket: ServerSocket<unknown, unknown>): unknown;
+}): unknown {
   const messageListeners: ((message: unknown) => void | Promise<void>)[] = [];
   const closeListeners: (() => void)[] = [];
   let closed = false;
@@ -84,7 +84,32 @@ export function wireSocket(args: {
       }
     }
   });
-  Promise.resolve(args.handler(socket)).catch(fail);
+  const result = ((): unknown => {
+    try {
+      return args.handler(socket);
+    } catch (error) {
+      fail(error);
+      throw error;
+    }
+  })();
+  const task = isWithResponse(result) ? result.value : result;
+  if (task instanceof Promise) {
+    task.then(
+      (resolved) => {
+        if (isWithResponse(resolved)) {
+          fail(
+            new TypeError(
+              "socket handler response headers arrive with the synchronous return value: return withResponse(task, { headers }) and let the task carry the connection work",
+            ),
+          );
+        }
+      },
+      (error: unknown) => {
+        fail(error);
+      },
+    );
+  }
+  return result;
 }
 
 interface WorkersSocket {
@@ -126,11 +151,15 @@ export function workersSocketPair(): { client: WorkersSocket; transport: SocketT
     return null;
   }
   server.accept();
+  let closed = false;
   return {
     client,
     transport: {
       close(code, reason): void {
-        server.close(code, reason);
+        if (!closed) {
+          closed = true;
+          server.close(code, reason);
+        }
       },
       onClose(listener): void {
         server.addEventListener("close", () => {
