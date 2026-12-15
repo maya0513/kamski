@@ -89,6 +89,9 @@ export async function toFetchRequest(
     }
   }
   const method = req.method as string;
+  if (method === "CONNECT" || method === "TRACE" || method === "TRACK") {
+    throw new TypeError(`unsupported method ${method}`);
+  }
   if (method === "GET" || method === "HEAD") {
     if (typeof req.resume === "function") {
       req.resume();
@@ -250,6 +253,9 @@ export async function listen(
       } else if (error instanceof TypeError && error.message.includes("origin-form")) {
         res.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
         res.end("bad request");
+      } else if (error instanceof TypeError && error.message.includes("unsupported method")) {
+        res.writeHead(405, { "content-type": "text/plain; charset=utf-8" });
+        res.end("method not allowed");
       } else {
         res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
         res.end("internal error");

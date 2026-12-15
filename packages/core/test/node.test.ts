@@ -330,6 +330,30 @@ describe("toFetchRequest", () => {
     ).rejects.toThrow("trustedClientIpHeader is not a valid header name");
   });
 
+  it("rejects forbidden methods with 405 instead of 500", async () => {
+    await withServer(
+      async () => new Response("ok"),
+      async (_base, server) => {
+        const status = await new Promise<number>((resolvePromise, rejectPromise) => {
+          const req = httpRequest(
+            { host: "127.0.0.1", method: "TRACE", path: "/", port: server.port },
+            (res) => {
+              res.resume();
+              res.on("end", () => {
+                resolvePromise(res.statusCode ?? 0);
+              });
+            },
+          );
+          req.on("error", rejectPromise);
+          req.end();
+        });
+        expect(status).toBe(405);
+      },
+    );
+    const req = { headers: {}, method: "CONNECT", url: "/" } as unknown as IncomingMessage;
+    await expect(toFetchRequest(req)).rejects.toThrow("unsupported method CONNECT");
+  });
+
   it("rejects protocol-relative targets", async () => {
     const req = { headers: {}, method: "GET", url: "//example.com/" } as unknown as IncomingMessage;
     await expect(toFetchRequest(req)).rejects.toThrow("origin-form");
