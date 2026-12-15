@@ -8,6 +8,7 @@ import {
   clientBoundaryOptions,
   type ClientBoundaryOptions,
 } from "../src/build/client-boundary.ts";
+import { boundaryOptions, checkBoundaryImport } from "./boundary-helpers.ts";
 import {
   appShellLines,
   backendSource,
@@ -23,17 +24,8 @@ import { loaderEntrySource } from "../src/build/client-entry-sources.ts";
 import { sitemapPlan } from "../src/build/sitemap.ts";
 import { rewriteDevModuleImports } from "../src/dev/dev-module-rewrite.ts";
 
-const options: ClientBoundaryOptions = {
-  contentFile: "kamski.content.ts",
-  endpointsAbsDir: "/app/endpoints",
-  root: "/app",
-  serverAbsDir: "/app/server",
-  serverFile: "/app/kamski.server.ts",
-};
-
-function check(source: string, importer = "/app/routes/app.tsx"): void {
-  assertClientImport({ importer, options, source });
-}
+const options = boundaryOptions;
+const check = checkBoundaryImport;
 
 describe("client boundary specifier near misses", () => {
   it("assertClientImport allows names that merely resemble server-only entry points", () => {

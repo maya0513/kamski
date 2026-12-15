@@ -2,6 +2,7 @@ import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
 import { expect, vi } from "vite-plus/test";
 import type { ClientRouteMatch } from "../src/client/route-table.ts";
+import type { ClientRoute } from "../src/routing/navigation.ts";
 import { serialize } from "../src/serializer.ts";
 
 export function Counter(props: { initial: number }): VNode {
@@ -91,3 +92,37 @@ export function clickLink(href: string): MouseEvent {
   anchor.dispatchEvent(event);
   return event;
 }
+
+export const spaRoutes: ClientRoute[] = [
+  { layout: "/", navigation: "swap", pattern: "/", render: "static" },
+  { layout: "/", navigation: "swap", pattern: "/guide", render: "static" },
+  { layout: "/", navigation: "document", pattern: "/about", render: "server" },
+  {
+    layout: "/app",
+    navigation: "spa",
+    pattern: "/app/items",
+    render: "client",
+    src: "/assets/pages/items.js",
+  },
+  {
+    layout: "/app",
+    navigation: "spa",
+    pattern: "/app/items/[id]",
+    render: "client",
+    src: "/assets/pages/item.js",
+  },
+  {
+    layout: "/app",
+    navigation: "document",
+    pattern: "/app/print",
+    render: "client",
+    src: "/assets/pages/print.js",
+  },
+  {
+    layout: "/admin",
+    navigation: "spa",
+    pattern: "/admin",
+    render: "client",
+    src: "/assets/pages/admin.js",
+  },
+];

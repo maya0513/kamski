@@ -3,26 +3,17 @@ import type { ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { resolveConfig, textResponse } from "@kamski-js/frontend/internal";
+import { textResponse } from "@kamski-js/frontend/internal";
 import type { DevContext } from "../src/dev/dev.ts";
 import {
   devAssetsResponse,
   devGeneratedAndPublicResponse,
   sendText,
 } from "../src/dev/dev-static.ts";
+import { fakeDevContext } from "./dev-helpers.ts";
 
 function fakeCtx(root: string, workDir: string): DevContext {
-  return {
-    assetsDir: join(root, "assets"),
-    bundleFile: join(workDir, "bundle.js"),
-    clients: new Set(),
-    config: resolveConfig(),
-    root,
-    status: { error: "not built" },
-    stamp: 0,
-    vite: null,
-    workDir,
-  } as unknown as DevContext;
+  return fakeDevContext(root, { bundleFile: join(workDir, "bundle.js"), workDir });
 }
 
 describe("sendText and textResponse", () => {

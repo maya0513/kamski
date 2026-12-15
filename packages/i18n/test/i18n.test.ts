@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { baseI18nConfig } from "./config-helpers.ts";
 import {
   alternatesForPath,
   alternateHrefs,
@@ -7,7 +8,6 @@ import {
   localizePath,
   splitLocalePath,
   validateI18nConfig,
-  type ResolvedI18nConfig,
 } from "../src/config.ts";
 import {
   createFormatters,
@@ -19,12 +19,7 @@ import {
   formatRelativeTime,
 } from "../src/format.ts";
 
-const base: ResolvedI18nConfig = validateI18nConfig(
-  {
-    locales: ["en", "ja"],
-  },
-  "en",
-);
+const base = baseI18nConfig;
 
 describe("validateI18nConfig", () => {
   it("fills the defaults", () => {

@@ -46,6 +46,32 @@ export function fakeModule(overrides: Partial<ServerEntryModule> = {}): ServerEn
   };
 }
 
+export function fakeDevContext(root: string, overrides: Partial<DevContext> = {}): DevContext {
+  return {
+    assetsDir: join(root, "assets"),
+    bundleFile: join(root, "bundle.js"),
+    clients: new Set(),
+    config: resolveConfig({}),
+    contentDirs: [],
+    pageCacheGeneration: "gen",
+    root,
+    stamp: 0,
+    stats: {
+      broadcasts: 0,
+      builds: 0,
+      building: false,
+      dirty: false,
+      watchBatches: 0,
+      watchFailures: 0,
+    },
+    status: { error: "not built" },
+    vite: null,
+    workDir: join(root, ".kamski"),
+    workersVariants: 0,
+    ...overrides,
+  };
+}
+
 export interface FakeServer {
   port: number;
   root: string;
@@ -100,28 +126,12 @@ export async function startFakeServer(
     ),
   };
   const workDir = join(root, ".kamski");
-  const ctx: DevContext = {
-    assetsDir: join(root, "assets"),
-    bundleFile: join(root, "bundle.js"),
-    clients: new Set(),
+  const ctx = fakeDevContext(root, {
     config,
-    pageCacheGeneration: "gen",
-    root,
-    stamp: 0,
     status: options.statusError === undefined ? { state } : { error: options.statusError },
     vite: (options.vite ?? null) as DevContext["vite"],
-    workersVariants: 0,
-    contentDirs: [],
-    stats: {
-      broadcasts: 0,
-      builds: 0,
-      building: false,
-      dirty: false,
-      watchBatches: 0,
-      watchFailures: 0,
-    },
     workDir,
-  };
+  });
   const server = createServer(createRequestHandler(ctx));
   await new Promise<void>((resolvePromise) => {
     server.listen(0, "127.0.0.1", resolvePromise);

@@ -1,11 +1,10 @@
-import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
 import { enableWalMode, createSqliteSessionStore, openSqliteDriver } from "../src/sqlite.ts";
-import { tempSessionStore } from "./sqlite-helpers.ts";
+import { journalMode, lockDatabase, tempSessionStore } from "./sqlite-helpers.ts";
 
 interface Data {
   userId: string;
@@ -13,45 +12,17 @@ interface Data {
 
 describe("createSqliteSessionStore database settings", () => {
   it("opens the database in WAL mode", () => {
-    const temp = tempSessionStore<Data>(),
-      db = new DatabaseSync(temp.path);
+    const temp = tempSessionStore<Data>();
     try {
-      expect(db.prepare("PRAGMA journal_mode").get()?.journal_mode).toBe("wal");
+      expect(journalMode(temp.path)).toBe("wal");
     } finally {
-      db.close();
       temp.cleanup();
     }
   });
 
   it("waits for a competing writer instead of failing immediately", async () => {
     const temp = tempSessionStore<Data>(),
-      dir = join(temp.path, ".."),
-      ready = join(dir, "locked"),
-      script = join(dir, "lock.mjs");
-    writeFileSync(
-      script,
-      [
-        'import { writeFileSync } from "node:fs";',
-        'import { DatabaseSync } from "node:sqlite";',
-        "const db = new DatabaseSync(process.argv[2]);",
-        'db.exec("BEGIN IMMEDIATE");',
-        'writeFileSync(process.argv[3], "locked");',
-        "setTimeout(() => {",
-        '  db.exec("COMMIT");',
-        "  db.close();",
-        "}, 300);",
-        "",
-      ].join("\n"),
-    );
-    const child = spawn(process.execPath, [script, temp.path, ready], { stdio: "ignore" }),
-      exited = new Promise<void>((resolvePromise) => {
-        child.once("exit", () => {
-          resolvePromise();
-        });
-      });
-    while (!existsSync(ready)) {
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
-    }
+      exited = lockDatabase(temp.path, join(temp.path, ".."), false);
     await temp.store.set("a", { userId: "7" });
     await exited;
     await expect(temp.store.get("a")).resolves.toEqual({
@@ -69,40 +40,12 @@ describe("enableWalMode", () => {
       seed = new DatabaseSync(path);
     seed.exec("CREATE TABLE seed (x)");
     seed.close();
-    const ready = join(dir, "locked"),
-      script = join(dir, "lock.mjs");
-    writeFileSync(
-      script,
-      [
-        'import { writeFileSync } from "node:fs";',
-        'import { DatabaseSync } from "node:sqlite";',
-        "const db = new DatabaseSync(process.argv[2]);",
-        'db.exec("BEGIN IMMEDIATE");',
-        'db.exec("INSERT INTO seed VALUES (1)");',
-        'writeFileSync(process.argv[3], "locked");',
-        "setTimeout(() => {",
-        '  db.exec("COMMIT");',
-        "  db.close();",
-        "}, 300);",
-        "",
-      ].join("\n"),
-    );
-    const child = spawn(process.execPath, [script, path, ready], { stdio: "ignore" }),
-      exited = new Promise<void>((resolvePromise) => {
-        child.once("exit", () => {
-          resolvePromise();
-        });
-      });
-    while (!existsSync(ready)) {
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
-    }
+    const exited = lockDatabase(path, dir, true);
     const store = createSqliteSessionStore<Data>({ path });
     await exited;
-    const db = new DatabaseSync(path);
     try {
-      expect(db.prepare("PRAGMA journal_mode").get()?.journal_mode).toBe("wal");
+      expect(journalMode(path)).toBe("wal");
     } finally {
-      db.close();
       store.close();
       rmSync(dir, { force: true, recursive: true });
     }

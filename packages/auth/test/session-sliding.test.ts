@@ -1,7 +1,11 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { createDispatcher, defineEndpoint, json, type Endpoint } from "@kamski-js/backend";
-import { createSessionManager, type SessionManager } from "../src/index.ts";
+import {
+  createSessionManager,
+  type SessionManager,
+  type SessionManagerOptions,
+} from "../src/index.ts";
 import { createMemorySessionStore, type SessionStore } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
 import { takeQueuedSetCookies } from "@kamski-js/core/internal";
@@ -44,6 +48,24 @@ function meEndpoint(
     },
     async (_input, _ctx, [session]) => handler(async () => session.destroy()),
   );
+}
+
+function slidingSetup(overrides: Partial<SessionManagerOptions<Data>> = {}): {
+  counted: ReturnType<typeof countingStore>;
+  now: { mockRestore(): void; mockReturnValue(value: number): unknown };
+  sessions: SessionManager<Data>;
+} {
+  const counted = countingStore();
+  return {
+    counted,
+    now: vi.spyOn(Date, "now").mockReturnValue(T0),
+    sessions: manager({
+      slidingExpiration: true,
+      ttlSeconds: 3600,
+      store: counted.store,
+      ...overrides,
+    }),
+  };
 }
 
 const dispatchOf = (ep: Endpoint): ((request: Request) => Promise<Response>) =>
@@ -105,9 +127,7 @@ describe("slidingExpiration option validation", () => {
 
 describe("sliding expiration renewal", () => {
   it("does not renew while more than half the ttl remains", async () => {
-    const counted = countingStore(),
-      sessions = manager({ slidingExpiration: true, ttlSeconds: 3600, store: counted.store }),
-      now = vi.spyOn(Date, "now").mockReturnValue(T0);
+    const { counted, now, sessions } = slidingSetup();
     try {
       const { setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie),
@@ -123,9 +143,7 @@ describe("sliding expiration renewal", () => {
   });
 
   it("renews at exactly half the ttl, keeping the id and CSRF token", async () => {
-    const counted = countingStore(),
-      sessions = manager({ slidingExpiration: true, ttlSeconds: 3600, store: counted.store }),
-      now = vi.spyOn(Date, "now").mockReturnValue(T0);
+    const { counted, now, sessions } = slidingSetup();
     try {
       const { csrfSetCookie, session, setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie),
@@ -158,13 +176,9 @@ describe("sliding expiration renewal", () => {
   });
 
   it("renews within a custom renewWithinSeconds window only", async () => {
-    const counted = countingStore(),
-      sessions = manager({
-        ttlSeconds: 3600,
-        store: counted.store,
-        slidingExpiration: { renewWithinSeconds: 600 },
-      }),
-      now = vi.spyOn(Date, "now").mockReturnValue(T0);
+    const { counted, now, sessions } = slidingSetup({
+      slidingExpiration: { renewWithinSeconds: 600 },
+    });
     try {
       const { setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie),
@@ -185,9 +199,7 @@ describe("sliding expiration renewal", () => {
 
 describe("sliding expiration response attachment", () => {
   it("attaches the renewal cookies to a directly returned Response", async () => {
-    const counted = countingStore(),
-      sessions = manager({ slidingExpiration: true, ttlSeconds: 3600, store: counted.store }),
-      now = vi.spyOn(Date, "now").mockReturnValue(T0);
+    const { now, sessions } = slidingSetup();
     try {
       const { setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie),
@@ -203,9 +215,7 @@ describe("sliding expiration response attachment", () => {
   });
 
   it("attaches the renewal cookies even when the handler then throws", async () => {
-    const counted = countingStore(),
-      sessions = manager({ slidingExpiration: true, ttlSeconds: 3600, store: counted.store }),
-      now = vi.spyOn(Date, "now").mockReturnValue(T0);
+    const { now, sessions } = slidingSetup();
     try {
       const { setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie),
@@ -226,9 +236,7 @@ describe("sliding expiration response attachment", () => {
   });
 
   it("queues clearing cookies after renewal cookies when the handler destroys", async () => {
-    const counted = countingStore(),
-      sessions = manager({ slidingExpiration: true, ttlSeconds: 3600, store: counted.store }),
-      now = vi.spyOn(Date, "now").mockReturnValue(T0);
+    const { now, sessions } = slidingSetup();
     try {
       const { setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie),
@@ -253,9 +261,7 @@ describe("sliding expiration response attachment", () => {
   });
 
   it("renews once for concurrent reads of the same request", async () => {
-    const counted = countingStore(),
-      sessions = manager({ slidingExpiration: true, ttlSeconds: 3600, store: counted.store }),
-      now = vi.spyOn(Date, "now").mockReturnValue(T0);
+    const { counted, now, sessions } = slidingSetup();
     try {
       const { setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie),
@@ -274,11 +280,9 @@ describe("sliding expiration response attachment", () => {
   });
 
   it("keeps the CSRF requirement passing with the original token across renewal", async () => {
-    const counted = countingStore(),
-      sessions = manager({ slidingExpiration: true, ttlSeconds: 3600, store: counted.store }),
+    const { now, sessions } = slidingSetup(),
       sessionReq = sessions.sessionRequirement(),
-      csrfReq = sessions.csrfRequirement(sessionReq),
-      now = vi.spyOn(Date, "now").mockReturnValue(T0);
+      csrfReq = sessions.csrfRequirement(sessionReq);
     try {
       const { csrfSetCookie, setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie),
@@ -310,9 +314,7 @@ describe("sliding expiration response attachment", () => {
 
 describe("sliding expiration opt-in boundaries", () => {
   it("does not renew when sliding expiration is not enabled", async () => {
-    const counted = countingStore(),
-      sessions = manager({ ttlSeconds: 3600, store: counted.store, slidingExpiration: undefined }),
-      now = vi.spyOn(Date, "now").mockReturnValue(T0);
+    const { counted, now, sessions } = slidingSetup({ slidingExpiration: undefined });
     try {
       const { setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie),
@@ -330,9 +332,7 @@ describe("sliding expiration opt-in boundaries", () => {
   });
 
   it("does not renew an entry stored without expiry", async () => {
-    const counted = countingStore(),
-      sessions = manager({ slidingExpiration: true, ttlSeconds: 3600, store: counted.store }),
-      now = vi.spyOn(Date, "now").mockReturnValue(T0);
+    const { counted, now, sessions } = slidingSetup();
     try {
       const { session, setCookie } = await sessions.createSession({ userId: "7" }),
         pair = cookiePair(setCookie);

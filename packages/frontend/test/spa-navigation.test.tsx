@@ -1,44 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { installClientNavigation } from "../src/client/navigation.ts";
-import type { ClientRoute } from "../src/routing/navigation.ts";
 import { redirect } from "../src/routing/load.ts";
 import { flush } from "./async-helpers.ts";
-import { clickLink } from "./client-helpers.tsx";
+import { clickLink, spaRoutes } from "./client-helpers.tsx";
 
-const routes: ClientRoute[] = [
-  { layout: "/", navigation: "swap", pattern: "/", render: "static" },
-  { layout: "/", navigation: "swap", pattern: "/guide", render: "static" },
-  { layout: "/", navigation: "document", pattern: "/about", render: "server" },
-  {
-    layout: "/app",
-    navigation: "spa",
-    pattern: "/app/items",
-    render: "client",
-    src: "/assets/pages/items.js",
-  },
-  {
-    layout: "/app",
-    navigation: "spa",
-    pattern: "/app/items/[id]",
-    render: "client",
-    src: "/assets/pages/item.js",
-  },
-  {
-    layout: "/app",
-    navigation: "document",
-    pattern: "/app/print",
-    render: "client",
-    src: "/assets/pages/print.js",
-  },
-  {
-    layout: "/admin",
-    navigation: "spa",
-    pattern: "/admin",
-    render: "client",
-    src: "/assets/pages/admin.js",
-  },
-];
+const routes = spaRoutes;
 
 const html = (title: string, body: string): string =>
   `<!doctype html><html lang="en"><head><title>${title}</title></head><body>${body}</body></html>`;

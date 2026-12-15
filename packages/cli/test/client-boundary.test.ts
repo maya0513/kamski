@@ -6,18 +6,10 @@ import {
   clientBoundaryOptions,
   type ClientBoundaryOptions,
 } from "../src/build/client-boundary.ts";
+import { boundaryOptions, checkBoundaryImport } from "./boundary-helpers.ts";
 
-const options: ClientBoundaryOptions = {
-  contentFile: "kamski.content.ts",
-  endpointsAbsDir: "/app/endpoints",
-  root: "/app",
-  serverAbsDir: "/app/server",
-  serverFile: "/app/kamski.server.ts",
-};
-
-function check(source: string, importer = "/app/routes/app.tsx"): void {
-  assertClientImport({ importer, options, source });
-}
+const options = boundaryOptions;
+const check = checkBoundaryImport;
 
 describe("assertClientImport", () => {
   it("rejects Node.js builtins with and without the node: prefix", () => {

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig } from "@kamski-js/frontend/internal";
 import type { DevContext } from "../src/dev/dev.ts";
 import { snapshotSources, watchChangeKind } from "../src/dev/dev-watch.ts";
+import { fakeDevContext } from "./dev-helpers.ts";
 
 function fakeVite(getModulesByFile: (file: string) => Set<object> | undefined): DevContext["vite"] {
   return { moduleGraph: { getModulesByFile } } as unknown as DevContext["vite"];
@@ -26,31 +27,7 @@ async function makeApp(): Promise<string> {
   return root;
 }
 
-function fakeCtx(root: string): DevContext {
-  const config = resolveConfig({});
-  return {
-    assetsDir: join(root, "assets"),
-    bundleFile: join(root, "bundle.js"),
-    clients: new Set(),
-    config,
-    pageCacheGeneration: "gen",
-    root,
-    stamp: 0,
-    status: { error: "not built" },
-    vite: null,
-    workersVariants: 0,
-    contentDirs: [],
-    stats: {
-      broadcasts: 0,
-      builds: 0,
-      building: false,
-      dirty: false,
-      watchBatches: 0,
-      watchFailures: 0,
-    },
-    workDir: join(root, ".kamski"),
-  };
-}
+const fakeCtx = fakeDevContext;
 
 describe("snapshotSources", () => {
   it("watches routes, islands, endpoints, feeds, images, and the config file", async () => {

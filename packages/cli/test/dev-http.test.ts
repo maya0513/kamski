@@ -4,21 +4,16 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import {
-  renderPage,
-  renderPageStream,
-  resolveConfig,
-  type ServerEntryModule,
-} from "@kamski-js/frontend/internal";
+import { renderPage, renderPageStream, type ServerEntryModule } from "@kamski-js/frontend/internal";
 
 import { createRequestHandler } from "../src/dev/dev-http.ts";
-import type { DevContext } from "../src/dev/dev.ts";
 
 import { AsyncBoundary } from "@kamski-js/frontend";
 
 import { h } from "preact";
 import {
   closeServer,
+  fakeDevContext,
   fakeModule as fakeModuleBase,
   portOf,
   rawRequest,
@@ -190,29 +185,7 @@ describe("createRequestHandler error page", () => {
 describe("createRequestHandler without a built state", () => {
   it("answers the dev error page when handling fails before any build state exists", async () => {
     const root = await mkdtemp(join(tmpdir(), "kamski-dev-http-"));
-    const config = resolveConfig({});
-    const ctx: DevContext = {
-      assetsDir: join(root, "assets"),
-      bundleFile: join(root, "bundle.js"),
-      clients: new Set(),
-      config,
-      pageCacheGeneration: "gen",
-      root,
-      stamp: 0,
-      status: { error: "build failed" },
-      vite: null,
-      workersVariants: 0,
-      contentDirs: [],
-      stats: {
-        broadcasts: 0,
-        builds: 0,
-        building: false,
-        dirty: false,
-        watchBatches: 0,
-        watchFailures: 0,
-      },
-      workDir: join(root, ".kamski"),
-    };
+    const ctx = fakeDevContext(root, { status: { error: "build failed" } });
     const server = createServer(createRequestHandler(ctx));
     await new Promise<void>((resolvePromise) => {
       server.listen(0, "127.0.0.1", resolvePromise);

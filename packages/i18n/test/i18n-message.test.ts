@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { validateI18nConfig, type ResolvedI18nConfig } from "../src/config.ts";
+import { baseI18nConfig } from "./config-helpers.ts";
+import { validateI18nConfig } from "../src/config.ts";
 import { formatIcuMessage, parseIcuMessage } from "../src/icu.ts";
 import {
   assertMessageDictionary,
@@ -8,12 +9,7 @@ import {
   formatSimpleMessage,
 } from "../src/message.ts";
 
-const base: ResolvedI18nConfig = validateI18nConfig(
-  {
-    locales: ["en", "ja"],
-  },
-  "en",
-);
+const base = baseI18nConfig;
 
 describe("simple messages", () => {
   it("substitutes named values", () => {

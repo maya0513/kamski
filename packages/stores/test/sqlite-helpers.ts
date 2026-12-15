@@ -1,6 +1,8 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import {
   createSqlitePageCacheStore,
   createSqliteSessionStore,
@@ -78,4 +80,44 @@ export function recordingDriver(
     },
     execs,
   };
+}
+
+export function journalMode(path: string): unknown {
+  const db = new DatabaseSync(path);
+  try {
+    return db.prepare("PRAGMA journal_mode").get()?.journal_mode;
+  } finally {
+    db.close();
+  }
+}
+
+export async function lockDatabase(path: string, dir: string, insertSeed: boolean): Promise<void> {
+  const ready = join(dir, "locked"),
+    script = join(dir, "lock.mjs");
+  writeFileSync(
+    script,
+    [
+      'import { writeFileSync } from "node:fs";',
+      'import { DatabaseSync } from "node:sqlite";',
+      "const db = new DatabaseSync(process.argv[2]);",
+      'db.exec("BEGIN IMMEDIATE");',
+      ...(insertSeed ? ['db.exec("INSERT INTO seed VALUES (1)");'] : []),
+      'writeFileSync(process.argv[3], "locked");',
+      "setTimeout(() => {",
+      '  db.exec("COMMIT");',
+      "  db.close();",
+      "}, 300);",
+      "",
+    ].join("\n"),
+  );
+  const child = spawn(process.execPath, [script, path, ready], { stdio: "ignore" }),
+    exited = new Promise<void>((resolvePromise) => {
+      child.once("exit", () => {
+        resolvePromise();
+      });
+    });
+  while (!existsSync(ready)) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+  }
+  return exited;
 }
