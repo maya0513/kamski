@@ -1,7 +1,7 @@
 {
   "17s76tlrsuk": {
     "reason": "等価: 上限の事前判定を外しても、または等号を含めても、正確なバイト数の判定が同じ結果を返す（性能のみ）",
-    "where": "src/endpoints/body.ts:215:7 upperBytes > maxBodyBytes -> true"
+    "where": "src/endpoints/body.ts:198:7 upperBytes > maxBodyBytes -> true"
   },
   "18tb5mtyz1p": {
     "reason": "等価: セグメント署名は重複検出の等値比較にのみ使われる。マーカーの表記を変えても署名の分割（どの経路同士が等しいか）は保存されるため、検出結果は変わらない",
@@ -9,7 +9,7 @@
   },
   "19ccdrvh2be": {
     "reason": "等価: 依存が無い requirement には空の依存値が渡り、条件の変異でも渡る内容は変わらない",
-    "where": "src/endpoints/dispatch.ts:122:30 req.dependsOn.length > 0 -> req.dependsOn.length >= 0"
+    "where": "src/endpoints/dispatch-shared.ts:26:52 req.dependsOn.length > 0 -> req.dependsOn.length >= 0"
   },
   "1exedb6w9jz": {
     "reason": "等価: param 先頭ルートを root 候補に含めても、空パスには param セグメントが一致しないため照合結果は変わらない",
@@ -29,11 +29,11 @@
   },
   "211v9aqbr2f": {
     "reason": "等価: 依存が無い requirement には空の依存値が渡り、条件の変異でも渡る内容は変わらない",
-    "where": "src/endpoints/dispatch.ts:122:30 req.dependsOn.length > 0 -> true"
+    "where": "src/endpoints/dispatch-shared.ts:26:52 req.dependsOn.length > 0 -> true"
   },
   "26bffih225p": {
     "reason": "等価: header が null のとき Number(null) は 0 で、limit が非負なら 0 > limit は偽となり、本来の return false と一致する。header がある場合は条件自体が偽で変わらない",
-    "where": "src/endpoints/body.ts:49:7 header === null -> false"
+    "where": "src/endpoints/body.ts:39:7 header === null -> false"
   },
   "2eml2s0fteq": {
     "reason": "等価: sortKey はメソッド・パス・ファイルを含み、重複は宣言時に弾かれるため等しいキーの組は存在しない。< と <= で並び替え結果は変わらない",
@@ -41,10 +41,10 @@
   },
   "gaojongih0": {
     "reason": "等価: 同一インスタンスの重複掲載は名前の重複として seenNames が必ず検出する。Requirement.name は readonly な通常プロパティで defineRequirement() が生成するため、同一インスタンスが別の名前で現れることはなく、seen による同一性判定は名前判定に包含される。seen.add を消しても判定結果は変わらない。前回全件実行での killed は無関係なテストの負荷時失敗による判定汚染で、単独再実行（--only）では Survived を確認した",
-    "where": "src/endpoints/declaration-checks.ts:90:5 seen.add(req); -> ;"
+    "where": "src/endpoints/declaration-checks.ts:85:5 seen.add(req); -> ;"
   },
   "ylwjf7m4hb": {
     "reason": "等価: 上限の事前判定を外しても、または等号を含めても、正確なバイト数の判定が同じ結果を返す（性能のみ）",
-    "where": "src/endpoints/body.ts:215:7 upperBytes > maxBodyBytes -> upperBytes >= maxBodyBytes"
+    "where": "src/endpoints/body.ts:198:7 upperBytes > maxBodyBytes -> upperBytes >= maxBodyBytes"
   }
 }

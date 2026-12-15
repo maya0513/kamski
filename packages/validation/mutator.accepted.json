@@ -1,14 +1,14 @@
 {
   "10m956rb9rq": {
     "reason": "等価: 通常キーでも defineProperty（configurable/enumerable/writable）は代入と同じ own property を作るため観測できない",
-    "where": "src/schema.ts:104:7 key === \"__proto__\" -> true"
+    "where": "src/schema.ts:126:7 key === \"__proto__\" -> true"
   },
   "hpzyfahn1o": {
     "reason": "等価: パターンが無い場合は短絡し、ある場合は lastIndex を保存・復元する経路でも照合結果は同じである",
-    "where": "src/schema.ts:178:53 pattern.global || pattern.sticky -> true"
+    "where": "src/schema.ts:200:53 pattern.global || pattern.sticky -> true"
   },
   "ni9w3gdfdp": {
     "reason": "等価: パターンが無い場合は短絡し、ある場合は lastIndex を保存・復元する経路でも照合結果は同じである",
-    "where": "src/schema.ts:178:27 pattern !== undefined && (pattern.global || pattern.sticky) -> true"
+    "where": "src/schema.ts:200:27 pattern !== undefined && (pattern.global || pattern.sticky) -> true"
   }
 }
