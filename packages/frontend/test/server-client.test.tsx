@@ -10,6 +10,8 @@ import {
   useSignInForm,
 } from "../src/client/server-client.ts";
 import type { FormControls } from "../src/client/form.ts";
+import * as clientEntry from "../src/client/client.ts";
+import * as serverClientEntry from "../src/client/server-client.ts";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -51,6 +53,10 @@ const routes = [
 ];
 
 describe("server client entry", () => {
+  it("exports the same runtime names as the browser client entry", () => {
+    expect(Object.keys(serverClientEntry).toSorted()).toEqual(Object.keys(clientEntry).toSorted());
+  });
+
   it("provides form field bindings without the browser client", () => {
     const client = looseClient();
     const form = client.form("POST /api/login");

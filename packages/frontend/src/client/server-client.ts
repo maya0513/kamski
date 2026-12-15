@@ -5,54 +5,7 @@ import type { SignInForm, SignInFormOptions } from "./auth.ts";
 import type { FormControls, FormFieldBinding, FormFields, FormValuesOf } from "./form.ts";
 import { assertFormControlsAvailable, indexApiRoutes, isDeclaredApiError } from "./api-routes.ts";
 
-export { SerializeError, SignalDeserializeError } from "../serializer-format.ts";
-export {
-  ApiError,
-  DeclaredApiError,
-  isUnauthorized,
-  isValidationFailure,
-  ValidationError,
-  type UnauthorizedErrorBody,
-  type ValidationFailureBody,
-  type ValidationIssue,
-} from "./api-error.ts";
-export type { ApiClient } from "./api-client.ts";
-export type {
-  ApiBodyField,
-  ApiCallErrors,
-  ApiCallEvents,
-  ApiCallInput,
-  ApiCallOutput,
-  ApiCallStreamError,
-  ApiClientOptions,
-  ApiEventSource,
-  ApiEventSourceFactory,
-  ApiFetch,
-  ApiRequestInput,
-  ApiRouteData,
-  SseHandlersOf,
-  SseListener,
-  SseSubscription,
-  ValidationMessages,
-} from "./api-types.ts";
-export type { NavigateOptions } from "./navigation-dom.ts";
-export type {
-  FormBindOptions,
-  FormControls,
-  FormFieldBinding,
-  FormFields,
-  FormFieldValue,
-  FormValuesOf,
-} from "./form.ts";
-export type { SignInForm, SignInFormMessages, SignInFormOptions } from "./auth.ts";
-export type { PageMessageKey, PageMessages } from "./page-messages.ts";
-export {
-  isSafeReturnPath,
-  optionalReturnPath,
-  safeReturnPath,
-  signInPath,
-  withReturnPath,
-} from "@kamski-js/core";
+export * from "./client-shared.ts";
 
 function browserOnly(name: string): Error {
   return new Error(`${name} is available in the browser and cannot run during server rendering`);
