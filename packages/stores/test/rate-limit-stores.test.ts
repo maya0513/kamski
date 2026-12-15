@@ -57,6 +57,18 @@ describe("createMemoryRateLimitStore bounds", () => {
     await expect(store.peek("b", window)).resolves.toMatchObject({ allowed: false });
   });
 
+  it("reports the earliest expiry when windows differ", async () => {
+    const store = createMemoryRateLimitStore();
+    await store.record("key", { now: 1000, windowMs: 10_000 });
+    await store.record("key", { now: 2000, windowMs: 1000 });
+    await expect(store.peek("key", { limit: 5, now: 2500, windowMs: 1000 })).resolves.toEqual({
+      allowed: true,
+      remaining: 3,
+      resetAt: 3000,
+      retryAfterMs: 0,
+    });
+  });
+
   it("sweeps expired windows when a later write comes due", async () => {
     const store = createMemoryRateLimitStore();
     await store.consume("short", { limit: 5, now: 0, windowMs: 1000 });

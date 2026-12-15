@@ -85,6 +85,17 @@ export function peekDecisionFor(
   return decisionFor({ allowed: count < options.limit, count, expiresAt, options });
 }
 
+function earliestExpiry(live: readonly number[]): number {
+  let min = live[0] as number;
+  for (let index = 1; index < live.length; index += 1) {
+    const expiresAt = live[index] as number;
+    if (expiresAt < min) {
+      min = expiresAt;
+    }
+  }
+  return min;
+}
+
 export function createMemoryRateLimitStore(storeOptions?: {
   maxEntries?: number | undefined;
 }): RateLimitStore {
@@ -93,11 +104,20 @@ export function createMemoryRateLimitStore(storeOptions?: {
   const windows = new Map<string, number[]>();
   const tracker = new ExpiryTracker();
   const prune = (key: string, now: number): number[] => {
-    const live = (windows.get(key) ?? []).filter((expiresAt) => expiresAt > now);
-    if (live.length === 0) {
+    const live = windows.get(key);
+    if (live === undefined) {
+      return [];
+    }
+    let kept = 0;
+    for (const expiresAt of live) {
+      if (expiresAt > now) {
+        live[kept] = expiresAt;
+        kept += 1;
+      }
+    }
+    live.length = kept;
+    if (kept === 0) {
       windows.delete(key);
-    } else {
-      windows.set(key, live);
     }
     return live;
   };
@@ -109,7 +129,7 @@ export function createMemoryRateLimitStore(storeOptions?: {
     for (const key of windows.keys()) {
       const live = prune(key, now);
       if (live.length > 0) {
-        tracker.observe(Math.min(...live));
+        tracker.observe(earliestExpiry(live));
       }
     }
   };
@@ -117,10 +137,10 @@ export function createMemoryRateLimitStore(storeOptions?: {
     if (live.length === 0 && windows.size >= maxEntries) {
       windows.delete(String(windows.keys().next().value));
     }
-    const next = [...live, expiresAt];
-    windows.set(key, next);
+    live.push(expiresAt);
+    windows.set(key, live);
     tracker.observe(expiresAt);
-    return next;
+    return live;
   };
   return {
     consume: async (key: string, options: RateLimitWindowOptions): Promise<RateLimitDecision> => {
@@ -132,7 +152,7 @@ export function createMemoryRateLimitStore(storeOptions?: {
         return decisionFor({
           allowed: false,
           count: live.length,
-          expiresAt: Math.min(...live),
+          expiresAt: earliestExpiry(live),
           options,
         });
       }
@@ -140,7 +160,7 @@ export function createMemoryRateLimitStore(storeOptions?: {
       return decisionFor({
         allowed: true,
         count: next.length,
-        expiresAt: Math.min(...next),
+        expiresAt: earliestExpiry(next),
         options,
       });
     },
@@ -148,7 +168,7 @@ export function createMemoryRateLimitStore(storeOptions?: {
       assertStoreKey(key);
       assertRateLimitWindowOptions(options);
       const live = prune(key, options.now);
-      return peekDecisionFor(live.length, live.length === 0 ? null : Math.min(...live), options);
+      return peekDecisionFor(live.length, live.length === 0 ? null : earliestExpiry(live), options);
     },
     record: async (key: string, options: RateLimitRecordOptions): Promise<void> => {
       assertStoreKey(key);
