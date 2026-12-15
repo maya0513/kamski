@@ -9,7 +9,8 @@ import { cachedPage, describePageCacheStoreContract } from "./page-cache-contrac
 import { createD1PageCacheStore } from "../src/d1.ts";
 import { createKvPageCacheStore } from "../src/kv.ts";
 import { createD1Compat } from "./d1-compat.ts";
-import { createSqlitePageCacheStore, type SqlitePageCacheStore } from "../src/sqlite.ts";
+import { createSqlitePageCacheStore } from "../src/sqlite.ts";
+import { tempPageCacheStore } from "./sqlite-helpers.ts";
 
 describePageCacheStoreContract("createMemoryPageCacheStore", () => ({
   cleanup: () => {},
@@ -93,28 +94,8 @@ describe("createKvPageCacheStore", () => {
   });
 });
 
-interface TempStore {
-  cleanup(): void;
-  path: string;
-  store: SqlitePageCacheStore;
-}
-
-function tempStore(): TempStore {
-  const dir = mkdtempSync(join(tmpdir(), "kamski-page-cache-")),
-    path = join(dir, "cache.db"),
-    store = createSqlitePageCacheStore({ path });
-  return {
-    cleanup: (): void => {
-      store.close();
-      rmSync(dir, { force: true, recursive: true });
-    },
-    path,
-    store,
-  };
-}
-
 describePageCacheStoreContract("createSqlitePageCacheStore", () => {
-  const temp = tempStore();
+  const temp = tempPageCacheStore();
   return {
     cleanup: () => {
       temp.cleanup();
@@ -206,7 +187,7 @@ describe("createSqlitePageCacheStore persistence", () => {
   });
 
   it("refuses newer and unreadable schema versions", () => {
-    const temp = tempStore();
+    const temp = tempPageCacheStore();
     temp.store.close();
     const db = new DatabaseSync(temp.path);
     db.prepare("UPDATE kamski_schema_versions SET version = 99 WHERE name = ?").run("page_cache");
@@ -239,7 +220,7 @@ describe("createSqlitePageCacheStore persistence", () => {
   });
 
   it("treats rows it cannot read as missing and removes them", async () => {
-    const temp = tempStore(),
+    const temp = tempPageCacheStore(),
       db = new DatabaseSync(temp.path);
     db.prepare("INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?)").run(
       "blob",
@@ -292,7 +273,7 @@ describe("createSqlitePageCacheStore parent directory", () => {
 
 describe("createSqlitePageCacheStore failures", () => {
   it("rolls back and rethrows when a write fails midway", async () => {
-    const temp = tempStore(),
+    const temp = tempPageCacheStore(),
       db = new DatabaseSync(temp.path);
     db.exec("DROP TABLE page_cache_tags");
     db.close();

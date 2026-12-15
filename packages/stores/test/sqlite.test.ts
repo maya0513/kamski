@@ -4,34 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
-import { createSqliteSessionStore, type SqliteSessionStore } from "../src/sqlite.ts";
+import { createSqliteSessionStore } from "../src/sqlite.ts";
 import {
   describeSessionStoreContract,
   type SessionStoreContractData,
 } from "./session-store-contract.ts";
+import { tempSessionStore } from "./sqlite-helpers.ts";
 
 interface Data {
   userId: string;
-}
-
-interface TempStore<T> {
-  cleanup(): void;
-  path: string;
-  store: SqliteSessionStore<T>;
-}
-
-function tempStore<T>(): TempStore<T> {
-  const dir = mkdtempSync(join(tmpdir(), "kamski-sqlite-")),
-    path = join(dir, "sessions.db"),
-    store = createSqliteSessionStore<T>({ path });
-  return {
-    cleanup: (): void => {
-      store.close();
-      rmSync(dir, { force: true, recursive: true });
-    },
-    path,
-    store,
-  };
 }
 
 function storedIds(path: string): string[] {
@@ -75,7 +56,7 @@ function schemaVersion(path: string): unknown {
 }
 
 describeSessionStoreContract("createSqliteSessionStore", () => {
-  const temp = tempStore<SessionStoreContractData>();
+  const temp = tempSessionStore<SessionStoreContractData>();
   return {
     cleanup: () => {
       temp.cleanup();
@@ -104,7 +85,7 @@ describe("createSqliteSessionStore persistence", () => {
   });
 
   it("shares writes between two live instances on the same file", async () => {
-    const temp = tempStore<Data>(),
+    const temp = tempSessionStore<Data>(),
       other = createSqliteSessionStore<Data>({ path: temp.path });
     await temp.store.set("a", { userId: "7" });
     await expect(other.get("a")).resolves.toEqual({ data: { userId: "7" }, expiresAt: undefined });
@@ -115,7 +96,7 @@ describe("createSqliteSessionStore persistence", () => {
   });
 
   it("returns a fresh object on every get", async () => {
-    const temp = tempStore<Data>();
+    const temp = tempSessionStore<Data>();
     await temp.store.set("a", { userId: "7" });
     const first = await temp.store.get("a");
     expect(first).toEqual({ data: { userId: "7" }, expiresAt: undefined });
@@ -163,7 +144,7 @@ describe("createSqliteSessionStore parent directory", () => {
 
 describe("createSqliteSessionStore expiry", () => {
   it("expires a value once its ttl has passed and removes the row on get", async () => {
-    const temp = tempStore<Data>();
+    const temp = tempSessionStore<Data>();
     await temp.store.set("a", { userId: "7" }, { ttlSeconds: 0 });
     await expect(temp.store.get("a")).resolves.toBeUndefined();
     expect(storedIds(temp.path)).toEqual([]);
@@ -171,7 +152,7 @@ describe("createSqliteSessionStore expiry", () => {
   });
 
   it("sweeps expired rows when a new value is set", async () => {
-    const temp = tempStore<Data>();
+    const temp = tempSessionStore<Data>();
     await temp.store.set("a", { userId: "7" }, { ttlSeconds: 0 });
     await temp.store.set("b", { userId: "9" });
     expect(storedIds(temp.path)).toEqual(["b"]);
@@ -179,7 +160,7 @@ describe("createSqliteSessionStore expiry", () => {
   });
 
   it("stamps an expiry from the ttl and keeps the value until then", async () => {
-    const temp = tempStore<Data>();
+    const temp = tempSessionStore<Data>();
     await temp.store.set("a", { userId: "7" }, { ttlSeconds: 3600 });
     const expiry = storedExpiry(temp.path, "a");
     expect(typeof expiry).toBe("number");
@@ -195,7 +176,7 @@ describe("createSqliteSessionStore expiry", () => {
   });
 
   it("stores no expiry when no ttl is configured", async () => {
-    const temp = tempStore<Data>();
+    const temp = tempSessionStore<Data>();
     await temp.store.set("a", { userId: "7" });
     expect(storedExpiry(temp.path, "a")).toBeNull();
     await expect(temp.store.get("a")).resolves.toEqual({
@@ -206,7 +187,7 @@ describe("createSqliteSessionStore expiry", () => {
   });
 
   it("treats rows it cannot read as missing and removes them", async () => {
-    const temp = tempStore<Data>();
+    const temp = tempSessionStore<Data>();
     insertRawRow(temp.path, "blob", new Uint8Array([0, 1, 2]));
     insertRawRow(temp.path, "broken", "{not json");
     await expect(temp.store.get("blob")).resolves.toBeUndefined();
@@ -218,7 +199,7 @@ describe("createSqliteSessionStore expiry", () => {
 
 describe("createSqliteSessionStore schema versioning", () => {
   it("records the schema version in a fresh database", () => {
-    const temp = tempStore<Data>();
+    const temp = tempSessionStore<Data>();
     expect(schemaVersion(temp.path)).toBe(2);
     temp.cleanup();
   });
@@ -255,7 +236,7 @@ describe("createSqliteSessionStore schema versioning", () => {
   });
 
   it("refuses a database whose schema version is newer than supported", () => {
-    const temp = tempStore<Data>();
+    const temp = tempSessionStore<Data>();
     temp.store.close();
     const db = new DatabaseSync(temp.path);
     db.prepare("UPDATE kamski_schema_versions SET version = 99 WHERE name = ?").run("sessions");
@@ -267,7 +248,7 @@ describe("createSqliteSessionStore schema versioning", () => {
   });
 
   it("refuses an unreadable schema version", () => {
-    const temp = tempStore<Data>();
+    const temp = tempSessionStore<Data>();
     temp.store.close();
     const db = new DatabaseSync(temp.path);
     db.prepare("UPDATE kamski_schema_versions SET version = ? WHERE name = ?").run(
@@ -307,7 +288,7 @@ describe("createSqliteSessionStore schema versioning", () => {
 
 describe("createSqliteSessionStore sharing", () => {
   it("makes overwrites and deletes visible to another instance, last write winning", async () => {
-    const temp = tempStore<Data>(),
+    const temp = tempSessionStore<Data>(),
       other = createSqliteSessionStore<Data>({ path: temp.path });
     await temp.store.set("a", { userId: "7" });
     await other.set("a", { userId: "8" });
@@ -325,7 +306,7 @@ describe("createSqliteSessionStore sharing", () => {
   });
 
   it("shares the file with another process", async () => {
-    const temp = tempStore<Data>(),
+    const temp = tempSessionStore<Data>(),
       dir = join(temp.path, ".."),
       storeModule = new URL("../src/sqlite.ts", import.meta.url).href,
       script = join(dir, "child.mjs");

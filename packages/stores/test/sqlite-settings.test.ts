@@ -4,40 +4,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  enableWalMode,
-  createSqliteSessionStore,
-  openSqliteDriver,
-  type SqliteSessionStore,
-} from "../src/sqlite.ts";
+import { enableWalMode, createSqliteSessionStore, openSqliteDriver } from "../src/sqlite.ts";
+import { tempSessionStore } from "./sqlite-helpers.ts";
 
 interface Data {
   userId: string;
 }
 
-interface TempStore<T> {
-  cleanup(): void;
-  path: string;
-  store: SqliteSessionStore<T>;
-}
-
-function tempStore<T>(): TempStore<T> {
-  const dir = mkdtempSync(join(tmpdir(), "kamski-sqlite-")),
-    path = join(dir, "sessions.db"),
-    store = createSqliteSessionStore<T>({ path });
-  return {
-    cleanup: (): void => {
-      store.close();
-      rmSync(dir, { force: true, recursive: true });
-    },
-    path,
-    store,
-  };
-}
-
 describe("createSqliteSessionStore database settings", () => {
   it("opens the database in WAL mode", () => {
-    const temp = tempStore<Data>(),
+    const temp = tempSessionStore<Data>(),
       db = new DatabaseSync(temp.path);
     try {
       expect(db.prepare("PRAGMA journal_mode").get()?.journal_mode).toBe("wal");
@@ -48,7 +24,7 @@ describe("createSqliteSessionStore database settings", () => {
   });
 
   it("waits for a competing writer instead of failing immediately", async () => {
-    const temp = tempStore<Data>(),
+    const temp = tempSessionStore<Data>(),
       dir = join(temp.path, ".."),
       ready = join(dir, "locked"),
       script = join(dir, "lock.mjs");
@@ -177,7 +153,7 @@ describe("openSqliteDriver failures", () => {
 
 describe("migrateSqliteSchema recorded versions", () => {
   it("refuses a negative recorded version", () => {
-    const temp = tempStore<Data>();
+    const temp = tempSessionStore<Data>();
     temp.store.close();
     const db = new DatabaseSync(temp.path);
     db.prepare("UPDATE kamski_schema_versions SET version = -1 WHERE name = ?").run("sessions");

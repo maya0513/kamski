@@ -1,40 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { type SqliteDriver, migrateSqliteSchema } from "../src/sqlite.ts";
-
-function recordingDriver(
-  current: number | undefined,
-  failSelect = false,
-): { driver: SqliteDriver; execs: string[] } {
-  const execs: string[] = [];
-  return {
-    driver: {
-      close: (): void => {},
-      exec: (sql: string): void => {
-        execs.push(sql);
-      },
-      prepare: (_sql: string) => ({
-        get: (): Record<string, unknown> | undefined => {
-          if (failSelect) {
-            throw new Error("select failed");
-          }
-          return current === undefined ? undefined : { version: current };
-        },
-        run: (): number => 0,
-      }),
-      transact: (work: () => void): void => {
-        execs.push("BEGIN IMMEDIATE");
-        try {
-          work();
-          execs.push("COMMIT");
-        } catch (error) {
-          execs.push("ROLLBACK");
-          throw error;
-        }
-      },
-    },
-    execs,
-  };
-}
+import { migrateSqliteSchema } from "../src/sqlite.ts";
+import { recordingDriver } from "./sqlite-helpers.ts";
 
 describe("migrateSqliteSchema", () => {
   it("applies only migrations after the recorded version", () => {

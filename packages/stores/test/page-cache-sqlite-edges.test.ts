@@ -4,35 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  enableWalMode,
-  migrateSqliteSchema,
-  type SqliteDriver,
-  createSqlitePageCacheStore,
-  type SqlitePageCacheStore,
-} from "../src/sqlite.ts";
+import { enableWalMode, migrateSqliteSchema, createSqlitePageCacheStore } from "../src/sqlite.ts";
 
 import { cachedPage } from "./page-cache-contract.ts";
-
-interface TempStore {
-  cleanup(): void;
-  path: string;
-  store: SqlitePageCacheStore;
-}
-
-function tempStore(): TempStore {
-  const dir = mkdtempSync(join(tmpdir(), "kamski-page-cache-edges-")),
-    path = join(dir, "cache.db"),
-    store = createSqlitePageCacheStore({ path });
-  return {
-    cleanup: (): void => {
-      store.close();
-      rmSync(dir, { force: true, recursive: true });
-    },
-    path,
-    store,
-  };
-}
+import { recordingDriver, tempPageCacheStore } from "./sqlite-helpers.ts";
 
 function rawRows(path: string, sql: string): Record<string, unknown>[] {
   const db = new DatabaseSync(path);
@@ -45,7 +20,7 @@ function rawRows(path: string, sql: string): Record<string, unknown>[] {
 
 describe("createSqlitePageCacheStore database settings", () => {
   it("opens the database in WAL mode with the tag key index", () => {
-    const temp = tempStore();
+    const temp = tempPageCacheStore();
     try {
       const db = new DatabaseSync(temp.path);
       try {
@@ -66,7 +41,7 @@ describe("createSqlitePageCacheStore database settings", () => {
   });
 
   it("waits for a competing writer instead of failing immediately", async () => {
-    const temp = tempStore(),
+    const temp = tempPageCacheStore(),
       dir = join(temp.path, ".."),
       ready = join(dir, "locked"),
       script = join(dir, "lock.mjs");
@@ -101,7 +76,7 @@ describe("createSqlitePageCacheStore database settings", () => {
   });
 
   it("cannot be used after close", async () => {
-    const temp = tempStore();
+    const temp = tempPageCacheStore();
     await temp.store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
     temp.store.close();
     await expect(temp.store.get("a")).rejects.toThrow();
@@ -193,7 +168,7 @@ describe("enableWalMode", () => {
 
 describe("createSqlitePageCacheStore row cleanup", () => {
   it("removes expired and unreadable entries with their tags on get", async () => {
-    const temp = tempStore(),
+    const temp = tempPageCacheStore(),
       db = new DatabaseSync(temp.path);
     const insert = db.prepare("INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?)"),
       insertTag = db.prepare("INSERT INTO page_cache_tags (tag, key) VALUES (?, ?)");
@@ -215,7 +190,7 @@ describe("createSqlitePageCacheStore row cleanup", () => {
   });
 
   it("sweeps expired entries on set and orphan tags on open", async () => {
-    const temp = tempStore();
+    const temp = tempPageCacheStore();
     await temp.store.set("a", cachedPage("old"), { tags: ["old"], ttlMs: 0 });
     await temp.store.set("b", cachedPage("keep"), { tags: ["keep"], ttlMs: 60_000 });
     const db = new DatabaseSync(temp.path);
@@ -242,7 +217,7 @@ describe("createSqlitePageCacheStore row cleanup", () => {
   });
 
   it("rolls back a failed write so the next write can proceed", async () => {
-    const temp = tempStore(),
+    const temp = tempPageCacheStore(),
       db = new DatabaseSync(temp.path);
     db.exec("DROP TABLE page_cache_tags");
     db.close();
@@ -260,41 +235,6 @@ describe("createSqlitePageCacheStore row cleanup", () => {
     temp.cleanup();
   });
 });
-
-function recordingDriver(
-  current: number | undefined,
-  failSelect = false,
-): { driver: SqliteDriver; execs: string[] } {
-  const execs: string[] = [];
-  return {
-    driver: {
-      close: (): void => {},
-      exec: (sql: string): void => {
-        execs.push(sql);
-      },
-      prepare: (_sql: string) => ({
-        get: (): Record<string, unknown> | undefined => {
-          if (failSelect) {
-            throw new Error("select failed");
-          }
-          return current === undefined ? undefined : { version: current };
-        },
-        run: (): number => 0,
-      }),
-      transact: (work: () => void): void => {
-        execs.push("BEGIN IMMEDIATE");
-        try {
-          work();
-          execs.push("COMMIT");
-        } catch (error) {
-          execs.push("ROLLBACK");
-          throw error;
-        }
-      },
-    },
-    execs,
-  };
-}
 
 describe("migrateSqliteSchema for the page cache", () => {
   it("applies only migrations after the recorded version", () => {
@@ -318,7 +258,7 @@ describe("migrateSqliteSchema for the page cache", () => {
   });
 
   it("refuses a negative recorded version", () => {
-    const temp = tempStore();
+    const temp = tempPageCacheStore();
     temp.store.close();
     const db = new DatabaseSync(temp.path);
     db.prepare("UPDATE kamski_schema_versions SET version = -1 WHERE name = ?").run("page_cache");
@@ -332,7 +272,7 @@ describe("migrateSqliteSchema for the page cache", () => {
 
 describe("createSqlitePageCacheStore expiry sweep skipping", () => {
   it("does not sweep externally expired pages until the tracked expiry is due", async () => {
-    const temp = tempStore();
+    const temp = tempPageCacheStore();
     await temp.store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
     const db = new DatabaseSync(temp.path);
     db.prepare("INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?)").run(
