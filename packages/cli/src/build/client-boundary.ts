@@ -85,7 +85,7 @@ function stem(path: string): string {
 }
 
 function variantPaths(path: string): string[] {
-  const parts = path.split(sep),
+  const parts = path.split(/[\\/]/u),
     index = Math.max(parts.lastIndexOf("src"), parts.lastIndexOf("dist"));
   if (index === -1) {
     return [path];
@@ -105,7 +105,7 @@ function aliasReplacement(alias: readonly FrameworkAlias[], specifier: string): 
 }
 
 function frameworkRoot(replacement: string): string | null {
-  const parts = replacement.split(sep),
+  const parts = replacement.split(/[\\/]/u),
     index = Math.max(parts.lastIndexOf("src"), parts.lastIndexOf("dist"));
   const root = index <= 0 ? "" : parts.slice(0, index).join(sep);
   return root === "" ? null : root;
@@ -357,7 +357,7 @@ function forbiddenReason(
     return `plugin module "${bare}" is declared for the build or the server and runs outside the browser`;
   }
   const resolved = resolveImportPath(bare, importer);
-  return resolved === null ? null : resolvedReason(resolved, importer, options);
+  return resolved === null ? null : resolvedReason(resolved, resolve(importer), options);
 }
 
 export function assertClientImport(args: {

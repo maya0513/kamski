@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { writeFileWithDirs, writeTrackedFile } from "@kamski-js/core/node";
+import { quotedPath } from "./posix-path.ts";
 import {
   resolveBuildPlugin,
   type KamskiConfig,
@@ -55,8 +56,8 @@ function pluginBuildEntrySource(root: string, plugins: readonly BuildPluginDecla
       exportName = ref.export ?? "default";
     lines.push(
       exportName === "default"
-        ? `import plugin${index} from ${JSON.stringify(specifier)};`
-        : `import { ${exportName} as plugin${index} } from ${JSON.stringify(specifier)};`,
+        ? `import plugin${index} from ${quotedPath(specifier)};`
+        : `import { ${exportName} as plugin${index} } from ${quotedPath(specifier)};`,
     );
   }
   lines.push(`export const plugins = [${plugins.map((_, index) => `plugin${index}`).join(", ")}];`);

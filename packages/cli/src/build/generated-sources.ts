@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import type { OpenApiOptions } from "@kamski-js/core";
 import { islandNameFromFile } from "@kamski-js/frontend/internal/build";
+import { posixPath, quotedPath } from "./posix-path.ts";
 
 export function feedsSource(feedsFiles: string[]): string[] {
   if (feedsFiles.length === 0) {
@@ -143,7 +144,7 @@ export function discoveryEntrySource(
         ]
       : []),
     ...endpointsFiles.map(
-      (file, i) => `import endpoint${i} from ${JSON.stringify(join(endpointsAbsDir, file))};`,
+      (file, i) => `import endpoint${i} from ${quotedPath(join(endpointsAbsDir, file))};`,
     ),
     "export const endpointList = [",
   ];
@@ -171,25 +172,23 @@ export function moduleImportLines(args: {
 }): string[] {
   return args.modules.flatMap((mod, i) => {
     if (mod.markdown !== true) {
-      return [
-        `import * as mod${i} from ${JSON.stringify(join(args.root, args.routesDir, mod.file))};`,
-      ];
+      return [`import * as mod${i} from ${quotedPath(join(args.root, args.routesDir, mod.file))};`];
     }
     if (mod.markdownFiles === undefined) {
       return [
-        `import mdSrc${i} from ${JSON.stringify(`${join(args.root, args.routesDir, mod.file)}?raw`)};`,
+        `import mdSrc${i} from ${JSON.stringify(`${posixPath(join(args.root, args.routesDir, mod.file))}?raw`)};`,
       ];
     }
     return Object.entries(mod.markdownFiles).map(
       ([locale, file]) =>
-        `import mdSrc${i}_${locale.replaceAll(/[^A-Za-z0-9]/gu, "_")} from ${JSON.stringify(`${join(args.root, args.routesDir, file)}?raw`)};`,
+        `import mdSrc${i}_${locale.replaceAll(/[^A-Za-z0-9]/gu, "_")} from ${JSON.stringify(`${posixPath(join(args.root, args.routesDir, file))}?raw`)};`,
     );
   });
 }
 
 export function islandImportLines(islandFiles: readonly string[], islandsAbsDir: string): string[] {
   return islandFiles.map(
-    (file, i) => `import isl${i} from ${JSON.stringify(join(islandsAbsDir, file))};`,
+    (file, i) => `import isl${i} from ${quotedPath(join(islandsAbsDir, file))};`,
   );
 }
 

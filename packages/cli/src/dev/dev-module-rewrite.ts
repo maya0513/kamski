@@ -49,7 +49,7 @@ function rewrittenSpecifier(args: {
   ) {
     return null;
   }
-  return `/@fs${target}${query}`;
+  return `/@fs${target.split(sep).join("/")}${query}`;
 }
 
 export function rewriteDevModuleImports(args: {

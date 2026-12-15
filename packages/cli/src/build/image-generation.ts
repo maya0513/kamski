@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { scanFiles } from "./build-helpers.ts";
+import { quotedPath } from "./posix-path.ts";
 import {
   copyImageCache,
   imageCacheDir,
@@ -212,7 +213,7 @@ async function finishSourceImage(args: {
 function imageManifestSource(from: string, manifest: ImageManifest): string {
   return [
     "// kamski build が生成する画像マニフェスト。手で編集しない。",
-    `import type { ImageManifest } from ${JSON.stringify(from)};`,
+    `import type { ImageManifest } from ${quotedPath(from)};`,
     `export const imageManifest: ImageManifest = ${JSON.stringify(manifest)};`,
     "",
   ].join("\n");

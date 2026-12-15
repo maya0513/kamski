@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import type { BodyFieldShape } from "@kamski-js/core";
 import { discoveryEntrySource } from "./generated-sources.ts";
 import type { GeneratedValidationMessages } from "./i18n-messages.ts";
+import { quotedPath } from "./posix-path.ts";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 
 export function clientModuleSource(args: {
@@ -46,7 +47,7 @@ export function clientModuleSource(args: {
         : []),
     ];
   for (const [i, ep] of args.endpoints.entries()) {
-    lines.push(`import type endpoint${i} from ${JSON.stringify(ep.absPath)};`);
+    lines.push(`import type endpoint${i} from ${quotedPath(ep.absPath)};`);
   }
   lines.push("", "export interface EndpointMap {");
   for (const [i, ep] of args.endpoints.entries()) {

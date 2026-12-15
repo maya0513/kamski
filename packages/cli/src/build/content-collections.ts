@@ -4,6 +4,7 @@ import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { scanFiles } from "./build-helpers.ts";
 import { applyDraftAndSearch, contentModuleSource } from "./content-module.ts";
+import { quotedPath } from "./posix-path.ts";
 
 export { contentModuleSource } from "./content-module.ts";
 import {
@@ -354,7 +355,7 @@ export async function generateContentModule(args: {
   await writeFileWithDirs(
     entry,
     [
-      `import declaration from ${JSON.stringify(declarationFile)};`,
+      `import declaration from ${quotedPath(declarationFile)};`,
       "export default declaration;",
       "",
     ].join("\n"),

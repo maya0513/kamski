@@ -1,4 +1,5 @@
 import type { KamskiConfig, StaticHeaderRule } from "@kamski-js/frontend/internal/build";
+import { quotedPath } from "./posix-path.ts";
 
 export {
   clientEntrySibling,
@@ -7,7 +8,6 @@ export {
   pageEntrySource,
   type LoaderEntryOptions,
 } from "./client-entry-sources.ts";
-
 export function routeTypesSource(args: {
   pages: { pattern: string }[];
   locales?: readonly string[] | undefined;
@@ -76,7 +76,7 @@ export function workerEntrySource(args: {
 }): string {
   return [
     "// kamski build が生成する Cloudflare Workers エントリ。型検査は利用者プロジェクト側で行う。",
-    `import { createWorker } from ${JSON.stringify(args.frameworkCloudflare)};`,
+    `import { createWorker } from ${quotedPath(args.frameworkCloudflare)};`,
     `import * as entry from ${JSON.stringify(args.entryModule ?? "../server/entry-server.js")};`,
     "export default createWorker({",
     `  config: ${JSON.stringify(args.config)},`,
@@ -96,7 +96,7 @@ export function workerEntrySource(args: {
 export function serverEntryTypesSource(frameworkInternal: string): string {
   return [
     "// kamski build が生成するサーバエントリの型宣言。手で編集しない。",
-    `import type { RuntimeEntry, ServerEntryModule } from ${JSON.stringify(frameworkInternal)};`,
+    `import type { RuntimeEntry, ServerEntryModule } from ${quotedPath(frameworkInternal)};`,
     "",
     'export const bindEnv: NonNullable<ServerEntryModule["bindEnv"]>;',
     'export const endpointList: ServerEntryModule["endpointList"];',

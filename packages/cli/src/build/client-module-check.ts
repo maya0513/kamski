@@ -1,4 +1,4 @@
-import { sep } from "node:path";
+import { posixPath } from "./posix-path.ts";
 
 const CODE_FILE = /\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/u;
 
@@ -291,7 +291,10 @@ function parseProgram(parseSync: ParseSync, code: string, id: string): AstNode {
 }
 
 function isFrameworkModule(id: string, frameworkPaths: readonly string[]): boolean {
-  return frameworkPaths.some((path) => id === path || id.startsWith(`${path}${sep}`));
+  return frameworkPaths.some((path) => {
+    const normalized = posixPath(path);
+    return id === normalized || id.startsWith(`${normalized}/`);
+  });
 }
 
 export async function assertClientModule(args: {
@@ -301,8 +304,8 @@ export async function assertClientModule(args: {
 }): Promise<void> {
   const id = args.id.replace(/\?.*$/u, "");
   if (
-    id.split(sep).includes("node_modules") ||
-    id.split(sep).includes(".kamski") ||
+    id.split(/[\\/]/u).includes("node_modules") ||
+    id.split(/[\\/]/u).includes(".kamski") ||
     !CODE_FILE.test(id) ||
     id.endsWith(".json") ||
     isFrameworkModule(id, args.frameworkPaths ?? [])

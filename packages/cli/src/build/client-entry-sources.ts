@@ -1,5 +1,6 @@
 import type { ClientRoute } from "@kamski-js/frontend/internal/build";
 import type { GeneratedPageMessages } from "./i18n-messages.ts";
+import { quotedPath } from "./posix-path.ts";
 
 export function clientEntrySibling(frameworkClient: string, name: string): string {
   const dot = frameworkClient.lastIndexOf(".");
@@ -23,15 +24,15 @@ export function loaderEntrySource(frameworkClient: string, options?: LoaderEntry
     lines = ["// kamski build が生成する loader エントリ。型検査は利用者プロジェクト側で行う。"];
   if (mountIslands) {
     const islandsEntry = clientEntrySibling(frameworkClient, "islands");
-    lines.push(`import { mountIslands } from ${JSON.stringify(islandsEntry)};`);
+    lines.push(`import { mountIslands } from ${quotedPath(islandsEntry)};`);
   }
   if (options?.imageManifestFile !== undefined) {
-    lines.push(`import { imageManifest } from ${JSON.stringify(options.imageManifestFile)};`);
+    lines.push(`import { imageManifest } from ${quotedPath(options.imageManifestFile)};`);
   }
   if (options?.routes !== undefined) {
     const navigationEntry = clientEntrySibling(frameworkClient, "navigation");
     lines.push(
-      `import { installClientNavigation } from ${JSON.stringify(navigationEntry)};`,
+      `import { installClientNavigation } from ${quotedPath(navigationEntry)};`,
       `installClientNavigation({ routes: ${JSON.stringify(options.routes)}, lang: ${JSON.stringify(options.lang)}, title: ${JSON.stringify(options.title)}${options.i18n === undefined ? "" : `, i18n: ${JSON.stringify(options.i18n)}`}${options.pageMessages === undefined ? "" : `, pageMessages: ${JSON.stringify(options.pageMessages)}`}${options.imageManifestFile === undefined ? "" : ", imageManifest"} });`,
     );
   }
@@ -52,10 +53,8 @@ export function pageEntrySource(
 ): string {
   return [
     "// kamski build が生成するページエントリ。型検査は利用者プロジェクト側で行う。",
-    `import * as mod from ${JSON.stringify(pageAbsFile)};`,
-    ...layoutAbsFiles.map(
-      (file, i) => `import { layout as layout${i} } from ${JSON.stringify(file)};`,
-    ),
+    `import * as mod from ${quotedPath(pageAbsFile)};`,
+    ...layoutAbsFiles.map((file, i) => `import { layout as layout${i} } from ${quotedPath(file)};`),
     "export default mod.default;",
     "export const page = mod.page;",
     ...(layoutAbsFiles.length === 0
@@ -68,7 +67,7 @@ export function pageEntrySource(
 export function islandEntrySource(islandAbsFile: string): string {
   return [
     "// kamski build が生成する island エントリ。型検査は利用者プロジェクト側で行う。",
-    `import def from ${JSON.stringify(islandAbsFile)};`,
+    `import def from ${quotedPath(islandAbsFile)};`,
     "export default def.definition.component;",
     "",
   ].join("\n");

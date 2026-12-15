@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { quotedPath } from "./posix-path.ts";
 import {
   appShellLines,
   backendSource,
@@ -118,7 +119,7 @@ function frameworkImportLines(
     "  type JobsDeclaration,",
     "  type Lifecycle,",
     "  type RuntimeStreamResult,",
-    `} from ${JSON.stringify(args.frameworkInternal)};`,
+    `} from ${quotedPath(args.frameworkInternal)};`,
     'import type { PageCacheStore } from "@kamski-js/stores";',
     'import { alternatesForPath, localizePath, splitLocalePath, type LocaleAlternate } from "@kamski-js/i18n";',
     ...(hasServerFile
@@ -130,7 +131,7 @@ function frameworkImportLines(
       : []),
     ...(args.pages.some((page) => page.markdown === true)
       ? [
-          `import { localizedMarkdownRoute, markdownRoute } from ${JSON.stringify(args.frameworkMarkdown)};`,
+          `import { localizedMarkdownRoute, markdownRoute } from ${quotedPath(args.frameworkMarkdown)};`,
         ]
       : []),
   ];
@@ -210,36 +211,36 @@ function appImportLines(args: NormalizedServerEntrySourceArgs): {
   const lines: string[] = [];
   if (args.appFile !== null) {
     lines.push(
-      `import AppShell from ${JSON.stringify(join(args.root, args.routesDir, args.appFile))};`,
+      `import AppShell from ${quotedPath(join(args.root, args.routesDir, args.appFile))};`,
     );
   }
   const middlewareFile = args.middlewareFile ?? null;
   if (middlewareFile !== null) {
     lines.push(
-      `import middlewareFn from ${JSON.stringify(join(args.root, args.routesDir, middlewareFile))};`,
+      `import middlewareFn from ${quotedPath(join(args.root, args.routesDir, middlewareFile))};`,
     );
   }
   if (args.serverFile !== null) {
-    lines.push(`import * as appServer from ${JSON.stringify(args.serverFile)};`);
+    lines.push(`import * as appServer from ${quotedPath(args.serverFile)};`);
   }
   for (const [index, plugin] of (args.plugins ?? []).entries()) {
     lines.push(
       plugin.exportName === "default"
-        ? `import plugin${index} from ${JSON.stringify(plugin.specifier)};`
-        : `import { ${plugin.exportName} as plugin${index} } from ${JSON.stringify(plugin.specifier)};`,
+        ? `import plugin${index} from ${quotedPath(plugin.specifier)};`
+        : `import { ${plugin.exportName} as plugin${index} } from ${quotedPath(plugin.specifier)};`,
     );
   }
   lines.push(
     ...backendImportLines(args),
-    `import { imageManifest } from ${JSON.stringify(args.imagesManifestFile)};`,
+    `import { imageManifest } from ${quotedPath(args.imagesManifestFile)};`,
     pageCacheImportLine(args.pageCacheFile),
   );
   for (const [i, file] of args.feedsFiles.entries()) {
-    lines.push(`import feed${i} from ${JSON.stringify(join(args.feedsAbsDir, file))};`);
+    lines.push(`import feed${i} from ${quotedPath(join(args.feedsAbsDir, file))};`);
   }
   for (const [i, layout] of args.layouts.entries()) {
     lines.push(
-      `import * as Layout${i} from ${JSON.stringify(join(args.root, args.routesDir, layout.file))};`,
+      `import * as Layout${i} from ${quotedPath(join(args.root, args.routesDir, layout.file))};`,
     );
   }
   return { lines, middlewareFile };
@@ -260,7 +261,7 @@ function backendImportLines(args: {
       : 'import { dispatchRequest, dispatchSocket, generateOpenApi, type SocketTransport } from "@kamski-js/backend";',
   ];
   for (const [i, file] of args.endpointsFiles.entries()) {
-    lines.push(`import endpoint${i} from ${JSON.stringify(join(args.endpointsAbsDir, file))};`);
+    lines.push(`import endpoint${i} from ${quotedPath(join(args.endpointsAbsDir, file))};`);
   }
   return lines;
 }

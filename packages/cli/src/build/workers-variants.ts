@@ -4,6 +4,7 @@ import { join, relative, sep } from "node:path";
 import type { Plugin } from "vite";
 import type { KamskiConfig } from "@kamski-js/frontend/internal/build";
 import { isSkippedScanDirectory, scanFilesSkipping, stripQuery } from "./build-helpers.ts";
+import { posixPath, quotedPath } from "./posix-path.ts";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 
 export interface WorkersVariantPair {
@@ -44,7 +45,7 @@ export async function scanWorkersVariants(args: {
   config: KamskiConfig;
 }): Promise<WorkersVariantPair[]> {
   const scanned = await scanFilesSkipping(args.root, (relDir) => {
-      const name = relDir.slice(relDir.lastIndexOf(sep) + 1);
+      const name = relDir.slice(relDir.lastIndexOf("/") + 1);
       return SKIPPED_DIR_NAMES.has(name) || isSkippedScanDirectory(relDir, args.config);
     }),
     files = scanned
@@ -73,7 +74,7 @@ export async function scanWorkersVariants(args: {
 }
 
 export function workersVariantPlugin(pairs: readonly WorkersVariantPair[]): Plugin {
-  const byBase = new Map(pairs.map((pair) => [pair.base, pair.variant]));
+  const byBase = new Map(pairs.map((pair) => [posixPath(pair.base), pair.variant]));
   return {
     enforce: "pre",
     name: "kamski-workers-variants",
@@ -85,7 +86,7 @@ export function workersVariantPlugin(pairs: readonly WorkersVariantPair[]): Plug
       if (resolved === null) {
         return null;
       }
-      return byBase.get(stripQuery(resolved.id)) ?? null;
+      return byBase.get(posixPath(stripQuery(resolved.id))) ?? null;
     },
   };
 }
@@ -94,7 +95,7 @@ export function moduleRecorderPlugin(used: Set<string>): Plugin {
   return {
     name: "kamski-module-recorder",
     transform(_code, id): null {
-      used.add(stripQuery(id));
+      used.add(posixPath(stripQuery(id)));
       return null;
     },
   };
@@ -105,7 +106,7 @@ export function unusedVariantNotes(
   usedModules: ReadonlySet<string>,
 ): string[] {
   return pairs
-    .filter((pair) => !usedModules.has(pair.base))
+    .filter((pair) => !usedModules.has(posixPath(pair.base)))
     .map(
       (pair) =>
         `workers variant "${pair.variantRelative}" is not used: its base module "${pair.baseRelative}" is not part of the server module graph`,
@@ -115,8 +116,8 @@ export function unusedVariantNotes(
 export function variantCheckSource(pair: WorkersVariantPair): string {
   return [
     "// kamski build が生成する workers 変種の型表明。手で編集しない。",
-    `import * as baseModule from ${JSON.stringify(pair.base)};`,
-    `import * as workersModule from ${JSON.stringify(pair.variant)};`,
+    `import * as baseModule from ${quotedPath(pair.base)};`,
+    `import * as workersModule from ${quotedPath(pair.variant)};`,
     "const baseMatchesWorkers: typeof workersModule = baseModule;",
     "const workersMatchesBase: typeof baseModule = workersModule;",
     "export { baseMatchesWorkers, workersMatchesBase };",

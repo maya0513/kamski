@@ -1,3 +1,5 @@
+import { quotedPath } from "./posix-path.ts";
+
 export function pageCacheGenerationId(): string {
   return crypto.randomUUID();
 }
@@ -21,7 +23,7 @@ export function pageCacheModuleSource(): string {
 }
 
 export function pageCacheImportLine(pageCacheFile: string): string {
-  return `import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache as invalidateBoundPageCache } from ${JSON.stringify(pageCacheFile)};`;
+  return `import { bindPageCacheStore, currentPageCacheStore, invalidatePageCache as invalidateBoundPageCache } from ${quotedPath(pageCacheFile)};`;
 }
 
 export function pageCacheDeclLines(generation: string): string[] {
