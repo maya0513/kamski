@@ -25,7 +25,9 @@ export type Encoded =
   | ["ref", number]
   | ["arr", number, Encoded[]]
   | ["obj", number, [string, Encoded][]]
+  | ["obj2", number, (string | Encoded)[]]
   | ["map", number, [Encoded, Encoded][]]
+  | ["map2", number, Encoded[]]
   | ["set", number, Encoded[]]
   | ["signal", Encoded];
 

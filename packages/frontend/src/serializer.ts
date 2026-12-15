@@ -56,14 +56,14 @@ function serializeFlatObject(value: unknown, maxDepth: number): string | null {
   if (maxDepth < 0 || (keys.length > 0 && maxDepth < 1)) {
     return null;
   }
-  let out = '["obj",0,[';
+  let out = '["obj2",0,[';
   let index = 0;
   for (const key of keys) {
     const encoded = encodeFlatValue(value[key]);
     if (encoded === null) {
       return null;
     }
-    out += `${index === 0 ? "" : ","}[${JSON.stringify(key)},${encoded}]`;
+    out += `${index === 0 ? "" : ","}${JSON.stringify(key)},${encoded}`;
     index += 1;
   }
   return `${out}]]`;
@@ -86,10 +86,10 @@ function encodeMapEntries(
   value: Map<unknown, unknown>,
   depth: number,
   encode: EncodeValue,
-): [Encoded, Encoded][] {
-  const entries: [Encoded, Encoded][] = [];
+): Encoded[] {
+  const entries: Encoded[] = [];
   for (const entry of value) {
-    entries.push([encode(entry[0], depth + 1), encode(entry[1], depth + 1)]);
+    entries.push(encode(entry[0], depth + 1), encode(entry[1], depth + 1));
   }
   return entries;
 }
@@ -106,11 +106,11 @@ function encodeObjectEntries(
   value: Record<string, unknown>,
   depth: number,
   encode: EncodeValue,
-): [string, Encoded][] {
+): (string | Encoded)[] {
   const keys = Object.keys(value);
-  const entries: [string, Encoded][] = [];
+  const entries: (string | Encoded)[] = [];
   for (const key of keys) {
-    entries.push([key, encode(value[key], depth + 1)]);
+    entries.push(key, encode(value[key], depth + 1));
   }
   return entries;
 }
@@ -173,13 +173,13 @@ export function serialize(value: unknown, options?: SerializeOptions): string {
       return ["arr", id, encodeArrayItems(v, depth, encode)];
     }
     if (v instanceof Map) {
-      return ["map", id, encodeMapEntries(v, depth, encode)];
+      return ["map2", id, encodeMapEntries(v, depth, encode)];
     }
     if (v instanceof Set) {
       return ["set", id, encodeSetItems(v, depth, encode)];
     }
     if (isPlainObject(v)) {
-      return ["obj", id, encodeObjectEntries(v, depth, encode)];
+      return ["obj2", id, encodeObjectEntries(v, depth, encode)];
     }
     throw new SerializeError(
       `${Object.prototype.toString.call(v)} is not serializable: pass plain data, a Date, a RegExp, a Map, a Set, or a signal`,

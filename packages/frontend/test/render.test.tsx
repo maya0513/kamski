@@ -187,14 +187,14 @@ describe("collector", () => {
     expect(collector.register(CounterIsland.definition, {})).toEqual({
       id: 0,
       name: "Counter",
-      props: '["obj",0,[]]',
+      props: '["obj2",0,[]]',
       src: "/assets/islands/Counter.js",
       trigger: "load",
     });
     expect(collector.register(IdleIsland.definition, { x: 1 })).toEqual({
       id: 1,
       name: "Idle",
-      props: '["obj",0,[["x",1]]]',
+      props: '["obj2",0,["x",1]]',
       src: "/assets/islands/Idle.js",
       trigger: "idle",
     });

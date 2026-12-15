@@ -272,7 +272,7 @@ describe("deserialize validation", () => {
   });
   it("encodes primitives inline and dates as epoch milliseconds", () => {
     expect(serialize({ a: "x", b: true, n: 1, z: null })).toBe(
-      '["obj",0,[["a","x"],["b",true],["n",1],["z",null]]]',
+      '["obj2",0,["a","x","b",true,"n",1,"z",null]]',
     );
     expect(serialize("x")).toBe('"x"');
     expect(serialize(new Date("2026-11-26T00:00:00.000Z"))).toBe(
@@ -314,6 +314,43 @@ describe("deserialize validation", () => {
   });
 });
 
+describe("serializer pair formats", () => {
+  it("writes flat key and value items for objects and maps", () => {
+    expect(serialize({ nested: { a: 1 } })).toBe('["obj2",0,["nested",["obj2",1,["a",1]]]]');
+    expect(serialize(new Map([["k", 1]]))).toBe('["map2",0,["k",1]]');
+  });
+
+  it("reads the previous pair form for objects and maps", () => {
+    expect(deserialize('["obj",0,[["a",1],["b",["obj",1,[["c",2]]]]]]')).toEqual({
+      a: 1,
+      b: { c: 2 },
+    });
+    expect(deserialize('["map",0,[["k",1],[["date",0],2]]]')).toEqual(
+      new Map<unknown, unknown>([
+        ["k", 1],
+        [new Date(0), 2],
+      ]),
+    );
+    const decoded = deserialize('["obj",0,[["__proto__",1]]]') as Record<string, unknown>;
+    expect(Object.hasOwn(decoded, "__proto__")).toBe(true);
+  });
+
+  it("rejects flat items without a complete key and value sequence", () => {
+    expect(() => deserialize('["obj2",0,["a"]]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["obj2",0,[42,null]]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["map2",0,["k"]]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["map2",0,{}]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+  });
+});
+
 describe("serialize flat objects", () => {
   it("round-trips every primitive value kind", () => {
     const value = {
@@ -326,11 +363,11 @@ describe("serialize flat objects", () => {
       ratio: 1.5,
     };
     expect(serialize(value)).toBe(
-      '["obj",0,[["big",["bigint","10"]],["count",3],["flag",false],["missing",["undef"]],["name","x</script>"],["nothing",null],["ratio",1.5]]]',
+      '["obj2",0,["big",["bigint","10"],"count",3,"flag",false,"missing",["undef"],"name","x</script>","nothing",null,"ratio",1.5]]',
     );
     expect(deserialize(serialize(value))).toEqual(value);
-    expect(serialize({})).toBe('["obj",0,[]]');
-    expect(serialize(Object.create(null) as Record<string, unknown>)).toBe('["obj",0,[]]');
+    expect(serialize({})).toBe('["obj2",0,[]]');
+    expect(serialize(Object.create(null) as Record<string, unknown>)).toBe('["obj2",0,[]]');
   });
 
   it("falls back for nested and special values", () => {
@@ -342,7 +379,7 @@ describe("serialize flat objects", () => {
     expect(() => serialize({ a: 1 }, { maxDepth: 0 })).toThrow(
       "exceeds the serializer max depth of 0",
     );
-    expect(serialize({}, { maxDepth: 0 })).toBe('["obj",0,[]]');
+    expect(serialize({}, { maxDepth: 0 })).toBe('["obj2",0,[]]');
     expect(() => serialize({ a: 1 }, { maxDepth: -1 })).toThrow(
       "exceeds the serializer max depth of -1",
     );

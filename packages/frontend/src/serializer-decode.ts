@@ -22,6 +22,27 @@ interface DecodeCtx {
   decode(node: unknown, depth: number): unknown;
 }
 
+function checkedFlatItems(items: unknown): unknown[] {
+  const checked = checkedItems(items);
+  if (checked.length % 2 !== 0) {
+    throw invalidEncoded();
+  }
+  return checked;
+}
+
+function assignObjectValue(obj: Record<string, unknown>, key: string, decoded: unknown): void {
+  if (key === "__proto__") {
+    Object.defineProperty(obj, key, {
+      configurable: true,
+      enumerable: true,
+      value: decoded,
+      writable: true,
+    });
+  } else {
+    obj[key] = decoded;
+  }
+}
+
 function decodeContainer(node: unknown[], depth: number, ctx: DecodeCtx): unknown {
   switch (node[0]) {
     case "signal": {
@@ -56,19 +77,21 @@ function decodeContainer(node: unknown[], depth: number, ctx: DecodeCtx): unknow
       const obj: Record<string, unknown> = {};
       ctx.refs[checkedId(node[1])] = obj;
       for (const rawEntry of checkedItems(node[2])) {
-        const entry = checkedItems(rawEntry),
-          key = checkedString(entry[0]),
-          decoded = ctx.decode(entry[1], depth + 1);
-        if (key === "__proto__") {
-          Object.defineProperty(obj, key, {
-            configurable: true,
-            enumerable: true,
-            value: decoded,
-            writable: true,
-          });
-        } else {
-          obj[key] = decoded;
-        }
+        const entry = checkedItems(rawEntry);
+        assignObjectValue(obj, checkedString(entry[0]), ctx.decode(entry[1], depth + 1));
+      }
+      return obj;
+    }
+    case "obj2": {
+      const obj: Record<string, unknown> = {};
+      ctx.refs[checkedId(node[1])] = obj;
+      const items = checkedFlatItems(node[2]);
+      for (let index = 0; index < items.length; index += 2) {
+        assignObjectValue(
+          obj,
+          checkedString(items[index]),
+          ctx.decode(items[index + 1], depth + 1),
+        );
       }
       return obj;
     }
@@ -78,6 +101,15 @@ function decodeContainer(node: unknown[], depth: number, ctx: DecodeCtx): unknow
       for (const rawEntry of checkedItems(node[2])) {
         const entry = checkedItems(rawEntry);
         map.set(ctx.decode(entry[0], depth + 1), ctx.decode(entry[1], depth + 1));
+      }
+      return map;
+    }
+    case "map2": {
+      const map = new Map();
+      ctx.refs[checkedId(node[1])] = map;
+      const items = checkedFlatItems(node[2]);
+      for (let index = 0; index < items.length; index += 2) {
+        map.set(ctx.decode(items[index], depth + 1), ctx.decode(items[index + 1], depth + 1));
       }
       return map;
     }
