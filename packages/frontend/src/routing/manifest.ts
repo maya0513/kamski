@@ -253,7 +253,7 @@ export function expandStaticPaths(pattern: string, entries: StaticPath[]): Expan
     const { params } = entry;
     const segments = pattern.split("/").filter((seg) => seg.length > 0);
     const out: string[] = [];
-    const concreteParams: Record<string, string> = {};
+    const concreteParams: Record<string, string> = Object.create(null) as Record<string, string>;
     for (const segment of segments) {
       if (segment.startsWith("[...") && segment.endsWith("]")) {
         const name = segment.slice(4, -1);

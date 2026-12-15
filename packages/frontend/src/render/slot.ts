@@ -64,7 +64,10 @@ function extractSlots(tree: VNode): PageComposition {
     }
   };
   const content = contentOf(root, addSlot);
-  const slots: Record<string, ComponentChildren> = {};
+  const slots: Record<string, ComponentChildren> = Object.create(null) as Record<
+    string,
+    ComponentChildren
+  >;
   for (const [name, list] of collected) {
     slots[name] = list.length === 1 ? list[0] : h(Fragment, null, ...list);
   }

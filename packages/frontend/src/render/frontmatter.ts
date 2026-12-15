@@ -67,7 +67,7 @@ function parseBlock(
     }
     return { key, value: parseNested(firstContent, restContent, file), lineNo, next: j };
   };
-  const data: Record<string, unknown> = {};
+  const data: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
   let skipUntil = 0;
   for (const [i, raw] of lines.entries()) {
     if (i >= skipUntil && raw.trim() !== "") {
@@ -79,7 +79,7 @@ function parseBlock(
         );
       }
       const entry = parseEntryAt(i, raw);
-      if (entry.key in data) {
+      if (Object.hasOwn(data, entry.key)) {
         throw frontmatterError(
           file,
           entry.lineNo,
@@ -133,10 +133,10 @@ function parseNested(
     }
     return items;
   }
-  const map: Record<string, unknown> = {};
+  const map: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
   for (const { raw, lineNo } of lines) {
     const { key, rest } = splitKey(raw, file, lineNo);
-    if (key in map) {
+    if (Object.hasOwn(map, key)) {
       throw frontmatterError(file, lineNo, `duplicate key "${key}": keep one of the two entries`);
     }
     if (rest === "") {

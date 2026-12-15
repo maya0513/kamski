@@ -132,6 +132,11 @@ describe("expandStaticPaths", () => {
       { path: "/files/x/y%20z", params: { path: "x/y z" } },
     ]);
     expect(expandStaticPaths("/about", [{ params: {} }])).toEqual([{ path: "/about", params: {} }]);
+    const proto = expandStaticPaths("/[__proto__]", [
+      { params: Object.fromEntries([["__proto__", "x"]]) },
+    ]);
+    expect(proto[0]?.path).toBe("/x");
+    expect(proto[0]?.params["__proto__"]).toBe("x");
   });
   it("rejects missing or mistyped params", () => {
     expect(() => expandStaticPaths("/blog/[slug]", [{ params: {} }])).toThrow("missing param slug");

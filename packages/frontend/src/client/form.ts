@@ -327,7 +327,10 @@ function attachForm<Values>(
 export function createFormControls<Values>(
   bodyFields: Record<string, ApiBodyField> | undefined,
 ): FormControls<Values> {
-  const fields: Record<string, FormFieldBinding> = {};
+  const fields: Record<string, FormFieldBinding> = Object.create(null) as Record<
+    string,
+    FormFieldBinding
+  >;
   if (bodyFields !== undefined) {
     for (const [name, field] of Object.entries(bodyFields)) {
       fields[name] = {

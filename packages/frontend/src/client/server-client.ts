@@ -22,7 +22,10 @@ export function navigate(): never {
 }
 
 function formControls<Values>(route: ApiRouteData): FormControls<Values> {
-  const fields: Record<string, FormFieldBinding> = {};
+  const fields: Record<string, FormFieldBinding> = Object.create(null) as Record<
+    string,
+    FormFieldBinding
+  >;
   if (route.bodyFields !== undefined) {
     for (const [name, field] of Object.entries(route.bodyFields)) {
       fields[name] = {

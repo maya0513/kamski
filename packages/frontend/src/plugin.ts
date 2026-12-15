@@ -100,7 +100,10 @@ function validateOptions(label: string, value: unknown, seen: Set<object>): Plug
       throw new Error(`kamski plugin: ${label} must be a JSON value: cycles are not JSON`);
     }
     seen.add(value);
-    const entries: Record<string, PluginOptions> = {};
+    const entries: Record<string, PluginOptions> = Object.create(null) as Record<
+      string,
+      PluginOptions
+    >;
     for (const [key, entry] of Object.entries(value)) {
       entries[key] = validateOptions(`${label}.${key}`, entry, seen);
     }

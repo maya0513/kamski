@@ -89,6 +89,13 @@ export default defineConfig({
       },
     },
     {
+      // Name-keyed records start without a prototype so declared names stay own keys.
+      files: ["src/plugin.ts", "src/render/frontmatter.ts", "src/render/slot.ts"],
+      rules: {
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
       files: ["src/client/server-client.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",

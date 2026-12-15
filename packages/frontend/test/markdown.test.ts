@@ -149,6 +149,17 @@ describe("parseFrontmatter", () => {
   });
 });
 
+describe("frontmatter prototype-named keys", () => {
+  it("keeps constructor as an own data key", () => {
+    const { data } = parseFrontmatter(
+      "---\nconstructor: value\nnested:\n  constructor: inner\n---\nbody",
+    );
+    expect(Object.hasOwn(data, "constructor")).toBe(true);
+    expect(data.constructor).toBe("value");
+    expect((data.nested as Record<string, unknown>).constructor).toBe("inner");
+  });
+});
+
 describe("renderMarkdown", () => {
   it("renders GFM through marked", () => {
     const html = renderMarkdown("# Hi\n\n| a |\n| - |\n| 1 |\n");

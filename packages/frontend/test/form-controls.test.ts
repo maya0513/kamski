@@ -63,6 +63,10 @@ afterEach(() => {
 });
 
 describe("createFormControls", () => {
+  it("keeps a __proto__ field binding", () => {
+    const controls = createFormControls(Object.fromEntries([["__proto__", { required: true }]]));
+    expect(Object.hasOwn(controls.fields, "__proto__")).toBe(true);
+  });
   it("exposes field bindings named by the declaration", () => {
     const controls = createFormControls({ photo: { required: true }, title: { required: true } });
     expect(controls.fields).toEqual({
