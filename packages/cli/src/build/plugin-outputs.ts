@@ -228,7 +228,7 @@ export async function collectAppPluginOutputs(args: {
       endpoints: args.endpoints,
       feeds: args.feeds,
       lang: args.config.lang,
-      pages: args.pages,
+      pages: [...new Set(args.pages)].toSorted(),
       ...(args.config.site === undefined ? {} : { site: args.config.site }),
       title: args.config.title,
     },

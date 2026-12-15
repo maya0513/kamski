@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { buildRuntimeApp, createRuntimeHandler } from "@kamski-js/frontend/internal";
 import { buildApp } from "../src/build/build.ts";
+import { startDevServer } from "../src/dev/dev.ts";
 import { copyFixture } from "./fixture-helpers.ts";
 
 describe("plugin app build", () => {
@@ -122,5 +123,93 @@ describe("plugin app build", () => {
     await expect(buildApp(app)).rejects.toThrow(
       'plugin "robots" build output /robots.txt conflicts with the public file robots.txt',
     );
+  }, 60_000);
+});
+
+describe("plugin dev server", () => {
+  it("serves plugin build outputs and server middleware in dev", async () => {
+    const app = await copyFixture("mini-plain");
+    await mkdir(join(app, "lib"), { recursive: true });
+    await mkdir(join(app, "routes/blog"), { recursive: true });
+    await mkdir(join(app, "messages"), { recursive: true });
+    await writeFile(join(app, "messages/en.ts"), "export default {};\n");
+    await writeFile(join(app, "messages/ja.ts"), "export default {};\n");
+    await writeFile(
+      join(app, "kamski.config.ts"),
+      `
+        import { defineConfig } from "@kamski-js/frontend";
+        export default defineConfig({
+          site: "https://example.test",
+          i18n: { locales: ["en", "ja"], prefixDefaultLocale: false },
+          plugins: [{
+            name: "ops",
+            build: { module: "./lib/build.ts" },
+            server: { module: "./lib/server.ts" },
+          }],
+        });
+      `,
+    );
+    await writeFile(
+      join(app, "lib/build.ts"),
+      `export default { outputs: [{ path: "/pages.txt", content: (ctx) => ctx.pages.join("\\n") + "\\n" }] };`,
+    );
+    await writeFile(
+      join(app, "lib/server.ts"),
+      `
+        import { defineMiddleware, defineServerPlugin } from "@kamski-js/frontend";
+        export default defineServerPlugin({
+          middleware: defineMiddleware(async (_request, next) => {
+            const response = await next();
+            response.headers.set("x-ops", "dev");
+            return response;
+          }),
+        });
+      `,
+    );
+    await writeFile(
+      join(app, "routes/live.tsx"),
+      `
+        import { definePage } from "@kamski-js/frontend";
+        export const page = definePage({ render: "server" });
+        export default function Live() {
+          return <p>live</p>;
+        }
+      `,
+    );
+    await writeFile(
+      join(app, "routes/hidden.tsx"),
+      `
+        import { definePage } from "@kamski-js/frontend";
+        export const page = definePage({ render: "static", sitemap: false });
+        export default function Hidden() {
+          return <p>hidden</p>;
+        }
+      `,
+    );
+    await writeFile(
+      join(app, "routes/blog/[slug].tsx"),
+      `
+        import { definePage } from "@kamski-js/frontend";
+        export const page = definePage({
+          render: "static",
+          getStaticPaths: () => [{ params: { slug: "hello" } }],
+        });
+        export default function Post(props: { params: { slug: string } }) {
+          return <p>post {props.params.slug}</p>;
+        }
+      `,
+    );
+    const server = await startDevServer(app, { port: 0 });
+    try {
+      const base = `http://127.0.0.1:${server.port}`,
+        pages = await fetch(`${base}/pages.txt`),
+        home = await fetch(`${base}/`);
+      const pagesText = await pages.text();
+      expect(pages.status, pagesText).toBe(200);
+      expect(pagesText).toBe("/\n/blog/hello\n/ja\n/ja/blog/hello\n");
+      expect(home.headers.get("x-ops")).toBe("dev");
+    } finally {
+      await server.close();
+    }
   }, 60_000);
 });

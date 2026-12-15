@@ -20,6 +20,8 @@ import {
 import { publicFilePathname, scanFiles } from "../build/build-helpers.ts";
 import { collectAppPluginOutputs, hasBuildPlugins } from "../build/plugin-outputs.ts";
 import { prepareBuildInputs } from "../build/prepare-build.ts";
+import { sitemapPlanForConfig } from "../build/sitemap.ts";
+import { localizePath } from "@kamski-js/i18n";
 import { buildServerBundle, writeServerEntryTypes } from "../build/server-bundle.ts";
 
 import type { DevContext, DevState } from "./dev-context.ts";
@@ -30,6 +32,37 @@ async function validateStaticPaths(
 ): Promise<Record<string, { path: string }[]>> {
   const paths = await mod.enumerateStaticPaths(config);
   return paths;
+}
+
+function devSitemapPaths(args: {
+  config: Parameters<ServerEntryModule["enumerateStaticPaths"]>[0];
+  manifest: { routes: { pattern: string }[] };
+  mod: ServerEntryModule;
+  staticPaths: Record<string, { path: string }[]>;
+}): string[] {
+  const locales = args.config.i18n === undefined ? [args.config.lang] : args.config.i18n.locales,
+    routes: { path: string; pattern: string }[] = [];
+  for (const route of args.manifest.routes.filter(
+    (candidate) => args.mod.pageDeclarations[candidate.pattern]?.render === "static",
+  )) {
+    const unlocalized = route.pattern.includes("[")
+      ? [...new Set((args.staticPaths[route.pattern] ?? []).map((entry) => entry.path))]
+      : [route.pattern];
+    for (const path of unlocalized) {
+      for (const locale of locales) {
+        routes.push({
+          path:
+            args.config.i18n === undefined ? path : localizePath(path, locale, args.config.i18n),
+          pattern: route.pattern,
+        });
+      }
+    }
+  }
+  return sitemapPlanForConfig({
+    config: args.config,
+    declarations: args.mod.pageDeclarations,
+    routes,
+  }).paths;
 }
 
 export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
@@ -131,12 +164,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
         root: ctx.root,
       }),
     ]);
-    const concretePages = [
-        ...manifest.routes
-          .map((route) => route.pattern)
-          .filter((pattern) => !pattern.includes("[")),
-        ...Object.values(staticPaths).flatMap((paths) => paths.map((entry) => entry.path)),
-      ],
+    const concretePages = devSitemapPaths({ config, manifest, mod, staticPaths }),
       pluginOutputs = hasBuildPlugins(config)
         ? await collectAppPluginOutputs({
             alias,
