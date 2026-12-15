@@ -116,7 +116,23 @@ for (const app of apps) {
 const sharedModuleGroups: { apps: string[]; files: string[] }[] = [
   {
     apps: ["shop", "upload", "admin", "library"],
-    files: ["server/passwords.ts"],
+    files: ["server/passwords.ts", "endpoints/me.ts"],
+  },
+  {
+    apps: ["shop", "upload", "admin", "library", "live"],
+    files: ["test/auth-helpers.ts", "test/secret-rotation.test.ts"],
+  },
+  {
+    apps: ["shop", "upload", "library"],
+    files: ["endpoints/login.ts"],
+  },
+  {
+    apps: ["shop", "upload", "library", "halls"],
+    files: ["endpoints/logout.ts"],
+  },
+  {
+    apps: ["shop", "library"],
+    files: ["server/page-cache-store.workers.ts"],
   },
 ];
 for (const group of sharedModuleGroups) {
@@ -150,7 +166,7 @@ for (const app of loginRateLimitApps.slice(1)) {
   }
 }
 
-const domHelperApps = ["catalog", "live", "shop", "upload", "admin", "library"];
+const domHelperApps = ["catalog", "live", "shop", "upload", "admin", "library", "halls"];
 const domHelperBlocks = new Map<string, { app: string; block: string }>();
 for (const app of domHelperApps) {
   const source = readAppFile(app, "test/dom-helpers.ts");
@@ -192,7 +208,7 @@ if (errors.length > 0) {
 }
 console.log(
   `app config ok: ${apps.length} apps share tsconfig.json, vite.config.ts, .gitignore and ` +
-    `package.json shape; shared auth modules agree across their apps; dom-helpers exports ` +
+    `package.json shape; shared modules agree across their apps; dom-helpers exports ` +
     `agree across ${domHelperApps.length} apps; ${interopApps.length} interop apps carry the ` +
     `standard scripts`,
 );
