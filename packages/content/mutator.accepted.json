@@ -1,7 +1,7 @@
 {
   "1bbxno9qyqf": {
     "reason": "等価: 合流後の id は重複しないため、比較が等しくなる入力が無く <= と < は同じ順序を返す",
-    "where": "src/access.ts:229:33 a.id < b.id -> a.id <= b.id"
+    "where": "src/access.ts:245:33 a.id < b.id -> a.id <= b.id"
   },
   "2b4je3te447": {
     "reason": "等価: null は Object.isFrozen(null) が真のため凍結対象に入らず、原始値と関数は typeof の条件で外れる。value !== null の変異は観測できない",

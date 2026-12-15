@@ -124,7 +124,7 @@ export function createFileObjectStore(options: FileObjectStoreOptions): ObjectSt
     },
     put: async (key, body, putOpts): Promise<StoredObject> => {
       const { bytes, contentType, metadata } = await preparePut(key, body, putOpts),
-        object = await storedObjectFor(key, bytes, contentType, metadata),
+        object = await storedObjectFor(key, bytes, { contentType, metadata }),
         objectPath = pathFor(objectsDir, key, ""),
         metaPath = pathFor(metaDir, key, ".json");
       await mkdir(dirname(objectPath), { recursive: true });

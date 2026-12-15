@@ -3,11 +3,10 @@ import {
   isMultipartBody,
   isRawOutput,
   type MultipartBody,
-  type RawOutput,
   type Segment,
 } from "@kamski-js/core";
 import { isHttpToken } from "@kamski-js/core/internal";
-import type { Schema, SchemaDescription } from "@kamski-js/validation";
+import type { Schema } from "@kamski-js/validation";
 
 import { assertResponseHeadersDeclaration } from "./declaration-checks-headers.ts";
 import {

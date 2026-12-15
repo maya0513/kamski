@@ -125,9 +125,9 @@ export async function preparePut(
 export async function storedObjectFor(
   key: string,
   bytes: Uint8Array,
-  contentType: string,
-  metadata: Record<string, string>,
+  options: { contentType: string; metadata: Record<string, string> },
 ): Promise<StoredObject> {
+  const { contentType, metadata } = options;
   return Object.freeze({
     contentType,
     etag: await etagOf(bytes),
@@ -163,7 +163,7 @@ export function createMemoryObjectStore(options?: { maxEntries?: number }): Obje
       ),
     put: async (key, body, putOpts): Promise<StoredObject> => {
       const { bytes, contentType, metadata } = await preparePut(key, body, putOpts),
-        object = await storedObjectFor(key, bytes, contentType, metadata);
+        object = await storedObjectFor(key, bytes, { contentType, metadata });
       if (!entries.has(key) && entries.size >= maxEntries) {
         entries.delete(String(entries.keys().next().value));
       }

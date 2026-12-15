@@ -60,14 +60,12 @@ export function array<S extends Schema<unknown>>(
       if (!Array.isArray(value)) {
         return failure(path, "not_an_array", { field: fieldName(path) });
       }
-      const length = lengthFailure(
-        path,
-        value.length,
-        minLength,
+      const length = lengthFailure(path, value.length, {
         maxLength,
-        "array_too_short",
-        "array_too_long",
-      );
+        minLength,
+        tooLong: "array_too_long",
+        tooShort: "array_too_short",
+      });
       if (length !== null) {
         return length;
       }

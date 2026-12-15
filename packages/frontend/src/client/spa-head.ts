@@ -114,7 +114,12 @@ export function resolveTitle(
   props: Record<string, unknown>,
   fallback: string,
 ): string {
-  return resolveTitleValue(mod.page?.title, props, String(props.pathname), fallback);
+  return resolveTitleValue({
+    fallback,
+    pattern: String(props.pathname),
+    props,
+    title: mod.page?.title,
+  });
 }
 
 export function resolveMeta(
@@ -122,5 +127,5 @@ export function resolveMeta(
   props: Record<string, unknown>,
   pattern: string,
 ): PageMeta | undefined {
-  return resolveMetaValue(mod.page?.meta, props, pattern, true);
+  return resolveMetaValue({ meta: mod.page?.meta, pattern, props, validateDeclaredObject: true });
 }

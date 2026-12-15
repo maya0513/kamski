@@ -121,7 +121,7 @@ async function runEndpointChecked(
       params: raw.params,
       query: () => raw.query,
     });
-  let {issues} = parts;
+  let { issues } = parts;
   const bodyOutcome = await readBodyValue(spec.body, raw.request, run);
   if (bodyOutcome.response !== undefined) {
     return bodyOutcome.response;

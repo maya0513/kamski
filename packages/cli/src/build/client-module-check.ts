@@ -267,9 +267,10 @@ function walk(node: AstNode, context: Frame): void {
 
 type ParseSync = (code: string, options: Record<string, unknown>) => { program: AstNode } | null;
 
-const loadParseSync = lazy(
-  async (): Promise<ParseSync> => (await import("@babel/core")).parseSync as unknown as ParseSync,
-);
+const loadParseSync = lazy(async (): Promise<ParseSync> => {
+  const babel = await import("@babel/core");
+  return babel.parseSync as unknown as ParseSync;
+});
 
 function parseProgram(parseSync: ParseSync, code: string, id: string): AstNode {
   try {

@@ -7,7 +7,6 @@ import { contentSecurityPolicy, generateCspNonce } from "./csp.ts";
 import { htmlHeaders, redirectHeaders, textHeaders } from "./security-headers.ts";
 import type { RuntimeRendered, RuntimeRenderResult } from "./runtime-result.ts";
 import { alternateHrefs, localizePath, splitLocalePath } from "@kamski-js/i18n";
-import { errorMessage } from "@kamski-js/core/internal";
 
 export interface PageResponseOptions {
   config: KamskiConfig;
@@ -30,7 +29,7 @@ export interface PageRenderer {
   ): Promise<RuntimeRenderResult>;
 }
 
-export const errorFallbackText = errorMessage;
+export { errorMessage as errorFallbackText } from "@kamski-js/core/internal";
 
 export function textResponse(status: number, body: string): Response {
   return new Response(body, { headers: textHeaders(), status });

@@ -143,17 +143,17 @@ function checkLocaleDictionary(args: {
     }
   }
   for (const key of Object.keys(dictionary).toSorted()) {
-    if (defaultDictionary[key] !== undefined) {
-      continue;
-    }
-    if (isFrameworkMessageKey(key)) {
-      if (config.messageFormat === "icu") {
-        parseIcuMessage(dictionary[key] as string);
+    const entry = dictionary[key];
+    if (defaultDictionary[key] === undefined && entry !== undefined) {
+      if (isFrameworkMessageKey(key)) {
+        if (config.messageFormat === "icu") {
+          parseIcuMessage(entry);
+        }
+      } else {
+        notes.push(
+          `kamski i18n: message ${JSON.stringify(key)} for locale ${locale} has no ${config.defaultLocale} counterpart and is unused`,
+        );
       }
-    } else {
-      notes.push(
-        `kamski i18n: message ${JSON.stringify(key)} for locale ${locale} has no ${config.defaultLocale} counterpart and is unused`,
-      );
     }
   }
 }

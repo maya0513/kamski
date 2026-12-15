@@ -1,15 +1,10 @@
 import { DECLARED_ERROR_HEADER } from "@kamski-js/core";
-import type { Schema } from "@kamski-js/validation";
 import {
   normalizedResponseHeaders,
   type NormalizedResponseHeaders,
 } from "../endpoints/declaration-checks-headers.ts";
-import { isRawOutput, type RawOutput } from "../endpoints/endpoint.ts";
-import type {
-  DeclaredResponses,
-  Requirement,
-  ResponseHeadersDeclaration,
-} from "../endpoints/requirements.ts";
+import { isRawOutput } from "../endpoints/endpoint.ts";
+import type { DeclaredResponses, Requirement } from "../endpoints/requirements.ts";
 import { schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
 
 export interface OpenApiResponseHeader {

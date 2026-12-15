@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { assertPositiveInteger } from "../src/assert.ts";
 import { isHttpToken } from "../src/http-token.ts";
+import { errorMessage, unknownKeyOf } from "../src/error.ts";
 import { isRecord } from "../src/record.ts";
 
 describe("isRecord", () => {
@@ -33,5 +34,19 @@ describe("assertPositiveInteger", () => {
         assertPositiveInteger("limit", value);
       }).toThrow("limit must be a positive integer");
     }
+  });
+});
+
+describe("errorMessage and unknownKeyOf", () => {
+  it("reads Error messages and stringifies other values", () => {
+    expect(errorMessage(new Error("boom"))).toBe("boom");
+    expect(errorMessage("plain")).toBe("plain");
+    expect(errorMessage(42)).toBe("42");
+  });
+
+  it("finds the first unknown key for set and array known lists", () => {
+    expect(unknownKeyOf({ a: 1, b: 2 }, new Set(["a"]))).toBe("b");
+    expect(unknownKeyOf({ a: 1 }, ["a"])).toBeUndefined();
+    expect(unknownKeyOf({ a: 1, c: 3 }, ["a"])).toBe("c");
   });
 });

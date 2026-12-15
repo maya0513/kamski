@@ -116,12 +116,13 @@ export type PageTitleDeclaration =
   | ((props: Record<string, unknown>) => string)
   | undefined;
 
-export function resolveTitleValue(
-  title: PageTitleDeclaration,
-  props: Record<string, unknown>,
-  pattern: string,
-  fallback: string,
-): string {
+export function resolveTitleValue(args: {
+  title: PageTitleDeclaration;
+  props: Record<string, unknown>;
+  pattern: string;
+  fallback: string;
+}): string {
+  const { fallback, pattern, props, title } = args;
   if (title === undefined) {
     return fallback;
   }
@@ -137,12 +138,13 @@ export type PageMetaDeclarationValue =
   | ((props: Record<string, unknown>) => PageMeta | undefined)
   | undefined;
 
-export function resolveMetaValue(
-  meta: PageMetaDeclarationValue,
-  props: Record<string, unknown>,
-  pattern: string,
-  validateDeclaredObject: boolean,
-): PageMeta | undefined {
+export function resolveMetaValue(args: {
+  meta: PageMetaDeclarationValue;
+  props: Record<string, unknown>;
+  pattern: string;
+  validateDeclaredObject: boolean;
+}): PageMeta | undefined {
+  const { meta, pattern, props, validateDeclaredObject } = args;
   if (meta === undefined) {
     return undefined;
   }

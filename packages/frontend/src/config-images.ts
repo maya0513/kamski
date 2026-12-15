@@ -14,7 +14,8 @@ function validateImageFormats(formats: unknown): ("avif" | "webp")[] | undefined
   if (!Array.isArray(formats)) {
     throw new TypeError('kamski config: images.formats must be an array such as ["avif", "webp"]');
   }
-  const seen = new Set<unknown>();
+  const seen = new Set<unknown>(),
+    validated: ("avif" | "webp")[] = [];
   for (const format of formats) {
     if (format !== "avif" && format !== "webp") {
       throw new Error(
@@ -25,8 +26,9 @@ function validateImageFormats(formats: unknown): ("avif" | "webp")[] | undefined
       throw new Error(`kamski config: images.formats must not repeat a format: ${format}`);
     }
     seen.add(format);
+    validated.push(format);
   }
-  return [...formats] as ("avif" | "webp")[];
+  return validated;
 }
 
 function validateRemoteImages(remote: unknown): Record<string, string> | undefined {
@@ -34,6 +36,7 @@ function validateRemoteImages(remote: unknown): Record<string, string> | undefin
     return undefined;
   }
   assertConfigRecord("images.remote", remote);
+  const validated: Record<string, string> = {};
   for (const [name, url] of Object.entries(remote)) {
     if (
       name.startsWith("/") ||
@@ -64,8 +67,9 @@ function validateRemoteImages(remote: unknown): Record<string, string> | undefin
         `kamski config: images.remote["${name}"] must not contain credentials or a fragment`,
       );
     }
+    validated[name] = url;
   }
-  return { ...remote } as Record<string, string>;
+  return validated;
 }
 
 function validateWidths(widths: unknown): number[] | undefined {
@@ -78,20 +82,25 @@ function validateWidths(widths: unknown): number[] | undefined {
   if (widths.length > 16) {
     throw new Error("kamski config: images.widths must contain at most 16 entries");
   }
+  const validated: number[] = [];
   for (const width of widths) {
     if (typeof width !== "number" || !Number.isInteger(width) || width <= 0 || width > 8192) {
-      throw new Error(`kamski config: images.widths must be positive integers: ${width}`);
+      throw new Error(`kamski config: images.widths must be positive integers: ${String(width)}`);
     }
+    validated.push(width);
   }
-  return [...widths] as number[];
+  return validated;
 }
 
 function validateQuality(quality: unknown): number | undefined {
-  if (
-    quality !== undefined &&
-    (typeof quality !== "number" || !Number.isInteger(quality) || quality < 1 || quality > 100)
-  ) {
-    throw new Error(`kamski config: images.quality must be an integer from 1 to 100: ${quality}`);
+  if (quality === undefined) {
+    return undefined;
+  }
+  if (typeof quality !== "number" || !Number.isInteger(quality) || quality < 1 || quality > 100) {
+    const shown: unknown = quality;
+    throw new Error(
+      `kamski config: images.quality must be an integer from 1 to 100: ${String(shown)}`,
+    );
   }
   return quality;
 }

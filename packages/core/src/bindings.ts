@@ -9,13 +9,14 @@ export interface KvNamespaceLike {
   delete(key: string): Promise<void>;
 }
 
+type BindingGuard<T> = (value: unknown) => value is T;
+
 function binding<T>(
   env: unknown,
   name: string,
-  kind: string,
-  configKey: string,
-  guard: (value: unknown) => value is T,
+  spec: { kind: string; configKey: string; guard: BindingGuard<T> },
 ): T {
+  const { configKey, guard, kind } = spec;
   const value = isRecord(env) ? env[name] : undefined;
   if (!guard(value)) {
     throw new Error(
@@ -41,11 +42,11 @@ function isKvNamespace(value: unknown): value is KvNamespaceLike {
 }
 
 export function d1Binding(env: unknown, name: string): D1DatabaseLike {
-  return binding(env, name, "d1", "d1Bindings", isD1Database);
+  return binding(env, name, { configKey: "d1Bindings", guard: isD1Database, kind: "d1" });
 }
 
 export function kvBinding(env: unknown, name: string): KvNamespaceLike {
-  return binding(env, name, "kv", "kvBindings", isKvNamespace);
+  return binding(env, name, { configKey: "kvBindings", guard: isKvNamespace, kind: "kv" });
 }
 
 function isR2Bucket(value: unknown): value is R2BucketLike {
@@ -60,7 +61,7 @@ function isR2Bucket(value: unknown): value is R2BucketLike {
 }
 
 export function r2Binding(env: unknown, name: string): R2BucketLike {
-  return binding(env, name, "r2", "r2Bindings", isR2Bucket);
+  return binding(env, name, { configKey: "r2Bindings", guard: isR2Bucket, kind: "r2" });
 }
 
 function isQueueBinding(value: unknown): value is QueueBindingLike {
@@ -68,5 +69,5 @@ function isQueueBinding(value: unknown): value is QueueBindingLike {
 }
 
 export function queueBinding(env: unknown, name: string): QueueBindingLike {
-  return binding(env, name, "queue", "queueBindings", isQueueBinding);
+  return binding(env, name, { configKey: "queueBindings", guard: isQueueBinding, kind: "queue" });
 }

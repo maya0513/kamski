@@ -257,6 +257,9 @@ describe("resolveConfig cloudflare", () => {
     expect(
       resolveConfig({ cloudflare: { crons: ["0  * * * *"], queueBindings: ["JOBS"] } }).cloudflare,
     ).toEqual({ crons: ["0 * * * *"], queueBindings: ["JOBS"] });
+    expect(resolveConfig({ cloudflare: { r2Bindings: ["FILES"] } }).cloudflare).toEqual({
+      r2Bindings: ["FILES"],
+    });
     expect(() => resolveConfig({ cloudflare: { queueBindings: ["1BAD"] } })).toThrow(
       "cloudflare.queueBindings entries must be binding names",
     );

@@ -71,8 +71,10 @@ export function wrapCsrfRequirement<T>(
   return Object.freeze({
     ...defineRequirement(
       "csrf",
-      async (request, ctx, [session]): Promise<RequirementResult<true>> =>
-        resolve(request, ctx, session),
+      async (request, ctx, [session]): Promise<RequirementResult<true>> => {
+        const result = await resolve(request, ctx, session);
+        return result;
+      },
       {
         deps: [sessionReq],
         openapi: CSRF_REQUIREMENT_OPENAPI,
@@ -108,7 +110,10 @@ export function wrapSessionRequirement<T>(
   return Object.freeze({
     ...defineRequirement<SessionContext<T>, unknown>(
       "session",
-      async (request, ctx) => resolve(request, ctx),
+      async (request, ctx) => {
+        const result = await resolve(request, ctx);
+        return result;
+      },
       { openapi: SESSION_REQUIREMENT_OPENAPI },
     ),
     kamskiCookieName: cookieName,

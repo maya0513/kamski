@@ -41,7 +41,7 @@
   },
   "1gkm2jwacc2": {
     "reason": "等価: clientPage が true のとき navigationSpread が常に空を返すため、navigationOf の clientPage 判定は出力に現れない",
-    "where": "src/routing/page-response.ts:48:22 true -> false"
+    "where": "src/routing/page-response.ts:45:22 true -> false"
   },
   "1h138zejtab": {
     "reason": "等価: ルート表は固定であり、router は決定的に再計算できるためキャッシュの有無は観測できない",
@@ -153,7 +153,7 @@
   },
   "ax6kcwgonl": {
     "reason": "等価: clientPage が true のとき navigationSpread が常に空を返すため、navigationOf の clientPage 判定は出力に現れない",
-    "where": "src/routing/page-response.ts:48:7 clientPage === true -> false"
+    "where": "src/routing/page-response.ts:45:7 clientPage === true -> false"
   },
   "bzgldmx4nv": {
     "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
@@ -186,10 +186,6 @@
   "i2lokj6f62": {
     "reason": "等価: compareSegments の追加反復では両セグメントとも undefined でランク差は 0 のため、比較結果は変わらない",
     "where": "src/routing/router.ts:280:19 i < len -> i <= len"
-  },
-  "j5n5uxct7g": {
-    "reason": "等価: lint のための await で、除去しても解決・拒否の結果は同じ",
-    "where": "src/client/server-client.ts:86:7 await Promise.resolve() -> Promise.resolve()"
   },
   "k52vf93fz6": {
     "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",

@@ -1,9 +1,8 @@
 import type { SchemaDescription } from "./description.ts";
-import {
-  validationMessage,
-  type ValidationMessageCode,
-  type ValidationMessageParams,
-} from "./messages.ts";
+import type { ValidationMessageParams } from "./messages.ts";
+import { failure, fieldName, lengthFailure } from "./issue.ts";
+
+export { failure, fieldName, issueFor, lengthFailure } from "./issue.ts";
 
 export type { SchemaDescription } from "./description.ts";
 
@@ -89,39 +88,6 @@ export function makeSchema<T, I = T>(
   };
 }
 
-export function issueFor(
-  path: readonly PathSegment[],
-  code: ValidationMessageCode,
-  params: ValidationMessageParams,
-): Issue {
-  return { path: [...path], code, message: validationMessage(code, params), params };
-}
-
-export function failure(
-  path: readonly PathSegment[],
-  code: ValidationMessageCode,
-  params: ValidationMessageParams,
-): Result<never> {
-  return { ok: false, issues: [issueFor(path, code, params)] };
-}
-
-export function lengthFailure(
-  path: readonly PathSegment[],
-  length: number,
-  minLength: number | undefined,
-  maxLength: number | undefined,
-  tooShort: ValidationMessageCode,
-  tooLong: ValidationMessageCode,
-): Result<never> | null {
-  if (minLength !== undefined && length < minLength) {
-    return failure(path, tooShort, { field: fieldName(path), minLength });
-  }
-  if (maxLength !== undefined && length > maxLength) {
-    return failure(path, tooLong, { field: fieldName(path), maxLength });
-  }
-  return null;
-}
-
 export function setOwn(record: Record<string, unknown>, key: string, value: unknown): void {
   if (key === "__proto__") {
     Object.defineProperty(record, key, {
@@ -149,11 +115,6 @@ export function appendIssues(issues: Issue[] | null, next: readonly Issue[]): Is
     added += 1;
   }
   return merged;
-}
-
-export function fieldName(path: readonly PathSegment[]): string {
-  const last = path.at(-1);
-  return last === undefined ? "value" : String(last);
 }
 
 export interface StringOptions {
@@ -203,14 +164,12 @@ export function string(options: StringOptions = {}): Schema<string> {
       if (typeof value !== "string") {
         return failure(path, "not_a_string", { field: fieldName(path) });
       }
-      const length = lengthFailure(
-        path,
-        value.length,
-        minLength,
+      const length = lengthFailure(path, value.length, {
         maxLength,
-        "string_too_short",
-        "string_too_long",
-      );
+        minLength,
+        tooLong: "string_too_long",
+        tooShort: "string_too_short",
+      });
       if (length !== null) {
         return length;
       }

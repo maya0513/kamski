@@ -13,17 +13,18 @@ const RESERVED_BINDING_NAMES = new Set(["ASSETS", "__proto__", "constructor", "p
 
 function validateBindingNames(
   label: "kvBindings" | "d1Bindings" | "r2Bindings" | "queueBindings",
-  names: readonly string[] | undefined,
+  names: unknown,
   taken: ReadonlySet<string>,
-): Set<string> {
+): { seen: Set<string>; values: string[] | undefined } {
   if (names !== undefined && !Array.isArray(names)) {
     throw new Error(`kamski config: cloudflare.${label} must be an array`);
   }
-  const seen = new Set<string>();
+  const seen = new Set<string>(),
+    values: string[] = [];
   for (const name of names ?? []) {
     if (typeof name !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) {
       throw new Error(
-        `kamski config: cloudflare.${label} entries must be binding names (letters, digits, and underscores, not starting with a digit): ${name}`,
+        `kamski config: cloudflare.${label} entries must be binding names (letters, digits, and underscores, not starting with a digit): ${String(name)}`,
       );
     }
     if (RESERVED_BINDING_NAMES.has(name)) {
@@ -40,51 +41,53 @@ function validateBindingNames(
       );
     }
     seen.add(name);
+    values.push(name);
   }
-  return seen;
+  return { seen, values: names === undefined ? undefined : values };
+}
+
+function validateCrons(value: unknown): string[] | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (!Array.isArray(value)) {
+    throw new TypeError("kamski config: cloudflare.crons must be an array");
+  }
+  const crons = value.map((cron) => {
+    try {
+      if (typeof cron !== "string") {
+        throw new TypeError("cron expression must be a string");
+      }
+      return assertCronExpression(cron);
+    } catch (error) {
+      throw new Error(`kamski config: cloudflare.crons entry is invalid: ${errorMessage(error)}`, {
+        cause: error,
+      });
+    }
+  });
+  if (new Set(crons).size !== crons.length) {
+    throw new Error("kamski config: cloudflare.crons contains a duplicate");
+  }
+  return crons;
 }
 
 export function validateCloudflare(value: unknown): NonNullable<KamskiConfig["cloudflare"]> {
   assertConfigRecord("cloudflare", value);
   assertConfigKnownKeys("cloudflare.", value, CLOUDFLARE_KEYS);
-  const kvBindings = value.kvBindings as string[] | undefined,
-    d1Bindings = value.d1Bindings as string[] | undefined,
-    r2Bindings = value.r2Bindings as string[] | undefined,
-    queueBindings = value.queueBindings as string[] | undefined;
-  const kvNames = validateBindingNames("kvBindings", kvBindings, new Set()),
-    d1Names = validateBindingNames("d1Bindings", d1Bindings, kvNames),
-    r2Names = validateBindingNames("r2Bindings", r2Bindings, new Set([...kvNames, ...d1Names]));
-  validateBindingNames(
-    "queueBindings",
-    queueBindings,
-    new Set([...kvNames, ...d1Names, ...r2Names]),
-  );
-  let crons: string[] | undefined;
-  if (value.crons !== undefined) {
-    if (!Array.isArray(value.crons)) {
-      throw new TypeError("kamski config: cloudflare.crons must be an array");
-    }
-    crons = value.crons.map((cron) => {
-      try {
-        return assertCronExpression(cron as string);
-      } catch (error) {
-        throw new Error(
-          `kamski config: cloudflare.crons entry is invalid: ${errorMessage(error)}`,
-          {
-            cause: error,
-          },
-        );
-      }
-    });
-    if (new Set(crons).size !== crons.length) {
-      throw new Error("kamski config: cloudflare.crons contains a duplicate");
-    }
-  }
+  const kv = validateBindingNames("kvBindings", value.kvBindings, new Set()),
+    d1 = validateBindingNames("d1Bindings", value.d1Bindings, kv.seen),
+    r2 = validateBindingNames("r2Bindings", value.r2Bindings, new Set([...kv.seen, ...d1.seen])),
+    queue = validateBindingNames(
+      "queueBindings",
+      value.queueBindings,
+      new Set([...kv.seen, ...d1.seen, ...r2.seen]),
+    ),
+    crons = validateCrons(value.crons);
   return {
     ...(crons === undefined ? {} : { crons }),
-    ...(d1Bindings === undefined ? {} : { d1Bindings: [...d1Bindings] }),
-    ...(kvBindings === undefined ? {} : { kvBindings: [...kvBindings] }),
-    ...(queueBindings === undefined ? {} : { queueBindings: [...queueBindings] }),
-    ...(r2Bindings === undefined ? {} : { r2Bindings: [...r2Bindings] }),
+    ...(d1.values === undefined ? {} : { d1Bindings: d1.values }),
+    ...(kv.values === undefined ? {} : { kvBindings: kv.values }),
+    ...(queue.values === undefined ? {} : { queueBindings: queue.values }),
+    ...(r2.values === undefined ? {} : { r2Bindings: r2.values }),
   };
 }

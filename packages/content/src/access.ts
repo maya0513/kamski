@@ -110,6 +110,52 @@ function indexEntries(
   return { first, index };
 }
 
+function typedEntries<Defs extends CollectionsDefinition, Name extends CollectionNameOf<Defs>>(
+  entries: readonly RuntimeEntry[],
+): readonly CollectionEntry<Defs, Name>[] {
+  return entries as readonly CollectionEntry<Defs, Name>[];
+}
+
+function typedSearch<Defs extends CollectionsDefinition, Name extends CollectionNameOf<Defs>>(
+  results: readonly SearchResult<RuntimeEntry>[],
+): readonly SearchResult<CollectionEntry<Defs, Name>>[] {
+  return results as unknown as readonly SearchResult<CollectionEntry<Defs, Name>>[];
+}
+
+function typedEntry<Defs extends CollectionsDefinition, Name extends CollectionNameOf<Defs>>(
+  entry: RuntimeEntry | undefined,
+): CollectionEntry<Defs, Name> | undefined {
+  return entry as CollectionEntry<Defs, Name> | undefined;
+}
+
+interface ParsedCollections {
+  byId: Map<string, ReturnType<typeof indexEntries>>;
+  collections: Map<string, readonly RuntimeEntry[]>;
+  localizedNames: Set<string>;
+}
+
+function parseCollections(data: unknown): ParsedCollections {
+  if (!isRecord(data)) {
+    throw new Error("kamski content: generated content data must be an object");
+  }
+  const collections = new Map<string, readonly RuntimeEntry[]>(),
+    localizedNames = new Set<string>(),
+    byId = new Map<string, ReturnType<typeof indexEntries>>();
+  for (const name of Object.keys(data)) {
+    const value: unknown = data[name];
+    if (!Array.isArray(value)) {
+      throw new TypeError(`kamski content: collection "${name}" data must be an array of entries`);
+    }
+    const entries = value.map((entry) => assertEntry(name, entry));
+    collections.set(name, Object.freeze(entries));
+    if (entries.some((entry) => entry.locale !== undefined)) {
+      localizedNames.add(name);
+    }
+    byId.set(name, indexEntries(name, entries));
+  }
+  return { byId, collections, localizedNames };
+}
+
 export interface ContentAccessOptions {
   locales?: readonly string[];
   defaultLocale?: string;
@@ -121,28 +167,8 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
   data: unknown,
   options?: ContentAccessOptions,
 ): ContentAccess<Defs> {
-  if (!isRecord(data)) {
-    throw new Error("kamski content: generated content data must be an object");
-  }
-  const collections = new Map<string, readonly RuntimeEntry[]>();
-  const localizedCollections = new Map<string, readonly RuntimeEntry[]>();
-  const localizedNames = new Set<string>();
-  const byId = new Map<string, ReturnType<typeof indexEntries>>();
-  for (const name of Object.keys(data)) {
-    const value: unknown = data[name];
-    if (!Array.isArray(value)) {
-      throw new TypeError(`kamski content: collection "${name}" data must be an array of entries`);
-    }
-    const entries: RuntimeEntry[] = [];
-    for (const entry of value) {
-      entries.push(assertEntry(name, entry));
-    }
-    collections.set(name, Object.freeze(entries));
-    if (entries.some((entry) => entry.locale !== undefined)) {
-      localizedNames.add(name);
-    }
-    byId.set(name, indexEntries(name, entries));
-  }
+  const { byId, collections, localizedNames } = parseCollections(data),
+    localizedCollections = new Map<string, readonly RuntimeEntry[]>();
   const unknownCollection = (name: string): Error => {
     const knownNames = [...collections.keys()].join(", ");
     return new Error(
@@ -191,16 +217,6 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
     }
     return undefined;
   };
-  const typedEntries = <Name extends CollectionNameOf<Defs>>(
-    entries: readonly RuntimeEntry[],
-  ): readonly CollectionEntry<Defs, Name>[] => entries as readonly CollectionEntry<Defs, Name>[];
-  const typedSearch = <Name extends CollectionNameOf<Defs>>(
-    results: readonly SearchResult<RuntimeEntry>[],
-  ): readonly SearchResult<CollectionEntry<Defs, Name>>[] =>
-    results as unknown as readonly SearchResult<CollectionEntry<Defs, Name>>[];
-  const typedEntry = <Name extends CollectionNameOf<Defs>>(
-    entry: RuntimeEntry | undefined,
-  ): CollectionEntry<Defs, Name> | undefined => entry as CollectionEntry<Defs, Name> | undefined;
   return {
     getCollection<Name extends CollectionNameOf<Defs>>(
       name: Name,
@@ -209,12 +225,12 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
       const entries = entriesOf(name);
       const wanted = effectiveLocale(locale);
       if (wanted === undefined || !localizedNames.has(name)) {
-        return typedEntries<Name>(entries);
+        return typedEntries<Defs, Name>(entries);
       }
       const cacheKey = `${name}\0${wanted}`;
       const cached = localizedCollections.get(cacheKey);
       if (cached !== undefined) {
-        return typedEntries<Name>(cached);
+        return typedEntries<Defs, Name>(cached);
       }
       const selected = entries.filter((entry) => entry.locale === wanted);
       let result: readonly RuntimeEntry[] = Object.freeze(selected);
@@ -230,14 +246,14 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
         );
       }
       localizedCollections.set(cacheKey, result);
-      return typedEntries<Name>(result);
+      return typedEntries<Defs, Name>(result);
     },
     getEntry<Name extends CollectionNameOf<Defs>>(
       name: Name,
       id: string,
       locale?: string,
     ): CollectionEntry<Defs, Name> | undefined {
-      return typedEntry<Name>(findEntry(name, id, locale));
+      return typedEntry<Defs, Name>(findEntry(name, id, locale));
     },
     searchCollection<Name extends CollectionNameOf<Defs>>(
       name: Name,
@@ -255,7 +271,7 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
           wanted === undefined || !localizedNames.has(name)
             ? entriesOf(name)
             : entriesOf(name).filter((entry) => entry.locale === wanted);
-      return typedSearch<Name>(searchEntries(pool, query, fields));
+      return typedSearch<Defs, Name>(searchEntries(pool, query, fields));
     },
     resolveReference<Name extends CollectionNameOf<Defs>>(
       reference: Reference<Name>,
@@ -276,7 +292,7 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
           `kamski content: reference to collection "${reference.collection}" id ${JSON.stringify(reference.id)} has no entry`,
         );
       }
-      return typedEntry<Name>(entry) as CollectionEntry<Defs, Name>;
+      return typedEntry<Defs, Name>(entry) as CollectionEntry<Defs, Name>;
     },
   };
 }

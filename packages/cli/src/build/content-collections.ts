@@ -105,9 +105,10 @@ interface MarkdownModule {
   renderMarkdown: typeof renderMarkdownType;
 }
 
-const markdownModule = lazy(
-   async (): Promise<MarkdownModule> => import("@kamski-js/frontend/internal/markdown"),
-);
+const markdownModule = lazy(async (): Promise<MarkdownModule> => {
+  const markdown = await import("@kamski-js/frontend/internal/markdown");
+  return markdown;
+});
 
 async function readEntry(args: {
   root: string;

@@ -63,19 +63,23 @@ function compileMessage(template: string): MessagePart[] {
   return parts;
 }
 
-const compiledMessages = Object.fromEntries(
-  Object.entries(validationMessageTemplates).map(([code, template]) => [
-    code,
-    compileMessage(template),
-  ]),
-) as Record<ValidationMessageCode, MessagePart[]>;
+const compiledMessages = new Map<ValidationMessageCode, MessagePart[]>();
+
+function compiledMessage(code: ValidationMessageCode): MessagePart[] {
+  let compiled = compiledMessages.get(code);
+  if (compiled === undefined) {
+    compiled = compileMessage(validationMessageTemplates[code]);
+    compiledMessages.set(code, compiled);
+  }
+  return compiled;
+}
 
 export function validationMessage(
   code: ValidationMessageCode,
   params: ValidationMessageParams,
 ): string {
   let out = "";
-  for (const part of compiledMessages[code]) {
+  for (const part of compiledMessage(code)) {
     out += part.literal;
     if (part.name !== null) {
       const value = params[part.name];

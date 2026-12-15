@@ -9,7 +9,7 @@
   },
   "19ccdrvh2be": {
     "reason": "等価: 依存が無い requirement には空の依存値が渡り、条件の変異でも渡る内容は変わらない",
-    "where": "src/endpoints/dispatch-shared.ts:26:52 req.dependsOn.length > 0 -> req.dependsOn.length >= 0"
+    "where": "src/endpoints/dispatch-shared.ts:31:52 req.dependsOn.length > 0 -> req.dependsOn.length >= 0"
   },
   "1exedb6w9jz": {
     "reason": "等価: param 先頭ルートを root 候補に含めても、空パスには param セグメントが一致しないため照合結果は変わらない",
@@ -29,7 +29,7 @@
   },
   "211v9aqbr2f": {
     "reason": "等価: 依存が無い requirement には空の依存値が渡り、条件の変異でも渡る内容は変わらない",
-    "where": "src/endpoints/dispatch-shared.ts:26:52 req.dependsOn.length > 0 -> true"
+    "where": "src/endpoints/dispatch-shared.ts:31:52 req.dependsOn.length > 0 -> true"
   },
   "26bffih225p": {
     "reason": "等価: header が null のとき Number(null) は 0 で、limit が非負なら 0 > limit は偽となり、本来の return false と一致する。header がある場合は条件自体が偽で変わらない",

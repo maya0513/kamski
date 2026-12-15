@@ -7,7 +7,12 @@ export function resolvePageTitle(args: {
   props: Record<string, unknown>;
   fallback: string;
 }): string {
-  return resolveTitleValue(args.mod.title, args.props, args.pattern, args.fallback);
+  return resolveTitleValue({
+    fallback: args.fallback,
+    pattern: args.pattern,
+    props: args.props,
+    title: args.mod.title,
+  });
 }
 
 export function resolvePageMeta(args: {
@@ -15,5 +20,10 @@ export function resolvePageMeta(args: {
   mod: Pick<RouteModule, "meta">;
   props: Record<string, unknown>;
 }): PageMeta | undefined {
-  return resolveMetaValue(args.mod.meta, args.props, args.pattern, false);
+  return resolveMetaValue({
+    meta: args.mod.meta,
+    pattern: args.pattern,
+    props: args.props,
+    validateDeclaredObject: false,
+  });
 }

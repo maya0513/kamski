@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  assertClientModule,
-  clientBoundaryPlugin,
-} from "../src/build/client-boundary.ts";
+import { assertClientModule, clientBoundaryPlugin } from "../src/build/client-boundary.ts";
 import { boundaryOptions, checkBoundaryImport } from "./boundary-helpers.ts";
 
 const options = boundaryOptions;

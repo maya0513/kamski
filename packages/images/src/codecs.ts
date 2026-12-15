@@ -141,18 +141,26 @@ async function loadEmscriptenCodec(
   };
 }
 
+function emscriptenLoader(
+  packageName: string,
+  decodeWasm: string,
+  encodeWasm: string,
+): () => Promise<Codec> {
+  return async (): Promise<Codec> => {
+    const codec = await loadEmscriptenCodec(packageName, decodeWasm, encodeWasm);
+    return codec;
+  };
+}
+
 const codecLoaders: Record<ImageFormat, () => Promise<Codec>> = {
-  avif: async () =>
-    loadEmscriptenCodec("@jsquash/avif", "codec/dec/avif_dec.wasm", "codec/enc/avif_enc.wasm"),
-  jpeg: async () =>
-    loadEmscriptenCodec(
-      "@jsquash/jpeg",
-      "codec/dec/mozjpeg_dec.wasm",
-      "codec/enc/mozjpeg_enc.wasm",
-    ),
+  avif: emscriptenLoader("@jsquash/avif", "codec/dec/avif_dec.wasm", "codec/enc/avif_enc.wasm"),
+  jpeg: emscriptenLoader(
+    "@jsquash/jpeg",
+    "codec/dec/mozjpeg_dec.wasm",
+    "codec/enc/mozjpeg_enc.wasm",
+  ),
   png: loadPngCodec,
-  webp: async () =>
-    loadEmscriptenCodec("@jsquash/webp", "codec/dec/webp_dec.wasm", "codec/enc/webp_enc.wasm"),
+  webp: emscriptenLoader("@jsquash/webp", "codec/dec/webp_dec.wasm", "codec/enc/webp_enc.wasm"),
 };
 
 const codecCache = new Map<ImageFormat, Promise<Codec>>();
@@ -163,7 +171,8 @@ async function loadCodec(format: ImageFormat): Promise<Codec> {
     cached = codecLoaders[format]();
     codecCache.set(format, cached);
   }
-  return cached;
+  const codec = await cached;
+  return codec;
 }
 
 interface ResizeModule {
@@ -183,7 +192,8 @@ async function loadResize(): Promise<ResizeModule> {
     await mod.initResize(bytes);
     return mod;
   })();
-  return resizeCache;
+  const resize = await resizeCache;
+  return resize;
 }
 
 export const defaultImageTransformer: ImageTransformer = {

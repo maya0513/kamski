@@ -6,4 +6,7 @@ export interface ViteModule {
   loadConfigFromFile: typeof viteLoadConfig;
 }
 
-export const loadVite = lazy((): Promise<ViteModule> => import("vite"));
+export const loadVite = lazy(async (): Promise<ViteModule> => {
+  const vite = await import("vite");
+  return vite;
+});
