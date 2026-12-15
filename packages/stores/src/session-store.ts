@@ -18,7 +18,56 @@ export interface SessionStore<T> {
     | undefined;
 }
 
+const NOT_PLAIN: unique symbol = Symbol("kamski.notPlain");
+
+function clonePlain(value: unknown, seen: WeakMap<object, object>): unknown {
+  if (value === null || typeof value !== "object") {
+    return typeof value === "function" || typeof value === "symbol" ? NOT_PLAIN : value;
+  }
+  const hit = seen.get(value);
+  if (hit !== undefined) {
+    return hit;
+  }
+  const prototype: unknown = Object.getPrototypeOf(value),
+    isArray = Array.isArray(value);
+  if (
+    isArray ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null
+  ) {
+    return NOT_PLAIN;
+  }
+  const copy: Record<string, unknown> = isArray ? ([] as unknown as Record<string, unknown>) : {};
+  seen.set(value, copy);
+  for (const key of Object.keys(value)) {
+    const cloned = clonePlain((value as Record<string, unknown>)[key], seen);
+    if (cloned === NOT_PLAIN) {
+      return NOT_PLAIN;
+    }
+    if (key === "__proto__") {
+      Object.defineProperty(copy, key, {
+        configurable: true,
+        enumerable: true,
+        value: cloned,
+        writable: true,
+      });
+    } else {
+      copy[key] = cloned;
+    }
+  }
+  if (isArray) {
+    (copy as unknown as unknown[]).length = value.length;
+  }
+  return copy;
+}
+
 function cloneData<T>(data: T): T {
+  try {
+    const cloned = clonePlain(data, new WeakMap());
+    if (cloned !== NOT_PLAIN) {
+      return cloned as T;
+    }
+  } catch {
+    return data;
+  }
   try {
     return structuredClone(data);
   } catch {
