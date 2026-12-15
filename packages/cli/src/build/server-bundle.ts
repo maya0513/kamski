@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { Plugin } from "vite";
+import type { InlineConfig, Plugin } from "vite";
 import {
   frameworkModuleSideEffects,
   PREACT_DEDUPE,
@@ -36,7 +36,7 @@ export async function writeServerEntryTypes(args: {
   );
 }
 
-export function baseViteOptions(root: string, alias: FrameworkAlias[]): Record<string, unknown> {
+export function baseViteOptions(root: string, alias: FrameworkAlias[]): InlineConfig {
   return {
     configFile: false,
     logLevel: "warn",

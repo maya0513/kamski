@@ -5,7 +5,8 @@ import { join, resolve } from "node:path";
 import prefresh from "@prefresh/vite";
 import { createLogger, createServer as createViteServer, type ViteDevServer } from "vite";
 import { pageCacheGenerationId } from "../build/page-cache-source.ts";
-import { frameworkAlias, frameworkEntries, PREACT_DEDUPE } from "../build/framework-paths.ts";
+import { frameworkAlias, frameworkEntries } from "../build/framework-paths.ts";
+import { baseViteOptions } from "../build/server-bundle.ts";
 import { generatedImportsPlugin } from "../build/generated-imports.ts";
 import { resolveConfig } from "@kamski-js/frontend/internal/build";
 import { prepareWorkDir, restoreCloudflareState } from "../server/cloudflare-files.ts";
@@ -227,16 +228,11 @@ async function startListening(
       }
     };
     vite = await createViteServer({
+      ...baseViteOptions(root, frameworkAlias(framework, null)),
       appType: "custom",
-      configFile: false,
       customLogger: logger,
-      logLevel: "warn",
-      oxc: { jsx: { importSource: "preact", runtime: "automatic" } },
       envPrefix: [],
       plugins: [generatedImportsPlugin(root, false), await prefresh()],
-      publicDir: false,
-      resolve: { alias: frameworkAlias(framework, null), dedupe: [...PREACT_DEDUPE] },
-      root,
       server: {
         ws: { server: http },
         middlewareMode: true,
