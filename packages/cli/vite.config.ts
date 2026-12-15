@@ -47,6 +47,7 @@ export default defineConfig({
         "src/build/image-remote.ts",
       ],
       rules: {
+        "no-await-in-loop": "off",
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
       },

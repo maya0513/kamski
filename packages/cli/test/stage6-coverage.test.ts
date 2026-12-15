@@ -101,6 +101,38 @@ describe("remote image failures", () => {
       await expect(fetchRemoteImage("hero.jpg", "https://cdn.example/hero.jpg")).rejects.toThrow(
         "over the",
       );
+      globalThis.fetch = vi.fn(async () => new Response(null)) as never;
+      await expect(fetchRemoteImage("hero.jpg", "https://cdn.example/hero.jpg")).rejects.toThrow(
+        "empty body",
+      );
+      const answers = [
+        new Response(null, { headers: { location: "/moved.jpg" }, status: 302 }),
+        new Response(new Uint8Array([1, 2, 3])),
+      ];
+      globalThis.fetch = vi.fn(async () => answers.shift()) as never;
+      await expect(fetchRemoteImage("hero.jpg", "https://cdn.example/hero.jpg")).resolves.toEqual(
+        new Uint8Array([1, 2, 3]),
+      );
+      globalThis.fetch = vi.fn(
+        async () =>
+          new Response(null, {
+            headers: { location: "http://169.254.169.254/latest/meta-data" },
+            status: 302,
+          }),
+      ) as never;
+      await expect(fetchRemoteImage("hero.jpg", "https://cdn.example/hero.jpg")).rejects.toThrow(
+        "must be fetched over https",
+      );
+      globalThis.fetch = vi.fn(
+        async () => new Response(null, { headers: { location: "/again.jpg" }, status: 302 }),
+      ) as never;
+      await expect(fetchRemoteImage("hero.jpg", "https://cdn.example/hero.jpg")).rejects.toThrow(
+        "without a usable redirect",
+      );
+      globalThis.fetch = vi.fn(async () => new Response(null, { status: 302 })) as never;
+      await expect(fetchRemoteImage("hero.jpg", "https://cdn.example/hero.jpg")).rejects.toThrow(
+        "without a usable redirect",
+      );
     } finally {
       globalThis.fetch = original;
     }
