@@ -51,11 +51,11 @@ describe("copyFileWithDirs and writeTrackedFile", () => {
       target: join(root, "dist", "tracked.txt"),
       written,
     });
-    expect(recorded).toBe(join("dist", "tracked.txt"));
-    expect(written).toEqual([join("dist", "tracked.txt")]);
+    expect(recorded).toBe("dist/tracked.txt");
+    expect(written).toEqual(["dist/tracked.txt"]);
     await expect(
       writeTrackedFile({ content: "tracked", root, target: join(root, "dist", "tracked.txt") }),
-    ).resolves.toBe(join("dist", "tracked.txt"));
+    ).resolves.toBe("dist/tracked.txt");
   });
 });
 
@@ -63,6 +63,6 @@ describe("recordWritten", () => {
   it("records target paths relative to the root", () => {
     const written: string[] = [];
     recordWritten(written, "/app", ["/app/dist/a.html", "/app/dist/b.html"]);
-    expect(written).toEqual([join("dist", "a.html"), join("dist", "b.html")]);
+    expect(written).toEqual(["dist/a.html", "dist/b.html"]);
   });
 });
