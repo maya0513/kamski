@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
+import { createMemorySessionStore } from "@kamski-js/stores";
 import {
-  createMemorySessionStore,
   createSessionManager,
   type SessionManager,
   type SessionVersionOptions,

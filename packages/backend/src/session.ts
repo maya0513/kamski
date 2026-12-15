@@ -9,7 +9,8 @@ import {
   resolveSessionCookieOptions,
   type SessionSameSite,
 } from "./session-cookies.ts";
-import { sessionEntryExpired, type SessionStore } from "./session-store.ts";
+import { sessionEntryExpired } from "@kamski-js/stores/internal";
+import type { SessionStore } from "@kamski-js/stores";
 import { assertSessionVersion, createUpdateExisting, revalidateData } from "./session-version.ts";
 import {
   capRemainingMs,

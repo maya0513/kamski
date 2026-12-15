@@ -1,8 +1,5 @@
-import {
-  createMemorySessionStore,
-  createSessionManager,
-  type SessionManager,
-} from "@kamski-js/backend";
+import { createMemorySessionStore } from "@kamski-js/stores";
+import { createSessionManager, type SessionManager } from "@kamski-js/backend";
 import { h } from "preact";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { resolveConfig } from "../src/config.ts";

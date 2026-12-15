@@ -109,8 +109,6 @@ export {
   type NumberEnvVarOptions,
   type ResolvedEnv,
   type StringEnvVarOptions,
-  createMemoryObjectStore,
-  createR2ObjectStore,
   defineDeferredObjectStore,
   type DeferredObjectStore,
   type ListObjectsOptions,
@@ -147,6 +145,11 @@ export {
   nextCronTime,
   parseCron,
   type CronSchedule,
+  type D1AllResult,
+  type D1BatchResult,
+  type D1DatabaseLike,
+  type D1PreparedStatementLike,
+  type D1Value,
 } from "@kamski-js/core";
 export { generateOpenApi, type JsonSchema, type OpenApiOptions } from "./build/openapi.ts";
 
@@ -162,16 +165,6 @@ export {
 } from "./sse.ts";
 
 export {
-  createD1RateLimitStore,
-  createD1SessionStore,
-  type D1AllResult,
-  type D1BatchResult,
-  type D1DatabaseLike,
-  type D1PreparedStatementLike,
-  type D1Value,
-} from "./d1.ts";
-
-export {
   defineLoginEndpoint,
   defineLogoutEndpoint,
   defineRoleRequirement,
@@ -182,11 +175,6 @@ export {
   type LogoutEndpointOptions,
   type RoleRequirementOptions,
 } from "./auth-endpoints.ts";
-export {
-  createKvAuthStateStore,
-  createMemoryAuthStateStore,
-  type AuthStateStore,
-} from "./auth-state.ts";
 export {
   defineOAuthEndpoints,
   type OAuthEndpoints,
@@ -244,22 +232,6 @@ export {
   type SessionCookieOptions,
   type SessionSameSite,
 } from "./session-cookies.ts";
-
-export {
-  createMemorySessionStore,
-  type SessionStore,
-  type SessionStoreEntry,
-  type SessionStoreSetOptions,
-} from "./session-store.ts";
-export {
-  createMemoryRateLimitStore,
-  defineDeferredRateLimitStore,
-  type DeferredRateLimitStore,
-  type RateLimitDecision,
-  type RateLimitRecordOptions,
-  type RateLimitStore,
-  type RateLimitWindowOptions,
-} from "./rate-limit.ts";
 
 export type {
   RateLimitDeclaration,

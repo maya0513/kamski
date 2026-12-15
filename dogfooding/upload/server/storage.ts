@@ -1,4 +1,5 @@
-import { createMemoryObjectStore, type ObjectStore } from "@kamski-js/backend";
+import { createMemoryObjectStore } from "@kamski-js/stores";
+import { type ObjectStore } from "@kamski-js/backend";
 
 export function bindPhotoEnv(_env: unknown): void {}
 

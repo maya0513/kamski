@@ -1,8 +1,5 @@
-import {
-  createMemorySessionStore,
-  createSessionManager,
-  type SessionManager,
-} from "@kamski-js/backend";
+import { createMemorySessionStore } from "@kamski-js/stores";
+import { createSessionManager, type SessionManager } from "@kamski-js/backend";
 
 export type Genre = "essay" | "fiction" | "poetry";
 

@@ -157,7 +157,7 @@ export async function prepareBuildInputs(args: {
       root,
       stagingDir: join(workDir, "internal"),
     }),
-    writeFileWithDirs(join(workDir, "page-cache.ts"), pageCacheModuleSource(framework.internal)),
+    writeFileWithDirs(join(workDir, "page-cache.ts"), pageCacheModuleSource()),
     generateClientModuleEarly({
       buildBundle: async (entry, bundleOutDir) => {
         await buildServerBundle({ alias: serverAlias, entry, outDir: bundleOutDir, root });

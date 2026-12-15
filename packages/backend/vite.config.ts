@@ -62,7 +62,7 @@ export default defineConfig({
     },
     {
       // セッション保存のメモリ実装と、Promise を返すだけの委譲は非同期の契約への同期実装である。
-      files: ["src/session-store.ts", "src/session.ts", "src/session-cookies.ts"],
+      files: ["src/session.ts", "src/session-cookies.ts"],
       rules: {
         "require-await": "off",
         "typescript/require-await": "off",
@@ -77,26 +77,10 @@ export default defineConfig({
       },
     },
     {
-      // 非同期の契約への同期実装であり、読み戻す値はこのストア自身が直列化したものなので、型の表明は直列化の境界に限る。
-      files: ["src/sqlite/store.ts"],
+      files: ["src/endpoints/rate-limit.ts"],
       rules: {
         "require-await": "off",
         "typescript/require-await": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-      },
-    },
-    {
-      files: ["src/rate-limit.ts", "src/endpoints/rate-limit.ts"],
-      rules: {
-        "require-await": "off",
-        "typescript/require-await": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-      },
-    },
-    {
-      // D1/SQLite から読み戻す値はこのストア自身が直列化したものなので、型の表明は直列化の境界に限る。
-      files: ["src/d1.ts", "src/session-store.ts"],
-      rules: {
         "typescript/no-unsafe-type-assertion": "off",
       },
     },
@@ -173,7 +157,6 @@ export default defineConfig({
     "src/build/routes-bin.ts",
     "src/server/node.ts",
     "src/internal.ts",
-    "src/sqlite/store.ts",
     "src/testing.ts",
   ]),
   run: {
@@ -182,7 +165,7 @@ export default defineConfig({
       // ベンチだけ scripts に無いためここで足す。
       bench: {
         command:
-          "node bench/body.bench.ts && node bench/dispatch.bench.ts && node bench/hooks.bench.ts && node bench/openapi.bench.ts && node bench/session.bench.ts && node bench/session-store.bench.ts && node bench/sse.bench.ts",
+          "node bench/body.bench.ts && node bench/dispatch.bench.ts && node bench/hooks.bench.ts && node bench/openapi.bench.ts && node bench/session.bench.ts && node bench/sse.bench.ts",
       },
     },
   },

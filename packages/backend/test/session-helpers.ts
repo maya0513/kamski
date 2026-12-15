@@ -1,5 +1,5 @@
+import { createMemorySessionStore } from "@kamski-js/stores";
 import {
-  createMemorySessionStore,
   createSessionManager,
   defineEndpoint,
   type Endpoint,

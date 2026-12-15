@@ -53,10 +53,10 @@ const NODE_BUILTINS: ReadonlySet<string> = new Set([
 ]);
 
 const FORBIDDEN_SPECIFIERS: readonly RegExp[] = [
-  /^@kamski-js\/backend(?:\/.*)?$/u,
-  /^@kamski-js\/core\/(?:node|sqlite)(?:\/.*)?$/u,
+  /^@kamski-js\/(?:backend|stores)(?:\/.*)?$/u,
+  /^@kamski-js\/core\/node(?:\/.*)?$/u,
   /^@kamski-js\/validation\/internal(?:\/.*)?$/u,
-  /^@kamski-js\/frontend\/(?:node|sqlite|cloudflare|internal(?:\/(?!content$).*)?)$/u,
+  /^@kamski-js\/frontend\/(?:node|cloudflare|internal(?:\/(?!content$).*)?)$/u,
 ];
 
 export interface ClientBoundaryOptions {
@@ -133,10 +133,9 @@ export function clientBoundaryOptions(
     allowedPaths: string[] = [],
     backend = aliasReplacement(alias, "@kamski-js/backend"),
     frontendNode = aliasReplacement(alias, "@kamski-js/frontend/node"),
-    frontendSqlite = aliasReplacement(alias, "@kamski-js/frontend/sqlite"),
+    stores = aliasReplacement(alias, "@kamski-js/stores"),
     frontendInternal = aliasReplacement(alias, "@kamski-js/frontend/internal"),
     coreNode = aliasReplacement(alias, "@kamski-js/core/node"),
-    coreSqlite = aliasReplacement(alias, "@kamski-js/core/sqlite"),
     internalContent = aliasReplacement(alias, "@kamski-js/frontend/internal/content");
   if (backend !== null) {
     serverOnlyPaths.push(...variantPaths(dirname(backend)));
@@ -144,8 +143,8 @@ export function clientBoundaryOptions(
   if (frontendNode !== null) {
     serverOnlyPaths.push(...variantPaths(dirname(frontendNode)));
   }
-  if (frontendSqlite !== null) {
-    serverOnlyPaths.push(...variantPaths(dirname(frontendSqlite)));
+  if (stores !== null) {
+    serverOnlyPaths.push(...variantPaths(dirname(stores)));
   }
   if (frontendInternal !== null) {
     const internalDir = join(dirname(frontendInternal), "internal");
@@ -153,9 +152,6 @@ export function clientBoundaryOptions(
   }
   if (coreNode !== null) {
     serverOnlyPaths.push(...variantPaths(coreNode));
-  }
-  if (coreSqlite !== null) {
-    serverOnlyPaths.push(...variantPaths(coreSqlite));
   }
   if (internalContent !== null) {
     allowedPaths.push(...variantPaths(internalContent));
@@ -241,15 +237,14 @@ function resolvedServerOnlyReason(
     return null;
   }
   const normalized = resolved.split(sep).join("/");
-  if (normalized.includes("/@kamski-js/backend/")) {
+  if (normalized.includes("/@kamski-js/backend/") || normalized.includes("/@kamski-js/stores/")) {
     return "the resolved path is a server-only entry point";
   }
   if (/\/@kamski-js\/frontend\/(?:src|dist)\/server\//u.test(normalized)) {
     return "the framework server entry is not a browser module";
   }
   if (
-    /\/@kamski-js\/(?:core|frontend)\/(?:src|dist)\/sqlite\//u.test(normalized) ||
-    /\/@kamski-js\/core\/(?:src|dist)\/(?:node|sqlite)\./u.test(normalized) ||
+    /\/@kamski-js\/core\/(?:src|dist)\/node\./u.test(normalized) ||
     /\/@kamski-js\/frontend\/(?:src|dist)\/internal\./u.test(normalized)
   ) {
     return "the resolved path is a server-only entry point";

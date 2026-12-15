@@ -150,6 +150,7 @@ describe("scaffoldProject template contents", () => {
         "@kamski-js/backend": `^${ownVersion}`,
         "@kamski-js/core": `^${ownVersion}`,
         "@kamski-js/frontend": `^${ownVersion}`,
+        "@kamski-js/stores": `^${ownVersion}`,
         "@kamski-js/validation": `^${ownVersion}`,
         "@preact/signals": "^2.12.0",
         preact: "^11.3.0",

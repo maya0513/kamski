@@ -1,10 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { createMemorySessionStore, createSessionManager, type SessionStore } from "../src/index.ts";
-import {
-  describeSessionStoreContract,
-  type SessionStoreContractData,
-} from "./session-store-contract.ts";
+import { createMemorySessionStore, type SessionStore } from "@kamski-js/stores";
+import { createSessionManager } from "../src/index.ts";
 import {
   cookiePair,
   manager,
@@ -48,11 +45,6 @@ async function tick(): Promise<void> {
     setTimeout(resolvePromise, 20);
   });
 }
-
-describeSessionStoreContract("createMemorySessionStore", () => ({
-  cleanup: () => {},
-  store: createMemorySessionStore<SessionStoreContractData>(),
-}));
 
 describe("createSessionManager", () => {
   it("rejects a short secret", () => {

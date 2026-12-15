@@ -30,10 +30,6 @@
       "import": "./dist/server/node.js",
       "types": "./dist/server/node.d.ts"
     },
-    "./sqlite": {
-      "import": "./dist/sqlite/store.js",
-      "types": "./dist/sqlite/store.d.ts"
-    },
     "./testing": {
       "import": "./dist/testing.js",
       "types": "./dist/testing.d.ts"
@@ -48,6 +44,7 @@
   },
   "dependencies": {
     "@kamski-js/core": "workspace:*",
+    "@kamski-js/stores": "workspace:*",
     "@kamski-js/validation": "workspace:*"
   },
   "devDependencies": {

@@ -1,5 +1,6 @@
 import { v, type Schema } from "@kamski-js/validation";
-import { randomToken, type AuthStateStore } from "./auth-state.ts";
+import { randomToken } from "./auth-state.ts";
+import type { AuthStateStore } from "@kamski-js/stores";
 import {
   defineEndpoint,
   json,

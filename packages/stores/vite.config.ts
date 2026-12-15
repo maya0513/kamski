@@ -1,0 +1,84 @@
+import { defineConfig } from "vite-plus";
+import { sharedCoverage, sharedFmt, sharedLint, sharedPack } from "../../config/vite-shared.ts";
+
+export default defineConfig({
+  fmt: sharedFmt,
+  lint: sharedLint([
+    {
+      files: [
+        "src/session-store.ts",
+        "src/rate-limit-store.ts",
+        "src/auth-state-store.ts",
+        "src/object-store.ts",
+        "src/page-cache-store.ts",
+      ],
+      rules: {
+        "require-await": "off",
+        "typescript/require-await": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+        "unicorn/prefer-code-point": "off",
+      },
+    },
+    {
+      files: [
+        "src/session-store-d1.ts",
+        "src/rate-limit-store-d1.ts",
+        "src/page-cache-store-d1.ts",
+        "src/page-cache-store-kv.ts",
+        "src/auth-state-store-kv.ts",
+        "src/session-store-sqlite.ts",
+        "src/rate-limit-store-sqlite.ts",
+        "src/page-cache-store-sqlite.ts",
+        "src/object-store-r2.ts",
+      ],
+      rules: {
+        "require-await": "off",
+        "typescript/require-await": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "no-await-in-loop": "off",
+      },
+    },
+    {
+      files: ["src/object-store-file.ts"],
+      rules: {
+        "require-await": "off",
+        "typescript/require-await": "off",
+        "typescript/promise-function-async": "off",
+        "no-await-in-loop": "off",
+        "init-declarations": "off",
+      },
+    },
+  ]),
+  pack: sharedPack([
+    "src/index.ts",
+    "src/internal.ts",
+    "src/d1.ts",
+    "src/kv.ts",
+    "src/sqlite.ts",
+    "src/r2.ts",
+    "src/node.ts",
+  ]),
+  run: {
+    tasks: {
+      bench: {
+        command: "node bench/session-store.bench.ts && node bench/page-cache-store.bench.ts",
+      },
+    },
+  },
+  test: {
+    coverage: sharedCoverage(
+      ["src/**/*.ts"],
+      [
+        "src/index.ts",
+        "src/internal.ts",
+        "src/d1.ts",
+        "src/kv.ts",
+        "src/sqlite.ts",
+        "src/r2.ts",
+        "src/node.ts",
+        "src/ts-reset.d.ts",
+      ],
+    ),
+  },
+});

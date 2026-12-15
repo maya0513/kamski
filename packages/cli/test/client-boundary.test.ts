@@ -43,7 +43,10 @@ describe("assertClientImport", () => {
       check("@kamski-js/core/node");
     }).toThrow("server-only entry point");
     expect(() => {
-      check("@kamski-js/core/sqlite");
+      check("@kamski-js/stores");
+    }).toThrow("server-only entry point");
+    expect(() => {
+      check("@kamski-js/stores/sqlite");
     }).toThrow("server-only entry point");
     expect(() => {
       check("@kamski-js/frontend/node");
@@ -277,17 +280,13 @@ describe("resolved server-only paths", () => {
     { find: "@kamski-js/frontend/client", replacement: "/fw/frontend/src/client/client.ts" },
     { find: /^@kamski-js\/backend$/u, replacement: "/fw/backend/src/index.ts" },
     { find: /^@kamski-js\/frontend\/node$/u, replacement: "/fw/frontend/src/server/node.ts" },
-    {
-      find: /^@kamski-js\/frontend\/sqlite$/u,
-      replacement: "/fw/frontend/src/sqlite/store.ts",
-    },
+    { find: /^@kamski-js\/stores$/u, replacement: "/fw/stores/src/index.ts" },
     { find: /^@kamski-js\/frontend\/internal$/u, replacement: "/fw/frontend/src/internal.ts" },
     {
       find: /^@kamski-js\/frontend\/internal\/content$/u,
       replacement: "/fw/frontend/src/internal/content.ts",
     },
     { find: /^@kamski-js\/core\/node$/u, replacement: "/fw/core/src/node.ts" },
-    { find: /^@kamski-js\/core\/sqlite$/u, replacement: "/fw/core/src/sqlite.ts" },
   ];
   const derived = clientBoundaryOptions(options, alias);
 
@@ -312,7 +311,7 @@ describe("resolved server-only paths", () => {
       checkDerived("/fw/frontend/dist/server/node.js");
     }).toThrow("server-only");
     expect(() => {
-      checkDerived("/fw/frontend/dist/sqlite/store.js");
+      checkDerived("/fw/stores/dist/sqlite.js");
     }).toThrow("server-only");
     expect(() => {
       checkDerived("/fw/frontend/src/internal/build.ts");
@@ -324,7 +323,7 @@ describe("resolved server-only paths", () => {
       checkDerived("/fw/core/src/node.ts");
     }).toThrow("server-only");
     expect(() => {
-      checkDerived("/fw/core/dist/sqlite.js");
+      checkDerived("/fw/stores/src/session-store.ts");
     }).toThrow("server-only");
     expect(() => {
       checkDerived("/fw/core/src/node");
@@ -332,7 +331,7 @@ describe("resolved server-only paths", () => {
   });
 
   it("allows the internal content entry and browser framework entries", () => {
-    expect(derived.frameworkPaths).toEqual(["/fw/frontend", "/fw/backend", "/fw/core"]);
+    expect(derived.frameworkPaths).toEqual(["/fw/frontend", "/fw/backend", "/fw/stores", "/fw/core"]);
     expect(() => {
       checkDerived("/fw/frontend/src/internal/content.ts");
     }).not.toThrow();
@@ -378,13 +377,13 @@ describe("resolved server-only paths", () => {
       check("/app/node_modules/@kamski-js/backend/dist/index.js");
     }).toThrow("server-only");
     expect(() => {
-      check("/app/node_modules/@kamski-js/frontend/dist/sqlite/store.js");
+      check("/app/node_modules/@kamski-js/stores/dist/sqlite.js");
     }).toThrow("server-only");
     expect(() => {
       check("/app/node_modules/@kamski-js/core/dist/node.js");
     }).toThrow("server-only");
     expect(() => {
-      check("/app/node_modules/@kamski-js/core/src/sqlite.ts");
+      check("/app/node_modules/@kamski-js/stores/src/index.ts");
     }).toThrow("server-only");
     expect(() => {
       check("/app/node_modules/@kamski-js/frontend/dist/internal/build.js");

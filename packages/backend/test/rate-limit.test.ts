@@ -1,14 +1,13 @@
 import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import {
   createDispatcher,
-  createMemoryRateLimitStore,
   defineEndpoint,
   json,
   raw,
   setClientIp,
   type Endpoint,
-  type RateLimitStore,
 } from "../src/index.ts";
+import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
 import { entryOf } from "./dispatch-helpers.ts";
 import { cookiePair, manager } from "./session-helpers.ts";

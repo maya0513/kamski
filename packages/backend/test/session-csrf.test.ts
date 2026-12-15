@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   createDispatcher,
-  createMemorySessionStore,
   createSessionManager,
   defineEndpoint,
   defineRequirement,
   defineRoute,
-  type SessionStore,
 } from "../src/index.ts";
+import { createMemorySessionStore, type SessionStore } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
 import {
   cookiePair,

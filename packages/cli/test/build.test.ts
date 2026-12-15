@@ -77,18 +77,20 @@ describe("entry sources", () => {
 });
 
 describe("framework roots and module side effects", () => {
-  it("derives the frontend, core, and backend roots from the alias", () => {
+  it("derives the framework package roots from the alias", () => {
     const alias = frameworkAlias(frameworkEntries(), frameworkBackendPaths()),
       roots = frameworkRoots(alias);
-    expect(roots).toHaveLength(3);
+    expect(roots).toHaveLength(5);
     expect(roots.some((root) => root.endsWith(join("frontend", "src")))).toBe(true);
     expect(roots.some((root) => root.endsWith(join("core", "src")))).toBe(true);
     expect(roots.some((root) => root.endsWith(join("backend", "src")))).toBe(true);
+    expect(roots.some((root) => root.endsWith(join("validation", "src")))).toBe(true);
+    expect(roots.some((root) => root.endsWith(join("stores", "src")))).toBe(true);
   });
   it("marks only framework modules as side-effect free", () => {
     const sideEffects = frameworkModuleSideEffects([
       { find: "a", replacement: "/fw/frontend/src/client/client.ts" },
-      { find: "b", replacement: "/fw/frontend/src/sqlite/store.ts" },
+      { find: "b", replacement: "/fw/stores/src/sqlite.ts" },
       { find: "c", replacement: "/fw/core/src/index.ts" },
       { find: "d", replacement: "index" },
     ]);

@@ -1,9 +1,5 @@
-import {
-  createMemorySessionStore,
-  createSessionManager,
-  defineDeferredSessionManager,
-  resolvePreviousSecrets,
-} from "@kamski-js/backend";
+import { createMemorySessionStore } from "@kamski-js/stores";
+import { createSessionManager, defineDeferredSessionManager, resolvePreviousSecrets } from "@kamski-js/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const spec = { developmentDefault: "development-test-secret-0123456789", name: "SESSION_SECRET" };

@@ -2,10 +2,10 @@ export function pageCacheGenerationId(): string {
   return crypto.randomUUID();
 }
 
-export function pageCacheModuleSource(frameworkInternal: string): string {
+export function pageCacheModuleSource(): string {
   return [
     "// kamski build が生成するページキャッシュの共有モジュール。手で編集しないこと。",
-    `import { createMemoryPageCacheStore, type PageCacheStore } from ${JSON.stringify(frameworkInternal)};`,
+    'import { createMemoryPageCacheStore, type PageCacheStore } from "@kamski-js/stores";',
     "let pageCacheStore: PageCacheStore = createMemoryPageCacheStore();",
     "export function bindPageCacheStore(store: PageCacheStore): void {",
     "  pageCacheStore = store;",

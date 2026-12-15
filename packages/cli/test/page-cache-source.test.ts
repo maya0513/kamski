@@ -52,10 +52,10 @@ describe("pageCacheSource", () => {
 
 describe("pageCacheModuleSource", () => {
   it("produces the shared page cache module holding the store", () => {
-    expect(pageCacheModuleSource("/fw/internal.ts")).toBe(
+    expect(pageCacheModuleSource()).toBe(
       [
         "// kamski build が生成するページキャッシュの共有モジュール。手で編集しないこと。",
-        'import { createMemoryPageCacheStore, type PageCacheStore } from "/fw/internal.ts";',
+        'import { createMemoryPageCacheStore, type PageCacheStore } from "@kamski-js/stores";',
         "let pageCacheStore: PageCacheStore = createMemoryPageCacheStore();",
         "export function bindPageCacheStore(store: PageCacheStore): void {",
         "  pageCacheStore = store;",

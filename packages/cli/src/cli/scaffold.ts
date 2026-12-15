@@ -51,6 +51,7 @@ function packageJsonSource(name: string, version: string): string {
         "@kamski-js/backend": `^${version}`,
         "@kamski-js/core": `^${version}`,
         "@kamski-js/frontend": `^${version}`,
+        "@kamski-js/stores": `^${version}`,
         "@kamski-js/validation": `^${version}`,
         "@preact/signals": "^2.12.0",
         preact: "^11.3.0",

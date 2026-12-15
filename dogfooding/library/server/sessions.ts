@@ -1,8 +1,5 @@
-import {
-  createMemorySessionStore,
-  type SessionStore,
-  defineDeferredSessionManager,
-} from "@kamski-js/backend";
+import { createMemorySessionStore, type SessionStore } from "@kamski-js/stores";
+import { defineDeferredSessionManager } from "@kamski-js/backend";
 import type { Role } from "./data.ts";
 import { sessionSecretSpec } from "./secrets.ts";
 

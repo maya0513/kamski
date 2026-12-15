@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@kamski-js/backend": "workspace:*",
+    "@kamski-js/stores": "workspace:*",
     "@kamski-js/validation": "workspace:*"
   },
   "devDependencies": {

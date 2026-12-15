@@ -10,7 +10,7 @@ import {
   type Requirement,
 } from "./endpoints/endpoint.ts";
 import type { RateLimitKey, RateLimitKeyInfo, RateLimitedErrors } from "./endpoints/rate-limit.ts";
-import type { RateLimitStore } from "./rate-limit.ts";
+import type { RateLimitStore } from "@kamski-js/stores";
 import type { SessionContext, SessionManager } from "./session.ts";
 
 export interface LoginCredentials {

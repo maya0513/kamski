@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   createDispatcher,
-  createMemoryAuthStateStore,
   definePasskeyEndpoints,
   defineRequirement,
   verifyPasskeyAssertion,
   verifyPasskeyRegistration,
 } from "../src/index.ts";
+import { createMemoryAuthStateStore } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
 import { base64UrlEncode } from "../src/auth-state.ts";
 import { manager, type SessionData } from "./session-helpers.ts";

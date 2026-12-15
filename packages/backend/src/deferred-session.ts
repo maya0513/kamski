@@ -2,7 +2,7 @@ import { defineDeferred, resolvePreviousSecrets, resolveSecret, type SecretSpec 
 import { defineRequirement, type Requirement } from "./endpoints/endpoint.ts";
 import { v } from "@kamski-js/validation";
 import { resolveSessionCookieOptions } from "./session-cookies.ts";
-import type { SessionStore } from "./session-store.ts";
+import type { SessionStore } from "@kamski-js/stores";
 import {
   createSessionManager,
   CSRF_TOKEN_HEADER,

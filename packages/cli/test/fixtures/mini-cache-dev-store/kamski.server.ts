@@ -1,4 +1,5 @@
-import { defineServer, type CachedPage, type PageCacheStore } from "@kamski-js/frontend";
+import { defineServer } from "@kamski-js/frontend";
+import { type CachedPage, type PageCacheStore } from "@kamski-js/stores";
 
 interface DevStoreState {
   entries: Map<string, { tags: readonly string[]; value: unknown }>;

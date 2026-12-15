@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
+import { createMemorySessionStore, type SessionStore } from "@kamski-js/stores";
 import {
-  createMemorySessionStore,
   defineDeferred,
   defineDeferredSessionManager,
   defineDeferredSessionStore,
@@ -8,7 +8,6 @@ import {
   lookupEnv,
   resolvePreviousSecrets,
   resolveSecret,
-  type SessionStore,
 } from "../src/index.ts";
 
 interface Data {

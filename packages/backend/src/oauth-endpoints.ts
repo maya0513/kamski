@@ -1,7 +1,8 @@
 import { raw } from "@kamski-js/core";
 import { v } from "@kamski-js/validation";
 import { safeReturnPath } from "@kamski-js/core/internal";
-import { randomToken, sha256Base64Url, type AuthStateStore } from "./auth-state.ts";
+import { randomToken, sha256Base64Url } from "./auth-state.ts";
+import type { AuthStateStore } from "@kamski-js/stores";
 import { defineEndpoint, type Endpoint } from "./endpoints/endpoint.ts";
 import type { SessionManager } from "./session.ts";
 

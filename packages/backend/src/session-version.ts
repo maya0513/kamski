@@ -1,4 +1,5 @@
-import { sessionEntryExpired, type SessionStore } from "./session-store.ts";
+import { sessionEntryExpired } from "@kamski-js/stores/internal";
+import type { SessionStore } from "@kamski-js/stores";
 import type { SessionVersionOptions } from "./session.ts";
 
 export type UpdateExisting<T> = (

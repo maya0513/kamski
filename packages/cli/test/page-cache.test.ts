@@ -3,13 +3,12 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import {
   assertPageCacheStoreDeclaration,
-  cacheKeyFor,
-  createMemoryPageCacheStore,
   createPrefixedPageCacheStore,
   PageCache,
-  requestMayUseCache,
   resolvePageCacheStore,
-} from "@kamski-js/frontend/internal";
+} from "@kamski-js/stores/internal";
+import { cacheKeyFor, requestMayUseCache } from "@kamski-js/frontend/internal";
+import { createMemoryPageCacheStore } from "@kamski-js/stores";
 import { startDevServer } from "../src/dev/dev.ts";
 import { startServer, type RuntimeServer } from "@kamski-js/frontend/node";
 import { copyFixture, builtFixture } from "./fixture-helpers.ts";

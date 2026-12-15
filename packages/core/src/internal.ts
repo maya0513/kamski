@@ -27,14 +27,6 @@ export {
   type Segment,
 } from "./routing/path.ts";
 export { isRecord } from "./record.ts";
-export { earliestFromD1Batch, ExpiryTracker } from "./expiry-tracker.ts";
-export { migrateD1Schema } from "./d1-migration.ts";
-export {
-  checkSchemaVersion,
-  SCHEMA_VERSION_SELECT_SQL,
-  SCHEMA_VERSION_UPSERT_SQL,
-  SCHEMA_VERSIONS_CREATE_SQL,
-} from "./schema-version.ts";
 export {
   applyQueuedSetCookies,
   queueResponseSetCookie,

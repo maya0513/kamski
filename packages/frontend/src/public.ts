@@ -88,8 +88,6 @@ export {
   type Deferred,
   type EnvLookup,
   type SecretSpec,
-  createMemoryObjectStore,
-  createR2ObjectStore,
   defineDeferredObjectStore,
   type DeferredObjectStore,
   type ListObjectsOptions,
@@ -183,17 +181,3 @@ export {
 } from "./routing/manifest.ts";
 export { defineMiddleware, type Middleware } from "./routing/middleware.ts";
 export { defineServer, type ServerDeclaration } from "./server-declaration.ts";
-
-export {
-  createMemoryPageCacheStore,
-  type CachedPage,
-  type PageCacheSetOptions,
-  type PageCacheStore,
-  type PageCacheStoreDeclaration,
-} from "./routing/page-cache.ts";
-export { createD1PageCacheStore } from "./routing/page-cache-d1.ts";
-export {
-  createKvPageCacheStore,
-  type KvNamespaceLike,
-  type KvPageCacheStoreOptions,
-} from "./routing/page-cache-kv.ts";

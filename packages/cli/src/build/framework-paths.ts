@@ -66,14 +66,19 @@ export interface FrameworkEntries {
   coreIndex: string;
   coreInternal: string;
   coreNode: string;
-  coreSqlite: string;
   i18n: string;
   images: string;
   internal: string;
   internalContent: string;
   markdown: string;
   node: string;
-  sqlite: string;
+  stores: string;
+  storesD1: string;
+  storesInternal: string;
+  storesKv: string;
+  storesNode: string;
+  storesR2: string;
+  storesSqlite: string;
   testing: string;
   validation: string;
   validationInternal: string;
@@ -108,7 +113,6 @@ export function frameworkEntries(start: string = import.meta.dirname): Framework
     coreIndex: coreEntryFile(start, "index"),
     coreInternal: coreEntryFile(start, "internal"),
     coreNode: coreEntryFile(start, "node"),
-    coreSqlite: coreEntryFile(start, "sqlite"),
     i18n: entryFile(here, ["i18n"]),
     images: entryFile(here, ["images"]),
     index: entryFile(here, ["index"]),
@@ -116,7 +120,13 @@ export function frameworkEntries(start: string = import.meta.dirname): Framework
     internalContent: entryFile(here, ["internal", "content"]),
     markdown: entryFile(here, ["render", "markdown"]),
     node: entryFile(here, ["server", "node"]),
-    sqlite: entryFile(here, ["sqlite", "store"]),
+    stores: packageEntryFile(start, "stores", "index"),
+    storesD1: packageEntryFile(start, "stores", "d1"),
+    storesInternal: packageEntryFile(start, "stores", "internal"),
+    storesKv: packageEntryFile(start, "stores", "kv"),
+    storesNode: packageEntryFile(start, "stores", "node"),
+    storesR2: packageEntryFile(start, "stores", "r2"),
+    storesSqlite: packageEntryFile(start, "stores", "sqlite"),
     testing: entryFile(here, ["testing"]),
     validation: packageEntryFile(start, "validation", "index"),
     validationInternal: packageEntryFile(start, "validation", "internal"),
@@ -145,14 +155,19 @@ export function frameworkAlias(
       find: /^@kamski-js\/frontend\/internal\/content$/u,
       replacement: framework.internalContent,
     },
-    { find: /^@kamski-js\/frontend\/sqlite$/u, replacement: framework.sqlite },
     { find: /^@kamski-js\/frontend$/u, replacement: framework.index },
     { find: /^@kamski-js\/core\/internal$/u, replacement: framework.coreInternal },
     { find: /^@kamski-js\/core\/node$/u, replacement: framework.coreNode },
-    { find: /^@kamski-js\/core\/sqlite$/u, replacement: framework.coreSqlite },
     { find: /^@kamski-js\/core$/u, replacement: framework.coreIndex },
     { find: /^@kamski-js\/validation\/internal$/u, replacement: framework.validationInternal },
     { find: /^@kamski-js\/validation$/u, replacement: framework.validation },
+    { find: /^@kamski-js\/stores\/internal$/u, replacement: framework.storesInternal },
+    { find: /^@kamski-js\/stores\/d1$/u, replacement: framework.storesD1 },
+    { find: /^@kamski-js\/stores\/kv$/u, replacement: framework.storesKv },
+    { find: /^@kamski-js\/stores\/sqlite$/u, replacement: framework.storesSqlite },
+    { find: /^@kamski-js\/stores\/r2$/u, replacement: framework.storesR2 },
+    { find: /^@kamski-js\/stores\/node$/u, replacement: framework.storesNode },
+    { find: /^@kamski-js\/stores$/u, replacement: framework.stores },
   ];
   if (backend !== null) {
     alias.push(

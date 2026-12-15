@@ -5,10 +5,7 @@ import {
   assertLifecycle,
   isRecord,
 } from "@kamski-js/core/internal";
-import {
-  assertPageCacheStoreDeclaration,
-  type PageCacheStoreDeclaration,
-} from "./routing/page-cache.ts";
+import type { PageCacheStoreDeclaration } from "@kamski-js/stores";
 
 export interface ServerDeclaration<Ctx = Record<string, unknown>> {
   createCtx(env?: unknown): Ctx | Promise<Ctx>;
@@ -27,6 +24,23 @@ function isServerDeclaration(
   value: Record<string, unknown>,
 ): value is ServerDeclaration & Record<string, unknown> {
   return typeof value.createCtx === "function";
+}
+
+function assertPageCacheStoreDeclaration(declaration: unknown): void {
+  if (typeof declaration === "function") {
+    return;
+  }
+  if (
+    isRecord(declaration) &&
+    typeof declaration.get === "function" &&
+    typeof declaration.set === "function" &&
+    typeof declaration.invalidateTags === "function"
+  ) {
+    return;
+  }
+  throw new Error(
+    "kamski server file pageCacheStore must be a page cache store (get/set/invalidateTags) or a function returning one",
+  );
 }
 
 function assertHooksDeclaration(hooks: unknown): void {

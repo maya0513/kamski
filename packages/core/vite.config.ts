@@ -28,7 +28,7 @@ export default defineConfig({
     },
     {
       // The memory object store is a synchronous implementation of the async store contract, and the file store walks directories sequentially.
-      files: ["src/storage.ts", "src/storage-node.ts"],
+      files: ["src/storage.ts"],
       rules: {
         "require-await": "off",
         "typescript/require-await": "off",
@@ -62,7 +62,7 @@ export default defineConfig({
     },
   ]),
   // 配布する入口の一覧。package.json のサブパス export に対応する。
-  pack: sharedPack(["src/index.ts", "src/internal.ts", "src/node.ts", "src/sqlite.ts"]),
+  pack: sharedPack(["src/index.ts", "src/internal.ts", "src/node.ts"]),
   run: {
     tasks: {
       build: { command: "vp pack" },
@@ -78,7 +78,6 @@ export default defineConfig({
         "src/index.ts",
         "src/internal.ts",
         "src/node.ts",
-        "src/sqlite.ts",
         "src/ts-reset.d.ts",
         "src/body-field-shape.ts",
         "src/d1.ts",

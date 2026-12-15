@@ -110,8 +110,6 @@ export {
   type StringEnvVarOptions,
 } from "./env-declaration.ts";
 export {
-  createMemoryObjectStore,
-  createR2ObjectStore,
   defineDeferredObjectStore,
   type DeferredObjectStore,
   type ListObjectsOptions,

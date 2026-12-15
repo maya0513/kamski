@@ -1,0 +1,63 @@
+{
+  "name": "@kamski-js/stores",
+  "version": "0.14.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/maya0513/kamski.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./internal": {
+      "import": "./dist/internal.js",
+      "types": "./dist/internal.d.ts"
+    },
+    "./d1": {
+      "import": "./dist/d1.js",
+      "types": "./dist/d1.d.ts"
+    },
+    "./kv": {
+      "import": "./dist/kv.js",
+      "types": "./dist/kv.d.ts"
+    },
+    "./sqlite": {
+      "import": "./dist/sqlite.js",
+      "types": "./dist/sqlite.d.ts"
+    },
+    "./r2": {
+      "import": "./dist/r2.js",
+      "types": "./dist/r2.d.ts"
+    },
+    "./node": {
+      "import": "./dist/node.js",
+      "types": "./dist/node.d.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "check": "vp check",
+    "test": "vp test --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kamski-js/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@mizchi/mutator": "^0.5.8",
+    "@total-typescript/ts-reset": "^0.6.1",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "fast-check": "^4.11.0",
+    "mitata": "^1.0.34",
+    "typescript": "^7.0.2",
+    "vite-plus": "^1.10.0"
+  }
+}

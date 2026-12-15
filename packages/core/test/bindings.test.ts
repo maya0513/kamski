@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { d1Binding, kvBinding } from "../src/bindings.ts";
+import { d1Binding, kvBinding, r2Binding } from "../src/bindings.ts";
 
 describe("d1Binding", () => {
   it("returns the named binding from the worker env", () => {
@@ -50,6 +50,82 @@ describe("kvBinding", () => {
     ]) {
       expect(() => kvBinding(env, "PAGE_CACHE")).toThrow(
         "the PAGE_CACHE kv binding is missing from the worker env: declare cloudflare.kvBindings in kamski.config.ts",
+      );
+    }
+  });
+});
+
+describe("r2Binding", () => {
+  it("returns the named binding from the worker env", () => {
+    const bucket = {
+      delete: async () => {},
+      get: async () => null,
+      head: async () => null,
+      list: async () => ({ objects: [], truncated: false }),
+      put: async () => null,
+    };
+    expect(r2Binding({ PHOTOS: bucket }, "PHOTOS")).toBe(bucket);
+  });
+
+  it("names the missing binding and its declaration site", () => {
+    for (const env of [
+      undefined,
+      null,
+      42,
+      {},
+      { PHOTOS: { put: async () => null } },
+      {
+        PHOTOS: {
+          get: async () => null,
+          head: async () => null,
+          delete: async () => {},
+          list: async () => ({ objects: [], truncated: false }),
+        },
+      },
+      {
+        PHOTOS: {
+          put: async () => null,
+          head: async () => null,
+          delete: async () => {},
+          list: async () => ({ objects: [], truncated: false }),
+        },
+      },
+      {
+        PHOTOS: {
+          put: async () => null,
+          get: async () => null,
+          delete: async () => {},
+          list: async () => ({ objects: [], truncated: false }),
+        },
+      },
+      {
+        PHOTOS: {
+          put: async () => null,
+          get: async () => null,
+          head: async () => null,
+          list: async () => ({ objects: [], truncated: false }),
+        },
+      },
+      {
+        PHOTOS: {
+          put: async () => null,
+          get: async () => null,
+          head: async () => null,
+          delete: async () => {},
+        },
+      },
+      {
+        PHOTOS: {
+          put: 1,
+          get: async () => null,
+          head: async () => null,
+          delete: async () => {},
+          list: async () => ({ objects: [], truncated: false }),
+        },
+      },
+    ]) {
+      expect(() => r2Binding(env, "PHOTOS")).toThrow(
+        "the PHOTOS r2 binding is missing from the worker env: declare cloudflare.r2Bindings in kamski.config.ts",
       );
     }
   });

@@ -1,7 +1,7 @@
 import { DECLARED_ERROR_HEADER } from "@kamski-js/core";
 import { v } from "@kamski-js/validation";
 import { requestClientIp } from "@kamski-js/core/internal";
-import type { RateLimitDecision, RateLimitStore } from "../rate-limit.ts";
+import type { RateLimitDecision, RateLimitStore } from "@kamski-js/stores";
 import type { EndpointInput, InputOf, InputSpec } from "./endpoint.ts";
 
 export interface RateLimitKeyInfo {

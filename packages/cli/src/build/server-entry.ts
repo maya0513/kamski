@@ -78,7 +78,6 @@ function frameworkImportLines(
     "  assertRouteModuleDeclarations,",
     "  cacheKeyFor,",
     "  composePage,",
-    ...(hasServerFile && args.dev === true ? ["  createPrefixedPageCacheStore,"] : []),
     "  effectiveNavigation,",
     "  expandStaticPaths,",
     "  generateCspNonce,",
@@ -93,7 +92,6 @@ function frameworkImportLines(
     "  renderPageStream,",
     ...(modules.some((mod) => mod.markdown !== true) ? ["  routeModule,"] : []),
     "  requestMayUseCache,",
-    ...(hasServerFile ? ["  resolvePageCacheStore,"] : []),
     "  resolveLoadOutcome,",
     "  splitLocalePath,",
     "  triggerToString,",
@@ -109,7 +107,6 @@ function frameworkImportLines(
     "  type LoadOutcome,",
     "  type Middleware,",
     "  type NormalizedPageCache,",
-    "  type PageCacheStore,",
     "  type PageMessages,",
     "  type PageMeta,",
     "  type RenderedPage,",
@@ -120,6 +117,14 @@ function frameworkImportLines(
     "  type Lifecycle,",
     "  type RuntimeStreamResult,",
     `} from ${JSON.stringify(args.frameworkInternal)};`,
+    'import type { PageCacheStore } from "@kamski-js/stores";',
+    ...(hasServerFile
+      ? [
+          args.dev === true
+            ? 'import { createPrefixedPageCacheStore, resolvePageCacheStore } from "@kamski-js/stores/internal";'
+            : 'import { resolvePageCacheStore } from "@kamski-js/stores/internal";',
+        ]
+      : []),
     ...(args.pages.some((page) => page.markdown === true)
       ? [
           `import { localizedMarkdownRoute, markdownRoute } from ${JSON.stringify(args.frameworkMarkdown)};`,

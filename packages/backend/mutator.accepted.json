@@ -3,14 +3,6 @@
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
     "where": "src/session-cookies.ts:83:7 signCache.clear(); -> ;"
   },
-  "135evcubas6": {
-    "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
-    "where": "src/sqlite/store.ts:73:16 { tracker.reset(nextEarliest); } -> {}"
-  },
-  "14bn9fq9fzl": {
-    "reason": "等価: 条件付き更新後の tracker.observe は期限切れ行の sweep 時期にだけ作用し、get の期限判定は sweep に依存しないため、観測できる結果は変わらない（保持量と性能のみ）",
-    "where": "src/sqlite/store.ts:101:7 tracker.observe(expiresAt); -> ;"
-  },
   "17s76tlrsuk": {
     "reason": "等価: 上限の事前判定を外しても、または等号を含めても、正確なバイト数の判定が同じ結果を返す（性能のみ）",
     "where": "src/endpoints/body.ts:177:7 upperBytes > maxBodyBytes -> true"
@@ -31,33 +23,17 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/session-cookies.ts:22:21 /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$/u -> /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$/"
   },
-  "19070kcnx5d": {
-    "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
-    "where": "src/sqlite/store.ts:74:9 tracker.reset(nextEarliest); -> ;"
-  },
   "19ccdrvh2be": {
     "reason": "等価: 依存が無い requirement には空の依存値が渡り、条件の変異でも渡る内容は変わらない",
     "where": "src/endpoints/dispatch.ts:166:30 req.dependsOn.length > 0 -> req.dependsOn.length >= 0"
-  },
-  "1duraqzquod": {
-    "reason": "等価: 非文字列 data の早期削除を消しても、直後の JSON.parse が失敗して catch 側で同じ行を削除し undefined を返すため観測結果は変わらない",
-    "where": "src/sqlite/store.ts:41:24 { driver.close(); } -> {}"
   },
   "1exedb6w9jz": {
     "reason": "等価: param 先頭ルートを root 候補に含めても、空パスには param セグメントが一致しないため照合結果は変わらない",
     "where": "src/endpoints/dispatch-index.ts:57:11 first.kind === \"rest\" -> true"
   },
-  "1ja0anuc7j3": {
-    "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
-    "where": "src/session-store.ts:66:13 tracker.observe(entry.expiresAt); -> ;"
-  },
   "1jrgp0nxxyi": {
     "reason": "等価: rest は常に最終セグメントであり、後続のキー文字は | (124) で c (99) より大きいため、c: プレフィックスを消してもセグメント間の順序は変わらない",
     "where": "src/routing/route-table.ts:65:44 \"c:\" -> \"\""
-  },
-  "1lzowscb7lk": {
-    "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
-    "where": "src/session-store.ts:65:18 { tracker.observe(entry.expiresAt); } -> {}"
   },
   "1nxxlx0gedv": {
     "reason": "等価: リクエスト単位の検証結果メモ化は性能のみのためのもので、再検証しても同じセッション ID か null を返す",
@@ -83,10 +59,6 @@
     "reason": "等価: dot が 0 のとき接頭辞は空文字列で数字判定に落ち、dot が -1 のときはどちらの条件でも真になるため、判定結果は変わらない",
     "where": "src/session-sliding.ts:49:7 dot <= 0 -> false"
   },
-  "1vzu7rz7vw9": {
-    "reason": "等価: 条件付き更新後の tracker.observe は期限切れ行の sweep 時期にだけ作用し、get の期限判定は sweep に依存しないため、観測できる結果は変わらない（保持量と性能のみ）",
-    "where": "src/session-store.ts:113:7 tracker.observe(expiresAt); -> ;"
-  },
   "20alo96rdxj": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
     "where": "src/session-cookies.ts:85:5 signCache.set(payload, result); -> ;"
@@ -98,10 +70,6 @@
   "211v9aqbr2f": {
     "reason": "等価: 依存が無い requirement には空の依存値が渡り、条件の変異でも渡る内容は変わらない",
     "where": "src/endpoints/dispatch.ts:166:30 req.dependsOn.length > 0 -> true"
-  },
-  "22gzf1f8j3s": {
-    "reason": "等価: 非文字列 data の早期削除を消しても、直後の JSON.parse が失敗して catch 側で同じ行を削除し undefined を返すため観測結果は変わらない",
-    "where": "src/sqlite/store.ts:42:7 driver.close(); -> ;"
   },
   "23mdrt0wmwv": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
@@ -131,14 +99,6 @@
     "reason": "等価: sortKey はメソッド・パス・ファイルを含み、重複は宣言時に弾かれるため等しいキーの組は存在しない。< と <= で並び替え結果は変わらない",
     "where": "src/routing/route-table.ts:100:38 sortKey(a) < sortKey(b) -> sortKey(a) <= sortKey(b)"
   },
-  "2nyvrx3ndf": {
-    "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
-    "where": "src/sqlite/store.ts:73:11 due -> false"
-  },
-  "4jmdydj8tu": {
-    "reason": "等価: due でないときに次回 earliest を計算しても、その値は使われず observe 経路に進むため観測結果は変わらない（余分な SELECT のみ）",
-    "where": "src/sqlite/store.ts:69:13 due -> true"
-  },
   "6z1neii8nh": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
     "where": "src/session-cookies.ts:82:9 signCache.size >= SIGN_CACHE_LIMIT -> false"
@@ -151,14 +111,6 @@
     "reason": "等価: eq が区間外を指す場合、切り出した名前には区切り文字が含まれ cookie 名（トークン）と一致し得ず、eq === end も起こらないため判定は変わらない",
     "where": "src/session-cookies.ts:63:22 eq < end -> true"
   },
-  "a3uyppvofp": {
-    "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
-    "where": "src/session-store.ts:60:11 tracker.isDue(now) -> true"
-  },
-  "fd4f6b3kh5": {
-    "reason": "等価: 条件付き更新後の tracker.observe は期限切れ行の sweep 時期にだけ作用し、get の期限判定は sweep に依存しないため、観測できる結果は変わらない（保持量と性能のみ）",
-    "where": "src/d1.ts:157:7 tracker.observe(expiresAt); -> ;"
-  },
   "gahvz6nwot": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
     "where": "src/session-cookies.ts:82:45 { signCache.clear(); } -> {}"
@@ -166,10 +118,6 @@
   "gaojongih0": {
     "reason": "等価: 同一インスタンスの重複掲載は名前の重複として seenNames が必ず検出する。Requirement.name は readonly な通常プロパティで defineRequirement() が生成するため、同一インスタンスが別の名前で現れることはなく、seen による同一性判定は名前判定に包含される。seen.add を消しても判定結果は変わらない。前回全件実行での killed は無関係なテストの負荷時失敗による判定汚染で、単独再実行（--only）では Survived を確認した",
     "where": "src/endpoints/declaration-checks.ts:71:5 seen.add(req); -> ;"
-  },
-  "gft8qevsp2": {
-    "reason": "等価: sweep 前の tracker.reset を消しても earliest は過去の値のまま残り、次回も sweep が走るだけである。get の期限判定は sweep に依存しないため観測結果は変わらない",
-    "where": "src/session-store.ts:61:9 tracker.reset(null); -> ;"
   },
   "gnobx88k1s": {
     "reason": "等価: createdAt が 0 のセッションは上限がとうに過ぎており、この条件の真偽どちらでも失効として扱われる",
@@ -190,10 +138,6 @@
   "t613h7hxm6": {
     "reason": "等価: 署名者が1つでも複数用経路が同じ検証結果を返すため、観測できる結果は変わらない（性能のみ）",
     "where": "src/session-cookies.ts:129:29 { return timingSafeEqual(presented, await signers[0](payloa… -> {}"
-  },
-  "vgiin8ri8i": {
-    "reason": "等価: catch ブロックを空にしても暗黙に undefined が返り、明示的な return undefined と同じ結果になる",
-    "where": "src/session-store.ts:97:11 { return undefined; } -> {}"
   },
   "wo2rhqgy3j": {
     "reason": "等価: dot が 0 のとき接頭辞は空文字列で数字判定に落ち、dot が -1 のときはどちらの条件でも真になるため、判定結果は変わらない",

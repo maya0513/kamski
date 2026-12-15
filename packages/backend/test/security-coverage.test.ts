@@ -3,13 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { discoverEndpoints } from "../src/build/discovery.ts";
-import {
-  createDispatcher,
-  createMemorySessionStore,
-  defineEndpoint,
-  raw,
-  withResponse,
-} from "../src/index.ts";
+import { createDispatcher, defineEndpoint, raw, withResponse } from "../src/index.ts";
+import { createMemorySessionStore } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
 import {
   applyQueuedSetCookies,

@@ -1,5 +1,6 @@
 import { bench, group, run } from "mitata";
-import { PageCache, cacheKeyFor, requestMayUseCache } from "../src/routing/page-cache.ts";
+import { PageCache } from "@kamski-js/stores/internal";
+import { cacheKeyFor, requestMayUseCache } from "../src/routing/page-cache.ts";
 import type { NormalizedPageCache } from "../src/routing/load.ts";
 
 const noVary: NormalizedPageCache = { tags: [], ttlMs: 60_000, varyHeaders: [], varyQuery: [] };

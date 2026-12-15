@@ -23,8 +23,6 @@ export default defineConfig({
     "src/routing/csp.ts",
     "src/routing/load.ts",
     "src/routing/navigation.ts",
-    "src/routing/page-cache-d1.ts",
-    "src/routing/page-cache-kv.ts",
     "src/routing/page-cache.ts",
     "src/routing/page-declaration.ts",
     "src/routing/page-response.ts",
@@ -34,6 +32,5 @@ export default defineConfig({
     "src/serializer-decode.ts",
     "src/serializer-format.ts",
     "src/serializer.ts",
-    "src/sqlite/store.ts",
   ],
 });

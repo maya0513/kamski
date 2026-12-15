@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  createDispatcher,
-  createMemoryRateLimitStore,
-  dispatchRequest,
-  defineEndpoint,
-} from "../src/index.ts";
+import { createDispatcher, dispatchRequest, defineEndpoint } from "../src/index.ts";
+import { createMemoryRateLimitStore } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
 import { entryOf } from "./dispatch-helpers.ts";
 import { documentOf, makeApp, operationOf, type Operation } from "./openapi-helpers.ts";

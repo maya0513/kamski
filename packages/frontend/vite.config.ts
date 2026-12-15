@@ -7,30 +7,6 @@ export default defineConfig({
   fmt: sharedFmt,
   lint: sharedLint([
     {
-      // 非同期の契約への同期実装であり、読み戻す値はこのストア自身が直列化したものなので、型の表明は直列化の境界に限る。
-      files: [
-        "src/sqlite/store.ts",
-        "src/routing/page-cache-kv.ts",
-        "src/routing/page-cache-d1.ts",
-      ],
-      rules: {
-        "require-await": "off",
-        "typescript/require-await": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-        "no-await-in-loop": "off",
-      },
-    },
-    {
-      // メモリ実装も非同期の契約への同期実装である。
-      files: ["src/routing/page-cache.ts"],
-      rules: {
-        "require-await": "off",
-        "typescript/require-await": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-        "typescript/non-nullable-type-assertion-style": "off",
-      },
-    },
-    {
       // 生成バンドルの形は契約で固定される動的境界。応答の書き込みは順序が要るため逐次にする。
       files: ["src/server/node.ts"],
       rules: {
@@ -221,7 +197,6 @@ export default defineConfig({
     "src/server/node.ts",
     "src/server/cloudflare.ts",
     "src/testing.ts",
-    "src/sqlite/store.ts",
   ]),
   run: {
     tasks: {
@@ -230,7 +205,7 @@ export default defineConfig({
       test: { command: "vp test --coverage" },
       bench: {
         command:
-          "node bench/cloudflare.bench.ts && node bench/page-cache.bench.ts && node bench/page-cache-store.bench.ts && node bench/render.bench.ts && node bench/router.bench.ts && node bench/runtime.bench.ts && node bench/serializer.bench.ts && node bench/stream.bench.ts",
+          "node bench/cloudflare.bench.ts && node bench/page-cache.bench.ts && node bench/render.bench.ts && node bench/router.bench.ts && node bench/runtime.bench.ts && node bench/serializer.bench.ts && node bench/stream.bench.ts",
       },
     },
   },

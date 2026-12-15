@@ -44,6 +44,16 @@ describe("defineServer and assertServerDeclaration", () => {
     expect(() => assertServerDeclaration({ createCtx, pageCacheStore: 42 })).toThrow(
       "pageCacheStore must be a page cache store",
     );
+    expect(() =>
+      assertServerDeclaration({ createCtx, pageCacheStore: { get: () => null } }),
+    ).toThrow("pageCacheStore must be a page cache store");
+    const store = {
+      get: async () => null,
+      invalidateTags: async () => {},
+      set: async () => {},
+    };
+    expect(assertServerDeclaration({ createCtx, pageCacheStore: store })).toBeDefined();
+    expect(assertServerDeclaration({ createCtx, pageCacheStore: () => store })).toBeDefined();
   });
 
   it("accepts health and lifecycle declarations sharing one lifecycle", () => {

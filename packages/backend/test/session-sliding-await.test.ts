@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { createMemorySessionStore, type SessionStore } from "../src/index.ts";
+import { createMemorySessionStore, type SessionStore } from "@kamski-js/stores";
 import {
   cookiePair,
   manager,

@@ -1,4 +1,4 @@
-import { createMemoryPageCacheStore, type CachedPage } from "@kamski-js/frontend";
+import { createMemoryPageCacheStore, type CachedPage } from "@kamski-js/stores";
 import { describe, expect, it } from "vitest";
 import { bindPageCacheStore, currentPageCacheStore } from "#kamski/page-cache";
 import { call, logIn, makeApp } from "./helpers.ts";

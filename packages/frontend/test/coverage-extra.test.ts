@@ -5,13 +5,11 @@ import { streamDocumentResponse } from "../src/render/stream-document.ts";
 import { addPageRoute } from "../src/routing/manifest-pages.ts";
 import {
   assertPageCacheStoreDeclaration,
-  cacheKeyFor,
-  createMemoryPageCacheStore,
   createPrefixedPageCacheStore,
-  requestMayUseCache,
   resolvePageCacheStore,
-  type CachedPage,
-} from "../src/routing/page-cache.ts";
+} from "@kamski-js/stores/internal";
+import { cacheKeyFor, requestMayUseCache } from "../src/routing/page-cache.ts";
+import { createMemoryPageCacheStore, type CachedPage } from "@kamski-js/stores";
 import {
   errorFallbackText,
   notFoundResponse,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createMemorySessionStore, createSessionManager } from "../src/index.ts";
+import { createMemorySessionStore } from "@kamski-js/stores";
+import { createSessionManager } from "../src/index.ts";
 import { cookiePair, requestWithCookie, type SessionData as Data } from "./session-helpers.ts";
 
 const OLD_SECRET = "old-secret-old-secret-old-secret-0123";

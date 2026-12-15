@@ -4,7 +4,7 @@ import { createMemoryCtx } from "../test/memory-ctx.ts";
 import { dispatchRequest, type RouteEntry } from "../src/endpoints/dispatch.ts";
 import { defineEndpoint } from "../src/endpoints/endpoint.ts";
 import { createSessionManager } from "../src/session.ts";
-import { createMemorySessionStore } from "../src/session-store.ts";
+import { createMemorySessionStore } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
 
 const manager = createSessionManager<{ name: string }>({

@@ -9,13 +9,8 @@ import {
   writeVariantCheckFiles,
   type WorkersVariantPair,
 } from "../src/build/workers-variants.ts";
-import {
-  createMemoryPageCacheStore,
-  MAX_PAGE_CACHE_BYTES,
-  PageCache,
-  validateCachedPage,
-  type CachedPage,
-} from "@kamski-js/frontend/internal";
+import { createMemoryPageCacheStore, type CachedPage } from "@kamski-js/stores";
+import { MAX_PAGE_CACHE_BYTES, PageCache, validateCachedPage } from "@kamski-js/stores/internal";
 
 function page(title: string, bodyHtml: string, islands: CachedPage["page"]["islands"] = []) {
   return { meta: undefined, page: { bodyHtml, islands }, title };

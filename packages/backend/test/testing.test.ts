@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
+import { createMemoryRateLimitStore, createMemorySessionStore } from "@kamski-js/stores";
 import {
-  createMemoryRateLimitStore,
-  createMemorySessionStore,
   createSessionManager,
   defineEndpoint,
   multipart,

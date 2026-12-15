@@ -16,20 +16,7 @@ export {
   type LoadOutcome,
   type NormalizedPageCache,
 } from "./routing/load.ts";
-export {
-  assertPageCacheStoreDeclaration,
-  cacheKeyFor,
-  decodeCachedPageRow,
-  MAX_PAGE_CACHE_BYTES,
-  PageCache,
-  validateCachedPage,
-  createMemoryPageCacheStore,
-  createPrefixedPageCacheStore,
-  requestMayUseCache,
-  resolvePageCacheStore,
-  type CachedPage,
-  type PageCacheStore,
-} from "./routing/page-cache.ts";
+export { cacheKeyFor, requestMayUseCache } from "./routing/page-cache.ts";
 export {
   createRuntimeApp,
   createRuntimeHandler,

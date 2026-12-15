@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  createDispatcher,
-  createMemorySessionStore,
-  defineEndpoint,
-  defineRequirement,
-} from "../src/index.ts";
+import { createDispatcher, defineEndpoint, defineRequirement } from "../src/index.ts";
+import { createMemorySessionStore } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
 import {
   applyQueuedSetCookies,

@@ -1,0 +1,158 @@
+import { isRecord } from "@kamski-js/core/internal";
+import type {
+  ListObjectsOptions,
+  ListObjectsResult,
+  ObjectBodyInput,
+  ObjectStore,
+  PutObjectOptions,
+  StoredBody,
+  StoredObject,
+} from "@kamski-js/core";
+
+export function assertObjectKey(key: string): string {
+  if (
+    typeof key !== "string" ||
+    key.length === 0 ||
+    key.length > 1024 ||
+    key.startsWith("/") ||
+    key.includes("\\") ||
+    key.includes("\0") ||
+    key.split("/").some((segment) => segment === "" || segment === "." || segment === "..")
+  ) {
+    throw new TypeError(
+      `object key must be a relative path without empty, "." or ".." segments: ${JSON.stringify(key)}`,
+    );
+  }
+  return key;
+}
+
+export interface ResolvedListOptions {
+  cursor: string;
+  limit: number;
+  prefix: string;
+}
+
+export function assertListOptions(options: ListObjectsOptions): ResolvedListOptions {
+  const limit = options.limit ?? 1000;
+  if (!Number.isInteger(limit) || limit <= 0 || limit > 1000) {
+    throw new TypeError("list limit must be an integer from 1 to 1000");
+  }
+  return { cursor: options.cursor ?? "", limit, prefix: options.prefix ?? "" };
+}
+
+export function listPage(
+  objects: readonly StoredObject[],
+  options: ListObjectsOptions,
+): ListObjectsResult {
+  const { cursor, limit, prefix } = assertListOptions(options),
+    matching = objects
+      .filter((object) => object.key.startsWith(prefix) && object.key > cursor)
+      .toSorted((a, b) => a.key.localeCompare(b.key)),
+    page = matching.slice(0, limit),
+    truncated = matching.length > limit,
+    last = page.at(-1);
+  return truncated && last !== undefined
+    ? { cursor: last.key, objects: page, truncated }
+    : { objects: page, truncated };
+}
+
+export async function bodyBytes(body: ObjectBodyInput): Promise<Uint8Array> {
+  if (typeof body === "string") {
+    return new TextEncoder().encode(body);
+  }
+  if (body instanceof Uint8Array) {
+    return new Uint8Array(body);
+  }
+  if (body instanceof ArrayBuffer) {
+    return new Uint8Array(new Uint8Array(body));
+  }
+  if (body instanceof Blob) {
+    return new Uint8Array(await body.arrayBuffer());
+  }
+  throw new TypeError("object body must be a string, Uint8Array, ArrayBuffer, or Blob");
+}
+
+export async function etagOf(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export function storedBody(object: StoredObject, bytes: Uint8Array): StoredBody {
+  return {
+    bytes: async (): Promise<Uint8Array> => new Uint8Array(bytes),
+    object,
+    stream: (): ReadableStream<Uint8Array> =>
+      new ReadableStream<Uint8Array>({
+        start(controller): void {
+          controller.enqueue(new Uint8Array(bytes));
+          controller.close();
+        },
+      }),
+  };
+}
+
+export function putOptions(options: PutObjectOptions | undefined): {
+  contentType: string;
+  metadata: Record<string, string>;
+} {
+  const contentType = options?.contentType ?? "application/octet-stream",
+    metadata = options?.metadata ?? {};
+  if (typeof contentType !== "string" || contentType.length === 0) {
+    throw new TypeError("object contentType must be a non-empty string");
+  }
+  if (!isRecord(metadata)) {
+    throw new TypeError("object metadata must be an object");
+  }
+  for (const [name, value] of Object.entries(metadata)) {
+    if (name.length === 0 || typeof value !== "string") {
+      throw new TypeError("object metadata must map names to strings");
+    }
+  }
+  return { contentType, metadata: { ...metadata } };
+}
+
+interface MemoryEntry {
+  object: StoredObject;
+  bytes: Uint8Array;
+}
+
+export function createMemoryObjectStore(options?: { maxEntries?: number }): ObjectStore {
+  const maxEntries = options?.maxEntries ?? 100_000;
+  if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
+    throw new TypeError("maxEntries must be a positive integer");
+  }
+  const entries = new Map<string, MemoryEntry>();
+  return {
+    delete: async (key): Promise<void> => {
+      entries.delete(assertObjectKey(key));
+    },
+    get: async (key): Promise<StoredBody | null> => {
+      const entry = entries.get(assertObjectKey(key));
+      return entry === undefined ? null : storedBody(entry.object, entry.bytes);
+    },
+    head: async (key): Promise<StoredObject | null> =>
+      entries.get(assertObjectKey(key))?.object ?? null,
+    list: async (listOptions = {}): Promise<ListObjectsResult> =>
+      listPage(
+        [...entries.values()].map((entry) => entry.object),
+        listOptions,
+      ),
+    put: async (key, body, putOpts): Promise<StoredObject> => {
+      assertObjectKey(key);
+      const bytes = await bodyBytes(body),
+        { contentType, metadata } = putOptions(putOpts),
+        object: StoredObject = Object.freeze({
+          contentType,
+          etag: await etagOf(bytes),
+          key,
+          metadata: Object.freeze(metadata),
+          size: bytes.length,
+        });
+      if (!entries.has(key) && entries.size >= maxEntries) {
+        entries.delete(String(entries.keys().next().value));
+      }
+      entries.set(key, { bytes, object });
+      return object;
+    },
+  };
+}

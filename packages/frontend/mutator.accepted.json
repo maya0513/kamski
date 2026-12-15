@@ -43,14 +43,6 @@
     "reason": "等価: 合流後の id は重複しないため、比較が等しくなる入力が無く <= と < は同じ順序を返す",
     "where": "src/content/access.ts:209:33 a.id < b.id -> a.id <= b.id"
   },
-  "1bt7i47bh2w": {
-    "reason": "等価: 合計バイト数の条件が成り立てば bytes は上限以下であり、bytes 側の条件は冗長である。bytes が上限を超える場合は合計条件が必ず偽になり高速経路に入らない",
-    "where": "src/routing/page-cache.ts:105:7 bytes <= this.maxBytes -> true"
-  },
-  "1c6kcds0xd": {
-    "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
-    "where": "src/routing/page-cache.ts:19:30 { this.keysByTag.delete(tag); } -> {}"
-  },
   "1d5xv6ij9v8": {
     "reason": "等価: SPA scope を離れる遷移は後段の swap navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
     "where": "src/client/navigation-dom.ts:22:7 isSpaRoute(current) || target?.route.render === \"client\" -> false"
@@ -59,17 +51,9 @@
     "reason": "等価: 高速経路を外れても joined 正規化が同じパスを返すため、この条件の変異は観測できない",
     "where": "src/client/route-table.ts:51:24 \"//\" -> \"\""
   },
-  "1deux0tewez": {
-    "reason": "等価: varyQuery が空でも検索パラメータの取得を省くだけで、生成されるキーは同じである（性能のみ）",
-    "where": "src/routing/page-cache.ts:142:7 declaration.varyQuery.length === 0 -> false"
-  },
   "1fpl0tlells": {
     "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
     "where": "src/client/navigation-dom.ts:56:22 raw.trimStart() !== raw -> true"
-  },
-  "1g6ids1pqrt": {
-    "reason": "等価: parsed がオブジェクトでない場合でも、null は別条件で弾かれ、原始値では envelope.expiresAt が undefined となり後段の型判定で弾かれるため結果は変わらない",
-    "where": "src/routing/page-cache-kv.ts:121:37 parsed === null -> false"
   },
   "1gkm2jwacc2": {
     "reason": "等価: clientPage が true のとき navigationSpread が常に空を返すため、navigationOf の clientPage 判定は出力に現れない",
@@ -111,10 +95,6 @@
     "reason": "等価: exactStatic の構築は高速化のためのもので、外しても静的ルートは索引経由で同じ照合結果を返す（性能のみ）",
     "where": "src/routing/router.ts:193:33 { let canonicalPath = \"\"; let allStatic = route.segments.le… -> {}"
   },
-  "1pv0qbwocju": {
-    "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
-    "where": "src/routing/page-cache.ts:21:59 tag === b[index] -> undefined"
-  },
   "1qabmdpl0q": {
     "reason": "等価: parts が1件以下のとき bySecondSegment の参照キーは undefined で一致する候補は無く、fallback の走査結果は同じである",
     "where": "src/routing/router.ts:215:7 parts.length < 2 -> false"
@@ -127,10 +107,6 @@
     "reason": "等価: joined が空のとき変異後の分岐もスラッシュだけのパスを返すため観測できない",
     "where": "src/client/route-table.ts:58:37 joined === \"\" -> false"
   },
-  "1r03rwxtj9e": {
-    "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
-    "where": "src/routing/page-cache.ts:21:59 tag === b[index] -> false"
-  },
   "1vzls9ysr3c": {
     "reason": "等価: モジュール形状の検証失敗は宣言済み error コンポーネントが無い段階で起き、汎用エラー表示だけが観測できるため、判定経路と文言の変異は観測できない",
     "where": "src/client/spa.ts:52:25 `client page module has no default export: ${src}` -> ``"
@@ -139,29 +115,13 @@
     "reason": "等価: 候補が空のとき早期 return を外しても空の候補列を走査して null を返すため、照合結果は同じである（性能のみ）",
     "where": "src/routing/router.ts:151:46 routes.length === 0 -> false"
   },
-  "1ya8pwchvgr": {
-    "reason": "等価: generation が未保存のとき Number(null) は 0 で整数かつ非負のため、早期 return を外しても同じ 0 を返す",
-    "where": "src/routing/page-cache-kv.ts:38:23 { return 0; } -> {}"
-  },
   "1z1rhnlyejm": {
     "reason": "等価: catch ブロックを空にしても暗黙に undefined が返り、明示的な return undefined と同じ結果になる",
     "where": "src/routing/page-cache.ts:193:11 { return undefined; } -> {}"
   },
-  "1zmqoe9hc2d": {
-    "reason": "等価: tags が1件のとき Set を経由しても同じ1件を処理し、0件と複数件では条件の真偽が変わらない",
-    "where": "src/routing/page-cache.ts:148:23 tags.length <= 1 -> tags.length < 1"
-  },
-  "20pbr6472lz": {
-    "reason": "等価: tags が空のとき早期 return を外しても空の batch 結果を空配列へ写すだけで、返る世代列は同じである（余分な batch のみ）",
-    "where": "src/routing/page-cache-d1.ts:184:11 tags.length === 0 -> false"
-  },
   "21bovw028no": {
     "reason": "等価: モジュール形状の検証失敗は宣言済み error コンポーネントが無い段階で起き、汎用エラー表示だけが観測できるため、判定経路と文言の変異は観測できない",
     "where": "src/client/spa.ts:51:7 typeof value !== \"object\" || value === null || !(\"default\" … -> false"
-  },
-  "22x78o4u44p": {
-    "reason": "等価: 合計バイト数の条件が成り立てば bytes は上限以下であり、bytes 側の条件は冗長である。bytes が上限を超える場合は合計条件が必ず偽になり高速経路に入らない",
-    "where": "src/routing/page-cache.ts:105:7 bytes <= this.maxBytes -> bytes > this.maxBytes"
   },
   "231i5wvu8qa": {
     "reason": "等価: layouts 未宣言時の代替配列の要素は文字列であり、loading/error/notFound フィールドを持たないため宣言済みコンポーネント探索の結果は変わらない",
@@ -178,22 +138,6 @@
   "23x7zz64phz": {
     "reason": "等価: locale は検証済みの非空の言語タグだけであり、空の先頭セグメントが locale に一致することはない",
     "where": "src/client/route-table.ts:39:17 \"\" -> \"Stryker was here!\""
-  },
-  "24f4c0vo0dz": {
-    "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
-    "where": "src/routing/page-cache.ts:19:13 keys.size === 0 -> false"
-  },
-  "24w6lzijqv3": {
-    "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
-    "where": "src/routing/page-cache.ts:20:11 this.keysByTag.delete(tag); -> ;"
-  },
-  "25gvy43mlbv": {
-    "reason": "等価: 高速経路の条件が厳しくなる側の変異は汎用経路に落とすだけで、保存・追い出し・会計の結果は同じである（性能のみ）",
-    "where": "src/routing/page-cache.ts:105:7 bytes <= this.maxBytes -> bytes < this.maxBytes"
-  },
-  "25iyaoge336": {
-    "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
-    "where": "src/routing/page-cache.ts:21:10 a.length === b.length && a.every((tag, index) => tag === b[… -> false"
   },
   "26y0jhrbzsl": {
     "reason": "等価: 文字列末尾では pathname[start] が undefined となりスラッシュ判定は偽になるため、走査の境界条件は結果を変えない",
@@ -227,14 +171,6 @@
     "reason": "等価: SPA scope を離れる遷移は後段の swap navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
     "where": "src/client/navigation-dom.ts:22:65 { return \"document\"; } -> {}"
   },
-  "2d77nza082u": {
-    "reason": "等価: tags が空のとき早期 return を外しても空の batch 結果を空配列へ写すだけで、返る世代列は同じである（余分な batch のみ）",
-    "where": "src/routing/page-cache-d1.ts:184:30 { return []; } -> {}"
-  },
-  "2ew1cn34cf8": {
-    "reason": "等価: generation が未保存のとき Number(null) は 0 で整数かつ非負のため、早期 return を外しても同じ 0 を返す",
-    "where": "src/routing/page-cache-kv.ts:38:9 raw === null -> false"
-  },
   "2f0edey9ylj": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/router.ts:12:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
@@ -242,10 +178,6 @@
   "2f9vixcrbco": {
     "reason": "等価: param 先頭ルートを root 候補に含めても、空パスには param セグメントが一致しないため照合結果は変わらない",
     "where": "src/routing/router.ts:146:11 first.kind === \"rest\" -> true"
-  },
-  "2gl5u588hhg": {
-    "reason": "等価: tags が空のとき共有の空配列の代わりに空配列を複写しても、索引と失効の結果は同じである",
-    "where": "src/routing/page-cache.ts:133:13 options.tags.length === 0 -> false"
   },
   "2siaflc3vg": {
     "reason": "等価: rest が空またはスラッシュだけのとき後段の joined 正規化もルートパスを返すため、早期 return の変異は観測できない",
@@ -279,17 +211,9 @@
     "reason": "等価: joined が空のとき変異後の分岐もスラッシュだけのパスを返すため観測できない",
     "where": "src/client/route-table.ts:58:48 \"\" -> \"Stryker was here!\""
   },
-  "8wtpl6l09o": {
-    "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/routing/page-cache.ts:148:23 tags.length <= 1 -> false"
-  },
   "9bsw44wddb": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/content/declare.ts:68:22 /^[A-Za-z][A-Za-z0-9_-]*$/u -> /^[A-Za-z][A-Za-z0-9_-]*$/"
-  },
-  "a605kr0sbd": {
-    "reason": "等価: 高速経路の条件が厳しくなる側の変異は汎用経路に落とすだけで、保存・追い出し・会計の結果は同じである（性能のみ）",
-    "where": "src/routing/page-cache.ts:106:7 this.totalBytes - previous.bytes -> this.totalBytes + previous.bytes"
   },
   "ax6kcwgonl": {
     "reason": "等価: clientPage が true のとき navigationSpread が常に空を返すため、navigationOf の clientPage 判定は出力に現れない",
@@ -339,10 +263,6 @@
     "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
     "where": "src/client/navigation-dom.ts:57:5 { return false; } -> {}"
   },
-  "k8rmxajpah": {
-    "reason": "等価: 高速経路の条件が厳しくなる側の変異は汎用経路に落とすだけで、保存・追い出し・会計の結果は同じである（性能のみ）",
-    "where": "src/routing/page-cache.ts:106:7 this.totalBytes - previous.bytes + bytes <= this.maxBytes -> this.totalBytes - previous.bytes + bytes < this.maxBytes"
-  },
   "lbxlfydtew": {
     "reason": "等価: generation は等値比較にだけ使われ、増分でも減分でも世代の区別は同じに保たれる",
     "where": "src/client/spa.ts:267:5 generation += 1 -> generation -= 1"
@@ -354,10 +274,6 @@
   "np2b5hrytx": {
     "reason": "等価: 高速経路を外れても joined 正規化が同じパスを返すため、この条件の変異は観測できない",
     "where": "src/client/route-table.ts:51:39 endsWith -> startsWith"
-  },
-  "ohzcetfygy": {
-    "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/routing/page-cache.ts:108:7 { this.entries.delete(key); this.entries.set(key, { bytes, … -> {}"
   },
   "owt1lbidgg": {
     "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",
@@ -374,10 +290,6 @@
   "r0meoy79ol": {
     "reason": "等価: lint のための await で、除去しても解決・拒否の結果は同じ",
     "where": "src/client/server-client.ts:146:41 { await Promise.resolve(); } -> {}"
-  },
-  "sjg2zaogx1": {
-    "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
-    "where": "src/routing/page-cache.ts:20:72 { return a.length === b.length && a.every((tag, index) => t… -> { return false; }"
   },
   "sp26icf7nt": {
     "reason": "等価: 同じページの接頭辞になるレイアウト同士では、文字数と深さの順序が一致する",

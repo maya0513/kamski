@@ -3,19 +3,18 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import {
   cacheKeyFor,
   createStaticResolver,
-  decodeCachedPageRow,
   escapeXml,
   expandStaticPaths,
   installClientNavigation,
   mountIslands,
   normalizePageCache,
-  PageCache,
   redirect,
   renderFeedXml,
   requestMayUseCache,
   resolveConfig,
   serialize,
 } from "@kamski-js/frontend/internal";
+import { decodeCachedPageRow, PageCache } from "@kamski-js/stores/internal";
 
 import { createApiClient } from "@kamski-js/frontend/client";
 

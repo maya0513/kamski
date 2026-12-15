@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  createDispatcher,
-  createKvAuthStateStore,
-  createMemoryAuthStateStore,
-  defineOAuthEndpoints,
-} from "../src/index.ts";
+import { createDispatcher, defineOAuthEndpoints } from "../src/index.ts";
+import { createKvAuthStateStore } from "@kamski-js/stores/kv";
+import { createMemoryAuthStateStore } from "@kamski-js/stores";
 import { base64UrlDecode } from "../src/auth-state.ts";
 import { decodeCbor } from "../src/cbor.ts";
 import { cookiePair, manager, type SessionData } from "./session-helpers.ts";
