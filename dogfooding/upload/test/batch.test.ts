@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { transformImage } from "@kamski-js/images";
 import config from "../kamski.config.ts";
 import { imageInfo, thumbnailSvg } from "../server/image-info.ts";
 import { call, logIn, makeApp, type TestApp } from "./helpers.ts";
@@ -267,6 +268,25 @@ describe("thumbnail endpoint", () => {
     const thumbnail = new Uint8Array(await response.arrayBuffer());
     expect(Array.from(thumbnail.slice(0, 3))).toEqual([0xff, 0xd8, 0xff]);
     expect(thumbnail.length).toBeLessThan(bytes.length);
+  });
+
+  it("serves a transformed JPEG thumbnail for a real uploaded JPEG photo", async () => {
+    const app = makeApp();
+    const { cookie, csrf } = await signedIn(app);
+    const png = new Uint8Array(
+      await readFile(join(import.meta.dirname, "..", "images", "harbor-dawn.png")),
+    );
+    const jpeg = await transformImage(png, { from: "png", to: "jpeg" });
+    await call(app, "POST", "/api/posts/batch", {
+      cookie,
+      csrf,
+      formData: batchForm([photoFile("harbor.jpg", jpeg, "image/jpeg")]),
+    });
+    const response = await app.dispatch(new Request("http://localhost/api/thumbnail/post-3"));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/jpeg");
+    const thumbnail = new Uint8Array(await response.arrayBuffer());
+    expect(Array.from(thumbnail.slice(0, 3))).toEqual([0xff, 0xd8, 0xff]);
   });
 
   it("answers an SVG 404 for an unknown post", async () => {

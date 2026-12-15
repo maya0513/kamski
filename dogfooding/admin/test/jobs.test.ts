@@ -21,6 +21,20 @@ describe("background jobs", () => {
     expect(app.ctx.statsSnapshot).toMatchObject({ records: 240, users: 3 });
   });
 
+  it("enqueues an audit log prune with its payload", async () => {
+    const app = makeApp();
+    const admin = await logIn(app, "admin@console.example", "harbor-light");
+    const response = await call(app, "POST", "/api/admin/jobs", {
+      body: { job: "pruneAuditLog" },
+      cookie: admin.cookie,
+      csrf: admin.csrf,
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { id: string; job: string };
+    expect(body.job).toBe("pruneAuditLog");
+    expect(body.id).toBeTruthy();
+  });
+
   it("rejects anonymous job enqueue", async () => {
     const app = makeApp();
     const response = await call(app, "POST", "/api/admin/jobs", {
