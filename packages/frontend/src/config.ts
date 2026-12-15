@@ -1,6 +1,13 @@
 import type { OpenApiOptions } from "@kamski-js/core";
-import { isRecord } from "@kamski-js/core/internal";
 import { validateCloudflare } from "./config-cloudflare.ts";
+import {
+  assertConfigKnownKeys,
+  assertConfigRecord,
+  normalizeRelativePath,
+} from "./config-helpers.ts";
+import { validateImages } from "./config-images.ts";
+
+export { assertConfigKnownKeys, assertConfigRecord } from "./config-helpers.ts";
 import { validateCspConfig, type CspConfig } from "./routing/csp.ts";
 import { validatePlugins, type PluginDeclaration } from "./plugin.ts";
 import {
@@ -29,6 +36,7 @@ export interface KamskiConfig {
     quality?: number;
     transformer?: string;
     formats?: ("avif" | "webp")[];
+    remote?: Record<string, string>;
   };
   swapNavigation?: boolean;
   maxBodyBytes?: number;
@@ -77,7 +85,6 @@ const DIR_KEYS = [
 
 const PATH_KEYS = [...DIR_KEYS, "serverFile", "contentFile"] as const;
 
-const IMAGE_KEYS = new Set(["widths", "quality", "transformer", "formats"]);
 const OPENAPI_KEYS = new Set(["title", "version", "file"]);
 
 const CONFIG_KEYS = new Set([
@@ -110,53 +117,10 @@ export function defineConfig(partial?: KamskiConfigInput): KamskiConfig {
   return resolveConfig(partial);
 }
 
-export function assertConfigRecord(
-  label: string,
-  value: unknown,
-): asserts value is Record<string, unknown> {
-  if (!isRecord(value)) {
-    throw new Error(`kamski config: ${label} must be an object`);
-  }
-}
-
-export function assertConfigKnownKeys(
-  label: string,
-  value: Record<string, unknown>,
-  known: ReadonlySet<string>,
-): void {
-  for (const key of Object.keys(value)) {
-    if (!known.has(key)) {
-      throw new Error(
-        `kamski config: unknown key "${label}${key}": known keys are ${[...known].join(", ")}`,
-      );
-    }
-  }
-}
-
 function assertNonEmptyString(label: string, value: unknown): asserts value is string {
   if (typeof value !== "string" || value.length === 0) {
     throw new Error(`kamski config: ${label} must be a non-empty string`);
   }
-}
-
-function normalizeRelativePath(label: string, value: unknown): string {
-  if (typeof value !== "string") {
-    throw new TypeError(`kamski config: ${label} must be a string`);
-  }
-  if (value.startsWith("/") || value.includes("\\") || /^[A-Za-z]:/u.test(value)) {
-    throw new Error(`kamski config: ${label} must be a relative path: ${value}`);
-  }
-  if (value.split("/").includes("..")) {
-    throw new Error(`kamski config: ${label} must not contain ".." segments: ${value}`);
-  }
-  const normalized = value
-    .split("/")
-    .filter((segment) => segment !== "" && segment !== ".")
-    .join("/");
-  if (normalized.length === 0) {
-    throw new Error(`kamski config: ${label} must not be empty`);
-  }
-  return normalized;
 }
 
 function parseSiteUrl(site: string): URL {
@@ -181,55 +145,6 @@ function normalizeSite(site: unknown): string {
     throw new Error("kamski config: site must not contain credentials, query, or fragment");
   }
   return `${url.origin}${url.pathname.replace(/\/+$/u, "")}`;
-}
-
-function validateImageFormats(formats: unknown): void {
-  if (formats === undefined) {
-    return;
-  }
-  if (!Array.isArray(formats)) {
-    throw new TypeError('kamski config: images.formats must be an array such as ["avif", "webp"]');
-  }
-  const seen = new Set<unknown>();
-  for (const format of formats) {
-    if (format !== "avif" && format !== "webp") {
-      throw new Error(
-        `kamski config: images.formats entries must be "avif" or "webp": ${String(format)}`,
-      );
-    }
-    if (seen.has(format)) {
-      throw new Error(`kamski config: images.formats must not repeat a format: ${format}`);
-    }
-    seen.add(format);
-  }
-}
-
-function validateImages(value: unknown): NonNullable<KamskiConfig["images"]> {
-  assertConfigRecord("images", value);
-  const images = { ...value } as NonNullable<KamskiConfig["images"]>;
-  assertConfigKnownKeys("images.", images, IMAGE_KEYS);
-  if (images.widths !== undefined && !Array.isArray(images.widths)) {
-    throw new Error("kamski config: images.widths must be an array");
-  }
-  if ((images.widths?.length ?? 0) > 16) {
-    throw new Error("kamski config: images.widths must contain at most 16 entries");
-  }
-  for (const width of images.widths ?? []) {
-    if (!Number.isInteger(width) || width <= 0 || width > 8192) {
-      throw new Error(`kamski config: images.widths must be positive integers: ${width}`);
-    }
-  }
-  if (images.quality !== undefined) {
-    const { quality } = images;
-    if (!Number.isInteger(quality) || quality < 1 || quality > 100) {
-      throw new Error(`kamski config: images.quality must be an integer from 1 to 100: ${quality}`);
-    }
-  }
-  validateImageFormats(images.formats);
-  if (images.transformer !== undefined) {
-    images.transformer = normalizeRelativePath("images.transformer", images.transformer);
-  }
-  return images;
 }
 
 function validateOpenApi(value: unknown): NonNullable<KamskiConfig["openapi"]> {

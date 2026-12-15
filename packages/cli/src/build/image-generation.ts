@@ -1,9 +1,16 @@
-import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { scanFiles } from "./build-helpers.ts";
+import {
+  copyImageCache,
+  imageCacheDir,
+  imageCacheKey,
+  isObjectLike,
+  readImageCache,
+  writeImageCache,
+} from "./image-cache.ts";
+import { prepareRemoteSource } from "./image-remote.ts";
 import { copyFileWithDirs, writeFileWithDirs } from "@kamski-js/core/node";
 import {
   type ImageFormat,
@@ -28,15 +35,9 @@ const DEFAULT_IMAGE_WIDTHS: readonly number[] = [320, 640, 960, 1280];
 
 const DEFAULT_IMAGE_QUALITY = 80;
 
-const IMAGE_CACHE_VERSION = "1";
-
 export interface GeneratedImages {
   manifest: ImageManifest;
   files: string[];
-}
-
-function isObjectLike(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }
 
 function isTransformer(value: unknown): value is ImageTransformer {
@@ -81,122 +82,6 @@ function normalizedWidths(config: KamskiConfig): number[] {
   return [...new Set(widths)].toSorted((a, b) => a - b);
 }
 
-function imageCacheKey(args: {
-  source: Uint8Array;
-  format: ImageFormat;
-  formats: readonly ImageFormat[];
-  widths: number[];
-  quality: number;
-}): string {
-  const sourceHash = createHash("sha256").update(args.source).digest("hex");
-  return createHash("sha256")
-    .update(
-      `${sourceHash}|${args.format}|${args.formats.join(",")}|${args.widths.join(",")}|${args.quality}|v${IMAGE_CACHE_VERSION}`,
-    )
-    .digest("hex");
-}
-
-function imageCacheDir(root: string, transformer: ImageTransformer): string | null {
-  if (transformer !== defaultImageTransformer) {
-    return null;
-  }
-  return existsSync(join(root, "node_modules"))
-    ? join(root, "node_modules", ".cache", "kamski", "images")
-    : null;
-}
-
-interface ImageCacheMeta {
-  entry: ImageManifestEntry;
-  files: string[];
-}
-
-async function readImageCache(dir: string, key: string): Promise<ImageCacheMeta | null> {
-  try {
-    const meta: unknown = JSON.parse(await readFile(join(dir, key, "meta.json"), "utf8"));
-    if (!isObjectLike(meta) || !isObjectLike(meta.entry)) {
-      return null;
-    }
-    const { entry } = meta;
-    if (
-      typeof entry.width !== "number" ||
-      typeof entry.height !== "number" ||
-      !Array.isArray(entry.variants) ||
-      !Array.isArray(meta.files) ||
-      !meta.files.every(
-        (file) =>
-          typeof file === "string" &&
-          file.startsWith("images/") &&
-          !file.includes("..") &&
-          !file.includes("\\") &&
-          !file.startsWith("/"),
-      ) ||
-      !entry.variants.every(
-        (variant) =>
-          isObjectLike(variant) &&
-          typeof variant.src === "string" &&
-          variant.src.startsWith("/images/") &&
-          !variant.src.includes("..") &&
-          typeof variant.width === "number",
-      )
-    ) {
-      return null;
-    }
-    return {
-      entry: {
-        height: entry.height,
-        variants: entry.variants as ImageManifestEntry["variants"],
-        width: entry.width,
-      },
-      files: meta.files as string[],
-    };
-  } catch {
-    return null;
-  }
-}
-
-async function copyRelativeFiles(
-  fromDir: string,
-  toDir: string,
-  files: readonly string[],
-): Promise<void> {
-  await Promise.all(
-    files.map(async (rel) => {
-      await copyFileWithDirs(join(fromDir, rel), join(toDir, rel));
-    }),
-  );
-}
-
-async function copyImageCache(args: {
-  dir: string;
-  key: string;
-  files: string[];
-  stagingDir: string;
-}): Promise<boolean> {
-  try {
-    await copyRelativeFiles(join(args.dir, args.key), args.stagingDir, args.files);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function writeImageCache(args: {
-  dir: string;
-  key: string;
-  stagingDir: string;
-  generated: { entry: ImageManifestEntry; files: string[] };
-}): Promise<void> {
-  const entryDir = join(args.dir, args.key);
-  await copyRelativeFiles(args.stagingDir, entryDir, args.generated.files)
-    .then(async () => {
-      await writeFile(
-        join(entryDir, "meta.json"),
-        `${JSON.stringify({ entry: args.generated.entry, files: args.generated.files })}\n`,
-      );
-    })
-    .catch(() => null);
-}
-
 interface PreparedSourceImage {
   cache: { dir: string; key: string } | null;
   cached: boolean;
@@ -210,15 +95,15 @@ async function prepareSourceImage(args: {
   cacheDir: string | null;
   file: string;
   format: ImageFormat;
-  imagesAbs: string;
+  sourcePath: string;
+  sourceBytes?: Uint8Array;
   formats: readonly ImageFormat[];
   quality: number;
   stagingDir: string;
   widths: number[];
 }): Promise<PreparedSourceImage> {
-  const { cacheDir, file, format, formats, imagesAbs, quality, stagingDir, widths } = args;
-  const sourcePath = join(imagesAbs, file);
-  const source = await readFile(sourcePath);
+  const { cacheDir, file, format, formats, quality, sourcePath, stagingDir, widths } = args;
+  const source = args.sourceBytes ?? (await readFile(sourcePath));
   const cache =
     cacheDir === null
       ? null
@@ -343,10 +228,19 @@ export async function generateImages(args: {
   const { config, root, stagingDir } = args;
   const imagesAbs = join(root, config.imagesDir);
   const scanned = await scanFiles(imagesAbs);
-  const sources = scanned.flatMap((file) => {
+  const localSources = scanned.flatMap((file) => {
     const format = imageFormatFromPath(file);
-    return format === null ? [] : [{ file, format }];
+    return format === null ? [] : [{ file, format, remoteUrl: undefined as string | undefined }];
   });
+  const remoteSources = Object.entries(config.images?.remote ?? {}).map(([file, remoteUrl]) => {
+    if (localSources.some((source) => source.file === file)) {
+      throw new Error(
+        `remote image "${file}" collides with the local image of the same name: rename one of them`,
+      );
+    }
+    return { file, format: imageFormatFromPath(file) as ImageFormat, remoteUrl };
+  });
+  const sources = [...localSources, ...remoteSources];
   const manifest: Record<string, ImageManifestEntry> = {};
   const written: string[] = [];
   if (sources.length > 0) {
@@ -356,14 +250,21 @@ export async function generateImages(args: {
     const formats: ImageFormat[] = config.images?.formats ?? ["webp"];
     const cacheDir = imageCacheDir(root, transformer);
     const prepared = await Promise.all(
-      sources.map(async ({ file, format }) => {
+      sources.map(async ({ file, format, remoteUrl }) => {
+        const remote =
+          remoteUrl === undefined
+            ? null
+            : await prepareRemoteSource({ file, stagingDir, url: remoteUrl });
+        const sourcePath = remote?.sourcePath ?? join(imagesAbs, file);
+        const sourceBytes = remote?.sourceBytes;
         const item = await prepareSourceImage({
           cacheDir,
           file,
           format,
           formats,
-          imagesAbs,
           quality,
+          sourcePath,
+          ...(sourceBytes === undefined ? {} : { sourceBytes }),
           stagingDir,
           widths,
         });

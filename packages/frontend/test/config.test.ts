@@ -147,6 +147,22 @@ describe("resolveConfig images", () => {
     expect(() => resolveConfig({ images: { formats: ["avif", "avif"] } })).toThrow(
       "images.formats must not repeat a format: avif",
     );
+    expect(
+      resolveConfig({ images: { remote: { "hero.jpg": "https://cdn.example/hero.jpg" } } }).images
+        ?.remote,
+    ).toEqual({ "hero.jpg": "https://cdn.example/hero.jpg" });
+    expect(() =>
+      resolveConfig({ images: { remote: { "../hero.jpg": "https://cdn.example/hero.jpg" } } }),
+    ).toThrow("images.remote keys must be relative image paths");
+    expect(() =>
+      resolveConfig({ images: { remote: { "hero.jpg": "http://cdn.example/hero.jpg" } } }),
+    ).toThrow("must use https");
+    expect(() =>
+      resolveConfig({ images: { remote: { "hero.jpg": "https://user:pw@cdn.example/hero.jpg" } } }),
+    ).toThrow("must not contain credentials or a fragment");
+    expect(() => resolveConfig({ images: { remote: { "hero.jpg": "not a url" } } })).toThrow(
+      "must be an absolute URL",
+    );
   });
   it("validates the backend settings like the other paths", () => {
     expect(resolveConfig({ endpointsDir: "api-endpoints" }).endpointsDir).toBe("api-endpoints");
