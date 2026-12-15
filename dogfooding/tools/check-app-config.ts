@@ -108,7 +108,7 @@ for (const app of apps) {
 const sharedModuleGroups: { apps: string[]; files: string[] }[] = [
   {
     apps: ["shop", "upload", "admin", "library"],
-    files: ["server/login-rate-limit.ts", "server/passwords.ts"],
+    files: ["server/passwords.ts"],
   },
 ];
 for (const group of sharedModuleGroups) {
@@ -120,6 +120,25 @@ for (const group of sharedModuleGroups) {
         errors.push(`${app}/${file} differs from ${first}/${file}`);
       }
     }
+  }
+}
+
+const loginRateLimitApps = ["shop", "upload", "admin", "library"];
+function loginRateLimitBlock(app: string): string | undefined {
+  return /^ {2}rateLimit: \{[\s\S]*?^ {2}\},$/mu.exec(
+    readAppFile(app, "endpoints/login.ts"),
+  )?.[0];
+}
+const expectedLoginRateLimit = loginRateLimitBlock(loginRateLimitApps[0] as string);
+if (expectedLoginRateLimit === undefined) {
+  errors.push(`${loginRateLimitApps[0]}/endpoints/login.ts has no rateLimit declaration`);
+}
+for (const app of loginRateLimitApps.slice(1)) {
+  if (loginRateLimitBlock(app) !== expectedLoginRateLimit) {
+    errors.push(
+      `${app}/endpoints/login.ts rateLimit declaration differs from ` +
+        `${loginRateLimitApps[0]}/endpoints/login.ts`,
+    );
   }
 }
 
