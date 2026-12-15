@@ -1,54 +1,17 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { ClientRouteMatch } from "../src/client/route-table.ts";
 import { createClientPageRenderer } from "../src/client/spa.ts";
 import { withCacheTags } from "../src/routing/load.ts";
-import { flush } from "./async-helpers.ts";
-
-function match(pattern = "/items/[id]", params?: Record<string, string>): ClientRouteMatch {
-  return {
-    locale: "en",
-    params: params ?? { id: "7" },
-    pathname: "/items/7",
-    route: {
-      layout: "/",
-      navigation: "spa",
-      pattern,
-      render: "client",
-      src: "/assets/pages/item.js",
-    },
-  };
-}
-
-async function sequentially<T>(
-  items: readonly T[],
-  run: (item: T) => Promise<void>,
-): Promise<void> {
-  const [first, ...rest] = items;
-  if (first === undefined) {
-    return;
-  }
-  await run(first);
-  await sequentially(rest, run);
-}
+import { flush, sequentially } from "./async-helpers.ts";
+import { itemMatch, resetClientRoot, setupClientRoot } from "./client-helpers.tsx";
 
 let root: HTMLDivElement;
 
 beforeEach(() => {
-  document.head.innerHTML = "<title>Shell</title>";
-  document.body.innerHTML = '<div data-kamski-client-root=""></div>';
-  const found = document.querySelector<HTMLDivElement>("[data-kamski-client-root]");
-  if (found === null) {
-    throw new TypeError("client root missing");
-  }
-  root = found;
-  globalThis.history.pushState(null, "", "/items/7?tab=info");
+  root = setupClientRoot("/items/7?tab=info");
 });
 
-afterEach(() => {
-  document.body.innerHTML = "";
-  vi.restoreAllMocks();
-});
+afterEach(resetClientRoot);
 
 describe("createClientPageRenderer outcomes", () => {
   it("treats cache-tagged and malformed head declarations as load errors", async () => {
@@ -66,7 +29,7 @@ describe("createClientPageRenderer outcomes", () => {
         importModule: async () => ({ default: () => <main>never</main>, page }),
         root,
       });
-      await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+      await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
       expect(root.querySelector('[role="alert"]')).not.toBeNull();
     });
   });
@@ -92,11 +55,11 @@ describe("createClientPageRenderer outcomes", () => {
           : { default: () => <main>fast</main> },
       root,
     });
-    const slow = match("/slow", {});
+    const slow = itemMatch("/slow", {});
     slow.route = { ...slow.route, src: "/assets/pages/slow.js" };
     const slowShown = renderer.show(slow, { onRedirect: vi.fn(), url: "/slow" });
     await flush();
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.textContent).toContain("fast");
     expect(slowSignal?.aborted).toBe(true);
     resolveSlow({ name: "late" });
@@ -116,10 +79,10 @@ describe("createClientPageRenderer outcomes", () => {
           : { default: () => <main>fast</main> },
       root,
     });
-    const slow = match("/slow", {});
+    const slow = itemMatch("/slow", {});
     slow.route = { ...slow.route, src: "/assets/pages/slow.js" };
     const slowShown = renderer.show(slow, { onRedirect: vi.fn(), url: "/slow" });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     resolveImport({ default: () => <main>slow</main> });
     await slowShown;
     expect(root.textContent).toContain("fast");
@@ -138,12 +101,12 @@ describe("createClientPageRenderer outcomes", () => {
       },
       root,
     });
-    renderer.prefetch(match());
-    renderer.prefetch(match());
+    renderer.prefetch(itemMatch());
+    renderer.prefetch(itemMatch());
     await flush();
-    renderer.prefetch(match());
+    renderer.prefetch(itemMatch());
     await flush();
-    renderer.prefetch(match());
+    renderer.prefetch(itemMatch());
     expect(sources).toEqual(["/assets/pages/item.js", "/assets/pages/item.js"]);
   });
 });
@@ -151,7 +114,7 @@ describe("createClientPageRenderer outcomes", () => {
 describe("createClientPageRenderer staleness", () => {
   it("imports the chunk with the platform dynamic import by default", async () => {
     const renderer = createClientPageRenderer({ defaultTitle: "App", root });
-    const dataMatch = match("/data", {});
+    const dataMatch = itemMatch("/data", {});
     dataMatch.route = {
       ...dataMatch.route,
       src: "data:text/javascript,export default () => null",
@@ -178,11 +141,11 @@ describe("createClientPageRenderer staleness", () => {
           : { default: () => <main>fast</main> },
       root,
     });
-    const slow = match("/slow", {});
+    const slow = itemMatch("/slow", {});
     slow.route = { ...slow.route, src: "/assets/pages/slow.js" };
     const slowShown = renderer.show(slow, { onRedirect: vi.fn(), url: "/slow" });
     await flush();
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     rejectSlow(new Error("late failure"));
     await slowShown;
     expect(root.textContent).toContain("fast");
@@ -197,7 +160,7 @@ describe("createClientPageRenderer staleness", () => {
       },
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     root.setAttribute = () => {
       throw new Error("root gone");
     };
@@ -221,7 +184,7 @@ describe("createClientPageRenderer staleness", () => {
       }),
       root,
     });
-    const shown = renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    const shown = renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     await flush();
     renderer.dispose();
     expect(signal?.aborted).toBe(true);
@@ -234,7 +197,7 @@ describe("createClientPageRenderer staleness", () => {
         "export default function Page() { return null; } export const page = { title: 'Data' };",
       src = `data:text/javascript,${encodeURIComponent(source)}`,
       renderer = createClientPageRenderer({ defaultTitle: "App", root }),
-      dataMatch = match();
+      dataMatch = itemMatch();
     dataMatch.route = { ...dataMatch.route, src };
     await renderer.show(dataMatch, { onRedirect: vi.fn(), url: "/items/7" });
     expect(document.title).toBe("Data");

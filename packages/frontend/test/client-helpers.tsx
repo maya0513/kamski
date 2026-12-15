@@ -1,6 +1,7 @@
 import { useSignal } from "@preact/signals";
 import type { VNode } from "preact";
-import { expect } from "vite-plus/test";
+import { expect, vi } from "vite-plus/test";
+import type { ClientRouteMatch } from "../src/client/route-table.ts";
 import { serialize } from "../src/serializer.ts";
 
 export function Counter(props: { initial: number }): VNode {
@@ -31,4 +32,44 @@ export async function importCounter(src: string): Promise<unknown> {
   expect(src).toBe("/assets/islands/Counter.js");
   await Promise.resolve();
   return { default: Counter };
+}
+
+export function itemMatch(
+  pattern = "/items/[id]",
+  params?: Record<string, string>,
+): ClientRouteMatch {
+  return {
+    locale: "en",
+    params: params ?? { id: "7" },
+    pathname: "/items/7",
+    route: {
+      layout: "/",
+      navigation: "spa",
+      pattern,
+      render: "client",
+      src: "/assets/pages/item.js",
+    },
+  };
+}
+
+export function setupClientRoot(historyPath?: string): HTMLDivElement {
+  document.head.innerHTML = "<title>Shell</title>";
+  document.body.innerHTML = '<div data-kamski-client-root=""></div>';
+  const found = document.querySelector<HTMLDivElement>("[data-kamski-client-root]");
+  if (found === null) {
+    throw new TypeError("client root missing");
+  }
+  if (historyPath !== undefined) {
+    globalThis.history.pushState(null, "", historyPath);
+  }
+  return found;
+}
+
+export function resetClientRoot(): void {
+  document.body.innerHTML = "";
+  vi.restoreAllMocks();
+}
+
+export function submitForm(form: HTMLFormElement): boolean {
+  return form.dispatchEvent(new Event("submit", { cancelable: true }));
 }

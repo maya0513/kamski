@@ -1,43 +1,18 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { ClientRouteMatch } from "../src/client/route-table.ts";
 import { createClientPageRenderer } from "../src/client/spa.ts";
 import { Image, type ImageManifest } from "../src/render/image.ts";
 import { notFound } from "../src/routing/load.ts";
 import { flush } from "./async-helpers.ts";
-
-function match(): ClientRouteMatch {
-  return {
-    locale: "en",
-    params: { id: "7" },
-    pathname: "/items/7",
-    route: {
-      layout: "/",
-      navigation: "spa",
-      pattern: "/items/[id]",
-      render: "client",
-      src: "/assets/pages/item.js",
-    },
-  };
-}
+import { itemMatch, resetClientRoot, setupClientRoot } from "./client-helpers.tsx";
 
 let root: HTMLDivElement;
 
 beforeEach(() => {
-  document.head.innerHTML = "<title>Shell</title>";
-  document.body.innerHTML = '<div data-kamski-client-root=""></div>';
-  const found = document.querySelector<HTMLDivElement>("[data-kamski-client-root]");
-  if (found === null) {
-    throw new TypeError("client root missing");
-  }
-  root = found;
-  globalThis.history.pushState(null, "", "/items/7?tab=info");
+  root = setupClientRoot("/items/7?tab=info");
 });
 
-afterEach(() => {
-  document.body.innerHTML = "";
-  vi.restoreAllMocks();
-});
+afterEach(resetClientRoot);
 
 describe("layout-declared page states", () => {
   const manifest: ImageManifest = {
@@ -75,7 +50,7 @@ describe("layout-declared page states", () => {
       }),
       root,
     });
-    const shown = failing.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    const shown = failing.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     await flush();
     expect(root.textContent).toContain("outer loading");
     rejectLoad(new Error("offline"));
@@ -98,7 +73,7 @@ describe("layout-declared page states", () => {
       }),
       root,
     });
-    await missing.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await missing.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.textContent).toContain("outer missing /items/7");
   });
 
@@ -112,7 +87,7 @@ describe("layout-declared page states", () => {
       }),
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.textContent).toContain("page missing");
   });
 
@@ -130,7 +105,7 @@ describe("layout-declared page states", () => {
       }),
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.textContent).toContain("Not found.");
   });
 
@@ -148,7 +123,7 @@ describe("layout-declared page states", () => {
       }),
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.querySelector("img")?.getAttribute("srcset")).toContain("/images/hero.png 8w");
     expect(root.querySelector("source")?.getAttribute("srcset")).toContain("hero-4w.webp");
   });

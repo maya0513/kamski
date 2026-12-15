@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ValidationError } from "../src/client/api-client.ts";
 import { createFormControls } from "../src/client/form.ts";
 import { flush } from "./async-helpers.ts";
+import { submitForm } from "./client-helpers.tsx";
 
 function setupForm(): HTMLFormElement {
   document.body.innerHTML = [
@@ -17,10 +18,6 @@ function setupForm(): HTMLFormElement {
     throw new TypeError("form element missing");
   }
   return form;
-}
-
-function submit(form: HTMLFormElement): boolean {
-  return form.dispatchEvent(new Event("submit", { cancelable: true }));
 }
 
 afterEach(() => {
@@ -44,7 +41,7 @@ describe("undisplayed validation errors", () => {
     });
     const onError = vi.fn();
     createFormControls(undefined).bind(form, { onError, onSubmit });
-    submit(form);
+    submitForm(form);
     await flush();
     expect(document.querySelector('[data-kamski-error-for="text"]')?.textContent).toBe(
       "入力してください",

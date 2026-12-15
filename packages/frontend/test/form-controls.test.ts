@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ValidationError } from "../src/client/api-error.ts";
 import { createFormControls } from "../src/client/form.ts";
 import { flush } from "./async-helpers.ts";
+import { submitForm } from "./client-helpers.tsx";
 
 function formElement(): HTMLFormElement {
   const form = document.querySelector("form");
@@ -51,13 +52,9 @@ async function submitCoerceForm(lenValue: string): Promise<unknown> {
   });
   const onSubmit = vi.fn((_values: unknown): void => undefined);
   controls.bind(form, { onError: vi.fn(), onSubmit });
-  submit(form);
+  submitForm(form);
   await flush();
   return onSubmit.mock.calls[0]?.[0];
-}
-
-function submit(form: HTMLFormElement): boolean {
-  return form.dispatchEvent(new Event("submit", { cancelable: true }));
 }
 
 afterEach(() => {
@@ -94,7 +91,7 @@ describe("createFormControls", () => {
     });
     const onSubmit = vi.fn((_values: unknown): void => undefined);
     controls.bind(form, { onError: vi.fn(), onSubmit });
-    submit(form);
+    submitForm(form);
     await flush();
     expect(onSubmit).toHaveBeenCalledWith({ tags: ["a", "b"], title: "T" });
   });
@@ -165,8 +162,8 @@ describe("form submission state and error wiring", () => {
         }),
     );
     controls.bind(form, { onError: vi.fn(), onSubmit });
-    submit(form);
-    submit(form);
+    submitForm(form);
+    submitForm(form);
     await flush();
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(form.getAttribute("aria-busy")).toBe("true");
@@ -182,7 +179,7 @@ describe("form submission state and error wiring", () => {
     expect(form.hasAttribute("aria-busy")).toBe(false);
     expect(button?.disabled).toBe(false);
     expect(input?.disabled).toBe(true);
-    submit(form);
+    submitForm(form);
     await flush();
     expect(onSubmit).toHaveBeenCalledTimes(2);
     resolveSubmit();
@@ -230,7 +227,7 @@ describe("form submission state and error wiring", () => {
     expect(titleError?.getAttribute("role")).toBe("alert");
     expect(noteError?.id).toBe("note-error");
     expect(noteError?.getAttribute("role")).toBe("status");
-    submit(form);
+    submitForm(form);
     await flush();
     expect(titleError?.textContent).toBe("title is required");
     expect(title?.getAttribute("aria-invalid")).toBe("true");
@@ -240,7 +237,7 @@ describe("form submission state and error wiring", () => {
     );
     expect(note?.getAttribute("aria-describedby")).toBe("note-error");
     expect(document.activeElement).toBe(title);
-    submit(form);
+    submitForm(form);
     await flush();
     expect(titleError?.textContent).toBe("");
     expect(title?.hasAttribute("aria-invalid")).toBe(false);
@@ -270,7 +267,7 @@ describe("form error summary and focus management", () => {
     });
     const summary = form.querySelector<HTMLElement>("[data-kamski-error-summary]");
     expect(summary?.getAttribute("role")).toBe("alert");
-    submit(form);
+    submitForm(form);
     await flush();
     expect(summary?.textContent).toBe("second is required first is required");
     expect(document.activeElement).toBe(form.querySelector('[name="first"]'));
@@ -293,12 +290,12 @@ describe("form error summary and focus management", () => {
       },
     });
     const summary = form.querySelector<HTMLElement>("[data-kamski-error-summary]");
-    submit(form);
+    submitForm(form);
     await flush();
     expect(summary?.textContent).toBe("network is down");
     expect(summary?.getAttribute("role")).toBe("status");
     expect(document.activeElement).toBe(summary);
-    submit(form);
+    submitForm(form);
     await flush();
     expect(summary?.textContent).toBe("");
   });
@@ -314,7 +311,7 @@ describe("form error summary and focus management", () => {
         throw new Error("down");
       },
     });
-    submit(form);
+    submitForm(form);
     await flush();
     expect(form.querySelector("[data-kamski-error-summary]")?.getAttribute("tabindex")).toBe("0");
   });
@@ -333,7 +330,7 @@ describe("form error summary and focus management", () => {
       },
     });
     button?.focus();
-    submit(form);
+    submitForm(form);
     await flush();
     expect(document.activeElement).toBe(button);
   });
@@ -351,7 +348,7 @@ describe("form error summary and focus management", () => {
       },
     });
     button?.focus();
-    submit(form);
+    submitForm(form);
     await flush();
     expect(document.activeElement).toBe(input);
   });
@@ -367,7 +364,7 @@ describe("form error summary and focus management", () => {
         button?.remove();
       },
     });
-    submit(form);
+    submitForm(form);
     await flush();
     expect(document.activeElement).toBe(document.body);
   });

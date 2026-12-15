@@ -1,41 +1,17 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { ClientRouteMatch } from "../src/client/route-table.ts";
 import { createClientPageRenderer } from "../src/client/spa.ts";
 import { notFound } from "../src/routing/load.ts";
 import { flush } from "./async-helpers.ts";
-
-function match(): ClientRouteMatch {
-  return {
-    locale: "en",
-    params: { id: "7" },
-    pathname: "/items/7",
-    route: {
-      layout: "/",
-      navigation: "spa",
-      pattern: "/items/[id]",
-      render: "client",
-      src: "/assets/pages/item.js",
-    },
-  };
-}
+import { itemMatch, resetClientRoot, setupClientRoot } from "./client-helpers.tsx";
 
 let root: HTMLDivElement;
 
 beforeEach(() => {
-  document.head.innerHTML = "<title>Shell</title>";
-  document.body.innerHTML = '<div data-kamski-client-root=""></div>';
-  const found = document.querySelector<HTMLDivElement>("[data-kamski-client-root]");
-  if (found === null) {
-    throw new TypeError("client root missing");
-  }
-  root = found;
+  root = setupClientRoot();
 });
 
-afterEach(() => {
-  document.body.innerHTML = "";
-  vi.restoreAllMocks();
-});
+afterEach(resetClientRoot);
 
 describe("createClientPageRenderer page messages and focus", () => {
   const pageMessages = {
@@ -63,7 +39,7 @@ describe("createClientPageRenderer page messages and focus", () => {
       root,
     });
     const shown = renderer.show(
-      { ...match(), locale: "ja" },
+      { ...itemMatch(), locale: "ja" },
       { focus: true, onRedirect: vi.fn(), url: "/items/7" },
     );
     expect(root.querySelector('[role="status"]')?.textContent).toBe("読み込み中");
@@ -95,7 +71,7 @@ describe("createClientPageRenderer page messages and focus", () => {
       root,
     });
     await failing.show(
-      { ...match(), locale: "ja" },
+      { ...itemMatch(), locale: "ja" },
       { focus: true, onRedirect: vi.fn(), url: "/items/7" },
     );
     expect(root.querySelector('[role="alert"]')?.textContent).toContain("読み込めませんでした");
@@ -111,7 +87,7 @@ describe("createClientPageRenderer page messages and focus", () => {
       root,
     });
     await missing.show(
-      { ...match(), locale: "ja" },
+      { ...itemMatch(), locale: "ja" },
       { focus: true, onRedirect: vi.fn(), url: "/items/7" },
     );
     expect(root.querySelector("h1")?.textContent).toBe("見つかりません");
@@ -136,7 +112,7 @@ describe("createClientPageRenderer page messages and focus", () => {
       }),
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(document.activeElement).not.toBe(root.querySelector('[role="alert"]'));
     root.querySelector("button")?.click();
     await flush();

@@ -1,41 +1,16 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { ClientRouteMatch } from "../src/client/route-table.ts";
 import { createClientPageRenderer } from "../src/client/spa.ts";
 import { flush } from "./async-helpers.ts";
-
-function match(): ClientRouteMatch {
-  return {
-    locale: "en",
-    params: { id: "7" },
-    pathname: "/items/7",
-    route: {
-      layout: "/",
-      navigation: "spa",
-      pattern: "/items/[id]",
-      render: "client",
-      src: "/assets/pages/item.js",
-    },
-  };
-}
+import { itemMatch, resetClientRoot, setupClientRoot } from "./client-helpers.tsx";
 
 let root: HTMLDivElement;
 
 beforeEach(() => {
-  document.head.innerHTML = "<title>Shell</title>";
-  document.body.innerHTML = '<div data-kamski-client-root=""></div>';
-  const found = document.querySelector<HTMLDivElement>("[data-kamski-client-root]");
-  if (found === null) {
-    throw new TypeError("client root missing");
-  }
-  root = found;
-  globalThis.history.pushState(null, "", "/items/7");
+  root = setupClientRoot("/items/7");
 });
 
-afterEach(() => {
-  document.body.innerHTML = "";
-  vi.restoreAllMocks();
-});
+afterEach(resetClientRoot);
 
 describe("createClientPageRenderer render count", () => {
   it("renders a prefetched page without load in one render", async () => {
@@ -61,9 +36,9 @@ describe("createClientPageRenderer render count", () => {
       },
       root,
     });
-    renderer.prefetch(match());
+    renderer.prefetch(itemMatch());
     await flush();
-    const shown = renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    const shown = renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.textContent).not.toContain("Loading");
     await shown;
     expect(imports).toBe(1);
@@ -94,9 +69,9 @@ describe("createClientPageRenderer render count", () => {
       }),
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.textContent).toContain("item");
-    const shown = renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    const shown = renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     await flush();
     expect(root.textContent).toContain("loading item");
     expect(root.textContent).not.toContain("Loading");
@@ -126,7 +101,7 @@ describe("createClientPageRenderer render count", () => {
       }),
       root,
     });
-    const shown = renderer.show(match(), {
+    const shown = renderer.show(itemMatch(), {
       initial: true,
       onRedirect: vi.fn(),
       url: "/items/7",
@@ -152,9 +127,9 @@ describe("createClientPageRenderer render count", () => {
       },
       root,
     });
-    renderer.prefetch(match());
+    renderer.prefetch(itemMatch());
     await flush();
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(sources).toEqual(["/assets/pages/item.js", "/assets/pages/item.js"]);
     expect(root.textContent).toContain("back");
   });
@@ -169,9 +144,9 @@ describe("createClientPageRenderer render count", () => {
       },
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.querySelector('[role="alert"]')).not.toBeNull();
-    const reshown = renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    const reshown = renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.textContent).toContain("Loading");
     await reshown;
     expect(imports).toBe(2);
@@ -204,7 +179,7 @@ describe("createClientPageRenderer loading states", () => {
       }),
       root,
     });
-    const shown = renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    const shown = renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     const loadingNode = root.firstChild;
     expect(root.textContent).toContain("Loading");
     expect(loadingMessageReads).toBe(1);
@@ -232,7 +207,7 @@ describe("createClientPageRenderer loading states", () => {
       }),
       root,
     });
-    const shown = renderer.show(match(), {
+    const shown = renderer.show(itemMatch(), {
       initial: true,
       onRedirect: vi.fn(),
       url: "/items/7",
@@ -255,7 +230,7 @@ describe("createClientPageRenderer loading states", () => {
       }),
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(document.activeElement).not.toBe(root.querySelector("h1"));
   });
 });
@@ -283,9 +258,9 @@ describe("createClientPageRenderer retries", () => {
       },
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.querySelector('[role="alert"]')).not.toBeNull();
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(imports).toBe(1);
     expect(root.textContent).toContain("item");
   });
@@ -307,7 +282,7 @@ describe("createClientPageRenderer retries", () => {
       },
       root,
     });
-    await renderer.show(match(), {
+    await renderer.show(itemMatch(), {
       initial: true,
       onRedirect: vi.fn(),
       url: "/items/7",
@@ -344,7 +319,7 @@ describe("createClientPageRenderer retries", () => {
       }),
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     const retry = root.querySelector("button");
     expect(retry).not.toBeNull();
     retry?.click();

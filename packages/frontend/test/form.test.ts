@@ -4,6 +4,7 @@ import type { FileValue } from "@kamski-js/validation";
 import { ValidationError } from "../src/client/api-client.ts";
 import { createFormControls, type FormValuesOf } from "../src/client/form.ts";
 import { flush } from "./async-helpers.ts";
+import { submitForm } from "./client-helpers.tsx";
 
 function setupForm(): HTMLFormElement {
   document.body.innerHTML = [
@@ -22,10 +23,6 @@ function setupForm(): HTMLFormElement {
   return form;
 }
 
-function submit(form: HTMLFormElement): boolean {
-  return form.dispatchEvent(new Event("submit", { cancelable: true }));
-}
-
 afterEach(() => {
   document.body.innerHTML = "";
   vi.restoreAllMocks();
@@ -38,7 +35,7 @@ describe("form binding", () => {
     const onError = vi.fn();
     const onSuccess = vi.fn();
     createFormControls(undefined).bind(form, { onError, onSubmit, onSuccess });
-    expect(submit(form)).toBe(false);
+    expect(submitForm(form)).toBe(false);
     await flush();
     expect(onSubmit).toHaveBeenCalledWith({ text: "hello", title: "T" });
     expect(onSuccess).toHaveBeenCalledTimes(1);
@@ -57,7 +54,7 @@ describe("form binding", () => {
     const onError = vi.fn();
     const onSuccess = vi.fn();
     createFormControls(undefined).bind(form, { onError, onSubmit, onSuccess });
-    submit(form);
+    submitForm(form);
     await flush();
     const container = document.querySelector('[data-kamski-error-for="text"]');
     expect(container?.textContent).toBe("入力してください 短すぎます");
@@ -76,7 +73,7 @@ describe("form binding", () => {
       throw new ValidationError(issues, { error: "validation_failed", issues });
     });
     createFormControls(undefined).bind(form, { onError: vi.fn(), onSubmit });
-    submit(form);
+    submitForm(form);
     await flush();
     expect(document.querySelector('input[name="text"]')?.getAttribute("aria-invalid")).toBe("true");
     expect(document.querySelector('input[name="title"]')?.hasAttribute("aria-invalid")).toBe(false);
@@ -91,7 +88,7 @@ describe("form binding", () => {
     });
     const onError = vi.fn();
     createFormControls(undefined).bind(form, { onError, onSubmit });
-    submit(form);
+    submitForm(form);
     await flush();
     const container = document.querySelector('[data-kamski-error-for="text"]');
     expect(container?.textContent).toBe("入力してください");
@@ -108,12 +105,12 @@ describe("form binding", () => {
       }
     });
     createFormControls(undefined).bind(form, { onError: vi.fn(), onSubmit });
-    submit(form);
+    submitForm(form);
     await flush();
     const container = document.querySelector('[data-kamski-error-for="text"]');
     expect(container?.textContent).toBe("入力してください");
     failing = false;
-    submit(form);
+    submitForm(form);
     await flush();
     expect(container?.textContent).toBe("");
     const input = document.querySelector('input[name="text"]');
@@ -128,7 +125,7 @@ describe("form binding", () => {
     });
     const onError = vi.fn();
     createFormControls(undefined).bind(form, { onError, onSubmit });
-    submit(form);
+    submitForm(form);
     await flush();
     expect(onError).toHaveBeenCalledWith(failure);
   });
@@ -144,7 +141,7 @@ describe("form binding", () => {
     });
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     createFormControls(undefined).bind(form, { onError, onSubmit });
-    submit(form);
+    submitForm(form);
     await flush();
     expect(consoleSpy).toHaveBeenCalledWith(failure);
   });
@@ -154,7 +151,7 @@ describe("form binding", () => {
     const onSubmit = vi.fn();
     const unbind = createFormControls(undefined).bind(form, { onError: vi.fn(), onSubmit });
     unbind();
-    submit(form);
+    submitForm(form);
     await flush();
     expect(onSubmit).not.toHaveBeenCalled();
   });

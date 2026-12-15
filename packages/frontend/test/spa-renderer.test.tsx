@@ -1,54 +1,17 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { ClientRouteMatch } from "../src/client/route-table.ts";
 import { createClientPageRenderer } from "../src/client/spa.ts";
 import { notFound, redirect } from "../src/routing/load.ts";
-import { flush } from "./async-helpers.ts";
-
-function match(pattern = "/items/[id]", params?: Record<string, string>): ClientRouteMatch {
-  return {
-    locale: "en",
-    params: params ?? { id: "7" },
-    pathname: "/items/7",
-    route: {
-      layout: "/",
-      navigation: "spa",
-      pattern,
-      render: "client",
-      src: "/assets/pages/item.js",
-    },
-  };
-}
-
-async function sequentially<T>(
-  items: readonly T[],
-  run: (item: T) => Promise<void>,
-): Promise<void> {
-  const [first, ...rest] = items;
-  if (first === undefined) {
-    return;
-  }
-  await run(first);
-  await sequentially(rest, run);
-}
+import { flush, sequentially } from "./async-helpers.ts";
+import { itemMatch, resetClientRoot, setupClientRoot } from "./client-helpers.tsx";
 
 let root: HTMLDivElement;
 
 beforeEach(() => {
-  document.head.innerHTML = "<title>Shell</title>";
-  document.body.innerHTML = '<div data-kamski-client-root=""></div>';
-  const found = document.querySelector<HTMLDivElement>("[data-kamski-client-root]");
-  if (found === null) {
-    throw new TypeError("client root missing");
-  }
-  root = found;
-  globalThis.history.pushState(null, "", "/items/7?tab=info");
+  root = setupClientRoot("/items/7?tab=info");
 });
 
-afterEach(() => {
-  document.body.innerHTML = "";
-  vi.restoreAllMocks();
-});
+afterEach(resetClientRoot);
 
 describe("createClientPageRenderer", () => {
   it("shows loading, then renders load props with params, locale and pathname", async () => {
@@ -80,7 +43,7 @@ describe("createClientPageRenderer", () => {
       }),
       root,
     });
-    const shown = renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7?tab=info" });
+    const shown = renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7?tab=info" });
     await flush();
     expect(root.textContent).toContain("loading item");
     expect(root.getAttribute("aria-busy")).toBe("true");
@@ -112,7 +75,7 @@ describe("createClientPageRenderer", () => {
       }),
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.textContent).toContain("plain");
     expect(document.title).toBe("Plain");
     expect(document.head.querySelector('meta[name="description"]')).toBeNull();
@@ -129,8 +92,8 @@ describe("createClientPageRenderer", () => {
       }),
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(document.title).toBe("App");
     expect(document.head.querySelector('meta[property="og:image"]')?.getAttribute("content")).toBe(
       "https://example.com/i.png",
@@ -143,7 +106,7 @@ describe("createClientPageRenderer", () => {
       }),
       root,
     });
-    await second.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await second.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(document.head.querySelector('meta[property="og:image"]')).toBeNull();
   });
 
@@ -178,7 +141,7 @@ describe("createClientPageRenderer", () => {
       }),
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.textContent).toContain("failed: offline");
     root.querySelector("button")?.click();
     await flush();
@@ -201,7 +164,7 @@ describe("createClientPageRenderer errors", () => {
       },
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.querySelector('[role="alert"]')?.textContent).toContain(
       "This page could not be loaded.",
     );
@@ -227,7 +190,7 @@ describe("createClientPageRenderer errors", () => {
       }),
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.querySelector('[role="alert"]')).not.toBeNull();
   });
 
@@ -238,7 +201,7 @@ describe("createClientPageRenderer errors", () => {
         importModule: async () => mod,
         root,
       });
-      await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+      await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
       expect(root.querySelector('[role="alert"]')).not.toBeNull();
     });
   });
@@ -257,7 +220,7 @@ describe("createClientPageRenderer errors", () => {
       }),
       root,
     });
-    await renderer.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.textContent).toContain("done");
   });
 
@@ -271,7 +234,7 @@ describe("createClientPageRenderer errors", () => {
       }),
       root,
     });
-    await redirecting.show(match(), { onRedirect, url: "/items/7" });
+    await redirecting.show(itemMatch(), { onRedirect, url: "/items/7" });
     expect(onRedirect).toHaveBeenCalledWith("/login");
     const missing = createClientPageRenderer({
       defaultTitle: "App",
@@ -281,7 +244,7 @@ describe("createClientPageRenderer errors", () => {
       }),
       root,
     });
-    await missing.show(match(), { onRedirect: vi.fn(), url: "/items/7" });
+    await missing.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
     expect(root.textContent).toContain("Not found.");
     expect(document.title).toBe("App");
   });
