@@ -157,10 +157,10 @@ function matchesStatefulPattern(pattern: RegExp, value: string): boolean {
 
 export function string(options: StringOptions = {}): Schema<string> {
   const { maxLength, minLength, pattern } = options;
-  assertLengthOption("minLength", minLength);
-  assertLengthOption("maxLength", maxLength);
+  assertLengthOption("v.string minLength", minLength);
+  assertLengthOption("v.string maxLength", maxLength);
   if (minLength !== undefined && maxLength !== undefined && minLength > maxLength) {
-    throw new TypeError("minLength must not exceed maxLength");
+    throw new TypeError("v.string minLength must not exceed maxLength");
   }
   const statefulPattern = pattern !== undefined && (pattern.global || pattern.sticky);
   return makeSchema(
@@ -236,10 +236,10 @@ function numberDescription(
 
 function resolveNumberOptions(options: NumberOptions): ResolvedNumberOptions {
   const { int, max, min } = options;
-  assertFiniteOption("min", min);
-  assertFiniteOption("max", max);
+  assertFiniteOption("v.number min", min);
+  assertFiniteOption("v.number max", max);
   if (min !== undefined && max !== undefined && min > max) {
-    throw new TypeError("min must not exceed max");
+    throw new TypeError("v.number min must not exceed max");
   }
   return { int, max, min };
 }
@@ -283,7 +283,7 @@ export function nullSchema(): Schema<null> {
 
 export function literal<V extends string | number | boolean>(expected: V): Schema<V> {
   if (typeof expected === "number" && !Number.isFinite(expected)) {
-    throw new TypeError("literal number must be finite");
+    throw new TypeError("v.literal number must be finite");
   }
   return makeSchema(
     (value, path) => {

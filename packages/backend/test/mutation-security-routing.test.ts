@@ -50,18 +50,18 @@ describe("mutation security validation", () => {
 
   it("validates schema option boundaries and messages exactly", () => {
     expect(() => v.string({ minLength: 0, maxLength: 0 })).not.toThrow();
-    expect(() => v.string({ minLength: -1 })).toThrow("minLength must be a non-negative integer");
+    expect(() => v.string({ minLength: -1 })).toThrow("v.string minLength must be a non-negative integer");
     expect(() => v.string({ maxLength: -1 })).toThrow("maxLength must be a non-negative integer");
     expect(() => v.string({ maxLength: 1, minLength: 2 })).toThrow(
-      "minLength must not exceed maxLength",
+      "v.string minLength must not exceed maxLength",
     );
     expect(() => v.number({ max: 1, min: 1 })).not.toThrow();
-    expect(() => v.number({ min: Number.POSITIVE_INFINITY })).toThrow("min must be finite");
+    expect(() => v.number({ min: Number.POSITIVE_INFINITY })).toThrow("v.number min must be finite");
     expect(() => v.number({ max: Number.NaN })).toThrow("max must be finite");
-    expect(() => v.number({ max: 1, min: 2 })).toThrow("min must not exceed max");
-    expect(() => v.literal(Number.POSITIVE_INFINITY)).toThrow("literal number must be finite");
+    expect(() => v.number({ max: 1, min: 2 })).toThrow("v.number min must not exceed max");
+    expect(() => v.literal(Number.POSITIVE_INFINITY)).toThrow("v.literal number must be finite");
     expect(() => v.file({ maxSize: 0 })).not.toThrow();
-    expect(() => v.file({ maxSize: -1 })).toThrow("maxSize must be a non-negative integer");
+    expect(() => v.file({ maxSize: -1 })).toThrow("v.file maxSize must be a non-negative integer");
   });
 
   it("accepts null-prototype shapes and preserves output descriptors", () => {
@@ -79,7 +79,7 @@ describe("mutation security validation", () => {
       });
     }
     const custom = Object.assign(Object.create({}), { name: v.string() });
-    expect(() => v.object(custom)).toThrow("object schema shape must not set a custom prototype");
+    expect(() => v.object(custom)).toThrow("v.object shape must not set a custom prototype");
   });
 });
 

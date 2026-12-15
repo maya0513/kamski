@@ -281,8 +281,8 @@ describe("v.file and multipart declarations", () => {
       issues: [
         {
           code: "invalid_file_type",
-          message: "value must be a file of an allowed type",
-          params: { field: "value" },
+          message: "value must be a file of one of these types: image/png",
+          params: { field: "value", types: "image/png" },
           path: [],
         },
       ],

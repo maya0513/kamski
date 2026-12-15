@@ -158,7 +158,7 @@ describe("body validation", () => {
         {
           path: ["body", "user", "zip"],
           code: "pattern_mismatch",
-          message: "zip has an invalid format",
+          message: "zip does not match the required format",
           params: { field: "zip" },
         },
       ],

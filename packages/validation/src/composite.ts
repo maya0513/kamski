@@ -57,10 +57,10 @@ export function array<S extends Schema<unknown>>(
   options: ArrayOptions = {},
 ): StandardSchema<SchemaInfer<S>[], SchemaInferInput<S>[]> {
   const { maxLength, minLength } = options;
-  assertArrayLengthOption("minLength", minLength);
-  assertArrayLengthOption("maxLength", maxLength);
+  assertArrayLengthOption("v.array minLength", minLength);
+  assertArrayLengthOption("v.array maxLength", maxLength);
   if (minLength !== undefined && maxLength !== undefined && minLength > maxLength) {
-    throw new TypeError("minLength must not exceed maxLength");
+    throw new TypeError("v.array minLength must not exceed maxLength");
   }
   return makeSchema<SchemaInfer<S>[], SchemaInferInput<S>[]>(
     (value, path) => {
@@ -142,7 +142,9 @@ export function object<Sh extends Shape>(
 ): StandardSchema<InferObject<Sh>, InferInputObject<Sh>> {
   const prototype: unknown = Object.getPrototypeOf(shape);
   if (prototype !== Object.prototype && prototype !== null) {
-    throw new TypeError("object schema shape must not set a custom prototype");
+    throw new TypeError(
+      "v.object shape must not set a custom prototype: declare the shape as a plain object literal",
+    );
   }
   const entries = Object.entries(shape);
   const description = objectDescription(entries);
@@ -228,11 +230,12 @@ function isFileValue(value: unknown): value is FileValue {
 export function file(options: FileOptions = {}): Schema<FileValue> {
   const { maxSize, types } = options;
   if (maxSize !== undefined && (!Number.isInteger(maxSize) || maxSize < 0)) {
-    throw new TypeError("maxSize must be a non-negative integer");
+    throw new TypeError("v.file maxSize must be a non-negative integer");
   }
   const allowedEssences =
     types === undefined ? undefined : new Set(types.map((type) => mediaEssence(type)));
-  const declaredTypes = types === undefined ? undefined : [...types];
+  const declaredTypes = types === undefined ? undefined : [...types],
+    declaredTypeList = types === undefined ? "" : types.join(", ");
   return makeSchema(
     (value, path) => {
       if (!isFileValue(value)) {
@@ -242,7 +245,10 @@ export function file(options: FileOptions = {}): Schema<FileValue> {
         return failure(path, "file_too_large", { field: fieldName(path), maxSize });
       }
       if (allowedEssences !== undefined && !allowedEssences.has(mediaEssence(value.type))) {
-        return failure(path, "invalid_file_type", { field: fieldName(path) });
+        return failure(path, "invalid_file_type", {
+          field: fieldName(path),
+          types: declaredTypeList,
+        });
       }
       return { ok: true, value };
     },

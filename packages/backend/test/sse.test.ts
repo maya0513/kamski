@@ -206,7 +206,7 @@ describe("typedSseResponse", () => {
     expect(invalid[0]?.issues).toEqual([
       {
         code: "undeclared_event",
-        message: "mystery is not a declared event",
+        message: '"mystery" is not a declared event',
         params: { event: "mystery" },
         path: ["event"],
       },

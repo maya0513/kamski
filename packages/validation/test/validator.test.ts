@@ -33,7 +33,7 @@ describe("v.string", () => {
         {
           path: [],
           code: "pattern_mismatch",
-          message: "value has an invalid format",
+          message: "value does not match the required format",
           params: { field: "value" },
         },
       ],
@@ -346,7 +346,7 @@ describe("v.object", () => {
         {
           path: ["address", "zip"],
           code: "pattern_mismatch",
-          message: "zip has an invalid format",
+          message: "zip does not match the required format",
           params: { field: "zip" },
         },
       ],
