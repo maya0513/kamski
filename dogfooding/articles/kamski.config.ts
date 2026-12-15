@@ -1,4 +1,4 @@
-import { defineConfig } from "@kamski-js/frontend";
+import { defineConfig, definePlugin } from "@kamski-js/frontend";
 
 export default defineConfig({
   requiredAssets: ["style.css"],
@@ -13,6 +13,19 @@ export default defineConfig({
     missingTranslation: "error",
     prefixDefaultLocale: false,
   },
+  plugins: [
+    definePlugin({
+      build: {
+        module: "./lib/site-ops-build.ts",
+        options: { disallow: ["/search", "/ja/search"] },
+      },
+      name: "site-ops",
+      server: {
+        module: "./lib/site-ops-server.ts",
+        options: { noindexPaths: ["/search", "/ja/search"] },
+      },
+    }),
+  ],
   csp: {
     directives: {
       "frame-ancestors": ["'none'"],

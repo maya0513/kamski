@@ -42,6 +42,13 @@ What it exercises:
   legacy `/home` and `/feed` paths and stamping an `x-field-notes`
   header, and a declared CSP in `kamski.config.ts` that tightens
   `img-src` to `'self' data:` and sets `frame-ancestors 'none'`
+- A declared plugin (`site-ops` in `kamski.config.ts`): its build
+  module (`lib/site-ops-build.ts`) generates `/robots.txt` and
+  `/llms.txt` from the build context, and its server module
+  (`lib/site-ops-server.ts`) stamps a `Server-Timing` header, marks
+  the search pages `noindex`, and observes response statuses through
+  the dispatch hooks, composing around the app middleware in
+  declaration order
 - RSS feeds (`feeds/articles.ts`, served at `/articles.xml` and
   `/ja/articles.xml`) and a sitemap generated from the `site` config
 - Image optimization through the `Image` component (`images/cover.png`,

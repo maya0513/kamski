@@ -19,6 +19,14 @@ body_has "Reading bare branches" /articles/the-orchard-in-winter
 status_is 200 /articles.xml
 body_has "<rss" /articles.xml
 body_has "https://field-notes.example/articles/the-orchard-in-winter" /articles.xml
+status_is 200 /robots.txt
+body_has "Disallow: /search" /robots.txt
+body_has "Sitemap: https://field-notes.example/sitemap.xml" /robots.txt
+status_is 200 /llms.txt
+body_has "# Field Notes" /llms.txt
+body_has "https://field-notes.example/articles" /llms.txt
+header_has "server-timing: app;dur=" /
+header_has "x-robots-tag: noindex" /search
 status_is 200 /sitemap.xml
 body_has "https://field-notes.example/articles/reading-a-riverbank" /sitemap.xml
 body_has "https://field-notes.example/articles" /sitemap.xml
