@@ -11,7 +11,7 @@ describe("buildApp jsx configuration", () => {
     const app = await copyFixture("mini");
     await writeFile(join(app, "tsconfig.json"), '{ "compilerOptions": { "noEmit": true } }\n');
     const result = await buildApp(app);
-    expect(result.written).toContain(join("dist", "index.html"));
+    expect(result.written).toContain("dist/index.html");
   }, 60_000);
 });
 
@@ -66,9 +66,9 @@ describe("buildApp trigger none islands", () => {
   it("emits client assets for hydrated islands and no asset for a trigger none island", async () => {
     const app = await copyFixture("mini-none-island");
     const result = await buildApp(app);
-    expect(result.written).toContain(join("dist", "assets", "client.js"));
-    expect(result.written).toContain(join("dist", "assets", "islands", "Counter.js"));
-    expect(result.written).not.toContain(join("dist", "assets", "islands", "StaticNote.js"));
+    expect(result.written).toContain("dist/assets/client.js");
+    expect(result.written).toContain("dist/assets/islands/Counter.js");
+    expect(result.written).not.toContain("dist/assets/islands/StaticNote.js");
     expect(existsSync(join(app, "dist", "assets", "islands", "StaticNote.js"))).toBe(false);
     expect(await readdir(join(app, "dist", "assets", "islands"))).toEqual(["Counter.js"]);
     const home = await readFile(join(app, "dist", "index.html"), "utf8");
@@ -82,8 +82,8 @@ describe("buildApp trigger none islands", () => {
     const counter = join(app, "islands", "Counter.tsx");
     await writeFile(counter, (await readFile(counter, "utf8")).replace('"load"', '"none"'));
     const result = await buildApp(app);
-    expect(result.written).not.toContain(join("dist", "assets", "client.js"));
-    expect(result.written.some((file) => file.includes(join("assets", "islands")))).toBe(false);
+    expect(result.written).not.toContain("dist/assets/client.js");
+    expect(result.written.some((file) => file.includes("assets/islands"))).toBe(false);
     expect(existsSync(join(app, "dist", "assets"))).toBe(false);
     const home = await readFile(join(app, "dist", "index.html"), "utf8");
     expect(home).toContain("count 2");

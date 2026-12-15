@@ -86,7 +86,7 @@ describe("plugin app build", () => {
     );
     const result = await buildApp(app);
     expect(result.pluginPaths).toEqual(["/robots.txt"]);
-    expect(result.written).toContain(join("dist", "robots.txt"));
+    expect(result.written).toContain("dist/robots.txt");
     await expect(readFile(join(app, "dist/robots.txt"), "utf8")).resolves.toBe(
       "Sitemap: https://example.test/sitemap.xml\nDisallow: /private\n",
     );

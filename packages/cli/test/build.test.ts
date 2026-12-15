@@ -202,10 +202,10 @@ describe("buildApp", () => {
     const app = await copyFixture("mini");
     const result = await buildApp(app);
     expect(result.skipped).toEqual(["/live"]);
-    expect(result.written).toContain(join("dist", "index.html"));
-    expect(result.written).toContain(join("dist", "assets", "client.js"));
-    expect(result.written).toContain(join("dist", "assets", "islands", "Counter.js"));
-    expect(result.written).toContain(join("dist", "assets", "islands", "Badge.js"));
+    expect(result.written).toContain("dist/index.html");
+    expect(result.written).toContain("dist/assets/client.js");
+    expect(result.written).toContain("dist/assets/islands/Counter.js");
+    expect(result.written).toContain("dist/assets/islands/Badge.js");
 
     const home = await readFile(join(app, "dist", "index.html"), "utf8");
     expect(home).toContain("<title>mini</title>");
@@ -225,8 +225,8 @@ describe("buildApp", () => {
     const notFound = await readFile(join(app, "dist", "404.html"), "utf8");
     expect(notFound).toContain("mini not found");
     expect(notFound).toContain('data-app="mini"');
-    expect(result.written).toContain(join("dist", "404.html"));
-    expect(result.written).toContain(join("dist", "robots.txt"));
+    expect(result.written).toContain("dist/404.html");
+    expect(result.written).toContain("dist/robots.txt");
     const robots = await readFile(join(app, "dist", "robots.txt"), "utf8");
     expect(robots).toContain("User-agent: *");
 
@@ -238,7 +238,7 @@ describe("buildApp", () => {
   it("builds an app without config, shell or islands", async () => {
     const plain = await copyFixture("mini-plain");
     const result = await buildApp(plain);
-    expect(result.written).toEqual([join("dist", "_headers"), join("dist", "index.html")]);
+    expect(result.written).toEqual(["dist/_headers", "dist/index.html"]);
     const headers = await readFile(join(plain, "dist", "_headers"), "utf8");
     expect(headers).toContain("/*\n\tReferrer-Policy: same-origin");
     expect(headers).toContain(
@@ -258,7 +258,7 @@ describe("buildApp", () => {
     const headers = await readFile(join(app, "dist", "_headers"), "utf8");
     expect(headers).toContain("Referrer-Policy: same-origin");
     expect(headers).toContain("/static/*\n\tCache-Control: public\n");
-    expect(result.written.filter((file) => file === join("dist", "_headers"))).toHaveLength(1);
+    expect(result.written.filter((file) => file === "dist/_headers")).toHaveLength(1);
   }, 60_000);
 
   it("rejects duplicate island names across subdirectories", async () => {
@@ -280,8 +280,8 @@ describe("buildApp", () => {
   it("builds .ts islands and emits a shared chunk for common code", async () => {
     const app = await copyFixture("mini-two-islands");
     const result = await buildApp(app);
-    expect(result.written).toContain(join("dist", "assets", "islands", "Counter.js"));
-    expect(result.written).toContain(join("dist", "assets", "islands", "Plain.js"));
+    expect(result.written).toContain("dist/assets/islands/Counter.js");
+    expect(result.written).toContain("dist/assets/islands/Plain.js");
     const shared = result.written.find((w) => /shared-[^/]+\.js$/u.test(w));
     if (shared === undefined) {
       throw new Error("shared chunk was not emitted");
@@ -299,7 +299,7 @@ describe("buildApp", () => {
     await writeFile(stale, "stale");
     expect(existsSync(stale)).toBe(true);
     const result = await buildApp(app);
-    expect(result.written).toContain(join("dist", "assets", "islands", "Counter.js"));
+    expect(result.written).toContain("dist/assets/islands/Counter.js");
     expect(existsSync(stale)).toBe(false);
     expect(existsSync(join(app, "dist", "assets", "islands", "Plain.js"))).toBe(true);
   }, 120_000);
@@ -330,8 +330,8 @@ describe("buildApp layouts", () => {
   it("applies layouts by directory, with params, including the 404 page", async () => {
     const app = await copyFixture("mini-layouts");
     const result = await buildApp(app);
-    expect(result.written).toContain(join("dist", "assets", "client.js"));
-    expect(result.written).toContain(join("dist", "assets", "islands", "Chip.js"));
+    expect(result.written).toContain("dist/assets/client.js");
+    expect(result.written).toContain("dist/assets/islands/Chip.js");
     const home = await readFile(join(app, "dist", "index.html"), "utf8");
     expect(home).toContain('data-layout="root"');
     expect(home).toContain('data-root-param="none"');
@@ -362,8 +362,8 @@ describe("buildApp v0.3 fixture", () => {
   it("emits meta tags and island children, and builds both islands", async () => {
     const app = await copyFixture("mini-nested");
     const result = await buildApp(app);
-    expect(result.written).toContain(join("dist", "assets", "islands", "Frame.js"));
-    expect(result.written).toContain(join("dist", "assets", "islands", "Inner.js"));
+    expect(result.written).toContain("dist/assets/islands/Frame.js");
+    expect(result.written).toContain("dist/assets/islands/Inner.js");
     expect(result.skipped).toEqual(["/live"]);
     const home = await readFile(join(app, "dist", "index.html"), "utf8");
     expect(home).toContain('<meta property="og:title" content="mini-nested">');

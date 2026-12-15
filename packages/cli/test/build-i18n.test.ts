@@ -19,13 +19,13 @@ describe("buildApp i18n fixture", () => {
   it("renders every locale with hreflang, sitemap alternates, and per-locale feeds", async () => {
     const app = await copyFixture("mini-i18n");
     const result = await buildApp(app);
-    expect(result.written).toContain(join("dist", "index.html"));
+    expect(result.written).toContain("dist/index.html");
     await expectLocalizedAbout(app, result.written);
-    expect(result.written).toContain(join("dist", "ja", "index.html"));
-    expect(result.written).toContain(join("dist", "posts", "hello", "index.html"));
-    expect(result.written).toContain(join("dist", "ja", "posts", "hello", "index.html"));
-    expect(result.written).toContain(join("dist", "posts", "only-english", "index.html"));
-    expect(result.written).not.toContain(join("dist", "ja", "posts", "only-english", "index.html"));
+    expect(result.written).toContain("dist/ja/index.html");
+    expect(result.written).toContain("dist/posts/hello/index.html");
+    expect(result.written).toContain("dist/ja/posts/hello/index.html");
+    expect(result.written).toContain("dist/posts/only-english/index.html");
+    expect(result.written).not.toContain("dist/ja/posts/only-english/index.html");
     expect(result.notes.join("\n")).toContain(
       'collection "posts" entry "only-english" has no ja version',
     );
@@ -179,9 +179,9 @@ describe("i18n option combinations", () => {
     const ja = await readFile(join(app, "messages", "ja.ts"), "utf8");
     await writeFile(join(app, "messages", "ja.ts"), ja.replace(/.*greeting.*\n/u, ""));
     const result = await buildApp(app);
-    expect(result.written).toContain(join("dist", "en", "index.html"));
-    expect(result.written).not.toContain(join("dist", "index.html"));
-    expect(result.written).toContain(join("dist", "ja", "posts", "only-english", "index.html"));
+    expect(result.written).toContain("dist/en/index.html");
+    expect(result.written).not.toContain("dist/index.html");
+    expect(result.written).toContain("dist/ja/posts/only-english/index.html");
     expect(result.notes.join("\n")).toContain('missing translation "greeting" for locale ja');
     const jaHome = await readFile(join(app, "dist", "ja", "index.html"), "utf8");
     expect(jaHome).toContain("Hello Maya");
@@ -253,8 +253,8 @@ describe("i18n declaration errors", () => {
 });
 
 async function expectLocalizedAbout(app: string, written: string[]): Promise<void> {
-  expect(written).toContain(join("dist", "about", "index.html"));
-  expect(written).toContain(join("dist", "ja", "about", "index.html"));
+  expect(written).toContain("dist/about/index.html");
+  expect(written).toContain("dist/ja/about/index.html");
   const about = await readFile(join(app, "dist", "about", "index.html"), "utf8");
   expect(about).toContain("<title>About this site</title>");
   expect(about).toContain("Written in English.");

@@ -54,7 +54,7 @@ describe("buildApp browser-rendered pages", () => {
     expect(result.skipped).toContain("/app/items");
     expect(result.skipped).toContain("/app/items/[id]");
     expect(result.skipped).toContain("/status");
-    expect(result.written).toContain(join("dist", "index.html"));
+    expect(result.written).toContain("dist/index.html");
     expect(existsSync(join(app, "dist", "app"))).toBe(false);
     const pageChunks = await readdir(join(app, "dist", "assets", "pages"));
     expect(pageChunks).toHaveLength(2);

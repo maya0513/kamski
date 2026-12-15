@@ -96,8 +96,8 @@ describe("scaffoldProject", () => {
     await symlink(join(here, "..", "..", "core"), join(scope, "core"), "dir");
     await symlink(join(here, ".."), join(scope, "cli"), "dir");
     const result = await buildApp(root);
-    expect(result.written).toContain(join("dist", "posts", "hello", "index.html"));
-    expect(result.written).toContain(join("dist", "posts", "second", "index.html"));
+    expect(result.written).toContain("dist/posts/hello/index.html");
+    expect(result.written).toContain("dist/posts/second/index.html");
     const hello = await readFile(join(root, "dist", "posts", "hello", "index.html"), "utf8");
     expect(hello).toContain("Hello");
     expect(hello).toContain("First post.");

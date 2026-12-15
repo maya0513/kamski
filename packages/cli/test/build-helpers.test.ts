@@ -326,9 +326,6 @@ describe("copyPublicFiles", () => {
     expect(await readFile(join(root, "dist", "robots.txt"), "utf8")).toBe("robots");
     expect(await readFile(join(root, "dist", "nested", "style.css"), "utf8")).toBe("body {}");
     expect(existsSync(join(root, "dist", "_headers"))).toBe(false);
-    expect(written.toSorted()).toEqual([
-      join("dist", "nested", "style.css"),
-      join("dist", "robots.txt"),
-    ]);
+    expect(written.toSorted()).toEqual(["dist/nested/style.css", "dist/robots.txt"]);
   });
 });

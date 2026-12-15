@@ -96,7 +96,7 @@ describe("writeStaticHeadersFile", () => {
       written,
     });
     expect(await readFile(join(root, "dist", "_headers"), "utf8")).toBe(frameworkOnly);
-    expect(written).toEqual([join("dist", "_headers")]);
+    expect(written).toEqual(["dist/_headers"]);
   });
 
   it("merges a user public/_headers and records the merged file once", async () => {
@@ -114,6 +114,6 @@ describe("writeStaticHeadersFile", () => {
     expect(await readFile(join(root, "dist", "_headers"), "utf8")).toBe(
       `${frameworkOnly}\n${user}`,
     );
-    expect(written).toEqual([join("dist", "_headers")]);
+    expect(written).toEqual(["dist/_headers"]);
   });
 });

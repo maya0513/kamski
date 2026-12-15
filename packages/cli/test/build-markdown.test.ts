@@ -12,8 +12,8 @@ describe("buildApp markdown fixture", () => {
   it("builds markdown pages, named slots and route types", async () => {
     const app = await copyFixture("mini-markdown");
     const result = await buildApp(app);
-    expect(result.written).toContain(join("dist", "guide", "index.html"));
-    expect(result.written).toContain(join("dist", "plain", "index.html"));
+    expect(result.written).toContain("dist/guide/index.html");
+    expect(result.written).toContain("dist/plain/index.html");
 
     const home = await readFile(join(app, "dist", "index.html"), "utf8");
     expect(home).toContain("<header><span>markdown header slot</span></header>");

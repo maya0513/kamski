@@ -13,10 +13,10 @@ describe("buildApp content collections fixture", () => {
   it("builds collection pages beside a plain markdown page", async () => {
     const app = await copyFixture("mini-content");
     const result = await buildApp(app);
-    expect(result.written).toContain(join("dist", "index.html"));
-    expect(result.written).toContain(join("dist", "posts", "hello", "index.html"));
-    expect(result.written).toContain(join("dist", "posts", "second", "index.html"));
-    expect(result.written).toContain(join("dist", "about", "index.html"));
+    expect(result.written).toContain("dist/index.html");
+    expect(result.written).toContain("dist/posts/hello/index.html");
+    expect(result.written).toContain("dist/posts/second/index.html");
+    expect(result.written).toContain("dist/about/index.html");
 
     const home = await readFile(join(app, "dist", "index.html"), "utf8");
     expect(home).toContain("mini-content home");
