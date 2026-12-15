@@ -1,5 +1,4 @@
 import { mediaEssence } from "./media-type.ts";
-import { validationMessage } from "./messages.ts";
 import {
   appendIssues,
   assertLengthOptions,
@@ -8,6 +7,8 @@ import {
   coerce,
   failure,
   fieldName,
+  issueFor,
+  lengthFailure,
   literal,
   makeSchema,
   MAX_ISSUES,
@@ -59,11 +60,16 @@ export function array<S extends Schema<unknown>>(
       if (!Array.isArray(value)) {
         return failure(path, "not_an_array", { field: fieldName(path) });
       }
-      if (minLength !== undefined && value.length < minLength) {
-        return failure(path, "array_too_short", { field: fieldName(path), minLength });
-      }
-      if (maxLength !== undefined && value.length > maxLength) {
-        return failure(path, "array_too_long", { field: fieldName(path), maxLength });
+      const length = lengthFailure(
+        path,
+        value.length,
+        minLength,
+        maxLength,
+        "array_too_short",
+        "array_too_long",
+      );
+      if (length !== null) {
+        return length;
       }
       const out: SchemaInfer<S>[] = [];
       let issues: Issue[] | null = null;
@@ -160,14 +166,7 @@ export function object<Sh extends Shape>(
           issues = appendIssues(issues, result.issues);
         }
       } else if (sub.isOptional !== true) {
-        const params = { field: key };
-        const issue: Issue = {
-          path: [...path, key],
-          code: "required",
-          message: validationMessage("required", params),
-          params,
-        };
-        issues = appendIssues(issues, [issue]);
+        issues = appendIssues(issues, [issueFor([...path, key], "required", { field: key })]);
       }
       if (issues !== null && issues.length >= MAX_ISSUES) {
         break;
@@ -258,6 +257,8 @@ export const v = {
   boolean,
   coerce,
   file,
+  issueFor,
+  lengthFailure,
   literal,
   null: nullSchema,
   number,

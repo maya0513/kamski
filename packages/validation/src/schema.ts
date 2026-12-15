@@ -89,15 +89,37 @@ export function makeSchema<T, I = T>(
   };
 }
 
+export function issueFor(
+  path: readonly PathSegment[],
+  code: ValidationMessageCode,
+  params: ValidationMessageParams,
+): Issue {
+  return { path: [...path], code, message: validationMessage(code, params), params };
+}
+
 export function failure(
   path: readonly PathSegment[],
   code: ValidationMessageCode,
   params: ValidationMessageParams,
 ): Result<never> {
-  return {
-    ok: false,
-    issues: [{ path: [...path], code, message: validationMessage(code, params), params }],
-  };
+  return { ok: false, issues: [issueFor(path, code, params)] };
+}
+
+export function lengthFailure(
+  path: readonly PathSegment[],
+  length: number,
+  minLength: number | undefined,
+  maxLength: number | undefined,
+  tooShort: ValidationMessageCode,
+  tooLong: ValidationMessageCode,
+): Result<never> | null {
+  if (minLength !== undefined && length < minLength) {
+    return failure(path, tooShort, { field: fieldName(path), minLength });
+  }
+  if (maxLength !== undefined && length > maxLength) {
+    return failure(path, tooLong, { field: fieldName(path), maxLength });
+  }
+  return null;
 }
 
 export function setOwn(record: Record<string, unknown>, key: string, value: unknown): void {
@@ -181,11 +203,16 @@ export function string(options: StringOptions = {}): Schema<string> {
       if (typeof value !== "string") {
         return failure(path, "not_a_string", { field: fieldName(path) });
       }
-      if (minLength !== undefined && value.length < minLength) {
-        return failure(path, "string_too_short", { field: fieldName(path), minLength });
-      }
-      if (maxLength !== undefined && value.length > maxLength) {
-        return failure(path, "string_too_long", { field: fieldName(path), maxLength });
+      const length = lengthFailure(
+        path,
+        value.length,
+        minLength,
+        maxLength,
+        "string_too_short",
+        "string_too_long",
+      );
+      if (length !== null) {
+        return length;
       }
       if (
         pattern !== undefined &&

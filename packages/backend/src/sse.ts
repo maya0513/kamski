@@ -1,4 +1,5 @@
-import { validationMessage, type Issue, type Schema } from "@kamski-js/validation";
+import type { Issue, Schema } from "@kamski-js/validation";
+import { issueFor } from "@kamski-js/validation/internal";
 import type { SseErrorData } from "@kamski-js/core";
 
 export interface SseEvent {
@@ -167,42 +168,22 @@ function checkedSseChunk(
   onInvalidEvent: InvalidEventListener,
 ): string | null {
   if (typeof item !== "object" || item === null) {
-    return invalidChunk(onInvalidEvent, null, {
-      code: "not_an_event",
-      message: validationMessage("not_an_event", { field: "event" }),
-      params: { field: "event" },
-      path: [],
-    });
+    return invalidChunk(onInvalidEvent, null, issueFor([], "not_an_event", { field: "event" }));
   }
   const candidate = item as SseEventCandidate;
   if (typeof candidate.event !== "string") {
-    return invalidChunk(onInvalidEvent, null, {
-      code: "invalid_event_name",
-      message: validationMessage("invalid_event_name", { field: "event" }),
-      params: { field: "event" },
-      path: ["event"],
-    });
+    return invalidChunk(onInvalidEvent, null, issueFor(["event"], "invalid_event_name", { field: "event" }));
   }
   const name = candidate.event,
     schema = Object.hasOwn(events, name) ? events[name] : undefined;
   if (schema === undefined) {
-    return invalidChunk(onInvalidEvent, name, {
-      code: "undeclared_event",
-      message: validationMessage("undeclared_event", { event: name }),
-      params: { event: name },
-      path: ["event"],
-    });
+    return invalidChunk(onInvalidEvent, name, issueFor(["event"], "undeclared_event", { event: name }));
   }
   if (
     candidate.id !== undefined &&
     (typeof candidate.id !== "string" || UNSAFE_FIELD.test(candidate.id))
   ) {
-    return invalidChunk(onInvalidEvent, name, {
-      code: "invalid_id",
-      message: validationMessage("invalid_id", { field: "id" }),
-      params: { field: "id" },
-      path: ["id"],
-    });
+    return invalidChunk(onInvalidEvent, name, issueFor(["id"], "invalid_id", { field: "id" }));
   }
   if (
     candidate.retry !== undefined &&
@@ -210,12 +191,7 @@ function checkedSseChunk(
       !Number.isInteger(candidate.retry) ||
       candidate.retry < 0)
   ) {
-    return invalidChunk(onInvalidEvent, name, {
-      code: "invalid_retry",
-      message: validationMessage("invalid_retry", { field: "retry" }),
-      params: { field: "retry" },
-      path: ["retry"],
-    });
+    return invalidChunk(onInvalidEvent, name, issueFor(["retry"], "invalid_retry", { field: "retry" }));
   }
   const result = schema.run(candidate.data);
   if (!result.ok) {
