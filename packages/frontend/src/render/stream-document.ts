@@ -13,6 +13,7 @@ export interface StreamDocumentOptions {
   alternates?: readonly { locale: string; href: string }[] | undefined;
   defaultAlternateHref?: string | undefined;
   transformTail?: ((tail: string, nonce: string | undefined) => string) | undefined;
+  site?: string | undefined;
 }
 
 export async function streamDocumentResponse(
@@ -26,6 +27,7 @@ export async function streamDocumentResponse(
       lang: options.lang,
       title: result.title,
       ...(result.meta === undefined ? {} : { meta: result.meta }),
+      ...(options.site === undefined ? {} : { site: options.site }),
       ...(options.alternates === undefined ? {} : { alternates: options.alternates }),
       ...(options.defaultAlternateHref === undefined
         ? {}

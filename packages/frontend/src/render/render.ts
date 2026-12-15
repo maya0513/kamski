@@ -8,6 +8,9 @@ import {
   createIslandCollector,
 } from "./island.ts";
 import type { PageMeta } from "../routing/manifest.ts";
+import { escapeAttr, escapeText, metaHead } from "./meta-head.ts";
+
+export { escapeAttr, escapeText } from "./meta-head.ts";
 
 export interface RenderedPage {
   bodyHtml: string;
@@ -41,6 +44,7 @@ export interface DocumentOptions {
   navigationSrc?: string | undefined;
   clientPage?: boolean | undefined;
   meta?: PageMeta | undefined;
+  site?: string | undefined;
   scriptNonce?: string | undefined;
   alternates?: readonly { locale: string; href: string }[] | undefined;
   defaultAlternateHref?: string | undefined;
@@ -56,18 +60,7 @@ export function documentHead(options: Omit<DocumentOptions, "page">): string {
     `<!doctype html>\n<html lang="${escapeAttr(options.lang ?? "en")}">\n<head>\n` +
     `<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
     `<title>${escapeText(options.title)}</title>\n`;
-  if (options.meta !== undefined) {
-    head += `<meta property="og:title" content="${escapeAttr(options.title)}">\n`;
-    if (options.meta.description !== undefined) {
-      const description = escapeAttr(options.meta.description);
-      head +=
-        `<meta name="description" content="${description}">\n` +
-        `<meta property="og:description" content="${description}">\n`;
-    }
-    if (options.meta.image !== undefined && /^(?:https?:\/\/|\/)/u.test(options.meta.image)) {
-      head += `<meta property="og:image" content="${escapeAttr(options.meta.image)}">\n`;
-    }
-  }
+  head += metaHead(options.title, options.meta, options.site);
   for (const alternate of options.alternates ?? []) {
     head += `<link rel="alternate" hreflang="${escapeAttr(alternate.locale)}" href="${escapeAttr(alternate.href)}">\n`;
   }
@@ -113,16 +106,4 @@ export function documentParts(options: DocumentOptions): DocumentParts {
 export function renderDocument(options: DocumentOptions): string {
   const parts = documentParts(options);
   return parts.head + options.page.bodyHtml + parts.tail;
-}
-
-export function escapeText(text: string): string {
-  if (!text.includes("&") && !text.includes("<") && !text.includes(">")) {
-    return text;
-  }
-  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-
-export function escapeAttr(text: string): string {
-  const escaped = escapeText(text);
-  return escaped.includes('"') ? escaped.replaceAll('"', "&quot;") : escaped;
 }

@@ -1,5 +1,8 @@
 import { isRecord, isSafeReturnPath } from "@kamski-js/core/internal";
-import { renderKindOf, type PageMeta, type RouteModule } from "./manifest.ts";
+import { renderKindOf, type RouteModule } from "./manifest.ts";
+import { assertPageMeta } from "./page-meta.ts";
+
+export { assertPageMeta } from "./page-meta.ts";
 import { matchPattern } from "./router.ts";
 
 function declaredStateField(mod: RouteModule): string {
@@ -113,29 +116,6 @@ function assertObjectField(pattern: string, name: string, value: unknown): void 
   if (value !== undefined && !isRecord(value)) {
     throw new TypeError(`page ${pattern} must declare ${name} as an object`);
   }
-}
-
-export function assertPageMeta(value: unknown, context: string, suffix = ""): PageMeta {
-  if (!isRecord(value)) {
-    throw new TypeError(`${context} meta must be an object${suffix}`);
-  }
-  const meta: PageMeta = {};
-  for (const [key, field] of Object.entries(value)) {
-    if (key !== "description" && key !== "image") {
-      throw new TypeError(
-        `${context} unknown meta field "${key}": known meta fields are description, image${suffix}`,
-      );
-    }
-    if (field !== undefined && typeof field !== "string") {
-      throw new TypeError(`${context} meta.${key} must be a string${suffix}`);
-    }
-    if (field !== undefined && key === "description") {
-      meta.description = field;
-    } else if (field !== undefined) {
-      meta.image = field;
-    }
-  }
-  return meta;
 }
 
 function assertRouteModuleKinds(pattern: string, mod: RouteModule): void {

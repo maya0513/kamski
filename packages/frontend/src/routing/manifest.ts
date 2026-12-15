@@ -180,6 +180,11 @@ export interface ExpandedPath {
 export interface PageMeta {
   description?: string;
   image?: string;
+  imageAlt?: string;
+  type?: string;
+  canonical?: string;
+  robots?: string;
+  structuredData?: Record<string, unknown> | Record<string, unknown>[];
 }
 
 export type { NavigationKind, RenderKind } from "./navigation.ts";

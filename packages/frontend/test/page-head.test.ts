@@ -79,3 +79,25 @@ describe("title and meta declarations", () => {
     }).toThrow("meta must be an object");
   });
 });
+
+describe("structured data meta", () => {
+  it("accepts structured data with a type and rejects shapes without one", () => {
+    expect(
+      resolvePageMeta({
+        pattern: "/x",
+        mod: { meta: { structuredData: { "@type": "Article", headline: "Hi" }, type: "article" } },
+        props: {},
+      }),
+    ).toEqual({ structuredData: { "@type": "Article", headline: "Hi" }, type: "article" });
+    expect(() =>
+      resolvePageMeta({
+        pattern: "/x",
+        mod: { meta: () => ({ structuredData: { headline: "Hi" } }) },
+        props: {},
+      }),
+    ).toThrow('meta.structuredData must be an object or array of objects each carrying a "@type"');
+    expect(() =>
+      resolvePageMeta({ pattern: "/x", mod: { meta: () => ({ structuredData: [] }) }, props: {} }),
+    ).toThrow("meta.structuredData must not be empty");
+  });
+});

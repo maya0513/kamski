@@ -308,9 +308,14 @@ describe("renderDocument", () => {
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         "<title>T</title>",
         '<meta property="og:title" content="T">',
+        '<meta property="og:type" content="website">',
         '<meta name="description" content="desc">',
         '<meta property="og:description" content="desc">',
         '<meta property="og:image" content="/og.png">',
+        '<meta name="twitter:card" content="summary_large_image">',
+        '<meta name="twitter:title" content="T">',
+        '<meta name="twitter:description" content="desc">',
+        '<meta name="twitter:image" content="/og.png">',
         "</head>",
         "<body>",
         "<p>x</p>",
@@ -332,6 +337,30 @@ describe("renderDocument", () => {
     });
     expect(escaped).toContain('<meta name="description" content="a &quot;quoted&quot; desc">');
     expect(escaped).not.toContain("og:image");
+  });
+  it("emits canonical, robots, and structured data resolved against the site", () => {
+    const html = renderDocument({
+      meta: {
+        canonical: "/posts/hello",
+        image: "/og.png",
+        imageAlt: "Cover",
+        robots: "noindex",
+        structuredData: { "@type": "Article", headline: "Hello </script>" },
+        type: "article",
+      },
+      page: renderPage(<p>x</p>),
+      site: "https://example.com",
+      title: "T",
+    });
+    expect(html).toContain('<link rel="canonical" href="https://example.com/posts/hello">');
+    expect(html).toContain('<meta property="og:url" content="https://example.com/posts/hello">');
+    expect(html).toContain('<meta property="og:image" content="https://example.com/og.png">');
+    expect(html).toContain('<meta property="og:image:alt" content="Cover">');
+    expect(html).toContain('<meta property="og:type" content="article">');
+    expect(html).toContain('<meta name="robots" content="noindex">');
+    expect(html).toContain(
+      '<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Hello \\u003c/script>"}</script>',
+    );
   });
   it("requires loaderSrc when islands exist", () => {
     expect(() =>

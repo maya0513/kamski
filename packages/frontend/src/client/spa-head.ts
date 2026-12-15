@@ -1,4 +1,5 @@
 import type { PageMeta } from "../routing/manifest.ts";
+import { assertPageMeta } from "../routing/page-meta.ts";
 
 export interface PageHeadModule {
   page?: {
@@ -32,6 +33,46 @@ const DESCRIPTION_META: MetaTagSpec = {
     attrName: "property",
     attrValue: "og:image",
     selector: 'meta[property="og:image"]',
+  },
+  OG_TYPE_META: MetaTagSpec = {
+    attrName: "property",
+    attrValue: "og:type",
+    selector: 'meta[property="og:type"]',
+  },
+  OG_IMAGE_ALT_META: MetaTagSpec = {
+    attrName: "property",
+    attrValue: "og:image:alt",
+    selector: 'meta[property="og:image:alt"]',
+  },
+  OG_URL_META: MetaTagSpec = {
+    attrName: "property",
+    attrValue: "og:url",
+    selector: 'meta[property="og:url"]',
+  },
+  ROBOTS_META: MetaTagSpec = {
+    attrName: "name",
+    attrValue: "robots",
+    selector: 'meta[name="robots"]',
+  },
+  TWITTER_CARD_META: MetaTagSpec = {
+    attrName: "name",
+    attrValue: "twitter:card",
+    selector: 'meta[name="twitter:card"]',
+  },
+  TWITTER_TITLE_META: MetaTagSpec = {
+    attrName: "name",
+    attrValue: "twitter:title",
+    selector: 'meta[name="twitter:title"]',
+  },
+  TWITTER_DESCRIPTION_META: MetaTagSpec = {
+    attrName: "name",
+    attrValue: "twitter:description",
+    selector: 'meta[name="twitter:description"]',
+  },
+  TWITTER_IMAGE_META: MetaTagSpec = {
+    attrName: "name",
+    attrValue: "twitter:image",
+    selector: 'meta[name="twitter:image"]',
   };
 
 function setMetaTag(spec: MetaTagSpec, content: string | undefined): void {
@@ -50,15 +91,63 @@ function setMetaTag(spec: MetaTagSpec, content: string | undefined): void {
   }
 }
 
+function syncCanonical(canonical: string | undefined): void {
+  const existing = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (canonical === undefined) {
+    existing?.remove();
+    return;
+  }
+  if (existing === null) {
+    const link = document.createElement("link");
+    link.setAttribute("rel", "canonical");
+    link.setAttribute("href", canonical);
+    document.head.append(link);
+  } else if (existing.getAttribute("href") !== canonical) {
+    existing.setAttribute("href", canonical);
+  }
+}
+
+function syncStructuredData(data: PageMeta["structuredData"]): void {
+  for (const script of document.head.querySelectorAll('script[type="application/ld+json"]')) {
+    script.remove();
+  }
+  if (data === undefined) {
+    return;
+  }
+  const items = Array.isArray(data) ? data : [data];
+  for (const item of items) {
+    const script = document.createElement("script");
+    script.setAttribute("type", "application/ld+json");
+    script.textContent = JSON.stringify(
+      item["@context"] === undefined ? { "@context": "https://schema.org", ...item } : item,
+    );
+    document.head.append(script);
+  }
+}
+
 export function syncHead(title: string, meta?: PageMeta): void {
   document.title = title;
+  const image =
+    meta?.image !== undefined && /^(?:https?:\/\/|\/)/u.test(meta.image) ? meta.image : undefined;
+  const canonical =
+    meta?.canonical !== undefined && /^(?:https?:\/\/|\/)/u.test(meta.canonical)
+      ? meta.canonical
+      : undefined;
   setMetaTag(DESCRIPTION_META, meta?.description);
   setMetaTag(OG_TITLE_META, meta === undefined ? undefined : title);
+  setMetaTag(OG_TYPE_META, meta === undefined ? undefined : (meta.type ?? "website"));
   setMetaTag(OG_DESCRIPTION_META, meta?.description);
-  setMetaTag(
-    OG_IMAGE_META,
-    meta?.image !== undefined && /^(?:https?:\/\/|\/)/u.test(meta.image) ? meta.image : undefined,
-  );
+  setMetaTag(OG_IMAGE_META, image);
+  setMetaTag(OG_IMAGE_ALT_META, image === undefined ? undefined : meta?.imageAlt);
+  setMetaTag(OG_URL_META, canonical);
+  setMetaTag(ROBOTS_META, meta?.robots);
+  const card = image === undefined ? "summary" : "summary_large_image";
+  setMetaTag(TWITTER_CARD_META, meta === undefined ? undefined : card);
+  setMetaTag(TWITTER_TITLE_META, meta === undefined ? undefined : title);
+  setMetaTag(TWITTER_DESCRIPTION_META, meta?.description);
+  setMetaTag(TWITTER_IMAGE_META, image);
+  syncCanonical(canonical);
+  syncStructuredData(meta?.structuredData);
 }
 
 export function resolveTitle(
@@ -88,23 +177,5 @@ export function resolveMeta(
   if (resolved === undefined) {
     return undefined;
   }
-  if (typeof resolved !== "object" || resolved === null || Array.isArray(resolved)) {
-    throw new TypeError(`page ${pattern}: meta must be an object`);
-  }
-  const out: PageMeta = {};
-  for (const key of Object.keys(resolved)) {
-    const field: unknown = Reflect.get(resolved, key);
-    if (key !== "description" && key !== "image") {
-      throw new TypeError(
-        `page ${pattern}: unknown meta field "${key}": known meta fields are description, image`,
-      );
-    }
-    if (field !== undefined && typeof field !== "string") {
-      throw new TypeError(`page ${pattern}: meta.${key} must be a string`);
-    }
-    if (field !== undefined) {
-      out[key] = field;
-    }
-  }
-  return out;
+  return assertPageMeta(resolved, `page ${pattern}:`);
 }

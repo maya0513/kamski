@@ -30,7 +30,18 @@ export const page = definePage({
   },
   title: (props): string => `${props.article.data.title} — Field Notes`,
   meta: (props) => ({
+    canonical: articlePath(props.article, props.locale),
     description: props.article.data.description,
+    image: "/images/cover.png",
+    imageAlt: "The valley below the ridge at first light",
+    structuredData: {
+      "@type": "Article",
+      author: { "@type": "Person", name: props.author.data.name },
+      datePublished: props.article.data.date,
+      description: props.article.data.description,
+      headline: props.article.data.title,
+    },
+    type: "article",
   }),
 });
 

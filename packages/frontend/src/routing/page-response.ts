@@ -58,6 +58,7 @@ function documentResponse(
       lang: rendered.locale ?? config.lang,
       loaderSrc,
       meta: rendered.meta,
+      site: config.site,
       scriptNonce: nonce,
       clientPage: rendered.clientPage,
       ...navigationSpread({
@@ -154,6 +155,7 @@ export function outcomeToResponse(
       loaderSrc,
       navigation: navigationOf(config, outcome.stream.navigation),
       scriptNonce: nonce,
+      site: config.site,
       transformTail: options.transformHtml,
     });
   }

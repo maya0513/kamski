@@ -93,6 +93,7 @@ export async function writeRenderedPages(args: {
           page: route.page,
           title: route.title,
           ...(route.meta === undefined ? {} : { meta: route.meta }),
+          ...(args.config.site === undefined ? {} : { site: args.config.site }),
           ...(args.loaderSrc === undefined ? {} : { loaderSrc: args.loaderSrc }),
           ...navigationSpread({
             islandCount: route.page.islands.length,
