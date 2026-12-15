@@ -4,9 +4,11 @@ import { notFound } from "../routing/load.ts";
 import { assertPageMeta, type PageMeta, type RouteModule } from "../routing/manifest.ts";
 
 import { parseFrontmatter } from "./frontmatter.ts";
-import { sanitizeMarkdownHtml } from "./markdown-sanitize.ts";
 
 export { parseFrontmatter, type Frontmatter } from "./frontmatter.ts";
+
+const UNSAFE_HTML =
+  /<(?:script|style|iframe|object|embed|form|base|meta|link|input|button)\b|\son\w+\s*=|\s(?:href|src|action)\s*=\s*(?:"\s*(?:javascript|data|vbscript):|'\s*(?:javascript|data|vbscript):)/iu;
 
 const RENDER_CACHE_MAX_ENTRIES = 512;
 const RENDER_CACHE_MAX_CHARS = 4_194_304;
@@ -90,9 +92,26 @@ export function renderMarkdown(body: string): string {
     return cached.html;
   }
   const parsed = marked.parse(body, { async: false });
-  const html = sanitizeMarkdownHtml(parsed);
+  const html = UNSAFE_HTML.test(parsed) ? sanitizeMarkdownHtml(parsed) : parsed;
   cacheRendered(body, html);
   return html;
+}
+
+function sanitizeMarkdownHtml(html: string): string {
+  return html
+    .replaceAll(
+      /<(?<tag>script|style|iframe|object|embed|form|base|meta|link)\b[^>]*>[\s\S]*?<\/\k<tag>\s*>/giu,
+      "",
+    )
+    .replaceAll(
+      /<(?:script|style|iframe|object|embed|form|base|meta|link|input|button)\b[^>]*\/?>/giu,
+      "",
+    )
+    .replaceAll(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/giu, "")
+    .replaceAll(
+      /\s(?:href|src|action)\s*=\s*(?:"\s*(?:javascript|data|vbscript):[^"]*"|'\s*(?:javascript|data|vbscript):[^']*')/giu,
+      "",
+    );
 }
 
 export interface MarkdownRouteModule extends RouteModule {

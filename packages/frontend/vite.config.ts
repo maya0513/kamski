@@ -81,9 +81,8 @@ export default defineConfig({
       },
     },
     {
-      files: ["src/render/markdown-sanitize.ts", "src/render/markdown.ts"],
+      files: ["src/render/markdown.ts"],
       rules: {
-        "no-control-regex": "off",
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
       },

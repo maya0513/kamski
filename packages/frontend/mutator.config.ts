@@ -21,7 +21,6 @@ export default defineConfig({
     "src/feed.ts",
     "src/pwa.ts",
     "src/render/frontmatter.ts",
-    "src/render/markdown-sanitize.ts",
     "src/render/markdown.ts",
     "src/render/meta-head.ts",
     "src/routing/csp.ts",
