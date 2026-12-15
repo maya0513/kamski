@@ -18,6 +18,21 @@ export function fakeKv(): FakeKv {
         await Promise.resolve();
         return entries.get(key)?.value ?? null;
       },
+      list: async (options?: { prefix?: string; limit?: number; cursor?: string | undefined }) => {
+        await Promise.resolve();
+        const names = [...entries.keys()]
+            .filter((name) => name.startsWith(options?.prefix ?? ""))
+            .toSorted(),
+          start = options?.cursor === undefined ? 0 : Number(options.cursor),
+          limit = options?.limit ?? names.length,
+          page = names.slice(start, start + limit),
+          complete = start + page.length >= names.length;
+        return {
+          cursor: complete ? undefined : String(start + page.length),
+          keys: page.map((name) => ({ name })),
+          list_complete: complete,
+        };
+      },
       put: async (
         key: string,
         value: string,

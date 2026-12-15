@@ -3,10 +3,23 @@ import type { QueueBindingLike } from "./jobs-cloudflare.ts";
 import type { R2BucketLike } from "./storage.ts";
 import { isRecord } from "./record.ts";
 
+export interface KvListResultLike {
+  keys: { name: string; expiration?: number }[];
+  list_complete: boolean;
+  cursor?: string | undefined;
+}
+
 export interface KvNamespaceLike {
   get(key: string): Promise<string | null>;
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
   delete(key: string): Promise<void>;
+  list?:
+    | ((options?: {
+        prefix?: string;
+        limit?: number;
+        cursor?: string | undefined;
+      }) => Promise<KvListResultLike>)
+    | undefined;
 }
 
 type BindingGuard<T> = (value: unknown) => value is T;

@@ -14,6 +14,12 @@ export interface KvPageCacheStoreOptions {
   prefix?: string;
 }
 
+export interface KvPageCachePruneResult {
+  tagIndexesDeleted: number;
+  tagIndexesRewritten: number;
+  generationsDeleted: number;
+}
+
 const MIN_EXPIRATION_TTL_SECONDS = 60;
 
 const GENERATION_EXPIRATION_TTL_SECONDS = 90 * 24 * 3600;
@@ -22,6 +28,16 @@ interface Envelope {
   value: CachedPage;
   expiresAt: number;
   tags: string[];
+}
+
+interface TagIndex {
+  expiresAt: number;
+  keys: string[];
+  legacy: boolean;
+}
+
+function expirationTtlSeconds(expiresAt: number): number {
+  return Math.max(MIN_EXPIRATION_TTL_SECONDS, Math.ceil((expiresAt - Date.now()) / 1000));
 }
 
 async function readCounter(kv: KvNamespaceLike, key: string): Promise<number> {
@@ -52,6 +68,42 @@ async function readGeneration(kv: KvNamespaceLike, key: string, epoch: number): 
     : tagGenerationValue(epoch, 0);
 }
 
+async function readEnvelope(kv: KvNamespaceLike, entryKey: string): Promise<Envelope | undefined> {
+  const raw = await kv.get(entryKey);
+  if (raw === null) {
+    return undefined;
+  }
+  const envelope = parseEnvelope(raw);
+  if (envelope === undefined || envelope.expiresAt <= Date.now()) {
+    await kv.delete(entryKey);
+    return undefined;
+  }
+  return envelope;
+}
+
+async function readTagIndex(kv: KvNamespaceLike, tagKey: string): Promise<TagIndex | undefined> {
+  const raw = await kv.get(tagKey);
+  if (raw === null) {
+    return undefined;
+  }
+  const parsed = parseTagIndex(raw);
+  if (parsed === undefined) {
+    await kv.delete(tagKey);
+    return undefined;
+  }
+  return parsed;
+}
+
+async function writeTagIndex(kv: KvNamespaceLike, tagKey: string, index: TagIndex): Promise<void> {
+  if (index.keys.length === 0) {
+    await kv.delete(tagKey);
+    return;
+  }
+  await kv.put(tagKey, JSON.stringify({ expiresAt: index.expiresAt, keys: index.keys }), {
+    expirationTtl: expirationTtlSeconds(index.expiresAt),
+  });
+}
+
 export function createKvPageCacheStore(
   kv: KvNamespaceLike,
   options?: KvPageCacheStoreOptions,
@@ -63,43 +115,9 @@ export function createKvPageCacheStore(
   const epochKey = `${prefix}generation-epoch`;
   const countKey = `${prefix}generation-count`;
 
-  const readEnvelope = async (key: string): Promise<Envelope | undefined> => {
-    const raw = await kv.get(entryKey(key));
-    if (raw === null) {
-      return undefined;
-    }
-    const envelope = parseEnvelope(raw);
-    if (envelope === undefined || envelope.expiresAt <= Date.now()) {
-      await kv.delete(entryKey(key));
-      return undefined;
-    }
-    return envelope;
-  };
-
-  const readTagIndex = async (tag: string): Promise<string[]> => {
-    const raw = await kv.get(tagKey(tag));
-    if (raw === null) {
-      return [];
-    }
-    const parsed = parseTagIndex(raw);
-    if (parsed === undefined) {
-      await kv.delete(tagKey(tag));
-      return [];
-    }
-    return parsed;
-  };
-
-  const writeTagIndex = async (tag: string, keys: string[]): Promise<void> => {
-    if (keys.length === 0) {
-      await kv.delete(tagKey(tag));
-      return;
-    }
-    await kv.put(tagKey(tag), JSON.stringify(keys));
-  };
-
   return {
     get: async (key: string): Promise<CachedPage | undefined> => {
-      const envelope = await readEnvelope(key);
+      const envelope = await readEnvelope(kv, entryKey(key));
       return envelope?.value;
     },
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
@@ -123,9 +141,9 @@ export function createKvPageCacheStore(
         });
       }
       for (const tag of tags) {
-        const keys = await readTagIndex(tag);
-        for (const key of keys) {
-          const envelope = await readEnvelope(key);
+        const index = await readTagIndex(kv, tagKey(tag));
+        for (const key of index?.keys ?? []) {
+          const envelope = await readEnvelope(kv, entryKey(key));
           if (envelope?.tags.includes(tag) === true) {
             await kv.delete(entryKey(key));
           }
@@ -144,15 +162,18 @@ export function createKvPageCacheStore(
           }
         }
       }
-      const previous = await readEnvelope(key);
+      const previous = await readEnvelope(kv, entryKey(key));
       if (previous !== undefined) {
         for (const tag of previous.tags) {
           if (!setOptions.tags.includes(tag)) {
-            const keys = await readTagIndex(tag);
-            await writeTagIndex(
-              tag,
-              keys.filter((candidate) => candidate !== key),
-            );
+            const index = await readTagIndex(kv, tagKey(tag));
+            if (index !== undefined) {
+              await writeTagIndex(kv, tagKey(tag), {
+                expiresAt: index.expiresAt,
+                keys: index.keys.filter((candidate) => candidate !== key),
+                legacy: false,
+              });
+            }
           }
         }
       }
@@ -165,9 +186,15 @@ export function createKvPageCacheStore(
         expirationTtl: Math.max(MIN_EXPIRATION_TTL_SECONDS, Math.ceil(setOptions.ttlMs / 1000)),
       });
       for (const tag of setOptions.tags) {
-        const keys = await readTagIndex(tag);
-        if (!keys.includes(key)) {
-          await writeTagIndex(tag, [...keys, key]);
+        const index = await readTagIndex(kv, tagKey(tag)),
+          keys = index?.keys ?? [],
+          expiresAt = Math.max(index?.expiresAt ?? 0, envelope.expiresAt);
+        if (!keys.includes(key) || expiresAt !== index?.expiresAt || index.legacy) {
+          await writeTagIndex(kv, tagKey(tag), {
+            expiresAt,
+            keys: keys.includes(key) ? keys : [...keys, key],
+            legacy: false,
+          });
         }
       }
     },
@@ -180,6 +207,98 @@ export function createKvPageCacheStore(
       return generations;
     },
   };
+}
+
+export async function pruneKvPageCacheStore(
+  kv: KvNamespaceLike,
+  options?: KvPageCacheStoreOptions,
+): Promise<KvPageCachePruneResult> {
+  const { list } = kv;
+  if (list === undefined) {
+    throw new Error(
+      "pruning the kv page cache store requires a kv namespace with list(): pass the workers kv binding itself",
+    );
+  }
+  const prefix = options?.prefix ?? "page-cache:",
+    result: KvPageCachePruneResult = {
+      generationsDeleted: 0,
+      tagIndexesDeleted: 0,
+      tagIndexesRewritten: 0,
+    };
+  const context = { kv, list, prefix, result };
+  await pruneTagIndexes(context);
+  await pruneGenerations(context);
+  return result;
+}
+
+interface PruneContext {
+  kv: KvNamespaceLike;
+  list: NonNullable<KvNamespaceLike["list"]>;
+  prefix: string;
+  result: KvPageCachePruneResult;
+}
+
+async function pruneTagIndexes(context: PruneContext): Promise<void> {
+  const { kv, list, prefix, result } = context;
+  const tagPrefix = `${prefix}tag:`;
+  for (const name of await listKeys(list, tagPrefix)) {
+    const tag = name.slice(tagPrefix.length),
+      raw = await kv.get(name),
+      index = raw === null ? undefined : parseTagIndex(raw);
+    if (raw !== null && index === undefined) {
+      await kv.delete(name);
+      result.tagIndexesDeleted += 1;
+    }
+    const liveKeys: string[] = [];
+    let expiresAt = 0;
+    for (const key of index?.keys ?? []) {
+      const envelope = await readEnvelope(kv, `${prefix}entry:${key}`);
+      if (envelope?.tags.includes(tag) === true) {
+        liveKeys.push(key);
+        expiresAt = Math.max(expiresAt, envelope.expiresAt);
+      }
+    }
+    if (index !== undefined && liveKeys.length === 0) {
+      await kv.delete(name);
+      result.tagIndexesDeleted += 1;
+    } else if (
+      index !== undefined &&
+      (index.legacy || liveKeys.length !== index.keys.length || expiresAt !== index.expiresAt)
+    ) {
+      await writeTagIndex(kv, name, { expiresAt, keys: liveKeys, legacy: false });
+      result.tagIndexesRewritten += 1;
+    }
+  }
+}
+
+async function pruneGenerations(context: PruneContext): Promise<void> {
+  const { kv, list, prefix, result } = context;
+  const epoch = await readCounter(kv, `${prefix}generation-epoch`);
+  for (const name of await listKeys(list, `${prefix}generation:`)) {
+    const raw = await kv.get(name),
+      generation = Number(raw);
+    if (
+      raw !== null &&
+      (!Number.isInteger(generation) ||
+        generation < 0 ||
+        Math.floor(generation / TAG_GENERATION_EPOCH_SCALE) !== epoch)
+    ) {
+      await kv.delete(name);
+      result.generationsDeleted += 1;
+    }
+  }
+}
+
+async function listKeys(
+  list: NonNullable<KvNamespaceLike["list"]>,
+  prefix: string,
+  cursor?: string,
+): Promise<string[]> {
+  const page = await list({ cursor, prefix }),
+    names = page.keys.map((key) => key.name);
+  return page.list_complete || page.cursor === undefined
+    ? names
+    : [...names, ...(await listKeys(list, prefix, page.cursor))];
 }
 
 function parseJson(raw: string): unknown {
@@ -208,10 +327,28 @@ function parseEnvelope(raw: string): Envelope | undefined {
   return { expiresAt: envelope.expiresAt, tags: envelope.tags, value };
 }
 
-function parseTagIndex(raw: string): string[] | undefined {
+function parseTagIndex(raw: string): TagIndex | undefined {
   const parsed = parseJson(raw);
-  if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== "string")) {
+  if (Array.isArray(parsed)) {
+    return parsed.some((item) => typeof item !== "string")
+      ? undefined
+      : {
+          expiresAt: Date.now() + GENERATION_EXPIRATION_TTL_SECONDS * 1000,
+          keys: parsed as string[],
+          legacy: true,
+        };
+  }
+  if (typeof parsed !== "object" || parsed === null) {
     return undefined;
   }
-  return parsed as string[];
+  const index = parsed as { expiresAt?: unknown; keys?: unknown };
+  if (
+    typeof index.expiresAt !== "number" ||
+    !Number.isFinite(index.expiresAt) ||
+    !Array.isArray(index.keys) ||
+    index.keys.some((item) => typeof item !== "string")
+  ) {
+    return undefined;
+  }
+  return { expiresAt: index.expiresAt, keys: index.keys as string[], legacy: false };
 }

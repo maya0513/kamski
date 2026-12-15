@@ -61,7 +61,7 @@
   },
   "1g6ids1pqrt": {
     "reason": "等価: parsed がオブジェクトでない場合でも、null は別条件で弾かれ、原始値では envelope.expiresAt が undefined となり後段の型判定で弾かれるため結果は変わらない",
-    "where": "src/page-cache-store-kv.ts:196:37 parsed === null -> false"
+    "where": "src/page-cache-store-kv.ts:315:37 parsed === null -> false"
   },
   "1pv0qbwocju": {
     "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
@@ -73,7 +73,7 @@
   },
   "1ya8pwchvgr": {
     "reason": "等価: generation が未保存のとき Number(null) は 0 で整数かつ非負のため、早期 return を外しても同じ 0 を返す",
-    "where": "src/page-cache-store-kv.ts:29:23 { return 0; } -> {}"
+    "where": "src/page-cache-store-kv.ts:45:23 { return 0; } -> {}"
   },
   "1zmqoe9hc2d": {
     "reason": "等価: tags が1件のとき Set を経由しても同じ1件を処理し、0件と複数件では条件の真偽が変わらない",
@@ -109,7 +109,7 @@
   },
   "2ew1cn34cf8": {
     "reason": "等価: generation が未保存のとき Number(null) は 0 で整数かつ非負のため、早期 return を外しても同じ 0 を返す",
-    "where": "src/page-cache-store-kv.ts:29:9 raw === null -> false"
+    "where": "src/page-cache-store-kv.ts:45:9 raw === null -> false"
   },
   "2gl5u588hhg": {
     "reason": "等価: tags が空のとき共有の空配列の代わりに空配列を複写しても、索引と失効の結果は同じである",

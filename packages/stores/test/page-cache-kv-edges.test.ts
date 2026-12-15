@@ -9,19 +9,23 @@ function envelope(title: string, tags: string[]): string {
   return JSON.stringify({ expiresAt: Date.now() + 60_000, tags, value: cachedPage(title) });
 }
 
+function tagIndexKeys(raw: string | undefined): string[] {
+  return (JSON.parse(raw ?? "{}") as { keys: string[] }).keys;
+}
+
 describe("createKvPageCacheStore tag indexes", () => {
   it("keeps exact indexes across overwrites and stale entries", async () => {
     const { entries, kv } = fakeKv(),
       store = createKvPageCacheStore(kv);
     await store.set("a", cachedPage("one"), { tags: ["numbers"], ttlMs: 60_000 });
     await store.set("a", cachedPage("one"), { tags: ["numbers"], ttlMs: 60_000 });
-    expect(entries.get("page-cache:tag:numbers")?.value).toBe(JSON.stringify(["a"]));
+    expect(tagIndexKeys(entries.get("page-cache:tag:numbers")?.value)).toEqual(["a"]);
     await store.set("b", cachedPage("two"), { tags: ["numbers"], ttlMs: 60_000 });
     await store.set("a", cachedPage("one"), { tags: ["numbers"], ttlMs: 60_000 });
-    expect(entries.get("page-cache:tag:numbers")?.value).toBe(JSON.stringify(["a", "b"]));
+    expect(tagIndexKeys(entries.get("page-cache:tag:numbers")?.value)).toEqual(["a", "b"]);
     await store.set("a", cachedPage("three"), { tags: ["new"], ttlMs: 60_000 });
-    expect(entries.get("page-cache:tag:numbers")?.value).toBe(JSON.stringify(["b"]));
-    expect(entries.get("page-cache:tag:new")?.value).toBe(JSON.stringify(["a"]));
+    expect(tagIndexKeys(entries.get("page-cache:tag:numbers")?.value)).toEqual(["b"]);
+    expect(tagIndexKeys(entries.get("page-cache:tag:new")?.value)).toEqual(["a"]);
     entries.set("page-cache:tag:stale", {
       expirationTtl: undefined,
       value: JSON.stringify(["a", "ghost"]),
@@ -37,16 +41,16 @@ describe("createKvPageCacheStore tag indexes", () => {
     const { entries, kv } = fakeKv(),
       store = createKvPageCacheStore(kv);
     await store.set("a", cachedPage("one"), { tags: ["fresh"], ttlMs: 60_000 });
-    expect(entries.get("page-cache:tag:fresh")?.value).toBe(JSON.stringify(["a"]));
+    expect(tagIndexKeys(entries.get("page-cache:tag:fresh")?.value)).toEqual(["a"]);
     entries.set("page-cache:tag:broken", { expirationTtl: undefined, value: "{not json" });
     await store.set("b", cachedPage("two"), { tags: ["broken"], ttlMs: 60_000 });
-    expect(entries.get("page-cache:tag:broken")?.value).toBe(JSON.stringify(["b"]));
+    expect(tagIndexKeys(entries.get("page-cache:tag:broken")?.value)).toEqual(["b"]);
     entries.set("page-cache:tag:mixed", {
       expirationTtl: undefined,
       value: JSON.stringify([1, "ghost"]),
     });
     await store.set("c", cachedPage("three"), { tags: ["mixed"], ttlMs: 60_000 });
-    expect(entries.get("page-cache:tag:mixed")?.value).toBe(JSON.stringify(["c"]));
+    expect(tagIndexKeys(entries.get("page-cache:tag:mixed")?.value)).toEqual(["c"]);
   });
 
   it("removes envelopes whose value is not an object", async () => {
@@ -158,7 +162,7 @@ describe("createKvPageCacheStore awaiting kv operations", () => {
     await expectPending(overwriting);
     gated.release();
     await overwriting;
-    expect(gated.entries.get("page-cache:tag:old")).toBe(JSON.stringify(["b"]));
+    expect(tagIndexKeys(gated.entries.get("page-cache:tag:old"))).toEqual(["b"]);
     const invalidating = store.invalidateTags(["old"]);
     await expectPending(invalidating);
     gated.release();
@@ -177,7 +181,7 @@ describe("createKvPageCacheStore awaiting kv operations", () => {
     await expectPending(setting);
     gated.release();
     await setting;
-    expect(gated.entries.get("page-cache:tag:new")).toBe(JSON.stringify(["c"]));
+    expect(tagIndexKeys(gated.entries.get("page-cache:tag:new"))).toEqual(["c"]);
   });
 
   it("does not settle cleanup deletes until kv settles", async () => {
@@ -241,7 +245,7 @@ describe("createKvPageCacheStore awaiting kv operations", () => {
     await expectPending(overwritingShared);
     rewriting.release();
     await overwritingShared;
-    expect(rewriting.entries.get("page-cache:tag:old")).toBe(JSON.stringify(["b"]));
+    expect(tagIndexKeys(rewriting.entries.get("page-cache:tag:old"))).toEqual(["b"]);
   });
 
   it("waits for the delete that empties a tag index", async () => {
@@ -295,5 +299,61 @@ describe("createKvPageCacheStore stored generations", () => {
     entries.set("page-cache:generation:old", { expirationTtl: undefined, value: "0" });
     await expect(store.tagGenerations?.(["old"])).resolves.toEqual([0]);
     expect(entries.get("page-cache:generation:old")?.value).toBe("0");
+  });
+});
+
+describe("createKvPageCacheStore tag index expiration", () => {
+  it("expires the tag index with the longest-lived indexed entry", async () => {
+    const { entries, kv } = fakeKv(),
+      store = createKvPageCacheStore(kv),
+      before = Date.now();
+    await store.set("a", cachedPage("one"), { tags: ["numbers"], ttlMs: 60_000 });
+    expect(entries.get("page-cache:tag:numbers")?.expirationTtl).toBe(60);
+    await store.set("b", cachedPage("two"), { tags: ["numbers"], ttlMs: 3_600_000 });
+    expect(entries.get("page-cache:tag:numbers")?.expirationTtl).toBe(3600);
+    await store.set("b", cachedPage("two"), { tags: ["numbers"], ttlMs: 60_000 });
+    const index = JSON.parse(entries.get("page-cache:tag:numbers")?.value ?? "{}") as {
+      expiresAt: number;
+      keys: string[];
+    };
+    expect(index.keys).toEqual(["a", "b"]);
+    expect(index.expiresAt).toBeGreaterThanOrEqual(before + 3_600_000);
+    expect(entries.get("page-cache:tag:numbers")?.expirationTtl).toBeGreaterThan(3500);
+  });
+
+  it("rewrites a legacy tag index with an expiration when adding an entry", async () => {
+    const { entries, kv } = fakeKv(),
+      store = createKvPageCacheStore(kv);
+    entries.set("page-cache:tag:old", {
+      expirationTtl: undefined,
+      value: JSON.stringify(["ghost"]),
+    });
+    await store.set("a", cachedPage("one"), { tags: ["old"], ttlMs: 60_000 });
+    expect(tagIndexKeys(entries.get("page-cache:tag:old")?.value)).toEqual(["ghost", "a"]);
+    expect(entries.get("page-cache:tag:old")?.expirationTtl).toBe(90 * 24 * 3600);
+  });
+
+  it("keeps the index expiration when removing a key by overwrite", async () => {
+    const { entries, kv } = fakeKv(),
+      store = createKvPageCacheStore(kv);
+    await store.set("a", cachedPage("one"), { tags: ["numbers"], ttlMs: 3_600_000 });
+    await store.set("b", cachedPage("two"), { tags: ["numbers"], ttlMs: 60_000 });
+    await store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
+    expect(tagIndexKeys(entries.get("page-cache:tag:numbers")?.value)).toEqual(["b"]);
+    expect(entries.get("page-cache:tag:numbers")?.expirationTtl).toBeGreaterThan(3500);
+  });
+});
+
+describe("createKvPageCacheStore missing tag index on overwrite", () => {
+  it("overwrites an entry whose tag index is already gone", async () => {
+    const { entries, kv } = fakeKv(),
+      store = createKvPageCacheStore(kv);
+    entries.set("page-cache:entry:a", {
+      expirationTtl: undefined,
+      value: envelope("one", ["gone"]),
+    });
+    await store.set("a", cachedPage("two"), { tags: [], ttlMs: 60_000 });
+    await expect(store.get("a")).resolves.toEqual(cachedPage("two"));
+    expect(entries.has("page-cache:tag:gone")).toBe(false);
   });
 });
