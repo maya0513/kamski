@@ -1,10 +1,4 @@
-import {
-  definePage,
-  notFound,
-  withCacheTags,
-  type LoadContext,
-  type PageProps,
-} from "@kamski-js/frontend";
+import { definePage, notFound, type LoadContext, type PageProps } from "@kamski-js/frontend";
 import { sweepExpiredHolds } from "../../server/circulation.ts";
 import { bookView } from "../../endpoints/books.ts";
 import BookActions from "../../islands/BookActions.tsx";
@@ -12,16 +6,14 @@ import type { AppCtx } from "../../kamski.server.ts";
 
 export const page = definePage({
   render: "server",
-  cache: { tags: ["books"], ttlSeconds: 60 },
+  cache: { tags: ["books", "book:{slug}"], ttlSeconds: 60 },
   load({ ctx, params }: LoadContext<AppCtx>) {
     sweepExpiredHolds(ctx.circulation, ctx.today());
     const book = ctx.books.find((entry) => entry.slug === params.slug);
     if (book === undefined) {
       return notFound();
     }
-    return withCacheTags({ book: bookView(ctx.circulation, book), generatedAt: Date.now() }, [
-      `book:${book.slug}`,
-    ]);
+    return { book: bookView(ctx.circulation, book), generatedAt: Date.now() };
   },
   title: (props): string => `${props.book.title} — Maple Street Library`,
 });

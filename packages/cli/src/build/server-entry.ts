@@ -85,6 +85,7 @@ function frameworkImportLines(
       : []),
     "  composePage,",
     "  effectiveNavigation,",
+    "  expandCacheTags,",
     "  expandStaticPaths,",
     "  generateCspNonce,",
     "  layoutElement,",

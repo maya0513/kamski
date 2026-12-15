@@ -6,6 +6,7 @@ export { loadBuiltApp, type LoadedBuiltApp } from "./server/load-built-app.ts";
 export { composePage, layoutElement } from "./render/slot.ts";
 export { renderPageResolved, renderPageStream } from "./render/stream.ts";
 export {
+  expandCacheTags,
   normalizePageCache,
   redirect,
   resolveClientLoadOutcome,

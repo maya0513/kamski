@@ -115,10 +115,13 @@ describe("serverEntrySource runtime wiring", () => {
       "if (cacheEntry !== undefined && requestMayUseCache(request, cacheEntry.declaration)) {",
     );
     expect(source).toContain(
-      "const declaredGenerations = store.tagGenerations === undefined ? undefined : await store.tagGenerations(cacheEntry.declaration.tags);",
+      "const declaredTags = expandCacheTags(pattern, cacheEntry.declaration.tags, params);",
     );
     expect(source).toContain(
-      'const dynamicTags = outcome.kind === "props" ? outcome.cacheTags.filter((tag) => !cacheEntry.declaration.tags.includes(tag)) : [];',
+      "const declaredGenerations = store.tagGenerations === undefined ? undefined : await store.tagGenerations(declaredTags);",
+    );
+    expect(source).toContain(
+      'const dynamicTags = outcome.kind === "props" ? outcome.cacheTags.filter((tag) => !declaredTags.includes(tag)) : [];',
     );
     expect(source).toContain(
       "await store.set(key, { meta: result.meta, page: result.page, title: result.title }, { tagGenerations, tags, ttlMs: cacheEntry.declaration.ttlMs });",

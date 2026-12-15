@@ -137,8 +137,10 @@ export function normalizePageCache(
       `cache for ${pattern} must declare a positive finite ttlSeconds of at most 30 days`,
     );
   }
+  const tags = normalizeCacheTags(pattern, declaration.tags ?? []);
+  assertCacheTagTemplates(pattern, tags);
   return {
-    tags: normalizeCacheTags(pattern, declaration.tags ?? []),
+    tags,
     ttlMs: declaration.ttlSeconds * 1000,
     varyHeaders: normalizeVaryNames(pattern, "varyHeaders", declaration.varyHeaders),
     varyQuery: normalizeVaryNames(pattern, "varyQuery", declaration.varyQuery),
@@ -162,6 +164,60 @@ export function normalizeCacheTags(pattern: string, tags: readonly unknown[]): s
     checked.push(tag);
   }
   return [...new Set(checked)];
+}
+
+function patternParamNames(pattern: string): Set<string> {
+  const names = new Set<string>();
+  for (const segment of pattern.split("/")) {
+    const match = /^\[(?:\.\.\.)?(?<name>[A-Za-z_][A-Za-z0-9_]*)\]$/u.exec(segment);
+    if (match?.groups?.name !== undefined) {
+      names.add(match.groups.name);
+    }
+  }
+  return names;
+}
+
+function assertCacheTagTemplates(pattern: string, tags: readonly string[]): void {
+  const params = patternParamNames(pattern);
+  for (const tag of tags) {
+    let rest = tag;
+    while (rest.includes("{") || rest.includes("}")) {
+      const match = /\{(?<name>[A-Za-z_][A-Za-z0-9_]*)\}/u.exec(rest);
+      if (match === null || rest.slice(0, match.index).includes("}")) {
+        throw new TypeError(`cache for ${pattern} must write tag placeholders as {param}: ${tag}`);
+      }
+      if (!params.has(String(match.groups?.name))) {
+        throw new TypeError(
+          `cache for ${pattern} must name route params in tag placeholders: ${tag} names {${match.groups?.name}}`,
+        );
+      }
+      rest = rest.slice(match.index + match[0].length);
+    }
+  }
+}
+
+export function expandCacheTags(
+  pattern: string,
+  tags: readonly string[],
+  params: Record<string, string>,
+): string[] {
+  const expanded = tags.map((tag) =>
+    tag.replaceAll(/\{(?<name>[A-Za-z_][A-Za-z0-9_]*)\}/gu, (_placeholder, name: string) => {
+      const value = params[name];
+      if (value === undefined) {
+        throw new Error(
+          `cache for ${pattern} tag ${tag} needs param ${name} and the route supplied none`,
+        );
+      }
+      return value;
+    }),
+  );
+  for (const tag of expanded) {
+    if (tag.length > 128) {
+      throw new TypeError(`cache for ${pattern} must expand tags to at most 128 characters`);
+    }
+  }
+  return [...new Set(expanded)];
 }
 
 export function withCacheTags<P extends object>(
