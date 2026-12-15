@@ -30,11 +30,11 @@ describe("renderMarkdown cache", () => {
   });
 
   it("evicts the oldest entries past the entry bound", () => {
-    for (let i = 0; i < 520; i += 1) {
+    for (let i = 0; i < 1600; i += 1) {
       renderMarkdown(`post ${i}\n`);
     }
     expect(markdownRenderCacheSize()).toBe(512);
-    renderMarkdown("post 519\n");
+    renderMarkdown("post 1599\n");
     expect(markdownRenderCacheSize()).toBe(512);
     renderMarkdown("post 0\n");
     expect(markdownRenderCacheSize()).toBe(512);
