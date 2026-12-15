@@ -18,7 +18,7 @@ interface RolldownModule {
   }): Promise<RolldownBuild>;
 }
 
-export function ogWasmPath(appRoot: string): string {
+function ogWasmPath(appRoot: string): string {
   return join(appRoot, ".kamski", "internal", "cloudflare", "og-resvg.wasm");
 }
 
@@ -30,7 +30,7 @@ function resolveFrom(anchorFile: string, specifier: string): string | undefined 
   }
 }
 
-export function packageJsonOf(anchorFile: string, name: string): string {
+function packageJsonOf(anchorFile: string, name: string): string {
   const packageJson = resolveFrom(anchorFile, `${name}/package.json`);
   if (packageJson === undefined) {
     throw new Error(`cannot resolve the ${name} package`);
@@ -38,13 +38,13 @@ export function packageJsonOf(anchorFile: string, name: string): string {
   return packageJson;
 }
 
-export function resolveWorkerdBin(appRoot: string): string {
+function resolveWorkerdBin(appRoot: string): string {
   const wranglerPackage = packageJsonOf(join(appRoot, "package.json"), "wrangler");
   const workerdPackage = packageJsonOf(wranglerPackage, "workerd");
   return join(dirname(workerdPackage), "bin", "workerd");
 }
 
-export function readCompatibilityDate(generatedConfig: string): string {
+function readCompatibilityDate(generatedConfig: string): string {
   const compatibilityDate = /compatibilityDate: "([^"]+)"/.exec(generatedConfig)?.[1];
   if (compatibilityDate === undefined) {
     throw new Error("the generated cloudflare.config.ts has no compatibilityDate");
@@ -52,30 +52,20 @@ export function readCompatibilityDate(generatedConfig: string): string {
   return compatibilityDate;
 }
 
-export function readKvBindings(generatedConfig: string): string[] {
+function readBindings(generatedConfig: string, kind: "d1" | "kv" | "r2"): string[] {
   return [
-    ...generatedConfig.matchAll(/^\t\t\t([A-Za-z_][A-Za-z0-9_]*): bindings\.kv\(\),$/gmu),
+    ...generatedConfig.matchAll(
+      new RegExp(String.raw`^\t\t\t([A-Za-z_][A-Za-z0-9_]*): bindings\.${kind}\(\),$`, "gmu"),
+    ),
   ].map((match) => match[1] as string);
 }
 
-export function readD1Bindings(generatedConfig: string): string[] {
-  return [
-    ...generatedConfig.matchAll(/^\t\t\t([A-Za-z_][A-Za-z0-9_]*): bindings\.d1\(\),$/gmu),
-  ].map((match) => match[1] as string);
-}
-
-export function readR2Bindings(generatedConfig: string): string[] {
-  return [
-    ...generatedConfig.matchAll(/^\t\t\t([A-Za-z_][A-Za-z0-9_]*): bindings\.r2\(\),$/gmu),
-  ].map((match) => match[1] as string);
-}
-
-export interface QueueBinding {
+interface QueueBinding {
   name: string;
   queue: string;
 }
 
-export function readQueueBindings(generatedConfig: string): QueueBinding[] {
+function readQueueBindings(generatedConfig: string): QueueBinding[] {
   return [
     ...generatedConfig.matchAll(
       /^\t\t\t([A-Za-z_][A-Za-z0-9_]*): bindings\.queue\(\{ name: "([^"]+)" \}\),$/gmu,
@@ -83,7 +73,7 @@ export function readQueueBindings(generatedConfig: string): QueueBinding[] {
   ].map((match) => ({ name: match[1] as string, queue: match[2] as string }));
 }
 
-export interface GeneratedCloudflareConfig {
+interface GeneratedCloudflareConfig {
   compatibilityDate: string;
   d1Bindings: string[];
   kvBindings: string[];
@@ -91,17 +81,17 @@ export interface GeneratedCloudflareConfig {
   r2Bindings: string[];
 }
 
-export function readGeneratedConfig(appRoot: string): GeneratedCloudflareConfig {
+function readGeneratedConfig(appRoot: string): GeneratedCloudflareConfig {
   const generatedConfig = readFileSync(
     join(appRoot, ".kamski", "internal", "cloudflare", "cloudflare.config.ts"),
     "utf8",
   );
   return {
     compatibilityDate: readCompatibilityDate(generatedConfig),
-    d1Bindings: readD1Bindings(generatedConfig),
-    kvBindings: readKvBindings(generatedConfig),
+    d1Bindings: readBindings(generatedConfig, "d1"),
+    kvBindings: readBindings(generatedConfig, "kv"),
     queueBindings: readQueueBindings(generatedConfig),
-    r2Bindings: readR2Bindings(generatedConfig),
+    r2Bindings: readBindings(generatedConfig, "r2"),
   };
 }
 
@@ -114,7 +104,7 @@ export const smokeEnv: Record<string, string> = {
   SESSION_SECRET: "smoke-development-session-secret-0123456789",
 };
 
-export function renderWorkerdConfig(appRoot: string, port: string, workDir: string): string {
+function renderWorkerdConfig(appRoot: string, port: string, workDir: string): string {
   const { compatibilityDate, d1Bindings, kvBindings, queueBindings, r2Bindings } =
       readGeneratedConfig(appRoot),
     bindingLines = [
@@ -266,10 +256,9 @@ export async function prepareWorkerdSmoke(
     copyFileSync(ogWasmPath(appRoot), join(workDir, "og-resvg.wasm"));
   }
   await bundle.write({ file: join(workDir, "worker-bundle.mjs"), format: "esm" });
-  mkdirSync(join(workDir, "kv-data"), { recursive: true });
-  mkdirSync(join(workDir, "d1-data"), { recursive: true });
-  mkdirSync(join(workDir, "r2-data"), { recursive: true });
-  mkdirSync(join(workDir, "queues-data"), { recursive: true });
+  for (const dir of ["kv-data", "d1-data", "r2-data", "queues-data"]) {
+    mkdirSync(join(workDir, dir), { recursive: true });
+  }
   writeFileSync(
     join(workDir, "assets-proxy.mjs"),
     [
