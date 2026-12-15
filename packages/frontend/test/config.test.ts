@@ -228,9 +228,9 @@ describe("resolveConfig cloudflare", () => {
     expect(() => resolveConfig({ cloudflare: { crons: ["bad"] } })).toThrow(
       "cloudflare.crons entry is invalid",
     );
-    expect(() =>
-      resolveConfig({ cloudflare: { crons: ["0 * * * *", "0 * * * *"] } }),
-    ).toThrow("cloudflare.crons contains a duplicate");
+    expect(() => resolveConfig({ cloudflare: { crons: ["0 * * * *", "0 * * * *"] } })).toThrow(
+      "cloudflare.crons contains a duplicate",
+    );
   });
 });
 
