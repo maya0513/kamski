@@ -62,7 +62,12 @@ export class PageCache<T> {
   private recordOrder(key: string, order: number): void {
     this.orderKeys.push(key);
     this.orderSeqs.push(order);
-    if (this.orderHead >= 1024 && this.orderHead * 2 >= this.orderKeys.length) {
+    if (this.orderKeys.length > 8192) {
+      const live = [...this.entries].toSorted((a, b) => a[1].order - b[1].order);
+      this.orderKeys = live.map(([liveKey]) => liveKey);
+      this.orderSeqs = live.map(([, entry]) => entry.order);
+      this.orderHead = 0;
+    } else if (this.orderHead >= 1024 && this.orderHead * 2 >= this.orderKeys.length) {
       this.orderKeys = this.orderKeys.slice(this.orderHead);
       this.orderSeqs = this.orderSeqs.slice(this.orderHead);
       this.orderHead = 0;

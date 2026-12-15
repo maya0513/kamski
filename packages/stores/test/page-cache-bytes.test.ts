@@ -130,6 +130,19 @@ describe("PageCache eviction order", () => {
     expect(cache.get("key-2991", 0)).toBeUndefined();
     expect(cache.get("key-2990", 0)).toBe("w");
   });
+
+  it("keeps eviction order across repeated overwrites of one key", () => {
+    const cache = new PageCache<string>(2);
+    cache.set("a", "1", { now: 0, tags: ["t"], ttlMs: 1000 });
+    cache.set("b", "2", { now: 0, tags: [], ttlMs: 1000 });
+    for (let index = 0; index < 9000; index += 1) {
+      cache.set("a", "1", { now: 0, tags: ["t"], ttlMs: 1000 });
+    }
+    cache.set("c", "3", { now: 0, tags: [], ttlMs: 1000 });
+    expect(cache.get("b", 0)).toBeUndefined();
+    expect(cache.get("a", 0)).toBe("1");
+    expect(cache.get("c", 0)).toBe("3");
+  });
 });
 
 describe("PageCache tag replacement on overwrite", () => {
