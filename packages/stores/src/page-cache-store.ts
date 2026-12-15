@@ -3,6 +3,7 @@ interface CacheEntry<T> {
   expiresAt: number;
   tags: readonly string[];
   bytes: number;
+  order: number;
 }
 
 export const MAX_PAGE_CACHE_BYTES = 32 * 1024 * 1024;
@@ -24,6 +25,10 @@ export class PageCache<T> {
   private readonly maxEntries: number;
   private readonly maxBytes: number;
   private readonly sizeOf: (value: T) => number;
+  private orderKeys: string[] = [];
+  private orderSeqs: number[] = [];
+  private orderHead = 0;
+  private nextOrder = 0;
   private totalBytes = 0;
 
   public constructor(
@@ -50,6 +55,29 @@ export class PageCache<T> {
         if (keys.size === 0) {
           this.keysByTag.delete(tag);
         }
+      }
+    }
+  }
+
+  private recordOrder(key: string, order: number): void {
+    this.orderKeys.push(key);
+    this.orderSeqs.push(order);
+    if (this.orderHead >= 1024 && this.orderHead * 2 >= this.orderKeys.length) {
+      this.orderKeys = this.orderKeys.slice(this.orderHead);
+      this.orderSeqs = this.orderSeqs.slice(this.orderHead);
+      this.orderHead = 0;
+    }
+  }
+
+  private evictOldest(): void {
+    while (this.orderHead < this.orderKeys.length) {
+      const key = this.orderKeys[this.orderHead] as string,
+        order = this.orderSeqs[this.orderHead] as number;
+      this.orderHead += 1;
+      const entry = this.entries.get(key);
+      if (entry?.order === order) {
+        this.remove(key, entry);
+        return;
       }
     }
   }
@@ -102,13 +130,16 @@ export class PageCache<T> {
       this.totalBytes - previous.bytes + bytes <= this.maxBytes &&
       sameTags(previous.tags, options.tags)
     ) {
-      this.entries.delete(key);
+      const order = this.nextOrder;
+      this.nextOrder += 1;
       this.entries.set(key, {
         bytes,
         expiresAt: options.now + options.ttlMs,
+        order,
         tags: previous.tags,
         value,
       });
+      this.recordOrder(key, order);
       this.totalBytes += bytes - previous.bytes;
       return;
     }
@@ -119,16 +150,18 @@ export class PageCache<T> {
       return;
     }
     while (this.entries.size >= this.maxEntries || this.totalBytes + bytes > this.maxBytes) {
-      const oldest = String(this.entries.keys().next().value),
-        evicted = this.entries.get(oldest) as CacheEntry<T>;
-      this.remove(oldest, evicted);
+      this.evictOldest();
     }
+    const order = this.nextOrder;
+    this.nextOrder += 1;
     this.entries.set(key, {
       bytes,
       expiresAt: options.now + options.ttlMs,
+      order,
       tags: options.tags.length === 0 ? NO_TAGS : [...options.tags],
       value,
     });
+    this.recordOrder(key, order);
     this.totalBytes += bytes;
     for (const tag of options.tags) {
       let keys = this.keysByTag.get(tag);
@@ -161,6 +194,9 @@ export class PageCache<T> {
   public clear(): void {
     this.entries.clear();
     this.keysByTag.clear();
+    this.orderKeys.length = 0;
+    this.orderSeqs.length = 0;
+    this.orderHead = 0;
     this.totalBytes = 0;
   }
 

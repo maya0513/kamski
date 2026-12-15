@@ -102,6 +102,36 @@ describe("PageCache overwrite accounting", () => {
   });
 });
 
+describe("PageCache eviction order", () => {
+  it("treats a same-tag overwrite as newest and keeps evicting the oldest", () => {
+    const cache = new PageCache<string>(3);
+    cache.set("a", "1", { now: 0, tags: ["t"], ttlMs: 1000 });
+    cache.set("b", "2", { now: 0, tags: [], ttlMs: 1000 });
+    cache.set("c", "3", { now: 0, tags: [], ttlMs: 1000 });
+    cache.set("a", "1", { now: 0, tags: ["t"], ttlMs: 1000 });
+    cache.set("d", "4", { now: 0, tags: [], ttlMs: 1000 });
+    expect(cache.get("b", 0)).toBeUndefined();
+    expect(cache.get("a", 0)).toBe("1");
+    expect(cache.get("c", 0)).toBe("3");
+    expect(cache.get("d", 0)).toBe("4");
+  });
+
+  it("keeps eviction order across long churn", () => {
+    const cache = new PageCache<string>(10);
+    for (let index = 0; index < 3000; index += 1) {
+      cache.set(`key-${index}`, "v", { now: 0, tags: [], ttlMs: 1000 });
+    }
+    expect(cache.size).toBe(10);
+    expect(cache.get("key-2989", 0)).toBeUndefined();
+    expect(cache.get("key-2990", 0)).toBe("v");
+    expect(cache.get("key-2999", 0)).toBe("v");
+    cache.set("key-2990", "w", { now: 0, tags: ["t"], ttlMs: 1000 });
+    cache.set("key-3000", "v", { now: 0, tags: [], ttlMs: 1000 });
+    expect(cache.get("key-2991", 0)).toBeUndefined();
+    expect(cache.get("key-2990", 0)).toBe("w");
+  });
+});
+
 describe("PageCache tag replacement on overwrite", () => {
   it("indexes a widened tag list on overwrite", () => {
     const cache = new PageCache<string>();
