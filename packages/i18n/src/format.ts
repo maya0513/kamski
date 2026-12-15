@@ -35,6 +35,12 @@ function optionsKey(options: object | undefined): string | null {
       entries.push([key, value]);
     }
   }
+  if (entries.length === 0) {
+    return "";
+  }
+  if (entries.length === 1) {
+    return JSON.stringify(entries[0]);
+  }
   entries.sort(([a], [b]) => a.localeCompare(b));
   return JSON.stringify(entries);
 }
@@ -52,8 +58,6 @@ function cachedFormatter<T>(args: {
   const cacheKey = `${args.locale}\0${key}`,
     hit = args.cache.get(cacheKey);
   if (hit !== undefined) {
-    args.cache.delete(cacheKey);
-    args.cache.set(cacheKey, hit);
     return hit;
   }
   const formatter = args.create();
