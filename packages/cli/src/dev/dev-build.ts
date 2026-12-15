@@ -10,13 +10,15 @@ import {
 } from "@kamski-js/frontend/internal/build";
 import { createRouter } from "@kamski-js/frontend/internal/dev";
 import {
+  appClientBoundary,
   bundleClientAssets,
   clientIslandFiles,
   clientLoaderPlan,
   writeClientEntries,
 } from "../build/client-assets.ts";
 
-import { appClientBoundary } from "../build/client-boundary.ts";
+import { publicFilePathname, scanFiles } from "../build/build-helpers.ts";
+import { collectAppPluginOutputs, hasBuildPlugins } from "../build/plugin-outputs.ts";
 import { prepareBuildInputs } from "../build/prepare-build.ts";
 import { buildServerBundle, writeServerEntryTypes } from "../build/server-bundle.ts";
 
@@ -25,8 +27,9 @@ import type { DevContext, DevState } from "./dev-context.ts";
 async function validateStaticPaths(
   mod: ServerEntryModule,
   config: Parameters<ServerEntryModule["enumerateStaticPaths"]>[0],
-): Promise<void> {
-  await mod.enumerateStaticPaths(config);
+): Promise<Record<string, { path: string }[]>> {
+  const paths = await mod.enumerateStaticPaths(config);
+  return paths;
 }
 
 export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
@@ -113,10 +116,10 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       routesAbs: join(ctx.root, config.routesDir),
       workDir: ctx.workDir,
     });
-    const [feedOutputs] = await Promise.all([
-      (async (): Promise<FeedOutput[]> => {
-        await validateStaticPaths(mod, config);
-        return mod.renderFeeds(config);
+    const [[feedOutputs, staticPaths]] = await Promise.all([
+      (async (): Promise<[FeedOutput[], Record<string, { path: string }[]>]> => {
+        const paths = await validateStaticPaths(mod, config);
+        return [await mod.renderFeeds(config), paths];
       })(),
       bundleClientAssets({
         alias,
@@ -128,9 +131,33 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
         root: ctx.root,
       }),
     ]);
+    const concretePages = [
+        ...manifest.routes
+          .map((route) => route.pattern)
+          .filter((pattern) => !pattern.includes("[")),
+        ...Object.values(staticPaths).flatMap((paths) => paths.map((entry) => entry.path)),
+      ],
+      pluginOutputs = hasBuildPlugins(config)
+        ? await collectAppPluginOutputs({
+            alias,
+            cacheBust: String(ctx.stamp),
+            config,
+            endpoints: mod.endpointList,
+            feeds: feedOutputs.map((feed) => feed.path),
+            health: mod.health,
+            pages: concretePages,
+            publicFiles: await scanFiles(join(ctx.root, config.publicDir)),
+            publicPathname: (file) => publicFilePathname(file),
+            reservedPages: [...concretePages, ...manifest.routes.map((route) => route.pattern)],
+            root: ctx.root,
+            workDir: ctx.workDir,
+            writtenPaths: [],
+          })
+        : [];
     const state: DevState = {
       config,
       feeds: new Map(feedOutputs.map((feed) => [feed.path, feed.xml])),
+      pluginOutputs: new Map(pluginOutputs.map((output) => [output.path, output.content])),
       hasError: manifest.errorFile !== null,
       hasNotfound: manifest.notfoundFile !== null,
       module: mod,

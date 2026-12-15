@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig } from "@kamski-js/frontend/internal";
+import { appClientBoundary } from "../src/build/client-assets.ts";
 import {
-  appClientBoundary,
   assertClientImport,
   clientBoundaryOptions,
   type ClientBoundaryOptions,
@@ -151,6 +151,8 @@ describe("assertClientImport server directory", () => {
     ).toEqual({
       contentFile: "kamski.content.ts",
       endpointsAbsDir: "/app/endpoints",
+      pluginPaths: [],
+      pluginSpecifiers: [],
       root: "/app",
       serverAbsDir: "/app/private",
       serverFile: null,

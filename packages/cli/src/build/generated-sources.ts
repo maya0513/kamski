@@ -23,12 +23,42 @@ export function feedsSource(feedsFiles: string[]): string[] {
   ];
 }
 
-export function hooksSource(hasServerFile: boolean): string[] {
-  if (!hasServerFile) {
-    return ["export const hooks: DispatchHooks<AppCtx> | null = null;"];
+export function hooksSource(hasServerFile: boolean, hasPlugins = false): string[] {
+  if (!hasPlugins) {
+    if (!hasServerFile) {
+      return ["export const hooks: DispatchHooks<AppCtx> | null = null;"];
+    }
+    return [
+      "export const hooks: DispatchHooks<AppCtx> | null = (serverDeclaration.hooks ?? null) as DispatchHooks<AppCtx> | null;",
+    ];
+  }
+  const appHooks = hasServerFile
+    ? "(serverDeclaration.hooks ?? null) as DispatchHooks<AppCtx> | null"
+    : "null";
+  return [
+    `export const hooks: DispatchHooks<AppCtx> | null = composePluginHooks(pluginServerContributions.map((contribution) => contribution.hooks), ${appHooks});`,
+  ];
+}
+
+export interface PluginServerRef {
+  name: string;
+  specifier: string;
+  exportName: string;
+  optionsJson: string | null;
+}
+
+export function pluginServerLines(refs: readonly PluginServerRef[]): string[] {
+  if (refs.length === 0) {
+    return [];
   }
   return [
-    "export const hooks: DispatchHooks<AppCtx> | null = (serverDeclaration.hooks ?? null) as DispatchHooks<AppCtx> | null;",
+    "const pluginServerContributions = [",
+    ...refs.map(
+      (ref, index) =>
+        `  resolveServerPlugin(${JSON.stringify(ref.name)}, plugin${index}, ${ref.optionsJson ?? "undefined"}),`,
+    ),
+    "];",
+    "export const middleware: Middleware | null = composePluginMiddleware(pluginServerContributions.map((contribution) => contribution.middleware), appMiddleware);",
   ];
 }
 
@@ -260,15 +290,16 @@ export function layoutLines(layouts: readonly { pattern: string }[]): string[] {
   ];
 }
 
-export function middlewareLines(hasMiddleware: boolean): string[] {
+export function middlewareLines(hasMiddleware: boolean, hasPlugins = false): string[] {
+  const target = hasPlugins ? "appMiddleware" : "middleware";
   if (!hasMiddleware) {
-    return ["export const middleware: Middleware | null = null;"];
+    return [`${hasPlugins ? "const" : "export const"} ${target}: Middleware | null = null;`];
   }
   return [
     'if (typeof middlewareFn !== "function") {',
     '  throw new Error("middleware file must default-export a function");',
     "}",
-    "export const middleware: Middleware | null = middlewareFn;",
+    `${hasPlugins ? "const" : "export const"} ${target}: Middleware | null = middlewareFn;`,
   ];
 }
 

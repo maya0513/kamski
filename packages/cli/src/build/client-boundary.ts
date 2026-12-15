@@ -1,7 +1,5 @@
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import type { Plugin } from "vite";
-import type { KamskiConfig } from "@kamski-js/frontend/internal/build";
-import type { BackendInputs } from "./backend-inputs.ts";
 import type { FrameworkAlias } from "./framework-paths.ts";
 import { assertClientModule } from "./client-module-check.ts";
 
@@ -66,6 +64,8 @@ export interface ClientBoundaryOptions {
   serverFile: string | null;
   contentFile: string;
   serverOnlyPaths?: readonly string[] | undefined;
+  pluginPaths?: readonly string[] | undefined;
+  pluginSpecifiers?: readonly string[] | undefined;
   allowedPaths?: readonly string[] | undefined;
   frameworkPaths?: readonly string[] | undefined;
 }
@@ -111,20 +111,6 @@ function frameworkRoot(replacement: string): string | null {
   return root === "" ? null : root;
 }
 
-export function appClientBoundary(
-  root: string,
-  config: KamskiConfig,
-  backendInputs: BackendInputs,
-): ClientBoundaryOptions {
-  return {
-    contentFile: config.contentFile,
-    endpointsAbsDir: backendInputs.endpointsAbsDir,
-    root,
-    serverAbsDir: join(root, config.serverDir),
-    serverFile: backendInputs.serverFile,
-  };
-}
-
 export function clientBoundaryOptions(
   options: ClientBoundaryOptions,
   alias: readonly FrameworkAlias[],
@@ -138,17 +124,10 @@ export function clientBoundaryOptions(
     frontendInternal = aliasReplacement(alias, "@kamski-js/frontend/internal"),
     coreNode = aliasReplacement(alias, "@kamski-js/core/node"),
     internalContent = aliasReplacement(alias, "@kamski-js/content/internal");
-  if (backend !== null) {
-    serverOnlyPaths.push(...variantPaths(dirname(backend)));
-  }
-  if (frontendNode !== null) {
-    serverOnlyPaths.push(...variantPaths(dirname(frontendNode)));
-  }
-  if (stores !== null) {
-    serverOnlyPaths.push(...variantPaths(dirname(stores)));
-  }
-  if (auth !== null) {
-    serverOnlyPaths.push(...variantPaths(dirname(auth)));
+  for (const entry of [backend, frontendNode, stores, auth]) {
+    if (entry !== null) {
+      serverOnlyPaths.push(...variantPaths(dirname(entry)));
+    }
   }
   if (frontendInternal !== null) {
     const internalDir = join(dirname(frontendInternal), "internal");
@@ -172,7 +151,10 @@ export function clientBoundaryOptions(
 
 interface PreparedBoundary {
   allowedStems: ReadonlySet<string>;
+  configStem: string;
   contentStem: string;
+  pluginSpecifiers: ReadonlySet<string>;
+  pluginStems: ReadonlySet<string>;
   endpointsDirSep: string;
   serverDirReason: string;
   serverDirSep: string;
@@ -187,7 +169,10 @@ function preparedBoundary(options: ClientBoundaryOptions): PreparedBoundary {
   if (prepared === undefined) {
     prepared = {
       allowedStems: new Set((options.allowedPaths ?? []).map((allowed) => stem(allowed))),
+      configStem: stem(join(options.root, "kamski.config.ts")),
       contentStem: stem(join(options.root, options.contentFile)),
+      pluginSpecifiers: new Set(options.pluginSpecifiers),
+      pluginStems: new Set((options.pluginPaths ?? []).map((module) => stem(module))),
       endpointsDirSep: `${options.endpointsAbsDir}${sep}`,
       serverDirReason: `server-only modules (the "${basename(options.serverAbsDir)}/" directory) run on the server`,
       serverDirSep: `${options.serverAbsDir}${sep}`,
@@ -293,6 +278,18 @@ function specifierReason(bare: string, query: string, source: string): string | 
   return null;
 }
 
+function declarationFileReason(prepared: PreparedBoundary, resolvedStem: string): string | null {
+  if (resolvedStem === prepared.contentStem) {
+    return "the content declaration file runs at build time";
+  }
+  if (resolvedStem === prepared.configStem) {
+    return "the config declaration file runs at build time";
+  }
+  return prepared.pluginStems.has(resolvedStem)
+    ? "the declared plugin module runs at build time or on the server, outside the browser"
+    : null;
+}
+
 function resolvedReason(
   resolved: string,
   importer: string,
@@ -310,8 +307,9 @@ function resolvedReason(
   if (resolvedStem === prepared.serverFileStem) {
     return "the server declaration file runs on the server";
   }
-  if (resolvedStem === prepared.contentStem) {
-    return "the content declaration file runs at build time";
+  const declarationReason = declarationFileReason(prepared, resolvedStem);
+  if (declarationReason !== null) {
+    return declarationReason;
   }
   if (resolved === options.serverAbsDir || resolved.startsWith(prepared.serverDirSep)) {
     return prepared.serverDirReason;
@@ -354,6 +352,9 @@ function forbiddenReason(
     specifier = specifierReason(bare, query, source);
   if (specifier !== null) {
     return specifier;
+  }
+  if (preparedBoundary(options).pluginSpecifiers.has(bare)) {
+    return `plugin module "${bare}" is declared for the build or the server and runs outside the browser`;
   }
   const resolved = resolveImportPath(bare, importer);
   return resolved === null ? null : resolvedReason(resolved, importer, options);

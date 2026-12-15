@@ -72,6 +72,22 @@ async function generatedResponse(
     }
   }
   if ("state" in ctx.status) {
+    const pluginOutput = ctx.status.state.pluginOutputs?.get(pathname);
+    if (pluginOutput !== undefined) {
+      return applyStaticHeaders({
+        assetPath: pathname.slice(1),
+        cacheAssets: false,
+        csp: undefined,
+        pathname,
+        response: new Response(pluginOutput, {
+          headers: {
+            "content-type": MIME_TYPES[extname(pathname)] ?? "application/octet-stream",
+          },
+          status: 200,
+        }),
+        rules,
+      });
+    }
     const feedXml = ctx.status.state.feeds.get(pathname);
     if (feedXml !== undefined) {
       return applyStaticHeaders({

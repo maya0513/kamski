@@ -21,10 +21,29 @@ import {
   pageEntrySource,
   type LoaderEntryOptions,
 } from "./entry-sources.ts";
+import type { BackendInputs } from "./backend-inputs.ts";
 import { frameworkModuleSideEffects, type FrameworkAlias } from "./framework-paths.ts";
+import { declaredPluginModules } from "./plugin-outputs.ts";
 import type { GeneratedPageMessages } from "./i18n-messages.ts";
 import { loadVite } from "./lazy-vite.ts";
 import { baseViteOptions, type ViteBuildOutput } from "./server-bundle.ts";
+
+export function appClientBoundary(
+  root: string,
+  config: KamskiConfig,
+  backendInputs: BackendInputs,
+): ClientBoundaryOptions {
+  const plugins = declaredPluginModules(root, config);
+  return {
+    contentFile: config.contentFile,
+    endpointsAbsDir: backendInputs.endpointsAbsDir,
+    pluginPaths: plugins.paths,
+    pluginSpecifiers: plugins.specifiers,
+    root,
+    serverAbsDir: join(root, config.serverDir),
+    serverFile: backendInputs.serverFile,
+  };
+}
 
 export interface ClientEntries {
   loaderEntry: string;

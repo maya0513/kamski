@@ -28,6 +28,7 @@ export interface DevState {
   hasNotfound: boolean;
   hasError: boolean;
   feeds: ReadonlyMap<string, string>;
+  pluginOutputs?: ReadonlyMap<string, string> | undefined;
 }
 
 export interface DevContext {

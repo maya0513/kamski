@@ -198,6 +198,23 @@ export async function writeServerEntry(args: {
       middlewareFile: args.manifest.middlewareFiles.find((file) => !file.includes("/")) ?? null,
       notfoundFile: args.manifest.notfoundFile,
       openapi: args.openapi,
+      plugins: (args.config.plugins ?? []).flatMap((plugin) =>
+        plugin.server === undefined
+          ? []
+          : [
+              {
+                exportName: plugin.server.export ?? "default",
+                name: plugin.name,
+                optionsJson:
+                  plugin.server.options === undefined
+                    ? null
+                    : JSON.stringify(plugin.server.options),
+                specifier: plugin.server.module.startsWith("./")
+                  ? join(args.root, plugin.server.module.slice(2))
+                  : plugin.server.module,
+              },
+            ],
+      ),
       pageCacheFile: join(args.workDir, "page-cache.ts"),
       pageCacheGeneration: args.pageCacheGeneration ?? pageCacheGenerationId(),
       pageMessages: args.pageMessages,

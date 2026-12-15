@@ -12,6 +12,8 @@ import {
   layoutLines,
   middlewareLines,
   moduleImportLines,
+  pluginServerLines,
+  type PluginServerRef,
   moduleInitLines,
   modulesRecordLines,
   type ServerModuleRef,
@@ -56,6 +58,7 @@ interface ServerEntrySourceArgs {
   pageMessages?: GeneratedPageMessages | undefined;
   feedsFiles?: string[];
   feedsAbsDir?: string;
+  plugins?: readonly PluginServerRef[];
   imagesManifestFile?: string;
   pageCacheFile: string;
 }
@@ -76,6 +79,9 @@ function frameworkImportLines(
     "  assertLayoutDeclaration,",
     "  assertRouteModuleDeclarations,",
     "  cacheKeyFor,",
+    ...((args.plugins ?? []).length > 0
+      ? ["  composePluginHooks,", "  composePluginMiddleware,", "  resolveServerPlugin,"]
+      : []),
     "  composePage,",
     "  effectiveNavigation,",
     "  expandStaticPaths,",
@@ -172,10 +178,11 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     ...layoutLines(args.layouts),
     ...pageCacheDeclLines(args.pageCacheGeneration ?? pageCacheGenerationId()),
     ...moduleInitLines(),
-    ...middlewareLines(middlewareFile !== null),
+    ...middlewareLines(middlewareFile !== null, (args.plugins ?? []).length > 0),
+    ...pluginServerLines(args.plugins ?? []),
     ...appShellLines(args.appFile),
     ...ctxSource(args.serverFile !== null),
-    ...hooksSource(args.serverFile !== null),
+    ...hooksSource(args.serverFile !== null, (args.plugins ?? []).length > 0),
     ...healthSource(args.serverFile !== null),
     ...backendSource(args),
     ...feedsSource(feedsFiles),
@@ -214,6 +221,13 @@ function appImportLines(args: NormalizedServerEntrySourceArgs): {
   }
   if (args.serverFile !== null) {
     lines.push(`import * as appServer from ${JSON.stringify(args.serverFile)};`);
+  }
+  for (const [index, plugin] of (args.plugins ?? []).entries()) {
+    lines.push(
+      plugin.exportName === "default"
+        ? `import plugin${index} from ${JSON.stringify(plugin.specifier)};`
+        : `import { ${plugin.exportName} as plugin${index} } from ${JSON.stringify(plugin.specifier)};`,
+    );
   }
   lines.push(
     ...backendImportLines(args),

@@ -102,6 +102,20 @@ function isClientGraphFile(ctx: DevContext, rel: string, file: string): boolean 
   return modules !== undefined && modules.size > 0;
 }
 
+function isDeclarationChange(ctx: DevContext, rel: string): boolean {
+  if (
+    rel === "kamski.config.ts" ||
+    rel === ctx.config.contentFile ||
+    rel === ctx.config.serverFile
+  ) {
+    return true;
+  }
+  const normalized = rel.split(sep).join("/");
+  return (ctx.config.plugins ?? []).some((plugin) =>
+    [plugin.build, plugin.server].some((ref) => ref?.module === `./${normalized}`),
+  );
+}
+
 export function watchChangeKind(
   ctx: DevContext,
   event: string,
@@ -127,11 +141,7 @@ export function watchChangeKind(
   if (event === "unlinkDir") {
     return dirs.some((dir) => rel.startsWith(`${dir}${sep}`)) ? "structural" : null;
   }
-  if (
-    rel === "kamski.config.ts" ||
-    rel === ctx.config.contentFile ||
-    rel === ctx.config.serverFile
-  ) {
+  if (isDeclarationChange(ctx, rel)) {
     return "structural";
   }
   const inConventionDir = dirs.some((dir) => rel.startsWith(`${dir}${sep}`));

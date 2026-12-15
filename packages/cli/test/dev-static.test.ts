@@ -140,7 +140,14 @@ describe("dev static user _headers rules", () => {
     await writeFile(join(workDir, "internal", "images", "cat.png"), "png-bytes");
     const ctx = fakeCtx(root, workDir);
     ctx.status = {
-      state: { feeds: new Map([["/feed.xml", "<rss/>"]]) },
+      state: {
+        feeds: new Map([["/feed.xml", "<rss/>"]]),
+        pluginOutputs: new Map([
+          ["/robots.txt", "User-agent: *\n"],
+          ["/.well-known/security.txt", "Contact: mailto:security@example.test\n"],
+          ["/manifest.webmanifest", "{}"],
+        ]),
+      },
     } as unknown as DevContext["status"];
     const style = await devGeneratedAndPublicResponse(ctx, "/style.css");
     expect(style?.headers.get("cache-control")).toBe("public, max-age=3600");
@@ -159,6 +166,13 @@ describe("dev static user _headers rules", () => {
     expect(asset?.headers.get("x-asset")).toBe("yes");
     expect(asset?.headers.get("x-wrong-path")).toBeNull();
     expect(asset?.headers.get("x-content-type-options")).toBe("nosniff");
+    const robots = await devGeneratedAndPublicResponse(ctx, "/robots.txt");
+    expect(robots?.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(await robots?.text()).toBe("User-agent: *\n");
+    const security = await devGeneratedAndPublicResponse(ctx, "/.well-known/security.txt");
+    expect(await security?.text()).toBe("Contact: mailto:security@example.test\n");
+    const manifest = await devGeneratedAndPublicResponse(ctx, "/manifest.webmanifest");
+    expect(manifest?.headers.get("content-type")).toBe("application/octet-stream");
     expect(await devGeneratedAndPublicResponse(ctx, "/_headers")).toBeNull();
   });
 });

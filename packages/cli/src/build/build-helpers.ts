@@ -199,7 +199,7 @@ export function assertNoPublicRuntimeCollisions(
   }
 }
 
-function publicFilePathname(file: string): string {
+export function publicFilePathname(file: string): string {
   if (file === "index.html") {
     return "/";
   }

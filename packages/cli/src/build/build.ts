@@ -11,11 +11,16 @@ import {
   writeBuildManifest,
 } from "@kamski-js/frontend/internal/build";
 import { writeOutDirExtras, writeRenderedPages } from "./build-outputs.ts";
-import { buildClientLoader, clientIslandFiles, clientLoaderPlan } from "./client-assets.ts";
-import { appClientBoundary } from "./client-boundary.ts";
+import {
+  appClientBoundary,
+  buildClientLoader,
+  clientIslandFiles,
+  clientLoaderPlan,
+} from "./client-assets.ts";
 import { unusedVariantNotes } from "./workers-variants.ts";
 import { buildServerBundles } from "./server-bundle.ts";
 import { sitemapPlanForConfig } from "./sitemap.ts";
+import { writeAppPluginOutputs } from "./plugin-outputs.ts";
 
 import { prepareBuildInputs } from "./prepare-build.ts";
 
@@ -26,6 +31,7 @@ import {
   assertRequiredAssets,
   copyPublicFiles,
   partitionRendered,
+  publicFilePathname,
   scanFiles,
   writeOpenApiDocument,
   type EndpointSummary,
@@ -110,8 +116,103 @@ export interface BuildResult {
   skipped: string[];
   endpoints: EndpointSummary[];
   feedPaths: string[];
+  pluginPaths: string[];
   notes: string[];
   outDir: string;
+}
+
+async function writeExtrasAndPluginOutputs(args: {
+  alias: Parameters<typeof writeAppPluginOutputs>[0]["alias"];
+  config: KamskiConfig;
+  feedOutputs: FeedOutput[];
+  imageFiles: string[];
+  manifest: { routes: { pattern: string }[] };
+  notes: string[];
+  outDir: string;
+  publicFiles: string[];
+  root: string;
+  serverModule: ServerEntryModule;
+  sitemap: ReturnType<typeof sitemapPlanForConfig>;
+  workDir: string;
+  written: string[];
+}): Promise<string[]> {
+  const { config, feedOutputs, outDir, root, serverModule, sitemap, workDir, written } = args;
+  await writeOutDirExtras({
+    alternatesByPath: sitemap.alternatesByPath,
+    feedOutputs,
+    imageFiles: args.imageFiles,
+    outDir,
+    pagePaths: sitemap.paths,
+    root,
+    site: config.site,
+    workDir,
+    written,
+  });
+  if (config.openapi !== undefined) {
+    await writeOpenApiDocument({
+      document: serverModule.openApiDocument,
+      file: config.openapi.file,
+      notes: args.notes,
+      outDir,
+      root,
+      written,
+    });
+  }
+  const pluginPaths = await writeAppPluginOutputs({
+    alias: args.alias,
+    config,
+    endpoints: serverModule.endpointList,
+    feeds: feedOutputs.map((feed) => feed.path),
+    health: serverModule.health,
+    pages: sitemap.paths,
+    publicFiles: args.publicFiles,
+    publicPathname: (file) => publicFilePathname(file),
+    reservedPages: [...sitemap.paths, ...args.manifest.routes.map((page) => page.pattern)],
+    root,
+    workDir,
+    outDir,
+    written,
+    writtenPaths: written
+      .filter((file) => file.startsWith(`${config.outDir}/`))
+      .map((file) => `/${file.slice(config.outDir.length + 1)}`),
+  });
+  return pluginPaths;
+}
+
+async function writeCloudflareAndManifest(args: {
+  root: string;
+  workDir: string;
+  outDir: string;
+  config: KamskiConfig;
+  feedPaths: string[];
+  pagePatterns: string[];
+  hasError: boolean;
+  hasNotfound: boolean;
+  stash: string | null;
+  userHeadersSource: string | null;
+  workersBundle: boolean;
+}): Promise<void> {
+  await writeCloudflareOutput({
+    assetsSourceDir: args.outDir,
+    config: args.config,
+    feedPaths: args.feedPaths,
+    hasError: args.hasError,
+    hasNotfound: args.hasNotfound,
+    pages: args.pagePatterns,
+    root: args.root,
+    stash: args.stash,
+    userHeadersSource: args.userHeadersSource,
+    workDir: args.workDir,
+    workersBundle: args.workersBundle,
+  });
+  await writeBuildManifest(args.root, {
+    config: args.config,
+    feedPaths: args.feedPaths,
+    hasError: args.hasError,
+    hasNotfound: args.hasNotfound,
+    pages: args.pagePatterns,
+    staticHeaderRules: parseHeadersFile(args.userHeadersSource ?? ""),
+  });
 }
 
 export async function buildApp(rootInput: string): Promise<BuildResult> {
@@ -206,55 +307,42 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     declarations: serverModule.pageDeclarations,
     routes,
   });
-  await writeOutDirExtras({
-    alternatesByPath: sitemap.alternatesByPath,
+  const pluginPaths = await writeExtrasAndPluginOutputs({
+    alias,
+    config,
     feedOutputs,
     imageFiles: images.files,
+    manifest,
+    notes,
     outDir,
-    pagePaths: sitemap.paths,
+    publicFiles,
     root,
-    site: config.site,
+    serverModule,
+    sitemap,
     workDir,
     written,
   });
-  if (config.openapi !== undefined) {
-    await writeOpenApiDocument({
-      document: serverModule.openApiDocument,
-      file: config.openapi.file,
-      notes,
-      outDir,
-      root,
-      written,
-    });
-  }
   const feedPaths = feedOutputs.map((feed) => feed.path),
     pagePatterns = manifest.routes.map((page) => page.pattern);
-  await writeCloudflareOutput({
-    assetsSourceDir: outDir,
+  await writeCloudflareAndManifest({
     config,
     feedPaths,
     hasError: manifest.errorFile !== null,
     hasNotfound: manifest.notfoundFile !== null,
-    pages: pagePatterns,
+    outDir,
+    pagePatterns,
     root,
     stash: cloudflareStash,
     userHeadersSource,
     workDir,
     workersBundle,
   });
-  await writeBuildManifest(root, {
-    config,
-    feedPaths,
-    hasError: manifest.errorFile !== null,
-    hasNotfound: manifest.notfoundFile !== null,
-    pages: pagePatterns,
-    staticHeaderRules: parseHeadersFile(userHeadersSource ?? ""),
-  });
   return {
     endpoints: sortedEndpoints(serverModule),
     feedPaths,
     notes,
     outDir,
+    pluginPaths,
     skipped,
     written: written.toSorted(),
   };
