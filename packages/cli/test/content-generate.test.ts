@@ -29,7 +29,6 @@ describe("contentModuleSource and generateContentModule", () => {
     const result = await generateContentModule({
       root,
       workDir,
-      alias: [],
       buildBundle: async () => {
         throw new Error("must not bundle");
       },
@@ -59,7 +58,6 @@ describe("contentModuleSource and generateContentModule", () => {
     const result = await generateContentModule({
       root,
       workDir,
-      alias: [],
       buildBundle: async (entry, outDir) => {
         expect(outDir).toBe(join(workDir, "internal", "content-discovery"));
         expect(await readFile(entry, "utf8")).toBe(
@@ -100,7 +98,6 @@ describe("contentModuleSource and generateContentModule", () => {
       generateContentModule({
         root,
         workDir: join(root, ".kamski"),
-        alias: [],
         buildBundle: async (_entry, outDir) => {
           await mkdir(outDir, { recursive: true });
           await writeFile(join(outDir, "entry-content.js"), "export const other = 1;\n");

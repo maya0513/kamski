@@ -14,7 +14,7 @@ import {
   schemaDescriptionOf,
   validateEntryData,
 } from "./content-validate.ts";
-import type { FrameworkAlias } from "./framework-paths.ts";
+import type { DiscoveryBundleBuilder } from "./server-bundle.ts";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 import { parseYaml } from "./yaml.ts";
 import {
@@ -330,17 +330,10 @@ export async function collectContentData(args: {
   return { content, contentDirs, notes };
 }
 
-export type ContentBundleBuilder = (
-  entry: string,
-  outDir: string,
-  alias: FrameworkAlias[],
-) => Promise<void>;
-
 export async function generateContentModule(args: {
   root: string;
   workDir: string;
-  alias: FrameworkAlias[];
-  buildBundle: ContentBundleBuilder;
+  buildBundle: DiscoveryBundleBuilder;
   i18n?: ResolvedI18nConfig | undefined;
   contentFile?: string | undefined;
   preview?: boolean | undefined;
@@ -361,7 +354,7 @@ export async function generateContentModule(args: {
     ].join("\n"),
   );
   const outDir = join(args.workDir, "internal", "content-discovery");
-  await args.buildBundle(entry, outDir, args.alias);
+  await args.buildBundle(entry, outDir);
   const loaded: unknown = await import(
     `${pathToFileURL(join(outDir, "entry-content.js")).href}?t=${crypto.randomUUID()}`
   );

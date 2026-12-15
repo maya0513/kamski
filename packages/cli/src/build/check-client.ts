@@ -7,7 +7,7 @@ import { frameworkAlias, frameworkBackendPaths, frameworkEntries } from "./frame
 import { assertGeneratedImportsDeclared } from "./generated-imports.ts";
 import { collectDictionaries, validationMessagesFromDictionaries } from "./i18n-messages.ts";
 import { loadAppConfig } from "./prepare-build.ts";
-import { buildServerBundle } from "./server-bundle.ts";
+import { createDiscoveryBundleBuilder } from "./server-bundle.ts";
 
 export async function checkAppClient(root: string): Promise<ClientFreshness> {
   assertGeneratedImportsDeclared(root);
@@ -21,16 +21,13 @@ export async function checkAppClient(root: string): Promise<ClientFreshness> {
       backendInputs.backend ?? frameworkBackendPaths(),
       framework.serverClient,
     );
-    const buildBundle = async (entry: string, bundleOutDir: string): Promise<void> => {
-      await buildServerBundle({ alias, entry, outDir: bundleOutDir, root });
-    };
+    const buildBundle = createDiscoveryBundleBuilder({ alias, root });
     const validationMessages =
       config.i18n === undefined
         ? undefined
         : validationMessagesFromDictionaries({
             config: config.i18n,
             dictionaries: await collectDictionaries({
-              alias,
               buildBundle,
               config: config.i18n,
               root,

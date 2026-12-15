@@ -47,6 +47,17 @@ export function baseViteOptions(root: string, alias: FrameworkAlias[]): Record<s
   };
 }
 
+export type DiscoveryBundleBuilder = (entry: string, outDir: string) => Promise<void>;
+
+export function createDiscoveryBundleBuilder(args: {
+  alias: FrameworkAlias[];
+  root: string;
+}): DiscoveryBundleBuilder {
+  return async (entry, outDir) => {
+    await buildServerBundle({ alias: args.alias, entry, outDir, root: args.root });
+  };
+}
+
 export async function buildServerBundle(args: {
   alias: FrameworkAlias[];
   entry: string;

@@ -45,7 +45,6 @@ describe("collectDictionaries", () => {
   it("loads ts dictionaries through the bundle builder", async () => {
     const root = await appRoot({ "en.ts": "export default {};", "ja.ts": "export default {};" });
     const dictionaries = await collectDictionaries({
-      alias: [],
       buildBundle: bundleOk,
       config,
       root,
@@ -61,7 +60,6 @@ describe("collectDictionaries", () => {
       "ja.json": JSON.stringify({ greeting: "やあ" }),
     });
     const dictionaries = await collectDictionaries({
-      alias: [],
       buildBundle: bundleOk,
       config,
       root,
@@ -74,7 +72,6 @@ describe("collectDictionaries", () => {
     const missing = await appRoot({ "en.ts": "export default {};" });
     await expect(
       collectDictionaries({
-        alias: [],
         buildBundle: bundleOk,
         config,
         root: missing,
@@ -88,7 +85,6 @@ describe("collectDictionaries", () => {
     });
     await expect(
       collectDictionaries({
-        alias: [],
         buildBundle: bundleOk,
         config,
         root: multiple,
@@ -98,7 +94,6 @@ describe("collectDictionaries", () => {
     const invalid = await appRoot({ "en.json": "{nope", "ja.json": "{}" });
     await expect(
       collectDictionaries({
-        alias: [],
         buildBundle: bundleOk,
         config,
         root: invalid,
@@ -111,7 +106,6 @@ describe("collectDictionaries", () => {
     });
     await expect(
       collectDictionaries({
-        alias: [],
         buildBundle: bundleNoDefault,
         config,
         root: noDefault,
@@ -207,7 +201,6 @@ describe("generateI18nModule validation messages", () => {
       "ja.json": JSON.stringify({ greeting: "やあ", "validation.required": "{field} は必須です" }),
     });
     const result = await generateI18nModule({
-      alias: [],
       buildBundle: bundleOk,
       config: resolveConfig({ i18n: { locales: ["en", "ja"] }, title: "x" }),
       root,
@@ -226,7 +219,6 @@ describe("generateI18nModule validation messages", () => {
       "ja.json": JSON.stringify({ greeting: "やあ" }),
     });
     const result = await generateI18nModule({
-      alias: [],
       buildBundle: bundleOk,
       config: resolveConfig({ i18n: { locales: ["en", "ja"] }, title: "x" }),
       root,
@@ -306,7 +298,6 @@ describe("pageMessagesFromDictionaries", () => {
       "ja.json": JSON.stringify({ greeting: "やあ", "page.loading": "読み込み中" }),
     });
     const result = await generateI18nModule({
-      alias: [],
       buildBundle: bundleOk,
       config: resolveConfig({ i18n: { locales: ["en", "ja"] }, title: "x" }),
       root,

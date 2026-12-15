@@ -24,7 +24,7 @@ import { assertGeneratedImportsDeclared } from "./generated-imports.ts";
 import { generateImages, type GeneratedImages } from "./image-generation.ts";
 import { loadVite } from "./lazy-vite.ts";
 import { pageCacheModuleSource } from "./page-cache-source.ts";
-import { buildServerBundle } from "./server-bundle.ts";
+import { createDiscoveryBundleBuilder } from "./server-bundle.ts";
 import { prepareWorkersVariants, type WorkersVariantPair } from "./workers-variants.ts";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 import {
@@ -120,30 +120,21 @@ export async function prepareBuildInputs(args: {
   const backend = backendInputs.backend ?? frameworkBackendPaths();
   const alias = frameworkAlias(framework, backend);
   const serverAlias = frameworkAlias(framework, backend, framework.serverClient);
-  const bundleForDiscovery = async (
-    entry: string,
-    bundleOutDir: string,
-    bundleAlias: FrameworkAlias[],
-  ): Promise<void> => {
-    await buildServerBundle({ alias: bundleAlias, entry, outDir: bundleOutDir, root });
-  };
-  const discoveryAlias = serverAlias;
+  const buildBundle = createDiscoveryBundleBuilder({ alias: serverAlias, root });
   const [
     { contentDirs, notes: contentNotes },
     { notes: i18nNotes, pageMessages, validationMessages },
   ] = await Promise.all([
     generateContentModule({
-      alias: discoveryAlias,
       contentFile: config.contentFile,
       preview: args.dev || process.env.KAMSKI_PREVIEW === "1",
-      buildBundle: bundleForDiscovery,
+      buildBundle,
       i18n: config.i18n,
       root,
       workDir,
     }),
     generateI18nModule({
-      alias: discoveryAlias,
-      buildBundle: bundleForDiscovery,
+      buildBundle,
       config,
       root,
       workDir,
@@ -160,9 +151,7 @@ export async function prepareBuildInputs(args: {
     }),
     writeFileWithDirs(join(workDir, "page-cache.ts"), pageCacheModuleSource()),
     generateClientModuleEarly({
-      buildBundle: async (entry, bundleOutDir) => {
-        await buildServerBundle({ alias: serverAlias, entry, outDir: bundleOutDir, root });
-      },
+      buildBundle,
       endpointsAbsDir: backendInputs.endpointsAbsDir,
       endpointsFiles: backendInputs.endpointsFiles,
       maxBodyBytes: config.maxBodyBytes,

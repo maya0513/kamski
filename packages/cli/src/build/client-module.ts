@@ -7,6 +7,7 @@ import type { BodyFieldShape } from "@kamski-js/core";
 import { discoveryEntrySource } from "./generated-sources.ts";
 import type { GeneratedValidationMessages } from "./i18n-messages.ts";
 import { quotedPath } from "./posix-path.ts";
+import type { DiscoveryBundleBuilder } from "./server-bundle.ts";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 
 export function clientModuleSource(args: {
@@ -160,8 +161,6 @@ export function assertDiscoveryModule(value: unknown): DiscoveryModule {
   return value as DiscoveryModule;
 }
 
-export type SsrBundleBuilder = (entry: string, outDir: string) => Promise<void>;
-
 export function bodyLimitNotes(
   endpointList: readonly DiscoveryEndpoint[],
   maxBodyBytes: number | undefined,
@@ -186,7 +185,7 @@ export async function discoverEndpoints(args: {
   workDir: string;
   endpointsFiles: readonly string[];
   endpointsAbsDir: string;
-  buildBundle: SsrBundleBuilder;
+  buildBundle: DiscoveryBundleBuilder;
 }): Promise<DiscoveryEndpoint[]> {
   const entry = join(args.workDir, "internal", "entry-discovery.ts");
   await writeFileWithDirs(entry, discoveryEntrySource(args.endpointsFiles, args.endpointsAbsDir));
@@ -200,7 +199,7 @@ export async function generateClientModuleEarly(args: {
   workDir: string;
   endpointsFiles: readonly string[];
   endpointsAbsDir: string;
-  buildBundle: SsrBundleBuilder;
+  buildBundle: DiscoveryBundleBuilder;
   maxBodyBytes?: number | undefined;
   validationMessages?: GeneratedValidationMessages | undefined;
 }): Promise<string[]> {
@@ -251,7 +250,7 @@ export async function checkClientFreshness(args: {
   workDir: string;
   endpointsFiles: readonly string[];
   endpointsAbsDir: string;
-  buildBundle: SsrBundleBuilder;
+  buildBundle: DiscoveryBundleBuilder;
   validationMessages?: GeneratedValidationMessages | undefined;
 }): Promise<ClientFreshness> {
   if (args.endpointsFiles.length === 0) {

@@ -3,8 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { scanFiles } from "./build-helpers.ts";
-import type { ContentBundleBuilder } from "./content-collections.ts";
-import type { FrameworkAlias } from "./framework-paths.ts";
+import type { DiscoveryBundleBuilder } from "./server-bundle.ts";
 import { quotedPath } from "./posix-path.ts";
 import { validationMessageTemplates } from "@kamski-js/validation";
 import { isRecord } from "@kamski-js/core/internal";
@@ -76,8 +75,7 @@ export function emptyI18nModuleSource(): string {
 async function loadDictionaryFile(args: {
   root: string;
   workDir: string;
-  alias: FrameworkAlias[];
-  buildBundle: ContentBundleBuilder;
+  buildBundle: DiscoveryBundleBuilder;
   file: string;
   locale: string;
 }): Promise<unknown> {
@@ -103,7 +101,7 @@ async function loadDictionaryFile(args: {
     ),
   );
   const outDir = join(args.workDir, "internal", `messages-discovery-${args.locale}`);
-  await args.buildBundle(entry, outDir, args.alias);
+  await args.buildBundle(entry, outDir);
   const loaded: unknown = await import(
     `${pathToFileURL(join(outDir, `entry-messages-${args.locale}.js`)).href}?t=${crypto.randomUUID()}`
   );
@@ -116,8 +114,7 @@ async function loadDictionaryFile(args: {
 export async function collectDictionaries(args: {
   root: string;
   workDir: string;
-  alias: FrameworkAlias[];
-  buildBundle: ContentBundleBuilder;
+  buildBundle: DiscoveryBundleBuilder;
   config: ResolvedI18nConfig;
 }): Promise<MessageDictionaries> {
   const loaded = await Promise.all(
@@ -137,7 +134,6 @@ export async function collectDictionaries(args: {
         );
       }
       const value = await loadDictionaryFile({
-        alias: args.alias,
         buildBundle: args.buildBundle,
         file: String(found[0]),
         locale,
@@ -272,8 +268,7 @@ export async function unusedMessageNotes(args: {
 export async function generateI18nModule(args: {
   root: string;
   workDir: string;
-  alias: FrameworkAlias[];
-  buildBundle: ContentBundleBuilder;
+  buildBundle: DiscoveryBundleBuilder;
   config: KamskiConfig;
 }): Promise<{
   notes: string[];
@@ -286,7 +281,6 @@ export async function generateI18nModule(args: {
     return { notes: [] };
   }
   const dictionaries = await collectDictionaries({
-    alias: args.alias,
     buildBundle: args.buildBundle,
     config: args.config.i18n,
     root: args.root,
