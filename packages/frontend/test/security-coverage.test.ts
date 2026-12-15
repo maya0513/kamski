@@ -37,6 +37,8 @@ describe("frontend security hardening coverage", () => {
     ).toThrow("http(s)");
     const control = String.fromCodePoint(1);
     expect(escapeXml(`a${control}b\tc`)).toBe("ab\tc");
+    expect(escapeXml("a\u007Fb\nc\rd")).toBe("ab\nc\rd");
+    expect(escapeXml('a"b<c>&d')).toBe("a&quot;b&lt;c&gt;&amp;d");
   });
 
   it("encodes dot params and withholds csrf from external base urls", async () => {

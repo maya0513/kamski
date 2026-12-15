@@ -10,13 +10,10 @@ export function escapeAttr(text: string): string {
   return escaped.includes('"') ? escaped.replaceAll('"', "&quot;") : escaped;
 }
 
+const XML_FORBIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u;
+const XML_FORBIDDEN_ALL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/gu;
+
 export function escapeXml(text: string): string {
-  let cleaned = "";
-  for (const ch of text) {
-    const code = Number(ch.codePointAt(0));
-    if (code === 9 || code === 10 || code === 13 || (code >= 32 && code !== 127)) {
-      cleaned += ch;
-    }
-  }
+  const cleaned = XML_FORBIDDEN.test(text) ? text.replace(XML_FORBIDDEN_ALL, "") : text;
   return escapeAttr(cleaned);
 }
