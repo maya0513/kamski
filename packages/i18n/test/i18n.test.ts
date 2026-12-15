@@ -204,6 +204,41 @@ describe("Intl formatters", () => {
     expect(fmt.relativeTime(1, "day", { numeric: "auto" })).toBe("tomorrow");
     expect(fmt.list(["a", "b", "c"])).toBe("a, b, and c");
   });
+
+  it("reuses formatters across option key order and mutation", () => {
+    const options: Intl.NumberFormatOptions = {
+      maximumFractionDigits: 2,
+      minimumFractionDigits: 2,
+    };
+    expect(formatNumber("en-US", 1.5, options)).toBe("1.50");
+    expect(formatNumber("en-US", 1.5, { minimumFractionDigits: 2, maximumFractionDigits: 2 })).toBe(
+      "1.50",
+    );
+    options.maximumFractionDigits = 0;
+    options.minimumFractionDigits = 0;
+    expect(formatNumber("en-US", 1.5, options)).toBe("2");
+    expect(formatNumber("en-US", 1.5, { maximumFractionDigits: undefined })).toBe("1.5");
+  });
+
+  it("does not cache invalid formatter declarations", () => {
+    expect(() => formatNumber("en-US", 1, { currency: "US", style: "currency" })).toThrow();
+    expect(() => formatNumber("en-US", 1, { currency: "US", style: "currency" })).toThrow();
+    expect(formatNumber("en-US", 1)).toBe("1");
+    expect(() => formatNumber("en-US", 1, { minimumFractionDigits: Number.NaN })).toThrow();
+    expect(formatNumber("en-US", 1234, { useGrouping: false })).toBe("1234");
+    expect(() =>
+      formatNumber("en-US", 1, { style: {} } as unknown as Intl.NumberFormatOptions),
+    ).toThrow();
+  });
+
+  it("bounds the formatter cache", () => {
+    for (let digits = 0; digits <= 100; digits += 1) {
+      formatNumber("en-US", 1.234, { maximumFractionDigits: digits });
+      formatNumber("en-US", 1.234, { minimumFractionDigits: digits });
+      formatNumber("de-DE", 1.234, { maximumFractionDigits: digits });
+    }
+    expect(formatNumber("en-US", 1234.5)).toBe("1,234.5");
+  });
 });
 
 describe("canonicalLocaleTag", () => {

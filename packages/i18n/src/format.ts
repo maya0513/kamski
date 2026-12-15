@@ -11,12 +11,98 @@ export interface LocaleFormatters {
   list(values: readonly string[], options?: Intl.ListFormatOptions): string;
 }
 
+const FORMATTER_CACHE_LIMIT = 64;
+
+const dateCache = new Map<string, Intl.DateTimeFormat>();
+const numberCache = new Map<string, Intl.NumberFormat>();
+const pluralCache = new Map<string, Intl.PluralRules>();
+const relativeCache = new Map<string, Intl.RelativeTimeFormat>();
+const listCache = new Map<string, Intl.ListFormat>();
+
+function optionsKey(options: object | undefined): string | null {
+  if (options === undefined) {
+    return "";
+  }
+  const entries: [string, unknown][] = [];
+  for (const [key, value] of Object.entries(options)) {
+    if (value !== undefined) {
+      if (
+        (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") ||
+        (typeof value === "number" && !Number.isFinite(value))
+      ) {
+        return null;
+      }
+      entries.push([key, value]);
+    }
+  }
+  entries.sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify(entries);
+}
+
+function cachedFormatter<T>(args: {
+  cache: Map<string, T>;
+  create(): T;
+  locale: string;
+  options: object | undefined;
+}): T {
+  const key = optionsKey(args.options);
+  if (key === null) {
+    return args.create();
+  }
+  const cacheKey = `${args.locale}\0${key}`,
+    hit = args.cache.get(cacheKey);
+  if (hit !== undefined) {
+    args.cache.delete(cacheKey);
+    args.cache.set(cacheKey, hit);
+    return hit;
+  }
+  const formatter = args.create();
+  if (args.cache.size >= FORMATTER_CACHE_LIMIT) {
+    args.cache.delete(String(args.cache.keys().next().value));
+  }
+  args.cache.set(cacheKey, formatter);
+  return formatter;
+}
+
+export function dateFormatter(
+  locale: string,
+  options?: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  return cachedFormatter({
+    cache: dateCache,
+    create: () => new Intl.DateTimeFormat(locale, options),
+    locale,
+    options,
+  });
+}
+
+export function numberFormatter(
+  locale: string,
+  options?: Intl.NumberFormatOptions,
+): Intl.NumberFormat {
+  return cachedFormatter({
+    cache: numberCache,
+    create: () => new Intl.NumberFormat(locale, options),
+    locale,
+    options,
+  });
+}
+
+export function pluralRules(locale: string, options: Intl.PluralRulesOptions): Intl.PluralRules {
+  return cachedFormatter({
+    cache: pluralCache,
+    create: () => new Intl.PluralRules(locale, options),
+    locale,
+    options,
+  });
+}
+
 export function formatDate(
   locale: string,
   value: Date | number,
   options?: Intl.DateTimeFormatOptions,
 ): string {
-  return new Intl.DateTimeFormat(locale, options).format(value);
+  return dateFormatter(locale, options).format(value);
 }
 
 export function formatNumber(
@@ -24,7 +110,7 @@ export function formatNumber(
   value: number,
   options?: Intl.NumberFormatOptions,
 ): string {
-  return new Intl.NumberFormat(locale, options).format(value);
+  return numberFormatter(locale, options).format(value);
 }
 
 export function formatCurrency(
@@ -32,7 +118,7 @@ export function formatCurrency(
   value: number,
   options: Intl.NumberFormatOptions & { currency: string },
 ): string {
-  return new Intl.NumberFormat(locale, { ...options, style: "currency" }).format(value);
+  return numberFormatter(locale, { ...options, style: "currency" }).format(value);
 }
 
 export function formatPercent(
@@ -40,7 +126,7 @@ export function formatPercent(
   value: number,
   options?: Intl.NumberFormatOptions,
 ): string {
-  return new Intl.NumberFormat(locale, { ...options, style: "percent" }).format(value);
+  return numberFormatter(locale, { ...options, style: "percent" }).format(value);
 }
 
 export function formatRelativeTime(
@@ -49,7 +135,12 @@ export function formatRelativeTime(
   options: Intl.RelativeTimeFormatOptions & { unit: Intl.RelativeTimeFormatUnit },
 ): string {
   const { unit, ...rest } = options;
-  return new Intl.RelativeTimeFormat(locale, rest).format(value, unit);
+  return cachedFormatter({
+    cache: relativeCache,
+    create: () => new Intl.RelativeTimeFormat(locale, rest),
+    locale,
+    options: rest,
+  }).format(value, unit);
 }
 
 export function formatList(
@@ -57,7 +148,12 @@ export function formatList(
   values: readonly string[],
   options?: Intl.ListFormatOptions,
 ): string {
-  return new Intl.ListFormat(locale, options).format(values);
+  return cachedFormatter({
+    cache: listCache,
+    create: () => new Intl.ListFormat(locale, options),
+    locale,
+    options,
+  }).format(values);
 }
 
 export function createFormatters(locale: string): LocaleFormatters {

@@ -1,3 +1,5 @@
+import { dateFormatter, numberFormatter, pluralRules } from "./format.ts";
+
 export type MessageValues = Record<string, string | number | Date>;
 
 export type MessageNode =
@@ -261,16 +263,16 @@ function numberValue(values: MessageValues, name: string): number {
 
 function formatNumberNode(locale: string, value: number, style: string | undefined): string {
   if (style === "integer" || style === "::integer") {
-    return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+    return numberFormatter(locale, { maximumFractionDigits: 0 }).format(value);
   }
   if (style === "percent" || style === "::percent") {
-    return new Intl.NumberFormat(locale, { style: "percent" }).format(value);
+    return numberFormatter(locale, { style: "percent" }).format(value);
   }
   if (style !== undefined) {
     const currency = style.replace(/^::/u, "").slice("currency/".length).toUpperCase();
-    return new Intl.NumberFormat(locale, { currency, style: "currency" }).format(value);
+    return numberFormatter(locale, { currency, style: "currency" }).format(value);
   }
-  return new Intl.NumberFormat(locale).format(value);
+  return numberFormatter(locale).format(value);
 }
 
 export interface FormatContext {
@@ -293,7 +295,7 @@ export function formatNodes(nodes: readonly MessageNode[], context: FormatContex
     if (node.kind === "text") {
       out += node.value;
     } else if (node.kind === "pound") {
-      out += pound === undefined ? "#" : new Intl.NumberFormat(locale).format(pound);
+      out += pound === undefined ? "#" : numberFormatter(locale).format(pound);
     } else if (node.kind === "argument") {
       const value = messageValue(values, node.name);
       out += value instanceof Date ? value.toISOString() : String(value);
@@ -305,10 +307,9 @@ export function formatNodes(nodes: readonly MessageNode[], context: FormatContex
         throw new TypeError(`kamski i18n: argument ${JSON.stringify(node.name)} must be a Date`);
       }
       const style = dateStyleOf(node.style);
-      out += new Intl.DateTimeFormat(
-        locale,
-        node.time ? { timeStyle: style } : { dateStyle: style },
-      ).format(value);
+      out += dateFormatter(locale, node.time ? { timeStyle: style } : { dateStyle: style }).format(
+        value,
+      );
     } else {
       out += formatChoice(node, context);
     }
@@ -332,7 +333,7 @@ function formatChoice(
     return formatNodes(exact, { ...context, pound: value - node.offset });
   }
   const adjusted = value - node.offset;
-  const category = new Intl.PluralRules(locale, {
+  const category = pluralRules(locale, {
     type: node.mode === "plural" ? "cardinal" : "ordinal",
   }).select(adjusted);
   const chosen = node.options.get(category) ?? node.other;
