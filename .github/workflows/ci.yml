@@ -37,6 +37,9 @@ jobs:
       - name: Typecheck all packages with raw tsc
         run: pnpm run typecheck
       # カバレッジの閾値（全指標100%）は各パッケージの vite.config.ts が強制する。
+      # cli のテストはアプリビルドのキャッシュをワーカーに保持するため、ファイルごとに
+      # ワーカーを分離する（packages/cli/vite.config.ts の isolate: true）。
+      # ヒープ上限は、既定値では cli スイートが完走しないため 8192 MB に上げる。
       - name: Test with coverage
         env:
           NODE_OPTIONS: --max-old-space-size=8192
@@ -60,6 +63,7 @@ jobs:
         run: pnpm run check
       - name: Typecheck all packages with raw tsc
         run: pnpm run typecheck
+      # ヒープ上限は packages ジョブと同じ理由で 8192 MB に上げる。
       - name: Test with coverage
         env:
           NODE_OPTIONS: --max-old-space-size=8192
