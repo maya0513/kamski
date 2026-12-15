@@ -37,14 +37,14 @@ function parseAbsoluteUrl(field: string, value: string): URL {
   try {
     return new URL(value);
   } catch {
-    throw new TypeError(`feed ${field} must be an absolute URL: ${value}`);
+    throw new TypeError(`feed ${field} must be an absolute URL such as "https://example.com/feed"`);
   }
 }
 
 function assertAbsoluteUrl(field: string, value: string): void {
   const url = parseAbsoluteUrl(field, value);
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new TypeError(`feed ${field} must be an http(s) URL: ${value}`);
+    throw new TypeError(`feed ${field} must be an http(s) URL such as "https://example.com/feed"`);
   }
 }
 
@@ -110,7 +110,7 @@ function formatPubDate(date: Date): string {
 function itemLines(declaration: FeedDeclaration, item: FeedItem): string[] {
   const resolved = new URL(item.link, declaration.link);
   if (resolved.protocol !== "http:" && resolved.protocol !== "https:") {
-    throw new TypeError(`feed item link must be an http(s) URL: ${item.link}`);
+    throw new TypeError(`feed item ${JSON.stringify(item.title)} link must be an http(s) URL`);
   }
   const link = resolved.href,
     guid = item.guid ?? link,
@@ -126,7 +126,7 @@ function itemLines(declaration: FeedDeclaration, item: FeedItem): string[] {
   if (item.date !== undefined) {
     const date = item.date instanceof Date ? item.date : new Date(item.date);
     if (Number.isNaN(date.getTime())) {
-      throw new TypeError(`feed item date is not a valid date: ${String(item.date)}`);
+      throw new TypeError(`feed item ${JSON.stringify(item.title)} date must be a valid date`);
     }
     lines.push(`      <pubDate>${formatPubDate(date)}</pubDate>`);
   }

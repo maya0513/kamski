@@ -34,9 +34,12 @@ function parsePackageJson(packageFile: string): unknown {
   try {
     return JSON.parse(readFileSync(packageFile, "utf8")) as unknown;
   } catch (error) {
-    throw new Error(`kamski: package.json at ${packageFile} is not valid JSON: ${String(error)}`, {
-      cause: error,
-    });
+    throw new Error(
+      `kamski: package.json at ${packageFile} is not valid JSON: fix the JSON syntax in that file`,
+      {
+        cause: error,
+      },
+    );
   }
 }
 

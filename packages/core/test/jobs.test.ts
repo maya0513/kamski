@@ -229,6 +229,11 @@ describe("cloudflare queue seam", () => {
     expect(ctx.done).toEqual(["maya"]);
     expect(events.toSorted()).toEqual(["ack:1", "ack:1", "ack:1", "ack:1", "ack:2", "retry:2"]);
     expect(errors).toHaveLength(4);
+    const messages = errors.map((error) => (error as Error).message).join("\n");
+    expect(messages).toContain(
+      "queue message does not name a declared job: declared jobs are greet, hopeless",
+    );
+    expect(messages).not.toContain("garbage");
   });
 
   it("runs scheduled jobs by cron", async () => {

@@ -101,7 +101,7 @@ export async function resolveBuildPlugin(
       contribution = await value(options);
     } catch (error) {
       throw new Error(
-        `kamski plugin: plugin "${pluginName}" build module failed: ${String(error)}`,
+        `kamski plugin: plugin "${pluginName}" build module failed: ${error instanceof Error ? error.message : String(error)}`,
         {
           cause: error,
         },
@@ -175,7 +175,7 @@ export function resolveServerPlugin(
       contribution = value(options);
     } catch (error) {
       throw new Error(
-        `kamski plugin: plugin "${pluginName}" server module failed: ${String(error)}`,
+        `kamski plugin: plugin "${pluginName}" server module failed: ${error instanceof Error ? error.message : String(error)}`,
         {
           cause: error,
         },

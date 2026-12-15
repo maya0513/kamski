@@ -156,22 +156,22 @@ function parseSiteUrl(site: string): URL {
   try {
     return new URL(site);
   } catch {
-    throw new Error(`kamski config: site must be an absolute URL: ${site}`);
+    throw new Error('kamski config: site must be an absolute URL such as "https://example.com"');
   }
 }
 
 function normalizeSite(site: unknown): string {
   if (typeof site !== "string") {
-    throw new TypeError(`kamski config: site must be an absolute URL: ${String(site)}`);
+    throw new TypeError(
+      'kamski config: site must be an absolute URL such as "https://example.com"',
+    );
   }
   const url = parseSiteUrl(site);
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error(`kamski config: site must be an http(s) URL: ${site}`);
+    throw new Error('kamski config: site must be an http(s) URL such as "https://example.com"');
   }
   if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
-    throw new Error(
-      `kamski config: site must not contain credentials, query, or fragment: ${site}`,
-    );
+    throw new Error("kamski config: site must not contain credentials, query, or fragment");
   }
   return `${url.origin}${url.pathname.replace(/\/+$/u, "")}`;
 }

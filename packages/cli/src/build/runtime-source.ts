@@ -167,7 +167,7 @@ export function runtimeFunctionsSource(): string[] {
     '        const outcome = await runLoad(pattern, mod, params, new Request(new URL(path, "http://localhost")), locale);',
     '        if (outcome.kind === "redirect") {',
     "          results.push({",
-    "            note: `load for ${path} returned a redirect to ${outcome.url}; redirects cannot be represented in static output, so the page was skipped`,",
+    "            note: `load for ${path} returned a redirect; redirects cannot be represented in static output, so the page was skipped`,",
     "            path,",
     "            skipped: true,",
     "          });",

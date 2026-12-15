@@ -247,7 +247,7 @@ function sseErrorChunk(
   if (errorSchema === undefined) {
     return null;
   }
-  const data: SseErrorData = { code: "stream_error", message };
+  const data: SseErrorData = { code: "stream_error", message: "the event stream failed" };
   const result = errorSchema.run(data);
   if (!result.ok) {
     if (onInvalidEvent !== undefined) {

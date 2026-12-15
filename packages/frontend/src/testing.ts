@@ -47,7 +47,9 @@ export function loadProps<T extends object>(
   result: T | RedirectResult | NotFoundResult | CacheTaggedResult<T>,
 ): T {
   if (isRedirectResult(result)) {
-    throw new TypeError(`load returned a redirect to ${result.url} instead of props`);
+    throw new TypeError(
+      "load returned a redirect instead of props: assert the redirect result directly, or call loadProps on a props result",
+    );
   }
   if (isNotFoundResult(result)) {
     throw new TypeError("load returned notFound() instead of props");

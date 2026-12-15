@@ -83,10 +83,10 @@ describe("feed declaration", () => {
       "feed title must not be empty",
     );
     expect(() => defineFeed({ ...declaration, link: "/relative" }, emptyItems)).toThrow(
-      "feed link must be an absolute URL: /relative",
+      'feed link must be an absolute URL such as "https://example.com/feed"',
     );
     expect(() => defineFeed({ ...declaration, link: "ftp://example.com" }, emptyItems)).toThrow(
-      "feed link must be an http(s) URL: ftp://example.com",
+      'feed link must be an http(s) URL such as "https://example.com/feed"',
     );
   });
 
@@ -164,7 +164,7 @@ describe("renderFeedXml", () => {
   it("rejects an item date that does not parse", () => {
     expect(() =>
       renderFeedXml(declaration, [{ date: "not a date", link: "/x", title: "x" }]),
-    ).toThrow("feed item date is not a valid date: not a date");
+    ).toThrow('feed item "x" date must be a valid date');
   });
 
   it("escapes double quotes in titles", () => {
@@ -246,7 +246,7 @@ describe("assertFeedDefinition", () => {
     ).toThrow("feed title must not be empty");
     expect(() =>
       assertFeedDefinition({ declaration: { ...declaration, link: "/relative" }, items }, "l.ts"),
-    ).toThrow("feed link must be an absolute URL: /relative");
+    ).toThrow("feed link must be an absolute URL");
   });
 
   it("rejects values that are not feed definitions", () => {

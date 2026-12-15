@@ -53,7 +53,7 @@ export function clientIpFromHeaderValue(value: string | null): string | undefine
 export function setClientIp(request: Request, ip: string): void {
   const normalized = normalizeClientIp(ip);
   if (normalized === undefined) {
-    throw new TypeError(`client ip is invalid: ${JSON.stringify(ip)}`);
+    throw new TypeError("client ip must be an IPv4 or IPv6 address");
   }
   clientIps.set(request, normalized);
 }

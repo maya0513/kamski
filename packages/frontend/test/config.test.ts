@@ -83,11 +83,14 @@ describe("resolveConfig", () => {
     );
     expect(resolveConfig({ site: "http://localhost:8080" }).site).toBe("http://localhost:8080");
     expect(() => resolveConfig({ site: "example.com" })).toThrow(
-      "site must be an absolute URL: example.com",
+      'site must be an absolute URL such as "https://example.com"',
     );
     expect(() => resolveConfig({ site: "/relative" })).toThrow("site must be an absolute URL");
     expect(() => resolveConfig({ site: "ftp://example.com" })).toThrow(
-      "site must be an http(s) URL: ftp://example.com",
+      'site must be an http(s) URL such as "https://example.com"',
+    );
+    expect(() => resolveConfig({ site: "https://user:secret-value@example.com" })).toThrow(
+      /^kamski config: site must not contain credentials, query, or fragment$/u,
     );
   });
   it("validates the image optimization settings", () => {
@@ -260,7 +263,7 @@ describe("resolveConfig strict validation", () => {
     expect(() => resolveConfig({ swapNavigation: "yes" } as never)).toThrow(
       "swapNavigation must be a boolean",
     );
-    expect(() => resolveConfig({ site: 42 } as never)).toThrow("site must be an absolute URL: 42");
+    expect(() => resolveConfig({ site: 42 } as never)).toThrow("site must be an absolute URL");
   });
   it("validates nested object and array types", () => {
     expect(() => resolveConfig({ images: "x" } as never)).toThrow("images must be an object");

@@ -52,7 +52,9 @@ export async function handleQueueBatch<Ctx>(args: {
         (body.id !== undefined && typeof body.id !== "string")
       ) {
         args.onError?.(
-          new TypeError(`queue message does not name a declared job: ${JSON.stringify(body)}`),
+          new TypeError(
+            `queue message does not name a declared job: declared jobs are ${jobs.names.join(", ")}`,
+          ),
           body,
         );
         message.ack();

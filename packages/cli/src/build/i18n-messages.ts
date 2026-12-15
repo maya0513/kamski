@@ -86,9 +86,12 @@ async function loadDictionaryFile(args: {
       const parsed: unknown = JSON.parse(source);
       return parsed;
     } catch (error) {
-      throw new Error(`kamski i18n: ${args.file} is not valid JSON: ${String(error)}`, {
-        cause: error,
-      });
+      throw new Error(
+        `kamski i18n: ${args.file} is not valid JSON: fix the JSON syntax in that file`,
+        {
+          cause: error,
+        },
+      );
     }
   }
   const entry = join(args.workDir, "internal", `entry-messages-${args.locale}.ts`);

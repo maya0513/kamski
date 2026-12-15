@@ -119,7 +119,7 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
     ]);
     expect(result.skipped.toSorted()).toEqual(["/hidden", "/old", "/users/[id]"]);
     expect(result.notes).toContain(
-      "load for /old returned a redirect to /; redirects cannot be represented in static output, so the page was skipped",
+      "load for /old returned a redirect; redirects cannot be represented in static output, so the page was skipped",
     );
     expect(result.notes).toContain(
       "load for /hidden returned notFound(); the page was skipped in static output",

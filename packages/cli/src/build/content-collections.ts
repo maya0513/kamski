@@ -85,9 +85,12 @@ function parseDataValue(source: string, displayFile: string, extension: string):
     const parsed: unknown = JSON.parse(source);
     return parsed;
   } catch (error) {
-    throw new Error(`kamski content: ${displayFile} is not valid JSON: ${String(error)}`, {
-      cause: error,
-    });
+    throw new Error(
+      `kamski content: ${displayFile} is not valid JSON: fix the JSON syntax in that file`,
+      {
+        cause: error,
+      },
+    );
   }
 }
 

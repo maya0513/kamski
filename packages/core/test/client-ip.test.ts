@@ -44,7 +44,7 @@ describe("setClientIp", () => {
     expect(requestClientIp(other)).toBeUndefined();
     expect(() => {
       setClientIp(request, "spoofed");
-    }).toThrow("client ip is invalid");
+    }).toThrow("client ip must be an IPv4 or IPv6 address");
   });
 
   it("shares one registry through a global symbol so bundled module copies agree", async () => {

@@ -40,7 +40,9 @@ describe("load result guards", () => {
 
   it("loadProps throws for a redirect result", () => {
     expect(() => loadProps(redirect("/login", 301))).toThrow(
-      new TypeError("load returned a redirect to /login instead of props"),
+      new TypeError(
+        "load returned a redirect instead of props: assert the redirect result directly, or call loadProps on a props result",
+      ),
     );
   });
 

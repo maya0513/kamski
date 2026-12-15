@@ -73,7 +73,10 @@ function parseManifestConfig(root: string, value: Record<string, unknown>): Kams
   try {
     return resolveConfig(value);
   } catch (error) {
-    throw unusableBuildOutput(root, `build-manifest.json config is invalid: ${String(error)}`);
+    throw unusableBuildOutput(
+      root,
+      `build-manifest.json config does not resolve: ${error instanceof Error ? error.message : "unknown error"}`,
+    );
   }
 }
 

@@ -344,7 +344,10 @@ describe("typedSseResponse stream errors", () => {
     });
     const text = await response.text();
     expect(text).toContain("event: tick");
-    expect(text).toContain('event: error\ndata: {"code":"stream_error","message":"source boom"}');
+    expect(text).toContain(
+      'event: error\ndata: {"code":"stream_error","message":"the event stream failed"}',
+    );
+    expect(text).not.toContain("source boom");
     expect(seen.join(" ")).toContain("source boom");
   });
 
@@ -374,7 +377,7 @@ describe("typedSseResponse stream errors", () => {
 
   it("stringifies a non-Error throw", async () => {
     const response = typedSseResponse(events, failingText(), { errorSchema });
-    expect(await response.text()).toContain('"message":"plain failure"');
+    expect(await response.text()).toContain('"message":"the event stream failed"');
   });
 
   it("dispatches the error event through an endpoint", async () => {
@@ -392,6 +395,6 @@ describe("typedSseResponse stream errors", () => {
     );
     const call = caller([entryOf(ep)], {});
     const response = await call("/events");
-    expect(await response.text()).toContain('"message":"endpoint boom"');
+    expect(await response.text()).toContain('"message":"the event stream failed"');
   });
 });

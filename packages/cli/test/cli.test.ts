@@ -189,7 +189,7 @@ describe("cli main", () => {
     expect(log).toHaveBeenCalledWith("endpoint POST /api/echo (echo.ts)");
     expect(log).toHaveBeenCalledWith("skipped (rendered at request time): /users/[id]");
     expect(log).toHaveBeenCalledWith(
-      "load for /old returned a redirect to /; redirects cannot be represented in static output, so the page was skipped",
+      "load for /old returned a redirect; redirects cannot be represented in static output, so the page was skipped",
     );
     log.mockRestore();
   }, 60_000);

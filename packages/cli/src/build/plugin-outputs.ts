@@ -94,7 +94,7 @@ async function produceOutput(
     return typeof output.content === "string" ? output.content : await output.content(context);
   } catch (error) {
     throw new Error(
-      `kamski plugin: plugin "${pluginName}" build output ${output.path} failed: ${String(error)}`,
+      `kamski plugin: plugin "${pluginName}" build output ${output.path} failed: ${error instanceof Error ? error.message : String(error)}`,
       { cause: error },
     );
   }
