@@ -4,6 +4,9 @@ import type { FrameworkAlias } from "./framework-paths.ts";
 import { assertClientModule } from "./client-module-check.ts";
 import { posixPath } from "./posix-path.ts";
 
+function boundaryPath(path: string): string {
+  return posixPath(path).replace(/^[A-Za-z]:/u, "");
+}
 export { assertClientModule } from "./client-module-check.ts";
 
 const NODE_BUILTINS: ReadonlySet<string> = new Set([
@@ -89,11 +92,11 @@ function variantPaths(path: string): string[] {
   const parts = path.split(/[\\/]/u),
     index = Math.max(parts.lastIndexOf("src"), parts.lastIndexOf("dist"));
   if (index === -1) {
-    return [posixPath(path)];
+    return [boundaryPath(path)];
   }
   const variant = [...parts];
   variant[index] = parts[index] === "src" ? "dist" : "src";
-  return [posixPath(path), variant.join("/")];
+  return [boundaryPath(path), boundaryPath(variant.join("/"))];
 }
 
 function aliasReplacement(alias: readonly FrameworkAlias[], specifier: string): string | null {
@@ -169,23 +172,23 @@ const preparedByOptions = new WeakMap<ClientBoundaryOptions, PreparedBoundary>()
 function preparedBoundary(options: ClientBoundaryOptions): PreparedBoundary {
   let prepared = preparedByOptions.get(options);
   if (prepared === undefined) {
-    const root = posixPath(options.root),
-      serverDir = posixPath(options.serverAbsDir);
+    const root = boundaryPath(options.root),
+      serverDir = boundaryPath(options.serverAbsDir);
     prepared = {
       allowedStems: new Set(
-        (options.allowedPaths ?? []).map((allowed) => stem(posixPath(allowed))),
+        (options.allowedPaths ?? []).map((allowed) => stem(boundaryPath(allowed))),
       ),
       configStem: stem(`${root}/kamski.config.ts`),
-      contentStem: stem(`${root}/${posixPath(options.contentFile)}`),
-      endpointsDir: posixPath(options.endpointsAbsDir),
+      contentStem: stem(`${root}/${boundaryPath(options.contentFile)}`),
+      endpointsDir: boundaryPath(options.endpointsAbsDir),
       generatedDir: `${root}/.kamski`,
       pluginSpecifiers: new Set(options.pluginSpecifiers),
-      pluginStems: new Set((options.pluginPaths ?? []).map((module) => stem(posixPath(module)))),
+      pluginStems: new Set((options.pluginPaths ?? []).map((module) => stem(boundaryPath(module)))),
       serverDir,
       serverDirReason: `server-only modules (the "${serverDir.split("/").pop()}/" directory) run on the server`,
-      serverFileStem: options.serverFile === null ? null : stem(posixPath(options.serverFile)),
+      serverFileStem: options.serverFile === null ? null : stem(boundaryPath(options.serverFile)),
       serverOnly: (options.serverOnlyPaths ?? []).map((path) => {
-        const normalized = posixPath(path);
+        const normalized = boundaryPath(path);
         return { dirSep: `${normalized}/`, path: normalized, stem: stem(normalized) };
       }),
     };
@@ -362,7 +365,7 @@ function forbiddenReason(
   const resolved = resolveImportPath(bare, importer);
   return resolved === null
     ? null
-    : resolvedReason(posixPath(resolved), posixPath(resolve(importer)), options);
+    : resolvedReason(boundaryPath(resolved), boundaryPath(resolve(importer)), options);
 }
 
 export function assertClientImport(args: {

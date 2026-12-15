@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { isAbsolute, resolve, sep } from "node:path";
+import { fsUrl } from "../build/posix-path.ts";
 
 const DEV_MODULE_FILE =
   /\.(?:ts|tsx|js|jsx|mts|mjs|cjs|json|css|scss|sass|less|md|txt|png|jpg|jpeg|gif|svg|webp|avif|ico|woff|woff2|ttf|otf|mp4|webm|mp3|wav|pdf)$/u;
@@ -34,7 +35,7 @@ function rewrittenSpecifier(args: {
   if (existsSync(rootTarget)) {
     target = rootTarget;
   } else if (isAbsolute(decoded) && existsSync(decoded)) {
-    target = decoded;
+    target = resolve(decoded);
   }
   if (target === null) {
     return null;
@@ -50,8 +51,7 @@ function rewrittenSpecifier(args: {
   ) {
     return null;
   }
-  const posixTarget = target.split(sep).join("/");
-  return `/@fs/${posixTarget.replace(/^\//u, "")}${query}`;
+  return `${fsUrl(target)}${query}`;
 }
 
 export function rewriteDevModuleImports(args: {

@@ -7,3 +7,7 @@ export function posixPath(path: string): string {
 export function quotedPath(path: string): string {
   return JSON.stringify(posixPath(path));
 }
+
+export function fsUrl(path: string): string {
+  return `/@fs/${posixPath(path).replace(/^\//u, "")}`;
+}

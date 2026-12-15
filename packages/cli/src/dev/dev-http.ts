@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { TransformResult, ViteDevServer } from "vite";
 import type { DevContext, DevState } from "./dev-context.ts";
 import { rewriteDevModuleImports } from "./dev-module-rewrite.ts";
+import { fsUrl } from "../build/posix-path.ts";
 import {
   RELOAD_PATH,
   applyMiddleware,
@@ -25,7 +26,7 @@ import {
 } from "./dev-static.ts";
 
 function devLoaderSrc(ctx: DevContext): string {
-  return `/@fs/${join(ctx.workDir, "internal", "entry-client.tsx")}`;
+  return fsUrl(join(ctx.workDir, "internal", "entry-client.tsx"));
 }
 
 async function delegateToVite(
@@ -65,7 +66,7 @@ async function serveEntryModule(args: {
     entry = join(ctx.workDir, "internal", `entry-${kind}-${name}.tsx`);
   try {
     await access(entry);
-    const transformed = await vite.transformRequest(`/@fs/${entry}`),
+    const transformed = await vite.transformRequest(fsUrl(entry)),
       code = rewriteDevModuleImports({
         code: (transformed as TransformResult).code,
         islandsDir: ctx.config.islandsDir,

@@ -98,7 +98,9 @@ function isClientGraphFile(ctx: DevContext, rel: string, file: string): boolean 
   if (base.startsWith("_") || excludedDirs.some((dir) => rel.startsWith(`${dir}/`))) {
     return false;
   }
-  const modules = ctx.vite?.moduleGraph.getModulesByFile(file.split(sep).join("/"));
+  const modules =
+    ctx.vite?.moduleGraph.getModulesByFile(file) ??
+    ctx.vite?.moduleGraph.getModulesByFile(file.split(sep).join("/"));
   return modules !== undefined && modules.size > 0;
 }
 
