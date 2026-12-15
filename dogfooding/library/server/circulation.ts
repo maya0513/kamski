@@ -128,6 +128,17 @@ function fail<T>(status: number, error: string): CirculationResult<T> {
   return { error, ok: false, status };
 }
 
+function findBook(catalog: Book[], slug: string): CirculationResult<Book> {
+  const book = catalog.find((entry) => entry.slug === slug);
+  return book === undefined ? fail(404, "book_not_found") : { ok: true, value: book };
+}
+
+function findLoan(state: CirculationState, loanId: string): CirculationResult<Loan> {
+  const loan = state.loans.find((entry) => entry.id === loanId);
+  return loan === undefined ? fail(404, "loan_not_found") : { ok: true, value: loan };
+}
+
+
 export function borrowBook(
   state: CirculationState,
   catalog: Book[],
@@ -136,10 +147,11 @@ export function borrowBook(
   today: string,
 ): CirculationResult<Loan> {
   sweepExpiredHolds(state, today);
-  const book = catalog.find((entry) => entry.slug === slug);
-  if (book === undefined) {
-    return fail(404, "book_not_found");
+  const found = findBook(catalog, slug);
+  if (!found.ok) {
+    return found;
   }
+  const book = found.value;
   if (activeLoans(state, userId).some((loan) => loan.bookSlug === slug)) {
     return fail(409, "already_on_loan");
   }
@@ -182,10 +194,11 @@ export function reserveBook(
   today: string,
 ): CirculationResult<{ position: number; reservation: Reservation }> {
   sweepExpiredHolds(state, today);
-  const book = catalog.find((entry) => entry.slug === slug);
-  if (book === undefined) {
-    return fail(404, "book_not_found");
+  const found = findBook(catalog, slug);
+  if (!found.ok) {
+    return found;
   }
+  const book = found.value;
   if (activeLoans(state, userId).some((loan) => loan.bookSlug === slug)) {
     return fail(409, "already_on_loan");
   }
@@ -223,10 +236,11 @@ export function returnLoan(
   today: string,
 ): CirculationResult<Loan> {
   sweepExpiredHolds(state, today);
-  const loan = state.loans.find((entry) => entry.id === loanId);
-  if (loan === undefined) {
-    return fail(404, "loan_not_found");
+  const found = findLoan(state, loanId);
+  if (!found.ok) {
+    return found;
   }
+  const loan = found.value;
   if (loan.userId !== actor.userId && actor.role !== "librarian") {
     return fail(403, "forbidden");
   }
@@ -247,10 +261,11 @@ export function renewLoan(
   today: string,
 ): CirculationResult<Loan> {
   sweepExpiredHolds(state, today);
-  const loan = state.loans.find((entry) => entry.id === loanId);
-  if (loan === undefined) {
-    return fail(404, "loan_not_found");
+  const found = findLoan(state, loanId);
+  if (!found.ok) {
+    return found;
   }
+  const loan = found.value;
   if (loan.userId !== userId) {
     return fail(403, "forbidden");
   }
@@ -308,10 +323,11 @@ export function markLoanLost(
   today: string,
 ): CirculationResult<Loan> {
   sweepExpiredHolds(state, today);
-  const loan = state.loans.find((entry) => entry.id === loanId);
-  if (loan === undefined) {
-    return fail(404, "loan_not_found");
+  const found = findLoan(state, loanId);
+  if (!found.ok) {
+    return found;
   }
+  const loan = found.value;
   if (loan.status !== "active") {
     return fail(409, "loan_not_active");
   }
