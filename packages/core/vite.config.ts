@@ -30,7 +30,7 @@ export default defineConfig({
     },
     {
       // Health checks are declared against the app ctx type and run with the ctx the framework owns, so the unchecked call is confined to this boundary.
-      files: ["src/lifecycle.ts"],
+      files: ["src/lifecycle.ts", "src/env-declaration.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
       },

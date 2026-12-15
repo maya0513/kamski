@@ -17,6 +17,7 @@ import {
 import type { DispatchHooks } from "@kamski-js/frontend";
 import type { AuditEntry } from "./server/audit.ts";
 import { records, users, type ConsoleRecord, type User } from "./server/data.ts";
+import { appEnv, bindAppEnv, type AppEnv } from "./server/env.ts";
 import { verifyCredentialPassword } from "./server/passwords.ts";
 import { bindSessionEnv, bindSessionUsers, sessions, type SessionData } from "./server/sessions.ts";
 
@@ -31,6 +32,7 @@ export interface HookStats {
 export interface AppCtx {
   auditLog: AuditEntry[];
   counters: { auditSeq: number; statusViews: number };
+  env: AppEnv;
   rateLimitStore: RateLimitStore;
   hookStats: HookStats;
   observability: { logger: MemoryLogger; metrics: MemoryMetrics; tracer: MemoryTracer };
@@ -43,11 +45,15 @@ export interface AppCtx {
 
 export function createCtx(env?: unknown): AppCtx {
   bindSessionEnv(env);
+  bindAppEnv(env);
   const ctxUsers = users.map((user) => ({ ...user }));
   bindSessionUsers(ctxUsers);
   return {
     auditLog: [],
     counters: { auditSeq: 0, statusViews: 0 },
+    get env(): AppEnv {
+      return appEnv();
+    },
     hookStats: { errors: 0, requests: 0, responses: 0 },
     observability: {
       logger: createMemoryLogger(),

@@ -137,3 +137,27 @@ export {
   type LifecycleOptions,
   type ShutdownSignal,
 } from "@kamski-js/core";
+export {
+  defineDeferredEnv,
+  defineEnv,
+  envVar,
+  resolveEnv,
+  type EnvDeclaration,
+  type EnvShape,
+  type EnvVarKind,
+  type EnvVarOptions,
+  type EnvVarSpec,
+  type NumberEnvVarOptions,
+  type ResolvedEnv,
+  type StringEnvVarOptions,
+} from "@kamski-js/core";
+export {
+  defineDeferred,
+  defineSecret,
+  lookupEnv,
+  resolvePreviousSecrets,
+  resolveSecret,
+  type Deferred,
+  type EnvLookup,
+  type SecretSpec,
+} from "@kamski-js/core";

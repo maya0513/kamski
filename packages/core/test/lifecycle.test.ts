@@ -172,7 +172,7 @@ describe("defineHealth and runHealth", () => {
         readinessPath: "/readyz",
         timeoutMs: 1,
       }),
-     ).toThrow("defineHealth");
+    ).toThrow("defineHealth");
   });
 });
 

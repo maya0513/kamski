@@ -50,6 +50,16 @@ describe("createCtx", () => {
   });
 });
 
+describe("environment declaration", () => {
+  it("resolves typed values with development defaults", () => {
+    const ctx = createCtx();
+    expect(ctx.env.APP_ENV).toBe("development");
+    expect(ctx.env.LOG_LEVEL).toBe("info");
+    expect(ctx.env.ORIGIN).toBe("http://localhost:5173");
+    expect(ctx.env.SESSION_SECRET.length).toBeGreaterThanOrEqual(32);
+  });
+});
+
 describe("health declaration", () => {
   it("answers liveness and readiness from the ctx", async () => {
     const declaration = serverDeclaration3.health;

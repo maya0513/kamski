@@ -45,13 +45,13 @@ export function defineLifecycle(options: LifecycleOptions = {}): Lifecycle {
   }
   const state = { hooks: null as Promise<void> | null, shuttingDown: false },
     healthPaths = new Set<string>();
-  const runShutdownHooks = async (): Promise<void> => {
+  async function runShutdownHooks(): Promise<void> {
     state.shuttingDown = true;
     state.hooks ??= Promise.resolve().then(async () => {
       await options.onShutdown?.();
     });
     return state.hooks;
-  };
+  }
   return {
     beginShutdown(): void {
       state.shuttingDown = true;

@@ -109,3 +109,27 @@ export {
   type LifecycleOptions,
   type ShutdownSignal,
 } from "./lifecycle.ts";
+export {
+  defineDeferred,
+  defineSecret,
+  lookupEnv,
+  resolvePreviousSecrets,
+  resolveSecret,
+  type Deferred,
+  type EnvLookup,
+  type SecretSpec,
+} from "./env.ts";
+export {
+  defineDeferredEnv,
+  defineEnv,
+  envVar,
+  resolveEnv,
+  type EnvDeclaration,
+  type EnvShape,
+  type EnvVarKind,
+  type EnvVarOptions,
+  type EnvVarSpec,
+  type NumberEnvVarOptions,
+  type ResolvedEnv,
+  type StringEnvVarOptions,
+} from "./env-declaration.ts";
