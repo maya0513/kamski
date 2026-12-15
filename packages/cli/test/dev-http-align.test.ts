@@ -87,7 +87,7 @@ describe("dev delivery rules aligned with the runtime", () => {
       method: "POST",
     });
     expect(post.status).toBe(500);
-    expect(await post.text()).toContain("build failed");
+    expect(await post.text()).toContain("Build failed");
   });
 
   it("answers a text 500 when vite delegation throws before the built handler", async () => {

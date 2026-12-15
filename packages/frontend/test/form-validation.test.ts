@@ -56,7 +56,7 @@ describe("undisplayed validation errors", () => {
     );
     expect(document.querySelector('[name="name"]')?.getAttribute("aria-invalid")).toBe("true");
     expect(document.querySelector('[name="name"]')?.hasAttribute("aria-describedby")).toBe(false);
-    expect(document.activeElement).toBe(document.querySelector('[name="name"]'));
+    expect(document.activeElement).toBe(document.querySelector('[name="text"]'));
     expect(onError).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]?.[0]).toContain(

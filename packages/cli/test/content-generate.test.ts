@@ -86,6 +86,7 @@ describe("contentModuleSource and generateContentModule", () => {
             "  notes: {",
             '    type: "data",',
             '    dir: "data/notes",',
+            '    search: ["title"],',
             "    schema: {",
             '      "~standard": {',
             "        version: 1,",

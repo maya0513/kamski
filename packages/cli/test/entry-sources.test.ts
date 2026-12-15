@@ -83,7 +83,7 @@ describe("serverEntrySource runtime wiring", () => {
       ...openapiArgs,
     });
     expect(source).toContain(
-      'import { dispatchRequest, generateOpenApi } from "@kamski-js/backend";',
+      'import { dispatchRequest, dispatchSocket, generateOpenApi, type SocketTransport } from "@kamski-js/backend";',
     );
     expect(source).toContain(
       'generateOpenApi(backendRoutes, {"title":"My API","version":"1.0.0"});',
@@ -159,7 +159,9 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain(
       'import { createRouteEntries, type DiscoveredEndpoint } from "@kamski-js/backend/internal";',
     );
-    expect(source).toContain('import { dispatchRequest } from "@kamski-js/backend";');
+    expect(source).toContain(
+      'import { dispatchRequest, dispatchSocket, type SocketTransport } from "@kamski-js/backend";',
+    );
     expect(source).toContain('import endpoint0 from "/app/endpoints/health.ts";');
     expect(source).toContain('import endpoint1 from "/app/endpoints/users.ts";');
     expect(source).toContain('assertNoEndpointConflicts(["/"], backendRoutes);');

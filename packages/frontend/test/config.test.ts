@@ -163,6 +163,9 @@ describe("resolveConfig images", () => {
     expect(() => resolveConfig({ images: { remote: { "hero.jpg": "not a url" } } })).toThrow(
       "must be an absolute URL",
     );
+    expect(() =>
+      resolveConfig({ images: { remote: { "hero.jpg": 42 as unknown as string } } }),
+    ).toThrow("must be a URL string");
   });
   it("validates the backend settings like the other paths", () => {
     expect(resolveConfig({ endpointsDir: "api-endpoints" }).endpointsDir).toBe("api-endpoints");

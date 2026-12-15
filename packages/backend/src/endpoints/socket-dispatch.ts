@@ -9,7 +9,7 @@ import {
   type DispatchHooks,
 } from "@kamski-js/core/internal";
 import { declarationState } from "./declaration-state.ts";
-import { isSocketOutput, json, type Requirement } from "./endpoint.ts";
+import { isSocketOutput, json, type Requirement, type SocketOutput } from "./endpoint.ts";
 import type { RouteEntry } from "./route-entry.ts";
 import { wireSocket, workersSocketPair, type SocketTransport } from "../socket.ts";
 
@@ -79,7 +79,6 @@ async function acceptSocket(args: {
   }
   const resolvedOutcome = await resolveRequirements({
     entry,
-    hasDeps: declarations.hasDeps,
     options,
     request,
   });
@@ -115,10 +114,7 @@ async function acceptSocket(args: {
     return { response: json(400, { error: "validation_failed", issues: issueState.issues }) };
   }
   const { output } = endpoint;
-  const messages = isSocketOutput(output) ? output.messages : null;
-  if (messages === null) {
-    return { response: json(500, { error: "internal_error" }) };
-  }
+  const { messages } = output as SocketOutput;
   const snapshotState = { request, snapshot: null, url };
   wireSocket({
     handler: async (socket) => {
@@ -162,36 +158,39 @@ export async function dispatchSocketUpgrade(
     pair.transport.close(1008, "rejected");
     return result.response;
   }
-  return new Response(null, { status: 101, webSocket: pair.client } as ResponseInit);
+  try {
+    return new Response(null, { status: 101, webSocket: pair.client } as ResponseInit);
+  } catch {
+    pair.transport.close(1011, "upgrade unsupported");
+    return json(426, { error: "upgrade_required" });
+  }
 }
 
 async function resolveRequirements(args: {
   entry: RouteEntry;
-  hasDeps: boolean;
   request: Request;
   options: SocketDispatchOptions;
 }): Promise<{ values: unknown[] } | { response: Response }> {
-  const { entry, hasDeps, options, request } = args;
+  const { entry, options, request } = args;
   if (entry.endpoint.access.kind !== "required") {
     return { values: [] };
   }
-  const values = hasDeps ? new Map<Requirement<unknown, unknown>>() : null;
+  const values = new Map<Requirement<unknown, unknown>>();
   const resolved: unknown[] = [];
   const step = async (index: number): Promise<{ response: Response } | null> => {
-    const req =
-      entry.endpoint.access.kind === "required" ? entry.endpoint.access.requires[index] : undefined;
+    const access = entry.endpoint.access as {
+      requires: readonly Requirement<unknown, unknown>[];
+    };
+    const req = access.requires[index];
     if (req === undefined) {
       return null;
     }
-    const depValues =
-      values !== null && req.dependsOn.length > 0
-        ? req.dependsOn.map((dep) => values.get(dep))
-        : [];
+    const depValues = req.dependsOn.map((dep) => values.get(dep));
     const result = await req.resolve(request, options.ctx, depValues);
     if (!result.ok) {
       return { response: result.response };
     }
-    values?.set(req, result.value);
+    values.set(req, result.value);
     resolved.push(result.value);
     return step(index + 1);
   };
@@ -211,5 +210,5 @@ export async function socketResponseFor(
     return json(426, { error: "upgrade_required" });
   }
   const response = await dispatchSocketUpgrade([entry], request, options);
-  return response ?? json(404, { error: "not_found" });
+  return response as Response;
 }

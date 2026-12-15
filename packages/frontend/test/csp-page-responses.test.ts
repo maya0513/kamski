@@ -45,7 +45,16 @@ describe("page responses under the framework policy", () => {
 
   it("serves documents without a policy or nonce when csp is false", async () => {
     const response = await outcomeToResponse({
-      config: resolveConfig({ swapNavigation: true, csp: false }),
+      config: resolveConfig({
+        csp: false,
+        pwa: {
+          backgroundColor: "#ffffff",
+          icons: [{ sizes: "any", src: "/icon.svg", type: "image/svg+xml" }],
+          name: "Notes",
+          themeColor: "#111111",
+        },
+        swapNavigation: true,
+      }),
       hasNotfound: false,
       loaderSrc: "/assets/client.js",
       outcome: rendered("T", "body"),
@@ -94,7 +103,16 @@ describe("page responses under the framework policy", () => {
 
   it("streams without a policy or nonce when csp is false", async () => {
     const response = await outcomeToResponse({
-      config: resolveConfig({ swapNavigation: true, csp: false }),
+      config: resolveConfig({
+        csp: false,
+        pwa: {
+          backgroundColor: "#ffffff",
+          icons: [{ sizes: "any", src: "/icon.svg", type: "image/svg+xml" }],
+          name: "Notes",
+          themeColor: "#111111",
+        },
+        swapNavigation: true,
+      }),
       hasNotfound: false,
       loaderSrc: "/assets/client.js",
       outcome: { stream: { body: streamBody("<p>hi</p>"), meta: undefined, title: "T" } },

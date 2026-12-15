@@ -2,10 +2,12 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   isMultipartBody,
   isRawOutput,
+  isSocketOutput,
   isSseOutput,
   isWithResponse,
   multipart,
   raw,
+  socket,
   sse,
   withResponse,
 } from "../src/outputs.ts";
@@ -78,5 +80,15 @@ describe("withResponse", () => {
     expect(many.setCookies).toEqual(["a=b", "c=d"]);
     expect(isWithResponse(null)).toBe(false);
     expect(isWithResponse({ value: 1 })).toBe(false);
+  });
+});
+
+describe("socket", () => {
+  it("wraps message schemas and is recognized by the guard", () => {
+    const output = socket({ receive: v.string(), send: v.number() });
+    expect(isSocketOutput(output)).toBe(true);
+    expect(isSocketOutput(null)).toBe(false);
+    expect(isSocketOutput("x")).toBe(false);
+    expect(isSocketOutput({})).toBe(false);
   });
 });

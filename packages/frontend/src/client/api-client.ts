@@ -267,12 +267,13 @@ export function createApiClient<Map>(
           `endpoint ${key} declares input.headers: a WebSocket cannot send custom headers, so socket() cannot supply them`,
         );
       }
+      const factory = options?.webSocket;
       return connectSocket(
         `${baseUrl}${buildUrl(prepared, rawInput)}`,
         handlers,
-        options?.webSocket === undefined
+        factory === undefined
           ? undefined
-          : (url: string): never => options.webSocket?.(url) as never,
+          : (url: string): never => factory(url) as unknown as never,
       );
     },
   };

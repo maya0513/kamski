@@ -66,10 +66,15 @@ export function wireSocket(args: {
       return;
     }
     for (const listener of messageListeners) {
-      Promise.resolve(listener(checked.value)).catch((error: unknown) => {
+      try {
+        Promise.resolve(listener(checked.value)).catch((error: unknown) => {
+          args.onError(error);
+          socket.close(1011, "internal error");
+        });
+      } catch (error) {
         args.onError(error);
         socket.close(1011, "internal error");
-      });
+      }
     }
   });
   args.transport.onClose(() => {
@@ -109,8 +114,14 @@ export function workersSocketPair(): { client: WorkersSocket; transport: SocketT
   if (typeof pairValue !== "function") {
     return null;
   }
-  const pair: unknown = Reflect.construct(pairValue, []);
-  if (typeof pair !== "object" || pair === null) {
+  const pair = ((): object | null => {
+    try {
+      return Reflect.construct(pairValue, []) as object;
+    } catch {
+      return null;
+    }
+  })();
+  if (pair === null) {
     return null;
   }
   const client: unknown = Reflect.get(pair, "0");

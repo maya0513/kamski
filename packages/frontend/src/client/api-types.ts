@@ -171,7 +171,7 @@ export interface ApiClientOptions {
   headers?: Record<string, string>;
   csrfCookieName?: string;
   eventSource?: ApiEventSourceFactory;
-  webSocket?(url: string): {
+  webSocket?: (url: string) => {
     send(text: string): void;
     close(): void;
     addEventListener(type: string, listener: (event: { data?: unknown }) => void): void;

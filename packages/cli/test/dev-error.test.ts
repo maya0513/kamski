@@ -37,7 +37,7 @@ describe("dev error page", () => {
     const text = devErrorResponse(info, "application/json");
     expect(text.headers.get("content-type")).toContain("text/plain");
     expect(await text.text()).toBe("Build failed: boom");
-    expect(wantsHtml(null)).toBe(true);
+    expect(wantsHtml(undefined)).toBe(true);
     expect(wantsHtml("*/*")).toBe(true);
     expect(wantsHtml("application/json")).toBe(false);
   });

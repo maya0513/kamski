@@ -31,7 +31,10 @@ function assertStructuredData(
     }
     checked.push(item);
   }
-  return Array.isArray(value) ? checked : (checked[0] ?? {});
+  if (Array.isArray(value)) {
+    return checked;
+  }
+  return checked.at(0) ?? {};
 }
 
 function assertOgImage(

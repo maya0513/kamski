@@ -33,7 +33,9 @@ describe("serverEntrySource backend imports", () => {
     expect(source).toContain(
       'import { createRouteEntries, type DiscoveredEndpoint } from "@kamski-js/backend/internal";',
     );
-    expect(source).toContain('import { dispatchRequest } from "@kamski-js/backend";');
+    expect(source).toContain(
+      'import { dispatchRequest, dispatchSocket, type SocketTransport } from "@kamski-js/backend";',
+    );
     expect(source).not.toContain("route-table");
   });
 

@@ -73,7 +73,9 @@ describe("assertRouteModuleDeclarations declaration kinds", () => {
     expect(() => {
       assertRouteModuleDeclarations("/", bogusModule({ meta: { og: "x" } }));
     }).toThrow(
-      new TypeError('page /: unknown meta field "og": known meta fields are description, image'),
+      new TypeError(
+        'page /: unknown meta field "og": known meta fields are description, image, imageAlt, type, canonical, robots, structuredData, ogImage',
+      ),
     );
     expect(() => {
       assertRouteModuleDeclarations("/", bogusModule({ load: "x", render: "static" }));

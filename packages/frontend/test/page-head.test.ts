@@ -101,3 +101,90 @@ describe("structured data meta", () => {
     ).toThrow("meta.structuredData must not be empty");
   });
 });
+
+describe("ogImage meta", () => {
+  it("accepts true and title/description objects and rejects other shapes", () => {
+    expect(
+      resolvePageMeta({ pattern: "/x", mod: { meta: () => ({ ogImage: true }) }, props: {} }),
+    ).toEqual({ ogImage: true });
+    expect(
+      resolvePageMeta({
+        pattern: "/x",
+        mod: { meta: () => ({ ogImage: { title: "Hi" } }) },
+        props: {},
+      }),
+    ).toEqual({ ogImage: { title: "Hi" } });
+    expect(() =>
+      resolvePageMeta({
+        pattern: "/x",
+        mod: { meta: () => ({ ogImage: false }) as never },
+        props: {},
+      }),
+    ).toThrow("meta.ogImage must be true or an object");
+    expect(() =>
+      resolvePageMeta({
+        pattern: "/x",
+        mod: { meta: () => ({ ogImage: { title: 1 } }) as never },
+        props: {},
+      }),
+    ).toThrow("meta.ogImage.title must be a string");
+    expect(() =>
+      resolvePageMeta({
+        pattern: "/x",
+        mod: { meta: () => ({ ogImage: { color: "red" } }) as never },
+        props: {},
+      }),
+    ).toThrow('unknown meta.ogImage field "color"');
+    const cyclic: Record<string, unknown> = { "@type": "Article" };
+    cyclic.self = cyclic;
+    expect(() =>
+      resolvePageMeta({
+        pattern: "/x",
+        mod: { meta: () => ({ structuredData: cyclic }) },
+        props: {},
+      }),
+    ).toThrow("must be JSON data without cycles");
+    expect(
+      resolvePageMeta({
+        pattern: "/x",
+        mod: { meta: () => ({ structuredData: { "@type": "Article" } }) },
+        props: {},
+      }),
+    ).toEqual({ structuredData: { "@type": "Article" } });
+    expect(
+      resolvePageMeta({
+        pattern: "/x",
+        mod: { meta: () => ({ structuredData: [{ "@type": "Article" }, { "@type": "Person" }] }) },
+        props: {},
+      }),
+    ).toEqual({ structuredData: [{ "@type": "Article" }, { "@type": "Person" }] });
+  });
+});
+
+describe("all meta string fields", () => {
+  it("keeps every declared string field", () => {
+    expect(
+      resolvePageMeta({
+        pattern: "/x",
+        mod: {
+          meta: () => ({
+            canonical: "/x",
+            description: "d",
+            image: "/i.png",
+            imageAlt: "alt",
+            robots: "noindex",
+            type: "article",
+          }),
+        },
+        props: {},
+      }),
+    ).toEqual({
+      canonical: "/x",
+      description: "d",
+      image: "/i.png",
+      imageAlt: "alt",
+      robots: "noindex",
+      type: "article",
+    });
+  });
+});

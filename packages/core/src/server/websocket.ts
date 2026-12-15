@@ -61,8 +61,8 @@ function parseFrame(buffer: Buffer): Frame | null | "invalid" {
   if (buffer.length < 2) {
     return null;
   }
-  const first = buffer[0] ?? 0;
-  const second = buffer[1] ?? 0;
+  const first = buffer.readUInt8(0);
+  const second = buffer.readUInt8(1);
   const fin = first >= 128;
   const opcode = first % 16;
   const masked = second >= 128;
@@ -94,7 +94,7 @@ function parseFrame(buffer: Buffer): Frame | null | "invalid" {
   const mask = buffer.subarray(offset, offset + 4);
   const payload = Buffer.from(buffer.subarray(offset + 4, offset + 4 + length));
   for (let index = 0; index < payload.length; index += 1) {
-    payload[index] = xorByte(payload[index] ?? 0, mask[index % 4] ?? 0);
+    payload[index] = xorByte(payload.readUInt8(index), mask.readUInt8(index % 4));
   }
   return { fin, opcode, payload, rest: buffer.subarray(offset + 4 + length) };
 }

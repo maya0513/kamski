@@ -306,7 +306,7 @@ function attachForm<Values>(
       if (
         focusedSubmit !== null &&
         focusedSubmit.isConnected &&
-        (document.activeElement === null || document.activeElement === document.body)
+        document.activeElement === document.body
       ) {
         focusedSubmit.focus();
       }

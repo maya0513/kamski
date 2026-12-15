@@ -28,6 +28,7 @@ interface LooseClient {
   form(key: string): LooseForm;
   isDeclaredError(key: string, error: unknown): boolean;
   request(key: string): Promise<unknown>;
+  socket(key: string, handlers: { onMessage(message: never): void }): unknown;
   subscribe(key: string, handlers: Record<string, never>): unknown;
 }
 
@@ -88,6 +89,9 @@ describe("server client entry", () => {
     const client = looseClient();
     await expect(client.request("GET /api/items")).rejects.toThrow(
       "client request is available in the browser and cannot run during server rendering",
+    );
+    expect(() => client.socket("GET /api/items", { onMessage: () => undefined })).toThrow(
+      "client socket is available in the browser and cannot run during server rendering",
     );
     expect(() => client.subscribe("GET /api/items", {})).toThrow(
       "client subscribe is available in the browser and cannot run during server rendering",

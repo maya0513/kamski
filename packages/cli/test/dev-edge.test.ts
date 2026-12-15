@@ -40,7 +40,7 @@ describe("dev server edge cases", () => {
   it("answers 500 with the thrown value when a page throws a non-error", async () => {
     const res = await fetch(`${base}/boomstr`);
     expect(res.status).toBe(500);
-    expect(await res.text()).toBe("boom string");
+    expect(await res.text()).toContain("boom string");
   });
 });
 

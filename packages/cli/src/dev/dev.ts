@@ -344,9 +344,7 @@ export async function startDevServer(
       if (!accepted) {
         transport.close(1008, "rejected");
       }
-    })().catch((error: unknown) => {
-      console.error("kamski dev: socket upgrade failed", error);
-    });
+    })().catch(console.error);
   });
   const framework = frameworkEntries();
   const { port, reloader } = await startListening({

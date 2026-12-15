@@ -74,6 +74,8 @@ describe("streamDocumentResponse", () => {
         lang: "en",
         loaderSrc: "/assets/client.js",
         navigation: "document",
+        pwa: { themeColor: "#111111" },
+        site: "https://example.com",
         transformTail: (tail) => `${tail}<!--tail-->`,
       },
     );
@@ -81,6 +83,7 @@ describe("streamDocumentResponse", () => {
     expect(text).toContain("<main>a</main>");
     expect(text).toContain("<p>b</p>");
     expect(text).toContain("<!--tail-->");
+    expect(text).toContain('rel="manifest"');
   });
 
   it("streams an immediately finished body and honors cancel", async () => {

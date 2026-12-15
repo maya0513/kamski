@@ -292,7 +292,8 @@ describe("form error summary and focus management", () => {
       onSubmit: () => {
         attempt += 1;
         if (attempt === 1) {
-          throw new Error("network is down");
+          const failure: unknown = "network is down";
+          throw failure;
         }
       },
     });
@@ -307,6 +308,22 @@ describe("form error summary and focus management", () => {
     expect(summary?.textContent).toBe("");
   });
 
+  it("keeps a declared summary tabindex", async () => {
+    document.body.innerHTML =
+      '<form><div data-kamski-error-summary tabindex="0"></div><input name="title" value="T">' +
+      '<button type="submit">Save</button></form>';
+    const form = formElement();
+    createFormControls({ title: { required: true } }).bind(form, {
+      onError: vi.fn(),
+      onSubmit: () => {
+        throw new Error("down");
+      },
+    });
+    submit(form);
+    await flush();
+    expect(form.querySelector("[data-kamski-error-summary]")?.getAttribute("tabindex")).toBe("0");
+  });
+
   it("restores focus to the submit button after a successful submit", async () => {
     document.body.innerHTML =
       '<form><input name="title" value="T"><button type="submit">Save</button></form>';
@@ -314,11 +331,49 @@ describe("form error summary and focus management", () => {
       button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
     createFormControls({ title: { required: true } }).bind(form, {
       onError: vi.fn(),
-      onSubmit: vi.fn(),
+      onSubmit: () => {
+        const input = form.querySelector<HTMLInputElement>('input[name="title"]');
+        input?.focus();
+        input?.blur();
+      },
     });
     button?.focus();
     submit(form);
     await flush();
     expect(document.activeElement).toBe(button);
+  });
+
+  it("leaves focus where the submit handler put it", async () => {
+    document.body.innerHTML =
+      '<form><input name="title" value="T"><button type="submit">Save</button></form>';
+    const form = formElement(),
+      button = form.querySelector<HTMLButtonElement>('button[type="submit"]'),
+      input = form.querySelector<HTMLInputElement>('input[name="title"]');
+    createFormControls({ title: { required: true } }).bind(form, {
+      onError: vi.fn(),
+      onSubmit: () => {
+        input?.focus();
+      },
+    });
+    button?.focus();
+    submit(form);
+    await flush();
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("does not restore focus to a removed submit button", async () => {
+    document.body.innerHTML =
+      '<form><input name="title" value="T"><button type="submit">Save</button></form>';
+    const form = formElement(),
+      button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    createFormControls({ title: { required: true } }).bind(form, {
+      onError: vi.fn(),
+      onSubmit: () => {
+        button?.remove();
+      },
+    });
+    submit(form);
+    await flush();
+    expect(document.activeElement).toBe(document.body);
   });
 });

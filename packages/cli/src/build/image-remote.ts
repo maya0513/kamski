@@ -51,7 +51,7 @@ export async function prepareRemoteSource(args: {
   const sourcePath = join(
     args.stagingDir,
     ".remote",
-    `${hash}-${args.file.split("/").at(-1) ?? args.file}`,
+    `${hash}-${args.file.split("/").pop() ?? args.file}`,
   );
   await writeFileWithDirs(sourcePath, sourceBytes);
   return { sourceBytes, sourcePath };

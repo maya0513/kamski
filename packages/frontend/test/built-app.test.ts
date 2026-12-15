@@ -2,7 +2,6 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { requestClientIp } from "@kamski-js/core/internal";
 import { resolveConfig } from "../src/config.ts";
 import {
   buildManifestPath,
@@ -16,7 +15,10 @@ import { startServer } from "../src/server/node.ts";
 import { createStaticResolver, readFileOrNull } from "../src/server/static-files.ts";
 import { fakeEntry, rendered } from "./runtime-helpers.ts";
 
-async function builtAppRoot(trustedClientIpHeader?: string): Promise<string> {
+export async function builtAppRoot(
+  trustedClientIpHeader?: string,
+  withSocket = true,
+): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "kamski-built-"));
   await writeBuildManifest(root, {
     config: resolveConfig({ title: "built", trustedClientIpHeader }),
@@ -56,6 +58,14 @@ async function builtAppRoot(trustedClientIpHeader?: string): Promise<string> {
       "  const ip = registry?.get(request);",
       "  return new Response(ip ?? 'none');",
       "}",
+      ...(withSocket
+        ? [
+            "export async function executeSocket(request, transport) {",
+            "  transport.onMessage((text) => transport.send('echo:' + text));",
+            "  return true;",
+            "}",
+          ]
+        : []),
       "export async function renderFeeds() { return []; }",
       "export async function enumerateStaticPaths() { return {}; }",
       "",
@@ -167,6 +177,20 @@ describe("built app loading", () => {
       expect(guide.headers.get("x-static-page")).toBe("yes");
       expect(guide.headers.get("x-frame-options")).toBeNull();
       expect(guide.headers.get("content-security-policy")).toContain("default-src 'self'");
+      const socket = new WebSocket(`ws://127.0.0.1:${server.port}/api/echo`);
+      const echoed = new Promise<string>((resolvePromise) => {
+        socket.addEventListener("message", (event) => {
+          resolvePromise(String(event.data));
+        });
+      });
+      await new Promise<void>((resolvePromise) => {
+        socket.addEventListener("open", () => {
+          resolvePromise();
+        });
+      });
+      socket.send("hi");
+      await expect(echoed).resolves.toBe("echo:hi");
+      socket.close();
     } finally {
       await server.close();
     }
@@ -328,66 +352,5 @@ describe("worker concurrent misses", () => {
     ]);
     expect(a.status).toBe(404);
     expect(b.status).toBe(404);
-  });
-});
-
-describe("trusted client ip header", () => {
-  it("attaches the declared header value in the worker and ignores it without the declaration", async () => {
-    const seen: (string | undefined)[] = [];
-    const entry = fakeEntry({
-      executeBackend: async (request: Request): Promise<Response> => {
-        seen.push(requestClientIp(request));
-        return new Response("ok");
-      },
-    });
-    const trusted = createWorker({
-      config: resolveConfig({ trustedClientIpHeader: "cf-connecting-ip" }),
-      entry,
-      hasError: false,
-      hasNotfound: false,
-      pages: [],
-    });
-    await trusted.fetch(
-      new Request("http://localhost/api/ping", {
-        headers: { "cf-connecting-ip": "203.0.113.7" },
-      }),
-      {},
-    );
-    await trusted.fetch(
-      new Request("http://localhost/api/ping", {
-        headers: { "cf-connecting-ip": "spoofed" },
-      }),
-      {},
-    );
-    await trusted.fetch(new Request("http://localhost/api/ping"), {});
-    const undeclared = createWorker({
-      config: resolveConfig(),
-      entry,
-      hasError: false,
-      hasNotfound: false,
-      pages: [],
-    });
-    await undeclared.fetch(
-      new Request("http://localhost/api/ping", {
-        headers: { "cf-connecting-ip": "203.0.113.7" },
-      }),
-      {},
-    );
-    expect(seen).toEqual(["203.0.113.7", undefined, undefined, undefined]);
-  });
-
-  it("reads the declared header through startServer config", async () => {
-    const root = await builtAppRoot("x-forwarded-for"),
-      server = await startServer(root, { port: 0 });
-    try {
-      const ip = await fetch(`http://127.0.0.1:${server.port}/api/ip`, {
-        headers: { "x-forwarded-for": "203.0.113.7, 10.0.0.1" },
-      });
-      expect(await ip.text()).toBe("203.0.113.7");
-      const missing = await fetch(`http://127.0.0.1:${server.port}/api/ip`);
-      expect(await missing.text()).toBe("none");
-    } finally {
-      await server.close();
-    }
   });
 });

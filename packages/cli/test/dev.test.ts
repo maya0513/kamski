@@ -214,7 +214,7 @@ describe("dev server reloads", () => {
     await writeFile(indexFile, "export default function Home() { return <p>broken; }\n");
     const failed = await until(async () => {
       const res = await fetch(`${base}/`);
-      return res.status === 500 && (await res.text()).includes("build failed");
+      return res.status === 500 && (await res.text()).includes("Build failed");
     }, 30_000);
     expect(failed).toBe(true);
     await writeFile(indexFile, original);

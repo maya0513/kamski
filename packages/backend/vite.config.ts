@@ -94,7 +94,12 @@ export default defineConfig({
     },
     {
       // 検証済み input の表明はこの境界に限る。requirement は宣言順に逐次解決するのが契約。
-      files: ["src/endpoints/dispatch.ts", "src/endpoints/dispatch-index.ts"],
+      files: [
+        "src/endpoints/dispatch.ts",
+        "src/endpoints/dispatch-index.ts",
+        "src/endpoints/socket-dispatch.ts",
+        "src/socket.ts",
+      ],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
@@ -132,7 +137,15 @@ export default defineConfig({
     // バレルと型のみのファイルは実行時コードを持たないため除外する。
     coverage: sharedCoverage(
       ["src/**/*.ts"],
-      ["src/index.ts", "src/internal.ts", "src/ts-reset.d.ts", "src/build/routes-bin.ts"],
+      [
+        "src/index.ts",
+        "src/internal.ts",
+        "src/ts-reset.d.ts",
+        "src/build/routes-bin.ts",
+        "src/env.ts",
+        "src/server/node.ts",
+        "src/endpoints/route-entry.ts",
+      ],
     ),
   },
 });

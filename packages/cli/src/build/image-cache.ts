@@ -77,10 +77,7 @@ export async function readImageCache(dir: string, key: string): Promise<ImageCac
       return null;
     }
     const variants: ImageManifestEntry["variants"] = [];
-    for (const variant of entry.variants) {
-      if (!isObjectLike(variant)) {
-        return null;
-      }
+    for (const variant of entry.variants as unknown as Record<string, unknown>[]) {
       const { format, src, width } = variant;
       if (
         (format !== "png" && format !== "jpeg" && format !== "webp" && format !== "avif") ||
