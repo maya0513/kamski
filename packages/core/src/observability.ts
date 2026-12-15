@@ -1,4 +1,9 @@
-import type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "./hooks.ts";
+import {
+  safely,
+  type DispatchHooks,
+  type RequestSnapshot,
+  type ResponseSnapshot,
+} from "./hooks.ts";
 import { isRecord } from "./record.ts";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
@@ -53,15 +58,6 @@ function resolveSink<Ctx, Sink extends object>(
     return resolve(ctx);
   }
   return source;
-}
-
-function safely(call: () => void): boolean {
-  try {
-    call();
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function pathOf(snapshot: RequestSnapshot): string {

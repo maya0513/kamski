@@ -145,7 +145,7 @@ export interface ErrorNotice extends RequestNotice {
   error: unknown;
 }
 
-function safely(call: () => void): boolean {
+export function safely(call: () => void): boolean {
   try {
     call();
     return true;
