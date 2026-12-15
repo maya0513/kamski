@@ -99,7 +99,7 @@ Time reaches handlers and `load` through `ctx`: the app puts a clock in its cont
 
 ## Using one side on its own
 
-The scaffold (`kamski new`) starts a full app with backend, content, core, frontend, stores, and validation as dependencies and the cli as a devDependency. Authentication, i18n, and image transformation join as their own packages when an app declares them. Each side also stands on its own.
+The scaffold (`kamski new`) starts a full app with backend, content, core, frontend, i18n, stores, and validation as dependencies and the cli as a devDependency. Authentication and image transformation join as their own packages when an app declares them. Each side also stands on its own.
 
 A frontend-only app installs `@kamski-js/frontend`, `@kamski-js/content`, `@kamski-js/core`, `@kamski-js/stores`, and `@kamski-js/validation` as dependencies and `@kamski-js/cli` as a devDependency, and declares pages, islands, and content without an `endpoints/` directory. Schemas in `kamski.content.ts` come from `@kamski-js/validation`. The dogfooding `articles` app has this shape.
 
