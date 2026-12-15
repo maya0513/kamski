@@ -152,10 +152,19 @@ export function parseHeadersFile(source: string): StaticHeaderRule[] {
   return rules.filter((rule) => rule.headers.length > 0 || rule.detach.length > 0);
 }
 
-function matchHeaderPattern(
-  pattern: string,
-  pathname: string,
-): Record<string, string | undefined> | null {
+interface CompiledHeaderPattern {
+  names: string[];
+  regex: RegExp;
+}
+
+const headerPatternCache = new Map<string, CompiledHeaderPattern>();
+const managedHeaderCache = new WeakMap<readonly StaticHeaderRule[], ReadonlySet<string>>();
+
+function compileHeaderPattern(pattern: string): CompiledHeaderPattern {
+  const cached = headerPatternCache.get(pattern);
+  if (cached !== undefined) {
+    return cached;
+  }
   const names: string[] = [],
     source = pattern
       .split(/(?<token>\*|:[A-Za-z][A-Za-z0-9_]*)/u)
@@ -171,15 +180,40 @@ function matchHeaderPattern(
         return part.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
       })
       .join(""),
-    match = new RegExp(`^${source}$`, "u").exec(pathname);
+    compiled = { names, regex: new RegExp(`^${source}$`, "u") };
+  if (headerPatternCache.size >= 128) {
+    headerPatternCache.delete(headerPatternCache.keys().next().value as string);
+  }
+  headerPatternCache.set(pattern, compiled);
+  return compiled;
+}
+
+function matchHeaderPattern(
+  pattern: string,
+  pathname: string,
+): Record<string, string | undefined> | null {
+  const { names, regex } = compileHeaderPattern(pattern),
+    match = regex.exec(pathname);
   if (match === null) {
     return null;
   }
-  const values: Record<string, string | undefined> = {};
+  const values: Record<string, string | undefined> = Object.create(null) as Record<
+    string,
+    string | undefined
+  >;
   for (const [index, name] of names.entries()) {
     values[name] = match.groups?.[`g${index}`];
   }
   return values;
+}
+
+function managedHeaders(rules: readonly StaticHeaderRule[]): ReadonlySet<string> {
+  let managed = managedHeaderCache.get(rules);
+  if (managed === undefined) {
+    managed = new Set(rules.flatMap((rule) => rule.headers.map(([name]) => name.toLowerCase())));
+    managedHeaderCache.set(rules, managed);
+  }
+  return managed;
 }
 
 function assetContentType(assetPath: string | undefined, declared: string): string {
@@ -203,7 +237,7 @@ export function applyStaticHeaders(args: {
   const { response, pathname, csp, rules } = args,
     headers = new Headers(response.headers),
     contentType = assetContentType(args.assetPath, headers.get("content-type") ?? ""),
-    managed = new Set(rules.flatMap((rule) => rule.headers.map(([name]) => name.toLowerCase()))),
+    managed = managedHeaders(rules),
     framework = staticHeaders(
       contentType,
       csp,

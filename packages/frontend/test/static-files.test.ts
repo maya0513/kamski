@@ -218,3 +218,28 @@ describe("applyStaticHeaders asset caching", () => {
     expect(uncached.headers.get("cache-control")).toBeNull();
   });
 });
+
+describe("static header pattern cache", () => {
+  it("keeps missing constructor placeholders and compiles many patterns", () => {
+    const constructorRules = parseHeadersFile("/*\n  X-Value: :constructor\n");
+    expect(
+      applyStaticHeaders({
+        csp: undefined,
+        pathname: "/x",
+        response: new Response("x"),
+        rules: constructorRules,
+      }).headers.get("x-value"),
+    ).toBe(":constructor");
+    const manyRules = parseHeadersFile(
+      Array.from({ length: 130 }, (_, index) => `/p${index}\n  X-Index: ${index}`).join("\n"),
+    );
+    expect(
+      applyStaticHeaders({
+        csp: undefined,
+        pathname: "/p129",
+        response: new Response("x"),
+        rules: manyRules,
+      }).headers.get("x-index"),
+    ).toBe("129");
+  });
+});
