@@ -4,6 +4,7 @@ import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { scanFiles } from "./build-helpers.ts";
 import { applyDraftAndSearch, contentModuleSource } from "./content-module.ts";
+import { lazy } from "./lazy.ts";
 import { quotedPath } from "./posix-path.ts";
 
 export { contentModuleSource } from "./content-module.ts";
@@ -104,7 +105,9 @@ interface MarkdownModule {
   renderMarkdown: typeof renderMarkdownType;
 }
 
-let markdownModule: Promise<MarkdownModule> | null = null;
+const markdownModule = lazy(
+   async (): Promise<MarkdownModule> => import("@kamski-js/frontend/internal/markdown"),
+);
 
 async function readEntry(args: {
   root: string;
@@ -117,8 +120,7 @@ async function readEntry(args: {
   const displayFile = `${definition.dir}/${file}`;
   const source = await readFile(join(root, definition.dir, file), "utf8");
   if (definition.type === "content") {
-    markdownModule ??= import("@kamski-js/frontend/internal/markdown");
-    const { parseFrontmatter, renderMarkdown } = await markdownModule;
+    const { parseFrontmatter, renderMarkdown } = await markdownModule();
     const { data, body } = parseFrontmatter(source, displayFile);
     const identity = entryIdentity({
       collection,

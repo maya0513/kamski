@@ -1,4 +1,5 @@
 import { errorMessage } from "@kamski-js/core/internal";
+import { lazy } from "./lazy.ts";
 import { posixPath } from "./posix-path.ts";
 
 export const CODE_FILE = /\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/u;
@@ -266,14 +267,9 @@ function walk(node: AstNode, context: Frame): void {
 
 type ParseSync = (code: string, options: Record<string, unknown>) => { program: AstNode } | null;
 
-let parseSyncPromise: Promise<ParseSync> | null = null;
-
-const loadParseSync = async (): Promise<ParseSync> => {
-  parseSyncPromise ??= import("@babel/core").then(
-    (babel) => babel.parseSync as unknown as ParseSync,
-  );
-  return parseSyncPromise;
-};
+const loadParseSync = lazy(
+  async (): Promise<ParseSync> => (await import("@babel/core")).parseSync as unknown as ParseSync,
+);
 
 function parseProgram(parseSync: ParseSync, code: string, id: string): AstNode {
   try {

@@ -64,33 +64,30 @@ export async function readImageCache(dir: string, key: string): Promise<ImageCac
           !file.includes("..") &&
           !file.includes("\\") &&
           !file.startsWith("/"),
-      ) ||
-      !entry.variants.every(
-        (variant) =>
-          isObjectLike(variant) &&
-          typeof variant.src === "string" &&
-          variant.src.startsWith("/images/") &&
-          !variant.src.includes("..") &&
-          typeof variant.width === "number",
       )
     ) {
       return null;
     }
     const variants: ImageManifestEntry["variants"] = [];
-    for (const variant of entry.variants as unknown as Record<string, unknown>[]) {
-      const { format, src, width } = variant;
+    for (const variant of entry.variants) {
       if (
-        (format !== "png" && format !== "jpeg" && format !== "webp" && format !== "avif") ||
-        typeof src !== "string" ||
-        typeof width !== "number"
+        !isObjectLike(variant) ||
+        (variant.format !== "png" &&
+          variant.format !== "jpeg" &&
+          variant.format !== "webp" &&
+          variant.format !== "avif") ||
+        typeof variant.src !== "string" ||
+        !variant.src.startsWith("/images/") ||
+        variant.src.includes("..") ||
+        typeof variant.width !== "number"
       ) {
         return null;
       }
-      variants.push({ format, src, width });
+      variants.push({ format: variant.format, src: variant.src, width: variant.width });
     }
     return {
       entry: { height: entry.height, variants, width: entry.width },
-      files: meta.files.filter((file): file is string => typeof file === "string"),
+      files: [...meta.files] as string[],
     };
   } catch {
     return null;
