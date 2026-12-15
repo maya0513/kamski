@@ -88,7 +88,7 @@ describe("dev server broken inputs", () => {
     try {
       const res = await fetch(`${base}/`);
       expect(res.status).toBe(500);
-      expect(await res.text()).toContain("build failed");
+      expect(await res.text()).toContain("Build failed");
       await writeFile(
         configFile,
         'import { defineConfig } from "@kamski-js/frontend";\n\n' +

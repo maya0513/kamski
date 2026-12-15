@@ -9,14 +9,26 @@ import {
 import type { ServerEntryModule } from "@kamski-js/frontend/internal/build";
 
 import type { DevState } from "./dev-context.ts";
+import { devErrorInfo, devErrorResponse } from "./dev-error.ts";
 
 export const RELOAD_PATH = "/__kamski/reload";
+
+const OVERLAY_SCRIPT =
+  "const show=(m)=>{let el=document.getElementById('kamski-dev-overlay');" +
+  "if(!el){el=document.createElement('div');el.id='kamski-dev-overlay';" +
+  "el.setAttribute('role','alert');" +
+  "el.style.cssText='position:fixed;inset:auto 1rem 1rem 1rem;z-index:2147483647;background:#fff;color:#1a1a1a;border:2px solid #b00020;padding:1rem;font-family:system-ui,sans-serif;white-space:pre-wrap;max-height:50vh;overflow:auto';" +
+  "const b=document.createElement('button');b.textContent='Dismiss';" +
+  "b.addEventListener('click',()=>el.remove());el.append(b,document.createElement('pre'));" +
+  "document.body.append(el);}el.querySelector('pre').textContent=m;};" +
+  "addEventListener('error',(e)=>show(String(e.error?.stack??e.message)));" +
+  "addEventListener('unhandledrejection',(e)=>show(String(e.reason?.stack??e.reason)));";
 
 function devScripts(nonce: string | undefined): string {
   const attr = nonce === undefined ? "" : ` nonce="${nonce}"`;
   return (
     `<script type="module" src="/@vite/client"${attr}></script>` +
-    `<script${attr}>new EventSource("${RELOAD_PATH}").addEventListener("message", () => { location.reload(); });</script>`
+    `<script${attr}>new EventSource("${RELOAD_PATH}").addEventListener("message", () => { location.reload(); });${OVERLAY_SCRIPT}</script>`
   );
 }
 
@@ -82,12 +94,25 @@ export async function errorResponse(args: {
   loaderSrc: string;
   error: unknown;
   pathname?: string;
+  accept?: string | null;
 }): Promise<Response> {
+  if (!args.state.hasError) {
+    return devErrorResponse(
+      devErrorInfo("Page error", args.error, args.pathname),
+      args.accept ?? null,
+    );
+  }
   const response = await errorResponseShared({
     ...devPageOptions(args.state, args.loaderSrc, args.pathname),
     fallbackText: errorFallbackText(args.error),
     hasError: args.state.hasError,
     renderer: args.state.module,
   });
+  if ((response.headers.get("content-type") ?? "").startsWith("text/plain")) {
+    return devErrorResponse(
+      devErrorInfo("Page error", args.error, args.pathname),
+      args.accept ?? null,
+    );
+  }
   return response;
 }

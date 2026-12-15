@@ -37,7 +37,7 @@ export interface DevContext {
   assetsDir: string;
   bundleFile: string;
   config: KamskiConfig;
-  status: { state: DevState } | { error: string };
+  status: { state: DevState } | { error: string; stack?: string | undefined };
   stamp: number;
   clients: Set<ServerResponse>;
   vite: ViteDevServer | null;

@@ -128,7 +128,7 @@ describe("createRequestHandler error page", () => {
     }
   });
 
-  it("answers a text 500 when the _500 route skips rendering", async () => {
+  it("answers the dev error page when the _500 route skips rendering", async () => {
     const module = fakeModule({
       renderRuntimeRoute: async () => {
         await Promise.resolve();
@@ -139,13 +139,13 @@ describe("createRequestHandler error page", () => {
     try {
       const res = await fetch(`http://127.0.0.1:${portOf(server)}/live`);
       expect(res.status).toBe(500);
-      expect(await res.text()).toBe("dev render boom");
+      expect(await res.text()).toContain("dev render boom");
     } finally {
       await closeServer(server);
     }
   });
 
-  it("answers a text 500 when the _500 page itself throws", async () => {
+  it("answers the dev error page when the _500 page itself throws", async () => {
     const module = fakeModule({
       renderRoute: async (pattern) => {
         await Promise.resolve();
@@ -163,13 +163,13 @@ describe("createRequestHandler error page", () => {
     try {
       const res = await fetch(`http://127.0.0.1:${portOf(server)}/live`);
       expect(res.status).toBe(500);
-      expect(await res.text()).toBe("dev render boom");
+      expect(await res.text()).toContain("dev render boom");
     } finally {
       await closeServer(server);
     }
   });
 
-  it("answers a text 500 when rendering throws and the app has no _500 page", async () => {
+  it("answers the dev error page when rendering throws and the app has no _500 page", async () => {
     const module = fakeModule({
       renderRuntimeRoute: async () => {
         await Promise.resolve();
@@ -180,7 +180,7 @@ describe("createRequestHandler error page", () => {
     try {
       const res = await fetch(`http://127.0.0.1:${portOf(server)}/live`);
       expect(res.status).toBe(500);
-      expect(await res.text()).toBe("dev render boom");
+      expect(await res.text()).toContain("dev render boom");
     } finally {
       await closeServer(server);
     }
@@ -188,7 +188,7 @@ describe("createRequestHandler error page", () => {
 });
 
 describe("createRequestHandler without a built state", () => {
-  it("answers a text 500 when handling fails before any build state exists", async () => {
+  it("answers the dev error page when handling fails before any build state exists", async () => {
     const root = await mkdtemp(join(tmpdir(), "kamski-dev-http-"));
     const config = resolveConfig({});
     const ctx: DevContext = {

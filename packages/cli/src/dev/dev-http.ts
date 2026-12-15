@@ -13,14 +13,10 @@ import {
 } from "./dev-render.ts";
 import { applyQueuedSetCookies } from "@kamski-js/backend/internal";
 import { sendFetchResponse, toFetchRequest } from "@kamski-js/core/node";
-import {
-  applyStaticHeaders,
-  errorFallbackText,
-  textResponse,
-  withHooks,
-} from "@kamski-js/frontend/internal/dev";
+import { applyStaticHeaders, withHooks } from "@kamski-js/frontend/internal/dev";
 import { splitLocalePath } from "@kamski-js/i18n";
 
+import { devErrorInfo, devErrorResponse } from "./dev-error.ts";
 import {
   devAssetsResponse,
   devGeneratedAndPublicResponse,
@@ -184,7 +180,13 @@ async function handleBuiltRequest(options: {
   const response = await withHooks({
     entry: state.module,
     errorResponse: async (error) => {
-      const answered = await errorResponse({ error, loaderSrc, state });
+      const answered = await errorResponse({
+        accept: request.headers.get("accept"),
+        error,
+        loaderSrc,
+        pathname,
+        state,
+      });
       return answered;
     },
     hooks: state.module.hooks,
@@ -344,7 +346,19 @@ async function handleRequest(args: {
     await sendFetchResponse(req, res, generatedOrPublic);
     return;
   }
-  sendText(res, 500, `kamski dev: build failed: ${ctx.status.error}`);
+  await sendFetchResponse(
+    req,
+    res,
+    devErrorResponse(
+      {
+        message: ctx.status.error,
+        pathname,
+        stack: ctx.status.stack,
+        title: "Build failed",
+      },
+      req.headers.accept ?? null,
+    ),
+  );
 }
 
 async function sendError(args: {
@@ -362,8 +376,13 @@ async function sendError(args: {
   const state = "state" in ctx.status ? ctx.status.state : null;
   let response =
     state === null
-      ? textResponse(500, errorFallbackText(error))
-      : await errorResponse({ error, loaderSrc: devLoaderSrc(ctx), state });
+      ? devErrorResponse(devErrorInfo("Dev server error", error), req.headers.accept ?? null)
+      : await errorResponse({
+          accept: req.headers.accept ?? null,
+          error,
+          loaderSrc: devLoaderSrc(ctx),
+          state,
+        });
   if (holder.request !== undefined) {
     response = applyQueuedSetCookies(holder.request, response);
   }

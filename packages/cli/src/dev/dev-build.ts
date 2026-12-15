@@ -201,7 +201,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    ctx.status = { error: message };
+    ctx.status = { error: message, stack: error instanceof Error ? error.stack : undefined };
     console.error(`kamski dev: build failed: ${message}`);
   }
 }
