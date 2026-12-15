@@ -172,7 +172,6 @@ export async function prepareBuildInputs(args: {
     openapi: args.includeOpenApi ? openapiArg(config) : null,
     pageCacheGeneration: args.pageCacheGeneration,
     pageMessages,
-    pages: manifest.routes,
     root,
     workDir,
   });

@@ -181,10 +181,9 @@ export async function writeServerEntry(args: {
   workDir: string;
   config: KamskiConfig;
   manifest: ReturnType<typeof buildRouteManifest>;
-  pages: ReturnType<typeof buildRouteManifest>["routes"];
   backendInputs: BackendInputs;
   feedsFiles: string[];
-  framework: Pick<FrameworkEntries, "index" | "internal" | "markdown">;
+  framework: Pick<FrameworkEntries, "internal" | "markdown">;
   islandFiles: string[];
   islandsAbs: string;
   openapi: OpenApiOptions | null;
@@ -228,7 +227,7 @@ export async function writeServerEntry(args: {
       pageCacheFile: join(args.workDir, "page-cache.ts"),
       pageCacheGeneration: args.pageCacheGeneration ?? pageCacheGenerationId(),
       pageMessages: args.pageMessages,
-      pages: args.pages,
+      pages: args.manifest.routes,
       i18n:
         args.config.i18n === undefined
           ? undefined
@@ -244,7 +243,7 @@ export async function writeServerEntry(args: {
     types = routeTypesSource({
       defaultLocale: args.config.i18n?.defaultLocale,
       locales: args.config.i18n?.locales,
-      pages: args.pages,
+      pages: args.manifest.routes,
       prefixDefaultLocale: args.config.i18n?.prefixDefaultLocale,
     });
   await Promise.all([

@@ -128,7 +128,7 @@ describe("plugin server entry writing", () => {
           ],
         }),
         feedsFiles: [],
-        framework: { index: "/fw/index.ts", internal: "/fw/internal.ts", markdown: "/fw/md.ts" },
+        framework: { internal: "/fw/internal.ts", markdown: "/fw/md.ts" },
         islandFiles: [],
         islandsAbs: join(root, "islands"),
         manifest: {
@@ -140,7 +140,6 @@ describe("plugin server entry writing", () => {
           routes: [],
         },
         openapi: null,
-        pages: [],
         root,
         workDir: join(root, ".kamski"),
       }),
