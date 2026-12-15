@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { accounts, origins } from "./support.ts";
+import { accounts, fillSignInForm, origins } from "./support.ts";
 
 test("halls spa renders in the browser and moves without a document reload", async ({ page }) => {
   await page.goto(`${origins.halls}/app/halls`);
@@ -13,9 +13,7 @@ test("halls spa renders in the browser and moves without a document reload", asy
   await expect(page.getByRole("heading", { name: "Willow Hall" })).toBeFocused();
   await expect(page).toHaveURL(`${origins.halls}/app/halls/willow`);
   await expect(page).toHaveTitle("Willow Hall");
-  const marker = await page.evaluate(
-    () => (globalThis as { spaMarker?: string }).spaMarker,
-  );
+  const marker = await page.evaluate(() => (globalThis as { spaMarker?: string }).spaMarker);
   expect(marker).toBe("still-here");
   await page.goBack();
   await expect(page.getByRole("link", { name: "Maple Hall" })).toBeVisible();
@@ -38,9 +36,7 @@ test("halls deep link serves the shell and an unknown app path answers 404", asy
 
 test("halls booking flow signs in, books, and cancels inside the spa", async ({ page }) => {
   await page.goto(`${origins.halls}/login`);
-  await page.getByLabel("Email").fill(accounts.halls.email);
-  await page.getByLabel("Password").fill(accounts.halls.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await fillSignInForm(page, accounts.halls);
   await expect(page.getByRole("link", { name: "Willow Hall" })).toBeVisible();
   await page.getByRole("link", { name: "Cedar Room" }).click();
   await expect(page.getByRole("heading", { name: "Cedar Room" })).toBeVisible();
@@ -64,12 +60,8 @@ test("halls bookings redirect to login without a session", async ({ page }) => {
 test("halls deep link returns through login to the original page", async ({ page }) => {
   await page.goto(`${origins.halls}/app/bookings/booking-1`);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
-  await expect(page).toHaveURL(
-    `${origins.halls}/login?next=%2Fapp%2Fbookings%2Fbooking-1`,
-  );
-  await page.getByLabel("Email").fill(accounts.halls.email);
-  await page.getByLabel("Password").fill(accounts.halls.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(`${origins.halls}/login?next=%2Fapp%2Fbookings%2Fbooking-1`);
+  await fillSignInForm(page, accounts.halls);
   await expect(page).toHaveURL(`${origins.halls}/app/bookings/booking-1`);
   await expect(page.getByRole("heading", { name: "Neighborhood meeting" })).toBeVisible();
 });
@@ -79,9 +71,7 @@ test("halls expired session offers sign-in again from the booking form", async (
   page,
 }) => {
   await page.goto(`${origins.halls}/login`);
-  await page.getByLabel("Email").fill(accounts.halls.email);
-  await page.getByLabel("Password").fill(accounts.halls.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await fillSignInForm(page, accounts.halls);
   await expect(page.getByRole("link", { name: "Willow Hall" })).toBeVisible();
   await page.getByRole("link", { name: "Willow Hall" }).click();
   await expect(page.getByRole("heading", { name: "Willow Hall" })).toBeVisible();
@@ -93,9 +83,7 @@ test("halls expired session offers sign-in again from the booking form", async (
   await expect(page.getByText("Your session has expired.")).toBeVisible();
   await page.getByRole("link", { name: "Sign in again" }).click();
   await expect(page).toHaveURL(`${origins.halls}/login?next=%2Fapp%2Fhalls%2Fwillow`);
-  await page.getByLabel("Email").fill(accounts.halls.email);
-  await page.getByLabel("Password").fill(accounts.halls.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await fillSignInForm(page, accounts.halls);
   await expect(page).toHaveURL(`${origins.halls}/app/halls/willow`);
   await expect(page.getByRole("heading", { name: "Willow Hall" })).toBeVisible();
 });
@@ -127,15 +115,15 @@ test("halls spa leaves to static and server pages with a document transition", a
   });
   await page.getByRole("link", { name: "Guide" }).click();
   await expect(page.getByRole("heading", { name: "Guide" })).toBeVisible();
-  const marker = await page.evaluate(
-    () => (globalThis as { spaMarker?: string }).spaMarker,
-  );
+  const marker = await page.evaluate(() => (globalThis as { spaMarker?: string }).spaMarker);
   expect(marker).toBeUndefined();
   await page.getByRole("link", { name: "Status" }).click();
   await expect(page.getByText("Confirmed bookings")).toBeVisible();
 });
 
-test("halls spa shows the dictionary fallback error and retries after a failed load", async ({ page }) => {
+test("halls spa shows the dictionary fallback error and retries after a failed load", async ({
+  page,
+}) => {
   let failApi = true;
   await page.route("**/api/halls", async (route) => {
     if (failApi) {

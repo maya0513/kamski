@@ -11,6 +11,15 @@ export const accounts = {
   halls: { email: "mina@halls.example", password: "willow-branch" },
 } as const;
 
+export async function fillSignInForm(
+  page: Page,
+  account: { email: string; password: string },
+): Promise<void> {
+  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Password").fill(account.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
 export async function signIn(
   page: Page,
   origin: string,
@@ -18,8 +27,6 @@ export async function signIn(
 ): Promise<void> {
   await page.goto(`${origin}/login`);
   await expect(page.getByLabel("Email")).toBeVisible();
-  await page.getByLabel("Email").fill(account.email);
-  await page.getByLabel("Password").fill(account.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await fillSignInForm(page, account);
   await expect(page.getByRole("status")).toContainText("Signed in as");
 }
