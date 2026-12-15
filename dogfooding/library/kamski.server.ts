@@ -1,9 +1,12 @@
 import { defineServer } from "@kamski-js/frontend";
-import type { SessionManager } from "@kamski-js/backend";
+import {
+  createMemoryRateLimitStore,
+  type RateLimitStore,
+  type SessionManager,
+} from "@kamski-js/backend";
 import { todayIso, type CirculationState } from "./server/circulation.ts";
 import { seedCirculation } from "./server/circulation-seed.ts";
 import { books, users, type Book, type User } from "./server/data.ts";
-import { createLoginRateLimiter, type LoginRateLimiter } from "./server/login-rate-limit.ts";
 import { verifyCredentialPassword } from "./server/passwords.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";
 
@@ -12,7 +15,7 @@ import { pageCacheStore } from "./server/page-cache-store.ts";
 export interface AppCtx {
   books: Book[];
   circulation: CirculationState;
-  loginRateLimiter: LoginRateLimiter;
+  rateLimitStore: RateLimitStore;
   sessions: SessionManager<SessionData>;
   today(): string;
   users: User[];
@@ -24,7 +27,7 @@ export function createCtx(env?: unknown, fixedToday?: string): AppCtx {
   return {
     books: books.map((book) => ({ ...book })),
     circulation: seedCirculation(fixedToday ?? todayIso()),
-    loginRateLimiter: createLoginRateLimiter(),
+    rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
     sessions,
     today: () => fixedToday ?? todayIso(),
     users: users.map((user) => ({ ...user })),

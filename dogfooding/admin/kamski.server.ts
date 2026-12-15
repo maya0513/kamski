@@ -1,9 +1,12 @@
 import { defineServer } from "@kamski-js/frontend";
-import type { SessionManager } from "@kamski-js/backend";
+import {
+  createMemoryRateLimitStore,
+  type RateLimitStore,
+  type SessionManager,
+} from "@kamski-js/backend";
 import type { DispatchHooks } from "@kamski-js/frontend";
 import type { AuditEntry } from "./server/audit.ts";
 import { records, users, type ConsoleRecord, type User } from "./server/data.ts";
-import { createLoginRateLimiter, type LoginRateLimiter } from "./server/login-rate-limit.ts";
 import { verifyCredentialPassword } from "./server/passwords.ts";
 import { bindSessionEnv, bindSessionUsers, sessions, type SessionData } from "./server/sessions.ts";
 
@@ -18,7 +21,7 @@ export interface HookStats {
 export interface AppCtx {
   auditLog: AuditEntry[];
   counters: { auditSeq: number; statusViews: number };
-  loginRateLimiter: LoginRateLimiter;
+  rateLimitStore: RateLimitStore;
   hookStats: HookStats;
   records: ConsoleRecord[];
   responseLog: string[];
@@ -35,7 +38,7 @@ export function createCtx(env?: unknown): AppCtx {
     auditLog: [],
     counters: { auditSeq: 0, statusViews: 0 },
     hookStats: { errors: 0, requests: 0, responses: 0 },
-    loginRateLimiter: createLoginRateLimiter(),
+    rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
     records: records.map((record) => ({ ...record })),
     responseLog: [],
     sessions,

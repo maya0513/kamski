@@ -25,10 +25,9 @@ export default defineLoginEndpoint({
   output: v.object({ name: v.string(), role: roleSchema }),
   present: (user) => ({ name: user.name, role: user.role }),
   rateLimit: {
-    check: (email, ctx: Readonly<AppCtx>) => ctx.loginRateLimiter.check(email, Date.now()),
-    recordFailure: (email, ctx: Readonly<AppCtx>) =>
-      ctx.loginRateLimiter.recordFailure(email, Date.now()),
-    recordSuccess: (email, ctx: Readonly<AppCtx>) => ctx.loginRateLimiter.recordSuccess(email),
+    limit: 5,
+    store: (ctx: Readonly<AppCtx>) => ctx.rateLimitStore,
+    windowSeconds: 900,
   },
   session: (user) => ({
     name: user.name,

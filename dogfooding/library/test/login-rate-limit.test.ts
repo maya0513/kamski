@@ -1,62 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  createLoginRateLimiter,
-  LOGIN_MAX_ENTRIES,
-  LOGIN_MAX_FAILURES,
-  LOGIN_WINDOW_MS,
-} from "../server/login-rate-limit.ts";
 import { call, makeApp } from "./helpers.ts";
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("createLoginRateLimiter", () => {
-  it("blocks after five failures for fifteen minutes", () => {
-    const limiter = createLoginRateLimiter();
-    const startedAt = 1_000_000;
-    for (let attempt = 0; attempt < LOGIN_MAX_FAILURES; attempt += 1) {
-      expect(limiter.check("user@example.com", startedAt)).toBe(0);
-      limiter.recordFailure("user@example.com", startedAt);
-    }
-    expect(limiter.check("user@example.com", startedAt)).toBe(900);
-    expect(limiter.check(" USER@example.com ", startedAt)).toBe(900);
-    expect(limiter.check("other@example.com", startedAt)).toBe(0);
-    expect(limiter.check("user@example.com", startedAt + LOGIN_WINDOW_MS - 1)).toBe(1);
-    expect(limiter.check("user@example.com", startedAt + LOGIN_WINDOW_MS)).toBe(0);
-    limiter.recordFailure("user@example.com", startedAt + LOGIN_WINDOW_MS);
-    expect(limiter.check("user@example.com", startedAt + LOGIN_WINDOW_MS)).toBe(0);
-  });
-
-  it("clears the window on success", () => {
-    const limiter = createLoginRateLimiter();
-    for (let attempt = 0; attempt < LOGIN_MAX_FAILURES; attempt += 1) {
-      limiter.recordFailure("user@example.com", 0);
-    }
-    expect(limiter.check("user@example.com", 0)).toBeGreaterThan(0);
-    limiter.recordSuccess("User@Example.com");
-    expect(limiter.check("user@example.com", 0)).toBe(0);
-    limiter.recordSuccess("nobody@example.com");
-  });
-
-  it("bounds the number of tracked emails by evicting the oldest", () => {
-    const limiter = createLoginRateLimiter();
-    for (let index = 0; index < LOGIN_MAX_ENTRIES; index += 1) {
-      limiter.recordFailure(`user-${index}@example.com`, 0);
-    }
-    limiter.recordFailure("new@example.com", 0);
-    for (let attempt = 0; attempt < LOGIN_MAX_FAILURES - 1; attempt += 1) {
-      limiter.recordFailure("user-0@example.com", 0);
-    }
-    expect(limiter.check("user-0@example.com", 0)).toBe(0);
-    expect(limiter.check("new@example.com", 0)).toBe(0);
-  });
-});
-
 describe("login rate limiting", () => {
   it("answers 429 with Retry-After after five failed attempts for one email", async () => {
     const app = makeApp();
-    for (let attempt = 0; attempt < LOGIN_MAX_FAILURES; attempt += 1) {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
       const response = await call(app, "POST", "/api/login", {
         body: { email: "librarian@library.example", password: "wrong" },
       });
@@ -77,7 +29,7 @@ describe("login rate limiting", () => {
   it("clears the failure window after a successful login", async () => {
     const app = makeApp();
     for (let round = 0; round < 2; round += 1) {
-      for (let attempt = 0; attempt < LOGIN_MAX_FAILURES - 1; attempt += 1) {
+      for (let attempt = 0; attempt < 5 - 1; attempt += 1) {
         const response = await call(app, "POST", "/api/login", {
           body: { email: "librarian@library.example", password: "wrong" },
         });
