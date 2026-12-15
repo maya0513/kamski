@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
 import autocannon from "autocannon";
-import { measurementHeader, round, startApp, waitForOk, type RunningApp } from "./shared.ts";
+import {
+  assertBuilt,
+  measurementHeader,
+  round,
+  startApp,
+  waitForApp,
+  type RunningApp,
+} from "./shared.ts";
 
 const PORT = 8941;
 const CONNECTIONS = 20;
@@ -30,7 +37,7 @@ async function measureColdStart(): Promise<void> {
     const started = performance.now();
     const app = startApp("halls", "start", PORT);
     try {
-      await waitForOk(`${app.origin}/api/halls`, 30_000);
+      await waitForApp(app, `${app.origin}/api/halls`, 30_000);
       samples.push(performance.now() - started);
     } finally {
       await app.stop();
@@ -66,10 +73,11 @@ console.log(
 console.log(
   "prerequisite: packages built and the halls app built (kamski build in dogfooding/halls)",
 );
+assertBuilt("halls");
 await measureColdStart();
 const app = startApp("halls", "start", PORT);
 try {
-  await waitForOk(`${app.origin}/api/halls`, 30_000);
+  await waitForApp(app, `${app.origin}/api/halls`, 30_000);
   for (const key of ["status", "api", "api", "status"] as const) {
     const target = TARGETS[key];
     const url = `${app.origin}${target.path}`;

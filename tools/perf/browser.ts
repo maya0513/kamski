@@ -3,7 +3,17 @@ import { createServer } from "node:http";
 import { stripTypeScriptTypes } from "node:module";
 import { join } from "node:path";
 import { chromium, type Browser } from "@playwright/test";
-import { measurementHeader, median, rootDir, round, sleep, startApp, waitForOk } from "./shared.ts";
+import {
+  assertBuilt,
+  measurementHeader,
+  median,
+  rootDir,
+  round,
+  sleep,
+  startApp,
+  waitForApp,
+  waitForOk,
+} from "./shared.ts";
 
 const HALLS_PORT = 8931;
 const DEV_PORT = 8932;
@@ -40,9 +50,10 @@ async function startModuleServer(): Promise<{ origin: string; stop(): Promise<vo
 }
 
 async function measureHalls(browser: Browser): Promise<void> {
+  assertBuilt("halls");
   const app = startApp("halls", "start", HALLS_PORT);
   try {
-    await waitForOk(`${app.origin}/app/halls`, 30_000);
+    await waitForApp(app, `${app.origin}/app/halls`, 30_000);
     const initial: number[] = [];
     for (let i = 0; i < 7; i += 1) {
       const context = await browser.newContext();

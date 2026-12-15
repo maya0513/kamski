@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { cpus } from "node:os";
 import { join } from "node:path";
 
@@ -99,4 +100,23 @@ export function startApp(app: string, command: "dev" | "start", port: number): R
       await exited;
     },
   };
+}
+
+export function assertBuilt(app: string): void {
+  const manifest = join(rootDir, "dogfooding", app, ".kamski", "build-manifest.json");
+  if (!existsSync(manifest)) {
+    throw new Error(
+      `${app} has no usable build output; run kamski build in dogfooding/${app} first ` +
+        `(a dev-server run replaces the build state, so rebuild after the HMR measurement)`,
+    );
+  }
+}
+
+export async function waitForApp(app: RunningApp, url: string, timeoutMs: number): Promise<void> {
+  const exited = new Promise<never>((_resolve, reject) => {
+    app.child.once("exit", (code) =>
+      reject(new Error(`server exited with ${code} before ${url} answered`)),
+    );
+  });
+  await Promise.race([waitForOk(url, timeoutMs), exited]);
 }

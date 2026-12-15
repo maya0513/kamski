@@ -16,7 +16,9 @@ its source and conditions. The scripts run on the development machine against a 
   alternate-link rewriting, and `history.replaceState`), which the script serves transpiled
   from source into a Chromium page. `pnpm perf:browser -- --hmr` adds the dev-server HMR
   measurement, which edits the halls login heading, times the updated DOM, and restores the
-  file byte for byte.
+  file byte for byte. A dev-server run replaces the app's build state, so a `kamski build` in
+  `dogfooding/halls` comes before the start-based measurements again after an HMR run; the
+  scripts check for the build manifest and say so when it is missing.
 - `pnpm perf:http` measures the halls app served by `kamski start` with autocannon: cold start
   to the first response, then `GET /status` (a server page, a page-cache hit after warm-up)
   and `GET /api/halls` (a JSON endpoint) at 20 connections, with a 2-second warm-up run
