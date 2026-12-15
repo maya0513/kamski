@@ -8,6 +8,14 @@ interface CacheEntry<T> {
 
 export const MAX_PAGE_CACHE_BYTES = 32 * 1024 * 1024;
 
+export const MAX_TAG_GENERATIONS = 4096;
+
+export const TAG_GENERATION_EPOCH_SCALE = 2 ** 32;
+
+export function tagGenerationValue(epoch: number, count: number): number {
+  return epoch * TAG_GENERATION_EPOCH_SCALE + count;
+}
+
 const NO_TAGS: readonly string[] = [];
 
 function defaultSizeOf(value: unknown): number {
@@ -21,6 +29,7 @@ function sameTags(a: readonly string[], b: readonly string[]): boolean {
 export class PageCache<T> {
   private readonly entries = new Map<string, CacheEntry<T>>();
   private readonly generations = new Map<string, number>();
+  private generationEpoch = 0;
   private readonly keysByTag = new Map<string, Set<string>>();
   private readonly maxEntries: number;
   private readonly maxBytes: number;
@@ -106,7 +115,9 @@ export class PageCache<T> {
   }
 
   public tagGenerations(tags: readonly string[]): number[] {
-    return tags.map((tag) => this.generations.get(tag) ?? 0);
+    return tags.map((tag) =>
+      tagGenerationValue(this.generationEpoch, this.generations.get(tag) ?? 0),
+    );
   }
 
   public set(
@@ -123,7 +134,11 @@ export class PageCache<T> {
     const snapshot = options.tagGenerations;
     if (
       snapshot !== undefined &&
-      options.tags.some((tag, index) => (this.generations.get(tag) ?? 0) !== snapshot[index])
+      options.tags.some(
+        (tag, index) =>
+          tagGenerationValue(this.generationEpoch, this.generations.get(tag) ?? 0) !==
+          snapshot[index],
+      )
     ) {
       return;
     }
@@ -180,6 +195,10 @@ export class PageCache<T> {
 
   public invalidateTags(tags: readonly string[]): void {
     for (const tag of tags.length <= 1 ? tags : new Set(tags)) {
+      if (!this.generations.has(tag) && this.generations.size >= MAX_TAG_GENERATIONS) {
+        this.generationEpoch += 1;
+        this.generations.clear();
+      }
       this.generations.set(tag, (this.generations.get(tag) ?? 0) + 1);
     }
     for (const tag of tags) {

@@ -58,7 +58,10 @@ describe("createKvPageCacheStore", () => {
       value: JSON.stringify(["ghost"]),
     });
     await store.invalidateTags(["stale"]);
-    expect([...entries.keys()]).toEqual(["page-cache:generation:stale"]);
+    expect([...entries.keys()]).toEqual([
+      "page-cache:generation-count",
+      "page-cache:generation:stale",
+    ]);
     expect(entries.get("page-cache:generation:stale")?.value).toBe("1");
   });
 
@@ -82,6 +85,7 @@ describe("createKvPageCacheStore", () => {
     await expect(store.get("badshape")).resolves.toBeUndefined();
     await store.invalidateTags(["broken", "scalar", "baditems"]);
     expect([...entries.keys()].toSorted()).toEqual([
+      "page-cache:generation-count",
       "page-cache:generation:baditems",
       "page-cache:generation:broken",
       "page-cache:generation:scalar",
@@ -167,7 +171,7 @@ describe("createSqlitePageCacheStore persistence", () => {
           check
             .prepare("SELECT version FROM kamski_schema_versions WHERE name = ?")
             .get("page_cache")?.version,
-        ).toBe(3);
+        ).toBe(4);
       } finally {
         check.close();
       }
@@ -208,7 +212,7 @@ describe("createSqlitePageCacheStore persistence", () => {
     db.prepare("UPDATE kamski_schema_versions SET version = 99 WHERE name = ?").run("page_cache");
     db.close();
     expect(() => createSqlitePageCacheStore({ path: temp.path })).toThrow(
-      'kamski sqlite schema "page_cache" is at version 99, newer than the supported version 3',
+      'kamski sqlite schema "page_cache" is at version 99, newer than the supported version 4',
     );
     const db2 = new DatabaseSync(temp.path);
     db2

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { CachedPage, PageCacheStore } from "../src/index.ts";
+import { MAX_TAG_GENERATIONS, TAG_GENERATION_EPOCH_SCALE } from "../src/internal.ts";
 
 export function cachedPage(title: string): CachedPage {
   return {
@@ -12,6 +13,64 @@ export function cachedPage(title: string): CachedPage {
 export interface PageCacheStoreHandle {
   cleanup(): void;
   store: PageCacheStore;
+}
+
+function generationResetTest(getHandle: () => PageCacheStoreHandle): void {
+  it("resets tag generations in bulk past the tracked-tag bound", async () => {
+    const { store } = getHandle();
+    await store.set("a", cachedPage("one"), { tags: ["book:dune"], ttlMs: 60_000 });
+    const stale = await store.tagGenerations?.(["book:dune", "book:other"]);
+    const entityTags = Array.from(
+      { length: MAX_TAG_GENERATIONS },
+      (_value, index) => `book:${index}`,
+    );
+    await store.invalidateTags(entityTags);
+    await expect(store.tagGenerations?.(["book:0"])).resolves.toEqual([1]);
+    await store.invalidateTags(["book:overflow"]);
+    await expect(store.tagGenerations?.(["book:0", "book:overflow", "book:dune"])).resolves.toEqual(
+      [TAG_GENERATION_EPOCH_SCALE, TAG_GENERATION_EPOCH_SCALE + 1, TAG_GENERATION_EPOCH_SCALE],
+    );
+    await store.set("b", cachedPage("stale"), {
+      tagGenerations: stale,
+      tags: ["book:dune", "book:other"],
+      ttlMs: 60_000,
+    });
+    await expect(store.get("b")).resolves.toBeUndefined();
+    const fresh = await store.tagGenerations?.(["book:dune"]);
+    await store.set("b", cachedPage("fresh"), {
+      tagGenerations: fresh,
+      tags: ["book:dune"],
+      ttlMs: 60_000,
+    });
+    await expect(store.get("b")).resolves.toEqual(cachedPage("fresh"));
+    await store.invalidateTags(["book:dune"]);
+    await expect(store.get("b")).resolves.toBeUndefined();
+    await expect(store.tagGenerations?.(["book:dune"])).resolves.toEqual([
+      TAG_GENERATION_EPOCH_SCALE + 1,
+    ]);
+  });
+}
+
+function generationBulkResetTest(getHandle: () => PageCacheStoreHandle): void {
+  it("resets within one invalidation that names more tags than the bound", async () => {
+    const { store } = getHandle();
+    const entityTags = Array.from(
+      { length: MAX_TAG_GENERATIONS + 2 },
+      (_value, index) => `book:${index}`,
+    );
+    await store.invalidateTags(entityTags);
+    await expect(
+      store.tagGenerations?.([
+        "book:0",
+        `book:${MAX_TAG_GENERATIONS}`,
+        `book:${MAX_TAG_GENERATIONS + 1}`,
+      ]),
+    ).resolves.toEqual([
+      TAG_GENERATION_EPOCH_SCALE,
+      TAG_GENERATION_EPOCH_SCALE + 1,
+      TAG_GENERATION_EPOCH_SCALE + 1,
+    ]);
+  });
 }
 
 export function describePageCacheStoreContract(
@@ -139,6 +198,9 @@ export function describePageCacheStoreContract(
       await store.set("a", cachedPage("one"), { tagGenerations: [], tags: [], ttlMs: 60_000 });
       await expect(store.get("a")).resolves.toEqual(cachedPage("one"));
     });
+
+    generationResetTest(() => handle);
+    generationBulkResetTest(() => handle);
 
     it("refuses generation snapshots that do not align with the tags", async () => {
       const { store } = handle;

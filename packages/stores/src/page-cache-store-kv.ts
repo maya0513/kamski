@@ -1,6 +1,9 @@
 import type { KvNamespaceLike } from "@kamski-js/core";
 import {
   assertTagGenerations,
+  MAX_TAG_GENERATIONS,
+  TAG_GENERATION_EPOCH_SCALE,
+  tagGenerationValue,
   validateCachedPage,
   type CachedPage,
   type PageCacheSetOptions,
@@ -13,10 +16,40 @@ export interface KvPageCacheStoreOptions {
 
 const MIN_EXPIRATION_TTL_SECONDS = 60;
 
+const GENERATION_EXPIRATION_TTL_SECONDS = 90 * 24 * 3600;
+
 interface Envelope {
   value: CachedPage;
   expiresAt: number;
   tags: string[];
+}
+
+async function readCounter(kv: KvNamespaceLike, key: string): Promise<number> {
+  const raw = await kv.get(key);
+  if (raw === null) {
+    return 0;
+  }
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 0) {
+    await kv.delete(key);
+    return 0;
+  }
+  return value;
+}
+
+async function readGeneration(kv: KvNamespaceLike, key: string, epoch: number): Promise<number> {
+  const raw = await kv.get(key);
+  if (raw === null) {
+    return tagGenerationValue(epoch, 0);
+  }
+  const generation = Number(raw);
+  if (!Number.isInteger(generation) || generation < 0) {
+    await kv.delete(key);
+    return tagGenerationValue(epoch, 0);
+  }
+  return Math.floor(generation / TAG_GENERATION_EPOCH_SCALE) === epoch
+    ? generation
+    : tagGenerationValue(epoch, 0);
 }
 
 export function createKvPageCacheStore(
@@ -27,19 +60,8 @@ export function createKvPageCacheStore(
   const entryKey = (key: string): string => `${prefix}entry:${key}`;
   const tagKey = (tag: string): string => `${prefix}tag:${tag}`;
   const generationKey = (tag: string): string => `${prefix}generation:${tag}`;
-
-  const readGeneration = async (tag: string): Promise<number> => {
-    const raw = await kv.get(generationKey(tag));
-    if (raw === null) {
-      return 0;
-    }
-    const generation = Number(raw);
-    if (!Number.isInteger(generation) || generation < 0) {
-      await kv.delete(generationKey(tag));
-      return 0;
-    }
-    return generation;
-  };
+  const epochKey = `${prefix}generation-epoch`;
+  const countKey = `${prefix}generation-count`;
 
   const readEnvelope = async (key: string): Promise<Envelope | undefined> => {
     const raw = await kv.get(entryKey(key));
@@ -81,8 +103,24 @@ export function createKvPageCacheStore(
       return envelope?.value;
     },
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
+      let epoch = await readCounter(kv, epochKey),
+        tracked = await readCounter(kv, countKey);
       for (const tag of new Set(tags)) {
-        await kv.put(generationKey(tag), String((await readGeneration(tag)) + 1));
+        const current = await readGeneration(kv, generationKey(tag), epoch);
+        let next = current + 1;
+        if (current === tagGenerationValue(epoch, 0)) {
+          if (tracked >= MAX_TAG_GENERATIONS) {
+            epoch += 1;
+            tracked = 0;
+            await kv.put(epochKey, String(epoch));
+          }
+          tracked += 1;
+          await kv.put(countKey, String(tracked));
+          next = tagGenerationValue(epoch, 1);
+        }
+        await kv.put(generationKey(tag), String(next), {
+          expirationTtl: GENERATION_EXPIRATION_TTL_SECONDS,
+        });
       }
       for (const tag of tags) {
         const keys = await readTagIndex(tag);
@@ -99,8 +137,9 @@ export function createKvPageCacheStore(
       assertTagGenerations(setOptions.tags, setOptions.tagGenerations);
       const snapshot = setOptions.tagGenerations;
       if (snapshot !== undefined) {
+        const epoch = await readCounter(kv, epochKey);
         for (const [index, tag] of setOptions.tags.entries()) {
-          if ((await readGeneration(tag)) !== snapshot[index]) {
+          if ((await readGeneration(kv, generationKey(tag), epoch)) !== snapshot[index]) {
             return;
           }
         }
@@ -133,9 +172,10 @@ export function createKvPageCacheStore(
       }
     },
     tagGenerations: async (tags: readonly string[]): Promise<number[]> => {
-      const generations: number[] = [];
+      const epoch = await readCounter(kv, epochKey),
+        generations: number[] = [];
       for (const tag of tags) {
-        generations.push(await readGeneration(tag));
+        generations.push(await readGeneration(kv, generationKey(tag), epoch));
       }
       return generations;
     },

@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
 import type { D1DatabaseLike, KvNamespaceLike } from "@kamski-js/core";
 import { createMemoryPageCacheStore, type PageCacheStore } from "../src/index.ts";
-import { createPrefixedPageCacheStore } from "../src/internal.ts";
+import { createPrefixedPageCacheStore, TAG_GENERATION_EPOCH_SCALE } from "../src/internal.ts";
 import { createD1PageCacheStore } from "../src/d1.ts";
 import { createKvPageCacheStore } from "../src/kv.ts";
 
@@ -121,5 +121,100 @@ describe("page cache tag generations with unreadable stored values", () => {
     await expect(store.tagGenerations?.(["numbers"])).resolves.toEqual([0]);
     await store.invalidateTags(["numbers"]);
     await expect(store.tagGenerations?.(["numbers"])).resolves.toEqual([1]);
+  });
+});
+
+describe("page cache tag generation epochs with stored epoch records", () => {
+  it("reads an unreadable kv epoch and count as zero and expires generation keys", async () => {
+    const entries = new Map<string, { expirationTtl: number | undefined; value: string }>([
+        ["page-cache:generation-epoch", { expirationTtl: undefined, value: "one" }],
+        ["page-cache:generation-count", { expirationTtl: undefined, value: "-1" }],
+      ]),
+      kv: KvNamespaceLike = {
+        delete: async (key: string): Promise<void> => {
+          entries.delete(key);
+        },
+        get: async (key: string): Promise<string | null> => entries.get(key)?.value ?? null,
+        put: async (
+          key: string,
+          value: string,
+          options?: { expirationTtl?: number },
+        ): Promise<void> => {
+          entries.set(key, { expirationTtl: options?.expirationTtl, value });
+        },
+      },
+      store = createKvPageCacheStore(kv);
+    await expect(store.tagGenerations?.(["numbers"])).resolves.toEqual([0]);
+    expect(entries.has("page-cache:generation-epoch")).toBe(false);
+    await store.invalidateTags(["numbers"]);
+    await store.invalidateTags(["numbers"]);
+    await expect(store.tagGenerations?.(["numbers"])).resolves.toEqual([2]);
+    expect(entries.get("page-cache:generation-count")?.value).toBe("1");
+    expect(entries.get("page-cache:generation:numbers")).toEqual({
+      expirationTtl: 90 * 24 * 3600,
+      value: "2",
+    });
+    entries.set("page-cache:generation-epoch", { expirationTtl: undefined, value: "1" });
+    await expect(store.tagGenerations?.(["numbers"])).resolves.toEqual([
+      TAG_GENERATION_EPOCH_SCALE,
+    ]);
+    await store.invalidateTags(["numbers"]);
+    await expect(store.tagGenerations?.(["numbers"])).resolves.toEqual([
+      TAG_GENERATION_EPOCH_SCALE + 1,
+    ]);
+  });
+
+  it("reads a stored d1 epoch and discards snapshots from earlier epochs", async () => {
+    const compat = createD1Compat(),
+      store = createD1PageCacheStore(compat.db);
+    await store.set("seed", cachedPage("seed"), { tags: [], ttlMs: 60_000 });
+    compat.raw
+      .prepare("INSERT INTO page_cache_tag_generation_epoch (id, epoch) VALUES (1, ?)")
+      .run("one");
+    await expect(store.tagGenerations?.(["numbers"])).resolves.toEqual([0]);
+    compat.raw.prepare("UPDATE page_cache_tag_generation_epoch SET epoch = 2 WHERE id = 1").run();
+    await expect(store.tagGenerations?.(["numbers"])).resolves.toEqual([
+      2 * TAG_GENERATION_EPOCH_SCALE,
+    ]);
+    await store.set("a", cachedPage("stale"), {
+      tagGenerations: [0],
+      tags: ["numbers"],
+      ttlMs: 60_000,
+    });
+    await expect(store.get("a")).resolves.toBeUndefined();
+    await store.set("a", cachedPage("fresh"), {
+      tagGenerations: [2 * TAG_GENERATION_EPOCH_SCALE],
+      tags: ["numbers"],
+      ttlMs: 60_000,
+    });
+    await expect(store.get("a")).resolves.toEqual(cachedPage("fresh"));
+    compat.close();
+  });
+
+  it("reads a stored sqlite epoch and discards snapshots from earlier epochs", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kamski-epoch-")),
+      path = join(dir, "cache.db"),
+      store = createSqlitePageCacheStore({ path });
+    try {
+      const raw = new DatabaseSync(path);
+      raw.prepare("INSERT INTO page_cache_tag_generation_epoch (id, epoch) VALUES (1, ?)").run(-1);
+      raw.close();
+      await expect(store.tagGenerations?.(["numbers"])).resolves.toEqual([0]);
+      const raw2 = new DatabaseSync(path);
+      raw2.prepare("UPDATE page_cache_tag_generation_epoch SET epoch = 2 WHERE id = 1").run();
+      raw2.close();
+      await expect(store.tagGenerations?.(["numbers"])).resolves.toEqual([
+        2 * TAG_GENERATION_EPOCH_SCALE,
+      ]);
+      await store.set("a", cachedPage("stale"), {
+        tagGenerations: [0],
+        tags: ["numbers"],
+        ttlMs: 60_000,
+      });
+      await expect(store.get("a")).resolves.toBeUndefined();
+    } finally {
+      store.close();
+      rmSync(dir, { force: true, recursive: true });
+    }
   });
 });

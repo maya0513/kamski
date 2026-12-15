@@ -2,6 +2,8 @@ import { ExpiryTracker } from "./expiry-tracker.ts";
 import {
   assertTagGenerations,
   decodeCachedPageRow,
+  MAX_TAG_GENERATIONS,
+  tagGenerationValue,
   type CachedPage,
   type PageCacheSetOptions,
   type PageCacheStore,
@@ -28,6 +30,9 @@ export function createSqlitePageCacheStore(
     ["CREATE INDEX IF NOT EXISTS page_cache_expires_at ON page_cache (expires_at)"],
     [
       "CREATE TABLE IF NOT EXISTS page_cache_tag_generations (tag TEXT PRIMARY KEY, generation INTEGER NOT NULL)",
+    ],
+    [
+      "CREATE TABLE IF NOT EXISTS page_cache_tag_generation_epoch (id INTEGER PRIMARY KEY, epoch INTEGER NOT NULL)",
     ],
   ]);
   driver.exec("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)");
@@ -56,10 +61,20 @@ export function createSqlitePageCacheStore(
     ),
     bumpGeneration = driver.prepare(
       "INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, 1) ON CONFLICT(tag) DO UPDATE SET generation = generation + 1",
-    );
-  const generationOf = (tag: string): number => {
+    ),
+    selectEpoch = driver.prepare("SELECT epoch FROM page_cache_tag_generation_epoch WHERE id = 1"),
+    upsertEpoch = driver.prepare(
+      "INSERT INTO page_cache_tag_generation_epoch (id, epoch) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET epoch = excluded.epoch",
+    ),
+    clearGenerations = driver.prepare("DELETE FROM page_cache_tag_generations"),
+    countGenerations = driver.prepare("SELECT COUNT(*) AS count FROM page_cache_tag_generations");
+  const epochOf = (): number => {
+    const epoch = selectEpoch.get()?.epoch;
+    return typeof epoch === "number" && Number.isInteger(epoch) && epoch >= 0 ? epoch : 0;
+  };
+  const generationOf = (epoch: number, tag: string): number => {
     const generation = selectGeneration.get(tag)?.generation;
-    return typeof generation === "number" ? generation : 0;
+    return tagGenerationValue(epoch, typeof generation === "number" ? generation : 0);
   };
   const tracker = new ExpiryTracker();
   tracker.reset(earliestExpiry.get()?.earliest);
@@ -86,7 +101,18 @@ export function createSqlitePageCacheStore(
     },
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
       driver.transact(() => {
+        let epoch = epochOf(),
+          tracked = Number(countGenerations.get()?.count);
         for (const tag of new Set(tags)) {
+          if (selectGeneration.get(tag) === undefined) {
+            if (tracked >= MAX_TAG_GENERATIONS) {
+              epoch += 1;
+              upsertEpoch.run(epoch);
+              clearGenerations.run();
+              tracked = 0;
+            }
+            tracked += 1;
+          }
           bumpGeneration.run(tag);
         }
         for (const tag of tags) {
@@ -108,7 +134,7 @@ export function createSqlitePageCacheStore(
         }
         if (
           snapshot === undefined ||
-          setOptions.tags.every((tag, index) => generationOf(tag) === snapshot[index])
+          setOptions.tags.every((tag, index) => generationOf(epochOf(), tag) === snapshot[index])
         ) {
           upsert.run(key, JSON.stringify(value), now + setOptions.ttlMs);
           removeTags.run(key);
@@ -126,7 +152,9 @@ export function createSqlitePageCacheStore(
         tracker.observe(now + setOptions.ttlMs);
       }
     },
-    tagGenerations: async (tags: readonly string[]): Promise<number[]> =>
-      tags.map((tag) => generationOf(tag)),
+    tagGenerations: async (tags: readonly string[]): Promise<number[]> => {
+      const epoch = epochOf();
+      return tags.map((tag) => generationOf(epoch, tag));
+    },
   };
 }

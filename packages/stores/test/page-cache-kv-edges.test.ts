@@ -166,6 +166,8 @@ describe("createKvPageCacheStore awaiting kv operations", () => {
     gated.release();
     await expectPending(invalidating);
     gated.release();
+    await expectPending(invalidating);
+    gated.release();
     await invalidating;
     expect(gated.entries.has("page-cache:entry:b")).toBe(false);
     expect(gated.entries.has("page-cache:tag:old")).toBe(false);
@@ -194,8 +196,13 @@ describe("createKvPageCacheStore awaiting kv operations", () => {
     gated.release();
     await expectPending(invalidating);
     gated.release();
+    await expectPending(invalidating);
+    gated.release();
     await invalidating;
-    expect([...gated.entries.keys()]).toEqual(["page-cache:generation:broken"]);
+    expect([...gated.entries.keys()]).toEqual([
+      "page-cache:generation-count",
+      "page-cache:generation:broken",
+    ]);
   });
 
   it("waits for an operation even when later operations are fast", async () => {
