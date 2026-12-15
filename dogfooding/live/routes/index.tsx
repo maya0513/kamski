@@ -6,6 +6,7 @@ import DisplayNameForm from "../islands/DisplayNameForm.tsx";
 import NoticePanel from "../islands/NoticePanel.tsx";
 import StaticNote from "../islands/StaticNote.tsx";
 import type { AppCtx } from "../kamski.server.ts";
+import { sleep } from "../lib/delay.ts";
 
 export const page = definePage({
   render: "server",
@@ -24,12 +25,6 @@ export interface BoardProps {
   displayName: string;
   openTasks: number;
   zoneCount: number;
-}
-
-async function sleep(ms: number): Promise<void> {
-  await new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
 }
 
 export async function SpotterSection() {

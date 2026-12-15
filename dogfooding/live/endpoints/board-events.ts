@@ -3,6 +3,7 @@ import { v } from "@kamski-js/validation";
 import { boardUpdates } from "../server/data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import { parseLastEventId, resumeFrom, resumeHeaders, streamError } from "../server/resume.ts";
+import { sleep } from "../lib/delay.ts";
 
 const update = v.object({
   message: v.string(),
@@ -12,12 +13,6 @@ const update = v.object({
 });
 
 const status = v.object({ openTasks: v.number(), seq: v.number(), when: v.string() });
-
-async function sleep(ms: number): Promise<void> {
-  await new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
 
 export default defineEndpoint(
   {

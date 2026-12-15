@@ -2,6 +2,7 @@ import { defineEndpoint, sse } from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
 import { channelMessages } from "../server/data.ts";
 import { parseLastEventId, resumeFrom, resumeHeaders, streamError } from "../server/resume.ts";
+import { sleep } from "../lib/delay.ts";
 
 const message = v.object({
   channel: v.string(),
@@ -11,12 +12,6 @@ const message = v.object({
 });
 
 const heartbeat = v.object({ channel: v.string(), seq: v.number(), text: v.string() });
-
-async function sleep(ms: number): Promise<void> {
-  await new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
 
 export default defineEndpoint(
   {
