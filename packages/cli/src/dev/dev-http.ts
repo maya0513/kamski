@@ -181,7 +181,7 @@ async function handleBuiltRequest(options: {
     entry: state.module,
     errorResponse: async (error) => {
       const answered = await errorResponse({
-        accept: request.headers.get("accept") ?? undefined,
+        accept: request.headers.get("accept"),
         error,
         loaderSrc,
         pathname,
@@ -356,7 +356,7 @@ async function handleRequest(args: {
         stack: ctx.status.stack,
         title: "Build failed",
       },
-      req.headers.accept,
+      req.headers.accept ?? null,
     ),
   );
 }
@@ -376,9 +376,9 @@ async function sendError(args: {
   const state = "state" in ctx.status ? ctx.status.state : null;
   let response =
     state === null
-      ? devErrorResponse(devErrorInfo("Dev server error", error), req.headers.accept)
+      ? devErrorResponse(devErrorInfo("Dev server error", error), req.headers.accept ?? null)
       : await errorResponse({
-          accept: req.headers.accept,
+          accept: req.headers.accept ?? null,
           error,
           loaderSrc: devLoaderSrc(ctx),
           state,

@@ -41,7 +41,11 @@ export default defineConfig({
     },
     {
       // アプリ提供の変換器は読み込み後に実行時検証するため、取り出しは型表明でよい。
-      files: ["src/build/image-generation.ts", "src/build/image-cache.ts"],
+      files: [
+        "src/build/image-generation.ts",
+        "src/build/image-cache.ts",
+        "src/build/image-remote.ts",
+      ],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",

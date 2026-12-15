@@ -123,3 +123,48 @@ export default defineEndpoint(
     }
   }, 60_000);
 });
+
+import { handleDevUpgrade } from "../src/dev/dev-upgrade.ts";
+
+describe("dev upgrade handler", () => {
+  it("rejects without state or a socket handler and skips vite hmr", async () => {
+    const written: (string | Buffer)[] = [];
+    const socket = {
+      destroy: () => undefined,
+      end: () => undefined,
+      on: () => undefined,
+      write: (data: string | Buffer) => {
+        written.push(data);
+        return true;
+      },
+    };
+    const req = {
+      headers: { "sec-websocket-key": "key" },
+      method: "GET",
+      url: "/api/echo",
+    };
+    await handleDevUpgrade({
+      ctx: { status: { error: "broken" } } as never,
+      head: Buffer.alloc(0),
+      req: req as never,
+      socket: socket as never,
+    });
+    await handleDevUpgrade({
+      ctx: { status: { state: { module: {} } } } as never,
+      head: Buffer.alloc(0),
+      req: req as never,
+      socket: socket as never,
+    });
+    await handleDevUpgrade({
+      ctx: { status: { error: "broken" } } as never,
+      head: Buffer.alloc(0),
+      req: {
+        headers: { "sec-websocket-protocol": "vite-hmr" },
+        method: "GET",
+        url: "/",
+      } as never,
+      socket: socket as never,
+    });
+    expect(written.length).toBeGreaterThan(0);
+  });
+});

@@ -34,11 +34,11 @@ export function devErrorHtml(info: DevErrorInfo): string {
   ].join("\n");
 }
 
-export function wantsHtml(accept: string | undefined): boolean {
-  return accept === undefined || accept.includes("text/html") || accept.includes("*/*");
+export function wantsHtml(accept: string | null): boolean {
+  return accept === null || accept.includes("text/html") || accept.includes("*/*");
 }
 
-export function devErrorResponse(info: DevErrorInfo, accept: string | undefined): Response {
+export function devErrorResponse(info: DevErrorInfo, accept: string | null): Response {
   if (!wantsHtml(accept)) {
     return new Response(`${info.title}: ${info.message}`, {
       headers: {
