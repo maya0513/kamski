@@ -62,22 +62,23 @@ export function searchEntries<Entry extends SearchableEntry>(
   if (terms.length === 0 || fields.length === 0) {
     return [];
   }
-  const phrase = terms.join(" ");
+  const single = terms.length === 1;
+  const phrase = single ? "" : terms.join(" ");
   const results: RankedResult<Entry>[] = [];
   for (const entry of entries) {
     let score = 0;
-    let phraseMatch = false;
-    const matched = new Set<string>();
-    for (const [index, field] of fields.entries()) {
+    let phraseMatch = single;
+    const matched = single ? null : new Set<string>();
+    for (let index = 0; index < fields.length; index += 1) {
       const weight = fields.length - index;
-      const text = normalizedFieldText(entry, field);
-      if (text.includes(phrase)) {
+      const text = normalizedFieldText(entry, fields[index] as string);
+      if (!single && text.includes(phrase)) {
         phraseMatch = true;
       }
       for (const term of terms) {
         let at = text.indexOf(term);
         if (at !== -1) {
-          matched.add(term);
+          matched?.add(term);
         }
         while (at !== -1) {
           score += weight;
@@ -86,7 +87,12 @@ export function searchEntries<Entry extends SearchableEntry>(
       }
     }
     if (score > 0) {
-      results.push({ entry, matchedTerms: matched.size, phraseMatch, score });
+      results.push({
+        entry,
+        matchedTerms: single ? 1 : (matched as Set<string>).size,
+        phraseMatch,
+        score,
+      });
     }
   }
   return results
