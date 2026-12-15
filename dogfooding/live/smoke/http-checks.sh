@@ -31,6 +31,18 @@ report $? "SSE stream emits status events"
 report $? "SSE stream emits more than one update event"
 printf '%s' "$SSE_OUT" | grep -q '"openTasks":14'
 report $? "SSE status event carries the open task count"
+SSE_HEADERS="$(curl -sN --max-time 3 -D - -o /dev/null "$BASE/api/board/events" || true)"
+printf '%s' "$SSE_HEADERS" | grep -qi "^x-live-board-events: dogfooding"
+report $? "SSE stream carries the declared response header"
+printf '%s' "$SSE_HEADERS" | grep -qi "^set-cookie: live_board_events=connected"
+report $? "SSE stream carries the supplied set-cookie"
+ECHO_HEADERS="$(curl -s --max-time 3 -D - -o /dev/null -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" -H "Sec-WebSocket-Version: 13" "$BASE/api/echo" || true)"
+printf '%s' "$ECHO_HEADERS" | grep -q "101"
+report $? "echo socket upgrade answers 101"
+printf '%s' "$ECHO_HEADERS" | grep -qi "^x-live-echo: dogfooding"
+report $? "echo socket upgrade carries the declared response header"
+printf '%s' "$ECHO_HEADERS" | grep -qi "^set-cookie: live_echo=connected"
+report $? "echo socket upgrade carries the supplied set-cookie"
 
 body_has "Three spotters are posted" /
 body_has "The cook roster is unavailable" /

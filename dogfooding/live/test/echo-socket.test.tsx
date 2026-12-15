@@ -62,7 +62,11 @@ describe("echo socket", () => {
         },
       },
     );
-    expect(result).toEqual({ accepted: true });
+    expect(result).toEqual({
+      accepted: true,
+      headers: { "x-live-echo": "dogfooding" },
+      setCookies: ["live_echo=connected; Path=/; SameSite=Lax"],
+    });
     listener?.(JSON.stringify({ text: "hello" }));
     expect(sent).toEqual([
       JSON.stringify({ text: "connected" }),
