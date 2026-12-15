@@ -1,7 +1,7 @@
 {
   "113mi6s99uw": {
     "reason": "等価: query が無い場合、空文字でも変異後の文字列でも埋め込みクエリ判定は偽になる",
-    "where": "src/build/client-boundary.ts:266:30 \"\" -> \"Stryker was here!\""
+    "where": "src/build/client-boundary.ts:275:30 \"\" -> \"Stryker was here!\""
   },
   "11cyhke7yeg": {
     "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
@@ -37,15 +37,15 @@
   },
   "1a26o9t6nfr": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
-    "where": "src/build/client-boundary.ts:241:5 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\./u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\./"
+    "where": "src/build/client-boundary.ts:250:5 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\./u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\./"
   },
   "1aj3unbevv7": {
     "reason": "等価: resolved と entry.path が等しいとき stem も等しく、後段の stem 比較が同じ判定を返す",
-    "where": "src/build/client-boundary.ts:218:7 resolved === entry.path -> false"
+    "where": "src/build/client-boundary.ts:227:7 resolved === entry.path -> false"
   },
   "1ayew6q0zts": {
     "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/build/client-boundary.ts:162:47 [] -> [\"Stryker was here!\"]"
+    "where": "src/build/client-boundary.ts:167:47 [] -> [\"Stryker was here!\"]"
   },
   "1b9x1maayag": {
     "reason": "等価: 行末の CR は stripComment の trimEnd と値側の trim で除かれるため、CR 除去の変異は解析結果を変えない",
@@ -53,7 +53,7 @@
   },
   "1bplu1qg097": {
     "reason": "等価: @kamski-js を含まないパスでは後段のパターンも一致しないため、早期 return の変異は観測できない",
-    "where": "src/build/client-boundary.ts:213:41 { return null; } -> {}"
+    "where": "src/build/client-boundary.ts:222:41 { return null; } -> {}"
   },
   "1f6mh66z89b": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -77,7 +77,7 @@
   },
   "1igfd0ftnus": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
-    "where": "src/build/client-boundary.ts:241:5 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\//u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\//"
+    "where": "src/build/client-boundary.ts:250:5 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\//u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\//"
   },
   "1j4rusntcom": {
     "reason": "等価: async 関数内で await した値をそのまま return しており、await を外しても返る Promise は平坦化されるため観測できる結果は変わらない",
@@ -109,7 +109,7 @@
   },
   "1tbklf72d70": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
-    "where": "src/build/client-boundary.ts:199:19 /\\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/u -> /\\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/"
+    "where": "src/build/client-boundary.ts:208:19 /\\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/u -> /\\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/"
   },
   "1vl4pxf6gkc": {
     "reason": "等価: 行末の CR は stripComment の trimEnd と値側の trim で除かれるため、CR 除去の変異は解析結果を変えない",
@@ -145,7 +145,7 @@
   },
   "22o7n8q63ll": {
     "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/build/client-boundary.ts:162:54 [] -> [\"Stryker was here!\"]"
+    "where": "src/build/client-boundary.ts:167:54 [] -> [\"Stryker was here!\"]"
   },
   "24ihi9v0lre": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
@@ -161,7 +161,7 @@
   },
   "29jyl4iidem": {
     "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/build/client-boundary.ts:350:13 queryAt === -1 -> false"
+    "where": "src/build/client-boundary.ts:356:13 queryAt === -1 -> false"
   },
   "29lvy7i096s": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -169,7 +169,7 @@
   },
   "29rt3xh2enw": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
-    "where": "src/build/client-boundary.ts:200:25 /(?:^|&)(?:raw|url|inline)(?:&|=|$)/u -> /(?:^|&)(?:raw|url|inline)(?:&|=|$)/"
+    "where": "src/build/client-boundary.ts:209:25 /(?:^|&)(?:raw|url|inline)(?:&|=|$)/u -> /(?:^|&)(?:raw|url|inline)(?:&|=|$)/"
   },
   "2awjgjmvwrd": {
     "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
@@ -185,7 +185,7 @@
   },
   "2f03kahu1yl": {
     "reason": "等価: @kamski-js を含まないパスでは後段のパターンも一致しないため、早期 return の変異は観測できない",
-    "where": "src/build/client-boundary.ts:225:7 !resolved.includes(\"@kamski-js\") -> false"
+    "where": "src/build/client-boundary.ts:234:7 !resolved.includes(\"@kamski-js\") -> false"
   },
   "2fh5y3pi3zl": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
@@ -205,7 +205,7 @@
   },
   "2h8cfltpd9": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
-    "where": "src/build/client-boundary.ts:236:7 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//"
+    "where": "src/build/client-boundary.ts:245:7 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//"
   },
   "3jdg32s8g6": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
@@ -213,7 +213,7 @@
   },
   "3y80zk66ci": {
     "reason": "等価: 境界オプションは固定であり、prepared は決定的に再計算できるためキャッシュの有無は観測できない",
-    "where": "src/build/client-boundary.ts:186:5 preparedByOptions.set(options, prepared); -> ;"
+    "where": "src/build/client-boundary.ts:195:5 preparedByOptions.set(options, prepared); -> ;"
   },
   "45snemrfwj": {
     "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
@@ -241,7 +241,7 @@
   },
   "b98ltqeavh": {
     "reason": "等価: @kamski-js を含まないパスでは後段のパターンも一致しないため、早期 return の変異は観測できない",
-    "where": "src/build/client-boundary.ts:225:26 \"@kamski-js\" -> \"\""
+    "where": "src/build/client-boundary.ts:234:26 \"@kamski-js\" -> \"\""
   },
   "dv4alhc8ie": {
     "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
@@ -249,7 +249,7 @@
   },
   "enb6pxr8fd": {
     "reason": "等価: stem は絶対パスにだけ使われ、ドットが無い場合の末尾1文字は拡張子集合に一致せず、ドット位置が1になることもない",
-    "where": "src/build/client-boundary.ts:84:18 -1 -> +1"
+    "where": "src/build/client-boundary.ts:88:18 -1 -> +1"
   },
   "k665kd4bmb": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -269,7 +269,7 @@
   },
   "m8my1ky8ag": {
     "reason": "等価: stem は絶対パスにだけ使われ、ドットが無い場合の末尾1文字は拡張子集合に一致せず、ドット位置が1になることもない",
-    "where": "src/build/client-boundary.ts:84:10 dot !== -1 -> true"
+    "where": "src/build/client-boundary.ts:88:10 dot !== -1 -> true"
   },
   "mjoehkxzwn": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -277,11 +277,11 @@
   },
   "mrxcwwjgaa": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
-    "where": "src/build/client-boundary.ts:241:6 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\/content\\./u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\/content\\./"
+    "where": "src/build/client-boundary.ts:250:6 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\/content\\./u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\/content\\./"
   },
   "ovk2kojy5j": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
-    "where": "src/build/client-boundary.ts:198:18 /^\\.(?:env|dev\\.vars)(?:\\..*)?$/u -> /^\\.(?:env|dev\\.vars)(?:\\..*)?$/"
+    "where": "src/build/client-boundary.ts:207:18 /^\\.(?:env|dev\\.vars)(?:\\..*)?$/u -> /^\\.(?:env|dev\\.vars)(?:\\..*)?$/"
   },
   "pb0fn58b4f": {
     "reason": "等価: catch ブロックを空にしても暗黙に undefined が返り、明示的な return undefined と同じ結果になる",
@@ -301,7 +301,7 @@
   },
   "vidauh28oe": {
     "reason": "等価: 境界オプションは固定であり、prepared は決定的に再計算できるためキャッシュの有無は観測できない",
-    "where": "src/build/client-boundary.ts:169:7 prepared === undefined -> true"
+    "where": "src/build/client-boundary.ts:174:7 prepared === undefined -> true"
   },
   "zj3oeqopbz": {
     "reason": "等価: current が undefined のとき各 description 種別の判定はいずれも一致せず、参照は収集されないため、早期 return の変異は観測できない",
