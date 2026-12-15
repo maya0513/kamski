@@ -57,6 +57,42 @@ function payloadTooLarge(): Response {
   return json(413, { error: "payload_too_large" });
 }
 
+const DRAIN_LIMIT_BYTES = 1_048_576;
+
+const DRAIN_TIMEOUT_MS = 500;
+
+async function drainRemainder(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  limit: number,
+): Promise<void> {
+  const bound = Math.min(limit, DRAIN_LIMIT_BYTES);
+  let drained = 0;
+  for (;;) {
+    const timerState: { timer: ReturnType<typeof setTimeout> | undefined } = { timer: undefined };
+    const step = await Promise.race([
+      reader.read().catch(() => null),
+      new Promise<null>((resolvePromise) => {
+        timerState.timer = setTimeout(() => {
+          resolvePromise(null);
+        }, DRAIN_TIMEOUT_MS);
+      }),
+    ]);
+    clearTimeout(timerState.timer);
+    if (step === null) {
+      await reader.cancel().catch(() => null);
+      return;
+    }
+    if (step.done) {
+      return;
+    }
+    drained += step.value.byteLength;
+    if (drained > bound) {
+      await reader.cancel();
+      return;
+    }
+  }
+}
+
 type CappedBody =
   | { kind: "bytes"; bytes: Uint8Array<ArrayBuffer> }
   | { kind: "exceeded" }
@@ -78,7 +114,7 @@ async function readBodyCapped(request: Request, limit: number): Promise<CappedBo
     }
     total += step.value.byteLength;
     if (total > limit) {
-      await reader.cancel();
+      await drainRemainder(reader, limit);
       return { kind: "exceeded" };
     }
     if (first === null) {
