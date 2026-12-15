@@ -216,6 +216,7 @@ export default defineConfig({
         "src/internal/markdown.ts",
         "src/ts-reset.d.ts",
         "src/client/client.ts",
+        "src/client/client-shared.ts",
         "src/client/api-types.ts",
         "src/routing/runtime-result.ts",
       ],

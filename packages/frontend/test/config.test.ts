@@ -272,6 +272,9 @@ describe("resolveConfig cloudflare", () => {
     expect(() => resolveConfig({ cloudflare: { crons: ["bad"] } })).toThrow(
       "cloudflare.crons entry is invalid",
     );
+    expect(() => resolveConfig({ cloudflare: { crons: [123] } } as never)).toThrow(
+      "cloudflare.crons entry is invalid: cron expression must be a string",
+    );
     expect(() => resolveConfig({ cloudflare: { crons: ["0 * * * *", "0 * * * *"] } })).toThrow(
       "cloudflare.crons contains a duplicate",
     );
