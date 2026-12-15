@@ -45,14 +45,17 @@ export function wireSocket(args: {
     send(message): void {
       const checked = args.send.run(message);
       if (!checked.ok) {
-        args.onError(new TypeError("socket send message failed its declared schema"));
-        socket.close(1011, "internal error");
+        fail(new TypeError("socket send message failed its declared schema"));
         return;
       }
       if (!closed) {
         args.transport.send(JSON.stringify(checked.value));
       }
     },
+  };
+  const fail = (error: unknown): void => {
+    args.onError(error);
+    socket.close(1011, "internal error");
   };
   args.transport.onMessage((text) => {
     const parsed = parseJson(text);
@@ -67,13 +70,9 @@ export function wireSocket(args: {
     }
     for (const listener of messageListeners) {
       try {
-        Promise.resolve(listener(checked.value)).catch((error: unknown) => {
-          args.onError(error);
-          socket.close(1011, "internal error");
-        });
+        Promise.resolve(listener(checked.value)).catch(fail);
       } catch (error) {
-        args.onError(error);
-        socket.close(1011, "internal error");
+        fail(error);
       }
     }
   });
@@ -85,10 +84,7 @@ export function wireSocket(args: {
       }
     }
   });
-  Promise.resolve(args.handler(socket)).catch((error: unknown) => {
-    args.onError(error);
-    socket.close(1011, "internal error");
-  });
+  Promise.resolve(args.handler(socket)).catch(fail);
 }
 
 interface WorkersSocket {

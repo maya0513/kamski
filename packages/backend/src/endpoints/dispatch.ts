@@ -2,16 +2,11 @@ import { readBodyValue } from "./body.ts";
 import { declaredResponse } from "./declared-response.ts";
 import { declarationState, type DeclarationState } from "./declaration-state.ts";
 import { candidatesFromIndex, dispatchIndexFor, type DispatchIndex } from "./dispatch-index.ts";
-import {
-  isWithResponse,
-  json,
-  type Endpoint,
-  type Requirement,
-  type SseOutput,
-} from "./endpoint.ts";
+import { isWithResponse, json, type Endpoint, type SseOutput } from "./endpoint.ts";
 import { appendIssues } from "@kamski-js/validation/internal";
 import {
   applyQueuedSetCookies,
+  assertPositiveInteger,
   applyRequestId,
   hasHookCallbacks,
   type DispatchHooks,
@@ -26,12 +21,14 @@ import {
   splitPath,
   withMutatedHeaders,
 } from "@kamski-js/core/internal";
-import { endpointContext, responseHeadersProblem } from "./declaration-checks.ts";
+import { endpointContext } from "./declaration-checks.ts";
+import { responseHeadersProblem } from "./declaration-checks-headers.ts";
 import { invokeWithRateLimit } from "./rate-limit.ts";
 import { socketResponseFor } from "./socket-dispatch.ts";
+import { declaredHeaders, resolveRequirements, validateInputParts } from "./dispatch-shared.ts";
 import { typedSseResponse, type SseEventValidationError } from "../sse.ts";
 
-import type { Issue, Result, Schema } from "@kamski-js/validation";
+import type { Schema } from "@kamski-js/validation";
 import type { RouteEntry } from "./route-entry.ts";
 
 export type { Segment } from "@kamski-js/core";
@@ -53,11 +50,7 @@ interface RawInput {
   request: Request;
 }
 
-const EMPTY_QUERY: Record<string, string | string[]> = {},
-  EMPTY_DEPS: readonly unknown[] = Object.freeze([]),
-  PARAMS_PATH: readonly string[] = Object.freeze(["params"]),
-  QUERY_PATH: readonly string[] = Object.freeze(["query"]),
-  HEADERS_PATH: readonly string[] = Object.freeze(["headers"]);
+const EMPTY_QUERY: Record<string, string | string[]> = {};
 
 interface EndpointRun {
   arrayKeys: ReadonlySet<string>;
@@ -66,10 +59,6 @@ interface EndpointRun {
   hooks: DispatchHooks | undefined;
   maxBodyBytes: number;
   snapshotState: SnapshotState;
-}
-
-function mergeIssues(issues: Issue[] | null, result: Result<unknown>): Issue[] | null {
-  return result.ok ? issues : appendIssues(issues, result.issues);
 }
 
 function applyDefaultHeaders(headers: Headers, required: boolean): void {
@@ -115,49 +104,24 @@ async function runEndpointChecked(
   if (entry.auth !== endpoint.access.kind || !declarations.ok) {
     return json(403, { error: "forbidden" });
   }
-  const resolved: unknown[] = [];
-  if (endpoint.access.kind === "required") {
-    const values = declarations.hasDeps ? new Map<Requirement<unknown, unknown>>() : null;
-    for (const req of endpoint.access.requires) {
-      let depValues: readonly unknown[] = EMPTY_DEPS;
-      if (values !== null && req.dependsOn.length > 0) {
-        const built: unknown[] = [];
-        for (const dep of req.dependsOn) {
-          built.push(values.get(dep));
-        }
-        depValues = built;
-      }
-      const result = await req.resolve(raw.request, run.ctx, depValues);
-      if (!result.ok) {
-        return result.response;
-      }
-      values?.set(req, result.value);
-      resolved.push(result.value);
-    }
+  const resolvedOutcome = await resolveRequirements({
+    ctx: run.ctx,
+    entry,
+    freshEmptyDeps: false,
+    request: raw.request,
+    trackDeps: declarations.hasDeps,
+  });
+  if ("response" in resolvedOutcome) {
+    return resolvedOutcome.response;
   }
-  const spec = endpoint.input;
-  let issues: Issue[] | null = null;
-  let paramsValue: unknown = {};
-  let queryValue: unknown = {};
-  let headersValue: unknown = {};
-  if (spec.params !== undefined) {
-    const result = spec.params.runAt(raw.params, PARAMS_PATH);
-    paramsValue = result.ok ? result.value : paramsValue;
-    issues = mergeIssues(issues, result);
-  }
-  if (spec.query !== undefined) {
-    const result = spec.query.runAt(raw.query, QUERY_PATH);
-    queryValue = result.ok ? result.value : queryValue;
-    issues = mergeIssues(issues, result);
-  }
-  if (spec.headers !== undefined) {
-    const result = spec.headers.runAt(
-      declaredHeaders(raw.request, declarations.headerNames),
-      HEADERS_PATH,
-    );
-    headersValue = result.ok ? result.value : headersValue;
-    issues = mergeIssues(issues, result);
-  }
+  const resolved = resolvedOutcome.values,
+    spec = endpoint.input,
+    parts = validateInputParts(spec, {
+      headers: () => declaredHeaders(raw.request, declarations.headerNames),
+      params: raw.params,
+      query: () => raw.query,
+    });
+  let {issues} = parts;
   const bodyOutcome = await readBodyValue(spec.body, raw.request, run);
   if (bodyOutcome.response !== undefined) {
     return bodyOutcome.response;
@@ -170,9 +134,9 @@ async function runEndpointChecked(
   }
   const input = {
     body: bodyOutcome.value,
-    headers: headersValue,
-    params: paramsValue,
-    query: queryValue,
+    headers: parts.headers,
+    params: parts.params,
+    query: parts.query,
   };
   return invokeWithRateLimit({
     context: endpointContext(endpoint.method, endpoint.path),
@@ -270,9 +234,7 @@ interface ResolvedDispatchOptions {
 
 function resolveDispatchOptions(options: DispatchRequestOptions): ResolvedDispatchOptions {
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
-  if (!Number.isInteger(maxBodyBytes) || maxBodyBytes <= 0) {
-    throw new TypeError("maxBodyBytes must be a positive integer");
-  }
+  assertPositiveInteger("maxBodyBytes", maxBodyBytes);
   return { ctx: options.ctx, hooks: options.hooks, maxBodyBytes };
 }
 
@@ -344,13 +306,22 @@ async function dispatchCore(
   if (!pathMatched) {
     return { response: null, snapshot: snapshotState.snapshot };
   }
-  const response = applyRequestId(json(404, { error: "not_found" }), snapshotState.snapshot);
-  applyDefaultHeaders(response.headers, false);
-  if (hooks !== undefined && snapshotState.snapshot !== null) {
-    notifyRequest(hooks, { ctx: options.ctx, snapshot: snapshotState.snapshot });
-    notifyResponse(hooks, { ctx: options.ctx, response, snapshot: snapshotState.snapshot });
-  }
+  const response = notFoundResponse(snapshotState.snapshot, hooks, options.ctx);
   return { response, snapshot: snapshotState.snapshot };
+}
+
+function notFoundResponse(
+  snapshot: RequestSnapshot | null,
+  hooks: DispatchHooks | undefined,
+  ctx: unknown,
+): Response {
+  const response = applyRequestId(json(404, { error: "not_found" }), snapshot);
+  applyDefaultHeaders(response.headers, false);
+  if (hooks !== undefined && snapshot !== null) {
+    notifyRequest(hooks, { ctx, snapshot });
+    notifyResponse(hooks, { ctx, response, snapshot });
+  }
+  return response;
 }
 
 export async function dispatchRequest(
@@ -378,23 +349,6 @@ export function createDispatcher(
     if (response !== null) {
       return response;
     }
-    const fallback = applyRequestId(json(404, { error: "not_found" }), snapshot);
-    applyDefaultHeaders(fallback.headers, false);
-    if (resolved.hooks !== undefined && snapshot !== null) {
-      notifyRequest(resolved.hooks, { ctx, snapshot });
-      notifyResponse(resolved.hooks, { ctx, response: fallback, snapshot });
-    }
-    return fallback;
+    return notFoundResponse(snapshot, resolved.hooks, ctx);
   };
-}
-
-function declaredHeaders(request: Request, names: readonly string[]): Record<string, string> {
-  const declared: Record<string, string> = {};
-  for (const name of names) {
-    const value = request.headers.get(name);
-    if (value !== null) {
-      declared[name] = value;
-    }
-  }
-  return declared;
 }

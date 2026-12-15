@@ -1,5 +1,3 @@
-import { appendIssues } from "@kamski-js/validation/internal";
-import type { Issue, Result } from "@kamski-js/validation";
 import {
   matchSegments,
   notifyError,
@@ -9,7 +7,8 @@ import {
   type DispatchHooks,
 } from "@kamski-js/core/internal";
 import { declarationState } from "./declaration-state.ts";
-import { isSocketOutput, json, type Requirement, type SocketOutput } from "./endpoint.ts";
+import { isSocketOutput, json, type SocketOutput } from "./endpoint.ts";
+import { declaredHeaders, resolveRequirements, validateInputParts } from "./dispatch-shared.ts";
 import type { RouteEntry } from "./route-entry.ts";
 import { wireSocket, workersSocketPair, type SocketTransport } from "../socket.ts";
 
@@ -20,10 +19,6 @@ export interface SocketDispatchOptions {
 }
 
 export type SocketDispatchResult = { accepted: true } | { response: Response } | null;
-
-const PARAMS_PATH: readonly string[] = Object.freeze(["params"]),
-  QUERY_PATH: readonly string[] = Object.freeze(["query"]),
-  HEADERS_PATH: readonly string[] = Object.freeze(["headers"]);
 
 function originAllowed(request: Request): boolean {
   const origin = request.headers.get("origin");
@@ -78,40 +73,23 @@ async function acceptSocket(args: {
     return { response: json(403, { error: "forbidden" }) };
   }
   const resolvedOutcome = await resolveRequirements({
+    ctx: options.ctx,
     entry,
-    options,
+    freshEmptyDeps: true,
     request,
+    trackDeps: true,
   });
   if ("response" in resolvedOutcome) {
     return resolvedOutcome;
   }
   const resolved = resolvedOutcome.values;
-  const spec = endpoint.input;
-  const issueState: { issues: Issue[] | null } = { issues: null };
-  const merge = (result: Result<unknown>): unknown => {
-    if (!result.ok) {
-      issueState.issues = appendIssues(issueState.issues, result.issues);
-      return {};
-    }
-    return result.value;
-  };
-  const paramsValue =
-    spec.params === undefined ? {} : merge(spec.params.runAt(params, PARAMS_PATH));
-  const queryValue =
-    spec.query === undefined
-      ? {}
-      : merge(spec.query.runAt(queryRecord(url, declarations.queryArrayKeys), QUERY_PATH));
-  const headersRecord: Record<string, string> = {};
-  for (const name of declarations.headerNames) {
-    const value = request.headers.get(name);
-    if (value !== null) {
-      headersRecord[name] = value;
-    }
-  }
-  const headersValue =
-    spec.headers === undefined ? {} : merge(spec.headers.runAt(headersRecord, HEADERS_PATH));
-  if (issueState.issues !== null) {
-    return { response: json(400, { error: "validation_failed", issues: issueState.issues }) };
+  const parts = validateInputParts(endpoint.input, {
+    headers: () => declaredHeaders(request, declarations.headerNames),
+    params,
+    query: () => queryRecord(url, declarations.queryArrayKeys),
+  });
+  if (parts.issues !== null) {
+    return { response: json(400, { error: "validation_failed", issues: parts.issues }) };
   }
   const { output } = endpoint;
   const { messages } = output as SocketOutput;
@@ -119,7 +97,7 @@ async function acceptSocket(args: {
   wireSocket({
     handler: async (socket) => {
       await endpoint.handler(
-        { body: undefined, headers: headersValue, params: paramsValue, query: queryValue },
+        { body: undefined, headers: parts.headers, params: parts.params, query: parts.query },
         options.ctx,
         resolved,
         socket,
@@ -165,38 +143,6 @@ export async function dispatchSocketUpgrade(
     pair.transport.close(1011, "upgrade unsupported");
     return json(426, { error: "upgrade_required" });
   }
-}
-
-async function resolveRequirements(args: {
-  entry: RouteEntry;
-  request: Request;
-  options: SocketDispatchOptions;
-}): Promise<{ values: unknown[] } | { response: Response }> {
-  const { entry, options, request } = args;
-  if (entry.endpoint.access.kind !== "required") {
-    return { values: [] };
-  }
-  const values = new Map<Requirement<unknown, unknown>>();
-  const resolved: unknown[] = [];
-  const step = async (index: number): Promise<{ response: Response } | null> => {
-    const access = entry.endpoint.access as {
-      requires: readonly Requirement<unknown, unknown>[];
-    };
-    const req = access.requires[index];
-    if (req === undefined) {
-      return null;
-    }
-    const depValues = req.dependsOn.map((dep) => values.get(dep));
-    const result = await req.resolve(request, options.ctx, depValues);
-    if (!result.ok) {
-      return { response: result.response };
-    }
-    values.set(req, result.value);
-    resolved.push(result.value);
-    return step(index + 1);
-  };
-  const failure = await step(0);
-  return failure ?? { values: resolved };
 }
 
 export async function socketResponseFor(

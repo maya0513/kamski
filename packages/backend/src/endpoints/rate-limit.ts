@@ -67,12 +67,14 @@ const DECLARATION_KEYS = new Set([
 const STORE_METHODS = ["consume", "peek", "record", "reset"] as const;
 const MAX_KEY_LENGTH = 512;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isObjectLike(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
 export function isRateLimitStore(value: unknown): value is RateLimitStore {
-  return isRecord(value) && STORE_METHODS.every((method) => typeof value[method] === "function");
+  return (
+    isObjectLike(value) && STORE_METHODS.every((method) => typeof value[method] === "function")
+  );
 }
 
 function assertLimitField(value: Record<string, unknown>, context: string): number {
@@ -141,7 +143,7 @@ export function assertRateLimitDeclaration(
   if (value === undefined) {
     return undefined;
   }
-  if (!isRecord(value)) {
+  if (!isObjectLike(value)) {
     throw new TypeError(
       `${context} declares rateLimit as a non-object: declare limit, windowSeconds, key, and store`,
     );
@@ -183,7 +185,7 @@ export interface PreparedRateLimit {
 
 async function sessionKeyPart(resolved: readonly unknown[], sessionIndex: number): Promise<string> {
   const session = resolved[sessionIndex];
-  if (!isRecord(session) || typeof session.id !== "string" || session.id.length === 0) {
+  if (!isObjectLike(session) || typeof session.id !== "string" || session.id.length === 0) {
     throw new Error('rateLimit key "session" resolved without a session id');
   }
   const digest = await globalThis.crypto.subtle.digest(
@@ -243,7 +245,7 @@ export async function prepareRateLimit(args: {
         : args.rateLimit.store;
   if (!isRateLimitStore(store)) {
     throw new Error(
-      `${args.context} rateLimit store must resolve to a rate limit store with a decide method`,
+      `${args.context} rateLimit store must resolve to a rate limit store with consume, peek, record, and reset methods`,
     );
   }
   return { key: `${args.context}\u0000${args.rateLimit.keyKind}\u0000${rawKey}`, store };
@@ -254,7 +256,7 @@ export function assertRateLimitDecision(
   context: string,
 ): RateLimitDecision {
   if (
-    !isRecord(decision) ||
+    !isObjectLike(decision) ||
     typeof decision.allowed !== "boolean" ||
     !Number.isFinite(decision.remaining) ||
     !Number.isFinite(decision.retryAfterMs) ||

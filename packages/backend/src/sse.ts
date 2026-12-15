@@ -172,12 +172,20 @@ function checkedSseChunk(
   }
   const candidate = item as SseEventCandidate;
   if (typeof candidate.event !== "string") {
-    return invalidChunk(onInvalidEvent, null, issueFor(["event"], "invalid_event_name", { field: "event" }));
+    return invalidChunk(
+      onInvalidEvent,
+      null,
+      issueFor(["event"], "invalid_event_name", { field: "event" }),
+    );
   }
   const name = candidate.event,
     schema = Object.hasOwn(events, name) ? events[name] : undefined;
   if (schema === undefined) {
-    return invalidChunk(onInvalidEvent, name, issueFor(["event"], "undeclared_event", { event: name }));
+    return invalidChunk(
+      onInvalidEvent,
+      name,
+      issueFor(["event"], "undeclared_event", { event: name }),
+    );
   }
   if (
     candidate.id !== undefined &&
@@ -191,7 +199,11 @@ function checkedSseChunk(
       !Number.isInteger(candidate.retry) ||
       candidate.retry < 0)
   ) {
-    return invalidChunk(onInvalidEvent, name, issueFor(["retry"], "invalid_retry", { field: "retry" }));
+    return invalidChunk(
+      onInvalidEvent,
+      name,
+      issueFor(["retry"], "invalid_retry", { field: "retry" }),
+    );
   }
   const result = schema.run(candidate.data);
   if (!result.ok) {
