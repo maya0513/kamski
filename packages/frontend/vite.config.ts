@@ -24,13 +24,6 @@ export default defineConfig({
       },
     },
     {
-      // コーデックの default export の形は各パッケージの契約で固定される。
-      files: ["src/image-codecs.ts"],
-      rules: {
-        "typescript/no-unsafe-type-assertion": "off",
-      },
-    },
-    {
       // デコードは undefined を値として明示的に返す必要がある。
       // エラー型2つは継承関係そのものが主題のため同居させる。
       files: ["src/serializer.ts", "src/serializer-format.ts"],
@@ -169,7 +162,6 @@ export default defineConfig({
     "src/internal/build.ts",
     "src/internal/dev.ts",
     "src/internal/markdown.ts",
-    "src/images.ts",
     "src/client/client.ts",
     "src/client/server-client.ts",
     "src/client/islands.ts",

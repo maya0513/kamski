@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import type { DecodedImage, ImageFormat, ImageTransformer } from "./render/image.ts";
+import type { DecodedImage, ImageFormat, ImageTransformer } from "./types.ts";
 
 export function imageFormatFromPath(path: string): ImageFormat | null {
   const lower = path.toLowerCase();

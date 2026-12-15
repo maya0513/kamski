@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { type KamskiConfig, resolveConfig } from "@kamski-js/frontend/internal";
-import { defaultImageTransformer } from "@kamski-js/frontend/images";
+import { defaultImageTransformer } from "@kamski-js/images";
 
 import { resolveImageTransformer } from "../src/build/image-generation.ts";
 import { FAKE_TRANSFORMER, makeImageApp, runGenerate } from "./image-helpers.ts";

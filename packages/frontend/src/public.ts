@@ -4,12 +4,10 @@ export type { HydrateTrigger, IslandComponent, IslandDefinition } from "./render
 export {
   Image,
   ImageContext,
-  type DecodedImage,
   type ImageFormat,
   type ImageManifest,
   type ImageManifestEntry,
   type ImageProps,
-  type ImageTransformer,
   type ImageVariant,
 } from "./render/image.ts";
 export {

@@ -53,7 +53,7 @@ const NODE_BUILTINS: ReadonlySet<string> = new Set([
 ]);
 
 const FORBIDDEN_SPECIFIERS: readonly RegExp[] = [
-  /^@kamski-js\/(?:auth|backend|stores)(?:\/.*)?$/u,
+  /^@kamski-js\/(?:auth|backend|images|stores)(?:\/.*)?$/u,
   /^@kamski-js\/core\/node(?:\/.*)?$/u,
   /^@kamski-js\/(?:i18n|validation)\/internal(?:\/.*)?$/u,
   /^@kamski-js\/frontend\/(?:node|cloudflare|internal(?:\/.*)?)$/u,

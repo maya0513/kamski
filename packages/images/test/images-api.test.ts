@@ -5,7 +5,7 @@ import {
   transformImage,
   type DecodedImage,
   type ImageTransformer,
-} from "../src/images.ts";
+} from "../src/index.ts";
 
 function fakeTransformer(calls: string[]): ImageTransformer {
   return {

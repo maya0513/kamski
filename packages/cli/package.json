@@ -46,6 +46,7 @@
     "@kamski-js/core": "workspace:*",
     "@kamski-js/frontend": "workspace:*",
     "@kamski-js/i18n": "workspace:*",
+    "@kamski-js/images": "workspace:*",
     "@kamski-js/stores": "workspace:*",
     "@kamski-js/validation": "workspace:*",
     "@prefresh/babel-plugin": "^0.5.4",

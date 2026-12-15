@@ -1,4 +1,4 @@
-import { transformImage } from "@kamski-js/frontend/images";
+import { transformImage } from "@kamski-js/images";
 
 export async function makeThumbnail(
   bytes: Uint8Array,

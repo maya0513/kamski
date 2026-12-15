@@ -1,9 +1,9 @@
-import { defaultImageTransformer as fallbackTransformer } from "./image-codecs.ts";
-import type { ImageFormat, ImageTransformer } from "./render/image.ts";
+import { defaultImageTransformer as fallbackTransformer } from "./codecs.ts";
+import type { ImageFormat, ImageTransformer } from "./types.ts";
 
-export type { DecodedImage, ImageFormat, ImageTransformer } from "./render/image.ts";
+export type { DecodedImage, ImageFormat, ImageTransformer } from "./types.ts";
 
-export { defaultImageTransformer, imageFormatFromPath } from "./image-codecs.ts";
+export { defaultImageTransformer, imageFormatFromPath } from "./codecs.ts";
 
 export interface TransformImageOptions {
   from: ImageFormat;

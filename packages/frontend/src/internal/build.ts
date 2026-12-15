@@ -13,13 +13,7 @@ export {
   type BuildManifest,
 } from "../server/build-manifest.ts";
 export { resolveConfig, type KamskiConfig } from "../config.ts";
-export type {
-  DecodedImage,
-  ImageFormat,
-  ImageManifest,
-  ImageManifestEntry,
-  ImageTransformer,
-} from "../render/image.ts";
+export type { ImageFormat, ImageManifest, ImageManifestEntry } from "../render/image.ts";
 export {
   islandNameFromFile,
   triggerToString,

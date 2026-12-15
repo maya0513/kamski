@@ -1,13 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { writeFileWithDirs } from "@kamski-js/core/node";
-import type {
-  DecodedImage,
-  ImageFormat,
-  ImageManifestEntry,
-  ImageTransformer,
-} from "@kamski-js/frontend/internal/build";
-import { defaultImageTransformer } from "@kamski-js/frontend/images";
+import {
+  type DecodedImage,
+  type ImageFormat,
+  type ImageTransformer,
+  defaultImageTransformer,
+} from "@kamski-js/images";
+import type { ImageManifestEntry } from "@kamski-js/frontend/internal/build";
 
 export interface GeneratedVariants {
   entry: ImageManifestEntry;
