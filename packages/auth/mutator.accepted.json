@@ -15,6 +15,10 @@
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
     "where": "src/session-cookies.ts:172:7 signCache.clear(); -> ;"
   },
+  "17n4epzof3b": {
+    "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
+    "where": "src/session.ts:182:20 await revalidateData({ ...args, data, expiresAt, id }) -> revalidateData({ ...args, data, expiresAt, id })"
+  },
   "18ep6fbyocz": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
     "where": "src/session-cookies.ts:171:9 signCache.size >= SIGN_CACHE_LIMIT -> true"
