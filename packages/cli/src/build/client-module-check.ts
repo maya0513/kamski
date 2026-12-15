@@ -1,6 +1,6 @@
 import { posixPath } from "./posix-path.ts";
 
-const CODE_FILE = /\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/u;
+export const CODE_FILE = /\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/u;
 
 interface AstNode {
   type: string;

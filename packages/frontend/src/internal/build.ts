@@ -56,7 +56,11 @@ export {
   type RouteModule,
 } from "../routing/manifest.ts";
 export type { Middleware } from "../routing/middleware.ts";
-export type { PageMessageKey, PageMessages } from "../client/page-messages.ts";
+export {
+  pageMessageKeys,
+  type PageMessageKey,
+  type PageMessages,
+} from "../client/page-messages.ts";
 export {
   clientPageSlug,
   clientPageSrc,

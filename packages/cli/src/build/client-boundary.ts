@@ -1,7 +1,7 @@
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import type { FrameworkAlias } from "./framework-paths.ts";
-import { assertClientModule } from "./client-module-check.ts";
+import { assertClientModule, CODE_FILE } from "./client-module-check.ts";
 import { posixPath } from "./posix-path.ts";
 
 function boundaryPath(path: string): string {
@@ -205,7 +205,6 @@ function resolveImportPath(bare: string, importer: string): string | null {
 }
 
 const ENV_FILE = /^\.(?:env|dev\.vars)(?:\..*)?$/u;
-const CODE_FILE = /\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/u;
 const EMBEDDING_QUERY = /(?:^|&)(?:raw|url|inline)(?:&|=|$)/u;
 const GENERATED_CLIENT_MODULES: ReadonlySet<string> = new Set([
   "client",

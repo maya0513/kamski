@@ -97,16 +97,7 @@ const PATH_KEYS = [...DIR_KEYS, "serverFile", "contentFile"] as const;
 const OPENAPI_KEYS = new Set(["title", "version", "file"]);
 
 const CONFIG_KEYS = new Set([
-  "routesDir",
-  "islandsDir",
-  "outDir",
-  "publicDir",
-  "endpointsDir",
-  "feedsDir",
-  "imagesDir",
-  "serverDir",
-  "serverFile",
-  "contentFile",
+  ...PATH_KEYS,
   "title",
   "lang",
   "site",

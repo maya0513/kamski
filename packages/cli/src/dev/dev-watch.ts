@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
-import { extname, join, relative, sep } from "node:path";
+import { extname, join, relative } from "node:path";
 import { isSkippedScanDirectory, scanFilesSkipping } from "../build/build-helpers.ts";
+import { posixPath } from "../build/posix-path.ts";
 import type { DevContext } from "./dev-context.ts";
 
 const SOURCE_EXTENSIONS: ReadonlySet<string> = new Set([
@@ -100,7 +101,7 @@ function isClientGraphFile(ctx: DevContext, rel: string, file: string): boolean 
   }
   const modules =
     ctx.vite?.moduleGraph.getModulesByFile(file) ??
-    ctx.vite?.moduleGraph.getModulesByFile(file.split(sep).join("/"));
+    ctx.vite?.moduleGraph.getModulesByFile(posixPath(file));
   return modules !== undefined && modules.size > 0;
 }
 
@@ -122,7 +123,7 @@ export function watchChangeKind(
   event: string,
   file: string,
 ): WatchChangeKind | null {
-  const rel = relative(ctx.root, file).split(sep).join("/");
+  const rel = posixPath(relative(ctx.root, file));
   if (rel === "" || rel.startsWith("../") || rel === "..") {
     return null;
   }

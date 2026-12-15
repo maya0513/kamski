@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rm } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { join, relative } from "node:path";
 import type { Plugin } from "vite";
 import type { KamskiConfig } from "@kamski-js/frontend/internal/build";
 import { isSkippedScanDirectory, scanFilesSkipping, stripQuery } from "./build-helpers.ts";
@@ -17,10 +17,6 @@ export interface WorkersVariantPair {
 const VARIANT_FILE = /\.workers\.(?:ts|tsx)$/u;
 const SKIPPED_DIR_NAMES: ReadonlySet<string> = new Set(["dist", "public"]);
 const NODE_IMPORT = /(?:\bfrom\s+|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']node:[^"']+["']/gu;
-
-function toPosix(path: string): string {
-  return path.split(sep).join("/");
-}
 
 function conventionDirOf(
   variantRelative: string,
@@ -54,7 +50,7 @@ export async function scanWorkersVariants(args: {
       .toSorted();
   const pairs: WorkersVariantPair[] = [];
   for (const variant of files) {
-    const variantRelative = toPosix(relative(args.root, variant)),
+    const variantRelative = posixPath(relative(args.root, variant)),
       convention = conventionDirOf(variantRelative, args.config);
     if (convention !== null) {
       throw new Error(
@@ -62,7 +58,7 @@ export async function scanWorkersVariants(args: {
       );
     }
     const base = variant.replace(/\.workers\.(?<ext>ts|tsx)$/u, ".$<ext>"),
-      baseRelative = toPosix(relative(args.root, base));
+      baseRelative = posixPath(relative(args.root, base));
     if (!existsSync(base)) {
       throw new Error(
         `workers variant "${variantRelative}" has no base module: a variant replaces the module whose path drops the ".workers" infix ("${baseRelative}"), so create that base module or remove the variant`,

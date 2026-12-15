@@ -13,7 +13,7 @@ import {
   checkDictionaries,
   type MessageDictionaries,
 } from "@kamski-js/i18n/internal";
-import type { KamskiConfig } from "@kamski-js/frontend/internal/build";
+import { pageMessageKeys, type KamskiConfig } from "@kamski-js/frontend/internal/build";
 import type { ResolvedI18nConfig } from "@kamski-js/i18n";
 
 export function i18nModuleSource(args: {
@@ -188,8 +188,6 @@ export interface GeneratedPageMessages {
   messages: Record<string, Record<string, string>>;
 }
 
-const PAGE_MESSAGE_KEYS = ["loadFailed", "loading", "notFound", "retry"] as const;
-
 export function pageMessagesFromDictionaries(args: {
   config: ResolvedI18nConfig;
   dictionaries: MessageDictionaries;
@@ -201,9 +199,9 @@ export function pageMessagesFromDictionaries(args: {
     const overrides = Object.entries(dictionary).filter(([key]) => key.startsWith("page."));
     for (const [key, value] of overrides) {
       const name = key.slice("page.".length);
-      if (!(PAGE_MESSAGE_KEYS as readonly string[]).includes(name)) {
+      if (!(pageMessageKeys as readonly string[]).includes(name)) {
         throw new Error(
-          `kamski i18n: message ${JSON.stringify(key)} for locale ${locale} names an unknown page message: the name after "page." is one of ${PAGE_MESSAGE_KEYS.join(", ")}`,
+          `kamski i18n: message ${JSON.stringify(key)} for locale ${locale} names an unknown page message: the name after "page." is one of ${pageMessageKeys.join(", ")}`,
         );
       }
       entries[name] = value;

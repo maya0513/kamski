@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Plugin } from "vite";
 import { isRecord } from "@kamski-js/core/internal";
+import { posixPath } from "./posix-path.ts";
 
 export const GENERATED_MODULE_NAMES: readonly string[] = [
   "client",
@@ -52,7 +53,7 @@ function generatedName(resolved: string, generatedDir: string): string | null {
   if (resolved !== generatedDir && !resolved.startsWith(`${generatedDir}${sep}`)) {
     return null;
   }
-  return relative(generatedDir, resolved).split(sep).join("/");
+  return posixPath(relative(generatedDir, resolved));
 }
 
 function moduleStem(name: string): string {

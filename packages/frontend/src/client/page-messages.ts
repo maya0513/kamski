@@ -1,4 +1,6 @@
-export type PageMessageKey = "loadFailed" | "loading" | "notFound" | "retry";
+export const pageMessageKeys = ["loadFailed", "loading", "notFound", "retry"] as const;
+
+export type PageMessageKey = (typeof pageMessageKeys)[number];
 
 export interface PageMessages {
   defaultLocale: string;
