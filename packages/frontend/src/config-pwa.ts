@@ -16,6 +16,7 @@ export interface PwaConfig {
   display?: "standalone" | "fullscreen" | "minimal-ui" | "browser";
   startUrl?: string;
   offline?: string;
+  precache?: "shell" | "all";
   icons: PwaIcon[];
 }
 
@@ -58,6 +59,7 @@ export function validatePwa(value: unknown): PwaConfig {
       "display",
       "startUrl",
       "offline",
+      "precache",
       "icons",
     ]),
   );
@@ -83,6 +85,9 @@ export function validatePwa(value: unknown): PwaConfig {
         : { purpose: nonEmpty(`icons[${index}].purpose`, iconRecord.purpose) }),
     };
   });
+  if (record.precache !== undefined && record.precache !== "shell" && record.precache !== "all") {
+    throw new Error('kamski config: pwa.precache must be "shell" or "all"');
+  }
   if (
     record.display !== undefined &&
     (typeof record.display !== "string" || !DISPLAYS.has(record.display))
@@ -106,6 +111,9 @@ export function validatePwa(value: unknown): PwaConfig {
       ? { display: record.display }
       : {}),
     ...(record.offline === undefined ? {} : { offline: rootPath("offline", record.offline) }),
+    ...(record.precache === "shell" || record.precache === "all"
+      ? { precache: record.precache }
+      : {}),
     ...(record.shortName === undefined
       ? {}
       : { shortName: nonEmpty("shortName", record.shortName) }),

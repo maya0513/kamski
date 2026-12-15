@@ -19,6 +19,9 @@ describe("pwa config", () => {
   it("validates the declaration and renders manifest and worker", () => {
     const config = resolveConfig({ pwa });
     expect(config.pwa?.name).toBe("Field Notes");
+    expect(config.pwa?.precache).toBeUndefined();
+    expect(resolveConfig({ pwa: { ...pwa, precache: "shell" } }).pwa?.precache).toBe("shell");
+    expect(resolveConfig({ pwa: { ...pwa, precache: "all" } }).pwa?.precache).toBe("all");
     expect(pwaManifestSource(pwa, "en")).toContain('"start_url": "/"');
     const worker = serviceWorkerSource({
       cacheName: "kamski-test",
@@ -62,6 +65,9 @@ describe("pwa config", () => {
     );
     expect(() => resolveConfig({ pwa: { ...pwa, name: "" } })).toThrow(
       "pwa.name must be a non-empty string",
+    );
+    expect(() => resolveConfig({ pwa: { ...pwa, precache: "images" } as never })).toThrow(
+      'pwa.precache must be "shell" or "all"',
     );
   });
 });

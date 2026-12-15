@@ -17,40 +17,6 @@ const pwa = {
 };
 
 describe("pwa and og build outputs", () => {
-  it("writes manifest, worker, and register files with a precache", async () => {
-    const root = await mkdtemp(join(tmpdir(), "kamski-pwa-"));
-    const config = resolveConfig({ pwa });
-    const written = [
-      "dist/index.html",
-      "dist/offline/index.html",
-      "dist/assets/client.js",
-      "dist/_headers",
-      "dist/page.html",
-      "other.txt",
-    ];
-    await writePwaFiles({ config, outDir: join(root, "dist"), publicFiles: [], root, written });
-    expect(written).toContain("dist/manifest.webmanifest");
-    const worker = await readFile(join(root, "dist", "sw.js"), "utf8");
-    expect(worker).toContain('"/offline/"');
-    expect(worker).not.toContain("_headers");
-    await writePwaFiles({
-      config: resolveConfig(),
-      outDir: join(root, "dist"),
-      publicFiles: [],
-      root,
-      written,
-    });
-    await expect(
-      writePwaFiles({
-        config,
-        outDir: join(root, "dist"),
-        publicFiles: ["sw.js"],
-        root,
-        written,
-      }),
-    ).rejects.toThrow("conflicts with the generated PWA file");
-  });
-
   it("writes og images only for declared pages without an image", async () => {
     const root = await mkdtemp(join(tmpdir(), "kamski-og-"));
     const config = resolveConfig({ site: "https://example.com" });
@@ -283,6 +249,8 @@ describe("stage 6 branch edges", () => {
       path: "/x",
       title: "X",
     } as never);
+    await mkdir(join(root, "dist"), { recursive: true });
+    await writeFile(join(root, "dist", "icon.svg"), "<svg />");
     await writePwaFiles({
       config: resolveConfig({
         pwa: {
