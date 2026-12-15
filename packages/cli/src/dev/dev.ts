@@ -334,8 +334,9 @@ export async function startDevServer(
     root,
     stats: ctx.stats,
   });
-  const server: DevServer = {
-    close: async (): Promise<void> => {
+  let shuttingDown = false;
+  const close = async (): Promise<void> => {
+      shuttingDown = true;
       reloader.dispose();
       await (ctx.vite as ViteDevServer).close();
       for (const client of ctx.clients) {
@@ -349,8 +350,14 @@ export async function startDevServer(
         http.closeIdleConnections();
       });
     },
-    port,
-    stats: ctx.stats,
-  };
+    server: DevServer = {
+      close,
+      port,
+      get shuttingDown(): boolean {
+        return shuttingDown;
+      },
+      shutdown: close,
+      stats: ctx.stats,
+    };
   return server;
 }

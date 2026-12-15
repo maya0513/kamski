@@ -2,6 +2,8 @@ import {
   applyQueuedSetCookies,
   applyRequestId,
   hasHookCallbacks,
+  healthResponse,
+  type HealthDeclaration,
   notifyError,
   notifyRequest,
   notifyResponse,
@@ -12,6 +14,7 @@ import {
 export interface HookedEntry {
   executeBackend(request: Request): Promise<Response | null>;
   getCtx?(): Promise<unknown>;
+  health?: HealthDeclaration<never> | null;
 }
 
 export async function withHooks(args: {
@@ -27,6 +30,20 @@ export async function withHooks(args: {
   try {
     if (snapshot !== null) {
       state.ctx = await entry.getCtx?.();
+    }
+    if (entry.health !== undefined && entry.health !== null) {
+      const health = await healthResponse(entry.health, request, async () => {
+        state.ctx ??= await entry.getCtx?.();
+        return state.ctx;
+      });
+      if (health !== null) {
+        const response = applyQueuedSetCookies(request, applyRequestId(health, snapshot));
+        if (hooks !== null && snapshot !== null) {
+          notifyRequest(hooks, { ctx: state.ctx, snapshot });
+          notifyResponse(hooks, { ctx: state.ctx, response, snapshot });
+        }
+        return response;
+      }
     }
     const backendResponse = await entry.executeBackend(request);
     if (backendResponse !== null) {

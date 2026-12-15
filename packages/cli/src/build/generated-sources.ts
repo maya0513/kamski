@@ -32,6 +32,19 @@ export function hooksSource(hasServerFile: boolean): string[] {
   ];
 }
 
+export function healthSource(hasServerFile: boolean): string[] {
+  if (!hasServerFile) {
+    return [
+      "export const health: HealthDeclaration<AppCtx> | null = null;",
+      "export const lifecycle: Lifecycle | null = null;",
+    ];
+  }
+  return [
+    "export const health: HealthDeclaration<AppCtx> | null = (serverDeclaration.health ?? null) as HealthDeclaration<AppCtx> | null;",
+    "export const lifecycle: Lifecycle | null = serverDeclaration.lifecycle ?? health?.lifecycle ?? null;",
+  ];
+}
+
 export function backendSource(args: {
   pages: { pattern: string }[];
   endpointsFiles: string[];

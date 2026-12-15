@@ -2,10 +2,13 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { clientIpFromHeaderValue, normalizeClientIp, setClientIp } from "../client-ip.ts";
+import { assertLifecycle, type Lifecycle } from "../lifecycle.ts";
 
 export interface ServerHandle {
   port: number;
+  readonly shuttingDown: boolean;
   close(): Promise<void>;
+  shutdown(): Promise<void>;
 }
 
 export type BackendServer = ServerHandle;
@@ -15,6 +18,7 @@ export interface ListenOptions {
   host?: string;
   maxConnections?: number;
   trustedClientIpHeader?: string | undefined;
+  lifecycle?: Lifecycle | undefined;
 }
 
 export interface ToFetchRequestOptions {
@@ -148,12 +152,86 @@ export async function sendFetchResponse(
   }
 }
 
+interface ServeState {
+  inFlight: number;
+  shuttingDown: boolean;
+  waiters: (() => void)[];
+}
+
+function createShutdown(
+  http: Server,
+  state: ServeState,
+  lifecycle: Lifecycle | undefined,
+): () => Promise<void> {
+  let shutdownPromise: Promise<void> | null = null;
+  const onSignal = (): void => {
+    shutdown().catch(() => {
+      process.exitCode = 1;
+    });
+  };
+  const shutdown = async (): Promise<void> => {
+    shutdownPromise ??= (async (): Promise<void> => {
+      state.shuttingDown = true;
+      lifecycle?.beginShutdown();
+      if (lifecycle !== undefined && lifecycle.signals !== false) {
+        for (const signal of lifecycle.signals) {
+          process.removeListener(signal, onSignal);
+        }
+      }
+      const closed = new Promise<void>((resolvePromise) => {
+        http.close(() => {
+          resolvePromise();
+        });
+      });
+      http.closeIdleConnections();
+      const deadline = Date.now() + (lifecycle?.drainTimeoutMs ?? 10_000);
+      while (state.inFlight > 0 && Date.now() < deadline) {
+        const timerState: { timer: ReturnType<typeof setTimeout> | undefined } = {
+          timer: undefined,
+        };
+        await Promise.race([
+          new Promise<void>((resolvePromise) => {
+            state.waiters.push(resolvePromise);
+          }),
+          new Promise<void>((resolvePromise) => {
+            timerState.timer = setTimeout(resolvePromise, deadline - Date.now());
+          }),
+        ]);
+        clearTimeout(timerState.timer);
+        await new Promise<void>((resolvePromise) => {
+          setImmediate(resolvePromise);
+        });
+      }
+      http.closeAllConnections();
+      await closed;
+      await lifecycle?.runShutdownHooks();
+    })();
+    return shutdownPromise;
+  };
+  if (lifecycle !== undefined && lifecycle.signals !== false) {
+    for (const signal of lifecycle.signals) {
+      process.once(signal, onSignal);
+    }
+  }
+  return shutdown;
+}
+
 export async function listen(
   handler: (request: Request) => Promise<Response>,
   options?: ListenOptions,
 ): Promise<ServerHandle> {
   assertTrustedClientIpHeader(options?.trustedClientIpHeader);
+  const lifecycle =
+      options?.lifecycle === undefined ? undefined : assertLifecycle(options.lifecycle),
+    state = { inFlight: 0, shuttingDown: false, waiters: [] as (() => void)[] };
   const serve = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    const pathname = (req.url as string).split("?")[0] as string;
+    if (state.shuttingDown && lifecycle?.healthPaths.has(pathname) !== true) {
+      res.writeHead(503, { connection: "close", "content-type": "text/plain; charset=utf-8" });
+      res.end("shutting down");
+      return;
+    }
+    state.inFlight += 1;
     try {
       const request = await toFetchRequest(req, {
           trustedClientIpHeader: options?.trustedClientIpHeader,
@@ -169,6 +247,13 @@ export async function listen(
       } else {
         res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
         res.end("internal error");
+      }
+    } finally {
+      state.inFlight -= 1;
+      if (state.inFlight === 0) {
+        for (const waiter of state.waiters.splice(0)) {
+          waiter();
+        }
       }
     }
   };
@@ -187,16 +272,14 @@ export async function listen(
     http.once("error", rejectPromise);
     http.listen(options?.port ?? 8080, options?.host ?? "127.0.0.1", resolvePromise);
   });
-  const address = http.address() as AddressInfo;
+  const address = http.address() as AddressInfo,
+    shutdown = createShutdown(http, state, lifecycle);
   return {
-    close: async (): Promise<void> => {
-      await new Promise<void>((resolvePromise) => {
-        http.close(() => {
-          resolvePromise();
-        });
-        http.closeIdleConnections();
-      });
-    },
+    close: shutdown,
     port: address.port,
+    get shuttingDown(): boolean {
+      return state.shuttingDown;
+    },
+    shutdown,
   };
 }

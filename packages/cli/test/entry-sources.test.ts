@@ -66,6 +66,12 @@ describe("serverEntrySource runtime wiring", () => {
     expect(withServer).toContain("...(hooks === null ? {} : { hooks }),");
     const withoutServer = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(withoutServer).toContain("export const hooks: DispatchHooks<AppCtx> | null = null;");
+    expect(withoutServer).toContain(
+      "export const health: HealthDeclaration<AppCtx> | null = null;",
+    );
+    expect(withoutServer).toContain("export const lifecycle: Lifecycle | null = null;");
+    expect(withServer).toContain("serverDeclaration.health ?? null");
+    expect(withServer).toContain("serverDeclaration.lifecycle ?? health?.lifecycle ?? null");
   });
 
   it("generates the OpenAPI document in the entry when openapi is enabled", () => {

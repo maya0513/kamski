@@ -5,6 +5,8 @@ import {
   createMemoryMetrics,
   createMemoryRateLimitStore,
   createMemoryTracer,
+  defineHealth,
+  defineLifecycle,
   defineObservability,
   type MemoryLogger,
   type MemoryMetrics,
@@ -91,4 +93,13 @@ const hooks = composeHooks(
   appHooks,
 );
 
-export default defineServer<AppCtx>({ createCtx, hooks, pageCacheStore });
+const lifecycle = defineLifecycle({ drainTimeoutMs: 5000 });
+const health = defineHealth<AppCtx>({
+  checks: {
+    records: (ctx) => ctx.records.length > 0,
+    users: (ctx) => ctx.users.length > 0,
+  },
+  lifecycle,
+});
+
+export default defineServer<AppCtx>({ createCtx, health, hooks, lifecycle, pageCacheStore });

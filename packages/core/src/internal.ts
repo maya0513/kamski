@@ -49,3 +49,11 @@ export {
   requestClientIp,
   setClientIp,
 } from "./client-ip.ts";
+export {
+  assertHealthDeclaration,
+  assertLifecycle,
+  healthResponse,
+  runHealth,
+  type HealthDeclaration,
+  type Lifecycle,
+} from "./lifecycle.ts";

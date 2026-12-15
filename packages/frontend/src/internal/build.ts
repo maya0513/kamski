@@ -61,7 +61,13 @@ export {
 } from "../routing/navigation.ts";
 export { resolvePageMeta, resolvePageTitle } from "../routing/page-head.ts";
 export { escapeXml } from "../xml.ts";
-export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "@kamski-js/core";
+export type {
+  DispatchHooks,
+  HealthDeclaration,
+  Lifecycle,
+  RequestSnapshot,
+  ResponseSnapshot,
+} from "@kamski-js/core";
 export {
   alternateHrefs,
   alternatesForPath,

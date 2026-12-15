@@ -3,6 +3,7 @@ import * as clientEntry from "../src/client/frontend.ts";
 import * as serverEntry from "../src/index.ts";
 import { defineMiddleware } from "../src/routing/middleware.ts";
 import { defineLayout, definePage } from "../src/routing/page-declaration.ts";
+import { defineHealth, defineLifecycle } from "@kamski-js/core";
 import { assertServerDeclaration, defineServer } from "../src/server-declaration.ts";
 
 const createCtx = (): Record<string, never> => ({});
@@ -43,6 +44,27 @@ describe("defineServer and assertServerDeclaration", () => {
     expect(() => assertServerDeclaration({ createCtx, pageCacheStore: 42 })).toThrow(
       "pageCacheStore must be a page cache store",
     );
+  });
+
+  it("accepts health and lifecycle declarations sharing one lifecycle", () => {
+    const lifecycle = defineLifecycle(),
+      health = defineHealth({ lifecycle }),
+      declaration = defineServer({ createCtx, health, lifecycle });
+    expect(assertServerDeclaration(declaration)).toBe(declaration);
+    expect(assertServerDeclaration({ createCtx, health })).toBeDefined();
+    expect(assertServerDeclaration({ createCtx, lifecycle })).toBeDefined();
+  });
+
+  it("rejects malformed or mismatched health and lifecycle declarations", () => {
+    expect(() => assertServerDeclaration({ createCtx, health: {} })).toThrow("defineHealth");
+    expect(() => assertServerDeclaration({ createCtx, lifecycle: {} })).toThrow("defineLifecycle");
+    expect(() =>
+      assertServerDeclaration({
+        createCtx,
+        health: defineHealth(),
+        lifecycle: defineLifecycle(),
+      }),
+    ).toThrow("must share one lifecycle");
   });
 });
 

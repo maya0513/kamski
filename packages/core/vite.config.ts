@@ -29,6 +29,13 @@ export default defineConfig({
       },
     },
     {
+      // Health checks are declared against the app ctx type and run with the ctx the framework owns, so the unchecked call is confined to this boundary.
+      files: ["src/lifecycle.ts"],
+      rules: {
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
       // 長さを確認済みのセグメントへの添字アクセスが境界に要る。
       files: ["src/routing/match.ts"],
       rules: {

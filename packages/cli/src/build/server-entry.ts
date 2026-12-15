@@ -3,6 +3,7 @@ import {
   appShellLines,
   backendSource,
   feedsSource,
+  healthSource,
   hooksSource,
   islandImportLines,
   islandInfoLines,
@@ -114,6 +115,8 @@ function frameworkImportLines(
     "  type RenderedPage,",
     "  type RouteModule,",
     "  type DispatchHooks,",
+    "  type HealthDeclaration,",
+    "  type Lifecycle,",
     "  type RuntimeStreamResult,",
     `} from ${JSON.stringify(args.frameworkInternal)};`,
     ...(args.pages.some((page) => page.markdown === true)
@@ -170,6 +173,7 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     ...appShellLines(args.appFile),
     ...ctxSource(args.serverFile !== null),
     ...hooksSource(args.serverFile !== null),
+    ...healthSource(args.serverFile !== null),
     ...backendSource(args),
     ...feedsSource(feedsFiles),
     ...pageCacheSource({

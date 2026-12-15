@@ -183,3 +183,18 @@ export type {
   StringOptions,
 } from "@kamski-js/core";
 export type { ArrayOptions, InferInputObject, InferObject, Shape } from "@kamski-js/core";
+export {
+  defineHealth,
+  defineLifecycle,
+  healthResponse,
+  runHealth,
+  type HealthCheck,
+  type HealthCheckOutcome,
+  type HealthCheckResult,
+  type HealthDeclaration,
+  type HealthOptions,
+  type HealthOutcome,
+  type Lifecycle,
+  type LifecycleOptions,
+  type ShutdownSignal,
+} from "@kamski-js/core";

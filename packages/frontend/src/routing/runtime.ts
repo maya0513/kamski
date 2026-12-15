@@ -1,5 +1,5 @@
 import type { KamskiConfig } from "../config.ts";
-import type { DispatchHooks } from "@kamski-js/core";
+import type { DispatchHooks, HealthDeclaration, Lifecycle } from "@kamski-js/core";
 import type { Middleware } from "./middleware.ts";
 import {
   applyMiddleware,
@@ -38,6 +38,9 @@ export interface RuntimeEntry {
   middleware: Middleware | null;
   bindEnv?(env: unknown): void;
   hooks?: DispatchHooks | null;
+  health?: HealthDeclaration<never> | null;
+  lifecycle?: Lifecycle | null;
+  endpointList?: readonly { path: string }[];
 }
 
 export interface RuntimeApp {
@@ -67,6 +70,19 @@ export interface RuntimeAppOptions {
 }
 
 export function createRuntimeApp(args: RuntimeAppOptions): RuntimeApp {
+  const health = args.entry.health ?? null;
+  if (health !== null) {
+    for (const path of [health.livenessPath, health.readinessPath]) {
+      if (
+        args.pages.includes(path) ||
+        (args.entry.endpointList ?? []).some((endpoint) => endpoint.path === path)
+      ) {
+        throw new Error(
+          `health path ${path} conflicts with a declared page or endpoint: declare the health path on a free path`,
+        );
+      }
+    }
+  }
   return {
     config: args.config,
     entry: args.entry,

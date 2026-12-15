@@ -122,3 +122,18 @@ export {
   type KvPageCacheStoreOptions,
 } from "./routing/page-cache-kv.ts";
 export { d1Binding, kvBinding } from "@kamski-js/core";
+export {
+  defineHealth,
+  defineLifecycle,
+  healthResponse,
+  runHealth,
+  type HealthCheck,
+  type HealthCheckOutcome,
+  type HealthCheckResult,
+  type HealthDeclaration,
+  type HealthOptions,
+  type HealthOutcome,
+  type Lifecycle,
+  type LifecycleOptions,
+  type ShutdownSignal,
+} from "@kamski-js/core";

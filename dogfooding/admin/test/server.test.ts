@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { requestSnapshot } from "@kamski-js/backend";
+import { healthResponse, requestSnapshot } from "@kamski-js/backend";
 import { records as seedRecords, users as seedUsers } from "../server/data.ts";
 import config from "../kamski.config.ts";
 import serverDeclaration3, { createCtx } from "../kamski.server.ts";
@@ -47,6 +47,34 @@ describe("createCtx", () => {
     }
     const store = pageCacheStore(undefined);
     expect(store).toBeDefined();
+  });
+});
+
+describe("health declaration", () => {
+  it("answers liveness and readiness from the ctx", async () => {
+    const declaration = serverDeclaration3.health;
+    if (declaration === undefined) {
+      throw new Error("expected a health declaration");
+    }
+    const ctx = createCtx();
+    const live = await healthResponse(
+      declaration,
+      new Request("http://localhost/healthz"),
+      () => ctx,
+    );
+    expect(live?.status).toBe(200);
+    const ready = await healthResponse(
+      declaration,
+      new Request("http://localhost/readyz"),
+      () => ctx,
+    );
+    expect(ready?.status).toBe(200);
+    await expect(ready?.json()).resolves.toMatchObject({
+      checks: { records: { ok: true }, users: { ok: true } },
+      status: "ok",
+    });
+    expect(serverDeclaration3.lifecycle?.drainTimeoutMs).toBe(5000);
+    expect(serverDeclaration3.lifecycle?.shuttingDown).toBe(false);
   });
 });
 

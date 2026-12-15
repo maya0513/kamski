@@ -94,3 +94,18 @@ export type {
   WithResponse,
 } from "./outputs.ts";
 export { setClientIp } from "./client-ip.ts";
+export {
+  defineHealth,
+  defineLifecycle,
+  healthResponse,
+  runHealth,
+  type HealthCheck,
+  type HealthCheckOutcome,
+  type HealthCheckResult,
+  type HealthDeclaration,
+  type HealthOptions,
+  type HealthOutcome,
+  type Lifecycle,
+  type LifecycleOptions,
+  type ShutdownSignal,
+} from "./lifecycle.ts";

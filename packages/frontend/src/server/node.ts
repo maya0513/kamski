@@ -26,6 +26,7 @@ export async function startServer(
     );
   const server = await listen(handler, {
     ...options,
+    lifecycle: options?.lifecycle ?? runtimeApp.entry.lifecycle ?? undefined,
     trustedClientIpHeader: options?.trustedClientIpHeader ?? config.trustedClientIpHeader,
   });
   return server;
