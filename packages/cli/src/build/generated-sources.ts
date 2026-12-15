@@ -236,7 +236,7 @@ export function islandTriggersLines(islandFiles: readonly string[]): string[] {
 
 export function modulesRecordLines(modules: readonly ServerModuleRef[]): string[] {
   return [
-    "// 集約は routeModule を通す。load と getStaticPaths はアプリの Ctx で型検査され、残りの宣言は読み込み時に検証される。",
+    "// Aggregation goes through routeModule. load and getStaticPaths are type-checked against the app Ctx, and the remaining declarations are validated at load time.",
     "const modules: Record<string, RouteModule> = {",
     ...modules.map((mod, i) => {
       if (mod.markdown !== true) {

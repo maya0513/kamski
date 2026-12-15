@@ -41,7 +41,7 @@ export function renderFunctionsSource(
     "  const loading = clientRoot === true ? clientLoadingComponent(mod, layoutChain) : undefined;",
     '  const loadingNode = loading === undefined ? h("p", { role: "status" }, pageMessageText(pageMessages, locale, "loading")) : h(loading, { locale, params, pathname: unlocalizedPath(config, pathname) });',
     '  const composed = clientRoot === true ? { content: h("div", { "aria-busy": "true", "data-kamski-client-root": "" }, loadingNode), slots: {} } : composePage(mod.default, { ...props, params, locale, pathname, ...(request === undefined ? {} : { request }) }, layoutChain.length > 0);',
-    "  // ページと layout で props の型が異なるため、合成中の型は VNode<any> に緩める。",
+    "  // Page and layout props have different types, so composition widens to VNode<any>.",
     "  let content: VNode<any> = composed.content;",
     "  for (const layoutPattern of layoutChain) {",
     "    content = layoutElement(layoutComponents[layoutPattern]!, { params, locale, pathname, slots: composed.slots, data: mod.data }, content);",
