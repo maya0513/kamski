@@ -38,6 +38,8 @@ jobs:
         run: pnpm run typecheck
       # カバレッジの閾値（全指標100%）は各パッケージの vite.config.ts が強制する。
       - name: Test with coverage
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: pnpm run test
 
   # Windows での開発環境確認。パッケージのゲートだけを回し、bash 前提の
@@ -59,6 +61,8 @@ jobs:
       - name: Typecheck all packages with raw tsc
         run: pnpm run typecheck
       - name: Test with coverage
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: pnpm run test
 
   # ドッグフーディング用アプリは、フレームワークを使う側の回帰ゲートとして別ジョブで回す。
