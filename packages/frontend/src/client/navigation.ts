@@ -61,19 +61,18 @@ function decide(ctx: NavigationContext, target: ClientRouteMatch | null): Naviga
   return decideNavigation(ctx.state.currentMatch, target, ctx.routes !== undefined);
 }
 
-interface ResolvedTarget {
-  decision: NavigationDecision;
-  path: string;
-  target: ClientRouteMatch | null;
-}
+type ResolvedTarget =
+  | { decision: "spa"; path: string; target: ClientRouteMatch }
+  | { decision: "swap" | "document"; path: string; target: ClientRouteMatch | null };
 
 function resolveTarget(ctx: NavigationContext, url: URL): ResolvedTarget {
-  const target = matchFor(ctx, url.pathname);
-  return {
-    decision: decide(ctx, target),
-    path: `${url.pathname}${url.search}${url.hash}`,
-    target,
-  };
+  const target = matchFor(ctx, url.pathname),
+    decision = decide(ctx, target),
+    path = `${url.pathname}${url.search}${url.hash}`;
+  if (decision === "spa" && target !== null) {
+    return { decision, path, target };
+  }
+  return { decision: decision as "swap" | "document", path, target };
 }
 
 interface SpaTransition {
@@ -239,7 +238,7 @@ function createHandlers(ctx: NavigationContext): NavigationHandlers {
     if (decision === "spa") {
       navigateSpa(ctx, {
         focus: true,
-        match: target as ClientRouteMatch,
+        match: target,
         mode: "push",
         url: path,
       });
@@ -267,15 +266,12 @@ function createHandlers(ctx: NavigationContext): NavigationHandlers {
   };
 
   const onPopState = (event: PopStateEvent): void => {
-    const here = globalThis.location,
-      path = `${here.pathname}${here.search}${here.hash}`,
-      target = matchFor(ctx, here.pathname),
-      decision = decide(ctx, target),
+    const { decision, path, target } = resolveTarget(ctx, new URL(globalThis.location.href)),
       restore = scrollFromState(event.state);
     if (decision === "spa") {
       navigateSpa(ctx, {
         focus: true,
-        match: target as ClientRouteMatch,
+        match: target,
         mode: "pop",
         restore,
         url: path,
@@ -299,7 +295,7 @@ function createHandlers(ctx: NavigationContext): NavigationHandlers {
     if (decision === "spa") {
       navigateSpa(ctx, {
         focus: true,
-        match: target as ClientRouteMatch,
+        match: target,
         mode: detail.replace ? "replace" : "push",
         url: path,
       });

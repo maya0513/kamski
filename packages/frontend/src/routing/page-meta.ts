@@ -110,3 +110,48 @@ export function assertPageMeta(value: unknown, context: string, suffix = ""): Pa
   }
   return meta;
 }
+
+export type PageTitleDeclaration =
+  | string
+  | ((props: Record<string, unknown>) => string)
+  | undefined;
+
+export function resolveTitleValue(
+  title: PageTitleDeclaration,
+  props: Record<string, unknown>,
+  pattern: string,
+  fallback: string,
+): string {
+  if (title === undefined) {
+    return fallback;
+  }
+  const resolved: unknown = typeof title === "string" ? title : title(props);
+  if (typeof resolved !== "string") {
+    throw new TypeError(`page ${pattern} title function must return a string`);
+  }
+  return resolved;
+}
+
+export type PageMetaDeclarationValue =
+  | PageMeta
+  | ((props: Record<string, unknown>) => PageMeta | undefined)
+  | undefined;
+
+export function resolveMetaValue(
+  meta: PageMetaDeclarationValue,
+  props: Record<string, unknown>,
+  pattern: string,
+  validateDeclaredObject: boolean,
+): PageMeta | undefined {
+  if (meta === undefined) {
+    return undefined;
+  }
+  if (typeof meta !== "function") {
+    return validateDeclaredObject ? assertPageMeta(meta, `page ${pattern}:`) : meta;
+  }
+  const resolved: unknown = meta(props);
+  if (resolved === undefined) {
+    return undefined;
+  }
+  return assertPageMeta(resolved, `page ${pattern}:`);
+}

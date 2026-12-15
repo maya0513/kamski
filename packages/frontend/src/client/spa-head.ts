@@ -1,5 +1,5 @@
 import type { PageMeta } from "../routing/manifest.ts";
-import { assertPageMeta } from "../routing/page-meta.ts";
+import { resolveMetaValue, resolveTitleValue } from "../routing/page-meta.ts";
 import { ogImagePath } from "../render/og-image.ts";
 
 export interface PageHeadModule {
@@ -15,66 +15,22 @@ interface MetaTagSpec {
   selector: string;
 }
 
-const DESCRIPTION_META: MetaTagSpec = {
-    attrName: "name",
-    attrValue: "description",
-    selector: 'meta[name="description"]',
-  },
-  OG_TITLE_META: MetaTagSpec = {
-    attrName: "property",
-    attrValue: "og:title",
-    selector: 'meta[property="og:title"]',
-  },
-  OG_DESCRIPTION_META: MetaTagSpec = {
-    attrName: "property",
-    attrValue: "og:description",
-    selector: 'meta[property="og:description"]',
-  },
-  OG_IMAGE_META: MetaTagSpec = {
-    attrName: "property",
-    attrValue: "og:image",
-    selector: 'meta[property="og:image"]',
-  },
-  OG_TYPE_META: MetaTagSpec = {
-    attrName: "property",
-    attrValue: "og:type",
-    selector: 'meta[property="og:type"]',
-  },
-  OG_IMAGE_ALT_META: MetaTagSpec = {
-    attrName: "property",
-    attrValue: "og:image:alt",
-    selector: 'meta[property="og:image:alt"]',
-  },
-  OG_URL_META: MetaTagSpec = {
-    attrName: "property",
-    attrValue: "og:url",
-    selector: 'meta[property="og:url"]',
-  },
-  ROBOTS_META: MetaTagSpec = {
-    attrName: "name",
-    attrValue: "robots",
-    selector: 'meta[name="robots"]',
-  },
-  TWITTER_CARD_META: MetaTagSpec = {
-    attrName: "name",
-    attrValue: "twitter:card",
-    selector: 'meta[name="twitter:card"]',
-  },
-  TWITTER_TITLE_META: MetaTagSpec = {
-    attrName: "name",
-    attrValue: "twitter:title",
-    selector: 'meta[name="twitter:title"]',
-  },
-  TWITTER_DESCRIPTION_META: MetaTagSpec = {
-    attrName: "name",
-    attrValue: "twitter:description",
-    selector: 'meta[name="twitter:description"]',
-  },
-  TWITTER_IMAGE_META: MetaTagSpec = {
-    attrName: "name",
-    attrValue: "twitter:image",
-    selector: 'meta[name="twitter:image"]',
-  };
+function metaSpec(attrName: string, attrValue: string): MetaTagSpec {
+  return { attrName, attrValue, selector: `meta[${attrName}="${attrValue}"]` };
+}
+
+const DESCRIPTION_META = metaSpec("name", "description"),
+  OG_TITLE_META = metaSpec("property", "og:title"),
+  OG_DESCRIPTION_META = metaSpec("property", "og:description"),
+  OG_IMAGE_META = metaSpec("property", "og:image"),
+  OG_TYPE_META = metaSpec("property", "og:type"),
+  OG_IMAGE_ALT_META = metaSpec("property", "og:image:alt"),
+  OG_URL_META = metaSpec("property", "og:url"),
+  ROBOTS_META = metaSpec("name", "robots"),
+  TWITTER_CARD_META = metaSpec("name", "twitter:card"),
+  TWITTER_TITLE_META = metaSpec("name", "twitter:title"),
+  TWITTER_DESCRIPTION_META = metaSpec("name", "twitter:description"),
+  TWITTER_IMAGE_META = metaSpec("name", "twitter:image");
 
 function setMetaTag(spec: MetaTagSpec, content: string | undefined): void {
   const existing = document.head.querySelector<HTMLMetaElement>(spec.selector);
@@ -158,16 +114,7 @@ export function resolveTitle(
   props: Record<string, unknown>,
   fallback: string,
 ): string {
-  const pattern = String(props.pathname);
-  const { title } = mod.page ?? {};
-  if (title === undefined) {
-    return fallback;
-  }
-  const resolved: unknown = typeof title === "string" ? title : title(props);
-  if (typeof resolved !== "string") {
-    throw new TypeError(`page ${pattern} title function must return a string`);
-  }
-  return resolved;
+  return resolveTitleValue(mod.page?.title, props, String(props.pathname), fallback);
 }
 
 export function resolveMeta(
@@ -175,10 +122,5 @@ export function resolveMeta(
   props: Record<string, unknown>,
   pattern: string,
 ): PageMeta | undefined {
-  const { meta } = mod.page ?? {};
-  const resolved: unknown = typeof meta === "function" ? meta(props) : meta;
-  if (resolved === undefined) {
-    return undefined;
-  }
-  return assertPageMeta(resolved, `page ${pattern}:`);
+  return resolveMetaValue(mod.page?.meta, props, pattern, true);
 }

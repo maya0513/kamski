@@ -251,20 +251,20 @@ export function notFound(): NotFoundResult {
   return { [LOAD_RESULT_BRAND]: true, kamskiLoadResult: "notfound" };
 }
 
-export function isRedirectResult(value: unknown): value is RedirectResult {
+function hasLoadBrand(value: unknown, kind: string): boolean {
   return (
     isPropsObject(value) &&
     (value as Record<PropertyKey, unknown>)[LOAD_RESULT_BRAND] === true &&
-    value.kamskiLoadResult === "redirect"
+    value.kamskiLoadResult === kind
   );
 }
 
+export function isRedirectResult(value: unknown): value is RedirectResult {
+  return hasLoadBrand(value, "redirect");
+}
+
 export function isNotFoundResult(value: unknown): value is NotFoundResult {
-  return (
-    isPropsObject(value) &&
-    (value as Record<PropertyKey, unknown>)[LOAD_RESULT_BRAND] === true &&
-    value.kamskiLoadResult === "notfound"
-  );
+  return hasLoadBrand(value, "notfound");
 }
 
 export function isPropsObject(value: unknown): value is Record<string, unknown> {
@@ -277,11 +277,7 @@ export type LoadOutcome =
   | { kind: "notfound" };
 
 export function isCacheTaggedResult(value: unknown): value is CacheTaggedResult {
-  return (
-    isPropsObject(value) &&
-    (value as Record<PropertyKey, unknown>)[LOAD_RESULT_BRAND] === true &&
-    value.kamskiLoadResult === "cache-tags"
-  );
+  return hasLoadBrand(value, "cache-tags");
 }
 
 function assertPropsObject(pattern: string, value: unknown): Record<string, unknown> {

@@ -202,19 +202,3 @@ export function deserialize(text: string, options?: DeserializeOptions): unknown
   const parsed: unknown = JSON.parse(text);
   return decodeEncoded(parsed, options);
 }
-
-export type Serializable<T> = T extends string | number | boolean | bigint | null | undefined
-  ? T
-  : T extends Date | RegExp
-    ? T
-    : T extends Signal<infer U>
-      ? Signal<Serializable<U>>
-      : T extends readonly (infer U)[]
-        ? readonly Serializable<U>[]
-        : T extends Map<infer K, infer V>
-          ? Map<Serializable<K>, Serializable<V>>
-          : T extends Set<infer U>
-            ? Set<Serializable<U>>
-            : T extends object
-              ? { [K in keyof T]: Serializable<T[K]> }
-              : never;
