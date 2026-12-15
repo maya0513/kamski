@@ -11,10 +11,18 @@ function fakeTransformer(calls: string[]): ImageTransformer {
   return {
     decode: async (data, format) => {
       calls.push(`decode:${format}:${data.length}`);
-      return { data: new Uint8ClampedArray(4), height: 50, width: 100 };
+      const pixels = new Uint8ClampedArray(100 * 50 * 4);
+      for (let y = 0; y < 50; y += 1) {
+        for (let x = 0; x < 100; x += 1) {
+          const at = (y * 100 + x) * 4;
+          pixels[at] = x;
+          pixels[at + 1] = y;
+        }
+      }
+      return { data: pixels, height: 50, width: 100 };
     },
     encode: async (image: DecodedImage, format, quality) => {
-      calls.push(`encode:${format}:${quality}:${image.width}`);
+      calls.push(`encode:${format}:${quality}:${image.width}:${image.data[0]}:${image.data[1]}`);
       return new Uint8Array([9, 9]);
     },
     resize: async (image, targetWidth) => {
@@ -35,7 +43,7 @@ describe("transformImage", () => {
       width: 50,
     });
     expect([...out]).toEqual([9, 9]);
-    expect(calls).toEqual(["decode:png:3", "resize:50", "encode:webp:70:50"]);
+    expect(calls).toEqual(["decode:png:3", "resize:50", "encode:webp:70:50:0:0"]);
   });
 
   it("keeps the source format and size by default", async () => {
@@ -44,7 +52,7 @@ describe("transformImage", () => {
       from: "jpeg",
       transformer: fakeTransformer(calls),
     });
-    expect(calls).toEqual(["decode:jpeg:1", "encode:jpeg:80:100"]);
+    expect(calls).toEqual(["decode:jpeg:1", "encode:jpeg:80:100:0:0"]);
   });
 
   it("does not upscale past the decoded width", async () => {
@@ -54,7 +62,17 @@ describe("transformImage", () => {
       transformer: fakeTransformer(calls),
       width: 200,
     });
-    expect(calls).toEqual(["decode:png:1", "encode:png:80:100"]);
+    expect(calls).toEqual(["decode:png:1", "encode:png:80:100:0:0"]);
+  });
+
+  it("does not resize when the width already matches", async () => {
+    const calls: string[] = [];
+    await transformImage(new Uint8Array([1]), {
+      from: "png",
+      transformer: fakeTransformer(calls),
+      width: 100,
+    });
+    expect(calls).toEqual(["decode:png:1", "encode:png:80:100:0:0"]);
   });
 
   it("transforms with the default transformer when none is given", async () => {
@@ -74,15 +92,24 @@ describe("transformImage", () => {
       transformer: fakeTransformer(calls),
       width: 50,
     });
-    expect(calls).toEqual(["decode:png:1", "resize:50", "encode:png:80:50"]);
+    expect(calls).toEqual(["decode:png:1", "resize:50", "encode:png:80:50:0:0"]);
+    const bottom: string[] = [];
+    await transformImage(new Uint8Array([1]), {
+      from: "png",
+      height: 50,
+      position: "bottom right",
+      transformer: fakeTransformer(bottom),
+      width: 50,
+    });
+    expect(bottom).toEqual(["decode:png:1", "encode:png:80:50:50:0"]);
     const centered: string[] = [];
     await transformImage(new Uint8Array([1]), {
       from: "png",
-      height: 25,
+      height: 50,
       transformer: fakeTransformer(centered),
       width: 50,
     });
-    expect(centered).toEqual(["decode:png:1", "resize:50", "encode:png:80:50"]);
+    expect(centered).toEqual(["decode:png:1", "encode:png:80:50:25:0"]);
   });
 
   it("exposes the default transformer for runtime use", () => {

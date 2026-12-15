@@ -90,6 +90,16 @@ describe("defaultImageTransformer (WASM codecs)", () => {
     expect(() => new ImageDataCtor(new Uint8ClampedArray(3), 1, 1)).toThrow(RangeError);
     await defaultImageTransformer.encode(solidImage(1, 1), "png", 80);
     expect((globalThis as { ImageData?: unknown }).ImageData).toBe(before);
+    const holder = globalThis as { ImageData?: unknown };
+    holder.ImageData = undefined;
+    const encoded = await defaultImageTransformer.encode(solidImage(1, 1), "png", 80);
+    expect(typeof holder.ImageData).toBe("function");
+    holder.ImageData = undefined;
+    await defaultImageTransformer.decode(encoded, "png");
+    expect(typeof holder.ImageData).toBe("function");
+    holder.ImageData = undefined;
+    await defaultImageTransformer.resize(solidImage(2, 2), 1);
+    expect(typeof holder.ImageData).toBe("function");
   });
 });
 

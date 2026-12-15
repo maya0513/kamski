@@ -1,1 +1,58 @@
-{}
+{
+  "1n9wxilhtp6": {
+    "reason": "受入: WASM 初期化の完了待ちは競合の有無でしか観測できず、初期化済みモジュールでは結果が変わらない。待ちを外すと未初期化利用の競合が残るためコードは現状を維持する",
+    "where": "src/codecs.ts:109:3 await encodeModule.init(bytes) -> encodeModule.init(bytes)"
+  },
+  "1tcld7ocuer": {
+    "reason": "等価: async 関数の戻り値として Promise を返すため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
+    "where": "src/codecs.ts:174:17 await cached -> cached"
+  },
+  "1w01r2h1x9a": {
+    "reason": "受入: WASM 初期化の完了待ちは競合の有無でしか観測できず、初期化済みモジュールでは結果が変わらない。待ちを外すと未初期化利用の競合が残るためコードは現状を維持する",
+    "where": "src/codecs.ts:108:3 await decodeModule.init(bytes) -> decodeModule.init(bytes)"
+  },
+  "1yi5263a04z": {
+    "reason": "受入: WASM 初期化の完了待ちは競合の有無でしか観測できず、初期化済みモジュールでは結果が変わらない。待ちを外すと未初期化利用の競合が残るためコードは現状を維持する",
+    "where": "src/codecs.ts:192:5 await mod.initResize(bytes) -> mod.initResize(bytes)"
+  },
+  "21ti7tbryi4": {
+    "reason": "等価: position が undefined のとき { position: undefined } を渡しても cropImage は center として扱うため、省略した場合と結果が同じ",
+    "where": "src/index.ts:31:17 options.position === undefined -> false"
+  },
+  "7l6037tkni": {
+    "reason": "受入: 任意依存が無い環境でのみ現れる案内文中のパッケージ名で、テスト環境には依存が導入済みのため欠落経路を再現できない。欠落時の案内自体は readCodecWasm と importCodecModule のテストで検証済み",
+    "where": "src/codecs.ts:191:74 \"@jsquash/resize\" -> \"\""
+  },
+  "7mjwza6tl0": {
+    "reason": "受入: 任意依存が無い環境でのみ現れる案内文中のパッケージ名で、テスト環境には依存が導入済みのため欠落経路を再現できない。欠落時の案内自体は readCodecWasm と importCodecModule のテストで検証済み",
+    "where": "src/codecs.ts:106:5 \"@jsquash/png\" -> \"\""
+  },
+  "7ntof3toaj": {
+    "reason": "等価: async 関数の戻り値として Promise を返すため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
+    "where": "src/codecs.ts:150:19 await loadEmscriptenCodec(packageName, decodeWasm, encodeWa… -> loadEmscriptenCodec(packageName, decodeWasm, encodeWasm)"
+  },
+  "clqqtqptqv": {
+    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
+    "where": "src/crop.ts:16:19 /^(?<x>\\d+(?:\\.\\d+)?)% (?<y>\\d+(?:\\.\\d+)?)%$/u -> /^(?<x>\\d+(?:\\.\\d+)?)% (?<y>\\d+(?:\\.\\d+)?)%$/"
+  },
+  "fkzz4992f3": {
+    "reason": "受入: 任意依存が無い環境でのみ現れる案内文中のパッケージ名で、テスト環境には依存が導入済みのため欠落経路を再現できない。欠落時の案内自体は readCodecWasm と importCodecModule のテストで検証済み",
+    "where": "src/codecs.ts:102:5 \"@jsquash/png\" -> \"\""
+  },
+  "hbyyeriaju": {
+    "reason": "受入: コーデックキャッシュは性能のための保持で、再読み込みしても変換結果は同じ。保持の有無は初期化回数と時間でしか観測できない",
+    "where": "src/codecs.ts:170:7 cached === undefined -> true"
+  },
+  "kj6jd9qhe9": {
+    "reason": "等価: async 関数の戻り値として Promise を返すため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
+    "where": "src/codecs.ts:195:18 await resizeCache -> resizeCache"
+  },
+  "phnc7k0os8": {
+    "reason": "受入: コーデックキャッシュは性能のための保持で、再読み込みしても変換結果は同じ。保持の有無は初期化回数と時間でしか観測できない",
+    "where": "src/codecs.ts:172:5 codecCache.set(format, cached); -> ;"
+  },
+  "tx0dimc8mr": {
+    "reason": "受入: WASM 初期化の完了待ちは競合の有無でしか観測できず、初期化済みモジュールでは結果が変わらない。待ちを外すと未初期化利用の競合が残るためコードは現状を維持する",
+    "where": "src/codecs.ts:131:3 await decodeModule.init(await WebAssembly.compile(await rea… -> decodeModule.init(await WebAssembly.compile(await readCodec…"
+  }
+}

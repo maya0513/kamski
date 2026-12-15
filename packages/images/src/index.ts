@@ -39,5 +39,5 @@ export async function transformImage(
 }
 
 export function imageContentType(format: ImageFormat): string {
-  return format === "jpeg" ? "image/jpeg" : `image/${format}`;
+  return `image/${format}`;
 }
