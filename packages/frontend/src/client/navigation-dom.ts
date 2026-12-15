@@ -5,6 +5,7 @@ import {
   type ClientI18n,
   type ClientRouteMatch,
 } from "./route-table.ts";
+import { localePrefix } from "@kamski-js/i18n";
 
 export type NavigationDecision = "spa" | "swap" | "document";
 
@@ -174,10 +175,11 @@ export async function fetchNavigationHtml(url: string): Promise<string> {
 }
 
 function localizedClientPath(path: string, locale: string, i18n: ClientI18n): string {
-  if (locale === i18n.defaultLocale && !i18n.prefixDefaultLocale) {
+  const prefix = localePrefix(locale, i18n);
+  if (prefix === "") {
     return path;
   }
-  return path === "/" ? `/${locale}` : `/${locale}${path}`;
+  return path === "/" ? prefix : `${prefix}${path}`;
 }
 
 interface SwitcherAnchor {

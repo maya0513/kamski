@@ -8,6 +8,7 @@ export {
   validateI18nConfig,
   type I18nConfig,
   type LocaleAlternate,
+  type LocalePathConfig,
   type LocalePath,
   type MessageFormatKind,
   type MissingContentPolicy,

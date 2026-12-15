@@ -1,13 +1,10 @@
 import type { ClientRoute } from "../routing/navigation.ts";
 import { createRouter, type Router } from "../routing/router.ts";
+import { splitLocalePath, type LocalePathConfig } from "@kamski-js/i18n";
 
 export type { ClientRoute } from "../routing/navigation.ts";
 
-export interface ClientI18n {
-  locales: readonly string[];
-  defaultLocale: string;
-  prefixDefaultLocale: boolean;
-}
+export type ClientI18n = LocalePathConfig;
 
 export interface ClientRouteMatch {
   route: ClientRoute;
@@ -21,46 +18,7 @@ export function splitClientLocale(
   lang: string,
   i18n: ClientI18n | undefined,
 ): { locale: string; path: string } | null {
-  if (i18n === undefined) {
-    return { locale: lang, path: pathname };
-  }
-  let start = 0;
-  while (start < pathname.length && pathname[start] === "/") {
-    start += 1;
-  }
-  let end = pathname.indexOf("/", start);
-  if (end === -1) {
-    end = pathname.length;
-  }
-  const restStart = end,
-    first = pathname.slice(start, end),
-    firstLower = first.toLowerCase(),
-    matched =
-      first === "" ? undefined : i18n.locales.find((locale) => locale.toLowerCase() === firstLower);
-  if (matched !== undefined && first !== matched) {
-    return null;
-  }
-  if (matched !== undefined) {
-    if (matched === i18n.defaultLocale && !i18n.prefixDefaultLocale) {
-      return null;
-    }
-    const rest = pathname.slice(restStart);
-    if (rest === "" || rest === "/") {
-      return { locale: matched, path: "/" };
-    }
-    if (!rest.includes("//") && !rest.endsWith("/")) {
-      return { locale: matched, path: rest };
-    }
-    const joined = rest
-      .split("/")
-      .filter((segment) => segment !== "")
-      .join("/");
-    return { locale: matched, path: joined === "" ? "/" : `/${joined}` };
-  }
-  if (i18n.prefixDefaultLocale) {
-    return null;
-  }
-  return { locale: i18n.defaultLocale, path: pathname };
+  return i18n === undefined ? { locale: lang, path: pathname } : splitLocalePath(pathname, i18n);
 }
 
 const routerByRoutes = new WeakMap<readonly ClientRoute[], Router<ClientRoute>>();

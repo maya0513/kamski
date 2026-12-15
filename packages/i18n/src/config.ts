@@ -164,17 +164,23 @@ export function validateI18nConfig(value: unknown, lang: string): ResolvedI18nCo
   };
 }
 
-export function localePrefix(locale: string, config: ResolvedI18nConfig): string {
+export interface LocalePathConfig {
+  locales: readonly string[];
+  defaultLocale: string;
+  prefixDefaultLocale: boolean;
+}
+
+export function localePrefix(locale: string, config: LocalePathConfig): string {
   return locale === config.defaultLocale && !config.prefixDefaultLocale ? "" : `/${locale}`;
 }
 
-export function unknownLocaleError(locale: string, config: ResolvedI18nConfig): Error {
+export function unknownLocaleError(locale: string, config: LocalePathConfig): Error {
   return new Error(
     `kamski i18n: unknown locale ${JSON.stringify(locale)} (declared locales: ${config.locales.join(", ")})`,
   );
 }
 
-export function localizePath(path: string, locale: string, config: ResolvedI18nConfig): string {
+export function localizePath(path: string, locale: string, config: LocalePathConfig): string {
   if (!config.locales.includes(locale)) {
     throw unknownLocaleError(locale, config);
   }
@@ -193,7 +199,7 @@ export interface LocalePath {
   path: string;
 }
 
-export function splitLocalePath(pathname: string, config: ResolvedI18nConfig): LocalePath | null {
+export function splitLocalePath(pathname: string, config: LocalePathConfig): LocalePath | null {
   const segments = pathname.split("/").filter((segment) => segment !== "");
   const [first] = segments;
   const matched =
@@ -216,14 +222,11 @@ export function splitLocalePath(pathname: string, config: ResolvedI18nConfig): L
   return { locale: config.defaultLocale, path: pathname };
 }
 
-export interface LocaleAlternate {
-  locale: string;
-  path: string;
-}
+export type LocaleAlternate = LocalePath;
 
 export function alternatesForPath(
   path: string,
-  config: ResolvedI18nConfig,
+  config: LocalePathConfig,
   available?: readonly string[],
 ): LocaleAlternate[] {
   return config.locales
