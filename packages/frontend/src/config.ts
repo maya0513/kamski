@@ -163,6 +163,10 @@ function validateOpenApi(value: unknown): NonNullable<KamskiConfig["openapi"]> {
   return openapi;
 }
 
+function pathsOverlap(a: string, b: string): boolean {
+  return a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+}
+
 function assertDirLayout(merged: KamskiConfig): void {
   for (const key of DIR_KEYS) {
     normalizePath(`kamski config: ${key}`, merged[key], { reservedFirstSegment: true });
@@ -171,12 +175,7 @@ function assertDirLayout(merged: KamskiConfig): void {
     for (const [j, bKey] of DIR_KEYS.entries()) {
       const a = merged[aKey],
         b = merged[bKey];
-      if (
-        j > i &&
-        aKey !== "outDir" &&
-        bKey !== "outDir" &&
-        (a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`))
-      ) {
+      if (j > i && aKey !== "outDir" && bKey !== "outDir" && pathsOverlap(a, b)) {
         throw new Error(
           `kamski config: ${DIR_KEYS[i]} and ${DIR_KEYS[j]} must not overlap: ${a} / ${b}`,
         );
@@ -284,11 +283,7 @@ export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
     for (const key of DIR_KEYS) {
       const dir = merged[key];
       const { messagesDir } = merged.i18n;
-      if (
-        dir === messagesDir ||
-        dir.startsWith(`${messagesDir}/`) ||
-        messagesDir.startsWith(`${dir}/`)
-      ) {
+      if (pathsOverlap(dir, messagesDir)) {
         throw new Error(
           `kamski config: i18n.messagesDir and ${key} must not overlap: ${messagesDir} / ${dir}`,
         );

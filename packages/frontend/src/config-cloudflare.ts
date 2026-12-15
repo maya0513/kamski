@@ -46,27 +46,27 @@ function validateBindingNames(
 
 export function validateCloudflare(value: unknown): NonNullable<KamskiConfig["cloudflare"]> {
   assertConfigRecord("cloudflare", value);
-  const cloudflare = { ...value } as NonNullable<KamskiConfig["cloudflare"]>;
-  assertConfigKnownKeys("cloudflare.", cloudflare, CLOUDFLARE_KEYS);
-  const kvNames = validateBindingNames("kvBindings", cloudflare.kvBindings, new Set()),
-    d1Names = validateBindingNames("d1Bindings", cloudflare.d1Bindings, kvNames),
-    r2Names = validateBindingNames(
-      "r2Bindings",
-      cloudflare.r2Bindings,
-      new Set([...kvNames, ...d1Names]),
-    );
+  assertConfigKnownKeys("cloudflare.", value, CLOUDFLARE_KEYS);
+  const kvBindings = value.kvBindings as string[] | undefined,
+    d1Bindings = value.d1Bindings as string[] | undefined,
+    r2Bindings = value.r2Bindings as string[] | undefined,
+    queueBindings = value.queueBindings as string[] | undefined;
+  const kvNames = validateBindingNames("kvBindings", kvBindings, new Set()),
+    d1Names = validateBindingNames("d1Bindings", d1Bindings, kvNames),
+    r2Names = validateBindingNames("r2Bindings", r2Bindings, new Set([...kvNames, ...d1Names]));
   validateBindingNames(
     "queueBindings",
-    cloudflare.queueBindings,
+    queueBindings,
     new Set([...kvNames, ...d1Names, ...r2Names]),
   );
-  if (cloudflare.crons !== undefined) {
-    if (!Array.isArray(cloudflare.crons)) {
+  let crons: string[] | undefined;
+  if (value.crons !== undefined) {
+    if (!Array.isArray(value.crons)) {
       throw new TypeError("kamski config: cloudflare.crons must be an array");
     }
-    cloudflare.crons = cloudflare.crons.map((cron) => {
+    crons = value.crons.map((cron) => {
       try {
-        return assertCronExpression(cron);
+        return assertCronExpression(cron as string);
       } catch (error) {
         throw new Error(
           `kamski config: cloudflare.crons entry is invalid: ${errorMessage(error)}`,
@@ -76,9 +76,15 @@ export function validateCloudflare(value: unknown): NonNullable<KamskiConfig["cl
         );
       }
     });
-    if (new Set(cloudflare.crons).size !== cloudflare.crons.length) {
+    if (new Set(crons).size !== crons.length) {
       throw new Error("kamski config: cloudflare.crons contains a duplicate");
     }
   }
-  return cloudflare;
+  return {
+    ...(crons === undefined ? {} : { crons }),
+    ...(d1Bindings === undefined ? {} : { d1Bindings: [...d1Bindings] }),
+    ...(kvBindings === undefined ? {} : { kvBindings: [...kvBindings] }),
+    ...(queueBindings === undefined ? {} : { queueBindings: [...queueBindings] }),
+    ...(r2Bindings === undefined ? {} : { r2Bindings: [...r2Bindings] }),
+  };
 }

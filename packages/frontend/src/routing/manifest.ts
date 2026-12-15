@@ -11,7 +11,15 @@ import type {
   PageErrorProps,
   SitemapDeclaration,
 } from "./page-declaration.ts";
-import { addPageRoute, patternFor as pagePatternFor } from "./manifest-pages.ts";
+import {
+  addPageRoute,
+  PAGE_EXTENSIONS,
+  patternFor,
+  type MarkdownLocaleOptions,
+  type RouteDefinition,
+} from "./manifest-pages.ts";
+
+export type { MarkdownLocaleOptions, RouteDefinition } from "./manifest-pages.ts";
 import { sortByPattern } from "./router.ts";
 import type { ComponentChildren, ComponentType } from "preact";
 
@@ -28,12 +36,6 @@ export type RouteFileKind =
 export interface ClassifiedRouteFile {
   kind: RouteFileKind;
   pattern: string;
-}
-
-const PAGE_EXTENSIONS = [".tsx", ".ts", ".jsx", ".js"];
-
-function patternFor(relPath: string, layout: boolean): string {
-  return pagePatternFor(relPath, layout, PAGE_EXTENSIONS);
 }
 
 export function classifyRouteFile(relPath: string): ClassifiedRouteFile {
@@ -67,19 +69,6 @@ export function classifyRouteFile(relPath: string): ClassifiedRouteFile {
   return { kind, pattern };
 }
 
-export interface RouteDefinition {
-  pattern: string;
-  file: string;
-  kind: "page";
-  markdown?: boolean;
-  markdownFiles?: Record<string, string>;
-}
-
-export interface MarkdownLocaleOptions {
-  locales: readonly string[];
-  defaultLocale: string;
-}
-
 export interface RouteManifest {
   routes: RouteDefinition[];
   layouts: { pattern: string; file: string }[];
@@ -107,7 +96,6 @@ export function buildRouteManifest(files: string[], i18n?: MarkdownLocaleOptions
     if (classified.kind === "page") {
       addPageRoute({
         classifiedPattern: classified.pattern,
-        extensions: PAGE_EXTENSIONS,
         file,
         i18n,
         routes,

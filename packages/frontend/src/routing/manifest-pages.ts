@@ -1,12 +1,21 @@
-import type { MarkdownLocaleOptions, RouteDefinition } from "./manifest.ts";
+export interface RouteDefinition {
+  pattern: string;
+  file: string;
+  kind: "page";
+  markdown?: boolean;
+  markdownFiles?: Record<string, string>;
+}
 
-export function patternFor(
-  relPath: string,
-  layout: boolean,
-  extensions: readonly string[],
-): string {
+export interface MarkdownLocaleOptions {
+  locales: readonly string[];
+  defaultLocale: string;
+}
+
+export const PAGE_EXTENSIONS = [".tsx", ".ts", ".jsx", ".js"];
+
+export function patternFor(relPath: string, layout: boolean): string {
   let noExt = relPath;
-  for (const ext of [...extensions, ".md"]) {
+  for (const ext of [...PAGE_EXTENSIONS, ".md"]) {
     if (noExt.endsWith(ext)) {
       noExt = noExt.slice(0, -ext.length);
       break;
@@ -25,7 +34,6 @@ export function patternFor(
 function markdownLocaleOf(
   file: string,
   i18n: MarkdownLocaleOptions | undefined,
-  extensions: readonly string[],
 ): { locale: string; pattern: string } | null {
   if (i18n === undefined || !file.endsWith(".md")) {
     return null;
@@ -41,7 +49,7 @@ function markdownLocaleOf(
   if (locale === undefined) {
     return null;
   }
-  return { locale, pattern: patternFor(`${stem.slice(0, dot)}.md`, false, extensions) };
+  return { locale, pattern: patternFor(`${stem.slice(0, dot)}.md`, false) };
 }
 
 interface PageAddition {
@@ -50,7 +58,6 @@ interface PageAddition {
   file: string;
   classifiedPattern: string;
   i18n: MarkdownLocaleOptions | undefined;
-  extensions: readonly string[];
 }
 
 function mergeLocalized(
@@ -77,9 +84,9 @@ function mergeLocalized(
 }
 
 export function addPageRoute(addition: PageAddition): void {
-  const { routes, seenPatterns, file, classifiedPattern, i18n, extensions } = addition,
+  const { routes, seenPatterns, file, classifiedPattern, i18n } = addition,
     markdown = file.endsWith(".md"),
-    localized = markdown ? markdownLocaleOf(file, i18n, extensions) : null,
+    localized = markdown ? markdownLocaleOf(file, i18n) : null,
     pattern = localized?.pattern ?? classifiedPattern;
   if (markdown && pattern.includes("[")) {
     throw new Error(`markdown routes cannot be dynamic: ${file} (${pattern})`);
