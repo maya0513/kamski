@@ -73,7 +73,7 @@ deliberate.
 | `redirect` / `notFound` | Redirects in `articles` search and middleware, page guards in `shop`/`admin`/`library`; `notFound()` and custom `_404`/`_500` across the apps |
 | Hooks | `admin` observation hooks (`onRequest` / `onResponse` / `onError`) in `kamski.server.ts`, surfaced on the dashboard |
 | Requirement composition | Role requirements depending on the session requirement and CSRF depending on the session in `shop`, `admin`, `library`, `upload`; API-key requirement in `interop-hono` |
-| Authentication skeleton | `defineLoginEndpoint` and `defineLogoutEndpoint` in `shop`, `admin`, `library`, `upload`, `halls`; `defineRoleRequirement` in `shop`, `admin`, `library`; `useSignInForm` login islands in `shop`, `admin`, `library`, `upload` and the generated login form in `halls`; password verification, user records, and rate-limit policy stay in each app |
+| Authentication skeleton | `defineLoginEndpoint` and `defineLogoutEndpoint` in `shop`, `admin`, `library`, `upload`, `halls`; `defineRoleRequirement` in `shop`, `admin`, `library`; `useSignInForm` login islands in `shop`, `admin`, `library`, `upload` and the generated login form in `halls`; password verification and user records stay in each app, and the login rate limit is declared on the login endpoint |
 | Typed client `subscribe` / `form` | `subscribe` for typed SSE in `live`; `client.form` login, checkout, display-name, booking, and upload forms in `shop`, `admin`, `library`, `live`, `upload`, `halls`, with the standard double-submit prevention and error ARIA wiring |
 | Hydration triggers | `load`, `idle`, `visible`, `media`, and `only` islands in `live` and `upload`, plus a `none` island in `live` with its client asset absent from the build output; `visible`/`media` timing and `only` content checked in the browser suite |
 | User `_headers` rules | `articles` declares `Cache-Control` rules for its stylesheet and generated images in `public/_headers`, checked on the Node, workerd, and celld smokes |
@@ -165,12 +165,13 @@ Login attempts are rate limited per email address in `shop`, `upload`,
 failed attempts open a fifteen-minute window in which further attempts for
 that email answer `429` with a `Retry-After` header and a
 `{"error":"rate_limited"}` body, and a successful login clears the window.
-The limiter keeps its windows in memory, so on Cloudflare Workers each
-isolate counts separately and a window resets when the isolate restarts.
-Rate limiting lives in each app as app policy — the threshold, the window,
-and the key are the app's choices — and these apps supply it to
-`defineLoginEndpoint` through its `rateLimit` adapter. `halls` declares its
-login endpoint without a rate-limit adapter.
+Each of these apps declares the limit on its login endpoint as
+`rateLimit: { limit: 5, windowSeconds: 900, store }`, keyed by the
+normalized email address, with the store created per app context as
+`createMemoryRateLimitStore({ maxEntries: 1000 })`. The store keeps its
+windows in memory, so on Cloudflare Workers each isolate counts
+separately and a window resets when the isolate restarts. `halls`
+declares its login endpoint without a rate limit.
 
 ## Deploying to Cloudflare Workers
 

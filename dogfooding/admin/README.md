@@ -32,7 +32,7 @@ overrides the viewer password the same way, and
 session secret valid during a rotation. Login attempts are rate
 limited per email address: five failures open a fifteen-minute window that
 answers `429` with `Retry-After`, a successful login clears the window, and
-the in-memory limiter counts per Workers isolate. See `../README.md` for the
+the declared in-memory store counts per Workers isolate. See `../README.md` for the
 shared description. Records and users are seeded in memory; sessions and the
 page cache persist in the stores described below.
 
