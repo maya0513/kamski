@@ -177,6 +177,9 @@ export function object<Sh extends Shape>(
         };
         issues = appendIssues(issues, [issue]);
       }
+      if (issues !== null && issues.length >= MAX_ISSUES) {
+        break;
+      }
     }
     return issues === null ? { ok: true, value: out as InferObject<Sh> } : { ok: false, issues };
   }, description);

@@ -118,8 +118,13 @@ export const MAX_ISSUES = 100;
 export function appendIssues(issues: Issue[] | null, next: readonly Issue[]): Issue[] {
   const merged = issues ?? [];
   const room = MAX_ISSUES - merged.length;
-  if (room > 0) {
-    merged.push(...next.slice(0, room));
+  let added = 0;
+  for (const issue of next) {
+    if (added >= room) {
+      break;
+    }
+    merged.push(issue);
+    added += 1;
   }
   return merged;
 }

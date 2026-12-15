@@ -101,6 +101,23 @@ describe("validator option hardening", () => {
     if (!many.ok) {
       expect(many.issues).toHaveLength(100);
     }
+    const shape: Record<string, ReturnType<typeof v.string>> = {};
+    const value: Record<string, number> = {};
+    for (let index = 0; index < 120; index += 1) {
+      shape[`field-${index}`] = v.string();
+      value[`field-${index}`] = index;
+    }
+    const capped = v.object(shape).run(value);
+    expect(capped.ok).toBe(false);
+    if (!capped.ok) {
+      expect(capped.issues).toHaveLength(100);
+      expect(capped.issues.at(-1)?.path).toEqual(["field-99"]);
+    }
+    const missing = v.object(shape).run({});
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) {
+      expect(missing.issues).toHaveLength(100);
+    }
     expect(() => v.object({ __proto__: v.string() } as never)).toThrow(TypeError);
     const schema = v.object(Object.fromEntries([["__proto__", v.string()]]));
     const result = schema.run(JSON.parse('{"__proto__":"kept"}') as unknown);
