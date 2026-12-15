@@ -1,26 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createD1SessionStore } from "../src/d1.ts";
 import type { D1DatabaseLike } from "@kamski-js/core";
-import { createD1Compat, type D1Compat } from "./d1-compat.ts";
+import { createD1Compat } from "./d1-compat.ts";
+import { isMigrationBatch, schemaVersion } from "./d1-helpers.ts";
 
 interface Data {
   userId: string;
-}
-
-function schemaVersion(compat: D1Compat): unknown {
-  return compat.raw
-    .prepare("SELECT version FROM kamski_schema_versions WHERE name = ?")
-    .get("sessions")?.version;
-}
-
-function isMigrationBatch(statements: readonly unknown[]): boolean {
-  return statements.some(
-    (statement) =>
-      typeof statement === "object" &&
-      statement !== null &&
-      "sql" in statement &&
-      String(statement.sql).includes("CREATE TABLE IF NOT EXISTS sessions"),
-  );
 }
 
 describe("createD1SessionStore concurrent initialization", () => {
@@ -35,7 +20,7 @@ describe("createD1SessionStore concurrent initialization", () => {
       third.get("a"),
     ]);
     await expect(first.get("b")).resolves.toEqual({ data: { userId: "8" }, expiresAt: undefined });
-    expect(schemaVersion(compat)).toBe(2);
+    expect(schemaVersion(compat, "sessions")).toBe(2);
     compat.close();
   });
 
@@ -44,7 +29,7 @@ describe("createD1SessionStore concurrent initialization", () => {
     let migrationBatches = 0;
     const db: D1DatabaseLike = {
         batch: async (statements) => {
-          if (isMigrationBatch(statements)) {
+          if (isMigrationBatch(statements, "CREATE TABLE IF NOT EXISTS sessions")) {
             migrationBatches += 1;
             if (migrationBatches === 2) {
               throw new Error("table sessions already exists");
@@ -61,7 +46,7 @@ describe("createD1SessionStore concurrent initialization", () => {
       data: { userId: "7" },
       expiresAt: undefined,
     });
-    expect(schemaVersion(compat)).toBe(2);
+    expect(schemaVersion(compat, "sessions")).toBe(2);
     compat.close();
   });
 
@@ -70,7 +55,10 @@ describe("createD1SessionStore concurrent initialization", () => {
     let failMigration = true;
     const db: D1DatabaseLike = {
         batch: async (statements) => {
-          if (failMigration && isMigrationBatch(statements)) {
+          if (
+            failMigration &&
+            isMigrationBatch(statements, "CREATE TABLE IF NOT EXISTS sessions")
+          ) {
             throw new Error("migration refused");
           }
           return compat.db.batch(statements as never);
@@ -82,7 +70,7 @@ describe("createD1SessionStore concurrent initialization", () => {
     failMigration = false;
     await store.set("a", { userId: "7" });
     await expect(store.get("a")).resolves.toEqual({ data: { userId: "7" }, expiresAt: undefined });
-    expect(schemaVersion(compat)).toBe(2);
+    expect(schemaVersion(compat, "sessions")).toBe(2);
     compat.close();
   });
 
@@ -108,7 +96,7 @@ describe("createD1SessionStore concurrent initialization", () => {
       },
       store = createD1SessionStore<Data>(db);
     await store.set("a", { userId: "7" });
-    expect(schemaVersion(compat)).toBe(99);
+    expect(schemaVersion(compat, "sessions")).toBe(99);
     compat.close();
   });
 });

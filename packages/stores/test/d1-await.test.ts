@@ -1,76 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createD1SessionStore } from "../src/d1.ts";
-import type { D1DatabaseLike, D1PreparedStatementLike, D1Value } from "@kamski-js/core";
-import { createD1Compat, type D1Compat } from "./d1-compat.ts";
+import { createD1Compat } from "./d1-compat.ts";
 import { expectPending } from "./async-helpers.ts";
+import { createGate, gatedDb } from "./d1-helpers.ts";
 
 interface Data {
   userId: string;
-}
-
-interface Gate {
-  arm(): void;
-  release(): void;
-  wait(): Promise<void>;
-}
-
-function createGate(): Gate {
-  let gate: Promise<void> | null = null,
-    open: (() => void) | null = null;
-  return {
-    arm: (): void => {
-      gate = new Promise<void>((resolvePromise) => {
-        open = resolvePromise;
-      });
-    },
-    release: (): void => {
-      open?.();
-      gate = null;
-      open = null;
-    },
-    wait: async (): Promise<void> => {
-      if (gate !== null) {
-        await gate;
-      }
-    },
-  };
-}
-
-function gatedDb(args: {
-  compat: D1Compat;
-  gate: Gate;
-  shouldGate(sql: string): boolean;
-  preparedSql: string[];
-}): D1DatabaseLike {
-  const { compat, gate, preparedSql } = args;
-  const wrap = (statement: D1PreparedStatementLike, sql: string): D1PreparedStatementLike =>
-    ({
-      bind: (...values: D1Value[]): D1PreparedStatementLike => wrap(statement.bind(...values), sql),
-      params: (statement as { params?: unknown }).params ?? [],
-      sql,
-      first: async <T>(): Promise<T | null> => statement.first<T>(),
-      all: async <T>() => statement.all<T>(),
-      run: async (): Promise<unknown> => {
-        if (args.shouldGate(sql)) {
-          await gate.wait();
-        }
-        return statement.run();
-      },
-    }) as D1PreparedStatementLike;
-  let batches = 0;
-  return {
-    batch: async (statements: D1PreparedStatementLike[]) => {
-      batches += 1;
-      if (batches === 1) {
-        await gate.wait();
-      }
-      return compat.db.batch(statements as never);
-    },
-    prepare: (sql: string): D1PreparedStatementLike => {
-      preparedSql.push(sql);
-      return wrap(compat.db.prepare(sql), sql);
-    },
-  };
 }
 
 describe("createD1SessionStore awaiting d1 operations", () => {
@@ -79,7 +14,7 @@ describe("createD1SessionStore awaiting d1 operations", () => {
       gate = createGate(),
       preparedSql: string[] = [],
       store = createD1SessionStore<Data>(
-        gatedDb({ compat, gate, preparedSql, shouldGate: () => false }),
+        gatedDb({ compat, gate, gateBatch: (_sqls, count) => count === 1, preparedSql }),
       );
     gate.arm();
     const setting = store.set("a", { userId: "7" });
@@ -94,7 +29,7 @@ describe("createD1SessionStore awaiting d1 operations", () => {
     const compat = createD1Compat(),
       gate = createGate(),
       preparedSql: string[] = [],
-      db = gatedDb({ compat, gate, preparedSql, shouldGate: () => false }),
+      db = gatedDb({ compat, gate, gateBatch: (_sqls, count) => count === 1, preparedSql }),
       first = createD1SessionStore<Data>(db);
     await first.set("a", { userId: "7" });
     preparedSql.length = 0;
@@ -115,7 +50,8 @@ describe("createD1SessionStore awaiting d1 operations", () => {
           compat,
           gate,
           preparedSql,
-          shouldGate: (sql) => sql.startsWith("DELETE FROM sessions WHERE id"),
+          gateBatch: (_sqls, count) => count === 1,
+          gateRun: (sql) => sql.startsWith("DELETE FROM sessions WHERE id"),
         }),
       );
     await store.set("seed", { userId: "0" });
@@ -139,7 +75,8 @@ describe("createD1SessionStore awaiting d1 operations", () => {
           compat,
           gate,
           preparedSql,
-          shouldGate: (sql) => sql.startsWith("DELETE FROM sessions WHERE id"),
+          gateBatch: (_sqls, count) => count === 1,
+          gateRun: (sql) => sql.startsWith("DELETE FROM sessions WHERE id"),
         }),
       );
     await store.set("seed", { userId: "0" });

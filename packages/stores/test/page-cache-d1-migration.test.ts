@@ -1,24 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { D1DatabaseLike } from "@kamski-js/core";
 import { createD1PageCacheStore } from "../src/d1.ts";
-import { createD1Compat, type D1Compat } from "./d1-compat.ts";
+import { createD1Compat } from "./d1-compat.ts";
 import { cachedPage } from "./page-cache-contract.ts";
-
-function schemaVersion(compat: D1Compat): unknown {
-  return compat.raw
-    .prepare("SELECT version FROM kamski_schema_versions WHERE name = ?")
-    .get("page_cache")?.version;
-}
-
-function isMigrationBatch(statements: readonly unknown[]): boolean {
-  return statements.some(
-    (statement) =>
-      typeof statement === "object" &&
-      statement !== null &&
-      "sql" in statement &&
-      String(statement.sql).includes("CREATE TABLE IF NOT EXISTS page_cache ("),
-  );
-}
+import { isMigrationBatch, schemaVersion } from "./d1-helpers.ts";
 
 describe("createD1PageCacheStore concurrent initialization", () => {
   it("initializes once across instances sharing one database", async () => {
@@ -32,7 +17,7 @@ describe("createD1PageCacheStore concurrent initialization", () => {
       third.get("a"),
     ]);
     await expect(first.get("b")).resolves.toEqual(cachedPage("two"));
-    expect(schemaVersion(compat)).toBe(4);
+    expect(schemaVersion(compat, "page_cache")).toBe(4);
     compat.close();
   });
 
@@ -41,7 +26,7 @@ describe("createD1PageCacheStore concurrent initialization", () => {
     let migrationBatches = 0;
     const db: D1DatabaseLike = {
         batch: async (statements) => {
-          if (isMigrationBatch(statements)) {
+          if (isMigrationBatch(statements, "CREATE TABLE IF NOT EXISTS page_cache (")) {
             migrationBatches += 1;
             if (migrationBatches === 2) {
               throw new Error("table page_cache already exists");
@@ -58,7 +43,7 @@ describe("createD1PageCacheStore concurrent initialization", () => {
       second.set("b", cachedPage("two"), { tags: [], ttlMs: 60_000 }),
     ]);
     await expect(second.get("a")).resolves.toEqual(cachedPage("one"));
-    expect(schemaVersion(compat)).toBe(4);
+    expect(schemaVersion(compat, "page_cache")).toBe(4);
     compat.close();
   });
 
@@ -67,7 +52,10 @@ describe("createD1PageCacheStore concurrent initialization", () => {
     let failMigration = true;
     const db: D1DatabaseLike = {
         batch: async (statements) => {
-          if (failMigration && isMigrationBatch(statements)) {
+          if (
+            failMigration &&
+            isMigrationBatch(statements, "CREATE TABLE IF NOT EXISTS page_cache (")
+          ) {
             throw new Error("migration refused");
           }
           return compat.db.batch(statements as never);
@@ -81,7 +69,7 @@ describe("createD1PageCacheStore concurrent initialization", () => {
     failMigration = false;
     await store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
     await expect(store.get("a")).resolves.toEqual(cachedPage("one"));
-    expect(schemaVersion(compat)).toBe(4);
+    expect(schemaVersion(compat, "page_cache")).toBe(4);
     compat.close();
   });
 
@@ -110,7 +98,7 @@ describe("createD1PageCacheStore concurrent initialization", () => {
       },
       store = createD1PageCacheStore(db);
     await store.set("a", cachedPage("one"), { tags: [], ttlMs: 60_000 });
-    expect(schemaVersion(compat)).toBe(99);
+    expect(schemaVersion(compat, "page_cache")).toBe(99);
     compat.close();
   });
 });

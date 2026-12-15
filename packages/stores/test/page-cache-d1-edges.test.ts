@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { D1DatabaseLike } from "@kamski-js/core";
 import { createD1PageCacheStore } from "../src/d1.ts";
 import { createD1Compat, type D1Compat } from "./d1-compat.ts";
 import { cachedPage } from "./page-cache-contract.ts";
 import { expectPending } from "./async-helpers.ts";
+import { drain, queuedGatedDb } from "./d1-helpers.ts";
 
 function storedKeys(compat: D1Compat): string[] {
   return compat.raw
@@ -167,70 +167,10 @@ describe("createD1PageCacheStore failures", () => {
   });
 });
 
-interface GatedDb {
-  db: D1DatabaseLike;
-  release(): void;
-}
-
-function gatedDb(inner: D1DatabaseLike): GatedDb {
-  const releases: (() => void)[] = [],
-    unwrapped = new WeakMap<object, object>(),
-    wait = async (): Promise<void> =>
-      new Promise<void>((resolvePromise) => {
-        releases.push(resolvePromise);
-      }),
-    wrap = (statement: ReturnType<D1DatabaseLike["prepare"]>) => {
-      const wrapped = {
-        bind: (...values: Parameters<typeof statement.bind>) => wrap(statement.bind(...values)),
-        first: async <T>() => statement.first<T>(),
-        all: async <T>() => statement.all<T>(),
-        run: async () => {
-          await wait();
-          return statement.run();
-        },
-      };
-      unwrapped.set(wrapped, statement);
-      return wrapped;
-    };
-  return {
-    db: {
-      batch: async (statements) => {
-        await wait();
-        return inner.batch(
-          statements.map(
-            (statement) =>
-              (unwrapped.get(statement) ?? statement) as ReturnType<D1DatabaseLike["prepare"]>,
-          ),
-        );
-      },
-      prepare: (sql: string) => wrap(inner.prepare(sql)),
-    },
-    release: (): void => {
-      releases.shift()?.();
-    },
-  };
-}
-
-async function drain<T>(gated: GatedDb, promise: Promise<T>): Promise<T> {
-  const state = { settled: false },
-    observed = promise.then((value) => {
-      state.settled = true;
-      return value;
-    }),
-    pump = async (): Promise<T> => {
-      gated.release();
-      await new Promise<void>((resolvePromise) => {
-        setTimeout(resolvePromise, 0);
-      });
-      return state.settled ? observed : pump();
-    };
-  return pump();
-}
-
 describe("createD1PageCacheStore awaiting d1 operations", () => {
   it("does not settle set or invalidateTags until d1 settles", async () => {
     const compat = createD1Compat(),
-      gated = gatedDb(compat.db),
+      gated = queuedGatedDb(compat.db),
       store = createD1PageCacheStore(gated.db),
       setting = store.set("a", cachedPage("one"), { tags: ["numbers"], ttlMs: 60_000 });
     await expectPending(setting);
@@ -249,7 +189,7 @@ describe("createD1PageCacheStore awaiting d1 operations", () => {
     compat.raw
       .prepare("INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?)")
       .run("a", "{not json", Date.now() + 60_000);
-    const gated = gatedDb(compat.db),
+    const gated = queuedGatedDb(compat.db),
       store = createD1PageCacheStore(gated.db),
       getting = store.get("a");
     await expectPending(getting);

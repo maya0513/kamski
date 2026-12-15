@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createD1SessionStore } from "../src/d1.ts";
-import type { D1DatabaseLike } from "@kamski-js/core";
 import { createD1Compat, type D1Compat } from "./d1-compat.ts";
 import {
   describeSessionStoreContract,
   type SessionStoreContractData,
 } from "./session-store-contract.ts";
 import { expectPending } from "./async-helpers.ts";
+import { drain, queuedGatedDb } from "./d1-helpers.ts";
 
 interface Data {
   userId: string;
@@ -195,70 +195,10 @@ describe("createD1SessionStore failures", () => {
   });
 });
 
-interface GatedDb {
-  db: D1DatabaseLike;
-  release(): void;
-}
-
-function gatedDb(inner: D1DatabaseLike): GatedDb {
-  const releases: (() => void)[] = [],
-    unwrapped = new WeakMap<object, D1DatabaseLike["prepare"] extends never ? never : object>(),
-    wait = async (): Promise<void> =>
-      new Promise<void>((resolvePromise) => {
-        releases.push(resolvePromise);
-      }),
-    wrap = (statement: ReturnType<D1DatabaseLike["prepare"]>) => {
-      const wrapped = {
-        bind: (...values: Parameters<typeof statement.bind>) => wrap(statement.bind(...values)),
-        first: async <T>() => statement.first<T>(),
-        all: async <T>() => statement.all<T>(),
-        run: async () => {
-          await wait();
-          return statement.run();
-        },
-      };
-      unwrapped.set(wrapped, statement);
-      return wrapped;
-    };
-  return {
-    db: {
-      batch: async (statements) => {
-        await wait();
-        return inner.batch(
-          statements.map(
-            (statement) =>
-              (unwrapped.get(statement) ?? statement) as ReturnType<D1DatabaseLike["prepare"]>,
-          ),
-        );
-      },
-      prepare: (sql: string) => wrap(inner.prepare(sql)),
-    },
-    release: (): void => {
-      releases.shift()?.();
-    },
-  };
-}
-
-async function drain<T>(gated: GatedDb, promise: Promise<T>): Promise<T> {
-  const state = { settled: false },
-    observed = promise.then((value) => {
-      state.settled = true;
-      return value;
-    }),
-    pump = async (): Promise<T> => {
-      gated.release();
-      await new Promise<void>((resolvePromise) => {
-        setTimeout(resolvePromise, 0);
-      });
-      return state.settled ? observed : pump();
-    };
-  return pump();
-}
-
 describe("createD1SessionStore awaiting d1 operations", () => {
   it("does not settle set or delete until d1 settles", async () => {
     const compat = createD1Compat(),
-      gated = gatedDb(compat.db),
+      gated = queuedGatedDb(compat.db),
       store = createD1SessionStore<Data>(gated.db),
       priming = store.set("seed", { userId: "0" });
     await expectPending(priming);
@@ -280,7 +220,7 @@ describe("createD1SessionStore awaiting d1 operations", () => {
     compat.raw
       .prepare("INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, NULL)")
       .run("a", "{not json");
-    const gated = gatedDb(compat.db),
+    const gated = queuedGatedDb(compat.db),
       store = createD1SessionStore<Data>(gated.db),
       getting = store.get("a");
     await expectPending(getting);
