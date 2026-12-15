@@ -3,9 +3,13 @@ import type { Schema } from "@kamski-js/validation";
 import {
   normalizedResponseHeaders,
   type NormalizedResponseHeaders,
-} from "../endpoints/declaration-checks.ts";
+} from "../endpoints/declaration-checks-headers.ts";
 import { isRawOutput, type RawOutput } from "../endpoints/endpoint.ts";
-import type { Requirement, ResponseHeadersDeclaration } from "../endpoints/requirements.ts";
+import type {
+  DeclaredResponses,
+  Requirement,
+  ResponseHeadersDeclaration,
+} from "../endpoints/requirements.ts";
 import { schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
 
 export interface OpenApiResponseHeader {
@@ -79,20 +83,7 @@ export function statusDescription(status: number): string {
 export function declaredResponseParts(args: {
   context: string;
   marked?: boolean;
-  responses:
-    | Readonly<
-        Record<
-          number,
-          | Schema<unknown>
-          | RawOutput
-          | {
-              schema: Schema<unknown> | RawOutput;
-              description: string;
-              headers?: ResponseHeadersDeclaration;
-            }
-        >
-      >
-    | undefined;
+  responses: DeclaredResponses | undefined;
   subject: string;
 }): Map<number, DeclaredResponsePart[]> {
   const { context, marked = false, responses, subject } = args;
@@ -157,15 +148,7 @@ export function accessDescription(
   requires: readonly Requirement<unknown, unknown>[],
   context: string,
 ): AccessDescription {
-  const access: AccessDescription = {
-    csrfHeaders: [],
-    descriptions: [],
-    headerParameters: [],
-    requirementNames: [],
-    responseParts: new Map(),
-    securitySchemes: [],
-    sessionCookies: [],
-  };
+  const access = emptyAccess();
   for (const req of requires) {
     access.requirementNames.push({
       name: req.name,

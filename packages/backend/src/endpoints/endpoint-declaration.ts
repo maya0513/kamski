@@ -1,16 +1,20 @@
 import { isMultipartBody, isRawOutput, isSocketOutput, isSseOutput } from "@kamski-js/core";
 import {
-  assertCoercePlacement,
   assertDeclaredResponses,
-  assertFilePlacement,
-  assertHeadersDeclaration,
   assertRequirementOpenApi,
-  assertResponseHeadersDeclaration,
-  assertSseDeclaration,
   declarationProblemMessage,
-  describedSchema,
   requirementDependenciesProblem,
 } from "./declaration-checks.ts";
+import {
+  assertHeadersDeclaration,
+  assertResponseHeadersDeclaration,
+  assertSseDeclaration,
+} from "./declaration-checks-headers.ts";
+import {
+  assertCoercePlacement,
+  assertFilePlacement,
+  describedSchema,
+} from "./declaration-checks-schema.ts";
 import type { AnyEndpointOptions, RuntimeAccess, SocketOutput } from "./endpoint.ts";
 import type { DeclaredResponses, ResponseHeadersDeclaration } from "./requirements.ts";
 import {

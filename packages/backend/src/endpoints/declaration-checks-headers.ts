@@ -6,7 +6,7 @@ import {
   assertCoercePlacement,
   assertFilePlacement,
   describedSchema,
-} from "./declaration-checks.ts";
+} from "./declaration-checks-schema.ts";
 
 export function headerFieldNames(schema: Schema<unknown>): string[] {
   const { description } = schema;

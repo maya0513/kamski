@@ -11,7 +11,7 @@ import {
   type Endpoint,
 } from "./endpoint.ts";
 
-import { headerFieldNames } from "./declaration-checks.ts";
+import { headerFieldNames } from "./declaration-checks-headers.ts";
 
 const EMPTY_KEYS: ReadonlySet<string> = new Set();
 

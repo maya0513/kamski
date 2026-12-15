@@ -6,7 +6,7 @@ import {
   normalizedResponseHeaders,
   responseHeadersProblem,
   type NormalizedResponseHeaders,
-} from "./declaration-checks.ts";
+} from "./declaration-checks-headers.ts";
 import { isRawOutput, json, type Endpoint } from "./endpoint.ts";
 
 interface DeclaredShape {

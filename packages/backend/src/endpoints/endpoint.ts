@@ -13,12 +13,11 @@ import type { Infer, Schema } from "@kamski-js/validation";
 import type { ServerSocket } from "../socket.ts";
 
 export type { ServerSocket, SocketTransport } from "../socket.ts";
+import { assertParamsDeclaration, endpointContext } from "./declaration-checks.ts";
 import {
-  assertParamsDeclaration,
-  endpointContext,
   normalizedResponseHeaders,
   type NormalizedResponseHeaders,
-} from "./declaration-checks.ts";
+} from "./declaration-checks-headers.ts";
 import {
   assertAccessDeclarations,
   assertDeclaration,
@@ -241,9 +240,11 @@ export interface Endpoint<
   readonly handler: EndpointHandler;
 }
 
+export type {
+  NormalizedResponseHeader,
+  NormalizedResponseHeaders,
+} from "./declaration-checks-headers.ts";
 export {
-  type NormalizedResponseHeader,
-  type NormalizedResponseHeaders,
   bodyFieldShapes,
   declarationProblemMessage,
   endpointContext,
