@@ -21,6 +21,22 @@ function normalizeText(text: string): string {
   return text.normalize("NFKC").toLowerCase();
 }
 
+const normalizedFieldCache = new WeakMap<SearchableEntry, Map<string, string>>();
+
+function normalizedFieldText(entry: SearchableEntry, field: string): string {
+  let byField = normalizedFieldCache.get(entry);
+  if (byField === undefined) {
+    byField = new Map();
+    normalizedFieldCache.set(entry, byField);
+  }
+  let text = byField.get(field);
+  if (text === undefined) {
+    text = normalizeText(fieldText(entry, field));
+    byField.set(field, text);
+  }
+  return text;
+}
+
 function fieldText(entry: SearchableEntry, field: string): string {
   if (field === "body") {
     return entry.body ?? "";
@@ -54,7 +70,7 @@ export function searchEntries<Entry extends SearchableEntry>(
     const matched = new Set<string>();
     for (const [index, field] of fields.entries()) {
       const weight = fields.length - index;
-      const text = normalizeText(fieldText(entry, field));
+      const text = normalizedFieldText(entry, field);
       if (text.includes(phrase)) {
         phraseMatch = true;
       }
