@@ -1,9 +1,12 @@
-import { resolve } from "node:path";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 const USAGE =
-  "usage: kamski <build|dev|start> [root] [--port <port>] | kamski check [root] | kamski new <name>";
+  "usage: kamski <build|dev|start> [root] [--port <port>] | kamski check [root] | kamski analyze [root] [--json] [--budget <gzip-bytes>] | kamski new <name>";
 
 interface ParsedArgs {
+  budget?: number;
+  json?: boolean;
   port?: number;
   root?: string;
 }
@@ -28,36 +31,90 @@ function applyPort(parsed: ParsedArgs, value: string): string | null {
   return null;
 }
 
-function parseArgs(command: string, args: string[]): ParsedArgs | string {
+function applyBudget(parsed: ParsedArgs, value: string): string | null {
+  if (parsed.budget !== undefined) {
+    return 'duplicate option "--budget": pass --budget once';
+  }
+  if (!/^\d+$/u.test(value) || Number(value) === 0) {
+    return `invalid budget ${JSON.stringify(value)}: use a positive integer number of gzip bytes`;
+  }
+  parsed.budget = Number(value);
+  return null;
+}
+
+type OptionOutcome =
+  | { kind: "handled" }
+  | { kind: "pending"; option: "budget" | "port" }
+  | { kind: "error"; message: string };
+
+function applyOption(command: string, parsed: ParsedArgs, arg: string): OptionOutcome | null {
   const allowPort = command === "dev" || command === "start";
+  const allowAnalyze = command === "analyze";
+  if (allowAnalyze && arg === "--json") {
+    parsed.json = true;
+    return { kind: "handled" };
+  }
+  if (allowAnalyze && arg === "--budget") {
+    return { kind: "pending", option: "budget" };
+  }
+  if (allowAnalyze && arg.startsWith("--budget=")) {
+    const error = applyBudget(parsed, arg.slice("--budget=".length));
+    return error === null ? { kind: "handled" } : { kind: "error", message: error };
+  }
+  if (allowPort && arg === "--port") {
+    return { kind: "pending", option: "port" };
+  }
+  if (allowPort && arg.startsWith("--port=")) {
+    const error = applyPort(parsed, arg.slice("--port=".length));
+    return error === null ? { kind: "handled" } : { kind: "error", message: error };
+  }
+  if (!arg.startsWith("-")) {
+    return null;
+  }
+  if (allowPort) {
+    return {
+      kind: "error",
+      message: `unknown option ${JSON.stringify(arg)} for kamski ${command}: the only known option is --port`,
+    };
+  }
+  return {
+    kind: "error",
+    message: allowAnalyze
+      ? `unknown option ${JSON.stringify(arg)} for kamski analyze: known options are --json and --budget`
+      : `unknown option ${JSON.stringify(arg)} for kamski ${command}: kamski ${command} takes no options`,
+  };
+}
+
+function parseArgs(command: string, args: string[]): ParsedArgs | string {
   const parsed: ParsedArgs = {};
-  let pendingPort = false;
+  let pending: "budget" | "port" | null = null;
   for (const arg of args) {
-    if (pendingPort) {
-      pendingPort = false;
-      const error = applyPort(parsed, arg);
+    let consumed = false;
+    if (pending !== null) {
+      const error = pending === "port" ? applyPort(parsed, arg) : applyBudget(parsed, arg);
+      pending = null;
+      consumed = true;
       if (error !== null) {
         return error;
       }
-    } else if (allowPort && arg === "--port") {
-      pendingPort = true;
-    } else if (allowPort && arg.startsWith("--port=")) {
-      const error = applyPort(parsed, arg.slice("--port=".length));
-      if (error !== null) {
-        return error;
+    }
+    const outcome = consumed ? { kind: "handled" as const } : applyOption(command, parsed, arg);
+    if (outcome?.kind === "pending") {
+      pending = outcome.option;
+    } else if (outcome?.kind === "error") {
+      return outcome.message;
+    } else if (outcome === null) {
+      if (parsed.root !== undefined) {
+        return `unexpected argument ${JSON.stringify(arg)} for kamski ${command}: kamski ${command} takes at most one root argument`;
       }
-    } else if (arg.startsWith("-")) {
-      return allowPort
-        ? `unknown option ${JSON.stringify(arg)} for kamski ${command}: the only known option is --port`
-        : `unknown option ${JSON.stringify(arg)} for kamski ${command}: kamski ${command} takes no options`;
-    } else if (parsed.root === undefined) {
       parsed.root = arg;
-    } else {
-      return `unexpected argument ${JSON.stringify(arg)} for kamski ${command}: kamski ${command} takes at most one root argument`;
     }
   }
-  if (pendingPort) {
+  if (pending === "port") {
     return "--port requires a value: use an integer from 0 to 65535";
+  }
+  if (pending === "budget") {
+    return "--budget requires a value: use a positive integer number of gzip bytes";
   }
   return parsed;
 }
@@ -71,9 +128,15 @@ async function run(argv: string[]): Promise<number> {
   if (command === "new") {
     return runNew(args);
   }
-  if (command !== "build" && command !== "check" && command !== "dev" && command !== "start") {
+  if (
+    command !== "build" &&
+    command !== "check" &&
+    command !== "dev" &&
+    command !== "start" &&
+    command !== "analyze"
+  ) {
     console.error(
-      `kamski: unknown command ${JSON.stringify(command)}: known commands are build, check, dev, start, new\n${USAGE}`,
+      `kamski: unknown command ${JSON.stringify(command)}: known commands are build, check, dev, start, analyze, new\n${USAGE}`,
     );
     return 1;
   }
@@ -86,6 +149,9 @@ async function run(argv: string[]): Promise<number> {
     options = parsed.port === undefined ? undefined : { port: parsed.port };
   if (command === "check") {
     return runCheck(root);
+  }
+  if (command === "analyze") {
+    return runAnalyze(root, parsed);
   }
   if (command === "dev") {
     const { startDevServer } = await import("../dev/dev.ts");
@@ -134,6 +200,35 @@ async function runCheck(root: string): Promise<number> {
   return 1;
 }
 
+async function runAnalyze(root: string, parsed: ParsedArgs): Promise<number> {
+  const [{ loadAppConfig }, { analyzeBundle, formatBundleReport }] = await Promise.all([
+    import("../build/prepare-build.ts"),
+    import("../build/bundle-report.ts"),
+  ]);
+  const config = await loadAppConfig(root);
+  const outDir = join(root, config.outDir);
+  if (!existsSync(outDir)) {
+    throw new Error(
+      `no build output at ${config.outDir}: run kamski build first, then kamski analyze`,
+    );
+  }
+  const report = await analyzeBundle(join(outDir, "assets"));
+  if (parsed.json === true) {
+    console.log(JSON.stringify(report, null, 2));
+  } else {
+    for (const line of formatBundleReport(report)) {
+      console.log(line);
+    }
+  }
+  if (parsed.budget !== undefined && report.totalGzipBytes > parsed.budget) {
+    console.error(
+      `kamski: bundle gzip total ${report.totalGzipBytes} bytes exceeds the budget of ${parsed.budget} bytes`,
+    );
+    return 1;
+  }
+  return 0;
+}
+
 async function runBuild(root: string): Promise<number> {
   const { buildApp } = await import("../build/build.ts");
   const result = await buildApp(root);
@@ -149,6 +244,10 @@ async function runBuild(root: string): Promise<number> {
   for (const note of result.notes) {
     console.log(note);
   }
+  const { analyzeBundle, formatBundleReport } = await import("../build/bundle-report.ts");
+  const report = await analyzeBundle(join(result.outDir, "assets"));
+  const lines = formatBundleReport(report);
+  console.log(lines.at(-1));
   return 0;
 }
 

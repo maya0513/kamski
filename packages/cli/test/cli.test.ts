@@ -1,4 +1,4 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { main } from "../src/cli/cli.ts";
@@ -64,7 +64,7 @@ describe("cli main", () => {
     expect(await main(["--help"])).toBe(0);
     expect(await main(["-h"])).toBe(0);
     expect(log).toHaveBeenCalledWith(
-      "usage: kamski <build|dev|start> [root] [--port <port>] | kamski check [root] | kamski new <name>",
+      "usage: kamski <build|dev|start> [root] [--port <port>] | kamski check [root] | kamski analyze [root] [--json] [--budget <gzip-bytes>] | kamski new <name>",
     );
     log.mockRestore();
   });
@@ -220,5 +220,40 @@ describe("cli check", () => {
     expect(await main(["check", join(miniPlain, "stale")])).toBe(1);
     expect(error).toHaveBeenCalledWith("kamski: generated client is stale");
     error.mockRestore();
+  });
+});
+
+describe("cli analyze", () => {
+  it("reports the built bundle and enforces a gzip budget", async () => {
+    const root = await copyFixture("mini-plain");
+    await mkdir(join(root, "dist", "assets"), { recursive: true });
+    await writeFile(join(root, "dist", "assets", "client.js"), "export const x = 1;\n");
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await main(["analyze", root])).toBe(0);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("bundle total: 1 file(s)"));
+    expect(await main(["analyze", root, "--json"])).toBe(0);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('"totalGzipBytes"'));
+    expect(await main(["analyze", root, "--budget=1"])).toBe(1);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("exceeds the budget of 1 bytes"));
+    expect(await main(["analyze", root, "--budget", "100000"])).toBe(0);
+    log.mockRestore();
+    err.mockRestore();
+  });
+
+  it("rejects analyze without build output and with bad options", async () => {
+    const root = await copyFixture("mini-plain");
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await main(["analyze", root])).toBe(1);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("run kamski build first"));
+    expect(await main(["analyze", root, "--nope"])).toBe(1);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("known options are --json and --budget"));
+    expect(await main(["analyze", root, "--budget"])).toBe(1);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("--budget requires a value"));
+    expect(await main(["analyze", root, "--budget", "0"])).toBe(1);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("invalid budget"));
+    expect(await main(["analyze", root, "--budget=10", "--budget=20"])).toBe(1);
+    expect(err).toHaveBeenCalledWith(expect.stringContaining('duplicate option "--budget"'));
+    err.mockRestore();
   });
 });
