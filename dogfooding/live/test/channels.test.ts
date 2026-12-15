@@ -124,7 +124,8 @@ describe("channel event streams", () => {
     expect(text).toContain("about to drop");
     expect(text).toContain("event: error");
     expect(text).toContain('"code":"stream_error"');
-    expect(text).toContain("the legacy channel dropped");
+    expect(text).toContain("the event stream failed");
+    expect(text).not.toContain("the legacy channel dropped");
     const resumed = await app.dispatch(eventRequest("/api/channels/legacy/events", "2"));
     const recovered = await readUntil(resumed, "still listening");
     expect(recovered).not.toContain("about to drop");
