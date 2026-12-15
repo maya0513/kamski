@@ -1,7 +1,7 @@
 {
   "135evcubas6": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
-    "where": "src/session-store-sqlite.ts:73:16 { tracker.reset(nextEarliest); } -> {}"
+    "where": "src/session-store-sqlite.ts:79:16 { tracker.reset(nextEarliest); } -> {}"
   },
   "14bn9fq9fzl": {
     "reason": "等価: 条件付き更新後の tracker.observe は期限切れ行の sweep 時期にだけ作用し、get の期限判定は sweep に依存しないため、観測できる結果は変わらない（保持量と性能のみ）",
@@ -9,27 +9,27 @@
   },
   "19070kcnx5d": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
-    "where": "src/session-store-sqlite.ts:74:9 tracker.reset(nextEarliest); -> ;"
+    "where": "src/session-store-sqlite.ts:80:9 tracker.reset(nextEarliest); -> ;"
   },
   "1duraqzquod": {
     "reason": "等価: 非文字列 data の早期削除を消しても、直後の JSON.parse が失敗して catch 側で同じ行を削除し undefined を返すため観測結果は変わらない",
-    "where": "src/session-store-sqlite.ts:41:24 { driver.close(); } -> {}"
+    "where": "src/session-store-sqlite.ts:47:24 { driver.close(); } -> {}"
   },
   "1ja0anuc7j3": {
     "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
-    "where": "src/session-store.ts:66:13 tracker.observe(entry.expiresAt); -> ;"
+    "where": "src/session-store.ts:61:13 tracker.observe(entry.expiresAt); -> ;"
   },
   "1lzowscb7lk": {
     "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
-    "where": "src/session-store.ts:65:18 { tracker.observe(entry.expiresAt); } -> {}"
+    "where": "src/session-store.ts:60:18 { tracker.observe(entry.expiresAt); } -> {}"
   },
   "1vzu7rz7vw9": {
     "reason": "等価: 条件付き更新後の tracker.observe は期限切れ行の sweep 時期にだけ作用し、get の期限判定は sweep に依存しないため、観測できる結果は変わらない（保持量と性能のみ）",
-    "where": "src/session-store.ts:113:7 tracker.observe(expiresAt); -> ;"
+    "where": "src/session-store.ts:91:7 tracker.observe(expiresAt); -> ;"
   },
   "22gzf1f8j3s": {
     "reason": "等価: 非文字列 data の早期削除を消しても、直後の JSON.parse が失敗して catch 側で同じ行を削除し undefined を返すため観測結果は変わらない",
-    "where": "src/session-store-sqlite.ts:42:7 driver.close(); -> ;"
+    "where": "src/session-store-sqlite.ts:48:7 driver.close(); -> ;"
   },
   "2nyvrx3ndf": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
@@ -41,106 +41,98 @@
   },
   "a3uyppvofp": {
     "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
-    "where": "src/session-store.ts:60:11 tracker.isDue(now) -> true"
-  },
-  "fd4f6b3kh5": {
-    "reason": "等価: 条件付き更新後の tracker.observe は期限切れ行の sweep 時期にだけ作用し、get の期限判定は sweep に依存しないため、観測できる結果は変わらない（保持量と性能のみ）",
-    "where": "src/rate-limit-store-d1.ts:157:7 tracker.observe(expiresAt); -> ;"
+    "where": "src/session-store.ts:55:11 tracker.isDue(now) -> true"
   },
   "gft8qevsp2": {
     "reason": "等価: sweep 前の tracker.reset を消しても earliest は過去の値のまま残り、次回も sweep が走るだけである。get の期限判定は sweep に依存しないため観測結果は変わらない",
-    "where": "src/session-store.ts:61:9 tracker.reset(null); -> ;"
+    "where": "src/session-store.ts:56:9 tracker.reset(null); -> ;"
   },
   "vgiin8ri8i": {
     "reason": "等価: catch ブロックを空にしても暗黙に undefined が返り、明示的な return undefined と同じ結果になる",
-    "where": "src/session-store.ts:97:11 { return undefined; } -> {}"
+    "where": "src/session-store.ts:105:11 { return undefined; } -> {}"
   },
   "1bt7i47bh2w": {
     "reason": "等価: 合計バイト数の条件が成り立てば bytes は上限以下であり、bytes 側の条件は冗長である。bytes が上限を超える場合は合計条件が必ず偽になり高速経路に入らない",
-    "where": "src/page-cache-store.ts:105:7 bytes <= this.maxBytes -> true"
+    "where": "src/page-cache-store.ts:102:7 bytes <= this.maxBytes -> true"
   },
   "1c6kcds0xd": {
     "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
-    "where": "src/page-cache-store.ts:19:30 { this.keysByTag.delete(tag); } -> {}"
-  },
-  "1deux0tewez": {
-    "reason": "等価: varyQuery が空でも検索パラメータの取得を省くだけで、生成されるキーは同じである（性能のみ）",
-    "where": "src/page-cache-store.ts:142:7 declaration.varyQuery.length === 0 -> false"
+    "where": "src/page-cache-store.ts:50:30 { this.keysByTag.delete(tag); } -> {}"
   },
   "1g6ids1pqrt": {
     "reason": "等価: parsed がオブジェクトでない場合でも、null は別条件で弾かれ、原始値では envelope.expiresAt が undefined となり後段の型判定で弾かれるため結果は変わらない",
-    "where": "src/page-cache-store-kv.ts:121:37 parsed === null -> false"
+    "where": "src/page-cache-store-kv.ts:156:37 parsed === null -> false"
   },
   "1pv0qbwocju": {
     "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
-    "where": "src/page-cache-store.ts:21:59 tag === b[index] -> undefined"
+    "where": "src/page-cache-store.ts:17:59 tag === b[index] -> undefined"
   },
   "1r03rwxtj9e": {
     "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
-    "where": "src/page-cache-store.ts:21:59 tag === b[index] -> false"
+    "where": "src/page-cache-store.ts:17:59 tag === b[index] -> false"
   },
   "1ya8pwchvgr": {
     "reason": "等価: generation が未保存のとき Number(null) は 0 で整数かつ非負のため、早期 return を外しても同じ 0 を返す",
-    "where": "src/page-cache-store-kv.ts:38:23 { return 0; } -> {}"
+    "where": "src/page-cache-store-kv.ts:33:23 { return 0; } -> {}"
   },
   "1zmqoe9hc2d": {
     "reason": "等価: tags が1件のとき Set を経由しても同じ1件を処理し、0件と複数件では条件の真偽が変わらない",
-    "where": "src/page-cache-store.ts:148:23 tags.length <= 1 -> tags.length < 1"
+    "where": "src/page-cache-store.ts:144:23 tags.length <= 1 -> tags.length < 1"
   },
   "20pbr6472lz": {
     "reason": "等価: tags が空のとき早期 return を外しても空の batch 結果を空配列へ写すだけで、返る世代列は同じである（余分な batch のみ）",
-    "where": "src/page-cache-store-d1.ts:184:11 tags.length === 0 -> false"
+    "where": "src/page-cache-store-d1.ts:149:11 tags.length === 0 -> false"
   },
   "22x78o4u44p": {
     "reason": "等価: 合計バイト数の条件が成り立てば bytes は上限以下であり、bytes 側の条件は冗長である。bytes が上限を超える場合は合計条件が必ず偽になり高速経路に入らない",
-    "where": "src/page-cache-store.ts:105:7 bytes <= this.maxBytes -> bytes > this.maxBytes"
+    "where": "src/page-cache-store.ts:102:7 bytes <= this.maxBytes -> bytes > this.maxBytes"
   },
   "24f4c0vo0dz": {
     "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
-    "where": "src/page-cache-store.ts:19:13 keys.size === 0 -> false"
+    "where": "src/page-cache-store.ts:50:13 keys.size === 0 -> false"
   },
   "24w6lzijqv3": {
     "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
-    "where": "src/page-cache-store.ts:20:11 this.keysByTag.delete(tag); -> ;"
+    "where": "src/page-cache-store.ts:51:11 this.keysByTag.delete(tag); -> ;"
   },
   "25gvy43mlbv": {
     "reason": "等価: 高速経路の条件が厳しくなる側の変異は汎用経路に落とすだけで、保存・追い出し・会計の結果は同じである（性能のみ）",
-    "where": "src/page-cache-store.ts:105:7 bytes <= this.maxBytes -> bytes < this.maxBytes"
+    "where": "src/page-cache-store.ts:102:7 bytes <= this.maxBytes -> bytes < this.maxBytes"
   },
   "25iyaoge336": {
     "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
-    "where": "src/page-cache-store.ts:21:10 a.length === b.length && a.every((tag, index) => tag === b[… -> false"
+    "where": "src/page-cache-store.ts:17:10 a.length === b.length && a.every((tag, index) => tag === b[… -> false"
   },
   "2d77nza082u": {
     "reason": "等価: tags が空のとき早期 return を外しても空の batch 結果を空配列へ写すだけで、返る世代列は同じである（余分な batch のみ）",
-    "where": "src/page-cache-store-d1.ts:184:30 { return []; } -> {}"
+    "where": "src/page-cache-store-d1.ts:149:30 { return []; } -> {}"
   },
   "2ew1cn34cf8": {
     "reason": "等価: generation が未保存のとき Number(null) は 0 で整数かつ非負のため、早期 return を外しても同じ 0 を返す",
-    "where": "src/page-cache-store-kv.ts:38:9 raw === null -> false"
+    "where": "src/page-cache-store-kv.ts:33:9 raw === null -> false"
   },
   "2gl5u588hhg": {
     "reason": "等価: tags が空のとき共有の空配列の代わりに空配列を複写しても、索引と失効の結果は同じである",
-    "where": "src/page-cache-store.ts:133:13 options.tags.length === 0 -> false"
+    "where": "src/page-cache-store.ts:129:13 options.tags.length === 0 -> false"
   },
   "8wtpl6l09o": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/page-cache-store.ts:148:23 tags.length <= 1 -> false"
+    "where": "src/page-cache-store.ts:144:23 tags.length <= 1 -> false"
   },
   "a605kr0sbd": {
     "reason": "等価: 高速経路の条件が厳しくなる側の変異は汎用経路に落とすだけで、保存・追い出し・会計の結果は同じである（性能のみ）",
-    "where": "src/page-cache-store.ts:106:7 this.totalBytes - previous.bytes -> this.totalBytes + previous.bytes"
+    "where": "src/page-cache-store.ts:102:7 this.totalBytes - previous.bytes -> this.totalBytes + previous.bytes"
   },
   "k8rmxajpah": {
     "reason": "等価: 高速経路の条件が厳しくなる側の変異は汎用経路に落とすだけで、保存・追い出し・会計の結果は同じである（性能のみ）",
-    "where": "src/page-cache-store.ts:106:7 this.totalBytes - previous.bytes + bytes <= this.maxBytes -> this.totalBytes - previous.bytes + bytes < this.maxBytes"
+    "where": "src/page-cache-store.ts:102:7 this.totalBytes - previous.bytes + bytes <= this.maxBytes -> this.totalBytes - previous.bytes + bytes < this.maxBytes"
   },
   "ohzcetfygy": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、キャッシュを eviction して再実行しても Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/page-cache-store.ts:108:7 { this.entries.delete(key); this.entries.set(key, { bytes, … -> {}"
+    "where": "src/page-cache-store.ts:104:7 { this.entries.delete(key); this.entries.set(key, { bytes, … -> {}"
   },
   "sjg2zaogx1": {
     "reason": "等価: sameTags が偽になる側の変異は高速経路を外して汎用経路に落とすだけで、保存・索引・失効の結果は同じである（性能のみ）",
-    "where": "src/page-cache-store.ts:20:72 { return a.length === b.length && a.every((tag, index) => t… -> { return false; }"
+    "where": "src/page-cache-store.ts:16:72 { return a.length === b.length && a.every((tag, index) => t… -> { return false; }"
   }
 }

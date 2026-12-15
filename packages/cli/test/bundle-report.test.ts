@@ -20,7 +20,10 @@ describe("bundle report", () => {
       'import "./shared-abc.js";\nimport("./pages/home.js");\nexport const x = 1;\n',
     );
     await writeFile(join(dir, "shared-abc.js"), `export const shared = "${"s".repeat(200)}";\n`);
-    await writeFile(join(dir, "islands", "Counter.js"), 'import { shared } from "../shared-abc.js";\n');
+    await writeFile(
+      join(dir, "islands", "Counter.js"),
+      'import { shared } from "../shared-abc.js";\n',
+    );
     await writeFile(join(dir, "pages", "home.js"), "export default 1;\n");
     await writeFile(join(dir, "extra.js"), "export const extra = 2;\n");
     await writeFile(join(dir, "style.css"), "body {}\n");

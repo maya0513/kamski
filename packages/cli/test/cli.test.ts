@@ -247,7 +247,9 @@ describe("cli analyze", () => {
     expect(await main(["analyze", root])).toBe(1);
     expect(err).toHaveBeenCalledWith(expect.stringContaining("run kamski build first"));
     expect(await main(["analyze", root, "--nope"])).toBe(1);
-    expect(err).toHaveBeenCalledWith(expect.stringContaining("known options are --json and --budget"));
+    expect(err).toHaveBeenCalledWith(
+      expect.stringContaining("known options are --json and --budget"),
+    );
     expect(await main(["analyze", root, "--budget"])).toBe(1);
     expect(err).toHaveBeenCalledWith(expect.stringContaining("--budget requires a value"));
     expect(await main(["analyze", root, "--budget", "0"])).toBe(1);
