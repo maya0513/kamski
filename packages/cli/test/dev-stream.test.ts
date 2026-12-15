@@ -14,28 +14,38 @@ describe("dev server streaming pages", () => {
   });
 
   it("delivers a streaming page progressively, shell first", async () => {
-    const res = await fetch(`${base}/live`);
+    const res = await fetch(`${base}/live?gate=1`);
     expect(res.status).toBe(200);
     if (res.body === null) {
       throw new Error("response body missing");
     }
     const reader = res.body.getReader(),
       decoder = new TextDecoder();
-    let received = "",
-      shellArrivedFirst = false;
-    const step = async (): Promise<void> => {
+    let received = "";
+    const readUntilShell = async (): Promise<void> => {
+      if (received.includes("loading slow")) {
+        return;
+      }
+      const { done, value } = await reader.read();
+      if (done) {
+        throw new Error("stream ended before the shell arrived");
+      }
+      received += decoder.decode(value, { stream: true });
+      await readUntilShell();
+    };
+    await readUntilShell();
+    expect(received).not.toContain("slow content");
+    const released = await fetch(`${base}/api/release`, { method: "POST" });
+    expect(released.status).toBe(200);
+    const readRest = async (): Promise<void> => {
       const { done, value } = await reader.read();
       if (done) {
         return;
       }
       received += decoder.decode(value, { stream: true });
-      if (received.includes("loading slow") && !received.includes("slow content")) {
-        shellArrivedFirst = true;
-      }
-      await step();
+      await readRest();
     };
-    await step();
-    expect(shellArrivedFirst).toBe(true);
+    await readRest();
     expect(received).toContain("live stream");
     expect(received).toContain("fast content");
     expect(received).toContain("slow content");

@@ -65,9 +65,15 @@ describe("streaming pages in the mini-stream fixture", () => {
   });
 
   it("streams the fallback before the delayed boundary resolves", async () => {
-    const response = await fetch(`${base}/live`);
+    const response = await fetch(`${base}/live?gate=1`);
     expect(response.status).toBe(200);
-    const { firstChunk, full } = await readIncrementally(response);
+    const reading = readIncrementally(response);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    const released = await fetch(`${base}/api/release`, { method: "POST" });
+    expect(released.status).toBe(200);
+    const { firstChunk, full } = await reading;
     expect(firstChunk).toContain("loading slow");
     expect(firstChunk).not.toContain("slow content");
     expect(full).toContain("slow content");
