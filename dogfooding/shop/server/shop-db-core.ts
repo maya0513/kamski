@@ -71,18 +71,14 @@ export function createShopDbCore(db: SqliteRemoteDatabase): ShopDb {
 
   const ensure = (): Promise<void> => {
     ready ??= (async (): Promise<void> => {
-      await db.run(
+      for (const ddl of [
         sql`CREATE TABLE IF NOT EXISTS stock (slug TEXT PRIMARY KEY, qty INTEGER NOT NULL)`,
-      );
-      await db.run(
         sql`CREATE TABLE IF NOT EXISTS coupons (code TEXT PRIMARY KEY, percent INTEGER NOT NULL, min_total INTEGER NOT NULL, max_uses INTEGER NOT NULL, used_count INTEGER NOT NULL)`,
-      );
-      await db.run(
         sql`CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, user_name TEXT NOT NULL, address TEXT NOT NULL, subtotal INTEGER NOT NULL, discount INTEGER NOT NULL, total INTEGER NOT NULL, coupon_code TEXT, status TEXT NOT NULL, placed_at TEXT NOT NULL)`,
-      );
-      await db.run(
         sql`CREATE TABLE IF NOT EXISTS order_lines (order_id TEXT NOT NULL, product_id TEXT NOT NULL, name TEXT NOT NULL, price INTEGER NOT NULL, qty INTEGER NOT NULL)`,
-      );
+      ]) {
+        await db.run(ddl);
+      }
       await db
         .insert(stockTable)
         .values(products.map((product) => ({ qty: product.stock, slug: product.slug })))
@@ -119,6 +115,21 @@ export function createShopDbCore(db: SqliteRemoteDatabase): ShopDb {
       grouped.set(row.orderId, lines);
     }
     return grouped;
+  };
+
+  const countOrders = async (userId?: string): Promise<number> => {
+    const query = db.select({ n: sql<number>`count(*)` }).from(ordersTable);
+    const counted =
+      userId === undefined ? await query : await query.where(eq(ordersTable.userId, userId));
+    return (counted[0] as { n: number }).n;
+  };
+
+  const findOrderRow = async (userId: string, orderId: string) => {
+    const rows = await db
+      .select()
+      .from(ordersTable)
+      .where(and(eq(ordersTable.id, orderId), eq(ordersTable.userId, userId)));
+    return rows[0];
   };
 
   const checkCoupon = async (code: string, subtotal: number): Promise<CouponCheck> => {
@@ -180,12 +191,12 @@ export function createShopDbCore(db: SqliteRemoteDatabase): ShopDb {
           );
         discount = check.discount;
       }
-      const counted = await db.select({ n: sql<number>`count(*)` }).from(ordersTable);
+      const orderCount = await countOrders();
       const order: Order = {
         address: input.address,
         couponCode: input.couponCode ?? null,
         discount,
-        id: `order-${(counted[0] as { n: number }).n + 1}`,
+        id: `order-${orderCount + 1}`,
         lines: input.lines,
         placedAt: new Date().toISOString(),
         status: "placed",
@@ -204,11 +215,7 @@ export function createShopDbCore(db: SqliteRemoteDatabase): ShopDb {
   const cancelOrder = (userId: string, orderId: string): Promise<CancelOrderResult> =>
     serialize(async (): Promise<CancelOrderResult> => {
       await ensure();
-      const rows = await db
-        .select()
-        .from(ordersTable)
-        .where(and(eq(ordersTable.id, orderId), eq(ordersTable.userId, userId)));
-      const row = rows[0];
+      const row = await findOrderRow(userId, orderId);
       if (row === undefined) {
         return { error: "order_not_found", ok: false };
       }
@@ -236,16 +243,11 @@ export function createShopDbCore(db: SqliteRemoteDatabase): ShopDb {
     checkCoupon,
     countOrders: async () => {
       await ensure();
-      const counted = await db.select({ n: sql<number>`count(*)` }).from(ordersTable);
-      return (counted[0] as { n: number }).n;
+      return countOrders();
     },
     getOrder: async (userId, orderId) => {
       await ensure();
-      const rows = await db
-        .select()
-        .from(ordersTable)
-        .where(and(eq(ordersTable.id, orderId), eq(ordersTable.userId, userId)));
-      const row = rows[0];
+      const row = await findOrderRow(userId, orderId);
       if (row === undefined) {
         return undefined;
       }
@@ -264,10 +266,7 @@ export function createShopDbCore(db: SqliteRemoteDatabase): ShopDb {
     },
     listOrders: async (userId, page, perPage) => {
       await ensure();
-      const counted = await db
-        .select({ n: sql<number>`count(*)` })
-        .from(ordersTable)
-        .where(eq(ordersTable.userId, userId));
+      const total = await countOrders(userId);
       const rows = await db
         .select()
         .from(ordersTable)
@@ -278,7 +277,7 @@ export function createShopDbCore(db: SqliteRemoteDatabase): ShopDb {
       const grouped = await linesFor(rows.map((row) => row.id));
       return {
         orders: rows.map((row) => toOrder(row, grouped.get(row.id) as OrderLine[])),
-        total: (counted[0] as { n: number }).n,
+        total,
       };
     },
     placeOrder,
