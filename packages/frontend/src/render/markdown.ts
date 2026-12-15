@@ -13,8 +13,18 @@ const UNSAFE_HTML =
 const RENDER_CACHE_MAX_ENTRIES = 512;
 const RENDER_CACHE_MAX_CHARS = 4_194_304;
 
-const renderCache = new Map<string, string>();
+interface RenderCacheEntry {
+  html: string;
+  chars: number;
+  order: number;
+}
+
+const renderCache = new Map<string, RenderCacheEntry>();
 let renderCacheChars = 0;
+let orderKeys: string[] = [];
+let orderSeqs: number[] = [];
+let orderHead = 0;
+let nextOrder = 0;
 
 export function markdownRenderCacheSize(): number {
   return renderCache.size;
@@ -23,6 +33,38 @@ export function markdownRenderCacheSize(): number {
 export function clearMarkdownRenderCache(): void {
   renderCache.clear();
   renderCacheChars = 0;
+  orderKeys = [];
+  orderSeqs = [];
+  orderHead = 0;
+}
+
+function recordOrder(body: string, order: number): void {
+  orderKeys.push(body);
+  orderSeqs.push(order);
+  if (orderKeys.length > 8192) {
+    const live = [...renderCache].toSorted((a, b) => a[1].order - b[1].order);
+    orderKeys = live.map(([liveBody]) => liveBody);
+    orderSeqs = live.map(([, entry]) => entry.order);
+    orderHead = 0;
+  } else if (orderHead >= 1024 && orderHead * 2 >= orderKeys.length) {
+    orderKeys = orderKeys.slice(orderHead);
+    orderSeqs = orderSeqs.slice(orderHead);
+    orderHead = 0;
+  }
+}
+
+function evictOldestRendered(): void {
+  while (orderHead < orderKeys.length) {
+    const body = orderKeys[orderHead] as string,
+      order = orderSeqs[orderHead] as number;
+    orderHead += 1;
+    const entry = renderCache.get(body);
+    if (entry?.order === order) {
+      renderCache.delete(body);
+      renderCacheChars -= entry.chars;
+      return;
+    }
+  }
 }
 
 function cacheRendered(body: string, html: string): void {
@@ -30,21 +72,24 @@ function cacheRendered(body: string, html: string): void {
   if (chars > RENDER_CACHE_MAX_CHARS) {
     return;
   }
-  renderCache.set(body, html);
+  const order = nextOrder;
+  nextOrder += 1;
+  renderCache.set(body, { chars, html, order });
+  recordOrder(body, order);
   renderCacheChars += chars;
   while (renderCache.size > RENDER_CACHE_MAX_ENTRIES || renderCacheChars > RENDER_CACHE_MAX_CHARS) {
-    const oldest = renderCache.entries().next().value as [string, string];
-    renderCache.delete(oldest[0]);
-    renderCacheChars -= oldest[0].length + oldest[1].length;
+    evictOldestRendered();
   }
 }
 
 export function renderMarkdown(body: string): string {
   const cached = renderCache.get(body);
   if (cached !== undefined) {
-    renderCache.delete(body);
-    renderCache.set(body, cached);
-    return cached;
+    const order = nextOrder;
+    nextOrder += 1;
+    cached.order = order;
+    recordOrder(body, order);
+    return cached.html;
   }
   const parsed = marked.parse(body, { async: false });
   const html = UNSAFE_HTML.test(parsed) ? sanitizeMarkdownHtml(parsed) : parsed;

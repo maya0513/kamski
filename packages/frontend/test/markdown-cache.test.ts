@@ -71,6 +71,18 @@ describe("renderMarkdown cache", () => {
     expect(markdownRenderCacheSize()).toBe(2);
   });
 
+  it("keeps recency across repeated hits on one body", () => {
+    const small = "a".repeat(10);
+    renderMarkdown(small);
+    renderMarkdown("b".repeat(1_100_000));
+    for (let index = 0; index < 9000; index += 1) {
+      renderMarkdown(small);
+    }
+    renderMarkdown("c".repeat(1_100_000));
+    expect(markdownRenderCacheSize()).toBe(2);
+    expect(renderMarkdown(small)).toContain("a");
+  });
+
   it("refreshes recency on a cache hit before evicting", () => {
     const small = "a".repeat(10);
     renderMarkdown(small);
