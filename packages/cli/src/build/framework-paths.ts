@@ -2,10 +2,6 @@ import { existsSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { basename as posixBasename, dirname as posixDirname } from "node:path/posix";
 
-// Cli は frontend・backend・core の3パッケージを依存として持ち、ビルドと dev の
-// 指揮にあたって各パッケージの入口ファイルをファイルパスで指す。配置は
-// ワークスペースの兄弟ディレクトリと、node_modules 配下の兄弟ディレクトリの
-// どちらもあり得るため、上方向に探索して package.json のある場所を採る。
 export function frameworkPackageDir(
   name: string,
   start: string = import.meta.dirname,
