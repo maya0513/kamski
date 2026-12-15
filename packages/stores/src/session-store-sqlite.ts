@@ -2,6 +2,8 @@ import { ExpiryTracker } from "./expiry-tracker.ts";
 import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
 import {
   decodeSessionRow,
+  SESSION_EARLIEST_SQL,
+  SESSION_MIGRATIONS,
   type SessionStore,
   type SessionStoreEntry,
   type SessionStoreSetOptions,
@@ -18,12 +20,7 @@ export interface SqliteSessionStore<T> extends SessionStore<T> {
 export function createSqliteSessionStore<T>(
   options: SqliteSessionStoreOptions,
 ): SqliteSessionStore<T> {
-  const driver = openMigratedSqliteDriver(options.path, "sessions", [
-    [
-      "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER)",
-    ],
-    ["CREATE INDEX IF NOT EXISTS sessions_expires_at ON sessions (expires_at)"],
-  ]);
+  const driver = openMigratedSqliteDriver(options.path, "sessions", SESSION_MIGRATIONS);
   const select = driver.prepare("SELECT data, expires_at FROM sessions WHERE id = ?"),
     upsert = driver.prepare(
       "INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at",
@@ -36,9 +33,7 @@ export function createSqliteSessionStore<T>(
       "DELETE FROM sessions WHERE id = ? AND expires_at IS NOT NULL AND expires_at <= ?",
     ),
     sweep = driver.prepare("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at <= ?"),
-    earliestExpiry = driver.prepare(
-      "SELECT expires_at AS earliest FROM sessions WHERE expires_at IS NOT NULL ORDER BY expires_at LIMIT 1",
-    );
+    earliestExpiry = driver.prepare(SESSION_EARLIEST_SQL);
   const tracker = new ExpiryTracker();
   tracker.reset(earliestExpiry.get()?.earliest);
   return {

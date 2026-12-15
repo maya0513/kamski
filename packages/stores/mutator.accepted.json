@@ -1,19 +1,19 @@
 {
   "135evcubas6": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
-    "where": "src/session-store-sqlite.ts:79:16 { tracker.reset(nextEarliest); } -> {}"
+    "where": "src/session-store-sqlite.ts:72:16 { tracker.reset(nextEarliest); } -> {}"
   },
   "14bn9fq9fzl": {
     "reason": "等価: 条件付き更新後の tracker.observe は期限切れ行の sweep 時期にだけ作用し、get の期限判定は sweep に依存しないため、観測できる結果は変わらない（保持量と性能のみ）",
-    "where": "src/session-store-sqlite.ts:101:7 tracker.observe(expiresAt); -> ;"
+    "where": "src/session-store-sqlite.ts:94:7 tracker.observe(expiresAt); -> ;"
   },
   "19070kcnx5d": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
-    "where": "src/session-store-sqlite.ts:80:9 tracker.reset(nextEarliest); -> ;"
+    "where": "src/session-store-sqlite.ts:73:9 tracker.reset(nextEarliest); -> ;"
   },
   "1duraqzquod": {
     "reason": "等価: 非文字列 data の早期削除を消しても、直後の JSON.parse が失敗して catch 側で同じ行を削除し undefined を返すため観測結果は変わらない",
-    "where": "src/session-store-sqlite.ts:47:24 { driver.close(); } -> {}"
+    "where": "src/session-store-sqlite.ts:40:24 { driver.close(); } -> {}"
   },
   "1ja0anuc7j3": {
     "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
@@ -29,7 +29,7 @@
   },
   "22gzf1f8j3s": {
     "reason": "等価: 非文字列 data の早期削除を消しても、直後の JSON.parse が失敗して catch 側で同じ行を削除し undefined を返すため観測結果は変わらない",
-    "where": "src/session-store-sqlite.ts:48:7 driver.close(); -> ;"
+    "where": "src/session-store-sqlite.ts:41:7 driver.close(); -> ;"
   },
   "2nyvrx3ndf": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
@@ -81,7 +81,7 @@
   },
   "20pbr6472lz": {
     "reason": "等価: tags が空のとき早期 return を外しても空の batch 結果を空配列へ写すだけで、返る世代列は同じである（余分な batch のみ）",
-    "where": "src/page-cache-store-d1.ts:207:11 tags.length === 0 -> false"
+    "where": "src/page-cache-store-d1.ts:190:11 tags.length === 0 -> false"
   },
   "22x78o4u44p": {
     "reason": "等価: 合計バイト数の条件が成り立てば bytes は上限以下であり、bytes 側の条件は冗長である。bytes が上限を超える場合は合計条件が必ず偽になり高速経路に入らない",
@@ -105,7 +105,7 @@
   },
   "2d77nza082u": {
     "reason": "等価: tags が空のとき早期 return を外しても空の batch 結果を空配列へ写すだけで、返る世代列は同じである（余分な batch のみ）",
-    "where": "src/page-cache-store-d1.ts:207:30 { return []; } -> {}"
+    "where": "src/page-cache-store-d1.ts:190:30 { return []; } -> {}"
   },
   "2ew1cn34cf8": {
     "reason": "等価: generation が未保存のとき Number(null) は 0 で整数かつ非負のため、早期 return を外しても同じ 0 を返す",

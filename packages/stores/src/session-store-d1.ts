@@ -1,35 +1,24 @@
 import type { D1DatabaseLike } from "@kamski-js/core";
 import { earliestFromD1Batch, ExpiryTracker } from "./expiry-tracker.ts";
-import { migrateD1Schema } from "./d1-migration.ts";
+import { createD1SchemaGate } from "./d1-migration.ts";
 import {
   decodeSessionRow,
+  SESSION_EARLIEST_SQL,
+  SESSION_MIGRATIONS,
   type SessionStore,
   type SessionStoreEntry,
   type SessionStoreSetOptions,
 } from "./session-store.ts";
 
-const EARLIEST_EXPIRY_SQL =
-  "SELECT expires_at AS earliest FROM sessions WHERE expires_at IS NOT NULL ORDER BY expires_at LIMIT 1";
-
 export function createD1SessionStore<T>(db: D1DatabaseLike): SessionStore<T> {
-  let ready: Promise<void> | null = null;
   const tracker = new ExpiryTracker();
-  const ensureSchema = async (): Promise<void> => {
-    ready ??= (async (): Promise<void> => {
-      await migrateD1Schema(db, "sessions", [
-        [
-          "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER)",
-        ],
-        ["CREATE INDEX IF NOT EXISTS sessions_expires_at ON sessions (expires_at)"],
-      ]);
-      const row = await db.prepare(EARLIEST_EXPIRY_SQL).first<{ earliest: unknown }>();
-      tracker.reset(row?.earliest);
-    })().catch((error: unknown) => {
-      ready = null;
-      throw error;
-    });
-    await ready;
-  };
+  const ensureSchema = createD1SchemaGate({
+    db,
+    earliestSql: SESSION_EARLIEST_SQL,
+    migrations: SESSION_MIGRATIONS,
+    name: "sessions",
+    tracker,
+  });
   const remove = async (id: string): Promise<void> => {
     await db.prepare("DELETE FROM sessions WHERE id = ?").bind(id).run();
   };
@@ -69,7 +58,7 @@ export function createD1SessionStore<T>(db: D1DatabaseLike): SessionStore<T> {
             .prepare("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at <= ?")
             .bind(now),
           upsert,
-          db.prepare(EARLIEST_EXPIRY_SQL),
+          db.prepare(SESSION_EARLIEST_SQL),
         ]);
         tracker.reset(earliestFromD1Batch(results));
       } else {

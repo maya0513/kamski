@@ -1,20 +1,19 @@
 import type { D1DatabaseLike, D1Value } from "@kamski-js/core";
 import { earliestFromD1Batch, ExpiryTracker } from "./expiry-tracker.ts";
-import { migrateD1Schema } from "./d1-migration.ts";
+import { createD1SchemaGate } from "./d1-migration.ts";
 
 import {
   assertTagGenerations,
   decodeCachedPageRow,
   MAX_TAG_GENERATIONS,
+  PAGE_CACHE_EARLIEST_SQL,
+  PAGE_CACHE_MIGRATIONS,
   TAG_GENERATION_EPOCH_SCALE,
   tagGenerationValue,
   type CachedPage,
   type PageCacheSetOptions,
   type PageCacheStore,
 } from "./page-cache-store.ts";
-
-const EARLIEST_EXPIRY_SQL =
-  "SELECT expires_at AS earliest FROM page_cache ORDER BY expires_at LIMIT 1";
 
 const EPOCH_SQL = "SELECT epoch FROM page_cache_tag_generation_epoch WHERE id = 1";
 
@@ -107,35 +106,19 @@ async function invalidateD1Tags(db: D1DatabaseLike, tags: readonly string[]): Pr
 }
 
 export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
-  let ready: Promise<void> | null = null;
   const tracker = new ExpiryTracker();
-  const ensureSchema = async (): Promise<void> => {
-    ready ??= (async (): Promise<void> => {
-      await migrateD1Schema(db, "page_cache", [
-        [
-          "CREATE TABLE IF NOT EXISTS page_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL)",
-          "CREATE TABLE IF NOT EXISTS page_cache_tags (tag TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (tag, key))",
-          "CREATE INDEX IF NOT EXISTS page_cache_tags_key ON page_cache_tags (key)",
-        ],
-        ["CREATE INDEX IF NOT EXISTS page_cache_expires_at ON page_cache (expires_at)"],
-        [
-          "CREATE TABLE IF NOT EXISTS page_cache_tag_generations (tag TEXT PRIMARY KEY, generation INTEGER NOT NULL)",
-        ],
-        [
-          "CREATE TABLE IF NOT EXISTS page_cache_tag_generation_epoch (id INTEGER PRIMARY KEY, epoch INTEGER NOT NULL)",
-        ],
-      ]);
+  const ensureSchema = createD1SchemaGate({
+    afterMigrate: async (): Promise<void> => {
       await db
         .prepare("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)")
         .run();
-      const row = await db.prepare(EARLIEST_EXPIRY_SQL).first<{ earliest: unknown }>();
-      tracker.reset(row?.earliest);
-    })().catch((error: unknown) => {
-      ready = null;
-      throw error;
-    });
-    await ready;
-  };
+    },
+    db,
+    earliestSql: PAGE_CACHE_EARLIEST_SQL,
+    migrations: PAGE_CACHE_MIGRATIONS,
+    name: "page_cache",
+    tracker,
+  });
   const remove = async (key: string): Promise<void> => {
     await db.batch([
       db.prepare("DELETE FROM page_cache WHERE key = ?").bind(key),
@@ -194,7 +177,7 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
               )
               .bind(tag, key, ...guard.params),
           ),
-          ...(due ? [db.prepare(EARLIEST_EXPIRY_SQL)] : []),
+          ...(due ? [db.prepare(PAGE_CACHE_EARLIEST_SQL)] : []),
         ]);
       if (due) {
         tracker.reset(earliestFromD1Batch(results));

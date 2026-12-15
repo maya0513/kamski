@@ -268,8 +268,6 @@ export function assertTagGenerations(
   }
 }
 
-export type PageCacheStoreDeclaration = PageCacheStore | ((env: unknown) => PageCacheStore);
-
 function cachedPageBytes(value: CachedPage): number {
   let bytes = value.title.length + value.page.bodyHtml.length;
   for (const island of value.page.islands) {
@@ -300,67 +298,6 @@ export function createMemoryPageCacheStore(
     },
     tagGenerations: async (tags: readonly string[]): Promise<number[]> =>
       cache.tagGenerations(tags),
-  };
-}
-
-function isPageCacheStore(value: unknown): value is PageCacheStore {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const candidate = value as Record<string, unknown>;
-  return (
-    typeof candidate.get === "function" &&
-    typeof candidate.set === "function" &&
-    typeof candidate.invalidateTags === "function"
-  );
-}
-
-export function assertPageCacheStoreDeclaration(declaration: unknown): void {
-  if (typeof declaration === "function" || isPageCacheStore(declaration)) {
-    return;
-  }
-  throw new Error(
-    "kamski server file pageCacheStore must be a page cache store (get/set/invalidateTags) or a function returning one",
-  );
-}
-
-export function resolvePageCacheStore(declaration: unknown, env: unknown): PageCacheStore {
-  assertPageCacheStoreDeclaration(declaration);
-  const store =
-    typeof declaration === "function"
-      ? (declaration as (env: unknown) => unknown)(env)
-      : declaration;
-  if (!isPageCacheStore(store)) {
-    throw new Error(
-      "kamski server file pageCacheStore must resolve to a page cache store (get/set/invalidateTags)",
-    );
-  }
-  return store;
-}
-
-export function createPrefixedPageCacheStore(
-  store: PageCacheStore,
-  prefix: string,
-): PageCacheStore {
-  const innerTagGenerations = store.tagGenerations;
-  return {
-    get: async (key: string): Promise<CachedPage | undefined> => store.get(`${prefix}${key}`),
-    invalidateTags: async (tags: readonly string[]): Promise<void> => {
-      await store.invalidateTags(tags.map((tag) => `${prefix}${tag}`));
-    },
-    set: async (key: string, value: CachedPage, options: PageCacheSetOptions): Promise<void> => {
-      await store.set(`${prefix}${key}`, value, {
-        tagGenerations: options.tagGenerations,
-        tags: options.tags.map((tag) => `${prefix}${tag}`),
-        ttlMs: options.ttlMs,
-      });
-    },
-    ...(innerTagGenerations === undefined
-      ? {}
-      : {
-          tagGenerations: async (tags: readonly string[]): Promise<number[]> =>
-            innerTagGenerations(tags.map((tag) => `${prefix}${tag}`)),
-        }),
   };
 }
 
@@ -396,3 +333,21 @@ export function decodeCachedPageRow(value: unknown, expiresAt: unknown): CachedP
     return undefined;
   }
 }
+
+export const PAGE_CACHE_EARLIEST_SQL =
+  "SELECT expires_at AS earliest FROM page_cache ORDER BY expires_at LIMIT 1";
+
+export const PAGE_CACHE_MIGRATIONS: readonly (readonly string[])[] = [
+  [
+    "CREATE TABLE IF NOT EXISTS page_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS page_cache_tags (tag TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (tag, key))",
+    "CREATE INDEX IF NOT EXISTS page_cache_tags_key ON page_cache_tags (key)",
+  ],
+  ["CREATE INDEX IF NOT EXISTS page_cache_expires_at ON page_cache (expires_at)"],
+  [
+    "CREATE TABLE IF NOT EXISTS page_cache_tag_generations (tag TEXT PRIMARY KEY, generation INTEGER NOT NULL)",
+  ],
+  [
+    "CREATE TABLE IF NOT EXISTS page_cache_tag_generation_epoch (id INTEGER PRIMARY KEY, epoch INTEGER NOT NULL)",
+  ],
+];

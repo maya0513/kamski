@@ -20,8 +20,8 @@ export {
   type CachedPage,
   type PageCacheSetOptions,
   type PageCacheStore,
-  type PageCacheStoreDeclaration,
 } from "./page-cache-store.ts";
+export type { PageCacheStoreDeclaration } from "./page-cache-declaration.ts";
 
 export { createMemoryAuthStateStore, type AuthStateStore } from "./auth-state-store.ts";
 export { createMemoryObjectStore } from "./object-store.ts";

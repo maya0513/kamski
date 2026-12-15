@@ -166,3 +166,13 @@ export function decodeSessionRow<T>(
     return undefined;
   }
 }
+
+export const SESSION_EARLIEST_SQL =
+  "SELECT expires_at AS earliest FROM sessions WHERE expires_at IS NOT NULL ORDER BY expires_at LIMIT 1";
+
+export const SESSION_MIGRATIONS: readonly (readonly string[])[] = [
+  [
+    "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER)",
+  ],
+  ["CREATE INDEX IF NOT EXISTS sessions_expires_at ON sessions (expires_at)"],
+];

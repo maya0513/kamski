@@ -9,12 +9,14 @@ export {
 export {
   assertPageCacheStoreDeclaration,
   createPrefixedPageCacheStore,
+  resolvePageCacheStore,
+} from "./page-cache-declaration.ts";
+export {
   decodeCachedPageRow,
   MAX_PAGE_CACHE_BYTES,
   MAX_TAG_GENERATIONS,
   PageCache,
   TAG_GENERATION_EPOCH_SCALE,
-  resolvePageCacheStore,
   validateCachedPage,
   type CachedPage,
   type PageCacheStore,

@@ -3,6 +3,8 @@ import {
   assertTagGenerations,
   decodeCachedPageRow,
   MAX_TAG_GENERATIONS,
+  PAGE_CACHE_EARLIEST_SQL,
+  PAGE_CACHE_MIGRATIONS,
   tagGenerationValue,
   type CachedPage,
   type PageCacheSetOptions,
@@ -21,20 +23,7 @@ export interface SqlitePageCacheStore extends PageCacheStore {
 export function createSqlitePageCacheStore(
   options: SqlitePageCacheStoreOptions,
 ): SqlitePageCacheStore {
-  const driver = openMigratedSqliteDriver(options.path, "page_cache", [
-    [
-      "CREATE TABLE IF NOT EXISTS page_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL)",
-      "CREATE TABLE IF NOT EXISTS page_cache_tags (tag TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (tag, key))",
-      "CREATE INDEX IF NOT EXISTS page_cache_tags_key ON page_cache_tags (key)",
-    ],
-    ["CREATE INDEX IF NOT EXISTS page_cache_expires_at ON page_cache (expires_at)"],
-    [
-      "CREATE TABLE IF NOT EXISTS page_cache_tag_generations (tag TEXT PRIMARY KEY, generation INTEGER NOT NULL)",
-    ],
-    [
-      "CREATE TABLE IF NOT EXISTS page_cache_tag_generation_epoch (id INTEGER PRIMARY KEY, epoch INTEGER NOT NULL)",
-    ],
-  ]);
+  const driver = openMigratedSqliteDriver(options.path, "page_cache", PAGE_CACHE_MIGRATIONS);
   driver.exec("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)");
   const select = driver.prepare("SELECT value, expires_at FROM page_cache WHERE key = ?"),
     upsert = driver.prepare(
@@ -53,9 +42,7 @@ export function createSqlitePageCacheStore(
     removeTagsOfTaggedEntries = driver.prepare(
       "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)",
     ),
-    earliestExpiry = driver.prepare(
-      "SELECT expires_at AS earliest FROM page_cache ORDER BY expires_at LIMIT 1",
-    ),
+    earliestExpiry = driver.prepare(PAGE_CACHE_EARLIEST_SQL),
     selectGeneration = driver.prepare(
       "SELECT generation FROM page_cache_tag_generations WHERE tag = ?",
     ),
