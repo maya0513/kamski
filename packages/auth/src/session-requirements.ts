@@ -3,14 +3,32 @@ import {
   json,
   defineRequirement,
   type Requirement,
+  type RequirementOpenApi,
   type RequirementResult,
 } from "@kamski-js/backend";
 import { queueResponseSetCookie } from "@kamski-js/core/internal";
 import { CSRF_TOKEN_HEADER } from "./session-cookies.ts";
 import type { Session, SessionContext } from "./session.ts";
 
-const CSRF_FAILED_SCHEMA = v.object({ error: v.literal("csrf_failed") }),
-  UNAUTHORIZED_SCHEMA = v.object({ error: v.literal("unauthorized") });
+export const CSRF_REQUIREMENT_OPENAPI: RequirementOpenApi = {
+  description: "Requires the CSRF token header matching the session.",
+  responses: {
+    403: {
+      description: "CSRF verification failed",
+      schema: v.object({ error: v.literal("csrf_failed") }),
+    },
+  },
+};
+
+export const SESSION_REQUIREMENT_OPENAPI: RequirementOpenApi = {
+  description: "Requires a signed-in session.",
+  responses: {
+    401: {
+      description: "Unauthorized",
+      schema: v.object({ error: v.literal("unauthorized") }),
+    },
+  },
+};
 
 function authorityOf(url: string): string | undefined {
   const schemeEnd = url.indexOf("://");
@@ -61,15 +79,7 @@ function csrfRequirementFor<T>(
       },
       {
         deps: [sessionReq],
-        openapi: {
-          description: "Requires the CSRF token header matching the session.",
-          responses: {
-            403: {
-              description: "CSRF verification failed",
-              schema: CSRF_FAILED_SCHEMA,
-            },
-          },
-        },
+        openapi: CSRF_REQUIREMENT_OPENAPI,
       },
     ),
     kamskiCsrfCookieName: csrfCookieName,
@@ -103,17 +113,7 @@ function sessionRequirementFor<T>(
         };
         return { ok: true, value: { data: session.data, destroy, id: session.id } };
       },
-      {
-        openapi: {
-          description: "Requires a signed-in session.",
-          responses: {
-            401: {
-              description: "Unauthorized",
-              schema: UNAUTHORIZED_SCHEMA,
-            },
-          },
-        },
-      },
+      { openapi: SESSION_REQUIREMENT_OPENAPI },
     ),
     kamskiCookieName: cookieName,
     kamskiKind: "session" as const,

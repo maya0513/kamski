@@ -7,8 +7,8 @@ import {
   type Requirement,
 } from "@kamski-js/backend";
 
-import { v } from "@kamski-js/validation";
 import { resolveSessionCookieOptions } from "./session-cookies.ts";
+import { CSRF_REQUIREMENT_OPENAPI, SESSION_REQUIREMENT_OPENAPI } from "./session-requirements.ts";
 import type { SessionStore } from "@kamski-js/stores";
 import {
   createSessionManager,
@@ -17,9 +17,6 @@ import {
   type SessionManager,
   type SessionManagerOptions,
 } from "./session.ts";
-
-const CSRF_FAILED_SCHEMA = v.object({ error: v.literal("csrf_failed") }),
-  UNAUTHORIZED_SCHEMA = v.object({ error: v.literal("unauthorized") });
 
 export interface DeferredSessionManager<T> {
   bind(env: unknown): void;
@@ -106,15 +103,7 @@ export function defineDeferredSessionManager<T>(
           },
           {
             deps: [sessionRequirement],
-            openapi: {
-              description: "Requires the CSRF token header matching the session.",
-              responses: {
-                403: {
-                  description: "CSRF verification failed",
-                  schema: CSRF_FAILED_SCHEMA,
-                },
-              },
-            },
+            openapi: CSRF_REQUIREMENT_OPENAPI,
           },
         ),
         kamskiCsrfCookieName: csrfCookieName,
@@ -154,17 +143,7 @@ export function defineDeferredSessionManager<T>(
             const result = await requirement.resolve(request, ctx, []);
             return result;
           },
-          {
-            openapi: {
-              description: "Requires a signed-in session.",
-              responses: {
-                401: {
-                  description: "Unauthorized",
-                  schema: UNAUTHORIZED_SCHEMA,
-                },
-              },
-            },
-          },
+          { openapi: SESSION_REQUIREMENT_OPENAPI },
         ),
         kamskiCookieName: cookieName,
         kamskiKind: "session" as const,
