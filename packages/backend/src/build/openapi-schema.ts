@@ -28,7 +28,7 @@ function stringToJsonSchema(
 function objectToJsonSchema(
   description: Extract<SchemaDescription, { kind: "object" }>,
 ): JsonSchema {
-  const properties: Record<string, JsonSchema> = {},
+  const properties: Record<string, JsonSchema> = Object.create(null) as Record<string, JsonSchema>,
     required: string[] = [];
   for (const [key, sub] of Object.entries(description.shape)) {
     properties[key] = descriptionToJsonSchema(sub);

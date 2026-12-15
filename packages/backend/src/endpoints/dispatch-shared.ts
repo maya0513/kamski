@@ -47,7 +47,7 @@ export function declaredHeaders(
   request: Request,
   names: readonly string[],
 ): Record<string, string> {
-  const declared: Record<string, string> = {};
+  const declared: Record<string, string> = Object.create(null) as Record<string, string>;
   for (const name of names) {
     const value = request.headers.get(name);
     if (value !== null) {

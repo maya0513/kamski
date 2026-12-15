@@ -5,6 +5,13 @@ import { schemaToJsonSchema } from "../src/build/openapi.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 
 describe("schemaToJsonSchema", () => {
+  it("keeps prototype-named object properties", () => {
+    const schema = v.object(Object.fromEntries([["__proto__", v.string()]])),
+      json = schemaToJsonSchema(schema),
+      properties = json.properties as Record<string, unknown>;
+    expect(Object.hasOwn(properties, "__proto__")).toBe(true);
+    expect(properties["__proto__"]).toEqual({ type: "string" });
+  });
   it("converts the primitive kinds with their options", () => {
     const constrained = v.string({ maxLength: 5, minLength: 2, pattern: /^a+$/u });
     expect(schemaToJsonSchema(constrained)).toEqual({

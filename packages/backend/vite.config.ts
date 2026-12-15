@@ -15,6 +15,19 @@ export default defineConfig({
       },
     },
     {
+      // Name-keyed records start without a prototype so declared names stay own keys.
+      files: [
+        "src/build/openapi-access.ts",
+        "src/build/openapi-schema.ts",
+        "src/build/openapi.ts",
+        "src/endpoints/declaration-checks-headers.ts",
+        "src/endpoints/dispatch-shared.ts",
+      ],
+      rules: {
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
       // 無効イベントを飛ばしながら次のイベントを引くため、pull 内の逐次 await が仕組みそのもの。
       files: ["src/sse.ts"],
       rules: {

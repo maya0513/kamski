@@ -23,7 +23,10 @@ export interface DeclaredResponsePart {
 export function openApiResponseHeaders(
   normalized: NormalizedResponseHeaders,
 ): Record<string, OpenApiResponseHeader> | undefined {
-  const headers: Record<string, OpenApiResponseHeader> = {};
+  const headers: Record<string, OpenApiResponseHeader> = Object.create(null) as Record<
+    string,
+    OpenApiResponseHeader
+  >;
   for (const [name, header] of Object.entries(normalized)) {
     headers[name] = {
       ...(header.description === undefined ? {} : { description: header.description }),
@@ -263,7 +266,7 @@ export function responsesFromParts(
       }
       byContentType.set(part.contentType, schemas);
     }
-    const content: Record<string, unknown> = {};
+    const content: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     for (const [contentType, schemas] of byContentType) {
       const only = schemas.length === 1 ? schemas[0] : undefined;
       content[contentType] =
@@ -271,7 +274,10 @@ export function responsesFromParts(
           ? {}
           : { schema: only ?? { anyOf: schemas } };
     }
-    const headers: Record<string, OpenApiResponseHeader> = {},
+    const headers: Record<string, OpenApiResponseHeader> = Object.create(null) as Record<
+        string,
+        OpenApiResponseHeader
+      >,
       headerCounts = new Map<string, number>();
     for (const part of declared) {
       for (const [name, header] of Object.entries(part.headers ?? {})) {

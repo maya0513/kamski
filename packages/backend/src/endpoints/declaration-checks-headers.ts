@@ -166,7 +166,10 @@ function assertResponseHeaderValue(args: {
 export function normalizedResponseHeaders(
   declaration?: ResponseHeadersDeclaration,
 ): NormalizedResponseHeaders {
-  const normalized: Record<string, NormalizedResponseHeader> = {};
+  const normalized: Record<string, NormalizedResponseHeader> = Object.create(null) as Record<
+    string,
+    NormalizedResponseHeader
+  >;
   for (const [name, declared] of Object.entries(declaration ?? {})) {
     const lower = name.toLowerCase();
     normalized[lower] =
@@ -189,7 +192,7 @@ export function responseHeadersProblem(
   for (const name of present) {
     const lower = name.toLowerCase();
     if (!exempt.includes(lower)) {
-      if (!(lower in declared)) {
+      if (!Object.hasOwn(declared, lower)) {
         return lower;
       }
       presentNames.add(lower);

@@ -102,7 +102,7 @@ function securityFor(
   state: SchemeState,
   context: string,
 ): Record<string, string[]> {
-  const security: Record<string, string[]> = {};
+  const security: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
   for (const cookieName of access.sessionCookies) {
     let schemeName = state.schemeNameByCookie.get(cookieName);
     if (schemeName === undefined) {
@@ -227,8 +227,14 @@ export function generateOpenApi(
   routes: readonly RouteEntry[],
   options: OpenApiOptions,
 ): Record<string, unknown> {
-  const paths: Record<string, Record<string, unknown>> = {},
-    securitySchemes: Record<string, Record<string, unknown>> = {},
+  const paths: Record<string, Record<string, unknown>> = Object.create(null) as Record<
+      string,
+      Record<string, unknown>
+    >,
+    securitySchemes: Record<string, Record<string, unknown>> = Object.create(null) as Record<
+      string,
+      Record<string, unknown>
+    >,
     schemeNameByCookie = new Map<string, string>();
   for (const entry of routes) {
     const { endpoint } = entry;
