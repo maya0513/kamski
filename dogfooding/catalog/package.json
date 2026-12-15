@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@kamski-js/backend": "workspace:*",
+    "@kamski-js/content": "workspace:*",
     "@kamski-js/core": "workspace:*",
     "@kamski-js/frontend": "workspace:*",
     "@kamski-js/stores": "workspace:*",

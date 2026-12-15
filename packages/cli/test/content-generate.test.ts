@@ -48,11 +48,9 @@ describe("contentModuleSource and generateContentModule", () => {
     const empty = contentModuleSource(null);
     expect(empty).toContain("createContentAccess<Collections>({})");
     expect(empty).toContain("// kamski build が生成するコンテンツアクセス。手で編集しないこと。");
+    expect(empty).toContain('import { createContentAccess } from "@kamski-js/content/internal";');
     expect(empty).toContain(
-      'import { createContentAccess } from "@kamski-js/frontend/internal/content";',
-    );
-    expect(empty).toContain(
-      'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/frontend/content";',
+      'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/content";',
     );
     expect(empty).toContain("export type CollectionName = CollectionNameOf<Collections>;");
     expect(empty).toContain(

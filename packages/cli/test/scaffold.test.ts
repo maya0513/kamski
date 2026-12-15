@@ -148,6 +148,7 @@ describe("scaffoldProject template contents", () => {
     expect(pkg).toEqual({
       dependencies: {
         "@kamski-js/backend": `^${ownVersion}`,
+        "@kamski-js/content": `^${ownVersion}`,
         "@kamski-js/core": `^${ownVersion}`,
         "@kamski-js/frontend": `^${ownVersion}`,
         "@kamski-js/stores": `^${ownVersion}`,
@@ -219,7 +220,7 @@ describe("scaffoldProject template contents", () => {
     );
     await expect(readFile(join(root, "kamski.content.ts"), "utf8")).resolves.toBe(
       "/**\n * コンテンツ宣言ファイル。コレクションの置き場所とスキーマを宣言し、\n * ビルドが検証して型付きの取得モジュール #kamski/content を生成する。\n * ビルド設定は kamski.config.ts、実行時の構成は kamski.server.ts に置く。\n */\n" +
-        'import { v } from "@kamski-js/validation";\nimport { defineCollection, defineCollections } from "@kamski-js/frontend/content";\n\nexport default defineCollections({\n  posts: defineCollection({\n    type: "content",\n    dir: "content/posts",\n    schema: v.object({ title: v.string() }),\n  }),\n});\n',
+        'import { v } from "@kamski-js/validation";\nimport { defineCollection, defineCollections } from "@kamski-js/content";\n\nexport default defineCollections({\n  posts: defineCollection({\n    type: "content",\n    dir: "content/posts",\n    schema: v.object({ title: v.string() }),\n  }),\n});\n',
     );
     await expect(readFile(join(root, "content", "posts", "hello.md"), "utf8")).resolves.toBe(
       "---\ntitle: Hello\n---\n\n# Hello\n\nFirst post.\n",

@@ -49,6 +49,7 @@ function packageJsonSource(name: string, version: string): string {
       },
       dependencies: {
         "@kamski-js/backend": `^${version}`,
+        "@kamski-js/content": `^${version}`,
         "@kamski-js/core": `^${version}`,
         "@kamski-js/frontend": `^${version}`,
         "@kamski-js/stores": `^${version}`,
@@ -158,7 +159,7 @@ const CONTENT_FILE_SOURCE = [
   " * ビルド設定は kamski.config.ts、実行時の構成は kamski.server.ts に置く。",
   " */",
   'import { v } from "@kamski-js/validation";',
-  'import { defineCollection, defineCollections } from "@kamski-js/frontend/content";',
+  'import { defineCollection, defineCollections } from "@kamski-js/content";',
   "",
   "export default defineCollections({",
   "  posts: defineCollection({",

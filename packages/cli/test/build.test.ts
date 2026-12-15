@@ -80,13 +80,14 @@ describe("framework roots and module side effects", () => {
   it("derives the framework package roots from the alias", () => {
     const alias = frameworkAlias(frameworkEntries(), frameworkBackendPaths()),
       roots = frameworkRoots(alias);
-    expect(roots).toHaveLength(6);
+    expect(roots).toHaveLength(7);
     expect(roots.some((root) => root.endsWith(join("frontend", "src")))).toBe(true);
     expect(roots.some((root) => root.endsWith(join("core", "src")))).toBe(true);
     expect(roots.some((root) => root.endsWith(join("backend", "src")))).toBe(true);
     expect(roots.some((root) => root.endsWith(join("validation", "src")))).toBe(true);
     expect(roots.some((root) => root.endsWith(join("stores", "src")))).toBe(true);
     expect(roots.some((root) => root.endsWith(join("auth", "src")))).toBe(true);
+    expect(roots.some((root) => root.endsWith(join("content", "src")))).toBe(true);
   });
   it("marks only framework modules as side-effect free", () => {
     const sideEffects = frameworkModuleSideEffects([
@@ -133,7 +134,7 @@ describe("scanFiles and loadAppConfig", () => {
     expect(fromSrc.client.endsWith("client.ts")).toBe(true);
     expect(fromSrc.internal.endsWith("internal.ts")).toBe(true);
     expect(fromSrc.markdown.endsWith("markdown.ts")).toBe(true);
-    expect(fromSrc.content.endsWith("content.ts")).toBe(true);
+    expect(fromSrc.content.endsWith(join("content", "src", "index.ts"))).toBe(true);
     const distDir = await mkdtemp(join(tmpdir(), "kamski-fw-"));
     await writeFile(join(distDir, "index.js"), "");
     await mkdir(join(distDir, "client"), { recursive: true });
@@ -144,7 +145,7 @@ describe("scanFiles and loadAppConfig", () => {
     expect(fromDist.client.endsWith("client.js")).toBe(true);
     expect(fromDist.internal.endsWith("internal.js")).toBe(true);
     expect(fromDist.markdown.endsWith("markdown.js")).toBe(true);
-    expect(fromDist.content.endsWith("content.js")).toBe(true);
+    expect(fromDist.content).toBe("index");
     const mixedDir = await mkdtemp(join(tmpdir(), "kamski-fw-mix-"));
     await writeFile(join(mixedDir, "index.js"), "");
     await mkdir(join(mixedDir, "client"), { recursive: true });

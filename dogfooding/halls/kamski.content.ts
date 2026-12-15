@@ -1,5 +1,5 @@
 import { v } from "@kamski-js/validation";
-import { defineCollection, defineCollections } from "@kamski-js/frontend/content";
+import { defineCollection, defineCollections } from "@kamski-js/content";
 
 export default defineCollections({
   guides: defineCollection({

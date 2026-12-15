@@ -196,6 +196,9 @@ importers:
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../../packages/backend
+      '@kamski-js/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       '@kamski-js/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -245,6 +248,9 @@ importers:
 
   dogfooding/articles:
     dependencies:
+      '@kamski-js/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       '@kamski-js/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -306,6 +312,9 @@ importers:
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../../packages/backend
+      '@kamski-js/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       '@kamski-js/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -361,6 +370,9 @@ importers:
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../../packages/backend
+      '@kamski-js/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       '@kamski-js/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -561,6 +573,9 @@ importers:
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../../packages/backend
+      '@kamski-js/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       '@kamski-js/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -616,6 +631,9 @@ importers:
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../../packages/backend
+      '@kamski-js/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       '@kamski-js/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -671,6 +689,9 @@ importers:
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../../packages/backend
+      '@kamski-js/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       '@kamski-js/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -729,6 +750,9 @@ importers:
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../../packages/backend
+      '@kamski-js/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       '@kamski-js/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -867,6 +891,9 @@ importers:
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../backend
+      '@kamski-js/content':
+        specifier: workspace:*
+        version: link:../content
       '@kamski-js/core':
         specifier: workspace:*
         version: link:../core
@@ -928,6 +955,40 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+
+  packages/content:
+    dependencies:
+      '@kamski-js/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kamski-js/validation':
+        specifier: workspace:*
+        version: link:../validation
+    devDependencies:
+      '@mizchi/mutator':
+        specifier: ^0.5.8
+        version: 0.5.8(@playwright/test@1.66.0)(@vitest/browser-preview@5.1.2)(@vitest/browser@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
+      '@total-typescript/ts-reset':
+        specifier: ^0.6.1
+        version: 0.6.1
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      '@vitest/coverage-v8':
+        specifier: ^5.1.2
+        version: 5.1.2(@vitest/browser-preview@5.1.2)(@vitest/browser@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
+      mitata:
+        specifier: ^1.0.34
+        version: 1.0.34
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vite-plus:
+        specifier: ^1.10.0
+        version: 1.10.0(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/browser@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(oxlint-tsgolint@7.0.2009)(playwright@1.66.0)(typescript@7.0.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)(yaml@2.9.1)
 
   packages/core:
     dependencies:

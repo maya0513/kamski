@@ -17,7 +17,7 @@ import {
   type AnyCollectionDefinition,
   assertCollectionsModule,
   type CollectionsDefinition,
-} from "@kamski-js/frontend/internal/content";
+} from "@kamski-js/content/internal";
 import type { ResolvedI18nConfig } from "@kamski-js/frontend/internal/build";
 import type {
   parseFrontmatter as parseFrontmatterType,
@@ -326,16 +326,16 @@ export function contentModuleSource(
   const head =
     content === null
       ? "// kamski build が生成するコンテンツアクセス。手で編集しないこと。\n" +
-        'import { createContentAccess } from "@kamski-js/frontend/internal/content";\n' +
-        'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/frontend/content";\n\n' +
+        'import { createContentAccess } from "@kamski-js/content/internal";\n' +
+        'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/content";\n\n' +
         "type Collections = Record<string, never>;\n\n" +
         "const access = createContentAccess<Collections>({});\n\n" +
         "export type CollectionName = CollectionNameOf<Collections>;\n\n" +
         "export type Entry<Name extends CollectionName> = CollectionEntry<Collections, Name>;\n"
       : "// kamski build が生成するコンテンツアクセス。手で編集しないこと。\n" +
         `import type collections from "../${contentFile}";\n` +
-        'import { createContentAccess } from "@kamski-js/frontend/internal/content";\n' +
-        'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/frontend/content";\n\n' +
+        'import { createContentAccess } from "@kamski-js/content/internal";\n' +
+        'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/content";\n\n' +
         `const access = createContentAccess<typeof collections>(${JSON.stringify(content)}${i18n === undefined ? "" : `, ${JSON.stringify({ defaultLocale: i18n.defaultLocale, locales: i18n.locales, missingContent: i18n.missingContent })}`});\n\n` +
         "export type CollectionName = CollectionNameOf<typeof collections>;\n\n" +
         "export type Entry<Name extends CollectionName> = CollectionEntry<typeof collections, Name>;\n";

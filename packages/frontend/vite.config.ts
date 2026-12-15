@@ -55,14 +55,6 @@ export default defineConfig({
       },
     },
     {
-      // コレクション宣言の型と、ビルド時に検証済みの確定データの接続点。
-      // 実行時検証を通した後の型表明はこの2ファイルに限る。
-      files: ["src/content/declare.ts", "src/content/access.ts"],
-      rules: {
-        "typescript/no-unsafe-type-assertion": "off",
-      },
-    },
-    {
       // 宣言由来の型と実行時の変換の接続点はこのファイルの1か所だけ。
       // CSRF トークンの読み取りは document.cookie が仕組みそのもの。
       files: ["src/client/api-client.ts"],
@@ -175,11 +167,9 @@ export default defineConfig({
     "src/index.ts",
     "src/internal.ts",
     "src/internal/build.ts",
-    "src/internal/content.ts",
     "src/internal/dev.ts",
     "src/internal/i18n.ts",
     "src/internal/markdown.ts",
-    "src/content.ts",
     "src/i18n.ts",
     "src/images.ts",
     "src/client/client.ts",
@@ -219,11 +209,9 @@ export default defineConfig({
         "src/public.ts",
         "src/internal.ts",
         "src/internal/build.ts",
-        "src/internal/content.ts",
         "src/internal/dev.ts",
         "src/internal/i18n.ts",
         "src/internal/markdown.ts",
-        "src/content.ts",
         "src/i18n.ts",
         "src/ts-reset.d.ts",
         "src/client/client.ts",

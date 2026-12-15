@@ -199,7 +199,7 @@ describe("assertClientImport generated modules", () => {
       }).not.toThrow();
     }
     expect(() => {
-      check("@kamski-js/frontend/internal/content");
+      check("@kamski-js/content/internal");
     }).not.toThrow();
   });
 
@@ -274,8 +274,8 @@ describe("resolved server-only paths", () => {
     { find: /^@kamski-js\/stores$/u, replacement: "/fw/stores/src/index.ts" },
     { find: /^@kamski-js\/frontend\/internal$/u, replacement: "/fw/frontend/src/internal.ts" },
     {
-      find: /^@kamski-js\/frontend\/internal\/content$/u,
-      replacement: "/fw/frontend/src/internal/content.ts",
+      find: /^@kamski-js\/content\/internal$/u,
+      replacement: "/fw/content/src/internal.ts",
     },
     { find: /^@kamski-js\/core\/node$/u, replacement: "/fw/core/src/node.ts" },
   ];
@@ -326,13 +326,14 @@ describe("resolved server-only paths", () => {
       "/fw/frontend",
       "/fw/backend",
       "/fw/stores",
+      "/fw/content",
       "/fw/core",
     ]);
     expect(() => {
-      checkDerived("/fw/frontend/src/internal/content.ts");
+      checkDerived("/fw/content/src/internal.ts");
     }).not.toThrow();
     expect(() => {
-      checkDerived("/fw/frontend/dist/internal/content.js");
+      checkDerived("/fw/content/dist/internal.js");
     }).not.toThrow();
     expect(() => {
       checkDerived("/fw/core/src/index.ts");
@@ -388,7 +389,7 @@ describe("resolved server-only paths", () => {
       check("/app/node_modules/@kamski-js/frontend/dist/internal.js");
     }).toThrow("server-only");
     expect(() => {
-      check("/app/node_modules/@kamski-js/frontend/dist/internal/content.js");
+      check("/app/node_modules/@kamski-js/content/dist/internal.js");
     }).not.toThrow();
   });
 });

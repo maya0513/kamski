@@ -46,7 +46,7 @@ describe("client boundary specifier near misses", () => {
       "@kamski-js/x@kamski-js/backend",
       "@kamski-js/x@kamski-js/core/node",
       "@kamski-js/x@kamski-js/frontend/node",
-      "@kamski-js/frontend/internal/content",
+      "@kamski-js/content/internal",
       "./x.env",
       "./.envx",
       "./.env/helper.ts",
@@ -65,7 +65,7 @@ describe("client boundary specifier near misses", () => {
       "@kamski-js/backend/ab",
       "@kamski-js/core/node/ab",
       "@kamski-js/frontend/internal",
-      "@kamski-js/frontend/internal/contentx",
+      "@kamski-js/frontend/internal/content",
       "@kamski-js/frontend/internal/build",
       "./.env",
       "./.dev.vars.local",
@@ -110,7 +110,7 @@ describe("clientBoundaryOptions paths", () => {
     expect(plain.frameworkPaths).toEqual([]);
     const aliased = clientBoundaryOptions(options, [
       { find: "@kamski-js/backend", replacement: "/src/backend/index.ts" },
-      { find: "@kamski-js/frontend/internal/content", replacement: "/opt/content.ts" },
+      { find: "@kamski-js/content/internal", replacement: "/opt/content.ts" },
     ]);
     expect(aliased.serverOnlyPaths).toEqual(["/src/backend", "/dist/backend"]);
     expect(aliased.allowedPaths).toEqual(["/opt/content.ts"]);

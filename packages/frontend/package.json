@@ -19,10 +19,6 @@
       "import": "./dist/client/client.js",
       "types": "./dist/client/client.d.ts"
     },
-    "./content": {
-      "import": "./dist/content.js",
-      "types": "./dist/content.d.ts"
-    },
     "./i18n": {
       "import": "./dist/i18n.js",
       "types": "./dist/i18n.d.ts"
@@ -46,10 +42,6 @@
     "./internal/build": {
       "import": "./dist/internal/build.js",
       "types": "./dist/internal/build.d.ts"
-    },
-    "./internal/content": {
-      "import": "./dist/internal/content.js",
-      "types": "./dist/internal/content.d.ts"
     },
     "./internal/dev": {
       "import": "./dist/internal/dev.js",

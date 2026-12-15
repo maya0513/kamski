@@ -1,7 +1,7 @@
 import { v } from "@kamski-js/validation";
 import { describe, expect, it } from "vite-plus/test";
 import { schemaDescriptionOf, validateEntryData } from "../src/build/content-validate.ts";
-import { reference } from "@kamski-js/frontend/content";
+import { reference } from "@kamski-js/content";
 
 describe("validateEntryData nested issue paths", () => {
   it("names unknown fields inside array items by index", () => {

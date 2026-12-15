@@ -17,8 +17,6 @@ export default defineConfig({
     "src/client/server-client.ts",
     "src/client/route-table.ts",
     "src/client/spa.ts",
-    "src/content/access.ts",
-    "src/content/declare.ts",
     "src/render/markdown.ts",
     "src/routing/csp.ts",
     "src/routing/load.ts",

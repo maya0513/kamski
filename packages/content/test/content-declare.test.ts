@@ -10,7 +10,7 @@ import {
   isSchemaLike,
   normalizeCollectionDir,
   reference,
-} from "../src/content/declare.ts";
+} from "../src/declare.ts";
 
 describe("defineCollection", () => {
   it("normalizes the dir and keeps type and schema", () => {

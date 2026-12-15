@@ -56,7 +56,7 @@ const FORBIDDEN_SPECIFIERS: readonly RegExp[] = [
   /^@kamski-js\/(?:auth|backend|stores)(?:\/.*)?$/u,
   /^@kamski-js\/core\/node(?:\/.*)?$/u,
   /^@kamski-js\/validation\/internal(?:\/.*)?$/u,
-  /^@kamski-js\/frontend\/(?:node|cloudflare|internal(?:\/(?!content$).*)?)$/u,
+  /^@kamski-js\/frontend\/(?:node|cloudflare|internal(?:\/.*)?)$/u,
 ];
 
 export interface ClientBoundaryOptions {
@@ -137,7 +137,7 @@ export function clientBoundaryOptions(
     auth = aliasReplacement(alias, "@kamski-js/auth"),
     frontendInternal = aliasReplacement(alias, "@kamski-js/frontend/internal"),
     coreNode = aliasReplacement(alias, "@kamski-js/core/node"),
-    internalContent = aliasReplacement(alias, "@kamski-js/frontend/internal/content");
+    internalContent = aliasReplacement(alias, "@kamski-js/content/internal");
   if (backend !== null) {
     serverOnlyPaths.push(...variantPaths(dirname(backend)));
   }
@@ -241,7 +241,11 @@ function resolvedServerOnlyReason(
     return null;
   }
   const normalized = resolved.split(sep).join("/");
-  if (normalized.includes("/@kamski-js/backend/") || normalized.includes("/@kamski-js/stores/")) {
+  if (
+    normalized.includes("/@kamski-js/auth/") ||
+    normalized.includes("/@kamski-js/backend/") ||
+    normalized.includes("/@kamski-js/stores/")
+  ) {
     return "the resolved path is a server-only entry point";
   }
   if (/\/@kamski-js\/frontend\/(?:src|dist)\/server\//u.test(normalized)) {
@@ -253,10 +257,7 @@ function resolvedServerOnlyReason(
   ) {
     return "the resolved path is a server-only entry point";
   }
-  if (
-    /\/@kamski-js\/frontend\/(?:src|dist)\/internal\//u.test(normalized) &&
-    !/\/@kamski-js\/frontend\/(?:src|dist)\/internal\/content\./u.test(normalized)
-  ) {
+  if (/\/@kamski-js\/frontend\/(?:src|dist)\/internal\//u.test(normalized)) {
     return "the resolved path is a server-only entry point";
   }
   return null;

@@ -1,7 +1,7 @@
 import { v } from "@kamski-js/validation";
 import { describe, expect, it } from "vite-plus/test";
-import { createContentAccess } from "../src/content/access.ts";
-import { defineCollection, defineCollections, reference } from "../src/content/declare.ts";
+import { createContentAccess } from "../src/access.ts";
+import { defineCollection, defineCollections, reference } from "../src/declare.ts";
 
 const authorSchema = v.object({ name: v.string() });
 const postSchema = v.object({ title: v.string(), author: reference("authors") });

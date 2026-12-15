@@ -9,7 +9,7 @@ import {
   referenceCollectionsOf,
   schemaDescriptionOf,
 } from "../src/build/content-validate.ts";
-import { defineCollection, defineCollections, reference } from "@kamski-js/frontend/content";
+import { defineCollection, defineCollections, reference } from "@kamski-js/content";
 
 async function appWith(files: Record<string, string>): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "kamski-content-"));

@@ -5,7 +5,7 @@ import {
   schemaDescriptionOf,
   validateEntryData,
 } from "../src/build/content-validate.ts";
-import { reference } from "@kamski-js/frontend/content";
+import { reference } from "@kamski-js/content";
 
 describe("validateEntryData", () => {
   it("accepts a Standard Schema validator and formats its issues", () => {

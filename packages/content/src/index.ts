@@ -13,4 +13,4 @@ export {
   type DataEntry,
   type Reference,
   type SchemaOutput,
-} from "./content/declare.ts";
+} from "./declare.ts";
