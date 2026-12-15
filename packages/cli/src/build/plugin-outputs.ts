@@ -228,7 +228,12 @@ export async function collectAppPluginOutputs(args: {
       endpoints: args.endpoints,
       feeds: args.feeds,
       lang: args.config.lang,
-      pages: [...new Set(args.pages)].toSorted(),
+      pages: [...new Set(args.pages)]
+        .filter(
+          (path) =>
+            path !== "/404" && path !== "/500" && !path.endsWith("/404") && !path.endsWith("/500"),
+        )
+        .toSorted(),
       ...(args.config.site === undefined ? {} : { site: args.config.site }),
       title: args.config.title,
     },
