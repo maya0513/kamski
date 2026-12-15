@@ -32,6 +32,7 @@ function discoveryEp(declaredFileBytes: number | null | undefined): DiscoveryEnd
     method: "POST",
     multipart: true,
     path: "/api/posts",
+    socket: false,
     sse: false,
     undescribedBody: false,
     errorStatuses: [],

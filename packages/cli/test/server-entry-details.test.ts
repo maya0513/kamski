@@ -148,6 +148,7 @@ describe("clientModuleSource", () => {
           method: "GET",
           multipart: false,
           path: "/api/events",
+          socket: false,
           sse: true,
         },
       ],
