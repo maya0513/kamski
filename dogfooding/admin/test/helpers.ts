@@ -7,6 +7,12 @@ import adminInvalidate from "../endpoints/admin-invalidate.ts";
 import adminAudit from "../endpoints/admin-audit.ts";
 import adminAuditExport from "../endpoints/admin-audit-export.ts";
 import adminJobs from "../endpoints/admin-jobs.ts";
+import oauthAuthorize from "../endpoints/oauth-authorize.ts";
+import oauthCallback from "../endpoints/oauth-callback.ts";
+import passkeyAuthenticateOptions from "../endpoints/passkey-authenticate-options.ts";
+import passkeyAuthenticateVerify from "../endpoints/passkey-authenticate-verify.ts";
+import passkeyRegisterOptions from "../endpoints/passkey-register-options.ts";
+import passkeyRegisterVerify from "../endpoints/passkey-register-verify.ts";
 import adminStats from "../endpoints/admin-stats.ts";
 import auditList from "../endpoints/audit-list.ts";
 import health from "../endpoints/health.ts";
@@ -37,6 +43,12 @@ const declarations = [
   userRole,
   adminInvalidate,
   adminJobs,
+  oauthAuthorize,
+  oauthCallback,
+  passkeyRegisterOptions,
+  passkeyRegisterVerify,
+  passkeyAuthenticateOptions,
+  passkeyAuthenticateVerify,
 ];
 
 export interface TestApp {

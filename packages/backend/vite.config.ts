@@ -134,6 +134,31 @@ export default defineConfig({
       },
     },
     {
+      // CBOR and WebAuthn authenticator data are byte formats, so bit operations and length-checked index assertions are the implementation. Endpoint schemas compose nested validator calls by declaration.
+      files: [
+        "src/cbor.ts",
+        "src/passkey.ts",
+        "src/passkey-endpoints.ts",
+        "src/oauth-endpoints.ts",
+        "src/auth-state.ts",
+        "test/oauth-passkey.test.ts",
+        "test/passkey-helpers.ts",
+        "test/oauth.test.ts",
+        "test/passkey-invalid.test.ts",
+      ],
+      rules: {
+        "no-bitwise": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+        "unicorn/max-nested-calls": "off",
+        "typescript/promise-function-async": "off",
+        "require-await": "off",
+        "typescript/require-await": "off",
+        "max-params": "off",
+        "unicorn/number-literal-case": "off",
+      },
+    },
+    {
       // 入力のないエンドポイントの呼び出し型が空になること自体を検証するテスト。
       files: ["test/endpoint.test.ts"],
       rules: {

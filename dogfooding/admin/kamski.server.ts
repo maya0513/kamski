@@ -25,6 +25,7 @@ import { bindSessionEnv, bindSessionUsers, sessions, type SessionData } from "./
 import { pageCacheStore } from "./server/page-cache-store.ts";
 import { bindJobEnv, createJobQueue } from "./server/job-queue.ts";
 import { jobs, type StatsSnapshot } from "./server/jobs.ts";
+import type { StoredPasskey } from "./server/auth-skeleton.ts";
 
 export interface HookStats {
   errors: number;
@@ -39,6 +40,7 @@ export interface AppCtx {
   rateLimitStore: RateLimitStore;
   hookStats: HookStats;
   jobQueue: JobQueue;
+  passkeys: Map<string, StoredPasskey>;
   statsSnapshot: StatsSnapshot | null;
   observability: { logger: MemoryLogger; metrics: MemoryMetrics; tracer: MemoryTracer };
   records: ConsoleRecord[];
@@ -62,6 +64,7 @@ export function createCtx(env?: unknown): AppCtx {
     },
     hookStats: { errors: 0, requests: 0, responses: 0 },
     jobQueue: createJobQueue(() => ctx),
+    passkeys: new Map(),
     statsSnapshot: null,
     observability: {
       logger: createMemoryLogger(),

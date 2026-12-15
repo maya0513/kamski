@@ -117,6 +117,34 @@ export {
   type LogoutEndpointOptions,
   type RoleRequirementOptions,
 } from "./auth-endpoints.ts";
+export {
+  createKvAuthStateStore,
+  createMemoryAuthStateStore,
+  type AuthStateStore,
+} from "./auth-state.ts";
+export {
+  defineOAuthEndpoints,
+  type OAuthEndpoints,
+  type OAuthEndpointsOptions,
+  type OAuthExchange,
+  type OAuthProvider,
+  type OAuthState,
+} from "./oauth-endpoints.ts";
+export {
+  verifyPasskeyAssertion,
+  verifyPasskeyRegistration,
+  type AssertionResponse,
+  type PasskeyCredential,
+  type PasskeyPolicy,
+  type RegistrationResponse,
+} from "./passkey.ts";
+export {
+  definePasskeyEndpoints,
+  type PasskeyChallenge,
+  type PasskeyEndpoints,
+  type PasskeyEndpointsOptions,
+  type PasskeyUser,
+} from "./passkey-endpoints.ts";
 export { createSessionManager, CSRF_TOKEN_HEADER } from "./session.ts";
 export type {
   Session,
