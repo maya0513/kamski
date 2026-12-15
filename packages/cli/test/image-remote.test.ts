@@ -1,11 +1,11 @@
-import { createServer, type Server } from "node:http";
+import { createServer, type RequestListener, type Server } from "node:http";
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig } from "@kamski-js/frontend/internal";
 import { defaultImageTransformer } from "@kamski-js/images";
 import { fetchRemoteImage } from "../src/build/image-remote.ts";
 import { makeImageApp, runGenerate } from "./image-helpers.ts";
 
-async function serve(handler: Parameters<typeof createServer>[0]): Promise<{
+async function serve(handler: RequestListener): Promise<{
   server: Server;
   url: string;
 }> {
@@ -37,7 +37,7 @@ describe("remote images", () => {
         images: { formats: ["webp"], remote: { "hero.png": `${url}/hero.png?token=secret` } },
       });
       const { files, manifest } = await runGenerate(root, config);
-      expect(manifest["hero.png"]?.width).toBe(8);
+      expect((manifest as Record<string, { width: number }>)["hero.png"]?.width).toBe(8);
       expect(files).toContain("images/hero.png");
       expect(files).toContain("images/hero-8w.webp");
     } finally {
@@ -54,9 +54,9 @@ describe("remote images", () => {
       await expect(fetchRemoteImage("hero.png", `${url}/hero.png?token=secret`)).rejects.toThrow(
         'remote image "hero.png" answered HTTP 404',
       );
-      await expect(fetchRemoteImage("hero.png", `${url}/hero.png?token=secret`)).rejects.not.toThrow(
-        "secret",
-      );
+      await expect(
+        fetchRemoteImage("hero.png", `${url}/hero.png?token=secret`),
+      ).rejects.not.toThrow("secret");
     } finally {
       server.close();
     }

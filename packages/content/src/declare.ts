@@ -8,6 +8,8 @@ export interface CollectionDefinition<Type extends CollectionType = CollectionTy
   readonly dir: string;
   readonly schema: S;
   readonly localized?: boolean;
+  readonly draft?: string;
+  readonly search?: readonly string[];
 }
 
 export type AnyCollectionDefinition = CollectionDefinition;
@@ -32,6 +34,7 @@ export interface ContentEntry<Name extends string, Data> {
   readonly locale?: string;
   readonly collection: Name;
   readonly data: Data;
+  readonly draft?: true;
   readonly body: string;
   readonly html: string;
 }
@@ -41,6 +44,7 @@ export interface DataEntry<Name extends string, Data> {
   readonly locale?: string;
   readonly collection: Name;
   readonly data: Data;
+  readonly draft?: true;
 }
 
 export type CollectionNameOf<Defs extends CollectionsDefinition> = keyof Defs & string;
@@ -69,6 +73,11 @@ export interface ContentAccess<Defs extends CollectionsDefinition> {
     reference: Reference<Name>,
     locale?: string,
   ): CollectionEntry<Defs, Name>;
+  searchCollection<Name extends CollectionNameOf<Defs>>(
+    name: Name,
+    query: string,
+    locale?: string,
+  ): readonly { entry: CollectionEntry<Defs, Name>; score: number }[];
 }
 
 const NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/u;
@@ -117,7 +126,28 @@ export function isSchemaLike(value: unknown): boolean {
   );
 }
 
-const DEFINITION_KEYS = new Set(["type", "dir", "schema", "localized"]);
+const DEFINITION_KEYS = new Set(["type", "dir", "schema", "localized", "draft", "search"]);
+
+function assertSearchFields(where: string, search: unknown): void {
+  if (search === undefined) {
+    return;
+  }
+  if (!Array.isArray(search) || search.length === 0) {
+    throw new Error(
+      `kamski content: ${where} search must name the searchable fields, as in search: ["title", "body"]`,
+    );
+  }
+  const seen = new Set<string>();
+  for (const field of search) {
+    if (typeof field !== "string" || field === "") {
+      throw new Error(`kamski content: ${where} search fields must be non-empty strings`);
+    }
+    if (seen.has(field)) {
+      throw new Error(`kamski content: ${where} search must not repeat a field: ${field}`);
+    }
+    seen.add(field);
+  }
+}
 
 export function assertCollectionDefinition(where: string, value: unknown): AnyCollectionDefinition {
   if (!isRecord(value)) {
@@ -144,9 +174,20 @@ export function assertCollectionDefinition(where: string, value: unknown): AnyCo
   if (value.localized !== undefined && typeof value.localized !== "boolean") {
     throw new Error(`kamski content: ${where} localized must be a boolean`);
   }
-  return value.localized === true
-    ? { type: value.type, dir, schema: value.schema, localized: true }
-    : { type: value.type, dir, schema: value.schema };
+  if (value.draft !== undefined && (typeof value.draft !== "string" || value.draft === "")) {
+    throw new Error(
+      `kamski content: ${where} draft must name the boolean field that marks a draft, as in draft: "draft"`,
+    );
+  }
+  assertSearchFields(where, value.search);
+  return {
+    type: value.type,
+    dir,
+    schema: value.schema,
+    ...(value.localized === true ? { localized: true } : {}),
+    ...(typeof value.draft === "string" ? { draft: value.draft } : {}),
+    ...(Array.isArray(value.search) ? { search: value.search as string[] } : {}),
+  };
 }
 
 export function defineCollection<Type extends CollectionType, S>(definition: {
@@ -154,11 +195,18 @@ export function defineCollection<Type extends CollectionType, S>(definition: {
   dir: string;
   schema: S;
   localized?: boolean;
+  draft?: string;
+  search?: readonly string[];
 }): CollectionDefinition<Type, S> {
   const checked = assertCollectionDefinition("collection", definition);
-  return checked.localized === true
-    ? { type: definition.type, dir: checked.dir, schema: definition.schema, localized: true }
-    : { type: definition.type, dir: checked.dir, schema: definition.schema };
+  return {
+    type: definition.type,
+    dir: checked.dir,
+    schema: definition.schema,
+    ...(checked.localized === true ? { localized: true } : {}),
+    ...(checked.draft === undefined ? {} : { draft: checked.draft }),
+    ...(checked.search === undefined ? {} : { search: checked.search }),
+  };
 }
 
 export function assertCollectionsDeclaration(value: unknown): CollectionsDefinition {

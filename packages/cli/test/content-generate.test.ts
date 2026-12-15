@@ -19,7 +19,11 @@ async function appWith(files: Record<string, string>): Promise<string> {
 describe("contentModuleSource and generateContentModule", () => {
   it("generates a typed access module from collected data", () => {
     const source = contentModuleSource({
-      posts: [{ id: "hello", collection: "posts", data: { title: "Hello" }, body: "b", html: "h" }],
+      content: {
+        posts: [
+          { id: "hello", collection: "posts", data: { title: "Hello" }, body: "b", html: "h" },
+        ],
+      },
     });
     expect(source).toContain('import type collections from "../kamski.content.ts";');
     expect(source).toContain("createContentAccess<typeof collections>");
@@ -45,7 +49,7 @@ describe("contentModuleSource and generateContentModule", () => {
     expect(result.contentDirs).toEqual([]);
     const source = await readFile(join(workDir, "content.ts"), "utf8");
     expect(source).toContain("Record<string, never>");
-    const empty = contentModuleSource(null);
+    const empty = contentModuleSource({ content: null });
     expect(empty).toContain("createContentAccess<Collections>({})");
     expect(empty).toContain("// kamski build が生成するコンテンツアクセス。手で編集しないこと。");
     expect(empty).toContain('import { createContentAccess } from "@kamski-js/content/internal";');

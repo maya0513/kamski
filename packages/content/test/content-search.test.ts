@@ -1,0 +1,196 @@
+import { v } from "@kamski-js/validation";
+import { describe, expect, it } from "vite-plus/test";
+import { createContentAccess } from "../src/access.ts";
+import { defineCollection, defineCollections } from "../src/declare.ts";
+import { searchEntries } from "../src/search.ts";
+
+const collections = defineCollections({
+  posts: defineCollection({
+    type: "content",
+    dir: "content/posts",
+    draft: "draft",
+    schema: v.object({ draft: v.boolean(), tags: v.array(v.string()), title: v.string() }),
+    search: ["title", "tags", "body"],
+  }),
+});
+
+function access() {
+  return createContentAccess<typeof collections>(
+    {
+      posts: [
+        {
+          id: "oak",
+          collection: "posts",
+          data: { draft: false, tags: ["trees"], title: "Counting rings in an oak" },
+          body: "The oak fell in winter. Oak rings tell years.",
+          html: "<p>x</p>",
+        },
+        {
+          id: "river",
+          collection: "posts",
+          data: { draft: true, tags: ["water"], title: "River notes" },
+          draft: true,
+          body: "An oak by the river.",
+          html: "<p>y</p>",
+        },
+      ],
+    },
+    { searchFields: { posts: ["title", "tags", "body"] } },
+  );
+}
+
+describe("searchCollection", () => {
+  it("ranks title matches over body matches and keeps the draft marker", () => {
+    const results = access().searchCollection("posts", "oak");
+    expect(results.map((result) => result.entry.id)).toEqual(["oak", "river"]);
+    expect(results[0]?.score).toBeGreaterThan(results[1]?.score ?? 0);
+    expect(results[1]?.entry.draft).toBe(true);
+  });
+
+  it("matches substrings in text without spaces", () => {
+    const results = searchEntries(
+      [{ id: "a", collection: "posts", data: { title: "冬の川辺を歩く" }, body: "" }],
+      "川辺",
+      ["title"],
+    );
+    expect(results).toHaveLength(1);
+  });
+
+  it("answers no results for an empty query", () => {
+    expect(access().searchCollection("posts", "  ")).toEqual([]);
+  });
+
+  it("names the declaration when a collection declares no search fields", () => {
+    const bare = createContentAccess<typeof collections>({ posts: [] });
+    expect(() => bare.searchCollection("posts", "oak")).toThrow(
+      'collection "posts" declares no search fields',
+    );
+  });
+});
+
+describe("draft and search declarations", () => {
+  it("validates the declaration shapes", () => {
+    const schema = v.object({ title: v.string() });
+    expect(() =>
+      defineCollection({ type: "content", dir: "content/posts", draft: "", schema }),
+    ).toThrow("draft must name the boolean field");
+    expect(() =>
+      defineCollection({ type: "content", dir: "content/posts", schema, search: [] }),
+    ).toThrow("search must name the searchable fields");
+    expect(() =>
+      defineCollection({ type: "content", dir: "content/posts", schema, search: ["title", "title"] }),
+    ).toThrow("search must not repeat a field: title");
+  });
+});
+
+describe("search and draft edge cases", () => {
+  it("breaks score ties by id and locale and skips non-text fields", () => {
+    const entries = [
+      { id: "b", locale: "ja", collection: "posts", data: { count: 3, title: "oak" }, body: "" },
+      { id: "a", locale: "ja", collection: "posts", data: { count: 3, title: "oak" }, body: "" },
+      { id: "a", locale: "en", collection: "posts", data: { count: 3, title: "oak" }, body: "" },
+    ];
+    const results = searchEntries(entries, "oak", ["title", "count"]);
+    expect(results.map((result) => `${result.entry.id}:${result.entry.locale}`)).toEqual([
+      "a:en",
+      "a:ja",
+      "b:ja",
+    ]);
+    expect(searchEntries(entries, "oak", [])).toEqual([]);
+  });
+
+  it("rejects a draft marker that is not true", () => {
+    expect(() =>
+      createContentAccess<typeof collections>({
+        posts: [
+          {
+            id: "x",
+            collection: "posts",
+            data: { draft: false, tags: [], title: "X" },
+            draft: false,
+            body: "",
+            html: "",
+          },
+        ],
+      }),
+    ).toThrow("draft must be true when present");
+  });
+
+  it("searches within the requested locale", () => {
+    const localized = createContentAccess<typeof collections>(
+      {
+        posts: [
+          {
+            id: "oak",
+            locale: "en",
+            collection: "posts",
+            data: { draft: false, tags: [], title: "Oak" },
+            body: "",
+            html: "",
+          },
+          {
+            id: "oak",
+            locale: "ja",
+            collection: "posts",
+            data: { draft: false, tags: [], title: "Oak" },
+            body: "",
+            html: "",
+          },
+        ],
+      },
+      { defaultLocale: "en", locales: ["en", "ja"], searchFields: { posts: ["title"] } },
+    );
+    const results = localized.searchCollection("posts", "oak", "ja");
+    expect(results.map((result) => result.entry.locale)).toEqual(["ja"]);
+  });
+});
+
+describe("search declaration field validation", () => {
+  it("rejects empty and non-string search fields", () => {
+    const schema = v.object({ title: v.string() });
+    expect(() =>
+      defineCollection({ type: "content", dir: "content/posts", schema, search: [""] }),
+    ).toThrow("search fields must be non-empty strings");
+    expect(() =>
+      defineCollection({
+        type: "content",
+        dir: "content/posts",
+        schema,
+        search: [42] as unknown as string[],
+      }),
+    ).toThrow("search fields must be non-empty strings");
+  });
+
+  it("treats a missing body as empty and orders reverse ids", () => {
+    const entries = [
+      { id: "b", collection: "posts", data: { title: "oak" } },
+      { id: "a", collection: "posts", data: { title: "oak" } },
+    ];
+    expect(searchEntries(entries, "oak", ["body"])).toEqual([]);
+    expect(searchEntries(entries, "oak", ["title"]).map((result) => result.entry.id)).toEqual([
+      "a",
+      "b",
+    ]);
+  });
+});
+
+describe("search tie without locales", () => {
+  it("orders same-id entries by locale presence", () => {
+    const entries = [
+      { id: "a", locale: "en", collection: "posts", data: { title: "oak" }, body: "" },
+      { id: "a", collection: "posts", data: { title: "oak" }, body: "" },
+    ];
+    const results = searchEntries(entries, "oak", ["title"]);
+    expect(results.map((result) => result.entry.locale)).toEqual(["en", undefined]);
+  });
+});
+
+describe("search tie with neither locale", () => {
+  it("keeps same-id entries without locales together", () => {
+    const entries = [
+      { id: "a", collection: "posts", data: { title: "oak" }, body: "" },
+      { id: "a", collection: "posts", data: { title: "oak" }, body: "" },
+    ];
+    expect(searchEntries(entries, "oak", ["title"])).toHaveLength(2);
+  });
+});

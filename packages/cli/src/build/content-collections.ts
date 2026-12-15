@@ -3,6 +3,9 @@ import { readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { scanFiles } from "./build-helpers.ts";
+import { applyDraftAndSearch, contentModuleSource } from "./content-module.ts";
+
+export { contentModuleSource } from "./content-module.ts";
 import {
   collectReferences,
   formatFieldPath,
@@ -29,6 +32,7 @@ export interface CollectedEntry {
   locale?: string;
   collection: string;
   data: Record<string, unknown>;
+  draft?: true;
   body?: string;
   html?: string;
 }
@@ -234,7 +238,7 @@ function missingNotesForCollection(
   return notes;
 }
 
-interface CollectedCollection {
+export interface CollectedCollection {
   name: string;
   definition: AnyCollectionDefinition;
   entries: CollectedEntry[];
@@ -296,6 +300,7 @@ export async function collectContentData(args: {
   root: string;
   declaration: CollectionsDefinition;
   i18n?: ResolvedI18nConfig | undefined;
+  preview?: boolean | undefined;
 }): Promise<{ content: CollectedContent; contentDirs: string[]; notes: string[] }> {
   const collectedAll = await Promise.all(
     Object.entries(args.declaration).map(
@@ -310,6 +315,9 @@ export async function collectContentData(args: {
       },
     ),
   );
+  for (const collected of collectedAll) {
+    applyDraftAndSearch(collected, args.preview === true);
+  }
   const content: CollectedContent = {};
   const contentDirs: string[] = [];
   for (const { name, definition, entries } of collectedAll) {
@@ -319,35 +327,6 @@ export async function collectContentData(args: {
   assertReferences(collectedAll);
   const notes = args.i18n === undefined ? [] : missingVersionNotes(collectedAll, args.i18n);
   return { content, contentDirs, notes };
-}
-
-export function contentModuleSource(
-  content: CollectedContent | null,
-  i18n?: ResolvedI18nConfig,
-  contentFile = "kamski.content.ts",
-): string {
-  const head =
-    content === null
-      ? "// kamski build が生成するコンテンツアクセス。手で編集しないこと。\n" +
-        'import { createContentAccess } from "@kamski-js/content/internal";\n' +
-        'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/content";\n\n' +
-        "type Collections = Record<string, never>;\n\n" +
-        "const access = createContentAccess<Collections>({});\n\n" +
-        "export type CollectionName = CollectionNameOf<Collections>;\n\n" +
-        "export type Entry<Name extends CollectionName> = CollectionEntry<Collections, Name>;\n"
-      : "// kamski build が生成するコンテンツアクセス。手で編集しないこと。\n" +
-        `import type collections from "../${contentFile}";\n` +
-        'import { createContentAccess } from "@kamski-js/content/internal";\n' +
-        'import type { CollectionEntry, CollectionNameOf } from "@kamski-js/content";\n\n' +
-        `const access = createContentAccess<typeof collections>(${JSON.stringify(content)}${i18n === undefined ? "" : `, ${JSON.stringify({ defaultLocale: i18n.defaultLocale, locales: i18n.locales, missingContent: i18n.missingContent })}`});\n\n` +
-        "export type CollectionName = CollectionNameOf<typeof collections>;\n\n" +
-        "export type Entry<Name extends CollectionName> = CollectionEntry<typeof collections, Name>;\n";
-  return (
-    `${head}\n` +
-    `export const getCollection = access.getCollection;\n` +
-    `export const getEntry = access.getEntry;\n` +
-    `export const resolveReference = access.resolveReference;\n`
-  );
 }
 
 export type ContentBundleBuilder = (
@@ -363,11 +342,12 @@ export async function generateContentModule(args: {
   buildBundle: ContentBundleBuilder;
   i18n?: ResolvedI18nConfig | undefined;
   contentFile?: string | undefined;
+  preview?: boolean | undefined;
 }): Promise<{ contentDirs: string[]; notes: string[] }> {
   const declarationFile = join(args.root, args.contentFile ?? "kamski.content.ts");
   const target = join(args.workDir, "content.ts");
   if (!existsSync(declarationFile)) {
-    await writeFileWithDirs(target, contentModuleSource(null));
+    await writeFileWithDirs(target, contentModuleSource({ content: null }));
     return { contentDirs: [], notes: [] };
   }
   const entry = join(args.workDir, "internal", "entry-content.ts");
@@ -388,8 +368,17 @@ export async function generateContentModule(args: {
   const { content, contentDirs, notes } = await collectContentData({
     declaration,
     i18n: args.i18n,
+    preview: args.preview,
     root: args.root,
   });
-  await writeFileWithDirs(target, contentModuleSource(content, args.i18n, args.contentFile));
+  const searchFields = Object.fromEntries(
+    Object.entries(declaration).flatMap(([name, definition]) =>
+      definition.search === undefined ? [] : [[name, definition.search] as const],
+    ),
+  );
+  await writeFileWithDirs(
+    target,
+    contentModuleSource({ content, contentFile: args.contentFile, i18n: args.i18n, searchFields }),
+  );
   return { contentDirs, notes };
 }

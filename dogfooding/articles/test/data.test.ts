@@ -201,13 +201,18 @@ describe("tags, authors, and pagination", () => {
 });
 
 describe("search and related articles", () => {
-  it("matches every term across title, topic, tags, and author", () => {
+  it("ranks declared-field matches and supplements author-name matches", () => {
     expect(searchArticles("river").map((article) => article.id)).toEqual([
       "reading-a-riverbank",
       "gravel-bars-after-the-flood",
+      "the-old-hedgerow",
+      "walking-the-ridge-line",
     ]);
     expect(searchArticles("WINTER orchard").map((article) => article.id)).toEqual([
       "the-orchard-in-winter",
+      "first-frost-on-the-meadow",
+      "night-sky-over-the-marsh",
+      "walking-the-ridge-line",
     ]);
     expect(searchArticles("sora").map((article) => article.id)).toEqual(
       articlesByAuthor("sora").map((article) => article.id),
@@ -216,7 +221,7 @@ describe("search and related articles", () => {
       "night-sky-over-the-marsh",
       "salt-marsh-in-september",
     ]);
-    expect(searchArticles("volcano")).toEqual([]);
+    expect(searchArticles("glacier")).toEqual([]);
     expect(searchArticles("")).toEqual([]);
     expect(searchArticles("   ")).toEqual([]);
   });

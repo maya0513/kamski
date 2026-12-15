@@ -7,6 +7,7 @@ tags:
   - oak
   - forest
   - autumn
+draft: false
 author: mei
 ---
 

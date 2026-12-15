@@ -135,6 +135,7 @@ export async function prepareBuildInputs(args: {
     generateContentModule({
       alias: discoveryAlias,
       contentFile: config.contentFile,
+      preview: args.dev || process.env.KAMSKI_PREVIEW === "1",
       buildBundle: bundleForDiscovery,
       i18n: config.i18n,
       root,

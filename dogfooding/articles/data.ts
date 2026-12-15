@@ -1,5 +1,5 @@
 import type { RouteParams } from "@kamski-js/frontend/routes";
-import { getCollection, type Entry } from "#kamski/content";
+import { getCollection, searchCollection, type Entry } from "#kamski/content";
 import { localizedPath, type Locale } from "#kamski/i18n";
 
 export type Article = Entry<"articles">;
@@ -99,26 +99,20 @@ export function extraPageNumbers(locale: Locale = "en"): number[] {
 }
 
 export function searchArticles(query: string, locale: Locale = "en"): Article[] {
-  const terms = query
-    .toLowerCase()
-    .split(/\s+/u)
-    .filter((term) => term.length > 0);
-  if (terms.length === 0) {
+  if (query.trim() === "") {
     return [];
   }
+  const ranked = searchCollection("articles", query, locale).map((result) => result.entry);
+  const seen = new Set(ranked.map((article) => article.id));
   const authorNames = new Map(sortedAuthors(locale).map((author) => [author.id, author.data.name]));
-  return sortedArticles(locale).filter((article) => {
-    const haystack = [
-      article.data.title,
-      article.data.description,
-      article.data.topic,
-      article.data.tags.join(" "),
-      authorNames.get(article.data.author.id) as string,
-    ]
-      .join(" ")
-      .toLowerCase();
-    return terms.every((term) => haystack.includes(term));
-  });
+  const byAuthor = sortedArticles(locale).filter(
+    (article) =>
+      !seen.has(article.id) &&
+      (authorNames.get(article.data.author.id) ?? "")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  return [...ranked, ...byAuthor];
 }
 
 export function relatedArticles(article: Article, locale: Locale = "en"): Article[] {

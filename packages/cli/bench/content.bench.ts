@@ -92,7 +92,8 @@ group("content collections", () => {
   });
   bench("parseYaml (small mapping)", () => parseYaml(yamlSource, "author.yaml"));
   bench("parseYaml (sequence of 200 mappings)", () => parseYaml(yamlSequence, "items.yaml"));
-  bench("contentModuleSource (1000 posts, 50 authors)", () => contentModuleSource(collected));
+  bench("contentModuleSource (1000 posts, 50 authors)", () =>
+    contentModuleSource({ content: collected }));
   bench("collectContentData (200 posts, 20 authors, warm render cache)", async () =>
     collectContentData({ declaration: collections, root }));
 });

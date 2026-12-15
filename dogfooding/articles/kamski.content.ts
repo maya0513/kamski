@@ -6,8 +6,11 @@ export default defineCollections({
     type: "content",
     dir: "content/articles",
     localized: true,
+    draft: "draft",
+    search: ["title", "description", "topic", "tags", "body"],
     schema: v.object({
       title: v.string(),
+      draft: v.boolean(),
       date: v.string({ pattern: /^\d{4}-\d{2}-\d{2}$/u }),
       description: v.string(),
       topic: v.string(),

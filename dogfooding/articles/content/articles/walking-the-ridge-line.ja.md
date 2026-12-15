@@ -7,6 +7,7 @@ tags:
   - ridge
   - walking
   - wind
+draft: false
 author: aoi
 ---
 

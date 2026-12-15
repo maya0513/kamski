@@ -6,12 +6,14 @@ import type {
   Reference,
 } from "./declare.ts";
 import { isRecord } from "@kamski-js/core/internal";
+import { searchEntries } from "./search.ts";
 
 interface RuntimeEntry {
   readonly id: string;
   readonly locale?: string;
   readonly collection: string;
   readonly data: Record<string, unknown>;
+  readonly draft?: true;
   readonly body?: string;
   readonly html?: string;
 }
@@ -26,7 +28,7 @@ function deepFreeze(value: unknown): void {
   }
 }
 
-const ENTRY_KEYS = new Set(["id", "locale", "collection", "data", "body", "html"]);
+const ENTRY_KEYS = new Set(["id", "locale", "collection", "data", "draft", "body", "html"]);
 
 function assertEntryKeys(collection: string, value: Record<string, unknown>): void {
   for (const key of Object.keys(value)) {
@@ -70,8 +72,19 @@ function assertEntry(collection: string, value: unknown): RuntimeEntry {
       `kamski content: entry "${id}" of collection "${collection}" must have a string locale`,
     );
   }
+  if (value.draft !== undefined && value.draft !== true) {
+    throw new Error(
+      `kamski content: entry "${id}" of collection "${collection}" draft must be true when present`,
+    );
+  }
   deepFreeze(data);
-  const base = locale === undefined ? { id, collection, data } : { id, locale, collection, data };
+  const base = {
+    id,
+    collection,
+    data,
+    ...(locale === undefined ? {} : { locale }),
+    ...(value.draft === true ? { draft: true as const } : {}),
+  };
   return Object.freeze(
     typeof body === "string" && typeof html === "string" ? { ...base, body, html } : base,
   );
@@ -102,6 +115,30 @@ export interface ContentAccessOptions {
   locales?: readonly string[];
   defaultLocale?: string;
   missingContent?: "notFound" | "fallback";
+  searchFields?: Readonly<Record<string, readonly string[]>>;
+}
+
+function searchInCollection(args: {
+  name: string;
+  query: string;
+  locale: string | undefined;
+  options: ContentAccessOptions | undefined;
+  entriesOf(name: string): readonly RuntimeEntry[];
+  effectiveLocale(locale: string | undefined): string | undefined;
+  localizedNames: ReadonlySet<string>;
+}): readonly { entry: RuntimeEntry; score: number }[] {
+  const fields = args.options?.searchFields?.[args.name];
+  if (fields === undefined) {
+    throw new Error(
+      `kamski content: collection "${args.name}" declares no search fields: declare search: ["title", "body"] in its collection definition to search it`,
+    );
+  }
+  const wanted = args.effectiveLocale(args.locale);
+  const pool =
+    wanted === undefined || !args.localizedNames.has(args.name)
+      ? args.entriesOf(args.name)
+      : args.entriesOf(args.name).filter((entry) => entry.locale === wanted);
+  return searchEntries(pool, args.query, fields);
 }
 
 export function createContentAccess<Defs extends CollectionsDefinition>(
@@ -114,10 +151,7 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
   const collections = new Map<string, readonly RuntimeEntry[]>();
   const localizedCollections = new Map<string, readonly RuntimeEntry[]>();
   const localizedNames = new Set<string>();
-  const byId = new Map<
-    string,
-    { first: Map<string, RuntimeEntry>; index: Map<string, RuntimeEntry> }
-  >();
+  const byId = new Map<string, ReturnType<typeof indexEntries>>();
   for (const name of Object.keys(data)) {
     const value: unknown = data[name];
     if (!Array.isArray(value)) {
@@ -218,6 +252,21 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
       locale?: string,
     ): CollectionEntry<Defs, Name> | undefined {
       return findEntry(name, id, locale) as CollectionEntry<Defs, Name> | undefined;
+    },
+    searchCollection<Name extends CollectionNameOf<Defs>>(
+      name: Name,
+      query: string,
+      locale?: string,
+    ): readonly { entry: CollectionEntry<Defs, Name>; score: number }[] {
+      return searchInCollection({
+        effectiveLocale,
+        entriesOf,
+        locale,
+        localizedNames,
+        name,
+        options,
+        query,
+      }) as unknown as readonly { entry: CollectionEntry<Defs, Name>; score: number }[];
     },
     resolveReference<Name extends CollectionNameOf<Defs>>(
       reference: Reference<Name>,
