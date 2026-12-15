@@ -16,8 +16,10 @@ import {
   RATE_LIMIT_EARLIEST_SQL,
   RATE_LIMIT_MIGRATIONS,
   RATE_LIMIT_RECORD_SQL,
+  RATE_LIMIT_STATE_SQL,
   rateLimitConsumeParams,
   rateLimitRecordParams,
+  rateLimitStateParams,
   type RateLimitDecision,
   type RateLimitRecordOptions,
   type RateLimitStore,
@@ -131,27 +133,22 @@ export function createSqliteRateLimitStore(
   migrateSqliteSchema(driver, "rate_limits", RATE_LIMIT_MIGRATIONS);
   const consumeStatement = driver.prepare(RATE_LIMIT_CONSUME_SQL),
     recordStatement = driver.prepare(RATE_LIMIT_RECORD_SQL),
-    select = driver.prepare("SELECT count, expires_at FROM rate_limits WHERE key = ?"),
+    select = driver.prepare(RATE_LIMIT_STATE_SQL),
     remove = driver.prepare("DELETE FROM rate_limits WHERE key = ?"),
     sweep = driver.prepare("DELETE FROM rate_limits WHERE expires_at <= ?"),
     earliestExpiry = driver.prepare(RATE_LIMIT_EARLIEST_SQL);
   const tracker = new ExpiryTracker();
   tracker.reset(earliestExpiry.get()?.earliest);
-  const writeWindow = (args: {
-    expiresAt: number;
-    now: number;
-    params: (string | number)[];
-    statement: typeof consumeStatement;
-  }): { count: number; expires_at: number } => {
-    const { expiresAt, now, params, statement } = args;
-    const due = tracker.isDue(now),
-      rows: (Record<string, unknown> | undefined)[] = [];
+  const runWrite = <T>(args: { expiresAt: number; now: number; work(): T }): T => {
+    const { expiresAt, now } = args;
+    const due = tracker.isDue(now);
     let nextEarliest: unknown = null;
+    const outcome: T[] = [];
     driver.transact(() => {
       if (due) {
         sweep.run(now);
       }
-      rows.push(statement.get(...params));
+      outcome.push(args.work());
       if (due) {
         nextEarliest = earliestExpiry.get()?.earliest;
       }
@@ -161,7 +158,7 @@ export function createSqliteRateLimitStore(
     } else {
       tracker.observe(expiresAt);
     }
-    return rows[0] as { count: number; expires_at: number };
+    return outcome[0] as T;
   };
   return {
     close: (): void => {
@@ -173,13 +170,21 @@ export function createSqliteRateLimitStore(
     ): Promise<RateLimitDecision> => {
       assertRateLimitStoreKey(key);
       assertRateLimitWindowOptions(windowOptions);
-      const row = writeWindow({
+      const { inserted, state } = runWrite({
         expiresAt: windowOptions.now + windowOptions.windowMs,
         now: windowOptions.now,
-        params: rateLimitConsumeParams(key, windowOptions),
-        statement: consumeStatement,
+        work: () => ({
+          inserted: consumeStatement.get(...rateLimitConsumeParams(key, windowOptions)),
+          state: select.get(...rateLimitStateParams(key, windowOptions.now)),
+        }),
       });
-      return decisionFor(row.count, row.expires_at, windowOptions);
+      const row = state as { count: number; expires_at: number };
+      return decisionFor({
+        allowed: inserted !== undefined,
+        count: row.count,
+        expiresAt: row.expires_at,
+        options: windowOptions,
+      });
     },
     peek: async (
       key: string,
@@ -187,22 +192,19 @@ export function createSqliteRateLimitStore(
     ): Promise<RateLimitDecision> => {
       assertRateLimitStoreKey(key);
       assertRateLimitWindowOptions(windowOptions);
-      const row = select.get(key);
-      return peekDecisionFor(
-        row === undefined
-          ? undefined
-          : { count: row.count as number, expiresAt: row.expires_at as number },
-        windowOptions,
-      );
+      const row = select.get(...rateLimitStateParams(key, windowOptions.now));
+      const state = row as { count: number; expires_at: number | null };
+      return peekDecisionFor(state.count, state.expires_at, windowOptions);
     },
     record: async (key: string, recordOptions: RateLimitRecordOptions): Promise<void> => {
       assertRateLimitStoreKey(key);
       assertRateLimitRecordOptions(recordOptions);
-      writeWindow({
+      runWrite({
         expiresAt: recordOptions.now + recordOptions.windowMs,
         now: recordOptions.now,
-        params: rateLimitRecordParams(key, recordOptions),
-        statement: recordStatement,
+        work: () => {
+          recordStatement.get(...rateLimitRecordParams(key, recordOptions));
+        },
       });
     },
     reset: async (key: string): Promise<void> => {

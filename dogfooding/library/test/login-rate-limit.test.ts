@@ -26,6 +26,29 @@ describe("login rate limiting", () => {
     expect(other.status).toBe(200);
   });
 
+  it("frees one failure slot at a time as each failure leaves the window", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(1_700_000_000_000);
+      const app = makeApp(),
+        attempt = async (password: string): Promise<Response> =>
+          call(app, "POST", "/api/login", {
+            body: { email: "librarian@library.example", password },
+          });
+      expect((await attempt("wrong")).status).toBe(401);
+      vi.setSystemTime(1_700_000_000_000 + 14 * 60_000);
+      for (let i = 0; i < 4; i += 1) {
+        expect((await attempt("wrong")).status).toBe(401);
+      }
+      expect((await attempt("quiet-stacks")).status).toBe(429);
+      vi.setSystemTime(1_700_000_000_000 + 15 * 60_000);
+      expect((await attempt("wrong")).status).toBe(401);
+      expect((await attempt("quiet-stacks")).status).toBe(429);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("clears the failure window after a successful login", async () => {
     const app = makeApp();
     for (let round = 0; round < 2; round += 1) {

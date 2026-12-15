@@ -56,12 +56,13 @@ export function assertRateLimitRecordOptions(options: RateLimitRecordOptions): v
   assertWindow(options.windowMs, options.now);
 }
 
-export function decisionFor(
-  count: number,
-  expiresAt: number,
-  options: RateLimitWindowOptions,
-): RateLimitDecision {
-  const allowed = count <= options.limit;
+export function decisionFor(args: {
+  allowed: boolean;
+  count: number;
+  expiresAt: number;
+  options: RateLimitWindowOptions;
+}): RateLimitDecision {
+  const { allowed, count, expiresAt, options } = args;
   return {
     allowed,
     remaining: Math.max(options.limit - count, 0),
@@ -71,24 +72,20 @@ export function decisionFor(
 }
 
 export function peekDecisionFor(
-  entry: { count: number; expiresAt: number } | undefined,
+  count: number,
+  expiresAt: number | null,
   options: RateLimitWindowOptions,
 ): RateLimitDecision {
-  if (entry === undefined || entry.expiresAt <= options.now) {
+  if (expiresAt === null) {
     return { allowed: true, remaining: options.limit, resetAt: null, retryAfterMs: 0 };
   }
-  const allowed = entry.count < options.limit;
+  const allowed = count < options.limit;
   return {
     allowed,
-    remaining: Math.max(options.limit - entry.count, 0),
-    resetAt: entry.expiresAt,
-    retryAfterMs: allowed ? 0 : entry.expiresAt - options.now,
+    remaining: Math.max(options.limit - count, 0),
+    resetAt: expiresAt,
+    retryAfterMs: allowed ? 0 : Math.max(expiresAt - options.now, 0),
   };
-}
-
-interface MemoryWindow {
-  count: number;
-  expiresAt: number;
 }
 
 export function createMemoryRateLimitStore(storeOptions?: {
@@ -98,61 +95,71 @@ export function createMemoryRateLimitStore(storeOptions?: {
   if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
     throw new TypeError("maxEntries must be a positive integer");
   }
-  const windows = new Map<string, MemoryWindow>();
+  const windows = new Map<string, number[]>();
   const tracker = new ExpiryTracker();
+  const prune = (key: string, now: number): number[] => {
+    const live = (windows.get(key) ?? []).filter((expiresAt) => expiresAt > now);
+    if (live.length === 0) {
+      windows.delete(key);
+    } else {
+      windows.set(key, live);
+    }
+    return live;
+  };
   const sweep = (now: number): void => {
     if (!tracker.isDue(now)) {
       return;
     }
     tracker.reset(null);
-    for (const [key, entry] of windows) {
-      if (entry.expiresAt <= now) {
-        windows.delete(key);
-      } else {
-        tracker.observe(entry.expiresAt);
+    for (const key of windows.keys()) {
+      const live = prune(key, now);
+      if (live.length > 0) {
+        tracker.observe(Math.min(...live));
       }
     }
   };
-  const startWindow = (key: string, now: number, windowMs: number): MemoryWindow => {
-    if (windows.size >= maxEntries) {
+  const addEvent = (key: string, live: number[], expiresAt: number): number[] => {
+    if (live.length === 0 && windows.size >= maxEntries) {
       windows.delete(String(windows.keys().next().value));
     }
-    const entry = { count: 1, expiresAt: now + windowMs };
-    windows.set(key, entry);
-    tracker.observe(entry.expiresAt);
-    return entry;
+    const next = [...live, expiresAt];
+    windows.set(key, next);
+    tracker.observe(expiresAt);
+    return next;
   };
   return {
     consume: async (key: string, options: RateLimitWindowOptions): Promise<RateLimitDecision> => {
       assertStoreKey(key);
       assertRateLimitWindowOptions(options);
       sweep(options.now);
-      const entry = windows.get(key);
-      if (entry === undefined) {
-        const started = startWindow(key, options.now, options.windowMs);
-        return decisionFor(started.count, started.expiresAt, options);
+      const live = prune(key, options.now);
+      if (live.length >= options.limit) {
+        return decisionFor({
+          allowed: false,
+          count: live.length,
+          expiresAt: Math.min(...live),
+          options,
+        });
       }
-      entry.count =
-        entry.count < options.limit
-          ? entry.count + 1
-          : Math.min(entry.count + 1, options.limit + 1);
-      return decisionFor(entry.count, entry.expiresAt, options);
+      const next = addEvent(key, live, options.now + options.windowMs);
+      return decisionFor({
+        allowed: true,
+        count: next.length,
+        expiresAt: Math.min(...next),
+        options,
+      });
     },
     peek: async (key: string, options: RateLimitWindowOptions): Promise<RateLimitDecision> => {
       assertStoreKey(key);
       assertRateLimitWindowOptions(options);
-      return peekDecisionFor(windows.get(key), options);
+      const live = prune(key, options.now);
+      return peekDecisionFor(live.length, live.length === 0 ? null : Math.min(...live), options);
     },
     record: async (key: string, options: RateLimitRecordOptions): Promise<void> => {
       assertStoreKey(key);
       assertRateLimitRecordOptions(options);
       sweep(options.now);
-      const entry = windows.get(key);
-      if (entry === undefined) {
-        startWindow(key, options.now, options.windowMs);
-      } else {
-        entry.count += 1;
-      }
+      addEvent(key, prune(key, options.now), options.now + options.windowMs);
     },
     reset: async (key: string): Promise<void> => {
       assertStoreKey(key);
@@ -190,54 +197,41 @@ export function defineDeferredRateLimitStore(
 }
 
 export const RATE_LIMIT_CONSUME_SQL =
-  "INSERT INTO rate_limits (key, count, started_at, expires_at) VALUES (?, 1, ?, ?) ON CONFLICT(key) DO UPDATE SET count = CASE WHEN rate_limits.expires_at <= ? THEN 1 ELSE MIN(rate_limits.count + 1, ? + 1) END, started_at = CASE WHEN rate_limits.expires_at <= ? THEN ? ELSE rate_limits.started_at END, expires_at = CASE WHEN rate_limits.expires_at <= ? THEN ? ELSE rate_limits.expires_at END RETURNING count, expires_at";
+  "INSERT INTO rate_limits (key, expires_at) SELECT ?, ? WHERE (SELECT COUNT(*) FROM rate_limits WHERE key = ? AND expires_at > ?) < ? RETURNING expires_at";
 
 export const RATE_LIMIT_RECORD_SQL =
-  "INSERT INTO rate_limits (key, count, started_at, expires_at) VALUES (?, 1, ?, ?) ON CONFLICT(key) DO UPDATE SET count = CASE WHEN rate_limits.expires_at <= ? THEN 1 ELSE rate_limits.count + 1 END, started_at = CASE WHEN rate_limits.expires_at <= ? THEN ? ELSE rate_limits.started_at END, expires_at = CASE WHEN rate_limits.expires_at <= ? THEN ? ELSE rate_limits.expires_at END RETURNING count, expires_at";
+  "INSERT INTO rate_limits (key, expires_at) VALUES (?, ?) RETURNING expires_at";
+
+export const RATE_LIMIT_STATE_SQL =
+  "SELECT COUNT(*) AS count, MIN(expires_at) AS expires_at FROM rate_limits WHERE key = ? AND expires_at > ?";
 
 export const RATE_LIMIT_EARLIEST_SQL =
   "SELECT expires_at AS earliest FROM rate_limits ORDER BY expires_at LIMIT 1";
 
 export const RATE_LIMIT_MIGRATIONS: readonly (readonly string[])[] = [
+  ["CREATE TABLE IF NOT EXISTS rate_limits (key TEXT NOT NULL, expires_at INTEGER NOT NULL)"],
   [
-    "CREATE TABLE IF NOT EXISTS rate_limits (key TEXT PRIMARY KEY, count INTEGER NOT NULL, started_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS rate_limits_key_expires_at ON rate_limits (key, expires_at)",
+    "CREATE INDEX IF NOT EXISTS rate_limits_expires_at ON rate_limits (expires_at)",
   ],
-  ["CREATE INDEX IF NOT EXISTS rate_limits_expires_at ON rate_limits (expires_at)"],
 ];
 
 export function rateLimitConsumeParams(
   key: string,
   options: RateLimitWindowOptions,
 ): (string | number)[] {
-  const expiresAt = options.now + options.windowMs;
-  return [
-    key,
-    options.now,
-    expiresAt,
-    options.now,
-    options.limit,
-    options.now,
-    options.now,
-    options.now,
-    expiresAt,
-  ];
+  return [key, options.now + options.windowMs, key, options.now, options.limit];
 }
 
 export function rateLimitRecordParams(
   key: string,
   options: RateLimitRecordOptions,
 ): (string | number)[] {
-  const expiresAt = options.now + options.windowMs;
-  return [
-    key,
-    options.now,
-    expiresAt,
-    options.now,
-    options.now,
-    options.now,
-    options.now,
-    expiresAt,
-  ];
+  return [key, options.now + options.windowMs];
+}
+
+export function rateLimitStateParams(key: string, now: number): (string | number)[] {
+  return [key, now];
 }
 
 export { assertStoreKey as assertRateLimitStoreKey };
