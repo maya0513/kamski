@@ -1,20 +1,16 @@
 #!/usr/bin/env bash
 set -u
 cd "$(dirname "$0")"
+# shellcheck disable=SC1091
+source ../tools/smoke-lib.sh
 BASE="http://127.0.0.1:8913"
 LOG="$(mktemp)"
 pnpm run build >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 ./node_modules/.bin/kamski start --port 8913 >"$LOG" 2>&1 &
 PID=$!
 trap 'kill $PID 2>/dev/null; pkill -f "cli-entry.js start" 2>/dev/null; rm -f "$LOG"' EXIT
-for _ in $(seq 1 80); do
-  curl -s --max-time 2 -o /dev/null "$BASE/" && break
-  sleep 0.25
-done
+wait_for 80
 fail=0
-check() {
-  if [ "$1" = "$2" ]; then echo "ok - $3"; else echo "NOT OK - $3 (want $1 got $2)"; fail=1; fi
-}
 PAGE="$(curl -s "$BASE/")"
 case "$PAGE" in *"bg-paper"*"Reading List"*"The Last Ferry"*) check ok ok "page with tailwind classes";; *) check ok ng "page with tailwind classes";; esac
 CSS="$(curl -s "$BASE/style.css")"

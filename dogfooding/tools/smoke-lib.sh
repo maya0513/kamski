@@ -60,3 +60,20 @@ wait_down() {
   done
   return 1
 }
+check() {
+  if [ "$1" = "$2" ]; then
+    echo "ok - $3"
+  else
+    echo "NOT OK - $3 (want $1 got $2)"
+    fail=1
+  fi
+}
+wait_for() {
+  local attempts="$1"
+  local path="${2:-/}"
+  for _ in $(seq 1 "$attempts"); do
+    curl -s --max-time 2 -o /dev/null "$BASE$path" && return 0
+    sleep 0.25
+  done
+  return 1
+}

@@ -1,20 +1,16 @@
 #!/usr/bin/env bash
 set -u
 cd "$(dirname "$0")"
+# shellcheck disable=SC1091
+source ../tools/smoke-lib.sh
 BASE="http://127.0.0.1:8912"
 LOG="$(mktemp)"
 pnpm run build >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 HOST=127.0.0.1 PORT=8912 node ./dist/server/entry.mjs >"$LOG" 2>&1 &
 PID=$!
 trap 'kill $PID 2>/dev/null; rm -f "$LOG"' EXIT
-for _ in $(seq 1 80); do
-  curl -s --max-time 2 -o /dev/null "$BASE/" && break
-  sleep 0.25
-done
+wait_for 80
 fail=0
-check() {
-  if [ "$1" = "$2" ]; then echo "ok - $3"; else echo "NOT OK - $3 (want $1 got $2)"; fail=1; fi
-}
 case "$(curl -s "$BASE/")" in *"Trail Log"*"Riverbank Loop"*) check ok ok "astro page";; *) check ok ng "astro page";; esac
 check '{"hikes":3,"status":"ok"}' "$(curl -s "$BASE/api/health")" "kamski health"
 case "$(curl -s "$BASE/api/hikes?minKm=9")" in *'"total":2'*) check ok ok "filtered hikes";; *) check ok ng "filtered hikes";; esac
