@@ -1,4 +1,5 @@
 import { join, resolve } from "node:path";
+import { startJobSchedules } from "@kamski-js/core";
 import { listen, type ListenOptions, type ServerHandle } from "@kamski-js/core/node";
 import { staticContentSecurityPolicy } from "../routing/csp.ts";
 import { createRuntimeHandler } from "../routing/runtime.ts";
@@ -30,5 +31,29 @@ export async function startServer(
     lifecycle: options?.lifecycle ?? runtimeApp.entry.lifecycle ?? undefined,
     trustedClientIpHeader: options?.trustedClientIpHeader ?? config.trustedClientIpHeader,
   });
-  return server;
+  const jobs = runtimeApp.entry.jobs ?? null;
+  if (jobs === null || jobs.schedules.length === 0) {
+    return server;
+  }
+  const runner = startJobSchedules({
+    ctx: async () => {
+      if (runtimeApp.entry.getCtx === undefined) {
+        throw new Error("this server entry cannot provide the app ctx for scheduled jobs");
+      }
+      return (await runtimeApp.entry.getCtx()) as never;
+    },
+    jobs,
+  });
+  const shutdown = async (): Promise<void> => {
+    runner.stop();
+    await server.shutdown();
+  };
+  return {
+    close: shutdown,
+    port: server.port,
+    shutdown,
+    get shuttingDown(): boolean {
+      return server.shuttingDown;
+    },
+  };
 }

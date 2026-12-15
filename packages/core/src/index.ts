@@ -69,7 +69,7 @@ export type {
   D1PreparedStatementLike,
   D1Value,
 } from "./d1.ts";
-export { d1Binding, kvBinding, r2Binding, type KvNamespaceLike } from "./bindings.ts";
+export { d1Binding, kvBinding, queueBinding, r2Binding, type KvNamespaceLike } from "./bindings.ts";
 export type { OpenApiOptions } from "./openapi-options.ts";
 export type { BodyFieldShape } from "./body-field-shape.ts";
 export {
@@ -150,3 +150,28 @@ export {
   type StoredBody,
   type StoredObject,
 } from "./storage.ts";
+export {
+  createMemoryJobQueue,
+  defineJobs,
+  type DeadLetter,
+  type EnqueueOptions,
+  type JobContext,
+  type JobDefinition,
+  type JobHandler,
+  type JobOptions,
+  type JobQueue,
+  type JobSchedule,
+  type JobsDeclaration,
+  type JobsOptions,
+  type MemoryJobQueue,
+} from "./jobs.ts";
+export {
+  createQueueProducer,
+  handleQueueBatch,
+  handleScheduled,
+  type QueueBatchLike,
+  type QueueBindingLike,
+  type QueueMessageLike,
+} from "./jobs-cloudflare.ts";
+export { assertCronExpression, nextCronTime, parseCron, type CronSchedule } from "./cron.ts";
+export { startJobSchedules, type JobScheduleRunner } from "./jobs-node.ts";

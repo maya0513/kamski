@@ -92,7 +92,13 @@ export {
 } from "./sse.ts";
 export type { SseEvent, SseStream, TypedSseOptions } from "./sse.ts";
 export { createD1RateLimitStore, createD1SessionStore } from "./d1.ts";
-export { d1Binding, kvBinding, r2Binding, type KvNamespaceLike } from "@kamski-js/core";
+export {
+  d1Binding,
+  kvBinding,
+  queueBinding,
+  r2Binding,
+  type KvNamespaceLike,
+} from "@kamski-js/core";
 export type {
   D1AllResult,
   D1BatchResult,
@@ -229,3 +235,25 @@ export {
   type StoredBody,
   type StoredObject,
 } from "@kamski-js/core";
+export {
+  createMemoryJobQueue,
+  createQueueProducer,
+  defineJobs,
+  handleQueueBatch,
+  handleScheduled,
+  type DeadLetter,
+  type EnqueueOptions,
+  type JobContext,
+  type JobDefinition,
+  type JobHandler,
+  type JobOptions,
+  type JobQueue,
+  type JobSchedule,
+  type JobsDeclaration,
+  type JobsOptions,
+  type MemoryJobQueue,
+  type QueueBatchLike,
+  type QueueBindingLike,
+  type QueueMessageLike,
+} from "@kamski-js/core";
+export { assertCronExpression, nextCronTime, parseCron, type CronSchedule } from "@kamski-js/core";

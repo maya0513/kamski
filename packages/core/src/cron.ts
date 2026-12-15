@@ -1,0 +1,160 @@
+export interface CronSchedule {
+  minutes: ReadonlySet<number>;
+  hours: ReadonlySet<number>;
+  daysOfMonth: ReadonlySet<number>;
+  months: ReadonlySet<number>;
+  daysOfWeek: ReadonlySet<number>;
+  dayOfMonthRestricted: boolean;
+  dayOfWeekRestricted: boolean;
+}
+
+interface CronField {
+  max: number;
+  min: number;
+  name: string;
+}
+
+const FIELDS: readonly [CronField, CronField, CronField, CronField, CronField] = [
+  { max: 59, min: 0, name: "minute" },
+  { max: 23, min: 0, name: "hour" },
+  { max: 31, min: 1, name: "day of month" },
+  { max: 12, min: 1, name: "month" },
+  { max: 7, min: 0, name: "day of week" },
+];
+
+function parseValue(text: string, field: CronField, expression: string): number {
+  if (!/^\d+$/u.test(text)) {
+    throw new TypeError(
+      `cron expression ${JSON.stringify(expression)} has an invalid ${field.name} value ${JSON.stringify(text)}`,
+    );
+  }
+  const value = Number(text);
+  if (value < field.min || value > field.max) {
+    throw new TypeError(
+      `cron expression ${JSON.stringify(expression)} has a ${field.name} value outside ${field.min}-${field.max}: ${value}`,
+    );
+  }
+  return value;
+}
+
+function parseField(text: string, field: CronField, expression: string): Set<number> {
+  const values = new Set<number>();
+  for (const token of text.split(",")) {
+    const [range, stepText, ...extra] = token.split("/");
+    if (range === undefined || range === "" || extra.length > 0) {
+      throw new TypeError(
+        `cron expression ${JSON.stringify(expression)} has an invalid ${field.name} field ${JSON.stringify(text)}`,
+      );
+    }
+    let step = 1;
+    if (stepText !== undefined) {
+      if (!/^\d+$/u.test(stepText) || Number(stepText) < 1) {
+        throw new TypeError(
+          `cron expression ${JSON.stringify(expression)} has an invalid ${field.name} step ${JSON.stringify(stepText)}`,
+        );
+      }
+      step = Number(stepText);
+    }
+    let low = field.min,
+      high = field.max;
+    if (range !== "*") {
+      const [lowText, highText, ...rangeExtra] = range.split("-");
+      if (lowText === undefined || rangeExtra.length > 0) {
+        throw new TypeError(
+          `cron expression ${JSON.stringify(expression)} has an invalid ${field.name} range ${JSON.stringify(range)}`,
+        );
+      }
+      low = parseValue(lowText, field, expression);
+      high = highText === undefined ? low : parseValue(highText, field, expression);
+      if (high < low) {
+        throw new TypeError(
+          `cron expression ${JSON.stringify(expression)} has a reversed ${field.name} range ${JSON.stringify(range)}`,
+        );
+      }
+    }
+    for (let value = low; value <= high; value += step) {
+      values.add(field.name === "day of week" && value === 7 ? 0 : value);
+    }
+  }
+  return values;
+}
+
+export function parseCron(expression: string): CronSchedule {
+  if (typeof expression !== "string") {
+    throw new TypeError("cron expression must be a string");
+  }
+  const fields = expression.trim().split(/\s+/u);
+  if (fields.length !== 5) {
+    throw new TypeError(
+      `cron expression ${JSON.stringify(expression)} must have five fields: minute hour day-of-month month day-of-week`,
+    );
+  }
+  const [minute, hour, dayOfMonth, month, dayOfWeek] = fields as [
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
+  return {
+    dayOfMonthRestricted: dayOfMonth !== "*",
+    dayOfWeekRestricted: dayOfWeek !== "*",
+    daysOfMonth: parseField(dayOfMonth, FIELDS[2], expression),
+    daysOfWeek: parseField(dayOfWeek, FIELDS[4], expression),
+    hours: parseField(hour, FIELDS[1], expression),
+    minutes: parseField(minute, FIELDS[0], expression),
+    months: parseField(month, FIELDS[3], expression),
+  };
+}
+
+export function assertCronExpression(expression: string): string {
+  parseCron(expression);
+  return expression.trim().replaceAll(/\s+/gu, " ");
+}
+
+function dayMatches(schedule: CronSchedule, date: Date): boolean {
+  const dayOfMonth = schedule.daysOfMonth.has(date.getUTCDate()),
+    dayOfWeek = schedule.daysOfWeek.has(date.getUTCDay());
+  if (schedule.dayOfMonthRestricted && schedule.dayOfWeekRestricted) {
+    return dayOfMonth || dayOfWeek;
+  }
+  return dayOfMonth && dayOfWeek;
+}
+
+function timeMatches(schedule: CronSchedule, date: Date): boolean {
+  return schedule.hours.has(date.getUTCHours()) && schedule.minutes.has(date.getUTCMinutes());
+}
+
+function advanceTime(schedule: CronSchedule, candidate: Date): void {
+  if (schedule.hours.has(candidate.getUTCHours())) {
+    candidate.setUTCMinutes(candidate.getUTCMinutes() + 1);
+  } else {
+    candidate.setUTCMinutes(0, 0, 0);
+    candidate.setUTCHours(candidate.getUTCHours() + 1);
+  }
+}
+
+export function nextCronTime(expression: string, from: Date): Date {
+  const schedule = parseCron(expression),
+    candidate = new Date(from);
+  candidate.setUTCSeconds(0, 0);
+  candidate.setUTCMinutes(candidate.getUTCMinutes() + 1);
+  for (let guard = 0; guard < 600_000; guard += 1) {
+    if (schedule.months.has(candidate.getUTCMonth() + 1)) {
+      if (dayMatches(schedule, candidate)) {
+        if (timeMatches(schedule, candidate)) {
+          return candidate;
+        }
+        advanceTime(schedule, candidate);
+      } else {
+        candidate.setUTCHours(0, 0, 0, 0);
+        candidate.setUTCDate(candidate.getUTCDate() + 1);
+      }
+    } else {
+      candidate.setUTCDate(1);
+      candidate.setUTCHours(0, 0, 0, 0);
+      candidate.setUTCMonth(candidate.getUTCMonth() + 1);
+    }
+  }
+  throw new TypeError(`cron expression ${JSON.stringify(expression)} never matches`);
+}

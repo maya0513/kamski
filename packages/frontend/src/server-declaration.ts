@@ -1,5 +1,10 @@
-import type { DispatchHooks, HealthDeclaration, Lifecycle } from "@kamski-js/core";
-import { assertHealthDeclaration, assertLifecycle, isRecord } from "@kamski-js/core/internal";
+import type { DispatchHooks, HealthDeclaration, JobsDeclaration, Lifecycle } from "@kamski-js/core";
+import {
+  assertHealthDeclaration,
+  assertJobsDeclaration,
+  assertLifecycle,
+  isRecord,
+} from "@kamski-js/core/internal";
 import {
   assertPageCacheStoreDeclaration,
   type PageCacheStoreDeclaration,
@@ -11,6 +16,7 @@ export interface ServerDeclaration<Ctx = Record<string, unknown>> {
   pageCacheStore?: PageCacheStoreDeclaration;
   health?: HealthDeclaration<Ctx>;
   lifecycle?: Lifecycle;
+  jobs?: JobsDeclaration<Ctx>;
 }
 
 export function defineServer<Ctx>(declaration: ServerDeclaration<Ctx>): ServerDeclaration<Ctx> {
@@ -59,7 +65,8 @@ export function assertServerDeclaration(value: unknown): ServerDeclaration {
       key !== "hooks" &&
       key !== "pageCacheStore" &&
       key !== "health" &&
-      key !== "lifecycle"
+      key !== "lifecycle" &&
+      key !== "jobs"
     ) {
       throw new Error(`kamski server declaration has an unknown field "${key}"`);
     }
@@ -71,6 +78,9 @@ export function assertServerDeclaration(value: unknown): ServerDeclaration {
     assertPageCacheStoreDeclaration(value.pageCacheStore);
   }
   assertHealthLifecycle(value);
+  if (value.jobs !== undefined) {
+    assertJobsDeclaration(value.jobs);
+  }
   if (!isServerDeclaration(value)) {
     throw new TypeError("kamski server declaration must declare createCtx as a function");
   }

@@ -1,5 +1,6 @@
 import type { OpenApiOptions } from "@kamski-js/core";
 import { isRecord } from "@kamski-js/core/internal";
+import { validateCloudflare } from "./config-cloudflare.ts";
 import { validateCspConfig, type CspConfig } from "./routing/csp.ts";
 import {
   canonicalLocaleTag,
@@ -29,7 +30,13 @@ export interface KamskiConfig {
   requiredAssets?: string[];
   csp?: CspConfig;
   openapi?: OpenApiOptions & { file?: string };
-  cloudflare?: { kvBindings?: string[]; d1Bindings?: string[]; r2Bindings?: string[] };
+  cloudflare?: {
+    kvBindings?: string[];
+    d1Bindings?: string[];
+    r2Bindings?: string[];
+    queueBindings?: string[];
+    crons?: string[];
+  };
   i18n?: ResolvedI18nConfig;
 }
 
@@ -65,8 +72,6 @@ const PATH_KEYS = [...DIR_KEYS, "serverFile", "contentFile"] as const;
 
 const IMAGE_KEYS = new Set(["widths", "quality", "transformer"]);
 const OPENAPI_KEYS = new Set(["title", "version", "file"]);
-const CLOUDFLARE_KEYS = new Set(["kvBindings", "d1Bindings", "r2Bindings"]);
-const RESERVED_BINDING_NAMES = new Set(["ASSETS", "__proto__", "constructor", "prototype"]);
 
 const CONFIG_KEYS = new Set([
   "routesDir",
@@ -97,13 +102,16 @@ export function defineConfig(partial?: KamskiConfigInput): KamskiConfig {
   return resolveConfig(partial);
 }
 
-function assertRecord(label: string, value: unknown): asserts value is Record<string, unknown> {
+export function assertConfigRecord(
+  label: string,
+  value: unknown,
+): asserts value is Record<string, unknown> {
   if (!isRecord(value)) {
     throw new Error(`kamski config: ${label} must be an object`);
   }
 }
 
-function assertKnownKeys(
+export function assertConfigKnownKeys(
   label: string,
   value: Record<string, unknown>,
   known: ReadonlySet<string>,
@@ -166,9 +174,9 @@ function normalizeSite(site: unknown): string {
 }
 
 function validateImages(value: unknown): NonNullable<KamskiConfig["images"]> {
-  assertRecord("images", value);
+  assertConfigRecord("images", value);
   const images = { ...value } as NonNullable<KamskiConfig["images"]>;
-  assertKnownKeys("images.", images, IMAGE_KEYS);
+  assertConfigKnownKeys("images.", images, IMAGE_KEYS);
   if (images.widths !== undefined && !Array.isArray(images.widths)) {
     throw new Error("kamski config: images.widths must be an array");
   }
@@ -193,8 +201,8 @@ function validateImages(value: unknown): NonNullable<KamskiConfig["images"]> {
 }
 
 function validateOpenApi(value: unknown): NonNullable<KamskiConfig["openapi"]> {
-  assertRecord("openapi", value);
-  assertKnownKeys("openapi.", value, OPENAPI_KEYS);
+  assertConfigRecord("openapi", value);
+  assertConfigKnownKeys("openapi.", value, OPENAPI_KEYS);
   const title: unknown = value.title,
     version: unknown = value.version;
   assertNonEmptyString("openapi.title", title);
@@ -204,49 +212,6 @@ function validateOpenApi(value: unknown): NonNullable<KamskiConfig["openapi"]> {
     openapi.file = normalizeRelativePath("openapi.file", value.file);
   }
   return openapi;
-}
-
-function validateBindingNames(
-  label: "kvBindings" | "d1Bindings" | "r2Bindings",
-  names: readonly string[] | undefined,
-  taken: ReadonlySet<string>,
-): Set<string> {
-  if (names !== undefined && !Array.isArray(names)) {
-    throw new Error(`kamski config: cloudflare.${label} must be an array`);
-  }
-  const seen = new Set<string>();
-  for (const name of names ?? []) {
-    if (typeof name !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) {
-      throw new Error(
-        `kamski config: cloudflare.${label} entries must be binding names (letters, digits, and underscores, not starting with a digit): ${name}`,
-      );
-    }
-    if (RESERVED_BINDING_NAMES.has(name)) {
-      throw new Error(
-        `kamski config: cloudflare.${label} must not contain ${name}: ASSETS is reserved for static assets, and __proto__, constructor, and prototype are reserved names`,
-      );
-    }
-    if (seen.has(name)) {
-      throw new Error(`kamski config: cloudflare.${label} contains a duplicate: ${name}`);
-    }
-    if (taken.has(name)) {
-      throw new Error(
-        `kamski config: cloudflare.${label} contains a name also declared in another cloudflare binding list: ${name}`,
-      );
-    }
-    seen.add(name);
-  }
-  return seen;
-}
-
-function validateCloudflare(value: unknown): NonNullable<KamskiConfig["cloudflare"]> {
-  assertRecord("cloudflare", value);
-  const cloudflare = { ...value } as NonNullable<KamskiConfig["cloudflare"]>;
-  assertKnownKeys("cloudflare.", cloudflare, CLOUDFLARE_KEYS);
-  const kvNames = validateBindingNames("kvBindings", cloudflare.kvBindings, new Set()),
-    d1Names = validateBindingNames("d1Bindings", cloudflare.d1Bindings, kvNames);
-  validateBindingNames("r2Bindings", cloudflare.r2Bindings, new Set([...kvNames, ...d1Names]));
-  return cloudflare;
 }
 
 function assertDirLayout(merged: KamskiConfig): void {
@@ -316,8 +281,8 @@ function validateBodyLimitAndAssets(merged: KamskiConfig): void {
 
 export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
   if (partial !== undefined) {
-    assertRecord("config", partial);
-    assertKnownKeys("", partial, CONFIG_KEYS);
+    assertConfigRecord("config", partial);
+    assertConfigKnownKeys("", partial, CONFIG_KEYS);
   }
   const { i18n: i18nInput, ...rest } = partial ?? {};
   const merged: KamskiConfig = { ...DEFAULT_CONFIG, ...rest };

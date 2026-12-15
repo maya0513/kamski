@@ -64,6 +64,7 @@ export { escapeXml } from "../xml.ts";
 export type {
   DispatchHooks,
   HealthDeclaration,
+  JobsDeclaration,
   Lifecycle,
   RequestSnapshot,
   ResponseSnapshot,

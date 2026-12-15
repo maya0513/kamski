@@ -1,3 +1,9 @@
+import {
+  handleQueueBatch,
+  handleScheduled,
+  type JobsDeclaration,
+  type QueueBatchLike,
+} from "@kamski-js/core";
 import { clientIpFromHeaderValue, setClientIp } from "@kamski-js/core/internal";
 import { staticContentSecurityPolicy } from "../routing/csp.ts";
 import { applyStaticHeaders } from "../routing/security-headers.ts";
@@ -20,8 +26,18 @@ export interface WorkerEnv {
 
 export type WorkerApp = RuntimeAppOptions;
 
+export interface WorkerExecutionContext {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
 export interface Worker {
   fetch(request: Request, env: WorkerEnv): Promise<Response>;
+  queue(batch: QueueBatchLike, env: WorkerEnv, ctx: WorkerExecutionContext): Promise<void>;
+  scheduled(
+    controller: { cron: string; scheduledTime: number },
+    env: WorkerEnv,
+    ctx: WorkerExecutionContext,
+  ): Promise<void>;
 }
 
 const MAX_NEGATIVE_CACHE_ENTRIES = 512;
@@ -70,7 +86,39 @@ export function createWorker(app: WorkerApp): Worker {
   const runtimeApp = createRuntimeApp(app);
   const handlers = new WeakMap<WorkerAssets, (request: Request) => Promise<Response>>(),
     noAssetsHandler = createRuntimeHandler(runtimeApp, createAssetsResolver(undefined, runtimeApp));
+  const jobsOf = (): JobsDeclaration<never> => {
+    const jobs = app.entry.jobs ?? null;
+    if (jobs === null) {
+      throw new Error(
+        "this worker received a background trigger but the server declaration has no jobs: declare defineJobs in defineServer({ jobs })",
+      );
+    }
+    return jobs;
+  };
+  const ctxOf = async (): Promise<never> => {
+    if (app.entry.getCtx === undefined) {
+      throw new Error("this worker entry cannot provide the app ctx for background jobs");
+    }
+    return (await app.entry.getCtx()) as never;
+  };
   return {
+    async queue(batch, env, ctx): Promise<void> {
+      app.entry.bindEnv?.(env);
+      const work = handleQueueBatch({ batch, ctx: ctxOf, jobs: jobsOf() });
+      ctx.waitUntil(work);
+      await work;
+    },
+    async scheduled(controller, env, ctx): Promise<void> {
+      app.entry.bindEnv?.(env);
+      const work = handleScheduled({
+        cron: controller.cron,
+        ctx: ctxOf,
+        jobs: jobsOf(),
+        scheduledAt: new Date(controller.scheduledTime),
+      });
+      ctx.waitUntil(work);
+      await work;
+    },
     async fetch(request: Request, env: WorkerEnv): Promise<Response> {
       const trustedHeader = app.config.trustedClientIpHeader;
       if (trustedHeader !== undefined) {

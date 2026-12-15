@@ -11,6 +11,7 @@ import {
   type MemoryLogger,
   type MemoryMetrics,
   type MemoryTracer,
+  type JobQueue,
   type RateLimitStore,
   type SessionManager,
 } from "@kamski-js/backend";
@@ -22,6 +23,8 @@ import { verifyCredentialPassword } from "./server/passwords.ts";
 import { bindSessionEnv, bindSessionUsers, sessions, type SessionData } from "./server/sessions.ts";
 
 import { pageCacheStore } from "./server/page-cache-store.ts";
+import { bindJobEnv, createJobQueue } from "./server/job-queue.ts";
+import { jobs, type StatsSnapshot } from "./server/jobs.ts";
 
 export interface HookStats {
   errors: number;
@@ -35,6 +38,8 @@ export interface AppCtx {
   env: AppEnv;
   rateLimitStore: RateLimitStore;
   hookStats: HookStats;
+  jobQueue: JobQueue;
+  statsSnapshot: StatsSnapshot | null;
   observability: { logger: MemoryLogger; metrics: MemoryMetrics; tracer: MemoryTracer };
   records: ConsoleRecord[];
   responseLog: string[];
@@ -46,15 +51,18 @@ export interface AppCtx {
 export function createCtx(env?: unknown): AppCtx {
   bindSessionEnv(env);
   bindAppEnv(env);
+  bindJobEnv(env);
   const ctxUsers = users.map((user) => ({ ...user }));
   bindSessionUsers(ctxUsers);
-  return {
+  const ctx: AppCtx = {
     auditLog: [],
     counters: { auditSeq: 0, statusViews: 0 },
     get env(): AppEnv {
       return appEnv();
     },
     hookStats: { errors: 0, requests: 0, responses: 0 },
+    jobQueue: createJobQueue(() => ctx),
+    statsSnapshot: null,
     observability: {
       logger: createMemoryLogger(),
       metrics: createMemoryMetrics(),
@@ -67,6 +75,7 @@ export function createCtx(env?: unknown): AppCtx {
     users: ctxUsers,
     verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),
   };
+  return ctx;
 }
 
 function logLine(ctx: AppCtx, line: string): void {
@@ -108,4 +117,4 @@ const health = defineHealth<AppCtx>({
   lifecycle,
 });
 
-export default defineServer<AppCtx>({ createCtx, health, hooks, lifecycle, pageCacheStore });
+export default defineServer<AppCtx>({ createCtx, health, hooks, jobs, lifecycle, pageCacheStore });

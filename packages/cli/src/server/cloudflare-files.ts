@@ -141,6 +141,8 @@ export async function writeCloudflareOutput(args: {
       d1Bindings: args.config.cloudflare?.d1Bindings,
       kvBindings: args.config.cloudflare?.kvBindings,
       r2Bindings: args.config.cloudflare?.r2Bindings,
+      queueBindings: args.config.cloudflare?.queueBindings,
+      crons: args.config.cloudflare?.crons,
       name,
     }),
     configSource = cloudflareConfigSource(declaration),

@@ -1,4 +1,5 @@
 import type { D1DatabaseLike } from "./d1.ts";
+import type { QueueBindingLike } from "./jobs-cloudflare.ts";
 import type { R2BucketLike } from "./storage.ts";
 import { isRecord } from "./record.ts";
 
@@ -63,6 +64,20 @@ export function r2Binding(env: unknown, name: string): R2BucketLike {
   if (!isR2Bucket(value)) {
     throw new Error(
       `the ${name} r2 binding is missing from the worker env: declare cloudflare.r2Bindings in kamski.config.ts`,
+    );
+  }
+  return value;
+}
+
+function isQueueBinding(value: unknown): value is QueueBindingLike {
+  return isRecord(value) && typeof value.send === "function";
+}
+
+export function queueBinding(env: unknown, name: string): QueueBindingLike {
+  const value = bindingValue(env, name);
+  if (!isQueueBinding(value)) {
+    throw new Error(
+      `the ${name} queue binding is missing from the worker env: declare cloudflare.queueBindings in kamski.config.ts`,
     );
   }
   return value;

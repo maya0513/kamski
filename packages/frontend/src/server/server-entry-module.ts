@@ -1,4 +1,4 @@
-import type { DispatchHooks, HealthDeclaration, Lifecycle } from "@kamski-js/core";
+import type { DispatchHooks, HealthDeclaration, JobsDeclaration, Lifecycle } from "@kamski-js/core";
 import type { FeedOutput } from "../feed.ts";
 import type { KamskiConfig } from "../config.ts";
 import type { ExpandedPath, PageMeta } from "../routing/manifest.ts";
@@ -56,6 +56,7 @@ export interface ServerEntryModule {
   hooks: DispatchHooks | null;
   health?: HealthDeclaration<never> | null;
   lifecycle?: Lifecycle | null;
+  jobs?: JobsDeclaration<never> | null;
   openApiDocument: Record<string, unknown> | null;
   islandTriggers: Record<string, string>;
 }
@@ -117,6 +118,11 @@ const SERVER_ENTRY_MEMBER_CHECKS: readonly {
   {
     message: "kamski server entry lifecycle must be an object or null",
     name: "lifecycle",
+    ok: (value) => value === undefined || value === null || typeof value === "object",
+  },
+  {
+    message: "kamski server entry jobs must be an object or null",
+    name: "jobs",
     ok: (value) => value === undefined || value === null || typeof value === "object",
   },
   {

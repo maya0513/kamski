@@ -22,6 +22,8 @@ describe("generated cf config sources", () => {
       entrypoint: "worker.ts",
       kvBindings: [],
       name: "app",
+      crons: [],
+      queueBindings: [],
       r2Bindings: [],
     });
     expect(
@@ -89,6 +91,29 @@ describe("generated cf config sources", () => {
     expect(cloudflareConfigSource(cloudflareWorkerDeclaration({ name: "app" }))).not.toContain(
       "bindings.r2()",
     );
+  });
+
+  it("declares queue bindings and cron triggers in both config formats", () => {
+    const declaration = cloudflareWorkerDeclaration({
+      crons: ["0 * * * *"],
+      name: "app",
+      queueBindings: ["JOBS"],
+    });
+    const source = cloudflareConfigSource(declaration);
+    expect(source).toContain('import { bindings, defineConfig, triggers } from "cf/config";');
+    expect(source).toContain('\t\t\tJOBS: bindings.queue({ name: "app-jobs" }),');
+    expect(source).toContain('\t\t\ttriggers.scheduled({ schedule: "0 * * * *" }),');
+    expect(source).toContain('\t\t\ttriggers.queue({ name: "app-jobs" }),');
+    const parsed: unknown = JSON.parse(
+      wranglerJsoncSource(declaration).slice(wranglerJsoncSource(declaration).indexOf("{")),
+    );
+    expect(parsed).toMatchObject({
+      queues: {
+        consumers: [{ queue: "app-jobs" }],
+        producers: [{ binding: "JOBS", queue: "app-jobs" }],
+      },
+      triggers: { crons: ["0 * * * *"] },
+    });
   });
 
   it("generates the exact wrangler config", () => {

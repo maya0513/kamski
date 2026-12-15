@@ -211,6 +211,27 @@ describe("resolveConfig cloudflare", () => {
       "cloudflare.d1Bindings contains a name also declared in another cloudflare binding list: DB",
     );
   });
+
+  it("validates queue bindings and cron triggers", () => {
+    expect(
+      resolveConfig({ cloudflare: { crons: ["0  * * * *"], queueBindings: ["JOBS"] } }).cloudflare,
+    ).toEqual({ crons: ["0 * * * *"], queueBindings: ["JOBS"] });
+    expect(() => resolveConfig({ cloudflare: { queueBindings: ["1BAD"] } })).toThrow(
+      "cloudflare.queueBindings entries must be binding names",
+    );
+    expect(() =>
+      resolveConfig({ cloudflare: { queueBindings: ["DB"], r2Bindings: ["DB"] } }),
+    ).toThrow("also declared in another cloudflare binding list: DB");
+    expect(() => resolveConfig({ cloudflare: { crons: "0 * * * *" } } as never)).toThrow(
+      "cloudflare.crons must be an array",
+    );
+    expect(() => resolveConfig({ cloudflare: { crons: ["bad"] } })).toThrow(
+      "cloudflare.crons entry is invalid",
+    );
+    expect(() =>
+      resolveConfig({ cloudflare: { crons: ["0 * * * *", "0 * * * *"] } }),
+    ).toThrow("cloudflare.crons contains a duplicate");
+  });
 });
 
 describe("resolveConfig strict validation", () => {

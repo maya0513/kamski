@@ -1,5 +1,5 @@
 import type { KamskiConfig } from "../config.ts";
-import type { DispatchHooks, HealthDeclaration, Lifecycle } from "@kamski-js/core";
+import type { DispatchHooks, HealthDeclaration, JobsDeclaration, Lifecycle } from "@kamski-js/core";
 import type { Middleware } from "./middleware.ts";
 import {
   applyMiddleware,
@@ -40,6 +40,7 @@ export interface RuntimeEntry {
   hooks?: DispatchHooks | null;
   health?: HealthDeclaration<never> | null;
   lifecycle?: Lifecycle | null;
+  jobs?: JobsDeclaration<never> | null;
   endpointList?: readonly { path: string }[];
 }
 

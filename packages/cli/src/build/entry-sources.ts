@@ -108,6 +108,7 @@ export function serverEntryTypesSource(frameworkInternal: string): string {
     'export const hooks: ServerEntryModule["hooks"];',
     'export const lifecycle: ServerEntryModule["lifecycle"];',
     'export const islandTriggers: ServerEntryModule["islandTriggers"];',
+    'export const jobs: ServerEntryModule["jobs"];',
     'export const layoutDeclarations: ServerEntryModule["layoutDeclarations"];',
     "export function invalidatePageCache(tags: string[]): Promise<void>;",
     'export const middleware: ServerEntryModule["middleware"];',
@@ -133,6 +134,8 @@ export interface CloudflareWorkerDeclaration {
   entrypoint: string;
   kvBindings: string[];
   r2Bindings: string[];
+  queueBindings: string[];
+  crons: string[];
   name: string;
 }
 
@@ -141,6 +144,8 @@ export function cloudflareWorkerDeclaration(args: {
   kvBindings?: string[] | undefined;
   d1Bindings?: string[] | undefined;
   r2Bindings?: string[] | undefined;
+  queueBindings?: string[] | undefined;
+  crons?: string[] | undefined;
 }): CloudflareWorkerDeclaration {
   return {
     assets: {
@@ -154,14 +159,22 @@ export function cloudflareWorkerDeclaration(args: {
     entrypoint: "worker.ts",
     kvBindings: [...(args.kvBindings ?? [])],
     r2Bindings: [...(args.r2Bindings ?? [])],
+    queueBindings: [...(args.queueBindings ?? [])],
+    crons: [...(args.crons ?? [])],
     name: args.name,
   };
+}
+
+function queueNameFor(workerName: string, binding: string): string {
+  return `${workerName}-${binding.toLowerCase().replaceAll("_", "-")}`;
 }
 
 export function cloudflareConfigSource(declaration: CloudflareWorkerDeclaration): string {
   return [
     "// kamski build が生成する cf 用設定。手で編集しない。",
-    'import { bindings, defineConfig } from "cf/config";',
+    declaration.crons.length > 0 || declaration.queueBindings.length > 0
+      ? 'import { bindings, defineConfig, triggers } from "cf/config";'
+      : 'import { bindings, defineConfig } from "cf/config";',
     "",
     "export default defineConfig({",
     "\tworker: {",
@@ -177,7 +190,24 @@ export function cloudflareConfigSource(declaration: CloudflareWorkerDeclaration)
     ...declaration.kvBindings.map((name) => `\t\t\t${name}: bindings.kv(),`),
     ...declaration.d1Bindings.map((name) => `\t\t\t${name}: bindings.d1(),`),
     ...declaration.r2Bindings.map((name) => `\t\t\t${name}: bindings.r2(),`),
+    ...declaration.queueBindings.map(
+      (name) =>
+        `\t\t\t${name}: bindings.queue({ name: ${JSON.stringify(queueNameFor(declaration.name, name))} }),`,
+    ),
     "\t\t},",
+    ...(declaration.crons.length === 0 && declaration.queueBindings.length === 0
+      ? []
+      : [
+          "\t\ttriggers: [",
+          ...declaration.crons.map(
+            (cron) => `\t\t\ttriggers.scheduled({ schedule: ${JSON.stringify(cron)} }),`,
+          ),
+          ...declaration.queueBindings.map(
+            (name) =>
+              `\t\t\ttriggers.queue({ name: ${JSON.stringify(queueNameFor(declaration.name, name))} }),`,
+          ),
+          "\t\t],",
+        ]),
     "\t},",
     "});",
     "",
@@ -242,6 +272,7 @@ function assertWranglerRepresentable(declaration: CloudflareWorkerDeclaration): 
     ...declaration.kvBindings,
     ...declaration.d1Bindings,
     ...declaration.r2Bindings,
+    ...declaration.queueBindings,
   ];
   if (bindingNames.some((name) => !/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name))) {
     problems.push(
@@ -282,6 +313,20 @@ export function wranglerJsoncSource(declaration: CloudflareWorkerDeclaration): s
       binding,
       bucket_name: `${declaration.name}-${binding.toLowerCase().replaceAll("_", "-")}`,
     }));
+  }
+  if (declaration.queueBindings.length > 0) {
+    config.queues = {
+      producers: declaration.queueBindings.map((binding) => ({
+        binding,
+        queue: queueNameFor(declaration.name, binding),
+      })),
+      consumers: declaration.queueBindings.map((binding) => ({
+        queue: queueNameFor(declaration.name, binding),
+      })),
+    };
+  }
+  if (declaration.crons.length > 0) {
+    config.triggers = { crons: declaration.crons };
   }
   if (declaration.d1Bindings.length > 0) {
     config.d1_databases = declaration.d1Bindings.map((binding) => ({

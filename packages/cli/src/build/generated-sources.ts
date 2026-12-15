@@ -37,11 +37,13 @@ export function healthSource(hasServerFile: boolean): string[] {
     return [
       "export const health: HealthDeclaration<AppCtx> | null = null;",
       "export const lifecycle: Lifecycle | null = null;",
+      "export const jobs: JobsDeclaration<AppCtx> | null = null;",
     ];
   }
   return [
     "export const health: HealthDeclaration<AppCtx> | null = (serverDeclaration.health ?? null) as HealthDeclaration<AppCtx> | null;",
     "export const lifecycle: Lifecycle | null = serverDeclaration.lifecycle ?? health?.lifecycle ?? null;",
+    "export const jobs: JobsDeclaration<AppCtx> | null = (serverDeclaration.jobs ?? null) as JobsDeclaration<AppCtx> | null;",
   ];
 }
 

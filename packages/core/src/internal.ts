@@ -57,3 +57,4 @@ export {
   type HealthDeclaration,
   type Lifecycle,
 } from "./lifecycle.ts";
+export { assertJobsDeclaration, type JobsDeclaration } from "./jobs.ts";

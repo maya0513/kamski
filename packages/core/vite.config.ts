@@ -48,6 +48,20 @@ export default defineConfig({
       },
     },
     {
+      // Queue processing is fire-and-forget by contract, the runner reports failures to the process log when no handler is declared, and the job run signature carries ctx, name, payload, and metadata.
+      files: ["src/jobs.ts", "src/jobs-node.ts", "src/cron.ts"],
+      rules: {
+        "no-void": "off",
+        "no-console": "off",
+        "max-params": "off",
+        "require-await": "off",
+        "typescript/require-await": "off",
+        "typescript/promise-function-async": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+      },
+    },
+    {
       // 長さを確認済みのセグメントへの添字アクセスが境界に要る。
       files: ["src/routing/match.ts"],
       rules: {

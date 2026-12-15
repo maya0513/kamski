@@ -6,6 +6,7 @@ import {
 import adminInvalidate from "../endpoints/admin-invalidate.ts";
 import adminAudit from "../endpoints/admin-audit.ts";
 import adminAuditExport from "../endpoints/admin-audit-export.ts";
+import adminJobs from "../endpoints/admin-jobs.ts";
 import adminStats from "../endpoints/admin-stats.ts";
 import auditList from "../endpoints/audit-list.ts";
 import health from "../endpoints/health.ts";
@@ -35,6 +36,7 @@ const declarations = [
   adminAuditExport,
   userRole,
   adminInvalidate,
+  adminJobs,
 ];
 
 export interface TestApp {

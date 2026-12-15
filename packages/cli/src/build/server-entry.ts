@@ -116,6 +116,7 @@ function frameworkImportLines(
     "  type RouteModule,",
     "  type DispatchHooks,",
     "  type HealthDeclaration,",
+    "  type JobsDeclaration,",
     "  type Lifecycle,",
     "  type RuntimeStreamResult,",
     `} from ${JSON.stringify(args.frameworkInternal)};`,

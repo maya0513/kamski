@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { call, logIn, makeApp } from "./helpers.ts";
+
+describe("background jobs", () => {
+  it("enqueues a stats recompute through the memory queue", async () => {
+    const app = makeApp();
+    const admin = await logIn(app, "admin@console.example", "harbor-light");
+    expect(app.ctx.statsSnapshot).toBeNull();
+    const response = await call(app, "POST", "/api/admin/jobs", {
+      body: { job: "recomputeStats" },
+      cookie: admin.cookie,
+      csrf: admin.csrf,
+    });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { id: string; job: string };
+    expect(body.job).toBe("recomputeStats");
+    expect(body.id).toBeTruthy();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+    expect(app.ctx.statsSnapshot).toMatchObject({ records: 240, users: 3 });
+  });
+
+  it("rejects anonymous job enqueue", async () => {
+    const app = makeApp();
+    const response = await call(app, "POST", "/api/admin/jobs", {
+      body: { job: "recomputeStats" },
+    });
+    expect(response.status).toBe(401);
+  });
+});
