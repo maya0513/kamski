@@ -66,6 +66,12 @@ describe("pwa config", () => {
     expect(() => resolveConfig({ pwa: { ...pwa, name: "" } })).toThrow(
       "pwa.name must be a non-empty string",
     );
+    expect(() => resolveConfig({ pwa: { ...pwa, bogus: 1 } as never })).toThrow(
+      'unknown key "pwa.bogus"',
+    );
+    expect(() =>
+      resolveConfig({ pwa: { ...pwa, icons: [{ ...pwa.icons[0], bogus: 1 }] } as never }),
+    ).toThrow('unknown key "pwa.icons[0].bogus"');
     expect(() => resolveConfig({ pwa: { ...pwa, precache: "images" } as never })).toThrow(
       'pwa.precache must be "shell" or "all"',
     );

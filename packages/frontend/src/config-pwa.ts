@@ -48,7 +48,7 @@ export function validatePwa(value: unknown): PwaConfig {
   assertConfigRecord("pwa", value);
   const record = value;
   assertConfigKnownKeys(
-    "pwa",
+    "pwa.",
     record,
     new Set([
       "name",
@@ -72,7 +72,7 @@ export function validatePwa(value: unknown): PwaConfig {
     assertConfigRecord(`pwa.icons[${index}]`, icon);
     const iconRecord = icon;
     assertConfigKnownKeys(
-      `pwa.icons[${index}]`,
+      `pwa.icons[${index}].`,
       iconRecord,
       new Set(["src", "sizes", "type", "purpose"]),
     );

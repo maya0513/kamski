@@ -10,14 +10,14 @@ export function assertConfigRecord(
 }
 
 export function assertConfigKnownKeys(
-  label: string,
+  labelPrefix: string,
   value: Record<string, unknown>,
   known: ReadonlySet<string>,
 ): void {
   for (const key of Object.keys(value)) {
     if (!known.has(key)) {
       throw new Error(
-        `kamski config: unknown key "${label}${key}": known keys are ${[...known].join(", ")}`,
+        `kamski config: unknown key "${labelPrefix}${key}": known keys are ${[...known].join(", ")}`,
       );
     }
   }
