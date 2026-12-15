@@ -3,7 +3,8 @@ import { isAbsolute, resolve, sep } from "node:path";
 
 const DEV_MODULE_FILE =
   /\.(?:ts|tsx|js|jsx|mts|mjs|cjs|json|css|scss|sass|less|md|txt|png|jpg|jpeg|gif|svg|webp|avif|ico|woff|woff2|ttf|otf|mp4|webm|mp3|wav|pdf)$/u;
-const DEV_MODULE_IMPORT = /\b(?:from\s*|import\s*\(?\s*|export\s+default\s+)["']\/[^"']+["']/gu;
+const DEV_MODULE_IMPORT =
+  /\b(?:from\s*|import\s*\(?\s*|export\s+default\s+)["'](?:\/|[A-Za-z]:[\\/])[^"']+["']/gu;
 
 function decodeOrNull(value: string): string | null {
   try {
@@ -49,7 +50,8 @@ function rewrittenSpecifier(args: {
   ) {
     return null;
   }
-  return `/@fs${target.split(sep).join("/")}${query}`;
+  const posixTarget = target.split(sep).join("/");
+  return `/@fs/${posixTarget.replace(/^\//u, "")}${query}`;
 }
 
 export function rewriteDevModuleImports(args: {

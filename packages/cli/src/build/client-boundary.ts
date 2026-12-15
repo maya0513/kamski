@@ -1,7 +1,8 @@
-import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 import type { FrameworkAlias } from "./framework-paths.ts";
 import { assertClientModule } from "./client-module-check.ts";
+import { posixPath } from "./posix-path.ts";
 
 export { assertClientModule } from "./client-module-check.ts";
 
@@ -88,11 +89,11 @@ function variantPaths(path: string): string[] {
   const parts = path.split(/[\\/]/u),
     index = Math.max(parts.lastIndexOf("src"), parts.lastIndexOf("dist"));
   if (index === -1) {
-    return [path];
+    return [posixPath(path)];
   }
   const variant = [...parts];
   variant[index] = parts[index] === "src" ? "dist" : "src";
-  return [path, variant.join(sep)];
+  return [posixPath(path), variant.join("/")];
 }
 
 function aliasReplacement(alias: readonly FrameworkAlias[], specifier: string): string | null {
@@ -107,7 +108,7 @@ function aliasReplacement(alias: readonly FrameworkAlias[], specifier: string): 
 function frameworkRoot(replacement: string): string | null {
   const parts = replacement.split(/[\\/]/u),
     index = Math.max(parts.lastIndexOf("src"), parts.lastIndexOf("dist"));
-  const root = index <= 0 ? "" : parts.slice(0, index).join(sep);
+  const root = index <= 0 ? "" : parts.slice(0, index).join("/");
   return root === "" ? null : root;
 }
 
@@ -153,11 +154,12 @@ interface PreparedBoundary {
   allowedStems: ReadonlySet<string>;
   configStem: string;
   contentStem: string;
+  endpointsDir: string;
+  generatedDir: string;
   pluginSpecifiers: ReadonlySet<string>;
   pluginStems: ReadonlySet<string>;
-  endpointsDirSep: string;
+  serverDir: string;
   serverDirReason: string;
-  serverDirSep: string;
   serverFileStem: string | null;
   serverOnly: readonly { dirSep: string; path: string; stem: string }[];
 }
@@ -167,21 +169,25 @@ const preparedByOptions = new WeakMap<ClientBoundaryOptions, PreparedBoundary>()
 function preparedBoundary(options: ClientBoundaryOptions): PreparedBoundary {
   let prepared = preparedByOptions.get(options);
   if (prepared === undefined) {
+    const root = posixPath(options.root),
+      serverDir = posixPath(options.serverAbsDir);
     prepared = {
-      allowedStems: new Set((options.allowedPaths ?? []).map((allowed) => stem(allowed))),
-      configStem: stem(join(options.root, "kamski.config.ts")),
-      contentStem: stem(join(options.root, options.contentFile)),
+      allowedStems: new Set(
+        (options.allowedPaths ?? []).map((allowed) => stem(posixPath(allowed))),
+      ),
+      configStem: stem(`${root}/kamski.config.ts`),
+      contentStem: stem(`${root}/${posixPath(options.contentFile)}`),
+      endpointsDir: posixPath(options.endpointsAbsDir),
+      generatedDir: `${root}/.kamski`,
       pluginSpecifiers: new Set(options.pluginSpecifiers),
-      pluginStems: new Set((options.pluginPaths ?? []).map((module) => stem(module))),
-      endpointsDirSep: `${options.endpointsAbsDir}${sep}`,
-      serverDirReason: `server-only modules (the "${basename(options.serverAbsDir)}/" directory) run on the server`,
-      serverDirSep: `${options.serverAbsDir}${sep}`,
-      serverFileStem: options.serverFile === null ? null : stem(options.serverFile),
-      serverOnly: (options.serverOnlyPaths ?? []).map((path) => ({
-        dirSep: `${path}${sep}`,
-        path,
-        stem: stem(path),
-      })),
+      pluginStems: new Set((options.pluginPaths ?? []).map((module) => stem(posixPath(module)))),
+      serverDir,
+      serverDirReason: `server-only modules (the "${serverDir.split("/").pop()}/" directory) run on the server`,
+      serverFileStem: options.serverFile === null ? null : stem(posixPath(options.serverFile)),
+      serverOnly: (options.serverOnlyPaths ?? []).map((path) => {
+        const normalized = posixPath(path);
+        return { dirSep: `${normalized}/`, path: normalized, stem: stem(normalized) };
+      }),
     };
     preparedByOptions.set(options, prepared);
   }
@@ -225,7 +231,7 @@ function resolvedServerOnlyReason(
   if (!resolved.includes("@kamski-js")) {
     return null;
   }
-  const normalized = resolved.split(sep).join("/");
+  const normalized = resolved;
   if (
     normalized.includes("/@kamski-js/auth/") ||
     normalized.includes("/@kamski-js/backend/") ||
@@ -301,7 +307,7 @@ function resolvedReason(
   if (serverOnly !== null) {
     return serverOnly;
   }
-  if (resolved === options.endpointsAbsDir || resolved.startsWith(prepared.endpointsDirSep)) {
+  if (resolved === prepared.endpointsDir || resolved.startsWith(`${prepared.endpointsDir}/`)) {
     return "endpoint declarations run on the server";
   }
   if (resolvedStem === prepared.serverFileStem) {
@@ -311,7 +317,7 @@ function resolvedReason(
   if (declarationReason !== null) {
     return declarationReason;
   }
-  if (resolved === options.serverAbsDir || resolved.startsWith(prepared.serverDirSep)) {
+  if (resolved === prepared.serverDir || resolved.startsWith(`${prepared.serverDir}/`)) {
     return prepared.serverDirReason;
   }
   if (resolved.endsWith(".workers.ts") || resolved.endsWith(".workers.js")) {
@@ -320,13 +326,10 @@ function resolvedReason(
   if (SERVER_ONLY_MODULE.test(resolved)) {
     return 'server-only modules ("*.server.ts") run on the server';
   }
-  const generatedDir = join(options.root, ".kamski"),
-    generatedPrefix = `${generatedDir}${sep}`;
+  const { generatedDir } = prepared,
+    generatedPrefix = `${generatedDir}/`;
   if (resolved === generatedDir || resolved.startsWith(generatedPrefix)) {
-    const generated =
-        resolved === generatedDir
-          ? ""
-          : resolved.slice(generatedPrefix.length).split(sep).join("/"),
+    const generated = resolved === generatedDir ? "" : resolved.slice(generatedPrefix.length),
       generatedStem = stem(generated);
     if (importer === generatedDir || importer.startsWith(generatedPrefix)) {
       return GENERATED_CLIENT_MODULES.has(generatedStem)
@@ -357,7 +360,9 @@ function forbiddenReason(
     return `plugin module "${bare}" is declared for the build or the server and runs outside the browser`;
   }
   const resolved = resolveImportPath(bare, importer);
-  return resolved === null ? null : resolvedReason(resolved, resolve(importer), options);
+  return resolved === null
+    ? null
+    : resolvedReason(posixPath(resolved), posixPath(resolve(importer)), options);
 }
 
 export function assertClientImport(args: {

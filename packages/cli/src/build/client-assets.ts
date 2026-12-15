@@ -22,6 +22,7 @@ import {
   type LoaderEntryOptions,
 } from "./entry-sources.ts";
 import type { BackendInputs } from "./backend-inputs.ts";
+import { posixPath } from "./posix-path.ts";
 import { frameworkModuleSideEffects, type FrameworkAlias } from "./framework-paths.ts";
 import { declaredPluginModules } from "./plugin-outputs.ts";
 import type { GeneratedPageMessages } from "./i18n-messages.ts";
@@ -40,7 +41,7 @@ export function appClientBoundary(
     pluginPaths: plugins.paths,
     pluginSpecifiers: plugins.specifiers,
     root,
-    serverAbsDir: join(root, config.serverDir),
+    serverAbsDir: posixPath(join(root, config.serverDir)),
     serverFile: backendInputs.serverFile,
   };
 }
