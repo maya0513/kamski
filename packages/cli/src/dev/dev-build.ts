@@ -46,7 +46,11 @@ function devSitemapPaths(args: {
     (candidate) => args.mod.pageDeclarations[candidate.pattern]?.render === "static",
   )) {
     const unlocalized = route.pattern.includes("[")
-      ? [...new Set((args.staticPaths[route.pattern] ?? []).map((entry) => entry.path))]
+      ? [
+          ...new Set(
+            (args.staticPaths[route.pattern] as { path: string }[]).map((entry) => entry.path),
+          ),
+        ]
       : [route.pattern];
     for (const path of unlocalized) {
       for (const locale of locales) {

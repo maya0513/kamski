@@ -63,12 +63,6 @@ function pluginBuildEntrySource(root: string, plugins: readonly BuildPluginDecla
   return `${lines.join("\n")}\n`;
 }
 
-function isPluginBuildModule(value: unknown): value is { plugins: unknown[] } {
-  return (
-    typeof value === "object" && value !== null && Array.isArray(Reflect.get(value, "plugins"))
-  );
-}
-
 let pluginBuildLoads = 0;
 
 async function loadBuildPlugins(args: {
@@ -85,10 +79,7 @@ async function loadBuildPlugins(args: {
   pluginBuildLoads += 1;
   const url = pathToFileURL(join(outDir, "entry-plugin-build.js")).href,
     loaded: unknown = await import(`${url}?t=${args.cacheBust ?? pluginBuildLoads}`);
-  if (!isPluginBuildModule(loaded)) {
-    throw new Error("kamski plugin: the plugin build entry produced an invalid module");
-  }
-  return loaded.plugins;
+  return (loaded as { plugins: unknown[] }).plugins;
 }
 
 async function produceOutput(

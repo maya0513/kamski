@@ -132,6 +132,8 @@ describe("plugin dev server", () => {
     await mkdir(join(app, "lib"), { recursive: true });
     await mkdir(join(app, "routes/blog"), { recursive: true });
     await mkdir(join(app, "messages"), { recursive: true });
+    await mkdir(join(app, "public"), { recursive: true });
+    await writeFile(join(app, "public/style.css"), "body {}\n");
     await writeFile(join(app, "messages/en.ts"), "export default {};\n");
     await writeFile(join(app, "messages/ja.ts"), "export default {};\n");
     await writeFile(
@@ -197,6 +199,26 @@ describe("plugin dev server", () => {
         export default function Post(props: { params: { slug: string } }) {
           return <p>post {props.params.slug}</p>;
         }
+      `,
+    );
+    await mkdir(join(app, "feeds"), { recursive: true });
+    await writeFile(
+      join(app, "feeds/blog.ts"),
+      `
+        import { defineFeed } from "@kamski-js/frontend";
+        export default defineFeed(
+          {
+            description: "plugin dev posts",
+            language: "en",
+            link: "https://example.com",
+            path: "/blog.xml",
+            title: "plugin dev blog",
+          },
+          async () => {
+            await Promise.resolve();
+            return [{ link: "/blog/hello", title: "hello" }];
+          },
+        );
       `,
     );
     const server = await startDevServer(app, { port: 0 });

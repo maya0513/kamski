@@ -1,10 +1,11 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig } from "@kamski-js/frontend/internal";
 import { publicFilePathname } from "../src/build/build-helpers.ts";
 import { assertClientImport } from "../src/build/client-boundary.ts";
+import { writeServerEntry } from "../src/build/build-outputs.ts";
 import { frameworkAlias, frameworkEntries } from "../src/build/framework-paths.ts";
 import { hooksSource, middlewareLines, pluginServerLines } from "../src/build/generated-sources.ts";
 import {
@@ -107,6 +108,48 @@ describe("plugin server entry generation", () => {
     ]);
     expect(hooksSource(false, true)[0]).toContain(", null);");
     expect(hooksSource(true, true)[0]).toContain("serverDeclaration.hooks");
+  });
+});
+
+describe("plugin server entry writing", () => {
+  it("resolves relative and package server modules into the generated entry", async () => {
+    const root = await pluginApp({}),
+      entry = await writeServerEntry({
+        backendInputs: {
+          backend: null,
+          endpointsAbsDir: join(root, "endpoints"),
+          endpointsFiles: [],
+          serverFile: null,
+        },
+        config: resolveConfig({
+          plugins: [
+            { name: "local", server: { module: "./lib/server.ts", options: { on: true } } },
+            { name: "pkg", server: { export: "server", module: "@acme/pkg/server" } },
+            { build: { module: "./lib/build.ts" }, name: "build-only" },
+          ],
+        }),
+        feedsFiles: [],
+        framework: { index: "/fw/index.ts", internal: "/fw/internal.ts", markdown: "/fw/md.ts" },
+        islandFiles: [],
+        islandsAbs: join(root, "islands"),
+        manifest: {
+          appFile: null,
+          errorFile: null,
+          layouts: [],
+          middlewareFiles: [],
+          notfoundFile: null,
+          routes: [],
+        },
+        openapi: null,
+        pages: [],
+        root,
+        workDir: join(root, ".kamski"),
+      }),
+      source = await readFile(entry, "utf8");
+    expect(source).toContain(`import plugin0 from ${JSON.stringify(join(root, "lib/server.ts"))};`);
+    expect(source).toContain('import { server as plugin1 } from "@acme/pkg/server";');
+    expect(source).toContain('resolveServerPlugin("local", plugin0, {"on":true})');
+    expect(source).toContain('resolveServerPlugin("pkg", plugin1, undefined)');
   });
 });
 
