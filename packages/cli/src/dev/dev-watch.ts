@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
-import { basename, extname, join, relative, sep } from "node:path";
+import { extname, join, relative, sep } from "node:path";
 import { isSkippedScanDirectory, scanFilesSkipping } from "../build/build-helpers.ts";
 import type { DevContext } from "./dev-context.ts";
 
@@ -87,7 +87,7 @@ export type WatchChangeKind = "hmr" | "structural";
 
 function isClientGraphFile(ctx: DevContext, rel: string, file: string): boolean {
   const { config } = ctx,
-    base = basename(rel),
+    base = rel.slice(rel.lastIndexOf("/") + 1),
     excludedDirs = [
       config.endpointsDir,
       config.feedsDir,
@@ -95,7 +95,7 @@ function isClientGraphFile(ctx: DevContext, rel: string, file: string): boolean 
       ...(config.i18n === undefined ? [] : [config.i18n.messagesDir]),
       ...ctx.contentDirs,
     ];
-  if (base.startsWith("_") || excludedDirs.some((dir) => rel.startsWith(`${dir}${sep}`))) {
+  if (base.startsWith("_") || excludedDirs.some((dir) => rel.startsWith(`${dir}/`))) {
     return false;
   }
   const modules = ctx.vite?.moduleGraph.getModulesByFile(file);
@@ -110,9 +110,8 @@ function isDeclarationChange(ctx: DevContext, rel: string): boolean {
   ) {
     return true;
   }
-  const normalized = rel.split(sep).join("/");
   return (ctx.config.plugins ?? []).some((plugin) =>
-    [plugin.build, plugin.server].some((ref) => ref?.module === `./${normalized}`),
+    [plugin.build, plugin.server].some((ref) => ref?.module === `./${rel}`),
   );
 }
 
@@ -121,17 +120,17 @@ export function watchChangeKind(
   event: string,
   file: string,
 ): WatchChangeKind | null {
-  const rel = relative(ctx.root, file);
-  if (rel === "" || rel.startsWith(`..${sep}`) || rel === "..") {
+  const rel = relative(ctx.root, file).split(sep).join("/");
+  if (rel === "" || rel.startsWith("../") || rel === "..") {
     return null;
   }
   const dirs = conventionDirs(ctx);
   if (dirs.includes(rel)) {
     return event === "addDir" ? null : "structural";
   }
-  const parts = rel.split(sep);
+  const parts = rel.split("/");
   for (let depth = 1; depth < parts.length; depth += 1) {
-    if (isSkippedScanDirectory(parts.slice(0, depth).join(sep), ctx.config)) {
+    if (isSkippedScanDirectory(parts.slice(0, depth).join("/"), ctx.config)) {
       return null;
     }
   }
@@ -139,16 +138,16 @@ export function watchChangeKind(
     return null;
   }
   if (event === "unlinkDir") {
-    return dirs.some((dir) => rel.startsWith(`${dir}${sep}`)) ? "structural" : null;
+    return dirs.some((dir) => rel.startsWith(`${dir}/`)) ? "structural" : null;
   }
   if (isDeclarationChange(ctx, rel)) {
     return "structural";
   }
-  const inConventionDir = dirs.some((dir) => rel.startsWith(`${dir}${sep}`));
+  const inConventionDir = dirs.some((dir) => rel.startsWith(`${dir}/`));
   if (!inConventionDir && !SOURCE_EXTENSIONS.has(extname(rel))) {
     return null;
   }
-  if (event === "change" && rel.startsWith(`${ctx.config.islandsDir}${sep}`)) {
+  if (event === "change" && rel.startsWith(`${ctx.config.islandsDir}/`)) {
     return "hmr";
   }
   if (event === "change" && isClientGraphFile(ctx, rel, file)) {

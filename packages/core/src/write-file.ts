@@ -1,5 +1,5 @@
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, relative } from "node:path";
+import { dirname, relative, sep } from "node:path";
 
 export async function writeFileWithDirs(file: string, content: string | Uint8Array): Promise<void> {
   const bytes = typeof content === "string" ? Buffer.from(content) : Buffer.from(content);
@@ -16,9 +16,13 @@ export async function copyFileWithDirs(from: string, to: string): Promise<void> 
   await copyFile(from, to);
 }
 
+function recordedPath(root: string, target: string): string {
+  return relative(root, target).split(sep).join("/");
+}
+
 export function recordWritten(written: string[], root: string, targets: readonly string[]): void {
   for (const target of targets) {
-    written.push(relative(root, target));
+    written.push(recordedPath(root, target));
   }
 }
 
@@ -29,7 +33,7 @@ export async function writeTrackedFile(args: {
   written?: string[] | undefined;
 }): Promise<string> {
   await writeFileWithDirs(args.target, args.content);
-  const recorded = relative(args.root, args.target);
+  const recorded = recordedPath(args.root, args.target);
   args.written?.push(recorded);
   return recorded;
 }

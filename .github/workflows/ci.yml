@@ -40,6 +40,27 @@ jobs:
       - name: Test with coverage
         run: pnpm run test
 
+  # Windows での開発環境確認。パッケージのゲートだけを回し、bash 前提の
+  # dogfooding スモークは対象にしない。
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Pack all packages
+        run: pnpm run build
+      - name: Lint, format and type check
+        run: pnpm run check
+      - name: Typecheck all packages with raw tsc
+        run: pnpm run typecheck
+      - name: Test with coverage
+        run: pnpm run test
+
   # ドッグフーディング用アプリは、フレームワークを使う側の回帰ゲートとして別ジョブで回す。
   dogfooding:
     runs-on: ubuntu-latest

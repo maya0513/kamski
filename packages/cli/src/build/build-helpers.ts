@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { readFile, readdir, stat } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { join } from "node:path";
 import {
   islandNameFromFile,
   type KamskiConfig,
@@ -36,7 +36,7 @@ export function isSkippedScanDirectory(
   relDir: string,
   config: Pick<KamskiConfig, "outDir" | "publicDir">,
 ): boolean {
-  const name = relDir.slice(relDir.lastIndexOf(sep) + 1);
+  const name = relDir.slice(relDir.lastIndexOf("/") + 1);
   return (
     name.startsWith(".") ||
     SKIPPED_SCAN_DIR_NAMES.has(name) ||
@@ -57,7 +57,7 @@ async function scanInto(
   const entries = await readdir(dir, { withFileTypes: true }),
     groups = await Promise.all(
       entries.map(async (entry): Promise<string[]> => {
-        const rel = prefix === "" ? entry.name : join(prefix, entry.name);
+        const rel = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
         if (!entry.isDirectory()) {
           return [rel];
         }
