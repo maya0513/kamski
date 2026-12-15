@@ -1,7 +1,7 @@
 import type { KamskiConfig } from "../config.ts";
 import { renderDocument } from "../render/render.ts";
 import { streamDocumentResponse } from "../render/stream-document.ts";
-import type { Middleware } from "./middleware.ts";
+export { applyMiddleware } from "./middleware.ts";
 import { effectiveNavigation, navigationSpread, type NavigationKind } from "./navigation.ts";
 import { contentSecurityPolicy, generateCspNonce } from "./csp.ts";
 import { htmlHeaders, redirectHeaders, textHeaders } from "./security-headers.ts";
@@ -170,25 +170,4 @@ export function outcomeToResponse(
     return notFoundResponse(options);
   }
   return null;
-}
-
-export async function applyMiddleware(
-  middleware: Middleware,
-  request: Request,
-  run: () => Promise<Response>,
-): Promise<Response> {
-  const state: { pending?: Promise<Response> } = {};
-  const next = async (): Promise<Response> => {
-    state.pending ??= (async (): Promise<Response> => {
-      const response = await run();
-      return new Response(response.body, response);
-    })();
-    const response = await state.pending;
-    return response;
-  };
-  const answered: unknown = await middleware(request, next);
-  if (!(answered instanceof Response)) {
-    throw new TypeError("middleware must return a Response");
-  }
-  return answered;
 }

@@ -69,3 +69,20 @@ export {
   parseHeadersFile,
   type StaticHeaderRule,
 } from "../routing/security-headers.ts";
+export {
+  assertBuildPluginContribution,
+  assertServerPluginContribution,
+  composePluginHooks,
+  composePluginMiddleware,
+  resolveBuildPlugin,
+  resolveServerPlugin,
+} from "../plugin-contribution.ts";
+export type {
+  PluginBuildContext,
+  PluginBuildContribution,
+  PluginBuildOutput,
+  PluginDeclaration,
+  PluginModuleRef,
+  PluginOptions,
+  PluginServerContribution,
+} from "../plugin.ts";

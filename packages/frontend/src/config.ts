@@ -2,6 +2,7 @@ import type { OpenApiOptions } from "@kamski-js/core";
 import { isRecord } from "@kamski-js/core/internal";
 import { validateCloudflare } from "./config-cloudflare.ts";
 import { validateCspConfig, type CspConfig } from "./routing/csp.ts";
+import { validatePlugins, type PluginDeclaration } from "./plugin.ts";
 import {
   canonicalLocaleTag,
   validateI18nConfig,
@@ -38,6 +39,7 @@ export interface KamskiConfig {
     crons?: string[];
   };
   i18n?: ResolvedI18nConfig;
+  plugins?: PluginDeclaration[];
 }
 
 export type KamskiConfigInput = Omit<Partial<KamskiConfig>, "i18n"> & { i18n?: I18nConfig };
@@ -96,6 +98,7 @@ const CONFIG_KEYS = new Set([
   "openapi",
   "cloudflare",
   "i18n",
+  "plugins",
 ]);
 
 export function defineConfig(partial?: KamskiConfigInput): KamskiConfig {
@@ -318,6 +321,16 @@ export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
   }
   if (merged.cloudflare !== undefined) {
     merged.cloudflare = validateCloudflare(merged.cloudflare);
+  }
+  if (merged.plugins !== undefined) {
+    merged.plugins = validatePlugins(merged.plugins, [
+      merged.routesDir,
+      merged.islandsDir,
+      merged.endpointsDir,
+      merged.feedsDir,
+      merged.publicDir,
+      merged.outDir,
+    ]);
   }
   if (i18nInput !== undefined) {
     merged.i18n = validateI18nConfig(i18nInput, canonicalLang);

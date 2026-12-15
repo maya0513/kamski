@@ -171,3 +171,17 @@ export {
 } from "./routing/manifest.ts";
 export { defineMiddleware, type Middleware } from "./routing/middleware.ts";
 export { defineServer, type ServerDeclaration } from "./server-declaration.ts";
+export {
+  defineBuildPlugin,
+  definePlugin,
+  defineServerPlugin,
+  type PluginBuildContext,
+  type PluginBuildContribution,
+  type PluginBuildOutput,
+  type PluginBuildPlugin,
+  type PluginDeclaration,
+  type PluginModuleRef,
+  type PluginOptions,
+  type PluginServerContribution,
+  type PluginServerPlugin,
+} from "./plugin.ts";
