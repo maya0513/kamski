@@ -2,7 +2,6 @@
   "name": "kamski-workspace",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.28.0",
   "scripts": {
     "build": "pnpm --filter @kamski-js/validation exec vp pack && pnpm --filter @kamski-js/core exec vp pack && pnpm --filter @kamski-js/stores exec vp pack && pnpm --filter @kamski-js/content exec vp pack && pnpm --filter @kamski-js/i18n exec vp pack && pnpm --filter @kamski-js/images exec vp pack && pnpm --filter @kamski-js/backend exec vp pack && pnpm --filter @kamski-js/frontend exec vp pack && pnpm --filter @kamski-js/auth exec vp pack && pnpm --filter @kamski-js/cli exec vp pack",
     "check": "pnpm --filter @kamski-js/validation exec vp check && pnpm --filter @kamski-js/core exec vp check && pnpm --filter @kamski-js/stores exec vp check && pnpm --filter @kamski-js/content exec vp check && pnpm --filter @kamski-js/i18n exec vp check && pnpm --filter @kamski-js/images exec vp check && pnpm --filter @kamski-js/auth exec vp check && pnpm --filter @kamski-js/backend exec vp check && pnpm --filter @kamski-js/frontend exec vp check && pnpm --filter @kamski-js/cli exec vp check",
@@ -10,6 +9,16 @@
     "test": "pnpm --filter @kamski-js/validation exec vp test --coverage && pnpm --filter @kamski-js/core exec vp test --coverage && pnpm --filter @kamski-js/stores exec vp test --coverage && pnpm --filter @kamski-js/content exec vp test --coverage && pnpm --filter @kamski-js/i18n exec vp test --coverage && pnpm --filter @kamski-js/images exec vp test --coverage && pnpm --filter @kamski-js/auth exec vp test --coverage && pnpm --filter @kamski-js/backend exec vp test --coverage && pnpm --filter @kamski-js/frontend exec vp test --coverage && pnpm --filter @kamski-js/cli exec vp test --coverage",
     "bench": "pnpm --filter @kamski-js/validation exec vp run bench && pnpm --filter @kamski-js/stores exec vp run bench && pnpm --filter @kamski-js/auth exec vp run bench && pnpm --filter @kamski-js/backend exec vp run bench && pnpm --filter @kamski-js/frontend exec vp run bench && pnpm --filter @kamski-js/cli exec vp run bench",
     "test:browser": "pnpm --filter @kamski-dogfooding/browser-tests run test",
-    "check:mutator-accepted": "node tools/check-mutator-accepted.ts"
-  }
+    "check:mutator-accepted": "node tools/check-mutator-accepted.ts",
+    "perf:mitata": "node tools/perf/mitata.ts",
+    "perf:browser": "node tools/perf/browser.ts",
+    "perf:http": "node tools/perf/http.ts",
+    "perf:build": "node tools/perf/build.ts",
+    "perf:bundle": "node tools/perf/bundle.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "autocannon": "^9.0.0"
+  },
+  "packageManager": "pnpm@12.28.0"
 }
