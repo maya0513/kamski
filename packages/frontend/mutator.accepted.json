@@ -25,7 +25,7 @@
   },
   "1aztnd8xgw2": {
     "reason": "等価: サニタイザが変える入力はすべて事前判定にも一致するため、常時実行しても出力は同じ",
-    "where": "src/render/markdown.ts:50:16 UNSAFE_HTML.test(parsed) -> true"
+    "where": "src/render/markdown.ts:95:16 UNSAFE_HTML.test(parsed) -> true"
   },
   "1azxzgp3poe": {
     "reason": "等価: prefetch の catch の戻り値は使われないため null と undefined は観測できない",
