@@ -55,8 +55,13 @@ function canonical(value: unknown): string {
   return JSON.stringify(value) ?? "undefined";
 }
 
+const appSpecificDevDependencies: Record<string, readonly string[]> = {
+  articles: ["@expo-google-fonts/zen-kaku-gothic-new"],
+};
+
 interface AppPackage {
   dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
   name?: string;
   scripts?: Record<string, string>;
   [key: string]: unknown;
@@ -85,6 +90,9 @@ for (const app of apps) {
     }
   }
   delete pkg.name;
+  for (const dependency of appSpecificDevDependencies[app] ?? []) {
+    delete pkg.devDependencies?.[dependency];
+  }
   if (sharedDependencies === undefined) {
     sharedDependencies = { ...pkg.dependencies };
   } else {
