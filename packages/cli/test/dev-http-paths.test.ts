@@ -197,7 +197,9 @@ describe("createRequestHandler error page details", () => {
       expect(res.status).toBe(500);
       const html = await res.text();
       expect(html).toContain("dev-error-body");
-      expect(html).toContain(`src="/@fs/${join(workDir, "internal", "entry-client.tsx")}"`);
+      expect(html).toContain(
+        `src="/@fs/${join(workDir, "internal", "entry-client.tsx").split("\\").join("/").replace(/^\//u, "")}"`,
+      );
       expect(html).not.toContain('src="/assets/client.js"');
       expect(calls).toEqual(["/live", "/500"]);
     } finally {
