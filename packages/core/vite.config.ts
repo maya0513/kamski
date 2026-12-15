@@ -33,6 +33,18 @@ export default defineConfig({
       files: ["src/lifecycle.ts", "src/env-declaration.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
+        "typescript/promise-function-async": "off",
+      },
+    },
+    {
+      // The memory object store is a synchronous implementation of the async store contract, and the file store walks directories sequentially.
+      files: ["src/storage.ts", "src/storage-node.ts"],
+      rules: {
+        "require-await": "off",
+        "typescript/require-await": "off",
+        "typescript/promise-function-async": "off",
+        "no-await-in-loop": "off",
+        "init-declarations": "off",
       },
     },
     {

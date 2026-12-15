@@ -92,7 +92,7 @@ export {
 } from "./sse.ts";
 export type { SseEvent, SseStream, TypedSseOptions } from "./sse.ts";
 export { createD1RateLimitStore, createD1SessionStore } from "./d1.ts";
-export { d1Binding, kvBinding, type KvNamespaceLike } from "@kamski-js/core";
+export { d1Binding, kvBinding, r2Binding, type KvNamespaceLike } from "@kamski-js/core";
 export type {
   D1AllResult,
   D1BatchResult,
@@ -211,4 +211,21 @@ export {
   type NumberEnvVarOptions,
   type ResolvedEnv,
   type StringEnvVarOptions,
+} from "@kamski-js/core";
+export {
+  createMemoryObjectStore,
+  createR2ObjectStore,
+  defineDeferredObjectStore,
+  type DeferredObjectStore,
+  type ListObjectsOptions,
+  type ListObjectsResult,
+  type ObjectBodyInput,
+  type ObjectStore,
+  type PutObjectOptions,
+  type R2BucketLike,
+  type R2ListResultLike,
+  type R2ObjectBodyLike,
+  type R2ObjectLike,
+  type StoredBody,
+  type StoredObject,
 } from "@kamski-js/core";

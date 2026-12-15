@@ -6,7 +6,7 @@ export default defineConfig({
   lang: "en",
   site: "https://photodesk.example",
   swapNavigation: true,
-  cloudflare: { d1Bindings: ["DB"] },
+  cloudflare: { d1Bindings: ["DB"], r2Bindings: ["PHOTOS"] },
   csp: false,
   images: { quality: 80, widths: [320, 640, 960] },
   maxBodyBytes: 10_000_000,

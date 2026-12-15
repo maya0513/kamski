@@ -1,0 +1,16 @@
+import {
+  createR2ObjectStore,
+  defineDeferredObjectStore,
+  r2Binding,
+  type ObjectStore,
+} from "@kamski-js/backend";
+
+const deferred = defineDeferredObjectStore((env) => createR2ObjectStore(r2Binding(env, "PHOTOS")));
+
+export function bindPhotoEnv(env: unknown): void {
+  deferred.bind(env);
+}
+
+export function createPhotoStore(): ObjectStore {
+  return deferred.store;
+}

@@ -69,7 +69,7 @@ export type {
   D1PreparedStatementLike,
   D1Value,
 } from "./d1.ts";
-export { d1Binding, kvBinding, type KvNamespaceLike } from "./bindings.ts";
+export { d1Binding, kvBinding, r2Binding, type KvNamespaceLike } from "./bindings.ts";
 export type { OpenApiOptions } from "./openapi-options.ts";
 export type { BodyFieldShape } from "./body-field-shape.ts";
 export {
@@ -133,3 +133,20 @@ export {
   type ResolvedEnv,
   type StringEnvVarOptions,
 } from "./env-declaration.ts";
+export {
+  createMemoryObjectStore,
+  createR2ObjectStore,
+  defineDeferredObjectStore,
+  type DeferredObjectStore,
+  type ListObjectsOptions,
+  type ListObjectsResult,
+  type ObjectBodyInput,
+  type ObjectStore,
+  type PutObjectOptions,
+  type R2BucketLike,
+  type R2ListResultLike,
+  type R2ObjectBodyLike,
+  type R2ObjectLike,
+  type StoredBody,
+  type StoredObject,
+} from "./storage.ts";

@@ -208,7 +208,7 @@ describe("resolveConfig cloudflare", () => {
       "cloudflare.d1Bindings contains a duplicate: DB",
     );
     expect(() => resolveConfig({ cloudflare: { d1Bindings: ["DB"], kvBindings: ["DB"] } })).toThrow(
-      "cloudflare.d1Bindings contains a name also declared in cloudflare.kvBindings: DB",
+      "cloudflare.d1Bindings contains a name also declared in another cloudflare binding list: DB",
     );
   });
 });

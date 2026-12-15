@@ -6,6 +6,7 @@ import { buildRuntimeApp } from "./built-app.ts";
 import { createStaticResolver } from "./static-files.ts";
 
 export type { ServerHandle } from "@kamski-js/core/node";
+export { createFileObjectStore, type FileObjectStoreOptions } from "@kamski-js/core/node";
 
 export type RuntimeServer = ServerHandle;
 

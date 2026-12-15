@@ -25,9 +25,10 @@ export default defineEndpoint(
         { headers: { "content-type": "image/svg+xml; charset=utf-8" }, status: 404 },
       );
     }
-    const photo = ctx.photoBytes.get(post.id);
-    if (photo !== undefined) {
-      const thumbnail = await makeThumbnail(photo.bytes, photo.format, post.thumbnailWidth);
+    const photo = await ctx.photos.get(`photos/${post.id}`);
+    if (photo !== null) {
+      const format = photo.object.metadata.format === "jpeg" ? "jpeg" : "png";
+      const thumbnail = await makeThumbnail(await photo.bytes(), format, post.thumbnailWidth);
       if (thumbnail !== null) {
         return new Response(thumbnail as BodyInit, {
           headers: {

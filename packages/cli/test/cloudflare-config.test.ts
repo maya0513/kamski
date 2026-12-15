@@ -22,6 +22,7 @@ describe("generated cf config sources", () => {
       entrypoint: "worker.ts",
       kvBindings: [],
       name: "app",
+      r2Bindings: [],
     });
     expect(
       cloudflareWorkerDeclaration({ d1Bindings: ["DB"], kvBindings: ["PAGE_CACHE"], name: "app" }),
@@ -73,6 +74,20 @@ describe("generated cf config sources", () => {
     expect(source).toContain("\t\t\tDB: bindings.d1(),");
     expect(cloudflareConfigSource(cloudflareWorkerDeclaration({ name: "app" }))).not.toContain(
       "bindings.d1()",
+    );
+  });
+
+  it("declares r2 bindings in both config formats only when configured", () => {
+    const declaration = cloudflareWorkerDeclaration({ name: "app", r2Bindings: ["PHOTOS"] });
+    expect(cloudflareConfigSource(declaration)).toContain("\t\t\tPHOTOS: bindings.r2(),");
+    const parsed: unknown = JSON.parse(
+      wranglerJsoncSource(declaration).slice(wranglerJsoncSource(declaration).indexOf("{")),
+    );
+    expect(parsed).toMatchObject({
+      r2_buckets: [{ binding: "PHOTOS", bucket_name: "app-photos" }],
+    });
+    expect(cloudflareConfigSource(cloudflareWorkerDeclaration({ name: "app" }))).not.toContain(
+      "bindings.r2()",
     );
   });
 

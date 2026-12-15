@@ -34,7 +34,7 @@ export default defineEndpoint(
     if (photo === null) {
       return json(400, { error: "unreadable_image", field: "photo" });
     }
-    const post = recordPost(
+    const post = await recordPost(
       ctx,
       {
         batchId: null,

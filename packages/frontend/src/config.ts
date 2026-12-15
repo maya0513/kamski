@@ -29,7 +29,7 @@ export interface KamskiConfig {
   requiredAssets?: string[];
   csp?: CspConfig;
   openapi?: OpenApiOptions & { file?: string };
-  cloudflare?: { kvBindings?: string[]; d1Bindings?: string[] };
+  cloudflare?: { kvBindings?: string[]; d1Bindings?: string[]; r2Bindings?: string[] };
   i18n?: ResolvedI18nConfig;
 }
 
@@ -65,7 +65,7 @@ const PATH_KEYS = [...DIR_KEYS, "serverFile", "contentFile"] as const;
 
 const IMAGE_KEYS = new Set(["widths", "quality", "transformer"]);
 const OPENAPI_KEYS = new Set(["title", "version", "file"]);
-const CLOUDFLARE_KEYS = new Set(["kvBindings", "d1Bindings"]);
+const CLOUDFLARE_KEYS = new Set(["kvBindings", "d1Bindings", "r2Bindings"]);
 const RESERVED_BINDING_NAMES = new Set(["ASSETS", "__proto__", "constructor", "prototype"]);
 
 const CONFIG_KEYS = new Set([
@@ -207,7 +207,7 @@ function validateOpenApi(value: unknown): NonNullable<KamskiConfig["openapi"]> {
 }
 
 function validateBindingNames(
-  label: "kvBindings" | "d1Bindings",
+  label: "kvBindings" | "d1Bindings" | "r2Bindings",
   names: readonly string[] | undefined,
   taken: ReadonlySet<string>,
 ): Set<string> {
@@ -231,7 +231,7 @@ function validateBindingNames(
     }
     if (taken.has(name)) {
       throw new Error(
-        `kamski config: cloudflare.${label} contains a name also declared in cloudflare.kvBindings: ${name}`,
+        `kamski config: cloudflare.${label} contains a name also declared in another cloudflare binding list: ${name}`,
       );
     }
     seen.add(name);
@@ -243,8 +243,9 @@ function validateCloudflare(value: unknown): NonNullable<KamskiConfig["cloudflar
   assertRecord("cloudflare", value);
   const cloudflare = { ...value } as NonNullable<KamskiConfig["cloudflare"]>;
   assertKnownKeys("cloudflare.", cloudflare, CLOUDFLARE_KEYS);
-  const kvNames = validateBindingNames("kvBindings", cloudflare.kvBindings, new Set());
-  validateBindingNames("d1Bindings", cloudflare.d1Bindings, kvNames);
+  const kvNames = validateBindingNames("kvBindings", cloudflare.kvBindings, new Set()),
+    d1Names = validateBindingNames("d1Bindings", cloudflare.d1Bindings, kvNames);
+  validateBindingNames("r2Bindings", cloudflare.r2Bindings, new Set([...kvNames, ...d1Names]));
   return cloudflare;
 }
 

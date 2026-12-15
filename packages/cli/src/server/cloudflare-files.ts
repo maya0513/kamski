@@ -140,6 +140,7 @@ export async function writeCloudflareOutput(args: {
     declaration = cloudflareWorkerDeclaration({
       d1Bindings: args.config.cloudflare?.d1Bindings,
       kvBindings: args.config.cloudflare?.kvBindings,
+      r2Bindings: args.config.cloudflare?.r2Bindings,
       name,
     }),
     configSource = cloudflareConfigSource(declaration),

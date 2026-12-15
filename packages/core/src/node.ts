@@ -14,3 +14,4 @@ export {
   writeFileWithDirs,
   writeTrackedFile,
 } from "./write-file.ts";
+export { createFileObjectStore, type FileObjectStoreOptions } from "./storage-node.ts";

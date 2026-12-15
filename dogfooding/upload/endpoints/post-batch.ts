@@ -67,8 +67,9 @@ export default defineEndpoint(
     }
     const batchId = `batch-${ctx.counters.nextBatchSeq}`;
     ctx.counters.nextBatchSeq += 1;
-    const posts = photos.map((photo, index) =>
-      recordPost(
+    const posts = await Promise.all(
+      photos.map((photo, index) =>
+        recordPost(
         ctx,
         {
           batchId,
@@ -83,6 +84,7 @@ export default defineEndpoint(
         (read[index] as { info: ImageInfo }).info,
         (read[index] as { bytes: Uint8Array }).bytes,
         session.data.name,
+        ),
       ),
     );
     return { batchId, count: posts.length, posts: posts.map(postReceipt), totalBytes };

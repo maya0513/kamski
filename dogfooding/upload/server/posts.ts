@@ -19,14 +19,14 @@ export interface NewPostFields {
   title: string;
 }
 
-export function recordPost(
+export async function recordPost(
   ctx: Readonly<AppCtx>,
   fields: NewPostFields,
   photo: PhotoFile,
   info: ImageInfo,
   bytes: Uint8Array,
   submittedBy: string,
-): PhotoPost {
+): Promise<PhotoPost> {
   const post: PhotoPost = {
     ...fields,
     height: info.height,
@@ -42,7 +42,10 @@ export function recordPost(
     width: info.width,
   };
   ctx.counters.nextPostSeq += 1;
-  ctx.photoBytes.set(post.id, { bytes, format: info.format });
+  await ctx.photos.put(`photos/${post.id}`, bytes, {
+    contentType: photo.type,
+    metadata: { format: info.format },
+  });
   ctx.posts.push(post);
   return post;
 }

@@ -1,12 +1,14 @@
 import { defineServer } from "@kamski-js/frontend";
 import {
   createMemoryRateLimitStore,
+  type ObjectStore,
   type RateLimitStore,
   type SessionManager,
 } from "@kamski-js/backend";
 import { seedPosts, users, type PhotoPost, type User } from "./server/data.ts";
 import { verifyCredentialPassword } from "./server/passwords.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";
+import { bindPhotoEnv, createPhotoStore } from "./server/storage.ts";
 
 export interface AppCtx {
   rateLimitStore: RateLimitStore;
@@ -14,16 +16,17 @@ export interface AppCtx {
   users: User[];
   verifyPassword(user: User | undefined, password: string): Promise<boolean>;
   posts: PhotoPost[];
-  photoBytes: Map<string, { bytes: Uint8Array; format: "jpeg" | "png" }>;
+  photos: ObjectStore;
   counters: { nextBatchSeq: number; nextPostSeq: number };
 }
 
 export function createCtx(env?: unknown): AppCtx {
   bindSessionEnv(env);
+  bindPhotoEnv(env);
   return {
     rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
     counters: { nextBatchSeq: 1, nextPostSeq: seedPosts.length + 1 },
-    photoBytes: new Map(),
+    photos: createPhotoStore(),
     posts: seedPosts.map((post) => ({ ...post })),
     sessions,
     users: users.map((user) => ({ ...user })),

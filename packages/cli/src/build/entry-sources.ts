@@ -132,6 +132,7 @@ export interface CloudflareWorkerDeclaration {
   d1Bindings: string[];
   entrypoint: string;
   kvBindings: string[];
+  r2Bindings: string[];
   name: string;
 }
 
@@ -139,6 +140,7 @@ export function cloudflareWorkerDeclaration(args: {
   name: string;
   kvBindings?: string[] | undefined;
   d1Bindings?: string[] | undefined;
+  r2Bindings?: string[] | undefined;
 }): CloudflareWorkerDeclaration {
   return {
     assets: {
@@ -151,6 +153,7 @@ export function cloudflareWorkerDeclaration(args: {
     d1Bindings: [...(args.d1Bindings ?? [])],
     entrypoint: "worker.ts",
     kvBindings: [...(args.kvBindings ?? [])],
+    r2Bindings: [...(args.r2Bindings ?? [])],
     name: args.name,
   };
 }
@@ -173,6 +176,7 @@ export function cloudflareConfigSource(declaration: CloudflareWorkerDeclaration)
     `\t\t\t${declaration.assets.binding}: bindings.assets(),`,
     ...declaration.kvBindings.map((name) => `\t\t\t${name}: bindings.kv(),`),
     ...declaration.d1Bindings.map((name) => `\t\t\t${name}: bindings.d1(),`),
+    ...declaration.r2Bindings.map((name) => `\t\t\t${name}: bindings.r2(),`),
     "\t\t},",
     "\t},",
     "});",
@@ -237,6 +241,7 @@ function assertWranglerRepresentable(declaration: CloudflareWorkerDeclaration): 
     declaration.assets.binding,
     ...declaration.kvBindings,
     ...declaration.d1Bindings,
+    ...declaration.r2Bindings,
   ];
   if (bindingNames.some((name) => !/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name))) {
     problems.push(
@@ -270,6 +275,12 @@ export function wranglerJsoncSource(declaration: CloudflareWorkerDeclaration): s
     config.kv_namespaces = declaration.kvBindings.map((binding) => ({
       binding,
       id: `${declaration.name}-${binding.toLowerCase().replaceAll("_", "-")}`,
+    }));
+  }
+  if (declaration.r2Bindings.length > 0) {
+    config.r2_buckets = declaration.r2Bindings.map((binding) => ({
+      binding,
+      bucket_name: `${declaration.name}-${binding.toLowerCase().replaceAll("_", "-")}`,
     }));
   }
   if (declaration.d1Bindings.length > 0) {

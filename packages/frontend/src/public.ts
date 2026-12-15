@@ -121,7 +121,7 @@ export {
   type KvNamespaceLike,
   type KvPageCacheStoreOptions,
 } from "./routing/page-cache-kv.ts";
-export { d1Binding, kvBinding } from "@kamski-js/core";
+export { d1Binding, kvBinding, r2Binding } from "@kamski-js/core";
 export {
   defineHealth,
   defineLifecycle,
@@ -160,4 +160,21 @@ export {
   type Deferred,
   type EnvLookup,
   type SecretSpec,
+} from "@kamski-js/core";
+export {
+  createMemoryObjectStore,
+  createR2ObjectStore,
+  defineDeferredObjectStore,
+  type DeferredObjectStore,
+  type ListObjectsOptions,
+  type ListObjectsResult,
+  type ObjectBodyInput,
+  type ObjectStore,
+  type PutObjectOptions,
+  type R2BucketLike,
+  type R2ListResultLike,
+  type R2ObjectBodyLike,
+  type R2ObjectLike,
+  type StoredBody,
+  type StoredObject,
 } from "@kamski-js/core";
