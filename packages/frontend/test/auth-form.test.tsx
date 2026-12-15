@@ -7,15 +7,7 @@ import { useSignInForm } from "../src/client/auth.ts";
 import { createFormControls } from "../src/client/form.ts";
 import { pageMessageText } from "../src/client/page-messages.ts";
 import { mirrorCsrfCookie } from "../src/testing.ts";
-
-async function flush(): Promise<void> {
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-}
+import { flush } from "./async-helpers.ts";
 
 function mount(node: Parameters<typeof render>[0]): HTMLElement {
   const container = document.createElement("div");
@@ -115,9 +107,9 @@ describe("useSignInForm", () => {
     }
     try {
       const container = mount(h(Login, null));
-      await flush();
+      await flush(2);
       submit(container);
-      await flush();
+      await flush(2);
       expect(signIn).toHaveBeenCalledWith({
         email: "mina@example.com",
         password: "secret",
@@ -125,7 +117,7 @@ describe("useSignInForm", () => {
       expect(container.textContent).toContain("Signed in as Mina.");
       expect(navigateEvents).toEqual([{ replace: true, url: "/account" }]);
       container.querySelector<HTMLButtonElement>("button[type='button']")?.click();
-      await flush();
+      await flush(2);
       expect(signOut).toHaveBeenCalledTimes(1);
       expect(container.textContent).toContain("Signed out.");
     } finally {
@@ -177,13 +169,13 @@ describe("useSignInForm", () => {
       );
     }
     const container = mount(h(Login, null));
-    await flush();
+    await flush(2);
     expect(container.textContent).toContain("Sign out");
     submit(container);
-    await flush();
+    await flush(2);
     expect(container.textContent).toContain("That sign-in failed.");
     container.querySelector<HTMLButtonElement>("button[type='button']")?.click();
-    await flush();
+    await flush(2);
     expect(container.textContent).toContain("local token was cleared");
     expect(readCsrfToken()).toBeNull();
   });
@@ -212,9 +204,9 @@ describe("useSignInForm failures", () => {
     }
     try {
       const container = mount(h(Login, null));
-      await flush();
+      await flush(2);
       submit(container);
-      await flush();
+      await flush(2);
       expect(navigateEvents).toEqual([{ replace: false, url: "/account" }]);
     } finally {
       globalThis.removeEventListener("kamski:navigate", listener);
@@ -246,9 +238,9 @@ describe("useSignInForm failures", () => {
     }
     try {
       const container = mount(h(Login, null));
-      await flush();
+      await flush(2);
       submit(container);
-      await flush();
+      await flush(2);
       expect(container.textContent).toContain("Signed in as Mina.");
       expect(navigateEvents).toEqual([]);
     } finally {
@@ -288,11 +280,11 @@ describe("useSignInForm failures", () => {
       );
     }
     const container = mount(h(Login, null));
-    await flush();
+    await flush(2);
     container.querySelector<HTMLButtonElement>("button[type='button']")?.click();
-    await flush();
+    await flush(2);
     submit(container);
-    await flush();
+    await flush(2);
     expect(container.textContent).toContain("Sign in failed. Check your email and password.");
   });
 });

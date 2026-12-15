@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { installClientNavigation } from "../src/client/navigation.ts";
+import { flush } from "./async-helpers.ts";
 
 const nextHtml = [
   "<!doctype html><html><head><title>Next</title></head><body>",
@@ -23,12 +24,6 @@ function click(el: Element, init: MouseEventInit = {}): MouseEvent {
   const event = new MouseEvent("click", { bubbles: true, cancelable: true, ...init });
   el.dispatchEvent(event);
   return event;
-}
-
-async function flush(): Promise<void> {
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
 }
 
 function spies(html: string = nextHtml) {

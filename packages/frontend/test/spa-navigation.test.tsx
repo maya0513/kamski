@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { installClientNavigation } from "../src/client/navigation.ts";
 import type { ClientRoute } from "../src/routing/navigation.ts";
 import { redirect } from "../src/routing/load.ts";
+import { flush } from "./async-helpers.ts";
 
 const routes: ClientRoute[] = [
   { layout: "/", navigation: "swap", pattern: "/", render: "static" },
@@ -40,16 +41,6 @@ const routes: ClientRoute[] = [
 
 const html = (title: string, body: string): string =>
   `<!doctype html><html lang="en"><head><title>${title}</title></head><body>${body}</body></html>`;
-
-async function flush(rounds = 6): Promise<void> {
-  if (rounds === 0) {
-    return;
-  }
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-  await flush(rounds - 1);
-}
 
 function pageModule(label: string): unknown {
   return { default: () => <main>{label}</main>, page: { title: label } };
@@ -111,7 +102,7 @@ describe("spa boot and transitions", () => {
       body: '<nav>shell</nav><div data-kamski-client-root=""></div>',
       url: "/app/items",
     });
-    await flush();
+    await flush(6);
     expect(document.querySelector("[data-kamski-client-root]")?.textContent).toContain(
       "/assets/pages/items.js",
     );
@@ -129,7 +120,7 @@ describe("spa boot and transitions", () => {
       lang: "en",
       routes,
     });
-    await flush();
+    await flush(6);
     expect(document.title).toBe("Shell title");
     uninstall();
   });
@@ -139,10 +130,10 @@ describe("spa boot and transitions", () => {
       body: '<div data-kamski-client-root=""></div><a href="/app/items/7">item</a><a href="/guide">guide</a><a href="/app/print">print</a><a href="/admin">admin</a>',
       url: "/app/items",
     });
-    await flush();
+    await flush(6);
     const event = clickLink("/app/items/7");
     expect(event.defaultPrevented).toBe(true);
-    await flush();
+    await flush(6);
     expect(globalThis.location.pathname).toBe("/app/items/7");
     expect(document.querySelector("[data-kamski-client-root]")?.textContent).toContain(
       "/assets/pages/item.js",
@@ -163,7 +154,7 @@ describe("spa boot and transitions", () => {
     expect(clickLink("/about").defaultPrevented).toBe(false);
     expect(clickLink("/missing").defaultPrevented).toBe(false);
     expect(clickLink("/guide").defaultPrevented).toBe(true);
-    await flush();
+    await flush(6);
     expect(fetchHtml).toHaveBeenCalledWith("/guide");
     expect(document.body.textContent).toContain("fetched /guide");
     uninstall();
@@ -174,7 +165,7 @@ describe("spa boot and transitions", () => {
       body: '<div data-kamski-client-root=""></div><a href="/app/items/7">item</a><a href="/guide">guide</a>',
       url: "/app/items",
     });
-    await flush();
+    await flush(6);
     imported.length = 0;
     document
       .querySelector('a[href="/app/items/7"]')
@@ -183,7 +174,7 @@ describe("spa boot and transitions", () => {
       .querySelector('a[href="/guide"]')
       ?.dispatchEvent(new Event("focusin", { bubbles: true }));
     document.body.dispatchEvent(new Event("pointerover", { bubbles: true }));
-    await flush();
+    await flush(6);
     expect(imported).toEqual(["/assets/pages/item.js"]);
     uninstall();
   });
@@ -193,17 +184,17 @@ describe("spa boot and transitions", () => {
       body: '<div data-kamski-client-root=""></div><a href="/app/items/7">item</a>',
       url: "/app/items",
     });
-    await flush();
+    await flush(6);
     Object.defineProperty(globalThis, "scrollY", { configurable: true, value: 240 });
     clickLink("/app/items/7");
-    await flush();
+    await flush(6);
     globalThis.history.back();
-    await flush();
+    await flush(6);
     expect(globalThis.location.pathname).toBe("/app/items");
     expect(globalThis.scrollTo).toHaveBeenCalledWith(0, 240);
     globalThis.history.pushState(null, "", "/guide");
     globalThis.dispatchEvent(new PopStateEvent("popstate"));
-    await flush();
+    await flush(6);
     expect(fallback).toHaveBeenCalledWith("/guide");
     uninstall();
   });
@@ -213,7 +204,7 @@ describe("spa boot and transitions", () => {
       body: '<div data-kamski-client-root=""></div>',
       url: "/app/items",
     });
-    await flush();
+    await flush(6);
     Object.defineProperty(globalThis, "scrollY", { configurable: true, value: 512 });
     globalThis.dispatchEvent(new Event("scroll"));
     expect((globalThis.history.state as { kamskiScroll: number }).kamskiScroll).toBe(512);
@@ -229,7 +220,7 @@ describe("spa scroll and redirects", () => {
       body: '<div data-kamski-client-root=""></div><div id="details">details</div><a href="/app/items/7#details">item</a><a href="/app/items/8#missing">other</a>',
       url: "/app/items",
     });
-    await flush();
+    await flush(6);
     const target = document.querySelector<HTMLElement>("#details");
     if (target === null) {
       throw new TypeError("hash target missing");
@@ -237,10 +228,10 @@ describe("spa scroll and redirects", () => {
     const scrollIntoView = vi.fn();
     target.scrollIntoView = scrollIntoView;
     clickLink("/app/items/7#details");
-    await flush();
+    await flush(6);
     expect(scrollIntoView).toHaveBeenCalled();
     clickLink("/app/items/8#missing");
-    await flush();
+    await flush(6);
     expect(globalThis.scrollTo).toHaveBeenCalledWith(0, 0);
     uninstall();
   });
@@ -260,14 +251,14 @@ describe("spa scroll and redirects", () => {
       },
       url: "/app/items",
     });
-    await flush();
+    await flush(6);
     clickLink("/app/items/7");
-    await flush();
+    await flush(6);
     expect(globalThis.location.pathname).toBe("/app/items");
     expect(fallback).not.toHaveBeenCalled();
     mode = "outside";
     clickLink("/app/items/7");
-    await flush();
+    await flush(6);
     expect(fallback).toHaveBeenCalledWith("/guide");
     mode = "none";
     uninstall();
@@ -282,7 +273,7 @@ describe("spa scroll and redirects", () => {
       }),
       url: "/app/items",
     });
-    await flush();
+    await flush(6);
     expect(fallback).toHaveBeenCalledWith("https://example.com/login");
     uninstall();
   });
@@ -293,7 +284,7 @@ describe("spa scroll and redirects", () => {
       url: "/app/items",
     });
     expect(clickLink("/app/items/7").defaultPrevented).toBe(true);
-    await flush();
+    await flush(6);
     expect(fallback).toHaveBeenCalledWith("/app/items/7");
     uninstall();
   });
@@ -318,7 +309,7 @@ describe("spa scroll and redirects", () => {
       lang: "en",
       routes,
     });
-    await flush();
+    await flush(6);
     expect(log).toHaveBeenCalled();
     uninstall();
   });
@@ -333,24 +324,24 @@ describe("spa prefetch and boot edges", () => {
     document
       .querySelector('a[href="/app/items/7"]')
       ?.dispatchEvent(new Event("pointerover", { bubbles: true }));
-    await flush();
+    await flush(6);
     expect(bare.imported).toEqual([]);
     bare.uninstall();
     const { imported, uninstall } = setup({
       body: '<div data-kamski-client-root=""></div><a href="https://example.com/app/items/7">away</a>',
       url: "/app/items",
     });
-    await flush();
+    await flush(6);
     imported.length = 0;
     document.querySelector("a")?.dispatchEvent(new Event("pointerover", { bubbles: true }));
-    await flush();
+    await flush(6);
     expect(imported).toEqual([]);
     uninstall();
   });
 
   it("does not boot when the shell has no client root", async () => {
     const { imported, uninstall } = setup({ body: "<main>static</main>", url: "/app/items" });
-    await flush();
+    await flush(6);
     expect(imported).toEqual([]);
     uninstall();
   });
@@ -360,13 +351,13 @@ describe("spa prefetch and boot edges", () => {
       body: '<div data-kamski-client-root=""></div><a href="/app/items/7">item</a>',
       url: "/app/items",
     });
-    await flush();
+    await flush(6);
     uninstall();
     imported.length = 0;
     const anchor = document.querySelector("a");
     anchor?.dispatchEvent(new Event("pointerover", { bubbles: true }));
     anchor?.dispatchEvent(new Event("focusin", { bubbles: true }));
-    await flush();
+    await flush(6);
     expect(imported).toEqual([]);
     expect(clickLink("/app/items/7").defaultPrevented).toBe(false);
     expect(document.querySelector("[data-kamski-client-root]")?.textContent).toBe("");
@@ -387,7 +378,7 @@ describe("spa prefetch and boot edges", () => {
       }),
       url: "/app/items?tab=info#top",
     });
-    await flush();
+    await flush(6);
     expect(seen).toEqual(["info"]);
     uninstall();
   });

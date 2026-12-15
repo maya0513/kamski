@@ -2,16 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createClientPageRenderer } from "../src/client/spa.ts";
 import type { ClientRouteMatch } from "../src/client/route-table.ts";
-
-async function flush(rounds = 8): Promise<void> {
-  if (rounds === 0) {
-    return;
-  }
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-  await flush(rounds - 1);
-}
+import { flush } from "./async-helpers.ts";
 
 beforeEach(() => {
   vi.spyOn(globalThis, "scrollTo").mockImplementation(() => undefined);
@@ -148,7 +139,7 @@ describe("client page renderer loading and retry", () => {
     await initial.show(rendererMatch(), { onRedirect: vi.fn(), url: "/app/items/7" });
     expect(root.textContent).toContain("stale");
     const shown = pending.show(rendererMatch(), { onRedirect: vi.fn(), url: "/app/items/7" });
-    await flush();
+    await flush(8);
     expect(root.textContent).toBe("Loading…");
     release?.({});
     await shown;
@@ -174,7 +165,7 @@ describe("client page renderer loading and retry", () => {
       onRedirect: vi.fn(),
       url: "/app/items/7",
     });
-    await flush();
+    await flush(8);
     expect(root.textContent).toBe("Loading…");
     releaseSecond?.({});
     await shownSecond;
@@ -198,7 +189,7 @@ describe("client page renderer loading and retry", () => {
     expect(button.textContent).toBe("Retry");
     expect(button.type).toBe("button");
     button.click();
-    await flush();
+    await flush(8);
     expect(srcs).toEqual(["/assets/pages/item.js", "/assets/pages/item.js?retry=1"]);
     expect(root.textContent).toContain("recovered");
   });
@@ -221,9 +212,9 @@ describe("client page renderer loading and retry", () => {
       root,
     });
     const first = renderer.show(rendererMatch(), { onRedirect: vi.fn(), url: "/app/items/7" });
-    await flush();
+    await flush(8);
     const second = renderer.show(rendererMatch(), { onRedirect: vi.fn(), url: "/app/items/7" });
-    await flush();
+    await flush(8);
     releases[0]?.({});
     await first;
     expect(root.getAttribute("aria-busy")).toBe("true");

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ValidationError } from "../src/client/api-error.ts";
 import { createFormControls } from "../src/client/form.ts";
+import { flush } from "./async-helpers.ts";
 
 function formElement(): HTMLFormElement {
   const form = document.querySelector("form");
@@ -53,12 +54,6 @@ async function submitCoerceForm(lenValue: string): Promise<unknown> {
   submit(form);
   await flush();
   return onSubmit.mock.calls[0]?.[0];
-}
-
-async function flush(): Promise<void> {
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
 }
 
 function submit(form: HTMLFormElement): boolean {

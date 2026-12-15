@@ -16,3 +16,13 @@ export async function expectPending(promise: Promise<unknown>): Promise<void> {
   });
   expect(settled).toBe(false);
 }
+
+export async function flush(rounds = 1): Promise<void> {
+  if (rounds === 0) {
+    return;
+  }
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+  await flush(rounds - 1);
+}

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { ClientRouteMatch } from "../src/client/route-table.ts";
 import { createClientPageRenderer } from "../src/client/spa.ts";
 import { withCacheTags } from "../src/routing/load.ts";
+import { flush } from "./async-helpers.ts";
 
 function match(pattern = "/items/[id]", params?: Record<string, string>): ClientRouteMatch {
   return {
@@ -29,12 +30,6 @@ async function sequentially<T>(
   }
   await run(first);
   await sequentially(rest, run);
-}
-
-async function flush(): Promise<void> {
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
 }
 
 let root: HTMLDivElement;

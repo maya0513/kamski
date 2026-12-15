@@ -17,12 +17,7 @@ import {
 import { decodeCachedPageRow, PageCache } from "@kamski-js/stores/internal";
 
 import { createApiClient } from "../src/client/client.ts";
-
-async function flush(): Promise<void> {
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-}
+import { flush } from "./async-helpers.ts";
 
 describe("frontend security hardening coverage", () => {
   it("rejects unsafe config values", () => {

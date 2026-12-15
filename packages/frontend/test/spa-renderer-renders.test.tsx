@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ClientRouteMatch } from "../src/client/route-table.ts";
 import { createClientPageRenderer } from "../src/client/spa.ts";
+import { flush } from "./async-helpers.ts";
 
 function match(): ClientRouteMatch {
   return {
@@ -16,12 +17,6 @@ function match(): ClientRouteMatch {
       src: "/assets/pages/item.js",
     },
   };
-}
-
-async function flush(): Promise<void> {
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
 }
 
 let root: HTMLDivElement;

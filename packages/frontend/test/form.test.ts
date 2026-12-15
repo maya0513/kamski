@@ -3,6 +3,7 @@ import { afterEach, describe, expect, expectTypeOf, it, vi } from "vite-plus/tes
 import type { FileValue } from "@kamski-js/validation";
 import { ValidationError } from "../src/client/api-client.ts";
 import { createFormControls, type FormValuesOf } from "../src/client/form.ts";
+import { flush } from "./async-helpers.ts";
 
 function setupForm(): HTMLFormElement {
   document.body.innerHTML = [
@@ -19,12 +20,6 @@ function setupForm(): HTMLFormElement {
     throw new TypeError("form element missing");
   }
   return form;
-}
-
-async function flush(): Promise<void> {
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
 }
 
 function submit(form: HTMLFormElement): boolean {

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { installClientNavigation, navigate } from "../src/client/navigation.ts";
 import type { ClientRoute } from "../src/routing/navigation.ts";
+import { flush } from "./async-helpers.ts";
 
 const routes: ClientRoute[] = [
   { layout: "/", navigation: "swap", pattern: "/", render: "static" },
@@ -24,16 +25,6 @@ const routes: ClientRoute[] = [
 
 const html = (title: string, body: string): string =>
   `<!doctype html><html lang="en"><head><title>${title}</title></head><body>${body}</body></html>`;
-
-async function flush(rounds = 8): Promise<void> {
-  if (rounds === 0) {
-    return;
-  }
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-  await flush(rounds - 1);
-}
 
 function setup(options: {
   body: string;
@@ -93,13 +84,13 @@ describe("programmatic navigation history", () => {
       body: '<div data-kamski-client-root=""></div>',
       url: "/app/items",
     });
-    await flush();
+    await flush(8);
     const push = vi.spyOn(globalThis.history, "pushState"),
       replace = vi.spyOn(globalThis.history, "replaceState"),
       assign = vi.spyOn(globalThis.location, "assign").mockImplementation(() => undefined);
     vi.mocked(globalThis.scrollTo).mockClear();
     navigate("/app/items/7");
-    await flush();
+    await flush(8);
     expect(push).toHaveBeenCalledWith({ kamskiScroll: 0 }, "", "/app/items/7");
     expect(assign).not.toHaveBeenCalled();
     expect(globalThis.scrollTo).toHaveBeenCalledTimes(1);
@@ -107,7 +98,7 @@ describe("programmatic navigation history", () => {
     push.mockClear();
     replace.mockClear();
     navigate("/app/items", { replace: true });
-    await flush();
+    await flush(8);
     expect(replace).toHaveBeenCalledWith({ kamskiScroll: 0 }, "", "/app/items");
     expect(push).not.toHaveBeenCalled();
     const event = new CustomEvent("kamski:navigate", {
@@ -116,7 +107,7 @@ describe("programmatic navigation history", () => {
     });
     globalThis.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
-    await flush();
+    await flush(8);
     expect(globalThis.location.pathname).toBe("/app/items/9");
     uninstall();
   });
@@ -125,14 +116,14 @@ describe("programmatic navigation history", () => {
     const withRoutes = setup({ body: "<main>home</main>", url: "/" });
     const push = vi.spyOn(globalThis.history, "pushState");
     navigate("/guide");
-    await flush();
+    await flush(8);
     expect(push).toHaveBeenCalledWith({ kamskiScroll: 0 }, "", "/guide");
     expect(globalThis.location.pathname).toBe("/guide");
     withRoutes.uninstall();
     const without = setup({ body: "<main>home</main>", routes: null, url: "/" });
     push.mockClear();
     navigate("/guide");
-    await flush();
+    await flush(8);
     expect(push).toHaveBeenCalledWith(null, "", "/guide");
     without.uninstall();
   });
@@ -158,9 +149,9 @@ describe("programmatic navigation history", () => {
     navigate("/guide");
     navigate("/");
     pending[1]?.("");
-    await flush();
+    await flush(8);
     pending[0]?.("");
-    await flush();
+    await flush(8);
     expect(fallback).not.toHaveBeenCalled();
     uninstall();
   });
@@ -169,7 +160,7 @@ describe("programmatic navigation history", () => {
     const first = setup({ body: "<main>home</main>", url: "/" });
     const replace = vi.spyOn(globalThis.history, "replaceState");
     navigate("/guide");
-    await flush();
+    await flush(8);
     expect(replace).toHaveBeenCalledWith(
       { kamskiScroll: globalThis.scrollY },
       "",
@@ -179,7 +170,7 @@ describe("programmatic navigation history", () => {
     const second = setup({ body: "<main>home</main>", routes: null, url: "/" });
     replace.mockClear();
     navigate("/guide");
-    await flush();
+    await flush(8);
     expect(replace).not.toHaveBeenCalled();
     second.uninstall();
     const third = setup({ body: "<main>guide</main>", url: "/guide" });
@@ -187,7 +178,7 @@ describe("programmatic navigation history", () => {
     globalThis.history.pushState(null, "", "/");
     replace.mockClear();
     globalThis.dispatchEvent(new PopStateEvent("popstate", { state: null }));
-    await flush();
+    await flush(8);
     expect(replace).not.toHaveBeenCalled();
     third.uninstall();
   });
@@ -223,11 +214,11 @@ describe("install and uninstall listeners", () => {
       body: '<div data-kamski-client-root=""></div><a href="/app/items/7">item</a>',
       url: "/app/items",
     });
-    await flush();
+    await flush(8);
     const anchor = query("a");
     imported.length = 0;
     anchor.dispatchEvent(new Event("focusin", { bubbles: true }));
-    await flush();
+    await flush(8);
     expect(imported).toEqual(["/assets/pages/item.js"]);
     uninstall();
     imported.length = 0;
@@ -238,7 +229,7 @@ describe("install and uninstall listeners", () => {
     );
     const replace = vi.spyOn(globalThis.history, "replaceState");
     globalThis.dispatchEvent(new Event("scroll"));
-    await flush();
+    await flush(8);
     expect(imported).toEqual([]);
     expect(fallback).not.toHaveBeenCalled();
     expect(replace).not.toHaveBeenCalled();
@@ -246,7 +237,7 @@ describe("install and uninstall listeners", () => {
 
   it("installClientNavigation does not boot a client page without a root", async () => {
     const { fallback, uninstall } = setup({ body: "<main>shell</main>", url: "/app/items" });
-    await flush();
+    await flush(8);
     expect(fallback).not.toHaveBeenCalled();
     uninstall();
   });
@@ -266,7 +257,7 @@ describe("install and uninstall listeners", () => {
       }),
       url: "/app/items?tab=info#top",
     });
-    await flush();
+    await flush(8);
     expect(seen).toEqual(["info"]);
     uninstall();
   });
@@ -283,7 +274,7 @@ describe("install and uninstall listeners", () => {
       }),
       url: "/app/items",
     });
-    await flush();
+    await flush(8);
     expect(document.body.textContent).toContain("shell loading");
     expect(document.body.textContent).not.toContain("loading items");
     uninstall();
@@ -307,9 +298,9 @@ describe("spa alternate links and pop scroll", () => {
       routes,
       title: "App",
     });
-    await flush();
+    await flush(8);
     navigate("/app/items/7");
-    await flush();
+    await flush(8);
     expect(document.head.querySelector("link[hreflang]")?.getAttribute("href")).toContain(
       "/ja/app/items/7",
     );
@@ -332,23 +323,23 @@ describe("spa alternate links and pop scroll", () => {
       }),
       url: "/app/items",
     });
-    await flush();
+    await flush(8);
     releases[0]?.({});
-    await flush();
+    await flush(8);
     globalThis.history.pushState({ kamskiScroll: 90 }, "", "/app/items/7");
     const replace = vi.spyOn(globalThis.history, "replaceState");
     vi.mocked(globalThis.scrollTo).mockClear();
     globalThis.dispatchEvent(new PopStateEvent("popstate", { state: { kamskiScroll: 90 } }));
-    await flush();
+    await flush(8);
     expect(replace).not.toHaveBeenCalled();
     expect(globalThis.scrollTo).not.toHaveBeenCalled();
     navigate("/app/items");
-    await flush();
+    await flush(8);
     releases[1]?.({});
-    await flush();
+    await flush(8);
     expect(globalThis.scrollTo).not.toHaveBeenCalledWith(0, 90);
     releases[2]?.({});
-    await flush();
+    await flush(8);
     uninstall();
   });
 });
@@ -357,12 +348,12 @@ describe("installClientNavigation document swap scroll", () => {
   it("installClientNavigation restores scroll after a popstate document swap", async () => {
     const { uninstall } = setup({ body: "<main>home</main>", url: "/" });
     navigate("/guide");
-    await flush();
+    await flush(8);
     globalThis.history.replaceState({ kamskiScroll: 90 }, "", "/guide");
     globalThis.history.pushState(null, "", "/");
     vi.mocked(globalThis.scrollTo).mockClear();
     globalThis.dispatchEvent(new PopStateEvent("popstate", { state: { kamskiScroll: 90 } }));
-    await flush();
+    await flush(8);
     expect(globalThis.scrollTo).toHaveBeenCalledWith(0, 90);
     expect(globalThis.scrollTo).not.toHaveBeenCalledWith(0, 0);
     uninstall();

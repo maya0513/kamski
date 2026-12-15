@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { installClientNavigation } from "../src/client/navigation.ts";
+import { flush } from "./async-helpers.ts";
 
 function setupLink(href: string): HTMLAnchorElement {
   document.body.innerHTML = `<main>current</main><a href="${href}">go</a>`;
@@ -13,12 +14,6 @@ function setupLink(href: string): HTMLAnchorElement {
 
 function click(el: Element): void {
   el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-}
-
-async function flush(): Promise<void> {
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
 }
 
 function spies(html: string) {

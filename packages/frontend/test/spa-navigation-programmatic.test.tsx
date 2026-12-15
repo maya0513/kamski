@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { installClientNavigation, navigate } from "../src/client/navigation.ts";
 import type { ClientRoute } from "../src/routing/navigation.ts";
+import { flush } from "./async-helpers.ts";
 
 const routes: ClientRoute[] = [
   { layout: "/", navigation: "swap", pattern: "/", render: "static" },
@@ -39,16 +40,6 @@ const routes: ClientRoute[] = [
 
 const html = (title: string, body: string): string =>
   `<!doctype html><html lang="en"><head><title>${title}</title></head><body>${body}</body></html>`;
-
-async function flush(rounds = 6): Promise<void> {
-  if (rounds === 0) {
-    return;
-  }
-  await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-  await flush(rounds - 1);
-}
 
 function pageModule(label: string): unknown {
   return { default: () => <main>{label}</main>, page: { title: label } };
@@ -110,12 +101,12 @@ describe("programmatic navigate", () => {
       body: '<div data-kamski-client-root=""></div>',
       url: "/app/items",
     });
-    await flush();
+    await flush(6);
     navigate("/app/items/7");
-    await flush();
+    await flush(6);
     expect(globalThis.location.pathname).toBe("/app/items/7");
     navigate("/app/items", { replace: true });
-    await flush();
+    await flush(6);
     expect(globalThis.location.pathname).toBe("/app/items");
     expect(document.querySelector("[data-kamski-client-root]")?.textContent).toContain(
       "/assets/pages/items.js",
@@ -128,10 +119,10 @@ describe("programmatic navigate", () => {
       body: '<div data-kamski-client-root=""></div>',
       url: "/app/items",
     });
-    await flush();
+    await flush(6);
     navigate("/guide");
     navigate("https://example.com/app/items");
-    await flush();
+    await flush(6);
     expect(fallback).toHaveBeenCalledWith("/guide");
     expect(fallback).toHaveBeenCalledWith("https://example.com/app/items");
     uninstall();
@@ -143,10 +134,10 @@ describe("programmatic navigate", () => {
       url: "/",
     });
     navigate("/guide");
-    await flush();
+    await flush(6);
     expect(fetchHtml).toHaveBeenCalledWith("/guide");
     navigate("/", { replace: true });
-    await flush();
+    await flush(6);
     expect(fallback).toHaveBeenCalledWith("/");
     uninstall();
   });
@@ -159,13 +150,13 @@ describe("swap navigation with a route table", () => {
       url: "/",
     });
     clickLink("/guide");
-    await flush();
+    await flush(6);
     expect(fetchHtml).toHaveBeenCalledWith("/guide");
     globalThis.history.replaceState({ kamskiScroll: 90 }, "", "/guide");
     globalThis.history.pushState(null, "", "/");
     vi.mocked(globalThis.scrollTo).mockClear();
     globalThis.history.back();
-    await flush();
+    await flush(6);
     expect(globalThis.scrollTo).toHaveBeenCalledWith(0, 90);
     expect(globalThis.scrollTo).not.toHaveBeenCalledWith(0, 0);
     uninstall();
@@ -176,15 +167,15 @@ describe("swap navigation with a route table", () => {
       body: '<div data-kamski-client-root=""></div>',
       url: "/app/items",
     });
-    await flush();
+    await flush(6);
     globalThis.history.replaceState({ other: true }, "", "/app/items/7");
     globalThis.dispatchEvent(new PopStateEvent("popstate", { state: { other: true } }));
-    await flush();
+    await flush(6);
     expect(globalThis.scrollTo).toHaveBeenCalledWith(0, 0);
     globalThis.history.replaceState(null, "", "/app/items");
     globalThis.dispatchEvent(new PopStateEvent("popstate", { state: null }));
     globalThis.dispatchEvent(new PopStateEvent("popstate", { state: "plain" }));
-    await flush();
+    await flush(6);
     expect(document.querySelector("[data-kamski-client-root]")?.textContent).toContain(
       "/assets/pages/items.js",
     );
@@ -195,7 +186,7 @@ describe("swap navigation with a route table", () => {
     const { fallback, uninstall } = setup({ body: "<main>home</main>", url: "/" });
     globalThis.history.pushState(null, "", "/about");
     globalThis.dispatchEvent(new PopStateEvent("popstate"));
-    await flush();
+    await flush(6);
     expect(fallback).toHaveBeenCalledWith("/about");
     uninstall();
   });
@@ -204,7 +195,7 @@ describe("swap navigation with a route table", () => {
     const { fetchHtml, uninstall } = setup({ body: "<main>missing</main>", url: "/missing" });
     globalThis.history.pushState(null, "", "/guide");
     globalThis.dispatchEvent(new PopStateEvent("popstate"));
-    await flush();
+    await flush(6);
     expect(fetchHtml).toHaveBeenCalledWith("/guide");
     uninstall();
   });
