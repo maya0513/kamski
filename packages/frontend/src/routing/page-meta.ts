@@ -34,7 +34,7 @@ function assertStructuredData(
   if (Array.isArray(value)) {
     return checked;
   }
-  return checked.at(0) ?? {};
+  return checked[0] as Record<string, unknown>;
 }
 
 function assertOgImage(

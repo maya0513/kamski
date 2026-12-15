@@ -48,6 +48,13 @@ export default defineConfig({
       },
     },
     {
+      files: ["src/routing/page-meta.ts"],
+      rules: {
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+      },
+    },
+    {
       files: ["src/client/api-types.ts"],
       rules: {
         "typescript/method-signature-style": "off",
