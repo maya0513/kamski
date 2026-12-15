@@ -146,13 +146,14 @@ describe("plugin server entry writing", () => {
         workDir: join(root, ".kamski"),
       }),
       source = await readFile(entry, "utf8");
-    expect(source).toContain(`import plugin0 from ${JSON.stringify(join(root, "lib/server.ts"))};`);
+    expect(source).toContain(
+      `import plugin0 from ${JSON.stringify(join(root, "lib/server.ts").split("\\").join("/"))};`,
+    );
     expect(source).toContain('import { server as plugin1 } from "@acme/pkg/server";');
     expect(source).toContain('resolveServerPlugin("local", plugin0, {"on":true})');
     expect(source).toContain('resolveServerPlugin("pkg", plugin1, undefined)');
   });
 });
-
 describe("plugin build outputs", () => {
   it("loads relative and package build modules with their declared options", async () => {
     const root = await pluginApp({

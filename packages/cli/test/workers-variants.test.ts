@@ -38,7 +38,7 @@ describe("workers variants in buildApp", () => {
     expect((await readdir(checksDir)).toSorted()).toEqual(["lib-kernel.ts", "lib-unused.ts"]);
     const kernelCheck = await readFile(join(checksDir, "lib-kernel.ts"), "utf8");
     expect(kernelCheck).toContain(
-      `import * as baseModule from ${JSON.stringify(join(app, "lib", "kernel.ts"))};`,
+      `import * as baseModule from ${JSON.stringify(join(app, "lib", "kernel.ts").split("\\").join("/"))};`,
     );
     expect(kernelCheck).toContain("const baseMatchesWorkers: typeof workersModule = baseModule;");
     const loaded = await loadBuiltApp(app);
@@ -132,7 +132,7 @@ async function checkVariantApp(mutate: ((app: string) => Promise<void>) | null):
       return (e.stdout ?? "") + (e.stderr ?? "");
     },
   );
-  const appPrefix = `${relative(join(here, ".."), app)}/`;
+  const appPrefix = `${relative(join(here, ".."), app).split("\\").join("/")}/`;
   const blocks = output.split(/^(?=\S.*\(\d+,\d+\): error TS)/mu);
   return blocks.filter((block) => block.startsWith(appPrefix)).join("");
 }

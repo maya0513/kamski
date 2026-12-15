@@ -114,7 +114,7 @@ describe("scanFiles and loadAppConfig", () => {
       "_404.tsx",
       "_app.tsx",
       "about.tsx",
-      join("blog", "[slug].tsx"),
+      "blog/[slug].tsx",
       "index.tsx",
       "live.tsx",
     ]);

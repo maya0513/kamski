@@ -166,7 +166,7 @@ describe("rewriteDevModuleImports forms", () => {
   }
 
   it("rewrites every import form spacing", () => {
-    const target = `/@fs${root}/lib/api.ts`;
+    const target = `/@fs/${root.split("\\").join("/").replace(/^\//u, "")}/lib/api.ts`;
     expect(rewrite('import { a } from"/lib/api.ts";')).toBe(`import { a } from"${target}";`);
     expect(rewrite("import { a } from '/lib/api.ts';")).toBe(`import { a } from '${target}';`);
     expect(rewrite('export  default "/lib/api.ts";')).toBe(`export  default "${target}";`);

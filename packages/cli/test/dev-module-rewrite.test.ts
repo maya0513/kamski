@@ -37,28 +37,28 @@ describe("rewriteDevModuleImports", () => {
 
   it("rewrites root-relative client module imports to /@fs paths", () => {
     expect(rewrite('import * as mod from "/routes/login.tsx";')).toBe(
-      `import * as mod from "/@fs${root}/routes/login.tsx";`,
+      `import * as mod from "/@fs/${root.split("\\").join("/").replace(/^\//u, "")}/routes/login.tsx";`,
     );
     expect(rewrite('import { apiClient } from "/lib/api.ts";')).toBe(
-      `import { apiClient } from "/@fs${root}/lib/api.ts";`,
+      `import { apiClient } from "/@fs/${root.split("\\").join("/").replace(/^\//u, "")}/lib/api.ts";`,
     );
     expect(rewrite('const mod = await import("/routes/app/items/[id].tsx");')).toBe(
-      `const mod = await import("/@fs${root}/routes/app/items/[id].tsx");`,
+      `const mod = await import("/@fs/${root.split("\\").join("/").replace(/^\//u, "")}/routes/app/items/[id].tsx");`,
     );
     expect(rewrite('import "/components/PageStates.tsx?import";')).toBe(
-      `import "/@fs${root}/components/PageStates.tsx?import";`,
+      `import "/@fs/${root.split("\\").join("/").replace(/^\//u, "")}/components/PageStates.tsx?import";`,
     );
     expect(rewrite('export default "/assets/logo.svg";')).toBe(
-      `export default "/@fs${root}/assets/logo.svg";`,
+      `export default "/@fs/${root.split("\\").join("/").replace(/^\//u, "")}/assets/logo.svg";`,
     );
     expect(rewrite('import value from "/my%20file.ts";')).toBe(
-      `import value from "/@fs${root}/my file.ts";`,
+      `import value from "/@fs/${root.split("\\").join("/").replace(/^\//u, "")}/my file.ts";`,
     );
   });
 
   it("rewrites absolute filesystem imports under the root", () => {
     expect(rewrite(`import * as mod from "${root}/routes/login.tsx";`)).toBe(
-      `import * as mod from "/@fs${root}/routes/login.tsx";`,
+      `import * as mod from "/@fs/${root.split("\\").join("/").replace(/^\//u, "")}/routes/login.tsx";`,
     );
   });
 
