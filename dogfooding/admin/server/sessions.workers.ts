@@ -12,6 +12,10 @@ export interface SessionData {
   version: number;
 }
 
+export function sessionDataFor(user: User): SessionData {
+  return { name: user.name, role: user.role, userId: user.id, version: user.authVersion };
+}
+
 let boundUsers: User[] = [];
 
 export function bindSessionUsers(users: User[]): void {
@@ -28,9 +32,7 @@ export const sessionVersion = {
   of: (data: SessionData): number => data.version,
   refresh: async (data: SessionData): Promise<SessionData | null> => {
     const user = userFor(data);
-    return user === undefined
-      ? null
-      : { name: user.name, role: user.role, userId: user.id, version: user.authVersion };
+    return user === undefined ? null : sessionDataFor(user);
   },
 };
 

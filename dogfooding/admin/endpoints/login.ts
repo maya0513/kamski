@@ -1,9 +1,8 @@
 import { defineLoginEndpoint } from "@kamski-js/auth";
-import { v } from "@kamski-js/validation";
 import { recordAudit } from "../server/audit.ts";
-import { roleSchema } from "../server/auth.ts";
+import { presentUser, userOutput } from "../server/auth.ts";
 import type { AppCtx } from "../kamski.server.ts";
-import { sessions } from "../server/sessions.ts";
+import { sessionDataFor, sessions } from "../server/sessions.ts";
 
 export default defineLoginEndpoint({
   authenticate: async ({ email, password }, ctx: Readonly<AppCtx>) => {
@@ -23,18 +22,13 @@ export default defineLoginEndpoint({
   onSuccess: (email, user, ctx: Readonly<AppCtx>) => {
     recordAudit(ctx, { id: user.id, role: user.role }, "login.success", user.id, email);
   },
-  output: v.object({ name: v.string(), role: roleSchema }),
-  present: (user) => ({ name: user.name, role: user.role }),
+  output: userOutput,
+  present: presentUser,
   rateLimit: {
     limit: 5,
     store: (ctx: Readonly<AppCtx>) => ctx.rateLimitStore,
     windowSeconds: 900,
   },
-  session: (user) => ({
-    name: user.name,
-    role: user.role,
-    userId: user.id,
-    version: user.authVersion,
-  }),
+  session: sessionDataFor,
   sessions,
 });

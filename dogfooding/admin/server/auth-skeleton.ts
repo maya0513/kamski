@@ -1,10 +1,14 @@
 import { createMemoryAuthStateStore } from "@kamski-js/stores";
-import { defineOAuthEndpoints, definePasskeyEndpoints, type PasskeyChallenge, type PasskeyCredential } from "@kamski-js/auth";
-import { v } from "@kamski-js/validation";
+import {
+  defineOAuthEndpoints,
+  definePasskeyEndpoints,
+  type PasskeyChallenge,
+  type PasskeyCredential,
+} from "@kamski-js/auth";
 import type { AppCtx } from "../kamski.server.ts";
-import { csrfRequirement, roleSchema, sessionRequirement } from "./auth.ts";
+import { csrfRequirement, presentUser, sessionRequirement, userOutput } from "./auth.ts";
 import type { User } from "./data.ts";
-import { sessions, type SessionData } from "./sessions.ts";
+import { sessionDataFor, sessions, type SessionData } from "./sessions.ts";
 
 export interface StoredPasskey {
   credential: PasskeyCredential;
@@ -25,12 +29,7 @@ export const oauthEndpoints = defineOAuthEndpoints<AppCtx, User, SessionData>({
     scopes: ["openid", "profile"],
   },
   redirectUri: "https://admin-console.example/api/auth/oauth/callback",
-  session: (user) => ({
-    name: user.name,
-    role: user.role,
-    userId: user.id,
-    version: user.authVersion,
-  }),
+  session: sessionDataFor,
   sessions,
   stateStore: createMemoryAuthStateStore(),
 });
@@ -62,23 +61,18 @@ export const passkeyEndpoints = definePasskeyEndpoints<
       stored.credential.signCount = signCount;
     }
   },
-  output: v.object({ name: v.string(), role: roleSchema }),
+  output: userOutput,
   policy: {
     origins: ["https://admin-console.example", "http://localhost"],
     rpId: "admin-console.example",
     rpName: "Admin Console",
   },
-  present: (user) => ({ name: user.name, role: user.role }),
+  present: presentUser,
   register: async (auth, credential, ctx) => {
     ctx.passkeys.set(credential.id, { credential, userId: auth.data.userId });
   },
   requirement: sessionRequirement,
-  session: (user) => ({
-    name: user.name,
-    role: user.role,
-    userId: user.id,
-    version: user.authVersion,
-  }),
+  session: sessionDataFor,
   sessions,
   user: (auth, ctx) => {
     const user = ctx.users.find((entry) => entry.id === auth.data.userId);
