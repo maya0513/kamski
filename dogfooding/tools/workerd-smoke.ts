@@ -53,10 +53,31 @@ export function readD1Bindings(generatedConfig: string): string[] {
   ].map((match) => match[1] as string);
 }
 
+export function readR2Bindings(generatedConfig: string): string[] {
+  return [
+    ...generatedConfig.matchAll(/^\t\t\t([A-Za-z_][A-Za-z0-9_]*): bindings\.r2\(\),$/gmu),
+  ].map((match) => match[1] as string);
+}
+
+export interface QueueBinding {
+  name: string;
+  queue: string;
+}
+
+export function readQueueBindings(generatedConfig: string): QueueBinding[] {
+  return [
+    ...generatedConfig.matchAll(
+      /^\t\t\t([A-Za-z_][A-Za-z0-9_]*): bindings\.queue\(\{ name: "([^"]+)" \}\),$/gmu,
+    ),
+  ].map((match) => ({ name: match[1] as string, queue: match[2] as string }));
+}
+
 export interface GeneratedCloudflareConfig {
   compatibilityDate: string;
   d1Bindings: string[];
   kvBindings: string[];
+  queueBindings: QueueBinding[];
+  r2Bindings: string[];
 }
 
 export function readGeneratedConfig(appRoot: string): GeneratedCloudflareConfig {
@@ -68,6 +89,8 @@ export function readGeneratedConfig(appRoot: string): GeneratedCloudflareConfig 
     compatibilityDate: readCompatibilityDate(generatedConfig),
     d1Bindings: readD1Bindings(generatedConfig),
     kvBindings: readKvBindings(generatedConfig),
+    queueBindings: readQueueBindings(generatedConfig),
+    r2Bindings: readR2Bindings(generatedConfig),
   };
 }
 
@@ -76,11 +99,13 @@ export const smokeEnv: Record<string, string> = {
   DEMO_EDITOR_PASSWORD: "smoke-editor-password",
   DEMO_LIBRARIAN_PASSWORD: "smoke-librarian-password",
   DEMO_MEMBER_PASSWORD: "smoke-member-password",
+  ORIGIN: "http://127.0.0.1",
   SESSION_SECRET: "smoke-development-session-secret-0123456789",
 };
 
 export function renderWorkerdConfig(appRoot: string, port: string, workDir: string): string {
-  const { compatibilityDate, d1Bindings, kvBindings } = readGeneratedConfig(appRoot),
+  const { compatibilityDate, d1Bindings, kvBindings, queueBindings, r2Bindings } =
+      readGeneratedConfig(appRoot),
     bindingLines = [
       ...Object.entries(smokeEnv).map(
         ([name, value]) => `          ( name = "${name}", text = "${value}" )`,
@@ -91,6 +116,14 @@ export function renderWorkerdConfig(appRoot: string, port: string, workDir: stri
       ...d1Bindings.map(
         (name) =>
           `          ( name = "${name}", wrapped = ( moduleName = "cloudflare-internal:d1-api", innerBindings = [ ( name = "fetcher", service = ( name = "d1", props = ( json = "{\\"database\\": \\"${name.toLowerCase()}\\"}" ) ) ) ] ) )`,
+      ),
+      ...r2Bindings.map(
+        (name) =>
+          `          ( name = "${name}", r2Bucket = ( name = "r2", props = ( json = "{\\"bucket\\": \\"${name.toLowerCase()}\\"}" ) ) )`,
+      ),
+      ...queueBindings.map(
+        ({ name, queue }) =>
+          `          ( name = "${name}", queue = ( name = "queues", props = ( json = "{\\"queue\\": \\"${queue}\\"}" ) ) )`,
       ),
     ],
     kvServices = kvBindings.map(
@@ -112,8 +145,48 @@ export function renderWorkerdConfig(appRoot: string, port: string, workDir: stri
     )`,
             `    ( name = "d1-disk", disk = ( path = "${join(workDir, "d1-data")}", writable = true ) )`,
           ],
+    r2Services =
+      r2Bindings.length === 0
+        ? []
+        : [
+            `    ( name = "r2",
+      worker = (
+        modules = [ ( name = "r2", bundled = "/workerd/r2.js" ) ],
+        compatibilityDate = "${compatibilityDate}",
+        bindings = [ ( name = "BLOBS", service = "r2-blobs" ) ]
+      )
+    )`,
+            `    ( name = "r2-blobs", bucket = ( localDisk = "r2-disk", path = "blobs" ) )`,
+            `    ( name = "r2-disk", disk = ( path = "${join(workDir, "r2-data")}", writable = true ) )`,
+          ],
+    queueServices =
+      queueBindings.length === 0
+        ? []
+        : [
+            `    ( name = "queues",
+      worker = (
+        modules = [ ( name = "queues", bundled = "/workerd/queues.js" ) ],
+        compatibilityDate = "${compatibilityDate}",
+        compatibilityFlags = [ "service_binding_extra_handlers" ],
+        bindings = [
+          ( name = "SHARD", durableObjectNamespace = "QueueShard" ),
+          ( name = "CONSUMERS", json = ${JSON.stringify(
+            JSON.stringify(
+              Object.fromEntries(queueBindings.map(({ queue }) => [queue, { consumer: "main" }])),
+            ),
+          )} ),
+          ( name = "main", service = "main" )
+        ],
+        durableObjectNamespaces = [ ( className = "QueueShard", uniqueKey = "kamski-queues", enableSql = true ) ],
+        durableObjectStorage = ( localDisk = "queues-disk" )
+      )
+    )`,
+            `    ( name = "queues-disk", disk = ( path = "${join(workDir, "queues-data")}", writable = true ) )`,
+          ],
     extraServices = [
       ...kvServices,
+      ...r2Services,
+      ...queueServices,
       ...(kvServices.length === 0
         ? []
         : [
@@ -174,6 +247,8 @@ export async function prepareWorkerdSmoke(
   await bundle.write({ file: join(workDir, "worker-bundle.mjs"), format: "esm" });
   mkdirSync(join(workDir, "kv-data"), { recursive: true });
   mkdirSync(join(workDir, "d1-data"), { recursive: true });
+  mkdirSync(join(workDir, "r2-data"), { recursive: true });
+  mkdirSync(join(workDir, "queues-data"), { recursive: true });
   writeFileSync(
     join(workDir, "assets-proxy.mjs"),
     [
