@@ -66,7 +66,12 @@ function readArgument(reader: Reader, info: number): number {
   );
 }
 
-function readValue(reader: Reader): CborValue {
+const MAX_DEPTH = 64;
+
+function readValue(reader: Reader, depth: number): CborValue {
+  if (depth > MAX_DEPTH) {
+    throw new TypeError(`CBOR nesting exceeds the maximum depth of ${MAX_DEPTH}`);
+  }
   const initial = readByte(reader),
     major = initial >> 5,
     info = initial & 0x1f;
@@ -80,13 +85,15 @@ function readValue(reader: Reader): CborValue {
     return readBytes(reader, readArgument(reader, info));
   }
   if (major === 3) {
-    return new TextDecoder().decode(readBytes(reader, readArgument(reader, info)));
+    return new TextDecoder("utf-8", { fatal: true }).decode(
+      readBytes(reader, readArgument(reader, info)),
+    );
   }
   if (major === 4) {
     const length = readArgument(reader, info),
       values: CborValue[] = [];
     for (let index = 0; index < length; index += 1) {
-      values.push(readValue(reader));
+      values.push(readValue(reader, depth + 1));
     }
     return values;
   }
@@ -94,11 +101,14 @@ function readValue(reader: Reader): CborValue {
     const length = readArgument(reader, info),
       map = new Map<number | string, CborValue>();
     for (let index = 0; index < length; index += 1) {
-      const key = readValue(reader);
+      const key = readValue(reader, depth + 1);
       if (typeof key !== "number" && typeof key !== "string") {
         throw new TypeError("CBOR map key must be a number or string");
       }
-      map.set(key, readValue(reader));
+      if (map.has(key)) {
+        throw new TypeError("CBOR map key is duplicated");
+      }
+      map.set(key, readValue(reader, depth + 1));
     }
     return map;
   }
@@ -120,6 +130,6 @@ function readValue(reader: Reader): CborValue {
 
 export function decodeCbor(bytes: Uint8Array): { rest: Uint8Array; value: CborValue } {
   const reader: Reader = { bytes, offset: 0 },
-    value = readValue(reader);
+    value = readValue(reader, 0);
   return { rest: bytes.slice(reader.offset), value };
 }

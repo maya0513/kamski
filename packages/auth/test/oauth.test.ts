@@ -8,6 +8,10 @@ import { decodeCbor } from "../src/cbor.ts";
 import { cookiePair, manager, type SessionData } from "./session-helpers.ts";
 import { route, type Ctx } from "./passkey-helpers.ts";
 
+function nestedCbor(depth: number): Uint8Array {
+  return new Uint8Array([...Array.from({ length: depth }, () => 0x81), 0x01]);
+}
+
 describe("auth state stores", () => {
   it("stores one-time values in memory with expiry and bounds", async () => {
     const store = createMemoryAuthStateStore<string>({ maxEntries: 2 });
@@ -66,6 +70,10 @@ describe("cbor decoder", () => {
     expect(decodeCbor(new Uint8Array([0xf5])).value).toBe(true);
     expect(decodeCbor(new Uint8Array([0xf6])).value).toBeNull();
     expect(decodeCbor(new Uint8Array([0x01, 0x02])).rest).toEqual(new Uint8Array([2]));
+    expect(decodeCbor(nestedCbor(64)).value).toBeDefined();
+    expect(() => decodeCbor(nestedCbor(65))).toThrow("maximum depth");
+    expect(() => decodeCbor(new Uint8Array([0xa2, 0x01, 0x02, 0x01, 0x03]))).toThrow("duplicated");
+    expect(() => decodeCbor(new Uint8Array([0x61, 0xff]))).toThrow();
     expect(() => decodeCbor(new Uint8Array([0xf7]))).toThrow("CBOR major type");
     expect(() => decodeCbor(new Uint8Array([]))).toThrow(
       "CBOR data ends before the value is complete",
