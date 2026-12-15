@@ -52,7 +52,7 @@ export function canonicalLocaleTag(value: unknown): string | null {
   if (locale === null) {
     return null;
   }
-  if (locale.language === "und") {
+  if (value.split("-")[0]?.toLowerCase() === "und") {
     return null;
   }
   return locale.toString();
