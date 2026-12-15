@@ -24,6 +24,7 @@ describe("imageFormatFromPath", () => {
     expect(imageFormatFromPath("PHOTO.JPG")).toBe("jpeg");
     expect(imageFormatFromPath("blog/photo.jpeg")).toBe("jpeg");
     expect(imageFormatFromPath("hero.webp")).toBe("webp");
+    expect(imageFormatFromPath("hero.avif")).toBe("avif");
   });
 
   it("returns null for unsupported or missing extensions", () => {
@@ -111,5 +112,16 @@ describe("codec loading failures", () => {
     expect(bytes[1]).toBe(97);
     expect(bytes[2]).toBe(115);
     expect(bytes[3]).toBe(109);
+  });
+});
+
+describe("defaultImageTransformer AVIF", () => {
+  it("round-trips AVIF with matching dimensions", async () => {
+    const source = solidImage(8, 6);
+    const encoded = await defaultImageTransformer.encode(source, "avif", 80);
+    expect(new TextDecoder().decode(encoded.slice(4, 12))).toContain("ftyp");
+    const decoded = await defaultImageTransformer.decode(encoded, "avif");
+    expect(decoded.width).toBe(8);
+    expect(decoded.height).toBe(6);
   });
 });

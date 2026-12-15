@@ -128,6 +128,20 @@ describe("resolveConfig", () => {
     expect(() => resolveConfig({ images: { transformer: "/abs/sharp.ts" } })).toThrow(
       "images.transformer must be a relative path: /abs/sharp.ts",
     );
+    expect(resolveConfig({ images: { formats: ["avif", "webp"] } }).images?.formats).toEqual([
+      "avif",
+      "webp",
+    ]);
+    expect(resolveConfig({ images: { formats: [] } }).images?.formats).toEqual([]);
+    expect(() =>
+      resolveConfig({ images: { formats: "avif" as unknown as ("avif" | "webp")[] } }),
+    ).toThrow("images.formats must be an array");
+    expect(() =>
+      resolveConfig({ images: { formats: ["png"] as unknown as ("avif" | "webp")[] } }),
+    ).toThrow('images.formats entries must be "avif" or "webp": png');
+    expect(() => resolveConfig({ images: { formats: ["avif", "avif"] } })).toThrow(
+      "images.formats must not repeat a format: avif",
+    );
   });
   it("validates the backend settings like the other paths", () => {
     expect(resolveConfig({ endpointsDir: "api-endpoints" }).endpointsDir).toBe("api-endpoints");

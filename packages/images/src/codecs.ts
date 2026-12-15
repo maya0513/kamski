@@ -14,6 +14,9 @@ export function imageFormatFromPath(path: string): ImageFormat | null {
   if (lower.endsWith(".webp")) {
     return "webp";
   }
+  if (lower.endsWith(".avif")) {
+    return "avif";
+  }
   return null;
 }
 
@@ -149,6 +152,14 @@ async function loadEmscriptenCodec(
 }
 
 const codecLoaders: Record<ImageFormat, () => Promise<Codec>> = {
+  avif: async () => {
+    const codec = await loadEmscriptenCodec(
+      "@jsquash/avif",
+      "codec/dec/avif_dec.wasm",
+      "codec/enc/avif_enc.wasm",
+    );
+    return codec;
+  },
   jpeg: async () => {
     const codec = await loadEmscriptenCodec(
       "@jsquash/jpeg",

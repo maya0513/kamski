@@ -1,7 +1,7 @@
 import { type VNode, createContext, h } from "preact";
 import { useContext } from "preact/hooks";
 
-export type ImageFormat = "png" | "jpeg" | "webp";
+export type ImageFormat = "png" | "jpeg" | "webp" | "avif";
 
 export interface ImageVariant {
   src: string;
@@ -20,6 +20,7 @@ export type ImageManifest = Readonly<Record<string, ImageManifestEntry>>;
 export const ImageContext = createContext<ImageManifest | null>(null);
 
 const FORMAT_MIME: Record<ImageFormat, string> = {
+  avif: "image/avif",
   jpeg: "image/jpeg",
   png: "image/png",
   webp: "image/webp",
@@ -57,8 +58,20 @@ export function Image(props: ImageProps): VNode {
       ? entry.variants
       : entry.variants.filter((variant) => widths.includes(variant.width));
   const variants = selected.length > 0 ? selected : entry.variants;
-  const webp = variants.filter((variant) => variant.format === "webp"),
-    own = variants.filter((variant) => variant.format !== "webp");
+  const groups: { format: ImageFormat; variants: ImageVariant[] }[] = [];
+  for (const variant of variants) {
+    const group = groups.find((candidate) => candidate.format === variant.format);
+    if (group === undefined) {
+      groups.push({ format: variant.format, variants: [variant] });
+    } else {
+      group.variants.push(variant);
+    }
+  }
+  const fallback =
+    groups.find((group) =>
+      group.variants.some((variant) => variant.src === `/images/${props.src}`),
+    ) ?? groups.at(-1);
+  const own = fallback?.variants ?? [];
   const imgAttrs: Record<string, unknown> = {
     alt: props.alt,
     ...(props.class === undefined ? {} : { class: props.class }),
@@ -70,24 +83,25 @@ export function Image(props: ImageProps): VNode {
   };
   if (own.length > 0) {
     imgAttrs.srcset = srcsetOf(own);
-  } else if (webp.length > 0) {
-    imgAttrs.srcset = srcsetOf(webp);
   }
   if (props.sizes !== undefined) {
     imgAttrs.sizes = props.sizes;
   }
   const img = h("img", imgAttrs);
-  if (webp.length === 0 || own.length === 0) {
+  const sources = groups.filter((group) => group !== fallback);
+  if (sources.length === 0) {
     return img;
   }
   return h(
     "picture",
     null,
-    h("source", {
-      ...(props.sizes === undefined ? {} : { sizes: props.sizes }),
-      srcset: srcsetOf(webp),
-      type: FORMAT_MIME.webp,
-    }),
+    ...sources.map((group) =>
+      h("source", {
+        ...(props.sizes === undefined ? {} : { sizes: props.sizes }),
+        srcset: srcsetOf(group.variants),
+        type: FORMAT_MIME[group.format],
+      }),
+    ),
     img,
   );
 }

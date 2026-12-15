@@ -27,11 +27,14 @@ export async function generateVariants(args: {
   transformer: ImageTransformer;
   widths: number[];
   quality: number;
+  formats: readonly ImageFormat[];
   stagingDir: string;
 }): Promise<GeneratedVariants> {
   const { decoded, file, format, quality, stagingDir, transformer } = args;
   const targets = [...args.widths.filter((width) => width < decoded.width), decoded.width];
-  const formats: ImageFormat[] = format === "webp" ? ["webp"] : ["webp", format];
+  const formats: ImageFormat[] = args.formats.includes(format)
+    ? [...args.formats]
+    : [...args.formats, format];
   const targetImages = await Promise.all(
     targets.map(async (width) => ({
       image: width === decoded.width ? decoded : await transformer.resize(decoded, width),
@@ -71,6 +74,7 @@ export async function generateVariants(args: {
 export interface ImageWorkerTask {
   file: string;
   format: ImageFormat;
+  formats: ImageFormat[];
   quality: number;
   sourcePath: string;
   stagingDir: string;
@@ -84,6 +88,7 @@ export async function runImageWorkerTask(task: ImageWorkerTask): Promise<Generat
     decoded,
     file: task.file,
     format: task.format,
+    formats: task.formats,
     quality: task.quality,
     stagingDir: task.stagingDir,
     transformer: defaultImageTransformer,

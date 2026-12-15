@@ -56,12 +56,14 @@ it("runs one image task directly", async () => {
   const generated = await runImageWorkerTask({
     file: "hero.png",
     format: "png",
+    formats: ["avif", "webp"],
     quality: 80,
     sourcePath: join(root, "images", "hero.png"),
     stagingDir,
     widths: [4],
   });
   expect(generated.files).toContain("images/hero-4w.webp");
+  expect(generated.files).toContain("images/hero-4w.avif");
   expect(generated.entry.width).toBeGreaterThan(4);
   expect(existsSync(join(stagingDir, "images", "hero-4w.webp"))).toBe(true);
 });

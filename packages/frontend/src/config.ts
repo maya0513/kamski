@@ -24,7 +24,12 @@ export interface KamskiConfig {
   title: string;
   lang: string;
   site?: string;
-  images?: { widths?: number[]; quality?: number; transformer?: string };
+  images?: {
+    widths?: number[];
+    quality?: number;
+    transformer?: string;
+    formats?: ("avif" | "webp")[];
+  };
   swapNavigation?: boolean;
   maxBodyBytes?: number;
   trustedClientIpHeader?: string | undefined;
@@ -72,7 +77,7 @@ const DIR_KEYS = [
 
 const PATH_KEYS = [...DIR_KEYS, "serverFile", "contentFile"] as const;
 
-const IMAGE_KEYS = new Set(["widths", "quality", "transformer"]);
+const IMAGE_KEYS = new Set(["widths", "quality", "transformer", "formats"]);
 const OPENAPI_KEYS = new Set(["title", "version", "file"]);
 
 const CONFIG_KEYS = new Set([
@@ -178,6 +183,27 @@ function normalizeSite(site: unknown): string {
   return `${url.origin}${url.pathname.replace(/\/+$/u, "")}`;
 }
 
+function validateImageFormats(formats: unknown): void {
+  if (formats === undefined) {
+    return;
+  }
+  if (!Array.isArray(formats)) {
+    throw new TypeError('kamski config: images.formats must be an array such as ["avif", "webp"]');
+  }
+  const seen = new Set<unknown>();
+  for (const format of formats) {
+    if (format !== "avif" && format !== "webp") {
+      throw new Error(
+        `kamski config: images.formats entries must be "avif" or "webp": ${String(format)}`,
+      );
+    }
+    if (seen.has(format)) {
+      throw new Error(`kamski config: images.formats must not repeat a format: ${format}`);
+    }
+    seen.add(format);
+  }
+}
+
 function validateImages(value: unknown): NonNullable<KamskiConfig["images"]> {
   assertConfigRecord("images", value);
   const images = { ...value } as NonNullable<KamskiConfig["images"]>;
@@ -199,6 +225,7 @@ function validateImages(value: unknown): NonNullable<KamskiConfig["images"]> {
       throw new Error(`kamski config: images.quality must be an integer from 1 to 100: ${quality}`);
     }
   }
+  validateImageFormats(images.formats);
   if (images.transformer !== undefined) {
     images.transformer = normalizeRelativePath("images.transformer", images.transformer);
   }

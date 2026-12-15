@@ -84,13 +84,14 @@ function normalizedWidths(config: KamskiConfig): number[] {
 function imageCacheKey(args: {
   source: Uint8Array;
   format: ImageFormat;
+  formats: readonly ImageFormat[];
   widths: number[];
   quality: number;
 }): string {
   const sourceHash = createHash("sha256").update(args.source).digest("hex");
   return createHash("sha256")
     .update(
-      `${sourceHash}|${args.format}|${args.widths.join(",")}|${args.quality}|v${IMAGE_CACHE_VERSION}`,
+      `${sourceHash}|${args.format}|${args.formats.join(",")}|${args.widths.join(",")}|${args.quality}|v${IMAGE_CACHE_VERSION}`,
     )
     .digest("hex");
 }
@@ -210,17 +211,18 @@ async function prepareSourceImage(args: {
   file: string;
   format: ImageFormat;
   imagesAbs: string;
+  formats: readonly ImageFormat[];
   quality: number;
   stagingDir: string;
   widths: number[];
 }): Promise<PreparedSourceImage> {
-  const { cacheDir, file, format, imagesAbs, quality, stagingDir, widths } = args;
+  const { cacheDir, file, format, formats, imagesAbs, quality, stagingDir, widths } = args;
   const sourcePath = join(imagesAbs, file);
   const source = await readFile(sourcePath);
   const cache =
     cacheDir === null
       ? null
-      : { dir: cacheDir, key: imageCacheKey({ format, quality, source, widths }) };
+      : { dir: cacheDir, key: imageCacheKey({ format, formats, quality, source, widths }) };
   const hit = cache === null ? null : await readImageCache(cache.dir, cache.key);
   const generated =
     cache !== null &&
@@ -233,6 +235,7 @@ async function prepareSourceImage(args: {
 
 async function generateInProcess(args: {
   prepared: PreparedSourceImage;
+  formats: readonly ImageFormat[];
   quality: number;
   stagingDir: string;
   transformer: ImageTransformer;
@@ -245,6 +248,7 @@ async function generateInProcess(args: {
     decoded,
     file: prepared.file,
     format: prepared.format,
+    formats: args.formats,
     quality: args.quality,
     stagingDir: args.stagingDir,
     transformer: args.transformer,
@@ -255,18 +259,20 @@ async function generateInProcess(args: {
 
 async function generateMisses(args: {
   misses: PreparedSourceImage[];
+  formats: readonly ImageFormat[];
   quality: number;
   stagingDir: string;
   transformer: ImageTransformer;
   widths: number[];
 }): Promise<void> {
-  const { misses, quality, stagingDir, transformer, widths } = args;
+  const { formats, misses, quality, stagingDir, transformer, widths } = args;
   const workerUrl = transformer === defaultImageTransformer ? imageWorkerUrl() : null;
   const workerCount = imageWorkerCount(misses.length);
   if (workerUrl !== null && misses.length > 1 && workerCount > 1) {
     const tasks: ImageWorkerTask[] = misses.map((prepared) => ({
       file: prepared.file,
       format: prepared.format,
+      formats: [...formats],
       quality,
       sourcePath: prepared.sourcePath,
       stagingDir,
@@ -285,6 +291,7 @@ async function generateMisses(args: {
   await Promise.all(
     misses.map(async (prepared) => {
       prepared.generated = await generateInProcess({
+        formats,
         prepared,
         quality,
         stagingDir,
@@ -346,6 +353,7 @@ export async function generateImages(args: {
     const transformer = await resolveImageTransformer(root, config);
     const widths = normalizedWidths(config);
     const quality = config.images?.quality ?? DEFAULT_IMAGE_QUALITY;
+    const formats: ImageFormat[] = config.images?.formats ?? ["webp"];
     const cacheDir = imageCacheDir(root, transformer);
     const prepared = await Promise.all(
       sources.map(async ({ file, format }) => {
@@ -353,6 +361,7 @@ export async function generateImages(args: {
           cacheDir,
           file,
           format,
+          formats,
           imagesAbs,
           quality,
           stagingDir,
@@ -362,6 +371,7 @@ export async function generateImages(args: {
       }),
     );
     await generateMisses({
+      formats,
       misses: prepared.filter((item) => item.generated === null),
       quality,
       stagingDir,

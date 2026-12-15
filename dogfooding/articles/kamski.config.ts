@@ -2,6 +2,7 @@ import { defineConfig, definePlugin } from "@kamski-js/frontend";
 
 export default defineConfig({
   requiredAssets: ["style.css"],
+  images: { formats: ["avif", "webp"] },
   title: "Field Notes",
   site: "https://field-notes.example",
   swapNavigation: true,

@@ -124,3 +124,31 @@ describe("Image with a manifest", () => {
     );
   });
 });
+
+describe("Image with AVIF variants", () => {
+  it("renders avif and webp sources in manifest order before the img fallback", () => {
+    const html = renderImage(
+      { alt: "hero", sizes: "100vw", src: "hero.png" },
+      {
+        "hero.png": {
+          height: 6,
+          variants: [
+            { format: "avif", src: "/images/hero-4w.avif", width: 4 },
+            { format: "webp", src: "/images/hero-4w.webp", width: 4 },
+            { format: "png", src: "/images/hero-4w.png", width: 4 },
+            { format: "avif", src: "/images/hero-8w.avif", width: 8 },
+            { format: "webp", src: "/images/hero-8w.webp", width: 8 },
+            { format: "png", src: "/images/hero.png", width: 8 },
+          ],
+          width: 8,
+        },
+      },
+    );
+    expect(html).toContain(
+      '<source sizes="100vw" srcset="/images/hero-4w.avif 4w, /images/hero-8w.avif 8w" type="image/avif"/>',
+    );
+    expect(html).toContain('type="image/webp"');
+    expect(html.indexOf("image/avif")).toBeLessThan(html.indexOf("image/webp"));
+    expect(html).toContain('srcset="/images/hero-4w.png 4w, /images/hero.png 8w"');
+  });
+});

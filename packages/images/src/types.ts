@@ -1,4 +1,4 @@
-export type ImageFormat = "png" | "jpeg" | "webp";
+export type ImageFormat = "png" | "jpeg" | "webp" | "avif";
 
 export interface DecodedImage {
   data: Uint8ClampedArray;
