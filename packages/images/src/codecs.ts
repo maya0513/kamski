@@ -20,15 +20,9 @@ export function imageFormatFromPath(path: string): ImageFormat | null {
   return null;
 }
 
-interface ImageDataLike {
-  data: Uint8ClampedArray;
-  width: number;
-  height: number;
-}
-
 interface Codec {
-  decode(data: Uint8Array): Promise<ImageDataLike>;
-  encode(data: ImageDataLike, quality: number): Promise<Uint8Array>;
+  decode(data: Uint8Array): Promise<DecodedImage>;
+  encode(data: DecodedImage, quality: number): Promise<Uint8Array>;
 }
 
 interface WasmBindgenModule {
@@ -97,11 +91,7 @@ function ensureImageData(): void {
   };
 }
 
-function toImageData(image: DecodedImage): ImageDataLike {
-  return { data: image.data, height: image.height, width: image.width };
-}
-
-function fromImageData(image: ImageDataLike): DecodedImage {
+function copyImage(image: DecodedImage): DecodedImage {
   return { data: image.data, height: image.height, width: image.width };
 }
 
@@ -118,7 +108,7 @@ async function loadPngCodec(): Promise<Codec> {
   await decodeModule.init(bytes);
   await encodeModule.init(bytes);
   const decode = decodeModule.default as Codec["decode"];
-  const encode = encodeModule.default as (data: ImageDataLike) => Promise<ArrayBuffer>;
+  const encode = encodeModule.default as (data: DecodedImage) => Promise<ArrayBuffer>;
   return {
     decode,
     encode: async (data) => new Uint8Array(await encode(data)),
@@ -142,7 +132,7 @@ async function loadEmscriptenCodec(
   await encodeModule.init(await WebAssembly.compile(await readCodecWasm(packageName, encodeWasm)));
   const decode = decodeModule.default as Codec["decode"];
   const encode = encodeModule.default as (
-    data: ImageDataLike,
+    data: DecodedImage,
     options: { quality: number },
   ) => Promise<ArrayBuffer | Uint8Array>;
   return {
@@ -152,31 +142,17 @@ async function loadEmscriptenCodec(
 }
 
 const codecLoaders: Record<ImageFormat, () => Promise<Codec>> = {
-  avif: async () => {
-    const codec = await loadEmscriptenCodec(
-      "@jsquash/avif",
-      "codec/dec/avif_dec.wasm",
-      "codec/enc/avif_enc.wasm",
-    );
-    return codec;
-  },
-  jpeg: async () => {
-    const codec = await loadEmscriptenCodec(
+  avif: async () =>
+    loadEmscriptenCodec("@jsquash/avif", "codec/dec/avif_dec.wasm", "codec/enc/avif_enc.wasm"),
+  jpeg: async () =>
+    loadEmscriptenCodec(
       "@jsquash/jpeg",
       "codec/dec/mozjpeg_dec.wasm",
       "codec/enc/mozjpeg_enc.wasm",
-    );
-    return codec;
-  },
+    ),
   png: loadPngCodec,
-  webp: async () => {
-    const codec = await loadEmscriptenCodec(
-      "@jsquash/webp",
-      "codec/dec/webp_dec.wasm",
-      "codec/enc/webp_enc.wasm",
-    );
-    return codec;
-  },
+  webp: async () =>
+    loadEmscriptenCodec("@jsquash/webp", "codec/dec/webp_dec.wasm", "codec/enc/webp_enc.wasm"),
 };
 
 const codecCache = new Map<ImageFormat, Promise<Codec>>();
@@ -187,16 +163,15 @@ async function loadCodec(format: ImageFormat): Promise<Codec> {
     cached = codecLoaders[format]();
     codecCache.set(format, cached);
   }
-  const codec = await cached;
-  return codec;
+  return cached;
 }
 
 interface ResizeModule {
   initResize(input: Uint8Array): Promise<unknown>;
   default(
-    data: ImageDataLike,
+    data: DecodedImage,
     options: { width: number; height: number; method: "lanczos3" },
-  ): Promise<ImageDataLike>;
+  ): Promise<DecodedImage>;
 }
 
 let resizeCache: Promise<ResizeModule> | null = null;
@@ -208,27 +183,26 @@ async function loadResize(): Promise<ResizeModule> {
     await mod.initResize(bytes);
     return mod;
   })();
-  const resize = await resizeCache;
-  return resize;
+  return resizeCache;
 }
 
 export const defaultImageTransformer: ImageTransformer = {
   async decode(data, format) {
     ensureImageData();
     const codec = await loadCodec(format);
-    return fromImageData(await codec.decode(data));
+    return copyImage(await codec.decode(data));
   },
   async encode(image, format, quality) {
     ensureImageData();
     const codec = await loadCodec(format);
-    return codec.encode(toImageData(image), quality);
+    return codec.encode(copyImage(image), quality);
   },
   async resize(image, targetWidth) {
     ensureImageData();
     const resize = await loadResize();
     const targetHeight = Math.max(1, Math.round((image.height * targetWidth) / image.width));
-    return fromImageData(
-      await resize.default(toImageData(image), {
+    return copyImage(
+      await resize.default(copyImage(image), {
         height: targetHeight,
         method: "lanczos3",
         width: targetWidth,
