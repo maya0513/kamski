@@ -90,13 +90,23 @@ function decode(part: string): string {
   }
 }
 
+const CONTROL_CHARACTER = /[\u0000-\u001F\u007F]/u;
+
+function hasControl(value: string): boolean {
+  return CONTROL_CHARACTER.test(value);
+}
+
 function matchSegments(segments: RouteSegment[], parts: string[]): Record<string, string> | null {
   let params: Record<string, string> | null = null;
   let i = 0;
   for (const segment of segments) {
     if (segment.kind === "rest") {
-      params ??= {};
-      params[segment.name] = parts.slice(i).join("/");
+      const rest = parts.slice(i);
+      if (rest.some((part) => hasControl(part))) {
+        return null;
+      }
+      params ??= Object.create(null) as Record<string, string>;
+      params[segment.name] = rest.join("/");
       return params;
     }
     const part = parts[i];
@@ -108,7 +118,10 @@ function matchSegments(segments: RouteSegment[], parts: string[]): Record<string
         return null;
       }
     } else {
-      params ??= {};
+      if (hasControl(part)) {
+        return null;
+      }
+      params ??= Object.create(null) as Record<string, string>;
       params[segment.name] = part;
     }
     i += 1;

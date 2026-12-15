@@ -50,6 +50,15 @@ export default defineConfig({
       },
     },
     {
+      // Route params reject control characters, so the matcher names that range directly.
+      files: ["src/routing/router.ts"],
+      rules: {
+        "no-control-regex": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+      },
+    },
+    {
       files: ["src/routing/page-meta.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",

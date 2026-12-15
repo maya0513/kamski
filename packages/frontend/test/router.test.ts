@@ -73,6 +73,14 @@ describe("matchPattern", () => {
     expect(matchPattern("/a/[b]", "/a")).toBeNull();
     expect(matchPattern("/a", "/a/b")).toBeNull();
   });
+  it("keeps a __proto__ param and rejects control characters in params", () => {
+    const params = matchPattern("/[__proto__]", "/x");
+    expect(params?.["__proto__"]).toBe("x");
+    expect(Object.hasOwn(params ?? {}, "__proto__")).toBe(true);
+    expect(matchPattern("/blog/[slug]", "/blog/%00")).toBeNull();
+    expect(matchPattern("/files/[...path]", "/files/a/%1fb")).toBeNull();
+    expect(matchPattern("/files/[...path]", "/files/a/b")).toEqual({ path: "a/b" });
+  });
   it("ignores trailing slashes", () => {
     expect(matchPattern("/about", "/about/")).toEqual({});
   });
