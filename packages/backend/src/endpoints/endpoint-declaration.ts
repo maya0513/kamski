@@ -1,5 +1,4 @@
 import { isMultipartBody, isRawOutput, isSocketOutput, isSseOutput } from "@kamski-js/core";
-import type { Schema } from "@kamski-js/validation";
 import {
   assertCoercePlacement,
   assertDeclaredResponses,
@@ -12,15 +11,8 @@ import {
   describedSchema,
   requirementDependenciesProblem,
 } from "./declaration-checks.ts";
-import type {
-  EndpointOptions,
-  InputSpec,
-  RuntimeAccess,
-  SocketEndpointOptions,
-  SocketOutput,
-  SseEndpointOptions,
-} from "./endpoint.ts";
-import type { DeclaredResponses, Requirement, ResponseHeadersDeclaration } from "./requirements.ts";
+import type { AnyEndpointOptions, RuntimeAccess, SocketOutput } from "./endpoint.ts";
+import type { DeclaredResponses, ResponseHeadersDeclaration } from "./requirements.ts";
 import {
   assertRateLimitDeclaration,
   rateLimitedErrorDeclaration,
@@ -73,22 +65,7 @@ export function assertDeclaration(options: unknown): void {
   }
 }
 
-export function assertInputDeclarations(
-  options:
-    | EndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[]>
-    | SocketEndpointOptions<
-        InputSpec,
-        Schema<unknown>,
-        Schema<unknown>,
-        readonly Requirement<unknown, never>[]
-      >
-    | SseEndpointOptions<
-        InputSpec,
-        Record<string, Schema<unknown>>,
-        readonly Requirement<unknown, never>[]
-      >,
-  context: string,
-): void {
+export function assertInputDeclarations(options: AnyEndpointOptions, context: string): void {
   if (isSocketOutput(options.output) && options.input?.body !== undefined) {
     throw new TypeError(
       `${context} declares a body input beside a socket output: a socket connection carries params, query, and headers, and messages carry the rest`,
@@ -138,25 +115,7 @@ function assertSocketDeclaration(args: {
 }
 
 export function assertOutputAndResponses(
-  options:
-    | EndpointOptions<
-        InputSpec,
-        unknown,
-        readonly Requirement<unknown, never>[],
-        DeclaredResponses,
-        ResponseHeadersDeclaration
-      >
-    | SocketEndpointOptions<
-        InputSpec,
-        Schema<unknown>,
-        Schema<unknown>,
-        readonly Requirement<unknown, never>[]
-      >
-    | SseEndpointOptions<
-        InputSpec,
-        Record<string, Schema<unknown>>,
-        readonly Requirement<unknown, never>[]
-      >,
+  options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>,
   context: string,
 ): {
   declaredRateLimit: RuntimeRateLimit | undefined;

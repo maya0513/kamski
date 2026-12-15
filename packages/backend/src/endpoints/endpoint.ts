@@ -176,6 +176,23 @@ export interface SocketEndpointOptions<
   auth: "public" | { requires: R };
 }
 
+export type AnyEndpointOptions<
+  Err extends DeclaredResponses = Record<never, never>,
+  H extends ResponseHeadersDeclaration = Record<never, never>,
+> =
+  | EndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[], Err, H>
+  | SocketEndpointOptions<
+      InputSpec,
+      Schema<unknown>,
+      Schema<unknown>,
+      readonly Requirement<unknown, never>[]
+    >
+  | SseEndpointOptions<
+      InputSpec,
+      Record<string, Schema<unknown>>,
+      readonly Requirement<unknown, never>[]
+    >;
+
 export type RuntimeAccess =
   | { kind: "public" }
   | { kind: "required"; requires: readonly Requirement<unknown, unknown>[] };
@@ -320,19 +337,7 @@ export function defineEndpoint<
     | WithResponse<O, keyof NoInfer<H> & string>,
 ): Endpoint<S, O, Err, H>;
 export function defineEndpoint(
-  options:
-    | EndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[]>
-    | SocketEndpointOptions<
-        InputSpec,
-        Schema<unknown>,
-        Schema<unknown>,
-        readonly Requirement<unknown, never>[]
-      >
-    | SseEndpointOptions<
-        InputSpec,
-        Record<string, Schema<unknown>>,
-        readonly Requirement<unknown, never>[]
-      >,
+  options: AnyEndpointOptions,
   handler: (...args: never[]) => unknown,
 ): Endpoint {
   const callHandler = handler as Endpoint["handler"];
