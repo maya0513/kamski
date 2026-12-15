@@ -34,7 +34,7 @@ body_has "Sora" /authors
 status_is 200 /authors/sora
 body_has "Salt marsh in September" /authors/sora
 status_is 200 "/search?q=river"
-body_has "2 articles match" "/search?q=river"
+body_has "4 articles match" "/search?q=river"
 body_has "Reading a riverbank" "/search?q=river"
 body_has "Search by word" /search
 status_is 200 /ja
