@@ -1,3 +1,5 @@
+namespace SerializerModel
+
 inductive Token where
   | nat : Nat -> Token
   | node : Token
@@ -42,3 +44,5 @@ theorem decodeF_encode {fuel : Nat} (v : Value) (rest : List Token)
           simp [encode, decodeF, ih_l _ hl, ih_r _ hr]
 
 #print axioms decodeF_encode
+
+end SerializerModel

@@ -157,3 +157,7 @@ jobs:
       - name: Build the proofs
         working-directory: proofs
         run: mise x lean@4.36.0 -- lake build
+      # Lean モデルから生成したベクトルが、TS テストの読む vectors.json と一致するか確かめる。
+      - name: Check the proof vectors
+        working-directory: proofs
+        run: mise x lean@4.36.0 -- lake exe vectors | diff -u vectors.json -

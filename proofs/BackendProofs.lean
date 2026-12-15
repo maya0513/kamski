@@ -1,3 +1,5 @@
+namespace BackendModel
+
 inductive Value where
   | null : Value
   | bool : Bool -> Value
@@ -533,3 +535,5 @@ theorem dispatch_gate {fuel : Nat} {access : Access} {granted : Bool}
 
 #print axioms validateF_sound
 #print axioms dispatch_gate
+
+end BackendModel
