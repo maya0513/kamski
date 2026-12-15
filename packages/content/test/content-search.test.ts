@@ -204,3 +204,92 @@ describe("search tie with neither locale", () => {
     expect(searchEntries(entries, "oak", ["title"])).toHaveLength(2);
   });
 });
+
+describe("search ranking across terms", () => {
+  const entries = [
+    {
+      id: "repeated",
+      collection: "posts",
+      data: { title: "oak oak oak oak" },
+      body: "oak oak",
+    },
+    {
+      id: "both",
+      collection: "posts",
+      data: { title: "notes" },
+      body: "an oak by the river",
+    },
+    {
+      id: "scattered",
+      collection: "posts",
+      data: { title: "river river river" },
+      body: "oak",
+    },
+    {
+      id: "phrase",
+      collection: "posts",
+      data: { title: "notes" },
+      body: "the oak river bank",
+    },
+    {
+      id: "none",
+      collection: "posts",
+      data: { title: "stone" },
+      body: "stone",
+    },
+  ];
+
+  it("ranks more matched terms first, then the phrase, then the score", () => {
+    const results = searchEntries(entries, "oak river", ["title", "body"]);
+    expect(results.map((result) => result.entry.id)).toEqual([
+      "phrase",
+      "scattered",
+      "both",
+      "repeated",
+    ]);
+    const repeated = results.find((result) => result.entry.id === "repeated");
+    const both = results.find((result) => result.entry.id === "both");
+    expect(repeated?.score).toBeGreaterThan(both?.score ?? 0);
+  });
+
+  it("counts a repeated query term once for the matched-term rank", () => {
+    const results = searchEntries(entries, "oak oak river", ["title", "body"]);
+    expect(results[0]?.entry.id).toBe("scattered");
+    expect(results.map((result) => result.entry.id)).toContain("repeated");
+  });
+
+  it("keeps single-term results in score order", () => {
+    const results = searchEntries(entries, "oak", ["title", "body"]);
+    expect(results.map((result) => result.entry.id)).toEqual([
+      "repeated",
+      "both",
+      "phrase",
+      "scattered",
+    ]);
+  });
+});
+
+describe("search phrase rank in both input orders", () => {
+  const scattered = {
+      id: "scattered",
+      collection: "posts",
+      data: { title: "river" },
+      body: "oak",
+    },
+    phrase = {
+      id: "phrase",
+      collection: "posts",
+      data: { title: "notes" },
+      body: "oak river",
+    };
+
+  it("puts the phrase match first either way", () => {
+    for (const entries of [
+      [scattered, phrase],
+      [phrase, scattered],
+    ]) {
+      const results = searchEntries(entries, "oak river", ["title", "body"]);
+      expect(results.map((result) => result.entry.id)).toEqual(["phrase", "scattered"]);
+    }
+  });
+});

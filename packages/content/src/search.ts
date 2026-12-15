@@ -10,6 +10,13 @@ interface SearchableEntry {
   readonly body?: string;
 }
 
+interface RankedResult<Entry> {
+  readonly entry: Entry;
+  readonly score: number;
+  readonly matchedTerms: number;
+  readonly phraseMatch: boolean;
+}
+
 function normalizeText(text: string): string {
   return text.normalize("NFKC").toLowerCase();
 }
@@ -39,14 +46,23 @@ export function searchEntries<Entry extends SearchableEntry>(
   if (terms.length === 0 || fields.length === 0) {
     return [];
   }
-  const results: SearchResult<Entry>[] = [];
+  const phrase = terms.join(" ");
+  const results: RankedResult<Entry>[] = [];
   for (const entry of entries) {
     let score = 0;
+    let phraseMatch = false;
+    const matched = new Set<string>();
     for (const [index, field] of fields.entries()) {
       const weight = fields.length - index;
       const text = normalizeText(fieldText(entry, field));
+      if (text.includes(phrase)) {
+        phraseMatch = true;
+      }
       for (const term of terms) {
         let at = text.indexOf(term);
+        if (at !== -1) {
+          matched.add(term);
+        }
         while (at !== -1) {
           score += weight;
           at = text.indexOf(term, at + term.length);
@@ -54,14 +70,22 @@ export function searchEntries<Entry extends SearchableEntry>(
       }
     }
     if (score > 0) {
-      results.push({ entry, score });
+      results.push({ entry, matchedTerms: matched.size, phraseMatch, score });
     }
   }
-  return results.toSorted((a, b) => {
-    if (a.score !== b.score) {
-      return b.score - a.score;
-    }
-    const byId = a.entry.id.localeCompare(b.entry.id);
-    return byId === 0 ? String(a.entry.locale).localeCompare(String(b.entry.locale)) : byId;
-  });
+  return results
+    .toSorted((a, b) => {
+      if (a.matchedTerms !== b.matchedTerms) {
+        return b.matchedTerms - a.matchedTerms;
+      }
+      if (a.phraseMatch !== b.phraseMatch) {
+        return a.phraseMatch ? -1 : 1;
+      }
+      if (a.score !== b.score) {
+        return b.score - a.score;
+      }
+      const byId = a.entry.id.localeCompare(b.entry.id);
+      return byId === 0 ? String(a.entry.locale).localeCompare(String(b.entry.locale)) : byId;
+    })
+    .map(({ entry, score }) => ({ entry, score }));
 }
