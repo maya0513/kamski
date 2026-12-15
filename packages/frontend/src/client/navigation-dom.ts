@@ -296,3 +296,29 @@ export function navigate(url: string, options?: NavigateOptions): void {
     }
   }
 }
+
+export function focusHashTarget(url: string): boolean {
+  const { hash } = new URL(url, globalThis.location.href);
+  if (hash.length <= 1) {
+    return false;
+  }
+  const id = decodeURIComponent(hash.slice(1)).replaceAll('"', String.raw`\"`);
+  const target = document.querySelector<HTMLElement>(`[id="${id}"]`);
+  if (target === null) {
+    return false;
+  }
+  focusElement(target);
+  target.scrollIntoView();
+  return true;
+}
+
+export function focusSwappedDocument(url: string, push: boolean): void {
+  if (push && focusHashTarget(url)) {
+    return;
+  }
+  const target =
+    document.body.querySelector<HTMLElement>("h1") ??
+    document.body.querySelector<HTMLElement>("main") ??
+    document.body;
+  focusElement(target);
+}

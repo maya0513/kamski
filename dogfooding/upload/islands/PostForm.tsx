@@ -29,6 +29,7 @@ export function PostForm() {
   return (
     <section>
       <form ref={formRef}>
+        <div data-kamski-error-summary />
         <p>
           <label>
             Title <input name={fields.title.name} type="text" />

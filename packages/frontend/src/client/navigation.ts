@@ -3,7 +3,8 @@ import {
   decideNavigation,
   type NavigationDecision,
   fetchNavigationHtml,
-  focusElement,
+  focusHashTarget,
+  focusSwappedDocument,
   sanitizeDocument,
   saveScroll,
   syncAlternateLinks,
@@ -22,7 +23,6 @@ import type { PageMessages } from "./page-messages.ts";
 import { createClientPageRenderer, type ClientPageRenderer } from "./spa.ts";
 
 export { navigate, type NavigateOptions } from "./navigation-dom.ts";
-
 export type NavigationFetchHtml = (url: string) => Promise<string>;
 export type NavigationRemount = (url: string) => void;
 export type NavigationFallback = (url: string) => void;
@@ -53,9 +53,8 @@ interface NavigationContext {
 }
 
 function matchFor(ctx: NavigationContext, pathname: string): ClientRouteMatch | null {
-  return ctx.routes === undefined
-    ? null
-    : matchClientRoute(ctx.routes, pathname, { i18n: ctx.i18n, lang: ctx.lang });
+  const options = { i18n: ctx.i18n, lang: ctx.lang };
+  return ctx.routes === undefined ? null : matchClientRoute(ctx.routes, pathname, options);
 }
 
 function decide(ctx: NavigationContext, target: ClientRouteMatch | null): NavigationDecision {
@@ -127,6 +126,9 @@ function navigateSpa(ctx: NavigationContext, transition: SpaTransition): void {
       if (mode === "pop" && ctx.state.currentMatch === match) {
         scrollFor(url, restore);
       }
+      if (transition.focus && mode !== "pop") {
+        focusHashTarget(url);
+      }
     })
     .catch((error: unknown) => {
       console.error(error);
@@ -143,6 +145,7 @@ async function swapDocument(ctx: NavigationContext, request: SwapRequest): Promi
   const { push, restore, url } = request;
   ctx.state.generation += 1;
   const mine = ctx.state.generation;
+  document.body.setAttribute("aria-busy", "true");
   try {
     const html = await ctx.fetchHtml(url);
     if (mine !== ctx.state.generation) {
@@ -165,13 +168,12 @@ async function swapDocument(ctx: NavigationContext, request: SwapRequest): Promi
     ctx.state.currentMatch = matchFor(ctx, new URL(url, globalThis.location.href).pathname);
     scrollFor(url, push ? undefined : restore);
     ctx.remount(url);
-    const heading = document.body.querySelector<HTMLElement>("h1");
-    if (heading !== null) {
-      focusElement(heading);
-    }
+    focusSwappedDocument(url, push);
     return true;
   } catch {
     return false;
+  } finally {
+    document.body.removeAttribute("aria-busy");
   }
 }
 

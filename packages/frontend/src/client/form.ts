@@ -115,12 +115,20 @@ function updateDescribedBy(el: Element, ids: readonly string[], add: boolean): v
   }
 }
 
+function errorSummary(form: HTMLFormElement): HTMLElement | null {
+  return form.querySelector<HTMLElement>("[data-kamski-error-summary]");
+}
+
 function clearValidationErrors(
   form: HTMLFormElement,
   errorIdsByField: Map<string, string[]>,
 ): void {
   for (const el of form.querySelectorAll("[data-kamski-error-for]")) {
     el.textContent = "";
+  }
+  const summary = errorSummary(form);
+  if (summary !== null) {
+    summary.textContent = "";
   }
   for (const el of form.querySelectorAll("[aria-invalid]")) {
     el.removeAttribute("aria-invalid");
@@ -173,13 +181,12 @@ function showValidationErrors(
       `kamski: the form has no error display element for field(s) ${list} declared by the endpoint; their validation error(s) cannot be shown: ${details}`,
     );
   }
-  for (const field of byField.keys()) {
-    const [first] = controlsNamed(form, field);
-    if (first instanceof HTMLElement) {
-      first.focus({ preventScroll: true });
-      break;
-    }
+  const summary = errorSummary(form);
+  if (summary !== null) {
+    summary.textContent = [...byField.values()].flat().join(" ");
   }
+  const invalid = [...form.querySelectorAll<HTMLElement>("[aria-invalid]")];
+  invalid[0]?.focus();
 }
 
 function warnMissingRequiredFields(
@@ -243,6 +250,10 @@ function attachForm<Values>(
         (field.kind === "coerce-number" || field.kind === "coerce-boolean"),
     );
   const errorIdsByField = wireErrorElements(form);
+  const summaryAtBind = errorSummary(form);
+  if (summaryAtBind !== null && !summaryAtBind.hasAttribute("role")) {
+    summaryAtBind.setAttribute("role", "alert");
+  }
   let pending = false;
   const run = async (event: Event): Promise<void> => {
     event.preventDefault();
@@ -251,6 +262,12 @@ function attachForm<Values>(
     }
     pending = true;
     form.setAttribute("aria-busy", "true");
+    const focusedSubmit =
+      document.activeElement instanceof HTMLElement &&
+      form.contains(document.activeElement) &&
+      document.activeElement.matches('button[type="submit"], input[type="submit"]')
+        ? document.activeElement
+        : null;
     const submitControls = [
         ...form.querySelectorAll<HTMLButtonElement | HTMLInputElement>(
           'button[type="submit"], input[type="submit"]',
@@ -269,6 +286,14 @@ function attachForm<Values>(
       if (error instanceof ValidationError) {
         showValidationErrors(form, error.issues, errorIdsByField);
       } else {
+        const summary = errorSummary(form);
+        if (summary !== null) {
+          summary.textContent = error instanceof Error ? error.message : String(error);
+          if (!summary.hasAttribute("tabindex")) {
+            summary.setAttribute("tabindex", "-1");
+          }
+          summary.focus();
+        }
         options.onError(error);
       }
       return;
@@ -277,6 +302,13 @@ function attachForm<Values>(
       form.removeAttribute("aria-busy");
       for (const [index, control] of submitControls.entries()) {
         control.disabled = Boolean(disabledStates[index]);
+      }
+      if (
+        focusedSubmit !== null &&
+        focusedSubmit.isConnected &&
+        (document.activeElement === null || document.activeElement === document.body)
+      ) {
+        focusedSubmit.focus();
       }
     }
     options.onSuccess?.();

@@ -65,3 +65,59 @@ describe("installClientNavigation focus", () => {
     uninstall();
   });
 });
+
+describe("installClientNavigation focus fallbacks", () => {
+  beforeEach(() => {
+    globalThis.history.pushState(null, "", "/");
+  });
+
+  it("focuses main when the swapped document has no heading", async () => {
+    const anchor = setupLink("/next"),
+      parts = spies(
+        "<!doctype html><html><head><title>Next</title></head><body><main><p>Body</p></main></body></html>",
+      ),
+      uninstall = installClientNavigation(parts);
+    click(anchor);
+    await flush();
+    expect(document.activeElement).toBe(document.body.querySelector("main"));
+    expect(document.body.hasAttribute("aria-busy")).toBe(false);
+    uninstall();
+  });
+
+  it("focuses the hash target of the swapped document", async () => {
+    const anchor = setupLink("/next#details"),
+      parts = spies(
+        '<!doctype html><html><head><title>Next</title></head><body><main><h1>Next</h1><section id="details">Details</section></main></body></html>',
+      ),
+      uninstall = installClientNavigation(parts);
+    click(anchor);
+    await flush();
+    expect(document.activeElement).toBe(document.body.querySelector("#details"));
+    uninstall();
+  });
+
+  it("marks the current document busy while the swap is fetching", async () => {
+    const anchor = setupLink("/next");
+    let release!: (html: string) => void;
+    const parts = {
+      fallback: vi.fn(),
+      fetchHtml: vi.fn(
+        async (): Promise<string> =>
+          new Promise<string>((resolve) => {
+            release = resolve;
+          }),
+      ),
+      remount: vi.fn(),
+    };
+    const uninstall = installClientNavigation(parts);
+    click(anchor);
+    await flush();
+    expect(document.body.getAttribute("aria-busy")).toBe("true");
+    release(
+      "<!doctype html><html><head><title>Next</title></head><body><main><h1>Next</h1></main></body></html>",
+    );
+    await flush();
+    expect(document.body.hasAttribute("aria-busy")).toBe(false);
+    uninstall();
+  });
+});

@@ -253,3 +253,72 @@ describe("form submission state and error wiring", () => {
     expect(note?.hasAttribute("aria-describedby")).toBe(false);
   });
 });
+
+describe("form error summary and focus management", () => {
+  it("announces a summary and focuses the first invalid control in document order", async () => {
+    document.body.innerHTML =
+      '<form><div data-kamski-error-summary></div><input name="first" value="">' +
+      '<p data-kamski-error-for="first"></p><input name="second" value="">' +
+      '<p data-kamski-error-for="second"></p><button type="submit">Save</button></form>';
+    const form = formElement();
+    createFormControls({ first: { required: true }, second: { required: true } }).bind(form, {
+      onError: vi.fn(),
+      onSubmit: () => {
+        throw new ValidationError(
+          [
+            { code: "required", message: "second is required", path: ["body", "second"] },
+            { code: "required", message: "first is required", path: ["body", "first"] },
+          ],
+          { error: "validation_failed", issues: [] },
+        );
+      },
+    });
+    const summary = form.querySelector<HTMLElement>("[data-kamski-error-summary]");
+    expect(summary?.getAttribute("role")).toBe("alert");
+    submit(form);
+    await flush();
+    expect(summary?.textContent).toBe("second is required first is required");
+    expect(document.activeElement).toBe(form.querySelector('[name="first"]'));
+  });
+
+  it("focuses the summary for a non-validation failure and clears it on retry", async () => {
+    document.body.innerHTML =
+      '<form><div data-kamski-error-summary role="status"></div><input name="title" value="T">' +
+      '<button type="submit">Save</button></form>';
+    const form = formElement();
+    let attempt = 0;
+    createFormControls({ title: { required: true } }).bind(form, {
+      onError: vi.fn(),
+      onSubmit: () => {
+        attempt += 1;
+        if (attempt === 1) {
+          throw new Error("network is down");
+        }
+      },
+    });
+    const summary = form.querySelector<HTMLElement>("[data-kamski-error-summary]");
+    submit(form);
+    await flush();
+    expect(summary?.textContent).toBe("network is down");
+    expect(summary?.getAttribute("role")).toBe("status");
+    expect(document.activeElement).toBe(summary);
+    submit(form);
+    await flush();
+    expect(summary?.textContent).toBe("");
+  });
+
+  it("restores focus to the submit button after a successful submit", async () => {
+    document.body.innerHTML =
+      '<form><input name="title" value="T"><button type="submit">Save</button></form>';
+    const form = formElement(),
+      button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    createFormControls({ title: { required: true } }).bind(form, {
+      onError: vi.fn(),
+      onSubmit: vi.fn(),
+    });
+    button?.focus();
+    submit(form);
+    await flush();
+    expect(document.activeElement).toBe(button);
+  });
+});
