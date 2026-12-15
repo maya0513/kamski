@@ -90,7 +90,9 @@ export function defineDeferred<T>(init: (env: unknown) => T): Deferred<T> {
   };
   return {
     bind: (env: unknown): void => {
-      initialize(env);
+      if (env !== undefined) {
+        initialize(env);
+      }
     },
     get: (): T => initialize(),
   };

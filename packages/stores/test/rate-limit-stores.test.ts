@@ -81,6 +81,7 @@ describe("defineDeferredRateLimitStore", () => {
         maxEntries: (env as { maxEntries: number }).maxEntries,
       }),
     );
+    deferred.bind(undefined);
     deferred.bind({ maxEntries: 10 });
     const window = { limit: 1, now: 0, windowMs: 60_000 };
     await expect(deferred.store.consume("a", window)).resolves.toMatchObject({ allowed: true });

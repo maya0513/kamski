@@ -113,6 +113,7 @@ describe("defineDeferredSessionStore", () => {
       }
       return inner;
     });
+    deferred.bind(undefined);
     expect(() => {
       deferred.bind({});
     }).toThrow("DB binding is required");

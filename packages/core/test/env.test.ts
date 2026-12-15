@@ -81,6 +81,19 @@ describe("secrets and deferred values", () => {
     expect(calls).toBe(1);
     const lazy = defineDeferred(() => "lazy");
     expect(lazy.get()).toBe("lazy");
+    let undefinedCalls = 0;
+    const unbound = defineDeferred((env) => {
+      undefinedCalls += 1;
+      return env;
+    });
+    unbound.bind(undefined);
+    expect(undefinedCalls).toBe(0);
+    unbound.bind({ bound: true });
+    expect(unbound.get()).toEqual({ bound: true });
+    expect(undefinedCalls).toBe(1);
+    const unboundLazy = defineDeferred((env) => env);
+    unboundLazy.bind(undefined);
+    expect(unboundLazy.get()).toBeUndefined();
   });
 });
 

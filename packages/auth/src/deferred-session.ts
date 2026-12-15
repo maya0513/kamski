@@ -132,9 +132,7 @@ export function defineDeferredSessionManager<T>(
   };
   return {
     bind: (env: unknown): void => {
-      if (env !== undefined) {
-        deferred.bind(env);
-      }
+      deferred.bind(env);
     },
     sessions,
   };
