@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm, symlink, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
@@ -52,6 +52,19 @@ async function exerciseStore(store: ObjectStore): Promise<void> {
   await expect(store.head("photos/a.txt")).resolves.toBeNull();
   await store.delete("photos/a.txt");
 }
+
+describe("object store list pagination", () => {
+  it("pages in key order across case differences", async () => {
+    const store = createMemoryObjectStore();
+    await store.put("a", "1");
+    await store.put("B", "2");
+    const first = await store.list({ limit: 1 });
+    expect(first.objects.map((object) => object.key)).toEqual(["B"]);
+    const rest = await store.list({ cursor: first.cursor, limit: 1 });
+    expect(rest.objects.map((object) => object.key)).toEqual(["a"]);
+    expect(rest.truncated).toBe(false);
+  });
+});
 
 describe("memory object store", () => {
   it("stores, reads, lists, and deletes objects", async () => {
@@ -248,10 +261,19 @@ describe("file object store", () => {
       await rm(join(directory, "objects", "dir.txt"));
       await mkdir(join(directory, "objects", "dir.txt"), { recursive: true });
       await expect(store.get("dir.txt")).resolves.toBeNull();
+      await store.put("real/a.txt", "linked");
+      await symlink(join(directory, "objects", "real"), join(directory, "objects", "link"));
+      await mkdir(join(directory, "meta", "link"), { recursive: true });
+      await copyFile(
+        join(directory, "meta", "real", "a.txt.json"),
+        join(directory, "meta", "link", "a.txt.json"),
+      );
+      const linked = await store.list({ prefix: "link/" });
+      expect(linked.objects.map((object) => object.key)).toEqual(["link/a.txt"]);
       await mkdir(join(directory, "objects", "orphan"), { recursive: true });
       await writeFile(join(directory, "objects", "orphan", "c.txt"), "orphan");
       const listed = await store.list();
-      expect(listed.objects).toEqual([]);
+      expect(listed.objects.map((object) => object.key)).toEqual(["link/a.txt", "real/a.txt"]);
       expect(() => createFileObjectStore({ directory: "" })).toThrow("non-empty string");
     } finally {
       await rm(directory, { force: true, recursive: true });

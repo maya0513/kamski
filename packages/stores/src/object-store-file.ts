@@ -2,8 +2,9 @@ import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path";
 import { isRecord } from "@kamski-js/core/internal";
 import {
+  assertListOptions,
   assertObjectKey,
-  listPage,
+  compareObjectKeys,
   preparePut,
   storedBody,
   storedObjectFor,
@@ -78,23 +79,28 @@ export function createFileObjectStore(options: FileObjectStoreOptions): ObjectSt
     }
   };
   const collect = async (dir: string, prefix: string): Promise<string[]> => {
-    const keys: string[] = [];
-    let names: string[];
+    let entries;
     try {
-      names = await readdir(dir);
+      entries = await readdir(dir, { withFileTypes: true });
     } catch {
-      return keys;
+      return [];
     }
-    for (const name of names.toSorted()) {
-      const path = join(dir, name),
-        info = await stat(path);
-      if (info.isDirectory()) {
-        keys.push(...(await collect(path, `${prefix}${name}/`)));
-      } else {
-        keys.push(`${prefix}${name}`);
-      }
-    }
-    return keys;
+    const groups = await Promise.all(
+      entries
+        .toSorted((a, b) => compareObjectKeys(a.name, b.name))
+        .map(async (entry): Promise<string[]> => {
+          const path = join(dir, entry.name);
+          let isDirectory = entry.isDirectory();
+          if (!isDirectory && entry.isSymbolicLink()) {
+            const info = await stat(path);
+            isDirectory = info.isDirectory();
+          }
+          return isDirectory
+            ? collect(path, `${prefix}${entry.name}/`)
+            : [`${prefix}${entry.name}`];
+        }),
+    );
+    return groups.flat();
   };
   return {
     delete: async (key): Promise<void> => {
@@ -115,15 +121,27 @@ export function createFileObjectStore(options: FileObjectStoreOptions): ObjectSt
     },
     head,
     list: async (listOptions: ListObjectsOptions = {}): Promise<ListObjectsResult> => {
-      const keys = await collect(objectsDir, ""),
+      const { cursor, limit, prefix } = assertListOptions(listOptions),
+        collected = await collect(objectsDir, ""),
+        keys = collected
+          .filter((key) => key.startsWith(prefix) && key > cursor)
+          .toSorted(compareObjectKeys),
         objects: StoredObject[] = [];
       for (const key of keys) {
         const object = await head(key);
         if (object !== null) {
           objects.push(object);
+          if (objects.length > limit) {
+            break;
+          }
         }
       }
-      return listPage(objects, listOptions);
+      const truncated = objects.length > limit,
+        page = truncated ? objects.slice(0, limit) : objects,
+        last = page.at(-1);
+      return truncated && last !== undefined
+        ? { cursor: last.key, objects: page, truncated }
+        : { objects: page, truncated };
     },
     put: async (key, body, putOpts): Promise<StoredObject> => {
       const { bytes, contentType, metadata } = await preparePut(key, body, putOpts),

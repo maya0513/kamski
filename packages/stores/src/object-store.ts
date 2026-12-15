@@ -47,6 +47,10 @@ export function assertListOptions(options: ListObjectsOptions): ResolvedListOpti
   return { cursor: options.cursor ?? "", limit, prefix: options.prefix ?? "" };
 }
 
+export function compareObjectKeys(a: string, b: string): number {
+  return Number(a > b) - Number(a < b);
+}
+
 export function listPage(
   objects: readonly StoredObject[],
   options: ListObjectsOptions,
@@ -54,7 +58,7 @@ export function listPage(
   const { cursor, limit, prefix } = assertListOptions(options),
     matching = objects
       .filter((object) => object.key.startsWith(prefix) && object.key > cursor)
-      .toSorted((a, b) => a.key.localeCompare(b.key)),
+      .toSorted((a, b) => compareObjectKeys(a.key, b.key)),
     page = matching.slice(0, limit),
     truncated = matching.length > limit,
     last = page.at(-1);
