@@ -1,3 +1,4 @@
+import { assertPositiveInteger } from "./assert.ts";
 import { assertCronExpression } from "./cron.ts";
 import { isRecord } from "./record.ts";
 
@@ -224,9 +225,7 @@ export function createMemoryJobQueue<Ctx>(options: {
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 100) {
     throw new TypeError("job queue concurrency must be an integer from 1 to 100");
   }
-  if (!Number.isInteger(maxPending) || maxPending < 1) {
-    throw new TypeError("job queue maxPending must be a positive integer");
-  }
+  assertPositiveInteger("job queue maxPending", maxPending);
   const pending: PendingJob[] = [],
     dead: DeadLetter[] = [],
     waiters: (() => void)[] = [];

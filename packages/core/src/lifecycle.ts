@@ -1,3 +1,4 @@
+import { assertPositiveInteger } from "./assert.ts";
 import { isRecord } from "./record.ts";
 
 export type ShutdownSignal = "SIGINT" | "SIGTERM";
@@ -22,9 +23,7 @@ const DEFAULT_HEALTH_TIMEOUT_MS = 5000;
 
 export function defineLifecycle(options: LifecycleOptions = {}): Lifecycle {
   const drainTimeoutMs = options.drainTimeoutMs ?? DEFAULT_DRAIN_TIMEOUT_MS;
-  if (!Number.isInteger(drainTimeoutMs) || drainTimeoutMs <= 0) {
-    throw new TypeError("lifecycle drainTimeoutMs must be a positive integer");
-  }
+  assertPositiveInteger("lifecycle drainTimeoutMs", drainTimeoutMs);
   if (options.onShutdown !== undefined && typeof options.onShutdown !== "function") {
     throw new TypeError("lifecycle onShutdown must be a function");
   }

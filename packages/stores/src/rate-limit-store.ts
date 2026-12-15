@@ -1,5 +1,6 @@
 import { ExpiryTracker } from "./expiry-tracker.ts";
 import { defineDeferred } from "@kamski-js/core";
+import { assertPositiveInteger } from "@kamski-js/core/internal";
 
 export interface RateLimitWindowOptions {
   limit: number;
@@ -37,18 +38,14 @@ function assertStoreKey(key: string): void {
 }
 
 function assertWindow(windowMs: number, now: number): void {
-  if (!Number.isInteger(windowMs) || windowMs <= 0) {
-    throw new TypeError("rate limit windowMs must be a positive integer");
-  }
+  assertPositiveInteger("rate limit windowMs", windowMs);
   if (!Number.isFinite(now) || now < 0 || !Number.isSafeInteger(Math.round(now) + windowMs)) {
     throw new TypeError("rate limit now must be a finite non-negative timestamp");
   }
 }
 
 export function assertRateLimitWindowOptions(options: RateLimitWindowOptions): void {
-  if (!Number.isInteger(options.limit) || options.limit <= 0) {
-    throw new TypeError("rate limit limit must be a positive integer");
-  }
+  assertPositiveInteger("rate limit limit", options.limit);
   assertWindow(options.windowMs, options.now);
 }
 
@@ -92,9 +89,7 @@ export function createMemoryRateLimitStore(storeOptions?: {
   maxEntries?: number | undefined;
 }): RateLimitStore {
   const maxEntries = storeOptions?.maxEntries ?? 100_000;
-  if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
-    throw new TypeError("memory rate limit store maxEntries must be a positive integer");
-  }
+  assertPositiveInteger("memory rate limit store maxEntries", maxEntries);
   const windows = new Map<string, number[]>();
   const tracker = new ExpiryTracker();
   const prune = (key: string, now: number): number[] => {

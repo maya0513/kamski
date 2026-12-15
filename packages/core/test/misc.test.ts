@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
+import { assertPositiveInteger } from "../src/assert.ts";
 import { isHttpToken } from "../src/http-token.ts";
 import { isRecord } from "../src/record.ts";
 
@@ -19,5 +20,18 @@ describe("isHttpToken", () => {
     expect(isHttpToken("bad header")).toBe(false);
     expect(isHttpToken("a:b")).toBe(false);
     expect(isHttpToken("a;b")).toBe(false);
+  });
+});
+
+describe("assertPositiveInteger", () => {
+  it("accepts positive integers and rejects zero, negatives, and fractions", () => {
+    expect(() => {
+      assertPositiveInteger("limit", 1);
+    }).not.toThrow();
+    for (const value of [0, -1, 1.5, Number.NaN]) {
+      expect(() => {
+        assertPositiveInteger("limit", value);
+      }).toThrow("limit must be a positive integer");
+    }
   });
 });

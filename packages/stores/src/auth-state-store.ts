@@ -1,3 +1,5 @@
+import { assertPositiveInteger } from "@kamski-js/core/internal";
+
 export interface AuthStateStore<T> {
   put(id: string, value: T, ttlSeconds: number): Promise<void>;
   take(id: string): Promise<T | null>;
@@ -7,9 +9,7 @@ export function createMemoryAuthStateStore<T>(
   options: { maxEntries?: number } = {},
 ): AuthStateStore<T> {
   const maxEntries = options.maxEntries ?? 10_000;
-  if (!Number.isInteger(maxEntries) || maxEntries < 1) {
-    throw new TypeError("auth state store maxEntries must be a positive integer");
-  }
+  assertPositiveInteger("auth state store maxEntries", maxEntries);
   const entries = new Map<string, { expiresAt: number; value: T }>();
   return {
     put: async (id, value, ttlSeconds): Promise<void> => {

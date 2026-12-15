@@ -35,6 +35,7 @@ export {
 export { isRecord } from "./record.ts";
 export { isHttpToken } from "./http-token.ts";
 export { normalizeRelativePath } from "./relative-path.ts";
+export { assertPositiveInteger } from "./assert.ts";
 export {
   applyQueuedSetCookies,
   queueResponseSetCookie,

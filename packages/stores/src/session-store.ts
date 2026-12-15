@@ -1,3 +1,4 @@
+import { assertPositiveInteger } from "@kamski-js/core/internal";
 import { ExpiryTracker } from "./expiry-tracker.ts";
 
 export interface SessionStoreSetOptions {
@@ -79,9 +80,7 @@ export function createMemorySessionStore<T>(storeOptions?: {
   maxEntries?: number;
 }): SessionStore<T> {
   const maxEntries = storeOptions?.maxEntries ?? 100_000;
-  if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
-    throw new TypeError("memory session store maxEntries must be a positive integer");
-  }
+  assertPositiveInteger("memory session store maxEntries", maxEntries);
   const sessions = new Map<string, { data: T; expiresAt: number | undefined }>();
   const tracker = new ExpiryTracker();
   return {

@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { clientIpFromHeaderValue, normalizeClientIp, setClientIp } from "../client-ip.ts";
+import { assertPositiveInteger } from "../assert.ts";
 import { isHttpToken } from "../http-token.ts";
 import { assertLifecycle, type Lifecycle } from "../lifecycle.ts";
 import { acceptWebSocket, type WebSocketTransport } from "./websocket.ts";
@@ -284,9 +285,7 @@ export async function listen(
   http.headersTimeout = 60_000;
   http.keepAliveTimeout = 5000;
   if (options?.maxConnections !== undefined) {
-    if (!Number.isInteger(options.maxConnections) || options.maxConnections <= 0) {
-      throw new TypeError("maxConnections must be a positive integer");
-    }
+    assertPositiveInteger("maxConnections", options.maxConnections);
     http.maxConnections = options.maxConnections;
   }
   await new Promise<void>((resolvePromise, rejectPromise) => {

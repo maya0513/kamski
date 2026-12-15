@@ -1,4 +1,4 @@
-import { isRecord } from "@kamski-js/core/internal";
+import { assertPositiveInteger, isRecord } from "@kamski-js/core/internal";
 import type {
   ListObjectsOptions,
   ListObjectsResult,
@@ -118,9 +118,7 @@ interface MemoryEntry {
 
 export function createMemoryObjectStore(options?: { maxEntries?: number }): ObjectStore {
   const maxEntries = options?.maxEntries ?? 100_000;
-  if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
-    throw new TypeError("memory object store maxEntries must be a positive integer");
-  }
+  assertPositiveInteger("memory object store maxEntries", maxEntries);
   const entries = new Map<string, MemoryEntry>();
   return {
     delete: async (key): Promise<void> => {

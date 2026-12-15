@@ -1,3 +1,5 @@
+import { assertPositiveInteger } from "@kamski-js/core/internal";
+
 interface CacheEntry<T> {
   value: T;
   expiresAt: number;
@@ -45,12 +47,8 @@ export class PageCache<T> {
     maxBytes: number = MAX_PAGE_CACHE_BYTES,
     sizeOf: (value: T) => number = defaultSizeOf,
   ) {
-    if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
-      throw new TypeError("page cache store maxEntries must be a positive integer");
-    }
-    if (!Number.isInteger(maxBytes) || maxBytes <= 0) {
-      throw new TypeError("page cache store maxBytes must be a positive integer");
-    }
+    assertPositiveInteger("page cache store maxEntries", maxEntries);
+    assertPositiveInteger("page cache store maxBytes", maxBytes);
     this.maxEntries = maxEntries;
     this.maxBytes = maxBytes;
     this.sizeOf = sizeOf;
