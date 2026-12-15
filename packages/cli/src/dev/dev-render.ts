@@ -94,13 +94,10 @@ export async function errorResponse(args: {
   loaderSrc: string;
   error: unknown;
   pathname?: string;
-  accept?: string | null;
+  accept?: string | null | undefined;
 }): Promise<Response> {
   if (!args.state.hasError) {
-    return devErrorResponse(
-      devErrorInfo("Page error", args.error, args.pathname),
-      args.accept ?? null,
-    );
+    return devErrorResponse(devErrorInfo("Page error", args.error, args.pathname), args.accept);
   }
   const response = await errorResponseShared({
     ...devPageOptions(args.state, args.loaderSrc, args.pathname),
@@ -109,10 +106,7 @@ export async function errorResponse(args: {
     renderer: args.state.module,
   });
   if (response.headers.get("content-type")?.startsWith("text/plain") === true) {
-    return devErrorResponse(
-      devErrorInfo("Page error", args.error, args.pathname),
-      args.accept ?? null,
-    );
+    return devErrorResponse(devErrorInfo("Page error", args.error, args.pathname), args.accept);
   }
   return response;
 }

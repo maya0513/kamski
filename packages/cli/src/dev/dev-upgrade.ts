@@ -19,10 +19,10 @@ export async function handleDevUpgrade(args: {
   }
   const state = "state" in ctx.status ? ctx.status.state : null;
   const request = await toFetchRequest(req);
-  const accepted =
-    state?.module.executeSocket === undefined
-      ? false
-      : await state.module.executeSocket(request, transport).catch(() => false);
+  let accepted = false;
+  if (state?.module.executeSocket !== undefined) {
+    accepted = await state.module.executeSocket(request, transport).catch(() => false);
+  }
   if (!accepted) {
     transport.close(1008, "rejected");
   }
