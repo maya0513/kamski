@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { DEFAULT_MAX_BODY_BYTES } from "@kamski-js/backend";
 import type { BodyFieldShape } from "@kamski-js/core";
 import { discoveryEntrySource } from "./generated-sources.ts";
 import type { GeneratedValidationMessages } from "./i18n-messages.ts";
@@ -160,8 +161,6 @@ export function assertDiscoveryModule(value: unknown): DiscoveryModule {
 }
 
 export type SsrBundleBuilder = (entry: string, outDir: string) => Promise<void>;
-
-export const DEFAULT_MAX_BODY_BYTES = 1_000_000;
 
 export function bodyLimitNotes(
   endpointList: readonly DiscoveryEndpoint[],
