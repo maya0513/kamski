@@ -1,9 +1,9 @@
 import { useRef, useState } from "preact/hooks";
-import { DeclaredApiError } from "./api-error.ts";
 import type { ApiClient } from "./api-client.ts";
 import type { ApiCallErrors, ApiRouteData } from "./api-types.ts";
 import type { SignInForm, SignInFormOptions } from "./auth.ts";
 import type { FormControls, FormFieldBinding, FormFields, FormValuesOf } from "./form.ts";
+import { assertFormControlsAvailable, indexApiRoutes, isDeclaredApiError } from "./api-routes.ts";
 
 export { SerializeError, SignalDeserializeError } from "../serializer-format.ts";
 export {
@@ -86,32 +86,11 @@ function formControls<Values>(route: ApiRouteData): FormControls<Values> {
 }
 
 export function createApiClient<Map>(routes: readonly ApiRouteData[]): ApiClient<Map> {
-  const byKey = new Map<string, ApiRouteData>();
-  for (const route of routes) {
-    if (byKey.has(route.key)) {
-      throw new Error(
-        `duplicate endpoint key ${JSON.stringify(route.key)}: endpoint keys are unique, so each endpoint declares its own key`,
-      );
-    }
-    byKey.set(route.key, route);
-  }
-  const routeFor = (key: string): ApiRouteData => {
-    const route = byKey.get(key);
-    if (route === undefined) {
-      throw new Error(
-        `unknown endpoint key ${JSON.stringify(key)}: declared endpoint keys are ${[...byKey.keys()].join(", ")}`,
-      );
-    }
-    return route;
-  };
+  const routeFor = indexApiRoutes(routes, (route) => route);
   const client: ApiClient<Map> = {
     form: <K extends keyof Map & string>(key: K): FormControls<FormValuesOf<Map[K]>> => {
       const route = routeFor(key);
-      if (route.formUnavailable === true) {
-        throw new Error(
-          `form controls are unavailable for ${key}: the endpoint body schema cannot be described`,
-        );
-      }
+      assertFormControlsAvailable(route, key);
       return formControls<FormValuesOf<Map[K]>>(route);
     },
     isDeclaredError: <K extends keyof Map & string>(
@@ -119,7 +98,7 @@ export function createApiClient<Map>(routes: readonly ApiRouteData[]): ApiClient
       error: unknown,
     ): error is ApiCallErrors<Map[K]> => {
       routeFor(key);
-      return error instanceof DeclaredApiError && error.key === key;
+      return isDeclaredApiError(key, error);
     },
     request: async (): Promise<never> => {
       await Promise.resolve();

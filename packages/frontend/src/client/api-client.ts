@@ -1,4 +1,4 @@
-import { DeclaredApiError, localizeValidationIssues } from "./api-error.ts";
+import { localizeValidationIssues } from "./api-error.ts";
 import { readApiResponse } from "./api-response.ts";
 import type {
   ApiCallErrors,
@@ -20,7 +20,8 @@ import type {
 import { DEFAULT_CSRF_COOKIE_NAME } from "./csrf-cookie.ts";
 import { createFormControls, type FormControls, type FormValuesOf } from "./form.ts";
 import { subscribeToRoute } from "./api-subscribe.ts";
-import { buildUrl, parseRouteSegments, scalarText, type PreparedRoute } from "./api-url.ts";
+import { assertFormControlsAvailable, indexApiRoutes, isDeclaredApiError } from "./api-routes.ts";
+import { buildUrl, parseRouteSegments, scalarText } from "./api-url.ts";
 import { connectSocket, type ClientSocket, type SocketHandlers } from "./api-socket.ts";
 
 export {
@@ -141,24 +142,10 @@ export function createApiClient<Map>(
   routes: readonly ApiRouteData[],
   options?: ApiClientOptions,
 ): ApiClient<Map> {
-  const byKey = new Map<string, PreparedRoute>();
-  for (const route of routes) {
-    if (byKey.has(route.key)) {
-      throw new Error(
-        `duplicate endpoint key ${JSON.stringify(route.key)}: endpoint keys are unique, so each endpoint declares its own key`,
-      );
-    }
-    byKey.set(route.key, { route, segments: parseRouteSegments(route.path) });
-  }
-  const routeFor = (key: string): PreparedRoute => {
-    const prepared = byKey.get(key);
-    if (prepared === undefined) {
-      throw new Error(
-        `unknown endpoint key ${JSON.stringify(key)}: declared endpoint keys are ${[...byKey.keys()].join(", ")}`,
-      );
-    }
-    return prepared;
-  };
+  const routeFor = indexApiRoutes(routes, (route) => ({
+    route,
+    segments: parseRouteSegments(route.path),
+  }));
   const doFetch: ApiFetch =
       options?.fetch ??
       (async (url, init): Promise<Response> => {
@@ -172,11 +159,7 @@ export function createApiClient<Map>(
   const client: ApiClient<Map> = {
     form: <K extends keyof Map & string>(key: K): FormControls<FormValuesOf<Map[K]>> => {
       const { route } = routeFor(key);
-      if (route.formUnavailable === true) {
-        throw new Error(
-          `form controls are unavailable for ${key}: the endpoint body schema cannot be described`,
-        );
-      }
+      assertFormControlsAvailable(route, key);
       return createFormControls<FormValuesOf<Map[K]>>(route.bodyFields);
     },
     isDeclaredError: <K extends keyof Map & string>(
@@ -184,7 +167,7 @@ export function createApiClient<Map>(
       error: unknown,
     ): error is ApiCallErrors<Map[K]> => {
       routeFor(key);
-      return error instanceof DeclaredApiError && error.key === key;
+      return isDeclaredApiError(key, error);
     },
     request: async <K extends keyof Map & string>(
       key: K,

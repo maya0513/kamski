@@ -93,7 +93,7 @@
   },
   "1qp4twlr5tk": {
     "reason": "等価: lint のための await で、除去しても解決・拒否の結果は同じ",
-    "where": "src/client/server-client.ts:125:7 await Promise.resolve() -> Promise.resolve()"
+    "where": "src/client/server-client.ts:104:7 await Promise.resolve() -> Promise.resolve()"
   },
   "1qsjzumq504": {
     "reason": "等価: joined が空のとき変異後の分岐もスラッシュだけのパスを返すため観測できない",
@@ -233,7 +233,7 @@
   },
   "j5n5uxct7g": {
     "reason": "等価: lint のための await で、除去しても解決・拒否の結果は同じ",
-    "where": "src/client/server-client.ts:154:7 await Promise.resolve() -> Promise.resolve()"
+    "where": "src/client/server-client.ts:133:7 await Promise.resolve() -> Promise.resolve()"
   },
   "k52vf93fz6": {
     "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
@@ -261,7 +261,7 @@
   },
   "r0meoy79ol": {
     "reason": "等価: lint のための await で、除去しても解決・拒否の結果は同じ",
-    "where": "src/client/server-client.ts:153:41 { await Promise.resolve(); } -> {}"
+    "where": "src/client/server-client.ts:132:41 { await Promise.resolve(); } -> {}"
   },
   "sp26icf7nt": {
     "reason": "等価: 同じページの接頭辞になるレイアウト同士では、文字数と深さの順序が一致する",
