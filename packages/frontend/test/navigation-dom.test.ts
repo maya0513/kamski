@@ -170,7 +170,12 @@ describe("sanitizeDocument", () => {
       '<a href="  JaVaScRiPt:evil()">b</a>',
       '<a href="\u00A0javascript:evil()">c</a>',
       '<form action="data:text/html,evil"><button formaction="data:text/html,evil">go</button></form>',
-      '<a href="/safe">safe</a><a href="   ">spaces</a><a href="\u00E9clair">unicode</a><img src="/i.png" alt="">',
+      '<a href="java\tscript:evil()">d</a>',
+      '<a href="java\nscript:evil()">e</a>',
+      '<a href="vbscript:evil()">f</a>',
+      '<svg><a xlink:href="javascript:evil()"><text>g</text></a></svg>',
+      '<meta http-equiv="refresh" content="0;url=https://example.com">',
+      '<a href="/safe" ping="https://example.com/ping">safe</a><a href="   ">spaces</a><a href="\u00E9clair">unicode</a><img src="/i.png" alt="">',
     ].join("");
     sanitizeDocument(doc);
     expect(doc.querySelector("base")).toBeNull();
@@ -181,7 +186,20 @@ describe("sanitizeDocument", () => {
     expect(doc.body.innerHTML).not.toContain("onclick");
     expect(doc.body.innerHTML).not.toContain("srcdoc");
     const hrefs = [...doc.querySelectorAll("a")].map((anchor) => anchor.getAttribute("href"));
-    expect(hrefs).toEqual([null, null, null, "/safe", "   ", "\u00E9clair"]);
+    expect(hrefs).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "/safe",
+      "   ",
+      "\u00E9clair",
+    ]);
+    expect(doc.querySelector("meta")).toBeNull();
+    expect(doc.body.innerHTML).not.toContain("ping=");
     expect(doc.querySelector("form")?.getAttribute("action")).toBeNull();
     expect(doc.querySelector("button")?.getAttribute("formaction")).toBeNull();
     expect(doc.querySelector("img")?.getAttribute("src")).toBe("/i.png");

@@ -36,31 +36,39 @@ const REMOVED_TAGS: ReadonlySet<string> = new Set([
   "BASE",
   "EMBED",
   "IFRAME",
+  "META",
   "OBJECT",
   "base",
   "embed",
   "iframe",
+  "meta",
   "object",
+]);
+const URL_ATTRIBUTES: ReadonlySet<string> = new Set([
+  "action",
+  "background",
+  "cite",
+  "data",
+  "dynsrc",
+  "formaction",
+  "href",
+  "longdesc",
+  "lowsrc",
+  "manifest",
+  "poster",
+  "src",
+  "xlink:href",
 ]);
 
 function isUnsafeUrl(raw: string): boolean {
-  let start = 0;
-  while (start < raw.length && (raw.codePointAt(start) as number) <= 32) {
-    start += 1;
-  }
-  const first = raw.codePointAt(start) ?? 0;
-  if (
-    first !== 106 &&
-    first !== 74 &&
-    first !== 100 &&
-    first !== 68 &&
-    !(first > 127 && raw.trimStart() !== raw)
-  ) {
-    return false;
-  }
-  const value = raw.trimStart().toLowerCase();
+  const value = raw
+    .replaceAll(/[\t\n\r]/gu, "")
+    .trimStart()
+    .toLowerCase();
   return (
-    value.startsWith(`${String.fromCodePoint(106)}avascript:`) || value.startsWith("data:text/html")
+    value.startsWith(`${String.fromCodePoint(106)}avascript:`) ||
+    value.startsWith("vbscript:") ||
+    value.startsWith("data:text/html")
   );
 }
 
@@ -70,12 +78,9 @@ function sanitizeAttributes(el: Element): void {
     const attr = attrs[i] as Attr,
       rawName = attr.name,
       name = rawName.toLowerCase();
-    if (name.startsWith("on") || name === "srcdoc") {
+    if (name.startsWith("on") || name === "ping" || name === "srcdoc") {
       el.removeAttribute(rawName);
-    } else if (
-      (name === "href" || name === "src" || name === "action" || name === "formaction") &&
-      isUnsafeUrl(attr.value)
-    ) {
+    } else if (URL_ATTRIBUTES.has(name) && isUnsafeUrl(attr.value)) {
       el.removeAttribute(rawName);
     }
   }
