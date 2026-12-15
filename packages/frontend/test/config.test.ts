@@ -29,7 +29,7 @@ describe("resolveConfig", () => {
     expect(resolveConfig({ swapNavigation: true }).swapNavigation).toBe(true);
     expect(resolveConfig({ swapNavigation: false }).swapNavigation).toBe(false);
     expect(() => resolveConfig({ clientNavigation: true } as never)).toThrow(
-      "unknown key: clientNavigation",
+      'unknown key "clientNavigation": known keys are',
     );
   });
   it("keeps openapi generation off unless configured and validates its fields", () => {
@@ -239,15 +239,17 @@ describe("resolveConfig cloudflare", () => {
 
 describe("resolveConfig strict validation", () => {
   it("rejects unknown keys at every level", () => {
-    expect(() => resolveConfig({ titel: "typo" } as never)).toThrow("unknown key: titel");
+    expect(() => resolveConfig({ titel: "typo" } as never)).toThrow(
+      'unknown key "titel": known keys are routesDir',
+    );
     expect(() => resolveConfig({ images: { width: [100] } } as never)).toThrow(
-      "unknown key: images.width",
+      'unknown key "images.width": known keys are widths, quality, transformer',
     );
     expect(() =>
       resolveConfig({ openapi: { title: "A", version: "1", path: "x" } } as never),
-    ).toThrow("unknown key: openapi.path");
+    ).toThrow('unknown key "openapi.path": known keys are title, version, file');
     expect(() => resolveConfig({ cloudflare: { kv: [] } } as never)).toThrow(
-      "unknown key: cloudflare.kv",
+      'unknown key "cloudflare.kv": known keys are',
     );
   });
   it("rejects a config that is not an object", () => {

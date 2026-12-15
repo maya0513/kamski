@@ -59,7 +59,7 @@ function unknownKeyIssues(description: SchemaDescription, value: unknown): Valid
       if (field === undefined) {
         issues.push({
           path: [...path, key],
-          message: `unknown field "${key}" is not declared in the collection schema`,
+          message: `unknown field "${key}" is not declared in the collection schema: declared fields are ${Object.keys(desc.shape).join(", ")}`,
         });
       } else {
         path.push(key);

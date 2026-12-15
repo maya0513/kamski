@@ -32,7 +32,7 @@ function assertEntryKeys(collection: string, value: Record<string, unknown>): vo
   for (const key of Object.keys(value)) {
     if (!ENTRY_KEYS.has(key)) {
       throw new Error(
-        `kamski content: entry of collection "${collection}" has an unknown key: ${key}`,
+        `kamski content: entry of collection "${collection}" has an unknown key "${key}": known keys are ${[...ENTRY_KEYS].join(", ")}`,
       );
     }
   }

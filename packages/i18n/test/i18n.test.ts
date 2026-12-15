@@ -60,7 +60,7 @@ describe("validateI18nConfig", () => {
   it("rejects invalid declarations", () => {
     expect(() => validateI18nConfig(null, "en")).toThrow("i18n must be an object");
     expect(() => validateI18nConfig({ locales: ["en"], extra: 1 }, "en")).toThrow(
-      "unknown key: i18n.extra",
+      'unknown key "i18n.extra": known keys are defaultLocale',
     );
     expect(() => validateI18nConfig({ locales: [] }, "en")).toThrow(
       "i18n.locales must be a non-empty array",

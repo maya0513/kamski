@@ -17,7 +17,9 @@ export function parseTrigger(text: string): HydrateTrigger {
   if (text.startsWith("media:")) {
     return { media: text.slice("media:".length) };
   }
-  throw new Error(`unknown hydrate trigger: ${text}`);
+  throw new Error(
+    `unknown hydrate trigger ${JSON.stringify(text)}: known triggers are load, idle, visible, only, none, and media:<query>`,
+  );
 }
 
 export interface IslandInstance {

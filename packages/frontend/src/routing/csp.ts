@@ -91,7 +91,7 @@ export function validateCspConfig(value: unknown): CspConfig {
   }
   for (const key of Object.keys(value)) {
     if (key !== "directives") {
-      throw new Error(`kamski config: unknown key: csp.${key}`);
+      throw new Error(`kamski config: unknown key "csp.${key}": the only known key is directives`);
     }
   }
   if (value.directives === undefined) {

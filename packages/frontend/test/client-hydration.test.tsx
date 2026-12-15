@@ -139,7 +139,9 @@ describe("mountIslands diagnostics", () => {
       "island Counter#0 has an invalid hydrate trigger: whenever",
     );
     expect((error as Error).cause).toBeInstanceOf(Error);
-    expect(((error as Error).cause as Error).message).toBe("unknown hydrate trigger: whenever");
+    expect(((error as Error).cause as Error).message).toBe(
+      'unknown hydrate trigger "whenever": known triggers are load, idle, visible, only, none, and media:<query>',
+    );
   });
 
   it("names the island when its props cannot be deserialized", async () => {

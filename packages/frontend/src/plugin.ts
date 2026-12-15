@@ -66,7 +66,9 @@ export function assertPluginKnownKeys(
 ): void {
   for (const key of Object.keys(value)) {
     if (!known.includes(key)) {
-      throw new Error(`kamski plugin: ${label} has an unknown field "${key}"`);
+      throw new Error(
+        `kamski plugin: ${label} has an unknown field "${key}": known fields are ${known.join(", ")}`,
+      );
     }
   }
 }

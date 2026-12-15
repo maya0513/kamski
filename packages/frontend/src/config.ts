@@ -121,7 +121,9 @@ export function assertConfigKnownKeys(
 ): void {
   for (const key of Object.keys(value)) {
     if (!known.has(key)) {
-      throw new Error(`kamski config: unknown key: ${label}${key}`);
+      throw new Error(
+        `kamski config: unknown key "${label}${key}": known keys are ${[...known].join(", ")}`,
+      );
     }
   }
 }

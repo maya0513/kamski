@@ -122,7 +122,9 @@ export function assertPageMeta(value: unknown, context: string, suffix = ""): Pa
   const meta: PageMeta = {};
   for (const [key, field] of Object.entries(value)) {
     if (key !== "description" && key !== "image") {
-      throw new TypeError(`${context} unknown meta field "${key}"${suffix}`);
+      throw new TypeError(
+        `${context} unknown meta field "${key}": known meta fields are description, image${suffix}`,
+      );
     }
     if (field !== undefined && typeof field !== "string") {
       throw new TypeError(`${context} meta.${key} must be a string${suffix}`);
@@ -219,7 +221,9 @@ export function assertLayoutDeclaration(pattern: string, value: unknown): boolea
   }
   for (const key of Object.keys(value)) {
     if (!LAYOUT_DECLARATION_KEYS.has(key)) {
-      throw new TypeError(`layout ${pattern} declaration has an unknown field "${key}"`);
+      throw new TypeError(
+        `layout ${pattern} declaration has an unknown field "${key}": known fields are ${[...LAYOUT_DECLARATION_KEYS].join(", ")}`,
+      );
     }
     if (value[key] !== undefined && typeof value[key] !== "function") {
       throw new TypeError(`layout ${pattern} must declare ${key} as a component function`);

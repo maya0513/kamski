@@ -49,7 +49,9 @@ function assertHooksDeclaration(hooks: unknown): void {
   }
   for (const key of Object.keys(hooks)) {
     if (key !== "onRequest" && key !== "onResponse" && key !== "onError") {
-      throw new Error(`kamski server declaration hooks has an unknown field "${key}"`);
+      throw new Error(
+        `kamski server declaration hooks has an unknown field "${key}": known fields are onRequest, onResponse, onError`,
+      );
     }
     if (hooks[key] !== undefined && typeof hooks[key] !== "function") {
       throw new Error(`kamski server declaration hooks.${key} must be a function`);
@@ -82,7 +84,9 @@ export function assertServerDeclaration(value: unknown): ServerDeclaration {
       key !== "lifecycle" &&
       key !== "jobs"
     ) {
-      throw new Error(`kamski server declaration has an unknown field "${key}"`);
+      throw new Error(
+        `kamski server declaration has an unknown field "${key}": known fields are createCtx, hooks, pageCacheStore, health, lifecycle, jobs`,
+      );
     }
   }
   if (value.hooks !== undefined) {

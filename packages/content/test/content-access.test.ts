@@ -104,7 +104,7 @@ describe("createContentAccess", () => {
       createContentAccess({
         posts: [{ id: "a", collection: "posts", data: {}, extra: 1 }],
       }),
-    ).toThrow("unknown key: extra");
+    ).toThrow('unknown key "extra": known keys are');
     expect(() =>
       createContentAccess({ posts: [{ id: "", collection: "posts", data: {} }] }),
     ).toThrow("must have a string id");

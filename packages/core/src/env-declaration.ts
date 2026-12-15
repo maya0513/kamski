@@ -49,7 +49,9 @@ type ResolvedEnvVar<T, Options> = Options extends { optional: true } ? T | undef
 function assertKnownOptionKeys(kind: string, options: object, known: readonly string[]): void {
   for (const key of Object.keys(options)) {
     if (!known.includes(key)) {
-      throw new TypeError(`env var ${kind} has an unknown option "${key}"`);
+      throw new TypeError(
+        `env var ${kind} has an unknown option "${key}": known options are ${known.join(", ")}`,
+      );
     }
   }
 }

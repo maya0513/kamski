@@ -148,7 +148,9 @@ export function assertRateLimitDeclaration(
   }
   for (const key of Object.keys(value)) {
     if (!DECLARATION_KEYS.has(key)) {
-      throw new TypeError(`${context} declares rateLimit with an unknown field "${key}"`);
+      throw new TypeError(
+        `${context} declares rateLimit with an unknown field "${key}": known fields are ${[...DECLARATION_KEYS].join(", ")}`,
+      );
     }
   }
   const limit = assertLimitField(value, context),

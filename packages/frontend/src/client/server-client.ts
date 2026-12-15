@@ -89,14 +89,18 @@ export function createApiClient<Map>(routes: readonly ApiRouteData[]): ApiClient
   const byKey = new Map<string, ApiRouteData>();
   for (const route of routes) {
     if (byKey.has(route.key)) {
-      throw new Error(`duplicate endpoint key: ${route.key}`);
+      throw new Error(
+        `duplicate endpoint key ${JSON.stringify(route.key)}: endpoint keys are unique, so each endpoint declares its own key`,
+      );
     }
     byKey.set(route.key, route);
   }
   const routeFor = (key: string): ApiRouteData => {
     const route = byKey.get(key);
     if (route === undefined) {
-      throw new Error(`unknown endpoint key: ${key}`);
+      throw new Error(
+        `unknown endpoint key ${JSON.stringify(key)}: declared endpoint keys are ${[...byKey.keys()].join(", ")}`,
+      );
     }
     return route;
   };

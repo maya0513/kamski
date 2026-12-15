@@ -95,7 +95,9 @@ export function resolveMeta(
   for (const key of Object.keys(resolved)) {
     const field: unknown = Reflect.get(resolved, key);
     if (key !== "description" && key !== "image") {
-      throw new TypeError(`page ${pattern}: unknown meta field "${key}"`);
+      throw new TypeError(
+        `page ${pattern}: unknown meta field "${key}": known meta fields are description, image`,
+      );
     }
     if (field !== undefined && typeof field !== "string") {
       throw new TypeError(`page ${pattern}: meta.${key} must be a string`);

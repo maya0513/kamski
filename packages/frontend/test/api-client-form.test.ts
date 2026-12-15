@@ -36,7 +36,7 @@ describe("createApiClient form controls", () => {
 
   it("throws for an unknown endpoint key", () => {
     expect(() => makeFormClient().form("POST /api/nope")).toThrow(
-      "unknown endpoint key: POST /api/nope",
+      'unknown endpoint key "POST /api/nope": declared endpoint keys are',
     );
   });
 

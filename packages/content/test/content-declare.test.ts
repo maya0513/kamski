@@ -35,7 +35,7 @@ describe("defineCollection", () => {
     const schema = v.object({ title: v.string() });
     expect(() =>
       assertCollectionDefinition("collection", { type: "content", dir: "x", schema, extra: 1 }),
-    ).toThrow("unknown key: extra");
+    ).toThrow('unknown key "extra": known keys are');
     expect(() =>
       assertCollectionDefinition("collection", { type: "page", dir: "x", schema }),
     ).toThrow('type must be "content" or "data"');

@@ -193,7 +193,7 @@ describe("createApiClient subscribe", () => {
   it("rejects unknown keys and non-SSE endpoints, and request refuses SSE endpoints", async () => {
     const client = makeClient();
     expect(() => client.subscribe("GET /api/nope", {})).toThrow(
-      "unknown endpoint key: GET /api/nope",
+      'unknown endpoint key "GET /api/nope": declared endpoint keys are',
     );
     expect(() => client.subscribe("GET /api/health", {})).toThrow(
       "endpoint GET /api/health is not a server-sent events endpoint: use request() instead",

@@ -121,7 +121,9 @@ export function validateI18nConfig(value: unknown, lang: string): ResolvedI18nCo
   }
   for (const key of Object.keys(value)) {
     if (!I18N_KEYS.has(key)) {
-      throw new Error(`kamski config: unknown key: i18n.${key}`);
+      throw new Error(
+        `kamski config: unknown key "i18n.${key}": known keys are ${[...I18N_KEYS].join(", ")}`,
+      );
     }
   }
   if (!Array.isArray(value.locales) || value.locales.length === 0) {

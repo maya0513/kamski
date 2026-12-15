@@ -125,7 +125,9 @@ export function assertCollectionDefinition(where: string, value: unknown): AnyCo
   }
   for (const key of Object.keys(value)) {
     if (!DEFINITION_KEYS.has(key)) {
-      throw new Error(`kamski content: ${where} has an unknown key: ${key}`);
+      throw new Error(
+        `kamski content: ${where} has an unknown key "${key}": known keys are ${[...DEFINITION_KEYS].join(", ")}`,
+      );
     }
   }
   if (value.type !== "content" && value.type !== "data") {

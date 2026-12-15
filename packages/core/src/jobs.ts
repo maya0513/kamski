@@ -62,7 +62,9 @@ function assertKnownKeys(
 ): void {
   for (const key of Object.keys(value)) {
     if (!allowed.includes(key)) {
-      throw new TypeError(`${where} has an unknown field "${key}"`);
+      throw new TypeError(
+        `${where} has an unknown field "${key}": known fields are ${allowed.join(", ")}`,
+      );
     }
   }
 }
@@ -114,7 +116,9 @@ export function defineJobs<Ctx>(options: JobsOptions<Ctx>): JobsDeclaration<Ctx>
     }
     assertKnownKeys(schedule, ["cron", "job", "payload"], "job schedule");
     if (typeof schedule.job !== "string" || !resolved.has(schedule.job)) {
-      throw new TypeError(`job schedule names an undeclared job ${JSON.stringify(schedule.job)}`);
+      throw new TypeError(
+        `job schedule names an undeclared job ${JSON.stringify(schedule.job)}: declared jobs are ${[...resolved.keys()].join(", ")}`,
+      );
     }
     schedules.push(
       Object.freeze({
@@ -295,7 +299,9 @@ export function createMemoryJobQueue<Ctx>(options: {
         : Promise.resolve(),
     enqueue: async (name, payload, enqueueOptions = {}): Promise<{ id: string }> => {
       if (!options.jobs.has(name)) {
-        throw new TypeError(`unknown job ${JSON.stringify(name)}`);
+        throw new TypeError(
+          `unknown job ${JSON.stringify(name)}: declared jobs are ${options.jobs.names.join(", ")}`,
+        );
       }
       const { delayMs, id } = assertEnqueueOptions(enqueueOptions);
       if (pending.length >= maxPending) {

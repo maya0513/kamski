@@ -72,7 +72,9 @@ describe("assertRouteModuleDeclarations declaration kinds", () => {
     }).toThrow(new TypeError("page /: meta.image must be a string"));
     expect(() => {
       assertRouteModuleDeclarations("/", bogusModule({ meta: { og: "x" } }));
-    }).toThrow(new TypeError('page /: unknown meta field "og"'));
+    }).toThrow(
+      new TypeError('page /: unknown meta field "og": known meta fields are description, image'),
+    );
     expect(() => {
       assertRouteModuleDeclarations("/", bogusModule({ load: "x", render: "static" }));
     }).toThrow(TypeError);
