@@ -1,3 +1,4 @@
+import { errorMessage } from "@kamski-js/core/internal";
 import { posixPath } from "./posix-path.ts";
 
 export const CODE_FILE = /\.(?:ts|tsx|js|jsx|mts|mjs|cts|cjs|json)$/u;
@@ -284,7 +285,7 @@ function parseProgram(parseSync: ParseSync, code: string, id: string): AstNode {
     return parsed.program;
   } catch (error) {
     throw new Error(
-      `kamski build: the browser bundle boundary check cannot parse ${id}: ${(error as Error).message}`,
+      `kamski build: the browser bundle boundary check cannot parse ${id}: ${errorMessage(error)}`,
       { cause: error },
     );
   }

@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { errorMessage } from "@kamski-js/core/internal";
 import { join, resolve } from "node:path";
 
 const USAGE =
@@ -255,7 +256,7 @@ export async function main(argv: string[]): Promise<number> {
   try {
     return await run(argv);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     console.error(
       message.startsWith("kamski ") || message.startsWith("kamski:")
         ? message

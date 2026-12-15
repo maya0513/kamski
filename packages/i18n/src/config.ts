@@ -1,4 +1,4 @@
-import { isRecord, normalizeRelativePath } from "@kamski-js/core/internal";
+import { isRecord, normalizeRelativePath, unknownKeyOf } from "@kamski-js/core/internal";
 
 export type MissingTranslationPolicy = "error" | "fallback";
 export type MessageFormatKind = "simple" | "icu";
@@ -104,12 +104,11 @@ export function validateI18nConfig(value: unknown, lang: string): ResolvedI18nCo
   if (!isRecord(value)) {
     throw new Error("kamski config: i18n must be an object");
   }
-  for (const key of Object.keys(value)) {
-    if (!I18N_KEYS.has(key)) {
-      throw new Error(
-        `kamski config: unknown key "i18n.${key}": known keys are ${[...I18N_KEYS].join(", ")}`,
-      );
-    }
+  const key = unknownKeyOf(value, I18N_KEYS);
+  if (key !== undefined) {
+    throw new Error(
+      `kamski config: unknown key "i18n.${key}": known keys are ${[...I18N_KEYS].join(", ")}`,
+    );
   }
   if (!Array.isArray(value.locales) || value.locales.length === 0) {
     throw new Error("kamski config: i18n.locales must be a non-empty array of language tags");

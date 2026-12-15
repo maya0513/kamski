@@ -1,4 +1,8 @@
-import { isRecord, normalizeRelativePath as normalizePath } from "@kamski-js/core/internal";
+import {
+  isRecord,
+  normalizeRelativePath as normalizePath,
+  unknownKeyOf,
+} from "@kamski-js/core/internal";
 
 export function assertConfigRecord(
   label: string,
@@ -14,12 +18,11 @@ export function assertConfigKnownKeys(
   value: Record<string, unknown>,
   known: ReadonlySet<string>,
 ): void {
-  for (const key of Object.keys(value)) {
-    if (!known.has(key)) {
-      throw new Error(
-        `kamski config: unknown key "${labelPrefix}${key}": known keys are ${[...known].join(", ")}`,
-      );
-    }
+  const key = unknownKeyOf(value, known);
+  if (key !== undefined) {
+    throw new Error(
+      `kamski config: unknown key "${labelPrefix}${key}": known keys are ${[...known].join(", ")}`,
+    );
   }
 }
 

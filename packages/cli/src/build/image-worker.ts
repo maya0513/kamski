@@ -1,4 +1,5 @@
 import { parentPort } from "node:worker_threads";
+import { errorMessage } from "@kamski-js/core/internal";
 import type { WorkerTaskResult } from "./image-pool.ts";
 import {
   runImageWorkerTask,
@@ -16,7 +17,7 @@ port.on("message", (task: ImageWorkerTask) => {
     },
     (error: unknown) => {
       const result: WorkerTaskResult<GeneratedVariants> = {
-        message: error instanceof Error ? error.message : String(error),
+        message: errorMessage(error),
         ok: false,
       };
       port.postMessage(result);

@@ -1,17 +1,6 @@
-const registryKey = Symbol.for("kamski.clientIp");
+import { requestRegistry } from "./request-registry.ts";
 
-type ClientIpHost = Record<symbol, WeakMap<Request, string> | undefined>;
-
-function clientIpRegistry(host: ClientIpHost): WeakMap<Request, string> {
-  let registry = host[registryKey];
-  if (registry === undefined) {
-    registry = new WeakMap<Request, string>();
-    host[registryKey] = registry;
-  }
-  return registry;
-}
-
-const clientIps = clientIpRegistry(globalThis);
+const clientIps = requestRegistry<string>("kamski.clientIp");
 
 const IP_SHAPE = /^[0-9a-fA-F:.]+$/u;
 const IPV4_MAPPED = /^::ffff:(?<ipv4>\d{1,3}(?:\.\d{1,3}){3})$/u;

@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { errorMessage } from "@kamski-js/core/internal";
 import { writeFileWithDirs, writeTrackedFile } from "@kamski-js/core/node";
 import { isErrorPagePath, publicFilePathname } from "./build-helpers.ts";
 import { quotedPath } from "./posix-path.ts";
@@ -94,7 +95,7 @@ async function produceOutput(
     return typeof output.content === "string" ? output.content : await output.content(context);
   } catch (error) {
     throw new Error(
-      `kamski plugin: plugin "${pluginName}" build output ${output.path} failed: ${String(error).replace(/^[A-Za-z]*Error: /u, "")}`,
+      `kamski plugin: plugin "${pluginName}" build output ${output.path} failed: ${errorMessage(error)}`,
       { cause: error },
     );
   }

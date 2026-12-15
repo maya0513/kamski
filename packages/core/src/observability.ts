@@ -4,6 +4,7 @@ import {
   type RequestSnapshot,
   type ResponseSnapshot,
 } from "./hooks.ts";
+import { errorMessage as messageOf } from "./error.ts";
 import { isRecord } from "./record.ts";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
@@ -105,7 +106,7 @@ export function defineObservability<Ctx = unknown>(
   return {
     onError: (error, snapshot, ctx): void => {
       const errorName = error instanceof Error ? error.name : "NonError",
-        errorMessage = error instanceof Error ? error.message : String(error);
+        errorMessage = messageOf(error);
       safely(() => {
         resolveSink(options.logger, ctx)?.log({
           errorMessage,

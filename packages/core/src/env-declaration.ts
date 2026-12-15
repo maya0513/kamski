@@ -1,3 +1,4 @@
+import { unknownKeyOf } from "./error.ts";
 import { isRecord } from "./record.ts";
 import {
   byteLength,
@@ -46,13 +47,14 @@ export interface NumberEnvVarOptions extends EnvVarOptions<number> {
 
 type ResolvedEnvVar<T, Options> = Options extends { optional: true } ? T | undefined : T;
 
+const BASE_OPTION_KEYS = ["default", "developmentDefault", "optional"] as const;
+
 function assertKnownOptionKeys(kind: string, options: object, known: readonly string[]): void {
-  for (const key of Object.keys(options)) {
-    if (!known.includes(key)) {
-      throw new TypeError(
-        `env var ${kind} has an unknown option "${key}": known options are ${known.join(", ")}`,
-      );
-    }
+  const key = unknownKeyOf(options, known);
+  if (key !== undefined) {
+    throw new TypeError(
+      `env var ${kind} has an unknown option "${key}": known options are ${known.join(", ")}`,
+    );
   }
 }
 
@@ -101,13 +103,7 @@ function stringEnvVar<Options extends StringEnvVarOptions>(
   options: Options,
 ): EnvVarSpec<ResolvedEnvVar<string, Options>>;
 function stringEnvVar(options: StringEnvVarOptions = {}): EnvVarSpec<string | undefined> {
-  assertKnownOptionKeys("string", options, [
-    "default",
-    "developmentDefault",
-    "optional",
-    "minLength",
-    "pattern",
-  ]);
+  assertKnownOptionKeys("string", options, [...BASE_OPTION_KEYS, "minLength", "pattern"]);
   const { minLength, pattern } = options;
   if (minLength !== undefined && (!Number.isInteger(minLength) || minLength < 0)) {
     throw new TypeError("env var string minLength must be a non-negative integer");
@@ -137,14 +133,7 @@ function numberEnvVar<Options extends NumberEnvVarOptions>(
   options: Options,
 ): EnvVarSpec<ResolvedEnvVar<number, Options>>;
 function numberEnvVar(options: NumberEnvVarOptions = {}): EnvVarSpec<number | undefined> {
-  assertKnownOptionKeys("number", options, [
-    "default",
-    "developmentDefault",
-    "optional",
-    "int",
-    "min",
-    "max",
-  ]);
+  assertKnownOptionKeys("number", options, [...BASE_OPTION_KEYS, "int", "min", "max"]);
   const { int, max, min } = options;
   if (int !== undefined && typeof int !== "boolean") {
     throw new TypeError("env var number int must be a boolean");
@@ -186,7 +175,7 @@ function booleanEnvVar<Options extends EnvVarOptions<boolean>>(
   options: Options,
 ): EnvVarSpec<ResolvedEnvVar<boolean, Options>>;
 function booleanEnvVar(options: EnvVarOptions<boolean> = {}): EnvVarSpec<boolean | undefined> {
-  assertKnownOptionKeys("boolean", options, ["default", "developmentDefault", "optional"]);
+  assertKnownOptionKeys("boolean", options, BASE_OPTION_KEYS);
   return declareEnvVar("boolean", options, (raw) => {
     if (raw === "true" || raw === "1") {
       return { ok: true, value: true };
@@ -203,7 +192,7 @@ function urlEnvVar<Options extends EnvVarOptions<string>>(
   options: Options,
 ): EnvVarSpec<ResolvedEnvVar<string, Options>>;
 function urlEnvVar(options: EnvVarOptions<string> = {}): EnvVarSpec<string | undefined> {
-  assertKnownOptionKeys("url", options, ["default", "developmentDefault", "optional"]);
+  assertKnownOptionKeys("url", options, BASE_OPTION_KEYS);
   return declareEnvVar("url", options, (raw) =>
     URL.canParse(raw) ? { ok: true, value: raw } : { ok: false, reason: "must be an absolute URL" },
   );
@@ -218,7 +207,7 @@ function enumEnvVar(
   values: readonly string[],
   options: EnvVarOptions<string> = {},
 ): EnvVarSpec<string | undefined> {
-  assertKnownOptionKeys("enum", options, ["default", "developmentDefault", "optional"]);
+  assertKnownOptionKeys("enum", options, BASE_OPTION_KEYS);
   if (
     !Array.isArray(values) ||
     values.length === 0 ||

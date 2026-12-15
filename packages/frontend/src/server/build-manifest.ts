@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { resolveConfig, type KamskiConfig } from "../config.ts";
-import { isRecord } from "@kamski-js/core/internal";
+import { errorMessage, isRecord } from "@kamski-js/core/internal";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 import type { StaticHeaderRule } from "../routing/security-headers.ts";
 
@@ -75,7 +75,7 @@ function parseManifestConfig(root: string, value: Record<string, unknown>): Kams
   } catch (error) {
     throw unusableBuildOutput(
       root,
-      `build-manifest.json config does not resolve: ${String(error).replace(/^[A-Za-z]*Error: /u, "")}`,
+      `build-manifest.json config does not resolve: ${errorMessage(error)}`,
     );
   }
 }

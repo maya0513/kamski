@@ -25,6 +25,7 @@ import { collectAppPluginOutputs, hasBuildPlugins } from "../build/plugin-output
 import { prepareBuildInputs } from "../build/prepare-build.ts";
 import { sitemapPlanForConfig, type SitemapRoute } from "../build/sitemap.ts";
 import { localizePath } from "@kamski-js/i18n";
+import { errorMessage } from "@kamski-js/core/internal";
 import { buildServerBundle, writeServerEntryTypes } from "../build/server-bundle.ts";
 
 import type { DevContext, DevState } from "./dev-context.ts";
@@ -190,7 +191,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       broadcastReload(ctx);
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     ctx.status = { error: message, stack: error instanceof Error ? error.stack : undefined };
     console.error(`kamski dev: build failed: ${message}`);
   }

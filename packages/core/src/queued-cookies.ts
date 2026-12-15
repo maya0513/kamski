@@ -1,17 +1,6 @@
-const registryKey = Symbol.for("kamski.queuedSetCookies");
+import { requestRegistry } from "./request-registry.ts";
 
-type QueuedSetCookieHost = Record<symbol, WeakMap<Request, string[]> | undefined>;
-
-function queuedSetCookieRegistry(host: QueuedSetCookieHost): WeakMap<Request, string[]> {
-  let registry = host[registryKey];
-  if (registry === undefined) {
-    registry = new WeakMap<Request, string[]>();
-    host[registryKey] = registry;
-  }
-  return registry;
-}
-
-const queuedSetCookies = queuedSetCookieRegistry(globalThis);
+const queuedSetCookies = requestRegistry<string[]>("kamski.queuedSetCookies");
 
 export function queueResponseSetCookie(request: Request, setCookie: string): void {
   const queued = queuedSetCookies.get(request);

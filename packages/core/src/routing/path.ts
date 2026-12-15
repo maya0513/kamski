@@ -5,35 +5,29 @@ export type Segment =
 
 const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 
+function assertParamName(name: string, path: string, names: Set<string>): void {
+  if (!PARAM_NAME.test(name)) {
+    throw new Error(
+      `param name ${JSON.stringify(name)} in path ${path} must start with a letter or underscore and contain letters, digits, and underscores`,
+    );
+  }
+  if (names.has(name)) {
+    throw new Error(
+      `param name "${name}" appears more than once in path ${path}: param names are unique within a path`,
+    );
+  }
+  names.add(name);
+}
+
 function parseSegment(raw: string, path: string, names: Set<string>): Segment {
   if (raw.startsWith("[...") && raw.endsWith("]")) {
     const name = raw.slice(4, -1);
-    if (!PARAM_NAME.test(name)) {
-      throw new Error(
-        `param name ${JSON.stringify(name)} in path ${path} must start with a letter or underscore and contain letters, digits, and underscores`,
-      );
-    }
-    if (names.has(name)) {
-      throw new Error(
-        `param name "${name}" appears more than once in path ${path}: param names are unique within a path`,
-      );
-    }
-    names.add(name);
+    assertParamName(name, path, names);
     return { kind: "rest", name };
   }
   if (raw.startsWith("[") && raw.endsWith("]")) {
     const name = raw.slice(1, -1);
-    if (!PARAM_NAME.test(name)) {
-      throw new Error(
-        `param name ${JSON.stringify(name)} in path ${path} must start with a letter or underscore and contain letters, digits, and underscores`,
-      );
-    }
-    if (names.has(name)) {
-      throw new Error(
-        `param name "${name}" appears more than once in path ${path}: param names are unique within a path`,
-      );
-    }
-    names.add(name);
+    assertParamName(name, path, names);
     return { kind: "param", name };
   }
   if (raw.includes("[") || raw.includes("]")) {

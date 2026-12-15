@@ -1,5 +1,5 @@
 import { composeHooks, type DispatchHooks } from "@kamski-js/core";
-import { hasHookCallbacks, isRecord } from "@kamski-js/core/internal";
+import { errorMessage, hasHookCallbacks, isRecord } from "@kamski-js/core/internal";
 import {
   assertPluginKnownKeys,
   type PluginBuildContribution,
@@ -101,7 +101,7 @@ export async function resolveBuildPlugin(
       contribution = await value(options);
     } catch (error) {
       throw new Error(
-        `kamski plugin: plugin "${pluginName}" build module failed: ${String(error).replace(/^[A-Za-z]*Error: /u, "")}`,
+        `kamski plugin: plugin "${pluginName}" build module failed: ${errorMessage(error)}`,
         {
           cause: error,
         },
@@ -175,7 +175,7 @@ export function resolveServerPlugin(
       contribution = value(options);
     } catch (error) {
       throw new Error(
-        `kamski plugin: plugin "${pluginName}" server module failed: ${String(error).replace(/^[A-Za-z]*Error: /u, "")}`,
+        `kamski plugin: plugin "${pluginName}" server module failed: ${errorMessage(error)}`,
         {
           cause: error,
         },

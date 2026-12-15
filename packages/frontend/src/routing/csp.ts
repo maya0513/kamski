@@ -1,4 +1,4 @@
-import { isRecord } from "@kamski-js/core/internal";
+import { isRecord, unknownKeyOf } from "@kamski-js/core/internal";
 
 export type CspDirectives = Record<string, readonly string[] | true>;
 
@@ -89,10 +89,9 @@ export function validateCspConfig(value: unknown): CspConfig {
   if (!isRecord(value)) {
     throw new Error("kamski config: csp must be a boolean or an object");
   }
-  for (const key of Object.keys(value)) {
-    if (key !== "directives") {
-      throw new Error(`kamski config: unknown key "csp.${key}": the only known key is directives`);
-    }
+  const key = unknownKeyOf(value, ["directives"]);
+  if (key !== undefined) {
+    throw new Error(`kamski config: unknown key "csp.${key}": the only known key is directives`);
   }
   if (value.directives === undefined) {
     return {};

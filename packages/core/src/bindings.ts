@@ -9,8 +9,20 @@ export interface KvNamespaceLike {
   delete(key: string): Promise<void>;
 }
 
-function bindingValue(env: unknown, name: string): unknown {
-  return isRecord(env) ? env[name] : undefined;
+function binding<T>(
+  env: unknown,
+  name: string,
+  kind: string,
+  configKey: string,
+  guard: (value: unknown) => value is T,
+): T {
+  const value = isRecord(env) ? env[name] : undefined;
+  if (!guard(value)) {
+    throw new Error(
+      `the ${name} ${kind} binding is missing from the worker env: declare cloudflare.${configKey} in kamski.config.ts`,
+    );
+  }
+  return value;
 }
 
 function isD1Database(value: unknown): value is D1DatabaseLike {
@@ -29,23 +41,11 @@ function isKvNamespace(value: unknown): value is KvNamespaceLike {
 }
 
 export function d1Binding(env: unknown, name: string): D1DatabaseLike {
-  const value = bindingValue(env, name);
-  if (!isD1Database(value)) {
-    throw new Error(
-      `the ${name} d1 binding is missing from the worker env: declare cloudflare.d1Bindings in kamski.config.ts`,
-    );
-  }
-  return value;
+  return binding(env, name, "d1", "d1Bindings", isD1Database);
 }
 
 export function kvBinding(env: unknown, name: string): KvNamespaceLike {
-  const value = bindingValue(env, name);
-  if (!isKvNamespace(value)) {
-    throw new Error(
-      `the ${name} kv binding is missing from the worker env: declare cloudflare.kvBindings in kamski.config.ts`,
-    );
-  }
-  return value;
+  return binding(env, name, "kv", "kvBindings", isKvNamespace);
 }
 
 function isR2Bucket(value: unknown): value is R2BucketLike {
@@ -60,13 +60,7 @@ function isR2Bucket(value: unknown): value is R2BucketLike {
 }
 
 export function r2Binding(env: unknown, name: string): R2BucketLike {
-  const value = bindingValue(env, name);
-  if (!isR2Bucket(value)) {
-    throw new Error(
-      `the ${name} r2 binding is missing from the worker env: declare cloudflare.r2Bindings in kamski.config.ts`,
-    );
-  }
-  return value;
+  return binding(env, name, "r2", "r2Bindings", isR2Bucket);
 }
 
 function isQueueBinding(value: unknown): value is QueueBindingLike {
@@ -74,11 +68,5 @@ function isQueueBinding(value: unknown): value is QueueBindingLike {
 }
 
 export function queueBinding(env: unknown, name: string): QueueBindingLike {
-  const value = bindingValue(env, name);
-  if (!isQueueBinding(value)) {
-    throw new Error(
-      `the ${name} queue binding is missing from the worker env: declare cloudflare.queueBindings in kamski.config.ts`,
-    );
-  }
-  return value;
+  return binding(env, name, "queue", "queueBindings", isQueueBinding);
 }

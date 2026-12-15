@@ -1,5 +1,5 @@
 import { makeSchema, validationMessage, type Schema } from "@kamski-js/validation";
-import { isRecord, normalizeRelativePath } from "@kamski-js/core/internal";
+import { isRecord, normalizeRelativePath, unknownKeyOf } from "@kamski-js/core/internal";
 
 export type CollectionType = "content" | "data";
 
@@ -139,12 +139,11 @@ export function assertCollectionDefinition(where: string, value: unknown): AnyCo
   if (!isRecord(value)) {
     throw new Error(`kamski content: ${where} must be a collection definition object`);
   }
-  for (const key of Object.keys(value)) {
-    if (!DEFINITION_KEYS.has(key)) {
-      throw new Error(
-        `kamski content: ${where} has an unknown key "${key}": known keys are ${[...DEFINITION_KEYS].join(", ")}`,
-      );
-    }
+  const key = unknownKeyOf(value, DEFINITION_KEYS);
+  if (key !== undefined) {
+    throw new Error(
+      `kamski content: ${where} has an unknown key "${key}": known keys are ${[...DEFINITION_KEYS].join(", ")}`,
+    );
   }
   if (value.type !== "content" && value.type !== "data") {
     throw new Error(

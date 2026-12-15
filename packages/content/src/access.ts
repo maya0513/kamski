@@ -5,7 +5,7 @@ import type {
   ContentAccess,
   Reference,
 } from "./declare.ts";
-import { isRecord } from "@kamski-js/core/internal";
+import { isRecord, unknownKeyOf } from "@kamski-js/core/internal";
 import { searchEntries } from "./search.ts";
 
 interface RuntimeEntry {
@@ -31,12 +31,11 @@ function deepFreeze(value: unknown): void {
 const ENTRY_KEYS = new Set(["id", "locale", "collection", "data", "draft", "body", "html"]);
 
 function assertEntryKeys(collection: string, value: Record<string, unknown>): void {
-  for (const key of Object.keys(value)) {
-    if (!ENTRY_KEYS.has(key)) {
-      throw new Error(
-        `kamski content: entry of collection "${collection}" has an unknown key "${key}": known keys are ${[...ENTRY_KEYS].join(", ")}`,
-      );
-    }
+  const key = unknownKeyOf(value, ENTRY_KEYS);
+  if (key !== undefined) {
+    throw new Error(
+      `kamski content: entry of collection "${collection}" has an unknown key "${key}": known keys are ${[...ENTRY_KEYS].join(", ")}`,
+    );
   }
 }
 

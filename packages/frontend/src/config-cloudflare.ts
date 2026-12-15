@@ -1,4 +1,5 @@
 import { assertCronExpression } from "@kamski-js/core";
+import { errorMessage } from "@kamski-js/core/internal";
 import { assertConfigKnownKeys, assertConfigRecord, type KamskiConfig } from "./config.ts";
 
 const CLOUDFLARE_KEYS = new Set([
@@ -68,7 +69,7 @@ export function validateCloudflare(value: unknown): NonNullable<KamskiConfig["cl
         return assertCronExpression(cron);
       } catch (error) {
         throw new Error(
-          `kamski config: cloudflare.crons entry is invalid: ${String(error).replace(/^[A-Za-z]*Error: /u, "")}`,
+          `kamski config: cloudflare.crons entry is invalid: ${errorMessage(error)}`,
           {
             cause: error,
           },

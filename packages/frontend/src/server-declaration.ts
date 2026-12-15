@@ -4,6 +4,7 @@ import {
   assertJobsDeclaration,
   assertLifecycle,
   isRecord,
+  unknownKeyOf,
 } from "@kamski-js/core/internal";
 import type { PageCacheStoreDeclaration } from "@kamski-js/stores";
 
@@ -75,19 +76,18 @@ export function assertServerDeclaration(value: unknown): ServerDeclaration {
       "kamski server file must default-export the result of defineServer({ createCtx, ... })",
     );
   }
-  for (const key of Object.keys(value)) {
-    if (
-      key !== "createCtx" &&
-      key !== "hooks" &&
-      key !== "pageCacheStore" &&
-      key !== "health" &&
-      key !== "lifecycle" &&
-      key !== "jobs"
-    ) {
-      throw new Error(
-        `kamski server declaration has an unknown field "${key}": known fields are createCtx, hooks, pageCacheStore, health, lifecycle, jobs`,
-      );
-    }
+  const key = unknownKeyOf(value, [
+    "createCtx",
+    "hooks",
+    "pageCacheStore",
+    "health",
+    "lifecycle",
+    "jobs",
+  ]);
+  if (key !== undefined) {
+    throw new Error(
+      `kamski server declaration has an unknown field "${key}": known fields are createCtx, hooks, pageCacheStore, health, lifecycle, jobs`,
+    );
   }
   if (value.hooks !== undefined) {
     assertHooksDeclaration(value.hooks);
