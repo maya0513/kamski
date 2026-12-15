@@ -59,6 +59,7 @@ function documentResponse(
       loaderSrc,
       meta: rendered.meta,
       site: config.site,
+      ...(config.pwa === undefined ? {} : { pwa: config.pwa }),
       scriptNonce: nonce,
       clientPage: rendered.clientPage,
       ...navigationSpread({
@@ -156,6 +157,7 @@ export function outcomeToResponse(
       navigation: navigationOf(config, outcome.stream.navigation),
       scriptNonce: nonce,
       site: config.site,
+      ...(config.pwa === undefined ? {} : { pwa: config.pwa }),
       transformTail: options.transformHtml,
     });
   }

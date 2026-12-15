@@ -31,10 +31,13 @@ export async function startServer(
   }
   const server = await listen(handler, {
     ...options,
-    onUpgrade: async (request, transport) =>
-      runtimeApp.entry.executeSocket === undefined
-        ? Promise.resolve(false)
-        : runtimeApp.entry.executeSocket(request, transport),
+    onUpgrade: async (request, transport) => {
+      if (runtimeApp.entry.executeSocket === undefined) {
+        return false;
+      }
+      const accepted = await runtimeApp.entry.executeSocket(request, transport);
+      return accepted;
+    },
     lifecycle: options?.lifecycle ?? runtimeApp.entry.lifecycle ?? undefined,
     trustedClientIpHeader: options?.trustedClientIpHeader ?? config.trustedClientIpHeader,
   });

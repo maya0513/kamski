@@ -1,4 +1,10 @@
-export { defineConfig, type KamskiConfig, type KamskiConfigInput } from "./config.ts";
+export {
+  defineConfig,
+  type KamskiConfig,
+  type KamskiConfigInput,
+  type PwaConfig,
+  type PwaIcon,
+} from "./config.ts";
 export type { CspConfig, CspDirectives } from "./routing/csp.ts";
 export type { HydrateTrigger, IslandComponent, IslandDefinition } from "./render/island.ts";
 export {

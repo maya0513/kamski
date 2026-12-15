@@ -6,6 +6,15 @@ export default defineConfig({
   title: "Field Notes",
   site: "https://field-notes.example",
   swapNavigation: true,
+  pwa: {
+    backgroundColor: "#ffffff",
+    description: "Notes from the field, readable offline.",
+    icons: [{ sizes: "any", src: "/icon.svg", type: "image/svg+xml" }],
+    name: "Field Notes",
+    offline: "/offline",
+    shortName: "Notes",
+    themeColor: "#111111",
+  },
   lang: "en",
   i18n: {
     locales: ["en", "ja"],

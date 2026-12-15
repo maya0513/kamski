@@ -6,6 +6,9 @@ import {
   normalizeRelativePath,
 } from "./config-helpers.ts";
 import { validateImages } from "./config-images.ts";
+import { validatePwa, type PwaConfig } from "./config-pwa.ts";
+
+export type { PwaConfig, PwaIcon } from "./config-pwa.ts";
 
 export { assertConfigKnownKeys, assertConfigRecord } from "./config-helpers.ts";
 import { validateCspConfig, type CspConfig } from "./routing/csp.ts";
@@ -53,6 +56,7 @@ export interface KamskiConfig {
   };
   i18n?: ResolvedI18nConfig;
   plugins?: PluginDeclaration[];
+  pwa?: PwaConfig;
 }
 
 export type KamskiConfigInput = Omit<Partial<KamskiConfig>, "i18n"> & { i18n?: I18nConfig };
@@ -111,6 +115,7 @@ const CONFIG_KEYS = new Set([
   "cloudflare",
   "i18n",
   "plugins",
+  "pwa",
 ]);
 
 export function defineConfig(partial?: KamskiConfigInput): KamskiConfig {
@@ -259,6 +264,9 @@ export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
   }
   if (merged.images !== undefined) {
     merged.images = validateImages(merged.images);
+  }
+  if (merged.pwa !== undefined) {
+    merged.pwa = validatePwa(merged.pwa);
   }
   if (merged.openapi !== undefined) {
     merged.openapi = validateOpenApi(merged.openapi);

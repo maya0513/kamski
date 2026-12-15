@@ -10,7 +10,9 @@ import {
   textResponse,
 } from "@kamski-js/frontend/internal/dev";
 import {
+  devServiceWorkerSource,
   parseHeadersFile,
+  pwaManifestSource,
   staticContentSecurityPolicy,
   type StaticHeaderRule,
 } from "@kamski-js/frontend/internal/build";
@@ -70,6 +72,16 @@ async function generatedResponse(
     if (image !== null) {
       return image;
     }
+  }
+  if (ctx.config.pwa !== undefined && pathname === "/manifest.webmanifest") {
+    return new Response(pwaManifestSource(ctx.config.pwa, ctx.config.lang), {
+      headers: { "content-type": "application/manifest+json; charset=utf-8" },
+    });
+  }
+  if (ctx.config.pwa !== undefined && pathname === "/sw.js") {
+    return new Response(devServiceWorkerSource(), {
+      headers: { "cache-control": "no-cache", "content-type": "text/javascript; charset=utf-8" },
+    });
   }
   if ("state" in ctx.status) {
     const pluginOutput = ctx.status.state.pluginOutputs?.get(pathname);

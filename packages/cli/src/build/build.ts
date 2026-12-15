@@ -11,6 +11,7 @@ import {
   writeBuildManifest,
 } from "@kamski-js/frontend/internal/build";
 import { writeOutDirExtras, writeRenderedPages } from "./build-outputs.ts";
+import { writePwaFiles } from "./pwa-output.ts";
 import {
   appClientBoundary,
   buildClientLoader,
@@ -146,6 +147,13 @@ async function writeExtrasAndPluginOutputs(args: {
     root,
     site: config.site,
     workDir,
+    written,
+  });
+  await writePwaFiles({
+    config,
+    outDir,
+    publicFiles: args.publicFiles,
+    root,
     written,
   });
   if (config.openapi !== undefined) {

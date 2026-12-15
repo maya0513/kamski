@@ -45,6 +45,7 @@ export interface DocumentOptions {
   clientPage?: boolean | undefined;
   meta?: PageMeta | undefined;
   site?: string | undefined;
+  pwa?: { themeColor: string } | undefined;
   scriptNonce?: string | undefined;
   alternates?: readonly { locale: string; href: string }[] | undefined;
   defaultAlternateHref?: string | undefined;
@@ -61,6 +62,11 @@ export function documentHead(options: Omit<DocumentOptions, "page">): string {
     `<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
     `<title>${escapeText(options.title)}</title>\n`;
   head += metaHead(options.title, options.meta, options.site);
+  if (options.pwa !== undefined) {
+    head +=
+      '<link rel="manifest" href="/manifest.webmanifest">\n' +
+      `<meta name="theme-color" content="${escapeAttr(options.pwa.themeColor)}">\n`;
+  }
   for (const alternate of options.alternates ?? []) {
     head += `<link rel="alternate" hreflang="${escapeAttr(alternate.locale)}" href="${escapeAttr(alternate.href)}">\n`;
   }
@@ -91,6 +97,9 @@ export function documentTail(options: DocumentOptions): string {
       tail += `<script type="application/json" data-kamski-payload${nonce}>${payload}</script>\n`;
     }
     tail += `<script type="module" src="${escapeAttr(options.loaderSrc)}"${nonce}></script>\n`;
+  }
+  if (options.pwa !== undefined) {
+    tail += `<script${nonce}>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js"); }</script>\n`;
   }
   if (options.navigationSrc !== undefined) {
     tail += `<script type="module" src="${escapeAttr(options.navigationSrc)}"${nonce}></script>\n`;

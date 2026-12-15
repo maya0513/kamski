@@ -14,6 +14,7 @@ export interface StreamDocumentOptions {
   defaultAlternateHref?: string | undefined;
   transformTail?: ((tail: string, nonce: string | undefined) => string) | undefined;
   site?: string | undefined;
+  pwa?: { themeColor: string } | undefined;
 }
 
 export async function streamDocumentResponse(
@@ -28,6 +29,7 @@ export async function streamDocumentResponse(
       title: result.title,
       ...(result.meta === undefined ? {} : { meta: result.meta }),
       ...(options.site === undefined ? {} : { site: options.site }),
+      ...(options.pwa === undefined ? {} : { pwa: options.pwa }),
       ...(options.alternates === undefined ? {} : { alternates: options.alternates }),
       ...(options.defaultAlternateHref === undefined
         ? {}
@@ -35,6 +37,7 @@ export async function streamDocumentResponse(
     }),
     tailFor = (islands: IslandInstance[]): string =>
       documentTail({
+        ...(options.pwa === undefined ? {} : { pwa: options.pwa }),
         loaderSrc: options.loaderSrc,
         scriptNonce: options.scriptNonce,
         page: { bodyHtml: "", islands },
