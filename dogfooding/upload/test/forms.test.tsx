@@ -17,7 +17,7 @@ import {
   setValue,
   submitForm,
 } from "./dom-helpers.ts";
-import { pngBytes } from "./batch.test.ts";
+import { pngBytes } from "./image-fixtures.ts";
 import { makeApp } from "./helpers.ts";
 
 beforeEach(() => {
