@@ -4,8 +4,11 @@ import { pathToFileURL } from "node:url";
 import {
   assertServerEntryModule,
   clientPageSlug,
+  type ExpandedPath,
   type FeedOutput,
   islandNameFromFile,
+  type KamskiConfig,
+  type RouteManifest,
   type ServerEntryModule,
 } from "@kamski-js/frontend/internal/build";
 import { createRouter } from "@kamski-js/frontend/internal/dev";
@@ -20,37 +23,25 @@ import {
 import { scanFiles } from "../build/build-helpers.ts";
 import { collectAppPluginOutputs, hasBuildPlugins } from "../build/plugin-outputs.ts";
 import { prepareBuildInputs } from "../build/prepare-build.ts";
-import { sitemapPlanForConfig } from "../build/sitemap.ts";
+import { sitemapPlanForConfig, type SitemapRoute } from "../build/sitemap.ts";
 import { localizePath } from "@kamski-js/i18n";
 import { buildServerBundle, writeServerEntryTypes } from "../build/server-bundle.ts";
 
 import type { DevContext, DevState } from "./dev-context.ts";
 
-async function validateStaticPaths(
-  mod: ServerEntryModule,
-  config: Parameters<ServerEntryModule["enumerateStaticPaths"]>[0],
-): Promise<Record<string, { path: string }[]>> {
-  const paths = await mod.enumerateStaticPaths(config);
-  return paths;
-}
-
 function devSitemapPaths(args: {
-  config: Parameters<ServerEntryModule["enumerateStaticPaths"]>[0];
-  manifest: { routes: { pattern: string }[] };
+  config: KamskiConfig;
+  manifest: RouteManifest;
   mod: ServerEntryModule;
-  staticPaths: Record<string, { path: string }[]>;
+  staticPaths: Record<string, ExpandedPath[]>;
 }): string[] {
   const locales = args.config.i18n === undefined ? [args.config.lang] : args.config.i18n.locales,
-    routes: { path: string; pattern: string }[] = [];
+    routes: SitemapRoute[] = [];
   for (const route of args.manifest.routes.filter(
     (candidate) => args.mod.pageDeclarations[candidate.pattern]?.render === "static",
   )) {
     const unlocalized = route.pattern.includes("[")
-      ? [
-          ...new Set(
-            (args.staticPaths[route.pattern] as { path: string }[]).map((entry) => entry.path),
-          ),
-        ]
+      ? [...new Set((args.staticPaths[route.pattern] as ExpandedPath[]).map((entry) => entry.path))]
       : [route.pattern];
     for (const path of unlocalized) {
       for (const locale of locales) {
@@ -154,8 +145,8 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       workDir: ctx.workDir,
     });
     const [[feedOutputs, staticPaths]] = await Promise.all([
-      (async (): Promise<[FeedOutput[], Record<string, { path: string }[]>]> => {
-        const paths = await validateStaticPaths(mod, config);
+      (async (): Promise<[FeedOutput[], Record<string, ExpandedPath[]>]> => {
+        const paths = await mod.enumerateStaticPaths(config);
         return [await mod.renderFeeds(config), paths];
       })(),
       bundleClientAssets({
