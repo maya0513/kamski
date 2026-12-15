@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { defineEndpoint, generateOpenApi, sse } from "../src/index.ts";
+import { defineEndpoint, generateOpenApi, socket, sse } from "../src/index.ts";
 import { v } from "@kamski-js/validation";
 import { entryOf } from "./dispatch-helpers.ts";
+import { documentOf, operationOf } from "./openapi-helpers.ts";
 
 async function* iterate<T>(items: readonly T[]): AsyncGenerator<T> {
   for (const item of items) {
@@ -57,5 +58,30 @@ describe("generateOpenApi sse outputs", () => {
       },
       description: "OK",
     });
+  });
+  it("carries declared headers on sse and socket success responses", () => {
+    const responseHeaders = { "x-trace": { description: "Trace id.", required: true } },
+      feed = defineEndpoint(
+        { auth: "public", method: "GET", output: sse({ tick: v.number() }), path: "/events" },
+        () => iterate<never>([]),
+      ),
+      echo = defineEndpoint(
+        {
+          auth: "public",
+          method: "GET",
+          output: socket({ receive: v.string(), send: v.string() }),
+          path: "/socket",
+        },
+        async () => {},
+      ),
+      doc = documentOf([
+        entryOf({ ...feed, responseHeaders }),
+        entryOf({ ...echo, responseHeaders }),
+      ]);
+    for (const path of ["/events", "/socket"]) {
+      expect(operationOf(doc, path, "get").responses["200"]?.headers).toEqual({
+        "x-trace": { description: "Trace id.", required: true, schema: { type: "string" } },
+      });
+    }
   });
 });

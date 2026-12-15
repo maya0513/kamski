@@ -136,6 +136,7 @@ function successParts(endpoint: RouteEntry["endpoint"], context: string): Declar
       {
         contentType: "text/event-stream",
         description: statusDescription(endpoint.status),
+        ...(headers === undefined ? {} : { headers }),
         schema: sseEventsSchema(endpoint.output, context),
       },
     ];
@@ -145,6 +146,7 @@ function successParts(endpoint: RouteEntry["endpoint"], context: string): Declar
       {
         contentType: "application/json",
         description: "WebSocket upgrade; messages follow the declared socket schemas",
+        ...(headers === undefined ? {} : { headers }),
         schema: {},
       },
     ];
