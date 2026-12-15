@@ -5,7 +5,7 @@ import {
   describeSessionStoreContract,
   type SessionStoreContractData,
 } from "./session-store-contract.ts";
-import { expectPending } from "./async-helpers.ts";
+import { expectPending } from "../../../test/async-helpers.ts";
 import { drain, queuedGatedDb } from "./d1-helpers.ts";
 
 interface Data {

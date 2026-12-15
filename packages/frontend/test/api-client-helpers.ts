@@ -2,23 +2,15 @@ import {
   createApiClient,
   type ApiClientOptions,
   type ApiFetch,
-  type ApiRequestInput,
   type ApiRouteData,
-  type SseSubscription,
 } from "../src/client/api-client.ts";
+import type { LooseClient } from "../../../test/api-client-helpers.ts";
+
+export type { LooseClient } from "../../../test/api-client-helpers.ts";
 
 export interface Captured {
   url: string;
   init: RequestInit;
-}
-
-export interface LooseClient {
-  request(key: string, input?: ApiRequestInput): Promise<unknown>;
-  subscribe(
-    key: string,
-    handlers: Record<string, unknown>,
-    input?: ApiRequestInput,
-  ): SseSubscription;
 }
 
 export function stubFetch(response: Response): { fetch: ApiFetch; calls: Captured[] } {

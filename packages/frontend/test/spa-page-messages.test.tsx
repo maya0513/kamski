@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createClientPageRenderer } from "../src/client/spa.ts";
 import { notFound } from "../src/routing/load.ts";
-import { flush } from "./async-helpers.ts";
+import { flush } from "../../../test/async-helpers.ts";
 import { itemMatch, resetClientRoot, setupClientRoot } from "./client-helpers.tsx";
 
 let root: HTMLDivElement;

@@ -7,7 +7,7 @@ import {
   writeVariantCheckFiles,
   type WorkersVariantPair,
 } from "../src/build/workers-variants.ts";
-import { expectPending } from "./async-helpers.ts";
+import { expectPending } from "../../../test/async-helpers.ts";
 
 const fsState = vi.hoisted(() => {
   const calls: unknown[][] = [],

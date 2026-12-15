@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { installClientNavigation, navigate } from "../src/client/navigation.ts";
-import { flush } from "./async-helpers.ts";
+import { flush } from "../../../test/async-helpers.ts";
 import { clickLink, spaRoutes } from "./client-helpers.tsx";
 
 const routes = spaRoutes;

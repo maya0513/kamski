@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { createD1PageCacheStore } from "../src/d1.ts";
 import { createD1Compat, type D1Compat } from "./d1-compat.ts";
 import { cachedPage } from "./page-cache-contract.ts";
-import { expectPending } from "./async-helpers.ts";
+import { expectPending } from "../../../test/async-helpers.ts";
 import { drain, queuedGatedDb } from "./d1-helpers.ts";
 
 function storedKeys(compat: D1Compat): string[] {

@@ -7,7 +7,7 @@ import { useSignInForm } from "../src/client/auth.ts";
 import { createFormControls } from "../src/client/form.ts";
 import { pageMessageText } from "../src/client/page-messages.ts";
 import { mirrorCsrfCookie } from "../src/testing.ts";
-import { flush } from "./async-helpers.ts";
+import { flush } from "../../../test/async-helpers.ts";
 
 function mount(node: Parameters<typeof render>[0]): HTMLElement {
   const container = document.createElement("div");

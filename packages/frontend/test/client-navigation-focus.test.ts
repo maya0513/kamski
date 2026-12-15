@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { installClientNavigation } from "../src/client/navigation.ts";
-import { flush } from "./async-helpers.ts";
+import { flush } from "../../../test/async-helpers.ts";
 
 function setupLink(href: string): HTMLAnchorElement {
   document.body.innerHTML = `<main>current</main><a href="${href}">go</a>`;

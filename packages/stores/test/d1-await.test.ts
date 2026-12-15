@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createD1SessionStore } from "../src/d1.ts";
 import { createD1Compat } from "./d1-compat.ts";
-import { expectPending } from "./async-helpers.ts";
+import { expectPending } from "../../../test/async-helpers.ts";
 import { createGate, gatedDb } from "./d1-helpers.ts";
 
 interface Data {

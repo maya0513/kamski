@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createClientPageRenderer } from "../src/client/spa.ts";
 import type { ClientRouteMatch } from "../src/client/route-table.ts";
-import { flush } from "./async-helpers.ts";
+import { flush } from "../../../test/async-helpers.ts";
 import { query } from "./client-helpers.tsx";
 
 beforeEach(() => {

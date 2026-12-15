@@ -3,7 +3,7 @@ import { createKvPageCacheStore } from "../src/kv.ts";
 import type { KvNamespaceLike } from "@kamski-js/core";
 import { fakeKv } from "./fake-kv.ts";
 import { cachedPage } from "./page-cache-contract.ts";
-import { expectPending } from "./async-helpers.ts";
+import { expectPending } from "../../../test/async-helpers.ts";
 
 function envelope(title: string, tags: string[]): string {
   return JSON.stringify({ expiresAt: Date.now() + 60_000, tags, value: cachedPage(title) });

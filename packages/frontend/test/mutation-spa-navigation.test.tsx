@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { installClientNavigation, navigate } from "../src/client/navigation.ts";
 import type { ClientRoute } from "../src/routing/navigation.ts";
-import { flush } from "./async-helpers.ts";
+import { flush } from "../../../test/async-helpers.ts";
 import { query } from "./client-helpers.tsx";
 
 const routes: ClientRoute[] = [

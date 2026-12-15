@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createMemoryPageCacheStore, type CachedPage, type PageCacheStore } from "../src/index.ts";
 import { createPrefixedPageCacheStore } from "../src/internal.ts";
-import { expectPending } from "./async-helpers.ts";
+import { expectPending } from "../../../test/async-helpers.ts";
 
 const page: CachedPage = {
   meta: undefined,

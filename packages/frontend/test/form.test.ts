@@ -3,7 +3,7 @@ import { afterEach, describe, expect, expectTypeOf, it, vi } from "vite-plus/tes
 import type { FileValue } from "@kamski-js/validation";
 import { ValidationError } from "../src/client/api-client.ts";
 import { createFormControls, type FormValuesOf } from "../src/client/form.ts";
-import { flush } from "./async-helpers.ts";
+import { flush } from "../../../test/async-helpers.ts";
 import { submitForm } from "./client-helpers.tsx";
 
 function setupForm(): HTMLFormElement {

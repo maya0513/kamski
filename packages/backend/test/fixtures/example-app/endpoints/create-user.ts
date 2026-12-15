@@ -1,4 +1,4 @@
-import type { BackendCtx } from "../../../memory-ctx.ts";
+import type { BackendCtx } from "../../../../../../test/memory-ctx.ts";
 import { defineEndpoint } from "../../../../src/index.ts";
 import { v } from "@kamski-js/validation";
 

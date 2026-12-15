@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "vite-plus": [
+        "./node_modules/vite-plus/dist/index.d.ts"
+      ]
+    },
+    "rootDir": "."
+  },
+  "exclude": [
+    "dist",
+    "coverage",
+    "node_modules"
+  ],
+  "extends": "./tsconfig.base.json",
+  "include": [
+    "test",
+    "packages/backend/src/ts-reset.d.ts"
+  ]
+}

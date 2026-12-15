@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { cookiePair, manager, requestWithCookie, gatedStore } from "./session-helpers.ts";
-import { expectPending } from "./async-helpers.ts";
+import { expectPending } from "../../../test/async-helpers.ts";
 
 const T0 = 1_700_000_000_000;
 
