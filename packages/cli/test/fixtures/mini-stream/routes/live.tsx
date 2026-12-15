@@ -18,7 +18,7 @@ export default function Live() {
       <h1>live stream</h1>
       <AsyncBoundary fallback={<p>loading slow</p>}>
         {async () => {
-          await delay(60);
+          await delay(500);
           return <p>slow content</p>;
         }}
       </AsyncBoundary>
