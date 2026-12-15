@@ -64,36 +64,36 @@ describe("environment and embedding imports", () => {
     }).not.toThrow();
   });
 
-  it("rejects environment reads in browser modules", () => {
-    expect(() => {
-      assertClientModule({ code: "console.log(import.meta.env.MODE);", id: "/app/routes/x.tsx" });
-    }).toThrow("must not read environment values (import.meta.env in /app/routes/x.tsx)");
-    expect(() => {
-      assertClientModule({ code: "console.log(process.env.SECRET);", id: "/shared/x.ts?import" });
-    }).toThrow("process.env in /shared/x.ts");
+  it("rejects environment reads in browser modules", async () => {
+    await expect(
+      assertClientModule({ code: "console.log(import.meta.env.MODE);", id: "/app/routes/x.tsx" }),
+    ).rejects.toThrow("must not read environment values (import.meta.env in /app/routes/x.tsx)");
+    await expect(
+      assertClientModule({ code: "console.log(process.env.SECRET);", id: "/shared/x.ts?import" }),
+    ).rejects.toThrow("process.env in /shared/x.ts");
   });
 
-  it("leaves dependencies, data, and clean modules alone", () => {
-    expect(() => {
+  it("leaves dependencies, data, and clean modules alone", async () => {
+    await expect(
       assertClientModule({
         code: "console.log(process.env.NODE_ENV);",
         id: "/app/node_modules/pkg/index.js",
-      });
-    }).not.toThrow();
-    expect(() => {
-      assertClientModule({ code: "process.env", id: "/app/data.json" });
-    }).not.toThrow();
-    expect(() => {
-      assertClientModule({ code: "process.env", id: "/app/style.css" });
-    }).not.toThrow();
-    expect(() => {
-      assertClientModule({ code: "export const value = 1;", id: "/app/routes/x.tsx" });
-    }).not.toThrow();
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertClientModule({ code: "process.env", id: "/app/data.json" }),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertClientModule({ code: "process.env", id: "/app/style.css" }),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertClientModule({ code: "export const value = 1;", id: "/app/routes/x.tsx" }),
+    ).resolves.toBeUndefined();
   });
 });
 
 describe("clientBoundaryPlugin", () => {
-  it("checks every resolution and otherwise defers to the bundler", () => {
+  it("checks every resolution and otherwise defers to the bundler", async () => {
     const plugin = clientBoundaryPlugin(options);
     expect(plugin.name).toBe("kamski-client-boundary");
     const resolveId = plugin.resolveId as (source: string, importer: string | undefined) => unknown;
@@ -101,10 +101,12 @@ describe("clientBoundaryPlugin", () => {
     expect(() => resolveId.call(plugin, "node:os", "/app/routes/app.tsx")).toThrow(
       "Node.js builtin",
     );
-    const transform = plugin.transform as (code: string, id: string) => unknown;
-    expect(transform.call(plugin, "export const value = 1;", "/app/routes/app.tsx")).toBeNull();
-    expect(() =>
+    const transform = plugin.transform as (code: string, id: string) => Promise<unknown>;
+    await expect(
+      transform.call(plugin, "export const value = 1;", "/app/routes/app.tsx"),
+    ).resolves.toBeNull();
+    await expect(
       transform.call(plugin, "console.log(import.meta.env);", "/app/routes/app.tsx"),
-    ).toThrow("must not read environment values");
+    ).rejects.toThrow("must not read environment values");
   });
 });

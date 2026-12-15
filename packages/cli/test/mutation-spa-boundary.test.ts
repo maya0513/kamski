@@ -92,13 +92,13 @@ describe("client boundary specifier near misses", () => {
     }
   });
 
-  it("checks env references only in code files", () => {
-    expect(() => {
-      assertClientModule({ code: "process.env.X", id: "/app/x.ts.bak" });
-    }).not.toThrow();
-    expect(() => {
-      assertClientModule({ code: "process.env.X", id: "/app/x.ts?query" });
-    }).toThrow("must not read environment values");
+  it("checks env references only in code files", async () => {
+    await expect(
+      assertClientModule({ code: "process.env.X", id: "/app/x.ts.bak" }),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertClientModule({ code: "process.env.X", id: "/app/x.ts?query" }),
+    ).rejects.toThrow("must not read environment values");
   });
 });
 
@@ -107,12 +107,14 @@ describe("clientBoundaryOptions paths", () => {
     const plain = clientBoundaryOptions(options, []);
     expect(plain.serverOnlyPaths).toEqual([]);
     expect(plain.allowedPaths).toEqual([]);
+    expect(plain.frameworkPaths).toEqual([]);
     const aliased = clientBoundaryOptions(options, [
       { find: "@kamski-js/backend", replacement: "/src/backend/index.ts" },
       { find: "@kamski-js/frontend/internal/content", replacement: "/opt/content.ts" },
     ]);
     expect(aliased.serverOnlyPaths).toEqual(["/src/backend", "/dist/backend"]);
     expect(aliased.allowedPaths).toEqual(["/opt/content.ts"]);
+    expect(aliased.frameworkPaths).toEqual([]);
   });
 });
 

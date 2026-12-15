@@ -3,6 +3,9 @@ import type { Plugin } from "vite";
 import type { KamskiConfig } from "@kamski-js/frontend/internal/build";
 import type { BackendInputs } from "./backend-inputs.ts";
 import type { FrameworkAlias } from "./framework-paths.ts";
+import { assertClientModule } from "./client-module-check.ts";
+
+export { assertClientModule } from "./client-module-check.ts";
 
 const NODE_BUILTINS: ReadonlySet<string> = new Set([
   "assert",
@@ -63,6 +66,7 @@ export interface ClientBoundaryOptions {
   contentFile: string;
   serverOnlyPaths?: readonly string[] | undefined;
   allowedPaths?: readonly string[] | undefined;
+  frameworkPaths?: readonly string[] | undefined;
 }
 
 const STEM_EXTENSIONS: ReadonlySet<string> = new Set([
@@ -97,6 +101,13 @@ function aliasReplacement(alias: readonly FrameworkAlias[], specifier: string): 
       : candidate.find.test(specifier),
   );
   return entry?.replacement ?? null;
+}
+
+function frameworkRoot(replacement: string): string | null {
+  const parts = replacement.split(sep),
+    index = Math.max(parts.lastIndexOf("src"), parts.lastIndexOf("dist"));
+  const root = index <= 0 ? "" : parts.slice(0, index).join(sep);
+  return root === "" ? null : root;
 }
 
 export function appClientBoundary(
@@ -148,7 +159,14 @@ export function clientBoundaryOptions(
   if (internalContent !== null) {
     allowedPaths.push(...variantPaths(internalContent));
   }
-  return { ...options, allowedPaths, serverOnlyPaths };
+  const frameworkPaths = [
+    ...new Set(
+      alias
+        .map((entry) => frameworkRoot(entry.replacement))
+        .filter((root): root is string => root !== null),
+    ),
+  ];
+  return { ...options, allowedPaths, frameworkPaths, serverOnlyPaths };
 }
 
 interface PreparedBoundary {
@@ -340,21 +358,6 @@ function forbiddenReason(
   return resolved === null ? null : resolvedReason(resolved, importer, options);
 }
 
-const ENV_REFERENCE = /\b(?:import\.meta\.env|process\.env)\b/u;
-
-export function assertClientModule(args: { code: string; id: string }): void {
-  const id = args.id.replace(/\?.*$/u, "");
-  if (id.split(sep).includes("node_modules") || !CODE_FILE.test(id) || id.endsWith(".json")) {
-    return;
-  }
-  const reference = ENV_REFERENCE.exec(args.code);
-  if (reference !== null) {
-    throw new Error(
-      `kamski build: the browser bundle must not read environment values (${reference[0]} in ${id}): environment values stay on the server, and public values reach browser code through page props or the generated client #kamski/client`,
-    );
-  }
-}
-
 export function assertClientImport(args: {
   source: string;
   importer: string | undefined;
@@ -379,8 +382,8 @@ export function clientBoundaryPlugin(options: ClientBoundaryOptions): Plugin {
       assertClientImport({ importer, options, source });
       return null;
     },
-    transform(code: string, id: string): null {
-      assertClientModule({ code, id });
+    async transform(code: string, id: string): Promise<null> {
+      await assertClientModule({ code, frameworkPaths: options.frameworkPaths, id });
       return null;
     },
   };

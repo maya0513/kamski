@@ -99,7 +99,9 @@ describe("buildApp browser-rendered pages", () => {
       "/assets/shared-*.js\n\tCache-Control: public, max-age=31536000, immutable",
     );
   }, 60_000);
+});
 
+describe("buildApp browser boundary", () => {
   it("rejects a server-only import inside a browser-rendered page", async () => {
     const app = await copyFixture("mini-spa");
     const pagePath = join(app, "routes", "app", "items", "index.tsx");
@@ -145,6 +147,10 @@ describe("buildApp browser-rendered pages", () => {
           prefix: "console.log(import.meta.env.VITE_REPRO_SECRET);\n",
         },
         {
+          files: {},
+          prefix: 'const name = "../../../data.ts";\nvoid import(name);\n',
+        },
+        {
           files: { ".env": `REPRO_SECRET=${secret}\n` },
           prefix: 'import raw from "../../../.env?raw";\nconsole.log(raw);\n',
         },
@@ -160,7 +166,9 @@ describe("buildApp browser-rendered pages", () => {
           }),
         );
         await writeFile(pagePath, `${variant.prefix}${source}`);
-        await expect(buildApp(app)).rejects.toThrow(/server-only|embed the file|environment/u);
+        await expect(buildApp(app)).rejects.toThrow(
+          /server-only|embed the file|environment|literal specifier/u,
+        );
       }),
     );
   }, 120_000);
@@ -174,7 +182,7 @@ describe("buildApp browser-rendered pages", () => {
     await writeFile(join(app, ".env"), `VITE_REPRO_SECRET=${secret}\n`);
     await writeFile(
       pagePath,
-      `import guide from "../../../guide.md?raw";\nconsole.log(guide, Object.keys(import.meta["env"]).length);\n${source}`,
+      `import guide from "../../../guide.md?raw";\nconsole.log(guide);\n${source}`,
     );
     await buildApp(app);
     const pageChunks = await readdir(join(app, "dist", "assets", "pages")),

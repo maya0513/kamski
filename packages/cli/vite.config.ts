@@ -31,6 +31,15 @@ export default defineConfig({
       },
     },
     {
+      // Babel の AST は型を持たない動的境界であり、ノードの形は検査側で確かめる。
+      files: ["src/build/client-module-check.ts"],
+      rules: {
+        "require-await": "off",
+        "typescript/require-await": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
       // アプリ提供の変換器は読み込み後に実行時検証するため、取り出しは型表明でよい。
       files: ["src/build/image-generation.ts"],
       rules: {

@@ -332,6 +332,7 @@ describe("resolved server-only paths", () => {
   });
 
   it("allows the internal content entry and browser framework entries", () => {
+    expect(derived.frameworkPaths).toEqual(["/fw/frontend", "/fw/backend", "/fw/core"]);
     expect(() => {
       checkDerived("/fw/frontend/src/internal/content.ts");
     }).not.toThrow();
