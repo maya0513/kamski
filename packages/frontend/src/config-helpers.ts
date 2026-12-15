@@ -9,7 +9,7 @@ export function assertConfigRecord(
   value: unknown,
 ): asserts value is Record<string, unknown> {
   if (!isRecord(value)) {
-    throw new Error(`kamski config: ${label} must be an object`);
+    throw new TypeError(`kamski config: ${label} must be an object`);
   }
 }
 

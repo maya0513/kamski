@@ -9,6 +9,7 @@ import {
 } from "../src/index.ts";
 import { makeSchema, v } from "@kamski-js/validation";
 import { declaredFileBytes } from "../src/internal.ts";
+import { expectPlainError } from "../../../test/declaration-errors.ts";
 
 const okOutput = v.object({ ok: v.boolean() });
 
@@ -186,9 +187,9 @@ describe("v.array count constraints", () => {
       expect(long.issues[0]?.code).toBe("array_too_long");
     }
     expect(schema.description).toMatchObject({ maxLength: 2, minLength: 1 });
-    expect(() => v.array(v.string(), { minLength: -1 })).toThrow(TypeError);
-    expect(() => v.array(v.string(), { maxLength: 1.5 })).toThrow(TypeError);
-    expect(() => v.array(v.string(), { maxLength: 1, minLength: 2 })).toThrow(TypeError);
+    expectPlainError(() => v.array(v.string(), { minLength: -1 }));
+    expectPlainError(() => v.array(v.string(), { maxLength: 1.5 }));
+    expectPlainError(() => v.array(v.string(), { maxLength: 1, minLength: 2 }));
   });
 
   it("appears in OpenAPI as minItems and maxItems", () => {

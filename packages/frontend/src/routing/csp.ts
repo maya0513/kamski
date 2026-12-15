@@ -48,7 +48,7 @@ export function generateCspNonce(): string {
 
 function validateDirectives(value: unknown): CspDirectives {
   if (!isRecord(value)) {
-    throw new Error("kamski config: csp.directives must be an object");
+    throw new TypeError("kamski config: csp.directives must be an object");
   }
   const directives: CspDirectives = {};
   for (const [name, sources] of Object.entries(value)) {
@@ -65,14 +65,13 @@ function validateDirectives(value: unknown): CspDirectives {
       }
       const seen = new Set<string>();
       for (const source of sources) {
-        if (
-          typeof source !== "string" ||
-          !SOURCE_VALUE.test(source) ||
-          source.startsWith("'nonce-")
-        ) {
-          throw new Error(
+        if (typeof source !== "string") {
+          throw new TypeError(
             `kamski config: csp.directives.${name} has an invalid source: ${String(source)}`,
           );
+        }
+        if (!SOURCE_VALUE.test(source) || source.startsWith("'nonce-")) {
+          throw new Error(`kamski config: csp.directives.${name} has an invalid source: ${source}`);
         }
         seen.add(source);
       }
@@ -87,7 +86,7 @@ export function validateCspConfig(value: unknown): CspConfig {
     return value;
   }
   if (!isRecord(value)) {
-    throw new Error("kamski config: csp must be a boolean or an object");
+    throw new TypeError("kamski config: csp must be a boolean or an object");
   }
   const key = unknownKeyOf(value, ["directives"]);
   if (key !== undefined) {

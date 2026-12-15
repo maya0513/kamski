@@ -88,7 +88,7 @@ export function defineObservability<Ctx = unknown>(
     options.metrics === undefined &&
     options.tracer === undefined
   ) {
-    throw new TypeError("defineObservability requires at least one of logger, metrics, or tracer");
+    throw new Error("defineObservability requires at least one of logger, metrics, or tracer");
   }
   assertSink("logger", options.logger, ["log"]);
   assertSink("metrics", options.metrics, ["increment", "observe"]);

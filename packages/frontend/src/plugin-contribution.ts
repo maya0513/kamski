@@ -12,7 +12,12 @@ import { applyMiddleware, type Middleware } from "./routing/middleware.ts";
 function validateOutputPath(pluginName: string, value: unknown): string {
   const fail = (reason: string): Error =>
     new Error(`kamski plugin: plugin "${pluginName}" build output path ${reason}`);
-  if (typeof value !== "string" || !value.startsWith("/") || value === "/") {
+  if (typeof value !== "string") {
+    throw new TypeError(
+      `kamski plugin: plugin "${pluginName}" build output path must be an absolute path such as "/robots.txt"`,
+    );
+  }
+  if (!value.startsWith("/") || value === "/") {
     throw fail('must be an absolute path such as "/robots.txt"');
   }
   if (
@@ -49,12 +54,17 @@ export function assertBuildPluginContribution(
   value: unknown,
 ): PluginBuildContribution {
   if (!isRecord(value)) {
-    throw new Error(
+    throw new TypeError(
       `kamski plugin: plugin "${pluginName}" build module must export a build contribution object or a factory returning one`,
     );
   }
   assertPluginKnownKeys(`plugin "${pluginName}" build contribution`, value, ["outputs"]);
-  if (!Array.isArray(value.outputs) || value.outputs.length === 0) {
+  if (!Array.isArray(value.outputs)) {
+    throw new TypeError(
+      `kamski plugin: plugin "${pluginName}" build contribution must declare at least one output`,
+    );
+  }
+  if (value.outputs.length === 0) {
     throw new Error(
       `kamski plugin: plugin "${pluginName}" build contribution must declare at least one output`,
     );
@@ -62,7 +72,7 @@ export function assertBuildPluginContribution(
   const seen = new Set<string>(),
     outputs = value.outputs.map((output) => {
       if (!isRecord(output)) {
-        throw new Error(
+        throw new TypeError(
           `kamski plugin: plugin "${pluginName}" build outputs must be objects with path and content`,
         );
       }
@@ -120,7 +130,7 @@ export function assertServerPluginContribution(
   value: unknown,
 ): PluginServerContribution {
   if (!isRecord(value)) {
-    throw new Error(
+    throw new TypeError(
       `kamski plugin: plugin "${pluginName}" server module must export a server contribution object or a factory returning one`,
     );
   }
@@ -139,7 +149,7 @@ export function assertServerPluginContribution(
   }
   if (value.hooks !== undefined) {
     if (!isRecord(value.hooks)) {
-      throw new Error(`kamski plugin: plugin "${pluginName}" server hooks must be an object`);
+      throw new TypeError(`kamski plugin: plugin "${pluginName}" server hooks must be an object`);
     }
     assertPluginKnownKeys(`plugin "${pluginName}" server hooks`, value.hooks, [
       "onRequest",
@@ -148,7 +158,7 @@ export function assertServerPluginContribution(
     ]);
     for (const key of ["onRequest", "onResponse", "onError"] as const) {
       if (value.hooks[key] !== undefined && typeof value.hooks[key] !== "function") {
-        throw new Error(
+        throw new TypeError(
           `kamski plugin: plugin "${pluginName}" server hooks.${key} must be a function`,
         );
       }

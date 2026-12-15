@@ -24,7 +24,7 @@ export function createQueueProducer(binding: QueueBindingLike): JobQueue {
       const { delayMs, id } = assertEnqueueOptions(enqueueOptions),
         delaySeconds = Math.ceil(delayMs / 1000);
       if (delaySeconds > 43_200) {
-        throw new TypeError("enqueue delayMs must not exceed 12 hours on a Cloudflare queue");
+        throw new Error("enqueue delayMs must not exceed 12 hours on a Cloudflare queue");
       }
       await binding.send(
         { id, name, payload: payload ?? null },

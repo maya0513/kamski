@@ -6,6 +6,8 @@ A page declares its behavior in one object, `export const page = definePage({ re
 
 Declaration functions carry the `define*` prefix: `defineConfig`, `definePlugin`, `defineBuildPlugin`, `defineServerPlugin`, `defineServer`, `definePage`, `defineLayout`, `defineMiddleware`, `defineEndpoint`, `defineLoginEndpoint`, `defineOAuthEndpoints`, `definePasskeyEndpoints`, `defineLogoutEndpoint`, `defineRoleRequirement`, `defineFeed`, `defineRequirement`, `defineRoute`, `defineIsland`, `defineCollection`, `defineCollections`, `defineSecret`, `defineObservability`, `defineHealth`, `defineJobs`, `defineLifecycle`, `defineEnv`, and the `defineDeferred*` family. The prefix marks a top-level declaration the framework collects and validates. Value constructors inside a declaration keep their own names (`v.*` schemas, `reference()`, `json()`, `raw()`, `sse()`), and `create*` names runtime object construction (`createSessionManager`, the store factories).
 
+Declaration validation raises `TypeError` when a declared value has the wrong type or shape, and `Error` for every other declaration problem, such as a duplicate, a conflict between declarations, or a value outside its declared range or format.
+
 ## Quick start
 
 ```tsx

@@ -30,14 +30,20 @@ const LINE_BREAK = /[\r\n]/u;
 const UNSAFE_FIELD = /[\r\n\0]/u;
 
 function assertSseField(name: "event" | "id", value: string | undefined): void {
-  if (value !== undefined && UNSAFE_FIELD.test(value)) {
+  if (value !== undefined && typeof value !== "string") {
     throw new TypeError(`sse ${name} must not contain CR, LF, or NUL`);
+  }
+  if (value !== undefined && UNSAFE_FIELD.test(value)) {
+    throw new Error(`sse ${name} must not contain CR, LF, or NUL`);
   }
 }
 
 function assertSseRetry(retry: number | undefined): void {
-  if (retry !== undefined && (!Number.isInteger(retry) || retry < 0)) {
+  if (retry !== undefined && typeof retry !== "number") {
     throw new TypeError("sse retry must be a non-negative integer");
+  }
+  if (retry !== undefined && (!Number.isInteger(retry) || retry < 0)) {
+    throw new Error("sse retry must be a non-negative integer");
   }
 }
 

@@ -175,7 +175,7 @@ export function accessDescription(
     if (req.kamskiKind === "session") {
       const cookieName = req.kamskiCookieName;
       if (cookieName === undefined) {
-        throw new Error(
+        throw new TypeError(
           `${context} declares a session requirement without a cookie name: OpenAPI generation reads the cookie name from the requirement declaration`,
         );
       }
@@ -185,7 +185,7 @@ export function accessDescription(
     } else if (req.kamskiKind === "csrf") {
       const headerName = req.kamskiHeaderName;
       if (headerName === undefined) {
-        throw new Error(
+        throw new TypeError(
           `${context} declares a CSRF requirement without a header name: OpenAPI generation reads the header name from the requirement declaration`,
         );
       }

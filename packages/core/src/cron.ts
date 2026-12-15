@@ -24,13 +24,13 @@ const FIELDS: readonly [CronField, CronField, CronField, CronField, CronField] =
 
 function parseValue(text: string, field: CronField, expression: string): number {
   if (!/^\d+$/u.test(text)) {
-    throw new TypeError(
+    throw new Error(
       `cron expression ${JSON.stringify(expression)} has an invalid ${field.name} value ${JSON.stringify(text)}`,
     );
   }
   const value = Number(text);
   if (value < field.min || value > field.max) {
-    throw new TypeError(
+    throw new Error(
       `cron expression ${JSON.stringify(expression)} has a ${field.name} value outside ${field.min}-${field.max}: ${value}`,
     );
   }
@@ -42,14 +42,14 @@ function parseField(text: string, field: CronField, expression: string): Set<num
   for (const token of text.split(",")) {
     const [range, stepText, ...extra] = token.split("/");
     if (range === undefined || range === "" || extra.length > 0) {
-      throw new TypeError(
+      throw new Error(
         `cron expression ${JSON.stringify(expression)} has an invalid ${field.name} field ${JSON.stringify(text)}`,
       );
     }
     let step = 1;
     if (stepText !== undefined) {
       if (!/^\d+$/u.test(stepText) || Number(stepText) < 1) {
-        throw new TypeError(
+        throw new Error(
           `cron expression ${JSON.stringify(expression)} has an invalid ${field.name} step ${JSON.stringify(stepText)}`,
         );
       }
@@ -60,14 +60,14 @@ function parseField(text: string, field: CronField, expression: string): Set<num
     if (range !== "*") {
       const [lowText, highText, ...rangeExtra] = range.split("-");
       if (lowText === undefined || rangeExtra.length > 0) {
-        throw new TypeError(
+        throw new Error(
           `cron expression ${JSON.stringify(expression)} has an invalid ${field.name} range ${JSON.stringify(range)}`,
         );
       }
       low = parseValue(lowText, field, expression);
       high = highText === undefined ? low : parseValue(highText, field, expression);
       if (high < low) {
-        throw new TypeError(
+        throw new Error(
           `cron expression ${JSON.stringify(expression)} has a reversed ${field.name} range ${JSON.stringify(range)}`,
         );
       }
@@ -85,7 +85,7 @@ export function parseCron(expression: string): CronSchedule {
   }
   const fields = expression.trim().split(/\s+/u);
   if (fields.length !== 5) {
-    throw new TypeError(
+    throw new Error(
       `cron expression ${JSON.stringify(expression)} must have five fields: minute hour day-of-month month day-of-week`,
     );
   }
@@ -156,7 +156,7 @@ export function nextCronTime(expression: string, from: Date): Date {
       candidate.setUTCMonth(candidate.getUTCMonth() + 1);
     }
   }
-  throw new TypeError(
+  throw new Error(
     `cron expression ${JSON.stringify(expression)} never matches a date: check the day-of-month and month fields`,
   );
 }

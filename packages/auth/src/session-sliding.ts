@@ -9,6 +9,16 @@ export interface ResolvedSlidingExpiration {
   ttlSeconds: number;
 }
 
+function assertSlidingTtl(ttlSeconds: number | undefined): number {
+  if (ttlSeconds !== undefined && typeof ttlSeconds !== "number") {
+    throw new TypeError("slidingExpiration requires a positive ttlSeconds");
+  }
+  if (ttlSeconds === undefined || !Number.isFinite(ttlSeconds) || ttlSeconds <= 0) {
+    throw new Error("slidingExpiration requires a positive ttlSeconds");
+  }
+  return ttlSeconds;
+}
+
 export function resolveSlidingExpiration(
   sliding: boolean | SlidingExpirationOptions | undefined,
   ttlSeconds: number | undefined,
@@ -16,31 +26,36 @@ export function resolveSlidingExpiration(
   if (sliding === undefined || sliding === false) {
     return undefined;
   }
-  if (ttlSeconds === undefined || !Number.isFinite(ttlSeconds) || ttlSeconds <= 0) {
-    throw new TypeError("slidingExpiration requires a positive ttlSeconds");
-  }
-  const renewWithinSeconds =
-    sliding === true ? ttlSeconds / 2 : (sliding.renewWithinSeconds ?? ttlSeconds / 2);
-  if (
-    !Number.isFinite(renewWithinSeconds) ||
-    renewWithinSeconds <= 0 ||
-    renewWithinSeconds >= ttlSeconds
-  ) {
+  const ttl = assertSlidingTtl(ttlSeconds);
+  const renewWithinSeconds = sliding === true ? ttl / 2 : (sliding.renewWithinSeconds ?? ttl / 2);
+  if (typeof renewWithinSeconds !== "number") {
     throw new TypeError(
       "slidingExpiration renewWithinSeconds must be greater than 0 and less than ttlSeconds",
     );
   }
+  if (
+    !Number.isFinite(renewWithinSeconds) ||
+    renewWithinSeconds <= 0 ||
+    renewWithinSeconds >= ttl
+  ) {
+    throw new Error(
+      "slidingExpiration renewWithinSeconds must be greater than 0 and less than ttlSeconds",
+    );
+  }
   const maxLifetimeSeconds = sliding === true ? undefined : sliding.maxLifetimeSeconds;
+  if (maxLifetimeSeconds !== undefined && typeof maxLifetimeSeconds !== "number") {
+    throw new TypeError("slidingExpiration maxLifetimeSeconds must be greater than ttlSeconds");
+  }
   if (
     maxLifetimeSeconds !== undefined &&
-    (!Number.isFinite(maxLifetimeSeconds) || maxLifetimeSeconds <= ttlSeconds)
+    (!Number.isFinite(maxLifetimeSeconds) || maxLifetimeSeconds <= ttl)
   ) {
-    throw new TypeError("slidingExpiration maxLifetimeSeconds must be greater than ttlSeconds");
+    throw new Error("slidingExpiration maxLifetimeSeconds must be greater than ttlSeconds");
   }
   return {
     maxLifetimeMs: maxLifetimeSeconds === undefined ? undefined : maxLifetimeSeconds * 1000,
     renewWithinMs: renewWithinSeconds * 1000,
-    ttlSeconds,
+    ttlSeconds: ttl,
   };
 }
 

@@ -100,19 +100,22 @@ function normalizeVaryNames(
     throw new TypeError(`cache for ${pattern} must declare ${field} as an array of strings`);
   }
   if (value.length > 32) {
-    throw new TypeError(`cache for ${pattern} must declare at most 32 ${field} entries`);
+    throw new Error(`cache for ${pattern} must declare at most 32 ${field} entries`);
   }
   const names: string[] = [];
   for (const name of value) {
-    if (typeof name !== "string" || name.length === 0) {
+    if (typeof name !== "string") {
       throw new TypeError(`cache for ${pattern} must use non-empty string ${field} names`);
     }
+    if (name.length === 0) {
+      throw new Error(`cache for ${pattern} must use non-empty string ${field} names`);
+    }
     if (name.length > 128) {
-      throw new TypeError(`cache for ${pattern} must use ${field} names of at most 128 characters`);
+      throw new Error(`cache for ${pattern} must use ${field} names of at most 128 characters`);
     }
     const normalized = field === "varyHeaders" ? name.toLowerCase() : name;
     if (field === "varyHeaders" && (normalized === "cookie" || normalized === "authorization")) {
-      throw new TypeError(
+      throw new Error(
         `cache for ${pattern} must not vary on ${normalized}; credentialed requests never use the page cache`,
       );
     }
@@ -127,13 +130,17 @@ export function normalizePageCache(
   pattern: string,
   declaration: PageCacheDeclaration,
 ): NormalizedPageCache {
+  if (typeof declaration.ttlSeconds !== "number") {
+    throw new TypeError(
+      `cache for ${pattern} must declare a positive finite ttlSeconds of at most 30 days`,
+    );
+  }
   if (
-    typeof declaration.ttlSeconds !== "number" ||
     !Number.isFinite(declaration.ttlSeconds) ||
     declaration.ttlSeconds <= 0 ||
     declaration.ttlSeconds > 30 * 24 * 3600
   ) {
-    throw new TypeError(
+    throw new Error(
       `cache for ${pattern} must declare a positive finite ttlSeconds of at most 30 days`,
     );
   }
@@ -152,12 +159,17 @@ export function normalizeCacheTags(pattern: string, tags: readonly unknown[]): s
     throw new TypeError(`cache for ${pattern} must declare tags as an array of strings`);
   }
   if (tags.length > 32) {
-    throw new TypeError(`cache for ${pattern} must declare at most 32 tags`);
+    throw new Error(`cache for ${pattern} must declare at most 32 tags`);
   }
   const checked: string[] = [];
   for (const tag of tags) {
-    if (typeof tag !== "string" || tag.length === 0 || tag.length > 128) {
+    if (typeof tag !== "string") {
       throw new TypeError(
+        `cache for ${pattern} must use non-empty string tags of at most 128 characters`,
+      );
+    }
+    if (tag.length === 0 || tag.length > 128) {
+      throw new Error(
         `cache for ${pattern} must use non-empty string tags of at most 128 characters`,
       );
     }
@@ -184,10 +196,10 @@ function assertCacheTagTemplates(pattern: string, tags: readonly string[]): void
     while (rest.includes("{") || rest.includes("}")) {
       const match = /\{(?<name>[A-Za-z_][A-Za-z0-9_]*)\}/u.exec(rest);
       if (match === null || rest.slice(0, match.index).includes("}")) {
-        throw new TypeError(`cache for ${pattern} must write tag placeholders as {param}: ${tag}`);
+        throw new Error(`cache for ${pattern} must write tag placeholders as {param}: ${tag}`);
       }
       if (!params.has(String(match.groups?.name))) {
-        throw new TypeError(
+        throw new Error(
           `cache for ${pattern} must name route params in tag placeholders: ${tag} names {${match.groups?.name}}`,
         );
       }
@@ -214,7 +226,7 @@ export function expandCacheTags(
   );
   for (const tag of expanded) {
     if (tag.length > 128) {
-      throw new TypeError(`cache for ${pattern} must expand tags to at most 128 characters`);
+      throw new Error(`cache for ${pattern} must expand tags to at most 128 characters`);
     }
   }
   return [...new Set(expanded)];
@@ -238,11 +250,17 @@ function hasUrlControl(url: string): boolean {
 }
 
 export function redirect(url: string, status = 302): RedirectResult {
-  if (url.length === 0 || url.includes("\\") || hasUrlControl(url)) {
+  if (typeof url !== "string") {
     throw new TypeError("redirect url must be non-empty without controls, spaces, or backslashes");
   }
+  if (url.length === 0 || url.includes("\\") || hasUrlControl(url)) {
+    throw new Error("redirect url must be non-empty without controls, spaces, or backslashes");
+  }
+  if (typeof status !== "number") {
+    throw new TypeError(`redirect status must be 301, 302, 303, 307, or 308: ${String(status)}`);
+  }
   if (![301, 302, 303, 307, 308].includes(status)) {
-    throw new TypeError(`redirect status must be 301, 302, 303, 307, or 308: ${status}`);
+    throw new Error(`redirect status must be 301, 302, 303, 307, or 308: ${status}`);
   }
   return { [LOAD_RESULT_BRAND]: true, kamskiLoadResult: "redirect", status, url };
 }
@@ -324,7 +342,7 @@ export function resolveClientLoadOutcome(pattern: string, value: unknown): Clien
     return { kind: "notfound" };
   }
   if (isCacheTaggedResult(value)) {
-    throw new TypeError(
+    throw new Error(
       `load for ${pattern} returned withCacheTags(): cache tags apply to server-rendered pages, and this page renders in the browser`,
     );
   }

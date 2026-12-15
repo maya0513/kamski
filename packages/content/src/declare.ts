@@ -79,6 +79,11 @@ export interface ContentAccess<Defs extends CollectionsDefinition> {
 const NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/u;
 
 export function assertCollectionName(name: string, where: string): void {
+  if (typeof name !== "string") {
+    throw new TypeError(
+      `kamski content: ${where} must be a collection name (letters, digits, "_" and "-", starting with a letter): ${JSON.stringify(name)}`,
+    );
+  }
   if (!NAME_PATTERN.test(name)) {
     throw new Error(
       `kamski content: ${where} must be a collection name (letters, digits, "_" and "-", starting with a letter): ${JSON.stringify(name)}`,
@@ -87,7 +92,10 @@ export function assertCollectionName(name: string, where: string): void {
 }
 
 export function normalizeCollectionDir(where: string, value: unknown): string {
-  if (typeof value !== "string" || value.length === 0) {
+  if (typeof value !== "string") {
+    throw new TypeError(`kamski content: ${where} dir must be a non-empty string`);
+  }
+  if (value.length === 0) {
     throw new Error(`kamski content: ${where} dir must be a non-empty string`);
   }
   return normalizeRelativePath(`kamski content: ${where} dir`, value, {
@@ -114,14 +122,22 @@ function assertSearchFields(where: string, search: unknown): void {
   if (search === undefined) {
     return;
   }
-  if (!Array.isArray(search) || search.length === 0) {
+  if (!Array.isArray(search)) {
+    throw new TypeError(
+      `kamski content: ${where} search must name the searchable fields, as in search: ["title", "body"]`,
+    );
+  }
+  if (search.length === 0) {
     throw new Error(
       `kamski content: ${where} search must name the searchable fields, as in search: ["title", "body"]`,
     );
   }
   const seen = new Set<string>();
   for (const field of search) {
-    if (typeof field !== "string" || field === "") {
+    if (typeof field !== "string") {
+      throw new TypeError(`kamski content: ${where} search fields must be non-empty strings`);
+    }
+    if (field === "") {
       throw new Error(`kamski content: ${where} search fields must be non-empty strings`);
     }
     if (seen.has(field)) {
@@ -133,12 +149,17 @@ function assertSearchFields(where: string, search: unknown): void {
 
 export function assertCollectionDefinition(where: string, value: unknown): AnyCollectionDefinition {
   if (!isRecord(value)) {
-    throw new Error(`kamski content: ${where} must be a collection definition object`);
+    throw new TypeError(`kamski content: ${where} must be a collection definition object`);
   }
   const key = unknownKeyOf(value, DEFINITION_KEYS);
   if (key !== undefined) {
     throw new Error(
       `kamski content: ${where} has an unknown key "${key}": known keys are ${[...DEFINITION_KEYS].join(", ")}`,
+    );
+  }
+  if (typeof value.type !== "string") {
+    throw new TypeError(
+      `kamski content: ${where} type must be "content" or "data": ${JSON.stringify(value.type)}`,
     );
   }
   if (value.type !== "content" && value.type !== "data") {
@@ -148,14 +169,19 @@ export function assertCollectionDefinition(where: string, value: unknown): AnyCo
   }
   const dir = normalizeCollectionDir(where, value.dir);
   if (!isSchemaLike(value.schema)) {
-    throw new Error(
+    throw new TypeError(
       `kamski content: ${where} schema must be a v.* schema or a Standard Schema validator`,
     );
   }
   if (value.localized !== undefined && typeof value.localized !== "boolean") {
-    throw new Error(`kamski content: ${where} localized must be a boolean`);
+    throw new TypeError(`kamski content: ${where} localized must be a boolean`);
   }
-  if (value.draft !== undefined && (typeof value.draft !== "string" || value.draft === "")) {
+  if (value.draft !== undefined && typeof value.draft !== "string") {
+    throw new TypeError(
+      `kamski content: ${where} draft must name the boolean field that marks a draft, as in draft: "draft"`,
+    );
+  }
+  if (value.draft === "") {
     throw new Error(
       `kamski content: ${where} draft must name the boolean field that marks a draft, as in draft: "draft"`,
     );
@@ -185,7 +211,7 @@ export function defineCollection<Type extends CollectionType, S>(definition: {
 
 export function assertCollectionsDeclaration(value: unknown): CollectionsDefinition {
   if (!isRecord(value)) {
-    throw new Error(
+    throw new TypeError(
       "kamski content: the content declaration file must default-export the result of defineCollections({ ... })",
     );
   }
@@ -199,7 +225,7 @@ export function assertCollectionsDeclaration(value: unknown): CollectionsDefinit
 
 export function assertCollectionsModule(loaded: unknown): CollectionsDefinition {
   if (!isRecord(loaded)) {
-    throw new Error(
+    throw new TypeError(
       "kamski content: the content declaration file must default-export the result of defineCollections({ ... })",
     );
   }

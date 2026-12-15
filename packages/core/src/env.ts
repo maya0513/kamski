@@ -19,18 +19,27 @@ export function byteLength(value: string): number {
 }
 
 export function defineSecret(spec: SecretSpec): SecretSpec {
-  if (typeof spec.name !== "string" || spec.name.length === 0) {
+  if (typeof spec.name !== "string") {
     throw new TypeError("secret name must be a non-empty string");
   }
-  if (typeof spec.developmentDefault !== "string" || byteLength(spec.developmentDefault) < 32) {
+  if (spec.name.length === 0) {
+    throw new Error("secret name must be a non-empty string");
+  }
+  if (typeof spec.developmentDefault !== "string") {
     throw new TypeError(`${spec.name} development default must be at least 32 bytes`);
   }
+  if (byteLength(spec.developmentDefault) < 32) {
+    throw new Error(`${spec.name} development default must be at least 32 bytes`);
+  }
   if (spec.previousName !== undefined) {
-    if (typeof spec.previousName !== "string" || spec.previousName.length === 0) {
+    if (typeof spec.previousName !== "string") {
       throw new TypeError("previous secret name must be a non-empty string");
     }
+    if (spec.previousName.length === 0) {
+      throw new Error("previous secret name must be a non-empty string");
+    }
     if (spec.previousName === spec.name) {
-      throw new TypeError("previous secret name must differ from the secret name");
+      throw new Error("previous secret name must differ from the secret name");
     }
   }
   return Object.freeze({ ...spec });

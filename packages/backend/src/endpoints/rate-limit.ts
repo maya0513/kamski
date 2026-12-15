@@ -79,22 +79,28 @@ export function isRateLimitStore(value: unknown): value is RateLimitStore {
 
 function assertLimitField(value: Record<string, unknown>, context: string): number {
   const { limit } = value;
-  if (!Number.isInteger(limit) || (limit as number) <= 0) {
+  if (typeof limit !== "number") {
     throw new TypeError(
       `${context} declares rateLimit.limit ${String(limit)}: the limit is a positive integer`,
     );
   }
-  return limit as number;
+  if (!Number.isInteger(limit) || limit <= 0) {
+    throw new Error(
+      `${context} declares rateLimit.limit ${String(limit)}: the limit is a positive integer`,
+    );
+  }
+  return limit;
 }
 
 function assertWindowField(value: Record<string, unknown>, context: string): number {
   const { windowSeconds } = value;
-  if (
-    typeof windowSeconds !== "number" ||
-    !Number.isFinite(windowSeconds) ||
-    Math.round(windowSeconds * 1000) < 1
-  ) {
+  if (typeof windowSeconds !== "number") {
     throw new TypeError(
+      `${context} declares rateLimit.windowSeconds ${String(windowSeconds)}: the window is a positive number of seconds`,
+    );
+  }
+  if (!Number.isFinite(windowSeconds) || Math.round(windowSeconds * 1000) < 1) {
+    throw new Error(
       `${context} declares rateLimit.windowSeconds ${String(windowSeconds)}: the window is a positive number of seconds`,
     );
   }
@@ -112,9 +118,12 @@ function assertKeyField(
   if (typeof key === "function") {
     return "custom";
   }
-  throw new TypeError(
-    `${context} declares rateLimit.key outside "ip", "session", and a key function`,
-  );
+  if (typeof key !== "string") {
+    throw new TypeError(
+      `${context} declares rateLimit.key outside "ip", "session", and a key function`,
+    );
+  }
+  throw new Error(`${context} declares rateLimit.key outside "ip", "session", and a key function`);
 }
 
 function assertCountFields(
@@ -122,14 +131,17 @@ function assertCountFields(
   context: string,
 ): { count: RuntimeRateLimit["count"]; resetOnSuccess: boolean } {
   const { count, resetOnSuccess } = value;
-  if (count !== undefined && count !== "failures" && count !== "requests") {
+  if (count !== undefined && typeof count !== "string") {
     throw new TypeError(`${context} declares rateLimit.count outside "requests" and "failures"`);
+  }
+  if (count !== undefined && count !== "failures" && count !== "requests") {
+    throw new Error(`${context} declares rateLimit.count outside "requests" and "failures"`);
   }
   if (resetOnSuccess !== undefined && typeof resetOnSuccess !== "boolean") {
     throw new TypeError(`${context} declares rateLimit.resetOnSuccess as a non-boolean`);
   }
   if (resetOnSuccess === true && count !== "failures") {
-    throw new TypeError(
+    throw new Error(
       `${context} declares rateLimit.resetOnSuccess beside request counting: resetOnSuccess belongs to count: "failures"`,
     );
   }
@@ -150,7 +162,7 @@ export function assertRateLimitDeclaration(
   }
   for (const key of Object.keys(value)) {
     if (!DECLARATION_KEYS.has(key)) {
-      throw new TypeError(
+      throw new Error(
         `${context} declares rateLimit with an unknown field "${key}": known fields are ${[...DECLARATION_KEYS].join(", ")}`,
       );
     }

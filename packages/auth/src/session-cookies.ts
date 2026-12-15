@@ -30,8 +30,13 @@ function hasCookiePrefix(name: string, prefix: string): boolean {
 
 function assertCookieNameTokens(options: SessionCookieOptions): void {
   for (const name of [options.cookieName, options.csrfCookieName]) {
-    if (name !== undefined && !isHttpToken(name)) {
+    if (name !== undefined && typeof name !== "string") {
       throw new TypeError(
+        `cookie name ${JSON.stringify(name)} must be an RFC 6265 token: letters, digits, and RFC 6265 punctuation without separators or whitespace`,
+      );
+    }
+    if (name !== undefined && !isHttpToken(name)) {
+      throw new Error(
         `cookie name ${JSON.stringify(name)} must be an RFC 6265 token: letters, digits, and RFC 6265 punctuation without separators or whitespace`,
       );
     }
@@ -43,12 +48,15 @@ export function resolveSessionCookieOptions(
 ): ResolvedSessionCookieOptions {
   assertCookieNameTokens(options);
   const declaredSameSite: unknown = options.sameSite;
+  if (declaredSameSite !== undefined && typeof declaredSameSite !== "string") {
+    throw new TypeError('sameSite must be "Lax" or "Strict"');
+  }
   if (
     declaredSameSite !== undefined &&
     declaredSameSite !== "Lax" &&
     declaredSameSite !== "Strict"
   ) {
-    throw new TypeError('sameSite must be "Lax" or "Strict"');
+    throw new Error('sameSite must be "Lax" or "Strict"');
   }
   if (options.hostPrefix !== undefined && typeof options.hostPrefix !== "boolean") {
     throw new TypeError("hostPrefix must be a boolean");
@@ -60,7 +68,7 @@ export function resolveSessionCookieOptions(
     options.hostPrefix === true &&
     (hasCookiePrefix(baseCookieName, "__host-") || hasCookiePrefix(baseCsrfCookieName, "__host-"))
   ) {
-    throw new TypeError(
+    throw new Error(
       "hostPrefix adds the __Host- prefix; declare cookieName and csrfCookieName without it",
     );
   }
@@ -68,7 +76,7 @@ export function resolveSessionCookieOptions(
     csrfCookieName =
       options.hostPrefix === true ? `__Host-${baseCsrfCookieName}` : baseCsrfCookieName;
   if (cookieName === csrfCookieName) {
-    throw new TypeError("session and CSRF cookie names must differ");
+    throw new Error("session and CSRF cookie names must differ");
   }
   if (
     !secure &&
@@ -76,7 +84,7 @@ export function resolveSessionCookieOptions(
       (name) => hasCookiePrefix(name, "__host-") || hasCookiePrefix(name, "__secure-"),
     )
   ) {
-    throw new TypeError("__Host- and __Secure- cookie names require secure cookies");
+    throw new Error("__Host- and __Secure- cookie names require secure cookies");
   }
   return { cookieName, csrfCookieName, sameSite: options.sameSite ?? "Lax", secure };
 }

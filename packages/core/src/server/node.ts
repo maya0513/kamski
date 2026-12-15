@@ -31,7 +31,7 @@ export interface ToFetchRequestOptions {
 
 function assertTrustedClientIpHeader(name: string | undefined): void {
   if (name !== undefined && !isHttpToken(name)) {
-    throw new TypeError(`trustedClientIpHeader is not a valid header name: ${name}`);
+    throw new Error(`trustedClientIpHeader is not a valid header name: ${name}`);
   }
 }
 

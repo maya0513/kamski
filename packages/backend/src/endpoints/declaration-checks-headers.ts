@@ -23,11 +23,11 @@ export function assertHeadersDeclaration(schema: Schema<unknown>, context: strin
   const seen = new Set<string>();
   for (const name of Object.keys(description.shape)) {
     if (!isHttpToken(name)) {
-      throw new TypeError(`${context} declares input.headers with an invalid header name: ${name}`);
+      throw new Error(`${context} declares input.headers with an invalid header name: ${name}`);
     }
     const lower = name.toLowerCase();
     if (seen.has(lower)) {
-      throw new TypeError(
+      throw new Error(
         `${context} declares input.headers with the header "${lower}" more than once: header names are case-insensitive`,
       );
     }
@@ -38,19 +38,17 @@ export function assertHeadersDeclaration(schema: Schema<unknown>, context: strin
 
 export function assertSseDeclaration(output: SseOutput, method: string, context: string): void {
   if (method !== "GET") {
-    throw new TypeError(
+    throw new Error(
       `${context} declares sse events: sse endpoints must use GET, because clients subscribe with EventSource`,
     );
   }
   const entries = Object.entries(output.events);
   if (entries.length === 0) {
-    throw new TypeError(
-      `${context} declares sse with no events: declare at least one event schema`,
-    );
+    throw new Error(`${context} declares sse with no events: declare at least one event schema`);
   }
   for (const [name, schema] of entries) {
     if (name === "error") {
-      throw new TypeError(
+      throw new Error(
         `${context} declares sse event "error": the error event is declared with the error option of sse(...)`,
       );
     }
@@ -102,16 +100,16 @@ export function assertResponseHeadersDeclaration(
   const seen = new Set<string>();
   for (const [name, declared] of Object.entries(declaration)) {
     if (!isHttpToken(name)) {
-      throw new TypeError(`${context} declares ${subject} with an invalid header name: ${name}`);
+      throw new Error(`${context} declares ${subject} with an invalid header name: ${name}`);
     }
     const lower = name.toLowerCase();
     if (RESERVED_RESPONSE_HEADERS.has(lower)) {
-      throw new TypeError(
+      throw new Error(
         `${context} declares ${subject} with the header "${lower}": the framework owns that header and the declaration covers the remaining response headers`,
       );
     }
     if (seen.has(lower)) {
-      throw new TypeError(
+      throw new Error(
         `${context} declares ${subject} with the header "${lower}" more than once: header names are case-insensitive`,
       );
     }
@@ -129,7 +127,7 @@ function assertResponseHeaderValue(args: {
   const { context, declared, name, subject } = args;
   if (typeof declared === "string") {
     if (declared.length === 0) {
-      throw new TypeError(
+      throw new Error(
         `${context} declares ${subject} header "${name}" without a non-empty description`,
       );
     }
@@ -143,16 +141,18 @@ function assertResponseHeaderValue(args: {
   const record: Record<string, unknown> = Object.fromEntries(Object.entries(declared));
   for (const key of Object.keys(record)) {
     if (key !== "description" && key !== "required") {
-      throw new TypeError(
+      throw new Error(
         `${context} declares ${subject} header "${name}" with the unknown field "${key}": a header declaration carries description and required`,
       );
     }
   }
-  if (
-    record.description !== undefined &&
-    (typeof record.description !== "string" || record.description.length === 0)
-  ) {
+  if (record.description !== undefined && typeof record.description !== "string") {
     throw new TypeError(
+      `${context} declares ${subject} header "${name}" without a non-empty description`,
+    );
+  }
+  if (typeof record.description === "string" && record.description.length === 0) {
+    throw new Error(
       `${context} declares ${subject} header "${name}" without a non-empty description`,
     );
   }

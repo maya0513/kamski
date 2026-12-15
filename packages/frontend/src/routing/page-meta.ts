@@ -13,21 +13,24 @@ function assertStructuredData(
 ): NonNullable<PageMeta["structuredData"]> {
   const items: unknown[] = Array.isArray(value) ? value : [value];
   if (items.length === 0) {
-    throw new TypeError(`${context} meta.structuredData must not be empty${suffix}`);
+    throw new Error(`${context} meta.structuredData must not be empty${suffix}`);
   }
   const checked: Record<string, unknown>[] = [];
   for (const item of items) {
-    if (!isRecord(item) || typeof item["@type"] !== "string" || item["@type"] === "") {
+    if (!isRecord(item) || typeof item["@type"] !== "string") {
       throw new TypeError(
+        `${context} meta.structuredData must be an object or array of objects each carrying a "@type" string, as in { "@type": "Article", headline: "..." }${suffix}`,
+      );
+    }
+    if (item["@type"] === "") {
+      throw new Error(
         `${context} meta.structuredData must be an object or array of objects each carrying a "@type" string, as in { "@type": "Article", headline: "..." }${suffix}`,
       );
     }
     try {
       JSON.stringify(item);
     } catch {
-      throw new TypeError(
-        `${context} meta.structuredData must be JSON data without cycles${suffix}`,
-      );
+      throw new Error(`${context} meta.structuredData must be JSON data without cycles${suffix}`);
     }
     checked.push(item);
   }
@@ -57,7 +60,7 @@ function assertOgImage(
     }
     for (const key of Object.keys(ogImage)) {
       if (key !== "title" && key !== "description") {
-        throw new TypeError(
+        throw new Error(
           `${context} unknown meta.ogImage field "${key}": known fields are title, description${suffix}`,
         );
       }
@@ -75,7 +78,7 @@ export function assertPageMeta(value: unknown, context: string, suffix = ""): Pa
   }
   for (const key of Object.keys(value)) {
     if (key !== "structuredData" && key !== "ogImage" && !META_STRING_FIELDS.includes(key)) {
-      throw new TypeError(
+      throw new Error(
         `${context} unknown meta field "${key}": known meta fields are ${META_STRING_FIELDS.join(", ")}, structuredData, ogImage${suffix}`,
       );
     }

@@ -39,13 +39,41 @@ function assertEntryKeys(collection: string, value: Record<string, unknown>): vo
   }
 }
 
+function assertEntryBodyHtml(args: {
+  collection: string;
+  id: string;
+  body: unknown;
+  html: unknown;
+}): void {
+  const { body, collection, html, id } = args;
+  if (
+    body !== undefined &&
+    html !== undefined &&
+    (typeof body !== "string" || typeof html !== "string")
+  ) {
+    throw new TypeError(
+      `kamski content: entry "${id}" of collection "${collection}" must carry body and html strings together`,
+    );
+  }
+  if ((body === undefined) !== (html === undefined)) {
+    throw new Error(
+      `kamski content: entry "${id}" of collection "${collection}" must carry body and html strings together`,
+    );
+  }
+}
+
 function assertEntry(collection: string, value: unknown): RuntimeEntry {
   if (!isRecord(value)) {
-    throw new Error(`kamski content: entry of collection "${collection}" must be an object`);
+    throw new TypeError(`kamski content: entry of collection "${collection}" must be an object`);
   }
   assertEntryKeys(collection, value);
   const { id, locale, data, body, html } = value;
-  if (typeof id !== "string" || id.length === 0) {
+  if (typeof id !== "string") {
+    throw new TypeError(
+      `kamski content: entry of collection "${collection}" must have a string id`,
+    );
+  }
+  if (id.length === 0) {
     throw new Error(`kamski content: entry of collection "${collection}" must have a string id`);
   }
   if (value.collection !== collection) {
@@ -54,19 +82,17 @@ function assertEntry(collection: string, value: unknown): RuntimeEntry {
     );
   }
   if (!isRecord(data)) {
-    throw new Error(
+    throw new TypeError(
       `kamski content: entry "${id}" of collection "${collection}" must have a data object`,
     );
   }
-  if (
-    (body === undefined) !== (html === undefined) ||
-    (body !== undefined && (typeof body !== "string" || typeof html !== "string"))
-  ) {
-    throw new Error(
-      `kamski content: entry "${id}" of collection "${collection}" must carry body and html strings together`,
+  assertEntryBodyHtml({ body, collection, html, id });
+  if (locale !== undefined && typeof locale !== "string") {
+    throw new TypeError(
+      `kamski content: entry "${id}" of collection "${collection}" must have a string locale`,
     );
   }
-  if (locale !== undefined && (typeof locale !== "string" || locale.length === 0)) {
+  if (locale?.length === 0) {
     throw new Error(
       `kamski content: entry "${id}" of collection "${collection}" must have a string locale`,
     );
@@ -136,7 +162,7 @@ interface ParsedCollections {
 
 function parseCollections(data: unknown): ParsedCollections {
   if (!isRecord(data)) {
-    throw new Error("kamski content: generated content data must be an object");
+    throw new TypeError("kamski content: generated content data must be an object");
   }
   const collections = new Map<string, readonly RuntimeEntry[]>(),
     localizedNames = new Set<string>(),

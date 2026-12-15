@@ -106,7 +106,9 @@ async function loadDictionaryFile(args: {
     `${pathToFileURL(join(outDir, `entry-messages-${args.locale}.js`)).href}?t=${crypto.randomUUID()}`
   );
   if (!isRecord(loaded) || !("default" in loaded)) {
-    throw new Error(`kamski i18n: messages file for ${args.locale} must default-export an object`);
+    throw new TypeError(
+      `kamski i18n: messages file for ${args.locale} must default-export an object`,
+    );
   }
   return loaded.default;
 }

@@ -120,7 +120,10 @@ export function defineConfig(partial?: KamskiConfigInput): KamskiConfig {
 }
 
 function assertNonEmptyString(label: string, value: unknown): asserts value is string {
-  if (typeof value !== "string" || value.length === 0) {
+  if (typeof value !== "string") {
+    throw new TypeError(`kamski config: ${label} must be a non-empty string`);
+  }
+  if (value.length === 0) {
     throw new Error(`kamski config: ${label} must be a non-empty string`);
   }
 }
@@ -188,10 +191,12 @@ function validateTrustedClientIpHeader(merged: KamskiConfig): void {
   if (merged.trustedClientIpHeader === undefined) {
     return;
   }
-  if (
-    typeof merged.trustedClientIpHeader !== "string" ||
-    !isHttpToken(merged.trustedClientIpHeader)
-  ) {
+  if (typeof merged.trustedClientIpHeader !== "string") {
+    throw new TypeError(
+      `kamski config: trustedClientIpHeader must be a header name such as "cf-connecting-ip" or "x-forwarded-for": ${JSON.stringify(merged.trustedClientIpHeader)}`,
+    );
+  }
+  if (!isHttpToken(merged.trustedClientIpHeader)) {
     throw new Error(
       `kamski config: trustedClientIpHeader must be a header name such as "cf-connecting-ip" or "x-forwarded-for": ${JSON.stringify(merged.trustedClientIpHeader)}`,
     );
@@ -200,6 +205,9 @@ function validateTrustedClientIpHeader(merged: KamskiConfig): void {
 }
 
 function validateBodyLimitAndAssets(merged: KamskiConfig): void {
+  if (merged.maxBodyBytes !== undefined && typeof merged.maxBodyBytes !== "number") {
+    throw new TypeError("kamski config: maxBodyBytes must be a positive integer");
+  }
   if (
     merged.maxBodyBytes !== undefined &&
     (!Number.isInteger(merged.maxBodyBytes) || merged.maxBodyBytes <= 0)
@@ -243,7 +251,7 @@ export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
   }
   merged.lang = canonicalLang;
   if (merged.swapNavigation !== undefined && typeof merged.swapNavigation !== "boolean") {
-    throw new Error("kamski config: swapNavigation must be a boolean");
+    throw new TypeError("kamski config: swapNavigation must be a boolean");
   }
   validateBodyLimitAndAssets(merged);
   validateTrustedClientIpHeader(merged);

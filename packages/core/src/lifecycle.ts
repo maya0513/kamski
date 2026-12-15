@@ -35,11 +35,11 @@ export function defineLifecycle(options: LifecycleOptions = {}): Lifecycle {
     const declared: readonly unknown[] = signals;
     for (const signal of declared) {
       if (signal !== "SIGTERM" && signal !== "SIGINT") {
-        throw new TypeError(`lifecycle signals must name SIGTERM or SIGINT: ${String(signal)}`);
+        throw new Error(`lifecycle signals must name SIGTERM or SIGINT: ${String(signal)}`);
       }
     }
     if (new Set(signals).size !== signals.length) {
-      throw new TypeError("lifecycle signals must not repeat a signal");
+      throw new Error("lifecycle signals must not repeat a signal");
     }
   }
   const state = { hooks: null as Promise<void> | null, shuttingDown: false },
@@ -106,15 +106,19 @@ export interface HealthDeclaration<Ctx = unknown> {
 }
 
 function assertHealthPath(label: string, path: string): string {
+  if (typeof path !== "string") {
+    throw new TypeError(
+      `health ${label} must be an absolute path other than "/" without a query or fragment: ${JSON.stringify(path)}`,
+    );
+  }
   if (
-    typeof path !== "string" ||
     !path.startsWith("/") ||
     path === "/" ||
     path.includes("?") ||
     path.includes("#") ||
     path.includes("//")
   ) {
-    throw new TypeError(
+    throw new Error(
       `health ${label} must be an absolute path other than "/" without a query or fragment: ${JSON.stringify(path)}`,
     );
   }
@@ -131,20 +135,23 @@ export function defineHealth<Ctx = unknown>(
       options.lifecycle === undefined ? defineLifecycle() : assertLifecycle(options.lifecycle),
     checks = options.checks ?? {};
   if (livenessPath === readinessPath) {
-    throw new TypeError("health livenessPath and readinessPath must differ");
+    throw new Error("health livenessPath and readinessPath must differ");
   }
   if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 60_000) {
-    throw new TypeError("health timeoutMs must be an integer from 1 to 60000");
+    throw new Error("health timeoutMs must be an integer from 1 to 60000");
   }
   if (!isRecord(checks)) {
     throw new TypeError("health checks must be an object");
   }
   for (const [name, check] of Object.entries(checks)) {
     if (name === "shutdown") {
-      throw new TypeError('health check name "shutdown" is reserved for the lifecycle state');
+      throw new Error('health check name "shutdown" is reserved for the lifecycle state');
     }
-    if (name.length === 0 || typeof check !== "function") {
+    if (typeof check !== "function") {
       throw new TypeError(`health check ${JSON.stringify(name)} must be a function`);
+    }
+    if (name.length === 0) {
+      throw new Error(`health check ${JSON.stringify(name)} must be a function`);
     }
   }
   lifecycle.healthPaths.add(livenessPath);

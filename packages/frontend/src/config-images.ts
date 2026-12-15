@@ -17,10 +17,13 @@ function validateImageFormats(formats: unknown): ("avif" | "webp")[] | undefined
   const seen = new Set<unknown>(),
     validated: ("avif" | "webp")[] = [];
   for (const format of formats) {
-    if (format !== "avif" && format !== "webp") {
-      throw new Error(
+    if (typeof format !== "string") {
+      throw new TypeError(
         `kamski config: images.formats entries must be "avif" or "webp": ${String(format)}`,
       );
+    }
+    if (format !== "avif" && format !== "webp") {
+      throw new Error(`kamski config: images.formats entries must be "avif" or "webp": ${format}`);
     }
     if (seen.has(format)) {
       throw new Error(`kamski config: images.formats must not repeat a format: ${format}`);
@@ -84,7 +87,12 @@ function validateWidths(widths: unknown): number[] | undefined {
   }
   const validated: number[] = [];
   for (const width of widths) {
-    if (typeof width !== "number" || !Number.isInteger(width) || width <= 0 || width > 8192) {
+    if (typeof width !== "number") {
+      throw new TypeError(
+        `kamski config: images.widths must be positive integers: ${String(width)}`,
+      );
+    }
+    if (!Number.isInteger(width) || width <= 0 || width > 8192) {
       throw new Error(`kamski config: images.widths must be positive integers: ${String(width)}`);
     }
     validated.push(width);
@@ -96,7 +104,13 @@ function validateQuality(quality: unknown): number | undefined {
   if (quality === undefined) {
     return undefined;
   }
-  if (typeof quality !== "number" || !Number.isInteger(quality) || quality < 1 || quality > 100) {
+  if (typeof quality !== "number") {
+    const shown: unknown = quality;
+    throw new TypeError(
+      `kamski config: images.quality must be an integer from 1 to 100: ${String(shown)}`,
+    );
+  }
+  if (!Number.isInteger(quality) || quality < 1 || quality > 100) {
     const shown: unknown = quality;
     throw new Error(
       `kamski config: images.quality must be an integer from 1 to 100: ${String(shown)}`,

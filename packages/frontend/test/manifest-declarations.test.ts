@@ -4,6 +4,7 @@ import {
   routeModule as typedRouteModule,
   type RouteModule,
 } from "../src/routing/manifest.ts";
+import { expectPlainError } from "../../../test/declaration-errors.ts";
 
 const Page = (): null => null;
 
@@ -70,13 +71,9 @@ describe("assertRouteModuleDeclarations declaration kinds", () => {
     expect(() => {
       assertRouteModuleDeclarations("/", bogusModule({ meta: { image: 2 } }));
     }).toThrow(new TypeError("page /: meta.image must be a string"));
-    expect(() => {
+    expectPlainError(() => {
       assertRouteModuleDeclarations("/", bogusModule({ meta: { og: "x" } }));
-    }).toThrow(
-      new TypeError(
-        'page /: unknown meta field "og": known meta fields are description, image, imageAlt, type, canonical, robots, structuredData, ogImage',
-      ),
-    );
+    });
     expect(() => {
       assertRouteModuleDeclarations("/", bogusModule({ load: "x", render: "static" }));
     }).toThrow(TypeError);

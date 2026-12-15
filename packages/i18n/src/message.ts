@@ -21,11 +21,16 @@ export function formatSimpleMessage(source: string, values: MessageValues = {}):
 
 export function assertMessageDictionary(locale: string, value: unknown): MessageDictionary {
   if (!isRecord(value)) {
-    throw new Error(`kamski i18n: messages for ${locale} must be an object of strings`);
+    throw new TypeError(`kamski i18n: messages for ${locale} must be an object of strings`);
   }
   const out: MessageDictionary = {};
   for (const [key, entry] of Object.entries(value)) {
-    if (key.length === 0 || typeof entry !== "string") {
+    if (typeof entry !== "string") {
+      throw new TypeError(
+        `kamski i18n: message ${JSON.stringify(key)} for ${locale} must be a string`,
+      );
+    }
+    if (key.length === 0) {
       throw new Error(`kamski i18n: message ${JSON.stringify(key)} for ${locale} must be a string`);
     }
     out[key] = entry;

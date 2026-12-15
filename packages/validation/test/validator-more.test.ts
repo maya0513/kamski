@@ -2,6 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import { v, type Infer } from "../src/index.ts";
 import { appendIssues, type Issue } from "../src/schema.ts";
+import { expectPlainError } from "../../../test/declaration-errors.ts";
 
 describe("v.union", () => {
   it("takes the first matching branch and fails with a single issue", () => {
@@ -84,15 +85,15 @@ describe("validator option hardening", () => {
   it("rejects non-finite numbers and invalid constraint options", () => {
     expect(v.number().run(Number.POSITIVE_INFINITY).ok).toBe(false);
     expect(v.number().run(Number.NEGATIVE_INFINITY).ok).toBe(false);
-    expect(() => v.number({ min: Number.NaN })).toThrow(TypeError);
-    expect(() => v.number({ max: Number.POSITIVE_INFINITY })).toThrow(TypeError);
-    expect(() => v.number({ min: 2, max: 1 })).toThrow(TypeError);
-    expect(() => v.coerce.number({ min: Number.NaN })).toThrow(TypeError);
-    expect(() => v.string({ minLength: Number.NaN })).toThrow(TypeError);
-    expect(() => v.string({ maxLength: -1 })).toThrow(TypeError);
-    expect(() => v.string({ minLength: 3, maxLength: 2 })).toThrow(TypeError);
-    expect(() => v.file({ maxSize: Number.NaN })).toThrow(TypeError);
-    expect(() => v.literal(Number.POSITIVE_INFINITY)).toThrow(TypeError);
+    expectPlainError(() => v.number({ min: Number.NaN }));
+    expectPlainError(() => v.number({ max: Number.POSITIVE_INFINITY }));
+    expectPlainError(() => v.number({ min: 2, max: 1 }));
+    expectPlainError(() => v.coerce.number({ min: Number.NaN }));
+    expectPlainError(() => v.string({ minLength: Number.NaN }));
+    expectPlainError(() => v.string({ maxLength: -1 }));
+    expectPlainError(() => v.string({ minLength: 3, maxLength: 2 }));
+    expectPlainError(() => v.file({ maxSize: Number.NaN }));
+    expectPlainError(() => v.literal(Number.POSITIVE_INFINITY));
   });
 
   it("caps collected issues and keeps __proto__ as an own key", () => {

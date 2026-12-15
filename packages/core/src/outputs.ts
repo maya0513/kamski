@@ -30,13 +30,18 @@ const RAW_CONTENT_TYPE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Z
 export function raw(contentType: string | readonly string[]): RawOutput {
   const contentTypes = typeof contentType === "string" ? [contentType] : [...contentType];
   if (contentTypes.length === 0) {
-    throw new TypeError("raw content types must declare at least one content type");
+    throw new Error("raw content types must declare at least one content type");
   }
   const essences = new Set<string>();
   let firstType = "";
   for (const declared of contentTypes) {
-    if (typeof declared !== "string" || !RAW_CONTENT_TYPE.test(declared)) {
+    if (typeof declared !== "string") {
       throw new TypeError(
+        `raw content type must be a media type such as "text/html" or "image/png; charset=utf-8": received ${JSON.stringify(declared)}`,
+      );
+    }
+    if (!RAW_CONTENT_TYPE.test(declared)) {
+      throw new Error(
         `raw content type must be a media type such as "text/html" or "image/png; charset=utf-8": received ${JSON.stringify(declared)}`,
       );
     }
@@ -46,7 +51,7 @@ export function raw(contentType: string | readonly string[]): RawOutput {
     const semi = declared.indexOf(";"),
       essence = (semi === -1 ? declared : declared.slice(0, semi)).trim().toLowerCase();
     if (essences.has(essence)) {
-      throw new TypeError(`raw content types repeat the media type: ${essence}`);
+      throw new Error(`raw content types repeat the media type: ${essence}`);
     }
     essences.add(essence);
   }

@@ -30,17 +30,23 @@ export interface RateLimitStore {
 const MAX_STORE_KEY_LENGTH = 1024;
 
 function assertStoreKey(key: string): void {
-  if (typeof key !== "string" || key.length === 0 || key.length > MAX_STORE_KEY_LENGTH) {
+  if (typeof key !== "string") {
     throw new TypeError(
       "rate limit store key must be a non-empty string of at most 1024 characters",
     );
+  }
+  if (key.length === 0 || key.length > MAX_STORE_KEY_LENGTH) {
+    throw new Error("rate limit store key must be a non-empty string of at most 1024 characters");
   }
 }
 
 function assertWindow(windowMs: number, now: number): void {
   assertPositiveInteger("rate limit windowMs", windowMs);
-  if (!Number.isFinite(now) || now < 0 || !Number.isSafeInteger(Math.round(now) + windowMs)) {
+  if (typeof now !== "number") {
     throw new TypeError("rate limit now must be a finite non-negative timestamp");
+  }
+  if (!Number.isFinite(now) || now < 0 || !Number.isSafeInteger(Math.round(now) + windowMs)) {
+    throw new Error("rate limit now must be a finite non-negative timestamp");
   }
 }
 

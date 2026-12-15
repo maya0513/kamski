@@ -9,7 +9,7 @@ export function schemaToJsonSchema(
   context = "OpenAPI generation",
 ): JsonSchema {
   if (schema.description === undefined) {
-    throw new Error(undescribedSchemaMessage(subject, context));
+    throw new TypeError(undescribedSchemaMessage(subject, context));
   }
   return descriptionToJsonSchema(schema.description);
 }
@@ -120,12 +120,12 @@ export function parametersFrom(
     return [];
   }
   if (schema.description === undefined) {
-    throw new Error(
+    throw new TypeError(
       undescribedSchemaMessage(`its ${where === "path" ? "params" : where} schema`, context),
     );
   }
   if (schema.description.kind !== "object") {
-    throw new Error(`${context} must declare an object schema for ${where} parameters`);
+    throw new TypeError(`${context} must declare an object schema for ${where} parameters`);
   }
   return Object.entries(schema.description.shape).map(([name, sub]) => ({
     in: where,

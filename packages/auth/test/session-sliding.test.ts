@@ -10,6 +10,7 @@ import { createMemorySessionStore, type SessionStore } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
 import { takeQueuedSetCookies } from "@kamski-js/core/internal";
 import { entryOf } from "./dispatch-helpers.ts";
+import { expectPlainError } from "../../../test/declaration-errors.ts";
 import {
   cookiePair,
   manager,
@@ -79,13 +80,13 @@ describe("slidingExpiration option validation", () => {
       { slidingExpiration: {}, ttlSeconds: 0 },
       { slidingExpiration: true, ttlSeconds: Number.POSITIVE_INFINITY },
     ] as const) {
-      expect(() =>
+      expectPlainError(() =>
         createSessionManager<Data>({
           secret: "ssssssssssssssssssssssssssssssss",
           store,
           ...options,
         }),
-      ).toThrow(TypeError);
+      );
     }
   });
 

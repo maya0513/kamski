@@ -54,7 +54,7 @@ export async function discoverEndpoints(endpointsDir: string): Promise<Discovere
       candidate: unknown = loaded.default;
     if (candidate !== undefined) {
       if (!isEndpoint(candidate)) {
-        throw new Error(
+        throw new TypeError(
           `${file} must default-export the result of defineEndpoint(...): every module in the endpoints directory declares one endpoint`,
         );
       }

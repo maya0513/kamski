@@ -156,7 +156,7 @@ export async function assertIslandDefaultExports(args: {
   );
   for (const { file, source } of sources) {
     if (!islandFileHasDefaultExport(source)) {
-      throw new Error(
+      throw new TypeError(
         `island file "${file}" has no default export: every file under islands/ is treated as an island and must default-export its defineIsland(...) result; move helper modules outside islands/`,
       );
     }

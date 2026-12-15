@@ -10,8 +10,12 @@ import type {
 } from "@kamski-js/core";
 
 export function assertObjectKey(key: string): string {
+  if (typeof key !== "string") {
+    throw new TypeError(
+      `object key must be a relative path without empty, "." or ".." segments: ${JSON.stringify(key)}`,
+    );
+  }
   if (
-    typeof key !== "string" ||
     key.length === 0 ||
     key.length > 1024 ||
     key.startsWith("/") ||
@@ -19,7 +23,7 @@ export function assertObjectKey(key: string): string {
     key.includes("\0") ||
     key.split("/").some((segment) => segment === "" || segment === "." || segment === "..")
   ) {
-    throw new TypeError(
+    throw new Error(
       `object key must be a relative path without empty, "." or ".." segments: ${JSON.stringify(key)}`,
     );
   }
@@ -34,8 +38,11 @@ export interface ResolvedListOptions {
 
 export function assertListOptions(options: ListObjectsOptions): ResolvedListOptions {
   const limit = options.limit ?? 1000;
-  if (!Number.isInteger(limit) || limit <= 0 || limit > 1000) {
+  if (typeof limit !== "number") {
     throw new TypeError("object store list limit must be an integer from 1 to 1000");
+  }
+  if (!Number.isInteger(limit) || limit <= 0 || limit > 1000) {
+    throw new Error("object store list limit must be an integer from 1 to 1000");
   }
   return { cursor: options.cursor ?? "", limit, prefix: options.prefix ?? "" };
 }
@@ -97,15 +104,21 @@ export function resolvePutOptions(options: PutObjectOptions | undefined): {
 } {
   const contentType = options?.contentType ?? "application/octet-stream",
     metadata = options?.metadata ?? {};
-  if (typeof contentType !== "string" || contentType.length === 0) {
+  if (typeof contentType !== "string") {
     throw new TypeError("object contentType must be a non-empty string");
+  }
+  if (contentType.length === 0) {
+    throw new Error("object contentType must be a non-empty string");
   }
   if (!isRecord(metadata)) {
     throw new TypeError("object metadata must be an object");
   }
   for (const [name, value] of Object.entries(metadata)) {
-    if (name.length === 0 || typeof value !== "string") {
+    if (typeof value !== "string") {
       throw new TypeError("object metadata must map names to strings");
+    }
+    if (name.length === 0) {
+      throw new Error("object metadata must map names to strings");
     }
   }
   return { contentType, metadata: { ...metadata } };

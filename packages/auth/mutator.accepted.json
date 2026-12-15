@@ -1,71 +1,71 @@
 {
   "12p7o9ea59z": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:164:7 signCache.clear(); -> ;"
+    "where": "src/session-cookies.ts:172:7 signCache.clear(); -> ;"
   },
   "18ep6fbyocz": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:163:9 signCache.size >= SIGN_CACHE_LIMIT -> true"
+    "where": "src/session-cookies.ts:171:9 signCache.size >= SIGN_CACHE_LIMIT -> true"
   },
   "18mf6hjlwm9": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:157:31 { return cached; } -> {}"
+    "where": "src/session-cookies.ts:165:31 { return cached; } -> {}"
   },
   "1nxxlx0gedv": {
     "reason": "等価: リクエスト単位の検証結果メモ化は性能のみのためのもので、再検証しても同じセッション ID か null を返す",
-    "where": "src/session-cookies.ts:214:9 pending === undefined -> true"
+    "where": "src/session-cookies.ts:222:9 pending === undefined -> true"
   },
   "1posbqkl3ma": {
     "reason": "等価: パターンは ASCII の数字だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/session-sliding.ts:53:8 /^\\d+$/u -> /^\\d+$/"
+    "where": "src/session-sliding.ts:68:8 /^\\d+$/u -> /^\\d+$/"
   },
   "1qj40gjizlf": {
     "reason": "等価: リクエスト単位の検証結果メモ化は性能のみのためのもので、再検証しても同じセッション ID か null を返す",
-    "where": "src/session-cookies.ts:216:7 verifiedIds.set(request, pending); -> ;"
+    "where": "src/session-cookies.ts:224:7 verifiedIds.set(request, pending); -> ;"
   },
   "1qjkqev7rk5": {
     "reason": "等価: ドットを含まないクッキー値は、早期 return を消しても末尾を除いた部分の署名との比較に進み、一致するには HMAC の固定点が必要で実質到達不能。結果は null のまま変わらない",
-    "where": "src/session-cookies.ts:202:9 dot === -1 -> false"
+    "where": "src/session-cookies.ts:210:9 dot === -1 -> false"
   },
   "1v2hkv6jsrl": {
     "reason": "等価: dot が 0 のとき接頭辞は空文字列で数字判定に落ち、dot が -1 のときはどちらの条件でも真になるため、判定結果は変わらない",
-    "where": "src/session-sliding.ts:49:7 dot <= 0 -> false"
+    "where": "src/session-sliding.ts:64:7 dot <= 0 -> false"
   },
   "20alo96rdxj": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:166:5 signCache.set(payload, result); -> ;"
+    "where": "src/session-cookies.ts:174:5 signCache.set(payload, result); -> ;"
   },
   "23mdrt0wmwv": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:163:9 signCache.size >= SIGN_CACHE_LIMIT -> signCache.size > SIGN_CACHE_LIMIT"
+    "where": "src/session-cookies.ts:171:9 signCache.size >= SIGN_CACHE_LIMIT -> signCache.size > SIGN_CACHE_LIMIT"
   },
   "269a0jnuhf6": {
     "reason": "等価: importKey の extractable フラグはクロージャ内の鍵にのみ作用し、鍵は外部に公開されない。署名結果は変わらず観測できない",
-    "where": "src/session-cookies.ts:133:7 false -> true"
+    "where": "src/session-cookies.ts:141:7 false -> true"
   },
   "2bu6xj3fxjx": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/session-cookies.ts:206:10 /^(?:\\d+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}… -> /^(?:\\d+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}…"
+    "where": "src/session-cookies.ts:214:10 /^(?:\\d+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}… -> /^(?:\\d+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}…"
   },
   "2d5zue712zq": {
     "reason": "等価: 署名者が1つでも複数用経路が同じ検証結果を返すため、観測できる結果は変わらない（性能のみ）",
-    "where": "src/session-cookies.ts:180:7 signers.length === 1 -> false"
+    "where": "src/session-cookies.ts:188:7 signers.length === 1 -> false"
   },
   "6z1neii8nh": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:163:9 signCache.size >= SIGN_CACHE_LIMIT -> false"
+    "where": "src/session-cookies.ts:171:9 signCache.size >= SIGN_CACHE_LIMIT -> false"
   },
   "8945iyayiw": {
     "reason": "等価: eq が区間外を指す場合、切り出した名前には区切り文字が含まれ cookie 名（トークン）と一致し得ず、eq === end も起こらないため判定は変わらない",
-    "where": "src/session-cookies.ts:109:22 eq < end -> true"
+    "where": "src/session-cookies.ts:117:22 eq < end -> true"
   },
   "gahvz6nwot": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:163:45 { signCache.clear(); } -> {}"
+    "where": "src/session-cookies.ts:171:45 { signCache.clear(); } -> {}"
   },
   "gnobx88k1s": {
     "reason": "等価: createdAt が 0 のセッションは上限がとうに過ぎており、この条件の真偽どちらでも失効として扱われる",
-    "where": "src/session-sliding.ts:57:45 createdAt > 0 -> createdAt >= 0"
+    "where": "src/session-sliding.ts:72:45 createdAt > 0 -> createdAt >= 0"
   },
   "hs2pqmfw3t": {
     "reason": "等価: ドットを含まないクッキー値は、早期 return を消しても末尾を除いた部分の署名との比較に進み、一致するには HMAC の固定点が必要で実質到達不能。結果は null のまま変わらない",
@@ -73,22 +73,22 @@
   },
   "ltjgf44h6m": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:163:9 signCache.size >= SIGN_CACHE_LIMIT -> signCache.size < SIGN_CACHE_LIMIT"
+    "where": "src/session-cookies.ts:171:9 signCache.size >= SIGN_CACHE_LIMIT -> signCache.size < SIGN_CACHE_LIMIT"
   },
   "pdjy9wk7bu": {
     "reason": "等価: eq が区間外を指す場合、切り出した名前には区切り文字が含まれ cookie 名（トークン）と一致し得ず、eq === end も起こらないため判定は変わらない",
-    "where": "src/session-cookies.ts:109:22 eq < end -> eq <= end"
+    "where": "src/session-cookies.ts:117:22 eq < end -> eq <= end"
   },
   "t613h7hxm6": {
     "reason": "等価: 署名者が1つでも複数用経路が同じ検証結果を返すため、観測できる結果は変わらない（性能のみ）",
-    "where": "src/session-cookies.ts:180:29 { return timingSafeEqual(presented, await signers[0](payloa… -> {}"
+    "where": "src/session-cookies.ts:188:29 { return timingSafeEqual(presented, await signers[0](payloa… -> {}"
   },
   "wo2rhqgy3j": {
     "reason": "等価: dot が 0 のとき接頭辞は空文字列で数字判定に落ち、dot が -1 のときはどちらの条件でも真になるため、判定結果は変わらない",
-    "where": "src/session-sliding.ts:49:7 dot <= 0 -> dot < 0"
+    "where": "src/session-sliding.ts:64:7 dot <= 0 -> dot < 0"
   },
   "zwcje9jxhb": {
     "reason": "等価: createdAt が 0 のセッションは上限がとうに過ぎており、この条件の真偽どちらでも失効として扱われる",
-    "where": "src/session-sliding.ts:57:45 createdAt > 0 -> true"
+    "where": "src/session-sliding.ts:72:45 createdAt > 0 -> true"
   }
 }

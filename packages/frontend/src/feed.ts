@@ -37,14 +37,17 @@ function parseAbsoluteUrl(field: string, value: string): URL {
   try {
     return new URL(value);
   } catch {
-    throw new TypeError(`feed ${field} must be an absolute URL such as "https://example.com/feed"`);
+    throw new Error(`feed ${field} must be an absolute URL such as "https://example.com/feed"`);
   }
 }
 
 function assertAbsoluteUrl(field: string, value: string): void {
+  if (typeof value !== "string") {
+    throw new TypeError(`feed ${field} must be an absolute URL such as "https://example.com/feed"`);
+  }
   const url = parseAbsoluteUrl(field, value);
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new TypeError(`feed ${field} must be an http(s) URL such as "https://example.com/feed"`);
+    throw new Error(`feed ${field} must be an http(s) URL such as "https://example.com/feed"`);
   }
 }
 
@@ -52,14 +55,22 @@ export function defineFeed<Ctx = unknown, Locale extends string = string>(
   declaration: FeedDeclaration,
   items: (context: FeedContext<Ctx, Locale>) => Promise<FeedItem[]> | FeedItem[],
 ): FeedDefinition<Ctx, Locale> {
+  if (typeof declaration.path !== "string") {
+    throw new TypeError(
+      `feed path must be an absolute path ending in .xml: ${String(declaration.path)}`,
+    );
+  }
   if (!declaration.path.startsWith("/") || !declaration.path.endsWith(".xml")) {
-    throw new TypeError(`feed path must be an absolute path ending in .xml: ${declaration.path}`);
+    throw new Error(`feed path must be an absolute path ending in .xml: ${declaration.path}`);
   }
   if (declaration.path.includes("..") || declaration.path.includes("\\")) {
-    throw new TypeError(`feed path must not contain ".." or backslashes: ${declaration.path}`);
+    throw new Error(`feed path must not contain ".." or backslashes: ${declaration.path}`);
+  }
+  if (typeof declaration.title !== "string") {
+    throw new TypeError("feed title must not be empty");
   }
   if (declaration.title.length === 0) {
-    throw new TypeError("feed title must not be empty");
+    throw new Error("feed title must not be empty");
   }
   assertAbsoluteUrl("link", declaration.link);
   return { declaration, items };
@@ -93,12 +104,12 @@ export function assertFeedDefinition(value: unknown, file: string): FeedDefiniti
     !("declaration" in value) ||
     !("items" in value)
   ) {
-    throw new Error(`feed file ${file} must default-export the result of defineFeed()`);
+    throw new TypeError(`feed file ${file} must default-export the result of defineFeed()`);
   }
   const declaration: unknown = value.declaration,
     items: unknown = value.items;
   if (!isFeedDeclaration(declaration) || !isFeedItems(items)) {
-    throw new Error(`feed file ${file} must default-export the result of defineFeed()`);
+    throw new TypeError(`feed file ${file} must default-export the result of defineFeed()`);
   }
   return defineFeed(declaration, items);
 }
@@ -110,7 +121,7 @@ function formatPubDate(date: Date): string {
 function itemLines(declaration: FeedDeclaration, item: FeedItem): string[] {
   const resolved = new URL(item.link, declaration.link);
   if (resolved.protocol !== "http:" && resolved.protocol !== "https:") {
-    throw new TypeError(`feed item ${JSON.stringify(item.title)} link must be an http(s) URL`);
+    throw new Error(`feed item ${JSON.stringify(item.title)} link must be an http(s) URL`);
   }
   const link = resolved.href,
     guid = item.guid ?? link,

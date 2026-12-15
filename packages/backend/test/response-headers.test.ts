@@ -12,6 +12,7 @@ import { v } from "@kamski-js/validation";
 import { declaredErrorInfo } from "../src/endpoints/declared-response.ts";
 import { caller, entryOf, epWith, okOutput } from "./dispatch-helpers.ts";
 import { documentOf, operationOf } from "./openapi-helpers.ts";
+import { expectPlainError, expectTypeError } from "../../../test/declaration-errors.ts";
 
 async function* tickEvents(): AsyncGenerator<never> {}
 
@@ -181,9 +182,19 @@ describe("framework response headers", () => {
 
 describe("response header declaration validation", () => {
   it("validates response header declarations", () => {
-    const bad: Record<string, unknown>[] = [
+    const badType: Record<string, unknown>[] = [
       { responseHeaders: "x-trace" },
       { responseHeaders: ["x-trace"] },
+      { responseHeaders: { "x-trace": 1 } },
+      { responseHeaders: { "x-trace": null } },
+      { responseHeaders: { "x-trace": ["Trace."] } },
+      { responseHeaders: { "x-trace": { description: 1 } } },
+      { responseHeaders: { "x-trace": { required: "yes" } } },
+    ];
+    for (const extra of badType) {
+      expectTypeError(() => epWith(async () => ({ ok: true }), extra));
+    }
+    const badValue: Record<string, unknown>[] = [
       { responseHeaders: { "bad name": "Trace." } },
       { responseHeaders: { "X-Trace": "Trace.", "x-trace": "Trace." } },
       { responseHeaders: { "content-type": "Type." } },
@@ -192,12 +203,7 @@ describe("response header declaration validation", () => {
       { responseHeaders: { "content-length": "Length." } },
       { responseHeaders: { "x-kamski-declared-error": "Marker." } },
       { responseHeaders: { "x-trace": "" } },
-      { responseHeaders: { "x-trace": 1 } },
-      { responseHeaders: { "x-trace": null } },
-      { responseHeaders: { "x-trace": ["Trace."] } },
       { responseHeaders: { "x-trace": { description: "" } } },
-      { responseHeaders: { "x-trace": { description: 1 } } },
-      { responseHeaders: { "x-trace": { required: "yes" } } },
       { responseHeaders: { "x-trace": { schema: "string" } } },
       {
         errors: {
@@ -209,8 +215,8 @@ describe("response header declaration validation", () => {
         },
       },
     ];
-    for (const extra of bad) {
-      expect(() => epWith(async () => ({ ok: true }), extra)).toThrow(TypeError);
+    for (const extra of badValue) {
+      expectPlainError(() => epWith(async () => ({ ok: true }), extra));
     }
     const tickSchema = v.object({ n: v.number() });
     expect(() =>

@@ -41,8 +41,11 @@ function isStoredMeta(value: unknown): value is StoredMeta {
 }
 
 export function createFileObjectStore(options: FileObjectStoreOptions): ObjectStore {
-  if (typeof options.directory !== "string" || options.directory.length === 0) {
+  if (typeof options.directory !== "string") {
     throw new TypeError("file object store directory must be a non-empty string");
+  }
+  if (options.directory.length === 0) {
+    throw new Error("file object store directory must be a non-empty string");
   }
   const root = resolve(options.directory),
     objectsDir = join(root, "objects"),

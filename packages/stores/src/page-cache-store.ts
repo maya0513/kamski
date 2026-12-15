@@ -264,11 +264,16 @@ export function assertTagGenerations(
   if (tagGenerations === undefined) {
     return;
   }
+  if (tagGenerations.some((generation) => typeof generation !== "number")) {
+    throw new TypeError(
+      "page cache tagGenerations must hold one non-negative integer generation per tag",
+    );
+  }
   if (
     tagGenerations.length !== tags.length ||
     tagGenerations.some((generation) => !Number.isInteger(generation) || generation < 0)
   ) {
-    throw new TypeError(
+    throw new Error(
       "page cache tagGenerations must hold one non-negative integer generation per tag",
     );
   }

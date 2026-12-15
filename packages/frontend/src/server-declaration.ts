@@ -39,14 +39,14 @@ function assertPageCacheStoreDeclaration(declaration: unknown): void {
   ) {
     return;
   }
-  throw new Error(
+  throw new TypeError(
     "kamski server file pageCacheStore must be a page cache store (get/set/invalidateTags) or a function returning one",
   );
 }
 
 function assertHooksDeclaration(hooks: unknown): void {
   if (!isRecord(hooks)) {
-    throw new Error("kamski server declaration hooks must be an object");
+    throw new TypeError("kamski server declaration hooks must be an object");
   }
   for (const key of Object.keys(hooks)) {
     if (key !== "onRequest" && key !== "onResponse" && key !== "onError") {
@@ -55,7 +55,7 @@ function assertHooksDeclaration(hooks: unknown): void {
       );
     }
     if (hooks[key] !== undefined && typeof hooks[key] !== "function") {
-      throw new Error(`kamski server declaration hooks.${key} must be a function`);
+      throw new TypeError(`kamski server declaration hooks.${key} must be a function`);
     }
   }
 }

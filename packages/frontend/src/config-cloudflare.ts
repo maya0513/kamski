@@ -17,14 +17,19 @@ function validateBindingNames(
   taken: ReadonlySet<string>,
 ): { seen: Set<string>; values: string[] | undefined } {
   if (names !== undefined && !Array.isArray(names)) {
-    throw new Error(`kamski config: cloudflare.${label} must be an array`);
+    throw new TypeError(`kamski config: cloudflare.${label} must be an array`);
   }
   const seen = new Set<string>(),
     values: string[] = [];
   for (const name of names ?? []) {
-    if (typeof name !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) {
-      throw new Error(
+    if (typeof name !== "string") {
+      throw new TypeError(
         `kamski config: cloudflare.${label} entries must be binding names (letters, digits, and underscores, not starting with a digit): ${String(name)}`,
+      );
+    }
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(name)) {
+      throw new Error(
+        `kamski config: cloudflare.${label} entries must be binding names (letters, digits, and underscores, not starting with a digit): ${name}`,
       );
     }
     if (RESERVED_BINDING_NAMES.has(name)) {
@@ -60,9 +65,11 @@ function validateCrons(value: unknown): string[] | undefined {
       }
       return assertCronExpression(cron);
     } catch (error) {
-      throw new Error(`kamski config: cloudflare.crons entry is invalid: ${errorMessage(error)}`, {
-        cause: error,
-      });
+      const message = `kamski config: cloudflare.crons entry is invalid: ${errorMessage(error)}`;
+      if (error instanceof TypeError) {
+        throw new TypeError(message, { cause: error });
+      }
+      throw new Error(message, { cause: error });
     }
   });
   if (new Set(crons).size !== crons.length) {

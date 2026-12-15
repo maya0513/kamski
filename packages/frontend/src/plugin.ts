@@ -94,7 +94,7 @@ function validateOptions(label: string, value: unknown, seen: Set<object>): Plug
   if (isRecord(value)) {
     const prototype: unknown = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) {
-      throw new Error(`kamski plugin: ${label} must be a JSON value: plain objects only`);
+      throw new TypeError(`kamski plugin: ${label} must be a JSON value: plain objects only`);
     }
     if (seen.has(value)) {
       throw new Error(`kamski plugin: ${label} must be a JSON value: cycles are not JSON`);
@@ -107,13 +107,16 @@ function validateOptions(label: string, value: unknown, seen: Set<object>): Plug
     seen.delete(value);
     return entries;
   }
-  throw new Error(
+  throw new TypeError(
     `kamski plugin: ${label} must be a JSON value (null, boolean, number, string, array, or plain object)`,
   );
 }
 
 function validateModule(label: string, value: unknown, reservedDirs: readonly string[]): string {
-  if (typeof value !== "string" || value.length === 0) {
+  if (typeof value !== "string") {
+    throw new TypeError(`kamski plugin: ${label} must be a non-empty string`);
+  }
+  if (value.length === 0) {
     throw new Error(`kamski plugin: ${label} must be a non-empty string`);
   }
   if (value.startsWith("./")) {
@@ -152,14 +155,19 @@ function validateModuleRef(
   reservedDirs: readonly string[],
 ): PluginModuleRef {
   if (!isRecord(value)) {
-    throw new Error(`kamski plugin: ${label} must be an object naming a module`);
+    throw new TypeError(`kamski plugin: ${label} must be an object naming a module`);
   }
   assertPluginKnownKeys(label, value, ["module", "export", "options"]);
   const ref: PluginModuleRef = {
     module: validateModule(`${label}.module`, value.module, reservedDirs),
   };
   if (value.export !== undefined) {
-    if (typeof value.export !== "string" || !EXPORT_NAME.test(value.export)) {
+    if (typeof value.export !== "string") {
+      throw new TypeError(
+        `kamski plugin: ${label}.export must be an export name such as "default"`,
+      );
+    }
+    if (!EXPORT_NAME.test(value.export)) {
       throw new Error(`kamski plugin: ${label}.export must be an export name such as "default"`);
     }
     ref.export = value.export;
@@ -175,10 +183,15 @@ export function validatePluginDeclaration(
   reservedDirs: readonly string[] = [],
 ): PluginDeclaration {
   if (!isRecord(value)) {
-    throw new Error("kamski plugin: a plugin declaration must be an object");
+    throw new TypeError("kamski plugin: a plugin declaration must be an object");
   }
   assertPluginKnownKeys("plugin declaration", value, ["name", "build", "server"]);
-  if (typeof value.name !== "string" || !PLUGIN_NAME.test(value.name)) {
+  if (typeof value.name !== "string") {
+    throw new TypeError(
+      `kamski plugin: name must be a lowercase slug such as "robots" or "@acme/robots"`,
+    );
+  }
+  if (!PLUGIN_NAME.test(value.name)) {
     throw new Error(
       `kamski plugin: name must be a lowercase slug such as "robots" or "@acme/robots"`,
     );

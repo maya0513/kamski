@@ -59,6 +59,11 @@ export function canonicalLocaleTag(value: unknown): string | null {
 }
 
 function assertLocaleTag(label: string, value: unknown): string {
+  if (typeof value !== "string") {
+    throw new TypeError(
+      `kamski config: ${label} must be a BCP 47 language tag such as "ja" or "ja-JP": ${JSON.stringify(value)}`,
+    );
+  }
   const canonical = canonicalLocaleTag(value);
   if (canonical === null) {
     throw new Error(
@@ -72,7 +77,10 @@ function normalizeMessagesDir(value: unknown): string {
   if (value === undefined) {
     return "messages";
   }
-  if (typeof value !== "string" || value.length === 0) {
+  if (typeof value !== "string") {
+    throw new TypeError("kamski config: i18n.messagesDir must be a non-empty string");
+  }
+  if (value.length === 0) {
     throw new Error("kamski config: i18n.messagesDir must be a non-empty string");
   }
   return normalizeRelativePath("kamski config: i18n.messagesDir", value, {
@@ -95,6 +103,11 @@ function assertChoice<T extends string>(args: {
       return choice;
     }
   }
+  if (typeof value !== "string") {
+    throw new TypeError(
+      `kamski config: ${label} must be one of ${choices.map((choice) => JSON.stringify(choice)).join(", ")}: ${JSON.stringify(value)}`,
+    );
+  }
   throw new Error(
     `kamski config: ${label} must be one of ${choices.map((choice) => JSON.stringify(choice)).join(", ")}: ${JSON.stringify(value)}`,
   );
@@ -102,7 +115,7 @@ function assertChoice<T extends string>(args: {
 
 export function validateI18nConfig(value: unknown, lang: string): ResolvedI18nConfig {
   if (!isRecord(value)) {
-    throw new Error("kamski config: i18n must be an object");
+    throw new TypeError("kamski config: i18n must be an object");
   }
   const key = unknownKeyOf(value, I18N_KEYS);
   if (key !== undefined) {
@@ -110,7 +123,10 @@ export function validateI18nConfig(value: unknown, lang: string): ResolvedI18nCo
       `kamski config: unknown key "i18n.${key}": known keys are ${[...I18N_KEYS].join(", ")}`,
     );
   }
-  if (!Array.isArray(value.locales) || value.locales.length === 0) {
+  if (!Array.isArray(value.locales)) {
+    throw new TypeError("kamski config: i18n.locales must be a non-empty array of language tags");
+  }
+  if (value.locales.length === 0) {
     throw new Error("kamski config: i18n.locales must be a non-empty array of language tags");
   }
   const locales: string[] = [];
@@ -136,7 +152,7 @@ export function validateI18nConfig(value: unknown, lang: string): ResolvedI18nCo
     );
   }
   if (value.prefixDefaultLocale !== undefined && typeof value.prefixDefaultLocale !== "boolean") {
-    throw new Error("kamski config: i18n.prefixDefaultLocale must be a boolean");
+    throw new TypeError("kamski config: i18n.prefixDefaultLocale must be a boolean");
   }
   return {
     defaultLocale,

@@ -30,13 +30,19 @@ export function assertRouteModuleDeclarations(
 function assertRenderNavigationValues(pattern: string, mod: RouteModule): void {
   const declaredRender: unknown = mod.render,
     declaredNavigation: unknown = mod.navigation;
+  if (declaredRender !== undefined && typeof declaredRender !== "string") {
+    throw new TypeError(`page ${pattern} must declare render as "static", "server", or "client"`);
+  }
   if (
     declaredRender !== undefined &&
     declaredRender !== "static" &&
     declaredRender !== "server" &&
     declaredRender !== "client"
   ) {
-    throw new TypeError(`page ${pattern} must declare render as "static", "server", or "client"`);
+    throw new Error(`page ${pattern} must declare render as "static", "server", or "client"`);
+  }
+  if (declaredNavigation !== undefined && typeof declaredNavigation !== "string") {
+    throw new TypeError(`page ${pattern} must declare navigation as "document", "swap", or "spa"`);
   }
   if (
     declaredNavigation !== undefined &&
@@ -44,7 +50,7 @@ function assertRenderNavigationValues(pattern: string, mod: RouteModule): void {
     declaredNavigation !== "swap" &&
     declaredNavigation !== "spa"
   ) {
-    throw new TypeError(
+    throw new Error(
       declaredNavigation === "client"
         ? `page ${pattern} declares navigation "client", which is no longer supported: declare navigation "swap" instead`
         : `page ${pattern} must declare navigation as "document", "swap", or "spa"`,
@@ -171,8 +177,13 @@ function assertSitemapDeclaration(pattern: string, mod: RouteModule): void {
   }
   const seen = new Set<string>();
   for (const path of sitemap) {
-    if (!isSafeReturnPath(path) || path.includes("?") || path.includes("#")) {
+    if (typeof path !== "string") {
       throw new TypeError(
+        `page ${pattern} must declare sitemap paths as absolute paths without a query or fragment: ${JSON.stringify(path)}`,
+      );
+    }
+    if (!isSafeReturnPath(path) || path.includes("?") || path.includes("#")) {
+      throw new Error(
         `page ${pattern} must declare sitemap paths as absolute paths without a query or fragment: ${JSON.stringify(path)}`,
       );
     }
@@ -201,7 +212,7 @@ export function assertLayoutDeclaration(pattern: string, value: unknown): boolea
   }
   for (const key of Object.keys(value)) {
     if (!LAYOUT_DECLARATION_KEYS.has(key)) {
-      throw new TypeError(
+      throw new Error(
         `layout ${pattern} declaration has an unknown field "${key}": known fields are ${[...LAYOUT_DECLARATION_KEYS].join(", ")}`,
       );
     }

@@ -206,7 +206,7 @@ export function islandValidationLines(islandFiles: readonly string[]): string[] 
     '      ? Reflect.get(isl, "definition")',
     "      : null;",
     '  if (typeof definition !== "object" || definition === null || typeof Reflect.get(definition, "component") !== "function") {',
-    '    throw new Error(`island file "${file}" must default-export the result of defineIsland(...)`);',
+    '    throw new TypeError(`island file "${file}" must default-export the result of defineIsland(...)`);',
     "  }",
     "}",
   ];
@@ -284,7 +284,7 @@ export function layoutLines(layouts: readonly { pattern: string }[]): string[] {
     "};",
     "for (const [pattern, component] of Object.entries(layoutComponents)) {",
     '  if (typeof component !== "function") {',
-    "    throw new Error(`layout ${pattern} must default-export a component function`);",
+    "    throw new TypeError(`layout ${pattern} must default-export a component function`);",
     "  }",
     "}",
     "const layoutDeclarationValues: Record<string, unknown> = {",
@@ -308,7 +308,7 @@ export function middlewareLines(hasMiddleware: boolean, hasPlugins = false): str
   }
   return [
     'if (typeof middlewareFn !== "function") {',
-    '  throw new Error("middleware file must default-export the result of defineMiddleware((request, next) => ...)");',
+    '  throw new TypeError("middleware file must default-export the result of defineMiddleware((request, next) => ...)");',
     "}",
     `${hasPlugins ? "const" : "export const"} ${target}: Middleware | null = middlewareFn;`,
   ];
@@ -320,7 +320,7 @@ export function appShellLines(appFile: string | null): string[] {
   }
   return [
     'if (typeof AppShell !== "function") {',
-    `  throw new Error(${JSON.stringify(`app file "${appFile}" must default-export a component function`)});`,
+    `  throw new TypeError(${JSON.stringify(`app file "${appFile}" must default-export a component function`)});`,
     "}",
   ];
 }

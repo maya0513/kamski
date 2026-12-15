@@ -52,7 +52,7 @@ const BASE_OPTION_KEYS = ["default", "developmentDefault", "optional"] as const;
 function assertKnownOptionKeys(kind: string, options: object, known: readonly string[]): void {
   const key = unknownKeyOf(options, known);
   if (key !== undefined) {
-    throw new TypeError(
+    throw new Error(
       `env var ${kind} has an unknown option "${key}": known options are ${known.join(", ")}`,
     );
   }
@@ -69,7 +69,7 @@ function fallbackOf<T>(
     options.optional === true,
   ].filter(Boolean).length;
   if (declared > 1) {
-    throw new TypeError(
+    throw new Error(
       `env var ${kind} must declare at most one of default, developmentDefault, and optional`,
     );
   }
@@ -78,7 +78,7 @@ function fallbackOf<T>(
   }
   for (const value of [options.default, options.developmentDefault]) {
     if (value !== undefined && !parse(String(value)).ok) {
-      throw new TypeError(`env var ${kind} default does not satisfy the declaration`);
+      throw new Error(`env var ${kind} default does not satisfy the declaration`);
     }
   }
   if (options.default !== undefined) {
@@ -106,7 +106,7 @@ function stringEnvVar(options: StringEnvVarOptions = {}): EnvVarSpec<string | un
   assertKnownOptionKeys("string", options, [...BASE_OPTION_KEYS, "minLength", "pattern"]);
   const { minLength, pattern } = options;
   if (minLength !== undefined && (!Number.isInteger(minLength) || minLength < 0)) {
-    throw new TypeError("env var string minLength must be a non-negative integer");
+    throw new Error("env var string minLength must be a non-negative integer");
   }
   if (pattern !== undefined && !(pattern instanceof RegExp)) {
     throw new TypeError("env var string pattern must be a RegExp");
@@ -143,11 +143,11 @@ function numberEnvVar(options: NumberEnvVarOptions = {}): EnvVarSpec<number | un
     ["max", max],
   ] as const) {
     if (bound !== undefined && !Number.isFinite(bound)) {
-      throw new TypeError(`env var number ${label} must be a finite number`);
+      throw new Error(`env var number ${label} must be a finite number`);
     }
   }
   if (min !== undefined && max !== undefined && min > max) {
-    throw new TypeError("env var number min must not exceed max");
+    throw new Error("env var number min must not exceed max");
   }
   return declareEnvVar("number", options, (raw) => {
     if (!NUMBER_TEXT.test(raw)) {
@@ -208,13 +208,15 @@ function enumEnvVar(
   options: EnvVarOptions<string> = {},
 ): EnvVarSpec<string | undefined> {
   assertKnownOptionKeys("enum", options, BASE_OPTION_KEYS);
+  if (!Array.isArray(values) || values.some((value) => typeof value !== "string")) {
+    throw new TypeError("env var enum values must be distinct non-empty strings");
+  }
   if (
-    !Array.isArray(values) ||
     values.length === 0 ||
-    values.some((value) => typeof value !== "string" || value.length === 0) ||
+    values.some((value) => value.length === 0) ||
     new Set(values).size !== values.length
   ) {
-    throw new TypeError("env var enum values must be distinct non-empty strings");
+    throw new Error("env var enum values must be distinct non-empty strings");
   }
   const allowed = new Set<string>(values);
   return declareEnvVar("enum", options, (raw) =>
@@ -262,11 +264,11 @@ const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 export function defineEnv<Shape extends EnvShape>(shape: Shape): EnvDeclaration<Shape> {
   const entries = Object.entries(shape);
   if (entries.length === 0) {
-    throw new TypeError("defineEnv requires at least one declared variable");
+    throw new Error("defineEnv requires at least one declared variable");
   }
   for (const [name, spec] of entries) {
     if (!ENV_NAME.test(name)) {
-      throw new TypeError(
+      throw new Error(
         `env var name must be letters, digits, and underscores, not starting with a digit: ${name}`,
       );
     }
@@ -279,7 +281,7 @@ export function defineEnv<Shape extends EnvShape>(shape: Shape): EnvDeclaration<
       throw new TypeError(`env var ${name} must be declared with envVar.*`);
     }
     if (declaration.secretName !== undefined && declaration.secretName !== name) {
-      throw new TypeError(
+      throw new Error(
         `env var ${name} declares the secret ${declaration.secretName}: declare the secret under its own name`,
       );
     }

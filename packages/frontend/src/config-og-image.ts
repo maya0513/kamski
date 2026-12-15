@@ -12,7 +12,12 @@ export function validateOgImage(value: unknown): NonNullable<KamskiConfig["ogIma
   assertConfigRecord("ogImage", value);
   assertConfigKnownKeys("ogImage.", value, OG_IMAGE_KEYS);
   const { fonts } = value as { fonts?: unknown };
-  if (!Array.isArray(fonts) || fonts.length === 0) {
+  if (!Array.isArray(fonts)) {
+    throw new TypeError(
+      'kamski config: ogImage.fonts must be a non-empty array of font file paths such as ["./fonts/NotoSansJP-Regular.ttf", "./fonts/NotoSansJP-Bold.ttf"]',
+    );
+  }
+  if (fonts.length === 0) {
     throw new Error(
       'kamski config: ogImage.fonts must be a non-empty array of font file paths such as ["./fonts/NotoSansJP-Regular.ttf", "./fonts/NotoSansJP-Bold.ttf"]',
     );

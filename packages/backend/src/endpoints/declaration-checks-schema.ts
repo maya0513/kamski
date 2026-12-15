@@ -54,11 +54,11 @@ export function assertCoercePlacement(
     return;
   }
   if (where === "body") {
-    throw new TypeError(
+    throw new Error(
       `${context} uses v.coerce in a JSON body: v.coerce is only supported where the transport delivers strings (query, params, or a multipart body)`,
     );
   }
-  throw new TypeError(
+  throw new Error(
     `${context} uses v.coerce in output: v.coerce converts values that arrive as strings and has no role in an output schema`,
   );
 }
@@ -69,7 +69,7 @@ export function assertFilePlacement(
   context: string,
 ): void {
   if (descriptionContains(description, FILE_KINDS)) {
-    throw new TypeError(
+    throw new Error(
       `${context} declares v.file in ${where}: v.file is only supported in a multipart body`,
     );
   }

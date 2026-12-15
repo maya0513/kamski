@@ -18,7 +18,7 @@ export function assertPageCacheStoreDeclaration(declaration: unknown): void {
   if (typeof declaration === "function" || isPageCacheStore(declaration)) {
     return;
   }
-  throw new Error(
+  throw new TypeError(
     "kamski server file pageCacheStore must be a page cache store (get/set/invalidateTags) or a function returning one",
   );
 }
@@ -30,7 +30,7 @@ export function resolvePageCacheStore(declaration: unknown, env: unknown): PageC
       ? (declaration as (env: unknown) => unknown)(env)
       : declaration;
   if (!isPageCacheStore(store)) {
-    throw new Error(
+    throw new TypeError(
       "kamski server file pageCacheStore must resolve to a page cache store (get/set/invalidateTags)",
     );
   }

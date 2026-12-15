@@ -182,7 +182,7 @@ export function defineRoleRequirement<SessionData, Role extends string>(
 ): Requirement<SessionContext<SessionData>, unknown> {
   const minimumRank = options.order.indexOf(options.minimum);
   if (minimumRank === -1 || new Set(options.order).size !== options.order.length) {
-    throw new TypeError(
+    throw new Error(
       `role order must list each role once and include the minimum role ${JSON.stringify(options.minimum)}`,
     );
   }

@@ -129,8 +129,11 @@ export function assertParamsDeclaration(
     describedSchema("its params schema", schema, context);
   }
   const problem = paramsDeclarationProblem(segments, schema);
-  if (problem !== null) {
+  if (problem?.kind === "not-object") {
     throw new TypeError(declarationProblemMessage(problem, context));
+  }
+  if (problem !== null) {
+    throw new Error(declarationProblemMessage(problem, context));
   }
 }
 
@@ -194,18 +197,24 @@ export function assertDeclaredResponses(
   for (const [statusText, declared] of Object.entries(responses ?? {})) {
     const status = Number(statusText);
     if (!Number.isInteger(status) || status < 300 || status > 599) {
-      throw new TypeError(
+      throw new Error(
         `${context} declares ${subject} with status ${statusText}: declared error statuses are integers from 300 to 599`,
       );
     }
     const rawDeclared: unknown = declared,
       wrapped = isWrappedDeclaredResponse(rawDeclared) ? rawDeclared : null,
       unwrapped: unknown = wrapped === null ? rawDeclared : wrapped.schema;
+    if (wrapped !== null && typeof wrapped.description !== "string") {
+      throw new TypeError(
+        `${context} declares ${subject} for status ${status} without a non-empty description`,
+      );
+    }
     if (
       wrapped !== null &&
-      (typeof wrapped.description !== "string" || wrapped.description.length === 0)
+      typeof wrapped.description === "string" &&
+      wrapped.description.length === 0
     ) {
-      throw new TypeError(
+      throw new Error(
         `${context} declares ${subject} for status ${status} without a non-empty description`,
       );
     }
@@ -252,18 +261,20 @@ export function assertRequirementOpenApi(
     return;
   }
   const rawDescription: unknown = openapi.description;
-  if (
-    rawDescription !== undefined &&
-    (typeof rawDescription !== "string" || rawDescription.length === 0)
-  ) {
+  if (rawDescription !== undefined && typeof rawDescription !== "string") {
     throw new TypeError(
+      `${context} requirement "${req.name}" declares an OpenAPI description that is not a non-empty string`,
+    );
+  }
+  if (typeof rawDescription === "string" && rawDescription.length === 0) {
+    throw new Error(
       `${context} requirement "${req.name}" declares an OpenAPI description that is not a non-empty string`,
     );
   }
   const scheme = openapi.securityScheme;
   if (scheme !== undefined) {
     if (!SCHEME_NAME.test(scheme.name)) {
-      throw new TypeError(
+      throw new Error(
         `${context} requirement "${req.name}" declares an OpenAPI security scheme name outside the scheme name shape: ${scheme.name}`,
       );
     }
@@ -275,7 +286,7 @@ export function assertRequirementOpenApi(
   }
   const header = openapi.headerParameter;
   if (header !== undefined && !isHttpToken(header.name)) {
-    throw new TypeError(
+    throw new Error(
       `${context} requirement "${req.name}" declares an OpenAPI header parameter with an invalid name: ${header.name}`,
     );
   }

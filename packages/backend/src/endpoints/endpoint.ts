@@ -364,7 +364,7 @@ export function defineEndpoint(
         ? access.requires.findIndex((req) => req.kamskiKind === "session")
         : -1;
     if (sessionIndex === -1) {
-      throw new TypeError(
+      throw new Error(
         `${context} declares rateLimit key "session" without a session requirement in auth.requires`,
       );
     }

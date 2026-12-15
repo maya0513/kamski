@@ -52,17 +52,23 @@ export function isSafeReturnPath(value: unknown): value is string {
 }
 
 export function safeReturnPath(value: string | null | undefined, fallback: string): string {
-  if (!isSafeReturnPath(fallback)) {
+  if (typeof fallback !== "string") {
     throw new TypeError(
       `return path fallback must be a same-origin path: ${JSON.stringify(fallback)}`,
     );
+  }
+  if (!isSafeReturnPath(fallback)) {
+    throw new Error(`return path fallback must be a same-origin path: ${JSON.stringify(fallback)}`);
   }
   return isSafeReturnPath(value) ? value : fallback;
 }
 
 export function withReturnPath(path: string, returnPath: string): string {
-  if (!isSafeReturnPath(path)) {
+  if (typeof path !== "string") {
     throw new TypeError(`path must be a same-origin path: ${JSON.stringify(path)}`);
+  }
+  if (!isSafeReturnPath(path)) {
+    throw new Error(`path must be a same-origin path: ${JSON.stringify(path)}`);
   }
   if (!isSafeReturnPath(returnPath)) {
     return path;

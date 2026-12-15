@@ -228,6 +228,9 @@ export {
   assertRouteModuleDeclarations,
 } from "./page-validation.ts";
 function assertStaticParam(name: string, value: string, pattern: string): void {
+  if (typeof value !== "string") {
+    throw new TypeError(`static param ${name} for ${pattern} must be a single safe path segment`);
+  }
   if (
     value === "" ||
     value === "." ||
@@ -236,7 +239,7 @@ function assertStaticParam(name: string, value: string, pattern: string): void {
     value.includes("\\") ||
     value.includes("\0")
   ) {
-    throw new TypeError(`static param ${name} for ${pattern} must be a single safe path segment`);
+    throw new Error(`static param ${name} for ${pattern} must be a single safe path segment`);
   }
 }
 

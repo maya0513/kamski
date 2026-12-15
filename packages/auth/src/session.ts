@@ -75,30 +75,42 @@ const MAX_PREVIOUS_SECRETS = 4;
 
 function assertSessionOptions<T>(options: SessionManagerOptions<T>): void {
   const encoder = new TextEncoder();
-  if (encoder.encode(options.secret).length < 32) {
+  if (typeof options.secret !== "string") {
     throw new TypeError("session secret must be at least 32 bytes");
   }
+  if (encoder.encode(options.secret).length < 32) {
+    throw new Error("session secret must be at least 32 bytes");
+  }
   const previous = options.previousSecrets ?? [];
-  if (!Array.isArray(previous) || previous.length > MAX_PREVIOUS_SECRETS) {
+  if (!Array.isArray(previous)) {
     throw new TypeError(
       `previousSecrets must be an array of at most ${MAX_PREVIOUS_SECRETS} secrets`,
     );
   }
+  if (previous.length > MAX_PREVIOUS_SECRETS) {
+    throw new Error(`previousSecrets must be an array of at most ${MAX_PREVIOUS_SECRETS} secrets`);
+  }
   const seen = new Set<string>([options.secret]);
   for (const secret of previous) {
-    if (typeof secret !== "string" || encoder.encode(secret).length < 32) {
+    if (typeof secret !== "string") {
       throw new TypeError("each previous secret must be at least 32 bytes");
     }
+    if (encoder.encode(secret).length < 32) {
+      throw new Error("each previous secret must be at least 32 bytes");
+    }
     if (seen.has(secret)) {
-      throw new TypeError("previousSecrets must not repeat the current or another previous secret");
+      throw new Error("previousSecrets must not repeat the current or another previous secret");
     }
     seen.add(secret);
+  }
+  if (options.ttlSeconds !== undefined && typeof options.ttlSeconds !== "number") {
+    throw new TypeError("ttlSeconds must be a positive finite number");
   }
   if (
     options.ttlSeconds !== undefined &&
     (!Number.isFinite(options.ttlSeconds) || options.ttlSeconds <= 0)
   ) {
-    throw new TypeError("ttlSeconds must be a positive finite number");
+    throw new Error("ttlSeconds must be a positive finite number");
   }
   assertSessionVersion(options.version);
 }

@@ -14,6 +14,7 @@ import {
   type LoadProps,
   type PageCacheDeclaration,
 } from "../src/routing/load.ts";
+import { expectPlainError, expectTypeError } from "../../../test/declaration-errors.ts";
 
 describe("redirect and notFound results", () => {
   it("builds a redirect result with a default 302 status", () => {
@@ -30,10 +31,12 @@ describe("redirect and notFound results", () => {
   });
 
   it("rejects an empty url and non-redirect statuses", () => {
-    expect(() => redirect("")).toThrow(TypeError);
-    expect(() => redirect("/x", 200)).toThrow(TypeError);
-    expect(() => redirect("/x", 300)).toThrow(TypeError);
-    expect(() => redirect("/x", 302.5)).toThrow(TypeError);
+    expectPlainError(() => redirect(""));
+    expectPlainError(() => redirect("/x", 200));
+    expectPlainError(() => redirect("/x", 300));
+    expectPlainError(() => redirect("/x", 302.5));
+    expectTypeError(() => redirect(42 as never));
+    expectTypeError(() => redirect("/x", "302" as never));
     expect(isRedirectResult({ kamskiLoadResult: "redirect", status: 302, url: "/x" })).toBe(false);
   });
 
@@ -226,14 +229,12 @@ describe("normalizePageCache", () => {
   });
 
   it("rejects a non-positive or non-finite ttlSeconds", () => {
-    for (const ttlSeconds of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, "60"]) {
+    for (const ttlSeconds of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
       const declaration = { ttlSeconds } as unknown as PageCacheDeclaration;
-      expect(() => normalizePageCache("/cached", declaration)).toThrow(
-        new TypeError(
-          "cache for /cached must declare a positive finite ttlSeconds of at most 30 days",
-        ),
-      );
+      expectPlainError(() => normalizePageCache("/cached", declaration));
     }
+    const declaration = { ttlSeconds: "60" } as unknown as PageCacheDeclaration;
+    expectTypeError(() => normalizePageCache("/cached", declaration));
   });
 
   it("normalizes declared vary dimensions and refuses credential headers", () => {
@@ -257,14 +258,18 @@ describe("normalizePageCache", () => {
         normalizePageCache("/search", declaration as unknown as PageCacheDeclaration),
       ).toThrow(TypeError);
     }
-    for (const varyQuery of [[""], [42]]) {
-      expect(() =>
-        normalizePageCache("/search", {
-          ttlSeconds: 60,
-          varyQuery,
-        } as unknown as PageCacheDeclaration),
-      ).toThrow(TypeError);
-    }
+    expectPlainError(() =>
+      normalizePageCache("/search", {
+        ttlSeconds: 60,
+        varyQuery: [""],
+      }),
+    );
+    expectTypeError(() =>
+      normalizePageCache("/search", {
+        ttlSeconds: 60,
+        varyQuery: [42],
+      } as unknown as PageCacheDeclaration),
+    );
     for (const varyHeaders of [["cookie"], ["Authorization"]]) {
       expect(() => normalizePageCache("/search", { ttlSeconds: 60, varyHeaders })).toThrow(
         /must not vary on/u,
@@ -290,11 +295,10 @@ describe("normalizePageCache", () => {
     expect(() => normalizePageCache("/cached", notArray)).toThrow(
       new TypeError("cache for /cached must declare tags as an array of strings"),
     );
-    for (const tags of [[""], [42], [null]]) {
+    expectPlainError(() => normalizePageCache("/cached", { tags: [""], ttlSeconds: 60 }));
+    for (const tags of [[42], [null]]) {
       const declaration = { tags, ttlSeconds: 60 } as unknown as PageCacheDeclaration;
-      expect(() => normalizePageCache("/cached", declaration)).toThrow(
-        new TypeError("cache for /cached must use non-empty string tags of at most 128 characters"),
-      );
+      expectTypeError(() => normalizePageCache("/cached", declaration));
     }
   });
 });

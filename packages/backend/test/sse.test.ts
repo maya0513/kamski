@@ -7,6 +7,7 @@ import {
   typedSseResponse,
 } from "../src/index.ts";
 import { v } from "@kamski-js/validation";
+import { expectPlainError, expectTypeError } from "../../../test/declaration-errors.ts";
 
 describe("formatSseEvent", () => {
   it("formats a data-only event", () => {
@@ -27,11 +28,13 @@ describe("formatSseEvent", () => {
   });
 
   it("refuses line breaks in event and id and invalid retry values", () => {
-    expect(() => formatSseEvent({ data: "x", event: "a\nevent: forged" })).toThrow(TypeError);
-    expect(() => formatSseEvent({ data: "x", id: "1\n\ndata: evil" })).toThrow(TypeError);
-    expect(() => formatSseEvent({ data: "x", id: "a\0b" })).toThrow(TypeError);
+    expectPlainError(() => formatSseEvent({ data: "x", event: "a\nevent: forged" }));
+    expectPlainError(() => formatSseEvent({ data: "x", id: "1\n\ndata: evil" }));
+    expectPlainError(() => formatSseEvent({ data: "x", id: "a\0b" }));
+    expectTypeError(() => formatSseEvent({ data: "x", event: 1 as never }));
+    expectTypeError(() => formatSseEvent({ data: "x", retry: "1000" as never }));
     for (const retry of [Number.NaN, -1, 1.5, Number.POSITIVE_INFINITY]) {
-      expect(() => formatSseEvent({ data: "x", retry })).toThrow(TypeError);
+      expectPlainError(() => formatSseEvent({ data: "x", retry }));
     }
   });
 

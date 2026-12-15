@@ -246,7 +246,7 @@ export function routeModule<Ctx = unknown>(input: RouteModuleInput<Ctx>): RouteM
     }
     for (const key of Object.keys(page)) {
       if (!PAGE_DECLARATION_KEYS.has(key)) {
-        throw new TypeError(
+        throw new Error(
           key === "mode"
             ? 'page declaration field "mode" is no longer supported: declare render ("static", "server", or "client") and navigation ("document", "swap", or "spa") instead'
             : `page declaration has an unknown field "${key}": known fields are ${[...PAGE_DECLARATION_KEYS].join(", ")}`,

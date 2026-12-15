@@ -125,7 +125,7 @@ export interface StringOptions {
 
 export function assertNonNegativeIntegerOption(name: string, value: number | undefined): void {
   if (value !== undefined && (!Number.isInteger(value) || value < 0)) {
-    throw new TypeError(`${name} must be a non-negative integer`);
+    throw new Error(`${name} must be a non-negative integer`);
   }
 }
 
@@ -137,13 +137,13 @@ export function assertLengthOptions(
   assertNonNegativeIntegerOption(`${name} minLength`, minLength);
   assertNonNegativeIntegerOption(`${name} maxLength`, maxLength);
   if (minLength !== undefined && maxLength !== undefined && minLength > maxLength) {
-    throw new TypeError(`${name} minLength must not exceed maxLength`);
+    throw new Error(`${name} minLength must not exceed maxLength`);
   }
 }
 
 function assertFiniteOption(name: string, value: number | undefined): void {
   if (value !== undefined && !Number.isFinite(value)) {
-    throw new TypeError(`${name} must be finite`);
+    throw new Error(`${name} must be finite`);
   }
 }
 
@@ -238,7 +238,7 @@ function resolveNumberOptions(options: NumberOptions): ResolvedNumberOptions {
   assertFiniteOption("v.number min", min);
   assertFiniteOption("v.number max", max);
   if (min !== undefined && max !== undefined && min > max) {
-    throw new TypeError("v.number min must not exceed max");
+    throw new Error("v.number min must not exceed max");
   }
   return { int, max, min };
 }
@@ -281,8 +281,9 @@ export function nullSchema(): Schema<null> {
 }
 
 export function literal<V extends string | number | boolean>(expected: V): Schema<V> {
-  if (typeof expected === "number" && !Number.isFinite(expected)) {
-    throw new TypeError("v.literal number must be finite");
+  const invalidNumber = typeof expected === "number" && !Number.isFinite(expected);
+  if (invalidNumber) {
+    throw new Error("v.literal number must be finite");
   }
   return makeSchema(
     (value, path) => {

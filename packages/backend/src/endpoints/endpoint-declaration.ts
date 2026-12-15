@@ -30,9 +30,14 @@ export function assertDeclaration(options: unknown): void {
     throw new TypeError("endpoint options must be an object");
   }
   const declared = options as Record<string, unknown>;
-  if (typeof declared.method !== "string" || !METHODS.has(declared.method)) {
+  if (typeof declared.method !== "string") {
     throw new TypeError(
-      `endpoint method must be one of ${[...METHODS].join(", ")}: received ${typeof declared.method === "string" ? JSON.stringify(declared.method) : typeof declared.method}`,
+      `endpoint method must be one of ${[...METHODS].join(", ")}: received ${typeof declared.method}`,
+    );
+  }
+  if (!METHODS.has(declared.method)) {
+    throw new Error(
+      `endpoint method must be one of ${[...METHODS].join(", ")}: received ${JSON.stringify(declared.method)}`,
     );
   }
   if (typeof declared.path !== "string") {
@@ -63,7 +68,7 @@ export function assertDeclaration(options: unknown): void {
   }
   const requiresValue = (authValue as { requires?: unknown } | null)?.requires;
   if (Array.isArray(requiresValue) && requiresValue.length === 0) {
-    throw new TypeError(
+    throw new Error(
       `endpoint ${declared.method} ${declared.path} declares auth with an empty requires list: declare at least one requirement, or use "public"`,
     );
   }
@@ -71,7 +76,7 @@ export function assertDeclaration(options: unknown): void {
 
 export function assertInputDeclarations(options: AnyEndpointOptions, context: string): void {
   if (isSocketOutput(options.output) && options.input?.body !== undefined) {
-    throw new TypeError(
+    throw new Error(
       `${context} declares a body input beside a socket output: a socket connection carries params, query, and headers, and messages carry the rest`,
     );
   }
@@ -101,7 +106,7 @@ function assertSocketDeclaration(args: {
   const { context, declared, method } = args;
   const { output } = args;
   if (method !== "GET") {
-    throw new TypeError(
+    throw new Error(
       `${context} declares a socket output with method ${method}: a socket endpoint declares method "GET"`,
     );
   }
@@ -112,7 +117,7 @@ function assertSocketDeclaration(args: {
     );
   }
   if (declared.some((value) => value !== undefined)) {
-    throw new TypeError(
+    throw new Error(
       `${context} declares status, errors, responseHeaders, or rateLimit beside a socket output: those belong to schema and raw outputs`,
     );
   }
@@ -149,7 +154,7 @@ export function assertOutputAndResponses(
       declaredResponseHeaders !== undefined ||
       declaredRateLimit !== undefined
     ) {
-      throw new TypeError(
+      throw new Error(
         `${context} declares status, errors, responseHeaders, or rateLimit beside sse events: the success status, error responses, response headers, and rate limit belong to schema and raw outputs`,
       );
     }
@@ -161,14 +166,14 @@ export function assertOutputAndResponses(
     declaredStatus !== undefined &&
     (!Number.isInteger(declaredStatus) || declaredStatus < 200 || declaredStatus > 299)
   ) {
-    throw new TypeError(
+    throw new Error(
       `${context} declares status ${declaredStatus}: the success status is an integer from 200 to 299`,
     );
   }
   assertDeclaredResponses(declaredErrors, "error responses", context);
   assertResponseHeadersDeclaration(declaredResponseHeaders, "responseHeaders", context);
   if (declaredRateLimit !== undefined && declaredErrors?.[429] !== undefined) {
-    throw new TypeError(
+    throw new Error(
       `${context} declares both rateLimit and a 429 error response: the rateLimit declaration carries the 429 response`,
     );
   }
@@ -198,7 +203,7 @@ export function assertAccessDeclarations(args: {
     access.requires.some((req) => req.kamskiKind === "session") &&
     !access.requires.some((req) => req.kamskiKind === "csrf")
   ) {
-    throw new TypeError(
+    throw new Error(
       `endpoint ${method} ${path} uses a session requirement on a state-changing method without a CSRF requirement`,
     );
   }
@@ -207,6 +212,6 @@ export function assertAccessDeclarations(args: {
   }
   const problem = requirementDependenciesProblem(access.requires);
   if (problem !== null) {
-    throw new TypeError(declarationProblemMessage(problem, context));
+    throw new Error(declarationProblemMessage(problem, context));
   }
 }

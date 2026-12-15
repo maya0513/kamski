@@ -141,19 +141,27 @@ export function markdownRoute(source: string, file?: string): MarkdownRouteModul
     );
   }
   if (data.render !== undefined) {
+    if (typeof data.render !== "string") {
+      throw new TypeError(`frontmatter: render must be "static" or "server" (${whereOf(file)})`);
+    }
     if (data.render === "client") {
-      throw new TypeError(
+      throw new Error(
         `frontmatter: render "client" is not available for markdown pages; a markdown page renders at build time or on the server (${whereOf(file)})`,
       );
     }
     if (data.render !== "static" && data.render !== "server") {
-      throw new TypeError(`frontmatter: render must be "static" or "server" (${whereOf(file)})`);
+      throw new Error(`frontmatter: render must be "static" or "server" (${whereOf(file)})`);
     }
     mod.render = data.render;
   }
   if (data.navigation !== undefined) {
-    if (data.navigation !== "document" && data.navigation !== "swap") {
+    if (typeof data.navigation !== "string") {
       throw new TypeError(
+        `frontmatter: navigation must be "document" or "swap" for a markdown page (${whereOf(file)})`,
+      );
+    }
+    if (data.navigation !== "document" && data.navigation !== "swap") {
+      throw new Error(
         data.navigation === "client"
           ? `frontmatter: navigation "client" is no longer supported: declare navigation "swap" instead (${whereOf(file)})`
           : `frontmatter: navigation must be "document" or "swap" for a markdown page (${whereOf(file)})`,

@@ -71,7 +71,7 @@ export async function resolveImageTransformer(
   };
   const candidate = imported.transformer ?? imported.default;
   if (!isTransformer(candidate)) {
-    throw new Error(
+    throw new TypeError(
       `images.transformer module ${specifier} must export a transformer (a "transformer" named export or a default export) with decode/resize/encode functions`,
     );
   }

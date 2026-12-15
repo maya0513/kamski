@@ -43,7 +43,10 @@ export async function sha256Base64Url(text: string): Promise<string> {
 }
 
 export function assertAuthStateTtl(label: string, value: number): void {
-  if (!Number.isInteger(value) || value < 60 || value > 3600) {
+  if (typeof value !== "number") {
     throw new TypeError(`${label} must be an integer from 60 to 3600`);
+  }
+  if (!Number.isInteger(value) || value < 60 || value > 3600) {
+    throw new Error(`${label} must be an integer from 60 to 3600`);
   }
 }

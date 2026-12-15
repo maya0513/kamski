@@ -79,13 +79,16 @@ export function routeTableData(discovered: readonly DiscoveredEndpoint[]): Route
     }
     const context = endpointContext(found.endpoint.method, found.endpoint.path, found.file),
       problem = paramsDeclarationProblem(found.endpoint.segments, found.endpoint.input.params);
-    if (problem !== null) {
+    if (problem?.kind === "not-object") {
       throw new TypeError(declarationProblemMessage(problem, context));
+    }
+    if (problem !== null) {
+      throw new Error(declarationProblemMessage(problem, context));
     }
     if (found.endpoint.access.kind === "required") {
       const dependencyProblem = requirementDependenciesProblem(found.endpoint.access.requires);
       if (dependencyProblem !== null) {
-        throw new TypeError(declarationProblemMessage(dependencyProblem, context));
+        throw new Error(declarationProblemMessage(dependencyProblem, context));
       }
     }
   }
