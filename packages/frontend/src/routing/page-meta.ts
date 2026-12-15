@@ -34,14 +34,46 @@ function assertStructuredData(
   return Array.isArray(value) ? checked : (checked[0] ?? {});
 }
 
+function assertOgImage(
+  ogImage: unknown,
+  context: string,
+  suffix: string,
+): NonNullable<PageMeta["ogImage"]> {
+  if (ogImage === true) {
+    return true;
+  } else if (isRecord(ogImage)) {
+    const declared: { title?: string; description?: string } = {};
+    for (const key of ["title", "description"] as const) {
+      const field: unknown = ogImage[key];
+      if (field !== undefined && typeof field !== "string") {
+        throw new TypeError(`${context} meta.ogImage.${key} must be a string${suffix}`);
+      }
+      if (typeof field === "string") {
+        declared[key] = field;
+      }
+    }
+    for (const key of Object.keys(ogImage)) {
+      if (key !== "title" && key !== "description") {
+        throw new TypeError(
+          `${context} unknown meta.ogImage field "${key}": known fields are title, description${suffix}`,
+        );
+      }
+    }
+    return declared;
+  }
+  throw new TypeError(
+    `${context} meta.ogImage must be true or an object with title and description${suffix}`,
+  );
+}
+
 export function assertPageMeta(value: unknown, context: string, suffix = ""): PageMeta {
   if (!isRecord(value)) {
     throw new TypeError(`${context} meta must be an object${suffix}`);
   }
   for (const key of Object.keys(value)) {
-    if (key !== "structuredData" && !META_STRING_FIELDS.includes(key)) {
+    if (key !== "structuredData" && key !== "ogImage" && !META_STRING_FIELDS.includes(key)) {
       throw new TypeError(
-        `${context} unknown meta field "${key}": known meta fields are ${META_STRING_FIELDS.join(", ")}, structuredData${suffix}`,
+        `${context} unknown meta field "${key}": known meta fields are ${META_STRING_FIELDS.join(", ")}, structuredData, ogImage${suffix}`,
       );
     }
   }
@@ -66,6 +98,9 @@ export function assertPageMeta(value: unknown, context: string, suffix = ""): Pa
         meta.robots = field;
       }
     }
+  }
+  if (value.ogImage !== undefined) {
+    meta.ogImage = assertOgImage(value.ogImage, context, suffix);
   }
   if (value.structuredData !== undefined) {
     meta.structuredData = assertStructuredData(value.structuredData, context, suffix);

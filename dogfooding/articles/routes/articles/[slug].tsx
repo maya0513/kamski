@@ -32,8 +32,7 @@ export const page = definePage({
   meta: (props) => ({
     canonical: articlePath(props.article, props.locale),
     description: props.article.data.description,
-    image: "/images/cover.png",
-    imageAlt: "The valley below the ridge at first light",
+    ogImage: true,
     structuredData: {
       "@type": "Article",
       author: { "@type": "Person", name: props.author.data.name },

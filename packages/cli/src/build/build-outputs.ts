@@ -24,6 +24,7 @@ import type { GeneratedPageMessages } from "./i18n-messages.ts";
 import { serverEntrySource } from "./server-entry.ts";
 
 import { renderSitemapXml, type SitemapAlternate } from "./sitemap.ts";
+import { writeOgImage } from "./og-output.ts";
 
 function outputPathFor(outDir: string, path: string): string {
   if (path === "/404" || path === "/500" || path.endsWith("/404") || path.endsWith("/500")) {
@@ -87,12 +88,17 @@ export async function writeRenderedPages(args: {
 }): Promise<void> {
   const targets = await Promise.all(
     args.routes.map(async (route) => {
+      const og = await writeOgImage(args, route);
+      const meta =
+        route.meta === undefined
+          ? undefined
+          : { ...route.meta, ...(og === undefined ? {} : { image: og }) };
       const html = renderDocument({
           ...alternateHrefs(route.alternates, args.config.site, args.config.i18n?.defaultLocale),
           lang: route.locale,
           page: route.page,
           title: route.title,
-          ...(route.meta === undefined ? {} : { meta: route.meta }),
+          ...(meta === undefined ? {} : { meta }),
           ...(args.config.site === undefined ? {} : { site: args.config.site }),
           ...(args.loaderSrc === undefined ? {} : { loaderSrc: args.loaderSrc }),
           ...navigationSpread({

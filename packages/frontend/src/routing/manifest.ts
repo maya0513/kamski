@@ -185,6 +185,7 @@ export interface PageMeta {
   canonical?: string;
   robots?: string;
   structuredData?: Record<string, unknown> | Record<string, unknown>[];
+  ogImage?: true | { title?: string; description?: string };
 }
 
 export type { NavigationKind, RenderKind } from "./navigation.ts";

@@ -1,4 +1,5 @@
 import type { PageMeta } from "../routing/manifest.ts";
+import { ogImageDataUri } from "./og-image.ts";
 
 export function escapeText(text: string): string {
   if (!text.includes("&") && !text.includes("<") && !text.includes(">")) {
@@ -50,7 +51,19 @@ export function metaHead(
       `<meta name="description" content="${description}">\n` +
       `<meta property="og:description" content="${description}">\n`;
   }
-  const image = meta.image === undefined ? undefined : absoluteUrl(meta.image, site);
+  const declaredImage = meta.image === undefined ? undefined : absoluteUrl(meta.image, site);
+  const image =
+    declaredImage ??
+    (meta.ogImage === undefined
+      ? undefined
+      : ogImageDataUri({
+          description:
+            meta.ogImage === true
+              ? meta.description
+              : (meta.ogImage.description ?? meta.description),
+          site,
+          title: meta.ogImage === true ? title : (meta.ogImage.title ?? title),
+        }));
   if (image !== undefined) {
     head += `<meta property="og:image" content="${escapeAttr(image)}">\n`;
     if (meta.imageAlt !== undefined) {
