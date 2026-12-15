@@ -2,6 +2,8 @@ import { mediaEssence } from "./media-type.ts";
 import { validationMessage } from "./messages.ts";
 import {
   appendIssues,
+  assertLengthOptions,
+  assertNonNegativeIntegerOption,
   boolean,
   coerce,
   failure,
@@ -46,22 +48,12 @@ export interface ArrayOptions {
   maxLength?: number;
 }
 
-function assertArrayLengthOption(name: string, value: number | undefined): void {
-  if (value !== undefined && (!Number.isInteger(value) || value < 0)) {
-    throw new TypeError(`${name} must be a non-negative integer`);
-  }
-}
-
 export function array<S extends Schema<unknown>>(
   item: S,
   options: ArrayOptions = {},
 ): StandardSchema<SchemaInfer<S>[], SchemaInferInput<S>[]> {
   const { maxLength, minLength } = options;
-  assertArrayLengthOption("v.array minLength", minLength);
-  assertArrayLengthOption("v.array maxLength", maxLength);
-  if (minLength !== undefined && maxLength !== undefined && minLength > maxLength) {
-    throw new TypeError("v.array minLength must not exceed maxLength");
-  }
+  assertLengthOptions("v.array", minLength, maxLength);
   return makeSchema<SchemaInfer<S>[], SchemaInferInput<S>[]>(
     (value, path) => {
       if (!Array.isArray(value)) {
@@ -232,9 +224,7 @@ function isFileValue(value: unknown): value is FileValue {
 
 export function file(options: FileOptions = {}): Schema<FileValue> {
   const { maxSize, types } = options;
-  if (maxSize !== undefined && (!Number.isInteger(maxSize) || maxSize < 0)) {
-    throw new TypeError("v.file maxSize must be a non-negative integer");
-  }
+  assertNonNegativeIntegerOption("v.file maxSize", maxSize);
   const allowedEssences =
     types === undefined ? undefined : new Set(types.map((type) => mediaEssence(type)));
   const declaredTypes = types === undefined ? undefined : [...types],

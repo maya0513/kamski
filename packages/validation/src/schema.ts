@@ -140,9 +140,21 @@ export interface StringOptions {
   pattern?: RegExp;
 }
 
-function assertLengthOption(name: string, value: number | undefined): void {
+export function assertNonNegativeIntegerOption(name: string, value: number | undefined): void {
   if (value !== undefined && (!Number.isInteger(value) || value < 0)) {
     throw new TypeError(`${name} must be a non-negative integer`);
+  }
+}
+
+export function assertLengthOptions(
+  name: string,
+  minLength: number | undefined,
+  maxLength: number | undefined,
+): void {
+  assertNonNegativeIntegerOption(`${name} minLength`, minLength);
+  assertNonNegativeIntegerOption(`${name} maxLength`, maxLength);
+  if (minLength !== undefined && maxLength !== undefined && minLength > maxLength) {
+    throw new TypeError(`${name} minLength must not exceed maxLength`);
   }
 }
 
@@ -162,11 +174,7 @@ function matchesStatefulPattern(pattern: RegExp, value: string): boolean {
 
 export function string(options: StringOptions = {}): Schema<string> {
   const { maxLength, minLength, pattern } = options;
-  assertLengthOption("v.string minLength", minLength);
-  assertLengthOption("v.string maxLength", maxLength);
-  if (minLength !== undefined && maxLength !== undefined && minLength > maxLength) {
-    throw new TypeError("v.string minLength must not exceed maxLength");
-  }
+  assertLengthOptions("v.string", minLength, maxLength);
   const statefulPattern = pattern !== undefined && (pattern.global || pattern.sticky);
   return makeSchema(
     (value, path) => {
