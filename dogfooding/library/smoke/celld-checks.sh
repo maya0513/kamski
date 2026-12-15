@@ -31,7 +31,7 @@ THIRD="$(detail_generated_at)"
 [ -n "$THIRD" ] && [ "$THIRD" != "$FIRST" ]
 report $? "cache invalidation regenerates the book detail ($FIRST -> $THIRD)"
 
-restart_celld
+restart_runtime
 status_is 401 /api/me -b "$JAR"
 body_has '"activeLoans":3' /api/health
 AFTER_RESTART="$(detail_generated_at)"

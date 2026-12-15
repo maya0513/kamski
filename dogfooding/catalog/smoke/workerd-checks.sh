@@ -35,6 +35,6 @@ body_has '"slug":"glass-storage-jar"' "/api/products?sort=price-asc"
 body_has '"slug":"oak-wardrobe"' "/api/products?sort=price-desc"
 status_is 400 "/api/products?sort=random"
 status_is 301 /catalog
-restart_workerd
+restart_runtime
 status_is 200 /products
 body_has '"total":24' /api/products

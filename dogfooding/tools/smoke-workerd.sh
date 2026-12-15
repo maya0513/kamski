@@ -45,7 +45,7 @@ boot_workerd() {
     UP=1
   fi
 }
-restart_workerd() {
+restart_runtime() {
   kill "$WPID" 2>/dev/null || true
   wait_down 40 || true
   boot_workerd
@@ -63,6 +63,7 @@ else
 fi
 JAR="$WORK/cookies.txt"
 # shellcheck disable=SC1091
+RUNTIME_LABEL="workerd"
 source "$APP_ROOT/smoke/workerd-checks.sh"
 echo "workerd smoke: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

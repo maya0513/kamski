@@ -17,6 +17,6 @@ status_is 404 /app/unknown
 body_has "404 — no such hall" /app/unknown
 body_has '"name":"Willow Hall"' /api/halls
 status_is 401 /api/bookings
-restart_workerd
+restart_runtime
 status_is 200 /app/halls
 body_has '"name":"Willow Hall"' /api/halls

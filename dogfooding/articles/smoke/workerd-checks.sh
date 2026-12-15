@@ -52,7 +52,7 @@ body_has "見つかりません" /ja/no-such-page
 status_is 302 "/search?q=%20river%20"
 status_is 301 /home
 status_is 301 /feed
-restart_workerd
+restart_runtime
 status_is 200 /
 body_has "Field Notes" /
 status_is 200 /articles

@@ -34,7 +34,7 @@ THIRD="$(status_generated_at)"
 [ -n "$THIRD" ] && [ "$THIRD" != "$FIRST" ]
 report $? "cache invalidation regenerates the status page ($FIRST -> $THIRD)"
 
-restart_celld
+restart_runtime
 curl -s -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-admin"'
 report $? "D1 session survives the celld restart"
 AFTER_RESTART="$(status_generated_at)"

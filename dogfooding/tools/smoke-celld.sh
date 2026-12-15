@@ -72,7 +72,7 @@ boot_celld() {
     UP=1
   fi
 }
-restart_celld() {
+restart_runtime() {
   kill "$CPID" 2>/dev/null || true
   sleep 1
   pkill -f "$CELLD_BIN dev $CONFIG" 2>/dev/null || true
@@ -93,7 +93,8 @@ fi
 JAR="$WORK/cookies.txt"
 if [ -f "$APP_ROOT/smoke/celld-checks.sh" ]; then
   # shellcheck disable=SC1091
-  source "$APP_ROOT/smoke/celld-checks.sh"
+  RUNTIME_LABEL="celld"
+source "$APP_ROOT/smoke/celld-checks.sh"
 else
   status_is 200 /
 fi

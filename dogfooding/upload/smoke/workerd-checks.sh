@@ -70,7 +70,7 @@ HUGE_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -b "$JAR" \
   -F "photo=@$WORK/huge.png;type=image/png")"
 [ "$HUGE_CODE" = "413" ]
 report $? "a body over the framework limit -> 413 (got $HUGE_CODE)"
-restart_workerd
+restart_runtime
 curl -s -b "$JAR" --max-time 15 "$BASE/api/me" | grep -qF '"id":"u-mina"'
 report $? "D1 session survives the workerd restart"
 LOGOUT_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -b "$JAR" -c "$JAR" \

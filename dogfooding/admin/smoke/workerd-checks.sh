@@ -51,7 +51,7 @@ THIRD="$(status_generated_at)"
 [ -n "$THIRD" ] && [ "$THIRD" != "$FIRST" ]
 report $? "cache invalidation regenerates the status page ($FIRST -> $THIRD)"
 
-restart_workerd
+restart_runtime
 curl -s -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-admin"'
 report $? "D1 session survives the workerd restart"
 ADMIN_CODE="$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$BASE/admin")"
