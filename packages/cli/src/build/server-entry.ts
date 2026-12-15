@@ -73,7 +73,6 @@ function frameworkImportLines(
     ...(feedsFiles.length > 0 ? ["  assertFeedDefinition,", "  renderFeed,"] : []),
     ...(args.endpointsFiles.length > 0 ? ["  assertNoEndpointConflicts,"] : []),
     ...(hasServerFile ? ["  assertServerDeclaration,"] : []),
-    "  alternatesForPath,",
     "  assertLayoutDeclaration,",
     "  assertRouteModuleDeclarations,",
     "  cacheKeyFor,",
@@ -83,7 +82,6 @@ function frameworkImportLines(
     "  generateCspNonce,",
     "  layoutElement,",
     "  layoutPatternsFor,",
-    "  localizePath,",
     "  normalizePageCache,",
     "  pageMessageText,",
     "  renderPageResolved,",
@@ -93,12 +91,10 @@ function frameworkImportLines(
     ...(modules.some((mod) => mod.markdown !== true) ? ["  routeModule,"] : []),
     "  requestMayUseCache,",
     "  resolveLoadOutcome,",
-    "  splitLocalePath,",
     "  triggerToString,",
     "  type ExpandedPath,",
     "  type IslandInfo,",
     "  type KamskiConfig,",
-    "  type LocaleAlternate,",
     "  type LayoutProps,",
     "  type LoadingProps,",
     "  type LoadFunction,",
@@ -118,6 +114,7 @@ function frameworkImportLines(
     "  type RuntimeStreamResult,",
     `} from ${JSON.stringify(args.frameworkInternal)};`,
     'import type { PageCacheStore } from "@kamski-js/stores";',
+    'import { alternatesForPath, localizePath, splitLocalePath, type LocaleAlternate } from "@kamski-js/i18n";',
     ...(hasServerFile
       ? [
           args.dev === true

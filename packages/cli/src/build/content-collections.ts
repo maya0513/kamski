@@ -18,7 +18,7 @@ import {
   assertCollectionsModule,
   type CollectionsDefinition,
 } from "@kamski-js/content/internal";
-import type { ResolvedI18nConfig } from "@kamski-js/frontend/internal/build";
+import type { ResolvedI18nConfig } from "@kamski-js/i18n";
 import type {
   parseFrontmatter as parseFrontmatterType,
   renderMarkdown as renderMarkdownType,

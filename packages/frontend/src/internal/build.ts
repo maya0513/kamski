@@ -69,15 +69,6 @@ export type {
   RequestSnapshot,
   ResponseSnapshot,
 } from "@kamski-js/core";
-export {
-  alternateHrefs,
-  alternatesForPath,
-  localizePath,
-  splitLocalePath,
-  validateI18nConfig,
-  type LocaleAlternate,
-  type ResolvedI18nConfig,
-} from "../i18n/config.ts";
 export { assertNoEndpointConflicts, layoutPatternsFor } from "../routing/router.ts";
 export {
   headersFileRules,

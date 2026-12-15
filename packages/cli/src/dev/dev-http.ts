@@ -19,7 +19,7 @@ import {
   textResponse,
   withHooks,
 } from "@kamski-js/frontend/internal/dev";
-import { splitLocalePath } from "@kamski-js/frontend/internal/build";
+import { splitLocalePath } from "@kamski-js/i18n";
 
 import {
   devAssetsResponse,

@@ -19,10 +19,6 @@
       "import": "./dist/client/client.js",
       "types": "./dist/client/client.d.ts"
     },
-    "./i18n": {
-      "import": "./dist/i18n.js",
-      "types": "./dist/i18n.d.ts"
-    },
     "./node": {
       "import": "./dist/server/node.js",
       "types": "./dist/server/node.d.ts"
@@ -47,10 +43,6 @@
       "import": "./dist/internal/dev.js",
       "types": "./dist/internal/dev.d.ts"
     },
-    "./internal/i18n": {
-      "import": "./dist/internal/i18n.js",
-      "types": "./dist/internal/i18n.d.ts"
-    },
     "./internal/markdown": {
       "import": "./dist/internal/markdown.js",
       "types": "./dist/internal/markdown.d.ts"
@@ -69,6 +61,7 @@
   },
   "dependencies": {
     "@kamski-js/core": "workspace:*",
+    "@kamski-js/i18n": "workspace:*",
     "@kamski-js/stores": "workspace:*",
     "@kamski-js/validation": "workspace:*",
     "marked": "^18.4.1",

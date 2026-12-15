@@ -6,7 +6,7 @@ import { effectiveNavigation, navigationSpread, type NavigationKind } from "./na
 import { contentSecurityPolicy, generateCspNonce } from "./csp.ts";
 import { htmlHeaders, redirectHeaders, textHeaders } from "./security-headers.ts";
 import type { RuntimeRendered, RuntimeRenderResult } from "./runtime-result.ts";
-import { alternateHrefs, localizePath, splitLocalePath } from "../i18n/config.ts";
+import { alternateHrefs, localizePath, splitLocalePath } from "@kamski-js/i18n";
 
 export interface PageResponseOptions {
   config: KamskiConfig;

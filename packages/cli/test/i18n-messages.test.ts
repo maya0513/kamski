@@ -8,7 +8,8 @@ import {
   i18nModuleSource,
   unusedMessageNotes,
 } from "../src/build/i18n-messages.ts";
-import { resolveConfig, validateI18nConfig } from "@kamski-js/frontend/internal";
+import { resolveConfig } from "@kamski-js/frontend/internal";
+import { validateI18nConfig } from "@kamski-js/i18n";
 
 const config = validateI18nConfig({ locales: ["en", "ja"] }, "en");
 

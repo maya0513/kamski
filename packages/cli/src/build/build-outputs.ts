@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import type { BackendInputs } from "./backend-inputs.ts";
+import { alternateHrefs } from "@kamski-js/i18n";
 import {
-  alternateHrefs,
   type buildRouteManifest,
   type FeedOutput,
   type KamskiConfig,

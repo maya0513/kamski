@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { validateI18nConfig, type ResolvedI18nConfig } from "../src/i18n/config.ts";
-import { formatIcuMessage, parseIcuMessage } from "../src/i18n/icu.ts";
+import { validateI18nConfig, type ResolvedI18nConfig } from "../src/config.ts";
+import { formatIcuMessage, parseIcuMessage } from "../src/icu.ts";
 import {
   assertMessageDictionary,
   checkDictionaries,
   createTranslator,
   formatSimpleMessage,
-} from "../src/i18n/message.ts";
+} from "../src/message.ts";
 
 const base: ResolvedI18nConfig = validateI18nConfig(
   {

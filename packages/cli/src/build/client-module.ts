@@ -41,7 +41,7 @@ export function clientModuleSource(args: {
       "// kamski build が生成する型付きクライアント。手で編集しないこと。",
       'import { createApiClient, type ApiCallErrors, type ApiCallEvents, type ApiCallInput, type ApiCallOutput, type ApiCallStreamError, type ApiClient, type ApiClientOptions } from "@kamski-js/frontend/client";',
       ...(validation?.messageFormat === "icu"
-        ? ['import { formatIcuMessage } from "@kamski-js/frontend/i18n";']
+        ? ['import { formatIcuMessage } from "@kamski-js/i18n";']
         : []),
     ];
   for (const [i, ep] of args.endpoints.entries()) {

@@ -1,7 +1,7 @@
 import type { IslandInstance } from "../render/island.ts";
 import type { RenderedPage } from "../render/render.ts";
 import type { PageMeta } from "./manifest.ts";
-import type { LocaleAlternate } from "../i18n/config.ts";
+import type { LocaleAlternate } from "@kamski-js/i18n";
 import type { NavigationKind } from "./navigation.ts";
 
 export interface RuntimeRendered {

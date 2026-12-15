@@ -12,8 +12,9 @@ import {
   assertMessageDictionary,
   checkDictionaries,
   type MessageDictionaries,
-} from "@kamski-js/frontend/internal/i18n";
-import type { KamskiConfig, ResolvedI18nConfig } from "@kamski-js/frontend/internal/build";
+} from "@kamski-js/i18n/internal";
+import type { KamskiConfig } from "@kamski-js/frontend/internal/build";
+import type { ResolvedI18nConfig } from "@kamski-js/i18n";
 
 export function i18nModuleSource(args: {
   config: ResolvedI18nConfig;
@@ -23,8 +24,8 @@ export function i18nModuleSource(args: {
   const keyUnion = keys.length === 0 ? "never" : keys.map((key) => JSON.stringify(key)).join(" | ");
   const localeUnion = args.config.locales.map((locale) => JSON.stringify(locale)).join(" | ");
   return [
-    'import { createFormatters, createTranslator, localizePath, splitLocalePath } from "@kamski-js/frontend/i18n";',
-    'import type { LocaleFormatters, MessageValues, ResolvedI18nConfig } from "@kamski-js/frontend/i18n";',
+    'import { createFormatters, createTranslator, localizePath, splitLocalePath } from "@kamski-js/i18n";',
+    'import type { LocaleFormatters, MessageValues, ResolvedI18nConfig } from "@kamski-js/i18n";',
     "",
     `export type Locale = ${localeUnion};`,
     `export type MessageKey = ${keyUnion};`,

@@ -301,7 +301,7 @@ describe("clientModuleSource declarations reaching the client", () => {
         messages: { en: { string_too_short: "{field} is too short" } },
       },
     });
-    expect(source).toContain('import { formatIcuMessage } from "@kamski-js/frontend/i18n";');
+    expect(source).toContain('import { formatIcuMessage } from "@kamski-js/i18n";');
     expect(source).toContain(
       "format: (locale, template, params) => formatIcuMessage(locale, template, params),",
     );

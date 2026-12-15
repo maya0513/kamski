@@ -10,7 +10,7 @@ import {
 import { createRouter, type Router } from "./router.ts";
 import type { RuntimeRenderResult } from "./runtime-result.ts";
 import { withHooks } from "./with-hooks.ts";
-import { splitLocalePath } from "../i18n/config.ts";
+import { splitLocalePath } from "@kamski-js/i18n";
 import type { StaticHeaderRule } from "./security-headers.ts";
 
 export type {

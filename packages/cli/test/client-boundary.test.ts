@@ -55,7 +55,7 @@ describe("assertClientImport", () => {
       check("@kamski-js/frontend");
     }).not.toThrow();
     expect(() => {
-      check("@kamski-js/frontend/i18n");
+      check("@kamski-js/i18n");
     }).not.toThrow();
     expect(() => {
       check("@kamski-js/core");

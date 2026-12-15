@@ -67,6 +67,7 @@ export interface FrameworkEntries {
   coreInternal: string;
   coreNode: string;
   i18n: string;
+  i18nInternal: string;
   images: string;
   internal: string;
   internalContent: string;
@@ -114,7 +115,8 @@ export function frameworkEntries(start: string = import.meta.dirname): Framework
     coreIndex: coreEntryFile(start, "index"),
     coreInternal: coreEntryFile(start, "internal"),
     coreNode: coreEntryFile(start, "node"),
-    i18n: entryFile(here, ["i18n"]),
+    i18n: packageEntryFile(start, "i18n", "index"),
+    i18nInternal: packageEntryFile(start, "i18n", "internal"),
     images: entryFile(here, ["images"]),
     index: entryFile(here, ["index"]),
     internal: entryFile(here, ["internal"]),
@@ -148,7 +150,8 @@ export function frameworkAlias(
   const alias: FrameworkAlias[] = [
     { find: "@kamski-js/frontend/client", replacement: clientEntry },
     { find: /^@kamski-js\/content$/u, replacement: framework.content },
-    { find: /^@kamski-js\/frontend\/i18n$/u, replacement: framework.i18n },
+    { find: /^@kamski-js\/i18n\/internal$/u, replacement: framework.i18nInternal },
+    { find: /^@kamski-js\/i18n$/u, replacement: framework.i18n },
     { find: /^@kamski-js\/frontend\/images$/u, replacement: framework.images },
     { find: /^@kamski-js\/frontend\/node$/u, replacement: framework.node },
     { find: /^@kamski-js\/frontend\/testing$/u, replacement: framework.testing },

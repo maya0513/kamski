@@ -7,7 +7,7 @@ import {
   validateI18nConfig,
   type I18nConfig,
   type ResolvedI18nConfig,
-} from "./i18n/config.ts";
+} from "@kamski-js/i18n";
 
 export interface KamskiConfig {
   routesDir: string;

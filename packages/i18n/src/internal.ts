@@ -3,4 +3,4 @@ export {
   checkDictionaries,
   createTranslator,
   type MessageDictionaries,
-} from "../i18n/message.ts";
+} from "./message.ts";

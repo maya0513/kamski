@@ -1,4 +1,5 @@
 export {
+  alternateHrefs,
   alternatesForPath,
   canonicalLocaleTag,
   localePrefix,
@@ -12,7 +13,7 @@ export {
   type MissingContentPolicy,
   type MissingTranslationPolicy,
   type ResolvedI18nConfig,
-} from "./i18n/config.ts";
+} from "./config.ts";
 export {
   createFormatters,
   formatCurrency,
@@ -22,8 +23,8 @@ export {
   formatPercent,
   formatRelativeTime,
   type LocaleFormatters,
-} from "./i18n/format.ts";
-export { formatIcuMessage, parseIcuMessage } from "./i18n/icu.ts";
+} from "./format.ts";
+export { formatIcuMessage, parseIcuMessage } from "./icu.ts";
 export {
   assertMessageDictionary,
   checkDictionaries,
@@ -33,4 +34,4 @@ export {
   type MessageDictionary,
   type MessageValues,
   type Translator,
-} from "./i18n/message.ts";
+} from "./message.ts";

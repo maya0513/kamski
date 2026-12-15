@@ -1,6 +1,6 @@
 import type { ReadonlyCtx } from "./routing/load.ts";
 import { escapeXml } from "./xml.ts";
-import { localizePath, type ResolvedI18nConfig } from "./i18n/config.ts";
+import { localizePath, type ResolvedI18nConfig } from "@kamski-js/i18n";
 
 export interface FeedOutput {
   path: string;

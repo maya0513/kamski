@@ -8,7 +8,7 @@ import {
   type FeedDeclaration,
   type FeedDefinition,
 } from "../src/feed.ts";
-import { validateI18nConfig } from "../src/i18n/config.ts";
+import { validateI18nConfig } from "@kamski-js/i18n";
 
 const declaration: FeedDeclaration = {
   description: "posts about kamski",
