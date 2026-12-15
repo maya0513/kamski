@@ -128,6 +128,8 @@ export default defineConfig({
   },
   test: {
     globalSetup: ["./test/global-setup.ts"],
+    // アプリビルドのキャッシュがワーカーに残るため、ファイルごとに分離する。
+    isolate: true,
     // 実行時コードを持たないファイルだけを除外する（barrel、型のみ、プロセスエントリのシム）。
     coverage: sharedCoverage(
       ["src/**/*.ts", "src/**/*.tsx"],
