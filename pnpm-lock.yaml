@@ -527,9 +527,15 @@ importers:
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../../packages/backend
+      '@kamski-js/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       '@kamski-js/frontend':
         specifier: workspace:*
         version: link:../../packages/frontend
+      '@kamski-js/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@kamski-js/stores':
         specifier: workspace:*
         version: link:../../packages/stores
