@@ -1,5 +1,3 @@
-import { createMemorySessionStore } from "@kamski-js/stores";
-import { defineDeferredSessionManager } from "@kamski-js/auth";
 import { lookupEnv, resolveSecret } from "@kamski-js/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { users } from "../server/data.ts";
@@ -12,6 +10,7 @@ import {
 } from "../server/passwords.ts";
 import { sessionSecretSpec } from "../server/secrets.ts";
 import { call, makeApp } from "./helpers.ts";
+import { cookieRequest, makeDeferred, testSessionSecretSpec } from "./auth-helpers.ts";
 
 describe("bound worker env at createCtx", () => {
   it("requires SESSION_SECRET, then binds it and the demo password overrides", async () => {
@@ -26,8 +25,6 @@ describe("bound worker env at createCtx", () => {
     expect(await ctx.verifyPassword(user, "harbor-light")).toBe(false);
   });
 });
-
-const spec = { developmentDefault: "development-test-secret-0123456789", name: "SESSION_SECRET" };
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -50,30 +47,30 @@ describe("lookupEnv and resolveSecret", () => {
       production: true,
       value: "worker-secret-value-that-is-long-enough",
     });
-    expect(resolveSecret(spec, env)).toBe("worker-secret-value-that-is-long-enough");
+    expect(resolveSecret(testSessionSecretSpec, env)).toBe("worker-secret-value-that-is-long-enough");
   });
 
   it("requires the secret in a bound worker env", () => {
-    expect(() => resolveSecret(spec, {})).toThrow("SESSION_SECRET must be set in production");
-    expect(() => resolveSecret(spec, { SESSION_SECRET: "" })).toThrow(
+    expect(() => resolveSecret(testSessionSecretSpec, {})).toThrow("SESSION_SECRET must be set in production");
+    expect(() => resolveSecret(testSessionSecretSpec, { SESSION_SECRET: "" })).toThrow(
       "SESSION_SECRET must be set in production",
     );
-    expect(() => resolveSecret(spec, { SESSION_SECRET: 42 })).toThrow(
+    expect(() => resolveSecret(testSessionSecretSpec, { SESSION_SECRET: 42 })).toThrow(
       "SESSION_SECRET must be set in production",
     );
-    expect(() => resolveSecret(spec, null)).toThrow("SESSION_SECRET must be set in production");
-    expect(() => resolveSecret(spec, "env")).toThrow("SESSION_SECRET must be set in production");
+    expect(() => resolveSecret(testSessionSecretSpec, null)).toThrow("SESSION_SECRET must be set in production");
+    expect(() => resolveSecret(testSessionSecretSpec, "env")).toThrow("SESSION_SECRET must be set in production");
   });
 
   it("reads a value from the process env on Node", () => {
     vi.stubEnv("SESSION_SECRET", "process-secret-value-that-is-long-enough");
-    expect(resolveSecret(spec, undefined)).toBe("process-secret-value-that-is-long-enough");
+    expect(resolveSecret(testSessionSecretSpec, undefined)).toBe("process-secret-value-that-is-long-enough");
   });
 
   it("uses the development default on Node outside production", () => {
     vi.stubEnv("SESSION_SECRET", "");
     vi.stubEnv("NODE_ENV", "development");
-    expect(resolveSecret(spec, undefined)).toBe(spec.developmentDefault);
+    expect(resolveSecret(testSessionSecretSpec, undefined)).toBe(testSessionSecretSpec.developmentDefault);
     expect(lookupEnv("SESSION_SECRET", undefined)).toEqual({
       production: false,
       value: undefined,
@@ -83,7 +80,7 @@ describe("lookupEnv and resolveSecret", () => {
   it("requires the secret on Node in production", () => {
     vi.stubEnv("SESSION_SECRET", "");
     vi.stubEnv("NODE_ENV", "production");
-    expect(() => resolveSecret(spec, undefined)).toThrow(
+    expect(() => resolveSecret(testSessionSecretSpec, undefined)).toThrow(
       "SESSION_SECRET must be set in production",
     );
   });
@@ -93,14 +90,14 @@ describe("lookupEnv and resolveSecret", () => {
     const original = holder.process;
     holder.process = undefined;
     try {
-      expect(resolveSecret(spec, undefined)).toBe(spec.developmentDefault);
+      expect(resolveSecret(testSessionSecretSpec, undefined)).toBe(testSessionSecretSpec.developmentDefault);
     } finally {
       holder.process = original;
     }
   });
 
   it("rejects secrets shorter than 32 bytes from every source", () => {
-    expect(() => resolveSecret(spec, { SESSION_SECRET: "short" })).toThrow(
+    expect(() => resolveSecret(testSessionSecretSpec, { SESSION_SECRET: "short" })).toThrow(
       "SESSION_SECRET must be at least 32 bytes",
     );
     vi.stubEnv("SESSION_SECRET", "");
@@ -110,22 +107,6 @@ describe("lookupEnv and resolveSecret", () => {
     ).toThrow("SESSION_SECRET must be at least 32 bytes");
   });
 });
-
-function makeDeferred() {
-  return defineDeferredSessionManager<{ name: string }>({
-    cookieName: "test_session",
-    secret: spec,
-    slidingExpiration: undefined,
-    store: createMemorySessionStore<{ name: string }>(),
-    ttlSeconds: 3600,
-  });
-}
-
-function cookieRequest(cookie: string): Request {
-  const request = new Request("http://localhost/");
-  request.headers.set("cookie", cookie);
-  return request;
-}
 
 describe("defineDeferredSessionManager", () => {
   it("creates the manager lazily with the development default on Node", async () => {

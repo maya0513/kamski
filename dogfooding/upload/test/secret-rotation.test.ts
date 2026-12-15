@@ -2,24 +2,17 @@ import { createMemorySessionStore } from "@kamski-js/stores";
 import { createSessionManager, defineDeferredSessionManager } from "@kamski-js/auth";
 import { resolvePreviousSecrets } from "@kamski-js/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
-const spec = { developmentDefault: "development-test-secret-0123456789", name: "SESSION_SECRET" };
+import { cookieRequest, testSessionSecretSpec } from "./auth-helpers.ts";
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-function cookieRequest(cookie: string): Request {
-  const request = new Request("http://localhost/");
-  request.headers.set("cookie", cookie);
-  return request;
-}
-
 describe("resolvePreviousSecrets", () => {
-  const rotating = { ...spec, previousName: "SESSION_SECRET_PREVIOUS" };
+  const rotating = { ...testSessionSecretSpec, previousName: "SESSION_SECRET_PREVIOUS" };
 
   it("returns no previous secret when rotation is not declared or not set", () => {
-    expect(resolvePreviousSecrets(spec, {})).toEqual([]);
+    expect(resolvePreviousSecrets(testSessionSecretSpec, {})).toEqual([]);
     expect(resolvePreviousSecrets(rotating, {})).toEqual([]);
     vi.stubEnv("SESSION_SECRET_PREVIOUS", "");
     expect(resolvePreviousSecrets(rotating, undefined)).toEqual([]);
