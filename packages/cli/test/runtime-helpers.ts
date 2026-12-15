@@ -1,8 +1,12 @@
 import { h } from "preact";
 import { renderPage } from "@kamski-js/frontend/internal";
-import { createRuntimeHelpers } from "../../../test/runtime-helpers.ts";
+import { createRuntimeHelpers, type RuntimeHelpers } from "../../../test/runtime-helpers.ts";
 
-export const { fakeEntry, noStatic, rendered } = createRuntimeHelpers({
+const helpers = createRuntimeHelpers({
   renderMain: (html) => renderPage(h("main", null, html)),
 });
+
+export const fakeEntry: RuntimeHelpers["fakeEntry"] = helpers.fakeEntry;
+export const noStatic: RuntimeHelpers["noStatic"] = helpers.noStatic;
+export const rendered: RuntimeHelpers["rendered"] = helpers.rendered;
 export type { RenderedPage } from "../../../test/runtime-helpers.ts";
