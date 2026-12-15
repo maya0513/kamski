@@ -51,7 +51,7 @@ export interface ServerEntryModule {
     config: KamskiConfig,
   ): Promise<RuntimeRenderResult>;
   executeBackend(request: Request): Promise<Response | null>;
-  executeSocket?(request: Request, transport: SocketTransport): Promise<boolean>;
+  executeSocket?: ((request: Request, transport: SocketTransport) => Promise<boolean>) | undefined;
   getCtx?(): Promise<unknown>;
   renderFeeds(config: KamskiConfig): Promise<FeedOutput[]>;
   enumerateStaticPaths(config: KamskiConfig): Promise<Record<string, ExpandedPath[]>>;

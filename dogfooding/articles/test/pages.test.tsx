@@ -237,3 +237,11 @@ describe("japanese pages", () => {
     expect(layout).toContain('href="/ja/search"');
   });
 });
+
+import OfflinePage from "../routes/offline.tsx";
+
+describe("offline page", () => {
+  it("explains the offline fallback", () => {
+    expect(renderPage(<OfflinePage />)).toContain("You are offline");
+  });
+});

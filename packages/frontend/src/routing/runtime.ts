@@ -40,7 +40,7 @@ export interface RuntimeEntry {
     config: KamskiConfig,
   ): Promise<RuntimeRenderResult>;
   executeBackend(request: Request): Promise<Response | null>;
-  executeSocket?(request: Request, transport: SocketTransport): Promise<boolean>;
+  executeSocket?: ((request: Request, transport: SocketTransport) => Promise<boolean>) | undefined;
   getCtx?(): Promise<unknown>;
   middleware: Middleware | null;
   bindEnv?(env: unknown): void;

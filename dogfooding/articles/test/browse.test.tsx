@@ -219,10 +219,12 @@ describe("search page", () => {
     expect(props.results.map((article) => article.id)).toEqual([
       "reading-a-riverbank",
       "gravel-bars-after-the-flood",
+      "the-old-hedgerow",
+      "walking-the-ridge-line",
     ]);
     const html = renderToString(<SearchPage {...props} params={{}} pathname="/" />);
     expect(html).toContain("<h1>Search</h1>");
-    expect(html).toContain("2 articles match");
+    expect(html).toContain("4 articles match");
     expect(html).toContain("Reading a riverbank");
   });
 
@@ -265,7 +267,7 @@ describe("search page", () => {
       searchLoad(
         loadContext(
           {},
-          { locale: "en" as const, request: new Request("http://localhost/search?q=volcano") },
+          { locale: "en" as const, request: new Request("http://localhost/search?q=glacier") },
         ),
       ),
     );

@@ -108,7 +108,7 @@ export function searchArticles(query: string, locale: Locale = "en"): Article[] 
   const byAuthor = sortedArticles(locale).filter(
     (article) =>
       !seen.has(article.id) &&
-      (authorNames.get(article.data.author.id) ?? "")
+      (authorNames.get(article.data.author.id) as string)
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
