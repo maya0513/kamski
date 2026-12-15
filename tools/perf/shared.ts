@@ -103,7 +103,7 @@ export function startApp(app: string, command: "dev" | "start", port: number): R
 }
 
 export function assertBuilt(app: string): void {
-  const manifest = join(rootDir, "dogfooding", app, ".kamski", "build-manifest.json");
+  const manifest = join(rootDir, "dogfooding", app, ".kamski", "internal", "build-manifest.json");
   if (!existsSync(manifest)) {
     throw new Error(
       `${app} has no usable build output; run kamski build in dogfooding/${app} first ` +
