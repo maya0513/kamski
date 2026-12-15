@@ -3,6 +3,7 @@ import {
   createDispatcher,
   createMemoryRateLimitStore,
   defineLoginEndpoint,
+  type RateLimitStore,
   setClientIp,
   defineLogoutEndpoint,
   defineRoleRequirement,
@@ -14,6 +15,7 @@ import { cookiePair, manager, type SessionData } from "./session-helpers.ts";
 
 interface Ctx {
   events: string[];
+  rateLimitStore: RateLimitStore;
 }
 
 function route(endpoint: Endpoint) {
@@ -37,7 +39,7 @@ function loginRequest(email: string, password: string): Request {
 describe("defineLoginEndpoint", () => {
   it("creates a session for the authenticated principal and reports failure otherwise", async () => {
     const sessions = manager(),
-      ctx: Ctx = { events: [] },
+      ctx: Ctx = { events: [], rateLimitStore: createMemoryRateLimitStore() },
       endpoint = defineLoginEndpoint({
         authenticate: ({ email, password }, context: Readonly<Ctx>) => {
           context.events.push(`authenticate:${email}`);
@@ -77,7 +79,7 @@ describe("defineLoginEndpoint", () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(0);
     try {
       const sessions = manager(),
-        ctx: Ctx = { events: [] },
+        ctx: Ctx = { events: [], rateLimitStore: createMemoryRateLimitStore() },
         endpoint = defineLoginEndpoint({
           authenticate: ({ email, password }, context: Readonly<Ctx>) => {
             context.events.push(`authenticate:${email}`);
@@ -93,7 +95,7 @@ describe("defineLoginEndpoint", () => {
           present: (principal) => ({ name: principal.name }),
           rateLimit: {
             limit: 2,
-            store: createMemoryRateLimitStore(),
+            store: (context: Readonly<Ctx>) => context.rateLimitStore,
             windowSeconds: 900,
           },
           session: (principal): SessionData => ({ userId: principal.id }),
@@ -137,7 +139,10 @@ describe("defineLoginEndpoint", () => {
         session: (principal): SessionData => ({ userId: principal.id }),
         sessions,
       }),
-      ipHandler = createDispatcher([route(byIp)], { events: [] } satisfies Ctx),
+      ipHandler = createDispatcher([route(byIp)], {
+        events: [],
+        rateLimitStore: createMemoryRateLimitStore(),
+      } satisfies Ctx),
       first = loginRequest("mina@example.com", "wrong"),
       second = loginRequest("ren@example.com", "correct");
     setClientIp(first, "203.0.113.7");
@@ -158,7 +163,10 @@ describe("defineLoginEndpoint", () => {
         session: (principal): SessionData => ({ userId: principal.id }),
         sessions,
       }),
-      customHandler = createDispatcher([route(custom)], { events: [] } satisfies Ctx);
+      customHandler = createDispatcher([route(custom)], {
+        events: [],
+        rateLimitStore: createMemoryRateLimitStore(),
+      } satisfies Ctx);
     expect((await customHandler(loginRequest("mina@example.com", "wrong"))).status).toBe(401);
     expect((await customHandler(loginRequest("ren@example.com", "correct"))).status).toBe(429);
     expect((await customHandler(loginRequest("ren@other.example", "correct"))).status).toBe(200);
@@ -181,7 +189,7 @@ describe("defineLogoutEndpoint", () => {
   it("destroys the session after the app hook", async () => {
     const sessions = manager(),
       sessionRequirement = sessions.sessionRequirement(),
-      ctx: Ctx = { events: [] },
+      ctx: Ctx = { events: [], rateLimitStore: createMemoryRateLimitStore() },
       endpoint = defineLogoutEndpoint({
         csrfRequirement: sessions.csrfRequirement(sessionRequirement),
         onLogout: (session, context: Readonly<Ctx>) => {

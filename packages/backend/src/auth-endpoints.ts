@@ -66,19 +66,15 @@ export type LoginEndpointErrors<Rate> =
     : { 401: typeof invalidCredentialsSchema };
 
 export function defineLoginEndpoint<Ctx, Principal, SessionData, Output>(
-  options: LoginEndpointOptions<Ctx, Principal, SessionData, Output>,
-): Endpoint<LoginInputSpec, Output, LoginEndpointErrors<undefined>>;
-export function defineLoginEndpoint<
-  Ctx,
-  Principal,
-  SessionData,
-  Output,
-  Rate extends LoginRateLimit<Ctx>,
->(
-  options: LoginEndpointOptions<Ctx, Principal, SessionData, Output, Rate> & {
-    rateLimit: Rate;
+  options: LoginEndpointOptions<Ctx, Principal, SessionData, Output> & {
+    rateLimit?: undefined;
   },
-): Endpoint<LoginInputSpec, Output, LoginEndpointErrors<Rate>>;
+): Endpoint<LoginInputSpec, Output, LoginEndpointErrors<undefined>>;
+export function defineLoginEndpoint<Ctx, Principal, SessionData, Output>(
+  options: LoginEndpointOptions<Ctx, Principal, SessionData, Output, LoginRateLimit<Ctx>> & {
+    rateLimit: LoginRateLimit<Ctx>;
+  },
+): Endpoint<LoginInputSpec, Output, LoginEndpointErrors<LoginRateLimit<Ctx>>>;
 export function defineLoginEndpoint<Ctx, Principal, SessionData, Output>(
   options: LoginEndpointOptions<
     Ctx,
