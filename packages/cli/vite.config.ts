@@ -128,8 +128,6 @@ export default defineConfig({
   },
   test: {
     globalSetup: ["./test/global-setup.ts"],
-    // アプリビルドを多く回すため、ワーカーのヒープ上限を広げる。
-    poolOptions: { forks: { execArgv: ["--max-old-space-size=6144"] } },
     // 実行時コードを持たないファイルだけを除外する（barrel、型のみ、プロセスエントリのシム）。
     coverage: sharedCoverage(
       ["src/**/*.ts", "src/**/*.tsx"],
