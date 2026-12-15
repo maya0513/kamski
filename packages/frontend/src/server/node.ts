@@ -26,22 +26,20 @@ export async function startServer(
         rules: runtimeApp.staticHeaderRules,
       }),
     );
+  const jobs = runtimeApp.entry.jobs ?? null;
+  if (jobs !== null && jobs.schedules.length > 0 && runtimeApp.entry.getCtx === undefined) {
+    throw new Error("this server entry cannot provide the app ctx for scheduled jobs");
+  }
   const server = await listen(handler, {
     ...options,
     lifecycle: options?.lifecycle ?? runtimeApp.entry.lifecycle ?? undefined,
     trustedClientIpHeader: options?.trustedClientIpHeader ?? config.trustedClientIpHeader,
   });
-  const jobs = runtimeApp.entry.jobs ?? null;
   if (jobs === null || jobs.schedules.length === 0) {
     return server;
   }
   const runner = startJobSchedules({
-    ctx: async () => {
-      if (runtimeApp.entry.getCtx === undefined) {
-        throw new Error("this server entry cannot provide the app ctx for scheduled jobs");
-      }
-      return (await runtimeApp.entry.getCtx()) as never;
-    },
+    ctx: async () => (await runtimeApp.entry.getCtx?.()) as never,
     jobs,
   });
   const shutdown = async (): Promise<void> => {

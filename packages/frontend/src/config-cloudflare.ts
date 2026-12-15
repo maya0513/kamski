@@ -67,10 +67,9 @@ export function validateCloudflare(value: unknown): NonNullable<KamskiConfig["cl
       try {
         return assertCronExpression(cron);
       } catch (error) {
-        throw new Error(
-          `kamski config: cloudflare.crons entry is invalid: ${error instanceof Error ? error.message : String(error)}`,
-          { cause: error },
-        );
+        throw new Error(`kamski config: cloudflare.crons entry is invalid: ${String(error)}`, {
+          cause: error,
+        });
       }
     });
     if (new Set(cloudflare.crons).size !== cloudflare.crons.length) {

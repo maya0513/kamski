@@ -1,0 +1,201 @@
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { defineJobs } from "@kamski-js/core";
+import { resolveConfig } from "../src/config.ts";
+import { assertServerDeclaration } from "../src/server-declaration.ts";
+import { writeBuildManifest } from "../src/server/build-manifest.ts";
+import { createWorker } from "../src/server/cloudflare.ts";
+import { startServer } from "../src/server/node.ts";
+import { assertServerEntryModule } from "../src/server/server-entry-module.ts";
+import { fakeEntry } from "./runtime-helpers.ts";
+
+interface Ctx {
+  done: string[];
+}
+
+function workerWithJobs(withCtx: boolean) {
+  const ctx: Ctx = { done: [] },
+    jobs = defineJobs<Ctx>({
+      jobs: {
+        greet: (c, payload: { name: string }) => {
+          c.done.push(payload.name);
+        },
+      },
+      schedules: [{ cron: "0 * * * *", job: "greet", payload: { name: "hourly" } }],
+    }),
+    worker = createWorker({
+      config: resolveConfig({ title: "jobs" }),
+      entry: fakeEntry({
+        ...(withCtx ? { getCtx: async () => ctx } : {}),
+        jobs,
+      }),
+      hasError: false,
+      hasNotfound: false,
+      pages: [],
+    });
+  return { ctx, worker };
+}
+
+describe("worker background handlers", () => {
+  it("runs scheduled and queue jobs through the declared jobs", async () => {
+    const { ctx, worker } = workerWithJobs(true),
+      waits: Promise<unknown>[] = [],
+      execution = {
+        waitUntil: (promise: Promise<unknown>): void => {
+          waits.push(promise);
+        },
+      };
+    await worker.scheduled({ cron: "0 * * * *", scheduledTime: 0 }, {}, execution);
+    const events: string[] = [];
+    await worker.queue(
+      {
+        messages: [
+          {
+            ack: () => events.push("ack"),
+            attempts: 1,
+            body: { id: "1", name: "greet", payload: { name: "queued" } },
+            retry: () => events.push("retry"),
+          },
+        ],
+        queue: "jobs",
+      },
+      {},
+      execution,
+    );
+    expect(ctx.done).toEqual(["hourly", "queued"]);
+    expect(events).toEqual(["ack"]);
+    expect(waits).toHaveLength(2);
+  });
+
+  it("fails loudly without declared jobs or ctx", async () => {
+    const execution = { waitUntil: (): void => {} },
+      bare = createWorker({
+        config: resolveConfig({ title: "bare" }),
+        entry: fakeEntry(),
+        hasError: false,
+        hasNotfound: false,
+        pages: [],
+      });
+    await expect(
+      bare.scheduled({ cron: "0 * * * *", scheduledTime: 0 }, {}, execution),
+    ).rejects.toThrow("no jobs");
+    await expect(bare.queue({ messages: [], queue: "jobs" }, {}, execution)).rejects.toThrow(
+      "no jobs",
+    );
+    const { worker } = workerWithJobs(false);
+    await expect(
+      worker.scheduled({ cron: "0 * * * *", scheduledTime: 0 }, {}, execution),
+    ).rejects.toThrow("cannot provide the app ctx");
+  });
+});
+
+describe("jobs declarations", () => {
+  it("validates server declaration and entry module jobs", () => {
+    const jobs = defineJobs<Ctx>({ jobs: { greet: () => {} } });
+    expect(assertServerDeclaration({ createCtx: () => ({}), jobs }).jobs).toBe(jobs);
+    expect(() => assertServerDeclaration({ createCtx: () => ({}), jobs: {} })).toThrow(
+      "defineJobs",
+    );
+    const entry = {
+      endpointList: [],
+      enumerateStaticPaths: async () => ({}),
+      executeBackend: async () => null,
+      features: { endpointCount: 0, hasLoad: false },
+      hooks: null,
+      islandTriggers: {},
+      jobs,
+      layoutDeclarations: {},
+      middleware: null,
+      openApiDocument: null,
+      pageDeclarations: {},
+      renderAll: async () => [],
+      renderFeeds: async () => [],
+      renderRoute: async () => ({ skipped: true }),
+      renderRuntimeRoute: async () => ({ skipped: true }),
+    };
+    expect(assertServerEntryModule(entry).jobs).toBe(jobs);
+    expect(assertServerEntryModule({ ...entry, health: {}, lifecycle: {} }).health).toEqual({});
+    expect(
+      assertServerEntryModule({ ...entry, health: null, lifecycle: null }).lifecycle,
+    ).toBeNull();
+    expect(() => assertServerEntryModule({ ...entry, health: "nope" })).toThrow(
+      "health must be an object or null",
+    );
+    expect(() => assertServerEntryModule({ ...entry, lifecycle: "nope" })).toThrow(
+      "lifecycle must be an object or null",
+    );
+    expect(assertServerEntryModule({ ...entry, jobs: null }).jobs).toBeNull();
+    expect(() => assertServerEntryModule({ ...entry, jobs: "nope" })).toThrow(
+      "jobs must be an object or null",
+    );
+  });
+});
+
+async function builtRoot(entryLines: string[]): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), "kamski-jobs-"));
+  await writeBuildManifest(root, {
+    config: resolveConfig({ title: "jobs" }),
+    feedPaths: [],
+    hasError: false,
+    hasNotfound: false,
+    pages: [],
+    staticHeaderRules: [],
+  });
+  const serverDir = join(root, ".kamski", "internal", "server");
+  await mkdir(serverDir, { recursive: true });
+  await mkdir(join(root, "dist"), { recursive: true });
+  await writeFile(join(serverDir, "entry-server.js"), entryLines.join("\n"));
+  return root;
+}
+
+const entryBase = [
+  "export const pageDeclarations = {};",
+  "export const layoutDeclarations = {};",
+  "export const endpointList = [];",
+  "export const features = { endpointCount: 0, hasLoad: false };",
+  "export const middleware = null;",
+  "export const hooks = null;",
+  "export const openApiDocument = null;",
+  "export const islandTriggers = {};",
+  "export async function renderAll() { return []; }",
+  "export async function renderRoute() { return { skipped: true }; }",
+  "export async function renderRuntimeRoute() { return { skipped: true }; }",
+  "export async function executeBackend() { return null; }",
+  "export async function renderFeeds() { return []; }",
+  "export async function enumerateStaticPaths() { return {}; }",
+];
+
+describe("node schedule runner wiring", () => {
+  it("starts declared schedules and stops them on shutdown", async () => {
+    const root = await builtRoot([
+      ...entryBase,
+      "export const jobs = { names: ['tick'], schedules: [{ cron: '* * * * *', job: 'tick' }], has: () => true, run: async () => { globalThis.kamskiTicks = (globalThis.kamskiTicks ?? 0) + 1; } };",
+      "export async function getCtx() { return {}; }",
+    ]);
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-12-15T10:59:30Z"));
+      const server = await startServer(root, { port: 0 });
+      expect(server.port).toBeGreaterThan(0);
+      expect(server.shuttingDown).toBe(false);
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect((globalThis as { kamskiTicks?: number }).kamskiTicks).toBeGreaterThanOrEqual(1);
+      const closing = server.close();
+      await vi.advanceTimersByTimeAsync(1000);
+      await closing;
+      expect(server.shuttingDown).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("rejects schedules without a ctx provider", async () => {
+    const root = await builtRoot([
+      ...entryBase,
+      "export const jobs = { names: ['tick'], schedules: [{ cron: '0 * * * *', job: 'tick' }], has: () => true, run: async () => {} };",
+    ]);
+    await expect(startServer(root, { port: 0 })).rejects.toThrow("cannot provide the app ctx");
+  });
+});

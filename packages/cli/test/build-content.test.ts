@@ -87,6 +87,7 @@ describe("buildApp content collections fixture", () => {
   it("reloads collection files and the declaration in dev", async () => {
     const app = await copyFixture("mini-content");
     const server = await startDevServer(app, { port: 0 });
+    expect(server.shuttingDown).toBe(false);
     const base = `http://127.0.0.1:${server.port}`;
     try {
       const first = await fetch(`${base}/posts/hello`);
