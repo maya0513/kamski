@@ -8,6 +8,7 @@ export default defineConfig({
       files: ["src/composite.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
         "no-redeclare": "off",
         "typescript/no-namespace": "off",
       },

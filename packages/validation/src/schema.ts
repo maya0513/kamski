@@ -158,18 +158,19 @@ function matchesStatefulPattern(pattern: RegExp, value: string): boolean {
 export function string(options: StringOptions = {}): Schema<string> {
   const { maxLength, minLength, pattern } = options;
   assertLengthOptions("v.string", minLength, maxLength);
-  const statefulPattern = pattern !== undefined && (pattern.global || pattern.sticky);
+  const statefulPattern = pattern !== undefined && (pattern.global || pattern.sticky),
+    lengthOptions = {
+      maxLength,
+      minLength,
+      tooLong: "string_too_long",
+      tooShort: "string_too_short",
+    } as const;
   return makeSchema(
     (value, path) => {
       if (typeof value !== "string") {
         return failure(path, "not_a_string", { field: fieldName(path) });
       }
-      const length = lengthFailure(path, value.length, {
-        maxLength,
-        minLength,
-        tooLong: "string_too_long",
-        tooShort: "string_too_short",
-      });
+      const length = lengthFailure(path, value.length, lengthOptions);
       if (length !== null) {
         return length;
       }
@@ -285,11 +286,12 @@ export function literal<V extends string | number | boolean>(expected: V): Schem
   if (invalidNumber) {
     throw new Error("v.literal number must be finite");
   }
+  const expectedText = JSON.stringify(expected);
   return makeSchema(
     (value, path) => {
       if (value !== expected) {
         return failure(path, "not_a_literal", {
-          expected: JSON.stringify(expected),
+          expected: expectedText,
           field: fieldName(path),
         });
       }

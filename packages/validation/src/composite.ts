@@ -55,17 +55,18 @@ export function array<S extends Schema<unknown>>(
 ): StandardSchema<SchemaInfer<S>[], SchemaInferInput<S>[]> {
   const { maxLength, minLength } = options;
   assertLengthOptions("v.array", minLength, maxLength);
+  const lengthOptions = {
+    maxLength,
+    minLength,
+    tooLong: "array_too_long",
+    tooShort: "array_too_short",
+  } as const;
   return makeSchema<SchemaInfer<S>[], SchemaInferInput<S>[]>(
     (value, path) => {
       if (!Array.isArray(value)) {
         return failure(path, "not_an_array", { field: fieldName(path) });
       }
-      const length = lengthFailure(path, value.length, {
-        maxLength,
-        minLength,
-        tooLong: "array_too_long",
-        tooShort: "array_too_short",
-      });
+      const length = lengthFailure(path, value.length, lengthOptions);
       if (length !== null) {
         return length;
       }
@@ -143,7 +144,9 @@ export function object<Sh extends Shape>(
     );
   }
   const entries = Object.entries(shape);
-  const description = objectDescription(entries);
+  const keys = entries.map(([key]) => key),
+    subs = entries.map(([, sub]) => sub),
+    description = objectDescription(entries);
   return makeSchema<InferObject<Sh>, InferInputObject<Sh>>((value, path) => {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
       return failure(path, "not_an_object", { field: fieldName(path) });
@@ -152,7 +155,9 @@ export function object<Sh extends Shape>(
       out: Record<string, unknown> = {};
     let issues: Issue[] | null = null;
     const childPath: PathSegment[] = [...path, ""];
-    for (const [key, sub] of entries) {
+    for (let index = 0; index < keys.length; index += 1) {
+      const key = keys[index] as string,
+        sub = subs[index] as Schema<unknown>;
       if (Object.hasOwn(record, key)) {
         childPath[path.length] = key;
         const result = sub.runAt(record[key], childPath);
