@@ -52,6 +52,15 @@ export default defineConfig({
       },
     },
     {
+      // WebSocket frame headers and masking are bit fields, and the frame reader checks each length before it indexes.
+      files: ["src/server/websocket-frame.ts"],
+      rules: {
+        "no-bitwise": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+      },
+    },
+    {
       // 長さを確認済みのセグメントへの添字アクセスが境界に要る。
       files: ["src/routing/match.ts"],
       rules: {

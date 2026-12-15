@@ -9,96 +9,12 @@ export interface UpgradeSocket {
 }
 
 import { isHttpToken } from "../http-token.ts";
+import { encodeFrame, FrameReader, MAX_MESSAGE_BYTES, type Frame } from "./websocket-frame.ts";
 import type { SocketTransport, SocketUpgradeHeaders, SocketUpgradeResult } from "../outputs.ts";
 
 export type WebSocketTransport = SocketTransport;
 
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
-const MAX_MESSAGE_BYTES = 1_048_576;
-
-function encodeFrame(opcode: number, payload: Buffer): Buffer {
-  const first = 128 + opcode;
-  if (payload.length < 126) {
-    return Buffer.concat([Buffer.from([first, payload.length]), payload]);
-  }
-  if (payload.length <= 65_535) {
-    const header = Buffer.alloc(4);
-    header[0] = first;
-    header[1] = 126;
-    header.writeUInt16BE(payload.length, 2);
-    return Buffer.concat([header, payload]);
-  }
-  const header = Buffer.alloc(10);
-  header[0] = first;
-  header[1] = 127;
-  header.writeBigUInt64BE(BigInt(payload.length), 2);
-  return Buffer.concat([header, payload]);
-}
-
-function xorByte(left: number, right: number): number {
-  let result = 0;
-  let place = 1;
-  let a = left;
-  let b = right;
-  for (let bit = 0; bit < 8; bit += 1) {
-    if (a % 2 !== b % 2) {
-      result += place;
-    }
-    a = Math.floor(a / 2);
-    b = Math.floor(b / 2);
-    place *= 2;
-  }
-  return result;
-}
-
-interface Frame {
-  fin: boolean;
-  opcode: number;
-  payload: Buffer;
-  rest: Buffer;
-}
-
-function parseFrame(buffer: Buffer): Frame | null | "invalid" {
-  if (buffer.length < 2) {
-    return null;
-  }
-  const first = buffer.readUInt8(0);
-  const second = buffer.readUInt8(1);
-  const fin = first >= 128;
-  const opcode = first % 16;
-  const masked = second >= 128;
-  let length = second % 128;
-  let offset = 2;
-  if (length === 126) {
-    if (buffer.length < offset + 2) {
-      return null;
-    }
-    length = buffer.readUInt16BE(offset);
-    offset += 2;
-  } else if (length === 127) {
-    if (buffer.length < offset + 8) {
-      return null;
-    }
-    const wide = buffer.readBigUInt64BE(offset);
-    if (wide > BigInt(MAX_MESSAGE_BYTES)) {
-      return "invalid";
-    }
-    length = Number(wide);
-    offset += 8;
-  }
-  if (!masked) {
-    return "invalid";
-  }
-  if (buffer.length < offset + 4 + length) {
-    return null;
-  }
-  const mask = buffer.subarray(offset, offset + 4);
-  const payload = Buffer.from(buffer.subarray(offset + 4, offset + 4 + length));
-  for (let index = 0; index < payload.length; index += 1) {
-    payload[index] = xorByte(payload.readUInt8(index), mask.readUInt8(index % 4));
-  }
-  return { fin, opcode, payload, rest: buffer.subarray(offset + 4 + length) };
-}
 
 export interface PendingWebSocket {
   transport: WebSocketTransport;
@@ -140,11 +56,12 @@ function upgradeHeaderLines(headers: SocketUpgradeHeaders | undefined): string[]
 
 interface PendingState {
   acceptKey: string;
-  buffer: Buffer;
+  reader: FrameReader;
   closed: boolean;
   closeListeners: (() => void)[];
   fragmentBytes: number;
   fragments: Buffer[];
+  inFragment: boolean;
   messageListeners: ((text: string) => void)[];
   open: boolean;
   peerClosed: boolean;
@@ -199,6 +116,28 @@ function pendingTransport(state: PendingState): WebSocketTransport {
   };
 }
 
+function deliverMessage(state: PendingState, transport: WebSocketTransport): void {
+  const bytes = Buffer.concat(state.fragments);
+  state.fragments = [];
+  state.fragmentBytes = 0;
+  state.inFragment = false;
+  const decoded = ((): string | null => {
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      return null;
+    }
+  })();
+  if (decoded === null) {
+    transport.close(1007, "message is not valid UTF-8");
+    return;
+  }
+  const text = decoded;
+  for (const listener of state.messageListeners) {
+    listener(text);
+  }
+}
+
 function handlePendingFrame(
   state: PendingState,
   transport: WebSocketTransport,
@@ -208,42 +147,56 @@ function handlePendingFrame(
     state.socket.write(encodeFrame(10, frame.payload));
     return;
   }
+  if (frame.opcode === 10) {
+    return;
+  }
   if (frame.opcode === 8) {
+    if (frame.payload.length === 1) {
+      transport.close(1002, "protocol error");
+      return;
+    }
     transport.close(1000);
     return;
   }
-  if (frame.opcode === 1 || frame.opcode === 0) {
-    state.fragments.push(frame.payload);
-    state.fragmentBytes += frame.payload.length;
-    if (state.fragmentBytes > MAX_MESSAGE_BYTES) {
-      transport.close(1009, "message too large");
-      return;
-    }
-    if (frame.fin) {
-      const text = Buffer.concat(state.fragments).toString("utf8");
-      state.fragments = [];
-      state.fragmentBytes = 0;
-      for (const listener of state.messageListeners) {
-        listener(text);
-      }
-    }
+  if (frame.opcode === 2) {
+    transport.close(
+      state.inFragment ? 1002 : 1003,
+      state.inFragment ? "protocol error" : "text messages only",
+    );
     return;
   }
-  transport.close(1003, "text messages only");
+  if (frame.opcode === 1 && state.inFragment) {
+    transport.close(1002, "protocol error");
+    return;
+  }
+  if (frame.opcode === 0 && !state.inFragment) {
+    transport.close(1002, "protocol error");
+    return;
+  }
+  state.fragments.push(frame.payload);
+  state.fragmentBytes += frame.payload.length;
+  if (state.fragmentBytes > MAX_MESSAGE_BYTES) {
+    transport.close(1009, "message too large");
+    return;
+  }
+  if (frame.fin) {
+    deliverMessage(state, transport);
+  } else {
+    state.inFragment = true;
+  }
 }
 
 function drainPending(state: PendingState, transport: WebSocketTransport): void {
   for (;;) {
-    const frame = parseFrame(state.buffer);
-    if (frame === null) {
+    const read = state.reader.read();
+    if (read.kind === "incomplete") {
       return;
     }
-    if (frame === "invalid") {
-      transport.close(1002, "protocol error");
+    if (read.kind === "invalid") {
+      transport.close(read.code, read.reason);
       return;
     }
-    state.buffer = frame.rest;
-    handlePendingFrame(state, transport, frame);
+    handlePendingFrame(state, transport, read.frame);
     if (state.closed) {
       return;
     }
@@ -283,7 +236,7 @@ function acceptPending(
     state.socket.end();
     return;
   }
-  if (state.buffer.length > 0) {
+  if (state.reader.buffered > 0) {
     drainPending(state, transport);
   }
 }
@@ -326,13 +279,16 @@ export function prepareWebSocket(
     socket.destroy();
     return null;
   }
+  const reader = new FrameReader();
+  reader.push(head);
   const state: PendingState = {
     acceptKey: createHash("sha1").update(`${key}${GUID}`).digest("base64"),
-    buffer: head,
+    reader,
     closed: false,
     closeListeners: [],
     fragmentBytes: 0,
     fragments: [],
+    inFragment: false,
     messageListeners: [],
     open: false,
     peerClosed: false,
@@ -342,9 +298,15 @@ export function prepareWebSocket(
   };
   const transport = pendingTransport(state);
   socket.on("data", (chunk: Buffer) => {
-    state.buffer = Buffer.concat([state.buffer, chunk]);
+    if (state.closed || state.peerClosed) {
+      return;
+    }
+    state.reader.push(chunk);
     if (state.open) {
       drainPending(state, transport);
+    } else if (state.reader.buffered > MAX_MESSAGE_BYTES + 14) {
+      state.socket.destroy();
+      finishPending(state);
     }
   });
   const peerFinish = (): void => {
