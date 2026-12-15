@@ -57,6 +57,10 @@ describe("serialize/deserialize roundtrip", () => {
     const nullProto: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     nullProto.x = 1;
     expect(roundtrip(nullProto)).toEqual({ x: 1 });
+    const sparse: unknown[] = [];
+    sparse.length = 2;
+    expect(serialize(sparse)).toBe('["arr",0,[null,null]]');
+    expect(roundtrip(sparse)).toEqual([null, null]);
   });
   it("preserves shared references and cycles", () => {
     const shared = { n: 1 },

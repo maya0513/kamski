@@ -57,14 +57,62 @@ function serializeFlatObject(value: unknown, maxDepth: number): string | null {
     return null;
   }
   let out = '["obj",0,[';
-  for (const [index, key] of keys.entries()) {
+  let index = 0;
+  for (const key of keys) {
     const encoded = encodeFlatValue(value[key]);
     if (encoded === null) {
       return null;
     }
     out += `${index === 0 ? "" : ","}[${JSON.stringify(key)},${encoded}]`;
+    index += 1;
   }
   return `${out}]]`;
+}
+
+type EncodeValue = (value: unknown, depth: number) => Encoded;
+
+function encodeArrayItems(value: unknown[], depth: number, encode: EncodeValue): Encoded[] {
+  const items: Encoded[] = [];
+  for (let index = 0; index < value.length; index += 1) {
+    if (index in value) {
+      items[index] = encode(value[index], depth + 1);
+    }
+  }
+  items.length = value.length;
+  return items;
+}
+
+function encodeMapEntries(
+  value: Map<unknown, unknown>,
+  depth: number,
+  encode: EncodeValue,
+): [Encoded, Encoded][] {
+  const entries: [Encoded, Encoded][] = [];
+  for (const entry of value) {
+    entries.push([encode(entry[0], depth + 1), encode(entry[1], depth + 1)]);
+  }
+  return entries;
+}
+
+function encodeSetItems(value: Set<unknown>, depth: number, encode: EncodeValue): Encoded[] {
+  const items: Encoded[] = [];
+  for (const item of value) {
+    items.push(encode(item, depth + 1));
+  }
+  return items;
+}
+
+function encodeObjectEntries(
+  value: Record<string, unknown>,
+  depth: number,
+  encode: EncodeValue,
+): [string, Encoded][] {
+  const keys = Object.keys(value);
+  const entries: [string, Encoded][] = [];
+  for (const key of keys) {
+    entries.push([key, encode(value[key], depth + 1)]);
+  }
+  return entries;
 }
 
 export function serialize(value: unknown, options?: SerializeOptions): string {
@@ -122,27 +170,16 @@ export function serialize(value: unknown, options?: SerializeOptions): string {
     const id = ids.size;
     ids.set(v, id);
     if (Array.isArray(v)) {
-      return ["arr", id, v.map((item) => encode(item, depth + 1))];
+      return ["arr", id, encodeArrayItems(v, depth, encode)];
     }
     if (v instanceof Map) {
-      return [
-        "map",
-        id,
-        [...v.entries()].map((e): [Encoded, Encoded] => [
-          encode(e[0], depth + 1),
-          encode(e[1], depth + 1),
-        ]),
-      ];
+      return ["map", id, encodeMapEntries(v, depth, encode)];
     }
     if (v instanceof Set) {
-      return ["set", id, [...v.values()].map((item) => encode(item, depth + 1))];
+      return ["set", id, encodeSetItems(v, depth, encode)];
     }
     if (isPlainObject(v)) {
-      return [
-        "obj",
-        id,
-        Object.entries(v).map((e): [string, Encoded] => [e[0], encode(e[1], depth + 1)]),
-      ];
+      return ["obj", id, encodeObjectEntries(v, depth, encode)];
     }
     throw new SerializeError(
       `${Object.prototype.toString.call(v)} is not serializable: pass plain data, a Date, a RegExp, a Map, a Set, or a signal`,

@@ -41,10 +41,14 @@ function decodeContainer(node: unknown[], depth: number, ctx: DecodeCtx): unknow
       return found;
     }
     case "arr": {
+      const items = checkedItems(node[2]);
       const arr: unknown[] = [];
+      arr.length = items.length;
       ctx.refs[checkedId(node[1])] = arr;
-      for (const item of checkedItems(node[2])) {
-        arr.push(ctx.decode(item, depth + 1));
+      let index = 0;
+      for (const item of items) {
+        arr[index] = ctx.decode(item, depth + 1);
+        index += 1;
       }
       return arr;
     }
