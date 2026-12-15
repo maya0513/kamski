@@ -61,9 +61,9 @@ const echo = defineEndpoint(
     }),
     path: "/api/echo",
   },
-  (input) => {
-    input.socket.onMessage((message) => {
-      input.socket.send({ room: input.query.room, text: message.text });
+  (input, _ctx, _resolved, socket) => {
+    socket.onMessage((message) => {
+      socket.send({ room: input.query.room, text: message.text });
     });
   },
 );
@@ -121,12 +121,12 @@ describe("socket coverage edges", () => {
         output: socket({ receive: v.string(), send: v.string() }),
         path: "/api/failing",
       },
-      (input) => {
-        input.socket.onMessage(() => {
+      (_input, _ctx, _resolved, socket) => {
+        socket.onMessage(() => {
           throw new Error("listener boom");
         });
-        input.socket.onClose(() => {});
-        input.socket.send(42 as never);
+        socket.onClose(() => {});
+        socket.send(42 as never);
       },
     );
     const errors: unknown[] = [];
@@ -167,8 +167,8 @@ describe("socket coverage edges", () => {
         output: socket({ receive: v.string(), send: v.string() }),
         path: "/api/guarded",
       },
-      (input, _ctx, resolved) => {
-        input.socket.send(resolved[1]);
+      (_input, _ctx, resolved, socket) => {
+        socket.send(resolved[1]);
       },
     );
     const fake = fakeTransport();

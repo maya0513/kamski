@@ -119,9 +119,10 @@ async function acceptSocket(args: {
   wireSocket({
     handler: async (socket) => {
       await endpoint.handler(
-        { body: undefined, headers: headersValue, params: paramsValue, query: queryValue, socket },
+        { body: undefined, headers: headersValue, params: paramsValue, query: queryValue },
         options.ctx,
         resolved,
+        socket,
       );
     },
     onError: (error) => {

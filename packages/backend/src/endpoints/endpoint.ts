@@ -197,9 +197,10 @@ export interface EndpointInput {
 const endpointBrand: unique symbol = Symbol("kamski.backend.endpoint");
 
 export type EndpointHandler = (
-  input: EndpointInput & { socket?: ServerSocket<unknown, unknown> },
+  input: EndpointInput,
   ctx: unknown,
   resolved: readonly unknown[],
+  socket?: ServerSocket<unknown, unknown>,
 ) => unknown;
 
 export interface Endpoint<
@@ -269,9 +270,10 @@ export function defineEndpoint<
 >(
   options: SocketEndpointOptions<S, Receive, Send, R>,
   handler: (
-    input: InputOf<S> & { socket: ServerSocket<Infer<Receive>, Infer<Send>> },
+    input: InputOf<S>,
     ctx: Readonly<Ctx>,
     resolved: ResolvedValues<R>,
+    socket: ServerSocket<Infer<Receive>, Infer<Send>>,
   ) => void | Promise<void>,
 ): Endpoint<S, SocketOutput<Receive, Send>>;
 export function defineEndpoint<

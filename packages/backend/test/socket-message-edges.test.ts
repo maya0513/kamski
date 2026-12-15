@@ -60,9 +60,9 @@ const echo = defineEndpoint(
     }),
     path: "/api/echo",
   },
-  (input) => {
-    input.socket.onMessage((message) => {
-      input.socket.send({ room: input.query.room, text: message.text });
+  (input, _ctx, _resolved, socket) => {
+    socket.onMessage((message) => {
+      socket.send({ room: input.query.room, text: message.text });
     });
   },
 );
@@ -82,14 +82,14 @@ describe("socket message and origin edges", () => {
         output: socket({ receive: v.string(), send: v.string() }),
         path: "/api/rooms/[id]",
       },
-      (input) => {
-        input.socket.send(`${input.params.id}:${input.headers["x-room"]}`);
-        input.socket.onMessage(async (message) => {
+      (input, _ctx, _resolved, socket) => {
+        socket.send(`${input.params.id}:${input.headers["x-room"]}`);
+        socket.onMessage(async (message) => {
           if (message === "boom") {
             throw new Error("async boom");
           }
           if (message === "bye") {
-            input.socket.close();
+            socket.close();
           }
         });
       },
@@ -154,8 +154,8 @@ describe("socket handler failure", () => {
         output: socket({ receive: v.string(), send: v.string() }),
         path: "/api/rejecting",
       },
-      async (input) => {
-        input.socket.onClose(() => {});
+      async (_input, _ctx, _resolved, socket) => {
+        socket.onClose(() => {});
         throw new Error("handler boom");
       },
     );
@@ -179,9 +179,9 @@ describe("socket handler failure", () => {
         output: socket({ receive: v.string(), send: v.string() }),
         path: "/api/closing",
       },
-      (input) => {
-        input.socket.onClose(() => {
-          input.socket.send("after close");
+      (_input, _ctx, _resolved, socket) => {
+        socket.onClose(() => {
+          socket.send("after close");
         });
       },
     );
@@ -225,8 +225,8 @@ describe("socket single requirement", () => {
         output: socket({ receive: v.string(), send: v.string() }),
         path: "/api/solo",
       },
-      (input, _ctx, [name]) => {
-        input.socket.send(name);
+      (_input, _ctx, [name], socket) => {
+        socket.send(name);
       },
     );
     const fake = fakeTransport();

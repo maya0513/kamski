@@ -11,10 +11,10 @@ export default defineEndpoint(
     output: socket({ receive, send }),
     path: "/api/echo",
   },
-  (input) => {
-    input.socket.send({ text: "connected" });
-    input.socket.onMessage((message) => {
-      input.socket.send({ text: `echo: ${message.text}` });
+  (_input, _ctx, _resolved, socket) => {
+    socket.send({ text: "connected" });
+    socket.onMessage((message) => {
+      socket.send({ text: `echo: ${message.text}` });
     });
   },
 );

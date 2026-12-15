@@ -32,9 +32,9 @@ export default defineEndpoint(
     output: socket({ receive: v.string(), send: v.string() }),
     path: "/api/echo",
   },
-  (input) => {
-    input.socket.onMessage((message) => {
-      input.socket.send(\`echo:\${message}\`);
+  (_input, _ctx, _resolved, socket) => {
+    socket.onMessage((message) => {
+      socket.send(\`echo:\${message}\`);
     });
   },
 );

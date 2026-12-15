@@ -26,6 +26,7 @@ export default defineConfig({
       // JSON 応答の組み立ては全応答の経路であり、手組みの方が速いことを計測済み。
       files: ["src/endpoints/endpoint.ts", "src/endpoints/endpoint-declaration.ts"],
       rules: {
+        "max-params": "off",
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/no-generated-empty-object-type": "off",
         "unicorn/prefer-response-static-json": "off",
@@ -104,6 +105,17 @@ export default defineConfig({
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
         "no-await-in-loop": "off",
+      },
+    },
+    {
+      files: [
+        "test/socket.test.ts",
+        "test/socket-edges.test.ts",
+        "test/socket-message-edges.test.ts",
+      ],
+      rules: {
+        "max-params": "off",
+        "no-shadow": "off",
       },
     },
     {

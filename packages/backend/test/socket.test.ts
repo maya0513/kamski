@@ -59,9 +59,10 @@ const echo = defineEndpoint(
     output: echoMessages,
     path: "/api/echo",
   },
-  (input) => {
-    input.socket.onMessage((message) => {
-      input.socket.send({ room: input.query.room, text: message.text });
+  (input, _ctx, _resolved, socket) => {
+    expect("socket" in input).toBe(false);
+    socket.onMessage((message) => {
+      socket.send({ room: input.query.room, text: message.text });
     });
   },
 );
