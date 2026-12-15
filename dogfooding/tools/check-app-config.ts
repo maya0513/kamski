@@ -12,13 +12,15 @@ const sharedFiles = ["tsconfig.json", "vite.config.ts", ".gitignore"];
 const errors: string[] = [];
 
 const declared = new Set([...apps, ...interopApps, "browser-tests", "tools"]);
-for (const entry of readdirSync(dogfoodingRoot, { withFileTypes: true })) {
+const dogfoodingEntries = readdirSync(dogfoodingRoot, { withFileTypes: true });
+const dogfoodingNames = new Set(dogfoodingEntries.map((entry) => entry.name));
+for (const entry of dogfoodingEntries) {
   if (entry.isDirectory() && !declared.has(entry.name)) {
     errors.push(`${entry.name} is a dogfooding directory missing from apps.json`);
   }
 }
 for (const name of [...apps, ...interopApps]) {
-  if (!readdirSync(dogfoodingRoot).includes(name)) {
+  if (!dogfoodingNames.has(name)) {
     errors.push(`${name} is declared in apps.json but has no dogfooding directory`);
   }
 }
@@ -34,14 +36,18 @@ function readAppFile(app: string, file: string): string {
   return readFileSync(join(dogfoodingRoot, app, file), "utf8");
 }
 
-for (const file of sharedFiles) {
-  const [first, ...rest] = apps;
+function expectSameFile(appsToCheck: string[], file: string): void {
+  const [first, ...rest] = appsToCheck;
   const expected = readAppFile(first as string, file);
   for (const app of rest) {
     if (readAppFile(app, file) !== expected) {
       errors.push(`${app}/${file} differs from ${first}/${file}`);
     }
   }
+}
+
+for (const file of sharedFiles) {
+  expectSameFile(apps, file);
 }
 
 function canonical(value: unknown): string {
@@ -70,6 +76,7 @@ interface AppPackage {
 const ports = new Map<string, string>();
 let expectedPackage: string | undefined;
 let sharedDependencies: Record<string, string> | undefined;
+const browserPortByApp = new Map(appList.apps.map((app) => [app.name, app.browserPort]));
 for (const app of apps) {
   const pkg = JSON.parse(readAppFile(app, "package.json")) as AppPackage;
   if (pkg.name !== `@kamski-dogfooding/${app}`) {
@@ -84,6 +91,13 @@ for (const app of apps) {
       errors.push(`${app}/package.json ${script} port ${port} is also used by ${ports.get(port)}`);
     } else {
       ports.set(port, `${app} ${script}`);
+      const browserPort = browserPortByApp.get(app) as number;
+      const expectedPort = script === "smoke:workerd" ? browserPort - 100 : browserPort + 1000;
+      if (Number(port) !== expectedPort) {
+        errors.push(
+          `${app}/package.json ${script} port ${port} does not follow the browserPort rule (${expectedPort})`,
+        );
+      }
     }
     if (pkg.scripts !== undefined) {
       pkg.scripts[script] = command.replace(/ \d+$/, " <port>");
@@ -134,24 +148,24 @@ const sharedModuleGroups: { apps: string[]; files: string[] }[] = [
     apps: ["shop", "library"],
     files: ["server/page-cache-store.workers.ts"],
   },
+  {
+    apps: ["admin", "catalog", "halls", "library", "live", "shop", "upload"],
+    files: ["lib/api.ts"],
+  },
+  {
+    apps: ["admin", "catalog", "halls", "library", "live", "upload"],
+    files: ["public/style.css"],
+  },
 ];
 for (const group of sharedModuleGroups) {
-  const [first, ...rest] = group.apps;
   for (const file of group.files) {
-    const expected = readAppFile(first as string, file);
-    for (const app of rest) {
-      if (readAppFile(app, file) !== expected) {
-        errors.push(`${app}/${file} differs from ${first}/${file}`);
-      }
-    }
+    expectSameFile(group.apps, file);
   }
 }
 
 const loginRateLimitApps = ["shop", "upload", "admin", "library"];
 function loginRateLimitBlock(app: string): string | undefined {
-  return /^ {2}rateLimit: \{[\s\S]*?^ {2}\},$/mu.exec(
-    readAppFile(app, "endpoints/login.ts"),
-  )?.[0];
+  return /^ {2}rateLimit: \{[\s\S]*?^ {2}\},$/mu.exec(readAppFile(app, "endpoints/login.ts"))?.[0];
 }
 const expectedLoginRateLimit = loginRateLimitBlock(loginRateLimitApps[0] as string);
 if (expectedLoginRateLimit === undefined) {

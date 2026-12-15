@@ -11,15 +11,24 @@ interface Record_ {
   reviewed?: unknown;
 }
 
+const includeRegexCache = new Map<string, RegExp>();
+
 function includeMatches(patterns: readonly string[], file: string): boolean {
   return patterns.some((pattern) => {
     if (!pattern.includes("*")) {
       return pattern === file;
     }
-    const regex = new RegExp(
-      `^${pattern.replaceAll(".", String.raw`\.`).replaceAll("**/", "(?:.*/)?").replaceAll("*", "[^/]*")}$`,
-      "u",
-    );
+    let regex = includeRegexCache.get(pattern);
+    if (regex === undefined) {
+      regex = new RegExp(
+        `^${pattern
+          .replaceAll(".", String.raw`\.`)
+          .replaceAll("**/", "(?:.*/)?")
+          .replaceAll("*", "[^/]*")}$`,
+        "u",
+      );
+      includeRegexCache.set(pattern, regex);
+    }
     return regex.test(file);
   });
 }
@@ -55,26 +64,31 @@ function locateSnippet(
   const found: number[] = [];
   let joined = "";
   const lineStarts: number[] = [];
-  for (const [index, text] of lines.entries()) {
+  for (const text of lines) {
     lineStarts.push(joined.length);
     joined += `${normalize(text)} `;
-    void index;
   }
   let at = joined.indexOf(probe);
   while (at !== -1) {
-    let line = 1;
-    for (const [index, start] of lineStarts.entries()) {
-      if (start <= at) {
-        line = index + 1;
+    let low = 0;
+    let high = lineStarts.length;
+    while (low + 1 < high) {
+      const mid = Math.floor((low + high) / 2);
+      if ((lineStarts[mid] as number) <= at) {
+        low = mid;
+      } else {
+        high = mid;
       }
     }
-    found.push(line);
+    found.push(low + 1);
     at = joined.indexOf(probe, at + 1);
   }
   if (found.length === 0) {
     return null;
   }
-  return found.toSorted((a, b) => Math.abs(a - recordedLine) - Math.abs(b - recordedLine))[0] ?? null;
+  return (
+    found.toSorted((a, b) => Math.abs(a - recordedLine) - Math.abs(b - recordedLine))[0] ?? null
+  );
 }
 
 function changedFilesSince(ref: string): Set<string> {
@@ -109,6 +123,7 @@ function main(): number {
     }
     const records = JSON.parse(readFileSync(acceptedPath, "utf8")) as Record<string, Record_>;
     const included = includeList(packageDir);
+    const sourceLinesCache = new Map<string, string[]>();
     const seenWhere = new Set<string>();
     let count = 0;
     for (const [id, record] of Object.entries(records)) {
@@ -165,7 +180,11 @@ function main(): number {
         problems.push(`${label}: ${file} does not exist`);
         continue;
       }
-      const lines = readFileSync(sourcePath, "utf8").split("\n");
+      let lines = sourceLinesCache.get(file);
+      if (lines === undefined) {
+        lines = readFileSync(sourcePath, "utf8").split("\n");
+        sourceLinesCache.set(file, lines);
+      }
       const located = locateSnippet(lines, line, snippet);
       if (located === null) {
         if (pruneMissing) {
@@ -177,10 +196,7 @@ function main(): number {
         }
       } else if (Math.abs(located - line) > 2) {
         if (fixLines) {
-          record.where = record.where.replace(
-            `${file}:${line}:`,
-            `${file}:${located}:`,
-          );
+          record.where = record.where.replace(`${file}:${line}:`, `${file}:${located}:`);
           moved += 1;
         } else {
           problems.push(
