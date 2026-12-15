@@ -23,6 +23,7 @@ const jsonOnly = {
   items: Array.from({ length: 50 }, (_, i) => ({ i })),
 };
 const jsonEncoded = JSON.stringify(jsonOnly);
+const plainEncoded = serialize(jsonOnly);
 
 group("serializer", () => {
   bench("serialize rich payload", () => serialize(payload));
@@ -30,6 +31,8 @@ group("serializer", () => {
   bench("round-trip rich payload", () => deserialize(serialize(payload)));
   bench("JSON.stringify plain payload (baseline)", () => JSON.stringify(jsonOnly));
   bench("JSON.parse plain payload (baseline)", () => JSON.parse(jsonEncoded));
+  bench("serialize plain payload", () => serialize(jsonOnly));
+  bench("deserialize plain payload", () => deserialize(plainEncoded));
 });
 
 await run();

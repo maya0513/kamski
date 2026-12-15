@@ -29,7 +29,8 @@ export type Encoded =
   | ["map", number, [Encoded, Encoded][]]
   | ["map2", number, Encoded[]]
   | ["set", number, Encoded[]]
-  | ["signal", Encoded];
+  | ["signal", Encoded]
+  | ["json", unknown];
 
 export function checkedEpochMs(value: unknown): number {
   if (typeof value !== "number" || !Number.isInteger(value)) {

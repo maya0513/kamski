@@ -26,47 +26,58 @@ function isPlainObject(v: object): v is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
-function encodeFlatValue(item: unknown): string | null {
-  if (item === null) {
-    return "null";
+function plainJsonChildren(current: object, seen: Set<object>): unknown[] | null {
+  if (seen.has(current) || "toJSON" in current) {
+    return null;
   }
-  if (item === undefined) {
-    return '["undef"]';
+  seen.add(current);
+  if (Array.isArray(current)) {
+    for (let index = 0; index < current.length; index += 1) {
+      if (!(index in current)) {
+        return null;
+      }
+    }
+    return current;
   }
-  if (typeof item === "string") {
-    return JSON.stringify(item);
-  }
-  if (typeof item === "boolean") {
-    return item ? "true" : "false";
-  }
-  if (typeof item === "number" && Number.isFinite(item) && !Object.is(item, -0)) {
-    return String(item);
-  }
-  if (typeof item === "bigint") {
-    return `["bigint","${item.toString()}"]`;
+  if (isPlainObject(current)) {
+    return Object.values(current);
   }
   return null;
 }
 
-function serializeFlatObject(value: unknown, maxDepth: number): string | null {
-  if (typeof value !== "object" || value === null || !isPlainObject(value)) {
-    return null;
+function isPlainJsonValue(value: unknown, maxDepth: number): boolean {
+  if (typeof value !== "object" || value === null) {
+    return false;
   }
-  const keys = Object.keys(value);
-  if (maxDepth < 0 || (keys.length > 0 && maxDepth < 1)) {
-    return null;
+  if (!Array.isArray(value) && !isPlainObject(value)) {
+    return false;
   }
-  let out = '["obj2",0,[';
-  let index = 0;
-  for (const key of keys) {
-    const encoded = encodeFlatValue(value[key]);
-    if (encoded === null) {
-      return null;
+  const seen = new Set<object>();
+  const stack: [unknown, number][] = [[value, 0]];
+  let entry = stack.pop();
+  while (entry !== undefined) {
+    const [current, depth] = entry;
+    if (depth > maxDepth) {
+      return false;
     }
-    out += `${index === 0 ? "" : ","}${JSON.stringify(key)},${encoded}`;
-    index += 1;
+    if (typeof current === "number") {
+      if (!Number.isFinite(current) || Object.is(current, -0)) {
+        return false;
+      }
+    } else if (typeof current === "object" && current !== null) {
+      const children = plainJsonChildren(current, seen);
+      if (children === null) {
+        return false;
+      }
+      for (const child of children) {
+        stack.push([child, depth + 1]);
+      }
+    } else if (current !== null && typeof current !== "string" && typeof current !== "boolean") {
+      return false;
+    }
+    entry = stack.pop();
   }
-  return `${out}]]`;
+  return true;
 }
 
 type EncodeValue = (value: unknown, depth: number) => Encoded;
@@ -117,9 +128,8 @@ function encodeObjectEntries(
 
 export function serialize(value: unknown, options?: SerializeOptions): string {
   const maxDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
-  const flat = serializeFlatObject(value, maxDepth);
-  if (flat !== null) {
-    return flat;
+  if (isPlainJsonValue(value, maxDepth)) {
+    return JSON.stringify(["json", value]);
   }
   const ids = new Map<object, number>();
   const encode = (v: unknown, depth: number): Encoded => {

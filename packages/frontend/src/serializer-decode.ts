@@ -43,8 +43,38 @@ function assignObjectValue(obj: Record<string, unknown>, key: string, decoded: u
   }
 }
 
+function decodePlainJson(value: unknown, depth: number, maxDepth: number): unknown {
+  if (typeof value !== "object" || value === null) {
+    throw invalidEncoded();
+  }
+  const stack: [unknown, number][] = [[value, depth]];
+  let entry = stack.pop();
+  while (entry !== undefined) {
+    const [current, currentDepth] = entry;
+    if (currentDepth > maxDepth) {
+      throw new SerializeError(
+        `encoded nesting exceeds the serializer max depth of ${maxDepth}: raise maxDepth to decode it`,
+      );
+    }
+    if (Array.isArray(current)) {
+      for (const item of current) {
+        stack.push([item, currentDepth + 1]);
+      }
+    } else if (typeof current === "object" && current !== null) {
+      for (const item of Object.values(current)) {
+        stack.push([item, currentDepth + 1]);
+      }
+    }
+    entry = stack.pop();
+  }
+  return value;
+}
+
 function decodeContainer(node: unknown[], depth: number, ctx: DecodeCtx): unknown {
   switch (node[0]) {
+    case "json": {
+      return decodePlainJson(node[1], depth, ctx.maxDepth);
+    }
     case "signal": {
       if (ctx.createSignal === undefined) {
         throw new SignalDeserializeError();
