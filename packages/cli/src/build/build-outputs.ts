@@ -11,7 +11,7 @@ import {
 } from "@kamski-js/frontend/internal/build";
 import type { FrameworkEntries } from "./framework-paths.ts";
 import type { OpenApiOptions } from "@kamski-js/core";
-import type { RenderedRoute } from "./build-helpers.ts";
+import { isErrorPagePath, type RenderedRoute } from "./build-helpers.ts";
 import {
   copyFileWithDirs,
   recordWritten,
@@ -29,7 +29,7 @@ import { renderSitemapXml, type SitemapAlternate } from "./sitemap.ts";
 import { writeOgImage } from "./og-output.ts";
 
 function outputPathFor(outDir: string, path: string): string {
-  if (path === "/404" || path === "/500" || path.endsWith("/404") || path.endsWith("/500")) {
+  if (isErrorPagePath(path)) {
     return join(outDir, `${path.slice(1)}.html`);
   }
   if (path === "/") {
@@ -168,10 +168,7 @@ export async function writeOutDirExtras(args: {
     await writeSitemap({
       alternatesByPath: args.alternatesByPath,
       outDir: args.outDir,
-      paths: args.pagePaths.filter(
-        (path) =>
-          path !== "/404" && path !== "/500" && !path.endsWith("/404") && !path.endsWith("/500"),
-      ),
+      paths: args.pagePaths.filter((path) => !isErrorPagePath(path)),
       root: args.root,
       site: args.site,
       written: args.written,

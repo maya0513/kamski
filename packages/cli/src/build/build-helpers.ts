@@ -199,6 +199,10 @@ export function assertNoPublicRuntimeCollisions(
   }
 }
 
+export function isErrorPagePath(path: string): boolean {
+  return path.endsWith("/404") || path.endsWith("/500");
+}
+
 export function publicFilePathname(file: string): string {
   if (file === "index.html") {
     return "/";

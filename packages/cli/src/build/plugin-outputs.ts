@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { writeFileWithDirs, writeTrackedFile } from "@kamski-js/core/node";
-import { publicFilePathname } from "./build-helpers.ts";
+import { isErrorPagePath, publicFilePathname } from "./build-helpers.ts";
 import { quotedPath } from "./posix-path.ts";
 import {
   resolveBuildPlugin,
@@ -217,12 +217,7 @@ export async function collectAppPluginOutputs(args: {
       endpoints: args.endpoints,
       feeds: args.feeds,
       lang: args.config.lang,
-      pages: [...new Set(args.pages)]
-        .filter(
-          (path) =>
-            path !== "/404" && path !== "/500" && !path.endsWith("/404") && !path.endsWith("/500"),
-        )
-        .toSorted(),
+      pages: [...new Set(args.pages)].filter((path) => !isErrorPagePath(path)).toSorted(),
       ...(args.config.site === undefined ? {} : { site: args.config.site }),
       title: args.config.title,
     },
