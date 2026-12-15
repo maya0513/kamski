@@ -1,17 +1,10 @@
-import type {
-  DispatchHooks,
-  HealthDeclaration,
-  JobsDeclaration,
-  Lifecycle,
-  SocketTransport,
-} from "@kamski-js/core";
+import type { DispatchHooks } from "@kamski-js/core";
 import type { FeedOutput } from "../feed.ts";
 import type { KamskiConfig } from "../config.ts";
 import type { ExpandedPath, PageMeta } from "../routing/manifest.ts";
 import type { NavigationKind, PageDeclarationSummary } from "../routing/navigation.ts";
 import type { RenderedPage } from "../render/render.ts";
-import type { Middleware } from "../routing/middleware.ts";
-import type { RuntimeRenderResult } from "../routing/runtime-result.ts";
+import type { RuntimeEntry } from "../routing/runtime.ts";
 import { parseTrigger } from "../render/island-trigger.ts";
 
 export interface EndpointSummary {
@@ -33,37 +26,16 @@ export interface RenderedRoute {
 
 export type RenderAllItem = RenderedRoute | { path: string; skipped: true; note?: string };
 
-export interface ServerEntryModule {
+export interface ServerEntryModule extends Omit<RuntimeEntry, "endpointList" | "hooks"> {
   pageDeclarations: Record<string, PageDeclarationSummary>;
   layoutDeclarations: Record<string, boolean>;
   renderAll(config: KamskiConfig): Promise<RenderAllItem[]>;
-  renderRoute(
-    pattern: string,
-    pathname: string,
-    params: Record<string, string>,
-    config: KamskiConfig,
-  ): Promise<RuntimeRenderResult>;
-  renderRuntimeRoute(
-    pattern: string,
-    pathname: string,
-    params: Record<string, string>,
-    request: Request,
-    config: KamskiConfig,
-  ): Promise<RuntimeRenderResult>;
-  executeBackend(request: Request): Promise<Response | null>;
-  executeSocket?: ((request: Request, transport: SocketTransport) => Promise<boolean>) | undefined;
-  getCtx?(): Promise<unknown>;
   renderFeeds(config: KamskiConfig): Promise<FeedOutput[]>;
   enumerateStaticPaths(config: KamskiConfig): Promise<Record<string, ExpandedPath[]>>;
-  bindEnv?(env: unknown): void;
   invalidatePageCache?(tags: string[]): Promise<void>;
   endpointList: EndpointSummary[];
   features: { endpointCount: number; hasLoad: boolean };
-  middleware: Middleware | null;
   hooks: DispatchHooks | null;
-  health?: HealthDeclaration<never> | null;
-  lifecycle?: Lifecycle | null;
-  jobs?: JobsDeclaration<never> | null;
   openApiDocument: Record<string, unknown> | null;
   islandTriggers: Record<string, string>;
 }
