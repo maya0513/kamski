@@ -252,7 +252,7 @@ const SERVER_FILE_SOURCE = [
   "    loadSecret: () => {",
   "      const secret = process.env.APP_SECRET;",
   "      if (secret === undefined || secret.length < 32) {",
-  '        throw new Error("APP_SECRET must be set to at least 32 characters");',
+  '        throw new Error("APP_SECRET must be set to at least 32 characters: set it in the environment");',
   "      }",
   "      return secret;",
   "    },",
@@ -266,18 +266,22 @@ const SERVER_FILE_SOURCE = [
 export async function scaffoldProject(name: string, parentDir: string): Promise<string[]> {
   if (!NAME_PATTERN.test(name)) {
     throw new Error(
-      `invalid project name: ${name} (use letters, digits, ".", "_" and "-", starting with a letter or digit)`,
+      `invalid project name ${JSON.stringify(name)}: use letters, digits, ".", "_" and "-", starting with a letter or digit`,
     );
   }
   const target = join(parentDir, name);
   const existingStat = await stat(target).catch(() => null);
   if (existingStat !== null && !existingStat.isDirectory()) {
-    throw new Error(`path already exists and is not a directory: ${target}`);
+    throw new Error(
+      `path already exists and is not a directory: ${target}: choose another project name`,
+    );
   }
   if (existingStat !== null) {
     const existing = await readdir(target);
     if (existing.length > 0) {
-      throw new Error(`directory already exists and is not empty: ${target}`);
+      throw new Error(
+        `directory already exists and is not empty: ${target}: choose another project name, or empty the directory`,
+      );
     }
   }
   const version = ownPackageVersion(import.meta.dirname);

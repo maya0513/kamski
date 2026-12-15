@@ -248,7 +248,9 @@ describe("security hardening coverage continued", () => {
 describe("security hardening coverage branches", () => {
   it("validates session manager options and CSRF origin checks", async () => {
     expect(() => manager({ ttlSeconds: 0 })).toThrow("ttlSeconds");
-    expect(() => manager({ cookieName: "bad name" })).toThrow('cookie name "bad name" must be an RFC 6265 token');
+    expect(() => manager({ cookieName: "bad name" })).toThrow(
+      'cookie name "bad name" must be an RFC 6265 token',
+    );
     expect(() => manager({ cookieName: "same", csrfCookieName: "same" })).toThrow("must differ");
     const sessions = manager();
     const created = await sessions.createSession({ userId: "a" });

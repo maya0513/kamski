@@ -26,7 +26,9 @@ describe("kamski-routes command", () => {
       await expect(main([])).resolves.toBe(1);
       await expect(main(["only"])).resolves.toBe(1);
       await expect(main(["a", "b", "c"])).resolves.toBe(1);
-      expect(error).toHaveBeenCalledWith("usage: kamski-routes <endpointsDir> <outFile>");
+      expect(error).toHaveBeenCalledWith(
+        "kamski-routes: expected an endpoints directory and an output file\nusage: kamski-routes <endpointsDir> <outFile>",
+      );
     } finally {
       error.mockRestore();
     }

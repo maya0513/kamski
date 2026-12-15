@@ -234,7 +234,7 @@ describe("scaffoldProject template contents", () => {
     );
     await expect(readFile(join(root, "kamski.server.ts"), "utf8")).resolves.toBe(
       "/**\n * 実行時構成ファイル。createCtx が用意したオブジェクトが、\n * エンドポイントとページの load に同じものとして渡る。\n * ビルド設定は kamski.config.ts、コンテンツ宣言は kamski.content.ts に置く。\n *\n * createCtx はビルド時にも実行されるため、軽く安全に保つこと。\n * 重い処理や秘密情報への接触は、ctx の値の背後に遅延させる。\n */\n" +
-        'import { defineServer } from "@kamski-js/frontend";\n\nexport interface AppCtx {\n  loadSecret: () => string;\n}\n\nexport function createCtx(): AppCtx {\n  return {\n    loadSecret: () => {\n      const secret = process.env.APP_SECRET;\n      if (secret === undefined || secret.length < 32) {\n        throw new Error("APP_SECRET must be set to at least 32 characters");\n      }\n      return secret;\n    },\n  };\n}\n\nexport default defineServer<AppCtx>({ createCtx });\n',
+        'import { defineServer } from "@kamski-js/frontend";\n\nexport interface AppCtx {\n  loadSecret: () => string;\n}\n\nexport function createCtx(): AppCtx {\n  return {\n    loadSecret: () => {\n      const secret = process.env.APP_SECRET;\n      if (secret === undefined || secret.length < 32) {\n        throw new Error("APP_SECRET must be set to at least 32 characters: set it in the environment");\n      }\n      return secret;\n    },\n  };\n}\n\nexport default defineServer<AppCtx>({ createCtx });\n',
     );
   });
 });

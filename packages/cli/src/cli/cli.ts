@@ -18,17 +18,18 @@ function parsePort(value: string): number | null {
 
 function applyPort(parsed: ParsedArgs, value: string): string | null {
   if (parsed.port !== undefined) {
-    return "duplicate option: --port";
+    return 'duplicate option "--port": pass --port once';
   }
   const port = parsePort(value);
   if (port === null) {
-    return `invalid port: ${value} (use an integer from 0 to 65535)`;
+    return `invalid port ${JSON.stringify(value)}: use an integer from 0 to 65535`;
   }
   parsed.port = port;
   return null;
 }
 
-function parseArgs(args: string[], allowPort: boolean): ParsedArgs | string {
+function parseArgs(command: string, args: string[]): ParsedArgs | string {
+  const allowPort = command === "dev" || command === "start";
   const parsed: ParsedArgs = {};
   let pendingPort = false;
   for (const arg of args) {
@@ -46,15 +47,17 @@ function parseArgs(args: string[], allowPort: boolean): ParsedArgs | string {
         return error;
       }
     } else if (arg.startsWith("-")) {
-      return `unknown option: ${arg}`;
+      return allowPort
+        ? `unknown option ${JSON.stringify(arg)} for kamski ${command}: the only known option is --port`
+        : `unknown option ${JSON.stringify(arg)} for kamski ${command}: kamski ${command} takes no options`;
     } else if (parsed.root === undefined) {
       parsed.root = arg;
     } else {
-      return `unexpected argument: ${arg}`;
+      return `unexpected argument ${JSON.stringify(arg)} for kamski ${command}: kamski ${command} takes at most one root argument`;
     }
   }
   if (pendingPort) {
-    return "invalid port:  (use an integer from 0 to 65535)";
+    return "--port requires a value: use an integer from 0 to 65535";
   }
   return parsed;
 }
@@ -69,12 +72,14 @@ async function run(argv: string[]): Promise<number> {
     return runNew(args);
   }
   if (command !== "build" && command !== "check" && command !== "dev" && command !== "start") {
-    console.error(`unknown command: ${command}\n${USAGE}`);
+    console.error(
+      `kamski: unknown command ${JSON.stringify(command)}: known commands are build, check, dev, start, new\n${USAGE}`,
+    );
     return 1;
   }
-  const parsed = parseArgs(args, command === "dev" || command === "start");
+  const parsed = parseArgs(command, args);
   if (typeof parsed === "string") {
-    console.error(`${parsed}\n${USAGE}`);
+    console.error(`kamski: ${parsed}\n${USAGE}`);
     return 1;
   }
   const root = resolve(parsed.root ?? "."),
@@ -100,11 +105,13 @@ async function run(argv: string[]): Promise<number> {
 async function runNew(args: string[]): Promise<number> {
   const [name, extra] = args;
   if (name === undefined) {
-    console.error(`kamski new requires a project name\n${USAGE}`);
+    console.error(`kamski: new requires a project name such as "my-app"\n${USAGE}`);
     return 1;
   }
   if (extra !== undefined) {
-    console.error(`unexpected argument: ${extra}\n${USAGE}`);
+    console.error(
+      `kamski: unexpected argument ${JSON.stringify(extra)} for kamski new: kamski new takes one project name\n${USAGE}`,
+    );
     return 1;
   }
   const { scaffoldProject } = await import("./scaffold.ts");
@@ -123,7 +130,7 @@ async function runCheck(root: string): Promise<number> {
     console.log(result.message);
     return 0;
   }
-  console.error(result.message);
+  console.error(`kamski: ${result.message}`);
   return 1;
 }
 
@@ -149,7 +156,12 @@ export async function main(argv: string[]): Promise<number> {
   try {
     return await run(argv);
   } catch (error) {
-    console.error(`kamski: ${error instanceof Error ? error.message : String(error)}`);
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(
+      message.startsWith("kamski ") || message.startsWith("kamski:")
+        ? message
+        : `kamski: ${message}`,
+    );
     return 1;
   }
 }

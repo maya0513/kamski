@@ -14,7 +14,11 @@ vi.mock("@kamski-js/frontend/node", () => ({
     serverCalls.start.push(args);
     await Promise.resolve();
     if (String(args[0]).includes("boom")) {
-      throw new Error("port already in use");
+      throw new Error(
+        String(args[0]).includes("config-boom")
+          ? "kamski config: title must be a non-empty string"
+          : "port already in use",
+      );
     }
     return {
       close: async () => {
@@ -105,9 +109,7 @@ describe("cli main", () => {
   it("rejects kamski new without a name", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await main(["new"])).toBe(1);
-    expect(err).toHaveBeenCalledWith(
-      "kamski new requires a project name\nusage: kamski <build|dev|start> [root] [--port <port>] | kamski check [root] | kamski new <name>",
-    );
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("kamski: new requires"));
     err.mockRestore();
   });
   it("prints usage for --help in any position", async () => {
@@ -133,18 +135,26 @@ describe("cli main", () => {
   it("rejects extra arguments, unknown options, and invalid ports", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await main(["build", miniPlain, "extra"])).toBe(1);
-    expect(err).toHaveBeenCalledWith(expect.stringContaining("unexpected argument: extra"));
+    expect(err).toHaveBeenCalledWith(
+      expect.stringContaining('kamski: unexpected argument "extra" for kamski build'),
+    );
     expect(await main(["new", "a", "b"])).toBe(1);
     expect(await main(["build", "--port", "3000"])).toBe(1);
-    expect(err).toHaveBeenCalledWith(expect.stringContaining("unknown option: --port"));
+    expect(err).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'kamski: unknown option "--port" for kamski build: kamski build takes no options',
+      ),
+    );
     expect(await main(["dev", "--wat"])).toBe(1);
     expect(await main(["dev", "--port"])).toBe(1);
-    expect(err).toHaveBeenCalledWith(expect.stringContaining("invalid port:"));
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("kamski: --port requires a value"));
     expect(await main(["dev", "--port", "abc"])).toBe(1);
     expect(await main(["start", "--port=-1"])).toBe(1);
     expect(await main(["start", "--port", "65536"])).toBe(1);
     expect(await main(["dev", "--port", "3000", "--port", "3001"])).toBe(1);
-    expect(err).toHaveBeenCalledWith(expect.stringContaining("duplicate option: --port"));
+    expect(err).toHaveBeenCalledWith(
+      expect.stringContaining('duplicate option "--port": pass --port once'),
+    );
     err.mockRestore();
   });
   it("reports failures as kamski: <message> with exit code 1", async () => {
@@ -153,6 +163,8 @@ describe("cli main", () => {
     expect(err).toHaveBeenCalledWith(expect.stringContaining("kamski: invalid project name"));
     expect(await main(["start", join(here, "boom")])).toBe(1);
     expect(err).toHaveBeenCalledWith("kamski: port already in use");
+    expect(await main(["start", join(here, "config-boom")])).toBe(1);
+    expect(err).toHaveBeenCalledWith("kamski config: title must be a non-empty string");
     expect(await main(["dev", join(here, "string-boom")])).toBe(1);
     expect(err).toHaveBeenCalledWith("kamski: dev exploded");
     err.mockRestore();
@@ -160,7 +172,7 @@ describe("cli main", () => {
   it("rejects unknown commands", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await main(["frobnicate"])).toBe(1);
-    expect(err).toHaveBeenCalled();
+    expect(err).toHaveBeenCalledWith(expect.stringContaining("unknown command"));
     err.mockRestore();
   });
   it("builds the current directory when no root is given", async () => {
@@ -206,7 +218,7 @@ describe("cli check", () => {
   it("reports a stale client with exit code 1", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await main(["check", join(miniPlain, "stale")])).toBe(1);
-    expect(error).toHaveBeenCalledWith("generated client is stale");
+    expect(error).toHaveBeenCalledWith("kamski: generated client is stale");
     error.mockRestore();
   });
 });

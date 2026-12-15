@@ -8,7 +8,7 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (argv.length !== 2) {
-    console.error(USAGE);
+    console.error(`kamski-routes: expected an endpoints directory and an output file\n${USAGE}`);
     return 1;
   }
   const [endpointsDir, outFile] = argv as [string, string];
