@@ -62,8 +62,6 @@ export function searchEntries<Entry extends SearchableEntry>(
       return b.score - a.score;
     }
     const byId = a.entry.id.localeCompare(b.entry.id);
-    return byId === 0
-      ? String(a.entry.locale).localeCompare(String(b.entry.locale))
-      : byId;
+    return byId === 0 ? String(a.entry.locale).localeCompare(String(b.entry.locale)) : byId;
   });
 }

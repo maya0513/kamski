@@ -162,7 +162,7 @@ export function acceptWebSocket(
   };
   const handleFrame = (frame: Frame): void => {
     if (frame.opcode === 9) {
-      socket.write(encodeFrame(0xa, frame.payload));
+      socket.write(encodeFrame(10, frame.payload));
       return;
     }
     if (frame.opcode === 8) {

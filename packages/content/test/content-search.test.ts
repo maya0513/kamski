@@ -4,12 +4,17 @@ import { createContentAccess } from "../src/access.ts";
 import { defineCollection, defineCollections } from "../src/declare.ts";
 import { searchEntries } from "../src/search.ts";
 
+const postSchema = v.object({
+  draft: v.boolean(),
+  tags: v.array(v.string()),
+  title: v.string(),
+});
 const collections = defineCollections({
   posts: defineCollection({
     type: "content",
     dir: "content/posts",
     draft: "draft",
-    schema: v.object({ draft: v.boolean(), tags: v.array(v.string()), title: v.string() }),
+    schema: postSchema,
     search: ["title", "tags", "body"],
   }),
 });
@@ -78,7 +83,12 @@ describe("draft and search declarations", () => {
       defineCollection({ type: "content", dir: "content/posts", schema, search: [] }),
     ).toThrow("search must name the searchable fields");
     expect(() =>
-      defineCollection({ type: "content", dir: "content/posts", schema, search: ["title", "title"] }),
+      defineCollection({
+        type: "content",
+        dir: "content/posts",
+        schema,
+        search: ["title", "title"],
+      }),
     ).toThrow("search must not repeat a field: title");
   });
 });
