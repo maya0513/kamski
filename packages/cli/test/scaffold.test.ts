@@ -21,10 +21,14 @@ describe("scaffoldProject", () => {
     const written = await scaffoldProject("my-app", parent);
     expect(written).toEqual([
       "package.json",
+      "README.md",
       "tsconfig.json",
       "kamski.config.ts",
       "kamski.content.ts",
+      join("routes", "_layout.tsx"),
       join("routes", "index.tsx"),
+      join("islands", "Counter.tsx"),
+      join("public", "style.css"),
       join("routes", "now.tsx"),
       join("routes", "posts", "[slug].tsx"),
       join("content", "posts", "hello.md"),
@@ -45,7 +49,9 @@ describe("scaffoldProject", () => {
     expect(pkg.private).toBe(true);
     expect((pkg as { imports?: unknown }).imports).toEqual({ "#kamski/*": "./.kamski/*.ts" });
     expect(pkg.scripts).toEqual({
+      analyze: "kamski analyze",
       build: "kamski build",
+      check: "kamski check",
       "build:workers": "cd .kamski/internal/cloudflare && cf build",
       dev: "kamski dev",
       "dev:workers": "cd .kamski/internal/cloudflare && cf dev",
@@ -100,7 +106,7 @@ describe("scaffoldProject", () => {
   it("accepts an existing empty directory", async () => {
     const parent = await tempParent();
     await mkdir(join(parent, "empty-app"));
-    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(13);
+    await expect(scaffoldProject("empty-app", parent)).resolves.toHaveLength(17);
   });
 
   it("refuses a non-empty existing directory", async () => {
@@ -130,7 +136,17 @@ describe("scaffoldProject", () => {
 
   it("rejects names that could escape the parent directory", async () => {
     const parent = await tempParent();
-    const names = ["", ".", "..", "../evil", "a/b", String.raw`a\b`, "-leading", "white space"];
+    const names = [
+      "",
+      ".",
+      "..",
+      "../evil",
+      "a/b",
+      String.raw`a\b`,
+      "-leading",
+      "white space",
+      "My-App",
+    ];
     await Promise.all(
       names.map(async (name) => {
         await expect(scaffoldProject(name, parent)).rejects.toThrow("invalid project name");
@@ -168,7 +184,9 @@ describe("scaffoldProject template contents", () => {
       name: "my-app",
       private: true,
       scripts: {
+        analyze: "kamski analyze",
         build: "kamski build",
+        check: "kamski check",
         "build:workers": "cd .kamski/internal/cloudflare && cf build",
         dev: "kamski dev",
         "dev:workers": "cd .kamski/internal/cloudflare && cf dev",
@@ -183,6 +201,7 @@ describe("scaffoldProject template contents", () => {
       compilerOptions: {
         allowImportingTsExtensions: true,
         exactOptionalPropertyTypes: true,
+        incremental: true,
         jsx: "react-jsx",
         jsxImportSource: "preact",
         lib: ["ESNext", "DOM", "DOM.Iterable"],
@@ -193,6 +212,7 @@ describe("scaffoldProject template contents", () => {
         skipLibCheck: true,
         strict: true,
         target: "ESNext",
+        tsBuildInfoFile: "./node_modules/.cache/kamski/tsconfig.tsbuildinfo",
         types: ["node"],
       },
       include: [
@@ -203,15 +223,17 @@ describe("scaffoldProject template contents", () => {
         "islands/**/*",
         "feeds/**/*",
         "messages/**/*",
+        "server/**/*",
+        "lib/**/*",
         ".kamski/**/*",
       ],
     });
     await expect(readFile(join(root, "kamski.config.ts"), "utf8")).resolves.toBe(
-      "/**\n * ビルド設定ファイル。タイトルやディレクトリ、Cloudflare バインディングなど、\n * ビルドとフレームワークの挙動を宣言する。\n * 実行時の構成は kamski.server.ts、コンテンツ宣言は kamski.content.ts に置く。\n */\n" +
+      "/**\n * Build configuration: title, directories, Cloudflare bindings, and\n * framework behavior. Runtime composition lives in kamski.server.ts and\n * content declarations live in kamski.content.ts.\n */\n" +
         'import { defineConfig } from "@kamski-js/frontend";\n\nexport default defineConfig({ title: "my-app" });\n',
     );
     await expect(readFile(join(root, "routes", "index.tsx"), "utf8")).resolves.toBe(
-      'export default function Home() {\n  return (\n    <main>\n      <h1>Welcome to kamski</h1>\n      <p>Hello, kamski.</p>\n      <p>Edit routes/index.tsx to start building.</p>\n      <p>Open <a href="/now">/now</a> for a page rendered on the server.</p>\n      <p>Open <a href="/posts/hello">/posts/hello</a> for a page enumerated from the posts content collection at build time.</p>\n    </main>\n  );\n}\n',
+      'import Counter from "../islands/Counter.tsx";\n\nexport default function Home() {\n  return (\n    <main>\n      <h1>Welcome to kamski</h1>\n      <p>Hello, kamski.</p>\n      <p>Edit routes/index.tsx to start building.</p>\n      <p>Open <a href="/now">/now</a> for a page rendered on the server.</p>\n      <p>Open <a href="/posts/hello">/posts/hello</a> for a page enumerated from the posts content collection at build time.</p>\n      <Counter initial={0} />\n    </main>\n  );\n}\n',
     );
     await expect(readFile(join(root, "routes", "now.tsx"), "utf8")).resolves.toBe(
       'import { definePage } from "@kamski-js/frontend";\n\nexport const page = definePage({\n  render: "server",\n  load() {\n    return { now: new Date().toISOString() };\n  },\n});\n\nexport default function Now(props: { now: string }) {\n  return (\n    <main>\n      <h1>Now</h1>\n      <p>Rendered on the server at {props.now}</p>\n    </main>\n  );\n}\n',
@@ -220,7 +242,7 @@ describe("scaffoldProject template contents", () => {
       'import { definePage, notFound, type LoadContext, type PageProps } from "@kamski-js/frontend";\nimport { getCollection, getEntry } from "#kamski/content";\n\nexport const page = definePage({\n  render: "static",\n  getStaticPaths() {\n    return getCollection("posts").map((post) => ({ params: { slug: post.id } }));\n  },\n  load({ params }: LoadContext) {\n    const post = getEntry("posts", params.slug ?? "");\n    return post === undefined ? notFound() : { post };\n  },\n  title: (props) => props.post.data.title,\n});\n\nexport default function PostPage(props: PageProps<typeof page>) {\n  return (\n    <main>\n      <h1>{props.post.data.title}</h1>\n      <div dangerouslySetInnerHTML={{ __html: props.post.html }} />\n    </main>\n  );\n}\n',
     );
     await expect(readFile(join(root, "kamski.content.ts"), "utf8")).resolves.toBe(
-      "/**\n * コンテンツ宣言ファイル。コレクションの置き場所とスキーマを宣言し、\n * ビルドが検証して型付きの取得モジュール #kamski/content を生成する。\n * ビルド設定は kamski.config.ts、実行時の構成は kamski.server.ts に置く。\n */\n" +
+      "/**\n * Content declarations: collection directories and schemas. The build\n * validates every entry and generates the typed #kamski/content module.\n */\n" +
         'import { v } from "@kamski-js/validation";\nimport { defineCollection, defineCollections } from "@kamski-js/content";\n\nexport default defineCollections({\n  posts: defineCollection({\n    type: "content",\n    dir: "content/posts",\n    schema: v.object({ title: v.string() }),\n  }),\n});\n',
     );
     await expect(readFile(join(root, "content", "posts", "hello.md"), "utf8")).resolves.toBe(
@@ -233,7 +255,7 @@ describe("scaffoldProject template contents", () => {
       'import { defineEndpoint } from "@kamski-js/backend";\nimport { v } from "@kamski-js/validation";\n\nexport default defineEndpoint(\n  {\n    auth: "public",\n    method: "GET",\n    output: v.object({ status: v.literal("ok") }),\n    path: "/api/health",\n  },\n  () => ({ status: "ok" as const }),\n);\n',
     );
     await expect(readFile(join(root, "kamski.server.ts"), "utf8")).resolves.toBe(
-      "/**\n * 実行時構成ファイル。createCtx が用意したオブジェクトが、\n * エンドポイントとページの load に同じものとして渡る。\n * ビルド設定は kamski.config.ts、コンテンツ宣言は kamski.content.ts に置く。\n *\n * createCtx はビルド時にも実行されるため、軽く安全に保つこと。\n * 重い処理や秘密情報への接触は、ctx の値の背後に遅延させる。\n */\n" +
+      "/**\n * Runtime composition. The object createCtx returns is handed to endpoint\n * handlers and page load functions as the same ctx.\n *\n * createCtx also runs at build time, so keep it cheap and safe anywhere:\n * defer heavy work and secret access behind lazy values in the ctx.\n */\n" +
         'import { defineServer } from "@kamski-js/frontend";\n\nexport interface AppCtx {\n  loadSecret: () => string;\n}\n\nexport function createCtx(): AppCtx {\n  return {\n    loadSecret: () => {\n      const secret = process.env.APP_SECRET;\n      if (secret === undefined || secret.length < 32) {\n        throw new Error("APP_SECRET must be set to at least 32 characters: set it in the environment");\n      }\n      return secret;\n    },\n  };\n}\n\nexport default defineServer<AppCtx>({ createCtx });\n',
     );
   });

@@ -2,8 +2,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 import { dirname, join } from "node:path";
+import { COUNTER_SOURCE, LAYOUT_SOURCE, readmeSource, STYLE_SOURCE } from "./scaffold-sources.ts";
 
-const NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
+const NAME_PATTERN = /^[a-z0-9][a-z0-9._-]*$/u;
 
 export function ownPackageVersion(startDir: string): string {
   let dir = startDir;
@@ -42,7 +43,9 @@ function packageJsonSource(name: string, version: string): string {
       type: "module",
       imports: { "#kamski/*": "./.kamski/*.ts" },
       scripts: {
+        analyze: "kamski analyze",
         build: "kamski build",
+        check: "kamski check",
         "build:workers": "cd .kamski/internal/cloudflare && cf build",
         dev: "kamski dev",
         "dev:workers": "cd .kamski/internal/cloudflare && cf dev",
@@ -78,6 +81,7 @@ const TSCONFIG_SOURCE = `${JSON.stringify(
     compilerOptions: {
       allowImportingTsExtensions: true,
       exactOptionalPropertyTypes: true,
+      incremental: true,
       jsx: "react-jsx",
       jsxImportSource: "preact",
       lib: ["ESNext", "DOM", "DOM.Iterable"],
@@ -88,6 +92,7 @@ const TSCONFIG_SOURCE = `${JSON.stringify(
       skipLibCheck: true,
       strict: true,
       target: "ESNext",
+      tsBuildInfoFile: "./node_modules/.cache/kamski/tsconfig.tsbuildinfo",
       types: ["node"],
     },
     include: [
@@ -98,6 +103,8 @@ const TSCONFIG_SOURCE = `${JSON.stringify(
       "islands/**/*",
       "feeds/**/*",
       "messages/**/*",
+      "server/**/*",
+      "lib/**/*",
       ".kamski/**/*",
     ],
   },
@@ -108,9 +115,9 @@ const TSCONFIG_SOURCE = `${JSON.stringify(
 function configSource(name: string): string {
   return [
     "/**",
-    " * ビルド設定ファイル。タイトルやディレクトリ、Cloudflare バインディングなど、",
-    " * ビルドとフレームワークの挙動を宣言する。",
-    " * 実行時の構成は kamski.server.ts、コンテンツ宣言は kamski.content.ts に置く。",
+    " * Build configuration: title, directories, Cloudflare bindings, and",
+    " * framework behavior. Runtime composition lives in kamski.server.ts and",
+    " * content declarations live in kamski.content.ts.",
     " */",
     'import { defineConfig } from "@kamski-js/frontend";',
     "",
@@ -120,6 +127,8 @@ function configSource(name: string): string {
 }
 
 const INDEX_PAGE_SOURCE = [
+  'import Counter from "../islands/Counter.tsx";',
+  "",
   "export default function Home() {",
   "  return (",
   "    <main>",
@@ -128,6 +137,7 @@ const INDEX_PAGE_SOURCE = [
   "      <p>Edit routes/index.tsx to start building.</p>",
   '      <p>Open <a href="/now">/now</a> for a page rendered on the server.</p>',
   '      <p>Open <a href="/posts/hello">/posts/hello</a> for a page enumerated from the posts content collection at build time.</p>',
+  "      <Counter initial={0} />",
   "    </main>",
   "  );",
   "}",
@@ -157,9 +167,8 @@ const NOW_PAGE_SOURCE = [
 
 const CONTENT_FILE_SOURCE = [
   "/**",
-  " * コンテンツ宣言ファイル。コレクションの置き場所とスキーマを宣言し、",
-  " * ビルドが検証して型付きの取得モジュール #kamski/content を生成する。",
-  " * ビルド設定は kamski.config.ts、実行時の構成は kamski.server.ts に置く。",
+  " * Content declarations: collection directories and schemas. The build",
+  " * validates every entry and generates the typed #kamski/content module.",
   " */",
   'import { v } from "@kamski-js/validation";',
   'import { defineCollection, defineCollections } from "@kamski-js/content";',
@@ -234,12 +243,11 @@ const HEALTH_ENDPOINT_SOURCE = [
 
 const SERVER_FILE_SOURCE = [
   "/**",
-  " * 実行時構成ファイル。createCtx が用意したオブジェクトが、",
-  " * エンドポイントとページの load に同じものとして渡る。",
-  " * ビルド設定は kamski.config.ts、コンテンツ宣言は kamski.content.ts に置く。",
+  " * Runtime composition. The object createCtx returns is handed to endpoint",
+  " * handlers and page load functions as the same ctx.",
   " *",
-  " * createCtx はビルド時にも実行されるため、軽く安全に保つこと。",
-  " * 重い処理や秘密情報への接触は、ctx の値の背後に遅延させる。",
+  " * createCtx also runs at build time, so keep it cheap and safe anywhere:",
+  " * defer heavy work and secret access behind lazy values in the ctx.",
   " */",
   'import { defineServer } from "@kamski-js/frontend";',
   "",
@@ -266,7 +274,7 @@ const SERVER_FILE_SOURCE = [
 export async function scaffoldProject(name: string, parentDir: string): Promise<string[]> {
   if (!NAME_PATTERN.test(name)) {
     throw new Error(
-      `invalid project name ${JSON.stringify(name)}: use letters, digits, ".", "_" and "-", starting with a letter or digit`,
+      `invalid project name ${JSON.stringify(name)}: use lowercase letters, digits, ".", "_" and "-", starting with a letter or digit, as in "my-app"`,
     );
   }
   const target = join(parentDir, name);
@@ -287,10 +295,14 @@ export async function scaffoldProject(name: string, parentDir: string): Promise<
   const version = ownPackageVersion(import.meta.dirname);
   const files: { path: string; source: string }[] = [
     { path: "package.json", source: packageJsonSource(name, version) },
+    { path: "README.md", source: readmeSource(name) },
     { path: "tsconfig.json", source: TSCONFIG_SOURCE },
     { path: "kamski.config.ts", source: configSource(name) },
     { path: "kamski.content.ts", source: CONTENT_FILE_SOURCE },
+    { path: join("routes", "_layout.tsx"), source: LAYOUT_SOURCE },
     { path: join("routes", "index.tsx"), source: INDEX_PAGE_SOURCE },
+    { path: join("islands", "Counter.tsx"), source: COUNTER_SOURCE },
+    { path: join("public", "style.css"), source: STYLE_SOURCE },
     { path: join("routes", "now.tsx"), source: NOW_PAGE_SOURCE },
     { path: join("routes", "posts", "[slug].tsx"), source: POST_PAGE_SOURCE },
     { path: join("content", "posts", "hello.md"), source: HELLO_POST_SOURCE },
