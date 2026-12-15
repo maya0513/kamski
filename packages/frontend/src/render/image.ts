@@ -19,6 +19,8 @@ export type ImageManifest = Readonly<Record<string, ImageManifestEntry>>;
 
 export const ImageContext = createContext<ImageManifest | null>(null);
 
+export const EMPTY_IMAGE_MANIFEST: ImageManifest = {};
+
 const FORMAT_MIME: Record<ImageFormat, string> = {
   avif: "image/avif",
   jpeg: "image/jpeg",

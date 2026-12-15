@@ -8,7 +8,7 @@ import {
   type IslandInfo,
   type IslandInstance,
 } from "./island.ts";
-import { ImageContext, type ImageManifest } from "./image.ts";
+import { EMPTY_IMAGE_MANIFEST, ImageContext, type ImageManifest } from "./image.ts";
 import { escapeAttr, type RenderedPage } from "./render.ts";
 import type { RuntimeStreamResult } from "../routing/runtime-result.ts";
 
@@ -153,8 +153,6 @@ interface RenderSession {
   images: ImageManifest;
   nonce: string | undefined;
 }
-
-const EMPTY_IMAGE_MANIFEST: ImageManifest = {};
 
 function createSession(options?: StreamRenderOptions): RenderSession {
   const info = options?.islandInfo;

@@ -1,6 +1,6 @@
 import { type VNode, h } from "preact";
 import { renderToString } from "preact-render-to-string";
-import { ImageContext, type ImageManifest } from "./image.ts";
+import { EMPTY_IMAGE_MANIFEST, ImageContext, type ImageManifest } from "./image.ts";
 import {
   IslandContext,
   type IslandInfo,
@@ -22,8 +22,6 @@ export interface RenderPageOptions {
   islandInfo?: ReadonlyMap<object, IslandInfo>;
   imageManifest?: ImageManifest;
 }
-
-const EMPTY_IMAGE_MANIFEST: ImageManifest = {};
 
 export function renderPage<P>(node: VNode<P>, options?: RenderPageOptions): RenderedPage {
   const info = options?.islandInfo,
