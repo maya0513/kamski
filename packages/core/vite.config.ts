@@ -52,6 +52,14 @@ export default defineConfig({
       },
     },
     {
+      // Parsed address groups are length-checked before indexed access.
+      files: ["src/client-ip.ts"],
+      rules: {
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+      },
+    },
+    {
       // WebSocket frame headers and masking are bit fields, and the frame reader checks each length before it indexes.
       files: ["src/server/websocket-frame.ts"],
       rules: {

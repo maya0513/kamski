@@ -13,6 +13,15 @@ describe("normalizeClientIp", () => {
     expect(normalizeClientIp("[2001:db8::2]")).toBe("2001:db8::2");
     expect(normalizeClientIp("fe80::1%eth0")).toBe("fe80::1");
     expect(normalizeClientIp("::ffff:127.0.0.1")).toBe("127.0.0.1");
+    expect(normalizeClientIp("::ffff:7f00:0001")).toBe("127.0.0.1");
+    expect(normalizeClientIp("2001:0db8:0000:0000:0000:ff00:0042:8329")).toBe(
+      "2001:db8::ff00:42:8329",
+    );
+    expect(normalizeClientIp("2001:db8:0:1:1:1:1:1")).toBe("2001:db8:0:1:1:1:1:1");
+    expect(normalizeClientIp("2001:0:0:1:0:0:0:1")).toBe("2001:0:0:1::1");
+    expect(normalizeClientIp("::")).toBe("::");
+    expect(normalizeClientIp("::1")).toBe("::1");
+    expect(normalizeClientIp("1::")).toBe("1::");
   });
 
   it("rejects values outside the ip shape", () => {
@@ -23,6 +32,15 @@ describe("normalizeClientIp", () => {
     expect(normalizeClientIp("1.2.3.256")).toBeUndefined();
     expect(normalizeClientIp("::ffff:1.2.3.256")).toBeUndefined();
     expect(normalizeClientIp("")).toBeUndefined();
+    expect(normalizeClientIp(":::")).toBeUndefined();
+    expect(normalizeClientIp("1:2:3:4:5:6:7:8:9")).toBeUndefined();
+    expect(normalizeClientIp("1:2:3:4:5:6:7")).toBeUndefined();
+    expect(normalizeClientIp("1::2::3")).toBeUndefined();
+    expect(normalizeClientIp("1:2:3:4:5:6:7::8")).toBeUndefined();
+    expect(normalizeClientIp("12345::")).toBeUndefined();
+    expect(normalizeClientIp("1.2.3.4::")).toBeUndefined();
+    expect(normalizeClientIp("::ffff:1.2.3.4:5")).toBeUndefined();
+    expect(normalizeClientIp("[127.0.0.1]")).toBeUndefined();
   });
 });
 
