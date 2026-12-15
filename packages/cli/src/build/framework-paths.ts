@@ -1,5 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { dirname, join } from "node:path";
+import { basename as posixBasename, dirname as posixDirname } from "node:path/posix";
 
 // Cli は frontend・backend・core の3パッケージを依存として持ち、ビルドと dev の
 // 指揮にあたって各パッケージの入口ファイルをファイルパスで指す。配置は
@@ -193,11 +194,15 @@ export const PREACT_DEDUPE: readonly string[] = [
 
 const ENTRY_SUBDIRS: ReadonlySet<string> = new Set(["client", "internal", "server", "sqlite"]);
 
+function posixForm(path: string): string {
+  return path.replaceAll("\\", "/");
+}
+
 export function frameworkRoots(alias: readonly FrameworkAlias[]): string[] {
   const roots = new Set<string>();
   for (const entry of alias) {
-    const parent = dirname(entry.replacement),
-      root = ENTRY_SUBDIRS.has(basename(parent)) ? dirname(parent) : parent;
+    const parent = posixDirname(posixForm(entry.replacement)),
+      root = ENTRY_SUBDIRS.has(posixBasename(parent)) ? posixDirname(parent) : parent;
     if (root.length > 1) {
       roots.add(root);
     }
@@ -211,7 +216,7 @@ export function frameworkModuleSideEffects(
   const prefixes = frameworkRoots(alias).map((root) => `${root}/`);
   return (id: string): boolean => {
     const query = id.indexOf("?"),
-      path = query === -1 ? id : id.slice(0, query);
+      path = posixForm(query === -1 ? id : id.slice(0, query));
     return !prefixes.some((prefix) => path.startsWith(prefix));
   };
 }

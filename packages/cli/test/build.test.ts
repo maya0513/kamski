@@ -81,15 +81,15 @@ describe("framework roots and module side effects", () => {
     const alias = frameworkAlias(frameworkEntries(), frameworkBackendPaths()),
       roots = frameworkRoots(alias);
     expect(roots).toHaveLength(9);
-    expect(roots.some((root) => root.endsWith(join("frontend", "src")))).toBe(true);
-    expect(roots.some((root) => root.endsWith(join("core", "src")))).toBe(true);
-    expect(roots.some((root) => root.endsWith(join("backend", "src")))).toBe(true);
-    expect(roots.some((root) => root.endsWith(join("validation", "src")))).toBe(true);
-    expect(roots.some((root) => root.endsWith(join("stores", "src")))).toBe(true);
-    expect(roots.some((root) => root.endsWith(join("auth", "src")))).toBe(true);
-    expect(roots.some((root) => root.endsWith(join("content", "src")))).toBe(true);
-    expect(roots.some((root) => root.endsWith(join("i18n", "src")))).toBe(true);
-    expect(roots.some((root) => root.endsWith(join("images", "src")))).toBe(true);
+    expect(roots.some((root) => root.endsWith("frontend/src"))).toBe(true);
+    expect(roots.some((root) => root.endsWith("core/src"))).toBe(true);
+    expect(roots.some((root) => root.endsWith("backend/src"))).toBe(true);
+    expect(roots.some((root) => root.endsWith("validation/src"))).toBe(true);
+    expect(roots.some((root) => root.endsWith("stores/src"))).toBe(true);
+    expect(roots.some((root) => root.endsWith("auth/src"))).toBe(true);
+    expect(roots.some((root) => root.endsWith("content/src"))).toBe(true);
+    expect(roots.some((root) => root.endsWith("i18n/src"))).toBe(true);
+    expect(roots.some((root) => root.endsWith("images/src"))).toBe(true);
   });
   it("marks only framework modules as side-effect free", () => {
     const sideEffects = frameworkModuleSideEffects([
@@ -104,6 +104,14 @@ describe("framework roots and module side effects", () => {
     expect(sideEffects("/app/routes/index.tsx")).toBe(true);
     expect(sideEffects("/fw/frontend-other/src/index.ts")).toBe(true);
     expect(sideEffects("preact")).toBe(true);
+  });
+  it("matches framework modules across windows and posix path forms", () => {
+    const sideEffects = frameworkModuleSideEffects([
+      { find: "a", replacement: String.raw`D:\fw\frontend\src\server\node.ts` },
+    ]);
+    expect(sideEffects("D:/fw/frontend/src/server/og-image-node.ts")).toBe(false);
+    expect(sideEffects(String.raw`D:\fw\frontend\src\server\og-image-node.ts`)).toBe(false);
+    expect(sideEffects("D:/app/routes/index.tsx")).toBe(true);
   });
 });
 
