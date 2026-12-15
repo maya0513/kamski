@@ -50,7 +50,7 @@ describe("effectiveNavigation", () => {
     expect(effectiveNavigation("client", undefined, false)).toBe("spa");
   });
 
-  it("defaults other pages from the clientNavigation config", () => {
+  it("defaults other pages from the swapNavigation config", () => {
     expect(effectiveNavigation("static", undefined, true)).toBe("swap");
     expect(effectiveNavigation("server", undefined, false)).toBe("document");
     expect(effectiveNavigation("server", undefined, undefined)).toBe("document");
@@ -69,7 +69,7 @@ describe("clientPageSlug", () => {
 describe("clientRouteTable", () => {
   it("carries render, effective navigation, layout and chunk source", () => {
     const table = clientRouteTable({
-      clientNavigation: true,
+      swapNavigation: true,
       declarations: {
         "/": { render: "static" },
         "/app": { navigation: "document", render: "client" },
@@ -97,7 +97,7 @@ describe("clientRouteTable", () => {
   it("rejects a page without a declaration summary", () => {
     expect(() =>
       clientRouteTable({
-        clientNavigation: undefined,
+        swapNavigation: undefined,
         declarations: {},
         pages: [{ layout: "/", pattern: "/missing" }],
       }),

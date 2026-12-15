@@ -11,7 +11,7 @@ describe("app config", () => {
   it("declares the title, OpenAPI document, CSP, and KV binding", () => {
     expect(config.title).toBe("Maple Street Library");
     expect(config.site).toBe("https://maple-street-library.example");
-    expect(config.clientNavigation).toBe(true);
+    expect(config.swapNavigation).toBe(true);
     expect(config.openapi?.title).toBe("Maple Street Library API");
     expect(config.openapi?.version).toBe("0.1.0");
     expect(config.cloudflare?.kvBindings).toEqual(["PAGE_CACHE"]);

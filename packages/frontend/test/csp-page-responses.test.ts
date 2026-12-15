@@ -27,7 +27,7 @@ describe("page responses under the framework policy", () => {
 
   it("generates a fresh nonce per document response and stamps its scripts", async () => {
     const options = {
-      config: resolveConfig({ clientNavigation: true }),
+      config: resolveConfig({ swapNavigation: true }),
       hasNotfound: false,
       loaderSrc: "/assets/client.js",
       outcome: rendered("T", "body"),
@@ -45,7 +45,7 @@ describe("page responses under the framework policy", () => {
 
   it("serves documents without a policy or nonce when csp is false", async () => {
     const response = await outcomeToResponse({
-      config: resolveConfig({ clientNavigation: true, csp: false }),
+      config: resolveConfig({ swapNavigation: true, csp: false }),
       hasNotfound: false,
       loaderSrc: "/assets/client.js",
       outcome: rendered("T", "body"),
@@ -57,7 +57,7 @@ describe("page responses under the framework policy", () => {
 
   it("keeps the streaming nonce from the render result in header and tail", async () => {
     const response = await outcomeToResponse({
-      config: resolveConfig({ clientNavigation: true }),
+      config: resolveConfig({ swapNavigation: true }),
       hasNotfound: false,
       loaderSrc: "/assets/client.js",
       outcome: {
@@ -78,7 +78,7 @@ describe("page responses under the framework policy", () => {
 
   it("generates the streaming nonce at response time when the result carries none", async () => {
     const response = await outcomeToResponse({
-      config: resolveConfig({ clientNavigation: true }),
+      config: resolveConfig({ swapNavigation: true }),
       dev: true,
       hasNotfound: false,
       loaderSrc: "/assets/client.js",
@@ -94,7 +94,7 @@ describe("page responses under the framework policy", () => {
 
   it("streams without a policy or nonce when csp is false", async () => {
     const response = await outcomeToResponse({
-      config: resolveConfig({ clientNavigation: true, csp: false }),
+      config: resolveConfig({ swapNavigation: true, csp: false }),
       hasNotfound: false,
       loaderSrc: "/assets/client.js",
       outcome: { stream: { body: streamBody("<p>hi</p>"), meta: undefined, title: "T" } },

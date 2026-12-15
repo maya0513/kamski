@@ -54,7 +54,7 @@ export function clientLoaderPlan(args: {
 }): ClientLoaderPlan {
   const layoutPatterns = args.layouts.map((layout) => layout.pattern),
     routes = clientRouteTable({
-      clientNavigation: args.config.clientNavigation,
+      swapNavigation: args.config.swapNavigation,
       declarations: args.declarations,
       pages: args.pages.map((page) => ({
         layout: layoutPatternsFor(layoutPatterns, page.pattern).join("\n"),

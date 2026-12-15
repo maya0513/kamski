@@ -23,7 +23,7 @@ export interface KamskiConfig {
   lang: string;
   site?: string;
   images?: { widths?: number[]; quality?: number; transformer?: string };
-  clientNavigation?: boolean;
+  swapNavigation?: boolean;
   maxBodyBytes?: number;
   trustedClientIpHeader?: string | undefined;
   requiredAssets?: string[];
@@ -83,7 +83,7 @@ const CONFIG_KEYS = new Set([
   "lang",
   "site",
   "images",
-  "clientNavigation",
+  "swapNavigation",
   "maxBodyBytes",
   "trustedClientIpHeader",
   "requiredAssets",
@@ -333,8 +333,8 @@ export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
     );
   }
   merged.lang = canonicalLang;
-  if (merged.clientNavigation !== undefined && typeof merged.clientNavigation !== "boolean") {
-    throw new Error("kamski config: clientNavigation must be a boolean");
+  if (merged.swapNavigation !== undefined && typeof merged.swapNavigation !== "boolean") {
+    throw new Error("kamski config: swapNavigation must be a boolean");
   }
   validateBodyLimitAndAssets(merged);
   validateTrustedClientIpHeader(merged);

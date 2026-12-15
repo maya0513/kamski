@@ -25,9 +25,12 @@ describe("resolveConfig", () => {
     expect(config.routesDir).toBe("routes");
   });
   it("keeps swap navigation off unless explicitly enabled", () => {
-    expect(resolveConfig().clientNavigation).toBeUndefined();
-    expect(resolveConfig({ clientNavigation: true }).clientNavigation).toBe(true);
-    expect(resolveConfig({ clientNavigation: false }).clientNavigation).toBe(false);
+    expect(resolveConfig().swapNavigation).toBeUndefined();
+    expect(resolveConfig({ swapNavigation: true }).swapNavigation).toBe(true);
+    expect(resolveConfig({ swapNavigation: false }).swapNavigation).toBe(false);
+    expect(() => resolveConfig({ clientNavigation: true } as never)).toThrow(
+      "unknown key: clientNavigation",
+    );
   });
   it("keeps openapi generation off unless configured and validates its fields", () => {
     expect(resolveConfig().openapi).toBeUndefined();
@@ -228,13 +231,13 @@ describe("resolveConfig strict validation", () => {
     expect(() => resolveConfig(null as never)).toThrow("config must be an object");
     expect(() => resolveConfig([] as never)).toThrow("config must be an object");
   });
-  it("validates title, lang, and clientNavigation types", () => {
+  it("validates title, lang, and swapNavigation types", () => {
     expect(() => resolveConfig({ title: "" })).toThrow("title must be a non-empty string");
     expect(() => resolveConfig({ title: 42 } as never)).toThrow("title must be a non-empty string");
     expect(() => resolveConfig({ lang: "" })).toThrow("lang must be a non-empty string");
     expect(() => resolveConfig({ lang: null } as never)).toThrow("lang must be a non-empty string");
-    expect(() => resolveConfig({ clientNavigation: "yes" } as never)).toThrow(
-      "clientNavigation must be a boolean",
+    expect(() => resolveConfig({ swapNavigation: "yes" } as never)).toThrow(
+      "swapNavigation must be a boolean",
     );
     expect(() => resolveConfig({ site: 42 } as never)).toThrow("site must be an absolute URL: 42");
   });

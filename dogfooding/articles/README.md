@@ -52,7 +52,7 @@ What it exercises:
   `data.ts` typed from the generated route table
   (`RouteParams<...>` from `@kamski-js/frontend/routes`)
 - A layout, custom 404 and 500 pages, and swap navigation
-  (`clientNavigation` in `kamski.config.ts`, which declares no Cloudflare
+  (`swapNavigation` in `kamski.config.ts`, which declares no Cloudflare
   KV bindings)
 - User static header rules in `public/_headers`, giving the stylesheet and
   the generated images `Cache-Control` values on the Node server, in dev,

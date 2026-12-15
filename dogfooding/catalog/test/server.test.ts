@@ -14,7 +14,7 @@ describe("app config", () => {
   it("declares the site, swap navigation, and OpenAPI without kv bindings", () => {
     expect(config.title).toBe("Product Catalog");
     expect(config.site).toBe("https://catalog.example");
-    expect(config.clientNavigation).toBe(true);
+    expect(config.swapNavigation).toBe(true);
     expect(config.openapi?.title).toBe("Product Catalog API");
     expect(config.csp).toEqual({
       directives: {

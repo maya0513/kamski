@@ -5,7 +5,7 @@ export default defineConfig({
   title: "Community Halls",
   lang: "en",
   site: "https://halls.example",
-  clientNavigation: true,
+  swapNavigation: true,
   i18n: {
     locales: ["en", "ja"],
     missingContent: "notFound",

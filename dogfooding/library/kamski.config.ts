@@ -2,7 +2,7 @@ import { defineConfig } from "@kamski-js/frontend";
 
 export default defineConfig({
   requiredAssets: ["style.css"],
-  clientNavigation: true,
+  swapNavigation: true,
   cloudflare: { kvBindings: ["PAGE_CACHE"] },
   csp: {
     directives: {

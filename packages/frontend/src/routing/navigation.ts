@@ -11,7 +11,7 @@ export interface PageDeclarationSummary {
 export function effectiveNavigation(
   render: RenderKind,
   declared: NavigationKind | undefined,
-  clientNavigation: boolean | undefined,
+  swapNavigation: boolean | undefined,
 ): NavigationKind {
   if (declared !== undefined) {
     return declared;
@@ -19,7 +19,7 @@ export function effectiveNavigation(
   if (render === "client") {
     return "spa";
   }
-  return clientNavigation === true ? "swap" : "document";
+  return swapNavigation === true ? "swap" : "document";
 }
 
 export function clientPageSlug(pattern: string): string {
@@ -50,7 +50,7 @@ export interface ClientRoute {
 export function clientRouteTable(args: {
   pages: readonly { pattern: string; layout: string }[];
   declarations: Readonly<Record<string, PageDeclarationSummary>>;
-  clientNavigation: boolean | undefined;
+  swapNavigation: boolean | undefined;
 }): ClientRoute[] {
   return args.pages.map((page) => {
     const declaration = args.declarations[page.pattern];
@@ -62,7 +62,7 @@ export function clientRouteTable(args: {
       navigation: effectiveNavigation(
         declaration.render,
         declaration.navigation,
-        args.clientNavigation,
+        args.swapNavigation,
       ),
       pattern: page.pattern,
       render: declaration.render,

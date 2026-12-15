@@ -93,7 +93,7 @@ describe("site config", () => {
     expect(config.title).toBe("Field Notes");
     expect(config.lang).toBe("en");
     expect(config.site).toBe(siteUrl);
-    expect(config.clientNavigation).toBe(true);
+    expect(config.swapNavigation).toBe(true);
     expect(config.csp).toEqual({
       directives: { "frame-ancestors": ["'none'"], "img-src": ["'self'", "data:"] },
     });

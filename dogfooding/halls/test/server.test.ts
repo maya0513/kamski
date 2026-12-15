@@ -15,7 +15,7 @@ import { verifyPassword, verifyUserPassword } from "../server/passwords.ts";
 describe("app config", () => {
   it("declares i18n, swap navigation, CSP and OpenAPI", () => {
     expect(config.title).toBe("Community Halls");
-    expect(config.clientNavigation).toBe(true);
+    expect(config.swapNavigation).toBe(true);
     expect(config.i18n?.locales).toEqual(["en", "ja"]);
     expect(config.csp).toEqual({
       directives: { "frame-ancestors": ["'none'"], "img-src": ["'self'", "data:"] },

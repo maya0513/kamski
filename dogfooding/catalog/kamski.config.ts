@@ -5,7 +5,7 @@ export default defineConfig({
   title: "Product Catalog",
   lang: "en",
   site: "https://catalog.example",
-  clientNavigation: true,
+  swapNavigation: true,
   csp: {
     directives: {
       "block-all-mixed-content": true,

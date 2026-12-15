@@ -4,7 +4,7 @@ export default defineConfig({
   requiredAssets: ["style.css"],
   title: "Field Notes",
   site: "https://field-notes.example",
-  clientNavigation: true,
+  swapNavigation: true,
   lang: "en",
   i18n: {
     locales: ["en", "ja"],

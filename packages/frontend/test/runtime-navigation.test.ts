@@ -9,9 +9,9 @@ import {
 } from "../src/routing/runtime.ts";
 import { fakeEntry, noStatic, rendered } from "./runtime-helpers.ts";
 
-function navApp(entry: RuntimeEntry, clientNavigation: boolean): RuntimeApp {
+function navApp(entry: RuntimeEntry, swapNavigation: boolean): RuntimeApp {
   return {
-    config: resolveConfig({ clientNavigation, title: "runtime nav" }),
+    config: resolveConfig({ swapNavigation, title: "runtime nav" }),
     entry,
     hasError: false,
     hasNotfound: true,

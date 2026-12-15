@@ -1,7 +1,7 @@
 import { defineConfig } from "@kamski-js/frontend";
 
 export default defineConfig({
-  clientNavigation: true,
+  swapNavigation: true,
   lang: "en",
   i18n: {
     locales: ["en", "ja"],

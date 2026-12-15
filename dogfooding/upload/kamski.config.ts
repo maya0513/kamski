@@ -5,7 +5,7 @@ export default defineConfig({
   title: "Photo Desk",
   lang: "en",
   site: "https://photodesk.example",
-  clientNavigation: true,
+  swapNavigation: true,
   cloudflare: { d1Bindings: ["DB"] },
   csp: false,
   images: { quality: 80, widths: [320, 640, 960] },

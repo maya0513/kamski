@@ -1,3 +1,3 @@
 import { defineConfig } from "@kamski-js/frontend";
 
-export default defineConfig({ clientNavigation: true, title: "mini-nav" });
+export default defineConfig({ swapNavigation: true, title: "mini-nav" });

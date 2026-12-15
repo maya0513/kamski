@@ -11,7 +11,7 @@ describe("app config", () => {
   it("declares the site, swap navigation, OpenAPI, and the Workers bindings", () => {
     expect(config.title).toBe("Corner Shop");
     expect(config.site).toBe("https://corner-shop.example");
-    expect(config.clientNavigation).toBe(true);
+    expect(config.swapNavigation).toBe(true);
     expect(config.openapi?.title).toBe("Corner Shop API");
     expect(config.cloudflare?.kvBindings).toEqual(["PAGE_CACHE"]);
     expect(config.cloudflare?.d1Bindings).toEqual(["DB"]);

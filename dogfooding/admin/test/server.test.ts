@@ -11,7 +11,7 @@ describe("app config", () => {
   it("declares the title, OpenAPI document, and D1 bindings", () => {
     expect(config.title).toBe("Admin Console");
     expect(config.site).toBe("https://admin-console.example");
-    expect(config.clientNavigation).toBe(true);
+    expect(config.swapNavigation).toBe(true);
     expect(config.openapi?.title).toBe("Admin Console API");
     expect(config.openapi?.version).toBe("0.1.0");
     expect(config.cloudflare?.d1Bindings).toEqual(["DB"]);

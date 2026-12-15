@@ -2,7 +2,7 @@ import { defineConfig } from "@kamski-js/frontend";
 
 export default defineConfig({
   requiredAssets: ["style.css"],
-  clientNavigation: true,
+  swapNavigation: true,
   cloudflare: { d1Bindings: ["DB"] },
   lang: "en",
   openapi: { title: "Admin Console API", version: "0.1.0" },

@@ -13,7 +13,7 @@ function pageOutcome(bodyHtml: string): PageOutcome {
 }
 
 function fakeState(options: {
-  clientNavigation?: boolean;
+  swapNavigation?: boolean;
   csp?: boolean;
   hasNotfound?: boolean;
   renderRoute?(pattern: string): Promise<PageOutcome>;
@@ -28,7 +28,7 @@ function fakeState(options: {
   };
   return {
     config: resolveConfig({
-      clientNavigation: options.clientNavigation ?? false,
+      swapNavigation: options.swapNavigation ?? false,
       ...(options.csp === undefined ? {} : { csp: options.csp }),
     }),
     feeds: new Map(),
@@ -41,7 +41,7 @@ function fakeState(options: {
 
 describe("outcomeToResponse page outcomes and swap navigation", () => {
   it("includes the navigation loader script when swap navigation is enabled", async () => {
-    const state = fakeState({ clientNavigation: true });
+    const state = fakeState({ swapNavigation: true });
     const response = await outcomeToResponse({
       loaderSrc: "/assets/client.js",
       outcome: pageOutcome("<p>hi</p>") as never,
@@ -54,7 +54,7 @@ describe("outcomeToResponse page outcomes and swap navigation", () => {
   });
 
   it("serves dev scripts without a nonce or policy when csp is false", async () => {
-    const state = fakeState({ clientNavigation: true, csp: false });
+    const state = fakeState({ swapNavigation: true, csp: false });
     const response = await outcomeToResponse({
       loaderSrc: "/assets/client.js",
       outcome: pageOutcome("<p>hi</p>") as never,
@@ -67,7 +67,7 @@ describe("outcomeToResponse page outcomes and swap navigation", () => {
   });
 
   it("omits the navigation loader script when swap navigation is disabled", async () => {
-    const state = fakeState({ clientNavigation: false });
+    const state = fakeState({ swapNavigation: false });
     const response = await outcomeToResponse({
       loaderSrc: "/assets/client.js",
       outcome: pageOutcome("<p>hi</p>") as never,

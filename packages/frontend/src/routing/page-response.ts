@@ -44,11 +44,7 @@ function navigationOf(
 ): NavigationKind {
   return (
     declared ??
-    effectiveNavigation(
-      clientPage === true ? "client" : "static",
-      undefined,
-      config.clientNavigation,
-    )
+    effectiveNavigation(clientPage === true ? "client" : "static", undefined, config.swapNavigation)
   );
 }
 
