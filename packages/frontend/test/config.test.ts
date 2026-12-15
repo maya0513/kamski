@@ -93,6 +93,9 @@ describe("resolveConfig", () => {
       /^kamski config: site must not contain credentials, query, or fragment$/u,
     );
   });
+});
+
+describe("resolveConfig images", () => {
   it("validates the image optimization settings", () => {
     expect(resolveConfig().images).toBeUndefined();
     expect(resolveConfig({ images: {} }).images).toEqual({});
@@ -128,6 +131,8 @@ describe("resolveConfig", () => {
     expect(() => resolveConfig({ images: { transformer: "/abs/sharp.ts" } })).toThrow(
       "images.transformer must be a relative path: /abs/sharp.ts",
     );
+  });
+  it("validates the image formats declaration", () => {
     expect(resolveConfig({ images: { formats: ["avif", "webp"] } }).images?.formats).toEqual([
       "avif",
       "webp",

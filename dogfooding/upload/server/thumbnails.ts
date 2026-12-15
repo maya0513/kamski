@@ -6,7 +6,7 @@ export async function makeThumbnail(
   width: number,
 ): Promise<Uint8Array | null> {
   try {
-    return await transformImage(bytes, { from: format, to: "jpeg", width });
+    return await transformImage(bytes, { from: format, height: width, position: "center", to: "jpeg", width });
   } catch {
     return null;
   }

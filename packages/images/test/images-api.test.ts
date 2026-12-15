@@ -65,6 +65,26 @@ describe("transformImage", () => {
     expect(decoded.width).toBe(2);
   });
 
+  it("crops to the declared aspect and position before resizing", async () => {
+    const calls: string[] = [];
+    await transformImage(new Uint8Array([1]), {
+      from: "png",
+      height: 25,
+      position: "top",
+      transformer: fakeTransformer(calls),
+      width: 50,
+    });
+    expect(calls).toEqual(["decode:png:1", "resize:50", "encode:png:80:50"]);
+    const centered: string[] = [];
+    await transformImage(new Uint8Array([1]), {
+      from: "png",
+      height: 25,
+      transformer: fakeTransformer(centered),
+      width: 50,
+    });
+    expect(centered).toEqual(["decode:png:1", "resize:50", "encode:png:80:50"]);
+  });
+
   it("exposes the default transformer for runtime use", () => {
     expect(typeof defaultImageTransformer.decode).toBe("function");
     expect(typeof defaultImageTransformer.resize).toBe("function");
@@ -77,5 +97,6 @@ describe("imageContentType", () => {
     expect(imageContentType("png")).toBe("image/png");
     expect(imageContentType("jpeg")).toBe("image/jpeg");
     expect(imageContentType("webp")).toBe("image/webp");
+    expect(imageContentType("avif")).toBe("image/avif");
   });
 });

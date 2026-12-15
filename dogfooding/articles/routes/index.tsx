@@ -38,7 +38,7 @@ export default function Home(props: PageProps<typeof page>) {
       <main>
         <h1>{t(locale, "siteTitle")}</h1>
         <p>{t(locale, "homeIntro")}</p>
-        <Image alt="The valley below the ridge at first light" loading="eager" src="cover.png" />
+        <Image alt="The valley below the ridge at first light" aspectRatio="16 / 9" loading="eager" position="center 30%" src="cover.png" />
         <section>
           <h2>{t(locale, "homeLatest")}</h2>
           <ul>

@@ -37,6 +37,8 @@ export interface ImageProps {
   sizes?: string;
   loading?: "lazy" | "eager";
   class?: string;
+  aspectRatio?: string;
+  position?: string;
 }
 
 export function Image(props: ImageProps): VNode {
@@ -75,6 +77,11 @@ export function Image(props: ImageProps): VNode {
   const imgAttrs: Record<string, unknown> = {
     alt: props.alt,
     ...(props.class === undefined ? {} : { class: props.class }),
+    ...(props.aspectRatio === undefined
+      ? {}
+      : {
+          style: `aspect-ratio:${props.aspectRatio};object-fit:cover;object-position:${props.position ?? "center"}`,
+        }),
     decoding: "async",
     height: entry.height,
     loading: props.loading ?? "lazy",
