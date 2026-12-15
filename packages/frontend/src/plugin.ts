@@ -233,11 +233,21 @@ export function validatePlugins(
 }
 
 export function defineBuildPlugin<Options = PluginOptions>(
+  plugin: (options: Options) => PluginBuildContribution | Promise<PluginBuildContribution>,
+): (options: Options) => PluginBuildContribution | Promise<PluginBuildContribution>;
+export function defineBuildPlugin(plugin: PluginBuildContribution): PluginBuildContribution;
+export function defineBuildPlugin<Options = PluginOptions>(
   plugin: PluginBuildPlugin<Options>,
 ): PluginBuildPlugin<Options> {
   return plugin;
 }
 
+export function defineServerPlugin<Options = PluginOptions, Ctx = unknown>(
+  plugin: (options: Options) => PluginServerContribution<Ctx>,
+): (options: Options) => PluginServerContribution<Ctx>;
+export function defineServerPlugin<Ctx = unknown>(
+  plugin: PluginServerContribution<Ctx>,
+): PluginServerContribution<Ctx>;
 export function defineServerPlugin<Options = PluginOptions, Ctx = unknown>(
   plugin: PluginServerPlugin<Options, Ctx>,
 ): PluginServerPlugin<Options, Ctx> {
