@@ -22,6 +22,7 @@ import myReservations from "../endpoints/my-reservations.ts";
 import reservationCancel from "../endpoints/reservation-cancel.ts";
 import reserve from "../endpoints/reserve.ts";
 import { createCtx, type AppCtx } from "../kamski.server.ts";
+import { books as catalogBooks } from "../server/data.ts";
 
 const declarations = [
   health,
@@ -45,6 +46,14 @@ const declarations = [
 ];
 
 export const FIXED_TODAY = "2026-12-13";
+
+export function bookBySlug(slug: string) {
+  const found = catalogBooks.find((entry) => entry.slug === slug);
+  if (found === undefined) {
+    throw new Error(`unknown book ${slug}`);
+  }
+  return found;
+}
 
 export interface TestApp {
   client: TestClient;
