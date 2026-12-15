@@ -48,4 +48,11 @@ describe("validation message catalog", () => {
       validationMessage("invalid_file_type", { field: "avatar", types: "image/png, image/jpeg" }),
     ).toBe("avatar must be a file of one of these types: image/png, image/jpeg");
   });
+
+  it("leaves a placeholder without a parameter in place", () => {
+    expect(validationMessage("required", {})).toBe("{field} is required");
+    expect(validationMessage("invalid_form_data", { field: "body" })).toBe(
+      "body must be valid form data",
+    );
+  });
 });
