@@ -1,6 +1,7 @@
 import {
   matchSegments,
   notifyError,
+  originAllowed,
   queryRecord,
   snapshotOf,
   splitPath,
@@ -19,19 +20,6 @@ export interface SocketDispatchOptions {
 }
 
 export type SocketDispatchResult = { accepted: true } | { response: Response } | null;
-
-function originAllowed(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  if (origin === null) {
-    return true;
-  }
-  try {
-    const host = request.headers.get("host") ?? new URL(request.url).host;
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
-}
 
 export async function dispatchSocket(
   routes: readonly RouteEntry[],

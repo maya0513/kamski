@@ -58,3 +58,4 @@ export {
   type Lifecycle,
 } from "./lifecycle.ts";
 export { assertJobsDeclaration, type JobsDeclaration } from "./jobs.ts";
+export { originAllowed } from "./origin.ts";

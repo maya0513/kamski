@@ -6,7 +6,7 @@ import {
   type RequirementOpenApi,
   type RequirementResult,
 } from "@kamski-js/backend";
-import { queueResponseSetCookie } from "@kamski-js/core/internal";
+import { originAllowed, queueResponseSetCookie } from "@kamski-js/core/internal";
 import { CSRF_TOKEN_HEADER, type SessionCookiePair } from "./session-cookies.ts";
 import type { Session, SessionContext } from "./session.ts";
 
@@ -29,35 +29,6 @@ export const SESSION_REQUIREMENT_OPENAPI: RequirementOpenApi = {
     },
   },
 };
-
-function authorityOf(url: string): string | undefined {
-  const schemeEnd = url.indexOf("://");
-  if (schemeEnd <= 0) {
-    return undefined;
-  }
-  const start = schemeEnd + 3;
-  let end = start;
-  while (end < url.length && url[end] !== "/" && url[end] !== "?" && url[end] !== "#") {
-    end += 1;
-  }
-  return url.slice(start, end);
-}
-
-function originAllowed(request: Request): boolean {
-  const origin = request.headers.get("origin");
-  if (origin === null) {
-    return true;
-  }
-  const host = request.headers.get("host") ?? authorityOf(request.url);
-  if (host !== undefined && authorityOf(origin) === host) {
-    return true;
-  }
-  try {
-    return new URL(origin).host === (host ?? new URL(request.url).host);
-  } catch {
-    return false;
-  }
-}
 
 export function wrapCsrfRequirement<T>(
   sessionReq: Requirement<SessionContext<T>, unknown>,
