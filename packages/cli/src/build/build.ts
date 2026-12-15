@@ -6,6 +6,7 @@ import {
   parseHeadersFile,
   type FeedOutput,
   type KamskiConfig,
+  type RouteManifest,
   type ServerEntryModule,
   staticContentSecurityPolicy,
   writeBuildManifest,
@@ -20,9 +21,10 @@ import {
 } from "./client-assets.ts";
 import { unusedVariantNotes } from "./workers-variants.ts";
 import { buildServerBundles } from "./server-bundle.ts";
-import { sitemapPlanForConfig } from "./sitemap.ts";
+import { sitemapPlanForConfig, type SitemapPlan } from "./sitemap.ts";
 import { writeAppPluginOutputs } from "./plugin-outputs.ts";
 
+import type { FrameworkAlias } from "./framework-paths.ts";
 import { prepareBuildInputs } from "./prepare-build.ts";
 
 import { writeStaticHeadersFile } from "./headers-file.ts";
@@ -35,13 +37,14 @@ import {
   scanFiles,
   writeOpenApiDocument,
   type EndpointSummary,
+  type RenderedRoute,
 } from "./build-helpers.ts";
 
 async function renderPagesAndFeeds(
   serverModule: ServerEntryModule,
   config: KamskiConfig,
 ): Promise<{
-  routes: ReturnType<typeof partitionRendered>["routes"];
+  routes: RenderedRoute[];
   skipped: string[];
   notes: string[];
   feedOutputs: FeedOutput[];
@@ -81,7 +84,7 @@ async function writeRenderedAndPublic(args: {
   outDir: string;
   publicFiles: string[];
   root: string;
-  routes: Parameters<typeof writeRenderedPages>[0]["routes"];
+  routes: readonly RenderedRoute[];
   userHeadersSource: string | null;
   written: string[];
 }): Promise<void> {
@@ -123,17 +126,17 @@ export interface BuildResult {
 }
 
 async function writeExtrasAndPluginOutputs(args: {
-  alias: Parameters<typeof writeAppPluginOutputs>[0]["alias"];
+  alias: FrameworkAlias[];
   config: KamskiConfig;
   feedOutputs: FeedOutput[];
   imageFiles: string[];
-  manifest: { routes: { pattern: string }[] };
+  manifest: RouteManifest;
   notes: string[];
   outDir: string;
   publicFiles: string[];
   root: string;
   serverModule: ServerEntryModule;
-  sitemap: ReturnType<typeof sitemapPlanForConfig>;
+  sitemap: SitemapPlan;
   workDir: string;
   written: string[];
 }): Promise<string[]> {

@@ -44,11 +44,16 @@ export interface SitemapDeclarationSummary {
   sitemap?: boolean | readonly string[] | undefined;
 }
 
+export interface SitemapPlan {
+  alternatesByPath: Map<string, readonly SitemapAlternate[]>;
+  paths: string[];
+}
+
 export function sitemapPlan(args: {
   declarations: Readonly<Record<string, SitemapDeclarationSummary>>;
   i18n: { locales: readonly string[]; localize(path: string, locale: string): string } | undefined;
   routes: readonly SitemapRoute[];
-}): { alternatesByPath: Map<string, readonly SitemapAlternate[]>; paths: string[] } {
+}): SitemapPlan {
   const paths: string[] = [],
     alternatesByPath = new Map<string, readonly SitemapAlternate[]>(),
     renderedPaths = new Set(args.routes.map((route) => route.path)),
@@ -104,7 +109,7 @@ export function sitemapPlanForConfig(args: {
   config: KamskiConfig;
   declarations: Readonly<Record<string, SitemapDeclarationSummary>>;
   routes: readonly SitemapRoute[];
-}): { alternatesByPath: Map<string, readonly SitemapAlternate[]>; paths: string[] } {
+}): SitemapPlan {
   const i18nConfig = args.config.i18n;
   return sitemapPlan({
     declarations: args.declarations,
