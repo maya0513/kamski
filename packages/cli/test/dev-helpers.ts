@@ -166,3 +166,61 @@ export async function rawRequest(port: number, request: string, waitMs = 200): P
   });
   return data;
 }
+
+export interface ReloadFeed {
+  received(): string;
+  reading: Promise<void>;
+  reloads(): number;
+  response: Response;
+}
+
+export async function collectReloads(
+  base: string,
+  controller: AbortController,
+): Promise<ReloadFeed> {
+  const response = await fetch(`${base}/__kamski/reload`, { signal: controller.signal });
+  if (response.body === null) {
+    throw new Error("SSE body missing");
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let received = "";
+  const reading = (async () => {
+    const step = async (): Promise<void> => {
+      const { done, value } = await reader.read();
+      if (done) {
+        return;
+      }
+      received += decoder.decode(value);
+      await step();
+    };
+    await step();
+  })();
+  return {
+    received: () => received,
+    reading,
+    reloads: () => received.split("data: reload").length - 1,
+    response,
+  };
+}
+
+export interface Gate {
+  promise: Promise<void>;
+  release(): void;
+}
+
+export function makeGate(): Gate {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  return {
+    promise,
+    release: (): void => {
+      resolve(undefined);
+    },
+  };
+}
+
+export async function flushDebounce(): Promise<void> {
+  await new Promise((resolvePromise) => {
+    setTimeout(resolvePromise, 200);
+  });
+}

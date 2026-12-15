@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { startDevServer } from "../src/dev/dev.ts";
 import { copyFixture, until } from "./fixture-helpers.ts";
+import { collectReloads } from "./dev-helpers.ts";
 
 describe("dev server content types", () => {
   it("serves public files with the content type for their extension", async () => {
@@ -163,25 +164,7 @@ describe("dev server rebuild queueing", () => {
     const indexFile = join(app, "routes", "index.tsx");
     const original = await readFile(indexFile, "utf8");
     const controller = new AbortController();
-    const sse = await fetch(`${base}/__kamski/reload`, { signal: controller.signal });
-    if (sse.body === null) {
-      throw new Error("SSE body missing");
-    }
-    const reader = sse.body.getReader();
-    const decoder = new TextDecoder();
-    let received = "";
-    const reading = (async () => {
-      const step = async (): Promise<void> => {
-        const { done, value } = await reader.read();
-        if (done) {
-          return;
-        }
-        received += decoder.decode(value);
-        await step();
-      };
-      await step();
-    })();
-    const reloads = (): number => received.split("data: reload").length - 1;
+    const feed = await collectReloads(base, controller);
     const state = server.stats,
       baseBroadcasts = state.broadcasts;
     const writeSource = async (content: string): Promise<void> => {
@@ -195,7 +178,8 @@ describe("dev server rebuild queueing", () => {
     };
     const settledCount = async (): Promise<number> => {
       const settled = await until(
-        () => !state.building && !state.dirty && reloads() === state.broadcasts - baseBroadcasts,
+        () =>
+          !state.building && !state.dirty && feed.reloads() === state.broadcasts - baseBroadcasts,
         60_000,
       );
       expect(settled).toBe(true);
@@ -218,7 +202,7 @@ describe("dev server rebuild queueing", () => {
       expect(building).toBe(true);
       await writeSource(original.replace("nested home", "queued two"));
       const applied = await until(
-        async () => (await serves("queued two")) && reloads() >= 1,
+        async () => (await serves("queued two")) && feed.reloads() >= 1,
         60_000,
       );
       expect(applied).toBe(true);
@@ -228,7 +212,7 @@ describe("dev server rebuild queueing", () => {
       expect(await settledCount()).toBe(settled + 1);
     } finally {
       controller.abort();
-      await reading.catch(() => {});
+      await feed.reading.catch(() => {});
       await writeFile(indexFile, original);
       await server.close();
     }

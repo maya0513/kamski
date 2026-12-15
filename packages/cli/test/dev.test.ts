@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
 import { copyFixture, until } from "./fixture-helpers.ts";
+import { collectReloads } from "./dev-helpers.ts";
 
 describe("dev server", () => {
   let server: DevServer;
@@ -98,35 +99,18 @@ describe("dev server reloads", () => {
     const indexFile = join(app, "routes", "index.tsx");
     const original = await readFile(indexFile, "utf8");
     const controller = new AbortController();
-    const sse = await fetch(`${base}/__kamski/reload`, { signal: controller.signal });
-    expect(sse.headers.get("content-type")).toContain("text/event-stream");
-    if (sse.body === null) {
-      throw new Error("SSE body missing");
-    }
-    const reader = sse.body.getReader();
-    const decoder = new TextDecoder();
-    let received = "";
-    const reading = (async () => {
-      const step = async (): Promise<void> => {
-        const { done, value } = await reader.read();
-        if (done) {
-          return;
-        }
-        received += decoder.decode(value);
-        await step();
-      };
-      await step();
-    })();
+    const feed = await collectReloads(base, controller);
+    expect(feed.response.headers.get("content-type")).toContain("text/event-stream");
     await writeFile(indexFile, original.replace("nested home", "nested edited"));
     const rebuilt = await until(async () => {
       const res = await fetch(`${base}/`);
       return (await res.text()).includes("nested edited");
     }, 30_000);
     expect(rebuilt).toBe(true);
-    const notified = await until(() => received.includes("data: reload"), 10_000);
+    const notified = await until(() => feed.received().includes("data: reload"), 10_000);
     expect(notified).toBe(true);
     controller.abort();
-    await reading.catch(() => {});
+    await feed.reading.catch(() => {});
     await writeFile(indexFile, original);
     const settled = await until(async () => {
       const res = await fetch(`${base}/`);
@@ -139,25 +123,7 @@ describe("dev server reloads", () => {
     const indexFile = join(app, "routes", "index.tsx");
     const original = await readFile(indexFile, "utf8");
     const controller = new AbortController();
-    const sse = await fetch(`${base}/__kamski/reload`, { signal: controller.signal });
-    if (sse.body === null) {
-      throw new Error("SSE body missing");
-    }
-    const reader = sse.body.getReader();
-    const decoder = new TextDecoder();
-    let received = "";
-    const reading = (async () => {
-      const step = async (): Promise<void> => {
-        const { done, value } = await reader.read();
-        if (done) {
-          return;
-        }
-        received += decoder.decode(value);
-        await step();
-      };
-      await step();
-    })();
-    const reloads = (): number => received.split("data: reload").length - 1;
+    const feed = await collectReloads(base, controller);
     const state = server.stats,
       baseBroadcasts = state.broadcasts;
     const writeSource = async (content: string): Promise<void> => {
@@ -171,7 +137,8 @@ describe("dev server reloads", () => {
     };
     const settledCount = async (): Promise<number> => {
       const settled = await until(
-        () => !state.building && !state.dirty && reloads() === state.broadcasts - baseBroadcasts,
+        () =>
+          !state.building && !state.dirty && feed.reloads() === state.broadcasts - baseBroadcasts,
         30_000,
       );
       expect(settled).toBe(true);
@@ -197,13 +164,13 @@ describe("dev server reloads", () => {
       expect(state.building).toBe(false);
       expect(state.dirty).toBe(false);
       expect(state.broadcasts).toBe(beforeBroadcasts);
-      expect(reloads()).toBe(beforeBroadcasts - baseBroadcasts);
+      expect(feed.reloads()).toBe(beforeBroadcasts - baseBroadcasts);
       await syncedCycle(original.replace("nested home", "nested once"), "nested once");
       await syncedCycle(original, "nested home");
       expect(await settledCount()).toBe(beforeBroadcasts + 2);
     } finally {
       controller.abort();
-      await reading.catch(() => {});
+      await feed.reading.catch(() => {});
       await writeFile(indexFile, original);
     }
   }, 90_000);

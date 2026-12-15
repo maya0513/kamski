@@ -7,6 +7,7 @@ import { buildApp } from "../src/build/build.ts";
 import { clientPageSlug } from "@kamski-js/frontend/internal";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
 import { builtFixture, copyFixture, until } from "./fixture-helpers.ts";
+import { collectReloads } from "./dev-helpers.ts";
 
 async function crawlDevModules(
   base: string,
@@ -313,33 +314,16 @@ describe("dev server browser-rendered pages", () => {
 
   it("broadcasts a full reload when a layout file changes", async () => {
     const controller = new AbortController();
-    const sse = await fetch(`${base}/__kamski/reload`, { signal: controller.signal });
-    if (sse.body === null) {
-      throw new Error("SSE body missing");
-    }
-    const reader = sse.body.getReader();
-    const decoder = new TextDecoder();
-    let received = "";
-    const reading = (async () => {
-      const step = async (): Promise<void> => {
-        const { done, value } = await reader.read();
-        if (done) {
-          return;
-        }
-        received += decoder.decode(value);
-        await step();
-      };
-      await step();
-    })();
+    const feed = await collectReloads(base, controller);
     try {
       const pagePath = join(app, "routes", "app", "_layout.tsx");
       const source = await readFile(pagePath, "utf8");
       await writeFile(pagePath, source.replace("app shell", "app frame"));
-      const notified = await until(() => received.includes("data: reload"), 30_000);
+      const notified = await until(() => feed.received().includes("data: reload"), 30_000);
       expect(notified).toBe(true);
     } finally {
       controller.abort();
-      await reading.catch(() => {});
+      await feed.reading.catch(() => {});
     }
   }, 90_000);
 

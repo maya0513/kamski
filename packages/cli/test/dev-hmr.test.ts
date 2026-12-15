@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { startDevServer, type DevServer } from "../src/dev/dev.ts";
 import { copyFixture, until } from "./fixture-helpers.ts";
+import { collectReloads } from "./dev-helpers.ts";
 
 describe("dev server with middleware files", () => {
   it("generates the entry with a root middleware and applies it in dev", async () => {
@@ -108,24 +109,7 @@ describe("dev server HMR", () => {
 
   it("applies island edits through HMR without a full reload notification", async () => {
     const controller = new AbortController();
-    const sse = await fetch(`${base}/__kamski/reload`, { signal: controller.signal });
-    if (sse.body === null) {
-      throw new Error("SSE body missing");
-    }
-    const reader = sse.body.getReader();
-    const decoder = new TextDecoder();
-    let received = "";
-    const reading = (async () => {
-      const step = async (): Promise<void> => {
-        const { done, value } = await reader.read();
-        if (done) {
-          return;
-        }
-        received += decoder.decode(value);
-        await step();
-      };
-      await step();
-    })();
+    const feed = await collectReloads(base, controller);
     try {
       const islandFile = join(app, "islands", "Frame.tsx");
       const original = await readFile(islandFile, "utf8");
@@ -149,11 +133,11 @@ describe("dev server HMR", () => {
       expect(code).toContain("framed");
       expect(code).toContain("__PREFRESH__");
       expect(state.broadcasts).toBe(broadcastsBefore);
-      expect(received).not.toContain("data: reload");
+      expect(feed.received()).not.toContain("data: reload");
       await writeFile(islandFile, original);
     } finally {
       controller.abort();
-      await reading.catch(() => {});
+      await feed.reading.catch(() => {});
     }
   }, 60_000);
   it("serves a route module carrying the HMR timestamp query", async () => {
@@ -188,33 +172,6 @@ async function loadClientGraph(base: string, app: string): Promise<string> {
   await Promise.all(modulePaths.map(async (modulePath) => fetchOkText(`${base}${modulePath}`)));
   await fetchOkText(`${base}/@fs/${join(app, "lib", "api.ts")}`);
   return pageSrc;
-}
-
-interface ReloadFeed {
-  received(): string;
-  reading: Promise<void>;
-}
-
-async function collectReloads(base: string, controller: AbortController): Promise<ReloadFeed> {
-  const sse = await fetch(`${base}/__kamski/reload`, { signal: controller.signal });
-  if (sse.body === null) {
-    throw new Error("SSE body missing");
-  }
-  const reader = sse.body.getReader();
-  const decoder = new TextDecoder();
-  let received = "";
-  const reading = (async () => {
-    const step = async (): Promise<void> => {
-      const { done, value } = await reader.read();
-      if (done) {
-        return;
-      }
-      received += decoder.decode(value);
-      await step();
-    };
-    await step();
-  })();
-  return { received: () => received, reading };
 }
 
 async function editAndSettle(server: DevServer, file: string, content: string): Promise<void> {

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { startDevServer } from "../src/dev/dev.ts";
 import { copyFixture, until } from "./fixture-helpers.ts";
+import { collectReloads } from "./dev-helpers.ts";
 
 describe("dev server Vite delegation boundaries", () => {
   it("serves the generated entry under /.kamski/ through Vite", async () => {
@@ -110,34 +111,17 @@ describe("dev server Vite delegation boundaries", () => {
     const base = `http://127.0.0.1:${server.port}`;
     const controller = new AbortController();
     try {
-      const sse = await fetch(`${base}/__kamski/reload`, { signal: controller.signal });
-      if (sse.body === null) {
-        throw new Error("SSE body missing");
-      }
-      const reader = sse.body.getReader();
-      const decoder = new TextDecoder();
-      let received = "";
-      const reading = (async () => {
-        const step = async (): Promise<void> => {
-          const { done, value } = await reader.read();
-          if (done) {
-            return;
-          }
-          received += decoder.decode(value);
-          await step();
-        };
-        await step();
-      })();
+      const feed = await collectReloads(base, controller);
       await writeFile(
         join(app, "routes", "added.tsx"),
         "export default function Added() {\n  return <main>added page</main>;\n}\n",
       );
-      const notified = await until(() => received.includes("data: reload"), 30_000);
+      const notified = await until(() => feed.received().includes("data: reload"), 30_000);
       expect(notified).toBe(true);
       const res = await fetch(`${base}/added`);
       expect(await res.text()).toContain("added page");
       controller.abort();
-      await reading.catch(() => {});
+      await feed.reading.catch(() => {});
     } finally {
       controller.abort();
       await server.close();

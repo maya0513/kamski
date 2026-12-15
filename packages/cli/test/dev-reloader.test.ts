@@ -5,22 +5,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { startDevServer } from "../src/dev/dev.ts";
 import type * as DevWatch from "../src/dev/dev-watch.ts";
-import { closeServer } from "./dev-helpers.ts";
-
-interface Gate {
-  promise: Promise<void>;
-  release(): void;
-}
-
-function makeGate(): Gate {
-  const { promise, resolve } = Promise.withResolvers<undefined>();
-  return {
-    promise,
-    release: (): void => {
-      resolve(undefined);
-    },
-  };
-}
+import { closeServer, flushDebounce, makeGate, type Gate } from "./dev-helpers.ts";
 
 const mocks = vi.hoisted(() => {
   class FakeWatcher {
@@ -144,12 +129,6 @@ async function makeApp(): Promise<string> {
 
 function emit(event: string, file: string): void {
   mocks.watcher?.emit("all", event, file);
-}
-
-async function flushDebounce(): Promise<void> {
-  await new Promise((resolvePromise) => {
-    setTimeout(resolvePromise, 200);
-  });
 }
 
 async function freePort(): Promise<number> {
