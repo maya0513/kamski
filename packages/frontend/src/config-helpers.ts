@@ -1,4 +1,4 @@
-import { isRecord } from "@kamski-js/core/internal";
+import { isRecord, normalizeRelativePath as normalizePath } from "@kamski-js/core/internal";
 
 export function assertConfigRecord(
   label: string,
@@ -27,18 +27,5 @@ export function normalizeRelativePath(label: string, value: unknown): string {
   if (typeof value !== "string") {
     throw new TypeError(`kamski config: ${label} must be a string`);
   }
-  if (value.startsWith("/") || value.includes("\\") || /^[A-Za-z]:/u.test(value)) {
-    throw new Error(`kamski config: ${label} must be a relative path: ${value}`);
-  }
-  if (value.split("/").includes("..")) {
-    throw new Error(`kamski config: ${label} must not contain ".." segments: ${value}`);
-  }
-  const normalized = value
-    .split("/")
-    .filter((segment) => segment !== "" && segment !== ".")
-    .join("/");
-  if (normalized.length === 0) {
-    throw new Error(`kamski config: ${label} must not be empty`);
-  }
-  return normalized;
+  return normalizePath(`kamski config: ${label}`, value);
 }

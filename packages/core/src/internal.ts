@@ -34,6 +34,7 @@ export {
 } from "./routing/path.ts";
 export { isRecord } from "./record.ts";
 export { isHttpToken } from "./http-token.ts";
+export { normalizeRelativePath } from "./relative-path.ts";
 export {
   applyQueuedSetCookies,
   queueResponseSetCookie,

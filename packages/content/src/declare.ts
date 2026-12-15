@@ -1,5 +1,5 @@
 import { makeSchema, validationMessage, type Schema } from "@kamski-js/validation";
-import { isRecord } from "@kamski-js/core/internal";
+import { isRecord, normalizeRelativePath } from "@kamski-js/core/internal";
 
 export type CollectionType = "content" | "data";
 
@@ -94,23 +94,9 @@ export function normalizeCollectionDir(where: string, value: unknown): string {
   if (typeof value !== "string" || value.length === 0) {
     throw new Error(`kamski content: ${where} dir must be a non-empty string`);
   }
-  if (value.startsWith("/") || value.includes("\\") || /^[A-Za-z]:/u.test(value)) {
-    throw new Error(`kamski content: ${where} dir must be a relative path: ${value}`);
-  }
-  const segments = value.split("/");
-  if (segments.includes("..")) {
-    throw new Error(`kamski content: ${where} dir must not contain ".." segments: ${value}`);
-  }
-  const kept = segments.filter((segment) => segment !== "" && segment !== ".");
-  const normalized = kept.join("/");
-  if (normalized.length === 0) {
-    throw new Error(`kamski content: ${where} dir must not be empty: ${value}`);
-  }
-  const first = String(kept[0]);
-  if (first === ".git" || first === ".kamski" || first === "node_modules") {
-    throw new Error(`kamski content: ${where} dir must not be inside ${first}: ${value}`);
-  }
-  return normalized;
+  return normalizeRelativePath(`kamski content: ${where} dir`, value, {
+    reservedFirstSegment: true,
+  });
 }
 
 export function isSchemaLike(value: unknown): boolean {

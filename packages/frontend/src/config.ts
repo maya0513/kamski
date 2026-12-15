@@ -1,5 +1,5 @@
 import type { OpenApiOptions } from "@kamski-js/core";
-import { isHttpToken } from "@kamski-js/core/internal";
+import { isHttpToken, normalizeRelativePath as normalizePath } from "@kamski-js/core/internal";
 import { validateCloudflare } from "./config-cloudflare.ts";
 import {
   assertConfigKnownKeys,
@@ -174,10 +174,7 @@ function validateOpenApi(value: unknown): NonNullable<KamskiConfig["openapi"]> {
 
 function assertDirLayout(merged: KamskiConfig): void {
   for (const key of DIR_KEYS) {
-    const first = String(merged[key].split("/").shift());
-    if (first === ".git" || first === ".kamski" || first === "node_modules") {
-      throw new Error(`kamski config: ${key} must not be inside ${first}: ${merged[key]}`);
-    }
+    normalizePath(`kamski config: ${key}`, merged[key], { reservedFirstSegment: true });
   }
   for (const [i, aKey] of DIR_KEYS.entries()) {
     for (const [j, bKey] of DIR_KEYS.entries()) {

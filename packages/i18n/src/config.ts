@@ -1,4 +1,4 @@
-import { isRecord } from "@kamski-js/core/internal";
+import { isRecord, normalizeRelativePath } from "@kamski-js/core/internal";
 
 export type MissingTranslationPolicy = "error" | "fallback";
 export type MessageFormatKind = "simple" | "icu";
@@ -75,24 +75,9 @@ function normalizeMessagesDir(value: unknown): string {
   if (typeof value !== "string" || value.length === 0) {
     throw new Error("kamski config: i18n.messagesDir must be a non-empty string");
   }
-  if (value.startsWith("/") || value.includes("\\") || /^[A-Za-z]:/u.test(value)) {
-    throw new Error(`kamski config: i18n.messagesDir must be a relative path: ${value}`);
-  }
-  if (value.split("/").includes("..")) {
-    throw new Error(`kamski config: i18n.messagesDir must not contain ".." segments: ${value}`);
-  }
-  const normalized = value
-    .split("/")
-    .filter((segment) => segment !== "" && segment !== ".")
-    .join("/");
-  if (normalized.length === 0) {
-    throw new Error("kamski config: i18n.messagesDir must not be empty");
-  }
-  const first = String(normalized.split("/").shift());
-  if (first === ".git" || first === ".kamski" || first === "node_modules") {
-    throw new Error(`kamski config: i18n.messagesDir must not be inside ${first}: ${value}`);
-  }
-  return normalized;
+  return normalizeRelativePath("kamski config: i18n.messagesDir", value, {
+    reservedFirstSegment: true,
+  });
 }
 
 function assertChoice<T extends string>(args: {
