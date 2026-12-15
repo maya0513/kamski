@@ -18,6 +18,8 @@ import {
   type RateLimitRecordOptions,
   type RateLimitStore,
   type RateLimitWindowOptions,
+  RATE_LIMIT_DELETE_SQL,
+  RATE_LIMIT_SWEEP_SQL,
 } from "./rate-limit-store.ts";
 
 export interface SqliteRateLimitStore extends RateLimitStore {
@@ -35,8 +37,8 @@ export function createSqliteRateLimitStore(
   const consumeStatement = driver.prepare(RATE_LIMIT_CONSUME_SQL),
     recordStatement = driver.prepare(RATE_LIMIT_RECORD_SQL),
     select = driver.prepare(RATE_LIMIT_STATE_SQL),
-    remove = driver.prepare("DELETE FROM rate_limits WHERE key = ?"),
-    sweep = driver.prepare("DELETE FROM rate_limits WHERE expires_at <= ?"),
+    remove = driver.prepare(RATE_LIMIT_DELETE_SQL),
+    sweep = driver.prepare(RATE_LIMIT_SWEEP_SQL),
     earliestExpiry = driver.prepare(RATE_LIMIT_EARLIEST_SQL);
   const tracker = new ExpiryTracker();
   tracker.reset(earliestExpiry.get()?.earliest);

@@ -14,6 +14,14 @@ export const MAX_TAG_GENERATIONS = 4096;
 
 export const TAG_GENERATION_EPOCH_SCALE = 2 ** 32;
 
+export function tagGenerationEpochOf(value: unknown): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
+}
+
+export function tagGenerationCountOf(value: unknown): number {
+  return typeof value === "number" ? value : 0;
+}
+
 export function tagGenerationValue(epoch: number, count: number): number {
   return epoch * TAG_GENERATION_EPOCH_SCALE + count;
 }
@@ -349,3 +357,26 @@ export const PAGE_CACHE_MIGRATIONS: readonly (readonly string[])[] = [
     "CREATE TABLE IF NOT EXISTS page_cache_tag_generation_epoch (id INTEGER PRIMARY KEY, epoch INTEGER NOT NULL)",
   ],
 ];
+
+export const PAGE_CACHE_SELECT_SQL = "SELECT value, expires_at FROM page_cache WHERE key = ?";
+export const PAGE_CACHE_DELETE_SQL = "DELETE FROM page_cache WHERE key = ?";
+export const PAGE_CACHE_TAGS_DELETE_SQL = "DELETE FROM page_cache_tags WHERE key = ?";
+export const PAGE_CACHE_SWEEP_SQL = "DELETE FROM page_cache WHERE expires_at <= ?";
+export const PAGE_CACHE_TAGS_SWEEP_SQL =
+  "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache WHERE expires_at <= ?)";
+export const PAGE_CACHE_DELETE_TAGGED_SQL =
+  "DELETE FROM page_cache WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)";
+export const PAGE_CACHE_TAGS_DELETE_TAGGED_SQL =
+  "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)";
+export const PAGE_CACHE_TAGS_PRUNE_SQL =
+  "DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)";
+export const TAG_GENERATION_SELECT_SQL =
+  "SELECT generation FROM page_cache_tag_generations WHERE tag = ?";
+export const TAG_GENERATION_BUMP_SQL =
+  "INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, 1) ON CONFLICT(tag) DO UPDATE SET generation = generation + 1";
+export const TAG_GENERATION_COUNT_SQL = "SELECT COUNT(*) AS count FROM page_cache_tag_generations";
+export const TAG_GENERATION_CLEAR_SQL = "DELETE FROM page_cache_tag_generations";
+export const TAG_GENERATION_EPOCH_SELECT_SQL =
+  "SELECT epoch FROM page_cache_tag_generation_epoch WHERE id = 1";
+export const TAG_GENERATION_EPOCH_UPSERT_SQL =
+  "INSERT INTO page_cache_tag_generation_epoch (id, epoch) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET epoch = excluded.epoch";

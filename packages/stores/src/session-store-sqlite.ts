@@ -2,11 +2,17 @@ import { ExpiryTracker } from "./expiry-tracker.ts";
 import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
 import {
   decodeSessionRow,
+  sessionExpiresAt,
   SESSION_EARLIEST_SQL,
   SESSION_MIGRATIONS,
   type SessionStore,
   type SessionStoreEntry,
   type SessionStoreSetOptions,
+  SESSION_SELECT_SQL,
+  SESSION_UPSERT_SQL,
+  SESSION_DELETE_SQL,
+  SESSION_DELETE_EXPIRED_SQL,
+  SESSION_SWEEP_SQL,
 } from "./session-store.ts";
 
 export interface SqliteSessionStoreOptions {
@@ -21,18 +27,14 @@ export function createSqliteSessionStore<T>(
   options: SqliteSessionStoreOptions,
 ): SqliteSessionStore<T> {
   const driver = openMigratedSqliteDriver(options.path, "sessions", SESSION_MIGRATIONS);
-  const select = driver.prepare("SELECT data, expires_at FROM sessions WHERE id = ?"),
-    upsert = driver.prepare(
-      "INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at",
-    ),
-    remove = driver.prepare("DELETE FROM sessions WHERE id = ?"),
+  const select = driver.prepare(SESSION_SELECT_SQL),
+    upsert = driver.prepare(SESSION_UPSERT_SQL),
+    remove = driver.prepare(SESSION_DELETE_SQL),
     updatePresent = driver.prepare(
       "UPDATE sessions SET data = ?, expires_at = ? WHERE id = ? AND (expires_at IS NULL OR expires_at > ?)",
     ),
-    removeExpired = driver.prepare(
-      "DELETE FROM sessions WHERE id = ? AND expires_at IS NOT NULL AND expires_at <= ?",
-    ),
-    sweep = driver.prepare("DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at <= ?"),
+    removeExpired = driver.prepare(SESSION_DELETE_EXPIRED_SQL),
+    sweep = driver.prepare(SESSION_SWEEP_SQL),
     earliestExpiry = driver.prepare(SESSION_EARLIEST_SQL);
   const tracker = new ExpiryTracker();
   tracker.reset(earliestExpiry.get()?.earliest);
@@ -56,8 +58,7 @@ export function createSqliteSessionStore<T>(
     },
     set: async (id: string, data: T, setOptions?: SessionStoreSetOptions): Promise<void> => {
       const now = Date.now(),
-        expiresAt =
-          setOptions?.ttlSeconds === undefined ? undefined : now + setOptions.ttlSeconds * 1000,
+        expiresAt = sessionExpiresAt(now, setOptions),
         due = tracker.isDue(now);
       let nextEarliest: unknown = null;
       driver.transact(() => {
@@ -81,8 +82,7 @@ export function createSqliteSessionStore<T>(
       setOptions?: SessionStoreSetOptions,
     ): Promise<boolean> => {
       const now = Date.now(),
-        expiresAt =
-          setOptions?.ttlSeconds === undefined ? undefined : now + setOptions.ttlSeconds * 1000;
+        expiresAt = sessionExpiresAt(now, setOptions);
       let changed = 0;
       driver.transact(() => {
         changed = updatePresent.run(JSON.stringify(data), expiresAt ?? null, id, now);

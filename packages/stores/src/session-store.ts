@@ -5,6 +5,13 @@ export interface SessionStoreSetOptions {
   ttlSeconds?: number | undefined;
 }
 
+export function sessionExpiresAt(
+  now: number,
+  options: SessionStoreSetOptions | undefined,
+): number | undefined {
+  return options?.ttlSeconds === undefined ? undefined : now + options.ttlSeconds * 1000;
+}
+
 export interface SessionStoreEntry<T> {
   data: T;
   expiresAt: number | undefined;
@@ -110,8 +117,7 @@ export function createMemorySessionStore<T>(storeOptions?: {
           }
         }
       }
-      const expiresAt =
-        options?.ttlSeconds === undefined ? undefined : now + options.ttlSeconds * 1000;
+      const expiresAt = sessionExpiresAt(now, options);
       if (!sessions.has(id) && sessions.size >= maxEntries) {
         const oldest = String(sessions.keys().next().value);
         sessions.delete(oldest);
@@ -133,8 +139,7 @@ export function createMemorySessionStore<T>(storeOptions?: {
         sessions.delete(id);
         return false;
       }
-      const expiresAt =
-        options?.ttlSeconds === undefined ? undefined : now + options.ttlSeconds * 1000;
+      const expiresAt = sessionExpiresAt(now, options);
       sessions.set(id, { data: cloneData(data), expiresAt });
       tracker.observe(expiresAt);
       return true;
@@ -175,3 +180,12 @@ export const SESSION_MIGRATIONS: readonly (readonly string[])[] = [
   ],
   ["CREATE INDEX IF NOT EXISTS sessions_expires_at ON sessions (expires_at)"],
 ];
+
+export const SESSION_SELECT_SQL = "SELECT data, expires_at FROM sessions WHERE id = ?";
+export const SESSION_UPSERT_SQL =
+  "INSERT INTO sessions (id, data, expires_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, expires_at = excluded.expires_at";
+export const SESSION_DELETE_SQL = "DELETE FROM sessions WHERE id = ?";
+export const SESSION_DELETE_EXPIRED_SQL =
+  "DELETE FROM sessions WHERE id = ? AND expires_at IS NOT NULL AND expires_at <= ?";
+export const SESSION_SWEEP_SQL =
+  "DELETE FROM sessions WHERE expires_at IS NOT NULL AND expires_at <= ?";

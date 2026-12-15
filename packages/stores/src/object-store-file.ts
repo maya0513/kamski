@@ -3,11 +3,10 @@ import { dirname, join, resolve } from "node:path";
 import { isRecord } from "@kamski-js/core/internal";
 import {
   assertObjectKey,
-  bodyBytes,
-  etagOf,
   listPage,
-  putOptions,
+  preparePut,
   storedBody,
+  storedObjectFor,
 } from "./object-store.ts";
 import type {
   ListObjectsOptions,
@@ -124,16 +123,8 @@ export function createFileObjectStore(options: FileObjectStoreOptions): ObjectSt
       return listPage(objects, listOptions);
     },
     put: async (key, body, putOpts): Promise<StoredObject> => {
-      assertObjectKey(key);
-      const bytes = await bodyBytes(body),
-        { contentType, metadata } = putOptions(putOpts),
-        object: StoredObject = Object.freeze({
-          contentType,
-          etag: await etagOf(bytes),
-          key,
-          metadata: Object.freeze(metadata),
-          size: bytes.length,
-        }),
+      const { bytes, contentType, metadata } = await preparePut(key, body, putOpts),
+        object = await storedObjectFor(key, bytes, contentType, metadata),
         objectPath = pathFor(objectsDir, key, ""),
         metaPath = pathFor(metaDir, key, ".json");
       await mkdir(dirname(objectPath), { recursive: true });

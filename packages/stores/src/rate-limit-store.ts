@@ -76,13 +76,7 @@ export function peekDecisionFor(
   if (expiresAt === null) {
     return { allowed: true, remaining: options.limit, resetAt: null, retryAfterMs: 0 };
   }
-  const allowed = count < options.limit;
-  return {
-    allowed,
-    remaining: Math.max(options.limit - count, 0),
-    resetAt: expiresAt,
-    retryAfterMs: allowed ? 0 : Math.max(expiresAt - options.now, 0),
-  };
+  return decisionFor({ allowed: count < options.limit, count, expiresAt, options });
 }
 
 export function createMemoryRateLimitStore(storeOptions?: {
@@ -230,3 +224,6 @@ export function rateLimitStateParams(key: string, now: number): (string | number
 }
 
 export { assertStoreKey as assertRateLimitStoreKey };
+
+export const RATE_LIMIT_DELETE_SQL = "DELETE FROM rate_limits WHERE key = ?";
+export const RATE_LIMIT_SWEEP_SQL = "DELETE FROM rate_limits WHERE expires_at <= ?";

@@ -5,10 +5,26 @@ import {
   MAX_TAG_GENERATIONS,
   PAGE_CACHE_EARLIEST_SQL,
   PAGE_CACHE_MIGRATIONS,
+  tagGenerationCountOf,
+  tagGenerationEpochOf,
   tagGenerationValue,
   type CachedPage,
   type PageCacheSetOptions,
   type PageCacheStore,
+  PAGE_CACHE_SELECT_SQL,
+  PAGE_CACHE_DELETE_SQL,
+  PAGE_CACHE_TAGS_DELETE_SQL,
+  PAGE_CACHE_SWEEP_SQL,
+  PAGE_CACHE_TAGS_SWEEP_SQL,
+  PAGE_CACHE_DELETE_TAGGED_SQL,
+  PAGE_CACHE_TAGS_DELETE_TAGGED_SQL,
+  PAGE_CACHE_TAGS_PRUNE_SQL,
+  TAG_GENERATION_SELECT_SQL,
+  TAG_GENERATION_BUMP_SQL,
+  TAG_GENERATION_COUNT_SQL,
+  TAG_GENERATION_CLEAR_SQL,
+  TAG_GENERATION_EPOCH_SELECT_SQL,
+  TAG_GENERATION_EPOCH_UPSERT_SQL,
 } from "./page-cache-store.ts";
 import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
 
@@ -24,45 +40,28 @@ export function createSqlitePageCacheStore(
   options: SqlitePageCacheStoreOptions,
 ): SqlitePageCacheStore {
   const driver = openMigratedSqliteDriver(options.path, "page_cache", PAGE_CACHE_MIGRATIONS);
-  driver.exec("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)");
-  const select = driver.prepare("SELECT value, expires_at FROM page_cache WHERE key = ?"),
+  driver.exec(PAGE_CACHE_TAGS_PRUNE_SQL);
+  const select = driver.prepare(PAGE_CACHE_SELECT_SQL),
     upsert = driver.prepare(
       "INSERT INTO page_cache (key, value, expires_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at",
     ),
-    removeEntry = driver.prepare("DELETE FROM page_cache WHERE key = ?"),
-    removeTags = driver.prepare("DELETE FROM page_cache_tags WHERE key = ?"),
+    removeEntry = driver.prepare(PAGE_CACHE_DELETE_SQL),
+    removeTags = driver.prepare(PAGE_CACHE_TAGS_DELETE_SQL),
     insertTag = driver.prepare("INSERT OR IGNORE INTO page_cache_tags (tag, key) VALUES (?, ?)"),
-    sweepEntries = driver.prepare("DELETE FROM page_cache WHERE expires_at <= ?"),
-    sweepExpiredTags = driver.prepare(
-      "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache WHERE expires_at <= ?)",
-    ),
-    removeEntriesWithTag = driver.prepare(
-      "DELETE FROM page_cache WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)",
-    ),
-    removeTagsOfTaggedEntries = driver.prepare(
-      "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)",
-    ),
+    sweepEntries = driver.prepare(PAGE_CACHE_SWEEP_SQL),
+    sweepExpiredTags = driver.prepare(PAGE_CACHE_TAGS_SWEEP_SQL),
+    removeEntriesWithTag = driver.prepare(PAGE_CACHE_DELETE_TAGGED_SQL),
+    removeTagsOfTaggedEntries = driver.prepare(PAGE_CACHE_TAGS_DELETE_TAGGED_SQL),
     earliestExpiry = driver.prepare(PAGE_CACHE_EARLIEST_SQL),
-    selectGeneration = driver.prepare(
-      "SELECT generation FROM page_cache_tag_generations WHERE tag = ?",
-    ),
-    bumpGeneration = driver.prepare(
-      "INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, 1) ON CONFLICT(tag) DO UPDATE SET generation = generation + 1",
-    ),
-    selectEpoch = driver.prepare("SELECT epoch FROM page_cache_tag_generation_epoch WHERE id = 1"),
-    upsertEpoch = driver.prepare(
-      "INSERT INTO page_cache_tag_generation_epoch (id, epoch) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET epoch = excluded.epoch",
-    ),
-    clearGenerations = driver.prepare("DELETE FROM page_cache_tag_generations"),
-    countGenerations = driver.prepare("SELECT COUNT(*) AS count FROM page_cache_tag_generations");
-  const epochOf = (): number => {
-    const epoch = selectEpoch.get()?.epoch;
-    return typeof epoch === "number" && Number.isInteger(epoch) && epoch >= 0 ? epoch : 0;
-  };
-  const generationOf = (epoch: number, tag: string): number => {
-    const generation = selectGeneration.get(tag)?.generation;
-    return tagGenerationValue(epoch, typeof generation === "number" ? generation : 0);
-  };
+    selectGeneration = driver.prepare(TAG_GENERATION_SELECT_SQL),
+    bumpGeneration = driver.prepare(TAG_GENERATION_BUMP_SQL),
+    selectEpoch = driver.prepare(TAG_GENERATION_EPOCH_SELECT_SQL),
+    upsertEpoch = driver.prepare(TAG_GENERATION_EPOCH_UPSERT_SQL),
+    clearGenerations = driver.prepare(TAG_GENERATION_CLEAR_SQL),
+    countGenerations = driver.prepare(TAG_GENERATION_COUNT_SQL);
+  const epochOf = (): number => tagGenerationEpochOf(selectEpoch.get()?.epoch);
+  const generationOf = (epoch: number, tag: string): number =>
+    tagGenerationValue(epoch, tagGenerationCountOf(selectGeneration.get(tag)?.generation));
   const tracker = new ExpiryTracker();
   tracker.reset(earliestExpiry.get()?.earliest);
   const remove = (key: string): void => {

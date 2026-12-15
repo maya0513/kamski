@@ -91,7 +91,7 @@ export function storedBody(object: StoredObject, bytes: Uint8Array): StoredBody 
   };
 }
 
-export function putOptions(options: PutObjectOptions | undefined): {
+export function resolvePutOptions(options: PutObjectOptions | undefined): {
   contentType: string;
   metadata: Record<string, string>;
 } {
@@ -109,6 +109,32 @@ export function putOptions(options: PutObjectOptions | undefined): {
     }
   }
   return { contentType, metadata: { ...metadata } };
+}
+
+export async function preparePut(
+  key: string,
+  body: Parameters<ObjectStore["put"]>[1],
+  putOpts: PutObjectOptions | undefined,
+): Promise<{ bytes: Uint8Array; contentType: string; metadata: Record<string, string> }> {
+  assertObjectKey(key);
+  const bytes = await bodyBytes(body),
+    { contentType, metadata } = resolvePutOptions(putOpts);
+  return { bytes, contentType, metadata };
+}
+
+export async function storedObjectFor(
+  key: string,
+  bytes: Uint8Array,
+  contentType: string,
+  metadata: Record<string, string>,
+): Promise<StoredObject> {
+  return Object.freeze({
+    contentType,
+    etag: await etagOf(bytes),
+    key,
+    metadata: Object.freeze(metadata),
+    size: bytes.length,
+  });
 }
 
 interface MemoryEntry {
@@ -136,16 +162,8 @@ export function createMemoryObjectStore(options?: { maxEntries?: number }): Obje
         listOptions,
       ),
     put: async (key, body, putOpts): Promise<StoredObject> => {
-      assertObjectKey(key);
-      const bytes = await bodyBytes(body),
-        { contentType, metadata } = putOptions(putOpts),
-        object: StoredObject = Object.freeze({
-          contentType,
-          etag: await etagOf(bytes),
-          key,
-          metadata: Object.freeze(metadata),
-          size: bytes.length,
-        });
+      const { bytes, contentType, metadata } = await preparePut(key, body, putOpts),
+        object = await storedObjectFor(key, bytes, contentType, metadata);
       if (!entries.has(key) && entries.size >= maxEntries) {
         entries.delete(String(entries.keys().next().value));
       }

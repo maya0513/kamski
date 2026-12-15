@@ -9,13 +9,27 @@ import {
   PAGE_CACHE_EARLIEST_SQL,
   PAGE_CACHE_MIGRATIONS,
   TAG_GENERATION_EPOCH_SCALE,
+  tagGenerationCountOf,
+  tagGenerationEpochOf,
   tagGenerationValue,
   type CachedPage,
   type PageCacheSetOptions,
   type PageCacheStore,
+  PAGE_CACHE_SELECT_SQL,
+  PAGE_CACHE_DELETE_SQL,
+  PAGE_CACHE_TAGS_DELETE_SQL,
+  PAGE_CACHE_SWEEP_SQL,
+  PAGE_CACHE_TAGS_SWEEP_SQL,
+  PAGE_CACHE_DELETE_TAGGED_SQL,
+  PAGE_CACHE_TAGS_DELETE_TAGGED_SQL,
+  PAGE_CACHE_TAGS_PRUNE_SQL,
+  TAG_GENERATION_SELECT_SQL,
+  TAG_GENERATION_BUMP_SQL,
+  TAG_GENERATION_COUNT_SQL,
+  TAG_GENERATION_CLEAR_SQL,
+  TAG_GENERATION_EPOCH_SELECT_SQL,
+  TAG_GENERATION_EPOCH_UPSERT_SQL,
 } from "./page-cache-store.ts";
-
-const EPOCH_SQL = "SELECT epoch FROM page_cache_tag_generation_epoch WHERE id = 1";
 
 const EPOCH_EXPRESSION =
   "COALESCE(CASE WHEN typeof((SELECT epoch FROM page_cache_tag_generation_epoch WHERE id = 1)) = 'integer' AND (SELECT epoch FROM page_cache_tag_generation_epoch WHERE id = 1) >= 0 THEN (SELECT epoch FROM page_cache_tag_generation_epoch WHERE id = 1) END, 0)";
@@ -38,21 +52,14 @@ function generationGuard(
   };
 }
 
-function epochFromRow(row: Record<string, unknown> | undefined): number {
-  const epoch = row?.epoch;
-  return typeof epoch === "number" && Number.isInteger(epoch) && epoch >= 0 ? epoch : 0;
-}
-
 async function invalidateD1Tags(db: D1DatabaseLike, tags: readonly string[]): Promise<void> {
   const uniqueTags = [...new Set(tags)],
     reads = await db.batch([
-      db.prepare(EPOCH_SQL),
-      db.prepare("SELECT COUNT(*) AS count FROM page_cache_tag_generations"),
-      ...uniqueTags.map((tag) =>
-        db.prepare("SELECT generation FROM page_cache_tag_generations WHERE tag = ?").bind(tag),
-      ),
+      db.prepare(TAG_GENERATION_EPOCH_SELECT_SQL),
+      db.prepare(TAG_GENERATION_COUNT_SQL),
+      ...uniqueTags.map((tag) => db.prepare(TAG_GENERATION_SELECT_SQL).bind(tag)),
     ]);
-  let epoch = epochFromRow(reads[0]?.results[0]),
+  let epoch = tagGenerationEpochOf(reads[0]?.results[0]?.epoch),
     tracked = Number(reads[1]?.results[0]?.count),
     reset = false;
   const trackedTags = new Set(
@@ -75,32 +82,14 @@ async function invalidateD1Tags(db: D1DatabaseLike, tags: readonly string[]): Pr
   await db.batch([
     ...(reset
       ? [
-          db
-            .prepare(
-              "INSERT INTO page_cache_tag_generation_epoch (id, epoch) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET epoch = excluded.epoch",
-            )
-            .bind(epoch),
-          db.prepare("DELETE FROM page_cache_tag_generations"),
+          db.prepare(TAG_GENERATION_EPOCH_UPSERT_SQL).bind(epoch),
+          db.prepare(TAG_GENERATION_CLEAR_SQL),
         ]
       : []),
-    ...bumpedTags.map((tag) =>
-      db
-        .prepare(
-          "INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, 1) ON CONFLICT(tag) DO UPDATE SET generation = generation + 1",
-        )
-        .bind(tag),
-    ),
+    ...bumpedTags.map((tag) => db.prepare(TAG_GENERATION_BUMP_SQL).bind(tag)),
     ...tags.flatMap((tag) => [
-      db
-        .prepare(
-          "DELETE FROM page_cache WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)",
-        )
-        .bind(tag),
-      db
-        .prepare(
-          "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache_tags WHERE tag = ?)",
-        )
-        .bind(tag),
+      db.prepare(PAGE_CACHE_DELETE_TAGGED_SQL).bind(tag),
+      db.prepare(PAGE_CACHE_TAGS_DELETE_TAGGED_SQL).bind(tag),
     ]),
   ]);
 }
@@ -109,9 +98,7 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
   const tracker = new ExpiryTracker();
   const ensureSchema = createD1SchemaGate({
     afterMigrate: async (): Promise<void> => {
-      await db
-        .prepare("DELETE FROM page_cache_tags WHERE key NOT IN (SELECT key FROM page_cache)")
-        .run();
+      await db.prepare(PAGE_CACHE_TAGS_PRUNE_SQL).run();
     },
     db,
     earliestSql: PAGE_CACHE_EARLIEST_SQL,
@@ -121,15 +108,15 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
   });
   const remove = async (key: string): Promise<void> => {
     await db.batch([
-      db.prepare("DELETE FROM page_cache WHERE key = ?").bind(key),
-      db.prepare("DELETE FROM page_cache_tags WHERE key = ?").bind(key),
+      db.prepare(PAGE_CACHE_DELETE_SQL).bind(key),
+      db.prepare(PAGE_CACHE_TAGS_DELETE_SQL).bind(key),
     ]);
   };
   return {
     get: async (key: string): Promise<CachedPage | undefined> => {
       await ensureSchema();
       const row = await db
-        .prepare("SELECT value, expires_at FROM page_cache WHERE key = ?")
+        .prepare(PAGE_CACHE_SELECT_SQL)
         .bind(key)
         .first<{ value: unknown; expires_at: unknown }>();
       if (row === null) {
@@ -154,12 +141,8 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
         results = await db.batch([
           ...(due
             ? [
-                db
-                  .prepare(
-                    "DELETE FROM page_cache_tags WHERE key IN (SELECT key FROM page_cache WHERE expires_at <= ?)",
-                  )
-                  .bind(now),
-                db.prepare("DELETE FROM page_cache WHERE expires_at <= ?").bind(now),
+                db.prepare(PAGE_CACHE_TAGS_SWEEP_SQL).bind(now),
+                db.prepare(PAGE_CACHE_SWEEP_SQL).bind(now),
               ]
             : []),
           db
@@ -191,15 +174,13 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
         return [];
       }
       const results = await db.batch([
-        db.prepare(EPOCH_SQL),
-        ...tags.map((tag) =>
-          db.prepare("SELECT generation FROM page_cache_tag_generations WHERE tag = ?").bind(tag),
-        ),
+        db.prepare(TAG_GENERATION_EPOCH_SELECT_SQL),
+        ...tags.map((tag) => db.prepare(TAG_GENERATION_SELECT_SQL).bind(tag)),
       ]);
-      const epoch = epochFromRow(results[0]?.results[0]);
+      const epoch = tagGenerationEpochOf(results[0]?.results[0]?.epoch);
       return tags.map((_tag, index) => {
         const generation = results[index + 1]?.results[0]?.generation;
-        return tagGenerationValue(epoch, typeof generation === "number" ? generation : 0);
+        return tagGenerationValue(epoch, tagGenerationCountOf(generation));
       });
     },
   };

@@ -7,7 +7,7 @@ import type {
   StoredObject,
 } from "@kamski-js/core";
 
-import { assertListOptions, assertObjectKey, bodyBytes, putOptions } from "./object-store.ts";
+import { assertListOptions, assertObjectKey, preparePut } from "./object-store.ts";
 
 function fromR2(object: R2ObjectLike): StoredObject {
   return Object.freeze({
@@ -53,9 +53,7 @@ export function createR2ObjectStore(bucket: R2BucketLike): ObjectStore {
         : { objects, truncated: result.truncated };
     },
     put: async (key, body, putOpts): Promise<StoredObject> => {
-      assertObjectKey(key);
-      const bytes = await bodyBytes(body),
-        { contentType, metadata } = putOptions(putOpts),
+      const { bytes, contentType, metadata } = await preparePut(key, body, putOpts),
         stored = await bucket.put(key, bytes, {
           customMetadata: metadata,
           httpMetadata: { contentType },

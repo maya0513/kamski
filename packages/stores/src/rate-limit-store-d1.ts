@@ -19,6 +19,8 @@ import {
   type RateLimitRecordOptions,
   type RateLimitStore,
   type RateLimitWindowOptions,
+  RATE_LIMIT_DELETE_SQL,
+  RATE_LIMIT_SWEEP_SQL,
 } from "./rate-limit-store.ts";
 
 export function createD1RateLimitStore(db: D1DatabaseLike): RateLimitStore {
@@ -39,7 +41,7 @@ export function createD1RateLimitStore(db: D1DatabaseLike): RateLimitStore {
     await ensureSchema();
     if (tracker.isDue(now)) {
       const results = await db.batch([
-        db.prepare("DELETE FROM rate_limits WHERE expires_at <= ?").bind(now),
+        db.prepare(RATE_LIMIT_SWEEP_SQL).bind(now),
         ...statements,
         db.prepare(RATE_LIMIT_EARLIEST_SQL),
       ]);
@@ -98,7 +100,7 @@ export function createD1RateLimitStore(db: D1DatabaseLike): RateLimitStore {
     reset: async (key: string): Promise<void> => {
       assertRateLimitStoreKey(key);
       await ensureSchema();
-      await db.prepare("DELETE FROM rate_limits WHERE key = ?").bind(key).run();
+      await db.prepare(RATE_LIMIT_DELETE_SQL).bind(key).run();
     },
   };
 }
