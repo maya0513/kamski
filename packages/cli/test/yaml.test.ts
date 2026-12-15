@@ -2,6 +2,12 @@ import { describe, expect, it } from "vite-plus/test";
 import { parseYaml } from "../src/build/yaml.ts";
 
 describe("parseYaml", () => {
+  it("keeps prototype-named keys as own keys", () => {
+    const value = parseYaml("__proto__: a\nconstructor: b\n", "x.yaml") as Record<string, unknown>;
+    expect(Object.hasOwn(value, "__proto__")).toBe(true);
+    expect(value["__proto__"]).toBe("a");
+    expect(value.constructor).toBe("b");
+  });
   it("parses a flat mapping of scalars", () => {
     const value = parseYaml(
       [

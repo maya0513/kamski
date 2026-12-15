@@ -53,6 +53,13 @@ export default defineConfig({
       },
     },
     {
+      // Name-keyed records start without a prototype so declared names stay own keys.
+      files: ["src/build/yaml.ts"],
+      rules: {
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
       // 報告はコンソールが受け先。Node が必ず設定する値と逐次書き込みのための解禁。
       files: ["src/dev/dev-http.ts"],
       rules: {

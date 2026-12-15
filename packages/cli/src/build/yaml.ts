@@ -170,7 +170,7 @@ function parseBlock(args: {
 }
 
 function parseMapping(parser: Parser, start: number, indent: number): ParsedBlock {
-  const map: Record<string, unknown> = {};
+  const map: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
   let i = start;
   let line = parser.lines[i];
   while (line !== undefined && line.indent >= indent) {
@@ -185,7 +185,7 @@ function parseMapping(parser: Parser, start: number, indent: number): ParsedBloc
     if (entry === null) {
       throw yamlError(parser.file, line.lineNo, 'expected a "key: value" line');
     }
-    if (entry.key in map) {
+    if (Object.hasOwn(map, entry.key)) {
       throw yamlError(
         parser.file,
         line.lineNo,
