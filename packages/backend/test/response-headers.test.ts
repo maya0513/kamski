@@ -10,19 +10,10 @@ import {
 } from "../src/index.ts";
 import { v } from "@kamski-js/validation";
 import { declaredErrorInfo } from "../src/endpoints/declared-response.ts";
-import { caller, entryOf } from "./dispatch-helpers.ts";
+import { caller, entryOf, epWith, okOutput } from "./dispatch-helpers.ts";
 import { documentOf, operationOf } from "./openapi-helpers.ts";
 
-const okOutput = v.object({ ok: v.boolean() });
-
 async function* tickEvents(): AsyncGenerator<never> {}
-
-function epWith(handler: () => unknown, extra: Record<string, unknown> = {}): Endpoint {
-  return defineEndpoint(
-    { auth: "public", method: "GET", output: okOutput, path: "/x", ...extra } as never,
-    handler as never,
-  );
-}
 
 async function statusOf(ep: Endpoint): Promise<Response> {
   return caller([entryOf(ep)], null)("/x");

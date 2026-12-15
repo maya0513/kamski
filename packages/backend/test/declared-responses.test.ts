@@ -1,18 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import { defineEndpoint, json, raw, sse, withResponse, type Endpoint } from "../src/index.ts";
 import { makeSchema, v } from "@kamski-js/validation";
-import { caller, entryOf } from "./dispatch-helpers.ts";
-
-const okOutput = v.object({ ok: v.boolean() });
+import { caller, entryOf, epWith } from "./dispatch-helpers.ts";
 
 async function* emptyTick(): AsyncGenerator<never> {}
-
-function epWith(handler: () => unknown, extra: Record<string, unknown> = {}): Endpoint {
-  return defineEndpoint(
-    { auth: "public", method: "GET", output: okOutput, path: "/x", ...extra } as never,
-    handler as never,
-  );
-}
 
 describe("declared status and error responses", () => {
   it("answers plain values and withResponse with the declared status", async () => {

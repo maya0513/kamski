@@ -80,3 +80,12 @@ export const noBodyEndpoint = defineEndpoint(
   { auth: "public", method: "POST", output: v.object({ ok: v.boolean() }), path: "/nobody" },
   () => ({ ok: true }),
 );
+
+export const okOutput = v.object({ ok: v.boolean() });
+
+export function epWith(handler: () => unknown, extra: Record<string, unknown> = {}): Endpoint {
+  return defineEndpoint(
+    { auth: "public", method: "GET", output: okOutput, path: "/x", ...extra } as never,
+    handler as never,
+  );
+}
