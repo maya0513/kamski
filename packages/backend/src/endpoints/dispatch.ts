@@ -9,8 +9,8 @@ import {
   type Requirement,
   type SseOutput,
 } from "./endpoint.ts";
+import { appendIssues } from "@kamski-js/validation/internal";
 import {
-  appendIssues,
   applyQueuedSetCookies,
   applyRequestId,
   hasHookCallbacks,
@@ -30,7 +30,7 @@ import { endpointContext, responseHeadersProblem } from "./declaration-checks.ts
 import { invokeWithRateLimit } from "./rate-limit.ts";
 import { typedSseResponse, type SseEventValidationError } from "../sse.ts";
 
-import type { Issue, Result, Schema } from "@kamski-js/core";
+import type { Issue, Result, Schema } from "@kamski-js/validation";
 import type { RouteEntry } from "./route-entry.ts";
 
 export type { Segment } from "@kamski-js/core";

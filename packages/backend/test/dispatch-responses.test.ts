@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { defineEndpoint, raw, sseResponse, v, withResponse } from "../src/index.ts";
+import { defineEndpoint, raw, sseResponse, withResponse } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { entryOf, caller } from "./dispatch-helpers.ts";
 
 async function* tickEvents(): AsyncGenerator<{ data: string; event: string }> {

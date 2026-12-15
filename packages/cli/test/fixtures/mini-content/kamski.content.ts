@@ -1,4 +1,4 @@
-import { v } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { defineCollection, defineCollections, reference } from "@kamski-js/frontend/content";
 
 export default defineCollections({

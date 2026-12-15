@@ -1,5 +1,6 @@
-import { defineEndpoint, v } from "@kamski-js/backend";
-import { type AppCtx } from "../hikes.ts";
+import { defineEndpoint } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
+import type { AppCtx } from "../hikes.ts";
 
 export default defineEndpoint(
   {

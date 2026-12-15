@@ -1,4 +1,5 @@
-import { defineEndpoint, v } from "@kamski-js/backend";
+import { defineEndpoint } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { apiKeyRequirement, difficultySchema, hikeOutput } from "../endpoint-shared.ts";
 import { slugify, type AppCtx, type Hike } from "../hikes.ts";
 

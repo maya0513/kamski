@@ -7,10 +7,10 @@ import {
   defineRoute,
   sse,
   typedSseResponse,
-  v,
 } from "../src/index.ts";
+import { v, makeSchema } from "@kamski-js/validation";
 import { headerFieldNames } from "../src/endpoints/declaration-checks-headers.ts";
-import { makeSchema } from "@kamski-js/core";
+
 import { caller, entryOf } from "./dispatch-helpers.ts";
 import { manager } from "./session-helpers.ts";
 

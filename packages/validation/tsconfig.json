@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "../..",
+    "paths": {
+      "vite-plus": ["./node_modules/vite-plus/dist/index.d.ts"]
+    }
+  },
+  "exclude": ["dist", "coverage"],
+  "extends": "../../tsconfig.base.json",
+  "include": ["src", "test", "bench", "vite.config.ts"]
+}

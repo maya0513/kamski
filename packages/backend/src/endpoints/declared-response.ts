@@ -1,5 +1,7 @@
-import { mediaEssence, withMutatedHeaders } from "@kamski-js/core/internal";
-import { DECLARED_ERROR_HEADER, type Schema } from "@kamski-js/core";
+import { mediaEssence } from "@kamski-js/validation/internal";
+import { withMutatedHeaders } from "@kamski-js/core/internal";
+import { DECLARED_ERROR_HEADER } from "@kamski-js/core";
+import type { Schema } from "@kamski-js/validation";
 import {
   normalizedResponseHeaders,
   responseHeadersProblem,

@@ -1,4 +1,4 @@
-import { v } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { roleSchema } from "./auth.ts";
 import type { Role } from "./data.ts";
 

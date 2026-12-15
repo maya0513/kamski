@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import { defineEndpoint } from "@kamski-js/backend";
-import { sse, v } from "@kamski-js/core";
+import { sse } from "@kamski-js/core";
+import { v } from "@kamski-js/validation";
 import {
   createApiClient,
   type ApiCallEvents,

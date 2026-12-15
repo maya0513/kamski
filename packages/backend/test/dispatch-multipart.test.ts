@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { createDispatcher, dispatchRequest, defineEndpoint, multipart, v } from "../src/index.ts";
+import { createDispatcher, dispatchRequest, defineEndpoint, multipart } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { isMultipartBody } from "../src/internal.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 

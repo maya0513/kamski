@@ -5,14 +5,14 @@ import {
   multipart,
   raw,
   defineRequirement,
-  v,
   withResponse,
   type EndpointCallInput,
   type EndpointCallOutput,
 } from "../src/index.ts";
+import { v, makeSchema } from "@kamski-js/validation";
 import { isEndpoint, isRawOutput, isWithResponse } from "../src/endpoints/endpoint.ts";
 import { bodyFieldShapes } from "../src/internal.ts";
-import { makeSchema } from "@kamski-js/core";
+
 import { okHandler } from "./dispatch-helpers.ts";
 
 const output = v.object({ ok: v.boolean() });

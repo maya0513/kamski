@@ -1,4 +1,5 @@
-import { defineEndpoint, v } from "../../../../src/index.ts";
+import { defineEndpoint } from "../../../../src/index.ts";
+import { v } from "@kamski-js/validation";
 
 const body = v.object({
   message: v.string({ minLength: 1 }),

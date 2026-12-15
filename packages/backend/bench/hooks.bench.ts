@@ -3,7 +3,8 @@ import { entryOf } from "./helpers.ts";
 import { createMemoryCtx } from "../test/memory-ctx.ts";
 import { dispatchRequest, type RouteEntry } from "../src/endpoints/dispatch.ts";
 import { defineEndpoint } from "../src/endpoints/endpoint.ts";
-import { type DispatchHooks, v } from "@kamski-js/core";
+import type { DispatchHooks } from "@kamski-js/core";
+import { v } from "@kamski-js/validation";
 
 const health = defineEndpoint(
   {

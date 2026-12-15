@@ -1,4 +1,5 @@
-import { defineEndpoint, v } from "@kamski-js/backend";
+import { defineEndpoint } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { sweepExpiredHolds } from "../server/circulation.ts";
 import { reservationOutput, reservationView } from "../server/circulation-views.ts";
 import { sessionRequirement } from "../server/auth.ts";

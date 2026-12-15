@@ -8,8 +8,7 @@ import {
   signInPath,
   withReturnPath,
 } from "../src/routing/path.ts";
-import { v } from "../src/validation/composite.ts";
-import { makeSchema } from "../src/validation/schema.ts";
+import { v, makeSchema } from "@kamski-js/validation";
 
 describe("parsePath", () => {
   it("parses static, param, and rest segments", () => {

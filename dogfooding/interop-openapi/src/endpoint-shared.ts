@@ -1,4 +1,4 @@
-import { v } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { sessions } from "./books.ts";
 
 export const genreSchema = v.union([v.literal("essay"), v.literal("fiction"), v.literal("poetry")]);

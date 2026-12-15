@@ -1,4 +1,4 @@
-import { v } from "@kamski-js/core";
+import { v } from "@kamski-js/validation";
 import { describe, expect, it } from "vite-plus/test";
 import { schemaDescriptionOf, validateEntryData } from "../src/build/content-validate.ts";
 import { reference } from "@kamski-js/frontend/content";

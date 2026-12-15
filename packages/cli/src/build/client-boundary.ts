@@ -55,6 +55,7 @@ const NODE_BUILTINS: ReadonlySet<string> = new Set([
 const FORBIDDEN_SPECIFIERS: readonly RegExp[] = [
   /^@kamski-js\/backend(?:\/.*)?$/u,
   /^@kamski-js\/core\/(?:node|sqlite)(?:\/.*)?$/u,
+  /^@kamski-js\/validation\/internal(?:\/.*)?$/u,
   /^@kamski-js\/frontend\/(?:node|sqlite|cloudflare|internal(?:\/(?!content$).*)?)$/u,
 ];
 

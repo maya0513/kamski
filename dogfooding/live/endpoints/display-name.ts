@@ -1,4 +1,5 @@
-import { defineEndpoint, v, withResponse } from "@kamski-js/backend";
+import { defineEndpoint, withResponse } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import type { AppCtx } from "../kamski.server.ts";
 
 export default defineEndpoint(

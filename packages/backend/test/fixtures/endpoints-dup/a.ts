@@ -1,4 +1,5 @@
-import { defineEndpoint, v } from "../../../src/index.ts";
+import { defineEndpoint } from "../../../src/index.ts";
+import { v } from "@kamski-js/validation";
 
 export default defineEndpoint(
   { auth: "public", method: "GET", output: v.object({}), path: "/same" },

@@ -1,4 +1,4 @@
-import type { Infer, Schema } from "./validation/schema.ts";
+import type { Infer, Schema } from "@kamski-js/validation";
 
 export interface MultipartBody<S extends Schema<unknown>> {
   readonly kamskiMultipart: true;

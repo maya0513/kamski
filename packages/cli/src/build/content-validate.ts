@@ -1,4 +1,4 @@
-import type { SchemaDescription } from "@kamski-js/core";
+import type { SchemaDescription } from "@kamski-js/validation";
 import { isRecord } from "@kamski-js/core/internal";
 
 type PathSegment = string | number;

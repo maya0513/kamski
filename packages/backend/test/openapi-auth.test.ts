@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { defineEndpoint, defineRequirement, v } from "../src/index.ts";
+import { defineEndpoint, defineRequirement } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { entryOf } from "./dispatch-helpers.ts";
 import { documentOf, makeApp, operationOf } from "./openapi-helpers.ts";
 import { manager } from "./session-helpers.ts";

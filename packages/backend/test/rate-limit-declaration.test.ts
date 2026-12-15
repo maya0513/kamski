@@ -5,10 +5,10 @@ import {
   defineEndpoint,
   defineRequirement,
   sse,
-  v,
   type Endpoint,
   type RateLimitStore,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { entryOf } from "./dispatch-helpers.ts";
 
 const base = {

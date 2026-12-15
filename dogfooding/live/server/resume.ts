@@ -1,4 +1,4 @@
-import { v } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 
 export const resumeHeaders = v.object({
   "last-event-id": v.optional(v.string()),

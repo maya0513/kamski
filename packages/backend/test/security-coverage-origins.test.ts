@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createDispatcher, defineEndpoint, v } from "../src/index.ts";
+import { createDispatcher, defineEndpoint } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { listen, sendFetchResponse } from "@kamski-js/core/node";
 import { entryOf } from "./dispatch-helpers.ts";
 import { cookiePair, manager, requestWithCookie } from "./session-helpers.ts";

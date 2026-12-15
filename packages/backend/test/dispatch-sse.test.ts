@@ -5,11 +5,11 @@ import {
   defineRequirement,
   sse,
   SseEventValidationError,
-  v,
   type DispatchHooks,
   type Endpoint,
   type SseEventOf,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { entryOf } from "./dispatch-helpers.ts";
 
 const discovery = v.object({ find: v.string(), sector: v.string() }),

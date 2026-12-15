@@ -150,6 +150,7 @@ describe("scaffoldProject template contents", () => {
         "@kamski-js/backend": `^${ownVersion}`,
         "@kamski-js/core": `^${ownVersion}`,
         "@kamski-js/frontend": `^${ownVersion}`,
+        "@kamski-js/validation": `^${ownVersion}`,
         "@preact/signals": "^2.12.0",
         preact: "^11.3.0",
       },
@@ -217,7 +218,7 @@ describe("scaffoldProject template contents", () => {
     );
     await expect(readFile(join(root, "kamski.content.ts"), "utf8")).resolves.toBe(
       "/**\n * コンテンツ宣言ファイル。コレクションの置き場所とスキーマを宣言し、\n * ビルドが検証して型付きの取得モジュール #kamski/content を生成する。\n * ビルド設定は kamski.config.ts、実行時の構成は kamski.server.ts に置く。\n */\n" +
-        'import { v } from "@kamski-js/core";\nimport { defineCollection, defineCollections } from "@kamski-js/frontend/content";\n\nexport default defineCollections({\n  posts: defineCollection({\n    type: "content",\n    dir: "content/posts",\n    schema: v.object({ title: v.string() }),\n  }),\n});\n',
+        'import { v } from "@kamski-js/validation";\nimport { defineCollection, defineCollections } from "@kamski-js/frontend/content";\n\nexport default defineCollections({\n  posts: defineCollection({\n    type: "content",\n    dir: "content/posts",\n    schema: v.object({ title: v.string() }),\n  }),\n});\n',
     );
     await expect(readFile(join(root, "content", "posts", "hello.md"), "utf8")).resolves.toBe(
       "---\ntitle: Hello\n---\n\n# Hello\n\nFirst post.\n",
@@ -226,7 +227,7 @@ describe("scaffoldProject template contents", () => {
       "---\ntitle: Second post\n---\n\n# Second post\n\nAnother entry.\n",
     );
     await expect(readFile(join(root, "endpoints", "health.ts"), "utf8")).resolves.toBe(
-      'import { defineEndpoint } from "@kamski-js/backend";\nimport { v } from "@kamski-js/core";\n\nexport default defineEndpoint(\n  {\n    auth: "public",\n    method: "GET",\n    output: v.object({ status: v.literal("ok") }),\n    path: "/api/health",\n  },\n  () => ({ status: "ok" as const }),\n);\n',
+      'import { defineEndpoint } from "@kamski-js/backend";\nimport { v } from "@kamski-js/validation";\n\nexport default defineEndpoint(\n  {\n    auth: "public",\n    method: "GET",\n    output: v.object({ status: v.literal("ok") }),\n    path: "/api/health",\n  },\n  () => ({ status: "ok" as const }),\n);\n',
     );
     await expect(readFile(join(root, "kamski.server.ts"), "utf8")).resolves.toBe(
       "/**\n * 実行時構成ファイル。createCtx が用意したオブジェクトが、\n * エンドポイントとページの load に同じものとして渡る。\n * ビルド設定は kamski.config.ts、コンテンツ宣言は kamski.content.ts に置く。\n *\n * createCtx はビルド時にも実行されるため、軽く安全に保つこと。\n * 重い処理や秘密情報への接触は、ctx の値の背後に遅延させる。\n */\n" +

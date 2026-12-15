@@ -1,4 +1,4 @@
-import { defineServer } from "@kamski-js/frontend";
+import { defineServer, type DispatchHooks } from "@kamski-js/frontend";
 import {
   composeHooks,
   createMemoryLogger,
@@ -15,7 +15,7 @@ import {
   type RateLimitStore,
   type SessionManager,
 } from "@kamski-js/backend";
-import type { DispatchHooks } from "@kamski-js/frontend";
+
 import type { AuditEntry } from "./server/audit.ts";
 import { records, users, type ConsoleRecord, type User } from "./server/data.ts";
 import { appEnv, bindAppEnv, type AppEnv } from "./server/env.ts";

@@ -1,4 +1,5 @@
-import { defineEndpoint, v } from "@kamski-js/backend";
+import { defineEndpoint } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { categories } from "../server/data.ts";
 
 export const categoryOutput = v.object({

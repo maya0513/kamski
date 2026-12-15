@@ -6,10 +6,10 @@ import {
   json,
   raw,
   setClientIp,
-  v,
   type Endpoint,
   type RateLimitStore,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { entryOf } from "./dispatch-helpers.ts";
 import { cookiePair, manager } from "./session-helpers.ts";
 

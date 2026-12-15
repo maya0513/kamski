@@ -1,5 +1,5 @@
 import { bench, group, run } from "mitata";
-import { v } from "../src/validation/composite.ts";
+import { v } from "../src/composite.ts";
 
 const flatBody = v.object({
   age: v.number({ int: true, min: 0 }),

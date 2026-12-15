@@ -51,6 +51,7 @@ function packageJsonSource(name: string, version: string): string {
         "@kamski-js/backend": `^${version}`,
         "@kamski-js/core": `^${version}`,
         "@kamski-js/frontend": `^${version}`,
+        "@kamski-js/validation": `^${version}`,
         "@preact/signals": "^2.12.0",
         preact: "^11.3.0",
       },
@@ -155,7 +156,7 @@ const CONTENT_FILE_SOURCE = [
   " * ビルドが検証して型付きの取得モジュール #kamski/content を生成する。",
   " * ビルド設定は kamski.config.ts、実行時の構成は kamski.server.ts に置く。",
   " */",
-  'import { v } from "@kamski-js/core";',
+  'import { v } from "@kamski-js/validation";',
   'import { defineCollection, defineCollections } from "@kamski-js/frontend/content";',
   "",
   "export default defineCollections({",
@@ -212,7 +213,7 @@ const SECOND_POST_SOURCE = [
 
 const HEALTH_ENDPOINT_SOURCE = [
   'import { defineEndpoint } from "@kamski-js/backend";',
-  'import { v } from "@kamski-js/core";',
+  'import { v } from "@kamski-js/validation";',
   "",
   "export default defineEndpoint(",
   "  {",

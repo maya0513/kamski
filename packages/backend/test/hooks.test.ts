@@ -3,12 +3,12 @@ import {
   createDispatcher,
   dispatchRequest,
   defineEndpoint,
-  v,
   type DispatchHooks,
   type RequestSnapshot,
   type ResponseSnapshot,
   type RouteEntry,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { hasHookCallbacks, notifyError, notifyRequest, requestSnapshot } from "../src/internal.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 

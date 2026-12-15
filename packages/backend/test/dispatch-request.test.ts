@@ -3,11 +3,11 @@ import {
   dispatchRequest,
   defineEndpoint,
   defineRoute,
-  v,
   type Endpoint,
   type RouteEntry,
 } from "../src/index.ts";
-import { makeSchema } from "@kamski-js/core";
+import { v, makeSchema } from "@kamski-js/validation";
+
 import { entryOf } from "./dispatch-helpers.ts";
 
 const healthEp = defineEndpoint(

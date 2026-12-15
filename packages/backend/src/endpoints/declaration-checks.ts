@@ -4,10 +4,9 @@ import {
   isRawOutput,
   type MultipartBody,
   type RawOutput,
-  type Schema,
-  type SchemaDescription,
   type Segment,
 } from "@kamski-js/core";
+import type { Schema, SchemaDescription } from "@kamski-js/validation";
 
 import { assertResponseHeadersDeclaration } from "./declaration-checks-headers.ts";
 import type { Requirement } from "./requirements.ts";

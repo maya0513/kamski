@@ -1,4 +1,4 @@
-import { mediaEssence } from "../media-type.ts";
+import { mediaEssence } from "./media-type.ts";
 import { validationMessage } from "./messages.ts";
 import {
   appendIssues,

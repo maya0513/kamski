@@ -1,5 +1,6 @@
 import type { ResponseHeadersDeclaration } from "./requirements.ts";
-import type { Schema, SseOutput } from "@kamski-js/core";
+import type { Schema } from "@kamski-js/validation";
+import type { SseOutput } from "@kamski-js/core";
 import {
   assertCoercePlacement,
   assertFilePlacement,

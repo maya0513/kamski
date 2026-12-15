@@ -1,4 +1,5 @@
-import { json, defineRequirement, v } from "@kamski-js/backend";
+import { json, defineRequirement } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import type { AppCtx } from "./hikes.ts";
 
 export const difficultySchema = v.union([v.literal("easy"), v.literal("moderate"), v.literal("steep")]);

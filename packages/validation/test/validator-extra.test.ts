@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { v } from "../src/validation/composite.ts";
-import { makeSchema } from "../src/validation/schema.ts";
+import { v } from "../src/composite.ts";
+import { makeSchema } from "../src/schema.ts";
 
 const bare = makeSchema<string>((value) =>
   typeof value === "string"
@@ -100,7 +100,7 @@ describe("file", () => {
 describe("validation messages", () => {
   it("renders English templates with params and keeps unknown placeholders", async () => {
     const { formatValidationMessage, validationMessage, validationMessageTemplates } =
-      await import("../src/validation/messages.ts");
+      await import("../src/messages.ts");
     expect(validationMessage("required", { field: "name" })).toBe("name is required");
     expect(formatValidationMessage("{field} needs {minLength}", { field: "name" })).toBe(
       "name needs {minLength}",

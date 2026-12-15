@@ -1,4 +1,5 @@
-import { defineEndpoint, json, defineRequirement, v } from "@kamski-js/backend";
+import { defineEndpoint, json, defineRequirement } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import type { AppCtx } from "../kamski.server.ts";
 
 const currentUser = defineRequirement<{ id: string; name: string }, AppCtx>(

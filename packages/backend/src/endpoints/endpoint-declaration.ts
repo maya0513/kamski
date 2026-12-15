@@ -1,4 +1,5 @@
-import { isMultipartBody, isRawOutput, isSseOutput, type Schema } from "@kamski-js/core";
+import { isMultipartBody, isRawOutput, isSseOutput } from "@kamski-js/core";
+import type { Schema } from "@kamski-js/validation";
 import {
   assertCoercePlacement,
   assertDeclaredResponses,

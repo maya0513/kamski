@@ -1,5 +1,6 @@
 import type { BackendCtx } from "../../../memory-ctx.ts";
-import { defineEndpoint, json, v } from "../../../../src/index.ts";
+import { defineEndpoint, json } from "../../../../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { demoUser } from "../demo-auth.ts";
 
 const params = v.object({ id: v.string({ minLength: 1 }) });

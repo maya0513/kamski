@@ -1,4 +1,4 @@
-import { formatValidationMessage, type Issue } from "@kamski-js/core";
+import { formatValidationMessage, type Issue } from "@kamski-js/validation";
 import type { ValidationMessages } from "./api-types.ts";
 
 export type ValidationIssue = Issue;

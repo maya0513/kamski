@@ -6,9 +6,9 @@ import {
   defineEndpoint,
   defineRequirement,
   defineRoute,
-  v,
   type SessionStore,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import {
   cookiePair,
   manager,

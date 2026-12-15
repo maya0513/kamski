@@ -6,8 +6,8 @@ import {
   defineEndpoint,
   multipart,
   defineRequirement,
-  v,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { timingSafeEqual } from "../src/session-cookies.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 import { cookiePair, manager, requestWithCookie, type SessionData } from "./session-helpers.ts";

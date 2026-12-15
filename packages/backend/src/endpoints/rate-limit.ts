@@ -1,4 +1,5 @@
-import { DECLARED_ERROR_HEADER, v } from "@kamski-js/core";
+import { DECLARED_ERROR_HEADER } from "@kamski-js/core";
+import { v } from "@kamski-js/validation";
 import { requestClientIp } from "@kamski-js/core/internal";
 import type { RateLimitDecision, RateLimitStore } from "../rate-limit.ts";
 import type { EndpointInput, InputOf, InputSpec } from "./endpoint.ts";

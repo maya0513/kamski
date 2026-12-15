@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { v } from "@kamski-js/core";
+import { v } from "@kamski-js/validation";
 import { describe, expect, it } from "vite-plus/test";
 import { collectContentData } from "../src/build/content-collections.ts";
 import {

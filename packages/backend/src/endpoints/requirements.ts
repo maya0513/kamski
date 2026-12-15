@@ -1,4 +1,5 @@
-import type { RawOutput, Schema } from "@kamski-js/core";
+import type { RawOutput } from "@kamski-js/core";
+import type { Schema } from "@kamski-js/validation";
 
 export type RequirementResult<T> = { ok: true; value: T } | { ok: false; response: Response };
 

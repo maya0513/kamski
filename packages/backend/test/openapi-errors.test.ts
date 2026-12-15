@@ -4,8 +4,8 @@ import {
   createMemoryRateLimitStore,
   dispatchRequest,
   defineEndpoint,
-  v,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { entryOf } from "./dispatch-helpers.ts";
 import { documentOf, makeApp, operationOf, type Operation } from "./openapi-helpers.ts";
 import { cookiePair } from "./session-helpers.ts";

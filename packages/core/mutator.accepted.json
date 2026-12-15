@@ -1,8 +1,4 @@
 {
-  "10m956rb9rq": {
-    "reason": "等価: 通常キーでも defineProperty（configurable/enumerable/writable）は代入と同じ own property を作るため観測できない",
-    "where": "src/validation/schema.ts:95:7 key === \"__proto__\" -> true"
-  },
   "15vpr9tlgg": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/match.ts:7:31 { return segment; } -> {}"
@@ -18,10 +14,6 @@
   "1plqmxxlhzh": {
     "reason": "等価: パラメータ名のパターンは ASCII 文字クラスのみで構成され、u フラグの有無は一致結果を変えない",
     "where": "src/routing/path.ts:6:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
-  },
-  "1pzn8tfc8cu": {
-    "reason": "等価: 蓄積は appendIssues 経由で上限100件に保たれるため room は負にならず、room === 0 では空の slice を足すだけである",
-    "where": "src/validation/schema.ts:112:7 room > 0 -> room >= 0"
   },
   "1q8o7diozki": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
@@ -46,17 +38,5 @@
   "5a2flnj4r5": {
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/match.ts:7:7 !segment.includes(\"%\") -> false"
-  },
-  "68g8dcamoy": {
-    "reason": "等価: 蓄積は appendIssues 経由で上限100件に保たれるため room は負にならず、room === 0 では空の slice を足すだけである",
-    "where": "src/validation/schema.ts:112:7 room > 0 -> true"
-  },
-  "hpzyfahn1o": {
-    "reason": "等価: パターンが無い場合は短絡し、ある場合は lastIndex を保存・復元する経路でも照合結果は同じである",
-    "where": "src/validation/schema.ts:156:53 pattern.global || pattern.sticky -> true"
-  },
-  "ni9w3gdfdp": {
-    "reason": "等価: パターンが無い場合は短絡し、ある場合は lastIndex を保存・復元する経路でも照合結果は同じである",
-    "where": "src/validation/schema.ts:156:27 pattern !== undefined && (pattern.global || pattern.sticky) -> true"
   }
 }

@@ -1,5 +1,6 @@
-import { arrayFieldKeys, mediaEssence } from "@kamski-js/core/internal";
-import type { Schema } from "@kamski-js/core";
+import { arrayFieldKeys } from "@kamski-js/core/internal";
+import { mediaEssence } from "@kamski-js/validation/internal";
+import type { Schema } from "@kamski-js/validation";
 import {
   isMultipartBody,
   isRawOutput,

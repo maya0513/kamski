@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  defineEndpoint,
-  generateOpenApi,
-  makeSchema,
-  multipart,
-  raw,
-  v,
-  type Endpoint,
-} from "../src/index.ts";
+import { defineEndpoint, generateOpenApi, multipart, raw, type Endpoint } from "../src/index.ts";
+import { makeSchema, v } from "@kamski-js/validation";
 import { schemaToJsonSchema } from "../src/build/openapi.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 

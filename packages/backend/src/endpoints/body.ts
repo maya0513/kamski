@@ -1,6 +1,6 @@
 import { isMultipartBody, json, type RuntimeInputSpec } from "./endpoint.ts";
-import { mediaEssence, setOwn } from "@kamski-js/core/internal";
-import { validationMessage, type Issue, type Result, type Schema } from "@kamski-js/core";
+import { mediaEssence, setOwn } from "@kamski-js/validation/internal";
+import { validationMessage, type Issue, type Result, type Schema } from "@kamski-js/validation";
 
 export interface BodyOutcome {
   value?: unknown;

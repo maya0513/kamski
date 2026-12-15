@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import { isEndpoint } from "../src/endpoints/endpoint.ts";
-import { defineEndpoint, raw, sse, v } from "../src/index.ts";
+import { defineEndpoint, raw, sse } from "../src/index.ts";
+import { v, makeSchema } from "@kamski-js/validation";
 import { isSseOutput } from "../src/internal.ts";
-import { makeSchema } from "@kamski-js/core";
 
 const discovery = v.object({ find: v.string() }),
   tick = v.string(),

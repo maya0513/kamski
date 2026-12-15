@@ -1,4 +1,5 @@
-import { defineEndpoint, json, multipart, v } from "@kamski-js/backend";
+import { defineEndpoint, json, multipart } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { csrfRequirement, sessionRequirement } from "../server/auth.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import { readPhoto } from "../server/image-info.ts";

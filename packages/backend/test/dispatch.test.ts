@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { defineEndpoint, json, defineRequirement, v } from "../src/index.ts";
+import { defineEndpoint, json, defineRequirement } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { entryOf, entryWith, caller } from "./dispatch-helpers.ts";
 
 const healthEp = defineEndpoint(

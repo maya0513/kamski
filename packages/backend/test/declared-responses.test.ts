@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  defineEndpoint,
-  json,
-  makeSchema,
-  raw,
-  sse,
-  v,
-  withResponse,
-  type Endpoint,
-} from "../src/index.ts";
+import { defineEndpoint, json, raw, sse, withResponse, type Endpoint } from "../src/index.ts";
+import { makeSchema, v } from "@kamski-js/validation";
 import { caller, entryOf } from "./dispatch-helpers.ts";
 
 const okOutput = v.object({ ok: v.boolean() });

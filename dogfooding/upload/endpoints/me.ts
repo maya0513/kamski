@@ -1,4 +1,5 @@
-import { defineEndpoint, v } from "@kamski-js/backend";
+import { defineEndpoint } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { roleSchema, sessionRequirement } from "../server/auth.ts";
 
 export default defineEndpoint(

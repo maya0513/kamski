@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { defineEndpoint, generateOpenApi, sse, v } from "../src/index.ts";
+import { defineEndpoint, generateOpenApi, sse } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { entryOf } from "./dispatch-helpers.ts";
 
 async function* iterate<T>(items: readonly T[]): AsyncGenerator<T> {

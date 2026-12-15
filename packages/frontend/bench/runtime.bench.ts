@@ -1,10 +1,5 @@
-import {
-  dispatchRequest,
-  defineEndpoint,
-  defineRoute,
-  v,
-  type RouteEntry,
-} from "@kamski-js/backend";
+import { dispatchRequest, defineEndpoint, defineRoute, type RouteEntry } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { bench, group, run } from "mitata";
 import { h } from "preact";
 import { resolveConfig } from "../src/config.ts";

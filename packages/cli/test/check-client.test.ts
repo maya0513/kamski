@@ -30,7 +30,8 @@ describe("checkAppClient", () => {
     await writeFile(
       join(app, "endpoints", "echo.ts"),
       [
-        'import { defineEndpoint, v } from "@kamski-js/backend";',
+        'import { defineEndpoint } from "@kamski-js/backend";',
+        'import { v } from "@kamski-js/validation";',
         "export default defineEndpoint(",
         '  { auth: "public", input: { body: v.object({ text: v.string() }) }, method: "POST", output: v.object({ text: v.string() }), path: "/api/echo" },',
         "  async ({ body }) => body,",

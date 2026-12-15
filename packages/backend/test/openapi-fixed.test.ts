@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { defineEndpoint, generateOpenApi, v } from "../src/index.ts";
+import { defineEndpoint, generateOpenApi } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { entryOf } from "./dispatch-helpers.ts";
 
 const getUser = defineEndpoint(

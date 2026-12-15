@@ -1,4 +1,5 @@
-import { validationMessage, type Issue, type Schema, type SseErrorData } from "@kamski-js/core";
+import { validationMessage, type Issue, type Schema } from "@kamski-js/validation";
+import type { SseErrorData } from "@kamski-js/core";
 
 export interface SseEvent {
   data: string;

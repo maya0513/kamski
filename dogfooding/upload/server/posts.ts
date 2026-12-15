@@ -1,4 +1,4 @@
-import { v } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import type { PhotoPost } from "./data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import type { ImageInfo } from "./image-info.ts";

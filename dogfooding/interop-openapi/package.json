@@ -11,7 +11,8 @@
     "typecheck": "pnpm run generate && tsc --noEmit"
   },
   "dependencies": {
-    "@kamski-js/backend": "workspace:*"
+    "@kamski-js/backend": "workspace:*",
+    "@kamski-js/validation": "workspace:*"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.1.2",

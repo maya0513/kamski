@@ -1,4 +1,4 @@
-import { v, type Schema } from "@kamski-js/core";
+import { v, type Schema } from "@kamski-js/validation";
 import {
   defineEndpoint,
   defineRequirement,

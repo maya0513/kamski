@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createDispatcher, defineEndpoint, multipart, v } from "../src/index.ts";
+import { createDispatcher, defineEndpoint, multipart } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { entryOf } from "./dispatch-helpers.ts";
 
 const uploadBody = multipart(

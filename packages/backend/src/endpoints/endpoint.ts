@@ -2,13 +2,13 @@ import {
   type MultipartBody,
   parsePath,
   type RawOutput,
-  type Schema,
   type Segment,
   type SseErrorData,
   type SseEventOf,
   type SseOutput,
   type WithResponse,
 } from "@kamski-js/core";
+import type { Schema } from "@kamski-js/validation";
 import {
   assertParamsDeclaration,
   endpointContext,
@@ -50,19 +50,19 @@ export {
 } from "@kamski-js/core";
 
 export { json } from "./json.ts";
-export { defineRequirement } from "./requirements.ts";
-export type {
-  DeclaredResponse,
-  DeclaredResponses,
-  ResponseHeaderDeclaration,
-  ResponseHeadersDeclaration,
-  Requirement,
-  RequirementHeaderParameter,
-  RequirementOpenApi,
-  RequirementOptions,
-  RequirementResult,
-  RequirementSecurityScheme,
-  ResolvedValues,
+export {
+  defineRequirement,
+  type DeclaredResponse,
+  type DeclaredResponses,
+  type ResponseHeaderDeclaration,
+  type ResponseHeadersDeclaration,
+  type Requirement,
+  type RequirementHeaderParameter,
+  type RequirementOpenApi,
+  type RequirementOptions,
+  type RequirementResult,
+  type RequirementSecurityScheme,
+  type ResolvedValues,
 } from "./requirements.ts";
 
 declare const validatedBrand: unique symbol;
@@ -192,8 +192,9 @@ export interface Endpoint<
   handler(input: EndpointInput, ctx: unknown, resolved: readonly unknown[]): unknown;
 }
 
-export type { NormalizedResponseHeader, NormalizedResponseHeaders } from "./declaration-checks.ts";
 export {
+  type NormalizedResponseHeader,
+  type NormalizedResponseHeaders,
   bodyFieldShapes,
   declarationProblemMessage,
   endpointContext,

@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { scanFiles } from "./build-helpers.ts";
 import type { ContentBundleBuilder } from "./content-collections.ts";
 import type { FrameworkAlias } from "./framework-paths.ts";
-import { validationMessageTemplates } from "@kamski-js/core";
+import { validationMessageTemplates } from "@kamski-js/validation";
 import { isRecord } from "@kamski-js/core/internal";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 import {

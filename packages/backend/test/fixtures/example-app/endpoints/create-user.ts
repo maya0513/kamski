@@ -1,5 +1,6 @@
 import type { BackendCtx } from "../../../memory-ctx.ts";
-import { defineEndpoint, v } from "../../../../src/index.ts";
+import { defineEndpoint } from "../../../../src/index.ts";
+import { v } from "@kamski-js/validation";
 
 const body = v.object({
   age: v.number({ int: true, min: 0 }),

@@ -1,4 +1,5 @@
-import { defineRoleRequirement, v } from "@kamski-js/backend";
+import { defineRoleRequirement } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { sessions } from "./sessions.ts";
 
 export const roleSchema = v.union([v.literal("admin"), v.literal("member"), v.literal("viewer")]);

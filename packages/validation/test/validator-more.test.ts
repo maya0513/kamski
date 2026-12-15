@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import { v, type Infer } from "../src/index.ts";
-import { appendIssues, type Issue } from "../src/validation/schema.ts";
+import { appendIssues, type Issue } from "../src/schema.ts";
 
 describe("v.union", () => {
   it("takes the first matching branch and fails with a single issue", () => {

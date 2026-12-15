@@ -1,17 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { earliestFromD1Batch, ExpiryTracker } from "../src/expiry-tracker.ts";
-import { mediaEssence } from "../src/media-type.ts";
 import { isRecord } from "../src/record.ts";
 import { checkSchemaVersion } from "../src/schema-version.ts";
-
-describe("mediaEssence", () => {
-  it("extracts the essence of a content type", () => {
-    expect(mediaEssence("application/json")).toBe("application/json");
-    expect(mediaEssence(null)).toBe("");
-    expect(mediaEssence("Text/HTML; charset=utf-8")).toBe("text/html");
-    expect(mediaEssence("image/png")).toBe("image/png");
-  });
-});
 
 describe("isRecord", () => {
   it("accepts plain objects only", () => {

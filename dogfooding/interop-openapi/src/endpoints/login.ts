@@ -1,4 +1,5 @@
-import { defineEndpoint, json, v, withResponse } from "@kamski-js/backend";
+import { defineEndpoint, json, withResponse } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { sessions } from "../books.ts";
 
 export default defineEndpoint(

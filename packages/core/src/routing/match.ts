@@ -1,5 +1,5 @@
 import type { Segment } from "./path.ts";
-import type { Schema } from "../validation/schema.ts";
+import type { Schema } from "@kamski-js/validation";
 
 const INVALID_ESCAPE = /%(?![0-9A-Fa-f]{2})/u;
 

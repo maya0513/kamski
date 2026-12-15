@@ -2,11 +2,11 @@ import {
   defineEndpoint,
   generateOpenApi,
   defineRequirement,
-  v,
   type Endpoint,
   type RouteEntry,
   type SessionManager,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { entryOf } from "./dispatch-helpers.ts";
 import { manager, type SessionData } from "./session-helpers.ts";
 

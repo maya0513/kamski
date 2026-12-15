@@ -43,6 +43,7 @@
     "@kamski-js/backend": "workspace:*",
     "@kamski-js/core": "workspace:*",
     "@kamski-js/frontend": "workspace:*",
+    "@kamski-js/validation": "workspace:*",
     "@prefresh/babel-plugin": "^0.5.4",
     "@prefresh/vite": "^4.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",

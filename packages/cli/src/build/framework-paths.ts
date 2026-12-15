@@ -75,6 +75,8 @@ export interface FrameworkEntries {
   node: string;
   sqlite: string;
   testing: string;
+  validation: string;
+  validationInternal: string;
 }
 
 function entryFile(here: string, parts: readonly string[]): string {
@@ -83,7 +85,11 @@ function entryFile(here: string, parts: readonly string[]): string {
 }
 
 function coreEntryFile(start: string, name: string): string {
-  const packageDir = frameworkPackageDir("core", start);
+  return packageEntryFile(start, "core", name);
+}
+
+function packageEntryFile(start: string, packageName: string, name: string): string {
+  const packageDir = frameworkPackageDir(packageName, start);
   return packageDir === null ? name : entryFile(entryDir(packageDir), [name]);
 }
 
@@ -112,6 +118,8 @@ export function frameworkEntries(start: string = import.meta.dirname): Framework
     node: entryFile(here, ["server", "node"]),
     sqlite: entryFile(here, ["sqlite", "store"]),
     testing: entryFile(here, ["testing"]),
+    validation: packageEntryFile(start, "validation", "index"),
+    validationInternal: packageEntryFile(start, "validation", "internal"),
   };
 }
 
@@ -143,6 +151,8 @@ export function frameworkAlias(
     { find: /^@kamski-js\/core\/node$/u, replacement: framework.coreNode },
     { find: /^@kamski-js\/core\/sqlite$/u, replacement: framework.coreSqlite },
     { find: /^@kamski-js\/core$/u, replacement: framework.coreIndex },
+    { find: /^@kamski-js\/validation\/internal$/u, replacement: framework.validationInternal },
+    { find: /^@kamski-js\/validation$/u, replacement: framework.validation },
   ];
   if (backend !== null) {
     alias.push(

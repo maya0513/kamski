@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { defineEndpoint, defineRequirement, v, type Endpoint } from "../src/index.ts";
+import { defineEndpoint, defineRequirement, type Endpoint } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { entryOf, caller } from "./dispatch-helpers.ts";
 
 describe("requirement dependencies at dispatch", () => {

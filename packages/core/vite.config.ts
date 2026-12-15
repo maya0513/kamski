@@ -7,16 +7,6 @@ export default defineConfig({
   fmt: sharedFmt,
   lint: sharedLint([
     {
-      // 実行時検査が型の根拠であり、表明は推論の接続点に限る。
-      // 検証ライブラリ v は値と型名前空間を同名で持つため宣言マージが要る。
-      files: ["src/validation/composite.ts"],
-      rules: {
-        "typescript/no-unsafe-type-assertion": "off",
-        "no-redeclare": "off",
-        "typescript/no-namespace": "off",
-      },
-    },
-    {
       // Node の http が必ず設定する値の表明と、順序が契約の逐次書き込みのための解禁。
       files: ["src/server/node.ts"],
       rules: {
@@ -78,9 +68,6 @@ export default defineConfig({
       build: { command: "vp pack" },
       check: { command: "vp check" },
       test: { command: "vp test --coverage" },
-      bench: {
-        command: "node bench/validator.bench.ts",
-      },
     },
   },
   test: {

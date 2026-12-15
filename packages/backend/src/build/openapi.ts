@@ -20,7 +20,8 @@ import {
   type DeclaredResponsePart,
 } from "./openapi-access.ts";
 import { parametersFrom, schemaToJsonSchema, type JsonSchema } from "./openapi-schema.ts";
-import type { OpenApiOptions, Schema } from "@kamski-js/core";
+import type { OpenApiOptions } from "@kamski-js/core";
+import type { Schema } from "@kamski-js/validation";
 
 export type { OpenApiOptions } from "@kamski-js/core";
 

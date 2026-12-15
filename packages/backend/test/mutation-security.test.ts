@@ -5,9 +5,9 @@ import {
   multipart,
   raw,
   sse,
-  v,
   withResponse,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { readBodyValue } from "../src/endpoints/body.ts";
 import { applyQueuedSetCookies, queueResponseSetCookie } from "@kamski-js/core/internal";
 import { entryOf } from "./dispatch-helpers.ts";

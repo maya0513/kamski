@@ -1,4 +1,4 @@
-import { v } from "@kamski-js/core";
+import { v } from "@kamski-js/validation";
 import { describe, expect, it } from "vite-plus/test";
 import {
   collectReferences,

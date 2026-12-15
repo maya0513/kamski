@@ -6,9 +6,9 @@ import {
   createDispatcher,
   createSessionManager,
   defineEndpoint,
-  v,
   type SessionStore,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { createSqliteSessionStore, type SqliteSessionStore } from "../src/sqlite/store.ts";
 import { entryOf } from "./dispatch-helpers.ts";
 import {

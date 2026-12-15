@@ -1,9 +1,5 @@
-import {
-  isMultipartBody,
-  type MultipartBody,
-  type Schema,
-  type SchemaDescription,
-} from "@kamski-js/core";
+import { isMultipartBody, type MultipartBody } from "@kamski-js/core";
+import type { Schema, SchemaDescription } from "@kamski-js/validation";
 
 function arrayFileBytes(description: Extract<SchemaDescription, { kind: "array" }>): number | null {
   const item = fileBytesOf(description.item);

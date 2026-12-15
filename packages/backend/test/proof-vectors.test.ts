@@ -1,12 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  createDispatcher,
-  defineEndpoint,
-  defineRequirement,
-  v,
-  type Schema,
-} from "../src/index.ts";
+import { createDispatcher, defineEndpoint, defineRequirement } from "../src/index.ts";
+import { v, type Schema } from "@kamski-js/validation";
 import { entryOf } from "./dispatch-helpers.ts";
 
 type SchemaVector =

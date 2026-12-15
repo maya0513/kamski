@@ -1,4 +1,5 @@
-import { defineEndpoint, sse, v } from "@kamski-js/backend";
+import { defineEndpoint, sse } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { boardUpdates } from "../server/data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import { parseLastEventId, resumeFrom, resumeHeaders, streamError } from "../server/resume.ts";

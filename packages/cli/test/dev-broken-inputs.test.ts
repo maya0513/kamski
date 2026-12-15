@@ -63,7 +63,7 @@ describe("dev server broken inputs", () => {
     await mkdir(join(app, "endpoints"), { recursive: true });
     await writeFile(
       join(app, "endpoints", "boom.ts"),
-      'import { defineEndpoint, v } from "@kamski-js/backend";\n' +
+      'import { defineEndpoint } from "@kamski-js/backend";\nimport { v } from "@kamski-js/validation";\n' +
         "export default defineEndpoint(\n" +
         '  { auth: "public", method: "GET", output: v.object({ ok: v.boolean() }), path: "/api/boom" },\n' +
         '  () => { throw new Error("endpoint boom"); },\n' +

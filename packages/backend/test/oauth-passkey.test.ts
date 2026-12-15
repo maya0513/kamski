@@ -4,10 +4,10 @@ import {
   createMemoryAuthStateStore,
   definePasskeyEndpoints,
   defineRequirement,
-  v,
   verifyPasskeyAssertion,
   verifyPasskeyRegistration,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { base64UrlEncode } from "../src/auth-state.ts";
 import { manager, type SessionData } from "./session-helpers.ts";
 import {

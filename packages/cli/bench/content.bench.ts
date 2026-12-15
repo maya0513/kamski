@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { v } from "@kamski-js/core";
+import { v } from "@kamski-js/validation";
 import { bench, group, run } from "mitata";
 import { collectContentData, contentModuleSource } from "../src/build/content-collections.ts";
 import { parseYaml } from "../src/build/yaml.ts";

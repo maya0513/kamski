@@ -4,8 +4,8 @@ import {
   createMemorySessionStore,
   defineEndpoint,
   defineRequirement,
-  v,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import {
   applyQueuedSetCookies,
   arrayFieldKeys,

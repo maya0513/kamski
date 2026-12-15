@@ -2,12 +2,11 @@ import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import {
   createDispatcher,
   defineEndpoint,
-  makeSchema,
   multipart,
   raw,
-  v,
   type EndpointCallInput,
 } from "../src/index.ts";
+import { makeSchema, v } from "@kamski-js/validation";
 import { hasUndescribedBody } from "../src/internal.ts";
 import { entryOf, okHandler } from "./dispatch-helpers.ts";
 

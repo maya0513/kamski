@@ -17,6 +17,7 @@
   "dependencies": {
     "@kamski-js/backend": "workspace:*",
     "@kamski-js/frontend": "workspace:*",
+    "@kamski-js/validation": "workspace:*",
     "@preact/signals": "^2.12.0",
     "preact": "^11.3.0"
   },

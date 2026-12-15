@@ -6,11 +6,11 @@ import {
   defineEndpoint,
   multipart,
   raw,
-  v,
   withResponse,
   type Endpoint,
   type SessionManager,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { createTestClient } from "../src/testing.ts";
 
 interface Data {

@@ -1,4 +1,4 @@
-import { v } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { sessions } from "./sessions.ts";
 
 export const roleSchema = v.union([v.literal("editor"), v.literal("member")]);

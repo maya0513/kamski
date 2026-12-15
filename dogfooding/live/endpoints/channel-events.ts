@@ -1,4 +1,5 @@
-import { defineEndpoint, sse, v } from "@kamski-js/backend";
+import { defineEndpoint, sse } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { channelMessages } from "../server/data.ts";
 import { parseLastEventId, resumeFrom, resumeHeaders, streamError } from "../server/resume.ts";
 

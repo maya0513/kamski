@@ -3,7 +3,7 @@ import { entryOf } from "./helpers.ts";
 import type { RouteEntry } from "../src/endpoints/dispatch.ts";
 import { defineEndpoint, multipart } from "../src/endpoints/endpoint.ts";
 import { generateOpenApi } from "../src/build/openapi.ts";
-import { v } from "@kamski-js/core";
+import { v } from "@kamski-js/validation";
 
 const health = defineEndpoint(
   {

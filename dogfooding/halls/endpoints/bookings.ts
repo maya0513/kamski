@@ -1,4 +1,5 @@
-import { defineEndpoint, v } from "@kamski-js/backend";
+import { defineEndpoint } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { sessionRequirement } from "../server/auth.ts";
 import { bookingsFor } from "../server/data.ts";
 import type { AppCtx } from "../kamski.server.ts";

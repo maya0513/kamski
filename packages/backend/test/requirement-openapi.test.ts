@@ -2,13 +2,12 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   defineEndpoint,
   generateOpenApi,
-  makeSchema,
   multipart,
   raw,
   defineRequirement,
   routeEntries,
-  v,
 } from "../src/index.ts";
+import { makeSchema, v } from "@kamski-js/validation";
 import { declaredFileBytes } from "../src/internal.ts";
 
 const okOutput = v.object({ ok: v.boolean() });

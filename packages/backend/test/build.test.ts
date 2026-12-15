@@ -16,9 +16,9 @@ import {
   createDispatcher,
   defineEndpoint,
   defineRequirement,
-  v,
   type Endpoint,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { parsePath } from "@kamski-js/core";
 
 const here = dirname(fileURLToPath(import.meta.url)),

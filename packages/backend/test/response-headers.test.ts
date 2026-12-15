@@ -5,10 +5,10 @@ import {
   json,
   raw,
   sse,
-  v,
   withResponse,
   type Endpoint,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { declaredErrorInfo } from "../src/endpoints/declared-response.ts";
 import { caller, entryOf } from "./dispatch-helpers.ts";
 import { documentOf, operationOf } from "./openapi-helpers.ts";

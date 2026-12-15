@@ -1,6 +1,7 @@
-import { defineEndpoint, json, v } from "@kamski-js/backend";
+import { defineEndpoint, json } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { bookOutput } from "../endpoint-shared.ts";
-import { type AppCtx } from "../books.ts";
+import type { AppCtx } from "../books.ts";
 
 export default defineEndpoint(
   {

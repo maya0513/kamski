@@ -1,4 +1,5 @@
-import { defineLoginEndpoint, v } from "@kamski-js/backend";
+import { defineLoginEndpoint } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { recordAudit } from "../server/audit.ts";
 import { roleSchema } from "../server/auth.ts";
 import type { AppCtx } from "../kamski.server.ts";

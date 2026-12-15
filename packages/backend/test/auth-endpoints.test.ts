@@ -8,9 +8,9 @@ import {
   defineLogoutEndpoint,
   defineRoleRequirement,
   defineRoute,
-  v,
   type Endpoint,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { cookiePair, manager, type SessionData } from "./session-helpers.ts";
 
 interface Ctx {

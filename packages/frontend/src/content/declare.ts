@@ -1,4 +1,4 @@
-import { makeSchema, validationMessage, type Schema } from "@kamski-js/core";
+import { makeSchema, validationMessage, type Schema } from "@kamski-js/validation";
 import { isRecord } from "@kamski-js/core/internal";
 
 export type CollectionType = "content" | "data";

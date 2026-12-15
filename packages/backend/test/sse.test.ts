@@ -5,8 +5,8 @@ import {
   SseEventValidationError,
   sseResponse,
   typedSseResponse,
-  v,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 
 describe("formatSseEvent", () => {
   it("formats a data-only event", () => {

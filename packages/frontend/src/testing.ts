@@ -14,8 +14,8 @@ export {
   isNotFoundResult,
   isRedirectResult,
   resolveLoadOutcome,
+  type LoadOutcome,
 } from "./routing/load.ts";
-export type { LoadOutcome } from "./routing/load.ts";
 
 export interface LoadContextOptions<Locale extends string = string> {
   params?: Record<string, string>;

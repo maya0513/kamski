@@ -6,11 +6,11 @@ import {
   createSessionManager,
   defineEndpoint,
   json,
-  v,
   type Endpoint,
   type SessionManager,
   type SessionStore,
 } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { takeQueuedSetCookies } from "@kamski-js/core/internal";
 import { entryOf } from "./dispatch-helpers.ts";
 import {

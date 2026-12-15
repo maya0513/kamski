@@ -1,4 +1,5 @@
-import { defineEndpoint, v } from "@kamski-js/backend";
+import { defineEndpoint } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { bookOutput, csrf, genreSchema, session } from "../endpoint-shared.ts";
 import { slugify, type AppCtx, type Book } from "../books.ts";
 

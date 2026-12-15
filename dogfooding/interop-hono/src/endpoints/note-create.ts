@@ -1,4 +1,5 @@
-import { defineEndpoint, v } from "@kamski-js/backend";
+import { defineEndpoint } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { apiKeyRequirement } from "../auth.ts";
 import type { AppCtx, Note } from "../notes.ts";
 import { noteOutput, tagSchema } from "./notes.ts";

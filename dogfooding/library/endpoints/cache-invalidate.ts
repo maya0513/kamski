@@ -1,4 +1,5 @@
-import { defineEndpoint, v } from "@kamski-js/backend";
+import { defineEndpoint } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
 import { invalidatePageCache } from "#kamski/page-cache";
 import { csrfRequirement, librarianRequirement, sessionRequirement } from "../server/auth.ts";
 

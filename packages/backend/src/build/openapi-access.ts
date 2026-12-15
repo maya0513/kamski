@@ -1,4 +1,5 @@
-import { DECLARED_ERROR_HEADER, type Schema } from "@kamski-js/core";
+import { DECLARED_ERROR_HEADER } from "@kamski-js/core";
+import type { Schema } from "@kamski-js/validation";
 import {
   normalizedResponseHeaders,
   type NormalizedResponseHeaders,

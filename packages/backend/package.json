@@ -47,7 +47,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@kamski-js/core": "workspace:*"
+    "@kamski-js/core": "workspace:*",
+    "@kamski-js/validation": "workspace:*"
   },
   "devDependencies": {
     "@mizchi/mutator": "^0.5.8",

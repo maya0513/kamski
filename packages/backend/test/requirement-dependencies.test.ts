@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
-import { defineEndpoint, defineRequirement, v, type Requirement } from "../src/index.ts";
+import { defineEndpoint, defineRequirement, type Requirement } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
 import { okHandler } from "./dispatch-helpers.ts";
 
 const output = v.object({ ok: v.boolean() });

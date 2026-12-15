@@ -9,7 +9,7 @@ import {
   sse,
   withResponse,
 } from "../src/outputs.ts";
-import { v } from "../src/validation/composite.ts";
+import { v } from "@kamski-js/validation";
 
 describe("multipart", () => {
   it("wraps a schema and is recognized by the guard", () => {
