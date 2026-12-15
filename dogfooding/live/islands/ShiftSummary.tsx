@@ -9,7 +9,7 @@ export interface ShiftSummaryProps {
 
 export function ShiftSummary(props: ShiftSummaryProps) {
   return (
-    <aside>
+    <section>
       <h2>Shift summary</h2>
       <p>
         Board #{props.boardSerial.toString()} opened at {props.openedAt.toISOString()}. Tags:{" "}
@@ -22,7 +22,7 @@ export function ShiftSummary(props: ShiftSummaryProps) {
           </li>
         ))}
       </ul>
-    </aside>
+    </section>
   );
 }
 

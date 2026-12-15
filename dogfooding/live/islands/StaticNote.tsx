@@ -6,10 +6,10 @@ export interface StaticNoteProps {
 
 export function StaticNote(props: StaticNoteProps) {
   return (
-    <aside>
+    <section>
       <h2>Printed roster</h2>
       <p>{props.note}</p>
-    </aside>
+    </section>
   );
 }
 

@@ -6,10 +6,10 @@ export interface NoticePanelProps {
 
 export function NoticePanel(props: NoticePanelProps) {
   return (
-    <aside>
+    <section>
       <h2>Notice of the day</h2>
       <p>{props.note}</p>
-    </aside>
+    </section>
   );
 }
 
