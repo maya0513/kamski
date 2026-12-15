@@ -97,6 +97,17 @@ describe("workerEntrySource and workerNameFor", () => {
     );
   });
 
+  it("carries the trusted client ip header declaration into the worker config", () => {
+    const source = workerEntrySource({
+      config: resolveConfig({ trustedClientIpHeader: "cf-connecting-ip" }),
+      frameworkCloudflare: "/fw/cloudflare.ts",
+      hasError: false,
+      hasNotfound: false,
+      pages: [],
+    });
+    expect(source).toContain('"trustedClientIpHeader":"cf-connecting-ip"');
+  });
+
   it("derives wrangler worker names from the project directory", () => {
     expect(workerNameFor("/x/app")).toBe("app");
     expect(workerNameFor("/x/My App")).toBe("my-app");
