@@ -103,7 +103,7 @@ export class FrameReader {
       first = header.readUInt8(0),
       second = header.readUInt8(1),
       fin = (first & 0x80) !== 0,
-      opcode = first & 0x0f,
+      opcode = first & 15,
       masked = (second & 0x80) !== 0;
     if ((first & 0x70) !== 0 || !masked) {
       return invalid(1002, "protocol error");
@@ -111,7 +111,7 @@ export class FrameReader {
     if (opcode > 2 && opcode !== 8 && opcode !== 9 && opcode !== 10) {
       return invalid(1002, "protocol error");
     }
-    let length = second & 0x7f,
+    let length = second & 127,
       offset = 2;
     if (length === 126) {
       if (this.buffered < 4) {

@@ -15,7 +15,7 @@ function opened(): ReturnType<typeof fakeSocket> & { messages: string[] } {
 describe("websocket protocol validation", () => {
   it("closes on reserved bits, reserved opcodes, and non-minimal lengths", () => {
     const rsv = opened();
-    rsv.emit("data", Buffer.from([0xc1, 0x80, 1, 2, 3, 4]));
+    rsv.emit("data", Buffer.from([193, 0x80, 1, 2, 3, 4]));
     expect(rsv.ended()).toBe(true);
     const reserved = opened();
     reserved.emit("data", clientFrame(3, Buffer.from("x")));

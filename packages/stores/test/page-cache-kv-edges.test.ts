@@ -319,6 +319,9 @@ describe("createKvPageCacheStore tag index expiration", () => {
     expect(index.keys).toEqual(["a", "b"]);
     expect(index.expiresAt).toBeGreaterThanOrEqual(before + 3_600_000);
     expect(entries.get("page-cache:tag:numbers")?.expirationTtl).toBeGreaterThan(3500);
+    await store.set("b", cachedPage("two"), { tags: ["numbers"], ttlMs: 7_200_000 });
+    expect(tagIndexKeys(entries.get("page-cache:tag:numbers")?.value)).toEqual(["a", "b"]);
+    expect(entries.get("page-cache:tag:numbers")?.expirationTtl).toBe(7200);
   });
 
   it("rewrites a legacy tag index with an expiration when adding an entry", async () => {
