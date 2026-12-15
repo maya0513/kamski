@@ -1,5 +1,5 @@
 import { v, type Schema } from "@kamski-js/validation";
-import { randomToken } from "./auth-state.ts";
+import { assertAuthStateTtl, randomToken } from "./auth-state.ts";
 import type { AuthStateStore } from "@kamski-js/stores";
 import {
   defineEndpoint,
@@ -140,13 +140,7 @@ export function definePasskeyEndpoints<Ctx, Principal, SessionData, Output, Auth
     timeoutMs = options.timeoutMs ?? 60_000,
     userVerification: "preferred" | "required" =
       options.policy.requireUserVerification === true ? "required" : "preferred";
-  if (
-    !Number.isInteger(challengeTtlSeconds) ||
-    challengeTtlSeconds < 60 ||
-    challengeTtlSeconds > 3600
-  ) {
-    throw new TypeError("passkey challengeTtlSeconds must be an integer from 60 to 3600");
-  }
+  assertAuthStateTtl("passkey challengeTtlSeconds", challengeTtlSeconds);
   const registerAuth: {
     requires:
       | [Requirement<AuthValue, unknown>]

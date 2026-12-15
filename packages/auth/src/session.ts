@@ -7,6 +7,7 @@ import {
   createSessionSigners,
   createVerifiedSessionId,
   resolveSessionCookieOptions,
+  type SessionCookiePair,
   type SessionSameSite,
 } from "./session-cookies.ts";
 import { sessionEntryExpired } from "@kamski-js/stores/internal";
@@ -49,22 +50,21 @@ export interface SessionManagerOptions<T> {
   version?: SessionVersionOptions<T> | undefined;
 }
 
+export interface IssuedSession<T> extends SessionCookiePair {
+  session: Session<T>;
+}
+
 export type SessionGuardResult<T> =
   | { ok: true; session: Session<T> }
   | { ok: false; redirectTo: string };
 
 export interface SessionManager<T> {
-  createSession(
-    data: T,
-  ): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }>;
+  createSession(data: T): Promise<IssuedSession<T>>;
   readSession(request: Request): Promise<Session<T> | null>;
   updateSession(id: string, data: T): Promise<void>;
-  rotateSession(
-    request: Request,
-    data: T,
-  ): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }>;
-  destroySession(request: Request): Promise<{ setCookie: string; csrfSetCookie: string }>;
-  destroySessionById(id: string): Promise<{ setCookie: string; csrfSetCookie: string }>;
+  rotateSession(request: Request, data: T): Promise<IssuedSession<T>>;
+  destroySession(request: Request): Promise<SessionCookiePair>;
+  destroySessionById(id: string): Promise<SessionCookiePair>;
   issueCsrfToken(sessionId: string): Promise<string>;
   requireSession(request: Request, redirectTo: string): Promise<SessionGuardResult<T>>;
   sessionRequirement(): Requirement<SessionContext<T>, unknown>;
@@ -120,11 +120,11 @@ async function requireSessionWith<T>(
 }
 
 async function destroySessionWith(args: {
-  cookies: { clearedCookies(): { setCookie: string; csrfSetCookie: string } };
-  destroySessionById(id: string): Promise<{ setCookie: string; csrfSetCookie: string }>;
+  cookies: { clearedCookies(): SessionCookiePair };
+  destroySessionById(id: string): Promise<SessionCookiePair>;
   request: Request;
   verifiedSessionId(request: Request): Promise<string | null>;
-}): Promise<{ setCookie: string; csrfSetCookie: string }> {
+}): Promise<SessionCookiePair> {
   const id = await args.verifiedSessionId(args.request);
   if (id !== null) {
     const result = await args.destroySessionById(id);
@@ -135,11 +135,11 @@ async function destroySessionWith(args: {
 
 async function rotateSessionWith<T>(args: {
   data: T;
-  issueSession(data: T): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }>;
+  issueSession(data: T): Promise<IssuedSession<T>>;
   request: Request;
   store: SessionStore<T>;
   verifiedSessionId(request: Request): Promise<string | null>;
-}): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }> {
+}): Promise<IssuedSession<T>> {
   const oldId = await args.verifiedSessionId(args.request);
   if (oldId !== null) {
     await args.store.delete(oldId);
@@ -245,15 +245,11 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     }
     return { data, id };
   };
-  const destroySessionById = async (
-    id: string,
-  ): Promise<{ setCookie: string; csrfSetCookie: string }> => {
+  const destroySessionById = async (id: string): Promise<SessionCookiePair> => {
     await store.delete(id);
     return cookies.clearedCookies();
   };
-  const issueSession = async (
-    data: T,
-  ): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }> => {
+  const issueSession = async (data: T): Promise<IssuedSession<T>> => {
     const id =
       maxLifetimeMs === undefined ? crypto.randomUUID() : `${Date.now()}.${crypto.randomUUID()}`;
     await store.set(id, data, { ttlSeconds: options.ttlSeconds });
@@ -273,9 +269,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
   return {
     ...requirements,
     createSession: issueSession,
-    destroySession: async (
-      request: Request,
-    ): Promise<{ setCookie: string; csrfSetCookie: string }> => {
+    destroySession: async (request: Request): Promise<SessionCookiePair> => {
       const result = await destroySessionWith({
         cookies,
         destroySessionById,
@@ -294,10 +288,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
       const result = await requireSessionWith(readSession, request, redirectTo);
       return result;
     },
-    rotateSession: async (
-      request: Request,
-      data: T,
-    ): Promise<{ session: Session<T>; setCookie: string; csrfSetCookie: string }> => {
+    rotateSession: async (request: Request, data: T): Promise<IssuedSession<T>> => {
       const result = await rotateSessionWith({
         data,
         issueSession,

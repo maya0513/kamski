@@ -3,16 +3,14 @@ import {
   resolvePreviousSecrets,
   resolveSecret,
   type SecretSpec,
-  defineRequirement,
   type Requirement,
 } from "@kamski-js/backend";
 
 import { resolveSessionCookieOptions } from "./session-cookies.ts";
-import { CSRF_REQUIREMENT_OPENAPI, SESSION_REQUIREMENT_OPENAPI } from "./session-requirements.ts";
+import { wrapCsrfRequirement, wrapSessionRequirement } from "./session-requirements.ts";
 import type { SessionStore } from "@kamski-js/stores";
 import {
   createSessionManager,
-  CSRF_TOKEN_HEADER,
   type SessionContext,
   type SessionManager,
   type SessionManagerOptions,
@@ -93,22 +91,10 @@ export function defineDeferredSessionManager<T>(
       return result;
     },
     csrfRequirement: (sessionRequirement) =>
-      Object.freeze({
-        ...defineRequirement(
-          "csrf",
-          async (request, ctx, [session]) => {
-            const requirement = resolveManager().csrfRequirement(sessionRequirement);
-            const result = await requirement.resolve(request, ctx, [session]);
-            return result;
-          },
-          {
-            deps: [sessionRequirement],
-            openapi: CSRF_REQUIREMENT_OPENAPI,
-          },
-        ),
-        kamskiCsrfCookieName: csrfCookieName,
-        kamskiHeaderName: CSRF_TOKEN_HEADER,
-        kamskiKind: "csrf" as const,
+      wrapCsrfRequirement(sessionRequirement, csrfCookieName, async (request, ctx, session) => {
+        const requirement = resolveManager().csrfRequirement(sessionRequirement);
+        const result = await requirement.resolve(request, ctx, [session]);
+        return result;
       }),
     destroySession: async (request) => {
       const result = await resolveManager().destroySession(request);
@@ -135,18 +121,10 @@ export function defineDeferredSessionManager<T>(
       return result;
     },
     sessionRequirement: (): Requirement<SessionContext<T>, unknown> =>
-      Object.freeze({
-        ...defineRequirement<SessionContext<T>, unknown>(
-          "session",
-          async (request, ctx) => {
-            const requirement = resolveManager().sessionRequirement();
-            const result = await requirement.resolve(request, ctx, []);
-            return result;
-          },
-          { openapi: SESSION_REQUIREMENT_OPENAPI },
-        ),
-        kamskiCookieName: cookieName,
-        kamskiKind: "session" as const,
+      wrapSessionRequirement(cookieName, async (request, ctx) => {
+        const requirement = resolveManager().sessionRequirement();
+        const result = await requirement.resolve(request, ctx, []);
+        return result;
       }),
     updateSession: async (id, data): Promise<void> => {
       await resolveManager().updateSession(id, data);

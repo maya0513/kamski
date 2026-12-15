@@ -1,7 +1,7 @@
 import { raw } from "@kamski-js/core";
 import { v } from "@kamski-js/validation";
 import { safeReturnPath } from "@kamski-js/core/internal";
-import { randomToken, sha256Base64Url } from "./auth-state.ts";
+import { assertAuthStateTtl, randomToken, sha256Base64Url } from "./auth-state.ts";
 import type { AuthStateStore } from "@kamski-js/stores";
 import { defineEndpoint, type Endpoint } from "@kamski-js/backend";
 import type { SessionManager } from "./session.ts";
@@ -69,7 +69,7 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function cookieValue(header: string | undefined, name: string): string | null {
+function firstCookieValue(header: string | undefined, name: string): string | null {
   if (header === undefined) {
     return null;
   }
@@ -91,9 +91,7 @@ export function defineOAuthEndpoints<Ctx, Principal, SessionData>(
     defaultReturnTo = options.defaultReturnTo ?? "/",
     failurePath = options.failurePath ?? "/login",
     stateTtlSeconds = options.stateTtlSeconds ?? 600;
-  if (!Number.isInteger(stateTtlSeconds) || stateTtlSeconds < 60 || stateTtlSeconds > 3600) {
-    throw new TypeError("oauth stateTtlSeconds must be an integer from 60 to 3600");
-  }
+  assertAuthStateTtl("oauth stateTtlSeconds", stateTtlSeconds);
   const redirectUriOf = (ctx: Readonly<Ctx>): string =>
     typeof options.redirectUri === "string" ? options.redirectUri : options.redirectUri(ctx);
   const fail = async (reason: string, ctx: Readonly<Ctx>): Promise<Response> => {
@@ -168,7 +166,7 @@ export function defineOAuthEndpoints<Ctx, Principal, SessionData>(
       path: callbackPath,
     },
     async (input, ctx: Readonly<Ctx>): Promise<Response> => {
-      const presented = cookieValue(input.headers.cookie, cookieName),
+      const presented = firstCookieValue(input.headers.cookie, cookieName),
         { state } = input.query;
       if (presented === null || state === undefined || !constantTimeEqual(presented, state)) {
         return fail("state_mismatch", ctx);

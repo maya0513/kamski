@@ -1,4 +1,5 @@
 import { isHttpToken } from "@kamski-js/core/internal";
+import { base64UrlEncode } from "./auth-state.ts";
 
 export const CSRF_TOKEN_HEADER = "x-csrf-token";
 
@@ -82,14 +83,6 @@ export function resolveSessionCookieOptions(
 
 const SIGN_CACHE_LIMIT = 1024;
 
-function bytesToBase64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) {
-    binary += String.fromCodePoint(byte);
-  }
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-}
-
 const textEncoder = new TextEncoder();
 
 export const SIGNATURE_LENGTH = 43;
@@ -166,7 +159,7 @@ export function createSigner(secret: string): (payload: string) => Promise<strin
     }
     const key = await keyPromise,
       signature = await crypto.subtle.sign("HMAC", key, textEncoder.encode(payload)),
-      result = bytesToBase64Url(new Uint8Array(signature));
+      result = base64UrlEncode(new Uint8Array(signature));
     if (signCache.size >= SIGN_CACHE_LIMIT) {
       signCache.clear();
     }
@@ -226,10 +219,15 @@ export function createVerifiedSessionId(
   };
 }
 
+export interface SessionCookiePair {
+  setCookie: string;
+  csrfSetCookie: string;
+}
+
 export interface SessionCookies {
   csrfCookieFor(sessionId: string, maxAge?: number): Promise<string>;
   sessionCookieFor(sessionId: string, maxAge?: number): Promise<string>;
-  clearedCookies(): { csrfSetCookie: string; setCookie: string };
+  clearedCookies(): SessionCookiePair;
 }
 
 export function createSessionCookies(args: {
@@ -250,7 +248,7 @@ export function createSessionCookies(args: {
     }),
     clearedSession = serializeCookie(cookieName, "", { maxAge: 0, sameSite, secure });
   return {
-    clearedCookies: (): { csrfSetCookie: string; setCookie: string } => ({
+    clearedCookies: (): SessionCookiePair => ({
       csrfSetCookie: clearedCsrf,
       setCookie: clearedSession,
     }),
