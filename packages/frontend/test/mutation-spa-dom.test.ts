@@ -13,6 +13,7 @@ import { clientPageSlug, navigationSpread } from "../src/routing/navigation.ts";
 import { routeModule } from "../src/routing/page-declaration.ts";
 import { assertRouteModuleDeclarations } from "../src/routing/page-validation.ts";
 import { assetCacheControl } from "../src/routing/security-headers.ts";
+import { query } from "./client-helpers.tsx";
 
 const component = (): null => null;
 
@@ -28,14 +29,6 @@ function match(render: string, navigation: string, layout = "/app"): ClientRoute
       render: render as ClientRouteMatch["route"]["render"],
     },
   };
-}
-
-function query(selector: string): Element {
-  const el = document.querySelector(selector);
-  if (el === null) {
-    throw new TypeError("missing element");
-  }
-  return el;
 }
 
 afterEach(() => {

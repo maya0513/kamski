@@ -4,6 +4,7 @@ import { installClientNavigation } from "../src/client/navigation.ts";
 import type { ClientRoute } from "../src/routing/navigation.ts";
 import { redirect } from "../src/routing/load.ts";
 import { flush } from "./async-helpers.ts";
+import { clickLink } from "./client-helpers.tsx";
 
 const routes: ClientRoute[] = [
   { layout: "/", navigation: "swap", pattern: "/", render: "static" },
@@ -75,16 +76,6 @@ function setup(options: {
     routes,
   });
   return { fallback, fetchHtml, imported, uninstall };
-}
-
-function clickLink(href: string): MouseEvent {
-  const anchor = document.querySelector(`a[href="${href}"]`);
-  if (anchor === null) {
-    throw new TypeError(`link ${href} missing`);
-  }
-  const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-  anchor.dispatchEvent(event);
-  return event;
 }
 
 beforeEach(() => {

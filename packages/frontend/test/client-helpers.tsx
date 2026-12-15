@@ -73,3 +73,21 @@ export function resetClientRoot(): void {
 export function submitForm(form: HTMLFormElement): boolean {
   return form.dispatchEvent(new Event("submit", { cancelable: true }));
 }
+
+export function query(selector: string): Element {
+  const el = document.querySelector(selector);
+  if (el === null) {
+    throw new TypeError("missing element");
+  }
+  return el;
+}
+
+export function clickLink(href: string): MouseEvent {
+  const anchor = document.querySelector(`a[href="${href}"]`);
+  if (anchor === null) {
+    throw new TypeError(`link ${href} missing`);
+  }
+  const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+  anchor.dispatchEvent(event);
+  return event;
+}

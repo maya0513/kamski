@@ -3,18 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { createClientPageRenderer } from "../src/client/spa.ts";
 import type { ClientRouteMatch } from "../src/client/route-table.ts";
 import { flush } from "./async-helpers.ts";
+import { query } from "./client-helpers.tsx";
 
 beforeEach(() => {
   vi.spyOn(globalThis, "scrollTo").mockImplementation(() => undefined);
 });
-
-function query(selector: string): Element {
-  const el = document.querySelector(selector);
-  if (el === null) {
-    throw new TypeError("missing element");
-  }
-  return el;
-}
 
 afterEach(() => {
   document.head.innerHTML = "";

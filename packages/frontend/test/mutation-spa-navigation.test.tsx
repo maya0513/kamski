@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { installClientNavigation, navigate } from "../src/client/navigation.ts";
 import type { ClientRoute } from "../src/routing/navigation.ts";
 import { flush } from "./async-helpers.ts";
+import { query } from "./client-helpers.tsx";
 
 const routes: ClientRoute[] = [
   { layout: "/", navigation: "swap", pattern: "/", render: "static" },
@@ -63,14 +64,6 @@ function setup(options: {
 beforeEach(() => {
   vi.spyOn(globalThis, "scrollTo").mockImplementation(() => undefined);
 });
-
-function query(selector: string): Element {
-  const el = document.querySelector(selector);
-  if (el === null) {
-    throw new TypeError("missing element");
-  }
-  return el;
-}
 
 afterEach(() => {
   document.head.innerHTML = "";
