@@ -6,6 +6,7 @@ import {
   normalizeRelativePath,
 } from "./config-helpers.ts";
 import { validateImages } from "./config-images.ts";
+import { validateOgImage } from "./config-og-image.ts";
 import { validatePwa, type PwaConfig } from "./config-pwa.ts";
 
 export type { PwaConfig, PwaIcon } from "./config-pwa.ts";
@@ -40,6 +41,9 @@ export interface KamskiConfig {
     transformer?: string;
     formats?: ("avif" | "webp")[];
     remote?: Record<string, string>;
+  };
+  ogImage?: {
+    fonts: string[];
   };
   swapNavigation?: boolean;
   maxBodyBytes?: number;
@@ -106,6 +110,7 @@ const CONFIG_KEYS = new Set([
   "lang",
   "site",
   "images",
+  "ogImage",
   "swapNavigation",
   "maxBodyBytes",
   "trustedClientIpHeader",
@@ -264,6 +269,9 @@ export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
   }
   if (merged.images !== undefined) {
     merged.images = validateImages(merged.images);
+  }
+  if (merged.ogImage !== undefined) {
+    merged.ogImage = validateOgImage(merged.ogImage);
   }
   if (merged.pwa !== undefined) {
     merged.pwa = validatePwa(merged.pwa);

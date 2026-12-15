@@ -294,6 +294,7 @@ function renderOutcome(args: {
     syncHead(
       resolveTitle(mod, props, options.defaultTitle),
       resolveMeta(mod, props, match.route.pattern),
+      match.pathname,
     );
     renderWithManifest(h(mod.default, props), options.root, options.imageManifest);
   }

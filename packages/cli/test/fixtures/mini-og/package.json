@@ -1,0 +1,8 @@
+{
+  "name": "mini-og",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#kamski/*": "./.kamski/*.ts"
+  }
+}

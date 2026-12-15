@@ -15,6 +15,8 @@ import {
 import { applyQueuedSetCookies } from "@kamski-js/backend/internal";
 import { sendFetchResponse, toFetchRequest } from "@kamski-js/core/node";
 import { applyStaticHeaders, withHooks } from "@kamski-js/frontend/internal/dev";
+import { devOgImageResponse } from "./dev-og.ts";
+import { decodePathname, isDevModulePath, isLoopbackHost, isVitePath } from "./dev-paths.ts";
 import { splitLocalePath } from "@kamski-js/i18n";
 
 import { devErrorInfo, devErrorResponse } from "./dev-error.ts";
@@ -119,6 +121,7 @@ async function handlePage(args: {
         request,
         state.config,
       ),
+      pathname,
       state,
     });
     if (runtimeRendered !== null) {
@@ -154,6 +157,10 @@ async function handleBuiltRequest(options: {
     const run = async (): Promise<Response> => {
       if (answered !== null) {
         return answered;
+      }
+      const og = await devOgImageResponse({ ctx, pathname, request: incoming, state });
+      if (og !== null) {
+        return og;
       }
       const split =
         state.config.i18n === undefined ? null : splitLocalePath(pathname, state.config.i18n);
@@ -197,36 +204,6 @@ async function handleBuiltRequest(options: {
   await sendFetchResponse(req, res, response);
 }
 
-function isVitePath(ctx: DevContext, pathname: string): boolean {
-  return (
-    pathname.startsWith("/@") ||
-    pathname.startsWith("/node_modules/") ||
-    pathname.startsWith("/.kamski/") ||
-    pathname.startsWith(`/${ctx.config.islandsDir}/`)
-  );
-}
-
-function isDevModulePath(ctx: DevContext, pathname: string, search: string): boolean {
-  if (pathname.startsWith("/node_modules/") || pathname === "/@vite/client") {
-    return false;
-  }
-  if (!isVitePath(ctx, pathname) && !/(?:^|[?&])t=/u.test(search)) {
-    return false;
-  }
-  return (
-    pathname.startsWith("/@id/") ||
-    /\.(?:ts|tsx|js|jsx|mts|mjs|cjs|css|scss|sass|less|json)$/u.test(pathname)
-  );
-}
-
-function decodePathname(pathname: string): string {
-  try {
-    return decodeURIComponent(pathname);
-  } catch {
-    return pathname;
-  }
-}
-
 async function serveViteModule(args: {
   ctx: DevContext;
   pathname: string;
@@ -258,10 +235,6 @@ async function serveViteModule(args: {
   } catch {
     return false;
   }
-}
-
-function isLoopbackHost(host: string | undefined): boolean {
-  return /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/u.test((host ?? "").toLowerCase());
 }
 
 async function handleViteRequest(args: {

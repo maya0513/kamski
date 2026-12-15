@@ -1,5 +1,6 @@
 import type { PageMeta } from "../routing/manifest.ts";
 import { assertPageMeta } from "../routing/page-meta.ts";
+import { ogImagePath } from "../render/og-image.ts";
 
 export interface PageHeadModule {
   page?: {
@@ -125,14 +126,16 @@ function syncStructuredData(data: PageMeta["structuredData"]): void {
   }
 }
 
-export function syncHead(title: string, meta?: PageMeta): void {
+function declaredUrl(value: string | undefined): string | undefined {
+  return value !== undefined && /^(?:https?:\/\/|\/)/u.test(value) ? value : undefined;
+}
+
+export function syncHead(title: string, meta?: PageMeta, pathname?: string): void {
   document.title = title;
   const image =
-    meta?.image !== undefined && /^(?:https?:\/\/|\/)/u.test(meta.image) ? meta.image : undefined;
-  const canonical =
-    meta?.canonical !== undefined && /^(?:https?:\/\/|\/)/u.test(meta.canonical)
-      ? meta.canonical
-      : undefined;
+    declaredUrl(meta?.image) ??
+    (meta?.ogImage === undefined || pathname === undefined ? undefined : ogImagePath(pathname));
+  const canonical = declaredUrl(meta?.canonical);
   setMetaTag(DESCRIPTION_META, meta?.description);
   setMetaTag(OG_TITLE_META, meta === undefined ? undefined : title);
   setMetaTag(OG_TYPE_META, meta === undefined ? undefined : (meta.type ?? "website"));

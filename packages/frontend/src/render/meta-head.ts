@@ -1,5 +1,5 @@
 import type { PageMeta } from "../routing/manifest.ts";
-import { ogImageDataUri } from "./og-image.ts";
+import { ogImagePath, resolveOgImageOptions } from "./og-image.ts";
 
 export function escapeText(text: string): string {
   if (!text.includes("&") && !text.includes("<") && !text.includes(">")) {
@@ -35,11 +35,13 @@ function structuredDataScript(data: NonNullable<PageMeta["structuredData"]>): st
     .join("");
 }
 
-export function metaHead(
-  title: string,
-  meta: PageMeta | undefined,
-  site: string | undefined,
-): string {
+export function metaHead(args: {
+  title: string;
+  meta: PageMeta | undefined;
+  site: string | undefined;
+  pathname?: string | undefined;
+}): string {
+  const { title, meta, site, pathname } = args;
   if (meta === undefined) {
     return "";
   }
@@ -52,18 +54,17 @@ export function metaHead(
       `<meta property="og:description" content="${description}">\n`;
   }
   const declaredImage = meta.image === undefined ? undefined : absoluteUrl(meta.image, site);
+  const generated = resolveOgImageOptions(title, meta, site);
+  if (generated !== undefined && declaredImage === undefined && pathname === undefined) {
+    throw new Error(
+      "kamski ogImage: rendering a document whose page declares meta.ogImage requires the page pathname, because og:image names the generated PNG route for that pathname",
+    );
+  }
   const image =
     declaredImage ??
-    (meta.ogImage === undefined
+    (generated === undefined || pathname === undefined
       ? undefined
-      : ogImageDataUri({
-          description:
-            meta.ogImage === true
-              ? meta.description
-              : (meta.ogImage.description ?? meta.description),
-          site,
-          title: meta.ogImage === true ? title : (meta.ogImage.title ?? title),
-        }));
+      : absoluteUrl(ogImagePath(pathname), site));
   if (image !== undefined) {
     head += `<meta property="og:image" content="${escapeAttr(image)}">\n`;
     if (meta.imageAlt !== undefined) {

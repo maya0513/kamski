@@ -27,18 +27,30 @@ describe("page meta head", () => {
       String.raw`<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Hello \u003c/script>"}</script>`,
     );
   });
-  it("generates an OG image data URI from the declaration", () => {
+  it("names the generated OG image PNG route from the declaration", () => {
     const html = renderDocument({
       meta: { description: "Desc", ogImage: true },
       page: renderPage(<p>x</p>),
+      pathname: "/posts/hello",
       site: "https://example.com",
       title: "Hello World",
     });
-    expect(html).toContain('property="og:image" content="data:image/svg+xml,');
-    expect(decodeURIComponent(html)).toContain("Hello World");
+    expect(html).toContain(
+      '<meta property="og:image" content="https://example.com/og/posts/hello.png">',
+    );
+    expect(html).toContain(
+      '<meta name="twitter:image" content="https://example.com/og/posts/hello.png">',
+    );
     expect(renderOgImageSvg({ title: "A <B>", site: "https://example.com" })).toContain(
       "A &lt;B&gt;",
     );
+    expect(() =>
+      renderDocument({
+        meta: { ogImage: true },
+        page: renderPage(<p>x</p>),
+        title: "Hello World",
+      }),
+    ).toThrow("requires the page pathname");
   });
   it("emits only og:title for an empty meta and escapes meta values", () => {
     const html = renderDocument({ meta: {}, page: renderPage(<p>x</p>), title: "T" });

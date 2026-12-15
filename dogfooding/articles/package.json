@@ -27,6 +27,7 @@
     "preact": "^11.3.0"
   },
   "devDependencies": {
+    "@expo-google-fonts/zen-kaku-gothic-new": "0.4.2",
     "@kamski-js/cli": "workspace:*",
     "@vitest/coverage-v8": "^5.1.2",
     "cf": "^1.1.0",

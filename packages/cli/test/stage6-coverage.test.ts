@@ -8,6 +8,11 @@ import { writePwaFiles } from "../src/build/pwa-output.ts";
 import { fetchRemoteImage } from "../src/build/image-remote.ts";
 import { analyzeBundle, bundleImports, formatBundleReport } from "../src/build/bundle-report.ts";
 
+async function pngRenderer(): Promise<Uint8Array> {
+  await Promise.resolve();
+  return new Uint8Array([137, 80, 78, 71]);
+}
+
 const pwa = {
   backgroundColor: "#ffffff",
   icons: [{ sizes: "any", src: "/icon.svg", type: "image/svg+xml" }],
@@ -21,7 +26,14 @@ describe("pwa and og build outputs", () => {
     const root = await mkdtemp(join(tmpdir(), "kamski-og-"));
     const config = resolveConfig({ site: "https://example.com" });
     const written: string[] = [];
-    const args = { config, outDir: join(root, "dist"), root, written };
+    const args = {
+      config,
+      outDir: join(root, "dist"),
+      publicFiles: [],
+      renderer: pngRenderer,
+      root,
+      written,
+    };
     await expect(
       writeOgImage(args, { meta: undefined, path: "/", title: "Home" } as never),
     ).resolves.toBeUndefined();
@@ -38,15 +50,30 @@ describe("pwa and og build outputs", () => {
         path: "/",
         title: "Home",
       } as never),
-    ).resolves.toBe("/og/index.svg");
+    ).resolves.toBe("/og.png");
     await expect(
       writeOgImage(args, {
         meta: { ogImage: { title: "Custom" } },
         path: "/posts/hello",
         title: "Hello",
       } as never),
-    ).resolves.toBe("/og/posts-hello.svg");
-    expect(written).toContain("dist/og/index.svg");
+    ).resolves.toBe("/og/posts/hello.png");
+    expect(written).toContain("dist/og.png");
+    expect(written).toContain("dist/og/posts/hello.png");
+    await expect(
+      writeOgImage({ ...args, publicFiles: ["og.png"] }, {
+        meta: { ogImage: true },
+        path: "/",
+        title: "Home",
+      } as never),
+    ).rejects.toThrow("public file og.png is served at /og.png");
+    await expect(
+      writeOgImage({ ...args, renderer: undefined }, {
+        meta: { ogImage: true },
+        path: "/",
+        title: "Home",
+      } as never),
+    ).rejects.toThrow("must declare ogImage.fonts");
   });
 });
 
@@ -99,12 +126,18 @@ import { readImageCache } from "../src/build/image-cache.ts";
 describe("stage 6 build branches", () => {
   it("renders pages with and without og image and pwa", async () => {
     const root = await mkdtemp(join(tmpdir(), "kamski-pages-"));
+    await writeFile(join(root, "font.ttf"), "not a real font");
     const page = { bodyHtml: "<main>x</main>", islands: [] };
     const written: string[] = [];
     await writeRenderedPages({
-      config: resolveConfig({ pwa, site: "https://example.com" }),
+      config: resolveConfig({
+        ogImage: { fonts: ["font.ttf"] },
+        pwa,
+        site: "https://example.com",
+      }),
       loaderSrc: "/assets/client.js",
       outDir: join(root, "dist"),
+      publicFiles: [],
       root,
       routes: [
         {
@@ -129,12 +162,13 @@ describe("stage 6 build branches", () => {
       written,
     });
     const home = await readFile(join(root, "dist", "index.html"), "utf8");
-    expect(home).toContain("/og/index.svg");
+    expect(home).toContain("https://example.com/og.png");
     expect(home).toContain('rel="manifest"');
     await writeRenderedPages({
       config: resolveConfig(),
       loaderSrc: undefined,
       outDir: join(root, "dist"),
+      publicFiles: [],
       root,
       routes: [
         {
@@ -244,11 +278,21 @@ describe("stage 6 branch edges", () => {
     }
     const root = await mkdtemp(join(tmpdir(), "kamski-og2-"));
     const written: string[] = [];
-    await writeOgImage({ config: resolveConfig(), outDir: join(root, "dist"), root, written }, {
-      meta: { ogImage: { description: "Only" } },
-      path: "/x",
-      title: "X",
-    } as never);
+    await writeOgImage(
+      {
+        config: resolveConfig(),
+        outDir: join(root, "dist"),
+        publicFiles: [],
+        renderer: pngRenderer,
+        root,
+        written,
+      },
+      {
+        meta: { ogImage: { description: "Only" } },
+        path: "/x",
+        title: "X",
+      } as never,
+    );
     await mkdir(join(root, "dist"), { recursive: true });
     await writeFile(join(root, "dist", "icon.svg"), "<svg />");
     await writePwaFiles({

@@ -3,6 +3,12 @@ import { defineConfig, definePlugin } from "@kamski-js/frontend";
 export default defineConfig({
   requiredAssets: ["style.css"],
   images: { formats: ["avif", "webp"] },
+  ogImage: {
+    fonts: [
+      "./node_modules/@expo-google-fonts/zen-kaku-gothic-new/400Regular/ZenKakuGothicNew_400Regular.ttf",
+      "./node_modules/@expo-google-fonts/zen-kaku-gothic-new/700Bold/ZenKakuGothicNew_700Bold.ttf",
+    ],
+  },
   title: "Field Notes",
   site: "https://field-notes.example",
   swapNavigation: true,

@@ -1,30 +1,46 @@
 import { join } from "node:path";
-import { renderOgImageSvg, type KamskiConfig } from "@kamski-js/frontend/internal/build";
+import {
+  ogImagePath,
+  requireOgImageRenderer,
+  resolveOgImageOptions,
+  type KamskiConfig,
+  type OgImageRenderer,
+} from "@kamski-js/frontend/internal/build";
 import { writeTrackedFile } from "@kamski-js/core/node";
 import type { RenderedRoute } from "./build-helpers.ts";
 
 export async function writeOgImage(
-  args: { config: KamskiConfig; outDir: string; root: string; written: string[] },
+  args: {
+    config: KamskiConfig;
+    outDir: string;
+    publicFiles: readonly string[];
+    renderer: OgImageRenderer | undefined;
+    root: string;
+    written: string[];
+  },
   route: RenderedRoute,
 ): Promise<string | undefined> {
-  const declared = route.meta?.ogImage;
-  if (declared === undefined || route.meta?.image !== undefined) {
+  const options = resolveOgImageOptions(route.title, route.meta, args.config.site);
+  if (options === undefined) {
     return undefined;
   }
-  const slug = route.path === "/" ? "index" : route.path.slice(1).replaceAll("/", "-");
-  const target = join(args.outDir, "og", `${slug}.svg`);
+  const path = ogImagePath(route.path);
+  const rel = path
+    .slice(1)
+    .split("/")
+    .map((segment) => decodeURIComponent(segment))
+    .join("/");
+  if (args.publicFiles.includes(rel)) {
+    throw new Error(
+      `kamski ogImage: public file ${rel} is served at ${path}, which is also the generated share image for page ${route.path}: rename the public file or declare meta.image on the page`,
+    );
+  }
+  const png = await requireOgImageRenderer(args.renderer, route.path)(options);
   const recorded = await writeTrackedFile({
-    content: renderOgImageSvg({
-      description:
-        declared === true
-          ? route.meta?.description
-          : (declared.description ?? route.meta?.description),
-      site: args.config.site,
-      title: declared === true ? route.title : (declared.title ?? route.title),
-    }),
+    content: png,
     root: args.root,
-    target,
+    target: join(args.outDir, rel),
   });
   args.written.push(recorded);
-  return `/og/${slug}.svg`;
+  return path;
 }

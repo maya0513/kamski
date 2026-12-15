@@ -57,3 +57,7 @@ status_is 200 /
 body_has "Field Notes" /
 status_is 200 /articles
 body_has "Reading a riverbank" /articles
+status_is 200 /og/articles/counting-rings-in-a-fallen-oak.png
+header_has "image/png" /og/articles/counting-rings-in-a-fallen-oak.png
+status_is 200 /og/ja/articles/counting-rings-in-a-fallen-oak.png
+body_has "https://field-notes.example/og/ja/articles/counting-rings-in-a-fallen-oak.png" /ja/articles/counting-rings-in-a-fallen-oak

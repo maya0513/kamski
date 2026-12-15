@@ -29,7 +29,7 @@ export function recordWritten(written: string[], root: string, targets: readonly
 export async function writeTrackedFile(args: {
   root: string;
   target: string;
-  content: string;
+  content: string | Uint8Array;
   written?: string[] | undefined;
 }): Promise<string> {
   await writeFileWithDirs(args.target, args.content);

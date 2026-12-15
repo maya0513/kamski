@@ -39,21 +39,28 @@ describe("seo and pwa head coverage", () => {
     syncHead("Title", { canonical: "https://example.com/other", image: "/og.png" });
     syncHead("Plain");
     expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
+    syncHead("Post", { ogImage: true }, "/posts/hello");
+    expect(document.head.querySelector('meta[property="og:image"]')?.getAttribute("content")).toBe(
+      "/og/posts/hello.png",
+    );
+    syncHead("Post", { ogImage: true });
+    expect(document.head.querySelector('meta[property="og:image"]')).toBeNull();
     expect(document.head.querySelector('script[type="application/ld+json"]')).toBeNull();
-    expect(document.title).toBe("Plain");
+    expect(document.title).toBe("Post");
   });
 
   it("renders pwa links, registration, and og image variants", () => {
     const html = renderDocument({
       meta: { ogImage: { description: "D", title: "T" } },
       page: renderPage(<p>x</p>),
+      pathname: "/post",
       pwa: { themeColor: "#111111" },
       title: "Title",
     });
     expect(html).toContain('rel="manifest"');
     expect(html).toContain('name="theme-color" content="#111111"');
     expect(html).toContain("/kamski-sw-register.js");
-    expect(html).toContain("data:image/svg+xml,");
+    expect(html).toContain('content="/og/post.png"');
     const relative = renderDocument({
       meta: { canonical: "relative", image: "//cdn.example/og.png" },
       page: renderPage(<p>x</p>),
@@ -71,15 +78,18 @@ describe("seo and pwa head coverage", () => {
     const ogTrue = renderDocument({
       meta: { description: "D", ogImage: true, structuredData: { "@type": "Article" } },
       page: renderPage(<p>x</p>),
+      pathname: "/",
       title: "Title",
     });
     expect(ogTrue).toContain("application/ld+json");
     const ogEmpty = renderDocument({
       meta: { ogImage: {} },
       page: renderPage(<p>x</p>),
+      pathname: "/empty",
       title: "Title",
     });
-    expect(ogEmpty).toContain("data:image/svg+xml,");
+    expect(ogEmpty).toContain('content="/og/empty.png"');
+    expect(ogTrue).toContain('content="/og.png"');
     const rootRelative = renderDocument({
       meta: {
         canonical: "/x",

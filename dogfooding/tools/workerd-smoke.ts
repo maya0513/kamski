@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -8,7 +8,18 @@ interface RolldownBuild {
 }
 
 interface RolldownModule {
-  rolldown(options: { input: string; logLevel: "warn" }): Promise<RolldownBuild>;
+  rolldown(options: {
+    input: string;
+    logLevel: "warn";
+    plugins: {
+      name: string;
+      resolveId(source: string): { external: true; id: string } | null;
+    }[];
+  }): Promise<RolldownBuild>;
+}
+
+export function ogWasmPath(appRoot: string): string {
+  return join(appRoot, ".kamski", "internal", "cloudflare", "og-resvg.wasm");
 }
 
 function resolveFrom(anchorFile: string, specifier: string): string | undefined {
@@ -201,7 +212,7 @@ const config :Workerd.Config = (
     ( name = "main",
       worker = (
         modules = [
-          ( name = "worker", esModule = embed "worker-bundle.mjs" )
+          ( name = "worker", esModule = embed "worker-bundle.mjs" )${existsSync(ogWasmPath(appRoot)) ? ',\n          ( name = "og-resvg.wasm", wasm = embed "og-resvg.wasm" )' : ""}
         ],
         compatibilityDate = "${compatibilityDate}",
         bindings = [
@@ -243,7 +254,17 @@ export async function prepareWorkerdSmoke(
   const bundle = await rolldownModule.rolldown({
     input: join(appRoot, ".kamski", "internal", "cloudflare", "worker.ts"),
     logLevel: "warn",
+    plugins: [
+      {
+        name: "kamski-og-wasm",
+        resolveId: (source) =>
+          source.endsWith(".wasm") ? { external: true, id: "og-resvg.wasm" } : null,
+      },
+    ],
   });
+  if (existsSync(ogWasmPath(appRoot))) {
+    copyFileSync(ogWasmPath(appRoot), join(workDir, "og-resvg.wasm"));
+  }
   await bundle.write({ file: join(workDir, "worker-bundle.mjs"), format: "esm" });
   mkdirSync(join(workDir, "kv-data"), { recursive: true });
   mkdirSync(join(workDir, "d1-data"), { recursive: true });
@@ -262,6 +283,11 @@ export async function prepareWorkerdSmoke(
       "        return new Response('not found', { status: 404 });",
       "      }",
       "      return new Response(body, { status: response.status, headers: response.headers });",
+      "    }",
+      "    if (new URL(request.url).pathname.endsWith('.png')) {",
+      "      const headers = new Headers(response.headers);",
+      "      headers.set('content-type', 'image/png');",
+      "      return new Response(response.body, { status: response.status, headers });",
       "    }",
       "    return response;",
       "  },",

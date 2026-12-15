@@ -90,6 +90,7 @@ async function writeRenderedAndPublic(args: {
     config: args.config,
     loaderSrc: args.loaderSrc,
     outDir: args.outDir,
+    publicFiles: args.publicFiles,
     root: args.root,
     routes: args.routes,
     written: args.written,

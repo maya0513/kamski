@@ -1,11 +1,13 @@
 import { mkdir, mkdtemp, readFile, readlink, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
+import { resolveConfig } from "@kamski-js/frontend/internal";
 import {
   frameworkCloudflarePath,
   linkOrCopyTree,
   prepareWorkDir,
   restoreCloudflareState,
+  writeCloudflareOutput,
 } from "../src/server/cloudflare-files.ts";
 import { here } from "./fixture-helpers.ts";
 
@@ -86,5 +88,30 @@ describe("linkOrCopyTree", () => {
     expect((await stat(join(target, "index.html"))).ino).not.toBe(
       (await stat(join(source, "index.html"))).ino,
     );
+  });
+});
+
+describe("writeCloudflareOutput og image", () => {
+  it("embeds the declared fonts and the resvg module beside the worker", async () => {
+    const root = await mkdtemp(join(here, ".tmp-")),
+      workDir = join(root, ".kamski");
+    await writeFile(join(root, "font.ttf"), "font-bytes");
+    await writeCloudflareOutput({
+      config: resolveConfig({ ogImage: { fonts: ["font.ttf"] } }),
+      hasError: false,
+      hasNotfound: false,
+      pages: ["/"],
+      root,
+      workDir,
+    });
+    const dir = join(workDir, "internal", "cloudflare"),
+      worker = await readFile(join(dir, "worker.ts"), "utf8");
+    expect(worker).toContain("createOgImageRenderer");
+    expect(worker).toContain(Buffer.from("font-bytes").toString("base64"));
+    expect(worker).toContain('from "./og-resvg.mjs"');
+    expect(await readFile(join(dir, "og-resvg.mjs"), "utf8")).toContain("initWasm");
+    expect((await stat(join(dir, "og-resvg.wasm"))).size).toBeGreaterThan(1_000_000);
+    expect(await readFile(join(dir, "og-resvg.d.mts"), "utf8")).toContain("class Resvg");
+    expect(await readFile(join(dir, "og-wasm.d.ts"), "utf8")).toContain('declare module "*.wasm"');
   });
 });

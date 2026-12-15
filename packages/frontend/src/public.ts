@@ -152,7 +152,8 @@ export {
   type AsyncErrorFallback,
 } from "./render/stream.ts";
 export { Slot, type SlotProps } from "./render/slot.ts";
-export { renderOgImageSvg, type OgImageOptions } from "./render/og-image.ts";
+export { ogImagePath, renderOgImageSvg, type OgImageOptions } from "./render/og-image.ts";
+export { createOgImageRenderer, type OgImageRenderer, type ResvgModule } from "./render/og-png.ts";
 export {
   defineLayout,
   definePage,

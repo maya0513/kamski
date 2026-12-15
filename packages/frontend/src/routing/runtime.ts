@@ -17,6 +17,8 @@ import { createRouter, type Router } from "./router.ts";
 import type { RuntimeRenderResult } from "./runtime-result.ts";
 import { withHooks } from "./with-hooks.ts";
 import { splitLocalePath } from "@kamski-js/i18n";
+import { ogImageResponse } from "./og-route.ts";
+import type { OgImageRenderer } from "../render/og-png.ts";
 import type { StaticHeaderRule } from "./security-headers.ts";
 
 export type {
@@ -53,6 +55,7 @@ export interface RuntimeEntry {
 
 export interface RuntimeApp {
   config: KamskiConfig;
+  ogImageRenderer?: OgImageRenderer | undefined;
   staticHeaderRules?: readonly StaticHeaderRule[] | undefined;
   pages: Router<string>;
   hasNotfound: boolean;
@@ -69,6 +72,7 @@ export type StaticResolver = (
 
 export interface RuntimeAppOptions {
   config: KamskiConfig;
+  ogImageRenderer?: OgImageRenderer | undefined;
   staticHeaderRules?: readonly StaticHeaderRule[] | undefined;
   entry: RuntimeEntry;
   feedPaths?: readonly string[];
@@ -93,6 +97,7 @@ export function createRuntimeApp(args: RuntimeAppOptions): RuntimeApp {
   }
   return {
     config: args.config,
+    ogImageRenderer: args.ogImageRenderer,
     entry: args.entry,
     feedPaths: new Set(args.feedPaths),
     hasError: args.hasError,
@@ -129,6 +134,26 @@ export function createRuntimeHandler(
   const dispatch = async (request: Request, pathname: string): Promise<Response> => {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return notFoundResponse(app, pathname);
+    }
+    const og = await ogImageResponse({
+      config: app.config,
+      pages: app.pages,
+      pathname,
+      renderPage: async (match, pagePath, pageRequest) => {
+        const rendered = await app.entry.renderRuntimeRoute(
+          match.pattern,
+          pagePath,
+          match.params,
+          pageRequest,
+          app.config,
+        );
+        return rendered;
+      },
+      renderer: app.ogImageRenderer,
+      request,
+    });
+    if (og !== null) {
+      return og;
     }
     const split = app.config.i18n === undefined ? null : splitLocalePath(pathname, app.config.i18n);
     if (app.config.i18n !== undefined && split === null) {

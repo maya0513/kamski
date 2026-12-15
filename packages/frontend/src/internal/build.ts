@@ -21,7 +21,13 @@ export {
   type IslandInstance,
 } from "../render/island.ts";
 export { documentTail, renderDocument, renderPage, type RenderedPage } from "../render/render.ts";
-export { renderOgImageSvg } from "../render/og-image.ts";
+export { ogImagePath, resolveOgImageOptions } from "../render/og-image.ts";
+export { requireOgImageRenderer, type OgImageRenderer } from "../render/og-png.ts";
+export {
+  loadOgImageRenderer,
+  readOgImageFonts,
+  resolveOgImageResvgFiles,
+} from "../server/og-image-node.ts";
 export {
   devServiceWorkerSource,
   pwaManifestSource,

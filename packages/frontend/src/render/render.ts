@@ -44,6 +44,7 @@ export interface DocumentOptions {
   navigationSrc?: string | undefined;
   clientPage?: boolean | undefined;
   meta?: PageMeta | undefined;
+  pathname?: string | undefined;
   site?: string | undefined;
   pwa?: { themeColor: string } | undefined;
   scriptNonce?: string | undefined;
@@ -61,7 +62,12 @@ export function documentHead(options: Omit<DocumentOptions, "page">): string {
     `<!doctype html>\n<html lang="${escapeAttr(options.lang ?? "en")}">\n<head>\n` +
     `<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n` +
     `<title>${escapeText(options.title)}</title>\n`;
-  head += metaHead(options.title, options.meta, options.site);
+  head += metaHead({
+    meta: options.meta,
+    pathname: options.pathname,
+    site: options.site,
+    title: options.title,
+  });
   if (options.pwa !== undefined) {
     head +=
       '<link rel="manifest" href="/manifest.webmanifest">\n' +

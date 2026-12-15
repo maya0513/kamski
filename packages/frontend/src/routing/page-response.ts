@@ -49,7 +49,11 @@ function navigationOf(
 }
 
 function documentResponse(
-  options: PageResponseOptions & { status: number; rendered: RuntimeRendered },
+  options: PageResponseOptions & {
+    status: number;
+    rendered: RuntimeRendered;
+    pathname: string | undefined;
+  },
 ): Response {
   const { config, loaderSrc, rendered } = options,
     nonce = responseNonce(config),
@@ -58,6 +62,7 @@ function documentResponse(
       lang: rendered.locale ?? config.lang,
       loaderSrc,
       meta: rendered.meta,
+      pathname: options.pathname,
       site: config.site,
       ...(config.pwa === undefined ? {} : { pwa: config.pwa }),
       scriptNonce: nonce,
@@ -105,7 +110,12 @@ export function notFoundResponse(
       options.config,
     );
     if ("page" in rendered) {
-      return documentResponse({ ...options, rendered, status: 404 });
+      return documentResponse({
+        ...options,
+        pathname: errorPagePathname(options, "/404"),
+        rendered,
+        status: 404,
+      });
     }
     return textResponse(404, "not found");
   })();
@@ -130,7 +140,12 @@ export function errorResponse(
         options.config,
       );
       if ("page" in rendered) {
-        return documentResponse({ ...options, rendered, status: 500 });
+        return documentResponse({
+          ...options,
+          pathname: errorPagePathname(options, "/500"),
+          rendered,
+          status: 500,
+        });
       }
     } catch {
       return textResponse(500, options.fallbackText);
@@ -155,6 +170,7 @@ export function outcomeToResponse(
       lang: outcome.stream.locale ?? config.lang,
       loaderSrc,
       navigation: navigationOf(config, outcome.stream.navigation),
+      pathname: options.pathname,
       scriptNonce: nonce,
       site: config.site,
       ...(config.pwa === undefined ? {} : { pwa: config.pwa }),
@@ -162,7 +178,12 @@ export function outcomeToResponse(
     });
   }
   if ("page" in outcome) {
-    return documentResponse({ ...options, rendered: outcome, status: 200 });
+    return documentResponse({
+      ...options,
+      pathname: options.pathname,
+      rendered: outcome,
+      status: 200,
+    });
   }
   if ("redirect" in outcome) {
     return new Response(null, {

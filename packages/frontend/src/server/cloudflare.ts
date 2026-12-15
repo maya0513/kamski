@@ -142,3 +142,5 @@ export function createWorker(app: WorkerApp): Worker {
     },
   };
 }
+
+export { createOgImageRenderer, type OgImageRenderer, type ResvgModule } from "../render/og-png.ts";

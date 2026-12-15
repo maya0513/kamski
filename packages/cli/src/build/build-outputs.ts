@@ -5,6 +5,7 @@ import {
   type buildRouteManifest,
   type FeedOutput,
   type KamskiConfig,
+  loadOgImageRenderer,
   navigationSpread,
   renderDocument,
 } from "@kamski-js/frontend/internal/build";
@@ -82,13 +83,15 @@ export async function writeRenderedPages(args: {
   routes: readonly RenderedRoute[];
   config: KamskiConfig;
   outDir: string;
+  publicFiles: readonly string[];
   root: string;
   loaderSrc: string | undefined;
   written: string[];
 }): Promise<void> {
+  const renderer = await loadOgImageRenderer(args.root, args.config);
   const targets = await Promise.all(
     args.routes.map(async (route) => {
-      const og = await writeOgImage(args, route);
+      const og = await writeOgImage({ ...args, renderer }, route);
       const meta =
         route.meta === undefined
           ? undefined
@@ -97,6 +100,7 @@ export async function writeRenderedPages(args: {
           ...alternateHrefs(route.alternates, args.config.site, args.config.i18n?.defaultLocale),
           lang: route.locale,
           page: route.page,
+          pathname: route.path,
           title: route.title,
           ...(meta === undefined ? {} : { meta }),
           ...(args.config.site === undefined ? {} : { site: args.config.site }),

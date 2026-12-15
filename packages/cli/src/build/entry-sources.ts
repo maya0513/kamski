@@ -1,5 +1,5 @@
-import type { KamskiConfig, StaticHeaderRule } from "@kamski-js/frontend/internal/build";
 import { quotedPath } from "./posix-path.ts";
+export { workerEntrySource } from "./worker-entry-source.ts";
 
 export {
   clientEntrySibling,
@@ -62,35 +62,6 @@ function paramsTypeFor(pattern: string): string {
     return "Record<string, never>";
   }
   return `{ ${names.map((name) => `${JSON.stringify(name)}: string`).join("; ")} }`;
-}
-
-export function workerEntrySource(args: {
-  frameworkCloudflare: string;
-  config: KamskiConfig;
-  pages: string[];
-  hasNotfound: boolean;
-  hasError: boolean;
-  entryModule?: string;
-  feedPaths?: string[] | undefined;
-  staticHeaderRules?: readonly StaticHeaderRule[] | undefined;
-}): string {
-  return [
-    "// kamski build が生成する Cloudflare Workers エントリ。型検査は利用者プロジェクト側で行う。",
-    `import { createWorker } from ${quotedPath(args.frameworkCloudflare)};`,
-    `import * as entry from ${JSON.stringify(args.entryModule ?? "../server/entry-server.js")};`,
-    "export default createWorker({",
-    `  config: ${JSON.stringify(args.config)},`,
-    "  entry,",
-    `  feedPaths: ${JSON.stringify(args.feedPaths ?? [])},`,
-    `  hasError: ${args.hasError},`,
-    `  hasNotfound: ${args.hasNotfound},`,
-    `  pages: ${JSON.stringify(args.pages)},`,
-    ...(args.staticHeaderRules === undefined || args.staticHeaderRules.length === 0
-      ? []
-      : [`  staticHeaderRules: ${JSON.stringify(args.staticHeaderRules)},`]),
-    "});",
-    "",
-  ].join("\n");
 }
 
 export function serverEntryTypesSource(frameworkInternal: string): string {

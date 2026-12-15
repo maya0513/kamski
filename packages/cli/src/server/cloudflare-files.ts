@@ -1,7 +1,12 @@
 import { existsSync } from "node:fs";
 import { cp, link, mkdir, readdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { type KamskiConfig, parseHeadersFile } from "@kamski-js/frontend/internal/build";
+import {
+  type KamskiConfig,
+  parseHeadersFile,
+  readOgImageFonts,
+  resolveOgImageResvgFiles,
+} from "@kamski-js/frontend/internal/build";
 import {
   cloudflareConfigSource,
   cloudflarePackageJsonSource,
@@ -10,6 +15,7 @@ import {
   wranglerConfigSource,
   wranglerJsoncSource,
 } from "../build/entry-sources.ts";
+import { ogResvgTypesSource, ogWasmTypesSource } from "../build/og-sources.ts";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 
 import { frameworkEntries } from "../build/framework-paths.ts";
@@ -29,6 +35,10 @@ export function workerNameFor(root: string): string {
 const GENERATED_CLOUDFLARE_FILES = new Set([
   "assets",
   "cloudflare.config.ts",
+  "og-resvg.d.mts",
+  "og-resvg.mjs",
+  "og-resvg.wasm",
+  "og-wasm.d.ts",
   "package.json",
   "worker.ts",
   "wrangler.config.ts",
@@ -120,6 +130,7 @@ export async function writeCloudflareOutput(args: {
 }): Promise<void> {
   const dir = join(args.workDir, "internal", "cloudflare");
   await mkdir(dir, { recursive: true });
+  const ogFonts = await readOgImageFonts(args.root, args.config);
   const name = workerNameFor(args.root),
     workerSource = workerEntrySource({
       config: args.config,
@@ -132,6 +143,9 @@ export async function writeCloudflareOutput(args: {
       hasError: args.hasError,
       hasNotfound: args.hasNotfound,
       pages: args.pages,
+      ...(ogFonts === undefined
+        ? {}
+        : { ogImageFontsBase64: ogFonts.map((font) => Buffer.from(font).toString("base64")) }),
       staticHeaderRules:
         args.userHeadersSource === undefined || args.userHeadersSource === null
           ? []
@@ -149,8 +163,17 @@ export async function writeCloudflareOutput(args: {
     wranglerSource = wranglerConfigSource(declaration),
     wranglerJsonc = wranglerJsoncSource(declaration),
     packageSource = cloudflarePackageJsonSource({ name });
+  const ogFiles = ogFonts === undefined ? null : resolveOgImageResvgFiles();
   await Promise.all([
     writeFileWithDirs(join(dir, "worker.ts"), workerSource),
+    ...(ogFiles === null
+      ? []
+      : [
+          cp(ogFiles.modulePath, join(dir, "og-resvg.mjs")),
+          cp(ogFiles.wasmPath, join(dir, "og-resvg.wasm")),
+          writeFileWithDirs(join(dir, "og-resvg.d.mts"), ogResvgTypesSource()),
+          writeFileWithDirs(join(dir, "og-wasm.d.ts"), ogWasmTypesSource()),
+        ]),
     writeFileWithDirs(join(dir, "cloudflare.config.ts"), configSource),
     writeFileWithDirs(join(dir, "wrangler.config.ts"), wranglerSource),
     writeFileWithDirs(join(dir, "wrangler.jsonc"), wranglerJsonc),
