@@ -7,38 +7,8 @@ import {
   manager,
   requestWithCookie,
   type SessionData as Data,
+  gatedStore,
 } from "./session-helpers.ts";
-
-function gatedStore(): {
-  store: SessionStore<Data>;
-  close(): void;
-  open(): void;
-} {
-  const inner = createMemorySessionStore<Data>();
-  let gate: Promise<void> = Promise.resolve(),
-    release: (() => void) | undefined;
-  return {
-    close: (): void => {
-      gate = new Promise<void>((resolvePromise) => {
-        release = resolvePromise;
-      });
-    },
-    open: (): void => {
-      release?.();
-    },
-    store: {
-      delete: async (id: string): Promise<void> => {
-        await gate;
-        await inner.delete(id);
-      },
-      get: async (id: string) => inner.get(id),
-      set: async (id: string, data: Data, options): Promise<void> => {
-        await gate;
-        await inner.set(id, data, options);
-      },
-    },
-  };
-}
 
 async function tick(): Promise<void> {
   return new Promise<void>((resolvePromise) => {
@@ -209,14 +179,14 @@ describe("createSessionManager store settling", () => {
         secret: "test-secret-test-secret-test-secret",
         store: gated.store,
       });
-    gated.close();
+    gated.arm();
     let settled = false;
     const pending = sessions.createSession({ userId: "7" }).then(() => {
       settled = true;
     });
     await tick();
     expect(settled).toBe(false);
-    gated.open();
+    gated.release();
     await pending;
     expect(settled).toBe(true);
   });
@@ -229,27 +199,27 @@ describe("createSessionManager store settling", () => {
       }),
       { session, setCookie } = await sessions.createSession({ userId: "7" }),
       request = requestWithCookie(cookiePair(setCookie));
-    gated.close();
+    gated.arm();
     let updateSettled = false;
     const updating = sessions.updateSession(session.id, { userId: "8" }).then(() => {
       updateSettled = true;
     });
     await tick();
     expect(updateSettled).toBe(false);
-    gated.open();
+    gated.release();
     await updating;
     await expect(sessions.readSession(request)).resolves.toEqual({
       data: { userId: "8" },
       id: session.id,
     });
-    gated.close();
+    gated.arm();
     let destroySettled = false;
     const destroying = sessions.destroySession(request).then(() => {
       destroySettled = true;
     });
     await tick();
     expect(destroySettled).toBe(false);
-    gated.open();
+    gated.release();
     await destroying;
     await expect(sessions.readSession(request)).resolves.toBeNull();
   });

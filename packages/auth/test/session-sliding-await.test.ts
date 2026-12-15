@@ -1,52 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { createMemorySessionStore, type SessionStore } from "@kamski-js/stores";
-import {
-  cookiePair,
-  manager,
-  requestWithCookie,
-  type SessionData as Data,
-} from "./session-helpers.ts";
+import { cookiePair, manager, requestWithCookie, gatedStore } from "./session-helpers.ts";
 import { expectPending } from "./async-helpers.ts";
 
 const T0 = 1_700_000_000_000;
-
-function gatedStore(): {
-  store: SessionStore<Data>;
-  arm(): void;
-  release(): void;
-} {
-  const inner = createMemorySessionStore<Data>();
-  let gate: Promise<void> | null = null,
-    open: (() => void) | null = null;
-  const wait = async (): Promise<void> => {
-    if (gate !== null) {
-      await gate;
-    }
-  };
-  return {
-    arm: (): void => {
-      gate = new Promise<void>((resolvePromise) => {
-        open = resolvePromise;
-      });
-    },
-    release: (): void => {
-      open?.();
-      gate = null;
-      open = null;
-    },
-    store: {
-      delete: async (id: string): Promise<void> => {
-        await wait();
-        await inner.delete(id);
-      },
-      get: async (id: string) => inner.get(id),
-      set: async (id: string, data: Data, options): Promise<void> => {
-        await wait();
-        await inner.set(id, data, options);
-      },
-    },
-  };
-}
 
 describe("sliding expiration store operation awaiting", () => {
   it("does not settle a renewing read until the store write settles", async () => {

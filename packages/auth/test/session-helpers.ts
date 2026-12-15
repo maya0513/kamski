@@ -1,4 +1,4 @@
-import { createMemorySessionStore } from "@kamski-js/stores";
+import { createMemorySessionStore, type SessionStore } from "@kamski-js/stores";
 import {
   createSessionManager,
   type SessionManager,
@@ -49,4 +49,44 @@ export function postLogout(pair: string): Request {
     headers: { cookie: pair },
     method: "GET",
   });
+}
+
+export interface GatedStore {
+  store: SessionStore<SessionData>;
+  arm(): void;
+  release(): void;
+}
+
+export function gatedStore(): GatedStore {
+  const inner = createMemorySessionStore<SessionData>();
+  let gate: Promise<void> | null = null,
+    open: (() => void) | null = null;
+  const wait = async (): Promise<void> => {
+    if (gate !== null) {
+      await gate;
+    }
+  };
+  return {
+    arm: (): void => {
+      gate = new Promise<void>((resolvePromise) => {
+        open = resolvePromise;
+      });
+    },
+    release: (): void => {
+      open?.();
+      gate = null;
+      open = null;
+    },
+    store: {
+      delete: async (id: string): Promise<void> => {
+        await wait();
+        await inner.delete(id);
+      },
+      get: async (id: string) => inner.get(id),
+      set: async (id: string, data: SessionData, options): Promise<void> => {
+        await wait();
+        await inner.set(id, data, options);
+      },
+    },
+  };
 }
