@@ -1,6 +1,5 @@
 import { ExpiryTracker } from "./expiry-tracker.ts";
-import { migrateSqliteSchema } from "./sqlite-schema.ts";
-import { openSqliteDriver } from "./sqlite-driver.ts";
+import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
 import {
   assertRateLimitRecordOptions,
   assertRateLimitStoreKey,
@@ -32,8 +31,7 @@ export interface SqliteRateLimitStoreOptions {
 export function createSqliteRateLimitStore(
   options: SqliteRateLimitStoreOptions,
 ): SqliteRateLimitStore {
-  const driver = openSqliteDriver(options.path);
-  migrateSqliteSchema(driver, "rate_limits", RATE_LIMIT_MIGRATIONS);
+  const driver = openMigratedSqliteDriver(options.path, "rate_limits", RATE_LIMIT_MIGRATIONS);
   const consumeStatement = driver.prepare(RATE_LIMIT_CONSUME_SQL),
     recordStatement = driver.prepare(RATE_LIMIT_RECORD_SQL),
     select = driver.prepare(RATE_LIMIT_STATE_SQL),

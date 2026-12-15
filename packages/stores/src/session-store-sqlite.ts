@@ -1,6 +1,5 @@
 import { ExpiryTracker } from "./expiry-tracker.ts";
-import { migrateSqliteSchema } from "./sqlite-schema.ts";
-import { openSqliteDriver } from "./sqlite-driver.ts";
+import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
 import {
   decodeSessionRow,
   type SessionStore,
@@ -19,8 +18,7 @@ export interface SqliteSessionStore<T> extends SessionStore<T> {
 export function createSqliteSessionStore<T>(
   options: SqliteSessionStoreOptions,
 ): SqliteSessionStore<T> {
-  const driver = openSqliteDriver(options.path);
-  migrateSqliteSchema(driver, "sessions", [
+  const driver = openMigratedSqliteDriver(options.path, "sessions", [
     [
       "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER)",
     ],

@@ -39,8 +39,13 @@ export function openSqliteDriver(path: string): SqliteDriver {
     mkdirSync(dirname(path), { recursive: true });
   }
   const db = new DatabaseSync(path);
-  db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
-  enableWalMode(db);
+  try {
+    db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+    enableWalMode(db);
+  } catch (error) {
+    db.close();
+    throw error;
+  }
   return {
     close: (): void => {
       db.close();

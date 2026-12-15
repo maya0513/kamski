@@ -4,7 +4,7 @@ import {
   SCHEMA_VERSION_UPSERT_SQL,
   SCHEMA_VERSIONS_CREATE_SQL,
 } from "./schema-version.ts";
-import type { SqliteDriver } from "./sqlite-driver.ts";
+import { openSqliteDriver, type SqliteDriver } from "./sqlite-driver.ts";
 
 export function migrateSqliteSchema(
   driver: SqliteDriver,
@@ -27,4 +27,19 @@ export function migrateSqliteSchema(
     }
     driver.prepare(SCHEMA_VERSION_UPSERT_SQL).run(name, migrations.length);
   });
+}
+
+export function openMigratedSqliteDriver(
+  path: string,
+  name: string,
+  migrations: readonly (readonly string[])[],
+): SqliteDriver {
+  const driver = openSqliteDriver(path);
+  try {
+    migrateSqliteSchema(driver, name, migrations);
+  } catch (error) {
+    driver.close();
+    throw error;
+  }
+  return driver;
 }

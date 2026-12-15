@@ -4,7 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
-import { enableWalMode, createSqliteSessionStore, type SqliteSessionStore } from "../src/sqlite.ts";
+import {
+  enableWalMode,
+  createSqliteSessionStore,
+  openSqliteDriver,
+  type SqliteSessionStore,
+} from "../src/sqlite.ts";
 
 interface Data {
   userId: string;
@@ -156,6 +161,17 @@ describe("enableWalMode", () => {
     expect(() => {
       enableWalMode(broken as never);
     }).toThrow("boom");
+  });
+});
+
+describe("openSqliteDriver failures", () => {
+  it("closes the database when opening settings fail", () => {
+    const dir = mkdtempSync(join(tmpdir(), "kamski-sqlite-")),
+      path = join(dir, "corrupt.db");
+    writeFileSync(path, "not a database at all, plain text");
+    expect(() => openSqliteDriver(path)).toThrow("file is not a database");
+    rmSync(dir, { force: true, recursive: true });
+    expect(existsSync(dir)).toBe(false);
   });
 });
 

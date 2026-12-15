@@ -6,8 +6,7 @@ import {
   type PageCacheSetOptions,
   type PageCacheStore,
 } from "./page-cache-store.ts";
-import { migrateSqliteSchema } from "./sqlite-schema.ts";
-import { openSqliteDriver } from "./sqlite-driver.ts";
+import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
 
 export interface SqlitePageCacheStoreOptions {
   path: string;
@@ -20,8 +19,7 @@ export interface SqlitePageCacheStore extends PageCacheStore {
 export function createSqlitePageCacheStore(
   options: SqlitePageCacheStoreOptions,
 ): SqlitePageCacheStore {
-  const driver = openSqliteDriver(options.path);
-  migrateSqliteSchema(driver, "page_cache", [
+  const driver = openMigratedSqliteDriver(options.path, "page_cache", [
     [
       "CREATE TABLE IF NOT EXISTS page_cache (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER NOT NULL)",
       "CREATE TABLE IF NOT EXISTS page_cache_tags (tag TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (tag, key))",
