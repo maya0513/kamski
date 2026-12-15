@@ -1,16 +1,17 @@
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
-import { join, relative } from "node:path";
-import { promisify } from "node:util";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
 import { loadBuiltApp } from "@kamski-js/frontend/internal";
 import { findNodeSpecifiers } from "../src/build/workers-variants.ts";
 import { startDevServer } from "../src/dev/dev.ts";
-import { copyFixture, here } from "./fixture-helpers.ts";
-
-const execFileAsync = promisify(execFile);
+import {
+  copyFixture,
+  generatedTypeErrors,
+  here,
+  linkWorkspacePackages,
+} from "./fixture-helpers.ts";
 
 describe("workers variants in buildApp", () => {
   it("swaps variants into the workers bundle only and reports unused ones", async () => {
@@ -104,37 +105,21 @@ describe("workers variants in buildApp", () => {
 });
 
 async function checkVariantApp(mutate: ((app: string) => Promise<void>) | null): Promise<string> {
-  const tscBin = join(here, "..", "node_modules", "typescript", "bin", "tsc");
   const app = await copyFixture("mini-workers");
-  const scope = join(app, "node_modules", "@kamski-js");
-  await mkdir(scope, { recursive: true });
-  await symlink(join(here, "..", "..", "frontend"), join(scope, "frontend"), "dir");
-  await symlink(join(here, "..", "..", "backend"), join(scope, "backend"), "dir");
+  await linkWorkspacePackages(app, ["frontend", "backend"]);
   if (mutate !== null) {
     await mutate(app);
   }
   await buildApp(app);
-  const checkConfig = {
-    compilerOptions: {
+  return generatedTypeErrors(
+    app,
+    [".kamski/internal/entry-*.tsx", ".kamski/internal/variant-checks/*.ts"],
+    {
       noEmit: true,
       typeRoots: [join(here, "..", "..", "backend", "node_modules", "@types")],
       types: ["node"],
     },
-    extends: join(here, "..", "..", "..", "tsconfig.base.json"),
-    include: [".kamski/internal/entry-*.tsx", ".kamski/internal/variant-checks/*.ts"],
-  };
-  const configPath = join(app, "tsconfig.kamski-check.json");
-  await writeFile(configPath, JSON.stringify(checkConfig));
-  const output = await execFileAsync(process.execPath, [tscBin, "-p", configPath]).then(
-    () => "",
-    (error: unknown) => {
-      const e = error as { stdout?: string; stderr?: string };
-      return (e.stdout ?? "") + (e.stderr ?? "");
-    },
   );
-  const appPrefix = `${relative(join(here, ".."), app).split("\\").join("/")}/`;
-  const blocks = output.split(/^(?=\S.*\(\d+,\d+\): error TS)/mu);
-  return blocks.filter((block) => block.startsWith(appPrefix)).join("");
 }
 
 describe("variant check files under the app typecheck", () => {

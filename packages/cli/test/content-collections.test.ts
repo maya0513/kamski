@@ -1,6 +1,3 @@
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { v } from "@kamski-js/validation";
 import { describe, expect, it } from "vite-plus/test";
 import { collectContentData } from "../src/build/content-collections.ts";
@@ -10,18 +7,7 @@ import {
   schemaDescriptionOf,
 } from "../src/build/content-validate.ts";
 import { defineCollection, defineCollections, reference } from "@kamski-js/content";
-
-async function appWith(files: Record<string, string>): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "kamski-content-"));
-  await Promise.all(
-    Object.entries(files).map(async ([path, source]) => {
-      const target = join(root, path);
-      await mkdir(join(target, ".."), { recursive: true });
-      await writeFile(target, source);
-    }),
-  );
-  return root;
-}
+import { appWith } from "./fixture-helpers.ts";
 
 const authorSchema = v.object({ name: v.string() });
 const tags = v.optional(v.array(v.string()));

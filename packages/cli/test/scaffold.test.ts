@@ -1,10 +1,10 @@
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
 import { ownPackageVersion, scaffoldProject } from "../src/cli/scaffold.ts";
-import { here } from "./fixture-helpers.ts";
+import { here, linkWorkspacePackages } from "./fixture-helpers.ts";
 
 const ownVersion = (
   JSON.parse(await readFile(join(here, "..", "package.json"), "utf8")) as { version: string }
@@ -89,12 +89,7 @@ describe("scaffoldProject", () => {
     const parent = await mkdtemp(join(here, ".tmp-"));
     await scaffoldProject("my-app", parent);
     const root = join(parent, "my-app");
-    const scope = join(root, "node_modules", "@kamski-js");
-    await mkdir(scope, { recursive: true });
-    await symlink(join(here, "..", "..", "frontend"), join(scope, "frontend"), "dir");
-    await symlink(join(here, "..", "..", "backend"), join(scope, "backend"), "dir");
-    await symlink(join(here, "..", "..", "core"), join(scope, "core"), "dir");
-    await symlink(join(here, ".."), join(scope, "cli"), "dir");
+    await linkWorkspacePackages(root, ["frontend", "backend", "core", "cli"]);
     const result = await buildApp(root);
     expect(result.written).toContain("dist/posts/hello/index.html");
     expect(result.written).toContain("dist/posts/second/index.html");

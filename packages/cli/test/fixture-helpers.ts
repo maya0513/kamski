@@ -1,5 +1,8 @@
-import { cp, mkdtemp } from "node:fs/promises";
-import { join } from "node:path";
+import { execFile } from "node:child_process";
+import { cp, mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
+import { promisify } from "node:util";
 import { buildApp } from "../src/build/build.ts";
 
 export const here = import.meta.dirname;
@@ -38,4 +41,51 @@ async function untilBy(
     setTimeout(resolvePromise, 25);
   });
   return untilBy(check, deadline);
+}
+
+const execFileAsync = promisify(execFile);
+
+export async function appWith(files: Record<string, string>): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), "kamski-content-"));
+  await Promise.all(
+    Object.entries(files).map(async ([path, source]) => {
+      const target = join(root, path);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, source);
+    }),
+  );
+  return root;
+}
+
+export async function linkWorkspacePackages(app: string, names: readonly string[]): Promise<void> {
+  const scope = join(app, "node_modules", "@kamski-js");
+  await mkdir(scope, { recursive: true });
+  await Promise.all(
+    names.map(async (name) => symlink(join(here, "..", "..", name), join(scope, name), "dir")),
+  );
+}
+
+export async function generatedTypeErrors(
+  app: string,
+  include: readonly string[],
+  compilerOptions?: Record<string, unknown>,
+): Promise<string> {
+  const checkConfig = {
+    compilerOptions: compilerOptions ?? { noEmit: true, types: [] },
+    extends: join(here, "..", "..", "..", "tsconfig.base.json"),
+    include,
+  };
+  const configPath = join(app, "tsconfig.kamski-check.json");
+  await writeFile(configPath, JSON.stringify(checkConfig));
+  const tscBin = join(here, "..", "node_modules", "typescript", "bin", "tsc");
+  const output = await execFileAsync(process.execPath, [tscBin, "-p", configPath]).then(
+    () => "",
+    (error: unknown) => {
+      const e = error as { stdout?: string; stderr?: string };
+      return (e.stdout ?? "") + (e.stderr ?? "");
+    },
+  );
+  const appPrefix = `${relative(join(here, ".."), app).split("\\").join("/")}/`;
+  const blocks = output.split(/^(?=\S.*\(\d+,\d+\): error TS)/mu);
+  return blocks.filter((block) => block.startsWith(appPrefix)).join("");
 }

@@ -1,20 +1,8 @@
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { contentModuleSource, generateContentModule } from "../src/build/content-collections.ts";
-
-async function appWith(files: Record<string, string>): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "kamski-content-"));
-  await Promise.all(
-    Object.entries(files).map(async ([path, source]) => {
-      const target = join(root, path);
-      await mkdir(join(target, ".."), { recursive: true });
-      await writeFile(target, source);
-    }),
-  );
-  return root;
-}
+import { appWith } from "./fixture-helpers.ts";
 
 describe("contentModuleSource and generateContentModule", () => {
   it("generates a typed access module from collected data", () => {

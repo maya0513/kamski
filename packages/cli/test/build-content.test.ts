@@ -1,13 +1,14 @@
-import { execFile } from "node:child_process";
-import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
-import { join, relative } from "node:path";
-import { promisify } from "node:util";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
 import { startDevServer } from "../src/dev/dev.ts";
-import { copyFixture, here, until } from "./fixture-helpers.ts";
-
-const execFileAsync = promisify(execFile);
+import {
+  copyFixture,
+  generatedTypeErrors,
+  linkWorkspacePackages,
+  until,
+} from "./fixture-helpers.ts";
 
 describe("buildApp content collections fixture", () => {
   it("builds collection pages beside a plain markdown page", async () => {
@@ -51,36 +52,16 @@ describe("buildApp content collections fixture", () => {
   }, 60_000);
 
   it("type-checks the generated content module and its consumers", async () => {
-    const tscBin = join(here, "..", "node_modules", "typescript", "bin", "tsc");
     const app = await copyFixture("mini-content");
-    const scope = join(app, "node_modules", "@kamski-js");
-    await mkdir(scope, { recursive: true });
-    await symlink(join(here, "..", "..", "frontend"), join(scope, "frontend"), "dir");
-    await symlink(join(here, "..", "..", "backend"), join(scope, "backend"), "dir");
+    await linkWorkspacePackages(app, ["frontend", "backend"]);
     await buildApp(app);
-    const checkConfig = {
-      compilerOptions: { noEmit: true, types: [] },
-      extends: join(here, "..", "..", "..", "tsconfig.base.json"),
-      include: [
-        ".kamski/entry-*.tsx",
-        ".kamski/content.ts",
-        ".kamski/types.d.ts",
-        "kamski.content.ts",
-        "routes/**/*.tsx",
-      ],
-    };
-    const configPath = join(app, "tsconfig.kamski-check.json");
-    await writeFile(configPath, JSON.stringify(checkConfig));
-    const output = await execFileAsync(process.execPath, [tscBin, "-p", configPath]).then(
-      () => "",
-      (error: unknown) => {
-        const e = error as { stdout?: string; stderr?: string };
-        return (e.stdout ?? "") + (e.stderr ?? "");
-      },
-    );
-    const appPrefix = `${relative(join(here, ".."), app)}/`;
-    const blocks = output.split(/^(?=\S.*\(\d+,\d+\): error TS)/mu);
-    const errors = blocks.filter((block) => block.startsWith(appPrefix)).join("");
+    const errors = await generatedTypeErrors(app, [
+      ".kamski/entry-*.tsx",
+      ".kamski/content.ts",
+      ".kamski/types.d.ts",
+      "kamski.content.ts",
+      "routes/**/*.tsx",
+    ]);
     expect(errors).toBe("");
   }, 120_000);
 

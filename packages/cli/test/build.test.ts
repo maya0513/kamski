@@ -1,9 +1,7 @@
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
-import { promisify } from "node:util";
+import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { buildApp } from "../src/build/build.ts";
 import { scanFiles } from "../src/build/build-helpers.ts";
@@ -17,10 +15,14 @@ import {
 } from "../src/build/framework-paths.ts";
 import { loadAppConfig } from "../src/build/prepare-build.ts";
 import type { ServerEntryModule } from "@kamski-js/frontend/internal";
-import { copyFixture, here } from "./fixture-helpers.ts";
+import {
+  copyFixture,
+  generatedTypeErrors,
+  here,
+  linkWorkspacePackages,
+} from "./fixture-helpers.ts";
 import { serverEntryWith } from "./server-entry-helpers.ts";
 
-const execFileAsync = promisify(execFile);
 const mini = join(here, "fixtures", "mini"),
   miniPlain = join(here, "fixtures", "mini-plain"),
   miniEmptyConfig = join(here, "fixtures", "mini-empty-config"),
@@ -167,30 +169,10 @@ describe("scanFiles and loadAppConfig", () => {
 });
 
 async function checkFixture(fixture: string): Promise<string> {
-  const tscBin = join(here, "..", "node_modules", "typescript", "bin", "tsc");
   const app = await copyFixture(fixture);
-  const scope = join(app, "node_modules", "@kamski-js");
-  await mkdir(scope, { recursive: true });
-  await symlink(join(here, "..", "..", "frontend"), join(scope, "frontend"), "dir");
-  await symlink(join(here, "..", "..", "backend"), join(scope, "backend"), "dir");
+  await linkWorkspacePackages(app, ["frontend", "backend"]);
   await buildApp(app);
-  const checkConfig = {
-    compilerOptions: { noEmit: true, types: [] },
-    extends: join(here, "..", "..", "..", "tsconfig.base.json"),
-    include: [".kamski/entry-*.tsx"],
-  };
-  const configPath = join(app, "tsconfig.kamski-check.json");
-  await writeFile(configPath, JSON.stringify(checkConfig));
-  const output = await execFileAsync(process.execPath, [tscBin, "-p", configPath]).then(
-    () => "",
-    (error: unknown) => {
-      const e = error as { stdout?: string; stderr?: string };
-      return (e.stdout ?? "") + (e.stderr ?? "");
-    },
-  );
-  const appPrefix = `${relative(join(here, ".."), app)}/`;
-  const blocks = output.split(/^(?=\S.*\(\d+,\d+\): error TS)/mu);
-  return blocks.filter((block) => block.startsWith(appPrefix)).join("");
+  return generatedTypeErrors(app, [".kamski/entry-*.tsx"]);
 }
 
 describe("generated entries", () => {
