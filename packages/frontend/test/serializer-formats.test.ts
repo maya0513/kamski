@@ -74,6 +74,15 @@ describe("serializer plain JSON form", () => {
     expect(serialize(hiddenToJson)).toBe('["obj2",0,["x",1]]');
   });
 
+  it("keeps plain and shared forms past the seen-object threshold", () => {
+    const items = Array.from({ length: 200 }, (_, i) => ({ i }));
+    expect(serialize({ items })).toContain('"json"');
+    expect(roundtrip({ items })).toEqual({ items });
+    const shared = { n: 1 },
+      decoded = roundtrip([...items, shared, shared]) as { n?: number }[];
+    expect(decoded.at(-1)).toBe(decoded.at(-2));
+  });
+
   it("enforces max depth on the plain JSON form", () => {
     const text = serialize({ x: { y: 1 } });
     expect(deserialize(text, { maxDepth: 2 })).toEqual({ x: { y: 1 } });

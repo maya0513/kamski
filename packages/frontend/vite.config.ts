@@ -26,10 +26,12 @@ export default defineConfig({
     {
       // デコードは undefined を値として明示的に返す必要がある。
       // エラー型2つは継承関係そのものが主題のため同居させる。
-      files: ["src/serializer.ts", "src/serializer-format.ts"],
+      files: ["src/serializer.ts", "src/serializer-decode.ts", "src/serializer-format.ts"],
       rules: {
         "unicorn/no-useless-undefined": "off",
         "max-classes-per-file": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
       },
     },
     {

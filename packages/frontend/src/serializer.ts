@@ -26,23 +26,54 @@ function isPlainObject(v: object): v is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
-function plainJsonChildren(current: object, seen: Set<object>): unknown[] | null {
-  if (seen.has(current) || "toJSON" in current) {
-    return null;
+interface SeenObjects {
+  list: object[];
+  set: Set<object> | null;
+}
+
+function trackSeen(seen: SeenObjects, current: object): boolean {
+  if (
+    (seen.set === null ? seen.list.includes(current) : seen.set.has(current)) ||
+    "toJSON" in current
+  ) {
+    return false;
   }
-  seen.add(current);
+  if (seen.set === null) {
+    seen.list.push(current);
+    if (seen.list.length === 128) {
+      seen.set = new Set(seen.list);
+    }
+  } else {
+    seen.set.add(current);
+  }
+  return true;
+}
+
+function pushPlainChildren(args: {
+  current: object;
+  depth: number;
+  depths: number[];
+  stack: unknown[];
+}): boolean {
+  const { current, depth, depths, stack } = args;
   if (Array.isArray(current)) {
     for (let index = 0; index < current.length; index += 1) {
       if (!(index in current)) {
-        return null;
+        return false;
       }
+      stack.push(current[index]);
+      depths.push(depth + 1);
     }
-    return current;
+    return true;
   }
   if (isPlainObject(current)) {
-    return Object.values(current);
+    for (const key of Object.keys(current)) {
+      stack.push(current[key]);
+      depths.push(depth + 1);
+    }
+    return true;
   }
-  return null;
+  return false;
 }
 
 function isPlainJsonValue(value: unknown, maxDepth: number): boolean {
@@ -52,11 +83,12 @@ function isPlainJsonValue(value: unknown, maxDepth: number): boolean {
   if (!Array.isArray(value) && !isPlainObject(value)) {
     return false;
   }
-  const seen = new Set<object>();
-  const stack: [unknown, number][] = [[value, 0]];
-  let entry = stack.pop();
-  while (entry !== undefined) {
-    const [current, depth] = entry;
+  const seen: SeenObjects = { list: [], set: null },
+    stack: unknown[] = [value],
+    depths: number[] = [0];
+  while (stack.length > 0) {
+    const current = stack.pop(),
+      depth = depths.pop() as number;
     if (depth > maxDepth) {
       return false;
     }
@@ -65,17 +97,12 @@ function isPlainJsonValue(value: unknown, maxDepth: number): boolean {
         return false;
       }
     } else if (typeof current === "object" && current !== null) {
-      const children = plainJsonChildren(current, seen);
-      if (children === null) {
+      if (!trackSeen(seen, current) || !pushPlainChildren({ current, depth, depths, stack })) {
         return false;
-      }
-      for (const child of children) {
-        stack.push([child, depth + 1]);
       }
     } else if (current !== null && typeof current !== "string" && typeof current !== "boolean") {
       return false;
     }
-    entry = stack.pop();
   }
   return true;
 }

@@ -47,10 +47,11 @@ function decodePlainJson(value: unknown, depth: number, maxDepth: number): unkno
   if (typeof value !== "object" || value === null) {
     throw invalidEncoded();
   }
-  const stack: [unknown, number][] = [[value, depth]];
-  let entry = stack.pop();
-  while (entry !== undefined) {
-    const [current, currentDepth] = entry;
+  const stack: unknown[] = [value],
+    depths: number[] = [depth];
+  while (stack.length > 0) {
+    const current = stack.pop(),
+      currentDepth = depths.pop() as number;
     if (currentDepth > maxDepth) {
       throw new SerializeError(
         `encoded nesting exceeds the serializer max depth of ${maxDepth}: raise maxDepth to decode it`,
@@ -58,14 +59,16 @@ function decodePlainJson(value: unknown, depth: number, maxDepth: number): unkno
     }
     if (Array.isArray(current)) {
       for (const item of current) {
-        stack.push([item, currentDepth + 1]);
+        stack.push(item);
+        depths.push(currentDepth + 1);
       }
     } else if (typeof current === "object" && current !== null) {
-      for (const item of Object.values(current)) {
-        stack.push([item, currentDepth + 1]);
+      const record = current as Record<string, unknown>;
+      for (const key of Object.keys(record)) {
+        stack.push(record[key]);
+        depths.push(currentDepth + 1);
       }
     }
-    entry = stack.pop();
   }
   return value;
 }
