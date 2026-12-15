@@ -1,17 +1,6 @@
 import type { PageMeta } from "../routing/manifest.ts";
 import { ogImagePath, resolveOgImageOptions } from "./og-image.ts";
-
-export function escapeText(text: string): string {
-  if (!text.includes("&") && !text.includes("<") && !text.includes(">")) {
-    return text;
-  }
-  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-
-export function escapeAttr(text: string): string {
-  const escaped = escapeText(text);
-  return escaped.includes('"') ? escaped.replaceAll('"', "&quot;") : escaped;
-}
+import { escapeAttr } from "../escape.ts";
 
 function absoluteUrl(value: string, site: string | undefined): string | undefined {
   if (/^https?:\/\//u.test(value)) {

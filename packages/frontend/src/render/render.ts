@@ -8,9 +8,10 @@ import {
   createIslandCollector,
 } from "./island.ts";
 import type { PageMeta } from "../routing/manifest.ts";
-import { escapeAttr, escapeText, metaHead } from "./meta-head.ts";
+import { metaHead } from "./meta-head.ts";
+import { escapeAttr, escapeText } from "../escape.ts";
 
-export { escapeAttr, escapeText } from "./meta-head.ts";
+export { escapeAttr, escapeText } from "../escape.ts";
 
 export interface RenderedPage {
   bodyHtml: string;

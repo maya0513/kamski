@@ -1,12 +1,5 @@
 import type { PageMeta } from "../routing/manifest.ts";
-
-function escapeXml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
+import { escapeAttr } from "../escape.ts";
 
 const WIDE_CHAR =
   /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA000-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE6F\uFF00-\uFF60\uFFE0-\uFFE6\u{1F300}-\u{1F64F}\u{1F900}-\u{1F9FF}\u{20000}-\u{3FFFD}]/u;
@@ -79,19 +72,19 @@ export function renderOgImageSvg(options: OgImageOptions): string {
   const titleText = titleLines
     .map(
       (line, index) =>
-        `<text x="80" y="${240 + index * 84}" font-family="sans-serif" font-size="72" font-weight="bold" fill="#111111">${escapeXml(line)}</text>`,
+        `<text x="80" y="${240 + index * 84}" font-family="sans-serif" font-size="72" font-weight="bold" fill="#111111">${escapeAttr(line)}</text>`,
     )
     .join("\n");
   const descriptionText = descriptionLines
     .map(
       (line, index) =>
-        `<text x="80" y="${240 + titleLines.length * 84 + 30 + index * 44}" font-family="sans-serif" font-size="36" fill="#444444">${escapeXml(line)}</text>`,
+        `<text x="80" y="${240 + titleLines.length * 84 + 30 + index * 44}" font-family="sans-serif" font-size="36" fill="#444444">${escapeAttr(line)}</text>`,
     )
     .join("\n");
   const siteText =
     options.site === undefined
       ? ""
-      : `<text x="80" y="560" font-family="sans-serif" font-size="32" fill="#666666">${escapeXml(options.site.replace(/^https?:\/\//u, ""))}</text>`;
+      : `<text x="80" y="560" font-family="sans-serif" font-size="32" fill="#666666">${escapeAttr(options.site.replace(/^https?:\/\//u, ""))}</text>`;
   return [
     '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">',
     '<rect width="1200" height="630" fill="#ffffff"/>',
