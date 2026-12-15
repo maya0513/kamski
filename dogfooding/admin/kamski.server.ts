@@ -1,6 +1,14 @@
 import { defineServer } from "@kamski-js/frontend";
 import {
+  composeHooks,
+  createMemoryLogger,
+  createMemoryMetrics,
   createMemoryRateLimitStore,
+  createMemoryTracer,
+  defineObservability,
+  type MemoryLogger,
+  type MemoryMetrics,
+  type MemoryTracer,
   type RateLimitStore,
   type SessionManager,
 } from "@kamski-js/backend";
@@ -23,6 +31,7 @@ export interface AppCtx {
   counters: { auditSeq: number; statusViews: number };
   rateLimitStore: RateLimitStore;
   hookStats: HookStats;
+  observability: { logger: MemoryLogger; metrics: MemoryMetrics; tracer: MemoryTracer };
   records: ConsoleRecord[];
   responseLog: string[];
   sessions: SessionManager<SessionData>;
@@ -38,6 +47,11 @@ export function createCtx(env?: unknown): AppCtx {
     auditLog: [],
     counters: { auditSeq: 0, statusViews: 0 },
     hookStats: { errors: 0, requests: 0, responses: 0 },
+    observability: {
+      logger: createMemoryLogger(),
+      metrics: createMemoryMetrics(),
+      tracer: createMemoryTracer(),
+    },
     rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
     records: records.map((record) => ({ ...record })),
     responseLog: [],
@@ -54,7 +68,7 @@ function logLine(ctx: AppCtx, line: string): void {
   }
 }
 
-const hooks: DispatchHooks<AppCtx> = {
+const appHooks: DispatchHooks<AppCtx> = {
   onError: (_error, request, ctx) => {
     ctx.hookStats.errors += 1;
     logLine(ctx, `ERROR ${request.method} ${new URL(request.url).pathname}`);
@@ -67,5 +81,14 @@ const hooks: DispatchHooks<AppCtx> = {
     logLine(ctx, `${request.method} ${new URL(request.url).pathname} -> ${response.status}`);
   },
 };
+
+const hooks = composeHooks(
+  defineObservability<AppCtx>({
+    logger: (ctx) => ctx.observability.logger,
+    metrics: (ctx) => ctx.observability.metrics,
+    tracer: (ctx) => ctx.observability.tracer,
+  }),
+  appHooks,
+);
 
 export default defineServer<AppCtx>({ createCtx, hooks, pageCacheStore });

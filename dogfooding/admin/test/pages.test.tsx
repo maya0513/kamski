@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { isRedirectResult, loadContext, loadProps } from "@kamski-js/frontend/testing";
 import { renderToString } from "preact-render-to-string";
+import { requestSnapshot } from "@kamski-js/backend";
 import { describe, expect, it } from "vitest";
 import serverDeclaration4, { createCtx } from "../kamski.server.ts";
 const hooks = serverDeclaration4.hooks as NonNullable<typeof serverDeclaration4.hooks>;
@@ -158,12 +159,9 @@ describe("admin page", () => {
 
   it("renders the dashboard with hook statistics for admins", async () => {
     const app = makeApp();
-    hooks.onRequest?.(new Request("http://localhost/api/health"), app.ctx);
-    hooks.onResponse?.(
-      new Response(null, { status: 200 }),
-      new Request("http://localhost/api/health"),
-      app.ctx,
-    );
+    const snapshot = requestSnapshot(new Request("http://localhost/api/health"));
+    hooks.onRequest?.(snapshot, app.ctx);
+    hooks.onResponse?.({ durationMs: 1, headers: new Headers(), status: 200 }, snapshot, app.ctx);
     const admin = await directSession(app, "admin@console.example");
     const result = loadProps(
       await adminLoad(loadContext(app.ctx, { request: authedRequest("/admin", admin.cookie) })),

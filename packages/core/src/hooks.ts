@@ -1,13 +1,19 @@
+import { withMutatedHeaders } from "./queued-cookies.ts";
+
 export interface RequestSnapshot {
   readonly method: string;
   readonly url: string;
   readonly headers: Headers;
+  readonly requestId: string;
 }
 
 export interface ResponseSnapshot {
   readonly status: number;
   readonly headers: Headers;
+  readonly durationMs: number;
 }
+
+export const REQUEST_ID_HEADER = "x-request-id";
 
 export interface DispatchHooks<Ctx = unknown> {
   onRequest?(request: RequestSnapshot, ctx: Ctx): void;
@@ -73,12 +79,28 @@ function maskedUrl(raw: string, parsed: URL | undefined): string {
   return masked.toString();
 }
 
+const REQUEST_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
+const snapshots = new WeakMap<Request, RequestSnapshot>();
+const startedAt = new WeakMap<RequestSnapshot, number>();
+
 export function requestSnapshot(request: Request, parsedUrl?: URL): RequestSnapshot {
-  return Object.freeze({
-    headers: maskedHeaders(request.headers),
+  const existing = snapshots.get(request);
+  if (existing !== undefined) {
+    return existing;
+  }
+  const incoming = request.headers.get(REQUEST_ID_HEADER),
+    requestId = incoming !== null && REQUEST_ID.test(incoming) ? incoming : crypto.randomUUID(),
+    headers = maskedHeaders(request.headers);
+  headers.set(REQUEST_ID_HEADER, requestId);
+  const snapshot = Object.freeze({
+    headers,
     method: request.method,
+    requestId,
     url: maskedUrl(request.url, parsedUrl),
   });
+  snapshots.set(request, snapshot);
+  startedAt.set(snapshot, performance.now());
+  return snapshot;
 }
 
 export interface SnapshotState {
@@ -92,8 +114,22 @@ export function snapshotOf(state: SnapshotState): RequestSnapshot {
   return state.snapshot;
 }
 
-export function responseSnapshot(response: Response): ResponseSnapshot {
-  return Object.freeze({ headers: maskedHeaders(response.headers), status: response.status });
+export function responseSnapshot(response: Response, request?: RequestSnapshot): ResponseSnapshot {
+  const start = request === undefined ? undefined : startedAt.get(request);
+  return Object.freeze({
+    durationMs: start === undefined ? 0 : Math.max(0, performance.now() - start),
+    headers: maskedHeaders(response.headers),
+    status: response.status,
+  });
+}
+
+export function applyRequestId(response: Response, snapshot: RequestSnapshot | null): Response {
+  if (snapshot === null || response.headers.get(REQUEST_ID_HEADER) === snapshot.requestId) {
+    return response;
+  }
+  return withMutatedHeaders(response, (headers) => {
+    headers.set(REQUEST_ID_HEADER, snapshot.requestId);
+  });
 }
 
 export interface RequestNotice {
@@ -132,7 +168,11 @@ export function notifyResponse(hooks: DispatchHooks, notice: ResponseNotice): vo
     return;
   }
   safely(() => {
-    hooks.onResponse?.(responseSnapshot(notice.response), notice.snapshot, notice.ctx);
+    hooks.onResponse?.(
+      responseSnapshot(notice.response, notice.snapshot),
+      notice.snapshot,
+      notice.ctx,
+    );
   });
 }
 

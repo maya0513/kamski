@@ -1,4 +1,5 @@
 export {
+  applyRequestId,
   hasHookCallbacks,
   notifyError,
   notifyRequest,

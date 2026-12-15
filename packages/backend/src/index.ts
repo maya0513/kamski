@@ -57,6 +57,30 @@ export type {
   Segment,
 } from "./endpoints/dispatch.ts";
 export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "@kamski-js/core/internal";
+export {
+  composeHooks,
+  createJsonLogger,
+  createMemoryLogger,
+  createMemoryMetrics,
+  createMemoryTracer,
+  defineObservability,
+  REQUEST_ID_HEADER,
+  requestSnapshot,
+  type FinishedSpan,
+  type LogLevel,
+  type LogRecord,
+  type Logger,
+  type MemoryLogger,
+  type MemoryMetrics,
+  type MemoryTracer,
+  type MetricLabels,
+  type MetricSample,
+  type Metrics,
+  type ObservabilityOptions,
+  type Span,
+  type SpanAttributes,
+  type Tracer,
+} from "@kamski-js/core";
 export { generateOpenApi } from "./build/openapi.ts";
 export type { JsonSchema, OpenApiOptions } from "./build/openapi.ts";
 export {

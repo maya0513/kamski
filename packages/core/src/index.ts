@@ -37,7 +37,31 @@ export {
   type Segment,
 } from "./routing/path.ts";
 export { matchSegments, splitPath } from "./routing/match.ts";
+export { REQUEST_ID_HEADER, requestSnapshot } from "./hooks.ts";
 export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "./hooks.ts";
+export {
+  composeHooks,
+  createJsonLogger,
+  createMemoryLogger,
+  createMemoryMetrics,
+  createMemoryTracer,
+  defineObservability,
+  type FinishedSpan,
+  type LogLevel,
+  type LogRecord,
+  type Logger,
+  type MemoryLogger,
+  type MemoryMetrics,
+  type MemoryTracer,
+  type MetricLabels,
+  type MetricSample,
+  type Metrics,
+  type ObservabilityOptions,
+  type SinkSource,
+  type Span,
+  type SpanAttributes,
+  type Tracer,
+} from "./observability.ts";
 export type {
   D1AllResult,
   D1BatchResult,

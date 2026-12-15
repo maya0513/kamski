@@ -1,5 +1,6 @@
 import {
   applyQueuedSetCookies,
+  applyRequestId,
   hasHookCallbacks,
   notifyError,
   notifyRequest,
@@ -29,12 +30,15 @@ export async function withHooks(args: {
     }
     const backendResponse = await entry.executeBackend(request);
     if (backendResponse !== null) {
-      return applyQueuedSetCookies(request, backendResponse);
+      return applyQueuedSetCookies(request, applyRequestId(backendResponse, snapshot));
     }
     if (hooks !== null && snapshot !== null) {
       notifyRequest(hooks, { ctx: state.ctx, snapshot });
     }
-    const response = applyQueuedSetCookies(request, await args.produce(request));
+    const response = applyQueuedSetCookies(
+      request,
+      applyRequestId(await args.produce(request), snapshot),
+    );
     if (hooks !== null && snapshot !== null) {
       notifyResponse(hooks, { ctx: state.ctx, response, snapshot });
     }
@@ -43,6 +47,9 @@ export async function withHooks(args: {
     if (hooks !== null && snapshot !== null) {
       notifyError(hooks, { ctx: state.ctx, error, snapshot });
     }
-    return applyQueuedSetCookies(request, await args.errorResponse(error));
+    return applyQueuedSetCookies(
+      request,
+      applyRequestId(await args.errorResponse(error), snapshot),
+    );
   }
 }

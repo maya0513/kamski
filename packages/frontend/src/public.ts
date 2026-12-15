@@ -85,6 +85,30 @@ export { defineMiddleware, type Middleware } from "./routing/middleware.ts";
 export { defineServer, type ServerDeclaration } from "./server-declaration.ts";
 export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "@kamski-js/core";
 export {
+  composeHooks,
+  createJsonLogger,
+  createMemoryLogger,
+  createMemoryMetrics,
+  createMemoryTracer,
+  defineObservability,
+  REQUEST_ID_HEADER,
+  requestSnapshot,
+  type FinishedSpan,
+  type LogLevel,
+  type LogRecord,
+  type Logger,
+  type MemoryLogger,
+  type MemoryMetrics,
+  type MemoryTracer,
+  type MetricLabels,
+  type MetricSample,
+  type Metrics,
+  type ObservabilityOptions,
+  type Span,
+  type SpanAttributes,
+  type Tracer,
+} from "@kamski-js/core";
+export {
   createMemoryPageCacheStore,
   type CachedPage,
   type PageCacheSetOptions,

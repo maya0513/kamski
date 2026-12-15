@@ -12,6 +12,8 @@ import {
 import {
   appendIssues,
   applyQueuedSetCookies,
+  applyRequestId,
+  hasHookCallbacks,
   type DispatchHooks,
   matchSegments,
   notifyError,
@@ -287,7 +289,7 @@ async function dispatchCore(
     url = new URL(request.url),
     path = splitPath(url.pathname),
     snapshotState: SnapshotState = { request, snapshot: null, url };
-  if (hooks !== undefined && (hooks.onRequest !== undefined || hooks.onResponse !== undefined)) {
+  if (hooks !== undefined && hasHookCallbacks(hooks)) {
     snapshotOf(snapshotState);
   }
   let pathMatched = false;
@@ -299,7 +301,7 @@ async function dispatchCore(
           notifyRequest(hooks, { ctx: options.ctx, snapshot: snapshotState.snapshot });
         }
         const declarations = declarationState(entry.endpoint);
-        const response = await runEndpoint(
+        const dispatched = await runEndpoint(
           entry,
           {
             params,
@@ -318,6 +320,7 @@ async function dispatchCore(
             snapshotState,
           },
         );
+        const response = applyRequestId(dispatched, snapshotState.snapshot);
         if (hooks !== undefined && snapshotState.snapshot !== null) {
           notifyResponse(hooks, {
             ctx: options.ctx,
@@ -333,7 +336,7 @@ async function dispatchCore(
   if (!pathMatched) {
     return { response: null, snapshot: snapshotState.snapshot };
   }
-  const response = json(404, { error: "not_found" });
+  const response = applyRequestId(json(404, { error: "not_found" }), snapshotState.snapshot);
   applyDefaultHeaders(response.headers, false);
   if (hooks !== undefined && snapshotState.snapshot !== null) {
     notifyRequest(hooks, { ctx: options.ctx, snapshot: snapshotState.snapshot });
@@ -367,7 +370,7 @@ export function createDispatcher(
     if (response !== null) {
       return response;
     }
-    const fallback = json(404, { error: "not_found" });
+    const fallback = applyRequestId(json(404, { error: "not_found" }), snapshot);
     applyDefaultHeaders(fallback.headers, false);
     if (resolved.hooks !== undefined && snapshot !== null) {
       notifyRequest(resolved.hooks, { ctx, snapshot });

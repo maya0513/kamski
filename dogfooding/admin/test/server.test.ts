@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { requestSnapshot } from "@kamski-js/backend";
 import { records as seedRecords, users as seedUsers } from "../server/data.ts";
 import config from "../kamski.config.ts";
 import serverDeclaration3, { createCtx } from "../kamski.server.ts";
@@ -52,11 +53,15 @@ describe("createCtx", () => {
 describe("observation hooks", () => {
   it("counts requests, responses, and errors on the ctx it is handed", () => {
     const ctx = createCtx();
-    const request = new Request("http://localhost/api/health?x=1");
+    const request = requestSnapshot(new Request("http://localhost/api/health?x=1"));
     hooks.onRequest?.(request, ctx);
     hooks.onRequest?.(request, ctx);
     expect(ctx.hookStats.requests).toBe(2);
-    hooks.onResponse?.(new Response(null, { status: 200 }), request, ctx);
+    hooks.onResponse?.(
+      { durationMs: 1, headers: new Headers(), status: 200 },
+      request,
+      ctx,
+    );
     expect(ctx.hookStats.responses).toBe(1);
     expect(ctx.responseLog[0]).toBe("GET /api/health -> 200");
     hooks.onError?.(new Error("boom"), request, ctx);
@@ -66,9 +71,13 @@ describe("observation hooks", () => {
 
   it("keeps only the newest thirty log lines", () => {
     const ctx = createCtx();
-    const request = new Request("http://localhost/api/health");
+    const request = requestSnapshot(new Request("http://localhost/api/health"));
     for (let i = 0; i < 35; i += 1) {
-      hooks.onResponse?.(new Response(null, { status: 200 + i }), request, ctx);
+      hooks.onResponse?.(
+        { durationMs: 1, headers: new Headers(), status: 200 + i },
+        request,
+        ctx,
+      );
     }
     expect(ctx.responseLog).toHaveLength(30);
     expect(ctx.responseLog[0]).toBe("GET /api/health -> 234");
@@ -77,10 +86,31 @@ describe("observation hooks", () => {
   it("keeps observation state separate between ctx instances", () => {
     const first = createCtx();
     const second = createCtx();
-    const request = new Request("http://localhost/api/health");
+    const request = requestSnapshot(new Request("http://localhost/api/health"));
     hooks.onRequest?.(request, first);
     expect(first.hookStats.requests).toBe(1);
     expect(second.hookStats.requests).toBe(0);
     expect(second.responseLog).toEqual([]);
+  });
+
+  it("records structured logs, metrics, and spans with the request id", () => {
+    const ctx = createCtx();
+    const request = requestSnapshot(
+      new Request("http://localhost/api/health", { headers: { "x-request-id": "admin-1" } }),
+    );
+    hooks.onRequest?.(request, ctx);
+    hooks.onResponse?.({ durationMs: 2, headers: new Headers(), status: 200 }, request, ctx);
+    expect(ctx.observability.logger.records[0]).toMatchObject({
+      event: "http.request.completed",
+      path: "/api/health",
+      requestId: "admin-1",
+      status: 200,
+    });
+    expect(ctx.observability.metrics.snapshot().counters).toContainEqual({
+      labels: { method: "GET", status: "200" },
+      name: "http_requests_total",
+      value: 1,
+    });
+    expect(ctx.observability.tracer.spans[0]?.attributes.requestId).toBe("admin-1");
   });
 });
