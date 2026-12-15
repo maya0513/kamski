@@ -6,6 +6,8 @@ import { join } from "node:path";
 
 export const rootDir = join(import.meta.dirname, "..", "..");
 
+export const cliEntry = join(rootDir, "packages", "cli", "dist", "cli", "cli-entry.js");
+
 export function measurementHeader(tool: string): string {
   const commit = execFileSync("git", ["rev-parse", "HEAD"], {
     cwd: rootDir,
@@ -33,6 +35,10 @@ export function median(values: readonly number[]): number {
     : ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2;
 }
 
+export function sampleSummary(values: readonly number[]): string {
+  return `median ${round(median(values), 1)} ms, samples ${values.map((v) => round(v, 1)).join(", ")}`;
+}
+
 export function round(value: number, digits: number): number {
   const factor = 10 ** digits;
   return Math.round(value * factor) / factor;
@@ -51,11 +57,7 @@ export async function waitForOk(url: string, timeoutMs: number): Promise<number>
       if (response.ok) {
         return performance.now() - started;
       }
-    } catch {
-      if (performance.now() - started > timeoutMs) {
-        throw new Error(`timed out waiting for ${url}`);
-      }
-    }
+    } catch {}
     if (performance.now() - started > timeoutMs) {
       throw new Error(`timed out waiting for ${url}`);
     }
@@ -70,8 +72,7 @@ export interface RunningApp {
 }
 
 export function startApp(app: string, command: "dev" | "start", port: number): RunningApp {
-  const entry = join(rootDir, "packages", "cli", "dist", "cli", "cli-entry.js");
-  const child = spawn(process.execPath, [entry, command, "--port", String(port)], {
+  const child = spawn(process.execPath, [cliEntry, command, "--port", String(port)], {
     cwd: join(rootDir, "dogfooding", app),
     stdio: ["ignore", "pipe", "pipe"],
   });

@@ -1,14 +1,13 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { measurementHeader, median, rootDir, round } from "./shared.ts";
+import { cliEntry, measurementHeader, median, rootDir, round } from "./shared.ts";
 
 const APPS = ["halls", "shop", "articles"] as const;
 const MEASURED_ROUNDS = 3;
 
 function buildOnce(app: string): number {
-  const entry = join(rootDir, "packages", "cli", "dist", "cli", "cli-entry.js");
   const started = performance.now();
-  const result = spawnSync(process.execPath, [entry, "build"], {
+  const result = spawnSync(process.execPath, [cliEntry, "build"], {
     cwd: join(rootDir, "dogfooding", app),
     stdio: "pipe",
     encoding: "utf8",

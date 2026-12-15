@@ -6,7 +6,7 @@ import { chromium, type Browser } from "@playwright/test";
 import {
   assertBuilt,
   measurementHeader,
-  median,
+  sampleSummary,
   rootDir,
   round,
   sleep,
@@ -66,7 +66,7 @@ async function measureHalls(browser: Browser): Promise<void> {
     }
     console.log(
       `halls initial load /app/halls, fresh context, goto to hall list visible: ` +
-        `median ${round(median(initial), 1)} ms, samples ${initial.map((v) => round(v, 1)).join(", ")}`,
+        `${sampleSummary(initial)}`,
     );
     const context = await browser.newContext();
     const page = await context.newPage();
@@ -86,11 +86,11 @@ async function measureHalls(browser: Browser): Promise<void> {
     }
     console.log(
       `halls SPA transition list to detail, click to heading visible: ` +
-        `median ${round(median(forward), 1)} ms, samples ${forward.map((v) => round(v, 1)).join(", ")}`,
+        `${sampleSummary(forward)}`,
     );
     console.log(
       `halls SPA transition back to loaded list, goBack to list visible: ` +
-        `median ${round(median(back), 1)} ms, samples ${back.map((v) => round(v, 1)).join(", ")}`,
+        `${sampleSummary(back)}`,
     );
     await context.close();
   } finally {
@@ -231,8 +231,8 @@ async function measureHmr(browser: Browser): Promise<void> {
     }
     const email = await page.locator('input[type="email"]').inputValue();
     console.log(
-      `halls dev HMR login heading edit to updated DOM: median ${round(median(samples), 1)} ms, ` +
-        `samples ${samples.map((v) => round(v, 1)).join(", ")}, typed email intact: ${email === "perf@example.com"}`,
+      `halls dev HMR login heading edit to updated DOM: ${sampleSummary(samples)}, ` +
+        `typed email intact: ${email === "perf@example.com"}`,
     );
     await page.close();
   } finally {
