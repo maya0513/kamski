@@ -1,13 +1,12 @@
 import type { ResponseHeadersDeclaration } from "./requirements.ts";
 import type { Schema } from "@kamski-js/validation";
 import type { SseOutput } from "@kamski-js/core";
+import { isHttpToken } from "@kamski-js/core/internal";
 import {
   assertCoercePlacement,
   assertFilePlacement,
   describedSchema,
 } from "./declaration-checks.ts";
-
-const HEADER_FIELD_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
 
 export function headerFieldNames(schema: Schema<unknown>): string[] {
   const { description } = schema;
@@ -23,7 +22,7 @@ export function assertHeadersDeclaration(schema: Schema<unknown>, context: strin
   }
   const seen = new Set<string>();
   for (const name of Object.keys(description.shape)) {
-    if (!HEADER_FIELD_NAME.test(name)) {
+    if (!isHttpToken(name)) {
       throw new TypeError(`${context} declares input.headers with an invalid header name: ${name}`);
     }
     const lower = name.toLowerCase();
@@ -102,7 +101,7 @@ export function assertResponseHeadersDeclaration(
   }
   const seen = new Set<string>();
   for (const [name, declared] of Object.entries(declaration)) {
-    if (!HEADER_FIELD_NAME.test(name)) {
+    if (!isHttpToken(name)) {
       throw new TypeError(`${context} declares ${subject} with an invalid header name: ${name}`);
     }
     const lower = name.toLowerCase();

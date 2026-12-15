@@ -11,10 +11,6 @@
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
     "where": "src/session-cookies.ts:164:31 { return cached; } -> {}"
   },
-  "18w9lldu9rg": {
-    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/session-cookies.ts:22:21 /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$/u -> /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$/"
-  },
   "1nxxlx0gedv": {
     "reason": "等価: リクエスト単位の検証結果メモ化は性能のみのためのもので、再検証しても同じセッション ID か null を返す",
     "where": "src/session-cookies.ts:221:9 pending === undefined -> true"

@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { clientIpFromHeaderValue, normalizeClientIp, setClientIp } from "../client-ip.ts";
+import { isHttpToken } from "../http-token.ts";
 import { assertLifecycle, type Lifecycle } from "../lifecycle.ts";
 import { acceptWebSocket, type WebSocketTransport } from "./websocket.ts";
 
@@ -27,10 +28,8 @@ export interface ToFetchRequestOptions {
   trustedClientIpHeader?: string | undefined;
 }
 
-const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
-
 function assertTrustedClientIpHeader(name: string | undefined): void {
-  if (name !== undefined && !HEADER_NAME.test(name)) {
+  if (name !== undefined && !isHttpToken(name)) {
     throw new TypeError(`trustedClientIpHeader is not a valid header name: ${name}`);
   }
 }

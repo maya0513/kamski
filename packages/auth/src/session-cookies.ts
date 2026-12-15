@@ -1,3 +1,5 @@
+import { isHttpToken } from "@kamski-js/core/internal";
+
 export const CSRF_TOKEN_HEADER = "x-csrf-token";
 
 const DEFAULT_COOKIE_NAME = "kamski_session";
@@ -21,15 +23,13 @@ export interface ResolvedSessionCookieOptions {
   sameSite: SessionSameSite;
 }
 
-const COOKIE_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
-
 function hasCookiePrefix(name: string, prefix: string): boolean {
   return name.toLowerCase().startsWith(prefix);
 }
 
 function assertCookieNameTokens(options: SessionCookieOptions): void {
   for (const name of [options.cookieName, options.csrfCookieName]) {
-    if (name !== undefined && !COOKIE_NAME.test(name)) {
+    if (name !== undefined && !isHttpToken(name)) {
       throw new TypeError(
         `cookie name ${JSON.stringify(name)} must be an RFC 6265 token: letters, digits, and RFC 6265 punctuation without separators or whitespace`,
       );

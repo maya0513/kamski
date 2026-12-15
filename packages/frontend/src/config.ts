@@ -1,4 +1,5 @@
 import type { OpenApiOptions } from "@kamski-js/core";
+import { isHttpToken } from "@kamski-js/core/internal";
 import { validateCloudflare } from "./config-cloudflare.ts";
 import {
   assertConfigKnownKeys,
@@ -196,15 +197,13 @@ function assertDirLayout(merged: KamskiConfig): void {
   }
 }
 
-const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
-
 function validateTrustedClientIpHeader(merged: KamskiConfig): void {
   if (merged.trustedClientIpHeader === undefined) {
     return;
   }
   if (
     typeof merged.trustedClientIpHeader !== "string" ||
-    !HEADER_NAME.test(merged.trustedClientIpHeader)
+    !isHttpToken(merged.trustedClientIpHeader)
   ) {
     throw new Error(
       `kamski config: trustedClientIpHeader must be a header name such as "cf-connecting-ip" or "x-forwarded-for": ${JSON.stringify(merged.trustedClientIpHeader)}`,

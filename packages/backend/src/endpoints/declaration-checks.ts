@@ -6,6 +6,7 @@ import {
   type RawOutput,
   type Segment,
 } from "@kamski-js/core";
+import { isHttpToken } from "@kamski-js/core/internal";
 import type { Schema, SchemaDescription } from "@kamski-js/validation";
 
 import { assertResponseHeadersDeclaration } from "./declaration-checks-headers.ts";
@@ -321,7 +322,6 @@ export function assertDeclaredResponses(
   }
 }
 
-const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u;
 const SCHEME_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/u;
 
 function isTypedScheme(value: unknown): boolean {
@@ -363,7 +363,7 @@ export function assertRequirementOpenApi(
     }
   }
   const header = openapi.headerParameter;
-  if (header !== undefined && !HEADER_NAME.test(header.name)) {
+  if (header !== undefined && !isHttpToken(header.name)) {
     throw new TypeError(
       `${context} requirement "${req.name}" declares an OpenAPI header parameter with an invalid name: ${header.name}`,
     );
