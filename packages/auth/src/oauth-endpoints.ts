@@ -69,17 +69,59 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function firstCookieValue(header: string | undefined, name: string): string | null {
+function cookieValue(header: string | undefined, name: string): string | null {
   if (header === undefined) {
     return null;
   }
+  let found: string | null = null;
   for (const part of header.split(";")) {
     const [key, ...rest] = part.trim().split("=");
     if (key === name) {
-      return rest.join("=");
+      if (found !== null) {
+        return null;
+      }
+      found = rest.join("=");
     }
   }
-  return null;
+  return found;
+}
+
+const RESERVED_EXTRA_PARAMS: ReadonlySet<string> = new Set([
+  "client_id",
+  "code_challenge",
+  "code_challenge_method",
+  "nonce",
+  "redirect_uri",
+  "response_type",
+  "scope",
+  "state",
+]);
+
+function providerUrl(provider: OAuthProvider): URL {
+  try {
+    return new URL(provider.authorizationUrl);
+  } catch {
+    throw new TypeError("oauth provider authorizationUrl must be an absolute URL");
+  }
+}
+
+function assertProvider(provider: OAuthProvider): void {
+  const url = providerUrl(provider);
+  const loopback =
+    url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) {
+    throw new TypeError(
+      "oauth provider authorizationUrl must use https, or http on a loopback host",
+    );
+  }
+  if (url.username !== "" || url.password !== "" || url.hash !== "") {
+    throw new TypeError("oauth provider authorizationUrl must not carry credentials or a fragment");
+  }
+  for (const key of Object.keys(provider.extraParams ?? {})) {
+    if (RESERVED_EXTRA_PARAMS.has(key)) {
+      throw new TypeError(`oauth provider extraParams must not set the reserved parameter ${key}`);
+    }
+  }
 }
 
 export function defineOAuthEndpoints<Ctx, Principal, SessionData>(
@@ -92,6 +134,7 @@ export function defineOAuthEndpoints<Ctx, Principal, SessionData>(
     failurePath = options.failurePath ?? "/login",
     stateTtlSeconds = options.stateTtlSeconds ?? 600;
   assertAuthStateTtl("oauth stateTtlSeconds", stateTtlSeconds);
+  assertProvider(options.provider);
   const redirectUriOf = (ctx: Readonly<Ctx>): string =>
     typeof options.redirectUri === "string" ? options.redirectUri : options.redirectUri(ctx);
   const fail = async (reason: string, ctx: Readonly<Ctx>): Promise<Response> => {
@@ -166,7 +209,7 @@ export function defineOAuthEndpoints<Ctx, Principal, SessionData>(
       path: callbackPath,
     },
     async (input, ctx: Readonly<Ctx>): Promise<Response> => {
-      const presented = firstCookieValue(input.headers.cookie, cookieName),
+      const presented = cookieValue(input.headers.cookie, cookieName),
         { state } = input.query;
       if (presented === null || state === undefined || !constantTimeEqual(presented, state)) {
         return fail("state_mismatch", ctx);

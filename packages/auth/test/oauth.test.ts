@@ -125,6 +125,48 @@ async function authorizeOAuth(handler: (request: Request) => Promise<Response>) 
   return { cookie, location, response };
 }
 
+function oauthDefine(provider: {
+  authorizationUrl: string;
+  clientId: string;
+  extraParams?: Record<string, string>;
+}) {
+  return defineOAuthEndpoints<Ctx, { id: string }, SessionData>({
+    exchange: async () => ({ id: "u-1" }),
+    provider,
+    redirectUri: "https://app.example/callback",
+    session: (principal) => ({ userId: principal.id }),
+    sessions: manager(),
+    stateStore: createMemoryAuthStateStore(),
+  });
+}
+
+describe("oauth provider declaration", () => {
+  it("rejects reserved extra params and unsafe authorization urls", () => {
+    expect(() =>
+      oauthDefine({
+        authorizationUrl: "https://provider.example/authorize",
+        clientId: "client-1",
+        extraParams: { state: "fixed" },
+      }),
+    ).toThrow("reserved parameter state");
+    expect(() =>
+      oauthDefine({ authorizationUrl: "http://provider.example/authorize", clientId: "client-1" }),
+    ).toThrow("must use https");
+    expect(() => oauthDefine({ authorizationUrl: "not a url", clientId: "client-1" })).toThrow(
+      "absolute URL",
+    );
+    expect(() =>
+      oauthDefine({
+        authorizationUrl: "https://user:pass@provider.example/authorize",
+        clientId: "client-1",
+      }),
+    ).toThrow("credentials or a fragment");
+    expect(
+      oauthDefine({ authorizationUrl: "http://localhost:8080/authorize", clientId: "client-1" }),
+    ).toBeDefined();
+  });
+});
+
 describe("oauth endpoints", () => {
   it("redirects to the provider with PKCE and completes the callback", async () => {
     const { ctx, handler } = oauthSetup({ id: "u-1" }),
@@ -163,6 +205,12 @@ describe("oauth endpoints", () => {
       }),
     );
     expect(noCookie.headers.get("location")).toBe("/login?error=oauth_failed");
+    const duplicate = await handler(
+      new Request("http://localhost/api/auth/oauth/callback?code=abc&state=x", {
+        headers: { cookie: "__Host-kamski_oauth_state=x; __Host-kamski_oauth_state=x" },
+      }),
+    );
+    expect(duplicate.headers.get("location")).toBe("/login?error=oauth_failed");
     const noHeader = await handler(
       new Request("http://localhost/api/auth/oauth/callback?code=abc&state=x"),
     );
@@ -202,6 +250,7 @@ describe("oauth endpoints", () => {
       }),
     );
     expect(ctx.failures).toEqual([
+      "state_mismatch",
       "state_mismatch",
       "state_mismatch",
       "state_mismatch",
