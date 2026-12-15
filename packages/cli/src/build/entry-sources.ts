@@ -101,7 +101,7 @@ export function serverEntryTypesSource(frameworkInternal: string): string {
     'export const bindEnv: NonNullable<ServerEntryModule["bindEnv"]>;',
     'export const endpointList: ServerEntryModule["endpointList"];',
     'export const enumerateStaticPaths: ServerEntryModule["enumerateStaticPaths"];',
-    'export const executeBackend: ServerEntryModule["executeBackend"];',
+    'export const executeBackend: ServerEntryModule["executeBackend"]; export const executeSocket: ServerEntryModule["executeSocket"];',
     'export const features: ServerEntryModule["features"];',
     'export const getCtx: NonNullable<RuntimeEntry["getCtx"]>;',
     'export const health: Exclude<ServerEntryModule["health"], undefined>;',

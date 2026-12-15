@@ -1,4 +1,10 @@
-import type { DispatchHooks, HealthDeclaration, JobsDeclaration, Lifecycle } from "@kamski-js/core";
+import type {
+  DispatchHooks,
+  HealthDeclaration,
+  JobsDeclaration,
+  Lifecycle,
+  SocketTransport,
+} from "@kamski-js/core";
 import type { FeedOutput } from "../feed.ts";
 import type { KamskiConfig } from "../config.ts";
 import type { ExpandedPath, PageMeta } from "../routing/manifest.ts";
@@ -45,6 +51,7 @@ export interface ServerEntryModule {
     config: KamskiConfig,
   ): Promise<RuntimeRenderResult>;
   executeBackend(request: Request): Promise<Response | null>;
+  executeSocket?(request: Request, transport: SocketTransport): Promise<boolean>;
   getCtx?(): Promise<unknown>;
   renderFeeds(config: KamskiConfig): Promise<FeedOutput[]>;
   enumerateStaticPaths(config: KamskiConfig): Promise<Record<string, ExpandedPath[]>>;

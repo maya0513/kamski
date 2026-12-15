@@ -10,13 +10,18 @@ import type {
   ApiFetch,
   ApiRequestInput,
   ApiRouteData,
+  ApiSocketReceive,
+  ApiSocketSend,
+  SocketKeyOf,
   SseHandlersOf,
   SseKeyOf,
-  SseListener,
   SseSubscription,
 } from "./api-types.ts";
 import { DEFAULT_CSRF_COOKIE_NAME } from "./csrf-cookie.ts";
 import { createFormControls, type FormControls, type FormValuesOf } from "./form.ts";
+import { subscribeToRoute } from "./api-subscribe.ts";
+import { buildUrl, parseRouteSegments, scalarText, type PreparedRoute } from "./api-url.ts";
+import { connectSocket, type ClientSocket, type SocketHandlers } from "./api-socket.ts";
 
 export {
   ApiError,
@@ -28,6 +33,7 @@ export {
   type ValidationFailureBody,
   type ValidationIssue,
 } from "./api-error.ts";
+export type { ClientSocket, SocketHandlers } from "./api-socket.ts";
 export type {
   ApiBodyField,
   ApiCallEvents,
@@ -41,6 +47,9 @@ export type {
   ApiFetch,
   ApiRequestInput,
   ApiRouteData,
+  ApiSocketReceive,
+  ApiSocketSend,
+  SocketKeyOf,
   SseHandlersOf,
   SseListener,
   SseSubscription,
@@ -62,99 +71,11 @@ export interface ApiClient<Map> {
     handlers: SseHandlersOf<Map[K]>,
     input?: ApiCallInput<Map[K]>,
   ): SseSubscription;
-}
-
-function scalarText(
-  value: unknown,
-  where: string,
-  kinds = "string, number, boolean, or bigint",
-): string {
-  if (typeof value === "string") {
-    return value;
-  }
-  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
-    return String(value);
-  }
-  throw new TypeError(`${where} must be a ${kinds}`);
-}
-
-function paramValue(input: ApiRequestInput, name: string, path: string): unknown {
-  const value = input.params?.[name];
-  if (value === undefined) {
-    throw new Error(`missing param "${name}" for ${path}`);
-  }
-  return value;
-}
-
-function encodeParamPart(part: string): string {
-  return part === "." || part === ".." ? part.replaceAll(".", "%2E") : encodeURIComponent(part);
-}
-
-type RouteSegment =
-  | { kind: "static"; text: string }
-  | { kind: "param"; name: string }
-  | { kind: "catchAll"; name: string };
-
-function parseRouteSegments(path: string): RouteSegment[] {
-  return path.split("/").map((segment): RouteSegment => {
-    if (segment.startsWith("[...") && segment.endsWith("]")) {
-      return { kind: "catchAll", name: segment.slice(4, -1) };
-    }
-    if (segment.startsWith("[") && segment.endsWith("]")) {
-      return { kind: "param", name: segment.slice(1, -1) };
-    }
-    return { kind: "static", text: segment };
-  });
-}
-
-interface PreparedRoute {
-  route: ApiRouteData;
-  segments: RouteSegment[];
-}
-
-function buildUrl(prepared: PreparedRoute, input: ApiRequestInput): string {
-  const segments: string[] = [];
-  for (const segment of prepared.segments) {
-    if (segment.kind === "catchAll") {
-      const text = scalarText(
-        paramValue(input, segment.name, prepared.route.path),
-        `param "${segment.name}"`,
-      );
-      if (text !== "") {
-        segments.push(
-          text
-            .split("/")
-            .map((part) => encodeParamPart(part))
-            .join("/"),
-        );
-      }
-    } else if (segment.kind === "param") {
-      const text = scalarText(
-        paramValue(input, segment.name, prepared.route.path),
-        `param "${segment.name}"`,
-      );
-      segments.push(encodeParamPart(text));
-    } else {
-      segments.push(segment.text);
-    }
-  }
-  const joined = segments.join("/");
-  if (input.query === undefined) {
-    return joined;
-  }
-  const pairs: [string, string][] = [];
-  for (const [name, value] of Object.entries(input.query)) {
-    if (Array.isArray(value)) {
-      for (const item of value) {
-        if (item !== undefined) {
-          pairs.push([name, scalarText(item, `query "${name}"`)]);
-        }
-      }
-    } else if (value !== undefined) {
-      pairs.push([name, scalarText(value, `query "${name}"`)]);
-    }
-  }
-  return pairs.length === 0 ? joined : `${joined}?${new URLSearchParams(pairs).toString()}`;
+  socket<K extends SocketKeyOf<Map>>(
+    key: K,
+    handlers: SocketHandlers<ApiSocketReceive<Map[K]>>,
+    input?: ApiCallInput<Map[K]>,
+  ): ClientSocket<ApiSocketSend<Map[K]>>;
 }
 
 export function readCsrfToken(cookieName: string = DEFAULT_CSRF_COOKIE_NAME): string | null {
@@ -276,6 +197,9 @@ export function createApiClient<Map>(
           `endpoint ${key} is a server-sent events endpoint: use subscribe() instead of request()`,
         );
       }
+      if (route.socket === true) {
+        throw new Error(`endpoint ${key} is a socket endpoint: use socket() instead of request()`);
+      }
       const raw = (input ?? {}) as unknown as ApiRequestInput,
         headers: Record<string, string> = { ...options?.headers };
       for (const [name, value] of Object.entries(raw.headers ?? {})) {
@@ -319,81 +243,38 @@ export function createApiClient<Map>(
       key: K,
       handlers: SseHandlersOf<Map[K]>,
       input?: ApiCallInput<Map[K]>,
-    ): SseSubscription => {
-      const prepared = routeFor(key),
-        { route } = prepared;
-      if (route.sse !== true) {
-        throw new Error(
-          `endpoint ${key} is not a server-sent events endpoint: use request() instead`,
-        );
+    ): SseSubscription =>
+      subscribeToRoute({
+        baseUrl,
+        handlers,
+        input: input ?? {},
+        key,
+        openEventSource,
+        prepared: routeFor(key),
+      }),
+    socket: <K extends SocketKeyOf<Map>>(
+      key: K,
+      handlers: SocketHandlers<ApiSocketReceive<Map[K]>>,
+      input?: ApiCallInput<Map[K]>,
+    ): ClientSocket<ApiSocketSend<Map[K]>> => {
+      const prepared = routeFor(key);
+      if (prepared.route.socket !== true) {
+        throw new Error(`endpoint ${key} is not a socket endpoint: use request() instead`);
       }
       const rawInput = (input ?? {}) as unknown as ApiRequestInput;
       if (rawInput.headers !== undefined && Object.keys(rawInput.headers).length > 0) {
         throw new Error(
-          `endpoint ${key} declares input.headers: EventSource cannot send custom headers, so subscribe() cannot supply them`,
+          `endpoint ${key} declares input.headers: a WebSocket cannot send custom headers, so socket() cannot supply them`,
         );
       }
-      const source = openEventSource(`${baseUrl}${buildUrl(prepared, rawInput)}`),
-        registered: { listener: SseListener; type: string }[] = [];
-      registerErrorListeners(source, handlers, registered);
-      for (const [name, handler] of Object.entries(handlers)) {
-        if (name !== "onError" && name !== "onStreamError" && typeof handler === "function") {
-          const listener = (event: MessageEvent<string>): void => {
-            try {
-              const data: unknown = JSON.parse(event.data);
-              (handler as (value: unknown) => void)(data);
-            } catch (error) {
-              handlers.onError?.(error);
-            }
-          };
-          source.addEventListener(name, listener);
-          registered.push({ listener, type: name });
-        }
-      }
-      return {
-        close(): void {
-          for (const entry of registered) {
-            source.removeEventListener(entry.type, entry.listener);
-          }
-          source.close();
-        },
-      };
+      return connectSocket(
+        `${baseUrl}${buildUrl(prepared, rawInput)}`,
+        handlers,
+        options?.webSocket === undefined
+          ? undefined
+          : (url: string): never => options.webSocket?.(url) as never,
+      );
     },
   };
   return client;
-}
-
-interface StreamErrorHandlers {
-  onError?(error: unknown): void;
-  onStreamError?(data: never): void;
-}
-
-function registerErrorListeners(
-  source: ApiEventSource,
-  handlers: StreamErrorHandlers,
-  registered: { listener: SseListener; type: string }[],
-): void {
-  const onSourceError = (event: MessageEvent<string>): void => {
-    if (handlers.onStreamError !== undefined && typeof event.data === "string") {
-      return;
-    }
-    handlers.onError?.(event);
-  };
-  source.addEventListener("error", onSourceError);
-  registered.push({ listener: onSourceError, type: "error" });
-  if (handlers.onStreamError !== undefined) {
-    const listener = (event: MessageEvent<string>): void => {
-      if (typeof event.data !== "string") {
-        return;
-      }
-      try {
-        const data: unknown = JSON.parse(event.data);
-        handlers.onStreamError?.(data as never);
-      } catch (error) {
-        handlers.onError?.(error);
-      }
-    };
-    source.addEventListener("error", listener);
-    registered.push({ listener, type: "error" });
-  }
 }

@@ -125,6 +125,9 @@ export function createApiClient<Map>(routes: readonly ApiRouteData[]): ApiClient
       await Promise.resolve();
       throw browserOnly("client request");
     },
+    socket: (): never => {
+      throw browserOnly("client socket");
+    },
     subscribe: (): never => {
       throw browserOnly("client subscribe");
     },

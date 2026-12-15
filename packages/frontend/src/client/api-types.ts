@@ -1,4 +1,4 @@
-import type { BodyFieldShape, SseErrorData, SseOutput } from "@kamski-js/core";
+import type { BodyFieldShape, SocketOutput, SseErrorData, SseOutput } from "@kamski-js/core";
 import type { Infer, Schema, ValidationMessageParams } from "@kamski-js/validation";
 import type { DeclaredApiError } from "./api-error.ts";
 
@@ -46,10 +46,27 @@ export type ApiCallInput<E> = E extends { readonly __types?: { input: infer S } 
   : Record<string, never>;
 
 export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O } }
-  ? O extends SseOutput
+  ? O extends SseOutput | SocketOutput
     ? never
     : O
   : unknown;
+
+type SocketMessagesOf<E> = E extends { readonly __types?: { output: infer O } }
+  ? O extends SocketOutput<infer Receive, infer Send>
+    ? { receive: Receive; send: Send }
+    : never
+  : never;
+
+export type ApiSocketSend<E> =
+  SocketMessagesOf<E> extends { receive: infer Receive } ? SchemaInputOf<Receive> : never;
+
+export type ApiSocketReceive<E> =
+  SocketMessagesOf<E> extends { send: infer Send } ? SchemaOutputOf<Send> : never;
+
+export type SocketKeyOf<Map> = {
+  [K in keyof Map]: ApiSocketSend<Map[K]> extends never ? never : K;
+}[keyof Map] &
+  string;
 
 type DeclaredErrorBodyOf<X> = X extends { readonly schema: infer S }
   ? DeclaredErrorBodyOf<S>
@@ -125,6 +142,7 @@ export interface ApiRouteData {
   method: string;
   path: string;
   multipart?: boolean;
+  socket?: boolean;
   sse?: boolean;
   bodyFields?: Record<string, ApiBodyField>;
   formUnavailable?: boolean;
@@ -153,6 +171,11 @@ export interface ApiClientOptions {
   headers?: Record<string, string>;
   csrfCookieName?: string;
   eventSource?: ApiEventSourceFactory;
+  webSocket?(url: string): {
+    send(text: string): void;
+    close(): void;
+    addEventListener(type: string, listener: (event: { data?: unknown }) => void): void;
+  };
   locale?: string;
   validationMessages?: ValidationMessages;
 }

@@ -256,8 +256,8 @@ function backendImportLines(args: {
   const lines = [
     'import { createRouteEntries, type DiscoveredEndpoint } from "@kamski-js/backend/internal";',
     args.openapi === null
-      ? 'import { dispatchRequest } from "@kamski-js/backend";'
-      : 'import { dispatchRequest, generateOpenApi } from "@kamski-js/backend";',
+      ? 'import { dispatchRequest, dispatchSocket, type SocketTransport } from "@kamski-js/backend";'
+      : 'import { dispatchRequest, dispatchSocket, generateOpenApi, type SocketTransport } from "@kamski-js/backend";',
   ];
   for (const [i, file] of args.endpointsFiles.entries()) {
     lines.push(`import endpoint${i} from ${JSON.stringify(join(args.endpointsAbsDir, file))};`);

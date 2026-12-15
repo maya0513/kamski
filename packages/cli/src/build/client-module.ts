@@ -14,6 +14,7 @@ export function clientModuleSource(args: {
     path: string;
     absPath: string;
     multipart: boolean;
+    socket?: boolean;
     sse?: boolean;
     fields?: Record<string, BodyFieldShape>;
     formUnavailable?: boolean;
@@ -71,7 +72,7 @@ export function clientModuleSource(args: {
     "  return createApiClient<EndpointMap>([",
     ...args.endpoints.map(
       (ep) =>
-        `    { key: ${JSON.stringify(ep.key)}, method: ${JSON.stringify(ep.method)}, path: ${JSON.stringify(ep.path)}${ep.multipart ? ", multipart: true" : ""}${ep.fields === undefined ? "" : `, bodyFields: ${JSON.stringify(ep.fields)}`}${ep.formUnavailable === true ? ", formUnavailable: true" : ""}${ep.sse === true ? ", sse: true" : ""}${ep.errorStatuses === undefined || ep.errorStatuses.length === 0 ? "" : `, errorStatuses: ${JSON.stringify(ep.errorStatuses)}`}${ep.rawErrorStatuses === undefined || ep.rawErrorStatuses.length === 0 ? "" : `, rawErrorStatuses: ${JSON.stringify(ep.rawErrorStatuses)}`} },`,
+        `    { key: ${JSON.stringify(ep.key)}, method: ${JSON.stringify(ep.method)}, path: ${JSON.stringify(ep.path)}${ep.multipart ? ", multipart: true" : ""}${ep.fields === undefined ? "" : `, bodyFields: ${JSON.stringify(ep.fields)}`}${ep.formUnavailable === true ? ", formUnavailable: true" : ""}${ep.socket === true ? ", socket: true" : ""}${ep.sse === true ? ", sse: true" : ""}${ep.errorStatuses === undefined || ep.errorStatuses.length === 0 ? "" : `, errorStatuses: ${JSON.stringify(ep.errorStatuses)}`}${ep.rawErrorStatuses === undefined || ep.rawErrorStatuses.length === 0 ? "" : `, rawErrorStatuses: ${JSON.stringify(ep.rawErrorStatuses)}`} },`,
     ),
     ...(csrfCookieName === undefined && validation === undefined
       ? ["  ], options);"]
@@ -101,6 +102,7 @@ export interface DiscoveryEndpoint {
   method: string;
   multipart: boolean;
   path: string;
+  socket: boolean;
   sse: boolean;
   fields?: Record<string, BodyFieldShape>;
   undescribedBody: boolean;
@@ -117,6 +119,7 @@ const DISCOVERY_ENTRY_FIELDS = [
   ["method", "string"],
   ["path", "string"],
   ["multipart", "boolean"],
+  ["socket", "boolean"],
   ["sse", "boolean"],
   ["undescribedBody", "boolean"],
 ] as const;
@@ -226,6 +229,7 @@ export function expectedClientSource(
       csrfCookieName: ep.csrfCookieName,
       ...(ep.fields === undefined ? {} : { fields: ep.fields }),
       ...(ep.undescribedBody ? { formUnavailable: true } : {}),
+      ...(ep.socket ? { socket: true } : {}),
       ...(ep.sse ? { sse: true } : {}),
       errorStatuses: ep.errorStatuses,
       rawErrorStatuses: ep.rawErrorStatuses,

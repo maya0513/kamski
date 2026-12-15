@@ -3,12 +3,16 @@ import {
   parsePath,
   type RawOutput,
   type Segment,
+  type SocketOutput,
   type SseErrorData,
   type SseEventOf,
   type SseOutput,
   type WithResponse,
 } from "@kamski-js/core";
-import type { Schema } from "@kamski-js/validation";
+import type { Infer, Schema } from "@kamski-js/validation";
+import type { ServerSocket } from "../socket.ts";
+
+export type { ServerSocket, SocketTransport } from "../socket.ts";
 import {
   assertParamsDeclaration,
   endpointContext,
@@ -33,15 +37,19 @@ import type { RateLimitDeclaration, RateLimitedErrors, RuntimeRateLimit } from "
 export {
   isMultipartBody,
   isRawOutput,
+  isSocketOutput,
   isSseOutput,
   isWithResponse,
   multipart,
   raw,
+  socket,
   sse,
   withResponse,
   type MultipartBody,
   type RawOutput,
   type ResponseExtras,
+  type SocketMessages,
+  type SocketOutput,
   type SseErrorData,
   type SseEventOf,
   type SseOptions,
@@ -151,6 +159,23 @@ export interface SseEndpointOptions<
   auth: "public" | { requires: R };
 }
 
+export interface SocketEndpointOptions<
+  S extends InputSpec,
+  Receive extends Schema<unknown>,
+  Send extends Schema<unknown>,
+  R extends readonly Requirement<unknown, never>[],
+> {
+  method: "GET";
+  path: string;
+  input?: S;
+  output: SocketOutput<Receive, Send>;
+  status?: never;
+  errors?: never;
+  responseHeaders?: never;
+  rateLimit?: never;
+  auth: "public" | { requires: R };
+}
+
 export type RuntimeAccess =
   | { kind: "public" }
   | { kind: "required"; requires: readonly Requirement<unknown, unknown>[] };
@@ -171,6 +196,12 @@ export interface EndpointInput {
 
 const endpointBrand: unique symbol = Symbol("kamski.backend.endpoint");
 
+export type EndpointHandler = (
+  input: EndpointInput & { socket?: ServerSocket<unknown, unknown> },
+  ctx: unknown,
+  resolved: readonly unknown[],
+) => unknown;
+
 export interface Endpoint<
   S extends InputSpec = InputSpec,
   O = unknown,
@@ -183,13 +214,13 @@ export interface Endpoint<
   readonly path: string;
   readonly segments: readonly Segment[];
   readonly input: RuntimeInputSpec;
-  readonly output: Schema<unknown> | RawOutput | SseOutput;
+  readonly output: Schema<unknown> | RawOutput | SocketOutput | SseOutput;
   readonly status: number;
   readonly errors: DeclaredResponses;
   readonly rateLimit: RuntimeRateLimit | undefined;
   readonly responseHeaders: NormalizedResponseHeaders;
   readonly access: RuntimeAccess;
-  handler(input: EndpointInput, ctx: unknown, resolved: readonly unknown[]): unknown;
+  readonly handler: EndpointHandler;
 }
 
 export {
@@ -229,6 +260,20 @@ export function defineEndpoint<
     resolved: ResolvedValues<R>,
   ) => AsyncIterable<SseEventOf<E>> | Promise<AsyncIterable<SseEventOf<E>>>,
 ): Endpoint<S, SseOutput<E, Err>>;
+export function defineEndpoint<
+  S extends InputSpec,
+  Receive extends Schema<unknown>,
+  Send extends Schema<unknown>,
+  Ctx,
+  const R extends readonly Requirement<unknown, Ctx>[],
+>(
+  options: SocketEndpointOptions<S, Receive, Send, R>,
+  handler: (
+    input: InputOf<S> & { socket: ServerSocket<Infer<Receive>, Infer<Send>> },
+    ctx: Readonly<Ctx>,
+    resolved: ResolvedValues<R>,
+  ) => void | Promise<void>,
+): Endpoint<S, SocketOutput<Receive, Send>>;
 export function defineEndpoint<
   S extends InputSpec,
   O,
@@ -275,6 +320,12 @@ export function defineEndpoint<
 export function defineEndpoint(
   options:
     | EndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[]>
+    | SocketEndpointOptions<
+        InputSpec,
+        Schema<unknown>,
+        Schema<unknown>,
+        readonly Requirement<unknown, never>[]
+      >
     | SseEndpointOptions<
         InputSpec,
         Record<string, Schema<unknown>>,
@@ -282,11 +333,7 @@ export function defineEndpoint(
       >,
   handler: (...args: never[]) => unknown,
 ): Endpoint {
-  const callHandler = handler as (
-    input: EndpointInput,
-    ctx: unknown,
-    resolved: readonly unknown[],
-  ) => unknown;
+  const callHandler = handler as Endpoint["handler"];
   assertDeclaration(options);
   const context = endpointContext(options.method, options.path);
   assertInputDeclarations(options, context);

@@ -28,6 +28,7 @@ import {
 } from "@kamski-js/core/internal";
 import { endpointContext, responseHeadersProblem } from "./declaration-checks.ts";
 import { invokeWithRateLimit } from "./rate-limit.ts";
+import { socketResponseFor } from "./socket-dispatch.ts";
 import { typedSseResponse, type SseEventValidationError } from "../sse.ts";
 
 import type { Issue, Result, Schema } from "@kamski-js/validation";
@@ -301,6 +302,13 @@ async function dispatchCore(
           notifyRequest(hooks, { ctx: options.ctx, snapshot: snapshotState.snapshot });
         }
         const declarations = declarationState(entry.endpoint);
+        const socketResponse = await socketResponseFor(entry, request, {
+          ctx: options.ctx,
+          ...(hooks === undefined ? {} : { hooks }),
+        });
+        if (socketResponse !== undefined) {
+          return { response: socketResponse, snapshot: snapshotState.snapshot };
+        }
         const dispatched = await runEndpoint(
           entry,
           {

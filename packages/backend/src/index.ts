@@ -4,6 +4,7 @@ export {
   multipart,
   raw,
   defineRequirement,
+  socket,
   sse,
   withResponse,
   type BodyFieldShape,
@@ -33,6 +34,11 @@ export {
   type ResponseExtras,
   type RuntimeAccess,
   type RuntimeInputSpec,
+  type ServerSocket,
+  type SocketEndpointOptions,
+  type SocketMessages,
+  type SocketOutput,
+  type SocketTransport,
   type SseEndpointOptions,
   type SseErrorData,
   type SseEventOf,
@@ -53,6 +59,11 @@ export {
   type RouteEntry,
   type Segment,
 } from "./endpoints/dispatch.ts";
+export {
+  dispatchSocket,
+  type SocketDispatchOptions,
+  type SocketDispatchResult,
+} from "./endpoints/socket-dispatch.ts";
 
 export type { DispatchHooks, RequestSnapshot, ResponseSnapshot } from "@kamski-js/core/internal";
 export {

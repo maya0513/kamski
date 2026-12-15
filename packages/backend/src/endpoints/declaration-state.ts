@@ -4,6 +4,7 @@ import type { Schema } from "@kamski-js/validation";
 import {
   isMultipartBody,
   isRawOutput,
+  isSocketOutput,
   isSseOutput,
   paramsDeclarationProblem,
   requirementDependenciesProblem,
@@ -18,7 +19,7 @@ export interface DeclarationState {
   bodyArrayKeys: ReadonlySet<string>;
   hasDeps: boolean;
   ok: boolean;
-  outputKind: "raw" | "schema" | "sse";
+  outputKind: "raw" | "schema" | "socket" | "sse";
   headerNames: readonly string[];
   outputSchema: Schema<unknown> | null;
   queryArrayKeys: ReadonlySet<string>;
@@ -45,7 +46,9 @@ export function declarationState(endpoint: Endpoint): DeclarationState {
   }
   let outputKind: DeclarationState["outputKind"] = "schema",
     outputSchema: Schema<unknown> | null = null;
-  if (isSseOutput(endpoint.output)) {
+  if (isSocketOutput(endpoint.output)) {
+    outputKind = "socket";
+  } else if (isSseOutput(endpoint.output)) {
     outputKind = "sse";
   } else if (isRawOutput(endpoint.output)) {
     outputKind = "raw";

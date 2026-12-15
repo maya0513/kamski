@@ -1,5 +1,11 @@
 import type { KamskiConfig } from "../config.ts";
-import type { DispatchHooks, HealthDeclaration, JobsDeclaration, Lifecycle } from "@kamski-js/core";
+import type {
+  DispatchHooks,
+  HealthDeclaration,
+  JobsDeclaration,
+  Lifecycle,
+  SocketTransport,
+} from "@kamski-js/core";
 import type { Middleware } from "./middleware.ts";
 import {
   applyMiddleware,
@@ -34,6 +40,7 @@ export interface RuntimeEntry {
     config: KamskiConfig,
   ): Promise<RuntimeRenderResult>;
   executeBackend(request: Request): Promise<Response | null>;
+  executeSocket?(request: Request, transport: SocketTransport): Promise<boolean>;
   getCtx?(): Promise<unknown>;
   middleware: Middleware | null;
   bindEnv?(env: unknown): void;

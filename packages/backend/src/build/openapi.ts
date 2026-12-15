@@ -2,6 +2,7 @@ import type { RouteEntry } from "../endpoints/route-entry.ts";
 import {
   isMultipartBody,
   isRawOutput,
+  isSocketOutput,
   isSseOutput,
   type SseOutput,
 } from "../endpoints/endpoint.ts";
@@ -136,6 +137,15 @@ function successParts(endpoint: RouteEntry["endpoint"], context: string): Declar
         contentType: "text/event-stream",
         description: statusDescription(endpoint.status),
         schema: sseEventsSchema(endpoint.output, context),
+      },
+    ];
+  }
+  if (isSocketOutput(endpoint.output)) {
+    return [
+      {
+        contentType: "application/json",
+        description: "WebSocket upgrade; messages follow the declared socket schemas",
+        schema: {},
       },
     ];
   }

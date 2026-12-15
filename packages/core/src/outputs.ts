@@ -173,3 +173,45 @@ export function isWithResponse(value: unknown): value is WithResponse<unknown> {
     (value as { [withResponseBrand]?: unknown })[withResponseBrand] === true
   );
 }
+
+const socketOutputBrand: unique symbol = Symbol("kamski.core.socketOutput");
+
+export interface SocketMessages<
+  Receive extends Schema<unknown> = Schema<unknown>,
+  Send extends Schema<unknown> = Schema<unknown>,
+> {
+  receive: Receive;
+  send: Send;
+}
+
+export interface SocketOutput<
+  Receive extends Schema<unknown> = Schema<unknown>,
+  Send extends Schema<unknown> = Schema<unknown>,
+> {
+  readonly [socketOutputBrand]: true;
+  readonly messages: SocketMessages<Receive, Send>;
+}
+
+export function socket<Receive extends Schema<unknown>, Send extends Schema<unknown>>(
+  messages: SocketMessages<Receive, Send>,
+): SocketOutput<Receive, Send> {
+  return Object.freeze({
+    [socketOutputBrand]: true as const,
+    messages: Object.freeze({ ...messages }),
+  });
+}
+
+export function isSocketOutput(value: unknown): value is SocketOutput {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as { [socketOutputBrand]?: unknown })[socketOutputBrand] === true
+  );
+}
+
+export interface SocketTransport {
+  send(text: string): void;
+  close(code?: number, reason?: string): void;
+  onMessage(listener: (text: string) => void): void;
+  onClose(listener: () => void): void;
+}

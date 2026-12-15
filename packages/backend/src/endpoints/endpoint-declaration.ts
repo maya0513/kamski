@@ -1,4 +1,4 @@
-import { isMultipartBody, isRawOutput, isSseOutput } from "@kamski-js/core";
+import { isMultipartBody, isRawOutput, isSocketOutput, isSseOutput } from "@kamski-js/core";
 import type { Schema } from "@kamski-js/validation";
 import {
   assertCoercePlacement,
@@ -12,7 +12,14 @@ import {
   describedSchema,
   requirementDependenciesProblem,
 } from "./declaration-checks.ts";
-import type { EndpointOptions, InputSpec, RuntimeAccess, SseEndpointOptions } from "./endpoint.ts";
+import type {
+  EndpointOptions,
+  InputSpec,
+  RuntimeAccess,
+  SocketEndpointOptions,
+  SocketOutput,
+  SseEndpointOptions,
+} from "./endpoint.ts";
 import type { DeclaredResponses, Requirement, ResponseHeadersDeclaration } from "./requirements.ts";
 import {
   assertRateLimitDeclaration,
@@ -38,10 +45,13 @@ export function assertDeclaration(options: unknown): void {
   const output = declared.output as { run?: unknown } | undefined;
   if (
     output === undefined ||
-    (typeof output.run !== "function" && !isRawOutput(output) && !isSseOutput(output))
+    (typeof output.run !== "function" &&
+      !isRawOutput(output) &&
+      !isSocketOutput(output) &&
+      !isSseOutput(output))
   ) {
     throw new TypeError(
-      `endpoint ${declared.method} ${declared.path} must declare an output schema, a raw output, or an sse output`,
+      `endpoint ${declared.method} ${declared.path} must declare an output schema, a raw output, an sse output, or a socket output`,
     );
   }
   const authValue: unknown = declared.auth;
@@ -66,6 +76,12 @@ export function assertDeclaration(options: unknown): void {
 export function assertInputDeclarations(
   options:
     | EndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[]>
+    | SocketEndpointOptions<
+        InputSpec,
+        Schema<unknown>,
+        Schema<unknown>,
+        readonly Requirement<unknown, never>[]
+      >
     | SseEndpointOptions<
         InputSpec,
         Record<string, Schema<unknown>>,
@@ -73,6 +89,11 @@ export function assertInputDeclarations(
       >,
   context: string,
 ): void {
+  if (isSocketOutput(options.output) && options.input?.body !== undefined) {
+    throw new TypeError(
+      `${context} declares a body input beside a socket output: a socket connection carries params, query, and headers, and messages carry the rest`,
+    );
+  }
   assertFilePlacement("params", options.input?.params?.description, context);
   if (options.input?.headers !== undefined) {
     assertHeadersDeclaration(options.input.headers, context);
@@ -90,6 +111,32 @@ export function assertInputDeclarations(
   }
 }
 
+function assertSocketDeclaration(args: {
+  method: string;
+  output: SocketOutput;
+  context: string;
+  declared: readonly unknown[];
+}): void {
+  const { context, declared, method } = args;
+  const { output } = args;
+  if (method !== "GET") {
+    throw new TypeError(
+      `${context} declares a socket output with method ${method}: a socket endpoint declares method "GET"`,
+    );
+  }
+  const { receive, send } = output.messages;
+  if (typeof receive.run !== "function" || typeof send.run !== "function") {
+    throw new TypeError(
+      `${context} declares a socket output without message schemas: declare socket({ receive, send }) with a schema for each direction`,
+    );
+  }
+  if (declared.some((value) => value !== undefined)) {
+    throw new TypeError(
+      `${context} declares status, errors, responseHeaders, or rateLimit beside a socket output: those belong to schema and raw outputs`,
+    );
+  }
+}
+
 export function assertOutputAndResponses(
   options:
     | EndpointOptions<
@@ -98,6 +145,12 @@ export function assertOutputAndResponses(
         readonly Requirement<unknown, never>[],
         DeclaredResponses,
         ResponseHeadersDeclaration
+      >
+    | SocketEndpointOptions<
+        InputSpec,
+        Schema<unknown>,
+        Schema<unknown>,
+        readonly Requirement<unknown, never>[]
       >
     | SseEndpointOptions<
         InputSpec,
@@ -118,7 +171,14 @@ export function assertOutputAndResponses(
       "rateLimit" in options ? options.rateLimit : undefined,
       context,
     );
-  if (isSseOutput(options.output)) {
+  if (isSocketOutput(options.output)) {
+    assertSocketDeclaration({
+      context,
+      declared: [declaredStatus, declaredErrors, declaredResponseHeaders, declaredRateLimit],
+      method: options.method,
+      output: options.output,
+    });
+  } else if (isSseOutput(options.output)) {
     assertSseDeclaration(options.output, options.method, context);
     if (
       declaredStatus !== undefined ||

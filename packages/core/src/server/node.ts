@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { clientIpFromHeaderValue, normalizeClientIp, setClientIp } from "../client-ip.ts";
 import { assertLifecycle, type Lifecycle } from "../lifecycle.ts";
+import { acceptWebSocket, type WebSocketTransport } from "./websocket.ts";
 
 export interface ServerHandle {
   port: number;
@@ -14,6 +15,7 @@ export interface ServerHandle {
 export type BackendServer = ServerHandle;
 
 export interface ListenOptions {
+  onUpgrade?(request: Request, transport: WebSocketTransport): Promise<boolean>;
   port?: number;
   host?: string;
   maxConnections?: number;
@@ -259,6 +261,26 @@ export async function listen(
   };
   const http: Server = createServer((req, res) => {
     void serve(req, res);
+  });
+  http.on("upgrade", (req, socket, head) => {
+    void (async (): Promise<void> => {
+      if (options?.onUpgrade === undefined || state.shuttingDown) {
+        socket.write("HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\n\r\n");
+        socket.destroy();
+        return;
+      }
+      const transport = acceptWebSocket(req, socket, head);
+      if (transport === null) {
+        return;
+      }
+      const request = await toFetchRequest(req, {
+        trustedClientIpHeader: options.trustedClientIpHeader,
+      });
+      const accepted = await options.onUpgrade(request, transport).catch(() => false);
+      if (!accepted) {
+        transport.close(1008, "rejected");
+      }
+    })();
   });
   http.headersTimeout = 60_000;
   http.keepAliveTimeout = 5000;

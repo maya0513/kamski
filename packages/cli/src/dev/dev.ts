@@ -12,6 +12,7 @@ import { prepareWorkDir, restoreCloudflareState } from "../server/cloudflare-fil
 import { buildPass } from "./dev-build.ts";
 import type { DevContext, DevServer, StartDevServerOptions } from "./dev-context.ts";
 import { createRequestHandler } from "./dev-http.ts";
+import { acceptWebSocket, toFetchRequest } from "@kamski-js/core/node";
 import {
   snapshotSources,
   validateConventionDirs,
@@ -325,6 +326,26 @@ export async function startDevServer(
     );
   }
   const http: Server = createServer(createRequestHandler(ctx));
+  http.on("upgrade", (req, socket, head) => {
+    if ((req.headers["sec-websocket-protocol"] ?? "").includes("vite-hmr")) {
+      return;
+    }
+    (async (): Promise<void> => {
+      const transport = acceptWebSocket(req, socket, head);
+      if (transport === null) {
+        return;
+      }
+      const state = "state" in ctx.status ? ctx.status.state : null;
+      const request = await toFetchRequest(req);
+      const accepted =
+        state?.module.executeSocket === undefined
+          ? false
+          : await state.module.executeSocket(request, transport).catch(() => false);
+      if (!accepted) {
+        transport.close(1008, "rejected");
+      }
+    })().catch(() => {});
+  });
   const framework = frameworkEntries();
   const { port, reloader } = await startListening({
     ctx,

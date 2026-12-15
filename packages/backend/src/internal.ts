@@ -2,6 +2,7 @@ export { bodyFieldShapes, hasUndescribedBody } from "./endpoints/declaration-che
 export { declaredFileBytes } from "./endpoints/file-bytes.ts";
 export {
   isMultipartBody,
+  isSocketOutput,
   isSseOutput,
   applyQueuedSetCookies,
   hasHookCallbacks,

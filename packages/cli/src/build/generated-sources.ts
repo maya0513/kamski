@@ -90,6 +90,9 @@ export function backendSource(args: {
       "export async function executeBackend(_request: Request): Promise<Response | null> {",
       "  return null;",
       "}",
+      "export async function executeSocket(): Promise<boolean> {",
+      "  return false;",
+      "}",
     ];
   }
   return [
@@ -117,6 +120,15 @@ export function backendSource(args: {
     "    ...(hooks === null ? {} : { hooks }),",
     "  });",
     "}",
+    "export async function executeSocket(request: Request, transport: SocketTransport): Promise<boolean> {",
+    "  ensurePageCacheStore();",
+    "  const result = await dispatchSocket(backendRoutes, request, {",
+    "    ctx: await ensureCtx(),",
+    "    transport,",
+    "    ...(hooks === null ? {} : { hooks }),",
+    "  });",
+    '  return result !== null && "accepted" in result;',
+    "}",
   ];
 }
 
@@ -127,7 +139,7 @@ export function discoveryEntrySource(
   const lines: string[] = [
     ...(endpointsFiles.length > 0
       ? [
-          'import { bodyFieldShapes, declaredCsrfCookieName, declaredErrorInfo, declaredFileBytes, hasUndescribedBody, isMultipartBody, isSseOutput } from "@kamski-js/backend/internal";',
+          'import { bodyFieldShapes, declaredCsrfCookieName, declaredErrorInfo, declaredFileBytes, hasUndescribedBody, isMultipartBody, isSocketOutput, isSseOutput } from "@kamski-js/backend/internal";',
         ]
       : []),
     ...endpointsFiles.map(
@@ -137,7 +149,7 @@ export function discoveryEntrySource(
   ];
   for (const [i, file] of endpointsFiles.entries()) {
     lines.push(
-      `  { csrfCookieName: declaredCsrfCookieName(endpoint${i}), declaredFileBytes: declaredFileBytes(endpoint${i}.input.body), ...declaredErrorInfo(endpoint${i}), fields: bodyFieldShapes(endpoint${i}.input.body), file: ${JSON.stringify(file)}, method: endpoint${i}.method, multipart: isMultipartBody(endpoint${i}.input.body), path: endpoint${i}.path, sse: isSseOutput(endpoint${i}.output), undescribedBody: hasUndescribedBody(endpoint${i}.input.body) },`,
+      `  { csrfCookieName: declaredCsrfCookieName(endpoint${i}), declaredFileBytes: declaredFileBytes(endpoint${i}.input.body), ...declaredErrorInfo(endpoint${i}), fields: bodyFieldShapes(endpoint${i}.input.body), file: ${JSON.stringify(file)}, method: endpoint${i}.method, multipart: isMultipartBody(endpoint${i}.input.body), path: endpoint${i}.path, socket: isSocketOutput(endpoint${i}.output), sse: isSseOutput(endpoint${i}.output), undescribedBody: hasUndescribedBody(endpoint${i}.input.body) },`,
     );
   }
   lines.push("];");

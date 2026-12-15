@@ -14,3 +14,4 @@ export {
   writeFileWithDirs,
   writeTrackedFile,
 } from "./write-file.ts";
+export { acceptWebSocket, type WebSocketTransport } from "./server/websocket.ts";

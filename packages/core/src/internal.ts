@@ -15,7 +15,13 @@ export {
   type ResponseSnapshot,
   type SnapshotState,
 } from "./hooks.ts";
-export { isMultipartBody, isRawOutput, isSseOutput, isWithResponse } from "./outputs.ts";
+export {
+  isMultipartBody,
+  isRawOutput,
+  isSocketOutput,
+  isSseOutput,
+  isWithResponse,
+} from "./outputs.ts";
 export { arrayFieldKeys, matchSegments, queryRecord, splitPath } from "./routing/match.ts";
 export {
   isSafeReturnPath,

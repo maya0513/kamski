@@ -52,11 +52,13 @@ export type { BodyFieldShape } from "./body-field-shape.ts";
 export {
   isMultipartBody,
   isRawOutput,
+  isSocketOutput,
   isSseOutput,
   isWithResponse,
   DECLARED_ERROR_HEADER,
   multipart,
   raw,
+  socket,
   sse,
   withResponse,
   type MultipartBody,
@@ -65,6 +67,9 @@ export {
   type SseErrorData,
   type SseEventOf,
   type SseOptions,
+  type SocketMessages,
+  type SocketOutput,
+  type SocketTransport,
   type SseOutput,
   type WithResponse,
 } from "./outputs.ts";

@@ -1,5 +1,6 @@
 import { definePage, AsyncBoundary, type LoadContext } from "@kamski-js/frontend";
 import BoardFeed from "../islands/BoardFeed.tsx";
+import EchoSocket from "../islands/EchoSocket.tsx";
 import CompactPanel from "../islands/CompactPanel.tsx";
 import DisplayNameForm from "../islands/DisplayNameForm.tsx";
 import NoticePanel from "../islands/NoticePanel.tsx";
@@ -113,6 +114,7 @@ export default function BoardPage(props: BoardProps) {
         {LegacySection}
       </AsyncBoundary>
       <BoardFeed />
+      <EchoSocket />
       <DisplayNameForm initialName={props.displayName} />
       <NoticePanel note="The north gate closes at 18:00 this week. Photograph the seal before you lock up." />
       <StaticNote note="The printed roster hangs by the gatehouse door." />
