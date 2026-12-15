@@ -1,29 +1,35 @@
 import { defineConfig } from "@mizchi/mutator";
 
-// 変異テストは常時ゲートでも CI でもなく、指示があったときにだけローカルで回す。
-// 既定の実行は差分スコープ（--since）か対象を絞った実行とし、全件実行は実行時間と
-// .mutator キャッシュ保持のコストのため、意図的な実験・節目に限る。
-// ビルド統括は原則対象外だが、無言で誤った保存先・変種を選ぶ
-// Page-cache-source と workers-variants、コンテンツ宣言検証と YAML 解析、
-// ブラウザ境界検査、生成ソース（shell を含む）、キャッシュヘッダー、sitemap opt-in は例外とする。
-// 並行度は 4 を既定とする。Mutator の既定（CPU数の半分）より抑え、負荷による
-// 判定汚染を避ける。
+// Mutation testing runs locally only when instructed, in diff scope by
+// default. The standing scope is code that can fail silently while returning
+// a plausible wrong answer. Concurrency stays at 4 to avoid load-contaminated
+// verdicts.
+
 export default defineConfig({
   concurrency: 4,
   include: [
+    "src/build/check-client.ts",
     "src/build/client-boundary.ts",
     "src/build/client-entry-sources.ts",
+    "src/build/client-module-check.ts",
     "src/build/content-collections.ts",
     "src/build/content-validate.ts",
+    "src/build/generated-imports.ts",
     "src/build/generated-sources.ts",
     "src/build/headers-file.ts",
+    "src/build/i18n-messages.ts",
     "src/build/image-pool.ts",
     "src/build/image-variants.ts",
+    "src/build/og-sources.ts",
     "src/build/page-cache-source.ts",
+    "src/build/plugin-outputs.ts",
+    "src/build/posix-path.ts",
+    "src/build/pwa-output.ts",
     "src/build/sitemap.ts",
     "src/build/workers-variants.ts",
     "src/build/yaml.ts",
     "src/dev/dev-module-rewrite.ts",
+    "src/dev/dev-paths.ts",
     "src/dev/dev-watch.ts",
   ],
 });
