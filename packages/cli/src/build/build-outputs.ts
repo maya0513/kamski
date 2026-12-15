@@ -24,6 +24,7 @@ import { pageCacheGenerationId } from "./page-cache-source.ts";
 import type { GeneratedPageMessages } from "./i18n-messages.ts";
 import { serverEntrySource } from "./server-entry.ts";
 
+import { pluginModuleSpecifier } from "./plugin-outputs.ts";
 import { renderSitemapXml, type SitemapAlternate } from "./sitemap.ts";
 import { writeOgImage } from "./og-output.ts";
 
@@ -223,9 +224,7 @@ export async function writeServerEntry(args: {
                   plugin.server.options === undefined
                     ? null
                     : JSON.stringify(plugin.server.options),
-                specifier: plugin.server.module.startsWith("./")
-                  ? join(args.root, plugin.server.module.slice(2))
-                  : plugin.server.module,
+                specifier: pluginModuleSpecifier(args.root, plugin.server.module),
               },
             ],
       ),

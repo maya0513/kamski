@@ -17,7 +17,7 @@ import {
   writeClientEntries,
 } from "../build/client-assets.ts";
 
-import { publicFilePathname, scanFiles } from "../build/build-helpers.ts";
+import { scanFiles } from "../build/build-helpers.ts";
 import { collectAppPluginOutputs, hasBuildPlugins } from "../build/plugin-outputs.ts";
 import { prepareBuildInputs } from "../build/prepare-build.ts";
 import { sitemapPlanForConfig } from "../build/sitemap.ts";
@@ -179,7 +179,6 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
             health: mod.health,
             pages: concretePages,
             publicFiles: await scanFiles(join(ctx.root, config.publicDir)),
-            publicPathname: (file) => publicFilePathname(file),
             reservedPages: [...concretePages, ...manifest.routes.map((route) => route.pattern)],
             root: ctx.root,
             workDir: ctx.workDir,

@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { writeFileWithDirs, writeTrackedFile } from "@kamski-js/core/node";
+import { publicFilePathname } from "./build-helpers.ts";
 import { quotedPath } from "./posix-path.ts";
 import {
   resolveBuildPlugin,
@@ -11,8 +12,6 @@ import {
 } from "@kamski-js/frontend/internal/build";
 import type { FrameworkAlias } from "./framework-paths.ts";
 import { buildServerBundle } from "./server-bundle.ts";
-
-export type PublicPathname = (file: string) => string;
 
 export interface PluginOutputFile {
   path: string;
@@ -159,7 +158,6 @@ export function pluginReservedPaths(args: {
   endpoints: readonly { method: string; path: string }[];
   healthPaths: readonly string[];
   publicFiles: readonly string[];
-  publicPathname: PublicPathname;
   site: string | undefined;
   openapiFile: string | undefined;
   writtenPaths: readonly string[];
@@ -183,7 +181,7 @@ export function pluginReservedPaths(args: {
     claim(path, `the health path ${path}`);
   }
   for (const file of args.publicFiles) {
-    claim(args.publicPathname(file), `the public file ${file}`);
+    claim(publicFilePathname(file), `the public file ${file}`);
   }
   if (args.site !== undefined) {
     claim("/sitemap.xml", "the generated sitemap");
@@ -208,7 +206,6 @@ export async function collectAppPluginOutputs(args: {
   endpoints: readonly { method: string; path: string }[];
   health: { livenessPath: string; readinessPath: string } | null | undefined;
   publicFiles: readonly string[];
-  publicPathname: PublicPathname;
   writtenPaths: readonly string[];
   cacheBust?: string | undefined;
 }): Promise<PluginOutputFile[]> {
@@ -242,7 +239,6 @@ export async function collectAppPluginOutputs(args: {
           : (args.config.openapi.file ?? "openapi.json"),
       pages: args.reservedPages,
       publicFiles: args.publicFiles,
-      publicPathname: args.publicPathname,
       site: args.config.site,
       writtenPaths: args.writtenPaths,
     }),

@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig } from "@kamski-js/frontend/internal";
-import { publicFilePathname } from "../src/build/build-helpers.ts";
 import { assertClientImport } from "../src/build/client-boundary.ts";
 import { writeServerEntry } from "../src/build/build-outputs.ts";
 import { frameworkAlias, frameworkEntries } from "../src/build/framework-paths.ts";
@@ -279,7 +278,6 @@ describe("plugin reserved paths", () => {
       openapiFile: "openapi.json",
       pages: context.pages,
       publicFiles: ["style.css", "about/index.html", "plain.html"],
-      publicPathname: (file) => publicFilePathname(file),
       site: context.site,
       writtenPaths: ["/robots.txt", "/about"],
     });
@@ -299,7 +297,6 @@ describe("plugin reserved paths", () => {
       openapiFile: undefined,
       pages: [],
       publicFiles: [],
-      publicPathname: (file) => `/${file}`,
       site: undefined,
       writtenPaths: [],
     });
@@ -317,7 +314,6 @@ describe("plugin reserved paths", () => {
       health: { livenessPath: "/healthz", readinessPath: "/readyz" },
       pages: context.pages,
       publicFiles: [],
-      publicPathname: (file) => `/${file}`,
       reservedPages: context.pages,
       root,
       workDir: join(root, ".kamski"),
@@ -332,7 +328,6 @@ describe("plugin reserved paths", () => {
       health: null,
       pages: [],
       publicFiles: [],
-      publicPathname: (file) => `/${file}`,
       reservedPages: [],
       root,
       workDir: join(root, ".kamski"),
