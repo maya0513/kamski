@@ -1,4 +1,4 @@
-import type { ResolvedI18nConfig } from "./config.ts";
+import { unknownLocaleError, type ResolvedI18nConfig } from "./config.ts";
 import {
   formatNodes,
   messageValue,
@@ -78,9 +78,7 @@ export function createTranslator(args: {
     t: (locale: string, key: string, values: MessageValues = {}): string => {
       const dictionary = dictionaries.get(locale);
       if (dictionary === undefined) {
-        throw new Error(
-          `kamski i18n: unknown locale ${JSON.stringify(locale)} (declared locales: ${config.locales.join(", ")})`,
-        );
+        throw unknownLocaleError(locale, config);
       }
       const source = dictionary[key];
       if (source !== undefined) {

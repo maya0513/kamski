@@ -169,11 +169,15 @@ export function localePrefix(locale: string, config: ResolvedI18nConfig): string
   return locale === config.defaultLocale && !config.prefixDefaultLocale ? "" : `/${locale}`;
 }
 
+export function unknownLocaleError(locale: string, config: ResolvedI18nConfig): Error {
+  return new Error(
+    `kamski i18n: unknown locale ${JSON.stringify(locale)} (declared locales: ${config.locales.join(", ")})`,
+  );
+}
+
 export function localizePath(path: string, locale: string, config: ResolvedI18nConfig): string {
   if (!config.locales.includes(locale)) {
-    throw new Error(
-      `kamski i18n: unknown locale ${JSON.stringify(locale)} (declared locales: ${config.locales.join(", ")})`,
-    );
+    throw unknownLocaleError(locale, config);
   }
   if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) {
     throw new Error(`kamski i18n: path must be an absolute path: ${JSON.stringify(path)}`);
