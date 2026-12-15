@@ -3,7 +3,18 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const packageNames = ["core", "backend", "frontend", "cli"];
+const packageNames = [
+  "validation",
+  "core",
+  "stores",
+  "content",
+  "i18n",
+  "images",
+  "backend",
+  "frontend",
+  "auth",
+  "cli",
+];
 
 function readVersion(packageName) {
   const manifest = JSON.parse(
@@ -22,7 +33,7 @@ if (rest.some((entry) => entry.version !== first.version)) {
   const detail = versions.map((entry) => `${entry.name} is ${entry.version}`).join(", ");
   console.error(
     `Package versions disagree: ${detail}. ` +
-      "All four packages must share one version to release.",
+      "All ten packages must share one version to release.",
   );
   process.exit(1);
 }

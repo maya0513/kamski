@@ -16,7 +16,7 @@ per-field errors from the endpoint's `ValidationError`. The desk reads
 each accepted photo's PNG or JPEG header itself (`server/image-info.ts`),
 records the dimensions and keeps the uploaded bytes, and serves a real
 JPEG thumbnail transformed at request time with `transformImage` from
-`@kamski-js/frontend/images` (`GET /api/thumbnail/[id]`, raw output
+`@kamski-js/images` (`GET /api/thumbnail/[id]`, raw output
 declared as JPEG or SVG); seed photos and the Workers variant answer with
 the SVG thumbnail card, and seed photos additionally go through the
 framework's build-time image variants (`images.widths` in

@@ -48,10 +48,16 @@ Explanations of the terms that appear in the comparison tables (comparison.md) a
 - **Session**: a mechanism for remembering, on the server side, that accesses are "a series by the same person", such as a logged-in state. Usually made from a combination of a cookie and a storage place on the server side.
 - **Bindings / env**: in Cloudflare Workers, the connection points for touching external services such as KV and D1 from a program. Passed via the `env` argument. In kamski the `env` reaches user code at exactly one point: on Workers, the generated entry hands it to `createCtx` in `kamski.server.ts` as its first argument. Pages, `load`, islands, and middleware never receive it. The adapter also reads the `ASSETS` binding from it for static file resolution.
 - **KV / D1 / R2**: Cloudflare's storage services. KV is simple key-value storage, D1 is a SQLite-family database, R2 is file storage. In kamski, sessions live in memory, SQLite, or D1, and the page cache lives in memory, SQLite, KV, or D1: KV's eventual consistency fits a cache of renders the app produces again on a miss.
-- **Backend**: in kamski, the backend package (`@kamski-js/backend`): endpoint declarations, dispatch, sessions and CSRF, SSE, OpenAPI generation, and the session stores.
-- **Frontend**: in kamski, the frontend package (`@kamski-js/frontend`): pages, islands, content collections, i18n, page caching, and images. The frontend and backend compose into one app, and each also works on its own.
-- **Core**: in kamski, the core package (`@kamski-js/core`): the shared parts both sides build on — the validator, routing path and matching, SQLite foundations, schema versioning, D1 types, output declarations, and dispatch hooks.
-- **CLI**: in kamski, the cli package (`@kamski-js/cli`): the `kamski` command, scaffolding, and build and dev orchestration. Dependencies point one way: cli → frontend / backend → core.
+- **Backend**: in kamski, the backend package (`@kamski-js/backend`): endpoint declarations, dispatch, SSE, and OpenAPI generation.
+- **Auth**: in kamski, the auth package (`@kamski-js/auth`): signed-cookie sessions, CSRF, and the login, OAuth, and passkey skeletons, composing backend endpoint declarations.
+- **Stores**: in kamski, the stores package (`@kamski-js/stores`): the session, rate-limit, page-cache, auth-state, and object store contracts with their memory, SQLite, D1, KV, R2, and file implementations.
+- **Frontend**: in kamski, the frontend package (`@kamski-js/frontend`): pages, islands, the serializer, and page caching. The frontend and backend compose into one app, and each also works on its own.
+- **Content**: in kamski, the content package (`@kamski-js/content`): content collection declarations and typed entry access.
+- **I18n**: in kamski, the i18n package (`@kamski-js/i18n`): locale configuration, localized paths, message dictionaries, and ICU formatting.
+- **Images**: in kamski, the images package (`@kamski-js/images`): image decoding, resizing, and encoding for PNG, JPEG, and WebP.
+- **Core**: in kamski, the core package (`@kamski-js/core`): the shared parts both sides build on — routing path and matching, D1 types, output declarations, and dispatch hooks.
+- **Validation**: in kamski, the validation package (`@kamski-js/validation`): the purpose-built validator both sides declare schemas with.
+- **CLI**: in kamski, the cli package (`@kamski-js/cli`): the `kamski` command, scaffolding, and build and dev orchestration. Dependencies point one way, from cli through the composing packages down to validation and images, which stand alone.
 
 ## Development and verification
 
