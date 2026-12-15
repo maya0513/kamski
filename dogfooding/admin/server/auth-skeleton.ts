@@ -1,5 +1,5 @@
 import { createMemoryAuthStateStore } from "@kamski-js/stores";
-import { defineOAuthEndpoints, definePasskeyEndpoints, type PasskeyChallenge, type PasskeyCredential } from "@kamski-js/backend";
+import { defineOAuthEndpoints, definePasskeyEndpoints, type PasskeyChallenge, type PasskeyCredential } from "@kamski-js/auth";
 import { v } from "@kamski-js/validation";
 import type { AppCtx } from "../kamski.server.ts";
 import { csrfRequirement, roleSchema, sessionRequirement } from "./auth.ts";

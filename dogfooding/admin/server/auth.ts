@@ -1,4 +1,4 @@
-import { defineRoleRequirement } from "@kamski-js/backend";
+import { defineRoleRequirement } from "@kamski-js/auth";
 import { v } from "@kamski-js/validation";
 import { sessions } from "./sessions.ts";
 

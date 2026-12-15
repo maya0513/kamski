@@ -80,12 +80,13 @@ describe("framework roots and module side effects", () => {
   it("derives the framework package roots from the alias", () => {
     const alias = frameworkAlias(frameworkEntries(), frameworkBackendPaths()),
       roots = frameworkRoots(alias);
-    expect(roots).toHaveLength(5);
+    expect(roots).toHaveLength(6);
     expect(roots.some((root) => root.endsWith(join("frontend", "src")))).toBe(true);
     expect(roots.some((root) => root.endsWith(join("core", "src")))).toBe(true);
     expect(roots.some((root) => root.endsWith(join("backend", "src")))).toBe(true);
     expect(roots.some((root) => root.endsWith(join("validation", "src")))).toBe(true);
     expect(roots.some((root) => root.endsWith(join("stores", "src")))).toBe(true);
+    expect(roots.some((root) => root.endsWith(join("auth", "src")))).toBe(true);
   });
   it("marks only framework modules as side-effect free", () => {
     const sideEffects = frameworkModuleSideEffects([

@@ -9,11 +9,5 @@ import { defineConfig } from "@mizchi/mutator";
 // 判定汚染を避ける。
 export default defineConfig({
   concurrency: 4,
-  include: [
-    "src/endpoints/**/*.ts",
-    "src/routing/**/*.ts",
-    "src/session.ts",
-    "src/session-cookies.ts",
-    "src/session-sliding.ts",
-  ],
+  include: ["src/endpoints/**/*.ts", "src/routing/**/*.ts"],
 });

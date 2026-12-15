@@ -53,7 +53,7 @@ const NODE_BUILTINS: ReadonlySet<string> = new Set([
 ]);
 
 const FORBIDDEN_SPECIFIERS: readonly RegExp[] = [
-  /^@kamski-js\/(?:backend|stores)(?:\/.*)?$/u,
+  /^@kamski-js\/(?:auth|backend|stores)(?:\/.*)?$/u,
   /^@kamski-js\/core\/node(?:\/.*)?$/u,
   /^@kamski-js\/validation\/internal(?:\/.*)?$/u,
   /^@kamski-js\/frontend\/(?:node|cloudflare|internal(?:\/(?!content$).*)?)$/u,
@@ -134,6 +134,7 @@ export function clientBoundaryOptions(
     backend = aliasReplacement(alias, "@kamski-js/backend"),
     frontendNode = aliasReplacement(alias, "@kamski-js/frontend/node"),
     stores = aliasReplacement(alias, "@kamski-js/stores"),
+    auth = aliasReplacement(alias, "@kamski-js/auth"),
     frontendInternal = aliasReplacement(alias, "@kamski-js/frontend/internal"),
     coreNode = aliasReplacement(alias, "@kamski-js/core/node"),
     internalContent = aliasReplacement(alias, "@kamski-js/frontend/internal/content");
@@ -145,6 +146,9 @@ export function clientBoundaryOptions(
   }
   if (stores !== null) {
     serverOnlyPaths.push(...variantPaths(dirname(stores)));
+  }
+  if (auth !== null) {
+    serverOnlyPaths.push(...variantPaths(dirname(auth)));
   }
   if (frontendInternal !== null) {
     const internalDir = join(dirname(frontendInternal), "internal");

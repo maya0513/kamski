@@ -11,6 +11,7 @@
     "typecheck": "pnpm run generate && tsc --noEmit"
   },
   "dependencies": {
+    "@kamski-js/auth": "workspace:*",
     "@kamski-js/backend": "workspace:*",
     "@kamski-js/stores": "workspace:*",
     "@kamski-js/validation": "workspace:*"

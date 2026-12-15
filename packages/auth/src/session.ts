@@ -1,4 +1,4 @@
-import type { Requirement } from "./endpoints/endpoint.ts";
+import type { Requirement } from "@kamski-js/backend";
 import { createSessionRequirements } from "./session-requirements.ts";
 import { isSafeReturnPath, queueResponseSetCookie, withReturnPath } from "@kamski-js/core/internal";
 import {

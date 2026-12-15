@@ -3,7 +3,7 @@ import { v } from "@kamski-js/validation";
 import { safeReturnPath } from "@kamski-js/core/internal";
 import { randomToken, sha256Base64Url } from "./auth-state.ts";
 import type { AuthStateStore } from "@kamski-js/stores";
-import { defineEndpoint, type Endpoint } from "./endpoints/endpoint.ts";
+import { defineEndpoint, type Endpoint } from "@kamski-js/backend";
 import type { SessionManager } from "./session.ts";
 
 export interface OAuthProvider {

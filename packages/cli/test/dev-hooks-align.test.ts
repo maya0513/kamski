@@ -1,7 +1,7 @@
 import type { Server } from "node:http";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
 import { createMemorySessionStore } from "@kamski-js/stores";
-import { createSessionManager } from "@kamski-js/backend";
+import { createSessionManager } from "@kamski-js/auth";
 import { h } from "preact";
 import {
   createRouter,

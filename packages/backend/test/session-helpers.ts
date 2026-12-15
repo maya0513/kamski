@@ -1,11 +1,10 @@
 import { createMemorySessionStore } from "@kamski-js/stores";
 import {
   createSessionManager,
-  defineEndpoint,
-  type Endpoint,
   type SessionManager,
   type SessionManagerOptions,
-} from "../src/index.ts";
+} from "@kamski-js/auth";
+import { defineEndpoint, type Endpoint } from "../src/index.ts";
 import { v } from "@kamski-js/validation";
 
 export interface SessionData {

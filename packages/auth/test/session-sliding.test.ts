@@ -1,13 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  createDispatcher,
-  createSessionManager,
-  defineEndpoint,
-  json,
-  type Endpoint,
-  type SessionManager,
-} from "../src/index.ts";
+import { createDispatcher, defineEndpoint, json, type Endpoint } from "@kamski-js/backend";
+import { createSessionManager, type SessionManager } from "../src/index.ts";
 import { createMemorySessionStore, type SessionStore } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
 import { takeQueuedSetCookies } from "@kamski-js/core/internal";

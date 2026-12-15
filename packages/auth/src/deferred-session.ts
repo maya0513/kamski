@@ -1,5 +1,12 @@
-import { defineDeferred, resolvePreviousSecrets, resolveSecret, type SecretSpec } from "./env.ts";
-import { defineRequirement, type Requirement } from "./endpoints/endpoint.ts";
+import {
+  defineDeferred,
+  resolvePreviousSecrets,
+  resolveSecret,
+  type SecretSpec,
+  defineRequirement,
+  type Requirement,
+} from "@kamski-js/backend";
+
 import { v } from "@kamski-js/validation";
 import { resolveSessionCookieOptions } from "./session-cookies.ts";
 import type { SessionStore } from "@kamski-js/stores";

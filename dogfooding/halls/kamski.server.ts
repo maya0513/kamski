@@ -1,5 +1,5 @@
 import { defineServer } from "@kamski-js/frontend";
-import type { SessionManager } from "@kamski-js/backend";
+import type { SessionManager } from "@kamski-js/auth";
 import { halls, seedBookings, users, type Booking, type Hall, type User } from "./server/data.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";
 

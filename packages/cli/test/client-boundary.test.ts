@@ -33,30 +33,21 @@ describe("assertClientImport", () => {
   });
 
   it("assertClientImport rejects server-only framework entry points", () => {
-    expect(() => {
-      check("@kamski-js/backend");
-    }).toThrow("server-only entry point");
-    expect(() => {
-      check("@kamski-js/backend/testing");
-    }).toThrow("server-only entry point");
-    expect(() => {
-      check("@kamski-js/core/node");
-    }).toThrow("server-only entry point");
-    expect(() => {
-      check("@kamski-js/stores");
-    }).toThrow("server-only entry point");
-    expect(() => {
-      check("@kamski-js/stores/sqlite");
-    }).toThrow("server-only entry point");
-    expect(() => {
-      check("@kamski-js/frontend/node");
-    }).toThrow("server-only entry point");
-    expect(() => {
-      check("@kamski-js/frontend/cloudflare");
-    }).toThrow("server-only entry point");
-    expect(() => {
-      check("@kamski-js/frontend/internal/build");
-    }).toThrow("server-only entry point");
+    for (const source of [
+      "@kamski-js/auth",
+      "@kamski-js/backend",
+      "@kamski-js/backend/testing",
+      "@kamski-js/core/node",
+      "@kamski-js/stores",
+      "@kamski-js/stores/sqlite",
+      "@kamski-js/frontend/node",
+      "@kamski-js/frontend/cloudflare",
+      "@kamski-js/frontend/internal/build",
+    ]) {
+      expect(() => {
+        check(source);
+      }).toThrow("server-only entry point");
+    }
   });
 
   it("allows browser entry points and ordinary packages", () => {
@@ -331,7 +322,12 @@ describe("resolved server-only paths", () => {
   });
 
   it("allows the internal content entry and browser framework entries", () => {
-    expect(derived.frameworkPaths).toEqual(["/fw/frontend", "/fw/backend", "/fw/stores", "/fw/core"]);
+    expect(derived.frameworkPaths).toEqual([
+      "/fw/frontend",
+      "/fw/backend",
+      "/fw/stores",
+      "/fw/core",
+    ]);
     expect(() => {
       checkDerived("/fw/frontend/src/internal/content.ts");
     }).not.toThrow();

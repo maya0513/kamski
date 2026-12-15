@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createDispatcher, json } from "../src/index.ts";
+import { createDispatcher, json } from "@kamski-js/backend";
 import { entryOf } from "./dispatch-helpers.ts";
 import {
   cookiePair,

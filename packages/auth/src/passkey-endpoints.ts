@@ -7,7 +7,7 @@ import {
   withResponse,
   type Endpoint,
   type Requirement,
-} from "./endpoints/endpoint.ts";
+} from "@kamski-js/backend";
 import {
   verifyPasskeyAssertion,
   verifyPasskeyRegistration,

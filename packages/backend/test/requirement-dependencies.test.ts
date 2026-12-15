@@ -33,6 +33,23 @@ describe("requirement dependency values", () => {
   });
 });
 
+describe("requirement options dependencies", () => {
+  it("declares dependencies through the options form", async () => {
+    const base = defineRequirement<number, unknown>("base", () => ({ ok: true, value: 7 })),
+      dependent = defineRequirement(
+        "dependent",
+        (_request, _ctx, [count]) => ({ ok: true as const, value: count + 1 }),
+        { deps: [base], openapi: { description: "Dependent." } },
+      );
+    expect(dependent.dependsOn).toEqual([base]);
+    expect(dependent.openapi).toEqual({ description: "Dependent." });
+    expect(await dependent.resolve(new Request("http://localhost/"), null, [7])).toEqual({
+      ok: true,
+      value: 8,
+    });
+  });
+});
+
 describe("requirement typing", () => {
   it("infers the dependency values in the dependent form, with no explicit type arguments", () => {
     const base = defineRequirement<number, unknown>("base", () => ({ ok: true, value: 1 })),

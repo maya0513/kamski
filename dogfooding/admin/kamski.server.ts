@@ -1,5 +1,6 @@
 import { defineServer, type DispatchHooks } from "@kamski-js/frontend";
-import { composeHooks, createMemoryLogger, createMemoryMetrics, createMemoryTracer, defineHealth, defineLifecycle, defineObservability, type MemoryLogger, type MemoryMetrics, type MemoryTracer, type JobQueue, type SessionManager } from "@kamski-js/backend";
+import { composeHooks, createMemoryLogger, createMemoryMetrics, createMemoryTracer, defineHealth, defineLifecycle, defineObservability, type MemoryLogger, type MemoryMetrics, type MemoryTracer, type JobQueue } from "@kamski-js/backend";
+import { type SessionManager } from "@kamski-js/auth";
 import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
 
 import type { AuditEntry } from "./server/audit.ts";

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createDispatcher, defineOAuthEndpoints } from "../src/index.ts";
+import { createDispatcher } from "@kamski-js/backend";
+import { defineOAuthEndpoints } from "../src/index.ts";
 import { createKvAuthStateStore } from "@kamski-js/stores/kv";
 import { createMemoryAuthStateStore } from "@kamski-js/stores";
 import { base64UrlDecode } from "../src/auth-state.ts";

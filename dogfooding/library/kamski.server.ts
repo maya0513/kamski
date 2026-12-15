@@ -1,6 +1,6 @@
 import { defineServer } from "@kamski-js/frontend";
 import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
-import { type SessionManager } from "@kamski-js/backend";
+import { type SessionManager } from "@kamski-js/auth";
 import { todayIso, type CirculationState } from "./server/circulation.ts";
 import { seedCirculation } from "./server/circulation-seed.ts";
 import { books, users, type Book, type User } from "./server/data.ts";

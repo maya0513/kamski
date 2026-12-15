@@ -1,27 +1,11 @@
 {
-  "12p7o9ea59z": {
-    "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:83:7 signCache.clear(); -> ;"
-  },
   "17s76tlrsuk": {
     "reason": "等価: 上限の事前判定を外しても、または等号を含めても、正確なバイト数の判定が同じ結果を返す（性能のみ）",
     "where": "src/endpoints/body.ts:177:7 upperBytes > maxBodyBytes -> true"
   },
-  "18ep6fbyocz": {
-    "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:82:9 signCache.size >= SIGN_CACHE_LIMIT -> true"
-  },
-  "18mf6hjlwm9": {
-    "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:76:31 { return cached; } -> {}"
-  },
   "18tb5mtyz1p": {
     "reason": "等価: セグメント署名は重複検出の等値比較にのみ使われる。マーカーの表記を変えても署名の分割（どの経路同士が等しいか）は保存されるため、検出結果は変わらない",
     "where": "src/routing/route-table.ts:28:10 segment.kind === \"rest\" -> segment.kind !== \"rest\""
-  },
-  "18w9lldu9rg": {
-    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/session-cookies.ts:22:21 /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$/u -> /^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$/"
   },
   "19ccdrvh2be": {
     "reason": "等価: 依存が無い requirement には空の依存値が渡り、条件の変異でも渡る内容は変わらない",
@@ -35,33 +19,9 @@
     "reason": "等価: rest は常に最終セグメントであり、後続のキー文字は | (124) で c (99) より大きいため、c: プレフィックスを消してもセグメント間の順序は変わらない",
     "where": "src/routing/route-table.ts:65:44 \"c:\" -> \"\""
   },
-  "1nxxlx0gedv": {
-    "reason": "等価: リクエスト単位の検証結果メモ化は性能のみのためのもので、再検証しても同じセッション ID か null を返す",
-    "where": "src/session-cookies.ts:112:9 pending === undefined -> true"
-  },
-  "1posbqkl3ma": {
-    "reason": "等価: パターンは ASCII の数字だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/session-sliding.ts:53:8 /^\\d+$/u -> /^\\d+$/"
-  },
-  "1qj40gjizlf": {
-    "reason": "等価: リクエスト単位の検証結果メモ化は性能のみのためのもので、再検証しても同じセッション ID か null を返す",
-    "where": "src/session-cookies.ts:114:7 verifiedIds.set(request, pending); -> ;"
-  },
-  "1qjkqev7rk5": {
-    "reason": "等価: ドットを含まないクッキー値は、早期 return を消しても末尾を除いた部分の署名との比較に進み、一致するには HMAC の固定点が必要で実質到達不能。結果は null のまま変わらない",
-    "where": "src/session-cookies.ts:103:9 dot === -1 -> false"
-  },
   "1tjcaac8jwb": {
     "reason": "等価: UTF-8 バイト長は文字列長以上であり、3 倍以下なら必ず上限以下になるため、早期判定は encode して数える本体の判定と常に一致する。content-length が欠落した場合は Number(null)=0 で上限を超えず、本体の判定に落ちても結果は同じ",
     "where": "src/endpoints/body.ts:39:24 { return false; } -> {}"
-  },
-  "1v2hkv6jsrl": {
-    "reason": "等価: dot が 0 のとき接頭辞は空文字列で数字判定に落ち、dot が -1 のときはどちらの条件でも真になるため、判定結果は変わらない",
-    "where": "src/session-sliding.ts:49:7 dot <= 0 -> false"
-  },
-  "20alo96rdxj": {
-    "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:85:5 signCache.set(payload, result); -> ;"
   },
   "20iq0dp5z9e": {
     "reason": "等価: mergeByOrder の二つのリストは互いに素なルート集合で order は一意であり、等号が成立することはない",
@@ -71,25 +31,9 @@
     "reason": "等価: 依存が無い requirement には空の依存値が渡り、条件の変異でも渡る内容は変わらない",
     "where": "src/endpoints/dispatch.ts:166:30 req.dependsOn.length > 0 -> true"
   },
-  "23mdrt0wmwv": {
-    "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:82:9 signCache.size >= SIGN_CACHE_LIMIT -> signCache.size > SIGN_CACHE_LIMIT"
-  },
-  "269a0jnuhf6": {
-    "reason": "等価: importKey の extractable フラグはクロージャ内の鍵にのみ作用し、鍵は外部に公開されない。署名結果は変わらず観測できない",
-    "where": "src/session-cookies.ts:70:7 false -> true"
-  },
   "26bffih225p": {
     "reason": "等価: header が null のとき Number(null) は 0 で、limit が非負なら 0 > limit は偽となり、本来の return false と一致する。header がある場合は条件自体が偽で変わらない",
     "where": "src/endpoints/body.ts:39:7 header === null -> false"
-  },
-  "2bu6xj3fxjx": {
-    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/session-cookies.ts:112:10 /^(?:\\d+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}… -> /^(?:\\d+\\.)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}…"
-  },
-  "2d5zue712zq": {
-    "reason": "等価: 署名者が1つでも複数用経路が同じ検証結果を返すため、観測できる結果は変わらない（性能のみ）",
-    "where": "src/session-cookies.ts:129:7 signers.length === 1 -> false"
   },
   "2elw39oqg3c": {
     "reason": "等価: snapshot の早期取得は副作用のない読み取りで、hooks が無い場合は使われないため観測できない",
@@ -99,56 +43,16 @@
     "reason": "等価: sortKey はメソッド・パス・ファイルを含み、重複は宣言時に弾かれるため等しいキーの組は存在しない。< と <= で並び替え結果は変わらない",
     "where": "src/routing/route-table.ts:100:38 sortKey(a) < sortKey(b) -> sortKey(a) <= sortKey(b)"
   },
-  "6z1neii8nh": {
-    "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:82:9 signCache.size >= SIGN_CACHE_LIMIT -> false"
-  },
   "81t3ue9tt1": {
     "reason": "等価: snapshot の早期取得は副作用のない読み取りで、hooks が無い場合は使われないため観測できない",
     "where": "src/endpoints/dispatch.ts:307:7 hooks !== undefined && (hooks.onRequest !== undefined || ho… -> true"
-  },
-  "8945iyayiw": {
-    "reason": "等価: eq が区間外を指す場合、切り出した名前には区切り文字が含まれ cookie 名（トークン）と一致し得ず、eq === end も起こらないため判定は変わらない",
-    "where": "src/session-cookies.ts:63:22 eq < end -> true"
-  },
-  "gahvz6nwot": {
-    "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:82:45 { signCache.clear(); } -> {}"
   },
   "gaojongih0": {
     "reason": "等価: 同一インスタンスの重複掲載は名前の重複として seenNames が必ず検出する。Requirement.name は readonly な通常プロパティで defineRequirement() が生成するため、同一インスタンスが別の名前で現れることはなく、seen による同一性判定は名前判定に包含される。seen.add を消しても判定結果は変わらない。前回全件実行での killed は無関係なテストの負荷時失敗による判定汚染で、単独再実行（--only）では Survived を確認した",
     "where": "src/endpoints/declaration-checks.ts:71:5 seen.add(req); -> ;"
   },
-  "gnobx88k1s": {
-    "reason": "等価: createdAt が 0 のセッションは上限がとうに過ぎており、この条件の真偽どちらでも失効として扱われる",
-    "where": "src/session-sliding.ts:57:45 createdAt > 0 -> createdAt >= 0"
-  },
-  "hs2pqmfw3t": {
-    "reason": "等価: ドットを含まないクッキー値は、早期 return を消しても末尾を除いた部分の署名との比較に進み、一致するには HMAC の固定点が必要で実質到達不能。結果は null のまま変わらない",
-    "where": "src/session-cookies.ts:103:21 { return null; } -> {}"
-  },
-  "ltjgf44h6m": {
-    "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
-    "where": "src/session-cookies.ts:82:9 signCache.size >= SIGN_CACHE_LIMIT -> signCache.size < SIGN_CACHE_LIMIT"
-  },
-  "pdjy9wk7bu": {
-    "reason": "等価: eq が区間外を指す場合、切り出した名前には区切り文字が含まれ cookie 名（トークン）と一致し得ず、eq === end も起こらないため判定は変わらない",
-    "where": "src/session-cookies.ts:63:22 eq < end -> eq <= end"
-  },
-  "t613h7hxm6": {
-    "reason": "等価: 署名者が1つでも複数用経路が同じ検証結果を返すため、観測できる結果は変わらない（性能のみ）",
-    "where": "src/session-cookies.ts:129:29 { return timingSafeEqual(presented, await signers[0](payloa… -> {}"
-  },
-  "wo2rhqgy3j": {
-    "reason": "等価: dot が 0 のとき接頭辞は空文字列で数字判定に落ち、dot が -1 のときはどちらの条件でも真になるため、判定結果は変わらない",
-    "where": "src/session-sliding.ts:49:7 dot <= 0 -> dot < 0"
-  },
   "ylwjf7m4hb": {
     "reason": "等価: 上限の事前判定を外しても、または等号を含めても、正確なバイト数の判定が同じ結果を返す（性能のみ）",
     "where": "src/endpoints/body.ts:177:7 upperBytes > maxBodyBytes -> upperBytes >= maxBodyBytes"
-  },
-  "zwcje9jxhb": {
-    "reason": "等価: createdAt が 0 のセッションは上限がとうに過ぎており、この条件の真偽どちらでも失効として扱われる",
-    "where": "src/session-sliding.ts:57:45 createdAt > 0 -> true"
   }
 }

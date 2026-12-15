@@ -1,5 +1,6 @@
 import { createD1SessionStore } from "@kamski-js/stores/d1";
-import { defineDeferredSessionManager, d1Binding, defineDeferredSessionStore } from "@kamski-js/backend";
+import { defineDeferredSessionManager, defineDeferredSessionStore } from "@kamski-js/auth";
+import { d1Binding } from "@kamski-js/backend";
 import { type SessionStore } from "@kamski-js/stores";
 import type { Role, User } from "./data.ts";
 import { sessionSecretSpec } from "./secrets.ts";

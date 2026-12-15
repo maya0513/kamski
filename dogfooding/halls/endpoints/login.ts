@@ -1,4 +1,4 @@
-import { defineLoginEndpoint } from "@kamski-js/backend";
+import { defineLoginEndpoint } from "@kamski-js/auth";
 import { v } from "@kamski-js/validation";
 import type { AppCtx } from "../kamski.server.ts";
 import { verifyUserPassword } from "../server/passwords.ts";

@@ -83,6 +83,7 @@
     "preact-render-to-string": "^6.8.4"
   },
   "devDependencies": {
+    "@kamski-js/auth": "workspace:*",
     "@kamski-js/backend": "workspace:*",
     "@mizchi/mutator": "^0.5.8",
     "@preact/signals": "^2.12.0",

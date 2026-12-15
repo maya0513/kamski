@@ -1,4 +1,4 @@
-import { defineDeferredSessionManager } from "@kamski-js/backend";
+import { defineDeferredSessionManager } from "@kamski-js/auth";
 import { type SessionStore } from "@kamski-js/stores";
 import { createSqliteSessionStore } from "@kamski-js/stores/sqlite";
 import { join } from "node:path";

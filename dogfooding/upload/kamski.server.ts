@@ -1,6 +1,7 @@
 import { defineServer } from "@kamski-js/frontend";
 import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
-import { type ObjectStore, type SessionManager } from "@kamski-js/backend";
+import { type ObjectStore } from "@kamski-js/backend";
+import { type SessionManager } from "@kamski-js/auth";
 import { seedPosts, users, type PhotoPost, type User } from "./server/data.ts";
 import { verifyCredentialPassword } from "./server/passwords.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";

@@ -4,8 +4,8 @@ import {
   defineRequirement,
   type Endpoint,
   type RouteEntry,
-  type SessionManager,
 } from "../src/index.ts";
+import type { SessionManager } from "@kamski-js/auth";
 import { v } from "@kamski-js/validation";
 import { entryOf } from "./dispatch-helpers.ts";
 import { manager, type SessionData } from "./session-helpers.ts";

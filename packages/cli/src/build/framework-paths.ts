@@ -72,6 +72,7 @@ export interface FrameworkEntries {
   internalContent: string;
   markdown: string;
   node: string;
+  auth: string;
   stores: string;
   storesD1: string;
   storesInternal: string;
@@ -120,6 +121,7 @@ export function frameworkEntries(start: string = import.meta.dirname): Framework
     internalContent: entryFile(here, ["internal", "content"]),
     markdown: entryFile(here, ["render", "markdown"]),
     node: entryFile(here, ["server", "node"]),
+    auth: packageEntryFile(start, "auth", "index"),
     stores: packageEntryFile(start, "stores", "index"),
     storesD1: packageEntryFile(start, "stores", "d1"),
     storesInternal: packageEntryFile(start, "stores", "internal"),
@@ -168,6 +170,7 @@ export function frameworkAlias(
     { find: /^@kamski-js\/stores\/r2$/u, replacement: framework.storesR2 },
     { find: /^@kamski-js\/stores\/node$/u, replacement: framework.storesNode },
     { find: /^@kamski-js\/stores$/u, replacement: framework.stores },
+    { find: /^@kamski-js\/auth$/u, replacement: framework.auth },
   ];
   if (backend !== null) {
     alias.push(

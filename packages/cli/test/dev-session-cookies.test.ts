@@ -1,6 +1,6 @@
 import type { Server } from "node:http";
 import { createMemorySessionStore } from "@kamski-js/stores";
-import { createSessionManager, type SessionManager } from "@kamski-js/backend";
+import { createSessionManager, type SessionManager } from "@kamski-js/auth";
 import { h } from "preact";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { renderPage, renderPageStream, type ServerEntryModule } from "@kamski-js/frontend/internal";

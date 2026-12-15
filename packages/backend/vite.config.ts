@@ -61,22 +61,6 @@ export default defineConfig({
       },
     },
     {
-      // セッション保存のメモリ実装と、Promise を返すだけの委譲は非同期の契約への同期実装である。
-      files: ["src/session.ts", "src/session-cookies.ts"],
-      rules: {
-        "require-await": "off",
-        "typescript/require-await": "off",
-        "unicorn/prefer-code-point": "off",
-      },
-    },
-    {
-      // 署名検証は Promise をそのまま返す委譲であり、async ラッパーを挟まない。
-      files: ["src/session-cookies.ts"],
-      rules: {
-        "typescript/promise-function-async": "off",
-      },
-    },
-    {
       files: ["src/endpoints/rate-limit.ts"],
       rules: {
         "require-await": "off",
@@ -118,31 +102,6 @@ export default defineConfig({
       },
     },
     {
-      // CBOR and WebAuthn authenticator data are byte formats, so bit operations and length-checked index assertions are the implementation. Endpoint schemas compose nested validator calls by declaration.
-      files: [
-        "src/cbor.ts",
-        "src/passkey.ts",
-        "src/passkey-endpoints.ts",
-        "src/oauth-endpoints.ts",
-        "src/auth-state.ts",
-        "test/oauth-passkey.test.ts",
-        "test/passkey-helpers.ts",
-        "test/oauth.test.ts",
-        "test/passkey-invalid.test.ts",
-      ],
-      rules: {
-        "no-bitwise": "off",
-        "typescript/no-unsafe-type-assertion": "off",
-        "typescript/non-nullable-type-assertion-style": "off",
-        "unicorn/max-nested-calls": "off",
-        "typescript/promise-function-async": "off",
-        "require-await": "off",
-        "typescript/require-await": "off",
-        "max-params": "off",
-        "unicorn/number-literal-case": "off",
-      },
-    },
-    {
       // 入力のないエンドポイントの呼び出し型が空になること自体を検証するテスト。
       files: ["test/endpoint.test.ts"],
       rules: {
@@ -165,7 +124,7 @@ export default defineConfig({
       // ベンチだけ scripts に無いためここで足す。
       bench: {
         command:
-          "node bench/body.bench.ts && node bench/dispatch.bench.ts && node bench/hooks.bench.ts && node bench/openapi.bench.ts && node bench/session.bench.ts && node bench/sse.bench.ts",
+          "node bench/body.bench.ts && node bench/dispatch.bench.ts && node bench/hooks.bench.ts && node bench/openapi.bench.ts && node bench/sse.bench.ts",
       },
     },
   },

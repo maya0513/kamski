@@ -190,6 +190,9 @@ importers:
 
   dogfooding/admin:
     dependencies:
+      '@kamski-js/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../../packages/backend
@@ -352,6 +355,9 @@ importers:
 
   dogfooding/halls:
     dependencies:
+      '@kamski-js/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../../packages/backend
@@ -463,6 +469,9 @@ importers:
 
   dogfooding/interop-openapi:
     dependencies:
+      '@kamski-js/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../../packages/backend
@@ -546,6 +555,9 @@ importers:
 
   dogfooding/library:
     dependencies:
+      '@kamski-js/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../../packages/backend
@@ -598,6 +610,9 @@ importers:
 
   dogfooding/live:
     dependencies:
+      '@kamski-js/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../../packages/backend
@@ -650,6 +665,9 @@ importers:
 
   dogfooding/shop:
     dependencies:
+      '@kamski-js/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../../packages/backend
@@ -705,6 +723,9 @@ importers:
 
   dogfooding/upload:
     dependencies:
+      '@kamski-js/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../../packages/backend
@@ -755,8 +776,11 @@ importers:
         specifier: ^4.173.1
         version: 4.173.1(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/browser@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
 
-  packages/backend:
+  packages/auth:
     dependencies:
+      '@kamski-js/backend':
+        specifier: workspace:*
+        version: link:../backend
       '@kamski-js/core':
         specifier: workspace:*
         version: link:../core
@@ -792,11 +816,54 @@ importers:
         specifier: ^1.10.0
         version: 1.10.0(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/browser@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(oxlint-tsgolint@7.0.2009)(playwright@1.66.0)(typescript@7.0.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)(yaml@2.9.1)
 
+  packages/backend:
+    dependencies:
+      '@kamski-js/core':
+        specifier: workspace:*
+        version: link:../core
+      '@kamski-js/stores':
+        specifier: workspace:*
+        version: link:../stores
+      '@kamski-js/validation':
+        specifier: workspace:*
+        version: link:../validation
+    devDependencies:
+      '@kamski-js/auth':
+        specifier: workspace:*
+        version: link:../auth
+      '@mizchi/mutator':
+        specifier: ^0.5.8
+        version: 0.5.8(@playwright/test@1.66.0)(@vitest/browser-preview@5.1.2)(@vitest/browser@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
+      '@total-typescript/ts-reset':
+        specifier: ^0.6.1
+        version: 0.6.1
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      '@vitest/coverage-v8':
+        specifier: ^5.1.2
+        version: 5.1.2(@vitest/browser-preview@5.1.2)(@vitest/browser@5.1.2)(@vitest/ui@5.1.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
+      mitata:
+        specifier: ^1.0.34
+        version: 1.0.34
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vite-plus:
+        specifier: ^1.10.0
+        version: 1.10.0(@types/node@26.6.12)(@vitest/browser-preview@5.1.2)(@vitest/browser@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(happy-dom@21.0.4)(jiti@2.7.0)(oxlint-tsgolint@7.0.2009)(playwright@1.66.0)(typescript@7.0.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)(yaml@2.9.1)
+
   packages/cli:
     dependencies:
       '@babel/core':
         specifier: ^8.1.5
         version: 8.1.5
+      '@kamski-js/auth':
+        specifier: workspace:*
+        version: link:../auth
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../backend
@@ -911,6 +978,9 @@ importers:
         specifier: ^6.8.4
         version: 6.8.4(preact@11.3.0)
     devDependencies:
+      '@kamski-js/auth':
+        specifier: workspace:*
+        version: link:../auth
       '@kamski-js/backend':
         specifier: workspace:*
         version: link:../backend

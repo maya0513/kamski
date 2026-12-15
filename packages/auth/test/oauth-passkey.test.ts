@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
+import { createDispatcher, defineRequirement } from "@kamski-js/backend";
 import {
-  createDispatcher,
   definePasskeyEndpoints,
-  defineRequirement,
   verifyPasskeyAssertion,
   verifyPasskeyRegistration,
 } from "../src/index.ts";

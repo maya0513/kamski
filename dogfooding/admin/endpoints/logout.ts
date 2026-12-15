@@ -1,4 +1,4 @@
-import { defineLogoutEndpoint } from "@kamski-js/backend";
+import { defineLogoutEndpoint } from "@kamski-js/auth";
 import { recordAudit } from "../server/audit.ts";
 import { csrfRequirement, sessionRequirement } from "../server/auth.ts";
 import type { AppCtx } from "../kamski.server.ts";

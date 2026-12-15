@@ -1,5 +1,6 @@
 import { createMemorySessionStore } from "@kamski-js/stores";
-import { defineDeferredSessionManager, lookupEnv, resolveSecret } from "@kamski-js/backend";
+import { defineDeferredSessionManager } from "@kamski-js/auth";
+import { lookupEnv, resolveSecret } from "@kamski-js/backend";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sessionSecretSpec } from "../server/secrets.ts";
 import { createCtx } from "../kamski.server.ts";

@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@kamski-js/auth": "workspace:*",
     "@kamski-js/backend": "workspace:*",
     "@kamski-js/core": "workspace:*",
     "@kamski-js/frontend": "workspace:*",

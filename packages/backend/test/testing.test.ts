@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createMemoryRateLimitStore, createMemorySessionStore } from "@kamski-js/stores";
-import {
-  createSessionManager,
-  defineEndpoint,
-  multipart,
-  raw,
-  withResponse,
-  type Endpoint,
-  type SessionManager,
-} from "../src/index.ts";
+import { createSessionManager, type SessionManager } from "@kamski-js/auth";
+import { defineEndpoint, multipart, raw, withResponse, type Endpoint } from "../src/index.ts";
 import { v } from "@kamski-js/validation";
 import { createTestClient } from "../src/testing.ts";
 

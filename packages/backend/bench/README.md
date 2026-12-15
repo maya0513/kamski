@@ -3,7 +3,6 @@
 Run with `node bench/<name>.bench.ts`. The runner is mitata.
 
 - **dispatch** — every request to an endpoint passes through the static dispatch table lookup and the gate (access check → requirement → validation → handler → response check). The cases use a 15-row table: the 6 target rows plus 9 dummies of different shapes (to make the scanning cost realistic). One target carries heavy validation (nested body with an array of 50 items, params, and a coerced query)
-- **session** — looks at the addition of signed-cookie verification and of a dispatch composing the session/CSRF requirements. To match real requests, the bench builds a new Request each time (so as not to break the premise that the signature verification memoization is effective only for repetitions within the same request)
 - **body** — looks at the cost of body reading (JSON including the size check, multipart). A larger body is used to see that the size check does not become a re-encoding of the whole body
 - **hooks** — looks at the observation hooks' addition in three stages: unregistered, empty, and registered
 - **openapi** — looks at the cost of build-time OpenAPI generation (not a runtime path)

@@ -8,8 +8,11 @@ import {
   type InputOf,
   type InputSpec,
   type Requirement,
-} from "./endpoints/endpoint.ts";
-import type { RateLimitKey, RateLimitKeyInfo, RateLimitedErrors } from "./endpoints/rate-limit.ts";
+  type RateLimitKey,
+  type RateLimitKeyInfo,
+  type RateLimitedErrors,
+} from "@kamski-js/backend";
+
 import type { RateLimitStore } from "@kamski-js/stores";
 import type { SessionContext, SessionManager } from "./session.ts";
 
