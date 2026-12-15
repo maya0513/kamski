@@ -21,7 +21,7 @@
   },
   "169w357sw0l": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
-    "where": "src/build/generated-sources.ts:173:47 /[^A-Za-z0-9]/gu -> /[^A-Za-z0-9]/g"
+    "where": "src/build/generated-sources.ts:185:47 /[^A-Za-z0-9]/gu -> /[^A-Za-z0-9]/g"
   },
   "16y3fi6i3d3": {
     "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
@@ -29,7 +29,7 @@
   },
   "186eav6vfd2": {
     "reason": "等価: 参照先 id 集合は決定的に再計算でき、キャッシュの有無や再計算の頻度は検査結果を変えない（性能のみ）",
-    "where": "src/build/content-collections.ts:285:13 targetIds === undefined -> true"
+    "where": "src/build/content-collections.ts:289:13 targetIds === undefined -> true"
   },
   "19nuy6oeo93": {
     "reason": "等価: splice の削除件数は末尾までの件数に切り詰められるため、found.length - start でも found.length + start でも union 区間全体が置き換わる",
@@ -93,7 +93,7 @@
   },
   "1ntz0v2md5g": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/build/content-collections.ts:38:28 /^[A-Za-z0-9][A-Za-z0-9._-]*$/u -> /^[A-Za-z0-9][A-Za-z0-9._-]*$/"
+    "where": "src/build/content-collections.ts:42:28 /^[A-Za-z0-9][A-Za-z0-9._-]*$/u -> /^[A-Za-z0-9][A-Za-z0-9._-]*$/"
   },
   "1o0xci6d7p3": {
     "reason": "等価: 行末の CR は stripComment の trimEnd と値側の trim で除かれるため、CR 除去の変異は解析結果を変えない",
@@ -101,7 +101,7 @@
   },
   "1pcyoar0r0e": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無は観測できない",
-    "where": "src/build/image-variants.ts:83:21 await generateVariants({ decoded, file: task.file, format: … -> generateVariants({ decoded, file: task.file, format: task.f…"
+    "where": "src/build/image-variants.ts:87:21 await generateVariants({ decoded, file: task.file, format: … -> generateVariants({ decoded, file: task.file, format: task.f…"
   },
   "1qp6lzeydhh": {
     "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",
@@ -117,7 +117,7 @@
   },
   "1wmkzj5hc6d": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
-    "where": "src/build/generated-sources.ts:173:120 /[^A-Za-z0-9]/gu -> /[^A-Za-z0-9]/g"
+    "where": "src/build/generated-sources.ts:185:120 /[^A-Za-z0-9]/gu -> /[^A-Za-z0-9]/g"
   },
   "1ws59w64tyd": {
     "reason": "等価: 単一引用符の二重化は引用符の開閉の偶奇を変えず、# がコメントになるかどうかは元の判定と同じになる",
@@ -137,11 +137,11 @@
   },
   "1zox7lhjfd9": {
     "reason": "等価: 参照先が無いとき条件を外しても空の参照先列を走査するだけで、検査結果は同じである",
-    "where": "src/build/content-collections.ts:272:9 targetNames.length > 0 -> true"
+    "where": "src/build/content-collections.ts:276:9 targetNames.length > 0 -> true"
   },
   "21f87la771h": {
     "reason": "等価: 生成コード内のコメント文字列であり、実行時の振る舞いに影響しない",
-    "where": "src/build/generated-sources.ts:228:5 \"// 集約は routeModule を通す。load と getStaticPaths はアプリの Ctx で型検… -> \"\""
+    "where": "src/build/generated-sources.ts:240:5 \"// 集約は routeModule を通す。load と getStaticPaths はアプリの Ctx で型検… -> \"\""
   },
   "22o7n8q63ll": {
     "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
@@ -181,7 +181,7 @@
   },
   "2dz4fts7dig": {
     "reason": "等価: 参照先 id 集合は決定的に再計算でき、キャッシュの有無や再計算の頻度は検査結果を変えない（性能のみ）",
-    "where": "src/build/content-collections.ts:287:11 targetIdsByName.set(targetName, targetIds); -> ;"
+    "where": "src/build/content-collections.ts:291:11 targetIdsByName.set(targetName, targetIds); -> ;"
   },
   "2f03kahu1yl": {
     "reason": "等価: @kamski-js を含まないパスでは後段のパターンも一致しないため、早期 return の変異は観測できない",
@@ -221,7 +221,7 @@
   },
   "48t98b840w": {
     "reason": "等価: 参照先が無いとき条件を外しても空の参照先列を走査するだけで、検査結果は同じである",
-    "where": "src/build/content-collections.ts:272:9 targetNames.length > 0 -> targetNames.length >= 0"
+    "where": "src/build/content-collections.ts:276:9 targetNames.length > 0 -> targetNames.length >= 0"
   },
   "6ir2n5cc5u": {
     "reason": "等価: 解決済み Promise への遅れた通知は結果を変えず、worker はプール終了時に破棄されるため、リスナー除去の有無は観測できない",

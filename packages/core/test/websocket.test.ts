@@ -162,14 +162,14 @@ describe("websocket transport edges", () => {
   it("closes on unmasked, oversized, and close frames and reads the head buffer", () => {
     const unmasked = fakeSocket();
     acceptWebSocket(request("key"), unmasked.socket, Buffer.alloc(0));
-    unmasked.emit("data", Buffer.from([0x81, 0x02, 0x68, 0x69]));
+    unmasked.emit("data", Buffer.from([129, 2, 104, 105]));
     expect(unmasked.ended()).toBe(true);
 
     const oversized = fakeSocket();
     acceptWebSocket(request("key"), oversized.socket, Buffer.alloc(0));
     const header = Buffer.alloc(10);
-    header[0] = 0x81;
-    header[1] = 0xff;
+    header[0] = 129;
+    header[1] = 255;
     header.writeBigUInt64BE(2_000_000n, 2);
     oversized.emit("data", header);
     expect(oversized.ended()).toBe(true);
@@ -195,15 +195,15 @@ describe("websocket transport edges", () => {
 
     const partial = fakeSocket();
     acceptWebSocket(request("key"), partial.socket, Buffer.alloc(0));
-    partial.emit("data", Buffer.from([0x81]));
+    partial.emit("data", Buffer.from([129]));
     expect(partial.ended()).toBe(false);
     const second = fakeSocket();
     acceptWebSocket(request("key"), second.socket, Buffer.alloc(0));
-    second.emit("data", Buffer.from([0x81, 0xfe, 0x00]));
+    second.emit("data", Buffer.from([129, 254, 0]));
     expect(second.ended()).toBe(false);
     const third = fakeSocket();
     acceptWebSocket(request("key"), third.socket, Buffer.alloc(0));
-    third.emit("data", Buffer.from([0x81, 0xff, 0x00, 0x00]));
+    third.emit("data", Buffer.from([129, 255, 0, 0]));
     expect(third.ended()).toBe(false);
     const fourth = fakeSocket();
     acceptWebSocket(request("key"), fourth.socket, Buffer.alloc(0));
