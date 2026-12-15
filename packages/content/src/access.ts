@@ -6,7 +6,7 @@ import type {
   Reference,
 } from "./declare.ts";
 import { isRecord, unknownKeyOf } from "@kamski-js/core/internal";
-import { searchEntries } from "./search.ts";
+import { searchEntries, type SearchResult } from "./search.ts";
 
 interface RuntimeEntry {
   readonly id: string;
@@ -117,29 +117,6 @@ export interface ContentAccessOptions {
   searchFields?: Readonly<Record<string, readonly string[]>>;
 }
 
-function searchInCollection(args: {
-  name: string;
-  query: string;
-  locale: string | undefined;
-  options: ContentAccessOptions | undefined;
-  entriesOf(name: string): readonly RuntimeEntry[];
-  effectiveLocale(locale: string | undefined): string | undefined;
-  localizedNames: ReadonlySet<string>;
-}): readonly { entry: RuntimeEntry; score: number }[] {
-  const fields = args.options?.searchFields?.[args.name];
-  if (fields === undefined) {
-    throw new Error(
-      `kamski content: collection "${args.name}" declares no search fields: declare search: ["title", "body"] in its collection definition to search it`,
-    );
-  }
-  const wanted = args.effectiveLocale(args.locale);
-  const pool =
-    wanted === undefined || !args.localizedNames.has(args.name)
-      ? args.entriesOf(args.name)
-      : args.entriesOf(args.name).filter((entry) => entry.locale === wanted);
-  return searchEntries(pool, args.query, fields);
-}
-
 export function createContentAccess<Defs extends CollectionsDefinition>(
   data: unknown,
   options?: ContentAccessOptions,
@@ -214,6 +191,16 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
     }
     return undefined;
   };
+  const typedEntries = <Name extends CollectionNameOf<Defs>>(
+    entries: readonly RuntimeEntry[],
+  ): readonly CollectionEntry<Defs, Name>[] => entries as readonly CollectionEntry<Defs, Name>[];
+  const typedSearch = <Name extends CollectionNameOf<Defs>>(
+    results: readonly SearchResult<RuntimeEntry>[],
+  ): readonly SearchResult<CollectionEntry<Defs, Name>>[] =>
+    results as unknown as readonly SearchResult<CollectionEntry<Defs, Name>>[];
+  const typedEntry = <Name extends CollectionNameOf<Defs>>(
+    entry: RuntimeEntry | undefined,
+  ): CollectionEntry<Defs, Name> | undefined => entry as CollectionEntry<Defs, Name> | undefined;
   return {
     getCollection<Name extends CollectionNameOf<Defs>>(
       name: Name,
@@ -222,12 +209,12 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
       const entries = entriesOf(name);
       const wanted = effectiveLocale(locale);
       if (wanted === undefined || !localizedNames.has(name)) {
-        return entries as readonly CollectionEntry<Defs, Name>[];
+        return typedEntries<Name>(entries);
       }
       const cacheKey = `${name}\0${wanted}`;
       const cached = localizedCollections.get(cacheKey);
       if (cached !== undefined) {
-        return cached as readonly CollectionEntry<Defs, Name>[];
+        return typedEntries<Name>(cached);
       }
       const selected = entries.filter((entry) => entry.locale === wanted);
       let result: readonly RuntimeEntry[] = Object.freeze(selected);
@@ -243,29 +230,32 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
         );
       }
       localizedCollections.set(cacheKey, result);
-      return result as readonly CollectionEntry<Defs, Name>[];
+      return typedEntries<Name>(result);
     },
     getEntry<Name extends CollectionNameOf<Defs>>(
       name: Name,
       id: string,
       locale?: string,
     ): CollectionEntry<Defs, Name> | undefined {
-      return findEntry(name, id, locale) as CollectionEntry<Defs, Name> | undefined;
+      return typedEntry<Name>(findEntry(name, id, locale));
     },
     searchCollection<Name extends CollectionNameOf<Defs>>(
       name: Name,
       query: string,
       locale?: string,
-    ): readonly { entry: CollectionEntry<Defs, Name>; score: number }[] {
-      return searchInCollection({
-        effectiveLocale,
-        entriesOf,
-        locale,
-        localizedNames,
-        name,
-        options,
-        query,
-      }) as unknown as readonly { entry: CollectionEntry<Defs, Name>; score: number }[];
+    ): readonly SearchResult<CollectionEntry<Defs, Name>>[] {
+      const fields = options?.searchFields?.[name];
+      if (fields === undefined) {
+        throw new Error(
+          `kamski content: collection "${name}" declares no search fields: declare search: ["title", "body"] in its collection definition to search it`,
+        );
+      }
+      const wanted = effectiveLocale(locale),
+        pool =
+          wanted === undefined || !localizedNames.has(name)
+            ? entriesOf(name)
+            : entriesOf(name).filter((entry) => entry.locale === wanted);
+      return typedSearch<Name>(searchEntries(pool, query, fields));
     },
     resolveReference<Name extends CollectionNameOf<Defs>>(
       reference: Reference<Name>,
@@ -286,7 +276,7 @@ export function createContentAccess<Defs extends CollectionsDefinition>(
           `kamski content: reference to collection "${reference.collection}" id ${JSON.stringify(reference.id)} has no entry`,
         );
       }
-      return entry as CollectionEntry<Defs, Name>;
+      return typedEntry<Name>(entry) as CollectionEntry<Defs, Name>;
     },
   };
 }

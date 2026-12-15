@@ -1,5 +1,6 @@
 import { makeSchema, validationMessage, type Schema } from "@kamski-js/validation";
 import { isRecord, normalizeRelativePath, unknownKeyOf } from "@kamski-js/core/internal";
+import type { SearchResult } from "./search.ts";
 
 export type CollectionType = "content" | "data";
 
@@ -29,22 +30,17 @@ export interface Reference<Name extends string = string> {
   readonly id: string;
 }
 
-export interface ContentEntry<Name extends string, Data> {
-  readonly id: string;
-  readonly locale?: string;
-  readonly collection: Name;
-  readonly data: Data;
-  readonly draft?: true;
-  readonly body: string;
-  readonly html: string;
-}
-
 export interface DataEntry<Name extends string, Data> {
   readonly id: string;
   readonly locale?: string;
   readonly collection: Name;
   readonly data: Data;
   readonly draft?: true;
+}
+
+export interface ContentEntry<Name extends string, Data> extends DataEntry<Name, Data> {
+  readonly body: string;
+  readonly html: string;
 }
 
 export type CollectionNameOf<Defs extends CollectionsDefinition> = keyof Defs & string;
@@ -77,7 +73,7 @@ export interface ContentAccess<Defs extends CollectionsDefinition> {
     name: Name,
     query: string,
     locale?: string,
-  ): readonly { entry: CollectionEntry<Defs, Name>; score: number }[];
+  ): readonly SearchResult<CollectionEntry<Defs, Name>>[];
 }
 
 const NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/u;
@@ -184,14 +180,7 @@ export function defineCollection<Type extends CollectionType, S>(definition: {
   search?: readonly string[];
 }): CollectionDefinition<Type, S> {
   const checked = assertCollectionDefinition("collection", definition);
-  return {
-    type: definition.type,
-    dir: checked.dir,
-    schema: definition.schema,
-    ...(checked.localized === true ? { localized: true } : {}),
-    ...(checked.draft === undefined ? {} : { draft: checked.draft }),
-    ...(checked.search === undefined ? {} : { search: checked.search }),
-  };
+  return { ...checked, schema: definition.schema, type: definition.type };
 }
 
 export function assertCollectionsDeclaration(value: unknown): CollectionsDefinition {
