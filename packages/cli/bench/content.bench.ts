@@ -45,6 +45,30 @@ const generated = {
   })),
 };
 const access = createContentAccess<typeof collections>(generated);
+const localizedAccess = createContentAccess<typeof collections>(
+  {
+    posts: Array.from({ length: 1000 }, (_, i) => ({
+      collection: "posts",
+      data: {
+        author: { collection: "authors", id: `author-${i % 50}` },
+        date: "2026-12-12",
+        tags: ["bench"],
+        title: `Post ${i}`,
+      },
+      id: `post-${String(Math.floor(i / 2)).padStart(4, "0")}`,
+      locale: i % 2 === 0 ? "en" : "ja",
+    })),
+  },
+  { defaultLocale: "en", locales: ["en", "ja"] },
+);
+localizedAccess.getCollection("posts", "ja");
+const shortBodies = Array.from(
+  { length: 200 },
+  (_, i) => `# Post ${i}\n\nA short paragraph of bench prose for post ${i}.\n`,
+);
+for (const shortBody of shortBodies) {
+  renderMarkdown(shortBody);
+}
 const collected = {
   authors: generated.authors,
   posts: generated.posts,
@@ -82,6 +106,20 @@ group("content collections", () => {
   bench("getEntry miss", () => access.getEntry("posts", "post-9999"));
   bench("resolveReference", () =>
     access.resolveReference({ collection: "authors", id: "author-7" }));
+  bench("getCollection localized selection (1000 entries, cached)", () =>
+    localizedAccess.getCollection("posts", "ja"));
+  let shortRenderCount = 0;
+  bench("renderMarkdown 200 distinct short posts (uncached)", () => {
+    shortRenderCount += 1;
+    for (const shortBody of shortBodies) {
+      renderMarkdown(`${shortBody}\n${shortRenderCount}`);
+    }
+  });
+  bench("renderMarkdown 200 distinct short posts (cached)", () => {
+    for (const shortBody of shortBodies) {
+      renderMarkdown(shortBody);
+    }
+  });
   bench("parseFrontmatter (typical post)", () => parseFrontmatter(frontmatterSource, "post.md"));
   bench("parseFrontmatter (large body)", () => parseFrontmatter(largeFrontmatterSource, "post.md"));
   bench("renderMarkdown (typical post, cached)", () => renderMarkdown(body));

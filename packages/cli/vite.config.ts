@@ -122,7 +122,7 @@ export default defineConfig({
       check: { command: "vp check" },
       test: { command: "vp test --coverage" },
       bench: {
-        command: "node bench/content.bench.ts",
+        command: "node bench/boundary.bench.ts && node bench/content.bench.ts",
       },
     },
   },
