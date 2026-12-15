@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 import type { KamskiConfig } from "@kamski-js/frontend/internal";
 import {
@@ -35,15 +36,15 @@ vi.mock("node:fs", () => ({
 
 vi.mock("node:fs/promises", () => ({
   mkdir: async (...args: unknown[]): Promise<void> => {
-    fsState.calls.push(["mkdir", ...args]);
-    await fsState.wait(`mkdir:${String(args[0])}`);
+    fsState.calls.push(["mkdir", String(args[0]).split("\\").join("/"), ...args.slice(1)]);
+    await fsState.wait(`mkdir:${String(args[0]).split("\\").join("/")}`);
   },
   readdir: async (dir: string): Promise<{ isDirectory(): boolean; name: string }[] | string[]> => {
     await Promise.resolve();
-    if (dir.endsWith("/variant-checks")) {
+    if (dir.split("\\").join("/").endsWith("/variant-checks")) {
       return [];
     }
-    if (dir.endsWith("/lib")) {
+    if (dir.split("\\").join("/").endsWith("/lib")) {
       return [
         { isDirectory: (): boolean => false, name: "kernel.ts" },
         { isDirectory: (): boolean => false, name: "kernel.workers.ts" },
@@ -61,8 +62,8 @@ vi.mock("node:fs/promises", () => ({
     await Promise.resolve();
   },
   writeFile: async (...args: unknown[]): Promise<void> => {
-    fsState.calls.push(["writeFile", ...args]);
-    await fsState.wait(`writeFile:${String(args[0])}`);
+    fsState.calls.push(["writeFile", String(args[0]).split("\\").join("/"), ...args.slice(1)]);
+    await fsState.wait(`writeFile:${String(args[0]).split("\\").join("/")}`);
   },
 }));
 
@@ -110,9 +111,9 @@ describe("workers variant file writing", () => {
     release("mkdir:/work/internal/variant-checks");
     await expect(preparing).resolves.toEqual([
       {
-        base: "/app/lib/kernel.ts",
+        base: join("/app", "lib/kernel.ts"),
         baseRelative: "lib/kernel.ts",
-        variant: "/app/lib/kernel.workers.ts",
+        variant: join("/app", "lib/kernel.workers.ts"),
         variantRelative: "lib/kernel.workers.ts",
       },
     ]);
@@ -138,7 +139,7 @@ describe("workers variant file writing", () => {
     release("writeFile:/work/internal/entry-server.workers.tsx");
     await expectPending(building);
     expect(built).toHaveLength(1);
-    expect(built[0]?.[0]).toBe("/work/internal/entry-server.workers.tsx");
+    expect(built[0]?.[0]).toBe(join("/work", "internal/entry-server.workers.tsx"));
     expect(built[0]?.[2]).toBe(false);
     releaseBuild(undefined);
     await expect(building).resolves.toEqual(["entry-server.workers.js"]);
