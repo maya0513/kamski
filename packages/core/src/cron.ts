@@ -156,5 +156,7 @@ export function nextCronTime(expression: string, from: Date): Date {
       candidate.setUTCMonth(candidate.getUTCMonth() + 1);
     }
   }
-  throw new TypeError(`cron expression ${JSON.stringify(expression)} never matches`);
+  throw new TypeError(
+    `cron expression ${JSON.stringify(expression)} never matches a date: check the day-of-month and month fields`,
+  );
 }

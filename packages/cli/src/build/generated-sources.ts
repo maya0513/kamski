@@ -297,7 +297,7 @@ export function middlewareLines(hasMiddleware: boolean, hasPlugins = false): str
   }
   return [
     'if (typeof middlewareFn !== "function") {',
-    '  throw new Error("middleware file must default-export a function");',
+    '  throw new Error("middleware file must default-export the result of defineMiddleware((request, next) => ...)");',
     "}",
     `${hasPlugins ? "const" : "export const"} ${target}: Middleware | null = middlewareFn;`,
   ];

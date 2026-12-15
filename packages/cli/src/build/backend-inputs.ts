@@ -22,7 +22,7 @@ export async function collectBackendInputs(
     backend = endpointsFiles.length > 0 ? frameworkBackendPaths(here) : null;
   if (endpointsFiles.length > 0 && backend === null) {
     throw new Error(
-      "endpoints require @kamski-js/backend, but the backend package could not be located",
+      "the app declares endpoints and @kamski-js/backend is not installed: install @kamski-js/backend, or remove the endpoints directory",
     );
   }
   const serverFilePath = join(root, config.serverFile);

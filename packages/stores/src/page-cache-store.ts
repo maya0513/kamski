@@ -32,10 +32,10 @@ export class PageCache<T> {
     sizeOf: (value: T) => number = defaultSizeOf,
   ) {
     if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
-      throw new TypeError("maxEntries must be a positive integer");
+      throw new TypeError("page cache store maxEntries must be a positive integer");
     }
     if (!Number.isInteger(maxBytes) || maxBytes <= 0) {
-      throw new TypeError("maxBytes must be a positive integer");
+      throw new TypeError("page cache store maxBytes must be a positive integer");
     }
     this.maxEntries = maxEntries;
     this.maxBytes = maxBytes;

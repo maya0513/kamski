@@ -319,7 +319,9 @@ export function createSseStream(): SseStream {
     response: new Response(stream, { headers: sseHeaders() }),
     send: (event: SseEvent): void => {
       if (closed || controller === null) {
-        throw new Error("cannot send to a closed SSE stream");
+        throw new Error(
+          "the SSE stream is closed: send events before close() and stop sending after it",
+        );
       }
       controller.enqueue(encoder.encode(formatSseEvent(event)));
     },

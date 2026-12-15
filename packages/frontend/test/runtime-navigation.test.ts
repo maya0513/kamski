@@ -136,6 +136,8 @@ describe("createRuntimeHandler error and method handling", () => {
     expect(res.status).toBe(500);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toBeInstanceOf(TypeError);
-    expect((errors[0] as TypeError).message).toBe("middleware must return a Response");
+    expect((errors[0] as TypeError).message).toBe(
+      "middleware must return a Response: return next() or a Response of its own",
+    );
   });
 });

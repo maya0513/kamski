@@ -45,7 +45,7 @@ describe("passkey invalid shapes", () => {
           attestationObject: encode(new Map([["authData", new Uint8Array(10)]])),
         },
       }),
-    ).rejects.toThrow("too short");
+    ).rejects.toThrow("must be at least 37 bytes");
     await expect(
       verifyPasskeyRegistration({
         challenge: "challenge-1",
@@ -72,7 +72,7 @@ describe("passkey invalid shapes", () => {
           clientDataJSON: base64UrlEncode(clientData("webauthn.get", "challenge-1")),
         },
       }),
-    ).rejects.toThrow("client data type must be webauthn.create");
+    ).rejects.toThrow('client data type must be "webauthn.create"');
   });
 });
 
@@ -191,7 +191,7 @@ describe("passkey attested data", () => {
         policy,
         response: { ...base, attestationObject: shortAttested },
       }),
-    ).rejects.toThrow("attested credential data is too short");
+    ).rejects.toThrow("attested credential data must be at least 55 bytes");
   });
 });
 

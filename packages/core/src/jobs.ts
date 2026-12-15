@@ -305,7 +305,9 @@ export function createMemoryJobQueue<Ctx>(options: {
       }
       const { delayMs, id } = assertEnqueueOptions(enqueueOptions);
       if (pending.length >= maxPending) {
-        throw new Error(`job queue is full (${maxPending} pending jobs)`);
+        throw new Error(
+          `job queue is full with ${maxPending} pending jobs: enqueue later, or raise maxPending`,
+        );
       }
       pending.push({ attempt: 1, id, name, payload, runAt: Date.now() + delayMs });
       pump();

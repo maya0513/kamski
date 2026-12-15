@@ -127,11 +127,15 @@ function isNumberList(value: unknown): boolean {
 
 export function assertDiscoveryModule(value: unknown): DiscoveryModule {
   if (typeof value !== "object" || value === null) {
-    throw new Error("kamski endpoint discovery produced an invalid module");
+    throw new Error(
+      "kamski endpoint discovery must produce a module object: the generated discovery entry does not match this version of the framework, so rebuild the app",
+    );
   }
   const list: unknown = (value as { endpointList?: unknown }).endpointList;
   if (!Array.isArray(list)) {
-    throw new TypeError("kamski endpoint discovery produced an invalid endpoint list");
+    throw new TypeError(
+      "kamski endpoint discovery must produce an endpoint list: the generated discovery entry does not match this version of the framework, so rebuild the app",
+    );
   }
   for (const item of list) {
     if (
@@ -143,7 +147,9 @@ export function assertDiscoveryModule(value: unknown): DiscoveryModule {
       !isNumberList(Reflect.get(item, "errorStatuses")) ||
       !isNumberList(Reflect.get(item, "rawErrorStatuses"))
     ) {
-      throw new Error("kamski endpoint discovery produced an invalid endpoint entry");
+      throw new Error(
+        "kamski endpoint discovery entries must carry key, method, and path strings: the generated discovery entry does not match this version of the framework, so rebuild the app",
+      );
     }
   }
   return value as DiscoveryModule;

@@ -37,7 +37,11 @@ async function runWorkerTask<R>(worker: Worker, task: unknown): Promise<R> {
     };
     const onExit = (code: number): void => {
       cleanup();
-      rejectPromise(new Error(`image worker exited with code ${code} before answering`));
+      rejectPromise(
+        new Error(
+          `image worker exited with code ${code} before answering: the image transformation did not complete, so run the build again`,
+        ),
+      );
     };
     const cleanup = (): void => {
       worker.off("message", onMessage);

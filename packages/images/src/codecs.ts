@@ -83,7 +83,9 @@ function ensureImageData(): void {
     public readonly height: number;
     public constructor(data: Uint8ClampedArray, width: number, height: number) {
       if (data.length !== width * height * 4) {
-        throw new RangeError("ImageData data length does not match width * height * 4");
+        throw new RangeError(
+          `ImageData data length must be width * height * 4 (${width * height * 4}): received ${data.length}`,
+        );
       }
       this.data = data;
       this.width = width;

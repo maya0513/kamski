@@ -220,7 +220,7 @@ describe("build plugin contributions", () => {
         },
         undefined,
       ),
-    ).rejects.toThrow('plugin "x" build module failed: Error: boom');
+    ).rejects.toThrow('plugin "x" build module failed: boom');
   });
 
   it("rejects output paths the framework owns or cannot serve as files", () => {
@@ -320,6 +320,6 @@ describe("server plugin contributions", () => {
         },
         undefined,
       ),
-    ).toThrow('plugin "x" server module failed: Error: boom');
+    ).toThrow('plugin "x" server module failed: boom');
   });
 });

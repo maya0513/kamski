@@ -20,26 +20,26 @@ describe("parsePattern", () => {
     ]);
   });
   it("rejects patterns without a leading slash", () => {
-    expect(() => parsePattern("blog")).toThrow("must start with /");
+    expect(() => parsePattern("blog")).toThrow('must start with "/"');
   });
   it("rejects invalid param names", () => {
-    expect(() => parsePattern("/[1bad]")).toThrow("invalid param name");
-    expect(() => parsePattern("/[...]")).toThrow("invalid param name");
-    expect(() => parsePattern("/[id!]")).toThrow("invalid param name");
-    expect(() => parsePattern("/[id x]")).toThrow("invalid param name");
+    expect(() => parsePattern("/[1bad]")).toThrow("must start with a letter or underscore");
+    expect(() => parsePattern("/[...]")).toThrow("must start with a letter or underscore");
+    expect(() => parsePattern("/[id!]")).toThrow("must start with a letter or underscore");
+    expect(() => parsePattern("/[id x]")).toThrow("must start with a letter or underscore");
   });
   it("rejects rest segments that are not last", () => {
-    expect(() => parsePattern("/[...rest]/more")).toThrow("must be last");
+    expect(() => parsePattern("/[...rest]/more")).toThrow("must be the last segment");
   });
   it("rejects duplicate param names", () => {
-    expect(() => parsePattern("/[id]/[id]")).toThrow("duplicate param name");
-    expect(() => parsePattern("/[id]/[...id]")).toThrow("duplicate param name");
+    expect(() => parsePattern("/[id]/[id]")).toThrow("appears more than once");
+    expect(() => parsePattern("/[id]/[...id]")).toThrow("appears more than once");
   });
   it("rejects malformed segments", () => {
-    expect(() => parsePattern("/foo[bar]")).toThrow("malformed segment");
-    expect(() => parsePattern("/abc]")).toThrow("malformed segment");
-    expect(() => parsePattern("/[abc")).toThrow("malformed segment");
-    expect(() => parsePattern("/[...abc")).toThrow("malformed segment");
+    expect(() => parsePattern("/foo[bar]")).toThrow("is malformed");
+    expect(() => parsePattern("/abc]")).toThrow("is malformed");
+    expect(() => parsePattern("/[abc")).toThrow("is malformed");
+    expect(() => parsePattern("/[...abc")).toThrow("is malformed");
   });
 });
 

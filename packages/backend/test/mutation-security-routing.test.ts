@@ -50,13 +50,17 @@ describe("mutation security validation", () => {
 
   it("validates schema option boundaries and messages exactly", () => {
     expect(() => v.string({ minLength: 0, maxLength: 0 })).not.toThrow();
-    expect(() => v.string({ minLength: -1 })).toThrow("v.string minLength must be a non-negative integer");
+    expect(() => v.string({ minLength: -1 })).toThrow(
+      "v.string minLength must be a non-negative integer",
+    );
     expect(() => v.string({ maxLength: -1 })).toThrow("maxLength must be a non-negative integer");
     expect(() => v.string({ maxLength: 1, minLength: 2 })).toThrow(
       "v.string minLength must not exceed maxLength",
     );
     expect(() => v.number({ max: 1, min: 1 })).not.toThrow();
-    expect(() => v.number({ min: Number.POSITIVE_INFINITY })).toThrow("v.number min must be finite");
+    expect(() => v.number({ min: Number.POSITIVE_INFINITY })).toThrow(
+      "v.number min must be finite",
+    );
     expect(() => v.number({ max: Number.NaN })).toThrow("max must be finite");
     expect(() => v.number({ max: 1, min: 2 })).toThrow("v.number min must not exceed max");
     expect(() => v.literal(Number.POSITIVE_INFINITY)).toThrow("v.literal number must be finite");

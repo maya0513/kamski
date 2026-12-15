@@ -49,7 +49,9 @@ export function readPayload(root: ParentNode): IslandPayloadEntry[] {
   }
   return parsed.map((entry, index) => {
     if (!isPayloadEntry(entry)) {
-      throw new TypeError(`invalid kamski payload entry at index ${index}`);
+      throw new TypeError(
+        `kamski payload entry at index ${index} must carry name, src, trigger, and props: the page HTML does not match this version of the framework, so rebuild the app`,
+      );
     }
     return entry;
   });

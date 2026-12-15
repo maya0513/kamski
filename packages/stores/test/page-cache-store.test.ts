@@ -216,7 +216,7 @@ describe("createSqlitePageCacheStore persistence", () => {
       .run("one", "page_cache");
     db2.close();
     expect(() => createSqlitePageCacheStore({ path: temp.path })).toThrow(
-      'kamski sqlite schema "page_cache" has an unreadable version: one',
+      'kamski sqlite schema "page_cache" version must be a non-negative integer',
     );
     rmSync(join(temp.path, ".."), { force: true, recursive: true });
   });

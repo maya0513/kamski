@@ -154,15 +154,21 @@ export async function fetchNavigationHtml(url: string): Promise<string> {
     headers: { "x-kamski-navigation": "1" },
   });
   if (!response.ok) {
-    throw new Error(`navigation fetch failed: ${response.status}`);
+    throw new Error(
+      `navigation fetch answered status ${response.status}: the target page did not render, so navigation falls back to a document load`,
+    );
   }
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().startsWith("text/html")) {
-    throw new Error("navigation fetch did not return HTML");
+    throw new Error(
+      "navigation fetch did not return HTML: the target answered with a non-HTML content type, so navigation falls back to a document load",
+    );
   }
   const finalUrl = new URL(response.url || url, globalThis.location.href);
   if (finalUrl.origin !== globalThis.location.origin) {
-    throw new Error("navigation fetch left the origin");
+    throw new Error(
+      "navigation fetch redirected to another origin: swap navigation stays on this origin, so navigation falls back to a document load",
+    );
   }
   return response.text();
 }

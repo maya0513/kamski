@@ -28,7 +28,9 @@ export function assertDeclaration(options: unknown): void {
   }
   const declared = options as Record<string, unknown>;
   if (typeof declared.method !== "string" || !METHODS.has(declared.method)) {
-    throw new TypeError(`endpoint method is invalid: ${String(declared.method)}`);
+    throw new TypeError(
+      `endpoint method must be one of ${[...METHODS].join(", ")}: received ${typeof declared.method === "string" ? JSON.stringify(declared.method) : typeof declared.method}`,
+    );
   }
   if (typeof declared.path !== "string") {
     throw new TypeError("endpoint path must be a string");

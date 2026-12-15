@@ -52,7 +52,7 @@ function toLines(source: string, file: string): YamlLine[] {
     if (withoutCr.trim() !== "") {
       const indentText = withoutCr.slice(0, withoutCr.search(/[^ ]|$/u));
       if (withoutCr.charAt(indentText.length) === "\t") {
-        throw yamlError(file, lineNo, "tabs are not supported for indentation");
+        throw yamlError(file, lineNo, "indentation must use spaces: tabs are not supported");
       }
       const text = stripComment(withoutCr.slice(indentText.length));
       if (text !== "") {
@@ -76,13 +76,17 @@ function parseScalar(token: string, file: string, lineNo: number): unknown {
   if (token.startsWith('"')) {
     const parsed = parseJsonStringToken(token);
     if (typeof parsed !== "string") {
-      throw yamlError(file, lineNo, `invalid double-quoted string: ${token}`);
+      throw yamlError(
+        file,
+        lineNo,
+        "the double-quoted string is not closed or carries an invalid escape",
+      );
     }
     return parsed;
   }
   if (token.startsWith("'")) {
     if (token.length < 2 || !token.endsWith("'")) {
-      throw yamlError(file, lineNo, `invalid single-quoted string: ${token}`);
+      throw yamlError(file, lineNo, "the single-quoted string is not closed");
     }
     return token.slice(1, -1).replaceAll("''", "'");
   }
@@ -107,7 +111,7 @@ function parseScalar(token: string, file: string, lineNo: number): unknown {
     return Number(token);
   }
   if (token.includes(": ")) {
-    throw yamlError(file, lineNo, `plain scalars must not contain ": ": quote the value: ${token}`);
+    throw yamlError(file, lineNo, 'plain scalars must not contain ": ": quote the value');
   }
   return token;
 }
@@ -132,7 +136,7 @@ function splitKey(
   }
   const after = text.slice(colon + 1);
   if (after !== "" && !after.startsWith(" ")) {
-    throw yamlError(file, lineNo, `expected a space after ":" in "${text}"`);
+    throw yamlError(file, lineNo, 'expected a space after ":" in "key: value"');
   }
   return { key, rest: after.trim() };
 }
@@ -156,7 +160,11 @@ function parseBlock(args: {
   }
   const next = parser.lines[start + 1];
   if (next !== undefined && next.indent >= indent) {
-    throw yamlError(parser.file, next.lineNo, "a scalar document is a single line");
+    throw yamlError(
+      parser.file,
+      next.lineNo,
+      "a scalar document is a single line: remove the extra lines, or write a mapping",
+    );
   }
   return { value: parseScalar(first.text, parser.file, first.lineNo), next: start + 1 };
 }
@@ -167,21 +175,33 @@ function parseMapping(parser: Parser, start: number, indent: number): ParsedBloc
   let line = parser.lines[i];
   while (line !== undefined && line.indent >= indent) {
     if (line.indent > indent) {
-      throw yamlError(parser.file, line.lineNo, "unexpected indentation");
+      throw yamlError(
+        parser.file,
+        line.lineNo,
+        "indentation does not match the surrounding block: align this line with its siblings",
+      );
     }
     const entry = splitKey(line.text, parser.file, line.lineNo);
     if (entry === null) {
-      throw yamlError(parser.file, line.lineNo, `expected "key: value", got "${line.text}"`);
+      throw yamlError(parser.file, line.lineNo, 'expected a "key: value" line');
     }
     if (entry.key in map) {
-      throw yamlError(parser.file, line.lineNo, `duplicate key "${entry.key}"`);
+      throw yamlError(
+        parser.file,
+        line.lineNo,
+        `duplicate key "${entry.key}": keep one of the two entries`,
+      );
     }
     if (entry.rest === "") {
       const nested = parser.lines[i + 1];
       const sameIndentSequence =
         nested === undefined ? false : nested.indent === indent && isSequenceItem(nested.text);
       if (nested === undefined || (nested.indent <= indent && !sameIndentSequence)) {
-        throw yamlError(parser.file, line.lineNo, `key "${entry.key}" has no value`);
+        throw yamlError(
+          parser.file,
+          line.lineNo,
+          `key "${entry.key}" has no value: write a value after ":", or nest a block under it`,
+        );
       }
       const parsed = sameIndentSequence
         ? parseSequence({ parser, start: i + 1, indent, underKey: true })
@@ -209,23 +229,27 @@ function parseSequence(args: {
   let line = parser.lines[i];
   while (line !== undefined && line.indent >= indent) {
     if (line.indent > indent) {
-      throw yamlError(parser.file, line.lineNo, "unexpected indentation");
+      throw yamlError(
+        parser.file,
+        line.lineNo,
+        "indentation does not match the surrounding block: align this line with its siblings",
+      );
     }
     if (!isSequenceItem(line.text)) {
       if (underKey) {
         break;
       }
-      throw yamlError(
-        parser.file,
-        line.lineNo,
-        `expected a "- " sequence item, got "${line.text}"`,
-      );
+      throw yamlError(parser.file, line.lineNo, 'expected a "- " sequence item');
     }
     const rest = line.text === "-" ? "" : line.text.slice(2).trim();
     if (rest === "") {
       const nested = parser.lines[i + 1];
       if (nested === undefined || nested.indent <= indent) {
-        throw yamlError(parser.file, line.lineNo, "sequence item has no value");
+        throw yamlError(
+          parser.file,
+          line.lineNo,
+          'sequence item has no value: write a value after "-", or nest a block under it',
+        );
       }
       const parsed = parseBlock({ parser, start: i + 1, indent: nested.indent, first: nested });
       items.push(parsed.value);
@@ -252,13 +276,17 @@ export function parseYaml(source: string, file: string): unknown {
   }
   const [head] = lines;
   if (head === undefined) {
-    throw yamlError(file, 1, "the document is empty");
+    throw yamlError(file, 1, "the document is empty: write a mapping, a sequence, or a scalar");
   }
   const parser: Parser = { lines, file };
   const parsed = parseBlock({ parser, start: 0, indent: head.indent, first: head });
   const rest = lines[parsed.next];
   if (rest !== undefined) {
-    throw yamlError(file, rest.lineNo, "unexpected indentation");
+    throw yamlError(
+      file,
+      rest.lineNo,
+      "indentation does not match the surrounding block: align this line with its siblings",
+    );
   }
   return parsed.value;
 }

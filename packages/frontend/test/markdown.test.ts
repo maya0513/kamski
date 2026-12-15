@@ -68,7 +68,7 @@ describe("parseFrontmatter", () => {
 
   it("rejects a line indented deeper than the nested level", () => {
     expect(() => parseFrontmatter("---\nmeta:\n  description: d\n   extra: x\n---\n")).toThrow(
-      "unexpected indentation",
+      "indentation does not match the surrounding block",
     );
   });
 
@@ -84,17 +84,19 @@ describe("parseFrontmatter", () => {
 
   it("rejects duplicate keys, with the file and line in the message", () => {
     expect(() => parseFrontmatter("---\ntitle: a\ntitle: b\n---\n", "guide.md")).toThrow(
-      'duplicate key "title" (guide.md line 3)',
+      'duplicate key "title": keep one of the two entries (guide.md line 3)',
     );
   });
 
   it("rejects a key without a value and unexpected indentation", () => {
     expect(() => parseFrontmatter("---\ntitle:\n---\n")).toThrow('key "title" has no value');
-    expect(() => parseFrontmatter("---\n  title: x\n---\n")).toThrow("unexpected indentation");
+    expect(() => parseFrontmatter("---\n  title: x\n---\n")).toThrow(
+      "indentation does not match the surrounding block",
+    );
   });
 
   it("rejects lines that are not key-value pairs", () => {
-    expect(() => parseFrontmatter("---\njust text\n---\n")).toThrow('expected "key: value"');
+    expect(() => parseFrontmatter("---\njust text\n---\n")).toThrow('expected a "key: value" line');
     expect(() => parseFrontmatter("---\ntitle:x\n---\n")).toThrow('space after ":"');
   });
 
@@ -138,8 +140,12 @@ describe("parseFrontmatter", () => {
   });
 
   it("rejects unterminated quoted strings", () => {
-    expect(() => parseFrontmatter('---\ntitle: "abc\n---\n')).toThrow("invalid double-quoted");
-    expect(() => parseFrontmatter("---\ntitle: 'abc\n---\n")).toThrow("invalid single-quoted");
+    expect(() => parseFrontmatter('---\ntitle: "abc\n---\n')).toThrow(
+      "the double-quoted string is not closed",
+    );
+    expect(() => parseFrontmatter("---\ntitle: 'abc\n---\n")).toThrow(
+      "the single-quoted string is not closed",
+    );
   });
 });
 
@@ -196,13 +202,13 @@ describe("markdownRoute", () => {
 
 describe("frontmatter edge cases", () => {
   it("rejects keys that do not start with a letter or carry trailing junk", () => {
-    expect(() => parseFrontmatter("---\n1abc: x\n---\n")).toThrow('expected "key: value"');
-    expect(() => parseFrontmatter("---\nabc!: x\n---\n")).toThrow('expected "key: value"');
+    expect(() => parseFrontmatter("---\n1abc: x\n---\n")).toThrow('expected a "key: value" line');
+    expect(() => parseFrontmatter("---\nabc!: x\n---\n")).toThrow('expected a "key: value" line');
   });
 
   it("rejects lines without a colon, naming the line", () => {
     expect(() => parseFrontmatter("---\nhello\n---\n")).toThrow(
-      'expected "key: value", got "hello" (line 2)',
+      'expected a "key: value" line (line 2)',
     );
   });
 
@@ -236,16 +242,16 @@ describe("frontmatter edge cases", () => {
   it("reports exact line numbers for errors inside nested blocks", () => {
     const source = "---\nmeta:\n  description: a\n  description: b\n---\n";
     expect(() => parseFrontmatter(source, "guide.md")).toThrow(
-      'duplicate key "description" (guide.md line 4)',
+      'duplicate key "description": keep one of the two entries (guide.md line 4)',
     );
   });
 
   it("reports exact line numbers for indentation errors and file-less errors", () => {
     expect(() => parseFrontmatter("---\ntitle: x\n  bad: y\n---\n", "guide.md")).toThrow(
-      "unexpected indentation (guide.md line 3)",
+      "indentation does not match the surrounding block",
     );
     expect(() => parseFrontmatter("---\n1abc: x\n---\n")).toThrow(
-      'expected "key: value", got "1abc: x" (line 2)',
+      'expected a "key: value" line (line 2)',
     );
   });
 

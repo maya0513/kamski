@@ -90,7 +90,7 @@ function indexEntries(
     const key = `${entry.locale ?? ""}\0${entry.id}`;
     if (index.has(key)) {
       throw new Error(
-        `kamski content: collection "${name}" has a duplicate entry id: ${entry.id}${entry.locale === undefined ? "" : ` (${entry.locale})`}`,
+        `kamski content: collection "${name}" has a duplicate entry id ${JSON.stringify(entry.id)}${entry.locale === undefined ? "" : ` for locale ${entry.locale}`}: entry ids are unique within a collection, so rename one entry`,
       );
     }
     index.set(key, entry);

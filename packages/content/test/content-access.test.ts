@@ -144,7 +144,11 @@ describe("createContentAccess", () => {
           { id: "a", collection: "posts", data: {} },
         ],
       }),
-    ).toThrow(new Error('kamski content: collection "posts" has a duplicate entry id: a'));
+    ).toThrow(
+      new Error(
+        'kamski content: collection "posts" has a duplicate entry id "a": entry ids are unique within a collection, so rename one entry',
+      ),
+    );
   });
 });
 
@@ -253,7 +257,11 @@ describe("localized content access", () => {
           { id: "a", locale: "en", collection: "posts", data: {} },
         ],
       }),
-    ).toThrow(new Error('kamski content: collection "posts" has a duplicate entry id: a (en)'));
+    ).toThrow(
+      new Error(
+        'kamski content: collection "posts" has a duplicate entry id "a" for locale en: entry ids are unique within a collection, so rename one entry',
+      ),
+    );
     const content = createContentAccess(
       {
         posts: [

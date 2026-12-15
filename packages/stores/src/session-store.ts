@@ -31,7 +31,7 @@ export function createMemorySessionStore<T>(storeOptions?: {
 }): SessionStore<T> {
   const maxEntries = storeOptions?.maxEntries ?? 100_000;
   if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
-    throw new TypeError("maxEntries must be a positive integer");
+    throw new TypeError("memory session store maxEntries must be a positive integer");
   }
   const sessions = new Map<string, { data: T; expiresAt: number | undefined }>();
   const tracker = new ExpiryTracker();

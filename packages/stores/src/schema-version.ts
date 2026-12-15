@@ -16,12 +16,12 @@ export function checkSchemaVersion(args: {
   const { kind, name, current, supported } = args;
   if (typeof current !== "number" || !Number.isInteger(current) || current < 0) {
     throw new Error(
-      `kamski ${kind} schema "${name}" has an unreadable version: ${String(current)}`,
+      `kamski ${kind} schema "${name}" version must be a non-negative integer: the stored version row does not hold one`,
     );
   }
   if (current > supported) {
     throw new Error(
-      `kamski ${kind} schema "${name}" is at version ${current}, newer than the supported version ${supported}`,
+      `kamski ${kind} schema "${name}" is at version ${current}, newer than the supported version ${supported}: upgrade kamski to read this schema`,
     );
   }
   return current;

@@ -115,12 +115,12 @@ describe("assertDiscoveryModule", () => {
   it("rejects non-object modules and missing or non-array endpoint lists", () => {
     for (const bad of [null, "x"]) {
       expect(() => assertDiscoveryModule(bad)).toThrow(
-        "kamski endpoint discovery produced an invalid module",
+        "kamski endpoint discovery must produce a module object",
       );
     }
     for (const bad of [{}, { endpointList: {} }]) {
       expect(() => assertDiscoveryModule(bad)).toThrow(
-        "kamski endpoint discovery produced an invalid endpoint list",
+        "kamski endpoint discovery must produce an endpoint list",
       );
     }
   });
@@ -151,7 +151,7 @@ describe("assertDiscoveryModule", () => {
       { ...entry, csrfCookieName: 42 },
     ]) {
       expect(() => assertDiscoveryModule({ endpointList: [bad] })).toThrow(
-        "kamski endpoint discovery produced an invalid endpoint entry",
+        "kamski endpoint discovery entries must carry key, method, and path strings",
       );
     }
   });

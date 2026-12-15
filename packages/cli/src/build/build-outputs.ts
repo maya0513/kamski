@@ -60,7 +60,9 @@ export async function writeFeedFiles(args: {
   const seen = new Set<string>();
   const targets = args.feeds.map((feed) => {
     if (seen.has(feed.path)) {
-      throw new Error(`duplicate feed path: ${feed.path}`);
+      throw new Error(
+        `duplicate feed path ${JSON.stringify(feed.path)}: feed paths are unique, so each feed declares its own path`,
+      );
     }
     seen.add(feed.path);
     const target = join(args.outDir, feed.path.slice(1));

@@ -36,7 +36,9 @@ export function raw(contentType: string | readonly string[]): RawOutput {
   let firstType = "";
   for (const declared of contentTypes) {
     if (typeof declared !== "string" || !RAW_CONTENT_TYPE.test(declared)) {
-      throw new TypeError(`raw content type is invalid: ${declared}`);
+      throw new TypeError(
+        `raw content type must be a media type such as "text/html" or "image/png; charset=utf-8": received ${JSON.stringify(declared)}`,
+      );
     }
     if (firstType === "") {
       firstType = declared;

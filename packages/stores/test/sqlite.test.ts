@@ -276,7 +276,7 @@ describe("createSqliteSessionStore schema versioning", () => {
     );
     db.close();
     expect(() => createSqliteSessionStore<Data>({ path: temp.path })).toThrow(
-      'kamski sqlite schema "sessions" has an unreadable version: one',
+      'kamski sqlite schema "sessions" version must be a non-negative integer',
     );
     rmSync(join(temp.path, ".."), { force: true, recursive: true });
   });

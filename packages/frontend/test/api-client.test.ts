@@ -175,7 +175,7 @@ describe("createApiClient edge cases", () => {
         { key: "GET /api/health", method: "GET", path: "/api/health" },
         { key: "GET /api/health", method: "GET", path: "/api/health" },
       ]),
-    ).toThrow("duplicate endpoint key: GET /api/health");
+    ).toThrow('duplicate endpoint key "GET /api/health": endpoint keys are unique');
   });
 
   it("summarizes validation issues in the ValidationError message", () => {

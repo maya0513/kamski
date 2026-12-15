@@ -31,7 +31,7 @@ const MAX_STORE_KEY_LENGTH = 1024;
 function assertStoreKey(key: string): void {
   if (typeof key !== "string" || key.length === 0 || key.length > MAX_STORE_KEY_LENGTH) {
     throw new TypeError(
-      "rate limit store key must be a non-empty string within the key length bound",
+      "rate limit store key must be a non-empty string of at most 1024 characters",
     );
   }
 }
@@ -93,7 +93,7 @@ export function createMemoryRateLimitStore(storeOptions?: {
 }): RateLimitStore {
   const maxEntries = storeOptions?.maxEntries ?? 100_000;
   if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
-    throw new TypeError("maxEntries must be a positive integer");
+    throw new TypeError("memory rate limit store maxEntries must be a positive integer");
   }
   const windows = new Map<string, number[]>();
   const tracker = new ExpiryTracker();

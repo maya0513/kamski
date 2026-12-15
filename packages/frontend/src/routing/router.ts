@@ -13,7 +13,7 @@ const PARAM_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 
 export function parsePattern(pattern: string): RouteSegment[] {
   if (!pattern.startsWith("/")) {
-    throw new Error(`route pattern must start with /: ${pattern}`);
+    throw new Error(`route pattern must start with "/": ${pattern}`);
   }
   const rawSegments = pattern.split("/").filter((s) => s.length > 0),
     segments: RouteSegment[] = [],
@@ -23,7 +23,7 @@ export function parsePattern(pattern: string): RouteSegment[] {
       const name = raw.slice(4, -1);
       assertParamName(name, pattern);
       if (index !== rawSegments.length - 1) {
-        throw new Error(`rest segment must be last: ${pattern}`);
+        throw new Error(`rest segment [...${name}] must be the last segment in pattern ${pattern}`);
       }
       assertFresh(seen, name, pattern);
       segments.push({ kind: "rest", name });
@@ -33,7 +33,9 @@ export function parsePattern(pattern: string): RouteSegment[] {
       assertFresh(seen, name, pattern);
       segments.push({ kind: "param", name });
     } else if (raw.includes("[") || raw.includes("]")) {
-      throw new Error(`malformed segment ${raw} in pattern: ${pattern}`);
+      throw new Error(
+        `segment ${JSON.stringify(raw)} in pattern ${pattern} is malformed: a param segment is [name] and a rest segment is [...name]`,
+      );
     } else {
       segments.push({ kind: "static", value: raw });
     }
@@ -43,13 +45,17 @@ export function parsePattern(pattern: string): RouteSegment[] {
 
 function assertParamName(name: string, pattern: string): void {
   if (!PARAM_NAME.test(name)) {
-    throw new Error(`invalid param name ${name} in pattern: ${pattern}`);
+    throw new Error(
+      `param name ${JSON.stringify(name)} in pattern ${pattern} must start with a letter or underscore and contain letters, digits, and underscores`,
+    );
   }
 }
 
 function assertFresh(seen: Set<string>, name: string, pattern: string): void {
   if (seen.has(name)) {
-    throw new Error(`duplicate param name ${name} in pattern: ${pattern}`);
+    throw new Error(
+      `param name "${name}" appears more than once in pattern ${pattern}: param names are unique within a pattern`,
+    );
   }
   seen.add(name);
 }

@@ -36,12 +36,12 @@ describe("checkSchemaVersion", () => {
   it("rejects unreadable and newer versions", () => {
     expect(() =>
       checkSchemaVersion({ current: "1", kind: "sqlite", name: "t", supported: 2 }),
-    ).toThrow("unreadable version");
+    ).toThrow("version must be a non-negative integer");
     expect(() =>
       checkSchemaVersion({ current: 1.5, kind: "sqlite", name: "t", supported: 2 }),
-    ).toThrow("unreadable version");
+    ).toThrow("version must be a non-negative integer");
     expect(() => checkSchemaVersion({ current: -1, kind: "d1", name: "t", supported: 2 })).toThrow(
-      "unreadable version",
+      "version must be a non-negative integer",
     );
     expect(() => checkSchemaVersion({ current: 3, kind: "d1", name: "t", supported: 2 })).toThrow(
       "newer than the supported version",

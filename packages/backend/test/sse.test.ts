@@ -103,7 +103,7 @@ describe("createSseStream", () => {
     await stream.response.body?.cancel();
     expect(() => {
       stream.send({ data: "late" });
-    }).toThrow("cannot send to a closed SSE stream");
+    }).toThrow("the SSE stream is closed");
   });
 
   it("refuses to send after close", () => {
@@ -111,7 +111,7 @@ describe("createSseStream", () => {
     stream.close();
     expect(() => {
       stream.send({ data: "late" });
-    }).toThrow("cannot send to a closed SSE stream");
+    }).toThrow("the SSE stream is closed");
   });
 });
 

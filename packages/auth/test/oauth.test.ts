@@ -66,15 +66,15 @@ describe("cbor decoder", () => {
     expect(decodeCbor(new Uint8Array([0xf5])).value).toBe(true);
     expect(decodeCbor(new Uint8Array([0xf6])).value).toBeNull();
     expect(decodeCbor(new Uint8Array([0x01, 0x02])).rest).toEqual(new Uint8Array([2]));
-    expect(() => decodeCbor(new Uint8Array([0xf7]))).toThrow("unsupported CBOR major");
-    expect(() => decodeCbor(new Uint8Array([]))).toThrow("unexpected end");
-    expect(() => decodeCbor(new Uint8Array([0x42, 0x01]))).toThrow("unexpected end");
-    expect(() => decodeCbor(new Uint8Array([0x1c]))).toThrow("unsupported CBOR additional");
-    expect(() => decodeCbor(new Uint8Array([0xc0]))).toThrow("unsupported CBOR major");
+    expect(() => decodeCbor(new Uint8Array([0xf7]))).toThrow("CBOR major type");
+    expect(() => decodeCbor(new Uint8Array([]))).toThrow("CBOR data ends before the value is complete");
+    expect(() => decodeCbor(new Uint8Array([0x42, 0x01]))).toThrow("CBOR data ends before the value is complete");
+    expect(() => decodeCbor(new Uint8Array([0x1c]))).toThrow("CBOR additional information");
+    expect(() => decodeCbor(new Uint8Array([0xc0]))).toThrow("CBOR major type");
     expect(() => decodeCbor(new Uint8Array([0xa1, 0x81, 0x01, 0x02]))).toThrow("map key must be");
     expect(() =>
       decodeCbor(new Uint8Array([0x1b, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff])),
-    ).toThrow("safe range");
+    ).toThrow("safe integer range");
   });
 });
 

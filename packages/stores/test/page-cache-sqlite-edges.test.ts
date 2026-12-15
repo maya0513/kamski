@@ -324,7 +324,7 @@ describe("migrateSqliteSchema for the page cache", () => {
     db.prepare("UPDATE kamski_schema_versions SET version = -1 WHERE name = ?").run("page_cache");
     db.close();
     expect(() => createSqlitePageCacheStore({ path: temp.path })).toThrow(
-      'kamski sqlite schema "page_cache" has an unreadable version: -1',
+      'kamski sqlite schema "page_cache" version must be a non-negative integer',
     );
     rmSync(join(temp.path, ".."), { force: true, recursive: true });
   });

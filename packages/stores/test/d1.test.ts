@@ -160,7 +160,7 @@ describe("createD1SessionStore schema versioning", () => {
         .run(version, "sessions");
       const store = createD1SessionStore<Data>(compat.db);
       await expect(store.get("a")).rejects.toThrow(
-        `kamski d1 schema "sessions" has an unreadable version: ${String(version)}`,
+        `kamski d1 schema "sessions" version must be a non-negative integer`,
       );
     };
     await expectUnreadable("one");

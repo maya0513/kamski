@@ -100,7 +100,12 @@ describe("endpoint declaration errors", () => {
     ).toThrow("must declare an output schema");
     expect(() =>
       defineEndpoint({ auth: "public", method: "FETCH", output, path: "/x" } as never, okHandler),
-    ).toThrow("method is invalid");
+    ).toThrow(
+      'endpoint method must be one of DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT: received "FETCH"',
+    );
+    expect(() =>
+      defineEndpoint({ auth: "public", method: 42, output, path: "/x" } as never, okHandler),
+    ).toThrow("received number");
     expect(() => defineEndpoint(null as never, okHandler)).toThrow("options must be an object");
     expect(() => defineEndpoint("nope" as never, okHandler)).toThrow("options must be an object");
     expect(() =>
@@ -128,21 +133,19 @@ describe("endpoint declaration errors", () => {
     }
     expect(() =>
       defineEndpoint({ auth: "public", method: "", output, path: "/x" } as never, okHandler),
-    ).toThrow("method is invalid");
+    ).toThrow("endpoint method must be one of");
   });
 
   it("rejects malformed paths at declaration time", () => {
     const base = { auth: "public" as const, method: "GET" as const, output };
     expect(() => defineEndpoint({ ...base, path: "users" }, okHandler)).toThrow("must start with");
     expect(() => defineEndpoint({ ...base, path: "/[1bad]" }, okHandler)).toThrow(
-      "invalid param name",
+      "must start with a letter or underscore",
     );
     expect(() => defineEndpoint({ ...base, path: "/[id]/[id]" }, okHandler)).toThrow(
-      "duplicate param name",
+      "appears more than once",
     );
-    expect(() => defineEndpoint({ ...base, path: "/foo[bar]" }, okHandler)).toThrow(
-      "malformed segment",
-    );
+    expect(() => defineEndpoint({ ...base, path: "/foo[bar]" }, okHandler)).toThrow("is malformed");
   });
 });
 

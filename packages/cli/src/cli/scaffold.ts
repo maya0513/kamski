@@ -25,7 +25,9 @@ export function ownPackageVersion(startDir: string): string {
     }
     const parent = dirname(dir);
     if (parent === dir) {
-      throw new Error("could not locate the @kamski-js/cli package.json");
+      throw new Error(
+        "the @kamski-js/cli package.json is missing beside the cli entry: reinstall @kamski-js/cli",
+      );
     }
     dir = parent;
   }

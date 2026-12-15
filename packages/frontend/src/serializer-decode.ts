@@ -34,7 +34,9 @@ function decodeContainer(node: unknown[], depth: number, ctx: DecodeCtx): unknow
       const id = checkedId(node[1]),
         found = ctx.refs[id];
       if (found === undefined) {
-        throw new SerializeError(`unknown ref id: ${id}`);
+        throw new SerializeError(
+          `encoded ref ${id} names no earlier value: the payload was not produced by serialize(), or it was truncated`,
+        );
       }
       return found;
     }
@@ -95,7 +97,9 @@ export function decodeEncoded(root: unknown, options?: DeserializeOptions): unkn
     createSignal: options?.createSignal,
     decode(node: unknown, depth: number): unknown {
       if (depth > maxDepth) {
-        throw new SerializeError(`max depth ${maxDepth} exceeded`);
+        throw new SerializeError(
+          `encoded nesting exceeds the serializer max depth of ${maxDepth}: raise maxDepth to decode it`,
+        );
       }
       if (!Array.isArray(node)) {
         if (

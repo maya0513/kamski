@@ -86,7 +86,7 @@ describe("security hardening coverage", () => {
         async () => ({ ok: true }),
       ),
     ).toThrow("without a CSRF requirement");
-    expect(() => raw("not a media type")).toThrow("raw content type is invalid");
+    expect(() => raw("not a media type")).toThrow("raw content type must be a media type");
   });
 
   it("rejects untyped bodies, wrapped content types, and invalid dispatcher limits", async () => {
@@ -248,7 +248,7 @@ describe("security hardening coverage continued", () => {
 describe("security hardening coverage branches", () => {
   it("validates session manager options and CSRF origin checks", async () => {
     expect(() => manager({ ttlSeconds: 0 })).toThrow("ttlSeconds");
-    expect(() => manager({ cookieName: "bad name" })).toThrow("cookie names");
+    expect(() => manager({ cookieName: "bad name" })).toThrow('cookie name "bad name" must be an RFC 6265 token');
     expect(() => manager({ cookieName: "same", csrfCookieName: "same" })).toThrow("must differ");
     const sessions = manager();
     const created = await sessions.createSession({ userId: "a" });

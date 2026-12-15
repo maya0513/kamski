@@ -85,7 +85,9 @@ function coseToJwk(cose: CborValue): JsonWebKey {
 
 function parseAuthenticatorData(bytes: Uint8Array): AuthenticatorData {
   if (bytes.length < 37) {
-    throw new TypeError("authenticator data is too short");
+    throw new TypeError(
+      `authenticator data must be at least 37 bytes: received ${bytes.length} bytes`,
+    );
   }
   const rpIdHash = bytes.slice(0, 32),
     flags = bytes[32] as number,
@@ -98,12 +100,16 @@ function parseAuthenticatorData(bytes: Uint8Array): AuthenticatorData {
     publicKeyJwk: JsonWebKey | null = null;
   if ((flags & 0x40) !== 0) {
     if (bytes.length < 55) {
-      throw new TypeError("attested credential data is too short");
+      throw new TypeError(
+        `attested credential data must be at least 55 bytes: received ${bytes.length} bytes`,
+      );
     }
     const credentialIdLength = ((bytes[53] as number) << 8) | (bytes[54] as number),
       credentialId = bytes.slice(55, 55 + credentialIdLength);
     if (credentialId.length !== credentialIdLength) {
-      throw new TypeError("attested credential id is truncated");
+      throw new TypeError(
+        `attested credential id is truncated: the declared id length is ${credentialIdLength} bytes`,
+      );
     }
     attestedCredentialId = base64UrlEncode(credentialId);
     publicKeyJwk = coseToJwk(decodeCbor(bytes.slice(55 + credentialIdLength)).value);
@@ -120,13 +126,15 @@ async function assertCeremony(args: {
 }): Promise<void> {
   const { authData, challenge, clientData, expectedType, policy } = args;
   if (clientData.type !== expectedType) {
-    throw new TypeError(`client data type must be ${expectedType}`);
+    throw new TypeError(`client data type must be ${JSON.stringify(expectedType)}`);
   }
   if (clientData.challenge !== challenge) {
     throw new TypeError("client data challenge does not match the issued challenge");
   }
   if (!policy.origins.includes(clientData.origin)) {
-    throw new TypeError(`client data origin ${JSON.stringify(clientData.origin)} is not allowed`);
+    throw new TypeError(
+      `client data origin ${JSON.stringify(clientData.origin)} is not one of the allowed origins: ${policy.origins.join(", ")}`,
+    );
   }
   const expectedHash = new Uint8Array(
     await crypto.subtle.digest("SHA-256", new TextEncoder().encode(policy.rpId)),
@@ -227,7 +235,7 @@ async function importVerifyKey(
       ),
     };
   }
-  throw new TypeError("unsupported credential public key type");
+  throw new TypeError("unsupported credential public key type: ES256 and RS256 are supported");
 }
 
 export async function verifyPasskeyAssertion(args: {
@@ -266,7 +274,9 @@ export async function verifyPasskeyAssertion(args: {
   const { algorithm, key } = await importVerifyKey(args.credential.publicKeyJwk),
     valid = await crypto.subtle.verify(algorithm, key, new Uint8Array(signature), signed);
   if (!valid) {
-    throw new TypeError("assertion signature is invalid");
+    throw new TypeError(
+      "assertion signature does not verify against the stored credential public key",
+    );
   }
   return { signCount: authData.signCount };
 }

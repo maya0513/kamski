@@ -242,7 +242,9 @@ export async function prepareRateLimit(args: {
         ? (args.rateLimit.store as (ctx: unknown) => unknown)(args.ctx)
         : args.rateLimit.store;
   if (!isRateLimitStore(store)) {
-    throw new Error(`${args.context} rateLimit store resolved outside a rate limit store`);
+    throw new Error(
+      `${args.context} rateLimit store must resolve to a rate limit store with a decide method`,
+    );
   }
   return { key: `${args.context}\u0000${args.rateLimit.keyKind}\u0000${rawKey}`, store };
 }
@@ -258,7 +260,9 @@ export function assertRateLimitDecision(
     !Number.isFinite(decision.retryAfterMs) ||
     (decision.resetAt !== null && !Number.isFinite(decision.resetAt))
   ) {
-    throw new Error(`${context} rateLimit store returned a malformed decision`);
+    throw new Error(
+      `${context} rateLimit store must return a decision with boolean allowed, finite remaining and retryAfterMs, and resetAt as a finite timestamp or null`,
+    );
   }
   return decision;
 }

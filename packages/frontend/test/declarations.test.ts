@@ -100,7 +100,7 @@ describe("defineMiddleware", () => {
       middleware(new Request("http://localhost/"), async () => new Response("ok")),
     ).resolves.toBeInstanceOf(Response);
     expect(() => defineMiddleware("x" as never)).toThrow(
-      "middleware declaration must be a function",
+      "middleware must be declared with defineMiddleware",
     );
   });
 });

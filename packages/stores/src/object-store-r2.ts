@@ -61,7 +61,9 @@ export function createR2ObjectStore(bucket: R2BucketLike): ObjectStore {
           httpMetadata: { contentType },
         });
       if (stored === null) {
-        throw new Error(`object store did not store ${JSON.stringify(key)}`);
+        throw new Error(
+          `object store did not store ${JSON.stringify(key)}: the R2 bucket returned no stored object, so check the bucket binding and retry`,
+        );
       }
       return fromR2(stored);
     },

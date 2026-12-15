@@ -15,7 +15,7 @@ interface Reader {
 function readByte(reader: Reader): number {
   const byte = reader.bytes[reader.offset];
   if (byte === undefined) {
-    throw new TypeError("unexpected end of CBOR data");
+    throw new TypeError("CBOR data ends before the value is complete");
   }
   reader.offset += 1;
   return byte;
@@ -23,7 +23,7 @@ function readByte(reader: Reader): number {
 
 function readBytes(reader: Reader, length: number): Uint8Array {
   if (reader.offset + length > reader.bytes.length) {
-    throw new TypeError("unexpected end of CBOR data");
+    throw new TypeError("CBOR data ends before the value is complete");
   }
   const slice = reader.bytes.slice(reader.offset, reader.offset + length);
   reader.offset += length;
@@ -57,11 +57,13 @@ function readArgument(reader: Reader, info: number): number {
       value = value * 256 + byte;
     }
     if (!Number.isSafeInteger(value)) {
-      throw new TypeError("CBOR integer is outside the safe range");
+      throw new TypeError("CBOR integer is outside the safe integer range");
     }
     return value;
   }
-  throw new TypeError(`unsupported CBOR additional information ${info}`);
+  throw new TypeError(
+    `CBOR additional information ${info} is not supported: indefinite-length and reserved encodings are not accepted`,
+  );
 }
 
 function readValue(reader: Reader): CborValue {
@@ -111,7 +113,9 @@ function readValue(reader: Reader): CborValue {
       return null;
     }
   }
-  throw new TypeError(`unsupported CBOR major type ${major}`);
+  throw new TypeError(
+    `CBOR major type ${major} is not supported: unsigned and negative integers, byte and text strings, arrays, maps, and false, true, and null are accepted`,
+  );
 }
 
 export function decodeCbor(bytes: Uint8Array): { rest: Uint8Array; value: CborValue } {

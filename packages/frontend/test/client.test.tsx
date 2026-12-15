@@ -22,7 +22,7 @@ describe("readPayload", () => {
   });
   it("rejects non-object payload entries", () => {
     document.body.innerHTML = `<script type="application/json" data-kamski-payload>[42]</script>`;
-    expect(() => readPayload(document)).toThrow("invalid kamski payload entry at index 0");
+    expect(() => readPayload(document)).toThrow("kamski payload entry at index 0 must carry");
   });
   it("rejects a payload that is not valid JSON, keeping the parse error as cause", () => {
     document.body.innerHTML = "<script data-kamski-payload>[{</script>";
@@ -39,7 +39,7 @@ describe("readPayload", () => {
   it("names the index of a later invalid payload entry", () => {
     const valid = { id: 0, name: "Counter", props: "{}", src: "/x.js", trigger: "load" };
     document.body.innerHTML = `<script type="application/json" data-kamski-payload>${JSON.stringify([valid, 42])}</script>`;
-    expect(() => readPayload(document)).toThrow("invalid kamski payload entry at index 1");
+    expect(() => readPayload(document)).toThrow("kamski payload entry at index 1 must carry");
   });
 
   it("rejects a non-array payload", () => {
@@ -59,7 +59,7 @@ describe("readPayload", () => {
     ];
     for (const entry of broken) {
       document.body.innerHTML = `<script type="application/json" data-kamski-payload>${JSON.stringify([entry])}</script>`;
-      expect(() => readPayload(document)).toThrow("invalid kamski payload entry");
+      expect(() => readPayload(document)).toThrow("kamski payload entry at index 0 must carry");
     }
   });
   it("parses a payload surrounded by whitespace", () => {

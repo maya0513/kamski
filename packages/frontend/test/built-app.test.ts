@@ -139,7 +139,9 @@ describe("built app loading", () => {
         version: 2,
       }),
     );
-    await expect(readBuildManifest(root)).rejects.toThrow("config is invalid");
+    await expect(readBuildManifest(root)).rejects.toThrow(
+      "build-manifest.json config does not resolve",
+    );
   });
 
   it("loads the entry and serves through startServer", async () => {

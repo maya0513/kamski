@@ -140,7 +140,9 @@ describe("parseYaml", () => {
 
 describe("parseYaml errors", () => {
   it("rejects empty documents", () => {
-    expect(() => parseYaml("", "empty.yaml")).toThrow("the document is empty (empty.yaml line 1)");
+    expect(() => parseYaml("", "empty.yaml")).toThrow(
+      "the document is empty: write a mapping, a sequence, or a scalar (empty.yaml line 1)",
+    );
     expect(() => parseYaml("---\n# only a comment\n", "empty.yaml")).toThrow(
       "the document is empty",
     );
@@ -148,13 +150,13 @@ describe("parseYaml errors", () => {
 
   it("rejects tabs, duplicate keys, and missing values with file and line", () => {
     expect(() => parseYaml("name:\n\trole: editor\n", "tab.yaml")).toThrow(
-      "tabs are not supported for indentation (tab.yaml line 2)",
+      "indentation must use spaces: tabs are not supported (tab.yaml line 2)",
     );
     expect(() => parseYaml("name: a\nname: b\n", "dup.yaml")).toThrow(
-      'duplicate key "name" (dup.yaml line 2)',
+      'duplicate key "name": keep one of the two entries (dup.yaml line 2)',
     );
     expect(() => parseYaml("name:\nrole: editor\n", "missing.yaml")).toThrow(
-      'key "name" has no value (missing.yaml line 1)',
+      'key "name" has no value: write a value after ":", or nest a block under it (missing.yaml line 1)',
     );
     expect(() => parseYaml("name:", "missing.yaml")).toThrow('key "name" has no value');
     expect(() => parseYaml("-\n", "missing.yaml")).toThrow("sequence item has no value");
@@ -163,24 +165,24 @@ describe("parseYaml errors", () => {
 
   it("rejects malformed lines and indentation", () => {
     expect(() => parseYaml("name: a\njust text\n", "bad.yaml")).toThrow(
-      'expected "key: value", got "just text" (bad.yaml line 2)',
+      'expected a "key: value" line (bad.yaml line 2)',
     );
     expect(() => parseYaml("name:a\n", "bad.yaml")).toThrow('expected a space after ":"');
     expect(() => parseYaml("name: a\n  role: editor\n", "bad.yaml")).toThrow(
-      "unexpected indentation (bad.yaml line 2)",
+      "indentation does not match the surrounding block",
     );
-    expect(() => parseYaml("- a\n  - b\n", "bad.yaml")).toThrow("unexpected indentation");
-    expect(() => parseYaml("- a\nname: b\n", "bad.yaml")).toThrow(
-      'expected a "- " sequence item, got "name: b"',
+    expect(() => parseYaml("- a\n  - b\n", "bad.yaml")).toThrow(
+      "indentation does not match the surrounding block",
     );
+    expect(() => parseYaml("- a\nname: b\n", "bad.yaml")).toThrow('expected a "- " sequence item');
     expect(() => parseYaml("scalar\nmore\n", "bad.yaml")).toThrow(
       "a scalar document is a single line",
     );
     expect(() => parseYaml("name: a\n  nested: b\nrole: c\n", "bad.yaml")).toThrow(
-      "unexpected indentation",
+      "indentation does not match the surrounding block",
     );
     expect(() => parseYaml("  name: a\nrole: b\n", "bad.yaml")).toThrow(
-      "unexpected indentation (bad.yaml line 2)",
+      "indentation does not match the surrounding block",
     );
   });
 
@@ -198,10 +200,10 @@ describe("parseYaml errors", () => {
       'unsupported YAML construct starting with "*"',
     );
     expect(() => parseYaml('title: "unterminated\n', "quote.yaml")).toThrow(
-      "invalid double-quoted string",
+      "the double-quoted string is not closed",
     );
     expect(() => parseYaml("title: 'unterminated\n", "quote.yaml")).toThrow(
-      "invalid single-quoted string",
+      "the single-quoted string is not closed",
     );
     expect(() => parseYaml("title: a: b\n", "colon.yaml")).toThrow(
       'plain scalars must not contain ": "',
@@ -242,13 +244,13 @@ describe("parseYaml quoted hashes and spacing", () => {
 
   it("rejects a valueless sequence item before the next item", () => {
     expect(() => parseYaml("-\n- a\n", "missing.yaml")).toThrow(
-      "sequence item has no value (missing.yaml line 1)",
+      "sequence item has no value: write a value after",
     );
   });
 
   it("treats an indented document marker as a scalar line", () => {
     expect(() => parseYaml("  ---\ntitle: a\n", "doc.yaml")).toThrow(
-      "unexpected indentation (doc.yaml line 2)",
+      "indentation does not match the surrounding block",
     );
   });
 });
@@ -256,7 +258,7 @@ describe("parseYaml quoted hashes and spacing", () => {
 describe("parseYaml lone quotes", () => {
   it("rejects a single quote as a value", () => {
     expect(() => parseYaml("name: '\n", "bad.yaml")).toThrow(
-      "invalid single-quoted string: ' (bad.yaml line 1)",
+      "the single-quoted string is not closed (bad.yaml line 1)",
     );
   });
 });

@@ -75,7 +75,7 @@ describe("loadBuiltApp", () => {
     const manifestFile = buildManifestPath(app);
     const base = JSON.parse(await readFile(manifestFile, "utf8")) as Record<string, unknown>;
     await writeFile(manifestFile, JSON.stringify({ ...base, config: { outDir: "../outside" } }));
-    await expect(loadBuiltApp(app)).rejects.toThrow("build-manifest.json config is invalid");
+    await expect(loadBuiltApp(app)).rejects.toThrow("build-manifest.json config does not resolve");
   }, 60_000);
 
   it("rejects a build output whose server entry is missing", async () => {

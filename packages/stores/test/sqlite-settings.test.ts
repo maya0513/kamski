@@ -167,7 +167,7 @@ describe("migrateSqliteSchema recorded versions", () => {
     db.prepare("UPDATE kamski_schema_versions SET version = -1 WHERE name = ?").run("sessions");
     db.close();
     expect(() => createSqliteSessionStore<Data>({ path: temp.path })).toThrow(
-      'kamski sqlite schema "sessions" has an unreadable version: -1',
+      'kamski sqlite schema "sessions" version must be a non-negative integer',
     );
     rmSync(join(temp.path, ".."), { force: true, recursive: true });
   });

@@ -154,7 +154,9 @@ describe("fetchNavigationHtml", () => {
     vi.stubGlobal("fetch", fetchMock);
     globalThis.history.pushState(null, "", "/here");
     fetchMock.mockResolvedValueOnce(new Response("no", { status: 503 }));
-    await expect(fetchNavigationHtml("/next")).rejects.toThrow("navigation fetch failed: 503");
+    await expect(fetchNavigationHtml("/next")).rejects.toThrow(
+      "navigation fetch answered status 503",
+    );
     fetchMock.mockResolvedValueOnce(
       new Response("{}", { headers: { "content-type": "application/json" } }),
     );
@@ -170,7 +172,9 @@ describe("fetchNavigationHtml", () => {
     const cross = new Response("<p>x</p>", { headers: { "content-type": "text/html" } });
     Object.defineProperty(cross, "url", { value: "https://other.example/next" });
     fetchMock.mockResolvedValueOnce(cross);
-    await expect(fetchNavigationHtml("/next")).rejects.toThrow("navigation fetch left the origin");
+    await expect(fetchNavigationHtml("/next")).rejects.toThrow(
+      "navigation fetch redirected to another origin",
+    );
     fetchMock.mockResolvedValueOnce(
       new Response("<p>ok</p>", { headers: { "content-type": "text/html; charset=utf-8" } }),
     );

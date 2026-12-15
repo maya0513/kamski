@@ -175,7 +175,9 @@ describe("mountIslands diagnostics", () => {
     );
     expect(error).toBeInstanceOf(SerializeError);
     expect((error as Error).message).toBe("island props could not be deserialized: Counter#0");
-    expect(((error as Error).cause as Error).message).toBe("invalid encoded value");
+    expect(((error as Error).cause as Error).message).toBe(
+      "encoded value does not match the serializer format: the payload was not produced by serialize(), or it was truncated",
+    );
   });
 });
 

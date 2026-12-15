@@ -225,11 +225,11 @@ describe("mutation security response validation", () => {
   it("validates raw media types at both ends", () => {
     expect(() => raw("text/plain; charset=utf-8")).not.toThrow();
     expect(() => raw("xtext/plain")).not.toThrow();
-    expect(() => raw(" text/plain")).toThrow("raw content type is invalid");
-    expect(() => raw("text/plain ")).toThrow("raw content type is invalid");
+    expect(() => raw(" text/plain")).toThrow("raw content type must be a media type");
+    expect(() => raw("text/plain ")).toThrow("raw content type must be a media type");
     expect(() => raw("text/plain;charset=utf-8")).not.toThrow();
     expect(() => raw("text/plain ;")).not.toThrow();
-    expect(() => raw("text/plain x")).toThrow("raw content type is invalid");
+    expect(() => raw("text/plain x")).toThrow("raw content type must be a media type");
   });
 
   it("keeps queued cookie application exact", () => {

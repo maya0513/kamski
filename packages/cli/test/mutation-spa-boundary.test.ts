@@ -210,7 +210,7 @@ describe("generated source lines", () => {
       "must default-export a component function",
     );
     expect(middlewareLines(true).join("\n")).toContain(
-      "middleware file must default-export a function",
+      "middleware file must default-export the result of defineMiddleware",
     );
     expect(appShellLines(null)).toEqual([]);
     const shell = appShellLines("_app.tsx");

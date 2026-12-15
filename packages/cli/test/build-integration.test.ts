@@ -103,7 +103,7 @@ describe("collectBackendInputs", () => {
   it("fails explicitly when endpoints exist but the backend cannot be located", async () => {
     const nowhere = join(tmpdir(), "kamski-no-backend-here", "a", "b");
     await expect(collectBackendInputs(miniFull, resolveConfig({}), nowhere)).rejects.toThrow(
-      "endpoints require @kamski-js/backend, but the backend package could not be located",
+      "the app declares endpoints and @kamski-js/backend is not installed",
     );
   });
 });

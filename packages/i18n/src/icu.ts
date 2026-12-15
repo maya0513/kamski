@@ -27,7 +27,7 @@ class Parser {
   }
 
   public error(reason: string): Error {
-    return new Error(`kamski i18n: invalid message ${JSON.stringify(this.source)}: ${reason}`);
+    return new Error(`kamski i18n: invalid message at character ${this.pos}: ${reason}`);
   }
 
   public peek(): string {
@@ -244,7 +244,9 @@ export function parseIcuMessage(source: string): Node[] {
 export function messageValue(values: MessageValues, name: string): string | number | Date {
   const value = values[name];
   if (value === undefined) {
-    throw new Error(`kamski i18n: missing value for argument ${JSON.stringify(name)}`);
+    throw new Error(
+      `kamski i18n: missing value for argument ${JSON.stringify(name)}: pass it in the values object`,
+    );
   }
   return value;
 }

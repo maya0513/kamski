@@ -59,7 +59,9 @@ describe("buildApp with site, feeds, and images (mini-media)", () => {
         "",
       ].join("\n"),
     );
-    await expect(buildApp(app)).rejects.toThrow("duplicate feed path: /blog.xml");
+    await expect(buildApp(app)).rejects.toThrow(
+      'duplicate feed path "/blog.xml": feed paths are unique',
+    );
   }, 60_000);
 
   it("rejects a feed file whose default export is not a feed definition", async () => {

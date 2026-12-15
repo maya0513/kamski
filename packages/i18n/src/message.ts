@@ -47,13 +47,17 @@ export function createTranslator(args: {
   for (const locale of config.locales) {
     const dictionary = args.dictionaries[locale];
     if (dictionary === undefined) {
-      throw new Error(`kamski i18n: missing message dictionary for locale ${locale}`);
+      throw new Error(
+        `kamski i18n: missing message dictionary for locale ${locale}: declared locales are ${config.locales.join(", ")}`,
+      );
     }
     dictionaries.set(locale, assertMessageDictionary(locale, dictionary));
   }
   for (const locale of Object.keys(args.dictionaries)) {
     if (!dictionaries.has(locale)) {
-      throw new Error(`kamski i18n: dictionary for undeclared locale ${JSON.stringify(locale)}`);
+      throw new Error(
+        `kamski i18n: dictionary for undeclared locale ${JSON.stringify(locale)}: declared locales are ${config.locales.join(", ")}`,
+      );
     }
   }
   const parsed = new Map<string, Node[]>();
@@ -88,7 +92,9 @@ export function createTranslator(args: {
           return render(config.defaultLocale, fallback, values);
         }
       }
-      throw new Error(`kamski i18n: missing message ${JSON.stringify(key)} for locale ${locale}`);
+      throw new Error(
+        `kamski i18n: missing message ${JSON.stringify(key)} for locale ${locale}: add it to the ${locale} dictionary`,
+      );
     },
   };
 }

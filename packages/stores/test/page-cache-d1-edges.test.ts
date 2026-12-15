@@ -99,7 +99,7 @@ describe("createD1PageCacheStore persistence", () => {
         .prepare("UPDATE kamski_schema_versions SET version = ? WHERE name = ?")
         .run(version, "page_cache");
       await expect(createD1PageCacheStore(compat.db).get("a")).rejects.toThrow(
-        `kamski d1 schema "page_cache" has an unreadable version: ${String(version)}`,
+        `kamski d1 schema "page_cache" version must be a non-negative integer`,
       );
     };
     await expectUnreadable("one");

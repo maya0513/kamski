@@ -9,10 +9,14 @@ function parseSegment(raw: string, path: string, names: Set<string>): Segment {
   if (raw.startsWith("[...") && raw.endsWith("]")) {
     const name = raw.slice(4, -1);
     if (!PARAM_NAME.test(name)) {
-      throw new Error(`invalid param name in path: ${path}`);
+      throw new Error(
+        `param name ${JSON.stringify(name)} in path ${path} must start with a letter or underscore and contain letters, digits, and underscores`,
+      );
     }
     if (names.has(name)) {
-      throw new Error(`duplicate param name in path: ${path}`);
+      throw new Error(
+        `param name "${name}" appears more than once in path ${path}: param names are unique within a path`,
+      );
     }
     names.add(name);
     return { kind: "rest", name };
@@ -20,16 +24,22 @@ function parseSegment(raw: string, path: string, names: Set<string>): Segment {
   if (raw.startsWith("[") && raw.endsWith("]")) {
     const name = raw.slice(1, -1);
     if (!PARAM_NAME.test(name)) {
-      throw new Error(`invalid param name in path: ${path}`);
+      throw new Error(
+        `param name ${JSON.stringify(name)} in path ${path} must start with a letter or underscore and contain letters, digits, and underscores`,
+      );
     }
     if (names.has(name)) {
-      throw new Error(`duplicate param name in path: ${path}`);
+      throw new Error(
+        `param name "${name}" appears more than once in path ${path}: param names are unique within a path`,
+      );
     }
     names.add(name);
     return { kind: "param", name };
   }
   if (raw.includes("[") || raw.includes("]")) {
-    throw new Error(`malformed segment in path: ${path}`);
+    throw new Error(
+      `segment ${JSON.stringify(raw)} in path ${path} is malformed: a param segment is [name] and a rest segment is [...name]`,
+    );
   }
   return { kind: "static", value: raw };
 }
@@ -105,7 +115,7 @@ export function parsePath(path: string): Segment[] {
   for (const [index, raw] of raws.entries()) {
     const segment = parseSegment(raw, path, names);
     if (segment.kind === "rest" && index !== raws.length - 1) {
-      throw new Error(`rest segment must be last in path: ${path}`);
+      throw new Error(`rest segment [...${segment.name}] must be the last segment in path ${path}`);
     }
     segments.push(segment);
   }

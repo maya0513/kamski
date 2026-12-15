@@ -277,7 +277,7 @@ describe("ownPackageVersion", () => {
   it("throws when no matching package.json exists up to the root", async () => {
     const parent = await tempParent();
     expect(() => ownPackageVersion(parent)).toThrow(
-      "could not locate the @kamski-js/cli package.json",
+      "the @kamski-js/cli package.json is missing beside the cli entry: reinstall @kamski-js/cli",
     );
   });
 });

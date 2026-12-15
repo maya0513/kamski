@@ -75,7 +75,7 @@ function parseManifestConfig(root: string, value: Record<string, unknown>): Kams
   } catch (error) {
     throw unusableBuildOutput(
       root,
-      `build-manifest.json config does not resolve: ${error instanceof Error ? error.message : "unknown error"}`,
+      `build-manifest.json config does not resolve: ${String(error).replace(/^[A-Za-z]*Error: /u, "")}`,
     );
   }
 }

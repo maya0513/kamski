@@ -35,7 +35,7 @@ export interface ResolvedListOptions {
 export function assertListOptions(options: ListObjectsOptions): ResolvedListOptions {
   const limit = options.limit ?? 1000;
   if (!Number.isInteger(limit) || limit <= 0 || limit > 1000) {
-    throw new TypeError("list limit must be an integer from 1 to 1000");
+    throw new TypeError("object store list limit must be an integer from 1 to 1000");
   }
   return { cursor: options.cursor ?? "", limit, prefix: options.prefix ?? "" };
 }
@@ -119,7 +119,7 @@ interface MemoryEntry {
 export function createMemoryObjectStore(options?: { maxEntries?: number }): ObjectStore {
   const maxEntries = options?.maxEntries ?? 100_000;
   if (!Number.isInteger(maxEntries) || maxEntries <= 0) {
-    throw new TypeError("maxEntries must be a positive integer");
+    throw new TypeError("memory object store maxEntries must be a positive integer");
   }
   const entries = new Map<string, MemoryEntry>();
   return {

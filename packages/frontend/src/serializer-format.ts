@@ -37,7 +37,9 @@ export function checkedEpochMs(value: unknown): number {
 }
 
 export function invalidEncoded(): SerializeError {
-  return new SerializeError("invalid encoded value");
+  return new SerializeError(
+    "encoded value does not match the serializer format: the payload was not produced by serialize(), or it was truncated",
+  );
 }
 
 export function checkedString(value: unknown): string {

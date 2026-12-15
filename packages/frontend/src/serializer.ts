@@ -76,7 +76,9 @@ export function serialize(value: unknown, options?: SerializeOptions): string {
   const ids = new Map<object, number>();
   const encode = (v: unknown, depth: number): Encoded => {
     if (depth > maxDepth) {
-      throw new SerializeError(`max depth ${maxDepth} exceeded`);
+      throw new SerializeError(
+        `value nesting exceeds the serializer max depth of ${maxDepth}: flatten the value, or raise maxDepth`,
+      );
     }
     if (v === null) {
       return null;
@@ -94,12 +96,16 @@ export function serialize(value: unknown, options?: SerializeOptions): string {
       return ["bigint", v.toString()];
     }
     if (typeof v === "function" || typeof v === "symbol") {
-      throw new SerializeError(`not serializable: ${typeof v}`);
+      throw new SerializeError(
+        `a ${typeof v} is not serializable: pass plain data, a Date, a RegExp, a Map, a Set, or a signal`,
+      );
     }
     if (v instanceof Date) {
       const epochMs = v.getTime();
       if (Number.isNaN(epochMs)) {
-        throw new SerializeError("not serializable: invalid date");
+        throw new SerializeError(
+          "an invalid Date is not serializable: pass a Date with a finite time",
+        );
       }
       return ["date", epochMs];
     }
@@ -138,7 +144,9 @@ export function serialize(value: unknown, options?: SerializeOptions): string {
         Object.entries(v).map((e): [string, Encoded] => [e[0], encode(e[1], depth + 1)]),
       ];
     }
-    throw new SerializeError(`not serializable: ${Object.prototype.toString.call(v)}`);
+    throw new SerializeError(
+      `${Object.prototype.toString.call(v)} is not serializable: pass plain data, a Date, a RegExp, a Map, a Set, or a signal`,
+    );
   };
   return JSON.stringify(encode(value, 0));
 }

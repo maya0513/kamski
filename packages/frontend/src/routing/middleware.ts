@@ -5,7 +5,9 @@ export type Middleware = (
 
 export function defineMiddleware(middleware: Middleware): Middleware {
   if (typeof middleware !== "function") {
-    throw new TypeError("middleware declaration must be a function");
+    throw new TypeError(
+      "middleware must be declared with defineMiddleware((request, next) => ...)",
+    );
   }
   return middleware;
 }
@@ -26,7 +28,9 @@ export async function applyMiddleware(
   };
   const answered: unknown = await middleware(request, next);
   if (!(answered instanceof Response)) {
-    throw new TypeError("middleware must return a Response");
+    throw new TypeError(
+      "middleware must return a Response: return next() or a Response of its own",
+    );
   }
   return answered;
 }

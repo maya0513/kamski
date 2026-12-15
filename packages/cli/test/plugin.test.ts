@@ -255,7 +255,7 @@ describe("plugin build outputs", () => {
       "lib/invalid.ts": `export default { outputs: [] };`,
     });
     await expect(collect(root, brokenConfig("./lib/throws.ts"))).rejects.toThrow(
-      'plugin "broken" build output /a.txt failed: Error: boom',
+      'plugin "broken" build output /a.txt failed: boom',
     );
     await expect(collect(root, brokenConfig("./lib/number.ts"))).rejects.toThrow(
       'plugin "broken" build output /a.txt content must be a string',

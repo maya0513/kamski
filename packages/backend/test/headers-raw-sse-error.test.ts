@@ -195,8 +195,8 @@ describe("raw with several content types", () => {
   it("rejects empty, repeated, and invalid declarations", () => {
     expect(() => raw([])).toThrow("at least one content type");
     expect(() => raw(["image/png", "image/png; charset=utf-8"])).toThrow("repeat the media type");
-    expect(() => raw(["image/png", "not a type"])).toThrow("raw content type is invalid");
-    expect(() => raw([42 as never])).toThrow("raw content type is invalid");
+    expect(() => raw(["image/png", "not a type"])).toThrow("raw content type must be a media type");
+    expect(() => raw([42 as never])).toThrow("raw content type must be a media type");
   });
 
   const ep = defineEndpoint(

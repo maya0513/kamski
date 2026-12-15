@@ -22,13 +22,13 @@ describe("parsePath", () => {
 
   it("rejects malformed paths", () => {
     expect(() => parsePath("items")).toThrow('path must start with "/"');
-    expect(() => parsePath("/[1bad]")).toThrow("invalid param name");
-    expect(() => parsePath("/[...1bad]")).toThrow("invalid param name");
-    expect(() => parsePath("/[id]/[id]")).toThrow("duplicate param name");
-    expect(() => parsePath("/[rest]/[...rest]")).toThrow("duplicate param name");
-    expect(() => parsePath("/a[b")).toThrow("malformed segment");
-    expect(() => parsePath("/a]b")).toThrow("malformed segment");
-    expect(() => parsePath("/[...rest]/tail")).toThrow("rest segment must be last");
+    expect(() => parsePath("/[1bad]")).toThrow("must start with a letter or underscore");
+    expect(() => parsePath("/[...1bad]")).toThrow("must start with a letter or underscore");
+    expect(() => parsePath("/[id]/[id]")).toThrow("appears more than once");
+    expect(() => parsePath("/[rest]/[...rest]")).toThrow("appears more than once");
+    expect(() => parsePath("/a[b")).toThrow("is malformed");
+    expect(() => parsePath("/a]b")).toThrow("is malformed");
+    expect(() => parsePath("/[...rest]/tail")).toThrow("must be the last segment");
   });
 });
 

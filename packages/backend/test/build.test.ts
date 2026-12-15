@@ -45,22 +45,22 @@ describe("parsePath", () => {
   });
 
   it("rejects rest segments that are not last or are malformed", () => {
-    expect(() => parsePath("/[...a]/x")).toThrow("rest segment must be last");
-    expect(() => parsePath("/[...1bad]")).toThrow("invalid param name");
-    expect(() => parsePath("/[...a-b]")).toThrow("invalid param name");
-    expect(() => parsePath("/[...]")).toThrow("invalid param name");
-    expect(() => parsePath("/[id]/[...id]")).toThrow("duplicate param name");
-    expect(() => parsePath("/[...foo")).toThrow("malformed segment");
+    expect(() => parsePath("/[...a]/x")).toThrow("must be the last segment");
+    expect(() => parsePath("/[...1bad]")).toThrow("must start with a letter or underscore");
+    expect(() => parsePath("/[...a-b]")).toThrow("must start with a letter or underscore");
+    expect(() => parsePath("/[...]")).toThrow("must start with a letter or underscore");
+    expect(() => parsePath("/[id]/[...id]")).toThrow("appears more than once");
+    expect(() => parsePath("/[...foo")).toThrow("is malformed");
   });
 
   it("rejects malformed paths", () => {
     expect(() => parsePath("users")).toThrow("must start with");
-    expect(() => parsePath("/[1bad]")).toThrow("invalid param name");
-    expect(() => parsePath("/[a-b]")).toThrow("invalid param name");
-    expect(() => parsePath("/[]")).toThrow("invalid param name");
-    expect(() => parsePath("/[id]/[id]")).toThrow("duplicate param name");
-    expect(() => parsePath("/foo[bar]")).toThrow("malformed segment");
-    expect(() => parsePath("/[id")).toThrow("malformed segment");
+    expect(() => parsePath("/[1bad]")).toThrow("must start with a letter or underscore");
+    expect(() => parsePath("/[a-b]")).toThrow("must start with a letter or underscore");
+    expect(() => parsePath("/[]")).toThrow("must start with a letter or underscore");
+    expect(() => parsePath("/[id]/[id]")).toThrow("appears more than once");
+    expect(() => parsePath("/foo[bar]")).toThrow("is malformed");
+    expect(() => parsePath("/[id")).toThrow("is malformed");
   });
 });
 
@@ -85,7 +85,7 @@ describe("discoverEndpoints", () => {
 
   it("rejects a default export that is not an endpoint", async () => {
     await expect(discoverEndpoints(fixtures("endpoints-bad"))).rejects.toThrow(
-      "default export is not an endpoint: not-endpoint.ts",
+      "not-endpoint.ts must default-export the result of defineEndpoint(...)",
     );
   });
 

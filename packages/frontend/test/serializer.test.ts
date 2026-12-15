@@ -107,7 +107,7 @@ describe("serialize/deserialize roundtrip", () => {
 describe("serialize errors", () => {
   it("rejects functions, symbols and class instances", () => {
     expect(() => serialize(() => 1)).toThrow(SerializeError);
-    expect(() => serialize(Symbol("s"))).toThrow("not serializable: symbol");
+    expect(() => serialize(Symbol("s"))).toThrow("a symbol is not serializable");
     class Foo {
       x = 1;
     }
@@ -120,11 +120,11 @@ describe("serialize errors", () => {
       cursor.next = {};
       cursor = cursor.next as Record<string, unknown>;
     }
-    expect(() => serialize(deep, { maxDepth: 3 })).toThrow("max depth 3 exceeded");
+    expect(() => serialize(deep, { maxDepth: 3 })).toThrow("exceeds the serializer max depth of 3");
     const text = serialize(deep);
     expect(() =>
       deserialize(text, { createSignal: (inner) => signal(inner), maxDepth: 3 }),
-    ).toThrow("max depth 3 exceeded");
+    ).toThrow("exceeds the serializer max depth of 3");
   });
   it("enforces the exact max depth boundary on encode and decode", () => {
     const nesters: Record<string, (levels: number) => unknown> = {
@@ -176,7 +176,7 @@ describe("serialize errors", () => {
         const v = make(levels);
         expect(() => serialize(v, { maxDepth: levels })).not.toThrow();
         expect(() => serialize(v, { maxDepth: levels - 1 })).toThrow(
-          `max depth ${levels - 1} exceeded`,
+          `exceeds the serializer max depth of ${levels - 1}`,
         );
         const text = serialize(v);
         expect(() =>
@@ -184,7 +184,7 @@ describe("serialize errors", () => {
         ).not.toThrow();
         expect(() =>
           deserialize(text, { createSignal: (inner) => signal(inner), maxDepth: levels - 1 }),
-        ).toThrow(`max depth ${levels - 1} exceeded`);
+        ).toThrow(`exceeds the serializer max depth of ${levels - 1}`);
       }
     }
   });
@@ -197,7 +197,9 @@ describe("serialize errors", () => {
     }
     expect(caught).toBeInstanceOf(SerializeError);
     expect((caught as Error).name).toBe("SerializeError");
-    expect((caught as Error).message).toBe("not serializable: function");
+    expect((caught as Error).message).toBe(
+      "a function is not serializable: pass plain data, a Date, a RegExp, a Map, a Set, or a signal",
+    );
   });
   it("decodes object properties as enumerable, writable and configurable", () => {
     const decoded = roundtrip({ a: 1 }) as Record<string, unknown>;
@@ -216,24 +218,48 @@ describe("serialize errors", () => {
 
 describe("deserialize validation", () => {
   it("rejects unknown refs and invalid tags on decode", () => {
-    expect(() => deserialize('{"$":"bogus"}')).toThrow("invalid encoded value");
-    expect(() => deserialize('["ref",99]')).toThrow("unknown ref id: 99");
-    expect(() => deserialize('["ref",0]')).toThrow("unknown ref id: 0");
-    expect(() => deserialize('["bogus"]')).toThrow("invalid encoded value");
-    expect(() => deserialize('["ref","__proto__"]')).toThrow("invalid encoded value");
-    expect(() => deserialize('["arr",0,{}]')).toThrow("invalid encoded value");
+    expect(() => deserialize('{"$":"bogus"}')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["ref",99]')).toThrow("encoded ref 99 names no earlier value");
+    expect(() => deserialize('["ref",0]')).toThrow("encoded ref 0 names no earlier value");
+    expect(() => deserialize('["bogus"]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["ref","__proto__"]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["arr",0,{}]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
     expect(deserialize("42")).toBe(42);
     expect(deserialize('["arr",0,[42]]')).toEqual([42]);
-    expect(() => deserialize('["arr",0,[{}]]')).toThrow("invalid encoded value");
-    expect(() => deserialize('["str",42]')).toThrow("invalid encoded value");
-    expect(() => deserialize('["bool","yes"]')).toThrow("invalid encoded value");
-    expect(() => deserialize('["num","bogus"]')).toThrow("invalid encoded value");
-    expect(() => deserialize('["obj",0,["x"]]')).toThrow("invalid encoded value");
-    expect(() => deserialize('["obj",0,[[42,null]]]')).toThrow("invalid encoded value");
-    expect(() => deserialize('["map",0,["x"]]')).toThrow("invalid encoded value");
-    expect(() => deserialize('{"$":"str","v":42}')).toThrow("invalid encoded value");
+    expect(() => deserialize('["arr",0,[{}]]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["str",42]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["bool","yes"]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["num","bogus"]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["obj",0,["x"]]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["obj",0,[[42,null]]]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["map",0,["x"]]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('{"$":"str","v":42}')).toThrow(
+      "encoded value does not match the serializer format",
+    );
     expect(() => deserialize('{"$":"obj","id":0,"entries":["x"]}')).toThrow(
-      "invalid encoded value",
+      "encoded value does not match the serializer format",
     );
     expect(() => deserialize(serialize(signal(1)))).toThrow(SignalDeserializeError);
     expect(() => deserialize(serialize(signal(1)))).toThrow(
@@ -251,20 +277,36 @@ describe("deserialize validation", () => {
     expect(deserialize('"x"')).toBe("x");
     expect(deserialize("true")).toBe(true);
     expect(deserialize("null")).toBeNull();
-    expect(() => serialize(new Date(Number.NaN))).toThrow("not serializable: invalid date");
-    expect(() => deserialize('["date","2026-11-26"]')).toThrow("invalid encoded value");
-    expect(() => deserialize('["date",1.5]')).toThrow("invalid encoded value");
-    expect(() => deserialize('["date",null]')).toThrow("invalid encoded value");
+    expect(() => serialize(new Date(Number.NaN))).toThrow("an invalid Date is not serializable");
+    expect(() => deserialize('["date","2026-11-26"]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["date",1.5]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["date",null]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
   });
   it("rejects encodings outside the current format", () => {
-    expect(() => deserialize('["str","x"]')).toThrow("invalid encoded value");
-    expect(() => deserialize('["bool",true]')).toThrow("invalid encoded value");
-    expect(() => deserialize('["null"]')).toThrow("invalid encoded value");
-    expect(() => deserialize('["num",1]')).toThrow("invalid encoded value");
-    expect(() => deserialize('["date","2026-11-26T00:00:00.000Z"]')).toThrow(
-      "invalid encoded value",
+    expect(() => deserialize('["str","x"]')).toThrow(
+      "encoded value does not match the serializer format",
     );
-    expect(() => deserialize('{"$":"str","v":"x"}')).toThrow("invalid encoded value");
+    expect(() => deserialize('["bool",true]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["null"]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["num",1]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('["date","2026-11-26T00:00:00.000Z"]')).toThrow(
+      "encoded value does not match the serializer format",
+    );
+    expect(() => deserialize('{"$":"str","v":"x"}')).toThrow(
+      "encoded value does not match the serializer format",
+    );
   });
 });
 
@@ -293,8 +335,12 @@ describe("serialize flat objects", () => {
     expect(Object.is(negZero.z, -0)).toBe(true);
     const nan = deserialize(serialize({ z: Number.NaN })) as { z: number };
     expect(nan.z).toBeNaN();
-    expect(() => serialize({ a: 1 }, { maxDepth: 0 })).toThrow("max depth 0 exceeded");
+    expect(() => serialize({ a: 1 }, { maxDepth: 0 })).toThrow(
+      "exceeds the serializer max depth of 0",
+    );
     expect(serialize({}, { maxDepth: 0 })).toBe('["obj",0,[]]');
-    expect(() => serialize({ a: 1 }, { maxDepth: -1 })).toThrow("max depth -1 exceeded");
+    expect(() => serialize({ a: 1 }, { maxDepth: -1 })).toThrow(
+      "exceeds the serializer max depth of -1",
+    );
   });
 });

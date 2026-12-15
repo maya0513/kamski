@@ -30,7 +30,9 @@ function hasCookiePrefix(name: string, prefix: string): boolean {
 function assertCookieNameTokens(options: SessionCookieOptions): void {
   for (const name of [options.cookieName, options.csrfCookieName]) {
     if (name !== undefined && !COOKIE_NAME.test(name)) {
-      throw new TypeError("cookie names must be RFC 6265 tokens");
+      throw new TypeError(
+        `cookie name ${JSON.stringify(name)} must be an RFC 6265 token: letters, digits, and RFC 6265 punctuation without separators or whitespace`,
+      );
     }
   }
 }

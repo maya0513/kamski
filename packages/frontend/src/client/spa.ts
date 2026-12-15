@@ -58,11 +58,11 @@ export interface ClientPageRenderer {
 
 function assertClientPageModule(value: unknown, src: string): ClientPageModule {
   if (typeof value !== "object" || value === null || !("default" in value)) {
-    throw new TypeError(`client page module has no default export: ${src}`);
+    throw new TypeError(`client page module ${src} must default-export a component function`);
   }
   const mod = value as ClientPageModule;
   if (typeof mod.default !== "function") {
-    throw new TypeError(`client page module default is not a component: ${src}`);
+    throw new TypeError(`client page module ${src} must default-export a component function`);
   }
   return mod;
 }

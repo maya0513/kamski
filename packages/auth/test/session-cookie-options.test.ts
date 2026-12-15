@@ -135,6 +135,8 @@ describe("prefixed cookie names declared directly", () => {
   });
 
   it("rejects a prefixed name that is not an RFC 6265 token", () => {
-    expect(() => manager({ cookieName: "__Host-bad name" })).toThrow("cookie names");
+    expect(() => manager({ cookieName: "__Host-bad name" })).toThrow(
+      'cookie name "__Host-bad name" must be an RFC 6265 token',
+    );
   });
 });
