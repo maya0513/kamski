@@ -1,4 +1,12 @@
-import { createDispatcher, defineRoute, type Endpoint, type RouteEntry } from "../src/index.ts";
+import { v } from "@kamski-js/validation";
+import {
+  createDispatcher,
+  defineEndpoint,
+  defineRoute,
+  multipart,
+  type Endpoint,
+  type RouteEntry,
+} from "../src/index.ts";
 
 export function entryWith(ep: Endpoint, auth: string): RouteEntry {
   return defineRoute({
@@ -26,3 +34,49 @@ export function caller(
 }
 
 export const okHandler = async (): Promise<{ ok: boolean }> => ({ ok: true });
+
+export const echoEndpoint = defineEndpoint(
+  {
+    auth: "public",
+    input: { body: v.object({ text: v.string() }) },
+    method: "POST",
+    output: v.object({ text: v.string() }),
+    path: "/echo",
+  },
+  (input) => ({ text: input.body.text }),
+);
+
+const uploadBody = multipart(
+  v.object({
+    file: v.file({ maxSize: 100, types: ["text/plain"] }),
+    title: v.string(),
+  }),
+);
+
+export const uploadEndpoint = defineEndpoint(
+  {
+    auth: "public",
+    input: { body: uploadBody },
+    method: "POST",
+    output: v.object({
+      content: v.string(),
+      name: v.string(),
+      size: v.number(),
+      title: v.string(),
+      type: v.string(),
+    }),
+    path: "/upload",
+  },
+  async (input) => ({
+    content: await input.body.file.text(),
+    name: input.body.file.name,
+    size: input.body.file.size,
+    title: input.body.title,
+    type: input.body.file.type,
+  }),
+);
+
+export const noBodyEndpoint = defineEndpoint(
+  { auth: "public", method: "POST", output: v.object({ ok: v.boolean() }), path: "/nobody" },
+  () => ({ ok: true }),
+);

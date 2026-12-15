@@ -1,20 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createDispatcher, defineEndpoint } from "../src/index.ts";
-import { v } from "@kamski-js/validation";
-import { entryOf } from "./dispatch-helpers.ts";
+import { createDispatcher } from "../src/index.ts";
+import { entryOf, echoEndpoint } from "./dispatch-helpers.ts";
 
-const echo = defineEndpoint(
-  {
-    auth: "public",
-    input: { body: v.object({ text: v.string() }) },
-    method: "POST",
-    output: v.object({ text: v.string() }),
-    path: "/echo",
-  },
-  (input) => ({ text: input.body.text }),
-);
-
-const routes = [entryOf(echo)];
+const routes = [entryOf(echoEndpoint)];
 
 function stagedRequest(chunks: (Uint8Array | Error)[], state: { cancelled: boolean }): Request {
   const stream = new ReadableStream<Uint8Array>({

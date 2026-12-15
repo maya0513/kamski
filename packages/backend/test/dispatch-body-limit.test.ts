@@ -1,60 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  createDispatcher,
-  DEFAULT_MAX_BODY_BYTES,
-  defineEndpoint,
-  multipart,
-} from "../src/index.ts";
-import { v } from "@kamski-js/validation";
-import { entryOf } from "./dispatch-helpers.ts";
+import { createDispatcher, DEFAULT_MAX_BODY_BYTES } from "../src/index.ts";
+import { entryOf, echoEndpoint, uploadEndpoint, noBodyEndpoint } from "./dispatch-helpers.ts";
 
-const uploadBody = multipart(
-  v.object({
-    file: v.file({ maxSize: 100, types: ["text/plain"] }),
-    title: v.string(),
-  }),
-);
-
-const upload = defineEndpoint(
-  {
-    auth: "public",
-    input: { body: uploadBody },
-    method: "POST",
-    output: v.object({
-      content: v.string(),
-      name: v.string(),
-      size: v.number(),
-      title: v.string(),
-      type: v.string(),
-    }),
-    path: "/upload",
-  },
-  async (input) => ({
-    content: await input.body.file.text(),
-    name: input.body.file.name,
-    size: input.body.file.size,
-    title: input.body.title,
-    type: input.body.file.type,
-  }),
-);
-
-const echo = defineEndpoint(
-  {
-    auth: "public",
-    input: { body: v.object({ text: v.string() }) },
-    method: "POST",
-    output: v.object({ text: v.string() }),
-    path: "/echo",
-  },
-  (input) => ({ text: input.body.text }),
-);
-
-const noBody = defineEndpoint(
-  { auth: "public", method: "POST", output: v.object({ ok: v.boolean() }), path: "/nobody" },
-  () => ({ ok: true }),
-);
-
-const routes = [entryOf(upload), entryOf(echo), entryOf(noBody)];
+const routes = [entryOf(uploadEndpoint), entryOf(echoEndpoint), entryOf(noBodyEndpoint)];
 
 function requestWithStreamedBody(
   url: string,
