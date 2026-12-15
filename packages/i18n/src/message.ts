@@ -4,7 +4,7 @@ import {
   messageValue,
   parseIcuMessage,
   type MessageValues,
-  type Node,
+  type MessageNode,
 } from "./icu.ts";
 import { isRecord } from "@kamski-js/core/internal";
 
@@ -60,7 +60,7 @@ export function createTranslator(args: {
       );
     }
   }
-  const parsed = new Map<string, Node[]>();
+  const parsed = new Map<string, MessageNode[]>();
   const render = (locale: string, source: string, values: MessageValues): string => {
     if (config.messageFormat === "simple") {
       return formatSimpleMessage(source, values);
@@ -143,11 +143,14 @@ function checkLocaleDictionary(args: {
     }
   }
   for (const key of Object.keys(dictionary).toSorted()) {
-    if (defaultDictionary[key] === undefined && isFrameworkMessageKey(key)) {
+    if (defaultDictionary[key] !== undefined) {
+      continue;
+    }
+    if (isFrameworkMessageKey(key)) {
       if (config.messageFormat === "icu") {
-        parseIcuMessage(String(dictionary[key]));
+        parseIcuMessage(dictionary[key] as string);
       }
-    } else if (defaultDictionary[key] === undefined) {
+    } else {
       notes.push(
         `kamski i18n: message ${JSON.stringify(key)} for locale ${locale} has no ${config.defaultLocale} counterpart and is unused`,
       );

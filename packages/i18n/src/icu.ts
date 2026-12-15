@@ -1,6 +1,6 @@
 export type MessageValues = Record<string, string | number | Date>;
 
-export type Node =
+export type MessageNode =
   | { kind: "text"; value: string }
   | { kind: "argument"; name: string }
   | { kind: "number"; name: string; style: string | undefined }
@@ -10,8 +10,8 @@ export type Node =
       name: string;
       mode: "plural" | "selectordinal" | "select";
       offset: number;
-      options: Map<string, Node[]>;
-      other: Node[];
+      options: Map<string, MessageNode[]>;
+      other: MessageNode[];
     }
   | { kind: "pound" };
 
@@ -40,8 +40,8 @@ class Parser {
     }
   }
 
-  public parseMessage(nested: boolean): Node[] {
-    const nodes: Node[] = [];
+  public parseMessage(nested: boolean): MessageNode[] {
+    const nodes: MessageNode[] = [];
     let text = "";
     const flush = (): void => {
       if (text.length > 0) {
@@ -111,7 +111,7 @@ class Parser {
     return this.source.slice(start, this.pos).trim();
   }
 
-  public parseArgument(): Node {
+  public parseArgument(): MessageNode {
     this.pos += 1;
     this.skipSpaces();
     const name = this.readWord(",}");
@@ -164,7 +164,7 @@ class Parser {
     return style;
   }
 
-  public parseChoice(name: string, mode: "plural" | "selectordinal" | "select"): Node {
+  public parseChoice(name: string, mode: "plural" | "selectordinal" | "select"): MessageNode {
     let offset = 0;
     this.skipSpaces();
     if (mode !== "select" && this.source.startsWith("offset:", this.pos)) {
@@ -175,7 +175,7 @@ class Parser {
         throw this.error(`plural offset must be a non-negative integer: ${raw}`);
       }
     }
-    const options = new Map<string, Node[]>();
+    const options = new Map<string, MessageNode[]>();
     for (;;) {
       this.skipSpaces();
       if (this.peek() === "}") {
@@ -237,7 +237,7 @@ function assertSelector(parser: Parser, mode: string, selector: string): void {
   }
 }
 
-export function parseIcuMessage(source: string): Node[] {
+export function parseIcuMessage(source: string): MessageNode[] {
   return new Parser(source).parseMessage(false);
 }
 
@@ -286,7 +286,7 @@ function dateStyleOf(style: string | undefined): "short" | "medium" | "long" | "
   return "medium";
 }
 
-export function formatNodes(nodes: readonly Node[], context: FormatContext): string {
+export function formatNodes(nodes: readonly MessageNode[], context: FormatContext): string {
   const { locale, pound, values } = context;
   let out = "";
   for (const node of nodes) {
@@ -316,7 +316,10 @@ export function formatNodes(nodes: readonly Node[], context: FormatContext): str
   return out;
 }
 
-function formatChoice(node: Extract<Node, { kind: "choice" }>, context: FormatContext): string {
+function formatChoice(
+  node: Extract<MessageNode, { kind: "choice" }>,
+  context: FormatContext,
+): string {
   const { locale, values } = context;
   if (node.mode === "select") {
     const key = String(messageValue(values, node.name));
