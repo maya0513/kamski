@@ -31,7 +31,8 @@ function originAllowed(request: Request): boolean {
     return true;
   }
   try {
-    return new URL(origin).host === new URL(request.url).host;
+    const host = request.headers.get("host") ?? new URL(request.url).host;
+    return new URL(origin).host === host;
   } catch {
     return false;
   }
@@ -56,7 +57,8 @@ export async function dispatchSocket(
   if (found === undefined || params === undefined || params === null) {
     return null;
   }
-  return acceptSocket({ entry: found.entry, options, params, request, url });
+  const result = await acceptSocket({ entry: found.entry, options, params, request, url });
+  return result;
 }
 
 async function acceptSocket(args: {

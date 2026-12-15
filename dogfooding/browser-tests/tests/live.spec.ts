@@ -91,3 +91,14 @@ test("live channels page streams a channel and shows the shift summary", async (
   await expect(page.getByText(/Clear skies over the yard/)).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/9007199254740993/)).toBeVisible();
 });
+
+test("live echo socket exchanges typed messages", async ({ page }) => {
+  await page.goto(`${origins.live}/`, { waitUntil: "domcontentloaded" });
+  const section = page.locator("section", {
+    has: page.getByRole("heading", { name: "Echo socket" }),
+  });
+  await expect(section.getByText("connected")).toBeVisible({ timeout: 15_000 });
+  await section.getByLabel("Message").fill("hello socket");
+  await section.getByRole("button", { name: "Send" }).click();
+  await expect(section.getByText("echo: hello socket")).toBeVisible();
+});

@@ -13,6 +13,7 @@ import {
   devServiceWorkerSource,
   parseHeadersFile,
   pwaManifestSource,
+  serviceWorkerRegisterSource,
   staticContentSecurityPolicy,
   type StaticHeaderRule,
 } from "@kamski-js/frontend/internal/build";
@@ -76,6 +77,11 @@ async function generatedResponse(
   if (ctx.config.pwa !== undefined && pathname === "/manifest.webmanifest") {
     return new Response(pwaManifestSource(ctx.config.pwa, ctx.config.lang), {
       headers: { "content-type": "application/manifest+json; charset=utf-8" },
+    });
+  }
+  if (ctx.config.pwa !== undefined && pathname === "/kamski-sw-register.js") {
+    return new Response(serviceWorkerRegisterSource(), {
+      headers: { "content-type": "text/javascript; charset=utf-8" },
     });
   }
   if (ctx.config.pwa !== undefined && pathname === "/sw.js") {

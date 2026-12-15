@@ -36,3 +36,22 @@ test("articles switches language through the layout link", async ({ page }) => {
     .poll(() => page.evaluate(() => document.documentElement.lang))
     .toBe("en");
 });
+
+test("articles offers AVIF, structured data, and an offline-capable PWA", async ({ page, context }) => {
+  await page.goto(`${origins.articles}/`);
+  const avifSource = page.locator('source[type="image/avif"]').first();
+  await expect(avifSource).toHaveCount(1);
+  await page.goto(`${origins.articles}/articles/counting-rings-in-a-fallen-oak/`);
+  const structured = page.locator('script[type="application/ld+json"]');
+  await expect(structured).toHaveCount(1);
+  expect(await structured.textContent()).toContain('"@type":"Article"');
+  await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
+  await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await context.setOffline(true);
+  await page.goto(`${origins.articles}/articles/counting-rings-in-a-fallen-oak/`);
+  await expect(page.getByRole("heading", { name: /Counting rings/ })).toBeVisible();
+  await context.setOffline(false);
+});

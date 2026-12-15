@@ -99,7 +99,7 @@ export function documentTail(options: DocumentOptions): string {
     tail += `<script type="module" src="${escapeAttr(options.loaderSrc)}"${nonce}></script>\n`;
   }
   if (options.pwa !== undefined) {
-    tail += `<script${nonce}>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("/sw.js"); }</script>\n`;
+    tail += `<script type="module" src="/kamski-sw-register.js"${nonce}></script>\n`;
   }
   if (options.navigationSrc !== undefined) {
     tail += `<script type="module" src="${escapeAttr(options.navigationSrc)}"${nonce}></script>\n`;

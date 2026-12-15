@@ -22,7 +22,12 @@ export {
 } from "../render/island.ts";
 export { documentTail, renderDocument, renderPage, type RenderedPage } from "../render/render.ts";
 export { renderOgImageSvg } from "../render/og-image.ts";
-export { devServiceWorkerSource, pwaManifestSource, serviceWorkerSource } from "../pwa.ts";
+export {
+  devServiceWorkerSource,
+  pwaManifestSource,
+  serviceWorkerRegisterSource,
+  serviceWorkerSource,
+} from "../pwa.ts";
 export {
   contentSecurityPolicy,
   generateCspNonce,

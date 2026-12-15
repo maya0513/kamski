@@ -81,3 +81,7 @@ export function devServiceWorkerSource(): string {
     "",
   ].join("\n");
 }
+
+export function serviceWorkerRegisterSource(): string {
+  return 'if ("serviceWorker" in navigator) {\n  navigator.serviceWorker.register("/sw.js");\n}\n';
+}

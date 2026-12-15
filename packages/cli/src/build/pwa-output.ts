@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import {
   pwaManifestSource,
+  serviceWorkerRegisterSource,
   serviceWorkerSource,
   type KamskiConfig,
 } from "@kamski-js/frontend/internal/build";
@@ -18,7 +19,7 @@ export async function writePwaFiles(args: {
   if (config.pwa === undefined) {
     return;
   }
-  for (const reserved of ["manifest.webmanifest", "sw.js"]) {
+  for (const reserved of ["manifest.webmanifest", "sw.js", "kamski-sw-register.js"]) {
     if (args.publicFiles.includes(reserved)) {
       throw new Error(
         `kamski build: public/${reserved} conflicts with the generated PWA file: remove the public file or the pwa declaration`,
@@ -62,5 +63,10 @@ export async function writePwaFiles(args: {
     root: args.root,
     target: join(args.outDir, "sw.js"),
   });
-  args.written.push(manifestRecorded, workerRecorded);
+  const registerRecorded = await writeTrackedFile({
+    content: serviceWorkerRegisterSource(),
+    root: args.root,
+    target: join(args.outDir, "kamski-sw-register.js"),
+  });
+  args.written.push(manifestRecorded, workerRecorded, registerRecorded);
 }

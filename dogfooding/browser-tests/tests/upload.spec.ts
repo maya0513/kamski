@@ -39,3 +39,19 @@ test("upload submits a batch of photos and lists the receipts", async ({ page })
   await batch.getByRole("button", { name: "Submit batch" }).click();
   await expect(batch.getByRole("status")).toContainText("Received 2 photos as batch-");
 });
+
+test("upload validation moves focus to the first invalid field and announces a summary", async ({
+  page,
+}) => {
+  await signIn(page, origins.upload, accounts.upload);
+  await page.goto(`${origins.upload}/submit`);
+  await page.getByRole("button", { name: "Submit photo" }).click();
+  const summary = page.locator("[data-kamski-error-summary]");
+  await expect(summary).toHaveAttribute("role", "alert");
+  await expect(summary).not.toHaveText("");
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.activeElement?.getAttribute("aria-invalid")),
+    )
+    .toBe("true");
+});

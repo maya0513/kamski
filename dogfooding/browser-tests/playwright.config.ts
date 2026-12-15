@@ -29,8 +29,14 @@ export default defineConfig({
   retries: 0,
   reporter: "list",
   outputDir: "artifacts/test-results",
-  projects: APP_NAMES.map((name) => ({ name, testMatch: `${name}.spec.ts` })),
+  projects: [
+    ...APP_NAMES.map((name) => ({ name, testMatch: `${name}.spec.ts` })),
+    { name: "accessibility", testMatch: "accessibility.spec.ts" },
+  ],
   use: {
+    ...(process.env.PLAYWRIGHT_CHROMIUM_PATH === undefined
+      ? {}
+      : { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } }),
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
