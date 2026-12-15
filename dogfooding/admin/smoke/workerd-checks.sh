@@ -30,7 +30,7 @@ curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" 
   -d '{"email":"admin@console.example","password":"smoke-admin-password"}' >"$WORK/admin-login.json"
 grep -qF '"role":"admin"' "$WORK/admin-login.json"
 report $? "admin login works on workerd"
-CSRF="$(awk -F'\t' '$6 == "__Host-kamski_csrf" { print $7 }' "$JAR")"
+CSRF="$(csrf_token "__Host-kamski_csrf" "$JAR")"
 [ -n "$CSRF" ]
 report $? "login issued a CSRF token cookie"
 curl -s -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-admin"'

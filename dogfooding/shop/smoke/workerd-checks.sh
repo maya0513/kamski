@@ -15,7 +15,7 @@ LOGIN_BODY="$(curl -s --max-time 15 -c "$JAR" -X POST -H "content-type: applicat
   -d '{"email":"mina@corner-shop.example","password":"smoke-admin-password"}' "$BASE/api/login")"
 echo "$LOGIN_BODY" | grep -qF '"role":"admin"'
 report $? "admin login returns the admin role"
-CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
+CSRF="$(csrf_token)"
 [ -n "$CSRF" ]
 report $? "login issued a CSRF token cookie"
 curl -s --max-time 15 -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-mina"'

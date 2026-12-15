@@ -10,7 +10,7 @@ LOG="$(mktemp)"
 PORT=$PORT API_KEY=smoke-key node src/bin.ts >"$LOG" 2>&1 &
 PID=$!
 trap 'kill $PID 2>/dev/null; rm -f "$LOG"' EXIT
-wait_for 60 /host/health
+wait_up 60 "" /host/health
 fail=0
 check 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/")" "host page"
 check '{"host":"hono","status":"ok"}' "$(curl -s "$BASE/host/health")" "host health"

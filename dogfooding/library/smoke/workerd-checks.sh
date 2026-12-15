@@ -23,7 +23,7 @@ curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" 
   -d '{"email":"mina@library.example","password":"smoke-member-password"}' >"$WORK/member-login.json"
 grep -qF '"role":"member"' "$WORK/member-login.json"
 report $? "member login works on workerd"
-CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
+CSRF="$(csrf_token)"
 [ -n "$CSRF" ]
 report $? "login issued a CSRF token cookie"
 curl -s -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-mina"'
@@ -34,7 +34,7 @@ report $? "returning the overdue loan charges the fine on workerd"
 
 curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
   -d '{"email":"theo@library.example","password":"smoke-member-password"}' >"$WORK/theo-login.json"
-CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
+CSRF="$(csrf_token)"
 curl -s -b "$JAR" "$BASE/api/my/reservations" | grep -qF '"status":"ready"'
 report $? "the return promoted the reservation to a ready hold"
 curl -s -b "$JAR" -X POST -H "x-csrf-token: $CSRF" "$BASE/api/books/the-last-ferry/borrow" \
@@ -45,7 +45,7 @@ curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" 
   -d '{"email":"librarian@library.example","password":"smoke-librarian-password"}' >"$WORK/librarian-login.json"
 grep -qF '"role":"librarian"' "$WORK/librarian-login.json"
 report $? "librarian login works on workerd"
-CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
+CSRF="$(csrf_token)"
 curl -s -b "$JAR" "$BASE/api/desk" | grep -qF '"activeLoans":3'
 report $? "desk overview responds on workerd"
 curl -s -b "$JAR" -X POST "$BASE/api/admin/cache/invalidate" \

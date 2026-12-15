@@ -8,8 +8,6 @@ SERVER_LOG="$(mktemp)"
 JAR="$(mktemp)"
 WORK="$(mktemp -d)"
 SERVER_PID=""
-PASS=0
-FAIL=0
 # shellcheck disable=SC1091
 source "$(dirname "$0")/smoke-lib.sh"
 

@@ -12,7 +12,7 @@ status_is 401 /api/login -X POST -H "content-type: application/json" \
   -d '{"email":"mina@corner-shop.example","password":"wrong"}'
 curl -s -c "$WORK/member.jar" -X POST "$BASE/api/login" -H "content-type: application/json" \
   -d '{"email":"ren@corner-shop.example","password":"basket"}' >/dev/null
-MEMBER_CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$WORK/member.jar")"
+MEMBER_CSRF="$(csrf_token "kamski_csrf" "$WORK/member.jar")"
 status_is 403 /api/admin/cache/invalidate -b "$WORK/member.jar" -X POST \
   -H "content-type: application/json" -H "x-csrf-token: $MEMBER_CSRF" \
   -d '{"tag":"shop-notice"}'
@@ -20,7 +20,7 @@ LOGIN_BODY="$(curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: appl
   -d '{"email":"mina@corner-shop.example","password":"awning"}')"
 echo "$LOGIN_BODY" | grep -qF '"role":"admin"'
 report $? "admin login returns the admin role"
-CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
+CSRF="$(csrf_token)"
 [ -n "$CSRF" ]
 report $? "login issued a CSRF token cookie"
 body_has '"id":"u-mina"' /api/me -b "$JAR"

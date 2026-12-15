@@ -1,10 +1,3 @@
-login_as() {
-  curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
-    -d "{\"email\":\"$1\",\"password\":\"$2\"}"
-}
-csrf_token() {
-  awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR"
-}
 detail_generated_at() {
   curl -s "$BASE/books/the-last-ferry" | grep -o "Availability as of [0-9]*" | grep -o "[0-9]*"
 }

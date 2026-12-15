@@ -9,7 +9,7 @@ pnpm run build >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 ./node_modules/.bin/kamski start --port 8913 >"$LOG" 2>&1 &
 PID=$!
 trap 'kill $PID 2>/dev/null; pkill -f "cli-entry.js start" 2>/dev/null; rm -f "$LOG"' EXIT
-wait_for 80
+wait_up 80 "" /
 fail=0
 PAGE="$(curl -s "$BASE/")"
 case "$PAGE" in *"bg-paper"*"Reading List"*"The Last Ferry"*) check ok ok "page with tailwind classes";; *) check ok ng "page with tailwind classes";; esac

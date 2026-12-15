@@ -1,10 +1,3 @@
-login_as() {
-  curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
-    -d "{\"email\":\"$1\",\"password\":\"$2\"}"
-}
-csrf_token() {
-  awk -F'\t' '$6 == "__Host-kamski_csrf" { print $7 }' "$JAR"
-}
 status_generated_at() {
   curl -s "$BASE/status" | grep -o "Generated at: [0-9]*" | grep -o "[0-9]*"
 }
@@ -40,7 +33,7 @@ report $? "status page is served from the page cache ($FIRST = $SECOND)"
 MEMBER_LOGIN="$(login_as member@console.example paper-plane)"
 echo "$MEMBER_LOGIN" | grep -qF '"role":"member"'
 report $? "member login returns the member role"
-CSRF="$(csrf_token)"
+CSRF="$(csrf_token "__Host-kamski_csrf")"
 [ -n "$CSRF" ]
 report $? "login issued a CSRF token cookie"
 body_has '"id":"u-member"' /api/me -b "$JAR"
@@ -54,13 +47,13 @@ status_is 403 /api/admin/cache/invalidate -b "$JAR" -X POST \
 VIEWER_LOGIN="$(login_as viewer@console.example window-seat)"
 echo "$VIEWER_LOGIN" | grep -qF '"role":"viewer"'
 report $? "viewer login returns the viewer role"
-CSRF="$(csrf_token)"
+CSRF="$(csrf_token "__Host-kamski_csrf")"
 status_is 403 /api/profile -b "$JAR" -X POST -H "content-type: application/json" \
   -H "x-csrf-token: $CSRF" -d '{"name":"Robin C."}'
 status_is 403 /api/audit -b "$JAR"
 
 MEMBER_LOGIN="$(login_as member@console.example paper-plane)"
-CSRF="$(csrf_token)"
+CSRF="$(csrf_token "__Host-kamski_csrf")"
 body_has '"status":"paused"' /api/records/record-1/status -b "$JAR" -X POST \
   -H "content-type: application/json" -H "x-csrf-token: $CSRF" -d '{"status":"paused"}'
 body_has '"action":"record.status"' /api/audit -b "$JAR"
@@ -68,7 +61,7 @@ body_has '"action":"record.status"' /api/audit -b "$JAR"
 ADMIN_LOGIN="$(login_as admin@console.example harbor-light)"
 echo "$ADMIN_LOGIN" | grep -qF '"role":"admin"'
 report $? "admin login returns the admin role"
-CSRF="$(csrf_token)"
+CSRF="$(csrf_token "__Host-kamski_csrf")"
 body_has '"id":"u-admin"' /api/me -b "$JAR"
 body_has "Admin dashboard" /admin -b "$JAR"
 body_has "Observation hooks" /admin -b "$JAR"
@@ -96,7 +89,7 @@ AFTER_RESTART="$(status_generated_at)"
 [ "$AFTER_RESTART" = "$THIRD" ]
 report $? "page cache survives the restart without regenerating ($THIRD = $AFTER_RESTART)"
 
-CSRF="$(csrf_token)"
+CSRF="$(csrf_token "__Host-kamski_csrf")"
 status_is 200 /api/logout -b "$JAR" -c "$JAR" -X POST -H "x-csrf-token: $CSRF"
 status_is 401 /api/me -b "$JAR"
 status_is 404 /definitely-not-here

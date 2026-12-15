@@ -11,7 +11,7 @@ LOGIN_BODY="$(curl -s -c "$JAR" --max-time 15 -X POST "$BASE/api/login" \
   -d '{"email":"editor@photodesk.example","password":"smoke-editor-password"}')"
 echo "$LOGIN_BODY" | grep -qF '"role":"editor"'
 report $? "editor login returns the editor role"
-CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
+CSRF="$(csrf_token)"
 [ -n "$CSRF" ]
 report $? "login issued a CSRF token cookie"
 curl -s -b "$JAR" --max-time 15 "$BASE/api/me" | grep -qF '"id":"u-mina"'

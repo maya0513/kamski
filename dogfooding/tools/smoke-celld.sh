@@ -3,8 +3,6 @@ set -u
 APP_ROOT="$(pwd)"
 PORT="${1:-9891}"
 BASE="http://127.0.0.1:$PORT"
-PASS=0
-FAIL=0
 WORK="$(mktemp -d)"
 CPID=""
 CELLD_BIN=""

@@ -9,7 +9,7 @@ pnpm run build >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 HOST=127.0.0.1 PORT=8912 node ./dist/server/entry.mjs >"$LOG" 2>&1 &
 PID=$!
 trap 'kill $PID 2>/dev/null; rm -f "$LOG"' EXIT
-wait_for 80
+wait_up 80 "" /
 fail=0
 case "$(curl -s "$BASE/")" in *"Trail Log"*"Riverbank Loop"*) check ok ok "astro page";; *) check ok ng "astro page";; esac
 check '{"hikes":3,"status":"ok"}' "$(curl -s "$BASE/api/health")" "kamski health"

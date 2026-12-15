@@ -18,7 +18,7 @@ curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" 
   -d '{"email":"librarian@library.example","password":"smoke-librarian-password"}' >"$WORK/librarian-login.json"
 grep -qF '"role":"librarian"' "$WORK/librarian-login.json"
 report $? "librarian login works on celld"
-CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
+CSRF="$(csrf_token)"
 curl -s -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-librarian"'
 report $? "in-memory session identifies the librarian on celld"
 curl -s -b "$JAR" "$BASE/desk" | grep -qF "Circulation desk"

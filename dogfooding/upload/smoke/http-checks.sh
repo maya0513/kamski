@@ -12,7 +12,7 @@ LOGIN_BODY="$(curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: appl
   -d '{"email":"editor@photodesk.example","password":"darkroom"}')"
 echo "$LOGIN_BODY" | grep -qF '"role":"editor"'
 report $? "editor login returns the editor role"
-CSRF="$(awk -F'\t' '$6 == "kamski_csrf" { print $7 }' "$JAR")"
+CSRF="$(csrf_token)"
 [ -n "$CSRF" ]
 report $? "login issued a CSRF token cookie"
 body_has '"id":"u-mina"' "/api/me" -b "$JAR"
