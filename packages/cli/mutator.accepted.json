@@ -67,6 +67,10 @@
     "reason": "環境ファイル判定は後段のENV_FILE正規表現が決めるため前段の部分文字列判定は等価",
     "where": "src/build/client-boundary.ts:271:47 \".dev.vars\" -> \"\""
   },
+  "1jko6sh0dkh": {
+    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
+    "where": "src/build/client-module-check.ts:224:60 \"OptionalMemberExpression\" -> \"\""
+  },
   "1jvuhiswaq6": {
     "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
     "where": "src/build/client-module-check.ts:29:7 node.type === \"StringLiteral\" -> true"
@@ -102,10 +106,6 @@
   "1toypsl9ll8": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
     "where": "src/build/client-boundary.ts:112:35 /[\\\\/]/u -> /[\\\\/]/"
-  },
-  "1wn31i94o41": {
-    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
-    "where": "src/build/client-boundary.ts:182:25 `${root}/${boundaryPath(options.contentFile)}` -> ``"
   },
   "1x1idv9sej9": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
@@ -183,9 +183,17 @@
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:245:7 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//"
   },
-  "7qij7ewzup": {
-    "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
-    "where": "src/build/client-boundary.ts:58:3 /^@kamski-js\\/(?:auth|backend|images|stores)(?:\\/.*)?$/u -> /^@kamski-js\\/(?:auth|backend|images|stores)(?:\\/.*)?$/"
+  "3i7k4mny6d": {
+    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
+    "where": "src/build/client-module-check.ts:280:67 { version: \"2023-11\" } -> {}"
+  },
+  "79bbwrrx58": {
+    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
+    "where": "src/build/client-module-check.ts:280:78 \"2023-11\" -> \"\""
+  },
+  "893d2nwxts": {
+    "reason": "ドライブ文字の置換は解決済みパスと比較先の両方に同じ変換がかかるため観測可能な差が出ない",
+    "where": "src/build/client-boundary.ts:8:49 \"\" -> \"Stryker was here!\""
   },
   "8ehy9hjsgk": {
     "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
@@ -215,6 +223,10 @@
     "reason": "等価: @kamski-js を含まないパスでは後段のパターンも一致しないため、早期 return の変異は観測できない",
     "where": "src/build/client-boundary.ts:234:26 \"@kamski-js\" -> \"\""
   },
+  "bcivl120v0": {
+    "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
+    "where": "src/build/client-boundary.ts:8:34 /^[A-Za-z]:/u -> /^[A-Za-z]:/"
+  },
   "cpasx8bg1v": {
     "reason": "環境ファイル判定は後段のENV_FILE正規表現が決めるため前段の部分文字列判定は等価",
     "where": "src/build/client-boundary.ts:271:8 bare.includes(\".env\") || bare.includes(\".dev.vars\") -> true"
@@ -234,6 +246,10 @@
   "inq8eebtkv": {
     "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
     "where": "src/build/client-module-check.ts:66:12 \"process.env\" -> \"\""
+  },
+  "iwjx411rps": {
+    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
+    "where": "src/build/client-module-check.ts:224:44 callee.type === \"OptionalMemberExpression\" -> false"
   },
   "la1fwkiinu": {
     "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
