@@ -7,6 +7,7 @@ export default defineConfig({
       "test/client-boundary-env.test.ts",
       "test/client-boundary.test.ts",
       "test/client-module-check.test.ts",
+      "test/mutation-boundary-edges.test.ts",
       "test/mutation-spa-boundary.test.ts",
     ],
     isolate: true,
