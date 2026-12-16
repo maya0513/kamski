@@ -1,4 +1,5 @@
 import { ExpiryTracker } from "./expiry-tracker.ts";
+import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
 import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
 import {
   decodeSessionRow,
@@ -17,6 +18,7 @@ import {
 
 export interface SqliteSessionStoreOptions {
   path: string;
+  encryption?: StoreEncryption | undefined;
 }
 
 export interface SqliteSessionStore<T> extends SessionStore<T> {
@@ -26,6 +28,7 @@ export interface SqliteSessionStore<T> extends SessionStore<T> {
 export function createSqliteSessionStore<T>(
   options: SqliteSessionStoreOptions,
 ): SqliteSessionStore<T> {
+  const codec = createStoreValueCodec(options.encryption, "session");
   const driver = openMigratedSqliteDriver(options.path, "sessions", SESSION_MIGRATIONS);
   const select = driver.prepare(SESSION_SELECT_SQL),
     upsert = driver.prepare(SESSION_UPSERT_SQL),
@@ -50,7 +53,8 @@ export function createSqliteSessionStore<T>(
       if (row === undefined) {
         return undefined;
       }
-      const entry = decodeSessionRow<T>(row.data, row.expires_at);
+      const decoded = typeof row.data === "string" ? await codec.decode(row.data, id) : undefined;
+      const entry = decodeSessionRow<T>(decoded, row.expires_at);
       if (entry === undefined) {
         remove.run(id);
       }
@@ -60,12 +64,13 @@ export function createSqliteSessionStore<T>(
       const now = Date.now(),
         expiresAt = sessionExpiresAt(now, setOptions),
         due = tracker.isDue(now);
+      const encoded = await codec.encode(JSON.stringify(data), id);
       let nextEarliest: unknown = null;
       driver.transact(() => {
         if (due) {
           sweep.run(now);
         }
-        upsert.run(id, JSON.stringify(data), expiresAt ?? null);
+        upsert.run(id, encoded, expiresAt ?? null);
         if (due) {
           nextEarliest = earliestExpiry.get()?.earliest;
         }
@@ -83,9 +88,10 @@ export function createSqliteSessionStore<T>(
     ): Promise<boolean> => {
       const now = Date.now(),
         expiresAt = sessionExpiresAt(now, setOptions);
+      const encoded = await codec.encode(JSON.stringify(data), id);
       let changed = 0;
       driver.transact(() => {
-        changed = updatePresent.run(JSON.stringify(data), expiresAt ?? null, id, now);
+        changed = updatePresent.run(encoded, expiresAt ?? null, id, now);
         removeExpired.run(id, now);
       });
       if (changed === 0) {

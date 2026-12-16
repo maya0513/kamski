@@ -1,5 +1,6 @@
 import { assertPositiveInteger } from "@kamski-js/core/internal";
 import { ExpiryTracker } from "./expiry-tracker.ts";
+import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
 
 export interface SessionStoreSetOptions {
   ttlSeconds?: number | undefined;
@@ -85,10 +86,12 @@ function cloneData<T>(data: T): T {
 
 export function createMemorySessionStore<T>(storeOptions?: {
   maxEntries?: number;
+  encryption?: StoreEncryption | undefined;
 }): SessionStore<T> {
+  const codec = createStoreValueCodec(storeOptions?.encryption, "session");
   const maxEntries = storeOptions?.maxEntries ?? 100_000;
   assertPositiveInteger("memory session store maxEntries", maxEntries);
-  const sessions = new Map<string, { data: T; expiresAt: number | undefined }>();
+  const sessions = new Map<string, { data: T | string; expiresAt: number | undefined }>();
   const tracker = new ExpiryTracker();
   return {
     delete: async (id: string): Promise<void> => {
@@ -103,7 +106,15 @@ export function createMemorySessionStore<T>(storeOptions?: {
         sessions.delete(id);
         return undefined;
       }
-      return { data: cloneData(entry.data), expiresAt: entry.expiresAt };
+      if (codec.encrypted) {
+        const decoded = await codec.decode(entry.data as string, id);
+        if (decoded === undefined) {
+          sessions.delete(id);
+          return undefined;
+        }
+        return { data: JSON.parse(decoded) as T, expiresAt: entry.expiresAt };
+      }
+      return { data: cloneData(entry.data as T), expiresAt: entry.expiresAt };
     },
     set: async (id: string, data: T, options?: SessionStoreSetOptions): Promise<void> => {
       const now = Date.now();
@@ -122,7 +133,10 @@ export function createMemorySessionStore<T>(storeOptions?: {
         const oldest = String(sessions.keys().next().value);
         sessions.delete(oldest);
       }
-      sessions.set(id, { data: cloneData(data), expiresAt });
+      sessions.set(id, {
+        data: codec.encrypted ? await codec.encode(JSON.stringify(data), id) : cloneData(data),
+        expiresAt,
+      });
       tracker.observe(expiresAt);
     },
     updateIfPresent: async (
@@ -140,7 +154,10 @@ export function createMemorySessionStore<T>(storeOptions?: {
         return false;
       }
       const expiresAt = sessionExpiresAt(now, options);
-      sessions.set(id, { data: cloneData(data), expiresAt });
+      sessions.set(id, {
+        data: codec.encrypted ? await codec.encode(JSON.stringify(data), id) : cloneData(data),
+        expiresAt,
+      });
       tracker.observe(expiresAt);
       return true;
     },

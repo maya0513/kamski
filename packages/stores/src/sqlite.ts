@@ -1,3 +1,4 @@
+export type { StoreEncryption } from "./store-encryption.ts";
 export {
   createSqliteSessionStore,
   type SqliteSessionStore,

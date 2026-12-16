@@ -1,6 +1,7 @@
 import type { KvNamespaceLike } from "@kamski-js/core";
 import {
   assertTagGenerations,
+  decodeCachedPageRow,
   MAX_TAG_GENERATIONS,
   TAG_GENERATION_EPOCH_SCALE,
   tagGenerationValue,
@@ -9,9 +10,11 @@ import {
   type PageCacheSetOptions,
   type PageCacheStore,
 } from "./page-cache-store.ts";
+import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
 
 export interface KvPageCacheStoreOptions {
   prefix?: string;
+  encryption?: StoreEncryption | undefined;
 }
 
 export interface KvPageCachePruneResult {
@@ -25,7 +28,7 @@ const MIN_EXPIRATION_TTL_SECONDS = 60;
 const GENERATION_EXPIRATION_TTL_SECONDS = 90 * 24 * 3600;
 
 interface Envelope {
-  value: CachedPage;
+  value: CachedPage | string;
   expiresAt: number;
   tags: string[];
 }
@@ -68,12 +71,16 @@ async function readGeneration(kv: KvNamespaceLike, key: string, epoch: number): 
     : tagGenerationValue(epoch, 0);
 }
 
-async function readEnvelope(kv: KvNamespaceLike, entryKey: string): Promise<Envelope | undefined> {
+async function readEnvelope(
+  kv: KvNamespaceLike,
+  entryKey: string,
+  encrypted = false,
+): Promise<Envelope | undefined> {
   const raw = await kv.get(entryKey);
   if (raw === null) {
     return undefined;
   }
-  const envelope = parseEnvelope(raw);
+  const envelope = parseEnvelope(raw, encrypted);
   if (envelope === undefined || envelope.expiresAt <= Date.now()) {
     await kv.delete(entryKey);
     return undefined;
@@ -108,6 +115,7 @@ export function createKvPageCacheStore(
   kv: KvNamespaceLike,
   options?: KvPageCacheStoreOptions,
 ): PageCacheStore {
+  const codec = createStoreValueCodec(options?.encryption, "page-cache");
   const prefix = options?.prefix ?? "page-cache:";
   const entryKey = (key: string): string => `${prefix}entry:${key}`;
   const tagKey = (tag: string): string => `${prefix}tag:${tag}`;
@@ -117,8 +125,16 @@ export function createKvPageCacheStore(
 
   return {
     get: async (key: string): Promise<CachedPage | undefined> => {
-      const envelope = await readEnvelope(kv, entryKey(key));
-      return envelope?.value;
+      const envelope = await readEnvelope(kv, entryKey(key), codec.encrypted);
+      if (envelope === undefined || !codec.encrypted) {
+        return envelope?.value as CachedPage | undefined;
+      }
+      const decoded = await codec.decode(envelope.value as string, key),
+        page = decodeCachedPageRow(decoded, Number.POSITIVE_INFINITY);
+      if (page === undefined) {
+        await kv.delete(entryKey(key));
+      }
+      return page;
     },
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
       let epoch = await readCounter(kv, epochKey),
@@ -143,7 +159,7 @@ export function createKvPageCacheStore(
       for (const tag of tags) {
         const index = await readTagIndex(kv, tagKey(tag));
         for (const key of index?.keys ?? []) {
-          const envelope = await readEnvelope(kv, entryKey(key));
+          const envelope = await readEnvelope(kv, entryKey(key), codec.encrypted);
           if (envelope?.tags.includes(tag) === true) {
             await kv.delete(entryKey(key));
           }
@@ -162,7 +178,7 @@ export function createKvPageCacheStore(
           }
         }
       }
-      const previous = await readEnvelope(kv, entryKey(key));
+      const previous = await readEnvelope(kv, entryKey(key), codec.encrypted);
       if (previous !== undefined) {
         for (const tag of previous.tags) {
           if (!setOptions.tags.includes(tag)) {
@@ -180,7 +196,7 @@ export function createKvPageCacheStore(
       const envelope: Envelope = {
         expiresAt: Date.now() + setOptions.ttlMs,
         tags: [...setOptions.tags],
-        value,
+        value: codec.encrypted ? await codec.encode(JSON.stringify(value), key) : value,
       };
       await kv.put(entryKey(key), JSON.stringify(envelope), {
         expirationTtl: Math.max(MIN_EXPIRATION_TTL_SECONDS, Math.ceil(setOptions.ttlMs / 1000)),
@@ -219,19 +235,21 @@ export async function pruneKvPageCacheStore(
       "pruning the kv page cache store requires a kv namespace with list(): pass the workers kv binding itself",
     );
   }
+  const codec = createStoreValueCodec(options?.encryption, "page-cache");
   const prefix = options?.prefix ?? "page-cache:",
     result: KvPageCachePruneResult = {
       generationsDeleted: 0,
       tagIndexesDeleted: 0,
       tagIndexesRewritten: 0,
     };
-  const context = { kv, list, prefix, result };
+  const context = { encrypted: codec.encrypted, kv, list, prefix, result };
   await pruneTagIndexes(context);
   await pruneGenerations(context);
   return result;
 }
 
 interface PruneContext {
+  encrypted: boolean;
   kv: KvNamespaceLike;
   list: NonNullable<KvNamespaceLike["list"]>;
   prefix: string;
@@ -252,7 +270,7 @@ async function pruneTagIndexes(context: PruneContext): Promise<void> {
     const liveKeys: string[] = [];
     let expiresAt = 0;
     for (const key of index?.keys ?? []) {
-      const envelope = await readEnvelope(kv, `${prefix}entry:${key}`);
+      const envelope = await readEnvelope(kv, `${prefix}entry:${key}`, context.encrypted);
       if (envelope?.tags.includes(tag) === true) {
         liveKeys.push(key);
         expiresAt = Math.max(expiresAt, envelope.expiresAt);
@@ -310,13 +328,17 @@ function parseJson(raw: string): unknown {
   }
 }
 
-function parseEnvelope(raw: string): Envelope | undefined {
+function encryptedEnvelopeValue(value: CachedPage | string): string | undefined {
+  return typeof value === "string" && value.startsWith("kamski-enc-v1.") ? value : undefined;
+}
+
+function parseEnvelope(raw: string, encrypted: boolean): Envelope | undefined {
   const parsed = parseJson(raw);
   if (typeof parsed !== "object" || parsed === null) {
     return undefined;
   }
   const envelope = parsed as Envelope,
-    value = validateCachedPage(envelope.value);
+    value = encrypted ? encryptedEnvelopeValue(envelope.value) : validateCachedPage(envelope.value);
   if (
     typeof envelope.expiresAt !== "number" ||
     !Array.isArray(envelope.tags) ||

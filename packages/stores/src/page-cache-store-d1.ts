@@ -1,6 +1,7 @@
 import type { D1DatabaseLike, D1Value } from "@kamski-js/core";
 import { earliestFromD1Batch, ExpiryTracker } from "./expiry-tracker.ts";
 import { createD1SchemaGate } from "./d1-migration.ts";
+import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
 
 import {
   assertTagGenerations,
@@ -94,7 +95,11 @@ async function invalidateD1Tags(db: D1DatabaseLike, tags: readonly string[]): Pr
   ]);
 }
 
-export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
+export function createD1PageCacheStore(
+  db: D1DatabaseLike,
+  options?: { encryption?: StoreEncryption | undefined },
+): PageCacheStore {
+  const codec = createStoreValueCodec(options?.encryption, "page-cache");
   const tracker = new ExpiryTracker();
   const ensureSchema = createD1SchemaGate({
     afterMigrate: async (): Promise<void> => {
@@ -122,7 +127,9 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
       if (row === null) {
         return undefined;
       }
-      const page = decodeCachedPageRow(row.value, row.expires_at);
+      const decoded =
+        typeof row.value === "string" ? await codec.decode(row.value, key) : undefined;
+      const page = decodeCachedPageRow(decoded, row.expires_at);
       if (page === undefined) {
         await remove(key);
       }
@@ -138,6 +145,7 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
       const now = Date.now(),
         due = tracker.isDue(now),
         guard = generationGuard(setOptions.tags, setOptions.tagGenerations),
+        encoded = await codec.encode(JSON.stringify(value), key),
         results = await db.batch([
           ...(due
             ? [
@@ -149,7 +157,7 @@ export function createD1PageCacheStore(db: D1DatabaseLike): PageCacheStore {
             .prepare(
               `INSERT INTO page_cache (key, value, expires_at) SELECT ?, ?, ? WHERE ${guard.sql} ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at`,
             )
-            .bind(key, JSON.stringify(value), now + setOptions.ttlMs, ...guard.params),
+            .bind(key, encoded, now + setOptions.ttlMs, ...guard.params),
           db
             .prepare(`DELETE FROM page_cache_tags WHERE key = ? AND ${guard.sql}`)
             .bind(key, ...guard.params),

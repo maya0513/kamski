@@ -41,6 +41,16 @@ export default defineConfig({
       },
     },
     {
+      files: ["src/store-encryption.ts"],
+      rules: {
+        "require-await": "off",
+        "typescript/require-await": "off",
+        "no-await-in-loop": "off",
+        "typescript/no-non-null-assertion": "off",
+        "unicorn/prefer-code-point": "off",
+      },
+    },
+    {
       files: ["src/object-store-file.ts"],
       rules: {
         "require-await": "off",

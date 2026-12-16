@@ -1,4 +1,5 @@
 import { assertPositiveInteger } from "@kamski-js/core/internal";
+import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
 
 interface CacheEntry<T> {
   value: T;
@@ -292,15 +293,27 @@ function cachedPageBytes(value: CachedPage): number {
 
 export function createMemoryPageCacheStore(
   maxBytes: number = MAX_PAGE_CACHE_BYTES,
+  storeOptions?: { encryption?: StoreEncryption | undefined },
 ): PageCacheStore {
-  const cache = new PageCache<CachedPage>(1000, maxBytes, cachedPageBytes);
+  const codec = createStoreValueCodec(storeOptions?.encryption, "page-cache");
+  const cache = new PageCache<CachedPage | string>(1000, maxBytes, (value) =>
+    typeof value === "string" ? value.length : cachedPageBytes(value),
+  );
   return {
-    get: async (key: string): Promise<CachedPage | undefined> => cache.get(key, Date.now()),
+    get: async (key: string): Promise<CachedPage | undefined> => {
+      const stored = cache.get(key, Date.now());
+      if (!codec.encrypted) {
+        return stored as CachedPage | undefined;
+      }
+      return stored === undefined
+        ? undefined
+        : decodeCachedPageRow(await codec.decode(stored as string, key), Number.POSITIVE_INFINITY);
+    },
     invalidateTags: async (tags: readonly string[]): Promise<void> => {
       cache.invalidateTags(tags);
     },
     set: async (key: string, value: CachedPage, options: PageCacheSetOptions): Promise<void> => {
-      cache.set(key, value, {
+      cache.set(key, codec.encrypted ? await codec.encode(JSON.stringify(value), key) : value, {
         now: Date.now(),
         tagGenerations: options.tagGenerations,
         tags: options.tags,

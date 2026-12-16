@@ -1,6 +1,7 @@
 import type { D1DatabaseLike } from "@kamski-js/core";
 import { earliestFromD1Batch, ExpiryTracker } from "./expiry-tracker.ts";
 import { createD1SchemaGate } from "./d1-migration.ts";
+import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
 import {
   decodeSessionRow,
   sessionExpiresAt,
@@ -16,7 +17,11 @@ import {
   SESSION_SWEEP_SQL,
 } from "./session-store.ts";
 
-export function createD1SessionStore<T>(db: D1DatabaseLike): SessionStore<T> {
+export function createD1SessionStore<T>(
+  db: D1DatabaseLike,
+  options?: { encryption?: StoreEncryption | undefined },
+): SessionStore<T> {
+  const codec = createStoreValueCodec(options?.encryption, "session");
   const tracker = new ExpiryTracker();
   const ensureSchema = createD1SchemaGate({
     db,
@@ -42,7 +47,8 @@ export function createD1SessionStore<T>(db: D1DatabaseLike): SessionStore<T> {
       if (row === null) {
         return undefined;
       }
-      const entry = decodeSessionRow<T>(row.data, row.expires_at);
+      const decoded = typeof row.data === "string" ? await codec.decode(row.data, id) : undefined;
+      const entry = decodeSessionRow<T>(decoded, row.expires_at);
       if (entry === undefined) {
         await remove(id);
       }
@@ -52,7 +58,8 @@ export function createD1SessionStore<T>(db: D1DatabaseLike): SessionStore<T> {
       await ensureSchema();
       const now = Date.now(),
         expiresAt = sessionExpiresAt(now, setOptions),
-        upsert = db.prepare(SESSION_UPSERT_SQL).bind(id, JSON.stringify(data), expiresAt ?? null);
+        encoded = await codec.encode(JSON.stringify(data), id),
+        upsert = db.prepare(SESSION_UPSERT_SQL).bind(id, encoded, expiresAt ?? null);
       if (tracker.isDue(now)) {
         const results = await db.batch([
           db.prepare(SESSION_SWEEP_SQL).bind(now),
@@ -73,12 +80,13 @@ export function createD1SessionStore<T>(db: D1DatabaseLike): SessionStore<T> {
       await ensureSchema();
       const now = Date.now(),
         expiresAt = sessionExpiresAt(now, setOptions),
+        encoded = await codec.encode(JSON.stringify(data), id),
         results = await db.batch([
           db
             .prepare(
               "UPDATE sessions SET data = ?, expires_at = ? WHERE id = ? AND (expires_at IS NULL OR expires_at > ?) RETURNING id",
             )
-            .bind(JSON.stringify(data), expiresAt ?? null, id, now),
+            .bind(encoded, expiresAt ?? null, id, now),
           db.prepare(SESSION_DELETE_EXPIRED_SQL).bind(id, now),
         ]);
       if (results[0] === undefined || results[0].results.length === 0) {

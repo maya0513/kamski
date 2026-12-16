@@ -4,6 +4,8 @@ kamski's store contracts and implementations, `@kamski-js/stores`. The main entr
 
 Session, rate-limit, and page-cache stores on SQLite and D1 version their own schema per table in `kamski_schema_versions` and migrate existing databases on open or first use, refusing schemas newer than they support. One database file or D1 database can carry several stores. The parts that only sibling packages import are separated into the `./internal` subpath and are not a user-facing API.
 
+Session and page-cache stores encrypt their stored values when the factory declaration carries `encryption: { key, previousKeys }`: writes use the current key, reads try the current key and then each previous key, and a store with an encryption declaration treats plaintext values as corrupt. The memory, SQLite, D1, and KV implementations share the declaration form. Keys, tags, expiry times, and generation counters stay readable so the store can index and expire entries; the session data and cached page content are the encrypted parts.
+
 ## Working on it
 
 ```sh

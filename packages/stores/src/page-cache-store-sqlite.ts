@@ -27,9 +27,11 @@ import {
   TAG_GENERATION_EPOCH_UPSERT_SQL,
 } from "./page-cache-store.ts";
 import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
+import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
 
 export interface SqlitePageCacheStoreOptions {
   path: string;
+  encryption?: StoreEncryption | undefined;
 }
 
 export interface SqlitePageCacheStore extends PageCacheStore {
@@ -39,6 +41,7 @@ export interface SqlitePageCacheStore extends PageCacheStore {
 export function createSqlitePageCacheStore(
   options: SqlitePageCacheStoreOptions,
 ): SqlitePageCacheStore {
+  const codec = createStoreValueCodec(options.encryption, "page-cache");
   const driver = openMigratedSqliteDriver(options.path, "page_cache", PAGE_CACHE_MIGRATIONS);
   driver.exec(PAGE_CACHE_TAGS_PRUNE_SQL);
   const select = driver.prepare(PAGE_CACHE_SELECT_SQL),
@@ -79,7 +82,9 @@ export function createSqlitePageCacheStore(
       if (row === undefined) {
         return undefined;
       }
-      const page = decodeCachedPageRow(row.value, row.expires_at);
+      const decoded =
+        typeof row.value === "string" ? await codec.decode(row.value, key) : undefined;
+      const page = decodeCachedPageRow(decoded, row.expires_at);
       if (page === undefined) {
         remove(key);
       }
@@ -112,6 +117,7 @@ export function createSqlitePageCacheStore(
       const now = Date.now(),
         due = tracker.isDue(now),
         snapshot = setOptions.tagGenerations;
+      const encoded = await codec.encode(JSON.stringify(value), key);
       let nextEarliest: unknown = null;
       driver.transact(() => {
         if (due) {
@@ -122,7 +128,7 @@ export function createSqlitePageCacheStore(
           snapshot === undefined ||
           setOptions.tags.every((tag, index) => generationOf(epochOf(), tag) === snapshot[index])
         ) {
-          upsert.run(key, JSON.stringify(value), now + setOptions.ttlMs);
+          upsert.run(key, encoded, now + setOptions.ttlMs);
           removeTags.run(key);
           for (const tag of setOptions.tags) {
             insertTag.run(tag, key);
