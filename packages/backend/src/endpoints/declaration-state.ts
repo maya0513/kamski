@@ -2,6 +2,7 @@ import { arrayFieldKeys } from "@kamski-js/core/internal";
 import { mediaEssence } from "@kamski-js/validation/internal";
 import type { Schema } from "@kamski-js/validation";
 import {
+  isCsvOutput,
   isMultipartBody,
   isRawOutput,
   isSocketOutput,
@@ -19,7 +20,7 @@ export interface DeclarationState {
   bodyArrayKeys: ReadonlySet<string>;
   hasDeps: boolean;
   ok: boolean;
-  outputKind: "raw" | "schema" | "socket" | "sse";
+  outputKind: "csv" | "raw" | "schema" | "socket" | "sse";
   headerNames: readonly string[];
   outputSchema: Schema<unknown> | null;
   queryArrayKeys: ReadonlySet<string>;
@@ -50,6 +51,8 @@ export function declarationState(endpoint: Endpoint): DeclarationState {
     outputKind = "socket";
   } else if (isSseOutput(endpoint.output)) {
     outputKind = "sse";
+  } else if (isCsvOutput(endpoint.output)) {
+    outputKind = "csv";
   } else if (isRawOutput(endpoint.output)) {
     outputKind = "raw";
   } else {

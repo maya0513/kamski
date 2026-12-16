@@ -1,4 +1,5 @@
 import {
+  type CsvOutput,
   type MultipartBody,
   parsePath,
   type RawOutput,
@@ -31,9 +32,26 @@ import type {
   ResolvedValues,
   ResponseHeadersDeclaration,
 } from "./requirements.ts";
+import type {
+  AnyEndpointOptions,
+  CsvEndpointOptions,
+  EndpointOptions,
+  SocketEndpointOptions,
+  SseEndpointOptions,
+} from "./endpoint-options.ts";
 import type { RateLimitDeclaration, RateLimitedErrors, RuntimeRateLimit } from "./rate-limit.ts";
 
+export type {
+  AnyEndpointOptions,
+  CsvEndpointOptions,
+  EndpointOptions,
+  SocketEndpointOptions,
+  SseEndpointOptions,
+} from "./endpoint-options.ts";
+
 export {
+  csv,
+  isCsvOutput,
   isMultipartBody,
   isRawOutput,
   isSocketOutput,
@@ -44,6 +62,10 @@ export {
   socket,
   sse,
   withResponse,
+  type CsvColumn,
+  type CsvOptions,
+  type CsvOutput,
+  type CsvValue,
   type MultipartBody,
   type RawOutput,
   type ResponseExtras,
@@ -122,81 +144,6 @@ export type EndpointCallInput<E> =
 
 export type EndpointCallOutput<E> = E extends Endpoint<infer _S, infer O> ? O : never;
 
-export interface EndpointOptions<
-  S extends InputSpec,
-  O,
-  R extends readonly Requirement<unknown, never>[],
-  Err extends DeclaredResponses = Record<never, never>,
-  H extends ResponseHeadersDeclaration = Record<never, never>,
-  Ctx = unknown,
-> {
-  method: Method;
-  path: string;
-  input?: S;
-  output: Schema<O> | RawOutput;
-  status?: number;
-  errors?: Err;
-  responseHeaders?: H;
-  rateLimit?: RateLimitDeclaration<S, Ctx> | undefined;
-  auth: "public" | { requires: R };
-}
-
-export interface SseEndpointOptions<
-  S extends InputSpec,
-  E extends Record<string, Schema<unknown>>,
-  R extends readonly Requirement<unknown, never>[],
-  Err extends Schema<SseErrorData> | undefined = undefined,
-  H extends ResponseHeadersDeclaration = Record<never, never>,
-> {
-  method: Method;
-  path: string;
-  input?: S;
-  output: SseOutput<E, Err>;
-  status?: never;
-  errors?: never;
-  responseHeaders?: H;
-  rateLimit?: never;
-  auth: "public" | { requires: R };
-}
-
-export interface SocketEndpointOptions<
-  S extends InputSpec,
-  Receive extends Schema<unknown>,
-  Send extends Schema<unknown>,
-  R extends readonly Requirement<unknown, never>[],
-  H extends ResponseHeadersDeclaration = Record<never, never>,
-> {
-  method: "GET";
-  path: string;
-  input?: S;
-  output: SocketOutput<Receive, Send>;
-  status?: never;
-  errors?: never;
-  responseHeaders?: H;
-  rateLimit?: never;
-  auth: "public" | { requires: R };
-}
-
-export type AnyEndpointOptions<
-  Err extends DeclaredResponses = Record<never, never>,
-  H extends ResponseHeadersDeclaration = Record<never, never>,
-> =
-  | EndpointOptions<InputSpec, unknown, readonly Requirement<unknown, never>[], Err, H>
-  | SocketEndpointOptions<
-      InputSpec,
-      Schema<unknown>,
-      Schema<unknown>,
-      readonly Requirement<unknown, never>[],
-      H
-    >
-  | SseEndpointOptions<
-      InputSpec,
-      Record<string, Schema<unknown>>,
-      readonly Requirement<unknown, never>[],
-      Schema<SseErrorData> | undefined,
-      H
-    >;
-
 export type RuntimeAccess =
   | { kind: "public" }
   | { kind: "required"; requires: readonly Requirement<unknown, unknown>[] };
@@ -236,7 +183,7 @@ export interface Endpoint<
   readonly path: string;
   readonly segments: readonly Segment[];
   readonly input: RuntimeInputSpec;
-  readonly output: Schema<unknown> | RawOutput | SocketOutput | SseOutput;
+  readonly output: Schema<unknown> | CsvOutput | RawOutput | SocketOutput | SseOutput;
   readonly status: number;
   readonly errors: DeclaredResponses;
   readonly rateLimit: RuntimeRateLimit | undefined;
@@ -291,6 +238,24 @@ export function defineEndpoint<
         | WithResponse<AsyncIterable<SseEventOf<E>>, keyof NoInfer<H> & string>
       >,
 ): Endpoint<S, SseOutput<E, Err>, Record<never, never>, H>;
+export function defineEndpoint<
+  S extends InputSpec,
+  Row,
+  Ctx,
+  const R extends readonly Requirement<unknown, Ctx>[],
+  const Err extends DeclaredResponses = Record<never, never>,
+  const H extends ResponseHeadersDeclaration = Record<never, never>,
+>(
+  options: CsvEndpointOptions<S, Row, R, Err, H, Ctx>,
+  handler: (
+    input: InputOf<S>,
+    ctx: Readonly<Ctx>,
+    resolved: ResolvedValues<R>,
+  ) =>
+    | Iterable<Row>
+    | WithResponse<Iterable<Row>, keyof NoInfer<H> & string>
+    | Promise<Iterable<Row> | WithResponse<Iterable<Row>, keyof NoInfer<H> & string>>,
+): Endpoint<S, CsvOutput<Row>, Err, H>;
 export function defineEndpoint<
   S extends InputSpec,
   Receive extends Schema<unknown>,

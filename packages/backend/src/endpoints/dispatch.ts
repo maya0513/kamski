@@ -1,5 +1,5 @@
 import { readBodyValue } from "./body.ts";
-import { declaredResponse } from "./declared-response.ts";
+import { csvValueResponse, declaredResponse } from "./declared-response.ts";
 import { declarationState, type DeclarationState } from "./declaration-state.ts";
 import { candidatesFromIndex, dispatchIndexFor, type DispatchIndex } from "./dispatch-index.ts";
 import { isWithResponse, json, type Endpoint, type SseOutput } from "./endpoint.ts";
@@ -195,6 +195,10 @@ function valueResponse(
   if (value instanceof Response) {
     return declaredResponse(endpoint, value, declarations);
   }
+  if (declarations.outputKind === "csv") {
+    return csvValueResponse(endpoint, value);
+  }
+
   if (declarations.outputKind === "raw") {
     return json(500, { error: "response_validation_failed" });
   }

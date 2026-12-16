@@ -57,6 +57,15 @@ export {
 export type { OpenApiOptions } from "./openapi-options.ts";
 export type { BodyFieldShape } from "./body-field-shape.ts";
 export {
+  csv,
+  isCsvOutput,
+  serializeCsv,
+  type CsvColumn,
+  type CsvOptions,
+  type CsvOutput,
+  type CsvValue,
+} from "./csv.ts";
+export {
   isMultipartBody,
   isRawOutput,
   isSocketOutput,

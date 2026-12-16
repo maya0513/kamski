@@ -55,6 +55,36 @@ describe("cart quote endpoint", () => {
     expect(await response.json()).toEqual({ error: "unknown_product", slug: "invisible-ink" });
   });
 
+  it("rejects quantities beyond stock, including duplicates and sold-out items", async () => {
+    const app = makeApp();
+    const over = await call(app, "POST", "/api/cart/quote", {
+      body: { items: [{ qty: 6, slug: "brass-lamp" }] },
+    });
+    expect(over.status).toBe(409);
+    expect(await over.json()).toEqual({ error: "insufficient_stock", slug: "brass-lamp" });
+    const duplicated = await call(app, "POST", "/api/cart/quote", {
+      body: {
+        items: [
+          { qty: 3, slug: "brass-lamp" },
+          { qty: 3, slug: "brass-lamp" },
+        ],
+      },
+    });
+    expect(duplicated.status).toBe(409);
+    expect(await duplicated.json()).toEqual({
+      error: "insufficient_stock",
+      slug: "brass-lamp",
+    });
+    const soldOut = await call(app, "POST", "/api/cart/quote", {
+      body: { items: [{ qty: 1, slug: "wooden-stool" }] },
+    });
+    expect(soldOut.status).toBe(409);
+    const exact = await call(app, "POST", "/api/cart/quote", {
+      body: { items: [{ qty: 5, slug: "brass-lamp" }] },
+    });
+    expect(exact.status).toBe(200);
+  });
+
   it("rejects fractional or zero quantities", async () => {
     const app = makeApp();
     const fractional = await call(app, "POST", "/api/cart/quote", {

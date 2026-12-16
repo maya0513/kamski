@@ -37,7 +37,11 @@ export default defineConfig({
     {
       // 検証を通した input の組み立てが契約であり、型の表明はこの境界に限る。
       // JSON 応答の組み立ては全応答の経路であり、手組みの方が速いことを計測済み。
-      files: ["src/endpoints/endpoint.ts", "src/endpoints/endpoint-declaration.ts"],
+      files: [
+        "src/endpoints/endpoint.ts",
+        "src/endpoints/endpoint-declaration.ts",
+        "src/endpoints/endpoint-options.ts",
+      ],
       rules: {
         "max-params": "off",
         "typescript/no-invalid-void-type": "off",

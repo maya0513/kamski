@@ -70,19 +70,3 @@ export const auditPageQuery = v.object({
   page: v.optional(v.coerce.number({ int: true, min: 1 })),
   perPage: v.optional(v.coerce.number({ int: true, max: 50, min: 1 })),
 });
-
-function csvCell(value: string): string {
-  const neutralized = /^\s*[=+\-@\t\r]/u.test(value) ? `'${value}` : value;
-  return /[",\n]/u.test(neutralized)
-    ? `"${neutralized.replaceAll('"', '""')}"`
-    : neutralized;
-}
-
-export function auditCsv(entries: AuditEntry[]): string {
-  const rows = entries.map((entry) =>
-    [entry.id, entry.at, entry.actorId, entry.actorRole, entry.action, entry.target, entry.detail]
-      .map(csvCell)
-      .join(","),
-  );
-  return ["id,at,actor_id,actor_role,action,target,detail", ...rows].join("\n") + "\n";
-}

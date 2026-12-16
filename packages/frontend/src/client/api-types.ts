@@ -1,4 +1,10 @@
-import type { BodyFieldShape, SocketOutput, SseErrorData, SseOutput } from "@kamski-js/core";
+import type {
+  BodyFieldShape,
+  CsvOutput,
+  SocketOutput,
+  SseErrorData,
+  SseOutput,
+} from "@kamski-js/core";
 import type { Infer, Schema, ValidationMessageParams } from "@kamski-js/validation";
 import type { DeclaredApiError } from "./api-error.ts";
 
@@ -48,7 +54,9 @@ export type ApiCallInput<E> = E extends { readonly __types?: { input: infer S } 
 export type ApiCallOutput<E> = E extends { readonly __types?: { output: infer O } }
   ? O extends SseOutput | SocketOutput
     ? never
-    : O
+    : O extends CsvOutput
+      ? string
+      : O
   : unknown;
 
 type SocketMessagesOf<E> = E extends { readonly __types?: { output: infer O } }

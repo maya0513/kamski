@@ -1,4 +1,10 @@
-import { isMultipartBody, isRawOutput, isSocketOutput, isSseOutput } from "@kamski-js/core";
+import {
+  isCsvOutput,
+  isMultipartBody,
+  isRawOutput,
+  isSocketOutput,
+  isSseOutput,
+} from "@kamski-js/core";
 import {
   assertDeclaredResponses,
   assertRequirementOpenApi,
@@ -48,12 +54,13 @@ export function assertDeclaration(options: unknown): void {
   if (
     output === undefined ||
     (typeof output.run !== "function" &&
+      !isCsvOutput(output) &&
       !isRawOutput(output) &&
       !isSocketOutput(output) &&
       !isSseOutput(output))
   ) {
     throw new TypeError(
-      `endpoint ${declared.method} ${declared.path} must declare an output schema, a raw output, an sse output, or a socket output`,
+      `endpoint ${declared.method} ${declared.path} must declare an output schema, a csv output, a raw output, an sse output, or a socket output`,
     );
   }
   const authValue: unknown = declared.auth;
@@ -159,7 +166,7 @@ export function assertOutputAndResponses(
         `${context} declares status, errors, or rateLimit beside sse events: the success status, error responses, and rate limit belong to schema and raw outputs`,
       );
     }
-  } else if (!isRawOutput(options.output)) {
+  } else if (!isCsvOutput(options.output) && !isRawOutput(options.output)) {
     const outputDescription = describedSchema("its output schema", options.output, context);
     assertCoercePlacement("output", outputDescription, context);
   }

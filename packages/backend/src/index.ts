@@ -1,4 +1,5 @@
 export {
+  csv,
   defineEndpoint,
   json,
   multipart,
@@ -8,6 +9,11 @@ export {
   sse,
   withResponse,
   type BodyFieldShape,
+  type CsvColumn,
+  type CsvEndpointOptions,
+  type CsvOptions,
+  type CsvOutput,
+  type CsvValue,
   type DeclaredResponse,
   type DeclaredResponses,
   type Endpoint,

@@ -1,10 +1,11 @@
 import { mediaEssence } from "@kamski-js/validation/internal";
-import { withMutatedHeaders } from "@kamski-js/core/internal";
-import { DECLARED_ERROR_HEADER } from "@kamski-js/core";
+import { serializeCsv, withMutatedHeaders } from "@kamski-js/core/internal";
+import { DECLARED_ERROR_HEADER, isCsvOutput, isWithResponse } from "@kamski-js/core";
 import type { Schema } from "@kamski-js/validation";
 import {
   normalizedResponseHeaders,
   responseHeadersProblem,
+  suppliedResponseHeaders,
   type NormalizedResponseHeaders,
 } from "./declaration-checks-headers.ts";
 import { isRawOutput, json, type Endpoint } from "./endpoint.ts";
@@ -134,4 +135,50 @@ export function declaredCsrfCookieName(endpoint: Endpoint): string | null {
     );
   }
   return names.values().next().value ?? null;
+}
+
+function isIterable(value: unknown): value is Iterable<unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { [Symbol.iterator]?: unknown })[Symbol.iterator] === "function"
+  );
+}
+
+export function csvValueResponse(endpoint: Endpoint, value: unknown): Response {
+  const failed = json(500, { error: "response_validation_failed" });
+  if (!isCsvOutput(endpoint.output)) {
+    return failed;
+  }
+  const { output } = endpoint;
+  const wrapped = isWithResponse(value) ? value : null,
+    rows = wrapped === null ? value : wrapped.value,
+    supplied = suppliedResponseHeaders(endpoint.responseHeaders, wrapped);
+  if (!isIterable(rows) || supplied === null) {
+    return failed;
+  }
+  const text = ((): string | null => {
+    try {
+      return serializeCsv(output, rows);
+    } catch {
+      return null;
+    }
+  })();
+  if (text === null) {
+    return failed;
+  }
+  const response = new Response(text, {
+    headers: { "content-type": output.contentType },
+    status: endpoint.status,
+  });
+  if (output.filename !== undefined) {
+    response.headers.set("content-disposition", `attachment; filename="${output.filename}"`);
+  }
+  for (const [name, headerValue] of Object.entries(supplied.headers)) {
+    response.headers.set(name, headerValue);
+  }
+  for (const setCookie of supplied.setCookies) {
+    response.headers.append("set-cookie", setCookie);
+  }
+  return response;
 }

@@ -31,7 +31,10 @@ export default defineEndpoint(
         ]),
         slug: v.optional(v.string()),
       }),
-      409: v.object({ error: v.literal("coupon_exhausted") }),
+      409: v.object({
+        error: v.union([v.literal("insufficient_stock"), v.literal("coupon_exhausted")]),
+        slug: v.optional(v.string()),
+      }),
     },
     input: {
       body: v.object({
@@ -66,6 +69,16 @@ export default defineEndpoint(
         unitPrice: product.price,
       });
       subtotal += lineTotal;
+    }
+    const wanted = new Map<string, number>();
+    for (const line of lines) {
+      wanted.set(line.slug, (wanted.get(line.slug) ?? 0) + line.qty);
+    }
+    const stock = await ctx.db.stockLevels();
+    for (const [slug, qty] of wanted) {
+      if (qty > (stock[slug] ?? 0)) {
+        return json(409, { error: "insufficient_stock", slug });
+      }
     }
     let discount = 0;
     if (input.body.couponCode !== undefined) {

@@ -32,6 +32,7 @@ export {
   withReturnPath,
   type Segment,
 } from "./routing/path.ts";
+export { isCsvOutput, serializeCsv } from "./csv.ts";
 export { deepFreezePlain, isRecord } from "./record.ts";
 export { errorMessage, unknownKeyOf } from "./error.ts";
 export { isHttpToken } from "./http-token.ts";
