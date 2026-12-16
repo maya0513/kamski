@@ -253,6 +253,12 @@ describe("createWorker", () => {
     });
     expect(await hit.text()).toBe("asset hello");
     expect(hit.headers.get("x-content-type-options")).toBe("nosniff");
+    const callsAfterHit = calls.length;
+    const hitAgain = await worker.fetch(new Request("http://localhost/hello.txt"), {
+      ASSETS: assets,
+    });
+    expect(await hitAgain.text()).toBe("asset hello");
+    expect(calls.length).toBe(callsAfterHit);
     const miss = await worker.fetch(new Request("http://localhost/nope"), { ASSETS: assets });
     expect(miss.status).toBe(404);
     const callsAfterMiss = calls.length;

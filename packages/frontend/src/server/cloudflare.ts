@@ -40,19 +40,58 @@ export interface Worker {
   ): Promise<void>;
 }
 
-const MAX_NEGATIVE_CACHE_ENTRIES = 512;
+const MAX_ASSET_CACHE_ENTRIES = 512;
+const MAX_ASSET_CACHE_BYTES = 32 * 1024 * 1024;
+
+interface AssetHit {
+  assetPath: string;
+  body: Uint8Array<ArrayBuffer>;
+  headers: [string, string][];
+  status: number;
+}
 
 function createAssetsResolver(
   assets: WorkerAssets | undefined,
   app: ReturnType<typeof createRuntimeApp>,
 ): StaticResolver {
-  const misses = new Set<string>();
+  const cache = new Map<string, AssetHit | null>();
+  let cacheBytes = 0;
+  const respond = (pathname: string, hit: AssetHit | null): Response | null =>
+    hit === null
+      ? null
+      : applyStaticHeaders({
+          assetPath: hit.assetPath,
+          csp: staticContentSecurityPolicy(app.config.csp),
+          pathname,
+          response: new Response(hit.body, { headers: hit.headers, status: hit.status }),
+          rules: app.staticHeaderRules ?? [],
+        });
+  const store = (pathname: string, hit: AssetHit | null): void => {
+    const bytes = hit?.body.byteLength ?? 0;
+    if (bytes > MAX_ASSET_CACHE_BYTES) {
+      return;
+    }
+    const previous = cache.get(pathname);
+    if (previous !== undefined) {
+      cacheBytes -= previous?.body.byteLength ?? 0;
+      cache.delete(pathname);
+    }
+    while (cache.size >= MAX_ASSET_CACHE_ENTRIES || cacheBytes + bytes > MAX_ASSET_CACHE_BYTES) {
+      const oldest = String(cache.keys().next().value),
+        evicted = cache.get(oldest);
+      cacheBytes -= evicted?.body.byteLength ?? 0;
+      cache.delete(oldest);
+    }
+    cache.set(pathname, hit);
+    cacheBytes += bytes;
+  };
   return async (pathname: string, _request: Request): Promise<Response | null> => {
     if (assets === undefined || pathname === "/_headers" || pathname === "/_redirects") {
       return null;
     }
-    if (misses.has(pathname)) {
-      return null;
+    const cached = cache.get(pathname);
+    if (cached !== undefined) {
+      return respond(pathname, cached);
     }
     const candidates = staticFileCandidates(pathname);
     for (const candidate of candidates) {
@@ -63,21 +102,17 @@ function createAssetsResolver(
         assetUrl = new URL(`/${encoded}`, "https://assets.invalid"),
         response = await assets.fetch(new Request(assetUrl));
       if (response.status !== 404) {
-        return applyStaticHeaders({
+        const hit: AssetHit = {
           assetPath: candidate,
-          csp: staticContentSecurityPolicy(app.config.csp),
-          pathname,
-          response,
-          rules: app.staticHeaderRules ?? [],
-        });
+          body: new Uint8Array(await response.arrayBuffer()),
+          headers: [...response.headers],
+          status: response.status,
+        };
+        store(pathname, hit);
+        return respond(pathname, hit);
       }
     }
-    if (!misses.has(pathname)) {
-      if (misses.size >= MAX_NEGATIVE_CACHE_ENTRIES) {
-        misses.delete(String(misses.keys().next().value));
-      }
-      misses.add(pathname);
-    }
+    store(pathname, null);
     return null;
   };
 }
