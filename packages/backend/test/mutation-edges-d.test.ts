@@ -247,8 +247,10 @@ function staged(
   state: { cancelled: boolean },
   cancelDelay = 0,
 ): Request {
+  let stopped = false;
   const stream = new ReadableStream<Uint8Array>({
     async cancel() {
+      stopped = true;
       if (cancelDelay > 0) {
         await new Promise((resolvePromise) => {
           setTimeout(resolvePromise, cancelDelay);
@@ -259,7 +261,7 @@ function staged(
     start(controller) {
       let index = 0;
       const push = (): void => {
-        if (state.cancelled || controller.desiredSize === null) {
+        if (stopped || state.cancelled || controller.desiredSize === null) {
           return;
         }
         const chunk = chunks[index];
