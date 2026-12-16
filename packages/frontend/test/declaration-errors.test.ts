@@ -59,8 +59,8 @@ describe("declaration error kinds", () => {
   });
 
   it("raises TypeError for wrong types in page declarations", () => {
-    expectTypeError(() => markdownRoute("---\nrender: 42\n---\n# Body\n"));
-    expectTypeError(() => markdownRoute("---\nnavigation: 42\n---\n# Body\n"));
+    expectTypeError(() => markdownRoute("---\ntrust: author\nrender: 42\n---\n# Body\n"));
+    expectTypeError(() => markdownRoute("---\ntrust: author\nnavigation: 42\n---\n# Body\n"));
     expectTypeError(() => expandStaticPaths("/blog/[slug]", [{ params: { slug: 42 } }] as never));
     expectPlainError(() => assertPageMeta({ structuredData: { "@type": "" } }, "page /:"));
     expectTypeError(() => {

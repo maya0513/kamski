@@ -12,6 +12,7 @@ const postSchema = v.object({
 const collections = defineCollections({
   posts: defineCollection({
     type: "content",
+    trust: "author",
     dir: "content/posts",
     draft: "draft",
     schema: postSchema,
@@ -77,14 +78,27 @@ describe("draft and search declarations", () => {
   it("validates the declaration shapes", () => {
     const schema = v.object({ title: v.string() });
     expect(() =>
-      defineCollection({ type: "content", dir: "content/posts", draft: "", schema }),
+      defineCollection({
+        type: "content",
+        trust: "author",
+        dir: "content/posts",
+        draft: "",
+        schema,
+      }),
     ).toThrow("draft must name the boolean field");
     expect(() =>
-      defineCollection({ type: "content", dir: "content/posts", schema, search: [] }),
+      defineCollection({
+        type: "content",
+        trust: "author",
+        dir: "content/posts",
+        schema,
+        search: [],
+      }),
     ).toThrow("search must name the searchable fields");
     expect(() =>
       defineCollection({
         type: "content",
+        trust: "author",
         dir: "content/posts",
         schema,
         search: ["title", "title"],
@@ -159,11 +173,18 @@ describe("search declaration field validation", () => {
   it("rejects empty and non-string search fields", () => {
     const schema = v.object({ title: v.string() });
     expect(() =>
-      defineCollection({ type: "content", dir: "content/posts", schema, search: [""] }),
+      defineCollection({
+        type: "content",
+        trust: "author",
+        dir: "content/posts",
+        schema,
+        search: [""],
+      }),
     ).toThrow("search fields must be non-empty strings");
     expect(() =>
       defineCollection({
         type: "content",
+        trust: "author",
         dir: "content/posts",
         schema,
         search: [42] as unknown as string[],

@@ -238,7 +238,7 @@ describe("scaffoldProject template contents", () => {
     );
     await expect(readFile(join(root, "kamski.content.ts"), "utf8")).resolves.toBe(
       "/**\n * Content declarations: collection directories and schemas. The build\n * validates every entry and generates the typed #kamski/content module.\n */\n" +
-        'import { v } from "@kamski-js/validation";\nimport { defineCollection, defineCollections } from "@kamski-js/content";\n\nexport default defineCollections({\n  posts: defineCollection({\n    type: "content",\n    dir: "content/posts",\n    schema: v.object({ title: v.string() }),\n  }),\n});\n',
+        'import { v } from "@kamski-js/validation";\nimport { defineCollection, defineCollections } from "@kamski-js/content";\n\nexport default defineCollections({\n  posts: defineCollection({\n    type: "content", trust: "author",\n    dir: "content/posts",\n    schema: v.object({ title: v.string() }),\n  }),\n});\n',
     );
     await expect(readFile(join(root, "content", "posts", "hello.md"), "utf8")).resolves.toBe(
       "---\ntitle: Hello\n---\n\n# Hello\n\nFirst post.\n",

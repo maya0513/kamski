@@ -1,4 +1,5 @@
 ---
+trust: author
 title: このサイトについて
 meta:
   description: 日本語の概要

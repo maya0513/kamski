@@ -1,4 +1,5 @@
 ---
+trust: author
 title: About this site
 meta:
   description: About in English

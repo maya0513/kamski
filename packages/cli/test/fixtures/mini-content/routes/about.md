@@ -1,4 +1,5 @@
 ---
+trust: author
 title: About mini-content
 render: static
 ---

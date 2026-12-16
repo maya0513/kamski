@@ -10,6 +10,7 @@ describe("collectContentData drafts and search declarations", () => {
   const declaration = defineCollections({
     posts: defineCollection({
       type: "content",
+      trust: "author",
       dir: "content/posts",
       draft: "draft",
       schema: postSchema,
@@ -38,6 +39,7 @@ describe("collectContentData drafts and search declarations", () => {
     const bad = defineCollections({
       posts: defineCollection({
         type: "content",
+        trust: "author",
         dir: "content/posts",
         draft: "title",
         schema: postSchema,
@@ -55,6 +57,7 @@ describe("collectContentData drafts and search declarations", () => {
     const bad = defineCollections({
       posts: defineCollection({
         type: "content",
+        trust: "author",
         dir: "content/posts",
         schema: postSchema,
         search: ["summary"],

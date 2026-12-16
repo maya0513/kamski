@@ -1,4 +1,5 @@
 ---
+trust: author
 title: About — Field Notes
 meta:
   description: About Field Notes, a fictional journal of slow landscape observation.

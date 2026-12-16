@@ -4,6 +4,7 @@ import { defineCollection, defineCollections, reference } from "@kamski-js/conte
 export default defineCollections({
   articles: defineCollection({
     type: "content",
+    trust: "author",
     dir: "content/articles",
     localized: true,
     draft: "draft",

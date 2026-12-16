@@ -1,4 +1,5 @@
 ---
+trust: author
 title: Field Notes について
 meta:
   description: Field Notes は、ゆっくりとした景観観察を扱う架空のジャーナルです。

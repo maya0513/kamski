@@ -8,6 +8,7 @@ export interface CollectionDefinition<Type extends CollectionType = CollectionTy
   readonly type: Type;
   readonly dir: string;
   readonly schema: S;
+  readonly trust?: "author";
   readonly localized?: boolean;
   readonly draft?: string;
   readonly search?: readonly string[];
@@ -116,7 +117,7 @@ export function isSchemaLike(value: unknown): boolean {
   );
 }
 
-const DEFINITION_KEYS = new Set(["type", "dir", "schema", "localized", "draft", "search"]);
+const DEFINITION_KEYS = new Set(["type", "dir", "schema", "trust", "localized", "draft", "search"]);
 
 function assertSearchFields(where: string, search: unknown): void {
   if (search === undefined) {
@@ -144,6 +145,24 @@ function assertSearchFields(where: string, search: unknown): void {
       throw new Error(`kamski content: ${where} search must not repeat a field: ${field}`);
     }
     seen.add(field);
+  }
+}
+
+function assertTrustDeclaration(where: string, type: string, trust: unknown): void {
+  if (type === "content" && trust !== "author") {
+    if (typeof trust !== "string") {
+      throw new TypeError(
+        `kamski content: ${where} must declare trust: "author": markdown content is author-trusted, and the declaration states that trust`,
+      );
+    }
+    throw new Error(
+      `kamski content: ${where} trust must be "author": markdown content is author-trusted, and the declaration states that trust`,
+    );
+  }
+  if (type === "data" && trust !== undefined) {
+    throw new Error(
+      `kamski content: ${where} trust applies only to markdown content collections: remove trust from this data collection`,
+    );
   }
 }
 
@@ -187,24 +206,28 @@ export function assertCollectionDefinition(where: string, value: unknown): AnyCo
     );
   }
   assertSearchFields(where, value.search);
+  assertTrustDeclaration(where, value.type, value.trust);
   return {
     type: value.type,
     dir,
     schema: value.schema,
+    ...(value.type === "content" ? { trust: "author" as const } : {}),
     ...(value.localized === true ? { localized: true } : {}),
     ...(typeof value.draft === "string" ? { draft: value.draft } : {}),
     ...(Array.isArray(value.search) ? { search: value.search as string[] } : {}),
   };
 }
 
-export function defineCollection<Type extends CollectionType, S>(definition: {
-  type: Type;
-  dir: string;
-  schema: S;
-  localized?: boolean;
-  draft?: string;
-  search?: readonly string[];
-}): CollectionDefinition<Type, S> {
+export function defineCollection<Type extends CollectionType, S>(
+  definition: {
+    type: Type;
+    dir: string;
+    schema: S;
+    localized?: boolean;
+    draft?: string;
+    search?: readonly string[];
+  } & (Type extends "content" ? { trust: "author" } : { trust?: never }),
+): CollectionDefinition<Type, S> {
   const checked = assertCollectionDefinition("collection", definition);
   return { ...checked, schema: definition.schema, type: definition.type };
 }

@@ -85,7 +85,7 @@ describe("collection declaration errors", () => {
     ).toThrow('draft must name the boolean field that marks a draft, as in draft: "draft"');
     expect(() =>
       assertCollectionDefinition("collection", { dir: "x", extra: 1, schema, type: "data" }),
-    ).toThrow("known keys are type, dir, schema, localized, draft, search");
+    ).toThrow("known keys are type, dir, schema, trust, localized, draft, search");
     expect(
       assertCollectionDefinition("collection", {
         dir: "x",
@@ -93,6 +93,7 @@ describe("collection declaration errors", () => {
         schema,
         search: ["title", "body"],
         type: "content",
+        trust: "author",
       }),
     ).toMatchObject({ draft: "draft", search: ["title", "body"] });
   });

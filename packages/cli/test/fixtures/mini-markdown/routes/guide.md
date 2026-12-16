@@ -1,4 +1,5 @@
 ---
+trust: author
 title: markdown guide
 author: maya
 meta:

@@ -7,7 +7,12 @@ const authorSchema = v.object({ name: v.string() });
 const postSchema = v.object({ title: v.string(), author: reference("authors") });
 const collections = defineCollections({
   authors: defineCollection({ type: "data", dir: "content/authors", schema: authorSchema }),
-  posts: defineCollection({ type: "content", dir: "content/posts", schema: postSchema }),
+  posts: defineCollection({
+    type: "content",
+    trust: "author",
+    dir: "content/posts",
+    schema: postSchema,
+  }),
 });
 
 function access() {
@@ -168,6 +173,7 @@ describe("localized content access", () => {
     }),
     posts: defineCollection({
       type: "content",
+      trust: "author",
       dir: "content/posts",
       localized: true,
       schema: postSchema,

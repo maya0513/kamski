@@ -11,23 +11,42 @@ describe("declaration error kinds", () => {
     expectTypeError(() =>
       assertCollectionDefinition("collection", {
         type: "content",
+        trust: "author",
         dir: "x",
         schema,
         search: "title",
       }),
     );
     expectPlainError(() =>
-      assertCollectionDefinition("collection", { type: "content", dir: "x", schema, search: [] }),
+      assertCollectionDefinition("collection", {
+        type: "content",
+        trust: "author",
+        dir: "x",
+        schema,
+        search: [],
+      }),
     );
     expectTypeError(() => assertCollectionDefinition("collection", { type: 42, dir: "x", schema }));
     expectPlainError(() =>
       assertCollectionDefinition("collection", { type: "page", dir: "x", schema }),
     );
     expectTypeError(() =>
-      assertCollectionDefinition("collection", { type: "content", dir: "x", schema, draft: 42 }),
+      assertCollectionDefinition("collection", {
+        type: "content",
+        trust: "author",
+        dir: "x",
+        schema,
+        draft: 42,
+      }),
     );
     expectPlainError(() =>
-      assertCollectionDefinition("collection", { type: "content", dir: "x", schema, draft: "" }),
+      assertCollectionDefinition("collection", {
+        type: "content",
+        trust: "author",
+        dir: "x",
+        schema,
+        draft: "",
+      }),
     );
   });
 });

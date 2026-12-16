@@ -15,8 +15,35 @@ import {
 describe("defineCollection", () => {
   it("normalizes the dir and keeps type and schema", () => {
     const schema = v.object({ title: v.string() });
-    const definition = defineCollection({ type: "content", dir: "./content/posts/", schema });
-    expect(definition).toEqual({ type: "content", dir: "content/posts", schema });
+    const definition = defineCollection({
+      type: "content",
+      trust: "author",
+      dir: "./content/posts/",
+      schema,
+    });
+    expect(definition).toEqual({ type: "content", trust: "author", dir: "content/posts", schema });
+  });
+
+  it("requires the author-trust declaration on markdown collections", () => {
+    const schema = v.object({ title: v.string() });
+    expect(() =>
+      assertCollectionDefinition("collection", { type: "content", dir: "x", schema }),
+    ).toThrow(
+      new TypeError(
+        'kamski content: collection must declare trust: "author": markdown content is author-trusted, and the declaration states that trust',
+      ),
+    );
+    expect(() =>
+      assertCollectionDefinition("collection", {
+        type: "content",
+        trust: "reader",
+        dir: "x",
+        schema,
+      }),
+    ).toThrow('trust must be "author"');
+    expect(() =>
+      assertCollectionDefinition("collection", { type: "data", trust: "author", dir: "x", schema }),
+    ).toThrow("trust applies only to markdown content collections");
   });
 
   it("accepts a Standard Schema validator", () => {
@@ -34,12 +61,18 @@ describe("defineCollection", () => {
   it("rejects unknown keys, bad types, and non-schema values", () => {
     const schema = v.object({ title: v.string() });
     expect(() =>
-      assertCollectionDefinition("collection", { type: "content", dir: "x", schema, extra: 1 }),
+      assertCollectionDefinition("collection", {
+        type: "content",
+        trust: "author",
+        dir: "x",
+        schema,
+        extra: 1,
+      }),
     ).toThrow('unknown key "extra": known keys are');
     expect(() =>
       assertCollectionDefinition("collection", { type: "page", dir: "x", schema }),
     ).toThrow('type must be "content" or "data"');
-    expect(() => defineCollection({ type: "page" as never, dir: "x", schema })).toThrow(
+    expect(() => defineCollection({ type: "page", dir: "x", schema } as never)).toThrow(
       'kamski content: collection type must be "content" or "data": "page"',
     );
     expect(() =>
@@ -89,7 +122,7 @@ describe("defineCollections", () => {
   it("returns normalized definitions keyed by name", () => {
     const schema = v.object({ title: v.string() });
     const collections = defineCollections({
-      posts: { type: "content", dir: "./content/posts/", schema },
+      posts: { type: "content", trust: "author", dir: "./content/posts/", schema },
     });
     expect(collections.posts.dir).toBe("content/posts");
   });
@@ -112,7 +145,7 @@ describe("defineCollections", () => {
 
   it("reads the declaration from a loaded module namespace", () => {
     const declaration = defineCollections({
-      posts: { type: "content", dir: "content/posts", schema: v.object({}) },
+      posts: { type: "content", trust: "author", dir: "content/posts", schema: v.object({}) },
     });
     expect(assertCollectionsModule({ default: declaration })).toEqual(declaration);
     expect(() => assertCollectionsModule(null)).toThrow("must default-export");
@@ -183,20 +216,33 @@ describe("defineCollections error labels", () => {
 describe("localized collections", () => {
   it("keeps the localized flag and rejects non-boolean values", () => {
     const schema = v.object({ title: v.string() });
-    expect(defineCollection({ type: "content", dir: "posts", schema, localized: true })).toEqual({
+    expect(
+      defineCollection({ type: "content", trust: "author", dir: "posts", schema, localized: true }),
+    ).toEqual({
       type: "content",
+      trust: "author",
       dir: "posts",
       schema,
       localized: true,
     });
-    expect(defineCollection({ type: "content", dir: "posts", schema, localized: false })).toEqual({
+    expect(
+      defineCollection({
+        type: "content",
+        trust: "author",
+        dir: "posts",
+        schema,
+        localized: false,
+      }),
+    ).toEqual({
       type: "content",
+      trust: "author",
       dir: "posts",
       schema,
     });
     expect(() =>
       assertCollectionDefinition("collection", {
         type: "content",
+        trust: "author",
         dir: "posts",
         schema,
         localized: "yes",

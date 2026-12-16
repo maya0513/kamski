@@ -171,13 +171,14 @@ describe("renderMarkdown", () => {
 describe("markdownRoute", () => {
   it("maps frontmatter onto the route module contract", () => {
     const mod = markdownRoute(
-      "---\ntitle: Guide\nauthor: maya\nmeta:\n  description: d\n  image: /i.png\n---\n# Body\n",
+      "---\ntrust: author\ntitle: Guide\nauthor: maya\nmeta:\n  description: d\n  image: /i.png\n---\n# Body\n",
       "guide.md",
     );
     expect(mod.title).toBe("Guide");
     expect(mod.meta).toEqual({ description: "d", image: "/i.png" });
     expect(mod.data).toEqual({
       author: "maya",
+      trust: "author",
       meta: { description: "d", image: "/i.png" },
       title: "Guide",
     });
@@ -186,26 +187,37 @@ describe("markdownRoute", () => {
   });
 
   it("honors render = server and leaves meta unset without frontmatter", () => {
-    const mod = markdownRoute("---\nrender: server\n---\n# Body\n");
+    const mod = markdownRoute("---\ntrust: author\nrender: server\n---\n# Body\n");
     expect(mod.render).toBe("server");
     expect(mod.meta).toBeUndefined();
     expect(mod.title).toBeUndefined();
   });
 
   it("rejects mistyped contract fields", () => {
-    expect(() => markdownRoute("---\ntitle: 42\n---\n")).toThrow("title must be a string");
-    expect(() => markdownRoute("---\nrender: yes\n---\n")).toThrow(
+    expect(() => markdownRoute("# Body\n", "plain.md")).toThrow("declare trust: author");
+    expect(() => markdownRoute("---\ntrust: reader\n---\n# Body\n")).toThrow(
+      "trust must be author",
+    );
+    expect(() => markdownRoute("---\ntrust: 42\n---\n# Body\n")).toThrow("declare trust: author");
+    expect(() => markdownRoute("---\ntrust: author\ntitle: 42\n---\n")).toThrow(
+      "title must be a string",
+    );
+    expect(() => markdownRoute("---\ntrust: author\nrender: yes\n---\n")).toThrow(
       'render must be "static" or "server"',
     );
-    expect(() => markdownRoute("---\nmode: server\n---\n")).toThrow("mode is no longer supported");
-    expect(() => markdownRoute("---\nprerender: false\n---\n")).toThrow(
+    expect(() => markdownRoute("---\ntrust: author\nmode: server\n---\n")).toThrow(
+      "mode is no longer supported",
+    );
+    expect(() => markdownRoute("---\ntrust: author\nprerender: false\n---\n")).toThrow(
       "prerender is no longer supported",
     );
-    expect(() => markdownRoute("---\nmeta: hello\n---\n")).toThrow(
+    expect(() => markdownRoute("---\ntrust: author\nmeta: hello\n---\n")).toThrow(
       new TypeError("frontmatter: meta must be an object (frontmatter)"),
     );
-    expect(() => markdownRoute("---\nmeta:\n  og: x\n---\n")).toThrow('unknown meta field "og"');
-    expect(() => markdownRoute("---\nmeta:\n  description: 3\n---\n")).toThrow(
+    expect(() => markdownRoute("---\ntrust: author\nmeta:\n  og: x\n---\n")).toThrow(
+      'unknown meta field "og"',
+    );
+    expect(() => markdownRoute("---\ntrust: author\nmeta:\n  description: 3\n---\n")).toThrow(
       "meta.description must be a string",
     );
   });
@@ -225,7 +237,10 @@ describe("frontmatter edge cases", () => {
 
   it("accepts one-letter keys", () => {
     expect(parseFrontmatter("---\na: 1\n---\n").data).toEqual({ a: 1 });
-    expect(parseFrontmatter("---\na: null\nb: ~\n---\n").data).toEqual({ a: null, b: null });
+    expect(parseFrontmatter("---\na: null\nb: ~\n---\n").data).toEqual({
+      a: null,
+      b: null,
+    });
   });
 
   it("parses multi-digit decimals and keeps alphanumeric scalars as strings", () => {

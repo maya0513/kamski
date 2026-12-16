@@ -169,6 +169,16 @@ export function markdownRoute(source: string, file?: string): MarkdownRouteModul
     }
     mod.navigation = data.navigation;
   }
+  if (data.trust !== "author") {
+    if (typeof data.trust !== "string") {
+      throw new TypeError(
+        `frontmatter: declare trust: author: a markdown page is author-trusted content, and the declaration states that trust (${whereOf(file)})`,
+      );
+    }
+    throw new Error(
+      `frontmatter: trust must be author: a markdown page is author-trusted content, and the declaration states that trust (${whereOf(file)})`,
+    );
+  }
   return mod;
 }
 

@@ -13,5 +13,6 @@ export default defineCollections({
     localized: true,
     schema: v.object({ author: reference("authors"), title: v.string() }),
     type: "content",
+    trust: "author",
   }),
 });

@@ -19,7 +19,12 @@ const postSchema = v.object({
   title: v.string(),
 });
 const authors = defineCollection({ dir: "content/authors", schema: authorSchema, type: "data" });
-const posts = defineCollection({ dir: "content/posts", schema: postSchema, type: "content" });
+const posts = defineCollection({
+  dir: "content/posts",
+  schema: postSchema,
+  type: "content",
+  trust: "author",
+});
 const collections = defineCollections({ authors, posts });
 
 const body =

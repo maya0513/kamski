@@ -18,7 +18,12 @@ const postSchema = v.object({
 });
 const postsAndAuthors = defineCollections({
   authors: defineCollection({ type: "data", dir: "content/authors", schema: authorSchema }),
-  posts: defineCollection({ type: "content", dir: "content/posts", schema: postSchema }),
+  posts: defineCollection({
+    type: "content",
+    trust: "author",
+    dir: "content/posts",
+    schema: postSchema,
+  }),
 });
 
 describe("collectContentData", () => {
@@ -65,8 +70,18 @@ describe("collectContentData", () => {
     });
     const declaration = defineCollections({
       authors: defineCollection({ type: "data", dir: "content/authors", schema: authorSchema }),
-      posts: defineCollection({ type: "content", dir: "content/posts", schema: postSchema }),
-      pages: defineCollection({ type: "content", dir: "content/pages", schema: postSchema }),
+      posts: defineCollection({
+        type: "content",
+        trust: "author",
+        dir: "content/posts",
+        schema: postSchema,
+      }),
+      pages: defineCollection({
+        type: "content",
+        trust: "author",
+        dir: "content/pages",
+        schema: postSchema,
+      }),
     });
     const { content } = await collectContentData({ root, declaration });
     expect(content.pages?.map((entry) => entry.id)).toEqual(["about"]);
@@ -169,6 +184,7 @@ describe("collectContentData validation", () => {
     const undeclared = defineCollections({
       posts: defineCollection({
         type: "content",
+        trust: "author",
         dir: "content/posts",
         schema: undeclaredSchema,
       }),
@@ -225,6 +241,7 @@ describe("reference shapes", () => {
       }),
       posts: defineCollection({
         type: "content",
+        trust: "author",
         dir: "content/posts",
         schema: reviewSchema,
       }),
@@ -265,6 +282,7 @@ describe("reference shapes", () => {
     const declaration = defineCollections({
       posts: defineCollection({
         type: "content",
+        trust: "author",
         dir: "content/posts",
         schema: kindsSchema,
       }),
@@ -333,7 +351,7 @@ describe("collectContentData reference targets", () => {
     const declaration = defineCollections({
       authors: defineCollection({ type: "data", dir: "content/authors", schema: authorSchema }),
       editors: defineCollection({ type: "data", dir: "content/editors", schema: authorSchema }),
-      posts: defineCollection({ type: "content", dir: "content/posts", schema }),
+      posts: defineCollection({ type: "content", trust: "author", dir: "content/posts", schema }),
     });
     const root = await appWith({
       "content/authors/maya.yaml": "name: Maya\n",

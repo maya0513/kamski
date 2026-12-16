@@ -4,25 +4,25 @@ import { describe, expect, it } from "vite-plus/test";
 import { localizedMarkdownRoute, markdownRoute } from "../src/render/markdown.ts";
 import { isNotFoundResult, type LoadContext, type LoadFunction } from "../src/routing/load.ts";
 
-describe("localizedMarkdownRoute", () => {
-  const englishSource = {
+const englishSource = {
+  file: "about.en.md",
+  locale: "en",
+  source: "---\ntrust: author\ntitle: About\nmeta:\n  description: English\n---\n# About\n",
+};
+const sources = [
+  {
     file: "about.en.md",
     locale: "en",
-    source: "---\ntitle: About\nmeta:\n  description: English\n---\n# About\n",
-  };
-  const sources = [
-    {
-      file: "about.en.md",
-      locale: "en",
-      source: "---\ntitle: About\nmeta:\n  description: English\n---\n# About\n",
-    },
-    {
-      file: "about.ja.md",
-      locale: "ja",
-      source: "---\ntitle: 概要\nmeta:\n  description: 日本語\n---\n# 概要\n",
-    },
-  ];
+    source: "---\ntrust: author\ntitle: About\nmeta:\n  description: English\n---\n# About\n",
+  },
+  {
+    file: "about.ja.md",
+    locale: "ja",
+    source: "---\ntrust: author\ntitle: 概要\nmeta:\n  description: 日本語\n---\n# 概要\n",
+  },
+];
 
+describe("localizedMarkdownRoute", () => {
   it("renders the locale file with its title and meta", async () => {
     const mod = localizedMarkdownRoute(sources, {
       defaultLocale: "en",
@@ -63,27 +63,29 @@ describe("localizedMarkdownRoute", () => {
   it("keeps server rendering when every locale declares it", () => {
     const mod = localizedMarkdownRoute(
       [
-        { file: "a.en.md", locale: "en", source: "---\nrender: server\n---\n# A\n" },
-        { file: "a.ja.md", locale: "ja", source: "---\nrender: server\n---\n# A\n" },
+        { file: "a.en.md", locale: "en", source: "---\ntrust: author\nrender: server\n---\n# A\n" },
+        { file: "a.ja.md", locale: "ja", source: "---\ntrust: author\nrender: server\n---\n# A\n" },
       ],
       { defaultLocale: "en", missingContent: "notFound" },
     );
     expect(mod.render).toBe("server");
   });
+});
 
+describe("markdownRoute frontmatter declarations", () => {
   it("honors navigation frontmatter and rejects browser rendering", () => {
-    const mod = markdownRoute("---\nnavigation: swap\n---\n# Body\n");
+    const mod = markdownRoute("---\ntrust: author\nnavigation: swap\n---\n# Body\n");
     expect(mod.navigation).toBe("swap");
-    expect(() => markdownRoute("---\nnavigation: client\n---\n# Body\n")).toThrow(
+    expect(() => markdownRoute("---\ntrust: author\nnavigation: client\n---\n# Body\n")).toThrow(
       'frontmatter: navigation "client" is no longer supported: declare navigation "swap" instead',
     );
-    expect(() => markdownRoute("---\nrender: client\n---\n# Body\n")).toThrow(
+    expect(() => markdownRoute("---\ntrust: author\nrender: client\n---\n# Body\n")).toThrow(
       'render "client" is not available for markdown pages',
     );
-    expect(() => markdownRoute("---\nnavigation: spa\n---\n# Body\n")).toThrow(
+    expect(() => markdownRoute("---\ntrust: author\nnavigation: spa\n---\n# Body\n")).toThrow(
       'navigation must be "document" or "swap"',
     );
-    expect(() => markdownRoute("---\nnavigation: yes\n---\n# Body\n")).toThrow(
+    expect(() => markdownRoute("---\ntrust: author\nnavigation: yes\n---\n# Body\n")).toThrow(
       'navigation must be "document" or "swap"',
     );
   });
@@ -91,8 +93,16 @@ describe("localizedMarkdownRoute", () => {
   it("keeps navigation when every locale declares it and rejects differences", () => {
     const mod = localizedMarkdownRoute(
       [
-        { file: "a.en.md", locale: "en", source: "---\nnavigation: swap\n---\n# A\n" },
-        { file: "a.ja.md", locale: "ja", source: "---\nnavigation: swap\n---\n# A\n" },
+        {
+          file: "a.en.md",
+          locale: "en",
+          source: "---\ntrust: author\nnavigation: swap\n---\n# A\n",
+        },
+        {
+          file: "a.ja.md",
+          locale: "ja",
+          source: "---\ntrust: author\nnavigation: swap\n---\n# A\n",
+        },
       ],
       { defaultLocale: "en", missingContent: "notFound" },
     );
@@ -100,8 +110,12 @@ describe("localizedMarkdownRoute", () => {
     expect(() =>
       localizedMarkdownRoute(
         [
-          { file: "a.en.md", locale: "en", source: "---\nnavigation: swap\n---\n# A\n" },
-          { file: "a.ja.md", locale: "ja", source: "# A\n" },
+          {
+            file: "a.en.md",
+            locale: "en",
+            source: "---\ntrust: author\nnavigation: swap\n---\n# A\n",
+          },
+          { file: "a.ja.md", locale: "ja", source: "---\ntrust: author\n---\n# A\n" },
         ],
         { defaultLocale: "en", missingContent: "notFound" },
       ),
@@ -112,8 +126,12 @@ describe("localizedMarkdownRoute", () => {
     expect(() =>
       localizedMarkdownRoute(
         [
-          { file: "a.en.md", locale: "en", source: "---\nrender: server\n---\n# A\n" },
-          { file: "a.ja.md", locale: "ja", source: "# A\n" },
+          {
+            file: "a.en.md",
+            locale: "en",
+            source: "---\ntrust: author\nrender: server\n---\n# A\n",
+          },
+          { file: "a.ja.md", locale: "ja", source: "---\ntrust: author\n---\n# A\n" },
         ],
         { defaultLocale: "en", missingContent: "notFound" },
       ),
@@ -122,7 +140,10 @@ describe("localizedMarkdownRoute", () => {
 
   it("answers title and meta from the fallback and empty for a locale without them", () => {
     const mod = localizedMarkdownRoute(
-      [englishSource, { file: "about.ja.md", locale: "ja", source: "# 概要\n" }],
+      [
+        englishSource,
+        { file: "about.ja.md", locale: "ja", source: "---\ntrust: author\n---\n# 概要\n" },
+      ],
       { defaultLocale: "en", missingContent: "notFound" },
     );
     const title = mod.title as (props: Record<string, unknown>) => string;
@@ -142,10 +163,13 @@ describe("localizedMarkdownRoute", () => {
   });
 
   it("keeps title and meta unset when no locale declares them", () => {
-    const mod = localizedMarkdownRoute([{ file: "a.ja.md", locale: "ja", source: "# A\n" }], {
-      defaultLocale: "en",
-      missingContent: "notFound",
-    });
+    const mod = localizedMarkdownRoute(
+      [{ file: "a.ja.md", locale: "ja", source: "---\ntrust: author\n---\n# A\n" }],
+      {
+        defaultLocale: "en",
+        missingContent: "notFound",
+      },
+    );
     expect(mod.title).toBeUndefined();
     expect(mod.meta).toBeUndefined();
     expect(renderToString(h(mod.default, { locale: "en" }))).toContain("A");

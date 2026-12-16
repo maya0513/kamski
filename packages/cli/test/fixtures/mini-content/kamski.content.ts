@@ -12,6 +12,7 @@ export default defineCollections({
   }),
   posts: defineCollection({
     type: "content",
+    trust: "author",
     dir: "content/posts",
     schema: v.object({
       title: v.string(),

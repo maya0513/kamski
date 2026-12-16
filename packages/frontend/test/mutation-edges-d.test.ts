@@ -66,16 +66,19 @@ describe("markdown sanitizer current behavior", () => {
 
 describe("markdown route declarations", () => {
   it("accepts static render and document navigation", () => {
-    const mod = markdownRoute("---\nrender: static\nnavigation: document\n---\n# Hi", "a.md");
+    const mod = markdownRoute(
+      "---\ntrust: author\nrender: static\nnavigation: document\n---\n# Hi",
+      "a.md",
+    );
     expect(mod.render).toBe("static");
     expect(mod.navigation).toBe("document");
   });
 
   it("names exact frontmatter type errors", () => {
-    expect(() => markdownRoute("---\nrender: 42\n---\n# Hi", "a.md")).toThrow(
+    expect(() => markdownRoute("---\ntrust: author\nrender: 42\n---\n# Hi", "a.md")).toThrow(
       new TypeError('frontmatter: render must be "static" or "server" (a.md)'),
     );
-    expect(() => markdownRoute("---\nnavigation: 42\n---\n# Hi", "a.md")).toThrow(
+    expect(() => markdownRoute("---\ntrust: author\nnavigation: 42\n---\n# Hi", "a.md")).toThrow(
       new TypeError(
         'frontmatter: navigation must be "document" or "swap" for a markdown page (a.md)',
       ),
@@ -85,8 +88,8 @@ describe("markdown route declarations", () => {
   it("treats an undeclared render as static across locales", () => {
     const mod = localizedMarkdownRoute(
       [
-        { file: "en.md", locale: "en", source: "# Hi" },
-        { file: "ja.md", locale: "ja", source: "---\nrender: static\n---\n# Hi" },
+        { file: "en.md", locale: "en", source: "---\ntrust: author\n---\n# Hi" },
+        { file: "ja.md", locale: "ja", source: "---\ntrust: author\nrender: static\n---\n# Hi" },
       ],
       { defaultLocale: "en", missingContent: "notFound" },
     );
@@ -98,8 +101,8 @@ describe("markdown route declarations", () => {
     expect(() =>
       localizedMarkdownRoute(
         [
-          { file: "en.md", locale: "en", source: "---\nrender: server\n---\n# Hi" },
-          { file: "ja.md", locale: "ja", source: "# Hi" },
+          { file: "en.md", locale: "en", source: "---\ntrust: author\nrender: server\n---\n# Hi" },
+          { file: "ja.md", locale: "ja", source: "---\ntrust: author\n---\n# Hi" },
         ],
         { defaultLocale: "en", missingContent: "notFound" },
       ),
@@ -109,8 +112,12 @@ describe("markdown route declarations", () => {
     expect(() =>
       localizedMarkdownRoute(
         [
-          { file: "en.md", locale: "en", source: "---\nnavigation: swap\n---\n# Hi" },
-          { file: "ja.md", locale: "ja", source: "# Hi" },
+          {
+            file: "en.md",
+            locale: "en",
+            source: "---\ntrust: author\nnavigation: swap\n---\n# Hi",
+          },
+          { file: "ja.md", locale: "ja", source: "---\ntrust: author\n---\n# Hi" },
         ],
         { defaultLocale: "en", missingContent: "notFound" },
       ),
