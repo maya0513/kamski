@@ -1,11 +1,15 @@
 import { defineServer } from "@kamski-js/frontend";
 
+class Counter {
+  public count = 0;
+}
+
 export interface AppCtx {
-  counter: { count: number };
+  counter: Counter;
 }
 
 export function createCtx(): AppCtx {
-  return { counter: { count: 0 } };
+  return { counter: new Counter() };
 }
 
 function pageCacheStore(): never {

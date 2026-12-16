@@ -94,6 +94,17 @@ describe("csv endpoints", () => {
     );
   });
 
+  it("serves bare rows without a download filename", async () => {
+    const endpoint = defineEndpoint(
+      { auth: "public", method: "GET", output: csv<Row>(columns), path: "/bare.csv" },
+      async () => [{ actor: "a", count: 1 }],
+    );
+    const response = await caller([entryOf(endpoint)], null)("/bare.csv");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-disposition")).toBeNull();
+    expect(await response.text()).toBe("actor_id,count\na,1\n");
+  });
+
   it("fails closed when the endpoint output is not csv", async () => {
     const endpoint = defineEndpoint(
       {
@@ -120,12 +131,23 @@ describe("csv endpoints", () => {
       },
       async () => [],
     );
-    const document = generateOpenApi([entryOf(endpoint)], { title: "t", version: "1" }) as {
+    const bare = defineEndpoint(
+      { auth: "public", method: "GET", output: csv<Row>(columns), path: "/bare.csv" },
+      async () => [],
+    );
+    const document = generateOpenApi([entryOf(endpoint), entryOf(bare)], {
+      title: "t",
+      version: "1",
+    }) as {
       paths: Record<string, { get: { responses: Record<string, unknown> } }>;
     };
     expect(document.paths["/rows.csv"]?.get.responses["200"]).toMatchObject({
       content: { "text/csv; charset=utf-8": { schema: { type: "string" } } },
       headers: { "x-export": { required: true } },
     });
+    expect(document.paths["/bare.csv"]?.get.responses["200"]).toMatchObject({
+      content: { "text/csv; charset=utf-8": { schema: { type: "string" } } },
+    });
+    expect(document.paths["/bare.csv"]?.get.responses["200"]).not.toHaveProperty("headers");
   });
 });
