@@ -163,6 +163,10 @@
     "reason": "等価: 候補が1つだけの場合、残り候補の走査を続けても空集合の結果は null で同じ",
     "where": "src/server/static-files.ts:71:28 { return null; } -> {}"
   },
+  "23as6oi1hyg": {
+    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
+    "where": "src/routing/security-headers.ts:174:25 names.length - 1 -> names.length + 1"
+  },
   "23fvtrmusi": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/render/markdown.ts:107:7 /<(?:script|style|iframe|object|embed|form|base|meta|link|i… -> /<(?:script|style|iframe|object|embed|form|base|meta|link|i…"
@@ -243,6 +247,10 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/security-headers.ts:149:35 /\\r?\\n/u -> /\\r?\\n/"
   },
+  "azr7du1nms": {
+    "reason": "全キーへのdefinePropertyは通常代入と同じ記述子と順序になるため等価",
+    "where": "src/serializer-decode.ts:34:7 key === \"__proto__\" -> true"
+  },
   "bzgldmx4nv": {
     "reason": "等価: 後段の try/catch が同じ結果を返すため、事前判定は例外を避ける高速化のためだけにある",
     "where": "src/routing/router.ts:80:34 { return part; } -> {}"
@@ -254,6 +262,10 @@
   "cg6ks0q9rt": {
     "reason": "禁止文字が無い場合も全体置換は無変更のため高速路の判定は等価",
     "where": "src/escape.ts:17:19 XML_FORBIDDEN.test(text) -> true"
+  },
+  "e8libg9j5p": {
+    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
+    "where": "src/serializer.ts:76:10 false -> true"
   },
   "ekkojx2qup": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",

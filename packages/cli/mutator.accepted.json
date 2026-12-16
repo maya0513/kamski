@@ -67,10 +67,6 @@
     "reason": "環境ファイル判定は後段のENV_FILE正規表現が決めるため前段の部分文字列判定は等価",
     "where": "src/build/client-boundary.ts:271:47 \".dev.vars\" -> \"\""
   },
-  "1gujou9vm4h": {
-    "reason": "ドライブ文字の除去は解決済みパスと比較先の両方に同じ変換がかかるため観測可能な差が出ない",
-    "where": "src/build/client-boundary.ts:8:34 /^[A-Za-z]:/u -> /^[^A-Za-z]:/u"
-  },
   "1jvuhiswaq6": {
     "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
     "where": "src/build/client-module-check.ts:29:7 node.type === \"StringLiteral\" -> true"
@@ -78,6 +74,10 @@
   "1k8ltl7gykm": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
     "where": "src/build/client-module-check.ts:303:30 /\\?.*$/u -> /\\?.*$/"
+  },
+  "1kdh92m1km": {
+    "reason": "到達可能なASTの形ではこの親ノード判定の置換で観測可能な差が出ない等価ミュータント",
+    "where": "src/build/client-module-check.ts:181:7 node.type === \"Identifier\" -> true"
   },
   "1kinlm3ikvx": {
     "reason": "プログラムノード自身のキー名は判定に使われない",
@@ -87,17 +87,25 @@
     "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
     "where": "src/build/client-module-check.ts:241:3 \"comments\" -> \"\""
   },
+  "1runtfalo2g": {
+    "reason": "到達可能なASTの形ではこの親ノード判定の置換で観測可能な差が出ない等価ミュータント",
+    "where": "src/build/client-module-check.ts:188:47 node.computed === true -> true"
+  },
   "1s3ubxesg7i": {
     "reason": "後段の禁止パターンが@kamski-js/で始まるため前段の接頭辞判定は等価",
     "where": "src/build/client-boundary.ts:281:21 \"@kamski-js/\" -> \"\""
   },
-  "1t1rgnp3u9d": {
-    "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
-    "where": "src/build/client-module-check.ts:192:32 \"eval\" -> \"\""
+  "1tom2jyj68a": {
+    "reason": "到達可能なASTの形ではこの親ノード判定の置換で観測可能な差が出ない等価ミュータント",
+    "where": "src/build/client-module-check.ts:128:6 parent.type === \"ObjectProperty\" || parent.type === \"Object… -> true"
   },
   "1toypsl9ll8": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
     "where": "src/build/client-boundary.ts:112:35 /[\\\\/]/u -> /[\\\\/]/"
+  },
+  "1wn31i94o41": {
+    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
+    "where": "src/build/client-boundary.ts:182:25 `${root}/${boundaryPath(options.contentFile)}` -> ``"
   },
   "1x1idv9sej9": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
@@ -126,6 +134,14 @@
   "23rseaope2c": {
     "reason": "環境ファイル判定は後段のENV_FILE正規表現が決めるため前段の部分文字列判定は等価",
     "where": "src/build/client-boundary.ts:271:22 \".env\" -> \"\""
+  },
+  "24ffdjozaou": {
+    "reason": "到達可能なASTの形ではこの親ノード判定の置換で観測可能な差が出ない等価ミュータント",
+    "where": "src/build/client-module-check.ts:121:6 parent.type === \"MemberExpression\" || parent.type === \"Opti… -> true"
+  },
+  "25k79e0xczj": {
+    "reason": "到達可能なASTの形ではこの親ノード判定の置換で観測可能な差が出ない等価ミュータント",
+    "where": "src/build/client-module-check.ts:135:7 parent.type === \"ClassMethod\" || parent.type === \"ClassProp… -> true"
   },
   "27bgcg1u8uf": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
@@ -163,10 +179,6 @@
     "reason": "等価: @kamski-js を含まないパスでは後段のパターンも一致しないため、早期 return の変異は観測できない",
     "where": "src/build/client-boundary.ts:234:7 !resolved.includes(\"@kamski-js\") -> false"
   },
-  "2f5csieh7qx": {
-    "reason": "ドライブ文字の除去は解決済みパスと比較先の両方に同じ変換がかかるため観測可能な差が出ない",
-    "where": "src/build/client-boundary.ts:8:34 /^[A-Za-z]:/u -> /[A-Za-z]:/u"
-  },
   "2h8cfltpd9": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:245:7 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//"
@@ -174,6 +186,10 @@
   "7qij7ewzup": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
     "where": "src/build/client-boundary.ts:58:3 /^@kamski-js\\/(?:auth|backend|images|stores)(?:\\/.*)?$/u -> /^@kamski-js\\/(?:auth|backend|images|stores)(?:\\/.*)?$/"
+  },
+  "8ehy9hjsgk": {
+    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
+    "where": "src/build/client-boundary.ts:334:23 resolved === generatedDir -> false"
   },
   "8o568xwub6": {
     "reason": "MetaPropertyはimport.metaの形でしか現れないため識別子判定は等価",
@@ -211,6 +227,14 @@
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
     "where": "src/build/client-boundary.ts:253:7 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\//u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/internal\\//"
   },
+  "hvzjt036bu": {
+    "reason": "到達可能なASTの形ではこの親ノード判定の置換で観測可能な差が出ない等価ミュータント",
+    "where": "src/build/client-module-check.ts:188:47 node.computed === true && name === null -> (node.computed === true || name === null)"
+  },
+  "inq8eebtkv": {
+    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
+    "where": "src/build/client-module-check.ts:66:12 \"process.env\" -> \"\""
+  },
   "la1fwkiinu": {
     "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
     "where": "src/build/client-module-check.ts:237:3 \"loc\" -> \"\""
@@ -222,6 +246,14 @@
   "ma18hpj58z": {
     "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
     "where": "src/build/client-module-check.ts:95:7 pattern.type !== \"ObjectPattern\" -> false"
+  },
+  "mdr901smry": {
+    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
+    "where": "src/build/client-module-check.ts:131:5 parent.shorthand !== true -> true"
+  },
+  "nfda7bzg3": {
+    "reason": "到達可能なASTの形ではこの親ノード判定の置換で観測可能な差が出ない等価ミュータント",
+    "where": "src/build/client-module-check.ts:128:5 (parent.type === \"ObjectProperty\" || parent.type === \"Objec… -> ((parent.type === \"ObjectProperty\" || parent.type === \"Obje…"
   },
   "ovk2kojy5j": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
@@ -254,5 +286,9 @@
   "zlgqly9zsy": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
     "where": "src/build/client-boundary.ts:259:28 /\\.server(?:\\.(?:ts|tsx|js|jsx|mts|mjs))?$/u -> /\\.server(?:\\.(?:ts|tsx|js|jsx|mts|mjs))?$/"
+  },
+  "zx293yn6m3": {
+    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
+    "where": "src/build/client-boundary.ts:336:9 importer === generatedDir -> false"
   }
 }

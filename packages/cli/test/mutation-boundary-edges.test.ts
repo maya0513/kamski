@@ -30,6 +30,9 @@ describe("client boundary declaration files and declared modules", () => {
     expect(() => {
       check("../kamski.config");
     }).toThrow("the config declaration file runs at build time");
+    expect(() => {
+      check("../kamski.content.ts");
+    }).toThrow("the content declaration file runs at build time");
   });
 
   it("rejects declared plugin modules by path and by specifier", () => {
@@ -237,6 +240,10 @@ describe("client module runtime code shapes", () => {
     await expect(
       checkModule("export const pages = import.meta.globEager(pattern);"),
     ).rejects.toThrow("literal strings");
+    await expect(
+      checkModule("export const pages = import.meta.globEager?.(pattern);"),
+    ).rejects.toThrow("literal strings");
+    await expect(checkModule("@sealed export class Holder {}")).resolves.toBeUndefined();
     await expect(
       checkModule("export const pages = import.meta.glob(['./a.ts', pattern]);"),
     ).rejects.toThrow("literal strings");
