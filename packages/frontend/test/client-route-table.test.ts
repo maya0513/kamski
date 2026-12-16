@@ -157,6 +157,22 @@ describe("matchClientRoute", () => {
       ).toEqual({ id: "42" });
     }
   });
+
+  it("prepares the table per identity, ignoring later mutation of the same table", () => {
+    const table: ClientRoute[] = [
+      { layout: "/", navigation: "spa", pattern: "/app/[id]", render: "client" },
+    ];
+    const options = { i18n: undefined, lang: "en" };
+    expect(matchClientRoute(table, "/app/42", options)?.route.pattern).toBe("/app/[id]");
+    table[0] = { layout: "/", navigation: "spa", pattern: "/app/new", render: "client" };
+    table.push({ layout: "/", navigation: "spa", pattern: "/extra", render: "client" });
+    expect(matchClientRoute(table, "/app/42", options)?.route.pattern).toBe("/app/[id]");
+    expect(matchClientRoute(table, "/extra", options)).toBeNull();
+    const fresh = [...table];
+    expect(matchClientRoute(fresh, "/app/42", options)).toBeNull();
+    expect(matchClientRoute(fresh, "/app/new", options)?.route.pattern).toBe("/app/new");
+    expect(matchClientRoute(fresh, "/extra", options)?.route.pattern).toBe("/extra");
+  });
 });
 
 describe("spa scope", () => {

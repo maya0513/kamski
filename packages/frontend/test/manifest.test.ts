@@ -189,6 +189,7 @@ describe("layoutPatternsFor", () => {
 describe("classifyRouteFile markdown", () => {
   it("classifies markdown pages and ignores markdown outside pages", () => {
     expect(classifyRouteFile("guide.md")).toEqual({ kind: "page", pattern: "/guide" });
+    expect(classifyRouteFile("guide.mdx")).toEqual({ kind: "ignored", pattern: "" });
     expect(classifyRouteFile("blog/post.md")).toEqual({ kind: "page", pattern: "/blog/post" });
     expect(classifyRouteFile("api/notes.md")).toEqual({ kind: "ignored", pattern: "" });
     expect(classifyRouteFile("_draft.md")).toEqual({ kind: "ignored", pattern: "" });

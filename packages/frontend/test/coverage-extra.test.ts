@@ -54,14 +54,12 @@ describe("renderMarkdown unsafe html", () => {
 });
 
 async function* streamChunks(chunks: string[]): AsyncGenerator<string, [], undefined> {
-  for (const chunk of chunks) {
-    yield chunk;
-  }
+  yield* chunks;
   return [];
 }
 
 describe("streamDocumentResponse", () => {
-  it("streams head, chunks, and tail with a transform", async () => {
+  it("carries head and shell together in the first chunk and streams the tail", async () => {
     const response = await streamDocumentResponse(
       {
         body: streamChunks(["<main>a</main>", "<p>b</p>"]),
@@ -79,7 +77,14 @@ describe("streamDocumentResponse", () => {
         transformTail: (tail) => `${tail}<!--tail-->`,
       },
     );
-    const text = await response.text();
+    const chunks: string[] = [];
+    for await (const chunk of response.body ?? []) {
+      chunks.push(new TextDecoder().decode(chunk));
+    }
+    expect(chunks[0]).toContain("<title>t</title>");
+    expect(chunks[0]).toContain("<main>a</main>");
+    expect(chunks[0]).not.toContain("<p>b</p>");
+    const text = chunks.join("");
     expect(text).toContain("<main>a</main>");
     expect(text).toContain("<p>b</p>");
     expect(text).toContain("<!--tail-->");
@@ -279,10 +284,7 @@ describe("remaining branches", () => {
   });
 
   it("localizes the not-found page path under i18n", async () => {
-    const config = resolveConfig({
-      i18n: { locales: ["en", "ja"] },
-      lang: "en",
-    });
+    const config = resolveConfig({ i18n: { locales: ["en", "ja"] }, lang: "en" });
     const seen: string[] = [];
     const renderer = {
       renderRoute: async (_pattern: string, pathname: string) => {
@@ -358,9 +360,7 @@ describe("last branches", () => {
 
   it("transforms html and falls back without a pathname", async () => {
     const config = resolveConfig({ i18n: { locales: ["en", "ja"] }, lang: "en" });
-    const renderer = {
-      renderRoute: async () => rendered("nf", "nf-body"),
-    };
+    const renderer = { renderRoute: async () => rendered("nf", "nf-body") };
     const response = await notFoundResponse({
       config,
       hasNotfound: true,

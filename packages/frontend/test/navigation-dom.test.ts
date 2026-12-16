@@ -87,6 +87,20 @@ describe("syncAlternateLinks", () => {
     expect(added.getAttribute("href")).toBe("/ja/app/items/9");
   });
 
+  it("rescans head alternate links on each transition", () => {
+    setupLinks();
+    syncAlternateLinks("/app/items", "/app/items/7", i18n);
+    const replaced = document.head.querySelector('link[hreflang="ja"]');
+    document.head.innerHTML =
+      '<link rel="alternate" hreflang="en" href="https://example.com/app/items/7">' +
+      '<link rel="alternate" hreflang="ja" href="https://example.com/ja/app/items/7">';
+    const [en, ja] = document.head.querySelectorAll("link[hreflang]");
+    syncAlternateLinks("/app/items/7", "/app/items/8", i18n);
+    expect(en?.getAttribute("href")).toBe("https://example.com/app/items/8");
+    expect(ja?.getAttribute("href")).toBe("https://example.com/ja/app/items/8");
+    expect(replaced?.getAttribute("href")).toBe("https://example.com/ja/app/items/7");
+  });
+
   it("rescans when the path sequence breaks or no switcher was found", () => {
     setupLinks();
     syncAlternateLinks("/app/items", "/app/items/7", i18n);
@@ -207,5 +221,22 @@ describe("sanitizeDocument", () => {
     svgDoc.body.innerHTML = '<svg><script src="/s.js"></script></svg>';
     sanitizeDocument(svgDoc);
     expect(svgDoc.querySelector("script")).toBeNull();
+  });
+
+  it("removes unsafe URLs across attributes and Unicode leading whitespace", () => {
+    const doc = document.implementation.createHTMLDocument("t");
+    doc.body.innerHTML = [
+      '<a id="href-data" href="data:text/html,evil">a</a>',
+      '<img id="src-javascript" src="javascript:evil()" alt="">',
+      '<form id="action-javascript" action="javascript:evil()"></form>',
+      '<a id="em-space" href="\u2003javascript:evil()">b</a>',
+      '<a id="bom" href="\uFEFFjavascript:evil()">c</a>',
+    ].join("");
+    sanitizeDocument(doc);
+    expect(doc.querySelector("#href-data")?.getAttribute("href")).toBeNull();
+    expect(doc.querySelector("#src-javascript")?.getAttribute("src")).toBeNull();
+    expect(doc.querySelector("#action-javascript")?.getAttribute("action")).toBeNull();
+    expect(doc.querySelector("#em-space")?.getAttribute("href")).toBeNull();
+    expect(doc.querySelector("#bom")?.getAttribute("href")).toBeNull();
   });
 });

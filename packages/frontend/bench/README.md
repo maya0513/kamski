@@ -11,4 +11,4 @@ Run with `vp run bench` (or `node bench/<name>.bench.ts`). The runner is [mitata
 - **stream** — streaming SSR: time to the shell (first chunk of `renderPageStream`, first read of `streamDocumentResponse`) and total time, for a page with 10 already-resolved `AsyncBoundary` tasks and for a plain page, against `renderPageResolved`
 - **cloudflare** — looks at one fetch request through the Workers adapter. The real ASSETS is a binding outside the isolate; here an in-memory stub is used so only the core's and adapter's additions are seen
 
-The current performance characteristics and measurement method are in `docs/performance.md`. On a shared machine the numbers swing by about ±50% per run, so compare by order of magnitude and shape, not by decimals.
+On a shared machine the numbers swing by about ±50% per run, so compare by order of magnitude and shape, not by decimals.

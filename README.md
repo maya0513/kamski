@@ -141,7 +141,6 @@ celld --bucket s3://my-cells-bucket --listen 127.0.0.1:8080
 Dependencies point one way: cli composes every package; auth builds on backend; frontend builds on core, i18n, stores, and validation; backend builds on core, stores, and validation; content builds on core and validation; stores and i18n build on core; core builds on validation; validation and images stand alone. Each package carries its own tests with a 100% coverage gate, and the packages with benchmarks keep them in their `bench/` directory. The ten packages share one version and release together.
 - `proofs` — Lean 4 models and proofs for the serializer and the backend gate (the scope of the proofs is stated in `proofs/README.md`)
 - `dogfooding` — eight fictional applications exercising the framework in combination, plus the Playwright browser tests
-- `docs` — comparison tables, a glossary, and performance measurements
 
 ## Development
 

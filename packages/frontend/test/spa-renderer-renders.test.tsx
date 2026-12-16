@@ -155,6 +155,40 @@ describe("createClientPageRenderer render count", () => {
 });
 
 describe("createClientPageRenderer loading states", () => {
+  it("shows standard loading while the chunk loads, then declared loading while load runs", async () => {
+    let resolveImport!: (value: unknown) => void;
+    let resolveLoad!: (value: Record<string, never>) => void;
+    const renderer = createClientPageRenderer({
+      defaultTitle: "App",
+      importModule: async () =>
+        new Promise((resolve) => {
+          resolveImport = resolve;
+        }),
+      root,
+    });
+    const shown = renderer.show(itemMatch(), { onRedirect: vi.fn(), url: "/items/7" });
+    expect(root.textContent).toContain("Loading");
+    expect(root.textContent).not.toContain("loading item");
+    await flush();
+    expect(root.textContent).toContain("Loading");
+    resolveImport({
+      default: () => <main>item</main>,
+      page: {
+        load: async (): Promise<Record<string, never>> =>
+          new Promise((resolve) => {
+            resolveLoad = resolve;
+          }),
+        loading: () => <p>loading item</p>,
+      },
+    });
+    await flush();
+    expect(root.textContent).toContain("loading item");
+    expect(root.textContent).not.toContain("Loading");
+    resolveLoad({});
+    await shown;
+    expect(root.textContent).toContain("item");
+  });
+
   it("keeps the standard loading node while a module without declared loading loads", async () => {
     let resolveLoad!: (value: Record<string, never>) => void;
     let loadingMessageReads = 0;

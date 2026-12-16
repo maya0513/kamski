@@ -95,20 +95,22 @@ describe("contentSecurityPolicy", () => {
     expect(contentSecurityPolicy(false, "abc")).toBeUndefined();
   });
 
-  it("replaces, adds, and removes directives from the declaration", () => {
-    const policy = contentSecurityPolicy(
-      {
-        directives: {
-          "connect-src": ["'self'", "https://api.example"],
-          "frame-src": ["https://embed.example"],
-          "img-src": [],
-        },
+  it("replaces, adds, and removes directives, re-reading mutations of the validated config", () => {
+    const validated = validateCspConfig({
+      directives: {
+        "connect-src": ["'self'", "https://api.example"],
+        "frame-src": ["https://embed.example"],
+        "img-src": [],
       },
-      "abc",
-    );
+    });
+    const policy = contentSecurityPolicy(validated, "abc");
     expect(policy).toContain("connect-src 'self' https://api.example");
     expect(policy).toContain("frame-src https://embed.example");
     expect(policy).not.toContain("img-src");
+    if (typeof validated === "object" && validated.directives !== undefined) {
+      validated.directives["img-src"] = ["https://img.example"];
+    }
+    expect(contentSecurityPolicy(validated, "abc")).toContain("img-src https://img.example");
   });
 
   it("removing an undeclared directive and connect-src in dev keeps the rest", () => {

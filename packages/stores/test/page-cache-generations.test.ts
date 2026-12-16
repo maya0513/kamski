@@ -5,7 +5,11 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
 import type { D1DatabaseLike, KvNamespaceLike } from "@kamski-js/core";
 import { createMemoryPageCacheStore, type PageCacheStore } from "../src/index.ts";
-import { createPrefixedPageCacheStore, TAG_GENERATION_EPOCH_SCALE } from "../src/internal.ts";
+import {
+  createPrefixedPageCacheStore,
+  MAX_TAG_GENERATIONS,
+  TAG_GENERATION_EPOCH_SCALE,
+} from "../src/internal.ts";
 import { createD1PageCacheStore } from "../src/d1.ts";
 import { createKvPageCacheStore } from "../src/kv.ts";
 
@@ -38,6 +42,37 @@ describe("page cache tag generations in the prefixed store", () => {
       },
       store = createPrefixedPageCacheStore(inner, "dev:");
     expect(store.tagGenerations).toBeUndefined();
+  });
+});
+
+describe("page cache tag generations in the memory store", () => {
+  it("bounds tracked tags with an epoch reset each time capacity is passed", async () => {
+    const store = createMemoryPageCacheStore(),
+      stale = await store.tagGenerations?.(["book:dune"]);
+    await store.invalidateTags(
+      Array.from({ length: MAX_TAG_GENERATIONS }, (_value, index) => `book:${index}`),
+    );
+    await expect(store.tagGenerations?.(["book:0"])).resolves.toEqual([1]);
+    await store.invalidateTags(["book:overflow"]);
+    await expect(store.tagGenerations?.(["book:0", "book:overflow", "book:dune"])).resolves.toEqual(
+      [TAG_GENERATION_EPOCH_SCALE, TAG_GENERATION_EPOCH_SCALE + 1, TAG_GENERATION_EPOCH_SCALE],
+    );
+    await store.set("/stale", cachedPage("stale"), {
+      tagGenerations: stale,
+      tags: ["book:dune"],
+      ttlMs: 60_000,
+    });
+    await expect(store.get("/stale")).resolves.toBeUndefined();
+    await store.invalidateTags(
+      Array.from({ length: MAX_TAG_GENERATIONS }, (_value, index) => `film:${index}`),
+    );
+    await expect(
+      store.tagGenerations?.(["book:overflow", "film:0", `film:${MAX_TAG_GENERATIONS - 1}`]),
+    ).resolves.toEqual([
+      2 * TAG_GENERATION_EPOCH_SCALE,
+      2 * TAG_GENERATION_EPOCH_SCALE,
+      2 * TAG_GENERATION_EPOCH_SCALE + 1,
+    ]);
   });
 });
 

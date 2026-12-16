@@ -68,6 +68,16 @@ describe("createStaticResolver", () => {
     expect(paths.length).toBe(callsAfterFirst);
   });
 
+  it("probes a repeated miss only once", async () => {
+    const { read, paths } = readerFor({}),
+      resolve = createStaticResolver(outDir, read);
+    expect(await resolve("/missing.txt", requestFor("/missing.txt"))).toBeNull();
+    const callsAfterFirst = paths.length;
+    expect(callsAfterFirst).toBeGreaterThan(0);
+    expect(await resolve("/missing.txt", requestFor("/missing.txt"))).toBeNull();
+    expect(paths.length).toBe(callsAfterFirst);
+  });
+
   it("probes the first candidate alone and only then the remaining two", async () => {
     const firstHit = readerFor({ [join(outDir, "a.txt")]: "hello" }),
       resolveFirst = createStaticResolver(outDir, firstHit.read);

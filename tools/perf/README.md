@@ -1,6 +1,6 @@
 # Performance measurement scripts
 
-These scripts produce the numbers recorded in `docs/performance.md`. Each script prints the
+Each script prints the
 measurement commit, date, Node version, and CPU before its results, so a recorded value carries
 its source and conditions. The scripts run on the development machine against a built tree:
 `pnpm install`, `pnpm run build`, and a `kamski build` in each dogfooding app a script serves.
@@ -36,5 +36,5 @@ Absolute values move with the CPU clock state and parallel work. The effect of a
 judged by the ratio of an A/B taken close together under the same conditions: interleaved
 blocks in one process for small functions, and ABBA ordering across processes or builds,
 because a fixed old-then-new order manufactures apparent differences through execution-order
-bias and clock drift. A measurement session records the current values in
-`docs/performance.md` together with the commit it measured.
+bias and clock drift. A measurement session records the current values
+together with the commit it measured.

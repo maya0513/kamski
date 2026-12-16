@@ -175,6 +175,56 @@ describe("dispatchRequest route index (first-segment candidates)", () => {
     expect(response).toBeNull();
   });
 
+  it("preserves sorted priority across static, param and rest second segments", async () => {
+    const staticSecondEp = defineEndpoint(
+      {
+        auth: "public",
+        input: { params: v.object({ y: v.string() }) },
+        method: "GET",
+        output: v.object({ hit: v.string() }),
+        path: "/a/b/[y]",
+      },
+      async (): Promise<{ hit: string }> => ({ hit: "static-second" }),
+    );
+    const paramSecondEp = defineEndpoint(
+      {
+        auth: "public",
+        input: { params: v.object({ x: v.string() }) },
+        method: "GET",
+        output: v.object({ hit: v.string() }),
+        path: "/a/[x]/c",
+      },
+      async (): Promise<{ hit: string }> => ({ hit: "param-second" }),
+    );
+    const restSecondEp = defineEndpoint(
+      {
+        auth: "public",
+        input: { params: v.object({ rest: v.string() }) },
+        method: "GET",
+        output: v.object({ hit: v.string() }),
+        path: "/a/[...rest]",
+      },
+      async (): Promise<{ hit: string }> => ({ hit: "rest" }),
+    );
+    const table = [entryOf(staticSecondEp), entryOf(paramSecondEp), entryOf(restSecondEp)];
+    const both = await dispatchRequest(table, new Request("http://localhost/a/b/c"), {
+      ctx: null,
+    });
+    await expect(both?.json()).resolves.toEqual({ hit: "static-second" });
+    const param = await dispatchRequest(table, new Request("http://localhost/a/z/c"), {
+      ctx: null,
+    });
+    await expect(param?.json()).resolves.toEqual({ hit: "param-second" });
+    const deep = await dispatchRequest(table, new Request("http://localhost/a/z/w"), {
+      ctx: null,
+    });
+    await expect(deep?.json()).resolves.toEqual({ hit: "rest" });
+    const shallow = await dispatchRequest(table, new Request("http://localhost/a/b"), {
+      ctx: null,
+    });
+    await expect(shallow?.json()).resolves.toEqual({ hit: "rest" });
+  });
+
   it("serves the root row only for the root path", async () => {
     const table = [entryOf(rootEp), entryOf(healthEp)];
     const rootResponse = await dispatchRequest(table, new Request("http://localhost/"), {

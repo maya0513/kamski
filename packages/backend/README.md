@@ -2,8 +2,6 @@
 
 kamski's backend-side component, `@kamski-js/backend`. It is the part in charge of endpoint declaration, dispatch, SSE, and OpenAPI generation. Sessions, CSRF, and the authentication skeletons live in `@kamski-js/auth`, composing the endpoint declarations from this package. Its main path is being used from the frontend's (`@kamski-js/frontend`) integrated handler, but it can also be used standalone as a part. It depends on `@kamski-js/core` for the shared parts (routing path and matching, D1 types, output declarations, dispatch hooks), on `@kamski-js/validation` for schemas, and on `@kamski-js/stores` for the rate-limit store contract. The dependency direction is one-way toward core and validation.
 
-The comparison with other frameworks is in [docs/comparison.md](../../docs/comparison.md#backend-comparison).
-
 ## Essentials
 
 - The core is fetch-shaped, `(Request) => Promise<Response>`, and puts no Node APIs in the core. Transport to Node is the `./node` subpath (`listen`, and the Node ↔ fetch conversions), re-exported from `@kamski-js/core/node`, where the conversions live for both sides.

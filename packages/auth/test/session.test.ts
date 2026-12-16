@@ -170,6 +170,39 @@ describe("createSessionManager updates", () => {
     expect(cleared.csrfSetCookie).toContain("kamski_csrf=;");
     expect(cleared.csrfSetCookie).toContain("Max-Age=0");
   });
+
+  it("verifies the signature once per request but reads storage on every read", async () => {
+    const backing = createMemorySessionStore<Data>();
+    let gets = 0;
+    const sessions = manager({
+        store: {
+          delete: async (id): Promise<void> => {
+            await backing.delete(id);
+          },
+          get: async (id) => {
+            gets += 1;
+            const entry = await backing.get(id);
+            return entry;
+          },
+          set: async (id, data, options): Promise<void> => {
+            await backing.set(id, data, options);
+          },
+        },
+      }),
+      { session, setCookie } = await sessions.createSession({ userId: "7" }),
+      request = requestWithCookie(cookiePair(setCookie)),
+      cookieReads = vi.spyOn(request.headers, "get");
+    await expect(sessions.readSession(request)).resolves.toEqual(session);
+    await backing.set(session.id, { userId: "8" });
+    await expect(sessions.readSession(request)).resolves.toEqual({
+      data: { userId: "8" },
+      id: session.id,
+    });
+    await backing.delete(session.id);
+    await expect(sessions.readSession(request)).resolves.toBeNull();
+    expect(gets).toBe(3);
+    expect(cookieReads.mock.calls.filter(([name]) => name === "cookie")).toHaveLength(1);
+  });
 });
 
 describe("createSessionManager store settling", () => {
