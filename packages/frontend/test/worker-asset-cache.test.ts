@@ -70,6 +70,52 @@ describe("worker asset hit cache bounds", () => {
     expect(calls).toBe(2);
   });
 
+  it("does not cache asset errors or oversize declared lengths", async () => {
+    let errorCalls = 0;
+    const failing = {
+      fetch: async (): Promise<Response> => {
+        errorCalls += 1;
+        return new Response("broken", { status: 500 });
+      },
+    };
+    const worker = createWorker({
+      config: resolveConfig(),
+      entry: fakeEntry(),
+      hasError: false,
+      hasNotfound: false,
+      pages: [],
+    });
+    const first = await worker.fetch(new Request("http://localhost/broken.txt"), {
+      ASSETS: failing,
+    });
+    expect(first.status).toBe(500);
+    expect(await first.text()).toBe("broken");
+    const second = await worker.fetch(new Request("http://localhost/broken.txt"), {
+      ASSETS: failing,
+    });
+    expect(second.status).toBe(500);
+    expect(errorCalls).toBe(2);
+
+    let bigCalls = 0;
+    const big = {
+      fetch: async (): Promise<Response> => {
+        bigCalls += 1;
+        return new Response("big", {
+          headers: { "content-length": String(32 * 1024 * 1024 + 1) },
+        });
+      },
+    };
+    const bigFirst = await worker.fetch(new Request("http://localhost/big.txt"), {
+      ASSETS: big,
+    });
+    expect(await bigFirst.text()).toBe("big");
+    const bigSecond = await worker.fetch(new Request("http://localhost/big.txt"), {
+      ASSETS: big,
+    });
+    expect(await bigSecond.text()).toBe("big");
+    expect(bigCalls).toBe(2);
+  });
+
   it("records a shared hit once", async () => {
     const assets = {
       fetch: async (): Promise<Response> => {

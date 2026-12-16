@@ -91,6 +91,8 @@ function createAssetsResolver(
     }
     const cached = cache.get(pathname);
     if (cached !== undefined) {
+      cache.delete(pathname);
+      cache.set(pathname, cached);
       return respond(pathname, cached);
     }
     const candidates = staticFileCandidates(pathname);
@@ -102,6 +104,16 @@ function createAssetsResolver(
         assetUrl = new URL(`/${encoded}`, "https://assets.invalid"),
         response = await assets.fetch(new Request(assetUrl));
       if (response.status !== 404) {
+        const declaredLength = Number(response.headers.get("content-length"));
+        if (response.status !== 200 || declaredLength > MAX_ASSET_CACHE_BYTES) {
+          return applyStaticHeaders({
+            assetPath: candidate,
+            csp: staticContentSecurityPolicy(app.config.csp),
+            pathname,
+            response,
+            rules: app.staticHeaderRules ?? [],
+          });
+        }
         const hit: AssetHit = {
           assetPath: candidate,
           body: new Uint8Array(await response.arrayBuffer()),
