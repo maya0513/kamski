@@ -16,8 +16,10 @@ export function deepFreezePlain<T>(value: T): T {
       return;
     }
     seen.add(current);
-    for (const child of Object.values(current)) {
-      visit(child);
+    for (const descriptor of Object.values(Object.getOwnPropertyDescriptors(current))) {
+      if (descriptor.enumerable === true && "value" in descriptor) {
+        visit(descriptor.value);
+      }
     }
     Object.freeze(current);
   };

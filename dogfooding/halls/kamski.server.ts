@@ -11,9 +11,13 @@ class Counters {
 }
 
 class MutableList<T> extends Array<T> {
-  public constructor(items: readonly T[]) {
+  public constructor(items: readonly T[] | number) {
     super();
-    this.push(...items);
+    if (typeof items === "number") {
+      this.length = items;
+    } else {
+      this.push(...items);
+    }
   }
 }
 

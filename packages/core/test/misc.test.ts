@@ -19,6 +19,19 @@ describe("deepFreezePlain", () => {
     }).toThrow(TypeError);
   });
 
+  it("does not invoke getters while freezing", () => {
+    let invoked = false;
+    const value = {
+      get lazy(): { count: number } {
+        invoked = true;
+        return { count: 0 };
+      },
+    };
+    deepFreezePlain(value);
+    expect(invoked).toBe(false);
+    expect(Object.isFrozen(value)).toBe(true);
+  });
+
   it("passes class instances and primitives through untouched", () => {
     class Store extends Array<{ count: number }> {
       state = { count: 0 };

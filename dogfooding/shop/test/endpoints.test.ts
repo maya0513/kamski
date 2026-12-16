@@ -79,6 +79,16 @@ describe("cart quote endpoint", () => {
       body: { items: [{ qty: 1, slug: "wooden-stool" }] },
     });
     expect(soldOut.status).toBe(409);
+    app.ctx.products.push({
+      name: "Unstocked",
+      price: 100,
+      slug: "unstocked",
+      stock: 5,
+    } as never);
+    const unstocked = await call(app, "POST", "/api/cart/quote", {
+      body: { items: [{ qty: 1, slug: "unstocked" }] },
+    });
+    expect(unstocked.status).toBe(409);
     const exact = await call(app, "POST", "/api/cart/quote", {
       body: { items: [{ qty: 5, slug: "brass-lamp" }] },
     });
