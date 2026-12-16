@@ -85,11 +85,15 @@ export function createStoreValueCodec(
   if (typeof candidate !== "object" || candidate === null || Array.isArray(candidate)) {
     throw new TypeError("store encryption must be an object with a key");
   }
-  const declared: { key: string; previousKeys?: readonly string[] | undefined } | null =
-    "secret" in encryption ? null : encryption;
-  if (declared !== null) {
-    assertKey("key", declared.key);
-    const previous = declared.previousKeys ?? [];
+  const normalized =
+    "secret" in encryption
+      ? { kind: "secret" as const, secret: encryption.secret, env: encryption.env }
+      : { kind: "key" as const, key: encryption.key, previousKeys: encryption.previousKeys };
+  if (normalized.kind === "secret") {
+    defineSecret(normalized.secret);
+  } else {
+    assertKey("key", normalized.key);
+    const previous = normalized.previousKeys ?? [];
     if (!Array.isArray(previous)) {
       throw new TypeError("store encryption previousKeys must be an array of strings");
     }
@@ -99,18 +103,18 @@ export function createStoreValueCodec(
     for (const key of previous) {
       assertKey("previous key", key);
     }
-    if (new Set([declared.key, ...previous]).size !== previous.length + 1) {
+    if (new Set([normalized.key, ...previous]).size !== previous.length + 1) {
       throw new Error("store encryption keys must not repeat");
     }
-  } else {
-    defineSecret((encryption as { secret: SecretSpec }).secret);
   }
   const materials = (): string[] => {
-    if (declared !== null) {
-      return [declared.key, ...(declared.previousKeys ?? [])];
+    if (normalized.kind === "key") {
+      return [normalized.key, ...(normalized.previousKeys ?? [])];
     }
-    const { secret, env } = encryption as { secret: SecretSpec; env?: unknown };
-    const resolved = [resolveSecret(secret, env), ...resolvePreviousSecrets(secret, env)];
+    const resolved = [
+      resolveSecret(normalized.secret, normalized.env),
+      ...resolvePreviousSecrets(normalized.secret, normalized.env),
+    ];
     if (new Set(resolved).size !== resolved.length) {
       throw new Error("store encryption keys must not repeat");
     }

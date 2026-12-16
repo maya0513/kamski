@@ -175,7 +175,7 @@ export function csvValueResponse(endpoint: Endpoint, value: unknown): Response {
       const encoder = new TextEncoder();
       const chunks = serializeCsvChunks(output, rows)[Symbol.asyncIterator]();
       return new ReadableStream<Uint8Array>({
-        async pull(controller) {
+        async pull(controller): Promise<void> {
           try {
             const next = await chunks.next();
             if (next.done === true) {
@@ -187,7 +187,7 @@ export function csvValueResponse(endpoint: Endpoint, value: unknown): Response {
             controller.error(error);
           }
         },
-        async cancel() {
+        async cancel(): Promise<void> {
           await chunks.return?.();
         },
       });

@@ -139,13 +139,13 @@ export async function* serializeCsvChunks<Row>(
 }
 
 export function csvContentDisposition(filename: string): string {
-  if (/^[\x20-\x7e]+$/u.test(filename)) {
+  if (/^[\u0020-\u007E]+$/u.test(filename)) {
     return `attachment; filename="${filename}"`;
   }
-  const fallback = filename.replaceAll(/[^\x20-\x7e]/gu, "_");
+  const fallback = filename.replaceAll(/[^\u0020-\u007E]/gu, "_");
   const encoded = encodeURIComponent(filename).replaceAll(
     /['()*]/gu,
-    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+    (char) => `%${(char.codePointAt(0) ?? 0).toString(16).toUpperCase()}`,
   );
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }

@@ -5,7 +5,8 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 const MUTABLE_MARKER = Symbol.for("kamski.mutable");
 
 export function mutable<T extends object>(value: T): T {
-  if (typeof value !== "object" || value === null) {
+  const candidate: unknown = value;
+  if (typeof candidate !== "object" || candidate === null) {
     throw new TypeError("mutable: declare mutable ctx state with an object or array value");
   }
   if (Object.isFrozen(value)) {

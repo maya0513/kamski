@@ -24,6 +24,11 @@ const output = csv<Row>(
   { filename: "rows.csv" },
 );
 
+async function* streamRows(): AsyncIterable<Row> {
+  yield { actor: "a", count: 1, note: null, ok: true };
+  yield { actor: "b", count: 2, note: null, ok: false };
+}
+
 describe("csv declaration", () => {
   it("declares columns, content type, and filename", () => {
     expect(isCsvOutput(output)).toBe(true);
@@ -87,7 +92,9 @@ describe("csv declaration", () => {
       { name: "total", value: (row) => row.total },
     ]);
     expect(
-      serializeCsv(dated, [{ at: new Date("2026-12-17T00:00:00Z"), total: 9007199254740993n }]),
+      serializeCsv(dated, [
+        { at: new Date("2026-12-17T00:00:00Z"), total: 9_007_199_254_740_993n },
+      ]),
     ).toBe("at,total\n2026-12-17T00:00:00.000Z,9007199254740993\n");
     expect(() => serializeCsv(dated, [{ at: new Date(Number.NaN), total: 1n }])).toThrow(
       "valid date",
@@ -95,12 +102,8 @@ describe("csv declaration", () => {
   });
 
   it("streams chunks from async rows", async () => {
-    async function* rows(): AsyncIterable<Row> {
-      yield { actor: "a", count: 1, note: null, ok: true };
-      yield { actor: "b", count: 2, note: null, ok: false };
-    }
     const chunks: string[] = [];
-    for await (const chunk of serializeCsvChunks(output, rows())) {
+    for await (const chunk of serializeCsvChunks(output, streamRows())) {
       chunks.push(chunk);
     }
     expect(chunks).toEqual(["actor_id,count,note,ok\n", "a,1,,true\n", "b,2,,false\n"]);

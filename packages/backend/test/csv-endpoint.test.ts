@@ -15,6 +15,28 @@ const columns = [
   { name: "count", value: (row: Row) => row.count },
 ];
 
+async function* countedRows(counter: { produced: number }): AsyncIterable<Row> {
+  counter.produced += 1;
+  yield { actor: "a", count: 1 };
+  counter.produced += 1;
+  yield { actor: "b", count: 2 };
+}
+
+async function* failingRows(): AsyncIterable<Row> {
+  yield { actor: "a", count: 1 };
+  throw new Error("rows failed");
+}
+
+async function* endlessRows(state: { returned: boolean }): AsyncIterable<Row> {
+  try {
+    for (;;) {
+      yield { actor: "a", count: 1 };
+    }
+  } finally {
+    state.returned = true;
+  }
+}
+
 describe("csv endpoints", () => {
   it("serializes declared columns with filename and supplied headers", async () => {
     const endpoint = defineEndpoint(
@@ -42,13 +64,7 @@ describe("csv endpoints", () => {
   });
 
   it("streams async rows without materializing the export", async () => {
-    let produced = 0;
-    async function* rows(): AsyncIterable<Row> {
-      produced += 1;
-      yield { actor: "a", count: 1 };
-      produced += 1;
-      yield { actor: "b", count: 2 };
-    }
+    const counter = { produced: 0 };
     const endpoint = defineEndpoint(
       {
         auth: "public",
@@ -56,41 +72,28 @@ describe("csv endpoints", () => {
         output: csv<Row>(columns, { filename: "監査.csv" }),
         path: "/stream.csv",
       },
-      async () => rows(),
+      async () => countedRows(counter),
     );
     const response = await caller([entryOf(endpoint)], null)("/stream.csv");
     expect(response.status).toBe(200);
     expect(response.headers.get("content-disposition")).toContain("filename*=UTF-8''");
-    expect(produced).toBeLessThan(2);
+    expect(counter.produced).toBeLessThan(2);
     expect(await response.text()).toBe("actor_id,count\na,1\nb,2\n");
-    expect(produced).toBe(2);
+    expect(counter.produced).toBe(2);
   });
 
   it("aborts the stream when async rows fail and stops on cancel", async () => {
-    async function* failing(): AsyncIterable<Row> {
-      yield { actor: "a", count: 1 };
-      throw new Error("rows failed");
-    }
     const failingEndpoint = defineEndpoint(
       { auth: "public", method: "GET", output: csv<Row>(columns), path: "/failing.csv" },
-      async () => failing(),
+      async () => failingRows(),
     );
     const failingResponse = await caller([entryOf(failingEndpoint)], null)("/failing.csv");
     await expect(failingResponse.text()).rejects.toThrow("rows failed");
 
-    let returned = false;
-    async function* endless(): AsyncIterable<Row> {
-      try {
-        for (;;) {
-          yield { actor: "a", count: 1 };
-        }
-      } finally {
-        returned = true;
-      }
-    }
+    const state = { returned: false };
     const endlessEndpoint = defineEndpoint(
       { auth: "public", method: "GET", output: csv<Row>(columns), path: "/endless.csv" },
-      async () => endless(),
+      async () => endlessRows(state),
     );
     const endlessResponse = await caller([entryOf(endlessEndpoint)], null)("/endless.csv");
     const reader = endlessResponse.body?.getReader();
@@ -99,9 +102,11 @@ describe("csv endpoints", () => {
     }
     await reader.read();
     await reader.cancel();
-    expect(returned).toBe(true);
+    expect(state.returned).toBe(true);
   });
+});
 
+describe("csv endpoint errors", () => {
   it("serves declared errors as json beside a csv success", async () => {
     const endpoint = defineEndpoint(
       {

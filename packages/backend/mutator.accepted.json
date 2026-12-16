@@ -61,7 +61,7 @@
   },
   "3w3m94giwr": {
     "reason": "等価: 整数キーはObject.entriesで昇順に列挙されるため、sortを除いても順序は変わらない",
-    "where": "src/endpoints/declared-response.ts:111:3 rawErrorStatuses.sort((a, b) => a - b) -> rawErrorStatuses"
+    "where": "src/endpoints/declared-response.ts:117:3 rawErrorStatuses.sort((a, b) => a - b) -> rawErrorStatuses"
   },
   "gaojongih0": {
     "reason": "等価: 同一インスタンスの重複掲載は名前の重複として seenNames が必ず検出する。Requirement.name は readonly な通常プロパティで defineRequirement() が生成するため、同一インスタンスが別の名前で現れることはなく、seen による同一性判定は名前判定に包含される。seen.add を消しても判定結果は変わらない。前回全件実行での killed は無関係なテストの負荷時失敗による判定汚染で、単独再実行（--only）では Survived を確認した",
@@ -73,7 +73,7 @@
   },
   "xgf7weny7m": {
     "reason": "等価: 整数キーはObject.entriesで昇順に列挙されるため、sortを除いても順序は変わらない",
-    "where": "src/endpoints/declared-response.ts:110:3 errorStatuses.sort((a, b) => a - b) -> errorStatuses"
+    "where": "src/endpoints/declared-response.ts:116:3 errorStatuses.sort((a, b) => a - b) -> errorStatuses"
   },
   "ylwjf7m4hb": {
     "reason": "等価: 上限の事前判定を外しても、または等号を含めても、正確なバイト数の判定が同じ結果を返す（性能のみ）",
