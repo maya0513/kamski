@@ -41,16 +41,19 @@ describe("feed and serializer edges", () => {
 
   it("detects a repeated object added after the seen-set threshold", () => {
     const shared = { shared: true };
-    const items: unknown[] = Array.from({ length: 200 }, (_, index) => ({ index }));
-    items.push(shared, shared);
+    const items: unknown[] = [
+      shared,
+      shared,
+      ...Array.from({ length: 200 }, (_, index) => ({ index })),
+    ];
+    expect(serialize(items).startsWith('["json"')).toBe(false);
     const back = deserialize(serialize(items)) as unknown[];
-    expect(back[200]).toBe(back[201]);
+    expect(back[0]).toBe(back[1]);
   });
 
   it("does not take the plain-json path for a sparse array", () => {
-    const sparse: unknown[] = new Array<unknown>(3);
-    sparse[0] = 1;
-    sparse[2] = 3;
+    const sparse: unknown[] = [1, 2, 3];
+    Reflect.deleteProperty(sparse, 1);
     expect(serialize(sparse)).not.toBe('["json",[1,null,3]]');
     expect(deserialize(serialize(sparse))).toEqual([1, null, 3]);
     expect(serialize(sparse)).toContain('"arr"');
@@ -210,7 +213,7 @@ describe("page meta, response, and router edges", () => {
   it("renders the error page at the /500 pattern and pathname", async () => {
     const seen: string[] = [];
     const response = await errorResponse({
-      config: resolveConfig(),
+      config: resolveConfig({ site: "https://example.com" }),
       fallbackText: "fallback",
       hasError: true,
       loaderSrc: "/assets/client.js",
@@ -219,12 +222,16 @@ describe("page meta, response, and router edges", () => {
         renderRoute: async (pattern: string, pathname: string) => {
           seen.push(pattern, pathname);
           await Promise.resolve();
-          return rendered("Error", "error-body");
+          return {
+            ...rendered("Error", "error-body"),
+            meta: { ogImage: {} },
+          };
         },
       },
     });
     expect(seen).toEqual(["/500", "/500"]);
     expect(response.status).toBe(500);
+    expect(await response.text()).toContain("https://example.com/og/500.png");
   });
 
   it("answers an empty outcome with null", async () => {
@@ -239,9 +246,12 @@ describe("page meta, response, and router edges", () => {
   });
 
   it("orders equal-rank patterns and keeps many duplicates stable", () => {
-    expect(
-      sortByPattern([{ pattern: "/b" }, { pattern: "/a" }]).map((item) => item.pattern),
-    ).toEqual(["/a", "/b"]);
+    const reversed = Array.from({ length: 26 }, (_, index) => ({
+      pattern: `/${String.fromCodePoint(122 - index)}`,
+    }));
+    expect(sortByPattern(reversed).map((item) => item.pattern)).toEqual(
+      reversed.toReversed().map((item) => item.pattern),
+    );
     const duplicates = Array.from({ length: 20 }, (_, id) => ({ id, pattern: "/a" }));
     expect(sortByPattern(duplicates).map((item) => item.id)).toEqual(
       duplicates.map((item) => item.id),
@@ -261,7 +271,7 @@ describe("frontmatter and markdown edges", () => {
       body: "Body",
       data: { title: "Hi" },
     });
-    expect(parseFrontmatter("---\ntags:\n  - a\n   \n  - b\n---\nBody", "a.md").data).toEqual({
+    expect(parseFrontmatter("---\ntags:\n  - a\n   \n\n  - b\n---\nBody", "a.md").data).toEqual({
       tags: ["a", "b"],
     });
     expect(() => parseFrontmatter("---\ntags:\n  -\n  - b\n---\nBody", "a.md")).toThrow(
@@ -274,6 +284,7 @@ describe("frontmatter and markdown edges", () => {
       "<script>alert(1)</script>",
       "<SCRIPT>alert(1)</SCRIPT>",
       '<input value="x">',
+      '<INPUT value="x">',
       '<p onclick="go(1)">hi</p>',
       "<p onclick='go(1)'>hi</p>",
       "<p onclick=go(1)>hi</p>",
@@ -289,6 +300,9 @@ describe("frontmatter and markdown edges", () => {
       expect(html).not.toContain("ONCLICK");
       expect(html.toLowerCase()).not.toContain(["java", "script:"].join(""));
       expect(html).toContain("keep");
+      expect(html).not.toContain("o(1)");
     }
+    expect(renderMarkdown("<p onclick=go(1)>hi</p>\n\nkeep")).toBe("<p>hi</p><p>keep</p>\n");
+    expect(renderMarkdown('<INPUT value="x">\n\nkeep')).not.toContain("INPUT");
   });
 });
