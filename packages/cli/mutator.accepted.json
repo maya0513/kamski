@@ -67,6 +67,10 @@
     "reason": "環境ファイル判定は後段のENV_FILE正規表現が決めるため前段の部分文字列判定は等価",
     "where": "src/build/client-boundary.ts:271:47 \".dev.vars\" -> \"\""
   },
+  "1gujou9vm4h": {
+    "reason": "ドライブ文字の除去は解決済みパスと比較先の両方に同じ変換がかかるため観測可能な差が出ない",
+    "where": "src/build/client-boundary.ts:8:34 /^[A-Za-z]:/u -> /^[^A-Za-z]:/u"
+  },
   "1jko6sh0dkh": {
     "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
     "where": "src/build/client-module-check.ts:224:60 \"OptionalMemberExpression\" -> \"\""
@@ -179,6 +183,10 @@
     "reason": "等価: @kamski-js を含まないパスでは後段のパターンも一致しないため、早期 return の変異は観測できない",
     "where": "src/build/client-boundary.ts:234:7 !resolved.includes(\"@kamski-js\") -> false"
   },
+  "2f5csieh7qx": {
+    "reason": "ドライブ文字の除去は解決済みパスと比較先の両方に同じ変換がかかるため観測可能な差が出ない",
+    "where": "src/build/client-boundary.ts:8:34 /^[A-Za-z]:/u -> /[A-Za-z]:/u"
+  },
   "2h8cfltpd9": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:245:7 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//"
@@ -190,6 +198,10 @@
   "79bbwrrx58": {
     "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
     "where": "src/build/client-module-check.ts:280:78 \"2023-11\" -> \"\""
+  },
+  "7qij7ewzup": {
+    "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
+    "where": "src/build/client-boundary.ts:58:3 /^@kamski-js\\/(?:auth|backend|images|stores)(?:\\/.*)?$/u -> /^@kamski-js\\/(?:auth|backend|images|stores)(?:\\/.*)?$/"
   },
   "893d2nwxts": {
     "reason": "ドライブ文字の置換は解決済みパスと比較先の両方に同じ変換がかかるため観測可能な差が出ない",
