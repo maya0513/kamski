@@ -177,6 +177,7 @@ export default defineConfig({
         "src/env.ts",
         "src/server/node.ts",
         "src/endpoints/route-entry.ts",
+        "src/endpoints/endpoint-options.ts",
       ],
     ),
   },

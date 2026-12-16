@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { csv, defineEndpoint, json, withResponse } from "../src/index.ts";
 import { v } from "@kamski-js/validation";
 import { generateOpenApi } from "../src/build/openapi.ts";
+import { csvValueResponse } from "../src/endpoints/declared-response.ts";
 import { caller, entryOf } from "./dispatch-helpers.ts";
 
 interface Row {
@@ -93,6 +94,21 @@ describe("csv endpoints", () => {
     );
   });
 
+  it("fails closed when the endpoint output is not csv", async () => {
+    const endpoint = defineEndpoint(
+      {
+        auth: "public",
+        method: "GET",
+        output: v.object({ ok: v.boolean() }),
+        path: "/plain",
+      },
+      async () => ({ ok: true }),
+    );
+    const response = csvValueResponse(endpoint, []);
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({ error: "response_validation_failed" });
+  });
+
   it("describes the csv success in OpenAPI", () => {
     const endpoint = defineEndpoint(
       {
@@ -100,6 +116,7 @@ describe("csv endpoints", () => {
         method: "GET",
         output: csv<Row>(columns, { filename: "rows.csv" }),
         path: "/rows.csv",
+        responseHeaders: { "x-export": { required: true } },
       },
       async () => [],
     );
@@ -108,6 +125,7 @@ describe("csv endpoints", () => {
     };
     expect(document.paths["/rows.csv"]?.get.responses["200"]).toMatchObject({
       content: { "text/csv; charset=utf-8": { schema: { type: "string" } } },
+      headers: { "x-export": { required: true } },
     });
   });
 });
