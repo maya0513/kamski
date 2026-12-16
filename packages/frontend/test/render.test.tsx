@@ -227,7 +227,8 @@ describe("collector", () => {
       src: "/assets/islands/Idle.js",
       trigger: "idle",
     });
-    expect(collector.instances.map((i) => i.name)).toEqual(["Counter", "Idle"]);
+    expect(collector.register(CounterIsland.definition, { x: 2 }).trigger).toBe("load");
+    expect(collector.instances.map((i) => i.name)).toEqual(["Counter", "Idle", "Counter"]);
     expect(() => collector.register(MediaIsland.definition, {})).toThrow("not registered");
   });
 });

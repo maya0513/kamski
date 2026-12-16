@@ -270,6 +270,11 @@ describe("client defineIsland", () => {
     }
     render(h(Island, { initial: 2 }), host);
     expect(host.textContent).toContain("count 2");
+    const host2 = document.createElement("div");
+    render(h(Island, { hydrate: "visible", initial: 3 }), host2);
+    expect(host2.textContent).toContain("count 3");
+    const staticIsland = defineIsland(Counter, { trigger: "none" });
+    expect(() => staticIsland({ hydrate: "load", initial: 4 })).toThrow("cannot enable hydration");
   });
 });
 

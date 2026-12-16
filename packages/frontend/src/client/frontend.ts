@@ -1,5 +1,9 @@
 import { h, type ComponentChildren, type ComponentType } from "preact";
-import type { IslandComponent, IslandDefinition } from "../render/island.ts";
+import {
+  resolveIslandTrigger,
+  type IslandComponent,
+  type IslandDefinition,
+} from "../render/island.ts";
 import { assertIslandOptions, type HydrateTrigger } from "../render/island-trigger.ts";
 
 export function defineIsland<Props extends object>(
@@ -10,9 +14,17 @@ export function defineIsland<Props extends object>(
     component,
     trigger: assertIslandOptions(options),
   };
-  return Object.assign((props: Props & { children?: ComponentChildren }) => h(component, props), {
-    definition,
-  });
+  return Object.assign(
+    (props: Props & { children?: ComponentChildren; hydrate?: HydrateTrigger }) => {
+      resolveIslandTrigger(definition, props.hydrate);
+      const copied: Props & { children?: ComponentChildren; hydrate?: HydrateTrigger } = {
+        ...props,
+      };
+      delete copied.hydrate;
+      return h(component, copied);
+    },
+    { definition },
+  );
 }
 
 export * from "../public.ts";

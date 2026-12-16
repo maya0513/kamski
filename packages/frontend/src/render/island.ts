@@ -9,6 +9,7 @@ import { useContext } from "preact/hooks";
 import { serialize } from "../serializer.ts";
 import {
   assertIslandOptions,
+  assertTrigger,
   triggerToString,
   type HydrateTrigger,
   type IslandInstance,
@@ -35,14 +36,32 @@ export interface IslandIdentity {
   trigger: HydrateTrigger;
 }
 
-export type IslandComponent<Props> = FunctionComponent<Props> & {
+export type IslandComponent<Props> = FunctionComponent<
+  Props & { children?: ComponentChildren; hydrate?: HydrateTrigger }
+> & {
   definition: IslandDefinition<Props>;
 };
+
+export function resolveIslandTrigger(
+  definition: IslandIdentity,
+  hydrate: HydrateTrigger | undefined,
+): HydrateTrigger {
+  if (hydrate === undefined) {
+    return definition.trigger;
+  }
+  const trigger = assertTrigger(hydrate, "island hydrate prop");
+  if (definition.trigger === "none" && trigger !== "none") {
+    throw new Error(
+      'island hydrate prop cannot enable hydration: the island definition declares trigger "none", so no client JavaScript is emitted for it; change the definition trigger to declare hydration',
+    );
+  }
+  return trigger;
+}
 
 export type IslandInfoResolver = (definition: IslandIdentity) => IslandInfo | undefined;
 
 export interface IslandCollector {
-  register(definition: IslandIdentity, props: unknown): IslandInstance;
+  register(definition: IslandIdentity, props: unknown, trigger?: HydrateTrigger): IslandInstance;
   instances: IslandInstance[];
 }
 
@@ -61,7 +80,7 @@ export function createIslandCollector(resolveInfo?: IslandInfoResolver): IslandC
   const instances: IslandInstance[] = [];
   return {
     instances,
-    register(definition, props): IslandInstance {
+    register(definition, props, trigger): IslandInstance {
       const info = resolveInfo?.(definition);
       if (info === undefined) {
         throw new Error(
@@ -73,7 +92,7 @@ export function createIslandCollector(resolveInfo?: IslandInfoResolver): IslandC
         name: info.name,
         src: info.src,
         props: serialize(props),
-        trigger: triggerTextFor(definition),
+        trigger: trigger === undefined ? triggerTextFor(definition) : triggerToString(trigger),
       };
       instances.push(instance);
       return instance;
@@ -99,29 +118,29 @@ export function defineIsland<Props extends object>(
   options: { trigger: HydrateTrigger },
 ): IslandComponent<Props> {
   const trigger = assertIslandOptions(options);
-  const triggerText = triggerToString(trigger);
   const definition: IslandDefinition<Props> = { component, trigger };
   const Island = Object.assign(
-    (props: Props & { children?: ComponentChildren }) => {
+    (props: Props & { children?: ComponentChildren; hydrate?: HydrateTrigger }) => {
       const collector = useContext(IslandContext);
-      if (trigger === "none" || collector === null) {
-        return h(component, props);
+      const effective = resolveIslandTrigger(definition, props.hydrate);
+      const copied: Props & { children?: ComponentChildren; hydrate?: HydrateTrigger } = {
+        ...props,
+      };
+      delete copied.hydrate;
+      if (effective === "none" || collector === null) {
+        return h(component, copied);
       }
-      const { children } = props;
-      let rest: Props = props;
-      if ("children" in props) {
-        const copied: Props & { children?: ComponentChildren } = { ...props };
-        delete copied.children;
-        rest = copied;
-      }
-      const { id, name, src } = collector.register(definition, rest);
+      const { children } = copied;
+      delete copied.children;
+      const rest = copied;
+      const { id, name, src } = collector.register(definition, rest, effective);
       return h(
         "kamski-island",
         {
           "data-kamski-island": name,
           "data-kamski-id": String(id),
           "data-kamski-src": src,
-          "data-kamski-trigger": triggerText,
+          "data-kamski-trigger": triggerToString(effective),
         },
         h(component, rest),
         ...(children === undefined ? [] : [h("kamski-children", null, children)]),

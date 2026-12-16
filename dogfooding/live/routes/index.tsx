@@ -108,7 +108,7 @@ export default function BoardPage(props: BoardProps) {
       <AsyncBoundary errorFallback={legacyErrorFallback} fallback={<p>Loading the legacy feed…</p>}>
         {LegacySection}
       </AsyncBoundary>
-      <BoardFeed />
+      <BoardFeed hydrate={{ idle: { timeoutMs: 500 } }} />
       <EchoSocket />
       <DisplayNameForm initialName={props.displayName} />
       <NoticePanel note="The north gate closes at 18:00 this week. Photograph the seal before you lock up." />
