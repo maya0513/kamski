@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const root = join(import.meta.dirname, "..");
@@ -84,7 +84,7 @@ function recordRun(packageName: string): void {
 
 function main(): number {
   const [packageName, ...rest] = process.argv.slice(2);
-  if (packageName === undefined || packageName.startsWith("-")) {
+  if (packageName === undefined || !/^[a-z][a-z-]*$/u.test(packageName)) {
     console.error("usage: node tools/run-mutator.ts <package> [-- <mutator args>]");
     return 2;
   }
@@ -106,6 +106,8 @@ function main(): number {
     reporters.push("--reporter", "json");
   }
   const bin = join(packageDir, "node_modules", ".bin", "mutator");
+  const reportPath = join(packageDir, ".mutator", "report", "mutation.json");
+  const reportBefore = existsSync(reportPath) ? statSync(reportPath).mtimeMs : null;
   const result = spawnSync(bin, [...mutatorArgs, ...reporters], {
     cwd: packageDir,
     stdio: "inherit",
@@ -113,6 +115,13 @@ function main(): number {
   if (result.error !== undefined) {
     console.error(`failed to run mutator for ${packageName}: ${result.error.message}`);
     return 1;
+  }
+  const reportAfter = existsSync(reportPath) ? statSync(reportPath).mtimeMs : null;
+  if (reportAfter === null || reportAfter === reportBefore) {
+    console.error(
+      `mutator for ${packageName} produced no fresh json report: mutator.record.json is unchanged`,
+    );
+    return result.status === 0 || result.status === null ? 1 : result.status;
   }
   recordRun(packageName);
   return result.status ?? 1;
