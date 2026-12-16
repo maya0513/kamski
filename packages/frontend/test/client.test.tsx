@@ -258,7 +258,7 @@ describe("mountIslands duplicate ids", () => {
 
 describe("client defineIsland", () => {
   it("keeps the definition and renders the component directly", () => {
-    const Island = defineIsland(Counter);
+    const Island = defineIsland(Counter, { trigger: "load" });
     expect(Island.definition.component).toBe(Counter);
     expect(Island.definition.trigger).toBe("load");
     const Idle = defineIsland(Counter, { trigger: "idle" });

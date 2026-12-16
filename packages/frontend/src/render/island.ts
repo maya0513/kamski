@@ -7,7 +7,12 @@ import {
 } from "preact";
 import { useContext } from "preact/hooks";
 import { serialize } from "../serializer.ts";
-import { triggerToString, type HydrateTrigger, type IslandInstance } from "./island-trigger.ts";
+import {
+  assertIslandOptions,
+  triggerToString,
+  type HydrateTrigger,
+  type IslandInstance,
+} from "./island-trigger.ts";
 
 export {
   parseTrigger,
@@ -91,9 +96,9 @@ export function islandNameFromFile(relPath: string): string {
 
 export function defineIsland<Props extends object>(
   component: ComponentType<Props>,
-  options?: { trigger?: HydrateTrigger },
+  options: { trigger: HydrateTrigger },
 ): IslandComponent<Props> {
-  const trigger = options?.trigger ?? "load";
+  const trigger = assertIslandOptions(options);
   const triggerText = triggerToString(trigger);
   const definition: IslandDefinition<Props> = { component, trigger };
   const Island = Object.assign(

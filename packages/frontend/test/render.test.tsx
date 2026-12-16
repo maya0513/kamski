@@ -54,11 +54,36 @@ describe("defineIsland", () => {
     expect(CounterIsland.definition.trigger).toBe("load");
   });
 
-  it("defaults the trigger to load when options are omitted", () => {
-    const DefaultIsland = defineIsland(Counter);
-    expect(DefaultIsland.definition.trigger).toBe("load");
-    const EmptyOptionsIsland = defineIsland(Counter, {});
-    expect(EmptyOptionsIsland.definition.trigger).toBe("load");
+  it("requires the trigger to be declared", () => {
+    expect(() => defineIsland(Counter, undefined as never)).toThrow(TypeError);
+    expect(() => defineIsland(Counter, undefined as never)).toThrow(
+      "declare the hydration trigger",
+    );
+    expect(() => defineIsland(Counter, {} as never)).toThrow("declare the hydration trigger");
+    expect(() => defineIsland(Counter, { trigger: undefined } as never)).toThrow(
+      "declare the hydration trigger",
+    );
+    expect(() => defineIsland(Counter, [] as never)).toThrow("declare the hydration trigger");
+    expect(() => defineIsland(Counter, { trigger: "load", extra: true } as never)).toThrow(
+      'unknown option "extra"',
+    );
+    expect(() => defineIsland(Counter, { trigger: "whenever" } as never)).toThrow(
+      "unknown hydrate trigger",
+    );
+    expect(() => defineIsland(Counter, { trigger: 42 } as never)).toThrow("trigger must be");
+    expect(() => defineIsland(Counter, { trigger: [] } as never)).toThrow("trigger must be");
+    expect(() =>
+      defineIsland(Counter, { trigger: { media: "(hover)", extra: true } } as never),
+    ).toThrow('unknown trigger key "extra"');
+    expect(() => defineIsland(Counter, { trigger: { media: 42 } } as never)).toThrow(
+      "media as a string query",
+    );
+    expect(() => defineIsland(Counter, { trigger: { media: "  " } })).toThrow(
+      "non-empty media query",
+    );
+    expect(defineIsland(Counter, { trigger: { media: "(hover)" } }).definition.trigger).toEqual({
+      media: "(hover)",
+    });
   });
 });
 

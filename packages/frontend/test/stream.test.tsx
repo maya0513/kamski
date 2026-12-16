@@ -22,7 +22,7 @@ async function delay(ms: number): Promise<void> {
 function Note(props: { text: string }) {
   return <p>note: {props.text}</p>;
 }
-const NoteIsland = defineIsland(Note);
+const NoteIsland = defineIsland(Note, { trigger: "load" });
 const islandInfo = new Map([
   [NoteIsland.definition, { name: "Note", src: "/assets/islands/Note.js" }],
 ]);
