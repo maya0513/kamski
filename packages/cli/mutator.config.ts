@@ -8,4 +8,5 @@ import { defineConfig } from "@mizchi/mutator";
 export default defineConfig({
   concurrency: 4,
   include: ["src/build/client-boundary.ts", "src/build/client-module-check.ts"],
+  vitestConfig: "vitest.mutator.config.ts",
 });
