@@ -14,6 +14,6 @@ const XML_FORBIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u;
 const XML_FORBIDDEN_ALL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/gu;
 
 export function escapeXml(text: string): string {
-  const cleaned = XML_FORBIDDEN.test(text) ? text.replace(XML_FORBIDDEN_ALL, "") : text;
+  const cleaned = XML_FORBIDDEN.test(text) ? text.replaceAll(XML_FORBIDDEN_ALL, "") : text;
   return escapeAttr(cleaned);
 }

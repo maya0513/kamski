@@ -11,10 +11,6 @@
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
     "where": "src/routing/security-headers.ts:184:7 headerPatternCache.size >= 128 -> headerPatternCache.size < 128"
   },
-  "12c01am9yqw": {
-    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/routing/router.ts:77:24 /%(?![0-9A-Fa-f]{2})/u -> /%(?![0-9A-Fa-f]{2})/"
-  },
   "12i42rmi3x3": {
     "reason": "等価: モジュール形状エラーの文言は汎用エラー画面に表示されず、観測できる振る舞いを変えない",
     "where": "src/client/spa.ts:65:25 `client page module ${src} must default-export a component … -> ``"
@@ -25,7 +21,7 @@
   },
   "1357mob327x": {
     "reason": "等価: previousPath が undefined のとき anchorSplit.path との比較は常に不一致となり、早期 return の有無は観測できない",
-    "where": "src/client/navigation-dom.ts:222:7 previousPath === undefined -> false"
+    "where": "src/client/navigation-dom.ts:229:7 previousPath === undefined -> false"
   },
   "13h18r9iu2e": {
     "reason": "等価: * キャプチャの名前は置換対象（:name 形式）から参照できないため、名前の値は観測できない",
@@ -41,15 +37,11 @@
   },
   "14qaeusube0": {
     "reason": "等価: locale ごとの href キャッシュは再計算しても同じ文字列を返すため、観測できる差は計算量だけ",
-    "where": "src/client/navigation-dom.ts:228:9 href === undefined -> true"
+    "where": "src/client/navigation-dom.ts:235:9 href === undefined -> true"
   },
   "14r4zq4porp": {
     "reason": "等価: エラー描画の catch を落としても、直後の同じ fallback 応答が返る",
     "where": "src/routing/page-response.ts:148:13 { return textResponse(500, options.fallbackText); } -> {}"
-  },
-  "15hj38vtw2w": {
-    "reason": "等価: push の遷移では restore が常に undefined であり、push 判定の変異は scrollFor の引数を変えない",
-    "where": "src/client/navigation.ts:182:20 push -> false"
   },
   "15vk03ssl2c": {
     "reason": "等価: index が length の位置に own property は存在し得ないため、<= でも追加の要素は符号化されない",
@@ -70,10 +62,6 @@
   "1azxzgp3poe": {
     "reason": "等価: prefetch の catch の戻り値は使われないため null と undefined は観測できない",
     "where": "src/client/spa.ts:228:34 null -> undefined"
-  },
-  "1b4rpdppt9e": {
-    "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
-    "where": "src/client/navigation-dom.ts:56:7 first > 127 && raw.trimStart() !== raw -> (first > 127 || raw.trimStart() !== raw)"
   },
   "1b89tc8l7rg": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -115,14 +103,6 @@
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
     "where": "src/render/markdown.ts:44:7 orderKeys.length > 8192 -> orderKeys.length <= 8192"
   },
-  "1fpl0tlells": {
-    "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
-    "where": "src/client/navigation-dom.ts:56:22 raw.trimStart() !== raw -> true"
-  },
-  "1gkm2jwacc2": {
-    "reason": "等価: clientPage が true のとき navigationSpread が常に空を返すため、navigationOf の clientPage 判定は出力に現れない",
-    "where": "src/routing/page-response.ts:45:22 true -> false"
-  },
   "1gp66c6wx1e": {
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
     "where": "src/routing/security-headers.ts:184:7 headerPatternCache.size >= 128 -> false"
@@ -153,7 +133,7 @@
   },
   "1k8lygkdko": {
     "reason": "等価: state が null のとき spread は空オブジェクトと同じ結果になるため観測できない",
-    "where": "src/client/navigation-dom.ts:111:41 state !== null -> true"
+    "where": "src/client/navigation-dom.ts:108:41 state !== null -> true"
   },
   "1kk49aljhwy": {
     "reason": "等価: ルート表は固定であり、router は決定的に再計算できるためキャッシュの有無は観測できない",
@@ -169,7 +149,7 @@
   },
   "1mppi091atr": {
     "reason": "等価: 候補が空のとき早期 return を外しても空の候補列を走査して null を返すため、照合結果は同じである（性能のみ）",
-    "where": "src/routing/router.ts:217:9 candidates.empty -> false"
+    "where": "src/routing/router.ts:230:9 candidates.empty -> false"
   },
   "1mua6qb3yg0": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
@@ -183,21 +163,17 @@
     "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",
     "where": "src/routing/csp.ts:150:62 { for (const name in declared) { if (Object.hasOwn(declared… -> { return false; }"
   },
-  "1no1lps5mku": {
-    "reason": "等価: exactStatic の構築は高速化のためのもので、外しても静的ルートは索引経由で同じ照合結果を返す（性能のみ）",
-    "where": "src/routing/router.ts:199:33 { let canonicalPath = \"\"; let allStatic = route.segments.le… -> {}"
-  },
   "1okc37n2nqe": {
     "reason": "等価: catch 節の return を落としても、暗黙に undefined が返り同じ",
     "where": "src/render/frontmatter.ts:207:13 { return undefined; } -> {}"
   },
   "1qabmdpl0q": {
     "reason": "等価: parts が1件以下のとき bySecondSegment の参照キーは undefined で一致する候補は無く、fallback の走査結果は同じである",
-    "where": "src/routing/router.ts:221:7 parts.length < 2 -> false"
+    "where": "src/routing/router.ts:234:7 parts.length < 2 -> false"
   },
   "1qp4twlr5tk": {
     "reason": "等価: lint のための await で、除去しても解決・拒否の結果は同じ",
-    "where": "src/client/server-client.ts:86:7 await Promise.resolve() -> Promise.resolve()"
+    "where": "src/client/server-client.ts:89:7 await Promise.resolve() -> Promise.resolve() (mutant 1qp4twlr5tk)"
   },
   "1qthcq00um2": {
     "reason": "等価: 疎な配列の穴は undefined として積まれ、undefined は plain JSON でないため、どちらでも false になる",
@@ -223,10 +199,6 @@
     "reason": "等価: モジュール形状エラーの文言は汎用エラー画面に表示されず、観測できる振る舞いを変えない",
     "where": "src/client/spa.ts:61:25 `client page module ${src} must default-export a component … -> ``"
   },
-  "1wbgfuz8bgx": {
-    "reason": "等価: 候補が空のとき早期 return を外しても空の候補列を走査して null を返すため、照合結果は同じである（性能のみ）",
-    "where": "src/routing/router.ts:157:46 routes.length === 0 -> false"
-  },
   "1xp7euoghzs": {
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
     "where": "src/routing/security-headers.ts:184:7 headerPatternCache.size >= 128 -> true"
@@ -247,10 +219,6 @@
     "reason": "等価: previous が undefined のときの減算は 0、delete は no-op で、観測できる差は無い",
     "where": "src/server/static-files.ts:106:9 previous !== undefined -> true"
   },
-  "21bovw028no": {
-    "reason": "等価: モジュール形状の検証失敗は宣言済み error コンポーネントが無い段階で起き、汎用エラー表示だけが観測できるため、判定経路と文言の変異は観測できない",
-    "where": "src/client/spa.ts:60:7 typeof value !== \"object\" || value === null || !(\"default\" … -> false"
-  },
   "21icqv1wp5v": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/render/frontmatter.ts:7:24 /^-?\\d+(?:\\.\\d+)?$/u -> /^-?\\d+(?:\\.\\d+)?$/"
@@ -262,10 +230,6 @@
   "230vx7h7ity": {
     "reason": "等価: 空行の次の非空行の探索範囲がずれても、空行は後段で除外され、入れ子の終端判定の結果は同じ",
     "where": "src/render/frontmatter.ts:47:9 nested.push(\"\"); -> ;"
-  },
-  "231i5wvu8qa": {
-    "reason": "等価: layouts 未宣言時の代替配列の要素は文字列であり、loading/error/notFound フィールドを持たないため宣言済みコンポーネント探索の結果は変わらない",
-    "where": "src/client/spa.ts:78:35 [] -> [\"Stryker was here!\"]"
   },
   "233ck1ouaqt": {
     "reason": "等価: モジュール形状の検証失敗は宣言済み error コンポーネントが無い段階で起き、汎用エラー表示だけが観測できるため、判定経路と文言の変異は観測できない",
@@ -295,17 +259,13 @@
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
     "where": "src/render/markdown.ts:49:35 orderHead * 2 >= orderKeys.length -> true"
   },
-  "26znqas4a9t": {
-    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/routing/csp.ts:22:22 /^[^\\s;,]+$/u -> /^[^\\s;,]+$/"
-  },
   "27uvcrhfms3": {
     "reason": "等価: exact 静的ルートの近道はセグメント照合と同じ結果を返すため、観測できる差は計算量だけ",
     "where": "src/routing/router.ts:253:36 { const exact = exactStatic.get(pathname); if (exact !== un… -> {}"
   },
   "28asmdipl2h": {
     "reason": "等価: content-type が無い場合、空文字でも変異後の文字列でも text/html で始まらないため同じエラーになる",
-    "where": "src/client/navigation-dom.ts:162:63 \"\" -> \"Stryker was here!\""
+    "where": "src/client/navigation-dom.ts:167:63 \"\" -> \"Stryker was here!\""
   },
   "28ojbpyh2xj": {
     "reason": "等価: 直後に arr.length = items.length で長さが上書きされ、全 index が埋まるため初期要素は観測できない",
@@ -314,10 +274,6 @@
   "28vx4de7otl": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/routing/security-headers.ts:170:14 /(?<token>\\*|:[A-Za-z][A-Za-z0-9_]*)/u -> /(?<token>\\*|:[A-Za-z][A-Za-z0-9_]*)/"
-  },
-  "29ggnkzvsdp": {
-    "reason": "等価: generation は等値比較にだけ使われ、増分でも減分でも世代の区別は同じに保たれる",
-    "where": "src/client/navigation.ts:146:3 ctx.state.generation += 1 -> ctx.state.generation -= 1"
   },
   "2al1lybiehk": {
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
@@ -343,13 +299,9 @@
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/render/meta-head.ts:10:57 /\\/+$/u -> /\\/+$/"
   },
-  "2f0edey9ylj": {
-    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/routing/router.ts:12:20 /^[A-Za-z_][A-Za-z0-9_]*$/u -> /^[A-Za-z_][A-Za-z0-9_]*$/"
-  },
   "2f9vixcrbco": {
     "reason": "等価: param 先頭ルートを root 候補に含めても、空パスには param セグメントが一致しないため照合結果は変わらない",
-    "where": "src/routing/router.ts:177:11 first.kind === \"rest\" -> true"
+    "where": "src/routing/router.ts:190:11 first.kind === \"rest\" -> true"
   },
   "2faiyg36yl3": {
     "reason": "等価: 空行の次の非空行の探索範囲がずれても、空行は後段で除外され、入れ子の終端判定の結果は同じ",
@@ -367,25 +319,17 @@
     "reason": "等価: param/rest セグメントを含むパターンは canonicalPath と一致し得ないため、allStatic の値は exact 登録を変えない",
     "where": "src/routing/router.ts:219:21 false -> true"
   },
-  "48u4wcbvnb": {
-    "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
-    "where": "src/client/navigation-dom.ts:56:7 first > 127 -> true"
-  },
   "4sm1ugunvj": {
     "reason": "等価: SPA scope を離れる遷移は後段の swap navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
     "where": "src/client/navigation-dom.ts:22:7 isSpaRoute(current) || target?.route.render === \"client\" -> (isSpaRoute(current) && target?.route.render === \"client\")"
   },
   "550d1zsqgi": {
     "reason": "等価: 候補が空のとき早期 return を外しても空の候補列を走査して null を返すため、照合結果は同じである（性能のみ）",
-    "where": "src/routing/router.ts:217:27 { return null; } -> {}"
+    "where": "src/routing/router.ts:230:27 { return null; } -> {}"
   },
   "5h3cbbnw5k": {
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
     "where": "src/routing/security-headers.ts:185:5 headerPatternCache.delete(headerPatternCache.keys().next().… -> ;"
-  },
-  "6azutbzqgd": {
-    "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無は観測できない",
-    "where": "src/client/spa.ts:218:17 await pending -> pending"
   },
   "6ci69pkiyu": {
     "reason": "等価: ogImage が生成される場合は宣言画像が無いことが保証されるため、declaredImage の判定は結果を変えない",
@@ -429,19 +373,11 @@
   },
   "c8buhorom3": {
     "reason": "等価: URL の hash は空か2文字以上であり、長さ1になることはない",
-    "where": "src/client/navigation-dom.ts:125:7 hash.length > 1 -> hash.length >= 1"
-  },
-  "d68f2zzqfs": {
-    "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
-    "where": "src/routing/csp.ts:21:24 /^[a-z][a-z0-9-]*$/u -> /^[a-z][a-z0-9-]*$/"
+    "where": "src/client/navigation-dom.ts:131:7 hash.length > 1 -> hash.length >= 1"
   },
   "ekkojx2qup": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
     "where": "src/render/markdown.ts:44:7 orderKeys.length > 8192 -> true"
-  },
-  "f6rz9dk147": {
-    "reason": "等価: 文字列末尾では codePointAt が undefined となり制御文字判定は偽になるため、走査の境界条件は結果を変えない",
-    "where": "src/client/navigation-dom.ts:47:10 start < raw.length -> start <= raw.length"
   },
   "fr5plliohz": {
     "reason": "等価: generation は等値比較にだけ使われ、増分でも減分でも世代の区別は同じに保たれる",
@@ -450,10 +386,6 @@
   "g1btiyuuge": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
     "where": "src/render/markdown.ts:49:14 orderHead >= 1024 -> orderHead > 1024"
-  },
-  "ghs9k5b0y9": {
-    "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
-    "where": "src/client/navigation-dom.ts:52:5 first !== 106 && first !== 74 && first !== 100 && first !==… -> false"
   },
   "gqjtlg8106": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -471,17 +403,9 @@
     "reason": "等価: decodeSegment の早期 return は高速化のための事前判定に過ぎない。% を含まない文字列はそのまま返り、不正なエスケープを含む文字列は decodeURIComponent が例外を投げて catch 側で元の文字列が返るため、どちらの経路でも結果は同じ",
     "where": "src/routing/router.ts:80:28 { return part; } -> {}"
   },
-  "i2lokj6f62": {
-    "reason": "等価: compareSegments の追加反復では両セグメントとも undefined でランク差は 0 のため、比較結果は変わらない",
-    "where": "src/routing/router.ts:280:19 i < len -> i <= len"
-  },
   "j5n5uxct7g": {
     "reason": "等価: async 関数の await Promise.resolve() の有無は、返る Promise の解決値を変えない",
-    "where": "src/client/server-client.ts:89:7 await Promise.resolve() -> Promise.resolve()"
-  },
-  "k52vf93fz6": {
-    "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
-    "where": "src/client/navigation-dom.ts:57:5 { return false; } -> {}"
+    "where": "src/client/server-client.ts:89:7 await Promise.resolve() -> Promise.resolve() (mutant j5n5uxct7g)"
   },
   "k60ta49708": {
     "reason": "等価: 疎な配列の穴は undefined として積まれ、undefined は plain JSON でないため、どちらでも false になる",
@@ -491,17 +415,13 @@
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
     "where": "src/render/markdown.ts:49:14 orderHead >= 1024 && orderHead * 2 >= orderKeys.length -> false"
   },
-  "lbxlfydtew": {
-    "reason": "等価: generation は等値比較にだけ使われ、増分でも減分でも世代の区別は同じに保たれる",
-    "where": "src/client/spa.ts:315:5 generation += 1 -> generation -= 1"
-  },
   "lk0y1mdpsp": {
     "reason": "等価: exact 静的ルートの近道はセグメント照合と同じ結果を返すため、観測できる差は計算量だけ",
     "where": "src/routing/router.ts:253:30 \"%\" -> \"\""
   },
   "lt7dgxocuc": {
     "reason": "等価: previousPath が undefined のとき anchorSplit.path との比較は常に不一致となり、早期 return の有無は観測できない",
-    "where": "src/client/navigation-dom.ts:201:35 { return; } -> {}"
+    "where": "src/client/navigation-dom.ts:208:35 { return; } -> {}"
   },
   "mw191rm22c": {
     "reason": "等価: param/rest セグメントを含むパターンは canonicalPath と一致し得ないため、allStatic の値は exact 登録を変えない",
@@ -523,17 +443,13 @@
     "reason": "等価: 空行の次の非空行の探索範囲がずれても、空行は後段で除外され、入れ子の終端判定の結果は同じ",
     "where": "src/render/frontmatter.ts:43:39 j + 1 -> j - 1"
   },
-  "peuiy4ggnx": {
-    "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
-    "where": "src/client/navigation-dom.ts:56:7 first > 127 -> first >= 127"
-  },
   "py31qjynsp": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
     "where": "src/render/markdown.ts:11:3 /<(?:script|style|iframe|object|embed|form|base|meta|link|i… -> /<(?:script|style|iframe|object|embed|form|base|meta|link|i…"
   },
   "r0meoy79ol": {
     "reason": "等価: lint のための await で、除去しても解決・拒否の結果は同じ",
-    "where": "src/client/server-client.ts:85:41 { await Promise.resolve(); } -> {}"
+    "where": "src/client/server-client.ts:88:41 { await Promise.resolve(); } -> {}"
   },
   "rg2bs5s2tn": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
@@ -545,7 +461,7 @@
   },
   "sp26icf7nt": {
     "reason": "等価: 同じページの接頭辞になるレイアウト同士では、文字数と深さの順序が一致する",
-    "where": "src/routing/router.ts:357:24 \"/\" -> \"\""
+    "where": "src/routing/router.ts:370:24 \"/\" -> \"\""
   },
   "t2n6o3lsh5": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
@@ -563,17 +479,13 @@
     "reason": "等価: SPA scope を離れる遷移は後段の swap navigation 条件も満たさず document に落ちるため、この早期判定の変異は観測できない",
     "where": "src/client/navigation-dom.ts:22:30 target?.route.render === \"client\" -> false"
   },
-  "ubx6e2ag5k": {
-    "reason": "等価: isUnsafeUrl の早期 return は事前判定に過ぎず、最終判定は trim 後の javascript:/data:text/html 前方一致が決めるため、事前判定の変異は結果を変えない",
-    "where": "src/client/navigation-dom.ts:56:7 first > 127 && raw.trimStart() !== raw -> true"
-  },
   "uju6g10bxc": {
     "reason": "等価: 候補が1つだけの場合、残り候補の走査を続けても空集合の結果は null で同じ",
     "where": "src/server/static-files.ts:71:9 rest.length === 0 -> false"
   },
   "vm5uqufmaj": {
     "reason": "等価: locale ごとの href キャッシュは再計算しても同じ文字列を返すため、観測できる差は計算量だけ",
-    "where": "src/client/navigation-dom.ts:230:7 hrefByLocale.set(locale, href); -> ;"
+    "where": "src/client/navigation-dom.ts:237:7 hrefByLocale.set(locale, href); -> ;"
   },
   "vxl6iv8amo": {
     "reason": "等価: null ノードを Provider で包んでも何も描画されないため観測できない",
@@ -582,10 +494,6 @@
   "wsktvt5ym5": {
     "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",
     "where": "src/routing/csp.ts:152:9 Object.hasOwn(declared, name) -> true"
-  },
-  "x7oho9336p": {
-    "reason": "等価: 文字列末尾では codePointAt が undefined となり制御文字判定は偽になるため、走査の境界条件は結果を変えない",
-    "where": "src/client/navigation-dom.ts:47:10 start < raw.length -> true"
   },
   "z773fyymnw": {
     "reason": "等価: パターンは ASCII の文字種だけからなり、u フラグの有無は照合結果を変えない",
