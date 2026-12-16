@@ -59,7 +59,9 @@ export type { BodyFieldShape } from "./body-field-shape.ts";
 export {
   csv,
   isCsvOutput,
+  csvContentDisposition,
   serializeCsv,
+  serializeCsvChunks,
   type CsvColumn,
   type CsvOptions,
   type CsvOutput,

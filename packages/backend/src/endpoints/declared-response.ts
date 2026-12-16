@@ -1,5 +1,10 @@
 import { mediaEssence } from "@kamski-js/validation/internal";
-import { serializeCsv, withMutatedHeaders } from "@kamski-js/core/internal";
+import {
+  csvContentDisposition,
+  serializeCsv,
+  serializeCsvChunks,
+  withMutatedHeaders,
+} from "@kamski-js/core/internal";
 import { DECLARED_ERROR_HEADER, isCsvOutput, isWithResponse } from "@kamski-js/core";
 import type { Schema } from "@kamski-js/validation";
 import {
@@ -145,6 +150,14 @@ function isIterable(value: unknown): value is Iterable<unknown> {
   );
 }
 
+function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { [Symbol.asyncIterator]?: unknown })[Symbol.asyncIterator] === "function"
+  );
+}
+
 export function csvValueResponse(endpoint: Endpoint, value: unknown): Response {
   const failed = json(500, { error: "response_validation_failed" });
   if (!isCsvOutput(endpoint.output)) {
@@ -154,25 +167,46 @@ export function csvValueResponse(endpoint: Endpoint, value: unknown): Response {
   const wrapped = isWithResponse(value) ? value : null,
     rows = wrapped === null ? value : wrapped.value,
     supplied = suppliedResponseHeaders(endpoint.responseHeaders, wrapped);
-  if (!isIterable(rows) || supplied === null) {
+  if ((!isIterable(rows) && !isAsyncIterable(rows)) || supplied === null) {
     return failed;
   }
-  const text = ((): string | null => {
+  const body = ((): string | ReadableStream<Uint8Array> | null => {
+    if (isAsyncIterable(rows)) {
+      const encoder = new TextEncoder();
+      const chunks = serializeCsvChunks(output, rows)[Symbol.asyncIterator]();
+      return new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          try {
+            const next = await chunks.next();
+            if (next.done === true) {
+              controller.close();
+            } else {
+              controller.enqueue(encoder.encode(next.value));
+            }
+          } catch (error) {
+            controller.error(error);
+          }
+        },
+        async cancel() {
+          await chunks.return?.();
+        },
+      });
+    }
     try {
       return serializeCsv(output, rows);
     } catch {
       return null;
     }
   })();
-  if (text === null) {
+  if (body === null) {
     return failed;
   }
-  const response = new Response(text, {
+  const response = new Response(body, {
     headers: { "content-type": output.contentType },
     status: endpoint.status,
   });
   if (output.filename !== undefined) {
-    response.headers.set("content-disposition", `attachment; filename="${output.filename}"`);
+    response.headers.set("content-disposition", csvContentDisposition(output.filename));
   }
   for (const [name, headerValue] of Object.entries(supplied.headers)) {
     response.headers.set(name, headerValue);

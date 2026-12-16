@@ -41,6 +41,67 @@ describe("csv endpoints", () => {
     expect(await response.text()).toBe("actor_id,count\n'=2+5,2\n");
   });
 
+  it("streams async rows without materializing the export", async () => {
+    let produced = 0;
+    async function* rows(): AsyncIterable<Row> {
+      produced += 1;
+      yield { actor: "a", count: 1 };
+      produced += 1;
+      yield { actor: "b", count: 2 };
+    }
+    const endpoint = defineEndpoint(
+      {
+        auth: "public",
+        method: "GET",
+        output: csv<Row>(columns, { filename: "監査.csv" }),
+        path: "/stream.csv",
+      },
+      async () => rows(),
+    );
+    const response = await caller([entryOf(endpoint)], null)("/stream.csv");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-disposition")).toContain("filename*=UTF-8''");
+    expect(produced).toBeLessThan(2);
+    expect(await response.text()).toBe("actor_id,count\na,1\nb,2\n");
+    expect(produced).toBe(2);
+  });
+
+  it("aborts the stream when async rows fail and stops on cancel", async () => {
+    async function* failing(): AsyncIterable<Row> {
+      yield { actor: "a", count: 1 };
+      throw new Error("rows failed");
+    }
+    const failingEndpoint = defineEndpoint(
+      { auth: "public", method: "GET", output: csv<Row>(columns), path: "/failing.csv" },
+      async () => failing(),
+    );
+    const failingResponse = await caller([entryOf(failingEndpoint)], null)("/failing.csv");
+    await expect(failingResponse.text()).rejects.toThrow("rows failed");
+
+    let returned = false;
+    async function* endless(): AsyncIterable<Row> {
+      try {
+        for (;;) {
+          yield { actor: "a", count: 1 };
+        }
+      } finally {
+        returned = true;
+      }
+    }
+    const endlessEndpoint = defineEndpoint(
+      { auth: "public", method: "GET", output: csv<Row>(columns), path: "/endless.csv" },
+      async () => endless(),
+    );
+    const endlessResponse = await caller([entryOf(endlessEndpoint)], null)("/endless.csv");
+    const reader = endlessResponse.body?.getReader();
+    if (reader === undefined) {
+      throw new Error("stream body missing");
+    }
+    await reader.read();
+    await reader.cancel();
+    expect(returned).toBe(true);
+  });
+
   it("serves declared errors as json beside a csv success", async () => {
     const endpoint = defineEndpoint(
       {

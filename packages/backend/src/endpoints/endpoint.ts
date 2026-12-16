@@ -253,8 +253,13 @@ export function defineEndpoint<
     resolved: ResolvedValues<R>,
   ) =>
     | Iterable<Row>
-    | WithResponse<Iterable<Row>, keyof NoInfer<H> & string>
-    | Promise<Iterable<Row> | WithResponse<Iterable<Row>, keyof NoInfer<H> & string>>,
+    | AsyncIterable<Row>
+    | WithResponse<Iterable<Row> | AsyncIterable<Row>, keyof NoInfer<H> & string>
+    | Promise<
+        | Iterable<Row>
+        | AsyncIterable<Row>
+        | WithResponse<Iterable<Row> | AsyncIterable<Row>, keyof NoInfer<H> & string>
+      >,
 ): Endpoint<S, CsvOutput<Row>, Err, H>;
 export function defineEndpoint<
   S extends InputSpec,

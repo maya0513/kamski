@@ -1,4 +1,4 @@
-export type CsvValue = string | number | boolean | null | undefined;
+export type CsvValue = string | number | bigint | boolean | Date | null | undefined;
 
 export interface CsvColumn<Row> {
   readonly name: string;
@@ -91,20 +91,61 @@ function csvCell(value: CsvValue): string {
     }
     return String(value);
   }
+  if (typeof value === "bigint") {
+    return String(value);
+  }
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) {
+      throw new TypeError("csv value must be a valid date");
+    }
+    return value.toISOString();
+  }
   if (typeof value === "boolean") {
     return value ? "true" : "false";
   }
   if (typeof value !== "string") {
-    throw new TypeError("csv value must be a string, number, boolean, null, or undefined");
+    throw new TypeError(
+      "csv value must be a string, number, bigint, boolean, date, null, or undefined",
+    );
   }
   const neutralized = /^\s*[=+\-@\t\r]/u.test(value) ? `'${value}` : value;
   return /[",\n\r]/u.test(neutralized) ? `"${neutralized.replaceAll('"', '""')}"` : neutralized;
 }
 
+function csvHeader<Row>(output: CsvOutput<Row>): string {
+  return output.columns.map((column) => csvCell(column.name)).join(",");
+}
+
+function csvRow<Row>(output: CsvOutput<Row>, row: Row): string {
+  return output.columns.map((column) => csvCell(column.value(row))).join(",");
+}
+
 export function serializeCsv<Row>(output: CsvOutput<Row>, rows: Iterable<Row>): string {
-  const lines = [output.columns.map((column) => csvCell(column.name)).join(",")];
+  const lines = [csvHeader(output)];
   for (const row of rows) {
-    lines.push(output.columns.map((column) => csvCell(column.value(row))).join(","));
+    lines.push(csvRow(output, row));
   }
   return `${lines.join("\n")}\n`;
+}
+
+export async function* serializeCsvChunks<Row>(
+  output: CsvOutput<Row>,
+  rows: AsyncIterable<Row>,
+): AsyncIterable<string> {
+  yield `${csvHeader(output)}\n`;
+  for await (const row of rows) {
+    yield `${csvRow(output, row)}\n`;
+  }
+}
+
+export function csvContentDisposition(filename: string): string {
+  if (/^[\x20-\x7e]+$/u.test(filename)) {
+    return `attachment; filename="${filename}"`;
+  }
+  const fallback = filename.replaceAll(/[^\x20-\x7e]/gu, "_");
+  const encoded = encodeURIComponent(filename).replaceAll(
+    /['()*]/gu,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
