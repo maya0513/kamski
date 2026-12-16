@@ -1,6 +1,6 @@
 import { defineDeferredSessionManager } from "@kamski-js/auth";
 import { type SessionStore } from "@kamski-js/stores";
-import { createSqliteSessionStore } from "@kamski-js/stores/sqlite";
+import { createSqliteSessionStore, storeEncryption } from "@kamski-js/stores/sqlite";
 import { join } from "node:path";
 import type { Role, User } from "./data.ts";
 import { sessionSecretSpec } from "./secrets.ts";
@@ -39,6 +39,7 @@ export const sessionVersion = {
 const dbPath = join(process.cwd(), ".data", "sessions.db");
 
 export const sessionStore: SessionStore<SessionData> = createSqliteSessionStore<SessionData>({
+  encryption: storeEncryption(sessionSecretSpec),
   path: dbPath,
 });
 

@@ -1,4 +1,4 @@
-export type { StoreEncryption } from "./store-encryption.ts";
+export { storeEncryption, type StoreEncryption } from "./store-encryption.ts";
 export {
   createMemorySessionStore,
   type SessionStore,

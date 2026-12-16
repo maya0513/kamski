@@ -1,6 +1,16 @@
-export interface StoreEncryption {
-  key: string;
-  previousKeys?: readonly string[] | undefined;
+import {
+  defineSecret,
+  resolvePreviousSecrets,
+  resolveSecret,
+  type SecretSpec,
+} from "@kamski-js/core";
+
+export type StoreEncryption =
+  | { key: string; previousKeys?: readonly string[] | undefined }
+  | { secret: SecretSpec; env?: unknown };
+
+export function storeEncryption(secret: SecretSpec, env?: unknown): StoreEncryption {
+  return { secret: defineSecret(secret), env };
 }
 
 export interface StoreValueCodec {
@@ -75,24 +85,40 @@ export function createStoreValueCodec(
   if (typeof candidate !== "object" || candidate === null || Array.isArray(candidate)) {
     throw new TypeError("store encryption must be an object with a key");
   }
-  assertKey("key", encryption.key);
-  const previous = encryption.previousKeys ?? [];
-  if (!Array.isArray(previous)) {
-    throw new TypeError("store encryption previousKeys must be an array of strings");
+  const declared: { key: string; previousKeys?: readonly string[] | undefined } | null =
+    "secret" in encryption ? null : encryption;
+  if (declared !== null) {
+    assertKey("key", declared.key);
+    const previous = declared.previousKeys ?? [];
+    if (!Array.isArray(previous)) {
+      throw new TypeError("store encryption previousKeys must be an array of strings");
+    }
+    if (previous.length > 4) {
+      throw new Error("store encryption previousKeys holds at most four keys");
+    }
+    for (const key of previous) {
+      assertKey("previous key", key);
+    }
+    if (new Set([declared.key, ...previous]).size !== previous.length + 1) {
+      throw new Error("store encryption keys must not repeat");
+    }
+  } else {
+    defineSecret((encryption as { secret: SecretSpec }).secret);
   }
-  if (previous.length > 4) {
-    throw new Error("store encryption previousKeys holds at most four keys");
-  }
-  for (const key of previous) {
-    assertKey("previous key", key);
-  }
-  const materials = [encryption.key, ...previous];
-  if (new Set(materials).size !== materials.length) {
-    throw new Error("store encryption keys must not repeat");
-  }
+  const materials = (): string[] => {
+    if (declared !== null) {
+      return [declared.key, ...(declared.previousKeys ?? [])];
+    }
+    const { secret, env } = encryption as { secret: SecretSpec; env?: unknown };
+    const resolved = [resolveSecret(secret, env), ...resolvePreviousSecrets(secret, env)];
+    if (new Set(resolved).size !== resolved.length) {
+      throw new Error("store encryption keys must not repeat");
+    }
+    return resolved;
+  };
   let keysPromise: Promise<CryptoKey[]> | null = null;
   const keys = async (): Promise<CryptoKey[]> => {
-    keysPromise ??= Promise.all(materials.map(async (material) => importKey(purpose, material)));
+    keysPromise ??= Promise.all(materials().map(async (material) => importKey(purpose, material)));
     return keysPromise;
   };
   return {

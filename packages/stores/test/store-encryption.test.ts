@@ -4,7 +4,12 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { createD1PageCacheStore, createD1SessionStore } from "../src/d1.ts";
-import { createMemoryPageCacheStore, createMemorySessionStore } from "../src/index.ts";
+import { defineSecret } from "@kamski-js/core";
+import {
+  createMemoryPageCacheStore,
+  createMemorySessionStore,
+  storeEncryption,
+} from "../src/index.ts";
 import { createKvPageCacheStore, pruneKvPageCacheStore } from "../src/kv.ts";
 import { createSqlitePageCacheStore, createSqliteSessionStore } from "../src/sqlite.ts";
 import { createD1Compat } from "./d1-compat.ts";
@@ -27,6 +32,52 @@ function tempPath(): { dir: string; path: string } {
 }
 
 describe("store encryption declaration", () => {
+  it("derives the declaration from a secret spec and its previous secret", () => {
+    const spec = defineSecret({
+      developmentDefault: current,
+      name: "STORE_SECRET",
+      previousName: "STORE_SECRET_PREVIOUS",
+    });
+    expect(storeEncryption(spec, { STORE_SECRET: current })).toEqual({
+      secret: spec,
+      env: { STORE_SECRET: current },
+    });
+  });
+
+  it("resolves the secret lazily so builds need no production secret", async () => {
+    const spec = defineSecret({
+      developmentDefault: current,
+      name: "STORE_SECRET",
+      previousName: "STORE_SECRET_PREVIOUS",
+    });
+    const missing = createMemorySessionStore<Data>({ encryption: storeEncryption(spec, {}) });
+    await expect(missing.set("a", { name: "Mina", role: "member" })).rejects.toThrow(
+      "STORE_SECRET must be set in production",
+    );
+    const store = createMemorySessionStore<Data>({
+      encryption: storeEncryption(spec, {
+        STORE_SECRET: wrong,
+        STORE_SECRET_PREVIOUS: previous,
+      }),
+    });
+    await store.set("a", { name: "Mina", role: "member" }, { ttlSeconds: 60 });
+    await expect(store.get("a")).resolves.toMatchObject({ data: { name: "Mina" } });
+    const repeated = createMemorySessionStore<Data>({
+      encryption: storeEncryption(spec, {
+        STORE_SECRET: wrong,
+        STORE_SECRET_PREVIOUS: wrong,
+      }),
+    });
+    await expect(repeated.set("a", { name: "Mina", role: "member" })).rejects.toThrow(
+      "must not repeat",
+    );
+    expect(() =>
+      createMemorySessionStore({
+        encryption: { secret: { name: "", developmentDefault: current } } as never,
+      }),
+    ).toThrow("secret name");
+  });
+
   it("rejects malformed key declarations", () => {
     const invalid: unknown[] = [
       "key",
