@@ -158,7 +158,7 @@ function isAsyncIterable(value: unknown): value is AsyncIterable<unknown> {
   );
 }
 
-export function csvValueResponse(endpoint: Endpoint, value: unknown): Response {
+export async function csvValueResponse(endpoint: Endpoint, value: unknown): Promise<Response> {
   const failed = json(500, { error: "response_validation_failed" });
   if (!isCsvOutput(endpoint.output)) {
     return failed;
@@ -170,12 +170,34 @@ export function csvValueResponse(endpoint: Endpoint, value: unknown): Response {
   if ((!isIterable(rows) && !isAsyncIterable(rows)) || supplied === null) {
     return failed;
   }
-  const body = ((): string | ReadableStream<Uint8Array> | null => {
+  const body = await (async (): Promise<string | ReadableStream<Uint8Array> | null> => {
     if (isAsyncIterable(rows)) {
       const encoder = new TextEncoder();
       const chunks = serializeCsvChunks(output, rows)[Symbol.asyncIterator]();
+      const buffered: string[] = [];
+      const pullBuffered = async (remaining: number): Promise<void> => {
+        if (remaining === 0) {
+          return;
+        }
+        const next = await chunks.next();
+        if (next.done === true) {
+          return;
+        }
+        buffered.push(next.value);
+        await pullBuffered(remaining - 1);
+      };
+      try {
+        await pullBuffered(2);
+      } catch {
+        return null;
+      }
       return new ReadableStream<Uint8Array>({
         async pull(controller): Promise<void> {
+          const head = buffered.shift();
+          if (head !== undefined) {
+            controller.enqueue(encoder.encode(head));
+            return;
+          }
           try {
             const next = await chunks.next();
             if (next.done === true) {

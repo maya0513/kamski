@@ -27,6 +27,21 @@ async function* failingRows(): AsyncIterable<Row> {
   throw new Error("rows failed");
 }
 
+async function* failingFirstRows(fail = true): AsyncIterable<Row> {
+  if (fail) {
+    throw new Error("rows failed");
+  }
+  yield { actor: "a", count: 1 };
+}
+
+async function* invalidFirstRows(): AsyncIterable<Row> {
+  yield { actor: "a", count: Number.POSITIVE_INFINITY };
+}
+
+async function* emptyRows(): AsyncIterable<Row> {
+  yield* [];
+}
+
 async function* endlessRows(state: { returned: boolean }): AsyncIterable<Row> {
   try {
     for (;;) {
@@ -77,12 +92,43 @@ describe("csv endpoints", () => {
     const response = await caller([entryOf(endpoint)], null)("/stream.csv");
     expect(response.status).toBe(200);
     expect(response.headers.get("content-disposition")).toContain("filename*=UTF-8''");
-    expect(counter.produced).toBeLessThan(2);
+    expect(counter.produced).toBe(1);
     expect(await response.text()).toBe("actor_id,count\na,1\nb,2\n");
     expect(counter.produced).toBe(2);
   });
 
-  it("aborts the stream when async rows fail and stops on cancel", async () => {
+  it("answers 500 when async rows fail before the first row", async () => {
+    const cases = [
+      ["/failing-first.csv", failingFirstRows],
+      ["/invalid-first.csv", invalidFirstRows],
+    ] as const;
+    const responses = await Promise.all(
+      cases.map(async ([path, rows]) => {
+        const endpoint = defineEndpoint(
+          { auth: "public", method: "GET", output: csv<Row>(columns), path },
+          async () => rows(),
+        );
+        return caller([entryOf(endpoint)], null)(path);
+      }),
+    );
+    for (const response of responses) {
+      expect(response.status).toBe(500);
+    }
+    await Promise.all(
+      responses.map(async (response) =>
+        expect(response.json()).resolves.toEqual({ error: "response_validation_failed" }),
+      ),
+    );
+    const emptyEndpoint = defineEndpoint(
+      { auth: "public", method: "GET", output: csv<Row>(columns), path: "/empty.csv" },
+      async () => emptyRows(),
+    );
+    const emptyResponse = await caller([entryOf(emptyEndpoint)], null)("/empty.csv");
+    expect(emptyResponse.status).toBe(200);
+    expect(await emptyResponse.text()).toBe("actor_id,count\n");
+  });
+
+  it("aborts the stream when async rows fail after the first row and stops on cancel", async () => {
     const failingEndpoint = defineEndpoint(
       { auth: "public", method: "GET", output: csv<Row>(columns), path: "/failing.csv" },
       async () => failingRows(),
@@ -181,7 +227,7 @@ describe("csv endpoint errors", () => {
       },
       async () => ({ ok: true }),
     );
-    const response = csvValueResponse(endpoint, []);
+    const response = await csvValueResponse(endpoint, []);
     expect(response.status).toBe(500);
     await expect(response.json()).resolves.toEqual({ error: "response_validation_failed" });
   });
