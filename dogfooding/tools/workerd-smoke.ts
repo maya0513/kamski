@@ -102,6 +102,7 @@ export const smokeEnv: Record<string, string> = {
   DEMO_MEMBER_PASSWORD: "smoke-member-password",
   ORIGIN: "http://127.0.0.1",
   SESSION_SECRET: "smoke-development-session-secret-0123456789",
+  STORE_ENCRYPTION_SECRET: "smoke-development-store-encryption-secret-01",
 };
 
 function renderWorkerdConfig(appRoot: string, port: string, workDir: string): string {

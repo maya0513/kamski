@@ -192,7 +192,8 @@ pnpm exec cf deploy --secrets-file <secrets-file>
 The secrets file holds one `NAME=value` line per Worker secret. `shop`
 and `admin` each take `SESSION_SECRET`,
 `DEMO_ADMIN_PASSWORD`, and `DEMO_MEMBER_PASSWORD` (admin also takes
-`DEMO_VIEWER_PASSWORD`, and both accept an optional
+`DEMO_VIEWER_PASSWORD` and the dedicated `STORE_ENCRYPTION_SECRET` its
+stores encrypt under, and both accept an optional
 `SESSION_SECRET_PREVIOUS` during a secret rotation); `library` takes
 `SESSION_SECRET`, `DEMO_LIBRARIAN_PASSWORD`, and
 `DEMO_MEMBER_PASSWORD` (plus the optional previous secret), and its

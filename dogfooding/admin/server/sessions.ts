@@ -3,7 +3,7 @@ import { type SessionStore } from "@kamski-js/stores";
 import { createSqliteSessionStore, storeEncryption } from "@kamski-js/stores/sqlite";
 import { join } from "node:path";
 import type { Role, User } from "./data.ts";
-import { sessionSecretSpec } from "./secrets.ts";
+import { sessionSecretSpec, storeEncryptionSecretSpec } from "./secrets.ts";
 
 export interface SessionData {
   name: string;
@@ -39,7 +39,7 @@ export const sessionVersion = {
 const dbPath = join(process.cwd(), ".data", "sessions.db");
 
 export const sessionStore: SessionStore<SessionData> = createSqliteSessionStore<SessionData>({
-  encryption: storeEncryption(sessionSecretSpec),
+  encryption: storeEncryption(storeEncryptionSecretSpec),
   path: dbPath,
 });
 

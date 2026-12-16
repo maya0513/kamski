@@ -24,12 +24,16 @@ Demo accounts (seeded in `server/data.ts` as PBKDF2 password hashes):
 `viewer@console.example` / `window-seat` (viewer). Those passwords are the
 development defaults, and the development session secret is declared in
 `server/secrets.ts`. A production run sets `SESSION_SECRET`,
-`DEMO_ADMIN_PASSWORD`, and `DEMO_MEMBER_PASSWORD` in the environment (Worker
-secrets on Cloudflare, `NODE_ENV=production` plus the variables on Node), and
-a missing variable fails with an error naming it. `DEMO_VIEWER_PASSWORD`
-overrides the viewer password the same way, and
-`SESSION_SECRET_PREVIOUS` keeps sessions issued under the previous
-session secret valid during a rotation. Login attempts are rate
+`STORE_ENCRYPTION_SECRET`, `DEMO_ADMIN_PASSWORD`, and
+`DEMO_MEMBER_PASSWORD` in the environment (Worker secrets on Cloudflare,
+`NODE_ENV=production` plus the variables on Node), and a missing variable
+fails with an error naming it. `DEMO_VIEWER_PASSWORD` overrides the viewer
+password the same way, and `SESSION_SECRET_PREVIOUS` keeps sessions issued
+under the previous session secret valid during a rotation. The session and
+page-cache stores encrypt their stored values under the dedicated
+`STORE_ENCRYPTION_SECRET`, separate from the session secret;
+`STORE_ENCRYPTION_SECRET_PREVIOUS` keeps values written under the previous
+encryption secret readable during a rotation. Login attempts are rate
 limited per email address: five failures open a fifteen-minute window that
 answers `429` with `Retry-After`, a successful login clears the window, and
 the declared in-memory store counts per Workers isolate. See `../README.md` for the

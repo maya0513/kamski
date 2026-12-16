@@ -3,7 +3,7 @@ import { defineDeferredSessionManager, defineDeferredSessionStore } from "@kamsk
 import { d1Binding } from "@kamski-js/backend";
 import { type SessionStore } from "@kamski-js/stores";
 import type { Role, User } from "./data.ts";
-import { sessionSecretSpec } from "./secrets.ts";
+import { sessionSecretSpec, storeEncryptionSecretSpec } from "./secrets.ts";
 
 export interface SessionData {
   name: string;
@@ -38,7 +38,7 @@ export const sessionVersion = {
 
 const deferredStore = defineDeferredSessionStore<SessionData>((env) => {
   return createD1SessionStore<SessionData>(d1Binding(env, "DB"), {
-    encryption: storeEncryption(sessionSecretSpec, env),
+    encryption: storeEncryption(storeEncryptionSecretSpec, env),
   });
 });
 

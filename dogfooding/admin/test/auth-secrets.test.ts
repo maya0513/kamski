@@ -8,7 +8,7 @@ import {
   verifyCredentialPassword,
   verifyPassword,
 } from "../server/passwords.ts";
-import { sessionSecretSpec } from "../server/secrets.ts";
+import { sessionSecretSpec, storeEncryptionSecretSpec } from "../server/secrets.ts";
 import { call, makeApp } from "./helpers.ts";
 import { cookieRequest, makeDeferred, testSessionSecretSpec } from "./auth-helpers.ts";
 
@@ -19,6 +19,7 @@ describe("bound worker env at createCtx", () => {
       DEMO_ADMIN_PASSWORD: "bound-override-password",
       ORIGIN: "https://admin-console.example",
       SESSION_SECRET: "bound-worker-secret-that-is-long-enough",
+      STORE_ENCRYPTION_SECRET: "bound-worker-store-encryption-secret-long",
     });
     const user = ctx.users.find((entry) => entry.email === "admin@console.example");
     expect(await ctx.verifyPassword(user, "bound-override-password")).toBe(true);
@@ -28,6 +29,19 @@ describe("bound worker env at createCtx", () => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe("store encryption secret declaration", () => {
+  it("is a dedicated secret, separate from the session secret", () => {
+    expect(storeEncryptionSecretSpec.name).toBe("STORE_ENCRYPTION_SECRET");
+    expect(storeEncryptionSecretSpec.previousName).toBe("STORE_ENCRYPTION_SECRET_PREVIOUS");
+    expect(storeEncryptionSecretSpec.developmentDefault).not.toBe(
+      sessionSecretSpec.developmentDefault,
+    );
+    expect(
+      new TextEncoder().encode(storeEncryptionSecretSpec.developmentDefault).length,
+    ).toBeGreaterThanOrEqual(32);
+  });
 });
 
 describe("session secret declaration", () => {
@@ -47,30 +61,42 @@ describe("lookupEnv and resolveSecret", () => {
       production: true,
       value: "worker-secret-value-that-is-long-enough",
     });
-    expect(resolveSecret(testSessionSecretSpec, env)).toBe("worker-secret-value-that-is-long-enough");
+    expect(resolveSecret(testSessionSecretSpec, env)).toBe(
+      "worker-secret-value-that-is-long-enough",
+    );
   });
 
   it("requires the secret in a bound worker env", () => {
-    expect(() => resolveSecret(testSessionSecretSpec, {})).toThrow("SESSION_SECRET must be set in production");
+    expect(() => resolveSecret(testSessionSecretSpec, {})).toThrow(
+      "SESSION_SECRET must be set in production",
+    );
     expect(() => resolveSecret(testSessionSecretSpec, { SESSION_SECRET: "" })).toThrow(
       "SESSION_SECRET must be set in production",
     );
     expect(() => resolveSecret(testSessionSecretSpec, { SESSION_SECRET: 42 })).toThrow(
       "SESSION_SECRET must be set in production",
     );
-    expect(() => resolveSecret(testSessionSecretSpec, null)).toThrow("SESSION_SECRET must be set in production");
-    expect(() => resolveSecret(testSessionSecretSpec, "env")).toThrow("SESSION_SECRET must be set in production");
+    expect(() => resolveSecret(testSessionSecretSpec, null)).toThrow(
+      "SESSION_SECRET must be set in production",
+    );
+    expect(() => resolveSecret(testSessionSecretSpec, "env")).toThrow(
+      "SESSION_SECRET must be set in production",
+    );
   });
 
   it("reads a value from the process env on Node", () => {
     vi.stubEnv("SESSION_SECRET", "process-secret-value-that-is-long-enough");
-    expect(resolveSecret(testSessionSecretSpec, undefined)).toBe("process-secret-value-that-is-long-enough");
+    expect(resolveSecret(testSessionSecretSpec, undefined)).toBe(
+      "process-secret-value-that-is-long-enough",
+    );
   });
 
   it("uses the development default on Node outside production", () => {
     vi.stubEnv("SESSION_SECRET", "");
     vi.stubEnv("NODE_ENV", "development");
-    expect(resolveSecret(testSessionSecretSpec, undefined)).toBe(testSessionSecretSpec.developmentDefault);
+    expect(resolveSecret(testSessionSecretSpec, undefined)).toBe(
+      testSessionSecretSpec.developmentDefault,
+    );
     expect(lookupEnv("SESSION_SECRET", undefined)).toEqual({
       production: false,
       value: undefined,
@@ -90,7 +116,9 @@ describe("lookupEnv and resolveSecret", () => {
     const original = holder.process;
     holder.process = undefined;
     try {
-      expect(resolveSecret(testSessionSecretSpec, undefined)).toBe(testSessionSecretSpec.developmentDefault);
+      expect(resolveSecret(testSessionSecretSpec, undefined)).toBe(
+        testSessionSecretSpec.developmentDefault,
+      );
     } finally {
       holder.process = original;
     }
