@@ -7,6 +7,21 @@ import { verifyCredentialPassword } from "./server/passwords.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";
 import { bindPhotoEnv, createPhotoStore } from "./server/storage.ts";
 
+class Counters {
+  public nextBatchSeq = 1;
+  public nextPostSeq: number;
+  public constructor(nextPostSeq: number) {
+    this.nextPostSeq = nextPostSeq;
+  }
+}
+
+class MutableList<T> extends Array<T> {
+  public constructor(items: readonly T[]) {
+    super();
+    this.push(...items);
+  }
+}
+
 export interface AppCtx {
   rateLimitStore: RateLimitStore;
   sessions: SessionManager<SessionData>;
@@ -14,7 +29,7 @@ export interface AppCtx {
   verifyPassword(user: User | undefined, password: string): Promise<boolean>;
   posts: PhotoPost[];
   photos: ObjectStore;
-  counters: { nextBatchSeq: number; nextPostSeq: number };
+  counters: Counters;
 }
 
 export function createCtx(env?: unknown): AppCtx {
@@ -22,9 +37,9 @@ export function createCtx(env?: unknown): AppCtx {
   bindPhotoEnv(env);
   return {
     rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
-    counters: { nextBatchSeq: 1, nextPostSeq: seedPosts.length + 1 },
+    counters: new Counters(seedPosts.length + 1),
     photos: createPhotoStore(),
-    posts: seedPosts.map((post) => ({ ...post })),
+    posts: new MutableList(seedPosts.map((post) => ({ ...post }))),
     sessions,
     users: users.map((user) => ({ ...user })),
     verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),

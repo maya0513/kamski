@@ -8,8 +8,12 @@ import { createShopDb, type ShopDb } from "./server/shop-db.ts";
 
 import { pageCacheStore } from "./server/page-cache-store.ts";
 
+class Counters {
+  public noticeVisitors = 0;
+}
+
 export interface AppCtx {
-  counters: { noticeVisitors: number };
+  counters: Counters;
   db: ShopDb;
   rateLimitStore: RateLimitStore;
   products: Product[];
@@ -21,7 +25,7 @@ export interface AppCtx {
 export function createCtx(env?: unknown): AppCtx {
   bindSessionEnv(env);
   return {
-    counters: { noticeVisitors: 0 },
+    counters: new Counters(),
     db: createShopDb(env),
     rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
     products: products.map((product) => ({ ...product })),

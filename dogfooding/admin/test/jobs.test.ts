@@ -5,7 +5,7 @@ describe("background jobs", () => {
   it("enqueues a stats recompute through the memory queue", async () => {
     const app = makeApp();
     const admin = await logIn(app, "admin@console.example", "harbor-light");
-    expect(app.ctx.statsSnapshot).toBeNull();
+    expect(app.ctx.statsSnapshot.value).toBeNull();
     const response = await call(app, "POST", "/api/admin/jobs", {
       body: { job: "recomputeStats" },
       cookie: admin.cookie,
@@ -18,7 +18,7 @@ describe("background jobs", () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 20);
     });
-    expect(app.ctx.statsSnapshot).toMatchObject({ records: 240, users: 3 });
+    expect(app.ctx.statsSnapshot.value).toMatchObject({ records: 240, users: 3 });
   });
 
   it("enqueues an audit log prune with its payload", async () => {

@@ -3,10 +3,24 @@ import type { SessionManager } from "@kamski-js/auth";
 import { halls, seedBookings, users, type Booking, type Hall, type User } from "./server/data.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";
 
+class Counters {
+  public nextBooking: number;
+  public constructor(nextBooking: number) {
+    this.nextBooking = nextBooking;
+  }
+}
+
+class MutableList<T> extends Array<T> {
+  public constructor(items: readonly T[]) {
+    super();
+    this.push(...items);
+  }
+}
+
 export interface AppCtx {
   bookings: Booking[];
   halls: Hall[];
-  counters: { nextBooking: number };
+  counters: Counters;
   sessions: SessionManager<SessionData>;
   users: User[];
 }
@@ -14,9 +28,9 @@ export interface AppCtx {
 export function createCtx(env?: unknown): AppCtx {
   bindSessionEnv(env);
   return {
-    bookings: seedBookings.map((booking) => ({ ...booking })),
+    bookings: new MutableList(seedBookings.map((booking) => ({ ...booking }))),
     halls: halls.map((hall) => ({ ...hall, equipment: [...hall.equipment] })),
-    counters: { nextBooking: seedBookings.length + 1 },
+    counters: new Counters(seedBookings.length + 1),
     sessions,
     users: users.map((user) => ({ ...user })),
   };

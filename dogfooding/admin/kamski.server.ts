@@ -14,21 +14,37 @@ import { bindJobEnv, createJobQueue } from "./server/job-queue.ts";
 import { jobs, type StatsSnapshot } from "./server/jobs.ts";
 import type { StoredPasskey } from "./server/auth-skeleton.ts";
 
-export interface HookStats {
-  errors: number;
-  requests: number;
-  responses: number;
+export class HookStats {
+  public errors = 0;
+  public requests = 0;
+  public responses = 0;
+}
+
+class Counters {
+  public auditSeq = 0;
+  public statusViews = 0;
+}
+
+class MutableList<T> extends Array<T> {
+  public constructor(items: readonly T[]) {
+    super();
+    this.push(...items);
+  }
+}
+
+class StatsSnapshotHolder {
+  public value: StatsSnapshot | null = null;
 }
 
 export interface AppCtx {
   auditLog: AuditEntry[];
-  counters: { auditSeq: number; statusViews: number };
+  counters: Counters;
   env: AppEnv;
   rateLimitStore: RateLimitStore;
   hookStats: HookStats;
   jobQueue: JobQueue;
   passkeys: Map<string, StoredPasskey>;
-  statsSnapshot: StatsSnapshot | null;
+  statsSnapshot: StatsSnapshotHolder;
   observability: { logger: MemoryLogger; metrics: MemoryMetrics; tracer: MemoryTracer };
   records: ConsoleRecord[];
   responseLog: string[];
@@ -44,25 +60,25 @@ export function createCtx(env?: unknown): AppCtx {
   const ctxUsers = users.map((user) => ({ ...user }));
   bindSessionUsers(ctxUsers);
   const ctx: AppCtx = {
-    auditLog: [],
-    counters: { auditSeq: 0, statusViews: 0 },
+    auditLog: new MutableList<AuditEntry>([]),
+    counters: new Counters(),
     get env(): AppEnv {
       return appEnv();
     },
-    hookStats: { errors: 0, requests: 0, responses: 0 },
+    hookStats: new HookStats(),
     jobQueue: createJobQueue(() => ctx),
     passkeys: new Map(),
-    statsSnapshot: null,
+    statsSnapshot: new StatsSnapshotHolder(),
     observability: {
       logger: createMemoryLogger(),
       metrics: createMemoryMetrics(),
       tracer: createMemoryTracer(),
     },
     rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
-    records: records.map((record) => ({ ...record })),
-    responseLog: [],
+    records: new MutableList(records.map((record) => ({ ...record }))),
+    responseLog: new MutableList<string>([]),
     sessions,
-    users: ctxUsers,
+    users: new MutableList(ctxUsers),
     verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),
   };
   return ctx;

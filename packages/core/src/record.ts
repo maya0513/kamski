@@ -8,11 +8,12 @@ export function deepFreezePlain<T>(value: T): T {
     if (typeof current !== "object" || current === null || seen.has(current)) {
       return;
     }
-    if (!Array.isArray(current)) {
-      const prototype: unknown = Object.getPrototypeOf(current);
-      if (prototype !== Object.prototype && prototype !== null) {
-        return;
-      }
+    const prototype: unknown = Object.getPrototypeOf(current);
+    const plain = Array.isArray(current)
+      ? prototype === Array.prototype
+      : prototype === Object.prototype || prototype === null;
+    if (!plain) {
+      return;
     }
     seen.add(current);
     for (const child of Object.values(current)) {

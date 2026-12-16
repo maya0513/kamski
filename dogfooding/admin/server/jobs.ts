@@ -10,7 +10,7 @@ export interface StatsSnapshot {
 export interface JobsCtx {
   auditLog: unknown[];
   records: unknown[];
-  statsSnapshot: StatsSnapshot | null;
+  statsSnapshot: { value: StatsSnapshot | null };
   users: unknown[];
 }
 
@@ -24,7 +24,7 @@ export const jobs = defineJobs<JobsCtx>({
       retryDelayMs: 100,
     },
     recomputeStats: (ctx) => {
-      ctx.statsSnapshot = {
+      ctx.statsSnapshot.value = {
         auditEntries: ctx.auditLog.length,
         computedAt: new Date().toISOString(),
         records: ctx.records.length,

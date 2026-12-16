@@ -20,17 +20,22 @@ describe("deepFreezePlain", () => {
   });
 
   it("passes class instances and primitives through untouched", () => {
-    class Store {
+    class Store extends Array<{ count: number }> {
       state = { count: 0 };
     }
     const store = new Store();
-    const value = { store, when: new Date(0), fn: () => 1 };
+    const list = store;
+    list.push({ count: 0 });
+    const value = { list, store, when: new Date(0), fn: () => 1 };
     deepFreezePlain(value);
     expect(Object.isFrozen(value)).toBe(true);
     expect(Object.isFrozen(store)).toBe(false);
     expect(Object.isFrozen(store.state)).toBe(false);
     store.state.count = 1;
     expect(store.state.count).toBe(1);
+    expect(Object.isFrozen(list)).toBe(false);
+    list.push({ count: 1 });
+    expect(list).toHaveLength(2);
     expect(deepFreezePlain(42)).toBe(42);
     expect(deepFreezePlain(null)).toBeNull();
     expect(deepFreezePlain(store)).toBe(store);

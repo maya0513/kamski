@@ -9,6 +9,17 @@ import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts
 
 import { pageCacheStore } from "./server/page-cache-store.ts";
 
+class Circulation implements CirculationState {
+  public counters: CirculationState["counters"];
+  public loans: CirculationState["loans"];
+  public reservations: CirculationState["reservations"];
+  public constructor(state: CirculationState) {
+    this.counters = state.counters;
+    this.loans = state.loans;
+    this.reservations = state.reservations;
+  }
+}
+
 export interface AppCtx {
   books: Book[];
   circulation: CirculationState;
@@ -23,7 +34,7 @@ export function createCtx(env?: unknown, fixedToday?: string): AppCtx {
   bindSessionEnv(env);
   return {
     books: books.map((book) => ({ ...book })),
-    circulation: seedCirculation(fixedToday ?? todayIso()),
+    circulation: new Circulation(seedCirculation(fixedToday ?? todayIso())),
     rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
     sessions,
     today: () => fixedToday ?? todayIso(),
