@@ -282,7 +282,7 @@ describe("frontmatter edge cases", () => {
   });
 
   it("names the frontmatter placeholder in route errors without a file", () => {
-    expect(() => markdownRoute("---\ntitle: 42\n---\n")).toThrow(
+    expect(() => markdownRoute("---\ntrust: author\ntitle: 42\n---\n")).toThrow(
       "frontmatter: title must be a string (frontmatter)",
     );
   });
