@@ -1,5 +1,17 @@
-import { defineServer, type DispatchHooks } from "@kamski-js/frontend";
-import { composeHooks, createMemoryLogger, createMemoryMetrics, createMemoryTracer, defineHealth, defineLifecycle, defineObservability, type MemoryLogger, type MemoryMetrics, type MemoryTracer, type JobQueue } from "@kamski-js/backend";
+import { defineServer, mutable, type DispatchHooks } from "@kamski-js/frontend";
+import {
+  composeHooks,
+  createMemoryLogger,
+  createMemoryMetrics,
+  createMemoryTracer,
+  defineHealth,
+  defineLifecycle,
+  defineObservability,
+  type MemoryLogger,
+  type MemoryMetrics,
+  type MemoryTracer,
+  type JobQueue,
+} from "@kamski-js/backend";
 import { type SessionManager } from "@kamski-js/auth";
 import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
 
@@ -14,41 +26,21 @@ import { bindJobEnv, createJobQueue } from "./server/job-queue.ts";
 import { jobs, type StatsSnapshot } from "./server/jobs.ts";
 import type { StoredPasskey } from "./server/auth-skeleton.ts";
 
-export class HookStats {
-  public errors = 0;
-  public requests = 0;
-  public responses = 0;
-}
-
-class Counters {
-  public auditSeq = 0;
-  public statusViews = 0;
-}
-
-class MutableList<T> extends Array<T> {
-  public constructor(items: readonly T[] | number) {
-    super();
-    if (typeof items === "number") {
-      this.length = items;
-    } else {
-      this.push(...items);
-    }
-  }
-}
-
-class StatsSnapshotHolder {
-  public value: StatsSnapshot | null = null;
+export interface HookStats {
+  errors: number;
+  requests: number;
+  responses: number;
 }
 
 export interface AppCtx {
   auditLog: AuditEntry[];
-  counters: Counters;
+  counters: { auditSeq: number; statusViews: number };
   env: AppEnv;
   rateLimitStore: RateLimitStore;
   hookStats: HookStats;
   jobQueue: JobQueue;
   passkeys: Map<string, StoredPasskey>;
-  statsSnapshot: StatsSnapshotHolder;
+  statsSnapshot: { value: StatsSnapshot | null };
   observability: { logger: MemoryLogger; metrics: MemoryMetrics; tracer: MemoryTracer };
   records: ConsoleRecord[];
   responseLog: string[];
@@ -64,25 +56,25 @@ export function createCtx(env?: unknown): AppCtx {
   const ctxUsers = users.map((user) => ({ ...user }));
   bindSessionUsers(ctxUsers);
   const ctx: AppCtx = {
-    auditLog: new MutableList<AuditEntry>([]),
-    counters: new Counters(),
+    auditLog: mutable<AuditEntry[]>([]),
+    counters: mutable({ auditSeq: 0, statusViews: 0 }),
     get env(): AppEnv {
       return appEnv();
     },
-    hookStats: new HookStats(),
+    hookStats: mutable({ errors: 0, requests: 0, responses: 0 }),
     jobQueue: createJobQueue(() => ctx),
     passkeys: new Map(),
-    statsSnapshot: new StatsSnapshotHolder(),
+    statsSnapshot: mutable({ value: null as StatsSnapshot | null }),
     observability: {
       logger: createMemoryLogger(),
       metrics: createMemoryMetrics(),
       tracer: createMemoryTracer(),
     },
     rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
-    records: new MutableList(records.map((record) => ({ ...record }))),
-    responseLog: new MutableList<string>([]),
+    records: mutable(records.map((record) => ({ ...record }))),
+    responseLog: mutable<string[]>([]),
     sessions,
-    users: new MutableList(ctxUsers),
+    users: mutable(ctxUsers),
     verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),
   };
   return ctx;

@@ -302,5 +302,5 @@ export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
       }
     }
   }
-  return deepFreezePlain(merged);
+  return deepFreezePlain(merged, { respectMutable: false });
 }

@@ -178,6 +178,7 @@ export {
   type StaticPathsFunction,
 } from "./routing/manifest.ts";
 export { defineMiddleware, type Middleware } from "./routing/middleware.ts";
+export { mutable } from "@kamski-js/core";
 export { defineServer, type ServerDeclaration } from "./server-declaration.ts";
 export {
   defineBuildPlugin,

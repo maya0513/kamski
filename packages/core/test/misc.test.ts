@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { assertPositiveInteger } from "../src/assert.ts";
 import { isHttpToken } from "../src/http-token.ts";
 import { errorMessage, unknownKeyOf } from "../src/error.ts";
-import { deepFreezePlain, isRecord } from "../src/record.ts";
+import { deepFreezePlain, isRecord, mutable } from "../src/record.ts";
 
 describe("deepFreezePlain", () => {
   it("freezes plain objects and arrays deeply, including cycles", () => {
@@ -52,6 +52,37 @@ describe("deepFreezePlain", () => {
     expect(deepFreezePlain(42)).toBe(42);
     expect(deepFreezePlain(null)).toBeNull();
     expect(deepFreezePlain(store)).toBe(store);
+  });
+});
+
+describe("mutable", () => {
+  it("declares a plain subtree that deep freeze leaves mutable", () => {
+    const counters = mutable({ count: 0 });
+    const list = mutable([{ count: 0 }]);
+    const value = { counters, list, fixed: { count: 0 } };
+    deepFreezePlain(value);
+    expect(Object.isFrozen(value)).toBe(true);
+    expect(Object.isFrozen(counters)).toBe(false);
+    expect(Object.isFrozen(list)).toBe(false);
+    expect(Object.isFrozen(list[0])).toBe(false);
+    expect(Object.isFrozen(value.fixed)).toBe(true);
+    counters.count = 1;
+    list.push({ count: 1 });
+    expect(counters.count).toBe(1);
+    expect(list).toHaveLength(2);
+    expect(Object.keys(counters)).toEqual(["count"]);
+  });
+
+  it("does not exempt mutable values when freeze must ignore the declaration", () => {
+    const value = { nested: mutable({ count: 0 }) };
+    deepFreezePlain(value, { respectMutable: false });
+    expect(Object.isFrozen(value.nested)).toBe(true);
+  });
+
+  it("rejects non-objects and already frozen values", () => {
+    expect(() => mutable(42 as never)).toThrow(TypeError);
+    expect(() => mutable(null as never)).toThrow(TypeError);
+    expect(() => mutable(Object.freeze({ count: 0 }))).toThrow("already frozen");
   });
 });
 

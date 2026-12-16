@@ -1,4 +1,4 @@
-import { defineServer } from "@kamski-js/frontend";
+import { defineServer, mutable } from "@kamski-js/frontend";
 import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
 import { type SessionManager } from "@kamski-js/auth";
 import { products, users, type Product, type User } from "./server/data.ts";
@@ -8,12 +8,8 @@ import { createShopDb, type ShopDb } from "./server/shop-db.ts";
 
 import { pageCacheStore } from "./server/page-cache-store.ts";
 
-class Counters {
-  public noticeVisitors = 0;
-}
-
 export interface AppCtx {
-  counters: Counters;
+  counters: { noticeVisitors: number };
   db: ShopDb;
   rateLimitStore: RateLimitStore;
   products: Product[];
@@ -25,10 +21,10 @@ export interface AppCtx {
 export function createCtx(env?: unknown): AppCtx {
   bindSessionEnv(env);
   return {
-    counters: new Counters(),
+    counters: mutable({ noticeVisitors: 0 }),
     db: createShopDb(env),
     rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
-    products: products.map((product) => ({ ...product })),
+    products: mutable(products.map((product) => ({ ...product }))),
     sessions,
     users: users.map((user) => ({ ...user })),
     verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),
