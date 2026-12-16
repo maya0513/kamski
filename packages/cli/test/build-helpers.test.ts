@@ -64,7 +64,9 @@ describe("assertNoPublicRuntimeCollisions", () => {
 
 describe("islandFileHasDefaultExport", () => {
   it("accepts the default-export forms island files use", () => {
-    expect(islandFileHasDefaultExport("export default defineIsland(Counter, { trigger: "load" });\n")).toBe(true);
+    expect(
+      islandFileHasDefaultExport('export default defineIsland(Counter, { trigger: "load" });\n'),
+    ).toBe(true);
     expect(islandFileHasDefaultExport("export default function Counter() {}\n")).toBe(true);
     expect(islandFileHasDefaultExport("const x = 1;\nexport { x as default };\n")).toBe(true);
     expect(islandFileHasDefaultExport('export { default } from "./Counter.tsx";\n')).toBe(true);
@@ -88,7 +90,10 @@ describe("islandFileHasDefaultExport", () => {
 describe("assertIslandDefaultExports", () => {
   it("passes files with a default export and names the first one without", async () => {
     const dir = await mkdtemp(join(tmpdir(), "kamski-islands-"));
-    await writeFile(join(dir, "Counter.tsx"), "export default defineIsland(Counter, { trigger: "load" });\n");
+    await writeFile(
+      join(dir, "Counter.tsx"),
+      'export default defineIsland(Counter, { trigger: "load" });\n',
+    );
     await writeFile(join(dir, "format.ts"), "export function formatLabel() {}\n");
     await expect(
       assertIslandDefaultExports({ files: ["Counter.tsx"], islandsAbs: dir }),
