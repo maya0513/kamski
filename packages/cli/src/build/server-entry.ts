@@ -76,7 +76,7 @@ function frameworkImportLines(
     "import {",
     ...(feedsFiles.length > 0 ? ["  assertFeedDefinition,", "  renderFeed,"] : []),
     ...(args.endpointsFiles.length > 0 ? ["  assertNoEndpointConflicts,"] : []),
-    ...(hasServerFile ? ["  assertServerDeclaration,"] : []),
+    ...(hasServerFile ? ["  assertServerDeclaration,", "  deepFreezePlain,"] : []),
     "  assertLayoutDeclaration,",
     "  assertRouteModuleDeclarations,",
     "  cacheKeyFor,",

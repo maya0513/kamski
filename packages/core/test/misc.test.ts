@@ -2,7 +2,40 @@ import { describe, expect, it } from "vite-plus/test";
 import { assertPositiveInteger } from "../src/assert.ts";
 import { isHttpToken } from "../src/http-token.ts";
 import { errorMessage, unknownKeyOf } from "../src/error.ts";
-import { isRecord } from "../src/record.ts";
+import { deepFreezePlain, isRecord } from "../src/record.ts";
+
+describe("deepFreezePlain", () => {
+  it("freezes plain objects and arrays deeply, including cycles", () => {
+    const nested: { list: number[]; self?: unknown } = { list: [1, 2] };
+    nested.self = nested;
+    const value = { nested, plain: Object.assign(Object.create(null), { x: 1 }) };
+    expect(deepFreezePlain(value)).toBe(value);
+    expect(Object.isFrozen(value)).toBe(true);
+    expect(Object.isFrozen(nested)).toBe(true);
+    expect(Object.isFrozen(nested.list)).toBe(true);
+    expect(Object.isFrozen(value.plain)).toBe(true);
+    expect(() => {
+      nested.list.push(3);
+    }).toThrow(TypeError);
+  });
+
+  it("passes class instances and primitives through untouched", () => {
+    class Store {
+      state = { count: 0 };
+    }
+    const store = new Store();
+    const value = { store, when: new Date(0), fn: () => 1 };
+    deepFreezePlain(value);
+    expect(Object.isFrozen(value)).toBe(true);
+    expect(Object.isFrozen(store)).toBe(false);
+    expect(Object.isFrozen(store.state)).toBe(false);
+    store.state.count = 1;
+    expect(store.state.count).toBe(1);
+    expect(deepFreezePlain(42)).toBe(42);
+    expect(deepFreezePlain(null)).toBeNull();
+    expect(deepFreezePlain(store)).toBe(store);
+  });
+});
 
 describe("isRecord", () => {
   it("accepts plain objects only", () => {

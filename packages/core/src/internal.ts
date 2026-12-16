@@ -32,7 +32,7 @@ export {
   withReturnPath,
   type Segment,
 } from "./routing/path.ts";
-export { isRecord } from "./record.ts";
+export { deepFreezePlain, isRecord } from "./record.ts";
 export { errorMessage, unknownKeyOf } from "./error.ts";
 export { isHttpToken } from "./http-token.ts";
 export { normalizeRelativePath } from "./relative-path.ts";

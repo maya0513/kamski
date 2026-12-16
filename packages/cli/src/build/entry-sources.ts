@@ -360,7 +360,7 @@ export function ctxSource(hasServerFile: boolean): string[] {
     "  if (ctxPromise === null) {",
     "    ctxPromise = Promise.resolve()",
     "      .then(() => (createCtxFactory as (env: unknown) => unknown)(workerEnv))",
-    "      .then((created) => Object.freeze(created) as AppCtx);",
+    "      .then((created) => deepFreezePlain(created) as AppCtx);",
     "  }",
     "  return ctxPromise;",
     "}",

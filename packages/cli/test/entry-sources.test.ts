@@ -159,6 +159,8 @@ describe("serverEntrySource backend wiring", () => {
       serverFile: "/app/kamski.server.ts",
     });
     expect(source).toContain('import * as appServer from "/app/kamski.server.ts";');
+    expect(source).toContain("deepFreezePlain,");
+    expect(source).toContain(".then((created) => deepFreezePlain(created) as AppCtx);");
     expect(source).toContain(
       'import { createRouteEntries, type DiscoveredEndpoint } from "@kamski-js/backend/internal";',
     );

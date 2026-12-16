@@ -1,5 +1,9 @@
 import type { OpenApiOptions } from "@kamski-js/core";
-import { isHttpToken, normalizeRelativePath as normalizePath } from "@kamski-js/core/internal";
+import {
+  deepFreezePlain,
+  isHttpToken,
+  normalizeRelativePath as normalizePath,
+} from "@kamski-js/core/internal";
 import { validateCloudflare } from "./config-cloudflare.ts";
 import {
   assertConfigKnownKeys,
@@ -298,5 +302,5 @@ export function resolveConfig(partial?: KamskiConfigInput): KamskiConfig {
       }
     }
   }
-  return merged;
+  return deepFreezePlain(merged);
 }
