@@ -72,7 +72,10 @@ export const auditPageQuery = v.object({
 });
 
 function csvCell(value: string): string {
-  return /[",\n]/u.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+  const neutralized = /^\s*[=+\-@\t\r]/u.test(value) ? `'${value}` : value;
+  return /[",\n]/u.test(neutralized)
+    ? `"${neutralized.replaceAll('"', '""')}"`
+    : neutralized;
 }
 
 export function auditCsv(entries: AuditEntry[]): string {

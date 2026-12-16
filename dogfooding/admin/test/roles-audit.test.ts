@@ -193,6 +193,26 @@ describe("audit log", () => {
     const exported = await call(app, "GET", "/api/admin/audit/export", { cookie: admin.cookie });
     expect(await exported.text()).toContain('"Alex ""Al"", Morgan"');
   });
+
+  it("neutralizes spreadsheet formula cells in the CSV export", async () => {
+    const app = makeApp();
+    const admin = await directSession(app, "admin@console.example");
+    for (const name of ["=2+5", " +2+5", "-2+5", "@2+5", "\t=2+5"]) {
+      await call(app, "POST", "/api/profile", {
+        body: { name },
+        cookie: admin.cookie,
+        csrf: admin.csrf,
+      });
+    }
+    const exported = await call(app, "GET", "/api/admin/audit/export", { cookie: admin.cookie });
+    const csv = await exported.text();
+    expect(csv).toContain("'=2+5");
+    expect(csv).toContain("' +2+5");
+    expect(csv).toContain("'-2+5");
+    expect(csv).toContain("'@2+5");
+    expect(csv).toContain("'\t=2+5");
+    expect(csv).not.toContain(",=2+5");
+  });
 });
 
 describe("record search over the larger catalog", () => {
