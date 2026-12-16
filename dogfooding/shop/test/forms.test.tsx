@@ -68,7 +68,12 @@ describe("Cart island", () => {
     const { container } = mount(<Cart />);
     await flush();
     expect(container.textContent).toContain("invisible-ink is no longer available.");
-    expect(container.textContent).toContain("Remove");
+    buttonByText(container, "+").click();
+    await flush();
+    expect(container.textContent).toContain("2");
+    buttonByText(container, "Remove").click();
+    await flush();
+    expect(container.textContent).toContain("Your cart is empty.");
   });
 
   it("names the over-stock item and lets the quantity come back down", async () => {
@@ -82,6 +87,62 @@ describe("Cart island", () => {
     buttonByText(container, "−").click();
     await flush();
     expect(container.textContent).toContain("Total: ¥36000");
+  });
+
+  it("names coupon problems and generic pricing failures", async () => {
+    const app = makeApp();
+    installFetch(app);
+    seedCart([{ qty: 1, slug: "brass-lamp" }]);
+    const { container } = mount(<Cart />);
+    await flush();
+    const coupon = container.querySelector<HTMLInputElement>('input[type="text"]');
+    if (coupon === null) {
+      throw new Error("coupon input missing");
+    }
+    setValue(coupon, "NOPE");
+    buttonByText(container, "Apply coupon").click();
+    await flush();
+    expect(container.textContent).toContain("That coupon code is not recognised.");
+    expect(container.querySelector('input[type="text"]')).not.toBeNull();
+    buttonByText(container, "−").click();
+    await flush();
+    seedCart([{ qty: 1, slug: "brass-lamp" }]);
+    const second = mount(<Cart />);
+    await flush();
+    const secondCoupon = second.container.querySelector<HTMLInputElement>('input[type="text"]');
+    if (secondCoupon === null) {
+      throw new Error("coupon input missing");
+    }
+    setValue(secondCoupon, "BIGSPEND20");
+    buttonByText(second.container, "Apply coupon").click();
+    await flush();
+    expect(second.container.textContent).toContain("below the minimum for that coupon");
+    await app.ctx.db.placeOrder({
+      address: "1 Corner Lane",
+      couponCode: "LASTONE50",
+      lines: [{ name: "Brass lamp", price: 7200, productId: "brass-lamp", qty: 1 }],
+      subtotal: 7200,
+      userId: "u-mina",
+      userName: "Mina",
+    });
+    seedCart([{ qty: 1, slug: "brass-lamp" }]);
+    const third = mount(<Cart />);
+    await flush();
+    const thirdCoupon = third.container.querySelector<HTMLInputElement>('input[type="text"]');
+    if (thirdCoupon === null) {
+      throw new Error("coupon input missing");
+    }
+    setValue(thirdCoupon, "LASTONE50");
+    buttonByText(third.container, "Apply coupon").click();
+    await flush();
+    expect(third.container.textContent).toContain("That coupon has been used up.");
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("offline");
+    });
+    seedCart([{ qty: 1, slug: "brass-lamp" }]);
+    const fourth = mount(<Cart />);
+    await flush();
+    expect(fourth.container.textContent).toContain("Could not price the cart.");
   });
 
   it("adjusts quantities and removes lines", async () => {

@@ -96,6 +96,25 @@ export function Cart() {
     void loadQuote();
   };
 
+  const couponControls = (
+    <p>
+      <label>
+        Coupon code{" "}
+        <input
+          type="text"
+          value={couponCode}
+          onInput={(event) => {
+            couponRef.current = (event.target as HTMLInputElement).value;
+            setCouponCode(couponRef.current);
+          }}
+        />
+      </label>{" "}
+      <button type="button" onClick={() => void loadQuote()}>
+        Apply coupon
+      </button>
+    </p>
+  );
+
   return (
     <section>
       {placed !== null ? (
@@ -124,6 +143,7 @@ export function Cart() {
           ))}
         </ul>
       ) : null}
+      {quote === null && quoteError !== "" && cartLines.value.length > 0 ? couponControls : null}
       {quote !== null && quote.lines.length === 0 ? <p>Your cart is empty.</p> : null}
       {quote !== null && quote.lines.length > 0 ? (
         <>
@@ -151,22 +171,7 @@ export function Cart() {
             </p>
           ) : null}
           <p>Total: ¥{quote.total}</p>
-          <p>
-            <label>
-              Coupon code{" "}
-              <input
-                type="text"
-                value={couponCode}
-                onInput={(event) => {
-                  couponRef.current = (event.target as HTMLInputElement).value;
-                  setCouponCode(couponRef.current);
-                }}
-              />
-            </label>{" "}
-            <button type="button" onClick={() => void loadQuote()}>
-              Apply coupon
-            </button>
-          </p>
+          {couponControls}
         </>
       ) : null}
       {signedIn ? (
