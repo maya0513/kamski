@@ -143,9 +143,10 @@ export function csvContentDisposition(filename: string): string {
     return `attachment; filename="${filename}"`;
   }
   const fallback = filename.replaceAll(/[^\u0020-\u007E]/gu, "_");
-  const encoded = encodeURIComponent(filename).replaceAll(
-    /['()*]/gu,
-    (char) => `%${(char.codePointAt(0) ?? 0).toString(16).toUpperCase()}`,
-  );
+  const encoded = encodeURIComponent(filename)
+    .replaceAll("'", "%27")
+    .replaceAll("(", "%28")
+    .replaceAll(")", "%29")
+    .replaceAll("*", "%2A");
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
