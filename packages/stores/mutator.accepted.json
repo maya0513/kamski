@@ -5,7 +5,7 @@
   },
   "11wctld0du4": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
-    "where": "src/session-store-sqlite.ts:74:9 tracker.reset(nextEarliest); -> ;"
+    "where": "src/session-store-sqlite.ts:79:9 tracker.reset(nextEarliest); -> ;"
   },
   "12tn3948odo": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
@@ -13,7 +13,7 @@
   },
   "135evcubas6": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
-    "where": "src/session-store-sqlite.ts:72:16 { tracker.reset(nextEarliest); } -> {}"
+    "where": "src/session-store-sqlite.ts:78:16 { tracker.reset(nextEarliest); } -> {}"
   },
   "13xw2vzehpm": {
     "reason": "等価: 空のタグ索引や空タグ配列の共有は保持量だけに作用し、無効化と取得の結果は変わらない",
@@ -21,7 +21,7 @@
   },
   "14bn9fq9fzl": {
     "reason": "等価: 条件付き更新後の tracker.observe は期限切れ行の sweep 時期にだけ作用し、get の期限判定は sweep に依存しないため、観測できる結果は変わらない（保持量と性能のみ）",
-    "where": "src/session-store-sqlite.ts:94:7 tracker.observe(expiresAt); -> ; (mutant 14bn9fq9fzl)"
+    "where": "src/session-store-sqlite.ts:100:7 tracker.observe(expiresAt); -> ; (mutant 14bn9fq9fzl)"
   },
   "14tdh8v7273": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
@@ -29,7 +29,7 @@
   },
   "15sdyspw98i": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:174:25 false -> true"
+    "where": "src/page-cache-store-kv.ts:190:25 false -> true"
   },
   "17uxcbwznu5": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
@@ -37,7 +37,7 @@
   },
   "19070kcnx5d": {
     "reason": "等価: sweep 後の tracker.reset を消すと earliest は過去の値のまま残り、以降の set でも sweep が走るだけである。期限切れ行の削除自体は正しく行われ、観測結果は変わらない",
-    "where": "src/session-store-sqlite.ts:73:9 tracker.reset(nextEarliest); -> ;"
+    "where": "src/session-store-sqlite.ts:79:9 tracker.reset(nextEarliest); -> ; (mutant 19070kcnx5d)"
   },
   "1arwflxk49z": {
     "reason": "等価: 順序ログの圧縮時期と方法は保持量と性能だけに作用し、追い出し順序と取得結果は変わらない",
@@ -53,7 +53,7 @@
   },
   "1c58vog6hdy": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
-    "where": "src/page-cache-store-sqlite.ts:135:16 { tracker.reset(nextEarliest); } -> {}"
+    "where": "src/page-cache-store-sqlite.ts:141:16 { tracker.reset(nextEarliest); } -> {}"
   },
   "1c6kcds0xd": {
     "reason": "等価: 空になったタグ集合や無効化済みタグの集合を索引に残しても、後続の set/invalidateTags は同じ集合を再利用・走査するだけで、返る値と無効化結果は変わらない（保持量のみ）",
@@ -61,11 +61,11 @@
   },
   "1duraqzquod": {
     "reason": "等価: 非文字列 data の早期削除を消しても、直後の JSON.parse が失敗して catch 側で同じ行を削除し undefined を返すため観測結果は変わらない",
-    "where": "src/session-store-sqlite.ts:40:24 { driver.close(); } -> {}"
+    "where": "src/session-store-sqlite.ts:45:24 { driver.close(); } -> {}"
   },
   "1g6ids1pqrt": {
     "reason": "等価: parsed がオブジェクトでない場合でも、null は別条件で弾かれ、原始値では envelope.expiresAt が undefined となり後段の型判定で弾かれるため結果は変わらない",
-    "where": "src/page-cache-store-kv.ts:315:37 parsed === null -> false"
+    "where": "src/page-cache-store-kv.ts:337:37 parsed === null -> false"
   },
   "1gcr0kyf0ie": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
@@ -77,11 +77,11 @@
   },
   "1hfgd7d0epo": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:262:7 await kv.delete(name) -> kv.delete(name)"
+    "where": "src/page-cache-store-kv.ts:267:7 await kv.delete(name) -> kv.delete(name)"
   },
   "1ja0anuc7j3": {
     "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
-    "where": "src/session-store.ts:116:13 tracker.observe(entry.expiresAt); -> ;"
+    "where": "src/session-store.ts:127:13 tracker.observe(entry.expiresAt); -> ;"
   },
   "1joxyq5o5xw": {
     "reason": "等価: 最も早い期限と等しい値を記録しても earliest は同じ値であり、sweep時期も観測結果も変わらない",
@@ -89,11 +89,11 @@
   },
   "1l7b92vj3m0": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
-    "where": "src/page-cache-store-sqlite.ts:131:13 due -> true"
+    "where": "src/page-cache-store-sqlite.ts:137:13 due -> true"
   },
   "1lzowscb7lk": {
     "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
-    "where": "src/session-store.ts:115:18 { tracker.observe(entry.expiresAt); } -> {}"
+    "where": "src/session-store.ts:126:18 { tracker.observe(entry.expiresAt); } -> {}"
   },
   "1m6e0jn2vni": {
     "reason": "等価: 到達不能な分岐、または追加のstat・空セグメント検査で同じ結果になるため観測結果は変わらない",
@@ -109,7 +109,7 @@
   },
   "1o9nc6v9s7z": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:283:9 generation < 0 -> generation <= 0"
+    "where": "src/page-cache-store-kv.ts:301:9 generation < 0 -> generation <= 0"
   },
   "1p20w2md52g": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
@@ -125,7 +125,7 @@
   },
   "1q3usdjn5ut": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
-    "where": "src/session-store-sqlite.ts:94:7 tracker.observe(expiresAt); -> ; (mutant 1q3usdjn5ut)"
+    "where": "src/session-store-sqlite.ts:100:7 tracker.observe(expiresAt); -> ; (mutant 1q3usdjn5ut)"
   },
   "1qrcpsqrv65": {
     "reason": "等価: 順序ログの圧縮時期と方法は保持量と性能だけに作用し、追い出し順序と取得結果は変わらない",
@@ -157,7 +157,7 @@
   },
   "1uo0ju5uw2r": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
-    "where": "src/page-cache-store-d1.ts:173:30 { return []; } -> {} (mutant 1uo0ju5uw2r)"
+    "where": "src/page-cache-store-d1.ts:181:30 { return []; } -> {} (mutant 1uo0ju5uw2r)"
   },
   "1v4szi8ft31": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
@@ -165,7 +165,7 @@
   },
   "1vzu7rz7vw9": {
     "reason": "等価: 条件付き更新後の tracker.observe は期限切れ行の sweep 時期にだけ作用し、get の期限判定は sweep に依存しないため、観測できる結果は変わらない（保持量と性能のみ）",
-    "where": "src/session-store.ts:126:7 tracker.observe(expiresAt); -> ;"
+    "where": "src/session-store.ts:140:7 tracker.observe(expiresAt); -> ;"
   },
   "1x8hfjz18mw": {
     "reason": "等価: 空のタグ索引や空タグ配列の共有は保持量だけに作用し、無効化と取得の結果は変わらない",
@@ -177,11 +177,11 @@
   },
   "1y6r0b43jkx": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:268:74 false -> true"
+    "where": "src/page-cache-store-kv.ts:286:74 false -> true"
   },
   "1ya8pwchvgr": {
     "reason": "等価: generation が未保存のとき Number(null) は 0 で整数かつ非負のため、早期 return を外しても同じ 0 を返す",
-    "where": "src/page-cache-store-kv.ts:45:23 { return 0; } -> {}"
+    "where": "src/page-cache-store-kv.ts:48:23 { return 0; } -> {}"
   },
   "1z7hdxe2n7k": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
@@ -193,7 +193,7 @@
   },
   "20pbr6472lz": {
     "reason": "等価: tags が空のとき早期 return を外しても空の batch 結果を空配列へ写すだけで、返る世代列は同じである（余分な batch のみ）",
-    "where": "src/page-cache-store-d1.ts:173:11 tags.length === 0 -> false (mutant 20pbr6472lz)"
+    "where": "src/page-cache-store-d1.ts:181:11 tags.length === 0 -> false (mutant 20pbr6472lz)"
   },
   "224sorrmvqt": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
@@ -201,7 +201,7 @@
   },
   "22gzf1f8j3s": {
     "reason": "等価: 非文字列 data の早期削除を消しても、直後の JSON.parse が失敗して catch 側で同じ行を削除し undefined を返すため観測結果は変わらない",
-    "where": "src/session-store-sqlite.ts:41:7 driver.close(); -> ;"
+    "where": "src/session-store-sqlite.ts:46:7 driver.close(); -> ;"
   },
   "22x78o4u44p": {
     "reason": "等価: 合計バイト数の条件が成り立てば bytes は上限以下であり、bytes 側の条件は冗長である。bytes が上限を超える場合は合計条件が必ず偽になり高速経路に入らない",
@@ -225,15 +225,15 @@
   },
   "25j15hkzs9z": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
-    "where": "src/page-cache-store-d1.ts:163:15 due -> true"
+    "where": "src/page-cache-store-d1.ts:171:15 due -> true"
   },
   "27fcozktjr": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
-    "where": "src/session-store-sqlite.ts:73:16 { tracker.reset(nextEarliest); } -> {}"
+    "where": "src/session-store-sqlite.ts:78:16 { tracker.reset(nextEarliest); } -> {} (mutant 27fcozktjr)"
   },
   "28rquiu2i65": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
-    "where": "src/page-cache-store-sqlite.ts:136:9 tracker.reset(nextEarliest); -> ;"
+    "where": "src/page-cache-store-sqlite.ts:142:9 tracker.reset(nextEarliest); -> ;"
   },
   "2cf2zvpsik2": {
     "reason": "等価: 到達不能な分岐、または追加のstat・空セグメント検査で同じ結果になるため観測結果は変わらない",
@@ -241,11 +241,11 @@
   },
   "2d77nza082u": {
     "reason": "等価: tags が空のとき早期 return を外しても空の batch 結果を空配列へ写すだけで、返る世代列は同じである（余分な batch のみ）",
-    "where": "src/page-cache-store-d1.ts:173:30 { return []; } -> {} (mutant 2d77nza082u)"
+    "where": "src/page-cache-store-d1.ts:181:30 { return []; } -> {} (mutant 2d77nza082u)"
   },
   "2ew1cn34cf8": {
     "reason": "等価: generation が未保存のとき Number(null) は 0 で整数かつ非負のため、早期 return を外しても同じ 0 を返す",
-    "where": "src/page-cache-store-kv.ts:45:9 raw === null -> false"
+    "where": "src/page-cache-store-kv.ts:48:9 raw === null -> false"
   },
   "2fmarx7nq9r": {
     "reason": "等価: 空のタグ索引や空タグ配列の共有は保持量だけに作用し、無効化と取得の結果は変わらない",
@@ -253,7 +253,7 @@
   },
   "2fpzza1gysq": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:45:21 { return 0; } -> {}"
+    "where": "src/page-cache-store-kv.ts:48:21 { return 0; } -> {}"
   },
   "2gl5u588hhg": {
     "reason": "等価: tags が空のとき共有の空配列の代わりに空配列を複写しても、索引と失効の結果は同じである",
@@ -269,7 +269,7 @@
   },
   "3vrieu3wx4": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:58:21 { return tagGenerationValue(epoch, 0); } -> {}"
+    "where": "src/page-cache-store-kv.ts:61:21 { return tagGenerationValue(epoch, 0); } -> {}"
   },
   "4gqkcxavhy": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
@@ -289,7 +289,7 @@
   },
   "63wu3o5dv5": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
-    "where": "src/page-cache-store-d1.ts:173:11 tags.length === 0 -> false (mutant 63wu3o5dv5)"
+    "where": "src/page-cache-store-d1.ts:181:11 tags.length === 0 -> false (mutant 63wu3o5dv5)"
   },
   "6qe0353dac": {
     "reason": "等価: 到達不能な分岐、または追加のstat・空セグメント検査で同じ結果になるため観測結果は変わらない",
@@ -309,7 +309,7 @@
   },
   "a3uyppvofp": {
     "reason": "等価: メモリストアの sweep は期限切れエントリの回収と追跡の更新のみで、get が期限切れを常に判定するため、sweep の実行頻度や回収の有無は観測できる結果を変えない（保持量と性能のみ）",
-    "where": "src/session-store.ts:110:11 tracker.isDue(now) -> true"
+    "where": "src/session-store.ts:121:11 tracker.isDue(now) -> true"
   },
   "a605kr0sbd": {
     "reason": "等価: 高速経路の条件が厳しくなる側の変異は汎用経路に落とすだけで、保存・追い出し・会計の結果は同じである（性能のみ）",
@@ -317,7 +317,7 @@
   },
   "bwquhzimsk": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:58:7 raw === null -> false"
+    "where": "src/page-cache-store-kv.ts:61:7 raw === null -> false"
   },
   "foopoml5tv": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
@@ -333,7 +333,7 @@
   },
   "gft8qevsp2": {
     "reason": "等価: sweep 前の tracker.reset を消しても earliest は過去の値のまま残り、次回も sweep が走るだけである。get の期限判定は sweep に依存しないため観測結果は変わらない",
-    "where": "src/session-store.ts:111:9 tracker.reset(null); -> ;"
+    "where": "src/session-store.ts:122:9 tracker.reset(null); -> ;"
   },
   "hjgq6qvsru": {
     "reason": "等価: 空のタグ索引や空タグ配列の共有は保持量だけに作用し、無効化と取得の結果は変わらない",
@@ -345,7 +345,7 @@
   },
   "jlp9wj2dl5": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:45:7 raw === null -> false"
+    "where": "src/page-cache-store-kv.ts:48:7 raw === null -> false"
   },
   "k8rmxajpah": {
     "reason": "等価: 高速経路の条件が厳しくなる側の変異は汎用経路に落とすだけで、保存・追い出し・会計の結果は同じである（性能のみ）",
@@ -357,7 +357,7 @@
   },
   "n0nb5feup1": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
-    "where": "src/session-store-d1.ts:87:7 tracker.observe(expiresAt); -> ;"
+    "where": "src/session-store-d1.ts:95:7 tracker.observe(expiresAt); -> ;"
   },
   "oxdh6n6s0m": {
     "reason": "等価: 順序ログの圧縮時期と方法は保持量と性能だけに作用し、追い出し順序と取得結果は変わらない",
@@ -381,7 +381,7 @@
   },
   "tpmuqnm08m": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:283:9 generation < 0 -> false"
+    "where": "src/page-cache-store-kv.ts:301:9 generation < 0 -> false"
   },
   "tr0gds7ydg": {
     "reason": "等価: trackerによるsweep時期の管理は保持量と性能だけに作用し、期限判定はsweepに依存しないため観測結果は変わらない",
@@ -389,7 +389,7 @@
   },
   "u8bpdib4k9": {
     "reason": "等価: nullの数値化、直列化されないlegacyフラグ、epoch検査に包含される負数検査など、観測結果が変わらない",
-    "where": "src/page-cache-store-kv.ts:308:11 { return undefined; } -> {}"
+    "where": "src/page-cache-store-kv.ts:326:11 { return undefined; } -> {}"
   },
   "unibqbbn0v": {
     "reason": "等価: 順序ログの圧縮時期と方法は保持量と性能だけに作用し、追い出し順序と取得結果は変わらない",
@@ -401,7 +401,7 @@
   },
   "vgiin8ri8i": {
     "reason": "等価: catch ブロックを空にしても暗黙に undefined が返り、明示的な return undefined と同じ結果になる",
-    "where": "src/session-store.ts:99:11 { return undefined; } -> {}"
+    "where": "src/session-store.ts:102:11 { return undefined; } -> {}"
   },
   "vka6xto5pd": {
     "reason": "等価: 順序ログの圧縮時期と方法は保持量と性能だけに作用し、追い出し順序と取得結果は変わらない",

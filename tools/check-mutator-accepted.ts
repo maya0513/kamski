@@ -99,6 +99,74 @@ function changedFilesSince(ref: string): Set<string> {
   return new Set(output.split("\n").filter((line) => line !== ""));
 }
 
+function checkRecord(problems: string[]): void {
+  const recordPath = join(root, "mutator.record.json");
+  if (!existsSync(recordPath)) {
+    problems.push(
+      "mutator.record.json is missing: run mutation testing through tools/run-mutator.ts",
+    );
+    return;
+  }
+  const record = JSON.parse(readFileSync(recordPath, "utf8")) as {
+    packages?: Record<string, Record<string, unknown>>;
+  };
+  if (typeof record.packages !== "object" || record.packages === null) {
+    problems.push("mutator.record.json: packages must be an object");
+    return;
+  }
+  for (const [name, entry] of Object.entries(record.packages)) {
+    const label = `mutator.record.json ${name}`;
+    const acceptedPath = join(packagesDir, name, "mutator.accepted.json");
+    if (!existsSync(acceptedPath)) {
+      problems.push(`${label}: packages/${name} has no mutator.accepted.json`);
+      continue;
+    }
+    const acceptedCount = Object.keys(
+      JSON.parse(readFileSync(acceptedPath, "utf8")) as Record<string, unknown>,
+    ).length;
+    if (entry.acceptedRecords !== acceptedCount) {
+      problems.push(
+        `${label}: acceptedRecords is ${String(entry.acceptedRecords)} but mutator.accepted.json holds ${acceptedCount}: re-run through tools/run-mutator.ts to record the current state`,
+      );
+    }
+    const counts = entry.counts as Record<string, unknown> | undefined;
+    if (typeof counts !== "object" || counts === null) {
+      problems.push(`${label}: counts must be an object`);
+      continue;
+    }
+    for (const [status, count] of Object.entries(counts)) {
+      if (!Number.isInteger(count) || (count as number) < 0) {
+        problems.push(`${label}: counts.${status} must be a non-negative integer`);
+      }
+    }
+    const killed = Number(counts.Killed ?? 0);
+    const survived = Number(counts.Survived ?? 0);
+    const timeout = Number(counts.Timeout ?? 0);
+    const expectedRaw = killed + survived === 0 ? null : killed / (killed + survived);
+    const expectedScore =
+      killed + survived + timeout === 0 ? null : (killed + timeout) / (killed + survived + timeout);
+    const close = (actual: unknown, expected: number | null): boolean =>
+      expected === null
+        ? actual === null
+        : typeof actual === "number" && Math.abs(actual - expected) < 1e-12;
+    if (!close(entry.rawKillRate, expectedRaw)) {
+      problems.push(`${label}: rawKillRate does not match Killed/(Killed+Survived) from counts`);
+    }
+    if (!close(entry.score, expectedScore)) {
+      problems.push(
+        `${label}: score does not match (Killed+Timeout)/(Killed+Survived+Timeout) from counts`,
+      );
+    }
+    if (
+      typeof entry.recordedAt !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/u.test(entry.recordedAt) ||
+      entry.recordedAt > new Date().toISOString().slice(0, 10)
+    ) {
+      problems.push(`${label}: recordedAt is not a past ISO date`);
+    }
+  }
+}
+
 function main(): number {
   const args = process.argv.slice(2);
   const sinceIndex = args.indexOf("--since");
@@ -113,6 +181,7 @@ function main(): number {
   let moved = 0;
   const changed = since === undefined ? new Set<string>() : changedFilesSince(since);
   const problems: string[] = [];
+  checkRecord(problems);
   const reviewQueue: string[] = [];
   let total = 0;
   for (const name of readdirSync(packagesDir).sort()) {

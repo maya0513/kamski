@@ -14,7 +14,8 @@
     "perf:browser": "node tools/perf/browser.ts",
     "perf:http": "node tools/perf/http.ts",
     "perf:build": "node tools/perf/build.ts",
-    "perf:bundle": "node tools/perf/bundle.ts"
+    "perf:bundle": "node tools/perf/bundle.ts",
+    "mutator": "node tools/run-mutator.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
