@@ -1,7 +1,7 @@
 import type { HydrateTrigger } from "../render/island-trigger.ts";
 
 interface IdleDeadlineHost {
-  requestIdleCallback?(callback: () => void): number;
+  requestIdleCallback?(callback: () => void, options: { timeout: number }): number;
 }
 
 export function scheduleHydration(trigger: HydrateTrigger, el: Element, task: () => void): void {
@@ -17,7 +17,7 @@ export function scheduleHydration(trigger: HydrateTrigger, el: Element, task: ()
     if (host.requestIdleCallback === undefined) {
       setTimeout(task, 200);
     } else {
-      host.requestIdleCallback(task);
+      host.requestIdleCallback(task, { timeout: 2000 });
     }
     return;
   }

@@ -72,7 +72,7 @@ describe("scheduleHydration", () => {
     vi.stubGlobal("requestIdleCallback", ric);
     const task = vi.fn();
     scheduleHydration("idle", document.body, task);
-    expect(ric).toHaveBeenCalled();
+    expect(ric).toHaveBeenCalledWith(task, { timeout: 2000 });
     expect(task).toHaveBeenCalled();
     vi.unstubAllGlobals();
   });

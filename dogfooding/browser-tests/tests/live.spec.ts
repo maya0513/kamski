@@ -2,7 +2,12 @@ import { expect, test } from "@playwright/test";
 import { origins } from "./support.ts";
 
 test("live board feed receives SSE updates and rewrites the DOM", async ({ page }) => {
+  const connected = page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/board/events") && response.status() === 200,
+  );
   await page.goto(`${origins.live}/`, { waitUntil: "domcontentloaded" });
+  await connected;
   const feed = page.locator("section", {
     has: page.getByRole("heading", { name: "Board updates, as they happen" }),
   });
@@ -58,7 +63,12 @@ test("live page runs its nonce scripts without CSP violations", async ({ page })
   page.on("pageerror", (error) => {
     violations.push(error.message);
   });
+  const connected = page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/board/events") && response.status() === 200,
+  );
   const response = await page.goto(`${origins.live}/`, { waitUntil: "domcontentloaded" });
+  await connected;
   await expect(page.getByRole("heading", { name: "Crew on site" })).toBeVisible();
   await expect(page.getByText(/open tasks across the site/)).toBeVisible({ timeout: 15_000 });
   expect(violations).toEqual([]);
