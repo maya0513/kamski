@@ -23,6 +23,10 @@
     "reason": "等価: index が length の位置に own property は存在し得ないため、<= でも追加の要素は符号化されない",
     "where": "src/serializer.ts:114:23 index < value.length -> index <= value.length"
   },
+  "17sjhuqffne": {
+    "reason": "管理対象ヘッダー集合は決定的に再計算できるためキャッシュ判定は等価",
+    "where": "src/routing/security-headers.ts:212:7 managed === undefined -> true"
+  },
   "18fmg2f1e0m": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
     "where": "src/render/markdown.ts:45:54 a[1].order - b[1].order -> a[1].order + b[1].order"
@@ -79,10 +83,6 @@
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
     "where": "src/routing/security-headers.ts:184:7 headerPatternCache.size >= 128 -> false"
   },
-  "1h138zejtab": {
-    "reason": "等価: ルート表は固定であり、router は決定的に再計算できるためキャッシュの有無は観測できない",
-    "where": "src/client/route-table.ts:30:5 routerByRoutes.set(routes, router); -> ;"
-  },
   "1ix4al0r6d7": {
     "reason": "等価: vary が無い場合、キー組み立てを続けても base のまま変わらない",
     "where": "src/routing/page-cache.ts:8:83 { return base; } -> {}"
@@ -115,6 +115,10 @@
     "reason": "等価: parts が1件以下のとき bySecondSegment の参照キーは undefined で一致する候補は無く、fallback の走査結果は同じである",
     "where": "src/routing/router.ts:234:7 parts.length < 2 -> false"
   },
+  "1qthcq00um2": {
+    "reason": "疎配列の穴はどちらの形式でもnullとして復元されるため等価",
+    "where": "src/serializer.ts:61:11 !(index in current) -> false"
+  },
   "1rea08yvib8": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は保持量だけに作用し、返る html は変わらない",
     "where": "src/render/markdown.ts:87:29 { const order = nextOrder; nextOrder += 1; cached.order = o… -> {}"
@@ -126,6 +130,10 @@
   "1td6gy4u133": {
     "reason": "等価: toSorted の比較順序では x.pattern > y.pattern の分岐に依存せず、逆順・重複入力でも同じ並びになることを確認した",
     "where": "src/routing/router.ts:302:30 { return 1; } -> {}"
+  },
+  "1ves7tx3zbe": {
+    "reason": "レンダーキャッシュの順序管理用配列への初期要素追加は観測可能な結果を変えない",
+    "where": "src/render/markdown.ts:24:27 [] -> [\"Stryker was here!\"]"
   },
   "1xf1xyo8po3": {
     "reason": "等価: 引用符付き属性値の代替が壊れても引用符なし代替が値全体に一致するため、on* 属性は同じく除去される",
@@ -146,6 +154,10 @@
   "20h7lw8xyo1": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
     "where": "src/render/markdown.ts:91:5 recordOrder(body, order); -> ;"
+  },
+  "20mw0aftub3": {
+    "reason": "未登録パスの再保存では削除とバイト数調整が無変更になるため等価",
+    "where": "src/server/static-files.ts:106:9 previous !== undefined -> true"
   },
   "21ikil63s9e": {
     "reason": "等価: 候補が1つだけの場合、残り候補の走査を続けても空集合の結果は null で同じ",
@@ -239,6 +251,10 @@
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
     "where": "src/render/markdown.ts:49:14 orderHead >= 1024 -> orderHead < 1024"
   },
+  "cg6ks0q9rt": {
+    "reason": "禁止文字が無い場合も全体置換は無変更のため高速路の判定は等価",
+    "where": "src/escape.ts:17:19 XML_FORBIDDEN.test(text) -> true"
+  },
   "ekkojx2qup": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
     "where": "src/render/markdown.ts:44:7 orderKeys.length > 8192 -> true"
@@ -267,6 +283,10 @@
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
     "where": "src/render/markdown.ts:49:14 orderHead >= 1024 && orderHead * 2 >= orderKeys.length -> false"
   },
+  "mw191rm22c": {
+    "reason": "パラメータ区間を含むパターンは静的区間だけの正規パスと一致し得ないため等価",
+    "where": "src/routing/router.ts:218:14 { allStatic = false; } -> {}"
+  },
   "n1ajsl2nxe": {
     "reason": "等価: レイアウト深さのキャッシュは再計算しても同じ順序になるため、観測できる差は計算量だけ",
     "where": "src/routing/router.ts:386:5 layoutDepthCache.set(layoutPatterns, sorted); -> ;"
@@ -278,6 +298,10 @@
   "owt1lbidgg": {
     "reason": "等価: 宣言が空、または継承したキーしか持たない場合、宣言経路でも全ディレクティブが既定値で組み立てられ、既定ポリシーと同じ文字列になるため、空判定の変異は観測できない",
     "where": "src/routing/csp.ts:156:10 true -> false"
+  },
+  "py31qjynsp": {
+    "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
+    "where": "src/render/markdown.ts:11:3 /<(?:script|style|iframe|object|embed|form|base|meta|link|i… -> /<(?:script|style|iframe|object|embed|form|base|meta|link|i…"
   },
   "rbud7p8m6n": {
     "reason": "等価: 空の sources は appendDirective が part 空としてそのまま返すため、ガードの有無は生成ポリシーを変えない",
