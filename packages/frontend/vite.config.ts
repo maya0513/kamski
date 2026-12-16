@@ -50,8 +50,8 @@ export default defineConfig({
       },
     },
     {
-      // Route params reject control characters, so the matcher names that range directly.
-      files: ["src/routing/router.ts"],
+      // Route params and xml output reject control characters, so the matchers name that range directly.
+      files: ["src/escape.ts", "src/routing/router.ts"],
       rules: {
         "no-control-regex": "off",
         "typescript/no-unsafe-type-assertion": "off",
@@ -123,7 +123,7 @@ export default defineConfig({
     },
     {
       // 長さを確認済みのセグメントと索引済み候補への添字アクセスが境界に要る。
-      files: ["src/routing/router.ts"],
+      files: ["src/escape.ts", "src/routing/router.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
