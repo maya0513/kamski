@@ -209,15 +209,12 @@ describe("search phrase ranking", () => {
       "b",
       "a",
     ]);
-    expect(
-      Object.hasOwn(
-        assertCollectionDefinition("collection", {
-          dir: "x",
-          schema: v.object({}),
-          type: "data",
-        }),
-        "search",
-      ),
-    ).toBe(false);
+    const schema = v.object({});
+    const definition = assertCollectionDefinition("collection", {
+      dir: "x",
+      schema,
+      type: "data",
+    });
+    expect(Object.hasOwn(definition, "search")).toBe(false);
   });
 });

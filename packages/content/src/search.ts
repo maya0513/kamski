@@ -69,9 +69,9 @@ export function searchEntries<Entry extends SearchableEntry>(
     let score = 0;
     let phraseMatch = single;
     const matched = single ? null : new Set<string>();
-    for (let index = 0; index < fields.length; index += 1) {
+    for (const [index, field] of fields.entries()) {
       const weight = fields.length - index;
-      const text = normalizedFieldText(entry, fields[index] as string);
+      const text = normalizedFieldText(entry, field);
       if (!single && text.includes(phrase)) {
         phraseMatch = true;
       }
@@ -89,7 +89,7 @@ export function searchEntries<Entry extends SearchableEntry>(
     if (score > 0) {
       results.push({
         entry,
-        matchedTerms: single ? 1 : (matched as Set<string>).size,
+        matchedTerms: matched === null ? 1 : matched.size,
         phraseMatch,
         score,
       });

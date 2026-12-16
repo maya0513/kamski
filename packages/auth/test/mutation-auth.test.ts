@@ -64,11 +64,9 @@ describe("auth state encoding", () => {
 
 describe("cbor integers", () => {
   it("decodes 32-bit arguments and nested maps exactly", () => {
-    expect(decodeCbor(new Uint8Array([0x1a, 0x01, 0x02, 0x03, 0x04])).value).toBe(16_909_060);
-    expect(decodeCbor(new Uint8Array([0xa1, 0x61, 0x61, 0x81, 0x01])).value).toEqual(
-      new Map([["a", [1]]]),
-    );
-    expect(() => decodeCbor(new Uint8Array([0xf7]))).toThrow("CBOR major type 7");
+    expect(decodeCbor(new Uint8Array([26, 1, 2, 3, 4])).value).toBe(16_909_060);
+    expect(decodeCbor(new Uint8Array([161, 97, 97, 129, 1])).value).toEqual(new Map([["a", [1]]]));
+    expect(() => decodeCbor(new Uint8Array([247]))).toThrow("CBOR major type 7");
     expect(() =>
       decodeCbor(new Uint8Array([...Array.from({ length: 65 }, () => 161), 1, 2])),
     ).toThrow("maximum depth");
