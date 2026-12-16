@@ -3,26 +3,13 @@ import { v } from "@kamski-js/validation";
 import type { OrderLine } from "../server/data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import { csrfRequirement, sessionRequirement } from "../server/auth.ts";
-import { cartItemSchema, couponErrorStatus } from "./cart-quote.ts";
+import { cartErrors, cartItemSchema, couponErrorStatus } from "./cart-quote.ts";
 import { orderOutput } from "./orders.ts";
 
 export default defineEndpoint(
   {
     auth: { requires: [sessionRequirement, csrfRequirement] },
-    errors: {
-      400: v.object({
-        error: v.union([
-          v.literal("unknown_product"),
-          v.literal("unknown_coupon"),
-          v.literal("coupon_minimum"),
-        ]),
-        slug: v.optional(v.string()),
-      }),
-      409: v.object({
-        error: v.union([v.literal("insufficient_stock"), v.literal("coupon_exhausted")]),
-        slug: v.optional(v.string()),
-      }),
-    },
+    errors: cartErrors,
     input: {
       body: v.object({
         address: v.string({ minLength: 1 }),

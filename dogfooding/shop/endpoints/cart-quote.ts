@@ -15,6 +15,19 @@ export const quoteLineOutput = v.object({
   unitPrice: v.number(),
 });
 
+export const cartErrors = {
+  400: v.union([
+    v.object({ error: v.literal("unknown_product"), slug: v.string() }),
+    v.object({
+      error: v.union([v.literal("unknown_coupon"), v.literal("coupon_minimum")]),
+    }),
+  ]),
+  409: v.union([
+    v.object({ error: v.literal("insufficient_stock"), slug: v.string() }),
+    v.object({ error: v.literal("coupon_exhausted") }),
+  ]),
+};
+
 export function couponErrorStatus(error: string): number {
   return error === "coupon_exhausted" ? 409 : 400;
 }
@@ -22,20 +35,7 @@ export function couponErrorStatus(error: string): number {
 export default defineEndpoint(
   {
     auth: "public",
-    errors: {
-      400: v.object({
-        error: v.union([
-          v.literal("unknown_product"),
-          v.literal("unknown_coupon"),
-          v.literal("coupon_minimum"),
-        ]),
-        slug: v.optional(v.string()),
-      }),
-      409: v.object({
-        error: v.union([v.literal("insufficient_stock"), v.literal("coupon_exhausted")]),
-        slug: v.optional(v.string()),
-      }),
-    },
+    errors: cartErrors,
     input: {
       body: v.object({
         couponCode: v.optional(v.string({ minLength: 1 })),

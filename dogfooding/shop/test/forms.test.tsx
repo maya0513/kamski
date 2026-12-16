@@ -67,7 +67,21 @@ describe("Cart island", () => {
     seedCart([{ qty: 1, slug: "invisible-ink" }]);
     const { container } = mount(<Cart />);
     await flush();
-    expect(container.textContent).toContain("Could not price the cart.");
+    expect(container.textContent).toContain("invisible-ink is no longer available.");
+    expect(container.textContent).toContain("Remove");
+  });
+
+  it("names the over-stock item and lets the quantity come back down", async () => {
+    const app = makeApp();
+    installFetch(app);
+    seedCart([{ qty: 6, slug: "brass-lamp" }]);
+    const { container } = mount(<Cart />);
+    await flush();
+    expect(container.textContent).toContain("Not enough stock for brass-lamp.");
+    expect(container.textContent).not.toContain("Total:");
+    buttonByText(container, "−").click();
+    await flush();
+    expect(container.textContent).toContain("Total: ¥36000");
   });
 
   it("adjusts quantities and removes lines", async () => {

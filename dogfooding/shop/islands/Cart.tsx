@@ -36,8 +36,25 @@ export function Cart() {
       });
       setQuote(result);
       setQuoteError("");
-    } catch {
-      setQuoteError("Could not price the cart. Please reload and try again.");
+    } catch (error) {
+      setQuote(null);
+      const client = apiClient();
+      if (client.isDeclaredError("POST /api/cart/quote", error)) {
+        const body = error.body;
+        if (body.error === "insufficient_stock") {
+          setQuoteError(`Not enough stock for ${body.slug}. Reduce the quantity and try again.`);
+        } else if (body.error === "unknown_product") {
+          setQuoteError(`${body.slug} is no longer available. Remove it from the cart.`);
+        } else if (body.error === "unknown_coupon") {
+          setQuoteError("That coupon code is not recognised.");
+        } else if (body.error === "coupon_minimum") {
+          setQuoteError("The cart total is below the minimum for that coupon.");
+        } else {
+          setQuoteError("That coupon has been used up.");
+        }
+      } else {
+        setQuoteError("Could not price the cart. Please reload and try again.");
+      }
     }
   };
 
@@ -86,8 +103,27 @@ export function Cart() {
           Order {placed.id} placed. Total: ¥{placed.total}. Thank you!
         </p>
       ) : null}
-      {quote === null ? <p>Pricing your cart…</p> : null}
+      {quote === null && quoteError === "" ? <p>Pricing your cart…</p> : null}
       {quoteError !== "" ? <p role="alert">{quoteError}</p> : null}
+      {quote === null && quoteError !== "" && cartLines.value.length > 0 ? (
+        <ul>
+          {cartLines.value.map((line) => (
+            <li key={line.slug}>
+              {line.slug}{" "}
+              <button type="button" onClick={() => changeQty(line.slug, line.qty - 1)}>
+                −
+              </button>{" "}
+              {line.qty}{" "}
+              <button type="button" onClick={() => changeQty(line.slug, line.qty + 1)}>
+                +
+              </button>{" "}
+              <button type="button" onClick={() => changeQty(line.slug, 0)}>
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {quote !== null && quote.lines.length === 0 ? <p>Your cart is empty.</p> : null}
       {quote !== null && quote.lines.length > 0 ? (
         <>
