@@ -44,6 +44,10 @@ describe("triggers", () => {
     expect(parseTrigger("visible")).toBe("visible");
     expect(parseTrigger("none")).toBe("none");
     expect(parseTrigger("media:(hover)")).toEqual({ media: "(hover)" });
+    expect(triggerToString({ idle: { timeoutMs: 350 } })).toBe("idle:350");
+    expect(parseTrigger("idle:350")).toEqual({ idle: { timeoutMs: 350 } });
+    expect(() => parseTrigger("idle:0")).toThrow("unknown hydrate trigger");
+    expect(() => parseTrigger("idle:soon")).toThrow("unknown hydrate trigger");
     expect(() => parseTrigger("whenever")).toThrow("unknown hydrate trigger");
   });
 });

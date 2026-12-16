@@ -76,6 +76,18 @@ describe("scheduleHydration", () => {
     expect(task).toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
+  it("uses the declared idle timeout when one is declared", () => {
+    const ric = vi.fn((cb: () => void) => {
+      cb();
+      return 1;
+    });
+    vi.stubGlobal("requestIdleCallback", ric);
+    const task = vi.fn();
+    scheduleHydration({ idle: { timeoutMs: 350 } }, document.body, task);
+    expect(ric).toHaveBeenCalledWith(task, { timeout: 350 });
+    expect(task).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
   it("falls back to a timer for idle when requestIdleCallback is missing", () => {
     vi.useFakeTimers();
     const task = vi.fn();
@@ -140,7 +152,7 @@ describe("mountIslands diagnostics", () => {
     );
     expect((error as Error).cause).toBeInstanceOf(Error);
     expect(((error as Error).cause as Error).message).toBe(
-      'unknown hydrate trigger "whenever": known triggers are load, idle, visible, only, none, and media:<query>',
+      'unknown hydrate trigger "whenever": known triggers are load, idle, visible, only, none, media:<query>, and idle:<timeoutMs>',
     );
   });
 
