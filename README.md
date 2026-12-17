@@ -1,6 +1,6 @@
 # kamski
 
-[日本語](README.ja.md)
+English | [日本語](README.ja.md)
 
 kamski is a full-stack web framework built around declarations. Pages declare how they render and how navigation reaches them, and APIs declare their input, output, and authentication. The frontend and backend work together in one app, and each side also works on its own.
 
