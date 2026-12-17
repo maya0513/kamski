@@ -5,11 +5,10 @@ import type { LayoutProps } from "../src/routing/manifest.ts";
 import { renderPage } from "../src/render/render.ts";
 import { Slot, composePage, layoutElement } from "../src/render/slot.ts";
 
-class ClassPage extends Component<Record<string, unknown>> {
-  public override render(): ComponentChildren {
-    return h("p", null, "body");
-  }
+function ClassPage(): ComponentChildren {
+  return h("p", null, "body");
 }
+Object.setPrototypeOf(ClassPage.prototype, Component.prototype);
 
 function text(node: ComponentChildren): string {
   return renderToString(h(Fragment, null, node));

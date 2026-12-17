@@ -32,11 +32,11 @@ describe("deepFreezePlain", () => {
     expect(Object.isFrozen(value)).toBe(true);
   });
 
-  it("passes class instances and primitives through untouched", () => {
-    class Store extends Array<{ count: number }> {
-      state = { count: 0 };
-    }
-    const store = new Store();
+  it("passes custom-prototype values and primitives through untouched", () => {
+    const store = Object.assign([], { state: { count: 0 } }) as { count: number }[] & {
+      state: { count: number };
+    };
+    Object.setPrototypeOf(store, { custom: true });
     const list = store;
     list.push({ count: 0 });
     const value = { list, store, when: new Date(0), fn: () => 1 };

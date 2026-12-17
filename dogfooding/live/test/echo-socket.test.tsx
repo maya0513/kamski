@@ -9,36 +9,41 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-class FakeWebSocket {
-  public static instances: FakeWebSocket[] = [];
-  public closed = false;
-  public sent: string[] = [];
-  private readonly listeners = new Map<string, ((event: { data?: unknown }) => void)[]>();
+interface FakeWebSocket {
+  addEventListener(type: string, listener: (event: { data?: unknown }) => void): void;
+  close(): void;
+  closed: boolean;
+  emit(data: string): void;
+  send(text: string): void;
+  sent: string[];
+  url: string;
+}
 
-  public constructor(public readonly url: string) {
-    FakeWebSocket.instances.push(this);
-  }
+const fakeWebSockets: FakeWebSocket[] = [];
 
-  public addEventListener(
-    type: string,
-    listener: (event: { data?: unknown }) => void,
-  ): void {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-  }
-
-  public send(text: string): void {
-    this.sent.push(text);
-  }
-
-  public close(): void {
-    this.closed = true;
-  }
-
-  public emit(data: string): void {
-    for (const listener of this.listeners.get("message") ?? []) {
-      listener({ data });
-    }
-  }
+function FakeWebSocket(url: string): FakeWebSocket {
+  const listeners = new Map<string, ((event: { data?: unknown }) => void)[]>();
+  const socket: FakeWebSocket = {
+    closed: false,
+    sent: [],
+    url,
+    addEventListener(type, listener): void {
+      listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+    },
+    send(text): void {
+      socket.sent.push(text);
+    },
+    close(): void {
+      socket.closed = true;
+    },
+    emit(data): void {
+      for (const listener of listeners.get("message") ?? []) {
+        listener({ data });
+      }
+    },
+  };
+  fakeWebSockets.push(socket);
+  return socket;
 }
 
 describe("echo socket", () => {
@@ -75,11 +80,11 @@ describe("echo socket", () => {
   });
 
   it("renders messages and sends the draft from the island", async () => {
-    FakeWebSocket.instances = [];
+    fakeWebSockets.length = 0;
     vi.stubGlobal("WebSocket", FakeWebSocket);
     const { container, unmount } = mount(<EchoSocket />);
     await flush();
-    const socket = FakeWebSocket.instances[0];
+    const socket = fakeWebSockets[0];
     if (socket === undefined) {
       throw new Error("socket missing");
     }

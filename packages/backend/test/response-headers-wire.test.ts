@@ -41,14 +41,13 @@ describe("socket upgrade headers on the wire", () => {
       return { 0: serverSocket, 1: serverSocket };
     };
     let captured: { headers?: Headers; status?: number } | undefined;
-    class CapturingResponse extends (previousResponse as typeof Response) {
-      public constructor(body?: BodyInit | null, init?: ResponseInit) {
-        if (init?.status === 101) {
-          captured = init as { headers?: Headers; status?: number };
-          throw new Error("captured");
-        }
-        super(body, init);
+    function CapturingResponse(body?: BodyInit | null, init?: ResponseInit): Response {
+      if (init?.status === 101) {
+        captured = init as { headers?: Headers; status?: number };
+        throw new Error("captured");
       }
+      const PreviousResponse = previousResponse as typeof Response;
+      return new PreviousResponse(body, init);
     }
     globals.Response = CapturingResponse;
     try {

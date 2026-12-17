@@ -109,13 +109,11 @@ describe("serialize/deserialize roundtrip", () => {
 });
 
 describe("serialize errors", () => {
-  it("rejects functions, symbols and class instances", () => {
+  it("rejects functions, symbols and custom-prototype objects", () => {
     expect(() => serialize(() => 1)).toThrow("a function is not serializable");
     expect(() => serialize(Symbol("s"))).toThrow("a symbol is not serializable");
-    class Foo {
-      x = 1;
-    }
-    expect(() => serialize(new Foo())).toThrow("not serializable");
+    const foo = Object.assign(Object.create({ custom: true }) as object, { x: 1 });
+    expect(() => serialize(foo)).toThrow("not serializable");
   });
   it("enforces max depth on encode and decode", () => {
     const deep: Record<string, unknown> = {};

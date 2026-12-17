@@ -15,53 +15,56 @@ import { makeClient as makeLooseClient, type LooseClient } from "./api-client-he
 
 type Listener = (event: MessageEvent<string>) => void;
 
-class FakeEventSource implements ApiEventSource {
-  public static instances: FakeEventSource[] = [];
+interface FakeEventSourceInstance extends ApiEventSource {
+  closed: boolean;
+  emit(type: string, data: string): void;
+  fail(): void;
+  listenerCount(type: string): number;
+  url: string;
+}
 
-  public closed = false;
+const fakeEventSources: FakeEventSourceInstance[] = [];
 
-  public readonly url: string;
+function createFakeEventSource(url: string): FakeEventSourceInstance {
+  const listeners = new Map<string, Listener[]>();
+  const source: FakeEventSourceInstance = {
+    closed: false,
+    url,
+    addEventListener(type: string, listener: Listener): void {
+      const existing = listeners.get(type) ?? [];
+      existing.push(listener);
+      listeners.set(type, existing);
+    },
+    removeEventListener(type: string, listener: Listener): void {
+      const existing = listeners.get(type) ?? [];
+      listeners.set(
+        type,
+        existing.filter((candidate) => candidate !== listener),
+      );
+    },
+    close(): void {
+      source.closed = true;
+    },
+    emit(type: string, data: string): void {
+      for (const listener of listeners.get(type) ?? []) {
+        listener(new MessageEvent(type, { data }));
+      }
+    },
+    fail(): void {
+      for (const listener of listeners.get("error") ?? []) {
+        listener(new MessageEvent("error"));
+      }
+    },
+    listenerCount(type: string): number {
+      return listeners.get(type)?.length ?? 0;
+    },
+  };
+  fakeEventSources.push(source);
+  return source;
+}
 
-  private readonly listeners = new Map<string, Listener[]>();
-
-  public constructor(url: string) {
-    this.url = url;
-    FakeEventSource.instances.push(this);
-  }
-
-  public addEventListener(type: string, listener: Listener): void {
-    const existing = this.listeners.get(type) ?? [];
-    existing.push(listener);
-    this.listeners.set(type, existing);
-  }
-
-  public removeEventListener(type: string, listener: Listener): void {
-    const existing = this.listeners.get(type) ?? [];
-    this.listeners.set(
-      type,
-      existing.filter((candidate) => candidate !== listener),
-    );
-  }
-
-  public close(): void {
-    this.closed = true;
-  }
-
-  public emit(type: string, data: string): void {
-    for (const listener of this.listeners.get(type) ?? []) {
-      listener(new MessageEvent(type, { data }));
-    }
-  }
-
-  public fail(): void {
-    for (const listener of this.listeners.get("error") ?? []) {
-      listener(new MessageEvent("error"));
-    }
-  }
-
-  public listenerCount(type: string): number {
-    return this.listeners.get(type)?.length ?? 0;
-  }
+function FakeEventSource(url: string): FakeEventSourceInstance {
+  return createFakeEventSource(url);
 }
 
 const routes: ApiRouteData[] = [
@@ -71,10 +74,10 @@ const routes: ApiRouteData[] = [
 ];
 
 function makeClient(options?: { baseUrl?: string }): LooseClient {
-  FakeEventSource.instances = [];
+  fakeEventSources.length = 0;
   return makeLooseClient(routes, {
     ...options,
-    eventSource: (url) => new FakeEventSource(url),
+    eventSource: (url) => createFakeEventSource(url),
   });
 }
 
@@ -91,7 +94,7 @@ describe("createApiClient subscribe", () => {
         ticks.push(data);
       },
     });
-    const [source] = FakeEventSource.instances;
+    const [source] = fakeEventSources;
     expect(source?.url).toBe("/api/events");
     source?.emit("discovery", JSON.stringify({ find: "a tooth" }));
     source?.emit("tick", "3");
@@ -107,7 +110,7 @@ describe("createApiClient subscribe", () => {
       { discovery: () => undefined },
       { params: { sector: "Sector 7" }, query: { live: 1 } },
     );
-    expect(FakeEventSource.instances[0]?.url).toBe("http://api.example/api/dig/Sector%207?live=1");
+    expect(fakeEventSources[0]?.url).toBe("http://api.example/api/dig/Sector%207?live=1");
   });
 
   it("routes unparseable data to onError and keeps delivering later events", () => {
@@ -122,7 +125,7 @@ describe("createApiClient subscribe", () => {
         errors.push(error);
       },
     });
-    const [source] = FakeEventSource.instances;
+    const [source] = fakeEventSources;
     source?.emit("discovery", "not json");
     source?.emit("discovery", JSON.stringify({ find: "a claw" }));
     expect(errors).toHaveLength(1);
@@ -138,7 +141,7 @@ describe("createApiClient subscribe", () => {
         received.push(data);
       },
     });
-    const [source] = FakeEventSource.instances;
+    const [source] = fakeEventSources;
     source?.emit("discovery", "not json");
     source?.fail();
     source?.emit("discovery", JSON.stringify({ find: "a claw" }));
@@ -153,7 +156,7 @@ describe("createApiClient subscribe", () => {
         errors.push(error);
       },
     });
-    FakeEventSource.instances[0]?.fail();
+    fakeEventSources[0]?.fail();
     expect(errors).toHaveLength(1);
     expect(errors[0]).toBeInstanceOf(MessageEvent);
   });
@@ -167,7 +170,7 @@ describe("createApiClient subscribe", () => {
         received.push(data);
       },
     });
-    const [source] = FakeEventSource.instances;
+    const [source] = fakeEventSources;
     expect(source?.listenerCount("discovery")).toBe(0);
     source?.emit("tick", "1");
     expect(received).toEqual([1]);
@@ -181,7 +184,7 @@ describe("createApiClient subscribe", () => {
         received.push(data);
       },
     });
-    const [source] = FakeEventSource.instances;
+    const [source] = fakeEventSources;
     subscription.close();
     expect(source?.closed).toBe(true);
     expect(source?.listenerCount("discovery")).toBe(0);
@@ -204,12 +207,12 @@ describe("createApiClient subscribe", () => {
   });
 
   it("uses the global EventSource when no factory is given", () => {
-    FakeEventSource.instances = [];
+    fakeEventSources.length = 0;
     vi.stubGlobal("EventSource", FakeEventSource);
     try {
       const client: unknown = createApiClient(routes);
       (client as LooseClient).subscribe("GET /api/events", { discovery: () => undefined });
-      expect(FakeEventSource.instances[0]?.url).toBe("/api/events");
+      expect(fakeEventSources[0]?.url).toBe("/api/events");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -254,7 +257,7 @@ describe("api client sse types", () => {
   it("types subscribe handlers per event name", () => {
     const client: ApiClient<EventsMap> = createApiClient<EventsMap>(
       [{ key: "GET /api/events", method: "GET", path: "/api/events", sse: true }],
-      { eventSource: (url) => new FakeEventSource(url) },
+      { eventSource: (url) => createFakeEventSource(url) },
     );
     client.subscribe("GET /api/events", {
       discovery: (data) => {
@@ -268,8 +271,8 @@ describe("api client sse types", () => {
   });
 });
 
-function lastSource(): FakeEventSource {
-  const source = FakeEventSource.instances.at(-1);
+function lastSource(): FakeEventSourceInstance {
+  const source = fakeEventSources.at(-1);
   if (source === undefined) {
     throw new Error("no event source was opened");
   }

@@ -1,15 +1,11 @@
-import { defineServer } from "@kamski-js/frontend";
-
-class Counter {
-  public count = 0;
-}
+import { defineServer, mutable } from "@kamski-js/frontend";
 
 export interface AppCtx {
-  counter: Counter;
+  counter: { count: number };
 }
 
 export function createCtx(): AppCtx {
-  return { counter: new Counter() };
+  return { counter: mutable({ count: 0 }) };
 }
 
 export default defineServer<AppCtx>({ createCtx });

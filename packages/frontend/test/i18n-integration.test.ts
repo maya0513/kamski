@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { resolveConfig } from "../src/config.ts";
 import { layoutElement } from "../src/render/slot.ts";
 import { streamDocumentResponse } from "../src/render/stream-document.ts";
-import type { LayoutProps } from "../src/routing/manifest.ts";
 
 describe("config integration", () => {
   it("takes the default locale from lang", () => {
@@ -70,13 +69,13 @@ async function* streamBody(): AsyncGenerator<string, never[], undefined> {
   return [];
 }
 
+function ClassLayout(): ComponentChildren {
+  return null;
+}
+Object.setPrototypeOf(ClassLayout.prototype, Component.prototype);
+
 describe("layoutElement", () => {
   it("rejects class components", () => {
-    class ClassLayout extends Component<LayoutProps<never>> {
-      public override render(): ComponentChildren {
-        return null;
-      }
-    }
     expect(() =>
       layoutElement(ClassLayout, { locale: "en", params: {}, pathname: "/", slots: {} }, null),
     ).toThrow("layout must be a component function");

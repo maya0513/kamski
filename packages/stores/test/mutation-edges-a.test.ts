@@ -223,15 +223,13 @@ describe("memory session store clone edges", () => {
     expect(clonedArr[2]).toBe("x");
   });
 
-  it("keeps class instances and null-prototype objects intact by value", async () => {
+  it("keeps custom-prototype and null-prototype objects intact by value", async () => {
     const store = createMemorySessionStore<unknown>();
-    class Box {
-      public n = 1;
-    }
-    const box = new Box();
+    const boxPrototype = { custom: true };
+    const box = Object.assign(Object.create(boxPrototype) as object, { n: 1 });
     await store.set("box", { box });
     const entry = await store.get("box");
-    const cloned = entry?.data as { box: Box };
+    const cloned = entry?.data as { box: { n: number } };
     expect(cloned.box).not.toBe(box);
     expect(Object.getPrototypeOf(cloned.box)).toBe(Object.prototype);
     expect(cloned.box.n).toBe(1);

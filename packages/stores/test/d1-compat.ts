@@ -61,71 +61,66 @@ function fromSqliteRow(row: Record<string, unknown>): Record<string, unknown> {
   );
 }
 
-class CompatStatement implements D1CompatStatement {
-  public readonly sql: string;
-  public readonly params: SqliteParam[];
-  private readonly raw: DatabaseSync;
-
-  public constructor(raw: DatabaseSync, sql: string, params: SqliteParam[]) {
-    this.raw = raw;
-    this.sql = sql;
-    this.params = params;
-  }
-
-  public bind(...values: D1Value[]): D1CompatStatement {
-    return new CompatStatement(
-      this.raw,
-      this.sql,
-      values.map((value) => toSqliteParam(value)),
-    );
-  }
-
-  public async first<T>(column?: string): Promise<T | null> {
-    const row = this.raw.prepare(this.sql).get(...this.params);
-    if (row === undefined) {
-      return null;
-    }
-    const converted = fromSqliteRow(row);
-    if (column === undefined) {
-      return converted as T;
-    }
-    return (converted[column] ?? null) as T | null;
-  }
-
-  public async all<T>(): Promise<D1CompatResult<T>> {
-    const started = performance.now(),
-      rows = this.raw.prepare(this.sql).all(...this.params);
-    return {
-      meta: {
-        changed_db: false,
-        changes: 0,
-        duration: performance.now() - started,
-        last_row_id: 0,
-        rows_read: rows.length,
-        rows_written: 0,
-      },
-      results: rows.map((row) => fromSqliteRow(row) as T),
-      success: true,
-    };
-  }
-
-  public async run<T>(): Promise<D1CompatResult<T>> {
-    const started = performance.now(),
-      outcome = this.raw.prepare(this.sql).run(...this.params),
-      changes = Number(outcome.changes);
-    return {
-      meta: {
-        changed_db: changes > 0,
-        changes,
-        duration: performance.now() - started,
-        last_row_id: Number(outcome.lastInsertRowid),
-        rows_read: 0,
-        rows_written: changes,
-      },
-      results: [],
-      success: true,
-    };
-  }
+function createCompatStatement(
+  raw: DatabaseSync,
+  sql: string,
+  params: SqliteParam[],
+): D1CompatStatement {
+  return {
+    params,
+    sql,
+    bind(...values: D1Value[]): D1CompatStatement {
+      return createCompatStatement(
+        raw,
+        sql,
+        values.map((value) => toSqliteParam(value)),
+      );
+    },
+    async first<T>(column?: string): Promise<T | null> {
+      const row = raw.prepare(sql).get(...params);
+      if (row === undefined) {
+        return null;
+      }
+      const converted = fromSqliteRow(row);
+      if (column === undefined) {
+        return converted as T;
+      }
+      return (converted[column] ?? null) as T | null;
+    },
+    async all<T>(): Promise<D1CompatResult<T>> {
+      const started = performance.now(),
+        rows = raw.prepare(sql).all(...params);
+      return {
+        meta: {
+          changed_db: false,
+          changes: 0,
+          duration: performance.now() - started,
+          last_row_id: 0,
+          rows_read: rows.length,
+          rows_written: 0,
+        },
+        results: rows.map((row) => fromSqliteRow(row) as T),
+        success: true,
+      };
+    },
+    async run<T>(): Promise<D1CompatResult<T>> {
+      const started = performance.now(),
+        outcome = raw.prepare(sql).run(...params),
+        changes = Number(outcome.changes);
+      return {
+        meta: {
+          changed_db: changes > 0,
+          changes,
+          duration: performance.now() - started,
+          last_row_id: Number(outcome.lastInsertRowid),
+          rows_read: 0,
+          rows_written: changes,
+        },
+        results: [],
+        success: true,
+      };
+    },
+  };
 }
 
 export function createD1Compat(path = ":memory:"): D1Compat {
@@ -162,7 +157,7 @@ export function createD1Compat(path = ":memory:"): D1Compat {
         throw error;
       }
     },
-    prepare: (sql: string): D1CompatStatement => new CompatStatement(raw, sql, []),
+    prepare: (sql: string): D1CompatStatement => createCompatStatement(raw, sql, []),
   };
   return {
     close: (): void => {

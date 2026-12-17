@@ -122,18 +122,18 @@ describe("ogImage config", () => {
 function fakeResvg(): { module: ResvgModule; inits: unknown[]; svgs: string[] } {
   const inits: unknown[] = [];
   const svgs: string[] = [];
-  class FakeResvg {
-    public constructor(svg: string) {
-      svgs.push(svg);
-    }
-    public render(): { asPng(): Uint8Array } {
-      return { asPng: () => new Uint8Array([137, 80, 78, 71]) };
-    }
+  function FakeResvg(svg: string): { render(): { asPng(): Uint8Array } } {
+    svgs.push(svg);
+    return {
+      render: (): { asPng(): Uint8Array } => ({
+        asPng: () => new Uint8Array([137, 80, 78, 71]),
+      }),
+    };
   }
   return {
     inits,
     module: {
-      Resvg: FakeResvg,
+      Resvg: FakeResvg as unknown as ResvgModule["Resvg"],
       initWasm: async (input: unknown) => {
         inits.push(input);
       },

@@ -13,50 +13,56 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-class FakeEventSource {
-  public static instances: FakeEventSource[] = [];
+interface FakeEventSource {
+  addEventListener(type: string, listener: (event: MessageEvent<string>) => void): void;
+  close(): void;
+  closed: boolean;
+  emit(type: string, data: string): void;
+  removeEventListener(type: string, listener: (event: MessageEvent<string>) => void): void;
+  url: string;
+}
 
-  public closed = false;
-  private readonly listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
+const fakeEventSources: FakeEventSource[] = [];
 
-  public constructor(public readonly url: string) {
-    FakeEventSource.instances.push(this);
-  }
-
-  public addEventListener(type: string, listener: (event: MessageEvent<string>) => void): void {
-    const existing = this.listeners.get(type) ?? [];
-    existing.push(listener);
-    this.listeners.set(type, existing);
-  }
-
-  public removeEventListener(type: string, listener: (event: MessageEvent<string>) => void): void {
-    const existing = this.listeners.get(type) ?? [];
-    this.listeners.set(
-      type,
-      existing.filter((candidate) => candidate !== listener),
-    );
-  }
-
-  public close(): void {
-    this.closed = true;
-  }
-
-  public emit(type: string, data: string): void {
-    for (const listener of this.listeners.get(type) ?? []) {
-      listener(new MessageEvent(type, { data }));
-    }
-  }
+function FakeEventSource(url: string): FakeEventSource {
+  const listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
+  const source: FakeEventSource = {
+    closed: false,
+    url,
+    addEventListener(type, listener): void {
+      const existing = listeners.get(type) ?? [];
+      existing.push(listener);
+      listeners.set(type, existing);
+    },
+    removeEventListener(type, listener): void {
+      const existing = listeners.get(type) ?? [];
+      listeners.set(
+        type,
+        existing.filter((candidate) => candidate !== listener),
+      );
+    },
+    close(): void {
+      source.closed = true;
+    },
+    emit(type, data): void {
+      for (const listener of listeners.get(type) ?? []) {
+        listener(new MessageEvent(type, { data }));
+      }
+    },
+  };
+  fakeEventSources.push(source);
+  return source;
 }
 
 describe("BoardFeed island", () => {
   it("lists updates and status from the event source and closes it on unmount", async () => {
-    FakeEventSource.instances = [];
+    fakeEventSources.length = 0;
     vi.stubGlobal("EventSource", FakeEventSource);
     const { container, unmount } = mount(<BoardFeed />);
     await flush();
     expect(container.textContent).toContain("Listening to the board");
     expect(container.textContent).toContain("Waiting for the board status");
-    const source = FakeEventSource.instances[0];
+    const source = fakeEventSources[0];
     if (source === undefined) {
       throw new Error("expected an event source");
     }
@@ -99,11 +105,11 @@ describe("BoardFeed island", () => {
     reconnect?.click();
     await flush();
     expect(source.closed).toBe(true);
-    expect(FakeEventSource.instances).toHaveLength(2);
-    expect(FakeEventSource.instances[1]?.url).toBe("/api/board/events?since=7");
+    expect(fakeEventSources).toHaveLength(2);
+    expect(fakeEventSources[1]?.url).toBe("/api/board/events?since=7");
     unmount();
     await flush();
-    expect(FakeEventSource.instances[1]?.closed).toBe(true);
+    expect(fakeEventSources[1]?.closed).toBe(true);
   });
 });
 
@@ -157,12 +163,12 @@ describe("DisplayNameForm failure", () => {
 
 describe("ChannelFeed island", () => {
   it("switches channels, dedupes, reports drops, and reconnects with since", async () => {
-    FakeEventSource.instances = [];
+    fakeEventSources.length = 0;
     vi.stubGlobal("EventSource", FakeEventSource);
     const { container, unmount } = mount(<ChannelFeed />);
     await flush();
     expect(container.textContent).toContain("No messages on this channel yet.");
-    const gate = FakeEventSource.instances[0];
+    const gate = fakeEventSources[0];
     if (gate === undefined) {
       throw new Error("expected a gate event source");
     }
@@ -195,17 +201,17 @@ describe("ChannelFeed island", () => {
     buttons.find((button) => button.textContent === "Reconnect this channel")?.click();
     await flush();
     expect(gate.closed).toBe(true);
-    expect(FakeEventSource.instances[1]?.url).toBe("/api/channels/gate/events?since=5");
+    expect(fakeEventSources[1]?.url).toBe("/api/channels/gate/events?since=5");
     [...container.querySelectorAll("button")]
       .find((button) => button.textContent === "Legacy drill")
       ?.click();
     await flush();
     expect(container.textContent).toContain("Listening to the legacy channel");
     expect(container.textContent).toContain("No messages on this channel yet.");
-    expect(FakeEventSource.instances.at(-1)?.url).toBe("/api/channels/legacy/events?since=0");
+    expect(fakeEventSources.at(-1)?.url).toBe("/api/channels/legacy/events?since=0");
     unmount();
     await flush();
-    expect(FakeEventSource.instances.at(-1)?.closed).toBe(true);
+    expect(fakeEventSources.at(-1)?.closed).toBe(true);
   });
 });
 

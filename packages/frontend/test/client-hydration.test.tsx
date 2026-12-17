@@ -23,23 +23,23 @@ function fakeIntersectionObserver(): {
   let callback: IntersectionObserverCallback | undefined;
   const observed: Element[] = [];
   let disconnectCount = 0;
-  class FakeObserver {
-    constructor(cb: IntersectionObserverCallback) {
-      callback = cb;
-    }
-    observe(el: Element): void {
-      observed.push(el);
-    }
-    disconnect(): void {
-      disconnectCount += 1;
-    }
-    unobserve(): void {}
-    takeRecords(): IntersectionObserverEntry[] {
-      return [];
-    }
-    root = null;
-    rootMargin = "";
-    thresholds = [];
+  function FakeObserver(cb: IntersectionObserverCallback): object {
+    callback = cb;
+    return {
+      disconnect(): void {
+        disconnectCount += 1;
+      },
+      observe(el: Element): void {
+        observed.push(el);
+      },
+      root: null,
+      rootMargin: "",
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      },
+      thresholds: [],
+      unobserve(): void {},
+    };
   }
   return {
     FakeObserver: FakeObserver as unknown as typeof IntersectionObserver,

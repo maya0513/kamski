@@ -6,42 +6,48 @@ import { startDevServer } from "../src/dev/dev.ts";
 import type * as DevWatch from "../src/dev/dev-watch.ts";
 import { flushDebounce, makeGate, type Gate } from "./dev-helpers.ts";
 
-const mocks = vi.hoisted(() => {
-  class FakeWatcher {
-    handlers = new Map<string, ((...args: never[]) => void)[]>();
-    watched: Record<string, string[]> = {};
-
+function createFakeWatcher(): {
+  emit(event: string, ...args: unknown[]): void;
+  getWatched(): Record<string, string[]>;
+  handlers: Map<string, ((...args: never[]) => void)[]>;
+  on(event: string, handler: (...args: never[]) => void): void;
+  watched: Record<string, string[]>;
+} {
+  const handlers = new Map<string, ((...args: never[]) => void)[]>();
+  const watcher = {
+    handlers,
+    watched: {} as Record<string, string[]>,
     getWatched(): Record<string, string[]> {
-      return this.watched;
-    }
-
+      return watcher.watched;
+    },
     on(event: string, handler: (...args: never[]) => void): void {
-      const list = this.handlers.get(event) ?? [];
+      const list = handlers.get(event) ?? [];
       list.push(handler);
-      this.handlers.set(event, list);
-    }
-
+      handlers.set(event, list);
+    },
     emit(event: string, ...args: unknown[]): void {
-      for (const handler of this.handlers.get(event) ?? []) {
+      for (const handler of handlers.get(event) ?? []) {
         handler(...(args as never[]));
       }
-    }
-  }
-  return {
-    FakeWatcher,
-    buildError: null as Error | null,
-    buildGate: null as Gate | null,
-    validateGate: null as Gate | null,
-    buildNotify: [] as (boolean | undefined)[],
-    snapshotError: null as Error | null,
-    snapshotHook: null as (() => void) | null,
-    viteCloseCalls: 0,
-    viteCloseError: null as Error | null,
-    viteCreateError: null as Error | null,
-    watcher: null as InstanceType<typeof FakeWatcher> | null,
-    watcherNeverReady: false,
+    },
   };
-});
+  return watcher;
+}
+
+const mocks = vi.hoisted(() => ({
+  createFakeWatcher,
+  buildError: null as Error | null,
+  buildGate: null as Gate | null,
+  validateGate: null as Gate | null,
+  buildNotify: [] as (boolean | undefined)[],
+  snapshotError: null as Error | null,
+  snapshotHook: null as (() => void) | null,
+  viteCloseCalls: 0,
+  viteCloseError: null as Error | null,
+  viteCreateError: null as Error | null,
+  watcher: null as ReturnType<typeof createFakeWatcher> | null,
+  watcherNeverReady: false,
+}));
 
 vi.mock("@prefresh/vite", () => ({
   default: async (): Promise<object> => {
@@ -57,7 +63,7 @@ vi.mock("vite", () => ({
     if (mocks.viteCreateError !== null) {
       throw mocks.viteCreateError;
     }
-    const watcher = new mocks.FakeWatcher();
+    const watcher = mocks.createFakeWatcher();
     watcher.watched = mocks.watcherNeverReady ? {} : { [config.root]: [] };
     mocks.watcher = watcher;
     return {

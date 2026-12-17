@@ -127,12 +127,14 @@ describe("memory session store clone semantics", () => {
   });
 
   it("clones non-plain values through structuredClone", async () => {
-    class Box {
-      public n = 1;
-    }
+    const boxPrototype = { custom: true };
     const store = createMemorySessionStore<unknown>(),
       when = new Date(1000),
-      nested = { box: new Box(), map: new Map([["k", 1]]), when };
+      nested = {
+        box: Object.assign(Object.create(boxPrototype) as object, { n: 1 }),
+        map: new Map([["k", 1]]),
+        when,
+      };
     await store.set("a", nested);
     when.setTime(2000);
     const entry = await store.get("a"),
