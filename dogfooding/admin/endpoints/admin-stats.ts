@@ -14,6 +14,15 @@ export default defineEndpoint(
       records: v.number(),
       requests: v.number(),
       responses: v.number(),
+      snapshot: v.union([
+        v.object({
+          auditEntries: v.number(),
+          computedAt: v.string(),
+          records: v.number(),
+          users: v.number(),
+        }),
+        v.null(),
+      ]),
       users: v.number(),
     }),
     path: "/api/admin/stats",
@@ -25,6 +34,7 @@ export default defineEndpoint(
     records: ctx.records.length,
     requests: ctx.hookStats.requests,
     responses: ctx.hookStats.responses,
+    snapshot: ctx.statsSnapshot.value,
     users: ctx.users.length,
   }),
 );

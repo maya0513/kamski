@@ -19,6 +19,9 @@ describe("background jobs", () => {
       setTimeout(resolve, 20);
     });
     expect(app.ctx.statsSnapshot.value).toMatchObject({ records: 240, users: 3 });
+    const stats = await call(app, "GET", "/api/admin/stats", { cookie: admin.cookie });
+    const statsBody = (await stats.json()) as { snapshot: { records: number } | null };
+    expect(statsBody.snapshot?.records).toBe(240);
   });
 
   it("enqueues an audit log prune with its payload", async () => {

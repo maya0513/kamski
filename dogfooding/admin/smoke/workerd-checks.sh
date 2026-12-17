@@ -39,6 +39,19 @@ curl -s -b "$JAR" "$BASE/admin" | grep -qF "Admin dashboard"
 report $? "admin dashboard renders on workerd"
 curl -s -b "$JAR" "$BASE/api/admin/stats" | grep -qF '"records":240'
 report $? "admin stats respond on workerd"
+curl -s -b "$JAR" -X POST "$BASE/api/admin/jobs" \
+  -H "content-type: application/json" -H "x-csrf-token: $CSRF" \
+  -d '{"job":"recomputeStats"}' | grep -qF '"job":"recomputeStats"'
+report $? "admin enqueues a job on the queue binding"
+SNAPSHOT_OK=1
+for _ in $(seq 1 50); do
+  if curl -s -b "$JAR" "$BASE/api/admin/stats" | grep -qF '"snapshot":{"auditEntries"'; then
+    SNAPSHOT_OK=0
+    break
+  fi
+  sleep 0.2
+done
+report $SNAPSHOT_OK "queue consumer runs the enqueued job on workerd"
 curl -s -b "$JAR" -X POST "$BASE/api/admin/cache/invalidate" \
   -H "content-type: application/json" -H "x-csrf-token: $CSRF" \
   -d '{"tag":"console-status"}' | grep -qF '"ok":true'
