@@ -2,12 +2,18 @@ import { expect, test } from "@playwright/test";
 import { origins } from "./support.ts";
 
 test("live board feed receives SSE updates and rewrites the DOM", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => {
+    pageErrors.push(error.message);
+  });
   const connected = page.waitForResponse(
     (response) =>
       response.url().includes("/api/board/events") && response.status() === 200,
+    { timeout: 10_000 },
   );
   await page.goto(`${origins.live}/`, { waitUntil: "domcontentloaded" });
   await connected;
+  expect(pageErrors).toEqual([]);
   const feed = page.locator("section", {
     has: page.getByRole("heading", { name: "Board updates, as they happen" }),
   });
@@ -66,6 +72,7 @@ test("live page runs its nonce scripts without CSP violations", async ({ page })
   const connected = page.waitForResponse(
     (response) =>
       response.url().includes("/api/board/events") && response.status() === 200,
+    { timeout: 10_000 },
   );
   const response = await page.goto(`${origins.live}/`, { waitUntil: "domcontentloaded" });
   await connected;

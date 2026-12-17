@@ -133,6 +133,7 @@ export async function sendFetchResponse(
     res.end();
     return;
   }
+  res.flushHeaders();
   const reader = response.body.getReader();
   const state = { closed: false };
   const onClose = (): void => {
