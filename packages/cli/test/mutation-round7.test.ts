@@ -10,7 +10,7 @@ import {
   type WorkersVariantPair,
 } from "../src/build/workers-variants.ts";
 import { createMemoryPageCacheStore, type CachedPage } from "@kamski-js/stores";
-import { MAX_PAGE_CACHE_BYTES, PageCache, validateCachedPage } from "@kamski-js/stores/internal";
+import { createPageCache, MAX_PAGE_CACHE_BYTES, validateCachedPage } from "@kamski-js/stores/internal";
 
 function page(title: string, bodyHtml: string, islands: CachedPage["page"]["islands"] = []) {
   return { meta: undefined, page: { bodyHtml, islands }, title };
@@ -23,13 +23,13 @@ describe("page cache byte budget boundaries", () => {
     const value = page("t", "x".repeat(4096));
     await store.set("k", value, { tags: [], ttlMs: 60_000 });
     expect(await store.get("k")).toEqual(value);
-    const cache = new PageCache<string>();
+    const cache = createPageCache<string>();
     cache.set("k", "x".repeat(4096), { now: 0, tags: [], ttlMs: 1000 });
     expect(cache.get("k", 0)).toHaveLength(4096);
   });
 
   it("releases the byte budget of invalidated entries", () => {
-    const cache = new PageCache<string>(1000, 10);
+    const cache = createPageCache<string>(1000, 10);
     cache.set("a", "123456", { now: 0, tags: ["t"], ttlMs: 1000 });
     cache.set("b", "1234", { now: 0, tags: [], ttlMs: 1000 });
     cache.invalidateTags(["t"]);

@@ -1,10 +1,12 @@
 import type { KvNamespaceLike } from "@kamski-js/core";
 import {
   assertTagGenerations,
-  decodeCachedPageRow,
   MAX_TAG_GENERATIONS,
   TAG_GENERATION_EPOCH_SCALE,
   tagGenerationValue,
+} from "./tag-generations.ts";
+import {
+  decodeCachedPageRow,
   validateCachedPage,
   type CachedPage,
   type PageCacheSetOptions,

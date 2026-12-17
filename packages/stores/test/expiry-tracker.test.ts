@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import { earliestFromD1Batch, ExpiryTracker } from "../src/expiry-tracker.ts";
+import { createExpiryTracker, earliestFromD1Batch } from "../src/expiry-tracker.ts";
 import { checkSchemaVersion } from "../src/schema-version.ts";
 
 describe("ExpiryTracker", () => {
   it("tracks the earliest observed expiry", () => {
-    const tracker = new ExpiryTracker();
+    const tracker = createExpiryTracker();
     expect(tracker.isDue(1000)).toBe(false);
     tracker.observe(undefined);
     expect(tracker.isDue(1000)).toBe(false);

@@ -1,13 +1,15 @@
-import { ExpiryTracker } from "./expiry-tracker.ts";
+import { createExpiryTracker } from "./expiry-tracker.ts";
 import {
   assertTagGenerations,
-  decodeCachedPageRow,
   MAX_TAG_GENERATIONS,
-  PAGE_CACHE_EARLIEST_SQL,
-  PAGE_CACHE_MIGRATIONS,
   tagGenerationCountOf,
   tagGenerationEpochOf,
   tagGenerationValue,
+} from "./tag-generations.ts";
+import {
+  decodeCachedPageRow,
+  PAGE_CACHE_EARLIEST_SQL,
+  PAGE_CACHE_MIGRATIONS,
   type CachedPage,
   type PageCacheSetOptions,
   type PageCacheStore,
@@ -65,7 +67,7 @@ export function createSqlitePageCacheStore(
   const epochOf = (): number => tagGenerationEpochOf(selectEpoch.get()?.epoch);
   const generationOf = (epoch: number, tag: string): number =>
     tagGenerationValue(epoch, tagGenerationCountOf(selectGeneration.get(tag)?.generation));
-  const tracker = new ExpiryTracker();
+  const tracker = createExpiryTracker();
   tracker.reset(earliestExpiry.get()?.earliest);
   const remove = (key: string): void => {
     driver.transact(() => {

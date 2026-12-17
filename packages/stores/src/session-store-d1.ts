@@ -1,5 +1,5 @@
 import type { D1DatabaseLike } from "@kamski-js/core";
-import { earliestFromD1Batch, ExpiryTracker } from "./expiry-tracker.ts";
+import { createExpiryTracker, earliestFromD1Batch } from "./expiry-tracker.ts";
 import { createD1SchemaGate } from "./d1-migration.ts";
 import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
 import {
@@ -22,7 +22,7 @@ export function createD1SessionStore<T>(
   options?: { encryption?: StoreEncryption | undefined },
 ): SessionStore<T> {
   const codec = createStoreValueCodec(options?.encryption, "session");
-  const tracker = new ExpiryTracker();
+  const tracker = createExpiryTracker();
   const ensureSchema = createD1SchemaGate({
     db,
     earliestSql: SESSION_EARLIEST_SQL,

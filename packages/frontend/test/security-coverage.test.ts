@@ -14,7 +14,7 @@ import {
   resolveConfig,
   serialize,
 } from "../src/internal.ts";
-import { decodeCachedPageRow, PageCache } from "@kamski-js/stores/internal";
+import { createPageCache, decodeCachedPageRow } from "@kamski-js/stores/internal";
 
 import { createApiClient } from "../src/client/client.ts";
 import { flush } from "../../../test/async-helpers.ts";
@@ -82,8 +82,8 @@ describe("frontend security hardening coverage", () => {
   });
 
   it("evicts page cache entries and rejects malformed cached rows", () => {
-    expect(() => new PageCache(0)).toThrow("positive integer");
-    const cache = new PageCache<string>(1);
+    expect(() => createPageCache(0)).toThrow("positive integer");
+    const cache = createPageCache<string>(1);
     cache.set("a", "A", { now: 0, tags: ["t"], ttlMs: 1000 });
     cache.set("b", "B", { now: 0, tags: [], ttlMs: 1000 });
     expect(cache.get("a", 0)).toBeUndefined();
@@ -188,7 +188,7 @@ describe("frontend client security coverage", () => {
 
 describe("mutation page cache", () => {
   it("replaces and evicts entries with exact tag indexes", () => {
-    const cache = new PageCache<string>(2);
+    const cache = createPageCache<string>(2);
     cache.set("a", "A", { now: 0, tags: ["old"], ttlMs: 1000 });
     cache.set("a", "A2", { now: 0, tags: ["new"], ttlMs: 1000 });
     expect(cache.size).toBe(1);
@@ -269,7 +269,7 @@ describe("mutation page cache", () => {
 
 describe("mutation page cache replacement order", () => {
   it("treats replacement as newest for eviction", () => {
-    const cache = new PageCache<string>(2);
+    const cache = createPageCache<string>(2);
     cache.set("a", "A", { now: 0, tags: [], ttlMs: 1000 });
     cache.set("b", "B", { now: 0, tags: [], ttlMs: 1000 });
     cache.set("a", "A2", { now: 0, tags: [], ttlMs: 1000 });

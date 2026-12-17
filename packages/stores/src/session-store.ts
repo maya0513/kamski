@@ -1,5 +1,5 @@
 import { assertPositiveInteger } from "@kamski-js/core/internal";
-import { ExpiryTracker } from "./expiry-tracker.ts";
+import { createExpiryTracker } from "./expiry-tracker.ts";
 import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
 
 export interface SessionStoreSetOptions {
@@ -16,6 +16,37 @@ export function sessionExpiresAt(
 export interface SessionStoreEntry<T> {
   data: T;
   expiresAt: number | undefined;
+}
+
+export interface SessionEntryState<T> {
+  data: T;
+  expiresAt: number | undefined;
+}
+
+export function liveSessionEntry<T>(
+  entry: SessionEntryState<T> | undefined,
+  now: number,
+): SessionEntryState<T> | undefined {
+  return entry === undefined || (entry.expiresAt !== undefined && entry.expiresAt <= now)
+    ? undefined
+    : entry;
+}
+
+export function sessionEntryAfterSet<T>(
+  data: T,
+  now: number,
+  options: SessionStoreSetOptions | undefined,
+): SessionEntryState<T> {
+  return { data, expiresAt: sessionExpiresAt(now, options) };
+}
+
+export function sessionEntryAfterUpdate<T>(
+  entry: SessionEntryState<T> | undefined,
+  update: { data: T; now: number; options: SessionStoreSetOptions | undefined },
+): { entry: SessionEntryState<T> | undefined; updated: boolean } {
+  return liveSessionEntry(entry, update.now) === undefined
+    ? { entry: undefined, updated: false }
+    : { entry: sessionEntryAfterSet(update.data, update.now, update.options), updated: true };
 }
 
 export interface SessionStore<T> {
@@ -92,18 +123,18 @@ export function createMemorySessionStore<T>(storeOptions?: {
   const maxEntries = storeOptions?.maxEntries ?? 100_000;
   assertPositiveInteger("memory session store maxEntries", maxEntries);
   const sessions = new Map<string, { data: T | string; expiresAt: number | undefined }>();
-  const tracker = new ExpiryTracker();
+  const tracker = createExpiryTracker();
   return {
     delete: async (id: string): Promise<void> => {
       sessions.delete(id);
     },
     get: async (id: string): Promise<SessionStoreEntry<T> | undefined> => {
-      const entry = sessions.get(id);
+      const stored = sessions.get(id),
+        entry = liveSessionEntry(stored, Date.now());
       if (entry === undefined) {
-        return undefined;
-      }
-      if (entry.expiresAt !== undefined && entry.expiresAt <= Date.now()) {
-        sessions.delete(id);
+        if (stored !== undefined) {
+          sessions.delete(id);
+        }
         return undefined;
       }
       if (codec.encrypted) {
@@ -128,16 +159,17 @@ export function createMemorySessionStore<T>(storeOptions?: {
           }
         }
       }
-      const expiresAt = sessionExpiresAt(now, options);
       if (!sessions.has(id) && sessions.size >= maxEntries) {
         const oldest = String(sessions.keys().next().value);
         sessions.delete(oldest);
       }
-      sessions.set(id, {
-        data: codec.encrypted ? await codec.encode(JSON.stringify(data), id) : cloneData(data),
-        expiresAt,
-      });
-      tracker.observe(expiresAt);
+      const entry = sessionEntryAfterSet(
+        codec.encrypted ? await codec.encode(JSON.stringify(data), id) : cloneData(data),
+        now,
+        options,
+      );
+      sessions.set(id, entry);
+      tracker.observe(entry.expiresAt);
     },
     updateIfPresent: async (
       id: string,
@@ -145,27 +177,30 @@ export function createMemorySessionStore<T>(storeOptions?: {
       options?: SessionStoreSetOptions,
     ): Promise<boolean> => {
       const now = Date.now(),
-        entry = sessions.get(id);
-      if (entry === undefined) {
+        stored = sessions.get(id);
+      if (liveSessionEntry(stored, now) === undefined) {
+        if (stored !== undefined) {
+          sessions.delete(id);
+        }
         return false;
       }
-      if (entry.expiresAt !== undefined && entry.expiresAt <= now) {
-        sessions.delete(id);
-        return false;
-      }
-      const expiresAt = sessionExpiresAt(now, options);
-      sessions.set(id, {
+      const transition = sessionEntryAfterUpdate(stored, {
         data: codec.encrypted ? await codec.encode(JSON.stringify(data), id) : cloneData(data),
-        expiresAt,
+        now,
+        options,
       });
-      tracker.observe(expiresAt);
-      return true;
+      sessions.set(id, transition.entry as SessionEntryState<T | string>);
+      tracker.observe(transition.entry?.expiresAt);
+      return transition.updated;
     },
   };
 }
 
 export function sessionEntryExpired(entry: { expiresAt?: number | undefined }): boolean {
-  return entry.expiresAt !== undefined && entry.expiresAt <= Date.now();
+  return (
+    liveSessionEntry({ data: undefined, expiresAt: entry.expiresAt }, Date.now()) === undefined &&
+    entry.expiresAt !== undefined
+  );
 }
 
 export function decodeSessionRow<T>(

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import {
   assertPageCacheStoreDeclaration,
   createPrefixedPageCacheStore,
-  PageCache,
+  createPageCache,
   resolvePageCacheStore,
 } from "@kamski-js/stores/internal";
 import { cacheKeyFor, requestMayUseCache } from "@kamski-js/frontend/internal";
@@ -15,7 +15,7 @@ import { copyFixture, builtFixture } from "./fixture-helpers.ts";
 
 describe("PageCache", () => {
   it("returns stored values until the ttl expires", () => {
-    const cache = new PageCache<string>();
+    const cache = createPageCache<string>();
     cache.set("k", "v", { now: 100, tags: [], ttlMs: 1000 });
     expect(cache.get("k", 500)).toBe("v");
     expect(cache.get("k", 1099)).toBe("v");
@@ -24,18 +24,18 @@ describe("PageCache", () => {
   });
 
   it("misses unknown keys", () => {
-    expect(new PageCache<string>().get("nope", 0)).toBeUndefined();
+    expect(createPageCache<string>().get("nope", 0)).toBeUndefined();
   });
 
   it("overwrites an existing key", () => {
-    const cache = new PageCache<string>();
+    const cache = createPageCache<string>();
     cache.set("k", "a", { now: 0, tags: [], ttlMs: 1000 });
     cache.set("k", "b", { now: 0, tags: [], ttlMs: 1000 });
     expect([cache.get("k", 10), cache.size]).toEqual(["b", 1]);
   });
 
   it("invalidates entries by tag and keeps the others", () => {
-    const cache = new PageCache<string>();
+    const cache = createPageCache<string>();
     cache.set("a", "1", { now: 0, tags: ["numbers"], ttlMs: 1000 });
     cache.set("b", "2", { now: 0, tags: ["other"], ttlMs: 1000 });
     cache.set("c", "3", { now: 0, tags: ["numbers", "other"], ttlMs: 1000 });
@@ -51,7 +51,7 @@ describe("PageCache", () => {
   });
 
   it("does not invalidate a re-set entry through a former co-tag", () => {
-    const cache = new PageCache<string>();
+    const cache = createPageCache<string>();
     cache.set("a", "1", { now: 0, tags: ["numbers", "other"], ttlMs: 1000 });
     cache.invalidateTags(["numbers"]);
     cache.set("a", "2", { now: 0, tags: [], ttlMs: 1000 });
@@ -60,7 +60,7 @@ describe("PageCache", () => {
   });
 
   it("snapshots tags at set time so later mutation of the array has no effect", () => {
-    const cache = new PageCache<string>(),
+    const cache = createPageCache<string>(),
       tags = ["numbers", "other"];
     cache.set("a", "1", { now: 0, tags, ttlMs: 1000 });
     tags[0] = "mutated";
@@ -74,7 +74,7 @@ describe("PageCache", () => {
   });
 
   it("reindexes tags on overwrite, expiry, and repeated invalidation", () => {
-    const cache = new PageCache<string>();
+    const cache = createPageCache<string>();
     cache.set("a", "1", { now: 0, tags: ["old", "old"], ttlMs: 1000 });
     cache.set("a", "2", { now: 0, tags: ["new"], ttlMs: 1000 });
     cache.set("b", "3", { now: 0, tags: ["new", "shared"], ttlMs: 10 });

@@ -1,4 +1,4 @@
-import { ExpiryTracker } from "./expiry-tracker.ts";
+import { createExpiryTracker } from "./expiry-tracker.ts";
 import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
 import {
   assertRateLimitRecordOptions,
@@ -40,7 +40,7 @@ export function createSqliteRateLimitStore(
     remove = driver.prepare(RATE_LIMIT_DELETE_SQL),
     sweep = driver.prepare(RATE_LIMIT_SWEEP_SQL),
     earliestExpiry = driver.prepare(RATE_LIMIT_EARLIEST_SQL);
-  const tracker = new ExpiryTracker();
+  const tracker = createExpiryTracker();
   tracker.reset(earliestExpiry.get()?.earliest);
   const runWrite = <T>(args: { expiresAt: number; now: number; work(): T }): T => {
     const { expiresAt, now } = args;

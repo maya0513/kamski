@@ -1,19 +1,34 @@
-export class ExpiryTracker {
-  private earliest = Number.POSITIVE_INFINITY;
+export type ExpiryState = number;
 
-  public isDue(now: number): boolean {
-    return this.earliest <= now;
-  }
+export function expiryObserved(state: ExpiryState, expiresAt: number | undefined): ExpiryState {
+  return expiresAt !== undefined && expiresAt < state ? expiresAt : state;
+}
 
-  public observe(expiresAt: number | undefined): void {
-    if (expiresAt !== undefined && expiresAt < this.earliest) {
-      this.earliest = expiresAt;
-    }
-  }
+export function expiryDue(state: ExpiryState, now: number): boolean {
+  return state <= now;
+}
 
-  public reset(earliest: unknown): void {
-    this.earliest = typeof earliest === "number" ? earliest : Number.POSITIVE_INFINITY;
-  }
+export function expiryReset(earliest: unknown): ExpiryState {
+  return typeof earliest === "number" ? earliest : Number.POSITIVE_INFINITY;
+}
+
+export interface ExpiryTracker {
+  isDue(now: number): boolean;
+  observe(expiresAt: number | undefined): void;
+  reset(earliest: unknown): void;
+}
+
+export function createExpiryTracker(): ExpiryTracker {
+  let state: ExpiryState = Number.POSITIVE_INFINITY;
+  return {
+    isDue: (now: number): boolean => expiryDue(state, now),
+    observe: (expiresAt: number | undefined): void => {
+      state = expiryObserved(state, expiresAt);
+    },
+    reset: (earliest: unknown): void => {
+      state = expiryReset(earliest);
+    },
+  };
 }
 
 export function earliestFromD1Batch(

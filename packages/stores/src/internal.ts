@@ -1,4 +1,12 @@
-export { earliestFromD1Batch, ExpiryTracker } from "./expiry-tracker.ts";
+export {
+  createExpiryTracker,
+  earliestFromD1Batch,
+  expiryDue,
+  expiryObserved,
+  expiryReset,
+  type ExpiryState,
+  type ExpiryTracker,
+} from "./expiry-tracker.ts";
 export { migrateD1Schema } from "./d1-migration.ts";
 export {
   checkSchemaVersion,
@@ -12,13 +20,37 @@ export {
   resolvePageCacheStore,
 } from "./page-cache-declaration.ts";
 export {
+  createPageCache,
   decodeCachedPageRow,
   MAX_PAGE_CACHE_BYTES,
-  MAX_TAG_GENERATIONS,
-  PageCache,
-  TAG_GENERATION_EPOCH_SCALE,
   validateCachedPage,
   type CachedPage,
+  type PageCache,
   type PageCacheStore,
 } from "./page-cache-store.ts";
-export { decodeSessionRow, sessionEntryExpired } from "./session-store.ts";
+export {
+  bumpTagGenerations,
+  initialTagGenerationState,
+  MAX_TAG_GENERATIONS,
+  TAG_GENERATION_EPOCH_SCALE,
+  tagGenerationOf,
+  tagGenerationsMatch,
+  tagGenerationsOf,
+  type TagGenerationState,
+} from "./tag-generations.ts";
+export {
+  consumeRateLimitWindow,
+  peekRateLimitWindow,
+  pruneRateLimitWindow,
+  recordRateLimitWindow,
+  type RateLimitTransition,
+  type RateLimitWindowState,
+} from "./rate-limit-store.ts";
+export {
+  decodeSessionRow,
+  liveSessionEntry,
+  sessionEntryAfterSet,
+  sessionEntryAfterUpdate,
+  sessionEntryExpired,
+  type SessionEntryState,
+} from "./session-store.ts";

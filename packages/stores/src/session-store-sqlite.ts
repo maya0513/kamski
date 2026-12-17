@@ -1,4 +1,4 @@
-import { ExpiryTracker } from "./expiry-tracker.ts";
+import { createExpiryTracker } from "./expiry-tracker.ts";
 import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
 import { openMigratedSqliteDriver } from "./sqlite-schema.ts";
 import {
@@ -39,7 +39,7 @@ export function createSqliteSessionStore<T>(
     removeExpired = driver.prepare(SESSION_DELETE_EXPIRED_SQL),
     sweep = driver.prepare(SESSION_SWEEP_SQL),
     earliestExpiry = driver.prepare(SESSION_EARLIEST_SQL);
-  const tracker = new ExpiryTracker();
+  const tracker = createExpiryTracker();
   tracker.reset(earliestExpiry.get()?.earliest);
   return {
     close: (): void => {

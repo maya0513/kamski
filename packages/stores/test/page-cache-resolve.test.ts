@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { createMemoryPageCacheStore } from "../src/index.ts";
 import {
   assertPageCacheStoreDeclaration,
-  PageCache,
+  createPageCache,
   resolvePageCacheStore,
 } from "../src/internal.ts";
 
@@ -32,7 +32,7 @@ describe("page cache store declaration", () => {
   });
 
   it("rejects a non-positive byte bound", () => {
-    expect(() => new PageCache(0)).toThrow("maxEntries must be a positive integer");
-    expect(() => new PageCache(10, 0)).toThrow("maxBytes must be a positive integer");
+    expect(() => createPageCache(0)).toThrow("maxEntries must be a positive integer");
+    expect(() => createPageCache(10, 0)).toThrow("maxBytes must be a positive integer");
   });
 });

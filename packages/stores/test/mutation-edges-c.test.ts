@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   MAX_PAGE_CACHE_BYTES,
-  PageCache,
-  assertTagGenerations,
+  createPageCache,
   createMemoryPageCacheStore,
   decodeCachedPageRow,
-  tagGenerationEpochOf,
   validateCachedPage,
   type CachedPage,
 } from "../src/page-cache-store.ts";
+import { assertTagGenerations, tagGenerationEpochOf } from "../src/tag-generations.ts";
 
 function page(title: string, bodyHtml: string, islandPart = ""): CachedPage {
   return {
@@ -89,7 +88,7 @@ describe("page cache byte accounting", () => {
   });
 
   it("keeps other entries when a same-tag replacement exactly fills the budget", () => {
-    const cache = new PageCache<string>(10, 10);
+    const cache = createPageCache<string>(10, 10);
     cache.set("a", "12345", { now: 0, tags: ["t"], ttlMs: 1000 });
     cache.set("b", "123", { now: 0, tags: [], ttlMs: 1000 });
     cache.set("a", "1234567", { now: 0, tags: ["t"], ttlMs: 1000 });
@@ -101,7 +100,7 @@ describe("page cache byte accounting", () => {
   });
 
   it("refreshes eviction order on replacement", () => {
-    const cache = new PageCache<string>(2, 100);
+    const cache = createPageCache<string>(2, 100);
     cache.set("a", "1", { now: 0, tags: ["t"], ttlMs: 1000 });
     cache.set("b", "2", { now: 0, tags: [], ttlMs: 1000 });
     cache.set("a", "3", { now: 0, tags: ["t"], ttlMs: 1000 });
@@ -115,7 +114,7 @@ describe("page cache byte accounting", () => {
   });
 
   it("refreshes eviction order on a retagged replacement", () => {
-    const cache = new PageCache<string>(2, 100);
+    const cache = createPageCache<string>(2, 100);
     cache.set("a", "1", { now: 0, tags: ["t"], ttlMs: 1000 });
     cache.set("b", "2", { now: 0, tags: [], ttlMs: 1000 });
     cache.set("a", "3", { now: 0, tags: ["u"], ttlMs: 1000 });
@@ -129,7 +128,7 @@ describe("page cache byte accounting", () => {
 
 describe("page cache tag invalidation", () => {
   it("bumps a duplicated tag generation once", () => {
-    const cache = new PageCache<string>(10, 100);
+    const cache = createPageCache<string>(10, 100);
     cache.invalidateTags(["t", "t"]);
     expect(cache.tagGenerations(["t"])).toEqual([1]);
     cache.invalidateTags(["t"]);
@@ -137,7 +136,7 @@ describe("page cache tag invalidation", () => {
   });
 
   it("does not delete a re-set entry when its old tag is invalidated again", () => {
-    const cache = new PageCache<string>(10, 100);
+    const cache = createPageCache<string>(10, 100);
     cache.set("a", "1", { now: 0, tags: ["t", "u"], ttlMs: 1000 });
     cache.invalidateTags(["t"]);
     expect(cache.get("a", 0)).toBeUndefined();
@@ -148,7 +147,7 @@ describe("page cache tag invalidation", () => {
   });
 
   it("frees the byte budget of invalidated entries", () => {
-    const cache = new PageCache<string>(10, 10);
+    const cache = createPageCache<string>(10, 10);
     cache.set("a", "12345678", { now: 0, tags: ["t"], ttlMs: 1000 });
     cache.invalidateTags(["t"]);
     cache.set("b", "1234567890", { now: 0, tags: [], ttlMs: 1000 });
@@ -156,7 +155,7 @@ describe("page cache tag invalidation", () => {
   });
 
   it("clear empties entries, tags and the byte budget", () => {
-    const cache = new PageCache<string>(10, 10);
+    const cache = createPageCache<string>(10, 10);
     cache.set("a", "12345678", { now: 0, tags: ["t"], ttlMs: 1000 });
     cache.clear();
     expect(cache.size).toBe(0);
@@ -169,7 +168,7 @@ describe("page cache tag invalidation", () => {
 
 describe("page cache order compaction", () => {
   it("evicts in insertion order after the order log compacts", () => {
-    const cache = new PageCache<string>(10_000, 1_000_000);
+    const cache = createPageCache<string>(10_000, 1_000_000);
     for (let i = 0; i < 8193; i += 1) {
       cache.set(`k${i}`, "v", { now: 0, tags: [], ttlMs: 1000 });
     }

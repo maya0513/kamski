@@ -1,18 +1,20 @@
 import type { D1DatabaseLike, D1Value } from "@kamski-js/core";
-import { earliestFromD1Batch, ExpiryTracker } from "./expiry-tracker.ts";
+import { createExpiryTracker, earliestFromD1Batch } from "./expiry-tracker.ts";
 import { createD1SchemaGate } from "./d1-migration.ts";
 import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
 
 import {
   assertTagGenerations,
-  decodeCachedPageRow,
   MAX_TAG_GENERATIONS,
-  PAGE_CACHE_EARLIEST_SQL,
-  PAGE_CACHE_MIGRATIONS,
   TAG_GENERATION_EPOCH_SCALE,
   tagGenerationCountOf,
   tagGenerationEpochOf,
   tagGenerationValue,
+} from "./tag-generations.ts";
+import {
+  decodeCachedPageRow,
+  PAGE_CACHE_EARLIEST_SQL,
+  PAGE_CACHE_MIGRATIONS,
   type CachedPage,
   type PageCacheSetOptions,
   type PageCacheStore,
@@ -100,7 +102,7 @@ export function createD1PageCacheStore(
   options?: { encryption?: StoreEncryption | undefined },
 ): PageCacheStore {
   const codec = createStoreValueCodec(options?.encryption, "page-cache");
-  const tracker = new ExpiryTracker();
+  const tracker = createExpiryTracker();
   const ensureSchema = createD1SchemaGate({
     afterMigrate: async (): Promise<void> => {
       await db.prepare(PAGE_CACHE_TAGS_PRUNE_SQL).run();

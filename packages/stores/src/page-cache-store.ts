@@ -1,5 +1,13 @@
 import { assertPositiveInteger } from "@kamski-js/core/internal";
 import { createStoreValueCodec, type StoreEncryption } from "./store-encryption.ts";
+import {
+  assertTagGenerations,
+  bumpTagGenerations,
+  initialTagGenerationState,
+  tagGenerationsMatch,
+  tagGenerationsOf,
+  type TagGenerationState,
+} from "./tag-generations.ts";
 
 interface CacheEntry<T> {
   value: T;
@@ -11,22 +19,6 @@ interface CacheEntry<T> {
 
 export const MAX_PAGE_CACHE_BYTES = 32 * 1024 * 1024;
 
-export const MAX_TAG_GENERATIONS = 4096;
-
-export const TAG_GENERATION_EPOCH_SCALE = 2 ** 32;
-
-export function tagGenerationEpochOf(value: unknown): number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
-}
-
-export function tagGenerationCountOf(value: unknown): number {
-  return typeof value === "number" ? value : 0;
-}
-
-export function tagGenerationValue(epoch: number, count: number): number {
-  return epoch * TAG_GENERATION_EPOCH_SCALE + count;
-}
-
 const NO_TAGS: readonly string[] = [];
 
 function defaultSizeOf(value: unknown): number {
@@ -37,97 +29,11 @@ function sameTags(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((tag, index) => tag === b[index]);
 }
 
-export class PageCache<T> {
-  private readonly entries = new Map<string, CacheEntry<T>>();
-  private readonly generations = new Map<string, number>();
-  private generationEpoch = 0;
-  private readonly keysByTag = new Map<string, Set<string>>();
-  private readonly maxEntries: number;
-  private readonly maxBytes: number;
-  private readonly sizeOf: (value: T) => number;
-  private orderKeys: string[] = [];
-  private orderSeqs: number[] = [];
-  private orderHead = 0;
-  private nextOrder = 0;
-  private totalBytes = 0;
-
-  public constructor(
-    maxEntries = 1000,
-    maxBytes: number = MAX_PAGE_CACHE_BYTES,
-    sizeOf: (value: T) => number = defaultSizeOf,
-  ) {
-    assertPositiveInteger("page cache store maxEntries", maxEntries);
-    assertPositiveInteger("page cache store maxBytes", maxBytes);
-    this.maxEntries = maxEntries;
-    this.maxBytes = maxBytes;
-    this.sizeOf = sizeOf;
-  }
-
-  private unindex(key: string, tags: readonly string[]): void {
-    for (const tag of tags) {
-      const keys = this.keysByTag.get(tag);
-      if (keys !== undefined) {
-        keys.delete(key);
-        if (keys.size === 0) {
-          this.keysByTag.delete(tag);
-        }
-      }
-    }
-  }
-
-  private recordOrder(key: string, order: number): void {
-    this.orderKeys.push(key);
-    this.orderSeqs.push(order);
-    if (this.orderKeys.length > 8192) {
-      const live = [...this.entries].toSorted((a, b) => a[1].order - b[1].order);
-      this.orderKeys = live.map(([liveKey]) => liveKey);
-      this.orderSeqs = live.map(([, entry]) => entry.order);
-      this.orderHead = 0;
-    } else if (this.orderHead >= 1024 && this.orderHead * 2 >= this.orderKeys.length) {
-      this.orderKeys = this.orderKeys.slice(this.orderHead);
-      this.orderSeqs = this.orderSeqs.slice(this.orderHead);
-      this.orderHead = 0;
-    }
-  }
-
-  private evictOldest(): void {
-    while (this.orderHead < this.orderKeys.length) {
-      const key = this.orderKeys[this.orderHead] as string,
-        order = this.orderSeqs[this.orderHead] as number;
-      this.orderHead += 1;
-      const entry = this.entries.get(key);
-      if (entry?.order === order) {
-        this.remove(key, entry);
-        return;
-      }
-    }
-  }
-
-  private remove(key: string, entry: CacheEntry<T>): void {
-    this.entries.delete(key);
-    this.totalBytes -= entry.bytes;
-    this.unindex(key, entry.tags);
-  }
-
-  public get(key: string, now: number): T | undefined {
-    const entry = this.entries.get(key);
-    if (entry === undefined) {
-      return undefined;
-    }
-    if (entry.expiresAt <= now) {
-      this.remove(key, entry);
-      return undefined;
-    }
-    return entry.value;
-  }
-
-  public tagGenerations(tags: readonly string[]): number[] {
-    return tags.map((tag) =>
-      tagGenerationValue(this.generationEpoch, this.generations.get(tag) ?? 0),
-    );
-  }
-
-  public set(
+export interface PageCache<T> {
+  clear(): void;
+  get(key: string, now: number): T | undefined;
+  invalidateTags(tags: readonly string[]): void;
+  set(
     key: string,
     value: T,
     options: {
@@ -136,104 +42,214 @@ export class PageCache<T> {
       now: number;
       tagGenerations?: readonly number[] | undefined;
     },
-  ): void {
-    assertTagGenerations(options.tags, options.tagGenerations);
-    const snapshot = options.tagGenerations;
-    if (
-      snapshot !== undefined &&
-      options.tags.some(
-        (tag, index) =>
-          tagGenerationValue(this.generationEpoch, this.generations.get(tag) ?? 0) !==
-          snapshot[index],
-      )
-    ) {
+  ): void;
+  readonly size: number;
+  tagGenerations(tags: readonly string[]): number[];
+}
+
+interface PageCacheState<T> {
+  entries: Map<string, CacheEntry<T>>;
+  generation: TagGenerationState;
+  keysByTag: Map<string, Set<string>>;
+  maxBytes: number;
+  maxEntries: number;
+  nextOrder: number;
+  orderHead: number;
+  orderKeys: string[];
+  orderSeqs: number[];
+  sizeOf(value: T): number;
+  totalBytes: number;
+}
+
+function unindex<T>(state: PageCacheState<T>, key: string, tags: readonly string[]): void {
+  for (const tag of tags) {
+    const keys = state.keysByTag.get(tag);
+    if (keys !== undefined) {
+      keys.delete(key);
+      if (keys.size === 0) {
+        state.keysByTag.delete(tag);
+      }
+    }
+  }
+}
+
+function recordOrder<T>(state: PageCacheState<T>, key: string, order: number): void {
+  state.orderKeys.push(key);
+  state.orderSeqs.push(order);
+  if (state.orderKeys.length > 8192) {
+    const live = [...state.entries].toSorted((a, b) => a[1].order - b[1].order);
+    state.orderKeys = live.map(([liveKey]) => liveKey);
+    state.orderSeqs = live.map(([, entry]) => entry.order);
+    state.orderHead = 0;
+  } else if (state.orderHead >= 1024 && state.orderHead * 2 >= state.orderKeys.length) {
+    state.orderKeys = state.orderKeys.slice(state.orderHead);
+    state.orderSeqs = state.orderSeqs.slice(state.orderHead);
+    state.orderHead = 0;
+  }
+}
+
+function removeEntry<T>(state: PageCacheState<T>, key: string, entry: CacheEntry<T>): void {
+  state.entries.delete(key);
+  state.totalBytes -= entry.bytes;
+  unindex(state, key, entry.tags);
+}
+
+function evictOldest<T>(state: PageCacheState<T>): void {
+  while (state.orderHead < state.orderKeys.length) {
+    const key = state.orderKeys[state.orderHead] as string,
+      order = state.orderSeqs[state.orderHead] as number;
+    state.orderHead += 1;
+    const entry = state.entries.get(key);
+    if (entry?.order === order) {
+      removeEntry(state, key, entry);
       return;
     }
-    const bytes = this.sizeOf(value),
-      previous = this.entries.get(key);
-    if (
-      previous !== undefined &&
-      bytes <= this.maxBytes &&
-      this.totalBytes - previous.bytes + bytes <= this.maxBytes &&
-      sameTags(previous.tags, options.tags)
-    ) {
-      const order = this.nextOrder;
-      this.nextOrder += 1;
-      this.entries.set(key, {
-        bytes,
-        expiresAt: options.now + options.ttlMs,
-        order,
-        tags: previous.tags,
-        value,
-      });
-      this.recordOrder(key, order);
-      this.totalBytes += bytes - previous.bytes;
-      return;
-    }
-    if (previous !== undefined) {
-      this.remove(key, previous);
-    }
-    if (bytes > this.maxBytes) {
-      return;
-    }
-    while (this.entries.size >= this.maxEntries || this.totalBytes + bytes > this.maxBytes) {
-      this.evictOldest();
-    }
-    const order = this.nextOrder;
-    this.nextOrder += 1;
-    this.entries.set(key, {
+  }
+}
+
+function getEntry<T>(state: PageCacheState<T>, key: string, now: number): T | undefined {
+  const entry = state.entries.get(key);
+  if (entry === undefined) {
+    return undefined;
+  }
+  if (entry.expiresAt <= now) {
+    removeEntry(state, key, entry);
+    return undefined;
+  }
+  return entry.value;
+}
+
+function setEntry<T>(
+  state: PageCacheState<T>,
+  args: {
+    key: string;
+    options: {
+      ttlMs: number;
+      tags: readonly string[];
+      now: number;
+      tagGenerations?: readonly number[] | undefined;
+    };
+    value: T;
+  },
+): void {
+  const { key, options, value } = args;
+  assertTagGenerations(options.tags, options.tagGenerations);
+  const snapshot = options.tagGenerations;
+  if (snapshot !== undefined && !tagGenerationsMatch(state.generation, options.tags, snapshot)) {
+    return;
+  }
+  const bytes = state.sizeOf(value),
+    previous = state.entries.get(key);
+  if (
+    previous !== undefined &&
+    bytes <= state.maxBytes &&
+    state.totalBytes - previous.bytes + bytes <= state.maxBytes &&
+    sameTags(previous.tags, options.tags)
+  ) {
+    const order = state.nextOrder;
+    state.nextOrder += 1;
+    state.entries.set(key, {
       bytes,
       expiresAt: options.now + options.ttlMs,
       order,
-      tags: options.tags.length === 0 ? NO_TAGS : [...options.tags],
+      tags: previous.tags,
       value,
     });
-    this.recordOrder(key, order);
-    this.totalBytes += bytes;
-    for (const tag of options.tags) {
-      let keys = this.keysByTag.get(tag);
-      if (keys === undefined) {
-        keys = new Set();
-        this.keysByTag.set(tag, keys);
+    recordOrder(state, key, order);
+    state.totalBytes += bytes - previous.bytes;
+    return;
+  }
+  if (previous !== undefined) {
+    removeEntry(state, key, previous);
+  }
+  if (bytes > state.maxBytes) {
+    return;
+  }
+  while (state.entries.size >= state.maxEntries || state.totalBytes + bytes > state.maxBytes) {
+    evictOldest(state);
+  }
+  const order = state.nextOrder;
+  state.nextOrder += 1;
+  state.entries.set(key, {
+    bytes,
+    expiresAt: options.now + options.ttlMs,
+    order,
+    tags: options.tags.length === 0 ? NO_TAGS : [...options.tags],
+    value,
+  });
+  recordOrder(state, key, order);
+  state.totalBytes += bytes;
+  for (const tag of options.tags) {
+    let keys = state.keysByTag.get(tag);
+    if (keys === undefined) {
+      keys = new Set();
+      state.keysByTag.set(tag, keys);
+    }
+    keys.add(key);
+  }
+}
+
+function invalidateTags<T>(state: PageCacheState<T>, tags: readonly string[]): void {
+  state.generation = bumpTagGenerations(state.generation, tags);
+  for (const tag of tags) {
+    const keys = state.keysByTag.get(tag);
+    if (keys !== undefined) {
+      state.keysByTag.delete(tag);
+      for (const key of keys) {
+        const entry = state.entries.get(key) as CacheEntry<T>;
+        state.entries.delete(key);
+        state.totalBytes -= entry.bytes;
+        unindex(state, key, entry.tags);
       }
-      keys.add(key);
     }
   }
+}
 
-  public invalidateTags(tags: readonly string[]): void {
-    for (const tag of tags.length <= 1 ? tags : new Set(tags)) {
-      if (!this.generations.has(tag) && this.generations.size >= MAX_TAG_GENERATIONS) {
-        this.generationEpoch += 1;
-        this.generations.clear();
-      }
-      this.generations.set(tag, (this.generations.get(tag) ?? 0) + 1);
-    }
-    for (const tag of tags) {
-      const keys = this.keysByTag.get(tag);
-      if (keys !== undefined) {
-        this.keysByTag.delete(tag);
-        for (const key of keys) {
-          const entry = this.entries.get(key) as CacheEntry<T>;
-          this.entries.delete(key);
-          this.totalBytes -= entry.bytes;
-          this.unindex(key, entry.tags);
-        }
-      }
-    }
-  }
+function clearEntries<T>(state: PageCacheState<T>): void {
+  state.entries.clear();
+  state.keysByTag.clear();
+  state.orderKeys.length = 0;
+  state.orderSeqs.length = 0;
+  state.orderHead = 0;
+  state.totalBytes = 0;
+}
 
-  public clear(): void {
-    this.entries.clear();
-    this.keysByTag.clear();
-    this.orderKeys.length = 0;
-    this.orderSeqs.length = 0;
-    this.orderHead = 0;
-    this.totalBytes = 0;
-  }
-
-  public get size(): number {
-    return this.entries.size;
-  }
+export function createPageCache<T>(
+  maxEntries = 1000,
+  maxBytes: number = MAX_PAGE_CACHE_BYTES,
+  sizeOf: (value: T) => number = defaultSizeOf,
+): PageCache<T> {
+  assertPositiveInteger("page cache store maxEntries", maxEntries);
+  assertPositiveInteger("page cache store maxBytes", maxBytes);
+  const state: PageCacheState<T> = {
+    entries: new Map(),
+    generation: initialTagGenerationState(),
+    keysByTag: new Map(),
+    maxBytes,
+    maxEntries,
+    nextOrder: 0,
+    orderHead: 0,
+    orderKeys: [],
+    orderSeqs: [],
+    sizeOf,
+    totalBytes: 0,
+  };
+  return {
+    clear: (): void => {
+      clearEntries(state);
+    },
+    get: (key: string, now: number): T | undefined => getEntry(state, key, now),
+    invalidateTags: (tags: readonly string[]): void => {
+      invalidateTags(state, tags);
+    },
+    set: (key, value, options): void => {
+      setEntry(state, { key, options, value });
+    },
+    get size(): number {
+      return state.entries.size;
+    },
+    tagGenerations: (tags: readonly string[]): number[] => tagGenerationsOf(state.generation, tags),
+  };
 }
 
 export interface CachedPage {
@@ -258,28 +274,6 @@ export interface PageCacheStore {
   tagGenerations?: ((tags: readonly string[]) => Promise<number[]>) | undefined;
 }
 
-export function assertTagGenerations(
-  tags: readonly string[],
-  tagGenerations: readonly number[] | undefined,
-): void {
-  if (tagGenerations === undefined) {
-    return;
-  }
-  if (tagGenerations.some((generation) => typeof generation !== "number")) {
-    throw new TypeError(
-      "page cache tagGenerations must hold one non-negative integer generation per tag",
-    );
-  }
-  if (
-    tagGenerations.length !== tags.length ||
-    tagGenerations.some((generation) => !Number.isInteger(generation) || generation < 0)
-  ) {
-    throw new Error(
-      "page cache tagGenerations must hold one non-negative integer generation per tag",
-    );
-  }
-}
-
 function cachedPageBytes(value: CachedPage): number {
   let bytes = value.title.length + value.page.bodyHtml.length;
   for (const island of value.page.islands) {
@@ -296,7 +290,7 @@ export function createMemoryPageCacheStore(
   storeOptions?: { encryption?: StoreEncryption | undefined },
 ): PageCacheStore {
   const codec = createStoreValueCodec(storeOptions?.encryption, "page-cache");
-  const cache = new PageCache<CachedPage | string>(1000, maxBytes, (value) =>
+  const cache = createPageCache<CachedPage | string>(1000, maxBytes, (value) =>
     typeof value === "string" ? value.length : cachedPageBytes(value),
   );
   return {

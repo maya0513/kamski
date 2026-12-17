@@ -1,4 +1,4 @@
-import { ExpiryTracker } from "./expiry-tracker.ts";
+import { createExpiryTracker } from "./expiry-tracker.ts";
 import { defineDeferred } from "@kamski-js/core";
 import { assertPositiveInteger } from "@kamski-js/core/internal";
 
@@ -85,6 +85,67 @@ export function peekDecisionFor(
   return decisionFor({ allowed: count < options.limit, count, expiresAt, options });
 }
 
+export type RateLimitWindowState = readonly number[];
+
+export function pruneRateLimitWindow(state: RateLimitWindowState, now: number): number[] {
+  return state.filter((expiresAt) => expiresAt > now);
+}
+
+export interface RateLimitTransition {
+  decision: RateLimitDecision;
+  state: number[];
+}
+
+export function consumeRateLimitWindow(
+  state: RateLimitWindowState,
+  options: RateLimitWindowOptions,
+): RateLimitTransition {
+  const live = pruneRateLimitWindow(state, options.now);
+  if (live.length >= options.limit) {
+    return {
+      decision: decisionFor({
+        allowed: false,
+        count: live.length,
+        expiresAt: earliestExpiry(live),
+        options,
+      }),
+      state: live,
+    };
+  }
+  const next = [...live, options.now + options.windowMs];
+  return {
+    decision: decisionFor({
+      allowed: true,
+      count: next.length,
+      expiresAt: earliestExpiry(next),
+      options,
+    }),
+    state: next,
+  };
+}
+
+export function peekRateLimitWindow(
+  state: RateLimitWindowState,
+  options: RateLimitWindowOptions,
+): RateLimitTransition {
+  const live = pruneRateLimitWindow(state, options.now);
+  return {
+    decision: peekDecisionFor(
+      live.length,
+      live.length === 0 ? null : earliestExpiry(live),
+      options,
+    ),
+    state: live,
+  };
+}
+
+export function recordRateLimitWindow(
+  state: RateLimitWindowState,
+  options: RateLimitRecordOptions,
+): number[] {
+  return [...pruneRateLimitWindow(state, options.now), options.now + options.windowMs];
+}
+
 function earliestExpiry(live: readonly number[]): number {
   let min = live[0] as number;
   for (let index = 1; index < live.length; index += 1) {
@@ -102,79 +163,74 @@ export function createMemoryRateLimitStore(storeOptions?: {
   const maxEntries = storeOptions?.maxEntries ?? 100_000;
   assertPositiveInteger("memory rate limit store maxEntries", maxEntries);
   const windows = new Map<string, number[]>();
-  const tracker = new ExpiryTracker();
-  const prune = (key: string, now: number): number[] => {
-    const live = windows.get(key);
-    if (live === undefined) {
-      return [];
-    }
-    let kept = 0;
-    for (const expiresAt of live) {
-      if (expiresAt > now) {
-        live[kept] = expiresAt;
-        kept += 1;
-      }
-    }
-    live.length = kept;
-    if (kept === 0) {
+  const tracker = createExpiryTracker();
+  const apply = (key: string, state: number[]): void => {
+    if (state.length === 0) {
       windows.delete(key);
+    } else {
+      windows.set(key, state);
     }
-    return live;
   };
   const sweep = (now: number): void => {
     if (!tracker.isDue(now)) {
       return;
     }
     tracker.reset(null);
-    for (const key of windows.keys()) {
-      const live = prune(key, now);
+    for (const [key, state] of windows) {
+      const live = pruneRateLimitWindow(state, now);
+      apply(key, live);
       if (live.length > 0) {
         tracker.observe(earliestExpiry(live));
       }
     }
   };
-  const addEvent = (key: string, live: number[], expiresAt: number): number[] => {
+  const commit = (
+    key: string,
+    args: { expiresAt: number; live: number[]; next: number[] },
+  ): void => {
+    const { expiresAt, live, next } = args;
+    apply(key, live);
     if (live.length === 0 && windows.size >= maxEntries) {
       windows.delete(String(windows.keys().next().value));
     }
-    live.push(expiresAt);
-    windows.set(key, live);
+    windows.set(key, next);
     tracker.observe(expiresAt);
-    return live;
   };
   return {
     consume: async (key: string, options: RateLimitWindowOptions): Promise<RateLimitDecision> => {
       assertStoreKey(key);
       assertRateLimitWindowOptions(options);
       sweep(options.now);
-      const live = prune(key, options.now);
-      if (live.length >= options.limit) {
-        return decisionFor({
-          allowed: false,
-          count: live.length,
-          expiresAt: earliestExpiry(live),
-          options,
+      const current = windows.get(key) ?? [],
+        transition = consumeRateLimitWindow(current, options);
+      if (transition.decision.allowed) {
+        commit(key, {
+          expiresAt: options.now + options.windowMs,
+          live: pruneRateLimitWindow(current, options.now),
+          next: transition.state,
         });
+      } else {
+        apply(key, transition.state);
       }
-      const next = addEvent(key, live, options.now + options.windowMs);
-      return decisionFor({
-        allowed: true,
-        count: next.length,
-        expiresAt: earliestExpiry(next),
-        options,
-      });
+      return transition.decision;
     },
     peek: async (key: string, options: RateLimitWindowOptions): Promise<RateLimitDecision> => {
       assertStoreKey(key);
       assertRateLimitWindowOptions(options);
-      const live = prune(key, options.now);
-      return peekDecisionFor(live.length, live.length === 0 ? null : earliestExpiry(live), options);
+      const transition = peekRateLimitWindow(windows.get(key) ?? [], options);
+      apply(key, transition.state);
+      return transition.decision;
     },
     record: async (key: string, options: RateLimitRecordOptions): Promise<void> => {
       assertStoreKey(key);
       assertRateLimitRecordOptions(options);
       sweep(options.now);
-      addEvent(key, prune(key, options.now), options.now + options.windowMs);
+      const current = windows.get(key) ?? [];
+      commit(key, {
+        expiresAt: options.now + options.windowMs,
+        live: pruneRateLimitWindow(current, options.now),
+        next: recordRateLimitWindow(current, options),
+      });
     },
     reset: async (key: string): Promise<void> => {
       assertStoreKey(key);

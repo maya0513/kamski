@@ -1,5 +1,5 @@
 import { bench, group, run } from "mitata";
-import { PageCache } from "@kamski-js/stores/internal";
+import { createPageCache } from "@kamski-js/stores/internal";
 import { cacheKeyFor, requestMayUseCache } from "../src/routing/page-cache.ts";
 import type { NormalizedPageCache } from "../src/routing/load.ts";
 
@@ -17,7 +17,7 @@ const headerOnlyDeclaration: NormalizedPageCache = {
   varyQuery: [],
 };
 
-const cache = new PageCache<string>();
+const cache = createPageCache<string>();
 const plainRequest = new Request("http://localhost/blog/hello");
 const key = cacheKeyFor("gen\n/blog/[slug]\n/blog/hello", plainRequest, noVary);
 cache.set(key, "<html>cached</html>", { now: 1000, tags: ["blog"], ttlMs: 60_000 });

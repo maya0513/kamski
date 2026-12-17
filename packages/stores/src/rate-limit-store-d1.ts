@@ -1,5 +1,5 @@
 import type { D1DatabaseLike } from "@kamski-js/core";
-import { earliestFromD1Batch, ExpiryTracker } from "./expiry-tracker.ts";
+import { createExpiryTracker, earliestFromD1Batch } from "./expiry-tracker.ts";
 import { createD1SchemaGate } from "./d1-migration.ts";
 import {
   assertRateLimitRecordOptions,
@@ -24,7 +24,7 @@ import {
 } from "./rate-limit-store.ts";
 
 export function createD1RateLimitStore(db: D1DatabaseLike): RateLimitStore {
-  const tracker = new ExpiryTracker();
+  const tracker = createExpiryTracker();
   const ensureSchema = createD1SchemaGate({
     db,
     earliestSql: RATE_LIMIT_EARLIEST_SQL,
