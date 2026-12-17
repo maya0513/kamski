@@ -49,6 +49,11 @@ describe("socket upgrade headers on the wire", () => {
       const PreviousResponse = previousResponse as typeof Response;
       return new PreviousResponse(body, init);
     }
+    Object.setPrototypeOf(CapturingResponse, previousResponse as typeof Response);
+    Object.setPrototypeOf(
+      CapturingResponse.prototype,
+      (previousResponse as typeof Response).prototype,
+    );
     globals.Response = CapturingResponse;
     try {
       const response = await dispatchSocketUpgrade(
