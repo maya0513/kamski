@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { createMemorySessionStore, type SessionStore } from "@kamski-js/stores";
-import { capRemainingMs } from "../src/session-sliding.ts";
+import { capRemainingMs, capRemainingMsAt, sessionReadDecision } from "../src/session-sliding.ts";
 import {
   cookiePair,
   manager,
@@ -65,5 +65,32 @@ describe("session rotation without a current session", () => {
     });
     expect(rotated.session.data).toEqual({ userId: "7" });
     expect(rotated.setCookie).toContain("kamski_session=");
+  });
+});
+
+describe("session read decision", () => {
+  const sliding = { maxLifetimeMs: undefined, renewWithinMs: 1000, ttlSeconds: 60 };
+
+  it("keeps, renews, and caps as a pure transition", () => {
+    const base = {
+      alreadyRenewed: false,
+      expiresAt: 5000,
+      now: 4500,
+      remainingMs: undefined,
+      sliding,
+    };
+    expect(sessionReadDecision(base)).toEqual({ kind: "renew", ttlSeconds: 60 });
+    expect(sessionReadDecision({ ...base, remainingMs: 30_000 })).toEqual({
+      kind: "renew",
+      ttlSeconds: 30,
+    });
+    expect(sessionReadDecision({ ...base, remainingMs: 0 })).toEqual({ kind: "cap-exceeded" });
+    expect(sessionReadDecision({ ...base, remainingMs: -1 })).toEqual({ kind: "cap-exceeded" });
+    expect(sessionReadDecision({ ...base, alreadyRenewed: true })).toEqual({ kind: "keep" });
+    expect(sessionReadDecision({ ...base, expiresAt: undefined })).toEqual({ kind: "keep" });
+    expect(sessionReadDecision({ ...base, expiresAt: 9000 })).toEqual({ kind: "keep" });
+    expect(sessionReadDecision({ ...base, sliding: undefined })).toEqual({ kind: "keep" });
+    expect(capRemainingMsAt("1000.abc", 5000, 2500)).toBe(3500);
+    expect(capRemainingMsAt("abc", 5000, 2500)).toBe(0);
   });
 });

@@ -72,7 +72,44 @@ function sessionCreatedAtMs(id: string): number | undefined {
   return Number.isSafeInteger(createdAt) && createdAt > 0 ? createdAt : undefined;
 }
 
-export function capRemainingMs(id: string, capMs: number): number {
+export function capRemainingMsAt(id: string, capMs: number, now: number): number {
   const createdAt = sessionCreatedAtMs(id);
-  return createdAt === undefined ? 0 : createdAt + capMs - Date.now();
+  return createdAt === undefined ? 0 : createdAt + capMs - now;
+}
+
+export function capRemainingMs(id: string, capMs: number): number {
+  return capRemainingMsAt(id, capMs, Date.now());
+}
+
+export type SessionReadDecision =
+  | { kind: "cap-exceeded" }
+  | { kind: "keep" }
+  | { kind: "renew"; ttlSeconds: number };
+
+export function sessionReadDecision(args: {
+  alreadyRenewed: boolean;
+  expiresAt: number | undefined;
+  now: number;
+  remainingMs: number | undefined;
+  sliding: ResolvedSlidingExpiration | undefined;
+}): SessionReadDecision {
+  const { alreadyRenewed, expiresAt, now, remainingMs, sliding } = args;
+  if (remainingMs !== undefined && remainingMs <= 0) {
+    return { kind: "cap-exceeded" };
+  }
+  if (
+    sliding === undefined ||
+    expiresAt === undefined ||
+    expiresAt - now > sliding.renewWithinMs ||
+    alreadyRenewed
+  ) {
+    return { kind: "keep" };
+  }
+  return {
+    kind: "renew",
+    ttlSeconds:
+      remainingMs === undefined
+        ? sliding.ttlSeconds
+        : Math.min(sliding.ttlSeconds, remainingMs / 1000),
+  };
 }

@@ -16,6 +16,7 @@ import { assertSessionVersion, createUpdateExisting, revalidateData } from "./se
 import {
   capRemainingMs,
   resolveSlidingExpiration,
+  sessionReadDecision,
   type SlidingExpirationOptions,
 } from "./session-sliding.ts";
 
@@ -223,26 +224,25 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     if (data === null) {
       return null;
     }
-    const remainingMs = maxLifetimeMs === undefined ? undefined : capRemainingMs(id, maxLifetimeMs);
-    if (remainingMs !== undefined && remainingMs <= 0) {
+    const remainingMs = maxLifetimeMs === undefined ? undefined : capRemainingMs(id, maxLifetimeMs),
+      decision = sessionReadDecision({
+        alreadyRenewed: renewedRequests.has(request),
+        expiresAt: entry.expiresAt,
+        now: Date.now(),
+        remainingMs,
+        sliding,
+      });
+    if (decision.kind === "cap-exceeded") {
       await store.delete(id);
       return null;
     }
-    if (
-      sliding !== undefined &&
-      entry.expiresAt !== undefined &&
-      entry.expiresAt - Date.now() <= sliding.renewWithinMs &&
-      !renewedRequests.has(request)
-    ) {
+    if (decision.kind === "renew") {
       renewedRequests.add(request);
       const current = await store.get(id);
       if (current === undefined || sessionEntryExpired(current)) {
         return null;
       }
-      const ttlSeconds =
-        remainingMs === undefined
-          ? sliding.ttlSeconds
-          : Math.min(sliding.ttlSeconds, remainingMs / 1000);
+      const { ttlSeconds } = decision;
       if (!(await updateExisting(id, data, ttlSeconds))) {
         return null;
       }
