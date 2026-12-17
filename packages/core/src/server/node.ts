@@ -133,7 +133,9 @@ export async function sendFetchResponse(
     res.end();
     return;
   }
-  res.flushHeaders();
+  if (response.headers.get("content-type")?.startsWith("text/event-stream") === true) {
+    res.flushHeaders();
+  }
   const reader = response.body.getReader();
   const state = { closed: false };
   const onClose = (): void => {
