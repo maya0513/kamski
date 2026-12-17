@@ -21,6 +21,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "autocannon": "^9.0.0",
+    "tla": "0.0.21",
     "typescript": "^7.0.2",
     "vite-plus": "^1.10.0"
   },

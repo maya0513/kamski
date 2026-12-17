@@ -194,6 +194,9 @@ importers:
       autocannon:
         specifier: ^9.0.0
         version: 9.0.0
+      tla:
+        specifier: 0.0.21
+        version: 0.0.21
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -3171,6 +3174,10 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@typescript/typescript6@6.0.2':
+    resolution: {integrity: sha512-mbCddXd+jm7hfx7w2YU64/Av4/NqqeG3GoRZgxPcgoTxYjhrcfJRw9ULch71SS4G+Q3bOXFhRvPqjguN0Hyp5w==}
+    hasBin: true
+
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
 
@@ -4825,6 +4832,10 @@ packages:
   tinyrainbow@3.2.1:
     resolution: {integrity: sha512-r3yUlyWK2Y942xGPwo7OOb0Qsb6/XtFfcyZxbCbvHjhg5BsyjbWwaWIrubnOprzT22aJQo5JgC4ChRlg6AscgA==}
     engines: {node: '>=14.0.0'}
+
+  tla@0.0.21:
+    resolution: {integrity: sha512-vmzP/ZvGT12kASkjLk9ekMPXAxtpeFPEiAbWFqliZBJ7eutYYd3IhJckLbsg3AdwNgFQzFbIIvfdNNqJPVHZmg==}
+    hasBin: true
 
   toidentifier@1.0.1:
     resolution: {integrity: sha512-o5sSPKEkg/DIQNmH43V0/uerLrpzVedkUh8tGNvaeXpfpuwjKenlSox/2O/BTlZUtEe+JG7s5YhEz608PlAHRA==}
@@ -6843,6 +6854,10 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
+  '@typescript/typescript6@6.0.2':
+    dependencies:
+      '@typescript/old': typescript@6.0.3
+
   '@ungap/structured-clone@1.4.0': {}
 
   '@vitest/browser-preview@5.1.2(@vitest/browser@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.12)(@volar/typescript@2.4.33(typescript@5.9.3))(esbuild@0.28.2)(jiti@2.7.0)(typescript@5.9.3)(yaml@2.9.1))(vitest@5.1.2)':
@@ -8783,6 +8798,10 @@ snapshots:
   tinyps@0.5.2: {}
 
   tinyrainbow@3.2.1: {}
+
+  tla@0.0.21:
+    dependencies:
+      '@typescript/typescript6': 6.0.2
 
   toidentifier@1.0.1: {}
 
