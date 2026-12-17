@@ -28,7 +28,7 @@ interface ModelSpec {
 const MODELS: ModelSpec[] = [
   {
     actions: ["invalidate", "invalidateBatch", "storePage", "takeSnapshot"],
-    distinctStates: 744,
+    distinctStates: 990,
     file: "page-cache.tla.ts",
     invariants: [
       "countsBelowScale",
@@ -44,6 +44,12 @@ const MODELS: ModelSpec[] = [
         name: "broken-store-accepts-stale-snapshot",
         replace: "withSnapshot && false",
         violated: "presentEntryIsFresh",
+      },
+      {
+        find: "bumpTagGenerations(generation, tags, {\n    epochScale: EPOCH_SCALE,",
+        name: "broken-count-reaches-epoch-scale",
+        replace: "bumpTagGenerations(generation, tags, {\n    epochScale: EPOCH_SCALE + 1,",
+        violated: "countsBelowScale",
       },
       {
         find: "export const epochBounded = (): boolean => generation.epoch <= EPOCH_CAP;",

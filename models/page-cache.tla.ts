@@ -7,8 +7,7 @@ import {
 } from "../packages/stores/src/tag-generations.ts";
 
 const MAX_TRACKED = 2;
-const EPOCH_SCALE = 4;
-const COUNT_CAP = 2;
+const EPOCH_SCALE = 3;
 const EPOCH_CAP = 1;
 const ENTRY_TAGS: readonly string[] = ["a", "b"];
 
@@ -21,11 +20,11 @@ let entryStale = false;
 let entryStoredStale = false;
 
 const applyInvalidation = (tags: readonly string[]): void => {
-  const next = bumpTagGenerations(generation, tags, MAX_TRACKED);
+  const next = bumpTagGenerations(generation, tags, {
+    epochScale: EPOCH_SCALE,
+    maxTracked: MAX_TRACKED,
+  });
   if (next.epoch > EPOCH_CAP) {
-    return;
-  }
-  if (tags.some((tag) => (next.counts.get(tag) ?? 0) > COUNT_CAP)) {
     return;
   }
   const rolled = next.epoch > generation.epoch;

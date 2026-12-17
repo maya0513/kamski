@@ -60,16 +60,24 @@ export function tagGenerationsMatch(
 export function bumpTagGenerations(
   state: TagGenerationState,
   tags: readonly string[],
-  maxTracked: number = MAX_TAG_GENERATIONS,
+  limits?: { epochScale?: number; maxTracked?: number },
 ): TagGenerationState {
+  const maxTracked = limits?.maxTracked ?? MAX_TAG_GENERATIONS,
+    epochScale = limits?.epochScale ?? TAG_GENERATION_EPOCH_SCALE;
   let { epoch } = state;
   const counts = new Map(state.counts);
   for (const tag of tags.length <= 1 ? tags : new Set(tags)) {
-    if (!counts.has(tag) && counts.size >= maxTracked) {
+    const current = counts.get(tag);
+    if (
+      (current === undefined && counts.size >= maxTracked) ||
+      (current !== undefined && current + 1 >= epochScale)
+    ) {
       epoch += 1;
       counts.clear();
+      counts.set(tag, 1);
+    } else {
+      counts.set(tag, (current ?? 0) + 1);
     }
-    counts.set(tag, (counts.get(tag) ?? 0) + 1);
   }
   return { counts, epoch };
 }

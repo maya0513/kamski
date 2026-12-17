@@ -63,10 +63,43 @@ describe("tag generation transitions", () => {
     ]);
   });
 
+  it("rolls the epoch over instead of letting a count reach the epoch scale", () => {
+    const nearScale = {
+        counts: new Map([
+          ["a", TAG_GENERATION_EPOCH_SCALE - 1],
+          ["b", 5],
+        ]),
+        epoch: 2,
+      },
+      rolled = bumpTagGenerations(nearScale, ["a"]);
+    expect(rolled.epoch).toBe(3);
+    expect(tagGenerationsOf(rolled, ["a", "b"])).toEqual([
+      3 * TAG_GENERATION_EPOCH_SCALE + 1,
+      3 * TAG_GENERATION_EPOCH_SCALE,
+    ]);
+    const small = {
+        counts: new Map([
+          ["a", 3],
+          ["b", 2],
+        ]),
+        epoch: 0,
+      },
+      smallRolled = bumpTagGenerations(small, ["b", "a"], { epochScale: 4, maxTracked: 2 });
+    expect(smallRolled.epoch).toBe(1);
+    expect(tagGenerationsOf(smallRolled, ["a", "b"], 4)).toEqual([5, 4]);
+    expect(
+      tagGenerationsOf(
+        bumpTagGenerations(small, ["b"], { epochScale: 4, maxTracked: 2 }),
+        ["a", "b"],
+        4,
+      ),
+    ).toEqual([3, 3]);
+  });
+
   it("keeps the same shape at the small limits the model checker explores", () => {
-    const first = bumpTagGenerations(initialTagGenerationState(), ["a", "b"], 2),
+    const first = bumpTagGenerations(initialTagGenerationState(), ["a", "b"], { maxTracked: 2 }),
       snapshot = tagGenerationsOf(first, ["a", "b"], 4),
-      rolled = bumpTagGenerations(first, ["c"], 2);
+      rolled = bumpTagGenerations(first, ["c"], { maxTracked: 2 });
     expect(snapshot).toEqual([1, 1]);
     expect(rolled.epoch).toBe(1);
     expect(tagGenerationsOf(rolled, ["a", "b", "c"], 4)).toEqual([4, 4, 5]);

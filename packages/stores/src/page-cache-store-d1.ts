@@ -65,21 +65,31 @@ async function invalidateD1Tags(db: D1DatabaseLike, tags: readonly string[]): Pr
   let epoch = tagGenerationEpochOf(reads[0]?.results[0]?.epoch),
     tracked = Number(reads[1]?.results[0]?.count),
     reset = false;
-  const trackedTags = new Set(
-    uniqueTags.filter((_tag, index) => reads[index + 2]?.results[0] !== undefined),
-  );
+  const counts = new Map<string, number>();
+  for (const [index, tag] of uniqueTags.entries()) {
+    const row = reads[index + 2]?.results[0];
+    if (row !== undefined) {
+      counts.set(tag, tagGenerationCountOf(row.generation));
+    }
+  }
   let bumpedTags = [...uniqueTags];
   for (const tag of uniqueTags) {
-    if (!trackedTags.has(tag)) {
-      if (tracked >= MAX_TAG_GENERATIONS) {
-        epoch += 1;
-        tracked = 0;
-        trackedTags.clear();
-        reset = true;
-        bumpedTags = uniqueTags.slice(uniqueTags.indexOf(tag));
-      }
+    const current = counts.get(tag);
+    if (
+      (current === undefined && tracked >= MAX_TAG_GENERATIONS) ||
+      (current !== undefined && current + 1 >= TAG_GENERATION_EPOCH_SCALE)
+    ) {
+      epoch += 1;
+      tracked = 1;
+      counts.clear();
+      counts.set(tag, 1);
+      reset = true;
+      bumpedTags = uniqueTags.slice(uniqueTags.indexOf(tag));
+    } else if (current === undefined) {
       tracked += 1;
-      trackedTags.add(tag);
+      counts.set(tag, 1);
+    } else {
+      counts.set(tag, current + 1);
     }
   }
   await db.batch([

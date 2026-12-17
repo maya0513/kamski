@@ -142,14 +142,19 @@ export function createKvPageCacheStore(
       let epoch = await readCounter(kv, epochKey),
         tracked = await readCounter(kv, countKey);
       for (const tag of new Set(tags)) {
-        const current = await readGeneration(kv, generationKey(tag), epoch);
+        const current = await readGeneration(kv, generationKey(tag), epoch),
+          count = current - tagGenerationValue(epoch, 0);
         let next = current + 1;
-        if (current === tagGenerationValue(epoch, 0)) {
-          if (tracked >= MAX_TAG_GENERATIONS) {
-            epoch += 1;
-            tracked = 0;
-            await kv.put(epochKey, String(epoch));
-          }
+        if (
+          (count === 0 && tracked >= MAX_TAG_GENERATIONS) ||
+          count + 1 >= TAG_GENERATION_EPOCH_SCALE
+        ) {
+          epoch += 1;
+          tracked = 1;
+          await kv.put(epochKey, String(epoch));
+          await kv.put(countKey, String(tracked));
+          next = tagGenerationValue(epoch, 1);
+        } else if (count === 0) {
           tracked += 1;
           await kv.put(countKey, String(tracked));
           next = tagGenerationValue(epoch, 1);

@@ -253,3 +253,74 @@ describe("page cache tag generation epochs with stored epoch records", () => {
     }
   });
 });
+
+describe("page cache tag generation count rollover", () => {
+  it("rolls the sqlite epoch over when a count would reach the epoch scale", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "kamski-count-rollover-")),
+      path = join(dir, "cache.db"),
+      store = createSqlitePageCacheStore({ path });
+    try {
+      const raw = new DatabaseSync(path);
+      raw
+        .prepare("INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, ?), (?, ?)")
+        .run("numbers", TAG_GENERATION_EPOCH_SCALE - 1, "letters", 5);
+      raw.close();
+      const stale = await store.tagGenerations?.(["numbers", "letters"]);
+      expect(stale).toEqual([TAG_GENERATION_EPOCH_SCALE - 1, 5]);
+      await store.invalidateTags(["letters", "numbers"]);
+      await expect(store.tagGenerations?.(["numbers", "letters"])).resolves.toEqual([
+        TAG_GENERATION_EPOCH_SCALE + 1,
+        TAG_GENERATION_EPOCH_SCALE,
+      ]);
+      await store.set("a", cachedPage("stale"), {
+        tagGenerations: stale,
+        tags: ["numbers", "letters"],
+        ttlMs: 60_000,
+      });
+      await expect(store.get("a")).resolves.toBeUndefined();
+    } finally {
+      store.close();
+      rmSync(dir, { force: true, recursive: true });
+    }
+  });
+
+  it("rolls the d1 epoch over when a count would reach the epoch scale", async () => {
+    const compat = createD1Compat(),
+      store = createD1PageCacheStore(compat.db);
+    await store.set("seed", cachedPage("seed"), { tags: [], ttlMs: 60_000 });
+    compat.raw
+      .prepare("INSERT INTO page_cache_tag_generations (tag, generation) VALUES (?, ?), (?, ?)")
+      .run("numbers", TAG_GENERATION_EPOCH_SCALE - 1, "letters", 5);
+    await store.invalidateTags(["letters", "numbers"]);
+    await expect(store.tagGenerations?.(["numbers", "letters"])).resolves.toEqual([
+      TAG_GENERATION_EPOCH_SCALE + 1,
+      TAG_GENERATION_EPOCH_SCALE,
+    ]);
+    compat.close();
+  });
+
+  it("rolls the kv epoch over when a count would reach the epoch scale", async () => {
+    const entries = new Map<string, string>([
+        ["page-cache:generation:numbers", String(TAG_GENERATION_EPOCH_SCALE - 1)],
+        ["page-cache:generation:letters", "5"],
+        ["page-cache:generation-count", "2"],
+      ]),
+      kv: KvNamespaceLike = {
+        delete: async (key: string): Promise<void> => {
+          entries.delete(key);
+        },
+        get: async (key: string): Promise<string | null> => entries.get(key) ?? null,
+        put: async (key: string, value: string): Promise<void> => {
+          entries.set(key, value);
+        },
+      },
+      store = createKvPageCacheStore(kv);
+    await store.invalidateTags(["letters", "numbers"]);
+    await expect(store.tagGenerations?.(["numbers", "letters"])).resolves.toEqual([
+      TAG_GENERATION_EPOCH_SCALE + 1,
+      TAG_GENERATION_EPOCH_SCALE,
+    ]);
+    expect(entries.get("page-cache:generation-epoch")).toBe("1");
+    expect(entries.get("page-cache:generation-count")).toBe("1");
+  });
+});

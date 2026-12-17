@@ -2,6 +2,7 @@ import { createExpiryTracker } from "./expiry-tracker.ts";
 import {
   assertTagGenerations,
   MAX_TAG_GENERATIONS,
+  TAG_GENERATION_EPOCH_SCALE,
   tagGenerationCountOf,
   tagGenerationEpochOf,
   tagGenerationValue,
@@ -97,13 +98,17 @@ export function createSqlitePageCacheStore(
         let epoch = epochOf(),
           tracked = Number(countGenerations.get()?.count);
         for (const tag of new Set(tags)) {
-          if (selectGeneration.get(tag) === undefined) {
-            if (tracked >= MAX_TAG_GENERATIONS) {
-              epoch += 1;
-              upsertEpoch.run(epoch);
-              clearGenerations.run();
-              tracked = 0;
-            }
+          const row = selectGeneration.get(tag);
+          if (
+            (row === undefined && tracked >= MAX_TAG_GENERATIONS) ||
+            (row !== undefined &&
+              tagGenerationCountOf(row.generation) + 1 >= TAG_GENERATION_EPOCH_SCALE)
+          ) {
+            epoch += 1;
+            upsertEpoch.run(epoch);
+            clearGenerations.run();
+            tracked = 1;
+          } else if (row === undefined) {
             tracked += 1;
           }
           bumpGeneration.run(tag);
