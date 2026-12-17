@@ -2,7 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   createSseStream,
   formatSseEvent,
-  SseEventValidationError,
+  isSseEventValidationError,
+  type SseEventValidationError,
   sseResponse,
   typedSseResponse,
 } from "../src/index.ts";
@@ -184,7 +185,7 @@ describe("typedSseResponse", () => {
     expect(text).toContain("a claw");
     expect(invalid).toHaveLength(1);
     const [error] = invalid;
-    expect(error).toBeInstanceOf(SseEventValidationError);
+    expect(isSseEventValidationError(error)).toBe(true);
     expect(error?.name).toBe("SseEventValidationError");
     expect(error?.event).toBe("discovery");
     expect(error?.issues[0]?.path).toEqual(["find"]);

@@ -9,20 +9,34 @@ export interface SseEvent {
   retry?: number;
 }
 
-export class SseEventValidationError extends Error {
-  public readonly event: string | null;
-  public readonly issues: Issue[];
+export type SseEventValidationError = Error & {
+  readonly event: string | null;
+  readonly issues: Issue[];
+  readonly kind: "sse-event-validation";
+  readonly name: "SseEventValidationError";
+};
 
-  public constructor(event: string | null, issues: Issue[]) {
-    super(
-      event === null
-        ? `an sse event failed validation and was dropped: ${issues.map((issue) => issue.message).join("; ")}`
-        : `sse event "${event}" failed validation and was dropped: ${issues.map((issue) => issue.message).join("; ")}`,
-    );
-    this.name = "SseEventValidationError";
-    this.event = event;
-    this.issues = issues;
+export function createSseEventValidationError(
+  event: string | null,
+  issues: Issue[],
+): SseEventValidationError {
+  const message =
+    event === null
+      ? `an sse event failed validation and was dropped: ${issues.map((issue) => issue.message).join("; ")}`
+      : `sse event "${event}" failed validation and was dropped: ${issues.map((issue) => issue.message).join("; ")}`;
+  return Object.assign(new Error(message), {
+    event,
+    issues,
+    kind: "sse-event-validation" as const,
+    name: "SseEventValidationError" as const,
+  });
+}
+
+export function isSseEventValidationError(error: unknown): error is SseEventValidationError {
+  if (!(error instanceof Error) || !("kind" in error) || !("issues" in error)) {
+    return false;
   }
+  return error.kind === "sse-event-validation" && Array.isArray(error.issues);
 }
 
 const LINE_BREAK = /[\r\n]/u;
@@ -163,7 +177,7 @@ function invalidChunk(
   issue: Issue,
 ): null {
   if (onInvalidEvent !== undefined) {
-    onInvalidEvent(new SseEventValidationError(event, [issue]));
+    onInvalidEvent(createSseEventValidationError(event, [issue]));
   }
   return null;
 }
@@ -214,7 +228,7 @@ function checkedSseChunk(
   const result = schema.run(candidate.data);
   if (!result.ok) {
     if (onInvalidEvent !== undefined) {
-      onInvalidEvent(new SseEventValidationError(name, result.issues));
+      onInvalidEvent(createSseEventValidationError(name, result.issues));
     }
     return null;
   }
@@ -235,7 +249,7 @@ function sseErrorChunk(
   const message = error instanceof Error ? error.message : String(error);
   if (onInvalidEvent !== undefined) {
     onInvalidEvent(
-      new SseEventValidationError("error", [{ code: "stream_error", message, path: [] }]),
+      createSseEventValidationError("error", [{ code: "stream_error", message, path: [] }]),
     );
   }
   if (errorSchema === undefined) {
@@ -245,7 +259,7 @@ function sseErrorChunk(
   const result = errorSchema.run(data);
   if (!result.ok) {
     if (onInvalidEvent !== undefined) {
-      onInvalidEvent(new SseEventValidationError("error", result.issues));
+      onInvalidEvent(createSseEventValidationError("error", result.issues));
     }
     return null;
   }

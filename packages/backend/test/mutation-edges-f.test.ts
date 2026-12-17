@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import { v } from "@kamski-js/validation";
 import {
-  SseEventValidationError,
+  createSseEventValidationError,
   formatSseEvent,
+  isSseEventValidationError,
   sseResponse,
   typedSseResponse,
+  type SseEventValidationError,
 } from "../src/sse.ts";
 
 describe("formatSseEvent", () => {
@@ -37,12 +39,26 @@ describe("SseEventValidationError message", () => {
       { code: "a", message: "first problem", path: [] },
       { code: "b", message: "second problem", path: [] },
     ] as never;
-    expect(new SseEventValidationError("tick", issues).message).toBe(
+    expect(createSseEventValidationError("tick", issues).message).toBe(
       'sse event "tick" failed validation and was dropped: first problem; second problem',
     );
-    expect(new SseEventValidationError(null, issues).message).toBe(
+    expect(createSseEventValidationError(null, issues).message).toBe(
       "an sse event failed validation and was dropped: first problem; second problem",
     );
+    const created = createSseEventValidationError("tick", issues);
+    expect(created.kind).toBe("sse-event-validation");
+    expect(isSseEventValidationError(created)).toBe(true);
+    expect(isSseEventValidationError(new Error("plain"))).toBe(false);
+    expect(isSseEventValidationError("sse-event-validation")).toBe(false);
+    const forgedIssues = Object.assign(new Error("forged"), {
+      issues: "nope",
+      kind: "sse-event-validation",
+    });
+    expect(isSseEventValidationError(forgedIssues)).toBe(false);
+    const forgedKind = Object.assign(new Error("forged"), { issues: [], kind: "other" });
+    expect(isSseEventValidationError(forgedKind)).toBe(false);
+    const kindOnly = Object.assign(new Error("forged"), { kind: "sse-event-validation" });
+    expect(isSseEventValidationError(kindOnly)).toBe(false);
   });
 });
 

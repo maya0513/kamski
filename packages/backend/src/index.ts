@@ -172,12 +172,14 @@ export {
 export { generateOpenApi, type JsonSchema, type OpenApiOptions } from "./build/openapi.ts";
 
 export {
+  createSseEventValidationError,
   createSseStream,
   formatSseEvent,
-  SseEventValidationError,
+  isSseEventValidationError,
   sseResponse,
   typedSseResponse,
   type SseEvent,
+  type SseEventValidationError,
   type SseStream,
   type TypedSseOptions,
 } from "./sse.ts";

@@ -4,7 +4,8 @@ import {
   defineEndpoint,
   defineRequirement,
   sse,
-  SseEventValidationError,
+  isSseEventValidationError,
+  type SseEventValidationError,
   type DispatchHooks,
   type Endpoint,
   type SseEventOf,
@@ -79,8 +80,8 @@ describe("declared sse endpoints", () => {
     expect(text).not.toContain("42");
     expect(text).not.toContain("mystery");
     expect(errors).toHaveLength(2);
-    expect(errors[0]).toBeInstanceOf(SseEventValidationError);
-    expect(errors[1]).toBeInstanceOf(SseEventValidationError);
+    expect(isSseEventValidationError(errors[0])).toBe(true);
+    expect(isSseEventValidationError(errors[1])).toBe(true);
     expect((errors[0] as SseEventValidationError).event).toBe("discovery");
     expect((errors[1] as SseEventValidationError).event).toBe("mystery");
     expect((errors[1] as SseEventValidationError).issues[0]?.code).toBe("undeclared_event");
