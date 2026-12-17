@@ -1,6 +1,6 @@
 # kamski
 
-[English](README.md) | [日本語](README.ja.md)
+[日本語](README.ja.md)
 
 kamski is a full-stack web framework built around declarations. Pages declare how they render and how navigation reaches them, and APIs declare their input, output, and authentication. The frontend and backend work together in one app, and each side also works on its own.
 
@@ -14,41 +14,6 @@ kamski is pre-1.0 software under active development.
 - **Content** — Markdown and data collections with typed references, image optimization, sitemap and RSS generation, and internationalization.
 - **Server features** — Sessions, CSRF protection, rate limiting, page caching, streaming rendering, typed SSE, WebSockets, background jobs, file storage, and observability hooks.
 - **Deployment** — A Node.js runtime and generated Cloudflare Workers output, with memory, SQLite, D1, and Workers KV stores.
-
-## Quick start
-
-Clone the repository and install its dependencies:
-
-```sh
-git clone https://github.com/maya0513/kamski.git
-cd kamski
-pnpm install
-pnpm build
-```
-
-Run one of the sample applications:
-
-```sh
-pnpm --filter @kamski-dogfooding/articles run dev
-```
-
-Create a new application with the CLI:
-
-```sh
-kamski new my-app
-cd my-app
-pnpm install
-pnpm dev
-```
-
-The usual application commands are:
-
-```sh
-pnpm dev     # development server
-pnpm build   # production build
-pnpm start   # serve the production build
-pnpm check   # check the generated client
-```
 
 ## A page
 
@@ -130,20 +95,6 @@ The [`dogfooding/`](dogfooding/) directory contains working sample applications:
 | `@kamski-js/stores` | Session, page-cache, rate-limit, and object stores |
 | `@kamski-js/validation` | Schema declaration and validation |
 | `@kamski-js/core` | Shared runtime code |
-
-## Development
-
-```sh
-pnpm install
-pnpm build
-pnpm check
-pnpm typecheck
-pnpm test
-pnpm test:browser
-pnpm check:models
-```
-
-The test suite is the specification. It covers the packages, the sample applications, real-browser behavior, and bounded model checking of some state transitions.
 
 ## License
 

@@ -1,6 +1,6 @@
 # kamski
 
-[English](README.md) | [日本語](README.ja.md)
+[English](README.md)
 
 kamski は、宣言で組み立てるフルスタック Web フレームワークです。ページは描画方法と遷移方法を宣言し、API は入力・出力・認証を宣言します。フロントエンドとバックエンドは一つのアプリとして連携し、それぞれ単独でも使えます。
 
@@ -14,41 +14,6 @@ kamski は開発中の pre-1.0 ソフトウェアです。
 - **コンテンツ** — 型付き参照を持つ Markdown とデータのコレクション、画像最適化、サイトマップと RSS の生成、国際化に対応します。
 - **サーバー機能** — セッション、CSRF 対策、レート制限、ページキャッシュ、ストリーミング描画、型付き SSE、WebSocket、バックグラウンドジョブ、ファイルストレージ、ログやメトリクスのためのフックを用意します。
 - **デプロイ** — Node.js ランタイムと、生成される Cloudflare Workers 向け出力に対応します。ストアにはメモリ、SQLite、D1、Workers KV を使えます。
-
-## クイックスタート
-
-リポジトリをクローンし、依存関係をインストールします。
-
-```sh
-git clone https://github.com/maya0513/kamski.git
-cd kamski
-pnpm install
-pnpm build
-```
-
-サンプルアプリケーションの一つを起動します。
-
-```sh
-pnpm --filter @kamski-dogfooding/articles run dev
-```
-
-CLI で新しいアプリケーションを作成します。
-
-```sh
-kamski new my-app
-cd my-app
-pnpm install
-pnpm dev
-```
-
-通常のアプリケーションコマンドは次の通りです。
-
-```sh
-pnpm dev     # 開発サーバー
-pnpm build   # 本番ビルド
-pnpm start   # 本番ビルドの配信
-pnpm check   # 生成クライアントの検査
-```
 
 ## ページ
 
@@ -130,20 +95,6 @@ export default defineEndpoint(
 | `@kamski-js/stores` | セッション、ページキャッシュ、レート制限、オブジェクトストア |
 | `@kamski-js/validation` | スキーマ宣言と検証 |
 | `@kamski-js/core` | 共通ランタイム |
-
-## 開発
-
-```sh
-pnpm install
-pnpm build
-pnpm check
-pnpm typecheck
-pnpm test
-pnpm test:browser
-pnpm check:models
-```
-
-テストスイートが仕様です。パッケージ、サンプルアプリケーション、実ブラウザでの振る舞い、一部の状態遷移に対する有界モデル検査を扱います。
 
 ## ライセンス
 
