@@ -34,12 +34,8 @@ function FakeEventSource(url: string): FakeEventSource {
       existing.push(listener);
       listeners.set(type, existing);
     },
-    removeEventListener(type, listener): void {
-      const existing = listeners.get(type) ?? [];
-      listeners.set(
-        type,
-        existing.filter((candidate) => candidate !== listener),
-      );
+    removeEventListener(): void {
+      // Queued events from a closed source can still reach its handlers.
     },
     close(): void {
       source.closed = true;
@@ -107,6 +103,21 @@ describe("BoardFeed island", () => {
     expect(source.closed).toBe(true);
     expect(fakeEventSources).toHaveLength(2);
     expect(fakeEventSources[1]?.url).toBe("/api/board/events?since=7");
+    source.emit("status", JSON.stringify({ openTasks: 99, seq: 99, when: "2026-12-11T00:00:09Z" }));
+    source.emit(
+      "update",
+      JSON.stringify({
+        message: "stale update",
+        seq: 100,
+        when: "2026-12-11T00:00:09Z",
+        zone: "North gate",
+      }),
+    );
+    source.emit("error", "");
+    await flush();
+    expect(container.textContent).toContain("14 open tasks across the site.");
+    expect(container.textContent).not.toContain("stale update");
+    expect(container.textContent).toContain("Connection: reconnecting.");
     unmount();
     await flush();
     expect(fakeEventSources[1]?.closed).toBe(true);
@@ -205,10 +216,28 @@ describe("ChannelFeed island", () => {
     [...container.querySelectorAll("button")]
       .find((button) => button.textContent === "Legacy drill")
       ?.click();
+    fakeEventSources[1]?.emit(
+      "message",
+      JSON.stringify({ channel: "gate", level: "alert", seq: 99, text: "Stale gate message" }),
+    );
     await flush();
     expect(container.textContent).toContain("Listening to the legacy channel");
     expect(container.textContent).toContain("No messages on this channel yet.");
+    expect(container.textContent).not.toContain("Stale gate message");
     expect(fakeEventSources.at(-1)?.url).toBe("/api/channels/legacy/events?since=0");
+    gate.emit("heartbeat", JSON.stringify({ channel: "gate", seq: 100, text: "stale" }));
+    gate.emit(
+      "message",
+      JSON.stringify({ channel: "gate", level: "alert", seq: 101, text: "Older stale message" }),
+    );
+    gate.emit("error", "");
+    gate.emit(
+      "error",
+      JSON.stringify({ code: "stream_error", message: "stale drop" }),
+    );
+    await flush();
+    expect(container.textContent).toContain("Listening to the legacy channel: connecting.");
+    expect(container.textContent).not.toContain("Older stale message");
     unmount();
     await flush();
     expect(fakeEventSources.at(-1)?.closed).toBe(true);

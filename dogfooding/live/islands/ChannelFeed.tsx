@@ -22,19 +22,26 @@ export function ChannelFeed() {
   const [connection, setConnection] = useState("connecting");
   const [reconnects, setReconnects] = useState(0);
   const lastSeq = useRef(0);
+  const selectedChannel = useRef(channel);
+  const subscribedChannel = useRef(channel);
   useEffect(() => {
+    if (subscribedChannel.current !== channel) {
+      subscribedChannel.current = channel;
+      lastSeq.current = 0;
+    }
+    let active = true;
     const subscription = apiClient().subscribe(
       "GET /api/channels/[channel]/events",
       {
         heartbeat: (data) => {
-          if (data.seq <= lastSeq.current) {
+          if (!active || data.channel !== selectedChannel.current || data.seq <= lastSeq.current) {
             return;
           }
           lastSeq.current = data.seq;
           setConnection("live");
         },
         message: (data) => {
-          if (data.seq <= lastSeq.current) {
+          if (!active || data.channel !== selectedChannel.current || data.seq <= lastSeq.current) {
             return;
           }
           lastSeq.current = data.seq;
@@ -42,15 +49,20 @@ export function ChannelFeed() {
           setMessages((current) => [...current, data].slice(-6));
         },
         onError: () => {
-          setConnection("connection lost; the browser will retry from the last event");
+          if (active) {
+            setConnection("connection lost; the browser will retry from the last event");
+          }
         },
         onStreamError: (data) => {
-          setConnection(`stream error: ${data.message}; the browser will retry`);
+          if (active) {
+            setConnection(`stream error: ${data.message}; the browser will retry`);
+          }
         },
       },
       { params: { channel }, query: { since: String(lastSeq.current) } },
     );
     return () => {
+      active = false;
       subscription.close();
     };
   }, [channel, reconnects]);
@@ -63,7 +75,7 @@ export function ChannelFeed() {
             key={entry.name}
             type="button"
             onClick={() => {
-              lastSeq.current = 0;
+              selectedChannel.current = entry.name;
               setMessages([]);
               setConnection("connecting");
               setChannel(entry.name);

@@ -12,14 +12,17 @@ export function BoardFeed() {
   const [reconnects, setReconnects] = useState(0);
   const lastSeq = useRef(0);
   useEffect(() => {
+    let active = true;
     const subscription = apiClient().subscribe(
       "GET /api/board/events",
       {
         onError: () => {
-          setConnection("connection lost; the browser will retry");
+          if (active) {
+            setConnection("connection lost; the browser will retry");
+          }
         },
         status: (data) => {
-          if (data.seq <= lastSeq.current) {
+          if (!active || data.seq <= lastSeq.current) {
             return;
           }
           lastSeq.current = data.seq;
@@ -27,7 +30,7 @@ export function BoardFeed() {
           setOpenTasks(data.openTasks);
         },
         update: (data) => {
-          if (data.seq <= lastSeq.current) {
+          if (!active || data.seq <= lastSeq.current) {
             return;
           }
           lastSeq.current = data.seq;
@@ -38,6 +41,7 @@ export function BoardFeed() {
       { query: { since: String(lastSeq.current) } },
     );
     return () => {
+      active = false;
       subscription.close();
     };
   }, [reconnects]);
