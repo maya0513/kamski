@@ -36,7 +36,7 @@ describe("deepFreezePlain", () => {
     const store = Object.assign([], { state: { count: 0 } }) as { count: number }[] & {
       state: { count: number };
     };
-    Object.setPrototypeOf(store, { custom: true });
+    Object.setPrototypeOf(store, Object.create(Array.prototype) as object);
     const list = store;
     list.push({ count: 0 });
     const value = { list, store, when: new Date(0), fn: () => 1 };
