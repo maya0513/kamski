@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { ValidationError } from "../src/client/api-client.ts";
+import { createValidationError } from "../src/client/api-client.ts";
 import { createFormControls } from "../src/client/form.ts";
 import { flush } from "../../../test/async-helpers.ts";
 import { submitForm } from "./client-helpers.tsx";
@@ -37,7 +37,7 @@ describe("undisplayed validation errors", () => {
       { code: "invalid_type", message: "本文全体が不正です", path: ["body"] },
     ];
     const onSubmit = vi.fn((): void => {
-      throw new ValidationError(issues, { error: "validation_failed", issues });
+      throw createValidationError(issues, { error: "validation_failed", issues });
     });
     const onError = vi.fn();
     createFormControls(undefined).bind(form, { onError, onSubmit });

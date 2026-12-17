@@ -2,7 +2,7 @@
 import { h, render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { clearCsrfToken, readCsrfToken } from "../src/client/api-client.ts";
-import { ApiError, isUnauthorized } from "../src/client/api-error.ts";
+import { createApiError, isUnauthorized } from "../src/client/api-error.ts";
 import { useSignInForm } from "../src/client/auth.ts";
 import { createFormControls } from "../src/client/form.ts";
 import { pageMessageText } from "../src/client/page-messages.ts";
@@ -30,16 +30,16 @@ afterEach(() => {
 
 describe("isUnauthorized", () => {
   it("narrows only the framework unauthorized response", () => {
-    const unauthorized = new ApiError(401, { error: "unauthorized" });
+    const unauthorized = createApiError(401, { error: "unauthorized" });
     expect(isUnauthorized(unauthorized)).toBe(true);
     if (isUnauthorized(unauthorized)) {
       expect(unauthorized.status).toBe(401);
       expect(unauthorized.body.error).toBe("unauthorized");
     }
-    expect(isUnauthorized(new ApiError(401, { error: "invalid_credentials" }))).toBe(false);
-    expect(isUnauthorized(new ApiError(403, { error: "unauthorized" }))).toBe(false);
-    expect(isUnauthorized(new ApiError(401, "unauthorized"))).toBe(false);
-    expect(isUnauthorized(new ApiError(401, null))).toBe(false);
+    expect(isUnauthorized(createApiError(401, { error: "invalid_credentials" }))).toBe(false);
+    expect(isUnauthorized(createApiError(403, { error: "unauthorized" }))).toBe(false);
+    expect(isUnauthorized(createApiError(401, "unauthorized"))).toBe(false);
+    expect(isUnauthorized(createApiError(401, null))).toBe(false);
     expect(isUnauthorized(new Error("offline"))).toBe(false);
   });
 });

@@ -3,11 +3,18 @@ import { decodeEncoded, type DeserializeOptions } from "./serializer-decode.ts";
 import {
   DEFAULT_MAX_DEPTH,
   encodeNumber,
-  SerializeError,
+  createSerializeError,
   type Encoded,
 } from "./serializer-format.ts";
 
-export { SerializeError, SignalDeserializeError } from "./serializer-format.ts";
+export {
+  createSerializeError,
+  createSignalDeserializeError,
+  isSerializeError,
+  isSignalDeserializeError,
+  type SerializeError,
+  type SignalDeserializeError,
+} from "./serializer-format.ts";
 
 export interface SerializeOptions {
   maxDepth?: number;
@@ -161,7 +168,7 @@ export function serialize(value: unknown, options?: SerializeOptions): string {
   const ids = new Map<object, number>();
   const encode = (v: unknown, depth: number): Encoded => {
     if (depth > maxDepth) {
-      throw new SerializeError(
+      throw createSerializeError(
         `value nesting exceeds the serializer max depth of ${maxDepth}: flatten the value, or raise maxDepth`,
       );
     }
@@ -181,14 +188,14 @@ export function serialize(value: unknown, options?: SerializeOptions): string {
       return ["bigint", v.toString()];
     }
     if (typeof v === "function" || typeof v === "symbol") {
-      throw new SerializeError(
+      throw createSerializeError(
         `a ${typeof v} is not serializable: pass plain data, a Date, a RegExp, a Map, a Set, or a signal`,
       );
     }
     if (v instanceof Date) {
       const epochMs = v.getTime();
       if (Number.isNaN(epochMs)) {
-        throw new SerializeError(
+        throw createSerializeError(
           "an invalid Date is not serializable: pass a Date with a finite time",
         );
       }
@@ -218,7 +225,7 @@ export function serialize(value: unknown, options?: SerializeOptions): string {
     if (isPlainObject(v)) {
       return ["obj2", id, encodeObjectEntries(v, depth, encode)];
     }
-    throw new SerializeError(
+    throw createSerializeError(
       `${Object.prototype.toString.call(v)} is not serializable: pass plain data, a Date, a RegExp, a Map, a Set, or a signal`,
     );
   };

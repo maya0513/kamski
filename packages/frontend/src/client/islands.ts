@@ -6,7 +6,11 @@ import {
 } from "../render/island-trigger.ts";
 import { ImageContext, type ImageManifest } from "../render/image.ts";
 import { decodeEncoded } from "../serializer-decode.ts";
-import { SerializeError, SignalDeserializeError } from "../serializer-format.ts";
+import {
+  createSerializeError,
+  isSignalDeserializeError,
+  type SerializeError,
+} from "../serializer-format.ts";
 
 export type IslandPayloadEntry = IslandInstance;
 
@@ -80,7 +84,7 @@ function componentFromModule(mod: unknown, entry: IslandPayloadEntry): Component
 }
 
 function propsError(entry: IslandPayloadEntry, error: unknown): SerializeError {
-  return new SerializeError(`island props could not be deserialized: ${entry.name}#${entry.id}`, {
+  return createSerializeError(`island props could not be deserialized: ${entry.name}#${entry.id}`, {
     cause: error,
   });
 }
@@ -107,7 +111,7 @@ function decodePrepared(args: {
   try {
     return decodeEncoded(args.root, { createSignal: args.createSignal });
   } catch (error) {
-    if (error instanceof SignalDeserializeError && !args.wrapSignalErrors) {
+    if (isSignalDeserializeError(error) && !args.wrapSignalErrors) {
       throw error;
     }
     throw propsError(args.entry, error);
@@ -132,7 +136,7 @@ async function decodeIslandProps(
   try {
     return decodeAll(undefined, false);
   } catch (error) {
-    if (!(error instanceof SignalDeserializeError)) {
+    if (!isSignalDeserializeError(error)) {
       throw error;
     }
     const { signal } = await import("@preact/signals");

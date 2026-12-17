@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ApiError, ValidationError, type ApiRouteData } from "../src/client/api-client.ts";
+import {
+  isApiError,
+  isValidationError,
+  type ApiRouteData,
+  type ValidationError,
+} from "../src/client/api-client.ts";
 import { jsonResponse, makeClient, stubFetch } from "./api-client-helpers.ts";
 
 const routes: ApiRouteData[] = [{ key: "POST /api/echo", method: "POST", path: "/api/echo" }];
@@ -111,8 +116,8 @@ describe("validation message localization", () => {
           () => null,
           (error_: unknown) => error_,
         );
-        expect(error).toBeInstanceOf(ApiError);
-        expect(error).not.toBeInstanceOf(ValidationError);
+        expect(isApiError(error)).toBe(true);
+        expect(isValidationError(error)).toBe(false);
       }),
     );
   });

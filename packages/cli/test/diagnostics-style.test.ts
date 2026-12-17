@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { here } from "./fixture-helpers.ts";
 
 const MESSAGE =
-  /new (?:Error|TypeError|RangeError|SerializeError)\(\s*(?<quote>["'`])(?<message>(?:(?!\k<quote>)[\s\S]){0,500}?)\k<quote>/gu;
+  /(?:new (?:Error|TypeError|RangeError)|create(?:Serialize|Api|DeclaredApi|Validation|SseEventValidation)Error)\(\s*(?<quote>["'`])(?<message>(?:(?!\k<quote>)[\s\S]){0,500}?)\k<quote>/gu;
 const CAPITALIZED_SUBJECTS = /^(?:CBOR|ES256|RS256|APP_SECRET|AsyncBoundary|ImageData|__Host-)/u;
 const LEAKED_VALUE = /\$\{(?:String\(error\)\}|JSON\.stringify\((?:body|payload|secret|token))/u;
 

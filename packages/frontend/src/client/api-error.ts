@@ -8,29 +8,55 @@ export interface ValidationFailureBody {
   issues: ValidationIssue[];
 }
 
-export class ApiError<Status extends number = number, Body = unknown> extends Error {
-  public readonly status: Status;
-  public readonly body: Body;
+export type ApiErrorKind = "api" | "declared" | "validation";
 
-  public constructor(status: Status, body: Body, message?: string) {
-    super(message ?? `api request failed with status ${status}`);
-    this.name = "ApiError";
-    this.status = status;
-    this.body = body;
-  }
+export type ApiError<Status extends number = number, Body = unknown> = Error & {
+  readonly body: Body;
+  readonly kind: ApiErrorKind;
+  readonly status: Status;
+};
+
+export type DeclaredApiError<Status extends number = number, Body = unknown> = Error & {
+  readonly body: Body;
+  readonly key: string;
+  readonly kind: "declared";
+  readonly name: "DeclaredApiError";
+  readonly status: Status;
+};
+
+export type ValidationError = Error & {
+  readonly body: ValidationFailureBody;
+  readonly issues: ValidationIssue[];
+  readonly kind: "validation";
+  readonly name: "ValidationError";
+  readonly status: 400;
+};
+
+export function createApiError<Status extends number, Body>(
+  status: Status,
+  body: Body,
+  message?: string,
+): ApiError<Status, Body> {
+  return Object.assign(new Error(message ?? `api request failed with status ${status}`), {
+    body,
+    kind: "api" as const,
+    name: "ApiError",
+    status,
+  });
 }
 
-export class DeclaredApiError<Status extends number = number, Body = unknown> extends ApiError<
-  Status,
-  Body
-> {
-  public readonly key: string;
-
-  public constructor(key: string, status: Status, body: Body) {
-    super(status, body);
-    this.name = "DeclaredApiError";
-    this.key = key;
-  }
+export function createDeclaredApiError<Status extends number, Body>(
+  key: string,
+  status: Status,
+  body: Body,
+): DeclaredApiError<Status, Body> {
+  return Object.assign(new Error(`api request failed with status ${status}`), {
+    body,
+    key,
+    kind: "declared" as const,
+    name: "DeclaredApiError" as const,
+    status,
+  });
 }
 
 function issueSummary(issue: ValidationIssue): string {
@@ -38,20 +64,49 @@ function issueSummary(issue: ValidationIssue): string {
   return path === "" ? issue.message : `${path}: ${issue.message}`;
 }
 
-export class ValidationError extends ApiError<400, ValidationFailureBody> {
-  public readonly issues: ValidationIssue[];
+export function createValidationError(
+  issues: ValidationIssue[],
+  body: ValidationFailureBody,
+): ValidationError {
+  const message =
+    issues.length === 0
+      ? "api request failed with status 400"
+      : `api request failed with status 400: ${issues.map((issue) => issueSummary(issue)).join("; ")}`;
+  return Object.assign(new Error(message), {
+    body,
+    issues,
+    kind: "validation" as const,
+    name: "ValidationError" as const,
+    status: 400 as const,
+  });
+}
 
-  public constructor(issues: ValidationIssue[], body: ValidationFailureBody) {
-    super(
-      400,
-      body,
-      issues.length === 0
-        ? undefined
-        : `api request failed with status 400: ${issues.map((issue) => issueSummary(issue)).join("; ")}`,
-    );
-    this.name = "ValidationError";
-    this.issues = issues;
-  }
+export function isApiError(error: unknown): error is ApiError {
+  return (
+    error instanceof Error &&
+    "kind" in error &&
+    "status" in error &&
+    (error.kind === "api" || error.kind === "declared" || error.kind === "validation") &&
+    typeof error.status === "number"
+  );
+}
+
+export function isDeclaredApiError(error: unknown): error is DeclaredApiError {
+  return (
+    isApiError(error) &&
+    error.kind === "declared" &&
+    "key" in error &&
+    typeof error.key === "string"
+  );
+}
+
+export function isValidationError(error: unknown): error is ValidationError {
+  return (
+    isApiError(error) &&
+    error.kind === "validation" &&
+    "issues" in error &&
+    Array.isArray(error.issues)
+  );
 }
 
 function isValidationParams(value: unknown): boolean {
@@ -112,7 +167,7 @@ export interface UnauthorizedErrorBody {
 
 export function isUnauthorized(error: unknown): error is ApiError<401, UnauthorizedErrorBody> {
   return (
-    error instanceof ApiError &&
+    isApiError(error) &&
     error.status === 401 &&
     typeof error.body === "object" &&
     error.body !== null &&

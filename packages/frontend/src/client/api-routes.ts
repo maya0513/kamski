@@ -1,4 +1,4 @@
-import { DeclaredApiError } from "./api-error.ts";
+import { isDeclaredApiError } from "./api-error.ts";
 import type { ApiRouteData } from "./api-types.ts";
 
 export function indexApiRoutes<T>(
@@ -33,6 +33,6 @@ export function assertFormControlsAvailable(route: ApiRouteData, key: string): v
   }
 }
 
-export function isDeclaredApiError(key: string, error: unknown): boolean {
-  return error instanceof DeclaredApiError && error.key === key;
+export function isDeclaredErrorForKey(key: string, error: unknown): boolean {
+  return isDeclaredApiError(error) && error.key === key;
 }

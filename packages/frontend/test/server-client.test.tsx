@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   clearCsrfToken,
   createApiClient,
-  DeclaredApiError,
+  createDeclaredApiError,
   navigate,
   readCsrfToken,
   useSignInForm,
@@ -77,7 +77,7 @@ describe("server client entry", () => {
 
   it("keeps declared error narrowing and route checks", () => {
     const client = looseClient();
-    const error = new DeclaredApiError("POST /api/login", 401, { error: "invalid" });
+    const error = createDeclaredApiError("POST /api/login", 401, { error: "invalid" });
     expect(client.isDeclaredError("POST /api/login", error)).toBe(true);
     expect(client.isDeclaredError("GET /api/items", error)).toBe(false);
     expect(client.isDeclaredError("POST /api/login", new Error("x"))).toBe(false);

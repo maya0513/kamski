@@ -6,8 +6,8 @@ import {
   decodeNumber,
   DEFAULT_MAX_DEPTH,
   invalidEncoded,
-  SerializeError,
-  SignalDeserializeError,
+  createSerializeError,
+  createSignalDeserializeError,
 } from "./serializer-format.ts";
 
 export interface DeserializeOptions {
@@ -53,7 +53,7 @@ function decodePlainJson(value: unknown, depth: number, maxDepth: number): unkno
     const current = stack.pop(),
       currentDepth = depths.pop() as number;
     if (currentDepth > maxDepth) {
-      throw new SerializeError(
+      throw createSerializeError(
         `encoded nesting exceeds the serializer max depth of ${maxDepth}: raise maxDepth to decode it`,
       );
     }
@@ -80,7 +80,7 @@ function decodeContainer(node: unknown[], depth: number, ctx: DecodeCtx): unknow
     }
     case "signal": {
       if (ctx.createSignal === undefined) {
-        throw new SignalDeserializeError();
+        throw createSignalDeserializeError();
       }
       return ctx.createSignal(ctx.decode(node[1], depth + 1));
     }
@@ -88,7 +88,7 @@ function decodeContainer(node: unknown[], depth: number, ctx: DecodeCtx): unknow
       const id = checkedId(node[1]),
         found = ctx.refs[id];
       if (found === undefined) {
-        throw new SerializeError(
+        throw createSerializeError(
           `encoded ref ${id} names no earlier value: the payload was not produced by serialize(), or it was truncated`,
         );
       }
@@ -166,7 +166,7 @@ export function decodeEncoded(root: unknown, options?: DeserializeOptions): unkn
     createSignal: options?.createSignal,
     decode(node: unknown, depth: number): unknown {
       if (depth > maxDepth) {
-        throw new SerializeError(
+        throw createSerializeError(
           `encoded nesting exceeds the serializer max depth of ${maxDepth}: raise maxDepth to decode it`,
         );
       }

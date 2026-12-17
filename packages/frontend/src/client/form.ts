@@ -1,5 +1,5 @@
 import type { FileValue, FileValueBrand } from "@kamski-js/validation";
-import { ValidationError, type ValidationIssue } from "./api-error.ts";
+import { isValidationError, type ValidationIssue } from "./api-error.ts";
 import type { ApiBodyField, ApiCallInput } from "./api-types.ts";
 
 export type FormFieldValue<T> = T extends readonly (infer U)[]
@@ -283,7 +283,7 @@ function attachForm<Values>(
         collectFormValues(form, arrayFields, blankOmittedFields) as unknown as Values,
       );
     } catch (error) {
-      if (error instanceof ValidationError) {
+      if (isValidationError(error)) {
         showValidationErrors(form, error.issues, errorIdsByField);
       } else {
         const summary = errorSummary(form);

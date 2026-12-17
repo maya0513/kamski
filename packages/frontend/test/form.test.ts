@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import type { FileValue } from "@kamski-js/validation";
-import { ValidationError } from "../src/client/api-client.ts";
+import { createValidationError } from "../src/client/api-client.ts";
 import { createFormControls, type FormValuesOf } from "../src/client/form.ts";
 import { flush } from "../../../test/async-helpers.ts";
 import { submitForm } from "./client-helpers.tsx";
@@ -49,7 +49,7 @@ describe("form binding", () => {
       { code: "too_small", message: "短すぎます", path: ["body", "text"] },
     ];
     const onSubmit = vi.fn((): void => {
-      throw new ValidationError(issues, { error: "validation_failed", issues });
+      throw createValidationError(issues, { error: "validation_failed", issues });
     });
     const onError = vi.fn();
     const onSuccess = vi.fn();
@@ -70,7 +70,7 @@ describe("form binding", () => {
     const form = setupForm();
     const issues = [{ code: "too_small", message: "入力してください", path: ["body", "text"] }];
     const onSubmit = vi.fn((): void => {
-      throw new ValidationError(issues, { error: "validation_failed", issues });
+      throw createValidationError(issues, { error: "validation_failed", issues });
     });
     createFormControls(undefined).bind(form, { onError: vi.fn(), onSubmit });
     submitForm(form);
@@ -84,7 +84,7 @@ describe("form binding", () => {
     const issues = [{ code: "too_small", message: "入力してください", path: ["body", "text"] }];
     const onSubmit = vi.fn(async (): Promise<void> => {
       await Promise.resolve();
-      throw new ValidationError(issues, { error: "validation_failed", issues });
+      throw createValidationError(issues, { error: "validation_failed", issues });
     });
     const onError = vi.fn();
     createFormControls(undefined).bind(form, { onError, onSubmit });
@@ -101,7 +101,7 @@ describe("form binding", () => {
     let failing = true;
     const onSubmit = vi.fn((): void => {
       if (failing) {
-        throw new ValidationError(issues, { error: "validation_failed", issues });
+        throw createValidationError(issues, { error: "validation_failed", issues });
       }
     });
     createFormControls(undefined).bind(form, { onError: vi.fn(), onSubmit });

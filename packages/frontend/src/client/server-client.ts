@@ -3,7 +3,11 @@ import type { ApiClient } from "./api-client.ts";
 import type { ApiCallErrors, ApiRouteData } from "./api-types.ts";
 import type { SignInForm, SignInFormOptions } from "./auth.ts";
 import type { FormControls, FormFieldBinding, FormFields, FormValuesOf } from "./form.ts";
-import { assertFormControlsAvailable, indexApiRoutes, isDeclaredApiError } from "./api-routes.ts";
+import {
+  assertFormControlsAvailable,
+  indexApiRoutes,
+  isDeclaredErrorForKey,
+} from "./api-routes.ts";
 
 export * from "./client-shared.ts";
 
@@ -54,7 +58,7 @@ export function createApiClient<Map>(routes: readonly ApiRouteData[]): ApiClient
       error: unknown,
     ): error is ApiCallErrors<Map[K]> => {
       routeFor(key);
-      return isDeclaredApiError(key, error);
+      return isDeclaredErrorForKey(key, error);
     },
     request: async (): Promise<never> => {
       await Promise.resolve();

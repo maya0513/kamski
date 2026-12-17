@@ -1,11 +1,25 @@
-export { SerializeError, SignalDeserializeError } from "../serializer-format.ts";
 export {
-  ApiError,
-  DeclaredApiError,
+  createSerializeError,
+  createSignalDeserializeError,
+  isSerializeError,
+  isSignalDeserializeError,
+  type SerializeError,
+  type SignalDeserializeError,
+} from "../serializer-format.ts";
+export {
+  createApiError,
+  createDeclaredApiError,
+  createValidationError,
+  isApiError,
+  isDeclaredApiError,
   isUnauthorized,
+  isValidationError,
   isValidationFailure,
-  ValidationError,
+  type ApiError,
+  type ApiErrorKind,
+  type DeclaredApiError,
   type UnauthorizedErrorBody,
+  type ValidationError,
   type ValidationFailureBody,
   type ValidationIssue,
 } from "./api-error.ts";

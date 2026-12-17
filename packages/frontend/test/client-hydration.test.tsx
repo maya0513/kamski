@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { SerializeError, SignalDeserializeError } from "../src/client/client.ts";
+import {
+  createSignalDeserializeError,
+  isSerializeError,
+  isSignalDeserializeError,
+} from "../src/client/client.ts";
 import { scheduleHydration } from "../src/client/hydration.ts";
 import { mountIslands } from "../src/client/islands.ts";
 import { importCounter, setupPage } from "./client-helpers.tsx";
@@ -167,12 +171,13 @@ describe("mountIslands diagnostics", () => {
       () => null,
       (error_: unknown) => error_,
     );
-    expect(error).toBeInstanceOf(SerializeError);
+    expect(isSerializeError(error)).toBe(true);
     expect((error as Error).name).toBe("SerializeError");
     expect((error as Error).message).toBe("island props could not be deserialized: Counter#0");
     expect((error as Error).cause).toBeInstanceOf(SyntaxError);
-    expect(new SignalDeserializeError()).toBeInstanceOf(SerializeError);
-    expect(new SignalDeserializeError().name).toBe("SignalDeserializeError");
+    expect(isSerializeError(createSignalDeserializeError())).toBe(true);
+    expect(isSignalDeserializeError(createSignalDeserializeError())).toBe(true);
+    expect(createSignalDeserializeError().name).toBe("SignalDeserializeError");
   });
   it("names the island when decoded props are invalid", async () => {
     document.body.innerHTML = [
@@ -185,7 +190,7 @@ describe("mountIslands diagnostics", () => {
       () => null,
       (error_: unknown) => error_,
     );
-    expect(error).toBeInstanceOf(SerializeError);
+    expect(isSerializeError(error)).toBe(true);
     expect((error as Error).message).toBe("island props could not be deserialized: Counter#0");
     expect(((error as Error).cause as Error).message).toBe(
       "encoded value does not match the serializer format: the payload was not produced by serialize(), or it was truncated",

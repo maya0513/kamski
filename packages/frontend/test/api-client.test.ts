@@ -1,9 +1,12 @@
 import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import {
-  ApiError,
   createApiClient,
-  ValidationError,
+  createValidationError,
+  isApiError,
+  isValidationError,
   type ApiCallInput,
+  type ApiError,
+  type ValidationError,
   type ApiCallOutput,
   type ApiFetch,
   type ApiRouteData,
@@ -108,8 +111,8 @@ describe("createApiClient", () => {
       () => null,
       (error_: unknown) => error_,
     );
-    expect(error).toBeInstanceOf(ValidationError);
-    expect(error).toBeInstanceOf(ApiError);
+    expect(isValidationError(error)).toBe(true);
+    expect(isApiError(error)).toBe(true);
     const validation = error as ValidationError;
     expect(validation.status).toBe(400);
     expect(validation.name).toBe("ValidationError");
@@ -127,8 +130,8 @@ describe("createApiClient", () => {
       () => null,
       (error_: unknown) => error_,
     );
-    expect(error).toBeInstanceOf(ApiError);
-    expect(error).not.toBeInstanceOf(ValidationError);
+    expect(isApiError(error)).toBe(true);
+    expect(isValidationError(error)).toBe(false);
     expect((error as ApiError).body).toEqual({ error: "bad_request" });
 
     const textStub = stubFetch(new Response("boom", { status: 500 })),
@@ -137,7 +140,7 @@ describe("createApiClient", () => {
       () => null,
       (error_: unknown) => error_,
     );
-    expect(textError).toBeInstanceOf(ApiError);
+    expect(isApiError(textError)).toBe(true);
     expect((textError as ApiError).status).toBe(500);
     expect((textError as ApiError).name).toBe("ApiError");
     expect((textError as ApiError).body).toBe("boom");
@@ -179,9 +182,9 @@ describe("createApiClient edge cases", () => {
   });
 
   it("summarizes validation issues in the ValidationError message", () => {
-    const empty = new ValidationError([], { error: "validation_failed", issues: [] });
+    const empty = createValidationError([], { error: "validation_failed", issues: [] });
     expect(empty.message).toBe("api request failed with status 400");
-    const summarized = new ValidationError(
+    const summarized = createValidationError(
       [
         { code: "invalid_json", message: "本文が壊れています", path: [] },
         { code: "too_small", message: "短すぎます", path: ["body", "items", 2, "name"] },
@@ -191,6 +194,7 @@ describe("createApiClient edge cases", () => {
     expect(summarized.message).toBe(
       "api request failed with status 400: 本文が壊れています; body.items.2.name: 短すぎます",
     );
+    expect(empty.kind).toBe("validation");
   });
 
   it("serializes boolean and bigint values and rejects non-scalar values", async () => {
@@ -220,8 +224,8 @@ describe("createApiClient edge cases", () => {
       () => null,
       (error_: unknown) => error_,
     );
-    expect(textError).toBeInstanceOf(ApiError);
-    expect(textError).not.toBeInstanceOf(ValidationError);
+    expect(isApiError(textError)).toBe(true);
+    expect(isValidationError(textError)).toBe(false);
     expect((textError as ApiError).body).toBe("bad");
 
     const nullStub = stubFetch(jsonResponse(400, null)),
@@ -230,8 +234,8 @@ describe("createApiClient edge cases", () => {
       () => null,
       (error_: unknown) => error_,
     );
-    expect(nullError).toBeInstanceOf(ApiError);
-    expect(nullError).not.toBeInstanceOf(ValidationError);
+    expect(isApiError(nullError)).toBe(true);
+    expect(isValidationError(nullError)).toBe(false);
     expect((nullError as ApiError).body).toBeNull();
   });
 });
@@ -289,8 +293,8 @@ describe("createApiClient literal segments and error shapes", () => {
       () => null,
       (error_: unknown) => error_,
     );
-    expect(first).toBeInstanceOf(ApiError);
-    expect(first).not.toBeInstanceOf(ValidationError);
+    expect(isApiError(first)).toBe(true);
+    expect(isValidationError(first)).toBe(false);
 
     const otherError = stubFetch(jsonResponse(400, { error: "other", issues: [] })),
       otherClient = makeClient(routes, { fetch: otherError.fetch });
@@ -298,8 +302,8 @@ describe("createApiClient literal segments and error shapes", () => {
       () => null,
       (error_: unknown) => error_,
     );
-    expect(second).toBeInstanceOf(ApiError);
-    expect(second).not.toBeInstanceOf(ValidationError);
+    expect(isApiError(second)).toBe(true);
+    expect(isValidationError(second)).toBe(false);
 
     const wrongStatus = stubFetch(
         jsonResponse(422, {
@@ -312,8 +316,8 @@ describe("createApiClient literal segments and error shapes", () => {
       () => null,
       (error_: unknown) => error_,
     );
-    expect(third).toBeInstanceOf(ApiError);
-    expect(third).not.toBeInstanceOf(ValidationError);
+    expect(isApiError(third)).toBe(true);
+    expect(isValidationError(third)).toBe(false);
     expect((third as ApiError).status).toBe(422);
   });
 

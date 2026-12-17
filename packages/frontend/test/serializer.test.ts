@@ -2,9 +2,9 @@ import { Signal, signal } from "@preact/signals";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import {
-  SerializeError,
-  SignalDeserializeError,
   deserialize,
+  isSerializeError,
+  isSignalDeserializeError,
   serialize,
 } from "../src/serializer.ts";
 
@@ -110,7 +110,7 @@ describe("serialize/deserialize roundtrip", () => {
 
 describe("serialize errors", () => {
   it("rejects functions, symbols and class instances", () => {
-    expect(() => serialize(() => 1)).toThrow(SerializeError);
+    expect(() => serialize(() => 1)).toThrow("a function is not serializable");
     expect(() => serialize(Symbol("s"))).toThrow("a symbol is not serializable");
     class Foo {
       x = 1;
@@ -199,7 +199,14 @@ describe("serialize errors", () => {
     } catch (error) {
       caught = error;
     }
-    expect(caught).toBeInstanceOf(SerializeError);
+    expect(isSerializeError(caught)).toBe(true);
+    expect(isSignalDeserializeError(caught)).toBe(false);
+    expect(isSerializeError(new Error("plain"))).toBe(false);
+    expect(isSerializeError("serialize")).toBe(false);
+    const forgedKind = Object.assign(new Error("forged"), { kind: "other" });
+    expect(isSerializeError(forgedKind)).toBe(false);
+    expect(isSignalDeserializeError(forgedKind)).toBe(false);
+    expect(isSignalDeserializeError("signal-deserialize")).toBe(false);
     expect((caught as Error).name).toBe("SerializeError");
     expect((caught as Error).message).toBe(
       "a function is not serializable: pass plain data, a Date, a RegExp, a Map, a Set, or a signal",
@@ -265,7 +272,7 @@ describe("deserialize validation", () => {
     expect(() => deserialize('{"$":"obj","id":0,"entries":["x"]}')).toThrow(
       "encoded value does not match the serializer format",
     );
-    expect(() => deserialize(serialize(signal(1)))).toThrow(SignalDeserializeError);
+    expect(() => deserialize(serialize(signal(1)))).toThrow("deserializing a signal");
     expect(() => deserialize(serialize(signal(1)))).toThrow(
       "deserializing a signal requires a createSignal option",
     );

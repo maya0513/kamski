@@ -20,17 +20,28 @@ import type {
 import { DEFAULT_CSRF_COOKIE_NAME } from "./csrf-cookie.ts";
 import { createFormControls, type FormControls, type FormValuesOf } from "./form.ts";
 import { subscribeToRoute } from "./api-subscribe.ts";
-import { assertFormControlsAvailable, indexApiRoutes, isDeclaredApiError } from "./api-routes.ts";
+import {
+  assertFormControlsAvailable,
+  indexApiRoutes,
+  isDeclaredErrorForKey,
+} from "./api-routes.ts";
 import { buildUrl, parseRouteSegments, scalarText } from "./api-url.ts";
 import { connectSocket, type ClientSocket, type SocketHandlers } from "./api-socket.ts";
 
 export {
-  ApiError,
-  DeclaredApiError,
+  createApiError,
+  createDeclaredApiError,
+  createValidationError,
+  isApiError,
+  isDeclaredApiError,
   isUnauthorized,
+  isValidationError,
   isValidationFailure,
-  ValidationError,
+  type ApiError,
+  type ApiErrorKind,
+  type DeclaredApiError,
   type UnauthorizedErrorBody,
+  type ValidationError,
   type ValidationFailureBody,
   type ValidationIssue,
 } from "./api-error.ts";
@@ -167,7 +178,7 @@ export function createApiClient<Map>(
       error: unknown,
     ): error is ApiCallErrors<Map[K]> => {
       routeFor(key);
-      return isDeclaredApiError(key, error);
+      return isDeclaredErrorForKey(key, error);
     },
     request: async <K extends keyof Map & string>(
       key: K,

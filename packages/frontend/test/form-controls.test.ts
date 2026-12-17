@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { ValidationError } from "../src/client/api-error.ts";
+import { createValidationError } from "../src/client/api-error.ts";
 import { createFormControls } from "../src/client/form.ts";
 import { flush } from "../../../test/async-helpers.ts";
 import { submitForm } from "./client-helpers.tsx";
@@ -208,7 +208,7 @@ describe("form submission state and error wiring", () => {
       onSubmit: () => {
         attempt += 1;
         if (attempt === 1) {
-          throw new ValidationError(
+          throw createValidationError(
             [
               {
                 code: "required",
@@ -260,7 +260,7 @@ describe("form error summary and focus management", () => {
     createFormControls({ first: { required: true }, second: { required: true } }).bind(form, {
       onError: vi.fn(),
       onSubmit: () => {
-        throw new ValidationError(
+        throw createValidationError(
           [
             { code: "required", message: "second is required", path: ["body", "second"] },
             { code: "required", message: "first is required", path: ["body", "first"] },

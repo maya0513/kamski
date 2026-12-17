@@ -1,11 +1,14 @@
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import {
-  ApiError,
   createApiClient,
-  DeclaredApiError,
-  ValidationError,
+  createApiError,
+  createDeclaredApiError,
+  isApiError,
+  isDeclaredApiError,
+  isValidationError,
   type ApiCallErrors,
   type ApiRouteData,
+  type DeclaredApiError,
 } from "../src/client/api-client.ts";
 import { makeClient, stubFetch } from "./api-client-helpers.ts";
 
@@ -41,8 +44,8 @@ describe("createApiClient declared errors", () => {
     const error = await failureOf(
       markedResponse(401, JSON.stringify({ error: "invalid_credentials" })),
     );
-    expect(error).toBeInstanceOf(DeclaredApiError);
-    expect(error).toBeInstanceOf(ApiError);
+    expect(isDeclaredApiError(error)).toBe(true);
+    expect(isApiError(error)).toBe(true);
     const declared = error as DeclaredApiError;
     expect(declared.name).toBe("DeclaredApiError");
     expect(declared.key).toBe("POST /api/login");
@@ -56,17 +59,17 @@ describe("createApiClient declared errors", () => {
 
   it("keeps framework and unmarked failures as plain ApiError or ValidationError", async () => {
     const unmarked = await failureOf(Response.json({ error: "unauthorized" }, { status: 401 }));
-    expect(unmarked).toBeInstanceOf(ApiError);
-    expect(unmarked).not.toBeInstanceOf(DeclaredApiError);
+    expect(isApiError(unmarked)).toBe(true);
+    expect(isDeclaredApiError(unmarked)).toBe(false);
     const undeclaredRoute = await failureOf(
       markedResponse(401, JSON.stringify({ error: "unauthorized" })),
       "GET /api/health",
     );
-    expect(undeclaredRoute).not.toBeInstanceOf(DeclaredApiError);
+    expect(isDeclaredApiError(undeclaredRoute)).toBe(false);
     const undeclaredStatus = await failureOf(
       markedResponse(403, JSON.stringify({ error: "forbidden" })),
     );
-    expect(undeclaredStatus).not.toBeInstanceOf(DeclaredApiError);
+    expect(isDeclaredApiError(undeclaredStatus)).toBe(false);
     const validation = await failureOf(
       Response.json(
         {
@@ -76,11 +79,11 @@ describe("createApiClient declared errors", () => {
         { status: 400 },
       ),
     );
-    expect(validation).toBeInstanceOf(ValidationError);
+    expect(isValidationError(validation)).toBe(true);
     const declaredValidationShape = await failureOf(
       markedResponse(401, JSON.stringify({ error: "validation_failed", issues: [] })),
     );
-    expect(declaredValidationShape).toBeInstanceOf(DeclaredApiError);
+    expect(isDeclaredApiError(declaredValidationShape)).toBe(true);
   });
 
   it("narrows declared errors by endpoint key", async () => {
@@ -137,5 +140,38 @@ describe("createApiClient declared errors", () => {
       readonly __types?: { errors: { 401: { readonly _output?: { error: "x" } } } };
     }>;
     expectTypeOf<LoginErrors>().toEqualTypeOf<DeclaredApiError<401, { error: "x" }>>();
+  });
+});
+
+describe("api error kind guards", () => {
+  it("discriminates api errors by their kind tag", () => {
+    const plain = createApiError(500, "boom"),
+      declared = createDeclaredApiError("GET /api/x", 404, { error: "missing" });
+    expect(plain.kind).toBe("api");
+    expect(declared.kind).toBe("declared");
+    expect(isApiError(plain)).toBe(true);
+    expect(isDeclaredApiError(declared)).toBe(true);
+    expect(isDeclaredApiError(plain)).toBe(false);
+    expect(isValidationError(plain)).toBe(false);
+    expect(isApiError(new Error("plain"))).toBe(false);
+    expect(isApiError("api")).toBe(false);
+    const forgedStatus = Object.assign(new Error("forged"), { kind: "api", status: "500" });
+    expect(isApiError(forgedStatus)).toBe(false);
+    const forgedKind = Object.assign(new Error("forged"), { kind: "other", status: 500 });
+    expect(isApiError(forgedKind)).toBe(false);
+    const kindOnly = Object.assign(new Error("forged"), { kind: "api" });
+    expect(isApiError(kindOnly)).toBe(false);
+    const forgedKey = Object.assign(new Error("forged"), {
+      key: 42,
+      kind: "declared",
+      status: 404,
+    });
+    expect(isDeclaredApiError(forgedKey)).toBe(false);
+    const forgedIssues = Object.assign(new Error("forged"), {
+      issues: "nope",
+      kind: "validation",
+      status: 400,
+    });
+    expect(isValidationError(forgedIssues)).toBe(false);
   });
 });

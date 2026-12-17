@@ -115,7 +115,7 @@ describe("the client's CSRF header", () => {
 
 describe("validation messages follow the document language", () => {
   it("localizes issues with the page locale from the document", async () => {
-    const { ValidationError } = await import("../src/client/api-client.ts");
+    const { isValidationError } = await import("../src/client/api-client.ts");
     document.documentElement.lang = "ja";
     try {
       const { client } = makeClient(routes, {
@@ -143,10 +143,8 @@ describe("validation messages follow the document language", () => {
         () => null,
         (error_: unknown) => error_,
       );
-      expect(error).toBeInstanceOf(ValidationError);
-      expect((error as InstanceType<typeof ValidationError>).issues[0]?.message).toBe(
-        "name は必須です",
-      );
+      expect(isValidationError(error)).toBe(true);
+      expect(isValidationError(error) ? error.issues[0]?.message : "").toBe("name は必須です");
     } finally {
       document.documentElement.lang = "";
     }

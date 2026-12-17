@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
-import { SerializeError, deserialize, serialize } from "../src/serializer.ts";
+import { deserialize, isSerializeError, serialize } from "../src/serializer.ts";
 
 interface SerializerCase {
   value: unknown;
@@ -31,8 +31,24 @@ describe("serializer proof vectors", () => {
     for (const entry of vectors.serializer) {
       const text = serialize(entry.value, { maxDepth: entry.depth });
       expect(deserialize(text, { maxDepth: entry.depth })).toEqual(entry.value);
-      expect(() => serialize(entry.value, { maxDepth: entry.depth - 1 })).toThrow(SerializeError);
-      expect(() => deserialize(text, { maxDepth: entry.depth - 1 })).toThrow(SerializeError);
+      const encodeFailure: unknown = (() => {
+        try {
+          serialize(entry.value, { maxDepth: entry.depth - 1 });
+          return null;
+        } catch (error) {
+          return error;
+        }
+      })();
+      expect(isSerializeError(encodeFailure)).toBe(true);
+      const decodeFailure: unknown = (() => {
+        try {
+          deserialize(text, { maxDepth: entry.depth - 1 });
+          return null;
+        } catch (error) {
+          return error;
+        }
+      })();
+      expect(isSerializeError(decodeFailure)).toBe(true);
     }
   });
 });

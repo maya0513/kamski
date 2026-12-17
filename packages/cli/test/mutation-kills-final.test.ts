@@ -5,8 +5,9 @@ import { serverEntryWith } from "./server-entry-helpers.ts";
 import { defineIsland } from "@kamski-js/frontend";
 import { renderPage } from "@kamski-js/frontend/internal";
 import {
-  ApiError,
   createApiClient,
+  isApiError,
+  type ApiError,
   type ApiFetch,
   type ApiRouteData,
 } from "@kamski-js/frontend/client";
@@ -67,7 +68,7 @@ describe("createApiClient error handling", () => {
       () => null,
       (error_: unknown) => error_,
     );
-    expect(error).toBeInstanceOf(ApiError);
+    expect(isApiError(error)).toBe(true);
     expect(error).not.toBeInstanceOf(TypeError);
     expect((error as ApiError).status).toBe(400);
   });

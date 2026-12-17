@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { ValidationError } from "../src/client/api-client.ts";
+import { createValidationError } from "../src/client/api-client.ts";
 import { buildUrl, parseRouteSegments } from "../src/client/api-url.ts";
 import { createFormControls } from "../src/client/form.ts";
 import { installClientNavigation } from "../src/client/navigation.ts";
@@ -37,7 +37,7 @@ describe("form edges", () => {
     createFormControls(undefined).bind(form, {
       onError: vi.fn(),
       onSubmit: () => {
-        throw new ValidationError(issues, { error: "validation_failed", issues });
+        throw createValidationError(issues, { error: "validation_failed", issues });
       },
     });
     submitForm(form);
@@ -55,7 +55,7 @@ describe("form edges", () => {
     createFormControls(undefined).bind(form, {
       onError: vi.fn(),
       onSubmit: () => {
-        throw new ValidationError(issues, { error: "validation_failed", issues });
+        throw createValidationError(issues, { error: "validation_failed", issues });
       },
     });
     const ids = [...document.querySelectorAll("[data-kamski-error-for]")].map((el) => el.id);
@@ -78,7 +78,7 @@ describe("form edges", () => {
     createFormControls(undefined).bind(form, {
       onError: vi.fn(),
       onSubmit: () => {
-        throw new ValidationError(issues, { error: "validation_failed", issues });
+        throw createValidationError(issues, { error: "validation_failed", issues });
       },
     });
     submitForm(form);

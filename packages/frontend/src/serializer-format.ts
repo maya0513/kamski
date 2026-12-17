@@ -1,15 +1,36 @@
-export class SerializeError extends Error {
-  public constructor(message: string, options?: ErrorOptions) {
-    super(message, options);
-    this.name = "SerializeError";
-  }
+export type SerializeError = Error & {
+  readonly kind: "serialize" | "signal-deserialize";
+};
+
+export type SignalDeserializeError = Error & {
+  readonly kind: "signal-deserialize";
+  readonly name: "SignalDeserializeError";
+};
+
+export function createSerializeError(message: string, options?: ErrorOptions): SerializeError {
+  return Object.assign(new Error(message, options), {
+    kind: "serialize" as const,
+    name: "SerializeError",
+  });
 }
 
-export class SignalDeserializeError extends SerializeError {
-  public constructor() {
-    super("deserializing a signal requires a createSignal option");
-    this.name = "SignalDeserializeError";
-  }
+export function createSignalDeserializeError(): SignalDeserializeError {
+  return Object.assign(new Error("deserializing a signal requires a createSignal option"), {
+    kind: "signal-deserialize" as const,
+    name: "SignalDeserializeError" as const,
+  });
+}
+
+export function isSerializeError(error: unknown): error is SerializeError {
+  return (
+    error instanceof Error &&
+    "kind" in error &&
+    (error.kind === "serialize" || error.kind === "signal-deserialize")
+  );
+}
+
+export function isSignalDeserializeError(error: unknown): error is SignalDeserializeError {
+  return error instanceof Error && "kind" in error && error.kind === "signal-deserialize";
 }
 
 export type Encoded =
@@ -40,7 +61,7 @@ export function checkedEpochMs(value: unknown): number {
 }
 
 export function invalidEncoded(): SerializeError {
-  return new SerializeError(
+  return createSerializeError(
     "encoded value does not match the serializer format: the payload was not produced by serialize(), or it was truncated",
   );
 }

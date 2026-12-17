@@ -25,11 +25,9 @@ export default defineConfig({
     },
     {
       // デコードは undefined を値として明示的に返す必要がある。
-      // エラー型2つは継承関係そのものが主題のため同居させる。
       files: ["src/serializer.ts", "src/serializer-decode.ts", "src/serializer-format.ts"],
       rules: {
         "unicorn/no-useless-undefined": "off",
-        "max-classes-per-file": "off",
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
       },
@@ -107,11 +105,9 @@ export default defineConfig({
       },
     },
     {
-      // エラー型2つは継承関係そのものが主題のため同居させる。
       // 検証失敗の応答形の判定は動的境界のため型表明を解く。
       files: ["src/client/api-error.ts"],
       rules: {
-        "max-classes-per-file": "off",
         "typescript/no-unsafe-type-assertion": "off",
       },
     },
