@@ -217,12 +217,44 @@ export interface MemoryJobQueue extends JobQueue {
   pendingCount(): number;
 }
 
-interface PendingJob {
+export interface PendingJob {
   attempt: number;
   id: string;
   name: string;
   payload: unknown;
   runAt: number;
+}
+
+export type JobFailureTransition =
+  | { job: PendingJob; kind: "retry" }
+  | { kind: "dead"; letter: DeadLetter };
+
+export function jobFailureTransition(
+  job: PendingJob,
+  outcome: { errorName: string; maxAttempts: number; now: number; retryDelayMs: number },
+): JobFailureTransition {
+  if (job.attempt < outcome.maxAttempts) {
+    const delay = outcome.retryDelayMs * 2 ** (job.attempt - 1);
+    return { job: { ...job, attempt: job.attempt + 1, runAt: outcome.now + delay }, kind: "retry" };
+  }
+  return {
+    kind: "dead",
+    letter: {
+      attempts: job.attempt,
+      errorName: outcome.errorName,
+      id: job.id,
+      name: job.name,
+      payload: job.payload,
+    },
+  };
+}
+
+export function nextRunnableJobIndex(pending: readonly PendingJob[], now: number): number {
+  return pending.findIndex((job) => job.runAt <= now);
+}
+
+export function jobQueueAccepts(pendingCount: number, maxPending: number): boolean {
+  return pendingCount < maxPending;
 }
 
 export function createMemoryJobQueue<Ctx>(options: {
@@ -258,17 +290,16 @@ export function createMemoryJobQueue<Ctx>(options: {
         id: job.id,
       });
     } catch (error) {
-      if (job.attempt < options.jobs.maxAttempts(job.name)) {
-        const delay = options.jobs.retryDelayMs(job.name) * 2 ** (job.attempt - 1);
-        pending.push({ ...job, attempt: job.attempt + 1, runAt: Date.now() + delay });
+      const transition = jobFailureTransition(job, {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+        maxAttempts: options.jobs.maxAttempts(job.name),
+        now: Date.now(),
+        retryDelayMs: options.jobs.retryDelayMs(job.name),
+      });
+      if (transition.kind === "retry") {
+        pending.push(transition.job);
       } else {
-        dead.push({
-          attempts: job.attempt,
-          errorName: error instanceof Error ? error.name : "UnknownError",
-          id: job.id,
-          name: job.name,
-          payload: job.payload,
-        });
+        dead.push(transition.letter);
       }
     } finally {
       active -= 1;
@@ -283,7 +314,7 @@ export function createMemoryJobQueue<Ctx>(options: {
       timer = null;
     }
     while (active < concurrency) {
-      const index = pending.findIndex((job) => job.runAt <= Date.now());
+      const index = nextRunnableJobIndex(pending, Date.now());
       if (index === -1) {
         break;
       }
@@ -314,7 +345,7 @@ export function createMemoryJobQueue<Ctx>(options: {
         );
       }
       const { delayMs, id } = assertEnqueueOptions(enqueueOptions);
-      if (pending.length >= maxPending) {
+      if (!jobQueueAccepts(pending.length, maxPending)) {
         throw new Error(
           `job queue is full with ${maxPending} pending jobs: enqueue later, or raise maxPending`,
         );

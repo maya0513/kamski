@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { queueBinding } from "../src/bindings.ts";
-import { assertJobsDeclaration, createMemoryJobQueue, defineJobs } from "../src/jobs.ts";
+import {
+  assertJobsDeclaration,
+  createMemoryJobQueue,
+  defineJobs,
+  jobFailureTransition,
+  jobQueueAccepts,
+  nextRunnableJobIndex,
+} from "../src/jobs.ts";
 import {
   createQueueProducer,
   handleQueueBatch,
@@ -358,5 +365,36 @@ describe("node schedule runner", () => {
       spy.mockRestore();
       vi.useRealTimers();
     }
+  });
+});
+
+describe("job queue transitions", () => {
+  it("retries with exponential delay, then dead-letters at the attempt bound", () => {
+    const job = { attempt: 1, id: "j1", name: "send", payload: { to: "a" }, runAt: 0 },
+      outcome = { errorName: "Error", maxAttempts: 3, now: 1000, retryDelayMs: 500 };
+    expect(jobFailureTransition(job, outcome)).toEqual({
+      job: { ...job, attempt: 2, runAt: 1500 },
+      kind: "retry",
+    });
+    expect(jobFailureTransition({ ...job, attempt: 2 }, outcome)).toEqual({
+      job: { ...job, attempt: 3, runAt: 2000 },
+      kind: "retry",
+    });
+    expect(jobFailureTransition({ ...job, attempt: 3 }, outcome)).toEqual({
+      kind: "dead",
+      letter: { attempts: 3, errorName: "Error", id: "j1", name: "send", payload: { to: "a" } },
+    });
+    expect(job.attempt).toBe(1);
+  });
+
+  it("selects the first runnable job and bounds pending work", () => {
+    const pending = [
+      { attempt: 1, id: "a", name: "x", payload: null, runAt: 5000 },
+      { attempt: 1, id: "b", name: "x", payload: null, runAt: 1000 },
+    ];
+    expect(nextRunnableJobIndex(pending, 2000)).toBe(1);
+    expect(nextRunnableJobIndex(pending, 500)).toBe(-1);
+    expect(jobQueueAccepts(0, 1)).toBe(true);
+    expect(jobQueueAccepts(1, 1)).toBe(false);
   });
 });

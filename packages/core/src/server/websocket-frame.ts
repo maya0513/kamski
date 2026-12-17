@@ -36,119 +36,138 @@ function invalid(code: number, reason: string): FrameRead {
   return { code, kind: "invalid", reason };
 }
 
-export class FrameReader {
-  private chunks: Buffer[] = [];
-  private chunkIndex = 0;
-  private headOffset = 0;
-  public buffered = 0;
+export interface FrameReader {
+  readonly buffered: number;
+  push(chunk: Buffer): void;
+  read(): FrameRead;
+}
 
-  public push(chunk: Buffer): void {
-    if (chunk.length > 0) {
-      this.chunks.push(chunk);
-      this.buffered += chunk.length;
+interface FrameReaderState {
+  buffered: number;
+  chunkIndex: number;
+  chunks: Buffer[];
+  headOffset: number;
+}
+
+function pushChunk(state: FrameReaderState, chunk: Buffer): void {
+  if (chunk.length > 0) {
+    state.chunks.push(chunk);
+    state.buffered += chunk.length;
+  }
+}
+
+function peekBytes(state: FrameReaderState, count: number): Buffer {
+  const first = state.chunks[state.chunkIndex] as Buffer,
+    available = first.length - state.headOffset;
+  if (available >= count) {
+    return first.subarray(state.headOffset, state.headOffset + count);
+  }
+  const parts: Buffer[] = [first.subarray(state.headOffset)];
+  let remaining = count - available;
+  for (let index = state.chunkIndex + 1; remaining > 0; index += 1) {
+    const chunk = state.chunks[index] as Buffer,
+      take = Math.min(remaining, chunk.length);
+    parts.push(chunk.subarray(0, take));
+    remaining -= take;
+  }
+  return Buffer.concat(parts, count);
+}
+
+function consumeBytes(state: FrameReaderState, count: number): Buffer {
+  if (count === 0) {
+    return Buffer.alloc(0);
+  }
+  const out = peekBytes(state, count);
+  let remaining = count;
+  while (remaining > 0) {
+    const first = state.chunks[state.chunkIndex] as Buffer,
+      available = first.length - state.headOffset;
+    if (available > remaining) {
+      state.headOffset += remaining;
+      remaining = 0;
+    } else {
+      remaining -= available;
+      state.chunkIndex += 1;
+      state.headOffset = 0;
     }
   }
-
-  private peek(count: number): Buffer {
-    const first = this.chunks[this.chunkIndex] as Buffer,
-      available = first.length - this.headOffset;
-    if (available >= count) {
-      return first.subarray(this.headOffset, this.headOffset + count);
-    }
-    const parts: Buffer[] = [first.subarray(this.headOffset)];
-    let remaining = count - available;
-    for (let index = this.chunkIndex + 1; remaining > 0; index += 1) {
-      const chunk = this.chunks[index] as Buffer,
-        take = Math.min(remaining, chunk.length);
-      parts.push(chunk.subarray(0, take));
-      remaining -= take;
-    }
-    return Buffer.concat(parts, count);
+  state.buffered -= count;
+  if (state.chunkIndex === state.chunks.length) {
+    state.chunks = [];
+    state.chunkIndex = 0;
+  } else if (state.chunkIndex >= 1024 && state.chunkIndex * 2 >= state.chunks.length) {
+    state.chunks = state.chunks.slice(state.chunkIndex);
+    state.chunkIndex = 0;
   }
+  return out;
+}
 
-  private consume(count: number): Buffer {
-    if (count === 0) {
-      return Buffer.alloc(0);
-    }
-    const out = this.peek(count);
-    let remaining = count;
-    while (remaining > 0) {
-      const first = this.chunks[this.chunkIndex] as Buffer,
-        available = first.length - this.headOffset;
-      if (available > remaining) {
-        this.headOffset += remaining;
-        remaining = 0;
-      } else {
-        remaining -= available;
-        this.chunkIndex += 1;
-        this.headOffset = 0;
-      }
-    }
-    this.buffered -= count;
-    if (this.chunkIndex === this.chunks.length) {
-      this.chunks = [];
-      this.chunkIndex = 0;
-    } else if (this.chunkIndex >= 1024 && this.chunkIndex * 2 >= this.chunks.length) {
-      this.chunks = this.chunks.slice(this.chunkIndex);
-      this.chunkIndex = 0;
-    }
-    return out;
+function readFrame(state: FrameReaderState): FrameRead {
+  if (state.buffered < 2) {
+    return INCOMPLETE;
   }
-
-  public read(): FrameRead {
-    if (this.buffered < 2) {
+  const header = peekBytes(state, Math.min(14, state.buffered)),
+    first = header.readUInt8(0),
+    second = header.readUInt8(1),
+    fin = (first & 0x80) !== 0,
+    opcode = first & 15,
+    masked = (second & 0x80) !== 0;
+  if ((first & 0x70) !== 0 || !masked) {
+    return invalid(1002, "protocol error");
+  }
+  if (opcode > 2 && opcode !== 8 && opcode !== 9 && opcode !== 10) {
+    return invalid(1002, "protocol error");
+  }
+  let length = second & 127,
+    offset = 2;
+  if (length === 126) {
+    if (state.buffered < 4) {
       return INCOMPLETE;
     }
-    const header = this.peek(Math.min(14, this.buffered)),
-      first = header.readUInt8(0),
-      second = header.readUInt8(1),
-      fin = (first & 0x80) !== 0,
-      opcode = first & 15,
-      masked = (second & 0x80) !== 0;
-    if ((first & 0x70) !== 0 || !masked) {
+    length = header.readUInt16BE(2);
+    offset = 4;
+    if (length < 126) {
       return invalid(1002, "protocol error");
     }
-    if (opcode > 2 && opcode !== 8 && opcode !== 9 && opcode !== 10) {
-      return invalid(1002, "protocol error");
-    }
-    let length = second & 127,
-      offset = 2;
-    if (length === 126) {
-      if (this.buffered < 4) {
-        return INCOMPLETE;
-      }
-      length = header.readUInt16BE(2);
-      offset = 4;
-      if (length < 126) {
-        return invalid(1002, "protocol error");
-      }
-    } else if (length === 127) {
-      if (this.buffered < 10) {
-        return INCOMPLETE;
-      }
-      const wide = header.readBigUInt64BE(2);
-      if (wide > BigInt(MAX_MESSAGE_BYTES)) {
-        return invalid(1009, "message too large");
-      }
-      length = Number(wide);
-      offset = 10;
-      if (length <= 65_535) {
-        return invalid(1002, "protocol error");
-      }
-    }
-    if (opcode >= 8 && (!fin || length > 125)) {
-      return invalid(1002, "protocol error");
-    }
-    if (this.buffered < offset + 4 + length) {
+  } else if (length === 127) {
+    if (state.buffered < 10) {
       return INCOMPLETE;
     }
-    this.consume(offset);
-    const mask = this.consume(4),
-      payload = Buffer.from(this.consume(length));
-    for (let index = 0; index < payload.length; index += 1) {
-      const maskedByte = payload[index] as number;
-      payload[index] = maskedByte ^ (mask[index & 3] as number);
+    const wide = header.readBigUInt64BE(2);
+    if (wide > BigInt(MAX_MESSAGE_BYTES)) {
+      return invalid(1009, "message too large");
     }
-    return { frame: { fin, opcode, payload }, kind: "frame" };
+    length = Number(wide);
+    offset = 10;
+    if (length <= 65_535) {
+      return invalid(1002, "protocol error");
+    }
   }
+  if (opcode >= 8 && (!fin || length > 125)) {
+    return invalid(1002, "protocol error");
+  }
+  if (state.buffered < offset + 4 + length) {
+    return INCOMPLETE;
+  }
+  consumeBytes(state, offset);
+  const mask = consumeBytes(state, 4),
+    payload = Buffer.from(consumeBytes(state, length));
+  for (let index = 0; index < payload.length; index += 1) {
+    const maskedByte = payload[index] as number;
+    payload[index] = maskedByte ^ (mask[index & 3] as number);
+  }
+  return { frame: { fin, opcode, payload }, kind: "frame" };
+}
+
+export function createFrameReader(): FrameReader {
+  const state: FrameReaderState = { buffered: 0, chunkIndex: 0, chunks: [], headOffset: 0 };
+  return {
+    get buffered(): number {
+      return state.buffered;
+    },
+    push: (chunk: Buffer): void => {
+      pushChunk(state, chunk);
+    },
+    read: (): FrameRead => readFrame(state),
+  };
 }

@@ -9,7 +9,13 @@ export interface UpgradeSocket {
 }
 
 import { isHttpToken } from "../http-token.ts";
-import { encodeFrame, FrameReader, MAX_MESSAGE_BYTES, type Frame } from "./websocket-frame.ts";
+import {
+  createFrameReader,
+  encodeFrame,
+  MAX_MESSAGE_BYTES,
+  type Frame,
+  type FrameReader,
+} from "./websocket-frame.ts";
 import type { SocketTransport, SocketUpgradeHeaders, SocketUpgradeResult } from "../outputs.ts";
 
 export type WebSocketTransport = SocketTransport;
@@ -279,7 +285,7 @@ export function prepareWebSocket(
     socket.destroy();
     return null;
   }
-  const reader = new FrameReader();
+  const reader = createFrameReader();
   reader.push(head);
   const state: PendingState = {
     acceptKey: createHash("sha1").update(`${key}${GUID}`).digest("base64"),
