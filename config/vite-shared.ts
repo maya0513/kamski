@@ -56,6 +56,7 @@ export function sharedLint(overrides: LintOverrides): LintConfig {
       "max-lines-per-function": ["error", { max: 150 }],
       complexity: ["error", { max: 20 }],
       "max-lines": ["error", { max: 400 }],
+      "max-classes-per-file": ["error", 0],
     },
     // ファイル単位の逸脱は、境界の事情が本当に違う場所だけに置く。
     overrides: [

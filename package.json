@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "pnpm --filter @kamski-js/validation exec vp pack && pnpm --filter @kamski-js/core exec vp pack && pnpm --filter @kamski-js/stores exec vp pack && pnpm --filter @kamski-js/content exec vp pack && pnpm --filter @kamski-js/i18n exec vp pack && pnpm --filter @kamski-js/images exec vp pack && pnpm --filter @kamski-js/backend exec vp pack && pnpm --filter @kamski-js/frontend exec vp pack && pnpm --filter @kamski-js/auth exec vp pack && pnpm --filter @kamski-js/cli exec vp pack",
-    "check": "vp -C test check && pnpm --filter @kamski-js/validation exec vp check && pnpm --filter @kamski-js/core exec vp check && pnpm --filter @kamski-js/stores exec vp check && pnpm --filter @kamski-js/content exec vp check && pnpm --filter @kamski-js/i18n exec vp check && pnpm --filter @kamski-js/images exec vp check && pnpm --filter @kamski-js/auth exec vp check && pnpm --filter @kamski-js/backend exec vp check && pnpm --filter @kamski-js/frontend exec vp check && pnpm --filter @kamski-js/cli exec vp check",
+    "check": "node tools/check-no-class.ts && vp -C test check && pnpm --filter @kamski-js/validation exec vp check && pnpm --filter @kamski-js/core exec vp check && pnpm --filter @kamski-js/stores exec vp check && pnpm --filter @kamski-js/content exec vp check && pnpm --filter @kamski-js/i18n exec vp check && pnpm --filter @kamski-js/images exec vp check && pnpm --filter @kamski-js/auth exec vp check && pnpm --filter @kamski-js/backend exec vp check && pnpm --filter @kamski-js/frontend exec vp check && pnpm --filter @kamski-js/cli exec vp check",
     "typecheck": "tsc --noEmit && pnpm --filter @kamski-js/validation run typecheck && pnpm --filter @kamski-js/core run typecheck && pnpm --filter @kamski-js/stores run typecheck && pnpm --filter @kamski-js/content run typecheck && pnpm --filter @kamski-js/i18n run typecheck && pnpm --filter @kamski-js/images run typecheck && pnpm --filter @kamski-js/auth run typecheck && pnpm --filter @kamski-js/backend run typecheck && pnpm --filter @kamski-js/frontend run typecheck && pnpm --filter @kamski-js/cli run typecheck",
     "test": "pnpm --filter @kamski-js/validation exec vp test --coverage && pnpm --filter @kamski-js/core exec vp test --coverage && pnpm --filter @kamski-js/stores exec vp test --coverage && pnpm --filter @kamski-js/content exec vp test --coverage && pnpm --filter @kamski-js/i18n exec vp test --coverage && pnpm --filter @kamski-js/images exec vp test --coverage && pnpm --filter @kamski-js/auth exec vp test --coverage && pnpm --filter @kamski-js/backend exec vp test --coverage && pnpm --filter @kamski-js/frontend exec vp test --coverage && pnpm --filter @kamski-js/cli exec vp test --coverage",
     "bench": "pnpm --filter @kamski-js/validation exec vp run bench && pnpm --filter @kamski-js/stores exec vp run bench && pnpm --filter @kamski-js/auth exec vp run bench && pnpm --filter @kamski-js/backend exec vp run bench && pnpm --filter @kamski-js/frontend exec vp run bench && pnpm --filter @kamski-js/cli exec vp run bench",
@@ -15,7 +15,8 @@
     "perf:http": "node tools/perf/http.ts",
     "perf:build": "node tools/perf/build.ts",
     "perf:bundle": "node tools/perf/bundle.ts",
-    "mutator": "node tools/run-mutator.ts"
+    "mutator": "node tools/run-mutator.ts",
+    "check:no-class": "node tools/check-no-class.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
