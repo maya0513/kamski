@@ -68,6 +68,16 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=8192
         run: pnpm run test
+      # 代表アプリ（静的中心の articles と SQLite/D1・認証を持つ admin）の
+      # build/typecheck/test も Windows で回す。bash 前提の smoke は対象外。
+      - name: Build, typecheck and test representative dogfooding apps
+        run: |
+          pnpm --filter @kamski-dogfooding/articles run build
+          pnpm --filter @kamski-dogfooding/articles run typecheck
+          pnpm --filter @kamski-dogfooding/articles run test
+          pnpm --filter @kamski-dogfooding/admin run build
+          pnpm --filter @kamski-dogfooding/admin run typecheck
+          pnpm --filter @kamski-dogfooding/admin run test
 
   # ドッグフーディング用アプリは、フレームワークを使う側の回帰ゲートとして別ジョブで回す。
   dogfooding:
@@ -119,7 +129,7 @@ jobs:
             pnpm --filter "@kamski-dogfooding/$app" run test
             pnpm --filter "@kamski-dogfooding/$app" run smoke
           done
-      # celld スモークは代表4アプリ（バインディングなし／D1+KV／D1のみ／KVのみ）で回す。
+      # celld スモークは代表4アプリ（バインディングなし／D1+KV／D1+Queue+cron／KVのみ）で回す。
       - name: Smoke test representative apps on celld
         run: |
           for app in $(node -p 'JSON.parse(require("fs").readFileSync("dogfooding/apps.json","utf8")).apps.filter(a=>a.celld).map(a=>a.name).join(" ")'); do
