@@ -184,6 +184,57 @@ describe("frontend client security coverage", () => {
     ].join("");
     await expect(mountIslands()).rejects.toThrow();
   });
+
+  it("schedules deferred islands even when another island element is missing", async () => {
+    const payload = JSON.stringify([
+      { id: 0, name: "Missing", props: serialize({}), src: "/missing.js", trigger: "load" },
+      { id: 1, name: "Deferred", props: serialize({}), src: "/deferred.js", trigger: "idle" },
+    ]);
+    document.body.innerHTML = [
+      '<kamski-island data-kamski-id="1"></kamski-island>',
+      `<script type="application/json" data-kamski-payload>${payload}</script>`,
+    ].join("");
+    const imported: string[] = [];
+    await expect(
+      mountIslands({
+        importModule: async (src) => {
+          imported.push(src);
+          return { default: () => null };
+        },
+      }),
+    ).rejects.toThrow("island element not found: Missing#0");
+    await vi.waitFor(() => {
+      expect(imported).toContain("/deferred.js");
+    });
+  });
+
+  it("reports deferred island hydration failures instead of dropping them", async () => {
+    const payload = JSON.stringify([
+      { id: 0, name: "Deferred", props: serialize({}), src: "/broken.js", trigger: "idle" },
+    ]);
+    document.body.innerHTML = [
+      '<kamski-island data-kamski-id="0"></kamski-island>',
+      `<script type="application/json" data-kamski-payload>${payload}</script>`,
+    ].join("");
+    const reported = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(
+        mountIslands({
+          importModule: async () => {
+            throw new Error("chunk failed");
+          },
+        }),
+      ).resolves.toBe(1);
+      await vi.waitFor(() => {
+        expect(reported).toHaveBeenCalledWith(
+          "island hydration failed: Deferred#0",
+          expect.any(Error),
+        );
+      });
+    } finally {
+      reported.mockRestore();
+    }
+  });
 });
 
 describe("mutation page cache", () => {

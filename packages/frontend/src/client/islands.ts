@@ -168,20 +168,20 @@ export async function mountIslands(options?: MountIslandsOptions): Promise<numbe
   const allProps = await decodeIslandProps(payload);
   const immediate: Promise<void>[] = [];
   const deferred: [HydrateTrigger, Element, () => void][] = [];
+  const failures: unknown[] = [];
   let scheduled = 0;
   const active = payload
     .map((entry, index) => ({ entry, index, trigger: parseIslandTrigger(entry) }))
     .filter(({ trigger }) => trigger !== "none");
   for (const { entry, index, trigger } of active) {
-    const el = elementsById.get(String(entry.id));
-    if (el === undefined) {
-      throw new Error(`island element not found: ${entry.name}#${entry.id}`);
-    }
-    const props = allProps[index] as Record<string, unknown>;
-    const fired: Promise<void>[] = [];
-    const task = (): void => {
-      fired.push(
-        (async (): Promise<void> => {
+    try {
+      const el = elementsById.get(String(entry.id));
+      if (el === undefined) {
+        throw new Error(`island element not found: ${entry.name}#${entry.id}`);
+      }
+      const props = allProps[index] as Record<string, unknown>;
+      const task = (): void => {
+        const run = (async (): Promise<void> => {
           const mod =
             options?.importModule === undefined
               ? await defaultImportModule(entry.src)
@@ -202,16 +202,24 @@ export async function mountIslands(options?: MountIslandsOptions): Promise<numbe
           if (childrenEl !== undefined) {
             el.append(childrenEl);
           }
-        })(),
-      );
-    };
-    if (trigger === "load" || trigger === "only") {
-      task();
-    } else {
-      deferred.push([trigger, el, task]);
+        })();
+        if (trigger === "load" || trigger === "only") {
+          immediate.push(run);
+        } else {
+          run.catch((error: unknown) => {
+            console.error(`island hydration failed: ${entry.name}#${entry.id}`, error);
+          });
+        }
+      };
+      if (trigger === "load" || trigger === "only") {
+        task();
+      } else {
+        deferred.push([trigger, el, task]);
+      }
+      scheduled += 1;
+    } catch (error) {
+      failures.push(error);
     }
-    immediate.push(...fired);
-    scheduled += 1;
   }
   if (deferred.length > 0) {
     const { scheduleHydration } = await import("./hydration.ts");
@@ -219,6 +227,13 @@ export async function mountIslands(options?: MountIslandsOptions): Promise<numbe
       scheduleHydration(trigger, el, task);
     }
   }
-  await Promise.all(immediate);
+  for (const result of await Promise.allSettled(immediate)) {
+    if (result.status === "rejected") {
+      failures.push(result.reason);
+    }
+  }
+  if (failures.length > 0) {
+    throw failures[0];
+  }
   return scheduled;
 }
