@@ -145,10 +145,11 @@ describe("PostForm island", () => {
     setValue(inputByName(container, "caption"), "Lanterns after rain.");
     setPhoto(container, smallPhoto());
     submitForm(container);
-    await flush();
-    expect(container.textContent).toContain(
-      "Received as post-3: Night market (market.png, 64 bytes, 900×900; thumbnail 320×320)",
-    );
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain(
+        "Received as post-3: Night market (market.png, 64 bytes, 900×900; thumbnail 320×320)",
+      );
+    });
     expect(app.ctx.posts).toHaveLength(3);
     expect(app.ctx.posts[2]?.caption).toBe("Lanterns after rain.");
   });
@@ -164,8 +165,9 @@ describe("PostForm island", () => {
     inputByName(container, "featured").click();
     setPhoto(container, smallPhoto());
     submitForm(container);
-    await flush();
-    expect(container.textContent).toContain("Received as post-3");
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Received as post-3");
+    });
     expect(app.ctx.posts[2]?.editionSize).toBe(25);
     expect(app.ctx.posts[2]?.featured).toBe(true);
   });
@@ -179,8 +181,9 @@ describe("PostForm island", () => {
     fillTextFields(container);
     setPhoto(container, smallPhoto());
     submitForm(container);
-    await flush();
-    expect(container.textContent).toContain("Received as post-3");
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Received as post-3");
+    });
     expect(app.ctx.posts[2]?.caption).toBe("");
     expect(app.ctx.posts[2]?.editionSize).toBeNull();
     expect(app.ctx.posts[2]?.featured).toBe(false);
@@ -197,8 +200,9 @@ describe("PostForm island", () => {
     inputByName(container, "caption").remove();
     setPhoto(container, smallPhoto());
     submitForm(container);
-    await flush();
-    expect(container.textContent).toContain("Received as post-3");
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Received as post-3");
+    });
     expect(app.ctx.posts[2]?.caption).toBe("");
     expect(app.ctx.posts[2]?.editionSize).toBeNull();
   });
