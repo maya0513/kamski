@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { join, relative } from "node:path";
 
 const root = join(import.meta.dirname, "..");
-const skipped = new Set([".git", ".kamski", "artifacts", "coverage", "dist", "node_modules"]);
+const skipped = new Set([".git", ".kamski", ".local", "artifacts", "coverage", "dist", "node_modules"]);
 const extensions = [".cjs", ".cts", ".js", ".jsx", ".mjs", ".mts", ".ts", ".tsx"];
 const cliRequire = createRequire(join(root, "packages", "cli", "package.json"));
 const babel = cliRequire("@babel/core") as {
