@@ -33,7 +33,7 @@
   },
   "1j4k8g6dqr1": {
     "reason": "受入: 更新直前にセッションが消えた競合でのみ現れる分岐で、通常経路の読み取り結果は変わらない",
-    "where": "src/session.ts:239:66 { return null; } -> {}"
+    "where": "src/session.ts:242:66 { return null; } -> {}"
   },
   "1llvlheb7te": {
     "reason": "等価: dot が見つからない場合も id 全体が UUID 形式に一致しなければ null になり、一致する場合は署名検証で落ちるため結果は変わらない",
@@ -197,7 +197,7 @@
   },
   "z6sq4yrklp": {
     "reason": "受入: 更新直前にセッションが消えた競合でのみ現れる分岐で、通常経路の読み取り結果は変わらない",
-    "where": "src/session.ts:239:11 current === undefined || sessionEntryExpired(current) -> false"
+    "where": "src/session.ts:242:11 current === undefined || sessionEntryExpired(current) -> false"
   },
   "ztktbnhtj7": {
     "reason": "等価: atob は不足したパディングを受け付け、範囲外への代入は無視されるため、復号結果は変わらない",

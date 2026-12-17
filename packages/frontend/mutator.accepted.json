@@ -5,7 +5,7 @@
   },
   "10tj28fjkbi": {
     "reason": "等価: 非 plain な最上位値は pushPlainChildren でも false になり、どちらでも plain JSON 判定は false",
-    "where": "src/serializer.ts:83:55 { return false; } -> {}"
+    "where": "src/serializer.ts:87:55 { return false; } -> {}"
   },
   "11dit7o4220": {
     "reason": "等価: ヘッダーパターンのキャッシュは再計算しても同じ照合結果を返すため、観測できる差は計算量だけ",
@@ -21,7 +21,7 @@
   },
   "15vk03ssl2c": {
     "reason": "等価: index が length の位置に own property は存在し得ないため、<= でも追加の要素は符号化されない",
-    "where": "src/serializer.ts:114:23 index < value.length -> index <= value.length"
+    "where": "src/serializer.ts:121:23 index < value.length -> index <= value.length"
   },
   "17sjhuqffne": {
     "reason": "管理対象ヘッダー集合は決定的に再計算できるためキャッシュ判定は等価",
@@ -117,7 +117,7 @@
   },
   "1qthcq00um2": {
     "reason": "疎配列の穴はどちらの形式でもnullとして復元されるため等価",
-    "where": "src/serializer.ts:61:11 !(index in current) -> false"
+    "where": "src/serializer.ts:68:11 !(index in current) -> false"
   },
   "1rea08yvib8": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は保持量だけに作用し、返る html は変わらない",
@@ -177,7 +177,7 @@
   },
   "24s7mtwhljc": {
     "reason": "等価: seen の list から set への切替は高速化のみで、list のまま includes で判定しても重複検出の結果は同じ",
-    "where": "src/serializer.ts:43:35 { seen.set = new Set(seen.list); } -> {}"
+    "where": "src/serializer.ts:50:35 { seen.set = new Set(seen.list); } -> {}"
   },
   "26izitnhs2u": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
@@ -265,7 +265,7 @@
   },
   "e8libg9j5p": {
     "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
-    "where": "src/serializer.ts:76:10 false -> true"
+    "where": "src/serializer.ts:69:10 false -> true"
   },
   "ekkojx2qup": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",
@@ -289,7 +289,7 @@
   },
   "k60ta49708": {
     "reason": "等価: 疎な配列の穴は undefined として積まれ、undefined は plain JSON でないため、どちらでも false になる",
-    "where": "src/serializer.ts:61:32 { return false; } -> {}"
+    "where": "src/serializer.ts:68:32 { return false; } -> {}"
   },
   "kw8jdzbfgl": {
     "reason": "等価: markdown レンダーキャッシュの順序管理は内部の追い出し順だけに影響し、返る html とキャッシュ件数は変わらないため観測できない",

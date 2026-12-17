@@ -25,7 +25,7 @@
   },
   "14eti77nk15": {
     "reason": "等価: 文字列末尾では peek が空文字列となり、追加の反復でも結果は変わらず終了する",
-    "where": "src/icu.ts:110:12 this.pos < this.source.length -> this.pos <= this.source.length"
+    "where": "src/icu.ts:107:12 state.pos < state.source.length -> state.pos <= state.source.length"
   },
   "14vg6vttfq6": {
     "reason": "等価: フォーマッタキャッシュは性能のみのためのもので、キー生成や保持・追い出しの変異は同じ Intl フォーマッタを再生成するか別キーで保持するだけで、整形結果は変わらない",
@@ -65,7 +65,7 @@
   },
   "1k0bi33cusp": {
     "reason": "等価: readWord が前後の空白を取り除くため、この位置の空白読み飛ばしは解析結果を変えない",
-    "where": "src/icu.ts:123:5 this.skipSpaces(); -> ;"
+    "where": "src/icu.ts:120:5 skipSpaces(state); -> ;"
   },
   "1leztd7std3": {
     "reason": "等価: 解析済みメッセージのキャッシュは性能のみのためのもので、再解析しても同じノード列を返すため描画結果は変わらない",
@@ -89,7 +89,7 @@
   },
   "1q8cjw72bzr": {
     "reason": "等価: readWord が前後の空白を取り除くため、この位置の空白読み飛ばしは解析結果を変えない",
-    "where": "src/icu.ts:134:5 this.skipSpaces(); -> ;"
+    "where": "src/icu.ts:131:5 skipSpaces(state); -> ;"
   },
   "1qzvoizu2gn": {
     "reason": "等価: フォーマッタキャッシュは性能のみのためのもので、キー生成や保持・追い出しの変異は同じ Intl フォーマッタを再生成するか別キーで保持するだけで、整形結果は変わらない",
@@ -97,11 +97,11 @@
   },
   "1rgjxm936n7": {
     "reason": "等価: 空の text ノードを積んでも描画結果は同じで、parseIcuMessage のノード列としても空テキストの有無だけが違う",
-    "where": "src/icu.ts:49:11 text.length > 0 -> text.length >= 0"
+    "where": "src/icu.ts:46:11 text.length > 0 -> text.length >= 0"
   },
   "1rgktke2jx5": {
     "reason": "等価: 空の text ノードを積んでも描画結果は同じで、parseIcuMessage のノード列としても空テキストの有無だけが違う",
-    "where": "src/icu.ts:49:11 text.length > 0 -> true"
+    "where": "src/icu.ts:46:11 text.length > 0 -> true"
   },
   "1rhrg4yfif8": {
     "reason": "等価: フォーマッタキャッシュは性能のみのためのもので、キー生成や保持・追い出しの変異は同じ Intl フォーマッタを再生成するか別キーで保持するだけで、整形結果は変わらない",
@@ -121,7 +121,7 @@
   },
   "1wm0h2ka7yl": {
     "reason": "等価: 文字列末尾では peek が空文字列となり、追加の反復でも結果は変わらず終了する",
-    "where": "src/icu.ts:110:12 this.pos < this.source.length -> true"
+    "where": "src/icu.ts:107:12 state.pos < state.source.length -> true"
   },
   "1xixvlj0p8j": {
     "reason": "等価: 通貨コードは Intl が大文字小文字を区別せず、検証済みスタイルでは :: は先頭にしか現れないため結果は同じ",
@@ -157,7 +157,7 @@
   },
   "23oix9knms": {
     "reason": "等価: 文字列末尾では peek が空文字列となり、追加の反復でも結果は変わらず終了する",
-    "where": "src/icu.ts:96:12 this.pos < this.source.length -> this.pos <= this.source.length"
+    "where": "src/icu.ts:93:12 state.pos < state.source.length -> state.pos <= state.source.length"
   },
   "25g5u9qmp07": {
     "reason": "等価: フォーマッタキャッシュは性能のみのためのもので、キー生成や保持・追い出しの変異は同じ Intl フォーマッタを再生成するか別キーで保持するだけで、整形結果は変わらない",
@@ -209,11 +209,11 @@
   },
   "ateyx8ke82": {
     "reason": "等価: readWord が前後の空白を取り除くため、この位置の空白読み飛ばしは解析結果を変えない",
-    "where": "src/icu.ts:132:5 this.skipSpaces(); -> ;"
+    "where": "src/icu.ts:132:5 skipSpaces(state); -> ;"
   },
   "bkoa48f4qd": {
     "reason": "等価: 文字列末尾では peek が空文字列となり、追加の反復でも結果は変わらず終了する",
-    "where": "src/icu.ts:54:12 this.pos < this.source.length -> this.pos <= this.source.length"
+    "where": "src/icu.ts:51:12 state.pos < state.source.length -> state.pos <= state.source.length"
   },
   "cli7u7cae3": {
     "reason": "等価: 既定ロケール自身をフォールバック先や検査対象に含めても、同じ辞書との比較になるため結果は変わらない",
@@ -269,7 +269,7 @@
   },
   "xesk6acmcy": {
     "reason": "等価: readWord が前後の空白を取り除くため、この位置の空白読み飛ばしは解析結果を変えない",
-    "where": "src/icu.ts:118:5 this.skipSpaces(); -> ;"
+    "where": "src/icu.ts:118:5 skipSpaces(state); -> ;"
   },
   "xxs1rf8hmh": {
     "reason": "等価: フォーマッタキャッシュは性能のみのためのもので、キー生成や保持・追い出しの変異は同じ Intl フォーマッタを再生成するか別キーで保持するだけで、整形結果は変わらない",

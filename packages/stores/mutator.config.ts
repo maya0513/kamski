@@ -29,5 +29,6 @@ export default defineConfig({
     "src/session-store-sqlite.ts",
     "src/session-store.ts",
     "src/sqlite-schema.ts",
+    "src/tag-generations.ts",
   ],
 });
