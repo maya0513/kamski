@@ -68,27 +68,32 @@ export async function importCodecModule<T>(specifier: string, packageName: strin
   }
 }
 
+interface ImageDataShim {
+  colorSpace: "srgb";
+  data: Uint8ClampedArray;
+  height: number;
+  width: number;
+}
+
+function ImageData(
+  this: ImageDataShim,
+  ...args: [data: Uint8ClampedArray, width: number, height: number]
+): void {
+  const [data, width, height] = args;
+  if (data.length !== width * height * 4) {
+    throw new RangeError(
+      `ImageData data length must be width * height * 4 (${width * height * 4}): received ${data.length}`,
+    );
+  }
+  Object.assign(this, { colorSpace: "srgb", data, height, width });
+}
+
 function ensureImageData(): void {
   const global = globalThis as { ImageData?: unknown };
   if (global.ImageData !== undefined) {
     return;
   }
-  global.ImageData = class ImageData {
-    public readonly colorSpace = "srgb";
-    public readonly data: Uint8ClampedArray;
-    public readonly width: number;
-    public readonly height: number;
-    public constructor(data: Uint8ClampedArray, width: number, height: number) {
-      if (data.length !== width * height * 4) {
-        throw new RangeError(
-          `ImageData data length must be width * height * 4 (${width * height * 4}): received ${data.length}`,
-        );
-      }
-      this.data = data;
-      this.width = width;
-      this.height = height;
-    }
-  };
+  global.ImageData = ImageData;
 }
 
 function copyImage(image: DecodedImage): DecodedImage {

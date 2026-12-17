@@ -111,7 +111,7 @@ describe("writeCloudflareOutput og image", () => {
     expect(worker).toContain('from "./og-resvg.mjs"');
     expect(await readFile(join(dir, "og-resvg.mjs"), "utf8")).toContain("initWasm");
     expect((await stat(join(dir, "og-resvg.wasm"))).size).toBeGreaterThan(1_000_000);
-    expect(await readFile(join(dir, "og-resvg.d.mts"), "utf8")).toContain("class Resvg");
+    expect(await readFile(join(dir, "og-resvg.d.mts"), "utf8")).toContain("export const Resvg");
     expect(await readFile(join(dir, "og-wasm.d.ts"), "utf8")).toContain('declare module "*.wasm"');
   });
 });

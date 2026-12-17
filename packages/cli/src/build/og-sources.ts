@@ -1,8 +1,11 @@
 export function ogResvgTypesSource(): string {
   return [
     "export function initWasm(input: unknown): Promise<void>;",
-    "export class Resvg {",
-    "  constructor(",
+    "export interface Resvg {",
+    "  render(): { asPng(): Uint8Array };",
+    "}",
+    "export const Resvg: {",
+    "  new (",
     "    svg: string,",
     "    options: {",
     "      font: {",
@@ -12,9 +15,8 @@ export function ogResvgTypesSource(): string {
     "        sansSerifFamily: string;",
     "      };",
     "    },",
-    "  );",
-    "  render(): { asPng(): Uint8Array };",
-    "}",
+    "  ): Resvg;",
+    "};",
     "",
   ].join("\n");
 }
