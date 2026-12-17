@@ -17,31 +17,6 @@ async function withServer(
 }
 
 describe("listen", () => {
-  it("flushes streaming response headers before the first chunk", async () => {
-    let release: (() => void) | undefined;
-    await withServer(
-      async () =>
-        new Response(
-          new ReadableStream<Uint8Array>({
-            start(controller) {
-              release = () => {
-                controller.enqueue(new TextEncoder().encode("late chunk"));
-                controller.close();
-              };
-            },
-          }),
-          { headers: { "content-type": "text/event-stream", "x-stream": "open" } },
-        ),
-      async (base) => {
-        const response = await fetch(`${base}/events`);
-        expect(response.status).toBe(200);
-        expect(response.headers.get("x-stream")).toBe("open");
-        release?.();
-        expect(await response.text()).toBe("late chunk");
-      },
-    );
-  });
-
   it("serves requests and responses over HTTP", async () => {
     await withServer(
       async (request) => {
@@ -173,6 +148,32 @@ describe("listen", () => {
         });
         expect(raw).toContain("400");
         expect(raw).toContain("bad request");
+      },
+    );
+  });
+});
+describe("streaming response headers", () => {
+  it("flushes streaming response headers before the first chunk", async () => {
+    let release: (() => void) | undefined;
+    await withServer(
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              release = () => {
+                controller.enqueue(new TextEncoder().encode("late chunk"));
+                controller.close();
+              };
+            },
+          }),
+          { headers: { "content-type": "text/event-stream", "x-stream": "open" } },
+        ),
+      async (base) => {
+        const response = await fetch(`${base}/events`);
+        expect(response.status).toBe(200);
+        expect(response.headers.get("x-stream")).toBe("open");
+        release?.();
+        expect(await response.text()).toBe("late chunk");
       },
     );
   });
