@@ -8,14 +8,12 @@ type CoverageConfig = NonNullable<NonNullable<UserConfig["test"]>["coverage"]>;
 
 export const sharedFmt: NonNullable<UserConfig["fmt"]> = {
   // 生成物と fixture は整形しない（fixture は入力データとしてそのまま保つ）。
-  ignorePatterns: ["dist/**", "coverage/**", "src/fixtures/**",
-      "src/.tmp-*/**", "src/.tmp-*/**"],
+  ignorePatterns: ["dist/**", "coverage/**", "src/fixtures/**", "src/.tmp-*/**", "proofs/vectors.json"],
 };
 
 export function sharedLint(overrides: LintOverrides): LintConfig {
   return {
-    ignorePatterns: ["dist/**", "coverage/**", "src/fixtures/**",
-      "src/.tmp-*/**", "src/.tmp-*/**"],
+    ignorePatterns: ["dist/**", "coverage/**", "src/fixtures/**", "src/.tmp-*/**", "proofs/vectors.json"],
     // 型感知に加えて型チェック自体も lint の一部にし、警告は残さない。
     options: { typeAware: true, typeCheck: true, denyWarnings: true },
     // 全カテゴリを error にそろえ、切るルールは rules と overrides だけに限る。
