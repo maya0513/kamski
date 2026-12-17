@@ -17,7 +17,11 @@
     "perf:bundle": "node scripts/perf/bundle.ts",
     "mutator": "node scripts/run-mutator.ts",
     "check:no-class": "node scripts/check-no-class.ts",
-    "check:models": "node scripts/check-models.ts"
+    "check:models": "node scripts/check-models.ts",
+    "release:prepare": "node scripts/release.ts prepare",
+    "release:check": "node scripts/release.ts check",
+    "release:publish": "node scripts/release.ts publish",
+    "release:dry-run": "node scripts/release.ts publish --dry-run"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

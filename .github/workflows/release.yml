@@ -1,12 +1,10 @@
 name: Release
 
-# 版タグ（v*）の push と手動実行のときだけ動く。通常の push / pull request では発火しない。
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
 
-# リリースは同じ対象で二重に走らせず、途中で打ち切らない。
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -16,43 +14,36 @@ permissions:
 
 jobs:
   release:
+    name: ${{ github.ref_type == 'tag' && 'Publish to npm' || 'Dry-run the npm publish' }}
     runs-on: ubuntu-latest
-    # npm の trusted publishing (OIDC) には id-token: write が要る。長期トークンは使わない。
     permissions:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # pnpm の版はルート package.json の packageManager 指定に従う。
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      # Node の版は mise.toml と同じく LTS を使う。
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: lts/*
-      - run: pnpm install --frozen-lockfile
-      # タグと10パッケージの version が一致しない場合は、公開せずにここで失敗させる。
-      # 手動実行（タグなし）では、10パッケージの version が互いに一致することだけを確認する。
-      - name: Verify the release version
-        run: node .github/scripts/check-release-version.mjs "${{ github.ref_type == 'tag' && github.ref_name || '' }}"
-      # 型検査とテストは依存パッケージの dist（型と実体）を参照するため、pack を先に行う。
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Verify the tag matches the shared package version
+        run: node scripts/release.ts check "${{ github.ref_type == 'tag' && github.ref_name || '' }}"
       - name: Pack all packages
         run: pnpm run build
       - name: Lint, format and type check
         run: pnpm run check
-      # カバレッジの閾値（全指標100%）は各パッケージの vite.config.ts が強制する。
+      - name: Typecheck all packages with raw tsc
+        run: pnpm run typecheck
       - name: Test with coverage
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: pnpm run test
-      # 依存の向きに沿って、依存される側から順に公開する。
-      # 認証は trusted publishing (OIDC) で、pnpm がトークン交換と provenance の付与を行う。
-      # 既に公開済みの版は飛ばす。npm 上に無いパッケージは trusted publisher を
-      # 設定できないため、初回だけ手動公開し、その版をこの workflow が飛ばす。
-      - name: Publish all packages
-        run: |
-          version="$(node -p 'require("./packages/validation/package.json").version')"
-          for name in validation core stores content i18n images backend frontend auth cli; do
-            if npm view "@kamski-js/$name@$version" version >/dev/null 2>&1; then
-              echo "@kamski-js/$name@$version is already published; skipping"
-            else
-              pnpm --filter "@kamski-js/$name" publish --access public --no-git-checks
-            fi
-          done
+      - name: Publish all ten packages with provenance, skipping published versions
+        if: github.ref_type == 'tag'
+        run: node scripts/release.ts publish
+      - name: Dry-run the publish without uploading anything
+        if: github.ref_type != 'tag'
+        run: node scripts/release.ts publish --dry-run
