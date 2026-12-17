@@ -65,7 +65,7 @@ function recordRun(packageName: string): void {
     acceptedRecords,
     commit: commitResult.status === 0 ? commitResult.stdout.trim() : null,
     counts,
-    rawKillRate: rate(killed, killed + survived),
+    rawKillRate: rate(killed, killed + survived + acceptedInReport),
     recordedAt: new Date().toISOString().slice(0, 10),
     score: rate(killed + timeout, killed + survived + timeout),
   };

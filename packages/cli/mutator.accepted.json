@@ -71,10 +71,6 @@
     "reason": "ドライブ文字の除去は解決済みパスと比較先の両方に同じ変換がかかるため観測可能な差が出ない",
     "where": "src/build/client-boundary.ts:8:34 /^[A-Za-z]:/u -> /^[^A-Za-z]:/u"
   },
-  "1jko6sh0dkh": {
-    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
-    "where": "src/build/client-module-check.ts:224:60 \"OptionalMemberExpression\" -> \"\""
-  },
   "1jvuhiswaq6": {
     "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
     "where": "src/build/client-module-check.ts:29:7 node.type === \"StringLiteral\" -> true"
@@ -159,10 +155,6 @@
     "reason": "MetaPropertyはimport.metaの形でしか現れないため識別子判定は等価",
     "where": "src/build/client-module-check.ts:50:5 identifierName(child(node, \"meta\")) === \"import\" -> true"
   },
-  "29jyl4iidem": {
-    "reason": "手動シミュレーションで対象テストが失敗することを確認した。mutator のテスト選択では対象テストが実行されなかった",
-    "where": "src/build/client-boundary.ts:356:13 queryAt === -1 -> false"
-  },
   "29rt3xh2enw": {
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:209:25 /(?:^|&)(?:raw|url|inline)(?:&|=|$)/u -> /(?:^|&)(?:raw|url|inline)(?:&|=|$)/"
@@ -192,11 +184,11 @@
     "where": "src/build/client-boundary.ts:245:7 /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//u -> /\\/@kamski-js\\/frontend\\/(?:src|dist)\\/server\\//"
   },
   "3i7k4mny6d": {
-    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
+    "reason": "等価: 現行 @babel/core 8 では decorator version 指定が実質無視され、{} でも空文字でも parse 結果が同一。依存更新で既定が変われば再判定する",
     "where": "src/build/client-module-check.ts:280:67 { version: \"2023-11\" } -> {}"
   },
   "79bbwrrx58": {
-    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
+    "reason": "等価: 現行 @babel/core 8 では decorator version 指定が実質無視され、{} でも空文字でも parse 結果が同一。依存更新で既定が変われば再判定する",
     "where": "src/build/client-module-check.ts:280:78 \"2023-11\" -> \"\""
   },
   "7qij7ewzup": {
@@ -206,10 +198,6 @@
   "893d2nwxts": {
     "reason": "ドライブ文字の置換は解決済みパスと比較先の両方に同じ変換がかかるため観測可能な差が出ない",
     "where": "src/build/client-boundary.ts:8:49 \"\" -> \"Stryker was here!\""
-  },
-  "8ehy9hjsgk": {
-    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
-    "where": "src/build/client-boundary.ts:334:23 resolved === generatedDir -> false"
   },
   "8o568xwub6": {
     "reason": "MetaPropertyはimport.metaの形でしか現れないため識別子判定は等価",
@@ -255,14 +243,6 @@
     "reason": "到達可能なASTの形ではこの親ノード判定の置換で観測可能な差が出ない等価ミュータント",
     "where": "src/build/client-module-check.ts:188:47 node.computed === true && name === null -> (node.computed === true || name === null)"
   },
-  "inq8eebtkv": {
-    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
-    "where": "src/build/client-module-check.ts:66:12 \"process.env\" -> \"\""
-  },
-  "iwjx411rps": {
-    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
-    "where": "src/build/client-module-check.ts:224:44 callee.type === \"OptionalMemberExpression\" -> false"
-  },
   "la1fwkiinu": {
     "reason": "位置情報とコメントのノードを走査しても識別子は現れないため走査除外は等価",
     "where": "src/build/client-module-check.ts:237:3 \"loc\" -> \"\""
@@ -274,10 +254,6 @@
   "ma18hpj58z": {
     "reason": "パーサが生成するASTノードの形ではこの型判定の置換で観測可能な差が出ない",
     "where": "src/build/client-module-check.ts:95:7 pattern.type !== \"ObjectPattern\" -> false"
-  },
-  "mdr901smry": {
-    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
-    "where": "src/build/client-module-check.ts:131:5 parent.shorthand !== true -> true"
   },
   "nfda7bzg3": {
     "reason": "到達可能なASTの形ではこの親ノード判定の置換で観測可能な差が出ない等価ミュータント",
@@ -314,9 +290,5 @@
   "zlgqly9zsy": {
     "reason": "uフラグの有無でこの正規表現の一致は変わらない等価ミュータント",
     "where": "src/build/client-boundary.ts:259:28 /\\.server(?:\\.(?:ts|tsx|js|jsx|mts|mjs))?$/u -> /\\.server(?:\\.(?:ts|tsx|js|jsx|mts|mjs))?$/"
-  },
-  "zx293yn6m3": {
-    "reason": "対象テストがcoveredByに含まれ手動確認では失敗する。mutatorのテスト選択とタイムアウト再実行で生存判定になった",
-    "where": "src/build/client-boundary.ts:336:9 importer === generatedDir -> false"
   }
 }

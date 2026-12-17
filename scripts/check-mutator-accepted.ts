@@ -142,7 +142,11 @@ function checkRecord(problems: string[]): void {
     const killed = Number(counts.Killed ?? 0);
     const survived = Number(counts.Survived ?? 0);
     const timeout = Number(counts.Timeout ?? 0);
-    const expectedRaw = killed + survived === 0 ? null : killed / (killed + survived);
+    const acceptedInReport = Number(entry.acceptedInReport ?? 0);
+    const expectedRaw =
+      killed + survived + acceptedInReport === 0
+        ? null
+        : killed / (killed + survived + acceptedInReport);
     const expectedScore =
       killed + survived + timeout === 0 ? null : (killed + timeout) / (killed + survived + timeout);
     const close = (actual: unknown, expected: number | null): boolean =>
@@ -150,7 +154,9 @@ function checkRecord(problems: string[]): void {
         ? actual === null
         : typeof actual === "number" && Math.abs(actual - expected) < 1e-12;
     if (!close(entry.rawKillRate, expectedRaw)) {
-      problems.push(`${label}: rawKillRate does not match Killed/(Killed+Survived) from counts`);
+      problems.push(
+        `${label}: rawKillRate does not match Killed/(Killed+Survived+acceptedInReport) from counts`,
+      );
     }
     if (!close(entry.score, expectedScore)) {
       problems.push(
