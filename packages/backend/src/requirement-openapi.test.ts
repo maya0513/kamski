@@ -9,7 +9,7 @@ import {
 } from "./index.ts";
 import { makeSchema, v } from "@kamski-js/validation";
 import { declaredFileBytes } from "./internal.ts";
-import { expectPlainError } from "../../../tools/test-helpers/declaration-errors.ts";
+import { expectPlainError } from "../../../scripts/test-helpers/declaration-errors.ts";
 
 const okOutput = v.object({ ok: v.boolean() });
 

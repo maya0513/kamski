@@ -2,7 +2,7 @@ import { describe, it } from "vite-plus/test";
 import {
   expectPlainError,
   expectTypeError,
-} from "../../../tools/test-helpers/declaration-errors.ts";
+} from "../../../scripts/test-helpers/declaration-errors.ts";
 import { defineHealth, defineJobs, defineSecret, safeReturnPath, withReturnPath } from "./index.ts";
 import { createMemoryJobQueue } from "./jobs.ts";
 

@@ -11,7 +11,7 @@ import {
   type ApiFetch,
   type ApiRouteData,
 } from "@kamski-js/frontend/client";
-import type { LooseClient } from "../../../tools/test-helpers/api-client-helpers.ts";
+import type { LooseClient } from "../../../scripts/test-helpers/api-client-helpers.ts";
 
 describe("serverEntrySource without feed files", () => {
   it("emits no feed wiring when feedsFiles is omitted", () => {

@@ -15,7 +15,7 @@ import { documentOf, operationOf } from "./openapi.test-helpers.ts";
 import {
   expectPlainError,
   expectTypeError,
-} from "../../../tools/test-helpers/declaration-errors.ts";
+} from "../../../scripts/test-helpers/declaration-errors.ts";
 
 async function* tickEvents(): AsyncGenerator<never> {}
 

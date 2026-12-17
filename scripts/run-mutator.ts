@@ -85,7 +85,7 @@ function recordRun(packageName: string): void {
 function main(): number {
   const [packageName, ...rest] = process.argv.slice(2);
   if (packageName === undefined || !/^[a-z][a-z-]*$/u.test(packageName)) {
-    console.error("usage: node tools/run-mutator.ts <package> [-- <mutator args>]");
+    console.error("usage: node scripts/run-mutator.ts <package> [-- <mutator args>]");
     return 2;
   }
   const packageDir = join(root, "packages", packageName);

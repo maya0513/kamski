@@ -11,7 +11,7 @@ import { v } from "@kamski-js/validation";
 import {
   expectPlainError,
   expectTypeError,
-} from "../../../tools/test-helpers/declaration-errors.ts";
+} from "../../../scripts/test-helpers/declaration-errors.ts";
 
 describe("formatSseEvent", () => {
   it("formats a data-only event", () => {

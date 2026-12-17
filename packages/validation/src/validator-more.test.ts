@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import { v, type Infer } from "./index.ts";
 import { appendIssues, type Issue } from "./schema.ts";
-import { expectPlainError } from "../../../tools/test-helpers/declaration-errors.ts";
+import { expectPlainError } from "../../../scripts/test-helpers/declaration-errors.ts";
 
 describe("v.union", () => {
   it("takes the first matching branch and fails with a single issue", () => {

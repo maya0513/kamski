@@ -2,7 +2,7 @@
 set -u
 cd "$(dirname "$0")"
 # shellcheck disable=SC1091
-source ../tools/smoke-lib.sh
+source ../scripts/smoke-lib.sh
 pnpm run generate > /dev/null 2>&1 || { echo "NOT OK - generate"; exit 1; }
 fail=0
 grep -q '"openapi": "3.1.0"' openapi.json && check ok ok "openapi.json version" || check ok ng "openapi.json version"

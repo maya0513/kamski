@@ -9,7 +9,7 @@ import { defineEndpoint } from "./index.ts";
 import {
   createSessionHelpers,
   type SessionData,
-} from "../../../tools/test-helpers/session-helpers.ts";
+} from "../../../scripts/test-helpers/session-helpers.ts";
 
 const helpers = createSessionHelpers({
   createMemorySessionStore,
@@ -32,4 +32,4 @@ export {
   postLogout,
   requestWithCookie,
   type SessionData,
-} from "../../../tools/test-helpers/session-helpers.ts";
+} from "../../../scripts/test-helpers/session-helpers.ts";

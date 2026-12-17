@@ -4,7 +4,7 @@ import {
   routeModule as typedRouteModule,
   type RouteModule,
 } from "./routing/manifest.ts";
-import { expectPlainError } from "../../../tools/test-helpers/declaration-errors.ts";
+import { expectPlainError } from "../../../scripts/test-helpers/declaration-errors.ts";
 
 const Page = (): null => null;
 

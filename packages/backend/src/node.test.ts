@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { buildRouteTable } from "./build/discovery.ts";
-import { createMemoryCtx } from "../../../tools/test-helpers/memory-ctx.ts";
+import { createMemoryCtx } from "../../../scripts/test-helpers/memory-ctx.ts";
 import { createSseStream, type SseStream } from "./index.ts";
 import { createDispatcher, type RouteEntry } from "./endpoints/dispatch.ts";
 import { listen, toFetchRequest, type BackendServer } from "@kamski-js/core/node";

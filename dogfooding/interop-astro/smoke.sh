@@ -2,7 +2,7 @@
 set -u
 cd "$(dirname "$0")"
 # shellcheck disable=SC1091
-source ../tools/smoke-lib.sh
+source ../scripts/smoke-lib.sh
 BASE="http://127.0.0.1:8912"
 LOG="$(mktemp)"
 pnpm run build >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }

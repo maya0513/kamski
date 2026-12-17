@@ -1,6 +1,6 @@
 import { bench, group, run } from "mitata";
 import { entryOf } from "./test-helpers.ts";
-import { createMemoryCtx } from "../../../tools/test-helpers/memory-ctx.ts";
+import { createMemoryCtx } from "../../../scripts/test-helpers/memory-ctx.ts";
 import { dispatchRequest, type RouteEntry } from "./endpoints/dispatch.ts";
 import { defineEndpoint, json, defineRequirement } from "./endpoints/endpoint.ts";
 import { v } from "@kamski-js/validation";

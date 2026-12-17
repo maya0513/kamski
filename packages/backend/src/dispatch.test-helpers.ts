@@ -6,13 +6,13 @@ import {
   multipart,
   type Endpoint,
 } from "./index.ts";
-import { createDispatchHelpers } from "../../../tools/test-helpers/dispatch-helpers.ts";
+import { createDispatchHelpers } from "../../../scripts/test-helpers/dispatch-helpers.ts";
 
 export const { caller, entryOf, entryWith } = createDispatchHelpers({
   createDispatcher,
   defineRoute,
 });
-export { okHandler } from "../../../tools/test-helpers/dispatch-helpers.ts";
+export { okHandler } from "../../../scripts/test-helpers/dispatch-helpers.ts";
 
 export const echoEndpoint = defineEndpoint(
   {

@@ -6,7 +6,7 @@ import { createFormControls } from "./client/form.ts";
 import { installClientNavigation } from "./client/navigation.ts";
 import { focusHashTarget, focusSwappedDocument } from "./client/navigation-dom.ts";
 import { redirect } from "./routing/load.ts";
-import { flush } from "../../../tools/test-helpers/async-helpers.ts";
+import { flush } from "../../../scripts/test-helpers/async-helpers.ts";
 import { clickLink, spaRoutes, submitForm } from "./client.test-helpers.tsx";
 
 function formFrom(html: string): HTMLFormElement {

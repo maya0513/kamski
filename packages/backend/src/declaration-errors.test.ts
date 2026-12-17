@@ -4,7 +4,7 @@ import { describe, it } from "vite-plus/test";
 import {
   expectPlainError,
   expectTypeError,
-} from "../../../tools/test-helpers/declaration-errors.ts";
+} from "../../../scripts/test-helpers/declaration-errors.ts";
 import { defineEndpoint, defineRequirement } from "./index.ts";
 import { routeTableData } from "./routing/route-table.ts";
 

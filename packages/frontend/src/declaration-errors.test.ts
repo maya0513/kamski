@@ -2,7 +2,7 @@ import { describe, it } from "vite-plus/test";
 import {
   expectPlainError,
   expectTypeError,
-} from "../../../tools/test-helpers/declaration-errors.ts";
+} from "../../../scripts/test-helpers/declaration-errors.ts";
 import { resolveConfig } from "./config.ts";
 import { defineFeed } from "./feed.ts";
 import { assertBuildPluginContribution } from "./plugin-contribution.ts";

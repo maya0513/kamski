@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { createD1Compat } from "./d1-compat.test-helpers.ts";
 import type { CachedPage } from "./index.ts";
 import { createD1PageCacheStore } from "./d1.ts";
-import { expectPending } from "../../../tools/test-helpers/async-helpers.ts";
+import { expectPending } from "../../../scripts/test-helpers/async-helpers.ts";
 import { createGate, gatedDb } from "./d1.test-helpers.ts";
 
 const page: CachedPage = {

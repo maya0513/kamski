@@ -1,6 +1,6 @@
 import { defineConfig } from "@mizchi/mutator";
 
-// Mutation testing runs locally only when instructed, through tools/run-mutator.ts
+// Mutation testing runs locally only when instructed, through scripts/run-mutator.ts
 // So the raw kill rate and accepted counts are recorded in mutator.record.json.
 // The default scope is the diff.
 // The standing scope is code that can fail silently with a plausible wrong answer.

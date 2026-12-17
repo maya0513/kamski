@@ -3,7 +3,7 @@ import { describe, it } from "vite-plus/test";
 import {
   expectPlainError,
   expectTypeError,
-} from "../../../tools/test-helpers/declaration-errors.ts";
+} from "../../../scripts/test-helpers/declaration-errors.ts";
 import { assertAuthStateTtl } from "./auth-state.ts";
 import { createSessionManager } from "./index.ts";
 import { resolveSlidingExpiration } from "./session-sliding.ts";

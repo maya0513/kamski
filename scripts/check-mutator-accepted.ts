@@ -103,7 +103,7 @@ function checkRecord(problems: string[]): void {
   const recordPath = join(root, "mutator.record.json");
   if (!existsSync(recordPath)) {
     problems.push(
-      "mutator.record.json is missing: run mutation testing through tools/run-mutator.ts",
+      "mutator.record.json is missing: run mutation testing through scripts/run-mutator.ts",
     );
     return;
   }
@@ -126,7 +126,7 @@ function checkRecord(problems: string[]): void {
     ).length;
     if (entry.acceptedRecords !== acceptedCount) {
       problems.push(
-        `${label}: acceptedRecords is ${String(entry.acceptedRecords)} but mutator.accepted.json holds ${acceptedCount}: re-run through tools/run-mutator.ts to record the current state`,
+        `${label}: acceptedRecords is ${String(entry.acceptedRecords)} but mutator.accepted.json holds ${acceptedCount}: re-run through scripts/run-mutator.ts to record the current state`,
       );
     }
     const counts = entry.counts as Record<string, unknown> | undefined;

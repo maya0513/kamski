@@ -15,7 +15,7 @@
   ],
   "extends": "./tsconfig.base.json",
   "include": [
-    "tools/test-helpers",
+    "scripts/test-helpers",
     "vite-shared.ts",
     "packages/backend/src/ts-reset.d.ts"
   ]

@@ -1,4 +1,4 @@
-import type { BackendCtx } from "../../../../../../tools/test-helpers/memory-ctx.ts";
+import type { BackendCtx } from "../../../../../../scripts/test-helpers/memory-ctx.ts";
 import { defineEndpoint, json } from "../../../index.ts";
 import { v } from "@kamski-js/validation";
 import { demoUser } from "../demo-auth.ts";

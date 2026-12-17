@@ -6,7 +6,7 @@ import { createMemorySessionStore, type SessionStore } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
 import { takeQueuedSetCookies } from "@kamski-js/core/internal";
 import { entryOf } from "./dispatch.test-helpers.ts";
-import { expectPlainError } from "../../../tools/test-helpers/declaration-errors.ts";
+import { expectPlainError } from "../../../scripts/test-helpers/declaration-errors.ts";
 import {
   cookiePair,
   manager,

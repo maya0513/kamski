@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createMemoryCtx } from "../../../tools/test-helpers/memory-ctx.ts";
+import { createMemoryCtx } from "../../../scripts/test-helpers/memory-ctx.ts";
 
 describe("createMemoryCtx", () => {
   it("creates, gets and lists users in memory", async () => {

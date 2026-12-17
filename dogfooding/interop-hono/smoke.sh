@@ -2,7 +2,7 @@
 set -u
 cd "$(dirname "$0")"
 # shellcheck disable=SC1091
-source ../tools/smoke-lib.sh
+source ../scripts/smoke-lib.sh
 PORT=8911
 pnpm run generate > /dev/null 2>&1 || { echo "NOT OK - generate"; exit 1; }
 BASE="http://127.0.0.1:$PORT"

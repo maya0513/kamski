@@ -4,9 +4,9 @@ import {
   type ApiFetch,
   type ApiRouteData,
 } from "./client/api-client.ts";
-import type { LooseClient } from "../../../tools/test-helpers/api-client-helpers.ts";
+import type { LooseClient } from "../../../scripts/test-helpers/api-client-helpers.ts";
 
-export type { LooseClient } from "../../../tools/test-helpers/api-client-helpers.ts";
+export type { LooseClient } from "../../../scripts/test-helpers/api-client-helpers.ts";
 
 export interface Captured {
   url: string;

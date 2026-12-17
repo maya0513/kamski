@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { createValidationError } from "./client/api-error.ts";
 import { createFormControls } from "./client/form.ts";
-import { flush } from "../../../tools/test-helpers/async-helpers.ts";
+import { flush } from "../../../scripts/test-helpers/async-helpers.ts";
 import { submitForm } from "./client.test-helpers.tsx";
 
 function formElement(): HTMLFormElement {

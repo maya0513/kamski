@@ -32,7 +32,7 @@ if grep -q "nodejs_compat" .kamski/internal/cloudflare/cloudflare.config.ts; the
 else
   report 0 "generated config has no nodejs_compat"
 fi
-if ! WORKERD_BIN="$(node ../tools/run-workerd-smoke.ts "$APP_ROOT" "$WORK" "$PORT" | tail -n 1)"; then
+if ! WORKERD_BIN="$(node ../scripts/run-workerd-smoke.ts "$APP_ROOT" "$WORK" "$PORT" | tail -n 1)"; then
   report 1 "bundle the generated Worker"
   echo "workerd smoke: $PASS passed, $FAIL failed"
   exit 1

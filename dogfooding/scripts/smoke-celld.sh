@@ -55,9 +55,9 @@ if [ -f "$DEV_VARS" ]; then
   DEV_VARS_BACKUP="$WORK/dev.vars"
   mv "$DEV_VARS" "$DEV_VARS_BACKUP"
 fi
-BINDINGS="$(node ../tools/celld-dev-vars.ts "$APP_ROOT")"
+BINDINGS="$(node ../scripts/celld-dev-vars.ts "$APP_ROOT")"
 echo "celld bindings: $BINDINGS"
-CELLD_ESBUILD="$(node ../tools/resolve-esbuild.mjs "$APP_ROOT")"
+CELLD_ESBUILD="$(node ../scripts/resolve-esbuild.mjs "$APP_ROOT")"
 export CELLD_ESBUILD
 boot_celld() {
   local clean_flag="$1"

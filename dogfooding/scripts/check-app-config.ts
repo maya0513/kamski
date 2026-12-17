@@ -11,7 +11,7 @@ const interopApps = appList.interopApps;
 const sharedFiles = ["tsconfig.json", "vite.config.ts", ".gitignore"];
 const errors: string[] = [];
 
-const declared = new Set([...apps, ...interopApps, "browser-tests", "tools"]);
+const declared = new Set([...apps, ...interopApps, "browser-tests", "scripts"]);
 const dogfoodingEntries = readdirSync(dogfoodingRoot, { withFileTypes: true });
 const dogfoodingNames = new Set(dogfoodingEntries.map((entry) => entry.name));
 for (const entry of dogfoodingEntries) {

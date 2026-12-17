@@ -17,7 +17,7 @@ import {
 import {
   expectPlainError,
   expectTypeError,
-} from "../../../tools/test-helpers/declaration-errors.ts";
+} from "../../../scripts/test-helpers/declaration-errors.ts";
 
 describe("redirect and notFound results", () => {
   it("builds a redirect result with a default 302 status", () => {
