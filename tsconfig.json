@@ -16,6 +16,7 @@
   "extends": "./tsconfig.base.json",
   "include": [
     "test",
+    "models",
     "packages/backend/src/ts-reset.d.ts"
   ]
 }
