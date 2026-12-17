@@ -12,6 +12,7 @@
     "smoke": "bash ../scripts/smoke-http.sh",
     "smoke:celld": "bash ../scripts/smoke-celld.sh 9913",
     "smoke:workerd": "bash ../scripts/smoke-workerd.sh 8813",
+    "smoke:wrangler": "bash ../scripts/smoke-wrangler.sh",
     "start": "kamski start",
     "test": "kamski build && vp test --coverage",
     "typecheck": "tsc --noEmit"
