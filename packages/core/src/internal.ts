@@ -58,14 +58,13 @@ export {
   type HealthDeclaration,
   type Lifecycle,
 } from "./lifecycle.ts";
+export { assertJobsDeclaration, type JobsDeclaration } from "./jobs.ts";
 export {
-  assertJobsDeclaration,
   jobFailureTransition,
   jobQueueAccepts,
   nextRunnableJobIndex,
   type DeadLetter,
   type JobFailureTransition,
-  type JobsDeclaration,
   type PendingJob,
-} from "./jobs.ts";
+} from "./job-transitions.ts";
 export { originAllowed } from "./origin.ts";

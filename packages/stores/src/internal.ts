@@ -45,12 +45,11 @@ export {
   recordRateLimitWindow,
   type RateLimitTransition,
   type RateLimitWindowState,
-} from "./rate-limit-store.ts";
+} from "./rate-limit-window.ts";
 export {
-  decodeSessionRow,
   liveSessionEntry,
   sessionEntryAfterSet,
   sessionEntryAfterUpdate,
-  sessionEntryExpired,
   type SessionEntryState,
-} from "./session-store.ts";
+} from "./session-entry.ts";
+export { decodeSessionRow, sessionEntryExpired } from "./session-store.ts";

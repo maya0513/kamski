@@ -5,12 +5,12 @@ import {
   peekRateLimitWindow,
   pruneRateLimitWindow,
   recordRateLimitWindow,
-} from "../src/rate-limit-store.ts";
+} from "../src/rate-limit-window.ts";
 import {
   liveSessionEntry,
   sessionEntryAfterSet,
   sessionEntryAfterUpdate,
-} from "../src/session-store.ts";
+} from "../src/session-entry.ts";
 import {
   bumpTagGenerations,
   initialTagGenerationState,
@@ -39,8 +39,8 @@ describe("tag generation transitions", () => {
       next = bumpTagGenerations(initial, ["a", "b", "a"]);
     expect(initial.counts.size).toBe(0);
     expect(tagGenerationsOf(next, ["a", "b", "c"])).toEqual([1, 1, 0]);
-    expect(tagGenerationsMatch(next, ["a", "b"], [1, 1])).toBe(true);
-    expect(tagGenerationsMatch(next, ["a", "b"], [1, 2])).toBe(false);
+    expect(tagGenerationsMatch(next, { snapshot: [1, 1], tags: ["a", "b"] })).toBe(true);
+    expect(tagGenerationsMatch(next, { snapshot: [1, 2], tags: ["a", "b"] })).toBe(false);
     expect(bumpTagGenerations(next, []).counts.get("a")).toBe(1);
     expect(tagGenerationsOf(bumpTagGenerations(next, ["a"]), ["a"])).toEqual([2]);
   });
@@ -61,6 +61,17 @@ describe("tag generation transitions", () => {
       4 * TAG_GENERATION_EPOCH_SCALE + 1,
       4 * TAG_GENERATION_EPOCH_SCALE,
     ]);
+  });
+
+  it("keeps the same shape at the small limits the model checker explores", () => {
+    const first = bumpTagGenerations(initialTagGenerationState(), ["a", "b"], 2),
+      snapshot = tagGenerationsOf(first, ["a", "b"], 4),
+      rolled = bumpTagGenerations(first, ["c"], 2);
+    expect(snapshot).toEqual([1, 1]);
+    expect(rolled.epoch).toBe(1);
+    expect(tagGenerationsOf(rolled, ["a", "b", "c"], 4)).toEqual([4, 4, 5]);
+    expect(tagGenerationsMatch(rolled, { epochScale: 4, snapshot, tags: ["a", "b"] })).toBe(false);
+    expect(tagGenerationsMatch(first, { epochScale: 4, snapshot, tags: ["a", "b"] })).toBe(true);
   });
 });
 

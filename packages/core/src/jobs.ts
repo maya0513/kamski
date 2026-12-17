@@ -1,6 +1,22 @@
 import { assertPositiveInteger } from "./assert.ts";
 import { assertCronExpression } from "./cron.ts";
+import {
+  jobFailureTransition,
+  jobQueueAccepts,
+  nextRunnableJobIndex,
+  type DeadLetter,
+  type PendingJob,
+} from "./job-transitions.ts";
 import { isRecord } from "./record.ts";
+
+export {
+  jobFailureTransition,
+  jobQueueAccepts,
+  nextRunnableJobIndex,
+  type DeadLetter,
+  type JobFailureTransition,
+  type PendingJob,
+} from "./job-transitions.ts";
 
 export interface JobContext {
   attempt: number;
@@ -203,58 +219,10 @@ export function assertEnqueueOptions(options: EnqueueOptions): { delayMs: number
   return { delayMs, id: options.id ?? crypto.randomUUID() };
 }
 
-export interface DeadLetter {
-  attempts: number;
-  errorName: string;
-  id: string;
-  name: string;
-  payload: unknown;
-}
-
 export interface MemoryJobQueue extends JobQueue {
   deadLetters(): readonly DeadLetter[];
   drain(): Promise<void>;
   pendingCount(): number;
-}
-
-export interface PendingJob {
-  attempt: number;
-  id: string;
-  name: string;
-  payload: unknown;
-  runAt: number;
-}
-
-export type JobFailureTransition =
-  | { job: PendingJob; kind: "retry" }
-  | { kind: "dead"; letter: DeadLetter };
-
-export function jobFailureTransition(
-  job: PendingJob,
-  outcome: { errorName: string; maxAttempts: number; now: number; retryDelayMs: number },
-): JobFailureTransition {
-  if (job.attempt < outcome.maxAttempts) {
-    const delay = outcome.retryDelayMs * 2 ** (job.attempt - 1);
-    return { job: { ...job, attempt: job.attempt + 1, runAt: outcome.now + delay }, kind: "retry" };
-  }
-  return {
-    kind: "dead",
-    letter: {
-      attempts: job.attempt,
-      errorName: outcome.errorName,
-      id: job.id,
-      name: job.name,
-      payload: job.payload,
-    },
-  };
-}
-
-export function nextRunnableJobIndex(pending: readonly PendingJob[], now: number): number {
-  return pending.findIndex((job) => job.runAt <= now);
-}
-
-export function jobQueueAccepts(pendingCount: number, maxPending: number): boolean {
-  return pendingCount < maxPending;
 }
 
 export function createMemoryJobQueue<Ctx>(options: {

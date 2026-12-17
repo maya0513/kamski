@@ -135,7 +135,10 @@ function setEntry<T>(
   const { key, options, value } = args;
   assertTagGenerations(options.tags, options.tagGenerations);
   const snapshot = options.tagGenerations;
-  if (snapshot !== undefined && !tagGenerationsMatch(state.generation, options.tags, snapshot)) {
+  if (
+    snapshot !== undefined &&
+    !tagGenerationsMatch(state.generation, { snapshot, tags: options.tags })
+  ) {
     return;
   }
   const bytes = state.sizeOf(value),

@@ -10,8 +10,12 @@ export function tagGenerationCountOf(value: unknown): number {
   return typeof value === "number" ? value : 0;
 }
 
-export function tagGenerationValue(epoch: number, count: number): number {
-  return epoch * TAG_GENERATION_EPOCH_SCALE + count;
+export function tagGenerationValue(
+  epoch: number,
+  count: number,
+  epochScale: number = TAG_GENERATION_EPOCH_SCALE,
+): number {
+  return epoch * epochScale + count;
 }
 
 export interface TagGenerationState {
@@ -23,30 +27,45 @@ export function initialTagGenerationState(): TagGenerationState {
   return { counts: new Map(), epoch: 0 };
 }
 
-export function tagGenerationOf(state: TagGenerationState, tag: string): number {
-  return tagGenerationValue(state.epoch, state.counts.get(tag) ?? 0);
+export function tagGenerationOf(
+  state: TagGenerationState,
+  tag: string,
+  epochScale: number = TAG_GENERATION_EPOCH_SCALE,
+): number {
+  return tagGenerationValue(state.epoch, state.counts.get(tag) ?? 0, epochScale);
 }
 
-export function tagGenerationsOf(state: TagGenerationState, tags: readonly string[]): number[] {
-  return tags.map((tag) => tagGenerationOf(state, tag));
+export function tagGenerationsOf(
+  state: TagGenerationState,
+  tags: readonly string[],
+  epochScale: number = TAG_GENERATION_EPOCH_SCALE,
+): number[] {
+  return tags.map((tag) => tagGenerationOf(state, tag, epochScale));
 }
 
 export function tagGenerationsMatch(
   state: TagGenerationState,
-  tags: readonly string[],
-  snapshot: readonly number[],
+  args: {
+    epochScale?: number;
+    snapshot: readonly number[];
+    tags: readonly string[];
+  },
 ): boolean {
-  return tags.every((tag, index) => tagGenerationOf(state, tag) === snapshot[index]);
+  const epochScale = args.epochScale ?? TAG_GENERATION_EPOCH_SCALE;
+  return args.tags.every(
+    (tag, index) => tagGenerationOf(state, tag, epochScale) === args.snapshot[index],
+  );
 }
 
 export function bumpTagGenerations(
   state: TagGenerationState,
   tags: readonly string[],
+  maxTracked: number = MAX_TAG_GENERATIONS,
 ): TagGenerationState {
   let { epoch } = state;
   const counts = new Map(state.counts);
   for (const tag of tags.length <= 1 ? tags : new Set(tags)) {
-    if (!counts.has(tag) && counts.size >= MAX_TAG_GENERATIONS) {
+    if (!counts.has(tag) && counts.size >= maxTracked) {
       epoch += 1;
       counts.clear();
     }

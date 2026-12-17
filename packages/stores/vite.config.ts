@@ -8,6 +8,7 @@ export default defineConfig({
       files: [
         "src/session-store.ts",
         "src/rate-limit-store.ts",
+        "src/rate-limit-window.ts",
         "src/auth-state-store.ts",
         "src/object-store.ts",
         "src/page-cache-store.ts",
