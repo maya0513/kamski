@@ -4,7 +4,7 @@ import { availableParallelism } from "node:os";
 import { join } from "node:path";
 
 const root = join(import.meta.dirname, "..");
-const modelsDir = join(root, "models");
+
 const tlaBin = join(root, "node_modules", ".bin", "tla");
 const RUN_TIMEOUT_MS = 300_000;
 const TOTAL_BUDGET_MS = 900_000;
@@ -29,7 +29,7 @@ const MODELS: ModelSpec[] = [
   {
     actions: ["invalidate", "invalidateBatch", "storePage", "takeSnapshot"],
     distinctStates: 990,
-    file: "page-cache.tla.ts",
+    file: "packages/stores/src/page-cache.tla.ts",
     invariants: [
       "countsBelowScale",
       "epochBounded",
@@ -62,7 +62,7 @@ const MODELS: ModelSpec[] = [
   {
     actions: ["consume", "peek", "record", "reset", "tick"],
     distinctStates: 1170,
-    file: "rate-limit.tla.ts",
+    file: "packages/stores/src/rate-limit.tla.ts",
     invariants: ["decisionMatchesCount", "expiriesSortedAndBounded"],
     properties: ["transitionsAreExact"],
     variants: [
@@ -91,7 +91,7 @@ const MODELS: ModelSpec[] = [
   {
     actions: ["create", "destroy", "read", "rotate", "tick", "update"],
     distinctStates: 2176,
-    file: "session.tla.ts",
+    file: "packages/auth/src/session.tla.ts",
     invariants: ["expiryWithinCap"],
     properties: ["transitionsAreExact"],
     variants: [
@@ -116,7 +116,7 @@ const MODELS: ModelSpec[] = [
   {
     actions: ["enqueue", "run", "tick"],
     distinctStates: 463,
-    file: "jobs.tla.ts",
+    file: "packages/core/src/jobs.tla.ts",
     invariants: [
       "attemptsBounded",
       "deadLettersExhaustedAttempts",
@@ -151,7 +151,7 @@ interface RunResult {
 
 function runTla(file: string, frame: boolean): Promise<RunResult> {
   const started = Date.now();
-  const args = [join(modelsDir, file), "-noGenerateSpecTE", ...(frame ? ["-frame"] : [])];
+  const args = [join(root, file), "-noGenerateSpecTE", ...(frame ? ["-frame"] : [])];
   return new Promise((resolve) => {
     const child = spawn(tlaBin, args, { cwd: root });
     let output = "";
@@ -234,7 +234,7 @@ interface TaskResult {
 
 async function checkModel(spec: ModelSpec): Promise<TaskResult> {
   const failures: string[] = [];
-  const source = readFileSync(join(modelsDir, spec.file), "utf8");
+  const source = readFileSync(join(root, spec.file), "utf8");
   const declared = [...spec.actions, ...spec.invariants, ...spec.properties];
   if (!sameSet(exportNames(source), declared)) {
     failures.push(
@@ -291,7 +291,7 @@ async function checkModel(spec: ModelSpec): Promise<TaskResult> {
 
 async function checkVariant(spec: ModelSpec, variant: Variant): Promise<TaskResult> {
   const failures: string[] = [];
-  const source = readFileSync(join(modelsDir, spec.file), "utf8");
+  const source = readFileSync(join(root, spec.file), "utf8");
   const occurrences = source.split(variant.find).length - 1;
   if (occurrences !== 1) {
     return {
@@ -302,8 +302,8 @@ async function checkVariant(spec: ModelSpec, variant: Variant): Promise<TaskResu
       summary: `${spec.file} ${variant.name}: anchor missing`,
     };
   }
-  const variantFile = `.check-${spec.file.replace(".tla.ts", "")}-${variant.name}.tla.ts`;
-  writeFileSync(join(modelsDir, variantFile), source.replace(variant.find, variant.replace));
+  const variantFile = spec.file.replace(/[^/]+\.tla\.ts$/u, `.check-${variant.name}.tla.ts`);
+  writeFileSync(join(root, variantFile), source.replace(variant.find, variant.replace));
   try {
     const result = await runTla(variantFile, false);
     if (result.timedOut) {
@@ -329,7 +329,7 @@ async function checkVariant(spec: ModelSpec, variant: Variant): Promise<TaskResu
       summary: `${spec.file} ${variant.name}: ${variant.violated} violated as expected, ${result.seconds.toFixed(1)}s`,
     };
   } finally {
-    rmSync(join(modelsDir, variantFile), { force: true });
+    rmSync(join(root, variantFile), { force: true });
   }
 }
 

@@ -1,0 +1,108 @@
+import { createMemorySessionStore } from "@kamski-js/stores";
+import { createSessionManager, type SessionManager } from "@kamski-js/auth";
+import { h } from "preact";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { resolveConfig } from "./config.ts";
+import { renderPage } from "./render/render.ts";
+import { createRouter } from "./routing/router.ts";
+import { createRuntimeHandler, type RuntimeApp, type RuntimeEntry } from "./routing/runtime.ts";
+import { fakeEntry, noStatic } from "./runtime.test-helpers.ts";
+
+const T0 = 1_700_000_000_000;
+
+interface Data {
+  userId: string;
+}
+
+function appWith(entry: RuntimeEntry): RuntimeApp {
+  return {
+    config: resolveConfig({ title: "runtime session cookies" }),
+    entry,
+    hasError: false,
+    hasNotfound: false,
+    pages: createRouter([{ pattern: "/account", value: "/account" }]),
+  };
+}
+
+function entryReadingSession(sessions: SessionManager<Data> | null, fail: boolean): RuntimeEntry {
+  return fakeEntry({
+    renderRoute: async () => {
+      await Promise.resolve();
+      return { skipped: true };
+    },
+    renderRuntimeRoute: async (...args) => {
+      if (sessions !== null) {
+        await sessions.readSession(args[3]);
+      }
+      if (fail) {
+        throw new Error("render failed");
+      }
+      return {
+        meta: undefined,
+        page: renderPage(h("main", null, "account-body")),
+        title: "account",
+      };
+    },
+  });
+}
+
+describe("queued session cookies on page responses", () => {
+  it("attaches sliding renewal cookies to an SSR page response", async () => {
+    const sessions = createSessionManager<Data>({
+        secret: "test-secret-test-secret-test-secret",
+        slidingExpiration: true,
+        store: createMemorySessionStore<Data>(),
+        ttlSeconds: 3600,
+      }),
+      now = vi.spyOn(Date, "now").mockReturnValue(T0);
+    try {
+      const { setCookie } = await sessions.createSession({ userId: "7" }),
+        pair = setCookie.slice(0, setCookie.indexOf(";")),
+        handler = createRuntimeHandler(appWith(entryReadingSession(sessions, false)), noStatic);
+      now.mockReturnValue(T0 + 2000 * 1000);
+      const response = await handler(
+        new Request("http://localhost/account", { headers: { cookie: pair } }),
+      );
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain("account-body");
+      const cookies = response.headers.getSetCookie();
+      expect(cookies).toHaveLength(2);
+      expect(cookies[0]).toContain(`${pair};`);
+      expect(cookies[0]).toContain("Max-Age=3600");
+      expect(cookies[1]).toContain("kamski_csrf=");
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("attaches sliding renewal cookies to the 500 page response", async () => {
+    const sessions = createSessionManager<Data>({
+        secret: "test-secret-test-secret-test-secret",
+        slidingExpiration: true,
+        store: createMemorySessionStore<Data>(),
+        ttlSeconds: 3600,
+      }),
+      now = vi.spyOn(Date, "now").mockReturnValue(T0);
+    try {
+      const { setCookie } = await sessions.createSession({ userId: "7" }),
+        pair = setCookie.slice(0, setCookie.indexOf(";")),
+        handler = createRuntimeHandler(appWith(entryReadingSession(sessions, true)), noStatic);
+      now.mockReturnValue(T0 + 2000 * 1000);
+      const response = await handler(
+        new Request("http://localhost/account", { headers: { cookie: pair } }),
+      );
+      expect(response.status).toBe(500);
+      expect(response.headers.getSetCookie()).toHaveLength(2);
+      expect(response.headers.get("set-cookie")).toContain(`${pair};`);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("sets no cookie on a page response without a session read", async () => {
+    const handler = createRuntimeHandler(appWith(entryReadingSession(null, false)), noStatic);
+    const response = await handler(new Request("http://localhost/account"));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+});

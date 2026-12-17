@@ -1,8 +1,8 @@
 import { defineConfig } from "vite-plus";
-import { sharedCoverage, sharedFmt, sharedLint, sharedPack } from "../../config/vite-shared.ts";
+import { sharedCoverage, sharedFmt, sharedLint, sharedPack } from "../../vite-shared.ts";
 
 // Vite 本体・Vitest・Oxlint・Oxfmt・tsdown の設定はこの1本に集約する。
-// 共通の方針は config/vite-shared.ts、ここにはパッケージ固有の差分だけを置く。
+// 共通の方針は vite-shared.ts、ここにはパッケージ固有の差分だけを置く。
 export default defineConfig({
   fmt: sharedFmt,
   lint: sharedLint([
@@ -130,12 +130,12 @@ export default defineConfig({
       check: { command: "vp check" },
       test: { command: "vp test --coverage" },
       bench: {
-        command: "node bench/boundary.bench.ts && node bench/content.bench.ts",
+        command: "node src/boundary.bench.ts && node src/content.bench.ts",
       },
     },
   },
   test: {
-    globalSetup: ["./test/global-setup.ts"],
+    globalSetup: ["./src/global.test-setup.ts"],
     // アプリビルドのキャッシュがワーカーに残るため、ファイルごとに分離する。
     isolate: true,
     // 実行時コードを持たないファイルだけを除外する（barrel、型のみ、プロセスエントリのシム）。

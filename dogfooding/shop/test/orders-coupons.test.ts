@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { call, directSession, logIn, makeApp } from "./helpers.ts";
+import { call, directSession, logIn, makeApp } from "./test-helpers.ts";
 
 async function checkout(
   app: ReturnType<typeof makeApp>,

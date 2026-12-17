@@ -1,6 +1,6 @@
 import { render, type VNode } from "preact";
 import { vi } from "vitest";
-import type { TestApp } from "./helpers.ts";
+import type { TestApp } from "./test-helpers.ts";
 
 const csrfCookieName = "kamski_csrf";
 

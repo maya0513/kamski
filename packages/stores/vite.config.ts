@@ -1,5 +1,5 @@
 import { defineConfig } from "vite-plus";
-import { sharedCoverage, sharedFmt, sharedLint, sharedPack } from "../../config/vite-shared.ts";
+import { sharedCoverage, sharedFmt, sharedLint, sharedPack } from "../../vite-shared.ts";
 
 export default defineConfig({
   fmt: sharedFmt,
@@ -74,7 +74,7 @@ export default defineConfig({
   run: {
     tasks: {
       bench: {
-        command: "node bench/session-store.bench.ts && node bench/page-cache-store.bench.ts",
+        command: "node src/session-store.bench.ts && node src/page-cache-store.bench.ts",
       },
     },
   },

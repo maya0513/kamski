@@ -1,0 +1,7 @@
+import { defineEndpoint } from "../../index.ts";
+import { v } from "@kamski-js/validation";
+
+export default defineEndpoint(
+  { method: "GET", path: "/a=b", output: v.object({}), auth: "public" },
+  async () => ({}),
+);

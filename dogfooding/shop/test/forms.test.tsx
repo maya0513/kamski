@@ -15,7 +15,7 @@ import {
   setValue,
   submitForm,
 } from "./dom-helpers.ts";
-import { makeApp } from "./helpers.ts";
+import { makeApp } from "./test-helpers.ts";
 
 beforeEach(() => {
   localStorage.clear();

@@ -18,7 +18,7 @@ import {
   submitForm,
 } from "./dom-helpers.ts";
 import { pngBytes } from "./image-fixtures.ts";
-import { makeApp } from "./helpers.ts";
+import { makeApp } from "./test-helpers.ts";
 
 beforeEach(() => {
   clearCookies();

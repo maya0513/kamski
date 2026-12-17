@@ -9,7 +9,7 @@ import {
   verifyPassword,
 } from "../server/passwords.ts";
 import { sessionSecretSpec, storeEncryptionSecretSpec } from "../server/secrets.ts";
-import { call, makeApp } from "./helpers.ts";
+import { call, makeApp } from "./test-helpers.ts";
 import { cookieRequest, makeDeferred, testSessionSecretSpec } from "./auth-helpers.ts";
 
 describe("bound worker env at createCtx", () => {

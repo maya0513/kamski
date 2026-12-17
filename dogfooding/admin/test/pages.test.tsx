@@ -21,7 +21,7 @@ import RecordsPage, { page as pageDeclaration8 } from "../routes/records.tsx";
 const recordsLoad = pageDeclaration8.load as NonNullable<typeof pageDeclaration8.load>;
 import StatusPage, { page as pageDeclaration9 } from "../routes/status.tsx";
 const statusLoad = pageDeclaration9.load as NonNullable<typeof pageDeclaration9.load>;
-import { authedRequest, directSession, makeApp } from "./helpers.ts";
+import { authedRequest, directSession, makeApp } from "./test-helpers.ts";
 
 describe("public pages", () => {
   it("loads console counts and renders the home page", () => {

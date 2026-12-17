@@ -1,8 +1,8 @@
 import { defineConfig } from "vite-plus";
-import { sharedCoverage, sharedFmt, sharedLint, sharedPack } from "../../config/vite-shared.ts";
+import { sharedCoverage, sharedFmt, sharedLint, sharedPack } from "../../vite-shared.ts";
 
 // Vite 本体・Vitest・Oxlint・Oxfmt・tsdown の設定はこの1本に集約する。
-// 共通の方針は config/vite-shared.ts、ここにはパッケージ固有の差分だけを置く。
+// 共通の方針は vite-shared.ts、ここにはパッケージ固有の差分だけを置く。
 export default defineConfig({
   fmt: sharedFmt,
   lint: sharedLint([
@@ -74,7 +74,7 @@ export default defineConfig({
     },
     {
       // 確認済みの値を取り出す形にする（! は全体で禁止のため as を使う）。
-      files: ["test/openapi.test.ts", "test/openapi-sse.test.ts"],
+      files: ["src/openapi.test.ts", "src/openapi-sse.test.ts"],
       rules: {
         "typescript/non-nullable-type-assertion-style": "off",
       },
@@ -106,7 +106,7 @@ export default defineConfig({
     },
     {
       // ハンドラが用意したストリームを取り出す箇所があるため。
-      files: ["test/node.test.ts"],
+      files: ["src/node.test.ts"],
       rules: {
         "typescript/non-nullable-type-assertion-style": "off",
       },
@@ -127,11 +127,11 @@ export default defineConfig({
     },
     {
       files: [
-        "test/socket.test.ts",
-        "test/socket-edges.test.ts",
-        "test/socket-message-edges.test.ts",
-        "test/response-headers-stream.test.ts",
-        "test/response-headers-wire.test.ts",
+        "src/socket.test.ts",
+        "src/socket-edges.test.ts",
+        "src/socket-message-edges.test.ts",
+        "src/response-headers-stream.test.ts",
+        "src/response-headers-wire.test.ts",
       ],
       rules: {
         "max-params": "off",
@@ -140,7 +140,7 @@ export default defineConfig({
     },
     {
       // 入力のないエンドポイントの呼び出し型が空になること自体を検証するテスト。
-      files: ["test/endpoint.test.ts"],
+      files: ["src/endpoint.test.ts"],
       rules: {
         "typescript/no-generated-empty-object-type": "off",
       },
@@ -161,7 +161,7 @@ export default defineConfig({
       // ベンチだけ scripts に無いためここで足す。
       bench: {
         command:
-          "node bench/body.bench.ts && node bench/dispatch.bench.ts && node bench/hooks.bench.ts && node bench/openapi.bench.ts && node bench/sse.bench.ts",
+          "node src/body.bench.ts && node src/dispatch.bench.ts && node src/hooks.bench.ts && node src/openapi.bench.ts && node src/sse.bench.ts",
       },
     },
   },

@@ -40,7 +40,7 @@ import HomePage, { page as pageDeclaration41 } from "../routes/index.tsx";
 const homeLoad = pageDeclaration41.load as NonNullable<typeof pageDeclaration41.load>;
 import LoginPage, { page as loginDeclaration } from "../routes/login.tsx";
 const loginLoad = loginDeclaration.load as NonNullable<typeof loginDeclaration.load>;
-import { authedRequest, directSession, makeApp } from "./helpers.ts";
+import { authedRequest, directSession, makeApp } from "./test-helpers.ts";
 
 describe("home and shell pages", () => {
   it("loads catalog counts and renders the home page", () => {

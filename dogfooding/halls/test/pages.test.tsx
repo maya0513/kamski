@@ -27,7 +27,7 @@ function mountPage(node: unknown) {
   return mount(h(ImageContext.Provider, { value: imageManifest }, node as never) as never);
 }
 import { apiClient } from "../lib/api.ts";
-import { makeApp } from "./helpers.ts";
+import { makeApp } from "./test-helpers.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();

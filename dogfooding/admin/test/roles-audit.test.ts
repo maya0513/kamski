@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { call, directSession, logIn, makeApp } from "./helpers.ts";
+import { call, directSession, logIn, makeApp } from "./test-helpers.ts";
 
 describe("role hierarchy", () => {
   it("lets a viewer sign in and read, but not mutate", async () => {

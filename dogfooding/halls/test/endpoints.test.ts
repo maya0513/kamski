@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { call, makeApp, signIn } from "./helpers.ts";
+import { call, makeApp, signIn } from "./test-helpers.ts";
 
 describe("hall endpoints", () => {
   it("lists halls and reads one hall", async () => {

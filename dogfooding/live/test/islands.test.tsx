@@ -7,7 +7,7 @@ import { DisplayNameForm } from "../islands/DisplayNameForm.tsx";
 import { NoticePanel } from "../islands/NoticePanel.tsx";
 import { ShiftSummary } from "../islands/ShiftSummary.tsx";
 import { flush, installFetch, mount, setValue, submitForm } from "./dom-helpers.ts";
-import { makeApp } from "./helpers.ts";
+import { makeApp } from "./test-helpers.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();

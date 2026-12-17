@@ -21,7 +21,7 @@ import BoardPage, {
   page as pageDeclaration33,
 } from "../routes/index.tsx";
 const boardLoad = pageDeclaration33.load as NonNullable<typeof pageDeclaration33.load>;
-import { cookieRequest, makeApp, saveDisplayName } from "./helpers.ts";
+import { cookieRequest, makeApp, saveDisplayName } from "./test-helpers.ts";
 
 describe("board page", () => {
   it("loads anonymous props and renders the shell with fallbacks", async () => {

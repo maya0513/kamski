@@ -4,12 +4,12 @@
     "rootDir": "../..",
     "paths": {
       "@kamski-js/frontend": ["./src/index.ts"],
-      // config/vite-shared.ts is outside the package, so its vite-plus
+      // vite-shared.ts is outside the package, so its vite-plus
       // type import resolves through this package's copy.
       "vite-plus": ["./node_modules/vite-plus/dist/index.d.ts"]
     }
   },
   "extends": "../../tsconfig.base.json",
-  "include": ["src", "test", "bench", "vite.config.ts"],
+  "include": ["src", "vite.config.ts"],
   "exclude": ["dist", "coverage"]
 }

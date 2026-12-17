@@ -6,7 +6,7 @@ coverage/
 *.tsbuildinfo
 
 # Test fixture copies
-packages/frontend/test/.tmp-*/
+packages/*/src/.tmp-*/
 .mutator/
 .env*
 !.env.example

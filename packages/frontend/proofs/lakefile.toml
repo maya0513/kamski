@@ -1,0 +1,10 @@
+name = "kamski-frontend-proofs"
+version = "0.1.0"
+defaultTargets = ["SerializerProofs", "vectors"]
+
+[[lean_lib]]
+name = "SerializerProofs"
+
+[[lean_exe]]
+name = "vectors"
+root = "Vectors"

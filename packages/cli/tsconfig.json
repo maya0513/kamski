@@ -3,41 +3,41 @@
     "noEmit": true,
     "rootDir": "../..",
     "paths": {
-      // config/vite-shared.ts is outside the package, so its vite-plus
+      // vite-shared.ts is outside the package, so its vite-plus
       // type import resolves through this package's copy.
       "vite-plus": ["./node_modules/vite-plus/dist/index.d.ts"]
     }
   },
   "extends": "../../tsconfig.base.json",
-  "include": ["src", "test", "bench", "vite.config.ts"],
+  "include": ["src", "vite.config.ts"],
   "exclude": [
     // Negative fixtures: their imports are unresolvable by design, and the
     // build tests assert that resolution fails.
-    "test/fixtures/mini-alias-extra",
+    "src/fixtures/mini-alias-extra",
     // Negative fixtures: the declaration is invalid by design, and the
     // build tests assert that the build rejects it.
-    "test/fixtures/mini-static-cache",
-    "test/fixtures/mini-server-paths",
-    "test/fixtures/mini-alias-my",
+    "src/fixtures/mini-static-cache",
+    "src/fixtures/mini-server-paths",
+    "src/fixtures/mini-alias-my",
     // These files import modules that only exist in an app's generated
     // .kamski directory; they are type-checked in that generated context
     // by the build tests instead.
-    "test/fixtures/mini-cache-invalidate/endpoints/invalidate.ts",
-    "test/fixtures/mini-markdown/routes/blog/[slug].tsx",
-    "test/fixtures/mini-content/kamski.content.ts",
-    "test/fixtures/mini-content/routes/index.tsx",
-    "test/fixtures/mini-content/routes/posts/[slug].tsx",
-    "test/fixtures/mini-i18n/feeds/posts.ts",
-    "test/fixtures/mini-i18n/kamski.content.ts",
-    "test/fixtures/mini-i18n/routes/_404.tsx",
-    "test/fixtures/mini-i18n/routes/_layout.tsx",
-    "test/fixtures/mini-i18n/routes/index.tsx",
-    "test/fixtures/mini-i18n/routes/posts/[slug].tsx",
-    "test/fixtures/mini-i18n/routes/search.tsx",
-    "test/fixtures/mini-spa/lib/api.ts",
-    "test/fixtures/mini-spa/routes/app/items/index.tsx",
-    "test/fixtures/mini-spa/routes/app/items/[id].tsx",
+    "src/fixtures/mini-cache-invalidate/endpoints/invalidate.ts",
+    "src/fixtures/mini-markdown/routes/blog/[slug].tsx",
+    "src/fixtures/mini-content/kamski.content.ts",
+    "src/fixtures/mini-content/routes/index.tsx",
+    "src/fixtures/mini-content/routes/posts/[slug].tsx",
+    "src/fixtures/mini-i18n/feeds/posts.ts",
+    "src/fixtures/mini-i18n/kamski.content.ts",
+    "src/fixtures/mini-i18n/routes/_404.tsx",
+    "src/fixtures/mini-i18n/routes/_layout.tsx",
+    "src/fixtures/mini-i18n/routes/index.tsx",
+    "src/fixtures/mini-i18n/routes/posts/[slug].tsx",
+    "src/fixtures/mini-i18n/routes/search.tsx",
+    "src/fixtures/mini-spa/lib/api.ts",
+    "src/fixtures/mini-spa/routes/app/items/index.tsx",
+    "src/fixtures/mini-spa/routes/app/items/[id].tsx",
     // Transient copies made by the build tests; the originals are checked.
-    "test/.tmp-*"
+    "src/.tmp-*"
   ]
 }

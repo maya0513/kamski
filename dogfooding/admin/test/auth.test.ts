@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { adminRequirement, sessionRequirement } from "../server/auth.ts";
-import { authedRequest, call, logIn, makeApp } from "./helpers.ts";
+import { authedRequest, call, logIn, makeApp } from "./test-helpers.ts";
 
 describe("login endpoint", () => {
   it("rejects a wrong password", async () => {

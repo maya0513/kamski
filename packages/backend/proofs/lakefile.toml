@@ -1,0 +1,10 @@
+name = "kamski-backend-proofs"
+version = "0.1.0"
+defaultTargets = ["BackendProofs", "vectors"]
+
+[[lean_lib]]
+name = "BackendProofs"
+
+[[lean_exe]]
+name = "vectors"
+root = "Vectors"

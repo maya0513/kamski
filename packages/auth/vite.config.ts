@@ -1,5 +1,5 @@
 import { defineConfig } from "vite-plus";
-import { sharedCoverage, sharedFmt, sharedLint, sharedPack } from "../../config/vite-shared.ts";
+import { sharedCoverage, sharedFmt, sharedLint, sharedPack } from "../../vite-shared.ts";
 
 export default defineConfig({
   fmt: sharedFmt,
@@ -25,10 +25,10 @@ export default defineConfig({
         "src/passkey-endpoints.ts",
         "src/oauth-endpoints.ts",
         "src/auth-state.ts",
-        "test/oauth-passkey.test.ts",
-        "test/passkey-helpers.ts",
-        "test/oauth.test.ts",
-        "test/passkey-invalid.test.ts",
+        "src/oauth-passkey.test.ts",
+        "src/passkey.test-helpers.ts",
+        "src/oauth.test.ts",
+        "src/passkey-invalid.test.ts",
       ],
       rules: {
         "no-bitwise": "off",
@@ -47,7 +47,7 @@ export default defineConfig({
   run: {
     tasks: {
       bench: {
-        command: "node bench/session.bench.ts",
+        command: "node src/session.bench.ts",
       },
     },
   },

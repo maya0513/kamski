@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { jpegBytes, pngBytes } from "./image-fixtures.ts";
-import { call, logIn, makeApp, type TestApp } from "./helpers.ts";
+import { call, logIn, makeApp, type TestApp } from "./test-helpers.ts";
 
 function postForm(fields: {
   caption?: string;

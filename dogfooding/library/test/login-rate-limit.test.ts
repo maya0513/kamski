@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { call, makeApp } from "./helpers.ts";
+import { call, makeApp } from "./test-helpers.ts";
 
 afterEach(() => {
   vi.unstubAllEnvs();

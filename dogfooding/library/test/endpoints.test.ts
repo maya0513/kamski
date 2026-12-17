@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { call, logIn, makeApp } from "./helpers.ts";
+import { call, logIn, makeApp } from "./test-helpers.ts";
 
 interface BookBody {
   available: number;

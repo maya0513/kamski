@@ -1,0 +1,46 @@
+import { createMemorySessionStore } from "@kamski-js/stores";
+import { describe, it } from "vite-plus/test";
+import {
+  expectPlainError,
+  expectTypeError,
+} from "../../../tools/test-helpers/declaration-errors.ts";
+import { assertAuthStateTtl } from "./auth-state.ts";
+import { createSessionManager } from "./index.ts";
+import { resolveSlidingExpiration } from "./session-sliding.ts";
+
+const secret = "x".repeat(32);
+
+describe("declaration error kinds", () => {
+  it("raises TypeError for wrong types and Error for wrong values", () => {
+    const store = createMemorySessionStore();
+    expectTypeError(() => {
+      assertAuthStateTtl("stateTtlSeconds", "600" as never);
+    });
+    expectPlainError(() => {
+      assertAuthStateTtl("stateTtlSeconds", 30);
+    });
+    expectTypeError(() => createSessionManager({ secret: 42 as never, store }));
+    expectPlainError(() => createSessionManager({ secret: "short", store }));
+    expectTypeError(() => createSessionManager({ secret, store, ttlSeconds: "3600" as never }));
+    expectTypeError(() => createSessionManager({ secret, store, cookieName: 42 as never }));
+    expectTypeError(() => createSessionManager({ secret, store, sameSite: 42 as never }));
+    expectPlainError(() => createSessionManager({ secret, store, sameSite: "None" as never }));
+    expectTypeError(() => resolveSlidingExpiration(true, "3600" as never));
+    expectTypeError(() =>
+      createSessionManager({
+        secret,
+        store,
+        slidingExpiration: { renewWithinSeconds: "60" as never },
+        ttlSeconds: 3600,
+      }),
+    );
+    expectTypeError(() =>
+      createSessionManager({
+        secret,
+        store,
+        slidingExpiration: { maxLifetimeSeconds: "7200" as never },
+        ttlSeconds: 3600,
+      }),
+    );
+  });
+});

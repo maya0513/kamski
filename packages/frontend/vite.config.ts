@@ -1,8 +1,8 @@
 import { defineConfig } from "vite-plus";
-import { sharedCoverage, sharedFmt, sharedLint, sharedPack } from "../../config/vite-shared.ts";
+import { sharedCoverage, sharedFmt, sharedLint, sharedPack } from "../../vite-shared.ts";
 
 // Vite 本体・Vitest・Oxlint・Oxfmt・tsdown の設定はこの1本に集約する。
-// 共通の方針は config/vite-shared.ts、ここにはパッケージ固有の差分だけを置く。
+// 共通の方針は vite-shared.ts、ここにはパッケージ固有の差分だけを置く。
 export default defineConfig({
   fmt: sharedFmt,
   lint: sharedLint([
@@ -138,7 +138,7 @@ export default defineConfig({
     },
     {
       // ブラウザの Cookie の振る舞いを再現するため、テストでは document.cookie を直接読み書きする。
-      files: ["test/api-client-dom.test.ts", "test/testing-dom.test.ts"],
+      files: ["src/api-client-dom.test.ts", "src/testing-dom.test.ts"],
       rules: {
         "unicorn/no-document-cookie": "off",
       },
@@ -161,7 +161,7 @@ export default defineConfig({
     },
     {
       // 入力なしの呼び出し型が空の型になること自体を検証するテスト。
-      files: ["test/api-client.test.ts"],
+      files: ["src/api-client.test.ts"],
       rules: {
         "typescript/no-generated-empty-object-type": "off",
       },
@@ -218,7 +218,7 @@ export default defineConfig({
       test: { command: "vp test --coverage" },
       bench: {
         command:
-          "node bench/cloudflare.bench.ts && node bench/page-cache.bench.ts && node bench/render.bench.ts && node bench/router.bench.ts && node bench/runtime.bench.ts && node bench/serializer.bench.ts && node bench/stream.bench.ts",
+          "node src/cloudflare.bench.ts && node src/page-cache.bench.ts && node src/render.bench.ts && node src/router.bench.ts && node src/runtime.bench.ts && node src/serializer.bench.ts && node src/stream.bench.ts",
       },
     },
   },

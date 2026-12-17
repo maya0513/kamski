@@ -1,7 +1,7 @@
 import { csrfCookieName } from "#kamski/client";
 import { render, type VNode } from "preact";
 import { vi } from "vitest";
-import type { TestApp } from "./helpers.ts";
+import type { TestApp } from "./test-helpers.ts";
 
 export interface FetchJar {
   fetchStub(url: string, init?: RequestInit): Promise<Response>;

@@ -1,5 +1,5 @@
 import { defineConfig } from "vite-plus";
-import { sharedCoverage, sharedFmt, sharedLint, sharedPack } from "../../config/vite-shared.ts";
+import { sharedCoverage, sharedFmt, sharedLint, sharedPack } from "../../vite-shared.ts";
 
 export default defineConfig({
   fmt: sharedFmt,
@@ -18,7 +18,7 @@ export default defineConfig({
   run: {
     tasks: {
       bench: {
-        command: "node bench/validator.bench.ts",
+        command: "node src/validator.bench.ts",
       },
     },
   },

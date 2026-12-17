@@ -18,7 +18,7 @@ import {
 import { seedCirculation } from "../server/circulation-seed.ts";
 import { loanView, reservationView } from "../server/circulation-views.ts";
 import { books } from "../server/data.ts";
-import { bookBySlug, FIXED_TODAY } from "./helpers.ts";
+import { bookBySlug, FIXED_TODAY } from "./test-helpers.ts";
 
 describe("date helpers", () => {
   it("formats today and moves across month and year boundaries", () => {

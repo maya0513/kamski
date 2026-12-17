@@ -1,0 +1,177 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { installClientNavigation, navigate } from "./client/navigation.ts";
+import { flush } from "../../../tools/test-helpers/async-helpers.ts";
+import { clickLink, spaRoutes } from "./client.test-helpers.tsx";
+
+const routes = spaRoutes;
+
+const html = (title: string, body: string): string =>
+  `<!doctype html><html lang="en"><head><title>${title}</title></head><body>${body}</body></html>`;
+
+function pageModule(label: string): unknown {
+  return { default: () => <main>{label}</main>, page: { title: label } };
+}
+
+function setup(options: {
+  body: string;
+  importModule?(src: string): Promise<unknown>;
+  url: string;
+}) {
+  document.head.innerHTML = "<title>Shell</title>";
+  document.body.innerHTML = options.body;
+  globalThis.history.pushState(null, "", options.url);
+  const fallback = vi.fn();
+  const fetchHtml = vi.fn(async (url: string): Promise<string> => {
+    await Promise.resolve();
+    return html(url, `<main>fetched ${url}</main><a href="/">home</a>`);
+  });
+  const imported: string[] = [];
+  const uninstall = installClientNavigation({
+    title: "App",
+    fallback,
+    fetchHtml,
+    importModule: async (src: string) => {
+      imported.push(src);
+      if (options.importModule !== undefined) {
+        return options.importModule(src);
+      }
+      return pageModule(src);
+    },
+    lang: "en",
+    routes,
+  });
+  return { fallback, fetchHtml, imported, uninstall };
+}
+
+beforeEach(() => {
+  vi.spyOn(globalThis, "scrollTo").mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  document.body.innerHTML = "";
+  vi.restoreAllMocks();
+});
+
+describe("programmatic navigate", () => {
+  it("moves inside the spa scope and replaces history on request", async () => {
+    const { uninstall } = setup({
+      body: '<div data-kamski-client-root=""></div>',
+      url: "/app/items",
+    });
+    await flush(6);
+    navigate("/app/items/7");
+    await flush(6);
+    expect(globalThis.location.pathname).toBe("/app/items/7");
+    navigate("/app/items", { replace: true });
+    await flush(6);
+    expect(globalThis.location.pathname).toBe("/app/items");
+    expect(document.querySelector("[data-kamski-client-root]")?.textContent).toContain(
+      "/assets/pages/items.js",
+    );
+    uninstall();
+  });
+
+  it("falls back to a document load outside the scope and across origins", async () => {
+    const { fallback, uninstall } = setup({
+      body: '<div data-kamski-client-root=""></div>',
+      url: "/app/items",
+    });
+    await flush(6);
+    navigate("/guide");
+    navigate("https://example.com/app/items");
+    await flush(6);
+    expect(fallback).toHaveBeenCalledWith("/guide");
+    expect(fallback).toHaveBeenCalledWith("https://example.com/app/items");
+    uninstall();
+  });
+
+  it("swaps html for a swap-navigation target and falls back on replace", async () => {
+    const { fallback, fetchHtml, uninstall } = setup({
+      body: "<main>home</main>",
+      url: "/",
+    });
+    navigate("/guide");
+    await flush(6);
+    expect(fetchHtml).toHaveBeenCalledWith("/guide");
+    navigate("/", { replace: true });
+    await flush(6);
+    expect(fallback).toHaveBeenCalledWith("/");
+    uninstall();
+  });
+});
+
+describe("swap navigation with a route table", () => {
+  it("installClientNavigation restores scroll after a popstate html swap", async () => {
+    const { fetchHtml, uninstall } = setup({
+      body: '<main>home</main><a href="/guide">guide</a>',
+      url: "/",
+    });
+    clickLink("/guide");
+    await flush(6);
+    expect(fetchHtml).toHaveBeenCalledWith("/guide");
+    globalThis.history.replaceState({ kamskiScroll: 90 }, "", "/guide");
+    globalThis.history.pushState(null, "", "/");
+    vi.mocked(globalThis.scrollTo).mockClear();
+    globalThis.history.back();
+    await flush(6);
+    expect(globalThis.scrollTo).toHaveBeenCalledWith(0, 90);
+    expect(globalThis.scrollTo).not.toHaveBeenCalledWith(0, 0);
+    uninstall();
+  });
+
+  it("scrolls to the top on popstate without a saved position", async () => {
+    const { uninstall } = setup({
+      body: '<div data-kamski-client-root=""></div>',
+      url: "/app/items",
+    });
+    await flush(6);
+    globalThis.history.replaceState({ other: true }, "", "/app/items/7");
+    globalThis.dispatchEvent(new PopStateEvent("popstate", { state: { other: true } }));
+    await flush(6);
+    expect(globalThis.scrollTo).toHaveBeenCalledWith(0, 0);
+    globalThis.history.replaceState(null, "", "/app/items");
+    globalThis.dispatchEvent(new PopStateEvent("popstate", { state: null }));
+    globalThis.dispatchEvent(new PopStateEvent("popstate", { state: "plain" }));
+    await flush(6);
+    expect(document.querySelector("[data-kamski-client-root]")?.textContent).toContain(
+      "/assets/pages/items.js",
+    );
+    uninstall();
+  });
+
+  it("falls back when a popstate target declares document navigation", async () => {
+    const { fallback, uninstall } = setup({ body: "<main>home</main>", url: "/" });
+    globalThis.history.pushState(null, "", "/about");
+    globalThis.dispatchEvent(new PopStateEvent("popstate"));
+    await flush(6);
+    expect(fallback).toHaveBeenCalledWith("/about");
+    uninstall();
+  });
+
+  it("swaps html on popstate into a swap-navigation page from an unknown page", async () => {
+    const { fetchHtml, uninstall } = setup({ body: "<main>missing</main>", url: "/missing" });
+    globalThis.history.pushState(null, "", "/guide");
+    globalThis.dispatchEvent(new PopStateEvent("popstate"));
+    await flush(6);
+    expect(fetchHtml).toHaveBeenCalledWith("/guide");
+    uninstall();
+  });
+});
+
+describe("navigate without installed swap navigation", () => {
+  it("loads the document directly, honoring replace", () => {
+    const assign = vi.fn();
+    const replace = vi.fn();
+    const original = globalThis.location;
+    vi.stubGlobal("location", { assign, href: original.href, replace });
+    try {
+      navigate("/account");
+      navigate("/login", { replace: true });
+      expect(assign).toHaveBeenCalledWith("/account");
+      expect(replace).toHaveBeenCalledWith("/login");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

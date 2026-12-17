@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { transformImage } from "@kamski-js/images";
 import config from "../kamski.config.ts";
 import { imageInfo, thumbnailSvg } from "../server/image-info.ts";
-import { call, logIn, makeApp, type TestApp } from "./helpers.ts";
+import { call, logIn, makeApp, type TestApp } from "./test-helpers.ts";
 import { jpegBytes, pngBytes } from "./image-fixtures.ts";
 
 function photoFile(name: string, bytes: Uint8Array, type = "image/png"): File {

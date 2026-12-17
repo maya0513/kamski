@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { call, makeApp } from "./helpers.ts";
+import { call, makeApp } from "./test-helpers.ts";
 
 describe("oauth skeleton", () => {
   it("redirects to the provider and signs in on callback", async () => {

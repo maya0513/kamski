@@ -12,7 +12,7 @@ import {
 } from "../server/circulation.ts";
 import { seedCirculation } from "../server/circulation-seed.ts";
 import { books } from "../server/data.ts";
-import { bookBySlug, FIXED_TODAY } from "./helpers.ts";
+import { bookBySlug, FIXED_TODAY } from "./test-helpers.ts";
 
 describe("returnLoan", () => {
   it("returns an overdue loan with a fine and promotes the queue", () => {

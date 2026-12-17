@@ -3,7 +3,7 @@ import { zones as seedZones } from "../server/data.ts";
 import config from "../kamski.config.ts";
 import { createCtx } from "../kamski.server.ts";
 import middleware from "../routes/_middleware.ts";
-import { call, cookieRequest, makeApp, saveDisplayName } from "./helpers.ts";
+import { call, cookieRequest, makeApp, saveDisplayName } from "./test-helpers.ts";
 
 describe("app config", () => {
   it("declares the title and site without any kv bindings", () => {

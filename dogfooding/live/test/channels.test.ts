@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseLastEventId, resumeFrom } from "../server/resume.ts";
-import { makeApp } from "./helpers.ts";
+import { makeApp } from "./test-helpers.ts";
 
 async function readUntil(response: Response, needle: string): Promise<string> {
   if (response.body === null) {

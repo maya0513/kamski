@@ -1,7 +1,7 @@
 import { createMemoryPageCacheStore, type CachedPage } from "@kamski-js/stores";
 import { describe, expect, it } from "vitest";
 import { bindPageCacheStore, currentPageCacheStore } from "#kamski/page-cache";
-import { call, logIn, makeApp } from "./helpers.ts";
+import { call, logIn, makeApp } from "./test-helpers.ts";
 
 function cachedPage(title: string): CachedPage {
   return { meta: undefined, page: { bodyHtml: `<p>${title}</p>`, islands: [] }, title };

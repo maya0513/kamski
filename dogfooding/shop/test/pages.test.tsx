@@ -35,7 +35,7 @@ import ProductsPage, { page as pageDeclaration30 } from "../routes/products/inde
 const productsLoad = pageDeclaration30.load as NonNullable<typeof pageDeclaration30.load>;
 import ProductPage, { page as pageDeclaration31 } from "../routes/products/[slug].tsx";
 const productLoad = pageDeclaration31.load as NonNullable<typeof pageDeclaration31.load>;
-import { authedRequest, call, directSession, makeApp } from "./helpers.ts";
+import { authedRequest, call, directSession, makeApp } from "./test-helpers.ts";
 
 describe("home page", () => {
   it("loads featured products and renders them", async () => {

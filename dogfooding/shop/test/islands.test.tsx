@@ -12,7 +12,7 @@ import {
   setCartQty,
 } from "../lib/cart-store.ts";
 import { clearCookies, flush, installFetch, mount } from "./dom-helpers.ts";
-import { makeApp } from "./helpers.ts";
+import { makeApp } from "./test-helpers.ts";
 
 beforeEach(() => {
   localStorage.clear();
