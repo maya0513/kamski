@@ -115,7 +115,7 @@ const MODELS: ModelSpec[] = [
   },
   {
     actions: ["enqueue", "run", "tick"],
-    distinctStates: 463,
+    distinctStates: 641,
     file: "packages/core/src/jobs.tla.ts",
     invariants: [
       "attemptsBounded",
@@ -137,6 +137,12 @@ const MODELS: ModelSpec[] = [
         name: "witness-dead-letter-reachable",
         replace: "export const noJobIsLost = (): boolean => deadCount === 0;",
         violated: "noJobIsLost",
+      },
+      {
+        find: "pending.some((job) => job.runAt > now)",
+        name: "broken-tick-stops-before-due",
+        replace: "pending.some((job) => job.runAt > now + 1)",
+        violated: "eventuallyDrained",
       },
     ],
   },
@@ -314,11 +320,15 @@ async function checkVariant(spec: ModelSpec, variant: Variant): Promise<TaskResu
     }
     if (
       !result.output.includes(`Invariant ${variant.violated} is violated`) &&
-      !result.output.includes(`Property ${variant.violated} is violated`)
+      !result.output.includes(`Property ${variant.violated} is violated`) &&
+      !result.output.includes(`Temporal property ${variant.violated} was violated`)
     ) {
       failures.push(`no violation of ${variant.violated} in the output`);
     }
-    if (!result.output.includes("The behavior up to this point is:")) {
+    if (
+      !result.output.includes("The behavior up to this point is:") &&
+      !result.output.includes("constitutes a counter-example:")
+    ) {
       failures.push("no counterexample trace in the output");
     }
     return {

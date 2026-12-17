@@ -9,8 +9,8 @@ const MAX_PENDING = 2;
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY = 1;
 const ENQUEUE_CAP = 3;
-const ENQUEUE_NOW_CAP = 3;
-const NOW_CAP = 12;
+const ENQUEUE_NOW_CAP = 2;
+const NOW_CAP = 10;
 
 let pending: PendingJob[] = [];
 let deadCount = 0;
@@ -69,7 +69,7 @@ export const tick = (): void => {
   if (pending.length === 0 && enqueuedCount >= ENQUEUE_CAP) {
     return;
   }
-  if (pending.length > 0 && nextRunnableJobIndex(pending, now) !== -1) {
+  if (pending.length > 0 && !pending.some((job) => job.runAt > now)) {
     return;
   }
   now += 1;

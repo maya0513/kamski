@@ -60,6 +60,23 @@ describe("job queue model correspondence", () => {
     expect(model.eventuallyDrained()).toBe(true);
   });
 
+  it("advances time while a job is runnable and another is waiting to retry", async () => {
+    vi.resetModules();
+    const model = await import("./jobs.tla.ts");
+    model.enqueue();
+    model.enqueue();
+    model.run("fail");
+    model.tick();
+    expect(model.noJobIsLost()).toBe(true);
+    model.run("succeed");
+    model.run("fail");
+    model.tick();
+    model.tick();
+    model.run("succeed");
+    expect(model.eventuallyDrained()).toBe(true);
+    expect(model.noJobIsLost()).toBe(true);
+  });
+
   it("matches dead letters and the pending bound in the queue", async () => {
     const jobs = defineJobs<{ attempts: number[] }>({
       jobs: {
