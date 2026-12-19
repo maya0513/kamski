@@ -1,4 +1,5 @@
 import { definePage, type LoadContext, type PageProps, redirect } from "@kamski-js/frontend";
+import PasskeyRegister from "../islands/PasskeyRegister.tsx";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
@@ -26,6 +27,7 @@ export default function Account(props: PageProps<typeof page>) {
       <p>
         <a href="/admin">Open the admin dashboard</a>
       </p>
+      <PasskeyRegister />
     </main>
   );
 }

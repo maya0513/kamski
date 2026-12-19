@@ -44,6 +44,7 @@ export default defineConfig({
     ...APP_NAMES.map((name) => ({
       command: `./node_modules/.bin/kamski start --port ${ports[name]}`,
       cwd: `../${name}`,
+      ...(name === "admin" ? { env: { ORIGIN: `http://localhost:${ports[name]}` } } : {}),
       url: `${origins[name]}/`,
       reuseExistingServer: false,
       timeout: 30_000,

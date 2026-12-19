@@ -6,6 +6,13 @@ import {
   type PasskeyCredential,
 } from "@kamski-js/auth";
 import type { AppCtx } from "../kamski.server.ts";
+import { recordAudit } from "./audit.ts";
+import {
+  exchangeOAuthCode,
+  oauthProviderFor,
+  oauthRedirectUri,
+  passkeyPolicyFor,
+} from "./auth-config.ts";
 import { csrfRequirement, presentUser, sessionRequirement, userOutput } from "./auth.ts";
 import type { User } from "./data.ts";
 import { sessionDataFor, sessions, type SessionData } from "./sessions.ts";
@@ -15,20 +22,39 @@ export interface StoredPasskey {
   userId: string;
 }
 
+function credentialsOfUser(ctx: Readonly<AppCtx>, userId: string): PasskeyCredential[] {
+  return [...ctx.passkeys.values()]
+    .filter((stored) => stored.userId === userId)
+    .map((stored) => stored.credential);
+}
+
 export const oauthEndpoints = defineOAuthEndpoints<AppCtx, User, SessionData>({
-  exchange: async ({ code, ctx }) => {
-    if (code !== "demo-admin") {
+  exchange: async ({ code, codeVerifier, ctx, redirectUri }) => {
+    const { detail, user } = await exchangeOAuthCode(ctx.env, ctx.users, {
+      code,
+      codeVerifier,
+      redirectUri,
+    });
+    if (user === null) {
+      recordAudit(ctx, { id: "anonymous", role: "anonymous" }, "oauth.failure", "oauth", detail);
       return null;
     }
-    return ctx.users.find((user) => user.role === "admin") ?? null;
+    recordAudit(ctx, { id: user.id, role: user.role }, "oauth.success", user.id, detail);
+    return user;
   },
   failurePath: "/login",
-  provider: {
-    authorizationUrl: "https://provider.example/authorize",
-    clientId: "admin-console",
-    scopes: ["openid", "profile"],
+  onFailure: (reason, ctx) => {
+    recordAudit(ctx, { id: "anonymous", role: "anonymous" }, "oauth.failure", "oauth", reason);
   },
-  redirectUri: "https://admin-console.example/api/auth/oauth/callback",
+  provider: (ctx) => oauthProviderFor(ctx.env),
+  rateLimit: {
+    count: "requests",
+    key: "ip",
+    limit: 10,
+    store: (ctx) => ctx.rateLimitStore,
+    windowSeconds: 900,
+  },
+  redirectUri: (ctx) => oauthRedirectUri(ctx.env),
   session: sessionDataFor,
   sessions,
   stateStore: createMemoryAuthStateStore(),
@@ -42,7 +68,6 @@ export const passkeyEndpoints = definePasskeyEndpoints<
   { data: SessionData }
 >({
   challengeStore: createMemoryAuthStateStore<PasskeyChallenge>(),
-  csrfRequirement,
   credentialById: async (id, ctx) => {
     const stored = ctx.passkeys.get(id);
     if (stored === undefined) {
@@ -51,10 +76,9 @@ export const passkeyEndpoints = definePasskeyEndpoints<
     const principal = ctx.users.find((user) => user.id === stored.userId);
     return principal === undefined ? null : { credential: stored.credential, principal };
   },
-  credentialsOf: async (userId, ctx) =>
-    [...ctx.passkeys.values()]
-      .filter((stored) => stored.userId === userId)
-      .map((stored) => stored.credential),
+  credentialsOf: async (userId, ctx) => credentialsOfUser(ctx, userId),
+  csrfRequirement,
+  excludeCredentialsOf: async (auth, ctx) => credentialsOfUser(ctx, auth.data.userId),
   onSignCount: (id, signCount, ctx) => {
     const stored = ctx.passkeys.get(id);
     if (stored !== undefined) {
@@ -62,12 +86,16 @@ export const passkeyEndpoints = definePasskeyEndpoints<
     }
   },
   output: userOutput,
-  policy: {
-    origins: ["https://admin-console.example", "http://localhost"],
-    rpId: "admin-console.example",
-    rpName: "Admin Console",
-  },
+  policy: (ctx) => passkeyPolicyFor(ctx.env),
   present: presentUser,
+  rateLimit: {
+    count: "failures",
+    key: (input) => input.body.id,
+    limit: 5,
+    resetOnSuccess: true,
+    store: (ctx) => ctx.rateLimitStore,
+    windowSeconds: 900,
+  },
   register: async (auth, credential, ctx) => {
     ctx.passkeys.set(credential.id, { credential, userId: auth.data.userId });
   },

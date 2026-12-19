@@ -94,3 +94,11 @@ status_is 200 /api/logout -b "$JAR" -c "$JAR" -X POST -H "x-csrf-token: $CSRF"
 status_is 401 /api/me -b "$JAR"
 status_is 404 /definitely-not-here
 body_has "404" /definitely-not-here
+
+status_is 302 "/api/auth/oauth?returnTo=/admin"
+header_has "provider.example/authorize" "/api/auth/oauth?returnTo=/admin"
+header_has "code_challenge_method=S256" "/api/auth/oauth?returnTo=/admin"
+body_has '"rpId":"localhost"' /api/auth/passkey/authenticate/options -X POST \
+  -H "content-type: application/json" -d '{}'
+body_has '"allowCredentials":[]' /api/auth/passkey/authenticate/options -X POST \
+  -H "content-type: application/json" -d '{}'

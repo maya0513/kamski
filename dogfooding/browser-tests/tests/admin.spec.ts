@@ -47,3 +47,30 @@ test("admin session cookies carry the __Host- prefix and SameSite=Strict", async
   expect(csrf?.httpOnly).toBe(false);
   expect(csrf?.sameSite).toBe("Strict");
 });
+
+test("admin registers a passkey and signs in with it", async ({ context, page }) => {
+  const origin = "http://localhost:8916",
+    cdp = await context.newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      automaticPresenceSimulation: true,
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      protocol: "ctap2",
+      transport: "internal",
+    },
+  });
+  await signIn(page, origin, accounts.admin);
+  await page.goto(`${origin}/account`);
+  await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
+  await page.getByRole("button", { name: "Register a passkey" }).click();
+  await expect(page.getByRole("status")).toContainText("Passkey registered.");
+  await page.goto(`${origin}/login`);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("status")).toContainText("Signed out.");
+  await page.getByRole("button", { name: "Continue with a passkey" }).click();
+  await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
+  await expect(page.locator("body")).toContainText("Signed in as Alex Morgan (admin, u-admin).");
+});

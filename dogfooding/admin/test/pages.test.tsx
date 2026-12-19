@@ -83,6 +83,12 @@ describe("public pages", () => {
     );
     expect(loginHtml).toContain("Demo accounts");
     expect(loginHtml).toContain("admin@console.example");
+    expect(loginHtml).toContain("Sign in with OAuth");
+    expect(loginHtml).toContain('href="/api/auth/oauth?returnTo=%2Fadmin"');
+    const plainLoginHtml = renderToString(
+      <LoginPage locale="en" next={undefined} params={{}} pathname="/login" />,
+    );
+    expect(plainLoginHtml).toContain('href="/api/auth/oauth"');
     expect(renderToString(<NotFoundPage />)).toContain("404");
     expect(renderToString(<ErrorPage />)).toContain("500");
     const html = renderToString(
