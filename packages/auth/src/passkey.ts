@@ -208,6 +208,49 @@ export interface AssertionResponse {
   userHandle?: string | null;
 }
 
+function malformedDerSignature(): TypeError {
+  return new TypeError("assertion signature must be a DER encoded ECDSA signature");
+}
+
+function derSignatureToRaw(signature: Uint8Array): Uint8Array {
+  if (signature.length < 8 || signature[0] !== 0x30 || signature[1] !== signature.length - 2) {
+    throw malformedDerSignature();
+  }
+  const readInteger = (offset: number): { bytes: Uint8Array; next: number } => {
+    if (signature[offset] !== 0x02) {
+      throw malformedDerSignature();
+    }
+    const length = signature[offset + 1] as number,
+      start = offset + 2,
+      end = start + length;
+    if (length === 0 || end > signature.length) {
+      throw malformedDerSignature();
+    }
+    let bytes = signature.slice(start, end);
+    if ((bytes[0] as number) >= 0x80) {
+      throw malformedDerSignature();
+    }
+    if (bytes.length > 1 && bytes[0] === 0) {
+      if ((bytes[1] as number) < 0x80) {
+        throw malformedDerSignature();
+      }
+      bytes = bytes.slice(1);
+    }
+    if (bytes.length > 32) {
+      throw malformedDerSignature();
+    }
+    const padded = new Uint8Array(32);
+    padded.set(bytes, 32 - bytes.length);
+    return { bytes: padded, next: end };
+  };
+  const r = readInteger(2),
+    s = readInteger(r.next);
+  if (s.next !== signature.length) {
+    throw malformedDerSignature();
+  }
+  return new Uint8Array([...r.bytes, ...s.bytes]);
+}
+
 async function importVerifyKey(
   jwk: JsonWebKey,
 ): Promise<{ algorithm: AlgorithmIdentifier | RsaPssParams | EcdsaParams; key: CryptoKey }> {
@@ -272,7 +315,9 @@ export async function verifyPasskeyAssertion(args: {
   signed.set(authDataBytes);
   signed.set(clientDataHash, authDataBytes.length);
   const { algorithm, key } = await importVerifyKey(args.credential.publicKeyJwk),
-    valid = await crypto.subtle.verify(algorithm, key, new Uint8Array(signature), signed);
+    presented =
+      args.credential.publicKeyJwk.kty === "EC" ? derSignatureToRaw(signature) : signature,
+    valid = await crypto.subtle.verify(algorithm, key, new Uint8Array(presented), signed);
   if (!valid) {
     throw new TypeError(
       "assertion signature does not verify against the stored credential public key",

@@ -115,7 +115,7 @@ describe("passkey verification", () => {
         policy,
         response: { ...tampered, signature: base64UrlEncode(new Uint8Array(64)) },
       }),
-    ).rejects.toThrow("signature does not verify");
+    ).rejects.toThrow("DER encoded ECDSA signature");
   });
 });
 

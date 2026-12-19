@@ -41,7 +41,7 @@
   },
   "1nfgrir17dy": {
     "reason": "受入: importKey の extractable は返らない CryptoKey の性質で、検証結果には現れない",
-    "where": "src/passkey.ts:233:9 false -> true"
+    "where": "src/passkey.ts:262:9 false -> true"
   },
   "1nm38y78kt4": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
@@ -61,7 +61,7 @@
   },
   "1pzda3f501w": {
     "reason": "判定汚染: 殺せるテストが存在し、変異を手で適用するとそのテストが失敗することを確認した。mutator のテスト選択がそのテストに届かず、full dry run でも Survived のままだったため、テスト不足ではなく選択側の問題として受容する",
-    "where": "src/passkey.ts:263:5 args.credential.signCount !== 0 -> true"
+    "where": "src/passkey.ts:304:5 args.credential.signCount !== 0 -> true"
   },
   "1qj40gjizlf": {
     "reason": "等価: リクエスト単位の検証結果メモ化は性能のみのためのもので、再検証しても同じセッション ID か null を返す",
@@ -85,7 +85,7 @@
   },
   "2185x0huily": {
     "reason": "受入: importKey の extractable は返らない CryptoKey の性質で、検証結果には現れない",
-    "where": "src/passkey.ts:221:9 false -> true"
+    "where": "src/passkey.ts:274:9 false -> true"
   },
   "23mdrt0wmwv": {
     "reason": "等価: 署名キャッシュは性能のみのためのもので、ヒットしなければ同じ payload を再署名して同一の署名を返す。キャッシュのクリア条件や保持の有無は観測できる結果を変えない",
@@ -169,7 +169,7 @@
   },
   "n7aq6zqpcb": {
     "reason": "等価: async 関数の戻り値として Promise は平坦化されるため、await の有無で呼び出し側が受け取る解決値と例外は同じ",
-    "where": "src/passkey.ts:254:3 await assertCeremony({ authData, challenge: args.challenge,… -> assertCeremony({ authData, challenge: args.challenge, clien…"
+    "where": "src/passkey.ts:295:3 await assertCeremony({ authData, challenge: args.challenge,… -> assertCeremony({ authData, challenge: args.challenge, clien…"
   },
   "pdjy9wk7bu": {
     "reason": "等価: eq が区間外を指す場合、切り出した名前には区切り文字が含まれ cookie 名（トークン）と一致し得ず、eq === end も起こらないため判定は変わらない",

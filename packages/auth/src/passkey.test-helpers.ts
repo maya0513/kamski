@@ -124,6 +124,20 @@ export async function registration(
   };
 }
 
+function derInteger(bytes: Uint8Array): number[] {
+  let trimmed = bytes;
+  while (trimmed.length > 1 && trimmed[0] === 0) {
+    trimmed = trimmed.slice(1);
+  }
+  const body = (trimmed[0] as number) >= 0x80 ? [0, ...trimmed] : [...trimmed];
+  return [0x02, body.length, ...body];
+}
+
+export function derEncodeSignature(raw: Uint8Array): Uint8Array {
+  const body = [...derInteger(raw.slice(0, 32)), ...derInteger(raw.slice(32))];
+  return new Uint8Array([0x30, body.length, ...body]);
+}
+
 export async function assertion(
   auth: Authenticator,
   challenge: string,
@@ -157,6 +171,6 @@ export async function assertion(
     authenticatorData: base64UrlEncode(authData),
     clientDataJSON: base64UrlEncode(data),
     id: base64UrlEncode(auth.credentialId),
-    signature: base64UrlEncode(signature),
+    signature: base64UrlEncode(derEncodeSignature(signature)),
   };
 }

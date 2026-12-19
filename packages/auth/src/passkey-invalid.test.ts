@@ -6,6 +6,8 @@ import {
   clientData,
   makeAuthenticator,
   policy,
+  assertion,
+  derEncodeSignature,
   registration,
   sha256,
 } from "./passkey.test-helpers.ts";
@@ -275,5 +277,68 @@ describe("passkey RS256", () => {
         },
       }),
     ).rejects.toThrow("unsupported credential public key type");
+  });
+});
+
+describe("passkey DER signatures", () => {
+  it("rejects malformed DER encodings and accepts a short integer", async () => {
+    const auth = await makeAuthenticator(),
+      credential = await verifyPasskeyRegistration({
+        challenge: "challenge-1",
+        policy,
+        response: await registration(auth, "challenge-1"),
+      }),
+      good = await assertion(auth, "challenge-2", 2),
+      malformed: Uint8Array[] = [
+        new Uint8Array(64),
+        new Uint8Array([0x30, 7, 0x02, 1, 1, 0x02, 1, 1, 0]),
+        new Uint8Array([0x30, 6, 0x03, 1, 1, 0x02, 1, 1]),
+        new Uint8Array([0x30, 6, 0x02, 0, 0x02, 1, 1, 0]),
+        new Uint8Array([0x30, 7, 0x02, 2, 0x80, 1, 0x02, 1, 1]),
+        new Uint8Array([0x30, 8, 0x02, 3, 0, 0, 1, 0x02, 1, 1]),
+        derEncodeSignature(
+          new Uint8Array([...new Uint8Array(32).fill(1), ...new Uint8Array(32).fill(2)]),
+        ),
+      ];
+    await Promise.all(
+      malformed.slice(0, 6).map((signature) =>
+        expect(
+          verifyPasskeyAssertion({
+            challenge: "challenge-2",
+            credential,
+            policy,
+            response: { ...good, signature: base64UrlEncode(signature) },
+          }),
+        ).rejects.toThrow("DER encoded ECDSA signature"),
+      ),
+    );
+    await expect(
+      verifyPasskeyAssertion({
+        challenge: "challenge-2",
+        credential,
+        policy,
+        response: { ...good, signature: base64UrlEncode(malformed[6] as Uint8Array) },
+      }),
+    ).rejects.toThrow("signature does not verify");
+    const oversized = new Uint8Array([
+      0x30,
+      40,
+      0x02,
+      34,
+      1,
+      ...new Uint8Array(33).fill(1),
+      0x02,
+      1,
+      1,
+    ]);
+    oversized[1] = oversized.length - 2;
+    await expect(
+      verifyPasskeyAssertion({
+        challenge: "challenge-2",
+        credential,
+        policy,
+        response: { ...good, signature: base64UrlEncode(oversized) },
+      }),
+    ).rejects.toThrow("DER encoded ECDSA signature");
   });
 });
