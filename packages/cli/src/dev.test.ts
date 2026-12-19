@@ -1,6 +1,6 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { startDevServer, type DevServer } from "./dev/dev.ts";
 import { copyFixture, until } from "./fixture.test-helpers.ts";
 import { collectReloads } from "./dev.test-helpers.ts";
@@ -243,4 +243,17 @@ describe("dev server integrated app (endpoints + load + ctx)", () => {
     expect(hidden.status).toBe(404);
     expect(await hidden.text()).toContain("full not found");
   });
+});
+
+describe("dev server environment", () => {
+  it("defaults NODE_ENV to development so development defaults apply", async () => {
+    vi.stubEnv("NODE_ENV", undefined);
+    const server = await startDevServer(await copyFixture("mini-nested"), { port: 0 });
+    try {
+      expect(process.env.NODE_ENV).toBe("development");
+    } finally {
+      await server.close();
+      vi.unstubAllEnvs();
+    }
+  }, 60_000);
 });

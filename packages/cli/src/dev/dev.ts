@@ -289,6 +289,7 @@ export async function startDevServer(
   rootInput: string,
   options?: StartDevServerOptions,
 ): Promise<DevServer> {
+  process.env.NODE_ENV ??= "development";
   const root = resolve(rootInput),
     workDir = join(root, ".kamski");
   const cloudflareStash = await prepareWorkDir(workDir);
