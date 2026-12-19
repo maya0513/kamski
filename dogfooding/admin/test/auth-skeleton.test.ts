@@ -14,6 +14,7 @@ import { call, logIn, makeApp, type TestApp } from "./test-helpers.ts";
 
 function makeEnv(overrides: Partial<AppEnv> = {}): AppEnv {
   return {
+    ADMIN_EMAIL: undefined,
     APP_ENV: "development",
     LOG_LEVEL: "info",
     OAUTH_AUTHORIZATION_URL: undefined,

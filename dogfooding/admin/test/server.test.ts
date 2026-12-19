@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { healthResponse, requestSnapshot } from "@kamski-js/backend";
 import { records as seedRecords, users as seedUsers } from "../server/data.ts";
 import config from "../kamski.config.ts";
@@ -50,9 +50,43 @@ describe("createCtx", () => {
   });
 });
 
+describe("ADMIN_EMAIL override", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("replaces the admin email when ADMIN_EMAIL is set", () => {
+    vi.stubEnv("ADMIN_EMAIL", "  maya@example.com ");
+    const ctx = createCtx();
+    expect(ctx.users.find((user) => user.role === "admin")?.email).toBe("maya@example.com");
+    expect(ctx.users.find((user) => user.role === "member")?.email).toBe(
+      "member@console.example",
+    );
+    expect(seedUsers[0]?.email).toBe("admin@console.example");
+  });
+
+  it("keeps the seed admin email when ADMIN_EMAIL is empty", () => {
+    vi.stubEnv("ADMIN_EMAIL", "");
+    expect(createCtx().users[0]?.email).toBe("admin@console.example");
+  });
+
+  it("rejects a value that is not an email address", () => {
+    vi.stubEnv("ADMIN_EMAIL", "not-an-email");
+    expect(() => createCtx()).toThrow("ADMIN_EMAIL must be an email address");
+  });
+
+  it("rejects an email that belongs to another console user", () => {
+    vi.stubEnv("ADMIN_EMAIL", "Member@console.example");
+    expect(() => createCtx()).toThrow(
+      "ADMIN_EMAIL must differ from the other console users' email addresses",
+    );
+  });
+});
+
 describe("environment declaration", () => {
   it("resolves typed values with development defaults", () => {
     const ctx = createCtx();
+    expect(ctx.env.ADMIN_EMAIL).toBeUndefined();
     expect(ctx.env.APP_ENV).toBe("development");
     expect(ctx.env.LOG_LEVEL).toBe("info");
     expect(ctx.env.ORIGIN).toBe("http://localhost:5173");

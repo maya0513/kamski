@@ -2,6 +2,7 @@ import { defineDeferredEnv, defineEnv, envVar } from "@kamski-js/backend";
 import { sessionSecretSpec, storeEncryptionSecretSpec } from "./secrets.ts";
 
 export const appEnvDeclaration = defineEnv({
+  ADMIN_EMAIL: envVar.string({ optional: true }),
   APP_ENV: envVar.enum(["development", "production"], { default: "development" }),
   LOG_LEVEL: envVar.enum(["debug", "info", "warn", "error"], { default: "info" }),
   OAUTH_AUTHORIZATION_URL: envVar.url({ optional: true }),

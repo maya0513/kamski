@@ -7,6 +7,7 @@ import {
   defineHealth,
   defineLifecycle,
   defineObservability,
+  lookupEnv,
   type MemoryLogger,
   type MemoryMetrics,
   type MemoryTracer,
@@ -16,7 +17,7 @@ import { type SessionManager } from "@kamski-js/auth";
 import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
 
 import type { AuditEntry } from "./server/audit.ts";
-import { records, users, type ConsoleRecord, type User } from "./server/data.ts";
+import { records, usersWithAdminEmail, type ConsoleRecord, type User } from "./server/data.ts";
 import { appEnv, bindAppEnv, type AppEnv } from "./server/env.ts";
 import { verifyCredentialPassword } from "./server/passwords.ts";
 import { bindSessionEnv, bindSessionUsers, sessions, type SessionData } from "./server/sessions.ts";
@@ -53,7 +54,7 @@ export function createCtx(env?: unknown): AppCtx {
   bindSessionEnv(env);
   bindAppEnv(env);
   bindJobEnv(env);
-  const ctxUsers = users.map((user) => ({ ...user }));
+  const ctxUsers = usersWithAdminEmail(lookupEnv("ADMIN_EMAIL", env).value);
   bindSessionUsers(ctxUsers);
   const ctx: AppCtx = {
     auditLog: mutable<AuditEntry[]>([]),

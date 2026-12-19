@@ -54,6 +54,25 @@ export const users: User[] = [
   },
 ];
 
+const EMAIL_ADDRESS = /^[^\s@]+@[^\s@]+$/u;
+
+export function usersWithAdminEmail(adminEmail: string | undefined): User[] {
+  if (adminEmail === undefined) {
+    return users.map((user) => ({ ...user }));
+  }
+  const email = adminEmail.trim();
+  if (!EMAIL_ADDRESS.test(email)) {
+    throw new Error("ADMIN_EMAIL must be an email address");
+  }
+  const taken = users.some(
+    (user) => user.role !== "admin" && user.email.toLowerCase() === email.toLowerCase(),
+  );
+  if (taken) {
+    throw new Error("ADMIN_EMAIL must differ from the other console users' email addresses");
+  }
+  return users.map((user) => (user.role === "admin" ? { ...user, email } : { ...user }));
+}
+
 const seedRecords: ConsoleRecord[] = [
   {
     id: "record-1",

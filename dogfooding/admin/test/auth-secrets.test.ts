@@ -16,12 +16,14 @@ describe("bound worker env at createCtx", () => {
   it("requires SESSION_SECRET, then binds it and the demo password overrides", async () => {
     expect(() => createCtx({})).toThrow("SESSION_SECRET must be set in production");
     const ctx = createCtx({
+      ADMIN_EMAIL: "bound-admin@example.com",
       DEMO_ADMIN_PASSWORD: "bound-override-password",
       ORIGIN: "https://admin-console.example",
       SESSION_SECRET: "bound-worker-secret-that-is-long-enough",
       STORE_ENCRYPTION_SECRET: "bound-worker-store-encryption-secret-long",
     });
-    const user = ctx.users.find((entry) => entry.email === "admin@console.example");
+    const user = ctx.users.find((entry) => entry.email === "bound-admin@example.com");
+    expect(user?.role).toBe("admin");
     expect(await ctx.verifyPassword(user, "bound-override-password")).toBe(true);
     expect(await ctx.verifyPassword(user, "harbor-light")).toBe(false);
   });
