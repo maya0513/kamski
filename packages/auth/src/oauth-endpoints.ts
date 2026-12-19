@@ -3,7 +3,12 @@ import { v } from "@kamski-js/validation";
 import { safeReturnPath } from "@kamski-js/core/internal";
 import { assertAuthStateTtl, randomToken, sha256Base64Url } from "./auth-state.ts";
 import type { AuthStateStore } from "@kamski-js/stores";
-import { defineEndpoint, type Endpoint } from "@kamski-js/backend";
+import {
+  defineEndpoint,
+  type Endpoint,
+  type InputOf,
+  type RateLimitDeclaration,
+} from "@kamski-js/backend";
 import type { SessionManager } from "./session.ts";
 
 export interface OAuthProvider {
@@ -27,6 +32,17 @@ export interface OAuthState {
   returnTo: string;
 }
 
+const oauthCallbackInput = {
+  headers: v.object({ cookie: v.optional(v.string()) }),
+  query: v.object({
+    code: v.optional(v.string()),
+    error: v.optional(v.string()),
+    state: v.optional(v.string()),
+  }),
+};
+
+export type OAuthCallbackInputSpec = typeof oauthCallbackInput;
+
 export interface OAuthEndpointsOptions<Ctx, Principal, SessionData> {
   authorizePath?: string;
   callbackPath?: string;
@@ -35,7 +51,8 @@ export interface OAuthEndpointsOptions<Ctx, Principal, SessionData> {
   exchange(exchange: OAuthExchange<Ctx>): Promise<Principal | null>;
   failurePath?: string;
   onFailure?(reason: string, ctx: Readonly<Ctx>): Promise<void> | void;
-  provider: OAuthProvider;
+  provider: OAuthProvider | ((ctx: Readonly<Ctx>) => OAuthProvider);
+  rateLimit?: RateLimitDeclaration<OAuthCallbackInputSpec, Ctx> | undefined;
   redirectUri: string | ((ctx: Readonly<Ctx>) => string);
   session(principal: Principal): SessionData;
   sessions: SessionManager<SessionData>;
@@ -134,7 +151,15 @@ export function defineOAuthEndpoints<Ctx, Principal, SessionData>(
     failurePath = options.failurePath ?? "/login",
     stateTtlSeconds = options.stateTtlSeconds ?? 600;
   assertAuthStateTtl("oauth stateTtlSeconds", stateTtlSeconds);
-  assertProvider(options.provider);
+  if (typeof options.provider !== "function") {
+    assertProvider(options.provider);
+  }
+  const providerOf = (ctx: Readonly<Ctx>): OAuthProvider => {
+    const provider =
+      typeof options.provider === "function" ? options.provider(ctx) : options.provider;
+    assertProvider(provider);
+    return provider;
+  };
   const redirectUriOf = (ctx: Readonly<Ctx>): string =>
     typeof options.redirectUri === "string" ? options.redirectUri : options.redirectUri(ctx);
   const fail = async (reason: string, ctx: Readonly<Ctx>): Promise<Response> => {
@@ -161,23 +186,24 @@ export function defineOAuthEndpoints<Ctx, Principal, SessionData>(
       path: authorizePath,
     },
     async (input, ctx: Readonly<Ctx>): Promise<Response> => {
-      const state = randomToken(),
+      const provider = providerOf(ctx),
+        state = randomToken(),
         nonce = randomToken(),
         codeVerifier = randomToken(48),
         returnTo = safeReturnPath(input.query.returnTo, defaultReturnTo);
       await options.stateStore.put(state, { codeVerifier, nonce, returnTo }, stateTtlSeconds);
-      const url = new URL(options.provider.authorizationUrl);
+      const url = new URL(provider.authorizationUrl);
       url.searchParams.set("response_type", "code");
-      url.searchParams.set("client_id", options.provider.clientId);
+      url.searchParams.set("client_id", provider.clientId);
       url.searchParams.set("redirect_uri", redirectUriOf(ctx));
-      if (options.provider.scopes !== undefined && options.provider.scopes.length > 0) {
-        url.searchParams.set("scope", options.provider.scopes.join(" "));
+      if (provider.scopes !== undefined && provider.scopes.length > 0) {
+        url.searchParams.set("scope", provider.scopes.join(" "));
       }
       url.searchParams.set("state", state);
       url.searchParams.set("nonce", nonce);
       url.searchParams.set("code_challenge", await sha256Base64Url(codeVerifier));
       url.searchParams.set("code_challenge_method", "S256");
-      for (const [key, value] of Object.entries(options.provider.extraParams ?? {})) {
+      for (const [key, value] of Object.entries(provider.extraParams ?? {})) {
         url.searchParams.set(key, value);
       }
       return redirect(url.toString(), [
@@ -186,17 +212,9 @@ export function defineOAuthEndpoints<Ctx, Principal, SessionData>(
     },
   );
 
-  const callback = defineEndpoint(
-    {
+  const callbackDeclaration = {
       auth: "public" as const,
-      input: {
-        headers: v.object({ cookie: v.optional(v.string()) }),
-        query: v.object({
-          code: v.optional(v.string()),
-          error: v.optional(v.string()),
-          state: v.optional(v.string()),
-        }),
-      },
+      input: oauthCallbackInput,
       method: "GET" as const,
       errors: {
         302: {
@@ -208,7 +226,10 @@ export function defineOAuthEndpoints<Ctx, Principal, SessionData>(
       output: v.object({}),
       path: callbackPath,
     },
-    async (input, ctx: Readonly<Ctx>): Promise<Response> => {
+    callbackHandler = async (
+      input: InputOf<OAuthCallbackInputSpec>,
+      ctx: Readonly<Ctx>,
+    ): Promise<Response> => {
       const presented = cookieValue(input.headers.cookie, cookieName),
         { state } = input.query;
       if (presented === null || state === undefined || !constantTimeEqual(presented, state)) {
@@ -245,7 +266,10 @@ export function defineOAuthEndpoints<Ctx, Principal, SessionData>(
         stateCookie(cookieName, "", callbackPath, 0),
       ]);
     },
-  );
+    callback =
+      options.rateLimit === undefined
+        ? defineEndpoint(callbackDeclaration, callbackHandler)
+        : defineEndpoint({ ...callbackDeclaration, rateLimit: options.rateLimit }, callbackHandler);
 
   return { authorize, callback };
 }

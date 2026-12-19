@@ -11,6 +11,7 @@ export {
 } from "./auth-endpoints.ts";
 export {
   defineOAuthEndpoints,
+  type OAuthCallbackInputSpec,
   type OAuthEndpoints,
   type OAuthEndpointsOptions,
   type OAuthExchange,
@@ -27,9 +28,11 @@ export {
 } from "./passkey.ts";
 export {
   definePasskeyEndpoints,
+  type PasskeyAuthenticateVerifyInputSpec,
   type PasskeyChallenge,
   type PasskeyEndpoints,
   type PasskeyEndpointsOptions,
+  type PasskeyEndpointsPolicy,
   type PasskeyUser,
 } from "./passkey-endpoints.ts";
 export {

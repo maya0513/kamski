@@ -1,4 +1,4 @@
-import { v, type Schema } from "@kamski-js/validation";
+import { v, type Infer, type Schema } from "@kamski-js/validation";
 import { assertAuthStateTtl, randomToken } from "./auth-state.ts";
 import type { AuthStateStore } from "@kamski-js/stores";
 import {
@@ -6,6 +6,9 @@ import {
   json,
   withResponse,
   type Endpoint,
+  type InputSpec,
+  type InputOf,
+  type RateLimitDeclaration,
   type Requirement,
 } from "@kamski-js/backend";
 import {
@@ -27,6 +30,8 @@ export interface PasskeyUser {
   name: string;
 }
 
+export type PasskeyEndpointsPolicy = PasskeyPolicy & { rpName: string };
+
 export interface PasskeyEndpointsOptions<Ctx, Principal, SessionData, Output, AuthValue> {
   challengeStore: AuthStateStore<PasskeyChallenge>;
   csrfRequirement?: Requirement<unknown, unknown>;
@@ -40,8 +45,9 @@ export interface PasskeyEndpointsOptions<Ctx, Principal, SessionData, Output, Au
   onSignCount?(id: string, signCount: number, ctx: Readonly<Ctx>): Promise<void> | void;
   output: Schema<Output>;
   pathPrefix?: string;
-  policy: PasskeyPolicy & { rpName: string };
+  policy: PasskeyEndpointsPolicy | ((ctx: Readonly<Ctx>) => PasskeyEndpointsPolicy);
   present(principal: Principal): Output;
+  rateLimit?: RateLimitDeclaration<PasskeyAuthenticateVerifyInputSpec, Ctx> | undefined;
   register(
     auth: AuthValue,
     credential: PasskeyCredential,
@@ -54,11 +60,14 @@ export interface PasskeyEndpointsOptions<Ctx, Principal, SessionData, Output, Au
   user(auth: AuthValue, ctx: Readonly<Ctx>): Promise<PasskeyUser> | PasskeyUser;
 }
 
-export interface PasskeyEndpoints {
-  authenticateOptions: Endpoint;
-  authenticateVerify: Endpoint;
-  registerOptions: Endpoint;
-  registerVerify: Endpoint;
+export interface PasskeyEndpoints<Output> {
+  authenticateOptions: Endpoint<
+    PasskeyAuthenticateOptionsInputSpec,
+    Infer<typeof authenticateOptionsOutput>
+  >;
+  authenticateVerify: Endpoint<PasskeyAuthenticateVerifyInputSpec, Output>;
+  registerOptions: Endpoint<InputSpec, Infer<typeof registerOptionsOutput>>;
+  registerVerify: Endpoint<PasskeyRegisterVerifyInputSpec, Infer<typeof registerVerifyOutput>>;
 }
 
 const credentialDescriptor = v.object({ id: v.string(), type: v.literal("public-key") });
@@ -107,6 +116,61 @@ const authenticateVerifyInput = {
   }),
 };
 
+const authenticateOptionsInput = {
+  body: v.object({ userId: v.optional(v.string()) }),
+};
+const registerVerifyOutput = v.object({ id: v.string(), ok: v.literal(true) });
+
+export type PasskeyAuthenticateOptionsInputSpec = typeof authenticateOptionsInput;
+export type PasskeyAuthenticateVerifyInputSpec = typeof authenticateVerifyInput;
+export type PasskeyRegisterVerifyInputSpec = typeof registerVerifyInput;
+
+function policyOriginUrl(origin: string): URL {
+  try {
+    return new URL(origin);
+  } catch {
+    throw new TypeError(`passkey policy origin ${JSON.stringify(origin)} must be an absolute URL`);
+  }
+}
+
+function assertPolicyOrigin(origin: string): void {
+  const url = policyOriginUrl(origin);
+  const loopback =
+    url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) {
+    throw new TypeError(
+      `passkey policy origin ${JSON.stringify(origin)} must use https, or http on a loopback host`,
+    );
+  }
+  if (url.origin !== origin) {
+    throw new TypeError(
+      `passkey policy origin ${JSON.stringify(origin)} must be a serialized origin without a path, query, or fragment`,
+    );
+  }
+}
+
+function assertPolicy(policy: PasskeyEndpointsPolicy): void {
+  if (policy.rpId.trim() === "" || policy.rpName.trim() === "") {
+    throw new TypeError("passkey policy rpId and rpName must be non-empty strings");
+  }
+  if (
+    policy.requireUserVerification !== undefined &&
+    typeof policy.requireUserVerification !== "boolean"
+  ) {
+    throw new TypeError("passkey policy requireUserVerification must be a boolean");
+  }
+  if (policy.origins.length === 0) {
+    throw new TypeError("passkey policy origins must list at least one origin");
+  }
+  for (const origin of policy.origins) {
+    assertPolicyOrigin(origin);
+  }
+}
+
+function userVerificationOf(policy: PasskeyEndpointsPolicy): "preferred" | "required" {
+  return policy.requireUserVerification === true ? "required" : "preferred";
+}
+
 function descriptors(
   credentials: readonly PasskeyCredential[],
 ): { id: string; type: "public-key" }[] {
@@ -134,13 +198,19 @@ async function takePasskeyChallenge(
 
 export function definePasskeyEndpoints<Ctx, Principal, SessionData, Output, AuthValue>(
   options: PasskeyEndpointsOptions<Ctx, Principal, SessionData, Output, AuthValue>,
-): PasskeyEndpoints {
+): PasskeyEndpoints<Output> {
   const prefix = options.pathPrefix ?? "/api/auth/passkey",
     challengeTtlSeconds = options.challengeTtlSeconds ?? 300,
-    timeoutMs = options.timeoutMs ?? 60_000,
-    userVerification: "preferred" | "required" =
-      options.policy.requireUserVerification === true ? "required" : "preferred";
+    timeoutMs = options.timeoutMs ?? 60_000;
   assertAuthStateTtl("passkey challengeTtlSeconds", challengeTtlSeconds);
+  if (typeof options.policy !== "function") {
+    assertPolicy(options.policy);
+  }
+  const policyOf = (ctx: Readonly<Ctx>): PasskeyEndpointsPolicy => {
+    const policy = typeof options.policy === "function" ? options.policy(ctx) : options.policy;
+    assertPolicy(policy);
+    return policy;
+  };
   const registerAuth: {
     requires:
       | [Requirement<AuthValue, unknown>]
@@ -165,13 +235,14 @@ export function definePasskeyEndpoints<Ctx, Principal, SessionData, Output, Auth
       path: `${prefix}/register/options`,
     },
     async (_input, ctx: Readonly<Ctx>, [auth]) => {
-      const user = await options.user(auth, ctx),
+      const policy = policyOf(ctx),
+        user = await options.user(auth, ctx),
         excluded = (await options.excludeCredentialsOf?.(auth, ctx)) ?? [];
       return {
         attestation: "none" as const,
         authenticatorSelection: {
           residentKey: "preferred" as const,
-          userVerification,
+          userVerification: userVerificationOf(policy),
         },
         challenge: await issueChallenge({ kind: "register", userId: user.id }),
         excludeCredentials: descriptors(excluded),
@@ -179,7 +250,7 @@ export function definePasskeyEndpoints<Ctx, Principal, SessionData, Output, Auth
           { alg: -7, type: "public-key" as const },
           { alg: -257, type: "public-key" as const },
         ],
-        rp: { id: options.policy.rpId, name: options.policy.rpName },
+        rp: { id: policy.rpId, name: policy.rpName },
         timeout: timeoutMs,
         user,
       };
@@ -191,11 +262,12 @@ export function definePasskeyEndpoints<Ctx, Principal, SessionData, Output, Auth
       errors: { 400: failedSchema },
       input: registerVerifyInput,
       method: "POST" as const,
-      output: v.object({ id: v.string(), ok: v.literal(true) }),
+      output: registerVerifyOutput,
       path: `${prefix}/register/verify`,
     },
     async (input, ctx: Readonly<Ctx>, [auth]) => {
-      const stored = await takeChallenge(input.body.challenge, "register"),
+      const policy = policyOf(ctx),
+        stored = await takeChallenge(input.body.challenge, "register"),
         user = await options.user(auth, ctx);
       if (stored === null || stored.userId !== user.id) {
         return json(400, { error: "passkey_failed" });
@@ -203,7 +275,7 @@ export function definePasskeyEndpoints<Ctx, Principal, SessionData, Output, Auth
       try {
         const credential = await verifyPasskeyRegistration({
           challenge: input.body.challenge,
-          policy: options.policy,
+          policy,
           response: {
             attestationObject: input.body.response.attestationObject,
             clientDataJSON: input.body.response.clientDataJSON,
@@ -219,49 +291,51 @@ export function definePasskeyEndpoints<Ctx, Principal, SessionData, Output, Auth
   );
   const authenticate = authenticatePasskeyEndpoints(options, {
     issueChallenge,
+    policyOf,
     prefix,
     takeChallenge,
     timeoutMs,
-    userVerification,
   });
   return { ...authenticate, registerOptions, registerVerify };
 }
 
-interface PasskeyShared {
+interface PasskeyShared<Ctx> {
   issueChallenge(challenge: PasskeyChallenge): Promise<string>;
+  policyOf(ctx: Readonly<Ctx>): PasskeyEndpointsPolicy;
   prefix: string;
   takeChallenge(value: string, kind: PasskeyChallenge["kind"]): Promise<PasskeyChallenge | null>;
   timeoutMs: number;
-  userVerification: "preferred" | "required";
 }
 
 function authenticatePasskeyEndpoints<Ctx, Principal, SessionData, Output, AuthValue>(
   options: PasskeyEndpointsOptions<Ctx, Principal, SessionData, Output, AuthValue>,
-  shared: PasskeyShared,
-): Pick<PasskeyEndpoints, "authenticateOptions" | "authenticateVerify"> {
-  const { prefix, timeoutMs, userVerification } = shared;
+  shared: PasskeyShared<Ctx>,
+): Pick<PasskeyEndpoints<Output>, "authenticateOptions" | "authenticateVerify"> {
+  const { prefix, timeoutMs } = shared;
   const authenticateOptions = defineEndpoint(
     {
       auth: "public" as const,
-      input: { body: v.object({ userId: v.optional(v.string()) }) },
+      input: authenticateOptionsInput,
       method: "POST" as const,
       output: authenticateOptionsOutput,
       path: `${prefix}/authenticate/options`,
     },
     async (input, ctx: Readonly<Ctx>) => {
-      const credentials =
-        input.body.userId === undefined ? [] : await options.credentialsOf(input.body.userId, ctx);
+      const policy = shared.policyOf(ctx),
+        credentials =
+          input.body.userId === undefined
+            ? []
+            : await options.credentialsOf(input.body.userId, ctx);
       return {
         allowCredentials: descriptors(credentials),
         challenge: await shared.issueChallenge({ kind: "authenticate", userId: null }),
-        rpId: options.policy.rpId,
+        rpId: policy.rpId,
         timeout: timeoutMs,
-        userVerification,
+        userVerification: userVerificationOf(policy),
       };
     },
   );
-  const authenticateVerify = defineEndpoint(
-    {
+  const verifyDeclaration = {
       auth: "public" as const,
       errors: { 400: failedSchema },
       input: authenticateVerifyInput,
@@ -269,8 +343,12 @@ function authenticatePasskeyEndpoints<Ctx, Principal, SessionData, Output, AuthV
       output: options.output,
       path: `${prefix}/authenticate/verify`,
     },
-    async (input, ctx: Readonly<Ctx>) => {
-      const stored = await shared.takeChallenge(input.body.challenge, "authenticate");
+    verifyHandler = async (
+      input: InputOf<PasskeyAuthenticateVerifyInputSpec>,
+      ctx: Readonly<Ctx>,
+    ): Promise<Output | Response | ReturnType<typeof withResponse<Output>>> => {
+      const policy = shared.policyOf(ctx),
+        stored = await shared.takeChallenge(input.body.challenge, "authenticate");
       if (stored === null) {
         return json(400, { error: "passkey_failed" });
       }
@@ -282,7 +360,7 @@ function authenticatePasskeyEndpoints<Ctx, Principal, SessionData, Output, AuthV
         const { signCount } = await verifyPasskeyAssertion({
           challenge: input.body.challenge,
           credential: found.credential,
-          policy: options.policy,
+          policy,
           response: {
             authenticatorData: input.body.response.authenticatorData,
             clientDataJSON: input.body.response.clientDataJSON,
@@ -302,6 +380,9 @@ function authenticatePasskeyEndpoints<Ctx, Principal, SessionData, Output, AuthV
         setCookie: [setCookie, csrfSetCookie],
       });
     },
-  );
+    authenticateVerify =
+      options.rateLimit === undefined
+        ? defineEndpoint(verifyDeclaration, verifyHandler)
+        : defineEndpoint({ ...verifyDeclaration, rateLimit: options.rateLimit }, verifyHandler);
   return { authenticateOptions, authenticateVerify };
 }
