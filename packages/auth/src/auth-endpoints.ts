@@ -54,7 +54,7 @@ export interface LoginEndpointOptions<
 
 const loginInput = {
   body: v.object({
-    email: v.string({ minLength: 3 }),
+    email: v.email(),
     password: v.string({ minLength: 1 }),
   }),
 };

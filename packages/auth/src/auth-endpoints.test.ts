@@ -52,6 +52,8 @@ describe("defineLoginEndpoint", () => {
     expect(endpoint.method).toBe("POST");
     expect(endpoint.path).toBe("/api/login");
     expect(Object.keys(endpoint.errors)).toEqual(["401"]);
+    const malformed = await handler(loginRequest("mina", "correct"));
+    expect(malformed.status).toBe(400);
     const failed = await handler(loginRequest("mina@example.com", "wrong"));
     expect(failed.status).toBe(401);
     await expect(failed.json()).resolves.toEqual({ error: "invalid_credentials" });
@@ -95,7 +97,7 @@ describe("defineLoginEndpoint", () => {
         }),
         handler = createDispatcher([route(endpoint)], ctx);
       expect(Object.keys(endpoint.errors)).toEqual(["401", "429"]);
-      expect((await handler(loginRequest(" Mina@Example.com ", "wrong"))).status).toBe(401);
+      expect((await handler(loginRequest("Mina@Example.com", "wrong"))).status).toBe(401);
       expect((await handler(loginRequest("mina@example.com", "wrong"))).status).toBe(401);
       const limited = await handler(loginRequest("mina@example.com", "correct"));
       expect(limited.status).toBe(429);
@@ -108,7 +110,7 @@ describe("defineLoginEndpoint", () => {
       expect((await handler(loginRequest("mina@example.com", "correct"))).status).toBe(200);
       expect((await handler(loginRequest("mina@example.com", "wrong"))).status).toBe(401);
       expect((await handler(loginRequest("mina@example.com", "correct"))).status).toBe(200);
-      expect(ctx.events).toContain("failure: Mina@Example.com ");
+      expect(ctx.events).toContain("failure:Mina@Example.com");
       expect(ctx.events).toContain("success:mina@example.com:u-1");
     } finally {
       now.mockRestore();
