@@ -1,4 +1,5 @@
 import { getCollection, type Entry } from "#kamski/content";
+import type { PriceBand } from "./lib/price-bands.ts";
 
 export type Category = "kitchen" | "lighting" | "furniture" | "textiles" | "decor";
 export type Subcategory =
@@ -162,15 +163,7 @@ export function productsInCategory(catalog: Product[], slug: string): Product[] 
   return catalog.filter((product) => product.category === slug || product.subcategory === slug);
 }
 
-export type PriceBand = "under-5000" | "5000-9999" | "10000-19999" | "20000-plus";
 export type SortOrder = "featured" | "price-asc" | "price-desc" | "rating" | "name";
-
-export const PRICE_BANDS: { value: PriceBand; label: string }[] = [
-  { label: "Under ¥5,000", value: "under-5000" },
-  { label: "¥5,000 to ¥9,999", value: "5000-9999" },
-  { label: "¥10,000 to ¥19,999", value: "10000-19999" },
-  { label: "¥20,000 and over", value: "20000-plus" },
-];
 
 export function priceBandOf(price: number): PriceBand {
   if (price < 5000) {

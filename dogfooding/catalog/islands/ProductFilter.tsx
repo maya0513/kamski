@@ -1,15 +1,14 @@
 import { defineIsland } from "@kamski-js/frontend";
 import { useState } from "preact/hooks";
 import type { Inputs } from "#kamski/client";
-import {
-  PRICE_BANDS,
-  type Category,
-  type Material,
-  type PriceBand,
-  type Product,
-  type SortOrder,
-  type Subcategory,
+import type {
+  Category,
+  Material,
+  Product,
+  SortOrder,
+  Subcategory,
 } from "../data.ts";
+import { PRICE_BANDS, type PriceBand } from "../lib/price-bands.ts";
 import { apiClient } from "../lib/api.ts";
 
 type ProductQuery = Inputs["GET /api/products"]["query"];
