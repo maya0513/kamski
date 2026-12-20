@@ -1,4 +1,4 @@
-import { defineServer, mutable, type DispatchHooks } from "@kamski-js/frontend";
+import { defineServer, mutable, type DispatchHooks, type ServerContext } from "@kamski-js/frontend";
 import {
   composeHooks,
   createMemoryLogger,
@@ -48,11 +48,12 @@ export interface AppCtx {
   records: ConsoleRecord[];
   responseLog: string[];
   sessions: SessionManager<SessionData>;
+  site: string | undefined;
   users: User[];
   verifyPassword(user: User | undefined, password: string): Promise<boolean>;
 }
 
-export function createCtx(env?: unknown): AppCtx {
+export function createCtx(env?: unknown, server?: ServerContext): AppCtx {
   bindSessionEnv(env);
   bindAppEnv(env);
   bindJobEnv(env);
@@ -78,6 +79,7 @@ export function createCtx(env?: unknown): AppCtx {
     records: mutable(records.map((record) => ({ ...record }))),
     responseLog: mutable<string[]>([]),
     sessions,
+    site: server?.site,
     users: mutable(ctxUsers),
     verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),
   };

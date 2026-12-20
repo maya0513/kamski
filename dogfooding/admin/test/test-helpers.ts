@@ -25,6 +25,8 @@ import recordDetail from "../endpoints/record-detail.ts";
 import records from "../endpoints/records.ts";
 import recordStatus from "../endpoints/record-status.ts";
 import userRole from "../endpoints/user-role.ts";
+import { resolveSite } from "@kamski-js/backend";
+import config from "../kamski.config.ts";
 import serverDeclaration2, { createCtx, type AppCtx } from "../kamski.server.ts";
 const hooks = serverDeclaration2.hooks as NonNullable<typeof serverDeclaration2.hooks>;
 
@@ -60,7 +62,9 @@ export interface TestApp {
 }
 
 export function makeApp(): TestApp {
-  const ctx = createCtx();
+  const ctx = createCtx(undefined, {
+    site: resolveSite(config, { ORIGIN: "http://localhost:5173" }),
+  });
   const client = createTestClient(declarations, { ctx, hooks });
   return { client, ctx, dispatch: client.dispatch };
 }

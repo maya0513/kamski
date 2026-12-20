@@ -22,6 +22,7 @@ describe("bound worker env at createCtx", () => {
       SESSION_SECRET: "bound-worker-secret-that-is-long-enough",
       STORE_ENCRYPTION_SECRET: "bound-worker-store-encryption-secret-long",
     });
+    expect(ctx.site).toBeUndefined();
     const user = ctx.users.find((entry) => entry.email === "bound-admin@example.com");
     expect(user?.role).toBe("admin");
     expect(await ctx.verifyPassword(user, "bound-override-password")).toBe(true);

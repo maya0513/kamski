@@ -12,7 +12,7 @@ SERVER_PID=""
 source "$(dirname "$0")/smoke-lib.sh"
 
 start_server() {
-  ./node_modules/.bin/kamski start >>"$SERVER_LOG" 2>&1 &
+  ORIGIN="http://localhost:8080" ./node_modules/.bin/kamski start >>"$SERVER_LOG" 2>&1 &
   SERVER_PID=$!
   wait_up 80 "$SERVER_PID"
 }

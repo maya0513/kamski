@@ -8,5 +8,6 @@ export default defineConfig({
   lang: "en",
   openapi: { title: "Admin Console API", version: "0.1.0" },
   site: "https://admin-console.example",
+  siteOverrideEnv: "ORIGIN",
   title: "Admin Console",
 });

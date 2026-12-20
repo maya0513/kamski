@@ -15,7 +15,6 @@ function makeEnv(overrides: Partial<AppEnv> = {}): AppEnv {
     OAUTH_CLIENT_SECRET: undefined,
     OAUTH_TOKEN_URL: undefined,
     OAUTH_USERINFO_URL: undefined,
-    ORIGIN: "http://localhost:5173",
     PASSKEY_RP_ID: undefined,
     SESSION_SECRET: "test-session-secret",
     STORE_ENCRYPTION_SECRET: "test-store-secret",
@@ -29,7 +28,6 @@ const configuredEnv = makeEnv({
   OAUTH_CLIENT_SECRET: "console-secret",
   OAUTH_TOKEN_URL: "https://idp.example/token",
   OAUTH_USERINFO_URL: "https://idp.example/userinfo",
-  ORIGIN: "https://console.example",
 });
 
 describe("oauth provider exchange", () => {
@@ -145,22 +143,23 @@ describe("oauth provider exchange", () => {
 
 describe("passkey policy", () => {
   it("derives the rp id and origins from the origin", () => {
-    expect(passkeyPolicyFor(makeEnv())).toEqual({
+    expect(passkeyPolicyFor(makeEnv(), "http://localhost:5173")).toEqual({
       origins: ["http://localhost:5173", "http://localhost"],
       rpId: "localhost",
       rpName: "Admin Console",
     });
+    expect(passkeyPolicyFor(makeEnv({ APP_ENV: "production" }), "https://console.example")).toEqual(
+      {
+        origins: ["https://console.example"],
+        rpId: "console.example",
+        rpName: "Admin Console",
+      },
+    );
+    expect(passkeyPolicyFor(makeEnv(), "http://localhost").origins).toEqual(["http://localhost"]);
     expect(
-      passkeyPolicyFor(makeEnv({ APP_ENV: "production", ORIGIN: "https://console.example" })),
-    ).toEqual({
-      origins: ["https://console.example"],
-      rpId: "console.example",
-      rpName: "Admin Console",
-    });
-    expect(passkeyPolicyFor(makeEnv({ ORIGIN: "http://localhost" })).origins).toEqual([
-      "http://localhost",
-    ]);
-    expect(passkeyPolicyFor(makeEnv({ PASSKEY_RP_ID: "example.com" })).rpId).toBe("example.com");
+      passkeyPolicyFor(makeEnv({ PASSKEY_RP_ID: "example.com" }), "http://localhost:5173").rpId,
+    ).toBe("example.com");
+    expect(() => passkeyPolicyFor(makeEnv(), undefined)).toThrow("without a site");
   });
 });
 

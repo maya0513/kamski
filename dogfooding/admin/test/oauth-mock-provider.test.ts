@@ -19,7 +19,6 @@ function makeEnv(overrides: Partial<AppEnv> = {}): AppEnv {
     OAUTH_CLIENT_SECRET: undefined,
     OAUTH_TOKEN_URL: undefined,
     OAUTH_USERINFO_URL: undefined,
-    ORIGIN: "http://localhost:5173",
     PASSKEY_RP_ID: undefined,
     SESSION_SECRET: "test-session-secret",
     STORE_ENCRYPTION_SECRET: "test-store-secret",
@@ -94,7 +93,7 @@ describe("mock oauth provider", () => {
 
   it("exchanges a code only with the matching PKCE verifier and client", async () => {
     const env = makeEnv();
-    const settings = mockOAuthSettings(env);
+    const settings = mockOAuthSettings("http://localhost:5173");
     const state = createMockOAuthState();
     const verifier = "pkce-verifier-1";
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
@@ -135,7 +134,7 @@ describe("mock oauth provider", () => {
       env,
       users,
       { code, codeVerifier: verifier, redirectUri },
-      { mockState: state },
+      { mockState: state, site: "http://localhost:5173" },
     );
     expect(result.user?.id).toBe("u-admin");
     expect(result.detail).toBe("admin@console.example");
@@ -158,7 +157,7 @@ describe("mock oauth provider", () => {
   });
 
   it("rejects unknown, expired, and mismatched codes and tokens", async () => {
-    const settings = mockOAuthSettings(makeEnv());
+    const settings = mockOAuthSettings("http://localhost:5173");
     const state = createMockOAuthState();
     const fetchImpl = mockOAuthFetch(state, settings);
     const tokenRequest = (body: Record<string, string>) => ({
@@ -219,11 +218,16 @@ describe("mock oauth provider", () => {
   });
 
   it("fails the exchange when the code was not issued by the shared mock state", async () => {
-    const result = await exchangeOAuthCode(makeEnv(), users, {
-      code: "never-issued",
-      codeVerifier: "verifier",
-      redirectUri,
-    });
+    const result = await exchangeOAuthCode(
+      makeEnv(),
+      users,
+      {
+        code: "never-issued",
+        codeVerifier: "verifier",
+        redirectUri,
+      },
+      { site: "http://localhost:5173" },
+    );
     expect(result).toEqual({ detail: "token endpoint answered 400", user: null });
   });
 });

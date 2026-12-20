@@ -13,7 +13,6 @@ function makeEnv(overrides: Partial<AppEnv> = {}): AppEnv {
     OAUTH_CLIENT_SECRET: undefined,
     OAUTH_TOKEN_URL: undefined,
     OAUTH_USERINFO_URL: undefined,
-    ORIGIN: "http://localhost:5173",
     PASSKEY_RP_ID: undefined,
     SESSION_SECRET: "test-session-secret-0123456789abcdef",
     STORE_ENCRYPTION_SECRET: "test-store-secret-0123456789abcdef",
@@ -55,7 +54,7 @@ describe("oauth provider configuration", () => {
 
 describe("mock oauth token and userinfo edges", () => {
   it("rejects token requests with missing fields", async () => {
-    const settings = mockOAuthSettings(makeEnv());
+    const settings = mockOAuthSettings("http://localhost:5173");
     const state = createMockOAuthState();
     const fetchImpl = mockOAuthFetch(state, settings);
     const noBody = await fetchImpl(settings.tokenUrl, { method: "POST" });
@@ -91,7 +90,7 @@ describe("mock oauth token and userinfo edges", () => {
   });
 
   it("rejects userinfo requests without a bearer token", async () => {
-    const settings = mockOAuthSettings(makeEnv());
+    const settings = mockOAuthSettings("http://localhost:5173");
     const fetchImpl = mockOAuthFetch(createMockOAuthState(), settings);
     const noHeader = await fetchImpl(settings.userinfoUrl);
     expect(noHeader.status).toBe(401);

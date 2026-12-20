@@ -34,7 +34,7 @@ export const oauthEndpoints = defineOAuthEndpoints<AppCtx, User, SessionData>({
       ctx.env,
       ctx.users,
       { code, codeVerifier, redirectUri },
-      { mockState: ctx.mockOAuth },
+      { mockState: ctx.mockOAuth, site: ctx.site },
     );
     if (user === null) {
       recordAudit(ctx, { id: "anonymous", role: "anonymous" }, "oauth.failure", "oauth", detail);
@@ -47,7 +47,7 @@ export const oauthEndpoints = defineOAuthEndpoints<AppCtx, User, SessionData>({
   onFailure: (reason, ctx) => {
     recordAudit(ctx, { id: "anonymous", role: "anonymous" }, "oauth.failure", "oauth", reason);
   },
-  provider: (ctx) => oauthProviderFor(ctx.env),
+  provider: (ctx) => oauthProviderFor(ctx.env, ctx.site),
   rateLimit: {
     count: "requests",
     key: "ip",
@@ -55,7 +55,7 @@ export const oauthEndpoints = defineOAuthEndpoints<AppCtx, User, SessionData>({
     store: (ctx) => ctx.rateLimitStore,
     windowSeconds: 900,
   },
-  redirectUri: (ctx) => oauthRedirectUri(ctx.env),
+  redirectUri: (ctx) => oauthRedirectUri(ctx.site),
   session: sessionDataFor,
   sessions,
   stateStore: createMemoryAuthStateStore(),
@@ -85,7 +85,7 @@ export const passkeyEndpoints = definePasskeyEndpoints<
     stored.credential.signCount = signCount;
   },
   output: userOutput,
-  policy: (ctx) => passkeyPolicyFor(ctx.env),
+  policy: (ctx) => passkeyPolicyFor(ctx.env, ctx.site),
   present: presentUser,
   rateLimit: {
     count: "failures",

@@ -10,7 +10,6 @@ export const appEnvDeclaration = defineEnv({
   OAUTH_CLIENT_SECRET: envVar.string({ optional: true }),
   OAUTH_TOKEN_URL: envVar.url({ optional: true }),
   OAUTH_USERINFO_URL: envVar.url({ optional: true }),
-  ORIGIN: envVar.url({ developmentDefault: "http://localhost:5173" }),
   PASSKEY_RP_ID: envVar.string({ optional: true }),
   SESSION_SECRET: envVar.secret(sessionSecretSpec),
   STORE_ENCRYPTION_SECRET: envVar.secret(storeEncryptionSecretSpec),

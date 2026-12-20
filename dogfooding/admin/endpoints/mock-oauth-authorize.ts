@@ -49,7 +49,7 @@ export default defineEndpoint(
     const result = authorizeMockOAuth(
       ctx.mockOAuth,
       ctx.users,
-      oauthRedirectUri(ctx.env),
+      oauthRedirectUri(ctx.site),
       input.query,
     );
     if (result.status === 302) {

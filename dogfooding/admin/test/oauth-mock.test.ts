@@ -21,7 +21,6 @@ function makeEnv(overrides: Partial<AppEnv> = {}): AppEnv {
     OAUTH_CLIENT_SECRET: undefined,
     OAUTH_TOKEN_URL: undefined,
     OAUTH_USERINFO_URL: undefined,
-    ORIGIN: "http://localhost:5173",
     PASSKEY_RP_ID: undefined,
     SESSION_SECRET: "test-session-secret",
     STORE_ENCRYPTION_SECRET: "test-store-secret",
@@ -35,7 +34,6 @@ const configuredEnv = makeEnv({
   OAUTH_CLIENT_SECRET: "console-secret",
   OAUTH_TOKEN_URL: "https://idp.example/token",
   OAUTH_USERINFO_URL: "https://idp.example/userinfo",
-  ORIGIN: "https://console.example",
 });
 
 async function startOAuth(app: TestApp, returnTo?: string): Promise<URL> {
@@ -63,29 +61,34 @@ describe("oauth mode and provider selection", () => {
     expect(() => oauthSettings(makeEnv({ OAUTH_CLIENT_ID: "only-id" }))).toThrow(
       "OAUTH_AUTHORIZATION_URL",
     );
-    expect(mockOAuthSettings(makeEnv())).toEqual({
+    expect(mockOAuthSettings("http://localhost:5173")).toEqual({
       authorizationUrl: "http://localhost:5173/api/auth/mock/authorize",
       clientId: "admin-console",
       clientSecret: "mock-client-secret",
       tokenUrl: "http://localhost:5173/api/auth/mock/token",
       userinfoUrl: "http://localhost:5173/api/auth/mock/userinfo",
     });
-    expect(oauthProviderFor(makeEnv())).toEqual({
+    expect(oauthProviderFor(makeEnv(), "http://localhost:5173")).toEqual({
       authorizationUrl: "http://localhost:5173/api/auth/mock/authorize",
       clientId: "admin-console",
       scopes: ["openid", "profile", "email"],
     });
-    expect(oauthProviderFor(configuredEnv)).toEqual({
+    expect(oauthProviderFor(configuredEnv, "https://console.example")).toEqual({
       authorizationUrl: "https://idp.example/authorize",
       clientId: "console-client",
       scopes: ["openid", "profile", "email"],
     });
-    expect(oauthRedirectUri(configuredEnv)).toBe("https://console.example/api/auth/oauth/callback");
+    expect(oauthRedirectUri("https://console.example")).toBe(
+      "https://console.example/api/auth/oauth/callback",
+    );
+    expect(() => oauthRedirectUri(undefined)).toThrow("without a site");
   });
 
   it("refuses oauth in production without a configured provider", async () => {
     const production = makeEnv({ APP_ENV: "production" });
-    expect(() => oauthProviderFor(production)).toThrow("OAuth sign-in is not configured");
+    expect(() => oauthProviderFor(production, "https://console.example")).toThrow(
+      "OAuth sign-in is not configured",
+    );
     const result = await exchangeOAuthCode(production, users, {
       code: "any-code",
       codeVerifier: "verifier",

@@ -12,6 +12,7 @@ describe("app config", () => {
   it("declares the title, OpenAPI document, and D1 bindings", () => {
     expect(config.title).toBe("Admin Console");
     expect(config.site).toBe("https://admin-console.example");
+    expect(config.siteOverrideEnv).toBe("ORIGIN");
     expect(config.swapNavigation).toBe(true);
     expect(config.openapi?.title).toBe("Admin Console API");
     expect(config.openapi?.version).toBe("0.1.0");
@@ -59,9 +60,7 @@ describe("ADMIN_EMAIL override", () => {
     vi.stubEnv("ADMIN_EMAIL", "  maya@example.com ");
     const ctx = createCtx();
     expect(ctx.users.find((user) => user.role === "admin")?.email).toBe("maya@example.com");
-    expect(ctx.users.find((user) => user.role === "member")?.email).toBe(
-      "member@console.example",
-    );
+    expect(ctx.users.find((user) => user.role === "member")?.email).toBe("member@console.example");
     expect(seedUsers[0]?.email).toBe("admin@console.example");
   });
 
@@ -89,7 +88,6 @@ describe("environment declaration", () => {
     expect(ctx.env.ADMIN_EMAIL).toBeUndefined();
     expect(ctx.env.APP_ENV).toBe("development");
     expect(ctx.env.LOG_LEVEL).toBe("info");
-    expect(ctx.env.ORIGIN).toBe("http://localhost:5173");
     expect(ctx.env.SESSION_SECRET.length).toBeGreaterThanOrEqual(32);
   });
 });
@@ -129,11 +127,7 @@ describe("observation hooks", () => {
     hooks.onRequest?.(request, ctx);
     hooks.onRequest?.(request, ctx);
     expect(ctx.hookStats.requests).toBe(2);
-    hooks.onResponse?.(
-      { durationMs: 1, headers: new Headers(), status: 200 },
-      request,
-      ctx,
-    );
+    hooks.onResponse?.({ durationMs: 1, headers: new Headers(), status: 200 }, request, ctx);
     expect(ctx.hookStats.responses).toBe(1);
     expect(ctx.responseLog[0]).toBe("GET /api/health -> 200");
     hooks.onError?.(new Error("boom"), request, ctx);
@@ -145,11 +139,7 @@ describe("observation hooks", () => {
     const ctx = createCtx();
     const request = requestSnapshot(new Request("http://localhost/api/health"));
     for (let i = 0; i < 35; i += 1) {
-      hooks.onResponse?.(
-        { durationMs: 1, headers: new Headers(), status: 200 + i },
-        request,
-        ctx,
-      );
+      hooks.onResponse?.({ durationMs: 1, headers: new Headers(), status: 200 + i }, request, ctx);
     }
     expect(ctx.responseLog).toHaveLength(30);
     expect(ctx.responseLog[0]).toBe("GET /api/health -> 234");

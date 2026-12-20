@@ -1,4 +1,5 @@
 import type { OAuthProvider, PasskeyPolicy } from "@kamski-js/auth";
+import { absoluteSiteUrl } from "@kamski-js/backend";
 import type { User } from "./data.ts";
 import type { AppEnv } from "./env.ts";
 import {
@@ -74,18 +75,17 @@ export function oauthMode(env: AppEnv): OAuthMode {
   return env.APP_ENV === "development" ? "mock" : "unavailable";
 }
 
-export function mockOAuthSettings(env: AppEnv): OAuthSettings {
-  const origin = new URL(env.ORIGIN).origin;
+export function mockOAuthSettings(site: string | undefined): OAuthSettings {
   return {
-    authorizationUrl: `${origin}/api/auth/mock/authorize`,
+    authorizationUrl: absoluteSiteUrl(site, "/api/auth/mock/authorize"),
     clientId: MOCK_OAUTH_CLIENT_ID,
     clientSecret: MOCK_OAUTH_CLIENT_SECRET,
-    tokenUrl: `${origin}/api/auth/mock/token`,
-    userinfoUrl: `${origin}/api/auth/mock/userinfo`,
+    tokenUrl: absoluteSiteUrl(site, "/api/auth/mock/token"),
+    userinfoUrl: absoluteSiteUrl(site, "/api/auth/mock/userinfo"),
   };
 }
 
-export function oauthProviderFor(env: AppEnv): OAuthProvider {
+export function oauthProviderFor(env: AppEnv, site: string | undefined): OAuthProvider {
   const settings = oauthSettings(env);
   if (settings !== null) {
     return {
@@ -95,7 +95,7 @@ export function oauthProviderFor(env: AppEnv): OAuthProvider {
     };
   }
   if (env.APP_ENV === "development") {
-    const mock = mockOAuthSettings(env);
+    const mock = mockOAuthSettings(site);
     return {
       authorizationUrl: mock.authorizationUrl,
       clientId: mock.clientId,
@@ -109,12 +109,15 @@ export function oauthProviderFor(env: AppEnv): OAuthProvider {
   );
 }
 
-export function oauthRedirectUri(env: AppEnv): string {
-  return `${new URL(env.ORIGIN).origin}/api/auth/oauth/callback`;
+export function oauthRedirectUri(site: string | undefined): string {
+  return absoluteSiteUrl(site, "/api/auth/oauth/callback");
 }
 
-export function passkeyPolicyFor(env: AppEnv): PasskeyPolicy & { rpName: string } {
-  const origin = new URL(env.ORIGIN),
+export function passkeyPolicyFor(
+  env: AppEnv,
+  site: string | undefined,
+): PasskeyPolicy & { rpName: string } {
+  const origin = new URL(absoluteSiteUrl(site, "/")),
     origins = [origin.origin];
   if (env.APP_ENV === "development" && !origins.includes("http://localhost")) {
     origins.push("http://localhost");
@@ -190,6 +193,7 @@ async function providerExchange(
 export interface OAuthExchangeOptions {
   fetchImpl?: FetchLike;
   mockState?: MockOAuthState;
+  site?: string | undefined;
 }
 
 export async function exchangeOAuthCode(
@@ -202,7 +206,7 @@ export async function exchangeOAuthCode(
   if (settings === null && env.APP_ENV !== "development") {
     return { detail: "oauth provider is not configured", user: null };
   }
-  const effective = settings ?? mockOAuthSettings(env),
+  const effective = settings ?? mockOAuthSettings(options.site),
     fetchImpl =
       options.fetchImpl ??
       (settings === null
