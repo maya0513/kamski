@@ -21,6 +21,7 @@ import {
 } from "../build/client-assets.ts";
 
 import { scanFiles } from "../build/build-helpers.ts";
+import { formatNoteLines, summarizeNotes } from "../build/build-report.ts";
 import { collectAppPluginOutputs, hasBuildPlugins } from "../build/plugin-outputs.ts";
 import { prepareBuildInputs } from "../build/prepare-build.ts";
 import { sitemapPlanForConfig, type SitemapRoute } from "../build/sitemap.ts";
@@ -122,8 +123,10 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       serverAlias,
       serverEntry,
     } = prepared;
-    for (const note of notes) {
-      console.warn(note);
+    if (notes.length > 0) {
+      for (const line of formatNoteLines(summarizeNotes(notes), false, false)) {
+        console.warn(line);
+      }
     }
     ctx.contentDirs = contentDirs;
     assertVitePluginDeclarationUnchanged(ctx.vitePluginKey, config);

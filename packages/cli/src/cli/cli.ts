@@ -3,13 +3,14 @@ import { errorMessage } from "@kamski-js/core/internal";
 import { join, resolve } from "node:path";
 
 const USAGE =
-  "usage: kamski <build|dev|start> [root] [--port <port>] | kamski check [root] | kamski analyze [root] [--json] [--budget <gzip-bytes>] | kamski new <name>";
+  "usage: kamski build [root] [--verbose | --json] | kamski <dev|start> [root] [--port <port>] | kamski check [root] | kamski analyze [root] [--json] [--budget <gzip-bytes>] | kamski new <name>";
 
 interface ParsedArgs {
   budget?: number;
   json?: boolean;
   port?: number;
   root?: string;
+  verbose?: boolean;
 }
 
 function parsePort(value: string): number | null {
@@ -51,7 +52,12 @@ type OptionOutcome =
 function applyOption(command: string, parsed: ParsedArgs, arg: string): OptionOutcome | null {
   const allowPort = command === "dev" || command === "start";
   const allowAnalyze = command === "analyze";
-  if (allowAnalyze && arg === "--json") {
+  const allowBuild = command === "build";
+  if (allowBuild && arg === "--verbose") {
+    parsed.verbose = true;
+    return { kind: "handled" };
+  }
+  if ((allowAnalyze || allowBuild) && arg === "--json") {
     parsed.json = true;
     return { kind: "handled" };
   }
@@ -72,18 +78,21 @@ function applyOption(command: string, parsed: ParsedArgs, arg: string): OptionOu
   if (!arg.startsWith("-")) {
     return null;
   }
-  if (allowPort) {
-    return {
-      kind: "error",
-      message: `unknown option ${JSON.stringify(arg)} for kamski ${command}: the only known option is --port`,
-    };
+  return { kind: "error", message: unknownOptionMessage(command, arg) };
+}
+
+function unknownOptionMessage(command: string, arg: string): string {
+  const prefix = `unknown option ${JSON.stringify(arg)} for kamski ${command}`;
+  if (command === "dev" || command === "start") {
+    return `${prefix}: the only known option is --port`;
   }
-  return {
-    kind: "error",
-    message: allowAnalyze
-      ? `unknown option ${JSON.stringify(arg)} for kamski analyze: known options are --json and --budget`
-      : `unknown option ${JSON.stringify(arg)} for kamski ${command}: kamski ${command} takes no options`,
-  };
+  if (command === "analyze") {
+    return `${prefix}: known options are --json and --budget`;
+  }
+  if (command === "build") {
+    return `${prefix}: known options are --verbose and --json`;
+  }
+  return `${prefix}: kamski ${command} takes no options`;
 }
 
 function parseArgs(command: string, args: string[]): ParsedArgs | string {
@@ -166,7 +175,7 @@ async function run(argv: string[]): Promise<number> {
     console.log(`server: http://localhost:${server.port}/`);
     return 0;
   }
-  return runBuild(root);
+  return runBuild(root, parsed);
 }
 
 async function runNew(args: string[]): Promise<number> {
@@ -230,25 +239,24 @@ async function runAnalyze(root: string, parsed: ParsedArgs): Promise<number> {
   return 0;
 }
 
-async function runBuild(root: string): Promise<number> {
+async function runBuild(root: string, parsed: ParsedArgs): Promise<number> {
+  if (parsed.verbose === true && parsed.json === true) {
+    console.error(
+      `kamski: --verbose and --json cannot be combined for kamski build: the --json report already contains every file, endpoint, skipped route and note\n${USAGE}`,
+    );
+    return 1;
+  }
   const { buildApp } = await import("../build/build.ts");
   const result = await buildApp(root);
-  for (const file of result.written) {
-    console.log(`built ${file}`);
+  const { collectBuildReport, formatBuildReport } = await import("../build/build-report.ts");
+  const report = await collectBuildReport(root, result);
+  if (parsed.json === true) {
+    console.log(JSON.stringify(report, null, 2));
+    return 0;
   }
-  for (const endpoint of result.endpoints) {
-    console.log(`endpoint ${endpoint.method} ${endpoint.path} (${endpoint.file})`);
+  for (const line of formatBuildReport(report, parsed.verbose === true)) {
+    console.log(line);
   }
-  for (const pattern of result.skipped) {
-    console.log(`skipped (rendered at request time): ${pattern}`);
-  }
-  for (const note of result.notes) {
-    console.log(note);
-  }
-  const { analyzeBundle, formatBundleReport } = await import("../build/bundle-report.ts");
-  const report = await analyzeBundle(join(result.outDir, "assets"));
-  const lines = formatBundleReport(report);
-  console.log(lines.at(-1));
   return 0;
 }
 

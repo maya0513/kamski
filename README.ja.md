@@ -168,6 +168,10 @@ Cloudflare Queues には冪等性の原始機能が無いので、idempotency �
 
 ページ、レイアウト、アイランドから import された CSS は、CSS Modules を含め、1つのスタイルシートに集められ、すべてのドキュメントからリンクされます。vanilla-extract や StyleX のように Vite 経由でスタイルを変換するツールは、`kamski.config.ts` に Vite プラグインとして宣言します。Tailwind CSS や Panda CSS のように外部でスタイルシートを生成するツールは、ビルド前に `public/` へ書き出し、`requiredAssets` でそのファイルの存在を宣言します。
 
+## コマンドライン
+
+`kamski build` は要約を出力します。ページ数・書き出したファイル数・エンドポイント数・スキップしたルート数、クライアント・サーバー・Workers のバンドルサイズ、そして重複を取り除き種類ごとに上限を設けて表示するビルド notes です。`kamski build --verbose` は書き出した全ファイル・全エンドポイント・スキップした全ルートと全 notes も列挙します。`kamski build --json` は機械可読なレポート（件数、ファイル・エンドポイント・スキップしたルート・notes の全リスト、バンドルサイズを持つ `version: 1` のオブジェクト）だけを出力し、スクリプトや CI から使えます。`kamski analyze` はクライアントバンドルをファイルごとに報告し、`--budget` で gzip サイズの上限を強制できます。
+
 ## 例
 
 [`dogfooding/`](dogfooding/) ディレクトリには、動作するサンプルアプリケーションがあります。英日対応の記事サイト、商品カタログ、ショップ、ライブボード、写真投稿アプリ、管理コンソール、図書館、コミュニティホールの予約アプリです。さらに、Hono、Astro、Tailwind CSS、CSS Modules と vanilla-extract・Panda CSS・StyleX、外部の OpenAPI 型生成と組み合わせたアプリケーションが5つあります。

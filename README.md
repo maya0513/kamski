@@ -168,6 +168,10 @@ Cloudflare Queues has no idempotency primitive, so a producer or consumer for jo
 
 CSS imported from pages, layouts, and islands, including CSS Modules, is collected into one stylesheet and linked from every document. Tools that transform styles through Vite, such as vanilla-extract and StyleX, are declared as Vite plugins in `kamski.config.ts`. Tools that generate a stylesheet externally, such as Tailwind CSS and Panda CSS, write it into `public/` before the build, and `requiredAssets` declares that the file must be there.
 
+## Command line
+
+`kamski build` prints a summary: the page, written-file, endpoint and skipped-route counts, the client, server and Workers bundle sizes, and the build notes grouped by kind with duplicates removed and each kind capped. `kamski build --verbose` also lists every written file, endpoint and skipped route and shows every note. `kamski build --json` prints only the machine-readable report (a `version: 1` object with the counts, the full file, endpoint, skipped-route and note lists, and the bundle sizes) for scripts and CI. `kamski analyze` reports the client bundle per file and can enforce a gzip budget with `--budget`.
+
 ## Examples
 
 The [`dogfooding/`](dogfooding/) directory contains working sample applications: a bilingual article site, a product catalog, a shop, a live board, a photo submission app, an admin console, a library, and a community hall booking app. Five more applications combine kamski with Hono, Astro, Tailwind CSS, CSS Modules with vanilla-extract, Panda CSS, and StyleX, and external OpenAPI type generation.

@@ -64,7 +64,7 @@ describe("cli main", () => {
     expect(await main(["--help"])).toBe(0);
     expect(await main(["-h"])).toBe(0);
     expect(log).toHaveBeenCalledWith(
-      "usage: kamski <build|dev|start> [root] [--port <port>] | kamski check [root] | kamski analyze [root] [--json] [--budget <gzip-bytes>] | kamski new <name>",
+      "usage: kamski build [root] [--verbose | --json] | kamski <dev|start> [root] [--port <port>] | kamski check [root] | kamski analyze [root] [--json] [--budget <gzip-bytes>] | kamski new <name>",
     );
     log.mockRestore();
   });
@@ -142,10 +142,16 @@ describe("cli main", () => {
     expect(await main(["build", "--port", "3000"])).toBe(1);
     expect(err).toHaveBeenCalledWith(
       expect.stringContaining(
-        'kamski: unknown option "--port" for kamski build: kamski build takes no options',
+        'kamski: unknown option "--port" for kamski build: known options are --verbose and --json',
       ),
     );
     expect(await main(["dev", "--wat"])).toBe(1);
+    expect(await main(["check", "--wat"])).toBe(1);
+    expect(err).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'kamski: unknown option "--wat" for kamski check: kamski check takes no options',
+      ),
+    );
     expect(await main(["dev", "--port"])).toBe(1);
     expect(err).toHaveBeenCalledWith(expect.stringContaining("kamski: --port requires a value"));
     expect(await main(["dev", "--port", "abc"])).toBe(1);
@@ -175,6 +181,9 @@ describe("cli main", () => {
     expect(err).toHaveBeenCalledWith(expect.stringContaining("unknown command"));
     err.mockRestore();
   });
+});
+
+describe("cli build", () => {
   it("builds the current directory when no root is given", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {}),
       cwd = process.cwd();
@@ -186,25 +195,72 @@ describe("cli main", () => {
     }
     log.mockRestore();
   }, 60_000);
-  it("builds an app directory and reports skipped routes", async () => {
+  it("builds an app directory and summarizes pages, bundles, skipped routes and notes", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     expect(await main(["build", await copyFixture("mini")])).toBe(0);
-    expect(log).toHaveBeenCalledWith("skipped (rendered at request time): /live");
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("built"));
+    const lines = log.mock.calls.map((call) => String(call[0]));
+    expect(lines[0]).toMatch(
+      /^build: \d+ page\(s\), \d+ file\(s\) written \(\d+ bytes\), 0 endpoint\(s\), 1 skipped route\(s\)$/u,
+    );
+    expect(lines.some((line) => line.startsWith("bundle client: "))).toBe(true);
+    expect(lines.some((line) => line.startsWith("bundle server: 1 file(s), "))).toBe(true);
+    expect(lines.some((line) => line.startsWith("notes: "))).toBe(true);
+    expect(lines.some((line) => line.startsWith("built "))).toBe(false);
+    expect(lines).not.toContain("skipped (rendered at request time): /live");
     log.mockRestore();
   }, 60_000);
-  it("reports backend endpoints, notes and skipped routes for an integrated app", async () => {
+  it("enumerates files, endpoints, skipped routes and notes with --verbose", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    expect(await main(["build", await copyFixture("mini-full")])).toBe(0);
+    expect(await main(["build", await copyFixture("mini-full"), "--verbose"])).toBe(0);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("3 endpoint(s), 3 skipped route(s)"));
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("built "));
     expect(log).toHaveBeenCalledWith("endpoint GET /api/health (health.ts)");
     expect(log).toHaveBeenCalledWith("endpoint GET /api/me (me.ts)");
     expect(log).toHaveBeenCalledWith("endpoint POST /api/echo (echo.ts)");
     expect(log).toHaveBeenCalledWith("skipped (rendered at request time): /users/[id]");
     expect(log).toHaveBeenCalledWith(
-      "load for /old returned a redirect; redirects cannot be represented in static output, so the page was skipped",
+      "note [skipped-page] load for /old returned a redirect; redirects cannot be represented in static output, so the page was skipped",
     );
     log.mockRestore();
   }, 60_000);
+  it("prints only the machine-readable report with --json", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(await main(["build", "--json", await copyFixture("mini-full")])).toBe(0);
+    expect(log).toHaveBeenCalledTimes(1);
+    const report = JSON.parse(String(log.mock.calls[0]?.[0])) as Record<string, unknown>;
+    expect(Object.keys(report).toSorted()).toEqual([
+      "bundles",
+      "endpoints",
+      "feedPaths",
+      "notes",
+      "pages",
+      "pluginPaths",
+      "skipped",
+      "version",
+      "written",
+      "writtenBytes",
+    ]);
+    expect(report.version).toBe(1);
+    expect(report.skipped).toContain("/users/[id]");
+    expect(report.endpoints).toContainEqual(
+      expect.objectContaining({ file: "health.ts", method: "GET", path: "/api/health" }),
+    );
+    const bundles = report.bundles as Record<string, { bytes: number } | null>;
+    expect(bundles.client).toEqual({ bytes: 0, files: 0, gzipBytes: 0 });
+    expect(bundles.server?.bytes).toBeGreaterThan(0);
+    const notes = report.notes as { byKind: { kind: string }[]; total: number; unique: number };
+    expect(notes.byKind.map((group) => group.kind)).toContain("skipped-page");
+    expect(notes.unique).toBeLessThanOrEqual(notes.total);
+    log.mockRestore();
+  }, 60_000);
+  it("rejects --verbose combined with --json", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await main(["build", "--verbose", "--json"])).toBe(1);
+    expect(err).toHaveBeenCalledWith(
+      expect.stringContaining("kamski: --verbose and --json cannot be combined"),
+    );
+    err.mockRestore();
+  });
 });
 
 describe("cli check", () => {

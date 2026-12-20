@@ -125,13 +125,14 @@ async function writeRenderedAndPublic(args: {
 }
 
 export interface BuildResult {
-  written: string[];
-  skipped: string[];
   endpoints: EndpointSummary[];
   feedPaths: string[];
-  pluginPaths: string[];
   notes: string[];
   outDir: string;
+  pages: number;
+  pluginPaths: string[];
+  skipped: string[];
+  written: string[];
 }
 
 async function writeExtrasAndPluginOutputs(args: {
@@ -261,19 +262,8 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     root,
     workDir,
   });
-  const {
-    alias,
-    backendInputs,
-    config,
-    framework,
-    images,
-    islandFiles,
-    islandsAbs,
-    manifest,
-    notes: prepareNotes,
-    serverEntry,
-    variantPairs,
-  } = prepared;
+  const { alias, backendInputs, config, framework, images, islandFiles, islandsAbs } = prepared;
+  const { manifest, notes: prepareNotes, serverEntry, variantPairs } = prepared;
   const outDir = join(root, config.outDir),
     loadPlugins = vitePluginLoader({ alias, config, root, workDir });
   const [{ cssFiles: serverCssFiles, usedModules, workersBundle }, publicFiles] = await Promise.all(
@@ -390,6 +380,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
   });
   return {
     endpoints: sortedEndpoints(serverModule),
+    pages: routes.length,
     feedPaths,
     notes,
     outDir,
