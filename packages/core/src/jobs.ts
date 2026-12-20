@@ -27,6 +27,7 @@ export {
   type EnqueueResult,
   type JobDelayPolicy,
   type JobQueue,
+  type JobQueueCtx,
 } from "./job-queue.ts";
 
 export {

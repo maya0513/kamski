@@ -71,3 +71,12 @@ export {
 export { originAllowed } from "./origin.ts";
 export { assertSiteOverrideEnvName, normalizeSiteUrl } from "./site.ts";
 export { assertDedupeStoreArgs } from "./job-dedupe.ts";
+export {
+  attachJobQueue,
+  attachJobQueueProducer,
+  createJobQueueRuntime,
+  narrowJobQueue,
+  type JobQueueRuntime,
+} from "./job-runtime.ts";
+export { createJobsHarness, type JobsHarness, type JobsHarnessOptions } from "./jobs-harness.ts";
+export { jobQueueBindingOf } from "./job-transport.ts";

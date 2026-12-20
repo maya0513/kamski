@@ -125,6 +125,7 @@ export {
   type JobDefinition,
   type JobHandler,
   type JobQueue,
+  type JobQueueCtx,
   type JobSchedule,
   scheduledOccurrenceId,
   type AnyResolvedJobSchedule,

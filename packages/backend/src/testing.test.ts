@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import { createMemoryRateLimitStore, createMemorySessionStore } from "@kamski-js/stores";
 import { createSessionManager, type SessionManager } from "@kamski-js/auth";
-import { defineEndpoint, multipart, raw, withResponse, type Endpoint } from "./index.ts";
+import { defineEndpoint, defineJobs, multipart, raw, withResponse, type Endpoint } from "./index.ts";
 import { v } from "@kamski-js/validation";
-import { createTestClient } from "./testing.ts";
+import { createJobsHarness, createTestClient } from "./testing.ts";
 
 interface Data {
   userId: string;
@@ -332,5 +332,29 @@ describe("createTestClient client ip", () => {
       200,
     );
     expect((await client.fetch("/api/limited")).status).toBe(429);
+  });
+});
+
+describe("createJobsHarness", () => {
+  it("fires a scheduled occurrence through the memory queue", async () => {
+    const done: string[] = [],
+      jobs = defineJobs({
+        jobs: {
+          tick: {
+            handler: () => {
+              done.push("ran");
+            },
+            payload: v.null(),
+          },
+        },
+        schedules: [
+          { cron: "0 * * * *", id: "hourly", job: "tick", payload: null, timeZone: "UTC" },
+        ],
+      }),
+      harness = createJobsHarness({ ctx: {}, jobs });
+    await harness.fireSchedule("hourly", new Date("2026-12-15T11:00:00Z"));
+    await harness.drain();
+    expect(done).toEqual(["ran"]);
+    expect(harness.deadLetters()).toEqual([]);
   });
 });

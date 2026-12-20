@@ -28,6 +28,10 @@ export interface JobQueue<Payloads extends Record<string, unknown> = Record<stri
   ): Promise<EnqueueResult>;
 }
 
+export type JobQueueCtx<Ctx, Payloads extends Record<string, unknown>> = Ctx & {
+  jobQueue: JobQueue<Payloads>;
+};
+
 export const MEMORY_JOB_DELAY_POLICY: JobDelayPolicy = Object.freeze({
   maxDelayMs: 2_147_483_647,
   rounding: "exact",

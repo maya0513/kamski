@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 import { notFound, redirect, withCacheTags } from "./routing/load.ts";
+import { defineJobs } from "@kamski-js/core";
+import { v } from "@kamski-js/validation";
 import {
+  createJobsHarness,
   isNotFoundResult,
   isRedirectResult,
   loadContext,
@@ -108,5 +111,28 @@ describe("loadContext", () => {
       context = loadContext({ name: "app" }, { pathname: "/search", searchParams });
     expect(context.pathname).toBe("/search");
     expect(context.searchParams).toBe(searchParams);
+  });
+});
+
+describe("createJobsHarness", () => {
+  it("fires a scheduled occurrence through the memory queue", async () => {
+    const done: string[] = [],
+      jobs = defineJobs({
+        jobs: {
+          tick: {
+            handler: () => {
+              done.push("ran");
+            },
+            payload: v.null(),
+          },
+        },
+        schedules: [
+          { cron: "0 * * * *", id: "hourly", job: "tick", payload: null, timeZone: "UTC" },
+        ],
+      }),
+      harness = createJobsHarness({ ctx: {}, jobs });
+    await harness.fireCron("0 * * * *", new Date("2026-12-15T11:00:00Z"));
+    await harness.drain();
+    expect(done).toEqual(["ran"]);
   });
 });

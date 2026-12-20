@@ -82,5 +82,11 @@ function isQueueBinding(value: unknown): value is QueueBindingLike {
 }
 
 export function queueBinding(env: unknown, name: string): QueueBindingLike {
-  return binding(env, name, { configKey: "queueBindings", guard: isQueueBinding, kind: "queue" });
+  const value = isRecord(env) ? env[name] : undefined;
+  if (!isQueueBinding(value)) {
+    throw new Error(
+      `the ${name} queue binding is missing from the worker env: declare it once in defineJobs({ queue: { workers: { transport: "cloudflare", binding: "${name}" } } }) and rebuild so the generated Cloudflare queue binding matches`,
+    );
+  }
+  return value;
 }

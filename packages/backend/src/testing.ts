@@ -3,6 +3,12 @@ import type { Endpoint } from "./endpoints/endpoint.ts";
 import { routeEntries } from "./routing/route-table.ts";
 import { setClientIp } from "@kamski-js/core/internal";
 
+export {
+  createJobsHarness,
+  type JobsHarness,
+  type JobsHarnessOptions,
+} from "@kamski-js/core/internal";
+
 export interface TestClientOptions extends DispatchOptions {
   ctx: unknown;
   baseUrl?: string;

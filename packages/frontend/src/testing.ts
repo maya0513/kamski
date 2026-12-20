@@ -87,3 +87,9 @@ export function mirrorCsrfCookie(fetchFn: TestFetch, options?: CsrfMirrorOptions
     return response;
   };
 }
+
+export {
+  createJobsHarness,
+  type JobsHarness,
+  type JobsHarnessOptions,
+} from "@kamski-js/core/internal";

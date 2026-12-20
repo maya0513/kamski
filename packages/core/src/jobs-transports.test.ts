@@ -63,8 +63,8 @@ describe("cloudflare queue seam", () => {
     );
     const binding = { send: async () => {} };
     expect(queueBinding({ JOBS: binding }, "JOBS")).toBe(binding);
-    expect(() => queueBinding({}, "JOBS")).toThrow("declare cloudflare.queueBindings");
-    expect(() => queueBinding({ JOBS: {} }, "JOBS")).toThrow("declare cloudflare.queueBindings");
+    expect(() => queueBinding({}, "JOBS")).toThrow("defineJobs");
+    expect(() => queueBinding({ JOBS: {} }, "JOBS")).toThrow("defineJobs");
   });
 
   it("acks, retries, and drops poison messages", async () => {

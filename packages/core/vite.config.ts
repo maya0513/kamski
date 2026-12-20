@@ -49,6 +49,8 @@ export default defineConfig({
         "src/job-payload.ts",
         "src/job-queue.ts",
         "src/job-occurrence.ts",
+        "src/job-runtime.ts",
+        "src/jobs-harness.ts",
         "src/job-schedule.ts",
         "src/job-transport.ts",
         "src/cron.ts",
