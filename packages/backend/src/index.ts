@@ -233,6 +233,7 @@ export {
 } from "./env.ts";
 
 export { absoluteSiteUrl, resolveSite, type SiteDeclaration } from "@kamski-js/core";
+export { paginate, type PaginateOptions, type Paginated } from "@kamski-js/core";
 
 export type {
   RateLimitDeclaration,
