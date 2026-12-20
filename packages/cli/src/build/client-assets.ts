@@ -173,7 +173,7 @@ export async function bundleClientAssets(args: {
   alias: FrameworkAlias[];
   minify: boolean;
   boundary: ClientBoundaryOptions;
-  plugins?: Plugin[] | undefined;
+  plugins: Plugin[];
   written?: string[] | undefined;
 }): Promise<string[]> {
   const { build: viteBuild } = await loadVite();
@@ -193,7 +193,7 @@ export async function bundleClientAssets(args: {
       envPrefix: [],
       plugins: [
         clientBoundaryPlugin(clientBoundaryOptions(args.boundary, args.alias)),
-        ...(args.plugins ?? []),
+        ...args.plugins,
       ],
       build: {
         outDir: args.outDir,
