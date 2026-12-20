@@ -86,7 +86,7 @@ export function backendSource(args: {
 }): string[] {
   if (args.endpointsFiles.length === 0) {
     return [
-      "export const endpointList: { file: string; method: string; path: string }[] = [];",
+      "export const endpointList: { file: string; method: string; path: string; rateLimitRejectsMissingIp: boolean }[] = [];",
       "export const openApiDocument: Record<string, unknown> | null = null;",
       "export async function executeBackend(_request: Request): Promise<Response | null> {",
       "  return null;",
@@ -104,11 +104,14 @@ export function backendSource(args: {
     "];",
     "const backendRoutes = createRouteEntries(discoveredEndpoints);",
     `assertNoEndpointConflicts(${JSON.stringify(args.pages.map((page) => page.pattern))}, backendRoutes);`,
-    "export const endpointList: { file: string; method: string; path: string }[] =",
+    "export const endpointList: { file: string; method: string; path: string; rateLimitRejectsMissingIp: boolean }[] =",
     "  discoveredEndpoints.map((found) => ({",
     "    file: found.file,",
     "    method: found.endpoint.method,",
     "    path: found.endpoint.path,",
+    "    rateLimitRejectsMissingIp: (found.endpoint.rateLimits ?? []).some(",
+    '      (rateLimit) => rateLimit.keyKind === "ip" && rateLimit.onMissingIp === "reject",',
+    "    ),",
     "  }));",
     args.openapi === null
       ? "export const openApiDocument: Record<string, unknown> | null = null;"

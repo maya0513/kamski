@@ -136,6 +136,14 @@ export function createWorker(app: WorkerApp): Worker {
       'cloudflare.crons is no longer declared in kamski.config.ts: declare each schedule once in defineJobs({ schedules: [{ cron, job, payload, timeZone: "UTC" }] }) and the build generates the Cloudflare cron triggers from those schedules',
     );
   }
+  const missingIpEndpoints = (app.entry.endpointList ?? [])
+    .filter((endpoint) => endpoint.rateLimitRejectsMissingIp === true)
+    .map((endpoint) => endpoint.path);
+  if (missingIpEndpoints.length > 0 && app.config.trustedClientIpHeader === undefined) {
+    throw new Error(
+      `endpoint(s) ${missingIpEndpoints.join(", ")} declare a rate limit with key "ip" and onMissingIp: "reject", but this worker has no client ip source: declare trustedClientIpHeader in kamski.config.ts naming the header the trusted edge sets, such as "cf-connecting-ip", or declare onMissingIp: "shared"`,
+    );
+  }
   const runtimeApp = createRuntimeApp(app);
   const handlers = new WeakMap<WorkerAssets, (request: Request) => Promise<Response>>(),
     noAssetsHandler = createRuntimeHandler(runtimeApp, createAssetsResolver(undefined, runtimeApp));

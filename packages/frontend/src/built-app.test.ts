@@ -230,6 +230,25 @@ function workerApp() {
 }
 
 describe("createWorker", () => {
+  it("refuses to start when a rate limit rejects a missing client ip without a trusted header", () => {
+    const app = workerApp();
+    app.entry.endpointList = [
+      { path: "/api/login", rateLimitRejectsMissingIp: true },
+      { path: "/api/items", rateLimitRejectsMissingIp: false },
+    ];
+    expect(() => createWorker(app)).toThrow(
+      'endpoint(s) /api/login declare a rate limit with key "ip" and onMissingIp: "reject"',
+    );
+    expect(() => createWorker(app)).toThrow("trustedClientIpHeader");
+    const trusted = workerApp();
+    trusted.config = resolveConfig({ trustedClientIpHeader: "cf-connecting-ip" });
+    trusted.entry.endpointList = [{ path: "/api/login", rateLimitRejectsMissingIp: true }];
+    expect(() => createWorker(trusted)).not.toThrow();
+    const shared = workerApp();
+    shared.entry.endpointList = [{ path: "/api/login", rateLimitRejectsMissingIp: false }];
+    expect(() => createWorker(shared)).not.toThrow();
+  });
+
   it("serves pages without assets and binds env", async () => {
     let bound: unknown;
     const app = workerApp();

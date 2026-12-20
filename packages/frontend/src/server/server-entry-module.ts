@@ -11,6 +11,7 @@ export interface EndpointSummary {
   file: string;
   method: string;
   path: string;
+  rateLimitRejectsMissingIp?: boolean;
 }
 
 export interface RenderedRoute {

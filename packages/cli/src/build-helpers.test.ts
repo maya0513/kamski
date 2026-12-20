@@ -107,7 +107,7 @@ describe("assertIslandDefaultExports", () => {
 describe("backendSource", () => {
   it("produces the exact no-endpoints lines", () => {
     expect(backendSource({ endpointsFiles: [], openapi: null, pages: [] })).toEqual([
-      "export const endpointList: { file: string; method: string; path: string }[] = [];",
+      "export const endpointList: { file: string; method: string; path: string; rateLimitRejectsMissingIp: boolean }[] = [];",
       "export const openApiDocument: Record<string, unknown> | null = null;",
       "export async function executeBackend(_request: Request): Promise<Response | null> {",
       "  return null;",
@@ -116,6 +116,16 @@ describe("backendSource", () => {
       "  return null;",
       "}",
     ]);
+  });
+
+  it("marks endpoints whose rate limit rejects a missing client ip", () => {
+    const lines = backendSource({
+      endpointsFiles: ["login.ts"],
+      openapi: null,
+      pages: [],
+    }).join("\n");
+    expect(lines).toContain("rateLimitRejectsMissingIp: (found.endpoint.rateLimits ?? []).some(");
+    expect(lines).toContain('rateLimit.keyKind === "ip" && rateLimit.onMissingIp === "reject"');
   });
 });
 

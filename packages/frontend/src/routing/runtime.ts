@@ -53,7 +53,7 @@ export interface RuntimeEntry {
   health?: HealthDeclaration<never> | null;
   lifecycle?: Lifecycle | null;
   jobs?: AnyJobsDeclaration<never> | null;
-  endpointList?: readonly { path: string }[];
+  endpointList?: readonly { path: string; rateLimitRejectsMissingIp?: boolean }[];
 }
 
 export interface RuntimeApp {
