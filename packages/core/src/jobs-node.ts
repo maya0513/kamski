@@ -15,7 +15,6 @@ export function startJobSchedules<Ctx>(options: {
 }): JobScheduleRunner {
   const timers = new Set<ReturnType<typeof setTimeout>>(),
     entries: { cron: string; id: string; job: string; next: Date }[] = [];
-  const state = { stopped: false };
 
   const fire = async (schedule: AnyResolvedJobSchedule, at: Date): Promise<void> => {
     try {
@@ -45,10 +44,8 @@ export function startJobSchedules<Ctx>(options: {
     const timer = setTimeout(
       () => {
         timers.delete(timer);
-        if (!state.stopped) {
-          scheduleOne(schedule, at);
-          void fire(schedule, at);
-        }
+        scheduleOne(schedule, at);
+        void fire(schedule, at);
       },
       Math.max(0, at.getTime() - Date.now()),
     );
@@ -72,7 +69,6 @@ export function startJobSchedules<Ctx>(options: {
         next: entry.next,
       })),
     stop: (): void => {
-      state.stopped = true;
       for (const timer of timers) {
         clearTimeout(timer);
       }

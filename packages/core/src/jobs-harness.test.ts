@@ -172,6 +172,7 @@ describe("framework job queue runtime", () => {
           workers: {
             binding: "TASKS",
             producer: (args) => {
+              args.ctx().catch(() => {});
               seen.push({
                 binding: args.binding !== null,
                 env: args.env,
@@ -224,6 +225,8 @@ describe("framework job queue runtime", () => {
         runtime: "node",
       });
     expect(attached.runtime).not.toBeNull();
+    attached.runtime?.queue.enqueue("tick", null).catch(() => {});
+    attached.runtime?.drain().catch(() => {});
     expect((ctx as Ctx & { jobQueue?: unknown }).jobQueue).toBe(attached.runtime?.queue);
     const bare: Ctx = { done: [] },
       untouched = attachJobQueue({

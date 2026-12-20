@@ -46,19 +46,7 @@ export function jobFailureTransition(
     const delay = Math.min(outcome.retryDelayMs * 2 ** (job.attempt - 1), 2_147_483_647);
     return { job: { ...job, attempt: job.attempt + 1, runAt: outcome.now + delay }, kind: "retry" };
   }
-  return {
-    kind: "dead",
-    letter: {
-      attempts: job.attempt,
-      errorName: outcome.errorName,
-      id: job.id,
-      idempotencyKey: job.idempotencyKey,
-      name: job.name,
-      payload: job.payload,
-      scheduleId: job.scheduleId,
-      scheduledAt: job.scheduledTime === null ? null : new Date(job.scheduledTime).toISOString(),
-    },
-  };
+  return { kind: "dead", letter: deadLetterOf(job, outcome.errorName) };
 }
 
 export function nextRunnableJobIndex(pending: readonly PendingJob[], now: number): number {

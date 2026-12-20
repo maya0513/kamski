@@ -1,6 +1,7 @@
 import { v } from "@kamski-js/validation";
 import { describe, expect, it } from "vite-plus/test";
 import { defineJobs } from "./jobs.ts";
+import { jobQueueBindingOf } from "./job-transport.ts";
 
 const tick = { handler: () => {}, payload: v.null() };
 
@@ -261,5 +262,42 @@ describe("schedule policy declaration", () => {
         schedules: [base, base],
       }),
     ).toThrow("declare a distinct id");
+  });
+});
+
+describe("jobQueueBindingOf", () => {
+  it("returns the binding and consumer for cloudflare and bound custom transports", () => {
+    const cloudflare = defineJobs({
+        jobs: { tick },
+        queue: {
+          workers: { binding: "TASKS", consumer: { batchSize: 5 }, transport: "cloudflare" },
+        },
+      }),
+      boundCustom = defineJobs({
+        jobs: { tick },
+        queue: {
+          workers: {
+            binding: "TASKS",
+            consumer: { batchSize: 5 },
+            producer: customProducer,
+            transport: "custom",
+          },
+        },
+      }),
+      unboundCustom = defineJobs({
+        jobs: { tick },
+        queue: { workers: { producer: customProducer, transport: "custom" } },
+      }),
+      memory = defineJobs({
+        jobs: { tick },
+        queue: { workers: { transport: "memory" } },
+      });
+    expect(jobQueueBindingOf(cloudflare.queue)).toEqual({
+      binding: "TASKS",
+      consumer: { batchSize: 5, batchTimeoutMs: null, deadLetterQueue: null, maxConcurrency: null },
+    });
+    expect(jobQueueBindingOf(boundCustom.queue)?.binding).toBe("TASKS");
+    expect(jobQueueBindingOf(unboundCustom.queue)).toBeNull();
+    expect(jobQueueBindingOf(memory.queue)).toBeNull();
   });
 });
