@@ -121,7 +121,7 @@ export {
   type SecretSpec,
 } from "./env.ts";
 export { absoluteSiteUrl, resolveSite, type SiteDeclaration } from "./site.ts";
-export { paginate, type PaginateOptions, type Paginated } from "./pagination.ts";
+export { extraPageNumbers, paginate, type PaginateOptions, type Paginated } from "./pagination.ts";
 export {
   defineDeferredEnv,
   defineEnv,

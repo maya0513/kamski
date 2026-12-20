@@ -34,3 +34,10 @@ export function paginate<T>(items: readonly T[], options: PaginateOptions): Pagi
     totalPages: Math.ceil(total / perPage),
   };
 }
+
+export function extraPageNumbers(totalPages: number): number[] {
+  if (!Number.isInteger(totalPages) || totalPages < 0) {
+    throw new Error("extraPageNumbers totalPages must be a non-negative integer");
+  }
+  return Array.from({ length: Math.max(0, totalPages - 1) }, (_value, index) => index + 2);
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { paginate } from "./pagination.ts";
+import { extraPageNumbers, paginate } from "./pagination.ts";
 
 const items = [1, 2, 3, 4, 5, 6, 7];
 
@@ -98,5 +98,25 @@ describe("paginate", () => {
       "paginate options must declare page and perPage",
     );
     expect(() => paginate(items, {} as never)).toThrow("paginate page must be a positive integer");
+  });
+});
+
+describe("extraPageNumbers", () => {
+  it("lists every page after the first", () => {
+    expect(extraPageNumbers(2)).toEqual([2]);
+    expect(extraPageNumbers(5)).toEqual([2, 3, 4, 5]);
+  });
+
+  it("lists nothing when there is at most one page", () => {
+    expect(extraPageNumbers(0)).toEqual([]);
+    expect(extraPageNumbers(1)).toEqual([]);
+  });
+
+  it("rejects page counts that are not non-negative integers", () => {
+    for (const totalPages of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => extraPageNumbers(totalPages)).toThrow(
+        "extraPageNumbers totalPages must be a non-negative integer",
+      );
+    }
   });
 });
