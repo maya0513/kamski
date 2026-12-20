@@ -128,6 +128,21 @@ describe("stylesheet collection", () => {
       }),
     ).resolves.toEqual(["/assets/client.css"]);
     expect(written).toEqual(["dist/assets/client.css"]);
+    const clientTarget = join(outDir, "assets/client.css"),
+      clientExtra = join(outDir, "assets/extra.css");
+    await writeFile(clientExtra, ".from-client { color: blue; }\n");
+    await expect(
+      collectBuildStylesheets({
+        clientCssFiles: [clientTarget, clientExtra],
+        outDir,
+        outDirName: "dist",
+        publicFiles: [],
+        root,
+        serverCssFiles: [],
+        written,
+      }),
+    ).resolves.toEqual(["/assets/client.css"]);
+    await expect(readFile(clientTarget, "utf8")).resolves.toContain(".from-client");
     await expect(
       collectBuildStylesheets({
         clientCssFiles: [],
@@ -156,6 +171,17 @@ describe("stylesheet collection", () => {
       }),
     ).resolves.toEqual([]);
     expect(vitePluginDeclarationKey(config)).toBe("[]");
+    await mkdir(join(app, "lib"), { recursive: true });
+    await writeFile(
+      join(app, "lib/named-plugin.ts"),
+      'export const named = { name: "named-plugin" };\n',
+    );
+    const namedConfig = resolveConfig({
+      plugins: [{ name: "named", vite: { export: "named", module: "./lib/named-plugin.ts" } }],
+    });
+    await expect(
+      loadVitePlugins({ alias, config: namedConfig, root: app, workDir: join(app, ".kamski") }),
+    ).resolves.toEqual([{ name: "named-plugin" }]);
   });
 });
 
