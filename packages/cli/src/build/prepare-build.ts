@@ -58,6 +58,7 @@ export interface PreparedBuildInputs {
   variantPairs: WorkersVariantPair[];
   images: GeneratedImages;
   serverEntry: string;
+  buildOnlyCollections: string[];
   contentDirs: string[];
   notes: string[];
   pageMessages?: GeneratedPageMessages | undefined;
@@ -133,7 +134,7 @@ export async function prepareBuildInputs(args: {
   const serverAlias = frameworkAlias(framework, backend, framework.serverClient);
   const buildBundle = createDiscoveryBundleBuilder({ alias: serverAlias, root });
   const [
-    { contentDirs, notes: contentNotes },
+    { buildOnly: buildOnlyCollections, contentDirs, notes: contentNotes },
     { notes: i18nNotes, pageMessages, validationMessages },
   ] = await Promise.all([
     generateContentModule({
@@ -195,6 +196,7 @@ export async function prepareBuildInputs(args: {
     images,
     islandFiles,
     islandsAbs,
+    buildOnlyCollections,
     contentDirs,
     manifest,
     notes: [...contentNotes, ...i18nNotes, ...bodyNotes],

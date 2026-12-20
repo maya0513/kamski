@@ -86,26 +86,44 @@ export async function buildServerBundle(args: {
   return outputs.flatMap((output) => output.output.map((item) => item.fileName));
 }
 
+export function contentRuntimePlugin(runtimeFile: string): Plugin {
+  return {
+    enforce: "pre",
+    name: "kamski-content-runtime",
+    resolveId(source: string): string | null {
+      return source.split("?")[0] === "#kamski/content" ? runtimeFile : null;
+    },
+  };
+}
+
 export async function buildServerBundles(args: {
   alias: FrameworkAlias[];
+  contentRuntimeFile?: string | undefined;
   frameworkInternal: string;
   loadPlugins(): Promise<Plugin[]>;
   root: string;
   serverEntry: string;
+  skipWorkers?: boolean | undefined;
   variantPairs: readonly WorkersVariantPair[];
   workDir: string;
 }): Promise<{ cssFiles: string[]; usedModules: Set<string>; workersBundle: boolean }> {
   const usedModules = new Set<string>(),
     serverDir = join(args.workDir, "internal", "server"),
+    contentPlugins =
+      args.contentRuntimeFile === undefined ? [] : [contentRuntimePlugin(args.contentRuntimeFile)],
     mainBundleFiles = await buildServerBundle({
       alias: args.alias,
       entry: args.serverEntry,
       outDir: serverDir,
-      plugins: [moduleRecorderPlugin(usedModules), ...(await args.loadPlugins())],
+      plugins: [
+        ...contentPlugins,
+        moduleRecorderPlugin(usedModules),
+        ...(await args.loadPlugins()),
+      ],
       root: args.root,
     });
   const workersBundleFiles =
-    args.variantPairs.length === 0
+    args.variantPairs.length === 0 || args.skipWorkers === true
       ? null
       : await buildWorkersVariantBundle({
           buildBundle: async (entry, plugins, emptyOutDir) => {
@@ -114,7 +132,7 @@ export async function buildServerBundles(args: {
               emptyOutDir,
               entry,
               outDir: serverDir,
-              plugins: [...plugins, ...(await args.loadPlugins())],
+              plugins: [...contentPlugins, ...plugins, ...(await args.loadPlugins())],
               root: args.root,
             });
             return files;
@@ -136,4 +154,39 @@ export async function buildServerBundles(args: {
     .filter((file) => file.endsWith(".css"))
     .map((file) => join(serverDir, file));
   return { cssFiles, usedModules, workersBundle: workersBundleFiles !== null };
+}
+
+export async function buildServerBundlesForPhase(
+  prepared: {
+    buildOnlyCollections: readonly string[];
+    framework: { internal: string };
+    serverAlias: FrameworkAlias[];
+  },
+  args: {
+    loadPlugins(): Promise<Plugin[]>;
+    root: string;
+    runtime: boolean;
+    serverEntry: string;
+    variantPairs: readonly WorkersVariantPair[];
+    workDir: string;
+  },
+): Promise<{ cssFiles: string[]; usedModules: Set<string>; workersBundle: boolean }> {
+  const buildOnly = prepared.buildOnlyCollections.length > 0;
+  const result = await buildServerBundles({
+    alias: prepared.serverAlias,
+    ...(args.runtime
+      ? { contentRuntimeFile: join(args.workDir, "internal", "content-runtime.ts") }
+      : {}),
+    frameworkInternal: prepared.framework.internal,
+    loadPlugins: async () => {
+      const plugins = await args.loadPlugins();
+      return plugins;
+    },
+    root: args.root,
+    serverEntry: args.serverEntry,
+    skipWorkers: buildOnly && !args.runtime,
+    variantPairs: args.variantPairs,
+    workDir: args.workDir,
+  });
+  return result;
 }

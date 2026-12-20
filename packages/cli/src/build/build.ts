@@ -20,7 +20,7 @@ import {
   clientLoaderPlan,
 } from "./client-assets.ts";
 import { unusedVariantNotes } from "./workers-variants.ts";
-import { buildServerBundles } from "./server-bundle.ts";
+import { buildServerBundlesForPhase } from "./server-bundle.ts";
 import { sitemapPlanForConfig, type SitemapPlan } from "./sitemap.ts";
 import { collectBuildStylesheets } from "./stylesheets.ts";
 import { vitePluginLoader } from "./vite-plugins.ts";
@@ -267,19 +267,12 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     requiredAssets: config.requiredAssets,
     root,
   });
-  const {
+  const phaseArgs = { loadPlugins, root, serverEntry, variantPairs, workDir };
+  let {
     cssFiles: serverCssFiles,
     usedModules,
     workersBundle,
-  } = await buildServerBundles({
-    alias: prepared.serverAlias,
-    frameworkInternal: framework.internal,
-    loadPlugins,
-    root,
-    serverEntry,
-    variantPairs,
-    workDir,
-  });
+  } = await buildServerBundlesForPhase(prepared, { ...phaseArgs, runtime: false });
   const serverModuleImport: unknown = await import(
     pathToFileURL(join(workDir, "internal", "server", "entry-server.js")).href
   );
@@ -319,6 +312,13 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       written,
     }),
   ]);
+  if (prepared.buildOnlyCollections.length > 0) {
+    ({
+      cssFiles: serverCssFiles,
+      usedModules,
+      workersBundle,
+    } = await buildServerBundlesForPhase(prepared, { ...phaseArgs, runtime: true }));
+  }
   notes.push(...prepareNotes, ...unusedVariantNotes(variantPairs, usedModules));
   const stylesheets = await collectBuildStylesheets({
       clientCssFiles: clientLoader.cssFiles,

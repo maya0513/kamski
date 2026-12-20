@@ -3,7 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { scanFiles } from "./build-helpers.ts";
-import { applyDraftAndSearch, contentModuleSource } from "./content-module.ts";
+import { applyDraftAndSearch, writeContentModules } from "./content-module.ts";
 import { lazy } from "./lazy.ts";
 import { quotedPath } from "./posix-path.ts";
 
@@ -340,12 +340,11 @@ export async function generateContentModule(args: {
   i18n?: ResolvedI18nConfig | undefined;
   contentFile?: string | undefined;
   preview?: boolean | undefined;
-}): Promise<{ contentDirs: string[]; notes: string[] }> {
+}): Promise<{ buildOnly: string[]; contentDirs: string[]; notes: string[] }> {
   const declarationFile = join(args.root, args.contentFile ?? "kamski.content.ts");
-  const target = join(args.workDir, "content.ts");
   if (!existsSync(declarationFile)) {
-    await writeFileWithDirs(target, contentModuleSource({ content: null }));
-    return { contentDirs: [], notes: [] };
+    await writeContentModules({ content: null, workDir: args.workDir });
+    return { buildOnly: [], contentDirs: [], notes: [] };
   }
   const entry = join(args.workDir, "internal", "entry-content.ts");
   await writeFileWithDirs(
@@ -368,14 +367,12 @@ export async function generateContentModule(args: {
     preview: args.preview,
     root: args.root,
   });
-  const searchFields = Object.fromEntries(
-    Object.entries(declaration).flatMap(([name, definition]) =>
-      definition.search === undefined ? [] : [[name, definition.search] as const],
-    ),
-  );
-  await writeFileWithDirs(
-    target,
-    contentModuleSource({ content, contentFile: args.contentFile, i18n: args.i18n, searchFields }),
-  );
-  return { contentDirs, notes };
+  const buildOnly = await writeContentModules({
+    content,
+    contentFile: args.contentFile,
+    declaration,
+    i18n: args.i18n,
+    workDir: args.workDir,
+  });
+  return { buildOnly, contentDirs, notes };
 }

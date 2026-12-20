@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { contentModuleSource, generateContentModule } from "./build/content-collections.ts";
+import { contentRuntimePlugin } from "./build/server-bundle.ts";
 import { appWith } from "./fixture.test-helpers.ts";
 
 describe("contentModuleSource and generateContentModule", () => {
@@ -33,8 +34,10 @@ describe("contentModuleSource and generateContentModule", () => {
         throw new Error("must not bundle");
       },
     });
+    expect(result.buildOnly).toEqual([]);
     expect(result.contentDirs).toEqual([]);
     const source = await readFile(join(workDir, "content.ts"), "utf8");
+    expect(await readFile(join(workDir, "internal", "content-runtime.ts"), "utf8")).toBe(source);
     expect(source).toContain("Record<string, never>");
     const empty = contentModuleSource({ content: null });
     expect(empty).toContain("createContentAccess<Collections>({})");
@@ -105,5 +108,34 @@ describe("contentModuleSource and generateContentModule", () => {
         },
       }),
     ).rejects.toThrow("must default-export");
+  });
+});
+
+describe("build-only collections in generated modules", () => {
+  it("marks build-only collections and keeps them out of the runtime variant", () => {
+    const full = contentModuleSource({
+      buildOnly: ["posts"],
+      content: { posts: [{ id: "a", collection: "posts", data: { title: "A" } }] },
+    });
+    expect(full).toContain('"buildOnly":["posts"]');
+    expect(full).toContain('"title":"A"');
+    const runtime = contentModuleSource({
+      buildOnly: ["posts"],
+      content: {},
+      runtimeVariant: true,
+    });
+    expect(runtime).toContain('collections declared runtime: "build" carry no entries here');
+    expect(runtime).toContain('import type collections from "../../kamski.content.ts";');
+    expect(runtime).toContain('"buildOnly":["posts"]');
+    expect(runtime).not.toContain('"title":"A"');
+  });
+
+  it("resolves #kamski/content to the runtime variant only in the server bundle", () => {
+    const plugin = contentRuntimePlugin("/app/.kamski/internal/content-runtime.ts");
+    const resolveId = plugin.resolveId as (source: string) => string | null;
+    expect(resolveId("#kamski/content")).toBe("/app/.kamski/internal/content-runtime.ts");
+    expect(resolveId("#kamski/content?import")).toBe("/app/.kamski/internal/content-runtime.ts");
+    expect(resolveId("#kamski/client")).toBeNull();
+    expect(resolveId("./data.ts")).toBeNull();
   });
 });
