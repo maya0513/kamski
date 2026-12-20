@@ -46,6 +46,16 @@ fi
 report $? "build generates $CONFIG"
 [ -f .kamski/internal/cloudflare/assets/_headers ]
 report $? "generated assets carry _headers"
+node -e '
+const fs = require("node:fs");
+const path = process.argv[1];
+const text = fs.readFileSync(path, "utf8");
+const config = JSON.parse(text.slice(text.indexOf("{")));
+for (const entry of config.kv_namespaces ?? []) {
+  entry.id = entry.binding.toLowerCase().replaceAll("_", "-");
+}
+fs.writeFileSync(path, text.slice(0, text.indexOf("{")) + JSON.stringify(config, null, 2) + "\n");
+' "$CONFIG"
 if grep -q nodejs_compat "$CONFIG"; then
   report 1 "generated wrangler.jsonc carries no nodejs_compat"
 else
