@@ -189,7 +189,10 @@ describe("mutation selection anchors", () => {
       }),
       issued = await manager.createSession({ userId: "u", version: 1 }),
       cookie = String(issued.setCookie.split(";")[0]),
-      read = await manager.readSession(new Request("http://localhost/", { headers: { cookie } }));
+      read = await manager.readSession(
+        new Request("http://localhost/", { headers: { cookie } }),
+        {},
+      );
     expect(read?.data.version).toBe(2);
     expect(ttls.at(-1)).toBeGreaterThan(3500);
     expect(ttls.at(-1)).toBeLessThanOrEqual(3600);

@@ -30,17 +30,17 @@ export const SESSION_REQUIREMENT_OPENAPI: RequirementOpenApi = {
   },
 };
 
-export function wrapCsrfRequirement<T>(
-  sessionReq: Requirement<SessionContext<T>, unknown>,
+export function wrapCsrfRequirement<T, Ctx>(
+  sessionReq: Requirement<SessionContext<T>, Ctx>,
   csrfCookieName: string,
   resolve: (
     request: Request,
-    ctx: unknown,
+    ctx: Readonly<Ctx>,
     session: SessionContext<T>,
   ) => Promise<RequirementResult<true>>,
-): Requirement<true, unknown> {
+): Requirement<true, Ctx> {
   return Object.freeze({
-    ...defineRequirement(
+    ...defineRequirement<true, Ctx, [Requirement<SessionContext<T>, Ctx>]>(
       "csrf",
       async (request, ctx, [session]): Promise<RequirementResult<true>> => {
         const result = await resolve(request, ctx, session);
@@ -57,11 +57,11 @@ export function wrapCsrfRequirement<T>(
   });
 }
 
-function csrfRequirementFor<T>(
+function csrfRequirementFor<T, Ctx>(
   verifyCsrfToken: (sessionId: string, token: string) => Promise<boolean>,
-  sessionReq: Requirement<SessionContext<T>, unknown>,
+  sessionReq: Requirement<SessionContext<T>, Ctx>,
   csrfCookieName: string,
-): Requirement<true, unknown> {
+): Requirement<true, Ctx> {
   return wrapCsrfRequirement(sessionReq, csrfCookieName, async (request, _ctx, session) => {
     if (request.headers.get("sec-fetch-site") === "cross-site" || !originAllowed(request)) {
       return { ok: false, response: json(403, { error: "csrf_failed" }) };
@@ -74,12 +74,12 @@ function csrfRequirementFor<T>(
   });
 }
 
-export function wrapSessionRequirement<T>(
+export function wrapSessionRequirement<T, Ctx>(
   cookieName: string,
-  resolve: (request: Request, ctx: unknown) => Promise<RequirementResult<SessionContext<T>>>,
-): Requirement<SessionContext<T>, unknown> {
+  resolve: (request: Request, ctx: Readonly<Ctx>) => Promise<RequirementResult<SessionContext<T>>>,
+): Requirement<SessionContext<T>, Ctx> {
   return Object.freeze({
-    ...defineRequirement<SessionContext<T>, unknown>(
+    ...defineRequirement<SessionContext<T>, Ctx>(
       "session",
       async (request, ctx) => {
         const result = await resolve(request, ctx);
@@ -92,13 +92,13 @@ export function wrapSessionRequirement<T>(
   });
 }
 
-function sessionRequirementFor<T>(
-  readSession: (request: Request) => Promise<Session<T> | null>,
+function sessionRequirementFor<T, Ctx>(
+  readSession: (request: Request, ctx: Readonly<Ctx> | undefined) => Promise<Session<T> | null>,
   destroySessionById: (id: string) => Promise<SessionCookiePair>,
   cookieName: string,
-): Requirement<SessionContext<T>, unknown> {
-  return wrapSessionRequirement(cookieName, async (request) => {
-    const session = await readSession(request);
+): Requirement<SessionContext<T>, Ctx> {
+  return wrapSessionRequirement(cookieName, async (request, ctx) => {
+    const session = await readSession(request, ctx);
     if (session === null) {
       return { ok: false, response: json(401, { error: "unauthorized" }) };
     }
@@ -116,29 +116,32 @@ function sessionRequirementFor<T>(
   });
 }
 
-export interface SessionRequirements<T> {
-  csrfRequirement(session: Requirement<SessionContext<T>, unknown>): Requirement<true, unknown>;
-  sessionRequirement(): Requirement<SessionContext<T>, unknown>;
+export interface SessionRequirements<T, Ctx> {
+  csrfRequirement(session: Requirement<SessionContext<T>, Ctx>): Requirement<true, Ctx>;
+  sessionRequirement(): Requirement<SessionContext<T>, Ctx>;
 }
 
-type ReadSession<T> = (request: Request) => Promise<Session<T> | null>;
+type ReadSession<T, Ctx> = (
+  request: Request,
+  ctx: Readonly<Ctx> | undefined,
+) => Promise<Session<T> | null>;
 type DestroySessionById = (id: string) => Promise<SessionCookiePair>;
 type VerifyCsrfToken = (sessionId: string, token: string) => Promise<boolean>;
 
-export function createSessionRequirements<T>(args: {
+export function createSessionRequirements<T, Ctx>(args: {
   cookieName: string;
   csrfCookieName: string;
   destroySessionById: DestroySessionById;
-  readSession: ReadSession<T>;
+  readSession: ReadSession<T, Ctx>;
   verifyCsrfToken: VerifyCsrfToken;
-}): SessionRequirements<T> {
+}): SessionRequirements<T, Ctx> {
   const csrfRequirements = new WeakMap<
-    Requirement<SessionContext<T>, unknown>,
-    Requirement<true, unknown>
+    Requirement<SessionContext<T>, Ctx>,
+    Requirement<true, Ctx>
   >();
-  let sessionReq: Requirement<SessionContext<T>, unknown> | null = null;
+  let sessionReq: Requirement<SessionContext<T>, Ctx> | null = null;
   return {
-    csrfRequirement: (requiredSession): Requirement<true, unknown> => {
+    csrfRequirement: (requiredSession): Requirement<true, Ctx> => {
       let csrfReq = csrfRequirements.get(requiredSession);
       if (csrfReq === undefined) {
         csrfReq = csrfRequirementFor(args.verifyCsrfToken, requiredSession, args.csrfCookieName);
@@ -146,7 +149,7 @@ export function createSessionRequirements<T>(args: {
       }
       return csrfReq;
     },
-    sessionRequirement: (): Requirement<SessionContext<T>, unknown> => {
+    sessionRequirement: (): Requirement<SessionContext<T>, Ctx> => {
       sessionReq ??= sessionRequirementFor(
         args.readSession,
         args.destroySessionById,

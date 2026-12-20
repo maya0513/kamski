@@ -31,13 +31,13 @@ export interface SessionContext<T> extends Session<T> {
   destroy(): Promise<void>;
 }
 
-export interface SessionVersionOptions<T> {
+export interface SessionVersionOptions<T, Ctx = unknown> {
   of(data: T): number;
-  current(data: T): Promise<number>;
-  refresh(data: T): Promise<T | null>;
+  current(data: T, ctx: Readonly<Ctx>): Promise<number>;
+  refresh?(data: T, ctx: Readonly<Ctx>): Promise<T | null>;
 }
 
-export interface SessionManagerOptions<T> {
+export interface SessionManagerOptions<T, Ctx = unknown> {
   store: SessionStore<T>;
   secret: string;
   previousSecrets?: readonly string[];
@@ -48,7 +48,7 @@ export interface SessionManagerOptions<T> {
   sameSite?: SessionSameSite;
   hostPrefix?: boolean;
   slidingExpiration?: boolean | SlidingExpirationOptions | undefined;
-  version?: SessionVersionOptions<T> | undefined;
+  version?: SessionVersionOptions<T, Ctx> | undefined;
 }
 
 export interface IssuedSession<T> extends SessionCookiePair {
@@ -59,22 +59,30 @@ export type SessionGuardResult<T> =
   | { ok: true; session: Session<T> }
   | { ok: false; redirectTo: string };
 
-export interface SessionManager<T> {
+export interface SessionManager<T, Ctx = unknown, Versioned extends boolean = false> {
   createSession(data: T): Promise<IssuedSession<T>>;
-  readSession(request: Request): Promise<Session<T> | null>;
+  readSession(
+    request: Request,
+    ...ctx: Versioned extends true ? [ctx: Readonly<Ctx>] : [ctx?: Readonly<Ctx>]
+  ): Promise<Session<T> | null>;
   updateSession(id: string, data: T): Promise<void>;
   rotateSession(request: Request, data: T): Promise<IssuedSession<T>>;
   destroySession(request: Request): Promise<SessionCookiePair>;
   destroySessionById(id: string): Promise<SessionCookiePair>;
   issueCsrfToken(sessionId: string): Promise<string>;
-  requireSession(request: Request, redirectTo: string): Promise<SessionGuardResult<T>>;
-  sessionRequirement(): Requirement<SessionContext<T>, unknown>;
-  csrfRequirement(session: Requirement<SessionContext<T>, unknown>): Requirement<true, unknown>;
+  requireSession(
+    request: Request,
+    ...args: Versioned extends true
+      ? [ctx: Readonly<Ctx>, redirectTo: string]
+      : [ctx: Readonly<Ctx>, redirectTo: string] | [redirectTo: string]
+  ): Promise<SessionGuardResult<T>>;
+  sessionRequirement(): Requirement<SessionContext<T>, Ctx>;
+  csrfRequirement(session: Requirement<SessionContext<T>, Ctx>): Requirement<true, Ctx>;
 }
 
 const MAX_PREVIOUS_SECRETS = 4;
 
-function assertSessionOptions<T>(options: SessionManagerOptions<T>): void {
+function assertSessionOptions<T, Ctx>(options: SessionManagerOptions<T, Ctx>): void {
   const encoder = new TextEncoder();
   if (typeof options.secret !== "string") {
     throw new TypeError("session secret must be at least 32 bytes");
@@ -116,20 +124,24 @@ function assertSessionOptions<T>(options: SessionManagerOptions<T>): void {
   assertSessionVersion(options.version);
 }
 
-async function requireSessionWith<T>(
-  readSession: (request: Request) => Promise<Session<T> | null>,
-  request: Request,
-  redirectTo: string,
-): Promise<SessionGuardResult<T>> {
-  const session = await readSession(request);
+async function requireSessionWith<T, Ctx>(args: {
+  ctx: Readonly<Ctx> | undefined;
+  readSession: (request: Request, ctx: Readonly<Ctx> | undefined) => Promise<Session<T> | null>;
+  redirectTo: string;
+  request: Request;
+}): Promise<SessionGuardResult<T>> {
+  const session = await args.readSession(args.request, args.ctx);
   if (session !== null) {
     return { ok: true, session };
   }
-  if (!isSafeReturnPath(redirectTo)) {
-    return { ok: false, redirectTo };
+  if (!isSafeReturnPath(args.redirectTo)) {
+    return { ok: false, redirectTo: args.redirectTo };
   }
-  const url = new URL(request.url);
-  return { ok: false, redirectTo: withReturnPath(redirectTo, `${url.pathname}${url.search}`) };
+  const url = new URL(args.request.url);
+  return {
+    ok: false,
+    redirectTo: withReturnPath(args.redirectTo, `${url.pathname}${url.search}`),
+  };
 }
 
 async function destroySessionWith(args: {
@@ -173,19 +185,32 @@ function sessionTtlSeconds(
   return remainingMs <= 0 ? null : Math.min(sliding.ttlSeconds, remainingMs / 1000);
 }
 
-function createRevalidateVersion<T>(args: {
+function createRevalidateVersion<T, Ctx>(args: {
   store: SessionStore<T>;
   ttlSeconds: number | undefined;
   updateExisting(id: string, data: T, ttlSeconds: number | undefined): Promise<boolean>;
-  version: SessionVersionOptions<T> | undefined;
-}): (id: string, data: T, expiresAt: number | undefined) => Promise<T | null> {
-  return async (id, data, expiresAt) => {
-    const result = await revalidateData({ ...args, data, expiresAt, id });
+  version: SessionVersionOptions<T, Ctx> | undefined;
+}): (call: {
+  ctx: Readonly<Ctx> | undefined;
+  data: T;
+  expiresAt: number | undefined;
+  id: string;
+}) => Promise<T | null> {
+  return async (call) => {
+    const result = await revalidateData({ ...args, ...call });
     return result;
   };
 }
 
-export function createSessionManager<T>(options: SessionManagerOptions<T>): SessionManager<T> {
+export function createSessionManager<T, Ctx>(
+  options: SessionManagerOptions<T, Ctx> & { version: SessionVersionOptions<T, Ctx> },
+): SessionManager<T, Ctx, true>;
+export function createSessionManager<T, Ctx = unknown>(
+  options: SessionManagerOptions<T, Ctx> & { version?: undefined },
+): SessionManager<T, Ctx>;
+export function createSessionManager<T, Ctx = unknown>(
+  options: SessionManagerOptions<T, Ctx>,
+): SessionManager<T, Ctx, boolean> {
   assertSessionOptions(options);
   const { store } = options,
     { cookieName, csrfCookieName, sameSite, secure } = resolveSessionCookieOptions(options),
@@ -211,7 +236,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     updateExisting,
     version: options.version,
   });
-  const readSession = async (request: Request): Promise<Session<T> | null> => {
+  const readSession = async (request: Request, ctx?: Readonly<Ctx>): Promise<Session<T> | null> => {
     const id = await verifiedSessionId(request);
     if (id === null) {
       return null;
@@ -220,7 +245,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     if (entry === undefined || sessionEntryExpired(entry)) {
       return null;
     }
-    const data = await revalidateVersion(id, entry.data, entry.expiresAt);
+    const data = await revalidateVersion({ ctx, data: entry.data, expiresAt: entry.expiresAt, id });
     if (data === null) {
       return null;
     }
@@ -271,7 +296,7 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     ]);
     return { csrfSetCookie, session: { data, id }, setCookie };
   };
-  const requirements = createSessionRequirements<T>({
+  const requirements = createSessionRequirements<T, Ctx>({
     cookieName,
     csrfCookieName,
     destroySessionById,
@@ -295,9 +320,10 @@ export function createSessionManager<T>(options: SessionManagerOptions<T>): Sess
     readSession,
     requireSession: async (
       request: Request,
-      redirectTo: string,
+      ...args: [Readonly<Ctx>, string] | [string]
     ): Promise<SessionGuardResult<T>> => {
-      const result = await requireSessionWith(readSession, request, redirectTo);
+      const [ctx, redirectTo] = args.length === 1 ? [undefined, args[0]] : args;
+      const result = await requireSessionWith({ ctx, readSession, redirectTo, request });
       return result;
     },
     rotateSession: async (request: Request, data: T): Promise<IssuedSession<T>> => {

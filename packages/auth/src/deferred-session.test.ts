@@ -102,6 +102,31 @@ describe("defineDeferredSessionManager", () => {
     const destroyedById = await deferred.sessions.destroySessionById(rotated.session.id);
     expect(destroyedById.setCookie).toContain("Max-Age=0");
   });
+  it("forwards the ctx to a versioned deferred manager", async () => {
+    interface VersionedData {
+      userId: string;
+      version: number;
+    }
+    const deferred = defineDeferredSessionManager<VersionedData, { currentVersion: number }>({
+      secret,
+      store: createMemorySessionStore<VersionedData>(),
+      version: {
+        current: async (_data, ctx) => ctx.currentVersion,
+        of: (data) => data.version,
+      },
+    });
+    deferred.bind(undefined);
+    const { setCookie } = await deferred.sessions.createSession({ userId: "7", version: 1 });
+    const request = new Request("http://localhost/", {
+      headers: { cookie: setCookie.slice(0, setCookie.indexOf(";")) },
+    });
+    await expect(
+      deferred.sessions.readSession(request, { currentVersion: 1 }),
+    ).resolves.toMatchObject({ data: { userId: "7", version: 1 } });
+    const guard = await deferred.sessions.requireSession(request, { currentVersion: 1 }, "/login");
+    expect(guard.ok).toBe(true);
+    await expect(deferred.sessions.readSession(request, { currentVersion: 2 })).resolves.toBeNull();
+  });
 });
 
 describe("defineDeferredSessionStore", () => {

@@ -255,12 +255,17 @@ describe("session declarations", () => {
     for (const version of [
       { current: () => 1, refresh: async (data: unknown) => data },
       { of: () => 1, refresh: async (data: unknown) => data },
-      { current: () => 1, of: () => 1 },
+      { current: () => 1, of: () => 1, refresh: "later" },
     ]) {
       expect(() => {
         assertSessionVersion(version as never);
-      }).toThrow("session version must declare of, current, and refresh functions");
+      }).toThrow(
+        "session version must declare of and current functions, and refresh as a function when declared",
+      );
     }
+    expect(() => {
+      assertSessionVersion({ current: async () => 1, of: () => 1 });
+    }).not.toThrow();
   });
 
   it("names session option errors exactly", () => {

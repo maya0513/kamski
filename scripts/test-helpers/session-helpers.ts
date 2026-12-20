@@ -12,7 +12,7 @@ export interface SessionData {
 
 function managerWith<Endpoint>(
   deps: SessionHelperDeps<Endpoint>,
-  overrides: Partial<SessionManagerOptions<SessionData>> = {},
+  overrides: Omit<Partial<SessionManagerOptions<SessionData>>, "version"> = {},
 ): SessionManager<SessionData> {
   return deps.createSessionManager<SessionData>({
     secret: "test-secret-test-secret-test-secret",

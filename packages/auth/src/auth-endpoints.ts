@@ -158,10 +158,10 @@ export function defineLoginEndpoint<Ctx, Principal, SessionData, Output>(
 }
 
 export interface LogoutEndpointOptions<Ctx, SessionData> {
-  csrfRequirement: Requirement<true, unknown>;
+  csrfRequirement: Requirement<true, Ctx>;
   onLogout?(session: SessionContext<SessionData>, ctx: Readonly<Ctx>): Promise<void> | void;
   path?: string;
-  sessionRequirement: Requirement<SessionContext<SessionData>, unknown>;
+  sessionRequirement: Requirement<SessionContext<SessionData>, Ctx>;
 }
 
 export function defineLogoutEndpoint<Ctx, SessionData>(
@@ -188,10 +188,10 @@ export interface RoleRequirementOptions<SessionData, Role extends string> {
   roleOf(session: SessionContext<SessionData>): Role;
 }
 
-export function defineRoleRequirement<SessionData, Role extends string>(
-  sessionRequirement: Requirement<SessionContext<SessionData>, unknown>,
+export function defineRoleRequirement<SessionData, Role extends string, Ctx = unknown>(
+  sessionRequirement: Requirement<SessionContext<SessionData>, Ctx>,
   options: RoleRequirementOptions<SessionData, Role>,
-): Requirement<SessionContext<SessionData>, unknown> {
+): Requirement<SessionContext<SessionData>, Ctx> {
   const minimumRank = options.order.indexOf(options.minimum);
   if (minimumRank === -1 || new Set(options.order).size !== options.order.length) {
     throw new Error(

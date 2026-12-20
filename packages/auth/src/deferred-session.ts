@@ -11,18 +11,19 @@ import { wrapCsrfRequirement, wrapSessionRequirement } from "./session-requireme
 import type { SessionStore } from "@kamski-js/stores";
 import {
   createSessionManager,
+  type SessionManagerOptions,
+  type SessionVersionOptions,
   type SessionContext,
   type SessionManager,
-  type SessionManagerOptions,
 } from "./session.ts";
 
-export interface DeferredSessionManager<T> {
+export interface DeferredSessionManager<T, Ctx = unknown, Versioned extends boolean = false> {
   bind(env: unknown): void;
-  sessions: SessionManager<T>;
+  sessions: SessionManager<T, Ctx, Versioned>;
 }
 
-export type DeferredSessionManagerOptions<T> = Omit<
-  SessionManagerOptions<T>,
+export type DeferredSessionManagerOptions<T, Ctx = unknown> = Omit<
+  SessionManagerOptions<T, Ctx>,
   "previousSecrets" | "secret" | "store"
 > & {
   secret: SecretSpec;
@@ -71,21 +72,33 @@ export function defineDeferredSessionStore<T>(
   };
 }
 
-export function defineDeferredSessionManager<T>(
-  options: DeferredSessionManagerOptions<T>,
-): DeferredSessionManager<T> {
+export function defineDeferredSessionManager<T, Ctx>(
+  options: DeferredSessionManagerOptions<T, Ctx> & {
+    version: SessionVersionOptions<T, Ctx>;
+  },
+): DeferredSessionManager<T, Ctx, true>;
+export function defineDeferredSessionManager<T, Ctx = unknown>(
+  options: DeferredSessionManagerOptions<T, Ctx> & { version?: undefined },
+): DeferredSessionManager<T, Ctx>;
+export function defineDeferredSessionManager<T, Ctx = unknown>(
+  options: DeferredSessionManagerOptions<T, Ctx>,
+): DeferredSessionManager<T, Ctx, boolean> {
   const { secret: secretSpec, store, ...managerOptions } = options,
     { cookieName, csrfCookieName } = resolveSessionCookieOptions(managerOptions);
-  const deferred = defineDeferred<SessionManager<T>>((env) =>
-    createSessionManager<T>({
-      ...managerOptions,
-      previousSecrets: resolvePreviousSecrets(secretSpec, env),
-      secret: resolveSecret(secretSpec, env),
-      store: typeof store === "function" ? store(env) : store,
-    }),
-  );
-  const resolveManager = (): SessionManager<T> => deferred.get();
-  const sessions: SessionManager<T> = {
+  const deferred = defineDeferred<SessionManager<T, Ctx, boolean>>((env) => {
+    const { version, ...rest } = managerOptions,
+      shared = {
+        ...rest,
+        previousSecrets: resolvePreviousSecrets(secretSpec, env),
+        secret: resolveSecret(secretSpec, env),
+        store: typeof store === "function" ? store(env) : store,
+      };
+    return version === undefined
+      ? createSessionManager<T, Ctx>(shared)
+      : createSessionManager<T, Ctx>({ ...shared, version });
+  });
+  const resolveManager = (): SessionManager<T, Ctx, boolean> => deferred.get();
+  const sessions: SessionManager<T, Ctx, boolean> = {
     createSession: async (data) => {
       const result = await resolveManager().createSession(data);
       return result;
@@ -108,19 +121,25 @@ export function defineDeferredSessionManager<T>(
       const result = await resolveManager().issueCsrfToken(sessionId);
       return result;
     },
-    readSession: async (request) => {
-      const result = await resolveManager().readSession(request);
+    readSession: async (request: Request, ctx?: Readonly<Ctx>) => {
+      const result =
+        ctx === undefined
+          ? await resolveManager().readSession(request)
+          : await resolveManager().readSession(request, ctx);
       return result;
     },
-    requireSession: async (request, redirectTo) => {
-      const result = await resolveManager().requireSession(request, redirectTo);
+    requireSession: async (request, ...args) => {
+      const result =
+        args.length === 1
+          ? await resolveManager().requireSession(request, args[0])
+          : await resolveManager().requireSession(request, args[0], args[1]);
       return result;
     },
     rotateSession: async (request, data) => {
       const result = await resolveManager().rotateSession(request, data);
       return result;
     },
-    sessionRequirement: (): Requirement<SessionContext<T>, unknown> =>
+    sessionRequirement: (): Requirement<SessionContext<T>, Ctx> =>
       wrapSessionRequirement(cookieName, async (request, ctx) => {
         const requirement = resolveManager().sessionRequirement();
         const result = await requirement.resolve(request, ctx, []);
