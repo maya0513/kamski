@@ -1,5 +1,5 @@
-import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
-import { categoryTree, paginateProducts, PRODUCTS_PER_PAGE } from "../../data.ts";
+import { definePage, paginate, type PageProps, type LoadContext } from "@kamski-js/frontend";
+import { categoryTree, PRODUCTS_PER_PAGE } from "../../data.ts";
 import type { AppCtx } from "../../kamski.server.ts";
 import ProductFilter from "../../islands/ProductFilter.tsx";
 import { CategoryTree } from "../../components/CategoryTree.tsx";
@@ -7,7 +7,7 @@ import { CategoryTree } from "../../components/CategoryTree.tsx";
 export const page = definePage({
   render: "static",
   load({ ctx }: LoadContext<AppCtx>) {
-    const firstPage = paginateProducts(ctx.products, 1, PRODUCTS_PER_PAGE);
+    const firstPage = paginate(ctx.products, { page: 1, perPage: PRODUCTS_PER_PAGE });
     return {
       products: firstPage.items,
       total: firstPage.total,

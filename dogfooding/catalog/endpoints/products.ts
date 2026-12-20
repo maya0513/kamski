@@ -1,6 +1,6 @@
-import { defineEndpoint } from "@kamski-js/backend";
+import { defineEndpoint, paginate } from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
-import { filterProducts, paginateProducts, PRODUCTS_PER_PAGE } from "../data.ts";
+import { filterProducts, PRODUCTS_PER_PAGE } from "../data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 const categorySchema = v.union([
@@ -95,10 +95,9 @@ export default defineEndpoint(
   },
   (input, ctx: Readonly<AppCtx>) => {
     const filtered = filterProducts(ctx.products, input.query);
-    return paginateProducts(
-      filtered,
-      input.query.page ?? 1,
-      input.query.perPage ?? PRODUCTS_PER_PAGE,
-    );
+    return paginate(filtered, {
+      page: input.query.page ?? 1,
+      perPage: input.query.perPage ?? PRODUCTS_PER_PAGE,
+    });
   },
 );

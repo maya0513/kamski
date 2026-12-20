@@ -1,5 +1,6 @@
 import {
   definePage,
+  extraPageNumbers,
   notFound,
   type LoadContext,
   type StaticPathsContext,
@@ -14,8 +15,8 @@ export const page = definePage({
   getStaticPaths({ ctx }: StaticPathsContext<AppCtx>) {
     return sortedCategories().flatMap((entry) => {
       const { totalPages } = categoryPage(ctx.products, entry.id, 1);
-      return Array.from({ length: totalPages - 1 }, (_value, index) => ({
-        params: { page: String(index + 2), slug: entry.id },
+      return extraPageNumbers(totalPages).map((page) => ({
+        params: { page: String(page), slug: entry.id },
       }));
     });
   },

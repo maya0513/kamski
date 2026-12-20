@@ -1,3 +1,4 @@
+import { paginate, type Paginated } from "@kamski-js/core";
 import { getCollection, type Entry } from "#kamski/content";
 import type { PriceBand } from "./lib/price-bands.ts";
 
@@ -240,25 +241,8 @@ export function filterProducts(catalog: Product[], query: ProductQuery): Product
 export const PRODUCTS_PER_PAGE = 24;
 export const CATEGORY_PER_PAGE = 48;
 
-export interface ProductPage {
-  items: Product[];
-  page: number;
-  perPage: number;
-  total: number;
-  totalPages: number;
-}
-
-export function paginateProducts(catalog: Product[], page: number, perPage: number): ProductPage {
-  const start = (page - 1) * perPage;
-  return {
-    items: catalog.slice(start, start + perPage),
-    page,
-    perPage,
-    total: catalog.length,
-    totalPages: Math.ceil(catalog.length / perPage),
-  };
-}
+export type ProductPage = Paginated<Product>;
 
 export function categoryPage(catalog: Product[], slug: string, page: number): ProductPage {
-  return paginateProducts(productsInCategory(catalog, slug), page, CATEGORY_PER_PAGE);
+  return paginate(productsInCategory(catalog, slug), { page, perPage: CATEGORY_PER_PAGE });
 }

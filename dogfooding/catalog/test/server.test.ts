@@ -3,7 +3,6 @@ import {
   categoryPage,
   categoryTrail,
   categoryTree,
-  paginateProducts,
   priceBandOf,
   products as seedProducts,
   productsInCategory,
@@ -125,19 +124,14 @@ describe("variant generation", () => {
     expect(seedProducts.at(-1)?.slug).toBe("ceramic-planter-terracotta-striped-extra-large");
   });
 
-  it("paginates a catalog and a category into fixed-size pages", () => {
-    expect(paginateProducts([], 1, 24)).toEqual({
+  it("paginates a category into fixed-size pages", () => {
+    expect(categoryPage([], "tables", 1)).toEqual({
       items: [],
       page: 1,
-      perPage: 24,
+      perPage: 48,
       total: 0,
       totalPages: 0,
     });
-    const last = paginateProducts(seedProducts, 161, 24);
-    expect(last.total).toBe(3864);
-    expect(last.totalPages).toBe(161);
-    expect(last.items).toHaveLength(24);
-    expect(paginateProducts(seedProducts, 162, 24).items).toEqual([]);
     const tables = categoryPage(seedProducts, "tables", 4);
     expect(tables.total).toBe(161);
     expect(tables.totalPages).toBe(4);
