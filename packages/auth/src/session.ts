@@ -126,7 +126,7 @@ function assertSessionOptions<T, Ctx>(options: SessionManagerOptions<T, Ctx>): v
 
 async function requireSessionWith<T, Ctx>(args: {
   ctx: Readonly<Ctx> | undefined;
-  readSession: (request: Request, ctx: Readonly<Ctx> | undefined) => Promise<Session<T> | null>;
+  readSession(request: Request, ctx: Readonly<Ctx> | undefined): Promise<Session<T> | null>;
   redirectTo: string;
   request: Request;
 }): Promise<SessionGuardResult<T>> {
