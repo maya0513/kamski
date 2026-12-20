@@ -6,6 +6,7 @@ export default defineConfig({
   lang: "en",
   site: "https://corner-shop.example",
   swapNavigation: true,
+  trustedClientIpHeader: "cf-connecting-ip",
   openapi: { title: "Corner Shop API", version: "0.1.0" },
   cloudflare: {
     crons: ["* * * * *"],

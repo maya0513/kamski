@@ -20,7 +20,7 @@ export default defineEndpoint(
     path: "/api/password-reset/confirm",
     rateLimit: {
       count: "failures",
-      key: (_input, _ctx, info) => info.clientIp ?? "unknown",
+      key: "ip",
       limit: 10,
       resetOnSuccess: true,
       store: (ctx: Readonly<AppCtx>) => ctx.rateLimitStore,

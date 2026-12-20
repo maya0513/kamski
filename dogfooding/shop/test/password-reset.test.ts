@@ -25,11 +25,11 @@ async function confirmReset(
   app: TestApp,
   token: string,
   password: string,
-  clientIp?: string,
+  clientIp: string = "203.0.113.10",
 ): Promise<Response> {
   return call(app, "POST", "/api/password-reset/confirm", {
     body: { password, token },
-    ...(clientIp === undefined ? {} : { clientIp }),
+    clientIp,
   });
 }
 
@@ -187,6 +187,17 @@ describe("password reset confirm", () => {
     expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
     const other = await confirmReset(app, "bad-token", "whatever-password", "203.0.113.8");
     expect(other.status).toBe(400);
+  });
+
+  it("fails closed without a client ip instead of sharing an unknown bucket", async () => {
+    const app = makeApp();
+    await requestReset(app, "ren@corner-shop.example");
+    const token = await tokenFromOutbox(app),
+      withoutIp = await call(app, "POST", "/api/password-reset/confirm", {
+        body: { password: "new-basket-password", token },
+      });
+    expect(withoutIp.status).toBe(500);
+    expect((await confirmReset(app, token, "new-basket-password")).status).toBe(200);
   });
 
   it("lets the reset password win over the demo password env override", async () => {

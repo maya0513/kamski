@@ -41,9 +41,12 @@ export interface TestApp {
   dispatch(request: Request): Promise<Response>;
 }
 
-export function makeApp(env?: unknown): TestApp {
+export function makeApp(env?: unknown, clientIp?: string): TestApp {
   const ctx = createCtx(env);
-  const client = createTestClient(declarations, { ctx });
+  const client = createTestClient(declarations, {
+    ctx,
+    ...(clientIp === undefined ? {} : { clientIp }),
+  });
   return { client, ctx, dispatch: client.dispatch };
 }
 

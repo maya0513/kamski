@@ -65,7 +65,7 @@ describe("PasswordResetRequestForm island", () => {
 
 describe("PasswordResetConfirmForm island", () => {
   it("sets the new password and links back to sign in", async () => {
-    const app = makeApp();
+    const app = makeApp(undefined, "203.0.113.10");
     installFetch(app);
     await call(app, "POST", "/api/password-reset/request", {
       body: { email: "ren@corner-shop.example" },
@@ -90,7 +90,7 @@ describe("PasswordResetConfirmForm island", () => {
   });
 
   it("reports an invalid or expired link", async () => {
-    const app = makeApp();
+    const app = makeApp(undefined, "203.0.113.10");
     installFetch(app);
     const { container } = mount(<PasswordResetConfirmForm token="bad-token" />);
     await flush();
