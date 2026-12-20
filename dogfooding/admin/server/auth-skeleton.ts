@@ -30,11 +30,12 @@ function credentialsOfUser(ctx: Readonly<AppCtx>, userId: string): PasskeyCreden
 
 export const oauthEndpoints = defineOAuthEndpoints<AppCtx, User, SessionData>({
   exchange: async ({ code, codeVerifier, ctx, redirectUri }) => {
-    const { detail, user } = await exchangeOAuthCode(ctx.env, ctx.users, {
-      code,
-      codeVerifier,
-      redirectUri,
-    });
+    const { detail, user } = await exchangeOAuthCode(
+      ctx.env,
+      ctx.users,
+      { code, codeVerifier, redirectUri },
+      { mockState: ctx.mockOAuth },
+    );
     if (user === null) {
       recordAudit(ctx, { id: "anonymous", role: "anonymous" }, "oauth.failure", "oauth", detail);
       return null;

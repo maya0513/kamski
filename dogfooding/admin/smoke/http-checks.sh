@@ -95,9 +95,29 @@ status_is 401 /api/me -b "$JAR"
 status_is 404 /definitely-not-here
 body_has "404" /definitely-not-here
 
-status_is 302 "/api/auth/oauth?returnTo=/admin"
-header_has "provider.example/authorize" "/api/auth/oauth?returnTo=/admin"
-header_has "code_challenge_method=S256" "/api/auth/oauth?returnTo=/admin"
+OAUTH_JAR="$WORK/oauth-jar"
+OAUTH_LOCATION="$(curl -s -c "$OAUTH_JAR" -D - -o /dev/null "$BASE/api/auth/oauth?returnTo=/admin" | tr -d '\r' | sed -n 's/^[Ll]ocation: //p')"
+case "$OAUTH_LOCATION" in
+  *"/api/auth/mock/authorize?"*"code_challenge_method=S256"*)
+    report 0 "oauth authorize redirects to the mock provider with PKCE"
+    ;;
+  *)
+    report 1 "oauth authorize redirects to the mock provider with PKCE (got $OAUTH_LOCATION)"
+    ;;
+esac
+MOCK_PATH="$(echo "$OAUTH_LOCATION" | sed 's|^http://[^/]*||')"
+CALLBACK_LOCATION="$(curl -s -b "$OAUTH_JAR" -D - -o /dev/null "$BASE$MOCK_PATH" | tr -d '\r' | sed -n 's/^[Ll]ocation: //p')"
+CALLBACK_PATH="$(echo "$CALLBACK_LOCATION" | sed 's|^http://[^/]*||')"
+case "$CALLBACK_PATH" in
+  "/api/auth/oauth/callback?code="*)
+    report 0 "mock provider redirects back with an authorization code"
+    ;;
+  *)
+    report 1 "mock provider redirects back with an authorization code (got $CALLBACK_LOCATION)"
+    ;;
+esac
+header_has "location: /admin" "$CALLBACK_PATH" -b "$OAUTH_JAR" -c "$OAUTH_JAR"
+body_has '"id":"u-admin"' /api/me -b "$OAUTH_JAR"
 body_has '"rpId":"localhost"' /api/auth/passkey/authenticate/options -X POST \
   -H "content-type: application/json" -d '{}'
 body_has '"allowCredentials":[]' /api/auth/passkey/authenticate/options -X POST \

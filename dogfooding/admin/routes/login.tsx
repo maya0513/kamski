@@ -6,10 +6,12 @@ import {
 } from "@kamski-js/frontend";
 import LoginForm from "../islands/LoginForm.tsx";
 import PasskeySignIn from "../islands/PasskeySignIn.tsx";
+import type { AppCtx } from "../kamski.server.ts";
+import { oauthMode } from "../server/auth-config.ts";
 
 export const page = definePage({
-  load({ searchParams }: LoadContext) {
-    return { next: optionalReturnPath(searchParams.get("next")) };
+  load({ ctx, searchParams }: LoadContext<AppCtx>) {
+    return { next: optionalReturnPath(searchParams.get("next")), oauth: oauthMode(ctx.env) };
   },
   render: "server",
 });
@@ -28,9 +30,13 @@ export default function LoginPage(props: PageProps<typeof page>) {
         viewer@console.example (password "window-seat", viewer).
       </p>
       <LoginForm next={props.next} />
-      <p>
-        <a href={oauthHref}>Sign in with OAuth</a>
-      </p>
+      {props.oauth === "unavailable" ? null : (
+        <p>
+          <a href={oauthHref}>
+            {props.oauth === "mock" ? "Sign in with OAuth (mock provider)" : "Sign in with OAuth"}
+          </a>
+        </p>
+      )}
       <PasskeySignIn next={props.next} />
     </main>
   );

@@ -1,6 +1,13 @@
 import type { OAuthProvider, PasskeyPolicy } from "@kamski-js/auth";
 import type { User } from "./data.ts";
 import type { AppEnv } from "./env.ts";
+import {
+  createMockOAuthState,
+  MOCK_OAUTH_CLIENT_ID,
+  MOCK_OAUTH_CLIENT_SECRET,
+  mockOAuthFetch,
+  type MockOAuthState,
+} from "./mock-oauth-provider.ts";
 
 export interface OAuthSettings {
   authorizationUrl: string;
@@ -61,20 +68,48 @@ export function oauthSettings(env: AppEnv): OAuthSettings | null {
   return { authorizationUrl, clientId, clientSecret, tokenUrl, userinfoUrl };
 }
 
+export type OAuthMode = "mock" | "provider" | "unavailable";
+
+export function oauthMode(env: AppEnv): OAuthMode {
+  if (oauthSettings(env) !== null) {
+    return "provider";
+  }
+  return env.APP_ENV === "development" ? "mock" : "unavailable";
+}
+
+export function mockOAuthSettings(env: AppEnv): OAuthSettings {
+  const origin = new URL(env.ORIGIN).origin;
+  return {
+    authorizationUrl: `${origin}/api/auth/mock/authorize`,
+    clientId: MOCK_OAUTH_CLIENT_ID,
+    clientSecret: MOCK_OAUTH_CLIENT_SECRET,
+    tokenUrl: `${origin}/api/auth/mock/token`,
+    userinfoUrl: `${origin}/api/auth/mock/userinfo`,
+  };
+}
+
 export function oauthProviderFor(env: AppEnv): OAuthProvider {
   const settings = oauthSettings(env);
-  if (settings === null) {
+  if (settings !== null) {
     return {
-      authorizationUrl: "https://provider.example/authorize",
-      clientId: "admin-console",
+      authorizationUrl: settings.authorizationUrl,
+      clientId: settings.clientId,
       scopes: oauthScopes,
     };
   }
-  return {
-    authorizationUrl: settings.authorizationUrl,
-    clientId: settings.clientId,
-    scopes: oauthScopes,
-  };
+  if (env.APP_ENV === "development") {
+    const mock = mockOAuthSettings(env);
+    return {
+      authorizationUrl: mock.authorizationUrl,
+      clientId: mock.clientId,
+      scopes: oauthScopes,
+    };
+  }
+  throw new Error(
+    "OAuth sign-in is not configured: set OAUTH_AUTHORIZATION_URL, OAUTH_CLIENT_ID, " +
+      "OAUTH_CLIENT_SECRET, OAUTH_TOKEN_URL, and OAUTH_USERINFO_URL, " +
+      "or run in development to use the mock provider",
+  );
 }
 
 export function oauthRedirectUri(env: AppEnv): string {
@@ -92,19 +127,6 @@ export function passkeyPolicyFor(env: AppEnv): PasskeyPolicy & { rpName: string 
     rpId: env.PASSKEY_RP_ID ?? origin.hostname,
     rpName: "Admin Console",
   };
-}
-
-function demoExchange(env: AppEnv, users: readonly User[], code: string): OAuthExchangeResult {
-  if (env.APP_ENV !== "development") {
-    return { detail: "demo provider is disabled outside development", user: null };
-  }
-  if (code !== "demo-admin") {
-    return { detail: "demo provider rejected the code", user: null };
-  }
-  const user = users.find((entry) => entry.role === "admin") ?? null;
-  return user === null
-    ? { detail: "demo provider found no admin user", user: null }
-    : { detail: "demo provider", user };
 }
 
 function stringField(value: unknown, field: string): string | null {
@@ -168,18 +190,29 @@ async function providerExchange(
     : { detail: email, user };
 }
 
+export interface OAuthExchangeOptions {
+  fetchImpl?: FetchLike;
+  mockState?: MockOAuthState;
+}
+
 export async function exchangeOAuthCode(
   env: AppEnv,
   users: readonly User[],
   input: OAuthExchangeInput,
-  fetchImpl: FetchLike = (url, init) => fetch(url, init),
+  options: OAuthExchangeOptions = {},
 ): Promise<OAuthExchangeResult> {
   const settings = oauthSettings(env);
-  if (settings === null) {
-    return demoExchange(env, users, input.code);
+  if (settings === null && env.APP_ENV !== "development") {
+    return { detail: "oauth provider is not configured", user: null };
   }
+  const effective = settings ?? mockOAuthSettings(env),
+    fetchImpl =
+      options.fetchImpl ??
+      (settings === null
+        ? mockOAuthFetch(options.mockState ?? createMockOAuthState(), effective)
+        : (url: string, init?: RequestInit) => fetch(url, init));
   try {
-    return await providerExchange(settings, users, input, fetchImpl);
+    return await providerExchange(effective, users, input, fetchImpl);
   } catch {
     return { detail: "provider request failed", user: null };
   }

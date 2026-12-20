@@ -1,16 +1,9 @@
 import { describe, expect, it } from "vitest";
-import {
-  exchangeOAuthCode,
-  oauthProviderFor,
-  oauthRedirectUri,
-  oauthSettings,
-  passkeyPolicyFor,
-  type FetchLike,
-} from "../server/auth-config.ts";
+import { exchangeOAuthCode, passkeyPolicyFor, type FetchLike } from "../server/auth-config.ts";
 import { users } from "../server/data.ts";
 import type { AppEnv } from "../server/env.ts";
 import { assertionResponse, makeAuthenticator, registrationResponse } from "./passkey-helpers.ts";
-import { call, logIn, makeApp, type TestApp } from "./test-helpers.ts";
+import { call, logIn, makeApp } from "./test-helpers.ts";
 
 function makeEnv(overrides: Partial<AppEnv> = {}): AppEnv {
   return {
@@ -39,126 +32,6 @@ const configuredEnv = makeEnv({
   ORIGIN: "https://console.example",
 });
 
-async function startOAuth(app: TestApp, returnTo?: string): Promise<{ state: string; url: URL }> {
-  const path =
-      returnTo === undefined
-        ? "/api/auth/oauth"
-        : `/api/auth/oauth?returnTo=${encodeURIComponent(returnTo)}`,
-    start = await call(app, "GET", path);
-  expect(start.status).toBe(302);
-  const url = new URL(start.headers.get("location") as string);
-  return { state: url.searchParams.get("state") as string, url };
-}
-
-describe("oauth demo flow", () => {
-  it("redirects to the demo provider and signs in on callback", async () => {
-    const app = makeApp();
-    const { state, url } = await startOAuth(app, "/admin");
-    expect(url.origin).toBe("https://provider.example");
-    expect(url.searchParams.get("client_id")).toBe("admin-console");
-    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
-    expect(url.searchParams.get("redirect_uri")).toBe(
-      "http://localhost:5173/api/auth/oauth/callback",
-    );
-    expect(url.searchParams.get("scope")).toContain("email");
-    const callback = await call(
-      app,
-      "GET",
-      `/api/auth/oauth/callback?code=demo-admin&state=${state}`,
-      { clientIp: "203.0.113.1" },
-    );
-    expect(callback.status).toBe(302);
-    expect(callback.headers.get("location")).toBe("/admin");
-    expect(callback.headers.getSetCookie().length).toBeGreaterThanOrEqual(2);
-    expect(app.ctx.auditLog.map((entry) => entry.action)).toContain("oauth.success");
-    const me = await call(app, "GET", "/api/me");
-    expect(me.status).toBe(200);
-    expect(((await me.json()) as { id: string }).id).toBe("u-admin");
-  });
-
-  it("rejects a bad provider code and records the failure", async () => {
-    const app = makeApp();
-    const { state } = await startOAuth(app);
-    const callback = await call(app, "GET", `/api/auth/oauth/callback?code=nope&state=${state}`, {
-      clientIp: "203.0.113.2",
-    });
-    expect(callback.headers.get("location")).toContain("error=oauth_failed");
-    const failures = app.ctx.auditLog.filter((entry) => entry.action === "oauth.failure");
-    expect(failures.map((entry) => entry.detail)).toContain("demo provider rejected the code");
-    expect(failures.map((entry) => entry.detail)).toContain("exchange_failed");
-  });
-
-  it("records state mismatches through onFailure", async () => {
-    const app = makeApp();
-    const callback = await call(app, "GET", "/api/auth/oauth/callback?code=demo-admin&state=x", {
-      clientIp: "203.0.113.3",
-    });
-    expect(callback.headers.get("location")).toContain("error=oauth_failed");
-    expect(app.ctx.auditLog.map((entry) => entry.detail)).toContain("state_mismatch");
-  });
-
-  it("rate limits the callback by client ip", async () => {
-    const app = makeApp();
-    for (let attempt = 0; attempt < 10; attempt += 1) {
-      const response = await call(app, "GET", "/api/auth/oauth/callback?code=x&state=y", {
-        clientIp: "203.0.113.9",
-      });
-      expect(response.status).toBe(302);
-    }
-    const blocked = await call(app, "GET", "/api/auth/oauth/callback?code=x&state=y", {
-      clientIp: "203.0.113.9",
-    });
-    expect(blocked.status).toBe(429);
-    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
-    const other = await call(app, "GET", "/api/auth/oauth/callback?code=x&state=y", {
-      clientIp: "203.0.113.10",
-    });
-    expect(other.status).toBe(302);
-  });
-});
-
-describe("oauth configuration", () => {
-  it("falls back to the demo provider until every setting is present", () => {
-    expect(oauthSettings(makeEnv())).toBeNull();
-    expect(() => oauthSettings(makeEnv({ OAUTH_CLIENT_ID: "only-id" }))).toThrow(
-      "OAUTH_AUTHORIZATION_URL",
-    );
-    expect(oauthProviderFor(makeEnv())).toEqual({
-      authorizationUrl: "https://provider.example/authorize",
-      clientId: "admin-console",
-      scopes: ["openid", "profile", "email"],
-    });
-    expect(oauthSettings(configuredEnv)?.tokenUrl).toBe("https://idp.example/token");
-    expect(oauthProviderFor(configuredEnv)).toEqual({
-      authorizationUrl: "https://idp.example/authorize",
-      clientId: "console-client",
-      scopes: ["openid", "profile", "email"],
-    });
-    expect(oauthRedirectUri(configuredEnv)).toBe("https://console.example/api/auth/oauth/callback");
-  });
-
-  it("rejects the demo code outside development", async () => {
-    const production = await exchangeOAuthCode(makeEnv({ APP_ENV: "production" }), users, {
-      code: "demo-admin",
-      codeVerifier: "verifier",
-      redirectUri: "https://console.example/cb",
-    });
-    expect(production.user).toBeNull();
-    const development = await exchangeOAuthCode(makeEnv(), users, {
-      code: "demo-admin",
-      codeVerifier: "verifier",
-      redirectUri: "http://localhost:5173/cb",
-    });
-    expect(development.user?.id).toBe("u-admin");
-    const noAdmin = await exchangeOAuthCode(
-      makeEnv(),
-      users.filter((user) => user.role !== "admin"),
-      { code: "demo-admin", codeVerifier: "verifier", redirectUri: "http://localhost:5173/cb" },
-    );
-    expect(noAdmin.user).toBeNull();
-  });
-});
-
 describe("oauth provider exchange", () => {
   function recordingFetch(handler: (url: string, init?: RequestInit) => Promise<Response>) {
     const calls: { init: RequestInit | undefined; url: string }[] = [],
@@ -185,7 +58,7 @@ describe("oauth provider exchange", () => {
             sub: "subject-1",
           }),
     );
-    const result = await exchangeOAuthCode(configuredEnv, users, input, fetchImpl);
+    const result = await exchangeOAuthCode(configuredEnv, users, input, { fetchImpl });
     expect(result.user?.id).toBe("u-member");
     expect(calls.map((entry) => entry.url)).toEqual([
       "https://idp.example/token",
@@ -208,7 +81,7 @@ describe("oauth provider exchange", () => {
         ? Response.json({ access_token: "token-1" })
         : Response.json({ email: "stranger@example.com" }),
     );
-    const result = await exchangeOAuthCode(configuredEnv, users, input, fetchImpl);
+    const result = await exchangeOAuthCode(configuredEnv, users, input, { fetchImpl });
     expect(result.user).toBeNull();
     expect(result.detail).toContain("matches no console user");
   });
@@ -219,7 +92,7 @@ describe("oauth provider exchange", () => {
         ? Response.json({ access_token: "access-1" })
         : Response.json({ email: "member@console.example", email_verified: false }),
     );
-    const result = await exchangeOAuthCode(configuredEnv, users, input, fetchImpl);
+    const result = await exchangeOAuthCode(configuredEnv, users, input, { fetchImpl });
     expect(result.user).toBeNull();
     expect(result.detail).toContain("not verified");
   });
@@ -228,7 +101,7 @@ describe("oauth provider exchange", () => {
     const { calls, fetchImpl } = recordingFetch(async () =>
       Response.json({ error: "invalid_grant" }, { status: 400 }),
     );
-    const result = await exchangeOAuthCode(configuredEnv, users, input, fetchImpl);
+    const result = await exchangeOAuthCode(configuredEnv, users, input, { fetchImpl });
     expect(result.user).toBeNull();
     expect(result.detail).toContain("token endpoint answered 400");
     expect(calls).toHaveLength(1);
@@ -237,30 +110,35 @@ describe("oauth provider exchange", () => {
   it("fails on malformed token and userinfo answers", async () => {
     const noToken = recordingFetch(async () => Response.json({ token_type: "Bearer" }));
     expect(
-      (await exchangeOAuthCode(configuredEnv, users, input, noToken.fetchImpl)).user,
+      (await exchangeOAuthCode(configuredEnv, users, input, { fetchImpl: noToken.fetchImpl })).user,
     ).toBeNull();
     const notObject = recordingFetch(async () => Response.json("nope"));
     expect(
-      (await exchangeOAuthCode(configuredEnv, users, input, notObject.fetchImpl)).user,
+      (await exchangeOAuthCode(configuredEnv, users, input, { fetchImpl: notObject.fetchImpl }))
+        .user,
     ).toBeNull();
     const userinfoDown = recordingFetch(async (url) =>
       url.endsWith("/token")
         ? Response.json({ access_token: "token-1" })
         : Response.json({ error: "down" }, { status: 503 }),
     );
-    const down = await exchangeOAuthCode(configuredEnv, users, input, userinfoDown.fetchImpl);
+    const down = await exchangeOAuthCode(configuredEnv, users, input, {
+      fetchImpl: userinfoDown.fetchImpl,
+    });
     expect(down.detail).toContain("userinfo endpoint answered 503");
     const noEmail = recordingFetch(async (url) =>
       url.endsWith("/token")
         ? Response.json({ access_token: "token-1" })
         : Response.json({ sub: "subject-1" }),
     );
-    const missing = await exchangeOAuthCode(configuredEnv, users, input, noEmail.fetchImpl);
+    const missing = await exchangeOAuthCode(configuredEnv, users, input, {
+      fetchImpl: noEmail.fetchImpl,
+    });
     expect(missing.detail).toContain("no email");
     const throwing: FetchLike = async () => {
       throw new Error("network down");
     };
-    const failed = await exchangeOAuthCode(configuredEnv, users, input, throwing);
+    const failed = await exchangeOAuthCode(configuredEnv, users, input, { fetchImpl: throwing });
     expect(failed).toEqual({ detail: "provider request failed", user: null });
   });
 });

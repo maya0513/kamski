@@ -7,6 +7,7 @@ import adminInvalidate from "../endpoints/admin-invalidate.ts";
 import adminAudit from "../endpoints/admin-audit.ts";
 import adminAuditExport from "../endpoints/admin-audit-export.ts";
 import adminJobs from "../endpoints/admin-jobs.ts";
+import mockOauthAuthorize from "../endpoints/mock-oauth-authorize.ts";
 import oauthAuthorize from "../endpoints/oauth-authorize.ts";
 import oauthCallback from "../endpoints/oauth-callback.ts";
 import passkeyAuthenticateOptions from "../endpoints/passkey-authenticate-options.ts";
@@ -45,6 +46,7 @@ const declarations = [
   adminJobs,
   oauthAuthorize,
   oauthCallback,
+  mockOauthAuthorize,
   passkeyRegisterOptions,
   passkeyRegisterVerify,
   passkeyAuthenticateOptions,
