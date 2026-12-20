@@ -29,8 +29,8 @@ describe("createApiClient form controls", () => {
   it("returns field bindings built from the route's declared body fields", () => {
     const controls = makeFormClient().form("POST /api/upload");
     expect(controls.fields).toEqual({
-      photo: { errorFor: "photo", name: "photo" },
-      tags: { errorFor: "tags", name: "tags" },
+      photo: { errorFor: "photo", name: "photo", type: "text" },
+      tags: { errorFor: "tags", name: "tags", type: "text" },
     });
   });
 

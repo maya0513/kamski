@@ -70,6 +70,7 @@ describe("server client entry", () => {
       errorFor: "password",
       kind: "password",
       name: "password",
+      type: "text",
     });
     const cleanup = form.bind(null, {
       onError: vi.fn(),

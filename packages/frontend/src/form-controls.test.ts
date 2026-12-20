@@ -70,8 +70,8 @@ describe("createFormControls", () => {
   it("exposes field bindings named by the declaration", () => {
     const controls = createFormControls({ photo: { required: true }, title: { required: true } });
     expect(controls.fields).toEqual({
-      photo: { errorFor: "photo", name: "photo" },
-      title: { errorFor: "title", name: "title" },
+      photo: { errorFor: "photo", name: "photo", type: "text" },
+      title: { errorFor: "title", name: "title", type: "text" },
     });
   });
 
@@ -137,8 +137,8 @@ describe("createFormControls", () => {
       title: { kind: "string", required: true },
     });
     expect(controls.fields).toEqual({
-      len: { errorFor: "len", kind: "coerce-number", name: "len" },
-      title: { errorFor: "title", kind: "string", name: "title" },
+      len: { errorFor: "len", kind: "coerce-number", name: "len", type: "text" },
+      title: { errorFor: "title", kind: "string", name: "title", type: "text" },
     });
   });
 

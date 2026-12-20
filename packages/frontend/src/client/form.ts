@@ -29,11 +29,11 @@ function displayFieldOf(issue: ValidationIssue): string {
   return last === undefined ? "" : String(last);
 }
 
-export interface FormFieldBinding {
+export interface FormFieldBinding<Type extends "email" | "text" = "email" | "text"> {
   readonly name: string;
   readonly errorFor: string;
   readonly kind?: string;
-  readonly type?: "email";
+  readonly type: Type;
 }
 
 export type FormFields<Values> = Readonly<Record<keyof Values & string, FormFieldBinding>>;
@@ -338,7 +338,7 @@ export function createFormControls<Values>(
         errorFor: name,
         ...(field.kind === undefined ? {} : { kind: field.kind }),
         name,
-        ...(field.format === "email" ? { type: "email" as const } : {}),
+        type: field.format === "email" ? "email" : "text",
       };
     }
   }

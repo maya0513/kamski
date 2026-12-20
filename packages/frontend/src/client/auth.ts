@@ -1,7 +1,7 @@
 import { isSafeReturnPath } from "@kamski-js/core";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { clearCsrfToken, readCsrfToken } from "./api-client.ts";
-import type { FormControls, FormFields } from "./form.ts";
+import type { FormControls, FormFieldBinding, FormFields } from "./form.ts";
 import { navigate } from "./navigation.ts";
 
 export interface SignInFormMessages<Output> {
@@ -20,7 +20,8 @@ export interface SignInFormOptions<Output> {
 }
 
 export interface SignInForm<Values> {
-  fields: FormFields<Values>;
+  fields: FormFields<Values> &
+    ("email" extends keyof Values ? { readonly email: FormFieldBinding<"email"> } : unknown);
   formRef: { current: HTMLFormElement | null };
   message: string;
   signedIn: boolean;
@@ -85,7 +86,7 @@ export function useSignInForm<Values, Output>(
     }
   };
   return {
-    fields: form.fields,
+    fields: form.fields as SignInForm<Values>["fields"],
     formRef,
     message,
     signedIn,

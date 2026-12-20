@@ -36,7 +36,7 @@ function formControls<Values>(route: ApiRouteData): FormControls<Values> {
         errorFor: name,
         ...(field.kind === undefined ? {} : { kind: field.kind }),
         name,
-        ...(field.format === "email" ? { type: "email" as const } : {}),
+        type: field.format === "email" ? "email" : "text",
       };
     }
   }
@@ -85,7 +85,7 @@ export function useSignInForm<Values, Output>(
   const [signedIn] = useState(false);
   const [signingOut] = useState(false);
   return {
-    fields: form.fields,
+    fields: form.fields as SignInForm<Values>["fields"],
     formRef,
     message,
     signedIn,

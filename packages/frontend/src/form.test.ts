@@ -40,7 +40,7 @@ describe("form binding", () => {
       name: "email",
       type: "email",
     });
-    expect(form.fields.name.type).toBeUndefined();
+    expect(form.fields.name.type).toBe("text");
   });
 
   it("collects values (first wins) and reports success", async () => {
