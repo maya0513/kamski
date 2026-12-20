@@ -2,7 +2,8 @@ import { v } from "@kamski-js/validation";
 import { defineCollection, defineCollections, reference } from "@kamski-js/content";
 
 export default defineCollections({
-  categories: defineCollection({ runtime: "server",
+  categories: defineCollection({
+    runtime: "server",
     type: "data",
     dir: "content/categories",
     schema: v.object({
@@ -12,7 +13,8 @@ export default defineCollections({
       position: v.number({ int: true, min: 1 }),
     }),
   }),
-  products: defineCollection({ runtime: "server",
+  products: defineCollection({
+    runtime: "server",
     type: "data",
     dir: "content/products",
     schema: v.object({

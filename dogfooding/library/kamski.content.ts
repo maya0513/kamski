@@ -2,7 +2,8 @@ import { v } from "@kamski-js/validation";
 import { defineCollection, defineCollections, reference } from "@kamski-js/content";
 
 export default defineCollections({
-  authors: defineCollection({ runtime: "server",
+  authors: defineCollection({
+    runtime: "server",
     dir: "content/authors",
     schema: v.object({
       bio: v.string(),
@@ -12,7 +13,8 @@ export default defineCollections({
     }),
     type: "data",
   }),
-  books: defineCollection({ runtime: "server",
+  books: defineCollection({
+    runtime: "server",
     dir: "content/books",
     schema: v.object({
       author: reference("authors"),
@@ -29,7 +31,8 @@ export default defineCollections({
     }),
     type: "data",
   }),
-  categories: defineCollection({ runtime: "server",
+  categories: defineCollection({
+    runtime: "server",
     dir: "content/categories",
     schema: v.object({
       description: v.string(),
@@ -39,7 +42,8 @@ export default defineCollections({
     }),
     type: "data",
   }),
-  series: defineCollection({ runtime: "server",
+  series: defineCollection({
+    runtime: "server",
     dir: "content/series",
     schema: v.object({
       author: reference("authors"),
