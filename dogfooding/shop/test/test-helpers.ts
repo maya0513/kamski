@@ -3,6 +3,8 @@ import {
   type TestClient,
   type TestRequestOptions,
 } from "@kamski-js/backend/testing";
+import type { ServerContext } from "@kamski-js/frontend";
+import config from "../kamski.config.ts";
 import { createCtx, type AppCtx } from "../kamski.server.ts";
 import adminInvalidate from "../endpoints/admin-invalidate.ts";
 import cartQuote from "../endpoints/cart-quote.ts";
@@ -41,8 +43,12 @@ export interface TestApp {
   dispatch(request: Request): Promise<Response>;
 }
 
-export function makeApp(env?: unknown, clientIp?: string): TestApp {
-  const ctx = createCtx(env);
+export function makeApp(
+  env?: unknown,
+  clientIp?: string,
+  server: ServerContext = { site: config.site },
+): TestApp {
+  const ctx = createCtx(env, server);
   const client = createTestClient(declarations, {
     ctx,
     ...(clientIp === undefined ? {} : { clientIp }),

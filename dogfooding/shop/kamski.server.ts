@@ -1,4 +1,4 @@
-import { defineServer, mutable } from "@kamski-js/frontend";
+import { defineServer, mutable, type ServerContext } from "@kamski-js/frontend";
 import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
 import { type SessionManager } from "@kamski-js/auth";
 import { type JobQueue } from "@kamski-js/backend";
@@ -21,11 +21,12 @@ export interface AppCtx {
   products: Product[];
   sendMail: SendMail;
   sessions: SessionManager<SessionData>;
+  site: string | undefined;
   users: User[];
   verifyPassword(user: User | undefined, password: string): Promise<boolean>;
 }
 
-export function createCtx(env?: unknown): AppCtx {
+export function createCtx(env?: unknown, server?: ServerContext): AppCtx {
   bindSessionEnv(env);
   bindJobEnv(env);
   const db = createShopDb(env);
@@ -45,6 +46,7 @@ export function createCtx(env?: unknown): AppCtx {
     products: mutable(products.map((product) => ({ ...product }))),
     sendMail: unconfiguredMailSender,
     sessions,
+    site: server?.site,
     users: ctxUsers,
     verifyPassword: async (user, password) => {
       if (user !== undefined) {

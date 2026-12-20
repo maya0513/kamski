@@ -27,6 +27,7 @@ export default defineEndpoint(
         enqueueMailDrain: async () => {
           await ctx.jobQueue.enqueue("deliverMail");
         },
+        site: ctx.site,
         users: ctx.users,
       },
       input.body.email,

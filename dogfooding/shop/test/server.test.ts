@@ -36,6 +36,11 @@ describe("createCtx", () => {
     const other = createCtx();
     expect(other.products[0]?.stock).toBe(14);
   });
+
+  it("carries the site the framework resolved from the config declaration", () => {
+    expect(createCtx(undefined, { site: config.site }).site).toBe("https://corner-shop.example");
+    expect(createCtx().site).toBeUndefined();
+  });
 });
 
 describe("storage declarations", () => {

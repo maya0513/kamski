@@ -1,10 +1,10 @@
+import { absoluteSiteUrl } from "@kamski-js/backend";
 import type { User } from "./data.ts";
 import { hashPassword } from "./passwords.ts";
 import type { ShopDb } from "./shop-db-core.ts";
 
 export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 
-const SITE_ORIGIN = "https://corner-shop.example";
 
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -30,6 +30,7 @@ export async function hashResetToken(token: string): Promise<string> {
 export interface PasswordResetDeps {
   db: ShopDb;
   enqueueMailDrain(): Promise<void>;
+  site: string | undefined;
   users: readonly User[];
 }
 
@@ -44,7 +45,7 @@ export async function requestPasswordReset(
     return;
   }
   const token = newResetToken();
-  const link = `${SITE_ORIGIN}/reset-password?token=${token}`;
+  const link = absoluteSiteUrl(deps.site, `/reset-password?token=${token}`);
   await deps.db.issuePasswordReset({
     body: [
       `Hello ${user.name},`,

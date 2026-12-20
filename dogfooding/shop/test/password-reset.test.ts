@@ -52,6 +52,13 @@ describe("password reset request", () => {
     expect(await unknown.ctx.db.listOutbox()).toEqual([]);
   });
 
+  it("fails instead of mailing a relative reset link when no site is declared", async () => {
+    const app = makeApp(undefined, undefined, { site: undefined });
+    const response = await requestReset(app, "ren@corner-shop.example");
+    expect(response.status).toBe(500);
+    expect(await app.ctx.db.listOutbox()).toEqual([]);
+  });
+
   it("matches the account email regardless of case and surrounding space", async () => {
     const app = makeApp();
     const response = await requestReset(app, " Ren@Corner-Shop.example ");
