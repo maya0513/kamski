@@ -11,6 +11,7 @@ export function workerEntrySource(args: {
   feedPaths?: string[] | undefined;
   ogImageFontsBase64?: readonly string[] | undefined;
   staticHeaderRules?: readonly StaticHeaderRule[] | undefined;
+  stylesheets?: readonly string[] | undefined;
 }): string {
   const ogImage =
     args.ogImageFontsBase64 === undefined
@@ -35,6 +36,9 @@ export function workerEntrySource(args: {
     ...(args.staticHeaderRules === undefined || args.staticHeaderRules.length === 0
       ? []
       : [`  staticHeaderRules: ${JSON.stringify(args.staticHeaderRules)},`]),
+    ...(args.stylesheets === undefined || args.stylesheets.length === 0
+      ? []
+      : [`  stylesheets: ${JSON.stringify(args.stylesheets)},`]),
     ...(args.ogImageFontsBase64 === undefined
       ? []
       : [

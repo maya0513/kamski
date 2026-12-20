@@ -14,6 +14,7 @@ export interface LoadedBuiltApp {
   hasError: boolean;
   hasNotfound: boolean;
   staticHeaderRules: StaticHeaderRule[];
+  stylesheets: string[];
 }
 
 export async function loadBuiltApp(root: string): Promise<LoadedBuiltApp> {

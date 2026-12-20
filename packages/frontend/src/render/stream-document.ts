@@ -8,6 +8,7 @@ export interface StreamDocumentOptions {
   csp?: string | undefined;
   lang: string;
   loaderSrc: string;
+  stylesheets?: readonly string[] | undefined;
   navigation: NavigationKind;
   scriptNonce?: string | undefined;
   alternates?: readonly { locale: string; href: string }[] | undefined;
@@ -36,6 +37,7 @@ export async function streamDocumentResponse(
       ...(options.defaultAlternateHref === undefined
         ? {}
         : { defaultAlternateHref: options.defaultAlternateHref }),
+      ...(options.stylesheets === undefined ? {} : { stylesheets: options.stylesheets }),
     }),
     tailFor = (islands: IslandInstance[]): string =>
       documentTail({

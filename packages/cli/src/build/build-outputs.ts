@@ -87,6 +87,7 @@ export async function writeRenderedPages(args: {
   publicFiles: readonly string[];
   root: string;
   loaderSrc: string | undefined;
+  stylesheets?: readonly string[] | undefined;
   written: string[];
 }): Promise<void> {
   const renderer = await loadOgImageRenderer(args.root, args.config);
@@ -107,6 +108,7 @@ export async function writeRenderedPages(args: {
           ...(args.config.site === undefined ? {} : { site: args.config.site }),
           ...(args.config.pwa === undefined ? {} : { pwa: args.config.pwa }),
           ...(args.loaderSrc === undefined ? {} : { loaderSrc: args.loaderSrc }),
+          ...(args.stylesheets === undefined ? {} : { stylesheets: args.stylesheets }),
           ...navigationSpread({
             islandCount: route.page.islands.length,
             loaderSrc: args.loaderSrc,

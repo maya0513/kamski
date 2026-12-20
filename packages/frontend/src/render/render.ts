@@ -40,6 +40,7 @@ export interface DocumentOptions {
   lang?: string;
   page: RenderedPage;
   loaderSrc?: string;
+  stylesheets?: readonly string[] | undefined;
   navigationSrc?: string | undefined;
   clientPage?: boolean | undefined;
   meta?: PageMeta | undefined;
@@ -71,6 +72,9 @@ export function documentHead(options: Omit<DocumentOptions, "page">): string {
     head +=
       '<link rel="manifest" href="/manifest.webmanifest">\n' +
       `<meta name="theme-color" content="${escapeAttr(options.pwa.themeColor)}">\n`;
+  }
+  for (const stylesheet of options.stylesheets ?? []) {
+    head += `<link rel="stylesheet" href="${escapeAttr(stylesheet)}">\n`;
   }
   for (const alternate of options.alternates ?? []) {
     head += `<link rel="alternate" hreflang="${escapeAttr(alternate.locale)}" href="${escapeAttr(alternate.href)}">\n`;

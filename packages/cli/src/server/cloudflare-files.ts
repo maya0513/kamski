@@ -127,6 +127,7 @@ export async function writeCloudflareOutput(args: {
   userHeadersSource?: string | null | undefined;
   workersBundle?: boolean;
   assetsSourceDir?: string | undefined;
+  stylesheets?: readonly string[] | undefined;
 }): Promise<void> {
   const dir = join(args.workDir, "internal", "cloudflare");
   await mkdir(dir, { recursive: true });
@@ -150,6 +151,7 @@ export async function writeCloudflareOutput(args: {
         args.userHeadersSource === undefined || args.userHeadersSource === null
           ? []
           : parseHeadersFile(args.userHeadersSource),
+      stylesheets: args.stylesheets,
     }),
     declaration = cloudflareWorkerDeclaration({
       d1Bindings: args.config.cloudflare?.d1Bindings,

@@ -30,6 +30,7 @@ export async function builtAppRoot(
       { detach: [], headers: [["Cache-Control", "public, max-age=3600"]], pattern: "/hello.txt" },
       { detach: ["X-Frame-Options"], headers: [["X-Static-Page", "yes"]], pattern: "/*.html" },
     ],
+    stylesheets: ["/assets/client.css"],
   });
   const serverDir = join(root, ".kamski", "internal", "server");
   await mkdir(serverDir, { recursive: true });
@@ -104,7 +105,8 @@ describe("built app loading", () => {
         hasNotfound: false,
         pages: [],
         staticHeaderRules: [],
-        version: 2,
+        stylesheets: [],
+        version: 3,
       }),
     );
     await expect(readBuildManifest(root)).rejects.toThrow("malformed");
@@ -130,7 +132,8 @@ describe("built app loading", () => {
           hasNotfound: false,
           pages: [],
           staticHeaderRules: malformedRules[index],
-          version: 2,
+          stylesheets: [],
+          version: 3,
         }),
       );
       await expect(readBuildManifest(root)).rejects.toThrow("malformed");
@@ -146,7 +149,8 @@ describe("built app loading", () => {
         hasNotfound: false,
         pages: [],
         staticHeaderRules: [],
-        version: 2,
+        stylesheets: [],
+        version: 3,
       }),
     );
     await expect(readBuildManifest(root)).rejects.toThrow(
@@ -167,7 +171,9 @@ describe("built app loading", () => {
       });
       expect(await ip.text()).toBe("127.0.0.1");
       const page = await fetch(`http://127.0.0.1:${server.port}/live`);
-      expect(await page.text()).toContain("<main>live</main>");
+      const pageHtml = await page.text();
+      expect(pageHtml).toContain("<main>live</main>");
+      expect(pageHtml).toContain('<link rel="stylesheet" href="/assets/client.css">');
       const statik = await fetch(`http://127.0.0.1:${server.port}/hello.txt`);
       expect(await statik.text()).toBe("static hello");
       expect(statik.headers.get("cache-control")).toBe("public, max-age=3600");
@@ -205,6 +211,7 @@ describe("built app loading", () => {
       hasNotfound: false,
       pages: [],
       staticHeaderRules: [],
+      stylesheets: [],
     });
     await expect(loadBuiltApp(root)).rejects.toThrow("entry-server.js is missing");
   });

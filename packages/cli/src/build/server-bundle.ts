@@ -70,8 +70,10 @@ export async function buildServerBundle(args: {
   const built = await viteBuild({
     ...baseViteOptions(args.root, args.alias),
     build: {
+      cssCodeSplit: false,
       emptyOutDir: args.emptyOutDir ?? true,
       outDir: args.outDir,
+      ssrEmitAssets: true,
       rolldownOptions: {
         treeshake: { moduleSideEffects: frameworkModuleSideEffects(args.alias) },
       },
@@ -87,18 +89,22 @@ export async function buildServerBundle(args: {
 export async function buildServerBundles(args: {
   alias: FrameworkAlias[];
   frameworkInternal: string;
+  loadPlugins?: (() => Promise<Plugin[]>) | undefined;
   root: string;
   serverEntry: string;
   variantPairs: readonly WorkersVariantPair[];
   workDir: string;
-}): Promise<{ usedModules: Set<string>; workersBundle: boolean }> {
+}): Promise<{ cssFiles: string[]; usedModules: Set<string>; workersBundle: boolean }> {
   const usedModules = new Set<string>(),
     serverDir = join(args.workDir, "internal", "server"),
     mainBundleFiles = await buildServerBundle({
       alias: args.alias,
       entry: args.serverEntry,
       outDir: serverDir,
-      plugins: [moduleRecorderPlugin(usedModules)],
+      plugins: [
+        moduleRecorderPlugin(usedModules),
+        ...(args.loadPlugins === undefined ? [] : await args.loadPlugins()),
+      ],
       root: args.root,
     });
   const workersBundleFiles =
@@ -111,7 +117,10 @@ export async function buildServerBundles(args: {
               emptyOutDir,
               entry,
               outDir: serverDir,
-              plugins,
+              plugins: [
+                ...plugins,
+                ...(args.loadPlugins === undefined ? [] : await args.loadPlugins()),
+              ],
               root: args.root,
             });
             return files;
@@ -129,5 +138,8 @@ export async function buildServerBundles(args: {
     bundleDir: serverDir,
     files: workersBundleFiles ?? mainBundleFiles,
   });
-  return { usedModules, workersBundle: workersBundleFiles !== null };
+  const cssFiles = [...mainBundleFiles, ...(workersBundleFiles ?? [])]
+    .filter((file) => file.endsWith(".css"))
+    .map((file) => join(serverDir, file));
+  return { cssFiles, usedModules, workersBundle: workersBundleFiles !== null };
 }

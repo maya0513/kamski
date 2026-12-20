@@ -12,9 +12,10 @@ export interface BuildManifest {
   hasError: boolean;
   hasNotfound: boolean;
   staticHeaderRules: StaticHeaderRule[];
+  stylesheets: string[];
 }
 
-const BUILD_MANIFEST_VERSION = 2;
+const BUILD_MANIFEST_VERSION = 3;
 
 export function buildManifestPath(root: string): string {
   return join(root, ".kamski", "internal", "build-manifest.json");
@@ -85,13 +86,14 @@ export async function readBuildManifest(root: string): Promise<BuildManifest> {
   if (!isRecord(parsed) || parsed.version !== BUILD_MANIFEST_VERSION) {
     throw unusableBuildOutput(root, "build-manifest.json has an unsupported version");
   }
-  const { feedPaths, hasError, hasNotfound, pages, staticHeaderRules } = parsed;
+  const { feedPaths, hasError, hasNotfound, pages, staticHeaderRules, stylesheets } = parsed;
   if (
     !isRecord(parsed.config) ||
     !isStringArray(feedPaths) ||
     !isStringArray(pages) ||
     typeof hasError !== "boolean" ||
     typeof hasNotfound !== "boolean" ||
+    !isStringArray(stylesheets) ||
     !isStaticHeaderRules(staticHeaderRules)
   ) {
     throw unusableBuildOutput(root, "build-manifest.json is malformed");
@@ -103,5 +105,6 @@ export async function readBuildManifest(root: string): Promise<BuildManifest> {
     hasNotfound,
     pages,
     staticHeaderRules,
+    stylesheets,
   };
 }

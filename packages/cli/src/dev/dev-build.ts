@@ -27,6 +27,8 @@ import { sitemapPlanForConfig, type SitemapRoute } from "../build/sitemap.ts";
 import { localizePath } from "@kamski-js/i18n";
 import { errorMessage } from "@kamski-js/core/internal";
 import { buildServerBundle, writeServerEntryTypes } from "../build/server-bundle.ts";
+import { mergeStylesheets } from "../build/stylesheets.ts";
+import { assertVitePluginDeclarationUnchanged, vitePluginLoader } from "../build/vite-plugins.ts";
 
 import type { DevContext, DevState } from "./dev-context.ts";
 
@@ -59,6 +61,35 @@ function devSitemapPaths(args: {
     declarations: args.mod.pageDeclarations,
     routes,
   }).paths;
+}
+
+async function devPluginOutputs(args: {
+  alias: Parameters<typeof collectAppPluginOutputs>[0]["alias"];
+  concretePages: string[];
+  config: KamskiConfig;
+  ctx: DevContext;
+  feedOutputs: FeedOutput[];
+  manifest: RouteManifest;
+  mod: ServerEntryModule;
+}): Promise<{ path: string; content: string }[]> {
+  const { alias, concretePages, config, ctx, feedOutputs, manifest, mod } = args;
+  if (!hasBuildPlugins(config)) {
+    return [];
+  }
+  return collectAppPluginOutputs({
+    alias,
+    cacheBust: String(ctx.stamp),
+    config,
+    endpoints: mod.endpointList,
+    feeds: feedOutputs.map((feed) => feed.path),
+    health: mod.health,
+    pages: concretePages,
+    publicFiles: await scanFiles(join(ctx.root, config.publicDir)),
+    reservedPages: [...concretePages, ...manifest.routes.map((route) => route.pattern)],
+    root: ctx.root,
+    workDir: ctx.workDir,
+    writtenPaths: [],
+  });
 }
 
 export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
@@ -95,12 +126,24 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       console.warn(note);
     }
     ctx.contentDirs = contentDirs;
-    await buildServerBundle({
-      alias: serverAlias,
-      entry: serverEntry,
-      outDir: join(ctx.workDir, "internal", "server"),
-      root: ctx.root,
-    });
+    assertVitePluginDeclarationUnchanged(ctx.vitePluginKey, config);
+    const loadPlugins = vitePluginLoader({
+        alias,
+        config,
+        root: ctx.root,
+        workDir: ctx.workDir,
+      }),
+      clientPlugins = await loadPlugins(),
+      serverBundleFiles = await buildServerBundle({
+        alias: serverAlias,
+        entry: serverEntry,
+        outDir: join(ctx.workDir, "internal", "server"),
+        plugins: await loadPlugins(),
+        root: ctx.root,
+      }),
+      serverCssFiles = serverBundleFiles
+        .filter((file) => file.endsWith(".css"))
+        .map((file) => join(ctx.workDir, "internal", "server", file));
     await writeServerEntryTypes({
       frameworkInternal: framework.internal,
       serverDir: join(ctx.workDir, "internal", "server"),
@@ -145,7 +188,7 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
       routesAbs: join(ctx.root, config.routesDir),
       workDir: ctx.workDir,
     });
-    const [[feedOutputs, staticPaths]] = await Promise.all([
+    const [[feedOutputs, staticPaths], clientCssFiles] = await Promise.all([
       (async (): Promise<[FeedOutput[], Record<string, ExpandedPath[]>]> => {
         const paths = await mod.enumerateStaticPaths(config);
         return [await mod.renderFeeds(config), paths];
@@ -157,35 +200,35 @@ export async function buildPass(ctx: DevContext, notify = true): Promise<void> {
         frameworkClient: framework.client,
         minify: false,
         outDir: ctx.assetsDir,
+        plugins: clientPlugins,
         root: ctx.root,
       }),
     ]);
     const concretePages = devSitemapPaths({ config, manifest, mod, staticPaths }),
-      pluginOutputs = hasBuildPlugins(config)
-        ? await collectAppPluginOutputs({
-            alias,
-            cacheBust: String(ctx.stamp),
-            config,
-            endpoints: mod.endpointList,
-            feeds: feedOutputs.map((feed) => feed.path),
-            health: mod.health,
-            pages: concretePages,
-            publicFiles: await scanFiles(join(ctx.root, config.publicDir)),
-            reservedPages: [...concretePages, ...manifest.routes.map((route) => route.pattern)],
-            root: ctx.root,
-            workDir: ctx.workDir,
-            writtenPaths: [],
-          })
-        : [];
-    const state: DevState = {
-      config,
-      feeds: new Map(feedOutputs.map((feed) => [feed.path, feed.xml])),
-      pluginOutputs: new Map(pluginOutputs.map((output) => [output.path, output.content])),
-      hasError: manifest.errorFile !== null,
-      hasNotfound: manifest.notfoundFile !== null,
-      module: mod,
-      pages: createRouter(manifest.routes.map((r) => ({ pattern: r.pattern, value: r.pattern }))),
-    };
+      pluginOutputs = await devPluginOutputs({
+        alias,
+        concretePages,
+        config,
+        ctx,
+        feedOutputs,
+        manifest,
+        mod,
+      });
+    const hasStylesheet = await mergeStylesheets({
+        remove: clientCssFiles,
+        sources: [...serverCssFiles, ...clientCssFiles],
+        target: join(ctx.assetsDir, "client.css"),
+      }),
+      state: DevState = {
+        config,
+        feeds: new Map(feedOutputs.map((feed) => [feed.path, feed.xml])),
+        pluginOutputs: new Map(pluginOutputs.map((output) => [output.path, output.content])),
+        hasError: manifest.errorFile !== null,
+        hasNotfound: manifest.notfoundFile !== null,
+        module: mod,
+        pages: createRouter(manifest.routes.map((r) => ({ pattern: r.pattern, value: r.pattern }))),
+        stylesheets: hasStylesheet ? ["/assets/client.css"] : [],
+      };
     ctx.status = { state };
     if (notify) {
       broadcastReload(ctx);

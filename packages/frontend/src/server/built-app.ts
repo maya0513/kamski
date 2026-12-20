@@ -9,7 +9,7 @@ export interface BuiltRuntimeApp {
 }
 
 export async function buildRuntimeApp(root: string): Promise<BuiltRuntimeApp> {
-  const { config, entry, feedPaths, hasError, hasNotfound, pages, staticHeaderRules } =
+  const { config, entry, feedPaths, hasError, hasNotfound, pages, staticHeaderRules, stylesheets } =
     await loadBuiltApp(root);
   const ogImageRenderer = await loadOgImageRenderer(root, config);
   return {
@@ -23,6 +23,7 @@ export async function buildRuntimeApp(root: string): Promise<BuiltRuntimeApp> {
       hasNotfound,
       pages,
       staticHeaderRules,
+      stylesheets,
     }),
   };
 }

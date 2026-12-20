@@ -6,6 +6,7 @@ import {
   type PluginBuildOutput,
   type PluginOptions,
   type PluginServerContribution,
+  type PluginVitePlugin,
 } from "./plugin.ts";
 import { applyMiddleware, type Middleware } from "./routing/middleware.ts";
 
@@ -230,4 +231,42 @@ export function composePluginMiddleware(
     const response = await run(chain);
     return response;
   };
+}
+
+function isVitePlugin(value: unknown): value is PluginVitePlugin {
+  return isRecord(value) && typeof value.name === "string" && value.name.length > 0;
+}
+
+export async function resolveVitePlugin(
+  pluginName: string,
+  value: unknown,
+  options: PluginOptions | undefined,
+): Promise<PluginVitePlugin[]> {
+  let contribution: unknown = value;
+  if (isPluginFactory(value)) {
+    try {
+      contribution = await value(options);
+    } catch (error) {
+      throw new Error(
+        `kamski plugin: plugin "${pluginName}" vite module failed: ${errorMessage(error)}`,
+        {
+          cause: error,
+        },
+      );
+    }
+  }
+  const plugins = Array.isArray(contribution) ? contribution : [contribution];
+  if (plugins.length === 0) {
+    throw new Error(
+      `kamski plugin: plugin "${pluginName}" vite module must provide at least one Vite plugin`,
+    );
+  }
+  return plugins.map((plugin) => {
+    if (!isVitePlugin(plugin)) {
+      throw new TypeError(
+        `kamski plugin: plugin "${pluginName}" vite module must export a Vite plugin object with a name, an array of them, or a factory returning one`,
+      );
+    }
+    return plugin;
+  });
 }

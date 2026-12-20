@@ -5,11 +5,14 @@ import {
   assertServerPluginContribution,
   resolveBuildPlugin,
   resolveServerPlugin,
+  resolveVitePlugin,
 } from "./plugin-contribution.ts";
+import { documentHead } from "./render/render.ts";
 import {
   defineBuildPlugin,
   definePlugin,
   defineServerPlugin,
+  defineVitePlugin,
   validatePluginDeclaration,
   validatePlugins,
 } from "./plugin.ts";
@@ -321,5 +324,55 @@ describe("server plugin contributions", () => {
         undefined,
       ),
     ).toThrow('plugin "x" server module failed: boom');
+  });
+});
+
+describe("vite plugin realm", () => {
+  it("accepts a vite-only declaration and resolves plugin objects and factories", async () => {
+    expect(
+      definePlugin({ name: "css", vite: { export: "cssPlugin", module: "./lib/css.ts" } }),
+    ).toEqual({ name: "css", vite: { export: "cssPlugin", module: "./lib/css.ts" } });
+    const plugin = { name: "css" };
+    expect(defineVitePlugin(plugin)).toBe(plugin);
+    const factory = defineVitePlugin(async (options) => [
+      { name: "css", options },
+      { name: "css-extra" },
+    ]);
+    await expect(resolveVitePlugin("css", plugin, undefined)).resolves.toEqual([plugin]);
+    await expect(resolveVitePlugin("css", factory, { on: true })).resolves.toEqual([
+      { name: "css", options: { on: true } },
+      { name: "css-extra" },
+    ]);
+  });
+
+  it("rejects vite contributions outside the declared shape", async () => {
+    await expect(resolveVitePlugin("css", [], undefined)).rejects.toThrow(
+      "at least one Vite plugin",
+    );
+    await expect(resolveVitePlugin("css", null, undefined)).rejects.toThrow(
+      "must export a Vite plugin object with a name",
+    );
+    await expect(resolveVitePlugin("css", { name: "" }, undefined)).rejects.toThrow(
+      "must export a Vite plugin object with a name",
+    );
+    await expect(
+      resolveVitePlugin(
+        "css",
+        () => {
+          throw new Error("boom");
+        },
+        undefined,
+      ),
+    ).rejects.toThrow('plugin "css" vite module failed: boom');
+  });
+
+  it("links collected stylesheets in the document head", () => {
+    const head = documentHead({
+      stylesheets: ["/assets/client.css", "/assets/extra.css?a=1&b=2"],
+      title: "styled",
+    });
+    expect(head).toContain('<link rel="stylesheet" href="/assets/client.css">');
+    expect(head).toContain('<link rel="stylesheet" href="/assets/extra.css?a=1&amp;b=2">');
+    expect(documentHead({ title: "plain" })).not.toContain('rel="stylesheet"');
   });
 });

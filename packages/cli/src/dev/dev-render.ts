@@ -44,6 +44,7 @@ function devPageOptions(
     pathname,
     dev: true,
     loaderSrc,
+    stylesheets: state.stylesheets,
     transformHtml: (html: string, nonce: string | undefined): string =>
       html.replace("</body>", `${devScripts(nonce)}</body>`),
   };

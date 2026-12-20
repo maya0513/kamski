@@ -22,6 +22,8 @@ import {
 import { unusedVariantNotes } from "./workers-variants.ts";
 import { buildServerBundles } from "./server-bundle.ts";
 import { sitemapPlanForConfig, type SitemapPlan } from "./sitemap.ts";
+import { collectBuildStylesheets } from "./stylesheets.ts";
+import { vitePluginLoader } from "./vite-plugins.ts";
 import { writeAppPluginOutputs } from "./plugin-outputs.ts";
 
 import type { FrameworkAlias } from "./framework-paths.ts";
@@ -85,6 +87,7 @@ async function writeRenderedAndPublic(args: {
   publicFiles: string[];
   root: string;
   routes: readonly RenderedRoute[];
+  stylesheets: readonly string[];
   userHeadersSource: string | null;
   written: string[];
 }): Promise<void> {
@@ -95,6 +98,7 @@ async function writeRenderedAndPublic(args: {
     publicFiles: args.publicFiles,
     root: args.root,
     routes: args.routes,
+    stylesheets: args.stylesheets,
     written: args.written,
   });
   await Promise.all([
@@ -202,6 +206,7 @@ async function writeCloudflareAndManifest(args: {
   hasError: boolean;
   hasNotfound: boolean;
   stash: string | null;
+  stylesheets: readonly string[];
   userHeadersSource: string | null;
   workersBundle: boolean;
 }): Promise<void> {
@@ -214,6 +219,7 @@ async function writeCloudflareAndManifest(args: {
     pages: args.pagePatterns,
     root: args.root,
     stash: args.stash,
+    stylesheets: args.stylesheets,
     userHeadersSource: args.userHeadersSource,
     workDir: args.workDir,
     workersBundle: args.workersBundle,
@@ -225,6 +231,7 @@ async function writeCloudflareAndManifest(args: {
     hasNotfound: args.hasNotfound,
     pages: args.pagePatterns,
     staticHeaderRules: parseHeadersFile(args.userHeadersSource ?? ""),
+    stylesheets: [...args.stylesheets],
   });
 }
 
@@ -254,18 +261,22 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     serverEntry,
     variantPairs,
   } = prepared;
-  const outDir = join(root, config.outDir);
-  const [{ usedModules, workersBundle }, publicFiles] = await Promise.all([
-    buildServerBundles({
-      alias: prepared.serverAlias,
-      frameworkInternal: framework.internal,
-      root,
-      serverEntry,
-      variantPairs,
-      workDir,
-    }),
-    scanFiles(join(root, config.publicDir)),
-  ]);
+  const outDir = join(root, config.outDir),
+    loadPlugins = vitePluginLoader({ alias, config, root, workDir });
+  const [{ cssFiles: serverCssFiles, usedModules, workersBundle }, publicFiles] = await Promise.all(
+    [
+      buildServerBundles({
+        alias: prepared.serverAlias,
+        frameworkInternal: framework.internal,
+        loadPlugins,
+        root,
+        serverEntry,
+        variantPairs,
+        workDir,
+      }),
+      scanFiles(join(root, config.publicDir)),
+    ],
+  );
   const serverModuleImport: unknown = await import(
     pathToFileURL(join(workDir, "internal", "server", "entry-server.js")).href
   );
@@ -287,7 +298,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       pageMessages: prepared.pageMessages,
       pages: manifest.routes,
     });
-  const [{ routes, skipped, notes, feedOutputs }, loaderSrc] = await Promise.all([
+  const [{ routes, skipped, notes, feedOutputs }, clientLoader] = await Promise.all([
     renderPagesAndFeeds(serverModule, config),
     buildClientLoader({
       alias,
@@ -295,6 +306,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
       frameworkClient: framework.client,
       islandFiles: clientFiles,
       islandsAbs,
+      loadPlugins,
       loader: plan.loader,
       outDir,
       pageFiles: plan.pageFiles,
@@ -305,6 +317,16 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     }),
   ]);
   notes.push(...prepareNotes, ...unusedVariantNotes(variantPairs, usedModules));
+  const stylesheets = await collectBuildStylesheets({
+      clientCssFiles: clientLoader.cssFiles,
+      outDir,
+      outDirName: config.outDir,
+      publicFiles,
+      root,
+      serverCssFiles,
+      written,
+    }),
+    { loaderSrc } = clientLoader;
   await writeRenderedAndPublic({
     config,
     loaderSrc,
@@ -312,6 +334,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     publicFiles,
     root,
     routes,
+    stylesheets,
     userHeadersSource,
     written,
   });
@@ -346,6 +369,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     pagePatterns,
     root,
     stash: cloudflareStash,
+    stylesheets,
     userHeadersSource,
     workDir,
     workersBundle,

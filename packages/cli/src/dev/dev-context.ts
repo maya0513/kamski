@@ -29,6 +29,7 @@ export interface DevState {
   hasError: boolean;
   feeds: ReadonlyMap<string, string>;
   pluginOutputs?: ReadonlyMap<string, string> | undefined;
+  stylesheets: readonly string[];
 }
 
 export interface DevContext {
@@ -44,5 +45,6 @@ export interface DevContext {
   workersVariants: number;
   contentDirs: string[];
   pageCacheGeneration: string;
+  vitePluginKey?: string | undefined;
   stats: DevServerStats;
 }

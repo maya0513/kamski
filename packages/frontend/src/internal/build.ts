@@ -93,6 +93,7 @@ export {
   composePluginMiddleware,
   resolveBuildPlugin,
   resolveServerPlugin,
+  resolveVitePlugin,
 } from "../plugin-contribution.ts";
 export type {
   PluginBuildContext,
@@ -102,4 +103,5 @@ export type {
   PluginModuleRef,
   PluginOptions,
   PluginServerContribution,
+  PluginVitePlugin,
 } from "../plugin.ts";

@@ -124,6 +124,7 @@ export async function startFakeServer(
     pages: createRouter(
       (options.pages ?? ["/live"]).map((pattern) => ({ pattern, value: pattern })),
     ),
+    stylesheets: [],
   };
   const workDir = join(root, ".kamski");
   const ctx = fakeDevContext(root, {

@@ -167,6 +167,7 @@ async function builtRoot(entryLines: string[]): Promise<string> {
     hasNotfound: false,
     pages: [],
     staticHeaderRules: [],
+    stylesheets: [],
   });
   const serverDir = join(root, ".kamski", "internal", "server");
   await mkdir(serverDir, { recursive: true });

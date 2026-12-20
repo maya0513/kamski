@@ -20,7 +20,19 @@ export interface PluginDeclaration {
   name: string;
   build?: PluginModuleRef | undefined;
   server?: PluginModuleRef | undefined;
+  vite?: PluginModuleRef | undefined;
 }
+
+export interface PluginVitePlugin {
+  name: string;
+  [key: string]: unknown;
+}
+
+export type PluginViteContribution = PluginVitePlugin | readonly PluginVitePlugin[];
+
+export type PluginVitePluginFactory<Options = PluginOptions> = (
+  options: Options,
+) => PluginViteContribution | Promise<PluginViteContribution>;
 
 export interface PluginBuildContext {
   title: string;
@@ -188,7 +200,7 @@ export function validatePluginDeclaration(
   if (!isRecord(value)) {
     throw new TypeError("kamski plugin: a plugin declaration must be an object");
   }
-  assertPluginKnownKeys("plugin declaration", value, ["name", "build", "server"]);
+  assertPluginKnownKeys("plugin declaration", value, ["name", "build", "server", "vite"]);
   if (typeof value.name !== "string") {
     throw new TypeError(
       `kamski plugin: name must be a lowercase slug such as "robots" or "@acme/robots"`,
@@ -199,9 +211,9 @@ export function validatePluginDeclaration(
       `kamski plugin: name must be a lowercase slug such as "robots" or "@acme/robots"`,
     );
   }
-  if (value.build === undefined && value.server === undefined) {
+  if (value.build === undefined && value.server === undefined && value.vite === undefined) {
     throw new Error(
-      `kamski plugin: plugin "${value.name}" declares neither a build module nor a server module: declare at least one realm, build or server`,
+      `kamski plugin: plugin "${value.name}" declares neither a build module, a server module, nor a vite module: declare at least one realm, build, server, or vite`,
     );
   }
   const declaration: PluginDeclaration = { name: value.name };
@@ -218,6 +230,9 @@ export function validatePluginDeclaration(
       value.server,
       reservedDirs,
     );
+  }
+  if (value.vite !== undefined) {
+    declaration.vite = validateModuleRef(`plugin "${value.name}" vite`, value.vite, reservedDirs);
   }
   return declaration;
 }
@@ -268,5 +283,9 @@ export function defineServerPlugin<Ctx = unknown>(
 export function defineServerPlugin<Options = PluginOptions, Ctx = unknown>(
   plugin: PluginServerPlugin<Options, Ctx>,
 ): PluginServerPlugin<Options, Ctx> {
+  return plugin;
+}
+
+export function defineVitePlugin<Plugin>(plugin: Plugin): Plugin {
   return plugin;
 }

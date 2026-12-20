@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { Plugin } from "vite";
 import {
   clientPageSlug,
   clientRouteTable,
@@ -172,8 +173,9 @@ export async function bundleClientAssets(args: {
   alias: FrameworkAlias[];
   minify: boolean;
   boundary: ClientBoundaryOptions;
+  plugins?: Plugin[] | undefined;
   written?: string[] | undefined;
-}): Promise<void> {
+}): Promise<string[]> {
   const { build: viteBuild } = await loadVite();
   const clientAlias = [
       {
@@ -189,11 +191,16 @@ export async function bundleClientAssets(args: {
     clientBuild = (await viteBuild({
       ...baseViteOptions(args.root, clientAlias),
       envPrefix: [],
-      plugins: [clientBoundaryPlugin(clientBoundaryOptions(args.boundary, args.alias))],
+      plugins: [
+        clientBoundaryPlugin(clientBoundaryOptions(args.boundary, args.alias)),
+        ...(args.plugins ?? []),
+      ],
       build: {
         outDir: args.outDir,
         emptyOutDir: true,
+        cssCodeSplit: false,
         lib: {
+          cssFileName: "client",
           entry: {
             client: args.entries.loaderEntry,
             ...args.entries.islandInputs,
@@ -214,13 +221,13 @@ export async function bundleClientAssets(args: {
         },
       },
     })) as ViteBuildOutput[];
+  const outputFiles = clientBuild.flatMap((built) =>
+    built.output.map((item) => join(args.outDir, item.fileName)),
+  );
   if (args.written !== undefined) {
-    recordWritten(
-      args.written,
-      args.root,
-      clientBuild.flatMap((built) => built.output.map((item) => join(args.outDir, item.fileName))),
-    );
+    recordWritten(args.written, args.root, outputFiles);
   }
+  return outputFiles.filter((file) => file.endsWith(".css"));
 }
 
 export function clientIslandFiles(
@@ -252,13 +259,14 @@ export async function buildClientLoader(args: {
   written: string[];
   loader: LoaderEntryOptions;
   boundary: ClientBoundaryOptions;
-}): Promise<string | undefined> {
+  loadPlugins?: (() => Promise<Plugin[]>) | undefined;
+}): Promise<{ cssFiles: string[]; loaderSrc: string | undefined }> {
   if (
     args.islandFiles.length === 0 &&
     args.pageFiles.length === 0 &&
     args.loader.routes === undefined
   ) {
-    return undefined;
+    return { cssFiles: [], loaderSrc: undefined };
   }
   const entries = await writeClientEntries({
     frameworkClient: args.frameworkClient,
@@ -269,15 +277,16 @@ export async function buildClientLoader(args: {
     routesAbs: args.routesAbs,
     workDir: args.workDir,
   });
-  await bundleClientAssets({
+  const cssFiles = await bundleClientAssets({
     alias: args.alias,
     boundary: args.boundary,
     entries,
     frameworkClient: args.frameworkClient,
     minify: true,
     outDir: join(args.outDir, "assets"),
+    plugins: args.loadPlugins === undefined ? [] : await args.loadPlugins(),
     root: args.root,
     written: args.written,
   });
-  return "/assets/client.js";
+  return { cssFiles, loaderSrc: "/assets/client.js" };
 }

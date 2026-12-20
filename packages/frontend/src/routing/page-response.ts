@@ -12,6 +12,7 @@ export interface PageResponseOptions {
   config: KamskiConfig;
   dev?: boolean | undefined;
   loaderSrc: string;
+  stylesheets?: readonly string[] | undefined;
   transformHtml?: ((html: string, nonce: string | undefined) => string) | undefined;
   pathname?: string | undefined;
 }
@@ -59,6 +60,7 @@ function documentResponse(
       ...alternateHrefs(rendered.alternates, config.site, config.i18n?.defaultLocale),
       lang: rendered.locale ?? config.lang,
       loaderSrc,
+      ...(options.stylesheets === undefined ? {} : { stylesheets: options.stylesheets }),
       meta: rendered.meta,
       pathname: options.pathname,
       site: config.site,
@@ -167,6 +169,7 @@ export function outcomeToResponse(
       csp: contentSecurityPolicy(config.csp, nonce, { dev: options.dev }),
       lang: outcome.stream.locale ?? config.lang,
       loaderSrc,
+      ...(options.stylesheets === undefined ? {} : { stylesheets: options.stylesheets }),
       navigation: navigationOf(config, outcome.stream.navigation),
       pathname: options.pathname,
       scriptNonce: nonce,

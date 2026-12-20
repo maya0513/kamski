@@ -184,6 +184,7 @@ export {
   defineBuildPlugin,
   definePlugin,
   defineServerPlugin,
+  defineVitePlugin,
   type PluginBuildContext,
   type PluginBuildContribution,
   type PluginBuildOutput,
@@ -193,4 +194,7 @@ export {
   type PluginOptions,
   type PluginServerContribution,
   type PluginServerPlugin,
+  type PluginViteContribution,
+  type PluginVitePlugin,
+  type PluginVitePluginFactory,
 } from "./plugin.ts";
