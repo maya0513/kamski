@@ -27,6 +27,11 @@ import CartPage from "../routes/cart.tsx";
 import HomePage, { page as pageDeclaration28 } from "../routes/index.tsx";
 const homeLoad = pageDeclaration28.load as NonNullable<typeof pageDeclaration28.load>;
 import LoginPage, { page as loginDeclaration } from "../routes/login.tsx";
+import ForgotPasswordPage from "../routes/forgot-password.tsx";
+import ResetPasswordPage, { page as resetPasswordDeclaration } from "../routes/reset-password.tsx";
+const resetPasswordLoad = resetPasswordDeclaration.load as NonNullable<
+  typeof resetPasswordDeclaration.load
+>;
 const loginLoad = loginDeclaration.load as NonNullable<typeof loginDeclaration.load>;
 import NoticePage, { page as pageDeclaration29 } from "../routes/notice.tsx";
 const noticeCache = pageDeclaration29.cache as NonNullable<typeof pageDeclaration29.cache>;
@@ -101,9 +106,33 @@ describe("shell pages", () => {
         ),
       ).next,
     ).toBeUndefined();
+    const loginHtml = renderPage(
+      <LoginPage {...loginProps} locale="en" params={{}} pathname="/login" />,
+    );
+    expect(loginHtml).toContain("Demo accounts");
+    expect(loginHtml).toContain("/forgot-password");
+  });
+
+  it("renders the password reset pages with and without a token", () => {
+    expect(renderPage(<ForgotPasswordPage />)).toContain("Forgot your password?");
+    const withToken = loadProps(
+      resetPasswordLoad(
+        loadContext(createCtx(), { searchParams: new URLSearchParams("token=abc123") }),
+      ),
+    );
+    expect(withToken.token).toBe("abc123");
     expect(
-      renderPage(<LoginPage {...loginProps} locale="en" params={{}} pathname="/login" />),
-    ).toContain("Demo accounts");
+      renderPage(
+        <ResetPasswordPage {...withToken} locale="en" params={{}} pathname="/reset-password" />,
+      ),
+    ).toContain("Choose a new password");
+    const withoutToken = loadProps(resetPasswordLoad(loadContext(createCtx())));
+    expect(withoutToken.token).toBe("");
+    expect(
+      renderPage(
+        <ResetPasswordPage {...withoutToken} locale="en" params={{}} pathname="/reset-password" />,
+      ),
+    ).toContain("Request a new link");
   });
 
   it("renders the custom error pages and the layout", () => {

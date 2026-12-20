@@ -48,3 +48,9 @@ curl -s --max-time 15 -b "$JAR" "$BASE/api/orders/order-1" | grep -qF '"id":"ord
 report $? "order history survives the restart in D1"
 curl -s --max-time 15 "$BASE/products/canvas-tote" | grep -qF "13 available"
 report $? "stock survives the restart in D1"
+curl -s --max-time 15 -X POST -H "content-type: application/json" \
+  -d '{"email":"ren@corner-shop.example"}' "$BASE/api/password-reset/request" | grep -qF '"ok":true'
+report $? "password reset request is accepted and queued for mail delivery"
+curl -s --max-time 15 -X POST -H "content-type: application/json" \
+  -d '{"email":"nobody@corner-shop.example"}' "$BASE/api/password-reset/request" | grep -qF '"ok":true'
+report $? "password reset request answers the same for an unknown email"

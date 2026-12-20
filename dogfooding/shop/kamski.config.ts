@@ -7,5 +7,10 @@ export default defineConfig({
   site: "https://corner-shop.example",
   swapNavigation: true,
   openapi: { title: "Corner Shop API", version: "0.1.0" },
-  cloudflare: { d1Bindings: ["DB"], kvBindings: ["PAGE_CACHE"] },
+  cloudflare: {
+    crons: ["* * * * *"],
+    d1Bindings: ["DB"],
+    kvBindings: ["PAGE_CACHE"],
+    queueBindings: ["JOBS"],
+  },
 });

@@ -22,6 +22,9 @@ export default function LoginPage(props: PageProps<typeof page>) {
         administrator) and ren@corner-shop.example (password "basket", member).
       </p>
       <LoginForm next={props.next} />
+      <p>
+        <a href="/forgot-password">Forgot your password?</a>
+      </p>
     </main>
   );
 }

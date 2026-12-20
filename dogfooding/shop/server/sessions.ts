@@ -2,14 +2,10 @@ import { defineDeferredSessionManager } from "@kamski-js/auth";
 import { type SessionStore } from "@kamski-js/stores";
 import { createSqliteSessionStore } from "@kamski-js/stores/sqlite";
 import { join } from "node:path";
-import type { Role } from "./data.ts";
 import { sessionSecretSpec } from "./secrets.ts";
+import { sessionVersion, type SessionData } from "./session-version.ts";
 
-export interface SessionData {
-  name: string;
-  role: Role;
-  userId: string;
-}
+export type { SessionData } from "./session-version.ts";
 
 const dbPath = join(process.cwd(), ".data", "corner-shop.db");
 
@@ -23,6 +19,7 @@ const deferredSessions = defineDeferredSessionManager<SessionData>({
   slidingExpiration: { maxLifetimeSeconds: 86_400 },
   store: sessionStore,
   ttlSeconds: 3600,
+  version: sessionVersion,
 });
 
 export const sessions = deferredSessions.sessions;

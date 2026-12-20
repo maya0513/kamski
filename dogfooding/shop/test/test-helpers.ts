@@ -15,6 +15,9 @@ import coupons from "../endpoints/coupons.ts";
 import orderCancel from "../endpoints/order-cancel.ts";
 import orderDetail from "../endpoints/order-detail.ts";
 import orders from "../endpoints/orders.ts";
+import passwordResetConfirm from "../endpoints/password-reset-confirm.ts";
+import passwordResetRequest from "../endpoints/password-reset-request.ts";
+import { INITIAL_AUTH_VERSION, sessionDataFor } from "../server/session-version.ts";
 
 const declarations = [
   health,
@@ -28,6 +31,8 @@ const declarations = [
   orderCancel,
   checkout,
   adminInvalidate,
+  passwordResetRequest,
+  passwordResetConfirm,
 ];
 
 export interface TestApp {
@@ -36,8 +41,8 @@ export interface TestApp {
   dispatch(request: Request): Promise<Response>;
 }
 
-export function makeApp(): TestApp {
-  const ctx = createCtx();
+export function makeApp(env?: unknown): TestApp {
+  const ctx = createCtx(env);
   const client = createTestClient(declarations, { ctx });
   return { client, ctx, dispatch: client.dispatch };
 }
@@ -82,11 +87,10 @@ export async function directSession(app: TestApp, email: string): Promise<Logged
   if (user === undefined) {
     throw new Error(`unknown seed user ${email}`);
   }
-  const { csrfSetCookie, setCookie } = await app.ctx.sessions.createSession({
-    name: user.name,
-    role: user.role,
-    userId: user.id,
-  });
+  const credential = await app.ctx.db.credentialFor(user.id);
+  const { csrfSetCookie, setCookie } = await app.ctx.sessions.createSession(
+    sessionDataFor(user, credential?.authVersion ?? INITIAL_AUTH_VERSION),
+  );
   return {
     cookie: setCookie.split(";")[0] as string,
     csrf: (csrfSetCookie.split(";")[0] as string).slice("kamski_csrf=".length),

@@ -2,14 +2,10 @@ import { createD1SessionStore } from "@kamski-js/stores/d1";
 import { defineDeferredSessionManager, defineDeferredSessionStore } from "@kamski-js/auth";
 import { d1Binding } from "@kamski-js/backend";
 import { type SessionStore } from "@kamski-js/stores";
-import type { Role } from "./data.ts";
 import { sessionSecretSpec } from "./secrets.ts";
+import { sessionVersion, type SessionData } from "./session-version.ts";
 
-export interface SessionData {
-  name: string;
-  role: Role;
-  userId: string;
-}
+export type { SessionData } from "./session-version.ts";
 
 const deferredStore = defineDeferredSessionStore<SessionData>((env) => {
   return createD1SessionStore<SessionData>(d1Binding(env, "DB"));
@@ -23,6 +19,7 @@ const deferredSessions = defineDeferredSessionManager<SessionData>({
   slidingExpiration: { maxLifetimeSeconds: 86_400 },
   store: sessionStore,
   ttlSeconds: 3600,
+  version: sessionVersion,
 });
 
 export const sessions = deferredSessions.sessions;

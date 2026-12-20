@@ -63,3 +63,11 @@ AFTER_RESTART="$(curl -s "$BASE/notice" | grep -o "Notice counter: [0-9]*" | gre
 report $? "page cache survives the restart without re-running load ($SECOND = $AFTER_RESTART)"
 status_is 200 /api/logout -b "$JAR" -c "$JAR" -X POST -H "x-csrf-token: $CSRF"
 status_is 401 /api/me -b "$JAR"
+body_has "Forgot your password?" /forgot-password
+body_has "Request a new link" /reset-password
+body_has '"ok":true' /api/password-reset/request -X POST -H "content-type: application/json" \
+  -d '{"email":"ren@corner-shop.example"}'
+body_has '"ok":true' /api/password-reset/request -X POST -H "content-type: application/json" \
+  -d '{"email":"nobody@corner-shop.example"}'
+status_is 400 /api/password-reset/confirm -X POST -H "content-type: application/json" \
+  -d '{"token":"no-such-token","password":"whatever-password"}'

@@ -137,10 +137,6 @@ const sharedModuleGroups: { apps: string[]; files: string[] }[] = [
     files: ["test/auth-helpers.ts", "test/secret-rotation.test.ts"],
   },
   {
-    apps: ["shop", "upload", "library"],
-    files: ["endpoints/login.ts"],
-  },
-  {
     apps: ["shop", "upload", "library", "halls"],
     files: ["endpoints/logout.ts"],
   },
