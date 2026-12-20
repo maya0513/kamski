@@ -101,6 +101,40 @@ export function createCtx(_env: unknown, server?: ServerContext): AppCtx {
 
 When the backend is used on its own, the same declaration is resolved where the ctx is built: `resolveSite({ site, siteOverrideEnv }, env)` from `@kamski-js/backend` returns the base URL, and `absoluteSiteUrl` joins paths onto it the same way.
 
+## Background jobs
+
+Each job declares a payload schema and a handler. A job without a payload declares `v.null()`, and `null` is the payload on every transport. The schema describes the wire payload itself, so transform schemas such as `v.coerce` are rejected: the payload is validated when it is enqueued, when a schedule is declared, and again before the handler runs. A payload that fails validation at run time is a deterministic error: it is not retried, and goes to the dead letters on the memory queue or to `onError` on a Cloudflare queue. Payloads cross a queue as JSON within a 131072 byte message limit on both transports, so a payload is null, a boolean, a finite number, a string, an array, or a plain object made of those. Class instances, `Date`, `Map`, file values, circular references, and `undefined` fields are rejected at enqueue time; pass an identifier and load the data in the handler instead. Enqueueing snapshots the payload, so later mutation does not reach the handler.
+
+```ts
+import { defineJobs } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
+
+export const jobs = defineJobs({
+  jobs: {
+    sendNotice: {
+      handler: async (ctx: AppCtx, payload) => {
+        await ctx.sendNotice(payload.noticeId);
+      },
+      idempotency: {
+        onPayloadMismatch: "reject",
+        retainCompletedMs: 86_400_000,
+        retainPendingMs: 3_600_000,
+        scope: "job",
+      },
+      payload: v.object({ noticeId: v.string({ minLength: 1 }) }),
+    },
+    tick: { handler: async (ctx: AppCtx) => ctx.tick(), payload: v.null() },
+  },
+  schedules: [{ cron: "0 * * * *", job: "tick", payload: null }],
+});
+```
+
+The producer is built from the same declaration, `createQueueProducer(binding, jobs)` on Cloudflare or `createMemoryJobQueue({ ctx, jobs })` in memory, so an undeclared job name or an invalid payload is rejected before anything is sent. Each queue declares its delay policy as `queue.delayPolicy`: the memory queue takes exact millisecond delays up to 2147483647, and a Cloudflare queue rounds delays up to whole seconds and accepts at most 43200000. The enqueue result reports the `effectiveDelayMs` after rounding.
+
+`id` is a correlation id only: it may repeat, and it never deduplicates. Deduplication is declared per job as `idempotency`, and enqueueing such a job must supply `idempotencyKey`, the basis on which duplicates are dropped; supplying a key to a job that does not declare idempotency is rejected. The declaration states the whole policy: `scope` is `"job"` when the same key on different jobs is distinct, or `"queue"` when the key is shared across jobs; `retainPendingMs` is how long the claim is held while the job is pending, running, or waiting to retry; `retainCompletedMs` is how long it is held after success, with `0` releasing it at completion; and a dead-lettered job releases its key at once so it can be enqueued again. `onPayloadMismatch` decides what a reused key with a different payload does: `"reject"` refuses the enqueue, and `"duplicate"` drops it. The result is discriminated: `{ kind: "enqueued", id, effectiveDelayMs }`, or `{ kind: "duplicate", id, idempotencyKey }` carrying the original job's id.
+
+Cloudflare Queues has no idempotency primitive, so a producer or consumer for jobs that declare idempotency requires a `dedupeStore` in the `defineJobs` declaration and refuses to start without one instead of silently ignoring the key. `createD1JobDedupeStore` from `@kamski-js/stores/d1` is the durable store for Workers, usually bound from the environment with `defineDeferredJobDedupeStore`; `createMemoryJobDedupeStore` serves tests and single-process use. The memory queue deduplicates within the queue instance. Deduplication is enqueue-side only and does not give exactly-once execution: a lease can expire before a delayed job runs, and a queue can redeliver a message, so the handler itself must still be idempotent. The handler receives the key as `job.idempotencyKey` to use as that basis.
+
 ## Styles
 
 CSS imported from pages, layouts, and islands, including CSS Modules, is collected into one stylesheet and linked from every document. Tools that transform styles through Vite, such as vanilla-extract and StyleX, are declared as Vite plugins in `kamski.config.ts`. Tools that generate a stylesheet externally, such as Tailwind CSS and Panda CSS, write it into `public/` before the build, and `requiredAssets` declares that the file must be there.

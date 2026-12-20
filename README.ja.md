@@ -101,6 +101,40 @@ export function createCtx(_env: unknown, server?: ServerContext): AppCtx {
 
 バックエンドを単独で使う場合は、同じ宣言を ctx を組み立てる場所で解決します。`@kamski-js/backend` の `resolveSite({ site, siteOverrideEnv }, env)` が基底URLを返し、`absoluteSiteUrl` が同じ規則でパスを結合します。
 
+## バックグラウンドジョブ
+
+各ジョブは payload schema と handler を宣言します。payload の無いジョブは `v.null()` を宣言し、どの transport でも payload は `null` です。schema は wire 上の payload そのものを表すので、`v.coerce` のような変換 schema は拒否されます。payload は enqueue 時、schedule の宣言時、そして handler の実行前にもう一度検証されます。実行時に検証に失敗した payload は決定的なエラーです。再試行されず、memory queue では dead letter へ、Cloudflare queue では `onError` へ渡ります。payload は両 transport とも 131072 バイトのメッセージ上限の中で JSON として queue を渡るので、payload は null、真偽値、有限の数値、文字列、配列、またはそれらからなる plain object です。class instance、`Date`、`Map`、file 値、循環参照、`undefined` のフィールドは enqueue 時に拒否されます。識別子を渡して、データは handler で読み込んでください。enqueue は payload の snapshot を取るので、後の変更は handler に届きません。
+
+```ts
+import { defineJobs } from "@kamski-js/backend";
+import { v } from "@kamski-js/validation";
+
+export const jobs = defineJobs({
+  jobs: {
+    sendNotice: {
+      handler: async (ctx: AppCtx, payload) => {
+        await ctx.sendNotice(payload.noticeId);
+      },
+      idempotency: {
+        onPayloadMismatch: "reject",
+        retainCompletedMs: 86_400_000,
+        retainPendingMs: 3_600_000,
+        scope: "job",
+      },
+      payload: v.object({ noticeId: v.string({ minLength: 1 }) }),
+    },
+    tick: { handler: async (ctx: AppCtx) => ctx.tick(), payload: v.null() },
+  },
+  schedules: [{ cron: "0 * * * *", job: "tick", payload: null }],
+});
+```
+
+producer は同じ宣言から作ります。Cloudflare では `createQueueProducer(binding, jobs)`、memory では `createMemoryJobQueue({ ctx, jobs })` です。未宣言のジョブ名や不正な payload は、何も送られる前に拒否されます。各 queue は delay の方針を `queue.delayPolicy` として宣言します。memory queue は 2147483647 までのミリ秒単位の遅延を正確に受け付け、Cloudflare queue は遅延を秒単位に切り上げて最大 43200000 まで受け付けます。enqueue の結果は丸め後の `effectiveDelayMs` を報告します。
+
+`id` は相関IDにすぎません。重複してよく、重複排除はしません。重複排除はジョブごとに `idempotency` として宣言し、そのようなジョブの enqueue では、重複を落とす根拠である `idempotencyKey` を必ず渡します。idempotency を宣言していないジョブにキーを渡すことは拒否されます。宣言が方針の全体を述べます。`scope` は、異なるジョブで同じキーを別物とする `"job"` か、ジョブをまたいでキーを共有する `"queue"` です。`retainPendingMs` は、ジョブが pending、実行中、再試行待ちの間 claim を保持する長さです。`retainCompletedMs` は成功後に保持する長さで、`0` なら完了時に解放します。dead letter になったジョブはキーを直ちに解放するので、再度 enqueue できます。`onPayloadMismatch` は、異なる payload でキーを再利用したときの扱いを決めます。`"reject"` は enqueue を拒否し、`"duplicate"` は落とします。結果は判別可能な形です。`{ kind: "enqueued", id, effectiveDelayMs }`、または元のジョブの id を持つ `{ kind: "duplicate", id, idempotencyKey }` です。
+
+Cloudflare Queues には冪等性の原始機能が無いので、idempotency を宣言したジョブの producer と consumer は `defineJobs` 宣言の `dedupeStore` を必須とし、無ければキーを黙って無視せず起動を拒否します。`@kamski-js/stores/d1` の `createD1JobDedupeStore` が Workers 向けの永続ストアで、通常は `defineDeferredJobDedupeStore` で環境から bind します。`createMemoryJobDedupeStore` はテストと単一プロセス向けです。memory queue は queue instance の中で重複排除します。重複排除は enqueue 側だけのもので、exactly-once な実行は得られません。遅延したジョブが実行される前に lease が切れることも、queue がメッセージを再配送することもあるので、handler 自身が依然として冪等である必要があります。handler はその根拠として使えるよう、キーを `job.idempotencyKey` で受け取ります。
+
 ## スタイル
 
 ページ、レイアウト、アイランドから import された CSS は、CSS Modules を含め、1つのスタイルシートに集められ、すべてのドキュメントからリンクされます。vanilla-extract や StyleX のように Vite 経由でスタイルを変換するツールは、`kamski.config.ts` に Vite プラグインとして宣言します。Tailwind CSS や Panda CSS のように外部でスタイルシートを生成するツールは、ビルド前に `public/` へ書き出し、`requiredAssets` でそのファイルの存在を宣言します。
