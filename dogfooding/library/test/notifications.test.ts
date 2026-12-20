@@ -221,7 +221,7 @@ describe("overdue notice jobs", () => {
   it("declares a daily schedule matching the Cloudflare crons and a retry policy", () => {
     expect(jobs.names).toEqual(["queueOverdueNotices", "sendOverdueNotice"]);
     expect(jobs.schedules).toEqual([
-      { cron: "0 9 * * *", job: "queueOverdueNotices", payload: null },
+      { cron: "0 9 * * *", job: "queueOverdueNotices", payload: null, timeZone: "UTC" },
     ]);
     expect(config.cloudflare?.crons).toEqual([OVERDUE_NOTICES_CRON]);
     expect(config.cloudflare?.queueBindings).toEqual(["JOBS"]);

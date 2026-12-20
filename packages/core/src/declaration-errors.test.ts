@@ -25,7 +25,7 @@ describe("declaration error kinds", () => {
     expectTypeError(() =>
       defineJobs({
         jobs: { greet: { handler: () => {}, payload: v.null() } },
-        schedules: [{ cron: "0 * * * *", job: 42 as never, payload: null }],
+        schedules: [{ cron: "0 * * * *", job: 42 as never, payload: null, timeZone: "UTC" }],
       }),
     );
     expectTypeError(() => defineHealth({ livenessPath: 42 as never }));

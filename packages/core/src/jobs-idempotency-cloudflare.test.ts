@@ -33,7 +33,7 @@ function makeJobs(handler: () => void, dedupeStore?: JobDedupeStore, maxAttempts
       },
       tick: { handler: () => {}, payload: v.null() },
     },
-    schedules: [{ cron: "0 * * * *", job: "tick", payload: null }],
+    schedules: [{ cron: "0 * * * *", job: "tick", payload: null, timeZone: "UTC" }],
   });
 }
 
@@ -310,7 +310,7 @@ describe("cloudflare idempotency consumer", () => {
           payload: v.null(),
         },
       },
-      schedules: [{ cron: "0 * * * *", job: "send", payload: null }],
+      schedules: [{ cron: "0 * * * *", job: "send", payload: null, timeZone: "UTC" }],
     });
     await handleScheduled({ cron: "0 * * * *", ctx: () => null, jobs });
     await handleScheduled({ cron: "0 * * * *", ctx: () => null, jobs });

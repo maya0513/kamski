@@ -72,7 +72,12 @@ export type JobDefinitions<Ctx, Payloads extends Record<string, unknown>> = {
 };
 
 export type JobSchedule<Payloads extends Record<string, unknown> = Record<string, unknown>> = {
-  [Name in Extract<keyof Payloads, string>]: { cron: string; job: Name; payload: Payloads[Name] };
+  [Name in Extract<keyof Payloads, string>]: {
+    cron: string;
+    job: Name;
+    payload: Payloads[Name];
+    timeZone: "UTC";
+  };
 }[Extract<keyof Payloads, string>];
 
 export interface JobsOptions<Ctx, Payloads extends Record<string, unknown>> {
@@ -118,7 +123,7 @@ export interface AnyJobsDeclaration<Ctx> {
   preparePayload(name: string, payload: unknown): PreparedJobPayload;
   retryDelayMs(name: string): number;
   run(ctx: Ctx, name: string, payload: unknown, meta?: JobRunMeta): Promise<void>;
-  schedules: readonly { cron: string; job: string; payload: unknown }[];
+  schedules: readonly { cron: string; job: string; payload: unknown; timeZone: "UTC" }[];
 }
 
 const JOB_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,127}$/u;
@@ -205,7 +210,7 @@ export function defineJobs<Ctx, Payloads extends Record<string, unknown>>(
     if (!isRecord(schedule)) {
       throw new TypeError("job schedule must be an object");
     }
-    assertKnownKeys(schedule, ["cron", "job", "payload"], "job schedule");
+    assertKnownKeys(schedule, ["cron", "job", "payload", "timeZone"], "job schedule");
     if (typeof schedule.job !== "string") {
       throw new TypeError(
         `job schedule names an undeclared job ${JSON.stringify(schedule.job)}: declared jobs are ${[...resolved.keys()].join(", ")}`,
@@ -217,12 +222,24 @@ export function defineJobs<Ctx, Payloads extends Record<string, unknown>>(
         `job schedule names an undeclared job ${JSON.stringify(schedule.job)}: declared jobs are ${[...resolved.keys()].join(", ")}`,
       );
     }
+    const timeZone: unknown = schedule.timeZone;
+    if (typeof timeZone !== "string") {
+      throw new TypeError(
+        'job schedule timeZone must be "UTC": schedules always run in UTC on Node and on Cloudflare, so convert a local time to UTC and declare timeZone: "UTC"',
+      );
+    }
+    if (timeZone !== "UTC") {
+      throw new Error(
+        `job schedule timeZone ${JSON.stringify(timeZone)} is not supported: schedules always run in UTC on Node and on Cloudflare, so convert the local time to UTC and declare timeZone: "UTC"`,
+      );
+    }
     const prepared = validateJobPayload(schedule.job, job.payload, schedule.payload);
     schedules.push(
       Object.freeze({
         cron: assertCronExpression(schedule.cron),
         job: schedule.job,
         payload: prepared.payload,
+        timeZone: "UTC",
       }) as JobSchedule<Payloads>,
     );
   }
@@ -257,6 +274,13 @@ export function assertJobsDeclaration(value: unknown): JobsDeclaration<never> {
     !isRecord(value) ||
     !Array.isArray(value.names) ||
     !Array.isArray(value.schedules) ||
+    !value.schedules.every(
+      (schedule) =>
+        isRecord(schedule) &&
+        typeof schedule.cron === "string" &&
+        typeof schedule.job === "string" &&
+        schedule.timeZone === "UTC",
+    ) ||
     typeof value.run !== "function" ||
     typeof value.has !== "function" ||
     typeof value.preparePayload !== "function" ||

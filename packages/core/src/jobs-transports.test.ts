@@ -136,7 +136,7 @@ describe("cloudflare queue seam", () => {
           payload: v.null(),
         },
       },
-      schedules: [{ cron: "0 * * * *", job: "hourly", payload: null }],
+      schedules: [{ cron: "0 * * * *", job: "hourly", payload: null, timeZone: "UTC" }],
     });
     await handleScheduled({
       cron: "0 * * * *",
@@ -157,7 +157,7 @@ describe("node schedule runner", () => {
       jobs: {
         hourly: { handler: () => {}, payload: v.null() },
       },
-      schedules: [{ cron: "0 * * * *", job: "hourly", payload: null }],
+      schedules: [{ cron: "0 * * * *", job: "hourly", payload: null, timeZone: "UTC" }],
     });
     const runner = startJobSchedules({ ctx: () => ({ done: [] }), jobs });
     const [next] = runner.nextRuns();
@@ -188,8 +188,8 @@ describe("node schedule runner", () => {
           },
         },
         schedules: [
-          { cron: "* * * * *", job: "hourly", payload: null },
-          { cron: "* * * * *", job: "bad", payload: null },
+          { cron: "* * * * *", job: "hourly", payload: null, timeZone: "UTC" },
+          { cron: "* * * * *", job: "bad", payload: null, timeZone: "UTC" },
         ],
       });
       const runner = startJobSchedules({
@@ -224,7 +224,7 @@ describe("node schedule runner", () => {
             payload: v.null(),
           },
         },
-        schedules: [{ cron: "* * * * *", job: "hourly", payload: null }],
+        schedules: [{ cron: "* * * * *", job: "hourly", payload: null, timeZone: "UTC" }],
       });
       runner = startJobSchedules({ ctx: () => ctx, jobs });
       await vi.advanceTimersByTimeAsync(180_000);
@@ -248,7 +248,7 @@ describe("node schedule runner", () => {
             payload: v.null(),
           },
         },
-        schedules: [{ cron: "* * * * *", job: "bad", payload: null }],
+        schedules: [{ cron: "* * * * *", job: "bad", payload: null, timeZone: "UTC" }],
       });
       const runner = startJobSchedules({ ctx: () => ({ done: [] }), jobs });
       await vi.advanceTimersByTimeAsync(31_000);

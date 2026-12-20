@@ -27,7 +27,7 @@ function workerWithJobs(withCtx: boolean) {
           payload: v.object({ name: v.string() }),
         },
       },
-      schedules: [{ cron: "0 * * * *", job: "greet", payload: { name: "hourly" } }],
+      schedules: [{ cron: "0 * * * *", job: "greet", payload: { name: "hourly" }, timeZone: "UTC" }],
     }),
     worker = createWorker({
       config: resolveConfig({ cloudflare: { crons: ["0 * * * *"] }, title: "jobs" }),
@@ -125,7 +125,7 @@ describe("worker background handlers", () => {
   it("requires cloudflare.crons and job schedules to agree", () => {
     const jobs = defineJobs({
       jobs: { greet: { handler: () => {}, payload: v.null() } },
-      schedules: [{ cron: "0 * * * *", job: "greet", payload: null }],
+      schedules: [{ cron: "0 * * * *", job: "greet", payload: null, timeZone: "UTC" }],
     });
     expect(() =>
       createWorker({
@@ -250,7 +250,7 @@ describe("node schedule runner wiring", () => {
   it("starts declared schedules and stops them on shutdown", async () => {
     const root = await builtRoot([
       ...entryBase,
-      "export const jobs = { names: ['tick'], schedules: [{ cron: '* * * * *', job: 'tick' }], has: () => true, preparePayload: (name, payload) => ({ canonical: 'null', payload }), run: async () => { globalThis.kamskiTicks = (globalThis.kamskiTicks ?? 0) + 1; } };",
+      "export const jobs = { names: ['tick'], schedules: [{ cron: '* * * * *', job: 'tick', payload: null, timeZone: 'UTC' }], has: () => true, preparePayload: (name, payload) => ({ canonical: 'null', payload }), run: async () => { globalThis.kamskiTicks = (globalThis.kamskiTicks ?? 0) + 1; } };",
       "export async function getCtx() { return {}; }",
     ]);
     vi.useFakeTimers();
@@ -273,7 +273,7 @@ describe("node schedule runner wiring", () => {
   it("rejects schedules without a ctx provider", async () => {
     const root = await builtRoot([
       ...entryBase,
-      "export const jobs = { names: ['tick'], schedules: [{ cron: '0 * * * *', job: 'tick' }], has: () => true, preparePayload: (name, payload) => ({ canonical: 'null', payload }), run: async () => {} };",
+      "export const jobs = { names: ['tick'], schedules: [{ cron: '0 * * * *', job: 'tick', payload: null, timeZone: 'UTC' }], has: () => true, preparePayload: (name, payload) => ({ canonical: 'null', payload }), run: async () => {} };",
     ]);
     await expect(startServer(root, { port: 0 })).rejects.toThrow("cannot provide the app ctx");
   });

@@ -18,7 +18,9 @@ describe("defineJobs", () => {
         },
         slow: { handler: async () => {}, maxAttempts: 5, payload: v.null(), retryDelayMs: 50 },
       },
-      schedules: [{ cron: "0 * * * *", job: "greet", payload: { name: "hourly" } }],
+      schedules: [
+        { cron: "0 * * * *", job: "greet", payload: { name: "hourly" }, timeZone: "UTC" },
+      ],
     });
     expect(jobs.names).toEqual(["greet", "slow"]);
     expect(jobs.has("greet")).toBe(true);
@@ -27,7 +29,7 @@ describe("defineJobs", () => {
     expect(jobs.maxAttempts("slow")).toBe(5);
     expect(jobs.retryDelayMs("slow")).toBe(50);
     expect(jobs.schedules).toEqual([
-      { cron: "0 * * * *", job: "greet", payload: { name: "hourly" } },
+      { cron: "0 * * * *", job: "greet", payload: { name: "hourly" }, timeZone: "UTC" },
     ]);
     const ctx: Ctx = { done: [] };
     await jobs.run(ctx, "greet", { name: "maya" }, { id: "job-1" });
@@ -73,16 +75,21 @@ describe("defineJobs", () => {
     expect(() =>
       defineJobs({
         jobs: { a: tick },
-        schedules: [{ cron: "0 * * * *", job: "b", payload: null }] as never,
+        schedules: [{ cron: "0 * * * *", job: "b", payload: null, timeZone: "UTC" }] as never,
       }),
     ).toThrow("undeclared job");
     expect(() =>
-      defineJobs({ jobs: { a: tick }, schedules: [{ cron: "bad", job: "a", payload: null }] }),
+      defineJobs({
+        jobs: { a: tick },
+        schedules: [{ cron: "bad", job: "a", payload: null, timeZone: "UTC" }],
+      }),
     ).toThrow("must have five fields");
     expect(() =>
       defineJobs({
         jobs: { a: tick },
-        schedules: [{ cron: "0 * * * *", job: "a", payload: null, nope: 1 } as never],
+        schedules: [
+          { cron: "0 * * * *", job: "a", payload: null, timeZone: "UTC", nope: 1 } as never,
+        ],
       }),
     ).toThrow("unknown field");
     expect(() => defineJobs({ jobs: { a: tick }, schedules: [42 as never] })).toThrow(
@@ -90,10 +97,32 @@ describe("defineJobs", () => {
     );
     expect(() =>
       defineJobs({
+        jobs: { a: tick },
+        schedules: [{ cron: "0 * * * *", job: "a", payload: null } as never],
+      }),
+    ).toThrow('job schedule timeZone must be "UTC"');
+    expect(() =>
+      defineJobs({
+        jobs: { a: tick },
+        schedules: [{ cron: "0 * * * *", job: "a", payload: null, timeZone: 9 } as never],
+      }),
+    ).toThrow('job schedule timeZone must be "UTC"');
+    expect(() =>
+      defineJobs({
+        jobs: { a: tick },
+        schedules: [
+          { cron: "0 * * * *", job: "a", payload: null, timeZone: "Asia/Tokyo" } as never,
+        ],
+      }),
+    ).toThrow('timeZone "Asia/Tokyo" is not supported');
+    expect(() =>
+      defineJobs({
         jobs: {
           a: { handler: () => {}, payload: v.object({ name: v.string() }) },
         },
-        schedules: [{ cron: "0 * * * *", job: "a", payload: { name: 42 } as never }],
+        schedules: [
+          { cron: "0 * * * *", job: "a", payload: { name: 42 } as never, timeZone: "UTC" },
+        ],
       }),
     ).toThrow("does not match its declared schema");
   });
@@ -110,12 +139,35 @@ describe("defineJobs", () => {
             payload: v.object({ name: v.string() }),
           },
         },
-        schedules: [{ cron: "0 * * * *", job: "greet", payload }],
+        schedules: [{ cron: "0 * * * *", job: "greet", payload, timeZone: "UTC" }],
       });
     payload.name = "mutated";
     await handleScheduled({ cron: "0 * * * *", ctx: () => ctx, jobs });
     expect(ctx.done).toEqual(["hourly"]);
     expect(jobs.schedules[0]?.payload).toEqual({ name: "hourly" });
+  });
+});
+
+describe("assertJobsDeclaration", () => {
+  it("rejects hand-made declarations whose schedules lack the declared shape", () => {
+    const handMade = {
+      has: () => true,
+      idempotency: () => null,
+      names: ["greet"],
+      preparePayload: () => ({ canonical: "null", payload: null }),
+      run: async () => {},
+    };
+    for (const schedules of [
+      [42],
+      [{ cron: 0, job: "greet", payload: null, timeZone: "UTC" }],
+      [{ cron: "0 * * * *", job: 42, payload: null, timeZone: "UTC" }],
+      [{ cron: "0 * * * *", job: "greet", payload: null }],
+      [{ cron: "0 * * * *", job: "greet", payload: null, timeZone: "Asia/Tokyo" }],
+    ]) {
+      expect(() => assertJobsDeclaration({ ...handMade, schedules })).toThrow(
+        "must be the result of defineJobs",
+      );
+    }
   });
 });
 

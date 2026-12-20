@@ -72,5 +72,5 @@ export const jobs = defineJobs({
       retryDelayMs: 500,
     },
   },
-  schedules: [{ cron: OVERDUE_NOTICES_CRON, job: "queueOverdueNotices", payload: null }],
+  schedules: [{ cron: OVERDUE_NOTICES_CRON, job: "queueOverdueNotices", payload: null, timeZone: "UTC" }],
 });

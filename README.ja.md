@@ -125,7 +125,7 @@ export const jobs = defineJobs({
     },
     tick: { handler: async (ctx: AppCtx) => ctx.tick(), payload: v.null() },
   },
-  schedules: [{ cron: "0 * * * *", job: "tick", payload: null }],
+  schedules: [{ cron: "0 * * * *", job: "tick", payload: null, timeZone: "UTC" }],
 });
 ```
 

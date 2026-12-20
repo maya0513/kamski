@@ -19,5 +19,5 @@ export const jobs = defineJobs({
       payload: v.null(),
     },
   },
-  schedules: [{ cron: "* * * * *", job: "deliverMail", payload: null }],
+  schedules: [{ cron: "* * * * *", job: "deliverMail", payload: null, timeZone: "UTC" }],
 });
