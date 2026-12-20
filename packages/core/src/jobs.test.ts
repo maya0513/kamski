@@ -29,7 +29,16 @@ describe("defineJobs", () => {
     expect(jobs.maxAttempts("slow")).toBe(5);
     expect(jobs.retryDelayMs("slow")).toBe(50);
     expect(jobs.schedules).toEqual([
-      { cron: "0 * * * *", job: "greet", payload: { name: "hourly" }, timeZone: "UTC" },
+      {
+        catchUp: "skip",
+        cron: "0 * * * *",
+        delivery: "enqueue",
+        id: "greet:0 * * * *",
+        job: "greet",
+        overlap: "allow",
+        payload: { name: "hourly" },
+        timeZone: "UTC",
+      },
     ]);
     const ctx: Ctx = { done: [] };
     await jobs.run(ctx, "greet", { name: "maya" }, { id: "job-1" });

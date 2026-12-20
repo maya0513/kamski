@@ -48,6 +48,8 @@ export default defineConfig({
         "src/job-dedupe.ts",
         "src/job-payload.ts",
         "src/job-queue.ts",
+        "src/job-schedule.ts",
+        "src/job-transport.ts",
         "src/cron.ts",
       ],
       rules: {

@@ -1,5 +1,16 @@
 import type { Schema } from "@kamski-js/validation";
-import { assertCronExpression } from "./cron.ts";
+import {
+  isResolvedJobSchedule,
+  resolveJobSchedules,
+  type JobSchedule,
+  type AnyResolvedJobSchedule,
+  type ResolvedJobSchedule,
+} from "./job-schedule.ts";
+import {
+  resolveJobQueueDeclaration,
+  type JobQueueDeclaration,
+  type ResolvedJobQueueDeclaration,
+} from "./job-transport.ts";
 import {
   assertJobDedupeStore,
   assertJobIdempotencyPolicy,
@@ -43,6 +54,7 @@ export interface JobContext {
   id: string;
   idempotencyKey: string | null;
   name: string;
+  scheduleId: string | null;
   scheduledAt: Date | null;
 }
 
@@ -50,6 +62,7 @@ export interface JobRunMeta {
   attempt?: number;
   id?: string;
   idempotencyKey?: string | null;
+  scheduleId?: string | null;
   scheduledAt?: Date | null;
 }
 
@@ -71,22 +84,37 @@ export type JobDefinitions<Ctx, Payloads extends Record<string, unknown>> = {
   [Name in keyof Payloads]: JobDefinition<Ctx, Payloads[Name]>;
 };
 
-export type JobSchedule<Payloads extends Record<string, unknown> = Record<string, unknown>> = {
-  [Name in Extract<keyof Payloads, string>]: {
-    cron: string;
-    job: Name;
-    payload: Payloads[Name];
-    timeZone: "UTC";
-  };
-}[Extract<keyof Payloads, string>];
+export type {
+  AnyResolvedJobSchedule,
+  JobSchedule,
+  JobScheduleCatchUp,
+  JobScheduleDelivery,
+  JobScheduleOverlap,
+  ResolvedJobSchedule,
+  ScheduledOccurrence,
+} from "./job-schedule.ts";
+export { scheduledOccurrenceId } from "./job-schedule.ts";
+export type {
+  JobProducerFactory,
+  JobProducerFactoryArgs,
+  JobQueueConsumerDeclaration,
+  JobQueueDeclaration,
+  JobQueueTransportDeclaration,
+  ResolvedJobQueueConsumer,
+  ResolvedJobQueueDeclaration,
+  ResolvedJobQueueTransport,
+} from "./job-transport.ts";
 
 export interface JobsOptions<Ctx, Payloads extends Record<string, unknown>> {
   dedupeStore?: JobDedupeStore;
   jobs: JobDefinitions<Ctx, Payloads>;
+  queue?: JobQueueDeclaration<Ctx, Payloads>;
   schedules?: readonly JobSchedule<Payloads>[];
 }
 
 interface ResolvedJob<Ctx> {
+  explicitMaxAttempts: boolean;
+  explicitRetryDelayMs: boolean;
   handler: JobHandler<Ctx, never>;
   idempotency: JobIdempotencyPolicy | null;
   maxAttempts: number;
@@ -104,6 +132,7 @@ export interface JobsDeclaration<
   maxAttempts(name: string): number;
   names: readonly string[];
   preparePayload(name: string, payload: unknown): PreparedJobPayload;
+  queue: ResolvedJobQueueDeclaration<Ctx, Payloads>;
   retryDelayMs(name: string): number;
   run<Name extends keyof Payloads>(
     ctx: Ctx,
@@ -111,7 +140,7 @@ export interface JobsDeclaration<
     payload: Payloads[Name],
     meta?: JobRunMeta,
   ): Promise<void>;
-  schedules: readonly JobSchedule<Payloads>[];
+  schedules: readonly ResolvedJobSchedule<Payloads>[];
 }
 
 export interface AnyJobsDeclaration<Ctx> {
@@ -121,9 +150,10 @@ export interface AnyJobsDeclaration<Ctx> {
   maxAttempts(name: string): number;
   names: readonly string[];
   preparePayload(name: string, payload: unknown): PreparedJobPayload;
+  queue: ResolvedJobQueueDeclaration<Ctx, Record<string, unknown>>;
   retryDelayMs(name: string): number;
   run(ctx: Ctx, name: string, payload: unknown, meta?: JobRunMeta): Promise<void>;
-  schedules: readonly { cron: string; job: string; payload: unknown; timeZone: "UTC" }[];
+  schedules: readonly AnyResolvedJobSchedule[];
 }
 
 const JOB_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,127}$/u;
@@ -166,6 +196,8 @@ function resolveJob<Ctx>(name: string, definition: unknown): ResolvedJob<Ctx> {
     throw new Error(`job "${name}" retryDelayMs must be an integer from 0 to 3600000`);
   }
   return {
+    explicitMaxAttempts: definition.maxAttempts !== undefined,
+    explicitRetryDelayMs: definition.retryDelayMs !== undefined,
     handler: definition.handler as JobHandler<Ctx, never>,
     idempotency: assertJobIdempotencyPolicy(name, definition.idempotency),
     maxAttempts,
@@ -180,7 +212,7 @@ export function defineJobs<Ctx, Payloads extends Record<string, unknown>>(
   if (!isRecord(options)) {
     throw new TypeError("defineJobs options must be an object");
   }
-  assertKnownKeys(options, ["dedupeStore", "jobs", "schedules"], "defineJobs options");
+  assertKnownKeys(options, ["dedupeStore", "jobs", "queue", "schedules"], "defineJobs options");
   if (!isRecord(options.jobs)) {
     throw new TypeError("defineJobs jobs must declare at least one job");
   }
@@ -205,44 +237,11 @@ export function defineJobs<Ctx, Payloads extends Record<string, unknown>>(
     }
     return job;
   };
-  const schedules: JobSchedule<Payloads>[] = [];
-  for (const schedule of options.schedules ?? []) {
-    if (!isRecord(schedule)) {
-      throw new TypeError("job schedule must be an object");
-    }
-    assertKnownKeys(schedule, ["cron", "job", "payload", "timeZone"], "job schedule");
-    if (typeof schedule.job !== "string") {
-      throw new TypeError(
-        `job schedule names an undeclared job ${JSON.stringify(schedule.job)}: declared jobs are ${[...resolved.keys()].join(", ")}`,
-      );
-    }
-    const job = resolved.get(schedule.job);
-    if (job === undefined) {
-      throw new Error(
-        `job schedule names an undeclared job ${JSON.stringify(schedule.job)}: declared jobs are ${[...resolved.keys()].join(", ")}`,
-      );
-    }
-    const timeZone: unknown = schedule.timeZone;
-    if (typeof timeZone !== "string") {
-      throw new TypeError(
-        'job schedule timeZone must be "UTC": schedules always run in UTC on Node and on Cloudflare, so convert a local time to UTC and declare timeZone: "UTC"',
-      );
-    }
-    if (timeZone !== "UTC") {
-      throw new Error(
-        `job schedule timeZone ${JSON.stringify(timeZone)} is not supported: schedules always run in UTC on Node and on Cloudflare, so convert the local time to UTC and declare timeZone: "UTC"`,
-      );
-    }
-    const prepared = validateJobPayload(schedule.job, job.payload, schedule.payload);
-    schedules.push(
-      Object.freeze({
-        cron: assertCronExpression(schedule.cron),
-        job: schedule.job,
-        payload: prepared.payload,
-        timeZone: "UTC",
-      }) as JobSchedule<Payloads>,
-    );
-  }
+  const schedules = resolveJobSchedules<Payloads>({
+    jobInfo: (name) => resolved.get(name),
+    jobNames: [...resolved.keys()],
+    schedules: options.schedules,
+  });
   const declaration: JobsDeclaration<Ctx, Payloads> = {
     dedupeStore: assertJobDedupeStore(options.dedupeStore),
     has: (name: string): boolean => resolved.has(name),
@@ -251,6 +250,7 @@ export function defineJobs<Ctx, Payloads extends Record<string, unknown>>(
     names: Object.freeze([...resolved.keys()]),
     preparePayload: (name: string, payload: unknown): PreparedJobPayload =>
       validateJobPayload(name, jobOf(name).payload, payload),
+    queue: resolveJobQueueDeclaration(options.queue),
     retryDelayMs: (name: string): number => jobOf(name).retryDelayMs,
     async run(ctx, name, payload, meta = {}): Promise<void> {
       const jobName = name as string,
@@ -261,10 +261,11 @@ export function defineJobs<Ctx, Payloads extends Record<string, unknown>>(
         id: meta.id ?? crypto.randomUUID(),
         idempotencyKey: meta.idempotencyKey ?? null,
         name: jobName,
+        scheduleId: meta.scheduleId ?? null,
         scheduledAt: meta.scheduledAt ?? null,
       });
     },
-    schedules: Object.freeze(schedules),
+    schedules,
   };
   return Object.freeze(declaration);
 }
@@ -274,17 +275,16 @@ export function assertJobsDeclaration(value: unknown): JobsDeclaration<never> {
     !isRecord(value) ||
     !Array.isArray(value.names) ||
     !Array.isArray(value.schedules) ||
-    !value.schedules.every(
-      (schedule) =>
-        isRecord(schedule) &&
-        typeof schedule.cron === "string" &&
-        typeof schedule.job === "string" &&
-        schedule.timeZone === "UTC",
-    ) ||
+    !value.schedules.every((schedule) => isResolvedJobSchedule(schedule)) ||
+    !isRecord(value.queue) ||
+    !isRecord(value.queue.node) ||
+    !isRecord(value.queue.workers) ||
     typeof value.run !== "function" ||
     typeof value.has !== "function" ||
     typeof value.preparePayload !== "function" ||
-    typeof value.idempotency !== "function"
+    typeof value.idempotency !== "function" ||
+    typeof value.maxAttempts !== "function" ||
+    typeof value.retryDelayMs !== "function"
   ) {
     throw new TypeError(
       "kamski server declaration jobs must be the result of defineJobs({ jobs, schedules })",

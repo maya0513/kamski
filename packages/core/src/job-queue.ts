@@ -15,6 +15,10 @@ export type EnqueueResult =
   | { effectiveDelayMs: number; id: string; kind: "enqueued" }
   | { id: string; idempotencyKey: string; kind: "duplicate" };
 
+export interface QueueBindingLike {
+  send(body: unknown, options?: { delaySeconds?: number }): Promise<void>;
+}
+
 export interface JobQueue<Payloads extends Record<string, unknown> = Record<string, unknown>> {
   delayPolicy: JobDelayPolicy;
   enqueue<Name extends keyof Payloads>(
@@ -86,4 +90,33 @@ export function resolveEnqueueOptions(
     id: options.id ?? crypto.randomUUID(),
     idempotencyKey: options.idempotencyKey ?? null,
   };
+}
+
+export interface OccurrenceEnqueueRequest {
+  idempotencyKey: string | null;
+  name: string;
+  occurrenceId: string;
+  overlap: "allow" | "skip";
+  payload: unknown;
+  scheduleId: string;
+  scheduledTime: number;
+}
+
+export type OccurrenceEnqueueResult =
+  | { id: string; kind: "enqueued" }
+  | { id: string; kind: "duplicate" }
+  | { id: string; kind: "skipped-overlap" };
+
+export const ENQUEUE_OCCURRENCE: unique symbol = Symbol("kamski.enqueueOccurrence");
+
+export interface OccurrenceJobQueue {
+  [ENQUEUE_OCCURRENCE](request: OccurrenceEnqueueRequest): Promise<OccurrenceEnqueueResult>;
+}
+
+export function occurrenceEnqueueOf(queue: unknown): OccurrenceJobQueue | null {
+  if (!isRecord(queue)) {
+    return null;
+  }
+  const method: unknown = Reflect.get(queue, ENQUEUE_OCCURRENCE);
+  return typeof method === "function" ? (queue as unknown as OccurrenceJobQueue) : null;
 }
