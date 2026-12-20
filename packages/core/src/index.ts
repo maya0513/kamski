@@ -188,6 +188,8 @@ export {
   type JobScheduleCatchUp,
   type JobScheduleDelivery,
   type JobScheduleOverlap,
+  type AnyResolvedJobQueueDeclaration,
+  type AnyResolvedJobQueueTransport,
   type ResolvedJobQueueConsumer,
   type ResolvedJobQueueDeclaration,
   type ResolvedJobQueueTransport,

@@ -16,22 +16,24 @@ export interface JobsHarness<Ctx, Payloads extends Record<string, unknown>> {
   queue: JobQueue<Payloads>;
 }
 
-export type JobsHarnessOptions<Ctx, Payloads extends Record<string, unknown>> = {
+export type JobsHarnessOptions<BaseCtx, JobsCtx, Payloads extends Record<string, unknown>> = {
   concurrency?: number;
-  jobs: JobsDeclaration<Ctx, Payloads>;
+  jobs: JobsDeclaration<JobsCtx, Payloads>;
   maxPending?: number;
-} & ({ createCtx(): Ctx } | { ctx: Ctx });
+} & ({ createCtx(): BaseCtx } | { ctx: BaseCtx });
 
-export function createJobsHarness<Ctx, Payloads extends Record<string, unknown>>(
-  options: JobsHarnessOptions<Ctx, Payloads>,
-): JobsHarness<Ctx, Payloads> {
+export function createJobsHarness<
+  BaseCtx extends Omit<JobsCtx, "jobQueue">,
+  JobsCtx,
+  Payloads extends Record<string, unknown>,
+>(options: JobsHarnessOptions<BaseCtx, JobsCtx, Payloads>): JobsHarness<BaseCtx, Payloads> {
   const nodeTransport = options.jobs.queue.node,
     memoryDefaults =
       nodeTransport.transport === "memory" ? nodeTransport : { concurrency: 1, maxPending: 10_000 };
-  let harnessCtx: JobQueueCtx<Ctx, Payloads> | null = null;
+  let harnessCtx: JobQueueCtx<BaseCtx, Payloads> | null = null;
   const queue = createMemoryJobQueue({
       concurrency: options.concurrency ?? memoryDefaults.concurrency,
-      ctx: () => harnessCtx as Ctx,
+      ctx: () => harnessCtx as JobsCtx,
       jobs: options.jobs,
       maxPending: options.maxPending ?? memoryDefaults.maxPending,
     }),
@@ -59,7 +61,7 @@ export function createJobsHarness<Ctx, Payloads extends Record<string, unknown>>
       }
       return Promise.all(
         matching.map(async (schedule) =>
-          fireScheduledOccurrence({ ctx, jobs: options.jobs, schedule, scheduledAt }),
+          fireScheduledOccurrence({ ctx, jobs: options.jobs as never, schedule, scheduledAt }),
         ),
       );
     },
@@ -73,7 +75,7 @@ export function createJobsHarness<Ctx, Payloads extends Record<string, unknown>>
           `unknown schedule id ${JSON.stringify(id)}: declared schedules are ${options.jobs.schedules.map((candidate) => candidate.id).join(", ")}`,
         );
       }
-      return fireScheduledOccurrence({ ctx, jobs: options.jobs, schedule, scheduledAt });
+      return fireScheduledOccurrence({ ctx, jobs: options.jobs as never, schedule, scheduledAt });
     },
     pendingCount: (): number => queue.pendingCount(),
     queue: producer,

@@ -57,6 +57,21 @@ export interface ResolvedJobQueueDeclaration<Ctx, Payloads extends Record<string
   workers: ResolvedJobQueueTransport<Ctx, Payloads>;
 }
 
+export type AnyResolvedJobQueueTransport =
+  | { concurrency: number; maxPending: number; transport: "memory" }
+  | { binding: string; consumer: ResolvedJobQueueConsumer; transport: "cloudflare" }
+  | {
+      binding: string | null;
+      consumer: ResolvedJobQueueConsumer | null;
+      producer(args: never): JobQueue;
+      transport: "custom";
+    };
+
+export interface AnyResolvedJobQueueDeclaration {
+  node: AnyResolvedJobQueueTransport;
+  workers: AnyResolvedJobQueueTransport;
+}
+
 export const DEFAULT_JOB_QUEUE_BINDING = "JOBS";
 export const DEFAULT_MEMORY_CONCURRENCY = 1;
 export const DEFAULT_MEMORY_MAX_PENDING = 10_000;
@@ -291,7 +306,7 @@ export function resolveJobQueueDeclaration<Ctx, Payloads extends Record<string, 
 }
 
 export function jobQueueBindingOf(
-  queue: ResolvedJobQueueDeclaration<never, Record<string, unknown>>,
+  queue: AnyResolvedJobQueueDeclaration,
 ): { binding: string; consumer: ResolvedJobQueueConsumer } | null {
   const { workers } = queue;
   if (workers.transport === "cloudflare") {

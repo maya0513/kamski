@@ -8,7 +8,7 @@ import {
 import type { DeadLetter } from "./job-transitions.ts";
 import { createQueueProducer } from "./jobs-cloudflare.ts";
 import { createMemoryJobQueue } from "./jobs-memory.ts";
-import type { JobsDeclaration } from "./jobs.ts";
+import type { AnyJobsDeclaration, JobsDeclaration } from "./jobs.ts";
 import { isRecord } from "./record.ts";
 
 export interface JobQueueRuntime<Payloads extends Record<string, unknown>> {
@@ -56,7 +56,7 @@ function runtimeOf<Payloads extends Record<string, unknown>>(
 export function createJobQueueRuntime<Ctx, Payloads extends Record<string, unknown>>(args: {
   ctx(): Promise<Ctx>;
   env: unknown;
-  jobs: JobsDeclaration<Ctx, Payloads>;
+  jobs: AnyJobsDeclaration<Ctx>;
   runtime: "node" | "workers";
 }): JobQueueRuntime<Payloads> {
   const transport = args.jobs.queue[args.runtime];
@@ -65,20 +65,25 @@ export function createJobQueueRuntime<Ctx, Payloads extends Record<string, unkno
       createMemoryJobQueue({
         concurrency: transport.concurrency,
         ctx: async () => args.ctx(),
-        jobs: args.jobs,
+        jobs: args.jobs as JobsDeclaration<Ctx, Payloads>,
         maxPending: transport.maxPending,
       }),
     );
   }
   if (transport.transport === "cloudflare") {
-    return runtimeOf(createQueueProducer(queueBinding(args.env, transport.binding), args.jobs));
+    return runtimeOf(
+      createQueueProducer(
+        queueBinding(args.env, transport.binding),
+        args.jobs as JobsDeclaration<Ctx, Payloads>,
+      ),
+    );
   }
   const binding = transport.binding === null ? null : queueBinding(args.env, transport.binding),
-    producer: unknown = transport.producer({
+    producer: unknown = (transport.producer as (args: unknown) => unknown)({
       binding,
       ctx: async () => args.ctx(),
       env: args.env,
-      jobs: args.jobs,
+      jobs: args.jobs as JobsDeclaration<Ctx, Payloads>,
     });
   if (
     !isRecord(producer) ||
@@ -106,7 +111,12 @@ export function attachJobQueueProducer<Ctx, Payloads extends Record<string, unkn
       "createCtx returned a ctx that already declares jobQueue: the framework owns the job queue and fills ctx.jobQueue from the defineJobs queue declaration, so remove the jobQueue field from createCtx",
     );
   }
-  Object.defineProperty(ctx, "jobQueue", { enumerable: true, value: queue });
+  Object.defineProperty(ctx, "jobQueue", {
+    configurable: true,
+    enumerable: true,
+    value: queue,
+    writable: true,
+  });
   return ctx as JobQueueCtx<Ctx, Payloads>;
 }
 
@@ -114,7 +124,7 @@ export function attachJobQueue<Ctx, Payloads extends Record<string, unknown>>(ar
   ctx: Ctx;
   ctxForJobs(): Promise<Ctx>;
   env: unknown;
-  jobs: JobsDeclaration<Ctx, Payloads> | null;
+  jobs: AnyJobsDeclaration<Ctx> | null;
   runtime: "node" | "workers";
 }): { ctx: Ctx; runtime: JobQueueRuntime<Payloads> | null } {
   if (args.jobs === null) {

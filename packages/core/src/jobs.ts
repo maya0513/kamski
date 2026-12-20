@@ -9,6 +9,7 @@ import {
 import {
   resolveJobQueueDeclaration,
   type JobQueueDeclaration,
+  type AnyResolvedJobQueueDeclaration,
   type ResolvedJobQueueDeclaration,
 } from "./job-transport.ts";
 import {
@@ -19,6 +20,7 @@ import {
 } from "./job-dedupe.ts";
 import { assertPayloadSchema, validateJobPayload, type PreparedJobPayload } from "./job-payload.ts";
 import { isRecord } from "./record.ts";
+import type { JobQueueCtx } from "./job-queue.ts";
 
 export {
   CLOUDFLARE_JOB_DELAY_POLICY,
@@ -82,7 +84,7 @@ export interface JobDefinition<Ctx, Payload> {
 }
 
 export type JobDefinitions<Ctx, Payloads extends Record<string, unknown>> = {
-  [Name in keyof Payloads]: JobDefinition<Ctx, Payloads[Name]>;
+  [Name in keyof Payloads]: JobDefinition<JobQueueCtx<Ctx, Payloads>, Payloads[Name]>;
 };
 
 export type {
@@ -102,6 +104,8 @@ export type {
   JobQueueConsumerDeclaration,
   JobQueueDeclaration,
   JobQueueTransportDeclaration,
+  AnyResolvedJobQueueDeclaration,
+  AnyResolvedJobQueueTransport,
   ResolvedJobQueueConsumer,
   ResolvedJobQueueDeclaration,
   ResolvedJobQueueTransport,
@@ -152,7 +156,7 @@ export interface AnyJobsDeclaration<Ctx> {
   maxAttempts(name: string): number;
   names: readonly string[];
   preparePayload(name: string, payload: unknown): PreparedJobPayload;
-  queue: ResolvedJobQueueDeclaration<Ctx, Record<string, unknown>>;
+  queue: AnyResolvedJobQueueDeclaration;
   retryDelayMs(name: string): number;
   run(ctx: Ctx, name: string, payload: unknown, meta?: JobRunMeta): Promise<void>;
   schedules: readonly AnyResolvedJobSchedule[];
