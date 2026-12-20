@@ -142,3 +142,109 @@ export function dedupeStoreKeyFor(
   }
   return dedupeStoreKey(policy, name, idempotencyKey);
 }
+
+export const SCHEDULE_CLAIM_TTL_MS = 86_400_000;
+
+export interface ScheduleClaims {
+  activeKey: string | null;
+  occurrenceId: string;
+  occurrenceKey: string | null;
+}
+
+function scheduleOccurrenceKey(scheduleId: string, occurrenceId: string): string {
+  return `schedule\0${scheduleId}\0occurrence\0${occurrenceId}`;
+}
+
+function scheduleActiveKey(scheduleId: string): string {
+  return `schedule\0${scheduleId}\0active`;
+}
+
+export async function claimScheduledOccurrence(args: {
+  dedupeOccurrence: boolean;
+  jobs: AnyJobsDeclaration<never>;
+  occurrenceId: string;
+  overlap: "allow" | "skip";
+  scheduleId: string;
+  jobName: string;
+}): Promise<
+  { claims: ScheduleClaims; kind: "claimed" } | { kind: "duplicate" } | { kind: "skipped-overlap" }
+> {
+  const claims: ScheduleClaims = {
+    activeKey: null,
+    occurrenceId: args.occurrenceId,
+    occurrenceKey: null,
+  };
+  const store = args.jobs.dedupeStore;
+  if (store === null) {
+    return { claims, kind: "claimed" };
+  }
+  const policy = args.jobs.idempotency(args.jobName),
+    ttl = policy?.retainPendingMs ?? SCHEDULE_CLAIM_TTL_MS,
+    now = Date.now();
+  if (args.dedupeOccurrence) {
+    const key = scheduleOccurrenceKey(args.scheduleId, args.occurrenceId),
+      claim = await store.claim(
+        key,
+        { expiresAt: now + ttl, fingerprint: args.occurrenceId, id: args.occurrenceId },
+        now,
+      );
+    if (claim.kind === "duplicate") {
+      return { kind: "duplicate" };
+    }
+    claims.occurrenceKey = key;
+  }
+  if (args.overlap === "skip") {
+    const key = scheduleActiveKey(args.scheduleId),
+      claim = await store.claim(
+        key,
+        { expiresAt: now + ttl, fingerprint: args.scheduleId, id: args.occurrenceId },
+        now,
+      );
+    if (claim.kind === "duplicate") {
+      await releaseScheduledClaims(args.jobs, claims);
+      return { kind: "skipped-overlap" };
+    }
+    claims.activeKey = key;
+  }
+  return { claims, kind: "claimed" };
+}
+
+export async function releaseScheduledClaims(
+  jobs: AnyJobsDeclaration<never>,
+  claims: ScheduleClaims,
+): Promise<void> {
+  const store = jobs.dedupeStore;
+  if (store === null) {
+    return;
+  }
+  if (claims.occurrenceKey !== null) {
+    await store.release(claims.occurrenceKey, claims.occurrenceId);
+  }
+  if (claims.activeKey !== null) {
+    await store.release(claims.activeKey, claims.occurrenceId);
+  }
+}
+
+export async function settleScheduledOccurrence(args: {
+  jobName: string;
+  jobs: AnyJobsDeclaration<never>;
+  occurrenceId: string;
+  outcome: "completed" | "dead";
+  scheduleId: string;
+}): Promise<void> {
+  const store = args.jobs.dedupeStore;
+  if (store === null) {
+    return;
+  }
+  const occurrenceKey = scheduleOccurrenceKey(args.scheduleId, args.occurrenceId),
+    activeKey = scheduleActiveKey(args.scheduleId),
+    now = Date.now();
+  if (args.outcome === "dead") {
+    await store.release(occurrenceKey, args.occurrenceId);
+  } else {
+    const policy = args.jobs.idempotency(args.jobName),
+      retain = policy?.retainCompletedMs ?? SCHEDULE_CLAIM_TTL_MS;
+    await store.complete(occurrenceKey, args.occurrenceId, now + retain, now);
+  }
+  await store.release(activeKey, args.occurrenceId);
+}

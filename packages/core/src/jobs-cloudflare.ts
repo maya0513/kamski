@@ -4,21 +4,26 @@ import {
   claimJobEnqueue,
   dedupeStoreKeyFor,
   settleJobDedupe,
+  settleScheduledOccurrence,
 } from "./job-claim.ts";
+import { fireScheduledOccurrence } from "./job-occurrence.ts";
 import type { JobDedupeStore } from "./job-dedupe.ts";
 import { assertJobMessageSize, isJobPayloadError } from "./job-payload.ts";
 import {
   CLOUDFLARE_JOB_DELAY_POLICY,
+  ENQUEUE_OCCURRENCE,
   resolveEnqueueOptions,
   type EnqueueResult,
   type JobQueue,
+  type OccurrenceEnqueueRequest,
+  type OccurrenceEnqueueResult,
+  type OccurrenceJobQueue,
+  type QueueBindingLike,
 } from "./job-queue.ts";
 import type { JobsDeclaration } from "./jobs.ts";
 import { isRecord } from "./record.ts";
 
-export interface QueueBindingLike {
-  send(body: unknown, options?: { delaySeconds?: number }): Promise<void>;
-}
+export type { QueueBindingLike } from "./job-queue.ts";
 
 export interface QueueMessageLike {
   attempts: number;
@@ -47,7 +52,71 @@ export function createQueueProducer<Ctx, Payloads extends Record<string, unknown
     );
   }
   const store = assertDedupeStoreDeclared(jobs, "a Cloudflare queue producer");
-  return {
+  const send = async (args: {
+    delayMs: number;
+    envelope: Record<string, unknown>;
+    id: string;
+    idempotencyKey: string | null;
+    name: string;
+    prepared: ReturnType<JobsDeclaration<Ctx, Payloads>["preparePayload"]>;
+  }): Promise<EnqueueResult> => {
+    assertJobMessageSize(args.name, args.envelope);
+    const claim = await claimJobEnqueue(jobs, store as JobDedupeStore, {
+      id: args.id,
+      idempotencyKey: args.idempotencyKey,
+      name: args.name,
+      now: Date.now(),
+      prepared: args.prepared,
+    });
+    if (claim.kind === "duplicate") {
+      return claim.result;
+    }
+    try {
+      await binding.send(
+        args.envelope,
+        args.delayMs > 0 ? { delaySeconds: args.delayMs / 1000 } : undefined,
+      );
+    } catch (error) {
+      if (claim.dedupeStoreKey !== null) {
+        await (store as JobDedupeStore).release(claim.dedupeStoreKey, args.id).catch(() => {});
+      }
+      throw error;
+    }
+    return { effectiveDelayMs: args.delayMs, id: args.id, kind: "enqueued" };
+  };
+  const producer: JobQueue<Payloads> & OccurrenceJobQueue = {
+    [ENQUEUE_OCCURRENCE]: async (
+      request: OccurrenceEnqueueRequest,
+    ): Promise<OccurrenceEnqueueResult> => {
+      const prepared = jobs.preparePayload(request.name, request.payload),
+        { id, idempotencyKey } = resolveEnqueueOptions(
+          {
+            id: request.occurrenceId,
+            ...(request.idempotencyKey === null ? {} : { idempotencyKey: request.idempotencyKey }),
+          },
+          CLOUDFLARE_JOB_DELAY_POLICY,
+        ),
+        result = await send({
+          delayMs: 0,
+          envelope: {
+            id,
+            ...(idempotencyKey === null ? {} : { idempotencyKey }),
+            name: request.name,
+            occurrence: {
+              scheduleId: request.scheduleId,
+              scheduledTime: request.scheduledTime,
+            },
+            payload: prepared.payload,
+          },
+          id,
+          idempotencyKey,
+          name: request.name,
+          prepared,
+        });
+      return result.kind === "duplicate"
+        ? { id: request.occurrenceId, kind: "duplicate" }
+        : { id: request.occurrenceId, kind: "enqueued" };
+    },
     delayPolicy: CLOUDFLARE_JOB_DELAY_POLICY,
     enqueue: async (name, payload, enqueueOptions = {}): Promise<EnqueueResult> => {
       const jobName = name as string,
@@ -55,35 +124,41 @@ export function createQueueProducer<Ctx, Payloads extends Record<string, unknown
         { delayMs, id, idempotencyKey } = resolveEnqueueOptions(
           enqueueOptions,
           CLOUDFLARE_JOB_DELAY_POLICY,
-        ),
-        envelope = {
+        );
+      return send({
+        delayMs,
+        envelope: {
           id,
           ...(idempotencyKey === null ? {} : { idempotencyKey }),
           name: jobName,
           payload: prepared.payload,
-        };
-      assertJobMessageSize(jobName, envelope);
-      const claim = await claimJobEnqueue(jobs, store as JobDedupeStore, {
+        },
         id,
         idempotencyKey,
         name: jobName,
-        now: Date.now(),
         prepared,
       });
-      if (claim.kind === "duplicate") {
-        return claim.result;
-      }
-      try {
-        await binding.send(envelope, delayMs > 0 ? { delaySeconds: delayMs / 1000 } : undefined);
-      } catch (error) {
-        if (claim.dedupeStoreKey !== null) {
-          await (store as JobDedupeStore).release(claim.dedupeStoreKey, id).catch(() => {});
-        }
-        throw error;
-      }
-      return { effectiveDelayMs: delayMs, id, kind: "enqueued" };
     },
   };
+  return producer;
+}
+
+function occurrenceDefect(occurrence: unknown): string | null {
+  if (occurrence === undefined) {
+    return null;
+  }
+  if (
+    !isRecord(occurrence) ||
+    Object.keys(occurrence).some((key) => key !== "scheduleId" && key !== "scheduledTime") ||
+    typeof occurrence.scheduleId !== "string" ||
+    occurrence.scheduleId === "" ||
+    typeof occurrence.scheduledTime !== "number" ||
+    !Number.isInteger(occurrence.scheduledTime) ||
+    occurrence.scheduledTime < 0
+  ) {
+    return "queue message occurrence must declare scheduleId and scheduledTime";
+  }
+  return null;
 }
 
 function envelopeDefect<Ctx, Payloads extends Record<string, unknown>>(
@@ -94,8 +169,8 @@ function envelopeDefect<Ctx, Payloads extends Record<string, unknown>>(
     return "queue message body must be an object naming a declared job";
   }
   for (const key of Object.keys(body)) {
-    if (!["id", "idempotencyKey", "name", "payload"].includes(key)) {
-      return `queue message has an unknown field "${key}": known fields are id, idempotencyKey, name, payload`;
+    if (!["id", "idempotencyKey", "name", "occurrence", "payload"].includes(key)) {
+      return `queue message has an unknown field "${key}": known fields are id, idempotencyKey, name, occurrence, payload`;
     }
   }
   if (typeof body.name !== "string" || !jobs.has(body.name)) {
@@ -111,6 +186,10 @@ function envelopeDefect<Ctx, Payloads extends Record<string, unknown>>(
       body.idempotencyKey.length > 512)
   ) {
     return "queue message idempotencyKey must be a non-empty string of at most 512 characters";
+  }
+  const occurrenceProblem = occurrenceDefect(body.occurrence);
+  if (occurrenceProblem !== null) {
+    return occurrenceProblem;
   }
   const policy = jobs.idempotency(body.name);
   if (policy !== null && body.idempotencyKey === undefined) {
@@ -143,6 +222,7 @@ export async function handleQueueBatch<Ctx, Payloads extends Record<string, unkn
           id?: string;
           idempotencyKey?: string;
           name: string;
+          occurrence?: { scheduleId: string; scheduledTime: number };
           payload?: unknown;
         },
         id = envelope.id ?? crypto.randomUUID(),
@@ -158,6 +238,15 @@ export async function handleQueueBatch<Ctx, Payloads extends Record<string, unkn
               outcome,
               store: store as JobDedupeStore,
             });
+            if (envelope.occurrence !== undefined) {
+              await settleScheduledOccurrence({
+                jobName: envelope.name,
+                jobs,
+                occurrenceId: id,
+                outcome,
+                scheduleId: envelope.occurrence.scheduleId,
+              });
+            }
           } catch (error) {
             args.onError?.(error, body);
           }
@@ -167,6 +256,9 @@ export async function handleQueueBatch<Ctx, Payloads extends Record<string, unkn
           attempt: message.attempts,
           id,
           idempotencyKey,
+          scheduleId: envelope.occurrence?.scheduleId ?? null,
+          scheduledAt:
+            envelope.occurrence === undefined ? null : new Date(envelope.occurrence.scheduledTime),
         });
         await settle("completed");
         message.ack();
@@ -211,7 +303,12 @@ export async function handleScheduled<Ctx, Payloads extends Record<string, unkno
   const resolvedCtx = await args.ctx();
   await Promise.all(
     matching.map(async (schedule) => {
-      await jobs.run(resolvedCtx, schedule.job, schedule.payload, { scheduledAt });
+      await fireScheduledOccurrence({
+        ctx: resolvedCtx,
+        jobs,
+        schedule,
+        scheduledAt,
+      });
     }),
   );
 }

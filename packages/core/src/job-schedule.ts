@@ -155,6 +155,11 @@ export function resolveJobSchedules<Payloads extends Record<string, unknown>>(ar
       );
     }
     const id = declaredId ?? `${schedule.job}:${cron}`;
+    if (id.length > 256) {
+      throw new Error(
+        `job schedule id for job "${schedule.job}" is longer than 256 characters: declare a short id on the schedule, because the id is part of every occurrence identity`,
+      );
+    }
     if (seenIds.has(id)) {
       throw new Error(
         `job schedules declare the schedule id ${JSON.stringify(id)} twice: the id is the schedule identity occurrences are deduplicated and overlap-checked by, so declare a distinct id on each schedule`,

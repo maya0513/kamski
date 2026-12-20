@@ -242,6 +242,8 @@ describe("memory queue idempotency scope", () => {
         idempotencyKey: "k",
         name: "send",
         payload: null,
+        scheduleId: null,
+        scheduledAt: null,
       },
     ]);
     const again = await queue.enqueue("send", null, { idempotencyKey: "k" });

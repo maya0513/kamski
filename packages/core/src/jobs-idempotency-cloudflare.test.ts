@@ -297,23 +297,55 @@ describe("cloudflare idempotency consumer", () => {
     expect((errors[0] as Error).message).toBe("store unavailable");
   });
 
-  it("does not deduplicate scheduled runs", async () => {
-    let calls = 0;
-    const jobs = defineJobs({
-      dedupeStore: createMemoryJobDedupeStore(),
-      jobs: {
-        send: {
-          handler: () => {
-            calls += 1;
+  it("deduplicates a scheduled occurrence by its identity", async () => {
+    const sent: unknown[] = [],
+      jobs = defineJobs({
+        dedupeStore: createMemoryJobDedupeStore(),
+        jobs: {
+          send: {
+            handler: () => {},
+            idempotency: policy,
+            payload: v.null(),
           },
-          idempotency: policy,
-          payload: v.null(),
         },
-      },
-      schedules: [{ cron: "0 * * * *", job: "send", payload: null, timeZone: "UTC" }],
+        schedules: [{ cron: "0 * * * *", job: "send", payload: null, timeZone: "UTC" }],
+      }),
+      producer = createQueueProducer(
+        {
+          send: async (body) => {
+            sent.push(body);
+          },
+        },
+        jobs,
+      ),
+      ctx = { jobQueue: producer },
+      scheduledAt = new Date("2026-12-15T11:00:00Z");
+    await handleScheduled({ cron: "0 * * * *", ctx: () => ctx, jobs, scheduledAt });
+    await handleScheduled({ cron: "0 * * * *", ctx: () => ctx, jobs, scheduledAt });
+    await handleScheduled({
+      cron: "0 * * * *",
+      ctx: () => ctx,
+      jobs,
+      scheduledAt: new Date("2026-12-15T12:00:00Z"),
     });
-    await handleScheduled({ cron: "0 * * * *", ctx: () => null, jobs });
-    await handleScheduled({ cron: "0 * * * *", ctx: () => null, jobs });
-    expect(calls).toBe(2);
+    expect(sent).toEqual([
+      {
+        id: "send:0 * * * *@2026-12-15T11:00:00.000Z",
+        idempotencyKey: "send:0 * * * *@2026-12-15T11:00:00.000Z",
+        name: "send",
+        occurrence: { scheduleId: "send:0 * * * *", scheduledTime: scheduledAt.getTime() },
+        payload: null,
+      },
+      {
+        id: "send:0 * * * *@2026-12-15T12:00:00.000Z",
+        idempotencyKey: "send:0 * * * *@2026-12-15T12:00:00.000Z",
+        name: "send",
+        occurrence: {
+          scheduleId: "send:0 * * * *",
+          scheduledTime: scheduledAt.getTime() + 3_600_000,
+        },
+        payload: null,
+      },
+    ]);
   });
 });

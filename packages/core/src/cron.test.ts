@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { assertCronExpression, cloudflareCronExpression, nextCronTime, parseCron } from "./cron.ts";
+import {
+  assertCronExpression,
+  cloudflareCronExpression,
+  nextCronTime,
+  parseCron,
+  prevCronTime,
+} from "./cron.ts";
 
 describe("cron expressions", () => {
   it("computes the next UTC time", () => {
@@ -32,6 +38,33 @@ describe("cron expressions", () => {
     );
     expect(assertCronExpression(" 0   * * * * ")).toBe("0 * * * *");
     expect(parseCron("* * * * *").minutes.size).toBe(60);
+  });
+
+  it("computes the previous UTC time", () => {
+    expect(prevCronTime("0 * * * *", new Date("2026-12-15T11:30:00Z")).toISOString()).toBe(
+      "2026-12-15T11:00:00.000Z",
+    );
+    expect(prevCronTime("0 * * * *", new Date("2026-12-15T11:00:00Z")).toISOString()).toBe(
+      "2026-12-15T11:00:00.000Z",
+    );
+    expect(prevCronTime("*/15 * * * *", new Date("2026-12-15T10:07:00Z")).toISOString()).toBe(
+      "2026-12-15T10:00:00.000Z",
+    );
+    expect(prevCronTime("30 9 1 * *", new Date("2026-12-15T10:00:00Z")).toISOString()).toBe(
+      "2026-12-01T09:30:00.000Z",
+    );
+    expect(prevCronTime("0 0 29 2 *", new Date("2027-03-01T00:00:00Z")).toISOString()).toBe(
+      "2024-02-29T00:00:00.000Z",
+    );
+    expect(prevCronTime("0 0 * * 1", new Date("2026-12-15T00:00:00Z")).toISOString()).toBe(
+      "2026-12-14T00:00:00.000Z",
+    );
+    expect(prevCronTime("0 9-17/2 * * *", new Date("2026-12-15T10:00:00Z")).toISOString()).toBe(
+      "2026-12-15T09:00:00.000Z",
+    );
+    expect(() => prevCronTime("0 0 31 2 *", new Date("2026-01-01T00:00:00Z"))).toThrow(
+      "never matches",
+    );
   });
 
   it("converts the day of week to the Cloudflare numbering", () => {

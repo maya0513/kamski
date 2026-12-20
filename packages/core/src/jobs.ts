@@ -94,6 +94,7 @@ export type {
   ScheduledOccurrence,
 } from "./job-schedule.ts";
 export { scheduledOccurrenceId } from "./job-schedule.ts";
+export { fireScheduledOccurrence, type ScheduledOccurrenceResult } from "./job-occurrence.ts";
 export type {
   JobProducerFactory,
   JobProducerFactoryArgs,

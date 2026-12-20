@@ -135,7 +135,9 @@ describe("defineJobs", () => {
       }),
     ).toThrow("does not match its declared schema");
   });
+});
 
+describe("schedule payload snapshot", () => {
   it("snapshots schedule payloads at declaration time", async () => {
     const payload = { name: "hourly" },
       ctx: Ctx = { done: [] },
@@ -151,7 +153,14 @@ describe("defineJobs", () => {
         schedules: [{ cron: "0 * * * *", job: "greet", payload, timeZone: "UTC" }],
       });
     payload.name = "mutated";
-    await handleScheduled({ cron: "0 * * * *", ctx: () => ctx, jobs });
+    const queue = createMemoryJobQueue({ ctx: () => ctx, jobs });
+    await handleScheduled({
+      cron: "0 * * * *",
+      ctx: () => ({ ...ctx, jobQueue: queue }),
+      jobs,
+      scheduledAt: new Date("2026-12-15T11:00:00Z"),
+    });
+    await queue.drain();
     expect(ctx.done).toEqual(["hourly"]);
     expect(jobs.schedules[0]?.payload).toEqual({ name: "hourly" });
   });
@@ -243,6 +252,8 @@ describe("memory job queue", () => {
       idempotencyKey: null,
       name: "hopeless",
       payload: { x: 1 },
+      scheduleId: null,
+      scheduledAt: null,
     });
     expect(queue.deadLetters().map((letter) => letter.errorName)).toContain("UnknownError");
     await expect(queue.enqueue("nope" as never, null as never)).rejects.toThrow("unknown job");

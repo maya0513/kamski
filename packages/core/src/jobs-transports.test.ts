@@ -1,7 +1,13 @@
 import { v } from "@kamski-js/validation";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { queueBinding } from "./bindings.ts";
-import { defineJobs, jobFailureTransition, jobQueueAccepts, nextRunnableJobIndex } from "./jobs.ts";
+import {
+  createMemoryJobQueue,
+  defineJobs,
+  jobFailureTransition,
+  jobQueueAccepts,
+  nextRunnableJobIndex,
+} from "./jobs.ts";
 import {
   createQueueProducer,
   handleQueueBatch,
@@ -125,26 +131,30 @@ describe("cloudflare queue seam", () => {
     expect(messages).not.toContain("garbage");
   });
 
-  it("runs scheduled jobs by cron", async () => {
+  it("enqueues scheduled occurrences by cron", async () => {
     const ctx: Ctx = { done: [] };
     const jobs = defineJobs({
       jobs: {
         hourly: {
           handler: (c: Ctx, _payload, job) => {
-            c.done.push(job.scheduledAt?.toISOString() ?? "none");
+            c.done.push(`${job.scheduledAt?.toISOString() ?? "none"}:${job.scheduleId}:${job.id}`);
           },
           payload: v.null(),
         },
       },
       schedules: [{ cron: "0 * * * *", job: "hourly", payload: null, timeZone: "UTC" }],
     });
+    const queue = createMemoryJobQueue({ ctx: () => ctx, jobs });
     await handleScheduled({
       cron: "0 * * * *",
-      ctx: () => ctx,
+      ctx: () => ({ ...ctx, jobQueue: queue }),
       jobs,
       scheduledAt: new Date("2026-12-15T11:00:00Z"),
     });
-    expect(ctx.done).toEqual(["2026-12-15T11:00:00.000Z"]);
+    await queue.drain();
+    expect(ctx.done).toEqual([
+      "2026-12-15T11:00:00.000Z:hourly:0 * * * *:hourly:0 * * * *@2026-12-15T11:00:00.000Z",
+    ]);
     await expect(handleScheduled({ cron: "30 * * * *", ctx: () => ctx, jobs })).rejects.toThrow(
       "no declared schedule",
     );
@@ -178,6 +188,7 @@ describe("node schedule runner", () => {
             handler: () => {
               throw new Error("boom");
             },
+            maxAttempts: 1,
             payload: v.null(),
           },
           hourly: {
@@ -189,11 +200,18 @@ describe("node schedule runner", () => {
         },
         schedules: [
           { cron: "* * * * *", job: "hourly", payload: null, timeZone: "UTC" },
-          { cron: "* * * * *", job: "bad", payload: null, timeZone: "UTC" },
+          {
+            cron: "* * * * *",
+            delivery: "direct",
+            job: "bad",
+            payload: null,
+            timeZone: "UTC",
+          },
         ],
       });
+      const queue = createMemoryJobQueue({ ctx: () => ctx, jobs });
       const runner = startJobSchedules({
-        ctx: () => ctx,
+        ctx: () => ({ ...ctx, jobQueue: queue }),
         jobs,
         onError: (_error, schedule) => failures.push(schedule.job),
       });
@@ -221,10 +239,19 @@ describe("node schedule runner", () => {
               c.done.push("ran");
               runner?.stop();
             },
+            maxAttempts: 1,
             payload: v.null(),
           },
         },
-        schedules: [{ cron: "* * * * *", job: "hourly", payload: null, timeZone: "UTC" }],
+        schedules: [
+          {
+            cron: "* * * * *",
+            delivery: "direct",
+            job: "hourly",
+            payload: null,
+            timeZone: "UTC",
+          },
+        ],
       });
       runner = startJobSchedules({ ctx: () => ctx, jobs });
       await vi.advanceTimersByTimeAsync(180_000);
@@ -245,10 +272,13 @@ describe("node schedule runner", () => {
             handler: () => {
               throw new Error("boom");
             },
+            maxAttempts: 1,
             payload: v.null(),
           },
         },
-        schedules: [{ cron: "* * * * *", job: "bad", payload: null, timeZone: "UTC" }],
+        schedules: [
+          { cron: "* * * * *", delivery: "direct", job: "bad", payload: null, timeZone: "UTC" },
+        ],
       });
       const runner = startJobSchedules({ ctx: () => ({ done: [] }), jobs });
       await vi.advanceTimersByTimeAsync(31_000);
@@ -271,6 +301,8 @@ describe("job queue transitions", () => {
         name: "send",
         payload: { to: "a" },
         runAt: 0,
+        scheduleId: null,
+        scheduledTime: null,
       },
       outcome = { errorName: "Error", maxAttempts: 3, now: 1000, retryDelayMs: 500 };
     expect(jobFailureTransition(job, outcome)).toEqual({
@@ -290,6 +322,8 @@ describe("job queue transitions", () => {
         idempotencyKey: null,
         name: "send",
         payload: { to: "a" },
+        scheduleId: null,
+        scheduledAt: null,
       },
     });
     expect(job.attempt).toBe(1);
@@ -305,6 +339,8 @@ describe("job queue transitions", () => {
         name: "x",
         payload: null,
         runAt: 5000,
+        scheduleId: null,
+        scheduledTime: null,
       },
       {
         attempt: 1,
@@ -314,6 +350,8 @@ describe("job queue transitions", () => {
         name: "x",
         payload: null,
         runAt: 1000,
+        scheduleId: null,
+        scheduledTime: null,
       },
     ];
     expect(nextRunnableJobIndex(pending, 2000)).toBe(1);

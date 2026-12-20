@@ -39,6 +39,8 @@ export const enqueue = (idempotencyKey: "a" | "b" | "none"): void => {
       name: "j",
       payload: null,
       runAt: now,
+      scheduleId: null,
+      scheduledTime: null,
     },
   ];
   enqueuedCount += 1;

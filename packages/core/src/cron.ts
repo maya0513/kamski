@@ -171,3 +171,37 @@ export function nextCronTime(expression: string, from: Date): Date {
     `cron expression ${JSON.stringify(expression)} never matches a date: check the day-of-month and month fields`,
   );
 }
+
+function retreatTime(schedule: CronSchedule, candidate: Date): void {
+  if (schedule.hours.has(candidate.getUTCHours())) {
+    candidate.setUTCMinutes(candidate.getUTCMinutes() - 1);
+  } else {
+    candidate.setUTCMinutes(59, 0, 0);
+    candidate.setUTCHours(candidate.getUTCHours() - 1);
+  }
+}
+
+export function prevCronTime(expression: string, from: Date): Date {
+  const schedule = parseCron(expression),
+    candidate = new Date(from);
+  candidate.setUTCSeconds(0, 0);
+  for (let guard = 0; guard < 600_000; guard += 1) {
+    if (schedule.months.has(candidate.getUTCMonth() + 1)) {
+      if (dayMatches(schedule, candidate)) {
+        if (timeMatches(schedule, candidate)) {
+          return candidate;
+        }
+        retreatTime(schedule, candidate);
+      } else {
+        candidate.setUTCHours(23, 59, 0, 0);
+        candidate.setUTCDate(candidate.getUTCDate() - 1);
+      }
+    } else {
+      candidate.setUTCDate(0);
+      candidate.setUTCHours(23, 59, 0, 0);
+    }
+  }
+  throw new Error(
+    `cron expression ${JSON.stringify(expression)} never matches a date: check the day-of-month and month fields`,
+  );
+}

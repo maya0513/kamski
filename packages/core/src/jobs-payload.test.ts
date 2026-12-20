@@ -258,6 +258,8 @@ describe("job payload validation", () => {
         idempotencyKey: null,
         name: "work",
         payload: "x",
+        scheduleId: null,
+        scheduledAt: null,
       },
     ]);
   });

@@ -5,6 +5,8 @@ export interface DeadLetter {
   idempotencyKey: string | null;
   name: string;
   payload: unknown;
+  scheduleId: string | null;
+  scheduledAt: string | null;
 }
 
 export interface PendingJob {
@@ -15,11 +17,26 @@ export interface PendingJob {
   name: string;
   payload: unknown;
   runAt: number;
+  scheduleId: string | null;
+  scheduledTime: number | null;
 }
 
 export type JobFailureTransition =
   | { job: PendingJob; kind: "retry" }
   | { kind: "dead"; letter: DeadLetter };
+
+export function deadLetterOf(job: PendingJob, errorName: string): DeadLetter {
+  return {
+    attempts: job.attempt,
+    errorName,
+    id: job.id,
+    idempotencyKey: job.idempotencyKey,
+    name: job.name,
+    payload: job.payload,
+    scheduleId: job.scheduleId,
+    scheduledAt: job.scheduledTime === null ? null : new Date(job.scheduledTime).toISOString(),
+  };
+}
 
 export function jobFailureTransition(
   job: PendingJob,
@@ -38,6 +55,8 @@ export function jobFailureTransition(
       idempotencyKey: job.idempotencyKey,
       name: job.name,
       payload: job.payload,
+      scheduleId: job.scheduleId,
+      scheduledAt: job.scheduledTime === null ? null : new Date(job.scheduledTime).toISOString(),
     },
   };
 }

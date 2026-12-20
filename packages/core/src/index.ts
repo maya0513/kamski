@@ -192,6 +192,8 @@ export {
   type ResolvedJobQueueTransport,
   type ResolvedJobSchedule,
   type ScheduledOccurrence,
+  fireScheduledOccurrence,
+  type ScheduledOccurrenceResult,
   type JobsDeclaration,
   type JobsOptions,
   type MemoryJobQueue,
@@ -208,6 +210,7 @@ export {
   assertCronExpression,
   cloudflareCronExpression,
   nextCronTime,
+  prevCronTime,
   parseCron,
   type CronSchedule,
 } from "./cron.ts";

@@ -1,14 +1,24 @@
 import { assertPositiveInteger } from "./assert.ts";
-import { claimJobEnqueue, existingJobDuplicate, settleJobDedupe } from "./job-claim.ts";
+import {
+  claimJobEnqueue,
+  existingJobDuplicate,
+  settleJobDedupe,
+  settleScheduledOccurrence,
+} from "./job-claim.ts";
 import { createMemoryJobDedupeStore } from "./job-dedupe.ts";
 import { assertJobMessageSize, isJobPayloadError } from "./job-payload.ts";
 import {
+  ENQUEUE_OCCURRENCE,
   MEMORY_JOB_DELAY_POLICY,
   resolveEnqueueOptions,
   type EnqueueResult,
   type JobQueue,
+  type OccurrenceEnqueueRequest,
+  type OccurrenceEnqueueResult,
+  type OccurrenceJobQueue,
 } from "./job-queue.ts";
 import {
+  deadLetterOf,
   jobFailureTransition,
   jobQueueAccepts,
   nextRunnableJobIndex,
@@ -17,9 +27,8 @@ import {
 } from "./job-transitions.ts";
 import type { JobsDeclaration } from "./jobs.ts";
 
-export interface MemoryJobQueue<
-  Payloads extends Record<string, unknown> = Record<string, unknown>,
-> extends JobQueue<Payloads> {
+export interface MemoryJobQueue<Payloads extends Record<string, unknown> = Record<string, unknown>>
+  extends JobQueue<Payloads>, OccurrenceJobQueue {
   deadLetters(): readonly DeadLetter[];
   drain(): Promise<void>;
   pendingCount(): number;
@@ -65,6 +74,127 @@ function prepareEnqueue<Ctx, Payloads extends Record<string, unknown>>(args: {
   };
 }
 
+interface MemoryQueueAcceptState<Ctx, Payloads extends Record<string, unknown>> {
+  activeJobs: Set<PendingJob>;
+  completedOccurrenceSet: Set<string>;
+  jobs: JobsDeclaration<Ctx, Payloads>;
+  maxPending: number;
+  pending: PendingJob[];
+  pump(): void;
+  store: ReturnType<typeof createMemoryJobDedupeStore>;
+}
+
+async function acceptPendingJob<Ctx, Payloads extends Record<string, unknown>>(
+  state: MemoryQueueAcceptState<Ctx, Payloads>,
+  args: {
+    delayMs: number;
+    id: string;
+    idempotencyKey: string | null;
+    name: string;
+    prepared: PreparedEnqueue["prepared"];
+    request: PreparedEnqueue["request"];
+    scheduleId: string | null;
+    scheduledTime: number | null;
+  },
+): Promise<{ dedupeStoreKey: string | null } | { duplicate: EnqueueResult }> {
+  const existing = await existingJobDuplicate(state.jobs, state.store, args.request);
+  if (existing !== null) {
+    return { duplicate: existing };
+  }
+  if (!jobQueueAccepts(state.pending.length, state.maxPending)) {
+    throw new Error(
+      `job queue is full with ${state.maxPending} pending jobs: enqueue later, or raise maxPending`,
+    );
+  }
+  const claim = await claimJobEnqueue(state.jobs, state.store, args.request);
+  if (claim.kind === "duplicate") {
+    return { duplicate: claim.result };
+  }
+  state.pending.push({
+    attempt: 1,
+    dedupeStoreKey: claim.dedupeStoreKey,
+    id: args.id,
+    idempotencyKey: args.idempotencyKey,
+    name: args.name,
+    payload: args.prepared.payload,
+    runAt: Date.now() + args.delayMs,
+    scheduleId: args.scheduleId,
+    scheduledTime: args.scheduledTime,
+  });
+  state.pump();
+  return { dedupeStoreKey: claim.dedupeStoreKey };
+}
+
+async function enqueueOccurrence<Ctx, Payloads extends Record<string, unknown>>(
+  state: MemoryQueueAcceptState<Ctx, Payloads>,
+  request: OccurrenceEnqueueRequest,
+): Promise<OccurrenceEnqueueResult> {
+  const preparedEnqueue = prepareEnqueue({
+    enqueueOptions: {
+      id: request.occurrenceId,
+      ...(request.idempotencyKey === null ? {} : { idempotencyKey: request.idempotencyKey }),
+    },
+    jobs: state.jobs,
+    name: request.name,
+    payload: request.payload,
+  });
+  const inFlight = [...state.pending, ...state.activeJobs];
+  if (
+    state.completedOccurrenceSet.has(request.occurrenceId) ||
+    inFlight.some((job) => job.id === request.occurrenceId && job.scheduleId !== null)
+  ) {
+    return { id: request.occurrenceId, kind: "duplicate" };
+  }
+  if (request.overlap === "skip" && inFlight.some((job) => job.scheduleId === request.scheduleId)) {
+    return { id: request.occurrenceId, kind: "skipped-overlap" };
+  }
+  const accepted = await acceptPendingJob(state, {
+    ...preparedEnqueue,
+    name: request.name,
+    scheduleId: request.scheduleId,
+    scheduledTime: request.scheduledTime,
+  });
+  return "duplicate" in accepted
+    ? { id: request.occurrenceId, kind: "duplicate" }
+    : { id: request.occurrenceId, kind: "enqueued" };
+}
+
+async function settleMemoryJob<Ctx, Payloads extends Record<string, unknown>>(args: {
+  completedOccurrences: string[];
+  completedOccurrenceSet: Set<string>;
+  job: PendingJob;
+  jobs: JobsDeclaration<Ctx, Payloads>;
+  outcome: "completed" | "dead";
+  store: ReturnType<typeof createMemoryJobDedupeStore>;
+}): Promise<void> {
+  const { job, outcome } = args;
+  await settleJobDedupe({
+    dedupeStoreKey: job.dedupeStoreKey,
+    id: job.id,
+    jobs: args.jobs,
+    name: job.name,
+    outcome,
+    store: args.store,
+  });
+  if (job.scheduleId !== null) {
+    if (outcome === "completed") {
+      args.completedOccurrences.push(job.id);
+      args.completedOccurrenceSet.add(job.id);
+      if (args.completedOccurrences.length > 4096) {
+        const evicted = args.completedOccurrences.shift() as string;
+        args.completedOccurrenceSet.delete(evicted);
+      }
+    }
+    await settleScheduledOccurrence({
+      jobName: job.name,
+      jobs: args.jobs,
+      occurrenceId: job.id,
+      outcome,
+      scheduleId: job.scheduleId,
+    });
+  }
+}
+
 export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknown>>(options: {
   concurrency?: number;
   ctx(): Ctx | Promise<Ctx>;
@@ -80,7 +210,10 @@ export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknow
   assertPositiveInteger("job queue maxPending", maxPending);
   const pending: PendingJob[] = [],
     dead: DeadLetter[] = [],
-    waiters: (() => void)[] = [];
+    waiters: (() => void)[] = [],
+    activeJobs = new Set<PendingJob>(),
+    completedOccurrences: string[] = [],
+    completedOccurrenceSet = new Set<string>();
   let active = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -92,35 +225,30 @@ export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknow
     }
   };
 
-  const settle = async (job: PendingJob, outcome: "completed" | "dead"): Promise<void> => {
-    await settleJobDedupe({
-      dedupeStoreKey: job.dedupeStoreKey,
-      id: job.id,
+  const settle = async (job: PendingJob, outcome: "completed" | "dead"): Promise<void> =>
+    settleMemoryJob({
+      completedOccurrences,
+      completedOccurrenceSet,
+      job,
       jobs: options.jobs,
-      name: job.name,
       outcome,
       store,
     });
-  };
 
   const processJob = async (job: PendingJob): Promise<void> => {
+    activeJobs.add(job);
     try {
       await options.jobs.run(await options.ctx(), job.name, job.payload as never, {
         attempt: job.attempt,
         id: job.id,
         idempotencyKey: job.idempotencyKey,
+        scheduleId: job.scheduleId,
+        scheduledAt: job.scheduledTime === null ? null : new Date(job.scheduledTime),
       });
       await settle(job, "completed");
     } catch (error) {
       if (isJobPayloadError(error)) {
-        dead.push({
-          attempts: job.attempt,
-          errorName: error.name,
-          id: job.id,
-          idempotencyKey: job.idempotencyKey,
-          name: job.name,
-          payload: job.payload,
-        });
+        dead.push(deadLetterOf(job, error.name));
         await settle(job, "dead");
       } else {
         const transition = jobFailureTransition(job, {
@@ -138,6 +266,7 @@ export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknow
       }
     } finally {
       active -= 1;
+      activeJobs.delete(job);
       pump();
       notify();
     }
@@ -166,7 +295,20 @@ export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknow
     notify();
   };
 
+  const acceptState: MemoryQueueAcceptState<Ctx, Payloads> = {
+    activeJobs,
+    completedOccurrenceSet,
+    jobs: options.jobs,
+    maxPending,
+    pending,
+    pump,
+    store,
+  };
+
   return {
+    [ENQUEUE_OCCURRENCE]: async (
+      request: OccurrenceEnqueueRequest,
+    ): Promise<OccurrenceEnqueueResult> => enqueueOccurrence(acceptState, request),
     deadLetters: (): readonly DeadLetter[] => [...dead],
     delayPolicy: MEMORY_JOB_DELAY_POLICY,
     drain: async (): Promise<void> =>
@@ -177,36 +319,21 @@ export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknow
         : Promise.resolve(),
     enqueue: async (name, payload, enqueueOptions = {}): Promise<EnqueueResult> => {
       const jobName = name as string,
-        { delayMs, id, idempotencyKey, prepared, request } = prepareEnqueue({
+        preparedEnqueue = prepareEnqueue({
           enqueueOptions,
           jobs: options.jobs,
           name: jobName,
           payload,
         }),
-        existing = await existingJobDuplicate(options.jobs, store, request);
-      if (existing !== null) {
-        return existing;
-      }
-      if (!jobQueueAccepts(pending.length, maxPending)) {
-        throw new Error(
-          `job queue is full with ${maxPending} pending jobs: enqueue later, or raise maxPending`,
-        );
-      }
-      const claim = await claimJobEnqueue(options.jobs, store, request);
-      if (claim.kind === "duplicate") {
-        return claim.result;
-      }
-      pending.push({
-        attempt: 1,
-        dedupeStoreKey: claim.dedupeStoreKey,
-        id,
-        idempotencyKey,
-        name: jobName,
-        payload: prepared.payload,
-        runAt: Date.now() + delayMs,
-      });
-      pump();
-      return { effectiveDelayMs: delayMs, id, kind: "enqueued" };
+        accepted = await acceptPendingJob(acceptState, {
+          ...preparedEnqueue,
+          name: jobName,
+          scheduleId: null,
+          scheduledTime: null,
+        });
+      return "duplicate" in accepted
+        ? accepted.duplicate
+        : { effectiveDelayMs: preparedEnqueue.delayMs, id: preparedEnqueue.id, kind: "enqueued" };
     },
     pendingCount: (): number => pending.length,
   };

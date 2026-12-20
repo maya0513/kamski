@@ -141,6 +141,8 @@ export {
   type ResolvedJobQueueTransport,
   type ResolvedJobSchedule,
   type ScheduledOccurrence,
+  fireScheduledOccurrence,
+  type ScheduledOccurrenceResult,
   type JobsDeclaration,
   type JobsOptions,
   type MemoryJobQueue,
@@ -149,6 +151,7 @@ export {
   type QueueMessageLike,
   assertCronExpression,
   nextCronTime,
+  prevCronTime,
   parseCron,
   type CronSchedule,
 } from "@kamski-js/core";
