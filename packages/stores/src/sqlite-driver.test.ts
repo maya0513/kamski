@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vite-plus/test";
-import { enableWalMode, openSqliteDriver } from "./sqlite.ts";
+import { createSqliteDriver, enableWalMode, openSqliteDriver } from "./sqlite.ts";
 
 describe("openSqliteDriver", () => {
   it("creates parent directories and round-trips rows", async () => {
@@ -13,6 +13,11 @@ describe("openSqliteDriver", () => {
     expect(driver.prepare("INSERT INTO items (name) VALUES (?)").run("a")).toBe(1);
     expect(driver.prepare("SELECT name FROM items WHERE id = ?").get(1)).toEqual({ name: "a" });
     expect(driver.prepare("SELECT name FROM items WHERE id = ?").get(2)).toBeUndefined();
+    driver.prepare("INSERT INTO items (name) VALUES (?)").run("b");
+    expect(driver.prepare("SELECT name FROM items ORDER BY id").all()).toEqual([
+      { name: "a" },
+      { name: "b" },
+    ]);
     driver.close();
   });
 
@@ -37,6 +42,17 @@ describe("openSqliteDriver", () => {
       });
     }).toThrow("rollback");
     expect(driver.prepare("SELECT COUNT(*) AS n FROM items").get()).toEqual({ n: 1 });
+    driver.close();
+  });
+});
+
+describe("createSqliteDriver", () => {
+  it("wraps an existing connection so stores share one database", () => {
+    const db = new DatabaseSync(":memory:"),
+      driver = createSqliteDriver(db);
+    driver.exec("CREATE TABLE items (name TEXT)");
+    driver.prepare("INSERT INTO items (name) VALUES (?)").run("shared");
+    expect(db.prepare("SELECT name FROM items").get()).toEqual({ name: "shared" });
     driver.close();
   });
 });

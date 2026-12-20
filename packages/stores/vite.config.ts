@@ -28,7 +28,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["src/mail-outbox-store.test.ts"],
+      files: ["src/mail-outbox-store.test.ts", "src/account-stores.test.ts"],
       rules: {
         "no-throw-literal": "off",
         "typescript/only-throw-error": "off",
@@ -48,6 +48,9 @@ export default defineConfig({
         "src/rate-limit-store-sqlite.ts",
         "src/page-cache-store-sqlite.ts",
         "src/object-store-r2.ts",
+        "src/account-sql.ts",
+        "src/account-stores-d1.ts",
+        "src/account-stores-sqlite.ts",
       ],
       rules: {
         "require-await": "off",

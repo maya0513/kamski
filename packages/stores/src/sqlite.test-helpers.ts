@@ -59,6 +59,7 @@ export function recordingDriver(
         execs.push(sql);
       },
       prepare: (_sql: string) => ({
+        all: (): Record<string, unknown>[] => [],
         get: (): Record<string, unknown> | undefined => {
           if (failSelect) {
             throw new Error("select failed");

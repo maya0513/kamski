@@ -15,6 +15,7 @@ export {
   type SqlitePageCacheStoreOptions,
 } from "./page-cache-store-sqlite.ts";
 export {
+  createSqliteDriver,
   enableWalMode,
   openSqliteDriver,
   type SqliteDriver,
@@ -22,3 +23,10 @@ export {
   type SqliteStatement,
 } from "./sqlite-driver.ts";
 export { migrateSqliteSchema } from "./sqlite-schema.ts";
+export {
+  createSqliteMailOutboxStore,
+  createSqlitePasswordResetStore,
+  type SqliteAccountStoreOptions,
+  type SqliteMailOutboxStore,
+  type SqlitePasswordResetStore,
+} from "./account-stores-sqlite.ts";

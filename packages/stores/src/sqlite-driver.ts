@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 export type SqliteParam = string | number | null;
 
 export interface SqliteStatement {
+  all(...params: SqliteParam[]): Record<string, unknown>[];
   get(...params: SqliteParam[]): Record<string, unknown> | undefined;
   run(...params: SqliteParam[]): number;
 }
@@ -46,6 +47,10 @@ export function openSqliteDriver(path: string): SqliteDriver {
     db.close();
     throw error;
   }
+  return createSqliteDriver(db);
+}
+
+export function createSqliteDriver(db: DatabaseSync): SqliteDriver {
   return {
     close: (): void => {
       db.close();
@@ -56,6 +61,7 @@ export function openSqliteDriver(path: string): SqliteDriver {
     prepare: (sql: string): SqliteStatement => {
       const statement = db.prepare(sql);
       return {
+        all: (...params: SqliteParam[]): Record<string, unknown>[] => statement.all(...params),
         get: (...params: SqliteParam[]): Record<string, unknown> | undefined =>
           statement.get(...params),
         run: (...params: SqliteParam[]): number => Number(statement.run(...params).changes),
