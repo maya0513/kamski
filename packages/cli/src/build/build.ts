@@ -30,6 +30,7 @@ import type { FrameworkAlias } from "./framework-paths.ts";
 import { prepareBuildInputs } from "./prepare-build.ts";
 
 import { writeStaticHeadersFile } from "./headers-file.ts";
+import { queueMaxAttemptsOf } from "./entry-sources.ts";
 import { prepareWorkDir, writeCloudflareOutput } from "../server/cloudflare-files.ts";
 import {
   assertNoPublicRuntimeCollisions,
@@ -209,6 +210,7 @@ async function writeCloudflareAndManifest(args: {
   stylesheets: readonly string[];
   userHeadersSource: string | null;
   workersBundle: boolean;
+  queueMaxAttempts: number | undefined;
 }): Promise<void> {
   await writeCloudflareOutput({
     assetsSourceDir: args.outDir,
@@ -217,6 +219,7 @@ async function writeCloudflareAndManifest(args: {
     hasError: args.hasError,
     hasNotfound: args.hasNotfound,
     pages: args.pagePatterns,
+    queueMaxAttempts: args.queueMaxAttempts,
     root: args.root,
     stash: args.stash,
     stylesheets: args.stylesheets,
@@ -373,6 +376,7 @@ export async function buildApp(rootInput: string): Promise<BuildResult> {
     userHeadersSource,
     workDir,
     workersBundle,
+    queueMaxAttempts: queueMaxAttemptsOf(serverModule.jobs),
   });
   return {
     endpoints: sortedEndpoints(serverModule),

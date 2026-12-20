@@ -3,6 +3,7 @@ import {
   cloudflareConfigSource,
   cloudflarePackageJsonSource,
   cloudflareWorkerDeclaration,
+  queueMaxAttemptsOf,
   wranglerConfigSource,
   wranglerJsoncSource,
   type CloudflareWorkerDeclaration,
@@ -24,6 +25,7 @@ describe("generated cf config sources", () => {
       name: "app",
       crons: [],
       queueBindings: [],
+      queueMaxAttempts: 3,
       r2Bindings: [],
     });
     expect(
@@ -98,18 +100,21 @@ describe("generated cf config sources", () => {
       crons: ["0 9 * * 1"],
       name: "app",
       queueBindings: ["JOBS"],
+      queueMaxAttempts: 5,
     });
     const source = cloudflareConfigSource(declaration);
     expect(source).toContain('import { bindings, defineConfig, triggers } from "cf/config";');
     expect(source).toContain('\t\t\tJOBS: bindings.queue({ name: "app-jobs" }),');
     expect(source).toContain('\t\t\ttriggers.scheduled({ schedule: "0 9 * * 2" }),');
-    expect(source).toContain('\t\t\ttriggers.queue({ name: "app-jobs" }),');
+    expect(source).toContain(
+      '\t\t\ttriggers.queue({ name: "app-jobs", maxRetries: 4, deadLetterQueue: "app-jobs-dlq" }),',
+    );
     const parsed: unknown = JSON.parse(
       wranglerJsoncSource(declaration).slice(wranglerJsoncSource(declaration).indexOf("{")),
     );
     expect(parsed).toMatchObject({
       queues: {
-        consumers: [{ queue: "app-jobs" }],
+        consumers: [{ dead_letter_queue: "app-jobs-dlq", max_retries: 4, queue: "app-jobs" }],
         producers: [{ binding: "JOBS", queue: "app-jobs" }],
       },
       triggers: { crons: ["0 9 * * 2"] },
@@ -145,6 +150,37 @@ describe("generated cf config sources", () => {
         "",
       ].join("\n"),
     );
+  });
+});
+
+describe("queue consumer retries", () => {
+  it("derives consumer retries from the largest declared job maxAttempts", () => {
+    const jobs = {
+      maxAttempts: (name: string): number => (name === "slow" ? 7 : 2),
+      names: ["greet", "slow"],
+    };
+    expect(queueMaxAttemptsOf(jobs)).toBe(7);
+    expect(queueMaxAttemptsOf(null)).toBeUndefined();
+    expect(queueMaxAttemptsOf(undefined)).toBeUndefined();
+    expect(queueMaxAttemptsOf({ maxAttempts: () => 1, names: [] })).toBeUndefined();
+    const declaration = cloudflareWorkerDeclaration({
+      name: "app",
+      queueBindings: ["JOBS"],
+      queueMaxAttempts: queueMaxAttemptsOf(jobs),
+    });
+    expect(cloudflareConfigSource(declaration)).toContain("maxRetries: 6");
+    expect(wranglerJsoncSource(declaration)).toContain('"max_retries": 6');
+    const single = cloudflareWorkerDeclaration({
+      name: "app",
+      queueBindings: ["JOBS"],
+      queueMaxAttempts: 1,
+    });
+    expect(cloudflareConfigSource(single)).toContain("maxRetries: 0");
+    for (const queueMaxAttempts of [0, 101, 1.5]) {
+      expect(() => cloudflareWorkerDeclaration({ name: "app", queueMaxAttempts })).toThrow(
+        "queue consumer max attempts must be an integer from 1 to 100",
+      );
+    }
   });
 });
 

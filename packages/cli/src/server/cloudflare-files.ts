@@ -126,6 +126,7 @@ export async function writeCloudflareOutput(args: {
   stash?: string | null;
   userHeadersSource?: string | null | undefined;
   workersBundle?: boolean;
+  queueMaxAttempts?: number | undefined;
   assetsSourceDir?: string | undefined;
   stylesheets?: readonly string[] | undefined;
 }): Promise<void> {
@@ -158,6 +159,7 @@ export async function writeCloudflareOutput(args: {
       kvBindings: args.config.cloudflare?.kvBindings,
       r2Bindings: args.config.cloudflare?.r2Bindings,
       queueBindings: args.config.cloudflare?.queueBindings,
+      queueMaxAttempts: args.queueMaxAttempts,
       crons: args.config.cloudflare?.crons,
       name,
     }),

@@ -107,8 +107,18 @@ export interface CloudflareWorkerDeclaration {
   kvBindings: string[];
   r2Bindings: string[];
   queueBindings: string[];
+  queueMaxAttempts: number;
   crons: string[];
   name: string;
+}
+
+export function queueMaxAttemptsOf(
+  jobs: { maxAttempts(name: string): number; names: readonly string[] } | null | undefined,
+): number | undefined {
+  if (jobs === null || jobs === undefined || jobs.names.length === 0) {
+    return undefined;
+  }
+  return Math.max(...jobs.names.map((name) => jobs.maxAttempts(name)));
 }
 
 export function cloudflareWorkerDeclaration(args: {
@@ -117,8 +127,15 @@ export function cloudflareWorkerDeclaration(args: {
   d1Bindings?: string[] | undefined;
   r2Bindings?: string[] | undefined;
   queueBindings?: string[] | undefined;
+  queueMaxAttempts?: number | undefined;
   crons?: string[] | undefined;
 }): CloudflareWorkerDeclaration {
+  const queueMaxAttempts = args.queueMaxAttempts ?? 3;
+  if (!Number.isInteger(queueMaxAttempts) || queueMaxAttempts < 1 || queueMaxAttempts > 100) {
+    throw new Error(
+      `queue consumer max attempts must be an integer from 1 to 100: ${queueMaxAttempts}`,
+    );
+  }
   return {
     assets: {
       binding: "ASSETS",
@@ -132,6 +149,7 @@ export function cloudflareWorkerDeclaration(args: {
     kvBindings: [...(args.kvBindings ?? [])],
     r2Bindings: [...(args.r2Bindings ?? [])],
     queueBindings: [...(args.queueBindings ?? [])],
+    queueMaxAttempts,
     crons: (args.crons ?? []).map((cron) => cloudflareCronExpression(cron)),
     name: args.name,
   };
@@ -174,10 +192,10 @@ export function cloudflareConfigSource(declaration: CloudflareWorkerDeclaration)
           ...declaration.crons.map(
             (cron) => `\t\t\ttriggers.scheduled({ schedule: ${JSON.stringify(cron)} }),`,
           ),
-          ...declaration.queueBindings.map(
-            (name) =>
-              `\t\t\ttriggers.queue({ name: ${JSON.stringify(queueNameFor(declaration.name, name))} }),`,
-          ),
+          ...declaration.queueBindings.map((name) => {
+            const queue = queueNameFor(declaration.name, name);
+            return `\t\t\ttriggers.queue({ name: ${JSON.stringify(queue)}, maxRetries: ${declaration.queueMaxAttempts - 1}, deadLetterQueue: ${JSON.stringify(`${queue}-dlq`)} }),`;
+          }),
           "\t\t],",
         ]),
     "\t},",
@@ -289,9 +307,14 @@ export function wranglerJsoncSource(declaration: CloudflareWorkerDeclaration): s
         binding,
         queue: queueNameFor(declaration.name, binding),
       })),
-      consumers: declaration.queueBindings.map((binding) => ({
-        queue: queueNameFor(declaration.name, binding),
-      })),
+      consumers: declaration.queueBindings.map((binding) => {
+        const queue = queueNameFor(declaration.name, binding);
+        return {
+          queue,
+          max_retries: declaration.queueMaxAttempts - 1,
+          dead_letter_queue: `${queue}-dlq`,
+        };
+      }),
     };
   }
   if (declaration.crons.length > 0) {
