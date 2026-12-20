@@ -29,6 +29,20 @@ afterEach(() => {
 });
 
 describe("form binding", () => {
+  it("carries the email format to the field input type", () => {
+    const form = createFormControls<{ email: string; name: string }>({
+      email: { format: "email", kind: "string", required: true },
+      name: { kind: "string", required: true },
+    });
+    expect(form.fields.email).toEqual({
+      errorFor: "email",
+      kind: "string",
+      name: "email",
+      type: "email",
+    });
+    expect(form.fields.name.type).toBeUndefined();
+  });
+
   it("collects values (first wins) and reports success", async () => {
     const form = setupForm();
     const onSubmit = vi.fn((_values: Record<string, FormDataEntryValue>): void => undefined);

@@ -350,6 +350,7 @@ describe("bodyFieldShapes", () => {
       tags = v.optional(v.array(v.string())),
       body = v.object({
         aliases,
+        email: v.email(),
         len: v.optional(v.coerce.number()),
         name: v.string(),
         note: v.optional(v.string()),
@@ -358,6 +359,7 @@ describe("bodyFieldShapes", () => {
       });
     expect(bodyFieldShapes(body)).toEqual({
       aliases: { array: true, kind: "string", required: true },
+      email: { format: "email", kind: "string", required: true },
       len: { kind: "coerce-number" },
       name: { kind: "string", required: true },
       note: { kind: "string" },

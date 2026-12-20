@@ -161,13 +161,17 @@ export function bodyFieldShapes(
   for (const [key, field] of Object.entries(description.shape)) {
     const optional = field.kind === "optional",
       inner = optional ? field.inner : field;
-    let kind: string = inner.kind;
+    let kind: string = inner.kind,
+      format: "email" | undefined = inner.kind === "string" ? inner.format : undefined;
     if (inner.kind === "array") {
-      const { item } = inner;
-      kind = item.kind === "optional" ? item.inner.kind : item.kind;
+      const { item } = inner,
+        itemInner = item.kind === "optional" ? item.inner : item;
+      ({ kind } = itemInner);
+      format = itemInner.kind === "string" ? itemInner.format : undefined;
     }
     shapes[key] = {
       ...(inner.kind === "array" ? { array: true } : {}),
+      ...(format === undefined ? {} : { format }),
       kind,
       ...(optional ? {} : { required: true }),
     };

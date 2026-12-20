@@ -22,6 +22,7 @@ function stringToJsonSchema(
     ...(description.minLength === undefined ? {} : { minLength: description.minLength }),
     ...(description.maxLength === undefined ? {} : { maxLength: description.maxLength }),
     ...(description.pattern === undefined ? {} : { pattern: description.pattern }),
+    ...(description.format === undefined ? {} : { format: description.format }),
   };
 }
 

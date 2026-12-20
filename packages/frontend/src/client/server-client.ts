@@ -36,6 +36,7 @@ function formControls<Values>(route: ApiRouteData): FormControls<Values> {
         errorFor: name,
         ...(field.kind === undefined ? {} : { kind: field.kind }),
         name,
+        ...(field.format === "email" ? { type: "email" as const } : {}),
       };
     }
   }

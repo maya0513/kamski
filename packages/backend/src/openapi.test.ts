@@ -21,6 +21,11 @@ describe("schemaToJsonSchema", () => {
       type: "string",
     });
     expect(schemaToJsonSchema(v.string())).toEqual({ type: "string" });
+    expect(schemaToJsonSchema(v.email())).toEqual({
+      format: "email",
+      maxLength: 254,
+      type: "string",
+    });
     const ranged = v.number({ int: true, max: 10, min: 1 });
     expect(schemaToJsonSchema(ranged)).toEqual({
       maximum: 10,

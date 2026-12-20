@@ -41,7 +41,7 @@ function looseClient(): LooseClient {
 const routes = [
   {
     bodyFields: {
-      email: {},
+      email: { format: "email" as const, kind: "string", required: true },
       password: { kind: "password" },
     },
     key: "POST /api/login",
@@ -60,8 +60,12 @@ describe("server client entry", () => {
   it("provides form field bindings without the browser client", () => {
     const client = looseClient();
     const form = client.form("POST /api/login");
-    expect(form.fields.email).toEqual({ errorFor: "email", name: "email" });
-    expect(Object.keys(form.fields.email ?? {})).not.toContain("kind");
+    expect(form.fields.email).toEqual({
+      errorFor: "email",
+      kind: "string",
+      name: "email",
+      type: "email",
+    });
     expect(form.fields.password).toEqual({
       errorFor: "password",
       kind: "password",
