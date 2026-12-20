@@ -128,6 +128,35 @@ export function createCtx(_env: unknown, server?: ServerContext): AppCtx {
 
 When the backend is used on its own, the same declaration is resolved where the ctx is built: `resolveSite({ site, siteOverrideEnv }, env)` from `@kamski-js/backend` returns the base URL, and `absoluteSiteUrl` joins paths onto it the same way.
 
+## Pagination
+
+`paginate(items, { page, perPage })` cuts one page out of an in-memory list. Import it from `@kamski-js/frontend` in a page load, from `@kamski-js/backend` in an endpoint handler, or from `@kamski-js/core` in a module shared by both. It returns a `Paginated<T>`: `{ items, page, perPage, total, totalPages }`. Ordering belongs to the caller: filter and sort first, then paginate, because `paginate` never reorders its input and does not mutate it.
+
+```ts
+import { paginate } from "@kamski-js/backend";
+
+return paginate(filtered, {
+  page: input.query.page ?? 1,
+  perPage: input.query.perPage ?? 20,
+});
+```
+
+The semantics are fixed. `page` and `perPage` are positive integers, and anything else throws. `total` is the count of the whole list and `totalPages` is `total` divided by `perPage`, rounded up, so an empty list reports `totalPages: 0`, not 1. A page past the end answers an empty `items`, echoes the requested `page`, and reports the real `total` and `totalPages`: `paginate` itself neither clamps nor throws for a page past the end. A page that renders "page 1 of 1" for an empty list floors the displayed count itself; the data still reports 0.
+
+What a page past the end means is decided by the transport, not by `paginate`. A static page enumerates only the pages that exist, so a page past the end is never generated and its load answers `notFound()`. When the first page is the index route, `extraPageNumbers(totalPages)` lists the remaining page numbers, 2 through `totalPages`, for `getStaticPaths`, and lists nothing when there is at most one page:
+
+```ts
+import { extraPageNumbers } from "@kamski-js/frontend";
+
+getStaticPaths() {
+  return extraPageNumbers(totalPages).map((page) => ({ params: { page: String(page) } }));
+}
+```
+
+A server-rendered page declares its own answer in its load: clamp to the last page by paginating again at `totalPages`, answer `notFound()`, or render the empty page. An endpoint validates `page` and `perPage` in its input schema, so a malformed or out-of-bounds value is a validation error before the handler runs, while a well-formed page past the end answers the empty slice with `total` and `totalPages`, which is what a client needs to recover; an endpoint that prefers an error there declares one and answers it from the handler.
+
+The contract is a total and a slice. A list backed by a store or database counts the total and fetches the slice, for example with a limit and an offset, and assembles the same `Paginated<T>` shape; `paginate` is the in-memory form of that contract, for content collections and filtered arrays. kamski does not ship a pagination UI component: the links and buttons are app markup built from `page` and `totalPages`.
+
 ## Password reset and the mail outbox
 
 Password reset is a pair of endpoint declarations over two store contracts. The framework owns the invariants; the app owns the user model, the password hashing, the password policy, and the mail copy.

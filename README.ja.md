@@ -128,6 +128,35 @@ export function createCtx(_env: unknown, server?: ServerContext): AppCtx {
 
 バックエンドを単独で使う場合は、同じ宣言を ctx を組み立てる場所で解決します。`@kamski-js/backend` の `resolveSite({ site, siteOverrideEnv }, env)` が基底URLを返し、`absoluteSiteUrl` が同じ規則でパスを結合します。
 
+## ページネーション
+
+`paginate(items, { page, perPage })` はメモリ上のリストから1ページ分を切り取ります。ページの load では `@kamski-js/frontend` から、エンドポイントのハンドラでは `@kamski-js/backend` から、両方で共有するモジュールでは `@kamski-js/core` から import します。戻り値は `Paginated<T>`、すなわち `{ items, page, perPage, total, totalPages }` です。並び順は呼び出し側の責任です。先に絞り込みと並べ替えをしてから paginate してください。`paginate` は入力を並べ替えず、変更もしません。
+
+```ts
+import { paginate } from "@kamski-js/backend";
+
+return paginate(filtered, {
+  page: input.query.page ?? 1,
+  perPage: input.query.perPage ?? 20,
+});
+```
+
+意味論は固定されています。`page` と `perPage` は正の整数で、それ以外は例外を投げます。`total` はリスト全体の件数、`totalPages` は `total` を `perPage` で割って切り上げた値なので、空のリストは `totalPages: 0` を報告し、1にはなりません。末尾より先のページは空の `items` を返し、要求された `page` をそのまま返し、実際の `total` と `totalPages` を報告します。`paginate` 自体は末尾より先のページを丸めもせず、例外も投げません。空のリストを「1ページ中1ページ目」と表示するページは、表示する数だけを自分で下限1にします。データは0のままです。
+
+末尾より先のページをどう扱うかは `paginate` ではなく transport が決めます。静的ページは存在するページだけを列挙するので、末尾より先のページは生成されず、その load は `notFound()` を返します。1ページ目が index ルートのときは、`extraPageNumbers(totalPages)` が残りのページ番号、2から `totalPages` までを `getStaticPaths` 用に列挙し、ページが最大で1つしかないときは何も列挙しません。
+
+```ts
+import { extraPageNumbers } from "@kamski-js/frontend";
+
+getStaticPaths() {
+  return extraPageNumbers(totalPages).map((page) => ({ params: { page: String(page) } }));
+}
+```
+
+サーバーレンダリングのページは、扱いを自分の load で宣言します。`totalPages` で paginate し直して最終ページに丸める、`notFound()` を返す、空のページを描画する、のいずれかです。エンドポイントは `page` と `perPage` を入力スキーマで検証するので、不正な値や範囲外の値はハンドラが動く前に検証エラーになります。一方、形式の正しい末尾より先のページは、空の切片と `total`、`totalPages` を返します。これがクライアントの復旧に必要な情報です。そこでエラーを返したいエンドポイントは、エラーを宣言してハンドラから返します。
+
+契約は総数と切片です。store やデータベースに裏付けられたリストは総数を数え、たとえば limit と offset で切片を取得し、同じ `Paginated<T>` の形を組み立てます。`paginate` はその契約のメモリ上の形で、コンテンツコレクションや絞り込み済みの配列に使います。kamski はページネーションの UI コンポーネントを提供しません。リンクやボタンは `page` と `totalPages` から組み立てるアプリ側のマークアップです。
+
 ## パスワード再設定とメール outbox
 
 パスワード再設定は、2つの store 契約の上に立つ一対のエンドポイント宣言です。フレームワークが不変条件を持ち、ユーザーモデル、パスワードのハッシュ化、パスワードポリシー、メールの文面はアプリが持ちます。
