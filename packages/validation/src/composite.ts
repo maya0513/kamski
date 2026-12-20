@@ -1,3 +1,4 @@
+import { email } from "./email.ts";
 import { mediaEssence } from "./media-type.ts";
 import {
   appendIssues,
@@ -259,6 +260,7 @@ export const v = {
   array,
   boolean,
   coerce,
+  email,
   file,
   issueFor,
   lengthFailure,
