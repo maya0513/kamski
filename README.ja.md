@@ -77,6 +77,30 @@ export default defineEndpoint(
 );
 ```
 
+## サイトの基底URL
+
+`kamski.config.ts` の `site` 宣言は、アプリが配信される基底URLです。`https://example.com/blog` のようにパス接頭辞を持てます。サイトマップ、canonical リンク、Open Graph URL、hreflang の代替リンクはこの値から組み立てられ、同じ値がサーバー側のコードにも届きます。`createCtx` は第2引数の `server.site` として受け取るので、アプリはそれを ctx に持てます。
+
+```ts
+// kamski.config.ts
+export default defineConfig({
+  site: "https://example.com/blog",
+  siteOverrideEnv: "SITE_URL",
+  title: "My app",
+});
+
+// kamski.server.ts
+export function createCtx(_env: unknown, server?: ServerContext): AppCtx {
+  return { site: server?.site };
+}
+```
+
+`absoluteSiteUrl(site, path)` はサイト相対パスを基底URLに結合し、パス接頭辞を保ちます。`absoluteSiteUrl("https://example.com/blog", "/reset-password")` は `https://example.com/blog/reset-password` です。site が宣言されていない場合は相対URLを返さず例外を投げるので、パスワード再設定リンクや OAuth のリダイレクト URI が黙ってオリジンを失うことはありません。フレームワークがリクエストの `Host` ヘッダから基底URLを組み立てることはありません。
+
+`siteOverrideEnv` は、設定されているときにサーバー側コード向けに `site` を上書きする環境変数を1つ名指しします。プレビューやステージングのデプロイが、再設定リンクや OAuth のリダイレクト先を自分自身に向けるための仕組みです。優先順位はそのとおりで、名指しされた変数が設定されていればその値、なければ宣言された `site` です。それ以外は参照しません。サイトマップと canonical リンクは宣言された `site` を使い続けるので、プレビューのデプロイが canonical なオリジンであるとは主張しません。
+
+バックエンドを単独で使う場合は、同じ宣言を ctx を組み立てる場所で解決します。`@kamski-js/backend` の `resolveSite({ site, siteOverrideEnv }, env)` が基底URLを返し、`absoluteSiteUrl` が同じ規則でパスを結合します。
+
 ## スタイル
 
 ページ、レイアウト、アイランドから import された CSS は、CSS Modules を含め、1つのスタイルシートに集められ、すべてのドキュメントからリンクされます。vanilla-extract や StyleX のように Vite 経由でスタイルを変換するツールは、`kamski.config.ts` に Vite プラグインとして宣言します。Tailwind CSS や Panda CSS のように外部でスタイルシートを生成するツールは、ビルド前に `public/` へ書き出し、`requiredAssets` でそのファイルの存在を宣言します。

@@ -77,6 +77,30 @@ export default defineEndpoint(
 );
 ```
 
+## The site base URL
+
+The `site` declaration in `kamski.config.ts` is the base URL the app is served from. It may carry a path prefix, as in `https://example.com/blog`. The sitemap, canonical links, Open Graph URLs, and hreflang alternates are built from it, and the same value reaches server code: `createCtx` receives it as `server.site` in its second argument, so the app can carry it in its ctx.
+
+```ts
+// kamski.config.ts
+export default defineConfig({
+  site: "https://example.com/blog",
+  siteOverrideEnv: "SITE_URL",
+  title: "My app",
+});
+
+// kamski.server.ts
+export function createCtx(_env: unknown, server?: ServerContext): AppCtx {
+  return { site: server?.site };
+}
+```
+
+`absoluteSiteUrl(site, path)` joins a site-relative path onto the base URL, keeping any path prefix: `absoluteSiteUrl("https://example.com/blog", "/reset-password")` is `https://example.com/blog/reset-password`. When no site is declared, it throws instead of returning a relative URL, so a password reset link or an OAuth redirect URI cannot silently lose its origin. The framework never derives the base URL from the request `Host` header.
+
+`siteOverrideEnv` names one environment variable that overrides `site` for server code when it is set, which is how a preview or staging deployment points its reset links and OAuth redirects at itself. The priority is exactly that: the named variable when set, otherwise the declared `site`. Nothing else is consulted. The sitemap and canonical links keep using the declared `site`, so a preview deployment does not claim to be the canonical origin.
+
+When the backend is used on its own, the same declaration is resolved where the ctx is built: `resolveSite({ site, siteOverrideEnv }, env)` from `@kamski-js/backend` returns the base URL, and `absoluteSiteUrl` joins paths onto it the same way.
+
 ## Styles
 
 CSS imported from pages, layouts, and islands, including CSS Modules, is collected into one stylesheet and linked from every document. Tools that transform styles through Vite, such as vanilla-extract and StyleX, are declared as Vite plugins in `kamski.config.ts`. Tools that generate a stylesheet externally, such as Tailwind CSS and Panda CSS, write it into `public/` before the build, and `requiredAssets` declares that the file must be there.
