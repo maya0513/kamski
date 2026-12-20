@@ -1,0 +1,12 @@
+import { d1Binding, defineDeferredJobDedupeStore, type JobDedupeStore } from "@kamski-js/backend";
+import { createD1JobDedupeStore } from "@kamski-js/stores/d1";
+
+const deferred = defineDeferredJobDedupeStore((env) =>
+  createD1JobDedupeStore(d1Binding(env, "DB")),
+);
+
+export const dedupeStore: JobDedupeStore = deferred.store;
+
+export function bindDedupeEnv(env: unknown): void {
+  deferred.bind(env);
+}

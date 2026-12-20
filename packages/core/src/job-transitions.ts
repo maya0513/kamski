@@ -2,13 +2,16 @@ export interface DeadLetter {
   attempts: number;
   errorName: string;
   id: string;
+  idempotencyKey: string | null;
   name: string;
   payload: unknown;
 }
 
 export interface PendingJob {
   attempt: number;
+  dedupeStoreKey: string | null;
   id: string;
+  idempotencyKey: string | null;
   name: string;
   payload: unknown;
   runAt: number;
@@ -32,6 +35,7 @@ export function jobFailureTransition(
       attempts: job.attempt,
       errorName: outcome.errorName,
       id: job.id,
+      idempotencyKey: job.idempotencyKey,
       name: job.name,
       payload: job.payload,
     },

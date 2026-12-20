@@ -26,6 +26,7 @@ export default defineConfig({
       files: [
         "src/session-store-d1.ts",
         "src/rate-limit-store-d1.ts",
+        "src/job-dedupe-store-d1.ts",
         "src/page-cache-store-d1.ts",
         "src/page-cache-store-kv.ts",
         "src/auth-state-store-kv.ts",
@@ -38,7 +39,10 @@ export default defineConfig({
         "require-await": "off",
         "typescript/require-await": "off",
         "typescript/no-unsafe-type-assertion": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
         "no-await-in-loop": "off",
+        "max-params": "off",
+        "init-declarations": "off",
       },
     },
     {

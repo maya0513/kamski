@@ -255,6 +255,7 @@ describe("job payload validation", () => {
         attempts: 1,
         errorName: "JobPayloadError",
         id: "stateful-1",
+        idempotencyKey: null,
         name: "work",
         payload: "x",
       },

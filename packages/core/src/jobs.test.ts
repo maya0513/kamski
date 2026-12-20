@@ -164,13 +164,13 @@ describe("memory job queue", () => {
     const queue = createMemoryJobQueue({ ctx: () => ctx, jobs });
     expect(queue.delayPolicy).toEqual({ maxDelayMs: 2_147_483_647, rounding: "exact" });
     await queue.drain();
-    const { id, effectiveDelayMs } = await queue.enqueue("greet", { name: "maya" });
-    expect(id).toBeTruthy();
-    expect(effectiveDelayMs).toBe(0);
+    const enqueued = await queue.enqueue("greet", { name: "maya" });
+    expect(enqueued).toMatchObject({ effectiveDelayMs: 0, kind: "enqueued" });
+    expect(enqueued.id).toBeTruthy();
     await queue.enqueue("flaky", null);
     await queue.enqueue("hopeless", { x: 1 }, { id: "fixed" });
     const delayed = await queue.enqueue("greet", { name: "later" }, { delayMs: 5 });
-    expect(delayed.effectiveDelayMs).toBe(5);
+    expect(delayed).toMatchObject({ effectiveDelayMs: 5, kind: "enqueued" });
     await queue.enqueue("stringThrow", null);
     await queue.drain();
     expect(ctx.done.toSorted()).toEqual(["flaky", "later", "maya"]);
@@ -179,6 +179,7 @@ describe("memory job queue", () => {
       attempts: 2,
       errorName: "TypeError",
       id: "fixed",
+      idempotencyKey: null,
       name: "hopeless",
       payload: { x: 1 },
     });

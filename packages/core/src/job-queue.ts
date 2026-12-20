@@ -3,6 +3,7 @@ import { isRecord } from "./record.ts";
 export interface EnqueueOptions {
   delayMs?: number;
   id?: string;
+  idempotencyKey?: string;
 }
 
 export interface JobDelayPolicy {
@@ -10,10 +11,9 @@ export interface JobDelayPolicy {
   rounding: "ceil-to-seconds" | "exact";
 }
 
-export interface EnqueueResult {
-  effectiveDelayMs: number;
-  id: string;
-}
+export type EnqueueResult =
+  | { effectiveDelayMs: number; id: string; kind: "enqueued" }
+  | { id: string; idempotencyKey: string; kind: "duplicate" };
 
 export interface JobQueue<Payloads extends Record<string, unknown> = Record<string, unknown>> {
   delayPolicy: JobDelayPolicy;
@@ -47,11 +47,11 @@ function assertKnownKeys(value: Record<string, unknown>, allowed: readonly strin
 export function resolveEnqueueOptions(
   options: EnqueueOptions,
   policy: JobDelayPolicy,
-): { delayMs: number; id: string } {
+): { delayMs: number; id: string; idempotencyKey: string | null } {
   if (!isRecord(options)) {
     throw new TypeError("enqueue options must be an object");
   }
-  assertKnownKeys(options, ["delayMs", "id"]);
+  assertKnownKeys(options, ["delayMs", "id", "idempotencyKey"]);
   const delayMs = options.delayMs ?? 0;
   if (typeof delayMs !== "number") {
     throw new TypeError("enqueue delayMs must be a non-negative integer");
@@ -70,8 +70,20 @@ export function resolveEnqueueOptions(
   if (options.id === "") {
     throw new Error("enqueue id must be a non-empty string");
   }
+  if (options.idempotencyKey !== undefined && typeof options.idempotencyKey !== "string") {
+    throw new TypeError(
+      "enqueue idempotencyKey must be a non-empty string of at most 512 characters",
+    );
+  }
+  if (
+    options.idempotencyKey === "" ||
+    (options.idempotencyKey !== undefined && options.idempotencyKey.length > 512)
+  ) {
+    throw new Error("enqueue idempotencyKey must be a non-empty string of at most 512 characters");
+  }
   return {
     delayMs: policy.rounding === "ceil-to-seconds" ? Math.ceil(delayMs / 1000) * 1000 : delayMs,
     id: options.id ?? crypto.randomUUID(),
+    idempotencyKey: options.idempotencyKey ?? null,
   };
 }

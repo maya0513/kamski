@@ -11,7 +11,7 @@ describe("job queue model correspondence", () => {
       model.pendingBounded,
       model.attemptsBounded,
       model.deadLettersExhaustedAttempts,
-      model.pendingIdsUnique,
+      model.pendingIdempotencyKeysUnique,
     ];
     const step = (action: () => void): void => {
       action();
@@ -20,13 +20,13 @@ describe("job queue model correspondence", () => {
       }
     };
     step(() => {
-      model.enqueue();
+      model.enqueue("a");
     });
     step(() => {
-      model.enqueue();
+      model.enqueue("a");
     });
     step(() => {
-      model.enqueue();
+      model.enqueue("b");
     });
     step(() => {
       model.run("fail");
@@ -44,7 +44,7 @@ describe("job queue model correspondence", () => {
       model.run("succeed");
     });
     step(() => {
-      model.enqueue();
+      model.enqueue("a");
     });
     step(() => {
       model.run("succeed");
@@ -64,8 +64,8 @@ describe("job queue model correspondence", () => {
   it("advances time while a job is runnable and another is waiting to retry", async () => {
     vi.resetModules();
     const model = await import("./jobs.tla.ts");
-    model.enqueue();
-    model.enqueue();
+    model.enqueue("a");
+    model.enqueue("none");
     model.run("fail");
     model.tick();
     expect(model.noJobIsLost()).toBe(true);

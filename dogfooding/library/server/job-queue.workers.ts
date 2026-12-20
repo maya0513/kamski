@@ -5,11 +5,13 @@ import {
   type JobQueue,
   type QueueBindingLike,
 } from "@kamski-js/backend";
+import { bindDedupeEnv } from "./job-dedupe.ts";
 import { jobs, type LibraryJobPayloads, type JobsCtx } from "./jobs.ts";
 
 let binding: QueueBindingLike | null = null;
 
 export function bindJobEnv(env: unknown): void {
+  bindDedupeEnv(env);
   if (env !== undefined && binding === null) {
     binding = queueBinding(env, "JOBS");
   }

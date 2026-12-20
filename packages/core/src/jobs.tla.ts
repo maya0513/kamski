@@ -19,8 +19,11 @@ let enqueuedCount = 0;
 let now = 0;
 let lastDeadAttempts = 0;
 
-export const enqueue = (): void => {
+export const enqueue = (idempotencyKey: "a" | "b" | "none"): void => {
   if (now > ENQUEUE_NOW_CAP || enqueuedCount >= ENQUEUE_CAP) {
+    return;
+  }
+  if (idempotencyKey !== "none" && pending.some((job) => job.idempotencyKey === idempotencyKey)) {
     return;
   }
   if (!jobQueueAccepts(pending.length, MAX_PENDING)) {
@@ -28,7 +31,15 @@ export const enqueue = (): void => {
   }
   pending = [
     ...pending,
-    { attempt: 1, id: `${enqueuedCount}`, name: "j", payload: null, runAt: now },
+    {
+      attempt: 1,
+      dedupeStoreKey: idempotencyKey === "none" ? null : idempotencyKey,
+      id: "correlation",
+      idempotencyKey: idempotencyKey === "none" ? null : idempotencyKey,
+      name: "j",
+      payload: null,
+      runAt: now,
+    },
   ];
   enqueuedCount += 1;
 };
@@ -85,8 +96,12 @@ export const attemptsBounded = (): boolean =>
 export const deadLettersExhaustedAttempts = (): boolean =>
   lastDeadAttempts === 0 || lastDeadAttempts === MAX_ATTEMPTS;
 
-export const pendingIdsUnique = (): boolean =>
-  pending.every((job, index) => pending.findIndex((other) => other.id === job.id) === index);
+export const pendingIdempotencyKeysUnique = (): boolean =>
+  pending.every(
+    (job, index) =>
+      job.idempotencyKey === null ||
+      pending.findIndex((other) => other.idempotencyKey === job.idempotencyKey) === index,
+  );
 
 /** @eventuallyAlways */
 export const eventuallyDrained = (): boolean => pending.length === 0;

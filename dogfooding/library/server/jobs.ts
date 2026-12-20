@@ -2,6 +2,7 @@ import { defineJobs, type JobQueue } from "@kamski-js/backend";
 import { v, type Infer } from "@kamski-js/validation";
 import type { CirculationState } from "./circulation.ts";
 import type { Book, User } from "./data.ts";
+import { dedupeStore } from "./job-dedupe.ts";
 import {
   deliverOverdueNotice,
   planOverdueNotices,
@@ -29,6 +30,7 @@ export interface JobsCtx {
 }
 
 export const jobs = defineJobs({
+  dedupeStore,
   jobs: {
     queueOverdueNotices: {
       handler: async (ctx: JobsCtx) => {
@@ -43,7 +45,7 @@ export const jobs = defineJobs({
           await ctx.jobQueue.enqueue(
             "sendOverdueNotice",
             { noticeId: notice.id },
-            { id: notice.id },
+            { idempotencyKey: notice.id },
           );
         }
       },
@@ -58,6 +60,12 @@ export const jobs = defineJobs({
           ctx.sendNotice,
           ctx.today(),
         );
+      },
+      idempotency: {
+        onPayloadMismatch: "reject",
+        retainCompletedMs: 86_400_000,
+        retainPendingMs: 3_600_000,
+        scope: "job",
       },
       maxAttempts: 3,
       payload: sendOverdueNoticePayload,

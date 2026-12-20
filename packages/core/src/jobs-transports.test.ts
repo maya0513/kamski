@@ -32,12 +32,9 @@ describe("cloudflare queue seam", () => {
         jobs,
       );
     expect(producer.delayPolicy).toEqual({ maxDelayMs: 43_200_000, rounding: "ceil-to-seconds" });
-    const { id, effectiveDelayMs } = await producer.enqueue(
-      "greet",
-      { name: "maya" },
-      { delayMs: 1500 },
-    );
-    expect(effectiveDelayMs).toBe(2000);
+    const enqueued = await producer.enqueue("greet", { name: "maya" }, { delayMs: 1500 });
+    expect(enqueued).toMatchObject({ effectiveDelayMs: 2000, kind: "enqueued" });
+    const { id } = enqueued;
     expect(sent).toEqual([
       { body: { id, name: "greet", payload: { name: "maya" } }, options: { delaySeconds: 2 } },
     ]);
@@ -266,7 +263,15 @@ describe("node schedule runner", () => {
 
 describe("job queue transitions", () => {
   it("retries with exponential delay, then dead-letters at the attempt bound", () => {
-    const job = { attempt: 1, id: "j1", name: "send", payload: { to: "a" }, runAt: 0 },
+    const job = {
+        attempt: 1,
+        dedupeStoreKey: null,
+        id: "j1",
+        idempotencyKey: null,
+        name: "send",
+        payload: { to: "a" },
+        runAt: 0,
+      },
       outcome = { errorName: "Error", maxAttempts: 3, now: 1000, retryDelayMs: 500 };
     expect(jobFailureTransition(job, outcome)).toEqual({
       job: { ...job, attempt: 2, runAt: 1500 },
@@ -278,15 +283,38 @@ describe("job queue transitions", () => {
     });
     expect(jobFailureTransition({ ...job, attempt: 3 }, outcome)).toEqual({
       kind: "dead",
-      letter: { attempts: 3, errorName: "Error", id: "j1", name: "send", payload: { to: "a" } },
+      letter: {
+        attempts: 3,
+        errorName: "Error",
+        id: "j1",
+        idempotencyKey: null,
+        name: "send",
+        payload: { to: "a" },
+      },
     });
     expect(job.attempt).toBe(1);
   });
 
   it("selects the first runnable job and bounds pending work", () => {
     const pending = [
-      { attempt: 1, id: "a", name: "x", payload: null, runAt: 5000 },
-      { attempt: 1, id: "b", name: "x", payload: null, runAt: 1000 },
+      {
+        attempt: 1,
+        dedupeStoreKey: null,
+        id: "a",
+        idempotencyKey: null,
+        name: "x",
+        payload: null,
+        runAt: 5000,
+      },
+      {
+        attempt: 1,
+        dedupeStoreKey: null,
+        id: "b",
+        idempotencyKey: null,
+        name: "x",
+        payload: null,
+        runAt: 1000,
+      },
     ];
     expect(nextRunnableJobIndex(pending, 2000)).toBe(1);
     expect(nextRunnableJobIndex(pending, 500)).toBe(-1);

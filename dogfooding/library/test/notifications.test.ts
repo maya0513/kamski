@@ -276,7 +276,8 @@ describe("overdue notice jobs", () => {
       {
         attempts: 3,
         errorName: "Error",
-        id: notice.id,
+        id: expect.any(String),
+        idempotencyKey: notice.id,
         name: "sendOverdueNotice",
         payload: { noticeId: notice.id },
       },

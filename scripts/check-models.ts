@@ -115,14 +115,14 @@ const MODELS: ModelSpec[] = [
   },
   {
     actions: ["enqueue", "run", "tick"],
-    distinctStates: 641,
+    distinctStates: 2380,
     file: "packages/core/src/jobs.tla.ts",
     invariants: [
       "attemptsBounded",
       "deadLettersExhaustedAttempts",
       "noJobIsLost",
       "pendingBounded",
-      "pendingIdsUnique",
+      "pendingIdempotencyKeysUnique",
     ],
     properties: ["eventuallyDrained"],
     variants: [

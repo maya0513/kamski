@@ -69,3 +69,4 @@ export {
 } from "./job-transitions.ts";
 export { originAllowed } from "./origin.ts";
 export { assertSiteOverrideEnvName, normalizeSiteUrl } from "./site.ts";
+export { assertDedupeStoreArgs } from "./job-dedupe.ts";
