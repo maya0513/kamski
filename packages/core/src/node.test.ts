@@ -285,7 +285,7 @@ describe("listen streaming", () => {
     } finally {
       await proxied.close();
     }
-    expect(seen).toEqual(["127.0.0.1", "203.0.113.7", undefined]);
+    expect(seen).toEqual(["127.0.0.1", "203.0.113.7", "127.0.0.1"]);
     await expect(
       listen(async () => new Response("ok"), { port: 0, trustedClientIpHeader: "bad header" }),
     ).rejects.toThrow("trustedClientIpHeader is not a valid header name");
@@ -350,7 +350,7 @@ describe("toFetchRequest", () => {
       } as unknown as IncomingMessage,
       { trustedClientIpHeader: "x-real-ip" },
     );
-    expect(requestClientIp(invalidHeader)).toBeUndefined();
+    expect(requestClientIp(invalidHeader)).toBe("10.0.0.1");
     await expect(
       toFetchRequest(base as unknown as IncomingMessage, { trustedClientIpHeader: "bad header" }),
     ).rejects.toThrow("trustedClientIpHeader is not a valid header name");

@@ -48,8 +48,8 @@ function attachClientIp(
     const ip = clientIpFromHeaderValue(request.headers.get(trustedClientIpHeader));
     if (ip !== undefined) {
       setClientIp(request, ip);
+      return;
     }
-    return;
   }
   const remote = (req.socket as { remoteAddress?: string } | undefined)?.remoteAddress;
   if (remote !== undefined) {
