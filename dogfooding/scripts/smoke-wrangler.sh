@@ -31,6 +31,14 @@ else
   report 1 "wrangler dry run exits without deploying"
 fi
 
+ln -sfn ../../../node_modules node_modules
+if ../../../node_modules/.bin/cf deploy --dry-run >"$WORK/cf-dry-run.log" 2>&1; then
+  report 0 "cf deploy dry run accepts the generated configuration"
+else
+  report 1 "cf deploy dry run accepts the generated configuration"
+  cat "$WORK/cf-dry-run.log"
+fi
+
 CRON="$(grep -A2 '"crons"' wrangler.jsonc | grep -o '"[^"]* [^"]*"' | head -1 | tr -d '"')"
 if [ -n "$CRON" ]; then
   PORT=8977
