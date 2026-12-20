@@ -195,6 +195,8 @@ export {
   type SecretSpec,
 } from "./env.ts";
 
+export { absoluteSiteUrl, resolveSite, type SiteDeclaration } from "@kamski-js/core";
+
 export type {
   RateLimitDeclaration,
   RateLimitKey,

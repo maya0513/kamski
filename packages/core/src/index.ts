@@ -120,6 +120,7 @@ export {
   type EnvLookup,
   type SecretSpec,
 } from "./env.ts";
+export { absoluteSiteUrl, resolveSite, type SiteDeclaration } from "./site.ts";
 export {
   defineDeferredEnv,
   defineEnv,
