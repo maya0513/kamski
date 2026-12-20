@@ -65,8 +65,15 @@ if [ -n "$CRON" ]; then
     if [ "$APP_NAME" = "admin" ]; then
       JAR="$WORK/jar.txt"
       login_as "admin@console.example" "smoke-admin-password" "$JAR" >"$WORK/login.json"
-      if grep -qF '"role":"admin"' "$WORK/login.json" &&
-        curl -s --max-time 15 -b "$JAR" "$BASE/api/admin/stats" | grep -qF '"snapshot":{"auditEntries"'; then
+      SNAPSHOT=""
+      for _ in $(seq 1 30); do
+        if curl -s --max-time 15 -b "$JAR" "$BASE/api/admin/stats" | grep -qF '"snapshot":{"auditEntries"'; then
+          SNAPSHOT=1
+          break
+        fi
+        sleep 1
+      done
+      if grep -qF '"role":"admin"' "$WORK/login.json" && [ -n "$SNAPSHOT" ]; then
         report 0 "scheduled job recomputes the stats snapshot"
       else
         report 1 "scheduled job recomputes the stats snapshot"
