@@ -37,7 +37,7 @@ export async function streamDocumentResponse(
       ...(options.defaultAlternateHref === undefined
         ? {}
         : { defaultAlternateHref: options.defaultAlternateHref }),
-      ...(options.stylesheets === undefined ? {} : { stylesheets: options.stylesheets }),
+      stylesheets: options.stylesheets,
     }),
     tailFor = (islands: IslandInstance[]): string =>
       documentTail({

@@ -33,7 +33,7 @@ describe("loadBuiltApp", () => {
     await expect(loadBuiltApp(app)).rejects.toThrow("build-manifest.json is missing or unreadable");
     await writeFile(manifestFile, "not json");
     await expect(loadBuiltApp(app)).rejects.toThrow("build-manifest.json is missing or unreadable");
-    await writeFile(manifestFile, JSON.stringify({ version: 3 }));
+    await writeFile(manifestFile, JSON.stringify({ version: 2 }));
     await expect(loadBuiltApp(app)).rejects.toThrow(
       "build-manifest.json has an unsupported version",
     );

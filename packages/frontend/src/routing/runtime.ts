@@ -109,7 +109,7 @@ export function createRuntimeApp(args: RuntimeAppOptions): RuntimeApp {
     hasNotfound: args.hasNotfound,
     hooks: args.entry.hooks ?? null,
     staticHeaderRules: args.staticHeaderRules,
-    ...(args.stylesheets === undefined ? {} : { stylesheets: args.stylesheets }),
+    stylesheets: args.stylesheets,
     pages: createRouter(args.pages.map((pattern) => ({ pattern, value: pattern }))),
   };
 }
@@ -127,7 +127,7 @@ function notFoundResponse(app: RuntimeApp, pathname?: string): Promise<Response>
     config: app.config,
     hasNotfound: app.hasNotfound,
     loaderSrc: "/assets/client.js",
-    ...(app.stylesheets === undefined ? {} : { stylesheets: app.stylesheets }),
+    stylesheets: app.stylesheets,
     pathname,
     renderer: app.entry,
   });
@@ -179,7 +179,7 @@ export function createRuntimeHandler(
         config: app.config,
         hasNotfound: app.hasNotfound,
         loaderSrc: "/assets/client.js",
-        ...(app.stylesheets === undefined ? {} : { stylesheets: app.stylesheets }),
+        stylesheets: app.stylesheets,
         outcome: rendered,
         pathname,
         renderer: app.entry,
@@ -227,7 +227,7 @@ export function createRuntimeHandler(
       fallbackText: "internal error",
       hasError: app.hasError,
       loaderSrc: "/assets/client.js",
-      ...(app.stylesheets === undefined ? {} : { stylesheets: app.stylesheets }),
+      stylesheets: app.stylesheets,
       pathname: new URL(request.url).pathname,
       renderer: app.entry,
     });

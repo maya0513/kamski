@@ -94,7 +94,7 @@ describe("built app loading", () => {
     const root = await mkdtemp(join(tmpdir(), "kamski-built-"));
     await mkdir(join(root, ".kamski", "internal"), { recursive: true });
     const manifestFile = buildManifestPath(root);
-    await writeFile(manifestFile, JSON.stringify({ version: 3 }));
+    await writeFile(manifestFile, JSON.stringify({ version: 2 }));
     await expect(readBuildManifest(root)).rejects.toThrow("unsupported version");
     await writeFile(
       manifestFile,
