@@ -151,6 +151,21 @@ describe("dev server HMR", () => {
       await nestedServer.close();
     }
   }, 60_000);
+  it("registers components from modules without JSX for HMR", async () => {
+    await mkdir(join(app, "lib"), { recursive: true });
+    await writeFile(
+      join(app, "lib", "Plain.ts"),
+      'import { h } from "preact";\n' +
+        "export function Plain() {\n" +
+        '  return h("div", null, "plain");\n' +
+        "}\n",
+    );
+    const res = await fetch(`${base}/@fs/${join(app, "lib", "Plain.ts")}`);
+    expect(res.status).toBe(200);
+    const code = await res.text();
+    expect(code).toContain("__PREFRESH__");
+    expect(code).toContain('$RefreshReg$(Plain, "Plain")');
+  });
 });
 
 async function fetchOkText(url: string): Promise<string> {

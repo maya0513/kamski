@@ -6,8 +6,8 @@ const root = join(import.meta.dirname, "..");
 const skipped = new Set([".git", ".kamski", ".local", "artifacts", "coverage", "dist", "node_modules"]);
 const extensions = [".cjs", ".cts", ".js", ".jsx", ".mjs", ".mts", ".ts", ".tsx"];
 const cliRequire = createRequire(join(root, "packages", "cli", "package.json"));
-const babel = cliRequire("@babel/core") as {
-  parseSync(code: string, options: Record<string, unknown>): { program: unknown } | null;
+const parser = cliRequire("@babel/parser") as {
+  parse(code: string, options: Record<string, unknown>): { program: unknown };
 };
 
 function sourceFiles(dir: string): string[] {
@@ -29,16 +29,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function classLines(file: string): number[] {
-  const parsed = babel.parseSync(readFileSync(file, "utf8"), {
-    configFile: false,
-    filename: file,
-    parserOpts: {
-      plugins: [
-        "typescript",
-        ...(file.endsWith(".tsx") || file.endsWith(".jsx") ? ["jsx"] : []),
-        ["decorators", { version: "2023-11" }],
-      ],
-    },
+  const parsed = parser.parse(readFileSync(file, "utf8"), {
+    plugins: [
+      "typescript",
+      ...(file.endsWith(".tsx") || file.endsWith(".jsx") ? ["jsx"] : []),
+      ["decorators", { version: "2023-11" }],
+    ],
+    sourceFilename: file,
     sourceType: "unambiguous",
   });
   const lines: number[] = [];
@@ -62,7 +59,7 @@ function classLines(file: string): number[] {
       }
     }
   };
-  visit(parsed?.program);
+  visit(parsed.program);
   return lines;
 }
 

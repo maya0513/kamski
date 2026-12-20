@@ -10,6 +10,7 @@ import { baseViteOptions } from "../build/server-bundle.ts";
 import { generatedImportsPlugin } from "../build/generated-imports.ts";
 import { resolveConfig } from "@kamski-js/frontend/internal/build";
 import { prepareWorkDir, restoreCloudflareState } from "../server/cloudflare-files.ts";
+import { refreshFallbackPlugin } from "./dev-refresh.ts";
 import { handleDevUpgrade } from "./dev-upgrade.ts";
 import { buildPass } from "./dev-build.ts";
 import type { DevContext, DevServer, StartDevServerOptions } from "./dev-context.ts";
@@ -232,7 +233,7 @@ async function startListening(
       appType: "custom",
       customLogger: logger,
       envPrefix: [],
-      plugins: [generatedImportsPlugin(root, false), await prefresh()],
+      plugins: [generatedImportsPlugin(root, false), refreshFallbackPlugin(), await prefresh()],
       server: {
         ws: { server: http },
         middlewareMode: true,
