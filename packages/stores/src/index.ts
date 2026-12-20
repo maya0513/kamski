@@ -26,3 +26,23 @@ export type { PageCacheStoreDeclaration } from "./page-cache-declaration.ts";
 
 export { createMemoryAuthStateStore, type AuthStateStore } from "./auth-state-store.ts";
 export { createMemoryObjectStore } from "./object-store.ts";
+export {
+  assertMailOutboxStore,
+  createMemoryMailOutboxStore,
+  defineMailOutboxPolicy,
+  mailOutboxRetryDelayMs,
+  relayMailOutbox,
+  type ClaimedMailOutboxEntry,
+  type MailOutboxAtomicity,
+  type MailOutboxBodyRetention,
+  type MailOutboxClaimOutcome,
+  type MailOutboxEntry,
+  type MailOutboxGuard,
+  type MailOutboxInsertResult,
+  type MailOutboxMessage,
+  type MailOutboxPolicy,
+  type MailOutboxRelayResult,
+  type MailOutboxStatus,
+  type MailOutboxStore,
+  type MailSender,
+} from "./mail-outbox-store.ts";

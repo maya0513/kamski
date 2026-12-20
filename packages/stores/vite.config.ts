@@ -13,6 +13,7 @@ export default defineConfig({
         "src/object-store.ts",
         "src/page-cache-store.ts",
         "src/page-cache-declaration.ts",
+        "src/mail-outbox-store.ts",
       ],
       rules: {
         "require-await": "off",
@@ -20,6 +21,18 @@ export default defineConfig({
         "typescript/no-unsafe-type-assertion": "off",
         "typescript/non-nullable-type-assertion-style": "off",
         "unicorn/prefer-code-point": "off",
+        "no-await-in-loop": "off",
+        "max-params": "off",
+        "init-declarations": "off",
+      },
+    },
+    {
+      files: ["src/mail-outbox-store.test.ts"],
+      rules: {
+        "no-throw-literal": "off",
+        "typescript/only-throw-error": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+        "no-await-in-loop": "off",
       },
     },
     {
