@@ -141,7 +141,7 @@ describe("serverEntrySource backend wiring", () => {
   it("emits a null executeBackend and an empty endpoint list without endpoints", () => {
     const source = entryWith([{ pattern: "/", file: "index.tsx" }]);
     expect(source).toContain(
-      "export const endpointList: { file: string; method: string; path: string }[] = [];",
+      "export const endpointList: { file: string; method: string; path: string; rateLimitRejectsMissingIp: boolean }[] = [];",
     );
     expect(source).toContain(
       "export async function executeBackend(_request: Request): Promise<Response | null> {",

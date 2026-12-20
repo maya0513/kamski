@@ -113,9 +113,9 @@ describe("buildApp integrated app (endpoints + load + ctx)", () => {
     const app = await copyFixture("mini-full");
     const result = await buildApp(app);
     expect(result.endpoints).toEqual([
-      { file: "health.ts", method: "GET", path: "/api/health" },
-      { file: "me.ts", method: "GET", path: "/api/me" },
-      { file: "echo.ts", method: "POST", path: "/api/echo" },
+      { file: "health.ts", method: "GET", path: "/api/health", rateLimitRejectsMissingIp: false },
+      { file: "me.ts", method: "GET", path: "/api/me", rateLimitRejectsMissingIp: false },
+      { file: "echo.ts", method: "POST", path: "/api/echo", rateLimitRejectsMissingIp: false },
     ]);
     expect(result.skipped.toSorted()).toEqual(["/hidden", "/old", "/users/[id]"]);
     expect(result.notes).toContain(
