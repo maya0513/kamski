@@ -3,7 +3,7 @@ import type { CollectedCollection, CollectedContent } from "./content-collection
 import type { CollectionsDefinition } from "@kamski-js/content/internal";
 import { writeFileWithDirs } from "@kamski-js/core/node";
 import { join } from "node:path";
-import { contentSizeNotes } from "./size-warnings.ts";
+import { contentSizeNotes, type CollectionSize } from "./size-warnings.ts";
 
 export function applyDraftAndSearch(collected: CollectedCollection, preview: boolean): void {
   const { definition, name } = collected;
@@ -134,6 +134,7 @@ export async function writeContentModules(args: {
   declaration?: CollectionsDefinition | undefined;
   i18n?: ResolvedI18nConfig | undefined;
   contentFile?: string | undefined;
+  sizes: readonly CollectionSize[];
 }): Promise<{ buildOnly: string[]; notes: string[] }> {
   const target = join(args.workDir, "content.ts"),
     runtimeTarget = join(args.workDir, "internal", "content-runtime.ts");
@@ -175,14 +176,5 @@ export async function writeContentModules(args: {
       }),
     ),
   ]);
-  const sizes = Object.entries(args.declaration).map(([name, definition]) => {
-    const entries = args.content?.[name] ?? [];
-    return {
-      bytes: Buffer.byteLength(JSON.stringify(entries)),
-      entries: entries.length,
-      name,
-      runtime: definition.runtime,
-    };
-  });
-  return { buildOnly, notes: contentSizeNotes(sizes) };
+  return { buildOnly, notes: contentSizeNotes(args.sizes) };
 }

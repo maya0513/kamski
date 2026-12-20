@@ -375,26 +375,21 @@ describe("resolved server-only paths", () => {
   });
 
   it("rejects deep imports into the framework packages under node_modules", () => {
+    for (const source of [
+      "/app/node_modules/@kamski-js/backend/dist/index.js",
+      "/app/node_modules/@kamski-js/stores/dist/sqlite.js",
+      "/app/node_modules/@kamski-js/core/dist/node.js",
+      "/app/node_modules/@kamski-js/stores/src/index.ts",
+      "/app/node_modules/@kamski-js/frontend/dist/internal/build.js",
+      "/app/node_modules/@kamski-js/frontend/dist/internal.js",
+      "/app/node_modules/@kamski-js/content/dist/internal.js",
+    ]) {
+      expect(() => {
+        check(source);
+      }).toThrow("server-only");
+    }
     expect(() => {
-      check("/app/node_modules/@kamski-js/backend/dist/index.js");
-    }).toThrow("server-only");
-    expect(() => {
-      check("/app/node_modules/@kamski-js/stores/dist/sqlite.js");
-    }).toThrow("server-only");
-    expect(() => {
-      check("/app/node_modules/@kamski-js/core/dist/node.js");
-    }).toThrow("server-only");
-    expect(() => {
-      check("/app/node_modules/@kamski-js/stores/src/index.ts");
-    }).toThrow("server-only");
-    expect(() => {
-      check("/app/node_modules/@kamski-js/frontend/dist/internal/build.js");
-    }).toThrow("server-only");
-    expect(() => {
-      check("/app/node_modules/@kamski-js/frontend/dist/internal.js");
-    }).toThrow("server-only");
-    expect(() => {
-      check("/app/node_modules/@kamski-js/content/dist/internal.js");
-    }).toThrow("server-only");
+      check("/app/node_modules/@kamski-js/validation/dist/index.js");
+    }).not.toThrow();
   });
 });

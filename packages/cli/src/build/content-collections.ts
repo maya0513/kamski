@@ -4,6 +4,7 @@ import { extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { scanFiles } from "./build-helpers.ts";
 import { applyDraftAndSearch, writeContentModules } from "./content-module.ts";
+import type { CollectionSize } from "./size-warnings.ts";
 import { lazy } from "./lazy.ts";
 import { quotedPath } from "./posix-path.ts";
 
@@ -299,7 +300,12 @@ export async function collectContentData(args: {
   declaration: CollectionsDefinition;
   i18n?: ResolvedI18nConfig | undefined;
   preview?: boolean | undefined;
-}): Promise<{ content: CollectedContent; contentDirs: string[]; notes: string[] }> {
+}): Promise<{
+  content: CollectedContent;
+  contentDirs: string[];
+  notes: string[];
+  sizes: CollectionSize[];
+}> {
   const collectedAll = await Promise.all(
     Object.entries(args.declaration).map(
       async ([name, definition]): Promise<CollectedCollection> => {
@@ -324,7 +330,13 @@ export async function collectContentData(args: {
   }
   assertReferences(collectedAll);
   const notes = args.i18n === undefined ? [] : missingVersionNotes(collectedAll, args.i18n);
-  return { content, contentDirs, notes };
+  const sizes = collectedAll.map(({ name, definition, entries }) => ({
+    bytes: Buffer.byteLength(JSON.stringify(entries)),
+    entries: entries.length,
+    name,
+    runtime: definition.runtime,
+  }));
+  return { content, contentDirs, notes, sizes };
 }
 
 export async function generateContentModule(args: {
@@ -337,7 +349,7 @@ export async function generateContentModule(args: {
 }): Promise<{ buildOnly: string[]; contentDirs: string[]; notes: string[] }> {
   const declarationFile = join(args.root, args.contentFile ?? "kamski.content.ts");
   if (!existsSync(declarationFile)) {
-    await writeContentModules({ content: null, workDir: args.workDir });
+    await writeContentModules({ content: null, sizes: [], workDir: args.workDir });
     return { buildOnly: [], contentDirs: [], notes: [] };
   }
   const entry = join(args.workDir, "internal", "entry-content.ts");
@@ -355,7 +367,7 @@ export async function generateContentModule(args: {
     `${pathToFileURL(join(outDir, "entry-content.js")).href}?t=${crypto.randomUUID()}`
   );
   const declaration = assertCollectionsModule(loaded);
-  const { content, contentDirs, notes } = await collectContentData({
+  const { content, contentDirs, notes, sizes } = await collectContentData({
     declaration,
     i18n: args.i18n,
     preview: args.preview,
@@ -366,6 +378,7 @@ export async function generateContentModule(args: {
     contentFile: args.contentFile,
     declaration,
     i18n: args.i18n,
+    sizes,
     workDir: args.workDir,
   });
   return { buildOnly, contentDirs, notes: [...notes, ...sizeNotes] };

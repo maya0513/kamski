@@ -1,9 +1,13 @@
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import {
   contentSizeNotes,
   SERVER_BUNDLE_WARN_BYTES,
   SERVER_CONTENT_WARN_BYTES,
   serverBundleSizeNotes,
+  serverBundleSizeNotesForWorkDir,
 } from "./build/size-warnings.ts";
 
 describe("content size warnings", () => {
@@ -51,5 +55,21 @@ describe("server bundle size warnings", () => {
       `the workers server bundle is ${SERVER_BUNDLE_WARN_BYTES + 2} bytes`,
     );
     expect(notes[0]).toContain("kamski analyze reports the client, server and content sizes");
+  });
+});
+
+describe("server bundle size warnings from the work directory", () => {
+  it("measures the built bundles and honors the workers flag", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "kamski-size-"));
+    expect(serverBundleSizeNotesForWorkDir(workDir, true)).toEqual([]);
+    const serverDir = join(workDir, "internal", "server");
+    await mkdir(serverDir, { recursive: true });
+    await writeFile(join(serverDir, "entry-server.js"), "x".repeat(SERVER_BUNDLE_WARN_BYTES + 1));
+    await writeFile(
+      join(serverDir, "entry-server.workers.js"),
+      "x".repeat(SERVER_BUNDLE_WARN_BYTES + 2),
+    );
+    expect(serverBundleSizeNotesForWorkDir(workDir, false)).toHaveLength(1);
+    expect(serverBundleSizeNotesForWorkDir(workDir, true)).toHaveLength(2);
   });
 });
