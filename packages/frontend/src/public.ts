@@ -200,6 +200,7 @@ export { absoluteSiteUrl, resolveSite, type SiteDeclaration } from "@kamski-js/c
 export {
   defineBuildPlugin,
   definePlugin,
+  definePreparePlugin,
   defineServerPlugin,
   defineVitePlugin,
   type PluginBuildContext,
@@ -209,6 +210,9 @@ export {
   type PluginDeclaration,
   type PluginModuleRef,
   type PluginOptions,
+  type PluginPrepareContext,
+  type PluginPrepareContribution,
+  type PluginPreparePlugin,
   type PluginServerContribution,
   type PluginServerPlugin,
   type PluginViteContribution,

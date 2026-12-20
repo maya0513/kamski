@@ -19,6 +19,7 @@ export interface PluginModuleRef {
 export interface PluginDeclaration {
   name: string;
   build?: PluginModuleRef | undefined;
+  prepare?: PluginModuleRef | undefined;
   server?: PluginModuleRef | undefined;
   vite?: PluginModuleRef | undefined;
 }
@@ -64,6 +65,20 @@ export interface PluginServerContribution<Ctx = unknown> {
 export type PluginServerPlugin<Options = PluginOptions, Ctx = unknown> =
   | PluginServerContribution<Ctx>
   | ((options: Options) => PluginServerContribution<Ctx>);
+
+export interface PluginPrepareContext {
+  root: string;
+}
+
+export interface PluginPrepareContribution {
+  inputs: readonly string[];
+  outputs: readonly string[];
+  generate(context: PluginPrepareContext): void | Promise<void>;
+}
+
+export type PluginPreparePlugin<Options = PluginOptions> =
+  | PluginPrepareContribution
+  | ((options: Options) => PluginPrepareContribution | Promise<PluginPrepareContribution>);
 
 const PLUGIN_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/u;
 const EXPORT_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/u;
@@ -200,7 +215,13 @@ export function validatePluginDeclaration(
   if (!isRecord(value)) {
     throw new TypeError("kamski plugin: a plugin declaration must be an object");
   }
-  assertPluginKnownKeys("plugin declaration", value, ["name", "build", "server", "vite"]);
+  assertPluginKnownKeys("plugin declaration", value, [
+    "name",
+    "build",
+    "prepare",
+    "server",
+    "vite",
+  ]);
   if (typeof value.name !== "string") {
     throw new TypeError(
       `kamski plugin: name must be a lowercase slug such as "robots" or "@acme/robots"`,
@@ -211,9 +232,14 @@ export function validatePluginDeclaration(
       `kamski plugin: name must be a lowercase slug such as "robots" or "@acme/robots"`,
     );
   }
-  if (value.build === undefined && value.server === undefined && value.vite === undefined) {
+  if (
+    value.build === undefined &&
+    value.prepare === undefined &&
+    value.server === undefined &&
+    value.vite === undefined
+  ) {
     throw new Error(
-      `kamski plugin: plugin "${value.name}" declares neither a build module, a server module, nor a vite module: declare at least one realm, build, server, or vite`,
+      `kamski plugin: plugin "${value.name}" declares neither a build module, a prepare module, a server module, nor a vite module: declare at least one realm, build, prepare, server, or vite`,
     );
   }
   const declaration: PluginDeclaration = { name: value.name };
@@ -221,6 +247,13 @@ export function validatePluginDeclaration(
     declaration.build = validateModuleRef(
       `plugin "${value.name}" build`,
       value.build,
+      reservedDirs,
+    );
+  }
+  if (value.prepare !== undefined) {
+    declaration.prepare = validateModuleRef(
+      `plugin "${value.name}" prepare`,
+      value.prepare,
       reservedDirs,
     );
   }
@@ -287,5 +320,15 @@ export function defineServerPlugin<Options = PluginOptions, Ctx = unknown>(
 }
 
 export function defineVitePlugin<Plugin>(plugin: Plugin): Plugin {
+  return plugin;
+}
+
+export function definePreparePlugin<Options = PluginOptions>(
+  plugin: (options: Options) => PluginPrepareContribution | Promise<PluginPrepareContribution>,
+): (options: Options) => PluginPrepareContribution | Promise<PluginPrepareContribution>;
+export function definePreparePlugin(plugin: PluginPrepareContribution): PluginPrepareContribution;
+export function definePreparePlugin<Options = PluginOptions>(
+  plugin: PluginPreparePlugin<Options>,
+): PluginPreparePlugin<Options> {
   return plugin;
 }

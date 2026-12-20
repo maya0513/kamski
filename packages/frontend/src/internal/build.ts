@@ -95,6 +95,11 @@ export {
   resolveServerPlugin,
   resolveVitePlugin,
 } from "../plugin-contribution.ts";
+export {
+  assertPreparePluginContribution,
+  matchPrepareInput,
+  resolvePreparePlugin,
+} from "../plugin-prepare.ts";
 export type {
   PluginBuildContext,
   PluginBuildContribution,
@@ -102,6 +107,7 @@ export type {
   PluginDeclaration,
   PluginModuleRef,
   PluginOptions,
+  PluginPrepareContribution,
   PluginServerContribution,
   PluginVitePlugin,
 } from "../plugin.ts";
