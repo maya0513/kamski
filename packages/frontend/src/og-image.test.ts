@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
@@ -182,6 +182,43 @@ describe("og image node loader", () => {
     const view = new DataView(png?.buffer as ArrayBuffer, png?.byteOffset, png?.byteLength);
     expect(view.getUint32(16)).toBe(1200);
     expect(view.getUint32(20)).toBe(630);
+  });
+
+  it("serves the cached PNG across renderer instances and re-renders invalid entries", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-og-"));
+    await mkdir(join(root, "node_modules"), { recursive: true });
+    await writeFile(join(root, "font.ttf"), "not a real font");
+    const config = resolveConfig({ ogImage: { fonts: ["font.ttf"] } });
+    const first = await loadOgImageRenderer(root, config);
+    const png = await first?.({ title: "Hello" });
+    const cacheDir = join(root, "node_modules", ".cache", "kamski", "og");
+    const entries = await readdir(cacheDir);
+    expect(entries).toHaveLength(1);
+    const cachePath = join(cacheDir, entries[0] as string);
+    const sentinel = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 9, 9, 9]);
+    await writeFile(cachePath, sentinel);
+    await expect(first?.({ title: "Hello" })).resolves.toEqual(png);
+    const second = await loadOgImageRenderer(root, config);
+    await expect(second?.({ title: "Hello" })).resolves.toEqual(sentinel);
+    await writeFile(cachePath, "not a png");
+    const third = await loadOgImageRenderer(root, config);
+    const rerendered = await third?.({ title: "Hello" });
+    expect(rerendered).toEqual(png);
+    await writeFile(join(root, "font.ttf"), "another font");
+    const fourth = await loadOgImageRenderer(root, config);
+    await expect(fourth?.({ title: "Hello" })).resolves.toEqual(png);
+    expect(await readdir(cacheDir)).toHaveLength(2);
+  });
+
+  it("renders when the cache directory cannot be written", async () => {
+    const root = await mkdtemp(join(tmpdir(), "kamski-og-"));
+    await mkdir(join(root, "node_modules", ".cache"), { recursive: true });
+    await writeFile(join(root, "node_modules", ".cache", "kamski"), "blocking file");
+    await writeFile(join(root, "font.ttf"), "not a real font");
+    const config = resolveConfig({ ogImage: { fonts: ["font.ttf"] } });
+    const renderer = await loadOgImageRenderer(root, config);
+    const png = await renderer?.({ title: "Hello" });
+    expect(png?.subarray(0, 8)).toEqual(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]));
   });
 
   it("names the missing declaration, font file, and optional dependency", async () => {

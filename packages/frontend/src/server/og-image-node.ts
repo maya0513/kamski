@@ -1,7 +1,10 @@
-import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { KamskiConfig } from "../config.ts";
+import type { OgImageOptions } from "../render/og-image.ts";
 import { createOgImageRenderer, type OgImageRenderer, type ResvgModule } from "../render/og-png.ts";
 
 const nodeRequire = createRequire(import.meta.url);
@@ -48,6 +51,30 @@ export async function readOgImageFonts(
   return fonts;
 }
 
+const OG_CACHE_VERSION = "1";
+const PNG_SIGNATURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+
+function ogCacheKey(fonts: readonly Uint8Array[], options: OgImageOptions): string {
+  const hash = createHash("sha256");
+  hash.update(`v${OG_CACHE_VERSION}|${JSON.stringify(options)}`);
+  for (const font of fonts) {
+    hash.update(createHash("sha256").update(font).digest());
+  }
+  return hash.digest("hex");
+}
+
+async function readOgCache(path: string): Promise<Uint8Array | null> {
+  try {
+    const png = new Uint8Array(await readFile(path));
+    return png.length > PNG_SIGNATURE.length &&
+      PNG_SIGNATURE.every((byte, index) => png[index] === byte)
+      ? png
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadOgImageRenderer(
   root: string,
   config: KamskiConfig,
@@ -56,8 +83,40 @@ export async function loadOgImageRenderer(
   if (fonts === undefined) {
     return undefined;
   }
-  const files = resolveOgImageResvgFiles();
-  const resvg = (await import("@resvg/resvg-wasm")) as ResvgModule;
-  const wasm = new Uint8Array(await readFile(files.wasmPath));
-  return createOgImageRenderer({ fonts, resvg, wasm });
+  const cacheDir = existsSync(join(root, "node_modules"))
+    ? join(root, "node_modules", ".cache", "kamski", "og")
+    : null;
+  let renderer: Promise<OgImageRenderer> | undefined;
+  const loadRenderer = (): Promise<OgImageRenderer> => {
+    renderer ??= (async () => {
+      const files = resolveOgImageResvgFiles();
+      const resvg = (await import("@resvg/resvg-wasm")) as ResvgModule;
+      const wasm = new Uint8Array(await readFile(files.wasmPath));
+      return createOgImageRenderer({ fonts, resvg, wasm });
+    })();
+    return renderer;
+  };
+  const memo = new Map<string, Promise<Uint8Array>>();
+  return (options: OgImageOptions): Promise<Uint8Array> => {
+    const key = ogCacheKey(fonts, options);
+    let pending = memo.get(key);
+    if (pending === undefined) {
+      pending = (async () => {
+        const cachePath = cacheDir === null ? null : join(cacheDir, `${key}.png`);
+        const cached = cachePath === null ? null : await readOgCache(cachePath);
+        if (cached !== null) {
+          return cached;
+        }
+        const png = await (await loadRenderer())(options);
+        if (cacheDir !== null && cachePath !== null) {
+          await mkdir(cacheDir, { recursive: true })
+            .then(async () => writeFile(cachePath, png))
+            .catch(() => null);
+        }
+        return png;
+      })();
+      memo.set(key, pending);
+    }
+    return pending;
+  };
 }
