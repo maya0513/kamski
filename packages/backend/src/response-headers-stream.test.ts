@@ -301,12 +301,15 @@ describe("socket response header failures", () => {
     expect(() => socketEndpoint(() => {}, { errors: {} })).toThrow("beside a socket output");
     expect(() =>
       socketEndpoint(() => {}, {
-        rateLimit: {
-          key: "ip",
-          limit: 5,
-          store: createMemoryRateLimitStore(),
-          windowSeconds: 60,
-        },
+        rateLimits: [
+          {
+            key: "ip",
+            onMissingIp: "reject" as const,
+            limit: 5,
+            store: createMemoryRateLimitStore(),
+            windowSeconds: 60,
+          },
+        ],
       }),
     ).toThrow("beside a socket output");
     expect(() =>

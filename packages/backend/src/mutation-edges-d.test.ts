@@ -4,8 +4,8 @@ import { createDispatcher, defineEndpoint, socket } from "./index.ts";
 import { declarationState } from "./endpoints/declaration-state.ts";
 import {
   assertRateLimitDecision,
-  assertRateLimitDeclaration,
-  invokeWithRateLimit,
+  assertRateLimitDeclarations,
+  invokeWithRateLimits,
   isRateLimitStore,
   prepareRateLimit,
   type RuntimeRateLimit,
@@ -21,14 +21,14 @@ const store = {
 };
 
 function declaration(overrides: Record<string, unknown>): RuntimeRateLimit {
-  const declared = assertRateLimitDeclaration(
-    { key: "ip", limit: 5, store, windowSeconds: 60, ...overrides },
+  const declared = assertRateLimitDeclarations(
+    [{ key: "ip", limit: 5, onMissingIp: "reject", store, windowSeconds: 60, ...overrides }],
     ctx,
   );
-  if (declared === undefined) {
+  if (declared?.[0] === undefined) {
     throw new Error("declaration must resolve");
   }
-  return declared;
+  return declared[0];
 }
 
 describe("rate limit declaration", () => {
@@ -40,19 +40,19 @@ describe("rate limit declaration", () => {
 
   it("names each invalid field", () => {
     expect(() => declaration({ limit: 0 })).toThrow(
-      "declares rateLimit.limit 0: the limit is a positive integer",
+      "declares rateLimits[0].limit 0: the limit is a positive integer",
     );
     expect(() => declaration({ windowSeconds: 0 })).toThrow(
-      "declares rateLimit.windowSeconds 0: the window is a positive number of seconds",
+      "declares rateLimits[0].windowSeconds 0: the window is a positive number of seconds",
     );
     expect(() => declaration({ key: "user" })).toThrow(
-      'declares rateLimit.key outside "ip", "session", and a key function',
+      'declares rateLimits[0].key outside "ip", "session", and a key function',
     );
     expect(() => declaration({ count: "errors" })).toThrow(
-      'declares rateLimit.count outside "requests" and "failures"',
+      'declares rateLimits[0].count outside "requests" and "failures"',
     );
     expect(() => declaration({ bogus: true })).toThrow(
-      'declares rateLimit with an unknown field "bogus": known fields are count, key, limit, resetOnSuccess, store, windowSeconds',
+      'declares rateLimits[0] with an unknown field "bogus": known fields are count, key, limit, onMissingIp, resetOnSuccess, store, windowSeconds',
     );
   });
 
@@ -68,7 +68,10 @@ describe("rate limit key preparation", () => {
   const input = { body: undefined, headers: {}, params: {}, query: {} };
 
   it("rejects an empty session id and hashes a real one", async () => {
-    const rateLimit = { ...declaration({ key: "session" }), sessionIndex: 0 };
+    const rateLimit = {
+      ...declaration({ key: "session", onMissingIp: undefined }),
+      sessionIndex: 0,
+    };
     await expect(
       prepareRateLimit({
         context: ctx,
@@ -78,7 +81,7 @@ describe("rate limit key preparation", () => {
         request: new Request("http://x/"),
         resolved: [{ id: "" }],
       }),
-    ).rejects.toThrow('rateLimit key "session" resolved without a session id');
+    ).rejects.toThrow('rateLimits key "session" resolved without a session id');
     const prepared = await prepareRateLimit({
       context: ctx,
       ctx: {},
@@ -87,27 +90,42 @@ describe("rate limit key preparation", () => {
       request: new Request("http://x/"),
       resolved: [{ id: "session-0" }],
     });
-    expect(
-      prepared.key.endsWith("27ac7a3cd2914d4585149aa02fc0856a9ec85a5c48e9e191f106968c36a52c3e"),
-    ).toBe(true);
+    expect(prepared.kind).toBe("ready");
+    if (prepared.kind === "ready") {
+      expect(
+        prepared.key.endsWith("27ac7a3cd2914d4585149aa02fc0856a9ec85a5c48e9e191f106968c36a52c3e"),
+      ).toBe(true);
+    }
   });
 
-  it("rejects an ip key without a client ip", async () => {
-    await expect(
-      prepareRateLimit({
-        context: ctx,
-        ctx: {},
-        input,
-        rateLimit: declaration({}),
-        request: new Request("http://x/"),
-        resolved: [],
-      }),
-    ).rejects.toThrow('declares rateLimit key "ip" and the request carries no client ip');
+  it("marks an ip key without a client ip for rejection, or shares one bucket", async () => {
+    const rejected = await prepareRateLimit({
+      context: ctx,
+      ctx: {},
+      input,
+      rateLimit: declaration({}),
+      request: new Request("http://x/"),
+      resolved: [],
+    });
+    expect(rejected.kind).toBe("missing-ip");
+    const shared = await prepareRateLimit({
+      context: ctx,
+      ctx: {},
+      input,
+      rateLimit: declaration({ onMissingIp: "shared" }),
+      request: new Request("http://x/"),
+      resolved: [],
+    });
+    expect(shared.kind).toBe("ready");
+    if (shared.kind === "ready") {
+      expect(shared.key.endsWith("shared")).toBe(true);
+    }
   });
 
   it("awaits the key function and bounds its result", async () => {
     const rateLimit = declaration({
       key: async (): Promise<string> => "k".repeat(512),
+      onMissingIp: undefined,
     });
     const prepared = await prepareRateLimit({
       context: ctx,
@@ -117,8 +135,11 @@ describe("rate limit key preparation", () => {
       request: new Request("http://x/"),
       resolved: [],
     });
-    expect(prepared.key.endsWith("k".repeat(512))).toBe(true);
-    const bad = declaration({ key: async (): Promise<unknown> => 42 });
+    expect(prepared.kind).toBe("ready");
+    if (prepared.kind === "ready") {
+      expect(prepared.key.endsWith("k".repeat(512))).toBe(true);
+    }
+    const bad = declaration({ key: async (): Promise<unknown> => 42, onMissingIp: undefined });
     await expect(
       prepareRateLimit({
         context: ctx,
@@ -128,11 +149,11 @@ describe("rate limit key preparation", () => {
         request: new Request("http://x/"),
         resolved: [],
       }),
-    ).rejects.toThrow("rateLimit key function returned a value outside a non-empty string");
+    ).rejects.toThrow("rateLimits[0] key function returned a value outside a non-empty string");
   });
 
   it("rejects a store factory resolving to a non-store", async () => {
-    const rateLimit = declaration({ key: () => "k", store: () => ({}) });
+    const rateLimit = declaration({ key: () => "k", onMissingIp: undefined, store: () => ({}) });
     await expect(
       prepareRateLimit({
         context: ctx,
@@ -143,7 +164,7 @@ describe("rate limit key preparation", () => {
         resolved: [],
       }),
     ).rejects.toThrow(
-      "rateLimit store must resolve to a rate limit store with consume, peek, record, and reset methods",
+      "rateLimits[0] store must resolve to a rate limit store with consume, peek, record, and reset methods",
     );
   });
 });
@@ -160,7 +181,7 @@ describe("rate limit decision validation", () => {
       { ...valid, resetAt: Number.NaN },
     ]) {
       expect(() => assertRateLimitDecision(bad as never, ctx)).toThrow(
-        "rateLimit store must return a decision with boolean allowed, finite remaining and retryAfterMs",
+        "rateLimits store must return a decision with boolean allowed, finite remaining and retryAfterMs",
       );
     }
   });
@@ -171,17 +192,20 @@ async function invoke(
   response: Response,
   successStatus = 200,
 ): Promise<Response> {
-  return invokeWithRateLimit({
+  return invokeWithRateLimits({
     context: ctx,
     ctx: {},
     input: { body: undefined, headers: {}, params: {}, query: {} },
     invoke: async () => response,
-    rateLimit: declaration({
-      count: "failures",
-      key: () => "k",
-      resetOnSuccess: true,
-      store: settleStore,
-    }),
+    rateLimits: [
+      declaration({
+        count: "failures",
+        key: () => "k",
+        onMissingIp: undefined,
+        resetOnSuccess: true,
+        store: settleStore,
+      }),
+    ],
     request: new Request("http://x/"),
     resolved: [],
     successStatus,

@@ -17,6 +17,7 @@ import {
   type PasskeyCredential,
   type PasskeyPolicy,
 } from "./passkey.ts";
+import { assertRateLimitsOption } from "./rate-limit-options.ts";
 import type { SessionManager } from "./session.ts";
 
 export interface PasskeyChallenge {
@@ -47,7 +48,7 @@ export interface PasskeyEndpointsOptions<Ctx, Principal, SessionData, Output, Au
   pathPrefix?: string;
   policy: PasskeyEndpointsPolicy | ((ctx: Readonly<Ctx>) => PasskeyEndpointsPolicy);
   present(principal: Principal): Output;
-  rateLimit?: RateLimitDeclaration<PasskeyAuthenticateVerifyInputSpec, Ctx> | undefined;
+  rateLimits?: readonly RateLimitDeclaration<PasskeyAuthenticateVerifyInputSpec, Ctx>[] | undefined;
   register(
     auth: AuthValue,
     credential: PasskeyCredential,
@@ -202,6 +203,7 @@ export function definePasskeyEndpoints<Ctx, Principal, SessionData, Output, Auth
   const prefix = options.pathPrefix ?? "/api/auth/passkey",
     challengeTtlSeconds = options.challengeTtlSeconds ?? 300,
     timeoutMs = options.timeoutMs ?? 60_000;
+  assertRateLimitsOption(options, "passkey endpoints");
   assertAuthStateTtl("passkey challengeTtlSeconds", challengeTtlSeconds);
   if (typeof options.policy !== "function") {
     assertPolicy(options.policy);
@@ -381,8 +383,8 @@ function authenticatePasskeyEndpoints<Ctx, Principal, SessionData, Output, AuthV
       });
     },
     authenticateVerify =
-      options.rateLimit === undefined
+      options.rateLimits === undefined
         ? defineEndpoint(verifyDeclaration, verifyHandler)
-        : defineEndpoint({ ...verifyDeclaration, rateLimit: options.rateLimit }, verifyHandler);
+        : defineEndpoint({ ...verifyDeclaration, rateLimits: options.rateLimits }, verifyHandler);
   return { authenticateOptions, authenticateVerify };
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import {
   clientIpFromHeaderValue,
+  clientIpRateLimitKey,
   normalizeClientIp,
   requestClientIp,
   setClientIp,
@@ -49,6 +50,15 @@ describe("clientIpFromHeaderValue", () => {
     expect(clientIpFromHeaderValue("203.0.113.7, 10.0.0.1")).toBe("203.0.113.7");
     expect(clientIpFromHeaderValue(null)).toBeUndefined();
     expect(clientIpFromHeaderValue("not-an-ip, 10.0.0.1")).toBeUndefined();
+  });
+});
+
+describe("clientIpRateLimitKey", () => {
+  it("keys ipv4 by address and ipv6 by its /64 prefix", () => {
+    expect(clientIpRateLimitKey("203.0.113.7")).toBe("203.0.113.7");
+    expect(clientIpRateLimitKey("2001:db8:1:2:3:4:5:6")).toBe("2001:db8:1:2::/64");
+    expect(clientIpRateLimitKey("2001:db8:1:2::99")).toBe("2001:db8:1:2::/64");
+    expect(clientIpRateLimitKey("::1")).toBe("0:0:0:0::/64");
   });
 });
 

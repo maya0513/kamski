@@ -9,6 +9,7 @@ import {
   type InputOf,
   type RateLimitDeclaration,
 } from "@kamski-js/backend";
+import { assertRateLimitsOption } from "./rate-limit-options.ts";
 import type { SessionManager } from "./session.ts";
 
 export interface OAuthProvider {
@@ -52,7 +53,7 @@ export interface OAuthEndpointsOptions<Ctx, Principal, SessionData> {
   failurePath?: string;
   onFailure?(reason: string, ctx: Readonly<Ctx>): Promise<void> | void;
   provider: OAuthProvider | ((ctx: Readonly<Ctx>) => OAuthProvider);
-  rateLimit?: RateLimitDeclaration<OAuthCallbackInputSpec, Ctx> | undefined;
+  rateLimits?: readonly RateLimitDeclaration<OAuthCallbackInputSpec, Ctx>[] | undefined;
   redirectUri: string | ((ctx: Readonly<Ctx>) => string);
   session(principal: Principal): SessionData;
   sessions: SessionManager<SessionData>;
@@ -151,6 +152,7 @@ export function defineOAuthEndpoints<Ctx, Principal, SessionData>(
     defaultReturnTo = options.defaultReturnTo ?? "/",
     failurePath = options.failurePath ?? "/login",
     stateTtlSeconds = options.stateTtlSeconds ?? 600;
+  assertRateLimitsOption(options, "oauth endpoints");
   assertAuthStateTtl("oauth stateTtlSeconds", stateTtlSeconds);
   if (typeof options.provider !== "function") {
     assertProvider(options.provider);
@@ -268,9 +270,12 @@ export function defineOAuthEndpoints<Ctx, Principal, SessionData>(
       ]);
     },
     callback =
-      options.rateLimit === undefined
+      options.rateLimits === undefined
         ? defineEndpoint(callbackDeclaration, callbackHandler)
-        : defineEndpoint({ ...callbackDeclaration, rateLimit: options.rateLimit }, callbackHandler);
+        : defineEndpoint(
+            { ...callbackDeclaration, rateLimits: options.rateLimits },
+            callbackHandler,
+          );
 
   return { authorize, callback };
 }

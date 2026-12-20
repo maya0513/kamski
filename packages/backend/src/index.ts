@@ -217,5 +217,6 @@ export type {
   RateLimitDeclaration,
   RateLimitKey,
   RateLimitKeyInfo,
+  RateLimitMissingIp,
   RateLimitedErrors,
 } from "./endpoints/rate-limit.ts";

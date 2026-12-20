@@ -139,3 +139,14 @@ export function setClientIp(request: Request, ip: string): void {
 export function requestClientIp(request: Request): string | undefined {
   return clientIps.get(request);
 }
+
+export function clientIpRateLimitKey(ip: string): string {
+  const groups = ip.includes(":") ? parseIpv6(ip) : undefined;
+  if (groups === undefined) {
+    return ip;
+  }
+  return `${groups
+    .slice(0, 4)
+    .map((group) => group.toString(16))
+    .join(":")}::/64`;
+}

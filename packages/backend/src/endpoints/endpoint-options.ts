@@ -19,7 +19,7 @@ export interface EndpointOptions<
   status?: number;
   errors?: Err;
   responseHeaders?: H;
-  rateLimit?: RateLimitDeclaration<S, Ctx> | undefined;
+  rateLimits?: readonly RateLimitDeclaration<S, Ctx>[] | undefined;
   auth: "public" | { requires: R };
 }
 
@@ -38,7 +38,7 @@ export interface CsvEndpointOptions<
   status?: number;
   errors?: Err;
   responseHeaders?: H;
-  rateLimit?: RateLimitDeclaration<S, Ctx> | undefined;
+  rateLimits?: readonly RateLimitDeclaration<S, Ctx>[] | undefined;
   auth: "public" | { requires: R };
 }
 
@@ -56,7 +56,7 @@ export interface SseEndpointOptions<
   status?: never;
   errors?: never;
   responseHeaders?: H;
-  rateLimit?: never;
+  rateLimits?: never;
   auth: "public" | { requires: R };
 }
 
@@ -74,7 +74,7 @@ export interface SocketEndpointOptions<
   status?: never;
   errors?: never;
   responseHeaders?: H;
-  rateLimit?: never;
+  rateLimits?: never;
   auth: "public" | { requires: R };
 }
 

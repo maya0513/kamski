@@ -313,12 +313,15 @@ describe("createTestClient client ip", () => {
           method: "GET",
           output: v.object({ ok: v.boolean() }),
           path: "/api/limited",
-          rateLimit: {
-            key: "ip" as const,
-            limit: 1,
-            store: createMemoryRateLimitStore(),
-            windowSeconds: 60,
-          },
+          rateLimits: [
+            {
+              key: "ip" as const,
+              onMissingIp: "reject" as const,
+              limit: 1,
+              store: createMemoryRateLimitStore(),
+              windowSeconds: 60,
+            },
+          ],
         },
         async () => ({ ok: true }),
       ),

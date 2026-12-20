@@ -21,42 +21,64 @@ async function okHandler(): Promise<{ ok: boolean }> {
   return { ok: true };
 }
 
-const valid = {
-  key: "ip" as const,
+const validBase = {
   limit: 5,
   store: createMemoryRateLimitStore(),
   windowSeconds: 60,
 };
 
+const valid = { ...validBase, key: "ip" as const, onMissingIp: "reject" as const };
+
 async function* ticks(): AsyncGenerator<{ data: { at: number }; event: "tick" }> {
   yield { data: { at: 1 }, event: "tick" as const };
 }
 
-function endpointWith(rateLimit: unknown): Endpoint {
-  return defineEndpoint({ ...base, rateLimit } as never, okHandler);
+function endpointWith(rateLimits: unknown): Endpoint {
+  return defineEndpoint({ ...base, rateLimits } as never, okHandler);
 }
 
-describe("rateLimit declaration checks", () => {
+function declare(declaration: unknown): Endpoint {
+  return endpointWith([declaration]);
+}
+
+describe("rateLimits declaration checks", () => {
   it("rejects malformed declarations", () => {
-    const declare = endpointWith;
-    expect(() => declare("fast")).toThrow("declares rateLimit as a non-object");
+    expect(() => endpointWith("fast")).toThrow("declares rateLimits as a non-array");
+    expect(() => endpointWith(valid)).toThrow("declares rateLimits as a non-array");
+    expect(() => endpointWith([])).toThrow("declares rateLimits as an empty array");
+    expect(() => defineEndpoint({ ...base, rateLimit: valid } as never, okHandler)).toThrow(
+      "declares rateLimit: declare rateLimits as an array",
+    );
+    expect(() => declare("fast")).toThrow("declares rateLimits[0] as a non-object");
     expect(() => declare({ ...valid, windowSecond: 60 })).toThrow(
-      'declares rateLimit with an unknown field "windowSecond"',
+      'declares rateLimits[0] with an unknown field "windowSecond"',
     );
-    expect(() => declare({ ...valid, limit: 0 })).toThrow("rateLimit.limit 0");
-    expect(() => declare({ ...valid, limit: 1.5 })).toThrow("rateLimit.limit 1.5");
-    expect(() => declare({ ...valid, windowSeconds: 0 })).toThrow("rateLimit.windowSeconds 0");
+    expect(() => declare({ ...valid, limit: 0 })).toThrow("rateLimits[0].limit 0");
+    expect(() => declare({ ...valid, limit: 1.5 })).toThrow("rateLimits[0].limit 1.5");
+    expect(() => declare({ ...valid, windowSeconds: 0 })).toThrow("rateLimits[0].windowSeconds 0");
     expect(() => declare({ ...valid, windowSeconds: Number.NaN })).toThrow(
-      "rateLimit.windowSeconds NaN",
+      "rateLimits[0].windowSeconds NaN",
     );
-    expect(() => declare({ ...valid, key: "cookie" })).toThrow("rateLimit.key outside");
-    expect(() => declare({ ...valid, count: "errors" })).toThrow("rateLimit.count outside");
+    expect(() => declare({ ...valid, key: "cookie" })).toThrow("rateLimits[0].key outside");
+    expect(() => declare({ ...valid, count: "errors" })).toThrow("rateLimits[0].count outside");
     expect(() => declare({ ...valid, count: "failures", resetOnSuccess: "yes" })).toThrow(
-      "rateLimit.resetOnSuccess as a non-boolean",
+      "rateLimits[0].resetOnSuccess as a non-boolean",
     );
     expect(() => declare({ ...valid, resetOnSuccess: true })).toThrow("resetOnSuccess belongs to");
-    expect(() => declare({ ...valid, store: {} })).toThrow("rateLimit.store outside");
-    expect(() => declare({ ...valid, store: undefined })).toThrow("rateLimit.store outside");
+    expect(() => declare({ ...valid, store: {} })).toThrow("rateLimits[0].store outside");
+    expect(() => declare({ ...valid, store: undefined })).toThrow("rateLimits[0].store outside");
+    expect(() => declare({ ...valid, onMissingIp: undefined })).toThrow(
+      'with key "ip" without onMissingIp',
+    );
+    expect(() => declare({ ...valid, onMissingIp: "skip" })).toThrow(
+      'rateLimits[0].onMissingIp outside "reject" and "shared"',
+    );
+    expect(() => declare({ ...valid, onMissingIp: 42 })).toThrow(
+      'rateLimits[0].onMissingIp outside "reject" and "shared"',
+    );
+    expect(() => declare({ ...valid, key: () => "fixed" })).toThrow(
+      "rateLimits[0].onMissingIp beside a key that is not",
+    );
   });
 
   it("rejects a second 429 declaration, an sse rate limit, and a session key without a session", () => {
@@ -65,11 +87,11 @@ describe("rateLimit declaration checks", () => {
         {
           ...base,
           errors: { 429: v.object({ error: v.string() }) },
-          rateLimit: valid,
+          rateLimits: [valid],
         },
         okHandler,
       ),
-    ).toThrow("declares both rateLimit and a 429 error response");
+    ).toThrow("declares both rateLimits and a 429 error response");
     const tickSchema = v.object({ at: v.number() });
     expect(() =>
       defineEndpoint(
@@ -78,26 +100,32 @@ describe("rateLimit declaration checks", () => {
           method: "GET",
           output: sse({ tick: tickSchema }),
           path: "/stream",
-          rateLimit: valid,
+          rateLimits: [valid],
         } as never,
         ticks,
       ),
-    ).toThrow("rateLimit beside sse events");
+    ).toThrow("rateLimits beside sse events");
     expect(() =>
-      defineEndpoint({ ...base, rateLimit: { ...valid, key: "session" as const } }, okHandler),
-    ).toThrow('rateLimit key "session" without a session requirement');
+      defineEndpoint(
+        { ...base, rateLimits: [{ ...validBase, key: "session" as const }] },
+        okHandler,
+      ),
+    ).toThrow('rateLimits[0] key "session" without a session requirement');
   });
 
   it("answers 500 when the key or store resolution breaks the contract", async () => {
-    const emptyKey = createDispatcher([entryOf(endpointWith({ ...valid, key: () => "" }))], {});
+    const emptyKey = createDispatcher(
+      [entryOf(endpointWith([{ ...validBase, key: () => "" }]))],
+      {},
+    );
     expect((await emptyKey(new Request("http://localhost/checked"))).status).toBe(500);
     const longKey = createDispatcher(
-      [entryOf(endpointWith({ ...valid, key: () => "x".repeat(513) }))],
+      [entryOf(endpointWith([{ ...validBase, key: () => "x".repeat(513) }]))],
       {},
     );
     expect((await longKey(new Request("http://localhost/checked"))).status).toBe(500);
     const badStore = createDispatcher(
-      [entryOf(endpointWith({ ...valid, key: () => "a", store: () => ({}) }))],
+      [entryOf(endpointWith([{ ...validBase, key: () => "a", store: () => ({}) }]))],
       {},
     );
     expect((await badStore(new Request("http://localhost/checked"))).status).toBe(500);
@@ -108,7 +136,7 @@ describe("rateLimit declaration checks", () => {
       reset: async () => {},
     };
     const malformedHandler = createDispatcher(
-      [entryOf(endpointWith({ ...valid, key: () => "a", store: malformed }))],
+      [entryOf(endpointWith([{ ...validBase, key: () => "a", store: malformed }]))],
       {},
     );
     expect((await malformedHandler(new Request("http://localhost/checked"))).status).toBe(500);
@@ -132,14 +160,14 @@ describe("rateLimit declaration checks", () => {
           method: "GET",
           output: base.output,
           path: "/forged",
-          rateLimit: { ...valid, key: "session" as const },
+          rateLimits: [{ ...validBase, key: "session" as const }],
         },
         okHandler,
       ),
       forgedHandler = createDispatcher([entryOf(forgedEndpoint)], {});
     expect((await forgedHandler(new Request("http://localhost/forged"))).status).toBe(500);
     const throwingHandler = createDispatcher(
-      [entryOf(endpointWith({ ...valid, key: () => "a", store: throwing }))],
+      [entryOf(endpointWith([{ ...validBase, key: () => "a", store: throwing }]))],
       {},
     );
     expect((await throwingHandler(new Request("http://localhost/checked"))).status).toBe(500);

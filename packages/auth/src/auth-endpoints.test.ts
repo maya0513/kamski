@@ -87,11 +87,13 @@ describe("defineLoginEndpoint", () => {
           },
           output: v.object({ name: v.string() }),
           present: (principal) => ({ name: principal.name }),
-          rateLimit: {
-            limit: 2,
-            store: (context: Readonly<Ctx>) => context.rateLimitStore,
-            windowSeconds: 900,
-          },
+          rateLimits: [
+            {
+              limit: 2,
+              store: (context: Readonly<Ctx>) => context.rateLimitStore,
+              windowSeconds: 900,
+            },
+          ],
           session: (principal): SessionData => ({ userId: principal.id }),
           sessions,
         }),
@@ -124,12 +126,15 @@ describe("defineLoginEndpoint", () => {
           password === "correct" ? { id: "u-1", name: "Mina" } : null,
         output: v.object({ name: v.string() }),
         present: (principal) => ({ name: principal.name }),
-        rateLimit: {
-          key: "ip" as const,
-          limit: 1,
-          store: createMemoryRateLimitStore(),
-          windowSeconds: 60,
-        },
+        rateLimits: [
+          {
+            key: "ip" as const,
+            onMissingIp: "reject" as const,
+            limit: 1,
+            store: createMemoryRateLimitStore(),
+            windowSeconds: 60,
+          },
+        ],
         session: (principal): SessionData => ({ userId: principal.id }),
         sessions,
       }),
@@ -148,12 +153,14 @@ describe("defineLoginEndpoint", () => {
           password === "correct" ? { id: "u-1", name: "Mina" } : null,
         output: v.object({ name: v.string() }),
         present: (principal) => ({ name: principal.name }),
-        rateLimit: {
-          key: (email: string) => email.split("@")[1] ?? email,
-          limit: 1,
-          store: createMemoryRateLimitStore(),
-          windowSeconds: 60,
-        },
+        rateLimits: [
+          {
+            key: (email: string) => email.split("@")[1] ?? email,
+            limit: 1,
+            store: createMemoryRateLimitStore(),
+            windowSeconds: 60,
+          },
+        ],
         session: (principal): SessionData => ({ userId: principal.id }),
         sessions,
       }),
@@ -164,6 +171,56 @@ describe("defineLoginEndpoint", () => {
     expect((await customHandler(loginRequest("mina@example.com", "wrong"))).status).toBe(401);
     expect((await customHandler(loginRequest("ren@example.com", "correct"))).status).toBe(429);
     expect((await customHandler(loginRequest("ren@other.example", "correct"))).status).toBe(200);
+  });
+});
+
+describe("defineLoginEndpoint rate limits", () => {
+  it("limits failures by email and client ip together and rejects the singular option", async () => {
+    const sessions = manager(),
+      store = createMemoryRateLimitStore(),
+      endpoint = defineLoginEndpoint({
+        authenticate: ({ password }) => (password === "correct" ? { id: "u-1" } : null),
+        output: v.object({ name: v.string() }),
+        present: () => ({ name: "Mina" }),
+        rateLimits: [
+          { limit: 5, store, windowSeconds: 900 },
+          {
+            key: "ip" as const,
+            limit: 2,
+            onMissingIp: "reject" as const,
+            store,
+            windowSeconds: 900,
+          },
+        ],
+        session: (principal): SessionData => ({ userId: principal.id }),
+        sessions,
+      }),
+      handler = createDispatcher([route(endpoint)], {
+        events: [],
+        rateLimitStore: store,
+      } satisfies Ctx),
+      attempt = async (email: string, ip?: string): Promise<Response> => {
+        const request = loginRequest(email, "wrong");
+        if (ip !== undefined) {
+          setClientIp(request, ip);
+        }
+        return handler(request);
+      };
+    expect((await attempt("mina@example.com")).status).toBe(429);
+    expect((await attempt("mina@example.com", "203.0.113.1")).status).toBe(401);
+    expect((await attempt("ren@example.com", "203.0.113.1")).status).toBe(401);
+    expect((await attempt("sora@example.com", "203.0.113.1")).status).toBe(429);
+    expect((await attempt("sora@example.com", "203.0.113.2")).status).toBe(401);
+    expect(() =>
+      defineLoginEndpoint({
+        authenticate: () => null,
+        output: v.object({ name: v.string() }),
+        present: () => ({ name: "Mina" }),
+        rateLimit: { limit: 1, store, windowSeconds: 60 },
+        session: (): SessionData => ({ userId: "u-1" }),
+        sessions,
+      } as never),
+    ).toThrow("login endpoint declares rateLimit: declare rateLimits as an array");
   });
 
   it("declares a custom path", () => {

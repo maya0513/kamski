@@ -110,13 +110,22 @@ describe("generateOpenApi framework error responses", () => {
           method: "POST",
           output: v.object({ ok: v.boolean() }),
           path: "/limited",
-          rateLimit: {
-            count: "failures" as const,
-            key: () => "fixed",
-            limit: 5,
-            store: createMemoryRateLimitStore(),
-            windowSeconds: 900,
-          },
+          rateLimits: [
+            {
+              count: "failures" as const,
+              key: () => "fixed",
+              limit: 5,
+              store: createMemoryRateLimitStore(),
+              windowSeconds: 900,
+            },
+            {
+              key: "ip" as const,
+              limit: 20,
+              onMissingIp: "shared" as const,
+              store: createMemoryRateLimitStore(),
+              windowSeconds: 60,
+            },
+          ],
         },
         async (): Promise<{ ok: boolean }> => ({ ok: true }),
       ),
@@ -134,12 +143,10 @@ describe("generateOpenApi framework error responses", () => {
       required: true,
       schema: { const: "1", type: "string" },
     });
-    expect(operation["x-kamski-rate-limit"]).toEqual({
-      count: "failures",
-      key: "custom",
-      limit: 5,
-      windowSeconds: 900,
-    });
+    expect(operation["x-kamski-rate-limits"]).toEqual([
+      { count: "failures", key: "custom", limit: 5, windowSeconds: 900 },
+      { count: "requests", key: "ip", limit: 20, onMissingIp: "shared", windowSeconds: 60 },
+    ]);
   });
 });
 

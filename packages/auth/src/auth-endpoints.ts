@@ -8,10 +8,13 @@ import {
   type InputOf,
   type InputSpec,
   type Requirement,
+  type RateLimitDeclaration,
   type RateLimitKey,
   type RateLimitKeyInfo,
+  type RateLimitMissingIp,
   type RateLimitedErrors,
 } from "@kamski-js/backend";
+import { assertRateLimitsOption } from "./rate-limit-options.ts";
 
 import type { RateLimitStore } from "@kamski-js/stores";
 import type { SessionContext, SessionManager } from "./session.ts";
@@ -21,22 +24,27 @@ export interface LoginCredentials {
   password: string;
 }
 
-export interface LoginRateLimit<Ctx> {
-  key?:
-    | "ip"
-    | ((email: string, ctx: Readonly<Ctx>, info: RateLimitKeyInfo) => Promise<string> | string)
-    | undefined;
+interface LoginRateLimitBase<Ctx> {
   limit: number;
   store: RateLimitStore | ((ctx: Readonly<Ctx>) => RateLimitStore);
   windowSeconds: number;
 }
+
+export type LoginRateLimit<Ctx> =
+  | (LoginRateLimitBase<Ctx> & { key: "ip"; onMissingIp: RateLimitMissingIp })
+  | (LoginRateLimitBase<Ctx> & {
+      key?:
+        | ((email: string, ctx: Readonly<Ctx>, info: RateLimitKeyInfo) => Promise<string> | string)
+        | undefined;
+      onMissingIp?: never;
+    });
 
 export interface LoginEndpointOptions<
   Ctx,
   Principal,
   SessionData,
   Output,
-  Rate extends LoginRateLimit<Ctx> | undefined = undefined,
+  Rate extends readonly LoginRateLimit<Ctx>[] | undefined = undefined,
 > {
   authenticate(
     credentials: LoginCredentials,
@@ -47,7 +55,7 @@ export interface LoginEndpointOptions<
   output: Schema<Output>;
   path?: string;
   present(principal: Principal): Output;
-  rateLimit?: Rate;
+  rateLimits?: Rate;
   session(principal: Principal): SessionData;
   sessions: SessionManager<SessionData>;
 }
@@ -63,28 +71,33 @@ type LoginInputSpec = typeof loginInput;
 
 const invalidCredentialsSchema = v.object({ error: v.literal("invalid_credentials") });
 
-export type LoginEndpointErrors<Rate> =
-  Rate extends LoginRateLimit<never>
-    ? { 401: typeof invalidCredentialsSchema; 429: RateLimitedErrors[429] }
-    : { 401: typeof invalidCredentialsSchema };
+export type LoginEndpointErrors<Rate> = Rate extends readonly LoginRateLimit<never>[]
+  ? { 401: typeof invalidCredentialsSchema; 429: RateLimitedErrors[429] }
+  : { 401: typeof invalidCredentialsSchema };
 
 export function defineLoginEndpoint<Ctx, Principal, SessionData, Output>(
   options: LoginEndpointOptions<Ctx, Principal, SessionData, Output> & {
-    rateLimit?: undefined;
+    rateLimits?: undefined;
   },
 ): Endpoint<LoginInputSpec, Output, LoginEndpointErrors<undefined>>;
-export function defineLoginEndpoint<Ctx, Principal, SessionData, Output>(
-  options: LoginEndpointOptions<Ctx, Principal, SessionData, Output, LoginRateLimit<Ctx>> & {
-    rateLimit: LoginRateLimit<Ctx>;
-  },
-): Endpoint<LoginInputSpec, Output, LoginEndpointErrors<LoginRateLimit<Ctx>>>;
 export function defineLoginEndpoint<Ctx, Principal, SessionData, Output>(
   options: LoginEndpointOptions<
     Ctx,
     Principal,
     SessionData,
     Output,
-    LoginRateLimit<Ctx> | undefined
+    readonly LoginRateLimit<Ctx>[]
+  > & {
+    rateLimits: readonly LoginRateLimit<Ctx>[];
+  },
+): Endpoint<LoginInputSpec, Output, LoginEndpointErrors<readonly LoginRateLimit<Ctx>[]>>;
+export function defineLoginEndpoint<Ctx, Principal, SessionData, Output>(
+  options: LoginEndpointOptions<
+    Ctx,
+    Principal,
+    SessionData,
+    Output,
+    readonly LoginRateLimit<Ctx>[] | undefined
   >,
 ): Endpoint<LoginInputSpec, Output> {
   const handler = async (
@@ -113,36 +126,35 @@ export function defineLoginEndpoint<Ctx, Principal, SessionData, Output>(
     output: options.output,
     path: options.path ?? "/api/login",
   };
-  if (options.rateLimit === undefined) {
+  assertRateLimitsOption(options, "login endpoint");
+  if (options.rateLimits === undefined) {
     return defineEndpoint(declaration, handler);
   }
-  const { rateLimit } = options,
-    loginKey = rateLimit.key,
-    key: RateLimitKey<LoginInputSpec, Ctx> =
-      loginKey === "ip"
-        ? "ip"
-        : (
-            input: InputOf<LoginInputSpec>,
-            ctx: Readonly<Ctx>,
-            info: RateLimitKeyInfo,
-          ): Promise<string> | string =>
-            loginKey === undefined
-              ? input.body.email.trim().toLowerCase()
-              : loginKey(input.body.email, ctx, info);
-  return defineEndpoint(
-    {
-      ...declaration,
-      rateLimit: {
+  const rateLimits = options.rateLimits.map(
+    (rateLimit): RateLimitDeclaration<LoginInputSpec, Ctx> => {
+      const base = {
         count: "failures" as const,
-        key,
         limit: rateLimit.limit,
         resetOnSuccess: true,
         store: rateLimit.store,
         windowSeconds: rateLimit.windowSeconds,
-      },
+      };
+      if (rateLimit.key === "ip") {
+        return { ...base, key: "ip", onMissingIp: rateLimit.onMissingIp };
+      }
+      const loginKey = rateLimit.key,
+        key: Exclude<RateLimitKey<LoginInputSpec, Ctx>, "ip"> = (
+          input: InputOf<LoginInputSpec>,
+          ctx: Readonly<Ctx>,
+          info: RateLimitKeyInfo,
+        ): Promise<string> | string =>
+          loginKey === undefined
+            ? input.body.email.trim().toLowerCase()
+            : loginKey(input.body.email, ctx, info);
+      return { ...base, key };
     },
-    handler,
   );
+  return defineEndpoint({ ...declaration, rateLimits }, handler);
 }
 
 export interface LogoutEndpointOptions<Ctx, SessionData> {

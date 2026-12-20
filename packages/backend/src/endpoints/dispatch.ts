@@ -23,7 +23,7 @@ import {
 } from "@kamski-js/core/internal";
 import { endpointContext } from "./declaration-checks.ts";
 import { suppliedResponseHeaders } from "./declaration-checks-headers.ts";
-import { invokeWithRateLimit } from "./rate-limit.ts";
+import { invokeWithRateLimits } from "./rate-limit.ts";
 import { socketResponseFor } from "./socket-dispatch.ts";
 import { declaredHeaders, resolveRequirements, validateInputParts } from "./dispatch-shared.ts";
 import { typedSseResponse, type SseEventValidationError } from "../sse.ts";
@@ -138,13 +138,13 @@ async function runEndpointChecked(
     params: parts.params,
     query: parts.query,
   };
-  return invokeWithRateLimit({
+  return invokeWithRateLimits({
     context: endpointContext(endpoint.method, endpoint.path),
     ctx: run.ctx,
     input,
     invoke: async (): Promise<Response> =>
       valueResponse(endpoint, await endpoint.handler(input, run.ctx, resolved), run),
-    rateLimit: endpoint.rateLimit,
+    rateLimits: endpoint.rateLimits,
     request: raw.request,
     resolved,
     successStatus: endpoint.status,

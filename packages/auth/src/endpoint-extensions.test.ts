@@ -42,7 +42,7 @@ function makeCtx(): Ctx {
   };
 }
 
-function oauthEndpoints(rateLimit?: RateLimitDeclaration<OAuthCallbackInputSpec, Ctx>) {
+function oauthEndpoints(rateLimits?: readonly RateLimitDeclaration<OAuthCallbackInputSpec, Ctx>[]) {
   return defineOAuthEndpoints<Ctx, { id: string }, SessionData>({
     exchange: async () => ({ id: "u-1" }),
     provider: (context) => ({
@@ -50,7 +50,7 @@ function oauthEndpoints(rateLimit?: RateLimitDeclaration<OAuthCallbackInputSpec,
       clientId: context.clientId,
       scopes: ["openid"],
     }),
-    rateLimit,
+    rateLimits,
     redirectUri: "https://app.example/api/auth/oauth/callback",
     session: (principal) => ({ userId: principal.id }),
     sessions: manager(),
@@ -59,7 +59,7 @@ function oauthEndpoints(rateLimit?: RateLimitDeclaration<OAuthCallbackInputSpec,
 }
 
 function passkeyEndpoints(
-  rateLimit?: RateLimitDeclaration<PasskeyAuthenticateVerifyInputSpec, Ctx>,
+  rateLimits?: readonly RateLimitDeclaration<PasskeyAuthenticateVerifyInputSpec, Ctx>[],
   policyOverride?: PasskeyEndpointsPolicy,
 ) {
   const requirement = defineRequirement("signed-in", () => ({
@@ -91,7 +91,7 @@ function passkeyEndpoints(
         rpName: context.rpName,
       })),
     present: (principal) => ({ name: principal.name }),
-    rateLimit,
+    rateLimits,
     register: async (_auth, credential, context) => {
       context.credentials.set(credential.id, credential);
     },
@@ -104,9 +104,9 @@ function passkeyEndpoints(
 
 function passkeySetup(
   ctx: Ctx,
-  rateLimit?: RateLimitDeclaration<PasskeyAuthenticateVerifyInputSpec, Ctx>,
+  rateLimits?: readonly RateLimitDeclaration<PasskeyAuthenticateVerifyInputSpec, Ctx>[],
 ) {
-  const endpoints = passkeyEndpoints(rateLimit),
+  const endpoints = passkeyEndpoints(rateLimits),
     handler = createDispatcher(
       [
         route(endpoints.registerOptions),
@@ -160,15 +160,44 @@ describe("oauth provider function", () => {
   });
 });
 
+describe("rateLimits option shape", () => {
+  it("rejects the singular rateLimit option on oauth and passkey endpoints", () => {
+    expect(() =>
+      defineOAuthEndpoints({
+        exchange: async () => ({ id: "u-1" }),
+        provider: { authorizationUrl: "https://provider.example/authorize", clientId: "c" },
+        rateLimit: {
+          key: "ip",
+          limit: 1,
+          onMissingIp: "reject",
+          store: createMemoryRateLimitStore(),
+          windowSeconds: 60,
+        },
+        redirectUri: "https://app.example/callback",
+        session: (principal: { id: string }) => ({ userId: principal.id }),
+        sessions: manager(),
+        stateStore: createMemoryAuthStateStore(),
+      } as never),
+    ).toThrow("oauth endpoints declares rateLimit: declare rateLimits as an array");
+    expect(() =>
+      passkeyEndpoints([
+        { key: "ip", limit: 1, store: createMemoryRateLimitStore(), windowSeconds: 60 },
+      ] as never),
+    ).toThrow("without onMissingIp");
+  });
+});
+
 describe("oauth callback rate limit", () => {
   it("answers 429 once the declared limit is spent for a key", async () => {
     const ctx = makeCtx(),
-      endpoints = oauthEndpoints({
-        key: (input) => input.query.state ?? "missing",
-        limit: 1,
-        store: createMemoryRateLimitStore(),
-        windowSeconds: 60,
-      }),
+      endpoints = oauthEndpoints([
+        {
+          key: (input) => input.query.state ?? "missing",
+          limit: 1,
+          store: createMemoryRateLimitStore(),
+          windowSeconds: 60,
+        },
+      ]),
       handler = createDispatcher([route(endpoints.authorize), route(endpoints.callback)], ctx),
       callback = async (state: string): Promise<Response> =>
         handler(new Request(`http://localhost/api/auth/oauth/callback?code=abc&state=${state}`));
@@ -287,12 +316,14 @@ describe("passkey policy function", () => {
 describe("passkey authenticate verify rate limit", () => {
   it("answers 429 once the declared limit is spent for a key", async () => {
     const ctx = makeCtx(),
-      { endpoints, post } = passkeySetup(ctx, {
-        key: (input) => input.body.id,
-        limit: 1,
-        store: createMemoryRateLimitStore(),
-        windowSeconds: 60,
-      }),
+      { endpoints, post } = passkeySetup(ctx, [
+        {
+          key: (input) => input.body.id,
+          limit: 1,
+          store: createMemoryRateLimitStore(),
+          windowSeconds: 60,
+        },
+      ]),
       verify = async (id: string): Promise<Response> =>
         post("/api/auth/passkey/authenticate/verify", {
           challenge: "unknown",

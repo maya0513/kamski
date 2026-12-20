@@ -24,12 +24,13 @@ export interface ResponseDescription {
 }
 
 export interface Operation {
-  "x-kamski-rate-limit"?: {
+  "x-kamski-rate-limits"?: {
     count: string;
     key: string;
     limit: number;
+    onMissingIp?: string;
     windowSeconds: number;
-  };
+  }[];
   parameters?: Parameter[];
   responses: Record<string, ResponseDescription>;
   security?: Record<string, string[]>[];

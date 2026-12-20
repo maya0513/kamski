@@ -1,38 +1,24 @@
 import { DECLARED_ERROR_HEADER } from "@kamski-js/core";
 import { v } from "@kamski-js/validation";
-import { requestClientIp } from "@kamski-js/core/internal";
+import { clientIpRateLimitKey, requestClientIp } from "@kamski-js/core/internal";
 import type { RateLimitDecision, RateLimitStore } from "@kamski-js/stores";
-import type { EndpointInput, InputOf, InputSpec } from "./endpoint.ts";
+import type { EndpointInput } from "./endpoint.ts";
+import {
+  isObjectLike,
+  isRateLimitStore,
+  type RateLimitKeyInfo,
+  type RuntimeRateLimit,
+} from "./rate-limit-declaration.ts";
 
-export interface RateLimitKeyInfo {
-  clientIp: string | undefined;
-}
-
-export type RateLimitKey<S extends InputSpec, Ctx> =
-  | "ip"
-  | "session"
-  | ((input: InputOf<S>, ctx: Readonly<Ctx>, info: RateLimitKeyInfo) => Promise<string> | string);
-
-export interface RateLimitDeclaration<S extends InputSpec, Ctx> {
-  count?: "failures" | "requests" | undefined;
-  key: RateLimitKey<S, Ctx>;
-  limit: number;
-  resetOnSuccess?: boolean | undefined;
-  store: RateLimitStore | ((ctx: Readonly<Ctx>) => RateLimitStore);
-  windowSeconds: number;
-}
-
-export interface RuntimeRateLimit {
-  count: "failures" | "requests";
-  key: unknown;
-  keyKind: "custom" | "ip" | "session";
-  limit: number;
-  resetOnSuccess: boolean;
-  sessionIndex: number;
-  store: unknown;
-  windowMs: number;
-  windowSeconds: number;
-}
+export {
+  assertRateLimitDeclarations,
+  isRateLimitStore,
+  type RateLimitDeclaration,
+  type RateLimitKey,
+  type RateLimitKeyInfo,
+  type RateLimitMissingIp,
+  type RuntimeRateLimit,
+} from "./rate-limit-declaration.ts";
 
 export const rateLimitedSchema = v.object({ error: v.literal("rate_limited") });
 
@@ -56,149 +42,17 @@ export function rateLimitedErrorDeclaration(): RateLimitedErrors[429] {
   };
 }
 
-const DECLARATION_KEYS = new Set([
-  "count",
-  "key",
-  "limit",
-  "resetOnSuccess",
-  "store",
-  "windowSeconds",
-]);
-const STORE_METHODS = ["consume", "peek", "record", "reset"] as const;
 const MAX_KEY_LENGTH = 512;
+const SHARED_MISSING_IP_KEY = "shared";
 
-function isObjectLike(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-export function isRateLimitStore(value: unknown): value is RateLimitStore {
-  return (
-    isObjectLike(value) && STORE_METHODS.every((method) => typeof value[method] === "function")
-  );
-}
-
-function assertLimitField(value: Record<string, unknown>, context: string): number {
-  const { limit } = value;
-  if (typeof limit !== "number") {
-    throw new TypeError(
-      `${context} declares rateLimit.limit ${String(limit)}: the limit is a positive integer`,
-    );
-  }
-  if (!Number.isInteger(limit) || limit <= 0) {
-    throw new Error(
-      `${context} declares rateLimit.limit ${String(limit)}: the limit is a positive integer`,
-    );
-  }
-  return limit;
-}
-
-function assertWindowField(value: Record<string, unknown>, context: string): number {
-  const { windowSeconds } = value;
-  if (typeof windowSeconds !== "number") {
-    throw new TypeError(
-      `${context} declares rateLimit.windowSeconds ${String(windowSeconds)}: the window is a positive number of seconds`,
-    );
-  }
-  if (!Number.isFinite(windowSeconds) || Math.round(windowSeconds * 1000) < 1) {
-    throw new Error(
-      `${context} declares rateLimit.windowSeconds ${String(windowSeconds)}: the window is a positive number of seconds`,
-    );
-  }
-  return windowSeconds;
-}
-
-function assertKeyField(
-  value: Record<string, unknown>,
-  context: string,
-): RuntimeRateLimit["keyKind"] {
-  const { key } = value;
-  if (key === "ip" || key === "session") {
-    return key;
-  }
-  if (typeof key === "function") {
-    return "custom";
-  }
-  if (typeof key !== "string") {
-    throw new TypeError(
-      `${context} declares rateLimit.key outside "ip", "session", and a key function`,
-    );
-  }
-  throw new Error(`${context} declares rateLimit.key outside "ip", "session", and a key function`);
-}
-
-function assertCountFields(
-  value: Record<string, unknown>,
-  context: string,
-): { count: RuntimeRateLimit["count"]; resetOnSuccess: boolean } {
-  const { count, resetOnSuccess } = value;
-  if (count !== undefined && typeof count !== "string") {
-    throw new TypeError(`${context} declares rateLimit.count outside "requests" and "failures"`);
-  }
-  if (count !== undefined && count !== "failures" && count !== "requests") {
-    throw new Error(`${context} declares rateLimit.count outside "requests" and "failures"`);
-  }
-  if (resetOnSuccess !== undefined && typeof resetOnSuccess !== "boolean") {
-    throw new TypeError(`${context} declares rateLimit.resetOnSuccess as a non-boolean`);
-  }
-  if (resetOnSuccess === true && count !== "failures") {
-    throw new Error(
-      `${context} declares rateLimit.resetOnSuccess beside request counting: resetOnSuccess belongs to count: "failures"`,
-    );
-  }
-  return { count: count ?? "requests", resetOnSuccess: resetOnSuccess ?? false };
-}
-
-export function assertRateLimitDeclaration(
-  value: unknown,
-  context: string,
-): RuntimeRateLimit | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (!isObjectLike(value)) {
-    throw new TypeError(
-      `${context} declares rateLimit as a non-object: declare limit, windowSeconds, key, and store`,
-    );
-  }
-  for (const key of Object.keys(value)) {
-    if (!DECLARATION_KEYS.has(key)) {
-      throw new Error(
-        `${context} declares rateLimit with an unknown field "${key}": known fields are ${[...DECLARATION_KEYS].join(", ")}`,
-      );
-    }
-  }
-  const limit = assertLimitField(value, context),
-    windowSeconds = assertWindowField(value, context),
-    keyKind = assertKeyField(value, context),
-    { count, resetOnSuccess } = assertCountFields(value, context),
-    { key, store } = value;
-  if (typeof store !== "function" && !isRateLimitStore(store)) {
-    throw new TypeError(
-      `${context} declares rateLimit.store outside a rate limit store and a function returning one from ctx`,
-    );
-  }
-  return Object.freeze({
-    count,
-    key,
-    keyKind,
-    limit,
-    resetOnSuccess,
-    sessionIndex: -1,
-    store,
-    windowMs: Math.round(windowSeconds * 1000),
-    windowSeconds,
-  });
-}
-
-export interface PreparedRateLimit {
-  key: string;
-  store: RateLimitStore;
-}
+export type PreparedRateLimit =
+  | { kind: "missing-ip"; rateLimit: RuntimeRateLimit }
+  | { key: string; kind: "ready"; rateLimit: RuntimeRateLimit; store: RateLimitStore };
 
 async function sessionKeyPart(resolved: readonly unknown[], sessionIndex: number): Promise<string> {
   const session = resolved[sessionIndex];
   if (!isObjectLike(session) || typeof session.id !== "string" || session.id.length === 0) {
-    throw new Error('rateLimit key "session" resolved without a session id');
+    throw new Error('rateLimits key "session" resolved without a session id');
   }
   const digest = await globalThis.crypto.subtle.digest(
     "SHA-256",
@@ -214,16 +68,14 @@ async function rawKeyFor(args: {
   rateLimit: RuntimeRateLimit;
   request: Request;
   resolved: readonly unknown[];
-}): Promise<string> {
+}): Promise<string | null> {
   const { rateLimit } = args,
     clientIp = requestClientIp(args.request);
   if (rateLimit.keyKind === "ip") {
     if (clientIp === undefined) {
-      throw new Error(
-        `${args.context} declares rateLimit key "ip" and the request carries no client ip: the transport attaches the socket peer on Node, trustedClientIpHeader names the header a trusted proxy or edge sets, and setClientIp attaches the address in a custom adapter`,
-      );
+      return rateLimit.onMissingIp === "shared" ? SHARED_MISSING_IP_KEY : null;
     }
-    return clientIp;
+    return clientIpRateLimitKey(clientIp);
   }
   if (rateLimit.keyKind === "session") {
     return sessionKeyPart(args.resolved, rateLimit.sessionIndex);
@@ -236,7 +88,7 @@ async function rawKeyFor(args: {
     rawKey = await keyFn(args.input, args.ctx, { clientIp });
   if (typeof rawKey !== "string" || rawKey.length === 0 || rawKey.length > MAX_KEY_LENGTH) {
     throw new Error(
-      `${args.context} rateLimit key function returned a value outside a non-empty string within the key length bound`,
+      `${args.context} rateLimits[${rateLimit.index}] key function returned a value outside a non-empty string within the key length bound`,
     );
   }
   return rawKey;
@@ -250,17 +102,25 @@ export async function prepareRateLimit(args: {
   request: Request;
   resolved: readonly unknown[];
 }): Promise<PreparedRateLimit> {
-  const rawKey = await rawKeyFor(args),
-    store =
-      typeof args.rateLimit.store === "function"
-        ? (args.rateLimit.store as (ctx: unknown) => unknown)(args.ctx)
-        : args.rateLimit.store;
+  const rawKey = await rawKeyFor(args);
+  if (rawKey === null) {
+    return { kind: "missing-ip", rateLimit: args.rateLimit };
+  }
+  const store =
+    typeof args.rateLimit.store === "function"
+      ? (args.rateLimit.store as (ctx: unknown) => unknown)(args.ctx)
+      : args.rateLimit.store;
   if (!isRateLimitStore(store)) {
     throw new Error(
-      `${args.context} rateLimit store must resolve to a rate limit store with consume, peek, record, and reset methods`,
+      `${args.context} rateLimits[${args.rateLimit.index}] store must resolve to a rate limit store with consume, peek, record, and reset methods`,
     );
   }
-  return { key: `${args.context}\u0000${args.rateLimit.keyKind}\u0000${rawKey}`, store };
+  return {
+    key: `${args.context}\u0000${args.rateLimit.index}\u0000${args.rateLimit.keyKind}\u0000${rawKey}`,
+    kind: "ready",
+    rateLimit: args.rateLimit,
+    store,
+  };
 }
 
 export function assertRateLimitDecision(
@@ -275,14 +135,14 @@ export function assertRateLimitDecision(
     (decision.resetAt !== null && !Number.isFinite(decision.resetAt))
   ) {
     throw new Error(
-      `${context} rateLimit store must return a decision with boolean allowed, finite remaining and retryAfterMs, and resetAt as a finite timestamp or null`,
+      `${context} rateLimits store must return a decision with boolean allowed, finite remaining and retryAfterMs, and resetAt as a finite timestamp or null`,
     );
   }
   return decision;
 }
 
-export function rateLimitedResponse(decision: RateLimitDecision): Response {
-  const retryAfterSeconds = Math.max(1, Math.ceil(decision.retryAfterMs / 1000));
+export function rateLimitedResponse(retryAfterMs: number): Response {
+  const retryAfterSeconds = Math.max(1, Math.ceil(retryAfterMs / 1000));
   return Response.json(
     { error: "rate_limited" },
     {
@@ -295,74 +155,104 @@ export function rateLimitedResponse(decision: RateLimitDecision): Response {
   );
 }
 
-export interface RateLimitCheck {
-  prepared: PreparedRateLimit | null;
-  response: Response | null;
+async function checkOneRateLimit(
+  entry: PreparedRateLimit,
+  context: string,
+): Promise<number | null> {
+  const { rateLimit } = entry;
+  if (entry.kind === "missing-ip") {
+    return rateLimit.windowMs;
+  }
+  const windowOptions = {
+      limit: rateLimit.limit,
+      now: Date.now(),
+      windowMs: rateLimit.windowMs,
+    },
+    decision = assertRateLimitDecision(
+      rateLimit.count === "requests"
+        ? await entry.store.consume(entry.key, windowOptions)
+        : await entry.store.peek(entry.key, windowOptions),
+      context,
+    );
+  return decision.allowed ? null : decision.retryAfterMs;
 }
 
-async function checkRateLimit(args: {
+async function checkRateLimits(args: {
   context: string;
   ctx: unknown;
   input: EndpointInput;
-  rateLimit: RuntimeRateLimit | undefined;
+  rateLimits: readonly RuntimeRateLimit[] | undefined;
   request: Request;
   resolved: readonly unknown[];
-}): Promise<RateLimitCheck> {
-  if (args.rateLimit === undefined) {
-    return { prepared: null, response: null };
+}): Promise<{ prepared: readonly PreparedRateLimit[]; response: Response | null }> {
+  if (args.rateLimits === undefined) {
+    return { prepared: [], response: null };
   }
-  const prepared = await prepareRateLimit({ ...args, rateLimit: args.rateLimit }),
-    windowOptions = {
-      limit: args.rateLimit.limit,
-      now: Date.now(),
-      windowMs: args.rateLimit.windowMs,
-    },
-    decision = assertRateLimitDecision(
-      args.rateLimit.count === "requests"
-        ? await prepared.store.consume(prepared.key, windowOptions)
-        : await prepared.store.peek(prepared.key, windowOptions),
-      args.context,
-    );
-  return { prepared, response: decision.allowed ? null : rateLimitedResponse(decision) };
+  const prepared: PreparedRateLimit[] = [];
+  for (const rateLimit of args.rateLimits) {
+    prepared.push(await prepareRateLimit({ ...args, rateLimit }));
+  }
+  let retryAfterMs: number | null = null;
+  for (const entry of prepared) {
+    const denied = await checkOneRateLimit(entry, args.context);
+    if (denied !== null) {
+      retryAfterMs = Math.max(retryAfterMs ?? 0, denied);
+    }
+  }
+  return {
+    prepared,
+    response: retryAfterMs === null ? null : rateLimitedResponse(retryAfterMs),
+  };
 }
 
-async function settleRateLimit(args: {
-  prepared: PreparedRateLimit | null;
-  rateLimit: RuntimeRateLimit | undefined;
+async function settleOneRateLimit(args: {
+  declaredFailure: boolean;
+  entry: PreparedRateLimit;
   response: Response;
   successStatus: number;
 }): Promise<void> {
-  if (args.prepared === null || args.rateLimit?.count !== "failures") {
+  const { entry } = args;
+  if (entry.kind !== "ready" || entry.rateLimit.count !== "failures") {
     return;
   }
-  if (args.response.headers.get(DECLARED_ERROR_HEADER) === "1") {
-    await args.prepared.store.record(args.prepared.key, {
+  if (args.declaredFailure) {
+    await entry.store.record(entry.key, {
       now: Date.now(),
-      windowMs: args.rateLimit.windowMs,
+      windowMs: entry.rateLimit.windowMs,
     });
-  } else if (args.rateLimit.resetOnSuccess && args.response.status === args.successStatus) {
-    await args.prepared.store.reset(args.prepared.key);
+  } else if (entry.rateLimit.resetOnSuccess && args.response.status === args.successStatus) {
+    await entry.store.reset(entry.key);
   }
 }
 
-export async function invokeWithRateLimit(args: {
+async function settleRateLimits(args: {
+  prepared: readonly PreparedRateLimit[];
+  response: Response;
+  successStatus: number;
+}): Promise<void> {
+  const declaredFailure = args.response.headers.get(DECLARED_ERROR_HEADER) === "1";
+  for (const entry of args.prepared) {
+    await settleOneRateLimit({ ...args, declaredFailure, entry });
+  }
+}
+
+export async function invokeWithRateLimits(args: {
   context: string;
   ctx: unknown;
   input: EndpointInput;
   invoke(): Promise<Response>;
-  rateLimit: RuntimeRateLimit | undefined;
+  rateLimits: readonly RuntimeRateLimit[] | undefined;
   request: Request;
   resolved: readonly unknown[];
   successStatus: number;
 }): Promise<Response> {
-  const gate = await checkRateLimit(args);
+  const gate = await checkRateLimits(args);
   if (gate.response !== null) {
     return gate.response;
   }
   const response = await args.invoke();
-  await settleRateLimit({
+  await settleRateLimits({
     prepared: gate.prepared,
-    rateLimit: args.rateLimit,
     response,
     successStatus: args.successStatus,
   });

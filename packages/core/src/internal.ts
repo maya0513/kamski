@@ -46,6 +46,7 @@ export {
 } from "./queued-cookies.ts";
 export {
   clientIpFromHeaderValue,
+  clientIpRateLimitKey,
   normalizeClientIp,
   requestClientIp,
   setClientIp,

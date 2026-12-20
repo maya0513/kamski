@@ -25,7 +25,7 @@ import {
 import type { AnyEndpointOptions, RuntimeAccess, SocketOutput } from "./endpoint.ts";
 import type { DeclaredResponses, ResponseHeadersDeclaration } from "./requirements.ts";
 import {
-  assertRateLimitDeclaration,
+  assertRateLimitDeclarations,
   rateLimitedErrorDeclaration,
   type RuntimeRateLimit,
 } from "./rate-limit.ts";
@@ -126,16 +126,31 @@ function assertSocketDeclaration(args: {
   }
   if (declared.some((value) => value !== undefined)) {
     throw new Error(
-      `${context} declares status, errors, or rateLimit beside a socket output: those belong to schema and raw outputs`,
+      `${context} declares status, errors, or rateLimits beside a socket output: those belong to schema and raw outputs`,
     );
   }
+}
+
+function declaredRateLimitsOf(
+  options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>,
+  context: string,
+): readonly RuntimeRateLimit[] | undefined {
+  if ("rateLimit" in options) {
+    throw new Error(
+      `${context} declares rateLimit: declare rateLimits as an array of rate limit declarations, one per independent limit`,
+    );
+  }
+  return assertRateLimitDeclarations(
+    "rateLimits" in options ? options.rateLimits : undefined,
+    context,
+  );
 }
 
 export function assertOutputAndResponses(
   options: AnyEndpointOptions<DeclaredResponses, ResponseHeadersDeclaration>,
   context: string,
 ): {
-  declaredRateLimit: RuntimeRateLimit | undefined;
+  declaredRateLimits: readonly RuntimeRateLimit[] | undefined;
   declaredStatus: number | undefined;
   declaredErrors: DeclaredResponses | undefined;
   declaredResponseHeaders: ResponseHeadersDeclaration | undefined;
@@ -143,14 +158,11 @@ export function assertOutputAndResponses(
   const declaredStatus = "status" in options ? options.status : undefined,
     declaredErrors = "errors" in options ? options.errors : undefined,
     declaredResponseHeaders = "responseHeaders" in options ? options.responseHeaders : undefined,
-    declaredRateLimit = assertRateLimitDeclaration(
-      "rateLimit" in options ? options.rateLimit : undefined,
-      context,
-    );
+    declaredRateLimits = declaredRateLimitsOf(options, context);
   if (isSocketOutput(options.output)) {
     assertSocketDeclaration({
       context,
-      declared: [declaredStatus, declaredErrors, declaredRateLimit],
+      declared: [declaredStatus, declaredErrors, declaredRateLimits],
       method: options.method,
       output: options.output,
     });
@@ -160,10 +172,10 @@ export function assertOutputAndResponses(
     if (
       declaredStatus !== undefined ||
       declaredErrors !== undefined ||
-      declaredRateLimit !== undefined
+      declaredRateLimits !== undefined
     ) {
       throw new Error(
-        `${context} declares status, errors, or rateLimit beside sse events: the success status, error responses, and rate limit belong to schema and raw outputs`,
+        `${context} declares status, errors, or rateLimits beside sse events: the success status, error responses, and rate limits belong to schema and raw outputs`,
       );
     }
   } else if (!isCsvOutput(options.output) && !isRawOutput(options.output)) {
@@ -180,17 +192,17 @@ export function assertOutputAndResponses(
   }
   assertDeclaredResponses(declaredErrors, "error responses", context);
   assertResponseHeadersDeclaration(declaredResponseHeaders, "responseHeaders", context);
-  if (declaredRateLimit !== undefined && declaredErrors?.[429] !== undefined) {
+  if (declaredRateLimits !== undefined && declaredErrors?.[429] !== undefined) {
     throw new Error(
-      `${context} declares both rateLimit and a 429 error response: the rateLimit declaration carries the 429 response`,
+      `${context} declares both rateLimits and a 429 error response: the rateLimits declaration carries the 429 response`,
     );
   }
   return {
     declaredErrors:
-      declaredRateLimit === undefined
+      declaredRateLimits === undefined
         ? declaredErrors
         : { ...declaredErrors, 429: rateLimitedErrorDeclaration() },
-    declaredRateLimit,
+    declaredRateLimits,
     declaredResponseHeaders,
     declaredStatus,
   };

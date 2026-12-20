@@ -186,7 +186,7 @@ export interface Endpoint<
   readonly output: Schema<unknown> | CsvOutput | RawOutput | SocketOutput | SseOutput;
   readonly status: number;
   readonly errors: DeclaredResponses;
-  readonly rateLimit: RuntimeRateLimit | undefined;
+  readonly rateLimits: readonly RuntimeRateLimit[] | undefined;
   readonly responseHeaders: NormalizedResponseHeaders;
   readonly access: RuntimeAccess;
   readonly handler: EndpointHandler;
@@ -285,7 +285,9 @@ export function defineEndpoint<
   const Err extends DeclaredResponses = Record<never, never>,
   const H extends ResponseHeadersDeclaration = Record<never, never>,
 >(
-  options: EndpointOptions<S, O, R, Err, H, Ctx> & { rateLimit: RateLimitDeclaration<S, Ctx> },
+  options: EndpointOptions<S, O, R, Err, H, Ctx> & {
+    rateLimits: readonly RateLimitDeclaration<S, Ctx>[];
+  },
   handler: (
     input: InputOf<S>,
     ctx: Readonly<Ctx>,
@@ -309,7 +311,7 @@ export function defineEndpoint<
   const Err extends DeclaredResponses = Record<never, never>,
   const H extends ResponseHeadersDeclaration = Record<never, never>,
 >(
-  options: EndpointOptions<S, O, R, Err, H, Ctx> & { rateLimit?: undefined },
+  options: EndpointOptions<S, O, R, Err, H, Ctx> & { rateLimits?: undefined },
   handler: (
     input: InputOf<S>,
     ctx: Readonly<Ctx>,
@@ -328,7 +330,7 @@ export function defineEndpoint(
   assertDeclaration(options);
   const context = endpointContext(options.method, options.path);
   assertInputDeclarations(options, context);
-  const { declaredRateLimit, declaredStatus, declaredErrors, declaredResponseHeaders } =
+  const { declaredRateLimits, declaredStatus, declaredErrors, declaredResponseHeaders } =
       assertOutputAndResponses(options, context),
     segments = parsePath(options.path);
   assertParamsDeclaration(segments, options.input?.params, context);
@@ -340,26 +342,33 @@ export function defineEndpoint(
           requires: Object.freeze([...options.auth.requires]),
         });
   assertAccessDeclarations({ access, context, method: options.method, path: options.path });
-  let rateLimit = declaredRateLimit;
-  if (rateLimit?.keyKind === "session") {
-    const sessionIndex =
-      access.kind === "required"
-        ? access.requires.findIndex((req) => req.kamskiKind === "session")
-        : -1;
-    if (sessionIndex === -1) {
-      throw new Error(
-        `${context} declares rateLimit key "session" without a session requirement in auth.requires`,
-      );
-    }
-    rateLimit = Object.freeze({ ...rateLimit, sessionIndex });
-  }
+  const rateLimits =
+    declaredRateLimits === undefined
+      ? undefined
+      : Object.freeze(
+          declaredRateLimits.map((rateLimit) => {
+            if (rateLimit.keyKind !== "session") {
+              return rateLimit;
+            }
+            const sessionIndex =
+              access.kind === "required"
+                ? access.requires.findIndex((req) => req.kamskiKind === "session")
+                : -1;
+            if (sessionIndex === -1) {
+              throw new Error(
+                `${context} declares rateLimits[${rateLimit.index}] key "session" without a session requirement in auth.requires`,
+              );
+            }
+            return Object.freeze({ ...rateLimit, sessionIndex });
+          }),
+        );
   return Object.freeze({
     [endpointBrand]: true as const,
     access,
     handler: callHandler,
     input: Object.freeze({ ...options.input }),
     errors: Object.freeze({ ...declaredErrors }),
-    rateLimit,
+    rateLimits,
     responseHeaders: normalizedResponseHeaders(declaredResponseHeaders),
     method: options.method,
     output: options.output,

@@ -42,52 +42,62 @@ describe("declaration error kinds", () => {
     );
     expectTypeError(
       declare({
-        rateLimit: { store: createMemoryRateLimitStore(), limit: "2", windowSeconds: 60 },
-      }),
-    );
-    expectPlainError(
-      declare({ rateLimit: { store: createMemoryRateLimitStore(), limit: 0, windowSeconds: 60 } }),
-    );
-    expectTypeError(
-      declare({
-        rateLimit: { store: createMemoryRateLimitStore(), limit: 2, windowSeconds: "60" },
-      }),
-    );
-    expectTypeError(
-      declare({
-        rateLimit: { store: createMemoryRateLimitStore(), key: 42, limit: 2, windowSeconds: 60 },
+        rateLimits: [{ store: createMemoryRateLimitStore(), limit: "2", windowSeconds: 60 }],
       }),
     );
     expectPlainError(
       declare({
-        rateLimit: {
-          store: createMemoryRateLimitStore(),
-          key: "user",
-          limit: 2,
-          windowSeconds: 60,
-        },
+        rateLimits: [{ store: createMemoryRateLimitStore(), limit: 0, windowSeconds: 60 }],
       }),
     );
     expectTypeError(
       declare({
-        rateLimit: {
-          store: createMemoryRateLimitStore(),
-          count: 42,
-          key: "ip",
-          limit: 2,
-          windowSeconds: 60,
-        },
+        rateLimits: [{ store: createMemoryRateLimitStore(), limit: 2, windowSeconds: "60" }],
+      }),
+    );
+    expectTypeError(
+      declare({
+        rateLimits: [{ store: createMemoryRateLimitStore(), key: 42, limit: 2, windowSeconds: 60 }],
       }),
     );
     expectPlainError(
       declare({
-        rateLimit: {
-          store: createMemoryRateLimitStore(),
-          count: "hits",
-          key: "ip",
-          limit: 2,
-          windowSeconds: 60,
-        },
+        rateLimits: [
+          {
+            store: createMemoryRateLimitStore(),
+            key: "user",
+            limit: 2,
+            windowSeconds: 60,
+          },
+        ],
+      }),
+    );
+    expectTypeError(
+      declare({
+        rateLimits: [
+          {
+            store: createMemoryRateLimitStore(),
+            count: 42,
+            key: "ip",
+            onMissingIp: "reject" as const,
+            limit: 2,
+            windowSeconds: 60,
+          },
+        ],
+      }),
+    );
+    expectPlainError(
+      declare({
+        rateLimits: [
+          {
+            store: createMemoryRateLimitStore(),
+            count: "hits",
+            key: "ip",
+            onMissingIp: "reject" as const,
+            limit: 2,
+            windowSeconds: 60,
+          },
+        ],
       }),
     );
   });

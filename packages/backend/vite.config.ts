@@ -82,6 +82,7 @@ export default defineConfig({
     {
       files: ["src/endpoints/rate-limit.ts"],
       rules: {
+        "no-await-in-loop": "off",
         "require-await": "off",
         "typescript/require-await": "off",
         "typescript/no-unsafe-type-assertion": "off",

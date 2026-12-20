@@ -208,21 +208,23 @@ describe("endpoint declaration basics", () => {
           method: "GET",
           output: v.object({ ok: v.boolean() }),
           path: "/x",
-          rateLimit: {
-            key: "session",
-            limit: 1,
-            store: {
-              consume: async () => ({}),
-              peek: async () => ({}),
-              record: async () => undefined,
-              reset: async () => undefined,
-            } as never,
-            windowSeconds: 60,
-          },
+          rateLimits: [
+            {
+              key: "session",
+              limit: 1,
+              store: {
+                consume: async () => ({}),
+                peek: async () => ({}),
+                record: async () => undefined,
+                reset: async () => undefined,
+              } as never,
+              windowSeconds: 60,
+            },
+          ],
         },
         () => ({ ok: true }),
       ),
-    ).toThrow('declares rateLimit key "session" without a session requirement');
+    ).toThrow('declares rateLimits[0] key "session" without a session requirement');
   });
 });
 

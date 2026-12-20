@@ -24,7 +24,7 @@ function post(path: string, body: unknown): Request {
   });
 }
 
-describe("rateLimit declaration", () => {
+describe("rateLimits declaration", () => {
   it("counts requests by an input key and answers the declared 429", async () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(100_000);
     try {
@@ -37,12 +37,14 @@ describe("rateLimit declaration", () => {
           method: "POST",
           output: v.object({ ok: v.boolean() }),
           path: "/submit",
-          rateLimit: {
-            key: (input) => input.body.email.trim().toLowerCase(),
-            limit: 2,
-            store: createMemoryRateLimitStore(),
-            windowSeconds: 60,
-          },
+          rateLimits: [
+            {
+              key: (input) => input.body.email.trim().toLowerCase(),
+              limit: 2,
+              store: createMemoryRateLimitStore(),
+              windowSeconds: 60,
+            },
+          ],
         },
         async () => {
           calls += 1;
@@ -79,12 +81,15 @@ describe("rateLimit declaration", () => {
           method: "GET",
           output: v.object({ ok: v.boolean() }),
           path: "/ping",
-          rateLimit: {
-            key: "ip",
-            limit: 1,
-            store: createMemoryRateLimitStore(),
-            windowSeconds: 60,
-          },
+          rateLimits: [
+            {
+              key: "ip",
+              onMissingIp: "reject" as const,
+              limit: 1,
+              store: createMemoryRateLimitStore(),
+              windowSeconds: 60,
+            },
+          ],
         },
         async () => ({ ok: true }),
       ),
@@ -103,7 +108,9 @@ describe("rateLimit declaration", () => {
     const spoofed = new Request("http://localhost/ping", {
       headers: { "x-forwarded-for": "203.0.113.9", "cf-connecting-ip": "203.0.113.9" },
     });
-    expect((await handler(spoofed)).status).toBe(500);
+    const rejected = await handler(spoofed);
+    expect(rejected.status).toBe(429);
+    expect(rejected.headers.get("retry-after")).toBe("60");
   });
 
   it("keys by the verified session without storing the session id", async () => {
@@ -125,7 +132,7 @@ describe("rateLimit declaration", () => {
           method: "GET",
           output: v.object({ ok: v.boolean() }),
           path: "/me",
-          rateLimit: { key: "session", limit: 1, store: recordingStore, windowSeconds: 60 },
+          rateLimits: [{ key: "session", limit: 1, store: recordingStore, windowSeconds: 60 }],
         },
         async () => ({ ok: true }),
       ),
@@ -147,7 +154,7 @@ describe("rateLimit declaration", () => {
   });
 });
 
-describe("rateLimit key and store resolution", () => {
+describe("rateLimits key and store resolution", () => {
   it("resolves the store and a composite key from ctx and the key info", async () => {
     interface Ctx {
       store: RateLimitStore;
@@ -160,13 +167,15 @@ describe("rateLimit key and store resolution", () => {
           method: "POST",
           output: v.object({ ok: v.boolean() }),
           path: "/composite",
-          rateLimit: {
-            key: (input, _ctx: Readonly<Ctx>, info) =>
-              `${info.clientIp ?? "none"}:${input.body.email}`,
-            limit: 1,
-            store: (context: Readonly<Ctx>) => context.store,
-            windowSeconds: 60,
-          },
+          rateLimits: [
+            {
+              key: (input, _ctx: Readonly<Ctx>, info) =>
+                `${info.clientIp ?? "none"}:${input.body.email}`,
+              limit: 1,
+              store: (context: Readonly<Ctx>) => context.store,
+              windowSeconds: 60,
+            },
+          ],
         },
         async (_input, _ctx: Readonly<Ctx>) => ({ ok: true }),
       ),
@@ -186,12 +195,14 @@ describe("rateLimit key and store resolution", () => {
           method: "GET",
           output: raw(["text/plain"]),
           path: "/raw",
-          rateLimit: {
-            key: () => "fixed",
-            limit: 1,
-            store: createMemoryRateLimitStore(),
-            windowSeconds: 60,
-          },
+          rateLimits: [
+            {
+              key: () => "fixed",
+              limit: 1,
+              store: createMemoryRateLimitStore(),
+              windowSeconds: 60,
+            },
+          ],
         },
         async () =>
           new Response("hello", { headers: { "content-type": "text/plain" }, status: 200 }),
@@ -210,12 +221,14 @@ describe("rateLimit key and store resolution", () => {
           method: "GET",
           output: v.object({ ok: v.boolean() }),
           path: "/guarded",
-          rateLimit: {
-            key: () => "fixed",
-            limit: 1,
-            store: createMemoryRateLimitStore(),
-            windowSeconds: 60,
-          },
+          rateLimits: [
+            {
+              key: () => "fixed",
+              limit: 1,
+              store: createMemoryRateLimitStore(),
+              windowSeconds: 60,
+            },
+          ],
         },
         async () => ({ ok: true }),
       ),
@@ -249,14 +262,16 @@ function failureEndpoint(options: { resetOnSuccess?: boolean }) {
       method: "POST",
       output: v.object({ ok: v.boolean() }),
       path: "/attempt",
-      rateLimit: {
-        count: "failures" as const,
-        key: (input) => input.body.email,
-        limit: 2,
-        resetOnSuccess: options.resetOnSuccess,
-        store: createMemoryRateLimitStore(),
-        windowSeconds: 900,
-      },
+      rateLimits: [
+        {
+          count: "failures" as const,
+          key: (input) => input.body.email,
+          limit: 2,
+          resetOnSuccess: options.resetOnSuccess,
+          store: createMemoryRateLimitStore(),
+          windowSeconds: 900,
+        },
+      ],
       status: 201,
     },
     async (input) => {
@@ -268,7 +283,7 @@ function failureEndpoint(options: { resetOnSuccess?: boolean }) {
   );
 }
 
-describe("rateLimit failure counting", () => {
+describe("rateLimits failure counting", () => {
   it("counts declared failures only and clears the window on success", async () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(0);
     try {
