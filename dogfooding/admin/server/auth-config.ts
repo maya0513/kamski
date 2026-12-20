@@ -48,14 +48,6 @@ export function oauthSettings(env: AppEnv): OAuthSettings | null {
     ["OAUTH_USERINFO_URL", userinfoUrl],
   ] as const;
   const missing = declared.filter(([, value]) => value === undefined).map(([name]) => name);
-  if (missing.length === declared.length) {
-    return null;
-  }
-  if (missing.length > 0) {
-    throw new Error(
-      `OAuth provider configuration is incomplete: set ${missing.join(", ")} or unset every OAUTH_* variable`,
-    );
-  }
   if (
     authorizationUrl === undefined ||
     clientId === undefined ||
@@ -63,7 +55,12 @@ export function oauthSettings(env: AppEnv): OAuthSettings | null {
     tokenUrl === undefined ||
     userinfoUrl === undefined
   ) {
-    return null;
+    if (missing.length === declared.length) {
+      return null;
+    }
+    throw new Error(
+      `OAuth provider configuration is incomplete: set ${missing.join(", ")} or unset every OAUTH_* variable`,
+    );
   }
   return { authorizationUrl, clientId, clientSecret, tokenUrl, userinfoUrl };
 }

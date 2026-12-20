@@ -81,10 +81,8 @@ export const passkeyEndpoints = definePasskeyEndpoints<
   csrfRequirement,
   excludeCredentialsOf: async (auth, ctx) => credentialsOfUser(ctx, auth.data.userId),
   onSignCount: (id, signCount, ctx) => {
-    const stored = ctx.passkeys.get(id);
-    if (stored !== undefined) {
-      stored.credential.signCount = signCount;
-    }
+    const stored = ctx.passkeys.get(id) as StoredPasskey;
+    stored.credential.signCount = signCount;
   },
   output: userOutput,
   policy: (ctx) => passkeyPolicyFor(ctx.env),

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
+import { drizzle, type RemoteCallback, type SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createShopDb } from "../server/shop-db.ts";
 import { createShopDbCore } from "../server/shop-db-core.ts";
@@ -82,5 +82,47 @@ describe("createShopDb", () => {
     };
     await expect(db.placeOrder(input)).rejects.toThrow("database unavailable");
     await expect(db.cancelOrder("u-mina", "order-1")).rejects.toThrow("database unavailable");
+  });
+
+  it("lets only one of two instances redeem the same reset token", async () => {
+    const client = new DatabaseSync(":memory:");
+    try {
+      const execute = nodeSqliteExecutor(client);
+      let releaseClaims = (): void => {};
+      const claimsReleased = new Promise<void>((resolve) => {
+        releaseClaims = resolve;
+      });
+      let claims = 0;
+      const gated: RemoteCallback = async (query, params, method) => {
+        if (query.includes("returning")) {
+          claims += 1;
+          if (claims === 2) {
+            releaseClaims();
+          }
+          await claimsReleased;
+        }
+        return execute(query, params, method);
+      };
+      const first = createShopDbCore(drizzle(gated));
+      const second = createShopDbCore(drizzle(gated));
+      await first.issuePasswordReset({
+        body: "Reset your password",
+        expiresAt: 9000,
+        now: 1000,
+        outboxId: "outbox-1",
+        recipient: "mina@example.com",
+        subject: "Password reset",
+        tokenHash: "token-hash",
+        userId: "u-mina",
+      });
+      const results = await Promise.all([
+        first.redeemPasswordReset("token-hash", "hash-one", 2000),
+        second.redeemPasswordReset("token-hash", "hash-two", 2000),
+      ]);
+      expect(results.filter((result) => result.ok)).toHaveLength(1);
+      expect(results.filter((result) => !result.ok)).toEqual([{ ok: false }]);
+    } finally {
+      client.close();
+    }
   });
 });

@@ -249,6 +249,69 @@ describe("passkey flow", () => {
     expect(app.ctx.passkeys.get(registration.id)?.credential.signCount).toBe(2);
   });
 
+  it("lists only the named user's credentials in authentication options", async () => {
+    const app = makeApp();
+    app.ctx.passkeys.set("cred-admin", {
+      credential: { id: "cred-admin", publicKeyJwk: {}, signCount: 0 },
+      userId: "u-admin",
+    });
+    app.ctx.passkeys.set("cred-member", {
+      credential: { id: "cred-member", publicKeyJwk: {}, signCount: 0 },
+      userId: "u-member",
+    });
+    const optionsResponse = await call(app, "POST", "/api/auth/passkey/authenticate/options", {
+      body: { userId: "u-admin" },
+    });
+    expect(optionsResponse.status).toBe(200);
+    const options = (await optionsResponse.json()) as {
+      allowCredentials: { id: string; type: string }[];
+    };
+    expect(options.allowCredentials).toEqual([{ id: "cred-admin", type: "public-key" }]);
+  });
+
+  it("rejects a credential whose user no longer exists", async () => {
+    const app = makeApp();
+    app.ctx.passkeys.set("cred-gone", {
+      credential: { id: "cred-gone", publicKeyJwk: {}, signCount: 0 },
+      userId: "u-gone",
+    });
+    const optionsResponse = await call(app, "POST", "/api/auth/passkey/authenticate/options", {
+      body: {},
+    });
+    const options = (await optionsResponse.json()) as { challenge: string };
+    const failed = await call(app, "POST", "/api/auth/passkey/authenticate/verify", {
+      body: {
+        challenge: options.challenge,
+        id: "cred-gone",
+        response: {
+          authenticatorData: "AAAA",
+          clientDataJSON: "AAAA",
+          signature: "AAAA",
+          userHandle: null,
+        },
+      },
+    });
+    expect(failed.status).toBe(400);
+  });
+
+  it("falls back to the session name in registration options when the user is gone", async () => {
+    const app = makeApp();
+    const { csrf } = await logIn(app, "admin@console.example", "harbor-light");
+    app.ctx.users = app.ctx.users.filter((user) => user.id !== "u-admin");
+    const optionsResponse = await call(app, "POST", "/api/auth/passkey/register/options", {
+      csrf,
+    });
+    expect(optionsResponse.status).toBe(200);
+    const options = (await optionsResponse.json()) as {
+      user: { displayName: string; id: string; name: string };
+    };
+    expect(options.user).toEqual({
+      displayName: "Alex Morgan",
+      id: "u-admin",
+      name: "Alex Morgan",
+    });
+  });
+
   it("rate limits authentication failures by credential id", async () => {
     const app = makeApp();
     for (let attempt = 0; attempt < 5; attempt += 1) {
