@@ -130,7 +130,7 @@ export function createCtx(_env: unknown, server?: ServerContext): AppCtx {
 
 ## バックグラウンドジョブ
 
-各ジョブは payload schema と handler を宣言します。payload の無いジョブは `v.null()` を宣言し、どの transport でも payload は `null` です。schema は wire 上の payload そのものを表すので、`v.coerce` のような変換 schema は拒否されます。payload は enqueue 時、schedule の宣言時、そして handler の実行前にもう一度検証されます。実行時に検証に失敗した payload は決定的なエラーです。再試行されず、memory queue では dead letter へ、Cloudflare queue では `onError` へ渡ります。payload は両 transport とも 131072 バイトのメッセージ上限の中で JSON として queue を渡るので、payload は null、真偽値、有限の数値、文字列、配列、またはそれらからなる plain object です。class instance、`Date`、`Map`、file 値、循環参照、`undefined` のフィールドは enqueue 時に拒否されます。識別子を渡して、データは handler で読み込んでください。enqueue は payload の snapshot を取るので、後の変更は handler に届きません。
+各ジョブは payload schema と handler を宣言します。payload の無いジョブは `v.null()` を宣言し、どの transport でも payload は `null` です。schema は wire 上の payload そのものを表すので、`v.coerce` のような変換 schema は拒否されます。payload は enqueue 時、schedule の宣言時、そして handler の実行前にもう一度検証されます。実行時に検証に失敗した payload は決定的なエラーです。再試行されず、memory queue では dead letter へ、Cloudflare queue では `onError` へ渡ります。payload は両 transport とも 131072 バイトのメッセージ上限の中で JSON として queue を渡るので、payload は null、真偽値、有限の数値、文字列、配列、またはそれらからなる plain object です。class instance、`Date`、`Map`、file 値、循環参照、`undefined` のフィールドは enqueue 時に拒否されます。識別子を渡して、データは handler で読み込んでください。enqueue は payload の snapshot を取るので、後の変更は handler に届きません。schedule の payload は宣言時に snapshot されて凍結されるので、複数の schedule で1つのオブジェクトを共有しても、handler が変更しても、後の occurrence は変わりません。
 
 ```ts
 import { defineJobs } from "@kamski-js/backend";
@@ -152,17 +152,33 @@ export const jobs = defineJobs({
     },
     tick: { handler: async (ctx: AppCtx) => ctx.tick(), payload: v.null() },
   },
-  schedules: [{ cron: "0 * * * *", job: "tick", payload: null, timeZone: "UTC" }],
+  queue: {
+    node: { concurrency: 2, maxPending: 1000, transport: "memory" },
+    workers: {
+      binding: "JOBS",
+      consumer: { batchSize: 10, batchTimeoutMs: 5000, maxConcurrency: 5 },
+      transport: "cloudflare",
+    },
+  },
+  schedules: [
+    { cron: "0 * * * *", id: "hourly-tick", job: "tick", overlap: "skip", payload: null, timeZone: "UTC" },
+  ],
 });
 ```
 
-schedule は `defineJobs` の `schedules` に一度だけ、必須の `timeZone: "UTC"` とともに宣言します。cron 式は Node でも Cloudflare でも常に UTC で実行されるので、現地時刻は宣言の中で UTC に変換し、他のタイムゾーンは受け付けません。ビルドは server 宣言から schedule を読み取り、曜日を Cloudflare の番号付け（1 が日曜）に変換し、異なる式ごとに trigger を1つ登録して、Cloudflare の cron trigger を生成します。複数のジョブが1つの式を共有できます。`kamski.config.ts` に別の cron 宣言は無く、残っている `cloudflare.crons` は拒否されます。`*.workers.ts` variant がジョブを宣言するモジュールを置き換える場合は、trigger と queue consumer の再試行回数は、Cloudflare で実行される宣言である workers bundle から読み取ります。
+queue は framework が所有します。`queue` 宣言は runtime ごとに transport を名指しします。`concurrency` と `maxPending` の上限を持つ `"memory"`、queue の `binding` 名と consumer の `batchSize`、`batchTimeoutMs`、`maxConcurrency`、`deadLetterQueue` 設定を持つ `"cloudflare"`、または `{ binding, ctx, env, jobs }` を受け取って queue を返す `producer` factory を持つ `"custom"` です。既定値は Node では memory queue、Workers では Cloudflare binding `"JOBS"` なので、binding 名の宣言場所はちょうど1つです。`kamski.config.ts` の `cloudflare.queueBindings` は consumer を持たない producer 専用 binding の宣言となり、jobs の binding をそこに繰り返すとビルドエラーになります。ビルドは producer binding と consumer を jobs 宣言から生成します。`max_retries` は宣言された `maxAttempts` の最大値から1を引いたもので、dead letter queue は既定で `<queue>-dlq`、`deadLetterQueue: false` の宣言で省略され、batch 設定は宣言されたときだけ現れます。`*.workers.ts` variant がジョブを宣言するモジュールを置き換える場合は、trigger と consumer 設定は、Cloudflare で実行される宣言である workers bundle から読み取ります。
 
-producer は同じ宣言から作ります。Cloudflare では `createQueueProducer(binding, jobs)`、memory では `createMemoryJobQueue({ ctx, jobs })` です。未宣言のジョブ名や不正な payload は、何も送られる前に拒否されます。各 queue は delay の方針を `queue.delayPolicy` として宣言します。memory queue は 2147483647 までのミリ秒単位の遅延を正確に受け付け、Cloudflare queue は遅延を秒単位に切り上げて最大 43200000 まで受け付けます。enqueue の結果は丸め後の `effectiveDelayMs` を報告します。
+生成された entry は producer または memory queue を作り、`createCtx` が戻った後に ctx の `jobQueue` 契約フィールドへ埋めます。`createCtx` はそれを宣言せず、返してしまうとエラーになります。ctx の型は `JobQueueCtx<BaseCtx, Payloads>` で、`BaseCtx` は `createCtx` の戻り値です。ジョブ handler も同じ ctx を受け取るので、handler は `ctx.jobQueue` から後続のジョブを enqueue できます。producer の型は狭いままです。`enqueue` と `delayPolicy` だけで、`drain` や `deadLetters` はありません。未宣言のジョブ名や不正な payload は、何も送られる前に拒否されます。各 queue は delay の方針を `queue.delayPolicy` として宣言します。memory queue は 2147483647 までのミリ秒単位の遅延を正確に受け付け、Cloudflare queue は遅延を秒単位に切り上げて最大 43200000 まで受け付けます。enqueue の結果は丸め後の `effectiveDelayMs` を報告します。Node の shutdown では schedule runner が止まり、HTTP が drain し、その後 memory queue が lifecycle の `drainTimeoutMs` の範囲で drain します。それでも残ったジョブはプロセスとともに捨てられます。`createQueueProducer(binding, jobs)` と `createMemoryJobQueue({ ctx, jobs })` は、backend を単体で使う場合や custom producer の中で使う場合のために残ります。
 
-`id` は相関IDにすぎません。重複してよく、重複排除はしません。重複排除はジョブごとに `idempotency` として宣言し、そのようなジョブの enqueue では、重複を落とす根拠である `idempotencyKey` を必ず渡します。idempotency を宣言していないジョブにキーを渡すことは拒否されます。宣言が方針の全体を述べます。`scope` は、異なるジョブで同じキーを別物とする `"job"` か、ジョブをまたいでキーを共有する `"queue"` です。`retainPendingMs` は、ジョブが pending、実行中、再試行待ちの間 claim を保持する長さです。`retainCompletedMs` は成功後に保持する長さで、`0` なら完了時に解放します。dead letter になったジョブはキーを直ちに解放するので、再度 enqueue できます。`onPayloadMismatch` は、異なる payload でキーを再利用したときの扱いを決めます。`"reject"` は enqueue を拒否し、`"duplicate"` は落とします。結果は判別可能な形です。`{ kind: "enqueued", id, effectiveDelayMs }`、または元のジョブの id を持つ `{ kind: "duplicate", id, idempotencyKey }` です。
+schedule は `defineJobs` の `schedules` に一度だけ、必須の `timeZone: "UTC"` とともに宣言します。cron 式は Node でも Cloudflare でも常に UTC で実行されるので、現地時刻は宣言の中で UTC に変換し、他のタイムゾーンは受け付けません。ビルドは server 宣言から schedule を読み取り、曜日を Cloudflare の番号付け（1 が日曜）に変換し、異なる式ごとに trigger を1つ登録して、Cloudflare の cron trigger を生成します。複数のジョブが1つの式を共有できます。`kamski.config.ts` に別の cron 宣言は無く、残っている `cloudflare.crons` は拒否されます。
+
+cron の発火は occurrence で、schedule の同一性と予定時刻で識別されます。schedule の同一性は宣言された `id`、既定では `<job>:<cron>` で、同じ同一性に解決される2つの schedule は宣言エラーです。既定では occurrence は手動の仕事と同じ queue へ enqueue されるので、`maxAttempts` と `retryDelayMs` は schedule されたジョブにも enqueue されたジョブとまったく同じように効き、handler は `job.scheduleId` と `job.scheduledAt` を見ます。schedule に `delivery: "direct"` を宣言することは、handler を tick の中で実行し、次の tick を再試行とする明示的な選択です。1以外の `maxAttempts` や `retryDelayMs` を宣言したジョブの direct schedule は宣言エラーです。そうでなければそれらの設定が黙って無効になるからです。`overlap: "skip"` は、同じ schedule の前の occurrence がまだ pending または実行中の間、occurrence を落とします。既定の `"allow"` は並行に実行します。Node では `catchUp: "latest"` が起動時に直近の逃した occurrence を1回発火し、既定の `"skip"` は逃した occurrence を捨てます。Cloudflare の cron trigger に catch-up はありません。同じ occurrence を2回発火することは duplicate で、handler は再度実行されません。共有の `dedupeStore` があれば occurrence の重複排除と overlap の skip はプロセスをまたいで効きます。無ければ各プロセスが自分の occurrence を発火するので、handler は冪等でなければなりません。Cloudflare で `dedupeStore` が無い場合、overlap の skip は isolate をまたいでは保証されません。
+
+`id` は相関IDにすぎません。重複してよく、重複排除はしません。重複排除はジョブごとに `idempotency` として宣言し、そのようなジョブの enqueue では、重複を落とす根拠である `idempotencyKey` を必ず渡します。idempotency を宣言していないジョブにキーを渡すことは拒否されます。idempotent なジョブの scheduled occurrence では、occurrence の同一性がキーとして自動で渡されます。宣言が方針の全体を述べます。`scope` は、異なるジョブで同じキーを別物とする `"job"` か、ジョブをまたいでキーを共有する `"queue"` です。`retainPendingMs` は、ジョブが pending、実行中、再試行待ちの間 claim を保持する長さです。`retainCompletedMs` は成功後に保持する長さで、`0` なら完了時に解放します。dead letter になったジョブはキーを直ちに解放するので、再度 enqueue できます。`onPayloadMismatch` は、異なる payload でキーを再利用したときの扱いを決めます。`"reject"` は enqueue を拒否し、`"duplicate"` は落とします。結果は判別可能な形です。`{ kind: "enqueued", id, effectiveDelayMs }`、または元のジョブの id を持つ `{ kind: "duplicate", id, idempotencyKey }` です。
 
 Cloudflare Queues には冪等性の原始機能が無いので、idempotency を宣言したジョブの producer と consumer は `defineJobs` 宣言の `dedupeStore` を必須とし、無ければキーを黙って無視せず起動を拒否します。`@kamski-js/stores/d1` の `createD1JobDedupeStore` が Workers 向けの永続ストアで、通常は `defineDeferredJobDedupeStore` で環境から bind します。`createMemoryJobDedupeStore` はテストと単一プロセス向けです。memory queue は queue instance の中で重複排除します。重複排除は enqueue 側だけのもので、exactly-once な実行は得られません。遅延したジョブが実行される前に lease が切れることも、queue がメッセージを再配送することもあるので、handler 自身が依然として冪等である必要があります。handler はその根拠として使えるよう、キーを `job.idempotencyKey` で受け取ります。
+
+テストでは queue を手組みせず、testing 入口の harness を使います。`@kamski-js/backend/testing` または `@kamski-js/frontend/testing` の `createJobsHarness({ jobs, createCtx })` は、`concurrency` や `maxPending` の上書きが渡されなければ宣言された Node の上限を使って、`ctx.jobQueue` を memory queue で埋め、`{ ctx, queue, drain, deadLetters, pendingCount, fireSchedule, fireCron }` を返します。`fireSchedule(id, scheduledAt)` と `fireCron(cron, scheduledAt)` は、重複排除と overlap の方針を含め、本番と同じ経路で occurrence を発火し、判別可能な結果（`"enqueued"`、`"duplicate"`、`"skipped-overlap"`、または `"ran"`）を返します。dead letter は `{ attempts, errorName, id, idempotencyKey, name, payload, scheduleId, scheduledAt }` で、手動で enqueue されたジョブでは `scheduleId` と `scheduledAt` は null です。
 
 ## プラグイン
 
