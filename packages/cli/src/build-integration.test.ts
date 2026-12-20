@@ -274,3 +274,68 @@ describe("buildApp render declaration errors", () => {
     await expect(buildApp(app)).rejects.toThrow("public file live.html is served at /live");
   }, 60_000);
 });
+
+describe("buildApp site declaration", () => {
+  it("passes the declared site to createCtx and prefers the declared override env", async () => {
+    const app = await copyFixture("mini-full");
+    await writeFile(
+      join(app, "kamski.config.ts"),
+      [
+        'import { defineConfig } from "@kamski-js/frontend";',
+        "",
+        'export default defineConfig({ site: "https://example.com/blog", siteOverrideEnv: "MINI_SITE_URL", title: "mini-full" });',
+        "",
+      ].join("\n"),
+    );
+    await writeFile(
+      join(app, "kamski.server.ts"),
+      [
+        'import { defineServer, type ServerContext } from "@kamski-js/frontend";',
+        "",
+        "export interface AppCtx {",
+        "  greeting: string;",
+        "  token: string;",
+        "  users: Map<string, { id: string; name: string }>;",
+        "}",
+        "",
+        "export function createCtx(_env: unknown, server?: ServerContext): AppCtx {",
+        "  return {",
+        '    greeting: server?.site ?? "no site",',
+        '    token: "mini-token",',
+        '    users: new Map([["7", { id: "7", name: "Ada" }]]),',
+        "  };",
+        "}",
+        "",
+        "export default defineServer<AppCtx>({ createCtx });",
+        "",
+      ].join("\n"),
+    );
+    await buildApp(app);
+    const home = await readFile(join(app, "dist", "index.html"), "utf8");
+    expect(home).toContain("full home: https://example.com/blog");
+    const config = await loadAppConfig(app);
+    const manifest = buildRouteManifest(await scanFiles(join(app, config.routesDir)));
+    const entry = (await import(
+      `${pathToFileURL(join(app, ".kamski", "internal", "server", "entry-server.js")).href}?site=1`
+    )) as ServerEntryModule;
+    const worker = createWorker({
+      config,
+      entry,
+      hasError: manifest.errorFile !== null,
+      hasNotfound: manifest.notfoundFile !== null,
+      pages: manifest.routes.map((route) => route.pattern),
+    });
+    const assets: WorkerAssets = {
+      fetch: async () => new Response("asset not found", { status: 404 }),
+    };
+    const health = await worker.fetch(new Request("http://localhost/api/health"), {
+      ASSETS: assets,
+      MINI_SITE_URL: "https://preview.example/app/",
+    });
+    expect(health.status).toBe(200);
+    expect(await health.json()).toEqual({
+      greeting: "https://preview.example/app",
+      status: "ok",
+    });
+  }, 60_000);
+});

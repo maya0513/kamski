@@ -208,6 +208,8 @@ export async function writeServerEntry(args: {
       layouts: args.manifest.layouts,
       errorFile: args.manifest.errorFile,
       maxBodyBytes: args.config.maxBodyBytes,
+      site: args.config.site,
+      siteOverrideEnv: args.config.siteOverrideEnv,
       middlewareFile: args.manifest.middlewareFiles.find((file) => !file.includes("/")) ?? null,
       notfoundFile: args.manifest.notfoundFile,
       openapi: args.openapi,

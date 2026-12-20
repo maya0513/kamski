@@ -146,8 +146,10 @@ describe("serverEntrySource backend wiring", () => {
     expect(source).toContain(
       "export async function executeBackend(_request: Request): Promise<Response | null> {",
     );
-    expect(source).toContain("const sharedCtx: AppCtx = Object.freeze({});");
-    expect(source).toContain("export function bindEnv(_env: unknown): void {");
+    expect(source).toContain(
+      "sharedCtx ??= Object.freeze({ site: resolveSite(siteDeclaration, workerEnv) });",
+    );
+    expect(source).toContain("export function bindEnv(env: unknown): void {");
     expect(source).toContain("endpointCount: endpointList.length,");
     expect(source).toContain("  hasLoad,");
   });

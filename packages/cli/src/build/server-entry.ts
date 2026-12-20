@@ -25,7 +25,7 @@ import {
   pageCacheImportLine,
   pageCacheSource,
 } from "./page-cache-source.ts";
-import { ctxSource } from "./entry-sources.ts";
+import { ctxSource } from "./ctx-source.ts";
 import { renderFunctionsSource, runtimeFunctionsSource } from "./runtime-source.ts";
 import type { OpenApiOptions } from "@kamski-js/core";
 import type { GeneratedPageMessages } from "./i18n-messages.ts";
@@ -53,6 +53,8 @@ interface ServerEntrySourceArgs {
   endpointsAbsDir: string;
   openapi: OpenApiOptions | null;
   maxBodyBytes?: number | undefined;
+  site?: string | undefined;
+  siteOverrideEnv?: string | undefined;
   serverFile: string | null;
   dev?: boolean | undefined;
   pageCacheGeneration?: string;
@@ -99,6 +101,7 @@ function frameworkImportLines(
     ...(modules.some((mod) => mod.markdown !== true) ? ["  routeModule,"] : []),
     "  requestMayUseCache,",
     "  resolveLoadOutcome,",
+    "  resolveSite,",
     "  triggerToString,",
     "  type ExpandedPath,",
     "  type IslandInfo,",
@@ -183,7 +186,10 @@ export function serverEntrySource(args: ServerEntrySourceArgs): string {
     ...middlewareLines(middlewareFile !== null, (args.plugins ?? []).length > 0),
     ...pluginServerLines(args.plugins ?? []),
     ...appShellLines(args.appFile),
-    ...ctxSource(args.serverFile !== null),
+    ...ctxSource(args.serverFile !== null, {
+      site: args.site,
+      siteOverrideEnv: args.siteOverrideEnv,
+    }),
     ...hooksSource(args.serverFile !== null, (args.plugins ?? []).length > 0),
     ...healthSource(args.serverFile !== null),
     ...backendSource(args),
