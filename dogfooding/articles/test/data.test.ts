@@ -9,7 +9,6 @@ import {
   articlesByTag,
   authorPath,
   authorSummaries,
-  extraPageNumbers,
   PAGE_SIZE,
   relatedArticles,
   searchArticles,
@@ -179,7 +178,6 @@ describe("tags, authors, and pagination", () => {
   it("paginates the article list five at a time", () => {
     expect(PAGE_SIZE).toBe(5);
     expect(totalPages()).toBe(3);
-    expect(extraPageNumbers()).toEqual([2, 3]);
     const first = articlePage(1);
     expect(first.page).toBe(1);
     expect(first.totalPages).toBe(3);
@@ -261,7 +259,6 @@ describe("japanese data", () => {
     expect(authorSummaries("ja")).toHaveLength(4);
     expect(totalPages("ja")).toBe(3);
     expect(articlePage(2, "ja").articles).toHaveLength(5);
-    expect(extraPageNumbers("ja")).toEqual([2, 3]);
     expect(searchArticles("果樹園", "ja").map((article) => article.id)).toEqual([
       "the-orchard-in-winter",
     ]);

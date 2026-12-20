@@ -1,3 +1,4 @@
+import { paginate } from "@kamski-js/core";
 import type { RouteParams } from "@kamski-js/frontend/routes";
 import { getCollection, searchCollection, type Entry } from "#kamski/content";
 import { localizedPath, type Locale } from "#kamski/i18n";
@@ -82,20 +83,12 @@ export type ArticlePage = {
 };
 
 export function totalPages(locale: Locale = "en"): number {
-  return Math.ceil(sortedArticles(locale).length / PAGE_SIZE);
+  return paginate(sortedArticles(locale), { page: 1, perPage: PAGE_SIZE }).totalPages;
 }
 
 export function articlePage(page: number, locale: Locale = "en"): ArticlePage {
-  const all = sortedArticles(locale);
-  return {
-    articles: all.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    page,
-    totalPages: Math.ceil(all.length / PAGE_SIZE),
-  };
-}
-
-export function extraPageNumbers(locale: Locale = "en"): number[] {
-  return Array.from({ length: totalPages(locale) - 1 }, (_value, index) => index + 2);
+  const result = paginate(sortedArticles(locale), { page, perPage: PAGE_SIZE });
+  return { articles: result.items, page: result.page, totalPages: result.totalPages };
 }
 
 export function searchArticles(query: string, locale: Locale = "en"): Article[] {
