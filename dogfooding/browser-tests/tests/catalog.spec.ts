@@ -8,5 +8,5 @@ test("catalog filter island hydrates and queries through the typed client", asyn
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page.getByRole("link", { name: "Cast iron skillet" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Oak desk lamp" })).toHaveCount(0);
-  await expect(page.getByText(/^\d+ products? shown$/)).toBeVisible();
+  await expect(page.getByText(/^\d+ products? found, \d+ shown$/)).toBeVisible();
 });
