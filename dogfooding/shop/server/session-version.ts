@@ -23,7 +23,7 @@ export function bindAuthVersionLookup(lookup: AuthVersionLookup): void {
 
 export const sessionVersion = {
   current: async (data: SessionData): Promise<number> =>
-    boundLookup === null ? data.version : boundLookup(data.userId),
+    boundLookup === null ? Number.POSITIVE_INFINITY : boundLookup(data.userId),
   of: (data: SessionData): number => data.version,
   refresh: async (): Promise<SessionData | null> => null,
 };
