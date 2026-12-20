@@ -265,20 +265,19 @@ function walk(node: AstNode, context: Frame): void {
   }
 }
 
-type ParseSync = (code: string, options: Record<string, unknown>) => { program: AstNode } | null;
+type Parse = (code: string, options: Record<string, unknown>) => { program: AstNode };
 
-const loadParseSync = lazy(async (): Promise<ParseSync> => {
-  const babel = await import("@babel/core");
-  return babel.parseSync as unknown as ParseSync;
+const loadParse = lazy(async (): Promise<Parse> => {
+  const parser = await import("@babel/parser");
+  return parser.parse as unknown as Parse;
 });
 
-function parseProgram(parseSync: ParseSync, code: string, id: string): AstNode {
+function parseProgram(parse: Parse, code: string, id: string): AstNode {
   try {
-    const parsed = parseSync(code, {
-      configFile: false,
+    const parsed = parse(code, {
       sourceType: "module",
-      parserOpts: { plugins: ["typescript", "jsx", ["decorators", { version: "2023-11" }]] },
-    }) as { program: AstNode };
+      plugins: ["typescript", "jsx", ["decorators", { version: "2023-11" }]],
+    });
     return parsed.program;
   } catch (error) {
     throw new Error(
@@ -310,7 +309,7 @@ export async function assertClientModule(args: {
   ) {
     return;
   }
-  const parseSync = await loadParseSync(),
-    program = parseProgram(parseSync, args.code, id);
+  const parse = await loadParse(),
+    program = parseProgram(parse, args.code, id);
   walk(program, { id, key: "", parent: program });
 }

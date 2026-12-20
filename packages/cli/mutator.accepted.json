@@ -263,10 +263,6 @@
     "reason": "等価: パターンは ASCII の文字クラスだけで、u フラグの有無は一致結果を変えない",
     "where": "src/build/client-boundary.ts:207:18 /^\\.(?:env|dev\\.vars)(?:\\..*)?$/u -> /^\\.(?:env|dev\\.vars)(?:\\..*)?$/"
   },
-  "p3oe589pln": {
-    "reason": "このリポジトリにはBabel設定ファイルが無くconfigFileの真偽で解析結果は変わらない",
-    "where": "src/build/client-module-check.ts:278:19 false -> true"
-  },
   "tgg4vk7k02": {
     "reason": "既定の空リストへの文字列追加は絶対パスとして解決される比較先と一致し得ない",
     "where": "src/build/client-boundary.ts:190:47 [] -> [\"Stryker was here!\"]"

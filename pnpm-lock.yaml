@@ -940,6 +940,9 @@ importers:
       '@babel/core':
         specifier: ^8.1.5
         version: 8.1.5
+      '@babel/parser':
+        specifier: ^8.1.6
+        version: 8.1.6
       '@kamski-js/auth':
         specifier: workspace:*
         version: link:../auth

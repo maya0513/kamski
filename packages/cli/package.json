@@ -44,6 +44,7 @@
   },
   "dependencies": {
     "@babel/core": "^8.1.5",
+    "@babel/parser": "^8.1.6",
     "@kamski-js/auth": "workspace:*",
     "@kamski-js/backend": "workspace:*",
     "@kamski-js/content": "workspace:*",
