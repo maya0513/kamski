@@ -73,7 +73,12 @@ export async function loadVitePlugins(args: {
       if (!isRecord(pluginEntry) || declaration === undefined) {
         throw new Error("kamski plugin: the generated vite plugin entry is malformed");
       }
-      return resolveVitePlugin(declaration.name, pluginEntry.value, declaration.vite.options);
+      const plugins = await resolveVitePlugin(
+        declaration.name,
+        pluginEntry.value,
+        declaration.vite.options,
+      );
+      return plugins;
     }),
   );
   return resolved.flat() as Plugin[];
@@ -85,7 +90,10 @@ export function vitePluginLoader(args: {
   alias: FrameworkAlias[];
   config: KamskiConfig;
 }): () => Promise<Plugin[]> {
-  return async (): Promise<Plugin[]> => loadVitePlugins(args);
+  return async (): Promise<Plugin[]> => {
+    const plugins = await loadVitePlugins(args);
+    return plugins;
+  };
 }
 
 export function assertVitePluginDeclarationUnchanged(

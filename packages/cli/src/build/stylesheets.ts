@@ -7,7 +7,12 @@ export async function mergeStylesheets(args: {
   target: string;
   remove?: readonly string[] | undefined;
 }): Promise<boolean> {
-  const contents = await Promise.all(args.sources.map(async (source) => readFile(source, "utf8"))),
+  const contents = await Promise.all(
+      args.sources.map(async (source) => {
+        const content = await readFile(source, "utf8");
+        return content;
+      }),
+    ),
     seen = new Set<string>(),
     parts: string[] = [];
   for (const content of contents) {
@@ -19,7 +24,9 @@ export async function mergeStylesheets(args: {
   await Promise.all(
     (args.remove ?? [])
       .filter((file) => file !== args.target)
-      .map(async (file) => rm(file, { force: true })),
+      .map(async (file) => {
+        await rm(file, { force: true });
+      }),
   );
   if (parts.length === 0) {
     await rm(args.target, { force: true });
