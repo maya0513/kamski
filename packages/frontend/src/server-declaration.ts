@@ -18,7 +18,10 @@ export interface ServerContext {
 }
 
 export interface ServerDeclaration<Ctx = Record<string, unknown>> {
-  createCtx(env?: unknown, server?: ServerContext): Ctx | Promise<Ctx>;
+  createCtx(
+    env?: unknown,
+    server?: ServerContext,
+  ): Omit<Ctx, "jobQueue"> | Promise<Omit<Ctx, "jobQueue">>;
   hooks?: DispatchHooks<Ctx>;
   pageCacheStore?: PageCacheStoreDeclaration;
   health?: HealthDeclaration<Ctx>;
