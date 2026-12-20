@@ -65,7 +65,7 @@ export function makeApp(): TestApp {
   const ctx = createCtx(undefined, {
     site: resolveSite(config, { ORIGIN: "http://localhost:5173" }),
   });
-  const client = createTestClient(declarations, { ctx, hooks });
+  const client = createTestClient(declarations, { clientIp: "203.0.113.10", ctx, hooks });
   return { client, ctx, dispatch: client.dispatch };
 }
 

@@ -1,21 +1,38 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import { sessionVersion, type SessionVersionCtx } from "../server/session-version.ts";
 
-describe("session version lookup binding", () => {
-  it("fails closed before an auth version lookup is bound", async () => {
-    vi.resetModules();
-    const { sessionVersion } = await import("../server/session-version.ts"),
-      data = { name: "Ren", role: "member" as const, userId: "u-ren", version: 1 };
+const data = { name: "Ren", role: "member" as const, userId: "u-ren", version: 1 };
+
+function ctxWith(authVersion: number | undefined): SessionVersionCtx {
+  return {
+    db: {
+      credentialFor: async () => (authVersion === undefined ? undefined : { authVersion }),
+    },
+    users: [{ id: "u-ren" }],
+  };
+}
+
+describe("session version from ctx", () => {
+  it("reads the current version from the ctx credential", async () => {
     expect(sessionVersion.of(data)).toBe(1);
-    expect(await sessionVersion.current(data)).toBe(Number.POSITIVE_INFINITY);
-    expect(await sessionVersion.refresh()).toBeNull();
+    expect(await sessionVersion.current(data, ctxWith(2))).toBe(2);
+    expect(sessionVersion.refresh).toBeUndefined();
   });
 
-  it("reads the current version through the bound lookup", async () => {
-    vi.resetModules();
-    const { bindAuthVersionLookup, sessionVersion } = await import("../server/session-version.ts"),
-      data = { name: "Ren", role: "member" as const, userId: "u-ren", version: 1 };
-    bindAuthVersionLookup(async (userId) => (userId === "u-ren" ? 2 : 3));
-    expect(await sessionVersion.current(data)).toBe(2);
-    expect(await sessionVersion.current({ ...data, userId: "u-other" })).toBe(3);
+  it("falls back to the initial version without a credential", async () => {
+    expect(await sessionVersion.current(data, ctxWith(undefined))).toBe(1);
+  });
+
+  it("fails closed for a user absent from the ctx", async () => {
+    const ctx = ctxWith(2);
+    expect(await sessionVersion.current({ ...data, userId: "u-other" }, ctx)).toBe(
+      Number.POSITIVE_INFINITY,
+    );
+  });
+
+  it("keeps two ctx instances independent", async () => {
+    expect(await sessionVersion.current(data, ctxWith(2))).toBe(2);
+    expect(await sessionVersion.current(data, ctxWith(5))).toBe(5);
+    expect(await sessionVersion.current(data, ctxWith(2))).toBe(2);
   });
 });

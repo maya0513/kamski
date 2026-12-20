@@ -3,6 +3,7 @@ import { defineConfig } from "@kamski-js/frontend";
 export default defineConfig({
   requiredAssets: ["style.css"],
   swapNavigation: true,
+  trustedClientIpHeader: "cf-connecting-ip",
   cloudflare: {
     d1Bindings: ["DB"],
     kvBindings: ["PAGE_CACHE"],

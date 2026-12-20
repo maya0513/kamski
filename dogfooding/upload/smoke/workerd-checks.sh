@@ -6,7 +6,7 @@ ANON_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -X POST "$BASE
   -F "photo=@images/street-market.png;type=image/png")"
 [ "$ANON_CODE" = "401" ]
 report $? "anonymous submission -> 401 (got $ANON_CODE)"
-LOGIN_BODY="$(curl -s -c "$JAR" --max-time 15 -X POST "$BASE/api/login" \
+LOGIN_BODY="$(curl -s -H "cf-connecting-ip: 203.0.113.10" -c "$JAR" --max-time 15 -X POST "$BASE/api/login" \
   -H "content-type: application/json" \
   -d '{"email":"editor@photodesk.example","password":"smoke-editor-password"}')"
 echo "$LOGIN_BODY" | grep -qF '"role":"editor"'

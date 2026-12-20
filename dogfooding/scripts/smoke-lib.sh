@@ -56,7 +56,7 @@ wait_up() {
   return 1
 }
 login_as() {
-  curl -s -c "${3:-$JAR}" -X POST "$BASE/api/login" -H "content-type: application/json" \
+  curl -s -c "${3:-$JAR}" -X POST "$BASE/api/login" -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
     -d "{\"email\":\"$1\",\"password\":\"$2\"}"
 }
 csrf_token() {

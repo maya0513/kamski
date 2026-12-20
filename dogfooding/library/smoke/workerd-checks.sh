@@ -19,7 +19,7 @@ SECOND="$(detail_generated_at)"
 [ -n "$FIRST" ] && [ "$FIRST" = "$SECOND" ]
 report $? "book detail is served from the KV page cache ($FIRST = $SECOND)"
 
-curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
+curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"mina@library.example","password":"smoke-member-password"}' >"$WORK/member-login.json"
 grep -qF '"role":"member"' "$WORK/member-login.json"
 report $? "member login works on workerd"
@@ -32,7 +32,7 @@ curl -s -b "$JAR" -X POST -H "x-csrf-token: $CSRF" "$BASE/api/loans/loan-1/retur
   | grep -qF '"fineYen":120'
 report $? "returning the overdue loan charges the fine on workerd"
 
-curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
+curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"theo@library.example","password":"smoke-member-password"}' >"$WORK/theo-login.json"
 CSRF="$(csrf_token)"
 curl -s -b "$JAR" "$BASE/api/my/reservations" | grep -qF '"status":"ready"'
@@ -41,7 +41,7 @@ curl -s -b "$JAR" -X POST -H "x-csrf-token: $CSRF" "$BASE/api/books/the-last-fer
   | grep -qF '"status":"active"'
 report $? "the ready hold borrows the returned copy"
 
-curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
+curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"librarian@library.example","password":"smoke-librarian-password"}' >"$WORK/librarian-login.json"
 grep -qF '"role":"librarian"' "$WORK/librarian-login.json"
 report $? "librarian login works on workerd"

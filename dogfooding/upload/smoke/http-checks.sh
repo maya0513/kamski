@@ -6,9 +6,9 @@ status_is 404 "/definitely-not-here"
 status_is 401 "/api/posts" -X POST \
   -F "title=Night market" -F "photographer=Rin Sato" -F "contact=rin@example.org" \
   -F "photo=@images/street-market.png;type=image/png"
-status_is 401 "/api/login" -X POST -H "content-type: application/json" \
+status_is 401 "/api/login" -X POST -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"editor@photodesk.example","password":"wrong"}'
-LOGIN_BODY="$(curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
+LOGIN_BODY="$(curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"editor@photodesk.example","password":"darkroom"}')"
 echo "$LOGIN_BODY" | grep -qF '"role":"editor"'
 report $? "editor login returns the editor role"

@@ -13,7 +13,7 @@ SECOND="$(status_generated_at)"
 [ -n "$FIRST" ] && [ "$FIRST" = "$SECOND" ]
 report $? "status page is served from the D1 page cache ($FIRST = $SECOND)"
 
-curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
+curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"admin@console.example","password":"smoke-admin-password"}' >"$WORK/admin-login.json"
 grep -qF '"role":"admin"' "$WORK/admin-login.json"
 report $? "admin login works on celld"

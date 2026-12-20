@@ -20,7 +20,12 @@ import type { AuditEntry } from "./server/audit.ts";
 import { records, usersWithAdminEmail, type ConsoleRecord, type User } from "./server/data.ts";
 import { appEnv, bindAppEnv, type AppEnv } from "./server/env.ts";
 import { verifyCredentialPassword } from "./server/passwords.ts";
-import { bindSessionEnv, bindSessionUsers, sessions, type SessionData } from "./server/sessions.ts";
+import {
+  bindSessionEnv,
+  sessions,
+  type SessionData,
+  type SessionVersionCtx,
+} from "./server/sessions.ts";
 
 import { pageCacheStore } from "./server/page-cache-store.ts";
 import { bindJobEnv, createJobQueue } from "./server/job-queue.ts";
@@ -47,7 +52,7 @@ export interface AppCtx {
   observability: { logger: MemoryLogger; metrics: MemoryMetrics; tracer: MemoryTracer };
   records: ConsoleRecord[];
   responseLog: string[];
-  sessions: SessionManager<SessionData>;
+  sessions: SessionManager<SessionData, SessionVersionCtx, true>;
   site: string | undefined;
   users: User[];
   verifyPassword(user: User | undefined, password: string): Promise<boolean>;
@@ -58,7 +63,6 @@ export function createCtx(env?: unknown, server?: ServerContext): AppCtx {
   bindAppEnv(env);
   bindJobEnv(env);
   const ctxUsers = usersWithAdminEmail(lookupEnv("ADMIN_EMAIL", env).value);
-  bindSessionUsers(ctxUsers);
   const ctx: AppCtx = {
     auditLog: mutable<AuditEntry[]>([]),
     counters: mutable({ auditSeq: 0, statusViews: 0 }),

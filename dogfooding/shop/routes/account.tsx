@@ -4,7 +4,7 @@ import type { AppCtx } from "../kamski.server.ts";
 export const page = definePage({
   render: "server",
   async load({ ctx, request }: LoadContext<AppCtx>) {
-    const guard = await ctx.sessions.requireSession(request, "/login");
+    const guard = await ctx.sessions.requireSession(request, ctx, "/login");
     if (!guard.ok) {
       return redirect(guard.redirectTo);
     }

@@ -18,14 +18,17 @@ export default defineEndpoint(
     method: "POST",
     output: v.object({ ok: v.literal(true) }),
     path: "/api/password-reset/confirm",
-    rateLimit: {
-      count: "failures",
-      key: "ip",
-      limit: 10,
-      resetOnSuccess: true,
-      store: (ctx: Readonly<AppCtx>) => ctx.rateLimitStore,
-      windowSeconds: 900,
-    },
+    rateLimits: [
+      {
+        count: "failures",
+        key: "ip",
+        limit: 10,
+        onMissingIp: "reject",
+        resetOnSuccess: true,
+        store: (ctx: Readonly<AppCtx>) => ctx.rateLimitStore,
+        windowSeconds: 900,
+      },
+    ],
   },
   async (input, ctx: Readonly<AppCtx>) => {
     const reset = await confirmPasswordReset(ctx.db, input.body.token, input.body.password);

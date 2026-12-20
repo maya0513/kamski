@@ -53,8 +53,16 @@ describe("password reset request", () => {
     expect(await unknown.ctx.db.listOutbox()).toEqual([]);
   });
 
+  it("answers the same for a malformed email as for an unknown one", async () => {
+    const app = makeApp();
+    const malformed = await requestReset(app, "not-an-email");
+    expect(malformed.status).toBe(200);
+    expect(await malformed.json()).toEqual({ ok: true });
+    expect(await app.ctx.db.listOutbox()).toEqual([]);
+  });
+
   it("fails instead of mailing a relative reset link when no site is declared", async () => {
-    const app = makeApp(undefined, undefined, { site: undefined });
+    const app = makeApp(undefined, "203.0.113.10", { site: undefined });
     const response = await requestReset(app, "ren@corner-shop.example");
     expect(response.status).toBe(500);
     expect(await app.ctx.db.listOutbox()).toEqual([]);
@@ -198,14 +206,18 @@ describe("password reset confirm", () => {
     expect(other.status).toBe(400);
   });
 
-  it("fails closed without a client ip instead of sharing an unknown bucket", async () => {
+  it("rejects without a client ip instead of sharing an unknown bucket", async () => {
     const app = makeApp();
     await requestReset(app, "ren@corner-shop.example");
     const token = await tokenFromOutbox(app),
-      withoutIp = await call(app, "POST", "/api/password-reset/confirm", {
-        body: { password: "new-basket-password", token },
-      });
-    expect(withoutIp.status).toBe(500);
+      withoutIp = await app.dispatch(
+        new Request("http://localhost/api/password-reset/confirm", {
+          body: JSON.stringify({ password: "new-basket-password", token }),
+          headers: { "content-type": "application/json" },
+          method: "POST",
+        }),
+      );
+    expect(withoutIp.status).toBe(429);
     expect((await confirmReset(app, token, "new-basket-password")).status).toBe(200);
   });
 

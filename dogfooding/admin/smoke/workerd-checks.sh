@@ -15,7 +15,7 @@ SECOND="$(status_generated_at)"
 [ -n "$FIRST" ] && [ "$FIRST" = "$SECOND" ]
 report $? "status page is served from the D1 page cache ($FIRST = $SECOND)"
 
-curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
+curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"member@console.example","password":"smoke-member-password"}' >"$WORK/member-login.json"
 grep -qF '"role":"member"' "$WORK/member-login.json"
 report $? "member login works on workerd"
@@ -26,7 +26,7 @@ MEMBER_STATS_CODE="$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$BASE/api
 [ "$MEMBER_STATS_CODE" = "403" ]
 report $? "member is forbidden from admin stats (got $MEMBER_STATS_CODE)"
 
-curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
+curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"admin@console.example","password":"smoke-admin-password"}' >"$WORK/admin-login.json"
 grep -qF '"role":"admin"' "$WORK/admin-login.json"
 report $? "admin login works on workerd"

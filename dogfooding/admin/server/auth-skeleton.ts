@@ -48,13 +48,16 @@ export const oauthEndpoints = defineOAuthEndpoints<AppCtx, User, SessionData>({
     recordAudit(ctx, { id: "anonymous", role: "anonymous" }, "oauth.failure", "oauth", reason);
   },
   provider: (ctx) => oauthProviderFor(ctx.env, ctx.site),
-  rateLimit: {
-    count: "requests",
-    key: "ip",
-    limit: 10,
-    store: (ctx) => ctx.rateLimitStore,
-    windowSeconds: 900,
-  },
+  rateLimits: [
+    {
+      count: "requests",
+      key: "ip",
+      limit: 10,
+      onMissingIp: "reject",
+      store: (ctx) => ctx.rateLimitStore,
+      windowSeconds: 900,
+    },
+  ],
   redirectUri: (ctx) => oauthRedirectUri(ctx.site),
   session: sessionDataFor,
   sessions,
@@ -87,14 +90,25 @@ export const passkeyEndpoints = definePasskeyEndpoints<
   output: userOutput,
   policy: (ctx) => passkeyPolicyFor(ctx.env, ctx.site),
   present: presentUser,
-  rateLimit: {
-    count: "failures",
-    key: (input) => input.body.id,
-    limit: 5,
-    resetOnSuccess: true,
-    store: (ctx) => ctx.rateLimitStore,
-    windowSeconds: 900,
-  },
+  rateLimits: [
+    {
+      count: "failures",
+      key: (input) => input.body.id,
+      limit: 5,
+      resetOnSuccess: true,
+      store: (ctx) => ctx.rateLimitStore,
+      windowSeconds: 900,
+    },
+    {
+      count: "failures",
+      key: "ip",
+      limit: 20,
+      onMissingIp: "reject",
+      resetOnSuccess: true,
+      store: (ctx) => ctx.rateLimitStore,
+      windowSeconds: 900,
+    },
+  ],
   register: async (auth, credential, ctx) => {
     ctx.passkeys.set(credential.id, { credential, userId: auth.data.userId });
   },
@@ -102,11 +116,7 @@ export const passkeyEndpoints = definePasskeyEndpoints<
   session: sessionDataFor,
   sessions,
   user: (auth, ctx) => {
-    const user = ctx.users.find((entry) => entry.id === auth.data.userId);
-    return {
-      displayName: user?.name ?? auth.data.name,
-      id: auth.data.userId,
-      name: user?.email ?? auth.data.name,
-    };
+    const user = ctx.users.find((entry) => entry.id === auth.data.userId) as User;
+    return { displayName: user.name, id: auth.data.userId, name: user.email };
   },
 });

@@ -23,6 +23,7 @@ export interface TestApp {
 export function makeApp(): TestApp {
   const ctx = createCtx();
   const client = createTestClient(declarations, {
+    clientIp: "203.0.113.10",
     ctx,
     maxBodyBytes: config.maxBodyBytes as number,
   });

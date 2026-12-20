@@ -7,7 +7,7 @@ import { bindJobEnv, createJobQueue } from "./server/job-queue.ts";
 import { jobs, type ShopJobPayloads } from "./server/jobs.ts";
 import { unconfiguredMailSender, type SendMail } from "./server/mail-outbox.ts";
 import { verifyCredentialPassword, verifyPassword } from "./server/passwords.ts";
-import { bindAuthVersionLookup, INITIAL_AUTH_VERSION } from "./server/session-version.ts";
+import type { SessionVersionCtx } from "./server/session-version.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";
 import { createShopDb, type ShopDb } from "./server/shop-db.ts";
 
@@ -20,7 +20,7 @@ export interface AppCtx {
   rateLimitStore: RateLimitStore;
   products: Product[];
   sendMail: SendMail;
-  sessions: SessionManager<SessionData>;
+  sessions: SessionManager<SessionData, SessionVersionCtx, true>;
   site: string | undefined;
   users: User[];
   verifyPassword(user: User | undefined, password: string): Promise<boolean>;
@@ -30,14 +30,6 @@ export function createCtx(env?: unknown, server?: ServerContext): AppCtx {
   bindSessionEnv(env);
   bindJobEnv(env);
   const db = createShopDb(env);
-  const ctxUsers = users.map((user) => ({ ...user }));
-  bindAuthVersionLookup(async (userId) => {
-    if (!ctxUsers.some((user) => user.id === userId)) {
-      return Number.POSITIVE_INFINITY;
-    }
-    const credential = await db.credentialFor(userId);
-    return credential?.authVersion ?? INITIAL_AUTH_VERSION;
-  });
   const ctx: AppCtx = {
     counters: mutable({ noticeVisitors: 0 }),
     db,
@@ -47,7 +39,7 @@ export function createCtx(env?: unknown, server?: ServerContext): AppCtx {
     sendMail: unconfiguredMailSender,
     sessions,
     site: server?.site,
-    users: ctxUsers,
+    users: users.map((user) => ({ ...user })),
     verifyPassword: async (user, password) => {
       if (user !== undefined) {
         const credential = await db.credentialFor(user.id);

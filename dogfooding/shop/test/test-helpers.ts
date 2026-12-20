@@ -45,13 +45,13 @@ export interface TestApp {
 
 export function makeApp(
   env?: unknown,
-  clientIp?: string,
+  clientIp: string | null = "203.0.113.10",
   server: ServerContext = { site: config.site },
 ): TestApp {
   const ctx = createCtx(env, server);
   const client = createTestClient(declarations, {
     ctx,
-    ...(clientIp === undefined ? {} : { clientIp }),
+    ...(clientIp === null ? {} : { clientIp }),
   });
   return { client, ctx, dispatch: client.dispatch };
 }

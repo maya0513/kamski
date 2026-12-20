@@ -2,7 +2,7 @@ shop_counter() {
   curl -s --max-time 15 "$BASE/notice" | grep -o "Notice counter: [0-9]*" | grep -o "[0-9]*"
 }
 shop_invalidate() {
-  curl -s --max-time 15 -b "$JAR" -X POST -H "content-type: application/json" \
+  curl -s --max-time 15 -b "$JAR" -X POST -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
     -H "x-csrf-token: $CSRF" -d '{"tag":"shop-notice"}' \
     "$BASE/api/admin/cache/invalidate" | grep -qF '"ok":true'
   report $? "admin invalidates the shop-notice tag"
@@ -11,7 +11,7 @@ body_has "Corner Shop" /
 body_has "Canvas tote bag" /products
 body_has "14 available" /products/canvas-tote
 status_is 404 /products/no-such-product
-LOGIN_BODY="$(curl -s --max-time 15 -c "$JAR" -X POST -H "content-type: application/json" \
+LOGIN_BODY="$(curl -s --max-time 15 -c "$JAR" -X POST -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"mina@corner-shop.example","password":"smoke-admin-password"}' "$BASE/api/login")"
 echo "$LOGIN_BODY" | grep -qF '"role":"admin"'
 report $? "admin login returns the admin role"
@@ -20,7 +20,7 @@ CSRF="$(csrf_token)"
 report $? "login issued a CSRF token cookie"
 curl -s --max-time 15 -b "$JAR" "$BASE/api/me" | grep -qF '"id":"u-mina"'
 report $? "D1 session identifies the admin"
-curl -s --max-time 15 -b "$JAR" -X POST -H "content-type: application/json" \
+curl -s --max-time 15 -b "$JAR" -X POST -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -H "x-csrf-token: $CSRF" \
   -d '{"name":"Mina","address":"1 Corner Lane","couponCode":"WELCOME10","items":[{"slug":"canvas-tote","qty":1}]}' \
   "$BASE/api/orders" | grep -qF '"id":"order-1"'
@@ -48,9 +48,9 @@ curl -s --max-time 15 -b "$JAR" "$BASE/api/orders/order-1" | grep -qF '"id":"ord
 report $? "order history survives the restart in D1"
 curl -s --max-time 15 "$BASE/products/canvas-tote" | grep -qF "13 available"
 report $? "stock survives the restart in D1"
-curl -s --max-time 15 -X POST -H "content-type: application/json" \
+curl -s --max-time 15 -X POST -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"ren@corner-shop.example"}' "$BASE/api/password-reset/request" | grep -qF '"ok":true'
 report $? "password reset request is accepted and queued for mail delivery"
-curl -s --max-time 15 -X POST -H "content-type: application/json" \
+curl -s --max-time 15 -X POST -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"nobody@corner-shop.example"}' "$BASE/api/password-reset/request" | grep -qF '"ok":true'
 report $? "password reset request answers the same for an unknown email"

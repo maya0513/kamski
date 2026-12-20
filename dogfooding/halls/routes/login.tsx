@@ -42,7 +42,7 @@ export default function Login(props: PageProps<typeof page>) {
       <form ref={formRef}>
         <label>
           {t(locale, "email")}
-          <input autoComplete="email" name={fields.email.name} type="email" />
+          <input autoComplete="email" name={fields.email.name} type={fields.email.type} />
         </label>
         <p data-kamski-error-for={fields.email.errorFor} />
         <label>

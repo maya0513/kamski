@@ -20,7 +20,7 @@ export function LoginForm() {
       <form ref={formRef}>
         <p>
           <label>
-            Email <input autoComplete="email" name={fields.email.name} type="email" />
+            Email <input autoComplete="email" name={fields.email.name} type={fields.email.type} />
           </label>
         </p>
         <p data-kamski-error-for={fields.email.errorFor} />

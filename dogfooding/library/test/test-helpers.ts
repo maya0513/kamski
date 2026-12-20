@@ -66,7 +66,7 @@ export interface TestApp {
 
 export function makeApp(today: string = FIXED_TODAY): TestApp {
   const ctx = createCtx(undefined, { site: config.site }, today);
-  const client = createTestClient(declarations, { ctx });
+  const client = createTestClient(declarations, { clientIp: "203.0.113.10", ctx });
   return { client, ctx, dispatch: client.dispatch };
 }
 

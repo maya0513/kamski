@@ -39,6 +39,7 @@ export default {
   "page.loading": "読み込み中…",
   "page.notFound": "404 — そのホールはありません",
   "page.retry": "再試行",
+  "validation.invalid_email": "{field} はメールアドレスでなければなりません",
   "validation.required": "{field} は必須です",
   "validation.string_too_short": "{field} は {minLength} 文字以上でなければなりません",
 };

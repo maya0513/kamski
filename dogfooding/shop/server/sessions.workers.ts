@@ -3,7 +3,11 @@ import { defineDeferredSessionManager, defineDeferredSessionStore } from "@kamsk
 import { d1Binding } from "@kamski-js/backend";
 import { type SessionStore } from "@kamski-js/stores";
 import { sessionSecretSpec } from "./secrets.ts";
-import { sessionVersion, type SessionData } from "./session-version.ts";
+import {
+  sessionVersion,
+  type SessionData,
+  type SessionVersionCtx,
+} from "./session-version.ts";
 
 export type { SessionData } from "./session-version.ts";
 
@@ -13,7 +17,7 @@ const deferredStore = defineDeferredSessionStore<SessionData>((env) => {
 
 export const sessionStore: SessionStore<SessionData> = deferredStore.store;
 
-const deferredSessions = defineDeferredSessionManager<SessionData>({
+const deferredSessions = defineDeferredSessionManager<SessionData, SessionVersionCtx>({
   cookieName: "corner_shop_session",
   secret: sessionSecretSpec,
   slidingExpiration: { maxLifetimeSeconds: 86_400 },

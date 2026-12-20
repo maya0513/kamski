@@ -293,22 +293,14 @@ describe("passkey flow", () => {
     expect(failed.status).toBe(400);
   });
 
-  it("falls back to the session name in registration options when the user is gone", async () => {
+  it("revokes the session lazily when the user is gone from the ctx", async () => {
     const app = makeApp();
     const { csrf } = await logIn(app, "admin@console.example", "harbor-light");
     app.ctx.users = app.ctx.users.filter((user) => user.id !== "u-admin");
     const optionsResponse = await call(app, "POST", "/api/auth/passkey/register/options", {
       csrf,
     });
-    expect(optionsResponse.status).toBe(200);
-    const options = (await optionsResponse.json()) as {
-      user: { displayName: string; id: string; name: string };
-    };
-    expect(options.user).toEqual({
-      displayName: "Alex Morgan",
-      id: "u-admin",
-      name: "Alex Morgan",
-    });
+    expect(optionsResponse.status).toBe(401);
   });
 
   it("rate limits authentication failures by credential id", async () => {

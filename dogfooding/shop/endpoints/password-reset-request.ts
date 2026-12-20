@@ -12,13 +12,23 @@ export default defineEndpoint(
     method: "POST",
     output: v.object({ ok: v.literal(true) }),
     path: "/api/password-reset/request",
-    rateLimit: {
-      count: "requests",
-      key: (input) => normalizeEmail(input.body.email),
-      limit: 3,
-      store: (ctx: Readonly<AppCtx>) => ctx.rateLimitStore,
-      windowSeconds: 900,
-    },
+    rateLimits: [
+      {
+        count: "requests",
+        key: (input) => normalizeEmail(input.body.email),
+        limit: 3,
+        store: (ctx: Readonly<AppCtx>) => ctx.rateLimitStore,
+        windowSeconds: 900,
+      },
+      {
+        count: "requests",
+        key: "ip",
+        limit: 10,
+        onMissingIp: "reject",
+        store: (ctx: Readonly<AppCtx>) => ctx.rateLimitStore,
+        windowSeconds: 900,
+      },
+    ],
   },
   async (input, ctx: Readonly<AppCtx>) => {
     await requestPasswordReset(

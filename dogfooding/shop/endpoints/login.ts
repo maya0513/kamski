@@ -18,11 +18,20 @@ export default defineLoginEndpoint({
   },
   output: v.object({ name: v.string(), role: roleSchema }),
   present: (user) => ({ name: user.name, role: user.role }),
-  rateLimit: {
-    limit: 5,
-    store: (ctx: Readonly<AppCtx>) => ctx.rateLimitStore,
-    windowSeconds: 900,
-  },
+  rateLimits: [
+    {
+      limit: 5,
+      store: (ctx: Readonly<AppCtx>) => ctx.rateLimitStore,
+      windowSeconds: 900,
+    },
+    {
+      key: "ip",
+      limit: 20,
+      onMissingIp: "reject",
+      store: (ctx: Readonly<AppCtx>) => ctx.rateLimitStore,
+      windowSeconds: 900,
+    },
+  ],
   session: (user) => sessionDataFor(user, user.authVersion),
   sessions,
 });

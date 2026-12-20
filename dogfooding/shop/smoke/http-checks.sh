@@ -8,15 +8,15 @@ curl -s -X POST "$BASE/api/cart/quote" -H "content-type: application/json" \
   -d '{"items":[{"slug":"canvas-tote","qty":2}]}' | grep -qF '"total":4800'
 report $? "cart quote prices two tote bags at 4800"
 status_is 302 /account
-status_is 401 /api/login -X POST -H "content-type: application/json" \
+status_is 401 /api/login -X POST -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"mina@corner-shop.example","password":"wrong"}'
-curl -s -c "$WORK/member.jar" -X POST "$BASE/api/login" -H "content-type: application/json" \
+curl -s -c "$WORK/member.jar" -X POST "$BASE/api/login" -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"ren@corner-shop.example","password":"basket"}' >/dev/null
 MEMBER_CSRF="$(csrf_token "kamski_csrf" "$WORK/member.jar")"
 status_is 403 /api/admin/cache/invalidate -b "$WORK/member.jar" -X POST \
   -H "content-type: application/json" -H "x-csrf-token: $MEMBER_CSRF" \
   -d '{"tag":"shop-notice"}'
-LOGIN_BODY="$(curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
+LOGIN_BODY="$(curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"mina@corner-shop.example","password":"awning"}')"
 echo "$LOGIN_BODY" | grep -qF '"role":"admin"'
 report $? "admin login returns the admin role"
@@ -65,9 +65,9 @@ status_is 200 /api/logout -b "$JAR" -c "$JAR" -X POST -H "x-csrf-token: $CSRF"
 status_is 401 /api/me -b "$JAR"
 body_has "Forgot your password?" /forgot-password
 body_has "Request a new link" /reset-password
-body_has '"ok":true' /api/password-reset/request -X POST -H "content-type: application/json" \
+body_has '"ok":true' /api/password-reset/request -X POST -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"ren@corner-shop.example"}'
-body_has '"ok":true' /api/password-reset/request -X POST -H "content-type: application/json" \
+body_has '"ok":true' /api/password-reset/request -X POST -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"nobody@corner-shop.example"}'
-status_is 400 /api/password-reset/confirm -X POST -H "content-type: application/json" \
+status_is 400 /api/password-reset/confirm -X POST -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"token":"no-such-token","password":"whatever-password"}'

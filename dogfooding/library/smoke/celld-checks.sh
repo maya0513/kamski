@@ -14,7 +14,7 @@ SECOND="$(detail_generated_at)"
 [ -n "$FIRST" ] && [ "$FIRST" = "$SECOND" ]
 report $? "book detail is served from the KV page cache on celld ($FIRST = $SECOND)"
 
-curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" \
+curl -s -c "$JAR" -X POST "$BASE/api/login" -H "content-type: application/json" -H "cf-connecting-ip: 203.0.113.10" \
   -d '{"email":"librarian@library.example","password":"smoke-librarian-password"}' >"$WORK/librarian-login.json"
 grep -qF '"role":"librarian"' "$WORK/librarian-login.json"
 report $? "librarian login works on celld"

@@ -504,7 +504,7 @@ describe("validation messages in the page locale", () => {
         );
       const issues = (error as { issues: { message: string }[] }).issues;
       expect(issues.map((issue) => issue.message)).toContain(
-        "email は 3 文字以上でなければなりません",
+        "email はメールアドレスでなければなりません",
       );
     } finally {
       document.documentElement.lang = "";
@@ -524,7 +524,7 @@ describe("validation messages in the page locale", () => {
         );
       const issues = (error as { issues: { message: string }[] }).issues;
       expect(issues.map((issue) => issue.message)).toContain(
-        "email must be at least 3 characters long",
+        "email must be an email address",
       );
     } finally {
       document.documentElement.lang = "";

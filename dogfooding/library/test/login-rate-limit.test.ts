@@ -26,6 +26,25 @@ describe("login rate limiting", () => {
     expect(other.status).toBe(200);
   });
 
+  it("answers 429 after twenty failed attempts from one ip across emails", async () => {
+    const app = makeApp();
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const response = await call(app, "POST", "/api/login", {
+        body: { email: `nobody-${attempt}@library.example`, password: "wrong" },
+      });
+      expect(response.status).toBe(401);
+    }
+    const blocked = await call(app, "POST", "/api/login", {
+      body: { email: "librarian@library.example", password: "quiet-stacks" },
+    });
+    expect(blocked.status).toBe(429);
+    const otherIp = await call(app, "POST", "/api/login", {
+      body: { email: "librarian@library.example", password: "quiet-stacks" },
+      clientIp: "203.0.113.99",
+    });
+    expect(otherIp.status).toBe(200);
+  });
+
   it("frees one failure slot at a time as each failure leaves the window", async () => {
     vi.useFakeTimers();
     try {
