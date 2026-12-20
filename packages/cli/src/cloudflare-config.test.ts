@@ -263,6 +263,14 @@ describe("generated queue consumer config", () => {
         queueBindings: ["JOBS"],
       }),
     ).toThrow("declared twice");
+    const producerOnly = cloudflareWorkerDeclaration({ name: "app", queueBindings: ["OUTBOX"] }),
+      producerParsed: unknown = JSON.parse(
+        wranglerJsoncSource(producerOnly).slice(wranglerJsoncSource(producerOnly).indexOf("{")),
+      );
+    expect(producerParsed).toMatchObject({
+      queues: { producers: [{ binding: "OUTBOX", queue: "app-outbox" }] },
+    });
+    expect(wranglerJsoncSource(producerOnly)).not.toContain("consumers");
   });
 
   it("omits the dead letter queue when the declaration disables it", () => {
