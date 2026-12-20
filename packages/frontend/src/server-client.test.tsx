@@ -42,6 +42,7 @@ const routes = [
   {
     bodyFields: {
       email: { format: "email" as const, kind: "string", required: true },
+      note: { required: false },
       password: { kind: "password" },
     },
     key: "POST /api/login",
@@ -66,6 +67,7 @@ describe("server client entry", () => {
       name: "email",
       type: "email",
     });
+    expect(form.fields.note).toEqual({ errorFor: "note", name: "note", type: "text" });
     expect(form.fields.password).toEqual({
       errorFor: "password",
       kind: "password",
