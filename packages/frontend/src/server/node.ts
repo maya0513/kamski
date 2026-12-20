@@ -56,15 +56,13 @@ export async function startServer(
     runner?.stop();
     await server.shutdown();
     if (runtimeApp.entry.drainJobs !== undefined) {
-      const timeoutMs = lifecycle?.drainTimeoutMs ?? 10_000;
-      let timer: ReturnType<typeof setTimeout> | null = null;
-      await Promise.race([
-        runtimeApp.entry.drainJobs(),
-        new Promise<void>((resolvePromise) => {
-          timer = setTimeout(resolvePromise, timeoutMs);
-        }),
-      ]).finally(() => {
-        clearTimeout(timer ?? undefined);
+      const timeoutMs = lifecycle?.drainTimeoutMs ?? 10_000,
+        { promise: timeout, resolve: resolveTimeout } = Promise.withResolvers<null>(),
+        timer = setTimeout(() => {
+          resolveTimeout(null);
+        }, timeoutMs);
+      await Promise.race([runtimeApp.entry.drainJobs(), timeout]).finally(() => {
+        clearTimeout(timer);
       });
     }
   };

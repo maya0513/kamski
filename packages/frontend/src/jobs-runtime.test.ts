@@ -317,3 +317,16 @@ describe("node shutdown job drain", () => {
     expect(server.shuttingDown).toBe(true);
   });
 });
+
+describe("node shutdown without a drain hook", () => {
+  it("shuts down when the entry declares jobs but no drainJobs", async () => {
+    const root = await builtRoot([
+      ...entryBase,
+      "export const jobs = { names: ['tick'], schedules: [] };",
+      "export async function getCtx() { return {}; }",
+    ]);
+    const server = await startServer(root, { port: 0 });
+    await server.shutdown();
+    expect(server.shuttingDown).toBe(true);
+  });
+});
