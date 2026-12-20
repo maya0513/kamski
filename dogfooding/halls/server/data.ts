@@ -94,3 +94,45 @@ export function hasConflict(
 export function confirmedCount(bookings: Booking[]): number {
   return bookings.filter((booking) => booking.status === "confirmed").length;
 }
+
+export interface BookingRequest {
+  date: string;
+  hallId: string;
+  purpose: string;
+  slot: string;
+  userId: string;
+}
+
+export function claimBooking(
+  bookings: Booking[],
+  counters: { nextBooking: number },
+  request: BookingRequest,
+): Booking | undefined {
+  if (hasConflict(bookings, request)) {
+    return undefined;
+  }
+  const booking: Booking = {
+    date: request.date,
+    hallId: request.hallId,
+    id: `booking-${counters.nextBooking}`,
+    purpose: request.purpose,
+    slot: request.slot,
+    status: "confirmed",
+    userId: request.userId,
+  };
+  counters.nextBooking += 1;
+  bookings.push(booking);
+  return booking;
+}
+
+export function cancelBooking(
+  bookings: Booking[],
+  id: string,
+  userId: string,
+): Booking | undefined {
+  const booking = findBooking(bookings, id, userId);
+  if (booking !== undefined) {
+    booking.status = "cancelled";
+  }
+  return booking;
+}

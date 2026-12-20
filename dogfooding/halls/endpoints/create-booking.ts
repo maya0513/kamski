@@ -2,7 +2,7 @@ import { defineEndpoint, json } from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
 import { invalidatePageCache } from "#kamski/page-cache";
 import { csrfRequirement, sessionRequirement } from "../server/auth.ts";
-import { findHall, hasConflict, type Booking } from "../server/data.ts";
+import { claimBooking, findHall } from "../server/data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 import { bookingOutput } from "./bookings.ts";
 
@@ -30,21 +30,14 @@ export default defineEndpoint(
     if (findHall(ctx.halls, input.body.hallId) === undefined) {
       return json(404, { error: "hall_not_found" });
     }
-    if (hasConflict(ctx.bookings, input.body)) {
+    const booking = claimBooking(ctx.bookings, ctx.counters, {
+      ...input.body,
+      userId: session.data.userId,
+    });
+    if (booking === undefined) {
       return json(409, { error: "slot_taken" });
     }
-    const booking: Booking = {
-      date: input.body.date,
-      hallId: input.body.hallId,
-      id: `booking-${ctx.counters.nextBooking}`,
-      purpose: input.body.purpose,
-      slot: input.body.slot,
-      status: "confirmed",
-      userId: session.data.userId,
-    };
-    ctx.counters.nextBooking += 1;
-    ctx.bookings.push(booking);
     await invalidatePageCache(["bookings"]);
-    return booking;
+    return { ...booking };
   },
 );

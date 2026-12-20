@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   bookingsFor,
+  cancelBooking,
+  claimBooking,
   confirmedCount,
   findBooking,
   findHall,
   halls,
   hasConflict,
   seedBookings,
+  type Booking,
 } from "../server/data.ts";
 import config from "../kamski.config.ts";
 import { createCtx } from "../kamski.server.ts";
@@ -67,6 +70,40 @@ describe("data helpers", () => {
     );
     expect(confirmedCount(seedBookings)).toBe(2);
     expect(confirmedCount(cancelled)).toBe(0);
+  });
+
+  it("claims a free slot once and refuses the same slot without consuming an id", () => {
+    const bookings: Booking[] = seedBookings.map((booking) => ({ ...booking }));
+    const counters = { nextBooking: 3 };
+    const request = {
+      date: "2027-01-09",
+      hallId: "willow",
+      purpose: "Evening class",
+      slot: "evening",
+      userId: "ren",
+    };
+    const claimed = claimBooking(bookings, counters, request);
+    expect(claimed).toMatchObject({ id: "booking-3", status: "confirmed" });
+    expect(claimBooking(bookings, counters, { ...request, userId: "mina" })).toBeUndefined();
+    expect(counters.nextBooking).toBe(4);
+    expect(bookings.filter((booking) => booking.slot === "evening")).toHaveLength(1);
+  });
+
+  it("cancels only the owner's booking and frees the slot for a new claim", () => {
+    const bookings: Booking[] = seedBookings.map((booking) => ({ ...booking }));
+    const counters = { nextBooking: 3 };
+    expect(cancelBooking(bookings, "booking-1", "ren")).toBeUndefined();
+    expect(cancelBooking(bookings, "booking-99", "mina")).toBeUndefined();
+    expect(cancelBooking(bookings, "booking-1", "mina")?.status).toBe("cancelled");
+    expect(cancelBooking(bookings, "booking-1", "mina")?.status).toBe("cancelled");
+    const reclaimed = claimBooking(bookings, counters, {
+      date: "2027-01-09",
+      hallId: "willow",
+      purpose: "Replacement meeting",
+      slot: "morning",
+      userId: "ren",
+    });
+    expect(reclaimed).toMatchObject({ id: "booking-3", status: "confirmed" });
   });
 });
 
