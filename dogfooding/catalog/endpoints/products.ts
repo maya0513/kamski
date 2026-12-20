@@ -1,6 +1,6 @@
 import { defineEndpoint } from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
-import { filterProducts } from "../data.ts";
+import { filterProducts, paginateProducts, PRODUCTS_PER_PAGE } from "../data.ts";
 import type { AppCtx } from "../kamski.server.ts";
 
 const categorySchema = v.union([
@@ -75,6 +75,8 @@ export default defineEndpoint(
         material: v.optional(materialSchema),
         maxPrice: v.optional(v.coerce.number({ min: 0 })),
         minPrice: v.optional(v.coerce.number({ min: 0 })),
+        page: v.optional(v.coerce.number({ int: true, min: 1 })),
+        perPage: v.optional(v.coerce.number({ int: true, max: 100, min: 1 })),
         priceBand: v.optional(priceBandSchema),
         q: v.optional(v.string()),
         sort: v.optional(sortSchema),
@@ -82,11 +84,21 @@ export default defineEndpoint(
       }),
     },
     method: "GET",
-    output: v.object({ items: v.array(productOutput), total: v.number() }),
+    output: v.object({
+      items: v.array(productOutput),
+      page: v.number(),
+      perPage: v.number(),
+      total: v.number(),
+      totalPages: v.number(),
+    }),
     path: "/api/products",
   },
   (input, ctx: Readonly<AppCtx>) => {
-    const items = filterProducts(ctx.products, input.query);
-    return { items, total: items.length };
+    const filtered = filterProducts(ctx.products, input.query);
+    return paginateProducts(
+      filtered,
+      input.query.page ?? 1,
+      input.query.perPage ?? PRODUCTS_PER_PAGE,
+    );
   },
 );

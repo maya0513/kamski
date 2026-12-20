@@ -16,6 +16,8 @@ type ProductQuery = Inputs["GET /api/products"]["query"];
 
 export interface ProductFilterProps {
   products: Product[];
+  total: number;
+  totalPages: number;
 }
 
 const CATEGORIES: Category[] = ["kitchen", "lighting", "furniture", "textiles", "decor"];
@@ -32,6 +34,7 @@ const SUBCATEGORIES: Subcategory[] = [
   "vases",
   "objects",
 ];
+const PAGE_SIZES = [24, 48, 96];
 const SORTS: { value: SortOrder; label: string }[] = [
   { label: "Featured", value: "featured" },
   { label: "Price, low to high", value: "price-asc" },
@@ -50,6 +53,10 @@ export function ProductFilter(props: ProductFilterProps) {
   const [inStockOnly, setInStockOnly] = useState(false);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Product[]>(props.products);
+  const [total, setTotal] = useState(props.total);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(props.totalPages);
+  const [perPage, setPerPage] = useState(PAGE_SIZES[0] as number);
   const [error, setError] = useState("");
 
   const toggleCategory = (category: Category, checked: boolean): void => {
@@ -58,10 +65,9 @@ export function ProductFilter(props: ProductFilterProps) {
     );
   };
 
-  const apply = async (event: Event): Promise<void> => {
-    event.preventDefault();
+  const fetchPage = async (requestedPage: number): Promise<void> => {
     try {
-      const query: ProductQuery = {};
+      const query: ProductQuery = { page: String(requestedPage), perPage: String(perPage) };
       if (selectedCategories.length > 0) {
         query.category = selectedCategories;
       }
@@ -88,10 +94,18 @@ export function ProductFilter(props: ProductFilterProps) {
       }
       const output = await apiClient().request("GET /api/products", { query });
       setResults(output.items);
+      setTotal(output.total);
+      setPage(output.page);
+      setTotalPages(output.totalPages);
       setError("");
     } catch {
       setError("The catalog search failed. Please try again.");
     }
+  };
+
+  const apply = async (event: Event): Promise<void> => {
+    event.preventDefault();
+    await fetchPage(1);
   };
 
   return (
@@ -220,11 +234,27 @@ export function ProductFilter(props: ProductFilterProps) {
             />
           </label>
         </p>
+        <p>
+          <label>
+            Per page{" "}
+            <select
+              aria-label="Per page"
+              value={String(perPage)}
+              onChange={(event) => setPerPage(Number((event.target as HTMLSelectElement).value))}
+            >
+              {PAGE_SIZES.map((entry) => (
+                <option key={entry} value={String(entry)}>
+                  {entry}
+                </option>
+              ))}
+            </select>
+          </label>
+        </p>
         <button type="submit">Apply filters</button>
       </form>
       {error !== "" ? <p role="alert">{error}</p> : null}
       <p>
-        {results.length} product{results.length === 1 ? "" : "s"} shown
+        {total} product{total === 1 ? "" : "s"} found, {results.length} shown
       </p>
       <ul>
         {results.map((product) => (
@@ -234,6 +264,19 @@ export function ProductFilter(props: ProductFilterProps) {
           </li>
         ))}
       </ul>
+      <p>
+        <button type="button" disabled={page <= 1} onClick={() => void fetchPage(page - 1)}>
+          Previous page
+        </button>{" "}
+        Page {page} of {Math.max(totalPages, 1)}{" "}
+        <button
+          type="button"
+          disabled={page >= totalPages}
+          onClick={() => void fetchPage(page + 1)}
+        >
+          Next page
+        </button>
+      </p>
     </section>
   );
 }

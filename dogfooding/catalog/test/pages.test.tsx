@@ -22,7 +22,7 @@ const getStaticPaths = pageDeclaration12.getStaticPaths as (
   ...args: any[]
 ) => { params: Record<string, string> }[];
 const productLoad = pageDeclaration12.load as NonNullable<typeof pageDeclaration12.load>;
-import CategoryPage, { page as pageDeclaration13 } from "../routes/categories/[slug].tsx";
+import CategoryPage, { page as pageDeclaration13 } from "../routes/categories/[slug]/index.tsx";
 const categoryPaths = pageDeclaration13.getStaticPaths as (
   ...args: any[]
 ) => { params: Record<string, string> }[];
@@ -30,13 +30,23 @@ const categoryLoad = pageDeclaration13.load as NonNullable<typeof pageDeclaratio
 const categoryMeta = pageDeclaration13.meta as (...args: any[]) => any;
 const categoryRender = pageDeclaration13.render as NonNullable<typeof pageDeclaration13.render>;
 const categoryTitle = pageDeclaration13.title as (...args: any[]) => any;
+import CategoryPagedPage, {
+  page as pageDeclaration14,
+} from "../routes/categories/[slug]/page/[page].tsx";
+const categoryPagedPaths = pageDeclaration14.getStaticPaths as (
+  ...args: any[]
+) => { params: Record<string, string> }[];
+const categoryPagedLoad = pageDeclaration14.load as NonNullable<typeof pageDeclaration14.load>;
+const categoryPagedTitle = pageDeclaration14.title as (...args: any[]) => any;
+const categoryPagedMeta = pageDeclaration14.meta as (...args: any[]) => any;
+import { CategoryProducts } from "../components/CategoryProducts.tsx";
 import middleware from "../routes/_middleware.ts";
 
 describe("home page", () => {
   it("loads featured products and renders them", () => {
     const ctx = createCtx();
     const props = loadProps(homeLoad(loadContext(ctx)));
-    expect(props.total).toBe(24);
+    expect(props.total).toBe(3864);
     expect(props.featured.map((product) => product.slug)).toEqual([
       "stoneware-mug",
       "oak-desk-lamp",
@@ -45,6 +55,7 @@ describe("home page", () => {
     ]);
     const html = renderPage(<HomePage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Product Catalog");
+    expect(html).toContain("3864 products");
     expect(html).toContain("Stoneware mug");
     expect(html).toContain("/images/catalog-hero.png");
     expect(html).toContain("/products/ceramic-vase");
@@ -54,10 +65,13 @@ describe("home page", () => {
 });
 
 describe("product pages", () => {
-  it("expands one static path per product from the ctx", () => {
+  it("expands one static path per product, variants included, from the ctx", () => {
     const paths = getStaticPaths({ ctx: createCtx(), locale: "en" });
-    expect(paths).toHaveLength(24);
+    expect(paths).toHaveLength(3864);
     expect(paths[0]).toEqual({ params: { slug: "stoneware-mug" } });
+    expect(paths.at(-1)).toEqual({
+      params: { slug: "ceramic-planter-terracotta-striped-extra-large" },
+    });
   });
 
   it("renders an in-stock product detail page", () => {
@@ -70,6 +84,17 @@ describe("product pages", () => {
     expect(html).toContain('href="/categories/table-lamps"');
     expect(html).toContain("7 in stock");
     expect(html).toContain("/images/oak-desk-lamp.png");
+  });
+
+  it("renders a generated variant detail page", () => {
+    const ctx = createCtx();
+    const props = loadProps(
+      productLoad(loadContext(ctx, { params: { slug: "stoneware-mug-amber-plain-small" } })),
+    );
+    const html = renderPage(<ProductPage {...props} locale="en" params={{}} pathname="/" />);
+    expect(html).toContain("Stoneware mug — Amber, plain, small");
+    expect(html).toContain("38 in stock");
+    expect(html).toContain("¥1800");
   });
 
   it("renders the out-of-stock branch", () => {
@@ -89,10 +114,14 @@ describe("product pages", () => {
     const ctx = createCtx();
     const props = loadProps(productsLoad(loadContext(ctx)));
     expect(props.products).toHaveLength(24);
+    expect(props.total).toBe(3864);
+    expect(props.totalPages).toBe(161);
     const html = renderPage(<ProductsPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Product catalog");
-    expect(html).toContain("24 products shown");
+    expect(html).toContain("3864 products found, 24 shown");
+    expect(html).toContain("Page 1 of 161");
     expect(html).toContain("Steel bookend");
+    expect(html).not.toContain("Terracotta, striped, extra large");
     expect(html).toContain("Browse by category");
     expect(html).toContain('href="/categories/soft-furnishings"');
   });
@@ -126,13 +155,19 @@ describe("category pages", () => {
     const props = loadProps(categoryLoad(loadContext(ctx, { params: { slug: "kitchen" } })));
     expect(props.parent).toBeNull();
     expect(props.children.map((child) => child.id)).toEqual(["cookware", "tableware"]);
-    expect(props.products).toHaveLength(7);
+    expect(props.products).toHaveLength(48);
+    expect(props.total).toBe(1127);
+    expect(props.page).toBe(1);
+    expect(props.totalPages).toBe(24);
     expect(categoryTitle(props)).toBe("Kitchen — Product Catalog");
     expect(categoryMeta(props).description).toContain("Cookware");
     const html = renderPage(<CategoryPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("<h1>Kitchen</h1>");
     expect(html).toContain('href="/categories/cookware"');
-    expect(html).toContain("7 products in this category");
+    expect(html).toContain("1127 products in this category");
+    expect(html).toContain("Page 1 of 24");
+    expect(html).toContain('href="/categories/kitchen/page/2"');
+    expect(html).not.toContain("Previous page");
     expect(html).toContain("Enamel kettle");
   });
 
@@ -141,10 +176,12 @@ describe("category pages", () => {
     const props = loadProps(categoryLoad(loadContext(ctx, { params: { slug: "tables" } })));
     expect(props.parent?.id).toBe("furniture");
     expect(props.children).toEqual([]);
-    expect(props.products).toHaveLength(1);
+    expect(props.products).toHaveLength(48);
+    expect(props.total).toBe(161);
+    expect(props.totalPages).toBe(4);
     const html = renderPage(<CategoryPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain('href="/categories/furniture"');
-    expect(html).toContain("1 product in this category");
+    expect(html).toContain("161 products in this category");
     expect(html).toContain("Oak side table");
   });
 
@@ -173,5 +210,76 @@ describe("middleware", () => {
     );
     expect(response.headers.get("x-product-catalog")).toBe("dogfooding");
     expect(await response.text()).toBe("ok");
+  });
+});
+
+describe("category pagination pages", () => {
+  it("enumerates every category page beyond the first as a static path", () => {
+    const paths = categoryPagedPaths({ ctx: createCtx(), locale: "en" });
+    expect(paths).toHaveLength(154);
+    expect(paths).toContainEqual({ params: { page: "24", slug: "kitchen" } });
+    expect(paths).toContainEqual({ params: { page: "4", slug: "tables" } });
+    expect(paths.map((path) => path.params.page)).not.toContain("1");
+  });
+
+  it("renders a middle category page with previous and next links", () => {
+    const ctx = createCtx();
+    const props = loadProps(
+      categoryPagedLoad(loadContext(ctx, { params: { page: "2", slug: "kitchen" } })),
+    );
+    expect(props.page).toBe(2);
+    expect(props.total).toBe(1127);
+    expect(props.totalPages).toBe(24);
+    expect(props.products).toHaveLength(48);
+    expect(props.products[0]?.slug).toBe("stoneware-mug-cream-speckled-medium");
+    expect(categoryPagedTitle(props)).toBe("Kitchen page 2 — Product Catalog");
+    expect(categoryPagedMeta(props).description).toContain("Cookware");
+    const html = renderPage(<CategoryPagedPage {...props} locale="en" params={{}} pathname="/" />);
+    expect(html).toContain("Page 2 of 24");
+    expect(html).toContain('href="/categories/kitchen"');
+    expect(html).toContain('href="/categories/kitchen/page/3"');
+  });
+
+  it("renders the last category page without a next link", () => {
+    const ctx = createCtx();
+    const props = loadProps(
+      categoryPagedLoad(loadContext(ctx, { params: { page: "24", slug: "kitchen" } })),
+    );
+    expect(props.products).toHaveLength(23);
+    const html = renderPage(<CategoryPagedPage {...props} locale="en" params={{}} pathname="/" />);
+    expect(html).toContain("Page 24 of 24");
+    expect(html).toContain('href="/categories/kitchen/page/23"');
+    expect(html).not.toContain("Next page");
+  });
+
+  it("answers notFound for page one, overflow, non-numeric, and unknown categories", () => {
+    const ctx = createCtx();
+    const load = (params: Record<string, string>) =>
+      categoryPagedLoad(loadContext(ctx, { params }));
+    expect(isNotFoundResult(load({ page: "1", slug: "kitchen" }))).toBe(true);
+    expect(isNotFoundResult(load({ page: "25", slug: "kitchen" }))).toBe(true);
+    expect(isNotFoundResult(load({ page: "second", slug: "kitchen" }))).toBe(true);
+    expect(isNotFoundResult(load({ page: "2", slug: "outdoor" }))).toBe(true);
+    expect(isNotFoundResult(categoryPagedLoad(loadContext(ctx)))).toBe(true);
+  });
+
+  it("renders a single-product category without pagination links", () => {
+    const ctx = createCtx();
+    const props = loadProps(categoryLoad(loadContext(ctx, { params: { slug: "tables" } })));
+    const html = renderPage(
+      <CategoryProducts
+        children={[]}
+        entry={props.entry}
+        page={1}
+        parent={null}
+        products={props.products.slice(0, 1)}
+        total={1}
+        totalPages={1}
+      />,
+    );
+    expect(html).toContain("1 product in this category");
+    expect(html).toContain("Page 1 of 1");
+    expect(html).not.toContain("Previous page");
+    expect(html).not.toContain("Next page");
   });
 });

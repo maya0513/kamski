@@ -33,7 +33,7 @@ export interface Product {
 
 const categoryById = new Map(getCollection("categories").map((entry) => [entry.id, entry]));
 
-export const products: Product[] = getCollection("products")
+const seedProducts: Product[] = getCollection("products")
   .toSorted((a, b) => a.data.position - b.data.position)
   .map((entry) => {
     const subcategory = categoryById.get(entry.data.category.id) as CategoryEntry;
@@ -56,6 +56,65 @@ export const products: Product[] = getCollection("products")
       image: entry.data.image,
     };
   });
+
+const FINISHES = [
+  "Amber",
+  "Charcoal",
+  "Cream",
+  "Forest",
+  "Indigo",
+  "Ivory",
+  "Ochre",
+  "Sage",
+  "Slate",
+  "Terracotta",
+];
+const PATTERNS = ["Plain", "Ribbed", "Speckled", "Striped"];
+const SIZES = [
+  { factor: 0.8, label: "small", slug: "small" },
+  { factor: 1, label: "medium", slug: "medium" },
+  { factor: 1.25, label: "large", slug: "large" },
+  { factor: 1.5, label: "extra large", slug: "extra-large" },
+];
+
+function variantHash(seedIndex: number, variantIndex: number, salt: number): number {
+  let hash =
+    Math.imul(seedIndex + 1, 374761393) ^
+    Math.imul(variantIndex + 1, 668265263) ^
+    Math.imul(salt + 1, 2246822519);
+  hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
+  return (hash ^ (hash >>> 16)) >>> 0;
+}
+
+function variantsOf(seed: Product, seedIndex: number): Product[] {
+  const variants: Product[] = [];
+  let variantIndex = 0;
+  for (const finish of FINISHES) {
+    for (const pattern of PATTERNS) {
+      for (const size of SIZES) {
+        const stockRoll = variantHash(seedIndex, variantIndex, 0);
+        const priceJitter = 0.94 + (variantHash(seedIndex, variantIndex, 2) % 7) * 0.02;
+        variants.push({
+          ...seed,
+          description: `${seed.description} This variant is finished in ${finish.toLowerCase()} with a ${pattern.toLowerCase()} surface, in the ${size.label} size.`,
+          featured: false,
+          name: `${seed.name} — ${finish}, ${pattern.toLowerCase()}, ${size.label}`,
+          price: Math.round((seed.price * size.factor * priceJitter) / 100) * 100,
+          rating: (38 + (variantHash(seedIndex, variantIndex, 1) % 13)) / 10,
+          slug: `${seed.slug}-${finish.toLowerCase()}-${pattern.toLowerCase()}-${size.slug}`,
+          stock: stockRoll % 9 === 0 ? 0 : (stockRoll % 60) + 1,
+        });
+        variantIndex += 1;
+      }
+    }
+  }
+  return variants;
+}
+
+export const products: Product[] = [
+  ...seedProducts,
+  ...seedProducts.flatMap((seed, seedIndex) => variantsOf(seed, seedIndex)),
+];
 
 export interface CategoryNode {
   entry: CategoryEntry;
@@ -130,11 +189,11 @@ export function sortProducts(catalog: Product[], sort: SortOrder): Product[] {
   const sorted = [...catalog];
   switch (sort) {
     case "price-asc":
-      return sorted.sort((a, b) => a.price - b.price);
+      return sorted.sort((a, b) => a.price - b.price || a.slug.localeCompare(b.slug));
     case "price-desc":
-      return sorted.sort((a, b) => b.price - a.price);
+      return sorted.sort((a, b) => b.price - a.price || a.slug.localeCompare(b.slug));
     case "rating":
-      return sorted.sort((a, b) => b.rating - a.rating);
+      return sorted.sort((a, b) => b.rating - a.rating || a.slug.localeCompare(b.slug));
     case "name":
       return sorted.sort((a, b) => a.name.localeCompare(b.name));
     case "featured":
@@ -183,4 +242,30 @@ export function filterProducts(catalog: Product[], query: ProductQuery): Product
     return true;
   });
   return sortProducts(items, query.sort ?? "featured");
+}
+
+export const PRODUCTS_PER_PAGE = 24;
+export const CATEGORY_PER_PAGE = 48;
+
+export interface ProductPage {
+  items: Product[];
+  page: number;
+  perPage: number;
+  total: number;
+  totalPages: number;
+}
+
+export function paginateProducts(catalog: Product[], page: number, perPage: number): ProductPage {
+  const start = (page - 1) * perPage;
+  return {
+    items: catalog.slice(start, start + perPage),
+    page,
+    perPage,
+    total: catalog.length,
+    totalPages: Math.ceil(catalog.length / perPage),
+  };
+}
+
+export function categoryPage(catalog: Product[], slug: string, page: number): ProductPage {
+  return paginateProducts(productsInCategory(catalog, slug), page, CATEGORY_PER_PAGE);
 }
