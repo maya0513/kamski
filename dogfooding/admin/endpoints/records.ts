@@ -1,4 +1,4 @@
-import { defineEndpoint } from "@kamski-js/backend";
+import { defineEndpoint, paginate } from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
 import type { AppCtx } from "../kamski.server.ts";
 
@@ -48,13 +48,6 @@ export default defineEndpoint(
         (needle === "" ||
           `${record.title} ${record.summary} ${record.owner}`.toLowerCase().includes(needle)),
     );
-    const start = (page - 1) * perPage;
-    return {
-      items: filtered.slice(start, start + perPage),
-      page,
-      perPage,
-      total: filtered.length,
-      totalPages: Math.ceil(filtered.length / perPage),
-    };
+    return paginate(filtered, { page, perPage });
   },
 );

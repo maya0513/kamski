@@ -68,6 +68,15 @@ describe("public pages", () => {
       recordsLoad(loadContext(ctx, { request: new Request("http://localhost/records?page=two") })),
     );
     expect(invalid.page).toBe(1);
+    const empty = loadProps(
+      recordsLoad(
+        loadContext(ctx, { request: new Request("http://localhost/records?status=unknown&page=5") }),
+      ),
+    );
+    expect(empty.records).toEqual([]);
+    expect(empty.page).toBe(1);
+    expect(empty.total).toBe(0);
+    expect(empty.totalPages).toBe(1);
   });
 
   it("renders the API guide, login page, error pages, and layout", () => {

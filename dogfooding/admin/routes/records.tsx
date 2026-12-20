@@ -1,4 +1,4 @@
-import { definePage, type PageProps, type LoadContext } from "@kamski-js/frontend";
+import { definePage, paginate, type PageProps, type LoadContext } from "@kamski-js/frontend";
 import type { AppCtx } from "../kamski.server.ts";
 
 export const page = definePage({
@@ -8,16 +8,17 @@ export const page = definePage({
     const requested = Number(searchParams.get("page") ?? "1");
     const filtered =
       status === "" ? ctx.records : ctx.records.filter((record) => record.status === status);
-    const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
-    const page =
-      Number.isInteger(requested) && requested >= 1 ? Math.min(requested, totalPages) : 1;
-    const start = (page - 1) * PER_PAGE;
+    const requestedPage = Number.isInteger(requested) && requested >= 1 ? requested : 1;
+    const result = paginate(filtered, { page: requestedPage, perPage: PER_PAGE });
+    const lastPage = Math.max(1, result.totalPages);
+    const clamped =
+      result.page > lastPage ? paginate(filtered, { page: lastPage, perPage: PER_PAGE }) : result;
     return {
-      page,
-      records: filtered.slice(start, start + PER_PAGE),
+      page: clamped.page,
+      records: clamped.items,
       status,
-      total: filtered.length,
-      totalPages,
+      total: clamped.total,
+      totalPages: lastPage,
     };
   },
 });

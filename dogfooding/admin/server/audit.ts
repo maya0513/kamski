@@ -1,3 +1,4 @@
+import { paginate } from "@kamski-js/core";
 import { v } from "@kamski-js/validation";
 import { roleSchema } from "./auth.ts";
 import type { Role } from "./data.ts";
@@ -47,15 +48,7 @@ export const auditEntryOutput = v.object({
 });
 
 export function auditPage(entries: AuditEntry[], page: number, perPage: number) {
-  const newestFirst = [...entries].reverse();
-  const start = (page - 1) * perPage;
-  return {
-    items: newestFirst.slice(start, start + perPage),
-    page,
-    perPage,
-    total: entries.length,
-    totalPages: Math.ceil(entries.length / perPage),
-  };
+  return paginate([...entries].reverse(), { page, perPage });
 }
 
 export const auditPageOutput = v.object({
