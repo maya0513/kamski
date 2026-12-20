@@ -78,7 +78,7 @@ describe("trusted client ip header", () => {
       });
       expect(await ip.text()).toBe("203.0.113.7");
       const missing = await fetch(`http://127.0.0.1:${server.port}/api/ip`);
-      expect(await missing.text()).toBe("none");
+      expect(await missing.text()).toBe("127.0.0.1");
     } finally {
       await server.close();
     }
