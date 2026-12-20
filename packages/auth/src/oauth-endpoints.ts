@@ -74,7 +74,8 @@ function redirect(location: string, setCookies: readonly string[]): Response {
 }
 
 function stateCookie(name: string, value: string, path: string, maxAge: number): string {
-  return `${name}=${value}; Path=${path}; Max-Age=${maxAge}; HttpOnly; SameSite=Lax; Secure`;
+  const cookiePath = name.startsWith("__Host-") ? "/" : path;
+  return `${name}=${value}; Path=${cookiePath}; Max-Age=${maxAge}; HttpOnly; SameSite=Lax; Secure`;
 }
 
 function constantTimeEqual(a: string, b: string): boolean {

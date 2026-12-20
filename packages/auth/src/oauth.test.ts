@@ -180,6 +180,8 @@ describe("oauth endpoints", () => {
     expect(location.searchParams.get("prompt")).toBe("consent");
     const state = location.searchParams.get("state") as string;
     expect(cookie).toContain(state);
+    expect(response.headers.getSetCookie()[0]).toContain("Path=/;");
+    expect(response.headers.getSetCookie()[0]).not.toContain("Path=/api/auth/oauth/callback");
     const callback = await handler(
       new Request(`http://localhost/api/auth/oauth/callback?code=abc&state=${state}`, {
         headers: { cookie },
@@ -306,6 +308,7 @@ describe("oauth declaration variants", () => {
       location = new URL(start.headers.get("location") as string);
     expect(location.searchParams.get("scope")).toBeNull();
     expect(location.searchParams.get("redirect_uri")).toBe("https://app.example/auth/done");
+    expect(start.headers.getSetCookie()[0]).toContain("Path=/auth/done;");
     const state = location.searchParams.get("state") as string,
       cookie = cookiePair(String(start.headers.getSetCookie()[0])),
       done = await handler(
