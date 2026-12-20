@@ -176,6 +176,33 @@ for (const [name, make] of [
           500,
         );
         expect((await stores.outbox.list())[0]).toMatchObject({ body: null, status: "cancelled" });
+        await stores.outbox.insertIfAbsent(mail("c"), 0);
+        await stores.outbox.insertIfAbsent(mail("d"), 0);
+        const retained = await stores.outbox.claimDue(0, 10, 1000);
+        const byKey = new Map(retained.map((item) => [item.entry.idempotencyKey, item]));
+        const sentRetained = byKey.get("c") as NonNullable<(typeof retained)[0]>;
+        await stores.outbox.completeClaim(
+          sentRetained.entry.id,
+          sentRetained.leaseToken,
+          { kind: "sent" },
+          false,
+          500,
+        );
+        const cancelledRetained = byKey.get("d") as NonNullable<(typeof retained)[0]>;
+        await stores.outbox.completeClaim(
+          cancelledRetained.entry.id,
+          cancelledRetained.leaseToken,
+          { kind: "cancelled" },
+          false,
+          500,
+        );
+        const retainedEntries = await stores.outbox.list();
+        expect(retainedEntries.find((item) => item.idempotencyKey === "c")?.body).toBe(
+          "reset link c",
+        );
+        expect(retainedEntries.find((item) => item.idempotencyKey === "d")?.body).toBe(
+          "reset link d",
+        );
         await stores.outbox.insertIfAbsent(mail("b"), 0);
         const [second] = await stores.outbox.claimDue(0, 1, 1000);
         const secondEntry = second as NonNullable<typeof second>;

@@ -197,10 +197,15 @@ describe("memory mail outbox transitions", () => {
     expect(await store.requeue("missing", 2000)).toBe(false);
     expect(await store.requeue("a", 2000)).toBe(true);
     expect((await store.list())[0]).toMatchObject({ nextAttemptAt: 2000, status: "pending" });
-    expect(await store.cancelPending("a", true, 2000)).toBe(true);
-    expect((await store.list())[0]).toMatchObject({ body: null, status: "cancelled" });
+    expect(await store.cancelPending("a", false, 2000)).toBe(true);
+    expect((await store.list())[0]?.body).toBe("body-a");
+    expect(await store.cancelPending("a", true, 2000)).toBe(false);
+    expect((await store.list())[0]).toMatchObject({ body: "body-a", status: "cancelled" });
     expect(await store.cancelPending("a", true, 2000)).toBe(false);
     expect(await store.cancelPending("missing", true, 2000)).toBe(false);
+    await store.insertIfAbsent(message("b"), 2000);
+    expect(await store.cancelPending("b", true, 2000)).toBe(true);
+    expect((await store.list())[1]).toMatchObject({ body: null, status: "cancelled" });
   });
 
   it("does not cancel a leased entry or requeue a dead entry whose body was cleared", async () => {
