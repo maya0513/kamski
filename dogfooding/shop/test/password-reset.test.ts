@@ -1,21 +1,53 @@
 import { describe, expect, it, vi } from "vitest";
 import { MEMORY_JOB_DELAY_POLICY } from "@kamski-js/backend";
 import { jobs } from "../server/jobs.ts";
-import { drainOutbox, mailRetryDelayMs, MAX_MAIL_ATTEMPTS } from "../server/mail-outbox.ts";
-import { hashResetToken, PASSWORD_RESET_TTL_MS } from "../server/password-reset.ts";
+import {
+  hashPasswordResetToken,
+  mailOutboxRetryDelayMs,
+  relayMailOutbox,
+  type MailSender,
+} from "@kamski-js/stores";
+import { mailOutboxPolicy } from "../server/account-policy.ts";
 import { call, logIn, makeApp, type TestApp } from "./test-helpers.ts";
+
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+
+async function issueReset(
+  app: TestApp,
+  input: { body: string; expiresAt: number; key: string; now: number; tokenHash: string },
+): Promise<void> {
+  await app.ctx.passwordReset.issueReplacingPreviousAndEnqueueingMailAtomically({
+    expiresAt: input.expiresAt,
+    mail: {
+      body: input.body,
+      idempotencyKey: input.key,
+      recipient: "ren@corner-shop.example",
+      subject: "Reset",
+    },
+    now: input.now,
+    tokenHash: input.tokenHash,
+    userId: "u-ren",
+  });
+}
+
+async function drain(app: TestApp, send: MailSender, now: number, limit?: number) {
+  return relayMailOutbox(app.ctx.mailOutbox, send, mailOutboxPolicy, {
+    now,
+    ...(limit === undefined ? {} : { limit }),
+  });
+}
 
 async function requestReset(app: TestApp, email: string): Promise<Response> {
   return call(app, "POST", "/api/password-reset/request", { body: { email } });
 }
 
 async function tokenFromOutbox(app: TestApp, index: number = 0): Promise<string> {
-  const messages = await app.ctx.db.listOutbox();
+  const messages = await app.ctx.mailOutbox.list();
   const message = messages[index];
   if (message === undefined) {
     throw new Error("expected an outbox message");
   }
-  const match = /token=([A-Za-z0-9_-]+)/u.exec(message.body);
+  const match = /token=([A-Za-z0-9_-]+)/u.exec(message.body ?? "");
   if (match === null) {
     throw new Error("outbox message carries no reset token");
   }
@@ -40,7 +72,7 @@ describe("password reset request", () => {
     const knownResponse = await requestReset(known, "ren@corner-shop.example");
     expect(knownResponse.status).toBe(200);
     expect(await knownResponse.json()).toEqual({ ok: true });
-    const messages = await known.ctx.db.listOutbox();
+    const messages = await known.ctx.mailOutbox.list();
     expect(messages).toHaveLength(1);
     expect(messages[0]?.recipient).toBe("ren@corner-shop.example");
     expect(messages[0]?.subject).toBe("Reset your Corner Shop password");
@@ -50,7 +82,7 @@ describe("password reset request", () => {
     const unknownResponse = await requestReset(unknown, "nobody@corner-shop.example");
     expect(unknownResponse.status).toBe(200);
     expect(await unknownResponse.json()).toEqual({ ok: true });
-    expect(await unknown.ctx.db.listOutbox()).toEqual([]);
+    expect(await unknown.ctx.mailOutbox.list()).toEqual([]);
   });
 
   it("answers the same for a malformed email as for an unknown one", async () => {
@@ -58,21 +90,23 @@ describe("password reset request", () => {
     const malformed = await requestReset(app, "not-an-email");
     expect(malformed.status).toBe(200);
     expect(await malformed.json()).toEqual({ ok: true });
-    expect(await app.ctx.db.listOutbox()).toEqual([]);
+    expect(await app.ctx.mailOutbox.list()).toEqual([]);
   });
 
   it("fails instead of mailing a relative reset link when no site is declared", async () => {
     const app = makeApp(undefined, "203.0.113.10", { site: undefined });
     const response = await requestReset(app, "ren@corner-shop.example");
     expect(response.status).toBe(500);
-    expect(await app.ctx.db.listOutbox()).toEqual([]);
+    const unknown = await requestReset(app, "nobody@corner-shop.example");
+    expect(unknown.status).toBe(500);
+    expect(await app.ctx.mailOutbox.list()).toEqual([]);
   });
 
   it("matches the account email regardless of case and surrounding space", async () => {
     const app = makeApp();
     const response = await requestReset(app, " Ren@Corner-Shop.example ");
     expect(response.status).toBe(200);
-    expect(await app.ctx.db.listOutbox()).toHaveLength(1);
+    expect(await app.ctx.mailOutbox.list()).toHaveLength(1);
     const login = await call(app, "POST", "/api/login", {
       body: { email: "REN@corner-shop.example", password: "basket" },
     });
@@ -89,7 +123,7 @@ describe("password reset request", () => {
     };
     const response = await requestReset(app, "ren@corner-shop.example");
     expect(response.status).toBe(200);
-    const messages = await app.ctx.db.listOutbox();
+    const messages = await app.ctx.mailOutbox.list();
     expect(messages).toHaveLength(1);
     expect(messages[0]?.status).toBe("pending");
     expect(messages[0]?.attempts).toBe(0);
@@ -169,15 +203,12 @@ describe("password reset confirm", () => {
     expect(await unknown.json()).toEqual({ error: "invalid_token" });
 
     const now = Date.now();
-    await app.ctx.db.issuePasswordReset({
+    await issueReset(app, {
       body: "expired",
       expiresAt: now - 1,
+      key: "expired-outbox",
       now: now - PASSWORD_RESET_TTL_MS,
-      outboxId: "expired-outbox",
-      recipient: "ren@corner-shop.example",
-      subject: "Reset",
-      tokenHash: await hashResetToken("expired-token"),
-      userId: "u-ren",
+      tokenHash: await hashPasswordResetToken("expired-token"),
     });
     const expired = await confirmReset(app, "expired-token", "whatever-password");
     expect(expired.status).toBe(400);
@@ -258,15 +289,15 @@ describe("email outbox", () => {
     const app = makeApp();
     await requestReset(app, "ren@corner-shop.example");
     await vi.waitFor(async () => {
-      const messages = await app.ctx.db.listOutbox();
+      const messages = await app.ctx.mailOutbox.list();
       expect(messages[0]?.attempts).toBe(1);
     });
-    const message = (await app.ctx.db.listOutbox())[0];
+    const message = (await app.ctx.mailOutbox.list())[0];
     expect(message?.status).toBe("pending");
     expect(message?.lastError).toBe("no mail provider is configured");
     expect(message?.sentAt).toBeNull();
     expect(message?.nextAttemptAt).toBeGreaterThanOrEqual(
-      (message?.createdAt ?? 0) + mailRetryDelayMs(1),
+      (message?.createdAt ?? 0) + mailOutboxRetryDelayMs(mailOutboxPolicy, 1),
     );
   });
 
@@ -278,99 +309,101 @@ describe("email outbox", () => {
     };
     await requestReset(app, "ren@corner-shop.example");
     await vi.waitFor(async () => {
-      const messages = await app.ctx.db.listOutbox();
+      const messages = await app.ctx.mailOutbox.list();
       expect(messages[0]?.status).toBe("sent");
     });
     expect(sent).toEqual(["ren@corner-shop.example:Reset your Corner Shop password"]);
-    const message = (await app.ctx.db.listOutbox())[0];
+    const message = (await app.ctx.mailOutbox.list())[0];
     expect(message?.attempts).toBe(1);
     expect(message?.lastError).toBeNull();
     expect(message?.nextAttemptAt).toBeNull();
     expect(message?.sentAt).not.toBeNull();
+    expect(message?.body).toBeNull();
   });
 
   it("backs off between attempts and stops after the attempt budget", async () => {
     const app = makeApp();
     const now = Date.now();
-    await app.ctx.db.issuePasswordReset({
+    await issueReset(app, {
       body: "body",
       expiresAt: now + PASSWORD_RESET_TTL_MS,
+      key: "retry-outbox",
       now,
-      outboxId: "retry-outbox",
-      recipient: "ren@corner-shop.example",
-      subject: "Reset",
-      tokenHash: await hashResetToken("retry-token"),
-      userId: "u-ren",
+      tokenHash: await hashPasswordResetToken("retry-token"),
     });
     const failing = async (): Promise<void> => {
       throw "smtp unavailable";
     };
     let at = now;
-    for (let attempt = 1; attempt <= MAX_MAIL_ATTEMPTS; attempt += 1) {
-      const result = await drainOutbox(app.ctx.db, failing, at);
-      expect(result).toEqual({ attempted: 1, failed: 1, sent: 0 });
-      const message = (await app.ctx.db.listOutbox())[0];
+    for (let attempt = 1; attempt <= mailOutboxPolicy.maxAttempts; attempt += 1) {
+      const result = await drain(app, failing, at);
+      expect(result).toEqual({
+        attempted: 1,
+        cancelled: 0,
+        dead: attempt === mailOutboxPolicy.maxAttempts ? 1 : 0,
+        failed: attempt === mailOutboxPolicy.maxAttempts ? 0 : 1,
+        leaseLost: 0,
+        sent: 0,
+      });
+      const message = (await app.ctx.mailOutbox.list())[0];
       expect(message?.attempts).toBe(attempt);
       expect(message?.lastError).toBe("smtp unavailable");
-      if (attempt < MAX_MAIL_ATTEMPTS) {
+      if (attempt < mailOutboxPolicy.maxAttempts) {
         expect(message?.status).toBe("pending");
-        expect(message?.nextAttemptAt).toBe(at + mailRetryDelayMs(attempt));
-        const early = await drainOutbox(app.ctx.db, failing, at);
-        expect(early).toEqual({ attempted: 0, failed: 0, sent: 0 });
+        expect(message?.nextAttemptAt).toBe(at + mailOutboxRetryDelayMs(mailOutboxPolicy, attempt));
+        const early = await drain(app, failing, at);
+        expect(early).toMatchObject({ attempted: 0, failed: 0, sent: 0 });
         at = message?.nextAttemptAt as number;
       } else {
-        expect(message?.status).toBe("failed");
+        expect(message?.status).toBe("dead");
+        expect(message?.body).toBeNull();
         expect(message?.nextAttemptAt).toBeNull();
       }
     }
-    const after = await drainOutbox(app.ctx.db, failing, at + mailRetryDelayMs(10));
-    expect(after).toEqual({ attempted: 0, failed: 0, sent: 0 });
-    expect(mailRetryDelayMs(1)).toBe(60_000);
-    expect(mailRetryDelayMs(10)).toBe(3_600_000);
+    const after = await drain(app, failing, at + mailOutboxRetryDelayMs(mailOutboxPolicy, 10));
+    expect(after).toMatchObject({ attempted: 0, failed: 0, sent: 0 });
+    expect(mailOutboxRetryDelayMs(mailOutboxPolicy, 1)).toBe(60_000);
+    expect(mailOutboxRetryDelayMs(mailOutboxPolicy, 10)).toBe(3_600_000);
   });
 
   it("drains due messages oldest first up to the limit through the job handler", async () => {
     const app = makeApp();
     const now = Date.now();
     for (const suffix of ["a", "b"]) {
-      await app.ctx.db.issuePasswordReset({
+      await issueReset(app, {
         body: `body-${suffix}`,
         expiresAt: now + PASSWORD_RESET_TTL_MS,
+        key: `outbox-${suffix}`,
         now,
-        outboxId: `outbox-${suffix}`,
-        recipient: "ren@corner-shop.example",
-        subject: "Reset",
-        tokenHash: await hashResetToken(`token-${suffix}`),
-        userId: "u-ren",
+        tokenHash: await hashPasswordResetToken(`token-${suffix}`),
       });
     }
-    const limited = await drainOutbox(app.ctx.db, async () => {}, now, 1);
-    expect(limited).toEqual({ attempted: 1, failed: 0, sent: 1 });
+    const limited = await drain(app, async () => {}, now, 1);
+    expect(limited).toMatchObject({ attempted: 1, failed: 0, sent: 1 });
     app.ctx.sendMail = async () => {};
     await jobs.run(app.ctx, "deliverMail", null, { attempt: 1, id: "job-1" });
-    const messages = await app.ctx.db.listOutbox();
+    const messages = await app.ctx.mailOutbox.list();
     expect(messages.map((message) => message.status)).toEqual(["sent", "sent"]);
   });
 
   it("redeems a token hash exactly once at the store level", async () => {
     const app = makeApp();
     const now = Date.now();
-    const tokenHash = await hashResetToken("store-token");
-    await app.ctx.db.issuePasswordReset({
+    const tokenHash = await hashPasswordResetToken("store-token");
+    await issueReset(app, {
       body: "body",
       expiresAt: now + PASSWORD_RESET_TTL_MS,
+      key: "store-outbox",
       now,
-      outboxId: "store-outbox",
-      recipient: "ren@corner-shop.example",
-      subject: "Reset",
       tokenHash,
-      userId: "u-ren",
     });
-    expect(await app.ctx.db.resetTokenUserId(tokenHash, now)).toBe("u-ren");
-    const first = await app.ctx.db.redeemPasswordReset(tokenHash, "hash-1", now);
-    expect(first).toEqual({ authVersion: 2, ok: true, userId: "u-ren" });
-    const second = await app.ctx.db.redeemPasswordReset(tokenHash, "hash-2", now);
-    expect(second).toEqual({ ok: false });
-    expect(await app.ctx.db.resetTokenUserId(tokenHash, now)).toBeUndefined();
+    const redeem = (passwordHash: string) =>
+      app.ctx.passwordReset.redeemClaimingTokenUpdatingPasswordAndEpochAtomically({
+        now,
+        passwordHash,
+        tokenHash,
+      });
+    expect(await redeem("hash-1")).toEqual({ epoch: 2, kind: "redeemed", userId: "u-ren" });
+    expect(await redeem("hash-2")).toEqual({ kind: "invalid" });
   });
 });

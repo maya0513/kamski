@@ -1,8 +1,14 @@
 import { d1Binding, type D1DatabaseLike, type D1Value } from "@kamski-js/backend";
+import { createD1MailOutboxStore, createD1PasswordResetStore } from "@kamski-js/stores/d1";
 import { drizzle, type RemoteCallback } from "drizzle-orm/sqlite-proxy";
-import { createShopDbCore, type ShopDb } from "./shop-db-core.ts";
+import {
+  createShopDbCore,
+  shopCredentialTable,
+  type ShopDatabase,
+  type ShopDb,
+} from "./shop-db-core.ts";
 
-export type { ShopDb } from "./shop-db-core.ts";
+export type { ShopDatabase, ShopDb } from "./shop-db-core.ts";
 
 function d1Executor(database: D1DatabaseLike): RemoteCallback {
   return async (query, params, method) => {
@@ -20,12 +26,19 @@ function d1Executor(database: D1DatabaseLike): RemoteCallback {
   };
 }
 
-let bound: ShopDb | null = null;
+let bound: ShopDatabase | null = null;
 
-export function createShopDb(env?: unknown): ShopDb {
+export function createShopDb(env?: unknown): ShopDatabase {
   if (bound !== null) {
     return bound;
   }
-  bound = createShopDbCore(drizzle(d1Executor(d1Binding(env, "DB"))));
+  const database = d1Binding(env, "DB");
+  bound = {
+    db: createShopDbCore(drizzle(d1Executor(database))),
+    mailOutbox: createD1MailOutboxStore(database),
+    passwordReset: createD1PasswordResetStore(database, {
+      credentials: shopCredentialTable,
+    }),
+  };
   return bound;
 }

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { drizzle, type RemoteCallback, type SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
+import type { SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createShopDb } from "../server/shop-db.ts";
 import { createShopDbCore } from "../server/shop-db-core.ts";
@@ -56,10 +56,10 @@ describe("createShopDb", () => {
     const dir = mkdtempSync(join(tmpdir(), "corner-shop-"));
     try {
       vi.stubEnv("SHOP_DATABASE_PATH", join(dir, "nested", "shop.db"));
-      const db = createShopDb();
+      const { db } = createShopDb();
       expect((await db.stockLevels())["canvas-tote"]).toBe(14);
       const reopened = createShopDb();
-      expect((await reopened.stockLevels())["canvas-tote"]).toBe(14);
+      expect((await reopened.db.stockLevels())["canvas-tote"]).toBe(14);
     } finally {
       rmSync(dir, { force: true, recursive: true });
     }
@@ -84,45 +84,40 @@ describe("createShopDb", () => {
     await expect(db.cancelOrder("u-mina", "order-1")).rejects.toThrow("database unavailable");
   });
 
-  it("lets only one of two instances redeem the same reset token", async () => {
-    const client = new DatabaseSync(":memory:");
+  it("lets only one of two connections redeem the same reset token", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "corner-shop-"));
     try {
-      const execute = nodeSqliteExecutor(client);
-      let releaseClaims = (): void => {};
-      const claimsReleased = new Promise<void>((resolve) => {
-        releaseClaims = resolve;
-      });
-      let claims = 0;
-      const gated: RemoteCallback = async (query, params, method) => {
-        if (query.includes("returning")) {
-          claims += 1;
-          if (claims === 2) {
-            releaseClaims();
-          }
-          await claimsReleased;
-        }
-        return execute(query, params, method);
-      };
-      const first = createShopDbCore(drizzle(gated));
-      const second = createShopDbCore(drizzle(gated));
-      await first.issuePasswordReset({
-        body: "Reset your password",
+      vi.stubEnv("SHOP_DATABASE_PATH", join(dir, "shop.db"));
+      const first = createShopDb(),
+        second = createShopDb();
+      await first.passwordReset.issueReplacingPreviousAndEnqueueingMailAtomically({
         expiresAt: 9000,
+        mail: {
+          body: "Reset your password",
+          idempotencyKey: "outbox-1",
+          recipient: "mina@example.com",
+          subject: "Password reset",
+        },
         now: 1000,
-        outboxId: "outbox-1",
-        recipient: "mina@example.com",
-        subject: "Password reset",
         tokenHash: "token-hash",
         userId: "u-mina",
       });
+      const redeem = (store: typeof first.passwordReset, passwordHash: string) =>
+        store.redeemClaimingTokenUpdatingPasswordAndEpochAtomically({
+          now: 2000,
+          passwordHash,
+          tokenHash: "token-hash",
+        });
       const results = await Promise.all([
-        first.redeemPasswordReset("token-hash", "hash-one", 2000),
-        second.redeemPasswordReset("token-hash", "hash-two", 2000),
+        redeem(first.passwordReset, "hash-one"),
+        redeem(second.passwordReset, "hash-two"),
       ]);
-      expect(results.filter((result) => result.ok)).toHaveLength(1);
-      expect(results.filter((result) => !result.ok)).toEqual([{ ok: false }]);
+      expect(results.filter((result) => result.kind === "redeemed")).toHaveLength(1);
+      expect(results.filter((result) => result.kind === "invalid")).toEqual([{ kind: "invalid" }]);
+      expect((await first.db.credentialFor("u-mina"))?.authVersion).toBe(2);
+      expect(await second.mailOutbox.list()).toHaveLength(1);
     } finally {
-      client.close();
+      rmSync(dir, { force: true, recursive: true });
     }
   });
 });

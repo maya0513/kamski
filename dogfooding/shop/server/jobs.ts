@@ -1,11 +1,11 @@
 import { defineJobs } from "@kamski-js/backend";
+import { relayMailOutbox, type MailOutboxStore, type MailSender } from "@kamski-js/stores";
 import { v } from "@kamski-js/validation";
-import { drainOutbox, type SendMail } from "./mail-outbox.ts";
-import type { ShopDb } from "./shop-db-core.ts";
+import { mailOutboxPolicy } from "./account-policy.ts";
 
 export interface JobsCtx {
-  db: ShopDb;
-  sendMail: SendMail;
+  mailOutbox: MailOutboxStore;
+  sendMail: MailSender;
 }
 
 export type ShopJobPayloads = { deliverMail: null };
@@ -14,7 +14,7 @@ export const jobs = defineJobs({
   jobs: {
     deliverMail: {
       handler: async (ctx: JobsCtx) => {
-        await drainOutbox(ctx.db, ctx.sendMail);
+        await relayMailOutbox(ctx.mailOutbox, ctx.sendMail, mailOutboxPolicy);
       },
       payload: v.null(),
     },

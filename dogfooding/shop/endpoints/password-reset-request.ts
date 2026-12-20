@@ -1,47 +1,42 @@
-import { defineEndpoint } from "@kamski-js/backend";
-import { v } from "@kamski-js/validation";
+import { definePasswordResetRequestEndpoint } from "@kamski-js/auth";
 import type { AppCtx } from "../kamski.server.ts";
-import { normalizeEmail, requestPasswordReset } from "../server/password-reset.ts";
+import { normalizeEmail } from "../server/account-policy.ts";
+import type { User } from "../server/data.ts";
 
-export default defineEndpoint(
-  {
-    auth: "public",
-    input: {
-      body: v.object({ email: v.string({ maxLength: 254, minLength: 3 }) }),
+export default definePasswordResetRequestEndpoint<AppCtx, User>({
+  afterIssue: async (ctx) => {
+    await ctx.jobQueue.enqueue("deliverMail", null);
+  },
+  findUser: (email, ctx) =>
+    ctx.users.find((entry) => normalizeEmail(entry.email) === normalizeEmail(email)),
+  mail: (user, link) => ({
+    body: [
+      `Hello ${user.name},`,
+      "",
+      "Use this link within 30 minutes to choose a new Corner Shop password:",
+      link,
+      "",
+      "If you did not ask for this, you can ignore this email.",
+    ].join("\n"),
+    subject: "Reset your Corner Shop password",
+  }),
+  rateLimits: [
+    {
+      limit: 3,
+      store: (ctx: Readonly<AppCtx>) => ctx.rateLimitStore,
+      windowSeconds: 900,
     },
-    method: "POST",
-    output: v.object({ ok: v.literal(true) }),
-    path: "/api/password-reset/request",
-    rateLimits: [
-      {
-        count: "requests",
-        key: (input) => normalizeEmail(input.body.email),
-        limit: 3,
-        store: (ctx: Readonly<AppCtx>) => ctx.rateLimitStore,
-        windowSeconds: 900,
-      },
-      {
-        count: "requests",
-        key: "ip",
-        limit: 10,
-        onMissingIp: "reject",
-        store: (ctx: Readonly<AppCtx>) => ctx.rateLimitStore,
-        windowSeconds: 900,
-      },
-    ],
-  },
-  async (input, ctx: Readonly<AppCtx>) => {
-    await requestPasswordReset(
-      {
-        db: ctx.db,
-        enqueueMailDrain: async () => {
-          await ctx.jobQueue.enqueue("deliverMail", null);
-        },
-        site: ctx.site,
-        users: ctx.users,
-      },
-      input.body.email,
-    );
-    return { ok: true as const };
-  },
-);
+    {
+      key: "ip",
+      limit: 10,
+      onMissingIp: "reject",
+      store: (ctx: Readonly<AppCtx>) => ctx.rateLimitStore,
+      windowSeconds: 900,
+    },
+  ],
+  recipient: (user) => user.email,
+  site: (ctx) => ctx.site,
+  store: (ctx) => ctx.passwordReset,
+  ttlMs: 30 * 60 * 1000,
+  userId: (user) => user.id,
+});

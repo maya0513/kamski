@@ -44,7 +44,7 @@ describe("PasswordResetRequestForm island", () => {
         "If an account exists for that email, a reset link is on its way.",
       );
     });
-    expect(await app.ctx.db.listOutbox()).toHaveLength(1);
+    expect(await app.ctx.mailOutbox.list()).toHaveLength(1);
   });
 
   it("reports a failed request", async () => {
@@ -70,7 +70,7 @@ describe("PasswordResetConfirmForm island", () => {
     await call(app, "POST", "/api/password-reset/request", {
       body: { email: "ren@corner-shop.example" },
     });
-    const message = (await app.ctx.db.listOutbox())[0];
+    const message = (await app.ctx.mailOutbox.list())[0];
     const token = /token=([A-Za-z0-9_-]+)/u.exec(message?.body ?? "")?.[1] as string;
     const { container } = mount(<PasswordResetConfirmForm token={token} />);
     await flush();

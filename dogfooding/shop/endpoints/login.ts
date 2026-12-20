@@ -2,7 +2,7 @@ import { defineLoginEndpoint } from "@kamski-js/auth";
 import { v } from "@kamski-js/validation";
 import { roleSchema } from "../server/auth.ts";
 import type { AppCtx } from "../kamski.server.ts";
-import { normalizeEmail } from "../server/password-reset.ts";
+import { normalizeEmail } from "../server/account-policy.ts";
 import { INITIAL_AUTH_VERSION, sessionDataFor } from "../server/session-version.ts";
 import { sessions } from "../server/sessions.ts";
 

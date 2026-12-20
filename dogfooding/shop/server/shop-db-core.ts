@@ -1,15 +1,38 @@
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { SqliteRemoteDatabase } from "drizzle-orm/sqlite-proxy";
 import { coupons, products, type Order, type OrderLine } from "./data.ts";
-import { couponsTable, orderLinesTable, ordersTable, stockTable } from "./db-schema.ts";
-import { createAccountDb, type AccountDb } from "./shop-db-account.ts";
+import type {
+  MailOutboxStore,
+  PasswordResetCredentialTable,
+  PasswordResetStore,
+} from "@kamski-js/stores";
+import {
+  couponsTable,
+  credentialsTable,
+  orderLinesTable,
+  ordersTable,
+  stockTable,
+} from "./db-schema.ts";
 
-export type {
-  IssuePasswordResetInput,
-  OutboxMessage,
-  RedeemPasswordResetResult,
-  StoredCredential,
-} from "./shop-db-account.ts";
+export interface StoredCredential {
+  authVersion: number;
+  passwordHash: string;
+  userId: string;
+}
+
+export const shopCredentialTable: PasswordResetCredentialTable = {
+  epochColumn: "auth_version",
+  initialEpoch: 1,
+  passwordHashColumn: "password_hash",
+  table: "user_credentials",
+  userIdColumn: "user_id",
+};
+
+export interface ShopDatabase {
+  db: ShopDb;
+  mailOutbox: MailOutboxStore;
+  passwordReset: PasswordResetStore;
+}
 
 export interface CouponView {
   code: string;
@@ -40,7 +63,8 @@ export type CancelOrderResult =
   | { ok: true; order: Order }
   | { ok: false; error: "already_cancelled" | "order_not_found" };
 
-export interface ShopDb extends AccountDb {
+export interface ShopDb {
+  credentialFor(userId: string): Promise<StoredCredential | undefined>;
   cancelOrder(userId: string, orderId: string): Promise<CancelOrderResult>;
   checkCoupon(code: string, subtotal: number): Promise<CouponCheck>;
   countOrders(): Promise<number>;
@@ -85,8 +109,6 @@ export function createShopDbCore(db: SqliteRemoteDatabase): ShopDb {
         sql`CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, user_name TEXT NOT NULL, address TEXT NOT NULL, subtotal INTEGER NOT NULL, discount INTEGER NOT NULL, total INTEGER NOT NULL, coupon_code TEXT, status TEXT NOT NULL, placed_at TEXT NOT NULL)`,
         sql`CREATE TABLE IF NOT EXISTS order_lines (order_id TEXT NOT NULL, product_id TEXT NOT NULL, name TEXT NOT NULL, price INTEGER NOT NULL, qty INTEGER NOT NULL)`,
         sql`CREATE TABLE IF NOT EXISTS user_credentials (user_id TEXT PRIMARY KEY, password_hash TEXT NOT NULL, auth_version INTEGER NOT NULL)`,
-        sql`CREATE TABLE IF NOT EXISTS password_reset_tokens (token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER)`,
-        sql`CREATE TABLE IF NOT EXISTS email_outbox (id TEXT PRIMARY KEY, recipient TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL, attempts INTEGER NOT NULL, last_error TEXT, created_at INTEGER NOT NULL, next_attempt_at INTEGER, sent_at INTEGER)`,
       ]) {
         await db.run(ddl);
       }
@@ -250,9 +272,16 @@ export function createShopDbCore(db: SqliteRemoteDatabase): ShopDb {
     });
 
   return {
-    ...createAccountDb(db, ensure, serialize),
     cancelOrder,
     checkCoupon,
+    credentialFor: async (userId) => {
+      await ensure();
+      const rows = await db
+        .select()
+        .from(credentialsTable)
+        .where(eq(credentialsTable.userId, userId));
+      return rows[0];
+    },
     countOrders: async () => {
       await ensure();
       return countOrders();
