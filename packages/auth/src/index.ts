@@ -59,3 +59,15 @@ export {
   type SessionSameSite,
 } from "./session-cookies.ts";
 export type { SlidingExpirationOptions } from "./session-sliding.ts";
+export {
+  definePasswordResetConfirmEndpoint,
+  definePasswordResetRequestEndpoint,
+  type PasswordPolicy,
+  type PasswordResetConfirmEndpointErrors,
+  type PasswordResetConfirmEndpointOptions,
+  type PasswordResetConfirmRateLimit,
+  type PasswordResetMail,
+  type PasswordResetRequestEndpointErrors,
+  type PasswordResetRequestEndpointOptions,
+  type PasswordResetRequestRateLimit,
+} from "./password-reset-endpoints.ts";

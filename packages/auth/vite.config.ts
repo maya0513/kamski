@@ -13,6 +13,16 @@ export default defineConfig({
       },
     },
     {
+      files: [
+        "src/password-reset-request-endpoints.test.ts",
+        "src/password-reset-confirm-endpoints.test.ts",
+      ],
+      rules: {
+        "no-await-in-loop": "off",
+        "typescript/non-nullable-type-assertion-style": "off",
+      },
+    },
+    {
       files: ["src/session-cookies.ts"],
       rules: {
         "typescript/promise-function-async": "off",
