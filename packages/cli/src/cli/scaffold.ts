@@ -101,6 +101,7 @@ const TSCONFIG_SOURCE = `${JSON.stringify(
       "routes/**/*",
       "endpoints/**/*",
       "islands/**/*",
+      "components/**/*",
       "feeds/**/*",
       "messages/**/*",
       "server/**/*",
