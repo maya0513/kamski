@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -u
 WORK="$(mktemp -d)"
+APP_NAME="$(basename "$PWD")"
 # shellcheck disable=SC1091
 source "$(dirname "$0")/smoke-lib.sh"
 
@@ -61,13 +62,15 @@ if [ -n "$CRON" ]; then
       *"Ran scheduled event [200]"*) report 0 "scheduled handler runs for cron $CRON" ;;
       *) report 1 "scheduled handler runs for cron $CRON (got $SCHEDULED)" ;;
     esac
-    JAR="$WORK/jar.txt"
-    login_as "admin@console.example" "smoke-admin-password" "$JAR" >"$WORK/login.json"
-    if grep -qF '"role":"admin"' "$WORK/login.json" &&
-      curl -s --max-time 15 -b "$JAR" "$BASE/api/admin/stats" | grep -qF '"snapshot":{"auditEntries"'; then
-      report 0 "scheduled job recomputes the stats snapshot"
-    else
-      report 1 "scheduled job recomputes the stats snapshot"
+    if [ "$APP_NAME" = "admin" ]; then
+      JAR="$WORK/jar.txt"
+      login_as "admin@console.example" "smoke-admin-password" "$JAR" >"$WORK/login.json"
+      if grep -qF '"role":"admin"' "$WORK/login.json" &&
+        curl -s --max-time 15 -b "$JAR" "$BASE/api/admin/stats" | grep -qF '"snapshot":{"auditEntries"'; then
+        report 0 "scheduled job recomputes the stats snapshot"
+      else
+        report 1 "scheduled job recomputes the stats snapshot"
+      fi
     fi
   else
     report 1 "wrangler dev serves the generated Worker"
