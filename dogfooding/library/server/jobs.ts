@@ -81,7 +81,7 @@ export const jobs = defineJobs({
   },
   schedules: [
     {
-      catchUp: "latest",
+      catchUp: "skip",
       cron: OVERDUE_NOTICES_CRON,
       id: "daily-overdue-notices",
       job: "queueOverdueNotices",
