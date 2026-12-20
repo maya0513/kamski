@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
+import { v } from "@kamski-js/validation";
 import { createMemoryJobQueue, defineJobs } from "./jobs.ts";
 
 describe("job queue model correspondence", () => {
@@ -78,14 +79,15 @@ describe("job queue model correspondence", () => {
   });
 
   it("matches dead letters and the pending bound in the queue", async () => {
-    const jobs = defineJobs<{ attempts: number[] }>({
+    const jobs = defineJobs({
       jobs: {
         fail: {
-          handler: (ctx, _payload, job) => {
+          handler: (ctx: { attempts: number[] }, _payload, job) => {
             ctx.attempts.push(job.attempt);
             throw new Error("boom");
           },
           maxAttempts: 3,
+          payload: v.null(),
           retryDelayMs: 1,
         },
       },
@@ -96,7 +98,7 @@ describe("job queue model correspondence", () => {
       jobs,
       maxPending: 2,
     });
-    await queue.enqueue("fail");
+    await queue.enqueue("fail", null);
     await queue.drain();
     expect(attempts).toEqual([1, 2, 3]);
     expect(queue.deadLetters()).toHaveLength(1);

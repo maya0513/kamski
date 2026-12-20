@@ -1,4 +1,4 @@
-import { defineEndpoint } from "@kamski-js/backend";
+import { defineEndpoint, json } from "@kamski-js/backend";
 import { v } from "@kamski-js/validation";
 import { adminRequirement, csrfRequirement, sessionRequirement } from "../server/auth.ts";
 import type { AppCtx } from "../kamski.server.ts";
@@ -8,14 +8,26 @@ export default defineEndpoint(
     auth: {
       requires: [sessionRequirement, csrfRequirement, adminRequirement],
     },
-    input: { body: v.object({ job: v.union([v.literal("recomputeStats"), v.literal("pruneAuditLog")]) }) },
+    errors: {
+      400: v.object({ error: v.literal("unknown_job") }),
+    },
+    input: { body: v.object({ job: v.string() }) },
     method: "POST",
     output: v.object({ id: v.string(), job: v.string() }),
     path: "/api/admin/jobs",
   },
   async (input, ctx: Readonly<AppCtx>) => {
-    const payload = input.body.job === "pruneAuditLog" ? { keep: 100 } : undefined;
-    const { id } = await ctx.jobQueue.enqueue(input.body.job, payload);
-    return { id, job: input.body.job };
+    switch (input.body.job) {
+      case "pruneAuditLog": {
+        const { id } = await ctx.jobQueue.enqueue("pruneAuditLog", { keep: 100 });
+        return { id, job: input.body.job };
+      }
+      case "recomputeStats": {
+        const { id } = await ctx.jobQueue.enqueue("recomputeStats", null);
+        return { id, job: input.body.job };
+      }
+      default:
+        return json(400, { error: "unknown_job" });
+    }
   },
 );

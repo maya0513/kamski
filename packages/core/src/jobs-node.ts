@@ -1,5 +1,5 @@
 import { nextCronTime } from "./cron.ts";
-import type { JobsDeclaration } from "./jobs.ts";
+import type { AnyJobsDeclaration } from "./jobs.ts";
 
 export interface JobScheduleRunner {
   nextRuns(): { cron: string; job: string; next: Date }[];
@@ -8,14 +8,14 @@ export interface JobScheduleRunner {
 
 export function startJobSchedules<Ctx>(options: {
   ctx(): Ctx | Promise<Ctx>;
-  jobs: JobsDeclaration<Ctx>;
+  jobs: AnyJobsDeclaration<Ctx>;
   onError?(error: unknown, schedule: { cron: string; job: string }): void;
 }): JobScheduleRunner {
   const timers = new Set<ReturnType<typeof setTimeout>>(),
     entries: { cron: string; job: string; next: Date }[] = [];
   const state = { stopped: false };
 
-  const scheduleOne = (schedule: { cron: string; job: string; payload?: unknown }): void => {
+  const scheduleOne = (schedule: { cron: string; job: string; payload: unknown }): void => {
     const at = nextCronTime(schedule.cron, new Date()),
       entry = entries.find(
         (candidate) => candidate.cron === schedule.cron && candidate.job === schedule.job,

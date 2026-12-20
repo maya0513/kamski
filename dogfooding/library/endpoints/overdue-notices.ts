@@ -11,7 +11,7 @@ export default defineEndpoint(
     path: "/api/desk/overdue-notices",
   },
   async (_input, ctx: Readonly<AppCtx>) => {
-    const { id } = await ctx.jobQueue.enqueue("queueOverdueNotices");
+    const { id } = await ctx.jobQueue.enqueue("queueOverdueNotices", null);
     return { id, job: "queueOverdueNotices" as const };
   },
 );

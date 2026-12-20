@@ -38,6 +38,18 @@ describe("background jobs", () => {
     expect(body.id).toBeTruthy();
   });
 
+  it("rejects an unknown job name", async () => {
+    const app = makeApp();
+    const admin = await logIn(app, "admin@console.example", "harbor-light");
+    const response = await call(app, "POST", "/api/admin/jobs", {
+      body: { job: "explode" },
+      cookie: admin.cookie,
+      csrf: admin.csrf,
+    });
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({ error: "unknown_job" });
+  });
+
   it("rejects anonymous job enqueue", async () => {
     const app = makeApp();
     const response = await call(app, "POST", "/api/admin/jobs", {

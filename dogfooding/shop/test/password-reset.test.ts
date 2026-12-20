@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { MEMORY_JOB_DELAY_POLICY } from "@kamski-js/backend";
 import { jobs } from "../server/jobs.ts";
 import { drainOutbox, mailRetryDelayMs, MAX_MAIL_ATTEMPTS } from "../server/mail-outbox.ts";
 import { hashResetToken, PASSWORD_RESET_TTL_MS } from "../server/password-reset.ts";
@@ -73,6 +74,7 @@ describe("password reset request", () => {
   it("keeps the outbox record when enqueueing the drain job fails", async () => {
     const app = makeApp();
     app.ctx.jobQueue = {
+      delayPolicy: MEMORY_JOB_DELAY_POLICY,
       enqueue: async () => {
         throw new Error("queue unavailable");
       },
@@ -333,7 +335,7 @@ describe("email outbox", () => {
     const limited = await drainOutbox(app.ctx.db, async () => {}, now, 1);
     expect(limited).toEqual({ attempted: 1, failed: 0, sent: 1 });
     app.ctx.sendMail = async () => {};
-    await jobs.run(app.ctx, "deliverMail", undefined, { attempt: 1, id: "job-1" });
+    await jobs.run(app.ctx, "deliverMail", null, { attempt: 1, id: "job-1" });
     const messages = await app.ctx.db.listOutbox();
     expect(messages.map((message) => message.status)).toEqual(["sent", "sent"]);
   });

@@ -1,4 +1,9 @@
-import type { DispatchHooks, HealthDeclaration, JobsDeclaration, Lifecycle } from "@kamski-js/core";
+import type {
+  DispatchHooks,
+  HealthDeclaration,
+  AnyJobsDeclaration,
+  Lifecycle,
+} from "@kamski-js/core";
 import {
   assertHealthDeclaration,
   assertJobsDeclaration,
@@ -18,7 +23,7 @@ export interface ServerDeclaration<Ctx = Record<string, unknown>> {
   pageCacheStore?: PageCacheStoreDeclaration;
   health?: HealthDeclaration<Ctx>;
   lifecycle?: Lifecycle;
-  jobs?: JobsDeclaration<Ctx>;
+  jobs?: AnyJobsDeclaration<Ctx>;
 }
 
 export function defineServer<Ctx>(declaration: ServerDeclaration<Ctx>): ServerDeclaration<Ctx> {

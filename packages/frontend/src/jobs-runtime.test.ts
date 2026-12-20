@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { defineJobs } from "@kamski-js/core";
+import { v } from "@kamski-js/validation";
 import { resolveConfig } from "./config.ts";
 import { assertServerDeclaration } from "./server-declaration.ts";
 import { writeBuildManifest } from "./server/build-manifest.ts";
@@ -17,10 +18,13 @@ interface Ctx {
 
 function workerWithJobs(withCtx: boolean) {
   const ctx: Ctx = { done: [] },
-    jobs = defineJobs<Ctx>({
+    jobs = defineJobs({
       jobs: {
-        greet: (c, payload: { name: string }) => {
-          c.done.push(payload.name);
+        greet: {
+          handler: (c: Ctx, payload) => {
+            c.done.push(payload.name);
+          },
+          payload: v.object({ name: v.string() }),
         },
       },
       schedules: [{ cron: "0 * * * *", job: "greet", payload: { name: "hourly" } }],
@@ -70,13 +74,14 @@ describe("worker background handlers", () => {
   });
 
   it("logs final queue failures and poison messages instead of dropping them silently", async () => {
-    const jobs = defineJobs<Ctx>({
+    const jobs = defineJobs({
         jobs: {
           hopeless: {
             handler: () => {
               throw new Error("always");
             },
             maxAttempts: 2,
+            payload: v.null(),
           },
         },
       }),
@@ -118,9 +123,9 @@ describe("worker background handlers", () => {
   });
 
   it("requires cloudflare.crons and job schedules to agree", () => {
-    const jobs = defineJobs<Ctx>({
-      jobs: { greet: () => {} },
-      schedules: [{ cron: "0 * * * *", job: "greet" }],
+    const jobs = defineJobs({
+      jobs: { greet: { handler: () => {}, payload: v.null() } },
+      schedules: [{ cron: "0 * * * *", job: "greet", payload: null }],
     });
     expect(() =>
       createWorker({
@@ -166,7 +171,7 @@ describe("worker background handlers", () => {
 
 describe("jobs declarations", () => {
   it("validates server declaration and entry module jobs", () => {
-    const jobs = defineJobs<Ctx>({ jobs: { greet: () => {} } });
+    const jobs = defineJobs({ jobs: { greet: { handler: (_c: Ctx) => {}, payload: v.null() } } });
     expect(assertServerDeclaration({ createCtx: () => ({}), jobs }).jobs).toBe(jobs);
     expect(() => assertServerDeclaration({ createCtx: () => ({}), jobs: {} })).toThrow(
       "defineJobs",
@@ -245,7 +250,7 @@ describe("node schedule runner wiring", () => {
   it("starts declared schedules and stops them on shutdown", async () => {
     const root = await builtRoot([
       ...entryBase,
-      "export const jobs = { names: ['tick'], schedules: [{ cron: '* * * * *', job: 'tick' }], has: () => true, run: async () => { globalThis.kamskiTicks = (globalThis.kamskiTicks ?? 0) + 1; } };",
+      "export const jobs = { names: ['tick'], schedules: [{ cron: '* * * * *', job: 'tick' }], has: () => true, preparePayload: (name, payload) => ({ canonical: 'null', payload }), run: async () => { globalThis.kamskiTicks = (globalThis.kamskiTicks ?? 0) + 1; } };",
       "export async function getCtx() { return {}; }",
     ]);
     vi.useFakeTimers();
@@ -268,7 +273,7 @@ describe("node schedule runner wiring", () => {
   it("rejects schedules without a ctx provider", async () => {
     const root = await builtRoot([
       ...entryBase,
-      "export const jobs = { names: ['tick'], schedules: [{ cron: '0 * * * *', job: 'tick' }], has: () => true, run: async () => {} };",
+      "export const jobs = { names: ['tick'], schedules: [{ cron: '0 * * * *', job: 'tick' }], has: () => true, preparePayload: (name, payload) => ({ canonical: 'null', payload }), run: async () => {} };",
     ]);
     await expect(startServer(root, { port: 0 })).rejects.toThrow("cannot provide the app ctx");
   });

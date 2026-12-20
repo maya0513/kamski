@@ -1,4 +1,5 @@
 import { defineJobs, type JobQueue } from "@kamski-js/backend";
+import { v, type Infer } from "@kamski-js/validation";
 import type { CirculationState } from "./circulation.ts";
 import type { Book, User } from "./data.ts";
 import {
@@ -10,35 +11,46 @@ import {
 
 export const OVERDUE_NOTICES_CRON = "0 9 * * *";
 
+const sendOverdueNoticePayload = v.object({ noticeId: v.string({ minLength: 1 }) });
+
+export type LibraryJobPayloads = {
+  queueOverdueNotices: null;
+  sendOverdueNotice: Infer<typeof sendOverdueNoticePayload>;
+};
+
 export interface JobsCtx {
   books: Book[];
   circulation: CirculationState;
-  jobQueue: JobQueue;
+  jobQueue: JobQueue<LibraryJobPayloads>;
   outbox: NotificationOutbox;
   sendNotice: NoticeSender;
   today(): string;
   users: User[];
 }
 
-export const jobs = defineJobs<JobsCtx>({
+export const jobs = defineJobs({
   jobs: {
-    queueOverdueNotices: async (ctx) => {
-      const queued = planOverdueNotices(
-        ctx.outbox,
-        ctx.circulation,
-        ctx.books,
-        ctx.users,
-        ctx.today(),
-      );
-      for (const notice of queued) {
-        await ctx.jobQueue.enqueue("sendOverdueNotice", { noticeId: notice.id }, { id: notice.id });
-      }
+    queueOverdueNotices: {
+      handler: async (ctx: JobsCtx) => {
+        const queued = planOverdueNotices(
+          ctx.outbox,
+          ctx.circulation,
+          ctx.books,
+          ctx.users,
+          ctx.today(),
+        );
+        for (const notice of queued) {
+          await ctx.jobQueue.enqueue(
+            "sendOverdueNotice",
+            { noticeId: notice.id },
+            { id: notice.id },
+          );
+        }
+      },
+      payload: v.null(),
     },
     sendOverdueNotice: {
-      handler: async (ctx, payload: { noticeId: string }) => {
-        if (typeof payload?.noticeId !== "string" || payload.noticeId === "") {
-          throw new Error("sendOverdueNotice payload must carry a noticeId");
-        }
+      handler: async (ctx: JobsCtx, payload) => {
         await deliverOverdueNotice(
           ctx.outbox,
           ctx.circulation,
@@ -48,8 +60,9 @@ export const jobs = defineJobs<JobsCtx>({
         );
       },
       maxAttempts: 3,
+      payload: sendOverdueNoticePayload,
       retryDelayMs: 500,
     },
   },
-  schedules: [{ cron: OVERDUE_NOTICES_CRON, job: "queueOverdueNotices" }],
+  schedules: [{ cron: OVERDUE_NOTICES_CRON, job: "queueOverdueNotices", payload: null }],
 });

@@ -23,7 +23,7 @@ export function jobFailureTransition(
   outcome: { errorName: string; maxAttempts: number; now: number; retryDelayMs: number },
 ): JobFailureTransition {
   if (job.attempt < outcome.maxAttempts) {
-    const delay = outcome.retryDelayMs * 2 ** (job.attempt - 1);
+    const delay = Math.min(outcome.retryDelayMs * 2 ** (job.attempt - 1), 2_147_483_647);
     return { job: { ...job, attempt: job.attempt + 1, runAt: outcome.now + delay }, kind: "retry" };
   }
   return {

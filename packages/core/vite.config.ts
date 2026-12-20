@@ -39,7 +39,14 @@ export default defineConfig({
     },
     {
       // Queue processing is fire-and-forget by contract, the runner reports failures to the process log when no handler is declared, and the job run signature carries ctx, name, payload, and metadata.
-      files: ["src/jobs.ts", "src/jobs-node.ts", "src/cron.ts"],
+      files: [
+        "src/jobs.ts",
+        "src/jobs-node.ts",
+        "src/jobs-cloudflare.ts",
+        "src/job-payload.ts",
+        "src/job-queue.ts",
+        "src/cron.ts",
+      ],
       rules: {
         "no-void": "off",
         "no-console": "off",

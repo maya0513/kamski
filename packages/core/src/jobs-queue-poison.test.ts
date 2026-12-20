@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vite-plus/test";
+import { v } from "@kamski-js/validation";
 import { defineJobs } from "./jobs.ts";
 import { handleQueueBatch, type QueueMessageLike } from "./jobs-cloudflare.ts";
 
 describe("queue poison messages", () => {
   it("acks deterministic message defects at once and reports each one", async () => {
     const ran: string[] = [],
-      jobs = defineJobs<{ ran: string[] }>({
+      jobs = defineJobs({
         jobs: {
-          greet: (ctx) => {
-            ctx.ran.push("greet");
+          greet: {
+            handler: (ctx: { ran: string[] }) => {
+              ctx.ran.push("greet");
+            },
+            payload: v.null(),
           },
         },
       }),
@@ -28,6 +32,9 @@ describe("queue poison messages", () => {
           message({ id: 42, name: "greet", payload: null }),
           message({ name: 42, payload: null }),
           message(null),
+          message({ name: "greet", payload: null, extra: 1 }),
+          message({ id: "", name: "greet", payload: null }),
+          message({ name: "greet", payload: { wrong: true } }),
         ],
         queue: "jobs",
       },
@@ -35,26 +42,31 @@ describe("queue poison messages", () => {
       jobs,
       onError: (error, body) => errors.push({ body, error }),
     });
-    expect(events).toEqual(["ack", "ack", "ack", "ack", "ack"]);
+    expect(events).toEqual(["ack", "ack", "ack", "ack", "ack", "ack", "ack", "ack"]);
     expect(ran).toEqual([]);
-    expect(errors).toHaveLength(5);
-    for (const { error } of errors) {
+    expect(errors).toHaveLength(8);
+    const messages = errors.map(({ error }) => (error as Error).message).join("\n");
+    expect(messages).toContain(
+      "queue message does not name a declared job: declared jobs are greet",
+    );
+    expect(messages).toContain('queue message has an unknown field "extra"');
+    expect(messages).toContain("queue message id must be a non-empty string");
+    expect(messages).toContain("does not match its declared schema");
+    for (const { error } of errors.slice(0, 5)) {
       expect(error).toBeInstanceOf(TypeError);
-      expect((error as Error).message).toContain(
-        "queue message does not name a declared job: declared jobs are greet",
-      );
     }
     expect(errors.map(({ body }) => body)).toContain("garbage");
   });
 
   it("retries handler failures until maxAttempts even when the error looks deterministic", async () => {
-    const jobs = defineJobs<Record<string, never>>({
+    const jobs = defineJobs({
         jobs: {
           hopeless: {
             handler: () => {
               throw new TypeError("always");
             },
             maxAttempts: 3,
+            payload: v.null(),
             retryDelayMs: 1000,
           },
         },

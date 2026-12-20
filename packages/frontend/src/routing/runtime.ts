@@ -2,7 +2,7 @@ import type { KamskiConfig } from "../config.ts";
 import type {
   DispatchHooks,
   HealthDeclaration,
-  JobsDeclaration,
+  AnyJobsDeclaration,
   Lifecycle,
   SocketTransport,
   SocketUpgradeResult,
@@ -52,7 +52,7 @@ export interface RuntimeEntry {
   hooks?: DispatchHooks | null;
   health?: HealthDeclaration<never> | null;
   lifecycle?: Lifecycle | null;
-  jobs?: JobsDeclaration<never> | null;
+  jobs?: AnyJobsDeclaration<never> | null;
   endpointList?: readonly { path: string }[];
 }
 

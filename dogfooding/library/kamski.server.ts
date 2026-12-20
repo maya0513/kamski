@@ -15,12 +15,12 @@ import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts
 
 import { pageCacheStore } from "./server/page-cache-store.ts";
 import { bindJobEnv, createJobQueue } from "./server/job-queue.ts";
-import { jobs } from "./server/jobs.ts";
+import { jobs, type LibraryJobPayloads } from "./server/jobs.ts";
 
 export interface AppCtx {
   books: Book[];
   circulation: CirculationState;
-  jobQueue: JobQueue;
+  jobQueue: JobQueue<LibraryJobPayloads>;
   outbox: NotificationOutbox;
   rateLimitStore: RateLimitStore;
   sendNotice(message: NoticeMessage): Promise<void>;

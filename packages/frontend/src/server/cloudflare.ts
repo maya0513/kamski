@@ -150,7 +150,7 @@ export function createWorker(app: WorkerApp): Worker {
         "this worker received a background trigger but the server declaration has no jobs: declare defineJobs in defineServer({ jobs })",
       );
     }
-    return jobs;
+    return jobs as JobsDeclaration<never>;
   };
   const ctxOf = async (): Promise<never> => {
     if (app.entry.getCtx === undefined) {

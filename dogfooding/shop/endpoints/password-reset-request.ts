@@ -25,7 +25,7 @@ export default defineEndpoint(
       {
         db: ctx.db,
         enqueueMailDrain: async () => {
-          await ctx.jobQueue.enqueue("deliverMail");
+          await ctx.jobQueue.enqueue("deliverMail", null);
         },
         site: ctx.site,
         users: ctx.users,

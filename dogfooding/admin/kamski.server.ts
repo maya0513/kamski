@@ -24,7 +24,7 @@ import { bindSessionEnv, bindSessionUsers, sessions, type SessionData } from "./
 
 import { pageCacheStore } from "./server/page-cache-store.ts";
 import { bindJobEnv, createJobQueue } from "./server/job-queue.ts";
-import { jobs, type StatsSnapshot } from "./server/jobs.ts";
+import { jobs, type AdminJobPayloads, type StatsSnapshot } from "./server/jobs.ts";
 import type { StoredPasskey } from "./server/auth-skeleton.ts";
 import { createMockOAuthState, type MockOAuthState } from "./server/mock-oauth-provider.ts";
 
@@ -40,7 +40,7 @@ export interface AppCtx {
   env: AppEnv;
   rateLimitStore: RateLimitStore;
   hookStats: HookStats;
-  jobQueue: JobQueue;
+  jobQueue: JobQueue<AdminJobPayloads>;
   mockOAuth: MockOAuthState;
   passkeys: Map<string, StoredPasskey>;
   statsSnapshot: { value: StatsSnapshot | null };

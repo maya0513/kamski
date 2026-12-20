@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createMemoryJobQueue } from "@kamski-js/backend";
+import { createMemoryJobQueue, MEMORY_JOB_DELAY_POLICY } from "@kamski-js/backend";
 import config from "../kamski.config.ts";
 import { returnLoan, type Loan } from "../server/circulation.ts";
 import { jobs, OVERDUE_NOTICES_CRON } from "../server/jobs.ts";
@@ -220,7 +220,9 @@ describe("overdue notice delivery", () => {
 describe("overdue notice jobs", () => {
   it("declares a daily schedule matching the Cloudflare crons and a retry policy", () => {
     expect(jobs.names).toEqual(["queueOverdueNotices", "sendOverdueNotice"]);
-    expect(jobs.schedules).toEqual([{ cron: "0 9 * * *", job: "queueOverdueNotices" }]);
+    expect(jobs.schedules).toEqual([
+      { cron: "0 9 * * *", job: "queueOverdueNotices", payload: null },
+    ]);
     expect(config.cloudflare?.crons).toEqual([OVERDUE_NOTICES_CRON]);
     expect(config.cloudflare?.queueBindings).toEqual(["JOBS"]);
     expect(jobs.maxAttempts("sendOverdueNotice")).toBe(3);
@@ -229,13 +231,13 @@ describe("overdue notice jobs", () => {
 
   it("queues and delivers through the ctx job queue, once across reruns", async () => {
     const app = makeApp();
-    await jobs.run(app.ctx, "queueOverdueNotices", undefined, {
+    await jobs.run(app.ctx, "queueOverdueNotices", null, {
       scheduledAt: new Date("2026-12-13T09:00:00Z"),
     });
     await waitForStatus(app, "sent");
     expect(app.ctx.sentMessages).toHaveLength(1);
     expect(app.ctx.sentMessages[0]?.to).toBe("mina@library.example");
-    await jobs.run(app.ctx, "queueOverdueNotices", undefined);
+    await jobs.run(app.ctx, "queueOverdueNotices", null);
     expect(app.ctx.outbox.entries).toHaveLength(1);
     expect(app.ctx.sentMessages).toHaveLength(1);
     expect(onlyNotice(app).attempts).toBe(1);
@@ -251,7 +253,7 @@ describe("overdue notice jobs", () => {
       }
       app.ctx.sentMessages.push(message);
     };
-    await app.ctx.jobQueue.enqueue("queueOverdueNotices");
+    await app.ctx.jobQueue.enqueue("queueOverdueNotices", null);
     await waitForStatus(app, "sent");
     expect(calls).toBe(2);
     expect(onlyNotice(app).attempts).toBe(2);
@@ -265,7 +267,7 @@ describe("overdue notice jobs", () => {
     app.ctx.sendNotice = async () => {
       throw new Error("mailbox unavailable");
     };
-    await jobs.run(app.ctx, "queueOverdueNotices", undefined);
+    await jobs.run(app.ctx, "queueOverdueNotices", null);
     await queue.drain();
     const notice = onlyNotice(app);
     expect(notice.status).toBe("failed");
@@ -282,7 +284,7 @@ describe("overdue notice jobs", () => {
     app.ctx.sendNotice = async (message) => {
       app.ctx.sentMessages.push(message);
     };
-    await jobs.run(app.ctx, "queueOverdueNotices", undefined);
+    await jobs.run(app.ctx, "queueOverdueNotices", null);
     await queue.drain();
     expect(notice.status).toBe("sent");
     expect(notice.attempts).toBe(4);
@@ -293,27 +295,28 @@ describe("overdue notice jobs", () => {
   it("keeps the pending notice when enqueueing fails", async () => {
     const app = makeApp();
     app.ctx.jobQueue = {
+      delayPolicy: MEMORY_JOB_DELAY_POLICY,
       enqueue: async () => {
         throw new Error("queue unavailable");
       },
     };
-    await expect(jobs.run(app.ctx, "queueOverdueNotices", undefined)).rejects.toThrow(
+    await expect(jobs.run(app.ctx, "queueOverdueNotices", null)).rejects.toThrow(
       "queue unavailable",
     );
     expect(onlyNotice(app).status).toBe("pending");
     expect(onlyNotice(app).attempts).toBe(0);
   });
 
-  it("rejects delivery payloads without a noticeId", async () => {
+  it("rejects delivery payloads that do not match the declared schema", async () => {
     const app = makeApp();
-    await expect(jobs.run(app.ctx, "sendOverdueNotice", {})).rejects.toThrow(
-      "sendOverdueNotice payload must carry a noticeId",
+    await expect(jobs.run(app.ctx, "sendOverdueNotice", {} as never)).rejects.toThrow(
+      "does not match its declared schema",
     );
-    await expect(jobs.run(app.ctx, "sendOverdueNotice", null)).rejects.toThrow(
-      "sendOverdueNotice payload must carry a noticeId",
+    await expect(jobs.run(app.ctx, "sendOverdueNotice", null as never)).rejects.toThrow(
+      "does not match its declared schema",
     );
     await expect(jobs.run(app.ctx, "sendOverdueNotice", { noticeId: "" })).rejects.toThrow(
-      "sendOverdueNotice payload must carry a noticeId",
+      "does not match its declared schema",
     );
   });
 });

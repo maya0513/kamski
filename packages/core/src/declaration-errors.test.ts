@@ -4,6 +4,7 @@ import {
   expectTypeError,
 } from "../../../scripts/test-helpers/declaration-errors.ts";
 import { defineHealth, defineJobs, defineSecret, safeReturnPath, withReturnPath } from "./index.ts";
+import { v } from "@kamski-js/validation";
 import { createMemoryJobQueue } from "./jobs.ts";
 
 describe("declaration error kinds", () => {
@@ -23,8 +24,8 @@ describe("declaration error kinds", () => {
     expectPlainError(() => defineJobs({ jobs: {} }));
     expectTypeError(() =>
       defineJobs({
-        jobs: { greet: () => {} },
-        schedules: [{ cron: "0 * * * *", job: 42 as never }],
+        jobs: { greet: { handler: () => {}, payload: v.null() } },
+        schedules: [{ cron: "0 * * * *", job: 42 as never, payload: null }],
       }),
     );
     expectTypeError(() => defineHealth({ livenessPath: 42 as never }));
@@ -35,7 +36,7 @@ describe("declaration error kinds", () => {
   });
 
   it("raises TypeError for a non-string enqueue id", async () => {
-    const jobs = defineJobs({ jobs: { greet: () => {} } });
+    const jobs = defineJobs({ jobs: { greet: { handler: () => {}, payload: v.null() } } });
     const queue = createMemoryJobQueue({ ctx: () => null, jobs });
     await queue.enqueue("greet", null, { id: 42 as never }).then(
       () => {

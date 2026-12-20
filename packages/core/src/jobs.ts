@@ -1,5 +1,13 @@
+import type { Schema } from "@kamski-js/validation";
 import { assertPositiveInteger } from "./assert.ts";
 import { assertCronExpression } from "./cron.ts";
+import {
+  assertJobMessageSize,
+  assertPayloadSchema,
+  isJobPayloadError,
+  validateJobPayload,
+  type PreparedJobPayload,
+} from "./job-payload.ts";
 import {
   jobFailureTransition,
   jobQueueAccepts,
@@ -7,7 +15,22 @@ import {
   type DeadLetter,
   type PendingJob,
 } from "./job-transitions.ts";
+import {
+  MEMORY_JOB_DELAY_POLICY,
+  resolveEnqueueOptions,
+  type EnqueueResult,
+  type JobQueue,
+} from "./job-queue.ts";
 import { isRecord } from "./record.ts";
+
+export {
+  CLOUDFLARE_JOB_DELAY_POLICY,
+  MEMORY_JOB_DELAY_POLICY,
+  type EnqueueOptions,
+  type EnqueueResult,
+  type JobDelayPolicy,
+  type JobQueue,
+} from "./job-queue.ts";
 
 export {
   jobFailureTransition,
@@ -17,6 +40,7 @@ export {
   type JobFailureTransition,
   type PendingJob,
 } from "./job-transitions.ts";
+export { isJobPayloadError, MAX_JOB_MESSAGE_BYTES, type JobPayloadError } from "./job-payload.ts";
 
 export interface JobContext {
   attempt: number;
@@ -31,35 +55,56 @@ export type JobHandler<Ctx, Payload> = (
   job: JobContext,
 ) => Promise<void> | void;
 
-export interface JobOptions<Ctx, Payload> {
+export interface JobDefinition<Ctx, Payload> {
   handler: JobHandler<Ctx, Payload>;
   maxAttempts?: number;
+  payload: Schema<Payload>;
   retryDelayMs?: number;
 }
 
-export type JobDefinition<Ctx> = JobHandler<Ctx, never> | JobOptions<Ctx, never>;
+export type JobDefinitions<Ctx, Payloads extends Record<string, unknown>> = {
+  [Name in keyof Payloads]: JobDefinition<Ctx, Payloads[Name]>;
+};
 
-export interface JobSchedule {
-  cron: string;
-  job: string;
-  payload?: unknown;
-}
+export type JobSchedule<Payloads extends Record<string, unknown> = Record<string, unknown>> = {
+  [Name in Extract<keyof Payloads, string>]: { cron: string; job: Name; payload: Payloads[Name] };
+}[Extract<keyof Payloads, string>];
 
-export interface JobsOptions<Ctx> {
-  jobs: Record<string, JobDefinition<Ctx>>;
-  schedules?: readonly JobSchedule[];
+export interface JobsOptions<Ctx, Payloads extends Record<string, unknown>> {
+  jobs: JobDefinitions<Ctx, Payloads>;
+  schedules?: readonly JobSchedule<Payloads>[];
 }
 
 interface ResolvedJob<Ctx> {
   handler: JobHandler<Ctx, never>;
   maxAttempts: number;
+  payload: Schema<unknown>;
   retryDelayMs: number;
 }
 
-export interface JobsDeclaration<Ctx> {
+export interface JobsDeclaration<
+  Ctx,
+  Payloads extends Record<string, unknown> = Record<string, unknown>,
+> {
   has(name: string): boolean;
   maxAttempts(name: string): number;
   names: readonly string[];
+  preparePayload(name: string, payload: unknown): PreparedJobPayload;
+  retryDelayMs(name: string): number;
+  run<Name extends keyof Payloads>(
+    ctx: Ctx,
+    name: Name,
+    payload: Payloads[Name],
+    meta?: { attempt?: number; id?: string; scheduledAt?: Date | null },
+  ): Promise<void>;
+  schedules: readonly JobSchedule<Payloads>[];
+}
+
+export interface AnyJobsDeclaration<Ctx> {
+  has(name: string): boolean;
+  maxAttempts(name: string): number;
+  names: readonly string[];
+  preparePayload(name: string, payload: unknown): PreparedJobPayload;
   retryDelayMs(name: string): number;
   run(
     ctx: Ctx,
@@ -67,7 +112,7 @@ export interface JobsDeclaration<Ctx> {
     payload: unknown,
     meta?: { attempt?: number; id?: string; scheduledAt?: Date | null },
   ): Promise<void>;
-  schedules: readonly JobSchedule[];
+  schedules: readonly { cron: string; job: string; payload: unknown }[];
 }
 
 const JOB_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,127}$/u;
@@ -86,16 +131,23 @@ function assertKnownKeys(
   }
 }
 
-function resolveJob<Ctx>(name: string, definition: JobDefinition<Ctx>): ResolvedJob<Ctx> {
-  if (typeof definition === "function") {
-    return { handler: definition, maxAttempts: 3, retryDelayMs: 1000 };
+function resolveJob<Ctx>(name: string, definition: unknown): ResolvedJob<Ctx> {
+  if (!isRecord(definition)) {
+    throw new TypeError(
+      `job "${name}" must declare { payload, handler }: a bare handler has no payload schema to validate against`,
+    );
   }
-  if (!isRecord(definition) || typeof definition.handler !== "function") {
-    throw new TypeError(`job "${name}" must be a handler function or { handler, ... }`);
+  assertKnownKeys(
+    definition,
+    ["handler", "maxAttempts", "payload", "retryDelayMs"],
+    `job "${name}"`,
+  );
+  const payload = assertPayloadSchema(name, definition.payload);
+  if (typeof definition.handler !== "function") {
+    throw new TypeError(`job "${name}" handler must be a function`);
   }
-  assertKnownKeys(definition, ["handler", "maxAttempts", "retryDelayMs"], `job "${name}"`);
-  const maxAttempts = definition.maxAttempts ?? 3,
-    retryDelayMs = definition.retryDelayMs ?? 1000;
+  const maxAttempts = (definition.maxAttempts ?? 3) as number,
+    retryDelayMs = (definition.retryDelayMs ?? 1000) as number;
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 100) {
     throw new Error(`job "${name}" maxAttempts must be an integer from 1 to 100`);
   }
@@ -103,13 +155,16 @@ function resolveJob<Ctx>(name: string, definition: JobDefinition<Ctx>): Resolved
     throw new Error(`job "${name}" retryDelayMs must be an integer from 0 to 3600000`);
   }
   return {
-    handler: definition.handler,
+    handler: definition.handler as JobHandler<Ctx, never>,
     maxAttempts,
+    payload,
     retryDelayMs,
   };
 }
 
-export function defineJobs<Ctx>(options: JobsOptions<Ctx>): JobsDeclaration<Ctx> {
+export function defineJobs<Ctx, Payloads extends Record<string, unknown>>(
+  options: JobsOptions<Ctx, Payloads>,
+): JobsDeclaration<Ctx, Payloads> {
   if (!isRecord(options)) {
     throw new TypeError("defineJobs options must be an object");
   }
@@ -129,7 +184,16 @@ export function defineJobs<Ctx>(options: JobsOptions<Ctx>): JobsDeclaration<Ctx>
     }
     resolved.set(name, resolveJob(name, definition));
   }
-  const schedules: JobSchedule[] = [];
+  const jobOf = (name: string): ResolvedJob<Ctx> => {
+    const job = resolved.get(name);
+    if (job === undefined) {
+      throw new Error(
+        `unknown job ${JSON.stringify(name)}: declared jobs are ${[...resolved.keys()].join(", ")}`,
+      );
+    }
+    return job;
+  };
+  const schedules: JobSchedule<Payloads>[] = [];
   for (const schedule of options.schedules ?? []) {
     if (!isRecord(schedule)) {
       throw new TypeError("job schedule must be an object");
@@ -140,39 +204,36 @@ export function defineJobs<Ctx>(options: JobsOptions<Ctx>): JobsDeclaration<Ctx>
         `job schedule names an undeclared job ${JSON.stringify(schedule.job)}: declared jobs are ${[...resolved.keys()].join(", ")}`,
       );
     }
-    if (!resolved.has(schedule.job)) {
+    const job = resolved.get(schedule.job);
+    if (job === undefined) {
       throw new Error(
         `job schedule names an undeclared job ${JSON.stringify(schedule.job)}: declared jobs are ${[...resolved.keys()].join(", ")}`,
       );
     }
+    const prepared = validateJobPayload(schedule.job, job.payload, schedule.payload);
     schedules.push(
       Object.freeze({
         cron: assertCronExpression(schedule.cron),
         job: schedule.job,
-        ...(schedule.payload === undefined ? {} : { payload: schedule.payload }),
-      }),
+        payload: prepared.payload,
+      }) as JobSchedule<Payloads>,
     );
   }
-  const jobOf = (name: string): ResolvedJob<Ctx> => {
-    const job = resolved.get(name);
-    if (job === undefined) {
-      throw new Error(
-        `unknown job ${JSON.stringify(name)}: declared jobs are ${[...resolved.keys()].join(", ")}`,
-      );
-    }
-    return job;
-  };
-  const declaration: JobsDeclaration<Ctx> = {
+  const declaration: JobsDeclaration<Ctx, Payloads> = {
     has: (name: string): boolean => resolved.has(name),
     maxAttempts: (name: string): number => jobOf(name).maxAttempts,
     names: Object.freeze([...resolved.keys()]),
+    preparePayload: (name: string, payload: unknown): PreparedJobPayload =>
+      validateJobPayload(name, jobOf(name).payload, payload),
     retryDelayMs: (name: string): number => jobOf(name).retryDelayMs,
     async run(ctx, name, payload, meta = {}): Promise<void> {
-      const job = jobOf(name);
-      await job.handler(ctx, payload as never, {
+      const jobName = name as string,
+        job = jobOf(jobName),
+        prepared = validateJobPayload(jobName, job.payload, payload);
+      await job.handler(ctx, prepared.payload as never, {
         attempt: meta.attempt ?? 1,
         id: meta.id ?? crypto.randomUUID(),
-        name,
+        name: jobName,
         scheduledAt: meta.scheduledAt ?? null,
       });
     },
@@ -187,7 +248,8 @@ export function assertJobsDeclaration(value: unknown): JobsDeclaration<never> {
     !Array.isArray(value.names) ||
     !Array.isArray(value.schedules) ||
     typeof value.run !== "function" ||
-    typeof value.has !== "function"
+    typeof value.has !== "function" ||
+    typeof value.preparePayload !== "function"
   ) {
     throw new TypeError(
       "kamski server declaration jobs must be the result of defineJobs({ jobs, schedules })",
@@ -196,41 +258,20 @@ export function assertJobsDeclaration(value: unknown): JobsDeclaration<never> {
   return value as unknown as JobsDeclaration<never>;
 }
 
-export interface EnqueueOptions {
-  delayMs?: number;
-  id?: string;
-}
-
-export interface JobQueue {
-  enqueue(name: string, payload?: unknown, options?: EnqueueOptions): Promise<{ id: string }>;
-}
-
-export function assertEnqueueOptions(options: EnqueueOptions): { delayMs: number; id: string } {
-  const delayMs = options.delayMs ?? 0;
-  if (!Number.isInteger(delayMs) || delayMs < 0) {
-    throw new Error("enqueue delayMs must be a non-negative integer");
-  }
-  if (options.id !== undefined && typeof options.id !== "string") {
-    throw new TypeError("enqueue id must be a non-empty string");
-  }
-  if (options.id === "") {
-    throw new Error("enqueue id must be a non-empty string");
-  }
-  return { delayMs, id: options.id ?? crypto.randomUUID() };
-}
-
-export interface MemoryJobQueue extends JobQueue {
+export interface MemoryJobQueue<
+  Payloads extends Record<string, unknown> = Record<string, unknown>,
+> extends JobQueue<Payloads> {
   deadLetters(): readonly DeadLetter[];
   drain(): Promise<void>;
   pendingCount(): number;
 }
 
-export function createMemoryJobQueue<Ctx>(options: {
+export function createMemoryJobQueue<Ctx, Payloads extends Record<string, unknown>>(options: {
   concurrency?: number;
   ctx(): Ctx | Promise<Ctx>;
-  jobs: JobsDeclaration<Ctx>;
+  jobs: JobsDeclaration<Ctx, Payloads>;
   maxPending?: number;
-}): MemoryJobQueue {
+}): MemoryJobQueue<Payloads> {
   const concurrency = options.concurrency ?? 1,
     maxPending = options.maxPending ?? 10_000;
   if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 100) {
@@ -253,21 +294,31 @@ export function createMemoryJobQueue<Ctx>(options: {
 
   const processJob = async (job: PendingJob): Promise<void> => {
     try {
-      await options.jobs.run(await options.ctx(), job.name, job.payload, {
+      await options.jobs.run(await options.ctx(), job.name, job.payload as never, {
         attempt: job.attempt,
         id: job.id,
       });
     } catch (error) {
-      const transition = jobFailureTransition(job, {
-        errorName: error instanceof Error ? error.name : "UnknownError",
-        maxAttempts: options.jobs.maxAttempts(job.name),
-        now: Date.now(),
-        retryDelayMs: options.jobs.retryDelayMs(job.name),
-      });
-      if (transition.kind === "retry") {
-        pending.push(transition.job);
+      if (isJobPayloadError(error)) {
+        dead.push({
+          attempts: job.attempt,
+          errorName: error.name,
+          id: job.id,
+          name: job.name,
+          payload: job.payload,
+        });
       } else {
-        dead.push(transition.letter);
+        const transition = jobFailureTransition(job, {
+          errorName: error instanceof Error ? error.name : "UnknownError",
+          maxAttempts: options.jobs.maxAttempts(job.name),
+          now: Date.now(),
+          retryDelayMs: options.jobs.retryDelayMs(job.name),
+        });
+        if (transition.kind === "retry") {
+          pending.push(transition.job);
+        } else {
+          dead.push(transition.letter);
+        }
       }
     } finally {
       active -= 1;
@@ -292,7 +343,8 @@ export function createMemoryJobQueue<Ctx>(options: {
     }
     if (pending.length > 0 && active < concurrency) {
       const nextAt = Math.min(...pending.map((job) => job.runAt));
-      timer = setTimeout(pump, Math.max(0, nextAt - Date.now()));
+      const waitMs = Math.min(Math.max(0, nextAt - Date.now()), 2_147_483_647);
+      timer = setTimeout(pump, waitMs);
       (timer as { unref?(): void }).unref?.();
     }
     notify();
@@ -300,27 +352,32 @@ export function createMemoryJobQueue<Ctx>(options: {
 
   return {
     deadLetters: (): readonly DeadLetter[] => [...dead],
+    delayPolicy: MEMORY_JOB_DELAY_POLICY,
     drain: (): Promise<void> =>
       pending.length > 0 || active > 0
         ? new Promise<void>((resolve) => {
             waiters.push(resolve);
           })
         : Promise.resolve(),
-    enqueue: async (name, payload, enqueueOptions = {}): Promise<{ id: string }> => {
-      if (!options.jobs.has(name)) {
-        throw new Error(
-          `unknown job ${JSON.stringify(name)}: declared jobs are ${options.jobs.names.join(", ")}`,
-        );
-      }
-      const { delayMs, id } = assertEnqueueOptions(enqueueOptions);
+    enqueue: async (name, payload, enqueueOptions = {}): Promise<EnqueueResult> => {
+      const jobName = name as string,
+        prepared = options.jobs.preparePayload(jobName, payload),
+        { delayMs, id } = resolveEnqueueOptions(enqueueOptions, MEMORY_JOB_DELAY_POLICY);
+      assertJobMessageSize(jobName, { id, name: jobName, payload: prepared.payload });
       if (!jobQueueAccepts(pending.length, maxPending)) {
         throw new Error(
           `job queue is full with ${maxPending} pending jobs: enqueue later, or raise maxPending`,
         );
       }
-      pending.push({ attempt: 1, id, name, payload, runAt: Date.now() + delayMs });
+      pending.push({
+        attempt: 1,
+        id,
+        name: jobName,
+        payload: prepared.payload,
+        runAt: Date.now() + delayMs,
+      });
       pump();
-      return { id };
+      return { effectiveDelayMs: delayMs, id };
     },
     pendingCount: (): number => pending.length,
   };

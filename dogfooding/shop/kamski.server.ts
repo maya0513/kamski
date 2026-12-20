@@ -4,7 +4,7 @@ import { type SessionManager } from "@kamski-js/auth";
 import { type JobQueue } from "@kamski-js/backend";
 import { products, users, type Product, type User } from "./server/data.ts";
 import { bindJobEnv, createJobQueue } from "./server/job-queue.ts";
-import { jobs } from "./server/jobs.ts";
+import { jobs, type ShopJobPayloads } from "./server/jobs.ts";
 import { unconfiguredMailSender, type SendMail } from "./server/mail-outbox.ts";
 import { verifyCredentialPassword, verifyPassword } from "./server/passwords.ts";
 import { bindAuthVersionLookup, INITIAL_AUTH_VERSION } from "./server/session-version.ts";
@@ -16,7 +16,7 @@ import { pageCacheStore } from "./server/page-cache-store.ts";
 export interface AppCtx {
   counters: { noticeVisitors: number };
   db: ShopDb;
-  jobQueue: JobQueue;
+  jobQueue: JobQueue<ShopJobPayloads>;
   rateLimitStore: RateLimitStore;
   products: Product[];
   sendMail: SendMail;
