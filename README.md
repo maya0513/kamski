@@ -12,7 +12,7 @@ kamski is pre-1.0 software under active development.
 - **Navigation** — Document loads, HTML swap navigation, and SPA transitions, declared per page.
 - **Endpoints** — Backend APIs declared with validated input and output, explicit authentication, a generated typed client, generated forms, and OpenAPI generation.
 - **Content** — Markdown and data collections with typed references, image optimization, sitemap and RSS generation, and internationalization.
-- **Server features** — Sessions, CSRF protection, rate limiting, page caching, streaming rendering, typed SSE, WebSockets, background jobs, file storage, and observability hooks.
+- **Server features** — Sessions, CSRF protection, password reset, a mail outbox, rate limiting, page caching, streaming rendering, typed SSE, WebSockets, background jobs, file storage, and observability hooks.
 - **Deployment** — A Node.js runtime and generated Cloudflare Workers output, with memory, SQLite, D1, and Workers KV stores.
 
 ## A page
@@ -127,6 +127,73 @@ export function createCtx(_env: unknown, server?: ServerContext): AppCtx {
 `siteOverrideEnv` names one environment variable that overrides `site` for server code when it is set, which is how a preview or staging deployment points its reset links and OAuth redirects at itself. The priority is exactly that: the named variable when set, otherwise the declared `site`. Nothing else is consulted. The sitemap and canonical links keep using the declared `site`, so a preview deployment does not claim to be the canonical origin.
 
 When the backend is used on its own, the same declaration is resolved where the ctx is built: `resolveSite({ site, siteOverrideEnv }, env)` from `@kamski-js/backend` returns the base URL, and `absoluteSiteUrl` joins paths onto it the same way.
+
+## Password reset and the mail outbox
+
+Password reset is a pair of endpoint declarations over two store contracts. The framework owns the invariants; the app owns the user model, the password hashing, the password policy, and the mail copy.
+
+```ts
+// endpoints/password-reset-request.ts
+import { definePasswordResetRequestEndpoint } from "@kamski-js/auth";
+
+export default definePasswordResetRequestEndpoint<AppCtx, User>({
+  afterIssue: async (ctx) => {
+    await ctx.jobQueue.enqueue("deliverMail", null);
+  },
+  findUser: (email, ctx) => ctx.users.find((user) => normalizeEmail(user.email) === normalizeEmail(email)),
+  mail: (user, link) => ({
+    body: `Hello ${user.name}, reset your password: ${link}`,
+    subject: "Reset your password",
+  }),
+  rateLimits: [
+    { limit: 3, store: (ctx) => ctx.rateLimitStore, windowSeconds: 900 },
+    { key: "ip", limit: 10, onMissingIp: "reject", store: (ctx) => ctx.rateLimitStore, windowSeconds: 900 },
+  ],
+  recipient: (user) => user.email,
+  site: (ctx) => ctx.site,
+  store: (ctx) => ctx.passwordReset,
+  ttlMs: 30 * 60 * 1000,
+  userId: (user) => user.id,
+});
+
+// endpoints/password-reset-confirm.ts
+import { definePasswordResetConfirmEndpoint } from "@kamski-js/auth";
+
+export default definePasswordResetConfirmEndpoint<AppCtx>({
+  hashPassword: (password) => hashPassword(password),
+  passwordPolicy: { maxLength: 128, minLength: 8 },
+  rateLimits: [
+    { key: "ip", limit: 10, onMissingIp: "reject", store: (ctx) => ctx.rateLimitStore, windowSeconds: 900 },
+  ],
+  store: (ctx) => ctx.passwordReset,
+});
+```
+
+Both helpers require at least one declared rate limit. The request endpoint counts requests, keyed by the trimmed, lowercased email unless a custom key is declared; the confirm endpoint counts failures, resets the window on success, and never hands the token to a key function. The request endpoint answers `{ ok: true }` for known, unknown, and malformed emails alike, and only a known account produces mail. When `site(ctx)` returns no base URL, every request is refused before the account lookup, so a reset link is never built from the request host. The confirm endpoint answers one `400 { error: "invalid_token" }` for unknown, expired, superseded, and reused tokens. The app declares the password policy as `passwordPolicy`; the framework enforces it in the input schema, so a rejected password does not burn the token. Hashing the new password stays in app code through `hashPassword`.
+
+The store contract names the atomicity it requires. A password reset store declares `atomicity: "transactional"` and provides `issueReplacingPreviousAndEnqueueingMailAtomically` and `redeemClaimingTokenUpdatingPasswordAndEpochAtomically`; a store that cannot make those steps atomic, including a single-process memory store, is rejected instead of being silently weakened. Issuing invalidates every earlier token for the user, records the new token, and inserts the mail into the outbox in one transaction. Redeeming claims the token, invalidates the user's other tokens, writes the new password hash, and increments the credential epoch in one transaction, so exactly one redemption wins and existing sessions see a stale version. Tokens are 32 bytes from the platform CSPRNG, are single-use and expiring, and only their SHA-256 hash is stored. The credential table stays the app's: the store declaration names its table and its user id, password hash, and epoch columns, plus the epoch a credential starts at before its first reset.
+
+The mail outbox is the same contract without the reset. `insertIfAbsent` records a message under a caller-chosen idempotency key, and inserting the same key again returns the existing entry instead of a second copy. Inserting the outbox row in the same transaction as the business update that caused the mail is the point of the pattern: either both commit or neither does, and a relay delivers the mail afterwards. A store declares `atomicity: "transactional"` or `"single-process"`; the memory store is the single-process one, and a store that cannot claim atomically is rejected.
+
+Delivery is a relay over a declared policy:
+
+```ts
+import { defineMailOutboxPolicy, relayMailOutbox } from "@kamski-js/stores";
+
+export const mailOutboxPolicy = defineMailOutboxPolicy({
+  backoffBaseMs: 60_000,
+  backoffMaxMs: 3_600_000,
+  bodyRetention: "clear-on-terminal",
+  leaseMs: 60_000,
+  maxAttempts: 5,
+});
+
+await relayMailOutbox(ctx.mailOutbox, ctx.sendMail, mailOutboxPolicy);
+```
+
+The relay claims due entries under a lease, so two relays do not send the same entry while a lease is live, and only the lease holder can record the outcome. A failed attempt waits `backoffBaseMs` doubled per attempt, capped at `backoffMaxMs`, and the entry becomes a dead letter when the attempt budget is spent; a dead letter can be requeued under the same idempotency key while its body is still stored. The sender receives the idempotency key with the message, because delivery is at-least-once: a lease can expire during a slow send, or a process can die after sending and before recording it, and the relay will send again. Pass the key to the mail provider when it can deduplicate. `bodyRetention` declares what happens to the stored body: `"clear-on-terminal"` clears it when the entry is sent, dead, or cancelled, `"clear-on-sent"` keeps it on dead letters and cancellations for inspection, and `"retain"` keeps it always. Mail carrying a secret, such as a reset link, declares `"clear-on-terminal"`. A relay guard can cancel a claimed entry instead of sending it, for mail that a later change has superseded.
+
+SQLite and D1 implementations ship in `@kamski-js/stores/sqlite` and `@kamski-js/stores/d1` as `createSqliteMailOutboxStore`, `createSqlitePasswordResetStore`, `createD1MailOutboxStore`, and `createD1PasswordResetStore`. The SQLite stores take a `path` or a shared `driver` from `createSqliteDriver`, so the outbox, the reset tokens, and the app's credential table can live in one database file and one transaction. On D1 each atomic operation is one `batch`, which D1 runs as a single transaction across isolates. The framework tables are `kamski_mail_outbox` and `kamski_password_reset_tokens`, created when absent.
 
 ## Background jobs
 
@@ -266,11 +333,11 @@ The [`dogfooding/`](dogfooding/) directory contains working sample applications:
 | `@kamski-js/cli` | The `kamski` command, new-app creation, build, and development server |
 | `@kamski-js/frontend` | Pages, islands, navigation, rendering, and the generated client |
 | `@kamski-js/backend` | Endpoint declarations, request handling, SSE, WebSockets, and OpenAPI |
-| `@kamski-js/auth` | Sessions, CSRF protection, and authentication |
+| `@kamski-js/auth` | Sessions, CSRF protection, password reset endpoints, and authentication |
 | `@kamski-js/content` | Content collections and search |
 | `@kamski-js/i18n` | Locales, messages, and formatting |
 | `@kamski-js/images` | Image conversion and responsive image generation |
-| `@kamski-js/stores` | Session, page-cache, rate-limit, and object stores |
+| `@kamski-js/stores` | Session, page-cache, rate-limit, mail outbox, password reset, and object stores |
 | `@kamski-js/validation` | Schema declaration and validation |
 | `@kamski-js/core` | Shared runtime code |
 

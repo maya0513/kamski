@@ -12,7 +12,7 @@ kamski は開発中の pre-1.0 ソフトウェアです。
 - **遷移** — 通常のドキュメント遷移、HTML の差し替え遷移、SPA 遷移をページごとに宣言します。
 - **エンドポイント** — 検証される入力と出力、明示的な認証、生成される型付きクライアントとフォーム、OpenAPI 生成を備えたバックエンド API を宣言します。
 - **コンテンツ** — 型付き参照を持つ Markdown とデータのコレクション、画像最適化、サイトマップと RSS の生成、国際化に対応します。
-- **サーバー機能** — セッション、CSRF 対策、レート制限、ページキャッシュ、ストリーミング描画、型付き SSE、WebSocket、バックグラウンドジョブ、ファイルストレージ、ログやメトリクスのためのフックを用意します。
+- **サーバー機能** — セッション、CSRF 対策、パスワード再設定、メール outbox、レート制限、ページキャッシュ、ストリーミング描画、型付き SSE、WebSocket、バックグラウンドジョブ、ファイルストレージ、ログやメトリクスのためのフックを用意します。
 - **デプロイ** — Node.js ランタイムと、生成される Cloudflare Workers 向け出力に対応します。ストアにはメモリ、SQLite、D1、Workers KV を使えます。
 
 ## ページ
@@ -127,6 +127,73 @@ export function createCtx(_env: unknown, server?: ServerContext): AppCtx {
 `siteOverrideEnv` は、設定されているときにサーバー側コード向けに `site` を上書きする環境変数を1つ名指しします。プレビューやステージングのデプロイが、再設定リンクや OAuth のリダイレクト先を自分自身に向けるための仕組みです。優先順位はそのとおりで、名指しされた変数が設定されていればその値、なければ宣言された `site` です。それ以外は参照しません。サイトマップと canonical リンクは宣言された `site` を使い続けるので、プレビューのデプロイが canonical なオリジンであるとは主張しません。
 
 バックエンドを単独で使う場合は、同じ宣言を ctx を組み立てる場所で解決します。`@kamski-js/backend` の `resolveSite({ site, siteOverrideEnv }, env)` が基底URLを返し、`absoluteSiteUrl` が同じ規則でパスを結合します。
+
+## パスワード再設定とメール outbox
+
+パスワード再設定は、2つの store 契約の上に立つ一対のエンドポイント宣言です。フレームワークが不変条件を持ち、ユーザーモデル、パスワードのハッシュ化、パスワードポリシー、メールの文面はアプリが持ちます。
+
+```ts
+// endpoints/password-reset-request.ts
+import { definePasswordResetRequestEndpoint } from "@kamski-js/auth";
+
+export default definePasswordResetRequestEndpoint<AppCtx, User>({
+  afterIssue: async (ctx) => {
+    await ctx.jobQueue.enqueue("deliverMail", null);
+  },
+  findUser: (email, ctx) => ctx.users.find((user) => normalizeEmail(user.email) === normalizeEmail(email)),
+  mail: (user, link) => ({
+    body: `Hello ${user.name}, reset your password: ${link}`,
+    subject: "Reset your password",
+  }),
+  rateLimits: [
+    { limit: 3, store: (ctx) => ctx.rateLimitStore, windowSeconds: 900 },
+    { key: "ip", limit: 10, onMissingIp: "reject", store: (ctx) => ctx.rateLimitStore, windowSeconds: 900 },
+  ],
+  recipient: (user) => user.email,
+  site: (ctx) => ctx.site,
+  store: (ctx) => ctx.passwordReset,
+  ttlMs: 30 * 60 * 1000,
+  userId: (user) => user.id,
+});
+
+// endpoints/password-reset-confirm.ts
+import { definePasswordResetConfirmEndpoint } from "@kamski-js/auth";
+
+export default definePasswordResetConfirmEndpoint<AppCtx>({
+  hashPassword: (password) => hashPassword(password),
+  passwordPolicy: { maxLength: 128, minLength: 8 },
+  rateLimits: [
+    { key: "ip", limit: 10, onMissingIp: "reject", store: (ctx) => ctx.rateLimitStore, windowSeconds: 900 },
+  ],
+  store: (ctx) => ctx.passwordReset,
+});
+```
+
+どちらのヘルパーも、宣言されたレート制限を少なくとも1つ必須とします。リクエスト側はリクエスト数を数え、キーはカスタムキーが宣言されていなければ trim して小文字化したメールアドレスです。確認側は失敗数を数え、成功でウィンドウをリセットし、トークンをキー関数に渡すことはありません。リクエスト側は既知・未知・不正な形式のメールアドレスのいずれにも `{ ok: true }` と答え、メールが作られるのは既知のアカウントだけです。`site(ctx)` が基底URLを返さない場合、すべてのリクエストはアカウント検索の前に拒否されるので、再設定リンクがリクエストの Host から組み立てられることはありません。確認側は未知・期限切れ・置き換え済み・再利用のトークンのいずれにも同じ `400 { error: "invalid_token" }` を返します。パスワードポリシーはアプリが `passwordPolicy` として宣言し、フレームワークが入力スキーマで強制するので、拒否されたパスワードでトークンが消費されることはありません。新しいパスワードのハッシュ化は `hashPassword` を通じてアプリ側に残ります。
+
+store 契約は、要求する原子性を名前で明示します。パスワード再設定 store は `atomicity: "transactional"` を宣言し、`issueReplacingPreviousAndEnqueueingMailAtomically` と `redeemClaimingTokenUpdatingPasswordAndEpochAtomically` を提供します。これらを原子的にできない store は、単一プロセスのメモリ store を含め、黙って弱められるのではなく拒否されます。発行は、そのユーザーの以前のトークンをすべて無効化し、新しいトークンを記録し、メールを outbox に挿入するまでを1つのトランザクションで行います。引き換えは、トークンの claim、そのユーザーの他のトークンの無効化、新しいパスワードハッシュの書き込み、credential epoch の増加を1つのトランザクションで行うので、引き換えに勝つのはちょうど1つだけで、既存セッションは古いバージョンを見ることになります。トークンはプラットフォームの CSPRNG による32バイトで、単回使用・期限付きであり、保存されるのは SHA-256 ハッシュだけです。credential テーブルはアプリのもののままです。store 宣言はそのテーブル名と、ユーザーID・パスワードハッシュ・epoch の各カラム、そして最初の再設定前に credential が持つ epoch を名指しします。
+
+メール outbox は、再設定を除いた同じ契約です。`insertIfAbsent` は呼び出し側が選んだ冪等キーの下にメッセージを記録し、同じキーを再び挿入すると2つ目ではなく既存のエントリが返ります。メールの原因となった業務更新と同一トランザクションで outbox 行を挿入することがこのパターンの要点です。両方がコミットされるか、どちらもされず、配送は後から relay が行います。store は `atomicity: "transactional"` か `"single-process"` を宣言します。メモリ store は単一プロセスのもので、原子的に claim できない store は拒否されます。
+
+配送は、宣言されたポリシーの上の relay です。
+
+```ts
+import { defineMailOutboxPolicy, relayMailOutbox } from "@kamski-js/stores";
+
+export const mailOutboxPolicy = defineMailOutboxPolicy({
+  backoffBaseMs: 60_000,
+  backoffMaxMs: 3_600_000,
+  bodyRetention: "clear-on-terminal",
+  leaseMs: 60_000,
+  maxAttempts: 5,
+});
+
+await relayMailOutbox(ctx.mailOutbox, ctx.sendMail, mailOutboxPolicy);
+```
+
+relay は期限の来たエントリを lease の下で claim するので、lease が生きている間は2つの relay が同じエントリを送ることはなく、結果を記録できるのは lease の保持者だけです。失敗した試行は試行ごとに倍になる `backoffBaseMs`（上限 `backoffMaxMs`）だけ待ち、試行回数の予算を使い切るとエントリは dead letter になります。dead letter は本文が保存されている間、同じ冪等キーで再投入できます。送信者はメッセージと一緒に冪等キーを受け取ります。配送は at-least-once だからです。遅い送信の途中で lease が切れたり、送信後・記録前にプロセスが死んだりすると、relay は再び送ります。メールプロバイダが重複排除できる場合はキーを渡してください。`bodyRetention` は保存された本文の扱いを宣言します。`"clear-on-terminal"` は送信・dead・キャンセルの時点で消し、`"clear-on-sent"` は調査のために dead letter とキャンセルでは残し、`"retain"` は常時残します。再設定リンクのような秘密を含むメールは `"clear-on-terminal"` を宣言します。relay の guard は、後の変更に置き換えられたメールについて、claim したエントリを送信せずキャンセルできます。
+
+SQLite と D1 の実装は `@kamski-js/stores/sqlite` と `@kamski-js/stores/d1` に `createSqliteMailOutboxStore`、`createSqlitePasswordResetStore`、`createD1MailOutboxStore`、`createD1PasswordResetStore` として入っています。SQLite store は `path` か、`createSqliteDriver` による共有 `driver` を取るので、outbox、再設定トークン、アプリの credential テーブルを1つのデータベースファイルと1つのトランザクションに置けます。D1 では原子的な操作はそれぞれ1つの `batch` であり、D1 はそれを isolate をまたいで単一トランザクションとして実行します。フレームワークのテーブルは `kamski_mail_outbox` と `kamski_password_reset_tokens` で、無ければ作られます。
 
 ## バックグラウンドジョブ
 
@@ -266,11 +333,11 @@ Markdown エントリは `body` を一度だけ格納します。`html` は初�
 | `@kamski-js/cli` | `kamski` コマンド、新規アプリ作成、ビルド、開発サーバー |
 | `@kamski-js/frontend` | ページ、アイランド、遷移、描画、生成クライアント |
 | `@kamski-js/backend` | エンドポイント宣言、リクエスト処理、SSE、WebSocket、OpenAPI |
-| `@kamski-js/auth` | セッション、CSRF 対策、認証機能 |
+| `@kamski-js/auth` | セッション、CSRF 対策、パスワード再設定エンドポイント、認証機能 |
 | `@kamski-js/content` | コンテンツコレクションと検索 |
 | `@kamski-js/i18n` | ロケール、メッセージ、書式設定 |
 | `@kamski-js/images` | 画像変換とレスポンシブ画像生成 |
-| `@kamski-js/stores` | セッション、ページキャッシュ、レート制限、オブジェクトストア |
+| `@kamski-js/stores` | セッション、ページキャッシュ、レート制限、メール outbox、パスワード再設定、オブジェクトストア |
 | `@kamski-js/validation` | スキーマ宣言と検証 |
 | `@kamski-js/core` | 共通ランタイム |
 
