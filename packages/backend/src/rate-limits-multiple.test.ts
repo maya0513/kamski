@@ -27,6 +27,12 @@ async function attemptHandler(input: { body: { ok: boolean } }) {
   return input.body.ok ? { ok: true } : json(401, { error: "invalid_credentials" });
 }
 
+function pingFrom(ip: string): Request {
+  const request = new Request("http://localhost/ping");
+  setClientIp(request, ip);
+  return request;
+}
+
 describe("independent rate limits", () => {
   it("limits failures by email and by client ip independently", async () => {
     const store = createMemoryRateLimitStore(),
@@ -156,23 +162,20 @@ describe("independent rate limits", () => {
           },
           async () => ({ ok: true }),
         ),
-        handler = handlerFor(endpoint),
-        ping = (): Request => {
-          const request = new Request("http://localhost/ping");
-          setClientIp(request, "203.0.113.7");
-          return request;
-        };
-      expect((await handler(ping())).status).toBe(200);
-      expect((await handler(ping())).status).toBe(429);
+        handler = handlerFor(endpoint);
+      expect((await handler(pingFrom("203.0.113.7"))).status).toBe(200);
+      expect((await handler(pingFrom("203.0.113.7"))).status).toBe(429);
       now.mockReturnValue(61_000);
-      expect((await handler(ping())).status).toBe(429);
+      expect((await handler(pingFrom("203.0.113.7"))).status).toBe(429);
       now.mockReturnValue(901_000);
-      expect((await handler(ping())).status).toBe(200);
+      expect((await handler(pingFrom("203.0.113.7"))).status).toBe(200);
     } finally {
       now.mockRestore();
     }
   });
+});
 
+describe("independent rate limit failure accounting", () => {
   it("records failures to every failure limit and resets only the declaring ones", async () => {
     const store = createMemoryRateLimitStore(),
       endpoint = defineEndpoint(
@@ -248,7 +251,9 @@ describe("independent rate limits", () => {
     expect((await handler(attempt("ren@example.com", false, "203.0.113.1"))).status).toBe(429);
     expect((await handler(attempt("ren@example.com", true, "203.0.113.2"))).status).toBe(200);
   });
+});
 
+describe("rate limit client ip keys", () => {
   it("shares one bucket for unknown client ips only when declared", async () => {
     const endpoint = defineEndpoint(
         {
@@ -295,15 +300,10 @@ describe("independent rate limits", () => {
         },
         async () => ({ ok: true }),
       ),
-      handler = handlerFor(endpoint),
-      ping = (ip: string): Request => {
-        const request = new Request("http://localhost/ping");
-        setClientIp(request, ip);
-        return request;
-      };
-    expect((await handler(ping("2001:db8:1:2::1"))).status).toBe(200);
-    expect((await handler(ping("2001:db8:1:2:ffff::99"))).status).toBe(429);
-    expect((await handler(ping("2001:db8:1:3::1"))).status).toBe(200);
+      handler = handlerFor(endpoint);
+    expect((await handler(pingFrom("2001:db8:1:2::1"))).status).toBe(200);
+    expect((await handler(pingFrom("2001:db8:1:2:ffff::99"))).status).toBe(429);
+    expect((await handler(pingFrom("2001:db8:1:3::1"))).status).toBe(200);
   });
 
   it("hands an unknown client ip to a key function as undefined", async () => {
