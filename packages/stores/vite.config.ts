@@ -14,6 +14,7 @@ export default defineConfig({
         "src/page-cache-store.ts",
         "src/page-cache-declaration.ts",
         "src/mail-outbox-store.ts",
+        "src/password-reset-store.ts",
       ],
       rules: {
         "require-await": "off",

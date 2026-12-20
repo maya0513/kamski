@@ -46,3 +46,13 @@ export {
   type MailOutboxStore,
   type MailSender,
 } from "./mail-outbox-store.ts";
+export {
+  assertPasswordResetStore,
+  createPasswordResetToken,
+  hashPasswordResetToken,
+  type IssuePasswordResetInput,
+  type PasswordResetCredentialTable,
+  type PasswordResetStore,
+  type RedeemPasswordResetInput,
+  type RedeemPasswordResetResult,
+} from "./password-reset-store.ts";
