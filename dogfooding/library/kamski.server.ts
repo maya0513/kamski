@@ -1,18 +1,30 @@
 import { defineServer, mutable } from "@kamski-js/frontend";
 import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
 import { type SessionManager } from "@kamski-js/auth";
+import { type JobQueue } from "@kamski-js/backend";
 import { todayIso, type CirculationState } from "./server/circulation.ts";
 import { seedCirculation } from "./server/circulation-seed.ts";
 import { books, users, type Book, type User } from "./server/data.ts";
+import {
+  createNotificationOutbox,
+  type NoticeMessage,
+  type NotificationOutbox,
+} from "./server/notifications.ts";
 import { verifyCredentialPassword } from "./server/passwords.ts";
 import { bindSessionEnv, sessions, type SessionData } from "./server/sessions.ts";
 
 import { pageCacheStore } from "./server/page-cache-store.ts";
+import { bindJobEnv, createJobQueue } from "./server/job-queue.ts";
+import { jobs } from "./server/jobs.ts";
 
 export interface AppCtx {
   books: Book[];
   circulation: CirculationState;
+  jobQueue: JobQueue;
+  outbox: NotificationOutbox;
   rateLimitStore: RateLimitStore;
+  sendNotice(message: NoticeMessage): Promise<void>;
+  sentMessages: NoticeMessage[];
   sessions: SessionManager<SessionData>;
   today(): string;
   users: User[];
@@ -21,15 +33,24 @@ export interface AppCtx {
 
 export function createCtx(env?: unknown, fixedToday?: string): AppCtx {
   bindSessionEnv(env);
-  return {
+  bindJobEnv(env);
+  const sentMessages = mutable<NoticeMessage[]>([]);
+  const ctx: AppCtx = {
     books: books.map((book) => ({ ...book })),
     circulation: mutable(seedCirculation(fixedToday ?? todayIso())),
+    jobQueue: createJobQueue(() => ctx),
+    outbox: mutable(createNotificationOutbox()),
     rateLimitStore: createMemoryRateLimitStore({ maxEntries: 1000 }),
+    sendNotice: async (message) => {
+      sentMessages.push(message);
+    },
+    sentMessages,
     sessions,
     today: () => fixedToday ?? todayIso(),
     users: users.map((user) => ({ ...user })),
     verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),
   };
+  return ctx;
 }
 
-export default defineServer<AppCtx>({ createCtx, pageCacheStore });
+export default defineServer<AppCtx>({ createCtx, jobs, pageCacheStore });

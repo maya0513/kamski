@@ -8,13 +8,15 @@ const pageCacheStore = serverDeclaration34.pageCacheStore as NonNullable<
   typeof serverDeclaration34.pageCacheStore
 >;
 describe("app config", () => {
-  it("declares the title, OpenAPI document, CSP, and KV binding", () => {
+  it("declares the title, OpenAPI document, CSP, and Cloudflare bindings", () => {
     expect(config.title).toBe("Maple Street Library");
     expect(config.site).toBe("https://maple-street-library.example");
     expect(config.swapNavigation).toBe(true);
     expect(config.openapi?.title).toBe("Maple Street Library API");
     expect(config.openapi?.version).toBe("0.1.0");
     expect(config.cloudflare?.kvBindings).toEqual(["PAGE_CACHE"]);
+    expect(config.cloudflare?.crons).toEqual(["0 9 * * *"]);
+    expect(config.cloudflare?.queueBindings).toEqual(["JOBS"]);
     expect(config.cloudflare?.d1Bindings).toBeUndefined();
     expect(config.csp).toEqual({ directives: { "frame-ancestors": ["'none'"] } });
   });

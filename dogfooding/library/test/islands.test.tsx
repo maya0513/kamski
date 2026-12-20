@@ -321,4 +321,31 @@ describe("DeskActions island", () => {
     await flush();
     expect(container.textContent).toContain("Invalidation failed.");
   });
+
+  it("queues overdue notices as a librarian", async () => {
+    const app = makeApp();
+    const jar = installFetch(app);
+    await seedSignedInState(jar, app, "librarian@library.example");
+    const { container } = mount(<DeskActions />);
+    await flush();
+    buttonByText(container, "Queue overdue notices").click();
+    await flush();
+    expect(container.textContent).toContain("Overdue notices queued.");
+    await vi.waitFor(() => {
+      expect(app.ctx.outbox.entries[0]?.status).toBe("sent");
+    });
+    expect(app.ctx.sentMessages).toHaveLength(1);
+  });
+
+  it("reports queueing failures for members", async () => {
+    const app = makeApp();
+    const jar = installFetch(app);
+    await seedSignedInState(jar, app, "mina@library.example");
+    const { container } = mount(<DeskActions />);
+    await flush();
+    buttonByText(container, "Queue overdue notices").click();
+    await flush();
+    expect(container.textContent).toContain("Queueing failed.");
+    expect(app.ctx.outbox.entries).toHaveLength(0);
+  });
 });

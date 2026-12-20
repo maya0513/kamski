@@ -40,6 +40,7 @@ import HomePage, { page as pageDeclaration41 } from "../routes/index.tsx";
 const homeLoad = pageDeclaration41.load as NonNullable<typeof pageDeclaration41.load>;
 import LoginPage, { page as loginDeclaration } from "../routes/login.tsx";
 const loginLoad = loginDeclaration.load as NonNullable<typeof loginDeclaration.load>;
+import { planOverdueNotices } from "../server/notifications.ts";
 import { authedRequest, directSession, makeApp } from "./test-helpers.ts";
 
 describe("home and shell pages", () => {
@@ -335,5 +336,41 @@ describe("desk page", () => {
     const html = renderToString(<DeskPage {...props} locale="en" params={{}} pathname="/" />);
     expect(html).toContain("Nothing is out.");
     expect(html).toContain("No open reservations.");
+    expect(html).toContain("No overdue notices in the outbox.");
+  });
+
+  it("renders the overdue notice outbox with counts and last errors", async () => {
+    const app = makeApp();
+    planOverdueNotices(
+      app.ctx.outbox,
+      app.ctx.circulation,
+      app.ctx.books,
+      app.ctx.users,
+      "2026-12-13",
+    );
+    const librarian = await directSession(app, "librarian@library.example");
+    const props = loadProps(
+      await deskLoad(loadContext(app.ctx, { request: authedRequest("/desk", librarian.cookie) })),
+    );
+    const html = renderToString(<DeskPage {...props} locale="en" params={{}} pathname="/" />);
+    expect(html).toContain("1 pending, 0 failed, 0 sent, 0 cancelled.");
+    expect(html).toContain(
+      "The Last Ferry — Mina Sato (mina@library.example), due 2026-12-07, pending, 0 attempts",
+    );
+    const entry = app.ctx.outbox.entries[0];
+    if (entry === undefined) {
+      throw new Error("expected an outbox entry");
+    }
+    entry.status = "failed";
+    entry.attempts = 3;
+    entry.lastError = "mailbox unavailable";
+    const failedProps = loadProps(
+      await deskLoad(loadContext(app.ctx, { request: authedRequest("/desk", librarian.cookie) })),
+    );
+    const failedHtml = renderToString(
+      <DeskPage {...failedProps} locale="en" params={{}} pathname="/" />,
+    );
+    expect(failedHtml).toContain("0 pending, 1 failed, 0 sent, 0 cancelled.");
+    expect(failedHtml).toContain("failed, 3 attempts, last error: mailbox unavailable");
   });
 });

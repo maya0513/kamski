@@ -19,6 +19,7 @@ import logout from "../endpoints/logout.ts";
 import me from "../endpoints/me.ts";
 import myLoans from "../endpoints/my-loans.ts";
 import myReservations from "../endpoints/my-reservations.ts";
+import overdueNotices from "../endpoints/overdue-notices.ts";
 import reservationCancel from "../endpoints/reservation-cancel.ts";
 import reserve from "../endpoints/reserve.ts";
 import { createCtx, type AppCtx } from "../kamski.server.ts";
@@ -43,6 +44,7 @@ const declarations = [
   reservationCancel,
   desk,
   cacheInvalidate,
+  overdueNotices,
 ];
 
 export const FIXED_TODAY = "2026-12-13";

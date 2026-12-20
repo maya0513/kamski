@@ -2,6 +2,20 @@ detail_generated_at() {
   curl -s "$BASE/books/the-last-ferry" | grep -o "Availability as of [0-9]*" | grep -o "[0-9]*"
 }
 
+desk_notice_count() {
+  curl -s -b "$JAR" "$BASE/api/desk" | grep -o '"id":"overdue-' | grep -c .
+}
+
+wait_desk_has() {
+  for _ in $(seq 1 40); do
+    if curl -s -b "$JAR" "$BASE/api/desk" | grep -qF "$1"; then
+      return 0
+    fi
+    sleep 0.25
+  done
+  return 1
+}
+
 body_has "Maple Street Library" /
 body_has "The Last Ferry" /books
 body_has "18 of 18 titles shown" /books
@@ -10,6 +24,7 @@ body_has "Harbor Nights, volume 1" /books/the-last-ferry
 body_has "All copies are out or held" /books/the-last-ferry
 body_has "Maple Street Library API" /openapi.json
 body_has "/api/books/{slug}/borrow" /openapi.json
+body_has "/api/desk/overdue-notices" /openapi.json
 body_has '"status":"ok"' /api/health
 body_has '"activeLoans":3' /api/health
 body_has '"total":18' /api/books
@@ -38,6 +53,25 @@ FIRST="$(detail_generated_at)"
 SECOND="$(detail_generated_at)"
 [ -n "$FIRST" ] && [ "$FIRST" = "$SECOND" ]
 report $? "book detail is served from the page cache ($FIRST = $SECOND)"
+
+LIBRARIAN_LOGIN="$(login_as librarian@library.example quiet-stacks)"
+CSRF="$(csrf_token)"
+body_has '"overdueLoans":1' /api/desk -b "$JAR"
+body_has '"sentNotices":0' /api/desk -b "$JAR"
+status_is 403 /api/desk/overdue-notices -b "$JAR" -X POST
+body_has '"job":"queueOverdueNotices"' /api/desk/overdue-notices -b "$JAR" -X POST \
+  -H "x-csrf-token: $CSRF"
+wait_desk_has '"sentNotices":1'
+report $? "queued overdue notice is delivered and recorded in the outbox"
+body_has '"email":"mina@library.example"' /api/desk -b "$JAR"
+body_has "0 pending, 0 failed, 1 sent, 0 cancelled." /desk -b "$JAR"
+body_has '"job":"queueOverdueNotices"' /api/desk/overdue-notices -b "$JAR" -X POST \
+  -H "x-csrf-token: $CSRF"
+sleep 1
+NOTICE_COUNT="$(desk_notice_count)"
+[ "$NOTICE_COUNT" = "1" ]
+report $? "queueing overdue notices again records no duplicate ($NOTICE_COUNT)"
+body_has '"sentNotices":1' /api/desk -b "$JAR"
 
 MINA_LOGIN="$(login_as mina@library.example reading-card)"
 echo "$MINA_LOGIN" | grep -qF '"role":"member"'
@@ -83,6 +117,9 @@ body_has '"activeLoans":3' /api/health
 AFTER_RESTART="$(detail_generated_at)"
 [ "$AFTER_RESTART" = "$THIRD" ]
 report $? "SQLite page cache survives the restart while sessions and loans reset ($THIRD = $AFTER_RESTART)"
+LIBRARIAN_LOGIN="$(login_as librarian@library.example quiet-stacks)"
+body_has '"overdueLoans":1' /api/desk -b "$JAR"
+body_has '"sentNotices":0' /api/desk -b "$JAR"
 
 MINA_LOGIN="$(login_as mina@library.example reading-card)"
 CSRF="$(csrf_token)"

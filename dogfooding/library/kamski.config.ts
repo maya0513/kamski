@@ -3,7 +3,7 @@ import { defineConfig } from "@kamski-js/frontend";
 export default defineConfig({
   requiredAssets: ["style.css"],
   swapNavigation: true,
-  cloudflare: { kvBindings: ["PAGE_CACHE"] },
+  cloudflare: { crons: ["0 9 * * *"], kvBindings: ["PAGE_CACHE"], queueBindings: ["JOBS"] },
   csp: {
     directives: {
       "frame-ancestors": ["'none'"],

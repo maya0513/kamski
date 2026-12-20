@@ -6,6 +6,7 @@ import {
   sweepExpiredHolds,
 } from "../server/circulation.ts";
 import { loanView, reservationView } from "../server/circulation-views.ts";
+import { noticeCounts } from "../server/notifications.ts";
 import DeskActions from "../islands/DeskActions.tsx";
 import LoanActions from "../islands/LoanActions.tsx";
 import type { AppCtx } from "../kamski.server.ts";
@@ -28,6 +29,11 @@ export const page = definePage({
       loans: loans.map((loan) => ({
         ...loanView(loan, ctx.books, ctx.today()),
         userName: userName(loan.userId),
+      })),
+      noticeCounts: noticeCounts(ctx.outbox),
+      notices: ctx.outbox.entries.map((entry) => ({
+        ...entry,
+        userName: userName(entry.userId),
       })),
       overdue: loans.filter((loan) => overdueDays(loan, ctx.today()) > 0).length,
       reservations: openReservations(ctx.circulation).map((reservation) => ({
@@ -73,6 +79,24 @@ export default function Desk(props: PageProps<typeof page>) {
               {reservation.userName}, {reservation.status}
               {reservation.status === "waiting" ? ` number ${reservation.position}` : ""}
               {reservation.status === "ready" ? ` until ${reservation.readyUntil}` : ""}
+            </li>
+          ))}
+        </ul>
+      )}
+      <h2>Overdue notices</h2>
+      <p>
+        {props.noticeCounts.pending} pending, {props.noticeCounts.failed} failed,{" "}
+        {props.noticeCounts.sent} sent, {props.noticeCounts.cancelled} cancelled.
+      </p>
+      {props.notices.length === 0 ? (
+        <p>No overdue notices in the outbox.</p>
+      ) : (
+        <ul>
+          {props.notices.map((notice) => (
+            <li key={notice.id}>
+              {notice.bookTitle} — {notice.userName} ({notice.email}), due {notice.dueAt},{" "}
+              {notice.status}, {notice.attempts} attempts
+              {notice.lastError !== null ? `, last error: ${notice.lastError}` : ""}
             </li>
           ))}
         </ul>
