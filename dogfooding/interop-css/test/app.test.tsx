@@ -2,6 +2,8 @@
 import { createTestClient } from "@kamski-js/backend/testing";
 import { render } from "preact";
 import { renderToString } from "preact-render-to-string";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import health from "../endpoints/health.ts";
 import { Counter } from "../islands/Counter.tsx";
@@ -9,6 +11,7 @@ import { StylexToggle } from "../islands/StylexToggle.tsx";
 import { VanillaToggle } from "../islands/VanillaToggle.tsx";
 import config from "../kamski.config.ts";
 import { createCtx } from "../kamski.server.ts";
+import { pandaPrepare } from "../lib/prepare.ts";
 import { stylexPlugin, vanillaExtract } from "../lib/vite-plugins.ts";
 import Layout from "../routes/_layout.tsx";
 import Home from "../routes/index.tsx";
@@ -19,10 +22,28 @@ import Vanilla from "../routes/vanilla.tsx";
 describe("style gallery declaration", () => {
   it("declares the vite plugins and the externally generated panda stylesheet", () => {
     expect(config.requiredAssets).toEqual(["panda.css"]);
-    expect(config.plugins?.map((plugin) => plugin.name)).toEqual(["vanilla-extract", "stylex"]);
+    expect(config.plugins?.map((plugin) => plugin.name)).toEqual([
+      "panda",
+      "vanilla-extract",
+      "stylex",
+    ]);
     expect(vanillaExtract().map((plugin) => plugin.name)).toContain("vite-plugin-vanilla-extract");
     expect(stylexPlugin().name).toContain("stylex");
   });
+});
+
+describe("panda prepare plugin", () => {
+  it("declares its inputs and outputs and generates the stylesheet", async () => {
+    const root = join(import.meta.dirname, "..");
+    expect(pandaPrepare.inputs).toEqual([
+      "panda.config.ts",
+      "routes/**/*.tsx",
+      "islands/**/*.tsx",
+    ]);
+    expect(pandaPrepare.outputs).toEqual(["public/panda.css", "styled-system/css/css.js"]);
+    await pandaPrepare.generate({ root });
+    expect(await readFile(join(root, "public/panda.css"), "utf8")).toContain("101, 112, 123");
+  }, 60_000);
 });
 
 describe("style gallery pages", () => {

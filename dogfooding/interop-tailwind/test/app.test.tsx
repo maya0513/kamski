@@ -3,7 +3,10 @@ import { loadContext, loadProps } from "@kamski-js/frontend/testing";
 import { render } from "preact";
 import { renderToString } from "preact-render-to-string";
 import { describe, expect, it } from "vitest";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import config from "../kamski.config.ts";
+import { tailwindPrepare } from "../lib/prepare.ts";
 import { books, filterBooks } from "../server/data.ts";
 import { createCtx } from "../kamski.server.ts";
 import { FinishedToggle } from "../islands/FinishedToggle.tsx";
@@ -14,7 +17,20 @@ const load = pageDeclaration42.load as NonNullable<typeof pageDeclaration42.load
 describe("stylesheet declaration", () => {
   it("declares the externally generated stylesheet as a required asset", () => {
     expect(config.requiredAssets).toEqual(["style.css"]);
+    expect(config.plugins?.map((plugin) => plugin.name)).toEqual(["tailwind"]);
   });
+
+  it("declares its inputs and outputs and generates the stylesheet", async () => {
+    const root = join(import.meta.dirname, "..");
+    expect(tailwindPrepare.inputs).toEqual([
+      "styles/**/*.css",
+      "routes/**/*.tsx",
+      "islands/**/*.tsx",
+    ]);
+    expect(tailwindPrepare.outputs).toEqual(["public/style.css"]);
+    await tailwindPrepare.generate({ root });
+    expect(await readFile(join(root, "public/style.css"), "utf8")).toContain(".bg-paper");
+  }, 60_000);
 });
 
 describe("reading list page", () => {

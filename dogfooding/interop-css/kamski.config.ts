@@ -4,6 +4,10 @@ export default defineConfig({
   lang: "en",
   plugins: [
     definePlugin({
+      name: "panda",
+      prepare: { export: "pandaPrepare", module: "./lib/prepare.ts" },
+    }),
+    definePlugin({
       name: "vanilla-extract",
       vite: { export: "vanillaExtract", module: "./lib/vite-plugins.ts" },
     }),

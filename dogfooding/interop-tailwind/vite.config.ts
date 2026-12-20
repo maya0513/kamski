@@ -8,6 +8,7 @@ export default defineConfig({
         "*.ts",
         "endpoints/**/*.ts",
         "islands/**/*.tsx",
+        "lib/**/*.ts",
         "routes/**/*.tsx",
         "server/**/*.ts",
       ],
