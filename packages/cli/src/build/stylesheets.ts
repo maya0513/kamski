@@ -1,6 +1,7 @@
 import { readFile, rm } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { writeFileWithDirs } from "@kamski-js/core/node";
+import { posixPath } from "./posix-path.ts";
 
 export async function mergeStylesheets(args: {
   sources: readonly string[];
@@ -53,7 +54,7 @@ export async function collectBuildStylesheets(args: {
     });
   for (const file of args.clientCssFiles) {
     if (file !== target) {
-      const index = args.written.indexOf(relative(args.root, file));
+      const index = args.written.indexOf(posixPath(relative(args.root, file)));
       if (index !== -1) {
         args.written.splice(index, 1);
       }
