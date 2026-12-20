@@ -1,0 +1,43 @@
+{
+  "name": "@kamski-dogfooding/interop-css",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#kamski/*": "./.kamski/*.ts"
+  },
+  "scripts": {
+    "build": "panda codegen && panda cssgen --outfile public/panda.css && kamski build",
+    "dev": "sh dev.sh",
+    "smoke": "bash smoke.sh",
+    "start": "kamski start --port 8920",
+    "test": "pnpm run build && vp test --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kamski-js/backend": "workspace:*",
+    "@kamski-js/content": "workspace:*",
+    "@kamski-js/frontend": "workspace:*",
+    "@kamski-js/i18n": "workspace:*",
+    "@kamski-js/stores": "workspace:*",
+    "@kamski-js/validation": "workspace:*",
+    "@preact/signals": "^2.12.0",
+    "@stylexjs/stylex": "^0.19.2",
+    "@vanilla-extract/css": "^1.21.3",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@kamski-js/cli": "workspace:*",
+    "@pandacss/dev": "^2.7.0",
+    "@stylexjs/unplugin": "^0.19.2",
+    "@vanilla-extract/vite-plugin": "^5.2.6",
+    "@vitest/coverage-v8": "^5.1.2",
+    "cf": "^1.1.0",
+    "happy-dom": "^21.0.4",
+    "preact-render-to-string": "^6.8.4",
+    "typescript": "^7.0.2",
+    "vite-plus": "^1.10.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
+  }
+}

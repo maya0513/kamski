@@ -1,0 +1,13 @@
+.gallery-shell {
+  background: #fdfbf7;
+  color: #1c1917;
+  font-family: system-ui, sans-serif;
+  margin: 0 auto;
+  max-width: 44rem;
+  padding: 2rem 1.5rem;
+}
+
+.gallery-nav {
+  display: flex;
+  gap: 1rem;
+}

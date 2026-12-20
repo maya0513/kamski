@@ -45,6 +45,7 @@
     "interop-hono",
     "interop-astro",
     "interop-tailwind",
-    "interop-openapi"
+    "interop-openapi",
+    "interop-css"
   ]
 }

@@ -77,9 +77,13 @@ export default defineEndpoint(
 );
 ```
 
+## Styles
+
+CSS imported from pages, layouts, and islands, including CSS Modules, is collected into one stylesheet and linked from every document. Tools that transform styles through Vite, such as vanilla-extract and StyleX, are declared as Vite plugins in `kamski.config.ts`. Tools that generate a stylesheet externally, such as Tailwind CSS and Panda CSS, write it into `public/` before the build, and `requiredAssets` declares that the file must be there.
+
 ## Examples
 
-The [`dogfooding/`](dogfooding/) directory contains working sample applications: a bilingual article site, a product catalog, a shop, a live board, a photo submission app, an admin console, a library, and a community hall booking app. Four more applications combine kamski with Hono, Astro, Tailwind CSS, and external OpenAPI type generation.
+The [`dogfooding/`](dogfooding/) directory contains working sample applications: a bilingual article site, a product catalog, a shop, a live board, a photo submission app, an admin console, a library, and a community hall booking app. Five more applications combine kamski with Hono, Astro, Tailwind CSS, CSS Modules with vanilla-extract, Panda CSS, and StyleX, and external OpenAPI type generation.
 
 ## Packages
 

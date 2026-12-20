@@ -77,9 +77,13 @@ export default defineEndpoint(
 );
 ```
 
+## スタイル
+
+ページ、レイアウト、アイランドから import された CSS は、CSS Modules を含め、1つのスタイルシートに集められ、すべてのドキュメントからリンクされます。vanilla-extract や StyleX のように Vite 経由でスタイルを変換するツールは、`kamski.config.ts` に Vite プラグインとして宣言します。Tailwind CSS や Panda CSS のように外部でスタイルシートを生成するツールは、ビルド前に `public/` へ書き出し、`requiredAssets` でそのファイルの存在を宣言します。
+
 ## 例
 
-[`dogfooding/`](dogfooding/) ディレクトリには、動作するサンプルアプリケーションがあります。英日対応の記事サイト、商品カタログ、ショップ、ライブボード、写真投稿アプリ、管理コンソール、図書館、コミュニティホールの予約アプリです。さらに、Hono、Astro、Tailwind CSS、外部の OpenAPI 型生成と組み合わせたアプリケーションが4つあります。
+[`dogfooding/`](dogfooding/) ディレクトリには、動作するサンプルアプリケーションがあります。英日対応の記事サイト、商品カタログ、ショップ、ライブボード、写真投稿アプリ、管理コンソール、図書館、コミュニティホールの予約アプリです。さらに、Hono、Astro、Tailwind CSS、CSS Modules と vanilla-extract・Panda CSS・StyleX、外部の OpenAPI 型生成と組み合わせたアプリケーションが5つあります。
 
 ## パッケージ
 
