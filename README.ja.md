@@ -198,13 +198,46 @@ export const tailwindPrepare = definePreparePlugin({
 
 prepare プラグインは宣言順に直列実行され、ルート・アイランド・エンドポイントの走査より前に走ります。各プラグインの実行後、宣言された出力はすべて存在しなければならず、欠けていればビルドはそのプラグインを名指して失敗します。出力はアプリルート内の相対パスで、2つのプラグインは異なる出力を宣言します。dev では prepare プラグインは起動時に走り、宣言した入力 glob に一致するファイルが変わったとき、そのモジュールや設定が変わったとき、宣言した出力が欠けたときに再実行されます。入力 glob はアプリルート相対で、`*`、`?`、パスセグメント全体としての `**` を使えます。ビルドは毎回 prepare プラグインを実行するので、宣言された出力はタイムスタンプ比較ではなく現在の入力から再生成されます。`requiredAssets` は生成されたアセットが `public/` に存在して空でないことを宣言するもので、その検査はサーバーバンドルの構築前に走ります。prepare プラグインが無い場合、`requiredAssets` は存在だけを検査し、古い生成物でもビルドは成功するので、生成器を prepare プラグインとして宣言することが鮮度を保ちます。
 
+## コンテンツ
+
+コレクションは `kamski.content.ts` で宣言します。各コレクションは、エントリをどこに埋め込むかを `runtime: "build"` または `runtime: "server"` で宣言します。
+
+```ts
+import { v } from "@kamski-js/validation";
+import { defineCollection, defineCollections } from "@kamski-js/content";
+
+export default defineCollections({
+  guides: defineCollection({
+    type: "content",
+    trust: "author",
+    runtime: "build",
+    dir: "content/guides",
+    schema: v.object({ title: v.string() }),
+  }),
+  products: defineCollection({
+    type: "data",
+    runtime: "server",
+    dir: "content/products",
+    schema: v.object({ name: v.string(), price: v.number({ int: true, min: 0 }) }),
+  }),
+});
+```
+
+`"build"` コレクションはビルド時にだけ埋め込まれます。静的ページ、フィード、サイトマップ、OG 画像が読み、そのエントリはサーバーバンドルと Workers バンドルに入らないため、静的コンテンツのアーカイブが大きくなってもデプロイされるサーバーは大きくなりません。`"build"` コレクションを実行時に読むと、宣言を名指すエラーで失敗します。`"server"` コレクションはサーバーバンドルに埋め込まれ、サーバーページ、エンドポイント、ジョブ、検索から実行時に読めます。判断は宣言がすべてで、モジュールグラフから推測はしません。dev では静的ページをオンデマンドで描画するため両方が存在し、`"build"` コレクションの実行時読み取りは dev ではなく本番バンドルで検出されます。
+
+エントリは生成モジュール `#kamski/content`（`getCollection`、`getEntry`、`resolveReference`、`searchCollection`）から読みます。このモジュールは提供する全エントリを埋め込むためブラウザモジュールではなく、アイランドやブラウザ描画ページから import するとビルドが失敗します。アイランドはページ props でエントリを受け取るか、生成クライアント `#kamski/client` 経由でエンドポイントから読みます。エントリ型の型のみ import はブラウザコードでも使えます。
+
+Markdown エントリは `body` を一度だけ格納します。`html` は初回アクセス時に body から描画してキャッシュし、`search: ["title", "body"]` と宣言した検索フィールドは格納された body を検索します。`"server"` の Markdown コレクションがある場合、Markdown レンダラーはサーバーバンドルの一部になります。`"build"` の Markdown コレクションはビルド時に描画され、エントリもレンダラーもデプロイされるバンドルに入りません。
+
+埋め込まれるコンテンツは、全ロケールを通じてエントリ数とサイズに比例して増えます。ビルドは、`"server"` コレクションの埋め込みが 512 KiB を超えたとき最大のコレクションを名指して notes に警告し、サーバーまたは Workers バンドルが 1 MiB を超えたときも警告します。`kamski analyze` はクライアントバンドルをファイルごとに、サーバー、Workers、生成コンテンツのサイズとともに報告します。ビルド時にだけ読むコレクションは規模によらず `"build"` が適し、`"server"` コレクションは上限のある集合に対する実行時検索と参照に適します。それを超えるコレクションは、バンドルではなくエンドポイントの背後のストアやデータベースに置くべきものです。
+
 ## スタイル
 
 ページ、レイアウト、アイランドから import された CSS は、CSS Modules を含め、1つのスタイルシートに集められ、すべてのドキュメントからリンクされます。vanilla-extract や StyleX のように Vite 経由でスタイルを変換するツールは、`kamski.config.ts` に Vite プラグインとして宣言します。Tailwind CSS や Panda CSS のように外部でスタイルシートを生成するツールは prepare プラグインとして宣言します。生成器はビルドがアプリを走査する前に走って `public/` へ書き出し、`requiredAssets` でそのファイルの存在を宣言します。
 
 ## コマンドライン
 
-`kamski build` は要約を出力します。ページ数・書き出したファイル数・エンドポイント数・スキップしたルート数、クライアント・サーバー・Workers のバンドルサイズ、そして重複を取り除き種類ごとに上限を設けて表示するビルド notes です。`kamski build --verbose` は書き出した全ファイル・全エンドポイント・スキップした全ルートと全 notes も列挙します。`kamski build --json` は機械可読なレポート（件数、ファイル・エンドポイント・スキップしたルート・notes の全リスト、バンドルサイズを持つ `version: 1` のオブジェクト）だけを出力し、スクリプトや CI から使えます。`kamski analyze` はクライアントバンドルをファイルごとに報告し、`--budget` で gzip サイズの上限を強制できます。
+`kamski build` は要約を出力します。ページ数・書き出したファイル数・エンドポイント数・スキップしたルート数、クライアント・サーバー・Workers のバンドルサイズ、そして重複を取り除き種類ごとに上限を設けて表示するビルド notes です。`kamski build --verbose` は書き出した全ファイル・全エンドポイント・スキップした全ルートと全 notes も列挙します。`kamski build --json` は機械可読なレポート（件数、ファイル・エンドポイント・スキップしたルート・notes の全リスト、バンドルサイズを持つ `version: 1` のオブジェクト）だけを出力し、スクリプトや CI から使えます。`kamski analyze` はクライアントバンドルをファイルごとに、サーバー、Workers、生成コンテンツのサイズとともに報告し、`--budget` でクライアント gzip サイズの上限を強制できます。
 
 ## 例
 

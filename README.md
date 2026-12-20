@@ -198,13 +198,46 @@ export const tailwindPrepare = definePreparePlugin({
 
 Prepare plugins run serially in declaration order, before routes, islands, and endpoints are scanned. After each plugin runs, every declared output must exist, and the build fails naming the plugin when one is missing. Outputs are relative paths inside the app root, and two plugins declare distinct outputs. In dev, a prepare plugin runs at startup and again when a file matching its declared input globs changes, when its module or the config changes, or when a declared output is missing. Input globs are relative to the app root and support `*`, `?`, and `**` as a whole path segment. The build runs prepare plugins on every build, so declared outputs are regenerated from the current inputs instead of being compared by timestamp. `requiredAssets` still declares that a generated asset must be present and non-empty in `public/`, and that check runs before the server bundle is built. Without a prepare plugin, `requiredAssets` checks existence only and a stale generated file still builds, so declaring the generator as a prepare plugin is what keeps the file fresh.
 
+## Content
+
+Collections are declared in `kamski.content.ts`. Each collection declares where its entries are embedded: `runtime: "build"` or `runtime: "server"`.
+
+```ts
+import { v } from "@kamski-js/validation";
+import { defineCollection, defineCollections } from "@kamski-js/content";
+
+export default defineCollections({
+  guides: defineCollection({
+    type: "content",
+    trust: "author",
+    runtime: "build",
+    dir: "content/guides",
+    schema: v.object({ title: v.string() }),
+  }),
+  products: defineCollection({
+    type: "data",
+    runtime: "server",
+    dir: "content/products",
+    schema: v.object({ name: v.string(), price: v.number({ int: true, min: 0 }) }),
+  }),
+});
+```
+
+A `"build"` collection is embedded only while building. Static pages, feeds, the sitemap, and OG images read it, and its entries stay out of the server and Workers bundles, so a large archive of static content does not grow the deployed server. Reading a `"build"` collection at request time fails with an error naming the declaration. A `"server"` collection is embedded in the server bundle for request-time access from server pages, endpoints, jobs, and search. The declaration is the whole decision: kamski does not infer it from the module graph. In dev, both kinds are present because dev renders static pages on demand, so a request-time read of a `"build"` collection is caught by the production bundle, not by dev.
+
+Entries are read through the generated `#kamski/content` module (`getCollection`, `getEntry`, `resolveReference`, `searchCollection`). That module embeds every entry it serves, so it is not a browser module: importing it from an island or a browser-rendered page fails the build. Islands receive entries through page props, or read them through an endpoint with the generated client `#kamski/client`. Type-only imports of entry types remain available to browser code.
+
+A markdown entry stores its `body` once. `html` is rendered from the body on first access and cached, and search fields declared as `search: ["title", "body"]` search the stored body. When a `"server"` markdown collection exists, the markdown renderer is part of the server bundle; a `"build"` markdown collection renders during the build and adds neither entries nor the renderer to the deployed bundle.
+
+Embedded content grows linearly with entry count and size, across every locale. The build warns in its notes when `"server"` collections embed more than 512 KiB of content, naming the largest collection, and when the server or Workers bundle passes 1 MiB. `kamski analyze` reports the client bundle per file together with the server, Workers, and generated content sizes. Collections read only at build time belong in `"build"` at any scale; `"server"` collections suit request-time search and lookup over a bounded set, and a collection that outgrows that belongs in a store or database behind an endpoint rather than in the bundle.
+
 ## Styles
 
 CSS imported from pages, layouts, and islands, including CSS Modules, is collected into one stylesheet and linked from every document. Tools that transform styles through Vite, such as vanilla-extract and StyleX, are declared as Vite plugins in `kamski.config.ts`. Tools that generate a stylesheet externally, such as Tailwind CSS and Panda CSS, are declared as prepare plugins: the generator runs before the build scans the app, writes into `public/`, and `requiredAssets` declares that the file must be there.
 
 ## Command line
 
-`kamski build` prints a summary: the page, written-file, endpoint and skipped-route counts, the client, server and Workers bundle sizes, and the build notes grouped by kind with duplicates removed and each kind capped. `kamski build --verbose` also lists every written file, endpoint and skipped route and shows every note. `kamski build --json` prints only the machine-readable report (a `version: 1` object with the counts, the full file, endpoint, skipped-route and note lists, and the bundle sizes) for scripts and CI. `kamski analyze` reports the client bundle per file and can enforce a gzip budget with `--budget`.
+`kamski build` prints a summary: the page, written-file, endpoint and skipped-route counts, the client, server and Workers bundle sizes, and the build notes grouped by kind with duplicates removed and each kind capped. `kamski build --verbose` also lists every written file, endpoint and skipped route and shows every note. `kamski build --json` prints only the machine-readable report (a `version: 1` object with the counts, the full file, endpoint, skipped-route and note lists, and the bundle sizes) for scripts and CI. `kamski analyze` reports the client bundle per file together with the server, Workers, and generated content sizes, and can enforce a client gzip budget with `--budget`.
 
 ## Examples
 
