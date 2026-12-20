@@ -3,13 +3,13 @@
     "cli": {
       "acceptedInReport": 63,
       "acceptedRecords": 63,
-      "commit": "640216bfe0b22b38564d5aa59f0ecdb5143fc65e",
+      "commit": "e16457395cfb023534892c9768dab29baae8816a",
       "counts": {
-        "Killed": 725,
+        "Killed": 684,
         "CompileError": 167,
         "Ignored": 63
       },
-      "rawKillRate": 0.9200507614213198,
+      "rawKillRate": 0.9156626506024096,
       "recordedAt": "2026-12-20",
       "score": 1
     }

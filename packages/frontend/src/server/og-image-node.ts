@@ -86,22 +86,24 @@ export async function loadOgImageRenderer(
   const cacheDir = existsSync(join(root, "node_modules"))
     ? join(root, "node_modules", ".cache", "kamski", "og")
     : null;
-  let renderer: Promise<OgImageRenderer> | undefined;
-  const loadRenderer = (): Promise<OgImageRenderer> => {
-    renderer ??= (async () => {
+  const declaredFonts = fonts;
+  let renderer: Promise<OgImageRenderer> | null = null;
+  async function loadRenderer(): Promise<OgImageRenderer> {
+    renderer ??= (async (): Promise<OgImageRenderer> => {
       const files = resolveOgImageResvgFiles();
       const resvg = (await import("@resvg/resvg-wasm")) as ResvgModule;
       const wasm = new Uint8Array(await readFile(files.wasmPath));
-      return createOgImageRenderer({ fonts, resvg, wasm });
+      return createOgImageRenderer({ fonts: declaredFonts, resvg, wasm });
     })();
-    return renderer;
-  };
+    const loaded = await renderer;
+    return loaded;
+  }
   const memo = new Map<string, Promise<Uint8Array>>();
-  return (options: OgImageOptions): Promise<Uint8Array> => {
-    const key = ogCacheKey(fonts, options);
-    let pending = memo.get(key);
-    if (pending === undefined) {
-      pending = (async () => {
+  return async (options: OgImageOptions): Promise<Uint8Array> => {
+    const key = ogCacheKey(declaredFonts, options);
+    const pending =
+      memo.get(key) ??
+      (async (): Promise<Uint8Array> => {
         const cachePath = cacheDir === null ? null : join(cacheDir, `${key}.png`);
         const cached = cachePath === null ? null : await readOgCache(cachePath);
         if (cached !== null) {
@@ -110,13 +112,15 @@ export async function loadOgImageRenderer(
         const png = await (await loadRenderer())(options);
         if (cacheDir !== null && cachePath !== null) {
           await mkdir(cacheDir, { recursive: true })
-            .then(async () => writeFile(cachePath, png))
+            .then(async (): Promise<void> => {
+              await writeFile(cachePath, png);
+            })
             .catch(() => null);
         }
         return png;
       })();
-      memo.set(key, pending);
-    }
-    return pending;
+    memo.set(key, pending);
+    const png = await pending;
+    return png;
   };
 }

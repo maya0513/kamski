@@ -194,7 +194,7 @@ describe("og image node loader", () => {
     const cacheDir = join(root, "node_modules", ".cache", "kamski", "og");
     const entries = await readdir(cacheDir);
     expect(entries).toHaveLength(1);
-    const cachePath = join(cacheDir, entries[0] as string);
+    const cachePath = join(cacheDir, entries[0] ?? "");
     const sentinel = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 9, 9, 9]);
     await writeFile(cachePath, sentinel);
     await expect(first?.({ title: "Hello" })).resolves.toEqual(png);
