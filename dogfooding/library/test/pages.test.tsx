@@ -45,7 +45,7 @@ import { authedRequest, directSession, makeApp } from "./test-helpers.ts";
 
 describe("home and shell pages", () => {
   it("loads catalog counts and renders the home page", () => {
-    const ctx = createCtx(undefined, "2026-12-13");
+    const ctx = createCtx(undefined, undefined, "2026-12-13");
     const props = loadProps(homeLoad(loadContext(ctx)));
     expect(props.books).toBe(18);
     expect(props.authors).toBe(6);
@@ -64,14 +64,14 @@ describe("home and shell pages", () => {
     expect(renderToString(<ApiDocsPage />)).toContain("/openapi.json");
     const loginProps = loadProps(
       loginLoad(
-        loadContext(createCtx(undefined, "2026-12-13"), {
+        loadContext(createCtx(undefined, undefined, "2026-12-13"), {
           searchParams: new URLSearchParams("next=%2Fdesk"),
         }),
       ),
     );
     expect(loginProps.next).toBe("/desk");
     expect(
-      loadProps(loginLoad(loadContext(createCtx(undefined, "2026-12-13")))).next,
+      loadProps(loginLoad(loadContext(createCtx(undefined, undefined, "2026-12-13")))).next,
     ).toBeUndefined();
     expect(
       renderToString(<LoginPage {...loginProps} locale="en" params={{}} pathname="/login" />),

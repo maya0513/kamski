@@ -1,4 +1,4 @@
-import { defineServer, mutable } from "@kamski-js/frontend";
+import { defineServer, mutable, type ServerContext } from "@kamski-js/frontend";
 import { createMemoryRateLimitStore, type RateLimitStore } from "@kamski-js/stores";
 import { type SessionManager } from "@kamski-js/auth";
 import { type JobQueue } from "@kamski-js/backend";
@@ -26,12 +26,13 @@ export interface AppCtx {
   sendNotice(message: NoticeMessage): Promise<void>;
   sentMessages: NoticeMessage[];
   sessions: SessionManager<SessionData>;
+  site: string | undefined;
   today(): string;
   users: User[];
   verifyPassword(user: User | undefined, password: string): Promise<boolean>;
 }
 
-export function createCtx(env?: unknown, fixedToday?: string): AppCtx {
+export function createCtx(env?: unknown, server?: ServerContext, fixedToday?: string): AppCtx {
   bindSessionEnv(env);
   bindJobEnv(env);
   const sentMessages = mutable<NoticeMessage[]>([]);
@@ -46,6 +47,7 @@ export function createCtx(env?: unknown, fixedToday?: string): AppCtx {
     },
     sentMessages,
     sessions,
+    site: server?.site,
     today: () => fixedToday ?? todayIso(),
     users: users.map((user) => ({ ...user })),
     verifyPassword: (user, password) => verifyCredentialPassword(user, password, env),

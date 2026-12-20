@@ -22,6 +22,7 @@ import myReservations from "../endpoints/my-reservations.ts";
 import overdueNotices from "../endpoints/overdue-notices.ts";
 import reservationCancel from "../endpoints/reservation-cancel.ts";
 import reserve from "../endpoints/reserve.ts";
+import config from "../kamski.config.ts";
 import { createCtx, type AppCtx } from "../kamski.server.ts";
 import { books as catalogBooks } from "../server/data.ts";
 
@@ -64,7 +65,7 @@ export interface TestApp {
 }
 
 export function makeApp(today: string = FIXED_TODAY): TestApp {
-  const ctx = createCtx(undefined, today);
+  const ctx = createCtx(undefined, { site: config.site }, today);
   const client = createTestClient(declarations, { ctx });
   return { client, ctx, dispatch: client.dispatch };
 }
