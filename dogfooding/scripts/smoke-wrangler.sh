@@ -31,5 +31,43 @@ else
   report 1 "wrangler dry run exits without deploying"
 fi
 
+CRON="$(grep -A2 '"crons"' wrangler.jsonc | grep -o '"[^"]* [^"]*"' | head -1 | tr -d '"')"
+if [ -n "$CRON" ]; then
+  PORT=8977
+  BASE="http://127.0.0.1:$PORT"
+  ../../../node_modules/.bin/wrangler dev --test-scheduled --port "$PORT" --config wrangler.jsonc \
+    --var SESSION_SECRET:smoke-session-secret-value-0123456789abcdef \
+    --var STORE_ENCRYPTION_SECRET:smoke-store-encryption-secret-0123456789 \
+    --var ORIGIN:"$BASE" \
+    --var DEMO_ADMIN_PASSWORD:smoke-admin-password \
+    --var DEMO_MEMBER_PASSWORD:smoke-member-password \
+    --var DEMO_EDITOR_PASSWORD:smoke-editor-password \
+    --var DEMO_LIBRARIAN_PASSWORD:smoke-librarian-password \
+    >"$WORK/wrangler-dev.log" 2>&1 &
+  DEV_PID=$!
+  if wait_up 120 "$DEV_PID" /api/health; then
+    report 0 "wrangler dev serves the generated Worker"
+    ENCODED_CRON="$(printf '%s' "$CRON" | sed 's/ /+/g')"
+    SCHEDULED="$(curl -s --max-time 15 -w ' [%{http_code}]' "$BASE/__scheduled?cron=$ENCODED_CRON")"
+    case "$SCHEDULED" in
+      *"Ran scheduled event [200]"*) report 0 "scheduled handler runs for cron $CRON" ;;
+      *) report 1 "scheduled handler runs for cron $CRON (got $SCHEDULED)" ;;
+    esac
+    JAR="$WORK/jar.txt"
+    login_as "admin@console.example" "smoke-admin-password" "$JAR" >"$WORK/login.json"
+    if grep -qF '"role":"admin"' "$WORK/login.json" &&
+      curl -s --max-time 15 -b "$JAR" "$BASE/api/admin/stats" | grep -qF '"snapshot":{"auditEntries"'; then
+      report 0 "scheduled job recomputes the stats snapshot"
+    else
+      report 1 "scheduled job recomputes the stats snapshot"
+    fi
+  else
+    report 1 "wrangler dev serves the generated Worker"
+    cat "$WORK/wrangler-dev.log"
+  fi
+  kill "$DEV_PID" 2>/dev/null
+  wait "$DEV_PID" 2>/dev/null
+fi
+
 echo "wrangler smoke: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
