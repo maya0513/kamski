@@ -49,6 +49,13 @@ export default defineConfig({
       },
     },
     {
+      // The sign-in form narrows the email field binding to its literal input type.
+      files: ["src/client/auth.ts", "src/client/server-client.ts"],
+      rules: {
+        "typescript/no-unsafe-type-assertion": "off",
+      },
+    },
+    {
       // Route params and xml output reject control characters, so the matchers name that range directly.
       files: ["src/escape.ts", "src/routing/router.ts"],
       rules: {
